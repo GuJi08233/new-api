@@ -69,6 +69,8 @@ const DailyPanel = ({ sect, busy, act }) => {
   const bountyRegion = agenda?.todos?.find(
     (todo) => todo.key === 'bounties',
   )?.region;
+  // 离下一颗洗髓丹还要开几天宝箱：今天还没开时，今天这一次也算在内。
+  const bonusLeft = daily.streak_bonus - (daily.streak % daily.streak_bonus);
   return (
     <div className='sc-daily'>
       <h4 className='sc-heading'>
@@ -79,6 +81,11 @@ const DailyPanel = ({ sect, busy, act }) => {
             {t('已连续 {{n}} 天开宝箱', { n: daily.streak })}
           </span>
         )}
+        <span className='sc-muted'>
+          {bonusLeft === 1 && !daily.chest
+            ? t('今天开宝箱另得一颗洗髓丹')
+            : t('再开 {{n}} 天宝箱得洗髓丹', { n: bonusLeft })}
+        </span>
       </h4>
       <div className='sc-daily-list'>
         {daily.tasks.map((task, index) => {
