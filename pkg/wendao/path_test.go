@@ -28,16 +28,16 @@ func TestNewHeroStartsLoose(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable)
 	_, err = sv.Sect.Apply(Action{Type: "sync"}, 2000)
 	require.NoError(t, err)
-	// 储物处比主角先有时抽不到历练，只有两件；同一天有了主角再补上历练。三种都抽到了就没有别的可换。
+	// 储物处比主角先有时抽不到历练、悬赏、游历，只有秘境与浇灌两件；同一天有了主角再补一件。散修不抽宗门任务，
+	// 能抽的不止三种，所以还能换一件。
 	sv.Sect.RollDaily("2026-11-03", "2026-11-02", false)
 	assert.Len(t, sv.Sect.Daily.Tasks, 2)
 	sv.Sect.RollDaily("2026-11-03", "2026-11-02", true)
-	keys := []string{}
+	require.Len(t, sv.Sect.Daily.Tasks, DailyTaskCount)
 	for _, task := range sv.Sect.Daily.Tasks {
-		keys = append(keys, task.Key)
+		assert.Contains(t, []string{TaskJourney, TaskAbyss, TaskWater, TaskBounty, TaskTravel}, task.Key)
 	}
-	assert.ElementsMatch(t, []string{TaskJourney, TaskAbyss, TaskWater}, keys)
-	assert.Zero(t, sv.Sect.View(2000).Daily.RerollsLeft)
+	assert.Equal(t, 1, sv.Sect.View(2000).Daily.RerollsLeft)
 	steps := []string{}
 	for _, g := range sv.guide() {
 		steps = append(steps, g.Key)

@@ -144,6 +144,9 @@ func (sv *Save) FinishTravel(token string, now int64) (*TravelLoot, error) {
 	loot := &TravelLoot{Region: progress.Region, Seconds: progress.Elapsed, Exp: progress.Exp, Res: progress.Res, Capped: progress.Capped}
 	h.addExp(loot.Exp)
 	sv.Sect.gain(loot.Res)
+	if loot.Seconds >= DailyTravelSeconds {
+		sv.Sect.Progress(TaskTravel, 1)
+	}
 	h.Travel = nil
 	h.Last = max(h.Last, now)
 	return loot, nil

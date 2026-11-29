@@ -294,6 +294,11 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	c.Done = true
+	if duel.Kind == DuelBounty {
+		sv.Sect.Progress(TaskBounty, 1)
+	} else {
+		sv.Sect.Progress(TaskSect, 1)
+	}
 	evs = append(evs, sv.Sect.gain(c.Reward)...)
 	return append(evs, sv.GrantMerit(c.Merit)...), nil
 }

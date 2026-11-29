@@ -145,9 +145,10 @@ type Sect struct {
 	// Garden 是掌门亲手打理的灵田，Rare 是灵田种出来的灵药。
 	Garden Garden         `json:"garden"`
 	Rare   map[string]int `json:"rare,omitempty"`
-	// Daily 是今天的功课；hasHero 是最近一次 RollDaily 时存档里有没有主角(换功课时用，不存档)。
+	// Daily 是今天的功课；hasHero、inSect 是最近一次换天时存档里有没有主角、主角是不是宗门弟子(换功课时用，不存档)。
 	Daily   Daily `json:"daily"`
 	hasHero bool
+	inSect  bool
 	// Back 是最近一次离开超过离线结算上限以后回来的那一次，问道页顶上据此说明补算了多少(见 Agenda)。
 	Back *Comeback `json:"back,omitempty"`
 }

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -108,4 +109,46 @@ func TestDailyReroll(t *testing.T) {
 	assert.NotEqual(t, s.Daily.Tasks[0].Key, s.Daily.Tasks[1].Key)
 	assert.NotEqual(t, s.Daily.Tasks[2].Key, s.Daily.Tasks[1].Key)
 	assert.ErrorIs(t, s.rerollDaily(2), ErrUnavailable, "one reroll a day")
+}
+
+// 悬赏、宗门任务与走满一小时的游历记进每日功课；宗门任务只有宗门弟子才抽得到。
+func TestWorldActivitiesCountForDailyTasks(t *testing.T) {
+	sv := looseSave(t)
+	sv.RollSaveDaily("d1", "d0")
+	isSect := func(spec DailyTaskSpec) bool { return spec.Key == TaskSect }
+	assert.False(t, slices.ContainsFunc(sv.Sect.dailyPool(true, nil), isSect), "a loose cultivator has no sect tasks")
+	sv.Sect.Daily.Tasks = []DailyTask{{Key: TaskBounty, Need: 1}, {Key: TaskTravel, Need: 1}, {Key: TaskSect, Need: 1}}
+
+	bounty := sv.Duels.Bounties[0]
+	bounty.Region = 0
+	_, err := sv.StartDuel(DuelBounty, bounty.Id, 5, 100)
+	require.NoError(t, err)
+	_, err = sv.FinishDuel(duelLost, 200)
+	require.NoError(t, err)
+	assert.Zero(t, sv.Sect.Daily.Tasks[0].Have, "a lost bounty does not count")
+	_, err = sv.StartDuel(DuelBounty, bounty.Id, 6, 300)
+	require.NoError(t, err)
+	_, err = sv.FinishDuel(duelWon, 400)
+	require.NoError(t, err)
+	assert.Equal(t, 1, sv.Sect.Daily.Tasks[0].Have)
+
+	require.NoError(t, sv.StartTravel(0, 1000))
+	_, err = sv.FinishTravel(sv.Hero.Travel.Token, 1000+DailyTravelSeconds-1)
+	require.NoError(t, err)
+	assert.Zero(t, sv.Sect.Daily.Tasks[1].Have, "a trip cut short does not count")
+	require.NoError(t, sv.StartTravel(0, 5000))
+	_, err = sv.FinishTravel(sv.Hero.Travel.Token, 5000+DailyTravelSeconds)
+	require.NoError(t, err)
+	assert.Equal(t, 1, sv.Sect.Daily.Tasks[1].Have)
+
+	require.NoError(t, sv.JoinSect("jingang", 9000))
+	sv.RollSaveDaily("d1", "d0")
+	assert.True(t, slices.ContainsFunc(sv.Sect.dailyPool(true, nil), isSect), "a disciple can draw sect tasks")
+	task := sv.Duels.Tasks[0]
+	task.Region = 0
+	_, err = sv.StartDuel(DuelTask, task.Id, 8, 9100)
+	require.NoError(t, err)
+	_, err = sv.FinishDuel(duelWon, 9200)
+	require.NoError(t, err)
+	assert.Equal(t, 1, sv.Sect.Daily.Tasks[2].Have)
 }

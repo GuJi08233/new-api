@@ -19,10 +19,24 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoShell } from '../wendao/shell';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
+
+// 功课的「去做」跳到哪个板块；在功课所在的这一页就能做的(处理奇遇、升级建筑、宗门任务)不给。
+const DAILY_GO = {
+  harvest: { part: 'sect', tab: 'garden' },
+  water: { part: 'sect', tab: 'garden' },
+  craft: { part: 'sect', tab: 'alchemy' },
+  claim: { part: 'sect', tab: 'missions' },
+  journey: { part: 'journey', tab: 'map' },
+  abyss: { part: 'abyss' },
+  trade: { part: 'sect', tab: 'market' },
+  bounty: { part: 'world', view: 'bounties' },
+  travel: { part: 'world', view: 'travel' },
+};
 
 // 三件功课都领了奖励、宝箱还没开。
 export function dailyChestReady(daily) {
@@ -46,10 +60,15 @@ export function dailyPending(daily) {
 // 每日功课：今天的三件小事、做到几次、领奖与换一件；三件都领了开宝箱。
 const DailyPanel = ({ sect, busy, act }) => {
   const { t } = useTranslation();
+  const { go, agenda } = useWendaoShell();
   const daily = sect.daily;
   if (!daily || daily.tasks.length === 0) return null;
   const names = getDailyTaskText(t);
   const chestReady = dailyChestReady(daily);
+  // 悬赏去待办里那个有能接的悬赏的地域，没有时去出生地。
+  const bountyRegion = agenda?.todos?.find(
+    (todo) => todo.key === 'bounties',
+  )?.region;
   return (
     <div className='sc-daily'>
       <h4 className='sc-heading'>
@@ -64,6 +83,7 @@ const DailyPanel = ({ sect, busy, act }) => {
       <div className='sc-daily-list'>
         {daily.tasks.map((task, index) => {
           const done = task.have >= task.need;
+          const target = DAILY_GO[task.key];
           return (
             <div
               key={`${task.key}-${index}`}
@@ -95,18 +115,35 @@ const DailyPanel = ({ sect, busy, act }) => {
                   {t('领取')}
                 </Button>
               ) : (
-                daily.rerolls_left > 0 && (
-                  <Button
-                    size='small'
-                    type='tertiary'
-                    theme='borderless'
-                    icon={<RefreshCw size={13} />}
-                    disabled={busy}
-                    onClick={() => act('daily_reroll', { index })}
-                  >
-                    {t('换一件')}
-                  </Button>
-                )
+                <>
+                  {target && (
+                    <Button
+                      size='small'
+                      type='tertiary'
+                      icon={<ArrowRight size={13} />}
+                      onClick={() =>
+                        go({
+                          ...target,
+                          region: task.key === 'bounty' ? bountyRegion : 0,
+                        })
+                      }
+                    >
+                      {t('去做')}
+                    </Button>
+                  )}
+                  {daily.rerolls_left > 0 && (
+                    <Button
+                      size='small'
+                      type='tertiary'
+                      theme='borderless'
+                      icon={<RefreshCw size={13} />}
+                      disabled={busy}
+                      onClick={() => act('daily_reroll', { index })}
+                    >
+                      {t('换一件')}
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           );

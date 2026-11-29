@@ -141,6 +141,9 @@ export const getDailyTaskText = (t) => ({
   journey: (n) => t('历练中打赢 {{n}} 场', { n }),
   abyss: (n) => t('走完九幽秘境 {{n}} 轮', { n }),
   trade: (n) => t('在万宝阁成交 {{n}} 笔', { n }),
+  bounty: (n) => t('完成悬赏 {{n}} 张', { n }),
+  travel: (n) => t('游历一小时以上归来 {{n}} 次', { n }),
+  sect: (n) => t('完成宗门任务 {{n}} 件', { n }),
 });
 
 // 灵药：灵田种出来的稀罕材料。

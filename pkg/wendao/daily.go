@@ -13,6 +13,8 @@ const (
 	DailyRerolls = 1
 	// DailyStreakBonus 是连续几天开宝箱多给一颗洗髓丹。
 	DailyStreakBonus = 7
+	// DailyTravelSeconds 是一次游历至少走多久才算「游历归来」的功课，免得出发马上结束就算做完。
+	DailyTravelSeconds = 3600
 )
 
 // 功课。
@@ -26,6 +28,9 @@ const (
 	TaskJourney = "journey" // 历练里打赢
 	TaskAbyss   = "abyss"   // 走完一轮九幽秘境
 	TaskTrade   = "trade"   // 在万宝阁成交
+	TaskBounty  = "bounty"  // 完成悬赏
+	TaskTravel  = "travel"  // 游历归来
+	TaskSect    = "sect"    // 完成宗门任务(宗门弟子)
 )
 
 // DailyTaskSpec 是一种功课要做几次。
@@ -45,7 +50,16 @@ var DailyTasks = []DailyTaskSpec{
 	{Key: TaskJourney, Need: 2},
 	{Key: TaskAbyss, Need: 1},
 	{Key: TaskTrade, Need: 1},
+	{Key: TaskBounty, Need: 1},
+	{Key: TaskTravel, Need: 1},
+	{Key: TaskSect, Need: 1},
 }
+
+// heroTasks 是要有主角才做得成的功课；soloTasks 是没开宗也能做的功课。
+var (
+	heroTasks = []string{TaskJourney, TaskBounty, TaskTravel, TaskSect}
+	soloTasks = []string{TaskJourney, TaskAbyss, TaskWater, TaskBounty, TaskTravel, TaskSect}
+)
 
 // DailyTask 是今天的一件功课：做了几次、奖励领了没有。
 type DailyTask struct {
@@ -73,15 +87,16 @@ func DailyTaskReward(hall int) Cost {
 // chestRares 是宝箱里那份灵药的权重：朱果、九叶灵芝、七彩莲。
 var chestRares = []int{60, 30, 10}
 
-// dailyPool 是今天能抽的功课：还没有主角时不抽历练，主殿不够时不抽万宝阁。
+// dailyPool 是今天能抽的功课：还没有主角时不抽历练、悬赏、游历，主殿不够时不抽万宝阁，不是宗门弟子时不抽宗门任务。
 func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
 	var pool []DailyTaskSpec
 	for _, spec := range DailyTasks {
-		if (spec.Key == TaskJourney && !hasHero) || (spec.Key == TaskTrade && s.CanTrade() != nil) {
+		if (!hasHero && slices.Contains(heroTasks, spec.Key)) || (spec.Key == TaskTrade && s.CanTrade() != nil) ||
+			(spec.Key == TaskSect && !s.inSect) {
 			continue
 		}
-		// 没开宗时只抽不用宗门的：历练、秘境、帮道友浇灌。
-		if !s.IsFounded() && spec.Key != TaskJourney && spec.Key != TaskAbyss && spec.Key != TaskWater {
+		// 没开宗时只抽不用宗门的：历练、秘境、浇灌、悬赏、游历与宗门任务。
+		if !s.IsFounded() && !slices.Contains(soloTasks, spec.Key) {
 			continue
 		}
 		if slices.ContainsFunc(exclude, func(t DailyTask) bool { return t.Key == spec.Key }) {
@@ -113,9 +128,10 @@ func (s *Sect) RollDaily(day string, yesterday string, hasHero bool) {
 	}
 }
 
-// RollSaveDaily 按存档里有没有主角换到 day 这一天的功课，还没有宗门时什么都不做。
+// RollSaveDaily 按存档里有没有主角、是不是宗门弟子换到 day 这一天的功课，还没有宗门时什么都不做。
 func (sv *Save) RollSaveDaily(day string, yesterday string) {
 	if sv.Sect != nil {
+		sv.Sect.inSect = sv.Identity() == "disciple"
 		sv.Sect.RollDaily(day, yesterday, sv.Hero != nil)
 	}
 	sv.RollDuels(day)
