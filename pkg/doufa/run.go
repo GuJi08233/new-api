@@ -32,6 +32,7 @@ var ErrRunAction = errors.New("doufa: run action not available")
 // floorPool 是一重的敌人与房间：前三重各有自己的一份(第一重迷雾林，第二重赤炎窟，第三重幽冥渊)，更深的重数在前两份里
 // 轮流，强度按重数往上加。
 type floorPool struct {
+	Key      string
 	Rooms    []string
 	Foes     []string
 	Elite    string
@@ -40,9 +41,9 @@ type floorPool struct {
 }
 
 var floorPools = []floorPool{
-	{Rooms: []string{"glade", "ruins"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"}, Elite: "goblin_chief", Boss: "slime_king", BossRoom: "glade"},
-	{Rooms: []string{"cavern", "ruins"}, Foes: []string{"werewolf", "shade_mage", "lava_elemental", "beetle", "goblin"}, Elite: "troll", Boss: "flame_lord", BossRoom: "cavern"},
-	{Rooms: []string{"ruins", "glade"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "nether_hound", "hungry_ghost"}, Elite: "lich", Boss: "abyss_drake", BossRoom: "ruins"},
+	{Key: "mist", Rooms: []string{"glade", "ruins"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"}, Elite: "goblin_chief", Boss: "slime_king", BossRoom: "glade"},
+	{Key: "flame", Rooms: []string{"cavern", "ruins"}, Foes: []string{"werewolf", "shade_mage", "lava_elemental", "beetle", "goblin"}, Elite: "troll", Boss: "flame_lord", BossRoom: "cavern"},
+	{Key: "nether", Rooms: []string{"ruins", "glade"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "nether_hound", "hungry_ghost"}, Elite: "lich", Boss: "abyss_drake", BossRoom: "ruins"},
 }
 
 // cyclePools 是更深的重数轮流用的份数：第四重起照旧迷雾林、赤炎窟轮流，与有幽冥渊之前一样。没记下份数的一轮(有幽冥渊
@@ -177,10 +178,28 @@ func (r *Run) pool() floorPool {
 	if n < cyclePools || n > len(floorPools) {
 		n = cyclePools
 	}
-	if i := r.Floor - 1; i < n {
+	i := max(r.Floor-1, 0)
+	if i < n {
 		return floorPools[i]
 	}
-	return floorPools[(r.Floor-1)%cyclePools]
+	return floorPools[i%cyclePools]
+}
+
+// PoolKey 返回这一重对应的境域标识(mist 迷雾林、flame 赤炎窟、nether 幽冥渊)，兼容旧局份数。
+func (r *Run) PoolKey() string { return r.pool().Key }
+
+// RestHealPct 是静修回复的生命上限百分数(含调息天赋)。
+func (r *Run) RestHealPct() int {
+	return restHeal + r.talentTotal(func(t Talent) int { return t.Rest })
+}
+
+// RestHealHP 是此刻进静修房实际能回复多少生命(不超过生命上限)。
+func (r *Run) RestHealHP() int {
+	maxHP := r.MaxHP()
+	if r.HP >= maxHP {
+		return 0
+	}
+	return min(maxHP, r.HP+maxHP*r.RestHealPct()/100) - r.HP
 }
 
 // Score 是这一轮走了多深：每重 FloorSteps 步，打倒首领算走完一重。
@@ -219,7 +238,7 @@ func (r *Run) Enter(choice int, now int64) error {
 	case "shrine":
 		r.Offer = &Offer{Kind: "blessing", Items: r.draw(r.missingBlessings(), 3)}
 	case "rest":
-		r.HP = min(r.MaxHP(), r.HP+r.MaxHP()*(restHeal+r.talentTotal(func(t Talent) int { return t.Rest }))/100)
+		r.HP += r.RestHealHP()
 		r.next()
 	}
 	return nil

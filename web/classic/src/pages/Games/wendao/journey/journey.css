@@ -811,11 +811,41 @@
   text-align: center;
   pointer-events: none;
 }
+.jn-gear-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .jn-gear h5 {
   margin: 6px 0 0;
   font-family: var(--wd-serif);
   font-size: 15px;
   letter-spacing: 1px;
+}
+.jn-gear-bonus {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wd-ink-2);
+  font-weight: 600;
+}
+.jn-relic-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--wd-ink);
+  font-size: 13px;
+}
+.jn-relic-title .cv-plus {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wd-red);
+}
+.jn-relic .cv-kind {
+  color: var(--wd-paper);
 }
 .jn-relics,
 .jn-recipes {

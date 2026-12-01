@@ -22,7 +22,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'bun:test';
 import { ReturnReport, agendaTarget } from './AgendaReport';
 import { getRegionText } from './duel/text';
-import { getResourceNames } from '../sect/text';
+import { activeTalentEffects, restRoomDesc } from './doufa/text';
+import {
+  buildingEffectText,
+  getPillText,
+  getResourceNames,
+} from '../sect/text';
 
 const t = (key, values = {}) =>
   key.replace(/{{(\w+)}}/g, (_, name) => String(values[name] ?? `{{${name}}}`));
@@ -161,5 +166,58 @@ describe('目标和待办定位', () => {
       tab: 'map',
       node: 'c1_town',
     });
+    expect(
+      agendaTarget({ key: 'can_found', part: 'sect', tab: 'overview' }),
+    ).toEqual({
+      part: 'sect',
+      tab: 'overview',
+    });
+  });
+});
+
+describe('秘境与宗门效果展示', () => {
+  test('秘境营地汇总已激活天赋，静修房按服务端回复量展示', () => {
+    const catalog = [
+      { id: 'vitality', costs: [20, 40, 60], mods: { vigor: 8 } },
+      { id: 'might', costs: [30, 60, 90], mods: { damage: 4 } },
+      { id: 'anchor', costs: [40], retreats: 1 },
+      { id: 'medic', costs: [40], rest: 10 },
+      { id: 'fortune', costs: [80], blessings: 1 },
+    ];
+    expect(
+      activeTalentEffects(
+        catalog,
+        { vitality: 2, might: 5, anchor: 1, medic: 1, fortune: 1 },
+        t,
+      ),
+    ).toEqual(['生命 +16', '伤害 +12%', '退路 +1', '静修 +10%', '开局祝福 +1']);
+    expect(
+      restRoomDesc({ rest_heal_pct: 45, rest_heal_hp: 52 }, '默认', t),
+    ).toBe('回复 45% 生命（+52）');
+    expect(
+      restRoomDesc({ rest_heal_pct: 45, rest_heal_hp: 0 }, '默认', t),
+    ).toBe('回复 45% 生命（生命已满）');
+    expect(restRoomDesc(null, '默认', t)).toBe('默认');
+  });
+
+  test('宗门建筑效果格式化覆盖未建、产出与丹房解锁', () => {
+    const pills = getPillText(t);
+    expect(buildingEffectText('mine', null, pills, t)).toBe('尚未建造');
+    expect(
+      buildingEffectText(
+        'hall',
+        { stone_h: 60, cap: 5, missions: 2 },
+        pills,
+        t,
+      ),
+    ).toBe('灵石 60/时 · 弟子 5 名 · 派遣 2 队');
+    expect(
+      buildingEffectText(
+        'alchemy',
+        { double_pct: 8, unlocks: ['qi', 'peiyuan'] },
+        pills,
+        t,
+      ),
+    ).toBe('多出一颗 8% · 解锁 聚气丹、培元丹');
   });
 });

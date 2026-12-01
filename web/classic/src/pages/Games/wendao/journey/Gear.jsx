@@ -18,17 +18,24 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
-import { FlaskConical, Gem, KeyRound } from 'lucide-react';
+import { Button, Tooltip } from '@douyinfe/semi-ui';
+import { Anvil, FlaskConical, Gem, KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford } from '../../sect/parts';
+import { getRefineKindText, refineEffect } from '../cave/text';
 import { getKeyText } from './text';
 
 // 旧法宝的祭炼与丹符转为历练斗法加成；出战武器另在世界配置。
-const Gear = ({ info, hero, res, busy, act }) => {
+const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
+  const refineRules = info.refine;
+  const refineKinds = refineRules ? getRefineKindText(t, refineRules) : null;
+  const refineBonus = hero.refine_bonus;
+  const hasRefineBonus =
+    refineBonus &&
+    (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
   const potionEffects = {
     heal: t('本场生命上限 +20'),
     fire: t('本场伤害 +10%'),
@@ -50,27 +57,70 @@ const Gear = ({ info, hero, res, busy, act }) => {
   const owned = Object.entries(hero.keys).filter(([, n]) => n > 0);
   return (
     <div className='jn-gear'>
-      <h5>
-        {t('法宝（佩戴 {{worn}} / {{slots}}）', {
-          worn: hero.worn.length,
-          slots: hero.relic_slots,
-        })}
-      </h5>
+      <div className='jn-gear-head'>
+        <h5>
+          {t('法宝（佩戴 {{worn}} / {{slots}}）', {
+            worn: hero.worn.length,
+            slots: hero.relic_slots,
+          })}
+        </h5>
+        {onGo && (hero.cave?.forge || 0) > 0 && (
+          <Button
+            size='small'
+            type='tertiary'
+            icon={<Anvil size={13} />}
+            onClick={() => onGo({ tab: 'cave', view: 'forge' })}
+          >
+            {t('去器室祭炼')}
+          </Button>
+        )}
+      </div>
       <p className='jn-muted'>{t('境界每高一层大境界，多戴一件法宝')}</p>
       <p className='jn-muted'>
         {t(
           '佩戴后的祭炼加成计入历练斗法；出战武器与法术在世界的斗法配置里选择。',
         )}
       </p>
+      {hasRefineBonus && (
+        <p className='jn-gear-bonus'>
+          {t(
+            '戴着的法宝祭炼加成：生命 +{{hp}} · 护体 +{{block}} · 力量 +{{str}}',
+            {
+              hp: refineBonus.hp,
+              block: refineBonus.block,
+              str: refineBonus.strength,
+            },
+          )}
+        </p>
+      )}
       <div className='jn-relics'>
         {hero.relics.map((id) => {
           const worn = hero.worn.includes(id);
+          const level = hero.refine[id] || 0;
+          const kind = refineRules?.kinds?.[id] || 'vital';
+          const kindInfo = refineKinds?.[kind];
           return (
             <div key={id} className={`jn-relic ${worn ? 'is-worn' : ''}`}>
               <Gem size={16} />
               <div>
-                <strong>{text.relics[id]?.name}</strong>
-                <span>{t('祭炼 {{n}} 级', { n: hero.refine[id] || 0 })}</span>
+                <span className='jn-relic-title'>
+                  <Tooltip content={text.relics[id]?.desc}>
+                    <strong>{text.relics[id]?.name}</strong>
+                  </Tooltip>
+                  {level > 0 && <em className='cv-plus'>+{level}</em>}
+                  {kindInfo && (
+                    <Tooltip content={kindInfo.desc}>
+                      <span className={`cv-kind is-${kind}`}>
+                        {kindInfo.name}
+                      </span>
+                    </Tooltip>
+                  )}
+                </span>
+                <span>
+                  {refineRules
+                    ? refineEffect(t, refineRules, kind, level)
+                    : t('祭炼 {{n}} 级', { n: level })}
+                </span>
               </div>
               <Button
                 size='small'

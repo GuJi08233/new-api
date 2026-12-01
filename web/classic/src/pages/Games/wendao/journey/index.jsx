@@ -256,6 +256,7 @@ const JourneyPage = () => {
               now={now}
               busy={busy}
               selected={selected}
+              focus={focused}
               onSelect={setSelected}
               onStory={(next) => setStory({ ...next, key: Date.now() })}
               onVisit={(node, option) => act('visit', { node, option })}
@@ -323,6 +324,7 @@ const JourneyPage = () => {
               res={state.res}
               busy={busy}
               act={act}
+              onGo={(target) => go({ part: 'journey', ...target })}
             />
           </TabPane>
         </Tabs>

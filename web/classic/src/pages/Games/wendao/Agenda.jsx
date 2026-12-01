@@ -71,6 +71,7 @@ const TODO_ICONS = {
   hero_break: Zap,
   daily: ClipboardCheck,
   stipend: Landmark,
+  can_found: Landmark,
   furnace_stoke: Flame,
   qi: Pill,
   disciple_break: Users,
@@ -110,6 +111,8 @@ const todoText = (todo, t) => {
       return t('功课有 {{n}} 份奖励可领', { n });
     case 'stipend':
       return t('今天的宗门俸禄还没领');
+    case 'can_found':
+      return t('境界与灵石已齐，可以开宗立派了');
     case 'furnace_stoke':
       return t('{{n}} 炉丹可以调火', { n });
     case 'qi':

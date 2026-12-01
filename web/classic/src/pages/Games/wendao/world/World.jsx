@@ -308,7 +308,7 @@ const WorldPage = () => {
             <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
             <Button
               size='small'
-              onClick={() => go({ part: 'journey', tab: 'map' })}
+              onClick={() => go({ part: 'journey', tab: 'map', chapter: here })}
             >
               {t('去历练')}
             </Button>

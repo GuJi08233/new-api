@@ -456,6 +456,18 @@
   color: var(--semi-color-text-2);
 }
 
+.sc-building-effect {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--semi-color-text-1);
+}
+
+.sc-building-next {
+  color: var(--wd-red, var(--semi-color-primary));
+  font-weight: 600;
+}
+
 .sc-building-foot {
   display: flex;
   flex-wrap: wrap;

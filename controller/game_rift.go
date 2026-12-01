@@ -90,8 +90,11 @@ func parseRiftState(session *model.GameSession) *riftState {
 // riftView 是一轮在页面上的样子。deliver 为真时带着刚发出的房间(种子与开局)，页面据此开打；读取状态时已经发出的房间
 // 不再给出种子，只能用一次退路拿到新的(见 doufa.Run.Public)。
 func riftView(session *model.GameSession, run *doufa.Run, deliver bool) gin.H {
-	view := gin.H{"session_id": session.Id, "version": session.Version, "status": session.Status, "run": run.Public(deliver),
-		"max_hp": run.MaxHP(), "score": run.Score(), "floors": run.Floors()}
+	view := gin.H{
+		"session_id": session.Id, "version": session.Version, "status": session.Status, "run": run.Public(deliver),
+		"max_hp": run.MaxHP(), "score": run.Score(), "floors": run.Floors(), "floor_pool": run.PoolKey(),
+		"rest_heal_pct": run.RestHealPct(), "rest_heal_hp": run.RestHealHP(), "crystals": run.Crystals(),
+	}
 	if run.V != doufa.RunStateVersion {
 		view["outdated"] = true
 	}

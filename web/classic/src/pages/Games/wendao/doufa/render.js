@@ -154,10 +154,15 @@ export function createRenderer(canvas, options) {
     g.scale(scale, scale);
     g.fillStyle = pal.paper;
     g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
-    // 赤炎窟的地面淡淡一层赭红。
+    // 赤炎窟的地面淡淡一层赭红，幽冥遗迹淡淡一层玄紫。
     if (f.room === 'cavern') {
       g.globalAlpha = 0.07;
       g.fillStyle = pal.fire;
+      g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
+      g.globalAlpha = 1;
+    } else if (f.room === 'ruins') {
+      g.globalAlpha = 0.06;
+      g.fillStyle = pal.violet;
       g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
       g.globalAlpha = 1;
     }
@@ -295,6 +300,7 @@ export function createRenderer(canvas, options) {
             size: 12,
             color: pal.ice,
           });
+          if (labels.wardBlocked) float(x, y - 20, labels.wardBlocked, pal.ice);
           break;
         case 'deflect':
           burst(x, y, 3, pal.paper, 1.8, 10);
@@ -625,35 +631,86 @@ export function createRenderer(canvas, options) {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    const weapon = content.weapons[p.weapons[p.slot]];
+    const weaponId = p.weapons[p.slot];
+    const weapon = content.weapons[weaponId];
     if (p.swing > 0) {
-      const w = content.weapons[p.weapons[p.slot]];
-      const reach = w.range || 50;
-      const arc = rad(w.arc || 8);
+      const reach = weapon.range || 50;
+      const arc = rad(weapon.arc || 8);
       ctx.save();
-      ctx.globalAlpha = (p.swing / 10) * 0.55;
+      ctx.globalAlpha = (p.swing / 10) * 0.6;
       ctx.strokeStyle = pal.ink;
-      ctx.lineWidth = 7;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(x, y, reach * 0.78, face - arc, face + arc);
-      ctx.stroke();
+      if (weaponId === 'spear') {
+        const thrust = reach * (0.68 + (1 - p.swing / 10) * 0.32);
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(face) * r, y + Math.sin(face) * r);
+        ctx.lineTo(x + Math.cos(face) * thrust, y + Math.sin(face) * thrust);
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(x, y, thrust * 0.9, face - arc, face + arc);
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(x, y, reach * 0.78, face - arc, face + arc);
+        ctx.stroke();
+      }
       ctx.restore();
     }
     const blink = p.hurt > 0 && !reduced && Math.floor(p.hurt / 4) % 2 === 0;
     ctx.save();
     ctx.globalAlpha = blink ? 0.35 : 1;
-    // 手里的法宝：剑是一道墨线，符箓是一张黄纸。
+    // 护心未耗尽时在主角外圈画一道淡青护环，方便直觉判断还能挡几次伤。
+    if (p.ward > 0) {
+      ctx.save();
+      ctx.strokeStyle = pal.ice;
+      ctx.globalAlpha = blink ? 0.3 : 0.72;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 4]);
+      const spin = reduced ? 0 : clock * 0.025;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, spin, spin + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (p.ward > 1) {
+        ctx.fillStyle = pal.ice;
+        for (let i = 0; i < Math.min(p.ward, 5); i++) {
+          const a = -Math.PI / 2 + (i - (Math.min(p.ward, 5) - 1) / 2) * 0.45;
+          ctx.beginPath();
+          ctx.arc(
+            x + Math.cos(a) * (r + 5),
+            y + Math.sin(a) * (r + 5),
+            2.1,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    // 手里的法宝：剑是一道墨线，长枪更长，符箓是一张黄纸。
     ctx.strokeStyle = pal.ink;
     ctx.lineCap = 'round';
     if (weapon.kind === 'melee' && p.swing === 0) {
+      const len = weaponId === 'spear' ? 21 : 15;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(x + Math.cos(face) * (r - 2), y + Math.sin(face) * (r - 2));
-      ctx.lineTo(x + Math.cos(face) * (r + 15), y + Math.sin(face) * (r + 15));
+      ctx.lineTo(
+        x + Math.cos(face) * (r + len),
+        y + Math.sin(face) * (r + len),
+      );
       ctx.stroke();
     } else if (weapon.kind === 'shot') {
-      ctx.fillStyle = p.weapons[p.slot] === 'talisman' ? pal.skin : pal.ink;
+      ctx.fillStyle =
+        weaponId === 'talisman'
+          ? pal.skin
+          : weaponId === 'thunder'
+            ? pal.violet
+            : pal.ink;
       ctx.beginPath();
       ctx.arc(
         x + Math.cos(face) * (r + 5),
@@ -839,23 +896,40 @@ export function createRenderer(canvas, options) {
     ctx.textAlign = 'right';
     ctx.fillStyle = pal.ink;
     if (boss) {
-      const bw = Math.min(260, view.w - 40);
+      const bw = Math.min(280, view.w - 40);
       const bx = (view.w - bw) / 2;
-      const by = view.h - 22;
-      ctx.globalAlpha = 0.72;
+      const by = view.h - 24;
+      ctx.globalAlpha = 0.78;
       ctx.fillStyle = pal.paper;
-      ctx.fillRect(bx - 4, by - 18, bw + 8, 34);
+      ctx.fillRect(bx - 6, by - 20, bw + 12, 38);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = pal.ink;
+      ctx.fillStyle = boss.phase > 0 ? pal.red : pal.ink;
       ctx.textAlign = 'center';
-      ctx.fillText(labels.foe(boss.kind), view.w / 2, by - 5);
-      bar(bx, by, bw, 9, boss.hp, boss.maxHp, pal.red, '');
+      const title =
+        boss.phase > 0 && labels.enraged
+          ? `${labels.foe(boss.kind)} · ${labels.enraged}`
+          : labels.foe(boss.kind);
+      ctx.fillText(title, view.w / 2, by - 6);
+      bar(
+        bx,
+        by,
+        bw,
+        13,
+        boss.hp,
+        boss.maxHp,
+        pal.red,
+        `${Math.max(boss.hp, 0)}/${boss.maxHp}`,
+      );
     } else {
       const shown = Math.min(
         f.wave + (f.marks.length > 0 ? 1 : 0),
         f.waves.length,
       );
-      const text = labels.wave(Math.max(shown, 1), f.waves.length);
+      const left = f.foes.length + f.marks.length;
+      const text =
+        left > 0 && labels.waveLeft
+          ? labels.waveLeft(Math.max(shown, 1), f.waves.length, left)
+          : labels.wave(Math.max(shown, 1), f.waves.length);
       ctx.globalAlpha = 0.72;
       ctx.fillStyle = pal.paper;
       const tw = ctx.measureText(text).width;

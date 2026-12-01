@@ -211,3 +211,33 @@ func TestAgendaKeepsTheDiscipleStipendDuringBattle(t *testing.T) {
 	assert.Contains(t, agenda.Todos, Todo{Key: "stipend", Part: PartSect, N: 1})
 	assert.NotContains(t, todoKeys(agenda.Todos), "bounties")
 }
+
+// 散修达到金丹且灵石够开宗时出现开宗立派待办；入宗门、已开宗、境界或灵石不够、以及战斗中均不提示。
+func TestAgendaCanFoundTodoForReadyLooseCultivator(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	save.Sect = NewStorehouse(1, 0)
+	h := save.Hero
+	h.Realm = FoundRealm - 1
+	save.Sect.Res.Stone = FoundCost
+	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "realm too low")
+
+	h.Realm = FoundRealm
+	save.Sect.Res.Stone = FoundCost - 1
+	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "stone too low")
+
+	save.Sect.Res.Stone = FoundCost
+	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "can_found", Part: PartSect, Tab: "overview", N: 1})
+
+	h.Path = &Path{Sect: "tianjian"}
+	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "sect disciples must leave first")
+	h.Path = nil
+
+	heroAct(t, save, HeroAction{Type: "visit", Node: "c1_oath"})
+	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
+	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "hidden during battle")
+	heroAct(t, save, HeroAction{Type: "flee"})
+
+	_, err := save.FoundSect(0)
+	require.NoError(t, err)
+	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "already founded")
+}

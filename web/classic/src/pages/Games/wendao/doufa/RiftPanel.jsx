@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Dropdown, Modal, TabPane, Tabs } from '@douyinfe/semi-ui';
-import { Backpack, Gem } from 'lucide-react';
+import { Backpack, Crown, Gem } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import GameShop from '../../common/GameShop';
 import { useVisiblePolling } from '../../common/useVisiblePolling';
@@ -40,11 +40,14 @@ import ClassPicker from './ClassPicker';
 import { encodeInputs } from './engine';
 import Fight from './Fight';
 import {
+  activeTalentEffects,
   getBlessingText,
+  getFloorPoolNames,
   getRoomText,
   getTalentText,
   getWeaponNames,
   getWeaponText,
+  restRoomDesc,
 } from './text';
 import './doufa.css';
 
@@ -180,10 +183,16 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const [finished, setFinished] = useState(null);
   const turnstile = usePlayTurnstile(info?.play_turnstile);
   const rooms = getRoomText(t);
+  const floorPools = getFloorPoolNames(t);
   const blessings = getBlessingText(t);
   const weaponNames = getWeaponNames(t);
   const weaponText = getWeaponText(t);
   const itemTexts = getItemText(t);
+  const activeTalents = activeTalentEffects(
+    info.catalog?.talents,
+    info.meta?.talents,
+    t,
+  );
 
   const load = useCallback(async () => {
     const mine = ++requestSeq.current;
@@ -395,6 +404,16 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                   active={state.travel?.active}
                   meditation={state.meditation?.active}
                 />
+                {activeTalents.length > 0 && (
+                  <div className='df-talent-summary'>
+                    <Gem size={13} />
+                    <span>
+                      {t('已激活天赋：{{list}}', {
+                        list: activeTalents.join(' · '),
+                      })}
+                    </span>
+                  </div>
+                )}
                 <ClassPicker value={cls} onChange={setCls} />
                 {error && <div className='df-error'>{error}</div>}
                 <div className='df-actions'>
@@ -449,17 +468,27 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     .map((item) => item.id)
     .filter((id) => meta.items?.[id] > 0);
   const between = !run.room && !run.offer && !run.over;
+  const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
+  const currentStep = Math.min(Math.max(run.step, 0), totalSteps - 1);
+  const floorName = floorPools[session.floor_pool];
 
   return (
     <div className='df-panel'>
       <div className='df-card df-run'>
         <div className='df-run-head'>
           <span className='df-title'>
-            {t('第 {{floor}} 重 · 第 {{step}}/{{total}} 步', {
-              floor: run.floor,
-              step: Math.min(run.step, FLOOR_STEPS - 1) + 1,
-              total: FLOOR_STEPS,
-            })}
+            {floorName
+              ? t('第 {{floor}} 重 · {{realm}} · 第 {{step}}/{{total}} 步', {
+                  floor: run.floor,
+                  realm: floorName,
+                  step: currentStep + 1,
+                  total: totalSteps,
+                })
+              : t('第 {{floor}} 重 · 第 {{step}}/{{total}} 步', {
+                  floor: run.floor,
+                  step: currentStep + 1,
+                  total: totalSteps,
+                })}
           </span>
           <span className='df-run-tools'>
             <Dropdown
@@ -524,6 +553,34 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           <span className='df-chip'>
             {t('退路 {{n}}', { n: run.retreats })}
           </span>
+          <span className='df-chip is-crystals'>
+            <Gem size={12} />
+            {t('道韵 +{{n}}', { n: session.crystals ?? 0 })}
+          </span>
+        </div>
+        <div className='df-steps' aria-label={t('本重进度')}>
+          {Array.from({ length: totalSteps }, (_, idx) => {
+            const isBoss = idx === totalSteps - 1;
+            const stateClass =
+              idx < currentStep
+                ? 'is-done'
+                : idx === currentStep
+                  ? 'is-now'
+                  : '';
+            return (
+              <span
+                key={idx}
+                className={`df-step ${stateClass} ${isBoss ? 'is-boss' : ''}`}
+                title={
+                  isBoss
+                    ? t('第 {{n}} 步 · 首领', { n: idx + 1 })
+                    : t('第 {{n}} 步', { n: idx + 1 })
+                }
+              >
+                {isBoss ? <Crown size={11} /> : idx + 1}
+              </span>
+            );
+          })}
         </div>
         <div className='df-tags'>
           <span className='df-tag-label'>{t('法宝')}</span>
@@ -654,7 +711,11 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 <span className='df-choice-name'>
                   {rooms[kind]?.name || kind}
                 </span>
-                <span className='df-choice-desc'>{rooms[kind]?.desc}</span>
+                <span className='df-choice-desc'>
+                  {kind === 'rest'
+                    ? restRoomDesc(session, rooms[kind]?.desc, t)
+                    : rooms[kind]?.desc}
+                </span>
               </button>
             ))}
           </div>

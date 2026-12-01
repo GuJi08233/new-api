@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   BookOpen,
@@ -78,6 +78,7 @@ const MapPanel = ({
   now,
   busy,
   selected,
+  focus,
   onSelect,
   onVisit,
   onFight,
@@ -89,14 +90,39 @@ const MapPanel = ({
   const nodes = info.nodes;
   const reached = Math.min(hero.realm, info.chapters - 1);
   const selectedChapter = nodes.find((node) => node.id === selected)?.chapter;
-  const [chapter, setChapter] = useState(selectedChapter ?? reached);
-  useEffect(() => setChapter(reached), [reached]);
+  const focusedChapter =
+    typeof focus?.chapter === 'number' && focus.chapter >= 0
+      ? Math.min(focus.chapter, reached)
+      : undefined;
+  const [chapter, setChapter] = useState(
+    selectedChapter ?? focusedChapter ?? reached,
+  );
+  const prevReached = useRef(reached);
+  useEffect(() => {
+    if (prevReached.current !== reached) {
+      prevReached.current = reached;
+      setChapter(reached);
+    }
+  }, [reached]);
   // 从顶上的目标点过来时选中的节点可能在前面的章节里，翻到那一章。只在选中的节点变了时翻，突破以后照常翻到新的一章。
   useEffect(() => {
     if (selectedChapter !== undefined && selectedChapter <= reached)
       setChapter(selectedChapter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
+  // 从世界地图点「去历练」时定位到对应地域的章节；同一条跳转只消费一次，避免突破后被旧跳转拉回前章。
+  const lastFocusSeq = useRef(null);
+  useEffect(() => {
+    if (
+      focus?.seq &&
+      focus.seq !== lastFocusSeq.current &&
+      typeof focus.chapter === 'number' &&
+      focus.chapter >= 0
+    ) {
+      lastFocusSeq.current = focus.seq;
+      setChapter(Math.min(focus.chapter, reached));
+    }
+  }, [focus, reached]);
 
   const shown = nodes.filter((node) => node.chapter === chapter);
   const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));

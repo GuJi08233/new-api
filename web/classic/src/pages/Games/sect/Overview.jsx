@@ -39,6 +39,7 @@ import {
   formatLeft,
   useSectText,
 } from './parts';
+import { buildingEffectText } from './text';
 
 const BUILDING_ICONS = {
   hall: Landmark,
@@ -156,6 +157,17 @@ const Overview = ({ sect, now, busy, act }) => {
                 </span>
               </div>
               <p className='sc-building-desc'>{info?.desc}</p>
+              {(b.current || b.next) && (
+                <p className='sc-building-effect'>
+                  {buildingEffectText(b.key, b.current, text.pills, t)}
+                  {b.next && (
+                    <span className='sc-building-next'>
+                      {' → '}
+                      {buildingEffectText(b.key, b.next, text.pills, t)}
+                    </span>
+                  )}
+                </p>
+              )}
               <div className='sc-building-foot'>
                 {b.cost ? (
                   <>

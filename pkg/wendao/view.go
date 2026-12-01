@@ -4,12 +4,59 @@ import "math"
 
 // 页面上看到的宗门：随机数状态、产出零头不下发，数值(花费、产出、成功率)都由服务端算好。
 
+type BuildingEffect struct {
+	StonePerHour int      `json:"stone_h,omitempty"`
+	HerbPerHour  int      `json:"herb_h,omitempty"`
+	OrePerHour   int      `json:"ore_h,omitempty"`
+	Cap          int      `json:"cap,omitempty"`
+	Missions     int      `json:"missions,omitempty"`
+	Plots        int      `json:"plots,omitempty"`
+	CultivatePct int      `json:"cultivate_pct,omitempty"`
+	DoublePct    int      `json:"double_pct,omitempty"`
+	PowerPct     int      `json:"power_pct,omitempty"`
+	MissionPct   int      `json:"mission_pct,omitempty"`
+	Unlocks      []string `json:"unlocks,omitempty"`
+}
+
 type BuildingView struct {
 	Key   string `json:"key"`
 	Level int    `json:"level"`
 	// Cost 是升到下一级的花费，已满级为空；Blocked 表示要先升主殿。
-	Cost    *Cost `json:"cost"`
-	Blocked bool  `json:"blocked"`
+	Cost    *Cost           `json:"cost"`
+	Blocked bool            `json:"blocked"`
+	Current *BuildingEffect `json:"current,omitempty"`
+	Next    *BuildingEffect `json:"next,omitempty"`
+}
+
+// buildingEffect 按服务端数值表给出建筑在 level 级的基准效果(不含帮工与仙盟倍率)，供页面展示当前与下一级收益对比。
+func buildingEffect(key string, level int) *BuildingEffect {
+	if level <= 0 {
+		return nil
+	}
+	switch key {
+	case BuildingHall:
+		return &BuildingEffect{StonePerHour: hallStonePerLevel * level, Cap: 2 + level, Missions: 1 + level/3}
+	case BuildingField:
+		return &BuildingEffect{HerbPerHour: fieldHerbPerLevel * level, Plots: PlotCount(level)}
+	case BuildingMine:
+		return &BuildingEffect{OrePerHour: mineOrePerLevel * level}
+	case BuildingArray:
+		return &BuildingEffect{StonePerHour: arrayStonePerLevel * level, CultivatePct: int(math.Round(arrayCultivate * 100 * float64(level)))}
+	case BuildingAlchemy:
+		var unlocks []string
+		seen := map[string]bool{}
+		for _, spec := range Pills {
+			if spec.Alchemy == level && !seen[spec.Key] {
+				seen[spec.Key] = true
+				unlocks = append(unlocks, spec.Key)
+			}
+		}
+		return &BuildingEffect{DoublePct: alchemyDouble * level, Unlocks: unlocks}
+	case BuildingLibrary:
+		return &BuildingEffect{PowerPct: int(math.Round(libraryPower * 100 * float64(level))), MissionPct: libraryMission * level}
+	default:
+		return nil
+	}
 }
 
 type DiscipleView struct {
@@ -101,11 +148,12 @@ func (s *Sect) View(now int64) View {
 	hall := s.Buildings[BuildingHall]
 	for _, key := range BuildingOrder {
 		level := s.Buildings[key]
-		b := BuildingView{Key: key, Level: level}
+		b := BuildingView{Key: key, Level: level, Current: buildingEffect(key, level)}
 		if level < MaxBuildingLevel {
 			cost := BuildingCost(key, level+1)
 			b.Cost = &cost
 			b.Blocked = key != BuildingHall && level+1 > hall
+			b.Next = buildingEffect(key, level+1)
 		}
 		v.Buildings = append(v.Buildings, b)
 	}

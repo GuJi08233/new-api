@@ -188,6 +188,9 @@ func (sv *Save) todos(now int64, day string) []Todo {
 	if sv.Identity() == "disciple" {
 		add(boolInt(sv.Hero.Path.Stipend != day), Todo{Key: "stipend", Part: PartSect})
 	}
+	if sv.Identity() == "loose" && h != nil && h.Realm >= FoundRealm && s.Res.Stone >= FoundCost {
+		add(1, Todo{Key: "can_found", Part: PartSect, Tab: "overview"})
+	}
 	if h != nil {
 		add(h.brewsWhere(func(b *Brew) bool {
 			from, to := b.StokeWindow()

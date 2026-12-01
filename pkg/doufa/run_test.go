@@ -174,6 +174,36 @@ func TestRunFloorEnemies(t *testing.T) {
 		}
 	}
 	assert.Contains(t, waves[len(waves)-1], Group{Foe: "lich", N: 1}, "the elite joins the last wave")
+
+	// PoolKey follows floorPools and respects legacy Pools snapshot.
+	poolCases := []struct {
+		pools int
+		floor int
+		key   string
+	}{
+		{len(floorPools), 1, "mist"},
+		{len(floorPools), 2, "flame"},
+		{len(floorPools), 3, "nether"},
+		{len(floorPools), 4, "flame"},
+		{len(floorPools), 5, "mist"},
+		{0, 3, "mist"},
+	}
+	for _, tc := range poolCases {
+		r, err := NewRun(7, "warrior", nil)
+		require.NoError(t, err)
+		r.Pools, r.Floor = tc.pools, tc.floor
+		assert.Equal(t, tc.key, r.PoolKey())
+	}
+
+	// RestHealPct and RestHealHP reflect the medic talent and clamp at MaxHP.
+	healer, err := NewRun(7, "warrior", map[string]int{"medic": 1})
+	require.NoError(t, err)
+	assert.Equal(t, restHeal+10, healer.RestHealPct())
+	assert.Zero(t, healer.RestHealHP(), "full HP heals 0")
+	healer.HP = healer.MaxHP() - 10
+	assert.Equal(t, 10, healer.RestHealHP(), "clamps to missing HP")
+	healer.HP = 10
+	assert.Equal(t, healer.MaxHP()*(restHeal+10)/100, healer.RestHealHP())
 }
 
 // 祝福叠成加成并进到开局里，生命上限跟着变；宝库的法宝换掉指定的那一件；静修回血；不要也可以。

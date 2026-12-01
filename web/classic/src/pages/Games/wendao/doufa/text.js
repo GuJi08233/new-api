@@ -55,6 +55,13 @@ export const getSkillText = (t) => ({
   blades: t('几把飞剑绕身旋转，碰到的敌人受伤，飞弹被打掉'),
 });
 
+// 秘境每一重的境域名，标识与 pkg/doufa 的 floorPools 一致。
+export const getFloorPoolNames = (t) => ({
+  mist: t('迷雾林'),
+  flame: t('赤炎窟'),
+  nether: t('幽冥渊'),
+});
+
 // 秘境斗法里每一步能进的房间。
 export const getRoomText = (t) => ({
   fight: { name: t('战斗'), desc: t('两三波敌人，打完有时给一样祝福') },
@@ -93,6 +100,39 @@ export const getTalentText = (t) => {
     fortune: { name: t('福缘'), desc: t('开局获得一样随机祝福') },
   };
 };
+
+// 营地出征页展示已点出的道韵天赋合计，数值直接来自服务端的 catalog.talents。
+export function activeTalentEffects(talents, owned, t) {
+  if (!talents?.length || !owned) return [];
+  const lines = [];
+  for (const talent of talents) {
+    const level = Math.min(owned[talent.id] || 0, talent.costs?.length || 0);
+    if (level <= 0) continue;
+    const mods = talent.mods || {};
+    if (mods.vigor) lines.push(t('生命 +{{n}}', { n: mods.vigor * level }));
+    if (mods.damage) lines.push(t('伤害 +{{n}}%', { n: mods.damage * level }));
+    if (mods.speed) lines.push(t('移速 +{{n}}%', { n: mods.speed * level }));
+    if (mods.regen) lines.push(t('回灵 +{{n}}%', { n: mods.regen * level }));
+    if (talent.retreats)
+      lines.push(t('退路 +{{n}}', { n: talent.retreats * level }));
+    if (talent.rest) lines.push(t('静修 +{{n}}%', { n: talent.rest * level }));
+    if (talent.blessings)
+      lines.push(t('开局祝福 +{{n}}', { n: talent.blessings * level }));
+  }
+  return lines;
+}
+
+// 静修房文案：按服务端算好的回复比例与实际回血量显示，包含调息天赋。
+export function restRoomDesc(session, fallback, t) {
+  if (!session || typeof session.rest_heal_pct !== 'number') return fallback;
+  if (session.rest_heal_hp > 0) {
+    return t('回复 {{pct}}% 生命（+{{hp}}）', {
+      pct: session.rest_heal_pct,
+      hp: session.rest_heal_hp,
+    });
+  }
+  return t('回复 {{pct}}% 生命（生命已满）', { pct: session.rest_heal_pct });
+}
 
 // 祝福：数值取自 content.json，与服务端算的加成一致。
 export const getBlessingText = (t) => {

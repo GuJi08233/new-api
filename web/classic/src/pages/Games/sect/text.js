@@ -103,6 +103,46 @@ export const getBuildingText = (t) => ({
   },
 });
 
+// 按服务端 BuildingEffect 格式化一栋建筑在某一级时的基准效果(不含帮工与仙盟倍率)。
+export function buildingEffectText(key, effect, pills, t) {
+  if (!effect) return t('尚未建造');
+  switch (key) {
+    case 'hall':
+      return t('灵石 {{stone}}/时 · 弟子 {{cap}} 名 · 派遣 {{missions}} 队', {
+        stone: effect.stone_h,
+        cap: effect.cap,
+        missions: effect.missions,
+      });
+    case 'field':
+      return t('灵草 {{herb}}/时 · 灵田 {{plots}} 块', {
+        herb: effect.herb_h,
+        plots: effect.plots,
+      });
+    case 'mine':
+      return t('玄铁 {{ore}}/时', { ore: effect.ore_h });
+    case 'array':
+      return t('灵石 {{stone}}/时 · 修炼 +{{pct}}%', {
+        stone: effect.stone_h,
+        pct: effect.cultivate_pct,
+      });
+    case 'alchemy': {
+      const base = t('多出一颗 {{pct}}%', { pct: effect.double_pct });
+      if (!effect.unlocks?.length) return base;
+      const names = effect.unlocks
+        .map((id) => pills?.[id]?.name || id)
+        .join('、');
+      return `${base} · ${t('解锁 {{pills}}', { pills: names })}`;
+    }
+    case 'library':
+      return t('战力 +{{power}}% · 历练 +{{mission}}%', {
+        power: effect.power_pct,
+        mission: effect.mission_pct,
+      });
+    default:
+      return '';
+  }
+}
+
 export const getPillText = (t) => ({
   heal: { name: t('回春丹'), desc: t('治好伤势；大比中服下回复 35% 生命') },
   qi: {

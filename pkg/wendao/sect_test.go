@@ -279,6 +279,29 @@ func TestWorkersBoostProduction(t *testing.T) {
 	assert.InDelta(t, base.Herb, s.Rates(0).Herb, 1e-9, "受伤的弟子不能帮工")
 }
 
+// 建筑视图同时给出当前等级和下一级基准效果：未建无当前效果，满级无下一级效果，丹房给出新解锁丹药。
+func TestBuildingViewIncludesCurrentAndNextEffects(t *testing.T) {
+	s := NewSect(7, 0)
+	s.Buildings[BuildingHall] = 2
+	s.Buildings[BuildingAlchemy] = 1
+	s.Buildings[BuildingMine] = 0
+	s.Buildings[BuildingLibrary] = MaxBuildingLevel
+	view := s.View(0)
+	byKey := map[string]BuildingView{}
+	for _, b := range view.Buildings {
+		byKey[b.Key] = b
+	}
+
+	assert.Equal(t, &BuildingEffect{StonePerHour: 40, Cap: 4, Missions: 1}, byKey[BuildingHall].Current)
+	assert.Equal(t, &BuildingEffect{StonePerHour: 60, Cap: 5, Missions: 2}, byKey[BuildingHall].Next)
+	assert.Nil(t, byKey[BuildingMine].Current)
+	assert.Equal(t, &BuildingEffect{OrePerHour: 12}, byKey[BuildingMine].Next)
+	assert.Equal(t, &BuildingEffect{DoublePct: 4, Unlocks: []string{PillHeal}}, byKey[BuildingAlchemy].Current)
+	assert.Equal(t, &BuildingEffect{DoublePct: 8, Unlocks: []string{PillQi, PillPeiyuan}}, byKey[BuildingAlchemy].Next)
+	assert.Equal(t, &BuildingEffect{PowerPct: 60, MissionPct: 20}, byKey[BuildingLibrary].Current)
+	assert.Nil(t, byKey[BuildingLibrary].Next)
+}
+
 // 奇遇处理之前不会出现新的；花费不够的选项不能选。
 func TestEventChoices(t *testing.T) {
 	s := NewSect(9, 0)
