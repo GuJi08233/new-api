@@ -111,3 +111,24 @@ func TestMessageImageUrlOmitsInternalMimeTypeInJSON(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"url":"https://example.test/a.png"}`, string(encodedMinimal))
 }
+
+func TestStreamOptionsAndGeminiThinkingPreserveExplicitZeroValues(t *testing.T) {
+	var streamOpts StreamOptions
+	require.NoError(t, common.Unmarshal([]byte(`{"include_usage":false,"include_obfuscation":false}`), &streamOpts))
+	encodedOpts, err := common.Marshal(streamOpts)
+	require.NoError(t, err)
+	require.True(t, gjson.GetBytes(encodedOpts, "include_usage").Exists())
+	require.False(t, gjson.GetBytes(encodedOpts, "include_usage").Bool())
+	require.True(t, gjson.GetBytes(encodedOpts, "include_obfuscation").Exists())
+	require.False(t, gjson.GetBytes(encodedOpts, "include_obfuscation").Bool())
+
+	var thinking GeminiThinkingConfig
+	require.NoError(t, common.Unmarshal([]byte(`{"include_thoughts":false,"thinking_budget":0}`), &thinking))
+	encodedThinking, err := common.Marshal(thinking)
+	require.NoError(t, err)
+	require.True(t, gjson.GetBytes(encodedThinking, "includeThoughts").Exists())
+	require.False(t, gjson.GetBytes(encodedThinking, "includeThoughts").Bool())
+	require.True(t, gjson.GetBytes(encodedThinking, "thinkingBudget").Exists())
+	require.EqualValues(t, 0, gjson.GetBytes(encodedThinking, "thinkingBudget").Int())
+}
+

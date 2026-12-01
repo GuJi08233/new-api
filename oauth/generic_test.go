@@ -68,3 +68,52 @@ func TestGenericOAuthPKCETokenRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestGenericOAuthAutoDetectFallsBackToBasicAuthAndPublicPKCE(t *testing.T) {
+	t.Run("auto-detect retries Basic Auth after invalid_client", func(t *testing.T) {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			n := calls.Add(1)
+			id, secret, basic := r.BasicAuth()
+			if !basic {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
+				return
+			}
+			assert.EqualValues(t, 2, n)
+			assert.Equal(t, "client-id", id)
+			assert.Equal(t, "client-secret", secret)
+			_, _ = w.Write([]byte(`{"access_token":"basic-token"}`))
+		}))
+		t.Cleanup(server.Close)
+
+		provider := NewGenericOAuthProvider(&model.CustomOAuthProvider{
+			Slug: "auto-basic", TokenEndpoint: server.URL, AuthStyle: AuthStyleAutoDetect,
+			ClientId: "client-id", ClientSecret: "client-secret",
+		})
+		token, err := provider.ExchangeToken(t.Context(), "code-1", nil)
+		require.NoError(t, err)
+		assert.Equal(t, "basic-token", token.AccessToken)
+		assert.EqualValues(t, 2, calls.Load())
+	})
+
+	t.Run("public PKCE client omits empty client_secret", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			require.NoError(t, r.ParseForm())
+			assert.Equal(t, "public-client", r.PostForm.Get("client_id"))
+			assert.False(t, r.PostForm.Has("client_secret"))
+			assert.Equal(t, "pkce-verifier", r.PostForm.Get("code_verifier"))
+			_, _ = w.Write([]byte(`{"access_token":"public-token"}`))
+		}))
+		t.Cleanup(server.Close)
+
+		provider := NewGenericOAuthProvider(&model.CustomOAuthProvider{
+			Slug: "public-pkce", TokenEndpoint: server.URL, AuthStyle: AuthStyleAutoDetect,
+			ClientId: "public-client", ClientSecret: "", EnablePKCE: true,
+		})
+		token, err := provider.ExchangeTokenWithVerifier(t.Context(), "code-2", "pkce-verifier")
+		require.NoError(t, err)
+		assert.Equal(t, "public-token", token.AccessToken)
+	})
+}
+

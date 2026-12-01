@@ -29,21 +29,14 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, TriangleAlert } from 'lucide-react';
 
 const defaultInputs = {
-  WaffoPancakeEnabled: false,
-  WaffoPancakeSandbox: false,
   WaffoPancakeMerchantID: '',
   WaffoPancakePrivateKey: '',
-  WaffoPancakeWebhookPublicKey: '',
-  WaffoPancakeWebhookTestKey: '',
   WaffoPancakeStoreID: '',
   WaffoPancakeProductID: '',
   WaffoPancakeReturnURL: '',
-  WaffoPancakeCurrency: 'USD',
   WaffoPancakeUnitPrice: 1.0,
   WaffoPancakeMinTopUp: 1,
 };
-
-const toBoolean = (value) => value === true || value === 'true';
 
 export default function SettingsPaymentGatewayWaffoPancake(props) {
   const { t } = useTranslation();
@@ -58,18 +51,11 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
     if (!props.options || !formApiRef.current) return;
 
     const currentInputs = {
-      WaffoPancakeEnabled: toBoolean(props.options.WaffoPancakeEnabled),
-      WaffoPancakeSandbox: toBoolean(props.options.WaffoPancakeSandbox),
       WaffoPancakeMerchantID: props.options.WaffoPancakeMerchantID || '',
       WaffoPancakePrivateKey: props.options.WaffoPancakePrivateKey || '',
-      WaffoPancakeWebhookPublicKey:
-        props.options.WaffoPancakeWebhookPublicKey || '',
-      WaffoPancakeWebhookTestKey:
-        props.options.WaffoPancakeWebhookTestKey || '',
       WaffoPancakeStoreID: props.options.WaffoPancakeStoreID || '',
       WaffoPancakeProductID: props.options.WaffoPancakeProductID || '',
       WaffoPancakeReturnURL: props.options.WaffoPancakeReturnURL || '',
-      WaffoPancakeCurrency: props.options.WaffoPancakeCurrency || 'USD',
       WaffoPancakeUnitPrice:
         props.options.WaffoPancakeUnitPrice !== undefined
           ? parseFloat(props.options.WaffoPancakeUnitPrice)
@@ -93,47 +79,13 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
       ...inputs,
       ...(formApiRef.current?.getValues?.() || {}),
     };
-    values.WaffoPancakeEnabled = toBoolean(values.WaffoPancakeEnabled);
-    values.WaffoPancakeSandbox = toBoolean(values.WaffoPancakeSandbox);
-    const currentWebhookField = values.WaffoPancakeSandbox
-      ? 'WaffoPancakeWebhookTestKey'
-      : 'WaffoPancakeWebhookPublicKey';
-    const currentWebhookLabel = values.WaffoPancakeSandbox
-      ? t('Webhook 公钥（测试环境）')
-      : t('Webhook 公钥（生产环境）');
 
-      if (values.WaffoPancakeEnabled && !values.WaffoPancakeMerchantID.trim()) {
-      showError(t('请输入商户 ID'));
-      return;
-    }
-
-    if (values.WaffoPancakeEnabled && !values.WaffoPancakeStoreID.trim()) {
-      showError(t('请输入 Store ID'));
-      return;
-    }
-
-    if (values.WaffoPancakeEnabled && !values.WaffoPancakeProductID.trim()) {
-      showError(t('请输入 Product ID'));
-      return;
-    }
-
-    if (
-      values.WaffoPancakeEnabled &&
-      !String(values[currentWebhookField] || '').trim()
-    ) {
-      showError(currentWebhookLabel);
-      return;
-    }
-
-    if (
-      values.WaffoPancakeEnabled &&
-      Number(values.WaffoPancakeUnitPrice) <= 0
-    ) {
+    if (Number(values.WaffoPancakeUnitPrice) <= 0) {
       showError(t('充值价格必须大于 0'));
       return;
     }
 
-    if (values.WaffoPancakeEnabled && Number(values.WaffoPancakeMinTopUp) < 1) {
+    if (Number(values.WaffoPancakeMinTopUp) < 1) {
       showError(t('最低充值美元数量必须大于 0'));
       return;
     }
@@ -142,32 +94,22 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
     try {
       const options = [
         {
-          key: 'WaffoPancakeEnabled',
-          value: values.WaffoPancakeEnabled ? 'true' : 'false',
-        },
-        {
-          key: 'WaffoPancakeSandbox',
-          value: values.WaffoPancakeSandbox ? 'true' : 'false',
-        },
-        {
           key: 'WaffoPancakeMerchantID',
-          value: values.WaffoPancakeMerchantID || '',
+          value: (values.WaffoPancakeMerchantID || '').trim(),
         },
         {
           key: 'WaffoPancakeStoreID',
-          value: values.WaffoPancakeStoreID || '',
+          value: (values.WaffoPancakeStoreID || '').trim(),
         },
         {
           key: 'WaffoPancakeProductID',
-          value: values.WaffoPancakeProductID || '',
+          value: (values.WaffoPancakeProductID || '').trim(),
         },
         {
           key: 'WaffoPancakeReturnURL',
-          value: removeTrailingSlash(values.WaffoPancakeReturnURL || ''),
-        },
-        {
-          key: 'WaffoPancakeCurrency',
-          value: values.WaffoPancakeCurrency || 'USD',
+          value: removeTrailingSlash(
+            (values.WaffoPancakeReturnURL || '').trim(),
+          ),
         },
         {
           key: 'WaffoPancakeUnitPrice',
@@ -183,20 +125,6 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
         options.push({
           key: 'WaffoPancakePrivateKey',
           value: values.WaffoPancakePrivateKey,
-        });
-      }
-
-      if ((values.WaffoPancakeWebhookPublicKey || '').trim()) {
-        options.push({
-          key: 'WaffoPancakeWebhookPublicKey',
-          value: values.WaffoPancakeWebhookPublicKey,
-        });
-      }
-
-      if ((values.WaffoPancakeWebhookTestKey || '').trim()) {
-        options.push({
-          key: 'WaffoPancakeWebhookTestKey',
-          value: values.WaffoPancakeWebhookTestKey,
         });
       }
 
@@ -224,6 +152,10 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
     }
   };
 
+  const serverAddr = props.options.ServerAddress
+    ? removeTrailingSlash(props.options.ServerAddress)
+    : t('网站地址');
+
   return (
     <Spin spinning={loading}>
       <Form
@@ -237,21 +169,13 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
             icon={<BookOpen size={16} />}
             description={
               <>
-                Waffo Pancake 的商户、商品和签名密钥请
-                <a
-                  href='https://docs.waffo.ai'
-                  target='_blank'
-                  rel='noreferrer'
-                >
-                  点击此处
-                </a>
-                获取，建议先在测试环境完成联调。
+                {t(
+                  'Waffo Pancake 配置完整（商户 ID、API 私钥、Product ID）后自动启用；清空任意一项即停用。',
+                )}
                 <br />
-                {t('回调地址')}：
-                {props.options.ServerAddress
-                  ? removeTrailingSlash(props.options.ServerAddress)
-                  : t('网站地址')}
-                /api/waffo-pancake/webhook
+                {t('生产回调地址')}：{serverAddr}/api/waffo-pancake/webhook/prod
+                <br />
+                {t('测试回调地址')}：{serverAddr}/api/waffo-pancake/webhook/test
               </>
             }
             style={{ marginBottom: 12 }}
@@ -264,33 +188,6 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
             )}
             style={{ marginBottom: 16 }}
           />
-          <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 24, xl: 24, xxl: 24 }}>
-            <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-              <Form.Switch
-                field='WaffoPancakeEnabled'
-                label={t('启用 Waffo Pancake')}
-                checkedText='｜'
-                uncheckedText='〇'
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-              <Form.Switch
-                field='WaffoPancakeSandbox'
-                label={t('沙盒模式')}
-                checkedText='｜'
-                uncheckedText='〇'
-                extraText={t('用于切换当前下单和回调校验所使用的环境')}
-              />
-            </Col>
-            <Col xs={24} sm={12} md={8} lg={8} xl={8}>
-              <Form.Input
-                field='WaffoPancakeCurrency'
-                label={t('货币')}
-                placeholder='USD'
-                extraText={t('默认使用 USD 结算')}
-              />
-            </Col>
-          </Row>
 
           <Row
             gutter={{ xs: 8, sm: 16, md: 24, lg: 24, xl: 24, xxl: 24 }}
@@ -342,36 +239,6 @@ export default function SettingsPaymentGatewayWaffoPancake(props) {
                 label={t('支付返回地址')}
                 placeholder={t('例如：https://example.com/console/topup')}
                 extraText={t('留空则自动使用当前站点的默认充值页地址')}
-              />
-            </Col>
-          </Row>
-
-          <Row
-            gutter={{ xs: 8, sm: 16, md: 24, lg: 24, xl: 24, xxl: 24 }}
-            style={{ marginTop: 16 }}
-          >
-            <Col xs={24} sm={24} md={12} lg={12} xl={12}>
-              <Form.TextArea
-                field='WaffoPancakeWebhookPublicKey'
-                label={t('Webhook 公钥（生产环境）')}
-                placeholder={t(
-                  '填写后覆盖当前生产环境 Webhook 公钥，留空表示保持当前不变',
-                )}
-                extraText={t('用于校验生产环境的 Waffo Pancake Webhook 签名')}
-                type='password'
-                autosize={{ minRows: 4, maxRows: 8 }}
-              />
-            </Col>
-            <Col xs={24} sm={24} md={12} lg={12} xl={12}>
-              <Form.TextArea
-                field='WaffoPancakeWebhookTestKey'
-                label={t('Webhook 公钥（测试环境）')}
-                placeholder={t(
-                  '填写后覆盖当前测试环境 Webhook 公钥，留空表示保持当前不变',
-                )}
-                extraText={t('用于校验测试环境的 Waffo Pancake Webhook 签名')}
-                type='password'
-                autosize={{ minRows: 4, maxRows: 8 }}
               />
             </Col>
           </Row>

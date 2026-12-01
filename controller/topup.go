@@ -165,14 +165,59 @@ func GetEpayClient() *epay.Client {
 	return withUrl
 }
 
-func getPayMoney(amount int64, group string) float64 {
-	dAmount := decimal.NewFromInt(amount)
-	// 充值金额以“展示类型”为准：
-	// - USD/CNY: 前端传 amount 为金额单位；TOKENS: 前端传 tokens，需要换成 USD 金额
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
-		dAmount = dAmount.Div(dQuotaPerUnit)
+// normalizeTopUpUnits converts a user-facing top-up amount (top-up units in
+// currency mode, raw tokens in TOKENS mode) into whole credited units plus the
+// matching display amount. Truncating once up front guarantees sub-unit token
+// requests are rejected instead of clamped up, and fractional remainders are
+// never charged when settlement only credits whole units.
+func normalizeTopUpUnits(rawAmount int64) (units int64, effectiveDisplayAmount int64, ok bool) {
+	if rawAmount <= 0 {
+		return 0, 0, false
 	}
+	if operation_setting.GetQuotaDisplayType() != operation_setting.QuotaDisplayTypeTokens {
+		return rawAmount, rawAmount, true
+	}
+	if common.QuotaPerUnit <= 0 {
+		return 0, 0, false
+	}
+	dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
+	unitsDec := decimal.NewFromInt(rawAmount).Div(dQuotaPerUnit).Truncate(0)
+	if !unitsDec.IsPositive() {
+		return 0, 0, true
+	}
+	units = unitsDec.IntPart()
+	displayQuota, err := common.QuotaFromDecimalStrict(unitsDec.Mul(dQuotaPerUnit))
+	if err != nil {
+		return units, rawAmount, true
+	}
+	return units, int64(displayQuota), true
+}
+
+func topUpMinUnits(configuredMin int) int64 {
+	if configuredMin < 1 {
+		return 1
+	}
+	return int64(configuredMin)
+}
+
+func topUpMinDisplay(configuredMin int) int64 {
+	minUnits := topUpMinUnits(configuredMin)
+	if operation_setting.GetQuotaDisplayType() != operation_setting.QuotaDisplayTypeTokens || common.QuotaPerUnit <= 0 {
+		return minUnits
+	}
+	display, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(minUnits).Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
+	if err != nil {
+		return int64(common.MaxQuota)
+	}
+	return int64(display)
+}
+
+func getPayMoney(amount int64, group string) float64 {
+	units, displayAmount, ok := normalizeTopUpUnits(amount)
+	if !ok || units <= 0 {
+		return 0
+	}
+	dAmount := decimal.NewFromInt(units)
 
 	topupGroupRatio := common.GetTopupGroupRatio(group)
 	if topupGroupRatio == 0 {
@@ -181,9 +226,9 @@ func getPayMoney(amount int64, group string) float64 {
 
 	dTopupGroupRatio := decimal.NewFromFloat(topupGroupRatio)
 	dPrice := decimal.NewFromFloat(operation_setting.Price)
-	// apply optional preset discount by the original request amount (if configured), default 1.0
+	// apply optional preset discount by the credited display amount (if configured), default 1.0
 	discount := 1.0
-	if ds, ok := operation_setting.GetPaymentSetting().AmountDiscount[int(amount)]; ok {
+	if ds, ok := operation_setting.GetPaymentSetting().AmountDiscount[int(displayAmount)]; ok {
 		if ds > 0 {
 			discount = ds
 		}
@@ -196,13 +241,7 @@ func getPayMoney(amount int64, group string) float64 {
 }
 
 func getMinTopup() int64 {
-	minTopup := operation_setting.MinTopUp
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		dMinTopup := decimal.NewFromInt(int64(minTopup))
-		dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
-		minTopup = int(dMinTopup.Mul(dQuotaPerUnit).IntPart())
-	}
-	return int64(minTopup)
+	return topUpMinDisplay(operation_setting.MinTopUp)
 }
 
 // 下单和结算使用相同的单位换算，避免用户付款后额度无法入账。
@@ -219,15 +258,16 @@ func rejectInvalidCreditedQuota(c *gin.Context, userId int, amount decimal.Decim
 }
 
 func rejectInvalidTopUpQuota(c *gin.Context, userId int, amount int64) bool {
-	units := decimal.NewFromInt(amount)
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		if common.QuotaPerUnit <= 0 {
-			c.JSON(http.StatusOK, gin.H{"message": "error", "data": "额度单位配置错误"})
-			return true
-		}
-		units = units.Div(decimal.NewFromFloat(common.QuotaPerUnit)).Truncate(0)
+	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens && common.QuotaPerUnit <= 0 {
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "额度单位配置错误"})
+		return true
 	}
-	return rejectInvalidCreditedQuota(c, userId, units.Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
+	units, _, ok := normalizeTopUpUnits(amount)
+	if !ok || units <= 0 {
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "参数错误"})
+		return true
+	}
+	return rejectInvalidCreditedQuota(c, userId, decimal.NewFromInt(units).Mul(decimal.NewFromFloat(common.QuotaPerUnit)))
 }
 
 func RequestEpay(c *gin.Context) {
@@ -237,7 +277,8 @@ func RequestEpay(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "error", "data": "参数错误"})
 		return
 	}
-	if req.Amount < getMinTopup() {
+	units, _, ok := normalizeTopUpUnits(req.Amount)
+	if !ok || units < topUpMinUnits(operation_setting.MinTopUp) {
 		c.JSON(200, gin.H{"message": "error", "data": fmt.Sprintf("充值数量不能小于 %d", getMinTopup())})
 		return
 	}
@@ -278,7 +319,7 @@ func RequestEpay(c *gin.Context) {
 	uri, params, err := client.Purchase(&epay.PurchaseArgs{
 		Type:           req.PaymentMethod,
 		ServiceTradeNo: tradeNo,
-		Name:           fmt.Sprintf("TUC%d", req.Amount),
+		Name:           fmt.Sprintf("TUC%d", units),
 		Money:          strconv.FormatFloat(payMoney, 'f', 2, 64),
 		Device:         epay.PC,
 		NotifyUrl:      notifyUrl,
@@ -288,15 +329,9 @@ func RequestEpay(c *gin.Context) {
 		c.JSON(200, gin.H{"message": "error", "data": "拉起支付失败"})
 		return
 	}
-	amount := req.Amount
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		dAmount := decimal.NewFromInt(int64(amount))
-		dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
-		amount = dAmount.Div(dQuotaPerUnit).IntPart()
-	}
 	topUp := &model.TopUp{
 		UserId:          id,
-		Amount:          amount,
+		Amount:          units,
 		Money:           payMoney,
 		TradeNo:         tradeNo,
 		PaymentMethod:   req.PaymentMethod,
@@ -362,7 +397,8 @@ func RequestAmount(c *gin.Context) {
 		return
 	}
 
-	if req.Amount < getMinTopup() {
+	units, _, ok := normalizeTopUpUnits(req.Amount)
+	if !ok || units < topUpMinUnits(operation_setting.MinTopUp) {
 		c.JSON(200, gin.H{"message": "error", "data": fmt.Sprintf("充值数量不能小于 %d", getMinTopup())})
 		return
 	}

@@ -51,7 +51,7 @@ func (a *Adaptor) ConvertClaudeRequest(c *gin.Context, info *relaycommon.RelayIn
 	if len(request.StopSequences) > 0 && !forceResponses {
 		info.AppendRequestConversion(types.RelayFormatOpenAI)
 		if info != nil && info.ChannelMeta != nil && info.SupportStreamOptions && info.IsStream {
-			chat.StreamOptions = &dto.StreamOptions{IncludeUsage: true}
+			chat.StreamOptions = &dto.StreamOptions{IncludeUsage: common.GetPointer(true)}
 		}
 		return a.ConvertOpenAIRequest(c, info, chat)
 	}

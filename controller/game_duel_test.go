@@ -65,6 +65,7 @@ func rigDuel(t *testing.T, player *gamePlayer, win bool) string {
 		inputs = append(inputs, input)
 		fight.Step(input)
 	}
+	require.Equal(t, win, fight.Won, "rigged duel must reach expected outcome")
 	return doufa.EncodeInputs(inputs)
 }
 
@@ -72,7 +73,9 @@ func rigDuel(t *testing.T, player *gamePlayer, win bool) string {
 func joinThroughTrial(t *testing.T, player *gamePlayer, sect string) map[string]any {
 	t.Helper()
 	player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelTrial, "id": sect})
-	return player.ok(http.MethodPost, duelBase+"/clear", duelClearBody(t, player, rigDuel(t, player, true)))
+	res := player.ok(http.MethodPost, duelBase+"/clear", duelClearBody(t, player, rigDuel(t, player, true)))
+	require.Equal(t, true, res["won"], "entry trial must be won before joining sect")
+	return res
 }
 
 // bounty 返回今天榜上第 i 张悬赏，并把它挪到第一个地域(新主角只够得着那里)。

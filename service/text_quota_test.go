@@ -739,3 +739,20 @@ func TestCalculateTextQuotaSummaryFixedPriceAppliesImageCountOnceAndAllowsOverri
 	summary = calculateTextQuotaSummary(ctx, relayInfo, usage)
 	require.Equal(t, 120000, summary.Quota)
 }
+
+func TestCalcOpenRouterCacheCreateTokensHandlesZeroAndOverflow(t *testing.T) {
+	require.Equal(t, 0, CalcOpenRouterCacheCreateTokens(dto.Usage{Cost: 1.0, PromptTokens: 100}, types.PriceData{
+		ModelRatio:         0,
+		CacheCreationRatio: 1.25,
+	}))
+	require.Equal(t, 0, CalcOpenRouterCacheCreateTokens(dto.Usage{Cost: 1.0, PromptTokens: 100}, types.PriceData{
+		ModelRatio:         1,
+		CacheCreationRatio: 1,
+	}))
+	got := CalcOpenRouterCacheCreateTokens(dto.Usage{Cost: 1e30, PromptTokens: 100}, types.PriceData{
+		ModelRatio:         1,
+		CacheCreationRatio: 1.25,
+	})
+	require.Equal(t, common.MaxQuota, got)
+}
+

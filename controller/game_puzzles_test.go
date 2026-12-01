@@ -133,6 +133,7 @@ func TestNonogramSolvesByClues(t *testing.T) {
 	player := env.player(0, gameTestIpA)
 	path := "/api/game/nonogram"
 	view := player.ok(http.MethodPost, path+"/start", map[string]any{"difficulty": 1})
+	ageSession(t, env, view["session_id"], 30)
 	assert.EqualValues(t, nonogram.Sizes[1], view["size"])
 	assert.Len(t, view["rows"], nonogram.Sizes[1])
 	game, err := nonogram.New(1, sessionSeed(t, env, view["session_id"]))

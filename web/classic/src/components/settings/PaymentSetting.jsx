@@ -51,14 +51,11 @@ const PaymentSetting = () => {
     StripeMinTopUp: 1,
     StripePromotionCodesEnabled: false,
 
-    WaffoPancakeEnabled: false,
-    WaffoPancakeSandbox: false,
     WaffoPancakeMerchantID: '',
     WaffoPancakePrivateKey: '',
     WaffoPancakeStoreID: '',
     WaffoPancakeProductID: '',
     WaffoPancakeReturnURL: '',
-    WaffoPancakeCurrency: 'USD',
     WaffoPancakeUnitPrice: 1.0,
     WaffoPancakeMinTopUp: 1,
 
@@ -134,11 +131,7 @@ const PaymentSetting = () => {
           case 'WaffoPancakeStoreID':
           case 'WaffoPancakeProductID':
           case 'WaffoPancakeReturnURL':
-          case 'WaffoPancakeCurrency':
             newInputs[item.key] = item.value;
-            break;
-          case 'WaffoPancakeSandbox':
-            newInputs[item.key] = toBoolean(item.value);
             break;
           default:
             if (item.key.endsWith('Enabled')) {
@@ -221,13 +214,13 @@ const PaymentSetting = () => {
                 refresh={onRefresh}
               />
             </Tabs.TabPane>
-            {/*<Tabs.TabPane tab={t('Waffo Pancake 设置')} itemKey='waffo-pancake'>*/}
-            {/*  <SettingsPaymentGatewayWaffoPancake*/}
-            {/*    options={inputs}*/}
-            {/*    refresh={onRefresh}*/}
-            {/*    hideSectionTitle*/}
-            {/*  />*/}
-            {/*</Tabs.TabPane>*/}
+            <Tabs.TabPane tab={t('Waffo Pancake 设置')} itemKey='waffo-pancake'>
+              <SettingsPaymentGatewayWaffoPancake
+                options={inputs}
+                refresh={onRefresh}
+                hideSectionTitle
+              />
+            </Tabs.TabPane>
           </Tabs>
         </Card>
       </Spin>

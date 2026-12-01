@@ -81,4 +81,20 @@ func TestMaxTokensBounds(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "max_output_tokens is invalid")
 	})
+
+	t.Run("responses max_tool_calls overflow rejected", func(t *testing.T) {
+		c := newJSONContext(t, `{"model":"gpt-4o","input":"hi","max_tool_calls":`+hugeN+`}`)
+		_, err := GetAndValidateResponsesRequest(c)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "max_tool_calls is invalid")
+	})
+
+	t.Run("openai chat n out of range rejected", func(t *testing.T) {
+		for _, n := range []string{"-1", "129", "999999"} {
+			c := newJSONContext(t, `{"model":"gpt-4o","messages":[{"role":"user","content":"hi"}],"n":`+n+`}`)
+			_, err := GetAndValidateTextRequest(c, relayconstant.RelayModeChatCompletions)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "n must be between 0 and 128")
+		}
+	})
 }

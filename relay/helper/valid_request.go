@@ -167,6 +167,9 @@ func GetAndValidateResponsesRequest(c *gin.Context) (*dto.OpenAIResponsesRequest
 	if exceedsMaxTokensLimit(request.MaxOutputTokens) {
 		return nil, errors.New("max_output_tokens is invalid")
 	}
+	if exceedsMaxTokensLimit(request.MaxToolCalls) {
+		return nil, errors.New("max_tool_calls is invalid")
+	}
 	if request.Background != nil && *request.Background {
 		return nil, errors.New("background Responses are not supported: asynchronous polling and settlement are unavailable")
 	}
@@ -345,6 +348,9 @@ func GetAndValidateTextRequest(c *gin.Context, relayMode int) (*dto.GeneralOpenA
 	}
 	if exceedsMaxTokensLimit(textRequest.MinTokens) {
 		return nil, errors.New("min_tokens is invalid")
+	}
+	if textRequest.N != nil && (*textRequest.N < 0 || *textRequest.N > 128) {
+		return nil, errors.New("n must be between 0 and 128")
 	}
 	if textRequest.Model == "" {
 		return nil, errors.New("model is required")

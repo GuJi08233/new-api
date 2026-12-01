@@ -845,20 +845,19 @@ function chaser(f, e, spec) {
   const p = f.p;
   if (near(e.x, e.y, p.x, p.y, e.r + p.r)) return;
   let a = angleOf(p.x - e.x, p.y - e.y);
-  if (e.t > 0) {
+  const detouring = e.t > 0;
+  if (detouring) {
     e.t--;
     a = (a + 16 - 32 * e.n) & (DIRS - 1);
   }
   const x = e.x;
   const y = e.y;
   const sp = pxs(spec.speed);
-  if (
-    walk(f, e, a, sp) &&
-    Math.abs(e.x - x) + Math.abs(e.y - y) < div(sp, 2) &&
-    e.t === 0
-  ) {
-    e.t = 30;
-    e.n ^= 1;
+  if (walk(f, e, a, sp) && Math.abs(e.x - x) + Math.abs(e.y - y) < div(sp, 2)) {
+    if (detouring) {
+      e.n ^= 1;
+    }
+    e.t = 45;
   }
 }
 

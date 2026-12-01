@@ -184,3 +184,77 @@ func TestModelRateLimitTokenAndConcurrencyLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestMemoryModelRateLimitZeroSuccessCountAndFailedRequests(t *testing.T) {
+	previousEnabled, previousMinutes := setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes
+	previousTotal, previousSuccess := setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount
+	previousTokens, previousConc := setting.ModelRequestRateLimitTokenCount, setting.ModelRequestRateLimitConcurrency
+	previousGroups, previousGroupTokens, previousGroupConc := setting.ModelRequestRateLimitGroup, setting.ModelRequestRateLimitGroupTokens, setting.ModelRequestRateLimitGroupConcurrency
+	previousRedisEnabled := common.RedisEnabled
+	t.Cleanup(func() {
+		setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = previousEnabled, previousMinutes
+		setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = previousTotal, previousSuccess
+		setting.ModelRequestRateLimitTokenCount, setting.ModelRequestRateLimitConcurrency = previousTokens, previousConc
+		setting.ModelRequestRateLimitGroup, setting.ModelRequestRateLimitGroupTokens, setting.ModelRequestRateLimitGroupConcurrency = previousGroups, previousGroupTokens, previousGroupConc
+		common.RedisEnabled = previousRedisEnabled
+	})
+
+	common.RedisEnabled = false
+	setting.ModelRequestRateLimitEnabled = true
+	setting.ModelRequestRateLimitDurationMinutes = 1
+	setting.ModelRequestRateLimitCount = 0
+	setting.ModelRequestRateLimitSuccessCount = 0
+	setting.ModelRequestRateLimitTokenCount = 500
+	setting.ModelRequestRateLimitConcurrency = 0
+	setting.ModelRequestRateLimitGroup = map[string][2]int{}
+	setting.ModelRequestRateLimitGroupTokens = map[string]int64{}
+	setting.ModelRequestRateLimitGroupConcurrency = map[string]int{}
+
+	t.Run("zero success limit does not block TPM-only config", func(t *testing.T) {
+		router := gin.New()
+		router.GET("/ok", func(c *gin.Context) {
+			c.Set("id", 7500001)
+		}, ModelRequestRateLimit(), func(c *gin.Context) {
+			c.Status(http.StatusOK)
+		})
+		for range 3 {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ok", nil))
+			assert.Equal(t, http.StatusOK, rec.Code)
+		}
+	})
+
+	t.Run("failed requests do not consume memory success quota and 429 returns OpenAI JSON", func(t *testing.T) {
+		setting.ModelRequestRateLimitSuccessCount = 1
+		setting.ModelRequestRateLimitTokenCount = 0
+
+		router := gin.New()
+		router.GET("/fail", func(c *gin.Context) {
+			c.Set("id", 7500002)
+		}, ModelRequestRateLimit(), func(c *gin.Context) {
+			c.Status(http.StatusBadRequest)
+		})
+		router.GET("/ok", func(c *gin.Context) {
+			c.Set("id", 7500002)
+		}, ModelRequestRateLimit(), func(c *gin.Context) {
+			c.Status(http.StatusOK)
+		})
+
+		// Two 400 responses must not burn the single success slot.
+		for range 2 {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/fail", nil))
+			assert.Equal(t, http.StatusBadRequest, rec.Code)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ok", nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+
+		// Next request exceeds success limit=1 and returns structured OpenAI error body.
+		blocked := httptest.NewRecorder()
+		router.ServeHTTP(blocked, httptest.NewRequest(http.MethodGet, "/ok", nil))
+		assert.Equal(t, http.StatusTooManyRequests, blocked.Code)
+		assert.Contains(t, blocked.Body.String(), `"error"`)
+	})
+}
+

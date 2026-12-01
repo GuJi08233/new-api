@@ -130,68 +130,28 @@ func (p *GenericOAuthProvider) ExchangeTokenWithVerifier(ctx context.Context, co
 	logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken: code=%s...", p.config.Slug, code[:min(len(code), 10)])
 
 	redirectUri := p.redirectURI()
-	values := url.Values{}
-	values.Set("grant_type", "authorization_code")
-	values.Set("code", code)
-	values.Set("redirect_uri", redirectUri)
+	baseValues := url.Values{}
+	baseValues.Set("grant_type", "authorization_code")
+	baseValues.Set("code", code)
+	baseValues.Set("redirect_uri", redirectUri)
 	if verifier != "" {
-		values.Set("code_verifier", verifier)
+		baseValues.Set("code_verifier", verifier)
 	}
 
-	// Determine auth style
-	authStyle := p.config.AuthStyle
-	if authStyle == AuthStyleAutoDetect {
-		// Default to params style for most OAuth servers
-		authStyle = AuthStyleInParams
+	styles := []int{p.config.AuthStyle}
+	if p.config.AuthStyle == AuthStyleAutoDetect {
+		if p.config.ClientSecret != "" {
+			styles = []int{AuthStyleInParams, AuthStyleInHeader}
+		} else {
+			styles = []int{AuthStyleInParams}
+		}
 	}
-
-	var req *http.Request
-	var err error
-
-	if authStyle == AuthStyleInParams {
-		values.Set("client_id", p.config.ClientId)
-		values.Set("client_secret", p.config.ClientSecret)
-	}
-
-	req, err = http.NewRequestWithContext(ctx, "POST", p.config.TokenEndpoint, strings.NewReader(values.Encode()))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-
-	if authStyle == AuthStyleInHeader {
-		// Basic Auth
-		credentials := base64.StdEncoding.EncodeToString([]byte(p.config.ClientId + ":" + p.config.ClientSecret))
-		req.Header.Set("Authorization", "Basic "+credentials)
-	}
-
-	logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken: token_endpoint=%s, redirect_uri=%s, auth_style=%d",
-		p.config.Slug, p.config.TokenEndpoint, redirectUri, authStyle)
 
 	client := http.Client{
 		Timeout: 20 * time.Second,
 	}
-	res, err := client.Do(req)
-	if err != nil {
-		logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken error: %s", p.config.Slug, err.Error()))
-		return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": p.config.Name}, err.Error())
-	}
-	defer res.Body.Close()
 
-	logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken response status: %d", p.config.Slug, res.StatusCode)
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken read body error: %s", p.config.Slug, err.Error()))
-		return nil, err
-	}
-
-	bodyStr := string(body)
-	logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken response body: %s", p.config.Slug, bodyStr[:min(len(bodyStr), 500)])
-
-	// Try to parse as JSON first
-	var tokenResponse struct {
+	type genericTokenResponse struct {
 		AccessToken  string `json:"access_token"`
 		TokenType    string `json:"token_type"`
 		RefreshToken string `json:"refresh_token"`
@@ -202,16 +162,69 @@ func (p *GenericOAuthProvider) ExchangeTokenWithVerifier(ctx context.Context, co
 		ErrorDesc    string `json:"error_description"`
 	}
 
-	if err := common.Unmarshal(body, &tokenResponse); err != nil {
-		// Try to parse as URL-encoded (some OAuth servers like GitHub return this format)
-		parsedValues, parseErr := url.ParseQuery(bodyStr)
-		if parseErr != nil {
-			logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken parse error: %s", p.config.Slug, err.Error()))
+	var tokenResponse genericTokenResponse
+	for idx, authStyle := range styles {
+		values := url.Values{}
+		for k, v := range baseValues {
+			values[k] = append([]string(nil), v...)
+		}
+		if authStyle == AuthStyleInParams {
+			values.Set("client_id", p.config.ClientId)
+			if p.config.ClientSecret != "" {
+				values.Set("client_secret", p.config.ClientSecret)
+			}
+		}
+
+		req, err := http.NewRequestWithContext(ctx, "POST", p.config.TokenEndpoint, strings.NewReader(values.Encode()))
+		if err != nil {
 			return nil, err
 		}
-		tokenResponse.AccessToken = parsedValues.Get("access_token")
-		tokenResponse.TokenType = parsedValues.Get("token_type")
-		tokenResponse.Scope = parsedValues.Get("scope")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+
+		if authStyle == AuthStyleInHeader {
+			credentials := base64.StdEncoding.EncodeToString([]byte(p.config.ClientId + ":" + p.config.ClientSecret))
+			req.Header.Set("Authorization", "Basic "+credentials)
+		}
+
+		logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken: token_endpoint=%s, redirect_uri=%s, auth_style=%d",
+			p.config.Slug, p.config.TokenEndpoint, redirectUri, authStyle)
+
+		res, err := client.Do(req)
+		if err != nil {
+			logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken error: %s", p.config.Slug, err.Error()))
+			return nil, NewOAuthErrorWithRaw(i18n.MsgOAuthConnectFailed, map[string]any{"Provider": p.config.Name}, err.Error())
+		}
+		logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken response status: %d", p.config.Slug, res.StatusCode)
+
+		body, readErr := io.ReadAll(res.Body)
+		res.Body.Close()
+		if readErr != nil {
+			logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken read body error: %s", p.config.Slug, readErr.Error()))
+			return nil, readErr
+		}
+
+		bodyStr := string(body)
+		logger.LogDebug(ctx, "[OAuth-Generic-%s] ExchangeToken response body: %s", p.config.Slug, bodyStr[:min(len(bodyStr), 500)])
+
+		tokenResponse = genericTokenResponse{}
+		if err := common.Unmarshal(body, &tokenResponse); err != nil {
+			// Try to parse as URL-encoded (some OAuth servers like GitHub return this format)
+			parsedValues, parseErr := url.ParseQuery(bodyStr)
+			if parseErr != nil {
+				logger.LogError(ctx, fmt.Sprintf("[OAuth-Generic-%s] ExchangeToken parse error: %s", p.config.Slug, err.Error()))
+				return nil, err
+			}
+			tokenResponse.AccessToken = parsedValues.Get("access_token")
+			tokenResponse.TokenType = parsedValues.Get("token_type")
+			tokenResponse.Scope = parsedValues.Get("scope")
+		}
+
+		hasNextStyle := idx+1 < len(styles)
+		if hasNextStyle && tokenResponse.AccessToken == "" && (res.StatusCode == http.StatusUnauthorized || tokenResponse.Error == "invalid_client") {
+			continue
+		}
+		break
 	}
 
 	if tokenResponse.Error != "" {

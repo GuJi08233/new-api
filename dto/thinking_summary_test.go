@@ -66,7 +66,7 @@ func TestGeminiThinkingConfigThinkingSummary(t *testing.T) {
 		want string
 	}{
 		{name: "nil config", cfg: nil, want: ""},
-		{name: "only includeThoughts", cfg: &GeminiThinkingConfig{IncludeThoughts: true}, want: ""},
+		{name: "only includeThoughts", cfg: &GeminiThinkingConfig{IncludeThoughts: common.GetPointer(true)}, want: ""},
 		{name: "thinkingLevel wins over budget", cfg: &GeminiThinkingConfig{ThinkingLevel: "high", ThinkingBudget: common.GetPointer(1024)}, want: "high"},
 		{name: "dynamic budget", cfg: &GeminiThinkingConfig{ThinkingBudget: common.GetPointer(-1)}, want: "dynamic"},
 		{name: "zero budget turns thinking off", cfg: &GeminiThinkingConfig{ThinkingBudget: common.GetPointer(0)}, want: "disabled"},

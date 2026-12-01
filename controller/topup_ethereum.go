@@ -172,18 +172,15 @@ func RequestEthereumPay(c *gin.Context) {
 	// both denominated in top-up units, so normalise once here and derive both
 	// the charge and the credited amount from the same value — pricing the raw
 	// token count would overcharge the payer by a factor of QuotaPerUnit.
-	units := decimal.NewFromInt(req.Amount)
-	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		units = units.Div(decimal.NewFromFloat(common.QuotaPerUnit))
+	amount, _, ok := normalizeTopUpUnits(req.Amount)
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "参数错误"})
+		return
 	}
-	// Settlement re-multiplies the stored whole-unit amount by QuotaPerUnit, so a
-	// fractional remainder can never be credited. Truncate before pricing rather
-	// than rounding a sub-unit request up to a full unit.
-	amount := units.Truncate(0).IntPart()
-	if amount < int64(setting.EthereumMinTopUp) {
+	if amount < topUpMinUnits(setting.EthereumMinTopUp) {
 		c.JSON(http.StatusOK, gin.H{
 			"message": "error",
-			"data":    fmt.Sprintf("充值数量不能小于 %d", setting.EthereumMinTopUp),
+			"data":    fmt.Sprintf("充值数量不能小于 %d", topUpMinDisplay(setting.EthereumMinTopUp)),
 		})
 		return
 	}

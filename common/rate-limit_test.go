@@ -324,3 +324,40 @@ func TestTokenRateLimitQueueMaintainsOrderOnOutOfOrderStartTimestamps(t *testing
 	assert.EqualValues(t, 500, q.totalTokens)
 	assert.EqualValues(t, 105, q.head.timestamp)
 }
+
+func TestInMemoryTokenRateLimiterEvictsExpiredEntriesPastPendingTail(t *testing.T) {
+	var limiter InMemoryTokenRateLimiter
+	limiter.Init(0)
+	limiter.expirationDuration = 10 * time.Second
+
+	base := time.Unix(1_700_000_000, 0)
+	_, releasePending, ok := limiter.reserveAt("pending-tail", 1000, 60, 100, base)
+	require.True(t, ok)
+	t.Cleanup(releasePending)
+
+	limiter.recordAt("expired-idle", 100, 60, base.Add(time.Second))
+	limiter.recordAt("fresh-active", 100, 60, base.Add(15*time.Second))
+
+	limiter.deleteExpiredEntries(base.Add(20 * time.Second))
+	assert.Contains(t, limiter.store, "pending-tail", "entry with in-flight pending tokens must survive")
+	assert.NotContains(t, limiter.store, "expired-idle", "expired idle entry ahead of a pending tail must still be evicted")
+	assert.Contains(t, limiter.store, "fresh-active", "non-expired entry must survive")
+}
+
+func TestAcquireModelConcurrencyCleansUpIdleMemorySubjects(t *testing.T) {
+	prevRedisEnabled := RedisEnabled
+	t.Cleanup(func() { RedisEnabled = prevRedisEnabled })
+	RedisEnabled = false
+
+	const subject = "conc-cleanup-subject"
+	release, ok, err := AcquireModelConcurrency(context.Background(), subject, 1)
+	require.NoError(t, err)
+	require.True(t, ok)
+	release()
+
+	inMemoryModelConcurrencyMu.Lock()
+	_, exists := inMemoryModelConcurrencyCounts[subject]
+	inMemoryModelConcurrencyMu.Unlock()
+	assert.False(t, exists, "released idle concurrency subject must be removed from memory map")
+}
+

@@ -125,7 +125,7 @@ type CreateCustomOAuthProviderRequest struct {
 	Icon                  string `json:"icon"`
 	Enabled               bool   `json:"enabled"`
 	ClientId              string `json:"client_id" binding:"required"`
-	ClientSecret          string `json:"client_secret" binding:"required"`
+	ClientSecret          string `json:"client_secret"`
 	AuthorizationEndpoint string `json:"authorization_endpoint" binding:"required"`
 	TokenEndpoint         string `json:"token_endpoint" binding:"required"`
 	UserInfoEndpoint      string `json:"user_info_endpoint" binding:"required"`
@@ -203,8 +203,9 @@ func FetchCustomOAuthDiscovery(c *gin.Context) {
 		return
 	}
 
+	const maxDiscoveryBodyBytes = 1 << 20
 	var discovery map[string]any
-	if err = common.DecodeJson(resp.Body, &discovery); err != nil {
+	if err = common.DecodeJson(io.LimitReader(resp.Body, maxDiscoveryBodyBytes), &discovery); err != nil {
 		common.ApiErrorMsg(c, "解析 Discovery 配置失败: "+err.Error())
 		return
 	}
@@ -224,6 +225,10 @@ func CreateCustomOAuthProvider(c *gin.Context) {
 	var req CreateCustomOAuthProviderRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiErrorMsg(c, "无效的请求参数: "+err.Error())
+		return
+	}
+	if !req.EnablePKCE && strings.TrimSpace(req.ClientSecret) == "" {
+		common.ApiErrorMsg(c, "未启用 PKCE 时必须填写 Client Secret")
 		return
 	}
 

@@ -119,6 +119,28 @@ func (l *InMemoryRateLimiter) deleteExpiredEntries(now time.Time) {
 	}
 }
 
+// Allow checks whether key is currently below maxRequestNum in the sliding
+// window without recording a new request. maxRequestNum <= 0 means unlimited.
+func (l *InMemoryRateLimiter) Allow(key string, maxRequestNum int, duration int64) bool {
+	if maxRequestNum <= 0 {
+		return true
+	}
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	if l.store == nil {
+		return true
+	}
+	now := time.Now()
+	entry, ok := l.store[key]
+	if !ok {
+		return true
+	}
+	entry.requests.removeExpired(now.Unix(), duration)
+	entry.lastActive = now
+	l.lru.MoveToFront(entry.element)
+	return entry.requests.length < maxRequestNum
+}
+
 // Request 的 duration 单位为秒。
 func (l *InMemoryRateLimiter) Request(key string, maxRequestNum int, duration int64) bool {
 	l.mutex.Lock()
@@ -264,19 +286,21 @@ func (l *InMemoryTokenRateLimiter) deleteExpiredEntries(now time.Time) {
 	}
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
-	for {
-		oldest := l.lru.Back()
-		if oldest == nil {
+	for elem := l.lru.Back(); elem != nil; {
+		prev := elem.Prev()
+		entry := elem.Value.(*tokenRateLimitEntry)
+		if now.Sub(entry.lastActive) < l.expirationDuration {
 			return
 		}
-		entry := oldest.Value.(*tokenRateLimitEntry)
-		if entry.pending > 0 || now.Sub(entry.lastActive) < l.expirationDuration {
-			return
+		if entry.pending > 0 {
+			elem = prev
+			continue
 		}
 		delete(l.store, entry.key)
-		l.lru.Remove(oldest)
+		l.lru.Remove(elem)
 		entry.element = nil
 		entry.usage.clear()
+		elem = prev
 	}
 }
 
@@ -624,20 +648,10 @@ const (
 	modelConcurrencyRedisTimeout         = 2 * time.Second
 )
 
-type inMemoryModelConcurrencyState struct {
-	mu     sync.Mutex
-	active int
-}
-
-var inMemoryModelConcurrency sync.Map // subject -> *inMemoryModelConcurrencyState
-
-func getInMemoryModelConcurrencyState(subject string) *inMemoryModelConcurrencyState {
-	if v, ok := inMemoryModelConcurrency.Load(subject); ok {
-		return v.(*inMemoryModelConcurrencyState)
-	}
-	v, _ := inMemoryModelConcurrency.LoadOrStore(subject, &inMemoryModelConcurrencyState{})
-	return v.(*inMemoryModelConcurrencyState)
-}
+var (
+	inMemoryModelConcurrencyMu     sync.Mutex
+	inMemoryModelConcurrencyCounts = make(map[string]int)
+)
 
 var (
 	acquireModelConcurrencyScript = redis.NewScript(`
@@ -680,22 +694,23 @@ func AcquireModelConcurrency(ctx context.Context, subject string, maxConcurrency
 		}
 	}
 	if !RedisEnabled || RDB == nil {
-		state := getInMemoryModelConcurrencyState(subject)
-		state.mu.Lock()
-		if state.active >= maxConcurrency {
-			state.mu.Unlock()
+		inMemoryModelConcurrencyMu.Lock()
+		if inMemoryModelConcurrencyCounts[subject] >= maxConcurrency {
+			inMemoryModelConcurrencyMu.Unlock()
 			return nil, false, nil
 		}
-		state.active++
-		state.mu.Unlock()
+		inMemoryModelConcurrencyCounts[subject]++
+		inMemoryModelConcurrencyMu.Unlock()
 		var once sync.Once
 		return func() {
 			once.Do(func() {
-				state.mu.Lock()
-				if state.active > 0 {
-					state.active--
+				inMemoryModelConcurrencyMu.Lock()
+				if cur := inMemoryModelConcurrencyCounts[subject]; cur <= 1 {
+					delete(inMemoryModelConcurrencyCounts, subject)
+				} else {
+					inMemoryModelConcurrencyCounts[subject] = cur - 1
 				}
-				state.mu.Unlock()
+				inMemoryModelConcurrencyMu.Unlock()
 			})
 		}, true, nil
 	}

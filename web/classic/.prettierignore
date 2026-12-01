@@ -1,0 +1,7 @@
+dist/
+build/
+node_modules/
+.test/
+public/
+bun.lock
+*.min.js

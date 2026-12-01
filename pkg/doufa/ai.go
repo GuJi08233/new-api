@@ -48,22 +48,25 @@ func (f *Fight) touch(e *Foe, spec FoeSpec) {
 	}
 }
 
-// chaser 追着主角走，贴上就停；被墙挡住走不动时朝一侧绕 30 帧再接着追(N 记绕哪一侧，每次卡住换一侧)。
+// chaser 追着主角走，贴上就停；被墙挡住走不动时朝一侧绕 45 帧再接着追(N 记绕哪一侧，绕行本身被挡时换一侧)。
 func (f *Fight) chaser(e *Foe, spec FoeSpec) {
 	p := &f.P
 	if near(e.X, e.Y, p.X, p.Y, e.R+p.R) {
 		return
 	}
 	a := angleOf(p.X-e.X, p.Y-e.Y)
-	if e.T > 0 {
+	detouring := e.T > 0
+	if detouring {
 		e.T--
 		a = (a + 16 - 32*e.N) & (Dirs - 1)
 	}
 	x, y := e.X, e.Y
 	sp := pxs(spec.Speed)
-	if f.walk(e, a, sp) && abs(e.X-x)+abs(e.Y-y) < sp/2 && e.T == 0 {
-		e.T = 30
-		e.N ^= 1
+	if f.walk(e, a, sp) && abs(e.X-x)+abs(e.Y-y) < sp/2 {
+		if detouring {
+			e.N ^= 1
+		}
+		e.T = 45
 	}
 }
 
