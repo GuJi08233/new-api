@@ -1083,3 +1083,25 @@ export const getSignText = (t, sign = {}) => ({
     }),
   },
 });
+
+// bestCompanions 按境界、层数挑出最多 max 名空闲弟子，供「选最强」快捷填充。
+export const bestCompanions = (companions, max) =>
+  (companions || [])
+    .filter((d) => d.ready)
+    .slice()
+    .sort((a, b) => b.realm - a.realm || b.layer - a.layer || a.id - b.id)
+    .slice(0, max)
+    .map((d) => d.id);
+
+// companionBonusSummary 汇总已选空闲弟子由服务端下发的本场斗法加成。
+export const companionBonusSummary = (team, companions) => {
+  let damage = 0;
+  let hp = 0;
+  for (const id of team || []) {
+    const d = (companions || []).find((m) => m.id === id && m.ready);
+    if (!d) continue;
+    damage += d.damage_pct ?? 3 + d.realm;
+    hp += d.hp ?? 5 + 2 * d.realm;
+  }
+  return { damage, hp };
+};

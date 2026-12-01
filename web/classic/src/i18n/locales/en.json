@@ -10057,6 +10057,19 @@
     "解锁 {{pills}}": "Unlocks {{pills}}",
     "战力 +{{power}}% · 历练 +{{mission}}%": "Power +{{power}}% · Expedition +{{mission}}%",
     "去器室祭炼": "Refine in Artifact Chamber",
-    "境界与灵石已齐，可以开宗立派了": "Realm and Spirit Stones are ready — you can found a sect now"
+    "境界与灵石已齐，可以开宗立派了": "Realm and Spirit Stones are ready — you can found a sect now",
+    "冷却中": "Cooling down",
+    "已达圆满": "At peak",
+    "当前加成": "Active bonuses",
+    "当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。": "You already have an active {{name}} effect (+{{oldPower}}, {{oldLeft}} fights left). Taking {{grade}} {{name}} (+{{newPower}}, {{newLeft}} fights) will overwrite it.",
+    "换个搭配": "Change loadout",
+    "斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，可自由试用法宝与法术，一间房四波敌人，最后一波是首领，不发奖励。": "Duels are real-time fights: move to dodge attacks and combine melee, ranged treasures, spells, and footwork. Practice freely here with any treasures and spell across four waves ending in a boss — no rewards.",
+    "穿透 +{{n}}": "Pierce +{{n}}",
+    "覆盖现有药力？": "Overwrite active elixir effect?",
+    "试用法宝": "Try treasures",
+    "试用法术": "Try spell",
+    "还原流派默认": "Reset to path default",
+    "选最强": "Pick strongest",
+    "随行加成：伤害 +{{damage}}% · 生命 +{{hp}}": "Companion bonus: Damage +{{damage}}% · HP +{{hp}}"
   }
 }

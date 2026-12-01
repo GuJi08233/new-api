@@ -24,7 +24,14 @@ import { playSound } from '../../common/sound';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
+import {
+  getSkillNames,
+  getSkillText,
+  getWeaponNames,
+  getWeaponText,
+} from './text';
 import './doufa.css';
+import '../duel/duel.css';
 
 const coarsePointer = () =>
   window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false;
@@ -37,16 +44,45 @@ const formatTime = (ticks) => {
 const newSeed = () =>
   (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
 
-// 试剑台：斗法(即时战斗)的练手处。选流派，打一间分四波刷怪、最后一波是首领的房间；只在浏览器里打，不发奖励。
+const ALL_SKILLS = ['quake', 'nova', 'blades'];
+
+// 试剑台：斗法(即时战斗)的练手处。选流派并可自由搭配全部法宝与法术，打一间分四波刷怪、最后一波是首领的房间；只在浏览器里打，不发奖励。
 export default function DoufaPractice({ hero }) {
   const { t } = useTranslation();
-  const [cls, setCls] = useState(
-    hero?.class && content.classes[hero.class] ? hero.class : 'warrior',
+  const initialClass =
+    hero?.class && content.classes[hero.class] ? hero.class : 'warrior';
+  const [cls, setCls] = useState(initialClass);
+  const [weapons, setWeapons] = useState(() =>
+    content.classes[initialClass].weapons.slice(),
+  );
+  const [skill, setSkill] = useState(
+    () => content.classes[initialClass].skill.kind,
   );
   const [phase, setPhase] = useState('pick');
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
   const [touch] = useState(coarsePointer);
+  const weaponNames = getWeaponNames(t);
+  const weaponText = getWeaponText(t);
+  const skillNames = getSkillNames(t);
+  const skillText = getSkillText(t);
+
+  const pickClass = (next) => {
+    setCls(next);
+    const spec = content.classes[next];
+    if (spec) {
+      setWeapons(spec.weapons.slice());
+      setSkill(spec.skill.kind);
+    }
+  };
+
+  const toggleWeapon = (id) =>
+    setWeapons((current) => {
+      if (current.includes(id)) {
+        return current.length > 1 ? current.filter((w) => w !== id) : current;
+      }
+      return current.length < 2 ? [...current, id] : [current[0], id];
+    });
 
   const start = () => {
     setSeed(newSeed());
@@ -61,7 +97,7 @@ export default function DoufaPractice({ hero }) {
         <Fight
           key={seed}
           seed={seed}
-          setup={trialSetup(cls)}
+          setup={trialSetup(cls, weapons, skill)}
           onEnd={(next) => {
             setResult(next);
             setPhase('result');
@@ -93,12 +129,17 @@ export default function DoufaPractice({ hero }) {
             <Button theme='solid' onClick={start}>
               {t('再来一次')}
             </Button>
-            <Button onClick={() => setPhase('pick')}>{t('换个流派')}</Button>
+            <Button onClick={() => setPhase('pick')}>{t('换个搭配')}</Button>
           </div>
         </div>
       </div>
     );
   }
+
+  const defaultSpec = content.classes[cls];
+  const isCustom =
+    skill !== defaultSpec.skill.kind ||
+    weapons.join() !== defaultSpec.weapons.join();
 
   return (
     <div className='df-panel'>
@@ -106,10 +147,47 @@ export default function DoufaPractice({ hero }) {
         <div className='df-title'>{t('试剑台')}</div>
         <p className='df-lead'>
           {t(
-            '斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，一间房四波敌人，最后一波是首领，不发奖励。',
+            '斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，可自由试用法宝与法术，一间房四波敌人，最后一波是首领，不发奖励。',
           )}
         </p>
-        <ClassPicker value={cls} onChange={setCls} />
+        <ClassPicker value={cls} onChange={pickClass} />
+        <div className='dl-heading'>{t('试用法宝')}</div>
+        <p className='df-muted'>{t('选一到两件，先选的先拿在手上。')}</p>
+        <div className='dl-picks'>
+          {content.weapon_pool.map((id) => {
+            const slot = weapons.indexOf(id);
+            return (
+              <button
+                key={id}
+                type='button'
+                aria-pressed={slot >= 0}
+                className={`dl-pick ${slot >= 0 ? 'is-on' : ''}`}
+                onClick={() => toggleWeapon(id)}
+              >
+                <strong>
+                  {weaponNames[id]}
+                  {slot >= 0 && <small>{slot + 1}</small>}
+                </strong>
+                <span>{weaponText[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className='dl-heading'>{t('试用法术')}</div>
+        <div className='dl-picks'>
+          {ALL_SKILLS.map((id) => (
+            <button
+              key={id}
+              type='button'
+              aria-pressed={skill === id}
+              className={`dl-pick ${skill === id ? 'is-on' : ''}`}
+              onClick={() => setSkill(id)}
+            >
+              <strong>{skillNames[id]}</strong>
+              <span>{skillText[id]}</span>
+            </button>
+          ))}
+        </div>
         <p className='df-muted'>
           {touch
             ? t(
@@ -123,6 +201,11 @@ export default function DoufaPractice({ hero }) {
           <Button theme='solid' onClick={start}>
             {t('开始试剑')}
           </Button>
+          {isCustom && (
+            <Button type='tertiary' onClick={() => pickClass(cls)}>
+              {t('还原流派默认')}
+            </Button>
+          )}
         </div>
       </div>
     </div>

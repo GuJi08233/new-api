@@ -40,6 +40,7 @@ import ClassPicker from './ClassPicker';
 import { encodeInputs } from './engine';
 import Fight from './Fight';
 import {
+  activeModsList,
   activeTalentEffects,
   getBlessingText,
   getFloorPoolNames,
@@ -471,6 +472,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
   const currentStep = Math.min(Math.max(run.step, 0), totalSteps - 1);
   const floorName = floorPools[session.floor_pool];
+  const runMods = activeModsList(session.mods, t);
 
   return (
     <div className='df-panel'>
@@ -604,6 +606,12 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             </span>
           )}
         </div>
+        {runMods.length > 0 && (
+          <div className='df-mods'>
+            <span className='df-tag-label'>{t('当前加成')}</span>
+            <span>{runMods.join(' · ')}</span>
+          </div>
+        )}
         {session.outdated && (
           <div className='df-error'>
             {t('这一局是按旧版规则开始的，不能继续，请放弃后结算')}

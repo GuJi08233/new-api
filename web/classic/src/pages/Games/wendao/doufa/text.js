@@ -122,6 +122,22 @@ export function activeTalentEffects(talents, owned, t) {
   return lines;
 }
 
+// 秘境进行中把服务端算好的总加成(天赋 + 祝福)按非零项列出，不重复前端公式；生命上限已在生命条上展示。
+export function activeModsList(mods, t) {
+  if (!mods) return [];
+  const items = [];
+  if (mods.damage) items.push(t('伤害 +{{n}}%', { n: mods.damage }));
+  if (mods.speed) items.push(t('移速 +{{n}}%', { n: mods.speed }));
+  if (mods.haste) items.push(t('法宝冷却 -{{n}}%', { n: mods.haste }));
+  if (mods.pierce) items.push(t('穿透 +{{n}}', { n: mods.pierce }));
+  if (mods.regen) items.push(t('回灵 +{{n}}%', { n: mods.regen }));
+  if (mods.dodge) items.push(t('身法冷却 -{{n}}%', { n: mods.dodge }));
+  if (mods.focus) items.push(t('法术冷却 -{{n}}%', { n: mods.focus }));
+  if (mods.reach) items.push(t('近战范围 +{{n}}%', { n: mods.reach }));
+  if (mods.ward) items.push(t('护心 ×{{n}}', { n: mods.ward }));
+  return items;
+}
+
 // 静修房文案：按服务端算好的回复比例与实际回血量显示，包含调息天赋。
 export function restRoomDesc(session, fallback, t) {
   if (!session || typeof session.rest_heal_pct !== 'number') return fallback;

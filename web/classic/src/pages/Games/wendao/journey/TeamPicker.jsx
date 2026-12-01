@@ -18,18 +18,28 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { REGION_IDS } from '../duel/text';
 import { ElementTag, realmLabel, useSectText } from '../../sect/parts';
+import { bestCompanions, companionBonusSummary } from './text';
 
 // readyTeam 是开战时真正带得上的弟子：选了以后又外出或受伤的去掉。
 export const readyTeam = (team, companions) =>
   team.filter((id) => companions.some((d) => d.id === id && d.ready));
 
-// 随行弟子：最多 max 名，给本场斗法加成；外出或受伤的不能选。地图节点与问心阶共用。
+// 随行弟子：最多 max 名，给本场斗法加成；外出或受伤的不能选。地图节点、问心阶与周天试炼共用。
 const TeamPicker = ({ companions, max, team, onChange }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
+  const best = bestCompanions(companions, max);
+  const active = readyTeam(team, companions);
+  const bonus = companionBonusSummary(active, companions);
+  const isBestPicked =
+    best.length > 0 &&
+    active.length === best.length &&
+    best.every((id) => active.includes(id));
+
   const toggle = (id) => {
     if (team.includes(id)) {
       onChange(team.filter((member) => member !== id));
@@ -42,6 +52,20 @@ const TeamPicker = ({ companions, max, team, onChange }) => {
       <span className='jn-reward-label'>
         {t('随行弟子（最多 {{n}} 名，提供斗法加成）', { n: max })}
       </span>
+      {best.length > 0 && (
+        <Button
+          size='small'
+          type='tertiary'
+          onClick={() => onChange(isBestPicked ? [] : best)}
+        >
+          {isBestPicked ? t('清空') : t('选最强')}
+        </Button>
+      )}
+      {active.length > 0 && (
+        <span className='jn-team-bonus'>
+          {t('随行加成：伤害 +{{damage}}% · 生命 +{{hp}}', bonus)}
+        </span>
+      )}
       {companions.length === 0 && (
         <span className='jn-muted'>{t('宗门里还没有弟子')}</span>
       )}

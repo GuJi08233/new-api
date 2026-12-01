@@ -106,6 +106,7 @@ func TestWendaoRiftReplaysEachRoom(t *testing.T) {
 	assert.Equal(t, float64(35), started["rest_heal_pct"])
 	assert.Equal(t, float64(0), started["rest_heal_hp"])
 	assert.Equal(t, float64(0), started["crystals"])
+	assert.Equal(t, map[string]any{}, started["mods"])
 	assert.Equal(t, message(i18n.MsgGameRoundOpen), player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": "mage"}))
 	assert.Equal(t, []any{"fight"}, started["run"].(map[string]any)["choices"])
 

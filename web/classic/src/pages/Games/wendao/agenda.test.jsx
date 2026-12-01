@@ -22,7 +22,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'bun:test';
 import { ReturnReport, agendaTarget } from './AgendaReport';
 import { getRegionText } from './duel/text';
-import { activeTalentEffects, restRoomDesc } from './doufa/text';
+import {
+  activeModsList,
+  activeTalentEffects,
+  restRoomDesc,
+} from './doufa/text';
+import { bestCompanions, companionBonusSummary } from './journey/text';
 import {
   buildingEffectText,
   getPillText,
@@ -219,5 +224,28 @@ describe('秘境与宗门效果展示', () => {
         t,
       ),
     ).toBe('多出一颗 8% · 解锁 聚气丹、培元丹');
+  });
+
+  test('秘境总加成列表过滤零项，随行优选按境界层数挑空闲弟子并汇总加成', () => {
+    expect(
+      activeModsList(
+        { damage: 24, speed: 12, haste: 0, pierce: 1, ward: 2 },
+        t,
+      ),
+    ).toEqual(['伤害 +24%', '移速 +12%', '穿透 +1', '护心 ×2']);
+    expect(activeModsList({}, t)).toEqual([]);
+
+    const companions = [
+      { id: 1, realm: 0, layer: 8, ready: true, damage_pct: 3, hp: 5 },
+      { id: 2, realm: 3, layer: 1, ready: false, damage_pct: 6, hp: 11 },
+      { id: 3, realm: 2, layer: 4, ready: true, damage_pct: 5, hp: 9 },
+      { id: 4, realm: 2, layer: 7, ready: true, damage_pct: 5, hp: 9 },
+    ];
+    const picked = bestCompanions(companions, 2);
+    expect(picked).toEqual([4, 3]);
+    expect(companionBonusSummary([4, 2, 3], companions)).toEqual({
+      damage: 10,
+      hp: 18,
+    });
   });
 });

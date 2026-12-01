@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { Flame, Pill, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -131,6 +131,43 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
     (hero.elixirs[r.id] || []).some((n) => n > 0),
   );
   const buffs = Object.entries(hero.buffs);
+  const qiCooling = hero.qi_ready > now;
+
+  // 服下带持续场次的丹药时若已有同类药力，先确认覆盖，避免误把上品盖成下品。
+  const takeElixir = (recipe, grade) => {
+    const existing = hero.buffs?.[recipe.id];
+    if (existing?.left > 0 && recipe.battles?.length) {
+      Modal.confirm({
+        title: t('覆盖现有药力？'),
+        content: t(
+          '当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。',
+          {
+            name: text[recipe.id].name,
+            oldPower: existing.power,
+            oldLeft: existing.left,
+            grade: grades[grade],
+            newPower: recipe.effect[grade],
+            newLeft: recipe.battles[grade],
+          },
+        ),
+        onOk: () => act('elixir', { item: recipe.id, grade }),
+      });
+      return;
+    }
+    act('elixir', { item: recipe.id, grade });
+  };
+
+  const elixirBlockLabel = (recipe) => {
+    if (recipe.id === 'cuiti' && hero.tempered >= hero.temper_cap)
+      return t('已达上限');
+    if (recipe.id === 'jiuzhuan' && hero.golden >= rules.golden_max)
+      return t('已达上限');
+    if (recipe.id === 'wudao') {
+      if (hero.bottleneck) return t('已达圆满');
+      if (qiCooling) return t('冷却中');
+    }
+    return '';
+  };
 
   return (
     <div className='cv-furnace'>
@@ -310,8 +347,9 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
         <p className='jn-muted'>{t('还没有炼好的丹')}</p>
       ) : (
         <div className='cv-bag'>
-          {owned.map((recipe) =>
-            [2, 1, 0]
+          {owned.map((recipe) => {
+            const blocked = elixirBlockLabel(recipe);
+            return [2, 1, 0]
               .filter((grade) => hero.elixirs[recipe.id][grade] > 0)
               .map((grade) => (
                 <div key={`${recipe.id}-${grade}`} className='cv-bag-item'>
@@ -324,14 +362,14 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
                   </span>
                   <Button
                     size='small'
-                    disabled={busy}
-                    onClick={() => act('elixir', { item: recipe.id, grade })}
+                    disabled={busy || !!blocked}
+                    onClick={() => takeElixir(recipe, grade)}
                   >
-                    {t('服下')}
+                    {blocked || t('服下')}
                   </Button>
                 </div>
-              )),
-          )}
+              ));
+          })}
         </div>
       )}
     </div>

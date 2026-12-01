@@ -10437,6 +10437,19 @@
     "解锁 {{pills}}": "Mở khóa {{pills}}",
     "战力 +{{power}}% · 历练 +{{mission}}%": "Chiến lực +{{power}}% · Lịch luyện +{{mission}}%",
     "去器室祭炼": "Tới Khí thất tế luyện",
-    "境界与灵石已齐，可以开宗立派了": "Cảnh giới và linh thạch đã đủ, có thể khai tông lập phái"
+    "境界与灵石已齐，可以开宗立派了": "Cảnh giới và linh thạch đã đủ, có thể khai tông lập phái",
+    "冷却中": "Đang hồi chiêu",
+    "已达圆满": "Đã viên mãn",
+    "当前加成": "Gia trì hiện tại",
+    "当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。": "Hiện đã có dược lực {{name}} (+{{oldPower}}, còn {{oldLeft}} trận). Uống {{name}} ({{grade}}, +{{newPower}}, hiệu lực {{newLeft}} trận) sẽ ghi đè dược lực cũ.",
+    "换个搭配": "Đổi phối hợp",
+    "斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，可自由试用法宝与法术，一间房四波敌人，最后一波是首领，不发奖励。": "Đấu pháp là chiến đấu thời gian thực: di chuyển né đòn, kết hợp cận chiến, tầm xa, pháp thuật và thân pháp. Đây là nơi luyện tay, có thể thử tự do mọi pháp bảo và pháp thuật qua bốn đợt địch cùng trùm, không phát thưởng.",
+    "穿透 +{{n}}": "Xuyên thấu +{{n}}",
+    "覆盖现有药力？": "Ghi đè dược lực hiện tại?",
+    "试用法宝": "Thử pháp bảo",
+    "试用法术": "Thử pháp thuật",
+    "还原流派默认": "Khôi phục mặc định lưu phái",
+    "选最强": "Chọn mạnh nhất",
+    "随行加成：伤害 +{{damage}}% · 生命 +{{hp}}": "Gia trì đồng hành: Sát thương +{{damage}}% · Sinh lực +{{hp}}"
   }
 }

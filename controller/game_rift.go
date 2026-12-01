@@ -92,8 +92,8 @@ func parseRiftState(session *model.GameSession) *riftState {
 func riftView(session *model.GameSession, run *doufa.Run, deliver bool) gin.H {
 	view := gin.H{
 		"session_id": session.Id, "version": session.Version, "status": session.Status, "run": run.Public(deliver),
-		"max_hp": run.MaxHP(), "score": run.Score(), "floors": run.Floors(), "floor_pool": run.PoolKey(),
-		"rest_heal_pct": run.RestHealPct(), "rest_heal_hp": run.RestHealHP(), "crystals": run.Crystals(),
+		"max_hp": run.MaxHP(), "mods": run.Mods(), "score": run.Score(), "floors": run.Floors(),
+		"floor_pool": run.PoolKey(), "rest_heal_pct": run.RestHealPct(), "rest_heal_hp": run.RestHealHP(), "crystals": run.Crystals(),
 	}
 	if run.V != doufa.RunStateVersion {
 		view["outdated"] = true

@@ -89,6 +89,24 @@ describe('doufa engine', () => {
     ).toBeNull();
   });
 
+  test('trialSetup supports custom practice weapons and spells while defaulting cleanly', () => {
+    const def = trialSetup('warrior');
+    expect(def.weapons).toEqual(content.classes.warrior.weapons);
+    expect(def.skill).toBeUndefined();
+
+    const custom = trialSetup('warrior', ['spear', 'thunder'], 'blades');
+    expect(custom.weapons).toEqual(['spear', 'thunder']);
+    expect(custom.skill).toBe('blades');
+    const fight = createFight(9, custom);
+    expect(fight).not.toBeNull();
+    expect(fight.p.weapons).toEqual(['spear', 'thunder']);
+    expect(fight.p.skill.kind).toBe('blades');
+
+    const sameSkill = trialSetup('mage', ['thunder'], 'nova');
+    expect(sameSkill.weapons).toEqual(['thunder']);
+    expect(sameSkill.skill).toBeUndefined();
+  });
+
   test('rejects an unknown class or room', () => {
     expect(
       createFight(1, { ...trialSetup('warrior'), cls: 'monk' }),

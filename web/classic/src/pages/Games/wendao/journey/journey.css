@@ -888,6 +888,11 @@
   align-items: center;
   gap: 6px;
 }
+.jn-team-bonus {
+  color: var(--wd-red);
+  font-size: 12px;
+  font-weight: 600;
+}
 .jn-member {
   display: inline-flex;
   align-items: center;

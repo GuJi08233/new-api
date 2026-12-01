@@ -622,3 +622,13 @@ button.df-choice:hover:not(:disabled) {
 .df-step.is-boss:not(.is-now) {
   border-style: dashed;
 }
+.df-mods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.6;
+}

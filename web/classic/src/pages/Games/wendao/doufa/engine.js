@@ -133,17 +133,24 @@ export function skillOf(setup) {
   return null;
 }
 
-// trialSetup 是试剑台的那一间房。
-export function trialSetup(cls) {
+// trialSetup 是试剑台的那一间房；可选传入自定义法宝与法术用于自由练习，不传时沿用流派默认。
+export function trialSetup(cls, weapons, skill) {
   const spec = content.classes[cls];
-  return {
+  const setup = {
     cls,
-    weapons: spec ? spec.weapons.slice() : [],
+    weapons:
+      Array.isArray(weapons) && weapons.length >= 1 && weapons.length <= 2
+        ? weapons.slice()
+        : spec
+          ? spec.weapons.slice()
+          : [],
     room: content.trial.room,
     waves: content.trial.waves,
     hp: 0,
     mp: 0,
   };
+  if (skill && skill !== spec?.skill?.kind) setup.skill = skill;
+  return setup;
 }
 
 // createFight 开一间房，setup 不合法时返回 null。

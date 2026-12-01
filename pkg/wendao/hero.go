@@ -795,6 +795,11 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 	return setup
 }
 
+// companionBonus 是随行弟子按境界提供的本场斗法伤害百分数与额外生命，开战与界面展示共用。
+func companionBonus(realm int) (damagePct, hp int) {
+	return 3 + realm, 5 + 2*realm
+}
+
 // startBattle 开始一场斗法：先验证随行弟子，再把丹符与灵兽折成本场加成。丹符在开战时生效并消耗；
 // 退走不退已生效的丹符。种子与开局只在发起操作的回应里交给浏览器，读取状态只给战斗概况。
 func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []string, hp, dmg int, team []int,
@@ -829,8 +834,9 @@ func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []s
 	if !rules.Bare {
 		for _, id := range team {
 			d := s.disciple(id)
-			setup.Mods.Damage += 3 + d.Realm
-			setup.Mods.Vigor += 5 + 2*d.Realm
+			dmgBonus, hpBonus := companionBonus(d.Realm)
+			setup.Mods.Damage += dmgBonus
+			setup.Mods.Vigor += hpBonus
 		}
 		if beast := h.battleBeast(); beast != nil {
 			battle.Beast = h.BeastOut
@@ -1084,6 +1090,8 @@ type CompanionView struct {
 	Element      int    `json:"element"`
 	Realm        int    `json:"realm"`
 	Layer        int    `json:"layer"`
+	DamagePct    int    `json:"damage_pct"`
+	HP           int    `json:"hp"`
 	Ready        bool   `json:"ready"`
 	Outpost      int    `json:"outpost,omitempty"`
 	OutpostToken string `json:"outpost_token,omitempty"`
@@ -1140,8 +1148,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		v.Furnaces = append(v.Furnaces, BrewView{Brew: *b, StokeFrom: from, StokeTo: to, Score: h.QualityScore(b)})
 	}
 	for _, d := range s.Disciples {
+		dmgBonus, hpBonus := companionBonus(d.Realm)
 		v.Companions = append(v.Companions, CompanionView{Id: d.Id, Name: d.Name, Element: d.Element, Realm: d.Realm,
-			Layer: d.Layer, Ready: d.home(now), Outpost: d.Outpost, OutpostToken: d.OutpostToken})
+			Layer: d.Layer, DamagePct: dmgBonus, HP: hpBonus, Ready: d.home(now), Outpost: d.Outpost, OutpostToken: d.OutpostToken})
 	}
 	if h.Realm < MaxRealm {
 		v.BreakKey = BreakKeys[h.Realm]

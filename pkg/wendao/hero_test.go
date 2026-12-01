@@ -216,6 +216,27 @@ func TestHeroDeckForgetAndUpgrade(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCost)
 }
 
+// 随行弟子视图下发的伤害与生命加成与实际开战写入斗法 Setup.Mods 的一致。
+func TestCompanionViewBonusesMatchBattleSetup(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	save.Sect.Disciples[0].Realm = 0
+	save.Sect.Disciples[1].Realm = 3
+	view := save.Hero.View(save.Sect, 0, "d1")
+	require.Len(t, view.Companions, 2)
+	assert.Equal(t, 3, view.Companions[0].DamagePct)
+	assert.Equal(t, 5, view.Companions[0].HP)
+	assert.Equal(t, 6, view.Companions[1].DamagePct)
+	assert.Equal(t, 11, view.Companions[1].HP)
+
+	heroAct(t, save, HeroAction{Type: "visit", Node: "c1_oath"})
+	base := save.Hero.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0).Mods
+	team := []int{save.Sect.Disciples[0].Id, save.Sect.Disciples[1].Id}
+	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill", Team: team})
+	got := save.Hero.Battle.Fight.Setup.Mods
+	assert.Equal(t, base.Damage+view.Companions[0].DamagePct+view.Companions[1].DamagePct, got.Damage)
+	assert.Equal(t, base.Vigor+view.Companions[0].HP+view.Companions[1].HP, got.Vigor)
+}
+
 // 闭关修为按聚灵阵加快、每高一个大境界快一倍，离线最多结算 OfflineCap 秒；宗门的操作也会结算主角的修为。
 func TestHeroCultivatesOffline(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)

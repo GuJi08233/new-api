@@ -9943,6 +9943,19 @@
     "解锁 {{pills}}": "Débloque {{pills}}",
     "战力 +{{power}}% · 历练 +{{mission}}%": "Puissance +{{power}} % · Expédition +{{mission}} %",
     "去器室祭炼": "Raffiner dans la salle des artefacts",
-    "境界与灵石已齐，可以开宗立派了": "Votre royaume et vos pierres spirituelles suffisent pour fonder une secte"
+    "境界与灵石已齐，可以开宗立派了": "Votre royaume et vos pierres spirituelles suffisent pour fonder une secte",
+    "冷却中": "En recharge",
+    "已达圆满": "À son apogée",
+    "当前加成": "Bonus actifs",
+    "当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。": "Vous avez déjà un effet {{name}} actif (+{{oldPower}}, {{oldLeft}} combats restants). Prendre {{name}} ({{grade}}, +{{newPower}}, {{newLeft}} combats) le remplacera.",
+    "换个搭配": "Changer d'équipement",
+    "斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，可自由试用法宝与法术，一间房四波敌人，最后一波是首领，不发奖励。": "Les duels se jouent en temps réel : esquivez et combinez mêlée, distance, sorts et jeu de jambes. Entraînez-vous ici librement avec n'importe quels trésors et sort sur quatre vagues jusqu'au boss, sans récompense.",
+    "穿透 +{{n}}": "Perforation +{{n}}",
+    "覆盖现有药力？": "Remplacer l'effet actuel ?",
+    "试用法宝": "Essayer les trésors",
+    "试用法术": "Essayer un sort",
+    "还原流派默认": "Rétablir par défaut",
+    "选最强": "Choisir les plus forts",
+    "随行加成：伤害 +{{damage}}% · 生命 +{{hp}}": "Bonus d'escorte : Dégâts +{{damage}} % · PV +{{hp}}"
   }
 }
