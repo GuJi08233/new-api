@@ -1,6 +1,7 @@
 package landlord
 
 import (
+	"context"
 	"errors"
 	"math/rand/v2"
 	"slices"
@@ -498,6 +499,14 @@ func (t *seatTable) unbeatable(g group) bool {
 
 // BestMove 为 k.Seat 选一步，level 为 1 到 3。rng 让 AI 在差不多的出法里不总是同一种。
 func BestMove(k Knowledge, level int, rng *rand.Rand) (Move, error) {
+	return BestMoveContext(context.Background(), k, level, rng)
+}
+
+// BestMoveContext 在 ctx 取消时停止搜索并返回 ctx 的错误。
+func BestMoveContext(ctx context.Context, k Knowledge, level int, rng *rand.Rand) (Move, error) {
+	if err := ctx.Err(); err != nil {
+		return Move{}, err
+	}
 	if level < 1 || level > 3 {
 		return Move{}, ErrInvalidLevel
 	}
@@ -506,7 +515,10 @@ func BestMove(k Knowledge, level int, rng *rand.Rand) (Move, error) {
 		bid := chooseBid(k, level, rng)
 		return Move{Bid: &bid}, nil
 	case PhasePlaying:
-		return newSeatTable(k, level, rng).play(), nil
+		if len(k.Hand) == 0 {
+			return Move{}, ErrIllegalMove
+		}
+		return newSeatTable(k, level, rng).playContext(ctx)
 	}
 	return Move{}, ErrIllegalMove
 }
@@ -657,25 +669,40 @@ func chooseBid(k Knowledge, level int, rng *rand.Rand) int {
 
 // play 选一手牌或不出，结果一定是合法的一步：挑出来的牌对不上牌型或压不过上一手时(不应发生)，领出改出最小的单张，
 // 跟牌改为不出。
-func (t *seatTable) play() Move {
+func (t *seatTable) playContext(ctx context.Context) (Move, error) {
+	if err := ctx.Err(); err != nil {
+		return Move{}, err
+	}
+	if len(t.k.Hand) == 0 {
+		return Move{}, ErrIllegalMove
+	}
 	var chosen *group
 	if t.k.LastPlay == nil {
-		g := t.lead()
+		g, err := t.leadContext(ctx)
+		if err != nil {
+			return Move{}, err
+		}
 		chosen = &g
 	} else {
-		chosen = t.follow()
+		var err error
+		if chosen, err = t.followContext(ctx); err != nil {
+			return Move{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return Move{}, err
 	}
 	if chosen != nil {
 		cards := t.cards(chosen.ranks)
 		combo, err := Classify(cards)
 		if err == nil && (t.k.LastPlay == nil || combo.Beats(t.k.LastPlay.Combination)) {
-			return Move{Cards: cards}
+			return Move{Cards: cards}, nil
 		}
 	}
 	if t.k.LastPlay != nil {
-		return Move{Pass: true}
+		return Move{Pass: true}, nil
 	}
-	return Move{Cards: []int{slices.Min(t.k.Hand)}}
+	return Move{Cards: []int{slices.Min(t.k.Hand)}}, nil
 }
 
 // cards 按点数从手牌里取出具体的牌。
@@ -710,35 +737,46 @@ func (t *seatTable) lowestGroup(pair bool) (group, bool) {
 
 // lead 领出一手。
 func (t *seatTable) lead() group {
+	g, _ := t.leadContext(context.Background())
+	return g
+}
+
+func (t *seatTable) leadContext(ctx context.Context) (group, error) {
+	if err := ctx.Err(); err != nil {
+		return group{}, err
+	}
 	p := planHand(t.hand)
 	if len(p) == 1 {
-		return p[0]
+		return p[0], nil
 	}
 	if t.level == 1 {
 		normal := slices.DeleteFunc(slices.Clone(p), func(g group) bool { return g.isBomb() })
 		if len(normal) == 0 {
 			normal = p
 		}
-		return normal[t.rng.IntN(len(normal))]
+		return normal[t.rng.IntN(len(normal))], nil
 	}
 	// 队友是下家且只剩一两张：送最小的单张或对子让他走。
 	if t.partner >= 0 && t.partner == t.next {
 		switch t.k.Counts[t.partner] {
 		case 1:
 			if g, ok := t.lowestGroup(false); ok {
-				return g
+				return g, nil
 			}
 		case 2:
 			if g, ok := t.lowestGroup(true); ok {
-				return g
+				return g, nil
 			}
 		}
 	}
 	// 残局：除了最后一手都没人压得住时，先出压不住的，最后一手出完。还有两手以上压得住时，压不住的大牌留着夺回出牌权。
 	if t.canFinish(p) {
 		for _, g := range p {
+			if err := ctx.Err(); err != nil {
+				return group{}, err
+			}
 			if t.unbeatable(g) {
-				return g
+				return g, nil
 			}
 		}
 	}
@@ -746,6 +784,9 @@ func (t *seatTable) lead() group {
 	var best *group
 	bestScore := 0
 	for i := range p {
+		if err := ctx.Err(); err != nil {
+			return group{}, err
+		}
 		g := p[i]
 		// 起点小、张数多的先出(顺子按最小的一张算)；炸弹、2 与王留到最后。
 		score := (g.Rank-g.Chain+1)*10 - len(g.ranks)
@@ -767,45 +808,48 @@ func (t *seatTable) lead() group {
 			best, bestScore = &p[i], score
 		}
 	}
-	return *best
+	return *best, nil
 }
 
-// follow 跟牌：返回要出的一手，nil 表示不出。
-func (t *seatTable) follow() *group {
+// followContext 跟牌：返回要出的一手，nil 表示不出。
+func (t *seatTable) followContext(ctx context.Context) (*group, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	previous := t.k.LastPlay
 	options := beatingGroups(t.hand, previous.Combination)
 	if len(options) == 0 {
-		return nil
+		return nil, nil
 	}
 	total := t.hand.total()
 	for i := range options {
 		if len(options[i].ranks) == total {
-			return &options[i]
+			return &options[i], nil
 		}
 	}
 	if t.level == 1 {
 		if previous.Seat == t.partner || t.rng.IntN(5) < 2 {
-			return nil
+			return nil, nil
 		}
 		normal := slices.DeleteFunc(slices.Clone(options), func(g group) bool { return g.isBomb() })
 		if len(normal) == 0 {
 			if t.k.Counts[previous.Seat] > 2 {
-				return nil
+				return nil, nil
 			}
 			normal = options
 		}
-		return &normal[t.rng.IntN(len(normal))]
+		return &normal[t.rng.IntN(len(normal))], nil
 	}
 	if previous.Seat == t.partner {
 		// 队友的牌不压。地主是下家且快出完时，用 A 以上的大牌顶住队友的小单张、小对子，免得地主接着出完。
 		if t.next == t.k.Landlord && t.k.Counts[t.k.Landlord] <= 2 && (previous.Type == Single || previous.Type == Pair) && previous.Rank < RankAce {
 			for i := len(options) - 1; i >= 0; i-- {
 				if !options[i].isBomb() && options[i].Rank >= RankAce {
-					return &options[i]
+					return &options[i], nil
 				}
 			}
 		}
-		return nil
+		return nil, nil
 	}
 	base := len(planHand(t.hand))
 	cards := t.k.Counts[previous.Seat]
@@ -822,6 +866,9 @@ func (t *seatTable) follow() *group {
 	var best *group
 	bestCost := 0
 	for i := range options {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		g := options[i]
 		if g.isBomb() {
 			continue
@@ -845,20 +892,23 @@ func (t *seatTable) follow() *group {
 		}
 	}
 	if best != nil {
-		return best
+		return best, nil
 	}
 	// 只有炸弹压得住：对手快出完，或者炸了之后自己两手之内出完(困难难度还看剩下的能不能都出得去)才炸，先用小的。
 	for i := range options {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		g := options[i]
 		if !g.isBomb() {
 			continue
 		}
 		rest := planHand(t.hand.without(g.ranks))
 		if cards <= 4 || len(rest) <= 2 || t.level >= 3 && t.canFinish(rest) {
-			return &options[i]
+			return &options[i], nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // canFinish 表示拿到出牌权后能把 rest 出完：除了最后一手，每一手都没人压得住。

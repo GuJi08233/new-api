@@ -1885,6 +1885,11 @@ func PurchaseSubscriptionWithGameCoins(source LogSource, userId int, planId int)
 		}
 		requiredCoins := GameCoins(requiredQuota)
 
+		// 统一先锁 User 再锁 GameCoinAccount 与 SubscriptionPlan，与余额购订阅、额度充币保持一致锁序。
+		var users []User
+		if err := lockForUpdate(tx).Select("id").Where("id = ?", userId).Limit(1).Find(&users).Error; err != nil {
+			return err
+		}
 		account, err := lockGameCoinAccountTx(tx, userId)
 		if err != nil {
 			return err
@@ -1907,11 +1912,6 @@ func PurchaseSubscriptionWithGameCoins(source LogSource, userId int, planId int)
 			balance, err = debitGameCoinsTx(tx, userId, requiredCoins, nil)
 			if err != nil {
 				return err
-			}
-			if balance == 0 {
-				if err = resetGameCoinLockedWagerIfEmptyTx(tx, userId); err != nil {
-					return err
-				}
 			}
 		}
 

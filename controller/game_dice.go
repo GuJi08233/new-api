@@ -53,6 +53,7 @@ type diceRollRequest struct {
 	Bet        model.GameCoins `json:"bet"`
 	Multiplier int             `json:"multiplier"`
 	Direction  string          `json:"direction"`
+	RequestId  string          `json:"request_id"`
 }
 
 // diceDetail 是骰子一局的明细，存在对局的 Detail 里供事后核查。
@@ -61,6 +62,14 @@ type diceDetail struct {
 	Multiplier int    `json:"multiplier"`
 	Direction  string `json:"direction"`
 	Threshold  int    `json:"threshold"`
+}
+
+type diceOutcomeState struct {
+	Roll       int    `json:"roll"`
+	Threshold  int    `json:"threshold"`
+	Multiplier int    `json:"multiplier"`
+	Direction  string `json:"direction"`
+	Won        bool   `json:"won"`
 }
 
 // RollDice 掷一次骰子：玩家选好倍数与方向，服务端按配置的返还率算出获胜阈值、掷出点数，赢了派彩 = 下注 × 倍数。
@@ -75,6 +84,11 @@ func RollDice(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
 		return
 	}
@@ -83,23 +97,49 @@ func RollDice(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestHash, err := gameRequestHash(struct {
+		Bet        model.GameCoins `json:"bet"`
+		Multiplier int             `json:"multiplier"`
+		Direction  string          `json:"direction"`
+	}{Bet: req.Bet, Multiplier: req.Multiplier, Direction: req.Direction})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	threshold := dice.Threshold(rule.RtpPercent, req.Multiplier)
-	var roll int
-	var won bool
+	var outcome diceOutcomeState
 	result, err := model.SettleGameWager(c.GetInt("id"), gameDice, model.GameWager{
-		Bet: req.Bet,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if roll, err = rollDice(); err != nil {
-				return 0, "", err
+		Bet:         req.Bet,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			roll, err := rollDice()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
-			won = dice.Wins(roll, threshold, req.Direction)
+			won := dice.Wins(roll, threshold, req.Direction)
 			win := model.GameCoins(0)
 			if won {
-				win = req.Bet * model.GameCoins(req.Multiplier)
+				if win, err = safeWagerMul(req.Bet, req.Multiplier); err != nil {
+					return model.GameWagerOutcome{}, err
+				}
+			}
+			outcome = diceOutcomeState{
+				Roll:       roll,
+				Threshold:  threshold,
+				Multiplier: req.Multiplier,
+				Direction:  req.Direction,
+				Won:        won,
+			}
+			state, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
 			detail, err := common.Marshal(diceDetail{Roll: roll, Multiplier: req.Multiplier, Direction: req.Direction, Threshold: threshold})
-			return win, string(detail), err
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			return model.GameWagerOutcome{Win: win, Detail: string(detail), State: string(state)}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -108,12 +148,19 @@ func RollDice(c *gin.Context) {
 		respondGameError(c, gameDice, err)
 		return
 	}
-	auditGameWin(c, gameDice, "骰子", result.Session)
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gameDice, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gameDice, "骰子", result.Session)
+	}
 	view := wagerResultView(result)
-	view["roll"] = roll
-	view["threshold"] = threshold
-	view["multiplier"] = req.Multiplier
-	view["direction"] = req.Direction
-	view["won"] = won
+	view["roll"] = outcome.Roll
+	view["threshold"] = outcome.Threshold
+	view["multiplier"] = outcome.Multiplier
+	view["direction"] = outcome.Direction
+	view["won"] = outcome.Won
 	common.ApiSuccess(c, view)
 }

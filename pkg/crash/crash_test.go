@@ -1,6 +1,7 @@
 package crash
 
 import (
+	"math"
 	"math/big"
 	"testing"
 
@@ -141,4 +142,6 @@ func TestPayout(t *testing.T) {
 	assert.Equal(t, 10, Payout(10, 100))
 	assert.Zero(t, Payout(7, 0))
 	assert.Equal(t, 1000000, Payout(1000, MaxPoint))
+	assert.Equal(t, 1000*(1<<50), Payout(1<<50, MaxPoint), "computes exact quotient when intermediate product exceeds MaxInt")
+	assert.Equal(t, math.MaxInt, Payout(1<<54, MaxPoint), "saturates when quotient exceeds MaxInt")
 }

@@ -51,7 +51,7 @@ func (gameCenterSweepHandler) Run(ctx context.Context, task *model.SystemTask, r
 		if ctx.Err() != nil {
 			break
 		}
-		changed, err := resolveGameRoom(room)
+		changed, err := resolveGameRoom(ctx, room)
 		if err != nil {
 			common.SysError(fmt.Sprintf("game center sweep: failed to resolve room %d: %v", room.Id, err))
 			summary.Errors++

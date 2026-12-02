@@ -11,7 +11,9 @@ on:
     paths:
       - 'pkg/**'
       - 'controller/game_*.go'
+      - 'controller/subscription_payment_game_coin*.go'
       - 'model/game_*.go'
+      - 'setting/operation_setting/game_*.go'
       - 'scripts/wendao-upgrade/**'
       - 'scripts/wendao-site-upgrade/**'
       - 'web/classic/src/**'
@@ -26,7 +28,9 @@ on:
     paths:
       - 'pkg/**'
       - 'controller/game_*.go'
+      - 'controller/subscription_payment_game_coin*.go'
       - 'model/game_*.go'
+      - 'setting/operation_setting/game_*.go'
       - 'scripts/wendao-upgrade/**'
       - 'scripts/wendao-site-upgrade/**'
       - 'web/classic/src/**'
@@ -53,6 +57,10 @@ jobs:
           go-version: '1.27.3'
       - name: Test rule packages
         run: go test ./pkg/...
+      - name: Test game settings and models
+        run: |
+          go test ./setting/operation_setting -run 'TestGame' -count=1
+          go test -race ./model -run 'TestGame|TestWendao|TestSect' -count=1
       - name: Test disposable upgrade rehearsal
         # 默认只运行临时 SQLite，不读取站点 DSN；外库演练需显式提供全新可丢弃库。
         run: go test ./scripts/wendao-upgrade/... -count=1
@@ -60,9 +68,11 @@ jobs:
         run: |
           go test ./scripts/wendao-site-upgrade
           python -B -I scripts/wendao-site-upgrade/check_test.py
-      - name: Test Wendao endpoints
-        # 问道(历练、宗门、秘境)的接口测试，各自用临时目录里的 SQLite。
-        run: go test ./controller -run 'Test(HeroJourneyThroughTheApi|Wendao|Dungeon|Sect|Garden)'
+      - name: Test all game controllers
+        # 覆盖全部游戏控制器与游戏币订阅支付接口测试，各自使用隔离临时 SQLite。
+        run: |
+          RUN=$(grep -hoE '^func Test[A-Za-z0-9_]+' controller/game*_test.go controller/subscription_payment_game_coin*_test.go 2>/dev/null | awk '{print $2}' | paste -sd'|' -)
+          GIN_MODE=release go test ./controller -run "^(${RUN})$" -count=1
 
   web:
     name: Frontend tests

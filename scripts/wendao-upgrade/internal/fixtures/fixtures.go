@@ -102,7 +102,7 @@ func Build() ([]Sample, error) {
 	for _, room := range wendao.RoomOrder {
 		hero.Cave[room] = wendao.MaxRoomLevel
 	}
-	hero.Relics = dungeon.NewCatalog().Relics
+	hero.Relics = dungeon.Relics()
 	hero.Worn = []string{dungeon.RelicCrystal, dungeon.RelicIronPlate, dungeon.RelicJade, dungeon.RelicRune, dungeon.RelicMetronome, dungeon.RelicPotionBelt}
 	for _, relic := range hero.Relics {
 		hero.Refine[relic], hero.Bless[relic] = wendao.MaxRoomLevel, 0

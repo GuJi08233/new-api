@@ -26,7 +26,7 @@ func TestPvpAiResignCreditsOnlyVerifiedPlayTime(t *testing.T) {
 	previousShuffle := landlord.Shuffle
 	landlord.Shuffle = func([]int) error { return nil }
 	t.Cleanup(func() { landlord.Shuffle = previousShuffle })
-	for _, key := range []string{gameGomoku, gameConnect4, gameReversi, gameXiangqi, gameLandlord} {
+	for _, key := range []string{gameGomoku, gameConnect4, gameReversi, gameXiangqi, gameLandlord, gameDots, gameMancala} {
 		for _, playMove := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/played=%t", key, playMove), func(t *testing.T) {
 				rule := boardAiRule()
@@ -44,6 +44,10 @@ func TestPvpAiResignCreditsOnlyVerifiedPlayTime(t *testing.T) {
 						setting.Xiangqi = pvp
 					case gameLandlord:
 						setting.Landlord = pvp
+					case gameDots:
+						setting.Dots = pvp
+					case gameMancala:
+						setting.Mancala = pvp
 					}
 				}))
 				game := pvpGames[key]
@@ -139,4 +143,36 @@ func TestPvpAiWinningMoveIncludesFinalThinkingTime(t *testing.T) {
 	repeated := player.ok(http.MethodPost, "/api/game/gomoku/ai/move", request)
 	assert.Equal(t, result, repeated["result"])
 	assert.Equal(t, 1.0, player.balance())
+}
+
+// 人机悔棋与提示不计入免费领奖所需的游戏时长：提示与悔棋后认输，PlaySeconds 仍保持不变。
+func TestPvpAiUndoAndHintDoNotCreditPlayTime(t *testing.T) {
+	rule := boardAiRule()
+	rule.MinSecondsPerCoin = model.GameActionGapSeconds
+	env := newGameTestEnv(t, gameSetting(func(setting *operation_setting.GameSetting) {
+		setting.Dots = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 60, Ai: rule}
+	}))
+	fixBoardAiRandom(t, 3)
+	player := env.player(0, gameTestIpA)
+	started := player.ok(http.MethodPost, "/api/game/dots/ai/start", map[string]any{"level": 1})["session"].(map[string]any)
+	moved := player.ok(http.MethodPost, "/api/game/dots/ai/move", map[string]any{
+		"session_id": started["session_id"], "version": started["version"], "move": map[string]any{"edge": 0},
+	})["session"].(map[string]any)
+	id := jsonInt(t, moved["session_id"])
+	before, err := model.GetUserGameSession(player.user.Id, pvpAiGame(gameDots), id)
+	require.NoError(t, err)
+	longAgo := common.GetTimestamp() - 10*model.GameActionGapSeconds
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", id).Update("played_at", longAgo).Error)
+
+	hinted := player.ok(http.MethodPost, "/api/game/dots/ai/hint", map[string]any{
+		"session_id": id, "version": moved["version"],
+	})
+	hintSess := hinted["session"].(map[string]any)
+	undone := player.ok(http.MethodPost, "/api/game/dots/ai/undo", map[string]any{
+		"session_id": id, "version": hintSess["version"],
+	})["session"].(map[string]any)
+	after, err := model.GetUserGameSession(player.user.Id, pvpAiGame(gameDots), id)
+	require.NoError(t, err)
+	assert.Equal(t, before.PlaySeconds, after.PlaySeconds, "hint and undo must not accumulate play_seconds")
+	assert.Greater(t, jsonInt(t, undone["version"]), jsonInt(t, moved["version"]))
 }

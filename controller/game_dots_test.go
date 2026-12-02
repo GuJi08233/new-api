@@ -1,10 +1,13 @@
 package controller
 
 import (
+	"context"
+	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"testing"
 
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/dots"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
@@ -59,4 +62,46 @@ func replayDotsView(t *testing.T, state map[string]any) *dots.Game {
 		}
 	}
 	return g
+}
+
+func TestDotsStakedRoomAiHintUndoAndCancel(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Dots = operation_setting.PvpRule{Enabled: true, MaxStake: 100, RakePercent: 10, MoveSeconds: 30, Ai: boardAiRule()}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameDots, "stake": 20})
+	roomId := jsonInt(t, created["id"])
+	joined := guest.ok(http.MethodPost, gameRoomPath(roomId, "join"), nil)
+	firstSeat := jsonInt(t, joined["to_move"])
+	players := [2]*gamePlayer{host, guest}
+	first := players[firstSeat]
+	second := players[1-firstSeat]
+
+	// 房间里走一步后，提出悔棋并同意，双方都能接着走，随后认输按抽成结算。
+	moved := first.ok(http.MethodPost, gameRoomPath(roomId, "move"), map[string]any{"version": joined["version"], "move": map[string]any{"edge": 0}})
+	asked := first.ok(http.MethodPost, gameRoomPath(roomId, "undo"), nil)
+	undone := second.ok(http.MethodPost, gameRoomPath(roomId, "undo/answer"), map[string]any{"accept": true})
+	assert.EqualValues(t, 0, undone["state"].(map[string]any)["moves"])
+	assert.Greater(t, jsonInt(t, undone["version"]), jsonInt(t, asked["version"]))
+	_ = moved
+
+	resigned := second.ok(http.MethodPost, gameRoomPath(roomId, "resign"), nil)
+	assert.Equal(t, model.GameRoomStatusFinished, resigned["status"])
+	assert.Equal(t, 4.0, resigned["rake"])
+	assert.Equal(t, 116.0, first.balance())
+	assert.Equal(t, 80.0, second.balance())
+
+	// 人机提示与悔棋接口可用，且 AiMoveContext 响应取消。
+	fixBoardAiRandom(t, 1)
+	solo := env.player(0, "198.51.100.44")
+	sess := solo.ok(http.MethodPost, "/api/game/dots/ai/start", map[string]any{"level": 1})["session"].(map[string]any)
+	hinted := solo.ok(http.MethodPost, "/api/game/dots/ai/hint", map[string]any{"session_id": sess["session_id"], "version": sess["version"]})
+	assert.NotNil(t, hinted["hint"])
+	state := hinted["session"].(map[string]any)["state"].(map[string]any)
+	assert.NotNil(t, state)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := (dotsEngine{}).AiMoveContext(ctx, []byte("{}"), 0, 1)
+	assert.ErrorIs(t, err, context.Canceled)
+	_ = fmt.Sprint(roomId)
 }

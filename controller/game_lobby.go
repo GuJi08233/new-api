@@ -29,7 +29,7 @@ func ListGameLobby(c *gin.Context) {
 		if filter != "" && room.Game != filter {
 			continue
 		}
-		if _, err := resolveGameRoom(room); err != nil {
+		if _, err := resolveGameRoom(requestCtxOrBackground(c), room); err != nil {
 			common.ApiError(c, err)
 			return
 		}

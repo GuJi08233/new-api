@@ -52,7 +52,8 @@ func scratchInfo(ctx *gameContext) (gin.H, error) {
 }
 
 type scratchBuyRequest struct {
-	Price int `json:"price"`
+	Price     int    `json:"price"`
+	RequestId string `json:"request_id"`
 }
 
 // scratchDetail 是一张刮刮乐的明细，存在对局的 Detail 里供事后核查。Cells 是 9 格金额各是票价的几倍。
@@ -60,6 +61,11 @@ type scratchDetail struct {
 	Price    int                    `json:"price"`
 	Multiple int                    `json:"multiple"`
 	Cells    [scratch.CellCount]int `json:"cells"`
+}
+
+type scratchOutcomeState struct {
+	Price int                    `json:"price"`
+	Cells [scratch.CellCount]int `json:"cells"`
 }
 
 // BuyScratch 买一张刮刮乐：按票价扣币，服务端抽出奖品并生成相符的票面，刮出 3 格相同的金额就派彩这个金额。
@@ -74,20 +80,50 @@ func BuyScratch(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	bet, ok := validWagerStep(c, req.Price, operation_setting.GameBetSteps(gameScratch), rule.MaxBet)
 	if !ok {
 		return
 	}
-	var ticket scratch.Ticket
+	requestHash, err := gameRequestHash(struct {
+		Price int `json:"price"`
+	}{Price: req.Price})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var outcome scratchOutcomeState
 	result, err := model.SettleGameWager(c.GetInt("id"), gameScratch, model.GameWager{
-		Bet: bet,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if ticket, err = buyScratch(); err != nil {
-				return 0, "", err
+		Bet:         bet,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			ticket, err := buyScratch()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			win, err := safeWagerMul(bet, ticket.Multiple)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			var cells [scratch.CellCount]int
+			for cell, multiple := range ticket.Cells {
+				cells[cell] = req.Price * multiple
+			}
+			outcome = scratchOutcomeState{Price: req.Price, Cells: cells}
+			state, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
 			detail, err := common.Marshal(scratchDetail{Price: req.Price, Multiple: ticket.Multiple, Cells: ticket.Cells})
-			return bet * model.GameCoins(ticket.Multiple), string(detail), err
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			return model.GameWagerOutcome{Win: win, Detail: string(detail), State: string(state)}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -96,14 +132,17 @@ func BuyScratch(c *gin.Context) {
 		respondGameError(c, gameScratch, err)
 		return
 	}
-	auditGameWin(c, gameScratch, "刮刮乐", result.Session)
-	var cells [scratch.CellCount]int
-	for cell, multiple := range ticket.Cells {
-		cells[cell] = req.Price * multiple
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gameScratch, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gameScratch, "刮刮乐", result.Session)
 	}
 	view := wagerResultView(result)
-	view["price"] = req.Price
-	view["cells"] = cells
+	view["price"] = outcome.Price
+	view["cells"] = outcome.Cells
 	view["prize"] = result.Session.Reward
 	common.ApiSuccess(c, view)
 }

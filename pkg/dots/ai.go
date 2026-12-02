@@ -27,6 +27,9 @@ func BestMove(g *Game, level int, rng *rand.Rand) (int, error) {
 
 // BestMoveContext 在 ctx 取消时停止搜索并返回 ctx 的错误。
 func BestMoveContext(ctx context.Context, g *Game, level int, rng *rand.Rand) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return -1, err
+	}
 	if level < 1 || level > 3 {
 		return -1, ErrInvalidLevel
 	}
@@ -158,7 +161,11 @@ func (s *searcher) value(drawn uint64) int {
 		if drawn&(1<<e) != 0 {
 			continue
 		}
-		if v := s.after(drawn, e); v > best {
+		v := s.after(drawn, e)
+		if s.err != nil {
+			return 0
+		}
+		if v > best {
 			best = v
 		}
 	}

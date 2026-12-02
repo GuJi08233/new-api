@@ -24,7 +24,13 @@ import { getGameMetaMap } from '../../../constants';
 import BetInput from '../common/BetInput';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { formatCoins, gamePost, percent } from '../common/api';
+import {
+  formatCoins,
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   BIG_WIN_MULTIPLIER,
@@ -99,6 +105,7 @@ const Dice = () => {
   const historyIdRef = useRef(0);
   // 页面开着时是 { timer }，timer 是正在等待的定时器；卸载时清掉定时器并置空，进行中的掷骰不再更新页面。
   const pageRef = useRef(null);
+  const pendingRequestRef = useRef(null);
   const auto = useAutoPlay();
 
   useEffect(() => {
@@ -142,11 +149,17 @@ const Dice = () => {
     setPhase('rolling');
     setError('');
     playSound('deal');
-    const response = await gamePost(
+    const betBody = { bet: stake, multiplier: choice.multiplier, direction };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
+    const response = await gamePostOnce(
       '/api/game/dice/roll',
-      { bet: stake, multiplier: choice.multiplier, direction },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (pageRef.current !== page) return;
     if (response.error) {
       setPhase('idle');

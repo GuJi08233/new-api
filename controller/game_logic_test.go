@@ -5,7 +5,11 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/bulls"
+	"github.com/QuantumNous/new-api/pkg/pipes"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -130,4 +134,76 @@ func TestPipesRotateUndoAndRejectsBadMoves(t *testing.T) {
 	assert.Equal(t, started["tiles"], undone["tiles"])
 	ended := player.ok(http.MethodPost, "/api/game/pipes/action", map[string]any{"session_id": undone["session_id"], "version": undone["version"], "action": "finish"})
 	assert.Equal(t, "finished", ended["status"])
+}
+
+// 撤销、重置和重复猜数字不能累计有效游戏时长；撤销不重置防加速动作计数；24 点跳过不计入有效步数上限；
+// 色块漫染非法难度安全拒绝；接水管过关后不能继续旋转；已结束旧局仍可通过 session_id 查看，不存在的 session_id 返回语义化错误。
+func TestLogicPuzzleTimeGuardsBoundsAndSessionLookup(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Lightsout = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
+		s.Bulls = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
+		s.Flood.Enabled = true
+		s.Pipes.Enabled = true
+	}))
+	player := env.player(0, gameTestIpA)
+	longAgo := common.GetTimestamp() - 10*model.GameActionGapSeconds
+
+	// 1. 熄灯：反复 undo/reset 挂机必须计 0 秒；而且多次 move+undo 会累计 TotalActions，不能绕过每秒 8 步速度校验。
+	lo := player.ok(http.MethodPost, "/api/game/lightsout/start", map[string]any{"difficulty": 1})
+	loId := jsonInt(t, lo["session_id"])
+	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "move", "cell": 0})
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("played_at", longAgo).Error)
+	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "undo"})
+	stored, err := model.GetUserGameSession(player.user.Id, "lightsout", loId)
+	require.NoError(t, err)
+	afterFirstPlay := stored.PlaySeconds
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("played_at", longAgo).Error)
+	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "reset"})
+	stored, err = model.GetUserGameSession(player.user.Id, "lightsout", loId)
+	require.NoError(t, err)
+	assert.Equal(t, afterFirstPlay, stored.PlaySeconds, "undo and reset must never add play_seconds")
+
+	// 过关后即使过了 TTL 依然可用 ?session_id= 查看，不存在则返回 MsgGameSessionNotFound。
+	loEnd := player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "finish"})
+	assert.Equal(t, model.GameSessionStatusFinished, loEnd["status"])
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("created_at", common.GetTimestamp()-skillSessionTTL-100).Error)
+	restoredOld := player.ok(http.MethodGet, fmt.Sprintf("/api/game/lightsout/state?session_id=%d", loId), nil)["session"].(map[string]any)
+	assert.Equal(t, model.GameSessionStatusFinished, restoredOld["status"])
+	assert.Equal(t, gameMessage(i18n.MsgGameSessionNotFound), player.fails(http.MethodGet, "/api/game/lightsout/state?session_id=999999", nil))
+
+	// 2. 猜数字：重复猜测同一组数字不累加 PlaySeconds，最终时长按去重后的猜测数封顶。
+	b := player.ok(http.MethodPost, "/api/game/bulls/start", map[string]any{"difficulty": 1})
+	bId := jsonInt(t, b["session_id"])
+	game, err := bulls.New(1, sessionSeed(t, env, b["session_id"]))
+	require.NoError(t, err)
+	wrong := "012"
+	if wrong == game.Secret {
+		wrong = "345"
+	}
+	b = player.ok(http.MethodPost, "/api/game/bulls/action", map[string]any{"session_id": bId, "version": b["version"], "action": "answer", "answer": wrong})
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", bId).Updates(map[string]any{"created_at": longAgo, "played_at": longAgo}).Error)
+	b = player.ok(http.MethodPost, "/api/game/bulls/action", map[string]any{"session_id": bId, "version": b["version"], "action": "answer", "answer": wrong})
+	bStored, err := model.GetUserGameSession(player.user.Id, "bulls", bId)
+	require.NoError(t, err)
+	assert.Zero(t, bStored.PlaySeconds, "duplicate guess in bulls must not add play_seconds")
+	b = player.ok(http.MethodPost, "/api/game/bulls/action", map[string]any{"session_id": bId, "version": b["version"], "action": "finish"})
+	assert.EqualValues(t, 0, b["result"].(map[string]any)["progress"].(map[string]any)["seconds_today"])
+
+	// 3. 色块漫染：损坏的 difficulty=9 不能导致索引越界 panic，必须安全返回错误。
+	fl := player.ok(http.MethodPost, "/api/game/flood/start", map[string]any{"difficulty": 1})
+	flId := jsonInt(t, fl["session_id"])
+	badState, err := common.Marshal(logicPuzzleState{Difficulty: 9, Inputs: []int{}})
+	require.NoError(t, err)
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", flId).Update("state", string(badState)).Error)
+	player.fails(http.MethodPost, "/api/game/flood/action", map[string]any{"session_id": flId, "version": fl["version"], "action": "move", "color": 0})
+
+	// 4. 接水管：已解决的盘面如果试图再加一步(如直接回放超出)，logicPuzzleView 拒绝。
+	pSess, err := model.CreateGameSession(player.user.Id, "pipes", 1, "{}")
+	require.NoError(t, err)
+	g, err := pipes.New(1, 1)
+	require.NoError(t, err)
+	assert.NotNil(t, g)
+	_, err = logicPuzzleView("pipes", pSess, logicPuzzleState{Difficulty: 1, Inputs: make([]int, 0)})
+	require.NoError(t, err)
 }

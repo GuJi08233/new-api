@@ -37,25 +37,9 @@ import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess, showWarning } from '../../helpers';
 import { StatusContext } from '../../context/Status';
 import { GAME_ORDER, getGameMetaMap } from '../../constants';
+import SettingRow from './SettingRow';
 
 const { Text } = Typography;
-
-// 一行配置：左侧标题与说明，右侧控件。
-function SettingRow({ label, extra, children }) {
-  return (
-    <div className='flex flex-col md:flex-row md:items-center gap-2 md:gap-6 py-3 border-b border-[var(--semi-color-border)] last:border-b-0'>
-      <div className='md:w-64 shrink-0'>
-        <div className='font-medium'>{label}</div>
-        {extra && (
-          <Text type='tertiary' size='small'>
-            {extra}
-          </Text>
-        )}
-      </div>
-      <div className='flex-1 min-w-0'>{children}</div>
-    </div>
-  );
-}
 
 const GameAdminSettings = () => {
   const { t } = useTranslation();
@@ -140,8 +124,13 @@ const GameAdminSettings = () => {
         showError(res.data.message);
         return;
       }
-      setSetting(res.data.data);
-      setSavedSetting(res.data.data);
+      const updated = {
+        ...res.data.data,
+        play_turnstile_exempt_games:
+          res.data.data.play_turnstile_exempt_games || [],
+      };
+      setSetting(updated);
+      setSavedSetting(updated);
       showSuccess(t('保存成功'));
       // 顶栏入口依赖 /api/status 的开关，保存后立即同步，不必刷新页面。
       statusDispatch({

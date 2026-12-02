@@ -17,15 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { createContext, useContext, useMemo, useState } from 'react';
-import { Modal, Tooltip } from '@douyinfe/semi-ui';
+import React, { createContext, useContext, useMemo } from 'react';
+import { Tooltip } from '@douyinfe/semi-ui';
 import {
-  ArrowRight,
   Coins,
   FlaskConical,
   Gem,
   HeartPulse,
-  Hourglass,
   Package,
   ShieldPlus,
 } from 'lucide-react';
@@ -37,7 +35,6 @@ import {
   getPotionText,
   getRelicText,
   getStatusNames,
-  statusDesc,
 } from './text';
 
 // 整个页面共用一份文案表，组件里直接取。
@@ -141,60 +138,7 @@ export const CardFace = ({
   );
 };
 
-// 状态标记：状态名与层数，悬停(触屏上点一下)看说明。虚弱、易伤的数是还剩几回合，数前面画个沙漏，和层数分开。
-export const StatusList = ({ st }) => {
-  const { t } = useTranslation();
-  const text = useDungeonText();
-  const entries = Object.entries(st || {}).filter(([, n]) => n > 0);
-  if (!entries.length) return null;
-  const debuffs = ['weak', 'vuln', 'burn'];
-  const timed = ['weak', 'vuln'];
-  return (
-    <span className='dg-statuses'>
-      {entries.map(([status, n]) => (
-        <Tooltip key={status} content={statusDesc(status, n, t)}>
-          <span
-            className={`dg-status ${debuffs.includes(status) ? 'is-debuff' : ''} is-${status}`}
-          >
-            {text.statuses[status] || status}
-            {timed.includes(status) && (
-              <Hourglass size={10} className='dg-status-timed' aria-hidden />
-            )}
-            {status !== 'fortify' && <strong>{n}</strong>}
-          </span>
-        </Tooltip>
-      ))}
-    </span>
-  );
-};
-
-// 生命条。loss 是伤害预览：这一下会失去的生命与护体(见 pkg/dungeon 的 Hit)，失去的那一段生命画成虚影，会被打穿的护体
-// 划掉；具体数目由调用方另外写出来。
-export const HpBar = ({ hp, max, block = 0, loss }) => {
-  const now = Math.max(hp, 0);
-  const pct = (n) => `${max > 0 ? (n / max) * 100 : 0}%`;
-  const left = loss ? Math.max(now - loss.hp, 0) : now;
-  return (
-    <span className={`dg-hp${loss ? ' is-preview' : ''}`}>
-      <span className='dg-hp-fill' style={{ width: pct(left) }} />
-      {left < now && (
-        <span
-          className='dg-hp-loss'
-          style={{ left: pct(left), width: pct(now - left) }}
-        />
-      )}
-      <span className='dg-hp-text'>
-        {now} / {max}
-      </span>
-      {block > 0 && (
-        <span className={`dg-hp-block${loss?.block > 0 ? ' is-breaking' : ''}`}>
-          {block}
-        </span>
-      )}
-    </span>
-  );
-};
-
+// 状态与遗物展示只保留仍被问道页面复用的 RelicChip。
 export const RelicChip = ({ id, fresh = false }) => {
   const text = useDungeonText();
   const relic = text.relics[id];
@@ -205,87 +149,5 @@ export const RelicChip = ({ id, fresh = false }) => {
         {relic?.name || id}
       </span>
     </Tooltip>
-  );
-};
-
-// 从牌组里选一张牌的弹窗：营火锻造、商店移除、事件。filter 为假的牌不能选；upgrade 为真时同时显示升级后的样子。
-export const DeckPicker = ({
-  visible,
-  title,
-  deck,
-  filter,
-  upgrade,
-  onPick,
-  onCancel,
-}) => {
-  const { t } = useTranslation();
-  const [hover, setHover] = useState(-1);
-  const preview = upgrade && hover >= 0 ? deck[hover]?.upgrade : null;
-  return (
-    <Modal
-      visible={visible}
-      title={title}
-      footer={null}
-      onCancel={onCancel}
-      width={760}
-      bodyStyle={{ paddingBottom: 20 }}
-    >
-      {upgrade && (
-        <div className='dg-upgrade-preview'>
-          {preview ? (
-            <>
-              <CardFace card={deck[hover]} />
-              <ArrowRight size={22} />
-              <CardFace card={preview} />
-            </>
-          ) : (
-            <span>{t('把鼠标移到一张牌上，预览升级后的效果')}</span>
-          )}
-        </div>
-      )}
-      <div className='dg-deck-grid'>
-        {deck.map((card, index) => {
-          const allowed = !filter || filter(card);
-          return (
-            <CardFace
-              key={index}
-              card={card}
-              small
-              dim={!allowed}
-              disabled={!allowed}
-              onClick={allowed ? () => onPick(index) : undefined}
-              selected={hover === index}
-              onMouseEnter={allowed ? () => setHover(index) : undefined}
-            />
-          );
-        })}
-      </div>
-    </Modal>
-  );
-};
-
-// 只看不选的牌堆列表(牌组、抽牌堆、弃牌堆)。
-export const PileModal = ({ visible, title, cards, note, onCancel }) => {
-  const { t } = useTranslation();
-  return (
-    <Modal
-      visible={visible}
-      title={title}
-      footer={null}
-      onCancel={onCancel}
-      width={760}
-      bodyStyle={{ paddingBottom: 20 }}
-    >
-      {note && <p className='dg-modal-note'>{note}</p>}
-      {cards.length ? (
-        <div className='dg-deck-grid'>
-          {cards.map((card, index) => (
-            <CardFace key={index} card={card} small />
-          ))}
-        </div>
-      ) : (
-        <p className='dg-modal-note'>{t('没有牌')}</p>
-      )}
-    </Modal>
   );
 };

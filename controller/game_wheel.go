@@ -64,8 +64,9 @@ func wheelInfo(ctx *gameContext) (gin.H, error) {
 }
 
 type wheelSpinRequest struct {
-	Free bool   `json:"free"`
-	Day  string `json:"day"`
+	Free      bool   `json:"free"`
+	Day       string `json:"day"`
+	RequestId string `json:"request_id"`
 }
 
 // wheelDetail 是大转盘一次旋转的明细，存在对局的 Detail 里供事后核查。Cost 是每次花费：免费旋转不扣币，奖品同样按它计算。
@@ -74,6 +75,13 @@ type wheelDetail struct {
 	Cost       int  `json:"cost"`
 	Segment    int  `json:"segment"`
 	Multiplier int  `json:"multiplier"`
+}
+
+type wheelOutcomeState struct {
+	Free       bool   `json:"free"`
+	Day        string `json:"day"`
+	Segment    int    `json:"segment"`
+	Multiplier int    `json:"multiplier"`
 }
 
 // SpinWheel 转一次大转盘：服务端按权重选出一格，派彩 = 每次花费 × 这一格的倍数，扣币与派彩在同一个事务里完成，
@@ -91,42 +99,90 @@ func SpinWheel(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	userId := c.GetInt("id")
-	if req.Day != "" && req.Day != gameCenterDay() {
-		common.ApiErrorI18n(c, i18n.MsgGameRoundChanged)
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	if req.Free && !passGamePlayTurnstile(c, setting, gameWheel, userId) {
+	userId := c.GetInt("id")
+	reqHash, err := gameRequestHash(struct {
+		Free bool   `json:"free"`
+		Day  string `json:"day"`
+	}{Free: req.Free, Day: req.Day})
+	if err != nil {
+		common.ApiError(c, err)
 		return
+	}
+	// 先查一次已结算收据：同一个 request_id 在网络超时或跨零点重发时直接进幂等重放，不再要求一次性 Turnstile 令牌。
+	replayedExisting := false
+	if requestId != "" {
+		existing, err := model.GetUserGameSessionByRequestId(userId, gameWheel, requestId)
+		if err != nil {
+			respondGameError(c, gameWheel, err)
+			return
+		}
+		if existing != nil {
+			if existing.RequestHash != reqHash {
+				common.ApiErrorI18n(c, i18n.MsgGameRequestReused)
+				return
+			}
+			replayedExisting = true
+		}
+	}
+	day, ip := gameCenterDay(), gameRewardIpKey(c.ClientIP())
+	if !replayedExisting {
+		if req.Day != "" && req.Day != day {
+			common.ApiErrorI18n(c, i18n.MsgGameRoundChanged)
+			return
+		}
+		if req.Free && !passGamePlayTurnstile(c, setting, gameWheel, userId) {
+			return
+		}
 	}
 	cost, err := model.WholeGameCoins(rule.SpinCost)
 	if err != nil {
 		respondGameError(c, gameWheel, err)
 		return
 	}
-	var segment int
-	play := func() (model.GameCoins, string, error) {
-		var err error
-		if segment, err = spinWheel(); err != nil {
-			return 0, "", err
+	var outcome wheelOutcomeState
+	play := func() (model.GameWagerOutcome, error) {
+		segment, err := spinWheel()
+		if err != nil {
+			return model.GameWagerOutcome{}, err
 		}
 		multiplier := wheel.Segments[segment].Multiplier
+		win, err := safeWagerMul(cost, multiplier)
+		if err != nil {
+			return model.GameWagerOutcome{}, err
+		}
+		outcome = wheelOutcomeState{Free: req.Free, Day: day, Segment: segment, Multiplier: multiplier}
+		state, err := common.Marshal(outcome)
+		if err != nil {
+			return model.GameWagerOutcome{}, err
+		}
 		detail, err := common.Marshal(wheelDetail{Free: req.Free, Cost: rule.SpinCost, Segment: segment, Multiplier: multiplier})
-		return cost * model.GameCoins(multiplier), string(detail), err
+		if err != nil {
+			return model.GameWagerOutcome{}, err
+		}
+		return model.GameWagerOutcome{Win: win, Detail: string(detail), State: string(state)}, nil
 	}
-	day, ip := gameCenterDay(), gameRewardIpKey(c.ClientIP())
 	var view gin.H
+	var session *model.GameSession
+	var replayed bool
 	if req.Free {
 		result, err := model.SettleGameFreePlay(userId, gameWheel, model.GameFreePlay{
-			FreeLimit: rule.FreeSpins,
-			Play:      play,
-			Day:       day,
-			Ip:        ip,
+			FreeLimit:   rule.FreeSpins,
+			PlayOutcome: play,
+			RequestId:   requestId,
+			RequestHash: reqHash,
+			Day:         day,
+			Ip:          ip,
 		})
 		if err != nil {
 			respondGameError(c, gameWheel, err)
 			return
 		}
+		session, replayed = result.Session, result.Replayed
 		view = gin.H{
 			"win":                result.Session.Reward,
 			"limited_by":         result.Session.LimitedBy,
@@ -135,21 +191,40 @@ func SpinWheel(c *gin.Context) {
 			"plays_today":        result.Plays,
 			"free_used_today":    result.Rewards,
 			"ip_free_used_today": result.IpRewards,
+			"replayed":           result.Replayed,
 		}
-		auditGameFreeWin(c, gameWheel, "大转盘免费旋转", result.Session)
+		if !replayed {
+			auditGameFreeWin(c, gameWheel, "大转盘免费旋转", result.Session)
+		}
 	} else {
-		result, err := model.SettleGameWager(userId, gameWheel, model.GameWager{Bet: cost, Play: play, Day: day, Ip: ip})
+		result, err := model.SettleGameWager(userId, gameWheel, model.GameWager{
+			Bet:         cost,
+			PlayOutcome: play,
+			RequestId:   requestId,
+			RequestHash: reqHash,
+			Day:         day,
+			Ip:          ip,
+		})
 		if err != nil {
 			respondGameError(c, gameWheel, err)
 			return
 		}
+		session, replayed = result.Session, result.Replayed
 		view = wagerResultView(result)
-		auditGameWin(c, gameWheel, "大转盘", result.Session)
+		if !replayed {
+			auditGameWin(c, gameWheel, "大转盘", result.Session)
+		}
+	}
+	if replayed {
+		if err := common.UnmarshalJsonStr(session.State, &outcome); err != nil {
+			respondGameError(c, gameWheel, err)
+			return
+		}
 	}
 	// 统计与派彩取同一次结算的结果，提交后的查询失败不能把已成功的旋转变成失败响应。
-	view["free"] = req.Free
-	view["day"] = day
-	view["segment"] = segment
-	view["multiplier"] = wheel.Segments[segment].Multiplier
+	view["free"] = outcome.Free
+	view["day"] = outcome.Day
+	view["segment"] = outcome.Segment
+	view["multiplier"] = outcome.Multiplier
 	common.ApiSuccess(c, view)
 }

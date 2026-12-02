@@ -36,9 +36,11 @@ mock.module('../../../helpers', () => ({
 
 const t = (key) => key;
 // 模块要在 mock.module 之后再加载，才会拿到假的 API。
-let gamePostOnce;
+let gamePostOnce, requestReceiptFor, settleRequestReceipt;
 beforeAll(async () => {
-  ({ gamePostOnce } = await import('./api'));
+  ({ gamePostOnce, requestReceiptFor, settleRequestReceipt } = await import(
+    './api'
+  ));
 });
 
 describe('gamePostOnce', () => {
@@ -110,5 +112,31 @@ describe('gamePostOnce', () => {
     );
     expect(result.network).toBe(true);
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe('requestReceiptFor and settleRequestReceipt', () => {
+  test('reuses receipt across ambiguous network errors until definitive reply or bet change', () => {
+    const pendingRef = { current: null };
+    const firstId = requestReceiptFor(pendingRef, '{"bet":5}');
+    expect(firstId).toBeTruthy();
+
+    // 不明确的网络失败：保留收据，同参数重试继续沿用同一个 request_id。
+    settleRequestReceipt(pendingRef, { error: 'net', network: true });
+    expect(requestReceiptFor(pendingRef, '{"bet":5}')).toBe(firstId);
+
+    // 改了下注参数：生成新的 request_id。
+    const changedId = requestReceiptFor(pendingRef, '{"bet":10}');
+    expect(changedId).toBeTruthy();
+    expect(changedId).not.toBe(firstId);
+
+    // 拿到明确答复(成功或明确拒绝)后清空收据，下次同参数也会换新编号。
+    settleRequestReceipt(pendingRef, { data: { ok: true } });
+    expect(pendingRef.current).toBeNull();
+    const freshId = requestReceiptFor(pendingRef, '{"bet":10}');
+    expect(freshId).not.toBe(changedId);
+
+    settleRequestReceipt(pendingRef, { error: 'insufficient' });
+    expect(pendingRef.current).toBeNull();
   });
 });

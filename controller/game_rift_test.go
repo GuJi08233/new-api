@@ -314,3 +314,38 @@ func TestWendaoRiftOldSessionCanOnlyBeAbandoned(t *testing.T) {
 	assert.Equal(t, float64(0), over["result"].(map[string]any)["score"])
 	player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})
 }
+
+// 九幽秘境零通房且未打怪直接挂机吃药或放弃时，不能累计有效时长去释放待发游戏币。
+func TestRiftZeroPlayAbandonAndItemUseDoNotGrantPlaySeconds(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Wendao = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
+	}))
+	player := env.player(5, gameTestIpA)
+	coin, err := model.WholeGameCoins(1)
+	require.NoError(t, err)
+	prior, err := model.CreateGameSession(player.user.Id, riftGame, 0, "")
+	require.NoError(t, err)
+	pending, err := model.FinishGameSession(prior, model.GameSettlement{
+		Score: 1, Reward: coin, SecondsPerCoin: 60, DailyRewards: 1, Day: gameCenterDay(), Ip: gameRewardIpKey(gameTestIpA),
+	})
+	require.NoError(t, err)
+	require.Equal(t, coin, pending.PendingReward)
+
+	started := player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})["session"].(map[string]any)
+	player.ok(http.MethodPost, riftBase+"/shop/buy", map[string]any{"item": doufa.ItemElixir, "count": 1})
+	started["version"] = editRift(t, player.user.Id, func(run *doufa.Run) { run.HP = 10 })
+	longAgo := common.GetTimestamp() - 10*model.GameActionGapSeconds
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", started["session_id"]).
+		Updates(map[string]any{"created_at": longAgo, "played_at": longAgo}).Error)
+
+	used := riftAct(player, started, map[string]any{"action": "item", "item": doufa.ItemElixir})
+	stored, err := model.GetUserGameSession(player.user.Id, riftGame, jsonInt(t, used["session_id"]))
+	require.NoError(t, err)
+	assert.Zero(t, stored.PlaySeconds, "using a shop item must not add play_seconds")
+
+	abandoned := riftAct(player, used, map[string]any{"action": "abandon"})
+	result := abandoned["result"].(map[string]any)
+	assert.EqualValues(t, 0, result["reward"])
+	assert.EqualValues(t, 0, result["progress"].(map[string]any)["seconds_today"])
+	assert.Equal(t, 4.8, player.balance(), "pending reward stays locked on 0-play abandon")
+}

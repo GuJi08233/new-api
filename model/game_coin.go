@@ -104,13 +104,13 @@ type GameCoinLog struct {
 	// 要把玩家的全部流水读一遍。
 	Id        int       `json:"id" gorm:"index:idx_game_coin_log_user_type,priority:3"`
 	UserId    int       `json:"user_id" gorm:"index;index:idx_game_coin_log_user_type,priority:1"`
-	Type      string    `json:"type" gorm:"type:varchar(32);index:idx_game_coin_log_user_type,priority:2"`
+	Type      string    `json:"type" gorm:"type:varchar(32);index:idx_game_coin_log_user_type,priority:2;index:idx_game_coin_log_type_created,priority:1"`
 	Amount    GameCoins `json:"amount" gorm:"type:bigint"`  // 入账为正，出账为负
 	Balance   GameCoins `json:"balance" gorm:"type:bigint"` // 本次变动后的余额
 	Quota     int       `json:"quota" gorm:"type:bigint"`   // 兑换、模拟盘划转与亏空抵扣对应的额度
 	RefId     string    `json:"ref_id" gorm:"type:varchar(64);index"`
 	Remark    string    `json:"remark" gorm:"type:varchar(255)"`
-	CreatedAt int64     `json:"created_at" gorm:"bigint;index"`
+	CreatedAt int64     `json:"created_at" gorm:"bigint;index;index:idx_game_coin_log_type_created,priority:2"`
 }
 
 // GameCoinWithdrawal 是一笔链上提现。申请时记下链、合约和精度，只按申请时的代币发放；签名时记下发送地址：
@@ -124,7 +124,7 @@ type GameCoinWithdrawal struct {
 	Amount        int       `json:"amount" gorm:"type:bigint"`
 	Units         GameCoins `json:"-" gorm:"type:bigint;not null;default:0"`
 	Day           string    `json:"day" gorm:"type:varchar(10);index"`
-	Status        string    `json:"status" gorm:"type:varchar(16);index"`
+	Status        string    `json:"status" gorm:"type:varchar(16);index;index:idx_game_coin_withdrawal_status_created,priority:1"`
 	ChainId       int64     `json:"chain_id" gorm:"bigint"`
 	TokenAddress  string    `json:"token_address" gorm:"type:varchar(42)"`
 	TokenDecimals int       `json:"token_decimals" gorm:"not null;default:0"`
@@ -142,7 +142,7 @@ type GameCoinWithdrawal struct {
 	FailReason       string `json:"fail_reason" gorm:"type:varchar(255)"`
 	// Error 是最近一次链上操作的原始错误，可能带有 RPC 地址，只给管理员看。
 	Error       string `json:"-" gorm:"type:varchar(512)"`
-	CreatedAt   int64  `json:"created_at" gorm:"bigint;index"`
+	CreatedAt   int64  `json:"created_at" gorm:"bigint;index;index:idx_game_coin_withdrawal_status_created,priority:2"`
 	UpdatedAt   int64  `json:"updated_at" gorm:"bigint"`
 	BroadcastAt int64  `json:"broadcast_at" gorm:"bigint"`
 	// NonceUsedAt 是这一轮"nonce 已被推进、却查不到这笔交易任何一个哈希的回执"开始的时间，NonceCheckedAt 是最近一次看到
@@ -320,11 +320,11 @@ func consumeGameCoinLockedWagerTx(tx *gorm.DB, userId int, wagered GameCoins) er
 		Update("locked_wager", gorm.Expr("CASE WHEN locked_wager > ? THEN locked_wager - ? ELSE 0 END", wagered, wagered)).Error
 }
 
-// resetGameCoinLockedWagerIfEmptyTx 在玩家游戏币余额已归零且没有任何在途游戏押注或模拟盘游戏币本金时，
+// resetGameCoinLockedWagerIfEmptyTx 在玩家游戏币余额已归零且没有任何在途游戏押注、提现或模拟盘游戏币本金时，
 // 自动清空剩余的流水解锁要求，避免输光后背负历史流水债。
 func resetGameCoinLockedWagerIfEmptyTx(tx *gorm.DB, userId int) error {
 	var accounts []GameCoinAccount
-	if err := tx.Where("user_id = ?", userId).Limit(1).Find(&accounts).Error; err != nil || len(accounts) == 0 {
+	if err := lockForUpdate(tx).Where("user_id = ?", userId).Limit(1).Find(&accounts).Error; err != nil || len(accounts) == 0 {
 		return err
 	}
 	if accounts[0].Balance > 0 || accounts[0].LockedWager <= 0 {
@@ -336,6 +336,15 @@ func resetGameCoinLockedWagerIfEmptyTx(tx *gorm.DB, userId int) error {
 			return err
 		}
 		if coinPrincipal > 0 {
+			return nil
+		}
+	}
+	if tx.Migrator().HasTable(&GameCoinWithdrawal{}) {
+		var pendingWithdrawals int64
+		if err := tx.Model(&GameCoinWithdrawal{}).Where("user_id = ? AND status IN ?", userId, unfinishedGameCoinWithdrawalStatuses).Count(&pendingWithdrawals).Error; err != nil {
+			return err
+		}
+		if pendingWithdrawals > 0 {
 			return nil
 		}
 	}
@@ -372,7 +381,7 @@ func resetGameCoinLockedWagerIfEmptyTx(tx *gorm.DB, userId int) error {
 			return nil
 		}
 	}
-	return tx.Model(&GameCoinAccount{}).Where("user_id = ?", userId).Update("locked_wager", 0).Error
+	return tx.Model(&GameCoinAccount{}).Where("user_id = ? AND balance = 0", userId).Update("locked_wager", 0).Error
 }
 
 // GetGameWagerVolumeSince 统计玩家自 since(Unix 秒)起在游戏中心下注游戏、非平局 PVP 对战与已开奖多人奖池的累计有效下注额。
@@ -444,6 +453,11 @@ func DepositQuotaToGameCoins(userId int, amount GameCoins) (balance GameCoins, l
 	quota := int(amount)
 	now := common.GetTimestamp()
 	err = DB.Transaction(func(tx *gorm.DB) error {
+		// 统一先锁 User 再锁 GameCoinAccount，与购买订阅和兑换保持一致，防止 AB-BA 死锁。
+		var users []User
+		if txErr := lockForUpdate(tx).Select("id").Where("id = ?", userId).Limit(1).Find(&users).Error; txErr != nil {
+			return txErr
+		}
 		if _, txErr := lockGameCoinAccountTx(tx, userId); txErr != nil {
 			return txErr
 		}
@@ -501,6 +515,11 @@ func ConvertGameCoinsToQuota(userId int, amount GameCoins) (quota int, balance G
 	now := time.Now()
 	day := GameCenterDay(now)
 	err = DB.Transaction(func(tx *gorm.DB) error {
+		// 统一先锁 User 再锁 GameCoinAccount，避免与其它先锁 User 的事务形成环路。
+		var users []User
+		if txErr := lockForUpdate(tx).Select("id").Where("id = ?", userId).Limit(1).Find(&users).Error; txErr != nil {
+			return txErr
+		}
 		account, txErr := lockGameCoinAccountTx(tx, userId)
 		if txErr != nil {
 			return txErr
@@ -705,11 +724,6 @@ func CreateGameCoinWithdrawal(withdrawal *GameCoinWithdrawal, dailyLimit int) (G
 		})
 		if err != nil {
 			return err
-		}
-		if balance == 0 {
-			if err = resetGameCoinLockedWagerIfEmptyTx(tx, withdrawal.UserId); err != nil {
-				return err
-			}
 		}
 		if err = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&GameCoinWithdrawDay{Day: withdrawal.Day}).Error; err != nil {
 			return err
@@ -988,18 +1002,19 @@ func FailGameCoinWithdrawal(observed *GameCoinWithdrawal, reason string, detail 
 			return nil
 		}
 		failed = true
-		if err := tx.Model(&GameCoinWithdrawDay{}).Where("day = ? AND used >= ?", withdrawal.Day, withdrawal.Amount).
-			Update("used", gorm.Expr("used - ?", withdrawal.Amount)).Error; err != nil {
-			return err
-		}
 		units, err := gameCoinWithdrawalUnits(&withdrawal)
 		if err != nil {
 			return err
 		}
+		// 先入账游戏币账户再释放日额度，保持与 CreateGameCoinWithdrawal 相同的 GameCoinAccount -> GameCoinWithdrawDay 加锁顺序。
 		balance, err := creditGameCoinsTx(tx, withdrawal.UserId, units, map[string]interface{}{
 			"withdrawable_balance": gorm.Expr("withdrawable_balance + ?", units),
 		})
 		if err != nil {
+			return err
+		}
+		if err := tx.Model(&GameCoinWithdrawDay{}).Where("day = ? AND used >= ?", withdrawal.Day, withdrawal.Amount).
+			Update("used", gorm.Expr("used - ?", withdrawal.Amount)).Error; err != nil {
 			return err
 		}
 		return tx.Create(&GameCoinLog{

@@ -325,3 +325,21 @@ func RedisHSetField(key, field string, value interface{}) error {
 	}
 	return nil
 }
+
+// RedisPublish 向指定 Redis 频道发布消息；未启用 Redis 时直接跳过。
+func RedisPublish(channel string, message string) error {
+	if !RedisEnabled || RDB == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return RDB.Publish(ctx, channel, message).Err()
+}
+
+// RedisSubscribe 订阅指定 Redis 频道；未启用 Redis 时返回 nil。
+func RedisSubscribe(ctx context.Context, channel string) *redis.PubSub {
+	if !RedisEnabled || RDB == nil {
+		return nil
+	}
+	return RDB.Subscribe(ctx, channel)
+}

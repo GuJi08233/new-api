@@ -31,7 +31,7 @@ type riftState struct {
 }
 
 func registerRiftRoutes(group *gin.RouterGroup) {
-	group.GET("/state", getRiftRun)
+	group.GET("/state", middleware.GamePollRateLimit("rift-state"), getRiftRun)
 	group.POST("/start", middleware.GamePlayRateLimit("rift-start"), startRiftRun)
 	group.POST("/act", middleware.GameActionRateLimit("rift-act"), actRiftRun)
 	group.POST("/talent", middleware.GamePlayRateLimit("rift-talent"), buyRiftTalent)
@@ -361,9 +361,18 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 	if preview.Sect != nil {
 		lootDetail = loot
 	}
+	seconds := 0
+	if run.Ticks > 0 || run.Cleared > 0 {
+		capSeconds := run.Ticks/doufa.FPS + min(run.Cleared*15, 60)
+		if abandoned {
+			seconds = min(session.PlaySeconds, capSeconds)
+		} else {
+			seconds = min(session.PlayedSeconds(common.GetTimestamp()), capSeconds)
+		}
+	}
 	outcome := skillOutcome{
 		Score:   run.Floors(),
-		Seconds: min(session.PlayedSeconds(common.GetTimestamp()), run.Ticks/doufa.FPS+60),
+		Seconds: seconds,
 		State:   data,
 		Detail: gin.H{"class": run.Class, "floor": run.Floor, "step": run.Step, "cleared": run.Cleared, "kills": run.Kills,
 			"stones": run.Stones, "abandoned": abandoned, "crystals": crystals, "loot": lootDetail},

@@ -237,3 +237,30 @@ func TestBlackjackRoundResumableAfterDisabled(t *testing.T) {
 	assert.Equal(t, 110.0, stood["balance"])
 	assert.Equal(t, gameMessage(i18n.MsgGamePlayDisabled), player.fails(http.MethodGet, "/api/game/blackjack", nil))
 }
+
+func TestBlackjackPushDoesNotWashWithdrawableOrLockedWager(t *testing.T) {
+	env, _ := newWagerRoundEnv(t, func(s *operation_setting.GameSetting) {
+		s.DepositEnabled = true
+		s.DepositWagerMultiplier = 1
+		blackjackSetting(s)
+	})
+	player := env.player(0, gameTestIpA)
+	unit, err := model.GameCoinUnit()
+	require.NoError(t, err)
+	require.NoError(t, env.db.Model(&model.User{}).Where("id = ?", player.user.Id).Update("quota", 20*unit).Error)
+	ten, err := model.WholeGameCoins(10)
+	require.NoError(t, err)
+	_, _, err = model.DepositQuotaToGameCoins(player.user.Id, ten)
+	require.NoError(t, err)
+
+	// 玩家 10+8=18 对庄家 10+8=18：平局退还本金 10，不能洗白为可提现也不能消减流水锁。
+	stackBlackjackShoe(t, 10, 10, 8, 8)
+	dealt := player.ok(http.MethodPost, "/api/game/blackjack/deal", map[string]any{"bet": 10})
+	stood := player.ok(http.MethodPost, "/api/game/blackjack/action", roundRequest(t, dealt, map[string]any{"action": blackjack.ActionStand}))
+	assert.Equal(t, 10.0, roundOf(t, stood)["win"])
+	assert.Equal(t, 10.0, stood["balance"])
+	acc, err := model.GetGameCoinAccount(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, acc.WithdrawableBalance)
+	assert.Equal(t, ten, acc.LockedWager)
+}

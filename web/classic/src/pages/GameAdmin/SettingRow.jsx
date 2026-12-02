@@ -18,13 +18,23 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { useTranslation } from 'react-i18next';
-import GameLayout from './GameLayout';
+import { Typography } from '@douyinfe/semi-ui';
 
-// 还没有做好页面的游戏先显示这个。
-const ComingSoon = ({ title }) => {
-  const { t } = useTranslation();
-  return <GameLayout title={title} unavailable={t('这个游戏即将上线')} />;
-};
+const { Text } = Typography;
 
-export default ComingSoon;
+// 一行配置：左侧标题与说明，右侧控件。
+const SettingRow = ({ label, extra, children }) => (
+  <div className='flex flex-col md:flex-row md:items-center gap-2 md:gap-6 py-3 border-b border-[var(--semi-color-border)] last:border-b-0'>
+    <div className='md:w-64 shrink-0'>
+      <div className='font-medium'>{label}</div>
+      {extra && (
+        <Text type='tertiary' size='small'>
+          {extra}
+        </Text>
+      )}
+    </div>
+    <div className='flex-1 min-w-0'>{children}</div>
+  </div>
+);
+
+export default SettingRow;

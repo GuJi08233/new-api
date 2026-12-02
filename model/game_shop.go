@@ -54,20 +54,16 @@ func BuyGameItem(userId int, game string, cost GameCoins, remark string, update 
 }
 
 // UpdateGameSessionAndSave 保存进行中对局的新状态，并在同一个事务里改写玩家的存档(例如在对局里用掉背包里的道具)。
-// 和 UpdateGameSessionState 一样核对 session.Version，版本已变时返回 ErrGameRoundChanged；update 返回错误时什么都不改。
-// 加锁顺序与结算一样先对局后存档。
+// 和 UpdateGameSessionStateNoTime 一样核对 session.Version，版本已变时返回 ErrGameRoundChanged；update 返回错误时什么都不改。
+// 使用道具本身不累加免费领奖所需的游戏时长。加锁顺序与结算一样先对局后存档。
 func UpdateGameSessionAndSave(session *GameSession, state string, detail string, game string, update func(data string) (string, error)) error {
-	now := common.GetTimestamp()
-	played := session.PlayedSeconds(now)
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		result := tx.Model(&GameSession{}).
 			Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version).
 			Updates(map[string]interface{}{
-				"state":        state,
-				"detail":       detail,
-				"version":      session.Version + 1,
-				"play_seconds": played,
-				"played_at":    now,
+				"state":   state,
+				"detail":  detail,
+				"version": session.Version + 1,
 			})
 		if result.Error != nil {
 			return result.Error
@@ -82,6 +78,5 @@ func UpdateGameSessionAndSave(session *GameSession, state string, detail string,
 		return err
 	}
 	session.State, session.Detail, session.Version = state, detail, session.Version+1
-	session.PlaySeconds, session.PlayedAt = played, now
 	return nil
 }

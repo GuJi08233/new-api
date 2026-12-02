@@ -77,7 +77,7 @@ func RegisterGameRoutes(group *gin.RouterGroup) {
 	group.GET("/lobby", middleware.GamePollRateLimit("game-lobby"), ListGameLobby)
 	for _, def := range gameDefinitions {
 		sub := group.Group("/" + def.Key)
-		sub.GET("", gameInfoHandler(def))
+		sub.GET("", middleware.GamePollRateLimit("game-info"), gameInfoHandler(def))
 		if def.Routes != nil {
 			def.Routes(sub)
 		}

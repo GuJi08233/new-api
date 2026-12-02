@@ -24,7 +24,12 @@ import { getGameMetaMap } from '../../../constants';
 import BetInput from '../common/BetInput';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { gamePost, percent } from '../common/api';
+import {
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   BIG_WIN_MULTIPLIER,
@@ -60,6 +65,7 @@ const Keno = () => {
   const [shown, setShown] = useState(null);
   const [error, setError] = useState('');
   const pageRef = useRef(null);
+  const pendingRequestRef = useRef(null);
   const auto = useAutoPlay();
 
   useEffect(() => {
@@ -126,11 +132,17 @@ const Keno = () => {
     setError('');
     setShown(null);
     playSound('start');
-    const response = await gamePost(
+    const betBody = { bet: stake, picks: chosen };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
+    const response = await gamePostOnce(
       '/api/game/keno/play',
-      { bet: stake, picks: chosen },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (pageRef.current !== page) return;
     if (response.error) {
       setPhase('idle');

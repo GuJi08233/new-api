@@ -23,7 +23,12 @@ import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { gamePost, percent } from '../common/api';
+import {
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   BIG_WIN_MULTIPLIER,
@@ -52,6 +57,7 @@ const Roulette = () => {
   const wheelRef = useRef(null);
   const aliveRef = useRef(true);
   const historyIdRef = useRef(0);
+  const pendingRequestRef = useRef(null);
   const [chip, setChip] = useState(1);
   // 桌面上的注：键是注型-号码，值是押的游戏币。旋转之后保留，可以直接再转一次。
   const [bets, setBets] = useState({});
@@ -182,11 +188,17 @@ const Roulette = () => {
     setLastSpin(null);
     playSound('start');
     wheelRef.current.start();
-    const response = await gamePost(
+    const betBody = { bets: slip };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
+    const response = await gamePostOnce(
       '/api/game/roulette/spin',
-      { bets: slip },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (!aliveRef.current) return;
     if (response.error) {
       // 没有结果时小球不落进任何号码格，免得看起来开出了号码。

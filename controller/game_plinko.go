@@ -62,7 +62,8 @@ func plinkoInfo(ctx *gameContext) (gin.H, error) {
 }
 
 type plinkoDropRequest struct {
-	Stake int `json:"stake"`
+	Stake     int    `json:"stake"`
+	RequestId string `json:"request_id"`
 }
 
 // plinkoDetail 是一颗球的明细，存在对局的 Detail 里供事后核查。
@@ -84,22 +85,44 @@ func DropPlinko(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	bet, ok := validWagerStep(c, req.Stake, operation_setting.GameBetSteps(gamePlinko), rule.MaxBet)
 	if !ok {
 		return
 	}
-	var path [plinko.Rows]int
-	var slot int
+	requestHash, err := gameRequestHash(struct {
+		Stake int `json:"stake"`
+	}{Stake: req.Stake})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var outcome plinkoDetail
 	result, err := model.SettleGameWager(c.GetInt("id"), gamePlinko, model.GameWager{
-		Bet: bet,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if path, err = dropPlinko(); err != nil {
-				return 0, "", err
+		Bet:         bet,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			path, err := dropPlinko()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
-			slot = plinko.SlotOf(path)
-			detail, err := common.Marshal(plinkoDetail{Stake: req.Stake, Path: path, Slot: slot})
-			return model.GameCoins(plinko.Payout(int(bet), slot)), string(detail), err
+			slot := plinko.SlotOf(path)
+			outcome = plinkoDetail{Stake: req.Stake, Path: path, Slot: slot}
+			detail, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			rawDetail := string(detail)
+			return model.GameWagerOutcome{
+				Win:    model.GameCoins(plinko.Payout(int(bet), slot)),
+				Detail: rawDetail,
+				State:  rawDetail,
+			}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -108,10 +131,17 @@ func DropPlinko(c *gin.Context) {
 		respondGameError(c, gamePlinko, err)
 		return
 	}
-	auditGameWin(c, gamePlinko, "Plinko", result.Session)
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gamePlinko, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gamePlinko, "Plinko", result.Session)
+	}
 	view := wagerResultView(result)
-	view["stake"] = req.Stake
-	view["path"] = path
-	view["slot"] = slot
+	view["stake"] = outcome.Stake
+	view["path"] = outcome.Path
+	view["slot"] = outcome.Slot
 	common.ApiSuccess(c, view)
 }

@@ -4,6 +4,9 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/baccarat"
 	"github.com/QuantumNous/new-api/pkg/horserace"
 	"github.com/QuantumNous/new-api/pkg/keno"
@@ -137,4 +140,73 @@ func TestRunHorseracePaysWinAndPlace(t *testing.T) {
 	assert.Equal(t, 25.51, won["win"], "独赢 4 号 2×9.5 + 位置 1 号 3×2.17")
 	assert.Equal(t, []any{4.0, 1.0, 0.0, 2.0, 3.0, 5.0}, won["order"])
 	assert.Equal(t, 118.51, player.balance())
+}
+
+// 百家乐和局退回的本金与同一局同时押闲+庄的对冲返还部分，不能把充入的不可提现额度洗成可提现，也不能冲抵有效流水锁。
+func TestBaccaratTieAndSelfHedgeDoNotWashWithdrawableOrLockedWager(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.DepositEnabled = true
+		s.DepositWagerMultiplier = 1
+		s.Baccarat = operation_setting.WagerRule{Enabled: true, MaxBet: 20}
+	}))
+	player := env.player(0, gameTestIpA)
+	unit, err := model.GameCoinUnit()
+	require.NoError(t, err)
+	require.NoError(t, env.db.Model(&model.User{}).Where("id = ?", player.user.Id).Update("quota", 20*unit).Error)
+	ten, err := model.WholeGameCoins(10)
+	require.NoError(t, err)
+	_, _, err = model.DepositQuotaToGameCoins(player.user.Id, ten)
+	require.NoError(t, err)
+
+	// 1. 单押闲 4 币遇和局全额退回：可提现仍为 0，流水锁仍为 10。
+	dealBaccaratAs(t, baccarat.Result{Winner: baccarat.Tie})
+	player.ok(http.MethodPost, "/api/game/baccarat/deal", map[string]any{"bets": []map[string]any{
+		{"spot": baccarat.Player, "amount": 4},
+	}})
+	acc, err := model.GetGameCoinAccount(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, acc.WithdrawableBalance)
+	assert.Equal(t, ten, acc.LockedWager)
+
+	// 2. 同局对押闲 5 + 庄 5，开闲赢拿回 10 币：对冲本金既不能洗成可提现，也不能消减流水锁。
+	dealBaccaratAs(t, baccarat.Result{Winner: baccarat.Player})
+	player.ok(http.MethodPost, "/api/game/baccarat/deal", map[string]any{"bets": []map[string]any{
+		{"spot": baccarat.Player, "amount": 5},
+		{"spot": baccarat.Banker, "amount": 5},
+	}})
+	acc, err = model.GetGameCoinAccount(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, acc.WithdrawableBalance)
+	assert.Equal(t, ten, acc.LockedWager)
+
+	// 3. 开庄赢拿回 9.75 币：仍不得洗成可提现，流水只按实际损失的 0.25 消减。
+	dealBaccaratAs(t, baccarat.Result{Winner: baccarat.Banker})
+	player.ok(http.MethodPost, "/api/game/baccarat/deal", map[string]any{"bets": []map[string]any{
+		{"spot": baccarat.Player, "amount": 5},
+		{"spot": baccarat.Banker, "amount": 5},
+	}})
+	acc, err = model.GetGameCoinAccount(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, acc.WithdrawableBalance)
+	expectedLocked, err := model.ParseGameCoins("9.75")
+	require.NoError(t, err)
+	assert.Equal(t, expectedLocked, acc.LockedWager)
+}
+
+func TestHorseraceRejectsOverflowingPayout(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	prevUnit := common.QuotaPerUnit
+	common.QuotaPerUnit = float64(int64(1) << 50)
+	t.Cleanup(func() { common.QuotaPerUnit = prevUnit })
+
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Horserace = operation_setting.WagerRule{Enabled: true, MaxBet: 4}
+	}))
+	player := env.player(4, gameTestIpA)
+	raceHorsesAs(t, []int{5, 0, 1, 2, 3, 4})
+	msg := player.fails(http.MethodPost, "/api/game/horserace/race", map[string]any{
+		"bets": []map[string]any{{"kind": horserace.BetWin, "horse": 5, "amount": 2}},
+	})
+	assert.Equal(t, gameMessage(i18n.MsgGameCoinAmountInvalid), msg)
+	assert.Equal(t, 4.0, player.balance())
 }

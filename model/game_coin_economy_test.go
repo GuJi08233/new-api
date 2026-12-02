@@ -248,3 +248,173 @@ func TestGameCoinWithdrawableMigrationBackfillsLegacyBalances(t *testing.T) {
 	assert.Equal(t, coin(25), account.WithdrawableBalance)
 	_ = common.MaxQuota
 }
+
+// 链上提现与游戏币购订阅属于价值提取/消费，余额归零时绝不能抹掉剩余流水锁；在途提现未完成时，也不能触发归零免债。
+func TestGameCoinWithdrawalAndSubscriptionPreserveLockedWager(t *testing.T) {
+	truncateTables(t)
+	prevGame := operation_setting.GetGameSetting()
+	setting := operation_setting.DefaultGameSetting()
+	setting.Enabled = true
+	setting.DepositEnabled = true
+	setting.DepositWagerMultiplier = 3
+	setting.SubscriptionEnabled = true
+	setting.SubscriptionRequireUnlocked = false
+	operation_setting.SetGameSettingForTest(setting)
+	t.Cleanup(func() { operation_setting.SetGameSettingForTest(prevGame) })
+
+	const userId = 6610
+	seedTradeUser(t, userId, 50)
+	_, locked, err := DepositQuotaToGameCoins(userId, coin(10))
+	require.NoError(t, err)
+	assert.Equal(t, coin(30), locked)
+
+	// 用下注赢出 10 币可提现额度(总共投入 5 币、派彩 10 币)：余下 15 币里 10 币可提现，LockedWager 还有 25。
+	_, err = SettleGameWager(userId, "dice", GameWager{
+		Bet:  coin(5),
+		Day:  tradeTestDay,
+		Ip:   gameTestIp,
+		Play: func() (GameCoins, string, error) { return coin(10), "{}", nil },
+	})
+	require.NoError(t, err)
+	// 再输掉剩余 5 币不可提现部分(总余额归 10、可提现 10、LockedWager 20)。
+	_, err = SettleGameWager(userId, "dice", GameWager{
+		Bet:  coin(5),
+		Day:  tradeTestDay,
+		Ip:   gameTestIp,
+		Play: func() (GameCoins, string, error) { return 0, "{}", nil },
+	})
+	require.NoError(t, err)
+
+	_, err = BindGameWithdrawAddress(userId, "0x1111111111111111111111111111111111111111")
+	require.NoError(t, err)
+	w := &GameCoinWithdrawal{
+		UserId: userId, ToAddress: "0x1111111111111111111111111111111111111111", Amount: 10, Day: tradeTestDay,
+	}
+	bal, err := CreateGameCoinWithdrawal(w, 100)
+	require.NoError(t, err)
+	assert.Zero(t, bal)
+	account, err := GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(20), account.LockedWager, "withdrawing to zero must not clear remaining locked_wager")
+
+	// 在途提现存在时，即便显式调用 resetGameCoinLockedWagerIfEmptyTx 也不得清零。
+	require.NoError(t, resetGameCoinLockedWagerIfEmptyTx(DB, userId))
+	account, err = GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(20), account.LockedWager, "in-flight withdrawal protects locked_wager")
+
+	// 提现失败退款后，原有流水锁仍在。
+	ok, err := FailGameCoinWithdrawal(w, "tx failed", "")
+	require.NoError(t, err)
+	require.True(t, ok)
+	account, err = GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(10), account.Balance)
+	assert.Equal(t, coin(20), account.LockedWager)
+
+	// 关闭解锁限制后直接用全部 10 币购买订阅至余额归零，同样不得抹掉 LockedWager。
+	plan := &SubscriptionPlan{
+		Title:         "Game Coin Ten",
+		PriceAmount:   10,
+		Currency:      "USD",
+		DurationUnit:  SubscriptionDurationMonth,
+		DurationValue: 1,
+		Enabled:       true,
+		TotalAmount:   int64(tradeUsd(10)),
+	}
+	require.NoError(t, DB.Create(plan).Error)
+	bal, err = PurchaseSubscriptionWithGameCoins(LogSource{}, userId, plan.Id)
+	require.NoError(t, err)
+	assert.Zero(t, bal)
+	account, err = GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(20), account.LockedWager, "subscription purchase to zero must not clear remaining locked_wager")
+}
+
+// 下注和局与分步游戏平局退回本金，均不得把不可提现余额洗成可提现，也不得冲减有效流水锁。
+func TestGameCoinWagerAndRoundRefundsDoNotWashBalanceOrBurnLockedWager(t *testing.T) {
+	truncateTables(t)
+	prevGame := operation_setting.GetGameSetting()
+	setting := operation_setting.DefaultGameSetting()
+	setting.Enabled = true
+	setting.DepositEnabled = true
+	setting.DepositWagerMultiplier = 1
+	operation_setting.SetGameSettingForTest(setting)
+	t.Cleanup(func() { operation_setting.SetGameSettingForTest(prevGame) })
+
+	const userId = 6611
+	seedTradeUser(t, userId, 20)
+	_, _, err := DepositQuotaToGameCoins(userId, coin(10))
+	require.NoError(t, err)
+
+	_, err = SettleGameWager(userId, "baccarat", GameWager{
+		Bet: coin(4),
+		Day: tradeTestDay,
+		Ip:  gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			return GameWagerOutcome{Win: coin(4), Refund: coin(4), Detail: "{}", State: "{}"}, nil
+		},
+	})
+	require.NoError(t, err)
+	account, err := GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(10), account.Balance)
+	assert.Zero(t, account.WithdrawableBalance)
+	assert.Equal(t, coin(10), account.LockedWager)
+
+	roundSession, _, err := OpenGameRound(userId, "blackjack", GameRound{Bet: coin(5), Ip: gameTestIp, State: "{}"})
+	require.NoError(t, err)
+	_, err = SettleGameRound(roundSession, GameRoundSettlement{Win: coin(5), Refund: coin(5), State: "{}", Detail: "{}", Day: tradeTestDay})
+	require.NoError(t, err)
+	account, err = GetGameCoinAccount(userId)
+	require.NoError(t, err)
+	assert.Equal(t, coin(10), account.Balance)
+	assert.Zero(t, account.WithdrawableBalance)
+	assert.Equal(t, coin(10), account.LockedWager)
+}
+
+// 三人斗地主房间里农民最多输 1 倍底注但入座预扣 2 倍：农民获胜时只有真正冒险的 1 倍底注加净赢进入可提现额度、并计入流水，
+// 未冒险退回的 1 倍预扣不得洗白也不双倍计入流水。
+func TestLandlordMultiplayerRoomWithdrawableAndLockedWagerReflectRisk(t *testing.T) {
+	truncateTables(t)
+	prevGame := operation_setting.GetGameSetting()
+	setting := operation_setting.DefaultGameSetting()
+	setting.Enabled = true
+	setting.DepositEnabled = true
+	setting.DepositWagerMultiplier = 1
+	operation_setting.SetGameSettingForTest(setting)
+	t.Cleanup(func() { operation_setting.SetGameSettingForTest(prevGame) })
+
+	for _, uid := range []int{6621, 6622, 6623} {
+		seedTradeUser(t, uid, 50)
+		_, _, err := DepositQuotaToGameCoins(uid, coin(20))
+		require.NoError(t, err)
+	}
+	room := &GameRoom{Game: "landlord", HostId: 6621, Stake: coin(10), Escrow: coin(20), Seats: 3, RakePercent: 10}
+	_, err := CreateGameRoom(room, "192.0.2.1")
+	require.NoError(t, err)
+	_, err = JoinGameRoom(room, 6622, "192.0.2.2", startTestGameRoom)
+	require.NoError(t, err)
+	_, err = JoinGameRoom(room, 6623, "192.0.2.3", startTestGameRoom)
+	require.NoError(t, err)
+
+	require.NoError(t, FinishGameRoom(room, GameRoomResult{
+		WinnerSeat: 1,
+		Winners:    []int{1, 2},
+		Nets:       coins(-20, 10, 10),
+	}, GameRoomEndWin, "{}", tradeTestDay))
+
+	landlordAcc, err := GetGameCoinAccount(6621)
+	require.NoError(t, err)
+	assert.Zero(t, landlordAcc.Balance)
+	assert.Zero(t, landlordAcc.WithdrawableBalance)
+	assert.Zero(t, landlordAcc.LockedWager)
+
+	for _, farmerId := range []int{6622, 6623} {
+		farmerAcc, err := GetGameCoinAccount(farmerId)
+		require.NoError(t, err)
+		assert.Equal(t, coin(29), farmerAcc.Balance)
+		assert.Equal(t, coin(19), farmerAcc.WithdrawableBalance, "unrisked 1x escrow refund must stay non-withdrawable")
+		assert.Equal(t, coin(10), farmerAcc.LockedWager, "only risked 1x stake counts toward turnover")
+	}
+}

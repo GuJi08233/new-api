@@ -51,7 +51,8 @@ type rouletteBetRequest struct {
 }
 
 type rouletteSpinRequest struct {
-	Bets []rouletteBetRequest `json:"bets"`
+	Bets      []rouletteBetRequest `json:"bets"`
+	RequestId string               `json:"request_id"`
 }
 
 // rouletteBetView 是一注的结算：这一注本身与它的派彩(含本金，没中为 0)。
@@ -81,6 +82,11 @@ func SpinRoulette(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if len(req.Bets) < 1 || len(req.Bets) > roulette.MaxBets {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -103,6 +109,15 @@ func SpinRoulette(c *gin.Context) {
 	if !validWagerBet(c, stake, rule.MaxBet) {
 		return
 	}
+	if isSelfHedgedRouletteSlip(bets) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	requestHash, err := gameRequestHash(req.Bets)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	// 整张注单存进对局的状态，明细里只放得下开出的号码与注数。
 	slip, err := common.Marshal(bets)
 	if err != nil {
@@ -112,8 +127,10 @@ func SpinRoulette(c *gin.Context) {
 	var number int
 	views := make([]rouletteBetView, len(bets))
 	result, err := model.SettleGameWager(c.GetInt("id"), gameRoulette, model.GameWager{
-		Bet:   stake,
-		State: string(slip),
+		Bet:         stake,
+		State:       string(slip),
+		RequestId:   requestId,
+		RequestHash: requestHash,
 		Play: func() (model.GameCoins, string, error) {
 			var err error
 			if number, err = spinRoulette(); err != nil {
@@ -121,8 +138,15 @@ func SpinRoulette(c *gin.Context) {
 			}
 			win := model.GameCoins(0)
 			for i, bet := range bets {
-				views[i] = rouletteBetView{Type: bet.Type, Value: bet.Value, Amount: model.GameCoins(bet.Amount), Win: model.GameCoins(bet.Win(number))}
-				win += views[i].Win
+				rawWin := bet.Win(number)
+				if rawWin < 0 || rawWin >= common.MaxQuota {
+					return 0, "", model.ErrGameCoinAmountInvalid
+				}
+				spotWin := model.GameCoins(rawWin)
+				if win, err = safeWagerAdd(win, spotWin); err != nil {
+					return 0, "", err
+				}
+				views[i] = rouletteBetView{Type: bet.Type, Value: bet.Value, Amount: model.GameCoins(bet.Amount), Win: spotWin}
 			}
 			detail, err := common.Marshal(rouletteDetail{Number: number, Bets: len(req.Bets)})
 			return win, string(detail), err
@@ -134,10 +158,62 @@ func SpinRoulette(c *gin.Context) {
 		respondGameError(c, gameRoulette, err)
 		return
 	}
-	auditGameWin(c, gameRoulette, "轮盘", result.Session)
+	if result.Replayed {
+		var detail rouletteDetail
+		if err := common.UnmarshalJsonStr(result.Session.Detail, &detail); err != nil {
+			respondGameError(c, gameRoulette, err)
+			return
+		}
+		var savedBets []roulette.Bet
+		if err := common.UnmarshalJsonStr(result.Session.State, &savedBets); err != nil {
+			respondGameError(c, gameRoulette, err)
+			return
+		}
+		number = detail.Number
+		views = make([]rouletteBetView, len(savedBets))
+		for i, bet := range savedBets {
+			views[i] = rouletteBetView{
+				Type:   bet.Type,
+				Value:  bet.Value,
+				Amount: model.GameCoins(bet.Amount),
+				Win:    model.GameCoins(bet.Win(number)),
+			}
+		}
+	} else {
+		auditGameWin(c, gameRoulette, "轮盘", result.Session)
+	}
 	view := wagerResultView(result)
 	view["number"] = number
 	view["color"] = roulette.Color(number)
 	view["bets"] = views
 	common.ApiSuccess(c, view)
+}
+
+// isSelfHedgedRouletteSlip 拦截明显用于零/低方差对倒洗流水的注单：相反外围注(红+黑、单+双、小+大)、
+// 覆盖全部 3 个打或 3 个列，以及并集覆盖 0..36 全部号码的注单。
+func isSelfHedgedRouletteSlip(bets []roulette.Bet) bool {
+	hasType := make(map[string]bool, len(bets))
+	var dozens, cols [4]bool
+	var covered [roulette.Pockets]bool
+	coveredCount := 0
+	for _, b := range bets {
+		hasType[b.Type] = true
+		if b.Type == roulette.Dozen {
+			dozens[b.Value] = true
+		} else if b.Type == roulette.Column {
+			cols[b.Value] = true
+		}
+		for n := 0; n < roulette.Pockets; n++ {
+			if !covered[n] && b.Covers(n) {
+				covered[n] = true
+				coveredCount++
+			}
+		}
+	}
+	return (hasType[roulette.Red] && hasType[roulette.Black]) ||
+		(hasType[roulette.Odd] && hasType[roulette.Even]) ||
+		(hasType[roulette.Low] && hasType[roulette.High]) ||
+		(dozens[1] && dozens[2] && dozens[3]) ||
+		(cols[1] && cols[2] && cols[3]) ||
+		coveredCount == roulette.Pockets
 }

@@ -26,8 +26,14 @@ import {
 } from '@douyinfe/semi-illustrations';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { API, showError } from '../../../helpers';
-import { formatCoins, signed } from '../common/api';
+import { API } from '../../../helpers';
+import {
+  formatCoins,
+  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
+  signed,
+} from '../common/api';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
 import { SoundToggle, celebrate } from '../common/effects';
 import { playSound } from '../common/sound';
@@ -225,6 +231,8 @@ const Plinko = () => {
   const nextBallRef = useRef(0);
   const snapshotRef = useRef(0);
   const shownSnapshotRef = useRef(0);
+  const pendingRequestRef = useRef(null);
+  const reducedMotionRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState('');
   const [rule, setRule] = useState(null);
@@ -280,6 +288,21 @@ const Plinko = () => {
     loadInfo();
   }, [loadInfo]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      reducedMotionRef.current = !!media.matches;
+    };
+    sync();
+    media.addEventListener?.('change', sync);
+    media.addListener?.(sync);
+    return () => {
+      media.removeEventListener?.('change', sync);
+      media.removeListener?.(sync);
+    };
+  }, []);
+
   // 离开页面时停掉动画；还没回来的结果不再处理，余额以服务端为准。开发模式下会先卸载再挂载一次，挂载时要重新标记。
   useEffect(() => {
     const stage = stageRef.current;
@@ -328,15 +351,17 @@ const Plinko = () => {
       } else {
         playSound('drop', { pitch: 1.4 });
       }
-      boardRef.current
-        ?.querySelector(`[data-slot='${result.slot}']`)
-        ?.animate?.(
-          [
-            { transform: 'translateY(5px)', filter: 'brightness(1.35)' },
-            { transform: 'translateY(0)', filter: 'brightness(1)' },
-          ],
-          { duration: 450, easing: 'ease-out' },
-        );
+      if (!reducedMotionRef.current) {
+        boardRef.current
+          ?.querySelector(`[data-slot='${result.slot}']`)
+          ?.animate?.(
+            [
+              { transform: 'translateY(5px)', filter: 'brightness(1.35)' },
+              { transform: 'translateY(0)', filter: 'brightness(1)' },
+            ],
+            { duration: 450, easing: 'ease-out' },
+          );
+      }
     },
     [autoBigWin],
   );
@@ -356,30 +381,18 @@ const Plinko = () => {
     setRequesting(true);
     // 按钮保留焦点时，空格键会再次触发它。
     document.activeElement?.blur?.();
-    let response;
-    try {
-      const res = await API.post(
-        '/api/game/plinko/drop',
-        { stake: droppedTier.stake },
-        { skipErrorHandler: true },
-      );
-      response = res.data.success
-        ? { result: res.data.data }
-        : { error: res.data.message };
-    } catch (error) {
-      const status = error?.response?.status;
-      let message = t('网络异常，本次结果以游戏币明细为准');
-      if (status === 401) {
-        // 登录已过期：交给全局处理，跳转到登录页。
-        showError(error);
-      } else if (status === 429) {
-        message = t('投得太快了，请稍后再试');
-      } else if (status < 500 && error.response.data?.message) {
-        // 服务端给出了拒绝原因，例如 IP 已被风控封禁。
-        message = error.response.data.message;
-      }
-      response = { error: message };
-    }
+    const dropBody = { stake: droppedTier.stake };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(dropBody),
+    );
+    const res = await gamePostOnce(
+      '/api/game/plinko/drop',
+      { ...dropBody, request_id: requestId },
+      t,
+    );
+    settleRequestReceipt(pendingRequestRef, res);
+    const response = res.data ? { result: res.data } : { error: res.error };
     if (!aliveRef.current) return;
     if (response.error) {
       // 投球被拒绝或请求没有得到答复：页面上的余额与次数可能已经过时(请求也可能已经结算)，重新读取。
@@ -408,8 +421,13 @@ const Plinko = () => {
       startedAt: performance.now() / 1000,
       segment: 0,
     };
-    // 小球沿服务端给出的路径落下，系统要求减少动态效果时也照常播放；只有画板还没挂好时直接落定。
-    if (!boardRef.current || !effectLayerRef.current || !ballLayerRef.current) {
+    // 减少动态效果或画板还没挂好时直接落定；否则沿服务端路径落下。
+    if (
+      reducedMotionRef.current ||
+      !boardRef.current ||
+      !effectLayerRef.current ||
+      !ballLayerRef.current
+    ) {
       landBall(ball);
       return;
     }

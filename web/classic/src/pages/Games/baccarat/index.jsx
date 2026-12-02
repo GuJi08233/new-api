@@ -23,7 +23,14 @@ import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { formatCoins, gamePost, percent, toCoinCents } from '../common/api';
+import {
+  formatCoins,
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+  toCoinCents,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   BIG_WIN_MULTIPLIER,
@@ -91,6 +98,7 @@ const Baccarat = () => {
   const [road, setRoad] = useState([]);
   const roadIdRef = useRef(0);
   const pageRef = useRef(null);
+  const pendingRequestRef = useRef(null);
   const auto = useAutoPlay();
 
   useEffect(() => {
@@ -170,15 +178,21 @@ const Baccarat = () => {
     setHint('');
     setShown(null);
     playSound('start');
-    const response = await gamePost(
+    const betBody = {
+      bets: spots
+        .filter((spot) => placed[spot])
+        .map((spot) => ({ spot, amount: placed[spot] })),
+    };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
+    const response = await gamePostOnce(
       '/api/game/baccarat/deal',
-      {
-        bets: spots
-          .filter((spot) => placed[spot])
-          .map((spot) => ({ spot, amount: placed[spot] })),
-      },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (pageRef.current !== page) return;
     if (response.error) {
       setPhase('idle');

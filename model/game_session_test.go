@@ -474,3 +474,140 @@ func TestGameRoundSettleWithFinalRaise(t *testing.T) {
 	assert.Equal(t, coin(10), account.TotalWagered)
 	assert.Equal(t, coin(10), account.TotalWagerNet)
 }
+
+func TestSettleGameWagerIdempotencyAndConflict(t *testing.T) {
+	truncateTables(t)
+	const userId = 1903
+	seedGameUser(t, userId, 20)
+	day := "2026-09-28"
+
+	plays := 0
+	first, err := SettleGameWager(userId, "dice", GameWager{
+		Bet:         coin(4),
+		RequestId:   "req-dice-1",
+		RequestHash: "hash-a",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			plays++
+			return GameWagerOutcome{Win: coin(8), Detail: `{"roll":10}`, State: `{"roll":10,"won":true}`}, nil
+		},
+	})
+	require.NoError(t, err)
+	assert.False(t, first.Replayed)
+	assert.Equal(t, 1, plays)
+	assert.Equal(t, coin(24), first.Balance)
+	assert.Equal(t, coin(4), first.Net)
+	assert.Equal(t, 1, first.Plays)
+
+	replay, err := SettleGameWager(userId, "dice", GameWager{
+		Bet:         coin(4),
+		RequestId:   "req-dice-1",
+		RequestHash: "hash-a",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			plays++
+			return GameWagerOutcome{Win: 0, Detail: `{"roll":99}`, State: `{"roll":99,"won":false}`}, nil
+		},
+	})
+	require.NoError(t, err)
+	assert.True(t, replay.Replayed)
+	assert.Equal(t, 1, plays, "replayed request must not re-roll or execute PlayOutcome")
+	assert.Equal(t, first.Session.Id, replay.Session.Id)
+	assert.Equal(t, coin(8), replay.Session.Reward)
+	assert.Equal(t, `{"roll":10,"won":true}`, replay.Session.State)
+	assert.Equal(t, coin(24), replay.Balance)
+	assert.Equal(t, coin(4), replay.Net)
+	assert.Equal(t, 1, replay.Plays)
+
+	_, err = SettleGameWager(userId, "dice", GameWager{
+		Bet:         coin(4),
+		RequestId:   "req-dice-1",
+		RequestHash: "hash-different",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			plays++
+			return GameWagerOutcome{}, nil
+		},
+	})
+	assert.ErrorIs(t, err, ErrGameRequestConflict)
+	assert.Equal(t, 1, plays)
+
+	// 不传 RequestId 时允许同一用户、同一游戏多次开局且不会命中唯一索引冲突。
+	for i := 0; i < 2; i++ {
+		res, err := SettleGameWager(userId, "dice", GameWager{
+			Bet:  coin(1),
+			Day:  day,
+			Ip:   gameTestIp,
+			Play: func() (GameCoins, string, error) { return 0, "{}", nil },
+		})
+		require.NoError(t, err)
+		assert.False(t, res.Replayed)
+	}
+
+	var sessionCount, logCount int64
+	require.NoError(t, DB.Model(&GameSession{}).Where("user_id = ? AND game = ?", userId, "dice").Count(&sessionCount).Error)
+	require.NoError(t, DB.Model(&GameCoinLog{}).Where("user_id = ? AND type = ?", userId, GameCoinLogTypeGameWager).Count(&logCount).Error)
+	assert.EqualValues(t, 3, sessionCount)
+	assert.EqualValues(t, 3, logCount)
+}
+
+func TestSettleGameFreePlayIdempotencyAndConflict(t *testing.T) {
+	truncateTables(t)
+	const userId = 1904
+	seedGameUser(t, userId, 0)
+	day := "2026-09-28"
+
+	plays := 0
+	first, err := SettleGameFreePlay(userId, "wheel", GameFreePlay{
+		FreeLimit:   1,
+		RequestId:   "req-wheel-free-1",
+		RequestHash: "hash-free",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			plays++
+			return GameWagerOutcome{Win: coin(6), Detail: `{"free":true,"segment":2}`, State: `{"free":true,"segment":2}`}, nil
+		},
+	})
+	require.NoError(t, err)
+	assert.False(t, first.Replayed)
+	assert.Equal(t, 1, plays)
+	assert.Equal(t, coin(6), first.Balance)
+	assert.Equal(t, 1, first.Rewards)
+
+	// 最后一次免费旋转已用完，但带同编号和同参数摘要重放时应直接重放，不返回 ErrGameFreePlayUsed。
+	replay, err := SettleGameFreePlay(userId, "wheel", GameFreePlay{
+		FreeLimit:   1,
+		RequestId:   "req-wheel-free-1",
+		RequestHash: "hash-free",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) {
+			plays++
+			return GameWagerOutcome{}, nil
+		},
+	})
+	require.NoError(t, err)
+	assert.True(t, replay.Replayed)
+	assert.Equal(t, 1, plays)
+	assert.Equal(t, first.Session.Id, replay.Session.Id)
+	assert.Equal(t, coin(6), replay.Balance)
+	assert.Equal(t, 1, replay.Rewards)
+
+	_, err = SettleGameFreePlay(userId, "wheel", GameFreePlay{
+		FreeLimit:   1,
+		RequestId:   "req-wheel-free-1",
+		RequestHash: "hash-free-other",
+		Day:         day,
+		Ip:          gameTestIp,
+		PlayOutcome: func() (GameWagerOutcome, error) { return GameWagerOutcome{}, nil },
+	})
+	assert.ErrorIs(t, err, ErrGameRequestConflict)
+
+	var logCount int64
+	require.NoError(t, DB.Model(&GameCoinLog{}).Where("user_id = ? AND type = ?", userId, GameCoinLogTypeGameReward).Count(&logCount).Error)
+	assert.EqualValues(t, 1, logCount)
+}

@@ -39,13 +39,21 @@ func init() {
 }
 
 type slotsSpinRequest struct {
-	Bet model.GameCoins `json:"bet"`
+	Bet       model.GameCoins `json:"bet"`
+	RequestId string          `json:"request_id"`
 }
 
 // slotsDetail 是老虎机一局的明细，存在对局的 Detail 里供事后核查。
 type slotsDetail struct {
 	Stops      [3]int `json:"stops"`
 	Multiplier int    `json:"multiplier"`
+}
+
+type slotsOutcomeState struct {
+	Stops      [3]int    `json:"stops"`
+	Line       [3]string `json:"line"`
+	Multiplier int       `json:"multiplier"`
+	Matched    int       `json:"matched"`
 }
 
 // SpinSlots 转一次老虎机：服务端决定三个转轮的停点并按赔付表算出派彩，扣注与派彩在同一个事务里完成，
@@ -60,19 +68,50 @@ func SpinSlots(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
 		return
 	}
-	var spin slots.Result
+	requestHash, err := gameRequestHash(struct {
+		Bet model.GameCoins `json:"bet"`
+	}{Bet: req.Bet})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var outcome slotsOutcomeState
 	result, err := model.SettleGameWager(c.GetInt("id"), gameSlots, model.GameWager{
-		Bet: req.Bet,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if spin, err = spinSlots(); err != nil {
-				return 0, "", err
+		Bet:         req.Bet,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			spin, err := spinSlots()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			win, err := safeWagerMul(req.Bet, spin.Multiplier)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			outcome = slotsOutcomeState{
+				Stops:      spin.Stops,
+				Line:       spin.Line,
+				Multiplier: spin.Multiplier,
+				Matched:    spin.Matched,
+			}
+			state, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
 			detail, err := common.Marshal(slotsDetail{Stops: spin.Stops, Multiplier: spin.Multiplier})
-			return req.Bet * model.GameCoins(spin.Multiplier), string(detail), err
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			return model.GameWagerOutcome{Win: win, Detail: string(detail), State: string(state)}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -81,11 +120,18 @@ func SpinSlots(c *gin.Context) {
 		respondGameError(c, gameSlots, err)
 		return
 	}
-	auditGameWin(c, gameSlots, "老虎机", result.Session)
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gameSlots, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gameSlots, "老虎机", result.Session)
+	}
 	view := wagerResultView(result)
-	view["stops"] = spin.Stops
-	view["line"] = spin.Line
-	view["multiplier"] = spin.Multiplier
-	view["matched"] = spin.Matched
+	view["stops"] = outcome.Stops
+	view["line"] = outcome.Line
+	view["multiplier"] = outcome.Multiplier
+	view["matched"] = outcome.Matched
 	common.ApiSuccess(c, view)
 }

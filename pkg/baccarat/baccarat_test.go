@@ -1,6 +1,7 @@
 package baccarat
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -61,6 +62,8 @@ func TestWinPaysTheTable(t *testing.T) {
 	assert.Equal(t, 100, tie.Win(Banker, 100))
 	assert.Equal(t, 900, tie.Win(Tie, 100))
 	assert.False(t, ValidSpot("dragon"))
+	assert.Equal(t, 12*(1<<59), Result{Winner: Banker, BankerPair: true}.Win(BankerPair, 1<<59), "computes exact quotient when intermediate product exceeds MaxInt")
+	assert.Equal(t, math.MaxInt, Result{Winner: Banker, BankerPair: true}.Win(BankerPair, 1<<61), "saturates when quotient exceeds MaxInt")
 }
 
 // 按 8 副牌、不放回地精确计算闲、庄、和的概率与对子的概率，公示的理论返还率与之一致，并且都低于 100%。

@@ -51,6 +51,7 @@ import {
   getGameLevelNames,
   getGameMetaMap,
 } from '../../constants';
+import SettingRow from './SettingRow';
 
 const { Text } = Typography;
 
@@ -72,23 +73,6 @@ const MAX_JACKPOT_BET = 10000;
 const BET_STEPS = { plinko: [1, 10, 100], scratch: [1, 5, 20] };
 const MIN_BETS = { blackjack: 2 };
 const MAX_BET = 1000;
-
-// 一行配置：左侧标题与说明，右侧控件。
-function SettingRow({ label, extra, children }) {
-  return (
-    <div className='flex flex-col md:flex-row md:items-center gap-2 md:gap-6 py-3 border-b border-[var(--semi-color-border)] last:border-b-0'>
-      <div className='md:w-64 shrink-0'>
-        <div className='font-medium'>{label}</div>
-        {extra && (
-          <Text type='tertiary' size='small'>
-            {extra}
-          </Text>
-        )}
-      </div>
-      <div className='flex-1 min-w-0'>{children}</div>
-    </div>
-  );
-}
 
 const toNumber = (value) => (typeof value === 'number' ? value : 0);
 

@@ -1,6 +1,7 @@
 package landlord
 
 import (
+	"context"
 	"math/rand/v2"
 	"slices"
 	"sort"
@@ -631,4 +632,17 @@ func TestBestMoveRejectsUnknownLevels(t *testing.T) {
 		_, err := BestMove(game.Knowledge(0), level, rand.New(rand.NewPCG(1, 1)))
 		assert.ErrorIs(t, err, ErrInvalidLevel)
 	}
+}
+
+func TestBestMoveContextCancellationAndEmptyHand(t *testing.T) {
+	game := playingGame(t, 0, 0, handsOf([]int{3, 4, 5}, []int{6, 7}, []int{8, 9}))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := BestMoveContext(ctx, game.Knowledge(0), 3, rand.New(rand.NewPCG(1, 1)))
+	assert.ErrorIs(t, err, context.Canceled)
+
+	empty := game.Knowledge(0)
+	empty.Hand = nil
+	_, err = BestMoveContext(context.Background(), empty, 2, rand.New(rand.NewPCG(1, 1)))
+	assert.ErrorIs(t, err, ErrIllegalMove)
 }

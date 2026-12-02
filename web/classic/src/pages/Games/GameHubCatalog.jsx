@@ -1,0 +1,398 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { Banner, Button, Empty, Input, Typography } from '@douyinfe/semi-ui';
+import {
+  IllustrationConstruction,
+  IllustrationConstructionDark,
+} from '@douyinfe/semi-illustrations';
+import {
+  Gamepad2,
+  Gift,
+  History,
+  Search,
+  Shuffle,
+  Star,
+  Users,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { GAME_SECTIONS } from '../../constants';
+import { GAME_ICONS } from './registry';
+import { formatCoins, signed } from './common/api';
+
+const { Text } = Typography;
+
+export const ILLUSTRATION_SIZE = { width: 150, height: 150 };
+
+// 游戏卡片上的今日进度，按结算方式各写各的：免费游戏看领奖次数，对战看等待中的房间与人机奖励，
+// 下注游戏看今日输赢，奖池看当前奖池。
+function gameProgress(game, t, symbol) {
+  if (!game.enabled) {
+    return [t('游戏已关闭，你还有一局没结束')];
+  }
+  const lines = [];
+  switch (game.kind) {
+    case 'skill':
+      lines.push(
+        game.daily_rewards > 0
+          ? t('今日奖励 {{used}} / {{limit}} 次', {
+              used: Math.min(game.rewards_today, game.daily_rewards),
+              limit: game.daily_rewards,
+            })
+          : t('暂不发放奖励'),
+      );
+      if (game.max_reward > 0 && game.daily_rewards > 0) {
+        lines.push(
+          t('每次最多 {{coins}} {{symbol}}', {
+            coins: formatCoins(game.max_reward),
+            symbol,
+          }),
+        );
+      }
+      break;
+    case 'pvp':
+      lines.push(
+        game.waiting_rooms > 0
+          ? t('{{count}} 个房间等待对手', { count: game.waiting_rooms })
+          : t('暂无等待中的房间'),
+      );
+      if (game.ai_enabled && game.ai_daily_rewards > 0) {
+        lines.push(
+          t('人机奖励 {{used}} / {{limit}} 次', {
+            used: Math.min(game.ai_rewards_today, game.ai_daily_rewards),
+            limit: game.ai_daily_rewards,
+          }),
+        );
+      }
+      break;
+    case 'party':
+      lines.push(
+        game.pot > 0
+          ? t('当前奖池 {{pot}} {{symbol}} · {{players}} 人', {
+              pot: formatCoins(game.pot),
+              players: game.players,
+              symbol,
+            })
+          : t('等待第一位玩家投入'),
+      );
+      break;
+    default:
+      if (game.free_spins > 0) {
+        lines.push(
+          t('免费剩余 {{count}} 次', {
+            count: Math.max(game.free_spins - game.free_used_today, 0),
+          }),
+        );
+      }
+      lines.push(
+        t('今日输赢 {{net}} {{symbol}}', {
+          net: signed(game.net_today),
+          symbol,
+        }),
+      );
+  }
+  return lines;
+}
+
+// 今天在这个游戏里还能领几次免费奖励：免费游戏看领奖次数，对战看人机奖励，下注游戏看免费旋转。没有免费奖励的游戏返回 -1，
+// 已经领满返回 0。游戏卡片的角标、「今日可领」筛选和顶部的汇总都用它。
+export function rewardsLeft(game) {
+  if (!game.enabled) return -1;
+  if (game.kind === 'skill' && game.daily_rewards > 0)
+    return Math.max(game.daily_rewards - (game.rewards_today || 0), 0);
+  if (game.kind === 'pvp' && game.ai_enabled && game.ai_daily_rewards > 0)
+    return Math.max(game.ai_daily_rewards - (game.ai_rewards_today || 0), 0);
+  if (game.kind === 'wager' && game.free_spins > 0)
+    return Math.max(game.free_spins - (game.free_used_today || 0), 0);
+  return -1;
+}
+
+const GameHubCatalog = ({
+  closed,
+  games,
+  shownGames,
+  rewardGames,
+  claimableGames,
+  claimableCount,
+  kinds,
+  kindFilter,
+  setKindFilter,
+  collection,
+  setCollection,
+  query,
+  setQuery,
+  favorites,
+  toggleFavorite,
+  gameMetaMap,
+  kindMap,
+  sectionMap,
+  symbol,
+  onPlayRandomGame,
+  onOpenLobby,
+  onNavigateGame,
+}) => {
+  const { t } = useTranslation();
+
+  return (
+    <section className='games-section'>
+      <div className='games-section-header'>
+        <span className='games-card-icon tone-violet'>
+          <Gamepad2 size={18} />
+        </span>
+        <div className='games-section-title'>{t('游戏列表')}</div>
+        <Button
+          className='games-lobby-link'
+          icon={<Shuffle size={16} />}
+          disabled={games.length === 0}
+          onClick={onPlayRandomGame}
+        >
+          {t('随机一款')}
+        </Button>
+        <Button icon={<Users size={16} />} onClick={onOpenLobby}>
+          {t('联机大厅')}
+        </Button>
+      </div>
+      <div className='games-section-body'>
+        {closed && (
+          <Banner
+            type='warning'
+            closeIcon={null}
+            className='games-closed-banner'
+            description={t(
+              '游戏中心已关闭，不能再开新局。你还有押着游戏币、没结束的对局，请回去把它玩完',
+            )}
+          />
+        )}
+        {games.length > 0 ? (
+          <>
+            <div className='games-discovery'>
+              <Input
+                prefix={<Search size={17} />}
+                value={query}
+                onChange={setQuery}
+                showClear
+                placeholder={t('搜索游戏名称或玩法')}
+                aria-label={t('搜索游戏')}
+              />
+              <div className='games-library-tabs'>
+                {[
+                  ['all', t('全部游戏'), Gamepad2],
+                  ['rewards', t('今日可领'), Gift],
+                  ['favorites', t('我的收藏'), Star],
+                  ['recent', t('最近游玩'), History],
+                ].map(([value, label, Icon]) => (
+                  <button
+                    key={value}
+                    type='button'
+                    className={`game-chip ${collection === value ? 'is-active' : ''}`}
+                    aria-pressed={collection === value}
+                    onClick={() => setCollection(value)}
+                  >
+                    <Icon size={14} />
+                    {label}
+                    {value === 'rewards' && claimableGames.length > 0 && (
+                      <span className='games-chip-count'>
+                        {claimableGames.length}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {rewardGames.length > 0 && (
+              <div
+                className={`games-reward-summary${claimableCount > 0 ? '' : ' is-done'}`}
+              >
+                <Gift size={16} />
+                <span>
+                  {claimableCount > 0
+                    ? t(
+                        '今天还能领 {{count}} 次免费奖励，分布在 {{games}} 款游戏里',
+                        {
+                          count: claimableCount,
+                          games: claimableGames.length,
+                        },
+                      )
+                    : t('今天的免费奖励已经全部领完，明天再来')}
+                </span>
+              </div>
+            )}
+            {kinds.length > 1 && (
+              <div className='games-kind-filter'>
+                {['all', ...kinds].map((kind) => (
+                  <button
+                    key={kind}
+                    type='button'
+                    className={
+                      kind === kindFilter ? 'game-chip is-active' : 'game-chip'
+                    }
+                    onClick={() => setKindFilter(kind)}
+                  >
+                    {kind === 'all' ? t('全部') : kindMap[kind].name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {kindFilter !== 'all' && (
+              <div className='games-kind-desc'>
+                {kindMap[kindFilter].description}
+              </div>
+            )}
+            {shownGames.length === 0 && (
+              <div className='games-search-empty'>
+                <Search size={28} />
+                <strong>
+                  {collection === 'favorites' && !query
+                    ? t('还没有收藏游戏')
+                    : collection === 'rewards' && !query
+                      ? t('今天没有可领的免费奖励了')
+                      : t('没有找到匹配的游戏')}
+                </strong>
+                <p>
+                  {collection === 'favorites'
+                    ? t('点击游戏卡片上的星标，把喜欢的游戏放在一起')
+                    : collection === 'rewards'
+                      ? t('免费奖励每天按服务器时间 0 点刷新')
+                      : t('换个关键词或清除筛选再试试')}
+                </p>
+                <Button
+                  onClick={() => {
+                    setQuery('');
+                    setKindFilter('all');
+                    setCollection('all');
+                  }}
+                >
+                  {t('查看全部游戏')}
+                </Button>
+              </div>
+            )}
+            {GAME_SECTIONS.map((section) => {
+              const sectionGames = shownGames.filter((game) =>
+                section.games.includes(game.key),
+              );
+              if (sectionGames.length === 0) return null;
+              return (
+                <section className='games-play-section' key={section.key}>
+                  <div className='games-play-section-head'>
+                    <h3>{sectionMap[section.key].name}</h3>
+                    <Text type='tertiary'>{sectionGames.length}</Text>
+                  </div>
+                  <p className='games-play-section-desc'>
+                    {sectionMap[section.key].description}
+                  </p>
+                  <div className='games-list'>
+                    {sectionGames.map((game) => {
+                      const meta = gameMetaMap[game.key];
+                      const Icon = GAME_ICONS[game.key] || Gamepad2;
+                      const left = rewardsLeft(game);
+                      return (
+                        <article className='games-card-shell' key={game.key}>
+                          <button
+                            type='button'
+                            className='games-list-card'
+                            onClick={() => onNavigateGame(game.key)}
+                          >
+                            <span
+                              className={`games-list-cover cover-${game.key}`}
+                            >
+                              <Icon size={28} />
+                            </span>
+                            <span className='games-list-body'>
+                              <span className='games-list-head'>
+                                <span className='games-list-title'>
+                                  {meta.name}
+                                </span>
+                                {meta.isNew && (
+                                  <span className='games-new-badge'>
+                                    {t('新')}
+                                  </span>
+                                )}
+                                {left > 0 && (
+                                  <span className='games-reward-badge'>
+                                    {t('可领 {{count}}', { count: left })}
+                                  </span>
+                                )}
+                                {left === 0 && (
+                                  <span className='games-reward-badge is-done'>
+                                    {t('已领满')}
+                                  </span>
+                                )}
+                                <span
+                                  className={`games-kind-tag kind-${game.kind}`}
+                                >
+                                  {kindMap[game.kind]?.name}
+                                </span>
+                              </span>
+                              <span className='games-list-desc'>
+                                {meta.description}
+                              </span>
+                              <span className='games-list-meta'>
+                                {gameProgress(game, t, symbol).map((line) => (
+                                  <span key={line}>{line}</span>
+                                ))}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type='button'
+                            className={`games-favorite ${favorites.includes(game.key) ? 'is-active' : ''}`}
+                            aria-pressed={favorites.includes(game.key)}
+                            aria-label={
+                              favorites.includes(game.key)
+                                ? t('取消收藏 {{name}}', {
+                                    name: meta.name,
+                                  })
+                                : t('收藏 {{name}}', { name: meta.name })
+                            }
+                            onClick={() => toggleFavorite(game.key)}
+                          >
+                            <Star
+                              size={17}
+                              fill={
+                                favorites.includes(game.key)
+                                  ? 'currentColor'
+                                  : 'none'
+                              }
+                            />
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </>
+        ) : (
+          <Empty
+            image={<IllustrationConstruction style={ILLUSTRATION_SIZE} />}
+            darkModeImage={
+              <IllustrationConstructionDark style={ILLUSTRATION_SIZE} />
+            }
+            title={t('游戏即将上线')}
+            description={t('上线后可以在这里玩游戏赚取游戏币，敬请期待')}
+          />
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default GameHubCatalog;

@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"math/big"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -57,16 +58,21 @@ var (
 	ErrGameRoundOpen = errors.New("an unfinished round of this game exists")
 	// ErrGameRoundChanged 表示对局在读出之后被另一个请求改过或结束了，这次操作没有生效。
 	ErrGameRoundChanged = errors.New("game round changed by another request")
+	// ErrGameRequestConflict 表示同一个 request_id 被换了参数的请求重复使用。
+	ErrGameRequestConflict = errors.New("game request id reused with different payload")
 )
 
 // GameSession 是一局游戏。种子与状态只有服务端知道，接口只返回玩家能看到的部分。
 // idx_game_session_best 让"最高成绩"与"进行中的对局"只读索引：下注游戏每玩一次记一局，同一用户的对局会很多。
 type GameSession struct {
 	Id     int    `json:"id"`
-	UserId int    `json:"user_id" gorm:"index:idx_game_session_user_game,priority:1;index:idx_game_session_best,priority:1"`
-	Game   string `json:"game" gorm:"type:varchar(32);index:idx_game_session_user_game,priority:2;index:idx_game_session_best,priority:2;index:idx_game_session_open,priority:2"`
+	UserId int    `json:"user_id" gorm:"index:idx_game_session_user_game,priority:1;index:idx_game_session_best,priority:1;uniqueIndex:idx_game_session_request,priority:1"`
+	Game   string `json:"game" gorm:"type:varchar(32);index:idx_game_session_user_game,priority:2;index:idx_game_session_best,priority:2;index:idx_game_session_open,priority:2;index:idx_game_session_analytics,priority:3;uniqueIndex:idx_game_session_request,priority:2"`
 	Seed   int64  `json:"-" gorm:"bigint"`
-	Status string `json:"status" gorm:"type:varchar(16);index:idx_game_session_best,priority:3;index:idx_game_session_open,priority:1"`
+	Status string `json:"status" gorm:"type:varchar(16);index:idx_game_session_best,priority:3;index:idx_game_session_open,priority:1;index:idx_game_session_analytics,priority:1"`
+	// RequestId 与 RequestHash 用于单局即开即结游戏的幂等重放；不传时保持 NULL，允许无限条无 request_id 对局。
+	RequestId   *string `json:"-" gorm:"type:varchar(64);uniqueIndex:idx_game_session_request,priority:3"`
+	RequestHash string  `json:"-" gorm:"type:varchar(64)"`
 	// Bet 是下注游戏这一局下注的游戏币(含中途加注)，免费游戏为 0。
 	Bet GameCoins `json:"bet" gorm:"type:bigint;not null;default:0"`
 	// Score 是成绩：技巧游戏是分数或赢下的难度，下注游戏是派彩(额度单位，与 Reward 相同)。
@@ -86,7 +92,7 @@ type GameSession struct {
 	// 计入 PlaySeconds，PlayedAt 记为这一步的时间。
 	PlaySeconds int   `json:"-" gorm:"not null;default:0"`
 	PlayedAt    int64 `json:"-" gorm:"bigint"`
-	CreatedAt   int64 `json:"created_at" gorm:"bigint;index;index:idx_game_session_open,priority:3"`
+	CreatedAt   int64 `json:"created_at" gorm:"bigint;index;index:idx_game_session_open,priority:3;index:idx_game_session_analytics,priority:2"`
 	FinishedAt  int64 `json:"finished_at" gorm:"bigint"`
 }
 
@@ -199,8 +205,9 @@ type GameRewardProgress struct {
 
 // GameSettlementResult 是免费游戏一局的结算结果：Session 的 Reward 是实际发放的数量，进度是结算之后的。
 type GameSettlementResult struct {
-	Session *GameSession
-	Balance GameCoins
+	Session  *GameSession
+	Balance  GameCoins
+	Replayed bool
 	GameRewardProgress
 }
 
@@ -209,28 +216,44 @@ type GameFreePlay struct {
 	// FreeLimit 是每人每天、每个 IP 每天的免费次数。
 	FreeLimit int
 	// Play 决定这一次的奖品与明细，在锁住计数、确认还有免费次数之后才调用。
-	Play func() (win GameCoins, detail string, err error)
-	Day  string
-	Ip   string
+	Play        func() (win GameCoins, detail string, err error)
+	PlayOutcome func() (GameWagerOutcome, error)
+	RequestId   string
+	RequestHash string
+	Day         string
+	Ip          string
+}
+
+// GameWagerOutcome 是下注结算的结果：Win 是总派彩(含退还本金)，Refund 是原路退回的本金(如和局退注、对冲退本)，
+// 退回的本金既不能把充入余额洗成可提现，也不计入有效流水解锁。
+type GameWagerOutcome struct {
+	Win    GameCoins
+	Refund GameCoins
+	Detail string
+	State  string
 }
 
 // GameWager 是当场决定结果的一次下注：由 Play 按游戏规则决定派彩(含退回的下注)与明细，SettleGameWager 扣注、派彩。
 // State 是存进对局的完整下注内容(例如轮盘的整张注单)，放不进 255 字节的明细时用它，可以为空。
 type GameWager struct {
-	Bet   GameCoins
-	Play  func() (win GameCoins, detail string, err error)
-	State string
-	Day   string
-	Ip    string
+	Bet         GameCoins
+	Play        func() (win GameCoins, detail string, err error)
+	PlayOutcome func() (GameWagerOutcome, error)
+	State       string
+	RequestId   string
+	RequestHash string
+	Day         string
+	Ip          string
 }
 
 // GameWagerResult 是一局下注游戏的结算结果。Session 的 Score 与 Reward 都是派彩；Net、Plays 是结算后账号今天在这个游戏的
 // 净输赢与局数。
 type GameWagerResult struct {
-	Session *GameSession
-	Balance GameCoins
-	Net     GameCoins
-	Plays   int
+	Session  *GameSession
+	Balance  GameCoins
+	Net      GameCoins
+	Plays    int
+	Replayed bool
 }
 
 // GameRound 是分几步完成的下注游戏开局时的下注与状态。
@@ -277,6 +300,25 @@ func GetUserGameSession(userId int, game string, id int) (*GameSession, error) {
 		return nil, ErrGameSessionNotFound
 	}
 	return &sessions[0], nil
+}
+
+func findGameSessionByRequestIdTx(tx *gorm.DB, userId int, game string, requestId string) (*GameSession, error) {
+	var sessions []GameSession
+	if err := tx.Where("user_id = ? AND game = ? AND request_id = ?", userId, game, requestId).Limit(1).Find(&sessions).Error; err != nil {
+		return nil, err
+	}
+	if len(sessions) == 0 {
+		return nil, nil
+	}
+	return &sessions[0], nil
+}
+
+// GetUserGameSessionByRequestId 按幂等请求编号查找用户在该游戏里已结算的一局，没有时返回 nil。
+func GetUserGameSessionByRequestId(userId int, game string, requestId string) (*GameSession, error) {
+	if requestId == "" {
+		return nil, nil
+	}
+	return findGameSessionByRequestIdTx(DB, userId, game, requestId)
 }
 
 // GetPlayingGameSession 返回用户在某个游戏里进行中的一局，没有时返回 nil。
@@ -332,24 +374,40 @@ func UpdateGameSessionState(session *GameSession, state string, detail string) e
 	return nil
 }
 
+// UpdateGameSessionStateNoTime 只保存进行中对局的新状态与版本号，不累计游戏时长(例如撤销、重置、重复猜测)。
+func UpdateGameSessionStateNoTime(session *GameSession, state string, detail string) error {
+	result := DB.Model(&GameSession{}).
+		Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version).
+		Updates(map[string]interface{}{
+			"state":   state,
+			"detail":  detail,
+			"version": session.Version + 1,
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return ErrGameRoundChanged
+	}
+	session.State, session.Detail, session.Version = state, detail, session.Version+1
+	return nil
+}
+
 // ChargeGameSessionState 保存人机对战一次操作(悔棋、提示)之后的局面，并在同一个事务里扣下这次操作的费用(免费时 charge 为 0)。
 // remark 是流水里的后缀，用来区分是哪种操作。session.Version 已不是库里的版本时返回 ErrGameRoundChanged，余额不够时返回
-// ErrGameCoinInsufficient，两种情况都不会改变任何东西。
+// ErrGameCoinInsufficient，两种情况都不会改变任何东西。悔棋与提示不计入免费领奖所需的游戏时长。
 func ChargeGameSessionState(session *GameSession, state string, charge GameCoins, remark string) (GameCoins, error) {
 	if charge < 0 || charge >= common.MaxQuota {
 		return 0, ErrGameCoinAmountInvalid
 	}
 	now := common.GetTimestamp()
-	played := session.PlayedSeconds(now)
 	var balance GameCoins
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		update := tx.Model(&GameSession{}).
 			Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version).
 			Updates(map[string]interface{}{
-				"state":        state,
-				"version":      session.Version + 1,
-				"play_seconds": played,
-				"played_at":    now,
+				"state":   state,
+				"version": session.Version + 1,
 			})
 		if update.Error != nil {
 			return update.Error
@@ -379,7 +437,6 @@ func ChargeGameSessionState(session *GameSession, state string, charge GameCoins
 		return 0, err
 	}
 	session.State, session.Version = state, session.Version+1
-	session.PlaySeconds, session.PlayedAt = played, now
 	return balance, nil
 }
 
@@ -508,9 +565,34 @@ func SettleGameFreePlay(userId int, game string, play GameFreePlay) (*GameSettle
 	result := &GameSettlementResult{Session: session}
 	counters := newGameFreeCounters(userId, play.Ip, game, play.Day)
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		// 先锁账户再锁计数：付费旋转先扣币、再记今天的输赢，同一用户同时的免费与付费旋转按同一顺序加锁，不会互相等待成环。
-		if _, err := lockGameCoinAccountTx(tx, userId); err != nil {
+		// 先锁账户再查幂等记录与计数：同一用户并发或重发同一 request_id 时串行等待，后进来的直接重放第一笔结果；
+		// 付费旋转也先锁账户再记今天输赢，免费与付费按同一顺序加锁，不会互相等待成环。
+		account, err := lockGameCoinAccountTx(tx, userId)
+		if err != nil {
 			return err
+		}
+		if play.RequestId != "" {
+			existing, err := findGameSessionByRequestIdTx(tx, userId, game, play.RequestId)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				if existing.RequestHash != play.RequestHash {
+					return ErrGameRequestConflict
+				}
+				progress, err := getGameRewardProgressTx(tx, userId, play.Ip, game, play.Day)
+				if err != nil {
+					return err
+				}
+				result.Session = existing
+				result.Balance = account.Balance
+				result.GameRewardProgress = progress
+				result.Replayed = true
+				return nil
+			}
+			reqId := play.RequestId
+			session.RequestId = &reqId
+			session.RequestHash = play.RequestHash
 		}
 		user, err := lockGameRewardCounter(tx, counters.userRow, counters.userKey, gameDayColumns)
 		if err != nil {
@@ -526,12 +608,21 @@ func SettleGameFreePlay(userId int, game string, play GameFreePlay) (*GameSettle
 		case ip.FreePlays >= play.FreeLimit:
 			return ErrGameIpFreePlayUsed
 		}
-		win, detail, err := play.Play()
+		var outcome GameWagerOutcome
+		if play.PlayOutcome != nil {
+			outcome, err = play.PlayOutcome()
+		} else {
+			outcome.Win, outcome.Detail, err = play.Play()
+		}
 		if err != nil {
 			return err
 		}
-		if win < 0 || win >= common.MaxQuota {
+		win, detail := outcome.Win, outcome.Detail
+		if win < 0 || win >= common.MaxQuota || outcome.Refund != 0 {
 			return ErrGameCoinAmountInvalid
+		}
+		if outcome.State != "" {
+			session.State = outcome.State
 		}
 		session.Score, session.Detail = int(win), detail
 		session.Reward = win
@@ -601,14 +692,52 @@ func SettleGameWager(userId int, game string, wager GameWager) (*GameWagerResult
 	}
 	result := &GameWagerResult{Session: session}
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		win, detail, err := wager.Play()
+		account, err := lockGameCoinAccountTx(tx, userId)
 		if err != nil {
 			return err
 		}
-		if win < 0 || win >= common.MaxQuota {
+		if wager.RequestId != "" {
+			existing, err := findGameSessionByRequestIdTx(tx, userId, game, wager.RequestId)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				if existing.RequestHash != wager.RequestHash {
+					return ErrGameRequestConflict
+				}
+				net, plays, err := getGameDayStatsTx(tx, userId, game, wager.Day)
+				if err != nil {
+					return err
+				}
+				result.Session = existing
+				result.Balance = account.Balance
+				result.Net = net
+				result.Plays = plays
+				result.Replayed = true
+				return nil
+			}
+			reqId := wager.RequestId
+			session.RequestId = &reqId
+			session.RequestHash = wager.RequestHash
+		}
+		var outcome GameWagerOutcome
+		if wager.PlayOutcome != nil {
+			outcome, err = wager.PlayOutcome()
+		} else {
+			outcome.Win, outcome.Detail, err = wager.Play()
+			outcome.State = wager.State
+		}
+		if err != nil {
+			return err
+		}
+		win, refund := outcome.Win, outcome.Refund
+		if win < 0 || win >= common.MaxQuota || refund < 0 || refund > win || refund > wager.Bet {
 			return ErrGameCoinAmountInvalid
 		}
-		session.Score, session.Reward, session.Detail = int(win), win, detail
+		if outcome.State != "" {
+			session.State = outcome.State
+		}
+		session.Score, session.Reward, session.Detail = int(win), win, outcome.Detail
 		net := win - wager.Bet
 		result.Balance, err = debitGameCoinsTx(tx, userId, wager.Bet, map[string]interface{}{
 			"total_wager_net": gorm.Expr("total_wager_net + ?", net),
@@ -618,14 +747,20 @@ func SettleGameWager(userId int, game string, wager GameWager) (*GameWagerResult
 			return err
 		}
 		if win > 0 {
-			if result.Balance, err = creditGameCoinsTx(tx, userId, win, map[string]interface{}{
-				"withdrawable_balance": gorm.Expr("withdrawable_balance + ?", win),
-			}); err != nil {
+			var creditFields map[string]interface{}
+			if withdrawableWin := win - refund; withdrawableWin > 0 {
+				creditFields = map[string]interface{}{
+					"withdrawable_balance": gorm.Expr("withdrawable_balance + ?", withdrawableWin),
+				}
+			}
+			if result.Balance, err = creditGameCoinsTx(tx, userId, win, creditFields); err != nil {
 				return err
 			}
 		}
-		if err = consumeGameCoinLockedWagerTx(tx, userId, wager.Bet); err != nil {
-			return err
+		if effectiveWager := wager.Bet - refund; effectiveWager > 0 {
+			if err = consumeGameCoinLockedWagerTx(tx, userId, effectiveWager); err != nil {
+				return err
+			}
 		}
 		if result.Balance == 0 {
 			if err = resetGameCoinLockedWagerIfEmptyTx(tx, userId); err != nil {
@@ -758,10 +893,11 @@ func RaiseGameRound(session *GameSession, extra GameCoins, state string, detail 
 }
 
 // GameRoundSettlement 是一局分几步完成的下注游戏的结算。Raise 是让这一局结束的最后一步追加的下注(例如 21 点加倍之后
-// 这一局直接结束)，和派彩在同一个事务里扣下；Win 是派彩(含退回的下注)。
+// 这一局直接结束)，和派彩在同一个事务里扣下；Win 是派彩(含退回的下注)，Refund 是平局退回的本金(不洗白也消减有效流水)。
 type GameRoundSettlement struct {
 	Raise  GameCoins
 	Win    GameCoins
+	Refund GameCoins
 	State  string
 	Detail string
 	Day    string
@@ -771,8 +907,9 @@ type GameRoundSettlement struct {
 // 才会成功，否则返回 ErrGameRoundChanged：同一局只结算一次。余额不够追加时返回 ErrGameCoinInsufficient，什么都不会改变。
 // 流水记下追加的下注与派彩，没有的不记。
 func SettleGameRound(session *GameSession, settlement GameRoundSettlement) (*GameWagerResult, error) {
-	win, raise := settlement.Win, settlement.Raise
-	if win < 0 || win >= common.MaxQuota || raise < 0 || raise >= common.MaxQuota || session.Bet+raise >= common.MaxQuota {
+	win, raise, refund := settlement.Win, settlement.Raise, settlement.Refund
+	if win < 0 || win >= common.MaxQuota || raise < 0 || raise >= common.MaxQuota || session.Bet+raise >= common.MaxQuota ||
+		refund < 0 || refund > win || refund > session.Bet+raise {
 		return nil, ErrGameCoinAmountInvalid
 	}
 	now := common.GetTimestamp()
@@ -825,10 +962,13 @@ func SettleGameRound(session *GameSession, settlement GameRoundSettlement) (*Gam
 		net := win - settled.Bet
 		var err error
 		if win > 0 {
-			result.Balance, err = creditGameCoinsTx(tx, session.UserId, win, map[string]interface{}{
-				"total_wager_net":      gorm.Expr("total_wager_net + ?", net),
-				"withdrawable_balance": gorm.Expr("withdrawable_balance + ?", win),
-			})
+			creditFields := map[string]interface{}{
+				"total_wager_net": gorm.Expr("total_wager_net + ?", net),
+			}
+			if withdrawableWin := win - refund; withdrawableWin > 0 {
+				creditFields["withdrawable_balance"] = gorm.Expr("withdrawable_balance + ?", withdrawableWin)
+			}
+			result.Balance, err = creditGameCoinsTx(tx, session.UserId, win, creditFields)
 		} else {
 			err = tx.Model(&GameCoinAccount{}).Where("user_id = ?", session.UserId).Updates(map[string]interface{}{
 				"total_wager_net": gorm.Expr("total_wager_net + ?", net),
@@ -841,8 +981,10 @@ func SettleGameRound(session *GameSession, settlement GameRoundSettlement) (*Gam
 		if err != nil {
 			return err
 		}
-		if err = consumeGameCoinLockedWagerTx(tx, session.UserId, settled.Bet); err != nil {
-			return err
+		if effectiveWager := settled.Bet - refund; effectiveWager > 0 {
+			if err = consumeGameCoinLockedWagerTx(tx, session.UserId, effectiveWager); err != nil {
+				return err
+			}
 		}
 		if result.Balance == 0 {
 			if err = resetGameCoinLockedWagerIfEmptyTx(tx, session.UserId); err != nil {
@@ -979,10 +1121,24 @@ func (n *gameFreeCounts) settle(reward GameCoins, played int, settlement GameSet
 	}
 	granted = pending
 	// 已经发了的加上待发的，要今天在这个游戏里累计玩够这么多币乘以 SecondsPerCoin 秒才全部发出；不够时按整币一个一个发，
-	// 不足一个币的零头(奖励档位可以有小数)等时长补够它那一份再发。
-	if granted > 0 && settlement.SecondsPerCoin > 0 && played*unit < int(n.user.Coins+pending)*settlement.SecondsPerCoin {
-		byTime := GameCoins(played/settlement.SecondsPerCoin*unit) - n.user.Coins
-		granted, limitedBy = min(max(byTime, 0), pending), GameRewardLimitedByTime
+	// 不足一个币的零头(奖励档位可以有小数)等时长补够它那一份再发。用大整数避免在边界上溢出。
+	if granted > 0 && settlement.SecondsPerCoin > 0 {
+		playedUnits := new(big.Int).Mul(big.NewInt(int64(played)), big.NewInt(int64(unit)))
+		totalTarget := new(big.Int).Add(big.NewInt(int64(n.user.Coins)), big.NewInt(int64(pending)))
+		needUnits := new(big.Int).Mul(totalTarget, big.NewInt(int64(settlement.SecondsPerCoin)))
+		if playedUnits.Cmp(needUnits) < 0 {
+			earnedByTime := new(big.Int).Mul(big.NewInt(int64(played/settlement.SecondsPerCoin)), big.NewInt(int64(unit)))
+			byTime := GameCoins(0)
+			if earnedByTime.Cmp(big.NewInt(int64(n.user.Coins))) > 0 {
+				diff := new(big.Int).Sub(earnedByTime, big.NewInt(int64(n.user.Coins)))
+				if diff.Cmp(big.NewInt(int64(pending))) > 0 {
+					byTime = pending
+				} else {
+					byTime = GameCoins(diff.Int64())
+				}
+			}
+			granted, limitedBy = min(max(byTime, 0), pending), GameRewardLimitedByTime
+		}
 	}
 	return claimed, granted, pending - granted, limitedBy
 }
@@ -1078,6 +1234,10 @@ func recordGameDayResult(tx *gorm.DB, userId int, game string, day string, net G
 
 // GetGameRewardProgress 返回账号某天在一个免费游戏里的进度，ip 是账号当前的 IP。
 func GetGameRewardProgress(userId int, ip string, game string, day string) (GameRewardProgress, error) {
+	return getGameRewardProgressTx(DB, userId, ip, game, day)
+}
+
+func getGameRewardProgressTx(tx *gorm.DB, userId int, ip string, game string, day string) (GameRewardProgress, error) {
 	var user, byIp, userFree, ipFree GameDayCount
 	reads := []struct {
 		table   interface{}
@@ -1091,7 +1251,7 @@ func GetGameRewardProgress(userId int, ip string, game string, day string) (Game
 		{&GameRewardIpDay{}, map[string]interface{}{"ip": ip, "game": GameFreeCounter, "day": day}, gameDayColumns, &ipFree},
 	}
 	for _, read := range reads {
-		if err := DB.Model(read.table).Where(read.key).Select(read.columns).Scan(read.into).Error; err != nil {
+		if err := tx.Model(read.table).Where(read.key).Select(read.columns).Scan(read.into).Error; err != nil {
 			return GameRewardProgress{}, err
 		}
 	}
@@ -1135,8 +1295,12 @@ func GetIpGameDayCounts(ip string, day string) (map[string]GameDayCount, error) 
 
 // GetGameDayStats 返回账号某天在一个游戏的净输赢(免费游戏是获得的游戏币)与局数。
 func GetGameDayStats(userId int, game string, day string) (coins GameCoins, plays int, err error) {
+	return getGameDayStatsTx(DB, userId, game, day)
+}
+
+func getGameDayStatsTx(tx *gorm.DB, userId int, game string, day string) (coins GameCoins, plays int, err error) {
 	var count GameDayCount
-	err = DB.Model(&GameRewardDay{}).Where("user_id = ? AND game = ? AND day = ?", userId, game, day).
+	err = tx.Model(&GameRewardDay{}).Where("user_id = ? AND game = ? AND day = ?", userId, game, day).
 		Select(gameDayColumns).Scan(&count).Error
 	return count.Coins, count.Plays, err
 }

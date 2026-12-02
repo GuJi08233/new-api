@@ -1,10 +1,14 @@
 package controller
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -33,6 +37,47 @@ func gameMinBet() model.GameCoins {
 		return 1
 	}
 	return max(coins, 1)
+}
+
+// safeWagerMul 计算 amount * mult，防止 int64 溢出并在超出 common.MaxQuota 时返回 ErrGameCoinAmountInvalid。
+func safeWagerMul(amount model.GameCoins, mult int) (model.GameCoins, error) {
+	if amount < 0 || mult < 0 {
+		return 0, model.ErrGameCoinAmountInvalid
+	}
+	if amount == 0 || mult == 0 {
+		return 0, nil
+	}
+	var prod big.Int
+	prod.Mul(big.NewInt(int64(amount)), big.NewInt(int64(mult)))
+	if !prod.IsInt64() || prod.Int64() >= common.MaxQuota {
+		return 0, model.ErrGameCoinAmountInvalid
+	}
+	return model.GameCoins(prod.Int64()), nil
+}
+
+// safeWagerMulDiv100 计算 floor(amount * mult / 100)，防止中间乘积 int64 溢出。
+func safeWagerMulDiv100(amount model.GameCoins, mult int) (model.GameCoins, error) {
+	if amount < 0 || mult < 0 {
+		return 0, model.ErrGameCoinAmountInvalid
+	}
+	if amount == 0 || mult == 0 {
+		return 0, nil
+	}
+	var prod big.Int
+	prod.Mul(big.NewInt(int64(amount)), big.NewInt(int64(mult)))
+	prod.Div(&prod, big.NewInt(100))
+	if !prod.IsInt64() || prod.Int64() >= common.MaxQuota {
+		return 0, model.ErrGameCoinAmountInvalid
+	}
+	return model.GameCoins(prod.Int64()), nil
+}
+
+// safeWagerAdd 累加派彩，防止越过 common.MaxQuota 或 int64 回绕。
+func safeWagerAdd(a, b model.GameCoins) (model.GameCoins, error) {
+	if a < 0 || b < 0 || a >= common.MaxQuota || b >= common.MaxQuota || b > common.MaxQuota-1-a {
+		return 0, model.ErrGameCoinAmountInvalid
+	}
+	return a + b, nil
 }
 
 // wagerInfo 返回下注游戏页的通用信息：单次下注上下限、今天的输赢与局数、单局最高派彩。
@@ -93,10 +138,14 @@ func respondGameError(c *gin.Context, game string, err error) {
 	switch {
 	case errors.Is(err, model.ErrGameCoinInsufficient):
 		common.ApiErrorI18n(c, i18n.MsgGameCoinInsufficient)
+	case errors.Is(err, model.ErrGameCoinAmountInvalid):
+		common.ApiErrorI18n(c, i18n.MsgGameCoinAmountInvalid)
 	case errors.Is(err, model.ErrGameRoundOpen):
 		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
 	case errors.Is(err, model.ErrGameRoundChanged):
 		common.ApiErrorI18n(c, i18n.MsgGameRoundChanged)
+	case errors.Is(err, model.ErrGameRequestConflict):
+		common.ApiErrorI18n(c, i18n.MsgGameRequestReused)
 	case errors.Is(err, model.ErrGameFreePlayUsed):
 		common.ApiErrorI18n(c, i18n.MsgGameFreePlayUsed)
 	case errors.Is(err, model.ErrGameIpFreePlayUsed):
@@ -105,6 +154,36 @@ func respondGameError(c *gin.Context, game string, err error) {
 		common.SysError(fmt.Sprintf("failed to settle %s for user %d: %v", game, c.GetInt("id"), err))
 		common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 	}
+}
+
+const maxGameRequestIdLen = 64
+
+// normalizeGameRequestId 校验并清理可选的幂等请求编号：空字符串允许(不启用幂等)，非空限制长度和字符集。
+func normalizeGameRequestId(raw string) (string, bool) {
+	id := strings.TrimSpace(raw)
+	if id == "" {
+		return "", true
+	}
+	if len(id) > maxGameRequestIdLen {
+		return "", false
+	}
+	for i := 0; i < len(id); i++ {
+		ch := id[i]
+		if !((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == '-' || ch == '_' || ch == '.' || ch == ':') {
+			return "", false
+		}
+	}
+	return id, true
+}
+
+// gameRequestHash 对规范化后的请求参数做 SHA-256 摘要，用来识别同一 request_id 被改了参数重用。
+func gameRequestHash(payload any) (string, error) {
+	raw, err := common.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // auditGameWin 在一局下注净赢达到 gameAuditMinNet 时记一条带来源 IP 的审计日志，风控的多账号视图能看到同一 IP 下哪些账号
@@ -128,6 +207,7 @@ func wagerResultView(result *model.GameWagerResult) gin.H {
 		"balance":     result.Balance,
 		"net_today":   result.Net,
 		"plays_today": result.Plays,
+		"replayed":    result.Replayed,
 	}
 }
 

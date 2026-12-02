@@ -44,7 +44,8 @@ type baccaratBetRequest struct {
 }
 
 type baccaratDealRequest struct {
-	Bets []baccaratBetRequest `json:"bets"`
+	Bets      []baccaratBetRequest `json:"bets"`
+	RequestId string               `json:"request_id"`
 }
 
 // baccaratBetView 是一注的结算：押的位置、金额与派彩(含本金，没中为 0，和局时押闲、押庄退回本金)。
@@ -61,6 +62,11 @@ type baccaratDetail struct {
 	Winner string `json:"winner"`
 }
 
+type baccaratOutcomeState struct {
+	Round baccarat.Result   `json:"round"`
+	Bets  []baccaratBetView `json:"bets"`
+}
+
 // DealBaccarat 发一局百家乐：一次可以押好几处，各处金额之和是这一局的下注，同一处只能押一次。服务端发牌并按每一处的赔率
 // 结算，扣注与派彩在同一个事务里完成，浏览器只负责按顺序翻开发出的牌。
 func DealBaccarat(c *gin.Context) {
@@ -70,6 +76,11 @@ func DealBaccarat(c *gin.Context) {
 	}
 	var req baccaratDealRequest
 	if err := decodeGameRequest(c, &req); err != nil || len(req.Bets) < 1 || len(req.Bets) > len(baccarat.Spots) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -90,22 +101,61 @@ func DealBaccarat(c *gin.Context) {
 	if !validWagerBet(c, stake, rule.MaxBet) {
 		return
 	}
-	var round baccarat.Result
-	views := make([]baccaratBetView, len(req.Bets))
+	requestHash, err := gameRequestHash(req.Bets)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var outcome baccaratOutcomeState
 	result, err := model.SettleGameWager(c.GetInt("id"), gameBaccarat, model.GameWager{
-		Bet: stake,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if round, err = playBaccarat(); err != nil {
-				return 0, "", err
+		Bet:         stake,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			round, err := playBaccarat()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
+			views := make([]baccaratBetView, len(req.Bets))
 			win := model.GameCoins(0)
+			var playerBet, bankerBet, playerWin, bankerWin model.GameCoins
 			for i, bet := range req.Bets {
-				views[i] = baccaratBetView{Spot: bet.Spot, Amount: bet.Amount, Win: model.GameCoins(round.Win(bet.Spot, int(bet.Amount)))}
-				win += views[i].Win
+				rawWin := round.Win(bet.Spot, int(bet.Amount))
+				if rawWin < 0 || rawWin >= common.MaxQuota {
+					return model.GameWagerOutcome{}, model.ErrGameCoinAmountInvalid
+				}
+				spotWin := model.GameCoins(rawWin)
+				if win, err = safeWagerAdd(win, spotWin); err != nil {
+					return model.GameWagerOutcome{}, err
+				}
+				switch bet.Spot {
+				case baccarat.Player:
+					playerBet = bet.Amount
+					playerWin = spotWin
+				case baccarat.Banker:
+					bankerBet = bet.Amount
+					bankerWin = spotWin
+				}
+				views[i] = baccaratBetView{Spot: bet.Spot, Amount: bet.Amount, Win: spotWin}
+			}
+			// 和局退回的闲/庄本金，以及同一局同时押闲+庄的对冲返还部分，均不计入可提现产出也不冲抵流水锁。
+			refund := model.GameCoins(0)
+			if round.Winner == baccarat.Tie {
+				refund = playerBet + bankerBet
+			} else if hedged := min(playerBet, bankerBet); hedged > 0 {
+				refund = min(playerWin+bankerWin, 2*hedged)
+			}
+			refund = min(refund, min(win, stake))
+			outcome = baccaratOutcomeState{Round: round, Bets: views}
+			state, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
 			detail, err := common.Marshal(baccaratDetail{Player: round.Player.Total, Banker: round.Banker.Total, Winner: round.Winner})
-			return win, string(detail), err
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			return model.GameWagerOutcome{Win: win, Refund: refund, Detail: string(detail), State: string(state)}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -114,9 +164,16 @@ func DealBaccarat(c *gin.Context) {
 		respondGameError(c, gameBaccarat, err)
 		return
 	}
-	auditGameWin(c, gameBaccarat, "百家乐", result.Session)
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gameBaccarat, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gameBaccarat, "百家乐", result.Session)
+	}
 	view := wagerResultView(result)
-	view["round"] = round
-	view["bets"] = views
+	view["round"] = outcome.Round
+	view["bets"] = outcome.Bets
 	common.ApiSuccess(c, view)
 }

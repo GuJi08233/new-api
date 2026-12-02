@@ -50,8 +50,9 @@ func init() {
 }
 
 type kenoPlayRequest struct {
-	Bet   model.GameCoins `json:"bet"`
-	Picks []int           `json:"picks"`
+	Bet       model.GameCoins `json:"bet"`
+	Picks     []int           `json:"picks"`
+	RequestId string          `json:"request_id"`
 }
 
 // kenoDetail 是基诺一局的明细，存在对局的 Detail 里供事后核查。
@@ -59,6 +60,12 @@ type kenoDetail struct {
 	Picks []int `json:"picks"`
 	Drawn []int `json:"drawn"`
 	Hits  int   `json:"hits"`
+}
+
+type kenoOutcomeState struct {
+	Drawn      []int `json:"drawn"`
+	Hits       int   `json:"hits"`
+	Multiplier int   `json:"multiplier"`
 }
 
 // PlayKeno 开一局基诺：玩家选好号码与下注，服务端开出 keno.Draws 个号码，按选中的个数查赔付表，派彩 = 下注 × 倍数。
@@ -73,22 +80,48 @@ func PlayKeno(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
 		return
 	}
-	var drawn []int
-	var hits, multiplier int
+	requestHash, err := gameRequestHash(struct {
+		Bet   model.GameCoins `json:"bet"`
+		Picks []int           `json:"picks"`
+	}{Bet: req.Bet, Picks: req.Picks})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	var outcome kenoOutcomeState
 	result, err := model.SettleGameWager(c.GetInt("id"), gameKeno, model.GameWager{
-		Bet: req.Bet,
-		Play: func() (model.GameCoins, string, error) {
-			var err error
-			if drawn, err = drawKeno(); err != nil {
-				return 0, "", err
+		Bet:         req.Bet,
+		RequestId:   requestId,
+		RequestHash: requestHash,
+		PlayOutcome: func() (model.GameWagerOutcome, error) {
+			drawn, err := drawKeno()
+			if err != nil {
+				return model.GameWagerOutcome{}, err
 			}
-			hits = keno.Hits(req.Picks, drawn)
-			multiplier = keno.Multiplier(len(req.Picks), hits)
+			hits := keno.Hits(req.Picks, drawn)
+			multiplier := keno.Multiplier(len(req.Picks), hits)
+			win, err := safeWagerMulDiv100(req.Bet, multiplier)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			outcome = kenoOutcomeState{Drawn: drawn, Hits: hits, Multiplier: multiplier}
+			state, err := common.Marshal(outcome)
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
 			detail, err := common.Marshal(kenoDetail{Picks: req.Picks, Drawn: drawn, Hits: hits})
-			return req.Bet * model.GameCoins(multiplier) / 100, string(detail), err
+			if err != nil {
+				return model.GameWagerOutcome{}, err
+			}
+			return model.GameWagerOutcome{Win: win, Detail: string(detail), State: string(state)}, nil
 		},
 		Day: gameCenterDay(),
 		Ip:  gameRewardIpKey(c.ClientIP()),
@@ -97,10 +130,17 @@ func PlayKeno(c *gin.Context) {
 		respondGameError(c, gameKeno, err)
 		return
 	}
-	auditGameWin(c, gameKeno, "基诺", result.Session)
+	if result.Replayed {
+		if err := common.UnmarshalJsonStr(result.Session.State, &outcome); err != nil {
+			respondGameError(c, gameKeno, err)
+			return
+		}
+	} else {
+		auditGameWin(c, gameKeno, "基诺", result.Session)
+	}
 	view := wagerResultView(result)
-	view["drawn"] = drawn
-	view["hits"] = hits
-	view["multiplier"] = multiplier
+	view["drawn"] = outcome.Drawn
+	view["hits"] = outcome.Hits
+	view["multiplier"] = outcome.Multiplier
 	common.ApiSuccess(c, view)
 }

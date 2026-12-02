@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
@@ -118,6 +119,11 @@ func (landlordEngine) Scores(data []byte) ([]int, error) {
 
 // AiMove 替 seat 选一步。AI 只拿到这个座位能看到的信息，托管与人机对战都不会偷看别人的牌。
 func (landlordEngine) AiMove(data []byte, seat int, level int) (json.RawMessage, error) {
+	return (landlordEngine{}).AiMoveContext(context.Background(), data, seat, level)
+}
+
+// AiMoveContext 在请求取消或超时后及时中止算牌。
+func (landlordEngine) AiMoveContext(ctx context.Context, data []byte, seat int, level int) (json.RawMessage, error) {
 	game, err := loadLandlord(data)
 	if err != nil {
 		return nil, err
@@ -129,7 +135,7 @@ func (landlordEngine) AiMove(data []byte, seat int, level int) (json.RawMessage,
 	if err != nil {
 		return nil, err
 	}
-	move, err := landlord.BestMove(game.Knowledge(seat), level, rng)
+	move, err := landlord.BestMoveContext(ctx, game.Knowledge(seat), level, rng)
 	if err != nil {
 		return nil, err
 	}

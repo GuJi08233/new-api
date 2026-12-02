@@ -32,8 +32,14 @@ import {
 } from '@douyinfe/semi-illustrations';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { API, getLogo, showError } from '../../../helpers';
-import { signed } from '../common/api';
+import { API, getLogo } from '../../../helpers';
+import {
+  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
+  signed,
+  withTurnstile,
+} from '../common/api';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
 import { SoundToggle, celebrate } from '../common/effects';
@@ -161,6 +167,7 @@ const Wheel = () => {
   const dayEndsRef = useRef(0);
   // 转盘停下时的角度，下一次旋转从这里开始。
   const angleRef = useRef(null);
+  const pendingRequestRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState('');
   const [rule, setRule] = useState(null);
@@ -342,32 +349,21 @@ const Wheel = () => {
     // 转动过程就是开奖过程，系统要求减少动态效果时也照常播放，停在服务端选出的结果上。
     animateSpin(motion, discRef.current, () => settleSpin(motion));
 
-    let response;
-    try {
-      const res = await API.post(
-        needTurnstile
-          ? `/api/game/wheel/spin?turnstile=${encodeURIComponent(token)}`
-          : '/api/game/wheel/spin',
-        { free, day: rule.day },
-        { skipErrorHandler: true },
-      );
-      response = res.data.success
-        ? { result: res.data.data }
-        : { error: res.data.message };
-    } catch (error) {
-      const status = error?.response?.status;
-      let message = t('网络异常，本次结果以游戏币明细为准');
-      if (status === 401) {
-        // 登录已过期：交给全局处理，跳转到登录页。
-        showError(error);
-      } else if (status === 429) {
-        message = t('转得太快了，请稍后再试');
-      } else if (status < 500 && error.response.data?.message) {
-        // 服务端给出了拒绝原因，例如 IP 已被风控封禁。
-        message = error.response.data.message;
-      }
-      response = { error: message };
-    }
+    const spinBody = { free, day: rule.day };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(spinBody),
+    );
+    const url = needTurnstile
+      ? withTurnstile('/api/game/wheel/spin', token)
+      : '/api/game/wheel/spin';
+    const res = await gamePostOnce(
+      url,
+      { ...spinBody, request_id: requestId },
+      t,
+    );
+    settleRequestReceipt(pendingRequestRef, res);
+    const response = res.data ? { result: res.data } : { error: res.error };
     if (motionRef.current !== motion) return;
     motion.response = response;
     // 没有结果时转回原来的角度，不会停在看起来中了奖的格子上。

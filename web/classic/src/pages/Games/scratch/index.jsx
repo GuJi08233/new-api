@@ -22,7 +22,12 @@ import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { gamePost, percent } from '../common/api';
+import {
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   WagerStats,
@@ -51,6 +56,7 @@ const Scratch = () => {
   // 已经公布过结果的票，每张只公布一次。
   const settledRef = useRef(0);
   const aliveRef = useRef(true);
+  const pendingRequestRef = useRef(null);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -108,13 +114,19 @@ const Scratch = () => {
 
   const buy = async () => {
     if (!canBuy) return;
+    const betBody = { price: shownPrice };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
     setBuying(true);
     setError('');
-    const response = await gamePost(
+    const response = await gamePostOnce(
       '/api/game/scratch/buy',
-      { price: shownPrice },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (!aliveRef.current) return;
     setBuying(false);
     if (response.error) {

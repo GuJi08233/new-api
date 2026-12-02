@@ -117,3 +117,21 @@ func TestAiPlaysLegalMovesAndTakesFreeBoxes(t *testing.T) {
 	_, err = BestMove(New(), 4, rand.New(rand.NewPCG(1, 1)))
 	assert.ErrorIs(t, err, ErrInvalidLevel)
 }
+
+func TestBestMoveContextCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := BestMoveContext(ctx, New(), 3, rand.New(rand.NewPCG(1, 1)))
+	assert.ErrorIs(t, err, context.Canceled)
+
+	// 验证在搜索中途因 ctx 取消而中断时不会错误写脏 memo。
+	s := &searcher{ctx: ctx, memo: map[uint64]int8{}}
+	var drawn uint64
+	for e := 0; e < Edges-5; e++ {
+		drawn |= 1 << e
+	}
+	s.nodes = 0xfff // 触发下一次 value() 时立刻检查 ctx
+	_ = s.value(drawn)
+	assert.ErrorIs(t, s.err, context.Canceled)
+	assert.Empty(t, s.memo, "canceled search must not persist partial node values into memo")
+}

@@ -24,6 +24,8 @@ import GameAdminSettings from './GameAdminSettings';
 import GameAdminRules from './GameAdminRules';
 import GameAdminWithdrawals from './GameAdminWithdrawals';
 import GameAdminAccounts from './GameAdminAccounts';
+import GameAdminAnalytics from './GameAdminAnalytics';
+import GameAdminDiagnostics from './GameAdminDiagnostics';
 
 const GameAdmin = () => {
   const { t } = useTranslation();
@@ -49,6 +51,16 @@ const GameAdmin = () => {
         <TabPane tab={t('游戏币账户')} itemKey='accounts'>
           <div className='mt-4'>
             <GameAdminAccounts />
+          </div>
+        </TabPane>
+        <TabPane tab={t('运营分析')} itemKey='analytics'>
+          <div className='mt-4'>
+            <GameAdminAnalytics />
+          </div>
+        </TabPane>
+        <TabPane tab={t('风控诊断')} itemKey='diagnostics'>
+          <div className='mt-4'>
+            <GameAdminDiagnostics />
           </div>
         </TabPane>
       </Tabs>

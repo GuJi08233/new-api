@@ -12,11 +12,11 @@ import (
 // GameSave 是玩家在长期游戏里的局外存档(例如深渊远征的魂晶、职业、天赋与战绩)，内容由各游戏自己定义。
 // 存档不随游戏记录清理：它是玩家长期积累的进度。
 type GameSave struct {
-	UserId    int    `json:"user_id" gorm:"primaryKey;autoIncrement:false"`
-	Game      string `json:"game" gorm:"type:varchar(32);primaryKey"`
+	UserId    int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index:idx_game_save_game_user,priority:2"`
+	Game      string `json:"game" gorm:"type:varchar(32);primaryKey;index:idx_game_save_game_user,priority:1;index:idx_game_save_game_updated,priority:1"`
 	Data      string `json:"-" gorm:"type:text"`
 	Version   int    `json:"version" gorm:"not null;default:0"`
-	UpdatedAt int64  `json:"updated_at" gorm:"bigint"`
+	UpdatedAt int64  `json:"updated_at" gorm:"bigint;index:idx_game_save_game_updated,priority:2"`
 }
 
 // GameSaveUpdate 在结算一局时一起改写存档：Update 拿到当前存档内容(没有存档时为空字符串)，返回新的内容。

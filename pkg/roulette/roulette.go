@@ -9,6 +9,7 @@ package roulette
 
 import (
 	"crypto/rand"
+	"math"
 	"math/big"
 	"slices"
 )
@@ -105,10 +106,19 @@ func (b Bet) Covers(number int) bool {
 
 // Win 返回开出 number 时这一注的派彩(含本金)，没中为 0。
 func (b Bet) Win(number int) int {
-	if !b.Covers(number) {
+	if b.Amount <= 0 || !b.Covers(number) {
 		return 0
 	}
-	return b.Amount * (Payouts[b.Type] + 1)
+	var res big.Int
+	res.Mul(big.NewInt(int64(b.Amount)), big.NewInt(int64(Payouts[b.Type]+1)))
+	if !res.IsInt64() {
+		return math.MaxInt
+	}
+	v := res.Int64()
+	if v > int64(math.MaxInt) {
+		return math.MaxInt
+	}
+	return int(v)
 }
 
 // Color 返回号码的颜色：0 是 Green，红色号码是 Red，其余是 Black。

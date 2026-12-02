@@ -1,9 +1,11 @@
 package controller
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/mancala"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
@@ -61,4 +63,39 @@ func TestMancalaAiGameSettles(t *testing.T) {
 	} else {
 		assert.Equal(t, 0.0, result["reward"])
 	}
+}
+
+func TestMancalaStakedRoomAiHintUndoAndCancel(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Mancala = operation_setting.PvpRule{Enabled: true, MaxStake: 100, RakePercent: 10, MoveSeconds: 30, Ai: boardAiRule()}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameMancala, "stake": 20})
+	roomId := jsonInt(t, created["id"])
+	joined := guest.ok(http.MethodPost, gameRoomPath(roomId, "join"), nil)
+	firstSeat := jsonInt(t, joined["to_move"])
+	players := [2]*gamePlayer{host, guest}
+	first := players[firstSeat]
+	second := players[1-firstSeat]
+
+	// 走坑 0(无论先手谁，对 0..5 均有效)，随后同意悔棋再认输结算。
+	first.ok(http.MethodPost, gameRoomPath(roomId, "move"), map[string]any{"version": joined["version"], "move": map[string]any{"pit": 0}})
+	first.ok(http.MethodPost, gameRoomPath(roomId, "undo"), nil)
+	undone := second.ok(http.MethodPost, gameRoomPath(roomId, "undo/answer"), map[string]any{"accept": true})
+	assert.EqualValues(t, 0, undone["state"].(map[string]any)["moves"])
+	resigned := second.ok(http.MethodPost, gameRoomPath(roomId, "resign"), nil)
+	assert.Equal(t, model.GameRoomStatusFinished, resigned["status"])
+	assert.Equal(t, 4.0, resigned["rake"])
+	assert.Equal(t, 116.0, first.balance())
+	assert.Equal(t, 80.0, second.balance())
+
+	fixBoardAiRandom(t, 1)
+	solo := env.player(0, "198.51.100.55")
+	sess := solo.ok(http.MethodPost, "/api/game/mancala/ai/start", map[string]any{"level": 1})["session"].(map[string]any)
+	hinted := solo.ok(http.MethodPost, "/api/game/mancala/ai/hint", map[string]any{"session_id": sess["session_id"], "version": sess["version"]})
+	assert.NotNil(t, hinted["hint"])
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := (mancalaEngine{}).AiMoveContext(ctx, []byte("{}"), 0, 3)
+	assert.ErrorIs(t, err, context.Canceled)
 }

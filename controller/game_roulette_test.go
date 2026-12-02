@@ -132,3 +132,27 @@ func TestSpinRouletteRejectsInvalidBets(t *testing.T) {
 	require.NoError(t, env.db.Model(&model.GameSession{}).Where("user_id = ?", player.user.Id).Count(&sessions).Error)
 	assert.Zero(t, sessions)
 }
+
+func TestSpinRouletteRejectsSelfHedgedSlips(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Roulette = operation_setting.WagerRule{Enabled: true, MaxBet: 100}
+	}))
+	player := env.player(50, gameTestIpA)
+	spinRouletteAt(t, 7)
+
+	all37 := make([]map[string]any, 0, roulette.Pockets)
+	for n := 0; n < roulette.Pockets; n++ {
+		all37 = append(all37, map[string]any{"type": roulette.Straight, "value": n, "amount": 0.1})
+	}
+	for _, bets := range [][]map[string]any{
+		{{"type": roulette.Red, "amount": 1}, {"type": roulette.Black, "amount": 1}},
+		{{"type": roulette.Odd, "amount": 1}, {"type": roulette.Even, "amount": 1}},
+		{{"type": roulette.Low, "amount": 1}, {"type": roulette.High, "amount": 1}},
+		{{"type": roulette.Dozen, "value": 1, "amount": 1}, {"type": roulette.Dozen, "value": 2, "amount": 1}, {"type": roulette.Dozen, "value": 3, "amount": 1}},
+		{{"type": roulette.Column, "value": 1, "amount": 1}, {"type": roulette.Column, "value": 2, "amount": 1}, {"type": roulette.Column, "value": 3, "amount": 1}},
+		all37,
+	} {
+		player.fails(http.MethodPost, "/api/game/roulette/spin", map[string]any{"bets": bets})
+	}
+	assert.Equal(t, 50.0, player.balance())
+}

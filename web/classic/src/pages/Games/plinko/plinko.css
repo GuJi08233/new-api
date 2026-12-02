@@ -311,3 +311,13 @@ For commercial licensing, please contact support@quantumnous.com
     grid-template-columns: minmax(0, 540px);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .plinko-ball,
+  .plinko-slot,
+  .plinko-pulse,
+  .plinko-trail {
+    transition: none;
+    animation: none;
+  }
+}

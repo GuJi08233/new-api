@@ -105,7 +105,21 @@ func Settle(point int, auto int, elapsedMs int64, cashout bool) (over bool, mult
 }
 
 // Payout 返回下注 bet 在倍数 multiplier(百分之一倍，不超过 MaxPoint)兑现的派彩 floor(bet × multiplier / 100)，
-// 最多 bet × 1000；爆炸(multiplier 为 0)时为 0。
+// 最多 bet × 1000；爆炸(multiplier 为 0)时为 0。使用大整数避免中间乘积在 int64 上溢出。
 func Payout(bet int, multiplier int) int {
-	return bet * min(multiplier, MaxPoint) / 100
+	m := min(multiplier, MaxPoint)
+	if bet <= 0 || m <= 0 {
+		return 0
+	}
+	var res big.Int
+	res.Mul(big.NewInt(int64(bet)), big.NewInt(int64(m)))
+	res.Div(&res, big.NewInt(100))
+	if !res.IsInt64() {
+		return math.MaxInt
+	}
+	v := res.Int64()
+	if v > int64(math.MaxInt) {
+		return math.MaxInt
+	}
+	return int(v)
 }

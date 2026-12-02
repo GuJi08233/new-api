@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -25,9 +26,10 @@ import (
 // logicPuzzleState 只保存难度与合法操作，局面从会话种子重建；撤销和重置不相信客户端传来的盘面。Inputs 是格子、走法这类
 // 数字操作(熄灯、汉诺塔、数织、倒水排序、一笔画、宝石消除、色块漫染、接水管)，Answers 是文字操作(24 点的算式与跳过、猜数字的每一次猜测)。
 type logicPuzzleState struct {
-	Difficulty int      `json:"difficulty"`
-	Inputs     []int    `json:"inputs"`
-	Answers    []string `json:"answers,omitempty"`
+	Difficulty   int      `json:"difficulty"`
+	Inputs       []int    `json:"inputs"`
+	Answers      []string `json:"answers,omitempty"`
+	TotalActions int      `json:"total_actions,omitempty"`
 }
 
 // logicPuzzle 是一款按步保存的解谜游戏：写进审计与流水的名字、能不能撤销重置、每一步最多算几秒有效游玩时长。
@@ -77,7 +79,7 @@ func init() {
 				return info, err
 			},
 			Routes: func(group *gin.RouterGroup) {
-				group.GET("/state", func(c *gin.Context) { getLogicPuzzle(c, key) })
+				group.GET("/state", middleware.GamePollRateLimit("logic-state"), func(c *gin.Context) { getLogicPuzzle(c, key) })
 				group.POST("/start", middleware.GamePlayRateLimit(key+"-start"), func(c *gin.Context) { startLogicPuzzle(c, key) })
 				group.POST("/action", middleware.GameActionRateLimit(key+"-action"), func(c *gin.Context) { actLogicPuzzle(c, key) })
 			},
@@ -193,6 +195,9 @@ func logicPuzzleView(key string, session *model.GameSession, state logicPuzzleSt
 		}
 		// 每一步编码为 格子×2+方向(0 顺时针、1 逆时针)。
 		for _, move := range state.Inputs {
+			if game.Solved() {
+				return nil, pipes.ErrMove
+			}
 			if err := game.Rotate(move/2, move%2 == 0); err != nil {
 				return nil, err
 			}
@@ -297,11 +302,15 @@ func getLogicPuzzle(c *gin.Context, key string) {
 	} else {
 		session, err = model.GetPlayingGameSession(c.GetInt("id"), key)
 	}
+	if errors.Is(err, model.ErrGameSessionNotFound) {
+		common.ApiErrorI18n(c, i18n.MsgGameSessionNotFound)
+		return
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	if session == nil || common.GetTimestamp()-session.CreatedAt > skillSessionTTL {
+	if session == nil || (session.Status != model.GameSessionStatusFinished && common.GetTimestamp()-session.CreatedAt > skillSessionTTL) {
 		common.ApiSuccess(c, gin.H{"session": nil})
 		return
 	}
@@ -365,6 +374,7 @@ func actLogicPuzzle(c *gin.Context, key string) {
 		return
 	}
 	puzzle := logicPuzzles[key]
+	duplicateGuess := false
 	switch req.Action {
 	case "move":
 		switch key {
@@ -400,7 +410,7 @@ func actLogicPuzzle(c *gin.Context, key string) {
 			}
 			state.Inputs = append(state.Inputs, *req.Cell*2+*req.Dir)
 		case "flood":
-			if req.Color == nil || *req.Color < 0 || *req.Color >= flood.Levels[state.Difficulty].Colors {
+			if state.Difficulty < 1 || state.Difficulty >= len(flood.Levels) || req.Color == nil || *req.Color < 0 || *req.Color >= flood.Levels[state.Difficulty].Colors {
 				common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 				return
 			}
@@ -423,19 +433,29 @@ func actLogicPuzzle(c *gin.Context, key string) {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
 		}
+		if key == "onestroke" {
+			state.TotalActions += len(req.Cells)
+		} else {
+			state.TotalActions++
+		}
 	case "answer":
 		// 算式与猜测都很短，过长的直接拒绝，不进规则引擎。
 		if (key != "twentyfour" && key != "bulls") || req.Answer == "" || req.Answer == twentyfourSkip || len(req.Answer) > twentyfour.MaxExpressionLength {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
 		}
+		if key == "bulls" && slices.Contains(state.Answers, req.Answer) {
+			duplicateGuess = true
+		}
 		state.Answers = append(state.Answers, req.Answer)
+		state.TotalActions++
 	case "skip":
 		if key != "twentyfour" {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
 		}
 		state.Answers = append(state.Answers, twentyfourSkip)
+		state.TotalActions++
 	case "undo":
 		if !puzzle.undoable {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -462,8 +482,9 @@ func actLogicPuzzle(c *gin.Context, key string) {
 		return
 	}
 	steps := len(state.Inputs) + len(state.Answers)
+	actionCount := max(steps, state.TotalActions)
 	elapsed := max(int64(0), common.GetTimestamp()-session.CreatedAt)
-	if int64(steps) > (elapsed+2)*8 {
+	if int64(actionCount) > (elapsed+2)*8 {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return
 	}
@@ -480,15 +501,33 @@ func actLogicPuzzle(c *gin.Context, key string) {
 	won := view["won"].(bool)
 	// 猜数字用完次数、宝石消除用完步数也结束：成绩为 0，按已经玩过的时长结算。
 	over := won || view["over"].(bool)
+	noTimeAction := req.Action == "undo" || req.Action == "reset" || duplicateGuess
 	if over || req.Action == "finish" {
 		score, seconds := 0, session.PlaySeconds
 		if won {
 			score = state.Difficulty
 		}
-		if over {
+		if over && !noTimeAction {
 			seconds = session.PlayedSeconds(common.GetTimestamp())
 		}
-		seconds = min(seconds, steps*puzzle.secondsPerStep)
+		effectiveSteps := steps
+		switch key {
+		case "bulls":
+			seen := make(map[string]struct{}, len(state.Answers))
+			for _, ans := range state.Answers {
+				seen[ans] = struct{}{}
+			}
+			effectiveSteps = len(seen)
+		case "twentyfour":
+			solvedCount := 0
+			for _, ans := range state.Answers {
+				if ans != twentyfourSkip {
+					solvedCount++
+				}
+			}
+			effectiveSteps = solvedCount
+		}
+		seconds = min(seconds, effectiveSteps*puzzle.secondsPerStep)
 		result := settleSkillSession(c, puzzle.name, rule, session, skillOutcome{Score: score, Seconds: seconds, State: string(data), Detail: gin.H{"difficulty": state.Difficulty, "moves": steps, "won": won}})
 		if result == nil {
 			return
@@ -500,9 +539,17 @@ func actLogicPuzzle(c *gin.Context, key string) {
 				view["secret"] = game.Secret
 			}
 		}
-	} else if err := model.UpdateGameSessionState(session, string(data), ""); err != nil {
-		respondGameError(c, key, err)
-		return
+	} else {
+		var saveErr error
+		if noTimeAction {
+			saveErr = model.UpdateGameSessionStateNoTime(session, string(data), "")
+		} else {
+			saveErr = model.UpdateGameSessionState(session, string(data), "")
+		}
+		if saveErr != nil {
+			respondGameError(c, key, saveErr)
+			return
+		}
 	}
 	view["version"] = session.Version
 	common.ApiSuccess(c, view)

@@ -1,6 +1,7 @@
 package roulette
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -118,6 +119,7 @@ func TestWinPaysAmountTimesOddsPlusOne(t *testing.T) {
 	for _, c := range cases {
 		assert.Equal(t, c.want, c.bet.Win(c.number), "%s %d on %d", c.bet.Type, c.bet.Value, c.number)
 	}
+	assert.Equal(t, math.MaxInt, Bet{Type: Straight, Value: 7, Amount: 1 << 58}.Win(7), "saturates instead of wrapping negative")
 }
 
 // 只接受已知的注型和这种注型范围内的号码：单号 0–36，打与列 1–3，其他注型不带号码；注型区分大小写。

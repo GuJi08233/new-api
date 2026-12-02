@@ -291,15 +291,13 @@ var relicTiers = [][]string{
 	RarityRare:     {RelicPhoenix, RelicTome, RelicCrown},
 }
 
-func relicRarity(id string) int {
-	for rarity, ids := range relicTiers {
-		for _, relic := range ids {
-			if relic == id {
-				return rarity
-			}
-		}
+// Relics 返回所有遗物标识(含各流派的专属遗物)，按固定顺序排列。
+func Relics() []string {
+	ids := []string{RelicWarriorHeart, RelicEmberStaff, RelicQuiver}
+	for _, tier := range relicTiers {
+		ids = append(ids, tier...)
 	}
-	return RarityStarter
+	return ids
 }
 
 // 药水。
@@ -314,139 +312,3 @@ const (
 )
 
 var potionList = []string{PotionHeal, PotionFire, PotionIron, PotionStrength, PotionSwift, PotionEnergy, PotionWeakness}
-
-// Move 是敌人的一种行动。Dmg 是每次攻击的基础伤害(未计力量、虚弱与深渊加成)，Times 为 0 表示一次。
-type Move struct {
-	Id        string
-	Dmg       int
-	Times     int
-	Block     int
-	Heal      int
-	Wounds    int
-	Lifesteal bool
-	Self      map[string]int
-	Foe       map[string]int
-}
-
-// EnemyDef 是一种敌人。Cycle 不为空时按顺序循环出招，否则按 Weights 随机，同一招不会连用三次。
-type EnemyDef struct {
-	Id      string
-	HP      [2]int
-	Moves   []Move
-	Cycle   []int
-	Weights []int
-	Start   map[string]int
-}
-
-var enemyList = []*EnemyDef{
-	// 第一幕
-	{Id: "slime", HP: [2]int{28, 32}, Moves: []Move{{Id: "slam", Dmg: 8}, {Id: "ooze", Dmg: 5, Foe: map[string]int{StWeak: 1}}}, Weights: []int{1, 1}},
-	{Id: "goblin", HP: [2]int{18, 22}, Moves: []Move{{Id: "stab", Dmg: 6}, {Id: "flurry", Dmg: 3, Times: 2}}, Weights: []int{1, 1}},
-	{Id: "skeleton", HP: [2]int{30, 34}, Moves: []Move{{Id: "cleave", Dmg: 9}, {Id: "guard", Dmg: 4, Block: 8}}, Weights: []int{1, 1}},
-	{Id: "moth", HP: [2]int{13, 17}, Moves: []Move{{Id: "dust", Dmg: 3, Foe: map[string]int{StVuln: 1}}, {Id: "flap", Dmg: 5}}, Weights: []int{1, 1}},
-	{Id: "goblin_chief", HP: [2]int{62, 66}, Moves: []Move{{Id: "roar", Dmg: 6, Foe: map[string]int{StVuln: 2}}, {Id: "smash", Dmg: 14}, {Id: "rally", Block: 6, Self: map[string]int{StStrength: 2}}}, Cycle: []int{0, 1, 2, 1}},
-	{Id: "gargoyle", HP: [2]int{50, 54}, Start: map[string]int{StPlate: 4}, Moves: []Move{{Id: "claw", Dmg: 10}, {Id: "rake", Dmg: 4, Times: 2}, {Id: "harden", Self: map[string]int{StPlate: 3}}}, Weights: []int{2, 2, 1}},
-	{Id: "slime_king", HP: [2]int{140, 140}, Moves: []Move{{Id: "spew", Dmg: 8, Wounds: 2}, {Id: "harden", Block: 15, Self: map[string]int{StStrength: 2}}, {Id: "crush", Dmg: 22}}, Cycle: []int{0, 1, 2}},
-
-	// 第二幕
-	{Id: "werewolf", HP: [2]int{40, 44}, Moves: []Move{{Id: "bite", Dmg: 6, Times: 2}, {Id: "howl", Self: map[string]int{StStrength: 2}}}, Weights: []int{7, 3}},
-	{Id: "shade_mage", HP: [2]int{34, 38}, Moves: []Move{{Id: "bolt", Dmg: 10}, {Id: "curse", Foe: map[string]int{StWeak: 2, StVuln: 1}}}, Weights: []int{3, 2}},
-	{Id: "lava_elemental", HP: [2]int{42, 46}, Moves: []Move{{Id: "fist", Dmg: 10}, {Id: "erupt", Dmg: 5, Foe: map[string]int{StBurn: 3}}}, Weights: []int{1, 1}},
-	{Id: "beetle", HP: [2]int{30, 34}, Start: map[string]int{StThorns: 2}, Moves: []Move{{Id: "ram", Dmg: 9}, {Id: "shell", Block: 10}}, Weights: []int{3, 2}},
-	{Id: "troll", HP: [2]int{100, 106}, Moves: []Move{{Id: "slam", Dmg: 16}, {Id: "roar", Self: map[string]int{StStrength: 2}}, {Id: "regen", Heal: 10, Block: 8}}, Cycle: []int{0, 1, 0, 2}},
-	{Id: "death_knight", HP: [2]int{86, 92}, Moves: []Move{{Id: "slash", Dmg: 13, Foe: map[string]int{StWeak: 1}}, {Id: "double", Dmg: 7, Times: 2}, {Id: "shield", Block: 12, Self: map[string]int{StStrength: 2}}}, Weights: []int{2, 2, 1}},
-	{Id: "flame_lord", HP: [2]int{180, 180}, Moves: []Move{{Id: "breath", Dmg: 8, Foe: map[string]int{StBurn: 4}}, {Id: "fist", Dmg: 22}, {Id: "aegis", Block: 16, Self: map[string]int{StThorns: 2}}}, Cycle: []int{0, 1, 2}},
-
-	// 第三幕
-	{Id: "abyss_guard", HP: [2]int{56, 60}, Moves: []Move{{Id: "halberd", Dmg: 15}, {Id: "stance", Block: 15, Self: map[string]int{StStrength: 2}}}, Weights: []int{3, 2}},
-	{Id: "void_walker", HP: [2]int{48, 52}, Moves: []Move{{Id: "rend", Dmg: 5, Times: 3}, {Id: "phase", Self: map[string]int{StDodge: 1}, Foe: map[string]int{StWeak: 2}}}, Weights: []int{3, 2}},
-	{Id: "soul_eater", HP: [2]int{54, 58}, Moves: []Move{{Id: "drain", Dmg: 13, Lifesteal: true}, {Id: "dread", Foe: map[string]int{StVuln: 2, StWeak: 1}}}, Weights: []int{3, 2}},
-	{Id: "crystal_golem", HP: [2]int{64, 68}, Start: map[string]int{StPlate: 5}, Moves: []Move{{Id: "smash", Dmg: 18}, {Id: "shards", Dmg: 6, Times: 2}}, Weights: []int{2, 3}},
-	{Id: "abyss_drake", HP: [2]int{165, 175}, Moves: []Move{{Id: "claws", Dmg: 9, Times: 2}, {Id: "breath", Dmg: 22}, {Id: "roar", Block: 15, Self: map[string]int{StStrength: 3}}}, Cycle: []int{0, 1, 2}},
-	{Id: "lich", HP: [2]int{145, 155}, Moves: []Move{{Id: "plague", Wounds: 2, Foe: map[string]int{StWeak: 2, StVuln: 2}}, {Id: "drain", Dmg: 14, Lifesteal: true}, {Id: "bones", Dmg: 8, Block: 20}}, Cycle: []int{0, 1, 2, 1}},
-	// 练习模式的训练木桩：生命很多、从不行动，用来测试伤害。
-	{Id: DummyEnemy, HP: [2]int{999, 999}, Moves: []Move{{Id: "idle"}}, Weights: []int{1}},
-	{Id: "abyss_lord", HP: [2]int{320, 320}, Moves: []Move{{Id: "corrode", Wounds: 2, Foe: map[string]int{StWeak: 2, StVuln: 2}}, {Id: "lash", Dmg: 8, Times: 3}, {Id: "bulwark", Block: 25, Self: map[string]int{StStrength: 3}}, {Id: "annihilate", Dmg: 36}}, Cycle: []int{0, 1, 2, 3}},
-}
-
-// DummyEnemy 是训练木桩，只在练习模式出现。
-const DummyEnemy = "dummy"
-
-// journeyEnemyList 是问道历练第四、五章专有的敌人(万妖林与九幽深处)。它们不在九幽秘境的幕里出现，也不进试炼，由历练的
-// 节点与问心阶调用；练习的敌人表里也有它们，按 journeyEnemyOrigin 标出自历练第几章。数值是未放大的基础值，历练再按节点
-// 种类与章节放大(见 pkg/wendao 的 EnemyScale)。
-var journeyEnemyList = []*EnemyDef{
-	// 第四章 · 万妖林
-	{Id: "treant", HP: [2]int{50, 56}, Start: map[string]int{StThorns: 2}, Moves: []Move{{Id: "vine", Dmg: 9, Foe: map[string]int{StWeak: 1}}, {Id: "bloom", Block: 10, Heal: 6}}, Weights: []int{3, 2}},
-	{Id: "viper", HP: [2]int{40, 44}, Moves: []Move{{Id: "fang", Dmg: 6, Times: 2, Foe: map[string]int{StVuln: 1}}, {Id: "venom", Dmg: 5, Wounds: 1, Foe: map[string]int{StWeak: 1}}}, Weights: []int{3, 2}},
-	{Id: "fox_guard", HP: [2]int{50, 54}, Moves: []Move{{Id: "claw", Dmg: 6, Times: 2}, {Id: "charm", Self: map[string]int{StDodge: 1}, Foe: map[string]int{StWeak: 2, StVuln: 1}}}, Weights: []int{3, 2}},
-	{Id: "bear", HP: [2]int{135, 145}, Moves: []Move{{Id: "maul", Dmg: 19}, {Id: "roar", Block: 14, Self: map[string]int{StStrength: 2}}, {Id: "stomp", Dmg: 8, Times: 2, Foe: map[string]int{StWeak: 1}}}, Cycle: []int{2, 0, 1, 0}},
-	{Id: "spider", HP: [2]int{150, 160}, Moves: []Move{{Id: "web", Block: 12, Self: map[string]int{StStrength: 1}, Foe: map[string]int{StWeak: 2, StVuln: 2}}, {Id: "venom", Dmg: 15, Wounds: 2}, {Id: "bite", Dmg: 10, Times: 2}}, Cycle: []int{0, 1, 2, 1}},
-	{Id: "fox_emperor", HP: [2]int{250, 260}, Moves: []Move{{Id: "tails", Dmg: 9, Times: 3}, {Id: "illusion", Block: 20, Self: map[string]int{StDodge: 2}, Foe: map[string]int{StWeak: 2}}, {Id: "soulfire", Dmg: 15, Foe: map[string]int{StBurn: 5}}, {Id: "frenzy", Wounds: 2, Self: map[string]int{StStrength: 3}}}, Cycle: []int{0, 2, 3, 1}},
-
-	// 第五章 · 九幽深处
-	{Id: "nether_hound", HP: [2]int{48, 52}, Moves: []Move{{Id: "pounce", Dmg: 5, Times: 3}, {Id: "howl", Self: map[string]int{StStrength: 2}, Foe: map[string]int{StWeak: 1}}}, Weights: []int{7, 3}},
-	{Id: "hungry_ghost", HP: [2]int{54, 60}, Moves: []Move{{Id: "gnaw", Dmg: 8, Lifesteal: true}, {Id: "famine", Block: 6, Self: map[string]int{StStrength: 2}}}, Weights: []int{3, 2}},
-	{Id: "judge", HP: [2]int{125, 133}, Moves: []Move{{Id: "verdict", Dmg: 25}, {Id: "ledger", Block: 18, Foe: map[string]int{StWeak: 1, StVuln: 1}}, {Id: "shackle", Dmg: 9, Times: 2, Foe: map[string]int{StVuln: 2}}}, Weights: []int{2, 2, 3}},
-	{Id: "soul_lord", HP: [2]int{160, 170}, Moves: []Move{{Id: "devour", Dmg: 20, Lifesteal: true}, {Id: "dread", Wounds: 2, Foe: map[string]int{StWeak: 2, StVuln: 2}}, {Id: "ward", Block: 24, Self: map[string]int{StStrength: 2}}}, Cycle: []int{0, 1, 0, 2}},
-	{Id: "taixu", HP: [2]int{270, 280}, Moves: []Move{{Id: "sword_rain", Dmg: 7, Times: 4}, {Id: "array", Block: 26, Self: map[string]int{StStrength: 2}}, {Id: "thunder", Dmg: 30}, {Id: "siphon", Dmg: 13, Lifesteal: true, Foe: map[string]int{StWeak: 2}}}, Cycle: []int{0, 3, 1, 2}},
-	{Id: "patriarch", HP: [2]int{230, 240}, Moves: []Move{{Id: "corrode", Wounds: 3, Foe: map[string]int{StWeak: 2, StVuln: 2}}, {Id: "lash", Dmg: 8, Times: 4}, {Id: "bulwark", Block: 30, Self: map[string]int{StStrength: 2}}, {Id: "annihilate", Dmg: 40}}, Cycle: []int{0, 1, 2, 3}},
-}
-
-// journeyEnemyOrigin 是历练专有的敌人出自历练第几章、在那里是哪种对手。
-var journeyEnemyOrigin = map[string]struct {
-	Chapter int
-	Kind    string
-}{
-	"treant": {4, NodeCombat}, "viper": {4, NodeCombat}, "fox_guard": {4, NodeCombat}, "bear": {4, NodeElite},
-	"spider": {4, NodeElite}, "fox_emperor": {4, NodeBoss},
-	"nether_hound": {5, NodeCombat}, "hungry_ghost": {5, NodeCombat}, "judge": {5, NodeElite}, "soul_lord": {5, NodeElite},
-	"taixu": {5, NodeBoss}, "patriarch": {5, NodeBoss},
-}
-
-var enemyDefs = func() map[string]*EnemyDef {
-	defs := make(map[string]*EnemyDef, len(enemyList)+len(journeyEnemyList))
-	for _, d := range enemyList {
-		defs[d.Id] = d
-	}
-	for _, d := range journeyEnemyList {
-		defs[d.Id] = d
-	}
-	return defs
-}()
-
-// actEncounters 是每一幕的普通战、精英战与首领战，下标 0 是第一幕。
-var actEncounters = [3]struct {
-	Normal [][]string
-	Elite  [][]string
-	Boss   []string
-}{
-	{
-		Normal: [][]string{{"slime"}, {"goblin", "goblin"}, {"skeleton"}, {"moth", "moth"}, {"goblin", "moth"}, {"slime", "moth"}},
-		Elite:  [][]string{{"goblin_chief"}, {"gargoyle"}},
-		Boss:   []string{"slime_king"},
-	},
-	{
-		Normal: [][]string{{"werewolf"}, {"shade_mage", "beetle"}, {"lava_elemental"}, {"beetle", "beetle"}, {"werewolf", "shade_mage"}},
-		Elite:  [][]string{{"troll"}, {"death_knight"}},
-		Boss:   []string{"flame_lord"},
-	},
-	{
-		Normal: [][]string{{"abyss_guard"}, {"void_walker", "void_walker"}, {"soul_eater"}, {"crystal_golem"}, {"abyss_guard", "void_walker"}},
-		Elite:  [][]string{{"abyss_drake"}, {"lich"}},
-		Boss:   []string{"abyss_lord"},
-	},
-}
-
-// 随机事件。
-const (
-	EventAltar    = "altar"    // 古老祭坛：献血换遗物
-	EventSpring   = "spring"   // 治愈之泉：回复生命或移除一张牌
-	EventMerchant = "merchant" // 迷途商人：花金币买一张随机稀有牌
-	EventDojo     = "dojo"     // 训练场：随机升级两张牌或最大生命 +5
-	EventChest    = "chest"    // 诅咒宝箱：遗物与诅咒
-	EventGambler  = "gambler"  // 赌徒：押金币赌一把
-	EventMirror   = "mirror"   // 镜子：复制一张牌
-)
-
-var eventList = []string{EventAltar, EventSpring, EventMerchant, EventDojo, EventChest, EventGambler, EventMirror}

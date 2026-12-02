@@ -24,7 +24,14 @@ import { getGameMetaMap } from '../../../constants';
 import BetInput from '../common/BetInput';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { formatCoins, gamePost, percent, toCoinCents } from '../common/api';
+import {
+  formatCoins,
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+  toCoinCents,
+} from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import {
   WagerStats,
@@ -69,6 +76,7 @@ const Horserace = () => {
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
   const pageRef = useRef(null);
+  const pendingRequestRef = useRef(null);
 
   useEffect(() => {
     const page = { frame: 0, alive: true };
@@ -123,11 +131,17 @@ const Horserace = () => {
     setRace(null);
     setElapsed(0);
     playSound('start');
-    const response = await gamePost(
+    const betBody = { bets: slip };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(betBody),
+    );
+    const response = await gamePostOnce(
       '/api/game/horserace/race',
-      { bets: slip },
+      { ...betBody, request_id: requestId },
       t,
     );
+    settleRequestReceipt(pendingRequestRef, response);
     if (!page.alive) return;
     if (response.error) {
       setPhase('idle');

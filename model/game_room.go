@@ -52,7 +52,7 @@ var gameRoomActiveStatuses = []string{GameRoomStatusWaiting, GameRoomStatusPlayi
 type GameRoom struct {
 	Id     int    `json:"id"`
 	Game   string `json:"game" gorm:"type:varchar(32);index:idx_game_room_lobby,priority:1"`
-	Status string `json:"status" gorm:"type:varchar(16);index:idx_game_room_lobby,priority:2;index:idx_game_room_due,priority:1"`
+	Status string `json:"status" gorm:"type:varchar(16);index:idx_game_room_lobby,priority:2;index:idx_game_room_due,priority:1;index:idx_game_room_status_finished,priority:1;index:idx_game_room_status_created,priority:1"`
 	// Stake 是底注：两人对弈时就是每人的押注，多人游戏按各自的规则以它为单位计输赢。0 是友谊赛。
 	Stake GameCoins `json:"stake" gorm:"type:bigint;not null;default:0"`
 	// Escrow 是每位玩家入座时押下的游戏币：底注乘以规则里一个人最多输的倍数，结算时没输掉的部分退回。
@@ -81,9 +81,9 @@ type GameRoom struct {
 	MoveSeconds int `json:"move_seconds" gorm:"not null;default:0"`
 	// Rake 是平台从赢家那里抽走的游戏币合计。
 	Rake       GameCoins `json:"rake" gorm:"type:bigint;not null;default:0"`
-	CreatedAt  int64     `json:"created_at" gorm:"bigint;index"`
+	CreatedAt  int64     `json:"created_at" gorm:"bigint;index;index:idx_game_room_status_created,priority:2"`
 	StartedAt  int64     `json:"started_at" gorm:"bigint"`
-	FinishedAt int64     `json:"finished_at" gorm:"bigint"`
+	FinishedAt int64     `json:"finished_at" gorm:"bigint;index:idx_game_room_status_finished,priority:2"`
 }
 
 // Locked 表示房间设了密码。
@@ -509,11 +509,24 @@ func FinishGameRoom(room *GameRoom, result GameRoomResult, reason string, state 
 				case len(winnerSeats) == 0:
 					event = "draw"
 				}
-				if err := settleGameRoomPlayerTx(tx, current, seat.UserId, settled[i], current.Escrow+settled[i], event, now); err != nil {
+				risked := current.Escrow
+				if len(winnerSeats) > 0 {
+					absNet := result.Nets[i]
+					if absNet < 0 {
+						absNet = -absNet
+					}
+					risked = min(absNet, current.Escrow)
+				}
+				credit := current.Escrow + settled[i]
+				withdrawable := GameCoins(0)
+				if event == "win" {
+					withdrawable = max(min(credit, risked+settled[i]), 0)
+				}
+				if err := settleGameRoomPlayerTx(tx, current, seat.UserId, settled[i], credit, withdrawable, event, now); err != nil {
 					return err
 				}
-				if len(winnerSeats) > 0 {
-					if err := consumeGameCoinLockedWagerTx(tx, seat.UserId, current.Escrow); err != nil {
+				if len(winnerSeats) > 0 && risked > 0 {
+					if err := consumeGameCoinLockedWagerTx(tx, seat.UserId, risked); err != nil {
 						return err
 					}
 				}
@@ -644,15 +657,15 @@ func refundGameRoomEscrowTx(tx *gorm.DB, room *GameRoom, userId int, now int64) 
 }
 
 // settleGameRoomPlayerTx 给一位玩家结算：净输赢计入累计输赢，有拿回的游戏币(押注加上净输赢)时入账并记流水，event 见
-// gameRoomRemark。
-func settleGameRoomPlayerTx(tx *gorm.DB, room *GameRoom, userId int, net GameCoins, credit GameCoins, event string, now int64) error {
+// gameRoomRemark；withdrawable 是其中属于对局产出、可增加链上可提现额度的部分(排除未冒险的预扣退款)。
+func settleGameRoomPlayerTx(tx *gorm.DB, room *GameRoom, userId int, net GameCoins, credit GameCoins, withdrawable GameCoins, event string, now int64) error {
 	fields := map[string]interface{}{"total_wager_net": gorm.Expr("total_wager_net + ?", net)}
 	if credit == 0 {
 		fields["updated_at"] = now
 		return tx.Model(&GameCoinAccount{}).Where("user_id = ?", userId).Updates(fields).Error
 	}
-	if event == "win" {
-		fields["withdrawable_balance"] = gorm.Expr("withdrawable_balance + ?", credit)
+	if withdrawable > 0 {
+		fields["withdrawable_balance"] = gorm.Expr("withdrawable_balance + ?", withdrawable)
 	}
 	balance, err := creditGameCoinsTx(tx, userId, credit, fields)
 	if err != nil {

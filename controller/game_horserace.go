@@ -54,7 +54,8 @@ type horseraceBetRequest struct {
 }
 
 type horseraceRaceRequest struct {
-	Bets []horseraceBetRequest `json:"bets"`
+	Bets      []horseraceBetRequest `json:"bets"`
+	RequestId string                `json:"request_id"`
 }
 
 // horseraceBetView 是一注的结算：押的玩法、马、金额与派彩(含本金，没中为 0)。
@@ -83,6 +84,11 @@ func RunHorserace(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	requestId, ok := normalizeGameRequestId(req.RequestId)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	// 每一注先检查玩法、马与金额再累加：每注都不超过单次下注上限，合计同样不能超过上限。
 	stake := model.GameCoins(0)
 	seen := make(map[horseraceBetRequest]bool, len(req.Bets))
@@ -101,6 +107,11 @@ func RunHorserace(c *gin.Context) {
 	if !validWagerBet(c, stake, rule.MaxBet) {
 		return
 	}
+	requestHash, err := gameRequestHash(req.Bets)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	slip, err := common.Marshal(req.Bets)
 	if err != nil {
 		common.ApiError(c, err)
@@ -109,8 +120,10 @@ func RunHorserace(c *gin.Context) {
 	var order []int
 	views := make([]horseraceBetView, len(req.Bets))
 	result, err := model.SettleGameWager(c.GetInt("id"), gameHorserace, model.GameWager{
-		Bet:   stake,
-		State: string(slip),
+		Bet:         stake,
+		State:       string(slip),
+		RequestId:   requestId,
+		RequestHash: requestHash,
 		Play: func() (model.GameCoins, string, error) {
 			var err error
 			if order, err = runHorserace(); err != nil {
@@ -119,8 +132,15 @@ func RunHorserace(c *gin.Context) {
 			win := model.GameCoins(0)
 			for i, bet := range req.Bets {
 				multiplier := horserace.Multiplier(bet.Kind, bet.Horse, order)
-				views[i] = horseraceBetView{Kind: bet.Kind, Horse: bet.Horse, Amount: bet.Amount, Win: bet.Amount * model.GameCoins(multiplier) / 100}
-				win += views[i].Win
+				spotWin, err := safeWagerMulDiv100(bet.Amount, multiplier)
+				if err != nil {
+					return 0, "", err
+				}
+				win, err = safeWagerAdd(win, spotWin)
+				if err != nil {
+					return 0, "", err
+				}
+				views[i] = horseraceBetView{Kind: bet.Kind, Horse: bet.Horse, Amount: bet.Amount, Win: spotWin}
 			}
 			detail, err := common.Marshal(horseraceDetail{Order: order, Bets: len(views)})
 			return win, string(detail), err
@@ -132,7 +152,30 @@ func RunHorserace(c *gin.Context) {
 		respondGameError(c, gameHorserace, err)
 		return
 	}
-	auditGameWin(c, gameHorserace, "赛马", result.Session)
+	if result.Replayed {
+		var detail horseraceDetail
+		if err := common.UnmarshalJsonStr(result.Session.Detail, &detail); err != nil {
+			respondGameError(c, gameHorserace, err)
+			return
+		}
+		var savedBets []horseraceBetRequest
+		if err := common.UnmarshalJsonStr(result.Session.State, &savedBets); err != nil {
+			respondGameError(c, gameHorserace, err)
+			return
+		}
+		order = detail.Order
+		views = make([]horseraceBetView, len(savedBets))
+		for i, bet := range savedBets {
+			spotWin, err := safeWagerMulDiv100(bet.Amount, horserace.Multiplier(bet.Kind, bet.Horse, order))
+			if err != nil {
+				respondGameError(c, gameHorserace, err)
+				return
+			}
+			views[i] = horseraceBetView{Kind: bet.Kind, Horse: bet.Horse, Amount: bet.Amount, Win: spotWin}
+		}
+	} else {
+		auditGameWin(c, gameHorserace, "赛马", result.Session)
+	}
 	view := wagerResultView(result)
 	view["order"] = order
 	view["bets"] = views

@@ -32,8 +32,13 @@ import {
 } from '@douyinfe/semi-illustrations';
 import { ArrowLeft, Bot, BrainCircuit, Cpu, KeyRound, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { API, showError } from '../../../helpers';
-import { percent } from '../common/api';
+import { API } from '../../../helpers';
+import {
+  gamePostOnce,
+  percent,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { SideBox } from '../common/SideBox';
 import { WagerStats, playWagerFeedback } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
@@ -177,6 +182,7 @@ const Slots = () => {
   const motionRef = useRef(null);
   // 转轮停下时所在的整格位置，下一次旋转从这里开始。
   const positionsRef = useRef([]);
+  const pendingRequestRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState('');
   const [rule, setRule] = useState(null);
@@ -313,30 +319,18 @@ const Slots = () => {
     // 转动过程就是开奖过程，系统要求减少动态效果时也照常播放，停在服务端选出的结果上。
     animateSpin(motion, stripRefs.current, () => settleSpin(motion));
 
-    let response;
-    try {
-      const res = await API.post(
-        '/api/game/slots/spin',
-        { bet },
-        { skipErrorHandler: true },
-      );
-      response = res.data.success
-        ? { result: res.data.data }
-        : { error: res.data.message };
-    } catch (error) {
-      const status = error?.response?.status;
-      let message = t('网络异常，本次结果以游戏币明细为准');
-      if (status === 401) {
-        // 登录已过期：交给全局处理，跳转到登录页。
-        showError(error);
-      } else if (status === 429) {
-        message = t('转得太快了，请稍后再试');
-      } else if (status < 500 && error.response.data?.message) {
-        // 服务端给出了拒绝原因，例如 IP 已被风控封禁。
-        message = error.response.data.message;
-      }
-      response = { error: message };
-    }
+    const spinBody = { bet: motion.bet };
+    const requestId = requestReceiptFor(
+      pendingRequestRef,
+      JSON.stringify(spinBody),
+    );
+    const res = await gamePostOnce(
+      '/api/game/slots/spin',
+      { ...spinBody, request_id: requestId },
+      t,
+    );
+    settleRequestReceipt(pendingRequestRef, res);
+    const response = res.data ? { result: res.data } : { error: res.error };
     if (motionRef.current !== motion) return;
     motion.response = response;
     // 没有结果时转轮转回原来的位置，不会停在一排看起来像中奖的图案上。

@@ -75,15 +75,28 @@ export function newRequestId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// gamePostOnce 是带请求编号的写操作，只给服务端认得请求收据的接口用(问道的历练、宗门操作与两个商店，见
-// pkg/wendao/receipt.go)：同一个编号服务端只做一次。没有得到答复(network)时用同一个编号重发一次，上一次其实已经做完的，
-// 服务端不再做，交回现在的样子并标上 replayed；还没做的这一次照常做。
+// gamePostOnce 是带请求编号的写操作，给服务端认得请求收据的接口用(问道的历练、宗门操作、两个商店，以及所有单局即开即结下注游戏，
+// 见 pkg/wendao/receipt.go 与 controller/game_wager.go)：同一个编号服务端只做一次。没有得到答复(network)时用同一个编号重发一次，
+// 上一次其实已经做完的，服务端不再做，交回当时那次的结果并标上 replayed；还没做的这一次照常做。
 export async function gamePostOnce(url, body, t) {
   const payload = { ...body, request_id: body.request_id || newRequestId() };
   const first = await gamePost(url, payload, t);
   if (!first.network) return first;
   await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY));
   return gamePost(url, payload, t);
+}
+
+// 为一次冻结参数的下注请求分配或复用 request_id：上一次返回了明确的成功或拒绝时清空，下次(或改了下注参数时)换新编号；
+// 若上一次遇到不明确的网络错误，再用同一组参数重试时会复用同一个编号直到拿到明确答复。
+export function requestReceiptFor(pendingRef, key) {
+  if (pendingRef.current?.key === key) return pendingRef.current.id;
+  const id = newRequestId();
+  pendingRef.current = { key, id };
+  return id;
+}
+
+export function settleRequestReceipt(pendingRef, response) {
+  if (!response?.network) pendingRef.current = null;
 }
 
 export function gameGet(url, t, config = {}) {

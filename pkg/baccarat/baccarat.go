@@ -9,6 +9,7 @@ package baccarat
 
 import (
 	"crypto/rand"
+	"math"
 	"math/big"
 )
 
@@ -153,10 +154,20 @@ func (r Result) Win(spot string, amount int) int {
 	case BankerPair:
 		hit = r.BankerPair
 	}
-	if !hit {
+	if !hit || amount <= 0 {
 		return 0
 	}
-	return amount * Payouts[spot] / 100
+	var res big.Int
+	res.Mul(big.NewInt(int64(amount)), big.NewInt(int64(Payouts[spot])))
+	res.Div(&res, big.NewInt(100))
+	if !res.IsInt64() {
+		return math.MaxInt
+	}
+	v := res.Int64()
+	if v > int64(math.MaxInt) {
+		return math.MaxInt
+	}
+	return int(v)
 }
 
 // ValidSpot 表示 spot 是可以押的一处。

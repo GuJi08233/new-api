@@ -173,3 +173,42 @@ func TestRoomLongPollSeesChangesFromAnotherNode(t *testing.T) {
 	assert.EqualValues(t, 0, view["to_move"])
 	assert.Less(t, time.Since(start), pvpPollTimeout/2, "不是等到长轮询超时才返回")
 }
+
+func TestGameRoomWatchersHandleNotifyMessageAndCancel(t *testing.T) {
+	watchers := &gameRoomWatchers{waiters: map[int]map[chan struct{}]int{}}
+	ch1, cancel1 := watchers.watch(42, 1)
+	defer cancel1()
+	ch2, cancel2 := watchers.watch(99, 1)
+	defer cancel2()
+
+	// 非法或无关消息不会唤醒等待者，也没有负号房间泄漏。
+	for _, bad := range []string{"", "not-a-number", "0", "-5", "100"} {
+		watchers.handleNotifyMessage(bad)
+	}
+	select {
+	case <-ch1:
+		require.FailNow(t, "unexpected wakeup for room 42")
+	case <-ch2:
+		require.FailNow(t, "unexpected wakeup for room 99")
+	default:
+	}
+
+	// 收到跨节点房间编号消息时，只唤醒对应房间的等待者。
+	watchers.handleNotifyMessage(" 42 \n")
+	select {
+	case <-ch1:
+	case <-time.After(time.Second):
+		require.FailNow(t, "expected room 42 watcher wakeup")
+	}
+	select {
+	case <-ch2:
+		require.FailNow(t, "room 99 watcher must stay undisturbed")
+	default:
+	}
+
+	cancel1()
+	cancel2()
+	watchers.mu.Lock()
+	defer watchers.mu.Unlock()
+	assert.Empty(t, watchers.waiters)
+}
