@@ -126,33 +126,49 @@ const PasswordResetForm = () => {
   }
 
   return (
-    <div className='relative overflow-hidden bg-gray-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8'>
+    <div className='na-auth-canvas relative overflow-hidden bg-semi-color-bg-0 flex items-center justify-center min-h-[calc(100vh-64px)] py-12 px-4 sm:px-6 lg:px-8'>
       {/* 背景模糊晕染球 */}
       <div
-        className='blur-ball blur-ball-indigo'
-        style={{ top: '-80px', right: '-80px', transform: 'none' }}
+        className='blur-ball blur-ball-indigo z-0'
+        aria-hidden='true'
+        style={{
+          top: '-80px',
+          right: '-80px',
+          transform: 'none',
+        }}
       />
       <div
-        className='blur-ball blur-ball-teal'
-        style={{ top: '50%', left: '-120px' }}
+        className='blur-ball blur-ball-teal z-0'
+        aria-hidden='true'
+        style={{
+          top: '50%',
+          left: '-120px',
+        }}
       />
-      <div className='w-full max-w-sm mt-[60px]'>
+      <div className='relative z-10 w-full max-w-[420px] mt-[40px] sm:mt-[56px]'>
         <div className='flex flex-col items-center'>
-          <div className='w-full max-w-md'>
-            <div className='flex items-center justify-center mb-6 gap-2'>
-              <img src={logo} alt='Logo' className='h-10 rounded-full' />
-              <Title heading={3} className='!text-gray-800'>
+          <div className='w-full'>
+            <div className='flex items-center justify-center mb-6 gap-2.5'>
+              <img
+                src={logo}
+                alt='Logo'
+                className='h-10 w-10 rounded-full object-cover shadow-sm'
+              />
+              <Title
+                heading={3}
+                className='!text-semi-color-text-0 !mb-0 tracking-tight'
+              >
                 {systemName}
               </Title>
             </div>
 
-            <Card className='border-0 !rounded-2xl overflow-hidden'>
-              <div className='flex justify-center pt-6 pb-2'>
-                <Title heading={3} className='text-gray-800 dark:text-gray-200'>
+            <Card className='na-auth-card !rounded-2xl overflow-hidden'>
+              <div className='flex justify-center pt-5 pb-2'>
+                <Title heading={3} className='!text-semi-color-text-0 !mb-0'>
                   {t('密码重置')}
                 </Title>
               </div>
-              <div className='px-2 py-8'>
+              <div className='px-2 sm:px-4 py-6'>
                 <Form className='space-y-3'>
                   <Form.Input
                     field='email'
@@ -162,12 +178,14 @@ const PasswordResetForm = () => {
                     value={email}
                     onChange={handleChange}
                     prefix={<IconMail />}
+                    size='large'
                   />
 
-                  <div className='space-y-2 pt-2'>
+                  <div className='space-y-2 pt-3'>
                     <Button
                       theme='solid'
-                      className='w-full !rounded-full'
+                      size='large'
+                      className='na-hero-cta w-full !rounded-full font-medium'
                       type='primary'
                       htmlType='submit'
                       onClick={handleSubmit}
@@ -182,11 +200,11 @@ const PasswordResetForm = () => {
                 </Form>
 
                 <div className='mt-6 text-center text-sm'>
-                  <Text>
+                  <Text type='secondary'>
                     {t('想起来了？')}{' '}
                     <Link
                       to='/login'
-                      className='text-blue-600 hover:text-blue-800 font-medium'
+                      className='text-semi-color-link hover:text-semi-color-link-hover font-medium transition-colors'
                     >
                       {t('登录')}
                     </Link>

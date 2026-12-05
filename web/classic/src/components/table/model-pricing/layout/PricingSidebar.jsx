@@ -100,14 +100,17 @@ const PricingSidebar = ({
     });
 
   return (
-    <div className='p-2'>
-      <div className='flex items-center justify-between mb-6'>
-        <div className='text-lg font-semibold text-gray-800'>{t('筛选')}</div>
+    <div className='p-3 sm:p-4'>
+      <div className='flex items-center justify-between pb-3 mb-5 border-b border-semi-color-border'>
+        <div className='text-base font-semibold tracking-tight text-semi-color-text-0'>
+          {t('筛选')}
+        </div>
         <Button
           theme='outline'
           type='tertiary'
+          size='small'
           onClick={handleResetFilters}
-          className='text-gray-500 hover:text-gray-700'
+          className='!rounded-full border border-semi-color-border text-semi-color-text-2 hover:text-semi-color-text-0'
         >
           {t('重置')}
         </Button>

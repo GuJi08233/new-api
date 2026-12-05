@@ -29,29 +29,29 @@ const DashboardHeader = ({
   loading,
   t,
 }) => {
-  const ICON_BUTTON_CLASS = 'text-white hover:bg-opacity-80 !rounded-full';
-
   return (
-    <div className='flex items-center justify-between mb-4'>
+    <div className='flex items-center justify-between gap-3 mb-5'>
       <h2
-        className='text-2xl font-semibold text-gray-800 transition-opacity duration-1000 ease-in-out'
+        className='text-xl sm:text-2xl font-semibold tracking-tight text-semi-color-text-0 transition-opacity duration-1000 ease-in-out'
         style={{ opacity: greetingVisible ? 1 : 0 }}
       >
         {getGreeting}
       </h2>
-      <div className='flex gap-3'>
+      <div className='flex items-center gap-2.5'>
         <Button
+          theme='borderless'
           type='tertiary'
           icon={<Search size={16} />}
           onClick={showSearchModal}
-          className={`bg-green-500 hover:bg-green-600 ${ICON_BUTTON_CLASS}`}
+          className='na-icon-btn !w-9 !h-9'
         />
         <Button
-          type='tertiary'
+          theme='solid'
+          type='primary'
           icon={<RefreshCw size={16} />}
           onClick={refresh}
           loading={loading}
-          className={`bg-blue-500 hover:bg-blue-600 ${ICON_BUTTON_CLASS}`}
+          className='na-hero-cta !rounded-full !w-9 !h-9'
         />
       </div>
     </div>

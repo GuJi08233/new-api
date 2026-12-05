@@ -1,0 +1,740 @@
+/* ==========================================================================
+   Global Visual Craft, Elevation, Semi Component Polish & Shared .na-* Classes
+   ========================================================================== */
+
+/* ---- Typography & Base ---- */
+body {
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Noto Sans SC',
+    'Microsoft YaHei',
+    'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  color: var(--semi-color-text-0);
+  background-color: var(--semi-color-bg-0);
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+.na-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth theme/mode switch transition (applied briefly on user toggle only) */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-transitioning,
+  html.theme-transitioning body,
+  html.theme-transitioning .semi-layout,
+  html.theme-transitioning .semi-layout-content,
+  html.theme-transitioning .semi-card,
+  html.theme-transitioning .na-glass-header,
+  html.theme-transitioning .sidebar-container,
+  html.theme-transitioning .sidebar-nav,
+  html.theme-transitioning .semi-button {
+    transition:
+      background-color 220ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 220ms cubic-bezier(0.2, 0, 0, 1),
+      color 200ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+/* ---- Dual-Contrast Guarantees (Solid Primary & Accessible Accent Ink) ---- */
+.semi-button.semi-button-primary:not(.semi-button-borderless):not(
+    .semi-button-light
+  ):not(.semi-button-outline) {
+  color: var(--na-on-primary, #ffffff);
+}
+
+.semi-button.semi-button-primary:not(.semi-button-borderless):not(
+    .semi-button-light
+  ):not(.semi-button-outline)
+  .semi-button-content,
+.semi-button.semi-button-primary:not(.semi-button-borderless):not(
+    .semi-button-light
+  ):not(.semi-button-outline)
+  .semi-icon {
+  color: var(--na-on-primary, #ffffff);
+}
+
+.semi-button.semi-button-primary.semi-button-light,
+.semi-button.semi-button-primary.semi-button-outline,
+.semi-button.semi-button-primary.semi-button-borderless {
+  color: var(--na-accent-text);
+}
+
+.semi-checkbox-checked .semi-checkbox-inner-display .semi-icon,
+.semi-checkbox-indeterminate .semi-checkbox-inner-display .semi-icon {
+  color: var(--na-on-primary, #ffffff);
+}
+
+.semi-switch-checked .semi-switch-knob {
+  background-color: var(--na-on-primary, #ffffff);
+}
+
+.semi-tabs-tab-active,
+.semi-tabs-tab-active:hover {
+  color: var(--na-accent-text);
+}
+
+.semi-tabs-bar-line .semi-tabs-tab-active::after,
+.semi-tabs-ink-bar {
+  background-color: var(--na-accent-text);
+}
+
+.semi-page-item-active {
+  color: var(--na-accent-text);
+  background-color: var(--semi-color-primary-light-default);
+  font-weight: 600;
+}
+
+/* ---- Elevated Semi Cards ---- */
+.semi-card {
+  background-color: var(--na-card-bg);
+  border-color: var(--na-card-border);
+  border-radius: var(--na-radius-card);
+  box-shadow: var(--na-card-shadow);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.semi-card-header {
+  padding: 14px 18px;
+  border-bottom-color: var(--semi-color-border);
+}
+
+.semi-card-body {
+  padding: 16px 18px;
+}
+
+/* ---- Refined Semi Tables ---- */
+.semi-table-wrapper {
+  border-radius: 12px;
+}
+
+.semi-table-thead > .semi-table-row > .semi-table-row-head {
+  background-color: var(--semi-color-fill-0);
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+  border-bottom: 1px solid var(--semi-color-border);
+  transition: background-color 140ms ease;
+}
+
+.semi-table-tbody > .semi-table-row:hover > .semi-table-row-cell {
+  background-color: rgba(var(--na-primary-rgb), 0.04);
+}
+
+/* ---- Semi Modals, SideSheets, Popovers & Dropdowns ---- */
+.semi-modal-content {
+  border-radius: var(--na-radius-modal);
+  border: 1px solid var(--semi-color-border);
+  box-shadow: var(--na-shadow-modal);
+  background-color: var(--semi-color-bg-2);
+}
+
+.semi-sidesheet-inner {
+  border-left: 1px solid var(--semi-color-border);
+  box-shadow: var(--na-shadow-modal);
+  background-color: var(--semi-color-bg-2);
+}
+
+.semi-popover-content,
+.semi-dropdown-wrapper {
+  border-radius: 12px;
+  border: 1px solid var(--semi-color-border);
+  box-shadow: var(--semi-shadow-elevated);
+  background-color: var(--semi-color-bg-2);
+}
+
+.semi-dropdown-menu {
+  padding: 4px;
+}
+
+.semi-dropdown-item {
+  border-radius: 8px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+html:not([data-theme-glass='off']) .semi-modal-mask,
+html:not([data-theme-glass='off']) .semi-sidesheet-mask {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* ---- Refined Controls (Buttons, Inputs, Selects, Tabs) ---- */
+.semi-button,
+.semi-input-wrapper,
+.semi-select,
+.semi-input-textarea-wrapper,
+.semi-tagInput,
+.semi-datepicker-range-input,
+.semi-page-item,
+.semi-tabs-tab-button {
+  border-radius: var(--na-radius-control);
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.semi-button:not(:disabled):active {
+  transform: translateY(0.5px);
+}
+
+.semi-input-wrapper:hover,
+.semi-select:hover,
+.semi-input-textarea-wrapper:hover {
+  border-color: rgba(var(--na-primary-rgb), 0.35);
+}
+
+.semi-input-wrapper-focus,
+.semi-select-focus,
+.semi-input-textarea-wrapper-focus {
+  border-color: var(--semi-color-primary);
+  box-shadow: 0 0 0 3px rgba(var(--na-primary-rgb), 0.16);
+}
+
+.semi-button:focus-visible {
+  outline: 2px solid rgba(var(--na-primary-rgb), 0.55);
+  outline-offset: 2px;
+}
+
+/* ---- Refined Custom Scrollbars ---- */
+.semi-table-body::-webkit-scrollbar,
+.semi-sidesheet-body::-webkit-scrollbar,
+.table-scroll-card .semi-card-body::-webkit-scrollbar,
+.pricing-sidebar::-webkit-scrollbar,
+.pricing-view-container::-webkit-scrollbar,
+.image-list-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.semi-table-body::-webkit-scrollbar-thumb,
+.semi-sidesheet-body::-webkit-scrollbar-thumb,
+.table-scroll-card .semi-card-body::-webkit-scrollbar-thumb,
+.pricing-sidebar::-webkit-scrollbar-thumb,
+.pricing-view-container::-webkit-scrollbar-thumb,
+.image-list-scroll::-webkit-scrollbar-thumb {
+  background: var(--na-scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+.semi-table-body::-webkit-scrollbar-thumb:hover,
+.semi-sidesheet-body::-webkit-scrollbar-thumb:hover,
+.table-scroll-card .semi-card-body::-webkit-scrollbar-thumb:hover,
+.pricing-sidebar::-webkit-scrollbar-thumb:hover,
+.pricing-view-container::-webkit-scrollbar-thumb:hover,
+.image-list-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--na-scrollbar-thumb-hover);
+}
+
+.semi-table-body::-webkit-scrollbar-track,
+.semi-sidesheet-body::-webkit-scrollbar-track,
+.table-scroll-card .semi-card-body::-webkit-scrollbar-track,
+.pricing-sidebar::-webkit-scrollbar-track,
+.pricing-view-container::-webkit-scrollbar-track,
+.image-list-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---- Layout Canvas & Header / Sidebar Shell ---- */
+.semi-layout {
+  background-color: var(--semi-color-bg-0);
+}
+
+.na-glass-header {
+  background-color: var(--na-header-bg);
+  border-bottom: 1px solid var(--na-header-border);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+}
+
+html[data-theme-glass='off'] .na-glass-header {
+  background-color: var(--semi-color-bg-1);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.na-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--semi-color-text-1);
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.na-nav-link:hover {
+  color: var(--na-accent-text);
+  background-color: var(--semi-color-fill-0);
+}
+
+.na-nav-link-active,
+.na-nav-link-active:hover {
+  color: var(--na-accent-text);
+  background-color: var(--semi-color-primary-light-default);
+  font-weight: 600;
+}
+
+.na-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+  color: var(--semi-color-text-1) !important;
+  background-color: var(--semi-color-fill-0) !important;
+  border: 1px solid transparent !important;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+
+.na-icon-btn:hover {
+  color: var(--semi-color-text-0) !important;
+  background-color: var(--semi-color-fill-1) !important;
+  border-color: var(--semi-color-border) !important;
+}
+
+.na-icon-btn:focus-visible {
+  outline: 2px solid rgba(var(--na-primary-rgb), 0.55);
+  outline-offset: 2px;
+}
+
+/* Polished Sidebar Rail */
+.sidebar-container {
+  background: var(--na-sider-bg);
+  border-right: 1px solid var(--na-sider-border);
+}
+
+.sidebar-nav {
+  background: var(--na-sider-bg);
+  padding: 0 6px;
+}
+
+.sidebar-nav .semi-navigation-item {
+  position: relative;
+  border-radius: 10px !important;
+  margin-bottom: 3px !important;
+  padding: 7px 11px !important;
+  color: var(--semi-color-text-1);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.sidebar-nav .semi-navigation-item:hover {
+  background-color: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+}
+
+.sidebar-nav .semi-navigation-item-selected {
+  background-color: var(--semi-color-primary-light-default) !important;
+  color: var(--na-accent-text) !important;
+  font-weight: 600;
+}
+
+.sidebar-nav .semi-navigation-item-selected::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 9999px;
+  background: var(--na-accent-text);
+}
+
+.sidebar-group-label {
+  padding: 8px 12px 6px;
+  color: var(--semi-color-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 1;
+}
+
+.sidebar-collapse-button {
+  background-color: var(--na-sider-bg);
+  box-shadow: 0 -10px 14px -6px var(--na-sider-bg);
+  border-top: 1px solid var(--na-sider-border);
+}
+
+.na-sider-backdrop {
+  position: fixed;
+  inset: 64px 0 0 0;
+  z-index: 98;
+  background-color: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+html[data-theme-glass='off'] .na-sider-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Footer accent orb */
+.na-footer-orb {
+  background: var(--na-gradient-brand);
+  opacity: 0.14;
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+html.dark .na-footer-orb {
+  opacity: 0.2;
+}
+
+/* ---- Home / Landing Hero Craft ---- */
+.na-hero-section {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(
+      ellipse 80% 55% at 50% -10%,
+      rgba(var(--na-primary-rgb), 0.1),
+      transparent 70%
+    ),
+    var(--semi-color-bg-0);
+}
+
+html.dark .na-hero-section {
+  background: radial-gradient(
+      ellipse 80% 55% at 50% -10%,
+      rgba(var(--na-primary-rgb), 0.16),
+      transparent 70%
+    ),
+    var(--semi-color-bg-0);
+}
+
+.na-hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: linear-gradient(
+      to right,
+      var(--na-hero-grid-color) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, var(--na-hero-grid-color) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(
+    ellipse 75% 65% at 50% 35%,
+    #000 10%,
+    transparent 85%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 75% 65% at 50% 35%,
+    #000 10%,
+    transparent 85%
+  );
+}
+
+/* Theme-reactive ambient hero glows & shimmer headline */
+.blur-ball-indigo {
+  background: var(--na-hero-glow-1);
+  opacity: 0.24;
+}
+
+.blur-ball-teal {
+  background: var(--na-hero-glow-2);
+  opacity: 0.2;
+}
+
+html.dark .blur-ball-indigo {
+  opacity: 0.34;
+}
+
+html.dark .blur-ball-teal {
+  opacity: 0.28;
+}
+
+.shine-text {
+  background: var(--na-gradient-brand);
+  background-size: 180% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sweep-shine 6s ease-in-out infinite alternate;
+}
+
+html.dark .shine-text {
+  background: var(--na-gradient-brand);
+  background-size: 180% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.na-hero-url-bar {
+  background-color: var(--na-header-bg);
+  border: 1px solid var(--semi-color-border);
+  border-radius: 9999px;
+  box-shadow: var(--na-card-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 4px 6px 4px 12px;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.na-hero-url-bar:focus-within,
+.na-hero-url-bar:hover {
+  border-color: var(--na-card-hover-border);
+  box-shadow:
+    0 0 0 3px rgba(var(--na-primary-rgb), 0.1),
+    var(--na-card-hover-shadow);
+}
+
+html[data-theme-glass='off'] .na-hero-url-bar {
+  background-color: var(--semi-color-bg-1);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.na-hero-cta {
+  box-shadow: 0 8px 22px -6px rgba(var(--na-primary-rgb), 0.45);
+  transition:
+    transform 160ms ease,
+    box-shadow 180ms ease,
+    background-color 160ms ease;
+}
+
+.na-hero-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -6px rgba(var(--na-primary-rgb), 0.55);
+}
+
+.na-vendor-chip {
+  background-color: var(--na-card-bg);
+  border: 1px solid var(--na-card-border);
+  border-radius: 14px;
+  box-shadow: var(--na-card-shadow);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.na-vendor-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--na-card-hover-border);
+  box-shadow: var(--na-card-hover-shadow);
+}
+
+/* ---- Auth Canvas & Frosted Card ---- */
+.na-auth-canvas {
+  position: relative;
+  min-height: calc(100vh - 64px);
+  min-height: calc(100dvh - 64px);
+  background: radial-gradient(
+      circle at 18% 18%,
+      rgba(var(--na-primary-rgb), 0.09),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 82% 80%,
+      rgba(var(--na-secondary-rgb), 0.08),
+      transparent 44%
+    ),
+    var(--semi-color-bg-0);
+}
+
+html.dark .na-auth-canvas {
+  background: radial-gradient(
+      circle at 18% 18%,
+      rgba(var(--na-primary-rgb), 0.16),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 82% 80%,
+      rgba(var(--na-secondary-rgb), 0.12),
+      transparent 46%
+    ),
+    var(--semi-color-bg-0);
+}
+
+.na-auth-card {
+  position: relative;
+  background-color: var(--na-card-bg) !important;
+  border: 1px solid var(--na-card-border) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--na-shadow-modal) !important;
+  overflow: hidden;
+}
+
+.na-auth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--na-gradient-brand);
+  z-index: 2;
+}
+
+/* ---- Dashboard Stat Cards ---- */
+.na-stat-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--na-card-bg);
+  border: 1px solid var(--na-card-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--na-card-shadow);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.na-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--na-card-hover-border) !important;
+  box-shadow: var(--na-card-hover-shadow);
+}
+
+.na-stat-accent-blue {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(59, 130, 246, 0.1),
+    transparent 58%
+  );
+}
+
+.na-stat-accent-green {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(16, 185, 129, 0.1),
+    transparent 58%
+  );
+}
+
+.na-stat-accent-amber {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(245, 158, 11, 0.11),
+    transparent 58%
+  );
+}
+
+.na-stat-accent-violet {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(139, 92, 246, 0.11),
+    transparent 58%
+  );
+}
+
+html.dark .na-stat-accent-blue {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(59, 130, 246, 0.18),
+    transparent 60%
+  );
+}
+
+html.dark .na-stat-accent-green {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(16, 185, 129, 0.18),
+    transparent 60%
+  );
+}
+
+html.dark .na-stat-accent-amber {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(245, 158, 11, 0.18),
+    transparent 60%
+  );
+}
+
+html.dark .na-stat-accent-violet {
+  background-image: radial-gradient(
+    circle at 100% 0%,
+    rgba(139, 92, 246, 0.2),
+    transparent 60%
+  );
+}
+
+/* ---- Pricing Model Cards ---- */
+.na-model-card {
+  background-color: var(--na-card-bg);
+  border: 1px solid var(--na-card-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--na-card-shadow);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.na-model-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--na-card-hover-border) !important;
+  box-shadow: var(--na-card-hover-shadow);
+}
+
+.na-model-card-selected {
+  border-color: var(--semi-color-primary) !important;
+  background-color: var(--semi-color-primary-light-default) !important;
+  box-shadow:
+    0 0 0 2px rgba(var(--na-primary-rgb), 0.18),
+    var(--na-card-hover-shadow);
+}
+
+/* Harmonize pastel-ball accent cards with active theme */
+.with-pastel-balls {
+  --pb1: rgba(var(--na-primary-rgb), 0.28);
+  --pb2: rgba(var(--na-secondary-rgb), 0.24);
+  --pb3: rgba(var(--na-primary-rgb), 0.16);
+  --pb4: rgba(var(--na-secondary-rgb), 0.18);
+  --pb-opacity: 0.48;
+}
+
+html.dark .with-pastel-balls {
+  --pb1: rgba(var(--na-primary-rgb), 0.34);
+  --pb2: rgba(var(--na-secondary-rgb), 0.28);
+  --pb3: rgba(var(--na-primary-rgb), 0.2);
+  --pb4: rgba(var(--na-secondary-rgb), 0.22);
+  --pb-opacity: 0.32;
+}

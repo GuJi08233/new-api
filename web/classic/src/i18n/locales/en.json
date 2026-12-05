@@ -10140,6 +10140,27 @@
     "超大存档数（>64KB）": "Oversized Saves (>64KB)",
     "平均大小（字节）": "Average Size (Bytes)",
     "最大大小（字节）": "Max Size (Bytes)",
-    "存档 Schema 分布": "Save Schema Distribution"
+    "存档 Schema 分布": "Save Schema Distribution",
+    "个性化界面配色、亮暗模式与视觉质感": "Personalize interface colors, light/dark mode, and visual style",
+    "主题配色": "Theme Palette",
+    "低眩光护眼的北欧冰蓝": "Low-glare, eye-friendly Nordic ice blue",
+    "克制凌厉的黑白曜石": "Minimal, sharp obsidian monochrome",
+    "外观与主题": "Appearance & Theme",
+    "富有未来感的星云紫罗兰": "Futuristic nebula violet",
+    "星云紫": "Nebula Violet",
+    "晴空蓝": "Classic Blue",
+    "曜石极简": "Graphite Mono",
+    "极光冰蓝": "Nord Frost",
+    "樱落绯": "Sakura Rose",
+    "沉稳通透的森林翡翠": "Calm, airy forest emerald",
+    "深海青": "Ocean Teal",
+    "深邃清澈的海洋青蓝": "Deep, lucid ocean cyan-blue",
+    "清透经典的现代蓝调": "Crisp, timeless modern blue",
+    "温润柔和的暖纸琥珀": "Warm, paper-soft amber glow",
+    "琥珀暖阳": "Warm Amber",
+    "磨砂玻璃效果": "Frosted Glass",
+    "细腻优雅的绯红樱粉": "Refined, graceful sakura crimson",
+    "翡翠林": "Emerald Forest",
+    "颜色模式": "Color Mode"
   }
 }

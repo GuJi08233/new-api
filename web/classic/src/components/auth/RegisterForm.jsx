@@ -447,26 +447,36 @@ const RegisterForm = () => {
     }
   };
 
+  const oauthButtonClass =
+    'w-full h-11 flex items-center justify-center !rounded-full border border-semi-color-border bg-semi-color-bg-1 hover:bg-semi-color-fill-0 transition-colors';
+
   const renderOAuthOptions = () => {
     return (
       <div className='flex flex-col items-center'>
-        <div className='w-full max-w-md'>
-          <div className='flex items-center justify-center mb-6 gap-2'>
-            <img src={logo} alt='Logo' className='h-10 rounded-full' />
-            <Title heading={3} className='!text-gray-800'>
+        <div className='w-full'>
+          <div className='flex items-center justify-center mb-6 gap-2.5'>
+            <img
+              src={logo}
+              alt='Logo'
+              className='h-10 w-10 rounded-full object-cover shadow-sm'
+            />
+            <Title
+              heading={3}
+              className='!text-semi-color-text-0 !mb-0 tracking-tight'
+            >
               {systemName}
             </Title>
           </div>
 
-          <Card className='border-0 !rounded-2xl overflow-hidden'>
-            <div className='flex justify-center pt-6 pb-2'>
-              <Title heading={3} className='text-gray-800 dark:text-gray-200'>
+          <Card className='na-auth-card !rounded-2xl overflow-hidden'>
+            <div className='flex justify-center pt-5 pb-2'>
+              <Title heading={3} className='!text-semi-color-text-0 !mb-0'>
                 {t('注 册')}
               </Title>
             </div>
-            <div className='px-2 py-8'>
+            <div className='px-2 sm:px-4 py-6'>
               {invitationCodeEnabled && (
-                <div className='mb-4 px-2'>
+                <div className='mb-4'>
                   <Form>
                     <Form.Input
                       field='invitation_code_oauth'
@@ -475,6 +485,7 @@ const RegisterForm = () => {
                       initValue={invitationCodeInput}
                       onChange={(value) => setInvitationCodeInput(value)}
                       prefix={<IconKey />}
+                      size='large'
                     />
                   </Form>
                 </div>
@@ -483,7 +494,7 @@ const RegisterForm = () => {
                 {status.wechat_login && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={
                       <Icon svg={<WeChatIcon />} style={{ color: '#07C160' }} />
@@ -498,7 +509,7 @@ const RegisterForm = () => {
                 {status.github_oauth && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={<IconGithubLogo size='large' />}
                     onClick={handleGitHubClick}
@@ -512,7 +523,7 @@ const RegisterForm = () => {
                 {status.discord_oauth && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={
                       <SiDiscord
@@ -533,7 +544,7 @@ const RegisterForm = () => {
                 {status.oidc_enabled && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={<OIDCIcon style={{ color: '#1877F2' }} />}
                     onClick={handleOIDCClick}
@@ -546,7 +557,7 @@ const RegisterForm = () => {
                 {status.linuxdo_oauth && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={
                       <LinuxDoIcon
@@ -567,12 +578,12 @@ const RegisterForm = () => {
                 {status.steam_oauth && (
                   <Button
                     theme='outline'
-                    className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                    className={oauthButtonClass}
                     type='tertiary'
                     icon={
                       <SiSteam
                         style={{
-                          color: '#1b2838',
+                          color: 'var(--semi-color-text-0)',
                           width: '20px',
                           height: '20px',
                         }}
@@ -590,7 +601,7 @@ const RegisterForm = () => {
                     <Button
                       key={provider.slug}
                       theme='outline'
-                      className='w-full h-12 flex items-center justify-center !rounded-full border border-gray-200 hover:bg-gray-50 transition-colors'
+                      className={oauthButtonClass}
                       type='tertiary'
                       icon={getOAuthProviderIcon(provider.icon || '', 20)}
                       onClick={() => handleCustomOAuthClick(provider)}
@@ -618,7 +629,7 @@ const RegisterForm = () => {
                 <Button
                   theme='solid'
                   type='primary'
-                  className='w-full h-12 flex items-center justify-center bg-black text-white !rounded-full hover:bg-gray-800 transition-colors'
+                  className='na-hero-cta w-full h-11 flex items-center justify-center !rounded-full font-medium transition-all'
                   icon={<IconMail size='large' />}
                   onClick={handleEmailRegisterClick}
                   loading={emailRegisterLoading}
@@ -628,11 +639,11 @@ const RegisterForm = () => {
               </div>
 
               <div className='mt-6 text-center text-sm'>
-                <Text>
+                <Text type='secondary'>
                   {t('已有账户？')}{' '}
                   <Link
                     to='/login'
-                    className='text-blue-600 hover:text-blue-800 font-medium'
+                    className='text-semi-color-link hover:text-semi-color-link-hover font-medium transition-colors'
                   >
                     {t('登录')}
                   </Link>
@@ -648,21 +659,28 @@ const RegisterForm = () => {
   const renderEmailRegisterForm = () => {
     return (
       <div className='flex flex-col items-center'>
-        <div className='w-full max-w-md'>
-          <div className='flex items-center justify-center mb-6 gap-2'>
-            <img src={logo} alt='Logo' className='h-10 rounded-full' />
-            <Title heading={3} className='!text-gray-800'>
+        <div className='w-full'>
+          <div className='flex items-center justify-center mb-6 gap-2.5'>
+            <img
+              src={logo}
+              alt='Logo'
+              className='h-10 w-10 rounded-full object-cover shadow-sm'
+            />
+            <Title
+              heading={3}
+              className='!text-semi-color-text-0 !mb-0 tracking-tight'
+            >
               {systemName}
             </Title>
           </div>
 
-          <Card className='border-0 !rounded-2xl overflow-hidden'>
-            <div className='flex justify-center pt-6 pb-2'>
-              <Title heading={3} className='text-gray-800 dark:text-gray-200'>
+          <Card className='na-auth-card !rounded-2xl overflow-hidden'>
+            <div className='flex justify-center pt-5 pb-2'>
+              <Title heading={3} className='!text-semi-color-text-0 !mb-0'>
                 {t('注 册')}
               </Title>
             </div>
-            <div className='px-2 py-8'>
+            <div className='px-2 sm:px-4 py-6'>
               <Form className='space-y-3'>
                 <Form.Input
                   field='username'
@@ -671,6 +689,7 @@ const RegisterForm = () => {
                   name='username'
                   onChange={(value) => handleChange('username', value)}
                   prefix={<IconUser />}
+                  size='large'
                 />
 
                 <Form.Input
@@ -681,6 +700,7 @@ const RegisterForm = () => {
                   mode='password'
                   onChange={(value) => handleChange('password', value)}
                   prefix={<IconLock />}
+                  size='large'
                 />
 
                 <Form.Input
@@ -691,6 +711,7 @@ const RegisterForm = () => {
                   mode='password'
                   onChange={(value) => handleChange('password2', value)}
                   prefix={<IconLock />}
+                  size='large'
                 />
 
                 {showEmailVerification && (
@@ -703,6 +724,7 @@ const RegisterForm = () => {
                       type='email'
                       onChange={(value) => handleChange('email', value)}
                       prefix={<IconMail />}
+                      size='large'
                       suffix={
                         <Button
                           onClick={sendVerificationCode}
@@ -724,6 +746,7 @@ const RegisterForm = () => {
                         handleChange('verification_code', value)
                       }
                       prefix={<IconKey />}
+                      size='large'
                     />
                   </>
                 )}
@@ -737,16 +760,17 @@ const RegisterForm = () => {
                     initValue={invitationCodeInput}
                     onChange={(value) => setInvitationCodeInput(value)}
                     prefix={<IconKey />}
+                    size='large'
                   />
                 )}
 
                 {(hasUserAgreement || hasPrivacyPolicy) && (
-                  <div className='pt-4'>
+                  <div className='pt-3'>
                     <Checkbox
                       checked={agreedToTerms}
                       onChange={(e) => setAgreedToTerms(e.target.checked)}
                     >
-                      <Text size='small' className='text-gray-600'>
+                      <Text size='small' className='text-semi-color-text-2'>
                         {t('我已阅读并同意')}
                         {hasUserAgreement && (
                           <>
@@ -754,7 +778,7 @@ const RegisterForm = () => {
                               href='/user-agreement'
                               target='_blank'
                               rel='noopener noreferrer'
-                              className='text-blue-600 hover:text-blue-800 mx-1'
+                              className='text-semi-color-link hover:text-semi-color-link-hover mx-1 transition-colors'
                             >
                               {t('用户协议')}
                             </a>
@@ -767,7 +791,7 @@ const RegisterForm = () => {
                               href='/privacy-policy'
                               target='_blank'
                               rel='noopener noreferrer'
-                              className='text-blue-600 hover:text-blue-800 mx-1'
+                              className='text-semi-color-link hover:text-semi-color-link-hover mx-1 transition-colors'
                             >
                               {t('隐私政策')}
                             </a>
@@ -778,10 +802,11 @@ const RegisterForm = () => {
                   </div>
                 )}
 
-                <div className='space-y-2 pt-2'>
+                <div className='space-y-2 pt-3'>
                   <Button
                     theme='solid'
-                    className='w-full !rounded-full'
+                    size='large'
+                    className='na-hero-cta w-full !rounded-full font-medium'
                     type='primary'
                     htmlType='submit'
                     onClick={handleSubmit}
@@ -805,7 +830,7 @@ const RegisterForm = () => {
                     <Button
                       theme='outline'
                       type='tertiary'
-                      className='w-full !rounded-full'
+                      className='w-full !rounded-full border border-semi-color-border'
                       onClick={handleOtherRegisterOptionsClick}
                       loading={otherRegisterOptionsLoading}
                     >
@@ -816,11 +841,11 @@ const RegisterForm = () => {
               )}
 
               <div className='mt-6 text-center text-sm'>
-                <Text>
+                <Text type='secondary'>
                   {t('已有账户？')}{' '}
                   <Link
                     to='/login'
-                    className='text-blue-600 hover:text-blue-800 font-medium'
+                    className='text-semi-color-link hover:text-semi-color-link-hover font-medium transition-colors'
                   >
                     {t('登录')}
                   </Link>
@@ -873,17 +898,26 @@ const RegisterForm = () => {
   };
 
   return (
-    <div className='relative overflow-hidden bg-gray-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8'>
+    <div className='na-auth-canvas relative overflow-hidden bg-semi-color-bg-0 flex items-center justify-center min-h-[calc(100vh-64px)] py-12 px-4 sm:px-6 lg:px-8'>
       {/* 背景模糊晕染球 */}
       <div
-        className='blur-ball blur-ball-indigo'
-        style={{ top: '-80px', right: '-80px', transform: 'none' }}
+        className='blur-ball blur-ball-indigo z-0'
+        aria-hidden='true'
+        style={{
+          top: '-80px',
+          right: '-80px',
+          transform: 'none',
+        }}
       />
       <div
-        className='blur-ball blur-ball-teal'
-        style={{ top: '50%', left: '-120px' }}
+        className='blur-ball blur-ball-teal z-0'
+        aria-hidden='true'
+        style={{
+          top: '50%',
+          left: '-120px',
+        }}
       />
-      <div className='w-full max-w-sm mt-[60px]'>
+      <div className='relative z-10 w-full max-w-[420px] mt-[40px] sm:mt-[56px]'>
         {showEmailRegister || !hasOAuthRegisterOptions
           ? renderEmailRegisterForm()
           : renderOAuthOptions()}

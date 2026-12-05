@@ -5,7 +5,56 @@
     <link rel="icon" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="google" content="notranslate" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#F5F7FB" />
+    <script>
+      (function () {
+        try {
+          var VALID = {
+            classic: 1,
+            ocean: 1,
+            emerald: 1,
+            amber: 1,
+            violet: 1,
+            rose: 1,
+            graphite: 1,
+            nord: 1,
+          };
+          var mode = localStorage.getItem('theme-mode') || 'auto';
+          var preset = localStorage.getItem('theme-preset') || 'classic';
+          if (!VALID[preset]) preset = 'classic';
+          var glass =
+            localStorage.getItem('theme-glass') === 'false' ? 'off' : 'on';
+          var isDark =
+            mode === 'dark' ||
+            (mode !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.dataset.themePreset = preset;
+          root.dataset.themeGlass = glass;
+          if (isDark) {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var META = {
+            classic: ['#F5F7FB', '#0B101B'],
+            ocean: ['#EFF7FA', '#06131C'],
+            emerald: ['#F1F8F5', '#06140F'],
+            amber: ['#FAF6F0', '#14100C'],
+            violet: ['#F6F3FC', '#0E0B1A'],
+            rose: ['#FCF3F6', '#160B10'],
+            graphite: ['#F4F4F5', '#09090B'],
+            nord: ['#ECEFF4', '#1D222C'],
+          };
+          var metaEl = document.querySelector('meta[name="theme-color"]');
+          if (metaEl && META[preset]) {
+            metaEl.setAttribute('content', META[preset][isDark ? 1 : 0]);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       lang="zh"
@@ -23,6 +72,15 @@
   </head>
 
   <body>
+    <script>
+      (function () {
+        try {
+          if (document.documentElement.classList.contains('dark')) {
+            document.body.setAttribute('theme-mode', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root" translate="no" class="notranslate"></div>
     <script type="module" src="/src/index.jsx"></script>

@@ -10520,6 +10520,27 @@
     "超大存档数（>64KB）": "Bản lưu quá lớn (>64KB)",
     "平均大小（字节）": "Kích thước trung bình (byte)",
     "最大大小（字节）": "Kích thước tối đa (byte)",
-    "存档 Schema 分布": "Phân bố Schema bản lưu"
+    "存档 Schema 分布": "Phân bố Schema bản lưu",
+    "个性化界面配色、亮暗模式与视觉质感": "Tùy chỉnh bảng màu, chế độ sáng/tối và hiệu ứng giao diện",
+    "主题配色": "Bảng màu chủ đề",
+    "低眩光护眼的北欧冰蓝": "Xanh băng Bắc Âu dịu mắt, giảm chói",
+    "克制凌厉的黑白曜石": "Đơn sắc than chì sắc nét và tối giản",
+    "外观与主题": "Giao diện & Chủ đề",
+    "富有未来感的星云紫罗兰": "Sắc tím tinh vân mang hơi thở tương lai",
+    "星云紫": "Tím tinh vân",
+    "晴空蓝": "Xanh cổ điển",
+    "曜石极简": "Than chì tối giản",
+    "极光冰蓝": "Băng lam Bắc Âu",
+    "樱落绯": "Hồng anh đào",
+    "沉稳通透的森林翡翠": "Sắc xanh ngọc lục bảo điềm tĩnh và dịu mát",
+    "深海青": "Xanh đại dương",
+    "深邃清澈的海洋青蓝": "Sắc xanh lam đại dương sâu thẳm và thanh thoát",
+    "清透经典的现代蓝调": "Sắc xanh hiện đại, trong trẻo và kinh điển",
+    "温润柔和的暖纸琥珀": "Sắc hổ phách dịu ấm như giấy cổ điển",
+    "琥珀暖阳": "Hổ phách ấm",
+    "磨砂玻璃效果": "Hiệu ứng kính mờ",
+    "细腻优雅的绯红樱粉": "Sắc hồng anh đào tinh tế và thanh lịch",
+    "翡翠林": "Ngọc lục bảo",
+    "颜色模式": "Chế độ màu"
   }
 }

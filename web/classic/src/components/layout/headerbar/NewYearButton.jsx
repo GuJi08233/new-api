@@ -38,10 +38,10 @@ const NewYearButton = ({ isNewYear }) => {
     <Dropdown
       position='bottomRight'
       render={
-        <Dropdown.Menu className='!bg-semi-color-bg-overlay !border-semi-color-border !shadow-lg !rounded-lg dark:!bg-gray-700 dark:!border-gray-600'>
+        <Dropdown.Menu>
           <Dropdown.Item
             onClick={handleNewYearClick}
-            className='!text-semi-color-text-0 hover:!bg-semi-color-fill-1 dark:!text-gray-200 dark:hover:!bg-gray-600'
+            className='!px-3 !py-1.5 !text-sm !text-semi-color-text-0 hover:!bg-semi-color-fill-1'
           >
             Happy New Year!!! 🎉
           </Dropdown.Item>
@@ -51,9 +51,9 @@ const NewYearButton = ({ isNewYear }) => {
       <Button
         theme='borderless'
         type='tertiary'
-        icon={<span className='text-xl'>🎉</span>}
+        icon={<span className='text-lg leading-none'>🎉</span>}
         aria-label='New Year'
-        className='!p-1.5 !text-current focus:!bg-semi-color-fill-1 dark:focus:!bg-gray-700 rounded-full'
+        className='na-icon-btn !w-8 !h-8 !p-0'
       />
     </Dropdown>
   );

@@ -18,9 +18,20 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      'na-on-primary': 'var(--na-on-primary)',
+      'na-accent-text': 'var(--na-accent-text)',
+      'na-header-bg': 'var(--na-header-bg)',
+      'na-header-border': 'var(--na-header-border)',
+      'na-sider-bg': 'var(--na-sider-bg)',
+      'na-sider-border': 'var(--na-sider-border)',
+      'na-card-bg': 'var(--na-card-bg)',
+      'na-card-border': 'var(--na-card-border)',
       'semi-color-white': 'var(--semi-color-white)',
       'semi-color-black': 'var(--semi-color-black)',
       'semi-color-primary': 'var(--semi-color-primary)',

@@ -47,17 +47,27 @@ const FooterBar = () => {
 
   const customFooter = useMemo(
     () => (
-      <footer className='relative h-auto py-16 px-6 md:px-24 w-full flex flex-col items-center justify-between overflow-hidden'>
-        <div className='absolute hidden md:block top-[204px] left-[-100px] w-[151px] h-[151px] rounded-full bg-[#FFD166]'></div>
-        <div className='absolute md:hidden bottom-[20px] left-[-50px] w-[80px] h-[80px] rounded-full bg-[#FFD166] opacity-60'></div>
+      <footer
+        className={`relative h-auto border-t border-semi-color-border px-6 md:px-24 w-full flex flex-col items-center justify-between overflow-hidden ${
+          isDemoSiteMode ? 'py-14' : 'py-8'
+        }`}
+      >
+        <div
+          aria-hidden='true'
+          className='na-footer-orb absolute hidden md:block -bottom-12 -left-16 w-[220px] h-[220px] rounded-full'
+        />
+        <div
+          aria-hidden='true'
+          className='na-footer-orb absolute md:hidden bottom-2 -left-10 w-[120px] h-[120px] rounded-full'
+        />
 
         {isDemoSiteMode && (
-          <div className='flex flex-col md:flex-row justify-between w-full max-w-[1110px] mb-10 gap-8'>
+          <div className='relative z-10 flex flex-col md:flex-row justify-between w-full max-w-[1110px] mb-10 gap-8'>
             <div className='flex-shrink-0'>
               <img
                 src={logo}
                 alt={systemName}
-                className='w-16 h-16 rounded-full bg-gray-800 p-1.5 object-contain'
+                className='w-16 h-16 rounded-2xl bg-semi-color-fill-0 border border-semi-color-border p-1.5 object-contain shadow-sm'
               />
             </div>
 
@@ -66,12 +76,12 @@ const FooterBar = () => {
                 <p className='!text-semi-color-text-0 font-semibold mb-5'>
                   {t('关于我们')}
                 </p>
-                <div className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-3.5'>
                   <a
                     href='https://docs.newapi.pro/wiki/project-introduction/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('关于项目')}
                   </a>
@@ -79,7 +89,7 @@ const FooterBar = () => {
                     href='https://docs.newapi.pro/support/community-interaction/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('联系我们')}
                   </a>
@@ -87,7 +97,7 @@ const FooterBar = () => {
                     href='https://docs.newapi.pro/wiki/features-introduction/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('功能特性')}
                   </a>
@@ -98,12 +108,12 @@ const FooterBar = () => {
                 <p className='!text-semi-color-text-0 font-semibold mb-5'>
                   {t('文档')}
                 </p>
-                <div className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-3.5'>
                   <a
                     href='https://docs.newapi.pro/getting-started/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('快速开始')}
                   </a>
@@ -111,7 +121,7 @@ const FooterBar = () => {
                     href='https://docs.newapi.pro/installation/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('安装指南')}
                   </a>
@@ -119,7 +129,7 @@ const FooterBar = () => {
                     href='https://docs.newapi.pro/api/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     {t('API 文档')}
                   </a>
@@ -130,12 +140,12 @@ const FooterBar = () => {
                 <p className='!text-semi-color-text-0 font-semibold mb-5'>
                   {t('相关项目')}
                 </p>
-                <div className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-3.5'>
                   <a
                     href='https://github.com/songquanpeng/one-api'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     One API
                   </a>
@@ -143,7 +153,7 @@ const FooterBar = () => {
                     href='https://github.com/novicezk/midjourney-proxy'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     Midjourney-Proxy
                   </a>
@@ -151,7 +161,7 @@ const FooterBar = () => {
                     href='https://github.com/Calcium-Ion/neko-api-key-tool'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     neko-api-key-tool
                   </a>
@@ -162,12 +172,12 @@ const FooterBar = () => {
                 <p className='!text-semi-color-text-0 font-semibold mb-5'>
                   {t('友情链接')}
                 </p>
-                <div className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-3.5'>
                   <a
                     href='https://github.com/Calcium-Ion/new-api-horizon'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     new-api-horizon
                   </a>
@@ -175,7 +185,7 @@ const FooterBar = () => {
                     href='https://github.com/coaidev/coai'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     CoAI
                   </a>
@@ -183,7 +193,7 @@ const FooterBar = () => {
                     href='https://www.gpt-load.com/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='!text-semi-color-text-1'
+                    className='!text-semi-color-text-1 hover:!text-semi-color-link transition-colors duration-150'
                   >
                     GPT-Load
                   </a>
@@ -193,22 +203,22 @@ const FooterBar = () => {
           </div>
         )}
 
-        <div className='flex flex-col md:flex-row items-center justify-between w-full max-w-[1110px] gap-6'>
+        <div className='relative z-10 flex flex-col md:flex-row items-center justify-between w-full max-w-[1110px] gap-4'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Typography.Text className='text-sm !text-semi-color-text-1'>
+            <Typography.Text className='text-sm !text-semi-color-text-2'>
               © {currentYear} {systemName}. {t('版权所有')}
             </Typography.Text>
           </div>
 
           <div className='text-sm'>
-            <span className='!text-semi-color-text-1'>
+            <span className='!text-semi-color-text-2'>
               {t('设计与开发由')}{' '}
             </span>
             <a
               href='https://github.com/QuantumNous/new-api'
               target='_blank'
               rel='noopener noreferrer'
-              className='!text-semi-color-primary font-medium'
+              className='!text-semi-color-link hover:underline font-medium transition-colors duration-150'
             >
               New API
             </a>
@@ -226,21 +236,21 @@ const FooterBar = () => {
   return (
     <div className='w-full'>
       {footer ? (
-        <footer className='relative h-auto py-4 px-6 md:px-24 w-full flex items-center justify-center overflow-hidden'>
+        <footer className='relative h-auto py-4 px-6 md:px-24 w-full border-t border-semi-color-border flex items-center justify-center overflow-hidden'>
           <div className='flex flex-col md:flex-row items-center justify-between w-full max-w-[1110px] gap-4'>
             <div
               className='custom-footer na-cb6feafeb3990c78 text-sm !text-semi-color-text-1'
               dangerouslySetInnerHTML={{ __html: sanitizeRichHTML(footer) }}
             ></div>
             <div className='text-sm flex-shrink-0'>
-              <span className='!text-semi-color-text-1'>
+              <span className='!text-semi-color-text-2'>
                 {t('设计与开发由')}{' '}
               </span>
               <a
                 href='https://github.com/QuantumNous/new-api'
                 target='_blank'
                 rel='noopener noreferrer'
-                className='!text-semi-color-primary font-medium'
+                className='!text-semi-color-link hover:underline font-medium transition-colors duration-150'
               >
                 New API
               </a>

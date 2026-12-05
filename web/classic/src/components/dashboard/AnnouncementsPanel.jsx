@@ -38,20 +38,27 @@ const AnnouncementsPanel = ({
   return (
     <Card
       {...CARD_PROPS}
-      className='shadow-sm !rounded-2xl lg:col-span-2'
+      className='!rounded-2xl lg:col-span-2'
       title={
         <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 w-full'>
-          <div className='flex items-center gap-2'>
-            <Bell size={16} />
+          <div className='flex items-center gap-2 text-semi-color-text-0 font-semibold'>
+            <Bell size={16} className='text-na-accent-text' />
             {t('系统公告')}
-            <Tag color='white' shape='circle'>
+            <Tag
+              shape='circle'
+              size='small'
+              style={{
+                backgroundColor: 'var(--semi-color-primary-light-default)',
+                color: 'var(--na-accent-text)',
+              }}
+            >
               {t('显示最新20条')}
             </Tag>
           </div>
           {/* 图例 */}
-          <div className='flex flex-wrap gap-3 text-xs'>
+          <div className='flex flex-wrap gap-3 text-xs font-normal'>
             {announcementLegendData.map((legend, index) => (
-              <div key={index} className='flex items-center gap-1'>
+              <div key={index} className='flex items-center gap-1.5'>
                 <div
                   className='w-2 h-2 rounded-full'
                   style={{
@@ -69,7 +76,7 @@ const AnnouncementsPanel = ({
                                 : '#8b9aa7',
                   }}
                 />
-                <span className='text-gray-600'>{legend.label}</span>
+                <span className='text-semi-color-text-2'>{legend.label}</span>
               </div>
             ))}
           </div>
@@ -79,38 +86,40 @@ const AnnouncementsPanel = ({
     >
       <ScrollableContainer maxHeight='24rem'>
         {announcementData.length > 0 ? (
-          <Timeline mode='left'>
-            {announcementData.map((item, idx) => {
-              const htmlExtra = item.extra
-                ? sanitizeRichHTML(marked.parse(item.extra))
-                : '';
-              return (
-                <Timeline.Item
-                  key={idx}
-                  type={item.type || 'default'}
-                  time={`${item.relative ? item.relative + ' ' : ''}${item.time}`}
-                  extra={
-                    item.extra ? (
+          <div className='p-4'>
+            <Timeline mode='left'>
+              {announcementData.map((item, idx) => {
+                const htmlExtra = item.extra
+                  ? sanitizeRichHTML(marked.parse(item.extra))
+                  : '';
+                return (
+                  <Timeline.Item
+                    key={idx}
+                    type={item.type || 'default'}
+                    time={`${item.relative ? item.relative + ' ' : ''}${item.time}`}
+                    extra={
+                      item.extra ? (
+                        <div
+                          className='text-xs text-semi-color-text-2 mt-1'
+                          dangerouslySetInnerHTML={{ __html: htmlExtra }}
+                        />
+                      ) : null
+                    }
+                  >
+                    <div className='text-sm text-semi-color-text-0 leading-relaxed'>
                       <div
-                        className='text-xs text-gray-500'
-                        dangerouslySetInnerHTML={{ __html: htmlExtra }}
+                        dangerouslySetInnerHTML={{
+                          __html: sanitizeRichHTML(
+                            marked.parse(item.content || ''),
+                          ),
+                        }}
                       />
-                    ) : null
-                  }
-                >
-                  <div>
-                    <div
-                      dangerouslySetInnerHTML={{
-                        __html: sanitizeRichHTML(
-                          marked.parse(item.content || ''),
-                        ),
-                      }}
-                    />
-                  </div>
-                </Timeline.Item>
-              );
-            })}
-          </Timeline>
+                    </div>
+                  </Timeline.Item>
+                );
+              })}
+            </Timeline>
+          </div>
         ) : (
           <div className='flex justify-center items-center py-8'>
             <Empty

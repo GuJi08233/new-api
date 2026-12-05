@@ -39,10 +39,12 @@ const FaqPanel = ({
   return (
     <Card
       {...CARD_PROPS}
-      className='shadow-sm !rounded-2xl lg:col-span-1'
+      className='!rounded-2xl lg:col-span-1'
       title={
-        <div className={FLEX_CENTER_GAP2}>
-          <HelpCircle size={16} />
+        <div
+          className={`${FLEX_CENTER_GAP2} text-semi-color-text-0 font-semibold`}
+        >
+          <HelpCircle size={16} className='text-na-accent-text' />
           {t('常见问答')}
         </div>
       }
@@ -50,25 +52,28 @@ const FaqPanel = ({
     >
       <ScrollableContainer maxHeight='24rem'>
         {faqData.length > 0 ? (
-          <Collapse
-            accordion
-            expandIcon={<IconPlus />}
-            collapseIcon={<IconMinus />}
-          >
-            {faqData.map((item, index) => (
-              <Collapse.Panel
-                key={index}
-                header={item.question}
-                itemKey={index.toString()}
-              >
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeRichHTML(marked.parse(item.answer || '')),
-                  }}
-                />
-              </Collapse.Panel>
-            ))}
-          </Collapse>
+          <div className='p-2'>
+            <Collapse
+              accordion
+              expandIcon={<IconPlus />}
+              collapseIcon={<IconMinus />}
+            >
+              {faqData.map((item, index) => (
+                <Collapse.Panel
+                  key={index}
+                  header={item.question}
+                  itemKey={index.toString()}
+                >
+                  <div
+                    className='text-sm text-semi-color-text-1 leading-relaxed'
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeRichHTML(marked.parse(item.answer || '')),
+                    }}
+                  />
+                </Collapse.Panel>
+              ))}
+            </Collapse>
+          </div>
         ) : (
           <div className='flex justify-center items-center py-8'>
             <Empty

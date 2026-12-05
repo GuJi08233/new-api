@@ -345,8 +345,8 @@ const SiderBar = ({ onNavigate = () => {} }) => {
     }
   }, [collapsed]);
 
-  // 选中高亮颜色（统一）
-  const SELECTED_COLOR = 'var(--semi-color-primary)';
+  // 选中高亮颜色（统一，兼顾亮暗模式无障碍对比度）
+  const SELECTED_COLOR = 'var(--na-accent-text, var(--semi-color-primary))';
 
   // 渲染自定义菜单项
   const renderNavItem = (item) => {
@@ -362,15 +362,22 @@ const SiderBar = ({ onNavigate = () => {} }) => {
         itemKey={item.itemKey}
         text={
           <span
-            className='truncate font-medium text-sm'
+            className={`truncate text-sm ${
+              isSelected ? 'font-semibold' : 'font-medium'
+            }`}
             style={{ color: textColor }}
           >
             {item.text}
           </span>
         }
         icon={
-          <div className='sidebar-icon-container flex-shrink-0'>
-            {getLucideIcon(item.itemKey, isSelected)}
+          <div
+            className={`sidebar-icon-container flex-shrink-0 ${
+              isSelected ? 'scale-105' : ''
+            }`}
+            style={{ color: isSelected ? SELECTED_COLOR : 'currentColor' }}
+          >
+            {getLucideIcon(item.itemKey, false)}
           </div>
         }
         className={item.className}
@@ -390,15 +397,22 @@ const SiderBar = ({ onNavigate = () => {} }) => {
           itemKey={item.itemKey}
           text={
             <span
-              className='truncate font-medium text-sm'
+              className={`truncate text-sm ${
+                isSelected ? 'font-semibold' : 'font-medium'
+              }`}
               style={{ color: textColor }}
             >
               {item.text}
             </span>
           }
           icon={
-            <div className='sidebar-icon-container flex-shrink-0'>
-              {getLucideIcon(item.itemKey, isSelected)}
+            <div
+              className={`sidebar-icon-container flex-shrink-0 ${
+                isSelected ? 'scale-105' : ''
+              }`}
+              style={{ color: isSelected ? SELECTED_COLOR : 'currentColor' }}
+            >
+              {getLucideIcon(item.itemKey, false)}
             </div>
           }
         >
@@ -412,7 +426,9 @@ const SiderBar = ({ onNavigate = () => {} }) => {
                 itemKey={subItem.itemKey}
                 text={
                   <span
-                    className='truncate font-medium text-sm'
+                    className={`truncate text-sm ${
+                      isSubSelected ? 'font-semibold' : 'font-medium'
+                    }`}
                     style={{ color: subTextColor }}
                   >
                     {subItem.text}
@@ -448,9 +464,6 @@ const SiderBar = ({ onNavigate = () => {} }) => {
           isCollapsed={collapsed}
           onCollapseChange={toggleCollapsed}
           selectedKeys={selectedKeys}
-          itemStyle='sidebar-nav-item'
-          hoverStyle='sidebar-nav-item:hover'
-          selectedStyle='sidebar-nav-item-selected'
           renderWrapper={({ itemElement, props }) => {
             const to =
               routerMapState[props.itemKey] || routerMap[props.itemKey];
@@ -545,21 +558,22 @@ const SiderBar = ({ onNavigate = () => {} }) => {
             theme='outline'
             type='tertiary'
             size='small'
+            aria-label={collapsed ? t('打开侧边栏') : t('收起侧边栏')}
             icon={
               <ChevronLeft
                 size={16}
                 strokeWidth={2.5}
                 color='var(--semi-color-text-2)'
+                className='transition-transform duration-200'
                 style={{
                   transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)',
                 }}
               />
             }
             onClick={toggleCollapsed}
-            icononly={collapsed}
             style={
               collapsed
-                ? { width: 36, height: 24, padding: 0 }
+                ? { width: 36, height: 28, padding: 0 }
                 : { padding: '4px 12px', width: '100%' }
             }
           >

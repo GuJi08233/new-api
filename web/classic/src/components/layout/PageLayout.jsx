@@ -37,6 +37,7 @@ import {
 } from '../../helpers';
 import { UserContext } from '../../context/User';
 import { StatusContext } from '../../context/Status';
+import { useActualTheme } from '../../context/Theme';
 import { useLocation } from 'react-router-dom';
 import { normalizeLanguage } from '../../i18n/language';
 const { Sider, Content, Header } = Layout;
@@ -49,6 +50,7 @@ const PageLayout = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { i18n } = useTranslation();
   const location = useLocation();
+  const actualTheme = useActualTheme();
 
   const cardProPages = [
     '/console/channel',
@@ -152,6 +154,7 @@ const PageLayout = () => {
         display: 'flex',
         flexDirection: 'column',
         overflow: isMobile ? 'visible' : 'hidden',
+        backgroundColor: 'var(--semi-color-bg-0)',
       }}
     >
       <Header
@@ -177,6 +180,14 @@ const PageLayout = () => {
           flexDirection: 'column',
         }}
       >
+        {isMobile && showSider && (
+          <div
+            role='presentation'
+            aria-hidden='true'
+            className='na-sider-backdrop'
+            onClick={() => setDrawerOpen(false)}
+          />
+        )}
         {showSider && (
           <Sider
             className='app-sider'
@@ -234,7 +245,7 @@ const PageLayout = () => {
           )}
         </Layout>
       </Layout>
-      <ToastContainer />
+      <ToastContainer theme={actualTheme} />
     </Layout>
   );
 };

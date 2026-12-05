@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import SkeletonWrapper from '../components/SkeletonWrapper';
 
 const Navigation = ({
@@ -29,13 +29,10 @@ const Navigation = ({
   pricingRequireAuth,
   rankingsRequireAuth,
 }) => {
-  const renderNavLinks = () => {
-    const baseClasses =
-      'flex-shrink-0 flex items-center gap-1 font-semibold rounded-md transition-all duration-200 ease-in-out';
-    const hoverClasses = 'hover:text-semi-color-primary';
-    const spacingClasses = isMobile ? 'p-1' : 'p-2';
+  const location = useLocation();
 
-    const commonLinkClasses = `${baseClasses} ${spacingClasses} ${hoverClasses}`;
+  const renderNavLinks = () => {
+    const mobileSizing = isMobile ? '!px-2.5 !py-1 !text-xs' : '';
 
     return mainNavLinks.map((link) => {
       const linkContent = <span>{link.text}</span>;
@@ -47,7 +44,7 @@ const Navigation = ({
             href={link.externalLink}
             target='_blank'
             rel='noopener noreferrer'
-            className={commonLinkClasses}
+            className={`na-nav-link flex-shrink-0 ${mobileSizing}`}
           >
             {linkContent}
           </a>
@@ -61,7 +58,11 @@ const Navigation = ({
       if (link.itemKey === 'pricing' && pricingRequireAuth && !userState.user) {
         targetPath = '/login';
       }
-      if (link.itemKey === 'rankings' && rankingsRequireAuth && !userState.user) {
+      if (
+        link.itemKey === 'rankings' &&
+        rankingsRequireAuth &&
+        !userState.user
+      ) {
         targetPath = '/login';
       }
       // 游戏中心始终要求登录
@@ -69,8 +70,21 @@ const Navigation = ({
         targetPath = '/login';
       }
 
+      const isActive =
+        link.to === '/'
+          ? location.pathname === '/'
+          : location.pathname === link.to ||
+            location.pathname.startsWith(`${link.to}/`);
+
       return (
-        <Link key={link.itemKey} to={targetPath} className={commonLinkClasses}>
+        <Link
+          key={link.itemKey}
+          to={targetPath}
+          aria-current={isActive ? 'page' : undefined}
+          className={`na-nav-link flex-shrink-0 ${mobileSizing} ${
+            isActive ? 'na-nav-link-active' : ''
+          }`}
+        >
           {linkContent}
         </Link>
       );
@@ -78,7 +92,7 @@ const Navigation = ({
   };
 
   return (
-    <nav className='flex flex-1 items-center gap-1 lg:gap-2 mx-2 md:mx-4 overflow-x-auto whitespace-nowrap scrollbar-hide'>
+    <nav className='flex flex-1 items-center gap-1 lg:gap-1.5 mx-2 md:mx-4 overflow-x-auto whitespace-nowrap scrollbar-hide'>
       <SkeletonWrapper
         loading={isLoading}
         type='navigation'

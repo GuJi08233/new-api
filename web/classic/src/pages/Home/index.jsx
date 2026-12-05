@@ -71,6 +71,39 @@ import {
 
 const { Text } = Typography;
 
+const ENDPOINT_ITEMS = API_ENDPOINTS.map((e) => ({ value: e }));
+
+const VENDOR_ITEMS = [
+  { key: 'moonshot', label: 'Moonshot', icon: <Moonshot size={28} /> },
+  { key: 'openai', label: 'OpenAI', icon: <OpenAI size={28} /> },
+  { key: 'xai', label: 'xAI', icon: <XAI size={28} /> },
+  { key: 'zhipu', label: 'Zhipu', icon: <Zhipu.Color size={28} /> },
+  {
+    key: 'volcengine',
+    label: 'Volcengine',
+    icon: <Volcengine.Color size={28} />,
+  },
+  { key: 'cohere', label: 'Cohere', icon: <Cohere.Color size={28} /> },
+  { key: 'claude', label: 'Claude', icon: <Claude.Color size={28} /> },
+  { key: 'gemini', label: 'Gemini', icon: <Gemini.Color size={28} /> },
+  { key: 'suno', label: 'Suno', icon: <Suno size={28} /> },
+  { key: 'minimax', label: 'MiniMax', icon: <Minimax.Color size={28} /> },
+  { key: 'wenxin', label: 'Wenxin', icon: <Wenxin.Color size={28} /> },
+  { key: 'spark', label: 'Spark', icon: <Spark.Color size={28} /> },
+  { key: 'qingyan', label: 'Qingyan', icon: <Qingyan.Color size={28} /> },
+  { key: 'deepseek', label: 'DeepSeek', icon: <DeepSeek.Color size={28} /> },
+  { key: 'qwen', label: 'Qwen', icon: <Qwen.Color size={28} /> },
+  { key: 'midjourney', label: 'Midjourney', icon: <Midjourney size={28} /> },
+  { key: 'grok', label: 'Grok', icon: <Grok size={28} /> },
+  { key: 'azureai', label: 'Azure AI', icon: <AzureAI.Color size={28} /> },
+  { key: 'hunyuan', label: 'Hunyuan', icon: <Hunyuan.Color size={28} /> },
+  {
+    key: 'xinference',
+    label: 'Xinference',
+    icon: <Xinference.Color size={28} />,
+  },
+];
+
 const Home = () => {
   const { t, i18n } = useTranslation();
   const [statusState] = useContext(StatusContext);
@@ -83,37 +116,41 @@ const Home = () => {
   const docsLink = statusState?.status?.docs_link || '';
   const serverAddress =
     statusState?.status?.server_address || `${window.location.origin}`;
-  const endpointItems = API_ENDPOINTS.map((e) => ({ value: e }));
   const [endpointIndex, setEndpointIndex] = useState(0);
   const isChinese = i18n.language.startsWith('zh');
 
   const displayHomePageContent = async () => {
     setHomePageContent(localStorage.getItem('home_page_content') || '');
-    const res = await API.get('/api/home_page_content');
-    const { success, message, data } = res.data;
-    if (success) {
-      let content = data;
-      if (!data.startsWith('https://')) {
-        content = marked.parse(data);
-      }
-      setHomePageContent(content);
-      localStorage.setItem('home_page_content', content);
-
-      // 如果内容是 URL，则发送主题模式
-      if (data.startsWith('https://')) {
-        const iframe = document.querySelector('iframe');
-        if (iframe) {
-          iframe.onload = () => {
-            iframe.contentWindow.postMessage({ themeMode: actualTheme }, '*');
-            iframe.contentWindow.postMessage({ lang: i18n.language }, '*');
-          };
+    try {
+      const res = await API.get('/api/home_page_content');
+      const { success, message, data } = res.data;
+      if (success) {
+        let content = data;
+        if (!data.startsWith('https://')) {
+          content = marked.parse(data);
         }
+        setHomePageContent(content);
+        localStorage.setItem('home_page_content', content);
+
+        // 如果内容是 URL，则发送主题模式
+        if (data.startsWith('https://')) {
+          const iframe = document.querySelector('iframe');
+          if (iframe) {
+            iframe.onload = () => {
+              iframe.contentWindow.postMessage({ themeMode: actualTheme }, '*');
+              iframe.contentWindow.postMessage({ lang: i18n.language }, '*');
+            };
+          }
+        }
+      } else {
+        showError(message);
+        setHomePageContent('加载首页内容失败...');
       }
-    } else {
-      showError(message);
-      setHomePageContent('加载首页内容失败...');
+    } catch (error) {
+      console.error('获取首页内容失败:', error);
+    } finally {
+      setHomePageContentLoaded(true);
     }
-    setHomePageContentLoaded(true);
   };
 
   const handleCopyBaseURL = async () => {
@@ -144,15 +181,15 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    displayHomePageContent().then();
+    displayHomePageContent();
   }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setEndpointIndex((prev) => (prev + 1) % endpointItems.length);
+      setEndpointIndex((prev) => (prev + 1) % ENDPOINT_ITEMS.length);
     }, 3000);
     return () => clearInterval(timer);
-  }, [endpointItems.length]);
+  }, []);
 
   return (
     <div className='w-full overflow-x-hidden'>
@@ -164,16 +201,20 @@ const Home = () => {
       {homePageContentLoaded && homePageContent === '' ? (
         <div className='w-full overflow-x-hidden'>
           {/* Banner 部分 */}
-          <div className='w-full border-b border-semi-color-border min-h-[500px] md:min-h-[600px] lg:min-h-[700px] relative overflow-x-hidden'>
-            {/* 背景模糊晕染球 */}
-            <div className='blur-ball blur-ball-indigo' />
-            <div className='blur-ball blur-ball-teal' />
-            <div className='flex items-center justify-center h-full px-4 py-20 md:py-24 lg:py-32 mt-10'>
+          <div className='na-hero-section w-full border-b border-semi-color-border min-h-[540px] md:min-h-[620px] lg:min-h-[700px] relative overflow-hidden'>
+            {/* 建筑微网格与主题自适应环境光晕 */}
+            <div className='na-hero-grid' aria-hidden='true' />
+            <div
+              className='blur-ball blur-ball-indigo z-0'
+              aria-hidden='true'
+            />
+            <div className='blur-ball blur-ball-teal z-0' aria-hidden='true' />
+            <div className='relative z-10 flex items-center justify-center h-full px-4 py-20 md:py-28 lg:py-32 mt-10'>
               {/* 居中内容区 */}
-              <div className='flex flex-col items-center justify-center text-center max-w-4xl mx-auto'>
-                <div className='flex flex-col items-center justify-center mb-6 md:mb-8'>
+              <div className='flex flex-col items-center justify-center text-center max-w-4xl mx-auto w-full'>
+                <div className='flex flex-col items-center justify-center mb-7 md:mb-9 w-full'>
                   <h1
-                    className={`text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold text-semi-color-text-0 leading-tight ${isChinese ? 'tracking-wide md:tracking-wider' : ''}`}
+                    className={`text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold text-semi-color-text-0 leading-[1.15] ${isChinese ? 'tracking-wide md:tracking-wider' : 'tracking-tight'}`}
                   >
                     <>
                       {t('统一的')}
@@ -181,15 +222,16 @@ const Home = () => {
                       <span className='shine-text'>{t('大模型接口网关')}</span>
                     </>
                   </h1>
-                  <p className='text-base md:text-lg lg:text-xl text-semi-color-text-1 mt-4 md:mt-6 max-w-xl'>
+                  <p className='text-base md:text-lg lg:text-xl text-semi-color-text-1 mt-4 md:mt-6 max-w-2xl leading-relaxed'>
                     {t('更好的价格，更好的稳定性，只需要将模型基址替换为：')}
                   </p>
                   {/* BASE URL 与端点选择 */}
-                  <div className='flex flex-col md:flex-row items-center justify-center gap-4 w-full mt-4 md:mt-6 max-w-md'>
+                  <div className='na-hero-url-bar flex flex-col md:flex-row items-center justify-center gap-2 w-full mt-5 md:mt-7 max-w-lg'>
                     <Input
                       readonly
                       value={serverAddress}
-                      className='flex-1 !rounded-full'
+                      className='flex-1 !rounded-full !border-0 !bg-transparent'
+                      style={{ boxShadow: 'none' }}
                       size={isMobile ? 'default' : 'large'}
                       suffix={
                         <div className='flex items-center gap-2'>
@@ -200,12 +242,13 @@ const Home = () => {
                             <ScrollItem
                               mode='wheel'
                               cycled={true}
-                              list={endpointItems}
+                              list={ENDPOINT_ITEMS}
                               selectedIndex={endpointIndex}
                               onSelect={({ index }) => setEndpointIndex(index)}
                             />
                           </ScrollList>
                           <Button
+                            theme='solid'
                             type='primary'
                             onClick={handleCopyBaseURL}
                             icon={<IconCopy />}
@@ -218,13 +261,13 @@ const Home = () => {
                 </div>
 
                 {/* 操作按钮 */}
-                <div className='flex flex-row gap-4 justify-center items-center'>
+                <div className='flex flex-wrap flex-row gap-3 sm:gap-4 justify-center items-center'>
                   <Link to='/console'>
                     <Button
                       theme='solid'
                       type='primary'
                       size={isMobile ? 'default' : 'large'}
-                      className='!rounded-3xl px-8 py-2'
+                      className='na-hero-cta !rounded-full px-8 py-2 font-medium'
                       icon={<IconPlay />}
                     >
                       {t('获取密钥')}
@@ -232,8 +275,10 @@ const Home = () => {
                   </Link>
                   {isDemoSiteMode && statusState?.status?.version ? (
                     <Button
+                      theme='outline'
+                      type='tertiary'
                       size={isMobile ? 'default' : 'large'}
-                      className='flex items-center !rounded-3xl px-6 py-2'
+                      className='flex items-center !rounded-full px-6 py-2 bg-semi-color-bg-1 border border-semi-color-border'
                       icon={<IconGithubLogo />}
                       onClick={() =>
                         window.open(
@@ -247,8 +292,10 @@ const Home = () => {
                   ) : (
                     docsLink && (
                       <Button
+                        theme='outline'
+                        type='tertiary'
                         size={isMobile ? 'default' : 'large'}
-                        className='flex items-center !rounded-3xl px-6 py-2'
+                        className='flex items-center !rounded-full px-6 py-2 bg-semi-color-bg-1 border border-semi-color-border'
                         icon={<IconFile />}
                         onClick={() => window.open(docsLink, '_blank')}
                       >
@@ -259,78 +306,30 @@ const Home = () => {
                 </div>
 
                 {/* 框架兼容性图标 */}
-                <div className='mt-12 md:mt-16 lg:mt-20 w-full'>
+                <div className='mt-14 md:mt-18 lg:mt-20 w-full'>
                   <div className='flex items-center mb-6 md:mb-8 justify-center'>
                     <Text
                       type='tertiary'
-                      className='text-lg md:text-xl lg:text-2xl font-light'
+                      className='text-sm md:text-base font-medium tracking-wide'
                     >
                       {t('支持众多的大模型供应商')}
                     </Text>
                   </div>
-                  <div className='flex flex-wrap items-center justify-center gap-3 sm:gap-4 md:gap-6 lg:gap-8 max-w-5xl mx-auto px-4'>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Moonshot size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <OpenAI size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <XAI size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Zhipu.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Volcengine.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Cohere.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Claude.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Gemini.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Suno size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Minimax.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Wenxin.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Spark.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Qingyan.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <DeepSeek.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Qwen.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Midjourney size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Grok size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <AzureAI.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Hunyuan.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Xinference.Color size={40} />
-                    </div>
-                    <div className='w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 flex items-center justify-center'>
-                      <Typography.Text className='!text-lg sm:!text-xl md:!text-2xl lg:!text-3xl font-bold'>
+                  <div className='flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 md:gap-4 max-w-4xl mx-auto px-2'>
+                    {VENDOR_ITEMS.map((vendor) => (
+                      <div
+                        key={vendor.key}
+                        title={vendor.label}
+                        className='na-vendor-chip w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-semi-color-text-0'
+                      >
+                        {vendor.icon}
+                      </div>
+                    ))}
+                    <div className='na-vendor-chip w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center'>
+                      <Typography.Text
+                        className='na-tabular-nums !text-sm sm:!text-base font-bold'
+                        style={{ color: 'var(--na-accent-text)' }}
+                      >
                         30+
                       </Typography.Text>
                     </div>

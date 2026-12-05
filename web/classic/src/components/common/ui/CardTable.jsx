@@ -96,8 +96,7 @@ const CardTable = ({
             return (
               <div
                 key={idx}
-                className='flex justify-between items-center py-1 border-b last:border-b-0 border-dashed'
-                style={{ borderColor: 'var(--semi-color-border)' }}
+                className='flex justify-between items-center py-2 border-b last:border-b-0 border-dashed border-semi-color-border'
               >
                 <Skeleton.Title active style={{ width: 80, height: 14 }} />
                 <Skeleton.Title
@@ -115,14 +114,14 @@ const CardTable = ({
       );
 
       return (
-        <Card key={key} className='!rounded-2xl shadow-sm'>
+        <Card key={key} className='!rounded-2xl'>
           <Skeleton loading={true} active placeholder={placeholder}></Skeleton>
         </Card>
       );
     };
 
     return (
-      <div className='flex flex-col gap-2'>
+      <div className='flex flex-col gap-3'>
         {[1, 2, 3].map((i) => renderSkeletonCard(i))}
       </div>
     );
@@ -139,7 +138,7 @@ const CardTable = ({
       (!tableProps.rowExpandable || tableProps.rowExpandable(record));
 
     return (
-      <Card key={rowKeyVal} className='!rounded-2xl shadow-sm'>
+      <Card key={rowKeyVal} className='!rounded-2xl'>
         {columns.map((col, colIdx) => {
           if (
             tableProps?.visibleColumns &&
@@ -155,7 +154,7 @@ const CardTable = ({
 
           if (!title) {
             return (
-              <div key={col.key || colIdx} className='mt-2 flex justify-end'>
+              <div key={col.key || colIdx} className='mt-2.5 flex justify-end'>
                 {cellContent}
               </div>
             );
@@ -164,13 +163,12 @@ const CardTable = ({
           return (
             <div
               key={col.key || colIdx}
-              className='flex justify-between items-start py-1 border-b last:border-b-0 border-dashed'
-              style={{ borderColor: 'var(--semi-color-border)' }}
+              className='flex justify-between items-start py-2 border-b last:border-b-0 border-dashed border-semi-color-border'
             >
-              <span className='font-medium text-gray-600 mr-2 whitespace-nowrap select-none'>
+              <span className='text-xs font-medium text-semi-color-text-2 mr-3 whitespace-nowrap select-none pt-0.5'>
                 {title}
               </span>
-              <div className='flex-1 break-all flex justify-end items-center gap-1'>
+              <div className='na-tabular-nums flex-1 break-all flex justify-end items-center gap-1 text-sm text-semi-color-text-0'>
                 {cellContent !== undefined && cellContent !== null
                   ? cellContent
                   : '-'}
@@ -184,7 +182,7 @@ const CardTable = ({
             <Button
               theme='borderless'
               size='small'
-              className='w-full flex justify-center mt-2'
+              className='w-full flex justify-center mt-2 !rounded-lg text-na-accent-text hover:bg-semi-color-fill-0'
               icon={showDetails ? <IconChevronUp /> : <IconChevronDown />}
               onClick={(e) => {
                 e.stopPropagation();
@@ -214,7 +212,7 @@ const CardTable = ({
   }
 
   return (
-    <div className='flex flex-col gap-2'>
+    <div className='flex flex-col gap-3'>
       {dataSource.map((record, index) => (
         <MobileRowCard
           key={getRowKey(record, index)}

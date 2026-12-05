@@ -104,6 +104,7 @@ const CardPro = ({
                 type='tertiary'
                 size='small'
                 theme='outline'
+                className='!rounded-full border border-semi-color-border'
                 block
               >
                 {showMobileActions ? t('隐藏操作项') : t('显示操作项')}
@@ -148,8 +149,7 @@ const CardPro = ({
 
     return (
       <div
-        className={`flex w-full pt-4 border-t ${isMobile ? 'justify-center' : 'justify-between items-center'}`}
-        style={{ borderColor: 'var(--semi-color-border)' }}
+        className={`flex w-full pt-3.5 border-t border-semi-color-border ${isMobile ? 'justify-center' : 'justify-between items-center'}`}
       >
         {paginationArea}
       </div>

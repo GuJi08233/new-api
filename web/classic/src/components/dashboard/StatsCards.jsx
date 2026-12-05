@@ -39,27 +39,33 @@ const StatsCards = ({
           <Card
             key={idx}
             {...CARD_PROPS}
-            className={`${group.color} border-0 !rounded-2xl w-full`}
-            title={group.title}
+            className={`na-stat-card ${group.color} w-full`}
+            title={
+              <span className='text-sm font-semibold text-semi-color-text-0'>
+                {group.title}
+              </span>
+            }
           >
-            <div className='space-y-4'>
+            <div className='space-y-3'>
               {group.items.map((item, itemIdx) => (
                 <div
                   key={itemIdx}
-                  className='flex items-center justify-between cursor-pointer'
+                  className='flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 -mx-2 transition-colors hover:bg-semi-color-fill-0 cursor-pointer'
                   onClick={item.onClick}
                 >
-                  <div className='flex items-center'>
+                  <div className='flex items-center min-w-0'>
                     <Avatar
-                      className='mr-3'
+                      className='mr-3 shrink-0'
                       size='small'
                       color={item.avatarColor}
                     >
                       {item.icon}
                     </Avatar>
-                    <div>
-                      <div className='text-xs text-gray-500'>{item.title}</div>
-                      <div className='text-lg font-semibold'>
+                    <div className='min-w-0'>
+                      <div className='text-xs font-medium text-semi-color-text-2 truncate'>
+                        {item.title}
+                      </div>
+                      <div className='na-tabular-nums text-xl font-bold tracking-tight text-semi-color-text-0 leading-snug'>
                         <Skeleton
                           loading={loading}
                           active
@@ -82,9 +88,15 @@ const StatsCards = ({
                   </div>
                   {item.title === t('当前余额') ? (
                     <Tag
-                      color='white'
                       shape='circle'
                       size='large'
+                      className='shrink-0 cursor-pointer font-medium transition-opacity hover:opacity-85'
+                      style={{
+                        backgroundColor:
+                          'var(--semi-color-primary-light-default)',
+                        color: 'var(--na-accent-text)',
+                        border: '1px solid rgba(var(--na-primary-rgb), 0.22)',
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         navigate('/console/topup');
@@ -95,7 +107,7 @@ const StatsCards = ({
                   ) : (
                     (loading ||
                       (item.trendData && item.trendData.length > 0)) && (
-                      <div className='w-24 h-10'>
+                      <div className='w-24 h-10 shrink-0'>
                         <VChart
                           spec={getTrendSpec(item.trendData, item.trendColor)}
                           option={CHART_CONFIG}

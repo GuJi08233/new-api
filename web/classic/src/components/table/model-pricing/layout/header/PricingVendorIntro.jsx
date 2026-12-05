@@ -37,28 +37,24 @@ const CONFIG = {
   UNKNOWN_VENDOR: 'unknown',
 };
 
-const THEME_COLORS = {
-  allVendors: {
-    primary: '37 99 235',
-    background: 'rgba(59, 130, 246, 0.08)',
-  },
-  specific: {
-    primary: '16 185 129',
-    background: 'rgba(16, 185, 129, 0.1)',
-  },
-};
-
 const COMPONENT_STYLES = {
   tag: {
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    color: '#1f2937',
-    border: '1px solid rgba(255,255,255,0.8)',
-    fontWeight: '500',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    color: '#ffffff',
+    border: '1px solid rgba(255, 255, 255, 0.28)',
+    backdropFilter: 'blur(8px)',
+    WebkitBackdropFilter: 'blur(8px)',
+    fontWeight: '600',
   },
   avatarContainer:
-    'w-16 h-16 rounded-2xl bg-white/90 shadow-md backdrop-blur-sm flex items-center justify-center',
-  titleText: { color: 'white' },
-  descriptionText: { color: 'rgba(255,255,255,0.9)' },
+    'w-16 h-16 rounded-2xl shadow-md backdrop-blur-md flex items-center justify-center border',
+  avatarContainerStyle: {
+    backgroundColor: 'var(--na-card-bg)',
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    color: 'var(--semi-color-text-0)',
+  },
+  titleText: { color: '#ffffff' },
+  descriptionText: { color: 'rgba(255, 255, 255, 0.88)' },
 };
 
 const CONTENT_TEXTS = {
@@ -85,7 +81,10 @@ const getVendorDisplayName = (vendorName, t) => {
 };
 
 const createDefaultAvatar = () => (
-  <div className={COMPONENT_STYLES.avatarContainer}>
+  <div
+    className={COMPONENT_STYLES.avatarContainer}
+    style={COMPONENT_STYLES.avatarContainerStyle}
+  >
     <Avatar size='large' color='transparent'>
       AI
     </Avatar>
@@ -94,8 +93,8 @@ const createDefaultAvatar = () => (
 
 const getAvatarBackgroundColor = (isAllVendors) =>
   isAllVendors
-    ? THEME_COLORS.allVendors.background
-    : THEME_COLORS.specific.background;
+    ? 'rgba(var(--na-primary-rgb), 0.14)'
+    : 'rgba(var(--na-secondary-rgb), 0.16)';
 
 const getAvatarText = (vendorName) =>
   vendorName === CONFIG.UNKNOWN_VENDOR
@@ -110,7 +109,11 @@ const createAvatarContent = (vendor, isAllVendors) => {
   return (
     <Avatar
       size='large'
-      style={{ backgroundColor: getAvatarBackgroundColor(isAllVendors) }}
+      style={{
+        backgroundColor: getAvatarBackgroundColor(isAllVendors),
+        color: 'var(--na-accent-text)',
+        fontWeight: 700,
+      }}
     >
       {getAvatarText(vendor.name)}
     </Avatar>
@@ -127,7 +130,12 @@ const renderVendorAvatar = (vendor, t, isAllVendors = false) => {
 
   return (
     <Tooltip content={displayName} position='top'>
-      <div className={COMPONENT_STYLES.avatarContainer}>{avatarContent}</div>
+      <div
+        className={COMPONENT_STYLES.avatarContainer}
+        style={COMPONENT_STYLES.avatarContainerStyle}
+      >
+        {avatarContent}
+      </div>
     </Tooltip>
   );
 };
@@ -183,7 +191,9 @@ const PricingVendorIntro = memo(
             overflowY: 'auto',
           }}
         >
-          <div className='text-sm mb-4'>{descModalContent}</div>
+          <div className='text-sm text-semi-color-text-1 leading-relaxed mb-4'>
+            {descModalContent}
+          </div>
         </Modal>
       ),
       [descModalVisible, descModalContent, handleCloseDescModal, isMobile, t],
@@ -259,16 +269,26 @@ const PricingVendorIntro = memo(
       [vendorInfo, t],
     );
 
-    const createCoverStyle = useCallback(
-      (primaryColor) => ({
-        '--palette-primary-darkerChannel': primaryColor,
-        backgroundImage: `linear-gradient(0deg, rgba(var(--palette-primary-darkerChannel) / 80%), rgba(var(--palette-primary-darkerChannel) / 80%)), url('/cover-4.webp')`,
+    const createCoverStyle = useCallback((isAllVendors) => {
+      const glowLead = isAllVendors
+        ? 'rgba(var(--na-primary-rgb), 0.42)'
+        : 'rgba(var(--na-secondary-rgb), 0.44)';
+      const glowTrail = isAllVendors
+        ? 'rgba(var(--na-secondary-rgb), 0.30)'
+        : 'rgba(var(--na-primary-rgb), 0.32)';
+      return {
+        backgroundImage: [
+          `radial-gradient(circle at 88% 18%, ${glowLead} 0%, transparent 56%)`,
+          `radial-gradient(circle at 12% 100%, ${glowTrail} 0%, transparent 54%)`,
+          'linear-gradient(135deg, rgba(12, 16, 28, 0.68) 0%, rgba(12, 16, 28, 0.56) 100%)',
+          'linear-gradient(135deg, rgba(var(--na-primary-rgb), 0.84) 0%, rgba(var(--na-secondary-rgb), 0.72) 100%)',
+          "url('/cover-4.webp')",
+        ].join(', '),
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
-      }),
-      [],
-    );
+      };
+    }, []);
 
     const renderSearchActions = useCallback(
       () => (
@@ -318,19 +338,24 @@ const PricingVendorIntro = memo(
     );
 
     const renderHeaderCard = useCallback(
-      ({ title, count, description, rightContent, primaryDarkerChannel }) => (
+      ({ title, count, description, rightContent, isAllVendors }) => (
         <Card
-          className='!rounded-2xl shadow-sm border-0'
+          className='!rounded-2xl overflow-hidden'
           cover={
             <div
-              className='relative h-full'
-              style={createCoverStyle(primaryDarkerChannel)}
+              className='relative h-full overflow-hidden'
+              style={createCoverStyle(isAllVendors)}
             >
-              <div className='relative z-10 h-full flex items-center justify-between p-4'>
+              <div
+                className='absolute top-0 left-0 right-0 h-[3px] z-20'
+                style={{ background: 'var(--na-gradient-brand)' }}
+                aria-hidden='true'
+              />
+              <div className='relative z-10 h-full flex items-center justify-between p-5'>
                 <div className='flex-1 min-w-0 mr-4'>
                   <div className='flex flex-row flex-wrap items-center gap-2 sm:gap-3 mb-2'>
                     <h2
-                      className='text-lg sm:text-xl font-bold truncate'
+                      className='text-lg sm:text-xl font-bold tracking-tight truncate'
                       style={COMPONENT_STYLES.titleText}
                     >
                       {title}
@@ -339,7 +364,7 @@ const PricingVendorIntro = memo(
                       style={COMPONENT_STYLES.tag}
                       shape='circle'
                       size='small'
-                      className='self-center'
+                      className='self-center na-tabular-nums'
                     >
                       {t('共 {{count}} 个模型', { count })}
                     </Tag>
@@ -379,7 +404,7 @@ const PricingVendorIntro = memo(
         count: currentModelCount,
         description: getVendorDescription('all'),
         rightContent: renderAllVendorsAvatar(),
-        primaryDarkerChannel: THEME_COLORS.allVendors.primary,
+        isAllVendors: true,
       });
       return (
         <>
@@ -402,7 +427,7 @@ const PricingVendorIntro = memo(
       description:
         currentVendor.description || getVendorDescription(currentVendor.name),
       rightContent: renderVendorAvatar(currentVendor, t, false),
-      primaryDarkerChannel: THEME_COLORS.specific.primary,
+      isAllVendors: false,
     });
 
     return (

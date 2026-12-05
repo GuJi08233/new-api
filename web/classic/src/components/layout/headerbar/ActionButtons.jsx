@@ -41,7 +41,7 @@ const ActionButtons = ({
   t,
 }) => {
   return (
-    <div className='flex items-center gap-2 md:gap-3'>
+    <div className='flex items-center gap-1.5 md:gap-2'>
       <NewYearButton isNewYear={isNewYear} />
 
       <NotificationButton
@@ -50,7 +50,12 @@ const ActionButtons = ({
         t={t}
       />
 
-      <ThemeToggle theme={theme} onThemeToggle={onThemeToggle} t={t} />
+      <ThemeToggle
+        theme={theme}
+        onThemeToggle={onThemeToggle}
+        isMobile={isMobile}
+        t={t}
+      />
 
       <LanguageSelector
         currentLang={currentLang}
