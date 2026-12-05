@@ -1,0 +1,173 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import { describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DEFAULT_THEME_PRESET,
+  THEME_PRESETS,
+  THEME_PRESET_SET,
+  getThemeMetaColor,
+  groupThemePresets,
+} from './themes';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLASSIC_ROOT = path.resolve(__dirname, '../..');
+const LOCALES = ['zh-CN', 'zh-TW', 'en', 'fr', 'ru', 'ja', 'vi'];
+const SOLID_COLOR_RE =
+  /^(?:#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+
+const parseIndexHtmlThemeMaps = () => {
+  const html = fs.readFileSync(path.join(CLASSIC_ROOT, 'index.html'), 'utf8');
+  const validMatch = html.match(/var VALID = (\{[\s\S]*?\});/);
+  const metaMatch = html.match(/var META = (\{[\s\S]*?\});/);
+  expect(validMatch).toBeTruthy();
+  expect(metaMatch).toBeTruthy();
+  const valid = Function(`return (${validMatch[1]});`)();
+  const meta = Function(`return (${metaMatch[1]});`)();
+  return { valid, meta };
+};
+
+describe('theme registry and parity invariants', () => {
+  test('THEME_PRESETS matches index.html VALID and META maps 1-to-1', () => {
+    const { valid, meta } = parseIndexHtmlThemeMaps();
+    const presetIds = THEME_PRESETS.map((preset) => preset.id);
+
+    expect(new Set(presetIds).size).toBe(presetIds.length);
+    expect(THEME_PRESET_SET.has(DEFAULT_THEME_PRESET)).toBe(true);
+    expect(Object.keys(valid).sort()).toEqual([...presetIds].sort());
+    expect(Object.keys(meta).sort()).toEqual([...presetIds].sort());
+
+    for (const preset of THEME_PRESETS) {
+      expect(valid[preset.id]).toBe(1);
+      expect(meta[preset.id]).toEqual([
+        preset.light.metaColor,
+        preset.dark.metaColor,
+      ]);
+      expect(getThemeMetaColor(preset.id, 'light')).toBe(
+        preset.light.metaColor,
+      );
+      expect(getThemeMetaColor(preset.id, 'dark')).toBe(preset.dark.metaColor);
+    }
+  });
+
+  test('every preset key and category heading exists in all 7 locales', () => {
+    const requiredKeys = new Set(['特色主题', '经典配色']);
+    for (const preset of THEME_PRESETS) {
+      requiredKeys.add(preset.nameKey);
+      requiredKeys.add(preset.descKey);
+      if (preset.tagKey) {
+        requiredKeys.add(preset.tagKey);
+      }
+    }
+
+    for (const lang of LOCALES) {
+      const localePath = path.join(
+        CLASSIC_ROOT,
+        'src/i18n/locales',
+        `${lang}.json`,
+      );
+      const { translation } = JSON.parse(fs.readFileSync(localePath, 'utf8'));
+      for (const key of requiredKeys) {
+        expect(typeof translation[key]).toBe('string');
+        expect(translation[key].trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test('featured theme stylesheets satisfy selector, solid-bg, offline, and import-order contracts', () => {
+    const indexJsx = fs.readFileSync(
+      path.join(CLASSIC_ROOT, 'src/index.jsx'),
+      'utf8',
+    );
+    const themesCssPos = indexJsx.indexOf("import './styles/themes.css';");
+    const beautifyCssPos = indexJsx.indexOf("import './styles/beautify.css';");
+    expect(themesCssPos).toBeGreaterThan(-1);
+    expect(beautifyCssPos).toBeGreaterThan(themesCssPos);
+
+    const featuredPresets = THEME_PRESETS.filter(
+      (preset) => preset.category === 'featured',
+    );
+    expect(featuredPresets.length).toBe(6);
+
+    for (const preset of featuredPresets) {
+      const importLine = `import './styles/themes/${preset.id}.css';`;
+      const importPos = indexJsx.indexOf(importLine);
+      expect(importPos).toBeGreaterThan(themesCssPos);
+      expect(importPos).toBeLessThan(beautifyCssPos);
+
+      const cssPath = path.join(
+        CLASSIC_ROOT,
+        'src/styles/themes',
+        `${preset.id}.css`,
+      );
+      expect(fs.existsSync(cssPath)).toBe(true);
+      const rawCss = fs.readFileSync(cssPath, 'utf8');
+      const cssNoComments = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+
+      expect(cssNoComments).toContain(
+        `html[data-theme-preset='${preset.id}'] body`,
+      );
+      expect(cssNoComments).toContain(
+        `html[data-theme-preset='${preset.id}'] body[theme-mode='dark']`,
+      );
+
+      for (let level = 0; level <= 4; level += 1) {
+        const bgMatches = [
+          ...cssNoComments.matchAll(
+            new RegExp(`--semi-color-bg-${level}\\s*:\\s*([^;]+);`, 'g'),
+          ),
+        ];
+        expect(bgMatches.length).toBeGreaterThanOrEqual(2);
+        for (const [, value] of bgMatches) {
+          expect(value.trim()).toMatch(SOLID_COLOR_RE);
+        }
+      }
+
+      const cssWithoutSvgXmlns = cssNoComments.replace(
+        /xmlns=(?:'|")?http:\/\/www\.w3\.org\/2000\/svg(?:'|")?/g,
+        '',
+      );
+      expect(cssWithoutSvgXmlns).not.toMatch(/https?:\/\//i);
+    }
+  });
+
+  test('groupThemePresets places featured themes first and classic palettes second', () => {
+    const groups = groupThemePresets(THEME_PRESETS);
+    expect(groups.map((group) => group.id)).toEqual(['featured', 'classic']);
+    expect(groups.map((group) => group.labelKey)).toEqual([
+      '特色主题',
+      '经典配色',
+    ]);
+    expect(groups[0].presets.map((preset) => preset.id)).toEqual([
+      'purcarte',
+      'halo-academy',
+      'comet-twilight',
+      'cyber-hud',
+      'washi-ink',
+      'industrial-ops',
+    ]);
+    expect(groups[1].presets.length).toBe(8);
+    expect(groups.flatMap((group) => group.presets).length).toBe(
+      THEME_PRESETS.length,
+    );
+  });
+});

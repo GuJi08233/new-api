@@ -8,15 +8,26 @@
 /* Shared structural defaults & semantic derivation */
 :root,
 body {
-  --na-radius-control: 10px;
-  --na-radius-card: 14px;
-  --na-radius-modal: 16px;
+  --na-radius-control: var(--na-radius-md, 10px);
+  --na-radius-card: var(--na-radius-lg, 14px);
+  --na-radius-modal: var(--na-radius-xl, 16px);
+  --na-canvas-bg: var(--semi-color-bg-0);
+  --na-canvas-pattern: none;
+  --na-canvas-pattern-size: auto;
+  --na-canvas-pattern-opacity: 1;
   --na-sider-bg: var(--semi-color-bg-1);
-  --na-sider-border: var(--semi-color-border);
-  --na-header-border: var(--semi-color-border);
+  --na-sider-backdrop: none;
+  --na-sider-border-color: var(--semi-color-border);
+  --na-sider-border: var(--na-sider-border-color);
+  --na-header-backdrop: blur(14px) saturate(160%);
+  --na-header-border-color: var(--semi-color-border);
+  --na-header-border: var(--na-header-border-color);
   --na-card-bg: var(--semi-color-bg-1);
+  --na-card-backdrop: none;
+  --na-card-border-width: 1px;
   --na-card-border: var(--semi-color-border);
-  --na-card-hover-border: rgba(var(--na-primary-rgb), 0.32);
+  --na-card-hover-border-color: rgba(var(--na-primary-rgb), 0.32);
+  --na-card-hover-border: var(--na-card-hover-border-color);
   --na-hero-grid-color: rgba(var(--na-primary-rgb), 0.06);
   --na-shadow-modal: 0 20px 50px -12px rgba(15, 23, 42, 0.16),
     0 4px 16px -4px rgba(15, 23, 42, 0.08);
@@ -37,7 +48,8 @@ body {
 html.dark,
 body[theme-mode='dark'],
 html.dark body {
-  --na-card-hover-border: rgba(var(--na-primary-rgb), 0.42);
+  --na-card-hover-border-color: rgba(var(--na-primary-rgb), 0.42);
+  --na-card-hover-border: var(--na-card-hover-border-color);
   --na-hero-grid-color: rgba(var(--na-primary-rgb), 0.09);
   --na-shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.56),
     0 6px 20px -4px rgba(0, 0, 0, 0.38);
@@ -727,3 +739,10 @@ html[data-theme-preset='nord'] body[theme-mode='dark'] {
   --na-hero-glow-1: #5e81ac;
   --na-hero-glow-2: #88c0d0;
 }
+
+/* ==========================================================================
+   Featured Material Themes
+   Modular featured theme stylesheets live under `./themes/*.css` and are
+   imported in `src/index.jsx` immediately after `./styles/themes.css` and
+   before `./styles/beautify.css` (CSS forbids @import after style rules).
+   ========================================================================== */

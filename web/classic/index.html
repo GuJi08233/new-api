@@ -18,6 +18,12 @@
             rose: 1,
             graphite: 1,
             nord: 1,
+            purcarte: 1,
+            'halo-academy': 1,
+            'comet-twilight': 1,
+            'cyber-hud': 1,
+            'washi-ink': 1,
+            'industrial-ops': 1,
           };
           var mode = localStorage.getItem('theme-mode') || 'auto';
           var preset = localStorage.getItem('theme-preset') || 'classic';
@@ -47,6 +53,12 @@
             rose: ['#FCF3F6', '#160B10'],
             graphite: ['#F4F4F5', '#09090B'],
             nord: ['#ECEFF4', '#1D222C'],
+            purcarte: ['#DCE7FA', '#090F22'],
+            'halo-academy': ['#EAF5FE', '#071120'],
+            'comet-twilight': ['#F7F1FA', '#0C0A1E'],
+            'cyber-hud': ['#EDF3F5', '#060A10'],
+            'washi-ink': ['#F5F1E8', '#141311'],
+            'industrial-ops': ['#EAEAE4', '#111215'],
           };
           var metaEl = document.querySelector('meta[name="theme-color"]');
           if (metaEl && META[preset]) {

@@ -10290,6 +10290,25 @@
     "青莲护体": "Azure Lotus Ward",
     "额外被动": "Bonus Passives",
     "风云榜": "Rankings",
-    "飞弹穿透 +{{pierce}}，近战范围 +{{reach}}%": "Projectile pierce +{{pierce}}, Melee reach +{{reach}}%"
+    "飞弹穿透 +{{pierce}}，近战范围 +{{reach}}%": "Projectile pierce +{{pierce}}, Melee reach +{{reach}}%",
+    "特色主题": "Featured Themes",
+    "经典配色": "Classic Palettes",
+    "琉璃雾境": "Purcarte Glass",
+    "清透琉璃磨砂与月影流光": "Luminous frosted glass over moonlit mist",
+    "磨砂": "Glass",
+    "蔚蓝学园": "Halo Academy",
+    "清透赛璐璐学园与光环战术界面": "Crisp anime cel-shaded academy HUD",
+    "二次元": "Anime",
+    "星海黄昏": "Comet Twilight",
+    "逢魔时刻的星轨暮光与紫霞天际": "Cinematic anime magic-hour & starlight",
+    "霓虹矩阵": "Cyber HUD",
+    "精密光栅网格与赛博遥测终端": "Precision telemetry grid & cyber HUD",
+    "光栅": "HUD",
+    "宣纸素墨": "Washi & Ink",
+    "温润和纸肌理与朱砂松烟墨韵": "Warm washi paper & vermilion seal ink",
+    "和纸": "Washi",
+    "精密仪器": "Industrial Ops",
+    "阳极金属质感与国际信号橙控制台": "Tactile anodized hardware & signal orange",
+    "工业": "Hardware"
   }
 }

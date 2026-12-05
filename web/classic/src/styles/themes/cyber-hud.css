@@ -1,0 +1,436 @@
+/* ==========================================================================
+   Theme: Cyber HUD — 霓虹矩阵
+   Precision developer telemetry console: cool technical engineering blueprint
+   (Light) & razor-sharp electric cyan / acid-mint obsidian HUD (Dark) with
+   24px micro-grid, pixel-aligned 120px '+' crosshair ticks, tight geometric
+   radii (6px / 8px / 10px), telemetry corner brackets, and zero neon fog.
+   ========================================================================== */
+
+/* ---- Light Mode: Technical Engineering Blueprint ---- */
+html[data-theme-preset='cyber-hud'],
+html[data-theme-preset='cyber-hud'] body {
+  --semi-color-primary: #008299;
+  --semi-color-primary-hover: #006d82;
+  --semi-color-primary-active: #00596b;
+  --semi-color-primary-disabled: #7ec8d6;
+  --semi-color-secondary: #059669;
+  --semi-color-secondary-hover: #047857;
+  --semi-color-secondary-active: #065f46;
+  --semi-color-link-hover: #005f71;
+  --semi-color-link-active: #004c5b;
+  --semi-color-bg-0: #edf3f5;
+  --semi-color-bg-1: #f8fbfc;
+  --semi-color-bg-2: #ffffff;
+  --semi-color-bg-3: #ffffff;
+  --semi-color-bg-4: #ffffff;
+  --semi-color-text-0: #0b1922;
+  --semi-color-text-1: #263e4a;
+  --semi-color-text-2: #4f6875;
+  --semi-color-text-3: #829ba8;
+  --semi-color-border: rgba(0, 114, 135, 0.16);
+  --semi-color-fill-0: rgba(0, 130, 153, 0.055);
+  --semi-color-fill-1: rgba(0, 130, 153, 0.095);
+  --semi-color-fill-2: rgba(0, 130, 153, 0.145);
+  --semi-shadow-elevated: 0 1px 2px rgba(11, 25, 34, 0.06),
+    0 12px 28px -4px rgba(0, 114, 135, 0.14);
+
+  --na-primary-rgb: 0, 130, 153;
+  --na-secondary-rgb: 5, 150, 105;
+  --na-on-primary: #ffffff;
+  --na-accent-text: #007287;
+  --na-header-bg: rgba(248, 251, 252, 0.88);
+  --na-header-backdrop: blur(12px) saturate(140%);
+  --na-header-border-color: rgba(0, 130, 153, 0.22);
+  --na-sider-bg: rgba(248, 251, 252, 0.9);
+  --na-sider-backdrop: blur(10px) saturate(135%);
+  --na-sider-border-color: rgba(0, 130, 153, 0.2);
+  --na-card-bg: rgba(249, 252, 253, 0.92);
+  --na-card-backdrop: blur(8px) saturate(130%);
+  --na-card-border: rgba(0, 130, 153, 0.22);
+  --na-card-border-width: 1px;
+  --na-card-hover-border-color: rgba(0, 130, 153, 0.46);
+  --na-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 8px rgba(11, 25, 34, 0.05);
+  --na-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 6px 18px -4px rgba(0, 130, 153, 0.14), 0 2px 6px rgba(11, 25, 34, 0.05);
+  --na-gradient-brand: linear-gradient(135deg, #008299 0%, #059669 100%);
+  --na-hero-glow-1: #008299;
+  --na-hero-glow-2: #059669;
+  --na-hero-grid-color: rgba(0, 130, 153, 0.09);
+
+  --na-radius-control: 6px;
+  --na-radius-card: 8px;
+  --na-radius-modal: 10px;
+  --na-radius-sm: 4px;
+  --na-radius-md: 6px;
+  --na-radius-lg: 8px;
+  --na-radius-xl: 10px;
+
+  --na-canvas-bg: radial-gradient(
+      ellipse 72% 45% at 50% -10%,
+      rgba(0, 130, 153, 0.09),
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 90% 90%,
+      rgba(5, 150, 105, 0.06),
+      transparent 45%
+    ),
+    linear-gradient(180deg, #eaf1f4 0%, #edf3f5 55%, #e8f0f2 100%);
+  --na-canvas-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M24.5 19.5V29.5M19.5 24.5H29.5' stroke='%23008299' stroke-opacity='0.28' stroke-width='1'/%3E%3Cpath d='M72.5 70V75M70 72.5H75' stroke='%23059669' stroke-opacity='0.24' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(to right, rgba(0, 130, 153, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 130, 153, 0.06) 1px, transparent 1px);
+  --na-canvas-pattern-size: 120px 120px, 24px 24px, 24px 24px;
+  --na-canvas-pattern-opacity: 1;
+}
+
+/* ---- Dark Mode: Sci-Fi Telemetry HUD ---- */
+html.dark[data-theme-preset='cyber-hud'],
+html.dark[data-theme-preset='cyber-hud'] body,
+html[data-theme-preset='cyber-hud'] body[theme-mode='dark'] {
+  --semi-color-primary: #00e5ff;
+  --semi-color-primary-hover: #33ecff;
+  --semi-color-primary-active: #00c4db;
+  --semi-color-primary-disabled: #0e4a57;
+  --semi-color-secondary: #34d399;
+  --semi-color-secondary-hover: #6ee7b7;
+  --semi-color-secondary-active: #10b981;
+  --semi-color-link-hover: #67f1ff;
+  --semi-color-link-active: #00c4db;
+  --semi-color-bg-0: #060a10;
+  --semi-color-bg-1: #0c131e;
+  --semi-color-bg-2: #121d2d;
+  --semi-color-bg-3: #18273b;
+  --semi-color-bg-4: #1f324b;
+  --semi-color-text-0: #ecfaff;
+  --semi-color-text-1: #bddbe6;
+  --semi-color-text-2: #7ea1b2;
+  --semi-color-text-3: #4d6c7d;
+  --semi-color-border: rgba(0, 229, 255, 0.16);
+  --semi-color-fill-0: rgba(0, 229, 255, 0.075);
+  --semi-color-fill-1: rgba(0, 229, 255, 0.13);
+  --semi-color-fill-2: rgba(0, 229, 255, 0.19);
+  --semi-shadow-elevated: inset 0 0 0 1px rgba(0, 229, 255, 0.2),
+    0 16px 40px -6px rgba(0, 0, 0, 0.68);
+
+  --na-primary-rgb: 0, 229, 255;
+  --na-secondary-rgb: 52, 211, 153;
+  --na-on-primary: #04131a;
+  --na-accent-text: #22e8ff;
+  --na-header-bg: rgba(8, 14, 23, 0.86);
+  --na-header-backdrop: blur(12px) saturate(145%);
+  --na-header-border-color: rgba(0, 229, 255, 0.22);
+  --na-sider-bg: rgba(8, 14, 23, 0.84);
+  --na-sider-backdrop: blur(10px) saturate(140%);
+  --na-sider-border-color: rgba(0, 229, 255, 0.2);
+  --na-card-bg: rgba(12, 19, 30, 0.84);
+  --na-card-backdrop: blur(10px) saturate(140%);
+  --na-card-border: rgba(0, 229, 255, 0.22);
+  --na-card-border-width: 1px;
+  --na-card-hover-border-color: rgba(0, 229, 255, 0.46);
+  --na-card-shadow: inset 0 1px 0 rgba(0, 229, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  --na-card-hover-shadow: inset 0 1px 0 rgba(0, 229, 255, 0.26),
+    0 0 18px -6px rgba(0, 229, 255, 0.22), 0 10px 28px rgba(0, 0, 0, 0.52);
+  --na-gradient-brand: linear-gradient(135deg, #00e5ff 0%, #34d399 100%);
+  --na-hero-glow-1: #00e5ff;
+  --na-hero-glow-2: #10b981;
+  --na-hero-grid-color: rgba(0, 229, 255, 0.08);
+
+  --na-radius-control: 6px;
+  --na-radius-card: 8px;
+  --na-radius-modal: 10px;
+  --na-radius-sm: 4px;
+  --na-radius-md: 6px;
+  --na-radius-lg: 8px;
+  --na-radius-xl: 10px;
+
+  --na-canvas-bg: radial-gradient(
+      ellipse 70% 40% at 50% -10%,
+      rgba(0, 229, 255, 0.12),
+      transparent 65%
+    ),
+    radial-gradient(
+      circle at 88% 90%,
+      rgba(16, 185, 129, 0.08),
+      transparent 45%
+    ),
+    linear-gradient(180deg, #060a10 0%, #070d15 60%, #05090f 100%);
+  --na-canvas-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M24.5 19.5V29.5M19.5 24.5H29.5' stroke='%2300E5FF' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M72.5 70V75M70 72.5H75' stroke='%2334D399' stroke-opacity='0.24' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(to right, rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+  --na-canvas-pattern-size: 120px 120px, 24px 24px, 24px 24px;
+  --na-canvas-pattern-opacity: 1;
+}
+
+/* ---- Glass-Off Clean Solid Fallback ---- */
+html[data-theme-glass='off'][data-theme-preset='cyber-hud'],
+html[data-theme-glass='off'][data-theme-preset='cyber-hud'] body {
+  --na-card-bg: var(--semi-color-bg-1);
+  --na-card-backdrop: none;
+  --na-sider-bg: var(--semi-color-bg-1);
+  --na-sider-backdrop: none;
+  --na-header-bg: var(--semi-color-bg-1);
+  --na-header-backdrop: none;
+  --na-card-shadow: 0 1px 2px rgba(11, 25, 34, 0.05),
+    0 2px 6px rgba(0, 114, 135, 0.05);
+  --na-card-hover-shadow: 0 4px 12px rgba(11, 25, 34, 0.08),
+    0 4px 14px -4px rgba(0, 130, 153, 0.14);
+}
+
+html.dark[data-theme-glass='off'][data-theme-preset='cyber-hud'],
+html.dark[data-theme-glass='off'][data-theme-preset='cyber-hud'] body,
+html[data-theme-glass='off'][data-theme-preset='cyber-hud']
+  body[theme-mode='dark'] {
+  --na-card-bg: var(--semi-color-bg-1);
+  --na-card-backdrop: none;
+  --na-sider-bg: var(--semi-color-bg-1);
+  --na-sider-backdrop: none;
+  --na-header-bg: var(--semi-color-bg-1);
+  --na-header-backdrop: none;
+  --na-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.44);
+  --na-card-hover-shadow: 0 0 14px -6px rgba(0, 229, 255, 0.2),
+    0 8px 20px rgba(0, 0, 0, 0.52);
+}
+
+/* ==========================================================================
+   Scoped Visual Craft — Cyber HUD
+   ========================================================================== */
+
+/* Tighter geometric HUD silhouette across cards, controls & overlays */
+html[data-theme-preset='cyber-hud'] .na-stat-card,
+html[data-theme-preset='cyber-hud'] .na-model-card,
+html[data-theme-preset='cyber-hud'] .na-vendor-chip {
+  border-radius: var(--na-radius-card) !important;
+}
+
+html[data-theme-preset='cyber-hud'] .na-auth-card {
+  border-radius: var(--na-radius-modal) !important;
+}
+
+html[data-theme-preset='cyber-hud'] .semi-table-wrapper,
+html[data-theme-preset='cyber-hud'] .semi-popover-content,
+html[data-theme-preset='cyber-hud'] .semi-dropdown-wrapper {
+  border-radius: var(--na-radius-card);
+}
+
+html[data-theme-preset='cyber-hud'] .semi-dropdown-item {
+  border-radius: var(--na-radius-sm);
+}
+
+html[data-theme-preset='cyber-hud'] .na-nav-link {
+  border-radius: var(--na-radius-control);
+}
+
+html[data-theme-preset='cyber-hud'] .sidebar-nav .semi-navigation-item {
+  border-radius: var(--na-radius-control) !important;
+}
+
+/* Crisp square-ended 2px cyan-teal active sidebar rail & tab bar */
+html[data-theme-preset='cyber-hud']
+  .sidebar-nav
+  .semi-navigation-item-selected::before {
+  left: 1px;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  border-radius: 0;
+  background: linear-gradient(
+    180deg,
+    var(--semi-color-primary) 0%,
+    var(--semi-color-secondary) 100%
+  );
+}
+
+html.dark[data-theme-preset='cyber-hud']
+  .sidebar-nav
+  .semi-navigation-item-selected::before {
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.65);
+}
+
+html[data-theme-preset='cyber-hud']
+  .semi-tabs-bar-line
+  .semi-tabs-tab-active::after,
+html[data-theme-preset='cyber-hud'] .semi-tabs-ink-bar {
+  background: var(--na-gradient-brand);
+  border-radius: 0;
+}
+
+html.dark[data-theme-preset='cyber-hud']
+  .semi-tabs-bar-line
+  .semi-tabs-tab-active::after,
+html.dark[data-theme-preset='cyber-hud'] .semi-tabs-ink-bar {
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.45);
+}
+
+/* Subtle 2px telemetry corner bracket ticks on stat & model cards */
+html[data-theme-preset='cyber-hud'] .na-model-card {
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-theme-preset='cyber-hud'] .na-stat-card::before,
+html[data-theme-preset='cyber-hud'] .na-model-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-top: 2px solid var(--semi-color-primary);
+  border-left: 2px solid var(--semi-color-primary);
+  border-top-left-radius: 7px;
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+html[data-theme-preset='cyber-hud'] .na-stat-card::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  border-right: 1.5px solid var(--semi-color-secondary);
+  border-bottom: 1.5px solid var(--semi-color-secondary);
+  border-bottom-right-radius: 7px;
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+html[data-theme-preset='cyber-hud'] .na-stat-card:hover::before,
+html[data-theme-preset='cyber-hud'] .na-stat-card:hover::after,
+html[data-theme-preset='cyber-hud'] .na-model-card:hover::before {
+  opacity: 1;
+}
+
+/* Restrained telemetry border illumination on card hover (zero neon fog) */
+html[data-theme-preset='cyber-hud'] .semi-card:hover {
+  border-color: var(--na-card-hover-border-color);
+}
+
+/* Telemetry header bar & crisp hero precision grid */
+html[data-theme-preset='cyber-hud'] .na-glass-header {
+  box-shadow: 0 1px 0 rgba(0, 130, 153, 0.08);
+}
+
+html.dark[data-theme-preset='cyber-hud'] .na-glass-header {
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 229, 255, 0.14),
+    0 6px 24px -8px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme-preset='cyber-hud'] .na-hero-section {
+  background: radial-gradient(
+    ellipse 70% 42% at 50% -10%,
+    rgba(0, 130, 153, 0.09),
+    transparent 64%
+  );
+}
+
+html.dark[data-theme-preset='cyber-hud'] .na-hero-section {
+  background: radial-gradient(
+    ellipse 70% 42% at 50% -10%,
+    rgba(0, 229, 255, 0.13),
+    transparent 64%
+  );
+}
+
+html[data-theme-preset='cyber-hud'] .na-hero-grid {
+  background-size: 24px 24px;
+}
+
+html[data-theme-preset='cyber-hud'] .na-hero-url-bar {
+  position: relative;
+  border-radius: var(--na-radius-modal);
+}
+
+html[data-theme-preset='cyber-hud']
+  .na-hero-url-bar:not(:hover):not(:focus-within) {
+  border-color: rgba(var(--na-primary-rgb), 0.3);
+}
+
+html[data-theme-preset='cyber-hud'] .na-hero-url-bar::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid var(--semi-color-primary);
+  border-left: 2px solid var(--semi-color-primary);
+  border-top-left-radius: var(--na-radius-modal);
+  pointer-events: none;
+}
+
+html.dark[data-theme-preset='cyber-hud'] .na-hero-cta {
+  box-shadow: 0 0 18px -4px rgba(0, 229, 255, 0.42);
+}
+
+html.dark[data-theme-preset='cyber-hud'] .na-hero-cta:hover {
+  box-shadow: 0 0 24px -4px rgba(0, 229, 255, 0.56);
+}
+
+/* Razor-clean focus rings (crisp telemetry perimeter, no diffuse fog) */
+html[data-theme-preset='cyber-hud'] .semi-input-wrapper-focus,
+html[data-theme-preset='cyber-hud'] .semi-select-focus,
+html[data-theme-preset='cyber-hud'] .semi-input-textarea-wrapper-focus {
+  border-color: var(--semi-color-primary);
+  box-shadow: 0 0 0 2px rgba(var(--na-primary-rgb), 0.22);
+}
+
+/* Ultra-legible dark & light telemetry data tables */
+html[data-theme-preset='cyber-hud']
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head {
+  background-color: rgba(0, 130, 153, 0.065);
+  border-bottom: 1px solid rgba(0, 130, 153, 0.2);
+  letter-spacing: 0.025em;
+}
+
+html.dark[data-theme-preset='cyber-hud']
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head {
+  background-color: rgba(0, 229, 255, 0.075);
+  border-bottom: 1px solid rgba(0, 229, 255, 0.22);
+}
+
+html[data-theme-preset='cyber-hud']
+  .semi-table-tbody
+  > .semi-table-row:nth-child(even)
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(0, 130, 153, 0.02);
+}
+
+html.dark[data-theme-preset='cyber-hud']
+  .semi-table-tbody
+  > .semi-table-row:nth-child(even)
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(0, 229, 255, 0.022);
+}
+
+html[data-theme-preset='cyber-hud']
+  .semi-table-tbody
+  > .semi-table-row:hover
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(0, 130, 153, 0.06);
+}
+
+html.dark[data-theme-preset='cyber-hud']
+  .semi-table-tbody
+  > .semi-table-row:hover
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(0, 229, 255, 0.05);
+}

@@ -36,8 +36,8 @@ const MODE_ICON_MAP = {
 };
 
 const VIEWPORT_MARGIN = 12;
-const DESKTOP_PANEL_WIDTH = 308;
-const MOBILE_PANEL_MAX_WIDTH = 340;
+const DESKTOP_PANEL_WIDTH = 332;
+const MOBILE_PANEL_MAX_WIDTH = 348;
 const PANEL_OFFSET = 8;
 
 const ThemeToggle = ({ theme, onThemeToggle, isMobile, t }) => {
@@ -139,7 +139,7 @@ const ThemeToggle = ({ theme, onThemeToggle, isMobile, t }) => {
             }}
           >
             <div
-              className='semi-popover-content p-3.5 overflow-y-auto'
+              className='semi-popover-content na-appearance-popover p-3.5 overflow-y-auto'
               style={{
                 maxHeight: panelPos ? panelPos.maxHeight : 'calc(100vh - 80px)',
               }}

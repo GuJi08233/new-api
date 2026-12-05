@@ -10176,6 +10176,25 @@
     "青莲护体": "Bouclier du Lotus Azur",
     "额外被动": "Passifs bonus",
     "风云榜": "Palmarès",
-    "飞弹穿透 +{{pierce}}，近战范围 +{{reach}}%": "Perforation +{{pierce}}, portée au corps à corps +{{reach}} %"
+    "飞弹穿透 +{{pierce}}，近战范围 +{{reach}}%": "Perforation +{{pierce}}, portée au corps à corps +{{reach}} %",
+    "特色主题": "Thèmes vedettes",
+    "经典配色": "Palettes classiques",
+    "琉璃雾境": "Verre Purcarte",
+    "清透琉璃磨砂与月影流光": "Verre dépoli lumineux sur brume de lune",
+    "磨砂": "Dépoli",
+    "蔚蓝学园": "Académie Halo",
+    "清透赛璐璐学园与光环战术界面": "Interface tactique d'académie en cel-shading",
+    "二次元": "Anime",
+    "星海黄昏": "Crépuscule Comète",
+    "逢魔时刻的星轨暮光与紫霞天际": "Crépuscule cinématique animé et ciel étoilé",
+    "霓虹矩阵": "Matrice Cyber HUD",
+    "精密光栅网格与赛博遥测终端": "Grille télémétrique précise et interface cyber",
+    "光栅": "HUD",
+    "宣纸素墨": "Washi & Encre",
+    "温润和纸肌理与朱砂松烟墨韵": "Papier washi chaleureux et encre de sceau vermillon",
+    "和纸": "Washi",
+    "精密仪器": "Instrument Industriel",
+    "阳极金属质感与国际信号橙控制台": "Aluminium anodisé tactile et orange signal",
+    "工业": "Industriel"
   }
 }

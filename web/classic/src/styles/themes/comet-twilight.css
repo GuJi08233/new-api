@@ -1,0 +1,406 @@
+/* ==========================================================================
+   Theme: Comet Twilight — 星海黄昏
+   Cinematic anime magic-hour: duotone dusk rose-coral <-> twilight indigo-cyan
+   sky, twinkling 4-point starfield & shooting-star comet arc, luminous frosted
+   pearl/indigo cards, and clean glass-off solid fallback.
+   ========================================================================== */
+
+/* ---- Light Mode: Magic-Hour Dawn ---- */
+html[data-theme-preset='comet-twilight'],
+html[data-theme-preset='comet-twilight'] body {
+  --semi-color-primary: #d6336c;
+  --semi-color-primary-hover: #c2255c;
+  --semi-color-primary-active: #a61e4d;
+  --semi-color-primary-disabled: #f3a6c4;
+  --semi-color-secondary: #5c6bf2;
+  --semi-color-secondary-hover: #4c5be0;
+  --semi-color-secondary-active: #3d4bc7;
+  --semi-color-link-hover: #9f1c50;
+  --semi-color-link-active: #831542;
+  --semi-color-bg-0: #f7f1fa;
+  --semi-color-bg-1: #fffdfe;
+  --semi-color-bg-2: #ffffff;
+  --semi-color-bg-3: #ffffff;
+  --semi-color-bg-4: #ffffff;
+  --semi-color-text-0: #1f1633;
+  --semi-color-text-1: #3e3159;
+  --semi-color-text-2: #665882;
+  --semi-color-text-3: #9689b0;
+  --semi-color-border: rgba(92, 64, 148, 0.12);
+  --semi-color-fill-0: rgba(124, 92, 255, 0.055);
+  --semi-color-fill-1: rgba(214, 51, 108, 0.085);
+  --semi-color-fill-2: rgba(124, 92, 255, 0.13);
+  --semi-shadow-elevated: 0 1px 2px rgba(31, 22, 51, 0.06),
+    0 14px 34px -6px rgba(124, 70, 180, 0.15);
+
+  --na-primary-rgb: 214, 51, 108;
+  --na-secondary-rgb: 92, 107, 242;
+  --na-on-primary: #ffffff;
+  --na-accent-text: #b8255f;
+  --na-header-bg: rgba(255, 252, 255, 0.68);
+  --na-header-backdrop: blur(16px) saturate(165%);
+  --na-header-border-color: rgba(124, 92, 255, 0.14);
+  --na-sider-bg: rgba(255, 251, 255, 0.66);
+  --na-sider-backdrop: blur(14px) saturate(160%);
+  --na-sider-border-color: rgba(124, 92, 255, 0.14);
+  --na-card-bg: rgba(255, 253, 255, 0.74);
+  --na-card-backdrop: blur(12px) saturate(155%);
+  --na-card-border: rgba(124, 92, 255, 0.16);
+  --na-card-border-width: 1px;
+  --na-card-hover-border-color: rgba(214, 51, 108, 0.34);
+  --na-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 6px 22px -6px rgba(124, 70, 180, 0.12);
+  --na-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 28px -6px rgba(214, 51, 108, 0.16),
+    0 4px 14px -4px rgba(92, 107, 242, 0.1);
+  --na-gradient-brand: linear-gradient(
+    135deg,
+    #ec4899 0%,
+    #7c5cff 55%,
+    #38bdf8 100%
+  );
+  --na-hero-glow-1: #ec4899;
+  --na-hero-glow-2: #38bdf8;
+  --na-hero-grid-color: rgba(124, 92, 255, 0.065);
+  --na-radius-control: 10px;
+  --na-radius-card: 14px;
+  --na-radius-modal: 16px;
+
+  --na-canvas-bg: radial-gradient(
+      ellipse 70% 50% at 15% 10%,
+      rgba(124, 92, 255, 0.16),
+      transparent 56%
+    ),
+    radial-gradient(
+      ellipse 68% 52% at 88% 82%,
+      rgba(244, 114, 168, 0.2),
+      transparent 56%
+    ),
+    radial-gradient(
+      circle at 75% 16%,
+      rgba(56, 189, 248, 0.14),
+      transparent 44%
+    ),
+    linear-gradient(155deg, #f5f0fc 0%, #fbf3f8 52%, #f1f4fd 100%);
+  --na-canvas-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cdefs%3E%3ClinearGradient id='c1' x1='286' y1='38' x2='164' y2='140' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%23D6336C' stop-opacity='0.85'/%3E%3Cstop offset='0.45' stop-color='%237C5CFF' stop-opacity='0.48'/%3E%3Cstop offset='1' stop-color='%2338BDF8' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='c2' x1='102' y1='212' x2='24' y2='278' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%237C5CFF' stop-opacity='0.65'/%3E%3Cstop offset='0.55' stop-color='%2338BDF8' stop-opacity='0.32'/%3E%3Cstop offset='1' stop-color='%2338BDF8' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M286 38Q228 84 164 140' stroke='url(%23c1)' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M102 212Q64 244 24 278' stroke='url(%23c2)' stroke-width='1.1' stroke-linecap='round' fill='none'/%3E%3Cpath d='M286 30.5Q286 38 293.5 38Q286 38 286 45.5Q286 38 278.5 38Q286 38 286 30.5Z' fill='%23D6336C'/%3E%3Cpath d='M64 51.5Q64 58 70.5 58Q64 58 64 64.5Q64 58 57.5 58Q64 58 64 51.5Z' fill='%237C5CFF' fill-opacity='0.82'/%3E%3Cpath d='M196 218.5Q196 224 201.5 224Q196 224 196 229.5Q196 224 190.5 224Q196 224 196 218.5Z' fill='%23EC4899' fill-opacity='0.76'/%3E%3Cpath d='M318 281Q318 286 323 286Q318 286 318 291Q318 286 313 286Q318 286 318 281Z' fill='%230EA5E9' fill-opacity='0.78'/%3E%3Cpath d='M132 309.5Q132 314 136.5 314Q132 314 132 318.5Q132 314 127.5 314Q132 314 132 309.5Z' fill='%237C5CFF' fill-opacity='0.7'/%3E%3Ccircle cx='144' cy='76' r='1.4' fill='%237C5CFF' fill-opacity='0.58'/%3E%3Ccircle cx='244' cy='154' r='1.2' fill='%23EC4899' fill-opacity='0.55'/%3E%3Ccircle cx='326' cy='132' r='1.3' fill='%230EA5E9' fill-opacity='0.55'/%3E%3Ccircle cx='46' cy='168' r='1.1' fill='%23D6336C' fill-opacity='0.48'/%3E%3Ccircle cx='252' cy='316' r='1.4' fill='%237C5CFF' fill-opacity='0.52'/%3E%3Ccircle cx='88' cy='112' r='1' fill='%230EA5E9' fill-opacity='0.5'/%3E%3C/svg%3E");
+  --na-canvas-pattern-size: 360px 360px;
+  --na-canvas-pattern-opacity: 0.22;
+}
+
+/* ---- Dark Mode: Kataware-doki Starlight ---- */
+html.dark[data-theme-preset='comet-twilight'],
+html.dark[data-theme-preset='comet-twilight'] body,
+html[data-theme-preset='comet-twilight'] body[theme-mode='dark'] {
+  --semi-color-primary: #f45b93;
+  --semi-color-primary-hover: #fb71a5;
+  --semi-color-primary-active: #e13d7b;
+  --semi-color-primary-disabled: #5e2246;
+  --semi-color-secondary: #60a5fa;
+  --semi-color-secondary-hover: #93c5fd;
+  --semi-color-secondary-active: #3b82f6;
+  --semi-color-link-hover: #fbcfe8;
+  --semi-color-link-active: #f472b6;
+  --semi-color-bg-0: #0c0a1e;
+  --semi-color-bg-1: #161330;
+  --semi-color-bg-2: #201c45;
+  --semi-color-bg-3: #2a2559;
+  --semi-color-bg-4: #352f6e;
+  --semi-color-text-0: #faf7ff;
+  --semi-color-text-1: #d8d0ec;
+  --semi-color-text-2: #a297bf;
+  --semi-color-text-3: #70668f;
+  --semi-color-border: rgba(192, 132, 252, 0.16);
+  --semi-color-fill-0: rgba(192, 132, 252, 0.1);
+  --semi-color-fill-1: rgba(244, 114, 182, 0.15);
+  --semi-color-fill-2: rgba(192, 132, 252, 0.22);
+  --semi-shadow-elevated: inset 0 0 0 1px rgba(192, 132, 252, 0.2),
+    0 16px 40px -6px rgba(5, 3, 18, 0.62);
+
+  --na-primary-rgb: 244, 91, 147;
+  --na-secondary-rgb: 96, 165, 250;
+  --na-on-primary: #14081b;
+  --na-accent-text: #f9a8d4;
+  --na-header-bg: rgba(17, 14, 39, 0.66);
+  --na-header-backdrop: blur(16px) saturate(175%);
+  --na-header-border-color: rgba(192, 132, 252, 0.18);
+  --na-sider-bg: rgba(17, 14, 39, 0.62);
+  --na-sider-backdrop: blur(14px) saturate(170%);
+  --na-sider-border-color: rgba(192, 132, 252, 0.18);
+  --na-card-bg: rgba(22, 19, 48, 0.66);
+  --na-card-backdrop: blur(12px) saturate(165%);
+  --na-card-border: rgba(192, 132, 252, 0.22);
+  --na-card-border-width: 1px;
+  --na-card-hover-border-color: rgba(244, 114, 182, 0.44);
+  --na-card-shadow: inset 0 1px 0 rgba(244, 114, 182, 0.2),
+    0 10px 30px -6px rgba(5, 3, 18, 0.52);
+  --na-card-hover-shadow: inset 0 1px 0 rgba(249, 168, 212, 0.28),
+    0 14px 36px -6px rgba(5, 3, 18, 0.6), 0 0 22px -8px rgba(244, 91, 147, 0.24);
+  --na-gradient-brand: linear-gradient(
+    135deg,
+    #f472b6 0%,
+    #9b7bff 52%,
+    #60a5fa 100%
+  );
+  --na-hero-glow-1: #ec4899;
+  --na-hero-glow-2: #38bdf8;
+  --na-hero-grid-color: rgba(192, 132, 252, 0.085);
+  --na-radius-control: 10px;
+  --na-radius-card: 14px;
+  --na-radius-modal: 16px;
+
+  --na-canvas-bg: radial-gradient(
+      ellipse 60% 45% at 82% 8%,
+      rgba(244, 114, 182, 0.2),
+      transparent 56%
+    ),
+    radial-gradient(
+      ellipse 65% 50% at 18% 85%,
+      rgba(56, 189, 248, 0.18),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(124, 92, 255, 0.12),
+      transparent 55%
+    ),
+    linear-gradient(165deg, #0c0a1e 0%, #151030 55%, #0f142b 100%);
+  --na-canvas-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cdefs%3E%3ClinearGradient id='d1' x1='286' y1='38' x2='160' y2='144' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%23FFF5FA' stop-opacity='0.95'/%3E%3Cstop offset='0.42' stop-color='%23F9A8D4' stop-opacity='0.6'/%3E%3Cstop offset='1' stop-color='%237DD3FC' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='d2' x1='102' y1='212' x2='22' y2='280' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%23E0F2FE' stop-opacity='0.78'/%3E%3Cstop offset='0.52' stop-color='%23C084FC' stop-opacity='0.38'/%3E%3Cstop offset='1' stop-color='%23C084FC' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M286 38Q226 86 160 144' stroke='url(%23d1)' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M102 212Q62 246 22 280' stroke='url(%23d2)' stroke-width='1.1' stroke-linecap='round' fill='none'/%3E%3Cpath d='M286 30Q286 38 294 38Q286 38 286 46Q286 38 278 38Q286 38 286 30Z' fill='%23FFF7FB'/%3E%3Cpath d='M64 51.5Q64 58 70.5 58Q64 58 64 64.5Q64 58 57.5 58Q64 58 64 51.5Z' fill='%23F9A8D4' fill-opacity='0.9'/%3E%3Cpath d='M196 218Q196 224 202 224Q196 224 196 230Q196 224 190 224Q196 224 196 218Z' fill='%237DD3FC' fill-opacity='0.88'/%3E%3Cpath d='M318 281Q318 286 323 286Q318 286 318 291Q318 286 313 286Q318 286 318 281Z' fill='%23C4B5FD' fill-opacity='0.86'/%3E%3Cpath d='M132 309Q132 314 137 314Q132 314 132 319Q132 314 127 314Q132 314 132 309Z' fill='%23FFF7FB' fill-opacity='0.78'/%3E%3Ccircle cx='144' cy='76' r='1.3' fill='%23FAF7FF' fill-opacity='0.72'/%3E%3Ccircle cx='244' cy='154' r='1.2' fill='%23F9A8D4' fill-opacity='0.68'/%3E%3Ccircle cx='326' cy='132' r='1.3' fill='%237DD3FC' fill-opacity='0.7'/%3E%3Ccircle cx='46' cy='168' r='1' fill='%23C4B5FD' fill-opacity='0.64'/%3E%3Ccircle cx='252' cy='316' r='1.4' fill='%23FAF7FF' fill-opacity='0.66'/%3E%3Ccircle cx='88' cy='112' r='1' fill='%237DD3FC' fill-opacity='0.62'/%3E%3Ccircle cx='178' cy='32' r='0.9' fill='%23F9A8D4' fill-opacity='0.6'/%3E%3C/svg%3E");
+  --na-canvas-pattern-size: 360px 360px;
+  --na-canvas-pattern-opacity: 0.34;
+}
+
+/* ---- Glass-Off Clean Solid Fallback ---- */
+html[data-theme-glass='off'][data-theme-preset='comet-twilight'],
+html[data-theme-glass='off'][data-theme-preset='comet-twilight'] body {
+  --na-card-bg: var(--semi-color-bg-1);
+  --na-card-backdrop: none;
+  --na-sider-bg: var(--semi-color-bg-1);
+  --na-sider-backdrop: none;
+  --na-header-bg: var(--semi-color-bg-1);
+  --na-header-backdrop: none;
+  --na-card-border: rgba(92, 64, 148, 0.14);
+  --na-card-shadow: 0 1px 2px rgba(31, 22, 51, 0.05),
+    0 4px 14px rgba(124, 70, 180, 0.07);
+  --na-card-hover-shadow: 0 4px 12px rgba(31, 22, 51, 0.08),
+    0 10px 24px -4px rgba(214, 51, 108, 0.13);
+}
+
+html.dark[data-theme-glass='off'][data-theme-preset='comet-twilight'],
+html.dark[data-theme-glass='off'][data-theme-preset='comet-twilight'] body,
+html[data-theme-glass='off'][data-theme-preset='comet-twilight']
+  body[theme-mode='dark'] {
+  --na-card-bg: var(--semi-color-bg-1);
+  --na-card-backdrop: none;
+  --na-sider-bg: var(--semi-color-bg-1);
+  --na-sider-backdrop: none;
+  --na-header-bg: var(--semi-color-bg-1);
+  --na-header-backdrop: none;
+  --na-card-border: rgba(192, 132, 252, 0.18);
+  --na-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.38),
+    0 8px 22px rgba(5, 3, 18, 0.36);
+  --na-card-hover-shadow: 0 4px 14px rgba(0, 0, 0, 0.46),
+    0 12px 28px -4px rgba(244, 91, 147, 0.18);
+}
+
+/* ==========================================================================
+   Scoped Visual Craft — Comet Twilight
+   ========================================================================== */
+
+/* Duotone rose -> violet -> sky active tabs & navigation indicators */
+html[data-theme-preset='comet-twilight']
+  .semi-tabs-bar-line
+  .semi-tabs-tab-active::after,
+html[data-theme-preset='comet-twilight'] .semi-tabs-ink-bar {
+  background: var(--na-gradient-brand);
+}
+
+html[data-theme-preset='comet-twilight']
+  .sidebar-nav
+  .semi-navigation-item-selected {
+  background: linear-gradient(
+    90deg,
+    rgba(214, 51, 108, 0.12) 0%,
+    rgba(92, 107, 242, 0.07) 100%
+  ) !important;
+}
+
+html.dark[data-theme-preset='comet-twilight']
+  .sidebar-nav
+  .semi-navigation-item-selected {
+  background: linear-gradient(
+    90deg,
+    rgba(244, 91, 147, 0.2) 0%,
+    rgba(96, 165, 250, 0.1) 100%
+  ) !important;
+}
+
+html[data-theme-preset='comet-twilight']
+  .sidebar-nav
+  .semi-navigation-item-selected::before {
+  background: linear-gradient(180deg, #ec4899 0%, #7c5cff 55%, #38bdf8 100%);
+}
+
+html.dark[data-theme-preset='comet-twilight']
+  .sidebar-nav
+  .semi-navigation-item-selected::before {
+  background: linear-gradient(180deg, #f472b6 0%, #9b7bff 55%, #60a5fa 100%);
+  box-shadow: 0 0 8px rgba(244, 114, 182, 0.45);
+}
+
+html[data-theme-preset='comet-twilight'] .na-nav-link-active,
+html[data-theme-preset='comet-twilight'] .na-nav-link-active:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--na-primary-rgb), 0.14) 0%,
+    rgba(var(--na-secondary-rgb), 0.1) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(var(--na-primary-rgb), 0.18);
+}
+
+/* Soft rose-violet twilight wash on headers & luminous top edge on stat cards */
+html[data-theme-preset='comet-twilight'] .na-glass-header {
+  box-shadow: 0 4px 24px -8px rgba(124, 70, 180, 0.12);
+}
+
+html.dark[data-theme-preset='comet-twilight'] .na-glass-header {
+  box-shadow:
+    inset 0 -1px 0 rgba(244, 114, 182, 0.12),
+    0 6px 28px -8px rgba(5, 3, 18, 0.48);
+}
+
+html[data-theme-preset='comet-twilight'] .semi-card-header {
+  background: linear-gradient(
+    90deg,
+    rgba(236, 72, 153, 0.04) 0%,
+    rgba(124, 92, 255, 0.03) 55%,
+    rgba(56, 189, 248, 0.03) 100%
+  );
+}
+
+html.dark[data-theme-preset='comet-twilight'] .semi-card-header {
+  background: linear-gradient(
+    90deg,
+    rgba(244, 114, 182, 0.07) 0%,
+    rgba(155, 123, 255, 0.05) 55%,
+    rgba(96, 165, 250, 0.04) 100%
+  );
+}
+
+html[data-theme-preset='comet-twilight'] .na-stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(236, 72, 153, 0.42) 32%,
+    rgba(124, 92, 255, 0.38) 55%,
+    rgba(56, 189, 248, 0.34) 76%,
+    transparent 100%
+  );
+}
+
+html.dark[data-theme-preset='comet-twilight'] .na-stat-card::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(249, 168, 212, 0.5) 30%,
+    rgba(192, 132, 252, 0.42) 55%,
+    rgba(125, 211, 252, 0.42) 78%,
+    transparent 100%
+  );
+}
+
+/* Cinematic hero horizon glow & duotone magic-hour CTA */
+html[data-theme-preset='comet-twilight'] .na-hero-section {
+  background: radial-gradient(
+      ellipse 78% 48% at 50% -6%,
+      rgba(236, 72, 153, 0.11),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 62% 44% at 86% 96%,
+      rgba(56, 189, 248, 0.1),
+      transparent 64%
+    );
+}
+
+html.dark[data-theme-preset='comet-twilight'] .na-hero-section {
+  background: radial-gradient(
+      ellipse 76% 48% at 50% -6%,
+      rgba(244, 114, 182, 0.16),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 62% 44% at 86% 96%,
+      rgba(56, 189, 248, 0.13),
+      transparent 64%
+    );
+}
+
+html[data-theme-preset='comet-twilight'] .na-hero-cta {
+  background-image: linear-gradient(135deg, #d6336c 0%, #7c3aed 100%);
+  box-shadow: 0 10px 26px -6px rgba(214, 51, 108, 0.48);
+}
+
+html[data-theme-preset='comet-twilight'] .na-hero-cta:hover {
+  background-image: linear-gradient(135deg, #c2255c 0%, #6d28d9 100%);
+  box-shadow: 0 14px 32px -6px rgba(124, 58, 237, 0.52);
+}
+
+html.dark[data-theme-preset='comet-twilight'] .na-hero-cta {
+  background-image: linear-gradient(135deg, #f45b93 0%, #c084fc 100%);
+  box-shadow: 0 10px 28px -6px rgba(244, 91, 147, 0.45);
+}
+
+html.dark[data-theme-preset='comet-twilight'] .na-hero-cta:hover {
+  background-image: linear-gradient(135deg, #fb71a5 0%, #d8b4fe 100%);
+  box-shadow: 0 14px 34px -6px rgba(192, 132, 252, 0.5);
+}
+
+html[data-theme-preset='comet-twilight']
+  .na-hero-url-bar:not(:hover):not(:focus-within) {
+  border-color: rgba(124, 92, 255, 0.22);
+}
+
+html.dark[data-theme-preset='comet-twilight']
+  .na-hero-url-bar:not(:hover):not(:focus-within) {
+  border-color: rgba(192, 132, 252, 0.26);
+}
+
+/* Crisp twilight data table contrast over frosted surfaces */
+html[data-theme-preset='comet-twilight']
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head {
+  background-color: rgba(124, 92, 255, 0.06);
+}
+
+html.dark[data-theme-preset='comet-twilight']
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head {
+  background-color: rgba(192, 132, 252, 0.085);
+}
+
+html[data-theme-preset='comet-twilight']
+  .semi-table-tbody
+  > .semi-table-row:hover
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(214, 51, 108, 0.045);
+}
+
+html.dark[data-theme-preset='comet-twilight']
+  .semi-table-tbody
+  > .semi-table-row:hover
+  > .semi-table-row-cell:not(.semi-table-cell-fixed-left):not(
+    .semi-table-cell-fixed-right
+  ) {
+  background-color: rgba(244, 114, 182, 0.075);
+}

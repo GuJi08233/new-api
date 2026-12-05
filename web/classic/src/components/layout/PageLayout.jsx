@@ -154,7 +154,6 @@ const PageLayout = () => {
         display: 'flex',
         flexDirection: 'column',
         overflow: isMobile ? 'visible' : 'hidden',
-        backgroundColor: 'var(--semi-color-bg-0)',
       }}
     >
       <Header
