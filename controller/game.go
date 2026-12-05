@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -135,7 +136,7 @@ func GetGameCenterSelf(c *gin.Context) {
 		convertRemaining = max(convertCap-converted, 0)
 	}
 	_, _, walletErr := service.GameHotWalletAddress()
-	common.ApiSuccess(c, gin.H{
+	payload := gin.H{
 		"closed":         !setting.Enabled,
 		"account":        account,
 		"user_quota":     userQuota,
@@ -183,7 +184,14 @@ func GetGameCenterSelf(c *gin.Context) {
 			"unlock_at":            account.WithdrawUnlockAt,
 			"rebind_lock_seconds":  model.GameWithdrawRebindLockSeconds,
 		},
-	})
+	}
+	for _, g := range games {
+		if g["key"] == wendaoGame && g["wendao"] != nil {
+			payload["wendao"] = g["wendao"]
+			break
+		}
+	}
+	common.ApiSuccess(c, payload)
 }
 
 // DepositGameCoins 将平台主余额单向转入游戏币钱包(1 美元 = 1 币，支持小数，不直接增加链上可提现额度，需通过游戏产出置换)。
@@ -457,7 +465,7 @@ func GetGameAdminSetting(c *gin.Context) {
 // 现在的配置，整份校验之后只写回这几项，别人刚改过的其他配置不会被这次保存改回去。
 func UpdateGameAdminSetting(c *gin.Context) {
 	var changes map[string]json.RawMessage
-	if err := common.DecodeJson(c.Request.Body, &changes); err != nil || len(changes) == 0 {
+	if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10), &changes); err != nil || len(changes) == 0 {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -527,7 +535,7 @@ func UpdateGameAdminSetting(c *gin.Context) {
 // 已签名的提现带着原发送地址和原始交易，换钱包不影响它们继续对账。
 func UpdateGameAdminHotWallet(c *gin.Context) {
 	var req gameHotWalletRequest
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+	if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10), &req); err != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -627,7 +635,7 @@ func GetGameAdminAccounts(c *gin.Context) {
 // AdjustGameAdminCoins 让管理员给用户加减游戏币，用于补偿、活动发放或测试提现。
 func AdjustGameAdminCoins(c *gin.Context) {
 	var req gameCoinAdjustRequest
-	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.UserId < 1 || req.Amount == 0 {
+	if err := common.DecodeJson(http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10), &req); err != nil || req.UserId < 1 || req.Amount == 0 {
 		common.ApiErrorI18n(c, i18n.MsgGameCoinAmountInvalid)
 		return
 	}

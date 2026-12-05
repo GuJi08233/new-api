@@ -258,14 +258,55 @@
 
 /* ---------- 主角 ---------- */
 .jn-hero {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-bottom: 14px;
   padding: 14px 16px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line, var(--semi-color-border));
   border-radius: 14px;
   background: var(--wd-paper-2);
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.jn-hero-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 6% 30%,
+    var(--wd-red-soft),
+    transparent 45%
+  );
+  opacity: 0.7;
+}
+.jn-hero > :not(.jn-hero-aura) {
+  position: relative;
+  z-index: 1;
+}
+.jn-hero.is-break-ready {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 60%, var(--wd-red));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--wd-gold, #b07a22) 30%, transparent),
+    0 8px 22px -12px var(--wd-red-soft);
+}
+.jn-hero.is-break-ready .jn-hero-aura {
+  background: radial-gradient(
+      circle at 8% 35%,
+      var(--wd-gold-soft, var(--wd-red-soft)),
+      transparent 48%
+    ),
+    radial-gradient(circle at 92% 75%, var(--wd-red-soft), transparent 46%);
+  opacity: 1;
+}
+.jn-hero.is-break-ready .jn-hero-face {
+  box-shadow:
+    0 0 0 2px var(--wd-gold, var(--wd-red)),
+    0 0 0 5px var(--wd-red-soft);
+  animation: jn-pulse 2.2s ease-in-out infinite;
 }
 .jn-hero-head {
   display: flex;
@@ -1171,4 +1212,125 @@
 }
 .jn-trial-chest > header > svg {
   color: var(--wd-red);
+}
+
+/* ---------- 突破仪感、机缘直达与快捷斗法配置 ---------- */
+.jn-break-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.jn-break-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid var(--wd-red);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-red);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.14s ease;
+}
+.jn-break-jump:hover {
+  background: var(--wd-red-soft);
+  transform: translateY(-1px);
+}
+.jn-break-jump:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.jn-break-ceremony {
+  animation: jn-break-flash 1.4s ease-out;
+}
+@keyframes jn-break-flash {
+  0% {
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--wd-gold, #b07a22) 65%, transparent);
+  }
+  35% {
+    box-shadow:
+      0 0 0 6px var(--wd-gold-soft, var(--wd-red-soft)),
+      0 0 28px -4px color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.jn-loadout-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+  font-size: 13px;
+}
+.jn-loadout-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.jn-loadout-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+}
+.jn-loadout-drawer {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper);
+}
+
+.jn-sheet-bonuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--wd-line, var(--semi-color-border));
+}
+.jn-sheet-bonus-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-hero.is-break-ready .jn-hero-face,
+  .jn-break-ceremony {
+    animation: none;
+  }
 }

@@ -7,8 +7,10 @@
 package doufa
 
 import (
+	"cmp"
 	"errors"
 	"math"
+	"slices"
 )
 
 const (
@@ -187,6 +189,7 @@ type Foe struct {
 	BladeHit    int
 	KX, KY      int
 	Flash       int
+	Slow        int
 	Phase       int
 	Pat         int
 }
@@ -200,6 +203,7 @@ type Shot struct {
 	Life                int
 	Pierce              int
 	Splash              int
+	Knock               int
 	Hit                 []int
 	Kind                string
 }
@@ -632,7 +636,9 @@ func (f *Fight) fire() {
 	kind := p.Weapons[p.Slot]
 	for i := 0; i < w.Count; i++ {
 		a := (p.Face + (2*i-(w.Count-1))*w.Spread/2) & (Dirs - 1)
-		f.shoot(p.X, p.Y, p.R, a, w.Speed, w.Radius, dmg, w.Life, w.Pierce+f.Mods.Pierce, false, kind).Splash = px(w.Splash)
+		sh := f.shoot(p.X, p.Y, p.R, a, w.Speed, w.Radius, dmg, w.Life, w.Pierce+f.Mods.Pierce, false, kind)
+		sh.Splash = px(w.Splash)
+		sh.Knock = w.Knock
 	}
 	f.ev("shoot", p.X, p.Y, p.Face)
 }
@@ -680,6 +686,80 @@ func (f *Fight) cast(s SkillSpec) {
 		}
 	case "blades":
 		p.Blades = s.Ticks
+	case "frost_ring":
+		reach := px(s.Radius)
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock)
+				if e.HP > 0 && s.Ticks > e.Slow {
+					e.Slow = s.Ticks
+				}
+			}
+		}
+		kept := f.Shots[:0]
+		for _, sh := range f.Shots {
+			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach) {
+				continue
+			}
+			kept = append(kept, sh)
+		}
+		f.Shots = kept
+		f.ev("frost", p.X, p.Y, s.Radius)
+	case "thunder_seal":
+		reach, splash := px(s.Radius), px(s.Splash)
+		var targets []*Foe
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				targets = append(targets, e)
+			}
+		}
+		slices.SortFunc(targets, func(a, b *Foe) int {
+			if c := cmp.Compare(dist2(a.X, a.Y, p.X, p.Y), dist2(b.X, b.Y, p.X, p.Y)); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.Id, b.Id)
+		})
+		if len(targets) > s.Count {
+			targets = targets[:s.Count]
+		}
+		for _, e := range targets {
+			if e.HP <= 0 {
+				continue
+			}
+			f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), 0)
+			f.ev("strike", e.X, e.Y, dmg)
+			if splash > 0 {
+				for _, o := range f.Foes {
+					if o != e && o.HP > 0 && near(e.X, e.Y, o.X, o.Y, splash+o.R) {
+						f.hitFoe(o, dmg/2, angleOf(o.X-e.X, o.Y-e.Y), 0)
+					}
+				}
+			}
+		}
+	case "lotus_ward":
+		healed := min(p.MaxHP, p.HP+p.MaxHP*s.Heal/100) - p.HP
+		p.HP += healed
+		p.Ward = min(p.Ward+s.Ward, 5)
+		reach := px(s.Radius)
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				spec := content.Foes[e.Kind]
+				if s.Knock > 0 && spec.AI != "boss" && spec.AI != "turret" {
+					a := angleOf(e.X-p.X, e.Y-p.Y)
+					e.KX, e.KY = pxs(s.Knock)*cosOf(a)/trig, pxs(s.Knock)*sinOf(a)/trig
+				}
+			}
+		}
+		kept := f.Shots[:0]
+		for _, sh := range f.Shots {
+			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach) {
+				continue
+			}
+			kept = append(kept, sh)
+		}
+		f.Shots = kept
+		p.Hurt = max(p.Hurt, 20)
+		f.ev("lotus", p.X, p.Y, healed)
 	}
 }
 
@@ -767,7 +847,7 @@ func (f *Fight) stepShots() {
 			if e.HP <= 0 || !near(s.X, s.Y, e.X, e.Y, s.R+e.R) || containsId(s.Hit, e.Id) {
 				continue
 			}
-			f.hitFoe(e, s.Dmg, s.A, 0)
+			f.hitFoe(e, s.Dmg, s.A, s.Knock)
 			if s.Splash > 0 {
 				for _, o := range f.Foes {
 					if o != e && o.HP > 0 && near(s.X, s.Y, o.X, o.Y, s.Splash+o.R) {

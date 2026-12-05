@@ -383,7 +383,7 @@ func donateSectAlliance(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	sum, err := wendao.RequestSum(req.Cost)
+	sum, err := wendaoRequestSum("alliance_donate", req.Cost)
 	if err != nil {
 		common.ApiError(c, err)
 		return

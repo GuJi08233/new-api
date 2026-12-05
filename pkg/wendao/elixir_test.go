@@ -184,3 +184,23 @@ func TestBattleBuffsFromElixirs(t *testing.T) {
 	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
 	assert.Zero(t, h.Battle.Fight.Setup.Mods.Ward)
 }
+
+func TestCollectAllFurnaces(t *testing.T) {
+	save := newBrewSave(t, 9)
+	h := save.Hero
+	h.Furnaces = []*Brew{
+		{Recipe: ElixirTemper, Fire: FireSteady, Start: 0, End: 100},
+		{Recipe: ElixirTemper, Fire: FireSteady, Start: 0, End: 500},
+		{Recipe: ElixirGuard, Fire: FireGentle, Start: 0, End: 200},
+	}
+	_, err := save.HeroApply(HeroAction{Type: "collect_all"}, 50, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	evs := brewAct(t, save, HeroAction{Type: "collect_all"}, 250)
+	assert.Len(t, h.Furnaces, 1, "only the unfinished furnace remains")
+	assert.Equal(t, int64(500), h.Furnaces[0].End)
+	assert.Equal(t, 2, countEvs(evs, "hero_elixir"))
+
+	_, err = save.HeroApply(HeroAction{Type: "collect_all"}, 250, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}

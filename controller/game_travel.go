@@ -12,7 +12,7 @@ import (
 )
 
 func registerTravelRoutes(group *gin.RouterGroup) {
-	group.GET("", getWorldActivities)
+	group.GET("", middleware.GamePollRateLimit("wendao-world"), getWorldActivities)
 	group.POST("/action", middleware.GameActionRateLimit("wendao-travel"), actTravel)
 }
 
@@ -61,7 +61,7 @@ func actTravel(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("travel", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -88,6 +88,9 @@ func actTravel(c *gin.Context) {
 				loot, err = save.FinishTravel(req.Token, now)
 				if err != nil {
 					return err
+				}
+				if receipt := save.Receipt(requestId); receipt != nil {
+					receipt.TravelLoot = loot
 				}
 			}
 			current = save
@@ -124,6 +127,9 @@ func actTravel(c *gin.Context) {
 	answer := worldActivityAnswer(current, now, playing != nil && now-playing.CreatedAt <= riftRunTTL)
 	if replayed {
 		answer["replayed"] = true
+		if receipt := current.Receipt(requestId); receipt != nil && receipt.TravelLoot != nil {
+			answer["loot"] = receipt.TravelLoot
+		}
 	} else if loot != nil {
 		answer["loot"] = loot
 	}

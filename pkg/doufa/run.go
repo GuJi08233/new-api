@@ -41,9 +41,11 @@ type floorPool struct {
 }
 
 var floorPools = []floorPool{
-	{Key: "mist", Rooms: []string{"glade", "ruins"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"}, Elite: "goblin_chief", Boss: "slime_king", BossRoom: "glade"},
+	{Key: "mist", Rooms: []string{"glade", "bamboo"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"}, Elite: "goblin_chief", Boss: "slime_king", BossRoom: "glade"},
 	{Key: "flame", Rooms: []string{"cavern", "ruins"}, Foes: []string{"werewolf", "shade_mage", "lava_elemental", "beetle", "goblin"}, Elite: "troll", Boss: "flame_lord", BossRoom: "cavern"},
-	{Key: "nether", Rooms: []string{"ruins", "glade"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "nether_hound", "hungry_ghost"}, Elite: "lich", Boss: "abyss_drake", BossRoom: "ruins"},
+	{Key: "nether", Rooms: []string{"ruins", "frost"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "nether_hound", "hungry_ghost"}, Elite: "lich", Boss: "abyss_drake", BossRoom: "ruins"},
+	{Key: "wanyao", Rooms: []string{"bamboo", "glade"}, Foes: []string{"treant", "viper", "fox_guard"}, Elite: "bear", Boss: "fox_emperor", BossRoom: "bamboo"},
+	{Key: "jiuyou", Rooms: []string{"altar", "frost"}, Foes: []string{"nether_hound", "hungry_ghost", "abyss_guard", "soul_eater"}, Elite: "judge", Boss: "patriarch", BossRoom: "altar"},
 }
 
 // cyclePools 是更深的重数轮流用的份数：第四重起照旧迷雾林、赤炎窟轮流，与有幽冥渊之前一样。没记下份数的一轮(有幽冥渊
@@ -172,13 +174,16 @@ func (r *Run) Mods() Mods {
 // MaxHP 是现在的生命上限：流派的生命加上祝福与天赋。
 func (r *Run) MaxHP() int { return content.Classes[r.Class].HP + r.Mods().Vigor }
 
-// pool 是这一重的敌人表：开局时有的 Pools 份里第几重用第几份，更深的在前 cyclePools 份里轮流。
+// pool 是这一重的敌人表：开局有完整五重表的新局从五重里按重循环，旧局(Pools<=3)沿用旧轮换以免中途改变敌人。
 func (r *Run) pool() floorPool {
 	n := r.Pools
 	if n < cyclePools || n > len(floorPools) {
 		n = cyclePools
 	}
 	i := max(r.Floor-1, 0)
+	if n >= len(floorPools) {
+		return floorPools[i%len(floorPools)]
+	}
 	if i < n {
 		return floorPools[i]
 	}
@@ -234,9 +239,19 @@ func (r *Run) Enter(choice int, now int64) error {
 		seed := uint32(1 + r.rand(1<<30))
 		r.Room = &RunRoom{Kind: kind, Seed: seed, Setup: r.setup(kind), Issued: now}
 	case "treasure":
-		r.Offer = &Offer{Kind: "weapon", Items: r.draw(r.missingWeapons(), 2)}
+		if items := r.draw(r.missingWeapons(), 2); len(items) > 0 {
+			r.Offer = &Offer{Kind: "weapon", Items: items}
+		} else {
+			r.HP = min(r.MaxHP(), r.HP+r.MaxHP()*20/100)
+			r.next()
+		}
 	case "shrine":
-		r.Offer = &Offer{Kind: "blessing", Items: r.draw(r.missingBlessings(), 3)}
+		if items := r.draw(r.missingBlessings(), 3); len(items) > 0 {
+			r.Offer = &Offer{Kind: "blessing", Items: items}
+		} else {
+			r.HP = min(r.MaxHP(), r.HP+r.MaxHP()*20/100)
+			r.next()
+		}
 	case "rest":
 		r.HP += r.RestHealHP()
 		r.next()
@@ -431,7 +446,13 @@ func (r *Run) next() {
 		kind   string
 		weight int
 	}
-	options := []option{{"fight", 40}, {"treasure", 12}, {"shrine", 18}}
+	options := []option{{"fight", 40}}
+	if len(r.missingWeapons()) > 0 {
+		options = append(options, option{"treasure", 12})
+	}
+	if len(r.missingBlessings()) > 0 {
+		options = append(options, option{"shrine", 18})
+	}
 	if r.Step >= 2 {
 		options = append(options, option{"elite", 16})
 	}

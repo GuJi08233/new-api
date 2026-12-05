@@ -19,8 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test } from 'bun:test';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { ReturnReport, agendaTarget } from './AgendaReport';
+import WorldMapSvg from './world/WorldMapSvg';
 import { getRegionText } from './duel/text';
 import {
   activeModsList,
@@ -31,8 +35,20 @@ import { bestCompanions, companionBonusSummary } from './journey/text';
 import {
   buildingEffectText,
   getPillText,
+  getRealmNames,
   getResourceNames,
 } from '../sect/text';
+
+const i18n = i18next.createInstance();
+beforeAll(async () => {
+  await i18n.init({
+    lng: 'zh-CN',
+    resources: { 'zh-CN': { translation: {} } },
+    nsSeparator: false,
+    keySeparator: false,
+    interpolation: { escapeValue: false },
+  });
+});
 
 const t = (key, values = {}) =>
   key.replace(/{{(\w+)}}/g, (_, name) => String(values[name] ?? `{{${name}}}`));
@@ -246,6 +262,87 @@ describe('秘境与宗门效果展示', () => {
     expect(companionBonusSummary([4, 2, 3], companions)).toEqual({
       damage: 10,
       hp: 18,
+    });
+  });
+
+  test('新增道韵天赋（疾行/灵悟/道心）按契约汇总效果', () => {
+    const catalog = [
+      { id: 'tempo', costs: [30, 60], mods: { haste: 5, dodge: 5 } },
+      { id: 'focus_mind', costs: [35, 70], mods: { focus: 6 } },
+      { id: 'iron_will', costs: [75], mods: { ward: 1 } },
+    ];
+    expect(
+      activeTalentEffects(
+        catalog,
+        { tempo: 2, focus_mind: 2, iron_will: 1 },
+        t,
+      ),
+    ).toEqual(['法宝冷却 -10%', '身法冷却 -10%', '法术冷却 -12%', '护心 ×1']);
+  });
+});
+
+describe('沧澜界舆图', () => {
+  test('渲染五域节点、游历与打坐状态和境界解锁提示', () => {
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <WorldMapSvg
+          selected={0}
+          open={[true, true, true, false, false]}
+          bounties={[
+            { id: 'b1', region: 2, done: false },
+            { id: 'b2', region: 2, done: false },
+          ]}
+          travelRegion={1}
+          meditationRegion={0}
+          realms={getRealmNames(t)}
+          onSelect={() => {}}
+        />
+      </I18nextProvider>,
+    );
+    expect(html).toContain('青岚山');
+    expect(html).toContain('赤霞原');
+    expect(html).toContain('北冥寒渊');
+    expect(html).toContain('万妖林');
+    expect(html).toContain('九幽');
+    expect(html).toContain('2 悬赏');
+    expect(html).toContain('游历中');
+    expect(html).toContain('打坐中');
+    expect(html).toContain('元婴');
+  });
+
+  test('点击和方向键可切换舆图选中的地域', () => {
+    const picked = [];
+    let tree;
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WorldMapSvg
+            selected={0}
+            open={[true, true, true, false, false]}
+            bounties={[]}
+            realms={getRealmNames(t)}
+            onSelect={(idx) => picked.push(idx)}
+          />
+        </I18nextProvider>,
+      );
+    });
+
+    const tabs = tree.root.findAllByProps({ role: 'tab' });
+    expect(tabs).toHaveLength(5);
+    act(() => {
+      tabs[2].props.onClick();
+      tabs[0].props.onKeyDown({
+        key: 'ArrowRight',
+        preventDefault: () => {},
+      });
+      tabs[0].props.onKeyDown({
+        key: 'ArrowLeft',
+        preventDefault: () => {},
+      });
+    });
+    expect(picked).toEqual([2, 1, 4]);
+    act(() => {
+      tree.unmount();
     });
   });
 });

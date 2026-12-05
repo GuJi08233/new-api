@@ -31,7 +31,7 @@ func actSectPath(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("path", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return

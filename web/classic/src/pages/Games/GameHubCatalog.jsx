@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Banner, Button, Empty, Input, Typography } from '@douyinfe/semi-ui';
 import {
   IllustrationConstruction,
@@ -149,6 +149,23 @@ const GameHubCatalog = ({
   onNavigateGame,
 }) => {
   const { t } = useTranslation();
+  const [activeSection, setActiveSection] = useState(null);
+
+  const visibleSections = useMemo(
+    () =>
+      GAME_SECTIONS.map((section) => ({
+        section,
+        games: shownGames.filter((game) => section.games.includes(game.key)),
+      })).filter(({ games: list }) => list.length > 0),
+    [shownGames],
+  );
+
+  const jumpToSection = (key) => {
+    setActiveSection(key);
+    document
+      .getElementById(`games-section-${key}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <section className='games-section'>
@@ -255,6 +272,23 @@ const GameHubCatalog = ({
                 {kindMap[kindFilter].description}
               </div>
             )}
+            {visibleSections.length > 1 && (
+              <nav className='games-section-nav' aria-label={t('分类快速跳转')}>
+                {visibleSections.map(({ section, games: sectionGames }) => (
+                  <button
+                    key={section.key}
+                    type='button'
+                    className={`games-section-nav-btn ${activeSection === section.key ? 'is-active' : ''}`}
+                    onClick={() => jumpToSection(section.key)}
+                  >
+                    <span>{sectionMap[section.key].name}</span>
+                    <span className='games-section-nav-count na-tabular-nums'>
+                      {sectionGames.length}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            )}
             {shownGames.length === 0 && (
               <div className='games-search-empty'>
                 <Search size={28} />
@@ -283,102 +317,102 @@ const GameHubCatalog = ({
                 </Button>
               </div>
             )}
-            {GAME_SECTIONS.map((section) => {
-              const sectionGames = shownGames.filter((game) =>
-                section.games.includes(game.key),
-              );
-              if (sectionGames.length === 0) return null;
-              return (
-                <section className='games-play-section' key={section.key}>
-                  <div className='games-play-section-head'>
-                    <h3>{sectionMap[section.key].name}</h3>
-                    <Text type='tertiary'>{sectionGames.length}</Text>
-                  </div>
-                  <p className='games-play-section-desc'>
-                    {sectionMap[section.key].description}
-                  </p>
-                  <div className='games-list'>
-                    {sectionGames.map((game) => {
-                      const meta = gameMetaMap[game.key];
-                      const Icon = GAME_ICONS[game.key] || Gamepad2;
-                      const left = rewardsLeft(game);
-                      return (
-                        <article className='games-card-shell' key={game.key}>
-                          <button
-                            type='button'
-                            className='games-list-card'
-                            onClick={() => onNavigateGame(game.key)}
+            {visibleSections.map(({ section, games: sectionGames }) => (
+              <section
+                id={`games-section-${section.key}`}
+                className='games-play-section'
+                key={section.key}
+              >
+                <div className='games-play-section-head'>
+                  <h3>{sectionMap[section.key].name}</h3>
+                  <Text type='tertiary' className='na-tabular-nums'>
+                    {sectionGames.length}
+                  </Text>
+                </div>
+                <p className='games-play-section-desc'>
+                  {sectionMap[section.key].description}
+                </p>
+                <div className='games-list'>
+                  {sectionGames.map((game) => {
+                    const meta = gameMetaMap[game.key];
+                    const Icon = GAME_ICONS[game.key] || Gamepad2;
+                    const left = rewardsLeft(game);
+                    return (
+                      <article className='games-card-shell' key={game.key}>
+                        <button
+                          type='button'
+                          className='games-list-card'
+                          onClick={() => onNavigateGame(game.key)}
+                        >
+                          <span
+                            className={`games-list-cover cover-${game.key}`}
                           >
-                            <span
-                              className={`games-list-cover cover-${game.key}`}
-                            >
-                              <Icon size={28} />
-                            </span>
-                            <span className='games-list-body'>
-                              <span className='games-list-head'>
-                                <span className='games-list-title'>
-                                  {meta.name}
-                                </span>
-                                {meta.isNew && (
-                                  <span className='games-new-badge'>
-                                    {t('新')}
-                                  </span>
-                                )}
-                                {left > 0 && (
-                                  <span className='games-reward-badge'>
-                                    {t('可领 {{count}}', { count: left })}
-                                  </span>
-                                )}
-                                {left === 0 && (
-                                  <span className='games-reward-badge is-done'>
-                                    {t('已领满')}
-                                  </span>
-                                )}
-                                <span
-                                  className={`games-kind-tag kind-${game.kind}`}
-                                >
-                                  {kindMap[game.kind]?.name}
-                                </span>
+                            <Icon size={28} />
+                          </span>
+                          <span className='games-list-body'>
+                            <span className='games-list-head'>
+                              <span className='games-list-title'>
+                                {meta.name}
                               </span>
-                              <span className='games-list-desc'>
-                                {meta.description}
-                              </span>
-                              <span className='games-list-meta'>
-                                {gameProgress(game, t, symbol).map((line) => (
-                                  <span key={line}>{line}</span>
-                                ))}
+                              {meta.isNew && (
+                                <span className='games-new-badge'>
+                                  {t('新')}
+                                </span>
+                              )}
+                              {left > 0 && (
+                                <span className='games-reward-badge'>
+                                  {t('可领 {{count}}', { count: left })}
+                                </span>
+                              )}
+                              {left === 0 && (
+                                <span className='games-reward-badge is-done'>
+                                  {t('已领满')}
+                                </span>
+                              )}
+                              <span
+                                className={`games-kind-tag kind-${game.kind}`}
+                              >
+                                {kindMap[game.kind]?.name}
                               </span>
                             </span>
-                          </button>
-                          <button
-                            type='button'
-                            className={`games-favorite ${favorites.includes(game.key) ? 'is-active' : ''}`}
-                            aria-pressed={favorites.includes(game.key)}
-                            aria-label={
+                            <span className='games-list-desc'>
+                              {meta.description}
+                            </span>
+                            <span className='games-list-meta'>
+                              {gameProgress(game, t, symbol).map((line) => (
+                                <span key={line}>{line}</span>
+                              ))}
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type='button'
+                          className={`games-favorite ${favorites.includes(game.key) ? 'is-active' : ''}`}
+                          aria-pressed={favorites.includes(game.key)}
+                          aria-label={
+                            favorites.includes(game.key)
+                              ? t('取消收藏 {{name}}', {
+                                  name: meta.name,
+                                })
+                              : t('收藏 {{name}}', { name: meta.name })
+                          }
+                          onClick={() => toggleFavorite(game.key)}
+                        >
+                          <Star
+                            size={17}
+                            fill={
                               favorites.includes(game.key)
-                                ? t('取消收藏 {{name}}', {
-                                    name: meta.name,
-                                  })
-                                : t('收藏 {{name}}', { name: meta.name })
+                                ? 'currentColor'
+                                : 'none'
                             }
-                            onClick={() => toggleFavorite(game.key)}
-                          >
-                            <Star
-                              size={17}
-                              fill={
-                                favorites.includes(game.key)
-                                  ? 'currentColor'
-                                  : 'none'
-                              }
-                            />
-                          </button>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
+                          />
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
           </>
         ) : (
           <Empty

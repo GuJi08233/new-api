@@ -92,7 +92,7 @@ type Ev struct {
 // logKinds 是要记进大事记的事。
 var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bottleneck": true, "realm": true,
 	"break_fail": true, "talent": true, "mission": true, "event": true, "tournament": true, "arena": true,
-	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_station": true, "outpost_recall": true,
+	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
 	"lineage_recruit": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
@@ -514,7 +514,7 @@ type Action struct {
 func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 	evs := s.Tick(now)
 	// 还没开宗时只能看看、做每日功课；建筑、弟子、派遣、灵田这些要开宗立派以后才有。
-	if !s.IsFounded() && a.Type != "sync" && a.Type != "daily_claim" && a.Type != "daily_chest" && a.Type != "daily_reroll" {
+	if !s.IsFounded() && a.Type != "sync" && a.Type != "daily_claim" && a.Type != "daily_claim_all" && a.Type != "daily_chest" && a.Type != "daily_reroll" {
 		return nil, ErrUnavailable
 	}
 	var more []Ev
@@ -564,6 +564,8 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		err = s.uproot(a.Index)
 	case "daily_claim":
 		more, err = s.claimDaily(a.Index)
+	case "daily_claim_all":
+		more, err = s.claimAllDaily()
 	case "daily_chest":
 		more, err = s.openDailyChest()
 	case "daily_reroll":

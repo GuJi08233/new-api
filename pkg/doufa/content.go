@@ -97,7 +97,7 @@ type WeaponSpec struct {
 	Splash   int    `json:"splash"`
 }
 
-// SkillSpec 是流派法术：quake 震地(身边一圈伤害并击退)、nova 焚天(向四周放一圈火球)、blades 剑阵(飞剑绕身旋转)。
+// SkillSpec 是法术：quake 震地、nova 焚天、blades 剑阵，以及独立法术 frost_ring 寒霜环、thunder_seal 惊雷符、lotus_ward 青莲护。
 type SkillSpec struct {
 	Kind     string `json:"kind"`
 	Cost     int    `json:"cost"`
@@ -111,6 +111,9 @@ type SkillSpec struct {
 	Ticks    int    `json:"ticks"`
 	Orbit    int    `json:"orbit"`
 	Rehit    int    `json:"rehit"`
+	Splash   int    `json:"splash,omitempty"`
+	Heal     int    `json:"heal,omitempty"`
+	Ward     int    `json:"ward,omitempty"`
 }
 
 // ClassSpec 是一个流派：生命、灵力、移速、起手的两件法宝与法术。
@@ -162,6 +165,7 @@ type Content struct {
 	} `json:"player"`
 	Classes    map[string]ClassSpec  `json:"classes"`
 	Weapons    map[string]WeaponSpec `json:"weapons"`
+	Skills     map[string]SkillSpec  `json:"skills"`
 	Foes       map[string]FoeSpec    `json:"foes"`
 	Rooms      map[string][]string   `json:"rooms"`
 	Blessings  []Blessing            `json:"blessings"`
@@ -193,12 +197,15 @@ func TrialSetup(class string) Setup {
 	return setup
 }
 
-// SkillOfKind 找种类为 kind 的法术(哪个流派的都行)：每个流派一种法术，种类各不相同。
+// SkillOfKind 找种类为 kind 的法术：先查流派法术，再查独立法术表。
 func SkillOfKind(kind string) (SkillSpec, bool) {
 	for _, class := range content.Classes {
 		if class.Skill.Kind == kind {
 			return class.Skill, true
 		}
+	}
+	if skill, ok := content.Skills[kind]; ok && skill.Kind == kind {
+		return skill, true
 	}
 	return SkillSpec{}, false
 }

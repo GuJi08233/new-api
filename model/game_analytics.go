@@ -285,7 +285,8 @@ func GetGameDiagnostics(ctx context.Context) (*GameDiagnosticsReport, error) {
 	}
 
 	if err := DB.WithContext(ctx).Model(&GameSession{}).
-		Where("status = ? AND created_at < ?", GameSessionStatusPlaying, now-86400).
+		Where("status = ? AND ((game = ? AND created_at < ?) OR (game <> ? AND created_at < ?))",
+			GameSessionStatusPlaying, "wendao", now-7*86400, "wendao", now-86400).
 		Count(&report.StaleSessions).Error; err != nil {
 		return nil, err
 	}

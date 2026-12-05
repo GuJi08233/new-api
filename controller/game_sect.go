@@ -69,20 +69,20 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 func registerSectRoutes(group *gin.RouterGroup) {
 	group.POST("/action", middleware.GameActionRateLimit("sect-action"), actSect)
 	group.POST("/path", middleware.GameActionRateLimit("sect-path"), actSectPath)
-	group.GET("/outpost", getSectOutpost)
+	group.GET("/outpost", middleware.GamePollRateLimit("sect-outpost"), getSectOutpost)
 	group.POST("/outpost", middleware.GameActionRateLimit("sect-outpost"), actSectOutpost)
-	group.GET("/lineage", getSectLineage)
+	group.GET("/lineage", middleware.GamePollRateLimit("sect-lineage"), getSectLineage)
 	group.POST("/lineage", middleware.GameActionRateLimit("sect-lineage"), actSectLineage)
-	group.GET("/tournament", getSectTournament)
+	group.GET("/tournament", middleware.GamePollRateLimit("sect-tournament"), getSectTournament)
 	group.POST("/tournament/start", middleware.GamePlayRateLimit("sect-tournament-start"), startSectTournament)
 	group.POST("/tournament/action", middleware.GameActionRateLimit("sect-tournament-action"), actSectTournament)
 	group.POST("/shop/buy", middleware.GamePlayRateLimit("sect-shop"), buySectItem)
-	group.GET("/arena", getSectArena)
+	group.GET("/arena", middleware.GamePollRateLimit("sect-arena"), getSectArena)
 	group.POST("/arena/defense", middleware.GamePlayRateLimit("sect-arena-defense"), setSectArenaDefense)
-	group.GET("/arena/battle", getSectArenaBattle)
+	group.GET("/arena/battle", middleware.GamePollRateLimit("sect-arena-battle"), getSectArenaBattle)
 	group.POST("/arena/start", middleware.GamePlayRateLimit("sect-arena-start"), startSectArena)
 	group.POST("/arena/action", middleware.GameActionRateLimit("sect-arena-action"), actSectArena)
-	group.GET("/alliance", getSectAlliance)
+	group.GET("/alliance", middleware.GamePollRateLimit("sect-alliance"), getSectAlliance)
 	group.POST("/alliance/create", middleware.GamePlayRateLimit("sect-alliance"), createSectAlliance)
 	group.POST("/alliance/join", middleware.GamePlayRateLimit("sect-alliance"), joinSectAlliance)
 	group.POST("/alliance/leave", middleware.GamePlayRateLimit("sect-alliance"), leaveSectAlliance)
@@ -164,7 +164,7 @@ func actSect(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("sect", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -201,9 +201,19 @@ func actSect(c *gin.Context) {
 			if evs, err = s.Apply(req, now); err != nil {
 				return err
 			}
-			// 宗门弟子领一件每日功课，宗门多记一笔贡献。
+			// 宗门弟子领每日功课，宗门多记对应笔数贡献。
 			if req.Type == "daily_claim" {
 				evs = append(evs, save.GrantMerit(wendao.PathDailyMerit)...)
+			} else if req.Type == "daily_claim_all" {
+				claimed := 0
+				for _, ev := range evs {
+					if ev.K == "daily" {
+						claimed++
+					}
+				}
+				if claimed > 0 {
+					evs = append(evs, save.GrantMerit(wendao.PathDailyMerit*claimed)...)
+				}
 			}
 			current = save
 			return nil

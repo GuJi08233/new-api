@@ -31,6 +31,7 @@ import DuelRun from '../duel/DuelRun';
 import ArmsPanel from './ArmsPanel';
 import TravelPanel from './TravelPanel';
 import MeditationPanel from './MeditationPanel';
+import WorldMapSvg from './WorldMapSvg';
 import { REGION_IDS, getRegionText } from '../duel/text';
 import '../../sect/sect.css';
 import '../doufa/doufa.css';
@@ -213,156 +214,183 @@ const WorldPage = () => {
   const open = book.open[here];
   const sect = info?.regions?.[here]?.sect;
   const todays = book.bounties.filter((c) => c.region === here);
+  const travelRegion = state.travel?.active ? state.travel.active.region : null;
+  const meditationRegion = state.meditation?.active
+    ? state.meditation.active.region
+    : null;
+
   return (
-    <div className='df-panel'>
-      <div className='dl-regions' role='tablist' aria-label={t('地域')}>
-        {REGION_IDS.map((key, i) => (
-          <button
-            key={key}
-            type='button'
-            role='tab'
-            aria-selected={here === i}
-            className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
-            onClick={() => setRegion(i)}
-          >
-            <strong>{regions[key].name}</strong>
-            <small>
-              {book.open[i] ? (
-                t('{{n}} 张悬赏', {
-                  n: book.bounties.filter((c) => c.region === i && !c.done)
-                    .length,
-                })
-              ) : (
-                <>
-                  <Lock size={11} /> {text.realms[i]}
-                </>
-              )}
-            </small>
-          </button>
-        ))}
-      </div>
-      <div id='wd-world-travel'>
-        <TravelPanel
-          travel={state.travel}
-          region={here}
-          receivedAt={receivedAt}
-          blocked={!!book.active || !!state.hero?.battle}
-          riftActive={state.rift_active}
-          meditation={state.meditation?.active}
-          busy={busy}
-          loot={loot}
-          onStart={(target) =>
-            idleAction('travel', { action: 'start', region: target })
-          }
-          onFinish={(token) =>
-            idleAction('travel', { action: 'finish', token })
-          }
+    <div className='wd-world-layout'>
+      <div className='df-panel'>
+        <WorldMapSvg
+          selected={here}
+          open={book.open}
+          bounties={book.bounties}
+          travelRegion={travelRegion}
+          meditationRegion={meditationRegion}
+          regionInfo={info?.regions}
+          realms={text.realms}
+          sects={text.path.sects}
+          onSelect={setRegion}
         />
-      </div>
-      <div id='wd-world-meditation'>
-        <MeditationPanel
-          meditation={state.meditation}
-          region={here}
-          travel={state.travel?.active}
-          blocked={!!book.active || !!state.hero?.battle}
-          riftActive={state.rift_active}
-          busy={busy}
-          onStart={(target) =>
-            idleAction('meditation', { action: 'start', region: target })
-          }
-          onLeave={(token) =>
-            idleAction('meditation', { action: 'leave', token })
-          }
-        />
-      </div>
-      <div className='df-card'>
-        <div className='df-title'>{regions[id].name}</div>
-        <p className='df-lead'>{regions[id].desc}</p>
-        {!open && (
-          <p className='df-muted'>
-            {t('要{{need}}，现在{{realm}}', {
-              need: text.realms[here],
-              realm: text.realms[state.standing?.realm ?? 0],
-            })}
-          </p>
-        )}
-        <ul className='dl-features'>
-          {state.standing?.identity === 'master' && (
+        <div className='dl-regions' role='tablist' aria-label={t('地域')}>
+          {REGION_IDS.map((key, i) => (
+            <button
+              key={key}
+              type='button'
+              role='tab'
+              aria-selected={here === i}
+              className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
+              onClick={() => setRegion(i)}
+            >
+              <strong>{regions[key].name}</strong>
+              <small>
+                {book.open[i] ? (
+                  t('{{n}} 张悬赏', {
+                    n: book.bounties.filter((c) => c.region === i && !c.done)
+                      .length,
+                  })
+                ) : (
+                  <>
+                    <Lock size={11} /> {text.realms[i]}
+                  </>
+                )}
+              </small>
+            </button>
+          ))}
+        </div>
+        <div className='df-card'>
+          <div className='df-title'>{regions[id].name}</div>
+          <p className='df-lead'>{regions[id].desc}</p>
+          {!open && (
+            <p className='df-muted'>
+              {t('要{{need}}，现在{{realm}}', {
+                need: text.realms[here],
+                realm: text.realms[state.standing?.realm ?? 0],
+              })}
+            </p>
+          )}
+          <ul className='dl-features'>
+            {state.standing?.identity === 'master' && (
+              <li>
+                <span>
+                  {here === 0
+                    ? t('青岚山是本宗山门，下院建在其他地域')
+                    : t('{{region}}下院', { region: regions[id].name })}
+                </span>
+                <Button
+                  size='small'
+                  onClick={() =>
+                    go({ part: 'sect', tab: 'outposts', region: here })
+                  }
+                >
+                  {t('前往下院')}
+                </Button>
+              </li>
+            )}
             <li>
-              <span>
-                {here === 0
-                  ? t('青岚山是本宗山门，下院建在其他地域')
-                  : t('{{region}}下院', { region: regions[id].name })}
-              </span>
+              <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
               <Button
                 size='small'
                 onClick={() =>
-                  go({ part: 'sect', tab: 'outposts', region: here })
+                  go({ part: 'journey', tab: 'map', chapter: here })
                 }
               >
-                {t('前往下院')}
+                {t('去历练')}
               </Button>
             </li>
-          )}
-          <li>
-            <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
-            <Button
-              size='small'
-              onClick={() => go({ part: 'journey', tab: 'map', chapter: here })}
-            >
-              {t('去历练')}
-            </Button>
-          </li>
-          {sect && (
-            <li>
-              <span>
-                {t('山门：{{sect}}', { sect: text.path.sects[sect]?.name })}
-              </span>
-              <Button
-                size='small'
-                onClick={() => go({ part: 'sect', tab: 'overview' })}
-              >
-                {t('去身份页')}
-              </Button>
-            </li>
-          )}
-          {here === 0 && (
-            <li>
-              <span>{t('九幽裂隙：九幽秘境的入口')}</span>
-              <Button size='small' onClick={() => go({ part: 'abyss' })}>
-                {t('去秘境')}
-              </Button>
-            </li>
-          )}
-        </ul>
-        <div id='wd-world-bounties' className='dl-heading'>
-          {t('悬赏榜')}
-        </div>
-        <p className='df-muted'>
-          {t(
-            '悬赏榜每天换一批，每张最多挑战 {{n}} 次；打赢给宗门资源，敌人随地域与难度变强。',
-            { n: info?.contract_tries ?? 2 },
-          )}
-        </p>
-        <ActiveDuelNotice active={book.active} busy={busy} onGiveUp={giveUp} />
-        {todays.length === 0 ? (
+            {sect && (
+              <li>
+                <span>
+                  {t('山门：{{sect}}', { sect: text.path.sects[sect]?.name })}
+                </span>
+                <Button
+                  size='small'
+                  onClick={() => go({ part: 'sect', tab: 'overview' })}
+                >
+                  {t('去身份页')}
+                </Button>
+              </li>
+            )}
+            {here === 0 && (
+              <li>
+                <span>{t('九幽裂隙：九幽秘境的入口')}</span>
+                <Button size='small' onClick={() => go({ part: 'abyss' })}>
+                  {t('去秘境')}
+                </Button>
+              </li>
+            )}
+          </ul>
+          <div id='wd-world-bounties' className='dl-heading'>
+            {t('悬赏榜')}
+          </div>
           <p className='df-muted'>
-            {open ? t('今天这里没有悬赏。') : t('这里还去不了。')}
+            {t(
+              '悬赏榜每天换一批，每张最多挑战 {{n}} 次；打赢给宗门资源，敌人随地域与难度变强。',
+              { n: info?.contract_tries ?? 2 },
+            )}
           </p>
-        ) : (
-          <ContractList
-            contracts={todays}
-            open={book.open}
+          <ActiveDuelNotice
             active={book.active}
-            blocked={!!state.travel?.active || !!state.meditation?.active}
             busy={busy}
-            maxTries={info?.contract_tries ?? 2}
-            onStart={(c) => setDuel({ kind: c.kind, id: c.id })}
+            onGiveUp={giveUp}
           />
-        )}
-        {error && <div className='df-error'>{error}</div>}
+          {todays.length === 0 ? (
+            <p className='df-muted'>
+              {open ? t('今天这里没有悬赏。') : t('这里还去不了。')}
+            </p>
+          ) : (
+            <ContractList
+              contracts={todays}
+              open={book.open}
+              active={book.active}
+              blocked={!!state.travel?.active || !!state.meditation?.active}
+              busy={busy}
+              maxTries={info?.contract_tries ?? 2}
+              onStart={(c) => setDuel({ kind: c.kind, id: c.id })}
+            />
+          )}
+          {error && <div className='df-error'>{error}</div>}
+        </div>
+        <ArmsPanel arms={book.arms} busy={busy} onEquip={equip} />
       </div>
-      <ArmsPanel arms={book.arms} busy={busy} onEquip={equip} />
+
+      <aside className='wd-world-side'>
+        <div id='wd-world-travel'>
+          <TravelPanel
+            travel={state.travel}
+            region={here}
+            receivedAt={receivedAt}
+            blocked={!!book.active || !!state.hero?.battle}
+            riftActive={state.rift_active}
+            meditation={state.meditation?.active}
+            busy={busy}
+            loot={loot}
+            onStart={(target) =>
+              idleAction('travel', { action: 'start', region: target })
+            }
+            onFinish={(token) =>
+              idleAction('travel', { action: 'finish', token })
+            }
+          />
+        </div>
+        <div id='wd-world-meditation'>
+          <MeditationPanel
+            meditation={state.meditation}
+            region={here}
+            travel={state.travel?.active}
+            blocked={!!book.active || !!state.hero?.battle}
+            riftActive={state.rift_active}
+            busy={busy}
+            onStart={(target) =>
+              idleAction('meditation', { action: 'start', region: target })
+            }
+            onLeave={(token) =>
+              idleAction('meditation', { action: 'leave', token })
+            }
+          />
+        </div>
+      </aside>
     </div>
   );
 };

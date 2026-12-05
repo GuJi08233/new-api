@@ -65,6 +65,9 @@ const DailyPanel = ({ sect, busy, act }) => {
   if (!daily || daily.tasks.length === 0) return null;
   const names = getDailyTaskText(t);
   const chestReady = dailyChestReady(daily);
+  const claimableCount = daily.tasks.filter(
+    (task) => !task.claimed && task.have >= task.need,
+  ).length;
   // 悬赏去待办里那个有能接的悬赏的地域，没有时去出生地。
   const bountyRegion = agenda?.todos?.find(
     (todo) => todo.key === 'bounties',
@@ -73,20 +76,32 @@ const DailyPanel = ({ sect, busy, act }) => {
   const bonusLeft = daily.streak_bonus - (daily.streak % daily.streak_bonus);
   return (
     <div className='sc-daily'>
-      <h4 className='sc-heading'>
-        <ListTodo size={16} />
-        {t('每日功课')}
-        {daily.streak > 0 && (
+      <div className='sc-daily-head'>
+        <h4 className='sc-heading'>
+          <ListTodo size={16} />
+          {t('每日功课')}
+          {daily.streak > 0 && (
+            <span className='sc-muted'>
+              {t('已连续 {{n}} 天开宝箱', { n: daily.streak })}
+            </span>
+          )}
           <span className='sc-muted'>
-            {t('已连续 {{n}} 天开宝箱', { n: daily.streak })}
+            {bonusLeft === 1 && !daily.chest
+              ? t('今天开宝箱另得一颗洗髓丹')
+              : t('再开 {{n}} 天宝箱得洗髓丹', { n: bonusLeft })}
           </span>
+        </h4>
+        {claimableCount >= 2 && (
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy}
+            onClick={() => act('daily_claim_all')}
+          >
+            {t('一键领赏')}
+          </Button>
         )}
-        <span className='sc-muted'>
-          {bonusLeft === 1 && !daily.chest
-            ? t('今天开宝箱另得一颗洗髓丹')
-            : t('再开 {{n}} 天宝箱得洗髓丹', { n: bonusLeft })}
-        </span>
-      </h4>
+      </div>
       <div className='sc-daily-list'>
         {daily.tasks.map((task, index) => {
           const done = task.have >= task.need;

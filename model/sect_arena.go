@@ -135,6 +135,11 @@ func RecordSectArenaBattle(sessionId int, attacker int, defender int, win bool, 
 		if created.RowsAffected != 1 {
 			return ErrSectArenaBattleRecorded
 		}
+		// 挑战方还没设守擂阵容时先按初始积分建行，再与守擂方按 user_id 升序加行锁，避免首场并发时漏锁。
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).
+			Create(&SectArena{UserId: attacker, Rating: SectArenaStartRating, UpdatedAt: battle.CreatedAt}).Error; err != nil {
+			return err
+		}
 		var rows []SectArena
 		if err := lockForUpdate(tx).Where("user_id IN ?", []int{attacker, defender}).Order("user_id asc").Find(&rows).Error; err != nil {
 			return err
@@ -145,12 +150,7 @@ func RecordSectArenaBattle(sessionId int, attacker int, defender int, win bool, 
 		}
 		attackerRating, ok := ratings[attacker]
 		if !ok {
-			// 挑战方还没设守擂阵容：先按初始积分上榜，阵容留空(别人挑战不了它)。
-			attackerRating = SectArenaStartRating
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).
-				Create(&SectArena{UserId: attacker, Rating: attackerRating, UpdatedAt: battle.CreatedAt}).Error; err != nil {
-				return err
-			}
+			return gorm.ErrRecordNotFound
 		}
 		defenderRating, ok := ratings[defender]
 		if !ok {

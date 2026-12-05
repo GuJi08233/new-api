@@ -58,7 +58,7 @@ func journeyInfo() gin.H {
 
 // registerHeroRoutes 在 /api/game/wendao/hero 下注册历练板块的接口。
 func registerHeroRoutes(group *gin.RouterGroup) {
-	group.GET("", getHero)
+	group.GET("", middleware.GamePollRateLimit("wendao-hero"), getHero)
 	group.POST("/action", middleware.GameActionRateLimit("wendao-hero-action"), actHero)
 	group.POST("/clear", middleware.GameActionRateLimit("wendao-hero-clear"), clearHeroFight)
 }
@@ -102,13 +102,14 @@ func actHero(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("hero", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	var seed uint64
-	if req.Type == "fight" || req.Type == "climb" || req.Type == "trial" {
+	isFight := req.Type == "fight" || req.Type == "climb" || req.Type == "trial"
+	if isFight {
 		var err error
 		if seed, err = newSectSeed(); err != nil {
 			common.ApiError(c, err)
@@ -119,7 +120,7 @@ func actHero(c *gin.Context) {
 	day := gameCenterDay()
 	var evs []wendao.Ev
 	var view gin.H
-	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
+	update := func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -136,7 +137,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			view = heroView(save, now, day)
-			if req.Type == "fight" || req.Type == "climb" || req.Type == "trial" {
+			if isFight {
 				save.Hero.Battle.RequestId = requestId
 				active := save.Hero.Battle.Fight
 				view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}
@@ -146,7 +147,16 @@ func actHero(c *gin.Context) {
 			}
 			return nil
 		})
-	})
+	}
+	if isFight {
+		_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, update)
+	} else {
+		_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, update)
+	}
+	if errors.Is(err, model.ErrGameRoundOpen) {
+		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
+		return
+	}
 	if errors.Is(err, wendao.ErrReplayed) {
 		// 这一步上次已经做完了，只是页面没收到回应：交回现在的样子，不再做一遍。
 		save, err := loadWendaoSave(c.GetInt("id"))
@@ -195,7 +205,7 @@ func clearHeroFight(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("hero_clear", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -215,6 +225,14 @@ func clearHeroFight(c *gin.Context) {
 		save.TickHero(now)
 		view := heroView(save, now, day)
 		view["events"], view["replayed"] = []wendao.Ev{}, true
+		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {
+			res := receipt.HeroFight
+			if res.Events != nil {
+				view["events"] = res.Events
+			}
+			view["ended"] = gin.H{"won": res.Won, "kills": res.Kills, "ticks": res.Ticks,
+				"hp": res.HP, "max_hp": res.MaxHP, "damage_taken": res.DamageTaken, "damage_dealt": res.DamageDealt}
+		}
 		common.ApiSuccess(c, view)
 		return
 	}
@@ -254,7 +272,16 @@ func clearHeroFight(c *gin.Context) {
 			rollWendaoDaily(sv)
 			var err error
 			evs, err = sv.FinishHeroFight(fight, now)
-			return err
+			if err != nil {
+				return err
+			}
+			if receipt := sv.Receipt(requestId); receipt != nil {
+				receipt.HeroFight = &wendao.HeroFightResult{
+					Won: fight.Won, Kills: fight.Kills, Ticks: fight.Tick,
+					HP: fight.P.HP, MaxHP: fight.P.MaxHP, DamageTaken: fight.Taken, DamageDealt: fight.Dealt, Events: evs,
+				}
+			}
+			return nil
 		})
 	})
 	replayed := errors.Is(err, wendao.ErrReplayed)
@@ -270,6 +297,14 @@ func clearHeroFight(c *gin.Context) {
 	view := heroView(save, now, day)
 	if replayed {
 		view["events"], view["replayed"] = []wendao.Ev{}, true
+		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {
+			res := receipt.HeroFight
+			if res.Events != nil {
+				view["events"] = res.Events
+			}
+			view["ended"] = gin.H{"won": res.Won, "kills": res.Kills, "ticks": res.Ticks,
+				"hp": res.HP, "max_hp": res.MaxHP, "damage_taken": res.DamageTaken, "damage_dealt": res.DamageDealt}
+		}
 	} else {
 		view["events"] = evs
 		view["ended"] = gin.H{"won": fight.Won, "kills": fight.Kills, "ticks": fight.Tick,

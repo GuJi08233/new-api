@@ -107,6 +107,67 @@ describe('doufa engine', () => {
     expect(sameSkill.skill).toBeUndefined();
   });
 
+  test('supports new weapons, skills, and room biomes deterministically', () => {
+    for (const room of ['bamboo', 'altar', 'frost']) {
+      const f = createFight(
+        7,
+        trialSetup('warrior', ['halberd', 'bell'], 'frost_ring', room),
+      );
+      expect(f).not.toBeNull();
+      expect(f.room).toBe(room);
+    }
+
+    // fan fires 5 knockback wind shots
+    const fanFight = createFight(
+      11,
+      trialSetup('mage', ['fan'], 'thunder_seal'),
+    );
+    expect(fanFight).not.toBeNull();
+    step(fanFight, pack(-1, 0, BTN_ATTACK));
+    const fanShots = fanFight.shots.filter(
+      (s) => !s.hostile && s.kind === 'fan',
+    );
+    expect(fanShots).toHaveLength(content.weapons.fan.count);
+    expect(fanShots[0].knock).toBe(content.weapons.fan.knock);
+
+    // frost_ring hits, slows nearby foes, and emits frost event
+    const frostFight = createFight(13, {
+      ...trialSetup('warrior', ['bell'], 'frost_ring'),
+      waves: [[{ foe: 'slime', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(frostFight, 0);
+    expect(frostFight.foes.length).toBe(1);
+    frostFight.foes[0].x = frostFight.p.x + 2000;
+    frostFight.foes[0].y = frostFight.p.y;
+    step(frostFight, pack(-1, -1, BTN_SKILL));
+    expect(frostFight.events.some((e) => e.k === 'frost')).toBe(true);
+    expect(frostFight.foes[0].slow).toBe(content.skills.frost_ring.ticks - 1);
+
+    // thunder_seal strikes closest foes with splash
+    const thunderFight = createFight(17, {
+      ...trialSetup('mage', ['fan'], 'thunder_seal'),
+      waves: [[{ foe: 'slime', n: 2 }]],
+    });
+    for (let i = 0; i < 55; i++) step(thunderFight, 0);
+    thunderFight.foes[0].x = thunderFight.p.x + 3000;
+    thunderFight.foes[0].y = thunderFight.p.y;
+    thunderFight.foes[1].x = thunderFight.p.x + 5000;
+    thunderFight.foes[1].y = thunderFight.p.y;
+    step(thunderFight, pack(-1, -1, BTN_SKILL));
+    expect(thunderFight.events.some((e) => e.k === 'strike')).toBe(true);
+    expect(thunderFight.dealt).toBeGreaterThan(0);
+
+    // lotus_ward heals, grants ward, and emits lotus event
+    const lotusFight = createFight(19, {
+      ...trialSetup('ranger', ['halberd'], 'lotus_ward'),
+      hp: 50,
+    });
+    step(lotusFight, pack(-1, -1, BTN_SKILL));
+    expect(lotusFight.events.some((e) => e.k === 'lotus')).toBe(true);
+    expect(lotusFight.p.hp).toBeGreaterThan(50);
+    expect(lotusFight.p.ward).toBe(1);
+  });
+
   test('rejects an unknown class or room', () => {
     expect(
       createFight(1, { ...trialSetup('warrior'), cls: 'monk' }),
@@ -115,7 +176,7 @@ describe('doufa engine', () => {
       createFight(1, { ...trialSetup('warrior'), room: 'cave' }),
     ).toBeNull();
     expect(
-      createFight(1, { ...trialSetup('warrior'), weapons: ['halberd'] }),
+      createFight(1, { ...trialSetup('warrior'), weapons: ['whip'] }),
     ).toBeNull();
   });
 });

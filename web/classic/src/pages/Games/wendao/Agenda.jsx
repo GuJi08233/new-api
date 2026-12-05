@@ -30,6 +30,7 @@ import {
   Check,
   Castle,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   Compass,
   Flag,
@@ -59,6 +60,23 @@ import { getChapterText, getKeyText, getNodeText } from './journey/text';
 
 // 顶上先摆三件，其余的点「还有几件」展开。
 const SHOWN = 3;
+
+// 立即可领或限时到期的急迫待办，突出朱砂角标提示。
+const URGENT_KEYS = new Set([
+  'travel_ready',
+  'hero_break',
+  'furnace_done',
+  'furnace_stoke',
+  'missions',
+  'garden',
+  'can_found',
+  'daily',
+  'stipend',
+  'alliance_reward',
+  'abyss_reward',
+  'tournament_reward',
+  'event',
+]);
 
 const TODO_ICONS = {
   travel_ready: Compass,
@@ -323,58 +341,73 @@ const Agenda = ({ agenda, onGo }) => {
           }}
         />
       )}
-      <button
-        type='button'
-        className='wd-goal'
-        onClick={() => onGo(agendaTarget(goal))}
-      >
-        <Compass size={16} aria-hidden />
-        <span className='wd-goal-label'>{t('当前目标')}</span>
-        <strong className='wd-goal-text'>{goalText(goal, t, text)}</strong>
-        <ChevronRight size={16} aria-hidden className='wd-goal-go' />
-      </button>
-      {todos.length > 0 && (
-        <ul className='wd-todos' aria-label={t('待办')}>
-          {shown.map((todo) => {
-            const Icon = TODO_ICONS[todo.key] || Sparkles;
-            return (
-              <li key={todo.key}>
-                <button
-                  type='button'
-                  className={`wd-todo is-${todo.part}`}
-                  onClick={() => onGo(agendaTarget(todo))}
-                >
-                  <Icon size={14} aria-hidden />
-                  <span>{todoText(todo, t)}</span>
-                </button>
-              </li>
-            );
-          })}
-          {more > 0 && (
-            <li>
-              <button
-                type='button'
-                className='wd-todo-more'
-                onClick={() => setExpanded(true)}
-              >
-                {t('还有 {{n}} 件', { n: more })}
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
-      {next && guideCollapsed && (
+      <div className='wd-agenda-bar'>
         <button
           type='button'
-          className='wd-todo-more'
-          onClick={() => toggleGuide(false)}
+          className='wd-goal'
+          onClick={() => onGo(agendaTarget(goal))}
         >
-          {t('入门 {{done}}/{{total}}', {
-            done: doneSteps,
-            total: guide.length,
-          })}
+          <Compass size={16} aria-hidden />
+          <span className='wd-goal-label'>{t('当前目标')}</span>
+          <strong className='wd-goal-text'>{goalText(goal, t, text)}</strong>
+          <ChevronRight size={16} aria-hidden className='wd-goal-go' />
         </button>
-      )}
+        {todos.length > 0 && (
+          <ul className='wd-todos' aria-label={t('待办')}>
+            {shown.map((todo) => {
+              const Icon = TODO_ICONS[todo.key] || Sparkles;
+              const urgent = URGENT_KEYS.has(todo.key);
+              return (
+                <li key={todo.key}>
+                  <button
+                    type='button'
+                    className={`wd-todo is-${todo.part}${urgent ? ' is-urgent' : ''}`}
+                    onClick={() => onGo(agendaTarget(todo))}
+                  >
+                    <Icon size={14} aria-hidden />
+                    <span>{todoText(todo, t)}</span>
+                  </button>
+                </li>
+              );
+            })}
+            {more > 0 && (
+              <li>
+                <button
+                  type='button'
+                  className='wd-todo-more'
+                  onClick={() => setExpanded(true)}
+                >
+                  {t('还有 {{n}} 件', { n: more })}
+                </button>
+              </li>
+            )}
+            {expanded && todos.length > SHOWN && (
+              <li>
+                <button
+                  type='button'
+                  className='wd-todo-collapse'
+                  onClick={() => setExpanded(false)}
+                >
+                  <ChevronUp size={13} aria-hidden />
+                  <span>{t('收起')}</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+        {next && guideCollapsed && (
+          <button
+            type='button'
+            className='wd-todo-more'
+            onClick={() => toggleGuide(false)}
+          >
+            {t('入门 {{done}}/{{total}}', {
+              done: doneSteps,
+              total: guide.length,
+            })}
+          </button>
+        )}
+      </div>
       {next && !guideCollapsed && (
         <section className='wd-guide' aria-label={t('入门指引')}>
           <header className='wd-guide-head'>

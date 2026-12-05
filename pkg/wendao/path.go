@@ -63,23 +63,30 @@ var commonGoods = []SectGoods{
 	{Id: "rare_" + RareFruit, Merit: 120, Rank: RankInner},
 }
 
-// 藏经阁里的法宝与法术(见 arms.go)：每个宗门两件法宝(外门、内门可换)与一个法术(真传才能换)，各宗拿手的不同，想凑齐要换几家门下。
+// 藏经阁里的法宝与法术(见 arms.go)：各宗有三件法宝(外门、内门可换)与一至两个法术(真传才能换)，各宗拿手的不同，想凑齐要换几家门下。
 var NpcSects = []NpcSect{
 	{Id: "tianjian", Style: dungeon.ClassRanger, Perk: PerkStrength, Goods: append(append([]SectGoods(nil), commonGoods...),
 		SectGoods{Id: "rare_" + RareLingzhi, Merit: 300, Rank: RankHeir},
 		SectGoods{Id: goodsArm + "flying_sword", Merit: 180}, SectGoods{Id: goodsArm + "spear", Merit: 260, Rank: RankInner},
-		SectGoods{Id: goodsSkill + "blades", Merit: 480, Rank: RankHeir})},
+		SectGoods{Id: goodsArm + "halberd", Merit: 320, Rank: RankInner},
+		SectGoods{Id: goodsSkill + "blades", Merit: 480, Rank: RankHeir},
+		SectGoods{Id: goodsSkill + "frost_ring", Merit: 520, Rank: RankHeir})},
 	{Id: "jingang", Style: dungeon.ClassWarrior, Perk: PerkVitality, Goods: append(append([]SectGoods(nil), commonGoods...),
 		SectGoods{Id: "pill_" + PillMarrow, Merit: 400, Rank: RankHeir},
 		SectGoods{Id: goodsArm + "spear", Merit: 180}, SectGoods{Id: goodsArm + "thunder", Merit: 260, Rank: RankInner},
+		SectGoods{Id: goodsArm + "bell", Merit: 320, Rank: RankInner},
 		SectGoods{Id: goodsSkill + "quake", Merit: 480, Rank: RankHeir})},
 	{Id: "taixu", Style: dungeon.ClassMage, Perk: PerkInsight, Goods: append(append([]SectGoods(nil), commonGoods...),
 		SectGoods{Id: "pill_" + PillPeiyuan, Merit: 120, Rank: RankInner},
 		SectGoods{Id: goodsArm + "thunder", Merit: 180}, SectGoods{Id: goodsArm + "talisman", Merit: 260, Rank: RankInner},
-		SectGoods{Id: goodsSkill + "nova", Merit: 480, Rank: RankHeir})},
+		SectGoods{Id: goodsArm + "fan", Merit: 320, Rank: RankInner},
+		SectGoods{Id: goodsSkill + "nova", Merit: 480, Rank: RankHeir},
+		SectGoods{Id: goodsSkill + "thunder_seal", Merit: 520, Rank: RankHeir})},
 	{Id: "wanhua", Perk: PerkAlchemy, Goods: append(append([]SectGoods(nil), commonGoods...),
 		SectGoods{Id: "rare_" + RareLingzhi, Merit: 260, Rank: RankInner}, SectGoods{Id: "rare_" + RareLotus, Merit: 600, Rank: RankElder},
-		SectGoods{Id: goodsArm + "talisman", Merit: 180}, SectGoods{Id: goodsArm + "flying_sword", Merit: 260, Rank: RankInner})},
+		SectGoods{Id: goodsArm + "talisman", Merit: 180}, SectGoods{Id: goodsArm + "flying_sword", Merit: 260, Rank: RankInner},
+		SectGoods{Id: goodsArm + "fan", Merit: 320, Rank: RankInner},
+		SectGoods{Id: goodsSkill + "lotus_ward", Merit: 520, Rank: RankHeir})},
 }
 
 // RankMerit、RankRealm 是晋升到各身份要的累计贡献与主角境界；RankStipend 是各身份每天的俸禄。

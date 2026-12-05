@@ -24,7 +24,14 @@ import {
   IllustrationConstruction,
   IllustrationConstructionDark,
 } from '@douyinfe/semi-illustrations';
-import { Gamepad2 } from 'lucide-react';
+import {
+  Castle,
+  Footprints,
+  Gamepad2,
+  Map as MapIcon,
+  MountainSnow,
+  Sparkles,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, showError, showSuccess } from '../../helpers';
 import { renderQuota } from '../../helpers/render';
@@ -39,12 +46,18 @@ import {
 } from '../../constants';
 import { formatCoins } from './common/api';
 import { useGameLibrary } from './common/useGameLibrary';
+import { getClassText } from './dungeon/text';
+import { getPathText, getRealmNames } from './sect/text';
+import { REGION_IDS, getRegionText } from './wendao/duel/text';
 import GameHubWallet, {
   ADDRESS_PATTERN,
   CONVERT_DECIMALS,
   findInjectedWallet,
 } from './GameHubWallet';
-import GameHubCatalog, { ILLUSTRATION_SIZE, rewardsLeft } from './GameHubCatalog';
+import GameHubCatalog, {
+  ILLUSTRATION_SIZE,
+  rewardsLeft,
+} from './GameHubCatalog';
 import './games.css';
 
 const Games = () => {
@@ -600,6 +613,188 @@ const Games = () => {
     );
   }
 
+  const wendaoGame = games.find((game) => game.key === 'wendao');
+  const wendaoSummary = info?.wendao || wendaoGame?.wendao || null;
+  const wendaoClasses = getClassText(t);
+  const wendaoRealms = getRealmNames(t);
+  const wendaoPath = getPathText(t);
+  const wendaoRegions = getRegionText(t);
+
+  const renderWendaoSpotlight = () => {
+    if (!wendaoGame || closed) return null;
+    const created = Boolean(wendaoSummary?.created);
+    const className = wendaoSummary?.class
+      ? wendaoClasses[wendaoSummary.class]?.name
+      : '';
+    const realmName = wendaoRealms[wendaoSummary?.realm ?? 0] || '';
+    const layerText = wendaoSummary?.layer
+      ? t('{{realm}} {{layer}} 层', {
+          realm: realmName,
+          layer: wendaoSummary.layer,
+        })
+      : realmName;
+    const identityLabel =
+      wendaoSummary?.identity === 'master'
+        ? t('开宗掌门')
+        : wendaoSummary?.identity === 'disciple'
+          ? wendaoPath.sects[wendaoSummary.npc_sect]?.name || t('宗门弟子')
+          : t('散修');
+    const activeRegionName =
+      wendaoRegions[REGION_IDS[wendaoSummary?.activity_region ?? 0]]?.name ||
+      '';
+    let activityLabel = '';
+    if (
+      created &&
+      wendaoSummary?.activity &&
+      wendaoSummary.activity !== 'idle'
+    ) {
+      switch (wendaoSummary.activity) {
+        case 'travel':
+          activityLabel = t('正在{{region}}游历', { region: activeRegionName });
+          break;
+        case 'meditation':
+          activityLabel = t('正在{{region}}灵脉打坐', {
+            region: activeRegionName,
+          });
+          break;
+        case 'rift':
+          activityLabel = t('九幽秘境探索中');
+          break;
+        case 'battle':
+          activityLabel = t('历练斗法进行中');
+          break;
+        case 'duel':
+          activityLabel = t('悬赏契约进行中');
+          break;
+        default:
+          break;
+      }
+    }
+    const riftLeft = wendaoSummary?.rift_rewards_left || 0;
+    const tourneyLeft = wendaoSummary?.tournament_rewards_left || 0;
+    const todoCount = wendaoSummary?.todos || 0;
+
+    return (
+      <section className='games-wendao-spotlight' aria-label={t('问道')}>
+        <div className='games-wendao-spotlight-main'>
+          <span className='games-wendao-spotlight-seal' aria-hidden='true'>
+            {t('道')}
+          </span>
+          <div className='min-w-0 flex-1'>
+            <div className='games-wendao-spotlight-head'>
+              <h2 className='games-wendao-spotlight-title'>{t('问道')}</h2>
+              <div className='games-wendao-spotlight-pills'>
+                {created ? (
+                  <>
+                    <span className='games-wendao-pill'>
+                      {[className, layerText].filter(Boolean).join(' · ')}
+                    </span>
+                    <span className='games-wendao-pill'>{identityLabel}</span>
+                    {activityLabel && (
+                      <span className='games-wendao-pill is-active'>
+                        {activityLabel}
+                      </span>
+                    )}
+                    {wendaoSummary?.can_break && (
+                      <span className='games-wendao-pill is-todo'>
+                        {t('可突破境界')}
+                      </span>
+                    )}
+                    {todoCount > 0 && (
+                      <span className='games-wendao-pill is-todo'>
+                        {t('{{n}} 件待办', { n: todoCount })}
+                      </span>
+                    )}
+                    {riftLeft > 0 && (
+                      <span className='games-wendao-pill is-reward'>
+                        {t('秘境可领 {{n}}', { n: riftLeft })}
+                      </span>
+                    )}
+                    {tourneyLeft > 0 && (
+                      <span className='games-wendao-pill is-reward'>
+                        {t('大比可领 {{n}}', { n: tourneyLeft })}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className='games-wendao-pill is-reward'>
+                      {t('水墨长线修仙')}
+                    </span>
+                    <span className='games-wendao-pill'>
+                      {t('历练 · 世界 · 宗门 · 秘境')}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+            <p className='games-wendao-spotlight-desc'>
+              {created
+                ? wendaoSummary?.steps > 0
+                  ? t(
+                      '问心阶第 {{n}} 级 · 历练、世界、宗门与九幽秘境四界互通',
+                      {
+                        n: wendaoSummary.steps,
+                      },
+                    )
+                  : t('历练、世界、宗门与九幽秘境四界互通，即刻续写仙途。')
+                : t(
+                    '从散修起步，历练五域、洞府炼丹御兽、开宗立派，闯九幽秘境与宗门大比赢取游戏币。',
+                  )}
+            </p>
+          </div>
+        </div>
+        <div className='games-wendao-spotlight-actions'>
+          {created ? (
+            <>
+              <button
+                type='button'
+                className='games-wendao-link-btn is-primary'
+                onClick={() => navigate('/games/wendao?part=journey')}
+              >
+                <Footprints size={15} aria-hidden />
+                <span>{t('历练')}</span>
+              </button>
+              <button
+                type='button'
+                className='games-wendao-link-btn'
+                onClick={() => navigate('/games/wendao?part=world')}
+              >
+                <MapIcon size={15} aria-hidden />
+                <span>{t('世界')}</span>
+              </button>
+              <button
+                type='button'
+                className='games-wendao-link-btn'
+                onClick={() => navigate('/games/wendao?part=sect')}
+              >
+                <MountainSnow size={15} aria-hidden />
+                <span>{t('宗门')}</span>
+              </button>
+              <button
+                type='button'
+                className='games-wendao-link-btn'
+                onClick={() => navigate('/games/wendao?part=abyss')}
+              >
+                <Castle size={15} aria-hidden />
+                <span>{t('秘境')}</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type='button'
+              className='games-wendao-link-btn is-primary'
+              onClick={() => navigate('/games/wendao')}
+            >
+              <Sparkles size={15} aria-hidden />
+              <span>{t('踏入仙途')}</span>
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  };
+
   return (
     <div className='games-page'>
       <div className='games-glow' aria-hidden />
@@ -613,6 +808,8 @@ const Games = () => {
           </div>
           <p className='games-hero-sub'>{heroSubtitle}</p>
         </div>
+
+        {renderWendaoSpotlight()}
 
         <GameHubWallet
           loading={loading}

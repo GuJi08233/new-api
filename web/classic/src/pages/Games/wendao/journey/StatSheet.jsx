@@ -18,16 +18,35 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { Gem, PawPrint } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useDungeonText } from '../../dungeon/parts';
 import { formatAmount } from '../../sect/parts';
+import { activeModsList } from '../doufa/text';
 import { getStatPartNames } from './text';
+
+const formatModChips = (mods, t) => {
+  if (!mods) return [];
+  const items = [];
+  if (mods.vigor) items.push(t('生命 +{{n}}', { n: mods.vigor }));
+  items.push(...activeModsList(mods, t));
+  return items;
+};
 
 // 属性来源：最大生命、开战力量与护体、闭关速度各由哪些来源加起来。数与来源都来自服务端(hero.sheet、hero.rate)，这里只
 // 负责写出来：祭炼标「佩戴」(换下法宝就没有)，丹药的药力标还管几场，没标的都是永久的；超过战斗上限的部分不生效，单独
 // 写一句。
-const StatSheet = ({ sheet, rate, hp, mods }) => {
+const StatSheet = ({ sheet, rate, hp, mods, beastMods, relicBonuses }) => {
   const { t } = useTranslation();
+  const dungeonText = useDungeonText();
   const names = getStatPartNames(t);
+  const beastChips = formatModChips(beastMods, t);
+  const activeRelics = (relicBonuses || []).filter((item) => {
+    const modItems = formatModChips(item.mods, t);
+    return (
+      modItems.length > 0 || item.hp > 0 || item.block > 0 || item.strength > 0
+    );
+  });
   const rows = [
     { key: 'hp', label: t('修行生命'), parts: sheet.hp, cap: sheet.hp_cap },
     {
@@ -132,6 +151,40 @@ const StatSheet = ({ sheet, rate, hp, mods }) => {
           )}
         </dd>
       </div>
+      {(beastChips.length > 0 || activeRelics.length > 0) && (
+        <div className='jn-sheet-row'>
+          <dt>{t('额外被动')}</dt>
+          <dd className='jn-sheet-parts' style={{ gridColumn: '1 / -1' }}>
+            <div className='jn-sheet-bonuses'>
+              {beastChips.length > 0 && (
+                <span className='jn-sheet-bonus-tag'>
+                  <PawPrint size={12} aria-hidden />
+                  {t('出战灵兽')}：{beastChips.join(' · ')}
+                </span>
+              )}
+              {activeRelics.map((relic) => {
+                const relicName =
+                  dungeonText.relics[relic.id]?.name || relic.id;
+                const parts = formatModChips(relic.mods, t);
+                if (relic.hp > 0)
+                  parts.push(t('修行生命 +{{n}}', { n: relic.hp }));
+                if (relic.block > 0)
+                  parts.push(t('修行护体 +{{n}}', { n: relic.block }));
+                if (relic.strength > 0)
+                  parts.push(t('修行力量 +{{n}}', { n: relic.strength }));
+                return (
+                  <span key={relic.id} className='jn-sheet-bonus-tag'>
+                    <Gem size={12} aria-hidden />
+                    {relicName}
+                    {relic.level > 0 ? `+${relic.level}` : ''}：
+                    {parts.join(' · ')}
+                  </span>
+                );
+              })}
+            </div>
+          </dd>
+        </div>
+      )}
     </dl>
   );
 };

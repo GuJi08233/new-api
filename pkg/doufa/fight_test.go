@@ -68,6 +68,14 @@ func TestContentIsWellFormed(t *testing.T) {
 		assert.Equal(t, class.HP, fight.P.HP)
 		assert.Equal(t, class.MP*100, fight.P.MP)
 	}
+	for kind, skill := range content.Skills {
+		assert.Equal(t, kind, skill.Kind, kind)
+		assert.Positive(t, skill.Cost, kind)
+		assert.Positive(t, skill.Cooldown, kind)
+		spec, ok := SkillOfKind(kind)
+		assert.True(t, ok, kind)
+		assert.Equal(t, skill, spec, kind)
+	}
 	for name, foe := range content.Foes {
 		assert.Contains(t, []string{"chase", "shoot", "charge", "turret", "boss"}, foe.AI, name)
 		if foe.AI == "boss" {
@@ -95,7 +103,7 @@ func TestNewRejectsUnknownSetup(t *testing.T) {
 	good := TrialSetup("warrior")
 	for _, edit := range []func(*Setup){
 		func(s *Setup) { s.Class = "monk" },
-		func(s *Setup) { s.Weapons = []string{"halberd"} },
+		func(s *Setup) { s.Weapons = []string{"whip"} },
 		func(s *Setup) { s.Mods.Haste = 81 },
 		func(s *Setup) { s.Mods.Damage = -1 },
 		func(s *Setup) { s.Mods.Ward = 6 },
@@ -217,4 +225,89 @@ func TestSetupCanSwapTheClassSkill(t *testing.T) {
 	assert.Equal(t, content.Classes["ranger"].Skill, spec)
 	_, ok = SkillOfKind("teleport")
 	assert.False(t, ok)
+}
+
+func TestExpandedWeaponsAndSkills(t *testing.T) {
+	// bell hits all surrounding foes (360-degree arc) and deflects surrounding hostile shots.
+	setup := TrialSetup("warrior")
+	setup.Weapons = []string{"bell", "halberd"}
+	f, err := New(1, setup)
+	require.NoError(t, err)
+	f.MarkT, f.Marks = 0, nil
+	ahead := f.spawn("slime", f.P.X+px(50), f.P.Y)
+	behind := f.spawn("slime", f.P.X-px(50), f.P.Y)
+	f.shoot(f.P.X-px(40), f.P.Y, 0, 0, 200, 6, 5, 60, 0, true, "skeleton")
+	f.P.Face = 0
+	f.fire()
+	assert.Less(t, ahead.HP, ahead.MaxHP)
+	assert.Less(t, behind.HP, behind.MaxHP, "bell hits behind player too")
+	assert.Empty(t, f.Shots, "bell deflects hostile shots in 360 degrees")
+
+	// fan fires 5 knockback gusts that push foes back on hit.
+	fanSetup := TrialSetup("mage")
+	fanSetup.Weapons = []string{"fan", "sword"}
+	ff, err := New(1, fanSetup)
+	require.NoError(t, err)
+	ff.MarkT, ff.Marks = 0, nil
+	target := ff.spawn("slime", ff.P.X+px(30), ff.P.Y)
+	ff.P.Face = 0
+	ff.fire()
+	require.Len(t, ff.Shots, 5)
+	assert.Positive(t, ff.Shots[0].Knock)
+	for i := 0; i < 6 && target.KX == 0; i++ {
+		ff.stepShots()
+	}
+	assert.Positive(t, target.KX, "fan shots apply knockback on hit")
+
+	// frost_ring damages, clears hostile shots, and slows surviving foes by half.
+	frostSetup := TrialSetup("mage")
+	frostSetup.Skill = "frost_ring"
+	fr, err := New(1, frostSetup)
+	require.NoError(t, err)
+	fr.MarkT, fr.Marks = 0, nil
+	slime := fr.spawn("beetle", fr.P.X+px(60), fr.P.Y)
+	fr.shoot(fr.P.X+px(40), fr.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
+	fr.Step(Pack(-1, -1, BtnSkill))
+	assert.Less(t, slime.HP, slime.MaxHP)
+	assert.Equal(t, content.Skills["frost_ring"].Ticks-1, slime.Slow, "stepFoe decrements Slow on the same tick")
+	assert.Empty(t, fr.Shots)
+	x0 := slime.X
+	fr.walk(slime, 0, pxs(120))
+	slowStep := slime.X - x0
+	slime.Slow = 0
+	x1 := slime.X
+	fr.walk(slime, 0, pxs(120))
+	normalStep := slime.X - x1
+	assert.Equal(t, normalStep/2, slowStep)
+
+	// thunder_seal strikes up to 4 nearest foes within radius and splashes half damage.
+	thunderSetup := TrialSetup("mage")
+	thunderSetup.Skill = "thunder_seal"
+	th, err := New(1, thunderSetup)
+	require.NoError(t, err)
+	th.MarkT, th.Marks = 0, nil
+	near1 := th.spawn("beetle", th.P.X+px(50), th.P.Y)
+	near2 := th.spawn("beetle", th.P.X+px(65), th.P.Y) // inside splash radius of near1
+	far := th.spawn("beetle", th.P.X+px(320), th.P.Y)   // outside skill radius (260)
+	th.Step(Pack(-1, -1, BtnSkill))
+	dmg := content.Skills["thunder_seal"].Damage
+	assert.Equal(t, near1.MaxHP-dmg-dmg/2, near1.HP, "direct strike plus splash from near2")
+	assert.Equal(t, near2.MaxHP-dmg-dmg/2, near2.HP, "direct strike plus splash from near1")
+	assert.Equal(t, far.MaxHP, far.HP, "out-of-range foe untouched")
+
+	// lotus_ward heals 20% MaxHP, grants +1 Ward (capped at 5), pushes foes, and clears hostile shots.
+	lotusSetup := TrialSetup("warrior")
+	lotusSetup.Skill = "lotus_ward"
+	lotusSetup.HP = 50
+	lw, err := New(1, lotusSetup)
+	require.NoError(t, err)
+	lw.MarkT, lw.Marks = 0, nil
+	foe := lw.spawn("beetle", lw.P.X+px(40), lw.P.Y)
+	lw.shoot(lw.P.X+px(40), lw.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
+	lw.Step(Pack(-1, -1, BtnSkill))
+	assert.Equal(t, 50+lw.P.MaxHP*20/100, lw.P.HP)
+	assert.Equal(t, 1, lw.P.Ward)
+	assert.Equal(t, foe.MaxHP, foe.HP, "lotus_ward pushes without dealing damage")
+	assert.Positive(t, foe.KX)
+	assert.Empty(t, lw.Shots)
 }

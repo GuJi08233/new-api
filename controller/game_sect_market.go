@@ -22,7 +22,7 @@ const (
 )
 
 func registerSectMarketRoutes(group *gin.RouterGroup) {
-	group.GET("", getSectMarket)
+	group.GET("", middleware.GamePollRateLimit("sect-market"), getSectMarket)
 	group.POST("/list", middleware.GamePlayRateLimit("sect-market"), listSectMarket)
 	group.POST("/cancel", middleware.GamePlayRateLimit("sect-market"), cancelSectMarket)
 	group.POST("/buy", middleware.GamePlayRateLimit("sect-market"), buySectMarket)
@@ -164,7 +164,7 @@ func listSectMarket(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("market_list", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return

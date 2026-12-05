@@ -206,3 +206,33 @@ func TestBeastsMissingInOldSave(t *testing.T) {
 	assert.NotNil(t, save.Hero.Beasts)
 	assert.Nil(t, save.Hero.battleBeast())
 }
+
+func TestBeastDifferentiatedModsAndHeroView(t *testing.T) {
+	for _, kind := range BeastKinds {
+		mods := BeastMods(kind, 20)
+		assert.NotZero(t, mods, kind)
+	}
+	assert.Positive(t, BeastMods(BeastTiger, 20).Haste)
+	assert.Positive(t, BeastMods(BeastDeer, 20).Regen)
+	assert.Positive(t, BeastMods(BeastTurtle, 20).Ward)
+	assert.Positive(t, BeastMods(BeastBird, 20).Speed)
+	assert.Positive(t, BeastMods(BeastApe, 20).Reach)
+	assert.Positive(t, BeastMods(BeastFox, 20).Focus)
+
+	save := newDenSave(t, MaxRoomLevel)
+	h := save.Hero
+	fox := &Beast{Id: 1, Kind: BeastFox, Aptitude: 4, Level: 10}
+	egg := &Beast{Id: 2, Kind: BeastTiger, Aptitude: 3, Hatch: 9999}
+	h.Beasts = []*Beast{fox, egg}
+	beastAct(t, save, HeroAction{Type: "summon", Beast: 1}, 0, "d1")
+	view := h.View(save.Sect, 0, "d1")
+	require.NotNil(t, view.BeastMods)
+	assert.Equal(t, fox.Mods(), *view.BeastMods)
+	assert.Equal(t, fox.Mods(), view.Beasts[0].Mods)
+	assert.Zero(t, view.Beasts[1].Mods, "unhatched eggs grant no combat mods")
+
+	heroAct(t, save, HeroAction{Type: "visit", Node: "c1_oath"})
+	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
+	assert.GreaterOrEqual(t, h.Battle.Fight.Setup.Mods.Focus, fox.Mods().Focus)
+	assert.GreaterOrEqual(t, h.Battle.Fight.Setup.Mods.Regen, fox.Mods().Regen)
+}

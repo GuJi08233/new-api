@@ -54,8 +54,10 @@ func init() {
 			}
 			return gin.H{"abyss": abyss, "sect": sect, "journey": journeyInfo(), "world": duelWorldInfo()}, nil
 		},
+		Summarize: summarizeWendao,
 		Routes: func(group *gin.RouterGroup) {
-			group.GET("/agenda", getWendaoAgenda)
+			group.GET("/agenda", middleware.GamePollRateLimit("wendao-agenda"), getWendaoAgenda)
+			group.GET("/rankings", middleware.GamePollRateLimit("wendao-rankings"), getWendaoRankings)
 			group.POST("/agenda/sync", middleware.GameActionRateLimit("wendao-resume"), syncWendaoAgenda)
 			group.POST("/agenda/ack", middleware.GameActionRateLimit("wendao-return-ack"), acknowledgeWendaoReturn)
 			registerHeroRoutes(group.Group("/hero"))
@@ -184,7 +186,7 @@ func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 	for _, reward := range wendaoRewardTodos {
 		rule, _ := ctx.Setting.SkillRuleOf(reward.game)
 		if !ctx.Setting.GameEnabled(reward.game) || rule.DailyRewards <= 0 || rule.MaxReward() <= 0 ||
-			(reward.todo.Part == wendao.PartSect && save.Sect == nil) {
+			(reward.todo.Part == wendao.PartSect && (save.Sect == nil || !save.Sect.IsFounded())) {
 			continue
 		}
 		progress, err := model.GetGameRewardProgress(ctx.UserId, ctx.Ip, reward.game, ctx.Day)
@@ -199,4 +201,247 @@ func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 		}
 	}
 	common.ApiSuccess(c, agenda)
+}
+
+// wendaoRequestSum 给收据摘要加上接口类别，防止同一个 request_id 跨接口碰撞。
+func wendaoRequestSum(kind string, body any) (string, error) {
+	return wendao.RequestSum(struct {
+		Kind string `json:"kind"`
+		Body any    `json:"body"`
+	}{Kind: kind, Body: body})
+}
+
+const wendaoRankingLimit = 20
+
+// summarizeWendao 给 GET /api/game/self 里的问道项补上境界、身份、活动、待办与今日剩余领奖次数。
+func summarizeWendao(ctx *gameContext, summary gin.H, counts gameDayCounts) {
+	data, err := model.GetGameSave(ctx.UserId, wendao.SaveKey)
+	if err != nil {
+		return
+	}
+	save, err := wendao.ParseSave(data)
+	if err != nil {
+		return
+	}
+	now := common.GetTimestamp()
+	rollWendaoDaily(save)
+	if save.Sect != nil {
+		save.Sect.Tick(now)
+	}
+	save.TickHero(now)
+	agenda := save.Agenda(now, ctx.Day)
+
+	playing, _ := model.GetPlayingGameSession(ctx.UserId, riftGame)
+	riftActive := playing != nil && now-playing.CreatedAt <= riftRunTTL
+
+	activity, activityRegion := "idle", 0
+	switch {
+	case riftActive:
+		activity = "rift"
+	case save.Hero != nil && save.Hero.Battle != nil:
+		activity = "battle"
+	case save.Duels != nil && save.Duels.Active != nil:
+		activity = "duel"
+		activityRegion = agenda.Goal.Region
+	case save.Hero != nil && save.Hero.Travel != nil:
+		activity, activityRegion = "travel", save.Hero.Travel.Region
+	case save.Hero != nil && save.Hero.Meditation != nil:
+		activity, activityRegion = "meditation", save.Hero.Meditation.Region
+	}
+
+	riftLeft := 0
+	if ctx.Setting.GameEnabled(riftGame) {
+		if rule, ok := ctx.Setting.SkillRuleOf(riftGame); ok && rule.DailyRewards > 0 && rule.MaxReward() > 0 {
+			used := max(counts.user[riftGame].FreePlays, counts.ip[riftGame].FreePlays)
+			riftLeft = max(rule.DailyRewards-used, 0)
+		}
+	}
+	sectFounded := save.Sect != nil && save.Sect.IsFounded()
+	tournamentLeft := 0
+	if sectFounded && ctx.Setting.GameEnabled(sectTournamentGame) {
+		if rule, ok := ctx.Setting.SkillRuleOf(sectTournamentGame); ok && rule.DailyRewards > 0 && rule.MaxReward() > 0 {
+			used := max(counts.user[sectTournamentGame].FreePlays, counts.ip[sectTournamentGame].FreePlays)
+			tournamentLeft = max(rule.DailyRewards-used, 0)
+		}
+	}
+	todos := len(agenda.Todos)
+	if riftLeft > 0 {
+		todos++
+	}
+	if tournamentLeft > 0 {
+		todos++
+	}
+
+	class, npcSect := "", ""
+	realm, layer, steps, sectHall := 0, 0, 0, 0
+	bottleneck, canBreak := false, false
+	if save.Hero != nil {
+		class = save.Hero.Class
+		realm = save.Hero.Realm
+		layer = save.Hero.Layer
+		steps = save.Hero.Steps
+		bottleneck = save.Hero.Bottleneck()
+		canBreak = bottleneck && realm < wendao.MaxRealm && save.Hero.Keys[wendao.BreakKeys[realm]] > 0
+		if save.Hero.Path != nil {
+			npcSect = save.Hero.Path.Sect
+		}
+	}
+	if save.Sect != nil {
+		sectHall = save.Sect.Buildings[wendao.BuildingHall]
+	}
+	summary["wendao"] = gin.H{
+		"created":                 save.Hero != nil,
+		"identity":                save.Identity(),
+		"class":                   class,
+		"realm":                   realm,
+		"layer":                   layer,
+		"bottleneck":              bottleneck,
+		"can_break":               canBreak,
+		"steps":                   steps,
+		"sect_founded":            sectFounded,
+		"sect_hall":               sectHall,
+		"npc_sect":                npcSect,
+		"activity":                activity,
+		"activity_region":         activityRegion,
+		"todos":                   todos,
+		"goal_key":                agenda.Goal.Key,
+		"goal_part":               agenda.Goal.Part,
+		"rift_rewards_left":       riftLeft,
+		"tournament_rewards_left": tournamentLeft,
+	}
+}
+
+// getWendaoRankings 返回问道的四张榜单：境界榜、秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
+func getWendaoRankings(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	userId := c.GetInt("id")
+	if err := model.SyncWendaoRankForUser(userId); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	realmRows, err := model.ListWendaoRealmTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	riftRows, err := model.ListWendaoRiftTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	arenaRows, err := model.ListSectArenaTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	allianceRows, err := model.ListSectAlliances(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	realmRank, riftRank, arenaRank, err := model.GetWendaoMyRanks(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	myAlliance, _, err := model.GetSectAllianceOf(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	myAllianceId := 0
+	if myAlliance != nil {
+		myAllianceId = myAlliance.Id
+	}
+
+	userIds := make([]int, 0, len(realmRows)+len(riftRows)+len(arenaRows)+len(allianceRows))
+	for _, r := range realmRows {
+		userIds = append(userIds, r.UserId)
+	}
+	for _, r := range riftRows {
+		userIds = append(userIds, r.UserId)
+	}
+	for _, r := range arenaRows {
+		userIds = append(userIds, r.UserId)
+	}
+	for _, r := range allianceRows {
+		userIds = append(userIds, r.LeaderId)
+	}
+	names, err := model.GetGameDisplayNames(userIds)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	realmList := make([]gin.H, 0, len(realmRows))
+	for i, r := range realmRows {
+		realmList = append(realmList, gin.H{
+			"rank":       i + 1,
+			"user_id":    r.UserId,
+			"name":       names[r.UserId],
+			"class":      r.HeroClass,
+			"identity":   r.Identity,
+			"realm":      r.Realm,
+			"layer":      r.Layer,
+			"steps":      r.Steps,
+			"sect_power": r.SectPower,
+		})
+	}
+	riftList := make([]gin.H, 0, len(riftRows))
+	for i, r := range riftRows {
+		cls := r.RiftClass
+		if cls == "" {
+			cls = r.HeroClass
+		}
+		riftList = append(riftList, gin.H{
+			"rank":    i + 1,
+			"user_id": r.UserId,
+			"name":    names[r.UserId],
+			"class":   cls,
+			"floors":  r.RiftFloors,
+			"score":   r.RiftScore,
+		})
+	}
+	arenaList := make([]gin.H, 0, len(arenaRows))
+	for i, r := range arenaRows {
+		arenaList = append(arenaList, gin.H{
+			"rank":    i + 1,
+			"user_id": r.UserId,
+			"name":    names[r.UserId],
+			"rating":  r.Rating,
+			"power":   r.Power,
+			"wins":    r.Wins,
+			"losses":  r.Losses,
+		})
+	}
+	allianceList := make([]gin.H, 0, len(allianceRows))
+	for i, r := range allianceRows {
+		allianceList = append(allianceList, gin.H{
+			"rank":        i + 1,
+			"id":          r.Id,
+			"name":        r.Name,
+			"leader_id":   r.LeaderId,
+			"leader_name": names[r.LeaderId],
+			"level":       r.Level,
+			"members":     r.Members,
+			"cap":         wendao.AllianceCap(r.Level),
+			"boss_level":  r.BossLevel,
+			"boss_kills":  r.BossKills,
+		})
+	}
+	common.ApiSuccess(c, gin.H{
+		"self": userId,
+		"my_ranks": gin.H{
+			"realm":       realmRank,
+			"rift":        riftRank,
+			"arena":       arenaRank,
+			"alliance_id": myAllianceId,
+		},
+		"realm":    realmList,
+		"rift":     riftList,
+		"arena":    arenaList,
+		"alliance": allianceList,
+	})
 }

@@ -12,7 +12,7 @@ import (
 )
 
 func registerMeditationRoutes(group *gin.RouterGroup) {
-	group.GET("", getWorldActivities)
+	group.GET("", middleware.GamePollRateLimit("wendao-world"), getWorldActivities)
 	group.POST("/action", middleware.GameActionRateLimit("wendao-meditation"), actMeditation)
 }
 

@@ -39,6 +39,72 @@ import {
   getFeedText,
 } from './text';
 
+const beastModTags = (mods, t) => {
+  if (!mods) return [];
+  const tags = [];
+  if (mods.damage)
+    tags.push({
+      key: 'damage',
+      tone: 'offense',
+      label: t('伤害 +{{n}}%', { n: mods.damage }),
+    });
+  if (mods.haste)
+    tags.push({
+      key: 'haste',
+      tone: 'offense',
+      label: t('法宝冷却 -{{n}}%', { n: mods.haste }),
+    });
+  if (mods.reach)
+    tags.push({
+      key: 'reach',
+      tone: 'offense',
+      label: t('近战范围 +{{n}}%', { n: mods.reach }),
+    });
+  if (mods.pierce)
+    tags.push({
+      key: 'pierce',
+      tone: 'offense',
+      label: t('穿透 +{{n}}', { n: mods.pierce }),
+    });
+  if (mods.vigor)
+    tags.push({
+      key: 'vigor',
+      tone: 'defense',
+      label: t('生命 +{{n}}', { n: mods.vigor }),
+    });
+  if (mods.ward)
+    tags.push({
+      key: 'ward',
+      tone: 'defense',
+      label: t('护心 ×{{n}}', { n: mods.ward }),
+    });
+  if (mods.speed)
+    tags.push({
+      key: 'speed',
+      tone: 'utility',
+      label: t('移速 +{{n}}%', { n: mods.speed }),
+    });
+  if (mods.regen)
+    tags.push({
+      key: 'regen',
+      tone: 'utility',
+      label: t('回灵 +{{n}}%', { n: mods.regen }),
+    });
+  if (mods.focus)
+    tags.push({
+      key: 'focus',
+      tone: 'utility',
+      label: t('法术冷却 -{{n}}%', { n: mods.focus }),
+    });
+  if (mods.dodge)
+    tags.push({
+      key: 'dodge',
+      tone: 'utility',
+      label: t('身法冷却 -{{n}}%', { n: mods.dodge }),
+    });
+  return tags;
+};
+
 // 一只灵兽(或一颗蛋)：画像、名字、资质、等级与经验、亲密、招式，以及喂养、嬉戏、出战、进化、起名与放生。
 const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const { t } = useTranslation();
@@ -93,6 +159,7 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
       ? rules.evolutions[beast.stage]
       : null;
   const fedOut = beast.fed_today >= rules.feeds_per_day;
+  const modTags = beastModTags(beast.mods, t);
   return (
     <div className={`cv-beast ${out ? 'is-out' : ''}`}>
       <BeastArt kind={beast.kind} stage={beast.stage} active={out} />
@@ -148,9 +215,19 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
             </Button>
           </div>
         )}
-        <p className='cv-room-effect'>
-          {beastMove(t, beast.kind, beast.power)}
-        </p>
+        {modTags.length > 0 ? (
+          <div className='cv-beast-mods'>
+            {modTags.map((tag) => (
+              <span key={tag.key} className={`cv-beast-mod is-${tag.tone}`}>
+                {tag.label}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className='cv-room-effect'>
+            {beastMove(t, beast.kind, beast.power)}
+          </p>
+        )}
         <div className='cv-beast-stat'>
           <span>
             {t('{{n}} 级', { n: beast.level })}

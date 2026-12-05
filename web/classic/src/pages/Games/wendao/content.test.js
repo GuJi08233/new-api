@@ -20,10 +20,21 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'bun:test';
 // 规则导出的内容清单，由 pkg/wendao 的 TestContentManifestIsCurrent 生成并核对与规则一致。
 import content from '../../../../../../pkg/wendao/testdata/content.json';
+import doufaContent from './doufa/content.json';
 import { getEnemyNames, getPotionText, getRelicText } from '../dungeon/text';
 import { getCropText, getPillText, getRareText } from '../sect/text';
 import { hasEnemyArt } from './art/EnemyArt';
 import { hasPortrait } from './art/Portrait';
+import {
+  getBiomeNames,
+  getBlessingText,
+  getFloorPoolNames,
+  getSkillNames,
+  getSkillText,
+  getTalentText,
+  getWeaponNames,
+  getWeaponText,
+} from './doufa/text';
 import {
   getBaitText,
   getBeastText,
@@ -232,6 +243,55 @@ describe('问道的内容在前端都有文案与画像', () => {
     for (const id of content.rares) {
       if (!rares[id]) problems.push(`rares: ${id}`);
     }
+    expect(problems).toEqual([]);
+  });
+
+  test('斗法与九幽秘境的法宝、法术、场地、境域、祝福与天赋都有文案', () => {
+    const weaponNames = getWeaponNames(t);
+    const weaponText = getWeaponText(t);
+    const skillNames = getSkillNames(t);
+    const skillText = getSkillText(t);
+    const biomeNames = getBiomeNames(t);
+    const poolNames = getFloorPoolNames(t);
+    const blessings = getBlessingText(t);
+    const talents = getTalentText(t);
+    const problems = [];
+
+    for (const id of new Set([
+      ...Object.keys(doufaContent.weapons),
+      ...doufaContent.weapon_pool,
+    ])) {
+      if (!weaponNames[id]) problems.push(`weapon name: ${id}`);
+      if (!weaponText[id]) problems.push(`weapon desc: ${id}`);
+    }
+
+    const skillIds = new Set([
+      ...Object.values(doufaContent.classes).map((c) => c.skill.kind),
+      ...Object.keys(doufaContent.skills || {}),
+    ]);
+    for (const id of skillIds) {
+      if (!skillNames[id]) problems.push(`skill name: ${id}`);
+      if (!skillText[id]) problems.push(`skill desc: ${id}`);
+    }
+
+    for (const id of Object.keys(doufaContent.rooms)) {
+      if (!biomeNames[id]) problems.push(`biome: ${id}`);
+    }
+
+    for (const id of ['mist', 'flame', 'nether', 'wanyao', 'jiuyou']) {
+      if (!poolNames[id]) problems.push(`floor pool: ${id}`);
+    }
+
+    for (const b of doufaContent.blessings) {
+      if (!blessings[b.id]?.name) problems.push(`blessing name: ${b.id}`);
+      if (!blessings[b.id]?.desc) problems.push(`blessing desc: ${b.id}`);
+    }
+
+    for (const tal of doufaContent.talents) {
+      if (!talents[tal.id]?.name) problems.push(`talent name: ${tal.id}`);
+      if (!talents[tal.id]?.desc) problems.push(`talent desc: ${tal.id}`);
+    }
+
     expect(problems).toEqual([]);
   });
 });

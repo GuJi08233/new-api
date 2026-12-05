@@ -21,10 +21,24 @@ const (
 
 // Receipt 是一次做过的操作：请求编号、请求内容的摘要与时间。
 type Receipt struct {
-	Id   string      `json:"id"`
-	Sum  string      `json:"sum"`
-	At   int64       `json:"at"`
-	Duel *DuelResult `json:"duel,omitempty"`
+	Id         string           `json:"id"`
+	Sum        string           `json:"sum"`
+	At         int64            `json:"at"`
+	Duel       *DuelResult      `json:"duel,omitempty"`
+	HeroFight  *HeroFightResult `json:"hero_fight,omitempty"`
+	TravelLoot *TravelLoot      `json:"travel_loot,omitempty"`
+}
+
+// HeroFightResult 与历练斗法结算收据一起保存；回应丢失重发时仍能返回原战果与奖励事件。
+type HeroFightResult struct {
+	Won         bool `json:"won"`
+	Kills       int  `json:"kills"`
+	Ticks       int  `json:"ticks"`
+	HP          int  `json:"hp"`
+	MaxHP       int  `json:"max_hp"`
+	DamageTaken int  `json:"damage_taken"`
+	DamageDealt int  `json:"damage_dealt"`
+	Events      []Ev `json:"events"`
 }
 
 // DuelResult 与结算收据一起保存；回应丢失后仍能返回原胜负与奖励说明。

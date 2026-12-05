@@ -440,8 +440,8 @@
   color: var(--wd-ink-2);
 }
 .cv-grade.is-g2 {
-  border-color: #d9a441;
-  color: #b07d1c;
+  border-color: var(--wd-gold, #d9a441);
+  color: var(--wd-gold, #b07d1c);
 }
 .cv-grade.is-g1 {
   border-color: var(--wd-acc-ice);
@@ -605,4 +605,54 @@
   display: flex;
   flex-direction: column;
   font-size: 13px;
+}
+
+/* ---------- 丹室一键收丹头栏与灵兽差异化词条 ---------- */
+.cv-furnace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cv-furnace-head .cv-title {
+  margin: 0;
+}
+.cv-beast-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.cv-beast-mod {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cv-beast-mod.is-offense {
+  border-color: color-mix(in srgb, var(--wd-red) 42%, transparent);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.cv-beast-mod.is-defense {
+  border-color: color-mix(in srgb, var(--wd-acc-ice) 45%, transparent);
+  background: color-mix(in srgb, var(--wd-acc-ice) 14%, transparent);
+  color: var(--wd-acc-ice);
+}
+.cv-beast-mod.is-utility {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-jade, var(--wd-acc-green)) 45%,
+    transparent
+  );
+  background: var(--wd-jade-soft, rgba(61, 122, 90, 0.12));
+  color: var(--wd-jade, var(--wd-acc-green));
 }

@@ -132,6 +132,7 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   );
   const buffs = Object.entries(hero.buffs);
   const qiCooling = hero.qi_ready > now;
+  const readyCount = hero.furnaces.filter((brew) => now >= brew.end).length;
 
   // 服下带持续场次的丹药时若已有同类药力，先确认覆盖，避免误把上品盖成下品。
   const takeElixir = (recipe, grade) => {
@@ -211,28 +212,44 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
       {level === 0 ? (
         <p className='cv-hint'>{t('先在洞府开辟丹室，才能开炉炼丹')}</p>
       ) : (
-        <div className='cv-brews'>
-          {hero.furnaces.map((brew, index) => (
-            <BrewCard
-              key={`${brew.recipe}-${brew.start}`}
-              brew={brew}
-              index={index}
-              now={now}
-              rules={rules}
-              text={text}
-              busy={busy}
-              act={act}
-            />
-          ))}
-          {Array.from({ length: Math.max(free, 0) }, (_, i) => (
-            <div key={`free-${i}`} className='cv-brew is-free'>
-              <FurnaceArt idle />
-              <p className='cv-room-desc'>
-                {t('空着的丹炉，在下面选一张丹方开炉')}
-              </p>
+        <>
+          {readyCount >= 2 && (
+            <div className='cv-furnace-head'>
+              <h5 className='cv-title'>{t('炼丹炉')}</h5>
+              <Button
+                size='small'
+                theme='solid'
+                icon={<Sparkles size={13} />}
+                disabled={busy}
+                onClick={() => act('collect_all')}
+              >
+                {t('一键收丹（{{n}}）', { n: readyCount })}
+              </Button>
             </div>
-          ))}
-        </div>
+          )}
+          <div className='cv-brews'>
+            {hero.furnaces.map((brew, index) => (
+              <BrewCard
+                key={`${brew.recipe}-${brew.start}`}
+                brew={brew}
+                index={index}
+                now={now}
+                rules={rules}
+                text={text}
+                busy={busy}
+                act={act}
+              />
+            ))}
+            {Array.from({ length: Math.max(free, 0) }, (_, i) => (
+              <div key={`free-${i}`} className='cv-brew is-free'>
+                <FurnaceArt idle />
+                <p className='cv-room-desc'>
+                  {t('空着的丹炉，在下面选一张丹方开炉')}
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       <h5 className='cv-title'>{t('丹方')}</h5>

@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford } from '../../sect/parts';
 import { getRefineKindText, refineEffect } from '../cave/text';
+import { activeModsList } from '../doufa/text';
 import { getKeyText } from './text';
 
 // 旧法宝的祭炼与丹符转为历练斗法加成；出战武器另在世界配置。
@@ -33,6 +34,9 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const refineRules = info.refine;
   const refineKinds = refineRules ? getRefineKindText(t, refineRules) : null;
   const refineBonus = hero.refine_bonus;
+  const relicBonusMap = Object.fromEntries(
+    (hero.relic_bonuses || []).map((item) => [item.id, item]),
+  );
   const hasRefineBonus =
     refineBonus &&
     (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
@@ -99,6 +103,15 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
           const level = hero.refine[id] || 0;
           const kind = refineRules?.kinds?.[id] || 'vital';
           const kindInfo = refineKinds?.[kind];
+          const passiveMods = relicBonusMap[id]?.mods;
+          const passiveTags = passiveMods
+            ? [
+                ...(passiveMods.vigor
+                  ? [t('生命 +{{n}}', { n: passiveMods.vigor })]
+                  : []),
+                ...activeModsList(passiveMods, t),
+              ]
+            : [];
           return (
             <div key={id} className={`jn-relic ${worn ? 'is-worn' : ''}`}>
               <Gem size={16} />
@@ -121,6 +134,15 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                     ? refineEffect(t, refineRules, kind, level)
                     : t('祭炼 {{n}} 级', { n: level })}
                 </span>
+                {passiveTags.length > 0 && (
+                  <div className='jn-sheet-bonuses'>
+                    {passiveTags.map((tag) => (
+                      <span key={tag} className='jn-sheet-bonus-tag'>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <Button
                 size='small'

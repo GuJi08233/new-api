@@ -241,6 +241,26 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	return []Ev{{K: "hero_elixir", S: b.Recipe, N: made, V: grade}}, nil
 }
 
+// collectAll 一次收完所有已到出炉时间的丹炉；没有可收的炉子时返回 ErrUnavailable。
+func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
+	var evs []Ev
+	for i := 0; i < len(h.Furnaces); {
+		if now < h.Furnaces[i].End {
+			i++
+			continue
+		}
+		got, err := h.collect(s, i, now)
+		if err != nil {
+			return nil, err
+		}
+		evs = append(evs, got...)
+	}
+	if len(evs) == 0 {
+		return nil, ErrUnavailable
+	}
+	return evs, nil
+}
+
 // takeElixir 服一颗丹室炼的丹。
 func (h *Hero) takeElixir(s *Sect, id string, grade int, now int64) ([]Ev, error) {
 	recipe, ok := elixirRecipe(id)

@@ -17,11 +17,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
-import { Castle, Footprints, Map as MapIcon, MountainSnow } from 'lucide-react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  Castle,
+  Footprints,
+  Map as MapIcon,
+  MountainSnow,
+  Trophy,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import GameLayout from '../common/GameLayout';
 import Agenda from './Agenda';
+import RankingsPanel from './RankingsPanel';
 import './wendao.css';
 
 // 问道页的外壳：一次读出整个问道的规则(GET /api/game/wendao)，四个板块各取自己的那一份。板块页面用 WendaoLayout
@@ -75,8 +88,8 @@ export function useWendaoPart(part) {
   return { info, patch, reload };
 }
 
-// 板块切换：别的板块里有待办时，按钮上标出件数。
-const PartNav = () => {
+// 板块切换：别的板块里有待办时，按钮上标出件数；右侧提供「风云榜」入口。
+const PartNav = ({ onOpenRankings }) => {
   const { t } = useTranslation();
   const { part, setPart, parts, agenda } = useContext(WendaoContext);
   const names = getPartNames(t);
@@ -106,6 +119,14 @@ const PartNav = () => {
           )}
         </button>
       ))}
+      <button
+        type='button'
+        className='wd-rank-trigger self-center shrink-0'
+        onClick={onOpenRankings}
+      >
+        <Trophy size={14} aria-hidden />
+        <span>{t('风云榜')}</span>
+      </button>
     </nav>
   );
 };
@@ -114,6 +135,7 @@ const PartNav = () => {
 export const WendaoLayout = ({ loading, className = '', side, children }) => {
   const { t } = useTranslation();
   const { info, agenda, go } = useContext(WendaoContext);
+  const [rankingsOpen, setRankingsOpen] = useState(false);
   return (
     <GameLayout
       title={t('问道')}
@@ -123,9 +145,13 @@ export const WendaoLayout = ({ loading, className = '', side, children }) => {
       className={`wd-page ${className}`}
       side={side}
     >
-      <PartNav />
+      <PartNav onOpenRankings={() => setRankingsOpen(true)} />
       <Agenda agenda={agenda} onGo={go} />
       {children}
+      <RankingsPanel
+        visible={rankingsOpen}
+        onClose={() => setRankingsOpen(false)}
+      />
     </GameLayout>
   );
 };

@@ -150,7 +150,7 @@ func TestMigrationSchemaStability(t *testing.T) {
 					&GameCoinAccount{}, &GameCoinLog{}, &TradeSpotMargin{}, &TradeSpotAssetLoan{}, &TradePredictionRound{}, &TradePredictionPosition{},
 					&GameCoinWithdrawal{}, &GameCoinWithdrawDay{}, &GameCoinConvertDay{}, &GameSession{}, &GameRewardDay{}, &GameRewardIpDay{},
 					&GameRoom{}, &GameRoomSeat{}, &GameJackpotRound{}, &GameJackpotEntry{},
-					&GameSave{}, &SectArena{}, &SectArenaBattle{}, &SectAlliance{}, &SectAllianceMember{}, &WendaoListing{}}
+					&GameSave{}, &SectArena{}, &SectArenaBattle{}, &SectAlliance{}, &SectAllianceMember{}, &WendaoListing{}, &WendaoRank{}}
 				t.Cleanup(func() { _ = db.Migrator().DropTable(tables...) })
 				require.NoError(t, db.AutoMigrate(tables...))
 				recorder.reset()

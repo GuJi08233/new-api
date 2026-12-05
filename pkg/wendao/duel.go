@@ -42,15 +42,15 @@ type Region struct {
 
 // Regions 是五个地域：青岚山、赤霞原、北冥寒渊、万妖林、九幽，与剧情的五章一一对应。
 var Regions = [...]Region{
-	{Id: "qinglan", Sect: "tianjian", Rooms: []string{"glade", "ruins"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"},
+	{Id: "qinglan", Sect: "tianjian", Rooms: []string{"glade", "bamboo"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"},
 		Elite: "goblin_chief", Boss: "slime_king"},
 	{Id: "chixia", Sect: "jingang", Rooms: []string{"cavern", "ruins"}, Foes: []string{"werewolf", "shade_mage", "lava_elemental", "beetle", "goblin"},
 		Elite: "troll", Boss: "flame_lord"},
-	{Id: "beiming", Sect: "taixu", Rooms: []string{"ruins", "glade"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "crystal_golem"},
+	{Id: "beiming", Sect: "taixu", Rooms: []string{"frost", "ruins"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater", "crystal_golem"},
 		Elite: "lich", Boss: "abyss_drake"},
-	{Id: "wanyao", Sect: "wanhua", Rooms: []string{"glade", "cavern"}, Foes: []string{"treant", "viper", "fox_guard"},
+	{Id: "wanyao", Sect: "wanhua", Rooms: []string{"bamboo", "glade"}, Foes: []string{"treant", "viper", "fox_guard"},
 		Elite: "bear", Boss: "fox_emperor"},
-	{Id: "jiuyou", Rooms: []string{"ruins", "cavern"}, Foes: []string{"nether_hound", "hungry_ghost", "abyss_guard", "soul_eater"},
+	{Id: "jiuyou", Rooms: []string{"altar", "frost"}, Foes: []string{"nether_hound", "hungry_ghost", "abyss_guard", "soul_eater"},
 		Elite: "judge", Boss: "patriarch"},
 }
 

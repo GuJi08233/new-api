@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { TabPane, Tabs, Toast } from '@douyinfe/semi-ui';
+import { Toast } from '@douyinfe/semi-ui';
 import { Gem, Hammer, Leaf, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
@@ -146,6 +146,7 @@ const SectPage = () => {
             float(eventSentence(ev, text, t), 'bad');
             break;
           case 'outpost_build':
+          case 'outpost_upgrade':
           case 'outpost_station':
           case 'outpost_recall':
           case 'lineage_recruit':
@@ -425,13 +426,86 @@ const SectPage = () => {
     ? sect.garden.plots.filter((plot) => plot.crop && plot.ripe <= now).length
     : 0;
   const founded = !!sect?.founded;
-  // 灵田与商店两个页签开没开宗都有：没开宗时灵田只能去道友那里串门，商店只卖丹药。
-  const gardenPane = (
-    <TabPane
-      tab={ripePlots > 0 ? `${t('灵田')} ●` : t('灵田')}
-      itemKey='garden'
-    >
-      {sect && (
+  const activeTab = founded
+    ? tab
+    : ['garden', 'shop'].includes(tab)
+      ? tab
+      : 'overview';
+  const navGroups = !sect
+    ? []
+    : founded
+      ? [
+          {
+            key: 'management',
+            label: t('山门经营'),
+            items: [
+              {
+                key: 'overview',
+                label: t('宗门'),
+                dot: Boolean(sect.event || dailyPending(sect.daily)),
+              },
+              {
+                key: 'disciples',
+                label: t('弟子 {{n}}', { n: sect.disciples.length }),
+              },
+              { key: 'outposts', label: t('下院') },
+              {
+                key: 'missions',
+                label: t('派遣'),
+                dot: readyMissions > 0,
+              },
+            ],
+          },
+          {
+            key: 'economy',
+            label: t('灵脉丹阁'),
+            items: [
+              { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
+              { key: 'alchemy', label: t('丹房') },
+              { key: 'market', label: t('万宝阁') },
+              { key: 'shop', label: t('商店') },
+            ],
+          },
+          {
+            key: 'combat',
+            label: t('问道争锋'),
+            items: [
+              {
+                key: 'tournament',
+                label: t('大比'),
+                dot: round?.status === 'playing',
+              },
+              {
+                key: 'arena',
+                label: t('论剑'),
+                dot: arenaRound?.status === 'playing',
+              },
+              { key: 'alliance', label: t('仙盟') },
+            ],
+          },
+        ]
+      : [
+          {
+            key: 'path',
+            label: '',
+            items: [
+              {
+                key: 'overview',
+                label: t('身份'),
+                dot: Boolean(
+                  standing?.stipend_ready || dailyPending(sect.daily),
+                ),
+              },
+              { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
+              { key: 'shop', label: t('商店') },
+            ],
+          },
+        ];
+
+  const renderActivePanel = () => {
+    if (!sect) return null;
+    if (activeTab === 'garden') {
+      return (
         <Garden
           sect={sect}
           now={now}
@@ -441,16 +515,110 @@ const SectPage = () => {
           onEvents={showEvents}
           onSync={sync}
         />
-      )}
-    </TabPane>
-  );
-  const shopPane = (
-    <TabPane tab={t('商店')} itemKey='shop'>
-      {sect && (
+      );
+    }
+    if (activeTab === 'shop') {
+      return (
         <Shop info={info} sect={sect} busy={busy} act={act} onBuy={buyItem} />
-      )}
-    </TabPane>
-  );
+      );
+    }
+    if (!founded) {
+      return (
+        <PathPanel
+          rules={info?.path}
+          sect={sect}
+          standing={standing}
+          now={now}
+          busy={busy}
+          act={act}
+          actPath={actPath}
+          onDuelDone={(answer) => {
+            accept(answer);
+            showEvents(answer.events || []);
+            refreshAgenda();
+          }}
+        />
+      );
+    }
+    switch (activeTab) {
+      case 'disciples':
+        return (
+          <Disciples
+            sect={sect}
+            lineage={lineage}
+            now={now}
+            elapsed={elapsed}
+            busy={busy}
+            act={act}
+            actLineage={actLineage}
+          />
+        );
+      case 'outposts':
+        return (
+          <Outposts
+            outposts={outposts}
+            sect={sect}
+            standing={standing}
+            now={now}
+            busy={busy}
+            act={actOutpost}
+            focus={focused}
+          />
+        );
+      case 'missions':
+        return <Missions sect={sect} now={now} busy={busy} act={act} />;
+      case 'alchemy':
+        return <Alchemy sect={sect} busy={busy} act={act} />;
+      case 'tournament':
+        return (
+          <Tournament
+            info={info}
+            sect={sect}
+            now={now}
+            round={round}
+            busy={busy}
+            turnstile={turnstile}
+            onStart={startTournament}
+            onMove={move}
+            onBack={backFromTournament}
+          />
+        );
+      case 'arena':
+        return (
+          <Arena
+            sect={sect}
+            now={now}
+            busy={busy}
+            post={post}
+            round={arenaRound}
+            setRound={setArenaRound}
+            onSettled={sync}
+          />
+        );
+      case 'alliance':
+        return (
+          <Alliance
+            sect={sect}
+            now={now}
+            busy={busy}
+            post={post}
+            onSect={(next) => accept({ sect: next })}
+            onEvents={showEvents}
+          />
+        );
+      case 'market':
+        return (
+          <Market
+            sect={sect}
+            busy={busy}
+            post={post}
+            onSect={(next) => accept({ sect: next })}
+          />
+        );
+      default:
+        return <Overview sect={sect} now={now} busy={busy} act={act} />;
+    }
+  };
 
   return (
     <WendaoLayout
@@ -588,141 +756,67 @@ const SectPage = () => {
           </div>
         )}
         <div className='sc-body'>
-          {sect && !founded && (
-            <Tabs
-              type='button'
-              activeKey={['garden', 'shop'].includes(tab) ? tab : 'overview'}
-              onChange={setTab}
-              size='small'
-            >
-              <TabPane
-                tab={
-                  standing?.stipend_ready || dailyPending(sect.daily)
-                    ? `${t('身份')} ●`
-                    : t('身份')
-                }
-                itemKey='overview'
-              >
-                <PathPanel
-                  rules={info?.path}
-                  sect={sect}
-                  standing={standing}
-                  now={now}
-                  busy={busy}
-                  act={act}
-                  actPath={actPath}
-                  onDuelDone={(answer) => {
-                    accept(answer);
-                    showEvents(answer.events || []);
-                    refreshAgenda();
-                  }}
-                />
-              </TabPane>
-              {gardenPane}
-              {shopPane}
-            </Tabs>
-          )}
-          {founded && (
-            <Tabs type='button' activeKey={tab} onChange={setTab} size='small'>
-              <TabPane
-                tab={
-                  sect.event || dailyPending(sect.daily)
-                    ? `${t('宗门')} ●`
-                    : t('宗门')
-                }
-                itemKey='overview'
-              >
-                <Overview sect={sect} now={now} busy={busy} act={act} />
-              </TabPane>
-              <TabPane
-                tab={t('弟子 {{n}}', { n: sect.disciples.length })}
-                itemKey='disciples'
-              >
-                <Disciples
-                  sect={sect}
-                  lineage={lineage}
-                  now={now}
-                  elapsed={elapsed}
-                  busy={busy}
-                  act={act}
-                  actLineage={actLineage}
-                />
-              </TabPane>
-              <TabPane tab={t('下院')} itemKey='outposts'>
-                <Outposts
-                  outposts={outposts}
-                  sect={sect}
-                  standing={standing}
-                  now={now}
-                  busy={busy}
-                  act={actOutpost}
-                  focus={focused}
-                />
-              </TabPane>
-              <TabPane
-                tab={readyMissions > 0 ? `${t('派遣')} ●` : t('派遣')}
-                itemKey='missions'
-              >
-                <Missions sect={sect} now={now} busy={busy} act={act} />
-              </TabPane>
-              {gardenPane}
-              <TabPane tab={t('丹房')} itemKey='alchemy'>
-                <Alchemy sect={sect} busy={busy} act={act} />
-              </TabPane>
-              <TabPane
-                tab={round?.status === 'playing' ? `${t('大比')} ●` : t('大比')}
-                itemKey='tournament'
-              >
-                <Tournament
-                  info={info}
-                  sect={sect}
-                  now={now}
-                  round={round}
-                  busy={busy}
-                  turnstile={turnstile}
-                  onStart={startTournament}
-                  onMove={move}
-                  onBack={backFromTournament}
-                />
-              </TabPane>
-              <TabPane
-                tab={
-                  arenaRound?.status === 'playing'
-                    ? `${t('论剑')} ●`
-                    : t('论剑')
-                }
-                itemKey='arena'
-              >
-                <Arena
-                  sect={sect}
-                  now={now}
-                  busy={busy}
-                  post={post}
-                  round={arenaRound}
-                  setRound={setArenaRound}
-                  onSettled={sync}
-                />
-              </TabPane>
-              <TabPane tab={t('仙盟')} itemKey='alliance'>
-                <Alliance
-                  sect={sect}
-                  now={now}
-                  busy={busy}
-                  post={post}
-                  onSect={(next) => accept({ sect: next })}
-                  onEvents={showEvents}
-                />
-              </TabPane>
-              <TabPane tab={t('万宝阁')} itemKey='market'>
-                <Market
-                  sect={sect}
-                  busy={busy}
-                  post={post}
-                  onSect={(next) => accept({ sect: next })}
-                />
-              </TabPane>
-              {shopPane}
-            </Tabs>
+          {sect && (
+            <>
+              <nav className='sc-nav' aria-label={t('宗门导航')}>
+                {founded ? (
+                  <div className='sc-nav-groups' role='tablist'>
+                    {navGroups.map((group) => (
+                      <div key={group.key} className='sc-nav-group'>
+                        <span className='sc-nav-group-label'>
+                          {group.label}
+                        </span>
+                        <div className='sc-nav-pills'>
+                          {group.items.map((item) => {
+                            const active = activeTab === item.key;
+                            return (
+                              <button
+                                key={item.key}
+                                type='button'
+                                role='tab'
+                                aria-selected={active}
+                                className={`sc-nav-pill${active ? ' is-active' : ''}${item.dot ? ' has-dot' : ''}`}
+                                onClick={() => setTab(item.key)}
+                              >
+                                <span>{item.label}</span>
+                                {item.dot && (
+                                  <span
+                                    className='sc-nav-dot'
+                                    aria-hidden='true'
+                                  />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className='sc-nav-pills' role='tablist'>
+                    {navGroups[0]?.items.map((item) => {
+                      const active = activeTab === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type='button'
+                          role='tab'
+                          aria-selected={active}
+                          className={`sc-nav-pill${active ? ' is-active' : ''}${item.dot ? ' has-dot' : ''}`}
+                          onClick={() => setTab(item.key)}
+                        >
+                          <span>{item.label}</span>
+                          {item.dot && (
+                            <span className='sc-nav-dot' aria-hidden='true' />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </nav>
+              <div role='tabpanel'>{renderActivePanel()}</div>
+            </>
           )}
           <Floaters items={floaters} />
         </div>

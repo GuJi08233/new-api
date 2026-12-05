@@ -124,3 +124,23 @@ func TestFleeRequiresTheCurrentFightToken(t *testing.T) {
 	heroAct(t, save, HeroAction{Type: "flee"})
 	assert.Nil(t, save.Hero.Battle)
 }
+
+func TestRelicPassivesAndBreakKeyNodeInHeroView(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	view := h.View(save.Sect, 0, "d1")
+	assert.Equal(t, "c1_boss", view.BreakKeyNode)
+	assert.Equal(t, 8, view.FightMods.Reach, "warrior heart grants melee reach")
+	require.Len(t, view.RelicBonuses, 1)
+	assert.Equal(t, dungeon.RelicWarriorHeart, view.RelicBonuses[0].Id)
+
+	h.Keys[BreakKeys[0]] = 1
+	assert.Empty(t, h.View(save.Sect, 0, "d1").BreakKeyNode, "clears once break key is owned")
+
+	h.Relics = append(h.Relics, dungeon.RelicHawkEye, dungeon.RelicMetronome)
+	h.Worn = []string{dungeon.RelicWarriorHeart, dungeon.RelicHawkEye, dungeon.RelicMetronome}
+	upgraded := h.View(save.Sect, 0, "d1")
+	assert.Equal(t, 1, upgraded.FightMods.Pierce)
+	assert.Equal(t, 8, upgraded.FightMods.Haste)
+	assert.Len(t, upgraded.RelicBonuses, 3)
+}

@@ -103,6 +103,7 @@ func TestMain(m *testing.M) {
 		&SectAlliance{},
 		&SectAllianceMember{},
 		&WendaoListing{},
+		&WendaoRank{},
 	); err != nil {
 		panic("failed to migrate: " + err.Error())
 	}
@@ -179,6 +180,8 @@ func truncateTables(t *testing.T) {
 		DB.Exec("DELETE FROM sect_arena_battles")
 		DB.Exec("DELETE FROM sect_alliances")
 		DB.Exec("DELETE FROM sect_alliance_members")
+		DB.Exec("DELETE FROM wendao_listings")
+		DB.Exec("DELETE FROM wendao_ranks")
 	})
 }
 

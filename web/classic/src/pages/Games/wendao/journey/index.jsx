@@ -18,10 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { TabPane, Tabs, Toast } from '@douyinfe/semi-ui';
+import { Button, TabPane, Tabs, Toast } from '@douyinfe/semi-ui';
+import { Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../../common/SideBox';
-import { gameGet, gamePostOnce } from '../../common/api';
+import { gameGet, gamePost, gamePostOnce } from '../../common/api';
 import { playSound } from '../../common/sound';
 import { celebrate } from '../../common/effects';
 import { useVisiblePolling } from '../../common/useVisiblePolling';
@@ -29,6 +30,7 @@ import { DungeonTextProvider, useDungeonText } from '../../dungeon/parts';
 import { SectTextProvider, useSectText } from '../../sect/parts';
 import { WendaoLayout, useWendaoPart, useWendaoShell } from '../shell';
 import TravelNotice from '../world/TravelNotice';
+import ArmsPanel from '../world/ArmsPanel';
 import CreateHero from './CreateHero';
 import HeroCard from './HeroCard';
 import MapPanel from './MapPanel';
@@ -42,9 +44,12 @@ import BattleStage from './BattleStage';
 import StoryDialog from './StoryDialog';
 import { heroEventLines } from './lines';
 import { encodeInputs } from '../doufa/engine';
+import { getSkillNames, getWeaponNames } from '../doufa/text';
 import '../../common/logic-puzzles.css';
 import '../../dungeon/dungeon.css';
 import '../../sect/sect.css';
+import '../duel/duel.css';
+import '../doufa/doufa.css';
 import './journey.css';
 
 // 两次同步之间页面自己推进修为条，每分钟再与服务端同步一次。
@@ -69,12 +74,20 @@ const JourneyPage = () => {
   // story 是正在播放的一段剧情：lines、chapter、title、doneLabel、抉择 choices 与播完后做什么(onDone，有抉择时收到所选
   // 的 key)。
   const [story, setStory] = useState(null);
+  const [arms, setArms] = useState(null);
+  const [loadoutOpen, setLoadoutOpen] = useState(false);
+  const [armsBusy, setArmsBusy] = useState(false);
+  const [breakCeremony, setBreakCeremony] = useState(false);
+  const ceremonyTimer = useRef(null);
   const busyRef = useRef(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(ceremonyTimer.current);
+    };
   }, []);
 
   // 从顶上的目标或待办点过来：收起剧情与战报，打开要去的页签(地图上选中那个节点)。
@@ -116,10 +129,41 @@ const JourneyPage = () => {
     }
   }, [accept, t]);
 
+  const loadArms = useCallback(async () => {
+    const response = await gameGet('/api/game/wendao/duel/state', t);
+    if (response.data?.book?.arms) {
+      setArms(response.data.book.arms);
+    }
+  }, [t]);
+
   useEffect(() => {
     sync();
   }, [sync]);
+  useEffect(() => {
+    if (state?.hero) loadArms();
+  }, [state?.hero?.class, loadArms]);
   useVisiblePolling(sync, SYNC_INTERVAL, !!state?.hero && !state.hero.battle);
+
+  const equipArms = async (weapons, skill) => {
+    if (armsBusy) return;
+    setArmsBusy(true);
+    try {
+      const response = await gamePost(
+        '/api/game/wendao/duel/arms',
+        { weapons, skill },
+        t,
+      );
+      if (response.data?.book?.arms) {
+        setArms(response.data.book.arms);
+        playSound('sparkle');
+        setLoadoutOpen(false);
+      } else if (response.error) {
+        setError(response.error);
+      }
+    } finally {
+      setArmsBusy(false);
+    }
+  };
 
   const act = async (action, fields = {}) => {
     if (busyRef.current) return null;
@@ -166,6 +210,14 @@ const JourneyPage = () => {
         const milestone = data.events.some(
           (ev) => ev.k === 'hero_realm' || ev.k === 'hero_steps_open',
         );
+        if (data.events.some((ev) => ev.k === 'hero_realm')) {
+          setBreakCeremony(true);
+          clearTimeout(ceremonyTimer.current);
+          ceremonyTimer.current = setTimeout(
+            () => setBreakCeremony(false),
+            1600,
+          );
+        }
         if (milestone) celebrate(1);
         else if (data.events.some((ev) => ev.k === 'hero_break_fail'))
           playSound('lose');
@@ -190,6 +242,8 @@ const JourneyPage = () => {
   const hero = state?.hero;
   const elapsed = Math.max(0, (Date.now() - receivedAt) / 1000);
   const now = hero ? Math.floor(hero.now + elapsed) : 0;
+  const weaponNames = getWeaponNames(t);
+  const skillNames = getSkillNames(t);
 
   let body;
   if (!state) {
@@ -245,9 +299,48 @@ const JourneyPage = () => {
           elapsed={elapsed}
           busy={busy}
           now={now}
+          breakCeremony={breakCeremony}
           onBreak={(usePill) => act('breakthrough', { use_pill: usePill })}
           onQi={(item) => act('qi', { item })}
+          onJumpNode={(nodeId) => {
+            setTab('map');
+            setSelected(nodeId);
+          }}
         />
+        {arms && (
+          <>
+            <div className='jn-loadout-bar'>
+              <div className='jn-loadout-chips'>
+                <span className='jn-muted'>{t('斗法配置')}</span>
+                {(arms.loadout?.weapons || []).map((id) => (
+                  <span key={id} className='jn-loadout-chip'>
+                    <Swords size={12} aria-hidden />
+                    {weaponNames[id] || id}
+                  </span>
+                ))}
+                {arms.loadout?.skill && (
+                  <span className='jn-loadout-chip'>
+                    <Sparkles size={12} aria-hidden />
+                    {skillNames[arms.loadout.skill] || arms.loadout.skill}
+                  </span>
+                )}
+              </div>
+              <Button
+                size='small'
+                theme={loadoutOpen ? 'light' : 'outline'}
+                aria-expanded={loadoutOpen}
+                onClick={() => setLoadoutOpen((open) => !open)}
+              >
+                {loadoutOpen ? t('收起') : t('更换配置')}
+              </Button>
+            </div>
+            {loadoutOpen && (
+              <div className='jn-loadout-drawer'>
+                <ArmsPanel arms={arms} busy={armsBusy} onEquip={equipArms} />
+              </div>
+            )}
+          </>
+        )}
         <Tabs type='button' activeKey={tab} onChange={setTab} size='small'>
           <TabPane tab={t('地图')} itemKey='map'>
             <MapPanel

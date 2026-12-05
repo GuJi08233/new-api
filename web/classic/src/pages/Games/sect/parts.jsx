@@ -214,6 +214,11 @@ export function eventSentence(ev, text, t) {
       return t('在{{region}}建起下院', {
         region: text.regions[REGION_IDS[ev.n]]?.name,
       });
+    case 'outpost_upgrade':
+      return t('{{region}}下院升至 {{level}} 级', {
+        region: text.regions[REGION_IDS[ev.n]]?.name,
+        level: ev.v,
+      });
     case 'outpost_station':
       return t('{{who}}前往{{region}}下院驻守', {
         who,

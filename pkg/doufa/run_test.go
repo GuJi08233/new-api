@@ -144,10 +144,12 @@ func TestRunFloorEnemies(t *testing.T) {
 		scale FoeScale
 	}{
 		{"third floor", len(floorPools), 3, "abyss_drake", "ruins", FoeScale{HP: 160, Dmg: 124}},
-		{"fourth floor", len(floorPools), 4, "flame_lord", "cavern", FoeScale{HP: 190, Dmg: 136}},
-		{"fifth floor", len(floorPools), 5, "slime_king", "glade", FoeScale{HP: 220, Dmg: 148}},
-		{"legacy third floor", 0, 3, "slime_king", "glade", FoeScale{HP: 160, Dmg: 124}},
-		{"legacy fourth floor", 0, 4, "flame_lord", "cavern", FoeScale{HP: 190, Dmg: 136}},
+		{"fourth floor wanyao", len(floorPools), 4, "fox_emperor", "bamboo", FoeScale{HP: 190, Dmg: 136}},
+		{"fifth floor jiuyou", len(floorPools), 5, "patriarch", "altar", FoeScale{HP: 220, Dmg: 148}},
+		{"sixth floor cycles to mist", len(floorPools), 6, "slime_king", "glade", FoeScale{HP: 250, Dmg: 160}},
+		{"legacy 3-pool fourth floor", 3, 4, "flame_lord", "cavern", FoeScale{HP: 190, Dmg: 136}},
+		{"legacy 0-pool third floor", 0, 3, "slime_king", "glade", FoeScale{HP: 160, Dmg: 124}},
+		{"legacy 0-pool fourth floor", 0, 4, "flame_lord", "cavern", FoeScale{HP: 190, Dmg: 136}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -184,8 +186,10 @@ func TestRunFloorEnemies(t *testing.T) {
 		{len(floorPools), 1, "mist"},
 		{len(floorPools), 2, "flame"},
 		{len(floorPools), 3, "nether"},
-		{len(floorPools), 4, "flame"},
-		{len(floorPools), 5, "mist"},
+		{len(floorPools), 4, "wanyao"},
+		{len(floorPools), 5, "jiuyou"},
+		{len(floorPools), 6, "mist"},
+		{3, 4, "flame"},
 		{0, 3, "mist"},
 	}
 	for _, tc := range poolCases {
@@ -302,4 +306,37 @@ func TestRunContentIsKnown(t *testing.T) {
 		}
 		assert.Equal(t, "boss", content.Foes[pool.Boss].AI)
 	}
+}
+
+func TestExhaustedShrineAndTreasureFallback(t *testing.T) {
+	run, err := NewRun(11, "warrior", nil)
+	require.NoError(t, err)
+	for _, b := range content.Blessings {
+		run.Blessings = append(run.Blessings, b.Id)
+	}
+	assert.Empty(t, run.missingBlessings())
+	// next() must not offer shrine when all blessings are owned.
+	for i := 0; i < 15; i++ {
+		run.Step = 1
+		run.next()
+		assert.NotContains(t, run.Choices, "shrine")
+	}
+	// Legacy choice "shrine" with 0 missing blessings heals 20% and advances instead of creating empty offer.
+	run.HP = 50
+	run.Step = 1
+	run.Choices = []string{"shrine"}
+	require.NoError(t, run.Enter(0, 0))
+	assert.Nil(t, run.Offer)
+	assert.Equal(t, 50+run.MaxHP()*20/100, run.HP)
+	assert.NotEmpty(t, run.Choices)
+
+	// Same fallback for exhausted treasure.
+	run.Weapons = append([]string(nil), content.WeaponPool...)
+	assert.Empty(t, run.missingWeapons())
+	run.HP = 50
+	run.Step = 1
+	run.Choices = []string{"treasure"}
+	require.NoError(t, run.Enter(0, 0))
+	assert.Nil(t, run.Offer)
+	assert.Equal(t, 50+run.MaxHP()*20/100, run.HP)
 }

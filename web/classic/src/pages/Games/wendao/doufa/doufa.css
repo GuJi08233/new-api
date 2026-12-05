@@ -632,3 +632,242 @@ button.df-choice:hover:not(:disabled) {
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* ---------- 画布外战况与首领 HUD ---------- */
+.df-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+}
+.df-boss-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
+  border-left: 3px solid var(--wd-red);
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+.df-boss-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-family: var(--wd-serif);
+  font-size: 14px;
+  font-weight: 700;
+}
+.df-boss-intent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.df-boss-hp {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-3);
+}
+.df-boss-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--wd-red-btn, var(--wd-red)),
+    var(--wd-acc-fire, var(--wd-red))
+  );
+  transition: width 0.12s linear;
+}
+.df-hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+}
+.df-cd-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.df-cd-pill > :not(.df-cd-fill) {
+  position: relative;
+  z-index: 1;
+}
+.df-cd-pill strong {
+  font-family: var(--wd-serif);
+  font-weight: 700;
+}
+.df-cd-pill.is-ready {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-jade, var(--wd-acc-green)) 50%,
+    transparent
+  );
+  color: var(--wd-ink);
+}
+.df-cd-pill.is-cooling {
+  opacity: 0.72;
+}
+.df-cd-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  background: var(--wd-red-soft);
+  pointer-events: none;
+  transition: width 0.1s linear;
+}
+.df-hud-blessings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.df-hud-blessing {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+}
+.df-hud-blessing:hover {
+  border-color: var(--wd-red);
+  color: var(--wd-red);
+}
+
+/* ---------- 九幽秘境战后构筑复盘卡 ---------- */
+.df-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-left: 4px solid var(--wd-red);
+  border-radius: 12px;
+  background: radial-gradient(
+      circle at 92% 12%,
+      var(--wd-red-soft),
+      transparent 44%
+    ),
+    var(--wd-paper);
+  color: var(--wd-ink);
+}
+.df-recap.is-won {
+  border-left-color: var(--wd-jade, var(--wd-tint));
+  background: radial-gradient(
+      circle at 92% 12%,
+      var(--wd-jade-soft, rgba(61, 122, 90, 0.12)),
+      transparent 44%
+    ),
+    var(--wd-paper);
+}
+.df-recap.is-lost {
+  border-left-color: var(--wd-red);
+}
+.df-recap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--wd-line-2, var(--semi-color-border));
+}
+.df-recap-head h3,
+.df-recap-head strong {
+  margin: 0;
+  font-family: var(--wd-serif);
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+.df-recap-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.df-recap-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 9px;
+  background: var(--wd-paper-2);
+  font-variant-numeric: tabular-nums;
+}
+.df-recap-metric span {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.df-recap-metric strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 17px;
+}
+.df-recap-build {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.df-recap-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent);
+  border-radius: 9px;
+  background: var(--wd-gold-soft, var(--wd-red-soft));
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.df-recap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .df-recap-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .df-hud-blessings {
+    margin-left: 0;
+  }
+}

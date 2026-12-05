@@ -33,8 +33,12 @@ func TestEveryLibraryGoodOpensInTheFightRules(t *testing.T) {
 				require.NoError(t, err, "%s %s", sect.Id, g.Id)
 			}
 		}
-		assert.Equal(t, 2, weapons, sect.Id)
-		assert.Equal(t, boolInt(sect.Style != ""), skills, sect.Id)
+		assert.Equal(t, 3, weapons, sect.Id)
+		wantSkills := 1
+		if sect.Id == "tianjian" || sect.Id == "taixu" {
+			wantSkills = 2
+		}
+		assert.Equal(t, wantSkills, skills, sect.Id)
 	}
 }
 

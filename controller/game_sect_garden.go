@@ -21,8 +21,8 @@ const (
 )
 
 func registerSectGardenRoutes(group *gin.RouterGroup) {
-	group.GET("/neighbors", getGardenNeighbors)
-	group.GET("/visit", getGardenVisit)
+	group.GET("/neighbors", middleware.GamePollRateLimit("sect-garden"), getGardenNeighbors)
+	group.GET("/visit", middleware.GamePollRateLimit("sect-garden"), getGardenVisit)
 	group.POST("/visit", middleware.GameActionRateLimit("sect-garden-visit"), visitGarden)
 }
 
@@ -170,7 +170,7 @@ func visitGarden(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("garden", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return

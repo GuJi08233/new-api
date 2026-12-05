@@ -250,3 +250,59 @@ func TestOutpostSaveUpgradeAndRoundTrip(t *testing.T) {
 	assert.Equal(t, loaded.Sect.Disciples[0].OutpostToken, again.Sect.Disciples[0].OutpostToken)
 	assert.Equal(t, loaded.OutpostView(0), again.OutpostView(0))
 }
+
+func TestOutpostUpgradeLv1ToLv3AndLegacyLevelZero(t *testing.T) {
+	save := newOutpostSave(t)
+	s := save.Sect
+	s.Buildings[BuildingHall] = 7
+	s.Res = Cost{Stone: 50000, Herb: 20000, Ore: 20000, Rep: 5000}
+	// Simulate legacy schema-12 outpost with Level == 0.
+	s.Outposts = []Outpost{{Region: 1, Created: 10}}
+	for len(s.Disciples) < 4 {
+		s.NextId++
+		s.Disciples = append(s.Disciples, &Disciple{Id: s.NextId, Realm: 1, Layer: 1, Job: JobCultivate})
+	}
+	v1 := save.OutpostView(100)
+	require.Equal(t, OutpostMaxLevel, v1.MaxLevel)
+	r1 := v1.Regions[0]
+	assert.Equal(t, 1, r1.Level)
+	assert.Equal(t, 2, r1.Slots)
+	assert.Equal(t, 100, r1.YieldPct)
+	assert.Equal(t, 5, r1.UpgradeHall)
+	require.NotNil(t, r1.UpgradeCost)
+	assert.Equal(t, OutpostUpgradeCost(1, 2), *r1.UpgradeCost)
+
+	// Hall < 5 blocks Lv2 upgrade.
+	s.Buildings[BuildingHall] = 4
+	_, err := save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Upgrade to Lv2: 3 slots, 135% yield.
+	s.Buildings[BuildingHall] = 5
+	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[0].Id}, 100)
+	rateLv1 := s.outpostRate(1, 100)
+	evs := outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1}, 100)
+	assert.Contains(t, evs, Ev{K: "outpost_upgrade", N: 1, V: 2})
+	assert.Contains(t, s.Log, Ev{K: "outpost_upgrade", N: 1, V: 2, At: 100})
+	rateLv2 := s.outpostRate(1, 100)
+	assert.InDelta(t, rateLv1.Stone*1.35, rateLv2.Stone, 1e-6)
+	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[1].Id}, 100)
+	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[2].Id}, 100)
+	_, err = save.OutpostApply(OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[3].Id}, 100)
+	assert.ErrorIs(t, err, ErrUnavailable, "Lv2 caps at 3 disciples")
+
+	// Upgrade to Lv3: requires Hall >= 7, unlocks 4th slot and 175% yield, max level rejects further upgrade.
+	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	s.Buildings[BuildingHall] = 7
+	evs = outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1}, 100)
+	assert.Contains(t, evs, Ev{K: "outpost_upgrade", N: 1, V: 3})
+	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[3].Id}, 100)
+	v3 := save.OutpostView(100).Regions[0]
+	assert.Equal(t, 3, v3.Level)
+	assert.Equal(t, 4, v3.Slots)
+	assert.Equal(t, 175, v3.YieldPct)
+	assert.Nil(t, v3.UpgradeCost)
+	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}

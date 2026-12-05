@@ -29,6 +29,8 @@ type GameCleanupResult struct {
 	Tasks    int `json:"tasks"`
 	// ArenaBattles 是删掉的论剑记录：积分已经记在论剑榜上，记录只用于页面上的最近战报。
 	ArenaBattles int `json:"arena_battles"`
+	// Listings 是删掉的已结清(成交或撤单)万宝阁旧挂单。
+	Listings int `json:"listings"`
 }
 
 // PruneGameRecords 删掉 before 之前的游戏记录：结束了的对局、游戏币明细里的游戏流水、每日计数、结束了的对战房间，以及开完奖
@@ -60,6 +62,10 @@ func PruneGameRecords(ctx context.Context, before time.Time) (GameCleanupResult,
 		return result, err
 	}
 	if result.ArenaBattles, err = deleteGameRowsBefore(ctx, &SectArenaBattle{}, cutoff, "1 = 1"); err != nil {
+		return result, err
+	}
+	if result.Listings, err = deleteGameRowsBefore(ctx, &WendaoListing{}, cutoff, "status IN ? AND closed_at > 0 AND closed_at < ?",
+		[]string{WendaoListingSold, WendaoListingCancelled}, cutoff); err != nil {
 		return result, err
 	}
 	// 开放中的一轮只会是最近开的(一位玩家的一轮十分钟就退回，两位玩家的一轮几分钟就开奖)，排除它只是以防万一。

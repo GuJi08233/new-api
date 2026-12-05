@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
@@ -91,6 +92,91 @@ type RefineBonus struct {
 	HP       int `json:"hp"`
 	Block    int `json:"block"`
 	Strength int `json:"strength"`
+}
+
+// RelicBonusView 是单件佩戴法宝在历练斗法里的完整加成明细(祭炼与固有被动)。
+type RelicBonusView struct {
+	Id         string     `json:"id"`
+	RefineKind string     `json:"refine_kind"`
+	Level      int        `json:"level"`
+	HP         int        `json:"hp,omitempty"`
+	Block      int        `json:"block,omitempty"`
+	Strength   int        `json:"strength,omitempty"`
+	Mods       doufa.Mods `json:"mods"`
+}
+
+// relicPassives 是每件佩戴法宝在历练(含问心阶、周天试炼)里生效的固有斗法特性(攻速、移速、穿透、回灵、身法、法术冷却与近战范围)，
+// 不改动属性总览里的生命/力量/护体，也带不进九幽秘境。
+var relicPassives = map[string]doufa.Mods{
+	dungeon.RelicWarriorHeart: {Reach: 8},
+	dungeon.RelicEmberStaff:   {Regen: 12},
+	dungeon.RelicQuiver:       {Speed: 6},
+	dungeon.RelicIronPlate:    {Dodge: 6},
+	dungeon.RelicWhetstone:    {Haste: 6},
+	dungeon.RelicLuckyCoin:    {Speed: 5, Dodge: 4},
+	dungeon.RelicHerbPouch:    {Regen: 10},
+	dungeon.RelicSpikedMail:   {Reach: 10},
+	dungeon.RelicJade:         {Regen: 12, Dodge: 4},
+	dungeon.RelicScroll:       {Focus: 8},
+	dungeon.RelicCrystal:      {Regen: 18},
+	dungeon.RelicHawkEye:      {Pierce: 1},
+	dungeon.RelicMetronome:    {Haste: 8},
+	dungeon.RelicFang:         {Speed: 8, Haste: 4},
+	dungeon.RelicFlame:        {Focus: 6, Reach: 8},
+	dungeon.RelicRune:         {Dodge: 10},
+	dungeon.RelicPhoenix:      {Speed: 10, Dodge: 8},
+	dungeon.RelicTome:         {Regen: 24, Focus: 8},
+	dungeon.RelicCrown:        {Haste: 8, Focus: 10},
+}
+
+// RelicMods 返回佩戴法宝 relic 提供的固有历练斗法加成。
+func RelicMods(relic string) doufa.Mods {
+	return relicPassives[relic]
+}
+
+func addMods(dst *doufa.Mods, src doufa.Mods) {
+	dst.Damage += src.Damage
+	dst.Speed += src.Speed
+	dst.Haste += src.Haste
+	dst.Pierce += src.Pierce
+	dst.Regen += src.Regen
+	dst.Vigor += src.Vigor
+	dst.Dodge += src.Dodge
+	dst.Focus += src.Focus
+	dst.Reach += src.Reach
+	dst.Ward += src.Ward
+}
+
+func clampMods(m *doufa.Mods) {
+	m.Damage = min(m.Damage, 300)
+	m.Speed = min(m.Speed, 300)
+	m.Haste = min(m.Haste, 80)
+	m.Pierce = min(m.Pierce, 5)
+	m.Regen = min(m.Regen, 300)
+	m.Vigor = min(m.Vigor, 500)
+	m.Dodge = min(m.Dodge, 80)
+	m.Focus = min(m.Focus, 80)
+	m.Reach = min(m.Reach, 300)
+	m.Ward = min(m.Ward, 5)
+}
+
+func (h *Hero) relicBonuses() []RelicBonusView {
+	out := make([]RelicBonusView, 0, len(h.Worn))
+	for _, relic := range h.Worn {
+		level := h.Refine[relic]
+		kind := RefineKind(relic)
+		item := RelicBonusView{Id: relic, RefineKind: kind, Level: level, Mods: RelicMods(relic)}
+		switch kind {
+		case RefineEdge:
+			item.Strength = level / refineEdgeStep
+		case RefineGuard:
+			item.Block = RefineBlock * level
+		default:
+			item.HP = RefineHP * level
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // refineBonus 按戴着的法宝算祭炼的加成，力量不超过 RefineStrengthMax。

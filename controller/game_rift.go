@@ -169,7 +169,8 @@ func startRiftRun(c *gin.Context) {
 		if err != nil {
 			return "", err
 		}
-		if save.Hero != nil && (save.Hero.Travel != nil || save.Hero.Meditation != nil) {
+		if (save.Hero != nil && (save.Hero.Travel != nil || save.Hero.Meditation != nil || save.Hero.Battle != nil)) ||
+			(save.Duels != nil && save.Duels.Active != nil) {
 			return "", wendao.ErrUnavailable
 		}
 		run, err = doufa.NewRun(seed, req.Class, save.Rift.Talents)

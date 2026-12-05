@@ -185,6 +185,26 @@ func (s *Sect) claimDaily(index int) ([]Ev, error) {
 	return append([]Ev{{K: "daily", S: t.Key, N: t.Need}}, s.gain(DailyTaskReward(s.Buildings[BuildingHall]))...), nil
 }
 
+// claimAllDaily 一次领完今天所有已完成、尚未领取的每日功课；没有可领时返回 ErrUnavailable。
+func (s *Sect) claimAllDaily() ([]Ev, error) {
+	var evs []Ev
+	for i := range s.Daily.Tasks {
+		t := &s.Daily.Tasks[i]
+		if t.Claimed || t.Have < t.Need {
+			continue
+		}
+		got, err := s.claimDaily(i)
+		if err != nil {
+			return nil, err
+		}
+		evs = append(evs, got...)
+	}
+	if len(evs) == 0 {
+		return nil, ErrUnavailable
+	}
+	return evs, nil
+}
+
 // openDailyChest 三件功课都领了之后开宝箱：一颗聚气丹、一份灵药，连续第 DailyStreakBonus 天(及其倍数)另有一颗洗髓丹。
 func (s *Sect) openDailyChest() ([]Ev, error) {
 	d := &s.Daily

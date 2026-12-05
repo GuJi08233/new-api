@@ -71,12 +71,8 @@ func getSectArena(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		// 自己的守擂战力按现在的实力刷新，别人在榜上看到的是最近一次算出的值。
+		// 自己的守擂战力按现在的实力展示，GET 保持只读不写库。
 		if power := wendao.ArenaPower(defenders); power != me.Power && len(defenders) > 0 {
-			if err := model.UpdateSectArenaPower(userId, power); err != nil {
-				common.ApiError(c, err)
-				return
-			}
 			me.Power = power
 		}
 		mine = gin.H{"row": me, "lineup": sectArenaLineup(me)}
@@ -108,13 +104,34 @@ func getSectArena(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	oppIds := make([]int, 0, len(opponents))
+	for i := range opponents {
+		oppIds = append(oppIds, opponents[i].UserId)
+	}
+	oppSaves, err := model.ListGameSaves(wendao.SaveKey, oppIds)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	saveByUser := make(map[int]string, len(oppSaves))
+	for _, sv := range oppSaves {
+		saveByUser[sv.UserId] = sv.Data
+	}
 	opponentViews := make([]gin.H, 0, len(opponents))
 	for i := range opponents {
-		defenders, err := loadSectArenaDefenders(&opponents[i])
+		lineup := sectArenaLineup(&opponents[i])
+		if len(lineup) == 0 {
+			continue
+		}
+		s, err := wendao.ParseSect(saveByUser[opponents[i].UserId])
 		if err != nil {
 			common.ApiError(c, err)
 			return
 		}
+		if s == nil {
+			continue
+		}
+		defenders := s.ArenaDefenders(lineup)
 		if len(defenders) == 0 {
 			continue
 		}

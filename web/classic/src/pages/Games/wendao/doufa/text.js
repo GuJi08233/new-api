@@ -27,32 +27,56 @@ export const getWeaponNames = (t) => ({
   talisman: t('符箓'),
   spear: t('长枪'),
   thunder: t('雷印'),
+  fan: t('清风扇'),
+  bell: t('镇魂钟'),
+  halberd: t('玄天戟'),
 });
 
 export const getWeaponText = (t) => ({
   sword: t('近战挥砍身前一片，不耗灵力，还能打掉扇面里飞来的弹'),
   flying_sword: t('远程，穿透一个敌人，每发耗 {{n}} 点灵力', {
-    n: content.weapons.flying_sword.cost,
+    n: content.weapons.flying_sword?.cost ?? 2,
   }),
   talisman: t('远程，一次三张散开，每次耗 {{n}} 点灵力', {
-    n: content.weapons.talisman.cost,
+    n: content.weapons.talisman?.cost ?? 3,
   }),
   spear: t('近战直刺，够得远但扇面窄，不耗灵力'),
   thunder: t('远程，打中炸开、波及周围的敌人，每发耗 {{n}} 点灵力', {
-    n: content.weapons.thunder.cost,
+    n: content.weapons.thunder?.cost ?? 6,
   }),
+  fan: t('远程，扇出五道灵风击退并穿透敌人，每次耗 {{n}} 点灵力', {
+    n: content.weapons.fan?.cost ?? 2,
+  }),
+  bell: t('近战震响周身一圈，重击并震退四方敌众、震散飞弹，不耗灵力'),
+  halberd: t('近战长柄重劈，横扫范围极远且力沉势猛，不耗灵力'),
 });
 
 export const getSkillNames = (t) => ({
   quake: t('震地'),
   nova: t('焚天'),
   blades: t('剑阵'),
+  frost_ring: t('玄冰环'),
+  thunder_seal: t('九霄雷印'),
+  lotus_ward: t('青莲护体'),
 });
 
 export const getSkillText = (t) => ({
   quake: t('身边一圈伤害并击退，顺手打掉近处的飞弹'),
   nova: t('向四周放出一圈火球'),
   blades: t('几把飞剑绕身旋转，碰到的敌人受伤，飞弹被打掉'),
+  frost_ring: t('寒气环扫周身并清掉飞弹，伤敌的同时令其迟缓'),
+  thunder_seal: t('引天雷劈落至多四名近敌，落雷处激荡波及周遭'),
+  lotus_ward: t('绽开青莲回气疗伤，添一层护心并震开近敌与飞弹'),
+});
+
+// 斗法场地名称，标识与 pkg/doufa/content.json 的 rooms 一致。
+export const getBiomeNames = (t) => ({
+  glade: t('青林空地'),
+  cavern: t('赤炎溶洞'),
+  ruins: t('古修遗迹'),
+  bamboo: t('翠竹幽林'),
+  altar: t('古道祭坛'),
+  frost: t('寒渊冰狱'),
 });
 
 // 秘境每一重的境域名，标识与 pkg/doufa 的 floorPools 一致。
@@ -60,6 +84,8 @@ export const getFloorPoolNames = (t) => ({
   mist: t('迷雾林'),
   flame: t('赤炎窟'),
   nether: t('幽冥渊'),
+  wanyao: t('万妖谷'),
+  jiuyou: t('九幽殿'),
 });
 
 // 秘境斗法里每一步能进的房间。
@@ -78,26 +104,44 @@ export const getTalentText = (t) => {
   return {
     vitality: {
       name: t('筑体'),
-      desc: t('每级生命上限 +{{n}}', { n: talents.vitality.mods.vigor }),
+      desc: t('每级生命上限 +{{n}}', { n: talents.vitality?.mods?.vigor ?? 8 }),
     },
     might: {
       name: t('锋芒'),
-      desc: t('每级伤害 +{{n}}%', { n: talents.might.mods.damage }),
+      desc: t('每级伤害 +{{n}}%', { n: talents.might?.mods?.damage ?? 4 }),
     },
     fleet: {
       name: t('轻身'),
-      desc: t('每级移速 +{{n}}%', { n: talents.fleet.mods.speed }),
+      desc: t('每级移速 +{{n}}%', { n: talents.fleet?.mods?.speed ?? 3 }),
     },
     spirit: {
       name: t('聚气'),
-      desc: t('每级灵力回复 +{{n}}%', { n: talents.spirit.mods.regen }),
+      desc: t('每级灵力回复 +{{n}}%', { n: talents.spirit?.mods?.regen ?? 15 }),
     },
     anchor: { name: t('定魂'), desc: t('每级多一次退路') },
     medic: {
       name: t('调息'),
-      desc: t('静修多回复 {{n}}% 生命上限', { n: talents.medic.rest }),
+      desc: t('静修多回复 {{n}}% 生命上限', { n: talents.medic?.rest ?? 10 }),
     },
     fortune: { name: t('福缘'), desc: t('开局获得一样随机祝福') },
+    tempo: {
+      name: t('疾行'),
+      desc: t('每级法宝与身法冷却各 -{{n}}%', {
+        n: talents.tempo?.mods?.haste ?? 5,
+      }),
+    },
+    focus_mind: {
+      name: t('灵悟'),
+      desc: t('每级法术冷却 -{{n}}%', {
+        n: talents.focus_mind?.mods?.focus ?? 6,
+      }),
+    },
+    iron_will: {
+      name: t('道心'),
+      desc: t('每间房额外获得 {{n}} 层护心', {
+        n: talents.iron_will?.mods?.ward ?? 1,
+      }),
+    },
   };
 };
 
@@ -112,7 +156,14 @@ export function activeTalentEffects(talents, owned, t) {
     if (mods.vigor) lines.push(t('生命 +{{n}}', { n: mods.vigor * level }));
     if (mods.damage) lines.push(t('伤害 +{{n}}%', { n: mods.damage * level }));
     if (mods.speed) lines.push(t('移速 +{{n}}%', { n: mods.speed * level }));
+    if (mods.haste)
+      lines.push(t('法宝冷却 -{{n}}%', { n: mods.haste * level }));
+    if (mods.dodge)
+      lines.push(t('身法冷却 -{{n}}%', { n: mods.dodge * level }));
+    if (mods.focus)
+      lines.push(t('法术冷却 -{{n}}%', { n: mods.focus * level }));
     if (mods.regen) lines.push(t('回灵 +{{n}}%', { n: mods.regen * level }));
+    if (mods.ward) lines.push(t('护心 ×{{n}}', { n: mods.ward * level }));
     if (talent.retreats)
       lines.push(t('退路 +{{n}}', { n: talent.retreats * level }));
     if (talent.rest) lines.push(t('静修 +{{n}}%', { n: talent.rest * level }));
@@ -154,39 +205,85 @@ export function restRoomDesc(session, fallback, t) {
 export const getBlessingText = (t) => {
   const mods = Object.fromEntries(content.blessings.map((b) => [b.id, b.mods]));
   return {
-    edge: { name: t('锋锐'), desc: t('伤害 +{{n}}%', { n: mods.edge.damage }) },
+    edge: {
+      name: t('锋锐'),
+      desc: t('伤害 +{{n}}%', { n: mods.edge?.damage ?? 20 }),
+    },
     swift: {
       name: t('迅捷'),
-      desc: t('移速 +{{n}}%', { n: mods.swift.speed }),
+      desc: t('移速 +{{n}}%', { n: mods.swift?.speed ?? 12 }),
     },
     haste: {
       name: t('连珠'),
-      desc: t('法宝冷却 -{{n}}%', { n: mods.haste.haste }),
+      desc: t('法宝冷却 -{{n}}%', { n: mods.haste?.haste ?? 18 }),
     },
     pierce: {
       name: t('穿云'),
-      desc: t('飞弹多穿透 {{n}} 个敌人', { n: mods.pierce.pierce }),
+      desc: t('飞弹多穿透 {{n}} 个敌人', { n: mods.pierce?.pierce ?? 1 }),
     },
     spring: {
       name: t('回元'),
-      desc: t('灵力回复 +{{n}}%', { n: mods.spring.regen }),
+      desc: t('灵力回复 +{{n}}%', { n: mods.spring?.regen ?? 60 }),
     },
     vigor: {
       name: t('铁骨'),
-      desc: t('生命上限 +{{n}}', { n: mods.vigor.vigor }),
+      desc: t('生命上限 +{{n}}', { n: mods.vigor?.vigor ?? 25 }),
     },
     dash: {
       name: t('疾风'),
-      desc: t('身法冷却 -{{n}}%', { n: mods.dash.dodge }),
+      desc: t('身法冷却 -{{n}}%', { n: mods.dash?.dodge ?? 35 }),
     },
     focus: {
       name: t('凝神'),
-      desc: t('法术冷却 -{{n}}%', { n: mods.focus.focus }),
+      desc: t('法术冷却 -{{n}}%', { n: mods.focus?.focus ?? 30 }),
     },
     reach: {
       name: t('长锋'),
-      desc: t('近战范围 +{{n}}%', { n: mods.reach.reach }),
+      desc: t('近战范围 +{{n}}%', { n: mods.reach?.reach ?? 25 }),
     },
     ward: { name: t('护心'), desc: t('每间房挡掉第一次伤害') },
+    fury: {
+      name: t('狂澜'),
+      desc: t('伤害 +{{dmg}}%，法宝冷却 -{{haste}}%', {
+        dmg: mods.fury?.damage ?? 15,
+        haste: mods.fury?.haste ?? 10,
+      }),
+    },
+    gale: {
+      name: t('御风'),
+      desc: t('移速 +{{speed}}%，身法冷却 -{{dodge}}%', {
+        speed: mods.gale?.speed ?? 10,
+        dodge: mods.gale?.dodge ?? 12,
+      }),
+    },
+    aegis: {
+      name: t('玄盾'),
+      desc: t('生命上限 +{{vigor}}，每间房多挡 {{ward}} 次伤害', {
+        vigor: mods.aegis?.vigor ?? 30,
+        ward: mods.aegis?.ward ?? 1,
+      }),
+    },
+    lotus: {
+      name: t('灵莲'),
+      desc: t('灵力回复 +{{regen}}%，法术冷却 -{{focus}}%', {
+        regen: mods.lotus?.regen ?? 40,
+        focus: mods.lotus?.focus ?? 12,
+      }),
+    },
+    lance: {
+      name: t('破军'),
+      desc: t('飞弹穿透 +{{pierce}}，近战范围 +{{reach}}%', {
+        pierce: mods.lance?.pierce ?? 1,
+        reach: mods.lance?.reach ?? 20,
+      }),
+    },
+    balance: {
+      name: t('太和'),
+      desc: t('伤害 +{{dmg}}%，生命上限 +{{vigor}}，移速 +{{speed}}%', {
+        dmg: mods.balance?.damage ?? 10,
+        vigor: mods.balance?.vigor ?? 20,
+        speed: mods.balance?.speed ?? 6,
+      }),
+    },
   };
 };

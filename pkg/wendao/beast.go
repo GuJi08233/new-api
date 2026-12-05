@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
@@ -153,6 +154,37 @@ func (b *Beast) Power() int {
 	}
 	p := (1 + 0.3*float64(b.Level)) * talentMult[b.Aptitude] * beastStages[b.Stage] * (1 + float64(b.Bond)/500)
 	return max(int(math.Round(p)), 1)
+}
+
+// BeastMods 返回某种灵兽按力道在历练斗法里提供的差异化被动加成(不带进九幽秘境)。
+func BeastMods(kind string, power int) doufa.Mods {
+	if power <= 0 {
+		return doufa.Mods{}
+	}
+	switch kind {
+	case BeastTiger:
+		return doufa.Mods{Damage: 2 + power/4, Haste: min(4+power/3, 25)}
+	case BeastDeer:
+		return doufa.Mods{Vigor: power, Regen: min(8+power/2, 40)}
+	case BeastTurtle:
+		return doufa.Mods{Vigor: power, Ward: min(1+power/25, 2)}
+	case BeastBird:
+		return doufa.Mods{Damage: 2 + power/4, Speed: min(4+power/3, 20)}
+	case BeastApe:
+		return doufa.Mods{Damage: 2 + power/5, Reach: min(6+power/2, 30), Vigor: power / 2}
+	case BeastFox:
+		return doufa.Mods{Damage: 2 + power/4, Focus: min(5+power/3, 25), Regen: min(6+power/3, 30)}
+	default:
+		return doufa.Mods{Damage: 2 + power/4}
+	}
+}
+
+// Mods 返回这只灵兽出战时的被动加成；未孵化的蛋返回零值。
+func (b *Beast) Mods() doufa.Mods {
+	if b.Hatch != 0 {
+		return doufa.Mods{}
+	}
+	return BeastMods(b.Kind, min(b.Power(), dungeon.BattleMaxBeastPower))
 }
 
 func (h *Hero) beast(id int) *Beast {

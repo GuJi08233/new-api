@@ -25,6 +25,7 @@ import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
 import {
+  getBiomeNames,
   getSkillNames,
   getSkillText,
   getWeaponNames,
@@ -44,9 +45,14 @@ const formatTime = (ticks) => {
 const newSeed = () =>
   (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
 
-const ALL_SKILLS = ['quake', 'nova', 'blades'];
+const ALL_SKILLS = [
+  ...Object.values(content.classes).map((spec) => spec.skill.kind),
+  ...Object.keys(content.skills || {}),
+];
 
-// 试剑台：斗法(即时战斗)的练手处。选流派并可自由搭配全部法宝与法术，打一间分四波刷怪、最后一波是首领的房间；只在浏览器里打，不发奖励。
+const ALL_ROOMS = Object.keys(content.rooms);
+
+// 试剑台：斗法(即时战斗)的练手处。选流派并可自由搭配全部法宝、法术与场地，打一间分四波刷怪、最后一波是首领的房间；只在浏览器里打，不发奖励。
 export default function DoufaPractice({ hero }) {
   const { t } = useTranslation();
   const initialClass =
@@ -58,6 +64,7 @@ export default function DoufaPractice({ hero }) {
   const [skill, setSkill] = useState(
     () => content.classes[initialClass].skill.kind,
   );
+  const [room, setRoom] = useState(() => content.trial.room);
   const [phase, setPhase] = useState('pick');
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
@@ -66,6 +73,7 @@ export default function DoufaPractice({ hero }) {
   const weaponText = getWeaponText(t);
   const skillNames = getSkillNames(t);
   const skillText = getSkillText(t);
+  const biomeNames = getBiomeNames(t);
 
   const pickClass = (next) => {
     setCls(next);
@@ -97,7 +105,7 @@ export default function DoufaPractice({ hero }) {
         <Fight
           key={seed}
           seed={seed}
-          setup={trialSetup(cls, weapons, skill)}
+          setup={trialSetup(cls, weapons, skill, room)}
           onEnd={(next) => {
             setResult(next);
             setPhase('result');
@@ -139,7 +147,8 @@ export default function DoufaPractice({ hero }) {
   const defaultSpec = content.classes[cls];
   const isCustom =
     skill !== defaultSpec.skill.kind ||
-    weapons.join() !== defaultSpec.weapons.join();
+    weapons.join() !== defaultSpec.weapons.join() ||
+    room !== content.trial.room;
 
   return (
     <div className='df-panel'>
@@ -165,7 +174,7 @@ export default function DoufaPractice({ hero }) {
                 onClick={() => toggleWeapon(id)}
               >
                 <strong>
-                  {weaponNames[id]}
+                  {weaponNames[id] || id}
                   {slot >= 0 && <small>{slot + 1}</small>}
                 </strong>
                 <span>{weaponText[id]}</span>
@@ -183,8 +192,22 @@ export default function DoufaPractice({ hero }) {
               className={`dl-pick ${skill === id ? 'is-on' : ''}`}
               onClick={() => setSkill(id)}
             >
-              <strong>{skillNames[id]}</strong>
+              <strong>{skillNames[id] || id}</strong>
               <span>{skillText[id]}</span>
+            </button>
+          ))}
+        </div>
+        <div className='dl-heading'>{t('试剑场地')}</div>
+        <div className='dl-picks'>
+          {ALL_ROOMS.map((id) => (
+            <button
+              key={id}
+              type='button'
+              aria-pressed={room === id}
+              className={`dl-pick ${room === id ? 'is-on' : ''}`}
+              onClick={() => setRoom(id)}
+            >
+              <strong>{biomeNames[id] || id}</strong>
             </button>
           ))}
         </div>
@@ -202,7 +225,13 @@ export default function DoufaPractice({ hero }) {
             {t('开始试剑')}
           </Button>
           {isCustom && (
-            <Button type='tertiary' onClick={() => pickClass(cls)}>
+            <Button
+              type='tertiary'
+              onClick={() => {
+                pickClass(cls);
+                setRoom(content.trial.room);
+              }}
+            >
               {t('还原流派默认')}
             </Button>
           )}

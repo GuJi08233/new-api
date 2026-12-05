@@ -32,6 +32,8 @@ export function readPalette(el) {
     ink: v('--wd-ink', '#2b2824'),
     red: v('--wd-red', '#b23a2a'),
     green: v('--wd-acc-green', '#6f8f5a'),
+    jade: v('--wd-jade', '#3f7a5a'),
+    gold: v('--wd-gold', '#b8882a'),
     fire: v('--wd-acc-fire', '#c2542f'),
     ice: v('--wd-acc-ice', '#6c97b3'),
     violet: v('--wd-acc-violet', '#6c5a8e'),
@@ -46,7 +48,9 @@ export function readPalette(el) {
       ranger: v('--wd-robe-green', '#5f7d63'),
     },
     serif: v('--wd-serif', 'serif'),
-    dark: document.body.getAttribute('theme-mode') === 'dark',
+    dark:
+      document.documentElement.classList.contains('dark') ||
+      document.body.getAttribute('theme-mode') === 'dark',
   };
 }
 
@@ -154,7 +158,7 @@ export function createRenderer(canvas, options) {
     g.scale(scale, scale);
     g.fillStyle = pal.paper;
     g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
-    // 赤炎窟的地面淡淡一层赭红，幽冥遗迹淡淡一层玄紫。
+    // 按地貌铺一层淡彩底色与意境装饰：赤炎赭红、幽冥玄紫、翠竹青翠、古坛淡金、寒渊霜蓝。
     if (f.room === 'cavern') {
       g.globalAlpha = 0.07;
       g.fillStyle = pal.fire;
@@ -164,6 +168,63 @@ export function createRenderer(canvas, options) {
       g.globalAlpha = 0.06;
       g.fillStyle = pal.violet;
       g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
+      g.globalAlpha = 1;
+    } else if (f.room === 'bamboo') {
+      g.globalAlpha = 0.07;
+      g.fillStyle = pal.jade;
+      g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
+      g.globalAlpha = 1;
+    } else if (f.room === 'altar') {
+      g.globalAlpha = 0.06;
+      g.fillStyle = pal.gold;
+      g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
+      // 祭坛中央蚀刻古朴八卦符环与八方星线。
+      const mx = (f.w * TILE_PX) / 2;
+      const my = (f.h * TILE_PX) / 2;
+      g.strokeStyle = pal.gold;
+      g.globalAlpha = 0.2;
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(mx, my, TILE_PX * 3.1, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([7, 6]);
+      g.beginPath();
+      g.arc(mx, my, TILE_PX * 2.1, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4;
+        g.beginPath();
+        g.moveTo(
+          mx + Math.cos(ang) * TILE_PX * 1.4,
+          my + Math.sin(ang) * TILE_PX * 1.4,
+        );
+        g.lineTo(
+          mx + Math.cos(ang) * TILE_PX * 3.4,
+          my + Math.sin(ang) * TILE_PX * 3.4,
+        );
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else if (f.room === 'frost') {
+      g.globalAlpha = 0.09;
+      g.fillStyle = pal.ice;
+      g.fillRect(0, 0, f.w * TILE_PX, f.h * TILE_PX);
+      // 四角寒雾淡晕与冰裂纹。
+      const rw = f.w * TILE_PX;
+      const rh = f.h * TILE_PX;
+      g.globalAlpha = 0.14;
+      g.fillStyle = pal.ice;
+      for (const [fx, fy] of [
+        [TILE_PX * 2.5, TILE_PX * 2.5],
+        [rw - TILE_PX * 2.5, TILE_PX * 2.5],
+        [TILE_PX * 2.5, rh - TILE_PX * 2.5],
+        [rw - TILE_PX * 2.5, rh - TILE_PX * 2.5],
+      ]) {
+        g.beginPath();
+        g.arc(fx, fy, TILE_PX * 2.4, 0, Math.PI * 2);
+        g.fill();
+      }
       g.globalAlpha = 1;
     }
     g.strokeStyle = pal.ink;
@@ -175,7 +236,32 @@ export function createRenderer(canvas, options) {
         const cy = y * TILE_PX;
         if (!f.solid[i]) {
           const n = tileNoise(x, y);
-          if (n < 0.28) {
+          if (f.room === 'bamboo' && n < 0.24) {
+            // 零星飘落竹叶。
+            g.save();
+            g.translate(cx + 8 + n * 48, cy + 8 + ((n * 73) % 1) * 16);
+            g.rotate(n * 18);
+            g.globalAlpha = 0.2;
+            g.fillStyle = pal.jade;
+            g.beginPath();
+            g.ellipse(0, 0, 5.5, 1.8, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          } else if (f.room === 'frost' && n < 0.22) {
+            // 冰面霜晶脉络。
+            g.globalAlpha = 0.22;
+            g.strokeStyle = pal.ice;
+            g.lineWidth = 1;
+            const ox = cx + 6 + n * 40;
+            const oy = cy + 8 + ((n * 61) % 1) * 16;
+            g.beginPath();
+            g.moveTo(ox - 5, oy);
+            g.lineTo(ox + 5, oy);
+            g.moveTo(ox, oy - 4);
+            g.lineTo(ox + 3, oy + 4);
+            g.stroke();
+            g.strokeStyle = pal.ink;
+          } else if (n < 0.28) {
             g.globalAlpha = 0.07 + n * 0.12;
             g.lineWidth = 1.2;
             g.beginPath();
@@ -188,6 +274,91 @@ export function createRenderer(canvas, options) {
           continue;
         }
         if (f.rocks[i]) {
+          if (f.room === 'bamboo') {
+            // 翠竹丛：三竿青竹配竹节与竹叶。
+            g.globalAlpha = 0.22;
+            g.fillStyle = pal.jade;
+            g.beginPath();
+            g.ellipse(cx + 16, cy + 22, 13, 7, 0, 0, Math.PI * 2);
+            g.fill();
+            g.globalAlpha = 0.9;
+            g.strokeStyle = pal.jade;
+            g.lineWidth = 2.6;
+            for (const [bx, h] of [
+              [cx + 10, 22],
+              [cx + 16, 26],
+              [cx + 22, 20],
+            ]) {
+              g.beginPath();
+              g.moveTo(bx, cy + 25);
+              g.lineTo(bx, cy + 25 - h);
+              g.stroke();
+              g.lineWidth = 1.2;
+              g.strokeStyle = pal.ink;
+              g.beginPath();
+              g.moveTo(bx - 2.5, cy + 16);
+              g.lineTo(bx + 2.5, cy + 16);
+              g.stroke();
+              g.strokeStyle = pal.jade;
+              g.lineWidth = 2.6;
+            }
+            g.fillStyle = pal.jade;
+            g.globalAlpha = 0.72;
+            g.beginPath();
+            g.ellipse(cx + 20, cy + 7, 6, 2.2, -0.4, 0, Math.PI * 2);
+            g.ellipse(cx + 11, cy + 9, 5.5, 2, 0.5, 0, Math.PI * 2);
+            g.fill();
+            g.strokeStyle = pal.ink;
+            continue;
+          }
+          if (f.room === 'frost') {
+            // 寒冰棱柱：棱角分明的冰晶簇。
+            g.globalAlpha = 0.52;
+            g.fillStyle = pal.ice;
+            g.beginPath();
+            g.moveTo(cx + 16, cy + 3);
+            g.lineTo(cx + 27, cy + 13);
+            g.lineTo(cx + 23, cy + 27);
+            g.lineTo(cx + 9, cy + 27);
+            g.lineTo(cx + 5, cy + 13);
+            g.closePath();
+            g.fill();
+            g.globalAlpha = 0.85;
+            g.strokeStyle = pal.ink;
+            g.lineWidth = 1.4;
+            g.stroke();
+            g.globalAlpha = 0.55;
+            g.strokeStyle = pal.paper;
+            g.beginPath();
+            g.moveTo(cx + 16, cy + 6);
+            g.lineTo(cx + 13, cy + 22);
+            g.moveTo(cx + 16, cy + 6);
+            g.lineTo(cx + 21, cy + 18);
+            g.stroke();
+            g.strokeStyle = pal.ink;
+            continue;
+          }
+          if (f.room === 'altar') {
+            // 古道石碑：刻着淡金符文的石柱。
+            g.globalAlpha = 0.55;
+            g.fillStyle = pal.stone;
+            g.fillRect(cx + 6, cy + 4, 20, 24);
+            g.globalAlpha = 0.9;
+            g.strokeStyle = pal.ink;
+            g.lineWidth = 1.6;
+            g.strokeRect(cx + 6, cy + 4, 20, 24);
+            g.globalAlpha = 0.7;
+            g.strokeStyle = pal.gold;
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(cx + 16, cy + 9);
+            g.lineTo(cx + 16, cy + 23);
+            g.moveTo(cx + 11, cy + 14);
+            g.lineTo(cx + 21, cy + 14);
+            g.stroke();
+            g.strokeStyle = pal.ink;
+            continue;
+          }
           g.globalAlpha = 0.45;
           g.fillStyle = pal.stone;
           g.beginPath();
@@ -315,6 +486,53 @@ export function createRenderer(canvas, options) {
             size: 10,
             color: pal.robe[f.p.cls],
           });
+          break;
+        case 'frost':
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 24,
+            max: 24,
+            size: 14,
+            spread: Math.max(70, e.n || 120),
+            color: pal.ice,
+          });
+          burst(x, y, 10, pal.ice, 2.5, 22);
+          break;
+        case 'strike':
+          bits.push({
+            bolt: true,
+            x,
+            y,
+            life: 16,
+            max: 16,
+            color: pal.violet,
+          });
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 18,
+            max: 18,
+            size: 8,
+            spread: 48,
+            color: pal.gold,
+          });
+          burst(x, y, 8, pal.gold, 2.2, 16);
+          break;
+        case 'lotus':
+          bits.push({
+            lotus: true,
+            x,
+            y,
+            life: 28,
+            max: 28,
+            size: 14,
+            color: pal.jade,
+          });
+          burst(x, y, 8, pal.jade, 1.8, 20);
+          if (e.n > 0) float(x, y - 22, `+${e.n}`, pal.jade);
           break;
         case 'phase':
           if (!reduced) shake = 14;
@@ -508,6 +726,16 @@ export function createRenderer(canvas, options) {
       ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (e.slow > 0) {
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = pal.ice;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
     if (e.hp < e.maxHp && spec.ai !== 'boss') {
       ctx.save();
@@ -568,6 +796,22 @@ export function createRenderer(canvas, options) {
       ctx.beginPath();
       ctx.moveTo(-2, 0);
       ctx.lineTo(3, 0);
+      ctx.stroke();
+    } else if (s.kind === 'fan') {
+      // 清风扇灵风弧波：一弯翠青月牙风刃带淡尾波。
+      ctx.translate(x, y);
+      ctx.rotate(rad(s.a));
+      ctx.strokeStyle = pal.jade;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(-2, 0, r + 3, -0.85, 0.85);
+      ctx.stroke();
+      ctx.lineWidth = 1.3;
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.arc(-7, 0, r + 1.5, -0.7, 0.7);
       ctx.stroke();
     } else {
       ctx.translate(x, y);
@@ -637,7 +881,7 @@ export function createRenderer(canvas, options) {
       const reach = weapon.range || 50;
       const arc = rad(weapon.arc || 8);
       ctx.save();
-      ctx.globalAlpha = (p.swing / 10) * 0.6;
+      ctx.globalAlpha = (p.swing / 10) * 0.65;
       ctx.strokeStyle = pal.ink;
       ctx.lineCap = 'round';
       if (weaponId === 'spear') {
@@ -650,6 +894,40 @@ export function createRenderer(canvas, options) {
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.arc(x, y, thrust * 0.9, face - arc, face + arc);
+        ctx.stroke();
+      } else if (weaponId === 'bell') {
+        // 镇魂钟：周身震荡金色波环。
+        const progress = 1 - p.swing / 10;
+        const ringR = r + (reach - r) * (0.45 + progress * 0.55);
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = (p.swing / 10) * 0.35;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, ringR * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (weaponId === 'halberd') {
+        // 玄天戟：长柄重劈与大弧月牙斩。
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(face) * r, y + Math.sin(face) * r);
+        ctx.lineTo(
+          x + Math.cos(face) * (reach * 0.92),
+          y + Math.sin(face) * (reach * 0.92),
+        );
+        ctx.stroke();
+        ctx.strokeStyle = pal.red;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(x, y, reach * 0.86, face - arc, face + arc);
+        ctx.stroke();
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, reach * 0.94, face - arc * 0.85, face + arc * 0.85);
         ctx.stroke();
       } else {
         ctx.lineWidth = 7;
@@ -691,35 +969,80 @@ export function createRenderer(canvas, options) {
       }
       ctx.restore();
     }
-    // 手里的法宝：剑是一道墨线，长枪更长，符箓是一张黄纸。
+    // 手里的法宝：剑是一道墨线，长枪/画戟更长，镇魂钟是淡金钟影，清风扇是一弯翠扇。
     ctx.strokeStyle = pal.ink;
     ctx.lineCap = 'round';
     if (weapon.kind === 'melee' && p.swing === 0) {
-      const len = weaponId === 'spear' ? 21 : 15;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(face) * (r - 2), y + Math.sin(face) * (r - 2));
-      ctx.lineTo(
-        x + Math.cos(face) * (r + len),
-        y + Math.sin(face) * (r + len),
-      );
-      ctx.stroke();
+      if (weaponId === 'bell') {
+        ctx.fillStyle = pal.gold;
+        ctx.beginPath();
+        ctx.arc(
+          x + Math.cos(face) * (r + 7),
+          y + Math.sin(face) * (r + 7),
+          4.2,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else {
+        const len =
+          weaponId === 'halberd' ? 24 : weaponId === 'spear' ? 21 : 15;
+        ctx.lineWidth = weaponId === 'halberd' ? 2.8 : 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(face) * (r - 2), y + Math.sin(face) * (r - 2));
+        ctx.lineTo(
+          x + Math.cos(face) * (r + len),
+          y + Math.sin(face) * (r + len),
+        );
+        ctx.stroke();
+        if (weaponId === 'halberd') {
+          ctx.strokeStyle = pal.red;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(
+            x + Math.cos(face) * (r + len - 4),
+            y + Math.sin(face) * (r + len - 4),
+            5,
+            face - 1.1,
+            face + 1.1,
+          );
+          ctx.stroke();
+          ctx.strokeStyle = pal.ink;
+        }
+      }
     } else if (weapon.kind === 'shot') {
-      ctx.fillStyle =
-        weaponId === 'talisman'
-          ? pal.skin
-          : weaponId === 'thunder'
-            ? pal.violet
-            : pal.ink;
-      ctx.beginPath();
-      ctx.arc(
-        x + Math.cos(face) * (r + 5),
-        y + Math.sin(face) * (r + 5),
-        3,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+      if (weaponId === 'fan') {
+        ctx.fillStyle = pal.jade;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(face) * r, y + Math.sin(face) * r);
+        ctx.arc(
+          x + Math.cos(face) * r,
+          y + Math.sin(face) * r,
+          8,
+          face - 0.65,
+          face + 0.65,
+        );
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle =
+          weaponId === 'talisman'
+            ? pal.skin
+            : weaponId === 'thunder'
+              ? pal.violet
+              : pal.ink;
+        ctx.beginPath();
+        ctx.arc(
+          x + Math.cos(face) * (r + 5),
+          y + Math.sin(face) * (r + 5),
+          3,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
     }
     ctx.fillStyle = robe;
     ctx.lineWidth = 1.8;
@@ -817,8 +1140,47 @@ export function createRenderer(canvas, options) {
         ctx.strokeStyle = b.color;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.size + (1 - k) * 70, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, b.size + (1 - k) * (b.spread || 70), 0, Math.PI * 2);
         ctx.stroke();
+      } else if (b.bolt) {
+        // 九霄雷印落雷：自天而降的紫金锯齿雷弧。
+        ctx.globalAlpha = k * 0.92;
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.x + 6, b.y - 96);
+        ctx.lineTo(b.x - 9, b.y - 62);
+        ctx.lineTo(b.x + 8, b.y - 34);
+        ctx.lineTo(b.x - 4, b.y - 12);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.strokeStyle = pal.paper;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else if (b.lotus) {
+        // 青莲护体：八瓣青莲法阵向周身绽开。
+        const radLen = b.size + (1 - k) * 76;
+        ctx.globalAlpha = k * 0.65;
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, radLen, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let pIdx = 0; pIdx < 8; pIdx++) {
+          const ang = (pIdx * Math.PI) / 4 + (1 - k) * 0.6;
+          ctx.beginPath();
+          ctx.ellipse(
+            b.x + Math.cos(ang) * radLen * 0.55,
+            b.y + Math.sin(ang) * radLen * 0.55,
+            radLen * 0.28,
+            radLen * 0.12,
+            ang,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+        }
       } else {
         b.x += b.vx;
         b.y += b.vy;

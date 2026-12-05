@@ -124,17 +124,20 @@ const unpack = (input) => [
   (input >> 14) & 15,
 ];
 
-// skillOf 是这一局用的法术：setup.skill 是法术的种类(quake、nova、blades)，没有时用流派自己的；种类不认识时返回 null。
+// skillOf 是这一局用的法术：setup.skill 是法术的种类(流派默认或藏经阁额外法术)，没有时用流派自己的；种类不认识时返回 null。
 export function skillOf(setup) {
   if (!setup.skill) return content.classes[setup.cls].skill;
   for (const spec of Object.values(content.classes)) {
     if (spec.skill.kind === setup.skill) return spec.skill;
   }
+  if (content.skills && content.skills[setup.skill]) {
+    return content.skills[setup.skill];
+  }
   return null;
 }
 
-// trialSetup 是试剑台的那一间房；可选传入自定义法宝与法术用于自由练习，不传时沿用流派默认。
-export function trialSetup(cls, weapons, skill) {
+// trialSetup 是试剑台的那一间房；可选传入自定义法宝、法术与场地用于自由练习，不传时沿用默认。
+export function trialSetup(cls, weapons, skill, room) {
   const spec = content.classes[cls];
   const setup = {
     cls,
@@ -144,7 +147,7 @@ export function trialSetup(cls, weapons, skill) {
         : spec
           ? spec.weapons.slice()
           : [],
-    room: content.trial.room,
+    room: room && content.rooms[room] ? room : content.trial.room,
     waves: content.trial.waves,
     hp: 0,
     mp: 0,
@@ -378,6 +381,7 @@ function spawn(f, kind, x, y) {
     kx: 0,
     ky: 0,
     flash: 0,
+    slow: 0,
     phase: 0,
     pat: 0,
   };
@@ -561,7 +565,7 @@ function fire(f) {
   for (let i = 0; i < w.count; i++) {
     const a =
       (p.face + div((2 * i - (w.count - 1)) * w.spread, 2)) & (DIRS - 1);
-    shoot(
+    const shot = shoot(
       f,
       p.x,
       p.y,
@@ -574,7 +578,9 @@ function fire(f) {
       w.pierce + f.mods.pierce,
       false,
       kind,
-    ).splash = px(w.splash || 0);
+    );
+    shot.splash = px(w.splash || 0);
+    shot.knock = w.knock || 0;
   }
   ev(f, 'shoot', p.x, p.y, p.face);
 }
@@ -597,6 +603,7 @@ function shoot(f, x, y, r, a, speed, radius, dmg, life, pierce, hostile, kind) {
     hit: [],
     kind,
     splash: 0,
+    knock: 0,
   };
   f.shots.push(shot);
   f.nextId++;
@@ -639,6 +646,65 @@ function cast(f, s) {
     }
   } else if (s.kind === 'blades') {
     p.blades = s.ticks;
+  } else if (s.kind === 'frost_ring') {
+    const reach = px(s.radius);
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
+        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock);
+        if (e.hp > 0 && s.ticks > e.slow) e.slow = s.ticks;
+      }
+    }
+    f.shots = f.shots.filter(
+      (sh) => !(sh.hostile && near(sh.x, sh.y, p.x, p.y, reach)),
+    );
+    ev(f, 'frost', p.x, p.y, s.radius);
+  } else if (s.kind === 'thunder_seal') {
+    const reach = px(s.radius);
+    const splash = px(s.splash || 0);
+    const targets = [];
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
+        targets.push(e);
+      }
+    }
+    targets.sort((a, b) => {
+      const da = dist2(a.x, a.y, p.x, p.y);
+      const db = dist2(b.x, b.y, p.x, p.y);
+      return da !== db ? da - db : a.id - b.id;
+    });
+    const limit = Math.min(targets.length, s.count);
+    for (let i = 0; i < limit; i++) {
+      const e = targets[i];
+      if (e.hp <= 0) continue;
+      hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), 0);
+      ev(f, 'strike', e.x, e.y, dmg);
+      if (splash > 0) {
+        for (const o of f.foes) {
+          if (o !== e && o.hp > 0 && near(e.x, e.y, o.x, o.y, splash + o.r)) {
+            hitFoe(f, o, div(dmg, 2), angleOf(o.x - e.x, o.y - e.y), 0);
+          }
+        }
+      }
+    }
+  } else if (s.kind === 'lotus_ward') {
+    const healed = Math.min(p.maxHp, p.hp + div(p.maxHp * s.heal, 100)) - p.hp;
+    p.hp += healed;
+    p.ward = Math.min(p.ward + s.ward, 5);
+    const reach = px(s.radius);
+    for (const e of f.foes) {
+      if (e.hp <= 0 || !near(e.x, e.y, p.x, p.y, reach + e.r)) continue;
+      const spec = content.foes[e.kind];
+      if (s.knock > 0 && spec.ai !== 'boss' && spec.ai !== 'turret') {
+        const a = angleOf(e.x - p.x, e.y - p.y);
+        e.kx = div(pxs(s.knock) * cosOf(a), TRIG);
+        e.ky = div(pxs(s.knock) * sinOf(a), TRIG);
+      }
+    }
+    f.shots = f.shots.filter(
+      (sh) => !(sh.hostile && near(sh.x, sh.y, p.x, p.y, reach)),
+    );
+    p.hurt = Math.max(p.hurt, 20);
+    ev(f, 'lotus', p.x, p.y, healed);
   }
 }
 
@@ -737,7 +803,7 @@ function stepShots(f) {
       ) {
         continue;
       }
-      hitFoe(f, e, s.dmg, s.a, 0);
+      hitFoe(f, e, s.dmg, s.a, s.knock);
       if (s.splash > 0) {
         for (const o of f.foes) {
           if (o !== e && o.hp > 0 && near(s.x, s.y, o.x, o.y, s.splash + o.r)) {
@@ -812,6 +878,7 @@ function stepFoe(f, e) {
   if (e.touch > 0) e.touch--;
   if (e.bladeHit > 0) e.bladeHit--;
   if (e.flash > 0) e.flash--;
+  if (e.slow > 0) e.slow--;
   if (e.kx !== 0 || e.ky !== 0) {
     [e.x, e.y] = move(f, e.x, e.y, e.r, e.kx, e.ky);
     e.kx = div(e.kx * 7, 10);
@@ -869,6 +936,7 @@ function chaser(f, e, spec) {
 }
 
 function walk(f, e, a, sp) {
+  if (e.slow > 0) sp = div(sp, 2);
   const [x, y, hit] = move(
     f,
     e.x,

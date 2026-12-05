@@ -19,7 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useState } from 'react';
 import { Button, Checkbox, Tooltip } from '@douyinfe/semi-ui';
-import { ChevronDown, Heart, Shield, Sparkles, Swords } from 'lucide-react';
+import {
+  ChevronDown,
+  Compass,
+  Heart,
+  Shield,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getClassText } from '../../dungeon/text';
 import {
@@ -35,7 +42,17 @@ import { getHeroTitle, getKeyText } from './text';
 
 // 主角：流派、境界与修为条(两次同步之间按闭关速度往前推)、斗法基础属性(含药力)，点开看各自的来源；第九层
 // 圆满时可以突破。通关以后名字旁多一方称号印，随问心阶登到的级数变。
-const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
+const HeroCard = ({
+  hero,
+  pills,
+  elapsed,
+  now,
+  busy,
+  breakCeremony,
+  onBreak,
+  onQi,
+  onJumpNode,
+}) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const classes = getClassText(t);
@@ -66,8 +83,13 @@ const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
             rank: sectText.path.ranks[hero.path?.rank || 0],
           })
         : t('{{class}}散修', { class: className });
+  const breakReady = Boolean(hero.bottleneck && key && hasKey);
+  const breakKeyNode = hero.break_key_node;
   return (
-    <section className='jn-hero'>
+    <section
+      className={`jn-hero ${breakReady ? 'is-break-ready' : ''} ${breakCeremony ? 'jn-break-ceremony' : ''}`}
+    >
+      <div className='jn-hero-aura' aria-hidden='true' />
       <div className='jn-hero-head'>
         <span className='jn-hero-face'>
           <Portrait who={`hero_${hero.class}`} />
@@ -86,15 +108,21 @@ const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
           aria-label={t('属性来源')}
           onClick={() => setSheetOpen(!sheetOpen)}
         >
-          <span className='jn-hero-stat' title={t('最大生命')}>
+          <span className='jn-hero-stat na-tabular-nums' title={t('最大生命')}>
             <Heart size={14} />
             {hero.fight_max_hp}
           </span>
-          <span className='jn-hero-stat' title={t('斗法伤害加成')}>
+          <span
+            className='jn-hero-stat na-tabular-nums'
+            title={t('斗法伤害加成')}
+          >
             <Swords size={14} />+{mods.damage || 0}%
           </span>
           {mods.ward > 0 && (
-            <span className='jn-hero-stat' title={t('开局护心')}>
+            <span
+              className='jn-hero-stat na-tabular-nums'
+              title={t('开局护心')}
+            >
               <Shield size={14} />
               {mods.ward}
             </span>
@@ -108,6 +136,8 @@ const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
           rate={hero.rate}
           hp={hero.fight_max_hp}
           mods={mods}
+          beastMods={hero.beast_mods}
+          relicBonuses={hero.relic_bonuses}
         />
       )}
       <div className='jn-exp'>
@@ -169,15 +199,29 @@ const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
           {!key ? (
             <span>{t('已修至化神圆满，沧澜界再没有更高的境界')}</span>
           ) : !hasKey ? (
-            <span>
-              {t('第九层圆满。突破需要{{key}}：{{desc}}', {
-                key: keys[key]?.name,
-                desc: keys[key]?.desc,
-              })}
-            </span>
-          ) : (
             <>
               <span>
+                {t('第九层圆满。突破需要{{key}}：{{desc}}', {
+                  key: keys[key]?.name,
+                  desc: keys[key]?.desc,
+                })}
+              </span>
+              {breakKeyNode && onJumpNode && (
+                <div className='jn-break-actions'>
+                  <button
+                    type='button'
+                    className='jn-break-jump'
+                    onClick={() => onJumpNode(breakKeyNode)}
+                  >
+                    <Compass size={13} aria-hidden />
+                    <span>{t('去获取机缘')}</span>
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className='jn-break-actions'>
+              <span className='na-tabular-nums'>
                 {t('成功率 {{pct}}%', {
                   pct: hero.break_chance[usePill ? 1 : 0],
                 })}
@@ -192,12 +236,13 @@ const HeroCard = ({ hero, pills, elapsed, now, busy, onBreak, onQi }) => {
               <Button
                 theme='solid'
                 size='small'
+                icon={<Sparkles size={13} />}
                 disabled={busy}
                 onClick={() => onBreak(usePill && pillCount > 0)}
               >
                 {t('突破{{realm}}', { realm: sectText.realms[hero.realm + 1] })}
               </Button>
-            </>
+            </div>
           )}
         </div>
       )}

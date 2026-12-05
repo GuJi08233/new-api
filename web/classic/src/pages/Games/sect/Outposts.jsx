@@ -19,14 +19,18 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Compass, Map, Users } from 'lucide-react';
+import { ArrowUpCircle, Compass, Map, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CostChips, realmLabel, useSectText } from './parts';
+import { CostChips, canAfford, realmLabel, useSectText } from './parts';
 import { REGION_IDS } from '../wendao/duel/text';
 
 const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
   const region = outpost.region;
   const regionText = text.regions[REGION_IDS[region]];
+  const slots = outpost.slots || 2;
+  const level = outpost.built ? outpost.level || 1 : 0;
+  const maxLevel = outpost.max_level || 3;
+  const yieldPct = outpost.yield_pct || 100;
   const members = (outpost.members || [])
     .map((id) => sect.disciples.find((d) => d.id === id))
     .filter(Boolean);
@@ -45,9 +49,14 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
     !outpost.built &&
     hall >= outpost.hall_need &&
     outpost.cost &&
-    Object.entries(outpost.cost).every(
-      ([key, value]) => (sect.res?.[key] || 0) >= value,
-    );
+    canAfford(outpost.cost, sect.res);
+  const hasUpgrade =
+    outpost.built && level < maxLevel && Boolean(outpost.upgrade_cost);
+  const hallBlocked =
+    hasUpgrade && outpost.upgrade_hall && hall < outpost.upgrade_hall;
+  const canUpgrade =
+    hasUpgrade && !hallBlocked && canAfford(outpost.upgrade_cost, sect.res);
+
   return (
     <section
       id={`sc-outpost-${region}`}
@@ -64,7 +73,12 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
               : t('先在历练中通过这个地域的任意节点')}
           </p>
         </div>
-        {outpost.built && <span className='sc-chip is-stone'>{t('已建')}</span>}
+        {outpost.built && (
+          <span className='sc-outpost-lv'>
+            {t('{{level}}/{{max}} 级', { level, max: maxLevel })} ·{' '}
+            {t('产出 {{pct}}%', { pct: yieldPct })}
+          </span>
+        )}
       </header>
       {!outpost.built ? (
         <div className='sc-outpost-build'>
@@ -73,7 +87,7 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
               '主殿 {{hall}} 级后可建一座下院，最多驻守 {{slots}} 名筑基弟子。',
               {
                 hall: outpost.hall_need || 3,
-                slots: outpost.slots || 2,
+                slots,
               },
             )}
           </p>
@@ -91,7 +105,7 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
         <>
           <div className='sc-outpost-rate'>
             <span>{t('下院每小时产出')}</span>
-            <span>
+            <span className='na-tabular-nums'>
               {t('灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
                 stone: Number(outpost.rate?.stone || 0).toLocaleString(
                   undefined,
@@ -107,12 +121,53 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
               })}
             </span>
           </div>
+
+          <div className='sc-outpost-upgrade'>
+            {hasUpgrade ? (
+              <>
+                <div className='sc-outpost-upgrade-diff'>
+                  <ArrowUpCircle size={14} />
+                  <span>
+                    {t(
+                      '扩建至 {{next}} 级：驻守 {{curSlots}} → {{nextSlots}} 名 · 产出 {{curYield}}% → {{nextYield}}%',
+                      {
+                        next: level + 1,
+                        curSlots: slots,
+                        nextSlots: outpost.next_slots || slots + 1,
+                        curYield: yieldPct,
+                        nextYield: outpost.next_yield_pct || yieldPct,
+                      },
+                    )}
+                  </span>
+                </div>
+                <CostChips cost={outpost.upgrade_cost} have={sect.res} />
+                <Button
+                  size='small'
+                  theme='solid'
+                  disabled={busy || !canUpgrade}
+                  onClick={() => act('upgrade', { region })}
+                >
+                  {t('升至 {{level}} 级', { level: level + 1 })}
+                </Button>
+                {hallBlocked && (
+                  <span className='sc-hint'>
+                    {t('先把主殿升到 {{level}} 级', {
+                      level: outpost.upgrade_hall,
+                    })}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className='sc-muted'>{t('下院已满级')}</span>
+            )}
+          </div>
+
           <div className='sc-outpost-members'>
             <h4>
               <Users size={15} />{' '}
               {t('驻守 {{n}} / {{slots}}', {
                 n: members.length,
-                slots: outpost.slots || 2,
+                slots,
               })}
             </h4>
             {members.map((d) => (
@@ -140,7 +195,7 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
               <p className='sc-muted'>{t('暂无驻守弟子，不产生下院资源。')}</p>
             )}
           </div>
-          {members.length < (outpost.slots || 2) && (
+          {members.length < slots && (
             <div className='sc-outpost-station'>
               <h4>
                 <Users size={15} /> {t('可驻守弟子')}
@@ -206,7 +261,7 @@ export default function Outposts({ outposts, sect, now, busy, act, focus }) {
       </div>
       <div className='sc-outpost-total'>
         <strong>{t('下院合计')}</strong>
-        <span>
+        <span className='na-tabular-nums'>
           {t('灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
             stone: Number(outposts.total?.stone || 0).toLocaleString(
               undefined,
@@ -229,7 +284,8 @@ export default function Outposts({ outposts, sect, now, busy, act, focus }) {
             ...region,
             hall_need: outposts.hall_need,
             min_realm: outposts.min_realm,
-            slots: outposts.slots,
+            slots: region.slots || outposts.slots,
+            max_level: region.max_level || outposts.max_level || 3,
             busy: outposts.busy,
           }}
           sect={sect}

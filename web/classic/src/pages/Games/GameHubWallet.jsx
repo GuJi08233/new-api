@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Banner,
   Button,
@@ -30,6 +30,8 @@ import {
 } from '@douyinfe/semi-ui';
 import {
   ArrowRightLeft,
+  ChevronDown,
+  ChevronUp,
   Coins,
   ExternalLink,
   Send,
@@ -111,41 +113,52 @@ const GameHubWallet = ({
   children,
 }) => {
   const { t } = useTranslation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <>
       <Spin spinning={loading}>
-        <div className='games-wallet'>
-          <div className='games-card games-balance'>
+        <div className='games-wallet-bar'>
+          <div className='games-wallet-bar-main'>
             <div className='games-card-head'>
               <span className='games-card-icon tone-amber'>
                 <Coins size={18} />
               </span>
-              <span className='games-card-title'>{t('游戏币余额')}</span>
-            </div>
-            <div className='games-balance-value'>
-              {formatCoins(balance)}
-              <span className='games-balance-symbol'>{symbol}</span>
+              <div>
+                <span className='games-card-title'>{t('游戏币余额')}</span>
+                <div className='games-balance-value na-tabular-nums'>
+                  {formatCoins(balance)}
+                  <span className='games-balance-symbol'>{symbol}</span>
+                </div>
+              </div>
             </div>
             <div className='games-balance-stats'>
               <div>
                 <span>{t('累计获得')}</span>
-                <strong>{formatCoins(account?.total_earned)}</strong>
+                <strong className='na-tabular-nums'>
+                  {formatCoins(account?.total_earned)}
+                </strong>
               </div>
               {showConverted && (
                 <div>
                   <span>{t('已兑换')}</span>
-                  <strong>{formatCoins(account?.total_converted)}</strong>
+                  <strong className='na-tabular-nums'>
+                    {formatCoins(account?.total_converted)}
+                  </strong>
                 </div>
               )}
               <div>
                 <span>{t('已提现')}</span>
-                <strong>{formatCoins(account?.total_withdrawn)}</strong>
+                <strong className='na-tabular-nums'>
+                  {formatCoins(account?.total_withdrawn)}
+                </strong>
               </div>
               {showWagerNet && (
                 <div>
                   <span>{t('游戏输赢')}</span>
-                  <strong>{signed(wagerNet)}</strong>
+                  <strong className='na-tabular-nums'>
+                    {signed(wagerNet)}
+                  </strong>
                 </div>
               )}
             </div>
@@ -196,9 +209,55 @@ const GameHubWallet = ({
                 />
               )}
           </div>
-
           {!closed && (
-            <>
+            <div className='games-wallet-bar-actions'>
+              {deposit?.enabled && (
+                <Button
+                  size='small'
+                  icon={<Wallet size={14} />}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  {t('转入游戏币')}
+                </Button>
+              )}
+              {convertEnabled && (
+                <Button
+                  size='small'
+                  icon={<ArrowRightLeft size={14} />}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  {t('兑换为额度')}
+                </Button>
+              )}
+              <Button
+                size='small'
+                icon={<Send size={14} />}
+                onClick={() => setDrawerOpen(true)}
+              >
+                {t('提现到链上')}
+              </Button>
+              <Button
+                size='small'
+                theme={drawerOpen ? 'light' : 'solid'}
+                icon={
+                  drawerOpen ? (
+                    <ChevronUp size={14} />
+                  ) : (
+                    <ChevronDown size={14} />
+                  )
+                }
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen((open) => !open)}
+              >
+                {drawerOpen ? t('收起钱包') : t('资金操作')}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {!closed && drawerOpen && (
+          <div className='games-wallet-drawer'>
+            <div className='games-wallet'>
               {deposit?.enabled && (
                 <div className='games-card'>
                   <div className='games-card-head'>
@@ -334,7 +393,7 @@ const GameHubWallet = ({
                   </div>
                   <div className='games-preview'>
                     {t('可获得额度')}
-                    <strong>
+                    <strong className='na-tabular-nums'>
                       {renderQuota(
                         Math.round((convertAmount || 0) * quotaPerCoin),
                       )}
@@ -493,9 +552,9 @@ const GameHubWallet = ({
                   </div>
                 )}
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </Spin>
 
       {children}

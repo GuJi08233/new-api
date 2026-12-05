@@ -18,8 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@douyinfe/semi-ui';
-import { Maximize2, Minimize2, Pause, Shield } from 'lucide-react';
+import { Button, Tooltip } from '@douyinfe/semi-ui';
+import {
+  Crown,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Shield,
+  Sparkles,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { playSound } from '../../common/sound';
 import { getEnemyNames } from '../../dungeon/text';
@@ -33,12 +40,13 @@ import {
   angleOf,
   content,
   createFight,
+  div,
   skillOf,
   step,
   summary,
 } from './engine';
 import { createRenderer } from './render';
-import { getSkillNames, getWeaponNames } from './text';
+import { getBlessingText, getSkillNames, getWeaponNames } from './text';
 
 const STEP_MS = 1000 / FPS;
 const SOUNDS = {
@@ -50,6 +58,9 @@ const SOUNDS = {
   hurt: 'drop',
   dodge: 'flap',
   cast: 'sparkle',
+  frost: 'sparkle',
+  strike: 'bomb',
+  lotus: 'coin',
   phase: 'bomb',
 };
 const STICK_RADIUS = 44;
@@ -59,9 +70,25 @@ const reducedMotion = () =>
 const coarsePointer = () =>
   window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false;
 
+const bossIntentLabel = (boss, t) => {
+  if (!boss) return '';
+  if (boss.state === 1) return t('弹幕齐发');
+  if (boss.state === 2) return t('灵环散射');
+  if (boss.state === 3) return t('蓄力冲锋');
+  if (boss.state === 4) return t('疾冲突袭');
+  return boss.phase > 0 ? t('狂暴') : t('蓄势待发');
+};
+
 // Fight 打一间房：画布、逐帧取样操作、固定 60 帧走规则、画画面。打完把要点和逐帧输入交给 onEnd(交给服务端核对)。
 // 切到后台自动暂停；Esc 暂停；手机上左边摇杆、右边四个键。暂停层上的退出键叫 exitLabel(秘境里是「撤退」)。
-export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
+export default function Fight({
+  setup,
+  seed,
+  onEnd,
+  onExit,
+  exitLabel,
+  blessings: activeBlessings,
+}) {
   const { t } = useTranslation();
   const stageRef = useRef(null);
   const arenaRef = useRef(null);
@@ -72,10 +99,13 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
   const [paused, setPaused] = useState(false);
   const [hud, setHud] = useState({
     skill: 0,
+    skillPct: 100,
     dodge: 0,
+    dodgePct: 100,
     slot: 0,
     mp: setup.mp || content.classes[setup.cls]?.mp || 0,
     ward: setup.mods?.ward || 0,
+    boss: null,
   });
   const [knob, setKnob] = useState(null);
   const [full, setFull] = useState(false);
@@ -95,7 +125,16 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
     const canvas = canvasRef.current;
     const arena = arenaRef.current;
     const fight = createFight(seed, setup);
+    if (!fight) return undefined;
     const names = getEnemyNames(t);
+    const skillCoolMax = Math.max(
+      1,
+      div(fight.p.skill.cooldown * (100 - fight.mods.focus), 100),
+    );
+    const dodgeCoolMax = Math.max(
+      1,
+      div(content.player.dodge.cooldown * (100 - fight.mods.dodge), 100),
+    );
     const renderer = createRenderer(canvas, {
       reduced: reducedMotion(),
       labels: {
@@ -122,7 +161,16 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
     let frames = 0;
     let done = false;
     let endTimer = null;
-    let shown = { skill: -1, dodge: -1, slot: -1, mp: -1, ward: -1 };
+    let shown = {
+      skill: -1,
+      skillPct: -1,
+      dodge: -1,
+      dodgePct: -1,
+      slot: -1,
+      mp: -1,
+      ward: -1,
+      bossKey: '',
+    };
 
     const size = () => {
       const box = arena.getBoundingClientRect();
@@ -139,6 +187,10 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
     themeObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ['theme-mode'],
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme-preset', 'class'],
     });
     const onVisibility = () => {
       if (document.hidden && !done) setPause(true);
@@ -169,24 +221,65 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
       renderer.draw(fight, events);
       if (frames === 0 || ++frames % 6 === 0) {
         if (frames === 0) frames = 1;
+        const activeBoss = fight.foes.find(
+          (e) => content.foes[e.kind]?.ai === 'boss',
+        );
+        const boss = activeBoss
+          ? {
+              kind: activeBoss.kind,
+              hp: Math.max(activeBoss.hp, 0),
+              maxHp: activeBoss.maxHp,
+              phase: activeBoss.phase,
+              state: activeBoss.state,
+            }
+          : null;
+        const bossKey = boss
+          ? `${boss.kind}:${boss.hp}:${boss.phase}:${boss.state}`
+          : '';
+        const skillPct =
+          fight.p.skillCool > 0
+            ? Math.max(
+                0,
+                Math.min(
+                  100,
+                  Math.round((1 - fight.p.skillCool / skillCoolMax) * 100),
+                ),
+              )
+            : 100;
+        const dodgePct =
+          fight.p.dodgeCool > 0
+            ? Math.max(
+                0,
+                Math.min(
+                  100,
+                  Math.round((1 - fight.p.dodgeCool / dodgeCoolMax) * 100),
+                ),
+              )
+            : 100;
         const next = {
           skill: Math.ceil(fight.p.skillCool / FPS),
+          skillPct,
           dodge:
             fight.p.dodgeCool > 0
               ? Math.ceil((fight.p.dodgeCool * 10) / FPS) / 10
               : 0,
+          dodgePct,
           slot: fight.p.slot,
           mp: Math.floor(fight.p.mp / 100),
           ward: fight.p.ward,
+          boss,
         };
         if (
           next.skill !== shown.skill ||
+          next.skillPct !== shown.skillPct ||
           next.dodge !== shown.dodge ||
+          next.dodgePct !== shown.dodgePct ||
           next.slot !== shown.slot ||
           next.mp !== shown.mp ||
-          next.ward !== shown.ward
+          next.ward !== shown.ward ||
+          bossKey !== shown.bossKey
         ) {
-          shown = next;
+          shown = { ...next, bossKey };
           setHud(next);
         }
       }
@@ -277,121 +370,41 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
 
   const weapons = getWeaponNames(t);
   const skills = getSkillNames(t);
+  const enemyNames = getEnemyNames(t);
+  const blessingText = getBlessingText(t);
   const skill = skillOf(setup);
   const other = setup.weapons.length > 1 ? setup.weapons[1 - hud.slot] : null;
-  const skillCooling = hud.skill > 0 || hud.mp < skill.cost;
+  const skillCooling = !skill || hud.skill > 0 || hud.mp < skill.cost;
+  const bossPct = hud.boss
+    ? Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))
+    : 0;
 
   return (
-    <div
-      ref={stageRef}
-      className={`df-stage ${full ? 'is-full' : ''} ${touch ? 'is-touch' : ''}`}
-    >
-      <div ref={arenaRef} className='df-arena'>
-        <canvas ref={canvasRef} className='df-canvas' aria-label={t('斗法')} />
-        <div className='df-tools'>
-          <button
-            type='button'
-            className='df-tool'
-            onClick={() => setPause(true)}
-            aria-label={t('暂停')}
-          >
-            <Pause size={16} />
-          </button>
-          {document.fullscreenEnabled && (
-            <button
-              type='button'
-              className='df-tool'
-              onClick={toggleFull}
-              aria-label={full ? t('退出全屏') : t('全屏')}
-            >
-              {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            </button>
-          )}
-        </div>
-        {touch && hud.ward > 0 && (
-          <div className='df-touch-ward'>
-            <Shield size={12} />
-            {t('护心 ×{{n}}', { n: hud.ward })}
-          </div>
-        )}
-        {touch && (
-          <>
-            <div
-              className='df-stick-zone'
-              onPointerDown={stickDown}
-              onPointerMove={stickMove}
-              onPointerUp={stickUp}
-              onPointerCancel={stickUp}
-              onLostPointerCapture={stickUp}
-            >
-              {knob && (
-                <div className='df-stick' style={{ left: knob.x, top: knob.y }}>
-                  <div
-                    className='df-knob'
-                    style={{
-                      transform: `translate(${knob.dx}px, ${knob.dy}px)`,
-                    }}
-                  />
-                </div>
-              )}
+    <>
+      <div className='df-hud' aria-label={t('战斗态势')}>
+        {hud.boss && (
+          <div className='df-boss-bar'>
+            <div className='df-boss-head'>
+              <span>
+                <Crown size={14} />{' '}
+                <strong>{enemyNames[hud.boss.kind] || hud.boss.kind}</strong>
+              </span>
+              <span className='df-boss-intent'>
+                {bossIntentLabel(hud.boss, t)}
+              </span>
+              <span className='na-tabular-nums'>
+                {hud.boss.hp} / {hud.boss.maxHp}
+              </span>
             </div>
-            <div className='df-pad'>
-              <button
-                type='button'
-                className='df-btn df-btn-attack'
-                {...button(BTN_ATTACK)}
-              >
-                {t('攻击')}
-              </button>
-              <button
-                type='button'
-                className={`df-btn df-btn-skill ${skillCooling ? 'is-cooling' : ''}`}
-                {...button(BTN_SKILL)}
-              >
-                {hud.skill > 0 ? hud.skill : skills[skill.kind]}
-              </button>
-              <button
-                type='button'
-                className={`df-btn df-btn-dodge ${hud.dodge > 0 ? 'is-cooling' : ''}`}
-                {...button(BTN_DODGE)}
-              >
-                {hud.dodge > 0 ? `${hud.dodge}s` : t('身法')}
-              </button>
-              {other && (
-                <button
-                  type='button'
-                  className='df-btn df-btn-swap'
-                  {...button(BTN_SWAP)}
-                >
-                  {weapons[other]}
-                </button>
-              )}
-            </div>
-          </>
-        )}
-        {paused && (
-          <div className='df-overlay'>
-            <div className='df-overlay-card'>
-              <div className='df-overlay-title'>{t('已暂停')}</div>
-              <p className='df-overlay-help'>
-                {touch
-                  ? t('左半屏拖动移动 · 右下攻击(自动瞄准)、法术、身法与换法宝')
-                  : t(
-                      'WASD/方向键移动 · 鼠标/J攻击 · 右键/K法术 · 空格/Shift身法 · Q换法宝 · Esc暂停',
-                    )}
-              </p>
-              <div className='df-overlay-actions'>
-                <Button theme='solid' onClick={() => setPause(false)}>
-                  {t('继续')}
-                </Button>
-                <Button onClick={onExit}>{exitLabel || t('退出')}</Button>
-              </div>
+            <div className='df-boss-hp'>
+              <div
+                className='df-boss-hp-fill'
+                style={{ width: `${bossPct}%` }}
+              />
             </div>
           </div>
         )}
-      </div>
-      {!touch && (
-        <div className='df-dock' aria-label={t('斗法操作栏')}>
+        <div className='df-hud-row'>
           {setup.weapons.map((id, idx) => {
             const spec = content.weapons[id];
             const active = idx === hud.slot;
@@ -399,44 +412,193 @@ export default function Fight({ setup, seed, onEnd, onExit, exitLabel }) {
             return (
               <span
                 key={`${id}-${idx}`}
-                className={`df-dock-item ${active ? 'is-active' : ''} ${lowMp ? 'is-dim' : ''}`}
+                className={`df-cd-pill ${active && !lowMp ? 'is-ready' : lowMp ? 'is-cooling' : ''}`}
               >
-                {!active && <kbd className='df-kbd'>Q</kbd>}
-                <strong>{weapons[id]}</strong>
+                {!touch && !active && <kbd className='df-kbd'>Q</kbd>}
+                <strong>{weapons[id] || id}</strong>
                 {spec?.cost > 0 && (
                   <small>{t('{{n}} 灵', { n: spec.cost })}</small>
                 )}
               </span>
             );
           })}
+          {skill && (
+            <span
+              className={`df-cd-pill ${skillCooling ? 'is-cooling' : 'is-ready'}`}
+            >
+              <span
+                className='df-cd-fill'
+                style={{ width: `${hud.skillPct}%` }}
+                aria-hidden='true'
+              />
+              {!touch && <kbd className='df-kbd'>{t('右键/K')}</kbd>}
+              <strong>{skills[skill.kind] || skill.kind}</strong>
+              <small>
+                {hud.skill > 0
+                  ? t('{{n}}秒', { n: hud.skill })
+                  : hud.mp < skill.cost
+                    ? t('缺灵')
+                    : t('{{n}} 灵', { n: skill.cost })}
+              </small>
+            </span>
+          )}
           <span
-            className={`df-dock-item ${skillCooling ? 'is-dim' : 'is-ready'}`}
+            className={`df-cd-pill ${hud.dodge > 0 ? 'is-cooling' : 'is-ready'}`}
           >
-            <kbd className='df-kbd'>{t('右键/K')}</kbd>
-            <strong>{skills[skill.kind]}</strong>
-            <small>
-              {hud.skill > 0
-                ? t('{{n}}秒', { n: hud.skill })
-                : hud.mp < skill.cost
-                  ? t('缺灵')
-                  : t('{{n}} 灵', { n: skill.cost })}
-            </small>
-          </span>
-          <span
-            className={`df-dock-item ${hud.dodge > 0 ? 'is-dim' : 'is-ready'}`}
-          >
-            <kbd className='df-kbd'>{t('空格')}</kbd>
+            <span
+              className='df-cd-fill'
+              style={{ width: `${hud.dodgePct}%` }}
+              aria-hidden='true'
+            />
+            {!touch && <kbd className='df-kbd'>{t('空格')}</kbd>}
             <strong>{t('身法')}</strong>
             {hud.dodge > 0 && <small>{hud.dodge}s</small>}
           </span>
           {hud.ward > 0 && (
-            <span className='df-dock-item is-ward'>
+            <span className='df-cd-pill is-ready'>
               <Shield size={13} />
               <strong>{t('护心 ×{{n}}', { n: hud.ward })}</strong>
             </span>
           )}
+          {activeBlessings?.length > 0 && (
+            <div className='df-hud-blessings'>
+              <Sparkles size={12} />
+              {activeBlessings.map((b) => (
+                <Tooltip
+                  key={b}
+                  content={blessingText[b]?.desc || b}
+                  position='top'
+                >
+                  <span className='df-hud-blessing'>
+                    {blessingText[b]?.name || b}
+                  </span>
+                </Tooltip>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+
+      <div
+        ref={stageRef}
+        className={`df-stage ${full ? 'is-full' : ''} ${touch ? 'is-touch' : ''}`}
+      >
+        <div ref={arenaRef} className='df-arena'>
+          <canvas
+            ref={canvasRef}
+            className='df-canvas'
+            aria-label={t('斗法')}
+          />
+          <div className='df-tools'>
+            <button
+              type='button'
+              className='df-tool'
+              onClick={() => setPause(true)}
+              aria-label={t('暂停')}
+            >
+              <Pause size={16} />
+            </button>
+            {document.fullscreenEnabled && (
+              <button
+                type='button'
+                className='df-tool'
+                onClick={toggleFull}
+                aria-label={full ? t('退出全屏') : t('全屏')}
+              >
+                {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
+            )}
+          </div>
+          {touch && hud.ward > 0 && (
+            <div className='df-touch-ward'>
+              <Shield size={12} />
+              {t('护心 ×{{n}}', { n: hud.ward })}
+            </div>
+          )}
+          {touch && (
+            <>
+              <div
+                className='df-stick-zone'
+                onPointerDown={stickDown}
+                onPointerMove={stickMove}
+                onPointerUp={stickUp}
+                onPointerCancel={stickUp}
+                onLostPointerCapture={stickUp}
+              >
+                {knob && (
+                  <div
+                    className='df-stick'
+                    style={{ left: knob.x, top: knob.y }}
+                  >
+                    <div
+                      className='df-knob'
+                      style={{
+                        transform: `translate(${knob.dx}px, ${knob.dy}px)`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className='df-pad'>
+                <button
+                  type='button'
+                  className='df-btn df-btn-attack'
+                  {...button(BTN_ATTACK)}
+                >
+                  {t('攻击')}
+                </button>
+                <button
+                  type='button'
+                  className={`df-btn df-btn-skill ${skillCooling ? 'is-cooling' : ''}`}
+                  {...button(BTN_SKILL)}
+                >
+                  {hud.skill > 0
+                    ? hud.skill
+                    : skills[skill?.kind] || skill?.kind}
+                </button>
+                <button
+                  type='button'
+                  className={`df-btn df-btn-dodge ${hud.dodge > 0 ? 'is-cooling' : ''}`}
+                  {...button(BTN_DODGE)}
+                >
+                  {hud.dodge > 0 ? `${hud.dodge}s` : t('身法')}
+                </button>
+                {other && (
+                  <button
+                    type='button'
+                    className='df-btn df-btn-swap'
+                    {...button(BTN_SWAP)}
+                  >
+                    {weapons[other] || other}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {paused && (
+            <div className='df-overlay'>
+              <div className='df-overlay-card'>
+                <div className='df-overlay-title'>{t('已暂停')}</div>
+                <p className='df-overlay-help'>
+                  {touch
+                    ? t(
+                        '左半屏拖动移动 · 右下攻击(自动瞄准)、法术、身法与换法宝',
+                      )
+                    : t(
+                        'WASD/方向键移动 · 鼠标/J攻击 · 右键/K法术 · 空格/Shift身法 · Q换法宝 · Esc暂停',
+                      )}
+                </p>
+                <div className='df-overlay-actions'>
+                  <Button theme='solid' onClick={() => setPause(false)}>
+                    {t('继续')}
+                  </Button>
+                  <Button onClick={onExit}>{exitLabel || t('退出')}</Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

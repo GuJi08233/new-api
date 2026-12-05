@@ -17,7 +17,7 @@ import (
 // 不进对局表。接下契约就用掉一次挑战，读取状态拿不到已经发出的种子，所以刷新换不来第二次机会。
 
 func registerDuelRoutes(group *gin.RouterGroup) {
-	group.GET("/state", getDuelState)
+	group.GET("/state", middleware.GamePollRateLimit("wendao-duel"), getDuelState)
 	group.POST("/start", middleware.GameActionRateLimit("duel-start"), startDuel)
 	group.POST("/clear", middleware.GameActionRateLimit("duel-clear"), clearDuel)
 	group.POST("/giveup", middleware.GameActionRateLimit("duel-giveup"), giveUpDuel)
@@ -77,7 +77,7 @@ func startDuel(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("duel_start", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -89,7 +89,7 @@ func startDuel(c *gin.Context) {
 	}
 	now := common.GetTimestamp()
 	var duel *wendao.Duel
-	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
+	_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -109,6 +109,10 @@ func startDuel(c *gin.Context) {
 			return err
 		})
 	})
+	if errors.Is(err, model.ErrGameRoundOpen) {
+		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
+		return
+	}
 	replayed := errors.Is(err, wendao.ErrReplayed)
 	if err != nil && !replayed {
 		respondSectError(c, err)
@@ -151,7 +155,7 @@ func clearDuel(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("duel_clear", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -264,7 +268,7 @@ func giveUpDuel(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendao.RequestSum(req)
+	sum, err := wendaoRequestSum("duel_giveup", req)
 	if err != nil {
 		common.ApiError(c, err)
 		return

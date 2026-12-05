@@ -71,7 +71,7 @@ func TestWendaoTravelPaysOnceAfterAnOfflineTrip(t *testing.T) {
 	assert.Equal(t, 7.0, player.balance(), "travel never pays game coins")
 	retried := player.ok(http.MethodPost, travelBase+"/action", finish)
 	assert.Equal(t, true, retried["replayed"])
-	assert.NotContains(t, retried, "loot")
+	assert.Equal(t, finished["loot"], retried["loot"])
 	assert.Equal(t, finished["res"], retried["res"])
 
 	second := player.ok(http.MethodPost, travelBase+"/action", map[string]any{"action": "start", "region": 0})

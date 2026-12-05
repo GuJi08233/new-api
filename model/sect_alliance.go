@@ -303,6 +303,12 @@ func CreateSectAlliance(userId int, name string, week string, boss SectAllianceB
 		return nil
 	})
 	if err != nil {
+		if !errors.Is(err, ErrSectAllianceName) && !errors.Is(err, ErrSectAllianceJoined) {
+			var taken int64
+			if DB.Model(&SectAlliance{}).Where("name = ?", name).Count(&taken).Error == nil && taken > 0 {
+				return nil, ErrSectAllianceName
+			}
+		}
 		return nil, err
 	}
 	return alliance, nil

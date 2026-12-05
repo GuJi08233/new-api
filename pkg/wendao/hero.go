@@ -467,6 +467,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.stoke(a.Index, now)
 	case "collect":
 		more, err = h.collect(s, a.Index, now)
+	case "collect_all":
+		more, err = h.collectAll(s, now)
 	case "elixir":
 		more, err = h.takeElixir(s, a.Item, a.Grade, now)
 	case "lure":
@@ -789,9 +791,11 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 			setup.Mods.Damage++
 		}
 	}
-	setup.Mods.Damage = min(setup.Mods.Damage, 300)
-	setup.Mods.Vigor = min(setup.Mods.Vigor, 500)
-	setup.Mods.Ward = min(setup.Mods.Ward, 5)
+	// 佩戴法宝的固有被动在历练、问心阶与周天试炼里生效，带不进九幽秘境。
+	for _, relic := range h.Worn {
+		addMods(&setup.Mods, RelicMods(relic))
+	}
+	clampMods(&setup.Mods)
 	return setup
 }
 
@@ -840,12 +844,7 @@ func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []s
 		}
 		if beast := h.battleBeast(); beast != nil {
 			battle.Beast = h.BeastOut
-			switch beast.Move {
-			case dungeon.BeastGuard, dungeon.BeastHeal:
-				setup.Mods.Vigor += beast.Power
-			default:
-				setup.Mods.Damage += 2 + beast.Power/4
-			}
+			addMods(&setup.Mods, BeastMods(beast.Kind, beast.Power))
 		}
 		slots := dungeon.PotionSlotsWith(h.Worn)
 		for _, potion := range dungeon.Potions() {
@@ -873,12 +872,7 @@ func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []s
 			}
 		}
 	}
-	setup.Mods.Damage = min(setup.Mods.Damage, 300)
-	setup.Mods.Vigor = min(setup.Mods.Vigor, 500)
-	setup.Mods.Ward = min(setup.Mods.Ward, 5)
-	setup.Mods.Speed = min(setup.Mods.Speed, 300)
-	setup.Mods.Dodge = min(setup.Mods.Dodge, 80)
-	setup.Mods.Regen = min(setup.Mods.Regen, 300)
+	clampMods(&setup.Mods)
 	if _, err := doufa.New(uint32(seed), setup); err != nil {
 		return err
 	}
@@ -1003,9 +997,10 @@ type HeroView struct {
 	Rate        float64             `json:"rate"`
 	Travel      *TravelProgress     `json:"travel,omitempty"`
 	Meditation  *MeditationProgress `json:"meditation,omitempty"`
-	Bottleneck  bool                `json:"bottleneck"`
-	BreakKey    string              `json:"break_key"`
-	BreakChance [2]int              `json:"break_chance"`
+	Bottleneck   bool                `json:"bottleneck"`
+	BreakKey     string              `json:"break_key"`
+	BreakKeyNode string              `json:"break_key_node,omitempty"`
+	BreakChance  [2]int              `json:"break_chance"`
 	MaxHP       int                 `json:"max_hp"`
 	// FightMaxHP 与 FightMods 是实际斗法的基础属性，包含修行与丹药药力；未计本场丹符、随行和灵兽。
 	FightMaxHP  int                    `json:"fight_max_hp"`
@@ -1042,10 +1037,11 @@ type HeroView struct {
 	Cave    map[string]int `json:"cave"`
 	RoomCap int            `json:"room_cap"`
 	// Block 是开战时的护体；Refine、Bless 是法宝的祭炼等级与祝福，RefineBonus 是戴着的法宝祭炼给的加成。
-	Block       int            `json:"block"`
-	Refine      map[string]int `json:"refine"`
-	Bless       map[string]int `json:"bless"`
-	RefineBonus RefineBonus    `json:"refine_bonus"`
+	Block        int              `json:"block"`
+	Refine       map[string]int   `json:"refine"`
+	Bless        map[string]int   `json:"bless"`
+	RefineBonus  RefineBonus      `json:"refine_bonus"`
+	RelicBonuses []RelicBonusView `json:"relic_bonuses"`
 	// 丹室：正在炼的几炉(Score 是不含随机数的品质分)、丹炉数、炼好的丹、身上的药力、熟练、淬体与九转金丹。
 	Furnaces     []BrewView        `json:"furnaces"`
 	FurnaceSlots int               `json:"furnace_slots"`
@@ -1058,6 +1054,7 @@ type HeroView struct {
 	// 兽苑：灵兽、出战的那只、下一次能引兽的时间与能养几只。
 	Beasts     []BeastView `json:"beasts"`
 	BeastOut   int         `json:"beast_out"`
+	BeastMods  *doufa.Mods `json:"beast_mods,omitempty"`
 	LureReady  int64       `json:"lure_ready"`
 	BeastSlots int         `json:"beast_slots"`
 	// Weekly 是这一周的周天试炼，还没开放时为空。
@@ -1069,10 +1066,11 @@ type HeroView struct {
 // BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有。
 type BeastView struct {
 	Beast
-	Power       int  `json:"power"`
-	Cap         int  `json:"cap"`
-	FedToday    int  `json:"fed_today"`
-	PlayedToday bool `json:"played_today"`
+	Power       int        `json:"power"`
+	Cap         int        `json:"cap"`
+	FedToday    int        `json:"fed_today"`
+	PlayedToday bool       `json:"played_today"`
+	Mods        doufa.Mods `json:"mods"`
 }
 
 // BrewView 是丹室里正在炼的一炉：StokeFrom、StokeTo 是能调火的时间段。
@@ -1126,7 +1124,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
 		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
-		RefineBonus: h.refineBonus(), Beasts: []BeastView{}, BeastOut: h.BeastOut, LureReady: h.LureReady,
+		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut, LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
@@ -1141,7 +1139,11 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	}
 	for _, b := range h.Beasts {
 		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: b.Power(), Cap: b.LevelCap(h.Cave[RoomDen]),
-			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day})
+			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: b.Mods()})
+	}
+	if beast := h.battleBeast(); beast != nil {
+		m := BeastMods(beast.Kind, beast.Power)
+		v.BeastMods = &m
 	}
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()
@@ -1154,6 +1156,14 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	}
 	if h.Realm < MaxRealm {
 		v.BreakKey = BreakKeys[h.Realm]
+		if v.BreakKey != "" && h.Keys[v.BreakKey] == 0 {
+			for i := range JourneyNodes {
+				if JourneyNodes[i].Key == v.BreakKey {
+					v.BreakKeyNode = JourneyNodes[i].Id
+					break
+				}
+			}
+		}
 	}
 	v.SalvageLeft = SalvageDaily
 	if h.Day == day {

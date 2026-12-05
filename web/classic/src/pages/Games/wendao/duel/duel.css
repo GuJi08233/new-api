@@ -163,3 +163,126 @@
   outline: 2px solid var(--wd-red);
   outline-offset: 2px;
 }
+
+/* ---------- 沧澜界水墨舆图与侧栏布局 ---------- */
+.wd-world-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.wd-world-map-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 14px;
+  background: radial-gradient(
+      circle at 18% 20%,
+      rgba(110, 143, 120, 0.08),
+      transparent 48%
+    ),
+    radial-gradient(circle at 82% 78%, var(--wd-red-soft), transparent 44%),
+    var(--wd-paper);
+  overflow: hidden;
+}
+.wd-world-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  user-select: none;
+}
+.wd-map-node {
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    opacity 0.16s ease;
+}
+.wd-map-node:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.wd-map-node.is-locked {
+  opacity: 0.5;
+}
+.wd-map-node.is-active {
+  filter: drop-shadow(0 0 6px var(--wd-red-soft));
+}
+.wd-map-aura {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: wd-map-pulse 2.4s ease-in-out infinite;
+}
+.wd-map-node.is-traveling .wd-map-aura {
+  stroke: var(--wd-jade, var(--wd-acc-green));
+}
+.wd-map-node.is-meditating .wd-map-aura {
+  stroke: var(--wd-acc-ice);
+}
+.wd-map-label {
+  fill: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--wd-paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.wd-map-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.wd-world-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--wd-line, var(--semi-color-border));
+  color: var(--wd-ink-3);
+  font-size: 12px;
+}
+.wd-world-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wd-world-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+@keyframes wd-map-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.16);
+  }
+}
+@media (max-width: 900px) {
+  .wd-world-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-map-aura {
+    animation: none;
+  }
+}

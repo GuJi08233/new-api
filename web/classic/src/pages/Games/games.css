@@ -28,25 +28,29 @@ For commercial licensing, please contact support@quantumnous.com
   padding-top: 64px;
 }
 
-/* 与首页横幅的靛蓝、青绿光晕同色。 */
+/* 跟随站点主题的顶栏氛围光晕。 */
 .games-glow {
   pointer-events: none;
   position: absolute;
   inset: 0 0 auto 0;
-  height: 520px;
+  height: 540px;
   background: radial-gradient(
-      ellipse 50% 45% at 15% 10%,
-      rgba(var(--semi-indigo-5), 1) 0%,
+      ellipse 52% 46% at 15% 10%,
+      var(--na-hero-glow-1, rgba(var(--semi-indigo-5), 1)) 0%,
       transparent 70%
     ),
     radial-gradient(
-      ellipse 45% 40% at 85% 8%,
-      rgba(var(--semi-teal-5), 1) 0%,
+      ellipse 46% 42% at 85% 8%,
+      var(--na-hero-glow-2, rgba(var(--semi-teal-5), 1)) 0%,
       transparent 70%
     );
-  opacity: 0.12;
+  opacity: 0.14;
   -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
   mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+}
+
+html.dark .games-glow {
+  opacity: 0.22;
 }
 
 .games-container {
@@ -76,9 +80,13 @@ For commercial licensing, please contact support@quantumnous.com
   height: 44px;
   border-radius: 12px;
   flex-shrink: 0;
-  color: #fff;
-  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
-  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.35);
+  color: var(--na-on-primary, #ffffff);
+  background: linear-gradient(
+    135deg,
+    var(--semi-color-primary) 0%,
+    var(--semi-color-secondary) 100%
+  );
+  box-shadow: 0 8px 20px -6px rgba(var(--na-primary-rgb, 37, 99, 235), 0.45);
 }
 
 .games-hero-title {
@@ -110,9 +118,13 @@ For commercial licensing, please contact support@quantumnous.com
   flex-direction: column;
   gap: 12px;
   padding: 18px 20px;
-  border-radius: 14px;
-  border: 1px solid var(--semi-color-border);
-  background: var(--semi-color-bg-1);
+  border-radius: var(--na-radius-card, 14px);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .games-card-head {
@@ -133,7 +145,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 .games-card-icon.tone-primary {
   background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary);
+  color: var(--na-accent-text, var(--semi-color-primary));
 }
 
 .games-card-icon.tone-green {
@@ -281,9 +293,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 .games-section {
   margin-top: 24px;
-  border-radius: 14px;
-  border: 1px solid var(--semi-color-border);
-  background: var(--semi-color-bg-1);
+  border-radius: var(--na-radius-card, 14px);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
   overflow: hidden;
 }
 
@@ -359,27 +372,34 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 14px;
   width: 100%;
   padding: 14px;
-  border-radius: 14px;
-  border: 1px solid var(--semi-color-border);
+  border-radius: var(--na-radius-card, 14px);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
   font: inherit;
   text-align: left;
   color: inherit;
   background: var(--semi-color-bg-0);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color 0.18s ease,
+    transform 0.18s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.18s ease;
 }
 
 .games-list-card:hover {
-  border-color: var(--semi-color-primary-light-active);
-  box-shadow: 0 8px 24px -16px var(--semi-color-primary);
-  transform: translateY(-1px);
+  border-color: var(
+    --na-card-hover-border,
+    var(--semi-color-primary-light-active)
+  );
+  box-shadow: var(
+    --na-card-hover-shadow,
+    0 8px 24px -16px var(--semi-color-primary)
+  );
+  transform: translateY(-2px);
 }
 
 .games-list-card:focus-visible {
-  outline: 2px solid var(--semi-color-primary);
+  outline: 2px solid var(--na-accent-text, var(--semi-color-primary));
   outline-offset: 2px;
 }
 
@@ -535,7 +555,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .games-kind-tag.kind-pvp {
-  color: var(--semi-color-primary);
+  color: var(--na-accent-text, var(--semi-color-primary));
   background: var(--semi-color-primary-light-default);
 }
 
@@ -586,8 +606,9 @@ For commercial licensing, please contact support@quantumnous.com
   align-items: center;
   padding: 20px 18px;
   border-radius: 16px;
-  border: 1px solid var(--semi-color-border);
-  background: var(--semi-color-bg-1);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
   overflow: hidden;
 }
 
@@ -600,7 +621,7 @@ For commercial licensing, please contact support@quantumnous.com
   background:
     radial-gradient(
       ellipse 70% 42% at 50% 0%,
-      rgba(var(--semi-indigo-5), 0.14) 0%,
+      rgba(var(--na-primary-rgb, 37, 99, 235), 0.14) 0%,
       transparent 100%
     ),
     radial-gradient(var(--semi-color-fill-1) 1px, transparent 1.4px) 0 0 / 16px
@@ -675,13 +696,20 @@ For commercial licensing, please contact support@quantumnous.com
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.5px;
-  color: #fff;
+  color: var(--na-on-primary, #ffffff);
   background: var(--semi-color-primary);
-  box-shadow: 0 8px 20px -10px var(--semi-color-primary);
+  box-shadow: 0 8px 20px -10px rgba(var(--na-primary-rgb, 37, 99, 235), 0.55);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    transform 0.08s ease;
+    transform 0.08s ease,
+    box-shadow 0.15s ease;
+}
+
+.games-play-button .semi-button-content,
+.games-play-button .semi-icon,
+.games-play-button svg {
+  color: inherit;
 }
 
 .games-play-button:hover:not(:disabled) {
@@ -694,6 +722,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .games-play-button.is-free {
+  color: #ffffff;
   background: var(--semi-color-success);
   box-shadow: 0 8px 20px -10px var(--semi-color-success);
 }
@@ -714,7 +743,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .games-play-button:focus-visible {
-  outline: 2px solid var(--semi-color-primary);
+  outline: 2px solid var(--na-accent-text, var(--semi-color-primary));
   outline-offset: 3px;
 }
 
@@ -864,8 +893,9 @@ For commercial licensing, please contact support@quantumnous.com
 .game-box {
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid var(--semi-color-border);
-  background: var(--semi-color-bg-1);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
 }
 
 .game-box-label {
@@ -932,7 +962,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 .game-table tr.is-active td {
   font-weight: 600;
-  color: var(--semi-color-primary);
+  color: var(--na-accent-text, var(--semi-color-primary));
 }
 
 /* 台面下方的一排控件：下注、主按钮、提示。 */
@@ -1033,8 +1063,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .game-chip.is-active {
-  border-color: var(--semi-color-primary);
-  color: var(--semi-color-primary);
+  border-color: var(--na-accent-text, var(--semi-color-primary));
+  color: var(--na-accent-text, var(--semi-color-primary));
   background: var(--semi-color-primary-light-default);
 }
 
@@ -1305,11 +1335,15 @@ For commercial licensing, please contact support@quantumnous.com
   padding: 22px 34px;
   overflow: hidden;
   border-radius: 22px;
-  color: #fff;
+  color: var(--na-on-primary, #ffffff);
   background: linear-gradient(
     135deg,
     var(--semi-color-primary),
-    color-mix(in srgb, var(--semi-color-primary) 55%, #a855f7)
+    color-mix(
+      in srgb,
+      var(--semi-color-primary) 62%,
+      var(--semi-color-secondary)
+    )
   );
   box-shadow:
     0 24px 60px -20px var(--semi-color-primary),
@@ -1318,6 +1352,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .game-win-banner.is-big .game-win-card {
   padding: 30px 46px;
+  color: #ffffff;
   background: linear-gradient(135deg, #f59e0b, #ea580c 55%, #db2777);
   box-shadow:
     0 30px 70px -20px #ea580c,
@@ -1598,8 +1633,430 @@ body[theme-mode='dark'] .games-reward-summary:not(.is-done) {
   }
 }
 .game-win-banner.is-reward .game-win-card {
+  color: #ffffff;
   background: linear-gradient(135deg, #10b981, #0891b2);
   box-shadow:
     0 24px 60px -20px #0891b2,
     inset 0 1px 0 #ffffff55;
+}
+
+/* ---------- 问道专属水墨朱砂封面 ---------- */
+.cover-wendao {
+  --cover-from: #3b2621;
+  --cover-to: #b23a2a;
+  background: radial-gradient(
+      circle at 78% 20%,
+      rgba(244, 189, 134, 0.36),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse 90% 50% at 22% 96%,
+      rgba(15, 13, 12, 0.55),
+      transparent 65%
+    ),
+    linear-gradient(140deg, #28231e 0%, #563128 52%, #b23a2a 100%);
+  box-shadow:
+    0 8px 20px -8px rgba(178, 58, 42, 0.58),
+    inset 0 0 0 1px rgba(245, 240, 229, 0.24);
+  color: #fdfaf3;
+}
+
+/* ---------- 问道焦点推介卡 (Game Hub Spotlight) ---------- */
+.games-wendao-spotlight {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 18px 24px;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(178, 58, 42, 0.24);
+  border-left: 4px solid #b23a2a;
+  background: radial-gradient(
+      circle at 92% 16%,
+      rgba(178, 58, 42, 0.12),
+      transparent 44%
+    ),
+    radial-gradient(
+      ellipse 60% 70% at 8% 100%,
+      rgba(110, 143, 120, 0.1),
+      transparent 60%
+    ),
+    linear-gradient(135deg, #fbf7ee 0%, #f3ebda 100%);
+  box-shadow:
+    0 2px 6px rgba(43, 40, 36, 0.05),
+    0 12px 30px -12px rgba(178, 58, 42, 0.16);
+  color: #2b2824;
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.games-wendao-spotlight:hover {
+  border-color: rgba(178, 58, 42, 0.42);
+  box-shadow:
+    0 4px 12px rgba(43, 40, 36, 0.07),
+    0 16px 36px -12px rgba(178, 58, 42, 0.22);
+}
+
+html.dark .games-wendao-spotlight,
+body[theme-mode='dark'] .games-wendao-spotlight {
+  border-color: rgba(224, 106, 85, 0.28);
+  border-left-color: #e06a55;
+  background: radial-gradient(
+      circle at 92% 16%,
+      rgba(224, 106, 85, 0.16),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse 60% 70% at 8% 100%,
+      rgba(115, 181, 140, 0.1),
+      transparent 62%
+    ),
+    linear-gradient(135deg, #211f1b 0%, #191714 100%);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 14px 36px -12px rgba(0, 0, 0, 0.48);
+  color: #e9e2d3;
+}
+
+.games-wendao-spotlight-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.games-wendao-spotlight-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: radial-gradient(
+      circle at 75% 22%,
+      rgba(244, 189, 134, 0.34),
+      transparent 52%
+    ),
+    linear-gradient(140deg, #28231e 0%, #563128 50%, #b23a2a 100%);
+  box-shadow:
+    0 8px 20px -6px rgba(178, 58, 42, 0.5),
+    inset 0 0 0 1px rgba(253, 250, 243, 0.28);
+  color: #fdfaf3;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong',
+    serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.games-wendao-spotlight-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.games-wendao-spotlight-title {
+  margin: 0;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong',
+    serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: inherit;
+}
+
+.games-wendao-spotlight-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.games-wendao-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(43, 40, 36, 0.14);
+  background: rgba(255, 255, 255, 0.62);
+  color: #4a453e;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.dark .games-wendao-pill,
+body[theme-mode='dark'] .games-wendao-pill {
+  border-color: rgba(233, 226, 211, 0.16);
+  background: rgba(233, 226, 211, 0.08);
+  color: #d6cebe;
+}
+
+.games-wendao-pill.is-active {
+  border-color: rgba(61, 122, 90, 0.35);
+  background: rgba(61, 122, 90, 0.12);
+  color: #2c6447;
+}
+
+html.dark .games-wendao-pill.is-active,
+body[theme-mode='dark'] .games-wendao-pill.is-active {
+  border-color: rgba(115, 181, 140, 0.38);
+  background: rgba(115, 181, 140, 0.16);
+  color: #8fd1a6;
+}
+
+.games-wendao-pill.is-todo {
+  border-color: rgba(178, 58, 42, 0.34);
+  background: rgba(178, 58, 42, 0.11);
+  color: #a33223;
+}
+
+html.dark .games-wendao-pill.is-todo,
+body[theme-mode='dark'] .games-wendao-pill.is-todo {
+  border-color: rgba(224, 106, 85, 0.42);
+  background: rgba(224, 106, 85, 0.18);
+  color: #f08a78;
+}
+
+.games-wendao-pill.is-reward {
+  border-color: rgba(176, 122, 34, 0.36);
+  background: rgba(176, 122, 34, 0.13);
+  color: #936213;
+}
+
+html.dark .games-wendao-pill.is-reward,
+body[theme-mode='dark'] .games-wendao-pill.is-reward {
+  border-color: rgba(223, 178, 86, 0.38);
+  background: rgba(223, 178, 86, 0.16);
+  color: #ebca7e;
+}
+
+.games-wendao-spotlight-desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #5c5750;
+}
+
+html.dark .games-wendao-spotlight-desc,
+body[theme-mode='dark'] .games-wendao-spotlight-desc {
+  color: #bdb5a6;
+}
+
+.games-wendao-spotlight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.games-wendao-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(43, 40, 36, 0.16);
+  background: rgba(255, 255, 255, 0.72);
+  color: #2b2824;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong',
+    serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.games-wendao-link-btn:hover {
+  border-color: #b23a2a;
+  color: #b23a2a;
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+html.dark .games-wendao-link-btn,
+body[theme-mode='dark'] .games-wendao-link-btn {
+  border-color: rgba(233, 226, 211, 0.16);
+  background: rgba(233, 226, 211, 0.07);
+  color: #e9e2d3;
+}
+
+html.dark .games-wendao-link-btn:hover,
+body[theme-mode='dark'] .games-wendao-link-btn:hover {
+  border-color: #e06a55;
+  color: #f08a78;
+  background: rgba(224, 106, 85, 0.14);
+}
+
+.games-wendao-link-btn.is-primary {
+  border-color: transparent;
+  background: #b23a2a;
+  color: #fdfaf3;
+  box-shadow: 0 6px 16px -6px rgba(178, 58, 42, 0.55);
+}
+
+.games-wendao-link-btn.is-primary:hover {
+  background: #982f21;
+  color: #fdfaf3;
+  border-color: transparent;
+}
+
+html.dark .games-wendao-link-btn.is-primary,
+body[theme-mode='dark'] .games-wendao-link-btn.is-primary {
+  background: #be4836;
+  color: #fff9f2;
+}
+
+html.dark .games-wendao-link-btn.is-primary:hover,
+body[theme-mode='dark'] .games-wendao-link-btn.is-primary:hover {
+  background: #cf5441;
+  color: #fff9f2;
+}
+
+.games-wendao-link-btn:focus-visible {
+  outline: 2px solid #b23a2a;
+  outline-offset: 2px;
+}
+
+/* ---------- 分类快速跳转栏 (Section Quick-Jump) ---------- */
+.games-section-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--semi-color-bg-0);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.games-section-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.games-section-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.games-section-nav-btn:hover {
+  color: var(--semi-color-text-0);
+  background: var(--semi-color-fill-0);
+}
+
+.games-section-nav-btn.is-active {
+  color: var(--na-accent-text, var(--semi-color-primary));
+  background: var(--semi-color-primary-light-default);
+  border-color: rgba(var(--na-primary-rgb, 37, 99, 235), 0.24);
+  font-weight: 600;
+}
+
+.games-section-nav-btn:focus-visible {
+  outline: 2px solid var(--na-accent-text, var(--semi-color-primary));
+  outline-offset: 1px;
+}
+
+.games-section-nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--semi-color-fill-1);
+  color: var(--semi-color-text-2);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.games-section-nav-btn.is-active .games-section-nav-count {
+  background: rgba(var(--na-primary-rgb, 37, 99, 235), 0.18);
+  color: var(--na-accent-text, var(--semi-color-primary));
+}
+
+/* ---------- 紧凑折叠钱包条 (Collapsible Wallet Bar) ---------- */
+.games-wallet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 18px;
+  border-radius: var(--na-radius-card, 14px);
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
+}
+
+.games-wallet-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  min-width: 0;
+}
+
+.games-wallet-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.games-wallet-drawer {
+  margin-top: 14px;
+}
+
+@media (max-width: 820px) {
+  .games-wendao-spotlight {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .games-wendao-spotlight-actions {
+    justify-content: flex-start;
+  }
+
+  .games-wallet-bar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
 }

@@ -93,7 +93,7 @@ func actSectOutpost(c *gin.Context) {
 		wendao.OutpostAction
 		RequestId string `json:"request_id,omitempty"`
 	}
-	if decodeGameRequest(c, &req) != nil || (req.Type != "build" && req.Type != "station" && req.Type != "recall") {
+	if decodeGameRequest(c, &req) != nil || (req.Type != "build" && req.Type != "upgrade" && req.Type != "station" && req.Type != "recall") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}

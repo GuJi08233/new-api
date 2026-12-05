@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Dropdown, Modal, TabPane, Tabs } from '@douyinfe/semi-ui';
-import { Backpack, Crown, Gem } from 'lucide-react';
+import { Backpack, Crown, Gem, RotateCcw, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import GameShop from '../../common/GameShop';
 import { useVisiblePolling } from '../../common/useVisiblePolling';
@@ -35,9 +35,9 @@ import { playSkillFeedback, skillResultMessage } from '../../common/skill';
 import { playSound } from '../../common/sound';
 import { PlayTurnstile, usePlayTurnstile } from '../../common/usePlayTurnstile';
 import { ITEM_ICONS } from '../../dungeon/parts';
-import { getItemText } from '../../dungeon/text';
+import { getClassText, getItemText } from '../../dungeon/text';
 import ClassPicker from './ClassPicker';
-import { encodeInputs } from './engine';
+import { content, encodeInputs } from './engine';
 import Fight from './Fight';
 import {
   activeModsList,
@@ -45,6 +45,7 @@ import {
   getBlessingText,
   getFloorPoolNames,
   getRoomText,
+  getSkillNames,
   getTalentText,
   getWeaponNames,
   getWeaponText,
@@ -74,45 +75,151 @@ const Crystals = ({ n }) => (
   </span>
 );
 
-// 一轮结束的结算：打到哪里、得到什么、游戏币发了没有。
-const Result = ({ finished, symbol }) => {
+// 一轮结束的流派结算卡：推进重数、经历境域、构筑搭配、道韵与游戏币收获，以及一键再探九幽。
+const Result = ({
+  finished,
+  poolsCleared,
+  symbol,
+  busy,
+  canRestart,
+  onRestart,
+  onOpenTalents,
+}) => {
   const { t } = useTranslation();
   const { run, result } = finished;
   const detail = result.detail || {};
   const message = skillResultMessage(result, t, symbol);
   const loot = detail.loot;
+  const won = finished.floors > 0 && !detail.abandoned;
+  const classText = getClassText(t);
+  const weaponNames = getWeaponNames(t);
+  const skillNames = getSkillNames(t);
+  const blessings = getBlessingText(t);
+  const floorPools = getFloorPoolNames(t);
+  const runClass = run.class || run.cls;
+  const runSkill = run.skill || content.classes[runClass]?.skill?.kind;
+  const clearedPools = (poolsCleared || []).filter((p) => floorPools[p]);
+
   return (
-    <div className='df-card df-result'>
-      <div className='df-title'>
-        {detail.abandoned ? t('本轮已放弃') : t('倒在了秘境里')}
+    <div className={`df-card df-recap ${won ? 'is-won' : 'is-lost'}`}>
+      <div className='df-recap-head'>
+        <h3>
+          {detail.abandoned
+            ? t('本轮已放弃')
+            : won
+              ? t('九幽凯旋')
+              : t('倒在了秘境里')}
+        </h3>
+        <div className='df-tags'>
+          {runClass && classText[runClass]?.name && (
+            <span className='df-tag'>{classText[runClass].name}</span>
+          )}
+          <span className='df-tag'>
+            {t('第 {{floor}} 重 · 第 {{step}} 步', {
+              floor: run.floor,
+              step: Math.max(run.step, 0) + 1,
+            })}
+          </span>
+        </div>
       </div>
-      <ul className='df-stats'>
-        <li>{t('打通 {{n}} 重', { n: finished.floors })}</li>
-        <li>
-          {t('走到第 {{floor}} 重第 {{step}} 步', {
-            floor: run.floor,
-            step: Math.max(run.step, 0) + 1,
-          })}
-        </li>
-        <li>{t('打通 {{n}} 间房', { n: run.cleared })}</li>
-        <li>{t('击败 {{n}}', { n: run.kills })}</li>
-        <li>{t('拾得灵石 {{n}}', { n: run.stones })}</li>
-        <li>{t('获得道韵 {{n}}', { n: detail.crystals ?? 0 })}</li>
-      </ul>
-      {loot && (
-        <p className='df-muted'>
-          {Object.values(loot).some((n) => n > 0)
-            ? t('带回宗门：灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
-                stone: loot.stone || 0,
-                herb: loot.herb || 0,
-                ore: loot.ore || 0,
-              })
-            : t('今天带回宗门的材料已经够了，明天再来')}
-        </p>
-      )}
-      <StageMessage kind={message.kind} note={message.note}>
-        {message.text}
-      </StageMessage>
+
+      <div className='df-recap-metrics'>
+        <div className='df-recap-metric'>
+          <span>{t('打通重数')}</span>
+          <strong className='na-tabular-nums'>
+            {t('{{n}} 重', { n: finished.floors })}
+          </strong>
+        </div>
+        <div className='df-recap-metric'>
+          <span>{t('打通房间')}</span>
+          <strong className='na-tabular-nums'>{run.cleared}</strong>
+        </div>
+        <div className='df-recap-metric'>
+          <span>{t('击败敌众')}</span>
+          <strong className='na-tabular-nums'>{run.kills}</strong>
+        </div>
+        <div className='df-recap-metric'>
+          <span>{t('获得道韵')}</span>
+          <strong className='na-tabular-nums'>+{detail.crystals ?? 0}</strong>
+        </div>
+      </div>
+
+      <div className='df-recap-build'>
+        {run.weapons?.length > 0 && (
+          <div className='df-tags'>
+            <span className='df-tag-label'>{t('法宝')}</span>
+            {run.weapons.map((w) => (
+              <span key={w} className='df-tag'>
+                {weaponNames[w] || w}
+              </span>
+            ))}
+            {runSkill && (
+              <>
+                <span className='df-tag-label'>{t('法术')}</span>
+                <span className='df-tag'>
+                  {skillNames[runSkill] || runSkill}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {run.blessings?.length > 0 && (
+          <div className='df-tags'>
+            <span className='df-tag-label'>{t('祝福')}</span>
+            {run.blessings.map((b) => (
+              <span key={b} className='df-tag' title={blessings[b]?.desc}>
+                {blessings[b]?.name || b}
+              </span>
+            ))}
+          </div>
+        )}
+        {clearedPools.length > 0 && (
+          <div className='df-tags'>
+            <span className='df-tag-label'>{t('历经境域')}</span>
+            {clearedPools.map((pool, idx) => (
+              <span key={`${pool}-${idx}`} className='df-tag'>
+                {floorPools[pool]}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className='df-recap-rewards'>
+        {loot && (
+          <p className='df-muted'>
+            {Object.values(loot).some((n) => n > 0)
+              ? t('带回宗门：灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
+                  stone: loot.stone || 0,
+                  herb: loot.herb || 0,
+                  ore: loot.ore || 0,
+                })
+              : t('今天带回宗门的材料已经够了，明天再来')}
+          </p>
+        )}
+        <StageMessage kind={message.kind} note={message.note}>
+          {message.text}
+        </StageMessage>
+      </div>
+
+      <div className='df-recap-actions'>
+        <Button
+          theme='solid'
+          icon={<RotateCcw size={14} />}
+          loading={busy}
+          disabled={!canRestart}
+          onClick={onRestart}
+        >
+          {t('再探九幽')}
+        </Button>
+        <Button
+          type='tertiary'
+          icon={<Sparkles size={14} />}
+          onClick={onOpenTalents}
+        >
+          {t('天赋')}
+        </Button>
+      </div>
     </div>
   );
 };
@@ -145,7 +252,7 @@ const Talents = ({ info, busy, onBuy }) => {
                 className={`df-talent ${level > 0 ? 'is-owned' : ''}`}
               >
                 <strong>
-                  {texts[talent.id]?.name}
+                  {texts[talent.id]?.name || talent.id}
                   <small>
                     {level}/{talent.costs.length}
                   </small>
@@ -182,6 +289,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const [fightRoom, setFightRoom] = useState(null);
   const [checking, setChecking] = useState(false);
   const [finished, setFinished] = useState(null);
+  const [poolsSeen, setPoolsSeen] = useState([]);
   const turnstile = usePlayTurnstile(info?.play_turnstile);
   const rooms = getRoomText(t);
   const floorPools = getFloorPoolNames(t);
@@ -195,6 +303,13 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     t,
   );
 
+  const recordFloorPool = useCallback((pool) => {
+    if (!pool) return;
+    setPoolsSeen((prev) =>
+      prev[prev.length - 1] === pool ? prev : [...prev, pool],
+    );
+  }, []);
+
   const load = useCallback(async () => {
     const mine = ++requestSeq.current;
     const res = await gameGet(`${API}/state`, t);
@@ -204,7 +319,10 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
       return;
     }
     setState(res.data);
-  }, [t]);
+    if (res.data?.session?.floor_pool) {
+      recordFloorPool(res.data.session.floor_pool);
+    }
+  }, [recordFloorPool, t]);
 
   useEffect(() => {
     load();
@@ -251,6 +369,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     }
     requestSeq.current += 1;
     const next = res.data.session;
+    if (next.floor_pool) recordFloorPool(next.floor_pool);
     if (next.status === 'finished') {
       finish(next);
       return next;
@@ -280,6 +399,9 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     requestSeq.current += 1;
     setFinished(null);
     setFightRoom(null);
+    setPoolsSeen(
+      res.data.session?.floor_pool ? [res.data.session.floor_pool] : [],
+    );
     setState((prev) => ({ ...prev, session: res.data.session }));
     playSound('start');
   };
@@ -361,6 +483,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           key={fightRoom.seed}
           seed={fightRoom.seed}
           setup={fightRoom.setup}
+          blessings={run.blessings}
           onEnd={submitRoom}
           onExit={retreat}
           exitLabel={t('撤退')}
@@ -376,10 +499,26 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     );
   }
 
+  const canStart =
+    !busy &&
+    turnstile.ready &&
+    !state.travel?.active &&
+    !state.meditation?.active;
+
   if (!session) {
     return (
       <div className='df-panel'>
-        {finished && <Result finished={finished} symbol={info.symbol} />}
+        {finished && (
+          <Result
+            finished={finished}
+            poolsCleared={poolsSeen}
+            symbol={info.symbol}
+            busy={busy}
+            canRestart={canStart}
+            onRestart={start}
+            onOpenTalents={() => setTab('talents')}
+          />
+        )}
         <Tabs type='line' activeKey={tab} onChange={setTab}>
           <TabPane itemKey='go' tab={t('出征')}>
             <div className='df-panel'>
@@ -421,12 +560,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                   <Button
                     theme='solid'
                     loading={busy}
-                    disabled={
-                      busy ||
-                      !turnstile.ready ||
-                      !!state.travel?.active ||
-                      !!state.meditation?.active
-                    }
+                    disabled={!canStart}
                     onClick={start}
                   >
                     {t('入秘境')}
@@ -588,7 +722,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           <span className='df-tag-label'>{t('法宝')}</span>
           {run.weapons.map((w) => (
             <span key={w} className='df-tag'>
-              {weaponNames[w]}
+              {weaponNames[w] || w}
             </span>
           ))}
           <span className='df-tag-label'>{t('祝福')}</span>
@@ -643,7 +777,9 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 </button>
               ) : (
                 <div key={item} className='df-choice is-static'>
-                  <span className='df-choice-name'>{weaponNames[item]}</span>
+                  <span className='df-choice-name'>
+                    {weaponNames[item] || item}
+                  </span>
                   <span className='df-choice-desc'>{weaponText[item]}</span>
                   <span className='df-choice-actions'>
                     {run.weapons.length < 2 ? (
@@ -666,7 +802,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                             act({ action: 'pick', choice: i, slot })
                           }
                         >
-                          {t('换下{{name}}', { name: weaponNames[w] })}
+                          {t('换下{{name}}', { name: weaponNames[w] || w })}
                         </Button>
                       ))
                     )}

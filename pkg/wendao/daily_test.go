@@ -152,3 +152,28 @@ func TestWorldActivitiesCountForDailyTasks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, sv.Sect.Daily.Tasks[2].Have)
 }
+
+func TestDailyClaimAllClaimsReadyTasksAtomically(t *testing.T) {
+	sv := looseSave(t)
+	sv.RollSaveDaily("d1", "d0")
+	require.Len(t, sv.Sect.Daily.Tasks, DailyTaskCount)
+	// Nothing completed yet.
+	_, err := sv.Sect.Apply(Action{Type: "daily_claim_all"}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Mark two tasks complete and leave one incomplete.
+	sv.Sect.Daily.Tasks[0].Have = sv.Sect.Daily.Tasks[0].Need
+	sv.Sect.Daily.Tasks[2].Have = sv.Sect.Daily.Tasks[2].Need
+	stoneBefore := sv.Sect.Res.Stone
+	evs, err := sv.Sect.Apply(Action{Type: "daily_claim_all"}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 2, countEvs(evs, "daily"))
+	assert.True(t, sv.Sect.Daily.Tasks[0].Claimed)
+	assert.False(t, sv.Sect.Daily.Tasks[1].Claimed)
+	assert.True(t, sv.Sect.Daily.Tasks[2].Claimed)
+	assert.Equal(t, stoneBefore+2*DailyTaskReward(sv.Sect.Buildings[BuildingHall]).Stone, sv.Sect.Res.Stone)
+
+	// Calling again with no more completed tasks fails cleanly.
+	_, err = sv.Sect.Apply(Action{Type: "daily_claim_all"}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}

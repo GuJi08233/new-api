@@ -6,7 +6,7 @@ const shotLife = 400
 // stepFoe 走一个敌人的一帧：被击退时只往后滑、不出手；否则按行为走位、蓄力、出手。贴着主角时造成接触伤害。
 func (f *Fight) stepFoe(e *Foe) {
 	spec := content.Foes[e.Kind]
-	for _, t := range []*int{&e.Touch, &e.BladeHit, &e.Flash} {
+	for _, t := range []*int{&e.Touch, &e.BladeHit, &e.Flash, &e.Slow} {
 		if *t > 0 {
 			*t--
 		}
@@ -70,8 +70,11 @@ func (f *Fight) chaser(e *Foe, spec FoeSpec) {
 	}
 }
 
-// walk 让敌人朝方向 a 走一步(sp 是单位每帧)，返回是否撞墙。
+// walk 让敌人朝方向 a 走一步(sp 是单位每帧)，返回是否撞墙。被冰冻减速时速度减半。
 func (f *Fight) walk(e *Foe, a, sp int) bool {
+	if e.Slow > 0 {
+		sp = sp / 2
+	}
 	var hit bool
 	e.X, e.Y, hit = f.move(e.X, e.Y, e.R, sp*cosOf(a)/trig, sp*sinOf(a)/trig)
 	return hit
