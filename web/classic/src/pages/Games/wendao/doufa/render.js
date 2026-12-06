@@ -102,6 +102,10 @@ export function createRenderer(canvas, options) {
   let pal = readPalette(canvas);
   let labels = options.labels;
   const reduced = options.reduced;
+  const portraitMode = Boolean(options.portrait);
+  const dockedControls = Boolean(options.dockedControls);
+  const externalHud = Boolean(options.externalHud);
+  const hideBossBar = Boolean(options.hideBossBar || options.externalHud);
   const view = { w: 1, h: 1, dpr: 1, zoom: 1, camX: 0, camY: 0, follow: false };
   let room = null;
   let roomZoom = 0;
@@ -125,18 +129,27 @@ export function createRenderer(canvas, options) {
     const worldW = f.w * TILE_PX;
     const worldH = f.h * TILE_PX;
     const fit = Math.min(view.w / worldW, view.h / worldH);
-    // 整间房缩到六成以上还看得清就整间放下(电脑上一般如此)；再小就放大到约十五格宽、镜头跟着主角，屏外的敌人在边上标方向。
-    view.follow = fit < 0.6;
+    const portrait = portraitMode || view.h > view.w * 0.9;
+    // 整间房缩到六成以上还看得清就整间放下(电脑宽屏一般如此)；竖屏手机壳内提前进入镜头跟随，保持角色、首领与弹幕预警清晰。
+    view.follow = fit < (portrait ? 0.72 : 0.6);
+    const targetTiles = portrait ? 14 : 15;
     view.zoom = view.follow
-      ? Math.min(1, Math.max(0.62, Math.min(view.w, view.h) / (15 * TILE_PX)))
+      ? Math.min(
+          1,
+          Math.max(
+            portrait ? 0.68 : 0.62,
+            Math.min(view.w, view.h) / (targetTiles * TILE_PX),
+          ),
+        )
       : fit;
     const vw = view.w / view.zoom;
     const vh = view.h / view.zoom;
     const clamp = (v, lo, hi) =>
       hi < lo ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi);
-    // 跟随时镜头可以越过房间边一点，主角贴着墙时也不会缩到画面角上(手机右下角是按键)。
-    const padX = view.follow ? vw * 0.2 : 0;
-    const padY = view.follow ? vh * 0.2 : 0;
+    // 触控按键停靠在画布外时镜头紧贴场地边界，不留空白；旧悬浮按键模式下才多留两成边距避免主角被按键遮挡。
+    const edgePad = view.follow && !dockedControls;
+    const padX = edgePad ? vw * 0.2 : 0;
+    const padY = edgePad ? vh * 0.2 : 0;
     const tx = clamp(toPx(f.p.x) - vw / 2, -padX, worldW - vw + padX);
     const ty = clamp(toPx(f.p.y) - vh / 2, -padY, worldH - vh + padY);
     if (!view.follow || room === null) {
@@ -1238,77 +1251,81 @@ export function createRenderer(canvas, options) {
     const p = f.p;
     ctx.save();
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    const w = Math.min(170, view.w * 0.42);
-    ctx.globalAlpha = 0.72;
-    ctx.fillStyle = pal.paper;
-    ctx.fillRect(6, 6, w + 12, 40);
-    bar(12, 11, w, 14, p.hp, p.maxHp, pal.red, labels.hp(p.hp, p.maxHp));
-    bar(
-      12,
-      28,
-      w,
-      12,
-      p.mp,
-      p.maxMp,
-      pal.ice,
-      labels.mp(Math.floor(p.mp / 100)),
-    );
-    const boss = f.foes.find((e) => content.foes[e.kind].ai === 'boss');
-    ctx.font = `600 12px ${pal.serif}`;
-    ctx.textAlign = 'right';
-    ctx.fillStyle = pal.ink;
-    if (boss) {
-      const bw = Math.min(280, view.w - 40);
-      const bx = (view.w - bw) / 2;
-      const by = view.h - 24;
-      ctx.globalAlpha = 0.78;
-      ctx.fillStyle = pal.paper;
-      ctx.fillRect(bx - 6, by - 20, bw + 12, 38);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = boss.phase > 0 ? pal.red : pal.ink;
-      ctx.textAlign = 'center';
-      const title =
-        boss.phase > 0 && labels.enraged
-          ? `${labels.foe(boss.kind)} · ${labels.enraged}`
-          : labels.foe(boss.kind);
-      ctx.fillText(title, view.w / 2, by - 6);
-      bar(
-        bx,
-        by,
-        bw,
-        13,
-        boss.hp,
-        boss.maxHp,
-        pal.red,
-        `${Math.max(boss.hp, 0)}/${boss.maxHp}`,
-      );
-    } else {
-      const shown = Math.min(
-        f.wave + (f.marks.length > 0 ? 1 : 0),
-        f.waves.length,
-      );
-      const left = f.foes.length + f.marks.length;
-      const text =
-        left > 0 && labels.waveLeft
-          ? labels.waveLeft(Math.max(shown, 1), f.waves.length, left)
-          : labels.wave(Math.max(shown, 1), f.waves.length);
+    if (!externalHud) {
+      const w = Math.min(170, view.w * 0.42);
       ctx.globalAlpha = 0.72;
       ctx.fillStyle = pal.paper;
-      const tw = ctx.measureText(text).width;
-      ctx.fillRect(view.w - tw - 18, 6, tw + 12, 22);
-      ctx.globalAlpha = 1;
+      ctx.fillRect(6, 6, w + 12, 40);
+      bar(12, 11, w, 14, p.hp, p.maxHp, pal.red, labels.hp(p.hp, p.maxHp));
+      bar(
+        12,
+        28,
+        w,
+        12,
+        p.mp,
+        p.maxMp,
+        pal.ice,
+        labels.mp(Math.floor(p.mp / 100)),
+      );
+      const boss = f.foes.find((e) => content.foes[e.kind].ai === 'boss');
+      ctx.font = `600 12px ${pal.serif}`;
+      ctx.textAlign = 'right';
       ctx.fillStyle = pal.ink;
-      ctx.fillText(text, view.w - 12, 22);
+      if (boss && !hideBossBar) {
+        const bw = Math.min(280, view.w - 40);
+        const bx = (view.w - bw) / 2;
+        const by = view.h - 24;
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = pal.paper;
+        ctx.fillRect(bx - 6, by - 20, bw + 12, 38);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = boss.phase > 0 ? pal.red : pal.ink;
+        ctx.textAlign = 'center';
+        const title =
+          boss.phase > 0 && labels.enraged
+            ? `${labels.foe(boss.kind)} · ${labels.enraged}`
+            : labels.foe(boss.kind);
+        ctx.fillText(title, view.w / 2, by - 6);
+        bar(
+          bx,
+          by,
+          bw,
+          13,
+          boss.hp,
+          boss.maxHp,
+          pal.red,
+          `${Math.max(boss.hp, 0)}/${boss.maxHp}`,
+        );
+      } else if (!boss) {
+        const shown = Math.min(
+          f.wave + (f.marks.length > 0 ? 1 : 0),
+          f.waves.length,
+        );
+        const left = f.foes.length + f.marks.length;
+        const text =
+          left > 0 && labels.waveLeft
+            ? labels.waveLeft(Math.max(shown, 1), f.waves.length, left)
+            : labels.wave(Math.max(shown, 1), f.waves.length);
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = pal.paper;
+        const tw = ctx.measureText(text).width;
+        ctx.fillRect(view.w - tw - 18, 6, tw + 12, 22);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.ink;
+        ctx.fillText(text, view.w - 12, 22);
+      }
     }
     if (view.follow) {
-      // 屏外的敌人：在画面边上朝它的方向画一个朱砂小三角。
+      // 屏外的敌人：在画面边上朝它的方向画一个朱砂小三角；首领标得更醒目。
       const cx = view.w / 2;
       const cy = view.h / 2;
-      ctx.fillStyle = pal.red;
       for (const e of f.foes) {
         const sx = (toPx(e.x) - view.camX) * view.zoom;
         const sy = (toPx(e.y) - view.camY) * view.zoom;
         if (sx >= 0 && sx <= view.w && sy >= 0 && sy <= view.h) continue;
+        const isBoss = content.foes[e.kind]?.ai === 'boss';
+        const tip = isBoss ? 11 : 8;
+        const wing = isBoss ? 9 : 7;
         const a = Math.atan2(sy - cy, sx - cx);
         const k = Math.min(
           Math.abs((cx - 14) / (Math.cos(a) || 1e-6)),
@@ -1316,13 +1333,26 @@ export function createRenderer(canvas, options) {
         );
         const ex = cx + Math.cos(a) * k;
         const ey = cy + Math.sin(a) * k;
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = isBoss ? 0.95 : 0.85;
+        ctx.fillStyle = pal.red;
         ctx.beginPath();
-        ctx.moveTo(ex + Math.cos(a) * 8, ey + Math.sin(a) * 8);
-        ctx.lineTo(ex + Math.cos(a + 2.4) * 7, ey + Math.sin(a + 2.4) * 7);
-        ctx.lineTo(ex + Math.cos(a - 2.4) * 7, ey + Math.sin(a - 2.4) * 7);
+        ctx.moveTo(ex + Math.cos(a) * tip, ey + Math.sin(a) * tip);
+        ctx.lineTo(
+          ex + Math.cos(a + 2.4) * wing,
+          ey + Math.sin(a + 2.4) * wing,
+        );
+        ctx.lineTo(
+          ex + Math.cos(a - 2.4) * wing,
+          ey + Math.sin(a - 2.4) * wing,
+        );
         ctx.closePath();
         ctx.fill();
+        if (isBoss) {
+          ctx.fillStyle = pal.gold;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
     }

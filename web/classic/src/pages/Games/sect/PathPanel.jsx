@@ -18,12 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, InputNumber, Modal } from '@douyinfe/semi-ui';
+import { Button, InputNumber } from '@douyinfe/semi-ui';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { gameGet, gamePostOnce } from '../common/api';
 import { getClassText } from '../dungeon/text';
+import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoPart } from '../wendao/shell';
+import { useWendao } from '../wendao/store';
 import { ActiveDuelNotice, ContractList } from '../wendao/duel/Contracts';
 import DuelRun from '../wendao/duel/DuelRun';
 import TravelNotice from '../wendao/world/TravelNotice';
@@ -59,6 +61,7 @@ const LoosePath = ({
 }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const confirm = useWendaoConfirm();
   const classes = getClassText(t);
   const wait = standing.path?.left
     ? standing.path.left + rules.rejoin_wait - now
@@ -66,7 +69,7 @@ const LoosePath = ({
   const realmReady = standing.realm >= rules.found_realm;
   const foundCost = { stone: rules.found_cost };
   const confirmFound = () =>
-    Modal.confirm({
+    confirm({
       title: t('开宗立派'),
       content: t(
         '花掉 {{n}} 灵石，建起主殿、灵田与聚灵阵，收下两名弟子。开宗以后由你经营宗门，不能再拜入别的宗门。',
@@ -77,7 +80,9 @@ const LoosePath = ({
   return (
     <>
       <div className='sc-path-me'>
-        <strong>{t('散修')}</strong>
+        <div className='sc-path-me-head'>
+          <strong>{t('散修')}</strong>
+        </div>
         <p>
           {t(
             '无门无派，来去自由。拜入正道宗门可以领俸禄、攒贡献换丹药，还有门派加成；修到{{realm}}、攒够灵石，也可以自己开宗立派。',
@@ -197,25 +202,29 @@ const GoodsList = ({ goods, rank, merit, busy, onExchange, owned }) => {
         const locked = rank < item.rank;
         const have = owned?.includes(item.id);
         return (
-          <div key={item.id} className='sc-listing'>
-            <strong>{goodsName(text, item.id)}</strong>
-            <span className='sc-muted'>{goodsDesc(text, item.id)}</span>
-            <span className='sc-spacer' />
-            {locked && (
-              <span className='sc-path-short'>
-                {t('{{rank}}可换', { rank: text.path.ranks[item.rank] })}
+          <div key={item.id} className='sc-listing sc-goods-item'>
+            <div className='sc-listing-top'>
+              <strong>{goodsName(text, item.id)}</strong>
+              <span className='sc-spacer' />
+              <span className='sc-chip is-stone'>
+                {t('{{n}} 贡献', { n: item.merit })}
               </span>
-            )}
-            <span className='sc-chip is-stone'>
-              {t('{{n}} 贡献', { n: item.merit })}
-            </span>
-            <Button
-              size='small'
-              disabled={busy || have || locked || merit < item.merit}
-              onClick={() => onExchange(item.id)}
-            >
-              {have ? t('已有') : t('换取')}
-            </Button>
+              <Button
+                size='small'
+                disabled={busy || have || locked || merit < item.merit}
+                onClick={() => onExchange(item.id)}
+              >
+                {have ? t('已有') : t('换取')}
+              </Button>
+            </div>
+            <div className='sc-listing-sub'>
+              <span className='sc-muted'>{goodsDesc(text, item.id)}</span>
+              {locked && (
+                <span className='sc-path-short'>
+                  {t('{{rank}}可换', { rank: text.path.ranks[item.rank] })}
+                </span>
+              )}
+            </div>
           </div>
         );
       })}
@@ -239,6 +248,7 @@ const DisciplePath = ({
 }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const confirm = useWendaoConfirm();
   const [gift, setGift] = useState(NO_GIFT);
   // 换到法宝或法术以后重新读一遍契约，藏经阁里已有的标出来。
   const exchange = async (id) => {
@@ -261,34 +271,37 @@ const DisciplePath = ({
     Math.floor(gift.herb / rate.herb) +
     Math.floor(gift.ore / rate.ore);
   const confirmLeave = () =>
-    Modal.confirm({
+    confirm({
       title: t('退出宗门'),
       content: t('退出以后身份与贡献清零，七天内不能再拜入任何宗门。'),
+      okType: 'danger',
       onOk: () => actPath('leave'),
     });
   return (
     <>
       <div className='sc-path-me'>
-        <strong>
-          {t('{{sect}} · {{rank}}', {
-            sect: text.path.sects[path.sect]?.name,
-            rank: text.path.ranks[rank],
-          })}
-        </strong>
+        <div className='sc-path-me-head'>
+          <strong>
+            {t('{{sect}} · {{rank}}', {
+              sect: text.path.sects[path.sect]?.name,
+              rank: text.path.ranks[rank],
+            })}
+          </strong>
+          <Button
+            size='small'
+            type='danger'
+            theme='borderless'
+            disabled={busy}
+            onClick={confirmLeave}
+          >
+            {t('退出宗门')}
+          </Button>
+        </div>
         <p>
           {t('门派加成：{{perk}}', {
             perk: text.path.perks[npc?.perk]?.(rules.perks[npc?.perk]),
           })}
         </p>
-        <Button
-          size='small'
-          type='danger'
-          theme='borderless'
-          disabled={busy}
-          onClick={confirmLeave}
-        >
-          {t('退出宗门')}
-        </Button>
       </div>
       <div className='sc-arena-me'>
         <span>
@@ -324,7 +337,7 @@ const DisciplePath = ({
         <div className='sc-path-row'>
           <strong>{t('晋升{{rank}}', { rank: text.path.ranks[next] })}</strong>
           <Bar value={earned} max={rules.rank_merit[next]} />
-          <span className='sc-muted'>
+          <span className='sc-muted na-tabular-nums'>
             {t('累计贡献 {{have}}/{{need}}', {
               have: formatAmount(earned),
               need: formatAmount(rules.rank_merit[next]),
@@ -365,38 +378,43 @@ const DisciplePath = ({
       />
 
       <h4 className='sc-heading'>{t('上交')}</h4>
-      <div className='sc-building-foot sc-donate'>
-        {['stone', 'herb', 'ore'].map((key) => (
-          <InputNumber
-            key={key}
-            min={0}
-            max={sect.res[key] || 0}
-            precision={0}
-            step={rate[key]}
-            value={gift[key]}
-            prefix={text.resources[key]}
-            onChange={(value) =>
-              setGift((previous) => ({
-                ...previous,
-                [key]: Number(value) || 0,
-              }))
-            }
-            style={{ width: 150 }}
-          />
-        ))}
-        <span className='sc-muted'>
-          {t('折合 {{n}} 贡献', { n: giftMerit })}
-        </span>
-        <span className='sc-spacer' />
-        <Button
-          theme='solid'
-          disabled={busy || giftMerit <= 0}
-          onClick={async () => {
-            if (await actPath('donate', gift)) setGift(NO_GIFT);
-          }}
-        >
-          {t('上交')}
-        </Button>
+      <div className='sc-donate-card'>
+        <div className='sc-donate-grid'>
+          {['stone', 'herb', 'ore'].map((key) => (
+            <InputNumber
+              key={key}
+              className='sc-donate-input'
+              min={0}
+              max={sect.res[key] || 0}
+              precision={0}
+              step={rate[key]}
+              value={gift[key]}
+              prefix={text.resources[key]}
+              onChange={(value) =>
+                setGift((previous) => ({
+                  ...previous,
+                  [key]: Number(value) || 0,
+                }))
+              }
+            />
+          ))}
+        </div>
+        <div className='sc-building-foot'>
+          <span className='sc-muted'>
+            {t('折合 {{n}} 贡献', { n: giftMerit })}
+          </span>
+          <span className='sc-spacer' />
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy || giftMerit <= 0}
+            onClick={async () => {
+              if (await actPath('donate', gift)) setGift(NO_GIFT);
+            }}
+          >
+            {t('上交')}
+          </Button>
+        </div>
       </div>
       <p className='sc-muted'>
         {t(
@@ -450,6 +468,8 @@ const PathPanel = ({
 }) => {
   const { t } = useTranslation();
   const { info: world } = useWendaoPart('world');
+  const shell = useWendao();
+  const patchState = shell?.patchState;
   const [book, setBook] = useState(null);
   const [travel, setTravel] = useState(null);
   const [meditation, setMeditation] = useState(null);
@@ -458,16 +478,31 @@ const PathPanel = ({
   const [duelBusy, setDuelBusy] = useState(false);
   const identity = standing?.identity;
 
+  const applyDuelPayload = useCallback(
+    (payload) => {
+      if (!payload) return;
+      setBook(payload.book ?? null);
+      setTravel(payload.travel?.active || null);
+      setMeditation(payload.meditation?.active || null);
+      const partial = {};
+      if (payload.book !== undefined) partial.book = payload.book;
+      if (payload.travel !== undefined) partial.travel = payload.travel;
+      if (payload.meditation !== undefined) {
+        partial.meditation = payload.meditation;
+      }
+      if (Object.keys(partial).length > 0) patchState?.(partial);
+    },
+    [patchState],
+  );
+
   const loadBook = useCallback(async () => {
     const mine = ++bookSeq.current;
     const res = await gameGet('/api/game/wendao/duel/state', t);
     if (mine !== bookSeq.current) return;
     if (res.data) {
-      setBook(res.data.book);
-      setTravel(res.data.travel?.active || null);
-      setMeditation(res.data.meditation?.active || null);
+      applyDuelPayload(res.data);
     }
-  }, [t]);
+  }, [applyDuelPayload, t]);
   useEffect(() => {
     if (identity === 'loose' || identity === 'disciple') loadBook();
   }, [identity, loadBook]);
@@ -483,9 +518,7 @@ const PathPanel = ({
     setDuelBusy(false);
     bookSeq.current += 1;
     if (res.data) {
-      setBook(res.data.book);
-      setTravel(res.data.travel?.active || null);
-      setMeditation(res.data.meditation?.active || null);
+      applyDuelPayload(res.data);
     } else {
       await loadBook();
     }
@@ -495,9 +528,7 @@ const PathPanel = ({
     setDuel(null);
     if (answer?.book) {
       bookSeq.current += 1;
-      setBook(answer.book);
-      setTravel(answer.travel?.active || null);
-      setMeditation(answer.meditation?.active || null);
+      applyDuelPayload(answer);
       onDuelDone(answer);
     } else {
       loadBook();

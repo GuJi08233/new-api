@@ -40,29 +40,34 @@ const ListingRow = ({ row, view, children, note }) => {
   const text = useSectText();
   const unit = row.price / row.count;
   return (
-    <div className='sc-listing'>
-      <strong>
-        {goodsName(text, row.goods)} ×{formatAmount(row.count)}
-      </strong>
-      <span className='sc-chip is-stone'>
-        {row.price > 0
-          ? t('{{price}} 灵石', { price: formatAmount(row.price) })
-          : t('赠送')}
-      </span>
-      {row.price > 0 && row.count > 1 && (
-        <span className='sc-muted'>
-          {t('单价 {{n}}', {
-            n: unit >= 10 ? Math.round(unit) : unit.toFixed(2),
-          })}
+    <div className='sc-listing sc-market-row'>
+      <div className='sc-listing-top'>
+        <strong>
+          {goodsName(text, row.goods)} ×{formatAmount(row.count)}
+        </strong>
+        <span className='sc-chip is-stone'>
+          {row.price > 0
+            ? t('{{price}} 灵石', { price: formatAmount(row.price) })
+            : t('赠送')}
         </span>
-      )}
-      {note ?? (
-        <span className='sc-muted'>
-          {view.names[row.seller_id] || `#${row.seller_id}`}
-        </span>
-      )}
-      <span className='sc-spacer' />
-      {children}
+        {row.price > 0 && row.count > 1 && (
+          <span className='sc-muted na-tabular-nums'>
+            {t('单价 {{n}}', {
+              n: unit >= 10 ? Math.round(unit) : unit.toFixed(2),
+            })}
+          </span>
+        )}
+      </div>
+      <div className='sc-listing-foot'>
+        <div className='sc-listing-meta'>
+          {note ?? (
+            <span className='sc-muted'>
+              {view.names[row.seller_id] || `#${row.seller_id}`}
+            </span>
+          )}
+        </div>
+        <div className='sc-listing-actions'>{children}</div>
+      </div>
     </div>
   );
 };
@@ -87,52 +92,60 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
     (price > 0 || target > 0);
   return (
     <div className='sc-recipe sc-market-form'>
-      <div className='sc-building-foot'>
-        <Select
-          size='small'
-          value={goods}
-          onChange={(value) => {
-            const next = rules.goods.find((g) => g.key === value);
-            setGoods(value);
-            setCount(next.min);
-          }}
-          optionList={rules.goods.map((g) => ({
-            value: g.key,
-            label: `${goodsName(text, g.key)}（${formatAmount(stockOf(sect, g.key))}）`,
-          }))}
-          style={{ width: 180 }}
-        />
-        <span className='sc-muted'>{t('数量')}</span>
-        <InputNumber
-          size='small'
-          min={good.min}
-          max={good.max}
-          value={count}
-          onChange={(value) => setCount(Math.floor(Number(value) || 0))}
-          style={{ width: 110 }}
-        />
-        <span className='sc-muted'>{t('总价')}</span>
-        <InputNumber
-          size='small'
-          min={0}
-          max={rules.max_price}
-          value={price}
-          onChange={(value) => setPrice(Math.floor(Number(value) || 0))}
-          style={{ width: 120 }}
-        />
+      <div className='sc-market-fields'>
+        <div className='sc-market-field is-full'>
+          <Select
+            size='small'
+            className='sc-market-select'
+            value={goods}
+            onChange={(value) => {
+              const next = rules.goods.find((g) => g.key === value);
+              setGoods(value);
+              setCount(next.min);
+            }}
+            optionList={rules.goods.map((g) => ({
+              value: g.key,
+              label: `${goodsName(text, g.key)}（${formatAmount(stockOf(sect, g.key))}）`,
+            }))}
+          />
+        </div>
+        <label className='sc-market-field'>
+          <span className='sc-muted'>{t('数量')}</span>
+          <InputNumber
+            size='small'
+            className='sc-market-num'
+            min={good.min}
+            max={good.max}
+            value={count}
+            onChange={(value) => setCount(Math.floor(Number(value) || 0))}
+          />
+        </label>
+        <label className='sc-market-field'>
+          <span className='sc-muted'>{t('总价')}</span>
+          <InputNumber
+            size='small'
+            className='sc-market-num'
+            min={0}
+            max={rules.max_price}
+            value={price}
+            onChange={(value) => setPrice(Math.floor(Number(value) || 0))}
+          />
+        </label>
+        <div className='sc-market-field is-full'>
+          <span className='sc-muted'>{t('卖给')}</span>
+          <Select
+            size='small'
+            className='sc-market-select'
+            value={target}
+            onChange={setTarget}
+            optionList={[
+              { value: 0, label: t('所有掌门') },
+              ...friends.map((f) => ({ value: f.user_id, label: f.name })),
+            ]}
+          />
+        </div>
       </div>
       <div className='sc-building-foot'>
-        <span className='sc-muted'>{t('卖给')}</span>
-        <Select
-          size='small'
-          value={target}
-          onChange={setTarget}
-          optionList={[
-            { value: 0, label: t('所有掌门') },
-            ...friends.map((f) => ({ value: f.user_id, label: f.name })),
-          ]}
-          style={{ width: 180 }}
-        />
         <span className='sc-muted'>
           {price > 0
             ? t('成交后得灵石 {{n}}（抽成 {{tax}}）', {
@@ -254,6 +267,7 @@ const Market = ({ sect, busy, post, onSect }) => {
         <span className='sc-spacer' />
         <Select
           size='small'
+          className='sc-market-filter'
           value={goods}
           onChange={(value) => {
             setGoods(value);
@@ -266,7 +280,6 @@ const Market = ({ sect, busy, post, onSect }) => {
               label: goodsName(text, g.key),
             })),
           ]}
-          style={{ width: 150 }}
         />
       </h4>
       {view.listings.length === 0 ? (

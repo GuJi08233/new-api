@@ -64,24 +64,28 @@ export function ContractList({
         const spent = c.done || c.tries <= 0;
         return (
           <div key={c.id} className={`dl-row ${c.done ? 'is-done' : ''}`}>
-            <span className='dl-tier'>{tiers[c.tier - 1]}</span>
-            <span className='dl-body'>
-              <strong>{region?.name}</strong>
-              <small>{rewardLine(c, text, t)}</small>
-            </span>
-            <span className='dl-tries'>
-              {c.done
-                ? t('已完成')
-                : t('挑战 {{n}}/{{max}}', { n: c.tries, max: maxTries })}
-            </span>
-            <Button
-              size='small'
-              theme='solid'
-              disabled={busy || blocked || !!active || spent || !reachable}
-              onClick={() => onStart(c)}
-            >
-              {t('接下')}
-            </Button>
+            <div className='dl-row-top'>
+              <span className={`dl-tier is-t${c.tier}`}>
+                {tiers[c.tier - 1]}
+              </span>
+              <strong className='dl-region-name'>{region?.name}</strong>
+              <span className='dl-tries na-tabular-nums'>
+                {c.done
+                  ? t('已完成')
+                  : t('挑战 {{n}}/{{max}}', { n: c.tries, max: maxTries })}
+              </span>
+            </div>
+            <div className='dl-row-bottom'>
+              <small className='dl-rewards'>{rewardLine(c, text, t)}</small>
+              <Button
+                size='small'
+                theme='solid'
+                disabled={busy || blocked || !!active || spent || !reachable}
+                onClick={() => onStart(c)}
+              >
+                {t('接下')}
+              </Button>
+            </div>
           </div>
         );
       })}
@@ -95,7 +99,7 @@ export function ActiveDuelNotice({ active, busy, onGiveUp }) {
   const kinds = getDuelKindNames(t);
   if (!active) return null;
   return (
-    <div className='dl-active'>
+    <div className='dl-active' role='status'>
       <span>
         {t(
           '有一场{{kind}}没打完。刷新或离开页面以后只能放弃，用掉的挑战不退。',

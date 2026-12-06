@@ -1,0 +1,204 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useMemo } from 'react';
+import { ArrowLeft, Bell, Coins, Gem, HelpCircle, Trophy } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { formatCoins } from '../common/api';
+import { SoundToggle } from '../common/effects';
+import { formatAmount } from '../sect/format';
+import { getRealmNames } from '../sect/text';
+import Portrait from './art/Portrait';
+import { URGENT_KEYS } from './Agenda';
+import { useWendao } from './store';
+
+const SOUND_TOOLTIP_POSITION = 'bottomRight';
+
+const TopHud = ({ minimal = false }) => {
+  const { t } = useTranslation();
+  const {
+    heroState,
+    sectState,
+    balance,
+    agenda,
+    now,
+    openSheet,
+    hasActiveRules,
+    exitToGames,
+  } = useWendao();
+
+  const realms = useMemo(() => getRealmNames(t), [t]);
+  const hero = heroState?.hero || null;
+
+  const syncedAt = Number.isFinite(
+    Number(hero?.now || heroState?.syncedAt || now),
+  )
+    ? Number(hero?.now || heroState?.syncedAt || now)
+    : 0;
+  const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
+  const elapsed = hero && !hero.travel ? Math.max(0, safeNow - syncedAt) : 0;
+  const heroExp = Number.isFinite(Number(hero?.exp)) ? Number(hero.exp) : 0;
+  const heroRate = Number.isFinite(Number(hero?.rate)) ? Number(hero.rate) : 0;
+  const heroNeed = Number.isFinite(Number(hero?.need)) ? Number(hero.need) : 0;
+  const exp = hero
+    ? hero.bottleneck
+      ? heroNeed
+      : Math.min(heroExp + (heroRate * elapsed) / 3600, heroNeed)
+    : 0;
+  const rawPct = hero
+    ? hero.bottleneck
+      ? 100
+      : heroNeed > 0
+        ? (exp / heroNeed) * 100
+        : 0
+    : 0;
+  const expPct = Number.isFinite(rawPct)
+    ? Math.max(0, Math.min(100, rawPct))
+    : 0;
+  const breakReady = Boolean(
+    hero?.bottleneck &&
+      hero?.break_key &&
+      (hero?.keys?.[hero.break_key] || 0) > 0,
+  );
+
+  const stone = heroState?.res?.stone ?? sectState?.sect?.res?.stone ?? 0;
+  const todos = agenda?.todos || [];
+  const urgentCount = todos.filter((todo) => URGENT_KEYS.has(todo.key)).length;
+  const badgeCount = urgentCount > 0 ? urgentCount : todos.length;
+
+  return (
+    <header className='wd-top-hud' data-testid='wendao-top-hud'>
+      <div className='wd-hud-left'>
+        <button
+          type='button'
+          className='wd-hud-icon-btn wd-hud-exit'
+          data-testid='wendao-exit-btn'
+          aria-label={t('返回游戏中心')}
+          onClick={exitToGames}
+        >
+          <ArrowLeft size={16} aria-hidden />
+        </button>
+
+        {minimal ? (
+          <span className='wd-hud-brand'>{t('问道')}</span>
+        ) : (
+          <button
+            type='button'
+            className='wd-hud-hero'
+            data-testid='wendao-hud-hero'
+            aria-label={t('角色')}
+            onClick={() => openSheet('hero')}
+          >
+            <span
+              className={`wd-hud-avatar${breakReady ? ' is-break-ready' : ''}`}
+              title={breakReady ? t('机缘在手，可以突破了') : undefined}
+            >
+              <Portrait who={hero ? `hero_${hero.class}` : 'hero_warrior'} />
+            </span>
+            <span className='wd-hud-hero-meta'>
+              <span className='wd-hud-realm'>
+                {hero
+                  ? t('{{realm}} {{layer}} 层', {
+                      realm: realms[hero.realm ?? 0] || '',
+                      layer: hero.layer || 1,
+                    })
+                  : t('踏入仙途')}
+              </span>
+              <span className='wd-hud-exp-track' aria-hidden>
+                <span
+                  className={`wd-hud-exp-fill${breakReady ? ' is-break-ready' : ''}`}
+                  style={{ width: `${expPct}%` }}
+                />
+              </span>
+            </span>
+          </button>
+        )}
+      </div>
+
+      <div className='wd-hud-right'>
+        {!minimal && (
+          <>
+            <button
+              type='button'
+              className='wd-hud-resources na-tabular-nums'
+              data-testid='wendao-hud-resources'
+              aria-label={t('储物袋')}
+              onClick={() => openSheet('bag')}
+            >
+              <span className='wd-hud-res-row'>
+                <Gem size={10} aria-hidden />
+                <span>{formatAmount(stone)}</span>
+              </span>
+              <span className='wd-hud-res-row is-coin'>
+                <Coins size={10} aria-hidden />
+                <span>{formatCoins(balance)}</span>
+              </span>
+            </button>
+
+            <button
+              type='button'
+              className='wd-hud-icon-btn'
+              data-testid='wendao-hud-agenda'
+              aria-label={t('待办')}
+              onClick={() => openSheet('agenda')}
+            >
+              <Bell size={15} aria-hidden />
+              {badgeCount > 0 && (
+                <span
+                  className={`wd-hud-badge na-tabular-nums${urgentCount > 0 ? ' is-urgent' : ''}`}
+                  aria-label={t('{{n}} 件待办', { n: badgeCount })}
+                >
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type='button'
+              className='wd-hud-icon-btn'
+              data-testid='wendao-hud-rankings'
+              aria-label={t('风云榜')}
+              onClick={() => openSheet('rankings')}
+            >
+              <Trophy size={15} aria-hidden />
+            </button>
+
+            {hasActiveRules && (
+              <button
+                type='button'
+                className='wd-hud-icon-btn'
+                data-testid='wendao-hud-rules'
+                aria-label={t('玩法说明')}
+                onClick={() => openSheet('rules')}
+              >
+                <HelpCircle size={15} aria-hidden />
+              </button>
+            )}
+          </>
+        )}
+
+        <span className='wd-hud-sound'>
+          <SoundToggle tooltipPosition={SOUND_TOOLTIP_POSITION} />
+        </span>
+      </div>
+    </header>
+  );
+};
+
+export default TopHud;

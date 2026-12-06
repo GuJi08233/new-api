@@ -73,7 +73,7 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
             size='small'
             type='tertiary'
             icon={<Anvil size={13} />}
-            onClick={() => onGo({ tab: 'cave', view: 'forge' })}
+            onClick={() => onGo({ part: 'cave', view: 'forge' })}
           >
             {t('去器室祭炼')}
           </Button>

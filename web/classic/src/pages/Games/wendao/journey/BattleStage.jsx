@@ -18,15 +18,17 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, Modal } from '@douyinfe/semi-ui';
+import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { StageMessage } from '../../common/SideBox';
+import { newRequestId } from '../../common/api';
 import { useDungeonText } from '../../dungeon/parts';
 import { useSectText } from '../../sect/parts';
-import { newRequestId } from '../../common/api';
+import { useWendaoConfirm } from '../confirm';
 import Fight from '../doufa/Fight';
 import { FPS } from '../doufa/engine';
-import { heroEventLines } from './lines';
 import DefeatReview from './DefeatReview';
+import { heroEventLines } from './lines';
 import { getNodeText } from './text';
 import '../doufa/doufa.css';
 
@@ -36,21 +38,27 @@ const BattleStage = ({
   busy,
   fight,
   ended,
+  error = '',
   onClear,
   onFlee,
   onBack,
   onGo,
 }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
   const text = useDungeonText();
   const sectText = useSectText();
   const nodes = getNodeText(t);
   const [replay, setReplay] = useState(null);
+
   const flee = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    Modal.confirm({
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen?.();
+    }
+    confirm({
       title: t('退出这场战斗？'),
       content: t('退走算作落败，没有奖励；开战时消耗的丹符不退。'),
+      okType: 'danger',
       onOk: onFlee,
     });
   };
@@ -59,41 +67,43 @@ const BattleStage = ({
     const summary = heroEventLines(ended.events, t, text, sectText);
     const seconds = Math.floor((ended.ticks || 0) / FPS);
     return (
-      <div className={`df-card df-result ${ended.won ? 'is-won' : ''}`}>
-        <h3>
-          {ended.won
-            ? t('战斗胜利')
-            : ended.fled
-              ? t('暂且退走')
-              : t('败下阵来')}
-        </h3>
-        {!ended.fled && (
-          <ul className='df-stats'>
-            <li>
-              {t('用时 {{time}}', {
-                time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
-              })}
-            </li>
-            <li>{t('击败 {{n}}', { n: ended.kills || 0 })}</li>
-            <li>{t('打出伤害 {{n}}', { n: ended.damage_dealt || 0 })}</li>
-            <li>{t('受到伤害 {{n}}', { n: ended.damage_taken || 0 })}</li>
-          </ul>
-        )}
-        <div className='jn-result'>
-          {summary.lines.map((line, index) => (
-            <p key={index}>{line}</p>
-          ))}
-          {summary.gains.length > 0 && (
-            <p className='jn-muted'>{summary.gains.join(' · ')}</p>
+      <div className='jn-battle-overlay is-recap'>
+        <div className={`df-card df-result ${ended.won ? 'is-won' : ''}`}>
+          <h3 className='jn-battle-recap-title'>
+            {ended.won
+              ? t('战斗胜利')
+              : ended.fled
+                ? t('暂且退走')
+                : t('败下阵来')}
+          </h3>
+          {!ended.fled && (
+            <ul className='df-stats na-tabular-nums'>
+              <li>
+                {t('用时 {{time}}', {
+                  time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+                })}
+              </li>
+              <li>{t('击败 {{n}}', { n: ended.kills || 0 })}</li>
+              <li>{t('打出伤害 {{n}}', { n: ended.damage_dealt || 0 })}</li>
+              <li>{t('受到伤害 {{n}}', { n: ended.damage_taken || 0 })}</li>
+            </ul>
           )}
-        </div>
-        {!ended.won && !ended.fled && (
-          <DefeatReview events={ended.events} onGo={onGo} />
-        )}
-        <div className='df-actions'>
-          <Button theme='solid' onClick={onBack}>
-            {t('返回地图')}
-          </Button>
+          <div className='jn-result'>
+            {summary.lines.map((line, index) => (
+              <p key={index}>{line}</p>
+            ))}
+            {summary.gains.length > 0 && (
+              <p className='jn-muted'>{summary.gains.join(' · ')}</p>
+            )}
+          </div>
+          {!ended.won && !ended.fled && (
+            <DefeatReview events={ended.events} onGo={onGo} />
+          )}
+          <div className='df-actions jn-battle-recap-actions'>
+            <Button theme='solid' block onClick={onBack}>
+              {t('返回地图')}
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -117,54 +127,67 @@ const BattleStage = ({
     onClear(recorded);
   };
 
-  return (
-    <div className='df-panel'>
-      <h4>{title}</h4>
-      {replay ? (
-        <div className='df-card'>
-          <p className='df-muted'>
-            {busy
-              ? t('正在核对这一间房…')
-              : t('操作记录已保留，可以重新提交核对。')}
-          </p>
-          <div className='df-actions'>
-            <Button
-              theme='solid'
-              disabled={busy}
-              onClick={() => onClear(replay)}
-            >
-              {t('重新提交')}
-            </Button>
-            <Button disabled={busy} onClick={flee}>
-              {t('退走')}
-            </Button>
-          </div>
-        </div>
-      ) : fight ? (
-        <>
+  if (fight && !replay) {
+    return (
+      <div className='jn-battle-overlay is-fighting'>
+        <div className='jn-battle-arena'>
           <Fight
             key={fight.token}
             seed={fight.seed}
             setup={fight.setup}
+            title={title}
             onEnd={submit}
             onExit={flee}
             exitLabel={t('退走')}
           />
-          <p className='df-muted'>
-            {t('离开或刷新后只能退走；打完的操作记录会交给服务端核对。')}
-          </p>
-        </>
-      ) : (
-        <div className='df-card'>
-          <p className='df-lead'>{t('这一场已经开始过了，只能放弃')}</p>
-          <p className='df-muted'>
-            {t('离开或刷新后只能退走；打完的操作记录会交给服务端核对。')}
-          </p>
-          <Button disabled={busy} onClick={flee}>
-            {t('退走')}
-          </Button>
+          {error && <StageMessage kind='error'>{error}</StageMessage>}
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className='jn-battle-overlay'>
+      <header className='jn-battle-bar'>
+        <h4 className='jn-battle-title'>{title}</h4>
+      </header>
+      <div className='jn-battle-body'>
+        {replay ? (
+          <div className='df-card'>
+            <p className='df-muted'>
+              {busy
+                ? t('正在核对这一间房…')
+                : t('操作记录已保留，可以重新提交核对。')}
+            </p>
+            {error && <StageMessage kind='error'>{error}</StageMessage>}
+            <div className='df-actions'>
+              <Button
+                theme='solid'
+                disabled={busy}
+                onClick={() => onClear(replay)}
+              >
+                {t('重新提交')}
+              </Button>
+              <Button disabled={busy} onClick={flee}>
+                {t('退走')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className='df-card'>
+            <p className='df-lead'>{t('这一场已经开始过了，只能放弃')}</p>
+            <p className='df-muted'>
+              {t('离开或刷新后只能退走；打完的操作记录会交给服务端核对。')}
+            </p>
+            {error && <StageMessage kind='error'>{error}</StageMessage>}
+            <div className='df-actions'>
+              <Button disabled={busy} onClick={flee}>
+                {t('退走')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

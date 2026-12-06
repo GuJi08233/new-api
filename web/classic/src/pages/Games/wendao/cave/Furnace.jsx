@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, Modal } from '@douyinfe/semi-ui';
+import { Button } from '@douyinfe/semi-ui';
 import { Flame, Pill, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -29,6 +29,7 @@ import {
   useSectText,
 } from '../../sect/parts';
 import FurnaceArt from '../art/FurnaceArt';
+import { useWendaoConfirm } from '../confirm';
 import { getElixirText, getFireText, getGradeNames, gradeOdds } from './text';
 
 // 品质的几率写成"上品 30% · 中品 45% · 下品 25%"。
@@ -118,6 +119,7 @@ const BrewCard = ({ brew, index, now, rules, text, busy, act }) => {
 // 丹室：正在炼的几炉、丹方(选火候开炉)与炼好的丹(服用)。
 const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
   const sectText = useSectText();
   const rules = info.elixir;
   const text = getElixirText(t, hero, rules.golden_max);
@@ -138,7 +140,7 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   const takeElixir = (recipe, grade) => {
     const existing = hero.buffs?.[recipe.id];
     if (existing?.left > 0 && recipe.battles?.length) {
-      Modal.confirm({
+      confirm({
         title: t('覆盖现有药力？'),
         content: t(
           '当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。',

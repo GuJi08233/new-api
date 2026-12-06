@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ChapterScene from '../art/Scene';
 import EnemyArt from '../art/EnemyArt';
@@ -32,21 +33,31 @@ const reducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// 一段剧情：章节底图上一个对话框，左边是说话人的画像，台词逐字出现；点对话框(或按回车、空格)先补全这一句，再翻到
+// 一段剧情：全屏水墨底图配底部对话框，左边是说话人的画像，台词逐字出现；点对话框(或按回车、空格)先补全这一句，再翻到
 // 下一句。最后一句显示完后出现 doneLabel 按钮；有抉择(choices：key、label 与一句奖励说明 hint)时换成几个选项，
-// 选了以后 onDone 收到所选的 key。可以随时跳到最后一句。
-const StoryDialog = ({ lines, chapter, title, doneLabel, choices, onDone }) => {
+// 选了以后 onDone 收到所选的 key。可以随时跳到最后一句并直接展开全文。
+const StoryDialog = ({
+  lines,
+  chapter,
+  title,
+  doneLabel,
+  choices,
+  onDone,
+  onClose,
+}) => {
   const { t } = useTranslation();
   const cast = getCast(t);
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
-  const current = lines[index];
-  const full = current.text.length;
-  const last = index === lines.length - 1;
+  const revealAllRef = useRef(false);
+  const current = lines[index] || lines[0];
+  const full = current ? current.text.length : 0;
+  const last = index >= lines.length - 1;
   const typing = shown < full;
 
   useEffect(() => {
-    if (reducedMotion()) {
+    if (reducedMotion() || revealAllRef.current) {
+      revealAllRef.current = false;
       setShown(full);
       return undefined;
     }
@@ -74,76 +85,95 @@ const StoryDialog = ({ lines, chapter, title, doneLabel, choices, onDone }) => {
     }
   };
 
+  if (!current) return null;
+
   const speaker = cast[current.who] || cast.narrator;
   const narrator = !speaker.name;
   return (
     <div className='wd-story'>
       <ChapterScene chapter={chapter} className='wd-story-scene' />
-      {title && <h3 className='wd-story-title'>{title}</h3>}
-      <div
-        className={`wd-story-box ${narrator ? 'is-narrator' : ''}`}
-        role='button'
-        tabIndex={0}
-        aria-label={t('下一句')}
-        onClick={advance}
-        onKeyDown={onKey}
-      >
-        {!narrator && (
-          <span className='wd-story-face' key={current.who}>
-            {speaker.enemy ? (
-              <EnemyArt id={speaker.enemy} />
-            ) : (
-              <Portrait who={speaker.portrait} />
-            )}
-          </span>
-        )}
-        <div className='wd-story-body'>
-          {!narrator && <div className='wd-story-name'>{speaker.name}</div>}
-          <p aria-live='polite'>
-            {current.text.slice(0, shown)}
-            {typing && <span className='wd-story-caret' aria-hidden />}
-          </p>
-        </div>
-        {!typing && !last && (
-          <span className='wd-story-more' aria-hidden>
-            ▾
-          </span>
+      <div className='wd-story-scrim' aria-hidden />
+      <div className='wd-story-top'>
+        {title && <h3 className='wd-story-title'>{title}</h3>}
+        {onClose && (
+          <button
+            type='button'
+            className='wd-story-close'
+            aria-label={t('关闭')}
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden />
+          </button>
         )}
       </div>
-      {last && !typing && choices?.length > 0 && (
-        <div className='wd-story-choices' role='group' aria-label={t('抉择')}>
-          {choices.map((choice) => (
-            <button
-              type='button'
-              key={choice.key}
-              className='wd-story-choice'
-              onClick={() => onDone(choice.key)}
-            >
-              <strong>{choice.label}</strong>
-              {choice.hint && <span>{choice.hint}</span>}
-            </button>
-          ))}
+      <div className='wd-story-dock'>
+        <div
+          className={`wd-story-box ${narrator ? 'is-narrator' : ''}`}
+          role='button'
+          tabIndex={0}
+          aria-label={t('下一句')}
+          onClick={advance}
+          onKeyDown={onKey}
+        >
+          {!narrator && (
+            <span className='wd-story-face' key={current.who}>
+              {speaker.enemy ? (
+                <EnemyArt id={speaker.enemy} />
+              ) : (
+                <Portrait who={speaker.portrait} />
+              )}
+            </span>
+          )}
+          <div className='wd-story-body'>
+            {!narrator && <div className='wd-story-name'>{speaker.name}</div>}
+            <p aria-live='polite'>
+              {current.text.slice(0, shown)}
+              {typing && <span className='wd-story-caret' aria-hidden />}
+            </p>
+          </div>
+          {!typing && !last && (
+            <span className='wd-story-more' aria-hidden>
+              ▾
+            </span>
+          )}
         </div>
-      )}
-      <div className='wd-story-actions'>
-        <span className='wd-story-count'>
-          {index + 1} / {lines.length}
-        </span>
-        {!last && (
-          <Button
-            theme='borderless'
-            onClick={() => {
-              setIndex(lines.length - 1);
-            }}
-          >
-            {t('跳过')}
-          </Button>
+        {last && !typing && choices?.length > 0 && (
+          <div className='wd-story-choices' role='group' aria-label={t('抉择')}>
+            {choices.map((choice) => (
+              <button
+                type='button'
+                key={choice.key}
+                className='wd-story-choice'
+                onClick={() => onDone(choice.key)}
+              >
+                <strong>{choice.label}</strong>
+                {choice.hint && <span>{choice.hint}</span>}
+              </button>
+            ))}
+          </div>
         )}
-        {last && !typing && !choices?.length && (
-          <Button theme='solid' onClick={() => onDone()}>
-            {doneLabel}
-          </Button>
-        )}
+        <div className='wd-story-actions'>
+          <span className='wd-story-count na-tabular-nums'>
+            {index + 1} / {lines.length}
+          </span>
+          {!last && (
+            <Button
+              size='small'
+              theme='borderless'
+              onClick={() => {
+                revealAllRef.current = true;
+                setIndex(lines.length - 1);
+              }}
+            >
+              {t('跳过')}
+            </Button>
+          )}
+          {last && !typing && !choices?.length && (
+            <Button theme='solid' onClick={() => onDone()}>
+              {doneLabel}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

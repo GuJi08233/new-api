@@ -23,6 +23,7 @@ import { Flag, Shield, Swords, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
 import { gameGet } from '../common/api';
+import { PhoneOverlay } from '../wendao/Sheet';
 import { CostChips, ElementTag, realmLabel, useSectText } from './parts';
 import { DuelBoard, useHomeDisciples, useTeamPicker } from './Tournament';
 
@@ -53,40 +54,42 @@ const ArenaEnd = ({ round, names, dailyRuns, onBack }) => {
     title = t('已认输，击败 {{n}} 名守擂弟子', { n: tour.wins });
   const delta = round.battle?.attacker_delta;
   return (
-    <div className={`sc-end ${won ? 'is-won' : 'is-lost'}`}>
-      {won ? <Trophy size={44} /> : <Flag size={44} />}
-      <h3>{title}</h3>
-      <span className='sc-muted'>
-        {t('对手：{{name}}', { name: names[round.defender] || '-' })}
-        {delta !== undefined &&
-          ` · ${t('积分 {{delta}}', { delta: delta > 0 ? `+${delta}` : delta })}`}
-      </span>
-      <div className='sc-end-gains'>
-        {detail.stone > 0 || detail.rep > 0 ? (
-          <>
-            <span>{t('宗门所得')}</span>
-            <CostChips
-              cost={{ stone: detail.stone, rep: detail.rep }}
-              sign='+'
-            />
-          </>
-        ) : (
-          <span className='sc-muted'>
-            {t('今天前 {{n}} 次论剑才有声望与灵石，这次只记积分', {
-              n: dailyRuns,
-            })}
-          </span>
-        )}
-        {detail.pills > 0 && (
-          <span className='sc-muted'>
-            {t('{{n}} 颗回春丹已放回丹房', { n: detail.pills })}
-          </span>
-        )}
+    <PhoneOverlay open onBack={onBack} className='sc-duel-overlay is-end'>
+      <div className={`sc-end ${won ? 'is-won' : 'is-lost'}`}>
+        {won ? <Trophy size={44} /> : <Flag size={44} />}
+        <h3>{title}</h3>
+        <span className='sc-muted'>
+          {t('对手：{{name}}', { name: names[round.defender] || '-' })}
+          {delta !== undefined &&
+            ` · ${t('积分 {{delta}}', { delta: delta > 0 ? `+${delta}` : delta })}`}
+        </span>
+        <div className='sc-end-gains'>
+          {detail.stone > 0 || detail.rep > 0 ? (
+            <>
+              <span>{t('宗门所得')}</span>
+              <CostChips
+                cost={{ stone: detail.stone, rep: detail.rep }}
+                sign='+'
+              />
+            </>
+          ) : (
+            <span className='sc-muted'>
+              {t('今天前 {{n}} 次论剑才有声望与灵石，这次只记积分', {
+                n: dailyRuns,
+              })}
+            </span>
+          )}
+          {detail.pills > 0 && (
+            <span className='sc-muted'>
+              {t('{{n}} 颗回春丹已放回丹房', { n: detail.pills })}
+            </span>
+          )}
+        </div>
+        <Button theme='solid' onClick={onBack}>
+          {t('回到论剑')}
+        </Button>
       </div>
-      <Button theme='solid' onClick={onBack}>
-        {t('回到论剑')}
-      </Button>
-    </div>
+    </PhoneOverlay>
   );
 };
 
@@ -166,6 +169,7 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
       <div className='sc-building-foot'>
         <span className='sc-spacer' />
         <Button
+          size='small'
           theme='solid'
           disabled={busy || defense.length === 0}
           onClick={() => onDefend(defense)}
@@ -198,7 +202,7 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
           <div key={opponent.user_id} className='sc-mission sc-opponent'>
             <div className='sc-mission-head'>
               <strong>{userName(opponent.user_id)}</strong>
-              <span className='sc-muted'>
+              <span className='sc-muted na-tabular-nums'>
                 {t('积分 {{rating}}', { rating: opponent.rating })} ·{' '}
                 {t('守擂战力 {{power}}', {
                   power: defenders.reduce((sum, f) => sum + f.power, 0),
@@ -230,14 +234,16 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
             key={entry.user_id}
             className={entry.user_id === overview.self ? 'is-me' : ''}
           >
-            <span className='sc-ladder-rank'>{index + 1}</span>
-            <strong>{userName(entry.user_id)}</strong>
+            <span className='sc-ladder-who'>
+              <span className='sc-ladder-rank'>{index + 1}</span>
+              <strong>{userName(entry.user_id)}</strong>
+            </span>
             <span className='sc-spacer' />
-            <span className='sc-muted'>
+            <span className='sc-muted sc-ladder-meta na-tabular-nums'>
               {t('挑战 {{wins}} 胜', { wins: entry.wins })} ·{' '}
               {t('守擂 {{wins}} 胜', { wins: entry.defend_wins })}
             </span>
-            <strong>{entry.rating}</strong>
+            <strong className='na-tabular-nums'>{entry.rating}</strong>
           </li>
         ))}
       </ol>
@@ -263,7 +269,7 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
                         name: userName(battle.attacker),
                         result: won ? t('守住了') : t('失守'),
                       })}
-                  <span className='sc-muted'>
+                  <span className='sc-muted na-tabular-nums'>
                     {' '}
                     {t('积分 {{delta}}', {
                       delta: delta > 0 ? `+${delta}` : delta,
@@ -280,9 +286,20 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
 };
 
 // 论剑页。round 是进行中或刚结束的一场挑战，由宗门页保管(打开页面时读出进行中的一场)。
-const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
+const Arena = ({
+  sect,
+  now,
+  busy,
+  post,
+  round,
+  setRound,
+  onSettled,
+  error,
+  onClearError,
+}) => {
   const { t } = useTranslation();
   const [overview, setOverview] = useState(null);
+  const [retryAction, setRetryAction] = useState(null);
 
   const load = useCallback(async () => {
     const response = await gameGet('/api/game/wendao/sect/arena', t);
@@ -298,6 +315,7 @@ const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
   };
 
   const challenge = async (opponent, team) => {
+    setRetryAction(null);
     const data = await post('/api/game/wendao/sect/arena/start', {
       opponent,
       team,
@@ -309,6 +327,7 @@ const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
 
   const move = async (action, index = 0) => {
     if (!round || round.status !== 'playing') return;
+    setRetryAction(null);
     const data = await post('/api/game/wendao/sect/arena/action', {
       session_id: round.session_id,
       version: round.version,
@@ -320,7 +339,16 @@ const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
         `/api/game/wendao/sect/arena/battle?session_id=${round.session_id}`,
         t,
       );
-      if (response.data?.session) setRound(response.data.session);
+      const latest = response.data?.session;
+      if (latest) {
+        setRound(latest);
+        if (latest.status === 'finished') {
+          onSettled(latest);
+          load();
+          return;
+        }
+      }
+      setRetryAction({ action, index });
       return;
     }
     setRound(data);
@@ -338,7 +366,11 @@ const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
         round={round}
         names={names}
         dailyRuns={overview.daily_runs}
-        onBack={() => setRound(null)}
+        onBack={() => {
+          setRound(null);
+          setRetryAction(null);
+          onClearError?.();
+        }}
       />
     );
   }
@@ -355,6 +387,10 @@ const Arena = ({ sect, now, busy, post, round, setRound, onSettled }) => {
         })}
         abandonContent={t('认输后这场论剑按落败计算积分。')}
         opponentLabel={names[round.defender] || ''}
+        error={error}
+        onRetry={
+          retryAction ? () => move(retryAction.action, retryAction.index) : null
+        }
       />
     );
   }

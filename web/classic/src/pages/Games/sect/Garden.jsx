@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Button, Select, Tag } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -31,6 +31,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { gameGet, gamePostOnce } from '../common/api';
 import CropArt from '../wendao/art/CropArt';
+import { WendaoPanelContext, useWendao } from '../wendao/store';
 import {
   Bar,
   CostChips,
@@ -138,12 +139,12 @@ const PlotCard = ({ plot, index, now, crops, sect, busy, act, visit }) => {
         ) : stage === 0 ? (
           <Select
             size='small'
+            className='sc-full-select'
             placeholder={t('播种…')}
             value={undefined}
             disabled={busy || options.length === 0}
             optionList={options}
             onChange={(crop) => act('plant', { index, crop })}
-            style={{ width: '100%' }}
           />
         ) : stage === 3 ? (
           <Button
@@ -230,12 +231,16 @@ const SeedList = ({ sect, garden, field, empty, busy, act }) => {
 // 串门：道友列表，点进去看对方的灵田，浇灌或摘取。
 const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const registerBackHandler = shell?.registerBackHandler;
+  const panel = useContext(WendaoPanelContext);
+  const isActive = panel?.isActive ?? true;
   const [list, setList] = useState(null);
   const [left, setLeft] = useState({ water: 0, pick: 0 });
   const [visiting, setVisiting] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     const response = await gameGet('/api/game/wendao/sect/garden/neighbors', t);
     setLoading(false);
@@ -245,7 +250,17 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
       water: response.data.water_left,
       pick: response.data.pick_left,
     });
-  };
+  }, [t]);
+
+  const leaveVisit = useCallback(() => {
+    setVisiting(null);
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!visiting || !isActive || !registerBackHandler) return undefined;
+    return registerBackHandler(leaveVisit, 30);
+  }, [visiting, isActive, registerBackHandler, leaveVisit]);
 
   const open = async (neighbor) => {
     setLoading(true);
@@ -278,22 +293,19 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
 
   if (visiting) {
     return (
-      <>
-        <h4 className='sc-heading'>
+      <div className='sc-visit-view' data-testid='sect-garden-visit'>
+        <div className='sc-visit-head'>
           <Button
             size='small'
-            theme='borderless'
+            theme='light'
             icon={<ArrowLeft size={14} />}
-            onClick={() => {
-              setVisiting(null);
-              load();
-            }}
+            onClick={leaveVisit}
           >
             {t('返回')}
           </Button>
-          {t('{{name}}的灵田', { name: visiting.name })}
-          {counters}
-        </h4>
+          <strong>{t('{{name}}的灵田', { name: visiting.name })}</strong>
+        </div>
+        <div className='sc-visit-counters'>{counters}</div>
         <div className='sc-plots'>
           {visiting.plots.map((plot, index) => (
             <PlotCard
@@ -310,7 +322,7 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
             />
           ))}
         </div>
-      </>
+      </div>
     );
   }
 

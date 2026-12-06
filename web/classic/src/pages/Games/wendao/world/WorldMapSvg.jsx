@@ -24,15 +24,16 @@ import { ink, pinePath, ridge, scatter, stroke } from '../art/ink';
 import { REGION_IDS, getRegionText } from '../duel/text';
 
 const W = 680;
-const H = 370;
+const H = 410;
 
 // 沧澜界五域坐标与色系：青岚(东域)、赤霞(南境)、北冥(极北)、万妖(西荒)、九幽(地脉尽头)。
+// 间距与字号针对 360–430px 手机屏幕缩放后的清晰度与点按热区做了调优，避免标注重叠或出界。
 const REGION_NODES = [
-  { id: 'qinglan', x: 536, y: 174, tint: 'acc-green', badgeDy: 34 },
-  { id: 'chixia', x: 406, y: 292, tint: 'acc-fire', badgeDy: 34 },
-  { id: 'beiming', x: 342, y: 84, tint: 'acc-ice', badgeDy: 34 },
-  { id: 'wanyao', x: 146, y: 186, tint: 'acc-green', badgeDy: 34 },
-  { id: 'jiuyou', x: 186, y: 306, tint: 'acc-violet', badgeDy: 34 },
+  { id: 'qinglan', x: 540, y: 176, tint: 'acc-green', badgeDy: 46 },
+  { id: 'chixia', x: 452, y: 304, tint: 'acc-fire', badgeDy: 46 },
+  { id: 'beiming', x: 340, y: 82, tint: 'acc-ice', badgeDy: 46 },
+  { id: 'wanyao', x: 140, y: 184, tint: 'acc-green', badgeDy: 46 },
+  { id: 'jiuyou', x: 212, y: 308, tint: 'acc-violet', badgeDy: 46 },
 ];
 
 // 五域之间的仙路连线：按境界推进顺序勾勒山海通途。
@@ -44,8 +45,8 @@ const ROUTE_PAIRS = [
   [3, 4],
 ];
 
-const SNOW_DOTS = scatter(26, 17, 240, 110);
-const RIFT_DOTS = scatter(18, 91, 150, 90);
+const SNOW_DOTS = scatter(24, 17, 240, 108);
+const RIFT_DOTS = scatter(16, 91, 160, 96);
 
 const WorldMapSvg = ({
   selected,
@@ -57,6 +58,7 @@ const WorldMapSvg = ({
   realms = [],
   sects = {},
   onSelect,
+  onOpenActivity,
 }) => {
   const { t } = useTranslation();
   const regions = getRegionText(t);
@@ -97,7 +99,7 @@ const WorldMapSvg = ({
               style={{ stopColor: 'var(--wd-acc-ice)', stopOpacity: 0 }}
             />
           </radialGradient>
-          <radialGradient id='wd-wm-south' cx='60%' cy='82%' r='32%'>
+          <radialGradient id='wd-wm-south' cx='66%' cy='80%' r='32%'>
             <stop
               offset='0'
               style={{ stopColor: 'var(--wd-acc-fire)', stopOpacity: 0.2 }}
@@ -107,7 +109,7 @@ const WorldMapSvg = ({
               style={{ stopColor: 'var(--wd-acc-fire)', stopOpacity: 0 }}
             />
           </radialGradient>
-          <radialGradient id='wd-wm-abyss' cx='26%' cy='86%' r='26%'>
+          <radialGradient id='wd-wm-abyss' cx='28%' cy='82%' r='28%'>
             <stop
               offset='0'
               style={{ stopColor: 'var(--wd-acc-violet)', stopOpacity: 0.26 }}
@@ -117,7 +119,7 @@ const WorldMapSvg = ({
               style={{ stopColor: 'var(--wd-acc-violet)', stopOpacity: 0 }}
             />
           </radialGradient>
-          <radialGradient id='wd-wm-east' cx='80%' cy='48%' r='28%'>
+          <radialGradient id='wd-wm-east' cx='80%' cy='46%' r='28%'>
             <stop
               offset='0'
               style={{ stopColor: 'var(--wd-acc-green)', stopOpacity: 0.2 }}
@@ -148,52 +150,52 @@ const WorldMapSvg = ({
         <g
           style={{
             fill: 'var(--wd-ink-3)',
-            fillOpacity: 0.55,
+            fillOpacity: 0.58,
             fontFamily: 'var(--wd-serif)',
-            fontSize: 11,
+            fontSize: 14,
           }}
           aria-hidden='true'
         >
-          <text x={W / 2} y='26' textAnchor='middle'>
+          <text x={W / 2} y='28' textAnchor='middle'>
             {t('北')}
           </text>
           <text x={W / 2} y={H - 16} textAnchor='middle'>
             {t('南')}
           </text>
-          <text x='24' y={H / 2 + 4} textAnchor='middle'>
+          <text x='26' y={H / 2 + 5} textAnchor='middle'>
             {t('西')}
           </text>
-          <text x={W - 24} y={H / 2 + 4} textAnchor='middle'>
+          <text x={W - 26} y={H / 2 + 5} textAnchor='middle'>
             {t('东')}
           </text>
         </g>
 
         {/* 左上角舆图题印 */}
-        <g transform='translate(28 30)' aria-hidden='true'>
+        <g transform='translate(26 26)' aria-hidden='true'>
           <rect
             x='0'
             y='0'
-            width='74'
-            height='24'
-            rx='4'
+            width='92'
+            height='30'
+            rx='5'
             style={ink('red', 0.12)}
           />
           <rect
             x='0'
             y='0'
-            width='74'
-            height='24'
-            rx='4'
-            style={stroke('red', 1, 0.55)}
+            width='92'
+            height='30'
+            rx='5'
+            style={stroke('red', 1.2, 0.58)}
           />
           <text
-            x='37'
-            y='16'
+            x='46'
+            y='20'
             textAnchor='middle'
             style={{
               fill: 'var(--wd-red)',
               fontFamily: 'var(--wd-serif)',
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: 700,
               letterSpacing: 3,
             }}
@@ -206,49 +208,49 @@ const WorldMapSvg = ({
         <g aria-hidden='true'>
           <path
             d={ridge({
-              y: 128,
-              amp: 34,
+              y: 138,
+              amp: 36,
               seed: 150,
               width: W,
               height: H,
               sharp: 1.4,
             })}
-            style={ink('mtn-2', 0.16)}
+            style={ink('mtn-2', 0.15)}
           />
           <path
             d={ridge({
-              y: 238,
+              y: 264,
               amp: 42,
               seed: 42,
               width: W,
               height: H,
               sharp: 0.8,
             })}
-            style={ink('mtn-2', 0.14)}
+            style={ink('mtn-2', 0.13)}
           />
           {/* 贯穿沧澜界的灵脉江河 */}
           <path
-            d='M 290 22 C 330 92, 430 132, 486 184 C 520 216, 466 268, 376 286 C 296 302, 232 256, 152 292 C 110 310, 74 334, 34 352'
-            style={stroke('acc-ice', 5, 0.18)}
+            d='M 290 22 C 330 96, 430 136, 486 194 C 520 228, 480 286, 386 306 C 304 324, 240 278, 152 316 C 110 334, 74 362, 34 384'
+            style={stroke('acc-ice', 5.5, 0.18)}
           />
           <path
-            d='M 290 22 C 330 92, 430 132, 486 184 C 520 216, 466 268, 376 286 C 296 302, 232 256, 152 292 C 110 310, 74 334, 34 352'
-            style={stroke('acc-ice', 1.4, 0.36)}
+            d='M 290 22 C 330 96, 430 136, 486 194 C 520 228, 480 286, 386 306 C 304 324, 240 278, 152 316 C 110 334, 74 362, 34 384'
+            style={stroke('acc-ice', 1.5, 0.36)}
           />
           {/* 东域青岚古松 */}
-          {[586, 608, 626].map((x, i) => (
+          {[596, 616, 634].map((x, i) => (
             <path
               key={`ql-pine-${x}`}
-              d={pinePath(x, 214 - (i % 2) * 10, 0.72 - i * 0.08)}
-              style={ink('ink', 0.32)}
+              d={pinePath(x, 224 - (i % 2) * 10, 0.72 - i * 0.08)}
+              style={ink('ink', 0.3)}
             />
           ))}
           {/* 西荒万妖古木 */}
-          {[68, 88, 108].map((x, i) => (
+          {[56, 76, 94].map((x, i) => (
             <path
               key={`wy-pine-${x}`}
-              d={pinePath(x, 218 + (i % 2) * 12, 0.8 - i * 0.08)}
-              style={ink('mtn-3', 0.36)}
+              d={pinePath(x, 226 + (i % 2) * 12, 0.78 - i * 0.08)}
+              style={ink('mtn-3', 0.34)}
             />
           ))}
           {/* 极北飘雪点 */}
@@ -257,23 +259,23 @@ const WorldMapSvg = ({
               key={`snow-${i}`}
               cx={224 + pt.x}
               cy={24 + pt.y}
-              r={1 + pt.r * 1.4}
-              style={ink('acc-ice', 0.32)}
+              r={1.1 + pt.r * 1.4}
+              style={ink('acc-ice', 0.3)}
             />
           ))}
           {/* 南境火山剪影 */}
           <path
-            d='M 442 332 L 478 272 L 494 276 L 528 332 Z'
-            style={ink('acc-fire', 0.24)}
+            d='M 508 358 L 544 294 L 560 298 L 594 358 Z'
+            style={ink('acc-fire', 0.22)}
           />
           {/* 九幽裂隙微尘 */}
           {RIFT_DOTS.map((pt, i) => (
             <circle
               key={`rift-${i}`}
-              cx={112 + pt.x}
-              cy={260 + pt.y}
-              r={1 + pt.r * 1.3}
-              style={ink('acc-violet', 0.32)}
+              cx={118 + pt.x}
+              cy={266 + pt.y}
+              r={1.1 + pt.r * 1.3}
+              style={ink('acc-violet', 0.3)}
             />
           ))}
         </g>
@@ -290,11 +292,11 @@ const WorldMapSvg = ({
               <path
                 key={`${a}-${b}`}
                 d={`M ${from.x} ${from.y} Q ${mx} ${my} ${to.x} ${to.y}`}
-                strokeDasharray={lit ? '6 5' : '3 6'}
+                strokeDasharray={lit ? '7 5' : '3 6'}
                 style={stroke(
                   lit ? 'red' : 'ink-3',
-                  lit ? 2 : 1.3,
-                  lit ? 0.55 : 0.3,
+                  lit ? 2.2 : 1.4,
+                  lit ? 0.55 : 0.32,
                 )}
               />
             );
@@ -346,17 +348,20 @@ const WorldMapSvg = ({
               onClick={() => onSelect(idx)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
             >
+              {/* 扩大触控热区，保证 360px 屏宽下点按容错 >= 40px */}
+              <circle cx='0' cy='0' r='42' fill='transparent' />
+
               {/* 灵气脉冲光环 */}
               {(isActive || isTraveling || isMeditating) && (
                 <circle
                   className='wd-map-aura'
                   cx='0'
                   cy='0'
-                  r='28'
+                  r='34'
                   style={stroke(
                     isTraveling ? 'gold' : isMeditating ? 'jade' : 'red',
-                    2,
-                    0.75,
+                    2.4,
+                    0.78,
                   )}
                 />
               )}
@@ -365,7 +370,7 @@ const WorldMapSvg = ({
               <circle
                 cx='0'
                 cy='0'
-                r='21'
+                r='26'
                 style={{
                   fill: 'var(--wd-paper)',
                   stroke: isActive
@@ -373,8 +378,8 @@ const WorldMapSvg = ({
                     : isOpen
                       ? `var(--wd-${node.tint})`
                       : 'var(--wd-ink-3)',
-                  strokeWidth: isActive ? 2.5 : 1.6,
-                  strokeDasharray: isOpen ? undefined : '4 3',
+                  strokeWidth: isActive ? 3 : 2,
+                  strokeDasharray: isOpen ? undefined : '5 3',
                 }}
               />
 
@@ -382,21 +387,21 @@ const WorldMapSvg = ({
               <circle
                 cx='0'
                 cy='0'
-                r='15'
+                r='19'
                 style={{
                   fill: isActive
                     ? 'var(--wd-red)'
                     : isOpen
                       ? `var(--wd-${node.tint})`
                       : 'var(--wd-paper-3)',
-                  fillOpacity: isActive ? 0.92 : isOpen ? 0.2 : 0.9,
+                  fillOpacity: isActive ? 0.94 : isOpen ? 0.22 : 0.92,
                 }}
               />
 
               {/* 中央域字印 */}
               <text
                 x='0'
-                y='5'
+                y='7'
                 textAnchor='middle'
                 style={{
                   fill: isActive
@@ -405,7 +410,7 @@ const WorldMapSvg = ({
                       ? 'var(--wd-ink)'
                       : 'var(--wd-ink-3)',
                   fontFamily: 'var(--wd-serif)',
-                  fontSize: 13,
+                  fontSize: 18,
                   fontWeight: 700,
                 }}
               >
@@ -415,15 +420,15 @@ const WorldMapSvg = ({
               {/* 游历/打坐右上角状态点 */}
               {(isTraveling || isMeditating) && (
                 <circle
-                  cx='16'
-                  cy='-14'
-                  r='5.5'
+                  cx='19'
+                  cy='-18'
+                  r='7'
                   style={{
                     fill: isTraveling
                       ? 'var(--wd-gold, #c48a2c)'
                       : 'var(--wd-jade, #3a8b68)',
                     stroke: 'var(--wd-paper)',
-                    strokeWidth: 2,
+                    strokeWidth: 2.5,
                   }}
                 />
               )}
@@ -442,20 +447,15 @@ const WorldMapSvg = ({
               {statusHint && (
                 <text
                   x='0'
-                  y={node.badgeDy + 15}
+                  y={node.badgeDy + 19}
                   textAnchor='middle'
+                  className='wd-map-hint'
                   style={{
                     fill: isTraveling
-                      ? 'var(--wd-jade, var(--wd-acc-green))'
+                      ? 'var(--wd-gold, var(--wd-acc-fire))'
                       : isMeditating
-                        ? 'var(--wd-acc-ice)'
+                        ? 'var(--wd-jade, var(--wd-acc-green))'
                         : 'var(--wd-ink-2)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    paintOrder: 'stroke',
-                    stroke: 'var(--wd-paper)',
-                    strokeWidth: 3.5,
-                    strokeLinejoin: 'round',
                   }}
                 >
                   {statusHint}
@@ -466,33 +466,41 @@ const WorldMapSvg = ({
         })}
       </svg>
 
-      {/* 舆图图例与快捷切换栏 */}
+      {/* 舆图底部紧凑图例 */}
       <div className='wd-world-legend'>
-        <span className='wd-map-badge'>
-          <Mountain size={12} aria-hidden />
-          {t('点击舆图印记切换地域')}
-        </span>
-        {travelRegion !== null && (
-          <span className='wd-map-badge'>
+        {travelRegion !== null ? (
+          <button
+            type='button'
+            className='wd-map-badge is-clickable'
+            onClick={() => onOpenActivity?.('travel', travelRegion)}
+          >
             <Compass size={12} aria-hidden />
             {t('正在{{region}}游历', {
               region: regions[REGION_IDS[travelRegion]]?.name,
             })}
-          </span>
-        )}
-        {meditationRegion !== null && (
-          <span className='wd-map-badge'>
+          </button>
+        ) : meditationRegion !== null ? (
+          <button
+            type='button'
+            className='wd-map-badge is-clickable'
+            onClick={() => onOpenActivity?.('meditation', meditationRegion)}
+          >
             <Sparkles size={12} aria-hidden />
             {t('正在{{region}}灵脉打坐', {
               region: regions[REGION_IDS[meditationRegion]]?.name,
             })}
+          </button>
+        ) : (
+          <span className='wd-map-badge'>
+            <Mountain size={12} aria-hidden />
+            {t('点击舆图印记切换地域')}
           </span>
         )}
-        <span>
-          <Flame size={12} aria-hidden /> {t('悬赏榜')}
+        <span className='wd-world-legend-meta'>
+          <Flame size={11} aria-hidden /> {t('悬赏榜')}
         </span>
-        <span>
-          <Lock size={12} aria-hidden /> {t('境界解锁')}
+        <span className='wd-world-legend-meta'>
+          <Lock size={11} aria-hidden /> {t('境界解锁')}
         </span>
       </div>
     </div>

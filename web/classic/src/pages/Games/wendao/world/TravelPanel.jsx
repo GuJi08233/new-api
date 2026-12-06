@@ -17,50 +17,70 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { CostChips, formatAmount, formatLeft } from '../../sect/parts';
 import { useWendaoShell } from '../shell';
+import { useWendao } from '../store';
 import { REGION_IDS, getRegionText } from '../duel/text';
 
-// 收益始终展示服务端核算值；本地只推进时间，每分钟由世界页刷新收益。
+// 收益始终展示服务端核算值；进度条共用统一 Store 的 1 秒时钟 now，每分钟由统一心跳同步收益。
 export default function TravelPanel({
   travel,
   region,
-  receivedAt,
+  now: nowProp,
+  receivedAt = 0,
   blocked,
   riftActive,
   meditation,
   busy,
   loot,
+  compact = false,
   onStart,
   onFinish,
 }) {
   const { t } = useTranslation();
   const { go } = useWendaoShell();
-  const [, setClock] = useState(0);
-  const active = travel?.active;
-  const token = active?.token;
-  useEffect(() => {
-    if (!token) return undefined;
-    const timer = setInterval(() => setClock((n) => n + 1), 1000);
-    return () => clearInterval(timer);
-  }, [token]);
+  const shell = useWendao();
   if (!travel) return null;
+
   const regions = getRegionText(t);
-  const elapsed = active
-    ? Math.min(
-        active.cap_seconds,
-        active.elapsed + Math.max(0, (Date.now() - receivedAt) / 1000),
-      )
-    : 0;
+  const active = travel.active;
+  const now = nowProp ?? shell?.now ?? 0;
+
+  let elapsed = 0;
+  if (active) {
+    const baseElapsed = Number.isFinite(Number(active.elapsed))
+      ? Math.max(0, Number(active.elapsed))
+      : 0;
+    const started = Number(active.started ?? 0);
+    const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
+    let rawElapsed = baseElapsed;
+    if (started > 0 && safeNow > 0) {
+      rawElapsed = Math.max(baseElapsed, safeNow - started);
+    } else if (travel.now > 0 && safeNow > 0) {
+      rawElapsed = baseElapsed + Math.max(0, safeNow - travel.now);
+    } else if (receivedAt > 0) {
+      rawElapsed = baseElapsed + Math.max(0, (Date.now() - receivedAt) / 1000);
+    }
+    elapsed =
+      active.cap_seconds > 0
+        ? Math.min(active.cap_seconds, rawElapsed)
+        : rawElapsed;
+  }
+
   const rate = active?.rate || travel.rates?.[region];
   const available = travel.available?.[region];
   const capped = active && elapsed >= active.cap_seconds;
+  const pct =
+    active && active.cap_seconds > 0
+      ? Math.max(0, Math.min(100, (100 * elapsed) / active.cap_seconds))
+      : 0;
+
   return (
-    <section className='df-card'>
-      <div className='df-title'>{t('游历')}</div>
+    <section className={compact ? 'dl-sheet-panel' : 'df-card'}>
+      {!compact && <div className='df-title'>{t('游历')}</div>}
       <p className='df-lead'>
         {t(
           '选择已到达的地域游历，结束时领取修为与材料；每次最多积累 12 小时，刷新不会重置上限。',
@@ -78,7 +98,7 @@ export default function TravelPanel({
               region: regions[REGION_IDS[active.region]]?.name,
             })}
           </div>
-          <p className='df-muted'>
+          <p className='df-muted na-tabular-nums'>
             {capped
               ? t('收益已达 12 小时上限，请结束游历领取。')
               : t('已积累 {{time}}，距收益上限还有 {{left}}', {
@@ -87,21 +107,18 @@ export default function TravelPanel({
                 })}
           </p>
           <div
-            className='df-bar'
+            className='df-bar dl-progress-bar'
             role='progressbar'
             aria-label={t('游历')}
             aria-valuemin={0}
             aria-valuemax={active.cap_seconds}
             aria-valuenow={Math.floor(elapsed)}
           >
-            <span
-              className='df-bar-fill is-hp'
-              style={{ width: `${(100 * elapsed) / active.cap_seconds}%` }}
-            />
+            <span className='df-bar-fill is-hp' style={{ width: `${pct}%` }} />
             <span className='df-bar-text'>{t('待领取收益（每分钟同步）')}</span>
           </div>
           <div className='df-tags'>
-            <span className='df-chip'>
+            <span className='df-chip na-tabular-nums'>
               {t('修为 +{{n}}', { n: formatAmount(active.exp) })}
             </span>
             <CostChips cost={active.res} sign='+' />
@@ -112,6 +129,7 @@ export default function TravelPanel({
           <div className='df-actions'>
             <Button
               theme='solid'
+              block={compact}
               loading={busy}
               disabled={busy}
               onClick={() => onFinish(active.token)}
@@ -148,6 +166,7 @@ export default function TravelPanel({
           <div className='df-actions'>
             <Button
               theme='solid'
+              block={compact}
               loading={busy}
               disabled={
                 busy || !available || blocked || riftActive || !!meditation
@@ -162,7 +181,7 @@ export default function TravelPanel({
         </>
       )}
       {rate && (
-        <p className='df-muted'>
+        <div className='dl-rate-box na-tabular-nums'>
           {t(
             '每小时：修为 {{exp}} · 灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}',
             {
@@ -172,10 +191,10 @@ export default function TravelPanel({
               ore: rate.res?.ore || 0,
             },
           )}
-        </p>
+        </div>
       )}
       {loot && (
-        <div className='dl-active' role='status'>
+        <div className='dl-active is-loot' role='status'>
           <span>
             {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
               n: formatAmount(loot.exp),

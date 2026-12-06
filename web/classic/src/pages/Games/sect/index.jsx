@@ -17,16 +17,40 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Toast } from '@douyinfe/semi-ui';
-import { Gem, Hammer, Leaf, Star } from 'lucide-react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Button, Toast } from '@douyinfe/semi-ui';
+import {
+  ArrowLeft,
+  Compass,
+  FlaskConical,
+  Gem,
+  Hammer,
+  Leaf,
+  Map as MapIcon,
+  Shield,
+  ShoppingBag,
+  Sprout,
+  Star,
+  Store,
+  Swords,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { playSkillFeedback, SkillSide } from '../common/skill';
 import { Floaters, celebrate, useFloaters } from '../common/effects';
 import { playSound } from '../common/sound';
 import { gameGet, gamePost, gamePostOnce, withTurnstile } from '../common/api';
-import { WendaoLayout, useWendaoPart, useWendaoShell } from '../wendao/shell';
+import { WendaoLayout, useWendaoPart } from '../wendao/shell';
+import { WendaoPanelContext, useWendao } from '../wendao/store';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import { useVisiblePolling } from '../common/useVisiblePolling';
 import Overview from './Overview';
@@ -59,44 +83,78 @@ const RESOURCE_BAR = [
   { key: 'rep', Icon: Star },
 ];
 
-// 两次同步之间页面自己走时钟：倒计时、修为条与资源按服务端给的速度往前推，每分钟再与服务端同步一次。
-const SYNC_INTERVAL = 60 * 1000;
+const VALID_TABS = new Set([
+  'overview',
+  'disciples',
+  'outposts',
+  'missions',
+  'garden',
+  'alchemy',
+  'market',
+  'shop',
+  'tournament',
+  'arena',
+  'alliance',
+]);
 
-function useServerClock(serverNow, receivedAt) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  if (!serverNow) return { now: 0, elapsed: 0 };
-  const elapsed = Math.max(0, (Date.now() - receivedAt) / 1000);
-  return { now: Math.floor(serverNow + elapsed), elapsed };
-}
+// 处于宗门页时每分钟用只读接口刷新一次奇遇、招贤与派遣状态；共用 Store 的单调秒表推进倒计时与资源。
+const SYNC_INTERVAL = 60 * 1000;
 
 const SectPage = () => {
   const { t } = useTranslation();
   const text = useSectText();
   const { info, patch, reload } = useWendaoPart('sect');
-  const { focus, refreshAgenda } = useWendaoShell();
+  const shell = useWendao();
+  const panel = useContext(WendaoPanelContext);
+  const isActive = panel?.isActive ?? true;
+  const inPhoneShell = Boolean(shell?.inPhoneShell);
+  const focus = shell?.focus;
+  const refreshAgenda = shell?.refreshAgenda;
+  const patchState = shell?.patchState;
+  const syncSectState = shell?.syncSectState;
+  const registerBackHandler = shell?.registerBackHandler;
+  const notify = shell?.notify;
+  const triggerCelebrate = shell?.triggerCelebrate;
+  const triggerWinBanner = shell?.triggerWinBanner;
+  const combatLock = Boolean(shell?.combatLock);
+  const sectState = shell?.sectState;
+  const heroState = shell?.heroState;
+  const now = shell?.now || Math.floor(Date.now() / 1000);
+
   const focused = focus?.part === 'sect' ? focus : null;
   const turnstile = usePlayTurnstile(info?.play_turnstile);
-  const [sect, setSect] = useState(null);
-  const [outposts, setOutposts] = useState(null);
-  const [lineage, setLineage] = useState(null);
-  // standing 是主角的身份({ identity, path, realm, stipend_ready })：宗门操作与身份操作的回应里带着，商店这些不带的
-  // 回应不改它。
-  const [standing, setStanding] = useState(null);
-  const [receivedAt, setReceivedAt] = useState(0);
-  const [tab, setTab] = useState(focused?.tab || 'overview');
+
+  const sect = sectState?.sect ?? null;
+  const standing = sectState?.standing ?? null;
+  const outposts = sectState?.outposts ?? null;
+  const lineage = sectState?.lineage ?? null;
+
+  const [tab, setTab] = useState(() =>
+    focused?.tab && VALID_TABS.has(focused.tab) ? focused.tab : 'overview',
+  );
   const [round, setRound] = useState(null);
   const [arenaRound, setArenaRound] = useState(null);
+  const [tournamentRetry, setTournamentRetry] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [floaters, addFloater] = useFloaters();
   // 最近一次操作的结果写成几行字留在台面上：飘字跟随“减少动态效果”可能不播放，结果要始终看得到。
   const [notice, setNotice] = useState(null);
   const busyRef = useRef(false);
-  const { now, elapsed } = useServerClock(sect?.now, receivedAt);
+  const initialMountRef = useRef(false);
+  const bootedStorehouseRef = useRef(false);
+  const lastFocusSeqRef = useRef(focused?.seq ?? 0);
+  const lastHeroSyncRef = useRef(null);
+
+  const elapsed = sect?.now ? Math.max(0, now - sect.now) : 0;
+
+  const fireCelebrate = useCallback(
+    (strength = 1) => {
+      if (triggerCelebrate) triggerCelebrate(strength);
+      else celebrate(strength);
+    },
+    [triggerCelebrate],
+  );
 
   // 一次操作里发生的事：资源与丹药的增减飘字，重要的事写成一句话飘出来，并配上音效。一键收获、一键结算这类一次办几件
   // 的操作，资源与丹药按种类合计成一笔。
@@ -133,11 +191,11 @@ const SectPage = () => {
             break;
           case 'daily_chest':
             playSound('win');
-            celebrate(1);
+            fireCelebrate(1);
             break;
           case 'realm':
             playSound('win');
-            celebrate(1);
+            fireCelebrate(1);
             float(eventSentence(ev, text, t), 'gain');
             break;
           case 'break_fail':
@@ -166,7 +224,7 @@ const SectPage = () => {
             break;
           case 'path_found':
             playSound('win');
-            celebrate(1);
+            fireCelebrate(1);
             float(eventSentence(ev, text, t), 'gain');
             break;
           case 'path_join':
@@ -210,37 +268,55 @@ const SectPage = () => {
         setNotice({ lines, gains: gains.join(' · ') });
       }
     },
-    [addFloater, t, text],
+    [addFloater, fireCelebrate, t, text],
   );
 
-  const accept = useCallback((data) => {
-    setSect(data.sect);
-    if (data.standing) setStanding(data.standing);
-    if ('outposts' in data) setOutposts(data.outposts);
-    if ('lineage' in data) setLineage(data.lineage);
-    setReceivedAt(Date.now());
-  }, []);
+  // 每次宗门写操作立刻回写统一 Store，让顶栏灵石、储物袋与下院/师承切片实时生效。
+  const accept = useCallback(
+    (data) => {
+      if (!data) return;
+      const partial = {};
+      if ('sect' in data && data.sect) partial.sect = data.sect;
+      if ('standing' in data && data.standing) partial.standing = data.standing;
+      if ('outposts' in data) partial.outposts = data.outposts;
+      if ('lineage' in data) partial.lineage = data.lineage;
+      if ('balance' in data && data.balance !== undefined) {
+        partial.balance = data.balance;
+      }
+      if (Object.keys(partial).length > 0) patchState?.(partial);
+    },
+    [patchState],
+  );
 
-  // 从顶上的待办点过来：打开要去的页签。
+  // 响应站内跳转 focus({ part: 'sect', tab, region, seq })。
   useEffect(() => {
-    if (focused?.tab) setTab(focused.tab);
+    if (!focused) return;
+    if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
+    if (focused.seq) lastFocusSeqRef.current = focused.seq;
+    if (focused.tab && VALID_TABS.has(focused.tab)) {
+      setTab(focused.tab);
+    }
   }, [focused]);
 
-  // writes 是发出过几次操作：定时同步发出以后又有操作发出，同步的回应就可能比操作的旧，不拿它覆盖。send 默认是
-  // gamePost；经营操作与商店购买用 gamePostOnce，网络断了重发不会做两次。
-  const writes = useRef(0);
+  // 读只读 /sect/outpost 刷新宗门与下院/师承切片（Store 内部按写序号防覆盖并去重在途请求）。
+  const sync = useCallback(async () => {
+    if (busyRef.current) return;
+    await syncSectState?.();
+  }, [syncSectState]);
+
   const post = async (url, body, send = gamePost) => {
     if (busyRef.current) return null;
     busyRef.current = true;
-    writes.current += 1;
     setBusy(true);
     setError('');
     try {
       const response = await send(url, body, t);
       if (response.data) {
-        refreshAgenda();
+        refreshAgenda?.();
         if (response.data.replayed) {
-          Toast.info(t('网络刚才断了一下，这一步上次已经做完了'));
+          const msg = t('网络刚才断了一下，这一步上次已经做完了');
+          if (notify) notify(msg, 'info');
+          else Toast.info(msg);
         }
         return response.data;
       }
@@ -298,7 +374,7 @@ const SectPage = () => {
     return true;
   };
 
-  // 身份操作：拜入、退出、开宗立派、领俸禄、上交、换宝库。开宗以后页签换成宗门经营的那一套。
+  // 身份操作：拜入、退出、开宗立派、领俸禄、上交、换宝库。开宗以后切回宗门枢纽。
   const actPath = async (action, fields = {}) => {
     setNotice(null);
     const data = await post(
@@ -309,6 +385,7 @@ const SectPage = () => {
     if (!data) return false;
     accept(data);
     showEvents(data.events || []);
+    if (action === 'found') setTab('overview');
     return true;
   };
 
@@ -325,26 +402,14 @@ const SectPage = () => {
     patch({ balance: data.balance });
   };
 
-  const sync = useCallback(async () => {
-    if (busyRef.current) return;
-    const at = writes.current;
-    const response = await gamePost(
-      '/api/game/wendao/sect/action',
-      { action: 'sync' },
-      t,
-    );
-    if (writes.current !== at) return;
-    if (response.data) {
-      accept(response.data);
-      showEvents(response.data.events || []);
-    }
-  }, [accept, showEvents, t]);
-
-  // 打开页面时同步储物处(第一次会建一个)，并读出进行中的大比。
-  const loaded = !!info;
+  // 首次挂载：用只读 GET /sect/outpost 同步宗门切片（不重复请求），同时探测未结束的大比与论剑对局。
+  const loaded = Boolean(info);
   useEffect(() => {
-    if (!loaded) return;
-    sync();
+    if (!loaded || initialMountRef.current) return;
+    initialMountRef.current = true;
+    if (!sectState?.loaded && !sectState?.loading && !sectState?.error) {
+      syncSectState?.();
+    }
     gameGet('/api/game/wendao/sect/tournament', t).then((response) => {
       const session = response.data?.session;
       if (session?.status === 'playing') {
@@ -359,12 +424,127 @@ const SectPage = () => {
         setTab('arena');
       }
     });
-    // 只在第一次读到游戏信息时执行。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
-  useVisiblePolling(sync, SYNC_INTERVAL, loaded && !!sect);
+  }, [
+    loaded,
+    sectState?.loaded,
+    sectState?.loading,
+    sectState?.error,
+    syncSectState,
+    t,
+  ]);
+
+  // 全新账号尚未创建主角时，只读 /sect/outpost 返回 sect: null，此时补发一次 sync 建立散修储物处。
+  useEffect(() => {
+    if (
+      !loaded ||
+      !sectState?.loaded ||
+      sectState?.sect ||
+      sectState?.loading ||
+      sectState?.error ||
+      bootedStorehouseRef.current
+    ) {
+      return;
+    }
+    bootedStorehouseRef.current = true;
+    gamePost('/api/game/wendao/sect/action', { action: 'sync' }, t).then(
+      (response) => {
+        if (response.data) {
+          accept(response.data);
+          showEvents(response.data.events || []);
+        } else {
+          bootedStorehouseRef.current = false;
+          setError(response.error || t('加载失败，请刷新重试'));
+        }
+      },
+    );
+  }, [
+    accept,
+    loaded,
+    sectState?.error,
+    sectState?.loaded,
+    sectState?.loading,
+    sectState?.sect,
+    showEvents,
+    t,
+  ]);
+
+  // 主角在历练中选定道途或突破大境界后，仅在身份/境界滞后时同步一次只读视图，保持开宗与晋升门槛实时一致。
+  const heroRealm = heroState?.hero?.realm;
+  const hasHero = Boolean(heroState?.hero);
+  const heroSyncKey = hasHero ? `1:${heroRealm ?? 0}` : '0';
+  useEffect(() => {
+    if (!loaded || !sectState?.loaded) return;
+    if (lastHeroSyncRef.current === null) {
+      lastHeroSyncRef.current = heroSyncKey;
+      return;
+    }
+    if (lastHeroSyncRef.current === heroSyncKey) return;
+    lastHeroSyncRef.current = heroSyncKey;
+    if (hasHero && (!standing?.identity || standing.realm !== heroRealm)) {
+      syncSectState?.();
+    }
+  }, [
+    hasHero,
+    heroRealm,
+    heroSyncKey,
+    loaded,
+    sectState?.loaded,
+    standing?.identity,
+    standing?.realm,
+    syncSectState,
+  ]);
+
+  useVisiblePolling(
+    sync,
+    SYNC_INTERVAL,
+    loaded && Boolean(sect) && isActive && !combatLock,
+  );
+
+  const settleTournamentResult = useCallback(
+    (data) => {
+      if (!data?.result) return;
+      patch({
+        balance: data.result.balance,
+        progress: data.result.progress,
+        best_score: data.result.best_score,
+      });
+      if (data.result.balance !== undefined) {
+        patchState?.({ balance: data.result.balance });
+      }
+      if (inPhoneShell) {
+        if (!data.result.rejected) {
+          if (data.tournament.wins >= 3 || data.result.reward > 0) {
+            playSound('win');
+            fireCelebrate(data.result.reward > 0 ? 1.2 : 1);
+            if (data.result.reward > 0) {
+              triggerWinBanner?.({
+                win: data.result.reward,
+                reward: true,
+              });
+            }
+          } else {
+            playSound('lose');
+          }
+        }
+      } else {
+        playSkillFeedback(data.result, data.tournament.wins >= 3);
+      }
+      reload?.(true);
+      sync();
+    },
+    [
+      fireCelebrate,
+      inPhoneShell,
+      patch,
+      patchState,
+      reload,
+      sync,
+      triggerWinBanner,
+    ],
+  );
 
   const startTournament = async (team) => {
+    setTournamentRetry(null);
     const data = await post(
       withTurnstile('/api/game/wendao/sect/tournament/start', turnstile.take()),
       { team },
@@ -377,6 +557,7 @@ const SectPage = () => {
 
   const move = async (action, index = 0) => {
     if (!round || round.status !== 'playing') return;
+    setTournamentRetry(null);
     const data = await post('/api/game/wendao/sect/tournament/action', {
       session_id: round.session_id,
       version: round.version,
@@ -388,7 +569,15 @@ const SectPage = () => {
         `/api/game/wendao/sect/tournament?session_id=${round.session_id}`,
         t,
       );
-      if (response.data?.session) setRound(response.data.session);
+      const latest = response.data?.session;
+      if (latest) {
+        setRound(latest);
+        if (latest.status === 'finished') {
+          settleTournamentResult(latest);
+          return;
+        }
+      }
+      setTournamentRetry({ action, index });
       return;
     }
     setRound(data);
@@ -397,18 +586,37 @@ const SectPage = () => {
       playSound(last.dealt + last.counter > 0 ? 'hit' : 'click');
     }
     if (data.result) {
-      patch({
-        balance: data.result.balance,
-        progress: data.result.progress,
-        best_score: data.result.best_score,
-      });
-      playSkillFeedback(data.result, data.tournament.wins >= 3);
-      reload(true);
-      sync();
+      settleTournamentResult(data);
     }
   };
 
-  const backFromTournament = () => setRound(null);
+  const backFromTournament = () => {
+    setRound(null);
+    setTournamentRetry(null);
+    setError('');
+  };
+
+  const founded = Boolean(sect?.founded);
+  const activeTab = founded
+    ? VALID_TABS.has(tab)
+      ? tab
+      : 'overview'
+    : ['garden', 'shop'].includes(tab)
+      ? tab
+      : 'overview';
+
+  // 进入任一子模块时登记返回栈（priority 20，低于串门 30、斗法浮层 40、抽屉 100），浏览器返回或 Escape 干净退回宗门总览。
+  useEffect(() => {
+    if (
+      !isActive ||
+      !sect ||
+      activeTab === 'overview' ||
+      !registerBackHandler
+    ) {
+      return undefined;
+    }
+    return registerBackHandler(() => setTab('overview'), 20);
+  }, [isActive, sect, activeTab, registerBackHandler]);
 
   const res = sect?.res || {};
   const rates = sect?.rates || {};
@@ -417,90 +625,123 @@ const SectPage = () => {
     key === 'rep'
       ? res.rep || 0
       : (res[key] || 0) + ((rates[key] || 0) * elapsed) / 3600;
-  const readyMissions = sect
-    ? sect.missions.filter((m) => m.end <= now).length
-    : 0;
+  const disciples = sect?.disciples || [];
+  const missions = sect?.missions || [];
+  const gardenPlots = sect?.garden?.plots || [];
+  const readyMissions = missions.filter((m) => m.end <= now).length;
   const pills = sect?.pills || {};
   const rares = sect?.rare || {};
-  const ripePlots = sect
-    ? sect.garden.plots.filter((plot) => plot.crop && plot.ripe <= now).length
-    : 0;
-  const founded = !!sect?.founded;
-  const activeTab = founded
-    ? tab
-    : ['garden', 'shop'].includes(tab)
-      ? tab
-      : 'overview';
-  const navGroups = !sect
-    ? []
-    : founded
-      ? [
-          {
-            key: 'management',
-            label: t('山门经营'),
-            items: [
-              {
-                key: 'overview',
-                label: t('宗门'),
-                dot: Boolean(sect.event || dailyPending(sect.daily)),
-              },
-              {
-                key: 'disciples',
-                label: t('弟子 {{n}}', { n: sect.disciples.length }),
-              },
-              { key: 'outposts', label: t('下院') },
-              {
-                key: 'missions',
-                label: t('派遣'),
-                dot: readyMissions > 0,
-              },
-            ],
-          },
-          {
-            key: 'economy',
-            label: t('灵脉丹阁'),
-            items: [
-              { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
-              { key: 'alchemy', label: t('丹房') },
-              { key: 'market', label: t('万宝阁') },
-              { key: 'shop', label: t('商店') },
-            ],
-          },
-          {
-            key: 'combat',
-            label: t('问道争锋'),
-            items: [
-              {
-                key: 'tournament',
-                label: t('大比'),
-                dot: round?.status === 'playing',
-              },
-              {
-                key: 'arena',
-                label: t('论剑'),
-                dot: arenaRound?.status === 'playing',
-              },
-              { key: 'alliance', label: t('仙盟') },
-            ],
-          },
-        ]
-      : [
-          {
-            key: 'path',
-            label: '',
-            items: [
-              {
-                key: 'overview',
-                label: t('身份'),
-                dot: Boolean(
-                  standing?.stipend_ready || dailyPending(sect.daily),
-                ),
-              },
-              { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
-              { key: 'shop', label: t('商店') },
-            ],
-          },
-        ];
+  const ripePlots = gardenPlots.filter(
+    (plot) => plot.crop && plot.ripe <= now,
+  ).length;
+  const breakthroughReady = disciples.some(
+    (d) => d.break_chance > 0 && !d.mission && !d.outpost && d.injured <= now,
+  );
+
+  const launcherItems = useMemo(() => {
+    if (!sect || !founded) return [];
+    const listDisciples = sect.disciples || [];
+    const listMissions = sect.missions || [];
+    const listPlots = sect.garden?.plots || [];
+    return [
+      {
+        key: 'disciples',
+        label: t('弟子'),
+        Icon: Users,
+        count: listDisciples.length,
+        dot: breakthroughReady,
+        headerMeta: `${listDisciples.length}/${sect.cap}`,
+      },
+      {
+        key: 'outposts',
+        label: t('下院'),
+        Icon: MapIcon,
+      },
+      {
+        key: 'missions',
+        label: t('派遣'),
+        Icon: Compass,
+        dot: readyMissions > 0,
+        badge: readyMissions > 0 ? readyMissions : 0,
+        headerMeta: `${listMissions.length}/${sect.mission_slots}`,
+      },
+      {
+        key: 'garden',
+        label: t('灵田'),
+        Icon: Sprout,
+        dot: ripePlots > 0,
+        badge: ripePlots > 0 ? ripePlots : 0,
+        headerMeta: `${listPlots.length}`,
+      },
+      {
+        key: 'alchemy',
+        label: t('丹房'),
+        Icon: FlaskConical,
+      },
+      {
+        key: 'market',
+        label: t('万宝阁'),
+        Icon: Store,
+      },
+      {
+        key: 'shop',
+        label: t('商店'),
+        Icon: ShoppingBag,
+      },
+      {
+        key: 'tournament',
+        label: t('大比'),
+        Icon: Trophy,
+        dot: round?.status === 'playing',
+      },
+      {
+        key: 'arena',
+        label: t('论剑'),
+        Icon: Swords,
+        dot: arenaRound?.status === 'playing',
+      },
+      {
+        key: 'alliance',
+        label: t('仙盟'),
+        Icon: Shield,
+      },
+    ];
+  }, [
+    arenaRound?.status,
+    breakthroughReady,
+    founded,
+    readyMissions,
+    ripePlots,
+    round?.status,
+    sect,
+    t,
+  ]);
+
+  const activeModule = launcherItems.find((item) => item.key === activeTab);
+
+  const unfoundedTabs = useMemo(() => {
+    if (!sect || founded) return [];
+    return [
+      {
+        key: 'overview',
+        label: t('身份'),
+        dot: Boolean(standing?.stipend_ready || dailyPending(sect.daily)),
+      },
+      { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
+      { key: 'shop', label: t('商店') },
+    ];
+  }, [founded, ripePlots, sect, standing?.stipend_ready, t]);
+
+  const openModule = (key) => {
+    setError('');
+    setTab(key);
+  };
+
+  const retryLoad = () => {
+    setError('');
+    bootedStorehouseRef.current = false;
+    syncSectState?.();
+  };
 
   const renderActivePanel = () => {
     if (!sect) return null;
@@ -535,7 +776,7 @@ const SectPage = () => {
           onDuelDone={(answer) => {
             accept(answer);
             showEvents(answer.events || []);
-            refreshAgenda();
+            refreshAgenda?.();
           }}
         />
       );
@@ -581,6 +822,12 @@ const SectPage = () => {
             onStart={startTournament}
             onMove={move}
             onBack={backFromTournament}
+            error={error}
+            onRetry={
+              tournamentRetry
+                ? () => move(tournamentRetry.action, tournamentRetry.index)
+                : null
+            }
           />
         );
       case 'arena':
@@ -593,6 +840,8 @@ const SectPage = () => {
             round={arenaRound}
             setRound={setArenaRound}
             onSettled={sync}
+            error={error}
+            onClearError={() => setError('')}
           />
         );
       case 'alliance':
@@ -620,9 +869,16 @@ const SectPage = () => {
     }
   };
 
+  const bootError = !sect ? sectState?.error || error : '';
+  const visiblePills = PILLS.filter(
+    (pill) => pill !== 'peiyuan' || pills.peiyuan > 0,
+  );
+  const visibleRares = RARES.filter((rare) => rares[rare] > 0);
+  const ActiveIcon = activeModule?.Icon;
+
   return (
     <WendaoLayout
-      loading={loaded && !sect && !error}
+      loading={loaded && !sect && !bootError}
       className='sc-page'
       side={
         info && (
@@ -706,131 +962,182 @@ const SectPage = () => {
         )
       }
     >
-      <div className='games-stage sc-stage'>
-        {sect && (
-          <div className='sc-resources'>
-            {RESOURCE_BAR.map(({ key, Icon }) => (
-              <span key={key} className={`sc-res is-${key}`}>
-                <Icon size={16} />
-                <span className='sc-res-name'>{text.resources[key]}</span>
-                <strong>{formatAmount(projected(key))}</strong>
-                {key !== 'rep' && rates[key] > 0 && (
-                  <span className='sc-muted'>
-                    +{formatAmount(rates[key])}/{t('时')}
+      {bootError ? (
+        <div className='wd-boot-state'>
+          <p role='alert'>{bootError}</p>
+          <Button onClick={retryLoad}>{t('重试')}</Button>
+        </div>
+      ) : (
+        <div className='games-stage sc-stage'>
+          {sect && (
+            <div
+              className='sc-resources is-sticky'
+              data-testid='sect-resource-strip'
+            >
+              <div className='sc-res-grid'>
+                {RESOURCE_BAR.map(({ key, Icon }) => (
+                  <span key={key} className={`sc-res is-${key}`}>
+                    <span className='sc-res-top'>
+                      <Icon size={13} aria-hidden />
+                      <span className='sc-res-name'>{text.resources[key]}</span>
+                    </span>
+                    <strong className='na-tabular-nums'>
+                      {formatAmount(projected(key))}
+                    </strong>
+                    {key !== 'rep' && rates[key] > 0 && (
+                      <span className='sc-res-rate na-tabular-nums'>
+                        +{formatAmount(rates[key])}/{t('时')}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+              {(visiblePills.length > 0 || visibleRares.length > 0) && (
+                <div className='sc-res-pills'>
+                  {visiblePills.map((pill) => (
+                    <span key={pill} className='sc-pill-count'>
+                      {pillName(text, pill)} {pills[pill] || 0}
+                    </span>
+                  ))}
+                  {visibleRares.map((rare) => (
+                    <span key={rare} className='sc-pill-count is-rare'>
+                      {text.rares[rare]} {rares[rare]}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {notice && (
+            <div className='sc-notice' role='status'>
+              <div>
+                {notice.lines.map((line, index) => (
+                  <p key={index}>{line}</p>
+                ))}
+                {notice.gains && <p className='sc-muted'>{notice.gains}</p>}
+              </div>
+              <button
+                type='button'
+                className='sc-notice-close'
+                aria-label={t('关闭')}
+                onClick={() => setNotice(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <div className='sc-body'>
+            {sect && founded && activeTab === 'overview' && (
+              <nav
+                className='sc-launcher'
+                aria-label={t('宗门导航')}
+                data-testid='sect-launcher'
+              >
+                {launcherItems.map((item) => {
+                  const Icon = item.Icon;
+                  return (
+                    <button
+                      key={item.key}
+                      type='button'
+                      className={`sc-launcher-tile${item.dot ? ' has-dot' : ''}`}
+                      data-testid={`sect-nav-${item.key}`}
+                      title={item.label}
+                      onClick={() => openModule(item.key)}
+                    >
+                      <span className='sc-launcher-icon'>
+                        <Icon size={18} aria-hidden />
+                        {item.badge > 0 ? (
+                          <span className='sc-launcher-badge na-tabular-nums'>
+                            {item.badge}
+                          </span>
+                        ) : item.dot ? (
+                          <span
+                            className='sc-launcher-dot'
+                            aria-hidden='true'
+                          />
+                        ) : item.count !== undefined ? (
+                          <span className='sc-launcher-count na-tabular-nums'>
+                            {item.count}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className='sc-launcher-label'>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+            {sect && founded && activeTab !== 'overview' && activeModule && (
+              <header
+                className='sc-subview-head'
+                data-testid='sect-subview-header'
+              >
+                <button
+                  type='button'
+                  className='sc-subview-back'
+                  data-testid='sect-subview-back'
+                  onClick={() => openModule('overview')}
+                >
+                  <ArrowLeft size={15} aria-hidden />
+                  <span>{t('返回宗门')}</span>
+                </button>
+                <div className='sc-subview-title'>
+                  {ActiveIcon && <ActiveIcon size={15} aria-hidden />}
+                  <strong>{activeModule.label}</strong>
+                </div>
+                {activeModule.headerMeta && (
+                  <span className='sc-subview-badge na-tabular-nums'>
+                    {activeModule.headerMeta}
                   </span>
                 )}
-              </span>
-            ))}
-            <span className='sc-res is-pills'>
-              {PILLS.filter(
-                (pill) => pill !== 'peiyuan' || pills.peiyuan > 0,
-              ).map((pill) => (
-                <span key={pill} className='sc-pill-count'>
-                  {pillName(text, pill)} {pills[pill] || 0}
-                </span>
-              ))}
-              {RARES.filter((rare) => rares[rare] > 0).map((rare) => (
-                <span key={rare} className='sc-pill-count is-rare'>
-                  {text.rares[rare]} {rares[rare]}
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
-        {notice && (
-          <div className='sc-notice'>
-            <div>
-              {notice.lines.map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
-              {notice.gains && <p className='sc-muted'>{notice.gains}</p>}
-            </div>
-            <button
-              type='button'
-              className='sc-notice-close'
-              aria-label={t('关闭')}
-              onClick={() => setNotice(null)}
-            >
-              ×
-            </button>
-          </div>
-        )}
-        <div className='sc-body'>
-          {sect && (
-            <>
-              <nav className='sc-nav' aria-label={t('宗门导航')}>
-                {founded ? (
-                  <div className='sc-nav-groups' role='tablist'>
-                    {navGroups.map((group) => (
-                      <div key={group.key} className='sc-nav-group'>
-                        <span className='sc-nav-group-label'>
-                          {group.label}
-                        </span>
-                        <div className='sc-nav-pills'>
-                          {group.items.map((item) => {
-                            const active = activeTab === item.key;
-                            return (
-                              <button
-                                key={item.key}
-                                type='button'
-                                role='tab'
-                                aria-selected={active}
-                                className={`sc-nav-pill${active ? ' is-active' : ''}${item.dot ? ' has-dot' : ''}`}
-                                onClick={() => setTab(item.key)}
-                              >
-                                <span>{item.label}</span>
-                                {item.dot && (
-                                  <span
-                                    className='sc-nav-dot'
-                                    aria-hidden='true'
-                                  />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className='sc-nav-pills' role='tablist'>
-                    {navGroups[0]?.items.map((item) => {
-                      const active = activeTab === item.key;
-                      return (
-                        <button
-                          key={item.key}
-                          type='button'
-                          role='tab'
-                          aria-selected={active}
-                          className={`sc-nav-pill${active ? ' is-active' : ''}${item.dot ? ' has-dot' : ''}`}
-                          onClick={() => setTab(item.key)}
-                        >
-                          <span>{item.label}</span>
-                          {item.dot && (
-                            <span className='sc-nav-dot' aria-hidden='true' />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              </header>
+            )}
+            {sect && !founded && (
+              <nav
+                className='sc-unfounded-tabs'
+                aria-label={t('宗门导航')}
+                role='tablist'
+              >
+                {unfoundedTabs.map((item) => {
+                  const active = activeTab === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type='button'
+                      role='tab'
+                      aria-selected={active}
+                      data-testid={`sect-nav-${item.key}`}
+                      className={`sc-unfounded-tab${active ? ' is-active' : ''}${item.dot ? ' has-dot' : ''}`}
+                      onClick={() => openModule(item.key)}
+                    >
+                      <span>{item.label}</span>
+                      {item.dot && (
+                        <span className='sc-nav-dot' aria-hidden='true' />
+                      )}
+                    </button>
+                  );
+                })}
               </nav>
-              <div role='tabpanel'>{renderActivePanel()}</div>
-            </>
-          )}
-          <Floaters items={floaters} />
+            )}
+            {sect && <div role='tabpanel'>{renderActivePanel()}</div>}
+            <Floaters items={floaters} />
+          </div>
+          {error && <StageMessage kind='error'>{error}</StageMessage>}
         </div>
-        {error && <StageMessage kind='error'>{error}</StageMessage>}
-      </div>
+      )}
     </WendaoLayout>
   );
 };
 
-// 文案表要在组件树里先提供，页面本身也要用到(资源名、飘字)。
-const Sect = () => (
-  <SectTextProvider>
-    <SectPage />
-  </SectTextProvider>
-);
+// 文案表要在组件树里先提供，页面本身也要用到(资源名、飘字)；若外层已挂载则直接复用。
+const Sect = () => {
+  const existing = useSectText();
+  if (existing) return <SectPage />;
+  return (
+    <SectTextProvider>
+      <SectPage />
+    </SectTextProvider>
+  );
+};
 
 export default Sect;

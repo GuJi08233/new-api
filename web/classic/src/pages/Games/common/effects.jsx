@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import { Coins, Volume2, VolumeX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -31,12 +32,12 @@ const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 // 顶栏里的音效开关，所有游戏共用一个设置。
-export const SoundToggle = () => {
+export const SoundToggle = ({ tooltipPosition } = {}) => {
   const { t } = useTranslation();
   const [on, toggle] = useGameSound();
   const label = on ? t('关闭音效') : t('打开音效');
   return (
-    <Tooltip content={label}>
+    <Tooltip content={label} position={tooltipPosition}>
       <Button
         className='game-sound-toggle'
         theme='borderless'
@@ -59,19 +60,53 @@ const CONFETTI_COLORS = [
   '#f43f5e',
 ];
 
-// 从屏幕上方撒一阵彩带，约两秒后自己清理。strength 是彩带的数量倍数，大奖时撒得多一些。
-export function celebrate(strength = 1) {
+let defaultCelebrateContainer = null;
+
+// 注册默认的彩带容器(例如问道手机壳的 .wd-phone-portals)；返回卸载清理函数，离开时自动还原到整屏。
+export function setCelebrateContainer(getter) {
+  defaultCelebrateContainer = getter || null;
+  return () => {
+    if (defaultCelebrateContainer === getter) {
+      defaultCelebrateContainer = null;
+    }
+  };
+}
+
+// 从屏幕或容器上方撒一阵彩带，约两秒后自己清理。支持 celebrate(1.5) 或 celebrate({ strength, container })。
+export function celebrate(strengthOrOpts = 1, extraOpts) {
   if (reducedMotion() || typeof document === 'undefined') return;
+  const opts =
+    strengthOrOpts && typeof strengthOrOpts === 'object'
+      ? strengthOrOpts
+      : { strength: strengthOrOpts, ...(extraOpts || {}) };
+  const strength = opts.strength ?? 1;
+  const rawContainer =
+    typeof opts.container === 'function' ? opts.container() : opts.container;
+  const scoped = rawContainer || defaultCelebrateContainer?.() || null;
+  const isContained = Boolean(scoped && scoped !== document.body);
+  const host = isContained ? scoped : document.body;
+  if (!host) return;
   const canvas = document.createElement('canvas');
-  canvas.className = 'game-confetti';
+  canvas.className = isContained
+    ? 'game-confetti is-contained'
+    : 'game-confetti';
   canvas.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(canvas);
+  host.appendChild(canvas);
   const ratio = window.devicePixelRatio || 1;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const rect = isContained ? host.getBoundingClientRect?.() : null;
+  const width = isContained
+    ? host.clientWidth || rect?.width || 0
+    : window.innerWidth;
+  const height = isContained
+    ? host.clientHeight || rect?.height || 0
+    : window.innerHeight;
+  const ctx = width > 0 && height > 0 ? canvas.getContext('2d') : null;
+  if (!ctx) {
+    canvas.remove();
+    return;
+  }
   canvas.width = width * ratio;
   canvas.height = height * ratio;
-  const ctx = canvas.getContext('2d');
   ctx.scale(ratio, ratio);
   const count = Math.round(110 * strength);
   const pieces = Array.from({ length: count }, () => ({
@@ -186,7 +221,7 @@ export function announceWin({ win, bet = 0, big = false, reward = false }) {
   );
 }
 
-export const WinBanner = ({ symbol }) => {
+export const WinBanner = ({ symbol, contained = false, getContainer } = {}) => {
   const { t } = useTranslation();
   const [banner, setBanner] = useState(null);
   const [shown, setShown] = useState(0);
@@ -220,10 +255,17 @@ export const WinBanner = ({ symbol }) => {
   }, []);
   if (!banner) return null;
   const multiplier = banner.bet > 0 ? banner.win / banner.bet : 0;
-  return (
+  const host =
+    typeof getContainer === 'function' ? getContainer() : getContainer || null;
+  const isContained =
+    contained ||
+    Boolean(
+      host && (typeof document === 'undefined' || host !== document.body),
+    );
+  const node = (
     <div
       key={banner.id}
-      className={`game-win-banner ${banner.big ? 'is-big' : ''} ${banner.reward ? 'is-reward' : ''}`}
+      className={`game-win-banner ${isContained ? 'is-contained' : ''} ${banner.big ? 'is-big' : ''} ${banner.reward ? 'is-reward' : ''}`}
       role='status'
       onClick={() => setBanner(null)}
     >
@@ -251,6 +293,10 @@ export const WinBanner = ({ symbol }) => {
       </div>
     </div>
   );
+  if (typeof Element !== 'undefined' && host instanceof Element) {
+    return createPortal(node, host);
+  }
+  return node;
 };
 
 // 顶栏的余额：数字变化时从旧值滚到新值，旁边飘出这次的增减(+12、-3)，增加为绿色、减少为红色。

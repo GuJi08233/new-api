@@ -21,6 +21,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Crown,
+  Gamepad2,
+  LogOut,
   Maximize2,
   Minimize2,
   Pause,
@@ -30,6 +32,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { playSound } from '../../common/sound';
 import { getEnemyNames } from '../../dungeon/text';
+import { useWendao } from '../store';
 import { createControls } from './controls';
 import {
   BTN_ATTACK,
@@ -63,12 +66,22 @@ const SOUNDS = {
   lotus: 'coin',
   phase: 'bomb',
 };
-const STICK_RADIUS = 44;
+const STICK_RADIUS = 40;
 
 const reducedMotion = () =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
 const coarsePointer = () =>
-  window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false;
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false);
+
+const initialTouchState = (inPhone) =>
+  coarsePointer() ||
+  (Boolean(inPhone) &&
+    typeof window !== 'undefined' &&
+    window.innerWidth > 0 &&
+    window.innerWidth < 600);
 
 const bossIntentLabel = (boss, t) => {
   if (!boss) return '';
@@ -79,39 +92,66 @@ const bossIntentLabel = (boss, t) => {
   return boss.phase > 0 ? t('狂暴') : t('蓄势待发');
 };
 
-// Fight 打一间房：画布、逐帧取样操作、固定 60 帧走规则、画画面。打完把要点和逐帧输入交给 onEnd(交给服务端核对)。
-// 切到后台自动暂停；Esc 暂停；手机上左边摇杆、右边四个键。暂停层上的退出键叫 exitLabel(秘境里是「撤退」)。
+// Fight 打一间房：竖屏适配画布、顶部精简态势与单一首领血条、底部停靠式摇杆按键(桌面可一键显隐，键鼠始终生效)。
+// 固定 60 帧步进 engine.js，不改任何仿真坐标与判定；打完把要点与逐帧输入交给 onFinish/onEnd 供服务端重放核对。
 export default function Fight({
   setup,
   seed,
+  title,
+  subtitle,
+  onFinish,
   onEnd,
+  onRetreat,
+  retreatLabel,
   onExit,
   exitLabel,
   blessings: activeBlessings,
+  compact = false,
+  phoneMode,
 }) {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const inPhone = phoneMode ?? Boolean(shell?.inPhoneShell);
+
   const stageRef = useRef(null);
   const arenaRef = useRef(null);
   const canvasRef = useRef(null);
   const controlsRef = useRef(null);
   const pausedRef = useRef(false);
   const stickRef = useRef(null);
+
+  const classSpec = content.classes[setup.cls];
+  const initMaxHp = setup.max_hp || setup.hp || classSpec?.hp || 100;
+  const initHp = setup.hp || initMaxHp;
+  const initMp = setup.mp || classSpec?.mp || 0;
+
   const [paused, setPaused] = useState(false);
   const [hud, setHud] = useState({
+    hp: initHp,
+    maxHp: initMaxHp,
+    mp: initMp,
+    maxMp: initMp,
+    wave: 1,
+    waveTotal: setup.waves?.length || 1,
+    foesLeft: 0,
     skill: 0,
     skillPct: 100,
     dodge: 0,
     dodgePct: 100,
     slot: 0,
-    mp: setup.mp || content.classes[setup.cls]?.mp || 0,
     ward: setup.mods?.ward || 0,
     boss: null,
   });
   const [knob, setKnob] = useState(null);
   const [full, setFull] = useState(false);
-  const [touch] = useState(coarsePointer);
-  const onEndRef = useRef(onEnd);
-  onEndRef.current = onEnd;
+  const [showTouchPad, setShowTouchPad] = useState(() =>
+    initialTouchState(inPhone),
+  );
+
+  const finishRef = useRef(onFinish || onEnd);
+  finishRef.current = onFinish || onEnd;
+  const exitHandler = onRetreat || onExit;
+  const resolvedExitLabel = retreatLabel || exitLabel || t('退出');
 
   const setPause = useCallback((next) => {
     pausedRef.current = next;
@@ -124,6 +164,7 @@ export default function Fight({
   useEffect(() => {
     const canvas = canvasRef.current;
     const arena = arenaRef.current;
+    if (!canvas || !arena) return undefined;
     const fight = createFight(seed, setup);
     if (!fight) return undefined;
     const names = getEnemyNames(t);
@@ -137,6 +178,10 @@ export default function Fight({
     );
     const renderer = createRenderer(canvas, {
       reduced: reducedMotion(),
+      portrait: inPhone,
+      dockedControls: true,
+      externalHud: true,
+      hideBossBar: true,
       labels: {
         hp: (hp, max) => t('生命 {{hp}}/{{max}}', { hp, max }),
         mp: (n) => t('灵力 {{n}}', { n }),
@@ -162,36 +207,50 @@ export default function Fight({
     let done = false;
     let endTimer = null;
     let shown = {
+      hp: -1,
+      maxHp: -1,
+      mp: -1,
+      maxMp: -1,
+      wave: -1,
+      waveTotal: -1,
+      foesLeft: -1,
       skill: -1,
       skillPct: -1,
       dodge: -1,
       dodgePct: -1,
       slot: -1,
-      mp: -1,
       ward: -1,
       bossKey: '',
     };
 
     const size = () => {
       const box = arena.getBoundingClientRect();
-      renderer.resize(box.width, box.height);
-      renderer.draw(fight, []);
+      if (box.width > 0 && box.height > 0) {
+        renderer.resize(box.width, box.height);
+        renderer.draw(fight, []);
+      }
     };
     size();
-    const resizeObserver = new ResizeObserver(size);
-    resizeObserver.observe(arena);
-    const themeObserver = new MutationObserver(() => {
-      renderer.refreshPalette();
-      renderer.draw(fight, []);
-    });
-    themeObserver.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['theme-mode'],
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme-preset', 'class'],
-    });
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(size);
+      resizeObserver.observe(arena);
+    }
+    let themeObserver = null;
+    if (typeof MutationObserver !== 'undefined') {
+      themeObserver = new MutationObserver(() => {
+        renderer.refreshPalette();
+        renderer.draw(fight, []);
+      });
+      themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['theme-mode'],
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme-preset', 'class'],
+      });
+    }
     const onVisibility = () => {
       if (document.hidden && !done) setPause(true);
     };
@@ -256,7 +315,22 @@ export default function Fight({
                 ),
               )
             : 100;
+        const wave = Math.max(
+          1,
+          Math.min(
+            fight.wave + (fight.marks.length > 0 ? 1 : 0),
+            fight.waves.length,
+          ),
+        );
+        const foesLeft = fight.foes.length + fight.marks.length;
         const next = {
+          hp: Math.max(0, fight.p.hp),
+          maxHp: fight.p.maxHp,
+          mp: Math.floor(fight.p.mp / 100),
+          maxMp: Math.max(1, Math.floor(fight.p.maxMp / 100)),
+          wave,
+          waveTotal: fight.waves.length,
+          foesLeft,
           skill: Math.ceil(fight.p.skillCool / FPS),
           skillPct,
           dodge:
@@ -265,17 +339,22 @@ export default function Fight({
               : 0,
           dodgePct,
           slot: fight.p.slot,
-          mp: Math.floor(fight.p.mp / 100),
           ward: fight.p.ward,
           boss,
         };
         if (
+          next.hp !== shown.hp ||
+          next.maxHp !== shown.maxHp ||
+          next.mp !== shown.mp ||
+          next.maxMp !== shown.maxMp ||
+          next.wave !== shown.wave ||
+          next.waveTotal !== shown.waveTotal ||
+          next.foesLeft !== shown.foesLeft ||
           next.skill !== shown.skill ||
           next.skillPct !== shown.skillPct ||
           next.dodge !== shown.dodge ||
           next.dodgePct !== shown.dodgePct ||
           next.slot !== shown.slot ||
-          next.mp !== shown.mp ||
           next.ward !== shown.ward ||
           bossKey !== shown.bossKey
         ) {
@@ -287,7 +366,7 @@ export default function Fight({
         done = true;
         playSound(fight.won ? 'win' : 'lose');
         endTimer = setTimeout(
-          () => onEndRef.current({ ...summary(fight), inputs }),
+          () => finishRef.current?.({ ...summary(fight), inputs }),
           900,
         );
       }
@@ -296,8 +375,8 @@ export default function Fight({
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(endTimer);
-      resizeObserver.disconnect();
-      themeObserver.disconnect();
+      resizeObserver?.disconnect();
+      themeObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('blur', onBlur);
       controls.dispose();
@@ -308,15 +387,22 @@ export default function Fight({
   }, [seed]);
 
   useEffect(() => {
+    if (inPhone) return undefined;
     const onChange = () =>
       setFull(document.fullscreenElement === stageRef.current);
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
+  }, [inPhone]);
 
   const toggleFull = () => {
+    if (inPhone) return;
     if (document.fullscreenElement) document.exitFullscreen?.();
     else stageRef.current?.requestFullscreen?.().catch(() => {});
+  };
+
+  const handleExitClick = () => {
+    setPause(true);
+    exitHandler?.();
   };
 
   const stickDown = (e) => {
@@ -373,26 +459,140 @@ export default function Fight({
   const enemyNames = getEnemyNames(t);
   const blessingText = getBlessingText(t);
   const skill = skillOf(setup);
+  const activeWeaponId = setup.weapons[hud.slot] || setup.weapons[0];
   const other = setup.weapons.length > 1 ? setup.weapons[1 - hud.slot] : null;
   const skillCooling = !skill || hud.skill > 0 || hud.mp < skill.cost;
+  const hpPct =
+    hud.maxHp > 0 ? Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100)) : 0;
+  const mpPct =
+    hud.maxMp > 0 ? Math.max(0, Math.min(100, (hud.mp / hud.maxMp) * 100)) : 0;
   const bossPct = hud.boss
     ? Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))
     : 0;
+  const waveText =
+    hud.foesLeft > 0
+      ? t('第 {{n}}/{{total}} 波 · 余 {{left}} 敌', {
+          n: hud.wave,
+          total: hud.waveTotal,
+          left: hud.foesLeft,
+        })
+      : t('第 {{n}}/{{total}} 波', { n: hud.wave, total: hud.waveTotal });
+  const canFullscreen =
+    !inPhone &&
+    typeof document !== 'undefined' &&
+    Boolean(document.fullscreenEnabled);
 
   return (
-    <>
-      <div className='df-hud' aria-label={t('战斗态势')}>
+    <div
+      ref={stageRef}
+      className={`df-combat-shell ${inPhone ? 'is-phone' : ''} ${compact ? 'is-compact' : ''} ${full ? 'is-full' : ''}`.trim()}
+      data-testid='doufa-fight'
+    >
+      <div
+        className='df-hud df-combat-hud'
+        aria-label={t('战斗态势')}
+        aria-hidden={paused || undefined}
+      >
+        <div className='df-combat-bar'>
+          <div className='df-combat-meta'>
+            {title && <strong className='df-combat-title'>{title}</strong>}
+            {!hud.boss && (
+              <span className='df-wave-chip na-tabular-nums'>{waveText}</span>
+            )}
+            {subtitle && <span className='df-combat-sub'>{subtitle}</span>}
+            {hud.ward > 0 && (
+              <span className='df-ward-chip na-tabular-nums'>
+                <Shield size={11} aria-hidden />
+                {t('护心 ×{{n}}', { n: hud.ward })}
+              </span>
+            )}
+          </div>
+          <div className='df-combat-tools'>
+            <button
+              type='button'
+              className={`df-tool ${showTouchPad ? 'is-active' : ''}`}
+              aria-pressed={showTouchPad}
+              aria-label={t('触控手柄')}
+              data-testid='doufa-touchpad-toggle'
+              tabIndex={paused ? -1 : undefined}
+              onClick={() => setShowTouchPad((prev) => !prev)}
+            >
+              <Gamepad2 size={15} aria-hidden />
+            </button>
+            <button
+              type='button'
+              className='df-tool'
+              aria-label={t('暂停')}
+              data-testid='doufa-pause-btn'
+              tabIndex={paused ? -1 : undefined}
+              onClick={() => setPause(true)}
+            >
+              <Pause size={15} aria-hidden />
+            </button>
+            {canFullscreen && (
+              <button
+                type='button'
+                className='df-tool'
+                aria-label={full ? t('退出全屏') : t('全屏')}
+                tabIndex={paused ? -1 : undefined}
+                onClick={toggleFull}
+              >
+                {full ? (
+                  <Minimize2 size={15} aria-hidden />
+                ) : (
+                  <Maximize2 size={15} aria-hidden />
+                )}
+              </button>
+            )}
+            {exitHandler && !paused && (
+              <button
+                type='button'
+                className='df-tool df-tool-exit'
+                aria-label={resolvedExitLabel}
+                data-testid='doufa-retreat-btn'
+                onClick={handleExitClick}
+              >
+                <LogOut size={14} aria-hidden />
+                <span>{resolvedExitLabel}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className='df-vitals-row'>
+          <div className='df-vital-bar is-hp'>
+            <span
+              className='df-vital-fill'
+              style={{ width: `${hpPct}%` }}
+              aria-hidden='true'
+            />
+            <span className='df-vital-text na-tabular-nums'>
+              {t('生命 {{hp}}/{{max}}', { hp: hud.hp, max: hud.maxHp })}
+            </span>
+          </div>
+          <div className='df-vital-bar is-mp'>
+            <span
+              className='df-vital-fill'
+              style={{ width: `${mpPct}%` }}
+              aria-hidden='true'
+            />
+            <span className='df-vital-text na-tabular-nums'>
+              {t('灵力 {{n}}', { n: hud.mp })}
+            </span>
+          </div>
+        </div>
+
         {hud.boss && (
-          <div className='df-boss-bar'>
+          <div className='df-boss-bar' data-testid='doufa-boss-bar'>
             <div className='df-boss-head'>
-              <span>
-                <Crown size={14} />{' '}
+              <span className='df-boss-name'>
+                <Crown size={13} aria-hidden />
                 <strong>{enemyNames[hud.boss.kind] || hud.boss.kind}</strong>
               </span>
               <span className='df-boss-intent'>
                 {bossIntentLabel(hud.boss, t)}
               </span>
-              <span className='na-tabular-nums'>
+              <span className='df-boss-num na-tabular-nums'>
                 {hud.boss.hp} / {hud.boss.maxHp}
               </span>
             </div>
@@ -404,7 +604,117 @@ export default function Fight({
             </div>
           </div>
         )}
-        <div className='df-hud-row'>
+
+        {activeBlessings?.length > 0 && (
+          <div className='df-hud-blessings'>
+            <Sparkles size={12} aria-hidden />
+            {activeBlessings.map((b) => (
+              <Tooltip
+                key={b}
+                content={blessingText[b]?.desc || b}
+                position='bottom'
+              >
+                <span className='df-hud-blessing'>
+                  {blessingText[b]?.name || b}
+                </span>
+              </Tooltip>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className={`df-stage ${showTouchPad ? 'is-touch' : ''}`}>
+        <div ref={arenaRef} className='df-arena' data-testid='doufa-arena'>
+          <canvas
+            ref={canvasRef}
+            className='df-canvas'
+            aria-label={t('斗法')}
+          />
+        </div>
+      </div>
+
+      {showTouchPad ? (
+        <div className='df-touch-deck' data-testid='doufa-touch-deck'>
+          <div
+            className='df-deck-stick'
+            data-testid='doufa-joystick'
+            onPointerDown={stickDown}
+            onPointerMove={stickMove}
+            onPointerUp={stickUp}
+            onPointerCancel={stickUp}
+            onLostPointerCapture={stickUp}
+          >
+            {!knob && (
+              <div className='df-stick-guide' aria-hidden='true'>
+                <div className='df-stick-guide-dot' />
+              </div>
+            )}
+            {knob && (
+              <div
+                className='df-stick'
+                style={{ left: knob.x, top: knob.y }}
+                aria-hidden='true'
+              >
+                <div
+                  className='df-knob'
+                  style={{
+                    transform: `translate(${knob.dx}px, ${knob.dy}px)`,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <div className='df-deck-pad'>
+            {skill && (
+              <button
+                type='button'
+                className={`df-btn df-btn-skill ${skillCooling ? 'is-cooling' : ''}`}
+                {...button(BTN_SKILL)}
+              >
+                <span className='df-btn-label'>
+                  {hud.skill > 0
+                    ? `${hud.skill}s`
+                    : skills[skill.kind] || skill.kind}
+                </span>
+                {hud.skill === 0 && hud.mp < skill.cost && (
+                  <small className='df-btn-sub'>{t('缺灵')}</small>
+                )}
+              </button>
+            )}
+            {other && (
+              <button
+                type='button'
+                className='df-btn df-btn-swap'
+                {...button(BTN_SWAP)}
+              >
+                <span className='df-btn-label'>{weapons[other] || other}</span>
+              </button>
+            )}
+            <button
+              type='button'
+              className={`df-btn df-btn-dodge ${hud.dodge > 0 ? 'is-cooling' : ''}`}
+              {...button(BTN_DODGE)}
+            >
+              <span className='df-btn-label'>
+                {hud.dodge > 0 ? `${hud.dodge}s` : t('身法')}
+              </span>
+            </button>
+            <button
+              type='button'
+              className='df-btn df-btn-attack'
+              {...button(BTN_ATTACK)}
+            >
+              <span className='df-btn-label'>{t('攻击')}</span>
+              {activeWeaponId && (
+                <small className='df-btn-sub'>
+                  {weapons[activeWeaponId] || activeWeaponId}
+                </small>
+              )}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className='df-hud-row df-key-bar'>
           {setup.weapons.map((id, idx) => {
             const spec = content.weapons[id];
             const active = idx === hud.slot;
@@ -414,7 +724,7 @@ export default function Fight({
                 key={`${id}-${idx}`}
                 className={`df-cd-pill ${active && !lowMp ? 'is-ready' : lowMp ? 'is-cooling' : ''}`}
               >
-                {!touch && !active && <kbd className='df-kbd'>Q</kbd>}
+                {!active && <kbd className='df-kbd'>Q</kbd>}
                 <strong>{weapons[id] || id}</strong>
                 {spec?.cost > 0 && (
                   <small>{t('{{n}} 灵', { n: spec.cost })}</small>
@@ -431,7 +741,7 @@ export default function Fight({
                 style={{ width: `${hud.skillPct}%` }}
                 aria-hidden='true'
               />
-              {!touch && <kbd className='df-kbd'>{t('右键/K')}</kbd>}
+              <kbd className='df-kbd'>{t('右键/K')}</kbd>
               <strong>{skills[skill.kind] || skill.kind}</strong>
               <small>
                 {hud.skill > 0
@@ -450,155 +760,35 @@ export default function Fight({
               style={{ width: `${hud.dodgePct}%` }}
               aria-hidden='true'
             />
-            {!touch && <kbd className='df-kbd'>{t('空格')}</kbd>}
+            <kbd className='df-kbd'>{t('空格')}</kbd>
             <strong>{t('身法')}</strong>
             {hud.dodge > 0 && <small>{hud.dodge}s</small>}
           </span>
-          {hud.ward > 0 && (
-            <span className='df-cd-pill is-ready'>
-              <Shield size={13} />
-              <strong>{t('护心 ×{{n}}', { n: hud.ward })}</strong>
-            </span>
-          )}
-          {activeBlessings?.length > 0 && (
-            <div className='df-hud-blessings'>
-              <Sparkles size={12} />
-              {activeBlessings.map((b) => (
-                <Tooltip
-                  key={b}
-                  content={blessingText[b]?.desc || b}
-                  position='top'
-                >
-                  <span className='df-hud-blessing'>
-                    {blessingText[b]?.name || b}
-                  </span>
-                </Tooltip>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
-      <div
-        ref={stageRef}
-        className={`df-stage ${full ? 'is-full' : ''} ${touch ? 'is-touch' : ''}`}
-      >
-        <div ref={arenaRef} className='df-arena'>
-          <canvas
-            ref={canvasRef}
-            className='df-canvas'
-            aria-label={t('斗法')}
-          />
-          <div className='df-tools'>
-            <button
-              type='button'
-              className='df-tool'
-              onClick={() => setPause(true)}
-              aria-label={t('暂停')}
-            >
-              <Pause size={16} />
-            </button>
-            {document.fullscreenEnabled && (
-              <button
-                type='button'
-                className='df-tool'
-                onClick={toggleFull}
-                aria-label={full ? t('退出全屏') : t('全屏')}
-              >
-                {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-              </button>
-            )}
+      {paused && (
+        <div className='df-overlay' data-testid='doufa-pause-overlay'>
+          <div className='df-overlay-card'>
+            <div className='df-overlay-title'>{t('已暂停')}</div>
+            <p className='df-overlay-help'>
+              {showTouchPad
+                ? t('左半屏拖动移动 · 右下攻击(自动瞄准)、法术、身法与换法宝')
+                : t(
+                    'WASD/方向键移动 · 鼠标/J攻击 · 右键/K法术 · 空格/Shift身法 · Q换法宝 · Esc暂停',
+                  )}
+            </p>
+            <div className='df-overlay-actions'>
+              <Button theme='solid' onClick={() => setPause(false)}>
+                {t('继续')}
+              </Button>
+              {exitHandler && (
+                <Button onClick={exitHandler}>{resolvedExitLabel}</Button>
+              )}
+            </div>
           </div>
-          {touch && hud.ward > 0 && (
-            <div className='df-touch-ward'>
-              <Shield size={12} />
-              {t('护心 ×{{n}}', { n: hud.ward })}
-            </div>
-          )}
-          {touch && (
-            <>
-              <div
-                className='df-stick-zone'
-                onPointerDown={stickDown}
-                onPointerMove={stickMove}
-                onPointerUp={stickUp}
-                onPointerCancel={stickUp}
-                onLostPointerCapture={stickUp}
-              >
-                {knob && (
-                  <div
-                    className='df-stick'
-                    style={{ left: knob.x, top: knob.y }}
-                  >
-                    <div
-                      className='df-knob'
-                      style={{
-                        transform: `translate(${knob.dx}px, ${knob.dy}px)`,
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className='df-pad'>
-                <button
-                  type='button'
-                  className='df-btn df-btn-attack'
-                  {...button(BTN_ATTACK)}
-                >
-                  {t('攻击')}
-                </button>
-                <button
-                  type='button'
-                  className={`df-btn df-btn-skill ${skillCooling ? 'is-cooling' : ''}`}
-                  {...button(BTN_SKILL)}
-                >
-                  {hud.skill > 0
-                    ? hud.skill
-                    : skills[skill?.kind] || skill?.kind}
-                </button>
-                <button
-                  type='button'
-                  className={`df-btn df-btn-dodge ${hud.dodge > 0 ? 'is-cooling' : ''}`}
-                  {...button(BTN_DODGE)}
-                >
-                  {hud.dodge > 0 ? `${hud.dodge}s` : t('身法')}
-                </button>
-                {other && (
-                  <button
-                    type='button'
-                    className='df-btn df-btn-swap'
-                    {...button(BTN_SWAP)}
-                  >
-                    {weapons[other] || other}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-          {paused && (
-            <div className='df-overlay'>
-              <div className='df-overlay-card'>
-                <div className='df-overlay-title'>{t('已暂停')}</div>
-                <p className='df-overlay-help'>
-                  {touch
-                    ? t(
-                        '左半屏拖动移动 · 右下攻击(自动瞄准)、法术、身法与换法宝',
-                      )
-                    : t(
-                        'WASD/方向键移动 · 鼠标/J攻击 · 右键/K法术 · 空格/Shift身法 · Q换法宝 · Esc暂停',
-                      )}
-                </p>
-                <div className='df-overlay-actions'>
-                  <Button theme='solid' onClick={() => setPause(false)}>
-                    {t('继续')}
-                  </Button>
-                  <Button onClick={onExit}>{exitLabel || t('退出')}</Button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 }

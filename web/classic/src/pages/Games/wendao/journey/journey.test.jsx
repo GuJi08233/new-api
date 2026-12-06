@@ -1,0 +1,759 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function ensureSemiMock() {
+  const resolved = require.resolve('@douyinfe/semi-ui');
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  if (globalThis[flag]) return;
+  const cached = require.cache[resolved];
+  if (cached?.exports && SEMI_KEYS.some((key) => !(key in cached.exports))) {
+    delete require.cache[resolved];
+  }
+  mock.module('@douyinfe/semi-ui', () => {
+    const Select = ({ children, value, onChange }) => (
+      <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+        {children}
+      </select>
+    );
+    Select.Option = ({ children, value }) => (
+      <option value={value}>{children}</option>
+    );
+    const Dropdown = ({ children }) => <>{children}</>;
+    Dropdown.Menu = ({ children }) => <div>{children}</div>;
+    Dropdown.Item = ({ children, onClick }) => (
+      <button type='button' onClick={onClick}>
+        {children}
+      </button>
+    );
+    const Collapse = ({ children }) => <div>{children}</div>;
+    Collapse.Panel = ({ children }) => <div>{children}</div>;
+    const TabPane = ({ children }) => <div>{children}</div>;
+    const Tabs = ({ children }) => <div>{children}</div>;
+    Tabs.TabPane = TabPane;
+    const Radio = ({ children, value }) => (
+      <label>
+        <input type='radio' value={value} readOnly />
+        {children}
+      </label>
+    );
+    const RadioGroup = ({ children }) => <div>{children}</div>;
+    Radio.Group = RadioGroup;
+
+    return {
+      Avatar: () => null,
+      Badge: ({ children }) => <span>{children}</span>,
+      Banner: ({ description, children }) => (
+        <div>
+          {description}
+          {children}
+        </div>
+      ),
+      Button: ({ children, onClick, disabled, ...props }) => (
+        <button
+          type='button'
+          aria-label={props['aria-label']}
+          aria-pressed={props['aria-pressed']}
+          onClick={onClick}
+          disabled={disabled}
+        >
+          {children}
+        </button>
+      ),
+      Card: ({ children }) => <div>{children}</div>,
+      Checkbox: ({ children, checked, disabled, onChange }) => (
+        <label>
+          <input
+            type='checkbox'
+            checked={checked}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange?.({ target: { checked: e.target.checked } })
+            }
+          />
+          {children}
+        </label>
+      ),
+      Collapse,
+      ConfigProvider: ({ children }) => <>{children}</>,
+      Divider: () => null,
+      Dropdown,
+      Empty: ({ title, children }) => (
+        <div>
+          <div>{title}</div>
+          {children}
+        </div>
+      ),
+      Input: ({ value, onChange, ...props }) => (
+        <input
+          value={value}
+          placeholder={props.placeholder}
+          onChange={(e) => onChange?.(e.target.value)}
+        />
+      ),
+      InputNumber: ({ value, onChange }) => (
+        <input
+          type='number'
+          value={value}
+          onChange={(e) => onChange?.(Number(e.target.value))}
+        />
+      ),
+      Modal: { confirm: () => ({ destroy() {} }) },
+      Pagination: () => null,
+      Popover: ({ children }) => <>{children}</>,
+      Progress: () => null,
+      Radio,
+      RadioGroup,
+      Select,
+      Spin: ({ children }) => <div data-testid='semi-spin'>{children}</div>,
+      Switch: ({ checked, onChange }) => (
+        <input
+          type='checkbox'
+          checked={Boolean(checked)}
+          onChange={(e) => onChange?.(e.target.checked)}
+        />
+      ),
+      TabPane,
+      Table: () => null,
+      Tabs,
+      Tag: ({ children }) => <span>{children}</span>,
+      Toast: {
+        info: () => {},
+        error: () => {},
+        warning: () => {},
+        success: () => {},
+      },
+      Tooltip: ({ children }) => <>{children}</>,
+      Typography: {
+        Text: ({ children }) => <span>{children}</span>,
+        Title: ({ children }) => <h3>{children}</h3>,
+        Paragraph: ({ children }) => <p>{children}</p>,
+      },
+    };
+  });
+  globalThis[flag] = true;
+}
+
+const i18n = i18next.createInstance();
+let DungeonTextProvider;
+let SectTextProvider;
+let WendaoConfirmProvider;
+let WendaoContext;
+let WendaoPanelContext;
+let BattleStage;
+let Collection;
+let Gear;
+let Journey;
+
+beforeAll(async () => {
+  ensureSemiMock();
+  await i18n.init({
+    lng: 'zh-CN',
+    fallbackLng: 'zh-CN',
+    resources: { 'zh-CN': { translation: {} } },
+    interpolation: { escapeValue: false },
+  });
+  ({ DungeonTextProvider } = await import('../../dungeon/parts'));
+  ({ SectTextProvider } = await import('../../sect/parts'));
+  ({ WendaoConfirmProvider } = await import('../confirm'));
+  ({ WendaoContext, WendaoPanelContext } = await import('../store'));
+  ({ default: BattleStage } = await import('./BattleStage'));
+  ({ default: Collection } = await import('./Collection'));
+  ({ default: Gear } = await import('./Gear'));
+  ({ default: Journey } = await import('./index'));
+});
+
+function makeJourneyInfo() {
+  return {
+    balance: 100,
+    symbol: '灵玉',
+    journey: {
+      chapters: 5,
+      nodes: [
+        {
+          id: 'c1_oath',
+          chapter: 0,
+          kind: 'story',
+          requires: [],
+          enemies: [],
+          exp: 20,
+          first: { stone: 10 },
+          repeat: {},
+        },
+        {
+          id: 'c1_backhill',
+          chapter: 0,
+          kind: 'combat',
+          requires: ['c1_oath'],
+          enemies: ['wolf'],
+          scale: [100, 100],
+          exp: 40,
+          first: { stone: 20 },
+          repeat: { stone: 5 },
+        },
+      ],
+      break_keys: ['key_foundation'],
+      upgrade_cost: [0, 20, 40, 80],
+      max_cards: 60,
+      salvage_daily: 3,
+      daily_repeat_rewards: 5,
+      companion_max: 2,
+      potion_recipes: [],
+      max_potion_stack: 5,
+      steps: [
+        {
+          step: 1,
+          kind: 'combat',
+          enemies: ['wolf'],
+          hp: 100,
+          dmg: 100,
+          exp: 50,
+          reward: { stone: 30 },
+        },
+      ],
+      weekly: {
+        chest: 'break',
+        signs: [
+          { key: 'iron', bare: false },
+          { key: 'bare', bare: true },
+        ],
+      },
+      refine: {
+        bless: 5,
+        strength_max: 10,
+        kinds: { heart_jade: 'vital' },
+        steps: [{ cost: { stone: 10 }, chance: 80 }],
+        vital_hp: 5,
+        guard_block: 3,
+        edge_per: 2,
+      },
+    },
+  };
+}
+
+function makeHero(overrides = {}) {
+  return {
+    class: 'warrior',
+    realm: 0,
+    layer: 1,
+    exp: 10,
+    need: 100,
+    rate: 12,
+    now: 1700000000,
+    bottleneck: false,
+    break_key: 'key_foundation',
+    break_chance: [70, 95],
+    keys: {},
+    nodes: { c1_oath: { clears: 1 } },
+    open: ['c1_backhill'],
+    ready: {},
+    repeats_left: 5,
+    companions: [],
+    cards: [
+      {
+        id: 'strike',
+        kind: 'attack',
+        cost: 1,
+        rarity: 1,
+        up: false,
+        upgrade: true,
+        fx: [{ k: 'dmg', v: 6 }],
+      },
+    ],
+    salvage: [15],
+    salvage_left: 3,
+    relics: ['heart_jade'],
+    worn: [],
+    relic_slots: 2,
+    refine: {},
+    bless: {},
+    refine_bonus: { hp: 0, block: 0, strength: 0 },
+    relic_bonuses: [],
+    potions: {},
+    potion_slots: 2,
+    alchemy: 1,
+    cave: { quiet: 1, spring: 0, furnace: 0, forge: 1, den: 0 },
+    steps: 0,
+    steps_open: false,
+    weekly: {
+      week: '2026-W50',
+      chapter: 0,
+      ends: 1700500000,
+      cleared: [false, false, false],
+      weeks: 0,
+      trials: [
+        {
+          kind: 'combat',
+          sign: 'iron',
+          enemies: ['wolf'],
+          hp: 100,
+          dmg: 100,
+          reward: { stone: 20 },
+        },
+      ],
+    },
+    stats: { wins: 1, losses: 0, breakthroughs: 0 },
+    fight_max_hp: 100,
+    fight_mods: { damage: 0, ward: 0 },
+    sheet: { hp: [], strength: [], block: [], rate: [] },
+    ...overrides,
+  };
+}
+
+function makeStore(overrides = {}) {
+  const info = makeJourneyInfo();
+  const hero = 'hero' in overrides ? overrides.hero : makeHero();
+  return {
+    inPhoneShell: true,
+    info,
+    setInfo: mock(() => {}),
+    reload: mock(() => {}),
+    balance: 100,
+    symbol: '灵玉',
+    part: 'journey',
+    focus: null,
+    clearFocus: mock(() => {}),
+    go: mock(() => {}),
+    now: 1700000010,
+    heroState: {
+      hero,
+      res: { stone: 100, herb: 50, ore: 20, rep: 0 },
+      pills: { qi: 2, peiyuan: 0, break: 1 },
+      rare: {},
+      syncedAt: 1700000000,
+      loaded: true,
+      loading: false,
+      error: '',
+    },
+    worldState: {
+      travel: null,
+      meditation: null,
+      riftActive: false,
+      duelBook: {
+        arms: {
+          weapons: ['sword', 'blade'],
+          skills: ['slash'],
+          loadout: { weapons: ['sword'], skill: 'slash' },
+        },
+      },
+      standing: null,
+      loaded: true,
+      loading: false,
+      error: '',
+    },
+    sectState: {
+      sect: null,
+      standing: null,
+      outposts: null,
+      lineage: null,
+      loaded: false,
+      loading: false,
+      error: '',
+    },
+    patchState: mock(() => {}),
+    syncTravelHero: mock(() => Promise.resolve()),
+    syncDuelState: mock(() => Promise.resolve()),
+    refreshAgenda: mock(() => {}),
+    openSheet: mock(() => {}),
+    closeSheet: mock(() => {}),
+    closeAllSheets: mock(() => {}),
+    activeSheet: null,
+    sheetStack: [],
+    registerBackHandler: mock(() => () => {}),
+    setPartHasSide: mock(() => {}),
+    combatLock: false,
+    setCombatLock: mock(() => {}),
+    notify: mock(() => {}),
+    triggerCelebrate: mock(() => {}),
+    triggerWinBanner: mock(() => {}),
+    portalContainer: () => null,
+    exitToGames: mock(() => {}),
+    ...overrides,
+  };
+}
+
+function wrap(store, node) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <WendaoConfirmProvider>
+        <WendaoContext.Provider value={store}>
+          <WendaoPanelContext.Provider
+            value={{ panelKey: 'journey', isActive: true }}
+          >
+            <DungeonTextProvider>
+              <SectTextProvider>{node}</SectTextProvider>
+            </DungeonTextProvider>
+          </WendaoPanelContext.Provider>
+        </WendaoContext.Provider>
+      </WendaoConfirmProvider>
+    </I18nextProvider>
+  );
+}
+
+describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
+  let rendered = null;
+
+  afterEach(async () => {
+    if (rendered) {
+      await act(async () => {
+        rendered.unmount();
+      });
+      rendered = null;
+    }
+  });
+
+  test('消费统一 Store 展示可平移地图与 7 项操作栏，点节点在 PhoneSheet 打开详情，无旧洞府页签', async () => {
+    const store = makeStore();
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+
+    // 已加载时不重复拉取 /travel 或 /duel/state
+    expect(store.syncTravelHero).not.toHaveBeenCalled();
+    expect(store.syncDuelState).not.toHaveBeenCalled();
+
+    // 地图与 7 项快捷操作栏齐全
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'journey-map-viewport' }),
+    ).toHaveLength(1);
+    for (const id of [
+      'journey-action-hero',
+      'journey-action-steps',
+      'journey-action-trials',
+      'journey-action-cards',
+      'journey-action-gear',
+      'journey-action-practice',
+      'journey-action-arms',
+    ]) {
+      expect(rendered.root.findAllByProps({ 'data-testid': id })).toHaveLength(
+        1,
+      );
+    }
+
+    // 点选地图节点弹出 journey-node 底部抽屉
+    const nodeBtn = rendered.root.findByProps({
+      'data-node-id': 'c1_backhill',
+    });
+    await act(async () => {
+      nodeBtn.props.onClick();
+    });
+    const nodeSheet = rendered.root.findByProps({
+      'data-testid': 'wendao-sheet',
+      'data-sheet-id': 'journey-node',
+    });
+    expect(nodeSheet).toBeTruthy();
+
+    // 点角色按钮打开顶栏全局 hero 抽屉
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'journey-action-hero' })
+        .props.onClick();
+    });
+    expect(store.openSheet).toHaveBeenCalledWith('hero');
+
+    // 点周天试炼打开全高 PhoneSheet
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'journey-action-trials' })
+        .props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-trials',
+      }),
+    ).toHaveLength(1);
+
+    // 点试剑台在全高 PhoneSheet 打开配置（开战后再由 DoufaPractice 唤起单一 PhoneOverlay），并收起其他抽屉
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'journey-action-practice' })
+        .props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-practice',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-trials',
+      }),
+    ).toHaveLength(0);
+  });
+
+  test('focus 跳转兼容旧 cave 重定向、trial/trials、节点抽屉与突破机缘打开角色抽屉', async () => {
+    const legacyStore = makeStore({
+      focus: { part: 'journey', tab: 'cave', view: 'forge', seq: 1 },
+    });
+    await act(async () => {
+      rendered = create(wrap(legacyStore, <Journey />));
+    });
+    expect(legacyStore.go).toHaveBeenCalledWith({
+      part: 'cave',
+      view: 'forge',
+    });
+
+    await act(async () => {
+      rendered.unmount();
+    });
+    rendered = null;
+
+    const trialStore = makeStore({
+      focus: { part: 'journey', tab: 'trial', seq: 2 },
+    });
+    await act(async () => {
+      rendered = create(wrap(trialStore, <Journey />));
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-trials',
+      }),
+    ).toHaveLength(1);
+
+    await act(async () => {
+      rendered.unmount();
+    });
+    rendered = null;
+
+    // 突破目标携带着非节点 key ID 时应打开角色抽屉而不是空节点抽屉
+    const breakStore = makeStore({
+      focus: { part: 'journey', node: 'key_foundation', seq: 3 },
+    });
+    await act(async () => {
+      rendered = create(wrap(breakStore, <Journey />));
+    });
+    expect(breakStore.openSheet).toHaveBeenCalledWith('hero');
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-node',
+      }),
+    ).toHaveLength(0);
+  });
+
+  test('无主角时在 PhoneOverlay 内渲染全屏 CreateHero 与序章剧情', async () => {
+    const store = makeStore({ hero: null });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-immersive-overlay',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'journey-action-dock' }),
+    ).toHaveLength(0);
+  });
+
+  test('Collection 使用壳内 useWendaoConfirm 拆解/丢掉功法，Gear 跳往洞府器室主标签', async () => {
+    const store = makeStore();
+    const actFn = mock(() => Promise.resolve({ ok: true }));
+    const onGo = mock(() => {});
+    const info = store.info.journey;
+    const hero = store.heroState.hero;
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          store,
+          <>
+            <Collection
+              info={info}
+              hero={hero}
+              res={store.heroState.res}
+              busy={false}
+              act={actFn}
+            />
+            <Gear
+              info={info}
+              hero={hero}
+              res={store.heroState.res}
+              busy={false}
+              act={actFn}
+              onGo={onGo}
+            />
+          </>,
+        ),
+      );
+    });
+
+    // 选中第一张功法并点丢掉 -> 弹出壳内 wendao-confirm-dialog
+    const cardBtn = rendered.root.findByProps({ className: 'jn-card-cell' })
+      .children[0];
+    await act(async () => {
+      cardBtn.props.onClick();
+    });
+    const forgetBtn = rendered.root
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '丢掉');
+    expect(forgetBtn).toBeTruthy();
+    await act(async () => {
+      forgetBtn.props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'wendao-confirm-dialog' }),
+    ).toHaveLength(1);
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('forget', { card: 0 });
+
+    // Gear 的「去器室祭炼」直接跳到 { part: 'cave', view: 'forge' }
+    const forgeJump = rendered.root
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '去器室祭炼');
+    expect(forgeJump).toBeTruthy();
+    await act(async () => {
+      forgeJump.props.onClick();
+    });
+    expect(onGo).toHaveBeenCalledWith({ part: 'cave', view: 'forge' });
+  });
+
+  test('BattleStage 退走确认走 useWendaoConfirm，战败复盘精准跳转到角色/洞府/功法/法宝', async () => {
+    const store = makeStore();
+    const onFlee = mock(() => {});
+    const onGo = mock(() => {});
+    const onBack = mock(() => {});
+    const battleHero = makeHero({
+      battle: { node: 'c1_backhill', token: 'tok-1' },
+    });
+
+    // 刷新后无 fight 种子的退走确认走壳内弹窗
+    await act(async () => {
+      rendered = create(
+        wrap(
+          store,
+          <BattleStage
+            hero={battleHero}
+            busy={false}
+            fight={null}
+            ended={null}
+            onClear={mock(() => {})}
+            onFlee={onFlee}
+            onBack={onBack}
+            onGo={onGo}
+          />,
+        ),
+      );
+    });
+    const fleeBtn = rendered.root
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '退走');
+    await act(async () => {
+      fleeBtn.props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'wendao-confirm-dialog' }),
+    ).toHaveLength(1);
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(onFlee).toHaveBeenCalledTimes(1);
+
+    // 战败复盘的跳转覆盖角色、洞府器室与功法
+    await act(async () => {
+      rendered.update(
+        wrap(
+          store,
+          <BattleStage
+            hero={makeHero()}
+            busy={false}
+            fight={null}
+            ended={{
+              won: false,
+              fled: false,
+              ticks: 180,
+              kills: 1,
+              damage_dealt: 80,
+              damage_taken: 100,
+              events: [
+                { k: 'hero_review', s: 'close' },
+                { k: 'hero_tip', s: 'break', n: 1 },
+                { k: 'hero_tip', s: 'refine_vital', n: 5 },
+                { k: 'hero_tip', s: 'upgrade', n: 2 },
+              ],
+            }}
+            onClear={mock(() => {})}
+            onFlee={onFlee}
+            onBack={onBack}
+            onGo={onGo}
+          />,
+        ),
+      );
+    });
+    const jumpBtns = rendered.root
+      .findAllByType('button')
+      .filter((btn) => btn.props.children === '去看看');
+    expect(jumpBtns).toHaveLength(3);
+    for (const btn of jumpBtns) {
+      await act(async () => {
+        btn.props.onClick();
+      });
+    }
+    expect(onGo).toHaveBeenNthCalledWith(1, { part: 'journey', tab: 'hero' });
+    expect(onGo).toHaveBeenNthCalledWith(2, { part: 'cave', view: 'forge' });
+    expect(onGo).toHaveBeenNthCalledWith(3, { part: 'journey', tab: 'cards' });
+  });
+});

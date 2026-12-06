@@ -1,184 +1,374 @@
-/* 斗法契约与世界地图：颜色取 wendao.css 的 --wd-* 变量。 */
+/* 斗法契约与世界地图：移动端优先单列布局与容器查询，颜色全部取自 wendao.css 的 --wd-* 变量。 */
+.dl-sheet-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dl-sheet-panel > .df-lead,
+.dl-sheet-panel > .df-muted {
+  margin-top: 0;
+}
+
+/* ---------- 悬赏与宗门任务契约卡片 (2 行紧凑手机卡片) ---------- */
 .dl-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 6px;
 }
 .dl-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
 }
 .dl-row.is-done {
-  opacity: 0.6;
+  opacity: 0.58;
 }
-.dl-tier {
-  min-width: 44px;
-  padding: 1px 8px;
-  border: 1px solid var(--wd-red);
-  border-radius: 10px;
-  color: var(--wd-red);
-  font-family: var(--wd-serif);
-  font-size: 12px;
-  text-align: center;
-}
-.dl-body {
+.dl-row-top {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
-.dl-body strong {
+.dl-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.dl-tier {
+  flex: none;
+  min-width: 42px;
+  padding: 1px 8px;
+  border: 1px solid var(--wd-red);
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
   font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
 }
-.dl-body small {
-  color: var(--wd-ink-3);
-  line-height: 1.5;
+.dl-tier.is-t2 {
+  border-color: var(--wd-gold, var(--wd-red));
+  background: var(--wd-gold-soft, var(--wd-red-soft));
+  color: var(--wd-gold, var(--wd-red));
 }
-.dl-tries {
-  color: var(--wd-ink-2);
-  font-size: 12px;
+.dl-tier.is-t3 {
+  border-color: var(--wd-red);
+  background: var(--wd-red-btn, var(--wd-red));
+  color: var(--wd-on-red, var(--wd-paper));
+}
+.dl-region-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 14px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.dl-rewards {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dl-tries {
+  flex: none;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 进行中提示 / 互斥提示 / 游历收获横幅 */
 .dl-active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--wd-red);
-  border-radius: 8px;
+  margin-top: 4px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 55%, transparent);
+  border-left: 3px solid var(--wd-red);
+  border-radius: 10px;
+  background: var(--wd-red-soft);
   color: var(--wd-ink);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.55;
 }
+.dl-active.is-loot {
+  border-color: color-mix(in srgb, var(--wd-jade) 52%, transparent);
+  border-left-color: var(--wd-jade);
+  background: var(--wd-jade-soft);
+}
+.dl-active > span {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* 进度条与速率卡 */
+.dl-progress-bar {
+  max-width: none;
+  margin-top: 2px;
+}
+.dl-rate-box {
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dl-rate-box.is-jade {
+  border-color: color-mix(in srgb, var(--wd-jade) 42%, transparent);
+  background: var(--wd-jade-soft);
+  color: var(--wd-ink);
+  font-weight: 600;
+}
+
+/* ---------- 横向滚动地域切换胶囊条 (零横向页面溢出) ---------- */
 .dl-regions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
+  padding: 2px 1px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.dl-regions::-webkit-scrollbar {
+  display: none;
 }
 .dl-region {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
-  background: transparent;
+  min-width: 78px;
+  padding: 7px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 .dl-region strong {
   font-family: var(--wd-serif);
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .dl-region small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--wd-ink-3);
-  font-size: 12px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 .dl-region.is-active {
   border-color: var(--wd-red);
+  background: var(--wd-red-soft);
   box-shadow: inset 0 0 0 1px var(--wd-red);
 }
+.dl-region.is-active small {
+  color: var(--wd-red);
+  font-weight: 600;
+}
 .dl-region.is-locked {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 .dl-region:focus-visible {
   outline: 2px solid var(--wd-red);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
+
+/* 地域地标快捷跳转 */
 .dl-features {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 .dl-features li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--semi-color-border);
-  line-height: 1.6;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--wd-line, var(--semi-color-border));
+  font-size: 12px;
+  line-height: 1.5;
 }
+.dl-features li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.dl-features li > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--wd-ink-2);
+}
+
 .dl-heading {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
+
+/* ---------- 斗法配置 / 试剑台 2 列法宝法术网格 ---------- */
+.dl-loadout-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 9px;
+  background: var(--wd-paper-2);
+}
+.dl-loadout-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 42%, transparent);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+}
+.dl-loadout-tag svg {
+  color: var(--wd-red);
+}
+.dl-loadout-tag b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--wd-red);
+  color: var(--wd-on-red, var(--wd-paper));
+  font-family: inherit;
+  font-size: 10px;
+}
+.dl-loadout-tag.is-skill {
+  border-color: color-mix(in srgb, var(--wd-acc-ice) 45%, transparent);
+}
+.dl-loadout-tag.is-skill svg {
+  color: var(--wd-acc-ice);
+}
+
 .dl-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin-top: 6px;
+}
+.dl-picks.is-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .dl-pick {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 8px 10px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
-  background: transparent;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 9px;
+  background: var(--wd-paper-2);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 .dl-pick strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
   font-family: var(--wd-serif);
+  font-size: 13px;
+}
+.dl-pick strong > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dl-pick small {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 8px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
   background: var(--wd-red);
-  color: var(--wd-paper);
-  font-size: 11px;
+  color: var(--wd-on-red, var(--wd-paper));
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
 }
-.dl-pick span {
+.dl-pick > span {
   color: var(--wd-ink-2);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 11px;
+  line-height: 1.5;
 }
 .dl-pick.is-on {
   border-color: var(--wd-red);
+  background: var(--wd-red-soft);
   box-shadow: inset 0 0 0 1px var(--wd-red);
 }
 .dl-pick:focus-visible {
   outline: 2px solid var(--wd-red);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
-/* ---------- 沧澜界水墨舆图与侧栏布局 ---------- */
+/* ---------- 沧澜界水墨舆图与单列手机世界舞台 ---------- */
 .wd-world-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
-  align-items: start;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 .wd-world-map-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 8px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
-  border-radius: 14px;
+  border-radius: 12px;
   background: radial-gradient(
       circle at 18% 20%,
       rgba(110, 143, 120, 0.08),
@@ -192,7 +382,7 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 10px;
+  border-radius: 9px;
   user-select: none;
 }
 .wd-map-node {
@@ -206,7 +396,7 @@
   outline-offset: 2px;
 }
 .wd-map-node.is-locked {
-  opacity: 0.5;
+  opacity: 0.54;
 }
 .wd-map-node.is-active {
   filter: drop-shadow(0 0 6px var(--wd-red-soft));
@@ -217,54 +407,186 @@
   animation: wd-map-pulse 2.4s ease-in-out infinite;
 }
 .wd-map-node.is-traveling .wd-map-aura {
-  stroke: var(--wd-jade, var(--wd-acc-green));
+  stroke: var(--wd-gold, var(--wd-acc-fire));
 }
 .wd-map-node.is-meditating .wd-map-aura {
-  stroke: var(--wd-acc-ice);
+  stroke: var(--wd-jade, var(--wd-acc-green));
 }
 .wd-map-label {
   fill: var(--wd-ink);
   font-family: var(--wd-serif);
-  font-size: 13px;
+  font-size: 20px;
   font-weight: 700;
   paint-order: stroke;
   stroke: var(--wd-paper);
-  stroke-width: 4px;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.wd-map-hint {
+  font-size: 15px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--wd-paper);
+  stroke-width: 5px;
   stroke-linejoin: round;
 }
 .wd-map-badge {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 1px 7px;
-  border-radius: 999px;
+  padding: 2px 8px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
   background: var(--wd-paper-2);
   color: var(--wd-ink-2);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.4;
+}
+.wd-map-badge.is-clickable {
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--wd-red) 45%, transparent);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.wd-map-badge.is-travel {
+  border-color: color-mix(in srgb, var(--wd-gold) 50%, transparent);
+  background: var(--wd-gold-soft);
+  color: var(--wd-gold);
+}
+.wd-map-badge.is-med {
+  border-color: color-mix(in srgb, var(--wd-jade) 50%, transparent);
+  background: var(--wd-jade-soft);
+  color: var(--wd-jade);
+}
+.wd-map-badge.is-locked {
+  color: var(--wd-ink-3);
 }
 .wd-world-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding-top: 6px;
+  gap: 6px 10px;
+  padding-top: 5px;
   border-top: 1px dashed var(--wd-line, var(--semi-color-border));
   color: var(--wd-ink-3);
-  font-size: 12px;
+  font-size: 11px;
 }
-.wd-world-legend > span {
+.wd-world-legend-meta {
   display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* 地域详情卡 + 2x2 功能入口瓦片 */
+.wd-region-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wd-region-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wd-region-head .df-title {
+  margin-bottom: 0;
+}
+.wd-region-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
-.wd-world-side {
+.wd-world-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 4px;
+}
+.wd-world-tile {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.wd-world-tile:hover {
+  border-color: var(--wd-ink-3);
+}
+.wd-world-tile:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+.wd-world-tile.is-accent {
+  border-color: color-mix(in srgb, var(--wd-red) 45%, transparent);
+  background: var(--wd-red-soft);
+}
+.wd-world-tile.is-travel {
+  border-color: color-mix(in srgb, var(--wd-gold) 48%, transparent);
+  background: var(--wd-gold-soft);
+}
+.wd-world-tile.is-med {
+  border-color: color-mix(in srgb, var(--wd-jade) 48%, transparent);
+  background: var(--wd-jade-soft);
+}
+.wd-world-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
 }
+.wd-world-tile-top svg:first-child {
+  flex: none;
+  color: var(--wd-red);
+}
+.wd-world-tile.is-travel .wd-world-tile-top svg:first-child {
+  color: var(--wd-gold);
+}
+.wd-world-tile.is-med .wd-world-tile-top svg:first-child {
+  color: var(--wd-jade);
+}
+.wd-world-tile-top strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wd-tile-arrow {
+  flex: none;
+  color: var(--wd-ink-3);
+}
+.wd-world-tile-meta {
+  overflow: hidden;
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container wendao-phone (max-width: 360px) {
+  .dl-picks.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @keyframes wd-map-pulse {
   0%,
   100% {
@@ -274,11 +596,6 @@
   50% {
     opacity: 0.9;
     transform: scale(1.16);
-  }
-}
-@media (max-width: 900px) {
-  .wd-world-layout {
-    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {

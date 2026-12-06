@@ -22,23 +22,23 @@ import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { getRealmNames } from '../../sect/text';
 
-// 每条变强的路点了去哪：历练页的页签，洞府还要打开哪一块。突破、闭关在主角卡上，地图页签上面就是。
+// 每条变强的路点了去哪：突破与闭关直达角色抽屉，洞府直达洞府主标签对应分栏，法宝/丹符/功法直达历练抽屉。
 const TIP_TARGETS = {
-  break: { tab: 'map' },
-  cultivate: { tab: 'map' },
-  team: { tab: 'map' },
-  spring: { tab: 'cave', view: 'rooms' },
-  cuiti: { tab: 'cave', view: 'furnace' },
-  jingang: { tab: 'cave', view: 'furnace' },
-  longhu: { tab: 'cave', view: 'furnace' },
-  jiuzhuan: { tab: 'cave', view: 'furnace' },
-  refine_vital: { tab: 'cave', view: 'forge' },
-  refine_guard: { tab: 'cave', view: 'forge' },
-  refine_edge: { tab: 'cave', view: 'forge' },
-  beast: { tab: 'cave', view: 'beasts' },
-  wear: { tab: 'gear' },
-  potions: { tab: 'gear' },
-  upgrade: { tab: 'cards' },
+  break: { part: 'journey', tab: 'hero' },
+  cultivate: { part: 'journey', tab: 'hero' },
+  team: { part: 'journey', tab: 'map' },
+  spring: { part: 'cave', view: 'rooms' },
+  cuiti: { part: 'cave', view: 'furnace' },
+  jingang: { part: 'cave', view: 'furnace' },
+  longhu: { part: 'cave', view: 'furnace' },
+  jiuzhuan: { part: 'cave', view: 'furnace' },
+  refine_vital: { part: 'cave', view: 'forge' },
+  refine_guard: { part: 'cave', view: 'forge' },
+  refine_edge: { part: 'cave', view: 'forge' },
+  beast: { part: 'cave', view: 'beasts' },
+  wear: { part: 'journey', tab: 'gear' },
+  potions: { part: 'journey', tab: 'gear' },
+  upgrade: { part: 'journey', tab: 'cards' },
 };
 
 // 输法与变强建议都由服务端重放结果给出；点建议跳到对应的养成页面。

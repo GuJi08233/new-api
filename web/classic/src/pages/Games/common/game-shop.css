@@ -79,3 +79,28 @@
   margin-left: 2px;
   color: var(--semi-color-text-2);
 }
+
+/* 问道手机壳内：单列紧凑卡片，长文案自动换行不溢出。 */
+.wd-phone .game-shop-grid {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.wd-phone .game-shop-card {
+  padding: 10px 12px;
+  border-color: var(--wd-line, var(--semi-color-border));
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+}
+
+.wd-phone .game-shop-icon {
+  flex-shrink: 0;
+}
+
+.wd-phone .game-shop-card-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-phone .game-shop-card-foot {
+  flex-wrap: wrap;
+}

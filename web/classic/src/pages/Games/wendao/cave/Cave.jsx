@@ -96,36 +96,61 @@ const Rooms = ({ info, hero, res, busy, act }) => {
   );
 };
 
-// 洞府：宗主本人修行的地方。顶上一幅洞府图，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽几块。focus 是从顶上的
-// 待办点过来时要打开的那一块。
+const VALID_VIEWS = new Set(['rooms', 'furnace', 'forge', 'beasts']);
+
+// 洞府：宗主本人修行的地方。顶上一幅洞府图，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽四栏切换。focus 是从顶上的
+// 待办或落败复盘点过来时要打开的那一块。
 const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
   const { t } = useTranslation();
-  const [view, setView] = useState(focus?.view || 'rooms');
+  const [view, setView] = useState(() =>
+    VALID_VIEWS.has(focus?.view) ? focus.view : 'rooms',
+  );
   useEffect(() => {
-    if (focus?.view) setView(focus.view);
-  }, [focus]);
+    if (VALID_VIEWS.has(focus?.view)) setView(focus.view);
+  }, [focus?.view, focus?.seq]);
+
+  const furnaceAlertCount = (hero.furnaces || []).filter(
+    (brew) =>
+      now >= brew.end ||
+      (!brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to),
+  ).length;
+  const maxBond = info?.beast?.max_bond ?? 100;
+  const playableBeasts = (hero.beasts || []).filter(
+    (beast) => !beast.hatch && !beast.played_today && beast.bond < maxBond,
+  ).length;
+  const canLure =
+    (hero.cave?.den || 0) > 0 &&
+    (hero.beasts?.length || 0) < (hero.beast_slots || 0) &&
+    (hero.lure_ready || 0) <= now;
+  const beastAlertCount = playableBeasts + (canLure ? 1 : 0);
+
   const views = [
-    { key: 'rooms', label: t('屋子') },
-    { key: 'furnace', label: t('丹室') },
-    { key: 'forge', label: t('器室') },
-    { key: 'beasts', label: t('灵兽') },
+    { key: 'rooms', label: t('屋子'), badge: 0 },
+    { key: 'furnace', label: t('丹室'), badge: furnaceAlertCount },
+    { key: 'forge', label: t('器室'), badge: 0 },
+    { key: 'beasts', label: t('灵兽'), badge: beastAlertCount },
   ];
+
   return (
     <div className='cv-cave'>
       <div className='cv-hero-art'>
         <CaveArt levels={hero.cave} />
       </div>
-      <div className='cv-views' role='tablist'>
-        {views.map(({ key, label }) => (
+      <div className='cv-views' role='tablist' aria-label={t('洞府')}>
+        {views.map(({ key, label, badge }) => (
           <button
             type='button'
             role='tab'
             key={key}
             aria-selected={view === key}
+            data-testid={`cave-view-${key}`}
             className={`cv-view ${view === key ? 'is-active' : ''}`}
             onClick={() => setView(key)}
           >
-            {label}
+            <span>{label}</span>
+            {badge > 0 && (
+              <span className='cv-view-badge na-tabular-nums'>{badge}</span>
+            )}
           </button>
         ))}
       </div>

@@ -32,6 +32,7 @@ export default function MeditationPanel({
   blocked,
   riftActive,
   busy,
+  compact = false,
   onStart,
   onLeave,
 }) {
@@ -44,9 +45,10 @@ export default function MeditationPanel({
   const bonus = active?.bonus_pct ?? meditation.bonuses?.[selected];
   const rate = active?.rate ?? meditation.rates?.[selected];
   const available = meditation.available?.[region];
+
   return (
-    <section className='df-card'>
-      <div className='df-title'>{t('灵脉打坐')}</div>
+    <section className={compact ? 'dl-sheet-panel' : 'df-card'}>
+      {!compact && <div className='df-title'>{t('灵脉打坐')}</div>}
       <p className='df-lead'>
         {t(
           '在已到达地域的灵脉打坐，持续提高自然闭关速度；每次离线补算最多 12 小时。',
@@ -64,19 +66,20 @@ export default function MeditationPanel({
               region: regions[REGION_IDS[selected]]?.name,
             })}
           </div>
-          <p className='df-lead'>
+          <div className='dl-rate-box is-jade na-tabular-nums'>
             {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
               base: formatAmount(active.base_rate),
               pct: bonus,
               rate: formatAmount(rate),
             })}
-          </p>
+          </div>
           <p className='df-muted'>
             {t('修为已随闭关自动结算，离座不会重复领取。')}
           </p>
           <div className='df-actions'>
             <Button
               theme='solid'
+              block={compact}
               loading={busy}
               disabled={busy}
               onClick={() => onLeave(active.token)}
@@ -87,12 +90,12 @@ export default function MeditationPanel({
         </>
       ) : (
         <>
-          <p className='df-lead'>
+          <div className='dl-rate-box is-jade na-tabular-nums'>
             {t('灵脉加成 +{{pct}}% · 自然闭关 {{rate}}/时', {
               pct: bonus,
               rate: formatAmount(rate),
             })}
-          </p>
+          </div>
           {!available && (
             <p className='df-muted'>
               {t('先在历练中通过这个地域的任意节点，才能使用这里的灵脉。')}
@@ -119,6 +122,7 @@ export default function MeditationPanel({
           <div className='df-actions'>
             <Button
               theme='solid'
+              block={compact}
               loading={busy}
               disabled={busy || !available || !!travel || blocked || riftActive}
               onClick={() => onStart(region)}

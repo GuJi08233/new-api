@@ -18,12 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useMemo, useState } from 'react';
-import { Button, Checkbox, Modal } from '@douyinfe/semi-ui';
-import { Flag, Shield, Swords, Trophy } from 'lucide-react';
+import { Button, Checkbox } from '@douyinfe/semi-ui';
+import { BookOpen, Flag, Shield, Swords, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, StageMessage } from '../common/SideBox';
 import { PlayTurnstile } from '../common/usePlayTurnstile';
 import { skillResultMessage } from '../common/skill';
+import { useWendaoConfirm } from '../wendao/confirm';
+import { PhoneOverlay } from '../wendao/Sheet';
+import { useWendao } from '../wendao/store';
 import { MOVES, getIntentText } from './text';
 import {
   Bar,
@@ -59,10 +62,13 @@ const FighterPanel = ({ fighter, side, sectName, hit, heal, turnKey }) => {
       key={`${side}-${turnKey}`}
       className={`sc-fighter is-${side}${hit > 0 ? ' is-hit' : ''}`}
     >
-      {sectName && <span className='sc-muted'>{sectName}</span>}
-      <div className='sc-disciple-head'>
-        <strong>{text.name(fighter.name)}</strong>
-        <ElementTag element={fighter.element} />
+      <div className='sc-fighter-top'>
+        <div className='sc-disciple-head'>
+          <strong>{text.name(fighter.name)}</strong>
+          <ElementTag element={fighter.element} />
+          {sectName && <span className='sc-muted'>{sectName}</span>}
+        </div>
+        <QiPips qi={fighter.qi} />
       </div>
       <span className='sc-muted'>
         {realmLabel(text, t, fighter.realm, fighter.layer)} ·{' '}
@@ -70,11 +76,10 @@ const FighterPanel = ({ fighter, side, sectName, hit, heal, turnKey }) => {
       </span>
       <div className='sc-fighter-hp'>
         <Bar value={fighter.hp} max={fighter.max_hp} kind='hp' />
-        <span>
+        <span className='na-tabular-nums'>
           {fighter.hp} / {fighter.max_hp}
         </span>
       </div>
-      <QiPips qi={fighter.qi} />
       {hit > 0 && <span className='sc-pop is-hit'>-{hit}</span>}
       {heal > 0 && <span className='sc-pop is-heal'>+{heal}</span>}
     </div>
@@ -117,38 +122,38 @@ export const Duel = ({ tour, busy, onMove, opponentLabel }) => {
     <div className='sc-duel'>
       <div className='sc-arena'>
         <FighterPanel
-          fighter={me}
-          side='me'
-          hit={last ? last.taken + last.struck : 0}
-          heal={last?.healed || 0}
-          turnKey={turnKey}
-        />
-        <div className='sc-versus'>
-          <Swords size={22} />
-          <EdgeTag edge={tour.edges[tour.current]} />
-          <span className='sc-muted'>
-            {t('第 {{turn}} / {{turns}} 回合', {
-              turn: tour.turn + 1,
-              turns: tour.turns,
-            })}
-          </span>
-        </div>
-        <FighterPanel
           fighter={opponent}
           side='them'
           sectName={opponentLabel ?? text.sects[opponent.sect]}
           hit={last ? last.dealt + last.counter : 0}
           turnKey={turnKey}
         />
+        <div className='sc-versus'>
+          <Swords size={16} aria-hidden />
+          <EdgeTag edge={tour.edges[tour.current]} />
+          <span className='sc-muted na-tabular-nums'>
+            {t('第 {{turn}} / {{turns}} 回合', {
+              turn: tour.turn + 1,
+              turns: tour.turns,
+            })}
+          </span>
+        </div>
+        <div className={`sc-intent is-${tour.intent}`}>
+          <Shield size={15} aria-hidden />
+          <span>
+            {t('对手下一招')}：<strong>{moveName(text, tour.intent)}</strong> ·{' '}
+            {intents[tour.intent]}
+          </span>
+        </div>
+        {last && <p className='sc-turn-log'>{turnSummary(last, text, t)}</p>}
+        <FighterPanel
+          fighter={me}
+          side='me'
+          hit={last ? last.taken + last.struck : 0}
+          heal={last?.healed || 0}
+          turnKey={turnKey}
+        />
       </div>
-      <div className={`sc-intent is-${tour.intent}`}>
-        <Shield size={16} />
-        <span>
-          {t('对手下一招')}：<strong>{moveName(text, tour.intent)}</strong> ·{' '}
-          {intents[tour.intent]}
-        </span>
-      </div>
-      {last && <p className='sc-turn-log'>{turnSummary(last, text, t)}</p>}
       <div className='sc-moves'>
         {MOVES.map((move) => (
           <button
@@ -215,7 +220,7 @@ export const Pick = ({ tour, busy, onMove, opponentLabel }) => {
             </span>
             <span className='sc-fighter-hp'>
               <Bar value={f.hp} max={f.max_hp} kind='hp' />
-              <span>
+              <span className='na-tabular-nums'>
                 {f.hp > 0 ? `${f.hp} / ${f.max_hp}` : t('已无力再战')}
               </span>
             </span>
@@ -237,38 +242,40 @@ const EndScreen = ({ round, symbol, onBack }) => {
     title = t('已认输，连胜 {{n}} 场', { n: tour.wins });
   else if (tour.wins === 0) title = t('首轮落败');
   return (
-    <div className={`sc-end ${tour.wins >= 3 ? 'is-won' : 'is-lost'}`}>
-      {tour.wins >= 3 ? <Trophy size={44} /> : <Flag size={44} />}
-      <h3>{title}</h3>
-      {message && (
-        <StageMessage kind={message.kind} note={message.note}>
-          {message.text}
-        </StageMessage>
-      )}
-      <div className='sc-end-gains'>
-        {detail.stone > 0 || detail.rep > 0 ? (
-          <>
-            <span>{t('宗门所得')}</span>
-            <CostChips
-              cost={{ stone: detail.stone, rep: detail.rep }}
-              sign='+'
-            />
-          </>
-        ) : (
-          <span className='sc-muted'>
-            {t('今天前三次大比才有声望与灵石，这次只记战绩')}
-          </span>
+    <PhoneOverlay open onBack={onBack} className='sc-duel-overlay is-end'>
+      <div className={`sc-end ${tour.wins >= 3 ? 'is-won' : 'is-lost'}`}>
+        {tour.wins >= 3 ? <Trophy size={44} /> : <Flag size={44} />}
+        <h3>{title}</h3>
+        {message && (
+          <StageMessage kind={message.kind} note={message.note}>
+            {message.text}
+          </StageMessage>
         )}
-        {detail.pills > 0 && (
-          <span className='sc-muted'>
-            {t('{{n}} 颗回春丹已放回丹房', { n: detail.pills })}
-          </span>
-        )}
+        <div className='sc-end-gains'>
+          {detail.stone > 0 || detail.rep > 0 ? (
+            <>
+              <span>{t('宗门所得')}</span>
+              <CostChips
+                cost={{ stone: detail.stone, rep: detail.rep }}
+                sign='+'
+              />
+            </>
+          ) : (
+            <span className='sc-muted'>
+              {t('今天前三次大比才有声望与灵石，这次只记战绩')}
+            </span>
+          )}
+          {detail.pills > 0 && (
+            <span className='sc-muted'>
+              {t('{{n}} 颗回春丹已放回丹房', { n: detail.pills })}
+            </span>
+          )}
+        </div>
+        <Button theme='solid' onClick={onBack}>
+          {t('回到宗门')}
+        </Button>
       </div>
-      <Button theme='solid' onClick={onBack}>
-        {t('回到宗门')}
-      </Button>
-    </div>
+    </PhoneOverlay>
   );
 };
 
@@ -327,6 +334,7 @@ export function useHomeDisciples(sect, now) {
 // 报名：选出战的弟子(默认战力最高的几名)，带上回春丹。
 const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
   const rules = info?.tournament || {};
   const size = rules.team_size || 3;
   const home = useHomeDisciples(sect, now);
@@ -356,6 +364,19 @@ const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
       />
       <h4 className='sc-heading'>
         {t('出战弟子 {{n}} / {{size}}', { n: chosen.length, size })}
+        {shell?.inPhoneShell && shell?.openSheet && (
+          <>
+            <span className='sc-spacer' />
+            <Button
+              size='small'
+              theme='borderless'
+              icon={<BookOpen size={14} />}
+              onClick={() => shell.openSheet('rules')}
+            >
+              {t('玩法说明')}
+            </Button>
+          </>
+        )}
       </h4>
       {home.length === 0 && (
         <p className='sc-hint'>
@@ -393,6 +414,8 @@ const Tournament = ({
   onStart,
   onMove,
   onBack,
+  error,
+  onRetry,
 }) => {
   const { t } = useTranslation();
   if (round?.status === 'finished') {
@@ -421,11 +444,14 @@ const Tournament = ({
         rounds: tour.rounds,
       })}
       abandonContent={t('认输后按已经连胜的场数结算。')}
+      error={error}
+      onRetry={onRetry}
     />
   );
 };
 
-// 进行中的一场斗法：标题与每轮的进度、认输，以及选人上场或出招。opponentLabel 是对手名字上方的一行(大比是门派名)。
+// 进行中的一场斗法：竖屏沉浸式擂台（标题与每轮进度、认输、规则抽屉与 503 重试，以及选人上场或出招）。
+// opponentLabel 是对手名字上方的一行(大比是门派名)。
 export const DuelBoard = ({
   tour,
   busy,
@@ -433,54 +459,96 @@ export const DuelBoard = ({
   title,
   abandonContent,
   opponentLabel,
+  error,
+  onRetry,
 }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
+  const shell = useWendao();
   const confirmAbandon = () =>
-    Modal.confirm({
+    confirm({
       title: t('认输'),
       content: abandonContent,
+      okType: 'danger',
       onOk: () => onMove('abandon'),
     });
   return (
-    <div className='sc-tournament'>
-      <div className='sc-tour-head'>
-        <strong>{title}</strong>
-        <span className='sc-rounds'>
-          {Array.from({ length: tour.rounds }, (_, i) => (
-            <span
-              key={i}
-              className={
-                i < tour.wins ? 'is-won' : i === tour.round ? 'is-now' : ''
-              }
+    <PhoneOverlay
+      open
+      lockCombat
+      onBack={confirmAbandon}
+      className='sc-duel-overlay'
+    >
+      <div className='sc-tournament'>
+        <div className='sc-tour-head'>
+          <div className='sc-tour-head-main'>
+            <strong>{title}</strong>
+            <span className='sc-rounds'>
+              {Array.from({ length: tour.rounds }, (_, i) => (
+                <span
+                  key={i}
+                  className={
+                    i < tour.wins ? 'is-won' : i === tour.round ? 'is-now' : ''
+                  }
+                />
+              ))}
+            </span>
+          </div>
+          <div className='sc-tour-head-actions'>
+            {shell?.inPhoneShell && shell?.openSheet && (
+              <Button
+                size='small'
+                theme='borderless'
+                type='tertiary'
+                aria-label={t('玩法说明')}
+                icon={<BookOpen size={14} />}
+                onClick={() => shell.openSheet('rules')}
+              />
+            )}
+            <Button
+              size='small'
+              type='danger'
+              disabled={busy}
+              onClick={confirmAbandon}
+            >
+              {t('认输')}
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <div className='sc-duel-error' role='alert'>
+            <span>{error}</span>
+            {onRetry && (
+              <Button
+                size='small'
+                theme='solid'
+                disabled={busy}
+                onClick={onRetry}
+              >
+                {t('重试')}
+              </Button>
+            )}
+          </div>
+        )}
+        <div className='sc-tour-body'>
+          {tour.phase === 'pick' ? (
+            <Pick
+              tour={tour}
+              busy={busy}
+              onMove={onMove}
+              opponentLabel={opponentLabel}
             />
-          ))}
-        </span>
-        <span className='sc-spacer' />
-        <Button
-          size='small'
-          type='danger'
-          disabled={busy}
-          onClick={confirmAbandon}
-        >
-          {t('认输')}
-        </Button>
+          ) : (
+            <Duel
+              tour={tour}
+              busy={busy}
+              onMove={onMove}
+              opponentLabel={opponentLabel}
+            />
+          )}
+        </div>
       </div>
-      {tour.phase === 'pick' ? (
-        <Pick
-          tour={tour}
-          busy={busy}
-          onMove={onMove}
-          opponentLabel={opponentLabel}
-        />
-      ) : (
-        <Duel
-          tour={tour}
-          busy={busy}
-          onMove={onMove}
-          opponentLabel={opponentLabel}
-        />
-      )}
-    </div>
+    </PhoneOverlay>
   );
 };
 

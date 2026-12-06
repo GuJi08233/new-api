@@ -21,6 +21,8 @@ import React, { useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { playSound } from '../../common/sound';
+import { PhoneOverlay } from '../Sheet';
+import { useWendao } from '../store';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
@@ -35,7 +37,8 @@ import './doufa.css';
 import '../duel/duel.css';
 
 const coarsePointer = () =>
-  window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false;
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false);
 
 const formatTime = (ticks) => {
   const seconds = Math.floor(ticks / FPS);
@@ -53,10 +56,14 @@ const ALL_SKILLS = [
 const ALL_ROOMS = Object.keys(content.rooms);
 
 // 试剑台：斗法(即时战斗)的练手处。选流派并可自由搭配全部法宝、法术与场地，打一间分四波刷怪、最后一波是首领的房间；只在浏览器里打，不发奖励。
-export default function DoufaPractice({ hero }) {
+export default function DoufaPractice({ hero, compact = false }) {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const resolvedHero = hero ?? shell?.heroState?.hero;
   const initialClass =
-    hero?.class && content.classes[hero.class] ? hero.class : 'warrior';
+    resolvedHero?.class && content.classes[resolvedHero.class]
+      ? resolvedHero.class
+      : 'warrior';
   const [cls, setCls] = useState(initialClass);
   const [weapons, setWeapons] = useState(() =>
     content.classes[initialClass].weapons.slice(),
@@ -99,61 +106,27 @@ export default function DoufaPractice({ hero }) {
     playSound('start');
   };
 
-  if (phase === 'fight') {
-    return (
-      <div className='df-panel'>
-        <Fight
-          key={seed}
-          seed={seed}
-          setup={trialSetup(cls, weapons, skill, room)}
-          onEnd={(next) => {
-            setResult(next);
-            setPhase('result');
-          }}
-          onExit={() => setPhase('pick')}
-        />
-      </div>
-    );
-  }
-
-  if (phase === 'result' && result) {
-    const title = result.won
-      ? t('试剑告捷')
-      : result.hp <= 0
-        ? t('力竭倒下')
-        : t('时辰已到');
-    return (
-      <div className='df-panel'>
-        <div className={`df-card df-result ${result.won ? 'is-won' : ''}`}>
-          <div className='df-title'>{title}</div>
-          <ul className='df-stats'>
-            <li>{t('用时 {{time}}', { time: formatTime(result.tick) })}</li>
-            <li>{t('击败 {{n}}', { n: result.kills })}</li>
-            <li>{t('受伤 {{n}}', { n: result.taken })}</li>
-            <li>{t('拾得灵石 {{n}}', { n: result.stones })}</li>
-          </ul>
-          <p className='df-muted'>{t('试剑台只是练手，拾得的灵石不入库。')}</p>
-          <div className='df-actions'>
-            <Button theme='solid' onClick={start}>
-              {t('再来一次')}
-            </Button>
-            <Button onClick={() => setPhase('pick')}>{t('换个搭配')}</Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const defaultSpec = content.classes[cls];
   const isCustom =
     skill !== defaultSpec.skill.kind ||
     weapons.join() !== defaultSpec.weapons.join() ||
     room !== content.trial.room;
 
+  const resultTitle = result
+    ? result.won
+      ? t('试剑告捷')
+      : result.hp <= 0
+        ? t('力竭倒下')
+        : t('时辰已到')
+    : '';
+
+  const overlayOpen =
+    phase === 'fight' || (phase === 'result' && Boolean(result));
+
   return (
-    <div className='df-panel'>
-      <div className='df-card'>
-        <div className='df-title'>{t('试剑台')}</div>
+    <div className={`df-panel ${compact ? 'is-compact' : ''}`.trim()}>
+      <div className={compact ? 'df-sheet-section' : 'df-card'}>
+        {!compact && <div className='df-title'>{t('试剑台')}</div>}
         <p className='df-lead'>
           {t(
             '斗法是即时的战斗：走位躲开敌人的攻击，近战、远程、法术与身法配合着用。这里是练手的地方，可自由试用法宝与法术，一间房四波敌人，最后一波是首领，不发奖励。',
@@ -174,7 +147,7 @@ export default function DoufaPractice({ hero }) {
                 onClick={() => toggleWeapon(id)}
               >
                 <strong>
-                  {weaponNames[id] || id}
+                  <span>{weaponNames[id] || id}</span>
                   {slot >= 0 && <small>{slot + 1}</small>}
                 </strong>
                 <span>{weaponText[id]}</span>
@@ -192,13 +165,15 @@ export default function DoufaPractice({ hero }) {
               className={`dl-pick ${skill === id ? 'is-on' : ''}`}
               onClick={() => setSkill(id)}
             >
-              <strong>{skillNames[id] || id}</strong>
+              <strong>
+                <span>{skillNames[id] || id}</span>
+              </strong>
               <span>{skillText[id]}</span>
             </button>
           ))}
         </div>
         <div className='dl-heading'>{t('试剑场地')}</div>
-        <div className='dl-picks'>
+        <div className='dl-picks is-compact'>
           {ALL_ROOMS.map((id) => (
             <button
               key={id}
@@ -207,7 +182,9 @@ export default function DoufaPractice({ hero }) {
               className={`dl-pick ${room === id ? 'is-on' : ''}`}
               onClick={() => setRoom(id)}
             >
-              <strong>{biomeNames[id] || id}</strong>
+              <strong>
+                <span>{biomeNames[id] || id}</span>
+              </strong>
             </button>
           ))}
         </div>
@@ -220,13 +197,14 @@ export default function DoufaPractice({ hero }) {
                 '键盘：WASD 或方向键移动，鼠标瞄准、左键攻击(不用鼠标时按 J 攻击，自动瞄准最近的敌人)，右键或 K 放法术，空格或 Shift 身法(冲刺时不受伤)，Q 换法宝，Esc 暂停。',
               )}
         </p>
-        <div className='df-actions'>
-          <Button theme='solid' onClick={start}>
+        <div className='df-actions df-actions-sticky'>
+          <Button theme='solid' block onClick={start}>
             {t('开始试剑')}
           </Button>
           {isCustom && (
             <Button
               type='tertiary'
+              block
               onClick={() => {
                 pickClass(cls);
                 setRoom(content.trial.room);
@@ -237,6 +215,59 @@ export default function DoufaPractice({ hero }) {
           )}
         </div>
       </div>
+
+      <PhoneOverlay
+        open={overlayOpen}
+        lockCombat={phase === 'fight'}
+        zIndex={120}
+        onBack={phase === 'result' ? () => setPhase('pick') : null}
+        className='df-combat-overlay'
+      >
+        {phase === 'fight' ? (
+          <Fight
+            key={seed}
+            seed={seed}
+            setup={trialSetup(cls, weapons, skill, room)}
+            title={t('试剑台')}
+            subtitle={biomeNames[room] || room}
+            phoneMode={Boolean(shell?.inPhoneShell)}
+            onFinish={(next) => {
+              setResult(next);
+              setPhase('result');
+            }}
+            onExit={() => setPhase('pick')}
+          />
+        ) : (
+          result && (
+            <div className='df-overlay-stage'>
+              <div
+                className={`df-card df-result ${result.won ? 'is-won' : ''}`}
+              >
+                <div className='df-title'>{resultTitle}</div>
+                <ul className='df-stats'>
+                  <li>
+                    {t('用时 {{time}}', { time: formatTime(result.tick) })}
+                  </li>
+                  <li>{t('击败 {{n}}', { n: result.kills })}</li>
+                  <li>{t('受伤 {{n}}', { n: result.taken })}</li>
+                  <li>{t('拾得灵石 {{n}}', { n: result.stones })}</li>
+                </ul>
+                <p className='df-muted'>
+                  {t('试剑台只是练手，拾得的灵石不入库。')}
+                </p>
+                <div className='df-actions'>
+                  <Button theme='solid' onClick={start}>
+                    {t('再来一次')}
+                  </Button>
+                  <Button onClick={() => setPhase('pick')}>
+                    {t('换个搭配')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )
+        )}
+      </PhoneOverlay>
     </div>
   );
 }

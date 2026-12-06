@@ -28,8 +28,13 @@ import {
   getWeaponText,
 } from './text';
 
-// ClassPicker 是斗法里选流派的三张卡：生命灵力、法术与起手的两件法宝。试剑台与秘境斗法共用。
-export default function ClassPicker({ value, onChange }) {
+// ClassPicker 是斗法里选流派的三张卡：生命灵力、法术与起手的两件法宝。初入仙途、试剑台与秘境斗法共用。
+export default function ClassPicker({
+  value,
+  onChange,
+  classes = CLASSES,
+  disabled = false,
+}) {
   const { t } = useTranslation();
   const classText = getClassText(t);
   const weaponNames = getWeaponNames(t);
@@ -38,21 +43,27 @@ export default function ClassPicker({ value, onChange }) {
   const skillText = getSkillText(t);
   return (
     <div className='df-classes' role='radiogroup' aria-label={t('流派')}>
-      {CLASSES.map((key) => {
+      {classes.map((key) => {
         const spec = content.classes[key];
+        if (!spec) return null;
         return (
           <button
             key={key}
             type='button'
             role='radio'
             aria-checked={value === key}
+            disabled={disabled}
             className={`df-class ${value === key ? 'is-active' : ''}`}
-            onClick={() => onChange(key)}
+            onClick={() => onChange?.(key)}
           >
-            <span className='df-class-name'>{classText[key].name}</span>
-            <span className='df-class-line'>
-              {t('生命 {{hp}} · 灵力 {{mp}}', { hp: spec.hp, mp: spec.mp })}
-            </span>
+            <div className='df-class-head'>
+              <span className='df-class-name'>
+                {classText[key]?.name || key}
+              </span>
+              <span className='df-class-vitals na-tabular-nums'>
+                {t('生命 {{hp}} · 灵力 {{mp}}', { hp: spec.hp, mp: spec.mp })}
+              </span>
+            </div>
             <span className='df-class-line'>
               <b>{skillNames[spec.skill.kind]}</b> {skillText[spec.skill.kind]}
             </span>

@@ -18,11 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, InputNumber, Modal } from '@douyinfe/semi-ui';
+import { Button, InputNumber } from '@douyinfe/semi-ui';
 import { ShoppingBag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { StageMessage } from './SideBox';
 import { formatCoins, toCoinCents } from './api';
+import { useWendaoConfirm } from '../wendao/confirm';
 import './game-shop.css';
 
 // 一次最多买几件，与服务端 gameShopMaxCount 一致。
@@ -95,9 +96,10 @@ const GameShop = ({
   onBuy,
 }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
   if (!shop) return null;
   const buy = (id, count, total) =>
-    Modal.confirm({
+    confirm({
       title: t('购买道具'),
       content: t(
         '花 {{total}} {{symbol}} 购买 {{name}} × {{count}}？花掉的游戏币不退回，道具也不能换回游戏币。',

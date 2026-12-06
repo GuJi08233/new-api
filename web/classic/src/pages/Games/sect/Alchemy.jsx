@@ -68,24 +68,28 @@ const Recipe = ({ recipe, sect, alchemy, busy, act }) => {
             </span>
           )}
           <span className='sc-spacer' />
-          <InputNumber
-            size='small'
-            min={1}
-            max={MAX_CRAFT}
-            value={count}
-            onChange={(value) =>
-              setCount(Math.min(MAX_CRAFT, Math.max(1, Number(value) || 1)))
-            }
-            style={{ width: 76 }}
-          />
-          <Button
-            size='small'
-            theme='solid'
-            disabled={busy || !canAfford(cost, sect.res) || rareHave < rareNeed}
-            onClick={() => act('craft', { pill: recipe.id, count })}
-          >
-            {t('炼制')}
-          </Button>
+          <div className='sc-craft-controls'>
+            <InputNumber
+              size='small'
+              className='sc-craft-count'
+              min={1}
+              max={MAX_CRAFT}
+              value={count}
+              onChange={(value) =>
+                setCount(Math.min(MAX_CRAFT, Math.max(1, Number(value) || 1)))
+              }
+            />
+            <Button
+              size='small'
+              theme='solid'
+              disabled={
+                busy || !canAfford(cost, sect.res) || rareHave < rareNeed
+              }
+              onClick={() => act('craft', { pill: recipe.id, count })}
+            >
+              {t('炼制')}
+            </Button>
+          </div>
         </div>
       ) : (
         <span className='sc-hint'>

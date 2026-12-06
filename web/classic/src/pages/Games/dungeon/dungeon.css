@@ -199,9 +199,19 @@
   }
 }
 
-@media (max-width: 640px) {
-  .dg-card {
-    width: 112px;
-    min-height: 156px;
+@container wendao-phone (max-width: 520px) {
+  .dg-deck-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 6px 2px;
+  }
+
+  .dg-card,
+  .dg-card.is-small {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 140px;
   }
 }

@@ -111,62 +111,70 @@ const DailyPanel = ({ sect, busy, act }) => {
               key={`${task.key}-${index}`}
               className={`sc-daily-task${task.claimed ? ' is-claimed' : done ? ' is-done' : ''}`}
             >
-              <strong>{names[task.key]?.(task.need)}</strong>
-              <Bar
-                value={task.have}
-                max={task.need}
-                kind={done ? 'peak' : ''}
-              />
-              <span className='sc-muted'>
-                {task.have} / {task.need}
-              </span>
-              <CostChips cost={daily.reward} />
-              <span className='sc-spacer' />
-              {task.claimed ? (
-                <span className='sc-daily-claimed'>
-                  <Check size={14} />
-                  {t('已领')}
+              <div className='sc-daily-task-top'>
+                <strong>{names[task.key]?.(task.need)}</strong>
+                <span className='sc-daily-progress'>
+                  <Bar
+                    value={task.have}
+                    max={task.need}
+                    kind={done ? 'peak' : ''}
+                  />
+                  <span className='sc-muted na-tabular-nums'>
+                    {task.have} / {task.need}
+                  </span>
                 </span>
-              ) : done ? (
-                <Button
-                  size='small'
-                  theme='solid'
-                  disabled={busy}
-                  onClick={() => act('daily_claim', { index })}
-                >
-                  {t('领取')}
-                </Button>
-              ) : (
-                <>
-                  {target && (
+              </div>
+              <div className='sc-daily-task-foot'>
+                <CostChips cost={daily.reward} />
+                <span className='sc-spacer' />
+                <div className='sc-daily-task-actions'>
+                  {task.claimed ? (
+                    <span className='sc-daily-claimed'>
+                      <Check size={14} />
+                      {t('已领')}
+                    </span>
+                  ) : done ? (
                     <Button
                       size='small'
-                      type='tertiary'
-                      icon={<ArrowRight size={13} />}
-                      onClick={() =>
-                        go({
-                          ...target,
-                          region: task.key === 'bounty' ? bountyRegion : 0,
-                        })
-                      }
-                    >
-                      {t('去做')}
-                    </Button>
-                  )}
-                  {daily.rerolls_left > 0 && (
-                    <Button
-                      size='small'
-                      type='tertiary'
-                      theme='borderless'
-                      icon={<RefreshCw size={13} />}
+                      theme='solid'
                       disabled={busy}
-                      onClick={() => act('daily_reroll', { index })}
+                      onClick={() => act('daily_claim', { index })}
                     >
-                      {t('换一件')}
+                      {t('领取')}
                     </Button>
+                  ) : (
+                    <>
+                      {target && (
+                        <Button
+                          size='small'
+                          type='tertiary'
+                          icon={<ArrowRight size={13} />}
+                          onClick={() =>
+                            go({
+                              ...target,
+                              region: task.key === 'bounty' ? bountyRegion : 0,
+                            })
+                          }
+                        >
+                          {t('去做')}
+                        </Button>
+                      )}
+                      {daily.rerolls_left > 0 && (
+                        <Button
+                          size='small'
+                          type='tertiary'
+                          theme='borderless'
+                          icon={<RefreshCw size={13} />}
+                          disabled={busy}
+                          onClick={() => act('daily_reroll', { index })}
+                        >
+                          {t('换一件')}
+                        </Button>
+                      )}
+                    </>
                   )}
-                </>
-              )}
+                </div>
+              </div>
             </div>
           );
         })}

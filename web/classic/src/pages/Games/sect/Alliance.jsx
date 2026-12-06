@@ -18,14 +18,16 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Input, InputNumber, Modal } from '@douyinfe/semi-ui';
+import { Button, Input, InputNumber } from '@douyinfe/semi-ui';
 import { Crown, Flame, Gift, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
 import { gameGet, gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { celebrate } from '../common/effects';
+import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoShell } from '../wendao/shell';
+import { useWendao } from '../wendao/store';
 import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
@@ -60,23 +62,26 @@ const AllianceList = ({ view, sect, busy, act }) => {
         ]}
       />
       <h4 className='sc-heading'>{t('建立仙盟')}</h4>
-      <div className='sc-building-foot'>
+      <div className='sc-alliance-create'>
         <Input
+          className='sc-alliance-name-input'
           value={name}
           maxLength={rules.name_max}
           placeholder={t('盟名，最多 {{n}} 个字', { n: rules.name_max })}
           onChange={setName}
-          style={{ maxWidth: 240 }}
         />
-        <CostChips cost={rules.create_cost} have={sect.res} />
-        <span className='sc-spacer' />
-        <Button
-          theme='solid'
-          disabled={busy || !name.trim() || hall < rules.min_hall}
-          onClick={() => act('create', { name })}
-        >
-          {t('建立仙盟')}
-        </Button>
+        <div className='sc-building-foot'>
+          <CostChips cost={rules.create_cost} have={sect.res} />
+          <span className='sc-spacer' />
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy || !name.trim() || hall < rules.min_hall}
+            onClick={() => act('create', { name })}
+          >
+            {t('建立仙盟')}
+          </Button>
+        </div>
       </div>
       {hall < rules.min_hall && (
         <p className='sc-hint'>
@@ -130,6 +135,7 @@ const AllianceList = ({ view, sect, busy, act }) => {
 const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const confirm = useWendaoConfirm();
   const { alliance, member, boss } = view;
   const leader = alliance.leader_id === view.self;
   const [notice, setNotice] = useState(alliance.notice || '');
@@ -144,7 +150,7 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
     member.pending_rep > 0 ||
     member.pending_pills > 0;
   const confirmLeave = (target) =>
-    Modal.confirm({
+    confirm({
       title: target ? t('请出仙盟') : t('退出仙盟'),
       content: target
         ? t('确定把 {{name}} 请出仙盟？没领的奖励会作废。', {
@@ -153,11 +159,12 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
         : t(
             '退出后贡献清零，没领的奖励作废，本周已取得的阶段与个人目标不会在换盟后重发；盟主退出时由贡献最高的成员接任。',
           ),
+      okType: 'danger',
       onOk: () => act('leave', target ? { user_id: target } : {}),
     });
   return (
     <div className='sc-alliance'>
-      <div className='sc-arena-me'>
+      <div className='sc-arena-me sc-alliance-stats'>
         <span>
           {t('仙盟')}
           <strong>{alliance.name}</strong>
@@ -186,32 +193,38 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
         </span>
       </div>
       {leader ? (
-        <div className='sc-building-foot'>
+        <div className='sc-alliance-manage'>
           <Input
             value={notice}
             maxLength={view.rules.notice_max}
             placeholder={t('仙盟公告')}
             onChange={setNotice}
           />
-          <Button
-            disabled={busy || notice === (alliance.notice || '')}
-            onClick={() => act('notice', { notice })}
-          >
-            {t('保存公告')}
-          </Button>
-          <Button
-            theme='solid'
-            disabled={
-              busy ||
-              view.upgrade_cost <= 0 ||
-              alliance.funds < view.upgrade_cost
-            }
-            onClick={() => act('upgrade')}
-          >
-            {view.upgrade_cost > 0
-              ? t('升级（{{n}} 盟资）', { n: formatAmount(view.upgrade_cost) })
-              : t('已满级')}
-          </Button>
+          <div className='sc-building-foot'>
+            <Button
+              size='small'
+              disabled={busy || notice === (alliance.notice || '')}
+              onClick={() => act('notice', { notice })}
+            >
+              {t('保存公告')}
+            </Button>
+            <Button
+              size='small'
+              theme='solid'
+              disabled={
+                busy ||
+                view.upgrade_cost <= 0 ||
+                alliance.funds < view.upgrade_cost
+              }
+              onClick={() => act('upgrade')}
+            >
+              {view.upgrade_cost > 0
+                ? t('升级（{{n}} 盟资）', {
+                    n: formatAmount(view.upgrade_cost),
+                  })
+                : t('已满级')}
+            </Button>
+          </div>
         </div>
       ) : (
         alliance.notice && (
@@ -251,6 +264,7 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
         </span>
         <span className='sc-spacer' />
         <Button
+          size='small'
           theme='solid'
           type='danger'
           disabled={busy || attacked || boss.hp <= 0 || team.length === 0}
@@ -273,45 +287,55 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
             </span>
           )}
           <span className='sc-spacer' />
-          <Button theme='solid' disabled={busy} onClick={() => act('claim')}>
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy}
+            onClick={() => act('claim')}
+          >
             {t('领取')}
           </Button>
         </div>
       )}
 
       <h4 className='sc-heading'>{t('捐献')}</h4>
-      <div className='sc-building-foot sc-donate'>
-        {['stone', 'herb', 'ore'].map((key) => (
-          <InputNumber
-            key={key}
-            min={0}
-            max={sect.res[key] || 0}
-            precision={0}
-            value={gift[key]}
-            prefix={text.resources[key]}
-            onChange={(value) =>
-              setGift((previous) => ({
-                ...previous,
-                [key]: Number(value) || 0,
-              }))
-            }
-            style={{ width: 150 }}
-          />
-        ))}
-        <span className='sc-muted'>
-          {t('折合 {{n}} 盟资（玄铁一份折 3 点）', { n: giftFunds })}
-        </span>
-        <span className='sc-spacer' />
-        <Button
-          theme='solid'
-          disabled={busy || giftFunds <= 0}
-          onClick={async () => {
-            if (await act('donate', gift))
-              setGift({ stone: 0, herb: 0, ore: 0 });
-          }}
-        >
-          {t('捐献')}
-        </Button>
+      <div className='sc-donate-card'>
+        <div className='sc-donate-grid'>
+          {['stone', 'herb', 'ore'].map((key) => (
+            <InputNumber
+              key={key}
+              className='sc-donate-input'
+              min={0}
+              max={sect.res[key] || 0}
+              precision={0}
+              value={gift[key]}
+              prefix={text.resources[key]}
+              onChange={(value) =>
+                setGift((previous) => ({
+                  ...previous,
+                  [key]: Number(value) || 0,
+                }))
+              }
+            />
+          ))}
+        </div>
+        <div className='sc-building-foot'>
+          <span className='sc-muted'>
+            {t('折合 {{n}} 盟资（玄铁一份折 3 点）', { n: giftFunds })}
+          </span>
+          <span className='sc-spacer' />
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy || giftFunds <= 0}
+            onClick={async () => {
+              if (await act('donate', gift))
+                setGift({ stone: 0, herb: 0, ore: 0 });
+            }}
+          >
+            {t('捐献')}
+          </Button>
+        </div>
       </div>
 
       <h4 className='sc-heading'>
@@ -324,10 +348,12 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
             key={row.user_id}
             className={row.user_id === view.self ? 'is-me' : ''}
           >
-            {row.role === 'leader' && <Crown size={14} />}
-            <strong>{view.names[row.user_id] || `#${row.user_id}`}</strong>
+            <span className='sc-ladder-who'>
+              {row.role === 'leader' && <Crown size={14} />}
+              <strong>{view.names[row.user_id] || `#${row.user_id}`}</strong>
+            </span>
             <span className='sc-spacer' />
-            <span className='sc-muted'>
+            <span className='sc-muted sc-ladder-meta na-tabular-nums'>
               {t('贡献 {{n}}', { n: formatAmount(row.contribution) })} ·{' '}
               {t('本周伤害 {{n}}', { n: formatAmount(row.week_damage) })}
             </span>
@@ -347,7 +373,12 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
       </ol>
       <div className='sc-building-foot'>
         <span className='sc-spacer' />
-        <Button type='danger' disabled={busy} onClick={() => confirmLeave(0)}>
+        <Button
+          size='small'
+          type='danger'
+          disabled={busy}
+          onClick={() => confirmLeave(0)}
+        >
           {t('退出仙盟')}
         </Button>
       </div>
@@ -359,6 +390,8 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
 const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const { t } = useTranslation();
   const { refreshAgenda } = useWendaoShell();
+  const shell = useWendao();
+  const triggerCelebrate = shell?.triggerCelebrate;
   const [view, setView] = useState(null);
   const [lastAttack, setLastAttack] = useState(null);
 
@@ -386,7 +419,10 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     if (action === 'attack' && data.attack) {
       setLastAttack(data.attack);
       playSound(data.attack.killed ? 'win' : 'hit');
-      if (data.attack.killed) celebrate(1);
+      if (data.attack.killed) {
+        if (triggerCelebrate) triggerCelebrate(1);
+        else celebrate(1);
+      }
     } else if (action === 'leave' || action === 'join' || action === 'create') {
       setLastAttack(null);
     }

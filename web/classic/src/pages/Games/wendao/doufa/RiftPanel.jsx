@@ -17,9 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Dropdown, Modal, TabPane, Tabs } from '@douyinfe/semi-ui';
-import { Backpack, Crown, Gem, RotateCcw, Sparkles } from 'lucide-react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { Button, TabPane, Tabs } from '@douyinfe/semi-ui';
+import {
+  Backpack,
+  BookOpen,
+  Crown,
+  Gem,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import GameShop from '../../common/GameShop';
 import { useVisiblePolling } from '../../common/useVisiblePolling';
@@ -36,6 +49,9 @@ import { playSound } from '../../common/sound';
 import { PlayTurnstile, usePlayTurnstile } from '../../common/usePlayTurnstile';
 import { ITEM_ICONS } from '../../dungeon/parts';
 import { getClassText, getItemText } from '../../dungeon/text';
+import { PhoneOverlay, PhoneSheet } from '../Sheet';
+import { useWendaoConfirm } from '../confirm';
+import { WendaoPanelContext, useWendao } from '../store';
 import ClassPicker from './ClassPicker';
 import { content, encodeInputs } from './engine';
 import Fight from './Fight';
@@ -69,8 +85,8 @@ async function postRetrying(url, body, t) {
 
 // 标题旁的道韵数。
 const Crystals = ({ n }) => (
-  <span className='df-crystals'>
-    <Gem size={14} />
+  <span className='df-crystals na-tabular-nums'>
+    <Gem size={14} aria-hidden />
     {n}
   </span>
 );
@@ -274,17 +290,26 @@ const Talents = ({ info, busy, onBuy }) => {
   );
 };
 
-// RiftPanel 是九幽秘境：营地里选流派、升天赋、买道具，入秘境后每一步挑一间房；战斗房在浏览器里打完把操作记录交给服务端
-// 重放核对，祝福与法宝在房间之间挑。一轮的状态都在服务端，刷新或换设备都能接着走——但发出的战斗房只能打完，中途退出要用
-// 一次退路重新开始，退路用完再退出就算倒下。打通几重按游戏币规则领奖，道韵攒起来升天赋。
+// RiftPanel 是九幽秘境：营地里选流派、升天赋、买道具，入秘境后每一步挑一间房；战斗房在手机全屏浮层里打完把操作记录
+// 交给服务端重放核对，祝福、法宝与道具都在屏内完成。状态实时回写统一 Store，保持顶栏与动态条同步。
 export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const panel = useContext(WendaoPanelContext);
+  const isActive = panel?.isActive ?? true;
+  const confirm = useWendaoConfirm();
+  const patchState = shell?.patchState;
+  const openSheet = shell?.openSheet;
+  const worldTravel = shell?.worldState?.travel;
+  const worldMeditation = shell?.worldState?.meditation;
+
   const [state, setState] = useState(null);
   const requestSeq = useRef(0);
   const [cls, setCls] = useState('warrior');
   const [tab, setTab] = useState('go');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [bagOpen, setBagOpen] = useState(false);
   // 刚发出的房间(带种子与开局)：只有进房、用退路重来的回应里有，读取状态时拿不到。
   const [fightRoom, setFightRoom] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -318,30 +343,60 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
       setError(res.error);
       return;
     }
+    setError('');
     setState(res.data);
+    patchState?.({
+      session: res.data?.session ?? null,
+      best: res.data?.best ?? 0,
+      travel: res.data?.travel,
+      meditation: res.data?.meditation,
+      rift_active: Boolean(
+        res.data?.session && res.data.session.status === 'playing',
+      ),
+    });
     if (res.data?.session?.floor_pool) {
       recordFloorPool(res.data.session.floor_pool);
     }
-  }, [recordFloorPool, t]);
+  }, [patchState, recordFloorPool, t]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // 切离秘境保活面板时关闭行囊抽屉；切回时刷新待同步状态。
+  const prevActiveRef = useRef(isActive);
+  useEffect(() => {
+    const wasActive = prevActiveRef.current;
+    prevActiveRef.current = isActive;
+    if (!isActive) {
+      setBagOpen(false);
+    } else if (!wasActive && state && !state.session && !busy) {
+      load();
+    }
+  }, [busy, isActive, load, state]);
+
   const session = state?.session;
   const run = session?.run;
   const meta = info.meta;
-  useVisiblePolling(load, 60 * 1000, !!state && !session && !busy);
+  useVisiblePolling(load, 60 * 1000, isActive && !!state && !session && !busy);
 
   // 一轮结束：记下结果、放音效，并让奖励进度、余额、道韵与待办跟着更新。
   const finish = (next) => {
     setFinished(next);
     setFightRoom(null);
+    setBagOpen(false);
+    const nextBest = Math.max(state?.best || 0, next.floors || 0);
     setState((prev) => ({
       ...prev,
       session: null,
       best: Math.max(prev?.best || 0, next.floors),
     }));
+    patchState?.({
+      session: null,
+      best: nextBest,
+      balance: next.result?.balance,
+      rift_active: false,
+    });
     playSkillFeedback(next.result, next.floors > 0);
     patch({
       balance: next.result.balance,
@@ -375,6 +430,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
       return next;
     }
     setState((prev) => ({ ...prev, session: next }));
+    patchState?.({ session: next, rift_active: true });
     const room = next.run.room;
     setFightRoom(room && !room.hidden ? room : null);
     if (next.meta) patch({ meta: next.meta });
@@ -399,10 +455,12 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     requestSeq.current += 1;
     setFinished(null);
     setFightRoom(null);
+    setBagOpen(false);
     setPoolsSeen(
       res.data.session?.floor_pool ? [res.data.session.floor_pool] : [],
     );
     setState((prev) => ({ ...prev, session: res.data.session }));
+    patchState?.({ session: res.data.session, rift_active: true });
     playSound('start');
   };
 
@@ -430,6 +488,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     }
     playSound('coin');
     patch({ meta: res.data.meta, balance: res.data.balance });
+    patchState?.({ balance: res.data.balance });
   };
 
   const enter = (choice) => act({ action: 'enter', choice });
@@ -449,7 +508,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   // 撤退：战斗中退出，或者读到一间已经进去过的房间。要用一次退路，没有了就算倒下。
   const retreat = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
-    Modal.confirm({
+    confirm({
       title: t('撤退'),
       content:
         run.retreats > 0
@@ -457,57 +516,90 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
               n: run.retreats,
             })
           : t('已经没有退路了，撤退这一轮就结束了。'),
+      okType: run.retreats > 0 ? 'primary' : 'danger',
       onOk: () => act({ action: 'retreat' }),
     });
   };
 
   const abandon = () =>
-    Modal.confirm({
+    confirm({
       title: t('放弃这一轮'),
       content: t('确定放弃这一轮？会按现在走到的深度结算。'),
+      okType: 'danger',
       onOk: () => act({ action: 'abandon' }),
     });
 
   if (!state) {
     return (
       <div className='df-panel'>
-        {error ? <div className='df-error'>{error}</div> : null}
+        {error ? (
+          <div className='df-card'>
+            <div className='df-error'>{error}</div>
+            <div className='df-actions'>
+              <Button size='small' onClick={load}>
+                {t('重试')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }
 
+  const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
+  const activeTravel = state.travel ?? worldTravel;
+  const activeMeditation = state.meditation ?? worldMeditation;
+  const hasTravelBlock = Boolean(
+    activeTravel?.active ||
+      (activeTravel && !('active' in activeTravel) && activeTravel.started),
+  );
+  const hasMeditationBlock = Boolean(
+    activeMeditation?.active ||
+      (activeMeditation &&
+        !('active' in activeMeditation) &&
+        activeMeditation.started),
+  );
+
   if (fightRoom && run) {
+    const stepNum = Math.min(Math.max(run.step, 0), totalSteps - 1) + 1;
+    const roomTitle = rooms[fightRoom.kind]?.name || t('九幽秘境');
+    const roomSub = t('第 {{floor}} 重 · 第 {{step}}/{{total}} 步', {
+      floor: run.floor,
+      step: stepNum,
+      total: totalSteps,
+    });
     return (
-      <div className='df-panel'>
-        <Fight
-          key={fightRoom.seed}
-          seed={fightRoom.seed}
-          setup={fightRoom.setup}
-          blessings={run.blessings}
-          onEnd={submitRoom}
-          onExit={retreat}
-          exitLabel={t('撤退')}
-        />
-        {checking && <div className='df-muted'>{t('正在核对这一间房…')}</div>}
-        {error && <div className='df-error'>{error}</div>}
-        <p className='df-muted'>
-          {t('战斗中离开本页会用掉一次退路，退路还剩 {{n}} 次。', {
-            n: run.retreats,
-          })}
-        </p>
-      </div>
+      <PhoneOverlay open lockCombat zIndex={120}>
+        <div className='df-rift-fight-shell'>
+          <Fight
+            key={fightRoom.seed}
+            seed={fightRoom.seed}
+            setup={fightRoom.setup}
+            title={roomTitle}
+            subtitle={roomSub}
+            blessings={run.blessings}
+            onEnd={submitRoom}
+            onExit={retreat}
+            exitLabel={t('撤退')}
+            phoneMode
+          />
+          {(checking || error) && (
+            <div className='df-rift-fight-banner' role='status'>
+              {checking && <span>{t('正在核对这一间房…')}</span>}
+              {error && <span className='df-error'>{error}</span>}
+            </div>
+          )}
+        </div>
+      </PhoneOverlay>
     );
   }
 
   const canStart =
-    !busy &&
-    turnstile.ready &&
-    !state.travel?.active &&
-    !state.meditation?.active;
+    !busy && turnstile.ready && !hasTravelBlock && !hasMeditationBlock;
 
   if (!session) {
     return (
-      <div className='df-panel'>
+      <div className='df-panel' data-testid='rift-camp'>
         {finished && (
           <Result
             finished={finished}
@@ -519,6 +611,26 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             onOpenTalents={() => setTab('talents')}
           />
         )}
+        <div className='df-camp-bar'>
+          <div className='df-camp-meta'>
+            <Crystals n={meta.crystals} />
+            {state.best > 0 && (
+              <span className='df-muted'>
+                {t('最多打通 {{n}} 重', { n: state.best })}
+              </span>
+            )}
+          </div>
+          {openSheet && (
+            <Button
+              size='small'
+              type='tertiary'
+              icon={<BookOpen size={14} />}
+              onClick={() => openSheet('rules')}
+            >
+              {t('玩法说明')}
+            </Button>
+          )}
+        </div>
         <Tabs type='line' activeKey={tab} onChange={setTab}>
           <TabPane itemKey='go' tab={t('出征')}>
             <div className='df-panel'>
@@ -535,14 +647,9 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                     { n: info.catalog.retreats },
                   )}
                 </p>
-                {state.best > 0 && (
-                  <p className='df-muted'>
-                    {t('最多打通 {{n}} 重', { n: state.best })}
-                  </p>
-                )}
                 <TravelNotice
-                  active={state.travel?.active}
-                  meditation={state.meditation?.active}
+                  travel={activeTravel}
+                  meditation={activeMeditation}
                 />
                 {activeTalents.length > 0 && (
                   <div className='df-talent-summary'>
@@ -603,13 +710,17 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     .map((item) => item.id)
     .filter((id) => meta.items?.[id] > 0);
   const between = !run.room && !run.offer && !run.over;
-  const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
   const currentStep = Math.min(Math.max(run.step, 0), totalSteps - 1);
   const floorName = floorPools[session.floor_pool];
   const runMods = activeModsList(session.mods, t);
 
+  const useBagItem = async (id) => {
+    setBagOpen(false);
+    await act({ action: 'item', item: id });
+  };
+
   return (
-    <div className='df-panel'>
+    <div className='df-panel' data-testid='rift-run'>
       <div className='df-card df-run'>
         <div className='df-run-head'>
           <span className='df-title'>
@@ -627,42 +738,23 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 })}
           </span>
           <span className='df-run-tools'>
-            <Dropdown
-              trigger='click'
-              position='bottomRight'
-              render={
-                <Dropdown.Menu>
-                  <Dropdown.Item disabled>
-                    {t('本轮已用 {{used}} / {{max}} 件', {
-                      used: run.used || 0,
-                      max: info.catalog.items_per_run,
-                    })}
-                  </Dropdown.Item>
-                  {bag.length === 0 && (
-                    <Dropdown.Item disabled>
-                      {t('背包是空的，可以在秘境入口的道具商店购买')}
-                    </Dropdown.Item>
-                  )}
-                  {bag.map((id) => {
-                    const Icon = ITEM_ICONS[id];
-                    return (
-                      <Dropdown.Item
-                        key={id}
-                        disabled={busy || !between}
-                        icon={Icon && <Icon size={14} />}
-                        onClick={() => act({ action: 'item', item: id })}
-                      >
-                        {itemTexts[id]?.name} × {meta.items[id]}
-                      </Dropdown.Item>
-                    );
-                  })}
-                </Dropdown.Menu>
-              }
+            {openSheet && (
+              <Button
+                size='small'
+                type='tertiary'
+                icon={<BookOpen size={14} />}
+                aria-label={t('玩法说明')}
+                onClick={() => openSheet('rules')}
+              />
+            )}
+            <Button
+              size='small'
+              icon={<Backpack size={14} />}
+              data-testid='rift-bag-btn'
+              onClick={() => setBagOpen(true)}
             >
-              <Button size='small' icon={<Backpack size={14} />}>
-                {t('道具')}
-              </Button>
-            </Dropdown>
+              {t('道具')}
+            </Button>
             <Button
               size='small'
               type='tertiary'
@@ -677,7 +769,9 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           <div className='df-bar'>
             <span
               className='df-bar-fill is-hp'
-              style={{ width: `${(100 * run.hp) / session.max_hp}%` }}
+              style={{
+                width: `${Math.max(0, Math.min(100, (100 * run.hp) / Math.max(1, session.max_hp)))}%`,
+              }}
             />
             <span className='df-bar-text'>
               {t('生命 {{hp}}/{{max}}', { hp: run.hp, max: session.max_hp })}
@@ -871,6 +965,59 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           {t('第 {{n}} 重的敌人更强了。', { n: run.floor })}
         </p>
       )}
+
+      <PhoneSheet
+        open={bagOpen}
+        title={t('道具')}
+        sheetId='rift-bag'
+        onClose={() => setBagOpen(false)}
+      >
+        <div className='df-bag-sheet'>
+          <p className='df-muted'>
+            {t('本轮已用 {{used}} / {{max}} 件', {
+              used: run.used || 0,
+              max: info.catalog.items_per_run,
+            })}
+          </p>
+          {bag.length === 0 ? (
+            <p className='df-muted'>
+              {t('背包是空的，可以在秘境入口的道具商店购买')}
+            </p>
+          ) : (
+            <div className='df-bag-list'>
+              {bag.map((id) => {
+                const Icon = ITEM_ICONS[id];
+                return (
+                  <div key={id} className='df-bag-row'>
+                    <div className='df-bag-info'>
+                      <strong className='df-bag-name'>
+                        {Icon && <Icon size={15} aria-hidden />}
+                        <span>{itemTexts[id]?.name || id}</span>
+                        <small className='na-tabular-nums'>
+                          × {meta.items[id]}
+                        </small>
+                      </strong>
+                      {itemTexts[id]?.desc && (
+                        <span className='df-bag-desc'>
+                          {itemTexts[id].desc}
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      size='small'
+                      theme='solid'
+                      disabled={busy || !between}
+                      onClick={() => useBagItem(id)}
+                    >
+                      {t('使用')}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </PhoneSheet>
     </div>
   );
 }

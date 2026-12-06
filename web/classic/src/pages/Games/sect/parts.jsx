@@ -53,7 +53,10 @@ import {
 } from './text';
 
 // 整个页面共用一份文案表与名字的写法，组件里直接取。
-const TextContext = createContext(null);
+const TEXT_CONTEXT_KEY = Symbol.for('new-api.wendao.sectTextContext');
+const TextContext =
+  globalThis[TEXT_CONTEXT_KEY] ||
+  (globalThis[TEXT_CONTEXT_KEY] = createContext(null));
 
 export function SectTextProvider({ children }) {
   const { t, i18n } = useTranslation();

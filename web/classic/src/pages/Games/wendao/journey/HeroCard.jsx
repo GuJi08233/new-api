@@ -142,8 +142,8 @@ const HeroCard = ({
       )}
       <div className='jn-exp'>
         <Bar value={exp} max={hero.need} kind='exp' />
-        <span className='jn-exp-row'>
-          <span>
+        <div className='jn-exp-row'>
+          <span className='jn-exp-meta na-tabular-nums'>
             {formatAmount(exp)} / {formatAmount(hero.need)}
             {hero.travel
               ? ` · ${t('游历中，闭关暂停')}`
@@ -158,49 +158,51 @@ const HeroCard = ({
               })}`}
           </span>
           {!hero.bottleneck && (
-            <Tooltip
-              content={
-                qiWait > 0
-                  ? t('丹力还没化开，{{left}}后能服下一颗', {
-                      left: formatLeft(qiWait, t),
-                    })
-                  : t('服一颗库房里的聚气丹，马上得到三小时闭关的修为')
-              }
-            >
-              <Button
-                size='small'
-                disabled={busy || qiCount < 1 || qiWait > 0}
-                onClick={() => onQi('qi')}
+            <div className='jn-exp-pills'>
+              <Tooltip
+                content={
+                  qiWait > 0
+                    ? t('丹力还没化开，{{left}}后能服下一颗', {
+                        left: formatLeft(qiWait, t),
+                      })
+                    : t('服一颗库房里的聚气丹，马上得到三小时闭关的修为')
+                }
               >
-                {t('服聚气丹（剩 {{n}}）', { n: qiCount })}
-              </Button>
-            </Tooltip>
-          )}
-          {!hero.bottleneck && peiyuanCount > 0 && (
-            <Tooltip
-              content={t(
-                '服一颗灵田朱果炼成的培元丹，马上得到五小时闭关的修为，与聚气丹共用冷却',
+                <Button
+                  size='small'
+                  disabled={busy || qiCount < 1 || qiWait > 0}
+                  onClick={() => onQi('qi')}
+                >
+                  {t('服聚气丹（剩 {{n}}）', { n: qiCount })}
+                </Button>
+              </Tooltip>
+              {peiyuanCount > 0 && (
+                <Tooltip
+                  content={t(
+                    '服一颗灵田朱果炼成的培元丹，马上得到五小时闭关的修为，与聚气丹共用冷却',
+                  )}
+                >
+                  <Button
+                    size='small'
+                    disabled={busy || qiWait > 0}
+                    onClick={() => onQi('peiyuan')}
+                  >
+                    {t('服培元丹（剩 {{n}}）', { n: peiyuanCount })}
+                  </Button>
+                </Tooltip>
               )}
-            >
-              <Button
-                size='small'
-                disabled={busy || qiWait > 0}
-                onClick={() => onQi('peiyuan')}
-              >
-                {t('服培元丹（剩 {{n}}）', { n: peiyuanCount })}
-              </Button>
-            </Tooltip>
+            </div>
           )}
-        </span>
+        </div>
       </div>
       {hero.bottleneck && (
         <div className='jn-break'>
-          <Sparkles size={16} />
+          <Sparkles size={16} aria-hidden />
           {!key ? (
             <span>{t('已修至化神圆满，沧澜界再没有更高的境界')}</span>
           ) : !hasKey ? (
             <>
-              <span>
+              <span className='jn-break-copy'>
                 {t('第九层圆满。突破需要{{key}}：{{desc}}', {
                   key: keys[key]?.name,
                   desc: keys[key]?.desc,

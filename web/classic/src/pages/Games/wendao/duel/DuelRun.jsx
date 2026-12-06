@@ -25,6 +25,8 @@ import { playSound } from '../../common/sound';
 import { eventSentence, useSectText } from '../../sect/parts';
 import { FPS, encodeInputs } from '../doufa/engine';
 import Fight from '../doufa/Fight';
+import { getDuelShell, loadDuelShell } from './shellBridge';
+import { getDuelKindNames } from './text';
 import '../doufa/doufa.css';
 
 const API = '/api/game/wendao/duel';
@@ -34,22 +36,67 @@ const formatTime = (ticks) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
 
-// DuelRun 打一场斗法契约(入门试炼、宗门任务、悬赏)：接下契约拿到种子与开局，在浏览器里打完，把操作记录交给服务端重放核对，
-// 然后看结果。接下就用掉一次挑战，页面中途离开只能放弃(种子只在接下的回应里给一次)。onDone 在回到原来的页面时调用，
-// 参数是最后一次回应(契约、身份、宗门的新样子)，放弃或出错时可能为空。
-export default function DuelRun({ kind, id, onDone }) {
+const isReadyRoom = (val) =>
+  Boolean(val && typeof val === 'object' && val.token && val.setup && val.seed);
+
+const ConnectedOverlay = ({
+  PhoneOverlay,
+  useWendao,
+  useWendaoConfirm,
+  shellRef,
+  confirmRef,
+  lockCombat,
+  onBack,
+  children,
+}) => {
+  const shell = useWendao();
+  const confirm = useWendaoConfirm();
+  shellRef.current = shell;
+  confirmRef.current = confirm;
+  return (
+    <PhoneOverlay
+      open
+      lockCombat={lockCombat}
+      zIndex={120}
+      onBack={onBack}
+      className='df-combat-overlay'
+    >
+      {children}
+    </PhoneOverlay>
+  );
+};
+
+// DuelRun 打一场斗法契约(入门试炼、宗门任务、悬赏)：在手机壳沉浸式浮层中完成开局、60 FPS 实时战斗、幂等重放结算与放弃确认。
+// onDone 在回到原页时调用，参数是最新回应(契约、身份、宗门的新状态)，放弃或出错时可能为空。
+export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
   const { t } = useTranslation();
   const text = useSectText();
-  const [phase, setPhase] = useState('starting');
-  const [room, setRoom] = useState(null);
+  const [shellMod, setShellMod] = useState(getDuelShell);
+  const shellRef = useRef(null);
+  const confirmRef = useRef(null);
+
+  const preloadedRoom = isReadyRoom(active) ? active : null;
+  const [phase, setPhase] = useState(preloadedRoom ? 'fight' : 'starting');
+  const [room, setRoom] = useState(preloadedRoom);
   const [answer, setAnswer] = useState(null);
   const [error, setError] = useState('');
-  const started = useRef(false);
+  const started = useRef(Boolean(preloadedRoom));
   const lastRun = useRef(null);
   const clearRequest = useRef(null);
 
   useEffect(() => {
-    if (started.current) return;
+    if (shellMod) return undefined;
+    let alive = true;
+    loadDuelShell().then((mod) => {
+      if (alive && mod) setShellMod(mod);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [shellMod]);
+
+  useEffect(() => {
+    if (active === false || started.current) return;
     started.current = true;
     (async () => {
       const res = await gamePostOnce(`${API}/start`, { kind, id }, t);
@@ -58,11 +105,17 @@ export default function DuelRun({ kind, id, onDone }) {
         setPhase('error');
         return;
       }
+      shellRef.current?.patchState?.(res.data);
       setRoom(res.data.duel);
       setPhase('fight');
       playSound('start');
     })();
-  }, [kind, id, t]);
+  }, [active, kind, id, t]);
+
+  if (active === false) return null;
+
+  const finish = () => onDone?.(answer);
+  const cancel = () => (onCancel ? onCancel() : onDone?.(null));
 
   const submit = async (run) => {
     lastRun.current = run;
@@ -81,9 +134,11 @@ export default function DuelRun({ kind, id, onDone }) {
       setPhase('error');
       return;
     }
+    shellRef.current?.patchState?.(res.data);
+    shellRef.current?.refreshAgenda?.();
     // 升级前已结算的旧收据可能没有胜负快照，回到当前状态，避免把缺少结果当作失败。
     if (typeof res.data.won !== 'boolean') {
-      onDone(res.data);
+      onDone?.(res.data);
       return;
     }
     setAnswer(res.data);
@@ -92,10 +147,15 @@ export default function DuelRun({ kind, id, onDone }) {
   };
 
   const giveUp = async () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    Modal.confirm({
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen?.();
+    }
+    const openConfirm =
+      confirmRef.current || ((options) => Modal.confirm(options));
+    openConfirm({
       title: t('放弃这一场'),
       content: t('放弃会用掉这次挑战，不能重来。'),
+      okType: 'danger',
       onOk: async () => {
         const res = await gamePostOnce(
           `${API}/giveup`,
@@ -107,30 +167,41 @@ export default function DuelRun({ kind, id, onDone }) {
           setPhase('error');
           return;
         }
-        onDone(res.data || null);
+        if (res.data) {
+          shellRef.current?.patchState?.(res.data);
+          shellRef.current?.refreshAgenda?.();
+        }
+        onDone?.(res.data || null);
       },
     });
   };
 
+  const kindNames = getDuelKindNames(t);
+  const resolvedTitle = title || kindNames[room?.kind || kind] || t('斗法');
+  const lockCombat =
+    phase === 'fight' || phase === 'starting' || phase === 'check';
+  const onBack =
+    phase === 'result' ? finish : phase === 'error' ? cancel : null;
+
+  let body = null;
   if (phase === 'fight' && room) {
-    return (
-      <div className='df-panel'>
+    body = (
+      <>
         <Fight
           key={room.seed}
           seed={room.seed}
           setup={room.setup}
+          title={resolvedTitle}
           onEnd={submit}
           onExit={giveUp}
           exitLabel={t('放弃')}
         />
-        <p className='df-muted'>
+        <p className='df-combat-foot-note'>
           {t('战斗中离开本页会放弃这一场，用掉的挑战不退。')}
         </p>
-      </div>
+      </>
     );
-  }
-
-  if (phase === 'result' && answer) {
+  } else if (phase === 'result' && answer) {
     const lines = [];
     for (const ev of answer.events || []) {
       if (ev.k === 'res') {
@@ -140,8 +211,8 @@ export default function DuelRun({ kind, id, onDone }) {
         if (line) lines.push(line);
       }
     }
-    return (
-      <div className='df-panel'>
+    body = (
+      <div className='df-overlay-stage'>
         <div className={`df-card df-result ${answer.won ? 'is-won' : ''}`}>
           <div className='df-title'>
             {answer.won ? t('凯旋') : t('败下阵来')}
@@ -155,18 +226,16 @@ export default function DuelRun({ kind, id, onDone }) {
             <p className='df-muted'>{t('这一场没打赢，用掉了一次挑战。')}</p>
           )}
           <div className='df-actions'>
-            <Button theme='solid' onClick={() => onDone(answer)}>
+            <Button theme='solid' onClick={finish}>
               {t('回去')}
             </Button>
           </div>
         </div>
       </div>
     );
-  }
-
-  if (phase === 'error') {
-    return (
-      <div className='df-panel'>
+  } else if (phase === 'error') {
+    body = (
+      <div className='df-overlay-stage'>
         <div className='df-card'>
           <div className='df-error'>{error}</div>
           <div className='df-actions'>
@@ -175,18 +244,43 @@ export default function DuelRun({ kind, id, onDone }) {
                 {t('重新提交')}
               </Button>
             )}
-            <Button onClick={() => onDone(null)}>{t('回去')}</Button>
+            <Button onClick={cancel}>{t('回去')}</Button>
           </div>
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div className='df-overlay-stage df-overlay-loading'>
+        <div className='df-muted'>
+          {phase === 'check' ? t('正在核对这一间房…') : t('正在接下…')}
         </div>
       </div>
     );
   }
 
+  if (shellMod) {
+    return (
+      <ConnectedOverlay
+        PhoneOverlay={shellMod.PhoneOverlay}
+        useWendao={shellMod.useWendao}
+        useWendaoConfirm={shellMod.useWendaoConfirm}
+        shellRef={shellRef}
+        confirmRef={confirmRef}
+        lockCombat={lockCombat}
+        onBack={onBack}
+      >
+        {body}
+      </ConnectedOverlay>
+    );
+  }
+
   return (
-    <div className='df-panel'>
-      <div className='df-muted'>
-        {phase === 'check' ? t('正在核对这一间房…') : t('正在接下…')}
-      </div>
+    <div
+      className='wd-immersive-overlay df-combat-overlay'
+      data-testid='wendao-immersive-overlay'
+    >
+      {body}
     </div>
   );
 }

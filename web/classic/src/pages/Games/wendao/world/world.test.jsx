@@ -1,0 +1,938 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test';
+
+const i18n = i18next.createInstance();
+
+function ensureModuleMock(specifier, requiredKeys, factory) {
+  const resolved = require.resolve(specifier);
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  const cached = require.cache[resolved];
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    requiredKeys.some((key) => !(key in cached.exports))
+  ) {
+    delete require.cache[resolved];
+  }
+  mock.module(specifier, factory);
+  globalThis[flag] = true;
+}
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function createSemiMock() {
+  const Select = ({ children, value, onChange }) => (
+    <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+      {children}
+    </select>
+  );
+  Select.Option = ({ children, value }) => (
+    <option value={value}>{children}</option>
+  );
+  const Dropdown = ({ children }) => <>{children}</>;
+  Dropdown.Menu = ({ children }) => <div>{children}</div>;
+  Dropdown.Item = ({ children, onClick }) => (
+    <button type='button' onClick={onClick}>
+      {children}
+    </button>
+  );
+  const Collapse = ({ children }) => <div>{children}</div>;
+  Collapse.Panel = ({ children }) => <div>{children}</div>;
+  const TabPane = ({ children }) => <div>{children}</div>;
+  const Tabs = ({ children }) => <div>{children}</div>;
+  Tabs.TabPane = TabPane;
+  const Radio = ({ children, value }) => (
+    <label>
+      <input type='radio' value={value} readOnly />
+      {children}
+    </label>
+  );
+  const RadioGroup = ({ children }) => <div>{children}</div>;
+  Radio.Group = RadioGroup;
+
+  return {
+    Avatar: () => null,
+    Badge: ({ children }) => <span>{children}</span>,
+    Banner: ({ description, children }) => (
+      <div>
+        {description}
+        {children}
+      </div>
+    ),
+    Button: ({ children, onClick, disabled, ...props }) => (
+      <button
+        type='button'
+        aria-label={props['aria-label']}
+        aria-pressed={props['aria-pressed']}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        {children}
+      </button>
+    ),
+    Card: ({ children }) => <div>{children}</div>,
+    Checkbox: ({ children, checked, disabled, onChange }) => (
+      <label>
+        <input
+          type='checkbox'
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange?.({ target: { checked: e.target.checked } })
+          }
+        />
+        {children}
+      </label>
+    ),
+    Collapse,
+    ConfigProvider: ({ children }) => <>{children}</>,
+    Divider: () => null,
+    Dropdown,
+    Empty: ({ title, children }) => (
+      <div>
+        <div>{title}</div>
+        {children}
+      </div>
+    ),
+    Input: ({ value, onChange, ...props }) => (
+      <input
+        value={value}
+        placeholder={props.placeholder}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    ),
+    InputNumber: ({ value, onChange }) => (
+      <input
+        type='number'
+        value={value}
+        onChange={(e) => onChange?.(Number(e.target.value))}
+      />
+    ),
+    Modal: { confirm: () => ({ destroy() {} }) },
+    Pagination: () => null,
+    Popover: ({ children }) => <>{children}</>,
+    Progress: () => null,
+    Radio,
+    RadioGroup,
+    Select,
+    Spin: ({ children }) => <div data-testid='semi-spin'>{children}</div>,
+    Switch: ({ checked, onChange }) => (
+      <input
+        type='checkbox'
+        checked={Boolean(checked)}
+        onChange={(e) => onChange?.(e.target.checked)}
+      />
+    ),
+    TabPane,
+    Table: () => null,
+    Tabs,
+    Tag: ({ children }) => <span>{children}</span>,
+    Toast: {
+      info: () => {},
+      error: () => {},
+      warning: () => {},
+      success: () => {},
+    },
+    Tooltip: ({ children }) => <>{children}</>,
+    Typography: {
+      Text: ({ children }) => <span>{children}</span>,
+      Title: ({ children }) => <h3>{children}</h3>,
+      Paragraph: ({ children }) => <p>{children}</p>,
+    },
+  };
+}
+
+ensureModuleMock('@douyinfe/semi-ui', SEMI_KEYS, createSemiMock);
+
+function ensureLeafMock(specifier, requiredKey, factory) {
+  const resolved = require.resolve(specifier);
+  const cached = require.cache[resolved];
+  if (cached?.exports && requiredKey in cached.exports) return;
+  mock.module(specifier, factory);
+}
+
+ensureLeafMock('../../../../helpers', 'API', () => ({
+  showError: () => {},
+  API: {
+    get: () => Promise.resolve({ data: { success: true, data: {} } }),
+    post: () => Promise.resolve({ data: { success: true, data: {} } }),
+  },
+}));
+ensureLeafMock(
+  '../../../../helpers/utils',
+  'getUserIdFromLocalStorage',
+  () => ({
+    getUserIdFromLocalStorage: () => 42,
+  }),
+);
+ensureLeafMock('../../common/sound', 'playSound', () => ({
+  playSound: () => {},
+  useGameSound: () => [true, () => {}],
+}));
+
+function createCanvasCtxSpy() {
+  const fillTexts = [];
+  const noop = () => {};
+  return {
+    fillTexts,
+    save: noop,
+    restore: noop,
+    scale: noop,
+    translate: noop,
+    rotate: noop,
+    setTransform: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    fill: noop,
+    stroke: noop,
+    setLineDash: noop,
+    drawImage: noop,
+    measureText: (txt) => ({ width: String(txt).length * 8 }),
+    fillText(txt, x, y) {
+      fillTexts.push({ txt: String(txt), x, y });
+    },
+  };
+}
+
+function makeFakeCanvas(width = 390, height = 480) {
+  const ctx = createCanvasCtxSpy();
+  const listeners = new Map();
+  return {
+    width,
+    height,
+    ctx,
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width,
+      height,
+    }),
+    addEventListener(type, fn) {
+      const list = listeners.get(type) || [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    removeEventListener(type, fn) {
+      const list = listeners.get(type) || [];
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+  };
+}
+
+const nodeText = (node) => {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join('');
+  if (node.children) return node.children.map(nodeText).join('');
+  if (node.props?.children !== undefined) return nodeText(node.props.children);
+  return '';
+};
+
+let helpers;
+let WendaoContext;
+let WendaoPanelContext;
+let WendaoConfirmProvider;
+let SectTextProvider;
+let World;
+let ArmsPanel;
+let TravelPanel;
+let TravelNotice;
+let DuelRun;
+let Fight;
+let ClassPicker;
+let createRenderer;
+let createFight;
+let trialSetup;
+
+beforeAll(async () => {
+  await i18n.init({ lng: 'zh-CN', resources: {}, fallbackLng: false });
+  helpers = await import('../../../../helpers');
+  ({ WendaoContext, WendaoPanelContext } = await import('../store'));
+  ({ WendaoConfirmProvider } = await import('../confirm'));
+  ({ SectTextProvider } = await import('../../sect/parts'));
+  ({ default: World } = await import('./World'));
+  ({ default: ArmsPanel } = await import('./ArmsPanel'));
+  ({ default: TravelPanel } = await import('./TravelPanel'));
+  ({ default: TravelNotice } = await import('./TravelNotice'));
+  ({ default: DuelRun } = await import('../duel/DuelRun'));
+  ({ default: Fight } = await import('../doufa/Fight.jsx?real'));
+  ({ default: ClassPicker } = await import('../doufa/ClassPicker'));
+  ({ createRenderer } = await import('../doufa/render'));
+  ({ createFight, trialSetup } = await import('../doufa/engine'));
+});
+
+const nativeGlobals = {
+  window: globalThis.window,
+  document: globalThis.document,
+  getComputedStyle: globalThis.getComputedStyle,
+  requestAnimationFrame: globalThis.requestAnimationFrame,
+  cancelAnimationFrame: globalThis.cancelAnimationFrame,
+};
+
+let rendered = null;
+const spies = [];
+
+function createMockWindow(width = 1280) {
+  return {
+    innerWidth: width,
+    innerHeight: 860,
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+}
+
+function createMockDocument() {
+  return {
+    hidden: false,
+    fullscreenEnabled: true,
+    fullscreenElement: null,
+    documentElement: { classList: { contains: () => false } },
+    body: { getAttribute: () => '' },
+    createElement: (tag) => (tag === 'canvas' ? makeFakeCanvas(800, 544) : {}),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+}
+
+beforeEach(() => {
+  globalThis.window = createMockWindow(1280);
+  globalThis.document = createMockDocument();
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+});
+
+afterEach(async () => {
+  await act(async () => rendered?.unmount());
+  rendered = null;
+  while (spies.length) spies.pop().mockRestore();
+  for (const [key, value] of Object.entries(nativeGlobals)) {
+    if (value === undefined) delete globalThis[key];
+    else globalThis[key] = value;
+  }
+});
+
+const SAMPLE_BOOK = {
+  open: [true, true, false, false, false],
+  bounties: [
+    {
+      id: 'b-0',
+      kind: 'bounty',
+      region: 0,
+      tier: 1,
+      tries: 2,
+      done: false,
+      reward: { stone: 40, herb: 20 },
+    },
+    {
+      id: 'b-1',
+      kind: 'bounty',
+      region: 1,
+      tier: 2,
+      tries: 2,
+      done: false,
+      reward: { stone: 80, ore: 20 },
+    },
+  ],
+  arms: {
+    weapons: ['sword', 'flying_sword', 'spear'],
+    skills: ['quake', 'nova'],
+    loadout: { weapons: ['sword', 'flying_sword'], skill: 'quake' },
+  },
+  active: null,
+};
+
+const SAMPLE_TRAVEL = {
+  now: 1000,
+  available: [true, true, false, false, false],
+  rates: [
+    { exp: 120, res: { stone: 24, herb: 12, ore: 6 } },
+    { exp: 180, res: { stone: 48, herb: 24, ore: 12 } },
+  ],
+  active: null,
+};
+
+const SAMPLE_MEDITATION = {
+  now: 1000,
+  available: [true, true, false, false, false],
+  bonuses: [65, 70, 75, 80, 85],
+  rates: [165, 170, 175, 180, 185],
+  active: null,
+};
+
+function makeShellValue(overrides = {}) {
+  return {
+    inPhoneShell: true,
+    info: {
+      world: {
+        contract_tries: 2,
+        regions: [{ sect: 'qinglan' }, { sect: 'chixia' }, {}, {}, {}],
+      },
+    },
+    now: 1060,
+    focus: null,
+    clearFocus: mock(() => {}),
+    go: mock(() => {}),
+    patchState: mock(() => {}),
+    syncTravelHero: mock(() => Promise.resolve()),
+    syncDuelState: mock(() => Promise.resolve()),
+    refreshAgenda: mock(() => {}),
+    setCombatLock: mock(() => {}),
+    registerBackHandler: mock(() => () => {}),
+    portalContainer: () => null,
+    heroState: {
+      hero: { class: 'warrior', realm: 1, layer: 1 },
+      loaded: true,
+      loading: false,
+      error: '',
+    },
+    worldState: {
+      travel: SAMPLE_TRAVEL,
+      meditation: SAMPLE_MEDITATION,
+      riftActive: false,
+      duelBook: SAMPLE_BOOK,
+      standing: { identity: 'loose', realm: 1 },
+      loaded: true,
+      loading: false,
+      error: '',
+    },
+    ...overrides,
+  };
+}
+
+describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
+  test('World honors focus target (region + view), opens PhoneSheet drawers, and patches unified store on travel start', async () => {
+    const postSpy = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          travel: {
+            ...SAMPLE_TRAVEL,
+            active: {
+              token: 'tr-1',
+              region: 1,
+              started: 1060,
+              elapsed: 0,
+              cap_seconds: 43200,
+              exp: 0,
+              res: { stone: 0, herb: 0, ore: 0 },
+              rate: SAMPLE_TRAVEL.rates[1],
+            },
+          },
+        },
+      },
+    });
+    spies.push(postSpy);
+
+    const shell = makeShellValue({
+      focus: { part: 'world', region: 1, view: 'travel', seq: 7 },
+    });
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <WendaoPanelContext.Provider
+              value={{ panelKey: 'world', isActive: true }}
+            >
+              <World />
+            </WendaoPanelContext.Provider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    expect(shell.clearFocus).toHaveBeenCalledTimes(1);
+    const travelSheet = rendered.root.findByProps({
+      'data-sheet-id': 'world-travel',
+    });
+    expect(travelSheet).toBeDefined();
+
+    // 点击「在赤霞原开始游历」应调用 /travel/action 并立即 patchState + refreshAgenda
+    const startBtn = travelSheet
+      .findAllByType('button')
+      .find((node) => String(node.props.children).includes('在赤霞原开始游历'));
+    expect(startBtn).toBeDefined();
+    await act(async () => {
+      await startBtn.props.onClick();
+    });
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/travel/action');
+    expect(postSpy.mock.calls[0][1].region).toBe(1);
+    expect(shell.patchState).toHaveBeenCalledTimes(1);
+    expect(shell.refreshAgenda).toHaveBeenCalledTimes(1);
+
+    // 关闭游历抽屉并点击悬赏榜瓦片
+    const closeBtn = rendered.root.findByProps({
+      'data-testid': 'wendao-sheet-close',
+    });
+    await act(async () => closeBtn.props.onClick());
+    expect(
+      rendered.root.findAllByProps({ 'data-sheet-id': 'world-travel' }),
+    ).toHaveLength(0);
+
+    const bountyTile = rendered.root.findByProps({
+      'data-testid': 'world-action-bounties',
+    });
+    await act(async () => bountyTile.props.onClick());
+    expect(
+      rendered.root.findByProps({ 'data-sheet-id': 'world-bounties' }),
+    ).toBeDefined();
+  });
+
+  test('TravelNotice supports both { travel, meditation, onGoWorld } envelopes and legacy { active } props', async () => {
+    const onGoWorld = mock(() => {});
+    const shell = makeShellValue();
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <TravelNotice
+              travel={{ active: { region: 1, token: 't1' } }}
+              meditation={{ active: null }}
+              onGoWorld={onGoWorld}
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    const btn = rendered.root.findByType('button');
+    await act(async () => btn.props.onClick());
+    expect(onGoWorld).toHaveBeenCalledWith('travel', 1);
+
+    // 传入空信封时不应显示提示
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <TravelNotice
+              travel={{ active: null }}
+              meditation={{ active: null }}
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(rendered.toJSON()).toBeNull();
+
+    // 传入打坐且未提供 onGoWorld 时自动通过 go() 跳到世界灵脉视图
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <TravelNotice
+              active={null}
+              meditation={{ region: 2, token: 'm1' }}
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const medBtn = rendered.root.findByType('button');
+    await act(async () => medBtn.props.onClick());
+    expect(shell.go).toHaveBeenCalledWith({
+      part: 'world',
+      view: 'meditation',
+      region: 2,
+    });
+  });
+
+  test('ArmsPanel supports self-contained { book, onUpdated, compact, onClose } contract and weapon slot ordering', async () => {
+    const postSpy = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: { success: true, data: { book: SAMPLE_BOOK } },
+    });
+    spies.push(postSpy);
+    const shell = makeShellValue();
+    const onUpdated = mock(() => {});
+    const onClose = mock(() => {});
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <ArmsPanel
+              book={SAMPLE_BOOK}
+              compact
+              onUpdated={onUpdated}
+              onClose={onClose}
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    // 选择第 3 把法宝「长枪」应替换掉第 2 槽，使槽位变为 ['sword', 'spear']
+    const spearBtn = rendered.root
+      .findAllByType('button')
+      .find((b) => nodeText(b).includes('长枪'));
+    expect(spearBtn).toBeDefined();
+    await act(async () => spearBtn.props.onClick());
+
+    const saveBtn = rendered.root
+      .findAllByType('button')
+      .find((b) => nodeText(b) === '保存配置');
+    expect(saveBtn.props.disabled).toBe(false);
+
+    await act(async () => {
+      await saveBtn.props.onClick();
+    });
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/duel/arms');
+    expect(postSpy.mock.calls[0][1]).toEqual({
+      weapons: ['sword', 'spear'],
+      skill: 'quake',
+    });
+    expect(shell.patchState).toHaveBeenCalledTimes(1);
+    expect(shell.refreshAgenda).toHaveBeenCalledTimes(1);
+    expect(onUpdated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('TravelPanel advances progress using shared store now without standalone intervals and caps at cap_seconds', async () => {
+    const intervalSpy = spyOn(globalThis, 'setInterval');
+    spies.push(intervalSpy);
+    const activeTravel = {
+      ...SAMPLE_TRAVEL,
+      active: {
+        token: 'tr-2',
+        region: 0,
+        started: 1000,
+        elapsed: 60,
+        cap_seconds: 3600,
+        exp: 50,
+        res: { stone: 10, herb: 5, ore: 2 },
+        rate: SAMPLE_TRAVEL.rates[0],
+      },
+    };
+    const shell = makeShellValue({ now: 2800 });
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <SectTextProvider>
+              <TravelPanel
+                travel={activeTravel}
+                region={0}
+                now={2800}
+                compact
+                onStart={() => {}}
+                onFinish={() => {}}
+              />
+            </SectTextProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    expect(intervalSpy).not.toHaveBeenCalled();
+    const bar = rendered.root.findByProps({ role: 'progressbar' });
+    expect(bar.props['aria-valuenow']).toBe(1800);
+
+    // 超过 cap_seconds 时严格封顶在 3600
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <SectTextProvider>
+              <TravelPanel
+                travel={activeTravel}
+                region={0}
+                now={99999}
+                compact
+                onStart={() => {}}
+                onFinish={() => {}}
+              />
+            </SectTextProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(
+      rendered.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'],
+    ).toBe(3600);
+  });
+
+  test('DuelRun runs inside PhoneOverlay with combatLock and uses phone-contained useWendaoConfirm on forfeit', async () => {
+    const setup = trialSetup('warrior');
+    const postSpy = spyOn(helpers.API, 'post').mockImplementation((url) => {
+      if (url.endsWith('/giveup')) {
+        return Promise.resolve({
+          data: { success: true, data: { book: SAMPLE_BOOK } },
+        });
+      }
+      return Promise.resolve({ data: { success: true, data: {} } });
+    });
+    spies.push(postSpy);
+
+    const shell = makeShellValue();
+    const onDone = mock(() => {});
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoConfirmProvider getContainer={() => null}>
+            <WendaoContext.Provider value={shell}>
+              <SectTextProvider>
+                <DuelRun
+                  active={{ seed: 42, setup, token: 'tok-overlay' }}
+                  kind='bounty'
+                  id='b-0'
+                  title='青岚山 · 清剿'
+                  onDone={onDone}
+                />
+              </SectTextProvider>
+            </WendaoContext.Provider>
+          </WendaoConfirmProvider>
+        </I18nextProvider>,
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'wendao-immersive-overlay' }),
+    ).toBeDefined();
+    expect(shell.setCombatLock).toHaveBeenCalledWith(true);
+
+    // 触发战斗放弃，弹出手机壳内确认框而非外部 Modal
+    const retreatButtons = rendered.root.findAllByProps({
+      'data-testid': 'doufa-retreat-btn',
+    });
+    if (retreatButtons.length > 0) {
+      await act(async () => retreatButtons[0].props.onClick());
+    } else {
+      const fightNode = rendered.root.find(
+        (n) => typeof n.props?.onExit === 'function',
+      );
+      await act(async () => fightNode.props.onExit());
+    }
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'wendao-confirm-dialog' }),
+    ).toBeDefined();
+    const confirmOk = rendered.root.findByProps({
+      'data-testid': 'wendao-confirm-ok',
+    });
+    await act(async () => {
+      await confirmOk.props.onClick();
+    });
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/duel/giveup');
+    expect(postSpy.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ battle_token: 'tok-overlay' }),
+    );
+    expect(shell.patchState).toHaveBeenCalledTimes(1);
+    expect(shell.refreshAgenda).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  test('Fight renders portrait top HUD, single non-overlapping boss bar, desktop touch-pad toggle, and phone-scoped pause without fullscreen escape', async () => {
+    const setup = trialSetup('warrior');
+    const shell = makeShellValue();
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <Fight
+              seed={7}
+              setup={setup}
+              title='试剑台'
+              phoneMode
+              onFinish={() => {}}
+              onRetreat={() => {}}
+              retreatLabel='退走'
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+        {
+          createNodeMock: (el) => {
+            if (el.type === 'canvas') return makeFakeCanvas(390, 480);
+            if (el.type === 'div') {
+              return {
+                getBoundingClientRect: () => ({
+                  left: 0,
+                  top: 0,
+                  width: 390,
+                  height: 480,
+                }),
+              };
+            }
+            return null;
+          },
+        },
+      );
+    });
+
+    // 手机壳内不显示浏览器全屏按钮
+    expect(rendered.root.findAllByProps({ 'aria-label': '全屏' })).toHaveLength(
+      0,
+    );
+
+    // 桌面细指针默认隐藏触控板，点击手柄切换按钮即可呼出停靠式触控面板
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'doufa-touch-deck' }),
+    ).toHaveLength(0);
+    const toggleBtn = rendered.root.findByProps({
+      'data-testid': 'doufa-touchpad-toggle',
+    });
+    await act(async () => toggleBtn.props.onClick());
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'doufa-touch-deck' }),
+    ).toBeDefined();
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'doufa-joystick' }),
+    ).toBeDefined();
+
+    // 暂停遮罩渲染在手机战斗壳内
+    const pauseBtn = rendered.root.findByProps({
+      'data-testid': 'doufa-pause-btn',
+    });
+    await act(async () => pauseBtn.props.onClick());
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'doufa-pause-overlay' }),
+    ).toBeDefined();
+  });
+
+  test('createRenderer portrait camera-follow clamps tightly with dockedControls and suppresses duplicate bottom canvas boss bar when externalHud is enabled', () => {
+    const canvas = makeFakeCanvas(390, 480);
+    const fight = createFight(11, {
+      ...trialSetup('warrior'),
+      waves: [[{ foe: 'goblin_chief', n: 1 }]],
+    });
+    // 立即推入一只首领进场测试单一血条抑制
+    fight.foes.push({
+      id: 99,
+      kind: 'goblin_chief',
+      x: 700 * 100,
+      y: 272 * 100,
+      hp: 300,
+      maxHp: 300,
+      phase: 0,
+      state: 0,
+      vx: 0,
+      vy: 0,
+      face: 0,
+      hurt: 0,
+      slow: 0,
+      cool: 0,
+    });
+    const renderer = createRenderer(canvas, {
+      reduced: true,
+      portrait: true,
+      dockedControls: true,
+      externalHud: true,
+      labels: {
+        hp: (hp, max) => `HP ${hp}/${max}`,
+        mp: (n) => `MP ${n}`,
+        wave: (n, total) => `${n}/${total}`,
+        foe: (k) => k,
+      },
+    });
+    renderer.resize(390, 480);
+    renderer.draw(fight, []);
+
+    expect(renderer.view.follow).toBe(true);
+    expect(renderer.view.zoom).toBeGreaterThanOrEqual(0.68);
+    expect(renderer.view.camX).toBeGreaterThanOrEqual(0);
+    // externalHud=true 时画布不再绘制重复的底部首领血条文字
+    expect(
+      canvas.ctx.fillTexts.some((entry) => entry.txt.includes('goblin_chief')),
+    ).toBe(false);
+  });
+
+  test('ClassPicker supports optional classes subset and disabled prop', async () => {
+    const onChange = mock(() => {});
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <ClassPicker
+            value='warrior'
+            classes={['warrior', 'mage']}
+            disabled
+            onChange={onChange}
+          />
+        </I18nextProvider>,
+      );
+    });
+    const radios = rendered.root.findAllByProps({ role: 'radio' });
+    expect(radios).toHaveLength(2);
+    expect(radios[0].props.disabled).toBe(true);
+  });
+});

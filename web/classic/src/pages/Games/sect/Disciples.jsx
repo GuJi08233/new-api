@@ -18,10 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, Modal, Select } from '@douyinfe/semi-ui';
+import { Button, Select } from '@douyinfe/semi-ui';
 import { RefreshCw, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { JOBS } from './text';
+import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
 import LineageDetails from './LineageDetails';
@@ -78,6 +79,7 @@ function discipleStatus(d, sect, now, text, t) {
 const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const confirm = useWendaoConfirm();
   const pills = sect.pills || {};
   const { go } = useWendaoShell();
   const home = !d.mission && !d.outpost && d.injured <= now;
@@ -87,9 +89,10 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
   const qiWait = d.qi_ready > now ? d.qi_ready - now : 0;
 
   const confirmDismiss = () =>
-    Modal.confirm({
+    confirm({
       title: t('让{{name}}下山', { name: text.name(d.name) }),
       content: t('下山之后就不再是本门弟子了，修为也带走。'),
+      okType: 'danger',
       onOk: () => act('dismiss', { disciple: d.id }),
     });
 
@@ -107,7 +110,7 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
       <div className='sc-disciple-realm'>
         <span>{realmLabel(text, t, d.realm, d.layer)}</span>
         <Bar value={exp} max={d.need} kind={d.break_chance > 0 ? 'peak' : ''} />
-        <span className='sc-muted'>
+        <span className='sc-muted na-tabular-nums'>
           {Math.floor(exp)} / {d.need}
           {d.rate > 0 && ` · +${d.rate}/${t('时')}`}
         </span>
@@ -138,6 +141,7 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
       <div className='sc-disciple-actions'>
         <Select
           size='small'
+          className='sc-job-select'
           value={d.job}
           disabled={busy || !!d.outpost}
           onChange={(job) => act('assign', { disciple: d.id, job })}
@@ -145,7 +149,6 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
             value: job,
             label: text.jobs[job],
           }))}
-          style={{ minWidth: 128, maxWidth: 200 }}
         />
         {d.break_chance > 0 && home && (
           <>
@@ -291,6 +294,7 @@ const CandidateCard = ({
       {lineage && (
         <div className='sc-lineage-recruit'>
           <Select
+            className='sc-full-select'
             aria-label={t('选择授业师长')}
             placeholder={t('选择授业师长')}
             value={teacher?.id ?? null}
@@ -300,7 +304,6 @@ const CandidateCard = ({
               value: d.id,
               label: `${text.name(d.name)} · ${realmLabel(text, t, d.realm, d.layer)}`,
             }))}
-            style={{ width: '100%' }}
           />
           <Button
             size='small'

@@ -54,6 +54,7 @@ import { REGION_IDS, getRegionText } from './duel/text';
 import { getRealmNames, getResourceNames } from '../sect/text';
 import { ReturnReport, agendaTarget } from './AgendaReport';
 import { getChapterText, getKeyText, getNodeText } from './journey/text';
+import { CAVE_TODO_KEYS, todoPartOf } from './store';
 
 // 问道页顶上的一条：主角眼下的主目标，和三个板块里现在就能处理的几件事(GET /api/game/wendao/agenda，按急迫程度排好)。
 // 点一下跳到对应的板块与页签；能不能做仍以那边的按钮与服务端为准。
@@ -62,7 +63,7 @@ import { getChapterText, getKeyText, getNodeText } from './journey/text';
 const SHOWN = 3;
 
 // 立即可领或限时到期的急迫待办，突出朱砂角标提示。
-const URGENT_KEYS = new Set([
+export const URGENT_KEYS = new Set([
   'travel_ready',
   'hero_break',
   'furnace_done',
@@ -78,7 +79,11 @@ const URGENT_KEYS = new Set([
   'event',
 ]);
 
-const TODO_ICONS = {
+// 复用 store.jsx 的单一事实源，避免重复定义洞府待办与漏掉非法 part 回退。
+export { CAVE_TODO_KEYS };
+export const todoDockPart = todoPartOf;
+
+export const TODO_ICONS = {
   travel_ready: Compass,
   bounties: Flag,
   sect_tasks: ClipboardCheck,
@@ -106,7 +111,7 @@ const TODO_ICONS = {
   tournament_reward: Trophy,
 };
 
-const todoText = (todo, t) => {
+export const todoText = (todo, t) => {
   const n = todo.n;
   switch (todo.key) {
     case 'travel_ready':
@@ -164,7 +169,7 @@ const todoText = (todo, t) => {
   }
 };
 
-const goalText = (goal, t, text) => {
+export const goalText = (goal, t, text) => {
   switch (goal.key) {
     case 'travel':
       return t('正在{{region}}游历，结束后领取收获', {
@@ -269,7 +274,12 @@ export const getGuideText = (t) => ({
 const guideHiddenKey = (uid) => `wendao-guide-hidden:${uid}`;
 const backSeenKey = (uid) => `wendao-back-seen:${uid}`;
 
-const Agenda = ({ agenda, onGo }) => {
+const Agenda = ({
+  agenda,
+  onGo,
+  hideReturnReport = false,
+  defaultExpanded = false,
+}) => {
   const { t } = useTranslation();
   const text = useMemo(
     () => ({
@@ -284,7 +294,7 @@ const Agenda = ({ agenda, onGo }) => {
     [t],
   );
   const uid = getUserIdFromLocalStorage();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   // 收起或展开过就照那次的来；没动过时，主角已经筑基的老玩家默认收着，只留一枚「入门 n/7」。
   const [guideHidden, setGuideHidden] = useState(
     () => readGameStorage(guideHiddenKey(uid)).value,
@@ -306,16 +316,24 @@ const Agenda = ({ agenda, onGo }) => {
   );
   // 浏览器已经收起、上一次确认却断网时，下一次同步或重新进入仍补交同一个报告 id。
   useEffect(() => {
-    if (agenda?.back?.id && agenda.back.id === backSeen && !agenda.back.seen)
+    if (
+      !hideReturnReport &&
+      agenda?.back?.id &&
+      agenda.back.id === backSeen &&
+      !agenda.back.seen
+    )
       acknowledge(backSeen);
-  }, [agenda?.back, backSeen, acknowledge]);
+  }, [hideReturnReport, agenda?.back, backSeen, acknowledge]);
   if (!agenda) return null;
   const { goal, todos } = agenda;
   const shown = expanded ? todos : todos.slice(0, SHOWN);
   const more = todos.length - shown.length;
   // 服务端只给半小时内未确认的报告，本地按报告 id 去重，不让断网重试重新弹出。
   const back =
-    agenda.back?.id && !agenda.back.seen && agenda.back.id !== backSeen
+    !hideReturnReport &&
+    agenda.back?.id &&
+    !agenda.back.seen &&
+    agenda.back.id !== backSeen
       ? agenda.back
       : null;
   const guide = agenda.guide || [];
@@ -352,16 +370,17 @@ const Agenda = ({ agenda, onGo }) => {
           <strong className='wd-goal-text'>{goalText(goal, t, text)}</strong>
           <ChevronRight size={16} aria-hidden className='wd-goal-go' />
         </button>
-        {todos.length > 0 && (
+        {todos.length > 0 ? (
           <ul className='wd-todos' aria-label={t('待办')}>
             {shown.map((todo) => {
               const Icon = TODO_ICONS[todo.key] || Sparkles;
               const urgent = URGENT_KEYS.has(todo.key);
+              const dockPart = todoDockPart(todo);
               return (
                 <li key={todo.key}>
                   <button
                     type='button'
-                    className={`wd-todo is-${todo.part}${urgent ? ' is-urgent' : ''}`}
+                    className={`wd-todo is-${dockPart}${urgent ? ' is-urgent' : ''}`}
                     onClick={() => onGo(agendaTarget(todo))}
                   >
                     <Icon size={14} aria-hidden />
@@ -394,6 +413,8 @@ const Agenda = ({ agenda, onGo }) => {
               </li>
             )}
           </ul>
+        ) : (
+          hideReturnReport && <p className='wd-agenda-empty'>{t('暂无')}</p>
         )}
         {next && guideCollapsed && (
           <button

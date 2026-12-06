@@ -1,33 +1,44 @@
-/* 斗法：画布外的版面、触屏摇杆与按键、暂停层。颜色都取 wendao.css 的 --wd-* 变量。 */
+/* 斗法：竖屏手机单屏战斗壳、顶部态势与首领血条、底部停靠式摇杆按键、流派与秘境卡。颜色全部取自 wendao.css 的 --wd-* 变量。 */
 .df-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 2px;
+}
+.df-panel.is-compact {
+  margin-top: 0;
+}
+.df-sheet-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .df-card {
-  padding: 14px 16px;
-  border: 1px solid var(--semi-color-border);
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-left: 3px solid var(--wd-red);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--wd-paper);
   color: var(--wd-ink);
 }
 .df-title {
   margin-bottom: 6px;
   font-family: var(--wd-serif);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
 }
 .df-lead {
-  margin: 0 0 12px;
-  line-height: 1.7;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .df-muted {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--wd-ink-3);
   font-size: 12px;
-  line-height: 1.7;
+  line-height: 1.6;
 }
 .df-actions {
   display: flex;
@@ -35,185 +46,415 @@
   gap: 8px;
   margin-top: 12px;
 }
+.df-actions-sticky {
+  margin-top: 14px;
+}
+
+/* ---------- 流派选择 (移动端默认单列紧凑卡) ---------- */
 .df-classes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 .df-class {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
-.df-class:hover {
+.df-class:hover:not(:disabled) {
   border-color: var(--wd-ink-3);
 }
 .df-class.is-active {
   border-color: var(--wd-red);
+  background: var(--wd-red-soft);
   box-shadow: inset 0 0 0 1px var(--wd-red);
+}
+.df-class:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .df-class:focus-visible {
   outline: 2px solid var(--wd-red);
   outline-offset: 2px;
 }
+.df-class-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
 .df-class-name {
   font-family: var(--wd-serif);
   font-size: 15px;
   font-weight: 700;
+  color: var(--wd-ink);
+}
+.df-class-vitals {
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
 }
 .df-class-line {
   color: var(--wd-ink-2, var(--wd-ink));
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 .df-class-line b {
   font-family: var(--wd-serif);
   color: var(--wd-ink);
 }
+
 .df-result.is-won {
-  border-left-color: var(--wd-tint);
+  border-left-color: var(--wd-jade, var(--wd-tint));
 }
 .df-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 6px 14px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
   font-family: var(--wd-serif);
+  font-size: 13px;
 }
 
-.df-stage {
-  position: relative;
+/* ---------- 沉浸式战斗浮层 & 结算居中舞台 ---------- */
+.df-combat-overlay {
   display: flex;
   flex-direction: column;
   width: 100%;
-  aspect-ratio: 25 / 17;
-  max-height: 76vh;
-  min-height: 310px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
   background: var(--wd-paper);
+}
+.df-overlay-stage {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.df-overlay-loading {
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.df-combat-foot-note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--wd-line, var(--semi-color-border));
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ---------- 竖屏 60 FPS 战斗主壳 ---------- */
+.df-combat-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 460px;
+  height: min(76vh, 660px);
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.df-arena {
-  position: relative;
-  flex: 1;
+.df-combat-shell.is-phone {
+  min-height: 520px;
+  height: min(calc(100dvh - 148px), 680px);
+  border-radius: 10px;
+}
+.wd-immersive-overlay .df-combat-shell,
+.wd-immersive-overlay .df-combat-shell.is-phone {
+  flex: 1 1 0;
   min-height: 0;
-}
-.df-dock {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--semi-color-border);
-  background: var(--wd-paper-2);
-  color: var(--wd-ink);
-  font-size: 12px;
-}
-.df-dock-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 6px;
-  background: var(--wd-paper);
-  line-height: 1.4;
-}
-.df-dock-item strong {
-  font-family: var(--wd-serif);
-  font-weight: 700;
-}
-.df-dock-item small {
-  color: var(--wd-ink-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.df-dock-item.is-active {
-  border-color: var(--wd-red);
-  box-shadow: inset 0 0 0 1px var(--wd-red);
-}
-.df-dock-item.is-ready {
-  border-color: var(--wd-ink-3);
-}
-.df-dock-item.is-dim {
-  opacity: 0.55;
-}
-.df-dock-item.is-ward {
-  margin-left: auto;
-  border-color: var(--wd-acc-ice);
-  color: var(--wd-acc-ice);
-}
-.df-kbd {
-  display: inline-block;
-  padding: 0 4px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 4px;
-  background: var(--wd-paper-2);
-  color: var(--wd-ink-2);
-  font-family: inherit;
-  font-size: 11px;
-  line-height: 1.5;
-}
-.df-touch-ward {
-  position: absolute;
-  top: 50px;
-  left: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border: 1px solid var(--wd-acc-ice);
-  border-radius: 999px;
-  background: var(--wd-mist);
-  color: var(--wd-acc-ice);
-  font-family: var(--wd-serif);
-  font-size: 11px;
-  font-weight: 700;
-  pointer-events: none;
-}
-.df-overlay-help {
-  max-width: 300px;
-  margin: 0 0 12px;
-  color: var(--wd-ink-2);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.df-stage.is-touch {
-  aspect-ratio: auto;
-  height: min(74vh, 118vw);
-}
-.df-stage.is-full,
-.df-stage:fullscreen {
-  width: 100vw;
-  height: 100vh;
-  max-height: none;
-  aspect-ratio: auto;
+  height: 100%;
   border: 0;
   border-radius: 0;
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  .df-stage,
-  .df-stage.is-touch {
-    aspect-ratio: auto;
-    height: calc(100vh - 76px);
-    max-height: none;
-    min-height: 260px;
-  }
+.df-combat-shell.is-full,
+.df-combat-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 顶部精简战斗 HUD */
+.df-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+}
+.df-combat-hud {
+  flex: 0 0 auto;
+  border: 0;
+  border-bottom: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 0;
+  padding: 6px 10px 7px;
+  gap: 5px;
+}
+.df-combat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.df-combat-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.df-combat-title {
+  overflow: hidden;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-combat-sub {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.df-wave-chip,
+.df-ward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.df-ward-chip {
+  border-color: color-mix(in srgb, var(--wd-acc-ice) 55%, transparent);
+  color: var(--wd-acc-ice);
+}
+.df-combat-tools {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.df-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 7px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+.df-tool:hover {
+  border-color: var(--wd-ink-3);
+}
+.df-tool.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.df-tool-exit {
+  color: var(--wd-red);
+  border-color: color-mix(in srgb, var(--wd-red) 45%, transparent);
+}
+.df-tool:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+
+/* 玩家生命 & 灵力双条 */
+.df-vitals-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.df-vital-bar {
+  position: relative;
+  height: 18px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 6px;
+  background: var(--wd-paper-3);
+}
+.df-vital-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  transition: width 0.1s linear;
+}
+.df-vital-bar.is-hp .df-vital-fill {
+  background: color-mix(in srgb, var(--wd-red) 62%, transparent);
+}
+.df-vital-bar.is-mp .df-vital-fill {
+  background: color-mix(in srgb, var(--wd-acc-ice) 60%, transparent);
+}
+.df-vital-text {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 0 7px;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 顶部单一首领血条（不与画布或触控键重叠） */
+.df-boss-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
+  border-left: 3px solid var(--wd-red);
+  border-radius: 7px;
+  background: var(--wd-paper);
+}
+.df-boss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 700;
+}
+.df-boss-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-boss-name svg {
+  flex: none;
+  color: var(--wd-red);
+}
+.df-boss-intent {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.df-boss-num {
+  flex: none;
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+.df-boss-hp {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-3);
+}
+.df-boss-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--wd-red-btn, var(--wd-red)),
+    var(--wd-acc-fire, var(--wd-red))
+  );
+  transition: width 0.12s linear;
+}
+
+/* 中央画布舞台：占满剩余竖屏空间，不裁切 */
+.df-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  min-height: 180px;
+  overflow: hidden;
+  background: var(--wd-paper);
+}
+.df-arena {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
 }
 .df-canvas {
   display: block;
@@ -222,133 +463,298 @@
   cursor: crosshair;
   touch-action: none;
 }
-.df-tools {
-  position: absolute;
-  top: 34px;
-  right: 8px;
+
+/* ---------- 底部停靠式触控面板（绝不遮挡画布与首领血条） ---------- */
+.df-touch-deck {
   display: flex;
-  gap: 6px;
+  flex: 0 0 auto;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  height: calc(164px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--wd-line-2, var(--semi-color-border));
+  background: var(--wd-paper-2);
+  touch-action: none;
 }
-.df-tool {
-  display: inline-flex;
+.df-deck-stick {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 120px;
+  border: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--wd-paper) 70%, transparent);
+  touch-action: none;
+}
+.df-stick-guide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 6px;
-  background: var(--wd-mist);
-  color: var(--wd-ink);
-  cursor: pointer;
+  width: 78px;
+  height: 78px;
+  margin: -39px 0 0 -39px;
+  border: 1.5px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 50%;
+  opacity: 0.65;
+  pointer-events: none;
 }
-.df-tool:focus-visible {
-  outline: 2px solid var(--wd-red);
-  outline-offset: 1px;
-}
-
-.df-stick-zone {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 50%;
-  height: 72%;
-  touch-action: none;
+.df-stick-guide-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--wd-line-2, var(--semi-color-border));
 }
 .df-stick {
   position: absolute;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
-  border: 2px solid var(--wd-ink);
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  border: 2px solid var(--wd-red);
   border-radius: 50%;
-  opacity: 0.35;
+  background: var(--wd-red-soft);
+  opacity: 0.85;
   pointer-events: none;
 }
 .df-knob {
   position: absolute;
-  top: 26px;
-  left: 26px;
-  width: 40px;
-  height: 40px;
+  top: 24px;
+  left: 24px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--wd-ink);
+  background: var(--wd-red);
 }
-.df-pad {
-  position: absolute;
-  right: 10px;
-  bottom: 14px;
+.df-deck-pad {
   display: grid;
-  grid-template-columns: 56px 76px;
-  grid-template-rows: 56px 56px 56px;
-  gap: 6px;
+  flex: 0 0 auto;
+  grid-template-columns: 58px 72px;
+  grid-template-rows: 58px 72px;
+  gap: 8px;
   align-items: center;
   justify-items: center;
+  align-content: center;
   touch-action: none;
 }
 .df-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   width: 56px;
   height: 56px;
-  padding: 0;
-  border: 1.5px solid var(--wd-ink);
+  padding: 2px;
+  border: 1.5px solid var(--wd-line-2, var(--wd-ink));
   border-radius: 50%;
-  background: var(--wd-mist);
+  background: var(--wd-paper);
   color: var(--wd-ink);
   font-family: var(--wd-serif);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 .df-btn:active {
   background: var(--wd-red-soft);
+  border-color: var(--wd-red);
+  transform: scale(0.95);
+}
+.df-btn-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-btn-sub {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--wd-ink-3);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .df-btn-attack {
   grid-column: 2;
-  grid-row: 2 / span 2;
-  width: 76px;
-  height: 76px;
+  grid-row: 2;
+  width: 70px;
+  height: 70px;
+  border-width: 2px;
   border-color: var(--wd-red);
-  font-size: 15px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-size: 14px;
+}
+.df-btn-attack .df-btn-sub {
+  color: var(--wd-ink-2);
 }
 .df-btn-skill {
   grid-column: 2;
   grid-row: 1;
-}
-.df-btn-dodge {
-  grid-column: 1;
-  grid-row: 3;
+  width: 58px;
+  height: 58px;
+  border-color: var(--wd-acc-ice);
 }
 .df-btn-swap {
   grid-column: 1;
+  grid-row: 1;
+  width: 52px;
+  height: 52px;
+  font-size: 11px;
+}
+.df-btn-dodge {
+  grid-column: 1;
   grid-row: 2;
-  font-size: 12px;
+  width: 56px;
+  height: 56px;
+  border-color: var(--wd-jade, var(--wd-acc-green));
 }
 .df-btn.is-cooling {
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
+/* 桌面端底部键盘态势条（未展开触控手柄时显示） */
+.df-hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  font-size: 11px;
+}
+.df-key-bar {
+  flex: 0 0 auto;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--wd-line-2, var(--semi-color-border));
+  background: var(--wd-paper-2);
+}
+.df-kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 4px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.df-cd-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 7px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.df-cd-pill > :not(.df-cd-fill) {
+  position: relative;
+  z-index: 1;
+}
+.df-cd-pill strong {
+  font-family: var(--wd-serif);
+  font-weight: 700;
+}
+.df-cd-pill.is-ready {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-jade, var(--wd-acc-green)) 52%,
+    transparent
+  );
+  color: var(--wd-ink);
+}
+.df-cd-pill.is-cooling {
+  opacity: 0.72;
+}
+.df-cd-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  background: var(--wd-red-soft);
+  pointer-events: none;
+  transition: width 0.1s linear;
+}
+.df-hud-blessings {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.df-hud-blessings::-webkit-scrollbar {
+  display: none;
+}
+.df-hud-blessings svg {
+  flex: none;
+  color: var(--wd-gold, var(--wd-red));
+}
+.df-hud-blessing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.df-hud-blessing:hover {
+  border-color: var(--wd-red);
+  color: var(--wd-red);
+}
+
+/* 手机壳内暂停遮罩 */
 .df-overlay {
   position: absolute;
   inset: 0;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
   background: var(--wd-mist);
+  backdrop-filter: blur(2px);
 }
 .df-overlay-card {
-  min-width: 200px;
-  padding: 16px 20px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 8px;
+  width: 100%;
+  max-width: 280px;
+  padding: 16px 18px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 12px;
   background: var(--wd-paper);
   text-align: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
 }
 .df-overlay-title {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   font-family: var(--wd-serif);
   font-size: 16px;
   font-weight: 700;
+}
+.df-overlay-help {
+  margin: 0 0 12px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.6;
 }
 .df-overlay-actions {
   display: flex;
@@ -356,7 +762,7 @@
   gap: 8px;
 }
 
-/* 秘境斗法 */
+/* 秘境斗法与通用战斗卡片 */
 .df-error {
   margin-top: 8px;
   color: var(--wd-red);
@@ -377,30 +783,35 @@
 }
 .df-bar {
   position: relative;
-  flex: 1 1 180px;
-  max-width: 260px;
-  height: 18px;
+  flex: 1 1 160px;
+  width: 100%;
+  height: 20px;
   overflow: hidden;
-  border: 1px solid var(--wd-ink);
-  border-radius: 3px;
+  border: 1px solid var(--wd-line-2, var(--wd-ink));
+  border-radius: 6px;
+  background: var(--wd-paper-3);
 }
 .df-bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  opacity: 0.85;
+  opacity: 0.72;
 }
 .df-bar-fill.is-hp {
   background: var(--wd-red);
 }
 .df-bar-text {
   position: relative;
+  z-index: 1;
   display: block;
-  padding-left: 6px;
+  padding: 0 8px;
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 18px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .df-chip {
   color: var(--wd-ink-2);
@@ -418,11 +829,11 @@
   font-size: 12px;
 }
 .df-tag-label:not(:first-child) {
-  margin-left: 8px;
+  margin-left: 6px;
 }
 .df-tag {
   padding: 1px 8px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 10px;
   font-family: var(--wd-serif);
   font-size: 12px;
@@ -432,7 +843,7 @@
 }
 .df-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-top: 6px;
 }
@@ -440,9 +851,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-height: 72px;
+  min-width: 0;
+  min-height: 64px;
   padding: 10px 12px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -489,7 +901,7 @@ button.df-choice:hover:not(:disabled) {
   gap: 4px;
   margin-bottom: 10px;
   padding: 3px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 8px;
   background: var(--wd-paper);
 }
@@ -516,7 +928,7 @@ button.df-choice:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 10px;
+  margin-left: 8px;
   color: var(--wd-red);
   font-size: 13px;
   font-weight: 400;
@@ -533,7 +945,7 @@ button.df-choice:hover:not(:disabled) {
 }
 .df-talents {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 .df-talent {
@@ -541,8 +953,9 @@ button.df-choice:hover:not(:disabled) {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 8px;
 }
 .df-talent.is-owned {
@@ -570,7 +983,7 @@ button.df-choice:hover:not(:disabled) {
   gap: 6px;
   margin-bottom: 10px;
   padding: 6px 10px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 6px;
   background: var(--wd-paper-2);
   color: var(--wd-ink-2);
@@ -591,7 +1004,7 @@ button.df-choice:hover:not(:disabled) {
 .df-steps {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-top: 8px;
 }
 .df-step {
@@ -599,8 +1012,9 @@ button.df-choice:hover:not(:disabled) {
   flex: 1;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   height: 22px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 5px;
   background: var(--wd-paper-2);
   color: var(--wd-ink-3);
@@ -633,148 +1047,12 @@ button.df-choice:hover:not(:disabled) {
   line-height: 1.6;
 }
 
-/* ---------- 画布外战况与首领 HUD ---------- */
-.df-hud {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--wd-line-2, var(--semi-color-border));
-  border-radius: 10px;
-  background: var(--wd-paper-2);
-  color: var(--wd-ink);
-}
-.df-boss-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
-  border-left: 3px solid var(--wd-red);
-  border-radius: 8px;
-  background: var(--wd-paper);
-}
-.df-boss-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  font-family: var(--wd-serif);
-  font-size: 14px;
-  font-weight: 700;
-}
-.df-boss-intent {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
-  border-radius: 999px;
-  background: var(--wd-red-soft);
-  color: var(--wd-red);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-}
-.df-boss-hp {
-  position: relative;
-  width: 100%;
-  height: 10px;
-  overflow: hidden;
-  border: 1px solid var(--wd-line-2, var(--semi-color-border));
-  border-radius: 999px;
-  background: var(--wd-paper-3);
-}
-.df-boss-hp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    var(--wd-red-btn, var(--wd-red)),
-    var(--wd-acc-fire, var(--wd-red))
-  );
-  transition: width 0.12s linear;
-}
-.df-hud-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 12px;
-}
-.df-cd-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  overflow: hidden;
-  border: 1px solid var(--wd-line-2, var(--semi-color-border));
-  border-radius: 8px;
-  background: var(--wd-paper);
-  color: var(--wd-ink);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.df-cd-pill > :not(.df-cd-fill) {
-  position: relative;
-  z-index: 1;
-}
-.df-cd-pill strong {
-  font-family: var(--wd-serif);
-  font-weight: 700;
-}
-.df-cd-pill.is-ready {
-  border-color: color-mix(
-    in srgb,
-    var(--wd-jade, var(--wd-acc-green)) 50%,
-    transparent
-  );
-  color: var(--wd-ink);
-}
-.df-cd-pill.is-cooling {
-  opacity: 0.72;
-}
-.df-cd-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 0;
-  background: var(--wd-red-soft);
-  pointer-events: none;
-  transition: width 0.1s linear;
-}
-.df-hud-blessings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-}
-.df-hud-blessing {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border: 1px solid var(--wd-line, var(--semi-color-border));
-  border-radius: 999px;
-  background: var(--wd-paper);
-  color: var(--wd-ink-2);
-  font-family: var(--wd-serif);
-  font-size: 11px;
-}
-.df-hud-blessing:hover {
-  border-color: var(--wd-red);
-  color: var(--wd-red);
-}
-
-/* ---------- 九幽秘境战后构筑复盘卡 ---------- */
+/* ---------- 九幽秘境战后构筑复盘卡 (移动端默认 2 列指标) ---------- */
 .df-recap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-left: 4px solid var(--wd-red);
   border-radius: 12px;
@@ -811,19 +1089,20 @@ button.df-choice:hover:not(:disabled) {
 .df-recap-head strong {
   margin: 0;
   font-family: var(--wd-serif);
-  font-size: 18px;
-  letter-spacing: 2px;
+  font-size: 17px;
+  letter-spacing: 1px;
 }
 .df-recap-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .df-recap-metric {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 9px 10px;
+  min-width: 0;
+  padding: 8px 10px;
   border: 1px solid var(--wd-line, var(--semi-color-border));
   border-radius: 9px;
   background: var(--wd-paper-2);
@@ -836,7 +1115,7 @@ button.df-choice:hover:not(:disabled) {
 .df-recap-metric strong {
   color: var(--wd-ink);
   font-family: var(--wd-serif);
-  font-size: 17px;
+  font-size: 16px;
 }
 .df-recap-build {
   display: flex;
@@ -863,11 +1142,138 @@ button.df-choice:hover:not(:disabled) {
   align-items: center;
   gap: 8px;
 }
-@media (max-width: 640px) {
-  .df-recap-metrics {
+
+/* ---------- 九幽秘境移动端营地栏、全屏战斗壳与屏内行囊 ---------- */
+.df-camp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.df-camp-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.df-camp-meta .df-crystals {
+  margin-left: 0;
+  font-weight: 600;
+}
+.df-rift-fight-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--wd-paper);
+}
+.df-rift-fight-banner {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 12px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+.df-bag-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.df-bag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.df-bag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.df-bag-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.df-bag-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 14px;
+}
+.df-bag-name svg {
+  flex: none;
+  color: var(--wd-red);
+}
+.df-bag-name small {
+  color: var(--wd-ink-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.df-bag-desc {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 宽容器渐进增强（手机壳内 <=430px 始终保持单列/紧凑 2 列） */
+@container wendao-phone (min-width: 560px) {
+  .df-classes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .df-choices,
+  .df-talents {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .df-hud-blessings {
-    margin-left: 0;
+  .df-recap-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* 非手机壳横屏全屏时的高度回退 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .df-combat-shell:not(.is-phone) {
+    height: calc(100vh - 64px);
+    min-height: 260px;
+  }
+  .df-combat-shell:not(.is-phone) .df-touch-deck {
+    height: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-vital-fill,
+  .df-boss-hp-fill,
+  .df-cd-fill {
+    transition: none;
   }
 }

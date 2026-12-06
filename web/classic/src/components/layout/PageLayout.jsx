@@ -65,7 +65,12 @@ const PageLayout = () => {
     '/pricing',
   ];
 
-  const shouldHideFooter = cardProPages.includes(location.pathname);
+  const isWendaoRoute =
+    location.pathname === '/games/wendao' ||
+    location.pathname === '/games/wendao/';
+
+  const shouldHideFooter =
+    cardProPages.includes(location.pathname) || isWendaoRoute;
 
   const shouldInnerPadding =
     location.pathname.includes('/console') &&
@@ -153,7 +158,7 @@ const PageLayout = () => {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        overflow: isMobile ? 'visible' : 'hidden',
+        overflow: isWendaoRoute || !isMobile ? 'hidden' : 'visible',
       }}
     >
       <Header
@@ -174,9 +179,10 @@ const PageLayout = () => {
       </Header>
       <Layout
         style={{
-          overflow: isMobile ? 'visible' : 'auto',
+          overflow: isWendaoRoute ? 'hidden' : isMobile ? 'visible' : 'auto',
           display: 'flex',
           flexDirection: 'column',
+          ...(isWendaoRoute ? { flex: '1 1 0', minHeight: 0 } : null),
         }}
       >
         {isMobile && showSider && (
@@ -214,18 +220,34 @@ const PageLayout = () => {
               : showSider
                 ? 'var(--sidebar-current-width)'
                 : '0',
-            flex: '1 1 auto',
+            flex: isWendaoRoute ? '1 1 0' : '1 1 auto',
             display: 'flex',
             flexDirection: 'column',
+            ...(isWendaoRoute ? { minHeight: 0, overflow: 'hidden' } : null),
           }}
         >
           <Content
             style={{
-              flex: '1 0 auto',
-              overflowY: isMobile ? 'visible' : 'hidden',
+              flex: isWendaoRoute ? '1 1 0' : '1 0 auto',
+              overflowX: isWendaoRoute ? 'hidden' : undefined,
+              overflowY: isWendaoRoute || !isMobile ? 'hidden' : 'visible',
               WebkitOverflowScrolling: 'touch',
-              padding: shouldInnerPadding ? (isMobile ? '5px' : '24px') : '0',
+              padding: isWendaoRoute
+                ? '64px 0 0 0'
+                : shouldInnerPadding
+                  ? isMobile
+                    ? '5px'
+                    : '24px'
+                  : '0',
               position: 'relative',
+              ...(isWendaoRoute
+                ? {
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    boxSizing: 'border-box',
+                  }
+                : null),
             }}
           >
             <ErrorBoundary>

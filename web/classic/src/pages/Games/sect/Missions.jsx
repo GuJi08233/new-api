@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, Checkbox, Modal } from '@douyinfe/semi-ui';
+import { Button, Checkbox } from '@douyinfe/semi-ui';
 import { Clock, Compass, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoConfirm } from '../wendao/confirm';
 import {
   Bar,
   CostChips,
@@ -51,14 +52,16 @@ function formatHours(seconds, t) {
 const ActiveMission = ({ mission, sect, now, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const confirm = useWendaoConfirm();
   const ready = mission.end <= now;
   const team = mission.team
     .map((id) => sect.disciples.find((d) => d.id === id))
     .filter(Boolean);
   const confirmRecall = () =>
-    Modal.confirm({
+    confirm({
       title: t('召回队伍'),
       content: t('提前召回的队伍没有任何收获。'),
+      okType: 'danger',
       onOk: () => act('recall', { id: mission.id }),
     });
   return (

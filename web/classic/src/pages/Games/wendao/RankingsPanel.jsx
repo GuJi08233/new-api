@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Modal, Spin } from '@douyinfe/semi-ui';
+import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   Castle,
   Crown,
@@ -33,6 +33,9 @@ import { gameGet } from '../common/api';
 import { getClassText } from '../dungeon/text';
 import { getRealmNames } from '../sect/text';
 import { formatAmount } from '../sect/parts';
+import PhoneSheet from './Sheet';
+
+const RANKINGS_SHEET_ID = 'rankings';
 
 const RANK_TABS = [
   { key: 'realm', Icon: Sparkles },
@@ -249,28 +252,27 @@ const RankingsPanel = ({ visible, onClose }) => {
   };
 
   return (
-    <Modal
-      visible={visible}
-      onCancel={onClose}
-      footer={null}
-      width={600}
-      style={{ maxWidth: 'calc(100vw - 24px)' }}
-      className='wd-page wd-rank-modal'
+    <PhoneSheet
+      open={visible}
+      onClose={onClose}
+      sheetId={RANKINGS_SHEET_ID}
+      fullHeight
+      className='wd-rank-modal wd-rank-sheet'
       title={
-        <div className='flex items-center justify-between gap-2 pr-6'>
-          <span className='flex items-center gap-2'>
-            <Trophy size={16} style={{ color: 'var(--wd-red)' }} aria-hidden />
-            <span>{t('问道风云榜')}</span>
-          </span>
-          <Button
-            size='small'
-            theme='borderless'
-            icon={<RefreshCw size={14} />}
-            loading={loading}
-            aria-label={t('刷新')}
-            onClick={load}
-          />
-        </div>
+        <span className='wd-rank-sheet-title'>
+          <Trophy size={16} style={{ color: 'var(--wd-red)' }} aria-hidden />
+          <span>{t('问道风云榜')}</span>
+        </span>
+      }
+      headerExtra={
+        <Button
+          size='small'
+          theme='borderless'
+          icon={<RefreshCw size={14} />}
+          loading={loading}
+          aria-label={t('刷新')}
+          onClick={load}
+        />
       }
     >
       <div className='wd-rank-tabs' role='tablist' aria-label={t('问道风云榜')}>
@@ -310,7 +312,7 @@ const RankingsPanel = ({ visible, onClose }) => {
           </>
         )}
       </Spin>
-    </Modal>
+    </PhoneSheet>
   );
 };
 

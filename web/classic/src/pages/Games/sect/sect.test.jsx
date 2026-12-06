@@ -1,0 +1,1042 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test';
+import {
+  PILLS,
+  RARES,
+  RESOURCES,
+  getItemText,
+  getPathText,
+  getPillText,
+  getRareText,
+  getRealmNames,
+  getResourceNames,
+} from './text';
+
+const i18n = i18next.createInstance();
+
+function ensureModuleMock(specifier, requiredKeys, factory) {
+  const resolved = require.resolve(specifier);
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  const cached = require.cache[resolved];
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    requiredKeys.some((key) => !(key in cached.exports))
+  ) {
+    delete require.cache[resolved];
+  }
+  mock.module(specifier, factory);
+  globalThis[flag] = true;
+}
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function createSemiMock() {
+  const Select = ({ children, value, onChange, optionList }) => (
+    <select
+      value={value ?? ''}
+      onChange={(e) => onChange?.(e.target.value)}
+      data-options={optionList?.length ?? 0}
+    >
+      {children}
+    </select>
+  );
+  Select.Option = ({ children, value }) => (
+    <option value={value}>{children}</option>
+  );
+  const Dropdown = ({ children }) => <>{children}</>;
+  Dropdown.Menu = ({ children }) => <div>{children}</div>;
+  Dropdown.Item = ({ children, onClick }) => (
+    <button type='button' onClick={onClick}>
+      {children}
+    </button>
+  );
+  const Collapse = ({ children }) => <div>{children}</div>;
+  Collapse.Panel = ({ children }) => <div>{children}</div>;
+  const TabPane = ({ children }) => <div>{children}</div>;
+  const Tabs = ({ children }) => <div>{children}</div>;
+  Tabs.TabPane = TabPane;
+  const Radio = ({ children, value }) => (
+    <label>
+      <input type='radio' value={value} readOnly />
+      {children}
+    </label>
+  );
+  const RadioGroup = ({ children }) => <div>{children}</div>;
+  Radio.Group = RadioGroup;
+
+  return {
+    Avatar: () => null,
+    Badge: ({ children }) => <span>{children}</span>,
+    Banner: ({ description, children }) => (
+      <div>
+        {description}
+        {children}
+      </div>
+    ),
+    Button: ({ children, onClick, disabled, ...props }) => (
+      <button
+        type='button'
+        aria-label={props['aria-label']}
+        aria-pressed={props['aria-pressed']}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        {children}
+      </button>
+    ),
+    Card: ({ children }) => <div>{children}</div>,
+    Checkbox: ({ children, checked, disabled, onChange }) => (
+      <label>
+        <input
+          type='checkbox'
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange?.({ target: { checked: e.target.checked } })
+          }
+        />
+        {children}
+      </label>
+    ),
+    Collapse,
+    ConfigProvider: ({ children }) => <>{children}</>,
+    Divider: () => null,
+    Dropdown,
+    Empty: ({ title, children }) => (
+      <div>
+        <div>{title}</div>
+        {children}
+      </div>
+    ),
+    Input: ({ value, onChange, ...props }) => (
+      <input
+        value={value}
+        placeholder={props.placeholder}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    ),
+    InputNumber: ({ value, onChange }) => (
+      <input
+        type='number'
+        value={value}
+        onChange={(e) => onChange?.(Number(e.target.value))}
+      />
+    ),
+    Modal: { confirm: () => ({ destroy() {} }) },
+    Pagination: () => null,
+    Popover: ({ children }) => <>{children}</>,
+    Progress: () => null,
+    Radio,
+    RadioGroup,
+    Select,
+    Spin: ({ children }) => <div data-testid='semi-spin'>{children}</div>,
+    Switch: ({ checked, onChange }) => (
+      <input
+        type='checkbox'
+        checked={Boolean(checked)}
+        onChange={(e) => onChange?.(e.target.checked)}
+      />
+    ),
+    TabPane,
+    Table: () => null,
+    Tabs,
+    Tag: ({ children }) => <span>{children}</span>,
+    Toast: {
+      info: () => {},
+      error: () => {},
+      warning: () => {},
+      success: () => {},
+    },
+    Tooltip: ({ children }) => <>{children}</>,
+    Typography: {
+      Text: ({ children }) => <span>{children}</span>,
+      Title: ({ children }) => <h3>{children}</h3>,
+      Paragraph: ({ children }) => <p>{children}</p>,
+    },
+  };
+}
+
+let API;
+let Modal;
+let WendaoContext;
+let WendaoPanelContext;
+let WendaoConfirmContext;
+let SectTextProvider;
+let Sect;
+let Disciples;
+let Missions;
+let Garden;
+let DuelBoard;
+let PathPanel;
+
+const BASE_NOW = 1700003600;
+
+function makeSect(overrides = {}) {
+  return {
+    founded: true,
+    now: BASE_NOW - 1800,
+    cap: 5,
+    power: 420,
+    hall_power: 400,
+    mission_slots: 2,
+    recruit_at: BASE_NOW + 600,
+    next_event_at: BASE_NOW + 900,
+    res: { stone: 1000, herb: 500, ore: 200, rep: 30 },
+    rates: { stone: 120, herb: 60, ore: 20 },
+    pills: { heal: 2, qi: 1, peiyuan: 0, break: 1, marrow: 0 },
+    rare: { zhuguo: 1, lingzhi: 0, lotus: 0 },
+    items: {},
+    buildings: [
+      {
+        key: 'hall',
+        level: 3,
+        cost: { stone: 300 },
+        blocked: false,
+        current: { stone_h: 60, cap: 5, missions: 2 },
+        next: { stone_h: 80, cap: 6, missions: 2 },
+      },
+      { key: 'field', level: 2, cost: { stone: 120 }, blocked: false },
+      { key: 'alchemy', level: 2, cost: { stone: 150 }, blocked: false },
+      { key: 'library', level: 1, cost: { stone: 100 }, blocked: false },
+    ],
+    disciples: [
+      {
+        id: 1,
+        name: [0, 0, 1],
+        element: 0,
+        talent: 3,
+        trait: 'diligent',
+        realm: 1,
+        layer: 3,
+        exp: 40,
+        need: 100,
+        rate: 20,
+        power: 220,
+        job: 'cultivate',
+        mission: 0,
+        outpost: 0,
+        injured: 0,
+        break_chance: 0,
+        qi_ready: 0,
+        generation: 1,
+      },
+      {
+        id: 2,
+        name: [1, 2, 3],
+        element: 1,
+        talent: 2,
+        trait: 'steady',
+        realm: 0,
+        layer: 9,
+        exp: 100,
+        need: 100,
+        rate: 15,
+        power: 200,
+        job: 'field',
+        mission: 0,
+        outpost: 0,
+        injured: 0,
+        break_chance: 65,
+        qi_ready: 0,
+        generation: 1,
+      },
+    ],
+    recruits: [],
+    missions: [
+      {
+        id: 10,
+        key: 'patrol',
+        team: [1],
+        start: BASE_NOW - 1800,
+        end: BASE_NOW - 10,
+      },
+    ],
+    catalog: [],
+    recipes: [],
+    garden: {
+      plots: [
+        { crop: 'qingcao', planted: BASE_NOW - 1000, ripe: BASE_NOW - 5 },
+        { crop: '', planted: 0, ripe: 0 },
+      ],
+      crops: [],
+      log: [],
+      bumper: 10,
+      water_bumper: 5,
+    },
+    daily: {
+      tasks: [],
+      reward: { stone: 50 },
+      streak: 2,
+      streak_bonus: 7,
+      chest: false,
+      rerolls_left: 1,
+    },
+    stats: { best_rounds: 3, tournaments: 2, champions: 0, breakthroughs: 1 },
+    log: [],
+    ...overrides,
+  };
+}
+
+function makeShell(overrides = {}) {
+  const backHandlers = [];
+  const registerBackHandler = mock((fn, priority = 0) => {
+    const entry = { fn, priority };
+    backHandlers.push(entry);
+    return () => {
+      const idx = backHandlers.indexOf(entry);
+      if (idx >= 0) backHandlers.splice(idx, 1);
+    };
+  });
+  return {
+    backHandlers,
+    value: {
+      inPhoneShell: true,
+      info: {
+        balance: 50,
+        symbol: '币',
+        sect: {
+          rule: { daily_rewards: 3, tiers: [] },
+          progress: {},
+          tournament: { rounds: 5, team_size: 3, pouch_pills: 3 },
+          path: {
+            sects: [],
+            found_realm: 1,
+            found_cost: 500,
+            rejoin_wait: 604800,
+            rank_merit: [0, 100],
+            rank_realm: [0, 1],
+            rank_stipend: [{ stone: 50 }],
+            donate_rate: { stone: 10, herb: 10, ore: 5 },
+            daily_merit: 10,
+            perks: {},
+          },
+          shop: { enabled: true, items: [] },
+        },
+        world: { contract_tries: 2, trial_tries: 5 },
+      },
+      setInfo: mock(),
+      reload: mock(),
+      balance: 50,
+      setBalance: mock(),
+      symbol: '币',
+      part: 'sect',
+      focus: null,
+      clearFocus: mock(),
+      go: mock(),
+      now: BASE_NOW,
+      heroState: {
+        hero: { realm: 1 },
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+      worldState: { loaded: true, loading: false, error: '' },
+      sectState: {
+        sect: makeSect(),
+        standing: { identity: 'founder', realm: 1 },
+        outposts: null,
+        lineage: null,
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+      patchState: mock(),
+      syncSectState: mock(() => Promise.resolve()),
+      refreshAgenda: mock(),
+      openSheet: mock(),
+      closeSheet: mock(),
+      registerBackHandler,
+      combatLock: false,
+      setCombatLock: mock(),
+      notify: mock(),
+      triggerCelebrate: mock(),
+      triggerWinBanner: mock(),
+      portalContainer: () => null,
+      ...overrides,
+    },
+  };
+}
+
+function textOf(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (typeof node === 'object' && 'children' in node) {
+    return textOf(node.children);
+  }
+  return '';
+}
+
+function ensureLeafMock(specifier, requiredKey, factory) {
+  const resolved = require.resolve(specifier);
+  const cached = require.cache[resolved];
+  if (cached?.exports && requiredKey in cached.exports) return;
+  mock.module(specifier, factory);
+}
+
+beforeAll(async () => {
+  await i18n.init({
+    lng: 'zh-CN',
+    fallbackLng: 'zh-CN',
+    resources: { 'zh-CN': { translation: {} } },
+    interpolation: { escapeValue: false },
+  });
+  ensureModuleMock('@douyinfe/semi-ui', SEMI_KEYS, createSemiMock);
+  ensureLeafMock('../../../helpers', 'API', () => ({
+    showError: () => {},
+    API: {
+      get: () => Promise.resolve({ data: { success: true, data: {} } }),
+      post: () => Promise.resolve({ data: { success: true, data: {} } }),
+    },
+  }));
+  ensureLeafMock('../../../helpers/utils', 'getUserIdFromLocalStorage', () => ({
+    getUserIdFromLocalStorage: () => 42,
+  }));
+  ensureLeafMock('../common/sound', 'playSound', () => ({
+    playSound: () => {},
+    useGameSound: () => [true, () => {}],
+  }));
+
+  const helpers = await import('../../../helpers');
+  API = helpers.API;
+  ({ Modal } = await import('@douyinfe/semi-ui'));
+
+  const sectPartsPath = require.resolve('./parts');
+  const sectPartsFlag = Symbol.for(`wendao.test.mockSuperset:${sectPartsPath}`);
+  const cachedSectParts = require.cache[sectPartsPath];
+  if (
+    !globalThis[sectPartsFlag] &&
+    cachedSectParts?.exports &&
+    !('SectTextProvider' in cachedSectParts.exports)
+  ) {
+    delete require.cache[sectPartsPath];
+    const realSectParts = await import('./parts?real');
+    mock.module('./parts', () => realSectParts);
+    globalThis[sectPartsFlag] = true;
+  }
+  ({ SectTextProvider } = await import('./parts'));
+  ({ WendaoContext, WendaoPanelContext } = await import('../wendao/store'));
+  ({ WendaoConfirmContext } = await import('../wendao/confirm'));
+  ({ default: Sect } = await import('./index'));
+  ({ default: Disciples } = await import('./Disciples'));
+  ({ default: Missions } = await import('./Missions'));
+  ({ default: Garden } = await import('./Garden'));
+  ({ DuelBoard } = await import('./Tournament'));
+  ({ default: PathPanel } = await import('./PathPanel'));
+});
+
+afterAll(() => {
+  const sectPartsPath = require.resolve('./parts');
+  const sectPartsFlag = Symbol.for(`wendao.test.mockSuperset:${sectPartsPath}`);
+  if (!globalThis[sectPartsFlag]) {
+    delete require.cache[sectPartsPath];
+  }
+});
+
+let getSpy;
+let postSpy;
+let modalConfirmSpy;
+let prevDocument;
+
+beforeEach(() => {
+  prevDocument = globalThis.document;
+  globalThis.document = {
+    hidden: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  getSpy = spyOn(API, 'get').mockImplementation((url) => {
+    if (url.includes('/sect/garden/neighbors')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            neighbors: [
+              { user_id: 42, name: '青云道友', hall: 3, water: 1, pick: 0 },
+            ],
+            water_left: 10,
+            pick_left: 5,
+          },
+        },
+      });
+    }
+    if (url.includes('/sect/garden/visit')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            user_id: 42,
+            name: '青云道友',
+            plots: [
+              {
+                crop: 'qingcao',
+                planted: BASE_NOW - 100,
+                ripe: BASE_NOW + 500,
+                can_water: true,
+                can_pick: false,
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (url.includes('/sect/market')) {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            self: 1,
+            now: BASE_NOW,
+            page: 0,
+            more: false,
+            names: {},
+            offers: [],
+            listings: [],
+            mine: [],
+            trades: [],
+            rules: {
+              min_hall: 2,
+              ttl: 259200,
+              tax_pct: 5,
+              max_listings: 5,
+              max_price: 999999,
+              goods: [{ key: 'herb', min: 10, max: 1000 }],
+            },
+          },
+        },
+      });
+    }
+    return Promise.resolve({ data: { success: true, data: {} } });
+  });
+  postSpy = spyOn(API, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        sect: makeSect({ res: { stone: 700, herb: 500, ore: 200, rep: 30 } }),
+        events: [],
+      },
+    },
+  });
+  modalConfirmSpy = spyOn(Modal, 'confirm');
+});
+
+afterEach(() => {
+  getSpy?.mockRestore();
+  postSpy?.mockRestore();
+  modalConfirmSpy?.mockRestore();
+  globalThis.document = prevDocument;
+});
+
+function wrap(
+  node,
+  shellValue,
+  { confirmMock = mock(), isActive = true } = {},
+) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <WendaoConfirmContext.Provider value={confirmMock}>
+        <WendaoContext.Provider value={shellValue}>
+          <WendaoPanelContext.Provider value={{ panelKey: 'sect', isActive }}>
+            <SectTextProvider>{node}</SectTextProvider>
+          </WendaoPanelContext.Provider>
+        </WendaoContext.Provider>
+      </WendaoConfirmContext.Provider>
+    </I18nextProvider>
+  );
+}
+
+describe('M4 宗门移动端重构核心契约', () => {
+  test('text.js 保留全部受保护跨页导出', () => {
+    const t = (s) => s;
+    expect(RESOURCES).toEqual(['stone', 'herb', 'ore', 'rep']);
+    expect(PILLS).toEqual(['heal', 'qi', 'peiyuan', 'break', 'marrow']);
+    expect(RARES).toEqual(['zhuguo', 'lingzhi', 'lotus']);
+    expect(getRealmNames(t).length).toBe(5);
+    expect(getPathText(t).sects.tianjian.name).toBe('天剑宗');
+    expect(getItemText(t).spirit_talisman.name).toBe('聚灵符');
+    expect(getResourceNames(t).stone).toBe('灵石');
+    expect(getPillText(t).heal.name).toBe('回春丹');
+    expect(getRareText(t).zhuguo).toBe('朱果');
+  });
+
+  test('Sect 首次挂载仅调用只读 syncSectState，不重复发 POST /sect/action，并按共享 now 推算资源', async () => {
+    const { value } = makeShell({
+      sectState: {
+        sect: null,
+        standing: null,
+        outposts: null,
+        lineage: null,
+        loaded: false,
+        loading: false,
+        error: '',
+      },
+    });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    const syncPosts = postSpy.mock.calls.filter(
+      ([url, body]) =>
+        url === '/api/game/wendao/sect/action' && body?.action === 'sync',
+    );
+    expect(syncPosts).toHaveLength(0);
+
+    // 注入已加载宗门：stone=1000, rate=120/h, elapsed=1800s -> 预计显示 1,060
+    const loadedShell = makeShell();
+    await act(async () => {
+      tree.update(wrap(<Sect />, loadedShell.value));
+    });
+    const strip = tree.root.findByProps({
+      'data-testid': 'sect-resource-strip',
+    });
+    expect(textOf(strip)).toContain('1,060');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('宗门枢纽渲染 5x2 图标入口，点进子视图后显示返回头、注册返回栈并在操作后立即 patchState', async () => {
+    const { value, backHandlers } = makeShell();
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+
+    const launcher = tree.root.findByProps({ 'data-testid': 'sect-launcher' });
+    const moduleKeys = [
+      'disciples',
+      'outposts',
+      'missions',
+      'garden',
+      'alchemy',
+      'market',
+      'shop',
+      'tournament',
+      'arena',
+      'alliance',
+    ];
+    for (const key of moduleKeys) {
+      expect(
+        launcher.findByProps({ 'data-testid': `sect-nav-${key}` }),
+      ).toBeTruthy();
+    }
+    expect(backHandlers).toHaveLength(0);
+
+    // 点击“万宝阁”进入子视图
+    await act(async () => {
+      launcher
+        .findByProps({ 'data-testid': 'sect-nav-market' })
+        .props.onClick();
+    });
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-subview-header' }),
+    ).toBeTruthy();
+    expect(
+      textOf(tree.root.findByProps({ 'data-testid': 'sect-subview-back' })),
+    ).toContain('返回宗门');
+    expect(backHandlers).toHaveLength(1);
+    expect(backHandlers[0].priority).toBe(20);
+
+    // 触发返回栈：应弹回宗门总览枢纽
+    await act(async () => {
+      backHandlers[0].fn();
+    });
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-launcher' }),
+    ).toBeTruthy();
+    expect(backHandlers).toHaveLength(0);
+
+    // 在总览里点击主殿“升级”，应立即调用 patchState 同步到共享 Store
+    const upgradeBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '升级');
+    await act(async () => {
+      await upgradeBtn.props.onClick();
+    });
+    expect(value.patchState).toHaveBeenCalled();
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('响应外部 focus 目标直达对应子视图，且非活跃保活面板不抢占返回栈', async () => {
+    const { value, backHandlers } = makeShell({
+      focus: { part: 'sect', tab: 'alchemy', seq: 7 },
+    });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value, { isActive: false }));
+    });
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-subview-header' }),
+    ).toBeTruthy();
+    // 面板隐藏时不注册 backHandler
+    expect(backHandlers).toHaveLength(0);
+
+    await act(async () => {
+      tree.update(wrap(<Sect />, value, { isActive: true }));
+    });
+    expect(backHandlers).toHaveLength(1);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('PathPanel、Disciples、Missions 全部走手机壳 useWendaoConfirm，不调用静态 Modal.confirm', async () => {
+    const confirmMock = mock(() => Promise.resolve(false));
+    const { value } = makeShell();
+    const sect = makeSect({ founded: false });
+
+    // 1. PathPanel 开宗立派
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <PathPanel
+            rules={value.info.sect.path}
+            sect={sect}
+            standing={{ identity: 'loose', realm: 2 }}
+            now={BASE_NOW}
+            busy={false}
+            act={mock()}
+            actPath={mock()}
+            onDuelDone={mock()}
+          />,
+          value,
+          { confirmMock },
+        ),
+      );
+    });
+    const foundBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '开宗立派');
+    await act(async () => {
+      foundBtn.props.onClick();
+    });
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(modalConfirmSpy).not.toHaveBeenCalled();
+
+    // 2. Disciples 逐出下山
+    const foundedSect = makeSect();
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Disciples
+            sect={foundedSect}
+            lineage={null}
+            now={BASE_NOW}
+            elapsed={0}
+            busy={false}
+            act={mock()}
+            actLineage={mock()}
+          />,
+          value,
+          { confirmMock },
+        ),
+      );
+    });
+    const dismissBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '下山');
+    await act(async () => {
+      dismissBtn.props.onClick();
+    });
+    expect(confirmMock).toHaveBeenCalledTimes(2);
+    expect(modalConfirmSpy).not.toHaveBeenCalled();
+
+    // 3. Missions 提前召回
+    const activeMissionSect = makeSect({
+      missions: [
+        {
+          id: 99,
+          key: 'patrol',
+          team: [1],
+          start: BASE_NOW - 100,
+          end: BASE_NOW + 600,
+        },
+      ],
+    });
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Missions
+            sect={activeMissionSect}
+            now={BASE_NOW}
+            busy={false}
+            act={mock()}
+          />,
+          value,
+          { confirmMock },
+        ),
+      );
+    });
+    const recallBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '召回');
+    await act(async () => {
+      recallBtn.props.onClick();
+    });
+    expect(confirmMock).toHaveBeenCalledTimes(3);
+    expect(modalConfirmSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('DuelBoard 在 PhoneOverlay 内锁定战斗、竖屏展示敌上我下、走 useWendaoConfirm 认输并支持 503 重试', async () => {
+    const confirmMock = mock(({ onOk }) => onOk?.());
+    const onMove = mock();
+    const onRetry = mock();
+    const { value, backHandlers } = makeShell();
+    const tour = {
+      phase: 'duel',
+      round: 0,
+      rounds: 5,
+      wins: 0,
+      turn: 1,
+      turns: 20,
+      current: 0,
+      intent: 'charge',
+      pills: 2,
+      edges: [1],
+      fighters: [
+        {
+          id: 1,
+          name: [0, 0, 1],
+          element: 0,
+          realm: 1,
+          layer: 3,
+          power: 220,
+          hp: 180,
+          max_hp: 200,
+          qi: 2,
+        },
+      ],
+      opponent: {
+        sect: 0,
+        name: [1, 2, 3],
+        element: 1,
+        realm: 1,
+        layer: 2,
+        power: 200,
+        hp: 160,
+        max_hp: 190,
+        qi: 1,
+      },
+    };
+
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <DuelBoard
+            tour={tour}
+            busy={false}
+            onMove={onMove}
+            title='宗门大比 · 第 1 / 5 轮'
+            abandonContent='认输后按已经连胜的场数结算。'
+            error='结算暂时不可用，请重试'
+            onRetry={onRetry}
+          />,
+          value,
+          { confirmMock },
+        ),
+      );
+    });
+
+    expect(
+      tree.root.findByProps({ 'data-testid': 'wendao-immersive-overlay' }),
+    ).toBeTruthy();
+    expect(value.setCombatLock).toHaveBeenCalledWith(true);
+
+    // 竖屏顺序：对手卡片在上方、我方卡片在下方
+    const fighters = tree.root.findAll(
+      (n) =>
+        n.type === 'div' &&
+        typeof n.props.className === 'string' &&
+        n.props.className.includes('sc-fighter '),
+    );
+    expect(fighters[0].props.className).toContain('is-them');
+    expect(fighters[1].props.className).toContain('is-me');
+
+    // 503 错误提示与重试按钮在浮层内可见可点
+    const retryBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '重试');
+    await act(async () => {
+      retryBtn.props.onClick();
+    });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // 返回键（priority 40）唤起手机壳确认弹窗并执行认输
+    expect(backHandlers).toHaveLength(1);
+    expect(backHandlers[0].priority).toBe(40);
+    await act(async () => {
+      backHandlers[0].fn();
+    });
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(onMove).toHaveBeenCalledWith('abandon');
+    expect(modalConfirmSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.unmount();
+    });
+    expect(value.setCombatLock).toHaveBeenCalledWith(false);
+  });
+
+  test('灵田串门拜访压入高优先级本地返回栈 (priority 30)，返回后回到道友列表', async () => {
+    const { value, backHandlers } = makeShell();
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Garden
+            sect={makeSect()}
+            now={BASE_NOW}
+            busy={false}
+            act={mock()}
+            post={mock()}
+            onEvents={mock()}
+            onSync={mock()}
+          />,
+          value,
+        ),
+      );
+    });
+
+    const loadBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '去串门');
+    await act(async () => {
+      await loadBtn.props.onClick();
+    });
+
+    const visitBtn = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '拜访');
+    await act(async () => {
+      await visitBtn.props.onClick();
+    });
+
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-garden-visit' }),
+    ).toBeTruthy();
+    expect(backHandlers).toHaveLength(1);
+    expect(backHandlers[0].priority).toBe(30);
+
+    await act(async () => {
+      await backHandlers[0].fn();
+    });
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'sect-garden-visit' }),
+    ).toHaveLength(0);
+    expect(backHandlers).toHaveLength(0);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('未开宗散修收到 Go 序列化的 null 切片（disciples/missions/plots 为 null）时正常渲染身份页不崩溃', async () => {
+    const unfoundedSect = makeSect({
+      founded: false,
+      disciples: null,
+      missions: null,
+      garden: { plots: null, unlocked: 2 },
+    });
+    const { value } = makeShell({
+      sectState: {
+        sect: unfoundedSect,
+        standing: {
+          identity: 'loose',
+          realm: 0,
+          path: {},
+          stipend_ready: false,
+        },
+        outposts: null,
+        lineage: null,
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+    });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-resource-strip' }),
+    ).toBeTruthy();
+    expect(textOf(tree.root)).toContain('散修');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+});

@@ -17,86 +17,158 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Lock } from 'lucide-react';
+import {
+  ChevronRight,
+  Compass,
+  Flame,
+  Lock,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { gameGet, gamePost, gamePostOnce } from '../../common/api';
+import { gamePost, gamePostOnce } from '../../common/api';
 import { playSound } from '../../common/sound';
-import { useVisiblePolling } from '../../common/useVisiblePolling';
-import { SectTextProvider, useSectText } from '../../sect/parts';
-import { WendaoLayout, useWendaoPart, useWendaoShell } from '../shell';
+import {
+  CostChips,
+  SectTextProvider,
+  formatAmount,
+  formatLeft,
+  useSectText,
+} from '../../sect/parts';
+import PhoneSheet, { PhoneOverlay } from '../Sheet';
+import { useWendaoConfirm } from '../confirm';
+import { getWeaponNames } from '../doufa/text';
 import { ActiveDuelNotice, ContractList } from '../duel/Contracts';
 import DuelRun from '../duel/DuelRun';
+import { registerDuelShell } from '../duel/shellBridge';
+import { REGION_IDS, getRegionText, getTierNames } from '../duel/text';
+import { WendaoLayout, useWendaoPart } from '../shell';
+import { WendaoPanelContext, useWendao } from '../store';
 import ArmsPanel from './ArmsPanel';
-import TravelPanel from './TravelPanel';
 import MeditationPanel from './MeditationPanel';
+import TravelPanel from './TravelPanel';
 import WorldMapSvg from './WorldMapSvg';
-import { REGION_IDS, getRegionText } from '../duel/text';
 import '../../sect/sect.css';
 import '../doufa/doufa.css';
+import '../duel/duel.css';
+
+registerDuelShell({ PhoneOverlay, useWendao, useWendaoConfirm });
 
 const API = '/api/game/wendao/duel';
+const WORLD_VIEWS = new Set(['bounties', 'travel', 'meditation', 'arms']);
+
+const computeTravelElapsed = (travel, now) => {
+  const active = travel?.active;
+  if (!active) return 0;
+  const baseElapsed = Number.isFinite(Number(active.elapsed))
+    ? Math.max(0, Number(active.elapsed))
+    : 0;
+  const started = Number(active.started ?? 0);
+  const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
+  let rawElapsed = baseElapsed;
+  if (started > 0 && safeNow > 0) {
+    rawElapsed = Math.max(baseElapsed, safeNow - started);
+  } else if (travel?.now > 0 && safeNow > 0) {
+    rawElapsed = baseElapsed + Math.max(0, safeNow - travel.now);
+  }
+  return active.cap_seconds > 0
+    ? Math.min(active.cap_seconds, rawElapsed)
+    : rawElapsed;
+};
 
 const WorldPage = () => {
   const { t } = useTranslation();
   const text = useSectText();
   const { info } = useWendaoPart('world');
-  const { go, refreshAgenda, focus } = useWendaoShell();
+  const panel = useContext(WendaoPanelContext);
+  const isActive = panel?.isActive ?? true;
+  const {
+    heroState,
+    worldState,
+    now,
+    focus,
+    clearFocus,
+    go,
+    patchState,
+    syncTravelHero,
+    syncDuelState,
+    refreshAgenda,
+  } = useWendao() || {};
+
   const focused = focus?.part === 'world' ? focus : null;
-  const [state, setState] = useState(null);
-  const [region, setRegion] = useState(focused?.region ?? null);
+  const [region, setRegion] = useState(
+    focused?.region != null ? focused.region : null,
+  );
+  const [activeView, setActiveView] = useState(() =>
+    focused?.view && WORLD_VIEWS.has(focused.view) ? focused.view : null,
+  );
   const [duel, setDuel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [receivedAt, setReceivedAt] = useState(0);
   const [loot, setLoot] = useState(null);
-  const requestSeq = useRef(0);
   const busyRef = useRef(false);
-  const regions = getRegionText(t);
+  const lastFocusSeqRef = useRef(0);
+  const lastRealmRef = useRef(null);
 
-  const load = useCallback(async () => {
-    const mine = ++requestSeq.current;
-    const [world, travel] = await Promise.all([
-      gameGet(`${API}/state`, t),
-      gameGet('/api/game/wendao/travel', t),
-    ]);
-    if (mine !== requestSeq.current) return;
-    if (world.error || travel.error) {
-      setError(world.error || travel.error);
-      return;
+  const hero = heroState?.hero || null;
+  const book = worldState?.duelBook || null;
+  const standing = worldState?.standing || null;
+  const travel = worldState?.travel || null;
+  const meditation = worldState?.meditation || null;
+  const riftActive = Boolean(worldState?.riftActive);
+
+  // 统一 Store 按需补拉：不再自建 60 秒轮询与 1 秒时钟，复用 Store 心跳与共享 now。
+  useEffect(() => {
+    if (!heroState?.loaded && !heroState?.loading && !heroState?.error) {
+      syncTravelHero?.();
     }
-    setState({ ...world.data, ...travel.data });
-    setError('');
-    setReceivedAt(Date.now());
-  }, [t]);
+  }, [heroState?.loaded, heroState?.loading, heroState?.error, syncTravelHero]);
 
   useEffect(() => {
-    load();
-  }, [load]);
-  useVisiblePolling(load, 60 * 1000, !!state && !duel && !busy);
+    if (hero && !book && !worldState?.loading && !worldState?.error) {
+      syncDuelState?.();
+    }
+  }, [hero, book, worldState?.loading, worldState?.error, syncDuelState]);
 
-  const book = state?.book;
-  const ready = !!book;
+  // 主角在其它标签突破境界后，保活的世界页自动同步最新地域开放与悬赏。
+  useEffect(() => {
+    if (!hero) return;
+    if (
+      lastRealmRef.current !== null &&
+      lastRealmRef.current !== hero.realm &&
+      book
+    ) {
+      syncDuelState?.();
+    }
+    lastRealmRef.current = hero.realm;
+  }, [hero, book, syncDuelState]);
+
+  // 切出保活的世界页时自动收起本页抽屉，避免返回世界页时意外弹出旧抽屉。
+  useEffect(() => {
+    if (!isActive) setActiveView(null);
+  }, [isActive]);
+
+  // 响应站内直达 focus：{ part: 'world', region?, view?: 'bounties'|'travel'|'meditation'|'arms' }
   useEffect(() => {
     if (!focused) return;
-    setRegion(
-      Math.max(0, Math.min(REGION_IDS.length - 1, focused.region ?? 0)),
-    );
-  }, [focused]);
-  useEffect(() => {
-    if (!ready || !focused?.view) return;
-    document
-      .getElementById(`wd-world-${focused.view}`)
-      ?.scrollIntoView({ block: 'start' });
-  }, [ready, focused]);
-  // 默认停在主角够得着的最远一个地域。
-  const here = region ?? Math.max(0, (book?.open || []).lastIndexOf(true));
+    if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
+    if (focused.seq) lastFocusSeqRef.current = focused.seq;
+    if (focused.region !== undefined && focused.region !== null) {
+      setRegion(
+        Math.max(0, Math.min(REGION_IDS.length - 1, Number(focused.region))),
+      );
+    }
+    if (focused.view && WORLD_VIEWS.has(focused.view)) {
+      setActiveView(focused.view);
+    }
+    clearFocus?.();
+  }, [focused, clearFocus]);
 
   const giveUp = async () => {
-    if (busyRef.current) return;
+    if (busyRef.current || !book?.active?.token) return;
     busyRef.current = true;
-    requestSeq.current += 1;
     setBusy(true);
     setError('');
     try {
@@ -105,14 +177,13 @@ const WorldPage = () => {
         { battle_token: book.active.token },
         t,
       );
-      requestSeq.current += 1;
       if (res.error) {
-        await load();
+        await syncDuelState?.();
         setError(res.error);
         return;
       }
-      setState((prev) => ({ ...prev, ...res.data }));
-      setReceivedAt(Date.now());
+      patchState?.(res.data);
+      refreshAgenda?.();
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -120,22 +191,21 @@ const WorldPage = () => {
   };
 
   const equip = async (weapons, skill) => {
-    if (busyRef.current) return;
+    if (busyRef.current) return false;
     busyRef.current = true;
-    requestSeq.current += 1;
     setBusy(true);
     setError('');
     try {
       const res = await gamePost(`${API}/arms`, { weapons, skill }, t);
-      requestSeq.current += 1;
       if (res.error) {
-        await load();
+        await syncDuelState?.();
         setError(res.error);
-        return;
+        return false;
       }
       playSound('sparkle');
-      setState((prev) => ({ ...prev, ...res.data }));
-      setReceivedAt(Date.now());
+      patchState?.(res.data);
+      refreshAgenda?.();
+      return true;
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -145,7 +215,6 @@ const WorldPage = () => {
   const idleAction = async (kind, fields) => {
     if (busyRef.current) return;
     busyRef.current = true;
-    requestSeq.current += 1;
     setBusy(true);
     setError('');
     setLoot(null);
@@ -155,14 +224,12 @@ const WorldPage = () => {
         fields,
         t,
       );
-      requestSeq.current += 1;
       if (res.error) {
-        await load();
+        await Promise.all([syncTravelHero?.(), syncDuelState?.()]);
         setError(res.error);
         return;
       }
-      setState((prev) => ({ ...prev, ...res.data }));
-      setReceivedAt(Date.now());
+      patchState?.(res.data);
       setLoot(res.data.loot || null);
       playSound(
         fields.action === 'start'
@@ -171,7 +238,7 @@ const WorldPage = () => {
             ? 'coin'
             : 'sparkle',
       );
-      refreshAgenda();
+      refreshAgenda?.();
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -181,47 +248,104 @@ const WorldPage = () => {
   const finished = (answer) => {
     setDuel(null);
     if (answer?.book) {
-      requestSeq.current += 1;
-      setState((prev) => ({ ...prev, ...answer }));
-      setReceivedAt(Date.now());
-    } else load();
-    refreshAgenda();
+      patchState?.(answer);
+    } else {
+      syncDuelState?.();
+    }
+    refreshAgenda?.();
   };
 
-  if (!state) {
-    return error ? <div className='df-error'>{error}</div> : null;
+  const initialHeroLoading = !heroState?.loaded && !heroState?.error;
+  const initialDuelLoading = Boolean(hero) && !book && !worldState?.error;
+
+  if (initialHeroLoading || initialDuelLoading) {
+    return <WendaoLayout loading className='dg-page' />;
   }
-  if (!book) {
+
+  if (!heroState?.loaded && heroState?.error) {
     return (
-      <div className='df-card'>
-        <div className='df-title'>{t('世界')}</div>
-        <p className='df-lead'>
-          {t('先在「历练」里选定道途，再来看沧澜界的世界地图。')}
-        </p>
-        <div className='df-actions'>
-          <Button theme='solid' onClick={() => go({ part: 'journey' })}>
-            {t('去历练')}
-          </Button>
+      <WendaoLayout className='dg-page'>
+        <div className='wd-boot-state'>
+          <p role='alert'>{heroState.error}</p>
+          <Button onClick={() => syncTravelHero?.()}>{t('重试')}</Button>
         </div>
-      </div>
+      </WendaoLayout>
     );
   }
-  if (duel) {
-    return <DuelRun kind={duel.kind} id={duel.id} onDone={finished} />;
+
+  if (!hero) {
+    return (
+      <WendaoLayout className='dg-page'>
+        <div className='df-card'>
+          <div className='df-title'>{t('世界')}</div>
+          <p className='df-lead'>
+            {t('先在「历练」里选定道途，再来看沧澜界的世界地图。')}
+          </p>
+          <div className='df-actions'>
+            <Button theme='solid' onClick={() => go({ part: 'journey' })}>
+              {t('去历练')}
+            </Button>
+          </div>
+        </div>
+      </WendaoLayout>
+    );
   }
 
+  if (!book) {
+    return (
+      <WendaoLayout className='dg-page'>
+        <div className='wd-boot-state'>
+          <p role='alert'>{worldState?.error || t('加载失败，请刷新重试')}</p>
+          <Button onClick={() => syncDuelState?.()}>{t('重试')}</Button>
+        </div>
+      </WendaoLayout>
+    );
+  }
+
+  const regions = getRegionText(t);
+  const tiers = getTierNames(t);
+  const weaponNames = getWeaponNames(t);
+
+  // 默认停在主角够得着的最远一个地域。
+  const defaultRegion = Math.max(0, (book.open || []).lastIndexOf(true));
+  const here =
+    region != null
+      ? Math.max(0, Math.min(REGION_IDS.length - 1, region))
+      : defaultRegion;
+
   const id = REGION_IDS[here];
-  const open = book.open[here];
+  const open = Boolean(book.open?.[here]);
   const sect = info?.regions?.[here]?.sect;
-  const todays = book.bounties.filter((c) => c.region === here);
-  const travelRegion = state.travel?.active ? state.travel.active.region : null;
-  const meditationRegion = state.meditation?.active
-    ? state.meditation.active.region
-    : null;
+  const todays = (book.bounties || []).filter((c) => c.region === here);
+  const openBountyCount = todays.filter((c) => !c.done).length;
+  const travelActive = travel?.active || null;
+  const meditationActive = meditation?.active || null;
+  const travelRegion = travelActive ? travelActive.region : null;
+  const meditationRegion = meditationActive ? meditationActive.region : null;
+  const travelElapsed = computeTravelElapsed(travel, now);
+  const travelCapped =
+    Boolean(travelActive) && travelElapsed >= (travelActive.cap_seconds || 0);
+  const activeWeapons = (book.arms?.loadout?.weapons || []).map(
+    (w) => weaponNames[w] || w,
+  );
+  const veinBonus =
+    meditationActive?.region === here
+      ? meditationActive.bonus_pct
+      : meditation?.bonuses?.[here];
+
+  const openActivity = (view, targetRegion) => {
+    if (targetRegion != null) {
+      setRegion(
+        Math.max(0, Math.min(REGION_IDS.length - 1, Number(targetRegion))),
+      );
+    }
+    setError('');
+    setActiveView(view);
+  };
 
   return (
-    <div className='wd-world-layout'>
-      <div className='df-panel'>
+    <WendaoLayout className='dg-page'>
+      <div className='wd-world-layout' data-testid='wendao-world-stage'>
         <WorldMapSvg
           selected={here}
           open={book.open}
@@ -232,46 +356,180 @@ const WorldPage = () => {
           realms={text.realms}
           sects={text.path.sects}
           onSelect={setRegion}
+          onOpenActivity={openActivity}
         />
-        <div className='dl-regions' role='tablist' aria-label={t('地域')}>
-          {REGION_IDS.map((key, i) => (
-            <button
-              key={key}
-              type='button'
-              role='tab'
-              aria-selected={here === i}
-              className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
-              onClick={() => setRegion(i)}
-            >
-              <strong>{regions[key].name}</strong>
-              <small>
-                {book.open[i] ? (
-                  t('{{n}} 张悬赏', {
-                    n: book.bounties.filter((c) => c.region === i && !c.done)
-                      .length,
-                  })
-                ) : (
-                  <>
-                    <Lock size={11} /> {text.realms[i]}
-                  </>
-                )}
-              </small>
-            </button>
-          ))}
+
+        <div
+          className='dl-regions'
+          role='tablist'
+          aria-label={t('地域')}
+          data-testid='world-region-pills'
+        >
+          {REGION_IDS.map((key, i) => {
+            const count = (book.bounties || []).filter(
+              (c) => c.region === i && !c.done,
+            ).length;
+            const isTravelHere = travelRegion === i;
+            const isMedHere = meditationRegion === i;
+            return (
+              <button
+                key={key}
+                type='button'
+                role='tab'
+                aria-selected={here === i}
+                className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
+                onClick={() => setRegion(i)}
+              >
+                <strong>{regions[key].name}</strong>
+                <small>
+                  {isTravelHere ? (
+                    t('游历中')
+                  ) : isMedHere ? (
+                    t('打坐中')
+                  ) : book.open[i] ? (
+                    t('{{n}} 悬赏', { n: count })
+                  ) : (
+                    <>
+                      <Lock size={10} aria-hidden /> {text.realms[i]}
+                    </>
+                  )}
+                </small>
+              </button>
+            );
+          })}
         </div>
-        <div className='df-card'>
-          <div className='df-title'>{regions[id].name}</div>
+
+        <ActiveDuelNotice active={book.active} busy={busy} onGiveUp={giveUp} />
+
+        {loot && activeView !== 'travel' && (
+          <div className='dl-active is-loot' role='status'>
+            <span>
+              {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
+                n: formatAmount(loot.exp),
+              })}
+            </span>
+            <CostChips cost={loot.res} sign='+' />
+          </div>
+        )}
+
+        <section className='df-card wd-region-card'>
+          <div className='wd-region-head'>
+            <div className='df-title'>{regions[id].name}</div>
+            <div className='wd-region-badges'>
+              {travelRegion === here && (
+                <span className='wd-map-badge is-travel'>{t('游历中')}</span>
+              )}
+              {meditationRegion === here && (
+                <span className='wd-map-badge is-med'>{t('打坐中')}</span>
+              )}
+              {!open && (
+                <span className='wd-map-badge is-locked'>
+                  <Lock size={10} aria-hidden />
+                  {text.realms[here]}
+                </span>
+              )}
+            </div>
+          </div>
+
           <p className='df-lead'>{regions[id].desc}</p>
+
           {!open && (
             <p className='df-muted'>
               {t('要{{need}}，现在{{realm}}', {
                 need: text.realms[here],
-                realm: text.realms[state.standing?.realm ?? 0],
+                realm: text.realms[standing?.realm ?? hero.realm ?? 0],
               })}
             </p>
           )}
+
+          <div className='wd-world-actions'>
+            <button
+              type='button'
+              className={`wd-world-tile ${book.active || openBountyCount > 0 ? 'is-accent' : ''}`}
+              data-testid='world-action-bounties'
+              onClick={() => openActivity('bounties')}
+            >
+              <div className='wd-world-tile-top'>
+                <Flame size={15} aria-hidden />
+                <strong>{t('悬赏榜')}</strong>
+                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
+              </div>
+              <span className='wd-world-tile-meta na-tabular-nums'>
+                {book.active
+                  ? t('进行中')
+                  : open
+                    ? t('{{n}} 张悬赏', { n: openBountyCount })
+                    : text.realms[here]}
+              </span>
+            </button>
+
+            <button
+              type='button'
+              className={`wd-world-tile ${travelActive ? 'is-travel' : ''}`}
+              data-testid='world-action-travel'
+              onClick={() => openActivity('travel')}
+            >
+              <div className='wd-world-tile-top'>
+                <Compass size={15} aria-hidden />
+                <strong>{t('游历')}</strong>
+                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
+              </div>
+              <span className='wd-world-tile-meta na-tabular-nums'>
+                {travelActive
+                  ? travelRegion === here
+                    ? travelCapped
+                      ? t('游历中')
+                      : formatLeft(travelElapsed, t)
+                    : regions[REGION_IDS[travelRegion]]?.name
+                  : travel?.available?.[here]
+                    ? t('修为 +{{n}}', {
+                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                      })
+                    : text.realms[here]}
+              </span>
+            </button>
+
+            <button
+              type='button'
+              className={`wd-world-tile ${meditationActive ? 'is-med' : ''}`}
+              data-testid='world-action-meditation'
+              onClick={() => openActivity('meditation')}
+            >
+              <div className='wd-world-tile-top'>
+                <Sparkles size={15} aria-hidden />
+                <strong>{t('灵脉打坐')}</strong>
+                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
+              </div>
+              <span className='wd-world-tile-meta na-tabular-nums'>
+                {meditationActive
+                  ? meditationRegion === here
+                    ? `${t('打坐中')} +${veinBonus}%`
+                    : regions[REGION_IDS[meditationRegion]]?.name
+                  : veinBonus > 0
+                    ? `+${veinBonus}%`
+                    : text.realms[here]}
+              </span>
+            </button>
+
+            <button
+              type='button'
+              className='wd-world-tile'
+              data-testid='world-action-arms'
+              onClick={() => openActivity('arms')}
+            >
+              <div className='wd-world-tile-top'>
+                <Swords size={15} aria-hidden />
+                <strong>{t('斗法配置')}</strong>
+                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
+              </div>
+              <span className='wd-world-tile-meta'>
+                {activeWeapons.join(' · ')}
+              </span>
+            </button>
+          </div>
+
           <ul className='dl-features'>
-            {state.standing?.identity === 'master' && (
+            {standing?.identity === 'master' && (
               <li>
                 <span>
                   {here === 0
@@ -321,9 +579,18 @@ const WorldPage = () => {
               </li>
             )}
           </ul>
-          <div id='wd-world-bounties' className='dl-heading'>
-            {t('悬赏榜')}
-          </div>
+
+          {error && !activeView && <div className='df-error'>{error}</div>}
+        </section>
+      </div>
+
+      <PhoneSheet
+        open={activeView === 'bounties'}
+        title={`${regions[id].name} · ${t('悬赏榜')}`}
+        sheetId='world-bounties'
+        onClose={() => setActiveView(null)}
+      >
+        <div className='dl-sheet-panel' id='wd-world-bounties'>
           <p className='df-muted'>
             {t(
               '悬赏榜每天换一批，每张最多挑战 {{n}} 次；打赢给宗门资源，敌人随地域与难度变强。',
@@ -344,28 +611,40 @@ const WorldPage = () => {
               contracts={todays}
               open={book.open}
               active={book.active}
-              blocked={!!state.travel?.active || !!state.meditation?.active}
+              blocked={Boolean(travelActive || meditationActive)}
               busy={busy}
               maxTries={info?.contract_tries ?? 2}
-              onStart={(c) => setDuel({ kind: c.kind, id: c.id })}
+              onStart={(c) => {
+                setActiveView(null);
+                setDuel({
+                  kind: c.kind,
+                  id: c.id,
+                  title: `${regions[id].name} · ${tiers[c.tier - 1] || t('悬赏')}`,
+                });
+              }}
             />
           )}
           {error && <div className='df-error'>{error}</div>}
         </div>
-        <ArmsPanel arms={book.arms} busy={busy} onEquip={equip} />
-      </div>
+      </PhoneSheet>
 
-      <aside className='wd-world-side'>
+      <PhoneSheet
+        open={activeView === 'travel'}
+        title={t('游历')}
+        sheetId='world-travel'
+        onClose={() => setActiveView(null)}
+      >
         <div id='wd-world-travel'>
           <TravelPanel
-            travel={state.travel}
+            travel={travel}
             region={here}
-            receivedAt={receivedAt}
-            blocked={!!book.active || !!state.hero?.battle}
-            riftActive={state.rift_active}
-            meditation={state.meditation?.active}
+            now={now}
+            blocked={Boolean(book.active || hero.battle)}
+            riftActive={riftActive}
+            meditation={meditationActive}
             busy={busy}
             loot={loot}
+            compact
             onStart={(target) =>
               idleAction('travel', { action: 'start', region: target })
             }
@@ -373,15 +652,25 @@ const WorldPage = () => {
               idleAction('travel', { action: 'finish', token })
             }
           />
+          {error && <div className='df-error'>{error}</div>}
         </div>
+      </PhoneSheet>
+
+      <PhoneSheet
+        open={activeView === 'meditation'}
+        title={t('灵脉打坐')}
+        sheetId='world-meditation'
+        onClose={() => setActiveView(null)}
+      >
         <div id='wd-world-meditation'>
           <MeditationPanel
-            meditation={state.meditation}
+            meditation={meditation}
             region={here}
-            travel={state.travel?.active}
-            blocked={!!book.active || !!state.hero?.battle}
-            riftActive={state.rift_active}
+            travel={travelActive}
+            blocked={Boolean(book.active || hero.battle)}
+            riftActive={riftActive}
             busy={busy}
+            compact
             onStart={(target) =>
               idleAction('meditation', { action: 'start', region: target })
             }
@@ -389,19 +678,48 @@ const WorldPage = () => {
               idleAction('meditation', { action: 'leave', token })
             }
           />
+          {error && <div className='df-error'>{error}</div>}
         </div>
-      </aside>
-    </div>
+      </PhoneSheet>
+
+      <PhoneSheet
+        open={activeView === 'arms'}
+        title={t('斗法配置')}
+        sheetId='world-arms'
+        fullHeight
+        onClose={() => setActiveView(null)}
+      >
+        <div id='wd-world-arms'>
+          <ArmsPanel
+            book={book}
+            arms={book.arms}
+            busy={busy}
+            compact
+            onEquip={equip}
+            onClose={() => setActiveView(null)}
+          />
+          {error && <div className='df-error'>{error}</div>}
+        </div>
+      </PhoneSheet>
+
+      {duel && (
+        <DuelRun
+          kind={duel.kind}
+          id={duel.id}
+          title={duel.title}
+          onDone={finished}
+          onCancel={() => setDuel(null)}
+        />
+      )}
+    </WendaoLayout>
   );
 };
 
-// 世界地图：五个地域对应五章，主角的境界到了才去得了；每个地域有历练的主线、正道宗门的山门，和每天换一批的悬赏榜。
+// 世界地图：五个地域对应五章，单屏手机壳内交互舆图 + 地域切换条 + 单列地域详情卡 + 抽屉式悬赏/游历/灵脉打坐/斗法配置。
 export default function World() {
   return (
     <SectTextProvider>
-      <WendaoLayout className='dg-page'>
-        <WorldPage />
-      </WendaoLayout>
+      <WorldPage />
     </SectTextProvider>
   );
 }

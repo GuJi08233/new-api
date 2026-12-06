@@ -20,140 +20,458 @@ For commercial licensing, please contact support@quantumnous.com
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Button, Empty, Spin } from '@douyinfe/semi-ui';
+import {
+  IllustrationConstruction,
+  IllustrationConstructionDark,
+} from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@douyinfe/semi-ui';
-import GameLayout from '../common/GameLayout';
-import { gamePost } from '../common/api';
-import { useGameInfo } from '../common/useGameInfo';
-import { useVisiblePolling } from '../common/useVisiblePolling';
-import Abyss from './doufa/Abyss';
+import { RuleList, SideBox, StageMessage } from '../common/SideBox';
+import { gamePostOnce } from '../common/api';
+import { playSound } from '../common/sound';
+import { DungeonTextProvider, useDungeonText } from '../dungeon/parts';
+import { SectTextProvider, useSectText } from '../sect/parts';
 import Sect from '../sect';
+import Cave from './cave/Cave';
+import Abyss from './doufa/Abyss';
 import Journey from './journey';
+import { heroEventLines } from './journey/lines';
 import World from './world/World';
-import { WENDAO_PARTS, WendaoContext } from './shell';
+import { WendaoConfirmProvider, useWendaoConfirm } from './confirm';
+import WendaoPhoneShell from './PhoneShell';
+import { WendaoLayout, useWendaoPart } from './shell';
+import {
+  VALID_PARTS,
+  WendaoPanelContext,
+  WendaoStoreProvider,
+  useWendao,
+} from './store';
+import '../sect/sect.css';
+import './journey/journey.css';
 
-const PARTS = { journey: Journey, world: World, sect: Sect, abyss: Abyss };
+const ILLUSTRATION_SIZE = { width: 120, height: 120 };
+const TOAST_TTL_MS = 2800;
+const ERROR_KIND = 'error';
 
-// 顶上的待办每分钟与服务端同步一次；操作之后等这么久再读，连着几步操作只读一次。
-const AGENDA_INTERVAL = 60 * 1000;
-const AGENDA_SETTLE = 800;
-
-// 问道：历练、世界、宗门与九幽秘境四个板块共用一份存档，页面顶上切换板块，地址里的 ?part= 记住当前板块。
-const Wendao = () => {
+// 洞府一级板块：共享统一 Store 中的主角与库房状态，操作后回写 Store 并返回服务端 data 供器室闪光与灵兽改名使用。
+export const CaveStage = () => {
   const { t } = useTranslation();
-  const { info, setInfo, loading, unavailable, reload } = useGameInfo('wendao');
-  const [params, setParams] = useSearchParams();
-  const requested = params.get('part');
-  const part = PARTS[requested] ? requested : 'journey';
+  const text = useDungeonText();
+  const sectText = useSectText();
+  const { info } = useWendaoPart('cave');
+  const {
+    heroState,
+    now,
+    focus,
+    go,
+    patchState,
+    syncTravelHero,
+    refreshAgenda,
+    notify,
+    triggerCelebrate,
+  } = useWendao();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState(null);
+  const busyRef = useRef(false);
 
-  const setPart = useCallback(
-    (next) => {
-      setParams(
-        (previous) => {
-          const updated = new URLSearchParams(previous);
-          updated.set('part', next);
-          return updated;
-        },
-        { replace: true },
-      );
-    },
-    [setParams],
-  );
-
-  // 先持久化回流结算再挂载板块，避免子页的只读预览抢先吞掉回流说明；之后按分钟和操作同步。
-  const [agenda, setAgenda] = useState(null);
-  const [agendaReady, setAgendaReady] = useState(false);
-  const [agendaError, setAgendaError] = useState('');
-  const [focus, setFocus] = useState(null);
-  const settleTimer = useRef(null);
-  const loaded = !!info;
-  // 只采用最后发出的那一次读取：定时读取与操作后的读取前后脚发出时，先发后到的旧结果不盖掉新的。
-  const agendaSeq = useRef(0);
-  const loadAgenda = useCallback(async () => {
-    agendaSeq.current += 1;
-    const mine = agendaSeq.current;
-    setAgendaError('');
-    const response = await gamePost('/api/game/wendao/agenda/sync', {}, t);
-    if (mine !== agendaSeq.current) return;
-    if (response.data) {
-      setAgenda(response.data);
-      setAgendaReady(true);
-      setAgendaError('');
-    } else {
-      setAgendaError(response.error);
-    }
-  }, [t]);
-  const refreshAgenda = useCallback(() => {
-    clearTimeout(settleTimer.current);
-    settleTimer.current = setTimeout(loadAgenda, AGENDA_SETTLE);
-  }, [loadAgenda]);
-  useEffect(() => () => clearTimeout(settleTimer.current), []);
   useEffect(() => {
-    if (loaded) loadAgenda();
-  }, [loaded, part, loadAgenda]);
-  useVisiblePolling(loadAgenda, AGENDA_INTERVAL, loaded);
+    if (!heroState.loaded && !heroState.loading && !heroState.error) {
+      syncTravelHero();
+    }
+  }, [heroState.loaded, heroState.loading, heroState.error, syncTravelHero]);
 
-  // 点了目标或待办：切到那个板块，板块页面按 focus 打开页签。自己点板块按钮时清掉 focus，回到板块不会又跳到上次的页签。
-  const go = useCallback(
-    (target) => {
-      setFocus({ ...target, seq: Date.now() });
-      setPart(target.part);
+  const act = useCallback(
+    async (action, fields = {}) => {
+      if (busyRef.current) return null;
+      busyRef.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const response = await gamePostOnce(
+          '/api/game/wendao/hero/action',
+          { action, ...fields },
+          t,
+        );
+        if (!response.data) {
+          playSound('error');
+          if (response.network) await syncTravelHero();
+          setError(response.error || '');
+          return null;
+        }
+        const data = response.data;
+        patchState(data);
+        if (data.replayed) {
+          notify?.(t('网络刚才断了一下，这一步上次已经做完了'), 'info');
+        }
+        refreshAgenda();
+        if (data.events?.length) {
+          const summary = heroEventLines(data.events, t, text, sectText);
+          if (summary.lines.length || summary.gains.length) setNotice(summary);
+          if (data.events.some((ev) => ev.k === 'hero_realm')) {
+            triggerCelebrate?.(1);
+          } else {
+            playSound('sparkle');
+          }
+        }
+        return data;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
     },
-    [setPart],
-  );
-  const choosePart = useCallback(
-    (key) => {
-      setFocus(null);
-      setPart(key);
-    },
-    [setPart],
-  );
-
-  const shell = useMemo(
-    () => ({
-      info,
-      setInfo,
-      reload,
-      part,
-      setPart: choosePart,
-      parts: WENDAO_PARTS.filter(({ key }) => PARTS[key]),
-      agenda,
+    [
+      notify,
+      patchState,
       refreshAgenda,
-      focus,
-      go,
-    }),
-    [info, setInfo, reload, part, choosePart, agenda, refreshAgenda, focus, go],
+      sectText,
+      syncTravelHero,
+      t,
+      text,
+      triggerCelebrate,
+    ],
   );
 
+  const side = useMemo(
+    () => (
+      <SideBox label={t('玩法说明')}>
+        <RuleList
+          items={[
+            t(
+              '洞府是主角本人的修行之所：静室加快闭关，灵泉增加生命，丹室开炉炼丹，器室祭炼法宝',
+            ),
+            t(
+              '洞府的屋子花宗门库房的资源扩建，境界越高能建得越高；洞府给的加成只在历练里生效，带不进九幽秘境',
+            ),
+          ]}
+        />
+      </SideBox>
+    ),
+    [t],
+  );
+
+  if (!heroState.loaded && !heroState.error) {
+    return <WendaoLayout loading className='jn-page' side={side} />;
+  }
+
+  if (!heroState.loaded && heroState.error) {
+    return (
+      <WendaoLayout className='jn-page' side={side}>
+        <div className='wd-boot-state'>
+          <p role='alert'>{heroState.error}</p>
+          <Button onClick={() => syncTravelHero()}>{t('重试')}</Button>
+        </div>
+      </WendaoLayout>
+    );
+  }
+
+  if (!heroState.hero) {
+    return (
+      <WendaoLayout className='jn-page' side={side}>
+        <div className='wd-boot-state'>
+          <p>{t('选一条道途，开始历练')}</p>
+          <Button theme='solid' onClick={() => go({ part: 'journey' })}>
+            {t('去历练')}
+          </Button>
+        </div>
+      </WendaoLayout>
+    );
+  }
+
+  return (
+    <WendaoLayout className='jn-page' side={side}>
+      <div className='games-stage jn-stage'>
+        {notice && (
+          <div className='sc-notice jn-notice' role='status'>
+            <div>
+              {notice.lines.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+              {notice.gains.length > 0 && (
+                <p className='sc-muted'>{notice.gains.join(' · ')}</p>
+              )}
+            </div>
+            <button
+              type='button'
+              className='sc-notice-close'
+              aria-label={t('关闭')}
+              onClick={() => setNotice(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <Cave
+          info={info}
+          hero={heroState.hero}
+          res={heroState.res}
+          pills={heroState.pills}
+          rare={heroState.rare}
+          now={now}
+          busy={busy}
+          act={act}
+          focus={focus?.part === 'cave' ? focus : null}
+        />
+        {error && <StageMessage kind={ERROR_KIND}>{error}</StageMessage>}
+      </div>
+    </WendaoLayout>
+  );
+};
+
+const PART_COMPONENTS = {
+  journey: Journey,
+  cave: CaveStage,
+  world: World,
+  sect: Sect,
+  abyss: Abyss,
+};
+
+const KeepAlivePanel = ({ panelKey, isActive, Component, onRef, onScroll }) => {
+  const ctxValue = useMemo(
+    () => ({ panelKey, isActive }),
+    [panelKey, isActive],
+  );
+  return (
+    <WendaoPanelContext.Provider value={ctxValue}>
+      <section
+        ref={onRef}
+        role='tabpanel'
+        className={`wd-tab-panel${isActive ? ' is-active' : ''}`}
+        data-testid={`wendao-panel-${panelKey}`}
+        hidden={!isActive}
+        aria-hidden={!isActive}
+        onScroll={onScroll}
+      >
+        <Component />
+      </section>
+    </WendaoPanelContext.Provider>
+  );
+};
+
+export const KeepAliveStage = ({
+  activePanelRef,
+  components = PART_COMPONENTS,
+}) => {
+  const { part, mountedParts } = useWendao();
+  const panelRefs = useRef({});
+  const scrollPosRef = useRef({});
+
+  useLayoutEffect(() => {
+    const activeEl = panelRefs.current[part] || null;
+    if (activePanelRef) activePanelRef.current = activeEl;
+    if (activeEl && typeof scrollPosRef.current[part] === 'number') {
+      activeEl.scrollTop = scrollPosRef.current[part];
+    }
+  }, [activePanelRef, part]);
+
+  return (
+    <main className='wd-stage' data-testid='wendao-stage'>
+      {VALID_PARTS.map((key) => {
+        if (!mountedParts.has(key)) return null;
+        const PartComponent = components[key];
+        if (!PartComponent) return null;
+        const isActive = part === key;
+        return (
+          <KeepAlivePanel
+            key={key}
+            panelKey={key}
+            isActive={isActive}
+            Component={PartComponent}
+            onRef={(node) => {
+              panelRefs.current[key] = node;
+              if (isActive && activePanelRef) activePanelRef.current = node;
+            }}
+            onScroll={(event) => {
+              if (isActive) {
+                scrollPosRef.current[key] = event.currentTarget.scrollTop;
+              }
+            }}
+          />
+        );
+      })}
+    </main>
+  );
+};
+
+const WendaoBody = ({ portalRef, activePanelRef, toasts, onDismissToast }) => {
+  const { t } = useTranslation();
+  const {
+    loading,
+    unavailable,
+    info,
+    agendaReady,
+    agendaError,
+    loadAgenda,
+    exitToGames,
+  } = useWendao();
+
+  // 先检查游戏启用/封禁状态，避免禁用或被拦时卡在待办同步重试页。
   if (loading || unavailable || !info) {
     return (
-      <GameLayout
-        title={t('问道')}
-        loading={loading}
-        unavailable={unavailable}
-      />
+      <WendaoPhoneShell
+        portalRef={portalRef}
+        toasts={toasts}
+        onDismissToast={onDismissToast}
+        showChrome={false}
+      >
+        <main className='wd-stage wd-stage-center' data-testid='wendao-stage'>
+          {loading ? (
+            <div className='wd-boot-state'>
+              <Spin spinning size='large' />
+            </div>
+          ) : (
+            <div className='wd-boot-state'>
+              <Empty
+                image={<IllustrationConstruction style={ILLUSTRATION_SIZE} />}
+                darkModeImage={
+                  <IllustrationConstructionDark style={ILLUSTRATION_SIZE} />
+                }
+                title={unavailable || t('暂无')}
+              >
+                <Button onClick={exitToGames}>{t('返回游戏中心')}</Button>
+              </Empty>
+            </div>
+          )}
+        </main>
+      </WendaoPhoneShell>
     );
   }
+
   if (!agendaReady) {
     return (
-      <GameLayout title={t('问道')} loading={!agendaError}>
-        <div className='games-stage'>
-          <p role='alert'>{agendaError}</p>
-          <Button onClick={loadAgenda}>{t('重试')}</Button>
-        </div>
-      </GameLayout>
+      <WendaoPhoneShell
+        portalRef={portalRef}
+        toasts={toasts}
+        onDismissToast={onDismissToast}
+        showChrome={false}
+      >
+        <main className='wd-stage wd-stage-center' data-testid='wendao-stage'>
+          {agendaError ? (
+            <div className='wd-boot-state'>
+              <p role='alert'>{agendaError}</p>
+              <Button onClick={() => loadAgenda({ syncHud: true })}>
+                {t('重试')}
+              </Button>
+            </div>
+          ) : (
+            <div className='wd-boot-state'>
+              <Spin spinning size='large' />
+            </div>
+          )}
+        </main>
+      </WendaoPhoneShell>
     );
   }
-  const Part = PARTS[part];
+
   return (
-    <WendaoContext.Provider value={shell}>
-      <Part key={part} />
-    </WendaoContext.Provider>
+    <WendaoPhoneShell
+      portalRef={portalRef}
+      toasts={toasts}
+      onDismissToast={onDismissToast}
+      showChrome
+    >
+      <DungeonTextProvider>
+        <SectTextProvider>
+          <KeepAliveStage activePanelRef={activePanelRef} />
+        </SectTextProvider>
+      </DungeonTextProvider>
+    </WendaoPhoneShell>
+  );
+};
+
+const WendaoInner = ({
+  portalRef,
+  portalContainer,
+  confirmOpen,
+  cancelConfirmRef,
+  activePanelRef,
+  toasts,
+  notify,
+  dismissToast,
+}) => {
+  const confirm = useWendaoConfirm();
+  return (
+    <WendaoStoreProvider
+      confirmApi={confirm}
+      confirmOpen={confirmOpen}
+      cancelConfirmRef={cancelConfirmRef}
+      notifyApi={notify}
+      portalContainer={portalContainer}
+      activePanelRef={activePanelRef}
+    >
+      <WendaoBody
+        portalRef={portalRef}
+        activePanelRef={activePanelRef}
+        toasts={toasts}
+        onDismissToast={dismissToast}
+      />
+    </WendaoStoreProvider>
+  );
+};
+
+// 问道移动端单屏入口：统一保活 Store + 手机视口壳 + 5 个底部主标签(历练/洞府/世界/宗门/秘境)。
+const Wendao = () => {
+  const portalRef = useRef(null);
+  const activePanelRef = useRef(null);
+  const cancelConfirmRef = useRef(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const toastSeqRef = useRef(0);
+  const toastTimersRef = useRef(new Map());
+
+  const portalContainer = useCallback(() => portalRef.current, []);
+
+  const dismissToast = useCallback((id) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const notify = useCallback((message, type = 'info') => {
+    if (!message) return;
+    toastSeqRef.current += 1;
+    const id = toastSeqRef.current;
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, TOAST_TTL_MS);
+    toastTimersRef.current.set(id, timer);
+  }, []);
+
+  useEffect(
+    () => () => {
+      toastTimersRef.current.forEach(clearTimeout);
+      toastTimersRef.current.clear();
+    },
+    [],
+  );
+
+  return (
+    <WendaoConfirmProvider
+      getContainer={portalContainer}
+      onOpenChange={setConfirmOpen}
+      cancelRef={cancelConfirmRef}
+    >
+      <WendaoInner
+        portalRef={portalRef}
+        portalContainer={portalContainer}
+        confirmOpen={confirmOpen}
+        cancelConfirmRef={cancelConfirmRef}
+        activePanelRef={activePanelRef}
+        toasts={toasts}
+        notify={notify}
+        dismissToast={dismissToast}
+      />
+    </WendaoConfirmProvider>
   );
 };
 

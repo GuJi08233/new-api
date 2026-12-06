@@ -17,40 +17,71 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-} from 'react';
+import React, { useCallback, useContext, useEffect, useMemo } from 'react';
+import { Spin } from '@douyinfe/semi-ui';
 import {
   Castle,
+  Flame,
   Footprints,
   Map as MapIcon,
   MountainSnow,
-  Trophy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import GameLayout from '../common/GameLayout';
-import Agenda from './Agenda';
-import RankingsPanel from './RankingsPanel';
+import PhoneSheet from './Sheet';
+import {
+  WendaoContext,
+  WendaoPanelContext,
+  normalizeWendaoTarget,
+  todoPartOf,
+  useWendao,
+} from './store';
 import './wendao.css';
 
-// 问道页的外壳：一次读出整个问道的规则(GET /api/game/wendao)，四个板块各取自己的那一份。板块页面用 WendaoLayout
-// 代替 GameLayout，顶上多一排板块切换和一条「当前目标与待办」。
-export const WendaoContext = createContext(null);
+export {
+  WendaoContext,
+  WendaoPanelContext,
+  normalizeWendaoTarget,
+  todoPartOf,
+  useWendao,
+};
 
-// useWendaoShell 是外壳给板块页面的东西：focus 是从待办点过来时要打开的页签({ part, tab, view, node, seq })，
-// 板块页面按它切页签；go 与点待办一样跳到某个板块的页签；refreshAgenda 在操作成功后调用，让顶上的待办跟着变；
-// agenda 是顶上那份目标与待办(还没读到时为空)。
+const RULES_SHEET_ID = 'rules';
+
+// useWendaoShell 是外壳给板块页面的兼容接口：返回跳转、待办同步与手机壳弹层原语。
 export function useWendaoShell() {
-  const { focus, go, refreshAgenda, agenda } = useContext(WendaoContext);
-  return { focus, go, refreshAgenda, agenda };
+  const shell = useContext(WendaoContext) || {};
+  const {
+    focus,
+    clearFocus,
+    go,
+    refreshAgenda,
+    agenda,
+    openSheet,
+    closeSheet,
+    notify,
+    confirm,
+    combatLock,
+    setCombatLock,
+  } = shell;
+  return {
+    focus,
+    clearFocus,
+    go,
+    refreshAgenda,
+    agenda,
+    openSheet,
+    closeSheet,
+    notify,
+    confirm,
+    combatLock,
+    setCombatLock,
+  };
 }
 
 export const WENDAO_PARTS = [
   { key: 'journey', Icon: Footprints },
+  { key: 'cave', Icon: Flame },
   { key: 'world', Icon: MapIcon },
   { key: 'sect', Icon: MountainSnow },
   { key: 'abyss', Icon: Castle },
@@ -58,100 +89,88 @@ export const WENDAO_PARTS = [
 
 export const getPartNames = (t) => ({
   journey: t('历练'),
+  cave: t('洞府'),
   world: t('世界'),
   sect: t('宗门'),
   abyss: t('秘境'),
 });
 
-// useWendaoPart 返回一个板块的规则：板块自己的字段盖在公共字段(余额、游戏币符号)上。patch 把一次操作返回的新进度并回
-// 这个板块，余额同时更新到公共字段。
+// useWendaoPart 返回一个板块的规则：洞府复用历练规则字段，patch 同时更新公共余额与对应板块。
 export function useWendaoPart(part) {
   const shell = useContext(WendaoContext);
-  const { info: all, setInfo, reload } = shell;
+  const { info: all, setInfo, reload } = shell || {};
+  const ruleKey = part === 'cave' ? 'journey' : part;
   const info = useMemo(
-    () => (all ? { ...all, ...all[part] } : null),
-    [all, part],
+    () => (all ? { ...all, ...all[ruleKey] } : null),
+    [all, ruleKey],
   );
   const patch = useCallback(
     (fields) =>
-      setInfo((previous) =>
+      setInfo?.((previous) =>
         previous
           ? {
               ...previous,
               balance: fields.balance ?? previous.balance,
-              [part]: { ...previous[part], ...fields },
+              [ruleKey]: { ...previous[ruleKey], ...fields },
             }
           : previous,
       ),
-    [setInfo, part],
+    [setInfo, ruleKey],
   );
   return { info, patch, reload };
 }
 
-// 板块切换：别的板块里有待办时，按钮上标出件数；右侧提供「风云榜」入口。
-const PartNav = ({ onOpenRankings }) => {
-  const { t } = useTranslation();
-  const { part, setPart, parts, agenda } = useContext(WendaoContext);
-  const names = getPartNames(t);
-  const pending = {};
-  for (const todo of agenda?.todos || []) {
-    pending[todo.part] = (pending[todo.part] || 0) + 1;
-  }
-  return (
-    <nav className='wd-parts' aria-label={t('问道')}>
-      {parts.map(({ key, Icon }) => (
-        <button
-          type='button'
-          key={key}
-          className={`wd-part ${part === key ? 'is-active' : ''}`}
-          aria-current={part === key ? 'page' : undefined}
-          onClick={() => setPart(key)}
-        >
-          <Icon size={16} />
-          <span>{names[key]}</span>
-          {part !== key && pending[key] > 0 && (
-            <span
-              className='wd-part-badge'
-              aria-label={t('{{n}} 件待办', { n: pending[key] })}
-            >
-              {pending[key]}
-            </span>
-          )}
-        </button>
-      ))}
-      <button
-        type='button'
-        className='wd-rank-trigger self-center shrink-0'
-        onClick={onOpenRankings}
-      >
-        <Trophy size={14} aria-hidden />
-        <span>{t('风云榜')}</span>
-      </button>
-    </nav>
-  );
-};
-
-// WendaoLayout 是板块页面的外框：loading 为真时显示加载中；side 是右边的信息栏。
+// WendaoLayout 在手机壳内作为舞台桥接层：去掉桌面顶栏与侧栏，将当前板块的 side 实时投射到手机壳的玩法说明抽屉中。
 export const WendaoLayout = ({ loading, className = '', side, children }) => {
   const { t } = useTranslation();
-  const { info, agenda, go } = useContext(WendaoContext);
-  const [rankingsOpen, setRankingsOpen] = useState(false);
+  const shell = useContext(WendaoContext);
+  const { panelKey, isActive } = useContext(WendaoPanelContext);
+  const hasSide = Boolean(side);
+  const setPartHasSide = shell?.setPartHasSide;
+
+  useEffect(() => {
+    if (panelKey && setPartHasSide) {
+      setPartHasSide(panelKey, hasSide);
+    }
+  }, [panelKey, hasSide, setPartHasSide]);
+
+  if (shell?.inPhoneShell) {
+    const showRules =
+      Boolean(isActive) && shell.activeSheet?.id === RULES_SHEET_ID && hasSide;
+    return (
+      <div className={`wd-part-stage ${className}`.trim()}>
+        {loading ? (
+          <div className='wd-part-loading'>
+            <Spin spinning size='large' />
+          </div>
+        ) : (
+          children
+        )}
+        {showRules && (
+          <PhoneSheet
+            open
+            title={t('玩法说明')}
+            sheetId={RULES_SHEET_ID}
+            fullHeight
+            onClose={shell.closeSheet}
+          >
+            <div className='wd-rules-sheet-body'>{side}</div>
+          </PhoneSheet>
+        )}
+      </div>
+    );
+  }
+
   return (
     <GameLayout
       title={t('问道')}
       loading={loading}
-      balance={info?.balance}
-      symbol={info?.symbol}
+      balance={shell?.info?.balance}
+      symbol={shell?.info?.symbol}
       className={`wd-page ${className}`}
       side={side}
     >
-      <PartNav onOpenRankings={() => setRankingsOpen(true)} />
-      <Agenda agenda={agenda} onGo={go} />
       {children}
-      <RankingsPanel
-        visible={rankingsOpen}
-        onClose={() => setRankingsOpen(false)}
-      />
     </GameLayout>
   );
 };

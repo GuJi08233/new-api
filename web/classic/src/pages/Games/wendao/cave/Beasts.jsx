@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
-import { Button, Input, Modal } from '@douyinfe/semi-ui';
+import { Button, Input } from '@douyinfe/semi-ui';
 import { Heart, PawPrint, Pencil, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,6 +31,7 @@ import {
   useSectText,
 } from '../../sect/parts';
 import BeastArt from '../art/BeastArt';
+import { useWendaoConfirm } from '../confirm';
 import {
   beastMove,
   getBaitText,
@@ -108,6 +109,7 @@ const beastModTags = (mods, t) => {
 // 一只灵兽(或一颗蛋)：画像、名字、资质、等级与经验、亲密、招式，以及喂养、嬉戏、出战、进化、起名与放生。
 const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
   const sectText = useSectText();
   const kinds = getBeastText(t);
   const stages = getBeastStageNames(t);
@@ -117,34 +119,37 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const out = hero.beast_out === beast.id;
 
   const release = () =>
-    Modal.confirm({
+    confirm({
       title: t('放生这只灵兽？'),
       content: t('放生以后它回到山林，不会再回来；宗门得到一点声望。'),
+      okType: 'danger',
       onOk: () => act('release', { beast: beast.id }),
     });
 
   if (beast.hatch) {
     return (
       <div className='cv-beast is-egg'>
-        <BeastArt egg />
-        <div className='cv-beast-body'>
-          <strong>{t('灵兽蛋')}</strong>
-          <p className='cv-room-desc'>
-            {now >= beast.hatch
-              ? t('蛋壳裂开了，马上就能见到它')
-              : t('{{time}}后孵化，孵出来才知道是什么灵兽', {
-                  time: formatLeft(beast.hatch - now, t),
-                })}
-          </p>
-          <div className='cv-room-foot'>
-            <Button
-              size='small'
-              type='tertiary'
-              disabled={busy}
-              onClick={release}
-            >
-              {t('放生')}
-            </Button>
+        <div className='cv-beast-top'>
+          <BeastArt egg />
+          <div className='cv-beast-body'>
+            <strong>{t('灵兽蛋')}</strong>
+            <p className='cv-room-desc'>
+              {now >= beast.hatch
+                ? t('蛋壳裂开了，马上就能见到它')
+                : t('{{time}}后孵化，孵出来才知道是什么灵兽', {
+                    time: formatLeft(beast.hatch - now, t),
+                  })}
+            </p>
+            <div className='cv-room-foot'>
+              <Button
+                size='small'
+                type='tertiary'
+                disabled={busy}
+                onClick={release}
+              >
+                {t('放生')}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -162,171 +167,162 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const modTags = beastModTags(beast.mods, t);
   return (
     <div className={`cv-beast ${out ? 'is-out' : ''}`}>
-      <BeastArt kind={beast.kind} stage={beast.stage} active={out} />
-      <div className='cv-beast-body'>
-        <div className='cv-relic-head'>
-          <strong>{name}</strong>
-          <button
-            type='button'
-            className='cv-icon-btn'
-            aria-label={t('起名')}
-            onClick={() => setNaming(beast.name || '')}
-          >
-            <Pencil size={13} />
-          </button>
-          {kinds[beast.kind]?.element >= 0 ? (
-            <ElementTag element={kinds[beast.kind].element} />
+      <div className='cv-beast-top'>
+        <BeastArt kind={beast.kind} stage={beast.stage} active={out} />
+        <div className='cv-beast-body'>
+          <div className='cv-relic-head'>
+            <strong>{name}</strong>
+            <button
+              type='button'
+              className='cv-icon-btn'
+              aria-label={t('起名')}
+              onClick={() => setNaming(beast.name || '')}
+            >
+              <Pencil size={13} />
+            </button>
+            {kinds[beast.kind]?.element >= 0 ? (
+              <ElementTag element={kinds[beast.kind].element} />
+            ) : (
+              <span className='cv-kind is-edge'>{t('稀有')}</span>
+            )}
+            <TalentTag talent={beast.aptitude} />
+            <span className='cv-stage'>{stages[beast.stage]}</span>
+            {out && <span className='cv-worn'>{t('出战中')}</span>}
+          </div>
+          {modTags.length > 0 ? (
+            <div className='cv-beast-mods'>
+              {modTags.map((tag) => (
+                <span key={tag.key} className={`cv-beast-mod is-${tag.tone}`}>
+                  {tag.label}
+                </span>
+              ))}
+            </div>
           ) : (
-            <span className='cv-kind is-edge'>{t('稀有')}</span>
+            <p className='cv-room-effect'>
+              {beastMove(t, beast.kind, beast.power)}
+            </p>
           )}
-          <TalentTag talent={beast.aptitude} />
-          <span className='cv-stage'>{stages[beast.stage]}</span>
-          {out && <span className='cv-worn'>{t('出战中')}</span>}
         </div>
-        {naming !== null && (
-          <div className='cv-naming'>
-            <Input
-              size='small'
-              value={naming}
-              maxLength={rules.max_name}
-              placeholder={kinds[beast.kind]?.name}
-              onChange={setNaming}
-            />
-            <Button
-              size='small'
-              theme='solid'
-              disabled={busy}
-              onClick={async () => {
-                const data = await act('rename', {
-                  beast: beast.id,
-                  name: naming,
-                });
-                if (data) setNaming(null);
-              }}
-            >
-              {t('确定')}
-            </Button>
-            <Button
-              size='small'
-              type='tertiary'
-              onClick={() => setNaming(null)}
-            >
-              {t('取消')}
-            </Button>
-          </div>
-        )}
-        {modTags.length > 0 ? (
-          <div className='cv-beast-mods'>
-            {modTags.map((tag) => (
-              <span key={tag.key} className={`cv-beast-mod is-${tag.tone}`}>
-                {tag.label}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className='cv-room-effect'>
-            {beastMove(t, beast.kind, beast.power)}
-          </p>
-        )}
-        <div className='cv-beast-stat'>
-          <span>
-            {t('{{n}} 级', { n: beast.level })}
-            {capped && ` · ${t('已到上限')}`}
-          </span>
-          <Bar
-            value={capped ? 1 : beast.exp}
-            max={capped ? 1 : rules.exp_need[beast.level]}
-          />
-        </div>
-        <div className='cv-beast-stat'>
-          <span>
-            <Heart size={12} /> {t('亲密 {{n}}', { n: beast.bond })}
-          </span>
-          <Bar value={beast.bond} max={rules.max_bond} kind='bond' />
-        </div>
-        {evo && (
-          <div className='cv-room-foot cv-evolve'>
-            <span className='cv-cost-line'>
-              <CostChips cost={evo.cost} have={res} />
-              <span
-                className={`sc-chip is-rare${(rare?.[evo.rare] || 0) < evo.rare_n ? ' is-short' : ''}`}
-              >
-                <Sparkles size={13} />
-                {sectText.rares[evo.rare]} × {evo.rare_n}
-              </span>
-            </span>
-            <Button
-              size='small'
-              theme='solid'
-              disabled={
-                busy ||
-                (rare?.[evo.rare] || 0) < evo.rare_n ||
-                !canAfford(evo.cost, res)
-              }
-              onClick={() => act('evolve', { beast: beast.id })}
-            >
-              {t('进化为{{stage}}', { stage: stages[beast.stage + 1] })}
-            </Button>
-          </div>
-        )}
-        <div className='cv-beast-actions'>
-          <Button
-            size='small'
-            theme={out ? 'light' : 'solid'}
-            icon={<Swords size={13} />}
-            disabled={busy}
-            onClick={() => act('summon', { beast: out ? 0 : beast.id })}
-          >
-            {out ? t('休息') : t('出战')}
-          </Button>
-          <Button
-            size='small'
-            icon={<PawPrint size={13} />}
-            disabled={
-              busy || beast.played_today || beast.bond >= rules.max_bond
-            }
-            onClick={() => act('play', { beast: beast.id })}
-          >
-            {beast.played_today ? t('今天玩过了') : t('嬉戏')}
-          </Button>
-          {rules.feeds.map((feed) => {
-            const short = feed.pill
-              ? (pills?.[feed.pill] || 0) < 1
-              : !canAfford(feed.cost, res);
-            return (
-              <Button
-                key={feed.key}
-                size='small'
-                disabled={busy || capped || fedOut || short}
-                onClick={() => act('feed', { beast: beast.id, item: feed.key })}
-              >
-                {feeds[feed.key]}
-                {feed.pill ? ` (${pills?.[feed.pill] || 0})` : ''}
-              </Button>
-            );
-          })}
-          <Button
-            size='small'
-            type='tertiary'
-            disabled={busy}
-            onClick={release}
-          >
-            {t('放生')}
-          </Button>
-        </div>
-        <p className='cv-room-desc'>
-          {t(
-            '今天喂了 {{n}} / {{max}} 次；喂一次经验：灵草 {{herb}}、聚气丹 {{qi}}、培元丹 {{py}}',
-            {
-              n: beast.fed_today,
-              max: rules.feeds_per_day,
-              herb: rules.feeds[0].exp,
-              qi: rules.feeds[1].exp,
-              py: rules.feeds[2].exp,
-            },
-          )}
-        </p>
       </div>
+      {naming !== null && (
+        <div className='cv-naming'>
+          <Input
+            size='small'
+            value={naming}
+            maxLength={rules.max_name}
+            placeholder={kinds[beast.kind]?.name}
+            onChange={setNaming}
+          />
+          <Button
+            size='small'
+            theme='solid'
+            disabled={busy}
+            onClick={async () => {
+              const data = await act('rename', {
+                beast: beast.id,
+                name: naming,
+              });
+              if (data) setNaming(null);
+            }}
+          >
+            {t('确定')}
+          </Button>
+          <Button size='small' type='tertiary' onClick={() => setNaming(null)}>
+            {t('取消')}
+          </Button>
+        </div>
+      )}
+      <div className='cv-beast-stat'>
+        <span className='na-tabular-nums'>
+          {t('{{n}} 级', { n: beast.level })}
+          {capped && ` · ${t('已到上限')}`}
+        </span>
+        <Bar
+          value={capped ? 1 : beast.exp}
+          max={capped ? 1 : rules.exp_need[beast.level]}
+        />
+      </div>
+      <div className='cv-beast-stat'>
+        <span className='na-tabular-nums'>
+          <Heart size={12} aria-hidden /> {t('亲密 {{n}}', { n: beast.bond })}
+        </span>
+        <Bar value={beast.bond} max={rules.max_bond} kind='bond' />
+      </div>
+      {evo && (
+        <div className='cv-room-foot cv-evolve'>
+          <span className='cv-cost-line'>
+            <CostChips cost={evo.cost} have={res} />
+            <span
+              className={`sc-chip is-rare${(rare?.[evo.rare] || 0) < evo.rare_n ? ' is-short' : ''}`}
+            >
+              <Sparkles size={13} />
+              {sectText.rares[evo.rare]} × {evo.rare_n}
+            </span>
+          </span>
+          <Button
+            size='small'
+            theme='solid'
+            disabled={
+              busy ||
+              (rare?.[evo.rare] || 0) < evo.rare_n ||
+              !canAfford(evo.cost, res)
+            }
+            onClick={() => act('evolve', { beast: beast.id })}
+          >
+            {t('进化为{{stage}}', { stage: stages[beast.stage + 1] })}
+          </Button>
+        </div>
+      )}
+      <div className='cv-beast-actions'>
+        <Button
+          size='small'
+          theme={out ? 'light' : 'solid'}
+          icon={<Swords size={13} />}
+          disabled={busy}
+          onClick={() => act('summon', { beast: out ? 0 : beast.id })}
+        >
+          {out ? t('休息') : t('出战')}
+        </Button>
+        <Button
+          size='small'
+          icon={<PawPrint size={13} />}
+          disabled={busy || beast.played_today || beast.bond >= rules.max_bond}
+          onClick={() => act('play', { beast: beast.id })}
+        >
+          {beast.played_today ? t('今天玩过了') : t('嬉戏')}
+        </Button>
+        {rules.feeds.map((feed) => {
+          const short = feed.pill
+            ? (pills?.[feed.pill] || 0) < 1
+            : !canAfford(feed.cost, res);
+          return (
+            <Button
+              key={feed.key}
+              size='small'
+              disabled={busy || capped || fedOut || short}
+              onClick={() => act('feed', { beast: beast.id, item: feed.key })}
+            >
+              {feeds[feed.key]}
+              {feed.pill ? ` (${pills?.[feed.pill] || 0})` : ''}
+            </Button>
+          );
+        })}
+        <Button size='small' type='tertiary' disabled={busy} onClick={release}>
+          {t('放生')}
+        </Button>
+      </div>
+      <p className='cv-room-desc'>
+        {t(
+          '今天喂了 {{n}} / {{max}} 次；喂一次经验：灵草 {{herb}}、聚气丹 {{qi}}、培元丹 {{py}}',
+          {
+            n: beast.fed_today,
+            max: rules.feeds_per_day,
+            herb: rules.feeds[0].exp,
+            qi: rules.feeds[1].exp,
+            py: rules.feeds[2].exp,
+          },
+        )}
+      </p>
     </div>
   );
 };

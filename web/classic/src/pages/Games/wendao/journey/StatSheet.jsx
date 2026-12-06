@@ -67,7 +67,7 @@ const StatSheet = ({ sheet, rate, hp, mods, beastMods, relicBonuses }) => {
     <dl className='jn-sheet'>
       <div className='jn-sheet-row'>
         <dt>{t('斗法基础')}</dt>
-        <dd className='jn-sheet-parts' style={{ gridColumn: '1 / -1' }}>
+        <dd className='jn-sheet-parts jn-sheet-span'>
           <span>
             {t('生命 {{hp}} · 伤害 +{{damage}}% · 护心 {{ward}} 次', {
               hp,
@@ -154,7 +154,7 @@ const StatSheet = ({ sheet, rate, hp, mods, beastMods, relicBonuses }) => {
       {(beastChips.length > 0 || activeRelics.length > 0) && (
         <div className='jn-sheet-row'>
           <dt>{t('额外被动')}</dt>
-          <dd className='jn-sheet-parts' style={{ gridColumn: '1 / -1' }}>
+          <dd className='jn-sheet-parts jn-sheet-span'>
             <div className='jn-sheet-bonuses'>
               {beastChips.length > 0 && (
                 <span className='jn-sheet-bonus-tag'>

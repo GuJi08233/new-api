@@ -18,15 +18,17 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useMemo, useState } from 'react';
-import { Button, Input, Modal, Radio, RadioGroup } from '@douyinfe/semi-ui';
+import { Button, Input, Radio, RadioGroup } from '@douyinfe/semi-ui';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CardFace, cardName, useDungeonText } from '../../dungeon/parts';
 import { CostChips } from '../../sect/parts';
+import { useWendaoConfirm } from '../confirm';
 
 // 旧功法保留为修行收藏：参悟后的总数给斗法加成，不再编排牌组或在战斗中出牌。
 const Collection = ({ info, hero, res, busy, act }) => {
   const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
   const text = useDungeonText();
   const [picked, setPicked] = useState(-1);
   const [query, setQuery] = useState('');
@@ -54,7 +56,7 @@ const Collection = ({ info, hero, res, busy, act }) => {
           (scope === 'can' && c.upgrade)),
     );
   const discard = (salvage) => {
-    Modal.confirm({
+    confirm({
       title: salvage ? t('拆解这张功法？') : t('丢掉这张功法？'),
       content: [
         salvage
@@ -70,6 +72,7 @@ const Collection = ({ info, hero, res, busy, act }) => {
       ]
         .filter(Boolean)
         .join(' '),
+      okType: salvage ? undefined : 'danger',
       onOk: async () => {
         const data = await act(salvage ? 'salvage' : 'forget', {
           card: picked,
@@ -115,37 +118,41 @@ const Collection = ({ info, hero, res, busy, act }) => {
       </div>
       {card && (
         <div className='jn-card-actions'>
-          <strong>{cardName(card, text)}</strong>
-          {card.upgrade && (
-            <>
+          <strong className='jn-card-actions-name'>
+            {cardName(card, text)}
+          </strong>
+          <div className='jn-card-actions-btns'>
+            {card.upgrade && (
+              <>
+                <Button
+                  size='small'
+                  theme='solid'
+                  disabled={busy || (res?.stone || 0) < cost}
+                  onClick={() => act('upgrade', { card: picked })}
+                >
+                  {t('参悟')}
+                </Button>
+                <CostChips cost={{ stone: cost }} have={res} />
+              </>
+            )}
+            {salvageStone >= 0 && (
               <Button
                 size='small'
-                theme='solid'
-                disabled={busy || (res?.stone || 0) < cost}
-                onClick={() => act('upgrade', { card: picked })}
+                disabled={busy || hero.salvage_left < 1}
+                onClick={() => discard(true)}
               >
-                {t('参悟')}
+                {t('拆解 +{{n}} 灵石', { n: salvageStone })}
               </Button>
-              <CostChips cost={{ stone: cost }} have={res} />
-            </>
-          )}
-          {salvageStone >= 0 && (
+            )}
             <Button
               size='small'
-              disabled={busy || hero.salvage_left < 1}
-              onClick={() => discard(true)}
+              type='danger'
+              disabled={busy}
+              onClick={() => discard(false)}
             >
-              {t('拆解 +{{n}} 灵石', { n: salvageStone })}
+              {t('丢掉')}
             </Button>
-          )}
-          <Button
-            size='small'
-            type='danger'
-            disabled={busy}
-            onClick={() => discard(false)}
-          >
-            {t('丢掉')}
-          </Button>
+          </div>
           <span className='jn-muted'>
             {t('今天还能拆解 {{n}} / {{max}} 张', {
               n: hero.salvage_left,
@@ -154,22 +161,28 @@ const Collection = ({ info, hero, res, busy, act }) => {
           </span>
         </div>
       )}
-      <div className='dg-deck-grid'>
-        {shown.map(({ card: c, index }) => {
-          const copies = counts[`${c.id}${c.up ? '+' : ''}`];
-          return (
-            <div key={index} className='jn-card-cell'>
-              <CardFace
-                card={c}
-                small
-                selected={picked === index}
-                onClick={() => setPicked(picked === index ? -1 : index)}
-              />
-              {copies > 1 && <span className='jn-card-copies'>×{copies}</span>}
-            </div>
-          );
-        })}
-      </div>
+      {shown.length === 0 ? (
+        <p className='jn-muted'>{t('没有符合条件的功法')}</p>
+      ) : (
+        <div className='dg-deck-grid'>
+          {shown.map(({ card: c, index }) => {
+            const copies = counts[`${c.id}${c.up ? '+' : ''}`];
+            return (
+              <div key={index} className='jn-card-cell'>
+                <CardFace
+                  card={c}
+                  small
+                  selected={picked === index}
+                  onClick={() => setPicked(picked === index ? -1 : index)}
+                />
+                {copies > 1 && (
+                  <span className='jn-card-copies'>×{copies}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
