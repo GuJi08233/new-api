@@ -24,13 +24,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Empty, Spin } from '@douyinfe/semi-ui';
-import {
-  IllustrationConstruction,
-  IllustrationConstructionDark,
-} from '@douyinfe/semi-illustrations';
-import { ArrowLeft, Bot, BrainCircuit, Cpu, KeyRound, Zap } from 'lucide-react';
+import { Bot, BrainCircuit, Cpu, KeyRound, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
 import {
@@ -39,13 +33,16 @@ import {
   requestReceiptFor,
   settleRequestReceipt,
 } from '../common/api';
-import { SideBox } from '../common/SideBox';
-import { WagerStats, playWagerFeedback } from '../common/wager';
+import GameLayout from '../common/GameLayout';
+import { RuleList, SideBox, StageMessage } from '../common/SideBox';
+import {
+  WagerStats,
+  playWagerFeedback,
+  useWagerShortcut,
+} from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
-import { SoundToggle } from '../common/effects';
 import { playSound } from '../common/sound';
 import BetInput from '../common/BetInput';
-import '../games.css';
 import './slots.css';
 
 // 符号标识与服务端 pkg/slots 一致，沿用水果机的叫法；页面上画成站点里常见的 AI 与接口元素：
@@ -73,8 +70,6 @@ const BOUNCE_DEPTH = 0.1;
 const MAX_BLUR = 2;
 // 派彩达到下注的这么多倍时按大奖展示。
 const BIG_WIN_MULTIPLIER = 10;
-
-const ILLUSTRATION_SIZE = { width: 150, height: 150 };
 
 const mod = (value, period) => ((value % period) + period) % period;
 
@@ -176,7 +171,6 @@ function animateSpin(motion, strips, onSettled) {
 
 const Slots = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const stripRefs = useRef([]);
   // 进行中的一次旋转：动画状态与服务端结果。渲染循环直接读写它，不经过 React 状态。
   const motionRef = useRef(null);
@@ -299,6 +293,10 @@ const Slots = () => {
     [loadInfo, auto.after],
   );
 
+  const minBet = rule?.min_bet || 0.01;
+  const maxBet = Math.max(rule?.max_bet || minBet, minBet);
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
+
   const spin = useCallback(async () => {
     if (!rule || motionRef.current) return;
     const motion = {
@@ -310,7 +308,7 @@ const Slots = () => {
       })),
       frame: 0,
       response: null,
-      bet,
+      bet: stake,
     };
     motionRef.current = motion;
     playSound('start');
@@ -341,213 +339,172 @@ const Slots = () => {
       now,
     );
     motion.sounds = scheduleStopSounds(motion, now);
-  }, [rule, bet, t, settleSpin]);
+  }, [rule, stake, t, settleSpin]);
 
   const canSpin =
-    !spinning && bet >= 0.01 && bet <= balance && bet <= rule?.max_bet;
+    !!rule && !spinning && stake >= minBet && stake <= balance && stake <= maxBet;
   auto.bind(() => (canSpin ? spin() : auto.stop()));
 
-  // 空格键旋转；焦点在按钮上时交给按钮自己处理，免得触发两次。
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.code !== 'Space' || event.target !== document.body) return;
-      event.preventDefault();
-      if (!event.repeat && canSpin) spin();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canSpin, spin]);
+  useWagerShortcut(spin, canSpin && !auto.active);
 
-  if (loading || unavailable) {
+  if (loading || unavailable || !rule) {
     return (
-      <div className='games-page'>
-        <div className='games-container slots-page'>
-          {loading ? (
-            <Spin spinning size='large' />
-          ) : (
-            <Empty
-              image={<IllustrationConstruction style={ILLUSTRATION_SIZE} />}
-              darkModeImage={
-                <IllustrationConstructionDark style={ILLUSTRATION_SIZE} />
-              }
-              title={unavailable}
-            >
-              <Button onClick={() => navigate('/games')}>
-                {t('返回游戏中心')}
-              </Button>
-            </Empty>
-          )}
-        </div>
-      </div>
+      <GameLayout
+        title={t('老虎机')}
+        loading={loading}
+        unavailable={unavailable}
+        className='slots-page'
+      />
     );
   }
 
   const paytable = rule.paytable;
   const jackpot = paytable.find((pay) => pay.symbol === 'seven');
   const result = !spinning ? outcome?.result : null;
-  let message = t('选好下注后点击旋转，也可以按空格键');
-  let messageClass = '';
+  let message = {
+    kind: '',
+    text: t('选好下注后点击旋转，也可以按空格键'),
+  };
   if (spinning) {
-    message = t('转动中…');
+    message = { kind: '', text: t('转动中…') };
   } else if (outcome?.error) {
-    message = outcome.error;
-    messageClass = 'is-error';
+    message = { kind: 'error', text: outcome.error };
   } else if (result && result.win === 0) {
-    message = t('没有中奖，再试一次');
+    message = { kind: 'loss', text: t('没有中奖，再试一次') };
   } else if (result) {
-    message = t('赢得 {{win}} {{symbol}}', { win: result.win, symbol });
-    messageClass =
-      result.multiplier >= BIG_WIN_MULTIPLIER ? 'is-win is-big-win' : 'is-win';
+    message = {
+      kind: result.multiplier >= BIG_WIN_MULTIPLIER ? 'big-win' : 'win',
+      text: t('赢得 {{win}} {{symbol}}', { win: result.win, symbol }),
+    };
   }
-  const hint = bet > balance ? t('游戏币余额不足') : '';
+  const hint = stake > balance ? t('游戏币余额不足') : '';
   const hitReels = result?.matched || 0;
-  const bigWin = messageClass.includes('is-big-win');
+  const bigWin = message.kind === 'big-win';
+
+  const side = (
+    <>
+      <WagerStats info={rule} symbol={symbol} />
+      <SideBox label={t('赔付表')}>
+        <table className='game-table slots-paytable'>
+          <thead>
+            <tr>
+              <th>{t('符号')}</th>
+              <th>{t('三个相同')}</th>
+              <th>{t('前两个相同')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paytable.map((pay) => (
+              <tr key={pay.symbol}>
+                <td>
+                  <span
+                    className={`slots-tile slots-pay-symbol symbol-${pay.symbol}`}
+                  >
+                    {SYMBOL_GLYPHS[pay.symbol] || pay.symbol}
+                  </span>
+                </td>
+                <td>{pay.three ? `×${pay.three}` : '-'}</td>
+                <td>{pay.two ? `×${pay.two}` : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <RuleList
+          items={[
+            t(
+              '只看中线，从最左边的转轮起算；派彩 = 下注 × 倍数，已包含退回的下注',
+            ),
+            t('理论返还率 {{rate}}，玩家长期是输的', {
+              rate: percent(rule.payback),
+            }),
+            t('单次最多下注 {{max}} {{symbol}}，不限次数', {
+              max: maxBet,
+              symbol,
+            }),
+          ]}
+        />
+      </SideBox>
+    </>
+  );
 
   return (
-    <div className='games-page'>
-      <div className='games-glow' aria-hidden />
-      <div className='games-container slots-page'>
-        <div className='slots-topbar'>
-          <Button
-            theme='borderless'
-            icon={<ArrowLeft size={16} />}
-            onClick={() => navigate('/games')}
-          >
-            {t('游戏中心')}
-          </Button>
-          <h1 className='slots-title'>{t('老虎机')}</h1>
-          <SoundToggle />
+    <GameLayout
+      title={t('老虎机')}
+      balance={balance}
+      symbol={symbol}
+      side={side}
+      className='slots-page'
+    >
+      <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
+        {/* 头奖提示：三个 AI 连成一线的倍数。 */}
+        {jackpot && (
+          <div className='slots-jackpot' aria-hidden>
+            {[0, 1, 2].map((index) => (
+              <span key={index} className='slots-tile symbol-seven'>
+                {SYMBOL_GLYPHS.seven}
+              </span>
+            ))}
+            <span className='slots-jackpot-multiplier'>
+              {`×${jackpot.three}`}
+            </span>
+          </div>
+        )}
+
+        <div className='slots-window'>
+          {rule.reels.map((strip, index) => (
+            <div
+              key={index}
+              className={index < hitReels ? 'slots-reel is-hit' : 'slots-reel'}
+            >
+              <div
+                className='slots-strip'
+                ref={(element) => {
+                  stripRefs.current[index] = element;
+                }}
+              >
+                {[0, 1, 2].map((copy) =>
+                  strip.map((key, stop) => (
+                    <div
+                      key={`${copy}-${stop}`}
+                      className={`slots-symbol symbol-${key}`}
+                    >
+                      <span className='slots-tile'>
+                        {SYMBOL_GLYPHS[key] || '?'}
+                      </span>
+                    </div>
+                  )),
+                )}
+              </div>
+            </div>
+          ))}
+          <div className='slots-payline' aria-hidden />
         </div>
 
-        <div className='slots-layout'>
-          <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
-            {/* 头奖提示：三个 AI 连成一线的倍数。 */}
-            {jackpot && (
-              <div className='slots-jackpot' aria-hidden>
-                {[0, 1, 2].map((index) => (
-                  <span key={index} className='slots-tile symbol-seven'>
-                    {SYMBOL_GLYPHS.seven}
-                  </span>
-                ))}
-                <span className='slots-jackpot-multiplier'>
-                  {`×${jackpot.three}`}
-                </span>
-              </div>
-            )}
+        <StageMessage kind={message.kind}>{message.text}</StageMessage>
 
-            <div className='slots-window'>
-              {rule.reels.map((strip, index) => (
-                <div
-                  key={index}
-                  className={
-                    index < hitReels ? 'slots-reel is-hit' : 'slots-reel'
-                  }
-                >
-                  <div
-                    className='slots-strip'
-                    ref={(element) => {
-                      stripRefs.current[index] = element;
-                    }}
-                  >
-                    {[0, 1, 2].map((copy) =>
-                      strip.map((key, stop) => (
-                        <div
-                          key={`${copy}-${stop}`}
-                          className={`slots-symbol symbol-${key}`}
-                        >
-                          <span className='slots-tile'>
-                            {SYMBOL_GLYPHS[key] || '?'}
-                          </span>
-                        </div>
-                      )),
-                    )}
-                  </div>
-                </div>
-              ))}
-              <div className='slots-payline' aria-hidden />
-            </div>
-
-            <div
-              className={`games-stage-message ${messageClass}`}
-              aria-live='polite'
-            >
-              <span>{message}</span>
-            </div>
-
-            <div className='slots-controls'>
-              <BetInput
-                value={bet}
-                min={rule.min_bet || 0.01}
-                max={rule.max_bet}
-                symbol={symbol}
-                disabled={spinning}
-                onChange={setBet}
-              />
-              <button
-                type='button'
-                className='games-play-button'
-                disabled={!canSpin || auto.active}
-                onClick={spin}
-              >
-                {spinning ? t('转动中…') : t('旋转')}
-              </button>
-              <AutoPlayControls auto={auto} disabled={!canSpin} />
-              {hint && <div className='games-stage-hint'>{hint}</div>}
-            </div>
-          </div>
-
-          <div className='slots-side'>
-            <SideBox label={t('游戏币余额')} value={balance} unit={symbol} />
-            <WagerStats info={rule} symbol={symbol} />
-            <div className='slots-box'>
-              <div className='slots-box-label'>{t('赔付表')}</div>
-              <table className='slots-paytable'>
-                <thead>
-                  <tr>
-                    <th>{t('符号')}</th>
-                    <th>{t('三个相同')}</th>
-                    <th>{t('前两个相同')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paytable.map((pay) => (
-                    <tr key={pay.symbol}>
-                      <td>
-                        <span
-                          className={`slots-tile slots-pay-symbol symbol-${pay.symbol}`}
-                        >
-                          {SYMBOL_GLYPHS[pay.symbol] || pay.symbol}
-                        </span>
-                      </td>
-                      <td>{pay.three ? `×${pay.three}` : '-'}</td>
-                      <td>{pay.two ? `×${pay.two}` : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <ul className='slots-rules'>
-                <li>
-                  {t(
-                    '只看中线，从最左边的转轮起算；派彩 = 下注 × 倍数，已包含退回的下注',
-                  )}
-                </li>
-                <li>
-                  {t('理论返还率 {{rate}}，玩家长期是输的', {
-                    rate: percent(rule.payback),
-                  })}
-                </li>
-                <li>
-                  {t('单次最多下注 {{max}} {{symbol}}，不限次数', {
-                    max: rule.max_bet,
-                    symbol,
-                  })}
-                </li>
-              </ul>
-            </div>
-          </div>
+        <div className='game-controls'>
+          <BetInput
+            value={stake}
+            min={minBet}
+            max={maxBet}
+            balance={balance}
+            symbol={symbol}
+            disabled={spinning}
+            onChange={setBet}
+          />
+          <button
+            type='button'
+            className='games-play-button'
+            disabled={!canSpin || auto.active}
+            onClick={spin}
+          >
+            {spinning ? t('转动中…') : t('旋转')}
+          </button>
+          <AutoPlayControls auto={auto} disabled={!canSpin} />
+          {hint && <div className='games-stage-hint'>{hint}</div>}
         </div>
       </div>
-    </div>
+    </GameLayout>
   );
 };
 

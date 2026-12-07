@@ -21,13 +21,15 @@ import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toCoinCents } from './api';
+import { playSound } from './sound';
 
-// 下注数量：减、可以直接输入的数量、加，以及减半、翻倍、最大。下注最多两位小数，按分计算免得浮点误差；step 是每次加减的数量。
+// 下注数量：减、可以直接输入的数量、加，以及最小、减半、翻倍、最大。下注最多两位小数，按分计算免得浮点误差；step 是每次加减的数量。
 // 数量总在 [min, max] 之内，输入的零头不足一分的舍去。
 const BetInput = ({
   value,
   min = 0.01,
   max,
+  balance,
   step = 1,
   symbol,
   disabled,
@@ -39,15 +41,27 @@ const BetInput = ({
   const [draft, setDraft] = useState(null);
   const low = Math.max(toCoinCents(min), 1);
   const top = Math.max(toCoinCents(max), low);
+  const balanceCents =
+    balance !== undefined && Number.isFinite(Number(balance))
+      ? toCoinCents(balance)
+      : null;
+  const maxQuick =
+    balanceCents !== null && balanceCents >= low
+      ? Math.min(top, balanceCents)
+      : top;
   const cents = toCoinCents(value);
-  const set = (next) => onChange(Math.min(Math.max(next, low), top) / 100);
+  const set = (next, withSound = true) => {
+    const clamped = Math.min(Math.max(next, low), top);
+    if (withSound && clamped !== cents) playSound('bet');
+    onChange(clamped / 100);
+  };
   const commit = () => {
     if (
       draft !== null &&
       draft.trim() !== '' &&
       Number.isFinite(Number(draft))
     ) {
-      set(toCoinCents(draft));
+      set(toCoinCents(draft), false);
     }
     setDraft(null);
   };
@@ -93,6 +107,16 @@ const BetInput = ({
       <button
         type='button'
         className='game-bet-quick'
+        aria-label={t('最小下注')}
+        disabled={disabled || cents <= low}
+        onClick={() => set(low)}
+      >
+        {t('最小')}
+      </button>
+      <button
+        type='button'
+        className='game-bet-quick'
+        aria-label={t('下注减半')}
         disabled={disabled || cents <= low}
         onClick={() => set(Math.floor(cents / 2))}
       >
@@ -101,6 +125,7 @@ const BetInput = ({
       <button
         type='button'
         className='game-bet-quick'
+        aria-label={t('下注翻倍')}
         disabled={disabled || cents >= top}
         onClick={() => set(cents * 2)}
       >
@@ -109,8 +134,9 @@ const BetInput = ({
       <button
         type='button'
         className='game-bet-quick'
-        disabled={disabled || cents >= top}
-        onClick={() => set(top)}
+        aria-label={t('最大下注')}
+        disabled={disabled || cents >= maxQuick}
+        onClick={() => set(maxQuick)}
       >
         {t('最大')}
       </button>

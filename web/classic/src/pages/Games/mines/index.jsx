@@ -28,6 +28,7 @@ import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
@@ -87,7 +88,7 @@ const Mines = () => {
       }
       if (previous.status === 'playing' && round.status === 'finished') {
         if (round.exploded !== undefined) playSound('bomb');
-        else playWagerFeedback({ bet: round.bet, win: round.win });
+        else playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
       }
     }
     seenRef.current = {
@@ -108,9 +109,10 @@ const Mines = () => {
   const closed = info?.enabled === false;
   const symbol = info?.symbol || '';
   const balance = info?.balance || 0;
-  const maxBet = Math.max(info?.max_bet || 1, 1);
+  const minBet = info?.min_bet || 0.01;
+  const maxBet = Math.max(info?.max_bet || minBet, minBet);
   const maxMultiplier = info?.max_multiplier || 1000;
-  const stake = Math.min(bet, maxBet);
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
   const playing = round?.status === 'playing';
   const finished = round?.status === 'finished';
   const revealed = new Set(round?.revealed || []);
@@ -139,6 +141,12 @@ const Mines = () => {
   }
 
   const start = () => send('start', { bet: stake, mines: mineCount }, false);
+  useWagerShortcut(
+    () => (playing ? send('cashout') : start()),
+    !!info &&
+      !busy &&
+      (playing ? revealed.size > 0 : !closed && stake <= balance),
+  );
   // 随机挖一格：在还没翻开的格子里随便挑一个，和自己点一样请求服务端。
   const pickRandom = () => {
     const hidden = Array.from({ length: CELLS }, (_, index) => index).filter(
@@ -290,7 +298,9 @@ const Mines = () => {
           <div className='game-controls'>
             <BetInput
               value={stake}
+              min={minBet}
               max={maxBet}
+              balance={balance}
               symbol={symbol}
               disabled={busy}
               onChange={setBet}

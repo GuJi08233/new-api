@@ -25,7 +25,7 @@ For commercial licensing, please contact support@quantumnous.com
    ========================================================================== */
 
 .wheel-page {
-  max-width: 1000px;
+  --game-main-width: 560px;
 }
 
 .wheel-topbar {
@@ -55,7 +55,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 .wheel-frame {
   position: relative;
-  width: min(100%, 400px);
+  width: min(100%, 360px);
   padding-top: 12px;
 }
 

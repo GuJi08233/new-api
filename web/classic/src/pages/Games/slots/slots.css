@@ -25,7 +25,7 @@ For commercial licensing, please contact support@quantumnous.com
    ========================================================================== */
 
 .slots-page {
-  max-width: 1000px;
+  --game-main-width: 580px;
 }
 
 .slots-topbar {

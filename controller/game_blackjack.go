@@ -236,9 +236,17 @@ func settleBlackjack(c *gin.Context, session *model.GameSession, game *blackjack
 	detail := blackjackDetail{Player: make([]int, 0, len(results)), Outcomes: make([]string, 0, len(results))}
 	for i, result := range results {
 		total, _ := blackjack.Total(game.Hands[i].Cards)
-		win += model.GameCoins(result.Payout)
+		payout := model.GameCoins(result.Payout)
+		var err error
+		if win, err = safeWagerAdd(win, payout); err != nil {
+			respondGameError(c, gameBlackjack, err)
+			return
+		}
 		if result.Outcome == blackjack.OutcomePush {
-			refund += model.GameCoins(result.Payout)
+			if refund, err = safeWagerAdd(refund, payout); err != nil {
+				respondGameError(c, gameBlackjack, err)
+				return
+			}
 		}
 		detail.Player = append(detail.Player, total)
 		detail.Outcomes = append(detail.Outcomes, result.Outcome)

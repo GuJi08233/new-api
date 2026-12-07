@@ -29,6 +29,7 @@ import { formatCoins, gameGet } from '../common/api';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
@@ -336,7 +337,7 @@ const Crash = () => {
       round.status === 'finished'
     ) {
       if (round.cashout_multiplier > 0) {
-        playWagerFeedback({ bet: round.bet, win: round.win });
+        playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
       } else {
         playSound('bomb');
       }
@@ -396,11 +397,12 @@ const Crash = () => {
   const closed = info?.enabled === false;
   const symbol = info?.symbol || '';
   const balance = info?.balance || 0;
-  const maxBet = Math.max(info?.max_bet || 1, 1);
+  const minBet = info?.min_bet || 0.01;
+  const maxBet = Math.max(info?.max_bet || minBet, minBet);
   const growth = info?.growth || 0.00006;
   const minAuto = (info?.min_auto_cashout || 101) / 100;
   const maxAuto = (info?.max_multiplier || 100000) / 100;
-  const stake = Math.min(bet, maxBet);
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
   const finished = round?.status === 'finished';
   const recent = info?.recent || [];
 
@@ -428,26 +430,11 @@ const Crash = () => {
     send('start', { bet: stake, auto_cashout: autoCashout }, false);
   };
 
-  // 空格键：飞行中兑现，没在飞时起飞。焦点在输入框或按钮上时交给它们自己处理。
-  const keyRef = useRef(null);
-  keyRef.current = (event) => {
-    if (
-      event.code !== 'Space' ||
-      event.repeat ||
-      event.target !== document.body
-    ) {
-      return;
-    }
-    event.preventDefault();
-    if (busy) return;
-    if (flying) send('cashout');
-    else if (!closed && stake <= balance) start();
-  };
-  useEffect(() => {
-    const onKeyDown = (event) => keyRef.current(event);
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  // 空格键：飞行中兑现，没在飞时起飞；输入框或弹窗打开时不触发。
+  useWagerShortcut(
+    () => (flying ? send('cashout') : start()),
+    !!info && !busy && (flying || (!closed && stake <= balance)),
+  );
 
   const side = info && (
     <>
@@ -526,7 +513,9 @@ const Crash = () => {
           <div className='game-controls'>
             <BetInput
               value={stake}
+              min={minBet}
               max={maxBet}
+              balance={balance}
               symbol={symbol}
               disabled={busy}
               onChange={setBet}

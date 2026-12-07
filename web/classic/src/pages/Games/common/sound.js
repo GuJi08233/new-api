@@ -119,6 +119,20 @@ const TONES = {
     { freq: 2093, at: 0.05, dur: 0.05, type: 'sine', gain: 0.12 },
     { freq: 2637, at: 0.1, dur: 0.12, type: 'sine', gain: 0.1 },
   ],
+  bet: [{ freq: 1320, slide: 1560, dur: 0.028, type: 'triangle', gain: 0.12 }],
+  cashout: [
+    { freq: 784, dur: 0.06, type: 'triangle', gain: 0.24 },
+    { freq: 1047, at: 0.055, dur: 0.07, type: 'triangle', gain: 0.26 },
+    { freq: 1319, at: 0.11, dur: 0.18, type: 'sine', gain: 0.26 },
+  ],
+  jackpot: [
+    { freq: 523, dur: 0.08, type: 'triangle', gain: 0.28 },
+    { freq: 659, at: 0.07, dur: 0.08, type: 'triangle', gain: 0.28 },
+    { freq: 784, at: 0.14, dur: 0.08, type: 'triangle', gain: 0.28 },
+    { freq: 1047, at: 0.21, dur: 0.12, type: 'triangle', gain: 0.3 },
+    { freq: 1568, at: 0.31, dur: 0.28, type: 'sine', gain: 0.24 },
+    { freq: 2093, at: 0.36, dur: 0.32, type: 'sine', gain: 0.16 },
+  ],
 };
 
 // 同一种音效这么短的间隔内只响一次：一帧里碰了好几块砖、一次落了好几颗球，不会叠成一声刺耳的爆音。
@@ -192,9 +206,10 @@ function audio() {
 function playTone(ctx, tone, start) {
   const begin = start + (tone.at || 0);
   const end = begin + tone.dur;
+  const attack = Math.min(0.008, tone.dur * 0.3);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, begin);
-  gain.gain.exponentialRampToValueAtTime(tone.gain, begin + 0.008);
+  gain.gain.exponentialRampToValueAtTime(tone.gain, begin + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
   let source;
   if (tone.noise) {

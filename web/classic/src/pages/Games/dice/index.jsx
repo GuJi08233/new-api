@@ -36,6 +36,7 @@ import {
   BIG_WIN_MULTIPLIER,
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
@@ -106,7 +107,13 @@ const Dice = () => {
   // 页面开着时是 { timer }，timer 是正在等待的定时器；卸载时清掉定时器并置空，进行中的掷骰不再更新页面。
   const pageRef = useRef(null);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
   const auto = useAutoPlay();
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     const page = { timer: 0 };
@@ -133,9 +140,10 @@ const Dice = () => {
     multipliers.find((item) => item.multiplier === multiplier) ||
     multipliers[0];
   const threshold = choice?.threshold || 0;
-  const maxBet = Math.max(info.max_bet || 1, 1);
-  // 管理员调低上限后，之前选的下注按新的上限算。
-  const stake = Math.min(bet, maxBet);
+  const minBet = info.min_bet || 0.01;
+  const maxBet = Math.max(info.max_bet || minBet, minBet);
+  // 管理员调低上限后，之前选的下注按新的上下限算。
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
   const busy = phase !== 'idle';
   const canRoll = !!choice && !busy && stake <= info.balance;
 
@@ -197,6 +205,7 @@ const Dice = () => {
     });
   };
   auto.bind(roll);
+  shortcutRef.current = { action: roll, enabled: canRoll && !auto.active };
 
   const settled = phase === 'idle' && outcome;
   let tone = '';
@@ -402,8 +411,9 @@ const Dice = () => {
         <div className='game-controls'>
           <BetInput
             value={stake}
-            min={info.min_bet}
+            min={minBet}
             max={maxBet}
+            balance={info.balance}
             symbol={symbol}
             disabled={busy}
             onChange={setBet}

@@ -1,6 +1,7 @@
 package hilo
 
 import (
+	"math"
 	"math/big"
 	"slices"
 	"testing"
@@ -134,4 +135,17 @@ func TestSkipLimit(t *testing.T) {
 	assert.ErrorIs(t, err, ErrIllegalGuess)
 	assert.Equal(t, MaxSkips, round.Skips)
 	assert.Zero(t, round.Wins)
+}
+
+func TestPayoutOverflowSafety(t *testing.T) {
+	largeBet := math.MaxInt / 10
+	payout := Payout(largeBet, big.NewRat(MaxMultiplier+50, 1))
+	assert.Greater(t, payout, 0, "大额下注派彩不能溢出变负")
+	assert.Equal(t, math.MaxInt, payout)
+	assert.Zero(t, Payout(0, big.NewRat(2, 1)))
+	assert.Zero(t, Payout(-10, big.NewRat(2, 1)))
+	assert.Zero(t, Payout(100, nil))
+	assert.False(t, AtCap(big.NewRat(MaxMultiplier-1, 1)))
+	assert.True(t, AtCap(big.NewRat(MaxMultiplier, 1)))
+	assert.True(t, AtCap(big.NewRat(MaxMultiplier+1, 1)))
 }

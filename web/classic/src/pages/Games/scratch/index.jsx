@@ -32,6 +32,7 @@ import { useGameInfo } from '../common/useGameInfo';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
@@ -57,6 +58,12 @@ const Scratch = () => {
   const settledRef = useRef(0);
   const aliveRef = useRef(true);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     aliveRef.current = true;
@@ -144,6 +151,14 @@ const Scratch = () => {
       result: data,
     });
     setRevealed(NO_CELLS);
+  };
+  const revealAll = () => {
+    playSound('scratch');
+    setRevealed(ALL_CELLS);
+  };
+  shortcutRef.current = {
+    action: scratching ? revealAll : buy,
+    enabled: scratching || canBuy,
   };
 
   const result = finished ? ticket.result : null;
@@ -292,7 +307,7 @@ const Scratch = () => {
             <button
               type='button'
               className='games-play-button'
-              onClick={() => setRevealed(ALL_CELLS)}
+              onClick={revealAll}
             >
               {t('全部刮开')}
             </button>

@@ -36,6 +36,7 @@ import {
   BIG_WIN_MULTIPLIER,
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
@@ -99,7 +100,13 @@ const Baccarat = () => {
   const roadIdRef = useRef(0);
   const pageRef = useRef(null);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
   const auto = useAutoPlay();
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     const page = { timer: 0 };
@@ -227,6 +234,7 @@ const Baccarat = () => {
     auto.after(true, { bigWin: data.win >= BIG_WIN_MULTIPLIER * data.bet });
   };
   auto.bind(deal);
+  shortcutRef.current = { action: deal, enabled: canDeal && !auto.active };
 
   const round = shown?.data.round;
   const order = round ? dealOrder(round) : [];

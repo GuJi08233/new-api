@@ -111,6 +111,10 @@ func StartMines(c *gin.Context) {
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
 		return
 	}
+	if _, err := safeWagerMul(req.Bet, mines.MaxMultiplier); err != nil {
+		respondGameError(c, gameMines, err)
+		return
+	}
 	if req.Mines < mines.MinMines || req.Mines > mines.MaxMines {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -197,6 +201,11 @@ func CashoutMines(c *gin.Context) {
 
 // settleMines 结束这一局挖宝、派彩 win，回应结束的一局与结算后的余额、今天的输赢与局数。
 func settleMines(c *gin.Context, session *model.GameSession, round *mines.Round, win model.GameCoins) {
+	if win < 0 {
+		win = 0
+	} else if win >= common.MaxQuota {
+		win = common.MaxQuota - 1
+	}
 	state, err := common.Marshal(round)
 	if err != nil {
 		common.ApiError(c, err)

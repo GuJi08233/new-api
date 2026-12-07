@@ -144,8 +144,14 @@ func settleCrash(c *gin.Context, session *model.GameSession, state *crashState, 
 	if err != nil {
 		return nil, err
 	}
+	win := model.GameCoins(crash.Payout(int(session.Bet), multiplier))
+	if win < 0 {
+		win = 0
+	} else if win >= common.MaxQuota {
+		win = common.MaxQuota - 1
+	}
 	result, err := model.SettleGameRound(session, model.GameRoundSettlement{
-		Win:    model.GameCoins(crash.Payout(int(session.Bet), multiplier)),
+		Win:    win,
 		State:  string(data),
 		Detail: string(detail),
 		Day:    gameCenterDay(),
@@ -235,6 +241,10 @@ func StartCrash(c *gin.Context) {
 		return
 	}
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
+		return
+	}
+	if _, err := safeWagerMulDiv100(req.Bet, crash.MaxPoint); err != nil {
+		respondGameError(c, gameCrash, err)
 		return
 	}
 	if req.AutoCashout != 0 && (req.AutoCashout < crash.MinAutoCashout || req.AutoCashout > crash.MaxPoint) {

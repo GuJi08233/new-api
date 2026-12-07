@@ -36,6 +36,7 @@ import { useGameInfo } from '../common/useGameInfo';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
@@ -77,6 +78,12 @@ const Horserace = () => {
   const [error, setError] = useState('');
   const pageRef = useRef(null);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     const page = { frame: 0, alive: true };
@@ -179,6 +186,7 @@ const Horserace = () => {
     };
     page.frame = requestAnimationFrame(tick);
   };
+  shortcutRef.current = { action: run, enabled: canRace };
 
   const order = race?.data.order || [];
   const finishedRank = (horse) =>
@@ -377,8 +385,9 @@ const Horserace = () => {
         <div className='game-controls'>
           <BetInput
             value={chip}
-            min={info.min_bet}
+            min={info.min_bet || 0.01}
             max={Math.max(info.max_bet || 1, 1)}
+            balance={info.balance}
             symbol={symbol}
             disabled={busy}
             onChange={setChip}

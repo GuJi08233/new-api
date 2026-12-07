@@ -18,13 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Empty, Spin } from '@douyinfe/semi-ui';
-import {
-  IllustrationConstruction,
-  IllustrationConstructionDark,
-} from '@douyinfe/semi-illustrations';
-import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
 import {
@@ -34,10 +27,16 @@ import {
   settleRequestReceipt,
   signed,
 } from '../common/api';
+import GameLayout from '../common/GameLayout';
+import { RuleList, SideBox, StageMessage } from '../common/SideBox';
+import { useWagerShortcut } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
-import { SoundToggle, celebrate } from '../common/effects';
+import {
+  NICE_WIN_MULTIPLIER,
+  announceWin,
+  celebrate,
+} from '../common/effects';
 import { playSound } from '../common/sound';
-import '../games.css';
 import './plinko.css';
 
 // 钉板的坐标：相邻两颗钉子横向相距 PEG_GAP，相邻两排纵向相距 ROW_GAP。第 r 排(从 0 起)有 r + 3 颗钉子，
@@ -75,8 +74,6 @@ const SLOT_COLORS = [
   { fill: '#c026d3', text: '#ffffff' },
 ];
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-const ILLUSTRATION_SIZE = { width: 150, height: 150 };
 
 const pegX = (width, position) => width / 2 + position * PEG_GAP;
 const pegY = (row) => PEG_TOP + row * ROW_GAP;
@@ -219,7 +216,6 @@ function animateBalls(stage, onLand) {
 
 const Plinko = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const boardRef = useRef(null);
   const effectLayerRef = useRef(null);
   const ballLayerRef = useRef(null);
@@ -345,7 +341,11 @@ const Plinko = () => {
       if (result.win >= BIG_WIN_MULTIPLIER * tier.cost) {
         playSound('bigWin');
         celebrate(1.5);
+        announceWin({ win: result.win, bet: tier.cost, big: true });
         autoBigWin();
+      } else if (result.win >= NICE_WIN_MULTIPLIER * tier.cost) {
+        playSound('coin');
+        announceWin({ win: result.win, bet: tier.cost, big: false });
       } else if (result.win > tier.cost) {
         playSound('coin');
       } else {
@@ -448,38 +448,16 @@ const Plinko = () => {
   }, [canDrop, tier, rule, t, loadInfo, landBall, auto.after]);
   auto.bind(() => (canDrop ? drop() : auto.stop()));
 
-  // 空格键投球；焦点在按钮上时交给按钮自己处理，免得触发两次。
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.code !== 'Space' || event.target !== document.body) return;
-      event.preventDefault();
-      if (!event.repeat) drop();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drop]);
+  useWagerShortcut(drop, canDrop && !auto.active);
 
-  if (loading || unavailable) {
+  if (loading || unavailable || !rule || !tier) {
     return (
-      <div className='games-page'>
-        <div className='games-container plinko-page'>
-          {loading ? (
-            <Spin spinning size='large' />
-          ) : (
-            <Empty
-              image={<IllustrationConstruction style={ILLUSTRATION_SIZE} />}
-              darkModeImage={
-                <IllustrationConstructionDark style={ILLUSTRATION_SIZE} />
-              }
-              title={unavailable}
-            >
-              <Button onClick={() => navigate('/games')}>
-                {t('返回游戏中心')}
-              </Button>
-            </Empty>
-          )}
-        </div>
-      </div>
+      <GameLayout
+        title={t('Plinko')}
+        loading={loading}
+        unavailable={unavailable}
+        className='plinko-page'
+      />
     );
   }
 
@@ -532,236 +510,213 @@ const Plinko = () => {
   }
 
   const earned = signed(rule.net_today);
+  const messageKind =
+    messageClass === 'is-error'
+      ? 'error'
+      : messageClass.includes('is-big-win')
+        ? 'big-win'
+        : messageClass === 'is-win'
+          ? 'win'
+          : messageClass === 'is-loss'
+            ? 'loss'
+            : '';
+
+  const side = (
+    <>
+      <SideBox
+        label={t('今日输赢')}
+        value={earned}
+        unit={symbol}
+        note={t('三档合计 · 单局最高派彩 {{best}}', {
+          best: formatCoins(rule.best_win),
+        })}
+      >
+        {history.length > 0 && (
+          <div className='plinko-history'>
+            {history.map((item) => (
+              <span
+                key={item.id}
+                className='plinko-history-item'
+                style={{
+                  background: slotColor(item.slot, rows).fill,
+                  color: slotColor(item.slot, rows).text,
+                }}
+              >
+                {item.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </SideBox>
+      <SideBox label={t('{{stake}} 币档概率公示', { stake: tier.stake })}>
+        <table className='game-table plinko-odds'>
+          <thead>
+            <tr>
+              <th>{t('倍数')}</th>
+              <th>{t('派彩')}</th>
+              <th>{t('概率')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {odds.map((item) => (
+              <tr key={item.payout}>
+                <td>
+                  <span
+                    className='plinko-odds-swatch'
+                    style={{
+                      background: slotColor(item.slot, rows).fill,
+                    }}
+                  />
+                  {payoutLabel(tier, item.payout)}
+                </td>
+                <td>
+                  {formatCoins(item.payout)} {symbol}
+                </td>
+                <td>{formatPercent(item.weight, totalWeight)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <RuleList
+          items={[
+            t(
+              '钉板共 {{rows}} 排，小球每碰到一排钉子往左往右的机会各一半，落进各格的概率以上表为准',
+              { rows },
+            ),
+            t('派彩 = 投入 × 格子上的倍数，含投入本身，可以有小数'),
+            t('理论返还率 {{rate}}%', {
+              rate: Number((tier.payback * 100).toFixed(2)),
+            }),
+            t('不限次数，余额够就能一直投'),
+          ]}
+        />
+      </SideBox>
+    </>
+  );
 
   return (
-    <div className='games-page'>
-      <div className='games-glow' aria-hidden />
-      <div className='games-container plinko-page'>
-        <div className='plinko-topbar'>
-          <Button
-            theme='borderless'
-            icon={<ArrowLeft size={16} />}
-            onClick={() => navigate('/games')}
-          >
-            {t('游戏中心')}
-          </Button>
-          <h1 className='plinko-title'>{t('Plinko')}</h1>
-          <SoundToggle />
+    <GameLayout
+      title={t('Plinko')}
+      balance={shownBalance}
+      symbol={symbol}
+      side={side}
+      className='plinko-page'
+    >
+      <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
+        <div className='plinko-tiers' role='group'>
+          {rule.tiers.map((item) => (
+            <button
+              key={item.stake}
+              type='button'
+              className={
+                item.stake === stake ? 'plinko-tier is-active' : 'plinko-tier'
+              }
+              disabled={busy || !item.open}
+              aria-pressed={item.stake === stake}
+              onClick={() => setStake(item.stake)}
+            >
+              <span className='plinko-tier-stake'>
+                {item.stake} {symbol}
+              </span>
+              <span className='plinko-tier-note'>
+                {item.open ? t('按倍数派彩') : t('未开放')}
+              </span>
+            </button>
+          ))}
         </div>
 
-        <div className='plinko-layout'>
-          <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
-            <div className='plinko-tiers' role='group'>
-              {rule.tiers.map((item) => (
-                <button
-                  key={item.stake}
-                  type='button'
-                  className={
-                    item.stake === stake
-                      ? 'plinko-tier is-active'
-                      : 'plinko-tier'
-                  }
-                  disabled={busy || !item.open}
-                  aria-pressed={item.stake === stake}
-                  onClick={() => setStake(item.stake)}
-                >
-                  <span className='plinko-tier-stake'>
-                    {item.stake} {symbol}
-                  </span>
-                  <span className='plinko-tier-note'>
-                    {item.open ? t('按倍数派彩') : t('未开放')}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <svg
-              ref={boardRef}
-              className='plinko-board'
-              viewBox={`0 0 ${width} ${height}`}
-              data-width={width}
-              aria-hidden
-            >
-              {/* 钉子连成一张逐层的网络：投球口连到第一排，每颗钉子连到下一排左右两颗。 */}
-              <g className='plinko-links'>
-                <line
-                  x1={pegX(width, 0)}
-                  y1={BALL_START_Y}
-                  x2={pegX(width, 0)}
-                  y2={pegY(0)}
-                />
-                {Array.from({ length: rows - 1 }, (_, row) =>
-                  Array.from({ length: row + 3 }, (__, peg) => {
-                    const x = pegX(width, peg - (row + 2) / 2);
-                    return (
-                      <path
-                        key={`${row}-${peg}`}
-                        d={`M${x - PEG_GAP / 2} ${pegY(row + 1)}L${x} ${pegY(row)}L${x + PEG_GAP / 2} ${pegY(row + 1)}`}
-                      />
-                    );
-                  }),
-                )}
-              </g>
-              <circle
-                className='plinko-inlet'
-                cx={pegX(width, 0)}
-                cy={BALL_START_Y}
-                r={BALL_RADIUS + 2}
-              />
-              {Array.from({ length: rows }, (_, row) =>
-                Array.from({ length: row + 3 }, (__, peg) => (
-                  <circle
-                    key={`${row}-${peg}`}
-                    data-peg={`${row}-${peg}`}
-                    className='plinko-peg'
-                    cx={pegX(width, peg - (row + 2) / 2)}
-                    cy={pegY(row)}
-                    r={PEG_RADIUS}
-                  />
-                )),
-              )}
-              {tier.payouts.map((payout, slot) => {
-                const x = pegX(width, slot - rows / 2);
+        <svg
+          ref={boardRef}
+          className='plinko-board'
+          viewBox={`0 0 ${width} ${height}`}
+          data-width={width}
+          aria-hidden
+        >
+          {/* 钉子连成一张逐层的网络：投球口连到第一排，每颗钉子连到下一排左右两颗。 */}
+          <g className='plinko-links'>
+            <line
+              x1={pegX(width, 0)}
+              y1={BALL_START_Y}
+              x2={pegX(width, 0)}
+              y2={pegY(0)}
+            />
+            {Array.from({ length: rows - 1 }, (_, row) =>
+              Array.from({ length: row + 3 }, (__, peg) => {
+                const x = pegX(width, peg - (row + 2) / 2);
                 return (
-                  <g key={slot} data-slot={slot} className='plinko-slot'>
-                    <rect
-                      x={x - (PEG_GAP - SLOT_GAP) / 2}
-                      y={slotTop(rows)}
-                      width={PEG_GAP - SLOT_GAP}
-                      height={SLOT_HEIGHT}
-                      rx='5'
-                      fill={slotColor(slot, rows).fill}
-                    />
-                    <text
-                      x={x}
-                      y={slotTop(rows) + SLOT_HEIGHT / 2 + 4}
-                      textAnchor='middle'
-                      className='plinko-slot-label'
-                      fill={slotColor(slot, rows).text}
-                    >
-                      {payoutLabel(tier, payout)}
-                    </text>
-                  </g>
+                  <path
+                    key={`${row}-${peg}`}
+                    d={`M${x - PEG_GAP / 2} ${pegY(row + 1)}L${x} ${pegY(row)}L${x + PEG_GAP / 2} ${pegY(row + 1)}`}
+                  />
                 );
-              })}
-              <g ref={effectLayerRef} />
-              <g ref={ballLayerRef} />
-            </svg>
+              }),
+            )}
+          </g>
+          <circle
+            className='plinko-inlet'
+            cx={pegX(width, 0)}
+            cy={BALL_START_Y}
+            r={BALL_RADIUS + 2}
+          />
+          {Array.from({ length: rows }, (_, row) =>
+            Array.from({ length: row + 3 }, (__, peg) => (
+              <circle
+                key={`${row}-${peg}`}
+                data-peg={`${row}-${peg}`}
+                className='plinko-peg'
+                cx={pegX(width, peg - (row + 2) / 2)}
+                cy={pegY(row)}
+                r={PEG_RADIUS}
+              />
+            )),
+          )}
+          {tier.payouts.map((payout, slot) => {
+            const x = pegX(width, slot - rows / 2);
+            return (
+              <g key={slot} data-slot={slot} className='plinko-slot'>
+                <rect
+                  x={x - (PEG_GAP - SLOT_GAP) / 2}
+                  y={slotTop(rows)}
+                  width={PEG_GAP - SLOT_GAP}
+                  height={SLOT_HEIGHT}
+                  rx='5'
+                  fill={slotColor(slot, rows).fill}
+                />
+                <text
+                  x={x}
+                  y={slotTop(rows) + SLOT_HEIGHT / 2 + 4}
+                  textAnchor='middle'
+                  className='plinko-slot-label'
+                  fill={slotColor(slot, rows).text}
+                >
+                  {payoutLabel(tier, payout)}
+                </text>
+              </g>
+            );
+          })}
+          <g ref={effectLayerRef} />
+          <g ref={ballLayerRef} />
+        </svg>
 
-            <div
-              className={`games-stage-message ${messageClass}`}
-              aria-live='polite'
-            >
-              {message}
-            </div>
+        <StageMessage kind={messageKind}>{message}</StageMessage>
 
-            <div className='plinko-controls'>
-              <button
-                type='button'
-                className='games-play-button'
-                disabled={!canDrop}
-                onClick={drop}
-              >
-                {t('投 {{stake}} {{symbol}}', { stake: tier.stake, symbol })}
-              </button>
-              <AutoPlayControls auto={auto} disabled={!canDrop} />
-              <div className='games-stage-counter'>
-                {t('今日已投 {{plays}} 颗', { plays: rule.plays_today || 0 })}
-              </div>
-              {hint && <div className='games-stage-hint'>{hint}</div>}
-            </div>
+        <div className='game-controls plinko-controls'>
+          <button
+            type='button'
+            className='games-play-button'
+            disabled={!canDrop}
+            onClick={drop}
+          >
+            {t('投 {{stake}} {{symbol}}', { stake: tier.stake, symbol })}
+          </button>
+          <AutoPlayControls auto={auto} disabled={!canDrop} />
+          <div className='games-stage-counter'>
+            {t('今日已投 {{plays}} 颗', { plays: rule.plays_today || 0 })}
           </div>
-
-          <div className='plinko-side'>
-            <div className='plinko-box'>
-              <div className='plinko-box-label'>{t('游戏币余额')}</div>
-              <div className='plinko-box-value'>
-                {formatCoins(shownBalance)}
-                <span>{symbol}</span>
-              </div>
-            </div>
-            <div className='plinko-box'>
-              <div className='plinko-box-label'>{t('今日输赢')}</div>
-              <div className='plinko-box-value'>
-                {earned}
-                <span>{symbol}</span>
-              </div>
-              <div className='plinko-box-note'>
-                {t('三档合计 · 单局最高派彩 {{best}}', {
-                  best: formatCoins(rule.best_win),
-                })}
-              </div>
-              {history.length > 0 && (
-                <div className='plinko-history'>
-                  {history.map((item) => (
-                    <span
-                      key={item.id}
-                      className='plinko-history-item'
-                      style={{
-                        background: slotColor(item.slot, rows).fill,
-                        color: slotColor(item.slot, rows).text,
-                      }}
-                    >
-                      {item.label}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className='plinko-box'>
-              <div className='plinko-box-label'>
-                {t('{{stake}} 币档概率公示', { stake: tier.stake })}
-              </div>
-              <table className='plinko-odds'>
-                <thead>
-                  <tr>
-                    <th>{t('倍数')}</th>
-                    <th>{t('派彩')}</th>
-                    <th>{t('概率')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {odds.map((item) => (
-                    <tr key={item.payout}>
-                      <td>
-                        <span
-                          className='plinko-odds-swatch'
-                          style={{
-                            background: slotColor(item.slot, rows).fill,
-                          }}
-                        />
-                        {payoutLabel(tier, item.payout)}
-                      </td>
-                      <td>
-                        {formatCoins(item.payout)} {symbol}
-                      </td>
-                      <td>{formatPercent(item.weight, totalWeight)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <ul className='plinko-rules'>
-                <li>
-                  {t(
-                    '钉板共 {{rows}} 排，小球每碰到一排钉子往左往右的机会各一半，落进各格的概率以上表为准',
-                    { rows },
-                  )}
-                </li>
-                <li>
-                  {t('派彩 = 投入 × 格子上的倍数，含投入本身，可以有小数')}
-                </li>
-                <li>
-                  {t('理论返还率 {{rate}}%', {
-                    rate: Number((tier.payback * 100).toFixed(2)),
-                  })}
-                </li>
-                <li>{t('不限次数，余额够就能一直投')}</li>
-              </ul>
-            </div>
-          </div>
+          {hint && <div className='games-stage-hint'>{hint}</div>}
         </div>
       </div>
-    </div>
+    </GameLayout>
   );
 };
 

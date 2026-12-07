@@ -28,6 +28,7 @@ import { percent } from '../common/api';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
@@ -140,7 +141,7 @@ const Hilo = () => {
       round.status === 'finished' &&
       round.win > 0
     ) {
-      playWagerFeedback({ bet: round.bet, win: round.win });
+      playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
     }
     seenRef.current = {
       session: round.session_id,
@@ -160,9 +161,10 @@ const Hilo = () => {
   const closed = info?.enabled === false;
   const symbol = info?.symbol || '';
   const balance = info?.balance || 0;
-  const maxBet = Math.max(info?.max_bet || 1, 1);
+  const minBet = info?.min_bet || 0.01;
+  const maxBet = Math.max(info?.max_bet || minBet, minBet);
   const maxMultiplier = info?.max_multiplier || 1000;
-  const stake = Math.min(bet, maxBet);
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
   const playing = round?.status === 'playing';
   const finished = round?.status === 'finished';
   const history = round?.history || [];
@@ -186,6 +188,13 @@ const Hilo = () => {
   } else if (finished) {
     message = hiloResultMessage(round, lost, maxMultiplier, t, symbol);
   }
+
+  useWagerShortcut(
+    () => (playing ? send('cashout') : send('start', { bet: stake }, false)),
+    !!info &&
+      !busy &&
+      (playing ? round.wins > 0 : !closed && stake <= balance),
+  );
 
   // 键盘操作，焦点在输入框里时不响应。
   const keyRef = useRef(null);
@@ -375,7 +384,9 @@ const Hilo = () => {
           <div className='game-controls'>
             <BetInput
               value={stake}
+              min={minBet}
               max={maxBet}
+              balance={balance}
               symbol={symbol}
               disabled={busy}
               onChange={setBet}

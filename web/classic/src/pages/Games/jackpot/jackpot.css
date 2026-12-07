@@ -19,9 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 /* 奖池画成数据看板的环形图：每位玩家占一段，段的长度就是中奖概率；开奖后指针停在抽中的奖券上。 */
 
+.jackpot-page {
+  --game-main-width: 560px;
+}
+
 .jackpot-ring {
   position: relative;
-  width: min(100%, 320px);
+  width: min(100%, 300px);
   aspect-ratio: 1;
 }
 

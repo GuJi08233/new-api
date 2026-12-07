@@ -18,10 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { InputNumber } from '@douyinfe/semi-ui';
 import { Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { timestamp2string } from '../../../helpers';
+import BetInput from '../common/BetInput';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
@@ -34,7 +34,8 @@ import {
 } from '../common/api';
 import { useGameInfo } from '../common/useGameInfo';
 import { useVisiblePolling } from '../common/useVisiblePolling';
-import { celebrate } from '../common/effects';
+import { useWagerShortcut } from '../common/wager';
+import { announceWin, celebrate } from '../common/effects';
 import { playSound } from '../common/sound';
 import './jackpot.css';
 
@@ -102,6 +103,7 @@ const Jackpot = () => {
   const [amount, setAmount] = useState(1);
   const [entering, setEntering] = useState(false);
   const enteringRef = useRef(false);
+  const aliveRef = useRef(true);
   const pollingRef = useRef(false);
   const epochRef = useRef(0);
   const [message, setMessage] = useState(null);
@@ -172,9 +174,19 @@ const Jackpot = () => {
   }, [info]);
 
   useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const hasDeadline = !!info?.round?.deadline;
+  useEffect(() => {
+    if (!hasDeadline) return undefined;
+    setNow(Date.now() / 1000);
     const timer = setInterval(() => setNow(Date.now() / 1000), 250);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasDeadline]);
 
   const symbol = info?.symbol || '';
   const rule = info?.rule || {};
@@ -182,30 +194,42 @@ const Jackpot = () => {
   const pot = round?.pot || 0;
   const players = round?.players || [];
   const mine = round?.mine || 0;
+  const minBet = 0.01;
   // 投入最多两位小数，按分相减免得浮点误差。
   const room = Math.max(toCoinCents(rule.max_bet) - toCoinCents(mine), 0) / 100;
+  const maxStake = Math.max(room, minBet);
+  const stake = Math.min(Math.max(amount, minBet), maxStake);
   const serverNow = now + offsetRef.current;
   const secondsLeft = round?.deadline
     ? Math.max(Math.ceil(round.deadline - serverNow), 0)
     : null;
   const closing = secondsLeft === 0;
+  const canEnter =
+    !!info &&
+    !entering &&
+    !closing &&
+    stake >= minBet &&
+    stake <= room &&
+    stake <= (info?.balance || 0);
 
   const enter = async () => {
-    if (enteringRef.current) return;
+    if (enteringRef.current || !canEnter) return;
     enteringRef.current = true;
     epochRef.current += 1;
     setEntering(true);
     setMessage(null);
+    playSound('chip');
     const response = await gamePost(
       '/api/game/jackpot/enter',
-      { amount, round_id: round?.id || 0 },
+      { amount: stake, round_id: round?.id || 0 },
       t,
     );
     if (response.error) {
       const refreshed = await gameGet('/api/game/jackpot', t);
-      if (refreshed.data) apply(refreshed.data);
+      if (aliveRef.current && refreshed.data) apply(refreshed.data);
     }
     enteringRef.current = false;
+    if (!aliveRef.current) return;
     setEntering(false);
     if (response.error) {
       setMessage({ kind: 'error', text: response.error });
@@ -216,11 +240,13 @@ const Jackpot = () => {
     setMessage({
       kind: 'win',
       text: t('已投入 {{amount}} {{symbol}}', {
-        amount: formatCoins(amount),
+        amount: formatCoins(stake),
         symbol,
       }),
     });
   };
+
+  useWagerShortcut(enter, canEnter);
 
   const arcs = playerArcs(players, pot);
   const drawnArcs = drawn ? playerArcs(drawn.players || [], drawn.pot) : [];
@@ -254,18 +280,21 @@ const Jackpot = () => {
     };
   }, [drawn, pointer]);
 
-  // 指针停稳揭晓时：自己中奖撒彩带，别人中奖一声落定。倒计时最后 5 秒每秒响一下。
+  // 指针停稳揭晓时：自己中奖撒彩带并弹出大奖卡，别人中奖一声落定。倒计时最后 5 秒每秒响一下。
   const revealedShown = revealed ? drawn.id : null;
   const drawnOwn = !!drawn?.own;
+  const drawnPayout = drawn?.payout || 0;
+  const drawnWinnerStake = drawn?.winner_stake || 0;
   useEffect(() => {
     if (revealedShown === null) return;
     if (drawnOwn) {
-      playSound('bigWin');
+      playSound('jackpot');
       celebrate(1.5);
+      announceWin({ win: drawnPayout, bet: drawnWinnerStake, big: true });
     } else {
       playSound('drop');
     }
-  }, [revealedShown, drawnOwn]);
+  }, [revealedShown, drawnOwn, drawnPayout, drawnWinnerStake]);
   useEffect(() => {
     if (secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5) {
       playSound('tick');
@@ -400,6 +429,7 @@ const Jackpot = () => {
       balance={shownInfo?.balance}
       symbol={symbol}
       side={side}
+      className='jackpot-page'
     >
       <div
         className={
@@ -461,43 +491,20 @@ const Jackpot = () => {
         )}
 
         <div className='game-controls'>
-          <div className='game-chips'>
-            {[1, 5, 10, 50, 100]
-              .filter((value) => value <= rule.max_bet)
-              .map((value) => (
-                <button
-                  key={value}
-                  type='button'
-                  className={
-                    value === amount ? 'game-chip is-active' : 'game-chip'
-                  }
-                  onClick={() => setAmount(value)}
-                >
-                  {value}
-                </button>
-              ))}
-          </div>
-          <InputNumber
-            value={amount}
-            min={0.01}
-            max={Math.max(room, 0.01)}
-            precision={2}
-            suffix={symbol}
-            style={{ width: 150 }}
-            onChange={(value) =>
-              setAmount(typeof value === 'number' ? value : 1)
-            }
+          <BetInput
+            value={stake}
+            min={minBet}
+            max={maxStake}
+            balance={info?.balance}
+            symbol={symbol}
+            disabled={entering || closing || room < minBet}
+            onChange={setAmount}
+            label={t('投入')}
           />
           <button
             type='button'
             className='games-play-button'
-            disabled={
-              entering ||
-              closing ||
-              amount < 0.01 ||
-              amount > room ||
-              amount > (info?.balance || 0)
-            }
+            disabled={!canEnter}
             onClick={enter}
           >
             {entering ? t('投入中…') : t('投入奖池')}

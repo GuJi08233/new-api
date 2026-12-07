@@ -1,6 +1,7 @@
 package mines
 
 import (
+	"math"
 	"math/big"
 	"slices"
 	"testing"
@@ -139,4 +140,21 @@ func TestAutoCashout(t *testing.T) {
 	assert.False(t, capped.Cleared())
 	assert.True(t, capped.AutoCashout(5))
 	assert.Equal(t, 5000, capped.Cashout(5))
+}
+
+func TestPayoutOverflowSafety(t *testing.T) {
+	largeBet := math.MaxInt / 10
+	payout := Payout(largeBet, 96, 20, 4)
+	assert.Greater(t, payout, 0, "大额下注派彩不能溢出变负")
+	assert.Equal(t, math.MaxInt, payout)
+
+	round := NewRound(96, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19})
+	for _, cell := range []int{20, 21, 22} {
+		_, err := round.Pick(cell)
+		require.NoError(t, err)
+	}
+	assert.False(t, round.AutoCashout(largeBet))
+	_, err := round.Pick(23)
+	require.NoError(t, err)
+	assert.True(t, round.AutoCashout(largeBet))
 }

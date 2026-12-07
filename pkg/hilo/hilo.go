@@ -15,6 +15,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 )
 
@@ -105,14 +106,25 @@ func StepMultiplier(rtpPercent int, hits int) *big.Rat {
 
 // Payout 返回下注 bet、累计倍数 multiplier 时兑现的派彩：floor(bet × multiplier)，最多 bet × MaxMultiplier。
 func Payout(bet int, multiplier *big.Rat) int {
+	if bet <= 0 || multiplier == nil || multiplier.Sign() <= 0 {
+		return 0
+	}
 	value := new(big.Rat).Mul(big.NewRat(int64(bet), 1), multiplier)
 	// 倍数是正数，截断除法就是向下取整。
 	payout := new(big.Int).Quo(value.Num(), value.Denom())
-	limit := big.NewInt(int64(bet) * MaxMultiplier)
+	limit := new(big.Int).Mul(big.NewInt(int64(bet)), big.NewInt(MaxMultiplier))
 	if payout.Cmp(limit) > 0 {
 		payout = limit
 	}
+	if !payout.IsInt64() || payout.Int64() > int64(math.MaxInt) {
+		return math.MaxInt
+	}
 	return int(payout.Int64())
+}
+
+// AtCap 表示累计倍数已经达到单局封顶 MaxMultiplier。
+func AtCap(multiplier *big.Rat) bool {
+	return multiplier != nil && multiplier.Cmp(big.NewRat(MaxMultiplier, 1)) >= 0
 }
 
 // FormatMultiplier 把倍数写成截断到两位小数的字符串，只用于显示。

@@ -29,6 +29,7 @@ import { percent } from '../common/api';
 import {
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { readGameStorage, writeGameStorage } from '../common/gameStorage';
@@ -191,6 +192,7 @@ const Blackjack = () => {
   };
   // 发出的牌变多时响一声发牌；同一局从进行中变成结束时揭晓输赢。
   const seenRef = useRef({ session: 0, cards: 0, status: '' });
+  const dealtRef = useRef(false);
   useEffect(() => {
     if (!round) return;
     const cards =
@@ -201,10 +203,15 @@ const Blackjack = () => {
     if (!same || cards > previous.cards) playSound('deal');
     if (same && previous.status === 'playing' && round.status === 'finished') {
       playWagerFeedback({ bet: round.bet, win: round.win });
-    } else if (!same && round.status === 'finished' && previous.session) {
-      // 发牌就结束(黑杰克)的一局：同样揭晓。
+    } else if (
+      !same &&
+      round.status === 'finished' &&
+      (previous.session || dealtRef.current)
+    ) {
+      // 发牌就结束(黑杰克)的一局：同样揭晓(含首局即黑杰克)。
       playWagerFeedback({ bet: round.bet, win: round.win });
     }
+    dealtRef.current = false;
     seenRef.current = {
       session: round.session_id,
       cards,
@@ -257,6 +264,12 @@ const Blackjack = () => {
     advice && playing && hand && round.dealer.cards[0]
       ? basicStrategy(hand, round.dealer.cards[0], actions)
       : '';
+
+  const deal = () => {
+    dealtRef.current = true;
+    send('deal', { bet: stake }, false);
+  };
+  useWagerShortcut(deal, !!info && !playing && !busy && !closed && stake <= balance);
 
   // 键盘：H/S/D/P 对应要牌、停牌、加倍、分牌，焦点在输入框里时不响应。
   const keyRef = useRef(null);
@@ -444,6 +457,7 @@ const Blackjack = () => {
               value={stake}
               min={minBet}
               max={maxBet}
+              balance={balance}
               symbol={symbol}
               disabled={busy}
               onChange={setBet}
@@ -452,7 +466,7 @@ const Blackjack = () => {
               type='button'
               className='games-play-button'
               disabled={busy || closed || stake > balance}
-              onClick={() => send('deal', { bet: stake }, false)}
+              onClick={deal}
             >
               {finished ? t('再来一局') : t('发牌')}
             </button>

@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"slices"
 )
@@ -53,9 +54,20 @@ func Place(mines int) ([]int, error) {
 // floor(bet × rtpPercent × C(25,safe) / (100 × C(25−mines,safe)))，最多 bet × MaxMultiplier。
 // 组合数与乘积用大整数计算，不会溢出；safe 超过安全格总数时没有这样的局面，返回 0。
 func Payout(bet int, rtpPercent int, mines int, safe int) int {
-	if bet < 1 || safe < 0 || safe > Cells-mines {
+	if bet < 1 || rtpPercent <= 0 || mines < MinMines || mines > MaxMines || safe < 0 || safe > Cells-mines {
 		return 0
 	}
+	payout, limit := payoutAndLimit(bet, rtpPercent, mines, safe)
+	if payout.Cmp(limit) > 0 {
+		payout = limit
+	}
+	if !payout.IsInt64() || payout.Int64() > int64(math.MaxInt) {
+		return math.MaxInt
+	}
+	return int(payout.Int64())
+}
+
+func payoutAndLimit(bet int, rtpPercent int, mines int, safe int) (*big.Int, *big.Int) {
 	numerator := new(big.Int).Binomial(Cells, int64(safe))
 	numerator.Mul(numerator, big.NewInt(int64(bet)))
 	numerator.Mul(numerator, big.NewInt(int64(rtpPercent)))
@@ -63,11 +75,8 @@ func Payout(bet int, rtpPercent int, mines int, safe int) int {
 	denominator.Mul(denominator, big.NewInt(100))
 	// 两者都是正数，截断除法就是向下取整。
 	payout := numerator.Quo(numerator, denominator)
-	limit := big.NewInt(int64(bet) * MaxMultiplier)
-	if payout.Cmp(limit) > 0 {
-		payout = limit
-	}
-	return int(payout.Int64())
+	limit := new(big.Int).Mul(big.NewInt(int64(bet)), big.NewInt(MaxMultiplier))
+	return payout, limit
 }
 
 // Round 是一局挖宝在服务端保存的状态。Layout 是雷所在的格子，结束之前只有服务端知道；RtpPercent 是开局时的返还率，
@@ -122,5 +131,12 @@ func (r *Round) NextCashout(bet int) int {
 
 // AutoCashout 表示这一局要自动兑现：安全格都翻开了，或者派彩已经到了封顶。
 func (r *Round) AutoCashout(bet int) bool {
-	return r.Cleared() || r.Cashout(bet) >= bet*MaxMultiplier
+	if r.Cleared() {
+		return true
+	}
+	if bet < 1 || r.RtpPercent <= 0 || r.Mines < MinMines || r.Mines > MaxMines || len(r.Revealed) > Cells-r.Mines {
+		return false
+	}
+	payout, limit := payoutAndLimit(bet, r.RtpPercent, r.Mines, len(r.Revealed))
+	return payout.Cmp(limit) >= 0
 }

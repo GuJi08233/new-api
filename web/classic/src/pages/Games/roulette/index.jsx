@@ -34,6 +34,7 @@ import {
   BIG_WIN_MULTIPLIER,
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
@@ -58,6 +59,7 @@ const Roulette = () => {
   const aliveRef = useRef(true);
   const historyIdRef = useRef(0);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
   const [chip, setChip] = useState(1);
   // 桌面上的注：键是注型-号码，值是押的游戏币。旋转之后保留，可以直接再转一次。
   const [bets, setBets] = useState({});
@@ -72,6 +74,11 @@ const Roulette = () => {
   // 本次打开页面以来开出的号码，最新的在前。
   const [history, setHistory] = useState([]);
   const auto = useAutoPlay();
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     aliveRef.current = true;
@@ -234,6 +241,7 @@ const Roulette = () => {
     auto.after(true, { bigWin: data.win >= BIG_WIN_MULTIPLIER * data.bet });
   };
   auto.bind(spin);
+  shortcutRef.current = { action: spin, enabled: canSpin && !auto.active };
 
   const hit = lastSpin ? lastSpin.data.number : null;
   const wins =

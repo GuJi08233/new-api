@@ -153,6 +153,10 @@ func StartHilo(c *gin.Context) {
 	if !validWagerBet(c, req.Bet, rule.MaxBet) {
 		return
 	}
+	if _, err := safeWagerMul(req.Bet, hilo.MaxMultiplier); err != nil {
+		respondGameError(c, gameHilo, err)
+		return
+	}
 	first, err := drawHiloCard()
 	if err != nil {
 		respondGameError(c, gameHilo, err)
@@ -214,8 +218,8 @@ func GuessHilo(c *gin.Context) {
 		respondGameError(c, gameHilo, err)
 		return
 	}
-	if payout := model.GameCoins(hilo.Payout(int(session.Bet), multiplier)); payout >= session.Bet*hilo.MaxMultiplier {
-		settleHilo(c, session, &round, payout)
+	if hilo.AtCap(multiplier) {
+		settleHilo(c, session, &round, model.GameCoins(hilo.Payout(int(session.Bet), multiplier)))
 		return
 	}
 	state, err := common.Marshal(round)
@@ -256,6 +260,11 @@ func CashoutHilo(c *gin.Context) {
 
 // settleHilo 结束这一局高低牌、派彩 win，回应结束的一局与结算后的余额、今天的输赢与局数。
 func settleHilo(c *gin.Context, session *model.GameSession, round *hilo.Round, win model.GameCoins) {
+	if win < 0 {
+		win = 0
+	} else if win >= common.MaxQuota {
+		win = common.MaxQuota - 1
+	}
 	state, err := common.Marshal(round)
 	if err != nil {
 		common.ApiError(c, err)

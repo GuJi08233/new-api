@@ -24,13 +24,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Empty, Spin } from '@douyinfe/semi-ui';
-import {
-  IllustrationConstruction,
-  IllustrationConstructionDark,
-} from '@douyinfe/semi-illustrations';
-import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, getLogo } from '../../../helpers';
 import {
@@ -40,11 +33,17 @@ import {
   signed,
   withTurnstile,
 } from '../common/api';
+import GameLayout from '../common/GameLayout';
+import { RuleList, SideBox, StageMessage } from '../common/SideBox';
+import { useWagerShortcut } from '../common/wager';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
-import { SoundToggle, celebrate } from '../common/effects';
+import {
+  NICE_WIN_MULTIPLIER,
+  announceWin,
+  celebrate,
+} from '../common/effects';
 import { playSound } from '../common/sound';
-import '../games.css';
 import './wheel.css';
 
 // 转盘动画。角度以度计，顺时针为正，时间以秒计。点击后转盘先匀速转动；服务端选出格子后开始匀减速，
@@ -77,8 +76,6 @@ const EMPTY_COLOR = {
   fill: 'var(--semi-color-fill-1)',
   text: 'var(--semi-color-text-2)',
 };
-
-const ILLUSTRATION_SIZE = { width: 150, height: 150 };
 
 const mod = (value, period) => ((value % period) + period) % period;
 
@@ -159,7 +156,6 @@ const formatPercent = (weight, total) =>
 
 const Wheel = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const discRef = useRef(null);
   // 进行中的一次旋转：动画状态与服务端结果。渲染循环直接读写它，不经过 React 状态。
   const motionRef = useRef(null);
@@ -284,9 +280,14 @@ const Wheel = () => {
       setSpinning(false);
       if (result) {
         const big = result.multiplier >= BIG_WIN_MULTIPLIER;
+        const cost = result.free ? 0 : result.multiplier > 0 ? result.win / result.multiplier : 0;
         if (big) {
           playSound('bigWin');
           celebrate(1.5);
+          announceWin({ win: result.win, bet: cost, big: true });
+        } else if (result.multiplier >= NICE_WIN_MULTIPLIER && result.win > 0) {
+          playSound('coin');
+          announceWin({ win: result.win, bet: cost, big: false });
         } else if (result.win > 0) {
           playSound('coin');
         } else {
@@ -385,38 +386,16 @@ const Wheel = () => {
   // 自动连玩只用于付费旋转：轮到免费旋转(例如过了零点)时停下，免费那一次由玩家自己转。
   auto.bind(() => (canSpin && !free ? spin() : auto.stop()));
 
-  // 空格键旋转；焦点在按钮上时交给按钮自己处理，免得触发两次。
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.code !== 'Space' || event.target !== document.body) return;
-      event.preventDefault();
-      if (!event.repeat) spin();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [spin]);
+  useWagerShortcut(spin, canSpin && !auto.active);
 
-  if (loading || unavailable) {
+  if (loading || unavailable || !rule) {
     return (
-      <div className='games-page'>
-        <div className='games-container wheel-page'>
-          {loading ? (
-            <Spin spinning size='large' />
-          ) : (
-            <Empty
-              image={<IllustrationConstruction style={ILLUSTRATION_SIZE} />}
-              darkModeImage={
-                <IllustrationConstructionDark style={ILLUSTRATION_SIZE} />
-              }
-              title={unavailable}
-            >
-              <Button onClick={() => navigate('/games')}>
-                {t('返回游戏中心')}
-              </Button>
-            </Empty>
-          )}
-        </div>
-      </div>
+      <GameLayout
+        title={t('大转盘')}
+        loading={loading}
+        unavailable={unavailable}
+        className='wheel-page'
+      />
     );
   }
 
@@ -481,230 +460,199 @@ const Wheel = () => {
   }
 
   const earned = signed(rule.net_today);
+  const messageKind =
+    messageClass === 'is-error'
+      ? 'error'
+      : messageClass.includes('is-big-win')
+        ? 'big-win'
+        : messageClass === 'is-win'
+          ? 'win'
+          : '';
+
+  const side = (
+    <>
+      <SideBox
+        label={t('今日输赢')}
+        value={earned}
+        unit={symbol}
+        note={t('免费旋转的奖品加上付费旋转的输赢')}
+      />
+      <SideBox label={t('概率公示')}>
+        <table className='game-table wheel-odds'>
+          <thead>
+            <tr>
+              <th>{t('奖品')}</th>
+              <th>{t('概率')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {odds.map((item) => (
+              <tr key={item.multiplier}>
+                <td>
+                  <span
+                    className='wheel-odds-swatch'
+                    style={{ background: colorOf(item.multiplier).fill }}
+                  />
+                  {item.multiplier > 0
+                    ? `${cost * item.multiplier} ${symbol}`
+                    : t('谢谢参与')}
+                </td>
+                <td>{formatPercent(item.weight, totalWeight)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <RuleList
+          items={[
+            rule.free_spins > 0 &&
+              t('每天免费 {{count}} 次，同一 IP 下所有账号合计', {
+                count: rule.free_spins,
+              }),
+            t('免费次数用完后每次花 {{cost}} {{symbol}}，不限次数', {
+              cost,
+              symbol,
+            }),
+            t('转到多少就发多少，奖品全额到账，不占技巧与人机奖励上限'),
+            t(
+              '奖品 = 每次花费 × 格子的倍数，免费旋转同样按每次花费计算；每格被选中的概率以上表为准，与格子画得多大无关',
+            ),
+            t('付费旋转的理论返还率 {{rate}}%', { rate }),
+            playTurnstile.required &&
+              rule.free_spins > 0 &&
+              t('免费旋转需要先通过人机验证'),
+          ]}
+        />
+      </SideBox>
+    </>
+  );
 
   return (
-    <div className='games-page'>
-      <div className='games-glow' aria-hidden />
-      <div className='games-container wheel-page'>
-        <div className='wheel-topbar'>
-          <Button
-            theme='borderless'
-            icon={<ArrowLeft size={16} />}
-            onClick={() => navigate('/games')}
-          >
-            {t('游戏中心')}
-          </Button>
-          <h1 className='wheel-title'>{t('大转盘')}</h1>
-          <SoundToggle />
+    <GameLayout
+      title={t('大转盘')}
+      balance={balance}
+      symbol={symbol}
+      side={side}
+      className='wheel-page'
+    >
+      <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
+        <div className='wheel-frame'>
+          <div className='wheel-pointer' aria-hidden />
+          <div className='wheel-dial'>
+            <div className='wheel-disc' ref={discRef}>
+              {/* 中奖后其余格子变淡，像数据看板里的环形图聚焦一格。 */}
+              <svg
+                viewBox='-100 -100 200 200'
+                className={hitSegment >= 0 ? 'has-hit' : undefined}
+                aria-hidden
+              >
+                <circle r='99' className='wheel-rim' />
+                {segments.map((item, index) => {
+                  const color = colorOf(item.multiplier);
+                  const center = (index + 0.5) * sweep;
+                  return (
+                    <g
+                      key={index}
+                      className={
+                        index === hitSegment
+                          ? 'wheel-slice is-hit'
+                          : 'wheel-slice'
+                      }
+                    >
+                      <path
+                        d={segmentPath(index, sweep)}
+                        style={{ fill: color.fill }}
+                        className='wheel-segment'
+                      />
+                      <g
+                        transform={`rotate(${center})`}
+                        style={{ fill: color.text }}
+                      >
+                        {item.multiplier > 0 ? (
+                          <text
+                            y={-LABEL_RADIUS}
+                            textAnchor='middle'
+                            className='wheel-label'
+                          >
+                            <tspan x='0' className='wheel-label-amount'>
+                              {cost * item.multiplier}
+                            </tspan>
+                            <tspan x='0' dy='13' className='wheel-label-unit'>
+                              {symbol}
+                            </tspan>
+                          </text>
+                        ) : (
+                          <text
+                            y={-LABEL_RADIUS + 4}
+                            textAnchor='middle'
+                            className='wheel-label wheel-label-empty'
+                          >
+                            {t('谢谢参与')}
+                          </text>
+                        )}
+                      </g>
+                    </g>
+                  );
+                })}
+                {segments.map((_, index) => {
+                  const [x, y] = polar(TICK_RADIUS, index * sweep);
+                  return (
+                    <circle
+                      key={index}
+                      cx={x.toFixed(3)}
+                      cy={y.toFixed(3)}
+                      r='1.6'
+                      className='wheel-tick'
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+            {/* 中心不随转盘转动。 */}
+            <div className='wheel-hub' aria-hidden>
+              {logoFailed ? (
+                <span className='wheel-hub-symbol'>{symbol || '★'}</span>
+              ) : (
+                <img
+                  src={getLogo()}
+                  alt=''
+                  onError={() => setLogoFailed(true)}
+                />
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className='wheel-layout'>
-          <div className={bigWin ? 'games-stage is-big-win' : 'games-stage'}>
-            <div className='wheel-frame'>
-              <div className='wheel-pointer' aria-hidden />
-              <div className='wheel-dial'>
-                <div className='wheel-disc' ref={discRef}>
-                  {/* 中奖后其余格子变淡，像数据看板里的环形图聚焦一格。 */}
-                  <svg
-                    viewBox='-100 -100 200 200'
-                    className={hitSegment >= 0 ? 'has-hit' : undefined}
-                    aria-hidden
-                  >
-                    <circle r='99' className='wheel-rim' />
-                    {segments.map((item, index) => {
-                      const color = colorOf(item.multiplier);
-                      const center = (index + 0.5) * sweep;
-                      return (
-                        <g
-                          key={index}
-                          className={
-                            index === hitSegment
-                              ? 'wheel-slice is-hit'
-                              : 'wheel-slice'
-                          }
-                        >
-                          <path
-                            d={segmentPath(index, sweep)}
-                            style={{ fill: color.fill }}
-                            className='wheel-segment'
-                          />
-                          <g
-                            transform={`rotate(${center})`}
-                            style={{ fill: color.text }}
-                          >
-                            {item.multiplier > 0 ? (
-                              <text
-                                y={-LABEL_RADIUS}
-                                textAnchor='middle'
-                                className='wheel-label'
-                              >
-                                <tspan x='0' className='wheel-label-amount'>
-                                  {cost * item.multiplier}
-                                </tspan>
-                                <tspan
-                                  x='0'
-                                  dy='13'
-                                  className='wheel-label-unit'
-                                >
-                                  {symbol}
-                                </tspan>
-                              </text>
-                            ) : (
-                              <text
-                                y={-LABEL_RADIUS + 4}
-                                textAnchor='middle'
-                                className='wheel-label wheel-label-empty'
-                              >
-                                {t('谢谢参与')}
-                              </text>
-                            )}
-                          </g>
-                        </g>
-                      );
-                    })}
-                    {segments.map((_, index) => {
-                      const [x, y] = polar(TICK_RADIUS, index * sweep);
-                      return (
-                        <circle
-                          key={index}
-                          cx={x.toFixed(3)}
-                          cy={y.toFixed(3)}
-                          r='1.6'
-                          className='wheel-tick'
-                        />
-                      );
-                    })}
-                  </svg>
-                </div>
-                {/* 中心不随转盘转动。 */}
-                <div className='wheel-hub' aria-hidden>
-                  {logoFailed ? (
-                    <span className='wheel-hub-symbol'>{symbol || '★'}</span>
-                  ) : (
-                    <img
-                      src={getLogo()}
-                      alt=''
-                      onError={() => setLogoFailed(true)}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
+        <StageMessage kind={messageKind}>{message}</StageMessage>
 
-            <div
-              className={`games-stage-message ${messageClass}`}
-              aria-live='polite'
-            >
-              <span>{message}</span>
-            </div>
-
-            <div className='wheel-controls'>
-              <button
-                type='button'
-                className={
-                  free ? 'games-play-button is-free' : 'games-play-button'
-                }
-                disabled={!canSpin}
-                onClick={spin}
-              >
-                {spinning && t('转动中…')}
-                {!spinning && free && t('免费转一次')}
-                {!spinning &&
-                  !free &&
-                  t('花 {{cost}} {{symbol}} 转一次', { cost, symbol })}
-              </button>
-              {(!free || auto.active) && (
-                <AutoPlayControls auto={auto} disabled={!canSpin || free} />
-              )}
-              <div className='games-stage-counter'>
-                {t('今日已转 {{plays}} 次', { plays: rule.plays_today })}
-                {rule.free_spins > 0 &&
-                  ` · ${t('免费剩余 {{count}} 次', { count: freeLeft })}`}
-              </div>
-              {hint && <div className='games-stage-hint'>{hint}</div>}
-              {/* 平时不可见，Cloudflare 需要玩家操作时才在这里展开。 */}
-              {needTurnstile && (
-                <div className='wheel-turnstile'>{turnstileWidget}</div>
-              )}
-            </div>
+        <div className='game-controls wheel-controls'>
+          <button
+            type='button'
+            className={free ? 'games-play-button is-free' : 'games-play-button'}
+            disabled={!canSpin}
+            onClick={spin}
+          >
+            {spinning && t('转动中…')}
+            {!spinning && free && t('免费转一次')}
+            {!spinning &&
+              !free &&
+              t('花 {{cost}} {{symbol}} 转一次', { cost, symbol })}
+          </button>
+          {(!free || auto.active) && (
+            <AutoPlayControls auto={auto} disabled={!canSpin || free} />
+          )}
+          <div className='games-stage-counter'>
+            {t('今日已转 {{plays}} 次', { plays: rule.plays_today })}
+            {rule.free_spins > 0 &&
+              ` · ${t('免费剩余 {{count}} 次', { count: freeLeft })}`}
           </div>
-
-          <div className='wheel-side'>
-            <div className='wheel-box'>
-              <div className='wheel-box-label'>{t('游戏币余额')}</div>
-              <div className='wheel-box-value'>
-                {balance}
-                <span>{symbol}</span>
-              </div>
-            </div>
-            <div className='wheel-box'>
-              <div className='wheel-box-label'>{t('今日输赢')}</div>
-              <div className='wheel-box-value'>
-                {earned}
-                <span>{symbol}</span>
-              </div>
-              <div className='wheel-box-note'>
-                {t('免费旋转的奖品加上付费旋转的输赢')}
-              </div>
-            </div>
-            <div className='wheel-box'>
-              <div className='wheel-box-label'>{t('概率公示')}</div>
-              <table className='wheel-odds'>
-                <thead>
-                  <tr>
-                    <th>{t('奖品')}</th>
-                    <th>{t('概率')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {odds.map((item) => (
-                    <tr key={item.multiplier}>
-                      <td>
-                        <span
-                          className='wheel-odds-swatch'
-                          style={{ background: colorOf(item.multiplier).fill }}
-                        />
-                        {item.multiplier > 0
-                          ? `${cost * item.multiplier} ${symbol}`
-                          : t('谢谢参与')}
-                      </td>
-                      <td>{formatPercent(item.weight, totalWeight)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <ul className='wheel-rules'>
-                {rule.free_spins > 0 && (
-                  <li>
-                    {t('每天免费 {{count}} 次，同一 IP 下所有账号合计', {
-                      count: rule.free_spins,
-                    })}
-                  </li>
-                )}
-                <li>
-                  {t('免费次数用完后每次花 {{cost}} {{symbol}}，不限次数', {
-                    cost,
-                    symbol,
-                  })}
-                </li>
-                <li>
-                  {t('转到多少就发多少，奖品全额到账，不占技巧与人机奖励上限')}
-                </li>
-                <li>
-                  {t(
-                    '奖品 = 每次花费 × 格子的倍数，免费旋转同样按每次花费计算；每格被选中的概率以上表为准，与格子画得多大无关',
-                  )}
-                </li>
-                <li>{t('付费旋转的理论返还率 {{rate}}%', { rate })}</li>
-                {playTurnstile.required && rule.free_spins > 0 && (
-                  <li>{t('免费旋转需要先通过人机验证')}</li>
-                )}
-              </ul>
-            </div>
-          </div>
+          {hint && <div className='games-stage-hint'>{hint}</div>}
+          {/* 平时不可见，Cloudflare 需要玩家操作时才在这里展开。 */}
+          {needTurnstile && (
+            <div className='wheel-turnstile'>{turnstileWidget}</div>
+          )}
         </div>
       </div>
-    </div>
+    </GameLayout>
   );
 };
 

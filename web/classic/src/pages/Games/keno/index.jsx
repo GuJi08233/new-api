@@ -35,6 +35,7 @@ import {
   BIG_WIN_MULTIPLIER,
   WagerStats,
   playWagerFeedback,
+  useWagerShortcut,
   wagerResultMessage,
 } from '../common/wager';
 import { AutoPlayControls, useAutoPlay } from '../common/autoPlay';
@@ -66,7 +67,13 @@ const Keno = () => {
   const [error, setError] = useState('');
   const pageRef = useRef(null);
   const pendingRequestRef = useRef(null);
+  const shortcutRef = useRef({ action: null, enabled: false });
   const auto = useAutoPlay();
+
+  useWagerShortcut(
+    () => shortcutRef.current.action?.(),
+    () => shortcutRef.current.enabled,
+  );
 
   useEffect(() => {
     const page = { timer: 0 };
@@ -91,8 +98,9 @@ const Keno = () => {
   const numbers = info.numbers || 40;
   const draws = info.draws || 10;
   const maxPicks = info.max_picks || 10;
-  const maxBet = Math.max(info.max_bet || 1, 1);
-  const stake = Math.min(bet, maxBet);
+  const minBet = info.min_bet || 0.01;
+  const maxBet = Math.max(info.max_bet || minBet, minBet);
+  const stake = Math.min(Math.max(bet, minBet), maxBet);
   const busy = phase !== 'idle';
   const canPlay = !busy && picks.length > 0 && stake <= info.balance;
   const row = info.paytable?.[picks.length] || [];
@@ -173,6 +181,7 @@ const Keno = () => {
     auto.after(true, { bigWin: data.win >= BIG_WIN_MULTIPLIER * data.bet });
   };
   auto.bind(play);
+  shortcutRef.current = { action: play, enabled: canPlay && !auto.active };
 
   const drawn = new Set(shown ? shown.data.drawn.slice(0, shown.revealed) : []);
   const hits = picks.filter((n) => drawn.has(n)).length;
@@ -348,8 +357,9 @@ const Keno = () => {
           </div>
           <BetInput
             value={stake}
-            min={info.min_bet}
+            min={minBet}
             max={maxBet}
+            balance={info.balance}
             symbol={symbol}
             disabled={busy}
             onChange={setBet}
