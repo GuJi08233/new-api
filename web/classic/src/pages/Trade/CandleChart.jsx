@@ -149,7 +149,60 @@ function lineData(bars, values) {
   return out;
 }
 
+const TV_CRYPTO_SYMBOLS = new Set([
+  'BTCUSDT',
+  'ETHUSDT',
+  'SOLUSDT',
+  'BNBUSDT',
+  'XRPUSDT',
+  'DOGEUSDT',
+  'ZECUSDT',
+  'HYPEUSDT',
+]);
+
+const TV_EXACT_MAP = {
+  XAUUSDT: 'OANDA:XAUUSD',
+  CLUSDT: 'TVC:USOIL',
+  NVDA: 'NASDAQ:NVDA',
+  TSLA: 'NASDAQ:TSLA',
+  AMD: 'NASDAQ:AMD',
+  MU: 'NASDAQ:MU',
+  CRCL: 'NYSE:CRCL',
+  MSTR: 'NASDAQ:MSTR',
+  QQQ: 'NASDAQ:QQQ',
+  SOXL: 'AMEX:SOXL',
+  GOOGL: 'NASDAQ:GOOGL',
+  MSFT: 'NASDAQ:MSFT',
+  META: 'NASDAQ:META',
+  AMZN: 'NASDAQ:AMZN',
+  AAPL: 'NASDAQ:AAPL',
+  PLTR: 'NASDAQ:PLTR',
+  ORCL: 'NYSE:ORCL',
+  BABA: 'NYSE:BABA',
+  AVGO: 'NASDAQ:AVGO',
+  TSM: 'NYSE:TSM',
+  ARM: 'NASDAQ:ARM',
+  INTC: 'NASDAQ:INTC',
+  ASML: 'NASDAQ:ASML',
+  NBIS: 'NASDAQ:NBIS',
+  CRWV: 'NASDAQ:CRWV',
+  TENCENT: 'HKEX:0700',
+  SKHYNIX: 'KRX:000660',
+  ZHONGJI: 'SZSE:300308',
+};
+
+function resolveTradingViewSymbol(symbol, isFutures) {
+  if (!symbol) return '';
+  if (TV_CRYPTO_SYMBOLS.has(symbol)) {
+    return `BINANCE:${symbol}${isFutures ? '.P' : ''}`;
+  }
+  if (TV_EXACT_MAP[symbol]) return TV_EXACT_MAP[symbol];
+  const base = symbol.replace(/BUSDT$|USDT$/, '');
+  return TV_EXACT_MAP[base] || '';
+}
+
 const CandleChart = ({
+  active = true,
   symbol,
   klineUrl = '/api/trade/klines',
   priceDigits,
@@ -204,6 +257,25 @@ const CandleChart = ({
   const chartTypeRef = useRef(chartType);
   chartTypeRef.current = chartType;
   const [advanced, setAdvanced] = useState(false);
+  const tvSymbol = resolveTradingViewSymbol(
+    symbol,
+    klineUrl.includes('/futures/'),
+  );
+  const prevActiveRef = useRef(active);
+
+  useEffect(() => {
+    if (!tvSymbol && advanced) setAdvanced(false);
+  }, [tvSymbol, advanced]);
+
+  useEffect(() => {
+    if (active && !prevActiveRef.current) {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+        chartRef.current?.timeScale().scrollToRealTime();
+      });
+    }
+    prevActiveRef.current = active;
+  }, [active]);
   const [showPriceLines, setShowPriceLines] = useState(() =>
     readSetting('trade-chart-price-lines', true),
   );
@@ -827,13 +899,17 @@ const CandleChart = ({
       label.style.top = `${y}px`;
       label.style.display = 'flex';
     };
+    if (!active) {
+      label.style.display = 'none';
+      return undefined;
+    }
     render();
     const timer = setInterval(render, 250);
     return () => {
       clearInterval(timer);
       label.style.display = 'none';
     };
-  }, [period, priceDigits]);
+  }, [active, period, priceDigits]);
 
   // 持仓的价格线，priceLines 是 [{ price, title, color }]：color 为 up 的线(止盈)用涨色，down 的线(强平价、止损)用跌色，
   // 其余用主色。
@@ -910,7 +986,7 @@ const CandleChart = ({
 
   // 资讯接口与历史行情独立读取，数据源暂不可用时仍可正常交易和看图。
   useEffect(() => {
-    if (symbol !== 'BTCUSDT' || !showCalendar || !calendarEnabled) return;
+    if (!active || !showCalendar || !calendarEnabled) return;
     let disposed = false;
     const load = async () => {
       const res = await tradeGet('/api/trade/insights/calendar', t);
@@ -933,13 +1009,13 @@ const CandleChart = ({
       disposed = true;
       clearInterval(timer);
     };
-  }, [symbol, showCalendar, calendarEnabled, t]);
+  }, [active, symbol, showCalendar, calendarEnabled, t]);
 
   useEffect(() => {
     const layer = calendarLayerRef.current;
     if (!layer) return;
     const groups = new Map();
-    if (showCalendar && calendarEnabled && symbol === 'BTCUSDT') {
+    if (showCalendar && calendarEnabled) {
       (calendar?.items || []).forEach((event) => {
         if (!(Number(event.time) > 0)) return;
         const bucket =
@@ -1051,18 +1127,20 @@ const CandleChart = ({
               />
             </Tooltip>
           ))}
-          <Button
-            size='small'
-            theme={advanced ? 'solid' : 'borderless'}
-            aria-pressed={advanced}
-            onClick={() => {
-              setAdvanced((value) => !value);
-              setPicked(null);
-              setPickedEvents(null);
-            }}
-          >
-            {t('高级图表')}
-          </Button>
+          {tvSymbol && (
+            <Button
+              size='small'
+              theme={advanced ? 'solid' : 'borderless'}
+              aria-pressed={advanced}
+              onClick={() => {
+                setAdvanced((value) => !value);
+                setPicked(null);
+                setPickedEvents(null);
+              }}
+            >
+              {t('高级图表')}
+            </Button>
+          )}
         </div>
         <div className='trade-chart-switches'>
           {!advanced && (
@@ -1141,7 +1219,7 @@ const CandleChart = ({
               />
             </Tooltip>
           )}
-          {symbol === 'BTCUSDT' && calendarEnabled && !calendarOff && (
+          {calendarEnabled && !calendarOff && (
             <Tooltip
               content={
                 showCalendar && calendarError ? calendarError : t('财经事件')
@@ -1222,9 +1300,9 @@ const CandleChart = ({
         </div>
       )}
       <div className='trade-chart-stage'>
-        {advanced && (
+        {advanced && tvSymbol && (
           <TradingViewChart
-            symbol={`BINANCE:${symbol}${klineUrl.includes('/futures/') ? '.P' : ''}`}
+            symbol={tvSymbol}
             locale={locale}
             theme={actualTheme}
             t={t}

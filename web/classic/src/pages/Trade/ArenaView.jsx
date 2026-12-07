@@ -110,6 +110,7 @@ const GRADE_COLORS = {
 
 // K 线双盲训练营：使用真实历史 K 线隐藏标的与日期，零风险用 10,000 虚拟 USDT 演练多空择时、仓位与杠杆控制。
 const ArenaView = ({
+  active = true,
   spotSymbols = [],
   futuresSymbols = [],
   onOpenSpot,
@@ -236,14 +237,41 @@ const ArenaView = ({
     }
   }, [arena, loading, startNewRound]);
 
-  // 自动播放推进 K 线
+  // 尚未开始推进或交易时切换周期，立即刷新为新周期盲测局。
+  const prevIntervalRef = useRef(interval);
   useEffect(() => {
-    if (!autoplay || !arena || arena.finished) return undefined;
+    if (prevIntervalRef.current === interval) return;
+    prevIntervalRef.current = interval;
+    if (
+      arena &&
+      !loading &&
+      arena.cursor === ARENA_WARMUP_BARS &&
+      (!arena.trades || arena.trades.length === 0)
+    ) {
+      startNewRound();
+    }
+  }, [interval, arena, loading, startNewRound]);
+
+  // 切离 K 线盲测标签时暂停自动播放；切回时触发图表尺寸重算。
+  const prevActiveRef = useRef(active);
+  useEffect(() => {
+    if (!active) {
+      setAutoplay(false);
+    } else if (!prevActiveRef.current) {
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
+    prevActiveRef.current = active;
+  }, [active]);
+
+  // 自动播放推进 K 线（不依赖 arena 避免每根 K 线重建定时器）
+  const arenaReady = Boolean(arena && !arena.finished);
+  useEffect(() => {
+    if (!active || !autoplay || !arenaReady) return undefined;
     const timer = setInterval(() => {
       setArena((prev) => (prev ? stepArenaCandle(prev) : prev));
     }, speedMs);
     return () => clearInterval(timer);
-  }, [autoplay, speedMs, arena]);
+  }, [active, autoplay, speedMs, arenaReady]);
 
   // 结算时自动停播并记录战绩
   useEffect(() => {
@@ -262,8 +290,9 @@ const ArenaView = ({
     setCareer(updated);
   }, [arena, meta]);
 
-  // 快捷键支持：B 做多、S 做空、C 平仓、Space 下一根
+  // 快捷键支持：B 做多、S 做空、C 平仓、Space 下一根（仅在当前标签激活时生效）
   useEffect(() => {
+    if (!active) return undefined;
     const onKeyDown = (event) => {
       if (
         !arena ||
@@ -297,7 +326,7 @@ const ArenaView = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [arena, leverage, fraction]);
+  }, [active, arena, leverage, fraction]);
 
   // 初始化轻量级 K 线画布
   useEffect(() => {

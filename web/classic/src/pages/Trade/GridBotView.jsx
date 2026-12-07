@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Banner,
   Button,
@@ -66,6 +66,7 @@ const GridBotView = ({
   const [deploying, setDeploying] = useState(false);
   const [openOrders, setOpenOrders] = useState([]);
   const [cancelingAll, setCancelingAll] = useState(false);
+  const initializedRef = useRef('');
 
   const activeSymbols = useMemo(
     () =>
@@ -99,15 +100,17 @@ const GridBotView = ({
     setUpper((currentPrice * (1 + pct)).toFixed(digits));
   };
 
-  // 切换品种时自动填充默认 ±5% 区间
+  // 切换品种或行情首次就绪时自动填充默认 ±5% 区间，不覆盖用户手动输入。
   useEffect(() => {
-    if (currentPrice > 0) {
+    const key = `${market}:${symbol}`;
+    if (!symbol) return;
+    if (currentPrice > 0 && initializedRef.current !== key) {
+      initializedRef.current = key;
       const digits = currentPrice >= 1000 ? 2 : currentPrice >= 1 ? 3 : 5;
       setLower((currentPrice * 0.95).toFixed(digits));
       setUpper((currentPrice * 1.05).toFixed(digits));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, market]);
+  }, [symbol, market, currentPrice]);
 
   const loadOpenOrders = async () => {
     if (!symbol) return;
@@ -117,7 +120,7 @@ const GridBotView = ({
       symbol,
       status: 'open',
       p: 1,
-      page_size: 30,
+      page_size: 50,
     });
     if (res.data) setOpenOrders(res.data.items || []);
   };
@@ -192,15 +195,43 @@ const GridBotView = ({
   };
 
   const cancelAllForSymbol = async () => {
-    if (!openOrders.length) return;
+    if (!symbol) return;
     setCancelingAll(true);
     const prefix =
       market === 'spot' ? '/api/trade/orders' : '/api/trade/futures/orders';
-    for (const ord of openOrders) {
-      await tradePost(`${prefix}/${ord.id}/cancel`, {}, t);
+    let okCount = 0;
+    let failCount = 0;
+    const seen = new Set();
+    for (let page = 1; page <= 5; page++) {
+      const listRes = await tradeGet(prefix, t, {
+        symbol,
+        status: 'open',
+        p: 1,
+        page_size: 50,
+      });
+      const batch = (listRes.data?.items || []).filter(
+        (ord) => !seen.has(ord.id),
+      );
+      if (!batch.length) break;
+      for (const ord of batch) {
+        seen.add(ord.id);
+        const res = await tradePost(`${prefix}/${ord.id}/cancel`, {}, t);
+        if (res.error) failCount++;
+        else okCount++;
+      }
+      if (batch.length < 50) break;
     }
     setCancelingAll(false);
-    showSuccess(t('已撤销当前品种全部挂单'));
+    if (failCount === 0 && okCount > 0) {
+      showSuccess(t('已撤销当前品种全部挂单（{{count}} 笔）', { count: okCount }));
+    } else if (failCount > 0) {
+      showError(
+        t('部分撤单失败：成功 {{ok}} 笔，失败 {{fail}} 笔', {
+          ok: okCount,
+          fail: failCount,
+        }),
+      );
+    }
     onAccountChanged?.();
     loadOpenOrders();
   };
@@ -353,6 +384,11 @@ const GridBotView = ({
               )}
             />
           )}
+          <Text type='tertiary' size='small'>
+            {t(
+              '说明：一键部署会将区间拆分为多笔真实限价挂单提交撮合；成交后不会在后台自动补挂反向网格单，可按需手动止盈或重新部署。',
+            )}
+          </Text>
         </div>
 
         <div className='trade-card flex flex-col gap-2'>

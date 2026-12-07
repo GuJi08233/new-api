@@ -40,7 +40,7 @@ import {
 const { Text, Title } = Typography;
 
 // 闪电冲榜赛：4 小时闪电赛 & 每日收益率赛。报名费进入奖池，按扣除存取款干扰后的赛段真实收益率排名自动发奖。
-const SprintView = ({ self, perUnit, onAccountChanged, t }) => {
+const SprintView = ({ active = true, self, perUnit, onAccountChanged, t }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState('');
@@ -55,20 +55,23 @@ const SprintView = ({ self, perUnit, onAccountChanged, t }) => {
   }, [t]);
 
   useEffect(() => {
+    if (!active) return undefined;
     load();
     const timer = setInterval(() => {
       if (!document.hidden) load();
     }, 10000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [active, load]);
 
   useEffect(() => {
+    if (!active) return undefined;
+    setNow(Math.floor(Date.now() / 1000));
     const timer = setInterval(
       () => setNow(Math.floor(Date.now() / 1000)),
       1000,
     );
     return () => clearInterval(timer);
-  }, []);
+  }, [active]);
 
   const join = async (kind) => {
     setJoining(kind);

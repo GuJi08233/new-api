@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, ArrowLeftRight, Calculator, Star } from 'lucide-react';
 import CandleChart from './CandleChart';
@@ -53,6 +59,7 @@ const REFRESH_MS = 5_000;
 
 // 一个永续合约的交易页：内联品种切换、行情头(含标记价格、资金费率与倒计时)、K 线、下单面板、盘口、仓位与委托。
 const FuturesView = ({
+  active = true,
   item,
   initialQuote,
   allSymbols,
@@ -84,6 +91,20 @@ const FuturesView = ({
   const [isFav, setIsFav] = useState(() =>
     readTradeFavorites(true).includes(symbol),
   );
+  const prevActiveRef = useRef(active);
+  const dirtyRef = useRef(false);
+
+  useEffect(() => {
+    setIsFav(readTradeFavorites(true).includes(symbol));
+    const onFavChange = (event) => {
+      if (event.detail?.futures === true) {
+        setIsFav(Boolean(event.detail.list?.includes(symbol)));
+      }
+    };
+    window.addEventListener('trade-favorites-changed', onFavChange);
+    return () =>
+      window.removeEventListener('trade-favorites-changed', onFavChange);
+  }, [symbol]);
 
   const toggleFav = () => {
     const list = readTradeFavorites(true);
@@ -102,6 +123,7 @@ const FuturesView = ({
       book: symbol,
       trades: symbol,
       futures: true,
+      enabled: active,
     },
     {
       ticker: (data) => {
@@ -173,22 +195,39 @@ const FuturesView = ({
   }, [symbol]);
 
   useEffect(() => {
+    if (!active) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
     }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [active, refresh]);
 
-  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时马上刷新，不等下一轮。
+  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时马上刷新，不等下一轮；隐藏时记录脏标记待激活后刷新。
   useEffect(() => {
-    if (noticeKey) refresh();
-  }, [noticeKey, refresh]);
+    if (!noticeKey) return;
+    if (active) {
+      refresh();
+    } else {
+      dirtyRef.current = true;
+    }
+  }, [noticeKey, active, refresh]);
 
-  // 资金费结算倒计时每秒走一次。
+  // 从其他标签切回当前合约终端时静默同步最新仓位与委托。
   useEffect(() => {
+    if (active && !prevActiveRef.current) {
+      dirtyRef.current = false;
+      refresh();
+    }
+    prevActiveRef.current = active;
+  }, [active, refresh]);
+
+  // 资金费结算倒计时每秒走一次（隐藏时暂停）。
+  useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [active]);
 
   const bracketInfo = useFuturesBrackets(symbol, t);
   const priceDigits = decimalsOf(item.rules?.tick_size);
@@ -382,6 +421,7 @@ const FuturesView = ({
       <div className='grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_336px]'>
         <div className='flex min-w-0 flex-col gap-4'>
           <CandleChart
+            active={active}
             symbol={symbol}
             klineUrl='/api/trade/futures/klines'
             priceDigits={priceDigits}

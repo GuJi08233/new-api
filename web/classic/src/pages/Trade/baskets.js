@@ -125,9 +125,25 @@ export const PRESET_BASKETS = [
 
 const CUSTOM_BASKETS_KEY = 'trade-custom-baskets:v1';
 
+function customBasketsStorageKey() {
+  try {
+    const raw = window.localStorage.getItem('user');
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && parsed.id != null && String(parsed.id).trim() !== '') {
+      return `${CUSTOM_BASKETS_KEY}:${parsed.id}`;
+    }
+  } catch {
+    // 忽略本地存储异常
+  }
+  return `${CUSTOM_BASKETS_KEY}:anon`;
+}
+
 export function readCustomBaskets() {
   try {
-    const raw = window.localStorage.getItem(CUSTOM_BASKETS_KEY);
+    let raw = window.localStorage.getItem(customBasketsStorageKey());
+    if (raw === null) {
+      raw = window.localStorage.getItem(CUSTOM_BASKETS_KEY);
+    }
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
@@ -145,7 +161,10 @@ export function readCustomBaskets() {
 
 export function writeCustomBaskets(list) {
   try {
-    window.localStorage.setItem(CUSTOM_BASKETS_KEY, JSON.stringify(list));
+    window.localStorage.setItem(
+      customBasketsStorageKey(),
+      JSON.stringify(list),
+    );
   } catch {
     // 忽略本地存储异常
   }

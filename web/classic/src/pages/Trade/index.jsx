@@ -25,7 +25,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Banner,
@@ -57,6 +57,7 @@ import MarketList from './MarketList';
 import NoticeBell from './NoticeBell';
 import TickerStrip from './TickerStrip';
 import TradeView from './TradeView';
+import TransferModal from './TransferModal';
 import {
   formatSignedUsdt,
   formatUsdt,
@@ -64,6 +65,7 @@ import {
   trendClass,
   useTradeStream,
 } from './api';
+import { parseTradePath } from './tradeRouting';
 import './trade.css';
 
 const StrategiesHub = lazy(() => import('./StrategiesHub'));
@@ -98,32 +100,26 @@ function applyTicker(previous, data) {
   };
 }
 
-// 模拟盘：按 Binance 实时盘口买卖现货与永续合约，账户里的钱从主钱包额度转入。/trade 是现货行情，/trade/futures 是
-// 合约行情，/trade/assets 是资产，/trade/leaderboard 是排行榜，/trade/<交易对> 与 /trade/futures/<合约> 是交易页。
+// 模拟盘单页工作台：所有子视图（现货、合约、短线玩法、策略组合、K线盲测、资产、排行榜、市场资讯）
+// 在同一个常驻组件内通过保活面板瞬时切换，同时同步 URL 支持深链与浏览器前进/后退。
 const Trade = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { symbol } = useParams();
   const location = useLocation();
-  const isAssets = location.pathname === '/trade/assets';
-  const isLeaderboard = location.pathname === '/trade/leaderboard';
-  const isInsights = location.pathname === '/trade/insights';
-  const isShort = location.pathname === '/trade/short';
-  const isPrediction = location.pathname === '/trade/prediction';
-  const isShortHub = isShort || isPrediction;
-  const isBaskets = location.pathname === '/trade/baskets';
-  const isArena = location.pathname === '/trade/arena';
-  const isFutures = location.pathname.startsWith('/trade/futures');
-  // 现货行情列表页。资产页与排行榜没有自己的行情，顶部行情条在那里也列现货。
-  const isSpotList =
-    !symbol &&
-    !isFutures &&
-    !isAssets &&
-    !isLeaderboard &&
-    !isInsights &&
-    !isShortHub &&
-    !isBaskets &&
-    !isArena;
+  const parsed = useMemo(
+    () => parseTradePath(location.pathname),
+    [location.pathname],
+  );
+  const { tab: activeNav, symbol, shortSubTab } = parsed;
+  const isFutures = activeNav === 'futures';
+  const isAssets = activeNav === 'assets';
+  const isLeaderboard = activeNav === 'leaderboard';
+  const isInsights = activeNav === 'insights';
+  const isShortHub = activeNav === 'short';
+  const isBaskets = activeNav === 'baskets';
+  const isArena = activeNav === 'arena';
+  const isSpot = activeNav === 'spot';
+
   const [self, setSelf] = useState(null);
   const [market, setMarket] = useState(null);
   const [marketError, setMarketError] = useState('');
@@ -134,6 +130,20 @@ const Trade = () => {
   const [loadError, setLoadError] = useState('');
   // 每来一批新通知加一，当前页面据此刷新仓位与委托。
   const [noticeKey, setNoticeKey] = useState(0);
+  // 顶部快捷划转弹窗（任意标签页内直接打开，无需跳转离开当前交易界面）。
+  const [quickTransfer, setQuickTransfer] = useState(null);
+  // 保活已访问过的一级标签，切换标签不销毁组件，保留图表、筛选与表单状态。
+  const [mountedTabs, setMountedTabs] = useState(() => ({
+    [activeNav]: true,
+  }));
+  // 记住当前在现货/合约打开的交易对，切到资产/排行榜等标签后再切回可零闪烁恢复。
+  const [spotSymbol, setSpotSymbol] = useState(() =>
+    activeNav === 'spot' ? symbol : '',
+  );
+  const [futuresSymbol, setFuturesSymbol] = useState(() =>
+    activeNav === 'futures' ? symbol : '',
+  );
+
   // 顶部行情条的数据：页面上已有的行情推送把每条 24 小时行情发到这里，行情条自己保存，推送不会让整个页面重绘。
   const [tickerFeed] = useState(() => new EventTarget());
   const isMobile = useIsMobile();
@@ -141,6 +151,17 @@ const Trade = () => {
   useEffect(() => {
     initVChartSemiTheme({ isWatchingThemeSwitch: true });
   }, []);
+
+  useEffect(() => {
+    setMountedTabs((prev) =>
+      prev[activeNav] ? prev : { ...prev, [activeNav]: true },
+    );
+    if (activeNav === 'spot') {
+      setSpotSymbol(symbol);
+    } else if (activeNav === 'futures') {
+      setFuturesSymbol(symbol);
+    }
+  }, [activeNav, symbol]);
 
   const loadSelf = useCallback(async () => {
     const res = await tradeGet('/api/trade/self', t);
@@ -174,26 +195,12 @@ const Trade = () => {
     setFuturesQuotes((previous) => mergeQuotes(previous, res.data.symbols));
   }, [t]);
 
+  // 首次进入模拟盘时并行预热账户、现货行情与合约行情，之后标签切换不再重复拉取。
   useEffect(() => {
     loadSelf();
-    if (isBaskets || isArena || isShortHub) {
-      loadMarket();
-      loadFutures();
-    } else if (isFutures) {
-      loadFutures();
-    } else if (!isInsights) {
-      loadMarket();
-    }
-  }, [
-    loadSelf,
-    loadMarket,
-    loadFutures,
-    isFutures,
-    isInsights,
-    isShortHub,
-    isBaskets,
-    isArena,
-  ]);
+    loadMarket();
+    loadFutures();
+  }, [loadSelf, loadMarket, loadFutures]);
 
   const symbols = useMemo(
     () => market?.symbols.map((item) => item.symbol) || [],
@@ -203,6 +210,27 @@ const Trade = () => {
     () => futures?.symbols.map((item) => item.symbol) || [],
     [futures],
   );
+
+  const spotItem = useMemo(
+    () =>
+      spotSymbol
+        ? market?.symbols.find((entry) => entry.symbol === spotSymbol) || null
+        : null,
+    [market, spotSymbol],
+  );
+  const futuresItem = useMemo(
+    () =>
+      futuresSymbol
+        ? futures?.symbols.find((entry) => entry.symbol === futuresSymbol) ||
+          null
+        : null,
+    [futures, futuresSymbol],
+  );
+
+  const spotTerminalActive = isSpot && Boolean(spotSymbol && spotItem);
+  const futuresTerminalActive =
+    isFutures && Boolean(futuresSymbol && futuresItem);
+
   // 行情条只在桌面宽度、模拟盘开放时显示，列的是当前市场(资产页算现货)的全部品种。不显示时交易页只订阅自己的交易对。
   const stripItems = (isFutures ? futures : market)?.symbols || [];
   const showStrip =
@@ -217,19 +245,20 @@ const Trade = () => {
       tickerFeed.dispatchEvent(new CustomEvent('ticker', { detail: data })),
     [tickerFeed],
   );
-  // 现货列表页、策略中心与短线玩法页推全部现货；资产页与排行榜单为行情条订阅。
+
+  // 现货列表页、策略中心与短线玩法页推全部现货；资产页与排行榜单为行情条订阅。终端激活时由终端自带 SSE 推送。
   useTradeStream(
     {
       symbols,
       enabled:
-        isSpotList ||
+        (isSpot && !spotTerminalActive) ||
         isBaskets ||
         isShortHub ||
-        (!symbol && !isFutures && showStrip),
+        ((isAssets || isLeaderboard) && showStrip),
     },
     {
       ticker: (data) => {
-        if (isSpotList || isBaskets || isShortHub)
+        if ((isSpot && !spotTerminalActive) || isBaskets || isShortHub)
           setQuotes((previous) => applyTicker(previous, data));
         publishTicker(data);
       },
@@ -239,7 +268,7 @@ const Trade = () => {
     {
       symbols: futuresSymbols,
       futures: true,
-      enabled: (isFutures && !symbol) || isBaskets || isShortHub,
+      enabled: (isFutures && !futuresTerminalActive) || isBaskets || isShortHub,
     },
     {
       ticker: (data) => {
@@ -268,194 +297,23 @@ const Trade = () => {
       ),
     [market],
   );
-  const item = symbol
-    ? (isFutures ? futures : market)?.symbols.find(
-        (entry) => entry.symbol === symbol,
-      )
-    : null;
-  const openSymbol = (next) => navigate(`/trade/${next}`);
-  const openFutures = (next) => navigate(`/trade/futures/${next}`);
+  const openSymbol = useCallback(
+    (next) => navigate(`/trade/${next}`),
+    [navigate],
+  );
+  const openFutures = useCallback(
+    (next) => navigate(`/trade/futures/${next}`),
+    [navigate],
+  );
+  const backToSpotList = useCallback(() => navigate('/trade'), [navigate]);
+  const backToFuturesList = useCallback(
+    () => navigate('/trade/futures'),
+    [navigate],
+  );
   const onNotice = useCallback(() => {
     loadSelf();
     setNoticeKey((value) => value + 1);
   }, [loadSelf]);
-
-  let content;
-  if (!self) {
-    content = loadError ? (
-      <Empty title={loadError}>
-        <Button onClick={loadSelf}>{t('刷新')}</Button>
-      </Empty>
-    ) : (
-      <Spin size='large' />
-    );
-  } else if (isBaskets) {
-    content = (
-      <Suspense fallback={<Spin size='large' />}>
-        <StrategiesHub
-          self={self}
-          perUnit={perUnit}
-          spotMarket={market}
-          futuresMarket={futures}
-          spotQuotes={quotes}
-          futuresQuotes={futuresQuotes}
-          onOpenSpot={openSymbol}
-          onOpenFutures={openFutures}
-          onAccountChanged={loadSelf}
-          t={t}
-        />
-      </Suspense>
-    );
-  } else if (isArena) {
-    content = (
-      <Suspense fallback={<Spin size='large' />}>
-        <ArenaView
-          spotSymbols={market?.symbols || []}
-          futuresSymbols={futures?.symbols || []}
-          onOpenSpot={openSymbol}
-          onOpenFutures={openFutures}
-          t={t}
-        />
-      </Suspense>
-    );
-  } else if (isShortHub) {
-    content = (
-      <Suspense fallback={<Spin size='large' />}>
-        <ShortPlayHub
-          initialTab={isPrediction ? 'prediction' : 'pk'}
-          self={self}
-          perUnit={perUnit}
-          spotSymbols={market?.symbols || []}
-          futuresSymbols={futures?.symbols || []}
-          spotQuotes={quotes}
-          futuresQuotes={futuresQuotes}
-          onAccountChanged={loadSelf}
-          t={t}
-        />
-      </Suspense>
-    );
-  } else if (isInsights) {
-    content = self.insights ? (
-      <InsightsView t={t} />
-    ) : (
-      <Empty title={t('市场资讯暂未开放')} />
-    );
-  } else if (isLeaderboard) {
-    content = (
-      <LeaderboardView perUnit={perUnit} onAccountChanged={loadSelf} t={t} />
-    );
-  } else if (isAssets) {
-    content = (
-      <AssetsView
-        self={self}
-        perUnit={perUnit}
-        tickers={tickers}
-        onSelfChanged={setSelf}
-        onAccountChanged={loadSelf}
-        onOpenSymbol={openSymbol}
-        onOpenFutures={openFutures}
-        noticeKey={noticeKey}
-        t={t}
-      />
-    );
-  } else if (isFutures && !futures) {
-    content = futuresError ? (
-      <Empty title={futuresError} />
-    ) : (
-      <Spin size='large' />
-    );
-  } else if (isFutures && symbol && !item) {
-    content = <Empty title={t('这个合约没有开放交易')} />;
-  } else if (isFutures && item) {
-    content = (
-      <FuturesView
-        key={item.symbol}
-        item={item}
-        initialQuote={futuresQuotes[item.symbol]}
-        allSymbols={futures.symbols}
-        allQuotes={futuresQuotes}
-        self={self}
-        perUnit={perUnit}
-        market={futures}
-        tickerSymbols={showStrip ? futuresSymbols : null}
-        onTicker={publishTicker}
-        onBack={() => navigate('/trade/futures')}
-        onOpenSymbol={openFutures}
-        onSwitchSpot={item.spot ? () => openSymbol(item.spot) : null}
-        onAccountChanged={loadSelf}
-        noticeKey={noticeKey}
-        t={t}
-      />
-    );
-  } else if (isFutures) {
-    content = (
-      <MarketList
-        futures
-        symbols={futures.symbols}
-        quotes={futuresQuotes}
-        onOpen={openFutures}
-        t={t}
-      />
-    );
-  } else if (!market) {
-    content = marketError ? (
-      <Empty title={marketError} />
-    ) : (
-      <Spin size='large' />
-    );
-  } else if (symbol && !item) {
-    content = <Empty title={t('这个交易对没有开放交易')} />;
-  } else if (item) {
-    content = (
-      <TradeView
-        key={item.symbol}
-        item={item}
-        initialQuote={quotes[item.symbol]}
-        allSymbols={market.symbols}
-        allQuotes={quotes}
-        self={self}
-        perUnit={perUnit}
-        feeBps={market.fee_bps}
-        tickerSymbols={showStrip ? symbols : null}
-        onTicker={publishTicker}
-        onBack={() => navigate('/trade')}
-        onOpenSymbol={openSymbol}
-        onSwitchFutures={
-          item.futures && self?.futures?.enabled
-            ? () => openFutures(item.futures)
-            : null
-        }
-        onAccountChanged={loadSelf}
-        noticeKey={noticeKey}
-        t={t}
-      />
-    );
-  } else {
-    content = (
-      <MarketList
-        symbols={market.symbols}
-        quotes={quotes}
-        onOpen={openSymbol}
-        t={t}
-      />
-    );
-  }
-
-  const activeNav = isAssets
-    ? 'assets'
-    : isLeaderboard
-      ? 'leaderboard'
-      : isInsights
-        ? 'insights'
-        : isShortHub
-          ? 'short'
-          : isBaskets
-            ? 'baskets'
-            : isArena
-              ? 'arena'
-              : isFutures
-                ? 'futures'
-                : 'spot';
 
   const hasShortPlay =
     self?.short_events?.enabled ||
@@ -511,6 +369,20 @@ const Trade = () => {
       : []),
   ];
 
+  const handleNavClick = (key, path) => {
+    // 切换回现货/合约时，若之前已打开某个交易对且当前不在该标签，直接回到该交易对；
+    // 若当前已在交易对详情页再点同一标签，则返回对应行情列表。
+    if (key === 'spot' && activeNav !== 'spot' && spotSymbol) {
+      navigate(`/trade/${spotSymbol}`);
+      return;
+    }
+    if (key === 'futures' && activeNav !== 'futures' && futuresSymbol) {
+      navigate(`/trade/futures/${futuresSymbol}`);
+      return;
+    }
+    navigate(path);
+  };
+
   return (
     <div className='mt-[60px] px-2 pb-6 md:px-4'>
       <div className='mx-auto flex max-w-[1440px] flex-col gap-4'>
@@ -519,7 +391,7 @@ const Trade = () => {
             key={isFutures ? 'futures' : 'spot'}
             items={stripItems}
             feed={tickerFeed}
-            current={symbol}
+            current={isFutures ? futuresSymbol : spotSymbol}
             onOpen={isFutures ? openFutures : openSymbol}
             t={t}
           />
@@ -529,7 +401,7 @@ const Trade = () => {
             <button
               type='button'
               className='trade-brand-title'
-              onClick={() => navigate('/trade')}
+              onClick={backToSpotList}
             >
               <span className='trade-brand-icon'>
                 <CandlestickChart size={16} />
@@ -544,7 +416,7 @@ const Trade = () => {
                   key={key}
                   type='button'
                   className={`trade-nav-pill${activeNav === key ? ' is-active' : ''}`}
-                  onClick={() => navigate(path)}
+                  onClick={() => handleNavClick(key, path)}
                 >
                   <Icon size={14} />
                   <span>{label}</span>
@@ -583,16 +455,14 @@ const Trade = () => {
                   {formatSignedUsdt(self.today_pnl, perUnit)} USDT
                 </span>
               </div>
-              {!isAssets && (
-                <Button
-                  size='small'
-                  theme='light'
-                  icon={<ArrowRightLeft size={14} />}
-                  onClick={() => navigate('/trade/assets')}
-                >
-                  {t('划转')}
-                </Button>
-              )}
+              <Button
+                size='small'
+                theme='light'
+                icon={<ArrowRightLeft size={14} />}
+                onClick={() => setQuickTransfer('in')}
+              >
+                {t('划转')}
+              </Button>
             </div>
           )}
         </div>
@@ -615,7 +485,241 @@ const Trade = () => {
             description={t('合约暂未开放开仓，已有的仓位可以平仓。')}
           />
         )}
-        {content}
+
+        {!self ? (
+          loadError ? (
+            <Empty title={loadError}>
+              <Button onClick={loadSelf}>{t('刷新')}</Button>
+            </Empty>
+          ) : (
+            <Spin size='large' />
+          )
+        ) : (
+          <>
+            {mountedTabs.spot && (
+              <div className={isSpot ? '' : 'hidden'}>
+                {!market ? (
+                  marketError ? (
+                    <Empty title={marketError}>
+                      <Button onClick={loadMarket}>{t('刷新')}</Button>
+                    </Empty>
+                  ) : (
+                    <Spin size='large' />
+                  )
+                ) : (
+                  <>
+                    <div className={spotSymbol ? 'hidden' : ''}>
+                      <MarketList
+                        symbols={market.symbols}
+                        quotes={quotes}
+                        onOpen={openSymbol}
+                        t={t}
+                      />
+                    </div>
+                    {spotSymbol && !spotItem && (
+                      <Empty title={t('这个交易对没有开放交易')}>
+                        <Button onClick={backToSpotList}>
+                          {t('返回行情列表')}
+                        </Button>
+                      </Empty>
+                    )}
+                    {spotItem && (
+                      <TradeView
+                        key={spotItem.symbol}
+                        active={spotTerminalActive}
+                        item={spotItem}
+                        initialQuote={quotes[spotItem.symbol]}
+                        allSymbols={market.symbols}
+                        allQuotes={quotes}
+                        self={self}
+                        perUnit={perUnit}
+                        feeBps={market.fee_bps}
+                        tickerSymbols={showStrip ? symbols : null}
+                        onTicker={publishTicker}
+                        onBack={backToSpotList}
+                        onOpenSymbol={openSymbol}
+                        onSwitchFutures={
+                          spotItem.futures && self?.futures?.enabled
+                            ? () => openFutures(spotItem.futures)
+                            : null
+                        }
+                        onAccountChanged={loadSelf}
+                        noticeKey={noticeKey}
+                        t={t}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {mountedTabs.futures && (
+              <div className={isFutures ? '' : 'hidden'}>
+                {!futures ? (
+                  futuresError ? (
+                    <Empty title={futuresError}>
+                      <Button onClick={loadFutures}>{t('刷新')}</Button>
+                    </Empty>
+                  ) : (
+                    <Spin size='large' />
+                  )
+                ) : (
+                  <>
+                    <div className={futuresSymbol ? 'hidden' : ''}>
+                      <MarketList
+                        futures
+                        symbols={futures.symbols}
+                        quotes={futuresQuotes}
+                        onOpen={openFutures}
+                        t={t}
+                      />
+                    </div>
+                    {futuresSymbol && !futuresItem && (
+                      <Empty title={t('这个合约没有开放交易')}>
+                        <Button onClick={backToFuturesList}>
+                          {t('返回行情列表')}
+                        </Button>
+                      </Empty>
+                    )}
+                    {futuresItem && (
+                      <FuturesView
+                        key={futuresItem.symbol}
+                        active={futuresTerminalActive}
+                        item={futuresItem}
+                        initialQuote={futuresQuotes[futuresItem.symbol]}
+                        allSymbols={futures.symbols}
+                        allQuotes={futuresQuotes}
+                        self={self}
+                        perUnit={perUnit}
+                        market={futures}
+                        tickerSymbols={showStrip ? futuresSymbols : null}
+                        onTicker={publishTicker}
+                        onBack={backToFuturesList}
+                        onOpenSymbol={openFutures}
+                        onSwitchSpot={
+                          futuresItem.spot
+                            ? () => openSymbol(futuresItem.spot)
+                            : null
+                        }
+                        onAccountChanged={loadSelf}
+                        noticeKey={noticeKey}
+                        t={t}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {mountedTabs.short && (
+              <div className={isShortHub ? '' : 'hidden'}>
+                <Suspense fallback={<Spin size='large' />}>
+                  <ShortPlayHub
+                    active={isShortHub}
+                    initialTab={shortSubTab}
+                    self={self}
+                    perUnit={perUnit}
+                    spotSymbols={market?.symbols || []}
+                    futuresSymbols={futures?.symbols || []}
+                    spotQuotes={quotes}
+                    futuresQuotes={futuresQuotes}
+                    onAccountChanged={loadSelf}
+                    t={t}
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {mountedTabs.baskets && (
+              <div className={isBaskets ? '' : 'hidden'}>
+                <Suspense fallback={<Spin size='large' />}>
+                  <StrategiesHub
+                    active={isBaskets}
+                    self={self}
+                    perUnit={perUnit}
+                    spotMarket={market}
+                    futuresMarket={futures}
+                    spotQuotes={quotes}
+                    futuresQuotes={futuresQuotes}
+                    onOpenSpot={openSymbol}
+                    onOpenFutures={openFutures}
+                    onAccountChanged={loadSelf}
+                    t={t}
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {mountedTabs.arena && (
+              <div className={isArena ? '' : 'hidden'}>
+                <Suspense fallback={<Spin size='large' />}>
+                  <ArenaView
+                    active={isArena}
+                    spotSymbols={market?.symbols || []}
+                    futuresSymbols={futures?.symbols || []}
+                    onOpenSpot={openSymbol}
+                    onOpenFutures={openFutures}
+                    t={t}
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {mountedTabs.assets && (
+              <div className={isAssets ? '' : 'hidden'}>
+                <AssetsView
+                  active={isAssets}
+                  self={self}
+                  perUnit={perUnit}
+                  tickers={tickers}
+                  onSelfChanged={setSelf}
+                  onAccountChanged={loadSelf}
+                  onOpenSymbol={openSymbol}
+                  onOpenFutures={openFutures}
+                  noticeKey={noticeKey}
+                  t={t}
+                />
+              </div>
+            )}
+
+            {mountedTabs.leaderboard && (
+              <div className={isLeaderboard ? '' : 'hidden'}>
+                <LeaderboardView
+                  active={isLeaderboard}
+                  perUnit={perUnit}
+                  onAccountChanged={loadSelf}
+                  t={t}
+                />
+              </div>
+            )}
+
+            {mountedTabs.insights && (
+              <div className={isInsights ? '' : 'hidden'}>
+                {self.insights ? (
+                  <InsightsView active={isInsights} t={t} />
+                ) : (
+                  <Empty title={t('市场资讯暂未开放')} />
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {quickTransfer && self && (
+          <TransferModal
+            direction={quickTransfer}
+            self={self}
+            perUnit={perUnit}
+            onClose={() => setQuickTransfer(null)}
+            onDone={(nextSelf) => {
+              if (nextSelf) setSelf(nextSelf);
+              else loadSelf();
+              setQuickTransfer(null);
+            }}
+            t={t}
+          />
+        )}
+
         <Text type='tertiary' size='small' className='text-center'>
           {t('行情来自 Binance，按真实盘口逐档成交，只用于模拟交易。K 线图由')}{' '}
           <a

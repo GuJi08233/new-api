@@ -36,6 +36,7 @@ const TABS = [
 
 // 短线玩法中心：聚合 AI 资产 PK 擂台、全品种极速涨跌、区间高倍与触碰期权、多币种 Polymarket 预测与闪电冲榜赛。
 const ShortPlayHub = ({
+  active = true,
   initialTab = 'pk',
   self,
   perUnit,
@@ -47,10 +48,17 @@ const ShortPlayHub = ({
   t,
 }) => {
   const [tab, setTab] = useState(initialTab);
+  const [mountedSubTabs, setMountedSubTabs] = useState(() => ({
+    [initialTab]: true,
+  }));
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    setMountedSubTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, [tab]);
 
   const shortEnabled = self?.short_events?.enabled !== false;
   const sprintEnabled = self?.sprint?.enabled !== false;
@@ -92,42 +100,65 @@ const ShortPlayHub = ({
         </div>
       </div>
 
-      {tab === 'prediction' ? (
-        predictionEnabled ? (
-          <PredictionView
-            self={self}
-            perUnit={perUnit}
-            onAccountChanged={onAccountChanged}
-            t={t}
-          />
-        ) : (
-          <Empty title={t('多币种预测暂未开放')} />
-        )
-      ) : tab === 'sprint' ? (
-        sprintEnabled ? (
-          <SprintView
-            self={self}
-            perUnit={perUnit}
-            onAccountChanged={onAccountChanged}
-            t={t}
-          />
-        ) : (
-          <Empty title={t('闪电冲榜赛暂未开放')} />
-        )
-      ) : shortEnabled ? (
-        <ShortEventsView
-          section={tab}
-          self={self}
-          perUnit={perUnit}
-          spotSymbols={spotSymbols}
-          futuresSymbols={futuresSymbols}
-          spotQuotes={spotQuotes}
-          futuresQuotes={futuresQuotes}
-          onAccountChanged={onAccountChanged}
-          t={t}
-        />
-      ) : (
-        <Empty title={t('短线事件玩法暂未开放')} />
+      {mountedSubTabs.prediction && (
+        <div className={tab === 'prediction' ? '' : 'hidden'}>
+          {predictionEnabled ? (
+            <PredictionView
+              active={active && tab === 'prediction'}
+              self={self}
+              perUnit={perUnit}
+              onAccountChanged={onAccountChanged}
+              t={t}
+            />
+          ) : (
+            <Empty title={t('多币种预测暂未开放')} />
+          )}
+        </div>
+      )}
+
+      {mountedSubTabs.sprint && (
+        <div className={tab === 'sprint' ? '' : 'hidden'}>
+          {sprintEnabled ? (
+            <SprintView
+              active={active && tab === 'sprint'}
+              self={self}
+              perUnit={perUnit}
+              onAccountChanged={onAccountChanged}
+              t={t}
+            />
+          ) : (
+            <Empty title={t('闪电冲榜赛暂未开放')} />
+          )}
+        </div>
+      )}
+
+      {(mountedSubTabs.pk || mountedSubTabs.flash || mountedSubTabs.range) && (
+        <div
+          className={
+            tab === 'pk' || tab === 'flash' || tab === 'range' ? '' : 'hidden'
+          }
+        >
+          {shortEnabled ? (
+            <ShortEventsView
+              active={
+                active && (tab === 'pk' || tab === 'flash' || tab === 'range')
+              }
+              section={
+                tab === 'pk' || tab === 'flash' || tab === 'range' ? tab : 'pk'
+              }
+              self={self}
+              perUnit={perUnit}
+              spotSymbols={spotSymbols}
+              futuresSymbols={futuresSymbols}
+              spotQuotes={spotQuotes}
+              futuresQuotes={futuresQuotes}
+              onAccountChanged={onAccountChanged}
+              t={t}
+            />
+          ) : (
+            <Empty title={t('短线事件玩法暂未开放')} />
+          )}
+        </div>
       )}
     </div>
   );

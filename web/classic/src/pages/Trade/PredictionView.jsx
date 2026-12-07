@@ -66,7 +66,13 @@ function predictionNumber(value, maxDecimals = 8) {
 }
 
 // 多币种多周期 Polymarket 实时盘口涨跌预测：支持 BTC/ETH/SOL/XRP × 5m/15m。
-const PredictionView = ({ self, perUnit, onAccountChanged, t }) => {
+const PredictionView = ({
+  active = true,
+  self,
+  perUnit,
+  onAccountChanged,
+  t,
+}) => {
   const [asset, setAsset] = useState('BTC');
   const [interval, setIntervalValue] = useState('5m');
   const [market, setMarket] = useState(null);
@@ -88,7 +94,7 @@ const PredictionView = ({ self, perUnit, onAccountChanged, t }) => {
   const [now, setNow] = useState(Date.now);
   const [clockOffset, setClockOffset] = useState(0);
   const mounted = useRef(true);
-  const live = usePredictionLive(asset, interval);
+  const live = usePredictionLive(asset, interval, active);
   const intervalSec = interval === '15m' ? 900 : 300;
   const marketKey = `${asset.toLowerCase()}-${interval}`;
 
@@ -100,6 +106,7 @@ const PredictionView = ({ self, perUnit, onAccountChanged, t }) => {
   }, []);
 
   useEffect(() => {
+    if (!active) return undefined;
     let alive = true;
     let timer;
     let controller;
@@ -180,14 +187,16 @@ const PredictionView = ({ self, perUnit, onAccountChanged, t }) => {
       controller?.abort();
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [asset, interval, filter, page, roundPage, refreshKey, t]);
+  }, [active, asset, interval, filter, page, roundPage, refreshKey, t]);
 
   useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
     const timer = setInterval(() => {
       if (!document.hidden) setNow(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [active]);
 
   const serverNow = Math.floor((now + clockOffset) / 1000);
   const round = market?.round;
@@ -448,7 +457,13 @@ const PredictionView = ({ self, perUnit, onAccountChanged, t }) => {
               />
             </div>
           )}
-          <PredictionPricePanel live={live} t={t} />
+          <PredictionPricePanel
+            live={live}
+            asset={asset}
+            interval={interval}
+            active={active}
+            t={t}
+          />
           {!ready && (
             <Banner
               type='warning'

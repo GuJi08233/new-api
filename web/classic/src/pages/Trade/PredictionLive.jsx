@@ -28,10 +28,16 @@ import { chartTime, cssColor, withAlpha } from './api';
 const { Text } = Typography;
 const POLL_MS = 1000;
 
-const formatUsd = (value) =>
+const precisionOfAsset = (asset) => {
+  if (asset === 'XRP') return 4;
+  if (asset === 'SOL') return 3;
+  return 2;
+};
+
+const formatUsd = (value, digits = 2) =>
   `$${Number(value).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   })}`;
 
 const clockOf = (seconds) => {
@@ -42,10 +48,11 @@ const clockOf = (seconds) => {
 };
 
 // usePredictionLive 每秒拉一次价格、本轮目标价与最近成交；支持多币种(BTC/ETH/SOL/XRP)与多周期(5m/15m)。
-export function usePredictionLive(asset = 'BTC', interval = '5m') {
+export function usePredictionLive(asset = 'BTC', interval = '5m', active = true) {
   const [live, setLive] = useState(null);
 
   useEffect(() => {
+    if (!active) return undefined;
     let alive = true;
     let timer;
     let controller;
@@ -98,18 +105,27 @@ export function usePredictionLive(asset = 'BTC', interval = '5m') {
       clearTimeout(timer);
       controller?.abort();
     };
-  }, [asset, interval]);
+  }, [asset, interval, active]);
 
   return live;
 }
 
-// 本轮的 BTC 价格与目标价：价格高于或等于目标价时按现在结束会判涨。图表是本轮开始前 60 秒起的 TWAP 走势，虚线是目标价。
-export const PredictionPricePanel = ({ live, t }) => {
+// 本轮的价格与目标价：价格高于或等于目标价时按现在结束会判涨。虚线是目标价。
+export const PredictionPricePanel = ({
+  live,
+  asset = 'BTC',
+  interval = '5m',
+  active = true,
+  t,
+}) => {
   const theme = useActualTheme();
   const hostRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
   const targetRef = useRef(null);
+  const digits = precisionOfAsset(asset);
+  const minMove = Number((10 ** -digits).toFixed(digits));
+  const isBtcTwap = asset === 'BTC' && interval === '5m';
   const price = Number(live?.price) || 0;
   const target = Number(live?.open_price) || 0;
   const diff = price && target ? price - target : null;
@@ -145,7 +161,7 @@ export const PredictionPricePanel = ({ live, t }) => {
     chartRef.current = chart;
     seriesRef.current = chart.addSeries(AreaSeries, {
       lineWidth: 2,
-      priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+      priceFormat: { type: 'price', precision: digits, minMove },
       priceLineVisible: false,
       // 价格离目标价远时也要看得到目标价那条线：纵轴范围把目标价算进去。
       autoscaleInfoProvider: (original) => {
@@ -167,7 +183,14 @@ export const PredictionPricePanel = ({ live, t }) => {
       seriesRef.current = null;
       targetRef.current = null;
     };
-  }, [theme]);
+  }, [theme, digits, minMove]);
+
+  useEffect(() => {
+    if (!active) return;
+    requestAnimationFrame(() => {
+      chartRef.current?.timeScale().fitContent();
+    });
+  }, [active]);
 
   useEffect(() => {
     const series = seriesRef.current;
@@ -213,14 +236,16 @@ export const PredictionPricePanel = ({ live, t }) => {
       <div className='flex flex-wrap items-end justify-between gap-2'>
         <div>
           <Text type='tertiary' size='small'>
-            {t('BTC 当前价（Chainlink 60 秒 TWAP）')}
+            {isBtcTwap
+              ? t('BTC 当前价（Chainlink 60 秒 TWAP）')
+              : t('{{asset}} 当前价（实时参考价）', { asset })}
           </Text>
           <div
             className={`trade-num text-2xl font-semibold ${
               hasDiff ? (rising ? 'trade-up' : 'trade-down') : ''
             }`}
           >
-            {price ? formatUsd(price) : '—'}
+            {price ? formatUsd(price, digits) : '—'}
           </div>
           {hasDiff && (
             <div
@@ -233,18 +258,27 @@ export const PredictionPricePanel = ({ live, t }) => {
               ) : (
                 <ArrowDownRight size={14} aria-hidden='true' />
               )}
-              {`${rising ? '+' : '-'}${formatUsd(Math.abs(diff))}`}
+              {`${rising ? '+' : '-'}${formatUsd(Math.abs(diff), digits)}`}
             </div>
           )}
         </div>
         <Tooltip
-          content={t(
-            '目标价是本轮开始那一刻往前 60 秒的 Chainlink BTC 时间加权均价（TWAP）。结算看本轮结束时同样口径的 TWAP：不低于目标价判涨，否则判跌。',
-          )}
+          content={
+            isBtcTwap
+              ? t(
+                  '目标价是本轮开始那一刻往前 60 秒的 Chainlink BTC 时间加权均价（TWAP）。结算看本轮结束时同样口径的 TWAP：不低于目标价判涨，否则判跌。',
+                )
+              : t(
+                  '图表与目标价为 {{asset}} 本轮实时参考价，最终结算严格以 Polymarket 官方确认结果为准。',
+                  { asset },
+                )
+          }
         >
           <span className='trade-prediction-target trade-num'>
             <HelpCircle size={12} aria-hidden='true' />
-            {target ? `${t('目标价')} ${formatUsd(target)}` : t('目标价获取中')}
+            {target
+              ? `${t('目标价')} ${formatUsd(target, digits)}`
+              : t('目标价获取中')}
           </span>
         </Tooltip>
       </div>

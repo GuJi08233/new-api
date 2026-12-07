@@ -103,6 +103,7 @@ const CHOICE_LABEL = {
 };
 
 const ShortEventsView = ({
+  active = true,
   section = 'pk',
   self,
   perUnit,
@@ -197,6 +198,7 @@ const ShortEventsView = ({
   }, [section, orderFilter, page, t]);
 
   useEffect(() => {
+    if (!active) return undefined;
     loadConfig();
     loadOrders();
     const timer = setInterval(() => {
@@ -206,15 +208,17 @@ const ShortEventsView = ({
       }
     }, 5000);
     return () => clearInterval(timer);
-  }, [loadConfig, loadOrders]);
+  }, [active, loadConfig, loadOrders]);
 
   useEffect(() => {
+    if (!active) return undefined;
+    setNow(Math.floor(Date.now() / 1000));
     const timer = setInterval(
       () => setNow(Math.floor(Date.now() / 1000)),
       1000,
     );
     return () => clearInterval(timer);
-  }, []);
+  }, [active]);
 
   const submitOrder = async (key, payload, successMsg) => {
     setSubmitting(key);

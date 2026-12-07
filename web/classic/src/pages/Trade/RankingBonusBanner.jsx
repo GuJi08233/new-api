@@ -166,7 +166,7 @@ export default function RankingBonusBanner({
                 type='primary'
                 icon={<Gift size={14} />}
                 loading={claiming}
-                disabled={turnstile.blocked}
+                disabled={!turnstile.ready}
                 onClick={handleClaim}
               >
                 {t('领取 {{amount}} USDT 体验金', { amount: info.reward_usd })}

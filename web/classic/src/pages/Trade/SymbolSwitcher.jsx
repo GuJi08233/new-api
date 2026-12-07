@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Input, Popover, Tag, Typography } from '@douyinfe/semi-ui';
 import { ChevronDown, Search, Star } from 'lucide-react';
 import { changePercent, decimalsOf, formatPrice, trendClass } from './api';
@@ -46,6 +46,18 @@ const SymbolSwitcher = ({
   const [query, setQuery] = useState('');
   const [sector, setSector] = useState('all');
   const [favorites, setFavorites] = useState(() => readTradeFavorites(futures));
+
+  useEffect(() => {
+    setFavorites(readTradeFavorites(futures));
+    const onFavChange = (event) => {
+      if (event.detail?.futures === Boolean(futures)) {
+        setFavorites(Array.isArray(event.detail.list) ? event.detail.list : []);
+      }
+    };
+    window.addEventListener('trade-favorites-changed', onFavChange);
+    return () =>
+      window.removeEventListener('trade-favorites-changed', onFavChange);
+  }, [futures]);
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 

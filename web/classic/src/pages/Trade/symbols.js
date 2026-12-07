@@ -558,16 +558,37 @@ export function matchesSymbolQuery(item, rawQuery, t) {
   );
 }
 
-// 自选收藏读写：现货与合约分别存储，供行情列表、交易页顶部和快捷切换器共享。
+// 自选收藏读写：按登录用户与市场隔离存储，供行情列表、交易页顶部和快捷切换器共享并实时同步。
 const FAV_STORAGE_KEY = 'trade-favorites:v1';
 
-export function favoritesStorageKey(futures = false) {
+export function currentTradeUserScope() {
+  try {
+    const raw = window.localStorage.getItem('user');
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && parsed.id != null && String(parsed.id).trim() !== '') {
+      return String(parsed.id);
+    }
+  } catch {
+    // 忽略本地存储读取异常
+  }
+  return 'anon';
+}
+
+export function favoritesStorageKey(futures = false, scope = currentTradeUserScope()) {
+  return `${FAV_STORAGE_KEY}:${scope}:${futures ? 'futures' : 'spot'}`;
+}
+
+function legacyFavoritesStorageKey(futures = false) {
   return `${FAV_STORAGE_KEY}:${futures ? 'futures' : 'spot'}`;
 }
 
 export function readTradeFavorites(futures = false) {
   try {
-    const raw = window.localStorage.getItem(favoritesStorageKey(futures));
+    const scopedKey = favoritesStorageKey(futures);
+    let raw = window.localStorage.getItem(scopedKey);
+    if (raw === null) {
+      raw = window.localStorage.getItem(legacyFavoritesStorageKey(futures));
+    }
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -583,5 +604,14 @@ export function writeTradeFavorites(futures = false, list = []) {
     );
   } catch {
     // 浏览器禁用本地存储时静默降级为会话内状态
+  }
+  try {
+    window.dispatchEvent(
+      new CustomEvent('trade-favorites-changed', {
+        detail: { futures: Boolean(futures), list },
+      }),
+    );
+  } catch {
+    // 非浏览器测试环境静默忽略
   }
 }

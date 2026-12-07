@@ -344,9 +344,25 @@ export function gradeArenaResult(state) {
   };
 }
 
+function arenaStatsStorageKey() {
+  try {
+    const raw = window.localStorage.getItem('user');
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && parsed.id != null && String(parsed.id).trim() !== '') {
+      return `${ARENA_STATS_STORAGE_KEY}:${parsed.id}`;
+    }
+  } catch {
+    // 忽略本地存储异常
+  }
+  return `${ARENA_STATS_STORAGE_KEY}:anon`;
+}
+
 export function readArenaCareerStats() {
   try {
-    const raw = window.localStorage.getItem(ARENA_STATS_STORAGE_KEY);
+    let raw = window.localStorage.getItem(arenaStatsStorageKey());
+    if (raw === null) {
+      raw = window.localStorage.getItem(ARENA_STATS_STORAGE_KEY);
+    }
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object') {
       return { rounds: 0, wins: 0, bestReturn: 0, history: [] };
@@ -374,7 +390,7 @@ export function recordArenaRound(roundSummary) {
     history: [roundSummary, ...prev.history].slice(0, 10),
   };
   try {
-    window.localStorage.setItem(ARENA_STATS_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(arenaStatsStorageKey(), JSON.stringify(next));
   } catch {
     // 忽略本地存储异常
   }

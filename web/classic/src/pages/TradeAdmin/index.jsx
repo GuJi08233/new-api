@@ -290,6 +290,7 @@ const TradeAdmin = () => {
       return;
     }
     setSaving(true);
+    const applied = { ...savedSetting };
     for (const key of changed) {
       const res = await API.put('/api/option/', {
         key: `trade_setting.${key}`,
@@ -297,12 +298,14 @@ const TradeAdmin = () => {
       });
       if (!res.data.success) {
         setSaving(false);
-        showError(res.data.message);
-        await load();
+        setSavedSetting(applied);
+        showError(`${key}: ${res.data.message}`);
         return;
       }
+      applied[key] = form[key];
     }
     setSaving(false);
+    setSavedSetting(applied);
     showSuccess(t('保存成功'));
     load();
   };

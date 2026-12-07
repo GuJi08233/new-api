@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Grid3x3, Layers, ShieldCheck } from 'lucide-react';
 import BasketsView from './BasketsView';
 import FundingArbView from './FundingArbView';
@@ -31,6 +31,7 @@ const SUB_TABS = [
 
 // 策略与稳健收益中心：主题组合一键配置、期现资金费率套利、智能网格挂单三大策略均直接复用真实模拟盘撮合。
 const StrategiesHub = ({
+  active = true,
   initialTab = 'baskets',
   self,
   perUnit,
@@ -44,6 +45,13 @@ const StrategiesHub = ({
   t,
 }) => {
   const [tab, setTab] = useState(initialTab);
+  const [mountedSubTabs, setMountedSubTabs] = useState(() => ({
+    [initialTab]: true,
+  }));
+
+  useEffect(() => {
+    setMountedSubTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, [tab]);
 
   return (
     <div className='flex flex-col gap-4'>
@@ -61,43 +69,52 @@ const StrategiesHub = ({
         ))}
       </div>
 
-      {tab === 'baskets' && (
-        <BasketsView
-          self={self}
-          perUnit={perUnit}
-          spotMarket={spotMarket}
-          futuresMarket={futuresMarket}
-          spotQuotes={spotQuotes}
-          futuresQuotes={futuresQuotes}
-          onOpenSpot={onOpenSpot}
-          onOpenFutures={onOpenFutures}
-          onAccountChanged={onAccountChanged}
-          t={t}
-        />
+      {mountedSubTabs.baskets && (
+        <div className={tab === 'baskets' ? '' : 'hidden'}>
+          <BasketsView
+            active={active && tab === 'baskets'}
+            self={self}
+            perUnit={perUnit}
+            spotMarket={spotMarket}
+            futuresMarket={futuresMarket}
+            spotQuotes={spotQuotes}
+            futuresQuotes={futuresQuotes}
+            onOpenSpot={onOpenSpot}
+            onOpenFutures={onOpenFutures}
+            onAccountChanged={onAccountChanged}
+            t={t}
+          />
+        </div>
       )}
-      {tab === 'arb' && (
-        <FundingArbView
-          self={self}
-          perUnit={perUnit}
-          spotMarket={spotMarket}
-          futuresMarket={futuresMarket}
-          spotQuotes={spotQuotes}
-          futuresQuotes={futuresQuotes}
-          onAccountChanged={onAccountChanged}
-          t={t}
-        />
+      {mountedSubTabs.arb && (
+        <div className={tab === 'arb' ? '' : 'hidden'}>
+          <FundingArbView
+            active={active && tab === 'arb'}
+            self={self}
+            perUnit={perUnit}
+            spotMarket={spotMarket}
+            futuresMarket={futuresMarket}
+            spotQuotes={spotQuotes}
+            futuresQuotes={futuresQuotes}
+            onAccountChanged={onAccountChanged}
+            t={t}
+          />
+        </div>
       )}
-      {tab === 'grid' && (
-        <GridBotView
-          self={self}
-          perUnit={perUnit}
-          spotMarket={spotMarket}
-          futuresMarket={futuresMarket}
-          spotQuotes={spotQuotes}
-          futuresQuotes={futuresQuotes}
-          onAccountChanged={onAccountChanged}
-          t={t}
-        />
+      {mountedSubTabs.grid && (
+        <div className={tab === 'grid' ? '' : 'hidden'}>
+          <GridBotView
+            active={active && tab === 'grid'}
+            self={self}
+            perUnit={perUnit}
+            spotMarket={spotMarket}
+            futuresMarket={futuresMarket}
+            spotQuotes={spotQuotes}
+            futuresQuotes={futuresQuotes}
+            onAccountChanged={onAccountChanged}
+            t={t}
+          />
+        </div>
       )}
     </div>
   );

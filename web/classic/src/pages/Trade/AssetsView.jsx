@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -56,6 +62,7 @@ const { Text, Title } = Typography;
 
 // 资产页：总资产与盈亏、转入转出、现货持仓、合约仓位、资产分布、30 天总资产曲线、盈亏日历与账单。
 const AssetsView = ({
+  active = true,
   self,
   perUnit,
   tickers,
@@ -75,6 +82,8 @@ const AssetsView = ({
   const [savingLossOrder, setSavingLossOrder] = useState(false);
   const [claimingBonus, setClaimingBonus] = useState(false);
   const [forfeitingBonus, setForfeitingBonus] = useState(false);
+  const prevActiveRef = useRef(active);
+  const dirtyRef = useRef(false);
   const valuation = self?.valuation;
   const bonus = self?.bonus;
   const canClaimFirstBonus = Boolean(
@@ -151,10 +160,26 @@ const AssetsView = ({
     loadFutures();
   }, [loadFutures, refreshKey]);
 
-  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时刷新仓位、曲线、日历与账单。
+  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时刷新仓位、曲线、日历与账单；隐藏时记录脏标记。
   useEffect(() => {
-    if (noticeKey) setRefreshKey((value) => value + 1);
-  }, [noticeKey]);
+    if (!noticeKey) return;
+    if (active) {
+      setRefreshKey((value) => value + 1);
+    } else {
+      dirtyRef.current = true;
+    }
+  }, [noticeKey, active]);
+
+  // 切回资产页时静默刷新并触发图表尺寸重算（处理从 display:none 恢复）。
+  useEffect(() => {
+    if (active && !prevActiveRef.current) {
+      dirtyRef.current = false;
+      setRefreshKey((value) => value + 1);
+      onAccountChanged?.();
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
+    prevActiveRef.current = active;
+  }, [active, onAccountChanged]);
 
   useEffect(() => {
     let alive = true;

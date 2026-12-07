@@ -155,7 +155,7 @@ const PnlCalendar = ({ perUnit, refreshKey, t }) => {
           </Text>
           {!!detail.prediction_pnl && (
             <Text>
-              {t('BTC预测')}{' '}
+              {t('多币预测')}{' '}
               <span
                 className={`trade-num ${trendClass(detail.prediction_pnl)}`}
               >

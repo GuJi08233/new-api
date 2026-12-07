@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Input,
@@ -273,6 +273,18 @@ const MarketList = ({ symbols, quotes, futures = false, onOpen, t }) => {
   const [viewMode, setViewMode] = useState(readViewMode);
   const [cardSort, setCardSort] = useState('default');
   const [favorites, setFavorites] = useState(() => readTradeFavorites(futures));
+
+  useEffect(() => {
+    setFavorites(readTradeFavorites(futures));
+    const onFavChange = (event) => {
+      if (event.detail?.futures === Boolean(futures)) {
+        setFavorites(Array.isArray(event.detail.list) ? event.detail.list : []);
+      }
+    };
+    window.addEventListener('trade-favorites-changed', onFavChange);
+    return () =>
+      window.removeEventListener('trade-favorites-changed', onFavChange);
+  }, [futures]);
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 

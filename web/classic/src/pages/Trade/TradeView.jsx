@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, ArrowLeftRight, Calculator, Star } from 'lucide-react';
 import CandleChart from './CandleChart';
@@ -54,6 +60,7 @@ const REFRESH_MS = 10_000;
 
 // 一个交易对的交易页：内联品种切换、行情头、K 线、下单面板、盘口、当前持仓与委托。
 const TradeView = ({
+  active = true,
   item,
   initialQuote,
   allSymbols,
@@ -82,6 +89,20 @@ const TradeView = ({
   const [isFav, setIsFav] = useState(() =>
     readTradeFavorites(false).includes(symbol),
   );
+  const prevActiveRef = useRef(active);
+  const dirtyRef = useRef(false);
+
+  useEffect(() => {
+    setIsFav(readTradeFavorites(false).includes(symbol));
+    const onFavChange = (event) => {
+      if (event.detail?.futures === false) {
+        setIsFav(Boolean(event.detail.list?.includes(symbol)));
+      }
+    };
+    window.addEventListener('trade-favorites-changed', onFavChange);
+    return () =>
+      window.removeEventListener('trade-favorites-changed', onFavChange);
+  }, [symbol]);
 
   const toggleFav = () => {
     const list = readTradeFavorites(false);
@@ -99,6 +120,7 @@ const TradeView = ({
       kline: symbol,
       book: symbol,
       trades: symbol,
+      enabled: active,
     },
     {
       ticker: (data) => {
@@ -152,16 +174,31 @@ const TradeView = ({
   }, [symbol]);
 
   useEffect(() => {
+    if (!active) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
     }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [active, refresh]);
 
-  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时马上刷新，不等下一轮。
+  // 后台发生了成交、止盈止损或强平(见 NoticeBell)时马上刷新，不等下一轮；隐藏时记录脏标记待激活后刷新。
   useEffect(() => {
-    if (noticeKey) refresh();
-  }, [noticeKey, refresh]);
+    if (!noticeKey) return;
+    if (active) {
+      refresh();
+    } else {
+      dirtyRef.current = true;
+    }
+  }, [noticeKey, active, refresh]);
+
+  // 从其他标签切回当前现货终端时静默同步最新委托与成交。
+  useEffect(() => {
+    if (active && !prevActiveRef.current) {
+      dirtyRef.current = false;
+      refresh();
+    }
+    prevActiveRef.current = active;
+  }, [active, refresh]);
 
   const priceDigits = decimalsOf(item.rules?.tick_size);
   const qtyDigits = decimalsOf(item.rules?.step_size);
@@ -282,6 +319,7 @@ const TradeView = ({
       <div className='grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_336px]'>
         <div className='flex min-w-0 flex-col gap-4'>
           <CandleChart
+            active={active}
             symbol={symbol}
             priceDigits={priceDigits}
             kline={kline}
