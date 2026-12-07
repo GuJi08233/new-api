@@ -90,6 +90,8 @@ type GameSetting struct {
 	Match3      SkillRule `json:"match3"`
 	Flood       SkillRule `json:"flood"`
 	Pipes       SkillRule `json:"pipes"`
+	Dino        SkillRule `json:"dino"`
+	Klotski     SkillRule `json:"klotski"`
 	// Wendao 是问道的开关与九幽秘境的领奖规则；WendaoTournament 是问道里宗门大比的开关与领奖规则。
 	Wendao           SkillRule `json:"wendao"`
 	WendaoTournament SkillRule `json:"wendao_tournament"`
@@ -297,6 +299,8 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"match3":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"flood":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"pipes":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"dino":        {Kind: GameKindSkill},
+	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
 	// 问道：九幽秘境的成绩是打通的重数，奖励档位最多填到 30 重；
 	// 宗门大比的成绩是连胜场数，最多五场，与 pkg/wendao.MaxTierScore 一致。
 	"wendao":            {Kind: GameKindSkill, MaxTierScore: 30},
@@ -681,6 +685,8 @@ func DefaultGameSetting() *GameSetting {
 		Match3:      dailyCoinRule(2, 180),
 		Flood:       dailyCoinRule(2, 150),
 		Pipes:       dailyCoinRule(2, 150),
+		Dino:        dailyCoinRule(400, 120),
+		Klotski:     dailyCoinRule(2, 180),
 		// 问道的秘境一轮要玩很久，打败第一重首领就能领，时长按免费游戏的上限 5 分钟。问道本身默认关闭；宗门大比随问道
 		// 一起开放，连胜三场领 1 个游戏币：照着对手亮出的招式应对基本都能做到，乱点很难。
 		Wendao:           dailyCoinRule(1, 300),
@@ -783,6 +789,10 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Flood, true
 	case "pipes":
 		return s.Pipes, true
+	case "dino":
+		return s.Dino, true
+	case "klotski":
+		return s.Klotski, true
 	case "wendao":
 		return s.Wendao, true
 	case "wendao_tournament":

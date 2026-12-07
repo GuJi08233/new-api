@@ -74,6 +74,7 @@ export const getGameLevelNames = (t) => ({
   match3: [t('简单'), t('普通'), t('困难')],
   flood: ['8×8', '10×10', '12×12'],
   pipes: ['5×5', '7×7', '9×9'],
+  klotski: [t('将拥曹营'), t('指挥若定'), t('横刀立马')],
   // 问道的成绩是九幽秘境打通的重数，读作「打通第 3 重」。
   wendao: Array.from({ length: 30 }, (_, i) =>
     t('第 {{act}} 重', { act: i + 1 }),
@@ -104,6 +105,8 @@ export const GAME_ORDER = [
   'match3',
   'flood',
   'pipes',
+  'dino',
+  'klotski',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -132,7 +135,7 @@ export const GAME_ORDER = [
 
 // 玩法分区与结算类型独立：卡牌区也可以包含下注游戏，每个游戏只属于一个分区。
 export const GAME_SECTIONS = [
-  { key: 'arcade', games: ['tetris', 'snake', 'flappy', 'breakout'] },
+  { key: 'arcade', games: ['tetris', 'snake', 'flappy', 'breakout', 'dino'] },
   { key: 'adventure', games: ['wendao'] },
   {
     key: 'puzzles',
@@ -154,6 +157,7 @@ export const GAME_SECTIONS = [
       'match3',
       'flood',
       'pipes',
+      'klotski',
     ],
   },
   {
@@ -362,6 +366,22 @@ export const getGameMetaMap = (t) => ({
     description: t('旋转管道把中央水源接到每一个出水口，不能有漏水的管口'),
     score: 'level',
     scoreName: t('难度'),
+    isNew: true,
+  },
+  dino: {
+    kind: 'skill',
+    name: t('恐龙快跑'),
+    description: t('跨越沙漠仙人掌、低头躲避翼龙，越跑越快，挑战极限里程'),
+    score: 'points',
+    scoreName: t('距离'),
+    isNew: true,
+  },
+  klotski: {
+    kind: 'skill',
+    name: t('华容道'),
+    description: t('经典三国 4×5 滑块名阵，巧移五虎将与小卒，助曹操从底部脱困'),
+    score: 'level',
+    scoreName: t('阵型'),
     isNew: true,
   },
   // 问道的领奖规则是九幽秘境的，成绩是打通的重数；宗门大比另有一条领奖规则，只在管理端出现。

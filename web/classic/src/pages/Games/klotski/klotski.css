@@ -1,0 +1,256 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* 三国华容道：朱漆紫檀木匣 + 翡翠/鎏金棋子，4×5 比例，支持平滑滑动与跟手拖拽。 */
+
+.klotski-page {
+  --game-main-width: 560px;
+}
+
+.klotski-frame {
+  position: relative;
+  width: min(100%, 360px);
+  padding: 12px 12px 16px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #6d2814 0%, #3d1508 55%, #240c04 100%);
+  border: 2px solid rgba(217, 119, 6, 0.55);
+  box-shadow:
+    0 14px 32px rgba(28, 10, 0, 0.35),
+    inset 0 1px 0 rgba(254, 243, 199, 0.25);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.klotski-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(120, 53, 15, 0.28), transparent 72%),
+    linear-gradient(180deg, #1d0c05 0%, #140803 100%);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* 4×5 棋盘暗纹网格 */
+.klotski-grid-bg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  pointer-events: none;
+}
+
+.klotski-grid-cell {
+  border: 1px solid rgba(217, 119, 6, 0.08);
+}
+
+.klotski-grid-cell.is-exit {
+  background: radial-gradient(
+    circle at 50% 100%,
+    rgba(251, 191, 36, 0.16),
+    transparent 75%
+  );
+}
+
+/* 棋子定位容器：基于百分比坐标平滑过渡 */
+.klotski-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px;
+  border: none;
+  background: none;
+  cursor: default;
+  transition: transform 0.13s ease-out;
+  touch-action: none;
+  z-index: 2;
+}
+
+.klotski-board.is-playing .klotski-piece {
+  cursor: grab;
+}
+
+.klotski-piece.is-dragging {
+  transition: none;
+  cursor: grabbing !important;
+  z-index: 6;
+}
+
+.klotski-piece:focus-visible {
+  outline: none;
+}
+
+.klotski-piece-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  transition:
+    box-shadow 0.14s ease,
+    filter 0.14s ease,
+    border-color 0.14s ease;
+}
+
+/* 曹操：2×2 鎏金朱漆主块 */
+.klotski-piece.is-cao .klotski-piece-face {
+  background: linear-gradient(145deg, #ef4444 0%, #b91c1c 58%, #7f1d1d 100%);
+  border: 2px solid #fbbf24;
+  color: #fef3c7;
+  font-size: 24px;
+  text-shadow: 0 2px 4px rgba(69, 10, 10, 0.7);
+  box-shadow:
+    0 4px 0 #450a0a,
+    inset 0 1px 0 rgba(254, 243, 199, 0.45);
+}
+
+/* 关羽：2×1 翡翠玉块 */
+.klotski-piece.is-guan .klotski-piece-face {
+  background: linear-gradient(145deg, #10b981 0%, #047857 62%, #064e3b 100%);
+  border: 1.5px solid #6ee7b7;
+  color: #ecfdf5;
+  font-size: 19px;
+  text-shadow: 0 1px 3px rgba(6, 78, 59, 0.75);
+  box-shadow:
+    0 4px 0 #022c22,
+    inset 0 1px 0 rgba(209, 250, 229, 0.4);
+}
+
+/* 五虎将：1×2 雕花檀木鎏金竖块 */
+.klotski-piece.is-general .klotski-piece-face {
+  background: linear-gradient(150deg, #f59e0b 0%, #b45309 62%, #78350f 100%);
+  border: 1.5px solid #fde68a;
+  color: #fffbeb;
+  font-size: 18px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  text-shadow: 0 1px 3px rgba(69, 26, 3, 0.7);
+  box-shadow:
+    0 4px 0 #451a03,
+    inset 0 1px 0 rgba(254, 243, 199, 0.4);
+}
+
+/* 小卒：1×1 温润青玉方块 */
+.klotski-piece.is-soldier .klotski-piece-face {
+  background: linear-gradient(145deg, #e2e8f0 0%, #94a3b8 100%);
+  border: 1.5px solid #f8fafc;
+  color: #1e293b;
+  font-size: 16px;
+  box-shadow:
+    0 3px 0 #475569,
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.klotski-piece.is-selected .klotski-piece-face {
+  box-shadow:
+    0 0 0 2.5px #fbbf24,
+    0 4px 14px rgba(251, 191, 36, 0.45);
+  filter: brightness(1.08);
+}
+
+.klotski-board.is-playing .klotski-piece:hover .klotski-piece-face {
+  filter: brightness(1.06);
+}
+
+.klotski-board.is-idle .klotski-piece-face {
+  opacity: 0.78;
+}
+
+/* 底部曹操出口标记 */
+.klotski-exit-gate {
+  margin: 8px auto 0;
+  width: 50%;
+  height: 20px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), rgba(251, 191, 36, 0.45), rgba(251, 191, 36, 0.16));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-top: none;
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.klotski-par-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(var(--semi-amber-7), 1);
+  background: rgba(var(--semi-amber-5), 0.14);
+}
+
+.klotski-par-badge.is-par {
+  color: rgba(var(--semi-green-7), 1);
+  background: rgba(var(--semi-green-5), 0.16);
+}
+
+.klotski-start {
+  flex-direction: column;
+}
+
+.klotski-summary {
+  margin: 0;
+  max-width: 520px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--semi-color-text-2);
+}
+
+.klotski-chip-icon {
+  margin-right: 4px;
+}
+
+.klotski-chip-meta {
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.klotski-chip-reward {
+  margin-left: 6px;
+  color: var(--semi-color-success);
+}
+
+.klotski-play-icon {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+.klotski-preview {
+  margin-top: 10px;
+}

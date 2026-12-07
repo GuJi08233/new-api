@@ -1,0 +1,173 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.dino-page {
+  --game-main-width: 700px;
+}
+
+.dino-board {
+  position: relative;
+  width: min(100%, 660px);
+  aspect-ratio: 600 / 200;
+  border-radius: 14px;
+  border: 1px solid var(--semi-color-border);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+}
+
+.dino-board.is-running {
+  touch-action: none;
+}
+
+.dino-board canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dino-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px;
+  text-align: center;
+  background: color-mix(in srgb, var(--semi-color-bg-1) 76%, transparent);
+  backdrop-filter: blur(2px);
+  animation: dino-fade-in 200ms ease-out;
+}
+
+.dino-overlay.is-hint {
+  justify-content: flex-start;
+  padding-top: 10%;
+  background: none;
+  backdrop-filter: none;
+}
+
+.dino-overlay.is-hint .dino-overlay-title,
+.dino-overlay.is-hint .dino-overlay-text {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--semi-color-bg-1) 78%, transparent);
+}
+
+.dino-overlay.is-result {
+  background: color-mix(in srgb, var(--semi-color-bg-1) 66%, transparent);
+  backdrop-filter: blur(1.5px);
+}
+
+.dino-overlay-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--semi-color-text-0);
+}
+
+.dino-overlay-score {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--semi-color-text-0);
+}
+
+.dino-overlay-text {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--semi-color-text-1);
+}
+
+.dino-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(var(--semi-amber-7), 1);
+  background: rgba(var(--semi-amber-5), 0.18);
+}
+
+.dino-touch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(100%, 660px);
+  margin-top: 10px;
+}
+
+.dino-touch-btn {
+  flex: 1;
+  max-width: 200px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition:
+    background-color 0.12s ease,
+    transform 0.08s ease,
+    border-color 0.12s ease;
+}
+
+.dino-touch-btn:active,
+.dino-touch-btn.is-pressed {
+  transform: scale(0.97);
+  background: rgba(var(--semi-green-5), 0.16);
+  border-color: rgba(var(--semi-green-5), 0.55);
+}
+
+.dino-touch-btn.is-duck:active,
+.dino-touch-btn.is-duck.is-pressed {
+  background: rgba(var(--semi-amber-5), 0.18);
+  border-color: rgba(var(--semi-amber-5), 0.55);
+}
+
+@keyframes dino-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dino-overlay {
+    animation: none;
+  }
+}
