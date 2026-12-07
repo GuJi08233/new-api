@@ -206,12 +206,19 @@ button.landlord-card:disabled {
   cursor: default;
 }
 
+@media (hover: hover) {
+  button.landlord-card:hover:not(:disabled):not(.is-selected) {
+    transform: translateY(-6px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  }
+}
+
 .landlord-card.is-selected {
-  transform: translateY(-15px);
+  transform: translateY(-16px);
   border-color: var(--semi-color-primary);
   box-shadow:
-    inset 0 0 0 1px var(--semi-color-primary),
-    0 3px 7px #00000030;
+    inset 0 0 0 1.5px var(--semi-color-primary),
+    0 6px 14px rgba(0, 0, 0, 0.25);
 }
 
 button.landlord-card:focus-visible {
@@ -373,6 +380,13 @@ button.landlord-card:focus-visible {
   background: var(--semi-color-bg-1);
 }
 
+.landlord-seat-play.is-bomb {
+  box-shadow:
+    0 0 0 2px var(--semi-color-warning),
+    0 0 18px rgba(var(--semi-amber-5), 0.45);
+  background: var(--semi-color-warning-light-default);
+}
+
 @keyframes landlord-play {
   from {
     opacity: 0;
@@ -463,6 +477,28 @@ button.landlord-card:focus-visible {
   background: var(--semi-color-primary-light-default);
   color: var(--semi-color-primary);
   font-size: 12px;
+}
+
+.landlord-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-1);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.landlord-sort-btn:hover {
+  border-color: var(--semi-color-primary);
+  color: var(--semi-color-primary);
 }
 
 /* 每个槽位只占露出的边缘，最后一个留出完整牌宽；20 张也能在窄屏保持一行。 */

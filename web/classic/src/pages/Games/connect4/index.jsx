@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PvpGame from '../common/pvp/PvpGame';
 import { BoardAssist, currentHint } from '../common/pvp/BoardAssist';
@@ -117,6 +117,45 @@ const Connect4Board = ({
     });
     onMove({ col });
   };
+  const dropRef = useRef(drop);
+  dropRef.current = drop;
+  const hoverRef = useRef(hover);
+  hoverRef.current = hover;
+
+  useEffect(() => {
+    if (!playable) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+      }
+      if (
+        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+        event.preventDefault();
+        setHover((c) => (c <= 0 ? 0 : c - 1));
+      } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
+        event.preventDefault();
+        setHover((c) => (c < 0 ? 3 : Math.min(c + 1, COLS - 1)));
+      } else if (event.code >= 'Digit1' && event.code <= 'Digit7') {
+        event.preventDefault();
+        const col = Number(event.code.slice(5)) - 1;
+        setHover(col);
+        dropRef.current(col);
+      } else if (
+        (event.code === 'Enter' || event.code === 'Space') &&
+        hoverRef.current >= 0
+      ) {
+        if (event.target.closest?.('button')) return;
+        event.preventDefault();
+        dropRef.current(hoverRef.current);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playable]);
 
   return (
     <div className='connect4-board-wrap'>

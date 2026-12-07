@@ -22,7 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
 .connect4-board-wrap {
   --connect4-gap: 6px;
   --connect4-pad: 8px;
-  width: min(100%, 460px);
+  width: min(100%, 460px, calc((100dvh - 300px) * 7 / 6));
 }
 
 .connect4-slots,
@@ -93,13 +93,17 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .connect4-disc.is-r {
-  background: #e5484d;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+  background: radial-gradient(circle at 32% 28%, #ff7377, #e5484d 58%, #b82c31);
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.24),
+    inset 0 2px 3px rgba(255, 255, 255, 0.35);
 }
 
 .connect4-disc.is-y {
-  background: #f5c21b;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+  background: radial-gradient(circle at 32% 28%, #ffe169, #f5c21b 58%, #c9940a);
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.2),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45);
 }
 
 .connect4-disc.is-ghost {

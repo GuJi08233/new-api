@@ -23,7 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(100%, 600px);
+  width: min(100%, 540px, calc(100dvh - 285px));
 }
 
 .gomoku-board {
@@ -32,8 +32,11 @@ For commercial licensing, please contact support@quantumnous.com
   height: auto;
   aspect-ratio: 1;
   border-radius: 12px;
-  border: 1px solid rgba(var(--semi-amber-6), 0.35);
-  background: rgba(var(--semi-amber-4), 0.2);
+  border: 1px solid rgba(var(--semi-amber-7), 0.4);
+  background: linear-gradient(145deg, #e7c58b 0%, #dcb270 55%, #cfa059 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 24px -18px rgba(80, 45, 10, 0.65);
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -65,14 +68,14 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .gomoku-grid line {
-  stroke: var(--semi-color-text-2);
+  stroke: #5b3f1e;
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
-  opacity: 0.75;
+  opacity: 0.72;
 }
 
 .gomoku-star {
-  fill: var(--semi-color-text-1);
+  fill: #473015;
 }
 
 .gomoku-stone {
@@ -80,21 +83,28 @@ For commercial licensing, please contact support@quantumnous.com
   vector-effect: non-scaling-stroke;
   transform-box: fill-box;
   transform-origin: center;
+  filter: drop-shadow(0 0.06px 0.08px rgba(0, 0, 0, 0.35));
 }
 
 .gomoku-stone.is-b {
-  fill: #1f2227;
-  stroke: rgba(0, 0, 0, 0.45);
+  stroke: rgba(0, 0, 0, 0.55);
 }
 
 .gomoku-stone.is-w {
-  fill: #fbfbfa;
-  stroke: rgba(0, 0, 0, 0.28);
+  stroke: rgba(0, 0, 0, 0.25);
 }
 
 .gomoku-stone.is-ghost {
   opacity: 0.55;
   pointer-events: none;
+}
+
+.gomoku-stone.is-ghost.is-b {
+  fill: #1f2227;
+}
+
+.gomoku-stone.is-ghost.is-w {
+  fill: #fbfbfa;
 }
 
 .gomoku-stone.is-new {
@@ -103,7 +113,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 .gomoku-last {
   pointer-events: none;
-  fill: var(--semi-color-danger);
+  fill: #ef4444;
+  stroke: #fff;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.gomoku-last.is-on-w {
+  stroke: rgba(255, 255, 255, 0.9);
 }
 
 .gomoku-line-ring {
@@ -112,6 +129,7 @@ For commercial licensing, please contact support@quantumnous.com
   stroke-width: 3px;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
+  animation: gomoku-win-pulse 0.9s ease-in-out infinite alternate;
 }
 
 .gomoku-hint {
@@ -140,16 +158,35 @@ For commercial licensing, please contact support@quantumnous.com
   background: #fbfbfa;
 }
 
-body[theme-mode='dark'] .gomoku-stone.is-b {
-  stroke: rgba(255, 255, 255, 0.35);
+body[theme-mode='dark'] .gomoku-board {
+  border-color: rgba(217, 170, 99, 0.35);
+  background: linear-gradient(145deg, #6e5232 0%, #5c4328 55%, #4d3720 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-body[theme-mode='dark'] .gomoku-stone.is-w {
-  fill: #ececea;
+body[theme-mode='dark'] .gomoku-grid line {
+  stroke: rgba(255, 232, 198, 0.45);
+}
+
+body[theme-mode='dark'] .gomoku-star {
+  fill: rgba(255, 232, 198, 0.72);
+}
+
+body[theme-mode='dark'] .gomoku-stone.is-b {
+  stroke: rgba(255, 255, 255, 0.3);
 }
 
 body[theme-mode='dark'] .gomoku-seat-stone {
   border-color: rgba(255, 255, 255, 0.35);
+}
+
+@keyframes gomoku-win-pulse {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes gomoku-place {

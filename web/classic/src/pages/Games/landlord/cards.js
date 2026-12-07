@@ -20,6 +20,26 @@ For commercial licensing, please contact support@quantumnous.com
 export const cardRank = (card) =>
   card >= 52 ? card - 52 + 16 : Math.floor(card / 4) + 3;
 
+// 手牌排序：'rank' 按点数从大到小，'count' 按同点数张数从多到少(炸弹、三张、对子、单牌)方便一眼看出牌型。
+export function sortHandCards(cards, mode = 'rank') {
+  const ordered = [...(cards || [])].sort((left, right) => right - left);
+  if (mode !== 'count') return ordered;
+  const counts = new Map();
+  for (const card of ordered) {
+    const rank = cardRank(card);
+    counts.set(rank, (counts.get(rank) || 0) + 1);
+  }
+  const hasRocket = ordered.includes(52) && ordered.includes(53);
+  const weight = (card) => {
+    if (hasRocket && card >= 52) return 5;
+    return counts.get(cardRank(card)) || 1;
+  };
+  return ordered.sort((left, right) => {
+    const diff = weight(right) - weight(left);
+    return diff !== 0 ? diff : right - left;
+  });
+}
+
 // 带牌的组合先摆三张/四张/飞机机身，再摆附件；各部分内部仍从大到小摆。
 export function groupPlayedCards(cards, type) {
   const ordered = [...cards].sort((left, right) => right - left);

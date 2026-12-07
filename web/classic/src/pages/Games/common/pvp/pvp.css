@@ -22,12 +22,229 @@ For commercial licensing, please contact support@quantumnous.com
 .pvp-lobby {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  width: 100%;
 }
 
 .pvp-card {
   align-items: stretch;
   gap: 14px;
+}
+
+.pvp-hub-card {
+  padding: 18px 20px;
+}
+
+.pvp-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--semi-color-fill-0);
+  border: 1px solid var(--semi-color-border);
+}
+
+.pvp-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--semi-color-text-1);
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.pvp-mode-tab:hover:not(.is-active) {
+  color: var(--semi-color-text-0);
+  background: var(--semi-color-fill-1);
+}
+
+.pvp-mode-tab.is-active {
+  color: var(--semi-color-primary);
+  background: var(--semi-color-bg-0);
+  box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.22);
+}
+
+.pvp-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--semi-color-primary);
+}
+
+.pvp-mode-badge.is-soft {
+  color: var(--semi-color-text-1);
+  background: var(--semi-color-fill-1);
+}
+
+.pvp-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pvp-pane-sub {
+  text-align: center;
+  font-size: 12px;
+}
+
+.pvp-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pvp-invite-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.pvp-invite-bar .semi-input-wrapper {
+  flex: 1;
+}
+
+.pvp-rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.pvp-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--semi-color-success);
+  box-shadow: 0 0 0 3px var(--semi-color-success-light-default);
+}
+
+.pvp-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 8px;
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-2);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.pvp-refresh-btn:hover:not(:disabled) {
+  color: var(--semi-color-primary);
+  border-color: var(--semi-color-primary);
+}
+
+.pvp-refresh-btn.is-spinning svg {
+  animation: pvp-spin 0.7s linear infinite;
+}
+
+.pvp-ai-pane {
+  padding-top: 6px;
+}
+
+.pvp-ai-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.pvp-level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.pvp-level-card strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pvp-level-card span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--semi-color-text-2);
+}
+
+.pvp-level-card:hover {
+  border-color: var(--semi-color-primary);
+}
+
+.pvp-level-card.is-active {
+  border-color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+  color: var(--semi-color-primary);
+}
+
+.pvp-level-card.is-active span {
+  color: var(--semi-color-primary);
+  font-weight: 600;
+}
+
+.pvp-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+  color: var(--semi-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.pvp-code-pill:hover {
+  opacity: 0.85;
 }
 
 .pvp-card-title {
@@ -106,14 +323,13 @@ For commercial licensing, please contact support@quantumnous.com
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
   color: var(--semi-color-text-1);
 }
 
 .pvp-empty {
-  padding: 16px 0;
+  padding: 14px 0;
   text-align: center;
   font-size: 12px;
   color: var(--semi-color-text-2);
@@ -123,6 +339,8 @@ For commercial licensing, please contact support@quantumnous.com
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .pvp-room-list li {
@@ -222,16 +440,56 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .pvp-clock {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
   flex: none;
-  font-size: 14px;
+  min-width: 44px;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--semi-color-text-1);
 }
 
+.pvp-clock-num {
+  line-height: 1;
+}
+
+.pvp-clock-track {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--semi-color-fill-2);
+  overflow: hidden;
+}
+
+.pvp-clock-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--semi-color-primary);
+  transition: width 0.25s linear;
+}
+
+.pvp-clock.is-warn {
+  color: var(--semi-color-warning);
+}
+
+.pvp-clock.is-warn .pvp-clock-fill {
+  background: var(--semi-color-warning);
+}
+
 .pvp-clock.is-low {
   color: var(--semi-color-danger);
+}
+
+.pvp-clock.is-low .pvp-clock-num {
   animation: pvp-clock-blink 1s steps(2, start) infinite;
+}
+
+.pvp-clock.is-low .pvp-clock-fill {
+  background: var(--semi-color-danger);
 }
 
 .pvp-recent {
@@ -297,6 +555,12 @@ For commercial licensing, please contact support@quantumnous.com
 @keyframes pvp-clock-blink {
   to {
     opacity: 0.4;
+  }
+}
+
+@keyframes pvp-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

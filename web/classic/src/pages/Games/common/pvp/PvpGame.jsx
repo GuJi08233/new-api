@@ -18,9 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Modal } from '@douyinfe/semi-ui';
-import { Users } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { copy, showInfo, showSuccess } from '../../../../helpers';
 import GameLayout from '../GameLayout';
@@ -29,7 +28,7 @@ import { usePlayTurnstile } from '../usePlayTurnstile';
 import { useGameInfo } from '../useGameInfo';
 import { useVisiblePolling } from '../useVisiblePolling';
 import { isRoomOpen, usePvpRoom } from './usePvpRoom';
-import { LOBBY_POLL_MS } from './pvpHelpers';
+import { LOBBY_POLL_MS, extractInviteCode } from './pvpHelpers';
 import { RoomEntryModal } from './RoomEntryModal';
 import { Lobby, PvpSide } from './PvpLobbyPanel';
 import { RoomView } from './PvpRoomStage';
@@ -58,7 +57,6 @@ const PvpGame = ({
   className = '',
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { loading, unavailable, info, reload, patch } = useGameInfo(gameKey);
   const [ai, setAi] = useState(null);
   const [aiResult, setAiResult] = useState(null);
@@ -318,6 +316,11 @@ const PvpGame = ({
             showSuccess(t('邀请链接已复制，发给朋友即可加入'));
           }
         }}
+        onCopyCode={async () => {
+          if (room.code && (await copy(room.code))) {
+            showSuccess(t('邀请码已复制'));
+          }
+        }}
         onBack={backToLobby}
       />
     );
@@ -430,6 +433,13 @@ const PvpGame = ({
           setError('');
           setEntry({ ...item, type: 'join' });
         }}
+        onJoinByCode={(rawCode) => {
+          const code = extractInviteCode(rawCode);
+          if (!code) return;
+          setError('');
+          setEntry({ type: 'join', code });
+        }}
+        onRefreshLobby={pollLobby}
         onStartAi={startAi}
       />
     );
@@ -447,17 +457,6 @@ const PvpGame = ({
       }
       className={`pvp-page ${className}`}
     >
-      {info && (
-        <div className='flex justify-end mb-3'>
-          <Button
-            icon={<Users size={14} />}
-            disabled={busy}
-            onClick={() => navigate('/games/lobby')}
-          >
-            {t('联机大厅')}
-          </Button>
-        </div>
-      )}
       {main}
       {roomEntry && (
         <RoomEntryModal

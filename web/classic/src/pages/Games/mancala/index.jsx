@@ -152,6 +152,28 @@ const MancalaBoard = ({
   const myStore = storeOf(side);
   const theirStore = storeOf(1 - side);
   const playable = canMove && !over && !sowing;
+  const playRef = useRef(play);
+  playRef.current = play;
+
+  useEffect(() => {
+    if (!playable) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+      }
+      if (
+        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      if (event.code >= 'Digit1' && event.code <= 'Digit6') {
+        event.preventDefault();
+        playRef.current(Number(event.code.slice(5)) - 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playable]);
 
   const store = (hole, label) => (
     <div

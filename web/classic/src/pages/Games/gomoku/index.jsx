@@ -183,13 +183,19 @@ const GomokuBoard = ({
           cx={cx}
           cy={cy}
           r={0.43}
+          fill={stone === 'b' ? `url(#${boardId}-b)` : `url(#${boardId}-w)`}
           className={`gomoku-stone is-${stone} ${seen.placed.includes(index) ? 'is-new' : ''}`}
         />
         {line.has(index) && (
           <circle cx={cx} cy={cy} r={0.47} className='gomoku-line-ring' />
         )}
         {index === last && (
-          <circle cx={cx} cy={cy} r={0.11} className='gomoku-last' />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={0.13}
+            className={`gomoku-last is-on-${stone}`}
+          />
         )}
       </g>,
     );
@@ -214,6 +220,18 @@ const GomokuBoard = ({
         onPointerLeave={() => setHover(-1)}
         onPointerUp={handleUp}
       >
+        <defs>
+          <radialGradient id={`${boardId}-b`} cx='35%' cy='30%' r='68%'>
+            <stop offset='0%' stopColor='#4b5260' />
+            <stop offset='45%' stopColor='#20242c' />
+            <stop offset='100%' stopColor='#0d0f13' />
+          </radialGradient>
+          <radialGradient id={`${boardId}-w`} cx='34%' cy='28%' r='70%'>
+            <stop offset='0%' stopColor='#ffffff' />
+            <stop offset='65%' stopColor='#f1f0ea' />
+            <stop offset='100%' stopColor='#d5d2c8' />
+          </radialGradient>
+        </defs>
         <g className='gomoku-grid'>
           {GRID_LINES.map((offset) => (
             <React.Fragment key={offset}>

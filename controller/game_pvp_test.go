@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/landlord"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -348,4 +349,54 @@ func TestPvpAiRestoreExpiredSessionReturnsNoSession(t *testing.T) {
 	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", id).Update("created_at", common.GetTimestamp()-skillSessionTTL-1).Error)
 	assert.Nil(t, player.ok(http.MethodGet, fmt.Sprintf("/api/game/connect4/ai?session_id=%d", id), nil)["session"])
 	assert.Nil(t, player.ok(http.MethodGet, "/api/game/connect4/ai", nil)["session"])
+}
+
+func TestPvpEscrowAndNetOverflowSafety(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Landlord = operation_setting.PvpRule{Enabled: true, MaxStake: 1000, MoveSeconds: 30}
+	}))
+	host := env.player(100, gameTestIpA)
+
+	// createPvpRoom must reject stake * maxLoss >= common.MaxQuota without int64 wrap-around.
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/game/rooms", nil)
+	c.Set("id", host.user.Id)
+	room, _ := createPvpRoom(c, gameLandlord, operation_setting.PvpRule{Enabled: true, MoveSeconds: 30}, model.GameCoins(common.MaxQuota/2+1), false, "")
+	assert.Nil(t, room)
+	assert.Contains(t, w.Body.String(), `"success":false`)
+
+	// finishPvpRoom must reject stake * |score| >= common.MaxQuota without int64 wrap-around.
+	oversized := &model.GameRoom{
+		Game:  gameLandlord,
+		Seats: pvpGames[gameLandlord].seats,
+		Stake: model.GameCoins(common.MaxQuota/2 + 1),
+	}
+	err := finishPvpRoom(oversized, pvpGames[gameLandlord], []int{2, -1, -1}, model.GameRoomEndWin, "{}")
+	require.ErrorIs(t, err, model.ErrGameCoinAmountInvalid)
+}
+
+func TestPvpCancelReturnsRefundedBalanceAndInviteTrimsSpace(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 20}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{
+		"game": gameRps, "stake": 25, "private": true,
+	})
+	code := created["code"].(string)
+	assert.Equal(t, 75.0, host.balance())
+
+	// Preview with surrounding whitespace succeeds.
+	preview := guest.ok(http.MethodGet, "/api/game/rooms/invite?code=%20"+code+"%20", nil)
+	assert.Equal(t, gameRps, preview["game"])
+	assert.Equal(t, 25.0, preview["stake"])
+
+	// Cancel returns the refunded balance directly.
+	id := jsonInt(t, created["id"])
+	cancelled := host.ok(http.MethodPost, gameRoomPath(id, "cancel"), nil)
+	assert.Equal(t, 100.0, cancelled["balance"])
+	assert.Equal(t, 100.0, host.balance())
 }

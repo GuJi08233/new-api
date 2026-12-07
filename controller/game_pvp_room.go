@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -252,7 +253,7 @@ type gameRoomUndoAnswerRequest struct {
 
 // PreviewGameRoomInvite 只读取邀请码对应的入座条件，不扣币、不占座或暴露私密局面。
 func PreviewGameRoomInvite(c *gin.Context) {
-	code := c.Query("code")
+	code := strings.TrimSpace(c.Query("code"))
 	if len(code) != pvpRoomCodeLength {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -324,6 +325,8 @@ func respondGameRoomError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameRoomSameIp)
 	case errors.Is(err, model.ErrGameCoinInsufficient):
 		common.ApiErrorI18n(c, i18n.MsgGameCoinInsufficient)
+	case errors.Is(err, model.ErrGameCoinAmountInvalid):
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 	case errors.Is(err, errPvpIllegalMove):
 		common.ApiErrorI18n(c, i18n.MsgGameMoveInvalid)
 	case errors.Is(err, errPvpUndoUnavailable):
@@ -348,10 +351,15 @@ func respondGameRoomError(c *gin.Context, err error) {
 
 // createPvpRoom 按规则开一个等待对手的房间并押下押注，返回 nil 时已写好错误响应。
 func createPvpRoom(c *gin.Context, game string, rule operation_setting.PvpRule, stake model.GameCoins, private bool, password string) (*model.GameRoom, model.GameCoins) {
+	escrow, err := safeWagerMul(stake, pvpGames[game].maxLoss)
+	if err != nil {
+		respondGameRoomError(c, err)
+		return nil, 0
+	}
 	room := &model.GameRoom{
 		Game:        game,
 		Stake:       stake,
-		Escrow:      stake * model.GameCoins(pvpGames[game].maxLoss),
+		Escrow:      escrow,
 		Seats:       pvpGames[game].seats,
 		Private:     private,
 		Code:        common.GetRandomString(pvpRoomCodeLength),
@@ -478,7 +486,12 @@ func JoinGameRoomById(c *gin.Context) {
 // JoinGameRoomByCode 凭邀请码加入房间，私密房间只能这样加入。
 func JoinGameRoomByCode(c *gin.Context) {
 	var req gameRoomJoinRequest
-	if err := decodeGameRequest(c, &req); err != nil || req.Code == "" || len(req.Password) > pvpRoomPasswordMaxBytes {
+	if err := decodeGameRequest(c, &req); err != nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	req.Code = strings.TrimSpace(req.Code)
+	if req.Code == "" || len(req.Password) > pvpRoomPasswordMaxBytes {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -942,5 +955,10 @@ func CancelGameRoom(c *gin.Context) {
 		}
 		gameRoomWatch.notify(room.Id)
 	}
-	respondGameRoom(c, room, nil)
+	account, err := model.GetGameCoinAccount(c.GetInt("id"))
+	if err != nil {
+		respondGameRoomError(c, err)
+		return
+	}
+	respondGameRoom(c, room, gin.H{"balance": account.Balance})
 }

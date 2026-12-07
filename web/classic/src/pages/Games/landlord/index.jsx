@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Crown, Layers, Lightbulb, Users } from 'lucide-react';
+import { ArrowUpDown, Crown, Layers, Lightbulb, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isRedSuit, SUIT_ICONS } from '../common/cards';
 import PvpGame from '../common/pvp/PvpGame';
-import { groupPlayedCards } from './cards';
+import { groupPlayedCards, sortHandCards } from './cards';
 import { selectedHintIndex, selectionFeedback } from './selection';
 import useCardSelection from './useCardSelection';
 import { playSound } from '../common/sound';
@@ -166,15 +166,23 @@ const LandlordBoard = ({
   sessionId,
 }) => {
   const { t } = useTranslation();
+  const [sortMode, setSortMode] = useState('rank');
   const [hintChoice, setHintChoice] = useState({ key: '', index: -1 });
   // 出牌区里每一手第一次出现时排定的入场延迟，之后重新渲染不再改动，免得动画重来。
   const playDelaysRef = useRef(new Map());
-  const hand = [...(state?.hand || [])].sort((left, right) => right - left);
+  const hand = useMemo(
+    () => sortHandCards(state?.hand || [], sortMode),
+    [state?.hand, sortMode],
+  );
   const bidding = state?.phase === 'bidding';
   const lastPlay = state?.last_play;
   const trick = state?.trick || [];
   const hints = state?.hints || [];
-  const selectionKey = `${state?.phase}/${state?.to_move}/${lastPlay?.seat ?? ''}/${lastPlay?.cards?.join('.') || ''}/${hand.join('.')}`;
+  const rawHandKey = useMemo(
+    () => [...(state?.hand || [])].sort((a, b) => b - a).join('.'),
+    [state?.hand],
+  );
+  const selectionKey = `${state?.phase}/${state?.to_move}/${lastPlay?.seat ?? ''}/${lastPlay?.cards?.join('.') || ''}/${rawHandKey}`;
   const { selected, selectCards, clearSelection, handProps, getCardProps } =
     useCardSelection({
       hand,
@@ -188,6 +196,64 @@ const LandlordBoard = ({
     selectionKey,
   );
   const feedback = selectionFeedback(selected, lastPlay);
+  const canPass = canMove && !bidding && !over && !!lastPlay && lastPlay.seat !== seat;
+  const canPlaySelected = canMove && !bidding && !over && feedback.reason === null;
+
+  const cycleHint = () => {
+    const next = hints.length > 0 ? (hintIndex + 1) % hints.length : -2;
+    selectCards(next >= 0 ? hints[next] : []);
+    setHintChoice({ key: selectionKey, index: next });
+    playSound('click');
+  };
+
+  const shortcutRef = useRef({});
+  shortcutRef.current = {
+    canPlaySelected,
+    canPass,
+    canHint: canMove && !bidding && !over,
+    hasSelection: selected.length > 0,
+    playSelected: () => onMove({ cards: selected }),
+    pass: () => onMove({ pass: true }),
+    cycleHint,
+    clear: () => {
+      clearSelection();
+      setHintChoice({ key: selectionKey, index: -1 });
+    },
+  };
+
+  useEffect(() => {
+    if (!canMove || bidding || over) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+      }
+      if (
+        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      const s = shortcutRef.current;
+      if (event.code === 'KeyH' && s.canHint) {
+        event.preventDefault();
+        s.cycleHint();
+      } else if (event.code === 'KeyP' && s.canPass) {
+        event.preventDefault();
+        s.pass();
+      } else if (event.code === 'Escape' && s.hasSelection) {
+        event.preventDefault();
+        s.clear();
+      } else if (
+        (event.code === 'Enter' || event.code === 'Space') &&
+        s.canPlaySelected &&
+        !event.target.closest?.('button')
+      ) {
+        event.preventDefault();
+        s.playSelected();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canMove, bidding, over]);
   const noHint =
     hintChoice.key === selectionKey &&
     hintChoice.index === -2 &&
@@ -405,7 +471,7 @@ const LandlordBoard = ({
                 {action ? (
                   <div
                     key={playKeys[actionIndex]}
-                    className={`landlord-seat-play ${actionIndex === leadIndex ? 'is-lead' : ''}`}
+                    className={`landlord-seat-play ${actionIndex === leadIndex ? 'is-lead' : ''} ${action.type === 'bomb' || action.type === 'rocket' ? 'is-bomb' : ''}`}
                     style={{
                       animationDelay: `${playDelaysRef.current.get(playKeys[actionIndex])}ms`,
                     }}
@@ -458,7 +524,10 @@ const LandlordBoard = ({
                   (bid > 0 && bid <= state.high_bid) ||
                   (bid === 0 && state.must_bid)
                 }
-                onClick={() => onMove({ bid })}
+                onClick={() => {
+                  playSound('chip');
+                  onMove({ bid });
+                }}
               >
                 {bid === 0 ? t('不叫') : t('叫 {{bid}} 分', { bid })}
               </Button>
@@ -475,12 +544,7 @@ const LandlordBoard = ({
                 icon={<Lightbulb size={16} />}
                 title={t('提示只选牌，不会自动出牌')}
                 disabled={!canMove}
-                onClick={() => {
-                  const next =
-                    hints.length > 0 ? (hintIndex + 1) % hints.length : -2;
-                  selectCards(next >= 0 ? hints[next] : []);
-                  setHintChoice({ key: selectionKey, index: next });
-                }}
+                onClick={cycleHint}
               >
                 {t('提示')}
                 {hintIndex >= 0 && ` ${hintIndex + 1}/${hints.length}`}
@@ -528,6 +592,20 @@ const LandlordBoard = ({
             <span className='landlord-selected-count'>
               {t('已选 {{count}} 张', { count: selected.length })}
             </span>
+          )}
+          {hand.length > 1 && (
+            <button
+              type='button'
+              className='landlord-sort-btn'
+              onClick={() =>
+                setSortMode((current) =>
+                  current === 'rank' ? 'count' : 'rank',
+                )
+              }
+            >
+              <ArrowUpDown size={12} aria-hidden />
+              {sortMode === 'rank' ? t('按张数理牌') : t('按点数理牌')}
+            </button>
           )}
         </div>
         <div

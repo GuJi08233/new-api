@@ -410,6 +410,9 @@ func movePvpAi(c *gin.Context, game *pvpGame) {
 	}
 	aiMove, err := state.aiReply(c.Request.Context(), game)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || c.Request.Context().Err() != nil {
+			return
+		}
 		common.SysError(fmt.Sprintf("%s ai failed in session %d: %v", game.key, session.Id, err))
 		common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 		return

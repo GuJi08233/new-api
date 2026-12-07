@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Bot, Copy, Flag } from 'lucide-react';
+import { Bot, Copy, Flag, KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOutcomeFeedback } from '../effects';
+import { playSound } from '../sound';
 import { StageMessage } from '../SideBox';
 import { formatCoins } from '../api';
 import { isRoomOpen } from './usePvpRoom';
@@ -45,22 +46,48 @@ export const Players = ({ names, labels, toMove, seat, extra }) => (
   </div>
 );
 
-// 时钟自己更新，半秒一次的刻度不触发棋盘、棋谱和手牌重新渲染。
-export const RoomClock = ({ deadline, moveSeconds, clockOffset }) => {
+// 时钟自己更新，半秒一次的刻度不触发棋盘、棋谱和手牌重新渲染。带进度条与最后 5 秒轻声提示。
+export const RoomClock = ({
+  deadline,
+  moveSeconds,
+  clockOffset,
+  warnAudio = false,
+}) => {
   const [now, setNow] = useState(() => Date.now() / 1000);
+  const lastTickRef = useRef(-1);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now() / 1000), 500);
+    const timer = setInterval(() => setNow(Date.now() / 1000), 250);
     return () => clearInterval(timer);
   }, []);
-  const seconds = deadline
+  const remaining = deadline
     ? Math.min(
-        Math.max(Math.ceil(deadline - (now + clockOffset())), 0),
+        Math.max(deadline - (now + clockOffset()), 0),
         moveSeconds || Infinity,
       )
     : 0;
+  const seconds = Math.ceil(remaining);
+  const ratio =
+    moveSeconds > 0 ? Math.max(0, Math.min(1, remaining / moveSeconds)) : 0;
+
+  useEffect(() => {
+    if (!warnAudio || seconds <= 0 || seconds > 5) return;
+    if (lastTickRef.current === seconds) return;
+    lastTickRef.current = seconds;
+    playSound('tick');
+  }, [warnAudio, seconds]);
+
+  const tone = seconds <= 10 ? 'is-low' : seconds <= 15 ? 'is-warn' : '';
   return (
-    <span className={seconds <= 10 ? 'pvp-clock is-low' : 'pvp-clock'}>
-      {seconds}s
+    <span className={`pvp-clock ${tone}`}>
+      <span className='pvp-clock-num'>{seconds}s</span>
+      {moveSeconds > 0 && (
+        <span className='pvp-clock-track' aria-hidden>
+          <span
+            className='pvp-clock-fill'
+            style={{ width: `${Math.round(ratio * 100)}%` }}
+          />
+        </span>
+      )}
     </span>
   );
 };
@@ -84,6 +111,7 @@ export const RoomView = ({
   onCancel,
   onLeave,
   onCopyInvite,
+  onCopyCode,
   onBack,
 }) => {
   const { t } = useTranslation();
@@ -203,6 +231,7 @@ export const RoomView = ({
           deadline={room.deadline}
           moveSeconds={room.move_seconds}
           clockOffset={clockOffset}
+          warnAudio={index === seat && !auto}
         />
       )}
     </React.Fragment>
@@ -253,9 +282,21 @@ export const RoomView = ({
         {room.status === 'waiting' && (
           <>
             {room.code && (
-              <Button icon={<Copy size={14} />} onClick={onCopyInvite}>
-                {t('复制邀请链接')}
-              </Button>
+              <>
+                <button
+                  type='button'
+                  className='pvp-code-pill'
+                  title={t('点击复制邀请码')}
+                  onClick={onCopyCode}
+                >
+                  <KeyRound size={13} aria-hidden />
+                  <span>{room.code}</span>
+                  <Copy size={12} aria-hidden />
+                </button>
+                <Button icon={<Copy size={14} />} onClick={onCopyInvite}>
+                  {t('复制邀请链接')}
+                </Button>
+              </>
             )}
             <Button
               type='danger'

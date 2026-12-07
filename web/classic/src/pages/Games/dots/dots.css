@@ -22,7 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
 .dots-board-wrap {
   --dots-blue: #2f6fe4;
   --dots-red: #e0483d;
-  width: min(100%, 440px);
+  width: min(100%, 420px, calc(100dvh - 300px));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -53,7 +53,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 .dots-edge-hit {
   stroke: transparent;
-  stroke-width: 26;
+  stroke-width: 30;
   stroke-linecap: round;
 }
 
@@ -96,6 +96,16 @@ For commercial licensing, please contact support@quantumnous.com
 .dots-board.is-red .dots-edge.is-hover .dots-edge-line,
 .dots-board.is-red .dots-edge:focus-visible .dots-edge-line {
   stroke: var(--dots-red);
+}
+
+.dots-board .dots-edge.is-capture-preview .dots-edge-line {
+  stroke: var(--semi-color-success);
+  opacity: 0.85;
+}
+
+.dots-board .dots-edge.is-gift-preview .dots-edge-line {
+  stroke: var(--semi-color-warning);
+  opacity: 0.85;
 }
 
 .dots-edge.is-hint .dots-edge-line {

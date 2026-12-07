@@ -208,6 +208,8 @@ For commercial licensing, please contact support@quantumnous.com
 
 .rps-history {
   width: 100%;
+  max-height: 150px;
+  overflow-y: auto;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;

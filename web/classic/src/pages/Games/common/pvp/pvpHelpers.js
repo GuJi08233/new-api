@@ -29,6 +29,22 @@ export function isRoomPasswordTooLong(password) {
   return new TextEncoder().encode(password).length > MAX_ROOM_PASSWORD_BYTES;
 }
 
+// 从用户输入中提取邀请码：支持直接输入 8 位邀请码，或粘贴完整的 ?invite=xxxx 邀请链接。
+export function extractInviteCode(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    const param = url.searchParams.get('invite');
+    if (param) return param.trim();
+  } catch {
+    // 非完整 URL 时按裸邀请码或含 invite= 的片段处理。
+  }
+  const match = trimmed.match(/[?&]invite=([^&#\s]+)/i);
+  if (match) return decodeURIComponent(match[1]).trim();
+  return trimmed;
+}
+
 export function formatSeatOccupancy(t, occupied, seats) {
   return t('{{occupied}}/{{seats}} 人', { occupied, seats });
 }

@@ -136,7 +136,11 @@ const DotsBoard = ({
           if (on && seen.fresh.includes(edge)) classes.push('is-fresh');
           if (on && (state?.last === edge || waiting?.edge === edge))
             classes.push('is-last');
-          if (!on && hover === edge) classes.push('is-hover');
+          if (!on && hover === edge) {
+            classes.push('is-hover');
+            if (effect?.capture) classes.push('is-capture-preview');
+            else if (effect?.gift) classes.push('is-gift-preview');
+          }
           if (!on && shownHint?.x === edge) classes.push('is-hint');
           const open = playable && !on;
           return (

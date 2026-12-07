@@ -412,7 +412,19 @@ func finishPvpRoom(room *model.GameRoom, game *pvpGame, scores []int, reason str
 		if score < -game.maxLoss || score > game.maxLoss*(room.Seats-1) {
 			return fmt.Errorf("game room score %d out of range", score)
 		}
-		result.Nets[seat] = model.GameCoins(score) * room.Stake
+		absScore := score
+		if absScore < 0 {
+			absScore = -absScore
+		}
+		mag, err := safeWagerMul(room.Stake, absScore)
+		if err != nil {
+			return err
+		}
+		if score < 0 {
+			result.Nets[seat] = -mag
+		} else {
+			result.Nets[seat] = mag
+		}
 		if score > 0 {
 			result.Winners = append(result.Winners, seat)
 			if result.WinnerSeat < 0 || score > scores[result.WinnerSeat] {
