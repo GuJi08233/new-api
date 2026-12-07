@@ -208,7 +208,19 @@ ensureModuleMock('@douyinfe/semi-ui', SEMI_KEYS, createSemiMock);
 function ensureLeafMock(specifier, requiredKey, factory) {
   const resolved = require.resolve(specifier);
   const cached = require.cache[resolved];
-  if (cached?.exports && requiredKey in cached.exports) return;
+  if (cached?.exports && requiredKey in cached.exports) {
+    if (requiredKey === 'API' && cached.exports.API) {
+      if (typeof cached.exports.API.get !== 'function') {
+        cached.exports.API.get = () =>
+          Promise.resolve({ data: { success: true, data: {} } });
+      }
+      if (typeof cached.exports.API.post !== 'function') {
+        cached.exports.API.post = () =>
+          Promise.resolve({ data: { success: true, data: {} } });
+      }
+    }
+    return;
+  }
   mock.module(specifier, factory);
 }
 

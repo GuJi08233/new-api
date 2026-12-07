@@ -25,6 +25,7 @@ const sent = [];
 mock.module('../../../helpers', () => ({
   showError: () => {},
   API: {
+    get: () => Promise.resolve({ data: { success: true, data: {} } }),
     post: (url, body) => {
       sent.push({ url, body });
       const reply = replies.shift();

@@ -21,7 +21,15 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  mock,
+  test,
+} from 'bun:test';
 
 const i18n = i18next.createInstance();
 const sent = [];
@@ -139,10 +147,6 @@ mock.module('./sound', () => ({
   playSound: () => {},
   useGameSound: () => ({ muted: false, toggle: () => {} }),
 }));
-mock.module('../sect/parts', () => ({
-  useSectText: () => ({ resources: {} }),
-  eventSentence: () => '',
-}));
 mock.module('../wendao/doufa/Fight', () => ({
   default: (props) => {
     fightProps = props;
@@ -150,16 +154,29 @@ mock.module('../wendao/doufa/Fight', () => ({
   },
 }));
 
+let SectTextProvider;
 let useStepPuzzle;
 let usePvpRoom;
 let Sokoban;
 let DuelRun;
 beforeAll(async () => {
   await i18n.init({ lng: 'zh-CN', resources: {}, fallbackLng: false });
+  ({ SectTextProvider } = await import('../sect/parts'));
   ({ useStepPuzzle } = await import('./useStepPuzzle'));
   ({ usePvpRoom } = await import('./pvp/usePvpRoom'));
   ({ default: Sokoban } = await import('../sokoban'));
   ({ default: DuelRun } = await import('../wendao/duel/DuelRun'));
+});
+
+afterAll(async () => {
+  getReply = () => ok({});
+  postReply = () => ok({});
+  const realFight = await import('../wendao/doufa/Fight?real');
+  mock.module('../wendao/doufa/Fight', () => realFight);
+  const realUseGameInfo = await import('./useGameInfo?real');
+  mock.module('./useGameInfo', () => ({
+    useGameInfo: realUseGameInfo.useGameInfo,
+  }));
 });
 
 function deferred() {
@@ -218,7 +235,11 @@ afterEach(async () => {
 
 async function mount(element) {
   await act(async () => {
-    rendered = create(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>);
+    rendered = create(
+      <I18nextProvider i18n={i18n}>
+        <SectTextProvider>{element}</SectTextProvider>
+      </I18nextProvider>,
+    );
   });
 }
 
