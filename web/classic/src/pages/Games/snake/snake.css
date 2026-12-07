@@ -26,7 +26,7 @@ For commercial licensing, please contact support@quantumnous.com
 /* 场地宽度同时受台面宽度与视口高度约束，整块场地和下面的按钮不用滚动就能看全。 */
 .snake-board {
   position: relative;
-  width: clamp(260px, calc(100vh - 370px), 480px);
+  width: clamp(260px, calc(100dvh - 300px), 480px);
   max-width: 100%;
   aspect-ratio: 1;
   border-radius: 12px;

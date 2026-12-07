@@ -151,15 +151,15 @@ func TestFinishTetrisAppliesAntiBotRules(t *testing.T) {
 	}
 }
 
-// 每个游戏币要玩家今天在这个游戏里累计玩够 MinSecondsPerCoin 秒，时长按重放出的游戏内时长逐局累加：一局 271 秒不够 300 秒，
+// 每个游戏币要玩家今天在这个游戏里累计玩够 MinSecondsPerCoin 秒，时长按重放出的游戏内时长逐局累加：一局时长不够门槛，
 // 达标的奖励先记着；再玩一局累计够了就发。结算结果带着今天累计的时长和待发的奖励，浏览器据此提示还要玩多久。
 func TestFinishTetrisCountsPlayTimeAcrossGames(t *testing.T) {
-	env := newGameTestEnv(t, tetrisSetting(operation_setting.SkillRule{
-		Enabled: true, DailyRewards: 1, Tiers: []operation_setting.RewardTier{{Score: 5000, Coins: 1}}, MinSecondsPerCoin: 300,
-	}))
-	player := env.player(0, gameTestIpA)
 	game := loadTetrisGolden(t)["smart-then-top-out"]
 	played := game.Ticks / tetris.TicksPerSecond
+	env := newGameTestEnv(t, tetrisSetting(operation_setting.SkillRule{
+		Enabled: true, DailyRewards: 1, Tiers: []operation_setting.RewardTier{{Score: 5000, Coins: 1}}, MinSecondsPerCoin: played + 30,
+	}))
+	player := env.player(0, gameTestIpA)
 
 	first := finishTetris(player, startTetrisSession(t, env, player.user.Id, game, int64(played)+10), game)
 	require.Equal(t, true, first["success"], first["message"])

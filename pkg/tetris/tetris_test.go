@@ -219,3 +219,53 @@ func TestReplayRejectsMalformedRecords(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidReplay, name)
 	}
 }
+
+// 落地锁定计时与贴地移动重置：
+// 1. 方块落地后在 lockDelay 帧内不会锁定，满 lockDelay 帧时锁定。
+// 2. 落地期间左右移动或旋转成功会重置锁定计时，延缓判定，但同一高度最多重置 maxLockResets 次，防止无限拖延。
+// 3. 降到更低的行（包含向下踢墙）会清空 lockResets 与 lockTimer。
+func TestLockDelayAndMoveReset(t *testing.T) {
+	// 1. 纯等待落地锁定：把出生方块软降到底后，经过 lockDelay-1 帧仍未锁定，第 lockDelay 帧锁定。
+	g := New(42)
+	for g.fits(g.x, g.y+1, g.rotation) {
+		g.Tick([]Action{ActionSoftDrop})
+	}
+	// 最后一次软降落地时，那一帧末尾已经将 lockTimer 递增为 1。
+	require.Equal(t, 1, g.lockTimer)
+	require.Equal(t, 0, g.Pieces)
+	for i := 0; i < lockDelay-2; i++ {
+		g.Tick(nil)
+		assert.Equal(t, 0, g.Pieces, "should not lock before lockDelay tick %d", i)
+	}
+	g.Tick(nil)
+	assert.Equal(t, 1, g.Pieces, "should lock exactly at lockDelay")
+
+	// 2. 落地后左右来回操作会延缓锁定，直到达到 maxLockResets 上限。
+	g2 := New(42)
+	for g2.fits(g2.x, g2.y+1, g2.rotation) {
+		g2.Tick([]Action{ActionSoftDrop})
+	}
+	require.Equal(t, 1, g2.lockTimer)
+	for reset := 0; reset < maxLockResets; reset++ {
+		for i := 0; i < lockDelay-2; i++ {
+			g2.Tick(nil)
+		}
+		dir := ActionLeft
+		if reset%2 == 1 {
+			dir = ActionRight
+		}
+		g2.Tick([]Action{dir})
+		assert.Equal(t, 0, g2.Pieces, "move reset #%d should delay lock", reset+1)
+		assert.Equal(t, reset+1, g2.lockResets)
+		assert.Equal(t, 1, g2.lockTimer)
+	}
+	// 用完 maxLockResets 次后，即使继续左右移动也不会再重置 lockTimer，满 lockDelay 帧后照常锁定。
+	for i := 0; i < lockDelay-1; i++ {
+		dir := ActionLeft
+		if i%2 == 1 {
+			dir = ActionRight
+		}
+		g2.Tick([]Action{dir})
+	}
+	assert.Equal(t, 1, g2.Pieces, "piece must lock once maxLockResets is exhausted")
+}

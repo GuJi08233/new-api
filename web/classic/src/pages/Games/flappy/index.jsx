@@ -145,8 +145,8 @@ function drawPipe(ctx, pipe, palette) {
   ctx.fill();
 }
 
-// 鸟画在碰撞盒里：圆身子、翅膀、眼睛和嘴，随速度抬头或低头。
-function drawBird(ctx, x, y, angle) {
+// 鸟画在碰撞盒里：圆身子、随拍打扇动的翅膀、眼睛和嘴，随速度抬头或低头。
+function drawBird(ctx, x, y, angle, wingAngle = -0.3) {
   ctx.save();
   ctx.translate(x + BIRD_WIDTH / 2, y + BIRD_HEIGHT / 2);
   ctx.rotate(angle);
@@ -157,10 +157,14 @@ function drawBird(ctx, x, y, angle) {
   ctx.ellipse(0, 0, BIRD_WIDTH / 2 - 1, BIRD_HEIGHT / 2 - 1, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.save();
+  ctx.translate(-5, 2);
+  ctx.rotate(wingAngle);
   ctx.fillStyle = '#f59e0b';
   ctx.beginPath();
-  ctx.ellipse(-5, 2, 8, 5, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 8, 4.8, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(7, -4, 5, 0, Math.PI * 2);
@@ -179,9 +183,9 @@ function drawBird(ctx, x, y, angle) {
   ctx.restore();
 }
 
-// 画出一帧：天空、云、管道、地面、鸟与分数。game 为空时画开局前的画面。
+// 画出一帧：天空、云、管道、地面、粒子、鸟与分数。game 为空时画开局前的画面。
 // 第一次拍翅膀之前鸟上下浮动，只是动画，不影响引擎里的位置。
-function drawScene(canvas, game, now, palette) {
+function drawScene(canvas, game, now, palette, fx = null) {
   if (!canvas) return;
   const ctx = prepareCanvas(canvas, SCREEN_WIDTH, SCREEN_HEIGHT);
   const ticks = game?.ticks || 0;
@@ -217,13 +221,31 @@ function drawScene(canvas, game, now, palette) {
   ctx.fillStyle = palette.grass;
   ctx.fillRect(0, GROUND_Y, SCREEN_WIDTH, 10);
 
+  if (fx && fx.particles.length > 0) {
+    ctx.save();
+    for (const p of fx.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   if (!game || !game.started) {
     const hover = game ? Math.sin(now / 180) * 4 : 0;
-    drawBird(ctx, BIRD_X, BIRD_START_Y + hover, 0);
+    const wing = game ? Math.sin(now / 110) * 0.45 : -0.3;
+    drawBird(ctx, BIRD_X, BIRD_START_Y + hover, 0, wing);
     return;
   }
   const angle = Math.max(-0.45, Math.min(1.2, game.vy / 700));
-  drawBird(ctx, BIRD_X, game.y / SCALE, angle);
+  const sinceFlap = fx ? Math.max(0, game.ticks - fx.lastFlapTick) : 20;
+  const wing =
+    sinceFlap < 12
+      ? -0.75 + (sinceFlap / 12) * 1.05
+      : Math.sin(game.ticks * 0.35) * 0.22;
+  drawBird(ctx, BIRD_X, game.y / SCALE, angle, wing);
   ctx.font = '700 40px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.lineJoin = 'round';
@@ -349,6 +371,7 @@ const Flappy = () => {
       recorder: new FlapRecorder(),
       flap: false,
       elapsed: 0,
+      fx: { particles: [], lastFlapTick: -20 },
       previousBest: info?.best_score || 0,
     };
     replay.beginSession(response.data.session_id);
@@ -394,7 +417,7 @@ const Flappy = () => {
     const loop = (now) => {
       run.elapsed += Math.min(now - last, MAX_FRAME_MS);
       last = now;
-      const { game } = run;
+      const { game, fx } = run;
       while (run.elapsed >= TICK_MS && !game.over && game.ticks < MAX_TICKS) {
         run.elapsed -= TICK_MS;
         const flapped = run.flap;
@@ -402,17 +425,43 @@ const Flappy = () => {
         if (flapped) run.recorder.record(game.ticks);
         const score = game.score;
         game.tick(flapped);
-        if (flapped) playSound('flap');
+        if (flapped) {
+          fx.lastFlapTick = game.ticks;
+          playSound('flap');
+          const by = game.y / SCALE + BIRD_HEIGHT / 2;
+          for (let i = 0; i < 4; i++) {
+            fx.particles.push({
+              x: BIRD_X + 6 + (Math.random() - 0.5) * 6,
+              y: by + 4 + (Math.random() - 0.5) * 4,
+              vx: -1.4 - Math.random() * 1.4,
+              vy: 0.4 + Math.random() * 1.2,
+              size: 1.8 + Math.random() * 1.6,
+              color: '#fef3c7',
+              life: 14 + Math.floor(Math.random() * 8),
+              maxLife: 22,
+            });
+          }
+        }
         if (game.score > score) {
-          playSound('score');
+          playSound('score', {
+            pitch: 1 + Math.min(game.score, 25) * 0.015,
+          });
           float('+1', {
             x: (BIRD_X / SCREEN_WIDTH) * 100,
             y: Math.max((game.y / SCALE / SCREEN_HEIGHT) * 100 - 6, 6),
+            kind: 'gold',
           });
         }
         if (game.over) playSound('hit');
+        for (let i = fx.particles.length - 1; i >= 0; i--) {
+          const p = fx.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life--;
+          if (p.life <= 0) fx.particles.splice(i, 1);
+        }
       }
-      drawScene(canvasRef.current, game, now, paletteRef.current);
+      drawScene(canvasRef.current, game, now, paletteRef.current, fx);
       if (game.over || game.ticks >= MAX_TICKS) {
         submit();
         return;
@@ -456,7 +505,7 @@ const Flappy = () => {
         if (running) flap();
         return;
       }
-      if (event.code === 'KeyP' && phase === 'paused') {
+      if (phase === 'paused') {
         setPhase('playing');
         return;
       }
@@ -637,7 +686,7 @@ const Flappy = () => {
         <SideBox label={t('操作说明')}>
           <RuleList
             items={[
-              t('空格、↑ 或点击画面拍一下翅膀，第一次拍翅膀开始计时'),
+              t('空格、W、↑ 或点击画面拍一下翅膀，第一次拍翅膀开始计时'),
               t('穿过一道管道得 1 分，碰到管道、地面或飞出顶部就结束'),
               t('P 或 Esc 暂停，切到别的页面会自动暂停'),
               t('1 秒内拍翅膀超过 {{limit}} 次会被判定为脚本，不发奖励', {
@@ -671,6 +720,7 @@ const Flappy = () => {
           }}
         >
           <canvas ref={canvasRef} />
+          <Floaters items={floaters} />
           {overlay}
         </div>
         <StageMessage kind={message.kind} note={message.note}>

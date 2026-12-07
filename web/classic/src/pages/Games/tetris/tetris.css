@@ -30,12 +30,12 @@ For commercial licensing, please contact support@quantumnous.com
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .tetris-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.3px;
   color: var(--semi-color-text-0);
@@ -43,10 +43,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 .tetris-layout {
   display: grid;
-  grid-template-columns: 150px auto 200px;
+  grid-template-columns: 146px auto 220px;
   justify-content: center;
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
 
 .tetris-panel {
@@ -103,13 +103,14 @@ For commercial licensing, please contact support@quantumnous.com
 /* 盘面固定 1:2，高度同时受视口高度和宽度约束，保证整块盘面不用滚动就能看全。 */
 .tetris-board {
   position: relative;
-  height: min(600px, calc(100vh - 200px), calc((100vw - 48px) * 2));
+  height: min(600px, calc(100dvh - 150px), calc((100vw - 48px) * 2));
   min-height: 360px;
   aspect-ratio: 1 / 2;
   border-radius: 12px;
   border: 1px solid var(--semi-color-border);
   background: var(--semi-color-fill-0);
   overflow: hidden;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.28);
 }
 
 .tetris-board canvas {
@@ -260,11 +261,13 @@ For commercial licensing, please contact support@quantumnous.com
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 56px;
-  border-radius: 12px;
+  height: 54px;
+  border-radius: 14px;
   border: 1px solid var(--semi-color-border);
   color: var(--semi-color-text-0);
   background: var(--semi-color-bg-1);
+  box-shadow: 0 2px 0 var(--semi-color-border);
+  transition: transform 80ms ease, background-color 80ms ease;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -273,15 +276,16 @@ For commercial licensing, please contact support@quantumnous.com
 
 .tetris-touch-button:active {
   background: var(--semi-color-fill-1);
+  transform: translateY(1px) scale(0.97);
 }
 
 @media (pointer: coarse) {
   .tetris-touch {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
+    gap: 8px;
     max-width: 480px;
-    margin: 16px auto 0;
+    margin: 12px auto 0;
   }
 
   .tetris-keys {
@@ -296,7 +300,7 @@ For commercial licensing, please contact support@quantumnous.com
     grid-template-areas:
       'board left'
       'board right';
-    gap: 12px;
+    gap: 10px;
   }
 
   .tetris-left {
@@ -309,8 +313,8 @@ For commercial licensing, please contact support@quantumnous.com
 
   .tetris-board {
     grid-area: board;
-    height: min(600px, calc(100vh - 300px), calc((100vw - 156px) * 2));
-    min-height: 320px;
+    height: min(560px, calc(100dvh - 260px), calc((100vw - 148px) * 2));
+    min-height: 300px;
   }
 
   .tetris-box {

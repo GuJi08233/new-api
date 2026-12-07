@@ -53,6 +53,16 @@ import {
   BRICK_GAP,
 } from './engine';
 import '../common/puzzles.css';
+import './breakout.css';
+
+const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD']);
+const SCROLL_GUARD_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Space',
+]);
 
 const COLORS = [
   '#fb7185',
@@ -63,19 +73,19 @@ const COLORS = [
   '#a78bfa',
 ];
 
-// 碎砖飞散的碎片：位置、速度与剩余寿命(帧)。只是画面效果，不进引擎。
-function spawnShards(shards, index) {
+// 碎砖或击中硬砖时飞散的碎片：位置、速度与剩余寿命(帧)。只是画面效果，不进引擎。
+function spawnShards(shards, index, count = 10) {
   const x = BRICK_LEFT + (index % COLUMNS) * (BRICK_WIDTH + BRICK_GAP);
   const y =
     BRICK_TOP + Math.floor(index / COLUMNS) * (BRICK_HEIGHT + BRICK_GAP);
   const color = COLORS[Math.floor(index / COLUMNS)];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < count; i++) {
     shards.push({
       x: x + Math.random() * BRICK_WIDTH,
       y: y + Math.random() * BRICK_HEIGHT,
-      vx: (Math.random() - 0.5) * 4,
-      vy: (Math.random() - 0.7) * 3,
-      life: 30 + Math.random() * 15,
+      vx: (Math.random() - 0.5) * 4.4,
+      vy: (Math.random() - 0.7) * 3.4,
+      life: 28 + Math.random() * 16,
       color,
     });
   }
@@ -99,21 +109,21 @@ function drawShards(ctx, shards) {
   ctx.globalAlpha = 1;
 }
 
-// 推进一帧之后和推进之前比较，给击中、碎砖、接球、加宽、掉球配上音效与碎片；连续碎砖不碰挡板算连击，飘字提示。
+// 推进一帧之后和推进之前比较，给击中、碎砖、接球、加宽、掉球配上音效、拖尾与碎片；连续碎砖不碰挡板算连击，飘字提示。
 // 连击只是画面上的鼓励，分数仍按引擎的规则计算。
-function stepFeedback(before, game, effects, float) {
+function stepFeedback(before, game, effects, float, t) {
   let hits = 0;
   game.bricks.forEach((hp, index) => {
     if (hp >= before.bricks[index]) return;
     hits++;
-    if (hp === 0) spawnShards(effects.shards, index);
+    spawnShards(effects.shards, index, hp === 0 ? 11 : 4);
   });
   const broke = game.broken - before.broken;
   if (broke > 0) {
     effects.combo += broke;
     playSound('break', { pitch: 1 + Math.min(effects.combo, 12) / 24 });
     if (effects.combo >= 3) {
-      float(`×${effects.combo}`, {
+      float(t('×{{count}} 连击', { count: effects.combo }), {
         x: 50,
         y: 40,
         kind: effects.combo >= 8 ? 'gold' : 'gain',
@@ -132,15 +142,30 @@ function stepFeedback(before, game, effects, float) {
     effects.combo = 0;
     playSound('peg');
   }
-  if (game.wide > before.wide + 1) playSound('levelUp');
-  if (game.balls.length > before.balls.length) playSound('reveal');
+  if (game.wide > before.wide + 1) {
+    playSound('levelUp');
+    float(t('挡板加宽！'), { x: 50, y: 78, kind: 'gold' });
+  }
+  if (game.balls.length > before.balls.length) {
+    playSound('reveal');
+    float(t('双球！'), { x: 50, y: 52, kind: 'gold' });
+  }
   if (game.lives < before.lives) {
     effects.combo = 0;
+    effects.trails = [];
     playSound('error');
+  }
+  // 记录每个小球最近 8 帧的轨迹，画成发光拖尾。
+  for (const ball of game.balls) {
+    effects.trails.push({ x: ball.x, y: ball.y, life: 8, maxLife: 8 });
+  }
+  for (let i = effects.trails.length - 1; i >= 0; i--) {
+    effects.trails[i].life--;
+    if (effects.trails[i].life <= 0) effects.trails.splice(i, 1);
   }
 }
 
-function drawGame(ctx, game) {
+function drawGame(ctx, game, trails = null) {
   ctx.fillStyle = '#0b1326';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.strokeStyle = '#ffffff08';
@@ -182,7 +207,33 @@ function drawGame(ctx, game) {
   ctx.beginPath();
   ctx.roundRect(game.paddle - half, PADDLE_Y, half * 2, 10, 5);
   ctx.fill();
+  ctx.shadowBlur = 0;
+  if (game.wide > 0) {
+    const ratio = Math.min(1, game.wide / (FPS * 15));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.beginPath();
+    ctx.roundRect(
+      game.paddle - half + 4,
+      PADDLE_Y + 3.5,
+      (half * 2 - 8) * ratio,
+      3,
+      2,
+    );
+    ctx.fill();
+  }
+  if (trails && trails.length > 0 && game.wait === 0) {
+    for (const point of trails) {
+      const alpha = (point.life / point.maxLife) * 0.35;
+      const r = Math.max(1.5, RADIUS * (point.life / point.maxLife) * 0.85);
+      ctx.fillStyle = `rgba(125, 211, 252, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#7dd3fc';
+  ctx.shadowBlur = 8;
   game.balls.forEach((ball) => {
     ctx.beginPath();
     ctx.arc(ball.x, ball.y, RADIUS, 0, Math.PI * 2);
@@ -192,6 +243,7 @@ function drawGame(ctx, game) {
   if (game.wait > 0 && !game.over) {
     ctx.fillStyle = '#ffffffaa';
     ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
     ctx.fillText(String(Math.ceil(game.wait / FPS)), WIDTH / 2, 310);
   }
 }
@@ -217,8 +269,8 @@ const Breakout = () => {
   const sessionRef = useRef(null);
   const submittedRef = useRef(false);
   const pointerRef = useRef(null);
-  // 画面效果：碎片与连击数，跟着一局重置。
-  const effectsRef = useRef({ shards: [], combo: 0 });
+  // 画面效果：碎片、球拖尾与连击数，跟着一局重置。
+  const effectsRef = useRef({ shards: [], trails: [], combo: 0 });
   const [floaters, float] = useFloaters();
   const replay = usePendingReplay('breakout', {
     snapshot: () =>
@@ -283,12 +335,16 @@ const Breakout = () => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = WIDTH * ratio;
-    canvas.height = HEIGHT * ratio;
+    const pixelWidth = Math.round(WIDTH * ratio);
+    const pixelHeight = Math.round(HEIGHT * ratio);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawGame(ctx, engineRef.current);
+    drawGame(ctx, engineRef.current, effectsRef.current.trails);
     if (phase !== 'playing') return undefined;
     let frame,
       last = 0,
@@ -299,9 +355,9 @@ const Breakout = () => {
       const game = engineRef.current;
       while (accumulator >= 1000 / FPS && !game.over) {
         const left =
-          keysRef.current.has('ArrowLeft') || keysRef.current.has('a');
+          keysRef.current.has('ArrowLeft') || keysRef.current.has('KeyA');
         const right =
-          keysRef.current.has('ArrowRight') || keysRef.current.has('d');
+          keysRef.current.has('ArrowRight') || keysRef.current.has('KeyD');
         if (left !== right)
           targetRef.current = Math.max(
             0,
@@ -317,10 +373,10 @@ const Breakout = () => {
           wide: game.wide,
         };
         step(game, target);
-        stepFeedback(before, game, effectsRef.current, float);
+        stepFeedback(before, game, effectsRef.current, float, t);
         accumulator -= 1000 / FPS;
       }
-      drawGame(ctx, game);
+      drawGame(ctx, game, effectsRef.current.trails);
       drawShards(ctx, effectsRef.current.shards);
       if (game.ticks % 12 === 0 || game.over)
         setHud({
@@ -337,28 +393,49 @@ const Breakout = () => {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [loading, unavailable, phase, float]);
+  }, [loading, unavailable, phase, float, t]);
 
   useEffect(() => {
     const down = (event) => {
       if (
-        phase !== 'playing' ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        event.target.closest?.('input,textarea,[contenteditable="true"]')
+        event.target.closest?.('input,textarea,select,[contenteditable="true"]')
       )
         return;
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(key)) {
+      const isPlayingOrPaused = phase === 'playing' || phase === 'paused';
+      if (
+        isPlayingOrPaused &&
+        (event.code === 'KeyP' || event.code === 'Escape')
+      ) {
         event.preventDefault();
-        keysRef.current.add(key);
+        if (!event.repeat) {
+          keysRef.current.clear();
+          setPhase((previous) =>
+            previous === 'playing' ? 'paused' : 'playing',
+          );
+        }
+        return;
+      }
+      if (
+        SCROLL_GUARD_KEYS.has(event.code) &&
+        (isPlayingOrPaused ||
+          (phase !== 'idle' && event.target === document.body))
+      ) {
+        event.preventDefault();
+      }
+      if (phase !== 'playing') return;
+      if (MOVE_KEYS.has(event.code)) {
+        event.preventDefault();
+        keysRef.current.add(event.code);
       }
     };
-    const up = (event) =>
-      keysRef.current.delete(
-        event.key.length === 1 ? event.key.toLowerCase() : event.key,
-      );
+    const up = (event) => {
+      if (MOVE_KEYS.has(event.code)) {
+        keysRef.current.delete(event.code);
+      }
+    };
     const pause = () => {
       keysRef.current.clear();
       setPhase((previous) => (previous === 'playing' ? 'paused' : previous));
@@ -417,7 +494,7 @@ const Breakout = () => {
     inputsRef.current = [];
     targetRef.current = WIDTH / 2;
     keysRef.current.clear();
-    effectsRef.current = { shards: [], combo: 0 };
+    effectsRef.current = { shards: [], trails: [], combo: 0 };
     playSound('start');
     setSession(response.data);
     setResult(null);
@@ -452,6 +529,7 @@ const Breakout = () => {
       unavailable={unavailable}
       balance={info?.balance}
       symbol={info?.symbol}
+      className='breakout-page'
       side={
         info && (
           <SkillSide
@@ -462,7 +540,7 @@ const Breakout = () => {
               <SideBox label={t('操作说明')}>
                 <RuleList
                   items={[
-                    t('移动鼠标、手指或左右方向键控制挡板，接住小球击碎砖块'),
+                    t('移动鼠标、手指或 A / D / 左右方向键控制挡板，P 或 Esc 暂停'),
                     t('双球砖块增加小球，箭头砖块让挡板加宽十五秒'),
                     t('三条生命，全部小球落下才会扣除一条；每局最多五分钟'),
                     t('击中砖块得五分，击碎再得十分，清空棋盘额外得一百分'),

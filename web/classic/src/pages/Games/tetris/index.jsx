@@ -49,6 +49,8 @@ import {
   ACTION,
   HEIGHT,
   InputRecorder,
+  LOCK_DELAY,
+  MAX_LOCK_RESETS,
   MAX_TICKS,
   PIECE_CELLS,
   PREVIEW_SIZE,
@@ -99,14 +101,20 @@ const PIECE_COLORS = [
 // 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 const KEY_BINDINGS = {
   ArrowLeft: 'left',
+  KeyA: 'left',
   ArrowRight: 'right',
+  KeyD: 'right',
   ArrowDown: 'down',
+  KeyS: 'down',
   ArrowUp: 'rotateCW',
+  KeyW: 'rotateCW',
   KeyX: 'rotateCW',
+  KeyQ: 'rotateCCW',
   KeyZ: 'rotateCCW',
   ControlLeft: 'rotateCCW',
   ControlRight: 'rotateCCW',
   Space: 'hardDrop',
+  KeyE: 'hold',
   KeyC: 'hold',
   ShiftLeft: 'hold',
   ShiftRight: 'hold',
@@ -122,8 +130,10 @@ const PRESS_ACTIONS = {
 const ILLUSTRATION_SIZE = { width: 150, height: 150 };
 
 // 按下一个控制键：单次操作排到下一帧执行；左右和下键同时开始计算按住的帧数，由 advanceTick 自动重复。
-function pressControl(run, control) {
+function pressControl(run, control, sourceId = control) {
   if (control === 'left' || control === 'right') {
+    if (run.heldSources[control].has(sourceId)) return;
+    run.heldSources[control].add(sourceId);
     if (run.held[control]) return;
     run.held[control] = true;
     const dir = control === 'left' ? -1 : 1;
@@ -132,6 +142,8 @@ function pressControl(run, control) {
     return;
   }
   if (control === 'down') {
+    if (run.heldSources.down.has(sourceId)) return;
+    run.heldSources.down.add(sourceId);
     if (run.softDrop.held) return;
     run.softDrop = { held: true, ticks: 0 };
     run.pending.push(ACTION.SOFT_DROP);
@@ -141,12 +153,17 @@ function pressControl(run, control) {
 }
 
 // 松开一个控制键。松开当前方向时另一个方向仍按着，就改为向那一边移动。
-function releaseControl(run, control) {
+function releaseControl(run, control, sourceId = control) {
   if (control === 'down') {
-    run.softDrop = { held: false, ticks: 0 };
+    run.heldSources.down.delete(sourceId);
+    if (run.heldSources.down.size === 0) {
+      run.softDrop = { held: false, ticks: 0 };
+    }
     return;
   }
   if (control !== 'left' && control !== 'right') return;
+  run.heldSources[control].delete(sourceId);
+  if (run.heldSources[control].size > 0) return;
   run.held[control] = false;
   const dir = control === 'left' ? -1 : 1;
   if (run.shift.dir !== dir) return;
@@ -162,6 +179,7 @@ function releaseControl(run, control) {
 function releaseAllControls(run) {
   run.pending = [];
   run.held = { left: false, right: false };
+  run.heldSources = { left: new Set(), right: new Set(), down: new Set() };
   run.shift = { dir: 0, ticks: 0 };
   run.softDrop = { held: false, ticks: 0 };
 }
@@ -224,11 +242,92 @@ function drawCell(ctx, x, y, size, color, alpha) {
   ctx.globalAlpha = 1;
 }
 
-// 画出盘面、落点虚影和当前方块；game 为空时只画网格。
-function drawBoard(canvas, game) {
+function createFx() {
+  return {
+    particles: [],
+    flashRows: [],
+    combo: 0,
+    backToBack: false,
+    lastActionWasRotate: false,
+    shakeY: 0,
+  };
+}
+
+function spawnClearParticles(fx, clearedRows, boardSnapshot) {
+  for (const row of clearedRows) {
+    fx.flashRows.push({
+      row,
+      timer: 14,
+      maxTimer: 14,
+      isTetris: clearedRows.length >= 4,
+    });
+    for (let col = 0; col < WIDTH; col++) {
+      const cell = boardSnapshot[row]?.[col] || 0;
+      const color = cell > 0 ? PIECE_COLORS[cell - 1] : '#f8fafc';
+      for (let i = 0; i < 3; i++) {
+        const angle = (Math.random() - 0.5) * Math.PI * 1.4 - Math.PI / 2;
+        const speed = 1.4 + Math.random() * 3.4;
+        fx.particles.push({
+          x: (col + 0.5) * CELL + (Math.random() - 0.5) * 10,
+          y: (row + 0.5) * CELL + (Math.random() - 0.5) * 8,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.6,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 24 + Math.floor(Math.random() * 14),
+          maxLife: 38,
+        });
+      }
+    }
+  }
+}
+
+function spawnDropSparks(fx, cells, color) {
+  for (const [col, row] of cells) {
+    for (let i = 0; i < 2; i++) {
+      fx.particles.push({
+        x: (col + 0.5) * CELL + (Math.random() - 0.5) * 12,
+        y: (row + 0.9) * CELL,
+        vx: (Math.random() - 0.5) * 2.2,
+        vy: -0.6 - Math.random() * 1.6,
+        size: 2 + Math.random() * 2.5,
+        color,
+        life: 14 + Math.floor(Math.random() * 8),
+        maxLife: 22,
+      });
+    }
+  }
+}
+
+function stepFx(fx) {
+  if (!fx) return;
+  if (fx.shakeY > 0.1) {
+    fx.shakeY *= 0.72;
+  } else {
+    fx.shakeY = 0;
+  }
+  for (let i = fx.flashRows.length - 1; i >= 0; i--) {
+    fx.flashRows[i].timer--;
+    if (fx.flashRows[i].timer <= 0) fx.flashRows.splice(i, 1);
+  }
+  for (let i = fx.particles.length - 1; i >= 0; i--) {
+    const p = fx.particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.16;
+    p.life--;
+    if (p.life <= 0) fx.particles.splice(i, 1);
+  }
+}
+
+// 画出盘面、落点虚影、当前方块、落地锁定进度反馈与消行特效；game 为空时只画网格。
+function drawBoard(canvas, game, fx) {
   const width = WIDTH * CELL;
   const height = HEIGHT * CELL;
   const ctx = prepareCanvas(canvas, width, height);
+  if (fx && fx.shakeY > 0) {
+    ctx.translate(0, fx.shakeY);
+  }
   ctx.strokeStyle = 'rgba(127, 127, 127, 0.16)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -250,27 +349,130 @@ function drawBoard(canvas, game) {
       }
     });
   });
-  if (game.over) return;
-  const color = PIECE_COLORS[game.piece];
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  for (const [x, y] of game.cells(game.ghostY())) {
-    ctx.beginPath();
-    ctx.roundRect(
-      x * CELL + 1.5,
-      y * CELL + 1.5,
-      CELL - 3,
-      CELL - 3,
-      CELL * 0.2,
-    );
-    ctx.globalAlpha = 0.18;
-    ctx.fill();
-    ctx.globalAlpha = 0.7;
-    ctx.stroke();
+
+  if (fx) {
+    for (const flash of fx.flashRows) {
+      const alpha = flash.timer / flash.maxTimer;
+      ctx.fillStyle = flash.isTetris
+        ? `rgba(251, 191, 36, ${alpha * 0.72})`
+        : `rgba(255, 255, 255, ${alpha * 0.65})`;
+      ctx.fillRect(0, flash.row * CELL, width, CELL);
+    }
   }
-  ctx.globalAlpha = 1;
-  for (const [x, y] of game.cells()) {
-    drawCell(ctx, x * CELL, y * CELL, CELL, color, 1);
+
+  if (!game.over) {
+    const color = PIECE_COLORS[game.piece];
+    const ghostY = game.ghostY();
+    const grounded = ghostY === game.y;
+    const lockProgress = grounded
+      ? Math.min(1, game.lockTimer / LOCK_DELAY)
+      : 0;
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    for (const [x, y] of game.cells(ghostY)) {
+      ctx.beginPath();
+      ctx.roundRect(
+        x * CELL + 1.5,
+        y * CELL + 1.5,
+        CELL - 3,
+        CELL - 3,
+        CELL * 0.2,
+      );
+      ctx.globalAlpha = 0.18;
+      ctx.fill();
+      ctx.globalAlpha = 0.7;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const [x, y] of game.cells()) {
+      drawCell(ctx, x * CELL, y * CELL, CELL, color, 1);
+      if (grounded) {
+        // 落地后随锁定计时递增高亮脉冲，让玩家直观感受到贴地微调的剩余窗口。
+        const pulse =
+          0.18 + lockProgress * 0.42 + Math.sin(game.ticks * 0.45) * 0.08;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.08, Math.min(0.75, pulse));
+        ctx.fillStyle = lockProgress > 0.72 ? '#fda4af' : '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(
+          x * CELL + 1,
+          y * CELL + 1,
+          CELL - 2,
+          CELL - 2,
+          CELL * 0.2,
+        );
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    if (grounded) {
+      const barMargin = 10;
+      const barWidth = width - barMargin * 2;
+      const barHeight = 5;
+      const barY = height - 10;
+      const remain = Math.max(0, 1 - lockProgress);
+      const resetsLeft = Math.max(0, MAX_LOCK_RESETS - game.lockResets);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+      ctx.beginPath();
+      ctx.roundRect(barMargin - 4, barY - 12, barWidth + 8, 20, 6);
+      ctx.fill();
+
+      // 剩余可重置次数小点（最多 15 颗）
+      const pipGap = 4;
+      const pipWidth =
+        (barWidth - pipGap * (MAX_LOCK_RESETS - 1)) / MAX_LOCK_RESETS;
+      for (let i = 0; i < MAX_LOCK_RESETS; i++) {
+        const active = i < resetsLeft;
+        ctx.fillStyle = active
+          ? resetsLeft <= 4
+            ? '#f59e0b'
+            : '#38bdf8'
+          : 'rgba(148, 163, 184, 0.25)';
+        ctx.beginPath();
+        ctx.roundRect(
+          barMargin + i * (pipWidth + pipGap),
+          barY - 8,
+          pipWidth,
+          3.5,
+          2,
+        );
+        ctx.fill();
+      }
+
+      // 锁定倒计时进度条
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.beginPath();
+      ctx.roundRect(barMargin, barY, barWidth, barHeight, 3);
+      ctx.fill();
+
+      if (remain > 0) {
+        ctx.fillStyle =
+          lockProgress > 0.75
+            ? '#f43f5e'
+            : lockProgress > 0.45
+              ? '#f59e0b'
+              : '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(barMargin, barY, barWidth * remain, barHeight, 3);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  if (fx && fx.particles.length > 0) {
+    ctx.save();
+    for (const p of fx.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.restore();
   }
 }
 
@@ -305,37 +507,125 @@ function drawPreview(canvas, pieces, slots, dimmed) {
 
 const formatNumber = (value) => Number(value || 0).toLocaleString();
 
-// 一帧推进之后和上一帧比较，给这一帧发生的事配上音效与飘字：移动、旋转、暂存、落下、消行与升级。只看引擎的计数，
-// 不改动引擎和上传的操作记录。
-function tickFeedback(previous, game, float, t) {
+function isTSpinPlacement(board, piece, x, y, lastActionWasRotate) {
+  if (piece !== 2 || !lastActionWasRotate) return false;
+  const cx = x + 1;
+  const cy = y + 1;
+  const corners = [
+    [cx - 1, cy - 1],
+    [cx + 1, cy - 1],
+    [cx - 1, cy + 1],
+    [cx + 1, cy + 1],
+  ];
+  let blocked = 0;
+  for (const [col, row] of corners) {
+    if (
+      col < 0 ||
+      col >= WIDTH ||
+      row < 0 ||
+      row >= HEIGHT ||
+      board[row][col] !== 0
+    ) {
+      blocked++;
+    }
+  }
+  return blocked >= 3;
+}
+
+// 一帧推进之后和上一帧比较，给这一帧发生的事配上音效、特效与飘字：移动、旋转、暂存、落下、消行、连击、T-Spin 与升级。
+// 只读取引擎状态，不改动引擎与上传的操作记录。
+function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
   if (game.pieces !== previous.pieces) {
     const cleared = game.lines - previous.lines;
-    if (cleared > 0) {
-      const names = [t('单消'), t('双消'), t('三消'), t('四消！')];
-      playSound(cleared >= 4 ? 'combo' : 'clear');
-      float(
-        `${names[cleared - 1]} +${formatNumber(game.score - previous.score)}`,
-        {
-          y: 45,
-          kind: cleared >= 4 ? 'gold' : 'gain',
-        },
+    const isTSpin =
+      preBoard &&
+      isTSpinPlacement(
+        preBoard,
+        previous.piece,
+        previous.x,
+        previous.y,
+        fx.lastActionWasRotate,
       );
-    } else {
-      playSound('place');
+
+    if (hadHardDrop) {
+      fx.shakeY = 3.5;
+      const dropCells = PIECE_CELLS[previous.piece][previous.rotation].map(
+        ([cx, cy]) => [previous.x + cx, previous.ghostY + cy],
+      );
+      spawnDropSparks(fx, dropCells, PIECE_COLORS[previous.piece]);
     }
+
+    if (cleared > 0) {
+      fx.combo++;
+      const difficult = cleared >= 4 || isTSpin;
+      const b2b = difficult && fx.backToBack;
+      fx.backToBack = difficult;
+
+      // 找出刚刚消除的行号用于精准闪烁与粒子碎裂
+      if (preBoard) {
+        const merged = preBoard.map((row) => row.slice());
+        const lockY = hadHardDrop ? previous.ghostY : previous.y;
+        for (const [cx, cy] of PIECE_CELLS[previous.piece][previous.rotation]) {
+          const r = lockY + cy;
+          const c = previous.x + cx;
+          if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) {
+            merged[r][c] = previous.piece + 1;
+          }
+        }
+        const clearedRows = [];
+        for (let r = 0; r < HEIGHT; r++) {
+          if (merged[r].every((v) => v !== 0)) clearedRows.push(r);
+        }
+        spawnClearParticles(fx, clearedRows, merged);
+      }
+
+      const names = [t('单消'), t('双消'), t('三消'), t('四消！')];
+      const label = isTSpin
+        ? `T-Spin ${names[cleared - 1]}`
+        : names[cleared - 1];
+      const pitch = Math.min(1.5, 1 + (fx.combo - 1) * 0.08);
+      playSound(difficult || fx.combo >= 2 ? 'combo' : 'clear', { pitch });
+      float(`${label} +${formatNumber(game.score - previous.score)}`, {
+        y: 45,
+        kind: difficult ? 'gold' : 'gain',
+      });
+      if (b2b) {
+        float('Back-to-Back!', { y: 36, kind: 'gold' });
+      }
+      if (fx.combo >= 2) {
+        float(t('{{count}} 连击!', { count: fx.combo }), {
+          y: 54,
+          kind: 'gold',
+        });
+      }
+    } else {
+      fx.combo = 0;
+      if (isTSpin) {
+        playSound('sparkle');
+        float('T-Spin!', { y: 45, kind: 'gold' });
+      } else {
+        playSound(hadHardDrop ? 'drop' : 'place');
+      }
+    }
+    fx.lastActionWasRotate = false;
     if (game.level > previous.level) {
       playSound('levelUp');
       float(t('升到 {{level}} 级', { level: game.level }), {
-        y: 30,
+        y: 28,
         kind: 'gold',
       });
     }
   } else if (game.hold !== previous.hold) {
+    fx.lastActionWasRotate = false;
     playSound('click');
   } else if (game.rotation !== previous.rotation) {
+    fx.lastActionWasRotate = true;
     playSound('rotate');
   } else if (game.x !== previous.x) {
+    fx.lastActionWasRotate = false;
     playSound('move');
+  } else if (game.y !== previous.y) {
+    fx.lastActionWasRotate = false;
   }
   return {
     pieces: game.pieces,
@@ -343,8 +633,11 @@ function tickFeedback(previous, game, float, t) {
     score: game.score,
     level: game.level,
     hold: game.hold,
+    piece: game.piece,
     rotation: game.rotation,
     x: game.x,
+    y: game.y,
+    ghostY: game.over ? game.y : game.ghostY(),
   };
 }
 
@@ -481,8 +774,10 @@ const Tetris = () => {
         recorder: new InputRecorder(),
         pending: [],
         held: { left: false, right: false },
+        heldSources: { left: new Set(), right: new Set(), down: new Set() },
         shift: { dir: 0, ticks: 0 },
         softDrop: { held: false, ticks: 0 },
+        fx: createFx(),
         previousBest: rule?.best_score || 0,
       };
       replay.beginSession(sessionId);
@@ -574,7 +869,7 @@ const Tetris = () => {
     let previousHold = '';
     let previousNext = '';
     let previewsResized = true;
-    let feedback = tickFeedback({}, run.game, () => {}, t);
+    let feedback = tickFeedback({}, run.game, run.fx, () => {}, t, false, null);
     const onResize = () => {
       previewsResized = true;
     };
@@ -582,13 +877,24 @@ const Tetris = () => {
     const loop = (now) => {
       elapsed += Math.min(now - last, MAX_FRAME_MS);
       last = now;
-      const { game } = run;
+      const { game, fx } = run;
       while (elapsed >= TICK_MS && !game.over && game.ticks < MAX_TICKS) {
+        const hadHardDrop = run.pending.includes(ACTION.HARD_DROP);
+        const preBoard = game.board.map((row) => row.slice());
         advanceTick(run);
         elapsed -= TICK_MS;
-        feedback = tickFeedback(feedback, game, float, t);
+        feedback = tickFeedback(
+          feedback,
+          game,
+          fx,
+          float,
+          t,
+          hadHardDrop,
+          preBoard,
+        );
+        stepFx(fx);
       }
-      drawBoard(boardRef.current, game);
+      drawBoard(boardRef.current, game, fx);
       const holdKey = `${game.hold}:${game.holdUsed}`;
       if (holdKey !== previousHold || previewsResized) {
         drawPreview(holdRef.current, [game.hold], 1, game.holdUsed);
@@ -625,27 +931,23 @@ const Tetris = () => {
     if (phase !== 'playing' && phase !== 'paused') return undefined;
     const onKeyDown = (event) => {
       if (confirmingRef.current) return;
-      if (event.code === 'KeyP' && !event.repeat) {
+      if ((event.code === 'KeyP' || event.code === 'Escape') && !event.repeat) {
         event.preventDefault();
         setPhase((current) => (current === 'playing' ? 'paused' : 'playing'));
         releaseAllControls(runRef.current);
-        return;
-      }
-      if (event.code === 'Escape') {
-        pauseGame();
         return;
       }
       const control = KEY_BINDINGS[event.code];
       if (!control) return;
       event.preventDefault();
       if (event.repeat || phase !== 'playing') return;
-      pressControl(runRef.current, control);
+      pressControl(runRef.current, control, event.code);
     };
     const onKeyUp = (event) => {
       const control = KEY_BINDINGS[event.code];
       if (!control) return;
       event.preventDefault();
-      releaseControl(runRef.current, control);
+      releaseControl(runRef.current, control, event.code);
     };
     // 切到别的窗口或标签页时自动暂停，暂停期间盘面被遮住。
     const onVisibilityChange = () => {
@@ -940,6 +1242,8 @@ const Tetris = () => {
               <ul>
                 <li>
                   <span>
+                    <kbd>A</kbd>
+                    <kbd>D</kbd>
                     <kbd>←</kbd>
                     <kbd>→</kbd>
                   </span>
@@ -947,6 +1251,7 @@ const Tetris = () => {
                 </li>
                 <li>
                   <span>
+                    <kbd>S</kbd>
                     <kbd>↓</kbd>
                   </span>
                   {t('软降')}
@@ -959,6 +1264,7 @@ const Tetris = () => {
                 </li>
                 <li>
                   <span>
+                    <kbd>W</kbd>
                     <kbd>↑</kbd>
                     <kbd>X</kbd>
                   </span>
@@ -966,6 +1272,7 @@ const Tetris = () => {
                 </li>
                 <li>
                   <span>
+                    <kbd>Q</kbd>
                     <kbd>Z</kbd>
                     <kbd>Ctrl</kbd>
                   </span>
@@ -973,6 +1280,7 @@ const Tetris = () => {
                 </li>
                 <li>
                   <span>
+                    <kbd>E</kbd>
                     <kbd>C</kbd>
                     <kbd>Shift</kbd>
                   </span>
@@ -1006,27 +1314,33 @@ const Tetris = () => {
                   return;
                 touchPointersRef.current.set(event.pointerId, control);
                 event.currentTarget.setPointerCapture?.(event.pointerId);
-                pressControl(runRef.current, control);
+                pressControl(
+                  runRef.current,
+                  control,
+                  `touch:${event.pointerId}`,
+                );
               }}
               onPointerUp={(event) => {
                 if (touchPointersRef.current.get(event.pointerId) !== control)
                   return;
                 touchPointersRef.current.delete(event.pointerId);
-                if (
-                  ![...touchPointersRef.current.values()].includes(control) &&
-                  runRef.current
-                )
-                  releaseControl(runRef.current, control);
+                if (runRef.current)
+                  releaseControl(
+                    runRef.current,
+                    control,
+                    `touch:${event.pointerId}`,
+                  );
               }}
               onPointerCancel={(event) => {
                 if (touchPointersRef.current.get(event.pointerId) !== control)
                   return;
                 touchPointersRef.current.delete(event.pointerId);
-                if (
-                  ![...touchPointersRef.current.values()].includes(control) &&
-                  runRef.current
-                )
-                  releaseControl(runRef.current, control);
+                if (runRef.current)
+                  releaseControl(
+                    runRef.current,
+                    control,
+                    `touch:${event.pointerId}`,
+                  );
               }}
               onContextMenu={(event) => event.preventDefault()}
             >

@@ -29,8 +29,8 @@ export const TICKS_PER_SECOND = 60;
 export const MAX_TICKS = 60 * 60 * TICKS_PER_SECOND;
 export const PREVIEW_SIZE = 5;
 
-const LOCK_DELAY = 30;
-const MAX_LOCK_RESETS = 15;
+export const LOCK_DELAY = 36;
+export const MAX_LOCK_RESETS = 15;
 const LINES_PER_LEVEL = 10;
 
 // 操作编码是上传记录的一部分，与服务端的 tetris.Action 一一对应，不能改动。
@@ -313,8 +313,10 @@ export class TetrisGame {
       if (this.y > this.lowestY) {
         this.lowestY = this.y;
         this.lockResets = 0;
+        this.lockTimer = 0;
+      } else {
+        this.resetLock();
       }
-      this.resetLock();
       return;
     }
   }

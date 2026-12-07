@@ -23,7 +23,7 @@ const (
 	SpeedWindowTicks = 10 * TicksPerSecond
 	HumanPieceLimit  = 70
 
-	lockDelay     = 30 // 落地 0.5 秒后锁定
+	lockDelay     = 36 // 落地 0.6 秒后锁定，留出充足的贴地微调与旋转踢墙窗口
 	maxLockResets = 15 // 落地后移动或旋转最多重新计时 15 次，降到更低的行后次数清零
 	linesPerLevel = 10
 	previewSize   = 5
@@ -291,8 +291,10 @@ func (g *Game) rotate(direction int) {
 		if g.y > g.lowestY {
 			g.lowestY = g.y
 			g.lockResets = 0
+			g.lockTimer = 0
+		} else {
+			g.resetLock()
 		}
-		g.resetLock()
 		return
 	}
 }

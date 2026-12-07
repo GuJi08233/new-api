@@ -68,8 +68,10 @@ const BOARD_PX = WIDTH * CELL;
 // 页面卡顿或切回前台时，一帧最多补推 0.25 秒，多出的时间直接丢弃：游戏内时长只会慢于真实时间，
 // 服务端据此拒绝快于真实时间的记录。
 const MAX_FRAME_MS = 250;
-// 连按的方向最多排这么多个，每一步用掉一个。
-const QUEUE_LIMIT = 3;
+// 2 步方向输入缓冲：允许在同一帧内快速完成直角掉头(如 上→左)而不触发原地反向自杀，同时避免过度堆积滞后手感。
+const QUEUE_LIMIT = 2;
+// 连续快速吃到豆子的视觉连击判定窗口(步数)。
+const COMBO_STEP_WINDOW = 22;
 // 手指或鼠标至少拖动这么远(像素)才算一次滑动。
 const SWIPE_PX = 24;
 
@@ -127,9 +129,16 @@ function prepareCanvas(canvas, width, height) {
   return ctx;
 }
 
-// 画出场地、食物和蛇；game 为空时只画场地。蛇身每节是一个圆角方块，相邻两节之间补上缝隙，连成一条。
-// now 是动画时钟(毫秒)：豆子随它一呼一吸，吃到豆子的地方扩散一圈光环(eaten 记着位置与时刻)。
-function drawBoard(canvas, game, palette, now = 0, eaten = null) {
+// 画出场地、食物、粒子与蛇；game 为空时只画场地。蛇身每节是一个圆角方块，相邻两节之间补上缝隙，连成一条。
+// now 是动画时钟(毫秒)：豆子随它一呼一吸，吃到豆子的地方扩散一圈光环并溅出粒子。
+function drawBoard(
+  canvas,
+  game,
+  palette,
+  now = 0,
+  eaten = null,
+  particles = null,
+) {
   if (!canvas) return;
   const ctx = prepareCanvas(canvas, BOARD_PX, BOARD_PX);
   ctx.fillStyle = palette.grid;
@@ -143,16 +152,23 @@ function drawBoard(canvas, game, palette, now = 0, eaten = null) {
   const food = game.foodCell();
   if (food) {
     const pulse = game.over ? 0 : Math.sin(now / 180) * 0.04;
+    const fx = (food[0] + 0.5) * CELL;
+    const fy = (food[1] + 0.5) * CELL;
+    ctx.save();
     ctx.fillStyle = palette.food;
+    ctx.globalAlpha = 0.2;
     ctx.beginPath();
-    ctx.arc(
-      (food[0] + 0.5) * CELL,
-      (food[1] + 0.5) * CELL,
-      CELL * (0.32 + pulse),
-      0,
-      Math.PI * 2,
-    );
+    ctx.arc(fx, fy, CELL * (0.44 + pulse), 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(fx, fy, CELL * (0.31 + pulse), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.arc(fx - CELL * 0.09, fy - CELL * 0.09, CELL * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   if (eaten && now - eaten.at < 400) {
     const progress = (now - eaten.at) / 400;
@@ -217,6 +233,18 @@ function drawBoard(canvas, game, palette, now = 0, eaten = null) {
     ctx.beginPath();
     ctx.arc(ex + fx * 1.2, ey + fy * 1.2, CELL * 0.065, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  if (particles && particles.length > 0) {
+    ctx.save();
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }
 
@@ -343,6 +371,9 @@ const Snake = () => {
       recorder: new TurnRecorder(),
       queue: [],
       elapsed: 0,
+      particles: [],
+      lastEatStep: -COMBO_STEP_WINDOW - 1,
+      streak: 0,
       previousBest: info?.best_score || 0,
     };
     setStats({ score: 0, length: game.length, speed: 1 });
@@ -403,17 +434,66 @@ const Snake = () => {
         const score = game.score;
         if (game.step(turn)) run.recorder.record(step, turn);
         if (game.score > score && food) {
-          // 吃到豆子：音调随得分升高，豆子的位置扩散一圈光环、飘出 +1。
+          // 吃到豆子：音调随得分与连击升高，豆子的位置扩散光环并溅出粒子、飘出 +1 / 连击提示。
           run.eaten = { x: food[0], y: food[1], at: now };
-          playSound('eat', { pitch: 1 + Math.min(game.score, 40) / 60 });
-          float('+1', {
-            x: ((food[0] + 0.5) / WIDTH) * 100,
-            y: ((food[1] + 0.5) / HEIGHT) * 100,
+          if (game.steps - run.lastEatStep <= COMBO_STEP_WINDOW) {
+            run.streak++;
+          } else {
+            run.streak = 1;
+          }
+          run.lastEatStep = game.steps;
+          const paletteNow = paletteRef.current;
+          const fx = (food[0] + 0.5) * CELL;
+          const fy = (food[1] + 0.5) * CELL;
+          const burst = run.streak >= 3 ? 12 : 8;
+          for (let i = 0; i < burst; i++) {
+            const angle = (Math.PI * 2 * i) / burst + Math.random() * 0.4;
+            const spd = 1.2 + Math.random() * 2.4;
+            run.particles.push({
+              x: fx,
+              y: fy,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd,
+              size: 2 + Math.random() * 2.2,
+              color:
+                run.streak >= 3 && i % 2 === 0 ? '#f59e0b' : paletteNow.food,
+              life: 18 + Math.floor(Math.random() * 10),
+              maxLife: 28,
+            });
+          }
+          playSound(run.streak >= 3 ? 'combo' : 'eat', {
+            pitch: 1 + Math.min(game.score + run.streak * 2, 40) / 60,
           });
+          float(
+            run.streak >= 2
+              ? t('+1 · {{count}}连吃', { count: run.streak })
+              : '+1',
+            {
+              x: ((food[0] + 0.5) / WIDTH) * 100,
+              y: ((food[1] + 0.5) / HEIGHT) * 100,
+              kind: run.streak >= 3 ? 'gold' : 'gain',
+            },
+          );
         }
       }
+      for (let i = run.particles.length - 1; i >= 0; i--) {
+        const p = run.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life--;
+        if (p.life <= 0) run.particles.splice(i, 1);
+      }
       // 豆子一直在呼吸，每一帧都重画；20×20 的场地画一次花不了多少时间。
-      drawBoard(canvasRef.current, game, paletteRef.current, now, run.eaten);
+      drawBoard(
+        canvasRef.current,
+        game,
+        paletteRef.current,
+        now,
+        run.eaten,
+        run.particles,
+      );
       const speed = Math.round((150 / game.stepMs()) * 10) / 10;
       setStats((previous) =>
         previous.score === game.score && previous.length === game.length
@@ -447,8 +527,11 @@ const Snake = () => {
     const onKeyDown = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const direction = KEY_DIRECTIONS[event.code];
-      const toggle = event.code === 'Space' || event.code === 'KeyP';
-      if (direction === undefined && !toggle && event.code !== 'Escape') {
+      const toggle =
+        event.code === 'Space' ||
+        event.code === 'KeyP' ||
+        event.code === 'Escape';
+      if (direction === undefined && !toggle) {
         return;
       }
       if (!active) {
@@ -466,17 +549,13 @@ const Snake = () => {
         if (steering) steer(direction);
         return;
       }
-      if (event.code === 'Escape') {
-        pause();
-        return;
-      }
-      // 空格与 P：对局中暂停，暂停时继续，还没动起来时让蛇出发。
+      // 空格、P 与 Esc：对局中暂停，暂停时继续，还没动起来时让蛇出发(Esc 仅在运行/暂停间切换)。
       if (!event.repeat) {
         setPhase((current) => {
           if (current === 'playing') return 'paused';
-          return current === 'paused' || current === 'ready'
-            ? 'playing'
-            : current;
+          if (current === 'paused') return 'playing';
+          if (current === 'ready' && event.code !== 'Escape') return 'playing';
+          return current;
         });
       }
     };
