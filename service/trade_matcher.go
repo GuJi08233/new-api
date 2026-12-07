@@ -172,9 +172,6 @@ func (m *TradeMarket) match() {
 		var symbols []string
 		select {
 		case <-reload.C:
-			if !m.futures && !operation_setting.GetTradeSetting().Enabled {
-				continue
-			}
 			if err := m.reloadResting(); err != nil {
 				common.SysError("trade matcher: failed to load open orders: " + err.Error())
 				continue
@@ -206,9 +203,6 @@ func (m *TradeMarket) matchSymbol(symbol string) {
 		return
 	}
 	setting := operation_setting.GetTradeSetting()
-	if !setting.Enabled || !setting.SymbolEnabled(symbol) {
-		return
-	}
 	m.matchMu.Lock()
 	orders := slices.Clone(m.resting[symbol])
 	m.matchMu.Unlock()
@@ -226,6 +220,10 @@ func (m *TradeMarket) matchSymbol(symbol string) {
 	unlock := m.lockSymbol(symbol)
 	defer unlock()
 	for _, order := range orders {
+		// 模拟盘或该交易对停用后，买入限价单不再成交，卖出限价单照常撮合让已有持仓顺利离场。
+		if order.Side == model.TradeSideBuy && (!setting.Enabled || !setting.SymbolEnabled(symbol)) {
+			continue
+		}
 		view, ok := m.bookView(symbol)
 		if !ok {
 			return

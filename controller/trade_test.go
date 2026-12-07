@@ -90,3 +90,21 @@ func TestTradeTransferRejectsInvalidWalletInputs(t *testing.T) {
 		})
 	}
 }
+
+func TestSellTradePredictionNormalizesMarketSpec(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	response := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(response)
+	ctx.Params = gin.Params{{Key: "id", Value: "1"}}
+	ctx.Request = httptest.NewRequest("POST", "/api/trade/prediction/positions/1/sell", strings.NewReader(`{"market_key":"invalid","shares":"1","min_price":"0.5"}`))
+	ctx.Request.Header.Set("Accept-Language", "en")
+	ctx.Set("id", 9001)
+	SellTradePrediction(ctx)
+	var body struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &body))
+	assert.False(t, body.Success)
+	assert.Contains(t, body.Message, "Invalid")
+}

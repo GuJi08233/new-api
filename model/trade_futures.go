@@ -439,13 +439,20 @@ func coverTradeDeficitTx(tx *gorm.DB, account *TradeAccount, quotaLedger string,
 		return cover, nil
 	}
 	// 体验金保护区间穿仓：直接归零结清体验金，绝不倒扣用户的游戏币或平台主余额欠费。
+	// 若账户仍持有其他未平仓敞口（现货/逐仓/预测/短线等），保留自有本金归属计数，避免后续回笼资金破坏本金隔离。
 	if account.BonusPrincipal > 0 {
+		hasExposure, err := hasTradeOpenExposureTx(tx, account.UserId)
+		if err != nil {
+			return cover, err
+		}
 		deficit := -account.Cash
 		account.Cash = 0
 		account.BonusPrincipal = 0
 		account.BonusMode = ""
-		account.QuotaPrincipal = 0
-		account.CoinPrincipal = 0
+		if !hasExposure {
+			account.QuotaPrincipal = 0
+			account.CoinPrincipal = 0
+		}
 		if err := tradeLedgerTx(tx, account, &TradeLedger{Type: TradeLedgerBonusZero, Amount: deficit}); err != nil {
 			return cover, err
 		}

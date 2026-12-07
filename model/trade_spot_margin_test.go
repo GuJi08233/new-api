@@ -15,6 +15,7 @@ import (
 type tradeSpotTestMarket struct {
 	bids  map[string]decimal.Decimal
 	asks  map[string]decimal.Decimal
+	marks map[string]decimal.Decimal
 	fresh bool
 }
 
@@ -27,7 +28,10 @@ func (m tradeSpotTestMarket) SpotAsk(symbol string) (decimal.Decimal, bool) {
 	price, ok := m.asks[symbol]
 	return price, ok && m.fresh
 }
-func (m tradeSpotTestMarket) MarkPrice(string) (decimal.Decimal, bool) { return decimal.Zero, false }
+func (m tradeSpotTestMarket) MarkPrice(symbol string) (decimal.Decimal, bool) {
+	price, ok := m.marks[symbol]
+	return price, ok && m.fresh
+}
 func (m tradeSpotTestMarket) Brackets(string) tradesim.Brackets        { return nil }
 
 func btcBid(price int64) tradeSpotTestMarket {
@@ -372,4 +376,24 @@ func TestTradeSpotFinancingRejectsUnsupportedCombinations(t *testing.T) {
 			require.ErrorIs(t, err, ErrTradeSpotFinancingInvalid)
 		})
 	}
+}
+
+// 降低全仓合约杠杆会增加保证金占用并减少可提现现金，不能压破现货借款的 2 倍风险率保护线。
+func TestTradeFuturesCrossLeverageDownRespectsSpotMarginReserve(t *testing.T) {
+	const userId = 3710
+	setupTradeSpotFinancing(t, userId, 1601)
+	// 杠杆买入 10 BTC @ 100 (5x)：借 800 USDT，付 200+1 现金，余现金 1400。
+	_, err := PlaceTradeOrder(tradeSpotMarginBuy(userId, 5, btcBid(100)))
+	require.NoError(t, err)
+	// 开 10x 全仓 BTC 合约 (名义 5000，起始保证金 500)，现货资产 1000 + 可提现(1400-500)=1900 >= 2*800=1600，允许开仓。
+	market := tradeSpotTestMarket{
+		bids:  map[string]decimal.Decimal{"BTCUSDT": decimal.NewFromInt(100)},
+		marks: map[string]decimal.Decimal{"BTCUSDT": decimal.NewFromInt(100)},
+		fresh: true,
+	}
+	openTradeFutures(t, userId, "BTCUSDT", TradeFuturesCross, TradeFuturesLong, 50*tradeFuturesCoin, "5000", 10, 0, market)
+
+	// 降到 5x 需要额外 500 全仓保证金，可提现降到 400 -> (1000+400)/800 = 1.75 < 2.0，必须拒绝。
+	_, err = AdjustTradeFuturesLeverage(userId, "BTCUSDT", 5, market)
+	require.ErrorIs(t, err, ErrTradeCashInsufficient)
 }

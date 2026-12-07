@@ -198,3 +198,46 @@ func TestTradeRankingBonusClaimDedupePoolAndReclaim(t *testing.T) {
 	assert.Equal(t, tradeUsd(8), account2.Cash)
 }
 
+func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
+	truncateTables(t)
+	enableTradeBonusForTest(t, func(s *operation_setting.TradeSetting) {
+		s.RankingBonusEnabled = true
+		s.RankingBonusPeriod = operation_setting.TradeBonusPeriodWeekly
+		s.RankingBonusAmountUsd = 20
+		s.BonusPoolDailyUsd = 100
+	})
+
+	const userId = 6730
+	seedTradeUser(t, userId, 50)
+	require.NoError(t, DB.Create(&GameCoinAccount{UserId: userId, Balance: coin(30)}).Error)
+
+	// 转入 30 游戏币本金并领取 20U 榜单体验金。
+	_, err := TransferGameCoinsToTrade(userId, coin(30), tradeCashEquity(t, userId))
+	require.NoError(t, err)
+	_, _, err = ClaimTradeRankingBonus(userId, "2026-W47", 20, "10.0.0.30", tradeTestDay)
+	require.NoError(t, err)
+
+	// 买入 20U 现货持仓保留敞口，并用剩余资金开逐仓合约模拟强平跳空穿仓。
+	_, err = PlaceTradeOrder(TradeOrderInput{
+		UserId: userId, Symbol: "BTCUSDT", Side: TradeSideBuy, Type: TradeOrderTypeMarket, Qty: 20_000_000,
+		Fill: TradeFill{Qty: 20_000_000, Value: decimal.NewFromInt(20), Amount: tradeUsd(20), Fee: 0, Price: "100"},
+	})
+	require.NoError(t, err)
+	openTradeFutures(t, userId, tradeFuturesSymbol, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, nil)
+	require.NoError(t, DB.Model(&TradeAccount{}).Where("user_id = ?", userId).Update("cash", 0).Error)
+
+	liquidated, err := LiquidateTradeFuturesPosition(userId, tradeFuturesSymbol, TradeFuturesLong, decimal.NewFromInt(80),
+		tradeTestMarket{}.Brackets(tradeFuturesSymbol), 0)
+	require.NoError(t, err)
+	require.True(t, liquidated)
+
+	after := tradeTestAccount(t, userId)
+	assert.Zero(t, after.Cash)
+	assert.Zero(t, after.BonusPrincipal)
+	assert.Equal(t, tradeUsd(30), after.QuotaPrincipal, "surviving spot exposure must retain QuotaPrincipal")
+	assert.Equal(t, coin(30), after.CoinPrincipal, "surviving spot exposure must retain CoinPrincipal")
+	userQuota, err := GetUserQuota(userId, true)
+	require.NoError(t, err)
+	assert.Equal(t, tradeUsd(50), userQuota, "bonus deficit shield must not debit main quota")
+}
+

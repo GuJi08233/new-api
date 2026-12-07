@@ -436,7 +436,22 @@ func SetTradeFuturesLevels(userId int, symbol string, side string, kind string, 
 	if !ok {
 		return nil, ErrTradeMarketUnavailable
 	}
-	converted, err := tradeFuturesLevelsOf(side, kind, mark.Mark, tradeFuturesStep(rules), levels)
+	refPrice := mark.Mark
+	if kind == model.TradeFuturesTriggerTakeProfit {
+		// 止盈按最新成交价触发：同时校验标记价与最新价，避免两者偏离时刚设的止盈立刻误触发。
+		futuresMarket.mu.RLock()
+		ticker, hasTicker := futuresMarket.tickers[symbol]
+		connected := futuresMarket.dataConnected
+		futuresMarket.mu.RUnlock()
+		if hasTicker && connected && ticker.Close.IsPositive() {
+			if side == model.TradeFuturesLong && ticker.Close.GreaterThan(refPrice) {
+				refPrice = ticker.Close
+			} else if side == model.TradeFuturesShort && ticker.Close.LessThan(refPrice) {
+				refPrice = ticker.Close
+			}
+		}
+	}
+	converted, err := tradeFuturesLevelsOf(side, kind, refPrice, tradeFuturesStep(rules), levels)
 	if err != nil {
 		return nil, err
 	}

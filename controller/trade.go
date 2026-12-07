@@ -211,8 +211,8 @@ func tradeSelfView(userId int) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
-	netIn := account.TotalIn - account.TotalOut
-	todayPnl := valuation.Equity - account.BonusPrincipal - netIn
+	netIn := account.TotalIn - account.TotalOut + account.BonusPrincipal
+	todayPnl := valuation.Equity - netIn
 	if base != nil {
 		todayPnl -= base.Equity - base.NetIn
 	}

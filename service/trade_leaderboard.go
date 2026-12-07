@@ -100,11 +100,12 @@ func buildTradeLeaderboard() (*TradeLeaderboard, error) {
 			return nil, err
 		}
 		for i, account := range accounts {
+			ownEquity := max(0, valuations[i].Equity-account.BonusPrincipal)
 			entry := TradeLeaderboardEntry{
 				UserId: account.UserId,
 				Name:   names[account.UserId],
-				Equity: valuations[i].Equity,
-				Profit: valuations[i].Equity - (account.TotalIn - account.TotalOut),
+				Equity: ownEquity,
+				Profit: ownEquity - (account.TotalIn - account.TotalOut),
 			}
 			if account.TotalIn > 0 {
 				entry.ReturnRate = float64(entry.Profit) / float64(account.TotalIn)

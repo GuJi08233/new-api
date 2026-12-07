@@ -395,8 +395,17 @@ func AdjustTradeFuturesLeverage(userId int, symbol string, leverage int, market 
 				return err
 			}
 		}
-		if crossDelta > 0 && crossDelta > state.Available(account.Cash) {
-			return ErrTradeCashInsufficient
+		if crossDelta > 0 {
+			if crossDelta > state.Available(account.Cash) {
+				return ErrTradeCashInsufficient
+			}
+			reserve, err := tradeSpotTransferReserveTx(tx, account, market)
+			if err != nil {
+				return err
+			}
+			if reserve > 0 && crossDelta > state.Withdrawable(account.Cash)-reserve {
+				return ErrTradeCashInsufficient
+			}
 		}
 		for i := range positions {
 			if err = saveTradeFuturesPositionTx(tx, &positions[i]); err != nil {

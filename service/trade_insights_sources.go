@@ -54,19 +54,21 @@ func (c *tradeInsightClient) calendar(ctx context.Context, proxy string) ([]Trad
 	for _, event := range *response.Result {
 		at, err := time.Parse(time.RFC3339, event.Date)
 		if err != nil || event.ID == "" || event.Title == "" || len(event.Title) > 512 || len(event.Country) > 4 || len(event.Currency) > 8 {
-			return nil, errors.New("invalid calendar event")
+			continue
 		}
 		if at.Before(now.Add(-72*time.Hour)) || at.After(now.Add(7*24*time.Hour)) {
 			continue
 		}
 		values := [3]string{}
+		badNumber := false
 		for i, n := range []*json.Number{event.Actual, event.Forecast, event.Previous} {
 			if n == nil {
 				continue
 			}
 			value, err := tradeInsightDecimal(n.String())
 			if err != nil {
-				return nil, err
+				badNumber = true
+				break
 			}
 			values[i] = value.String()
 			if event.Scale == "K" || event.Scale == "M" || event.Scale == "B" || event.Scale == "T" {
@@ -76,7 +78,13 @@ func (c *tradeInsightClient) calendar(ctx context.Context, proxy string) ([]Trad
 				values[i] += "%"
 			}
 		}
+		if badNumber {
+			continue
+		}
 		rows = append(rows, TradeCalendarEvent{ID: event.ID.String(), Time: at.Unix(), Country: event.Country, Currency: event.Currency, Title: event.Title, Actual: values[0], Forecast: values[1], Previous: values[2]})
+	}
+	if len(rows) == 0 && len(*response.Result) > 0 {
+		return nil, errors.New("invalid calendar event")
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Time < rows[j].Time })
 	if len(rows) > 500 {
@@ -122,12 +130,15 @@ func (c *tradeInsightClient) news(ctx context.Context, proxy, key string) ([]Tra
 			at, err = time.ParseInLocation("2006-01-02 15:04:05", item.CreateTime, time.FixedZone("Asia/Shanghai", 8*3600))
 		}
 		if err != nil || item.ID <= 0 || item.Title == "" || len(item.Title) > 1024 || len(item.Content) > 32000 {
-			return nil, errors.New("invalid news item")
+			continue
 		}
 		rows = append(rows, TradeNewsFlash{ID: item.ID, Title: html.UnescapeString(tradeNewsHTML.ReplaceAllString(item.Title, "")), Content: html.UnescapeString(tradeNewsHTML.ReplaceAllString(item.Content, "")), URL: tradeInsightSafeURL(item.URL), Time: at.Unix()})
 		if len(rows) == 20 {
 			break
 		}
+	}
+	if len(rows) == 0 && len(*response.Data.Data) > 0 {
+		return nil, errors.New("invalid news item")
 	}
 	return rows, nil
 }

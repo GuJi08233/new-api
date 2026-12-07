@@ -732,8 +732,11 @@ func (client *tradePredictionClient) gammaOutcome(ctx context.Context, round mod
 	return "", model.ErrTradePredictionOutcome
 }
 
-// StartTradePrediction 只启动恢复/结算任务，不依赖是否有人打开页面；关闭功能后仍处理已有持仓。
+// StartTradePrediction 只启动恢复/结算任务，不依赖是否有人打开页面；关闭功能后仍处理已有持仓。仅在主节点运行，避免多节点重复请求。
 func StartTradePrediction() {
+	if !common.IsMasterNode {
+		return
+	}
 	tradePredictionStart.Do(func() {
 		go func() {
 			ticker := time.NewTicker(15 * time.Second)
@@ -798,6 +801,7 @@ func valueTradePredictions(positions []model.TradePredictionPosition, accounting
 	total := 0
 	now := common.GetTimestamp()
 	rounds := make(map[int64]*model.TradePredictionRound)
+	refreshed := false
 	for _, position := range positions {
 		value := position.Cost
 		price, priced := decimal.Zero, false
@@ -825,6 +829,17 @@ func valueTradePredictions(positions []model.TradePredictionPosition, accounting
 				}
 			default:
 				return 0, model.ErrTradeMarkUnavailable
+			}
+		}
+		if !priced && accounting && !refreshed && (view.Status != "ready" || view.Round == nil ||
+			view.Round.WindowStart != position.WindowStart || view.UpdatedAt < now-5 || view.UpdatedAt > now) {
+			refreshed = true
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			fresh := GetTradePredictionMarket(ctx)
+			cancel()
+			now = common.GetTimestamp()
+			if fresh.Status == "ready" && fresh.Round != nil {
+				view = fresh
 			}
 		}
 		if !priced && view.Status == "ready" && view.Round != nil && view.Round.WindowStart == position.WindowStart &&

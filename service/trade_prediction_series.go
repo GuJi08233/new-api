@@ -424,6 +424,7 @@ func valueTradeSeriesPredictions(positions []model.TradePredictionSeriesPosition
 	total := 0
 	now := common.GetTimestamp()
 	rounds := make(map[string]*model.TradePredictionSeriesRound)
+	refreshed := make(map[string]bool)
 	tradePredictionSeriesCache.mu.Lock()
 	snapshot := make(map[string]TradePredictionMarketView, len(tradePredictionSeriesCache.entries))
 	for k, v := range tradePredictionSeriesCache.entries {
@@ -456,6 +457,23 @@ func valueTradeSeriesPredictions(positions []model.TradePredictionSeriesPosition
 				}
 			default:
 				return 0, model.ErrTradeMarkUnavailable
+			}
+		}
+		if !priced && accounting && !refreshed[position.MarketKey] {
+			cur, ok := snapshot[position.MarketKey]
+			if !ok || cur.Status != "ready" || cur.Round == nil || cur.Round.Slug != position.Slug || cur.UpdatedAt < now-5 || cur.UpdatedAt > now {
+				refreshed[position.MarketKey] = true
+				if parts := strings.SplitN(position.MarketKey, "-", 2); len(parts) == 2 {
+					if spec, okSpec := ResolveTradePredictionMarketSpec(parts[0], parts[1]); okSpec && !spec.DefaultBtc5m {
+						ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+						fresh, okFresh := GetTradePredictionMarketFor(ctx, parts[0], parts[1])
+						cancel()
+						now = common.GetTimestamp()
+						if okFresh && fresh.Status == "ready" && fresh.Round != nil {
+							snapshot[position.MarketKey] = fresh
+						}
+					}
+				}
 			}
 		}
 		if !priced {

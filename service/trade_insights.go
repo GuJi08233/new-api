@@ -202,6 +202,9 @@ func (c *tradeInsightClient) request(ctx context.Context, proxy, target string, 
 	// 不携带新闻凭据跟随重定向，避免第三方跳转把 key 发给其他域名。
 	bounded := *client
 	bounded.Timeout = 12 * time.Second
+	if maxBytes > 8<<20 {
+		bounded.Timeout = 30 * time.Second
+	}
 	bounded.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := bounded.Do(req)
 	if err != nil {

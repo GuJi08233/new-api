@@ -67,3 +67,32 @@ func TestTradeLeaderboardRanksTradersByProfitReturnAndEquity(t *testing.T) {
 	assert.Equal(t, []row{carol, bob, alice}, rows(TradeLeaderboardByEquity))
 	assert.Equal(t, rows(TradeLeaderboardByProfit), rows("volume"))
 }
+
+func TestTradeLeaderboardAndSnapshotExcludeBonusPrincipal(t *testing.T) {
+	setupTradeMarketTest(t, nil)
+	require.NoError(t, model.DB.Create(&model.User{Id: 5110, Username: "bonus_user", AffCode: "trade-lb-5110"}).Error)
+	// 自有转入 100 + 领取 50 体验金，当前现金 160（真实盈利为 10，不含 50 体验金本金）。
+	account := model.TradeAccount{
+		UserId:         5110,
+		Cash:           tradeTestUsd("160"),
+		QuotaPrincipal: tradeTestUsd("100"),
+		BonusPrincipal: tradeTestUsd("50"),
+		BonusMode:      model.TradeBonusModeMatch,
+		TotalIn:        tradeTestUsd("100"),
+	}
+	require.NoError(t, model.DB.Create(&account).Error)
+	require.NoError(t, model.DB.Create(&model.TradeLedger{UserId: 5110, Type: model.TradeLedgerBuy, Symbol: "BTCUSDT"}).Error)
+
+	board, err := buildTradeLeaderboard()
+	require.NoError(t, err)
+	ranked := board.Ranked(TradeLeaderboardByProfit)
+	require.Len(t, ranked, 1)
+	assert.Equal(t, tradeTestUsd("110"), ranked[0].Equity)
+	assert.Equal(t, tradeTestUsd("10"), ranked[0].Profit)
+	assert.InDelta(t, 0.1, ranked[0].ReturnRate, 1e-9)
+
+	// 快照的 Equity - NetIn 也应扣除体验金本金，避免领取/回收体验金污染每日盈亏。
+	val := TradeValuation{Equity: tradeTestUsd("160"), Cash: tradeTestUsd("160")}
+	snap := tradeSnapshotOf(account, val, "2026-12-08", nil, 0)
+	assert.Equal(t, tradeTestUsd("10"), snap.Equity-snap.NetIn)
+}

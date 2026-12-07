@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -182,10 +183,27 @@ func SellTradePrediction(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgTradeOrderInvalid)
 		return
 	}
-	isSeries := (request.MarketKey != "" && request.MarketKey != "btc-5m") ||
-		(request.Asset != "" && request.Asset != "BTC") ||
-		(request.Interval != "" && request.Interval != "5m")
-	if isSeries {
+	asset := strings.TrimSpace(request.Asset)
+	interval := strings.TrimSpace(request.Interval)
+	if key := strings.TrimSpace(request.MarketKey); key != "" {
+		if parts := strings.SplitN(key, "-", 2); len(parts) == 2 {
+			if asset == "" {
+				asset = strings.TrimSpace(parts[0])
+			}
+			if interval == "" {
+				interval = strings.TrimSpace(parts[1])
+			}
+		} else {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+	}
+	spec, ok := service.ResolveTradePredictionMarketSpec(asset, interval)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if !spec.DefaultBtc5m {
 		position, err := service.SellTradePredictionSeries(c.Request.Context(), c.GetInt("id"), positionId, shares, price)
 		if err != nil {
 			respondTradePredictionError(c, err)

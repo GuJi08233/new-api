@@ -401,7 +401,7 @@ func tradeSnapshotOf(account model.TradeAccount, valuation TradeValuation, day s
 		FuturesFlow:     futuresFlow,
 		PredictionValue: valuation.PredictionValue,
 		SpotDebt:        valuation.SpotDebt,
-		NetIn:           account.TotalIn - account.TotalOut,
+		NetIn:           account.TotalIn - account.TotalOut + account.BonusPrincipal,
 		CreatedAt:       common.GetTimestamp(),
 	}
 	for _, flow := range flows {

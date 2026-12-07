@@ -54,6 +54,13 @@ const (
 	tradeShortFallbackRefundSec = int64(900)
 	// 到期 15 秒内优先使用同一市场的实时盘口中间价结算，与入场锚定价严格同源；延迟超过该窗口再回退到同一市场的 1m K 线。
 	tradeShortLiveSettleGraceSec = int64(15)
+	// 行情暂时缺失的单据短时退避，避免坏币种堆积在队列头部阻塞其他健康币种结算。
+	tradeShortSettleBackoffSec = int64(15)
+)
+
+var (
+	tradeShortBackoffMu sync.Mutex
+	tradeShortBackoff   = map[int]int64{}
 )
 
 func tradeShortRangeThresholdBps(durationSec int64) int {
@@ -654,13 +661,50 @@ func settlePendingShortEvents(ctx context.Context) {
 		}
 	}
 
-	// 2. 到期的即时单结算
+	// 2. 到期的即时单结算（跳过短时退避中的故障单与本轮已判定不可用的标的，防止队头阻塞）
 	var dueOrders []model.TradeShortOrder
 	if err := model.DB.Where("mode = ? AND status = ? AND expires_at <= ?",
 		model.TradeShortModeInstant, model.TradeShortStatusActive, now).
-		Order("expires_at ASC").Limit(200).Find(&dueOrders).Error; err == nil {
+		Order("expires_at ASC").Limit(500).Find(&dueOrders).Error; err == nil {
+		failedMarkets := map[string]bool{}
+		tradeShortBackoffMu.Lock()
+		for id, until := range tradeShortBackoff {
+			if until <= now {
+				delete(tradeShortBackoff, id)
+			}
+		}
+		tradeShortBackoffMu.Unlock()
 		for _, ord := range dueOrders {
-			settleDueInstantShortOrder(ctx, ord, now)
+			if now-ord.ExpiresAt < tradeShortFallbackRefundSec {
+				tradeShortBackoffMu.Lock()
+				until := tradeShortBackoff[ord.Id]
+				tradeShortBackoffMu.Unlock()
+				if until > now {
+					continue
+				}
+				keyA := ord.SourceMarketA + ":" + ord.SymbolA
+				keyB := ord.SourceMarketB + ":" + ord.SymbolB
+				if failedMarkets[keyA] || (ord.SymbolB != "" && failedMarkets[keyB]) {
+					tradeShortBackoffMu.Lock()
+					tradeShortBackoff[ord.Id] = now + tradeShortSettleBackoffSec
+					tradeShortBackoffMu.Unlock()
+					continue
+				}
+			}
+			settled := settleDueInstantShortOrder(ctx, ord, now)
+			if settled {
+				tradeShortBackoffMu.Lock()
+				delete(tradeShortBackoff, ord.Id)
+				tradeShortBackoffMu.Unlock()
+			} else {
+				failedMarkets[ord.SourceMarketA+":"+ord.SymbolA] = true
+				if ord.SymbolB != "" {
+					failedMarkets[ord.SourceMarketB+":"+ord.SymbolB] = true
+				}
+				tradeShortBackoffMu.Lock()
+				tradeShortBackoff[ord.Id] = now + tradeShortSettleBackoffSec
+				tradeShortBackoffMu.Unlock()
+			}
 		}
 	}
 
@@ -737,11 +781,11 @@ func resolveInstantClosePrice(ctx context.Context, sourceMarket, symbol string, 
 	return closeP, ok
 }
 
-func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, now int64) {
+func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, now int64) bool {
 	entryA, errA := decimal.NewFromString(ord.EntryPriceA)
 	if errA != nil || !entryA.IsPositive() {
 		_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-		return
+		return true
 	}
 
 	outcome := model.TradeShortOutcomeRefund
@@ -752,8 +796,9 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 		if !okA {
 			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
 				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
+				return true
 			}
-			return
+			return false
 		}
 		settleAStr = closeA.String()
 		switch closeA.Cmp(entryA) {
@@ -774,8 +819,9 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 			if !okA || !okB {
 				if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
 					_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
+					return true
 				}
-				return
+				return false
 			}
 			settleAStr, settleBStr = closeA.String(), closeB.String()
 			outcome = EvaluateShortPKOutcome(entryA, closeA, entryB, closeB)
@@ -786,8 +832,9 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 		if !okA {
 			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
 				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
+				return true
 			}
-			return
+			return false
 		}
 		settleAStr = closeA.String()
 		outcome = EvaluateShortRangeBucket(entryA, closeA, ord.ThresholdBps)
@@ -802,8 +849,9 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 		if !okA {
 			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
 				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
+				return true
 			}
-			return
+			return false
 		}
 		settleAStr = closeA.String()
 		ratio := decimal.NewFromInt(int64(ord.ThresholdBps)).Div(decimal.NewFromInt(10000))
@@ -825,6 +873,7 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 	if err := model.SettleTradeShortInstantOrder(ord.Id, outcome, settleAStr, settleBStr); err != nil {
 		common.SysError(fmt.Sprintf("short event instant settle %d: %v", ord.Id, err))
 	}
+	return true
 }
 
 func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, now int64) {

@@ -161,7 +161,13 @@ func notifyTradeDeficit(userId int, cover model.TradeDeficitCover) {
 		default:
 			assets := PaymentReturnURL("/trade/assets")
 			content = "{{value}}：价格跳空越过了强平价，已扣除{{value}}，当前额度 {{value}}。<br/>查看模拟盘：<a href='{{value}}'>{{value}}</a>"
-			values = []interface{}{prompt, deducted, logger.FormatQuota(user.Quota), assets, assets}
+			values = []interface{}{
+				html.EscapeString(prompt),
+				html.EscapeString(deducted),
+				html.EscapeString(logger.FormatQuota(user.Quota)),
+				html.EscapeString(assets),
+				html.EscapeString(assets),
+			}
 		}
 		if err := NotifyUser(userId, user.Email, setting, dto.NewNotify(dto.NotifyTypeTradeDeficit, prompt, content, values)); err != nil {
 			common.SysError(fmt.Sprintf("trade deficit notify: failed to notify user %d: %v", userId, err))

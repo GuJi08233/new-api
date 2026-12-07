@@ -194,11 +194,15 @@ func GetTradeSprintBoard(viewerId int) ([]TradeSprintView, []model.TradeSprint, 
 		}
 		joined := me != nil
 		canJoin := setting.Enabled && setting.SprintEnabled && !joined && sprint.Status == model.TradeSprintStatusOpen && now < sprint.RegisterDeadline
+		splitCount := len(entries)
+		if splitCount < 2 {
+			splitCount = 3
+		}
 		active = append(active, TradeSprintView{
 			Sprint:    *sprint,
 			Joined:    joined,
 			CanJoin:   canJoin,
-			SplitBps:  model.SprintPrizeSplitBps(max(3, len(entries))),
+			SplitBps:  model.SprintPrizeSplitBps(splitCount),
 			Standings: standings,
 			Me:        me,
 		})

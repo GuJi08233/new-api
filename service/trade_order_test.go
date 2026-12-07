@@ -244,3 +244,48 @@ func TestRestingLimitOrdersFillAtTheLimitWhenTheBookCrosses(t *testing.T) {
 	assert.EqualValues(t, 50_000_000, orders[0].FilledQty, "盘口只剩 0.5 个")
 	assert.Equal(t, tradeTestUsd("98.098")-tradeTestUsd("49")-tradeTestUsd("0.049"), orders[0].Frozen)
 }
+
+// 模拟盘关闭或交易对停用后，挂着的现货卖出限价单仍能正常成交离场，买入限价单则暂停撮合。
+func TestTradeMatcherFillsSpotSellWhenDisabledAndSkipsBuy(t *testing.T) {
+	setupTradeMarketTest(t, nil)
+	fundTradeTestUser(t, 4110, "1000")
+	// 先买入 1 BTC 持仓，再挂 1 笔限价卖单 @ 100 与 1 笔限价买单 @ 100。
+	setTradeTestBook(1, tradeTestLevels("99", "5"), tradeTestLevels("100", "5"))
+	_, err := PlaceTradeOrder(context.Background(), 4110, TradeOrderRequest{
+		Symbol: "BTCUSDT", Side: model.TradeSideBuy, Type: model.TradeOrderTypeMarket, Qty: tradeTestDecimal("1"),
+	})
+	require.NoError(t, err)
+
+	setTradeTestBook(2, tradeTestLevels("90", "5"), tradeTestLevels("110", "5"))
+	sellOrder, err := PlaceTradeOrder(context.Background(), 4110, TradeOrderRequest{
+		Symbol: "BTCUSDT", Side: model.TradeSideSell, Type: model.TradeOrderTypeLimit, Qty: tradeTestDecimal("1"), Price: tradeTestDecimal("100"),
+	})
+	require.NoError(t, err)
+	buyOrder, err := PlaceTradeOrder(context.Background(), 4110, TradeOrderRequest{
+		Symbol: "BTCUSDT", Side: model.TradeSideBuy, Type: model.TradeOrderTypeLimit, Qty: tradeTestDecimal("1"), Price: tradeTestDecimal("100"),
+	})
+	require.NoError(t, err)
+
+	// 关闭模拟盘开关，盘口穿过 100：卖单应成交，买单不得成交。
+	disabled := operation_setting.DefaultTradeSetting()
+	disabled.Enabled = false
+	operation_setting.SetTradeSettingForTest(disabled)
+	setTradeTestBook(3, tradeTestLevels("102", "5"), tradeTestLevels("98", "5"))
+	require.NoError(t, tradeMarket.reloadResting())
+	tradeMarket.matchSymbol("BTCUSDT")
+
+	openOrders, _, err := model.GetTradeOrders(4110, true, "", 0, 10)
+	require.NoError(t, err)
+	require.Len(t, openOrders, 1)
+	assert.Equal(t, buyOrder.Id, openOrders[0].Id, "disabled symbol must not fill resting buy order")
+
+	allOrders, _, err := model.GetTradeOrders(4110, false, "", 0, 10)
+	require.NoError(t, err)
+	var sellStatus string
+	for _, o := range allOrders {
+		if o.Id == sellOrder.Id {
+			sellStatus = o.Status
+		}
+	}
+	assert.Equal(t, model.TradeOrderStatusFilled, sellStatus, "disabled symbol must still fill resting sell order")
+}
