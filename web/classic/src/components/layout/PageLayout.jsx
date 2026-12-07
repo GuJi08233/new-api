@@ -65,12 +65,12 @@ const PageLayout = () => {
     '/pricing',
   ];
 
-  const isWendaoRoute =
-    location.pathname === '/games/wendao' ||
-    location.pathname === '/games/wendao/';
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+  const isSingleScreenGameRoute =
+    normalizedPath.startsWith('/games/') && normalizedPath !== '/games/lobby';
 
   const shouldHideFooter =
-    cardProPages.includes(location.pathname) || isWendaoRoute;
+    cardProPages.includes(location.pathname) || isSingleScreenGameRoute;
 
   const shouldInnerPadding =
     location.pathname.includes('/console') &&
@@ -158,7 +158,7 @@ const PageLayout = () => {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        overflow: isWendaoRoute || !isMobile ? 'hidden' : 'visible',
+        overflow: isSingleScreenGameRoute || !isMobile ? 'hidden' : 'visible',
       }}
     >
       <Header
@@ -179,10 +179,14 @@ const PageLayout = () => {
       </Header>
       <Layout
         style={{
-          overflow: isWendaoRoute ? 'hidden' : isMobile ? 'visible' : 'auto',
+          overflow: isSingleScreenGameRoute
+            ? 'hidden'
+            : isMobile
+              ? 'visible'
+              : 'auto',
           display: 'flex',
           flexDirection: 'column',
-          ...(isWendaoRoute ? { flex: '1 1 0', minHeight: 0 } : null),
+          ...(isSingleScreenGameRoute ? { flex: '1 1 0', minHeight: 0 } : null),
         }}
       >
         {isMobile && showSider && (
@@ -220,19 +224,23 @@ const PageLayout = () => {
               : showSider
                 ? 'var(--sidebar-current-width)'
                 : '0',
-            flex: isWendaoRoute ? '1 1 0' : '1 1 auto',
+            flex: isSingleScreenGameRoute ? '1 1 0' : '1 1 auto',
             display: 'flex',
             flexDirection: 'column',
-            ...(isWendaoRoute ? { minHeight: 0, overflow: 'hidden' } : null),
+            ...(isSingleScreenGameRoute
+              ? { minHeight: 0, overflow: 'hidden' }
+              : null),
           }}
         >
           <Content
+            className={isSingleScreenGameRoute ? 'is-game-viewport' : undefined}
             style={{
-              flex: isWendaoRoute ? '1 1 0' : '1 0 auto',
-              overflowX: isWendaoRoute ? 'hidden' : undefined,
-              overflowY: isWendaoRoute || !isMobile ? 'hidden' : 'visible',
+              flex: isSingleScreenGameRoute ? '1 1 0' : '1 0 auto',
+              overflowX: isSingleScreenGameRoute ? 'hidden' : undefined,
+              overflowY:
+                isSingleScreenGameRoute || !isMobile ? 'hidden' : 'visible',
               WebkitOverflowScrolling: 'touch',
-              padding: isWendaoRoute
+              padding: isSingleScreenGameRoute
                 ? '64px 0 0 0'
                 : shouldInnerPadding
                   ? isMobile
@@ -240,7 +248,7 @@ const PageLayout = () => {
                     : '24px'
                   : '0',
               position: 'relative',
-              ...(isWendaoRoute
+              ...(isSingleScreenGameRoute
                 ? {
                     minHeight: 0,
                     display: 'flex',

@@ -347,7 +347,7 @@ const GameHubCatalog = ({
                           <span
                             className={`games-list-cover cover-${game.key}`}
                           >
-                            <Icon size={28} />
+                            <Icon size={32} />
                           </span>
                           <span className='games-list-body'>
                             <span className='games-list-head'>

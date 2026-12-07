@@ -48,10 +48,24 @@ For commercial licensing, please contact support@quantumnous.com
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: 12px;
-  background: var(--semi-color-bg-1);
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--na-card-border, var(--semi-color-border));
+  border-radius: var(--na-radius-card, 14px);
+  background: var(--na-card-bg, var(--semi-color-bg-1));
+  box-shadow: var(--na-card-shadow, none);
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.game-lobby-room:hover {
+  border-color: var(
+    --na-card-hover-border,
+    var(--semi-color-primary-light-active)
+  );
+  transform: translateY(-2px);
 }
 
 .game-lobby-room-head {
@@ -59,6 +73,35 @@ For commercial licensing, please contact support@quantumnous.com
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.game-lobby-room-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  --cover-from: #8b5cf6;
+  --cover-to: #ec4899;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--cover-from) 18%, var(--semi-color-bg-1)),
+    color-mix(in srgb, var(--cover-to) 22%, var(--semi-color-fill-0))
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--cover-from) 32%, transparent);
+}
+
+html.dark .game-lobby-room-icon,
+body[theme-mode='dark'] .game-lobby-room-icon {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--cover-from) 24%, #111827),
+    color-mix(in srgb, var(--cover-to) 28%, #0b1120)
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 .game-lobby-room-head strong {
@@ -77,6 +120,7 @@ For commercial licensing, please contact support@quantumnous.com
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-top: auto;
   color: var(--semi-color-text-1);
   font-size: 13px;
 }

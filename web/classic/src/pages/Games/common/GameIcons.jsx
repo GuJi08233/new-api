@@ -1,0 +1,2284 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useId } from 'react';
+
+// 创建统一规格的多色渐变游戏徽章组件：viewBox 固定 32×32，使用 React useId 避免同页多实例渐变 ID 冲突。
+export function createGameIcon(displayName, renderSvg) {
+  const IconComponent = ({ size = 24, className = '', ...rest }) => {
+    const rawId = useId();
+    const uid = rawId.replace(/:/g, '');
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox='0 0 32 32'
+        fill='none'
+        xmlns='http://www.w3.org/2000/svg'
+        className={`game-emblem-svg ${className}`.trim()}
+        aria-hidden='true'
+        {...rest}
+      >
+        {renderSvg(uid)}
+      </svg>
+    );
+  };
+  IconComponent.displayName = displayName;
+  return IconComponent;
+}
+
+// 1. 俄罗斯方块：三组经典方块嵌合，带立体高光边缘
+export const TetrisIcon = createGameIcon('TetrisIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='18'
+        y2='18'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='1' stopColor='#0284C7' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='14'
+        y1='10'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#C084FC' />
+        <stop offset='1' stopColor='#6D28D9' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}c`}
+        x1='4'
+        y1='18'
+        x2='16'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE047' />
+        <stop offset='1' stopColor='#EA580C' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='4'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='12.5'
+      y='4'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='12.5'
+      y='12.5'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='21'
+      y='12.5'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='21'
+      y='21'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='4'
+      y='21'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}c)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+    <rect
+      x='12.5'
+      y='21'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}c)`}
+      stroke='#fff'
+      strokeOpacity='.35'
+    />
+  </>
+));
+
+// 2. 2048：渐进暖金数字滑块矩阵
+export const Game2048Icon = createGameIcon('Game2048Icon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='3'
+        y1='3'
+        x2='29'
+        y2='29'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#EA580C' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='16'
+        y1='16'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FB7185' />
+        <stop offset='1' stopColor='#BE123C' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='3'
+      y='3'
+      width='26'
+      height='26'
+      rx='6'
+      fill='#1E1B18'
+      fillOpacity='.26'
+      stroke='#fff'
+      strokeOpacity='.3'
+    />
+    <rect x='5.5' y='5.5' width='9.5' height='9.5' rx='2.4' fill='#FEF3C7' />
+    <rect x='17' y='5.5' width='9.5' height='9.5' rx='2.4' fill='#FDBA74' />
+    <rect
+      x='5.5'
+      y='17'
+      width='9.5'
+      height='9.5'
+      rx='2.4'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='17'
+      y='17'
+      width='9.5'
+      height='9.5'
+      rx='2.4'
+      fill={`url(#${id}b)`}
+    />
+    <path
+      d='M8.5 11.8h3.5M19.5 10.2h4.2M21.6 8.2v4'
+      stroke='#78350F'
+      strokeWidth='1.7'
+      strokeLinecap='round'
+    />
+    <path
+      d='M19.4 22.8l2.2-3.4 2.2 3.4'
+      stroke='#FFFBEB'
+      strokeWidth='1.7'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <circle cx='10.2' cy='21.8' r='2.1' fill='#FFFBEB' />
+  </>
+));
+
+// 3. 贪吃蛇：翡翠灵蛇绕行追逐红苹果
+export const SnakeIcon = createGameIcon('SnakeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='8'
+        x2='24'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#6EE7B7' />
+        <stop offset='1' stopColor='#059669' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='21'
+        y1='5'
+        x2='28'
+        y2='13'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDA4AF' />
+        <stop offset='1' stopColor='#E11D48' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M7 24h10a4 4 0 0 0 0-8h-5a4 4 0 0 1 0-8h6'
+      stroke={`url(#${id}a)`}
+      strokeWidth='5.2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <circle cx='18.5' cy='8' r='3.6' fill='#10B981' />
+    <circle cx='19.8' cy='7' r='1' fill='#FFF' />
+    <circle cx='20' cy='7' r='.45' fill='#064E3B' />
+    <circle cx='25.5' cy='10.5' r='3.2' fill={`url(#${id}b)`} />
+    <path
+      d='M25.5 7.2c.3-1.4 1.4-2.1 2.4-2.1'
+      stroke='#BEF264'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 4. 像素鸟：振翅小鸟掠过碧绿管道
+export const FlappyIcon = createGameIcon('FlappyIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='9'
+        x2='21'
+        y2='22'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='22'
+        y1='4'
+        x2='29'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#4ADE80' />
+        <stop offset='1' stopColor='#15803D' />
+      </linearGradient>
+    </defs>
+    <rect x='23' y='3' width='5.5' height='8' rx='1.5' fill={`url(#${id}b)`} />
+    <rect x='22' y='9.5' width='7.5' height='3' rx='1.2' fill='#86EFAC' />
+    <rect x='23' y='21' width='5.5' height='8' rx='1.5' fill={`url(#${id}b)`} />
+    <rect x='22' y='19.5' width='7.5' height='3' rx='1.2' fill='#86EFAC' />
+    <ellipse cx='12.5' cy='16.5' rx='7.2' ry='5.6' fill={`url(#${id}a)`} />
+    <path
+      d='M7.5 16.5c1.5-2.2 4.5-2.2 6 0-1.5 1.8-4.5 1.8-6 0Z'
+      fill='#FFFBEB'
+    />
+    <circle cx='15.6' cy='14.6' r='1.7' fill='#FFF' />
+    <circle cx='16.1' cy='14.6' r='.8' fill='#0F172A' />
+    <path d='M19 16.2l3.8 1.3-3.8 1.5v-2.8Z' fill='#F97316' />
+  </>
+));
+
+// 5. 扫雷：海雷尖刺与警示红旗
+export const MinesweeperIcon = createGameIcon('MinesweeperIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient
+        id={`${id}a`}
+        cx='13'
+        cy='14'
+        r='9'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#94A3B8' />
+        <stop offset='.55' stopColor='#334155' />
+        <stop offset='1' stopColor='#0F172A' />
+      </radialGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='17'
+        y1='4'
+        x2='27'
+        y2='12'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FB7185' />
+        <stop offset='1' stopColor='#DC2626' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M14 6v20M4 16h20M7 9l14 14M21 9L7 23'
+      stroke='#475569'
+      strokeWidth='2.4'
+      strokeLinecap='round'
+    />
+    <circle cx='14' cy='16' r='7.2' fill={`url(#${id}a)`} />
+    <circle cx='11.6' cy='13.6' r='2' fill='#E2E8F0' fillOpacity='.75' />
+    <path d='M22 6v14' stroke='#CBD5E1' strokeWidth='2' strokeLinecap='round' />
+    <path d='M22 6l7.5 3.3L22 12.6V6Z' fill={`url(#${id}b)`} />
+  </>
+));
+
+// 6. 数独：九宫格逻辑矩阵与高亮宫格
+export const SudokuIcon = createGameIcon('SudokuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#93C5FD' />
+        <stop offset='1' stopColor='#4F46E5' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='4'
+      width='24'
+      height='24'
+      rx='4.5'
+      fill='#1E293B'
+      fillOpacity='.35'
+      stroke={`url(#${id}a)`}
+      strokeWidth='1.8'
+    />
+    <rect x='5.5' y='5.5' width='6.5' height='6.5' rx='1.2' fill='#60A5FA' />
+    <rect x='12.8' y='12.8' width='6.4' height='6.4' rx='1.2' fill='#FBBF24' />
+    <rect x='20' y='20' width='6.5' height='6.5' rx='1.2' fill='#34D399' />
+    <path
+      d='M12.3 4.8v22.4M19.7 4.8v22.4M4.8 12.3h22.4M4.8 19.7h22.4'
+      stroke='#E0E7FF'
+      strokeOpacity='.65'
+      strokeWidth='1.4'
+    />
+    <circle cx='8.7' cy='8.7' r='1.3' fill='#FFF' />
+    <circle cx='16' cy='16' r='1.3' fill='#FFF' />
+    <circle cx='23.2' cy='23.2' r='1.3' fill='#FFF' />
+  </>
+));
+
+// 7. 记忆翻牌：双卡翻转与星芒徽章
+export const MemoryIcon = createGameIcon('MemoryIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='5'
+        x2='19'
+        y2='25'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#C084FC' />
+        <stop offset='1' stopColor='#6D28D9' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='13'
+        y1='7'
+        x2='28'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F9A8D4' />
+        <stop offset='1' stopColor='#DB2777' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4.5'
+      y='5'
+      width='13.5'
+      height='19'
+      rx='3.2'
+      transform='rotate(-8 11 14)'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.4'
+    />
+    <rect
+      x='14'
+      y='7.5'
+      width='13.5'
+      height='19'
+      rx='3.2'
+      transform='rotate(8 20.5 17)'
+      fill={`url(#${id}b)`}
+      stroke='#FFF'
+      strokeOpacity='.55'
+    />
+    <path
+      d='M20.6 12.4l1.1 2.5 2.7.3-2 1.8.6 2.6-2.4-1.3-2.3 1.4.5-2.6-2-1.8 2.7-.3 1.1-2.6Z'
+      fill='#FEF08A'
+    />
+  </>
+));
+
+// 8. 数字华容道：九宫滑块与留空滑移箭头
+export const Puzzle15Icon = createGameIcon('Puzzle15Icon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#5EEAD4' />
+        <stop offset='1' stopColor='#0284C7' />
+      </linearGradient>
+    </defs>
+    <rect x='4' y='4' width='7' height='7' rx='1.8' fill={`url(#${id}a)`} />
+    <rect
+      x='12.5'
+      y='4'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+      fillOpacity='.85'
+    />
+    <rect x='21' y='4' width='7' height='7' rx='1.8' fill={`url(#${id}a)`} />
+    <rect
+      x='4'
+      y='12.5'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+      fillOpacity='.8'
+    />
+    <rect x='12.5' y='12.5' width='7' height='7' rx='1.8' fill='#FDE047' />
+    <rect x='21' y='12.5' width='7' height='7' rx='1.8' fill={`url(#${id}a)`} />
+    <rect x='4' y='21' width='7' height='7' rx='1.8' fill={`url(#${id}a)`} />
+    <rect
+      x='12.5'
+      y='21'
+      width='7'
+      height='7'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+      fillOpacity='.9'
+    />
+    <path
+      d='M22 24.5h5m-2-2l2 2-2 2'
+      stroke='#FEF08A'
+      strokeWidth='1.8'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
+// 9. 连连看：双晶石与直角折线连击
+export const PairlinkIcon = createGameIcon('PairlinkIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='5'
+        x2='15'
+        y2='16'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F472B6' />
+        <stop offset='1' stopColor='#DB2777' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='17'
+        y1='16'
+        x2='28'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#38BDF8' />
+        <stop offset='1' stopColor='#0284C7' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M13 10h9a2 2 0 0 1 2 2v5'
+      stroke='#FDE047'
+      strokeWidth='2.2'
+      strokeLinecap='round'
+      strokeDasharray='2.5 2.5'
+    />
+    <path
+      d='M9 15v7a2 2 0 0 0 2 2h6'
+      stroke='#67E8F9'
+      strokeWidth='2.2'
+      strokeLinecap='round'
+    />
+    <polygon
+      points='9,4.5 14,9.5 9,14.5 4,9.5'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.5'
+    />
+    <polygon
+      points='23,17.5 28,22.5 23,27.5 18,22.5'
+      fill={`url(#${id}b)`}
+      stroke='#FFF'
+      strokeOpacity='.5'
+    />
+  </>
+));
+
+// 10. 打砖块：彩虹砖墙、弹射能量球与挡板
+export const BreakoutIcon = createGameIcon('BreakoutIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='5'
+        x2='28'
+        y2='13'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FB7185' />
+        <stop offset='.5' stopColor='#FBBF24' />
+        <stop offset='1' stopColor='#34D399' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='8'
+        y1='24'
+        x2='24'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='1' stopColor='#2563EB' />
+      </linearGradient>
+    </defs>
+    <rect x='4' y='5' width='7' height='3.6' rx='1.2' fill='#FB7185' />
+    <rect x='12.5' y='5' width='7' height='3.6' rx='1.2' fill='#FBBF24' />
+    <rect x='21' y='5' width='7' height='3.6' rx='1.2' fill='#34D399' />
+    <rect
+      x='6'
+      y='10.2'
+      width='8'
+      height='3.6'
+      rx='1.2'
+      fill={`url(#${id}a)`}
+    />
+    <rect x='16' y='10.2' width='10' height='3.6' rx='1.2' fill='#60A5FA' />
+    <circle
+      cx='18.5'
+      cy='18.5'
+      r='2.8'
+      fill='#FEF08A'
+      stroke='#FFF'
+      strokeWidth='1'
+    />
+    <path
+      d='M13.5 22.8l3.5-2.8'
+      stroke='#FEF08A'
+      strokeOpacity='.65'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+    <rect
+      x='7'
+      y='24.5'
+      width='18'
+      height='3.8'
+      rx='1.9'
+      fill={`url(#${id}b)`}
+      stroke='#FFF'
+      strokeOpacity='.4'
+    />
+  </>
+));
+
+// 11. 推箱子：斜撑木箱与目标光点
+export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='5'
+        y1='5'
+        x2='23'
+        y2='23'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FCD34D' />
+        <stop offset='1' stopColor='#B45309' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='5'
+      y='5'
+      width='17'
+      height='17'
+      rx='3'
+      fill={`url(#${id}a)`}
+      stroke='#78350F'
+      strokeWidth='1.5'
+    />
+    <path
+      d='M8.5 8.5l10 10M18.5 8.5l-10 10'
+      stroke='#FEF3C7'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <circle
+      cx='24.5'
+      cy='24.5'
+      r='4.2'
+      fill='#34D399'
+      fillOpacity='.35'
+      stroke='#34D399'
+      strokeWidth='1.8'
+    />
+    <circle cx='24.5' cy='24.5' r='1.7' fill='#A7F3D0' />
+  </>
+));
+
+// 12. 熄灯挑战：十字星芒灯阵
+export const LightsoutIcon = createGameIcon('LightsoutIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient
+        id={`${id}a`}
+        cx='16'
+        cy='16'
+        r='10'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </radialGradient>
+    </defs>
+    <rect
+      x='4.5'
+      y='4.5'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill='#334155'
+      fillOpacity='.7'
+    />
+    <rect
+      x='12.75'
+      y='4.5'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='21'
+      y='4.5'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill='#334155'
+      fillOpacity='.7'
+    />
+    <rect
+      x='4.5'
+      y='12.75'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='12.75'
+      y='12.75'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill='#FFFBEB'
+      stroke='#F59E0B'
+      strokeWidth='1.3'
+    />
+    <rect
+      x='21'
+      y='12.75'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='4.5'
+      y='21'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill='#334155'
+      fillOpacity='.7'
+    />
+    <rect
+      x='12.75'
+      y='21'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='21'
+      y='21'
+      width='6.5'
+      height='6.5'
+      rx='1.8'
+      fill='#334155'
+      fillOpacity='.7'
+    />
+  </>
+));
+
+// 13. 汉诺塔：底座立柱与三层渐宽彩盘
+export const HanoiIcon = createGameIcon('HanoiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='10'
+        x2='26'
+        y2='24'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='.5' stopColor='#34D399' />
+        <stop offset='1' stopColor='#FBBF24' />
+      </linearGradient>
+    </defs>
+    <rect x='14.6' y='5' width='2.8' height='20' rx='1.4' fill='#CBD5E1' />
+    <rect x='10.5' y='9.5' width='11' height='4' rx='2' fill='#67E8F9' />
+    <rect x='7.5' y='14.8' width='17' height='4.2' rx='2.1' fill='#34D399' />
+    <rect
+      x='5'
+      y='20.2'
+      width='22'
+      height='4.4'
+      rx='2.2'
+      fill={`url(#${id}a)`}
+    />
+    <rect x='3.5' y='25.5' width='25' height='2.6' rx='1.3' fill='#94A3B8' />
+  </>
+));
+
+// 14. 24 点：算术符号围绕的“24”徽章
+export const TwentyFourIcon = createGameIcon('TwentyFourIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#38BDF8' />
+        <stop offset='1' stopColor='#7C3AED' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='4'
+      width='24'
+      height='24'
+      rx='6'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.35'
+    />
+    <text
+      x='16'
+      y='20.5'
+      textAnchor='middle'
+      fill='#FFF'
+      fontSize='13.5'
+      fontWeight='800'
+      fontFamily='system-ui, -apple-system, sans-serif'
+    >
+      24
+    </text>
+    <path
+      d='M7.5 8.5h3M9 7v3M21.5 8.5h3'
+      stroke='#BAE6FD'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 15. 猜数字：四位密码锁与 AB 命中光点
+export const BullsIcon = createGameIcon('BullsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='7'
+        x2='28'
+        y2='25'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#34D399' />
+        <stop offset='1' stopColor='#4F46E5' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='3.5'
+      y='7'
+      width='25'
+      height='18'
+      rx='5'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.35'
+    />
+    <circle cx='9.5' cy='16' r='2.3' fill='#A7F3D0' />
+    <circle cx='16' cy='16' r='2.3' fill='#FEF08A' />
+    <circle cx='22.5' cy='16' r='2.3' fill='#F9A8D4' />
+    <path
+      d='M9.5 11.2v1.2M16 11.2v1.2M22.5 11.2v1.2'
+      stroke='#FFF'
+      strokeOpacity='.7'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 16. 数织：行列线索条与像素爱心图案
+export const NonogramIcon = createGameIcon('NonogramIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='10'
+        y1='10'
+        x2='27'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FB7185' />
+        <stop offset='1' stopColor='#E11D48' />
+      </linearGradient>
+    </defs>
+    <rect x='4' y='11' width='4' height='3' rx='1' fill='#94A3B8' />
+    <rect x='4' y='16' width='4' height='3' rx='1' fill='#CBD5E1' />
+    <rect x='11' y='4' width='3' height='4' rx='1' fill='#94A3B8' />
+    <rect x='16' y='4' width='3' height='4' rx='1' fill='#CBD5E1' />
+    <rect
+      x='10'
+      y='10'
+      width='18'
+      height='18'
+      rx='3'
+      fill='#1E293B'
+      fillOpacity='.35'
+      stroke='#CBD5E1'
+      strokeOpacity='.5'
+    />
+    <rect
+      x='12.5'
+      y='12.5'
+      width='4.2'
+      height='4.2'
+      rx='1'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='21.3'
+      y='12.5'
+      width='4.2'
+      height='4.2'
+      rx='1'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='12.5'
+      y='16.9'
+      width='13'
+      height='4.2'
+      rx='1'
+      fill={`url(#${id}a)`}
+    />
+    <rect
+      x='16.9'
+      y='21.3'
+      width='4.2'
+      height='4.2'
+      rx='1'
+      fill={`url(#${id}a)`}
+    />
+  </>
+));
+
+// 17. 倒水排序：分层彩液双试管
+export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='6'
+        x2='15'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#22D3EE' />
+        <stop offset='1' stopColor='#2563EB' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='18'
+        y1='6'
+        x2='27'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F472B6' />
+        <stop offset='1' stopColor='#9333EA' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='6.5'
+      y='5'
+      width='7.5'
+      height='22'
+      rx='3.75'
+      fill='#FFF'
+      fillOpacity='.18'
+      stroke='#E0F2FE'
+      strokeWidth='1.5'
+    />
+    <path d='M7.5 16h5.5v6.5a2.75 2.75 0 0 1-5.5 0V16Z' fill={`url(#${id}a)`} />
+    <rect x='7.5' y='12' width='5.5' height='4' fill='#FDE047' />
+    <rect
+      x='18'
+      y='5'
+      width='7.5'
+      height='22'
+      rx='3.75'
+      fill='#FFF'
+      fillOpacity='.18'
+      stroke='#FCE7F3'
+      strokeWidth='1.5'
+    />
+    <path d='M19 14h5.5v8.5a2.75 2.75 0 0 1-5.5 0V14Z' fill={`url(#${id}b)`} />
+    <rect x='19' y='10' width='5.5' height='4' fill='#34D399' />
+  </>
+));
+
+// 18. 一笔画：霓虹连笔轨迹穿行节点
+export const OneStrokeIcon = createGameIcon('OneStrokeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='5'
+        y1='6'
+        x2='27'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='.5' stopColor='#A78BFA' />
+        <stop offset='1' stopColor='#F472B6' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M7 24V10l9-4 9 4v14l-9-8-9 8Z'
+      stroke={`url(#${id}a)`}
+      strokeWidth='2.6'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <circle cx='7' cy='10' r='2.3' fill='#67E8F9' />
+    <circle cx='16' cy='6' r='2.3' fill='#C4B5FD' />
+    <circle cx='25' cy='10' r='2.3' fill='#F472B6' />
+    <circle cx='7' cy='24' r='2.3' fill='#38BDF8' />
+    <circle cx='25' cy='24' r='2.3' fill='#EC4899' />
+  </>
+));
+
+// 19. 宝石消除：璀璨三色切面晶石
+export const Match3Icon = createGameIcon('Match3Icon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='10'
+        y1='4'
+        x2='22'
+        y2='18'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F472B6' />
+        <stop offset='1' stopColor='#BE185D' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='4'
+        y1='16'
+        x2='15'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#38BDF8' />
+        <stop offset='1' stopColor='#2563EB' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}c`}
+        x1='17'
+        y1='16'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE047' />
+        <stop offset='1' stopColor='#D97706' />
+      </linearGradient>
+    </defs>
+    <polygon
+      points='16,4 22.5,10.5 16,17 9.5,10.5'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.55'
+    />
+    <polygon
+      points='9.5,15.5 15,21.5 9.5,27.5 4,21.5'
+      fill={`url(#${id}b)`}
+      stroke='#FFF'
+      strokeOpacity='.5'
+    />
+    <polygon
+      points='22.5,15.5 28,21.5 22.5,27.5 17,21.5'
+      fill={`url(#${id}c)`}
+      stroke='#FFF'
+      strokeOpacity='.5'
+    />
+    <path
+      d='M16 7l1.3 3.5L16 14l-1.3-3.5L16 7Z'
+      fill='#FFF'
+      fillOpacity='.45'
+    />
+  </>
+));
+
+// 20. 色块漫染：左上角向外扩散的多彩波纹格
+export const FloodIcon = createGameIcon('FloodIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FBBF24' />
+        <stop offset='.5' stopColor='#F43F5E' />
+        <stop offset='1' stopColor='#3B82F6' />
+      </linearGradient>
+    </defs>
+    <rect x='4' y='4' width='24' height='24' rx='5' fill={`url(#${id}a)`} />
+    <path d='M4 16a12 12 0 0 0 12-12H9a5 5 0 0 0-5 5v7Z' fill='#FEF08A' />
+    <path
+      d='M4 23a19 19 0 0 0 19-19h-4.5A14.5 14.5 0 0 1 4 18.5V23Z'
+      fill='#FB7185'
+      fillOpacity='.85'
+    />
+    <path
+      d='M13 28a15 15 0 0 0 15-15v10a5 5 0 0 1-5 5H13Z'
+      fill='#38BDF8'
+      fillOpacity='.85'
+    />
+  </>
+));
+
+// 21. 接水管：弯管与三通水流发光管道
+export const PipesIcon = createGameIcon('PipesIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='6'
+        x2='28'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='1' stopColor='#0D9488' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M6 10h8a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h4'
+      stroke={`url(#${id}a)`}
+      strokeWidth='5.5'
+      strokeLinecap='round'
+    />
+    <path
+      d='M18 14V7'
+      stroke='#38BDF8'
+      strokeWidth='5.5'
+      strokeLinecap='round'
+    />
+    <rect x='4' y='6.5' width='3.2' height='7' rx='1.2' fill='#E0F2FE' />
+    <rect x='24.8' y='18.5' width='3.2' height='7' rx='1.2' fill='#E0F2FE' />
+    <rect x='14.5' y='4.5' width='7' height='3.2' rx='1.2' fill='#E0F2FE' />
+    <circle cx='18' cy='14' r='2.2' fill='#FEF08A' />
+  </>
+));
+
+// 22. 问道：水墨群山、朱砂红日与云岚
+export const WendaoIcon = createGameIcon('WendaoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='10'
+        x2='26'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F5F0E5' />
+        <stop offset='1' stopColor='#A8A29E' />
+      </linearGradient>
+      <radialGradient
+        id={`${id}b`}
+        cx='22'
+        cy='9'
+        r='5'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FCA5A5' />
+        <stop offset='1' stopColor='#DC2626' />
+      </radialGradient>
+    </defs>
+    <circle cx='22' cy='9.5' r='4.2' fill={`url(#${id}b)`} />
+    <path d='M3 25l8.5-12 5 6.5 3.5-4.5 9 10H3Z' fill={`url(#${id}a)`} />
+    <path d='M8 25l7-8.5 6.5 8.5H8Z' fill='#292524' fillOpacity='.65' />
+    <path
+      d='M6 26.5h20'
+      stroke='#FDE68A'
+      strokeOpacity='.65'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 23. 五子棋：黑白玉子五连星位
+export const GomokuIcon = createGameIcon('GomokuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE68A' />
+        <stop offset='1' stopColor='#D97706' />
+      </linearGradient>
+    </defs>
+    <rect x='4' y='4' width='24' height='24' rx='4.5' fill={`url(#${id}a)`} />
+    <path
+      d='M10 4v24M16 4v24M22 4v24M4 10h24M4 16h24M4 22h24'
+      stroke='#78350F'
+      strokeOpacity='.4'
+      strokeWidth='1'
+    />
+    <circle cx='10' cy='10' r='3.1' fill='#1E293B' />
+    <circle cx='16' cy='16' r='3.1' fill='#1E293B' />
+    <circle cx='22' cy='22' r='3.1' fill='#1E293B' />
+    <circle
+      cx='22'
+      cy='10'
+      r='3.1'
+      fill='#FFFBEB'
+      stroke='#CBD5E1'
+      strokeWidth='.8'
+    />
+    <circle
+      cx='10'
+      cy='22'
+      r='3.1'
+      fill='#FFFBEB'
+      stroke='#CBD5E1'
+      strokeWidth='.8'
+    />
+  </>
+));
+
+// 24. 四子棋：蓝框竖排红黄连珠
+export const Connect4Icon = createGameIcon('Connect4Icon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='5'
+        x2='28'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#3B82F6' />
+        <stop offset='1' stopColor='#1D4ED8' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='6'
+      width='24'
+      height='20'
+      rx='4'
+      fill={`url(#${id}a)`}
+      stroke='#93C5FD'
+      strokeOpacity='.5'
+    />
+    <circle cx='9.5' cy='11.5' r='2.4' fill='#FEF08A' />
+    <circle cx='16' cy='11.5' r='2.4' fill='#1E3A8A' />
+    <circle cx='22.5' cy='11.5' r='2.4' fill='#FB7185' />
+    <circle cx='9.5' cy='19.5' r='2.4' fill='#FB7185' />
+    <circle cx='16' cy='19.5' r='2.4' fill='#FEF08A' />
+    <circle cx='22.5' cy='19.5' r='2.4' fill='#FB7185' />
+  </>
+));
+
+// 25. 黑白棋：翻转黑白双色棋子
+export const ReversiIcon = createGameIcon('ReversiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#34D399' />
+        <stop offset='1' stopColor='#047857' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='4'
+      width='24'
+      height='24'
+      rx='5'
+      fill={`url(#${id}a)`}
+      stroke='#A7F3D0'
+      strokeOpacity='.4'
+    />
+    <circle
+      cx='11.5'
+      cy='11.5'
+      r='4.2'
+      fill='#0F172A'
+      stroke='#64748B'
+      strokeWidth='.8'
+    />
+    <circle
+      cx='20.5'
+      cy='20.5'
+      r='4.2'
+      fill='#0F172A'
+      stroke='#64748B'
+      strokeWidth='.8'
+    />
+    <circle cx='20.5' cy='11.5' r='4.2' fill='#F8FAFC' />
+    <circle cx='11.5' cy='20.5' r='4.2' fill='#F8FAFC' />
+  </>
+));
+
+// 26. 中国象棋：朱红镶边木质棋子
+export const XiangqiIcon = createGameIcon('XiangqiIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient
+        id={`${id}a`}
+        cx='13'
+        cy='12'
+        r='13'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF3C7' />
+        <stop offset='1' stopColor='#D97706' />
+      </radialGradient>
+    </defs>
+    <circle
+      cx='16'
+      cy='16'
+      r='12'
+      fill={`url(#${id}a)`}
+      stroke='#92400E'
+      strokeWidth='1.4'
+    />
+    <circle cx='16' cy='16' r='9.4' stroke='#DC2626' strokeWidth='1.3' />
+    <text
+      x='16'
+      y='20.8'
+      textAnchor='middle'
+      fill='#B91C1C'
+      fontSize='13.5'
+      fontWeight='800'
+      fontFamily='"Noto Serif SC", "Songti SC", serif'
+    >
+      帥
+    </text>
+  </>
+));
+
+// 27. 石头剪刀布：三态循环猜拳徽记
+export const RpsIcon = createGameIcon('RpsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDA4AF' />
+        <stop offset='1' stopColor='#E11D48' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='9.2' r='5' fill={`url(#${id}a)`} />
+    <circle cx='9.5' cy='21.5' r='5' fill='#FBBF24' />
+    <circle cx='22.5' cy='21.5' r='5' fill='#38BDF8' />
+    <circle cx='16' cy='9.2' r='2' fill='#FFF' />
+    <path
+      d='M7.8 20l3.4 3M11.2 20l-3.4 3'
+      stroke='#78350F'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+    <rect x='20.5' y='19.5' width='4' height='4' rx='1' fill='#FFF' />
+  </>
+));
+
+// 28. 斗地主：三张扇形扑克与地主金冠
+export const LandlordIcon = createGameIcon('LandlordIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='9'
+        y1='4'
+        x2='23'
+        y2='13'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='5'
+      y='12'
+      width='10'
+      height='14.5'
+      rx='2'
+      transform='rotate(-14 10 19)'
+      fill='#F8FAFC'
+      stroke='#CBD5E1'
+    />
+    <rect
+      x='17'
+      y='12'
+      width='10'
+      height='14.5'
+      rx='2'
+      transform='rotate(14 22 19)'
+      fill='#F8FAFC'
+      stroke='#CBD5E1'
+    />
+    <rect
+      x='11'
+      y='11.5'
+      width='10'
+      height='15.5'
+      rx='2.2'
+      fill='#FFF'
+      stroke='#E2E8F0'
+    />
+    <path d='M16 15.5l2.5 3.5-2.5 3.5-2.5-3.5 2.5-3.5Z' fill='#E11D48' />
+    <path
+      d='M9.5 11.5l2-5.5 4.5 3.2 4.5-3.2 2 5.5h-13Z'
+      fill={`url(#${id}a)`}
+      stroke='#B45309'
+      strokeWidth='.9'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
+// 29. 点格棋：连点成方格领地
+export const DotsIcon = createGameIcon('DotsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='7'
+        y1='7'
+        x2='17'
+        y2='17'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#60A5FA' />
+        <stop offset='1' stopColor='#2563EB' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='7'
+      y='7'
+      width='9'
+      height='9'
+      rx='1.5'
+      fill={`url(#${id}a)`}
+      fillOpacity='.45'
+    />
+    <rect
+      x='16'
+      y='16'
+      width='9'
+      height='9'
+      rx='1.5'
+      fill='#FB7185'
+      fillOpacity='.45'
+    />
+    <path
+      d='M7 7h9v9H7V7Zm9 9h9v9h-9v-9Z'
+      stroke='#E0F2FE'
+      strokeWidth='1.8'
+      strokeLinejoin='round'
+    />
+    {[7, 16, 25].map((x) =>
+      [7, 16, 25].map((y) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r='2.1' fill='#FFF' />
+      )),
+    )}
+  </>
+));
+
+// 30. 播棋：木槽孔位与彩石棋子
+export const MancalaIcon = createGameIcon('MancalaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='3'
+        y1='8'
+        x2='29'
+        y2='24'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F59E0B' />
+        <stop offset='1' stopColor='#92400E' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='3'
+      y='8.5'
+      width='26'
+      height='15'
+      rx='7.5'
+      fill={`url(#${id}a)`}
+      stroke='#FDE68A'
+      strokeOpacity='.45'
+    />
+    <rect
+      x='5.5'
+      y='11.2'
+      width='3.6'
+      height='9.6'
+      rx='1.8'
+      fill='#451A03'
+      fillOpacity='.6'
+    />
+    <rect
+      x='22.9'
+      y='11.2'
+      width='3.6'
+      height='9.6'
+      rx='1.8'
+      fill='#451A03'
+      fillOpacity='.6'
+    />
+    <circle cx='13' cy='13.2' r='2' fill='#34D399' />
+    <circle cx='19' cy='13.2' r='2' fill='#60A5FA' />
+    <circle cx='13' cy='18.8' r='2' fill='#F472B6' />
+    <circle cx='19' cy='18.8' r='2' fill='#FDE047' />
+  </>
+));
+
+// 31. 老虎机：三轮 777 转轴与拉杆
+export const SlotsIcon = createGameIcon('SlotsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='6'
+        x2='26'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#818CF8' />
+        <stop offset='1' stopColor='#7C3AED' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='7'
+      width='21'
+      height='18'
+      rx='4'
+      fill={`url(#${id}a)`}
+      stroke='#E0E7FF'
+      strokeOpacity='.45'
+    />
+    <rect x='6.3' y='10.2' width='4.8' height='11.6' rx='1.4' fill='#FFFBEB' />
+    <rect x='12.1' y='10.2' width='4.8' height='11.6' rx='1.4' fill='#FFFBEB' />
+    <rect x='17.9' y='10.2' width='4.8' height='11.6' rx='1.4' fill='#FFFBEB' />
+    <path
+      d='M7.4 13.5h2.6l-1.5 5M13.2 13.5h2.6l-1.5 5M19 13.5h2.6l-1.5 5'
+      stroke='#E11D48'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <path
+      d='M25 14h2.5v-3.5'
+      stroke='#CBD5E1'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <circle cx='27.5' cy='9.2' r='2.1' fill='#F43F5E' />
+  </>
+));
+
+// 32. 大转盘：彩色分区幸运转盘与顶针
+export const WheelIcon = createGameIcon('WheelIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='6'
+        x2='26'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#38BDF8' />
+        <stop offset='1' stopColor='#6366F1' />
+      </linearGradient>
+    </defs>
+    <circle
+      cx='16'
+      cy='17'
+      r='11'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.5'
+      strokeWidth='1.4'
+    />
+    <path d='M16 17V6a11 11 0 0 1 9.5 5.5L16 17Z' fill='#FBBF24' />
+    <path d='M16 17l9.5 5.5A11 11 0 0 1 16 28V17Z' fill='#F43F5E' />
+    <path d='M16 17l-9.5-5.5A11 11 0 0 1 16 6v11Z' fill='#34D399' />
+    <circle cx='16' cy='17' r='3.1' fill='#FFFBEB' />
+    <polygon
+      points='16,2.5 19,7.5 13,7.5'
+      fill='#FDE047'
+      stroke='#B45309'
+      strokeWidth='.8'
+    />
+  </>
+));
+
+// 33. Plinko：三角钉阵与下落彩球
+export const PlinkoIcon = createGameIcon('PlinkoIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient
+        id={`${id}a`}
+        cx='16'
+        cy='8'
+        r='5'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE047' />
+        <stop offset='1' stopColor='#F97316' />
+      </radialGradient>
+    </defs>
+    <circle cx='16' cy='7' r='3' fill={`url(#${id}a)`} />
+    <circle cx='16' cy='13.5' r='1.6' fill='#E0E7FF' />
+    <circle cx='11.5' cy='18.5' r='1.6' fill='#C4B5FD' />
+    <circle cx='20.5' cy='18.5' r='1.6' fill='#C4B5FD' />
+    <circle cx='7.5' cy='23.5' r='1.6' fill='#F9A8D4' />
+    <circle cx='16' cy='23.5' r='1.6' fill='#F9A8D4' />
+    <circle cx='24.5' cy='23.5' r='1.6' fill='#F9A8D4' />
+    <rect x='5' y='26.5' width='6' height='2.6' rx='1.2' fill='#34D399' />
+    <rect x='13' y='26.5' width='6' height='2.6' rx='1.2' fill='#FBBF24' />
+    <rect x='21' y='26.5' width='6' height='2.6' rx='1.2' fill='#F43F5E' />
+  </>
+));
+
+// 34. 骰子：双颗微倾立体骰子
+export const DiceIcon = createGameIcon('DiceIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='6'
+        x2='18'
+        y2='20'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FFFFFF' />
+        <stop offset='1' stopColor='#CBD5E1' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='15'
+        y1='12'
+        x2='28'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F9A8D4' />
+        <stop offset='1' stopColor='#DB2777' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4.5'
+      y='5.5'
+      width='13.5'
+      height='13.5'
+      rx='3.2'
+      fill={`url(#${id}a)`}
+    />
+    <circle cx='8.4' cy='9.4' r='1.35' fill='#1E293B' />
+    <circle cx='14.1' cy='15.1' r='1.35' fill='#1E293B' />
+    <circle cx='11.25' cy='12.25' r='1.35' fill='#E11D48' />
+    <rect
+      x='14'
+      y='13'
+      width='13.5'
+      height='13.5'
+      rx='3.2'
+      fill={`url(#${id}b)`}
+      stroke='#FFF'
+      strokeOpacity='.45'
+    />
+    <circle cx='18.2' cy='17.2' r='1.35' fill='#FFF' />
+    <circle cx='23.3' cy='17.2' r='1.35' fill='#FFF' />
+    <circle cx='18.2' cy='22.3' r='1.35' fill='#FFF' />
+    <circle cx='23.3' cy='22.3' r='1.35' fill='#FFF' />
+  </>
+));
+
+// 35. 轮盘：红黑绿欧式轮盘与银色滚珠
+export const RouletteIcon = createGameIcon('RouletteIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='4'
+        x2='28'
+        y2='28'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#F59E0B' />
+        <stop offset='1' stopColor='#92400E' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='12' fill={`url(#${id}a)`} />
+    <circle cx='16' cy='16' r='9.5' fill='#0F172A' />
+    <path d='M16 6.5A9.5 9.5 0 0 1 25.5 16H16V6.5Z' fill='#DC2626' />
+    <path d='M16 25.5A9.5 9.5 0 0 1 6.5 16H16v9.5Z' fill='#DC2626' />
+    <path d='M14 6.7l2 9.3 2-9.3a9.5 9.5 0 0 0-4 0Z' fill='#10B981' />
+    <circle cx='16' cy='16' r='3.6' fill='#FDE68A' />
+    <circle cx='21.8' cy='11.2' r='1.7' fill='#FFF' />
+  </>
+));
+
+// 36. 21 点：黑桃 A 与红心扑克叠放
+export const BlackjackIcon = createGameIcon('BlackjackIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='13'
+        y1='6'
+        x2='27'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='5'
+      y='6'
+      width='13.5'
+      height='19.5'
+      rx='2.6'
+      transform='rotate(-7 11.7 15.7)'
+      fill='#F8FAFC'
+      stroke='#CBD5E1'
+    />
+    <path
+      d='M11.6 11.2c-2.2 2.4-3.6 4-3.6 5.5a2 2 0 0 0 3.2 1.6l-.6 2.1h2l-.6-2.1a2 2 0 0 0 3.2-1.6c0-1.5-1.4-3.1-3.6-5.5Z'
+      fill='#0F172A'
+    />
+    <rect
+      x='13.5'
+      y='7.5'
+      width='13.5'
+      height='19.5'
+      rx='2.6'
+      transform='rotate(8 20.2 17.2)'
+      fill='#FFF'
+      stroke={`url(#${id}a)`}
+      strokeWidth='1.3'
+    />
+    <text
+      x='20.2'
+      y='20.5'
+      textAnchor='middle'
+      fill='#DC2626'
+      fontSize='9.5'
+      fontWeight='800'
+      fontFamily='system-ui, sans-serif'
+    >
+      21
+    </text>
+  </>
+));
+
+// 37. 挖宝：璀璨青钻与隐藏地雷格
+export const MinesIcon = createGameIcon('MinesIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='6'
+        y1='6'
+        x2='26'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='.5' stopColor='#38BDF8' />
+        <stop offset='1' stopColor='#7C3AED' />
+      </linearGradient>
+    </defs>
+    <polygon
+      points='10,6 22,6 27.5,13 16,27 4.5,13'
+      fill={`url(#${id}a)`}
+      stroke='#E0F2FE'
+      strokeOpacity='.6'
+      strokeWidth='1.2'
+    />
+    <path
+      d='M4.5 13h23M10 6l2.5 7L16 27l3.5-14L22 6'
+      stroke='#FFF'
+      strokeOpacity='.55'
+      strokeWidth='1.1'
+    />
+  </>
+));
+
+// 38. 高低牌：红绿上下箭头夹持扑克牌
+export const HiloIcon = createGameIcon('HiloIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='9'
+        y1='5'
+        x2='23'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FFFFFF' />
+        <stop offset='1' stopColor='#E2E8F0' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='9.5'
+      y='5.5'
+      width='13'
+      height='21'
+      rx='2.6'
+      fill={`url(#${id}a)`}
+    />
+    <path d='M16 11.5l3 4h-6l3-4Z' fill='#10B981' />
+    <path d='M16 20.5l3-4h-6l3 4Z' fill='#F43F5E' />
+    <path
+      d='M5 13.5l2.5-3 2.5 3M22 18.5l2.5 3 2.5-3'
+      stroke='#FDE047'
+      strokeWidth='2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
+// 39. 火箭：冲天烈焰火箭与倍增曲线
+export const CrashIcon = createGameIcon('CrashIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='12'
+        y1='5'
+        x2='26'
+        y2='19'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FFF1F2' />
+        <stop offset='1' stopColor='#FB7185' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='4'
+        y1='26'
+        x2='16'
+        y2='16'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE047' />
+        <stop offset='1' stopColor='#F97316' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M5 26c5-1 9-4 13-9'
+      stroke='#FDE047'
+      strokeWidth='2.2'
+      strokeLinecap='round'
+      strokeDasharray='2 3'
+    />
+    <path
+      d='M25.5 6.5c-4.5.3-9 2.4-12 6.2l5.8 5.8c3.8-3 5.9-7.5 6.2-12Z'
+      fill={`url(#${id}a)`}
+    />
+    <circle cx='19.5' cy='12.5' r='2.1' fill='#38BDF8' />
+    <path
+      d='M12.5 14.5l-3.8 1.2 2.6 2.6M17.5 19.5l-1.2 3.8-2.6-2.6'
+      fill='#F43F5E'
+    />
+    <path d='M12 20l-4.5 4.5 1.5-6 3 1.5Z' fill={`url(#${id}b)`} />
+  </>
+));
+
+// 40. 刮刮乐：金箔揭开露出三星大奖票
+export const ScratchIcon = createGameIcon('ScratchIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='7'
+        x2='28'
+        y2='25'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE047' />
+        <stop offset='1' stopColor='#EA580C' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='3.5'
+      y='7.5'
+      width='25'
+      height='17'
+      rx='3.5'
+      fill={`url(#${id}a)`}
+      stroke='#FFFBEB'
+      strokeOpacity='.5'
+    />
+    <path
+      d='M8 19l5.5-7 3.5 4.5 5-6'
+      stroke='#FFFBEB'
+      strokeWidth='2.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <circle cx='23.5' cy='19' r='2.1' fill='#FFFBEB' />
+  </>
+));
+
+// 41. 百家乐：翠绿赌桌与金冠双牌
+export const BaccaratIcon = createGameIcon('BaccaratIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='6'
+        x2='28'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#34D399' />
+        <stop offset='1' stopColor='#065F46' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='4'
+      y='7'
+      width='24'
+      height='18'
+      rx='4.5'
+      fill={`url(#${id}a)`}
+      stroke='#FDE68A'
+      strokeOpacity='.6'
+      strokeWidth='1.3'
+    />
+    <rect x='8' y='10.5' width='7.2' height='11' rx='1.5' fill='#FFF' />
+    <rect x='16.8' y='10.5' width='7.2' height='11' rx='1.5' fill='#FFF' />
+    <polygon points='11.6,13.3 13.5,16 11.6,18.7 9.7,16' fill='#E11D48' />
+    <circle cx='20.4' cy='16' r='2.1' fill='#1E3A8A' />
+  </>
+));
+
+// 42. 基诺：彩球阵列与中奖高光号
+export const KenoIcon = createGameIcon('KenoIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient
+        id={`${id}a`}
+        cx='10'
+        cy='10'
+        r='7'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </radialGradient>
+      <radialGradient
+        id={`${id}b`}
+        cx='21'
+        cy='11'
+        r='7'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#C084FC' />
+        <stop offset='1' stopColor='#7C3AED' />
+      </radialGradient>
+      <radialGradient
+        id={`${id}c`}
+        cx='15'
+        cy='21'
+        r='7'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#67E8F9' />
+        <stop offset='1' stopColor='#0284C7' />
+      </radialGradient>
+    </defs>
+    <circle cx='11' cy='11.5' r='5.8' fill={`url(#${id}a)`} />
+    <circle cx='21.5' cy='12.5' r='5.2' fill={`url(#${id}b)`} />
+    <circle cx='15.5' cy='21.2' r='5.6' fill={`url(#${id}c)`} />
+    <circle cx='9.3' cy='9.6' r='1.4' fill='#FFF' fillOpacity='.65' />
+    <circle cx='20' cy='10.8' r='1.2' fill='#FFF' fillOpacity='.65' />
+    <circle cx='14' cy='19.5' r='1.3' fill='#FFF' fillOpacity='.65' />
+  </>
+));
+
+// 43. 赛马：疾驰骏马剪影与格子终点旗
+export const HorseraceIcon = createGameIcon('HorseraceIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='4'
+        y1='7'
+        x2='24'
+        y2='24'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE68A' />
+        <stop offset='1' stopColor='#D97706' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M7 23l3-6 5-1.5 3-5.5 4.5 1.2-2.2 4.8 3.2 2.5-2.5 4.5h-2.6l1.4-3.4-2.8-1.4-4 1.6-2.5 3.2H7Z'
+      fill={`url(#${id}a)`}
+    />
+    <path
+      d='M25 6v19'
+      stroke='#E2E8F0'
+      strokeWidth='1.8'
+      strokeLinecap='round'
+    />
+    <path d='M25 6.5h4v4.5h-4V6.5Z' fill='#34D399' />
+    <path
+      d='M5 25.5h22'
+      stroke='#86EFAC'
+      strokeOpacity='.7'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 44. 夺宝奖池：盛满金币的黄金奖杯
+export const JackpotIcon = createGameIcon('JackpotIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='8'
+        y1='5'
+        x2='24'
+        y2='26'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FEF08A' />
+        <stop offset='.55' stopColor='#F59E0B' />
+        <stop offset='1' stopColor='#B45309' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M10 6h12v7a6 6 0 0 1-12 0V6Z'
+      fill={`url(#${id}a)`}
+      stroke='#FFFBEB'
+      strokeOpacity='.5'
+    />
+    <path
+      d='M10 8H6.5a3.5 3.5 0 0 0 3.5 5M22 8h3.5a3.5 3.5 0 0 1-3.5 5'
+      stroke='#FCD34D'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <rect x='14.2' y='18.5' width='3.6' height='5' fill='#F59E0B' />
+    <rect x='10.5' y='23.5' width='11' height='3' rx='1.5' fill='#FDE047' />
+    <path
+      d='M16 9l.8 2 2 .2-1.5 1.3.4 2-1.7-1-1.7 1 .4-2-1.5-1.3 2-.2.8-2Z'
+      fill='#FFFBEB'
+    />
+  </>
+));
+
+// 45. 恐龙快跑（为新游戏 dino 预置）：像素暴龙跃过沙漠仙人掌
+export const DinoIcon = createGameIcon('DinoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='5'
+        y1='6'
+        x2='20'
+        y2='24'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#6EE7B7' />
+        <stop offset='1' stopColor='#059669' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M12 7h7v5h-3v2h2v3h-3v6h-2.5v-3.5h-2V23H8v-5.5L5 15v-2.5h2.5V15H10v-3h2V7Z'
+      fill={`url(#${id}a)`}
+    />
+    <rect x='14.2' y='8.5' width='1.6' height='1.6' fill='#064E3B' />
+    <path
+      d='M23.5 23V14m0 4h2.5v-2.5m-2.5 3.5H21v-2'
+      stroke='#FBBF24'
+      strokeWidth='2.2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <path
+      d='M4 25.5h24'
+      stroke='#CBD5E1'
+      strokeOpacity='.7'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+// 46. 三国华容道（为新游戏 klotski 预置）：赤红曹操主块与木质滑块阵
+export const KlotskiIcon = createGameIcon('KlotskiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}a`}
+        x1='10'
+        y1='5'
+        x2='22'
+        y2='17'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FB7185' />
+        <stop offset='1' stopColor='#B91C1C' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}b`}
+        x1='4'
+        y1='5'
+        x2='28'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#FDE68A' />
+        <stop offset='1' stopColor='#D97706' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='10.5'
+      y='4.5'
+      width='11'
+      height='11'
+      rx='2.2'
+      fill={`url(#${id}a)`}
+      stroke='#FFF'
+      strokeOpacity='.4'
+    />
+    <rect
+      x='4.5'
+      y='4.5'
+      width='4.8'
+      height='11'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+    />
+    <rect
+      x='22.7'
+      y='4.5'
+      width='4.8'
+      height='11'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+    />
+    <rect x='10.5' y='16.8' width='11' height='4.8' rx='1.8' fill='#38BDF8' />
+    <rect
+      x='4.5'
+      y='16.8'
+      width='4.8'
+      height='10.7'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+    />
+    <rect
+      x='22.7'
+      y='16.8'
+      width='4.8'
+      height='10.7'
+      rx='1.8'
+      fill={`url(#${id}b)`}
+    />
+    <rect x='10.5' y='22.8' width='4.8' height='4.7' rx='1.5' fill='#34D399' />
+    <rect x='16.7' y='22.8' width='4.8' height='4.7' rx='1.5' fill='#34D399' />
+  </>
+));
+
+export const BESPOKE_GAME_ICONS = {
+  tetris: TetrisIcon,
+  2048: Game2048Icon,
+  snake: SnakeIcon,
+  flappy: FlappyIcon,
+  minesweeper: MinesweeperIcon,
+  sudoku: SudokuIcon,
+  memory: MemoryIcon,
+  puzzle15: Puzzle15Icon,
+  pairlink: PairlinkIcon,
+  breakout: BreakoutIcon,
+  sokoban: SokobanIcon,
+  lightsout: LightsoutIcon,
+  hanoi: HanoiIcon,
+  twentyfour: TwentyFourIcon,
+  bulls: BullsIcon,
+  nonogram: NonogramIcon,
+  watersort: WatersortIcon,
+  onestroke: OneStrokeIcon,
+  match3: Match3Icon,
+  flood: FloodIcon,
+  pipes: PipesIcon,
+  wendao: WendaoIcon,
+  gomoku: GomokuIcon,
+  connect4: Connect4Icon,
+  reversi: ReversiIcon,
+  xiangqi: XiangqiIcon,
+  rps: RpsIcon,
+  landlord: LandlordIcon,
+  dots: DotsIcon,
+  mancala: MancalaIcon,
+  slots: SlotsIcon,
+  wheel: WheelIcon,
+  plinko: PlinkoIcon,
+  dice: DiceIcon,
+  roulette: RouletteIcon,
+  blackjack: BlackjackIcon,
+  mines: MinesIcon,
+  hilo: HiloIcon,
+  crash: CrashIcon,
+  scratch: ScratchIcon,
+  baccarat: BaccaratIcon,
+  keno: KenoIcon,
+  horserace: HorseraceIcon,
+  jackpot: JackpotIcon,
+  dino: DinoIcon,
+  klotski: KlotskiIcon,
+};

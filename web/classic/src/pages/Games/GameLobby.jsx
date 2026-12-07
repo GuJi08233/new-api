@@ -57,7 +57,9 @@ const RoomCard = ({
   return (
     <article className='game-lobby-room'>
       <div className='game-lobby-room-head'>
-        <Icon size={20} aria-hidden />
+        <span className={`game-lobby-room-icon cover-${room.game}`} aria-hidden>
+          <Icon size={22} />
+        </span>
         <strong>{meta.name}</strong>
         <Tag color={playing ? 'green' : 'blue'}>
           {playing ? t('对局中') : t('等待中')}
