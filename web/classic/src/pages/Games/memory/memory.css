@@ -23,8 +23,8 @@ For commercial licensing, please contact support@quantumnous.com
 .memory-board {
   position: relative;
   display: grid;
-  gap: 10px;
-  width: min(100%, 420px);
+  gap: 8px;
+  width: min(100%, 400px, max(250px, calc(100dvh - 300px)));
   margin: 0 auto;
   user-select: none;
   -webkit-user-select: none;
@@ -32,7 +32,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .memory-board.is-cols-6 {
-  width: min(100%, 560px);
+  width: min(100%, 520px, max(280px, calc(100dvh - 270px)));
 }
 
 .memory-card {

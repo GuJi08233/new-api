@@ -63,7 +63,22 @@ const STATE_URL = '/api/game/sudoku/state';
 const PROGRESS_KEY = 'game-sudoku-progress';
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const EMPTY_GRID = new Array(81).fill(0);
-const ARROW_STEPS = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 };
+const MOVE_STEPS = {
+  ArrowUp: -9,
+  ArrowDown: 9,
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  KeyW: -9,
+  KeyS: 9,
+  KeyA: -1,
+  KeyD: 1,
+};
+
+function digitFromCode(code) {
+  if (/^Digit[1-9]$/.test(code)) return Number(code.slice(5));
+  if (/^Numpad[1-9]$/.test(code)) return Number(code.slice(6));
+  return 0;
+}
 
 // 每一格同一行、同一列、同一宫的其他 20 格。
 const PEERS = Array.from({ length: 81 }, (_, index) => {
@@ -307,6 +322,7 @@ const Sudoku = () => {
     if (!removeGameStorage(PROGRESS_KEY).ok) setStorageWarning(true);
     restore(response.data);
     setNotesMode(false);
+    playSound('start');
   };
 
   // 在选中的格子里填数字(0 是擦掉)。笔记模式下切换这个数字的笔记；填上数字时同行同列同宫里这个数字的笔记一并去掉。
@@ -314,6 +330,8 @@ const Sudoku = () => {
   const write = (digit) => {
     if (!playing || busy || selected === null || isGiven(selected)) return;
     if (notesMode && digit > 0 && values[selected]) return;
+    if (digit === 0 && values[selected] === 0 && notes[selected] === 0) return;
+    if (!notesMode && digit > 0 && values[selected] === digit) return;
     historyRef.current.record(values, notes);
     setUndoCount(historyRef.current.size);
     if (notesMode && digit > 0) {
@@ -378,6 +396,7 @@ const Sudoku = () => {
     setValues(previous.values);
     setNotes(previous.notes);
     setUndoCount(historyRef.current.size);
+    playSound('click');
   };
 
   const confirmAbandon = () => {
@@ -388,31 +407,41 @@ const Sudoku = () => {
     });
   };
 
-  // 键盘：数字填数，退格、Delete 或 0 擦掉，方向键移动，N 切换笔记模式。
+  // 键盘：按 event.code 匹配，不受输入法影响；1-9 填数，退格/Delete/0 擦掉，方向键或 WASD 移动，N 切换笔记模式。
   const onKey = (event) => {
     if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    ) {
+      return;
+    }
+    if (
       (event.ctrlKey || event.metaKey) &&
-      event.key.toLowerCase() === 'z' &&
-      !event.shiftKey &&
-      !event.target.closest?.('input, textarea, [contenteditable="true"]')
+      event.code === 'KeyZ' &&
+      !event.shiftKey
     ) {
       event.preventDefault();
       undo();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
+    if (event.code === 'Space') {
+      event.preventDefault();
       return;
     }
-    if (/^[1-9]$/.test(event.key)) {
+    const digit = digitFromCode(event.code);
+    if (digit > 0) {
       event.preventDefault();
-      write(Number(event.key));
-    } else if (['Backspace', 'Delete', '0'].includes(event.key)) {
+      write(digit);
+    } else if (
+      ['Backspace', 'Delete', 'Digit0', 'Numpad0'].includes(event.code)
+    ) {
       event.preventDefault();
       write(0);
-    } else if (ARROW_STEPS[event.key]) {
+    } else if (MOVE_STEPS[event.code]) {
       event.preventDefault();
-      const step = ARROW_STEPS[event.key];
+      const step = MOVE_STEPS[event.code];
       const current = selected ?? 40;
       const moved = current + step;
       // 左右移动不跨行。
@@ -424,8 +453,9 @@ const Sudoku = () => {
       } else if (moved >= 0 && moved < 81 && sameRow) {
         setSelected(moved);
       }
-    } else if (event.key === 'n' || event.key === 'N') {
+    } else if (event.code === 'KeyN') {
       event.preventDefault();
+      playSound('click');
       setNotesMode((previous) => !previous);
     }
   };
@@ -555,11 +585,19 @@ const Sudoku = () => {
               {value > 0 && value}
               {value === 0 && notes[index] > 0 && (
                 <span className='sudoku-notes'>
-                  {DIGITS.map((digit) => (
-                    <span key={digit}>
-                      {notes[index] & (1 << digit) ? digit : ''}
-                    </span>
-                  ))}
+                  {DIGITS.map((digit) => {
+                    const has = Boolean(notes[index] & (1 << digit));
+                    return (
+                      <span
+                        key={digit}
+                        className={
+                          has && digit === selectedValue ? 'is-same-note' : ''
+                        }
+                      >
+                        {has ? digit : ''}
+                      </span>
+                    );
+                  })}
                 </span>
               )}
             </button>

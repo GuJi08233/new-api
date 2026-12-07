@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Select, Tag } from '@douyinfe/semi-ui';
 import { Delete, SkipForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -134,6 +134,8 @@ export default function Twentyfour() {
     setTokens((list) => [...list, token]);
   };
   const pop = () => {
+    if (!tokens.length) return;
+    playSound('click');
     setHint('');
     setTokens((list) => list.slice(0, -1));
   };
@@ -164,42 +166,63 @@ export default function Twentyfour() {
       onOk: () => send('skip'),
     });
 
-  // 键盘：数字键放入还没用过的同点数牌(10 以上请点牌)，运算符键、退格与回车。
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target?.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Escape') {
+      if (tokens.length) {
+        event.preventDefault();
+        playSound('click');
+        setHint('');
+        setTokens([]);
+      }
+      return;
+    }
+    const op = KEY_OPERATORS[event.key] || KEY_OPERATORS[event.key.toLowerCase()];
+    if (op) {
+      event.preventDefault();
+      push({ op });
+      return;
+    }
+    if (event.key === 'Backspace') {
+      event.preventDefault();
+      pop();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submit();
+      return;
+    }
+    const digit = Number(event.key);
+    if (event.key.length === 1 && digit >= 1 && digit <= 9) {
+      const card = hand.findIndex(
+        (value, index) => value === digit && !used.has(index),
+      );
+      if (card >= 0) {
+        event.preventDefault();
+        push({ card });
+      }
+    }
+  };
+
+  // 键盘：数字键放入还没用过的同点数牌(10 以上请点牌)，运算符键、退格、Esc 清空与回车。
   useEffect(() => {
     if (!playing) return undefined;
-    const onKey = (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target?.closest?.('input, textarea, .semi-modal')) return;
-      const op = KEY_OPERATORS[event.key];
-      if (op) {
-        event.preventDefault();
-        push({ op });
-        return;
-      }
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-        pop();
-        return;
-      }
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        submit();
-        return;
-      }
-      const digit = Number(event.key);
-      if (event.key.length === 1 && digit >= 1 && digit <= 9) {
-        const card = hand.findIndex(
-          (value, index) => value === digit && !used.has(index),
-        );
-        if (card >= 0) {
-          event.preventDefault();
-          push({ card });
-        }
-      }
-    };
+    const onKey = (event) => keyRef.current?.(event);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [playing]);
 
   const confirmFinish = () =>
     Modal.confirm({

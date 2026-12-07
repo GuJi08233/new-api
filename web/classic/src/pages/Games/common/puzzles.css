@@ -20,22 +20,22 @@ For commercial licensing, please contact support@quantumnous.com
 .puzzle-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   justify-content: center;
   align-items: center;
-  margin: 18px 0;
+  margin: 12px 0;
 }
 .puzzle-intro {
   text-align: center;
   color: var(--semi-color-text-2);
-  line-height: 1.7;
-  margin: 12px auto;
+  line-height: 1.6;
+  margin: 8px auto;
   max-width: 520px;
 }
 .puzzle-board {
-  margin: 20px auto;
-  width: min(100%, 480px);
-  border-radius: 20px;
+  margin: 12px auto;
+  width: min(100%, 440px, max(260px, calc(100dvh - 320px)));
+  border-radius: 18px;
   padding: 8px;
   background: var(--semi-color-fill-0);
   box-shadow: inset 0 0 0 1px var(--semi-color-border);
@@ -66,7 +66,7 @@ For commercial licensing, please contact support@quantumnous.com
 .pairlink-tile.is-selected {
   background: rgba(245, 158, 11, 0.25);
   border: 2px solid #f59e0b;
-  transform: scale(0.95);
+  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.28);
 }
 .pairlink-tile.is-hint {
   outline: 2px solid #38bdf8;
@@ -89,6 +89,9 @@ For commercial licensing, please contact support@quantumnous.com
   background: #17233b;
   border-radius: 15px;
   padding: 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .sokoban-cell {
   position: relative;

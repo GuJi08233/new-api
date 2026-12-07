@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Select } from '@douyinfe/semi-ui';
+import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
@@ -74,6 +74,7 @@ const Pairlink = () => {
   const [result, setResult] = useState(null);
   const [notice, setNotice] = useState('');
   const busyRef = useRef(false);
+  const mountedRef = useRef(true);
   const actionRef = useRef(null);
   const comboRef = useRef({ count: 0, at: 0 });
   const [floaters, float] = useFloaters();
@@ -102,6 +103,40 @@ const Pairlink = () => {
       alive = false;
     };
   }, [accept, t]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (
+        event.target.closest?.(
+          'input, textarea, select, [contenteditable], .semi-modal',
+        )
+      ) {
+        return;
+      }
+      if (event.code === 'Space') {
+        event.preventDefault();
+      } else if (event.code === 'Escape') {
+        setSelected(-1);
+      } else if (event.code === 'KeyH' && game?.hints > 0) {
+        event.preventDefault();
+        actionRef.current?.('hint');
+      } else if (event.code === 'KeyS' && game?.shuffles > 0) {
+        event.preventDefault();
+        actionRef.current?.('shuffle');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing, game?.hints, game?.shuffles]);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -144,6 +179,7 @@ const Pairlink = () => {
       t,
     );
     busyRef.current = false;
+    if (!mountedRef.current) return;
     setBusy(false);
     if (response.error) {
       setError(response.error);
@@ -166,65 +202,71 @@ const Pairlink = () => {
     setError('');
     setNotice('');
     setHint([]);
-    const response = await gamePost(
-      '/api/game/pairlink/action',
-      {
-        session_id: game.session_id,
-        version: game.version,
-        action: kind,
-        first,
-        second,
-      },
-      t,
-    );
-    if (response.error) {
-      setError(response.error);
-      setSelected(-1);
-      const restored = await gameGet('/api/game/pairlink/state', t);
-      if (restored.data?.session) accept(restored.data.session);
-      else if (restored.data) {
-        setGame((previous) => previous && { ...previous, status: 'finished' });
-        setNotice(t('对局已结束，奖励以游戏币明细为准'));
-        reload(true);
-      }
-    } else if (response.data.board) {
-      const view = response.data;
-      accept(view);
-      setPath(view.path || []);
-      setHint(view.hint || []);
-      if (kind === 'match' && view.path?.length) {
-        const now = Date.now();
-        const combo = comboRef.current;
-        combo.count = now - combo.at <= COMBO_MS ? combo.count + 1 : 1;
-        combo.at = now;
-        playSound('merge', { pitch: 1 + Math.min(combo.count - 1, 8) * 0.07 });
-        if (combo.count >= 2) {
-          const end = view.path[Math.floor(view.path.length / 2)];
-          float(t('连击 ×{{count}}', { count: combo.count }), {
-            x: ((end.col + 0.5) / (view.cols + 2)) * 100,
-            y: ((end.row + 0.5) / (view.rows + 2)) * 100,
-            kind: combo.count >= 5 ? 'gold' : 'gain',
+      const response = await gamePost(
+        '/api/game/pairlink/action',
+        {
+          session_id: game.session_id,
+          version: game.version,
+          action: kind,
+          first,
+          second,
+        },
+        t,
+      );
+      if (!mountedRef.current) return;
+      if (response.error) {
+        setError(response.error);
+        setSelected(-1);
+        const restored = await gameGet('/api/game/pairlink/state', t);
+        if (!mountedRef.current) return;
+        if (restored.data?.session) accept(restored.data.session);
+        else if (restored.data) {
+          setGame(
+            (previous) => previous && { ...previous, status: 'finished' },
+          );
+          setNotice(t('对局已结束，奖励以游戏币明细为准'));
+          reload(true);
+        }
+      } else if (response.data.board) {
+        const view = response.data;
+        accept(view);
+        setPath(view.path || []);
+        setHint(view.hint || []);
+        if (kind === 'match' && view.path?.length) {
+          const now = Date.now();
+          const combo = comboRef.current;
+          combo.count = now - combo.at <= COMBO_MS ? combo.count + 1 : 1;
+          combo.at = now;
+          playSound('merge', {
+            pitch: 1 + Math.min(combo.count - 1, 8) * 0.07,
+          });
+          if (combo.count >= 2) {
+            const end = view.path[Math.floor(view.path.length / 2)];
+            float(t('连击 ×{{count}}', { count: combo.count }), {
+              x: ((end.col + 0.5) / (view.cols + 2)) * 100,
+              y: ((end.row + 0.5) / (view.rows + 2)) * 100,
+              kind: combo.count >= 5 ? 'gold' : 'gain',
+            });
+          }
+        } else if (kind === 'hint') {
+          playSound('reveal');
+        } else if (kind === 'shuffle' || view.shuffled) {
+          playSound('deal');
+        }
+        if (view.shuffled) setNotice(t('牌面已重新排列'));
+        if (view.result) {
+          settle(view.result, {
+            ...view,
+            since: Date.now() - view.elapsed * 1000,
           });
         }
-      } else if (kind === 'hint') {
-        playSound('reveal');
-      } else if (kind === 'shuffle' || view.shuffled) {
-        playSound('deal');
+      } else {
+        settle(response.data);
+        setGame((previous) => ({ ...previous, status: 'finished' }));
       }
-      if (view.shuffled) setNotice(t('牌面已重新排列'));
-      if (view.result) {
-        settle(view.result, {
-          ...view,
-          since: Date.now() - view.elapsed * 1000,
-        });
-      }
-    } else {
-      settle(response.data);
-      setGame((previous) => ({ ...previous, status: 'finished' }));
-    }
-    busyRef.current = false;
-    setBusy(false);
-  };
+      busyRef.current = false;
+      setBusy(false);
+    };
   actionRef.current = action;
   const left = game
     ? Math.max(
@@ -392,7 +434,16 @@ const Pairlink = () => {
               >
                 {t('洗牌')} ({game.shuffles})
               </Button>
-              <Button disabled={busy} onClick={() => action('finish')}>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  Modal.confirm({
+                    title: t('结束本局'),
+                    content: t('结束后按当前成绩结算，不能继续。'),
+                    onOk: () => action('finish'),
+                  })
+                }
+              >
                 {t('结束并结算')}
               </Button>
             </>

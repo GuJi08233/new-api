@@ -168,6 +168,25 @@ export default function Flood() {
     if (!playing) return;
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (
+        event.target.closest?.(
+          'input, textarea, select, [contenteditable], .semi-modal',
+        )
+      )
+        return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        return;
+      }
+      if (
+        (event.code === 'KeyZ' || event.code === 'Backspace') &&
+        round?.moves > 0 &&
+        !busy
+      ) {
+        event.preventDefault();
+        send('undo');
+        return;
+      }
       const idx = Number(event.key) - 1;
       if (idx >= 0 && idx < colors) {
         event.preventDefault();
@@ -176,7 +195,7 @@ export default function Flood() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [playing, colors, pickColor]);
+  }, [playing, colors, pickColor, round?.moves, busy, send]);
 
   const confirm = (action) =>
     Modal.confirm({

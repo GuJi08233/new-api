@@ -74,7 +74,7 @@ func memoryView(session *model.GameSession, game *memory.Game) gin.H {
 		"face_up":    faceUp,
 		"status":     game.Status,
 		"started_at": session.CreatedAt,
-		"elapsed":    common.GetTimestamp() - session.CreatedAt,
+		"elapsed":    max(int64(0), common.GetTimestamp()-session.CreatedAt),
 	}
 }
 

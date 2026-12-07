@@ -47,7 +47,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .match3-board-wrap {
   position: relative;
-  width: min(100%, 460px);
+  width: min(100%, 440px, max(250px, calc(100dvh - 340px)));
   margin: 0 auto 20px;
 }
 .match3-board {

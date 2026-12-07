@@ -70,7 +70,7 @@ func sudokuView(session *model.GameSession, puzzle *sudoku.Puzzle) gin.H {
 		"difficulty": puzzle.Difficulty,
 		"puzzle":     puzzle.Puzzle,
 		"started_at": session.CreatedAt,
-		"elapsed":    common.GetTimestamp() - session.CreatedAt,
+		"elapsed":    max(int64(0), common.GetTimestamp()-session.CreatedAt),
 	}
 }
 
@@ -138,7 +138,7 @@ func FinishSudoku(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return
 	}
-	elapsed := common.GetTimestamp() - session.CreatedAt
+	elapsed := max(int64(0), common.GetTimestamp()-session.CreatedAt)
 	result := settleSkillSession(c, "数独", rule, session, skillOutcome{
 		Score:   puzzle.Difficulty,
 		Seconds: int(min(elapsed, int64(81-puzzle.Givens())*sudokuSecondsPerCell)),

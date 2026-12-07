@@ -70,7 +70,7 @@ func puzzle15View(session *model.GameSession, game *puzzle15.Game) gin.H {
 		"size":       game.Size,
 		"board":      game.Board,
 		"started_at": session.CreatedAt,
-		"elapsed":    common.GetTimestamp() - session.CreatedAt,
+		"elapsed":    max(int64(0), common.GetTimestamp()-session.CreatedAt),
 	}
 }
 
@@ -120,7 +120,7 @@ func FinishPuzzle15(c *gin.Context) {
 	if session == nil {
 		return
 	}
-	elapsed := common.GetTimestamp() - session.CreatedAt
+	elapsed := max(int64(0), common.GetTimestamp()-session.CreatedAt)
 	if int64(len(req.Moves)) > (elapsed+puzzle15ClockSlackSeconds)*puzzle15.MaxMovesPerSecond {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return

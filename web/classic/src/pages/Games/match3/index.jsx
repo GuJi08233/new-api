@@ -295,6 +295,55 @@ export default function Match3() {
     press(cell);
   };
 
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Escape' && selected >= 0) {
+      event.preventDefault();
+      setSelected(-1);
+      return;
+    }
+    if (!canPlay || selected < 0) return;
+    const row = Math.floor(selected / SIZE);
+    const col = selected % SIZE;
+    let target = -1;
+    if ((event.code === 'ArrowUp' || event.code === 'KeyW') && row > 0)
+      target = selected - SIZE;
+    else if (
+      (event.code === 'ArrowDown' || event.code === 'KeyS') &&
+      row < SIZE - 1
+    )
+      target = selected + SIZE;
+    else if ((event.code === 'ArrowLeft' || event.code === 'KeyA') && col > 0)
+      target = selected - 1;
+    else if (
+      (event.code === 'ArrowRight' || event.code === 'KeyD') &&
+      col < SIZE - 1
+    )
+      target = selected + 1;
+    if (target >= 0) {
+      event.preventDefault();
+      trySwap(selected, target);
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
+
   const confirm = () =>
     Modal.confirm({
       title: t('结束本局'),

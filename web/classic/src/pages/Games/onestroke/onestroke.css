@@ -23,7 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
   display: grid;
   grid-template-columns: repeat(var(--stroke-size), minmax(0, 1fr));
   gap: var(--stroke-gap);
-  width: min(100%, 440px);
+  width: min(100%, 420px, max(250px, calc(100dvh - 340px)));
   margin: 0 auto 20px;
   padding: 14px;
   box-sizing: border-box;

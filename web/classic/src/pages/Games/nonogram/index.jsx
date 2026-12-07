@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Modal, RadioGroup, Radio, Select } from '@douyinfe/semi-ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -121,6 +121,36 @@ export default function Nonogram() {
     send('move', { cell });
   };
 
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space' || event.code === 'KeyX') {
+      event.preventDefault();
+      playSound('click');
+      setTool((current) => (current === 'fill' ? 'mark' : 'fill'));
+    } else if (
+      (event.code === 'KeyZ' || event.code === 'Backspace') &&
+      round?.moves > 0 &&
+      !busy
+    ) {
+      event.preventDefault();
+      send('undo');
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
+
   const confirm = (action) =>
     Modal.confirm({
       title: action === 'reset' ? t('重置当前棋盘') : t('结束本局'),
@@ -128,7 +158,10 @@ export default function Nonogram() {
         action === 'reset'
           ? t('回到本局初始盘面，已走步骤会清空。')
           : t('结束后按当前成绩结算，不能继续。'),
-      onOk: () => send(action),
+      onOk: () => {
+        if (action === 'reset') setMarks({ session: round?.session_id || 0, cells: {} });
+        send(action);
+      },
     });
   const shownFinish =
     finish && finish.session === round?.session_id ? finish : null;

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { Lock, LockOpen, RotateCcw, Star, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -154,11 +154,42 @@ export default function Pipes() {
   const sourceY = Math.floor(source / size);
 
   const toggleLock = (cell) => {
+    playSound('click');
     const cells = lockedCells.includes(cell)
       ? lockedCells.filter((item) => item !== cell)
       : [...lockedCells, cell];
     setLocks({ session: round?.session_id, cells });
   };
+
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space' || event.code === 'KeyL') {
+      event.preventDefault();
+      playSound('click');
+      setLockMode((value) => !value);
+    } else if (
+      (event.code === 'KeyZ' || event.code === 'Backspace') &&
+      round?.moves > 0 &&
+      !busy
+    ) {
+      event.preventDefault();
+      send('undo');
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
 
   const turn = (cell, clockwise) => {
     if (!playing || busy) return;
@@ -177,7 +208,11 @@ export default function Pipes() {
         action === 'reset'
           ? t('回到本局初始盘面，已走步骤会清空。')
           : t('结束后按当前成绩结算，不能继续。'),
-      onOk: () => send(action),
+      onOk: () => {
+        if (action === 'reset')
+          setLocks({ session: round?.session_id || 0, cells: [] });
+        send(action);
+      },
     });
 
   const shownFinish =

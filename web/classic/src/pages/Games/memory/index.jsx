@@ -116,6 +116,7 @@ const Memory = () => {
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const busyRef = useRef(false);
+  const mountedRef = useRef(true);
   // 最新的局面版本：收到回应之后、页面重绘之前的点击也要带上它。
   const versionRef = useRef(0);
   const missTimerRef = useRef(null);
@@ -183,7 +184,13 @@ const Memory = () => {
     };
   }, [restore, t]);
 
-  useEffect(() => () => clearTimeout(missTimerRef.current), []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(missTimerRef.current);
+    };
+  }, []);
 
   const settle = (settled, status, finalMoves = moves) => {
     clearTimeout(missTimerRef.current);
@@ -210,6 +217,7 @@ const Memory = () => {
   // 局面和服务端对不上时(版本冲突、网络中断、这局已被新开的一局作废)重新读取进行中的一局。
   const resync = async () => {
     const response = await gameGet(STATE_URL, t);
+    if (!mountedRef.current) return;
     if (response.data?.session) {
       restore(response.data.session);
     } else if (response.data) {
@@ -229,12 +237,14 @@ const Memory = () => {
       t,
     );
     busyRef.current = false;
+    if (!mountedRef.current) return;
     setBusy(false);
     if (response.error) {
       setError(response.error);
       return;
     }
     restore(response.data);
+    playSound('start');
   };
 
   const playing = !!game && !end;
@@ -253,6 +263,7 @@ const Memory = () => {
         { session_id: game.sessionId, version: versionRef.current, index },
         t,
       );
+      if (!mountedRef.current) return;
       if (response.error) {
         setError(response.error);
         await resync();
@@ -304,7 +315,7 @@ const Memory = () => {
       settle(data.result, data.status, data.moves);
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   };
 

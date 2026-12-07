@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -161,6 +161,67 @@ export default function Onestroke() {
     drawingRef.current = false;
     if (draft) commit(draft);
   };
+
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (
+      (event.code === 'KeyZ' || event.code === 'Backspace') &&
+      committed.length >= 2 &&
+      !busy
+    ) {
+      event.preventDefault();
+      playSound('click');
+      send('undo');
+      return;
+    }
+    if (busy || draft || head === undefined) return;
+    const row = Math.floor(head / size);
+    const col = head % size;
+    let target = -1;
+    if ((event.code === 'ArrowUp' || event.code === 'KeyW') && row > 0)
+      target = head - size;
+    else if (
+      (event.code === 'ArrowDown' || event.code === 'KeyS') &&
+      row < size - 1
+    )
+      target = head + size;
+    else if ((event.code === 'ArrowLeft' || event.code === 'KeyA') && col > 0)
+      target = head - 1;
+    else if (
+      (event.code === 'ArrowRight' || event.code === 'KeyD') &&
+      col < size - 1
+    )
+      target = head + 1;
+    if (target < 0) return;
+    event.preventDefault();
+    if (committed.length > 1 && target === committed[committed.length - 2]) {
+      playSound('tick', { pitch: 0.8 });
+      send('undo');
+      return;
+    }
+    if (!stones[target] && !order.has(target)) {
+      playSound('place');
+      send('move', { cells: [target] });
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
 
   const confirm = (action) =>
     Modal.confirm({

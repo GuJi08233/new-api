@@ -84,7 +84,7 @@ func Finish2048(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return
 	}
-	elapsed := common.GetTimestamp() - session.CreatedAt
+	elapsed := max(int64(0), common.GetTimestamp()-session.CreatedAt)
 	if int64(game.Moves) > (elapsed+g2048ClockSlackSeconds)*g2048.MaxMovesPerSecond {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return

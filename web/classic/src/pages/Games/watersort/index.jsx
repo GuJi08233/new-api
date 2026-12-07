@@ -109,6 +109,7 @@ export default function Watersort() {
         if (next?.status === 'playing') playSound('start');
         return;
       }
+      if (next.moves !== current.moves) setSelected(-1);
       if (next.moves < current.moves) playSound('click');
       else if (next.moves > current.moves) {
         const capacity = next.capacity || 4;
@@ -186,6 +187,53 @@ export default function Watersort() {
     setSelected(-1);
     pour(selected, index);
   };
+
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Escape' && selected >= 0) {
+      event.preventDefault();
+      setSelected(-1);
+      return;
+    }
+    if (
+      (event.code === 'KeyZ' || event.code === 'Backspace') &&
+      round?.moves > 0 &&
+      !busy &&
+      !pouring
+    ) {
+      event.preventDefault();
+      setSelected(-1);
+      send('undo');
+      return;
+    }
+    const digitMatch = event.code.match(/^(?:Digit|Numpad)([0-9])$/);
+    if (digitMatch) {
+      const n = Number(digitMatch[1]);
+      const index = n === 0 ? 9 : n - 1;
+      if (index >= 0 && index < tubes.length) {
+        event.preventDefault();
+        press(index);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
 
   const confirm = (action) =>
     Modal.confirm({

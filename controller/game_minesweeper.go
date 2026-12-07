@@ -69,7 +69,7 @@ func minesweeperView(session *model.GameSession, game *minesweeper.Game) gin.H {
 		"status":     game.Status,
 		"revealed":   game.Revealed(),
 		"started_at": session.CreatedAt,
-		"elapsed":    common.GetTimestamp() - session.CreatedAt,
+		"elapsed":    max(int64(0), common.GetTimestamp()-session.CreatedAt),
 	}
 }
 

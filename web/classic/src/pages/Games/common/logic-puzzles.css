@@ -1,9 +1,9 @@
 .logic-stage {
-  padding: clamp(20px, 4vw, 40px);
+  padding: clamp(14px, 2.5vw, 24px);
 }
 .logic-heading {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 .logic-eyebrow {
   color: var(--semi-color-primary);
@@ -12,8 +12,8 @@
   font-weight: 700;
 }
 .logic-heading h2 {
-  margin: 8px 0;
-  font-size: 28px;
+  margin: 4px 0;
+  font-size: clamp(20px, 2.5vw, 24px);
   font-weight: 750;
   color: var(--semi-color-text-0);
 }
@@ -22,24 +22,25 @@
   color: var(--semi-color-text-2);
   font-size: 13px;
   text-align: center;
+  margin: 0;
 }
 .logic-stats {
   display: flex;
   justify-content: center;
-  gap: clamp(24px, 6vw, 56px);
-  margin: 24px 0;
+  gap: clamp(20px, 5vw, 48px);
+  margin: 12px 0;
 }
 .logic-stats > span {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   font-size: 12px;
   color: var(--semi-color-text-2);
   text-align: center;
 }
 .logic-stats strong {
   color: var(--semi-color-text-0);
-  font-size: 22px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
 }
 .lights-grid {
@@ -47,13 +48,13 @@
   width: 100%;
   box-sizing: border-box;
   grid-template-columns: repeat(var(--lights-size), minmax(0, 1fr));
-  gap: clamp(6px, 1.6vw, 12px);
-  max-width: 420px;
-  margin: 0 auto 24px;
-  padding: 16px;
-  border-radius: 22px;
+  gap: clamp(6px, 1.5vw, 10px);
+  max-width: min(380px, max(240px, calc(100dvh - 340px)));
+  margin: 0 auto 14px;
+  padding: 14px;
+  border-radius: 20px;
   background: #0e1728;
-  box-shadow: inset 0 0 0 1px #ffffff10;
+  box-shadow: inset 0 0 0 1px #ffffff14;
 }
 .lights-cell {
   display: grid;
@@ -66,8 +67,17 @@
   transition:
     background 0.16s,
     color 0.16s,
-    box-shadow 0.16s;
+    box-shadow 0.16s,
+    transform 0.12s;
   cursor: pointer;
+  touch-action: manipulation;
+}
+.lights-cell:hover:not(:disabled) {
+  border-color: #64748b;
+  transform: translateY(-1px);
+}
+.lights-cell:active:not(:disabled) {
+  transform: scale(0.95);
 }
 .lights-cell.is-on {
   color: #fff7d6;
@@ -89,12 +99,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(6px, 2vw, 16px);
-  margin: 34px auto 24px;
+  margin: 26px auto 14px;
   width: 100%;
-  max-width: 580px;
+  max-width: 560px;
 }
 .hanoi-tower {
-  height: 228px;
+  height: clamp(176px, calc(100dvh - 420px), 220px);
   position: relative;
   border: 0;
   border-radius: 16px;
@@ -102,6 +112,13 @@
   background: var(--semi-color-fill-0);
   padding: 0 4px 8px;
   cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.hanoi-tower:hover:not(:disabled) {
+  background: var(--semi-color-fill-1);
 }
 .hanoi-tower.is-selected {
   background: var(--semi-color-primary-light-default);
@@ -153,14 +170,14 @@
 }
 .logic-help {
   min-height: 20px;
-  margin: 14px 0;
+  margin: 10px 0;
 }
 .logic-controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin: 20px 0;
+  margin: 12px 0;
 }
 .logic-controls .semi-select {
   min-width: 140px;

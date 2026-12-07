@@ -40,22 +40,25 @@ import { PlayTurnstile, usePlayTurnstile } from '../common/usePlayTurnstile';
 import { writeGameStorage, removeGameStorage } from '../common/gameStorage';
 import { LocalBestBox, localBestNote } from '../common/LocalBest';
 import { useLocalBest } from '../common/useLocalBest';
+import { beginSwipe, finishSwipe } from '../common/pointer';
 import { playSound } from '../common/sound';
 import './puzzle15.css';
 
 const STATE_URL = '/api/game/puzzle15/state';
 // 走过的步骤只在浏览器里：按对局存进 localStorage，刷新页面后从开局盘面重放回来。
 const MOVES_KEY = 'game-puzzle15-moves';
+const SWIPE_PX = 24;
+// 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 // 按方向键时方块往箭头的方向滑，也就是空格往反方向走(U 上、D 下、L 左、R 右是空格的走法)。
 const KEY_MOVES = {
   ArrowLeft: 'R',
   ArrowRight: 'L',
   ArrowUp: 'D',
   ArrowDown: 'U',
-  a: 'R',
-  d: 'L',
-  w: 'D',
-  s: 'U',
+  KeyA: 'R',
+  KeyD: 'L',
+  KeyW: 'D',
+  KeyS: 'U',
 };
 
 // 空格往 direction 走一格之后的盘面，走出盘面时为 null。与服务端重放的规则一致。
@@ -133,6 +136,7 @@ const Puzzle15 = () => {
   const [checked, setChecked] = useState(false);
   const busyRef = useRef(false);
   const keyRef = useRef(null);
+  const swipeRef = useRef(null);
   const { bests, record } = useLocalBest('puzzle15');
 
   const restore = useCallback((view) => {
@@ -211,7 +215,9 @@ const Puzzle15 = () => {
     setBusy(false);
     if (response.error) {
       setError(response.error);
-      resync();
+      if (!response.network && !response.limited && !response.auth) {
+        resync();
+      }
       return;
     }
     const settled = response.data;
@@ -249,6 +255,7 @@ const Puzzle15 = () => {
     }
     if (!removeGameStorage(MOVES_KEY).ok) setStorageWarning(true);
     restore(response.data);
+    playSound('start');
   };
 
   // 空格按 directions 走，排好了就交卷。
@@ -283,14 +290,47 @@ const Puzzle15 = () => {
 
   const onKey = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    ) {
       return;
     }
-    const direction =
-      KEY_MOVES[event.key] || KEY_MOVES[event.key.toLowerCase()];
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'KeyZ' || event.code === 'Backspace') {
+      event.preventDefault();
+      undoMove();
+      return;
+    }
+    const direction = KEY_MOVES[event.code];
     if (!direction) return;
     event.preventDefault();
     move(direction);
+  };
+
+  const onPointerDown = (event) => {
+    if (!playing) return;
+    const previous = swipeRef.current;
+    swipeRef.current = beginSwipe(previous, event);
+    if (swipeRef.current !== previous) {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  };
+
+  const onPointerUp = (event) => {
+    const swipe = finishSwipe(swipeRef.current, event, SWIPE_PX);
+    swipeRef.current = swipe.current;
+    if (!playing || !swipe.delta) return;
+    const { x, y } = swipe.delta;
+    if (Math.abs(x) > Math.abs(y)) {
+      move(x > 0 ? 'L' : 'R');
+    } else {
+      move(y > 0 ? 'U' : 'D');
+    }
   };
   useEffect(() => {
     keyRef.current = onKey;
@@ -422,6 +462,13 @@ const Puzzle15 = () => {
             playing ? 'puzzle15-board is-playing' : 'puzzle15-board is-idle'
           }
           style={{ '--puzzle15-size': size }}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={(event) => {
+            if (swipeRef.current?.id === event.pointerId) {
+              swipeRef.current = null;
+            }
+          }}
         >
           {positions.slice(1).map((index, offset) => {
             const tile = offset + 1;

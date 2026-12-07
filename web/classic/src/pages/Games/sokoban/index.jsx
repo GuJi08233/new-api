@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowUp,
@@ -40,21 +40,24 @@ import {
 import { localBestNote } from '../common/LocalBest';
 import { useLocalBest } from '../common/useLocalBest';
 import { playSound } from '../common/sound';
+import { beginSwipe, finishSwipe } from '../common/pointer';
 import { useGameInfo } from '../common/useGameInfo';
 import { PlayTurnstile, usePlayTurnstile } from '../common/usePlayTurnstile';
 import { movePuzzle, replayPuzzle, solved } from './engine';
 import '../common/puzzles.css';
 
 const STORAGE = 'game-sokoban-v1';
+const SWIPE_PX = 24;
+// 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 const KEYS = {
   ArrowUp: 'U',
   ArrowDown: 'D',
   ArrowLeft: 'L',
   ArrowRight: 'R',
-  w: 'U',
-  s: 'D',
-  a: 'L',
-  d: 'R',
+  KeyW: 'U',
+  KeyS: 'D',
+  KeyA: 'L',
+  KeyD: 'R',
 };
 
 const Sokoban = () => {
@@ -71,6 +74,8 @@ const Sokoban = () => {
   const [error, setError] = useState('');
   const busyRef = useRef(false);
   const moveRef = useRef(null);
+  const rewindRef = useRef(null);
+  const swipeRef = useRef(null);
   // 每天一张图，本机最佳按日期记。
   const { bests, record } = useLocalBest('sokoban');
   const [improved, setImproved] = useState(null);
@@ -190,6 +195,11 @@ const Sokoban = () => {
       return;
     }
     setImproved(null);
+    try {
+      localStorage.removeItem(STORAGE);
+    } catch {
+      /* 本地存储不可用时无需清理。 */
+    }
     restore(response.data);
     playSound('start');
   };
@@ -220,27 +230,8 @@ const Sokoban = () => {
   };
   moveRef.current = move;
 
-  useEffect(() => {
-    if (!playing) return undefined;
-    const onKey = (event) => {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.target.closest?.('input,textarea,[contenteditable="true"]')
-      )
-        return;
-      const direction = KEYS[event.key] || KEYS[event.key.toLowerCase()];
-      if (!direction) return;
-      event.preventDefault();
-      moveRef.current(direction);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [playing]);
-
   const rewind = (reset) => {
-    if (!playing || busy || won) return;
+    if (!playing || busy || won || !moves) return;
     const replayed = replayPuzzle(
       session.puzzle,
       reset ? '' : moves.slice(0, -1),
@@ -249,6 +240,75 @@ const Sokoban = () => {
     setMoves(replayed.moves);
     setError('');
     playSound('click');
+  };
+  rewindRef.current = rewind;
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKey = (event) => {
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.target.closest?.(
+          'input, textarea, select, [contenteditable], .semi-modal',
+        )
+      )
+        return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        return;
+      }
+      if (event.code === 'KeyZ' || event.code === 'Backspace') {
+        event.preventDefault();
+        rewindRef.current?.(false);
+        return;
+      }
+      if (event.code === 'KeyR') {
+        event.preventDefault();
+        rewindRef.current?.(true);
+        return;
+      }
+      const direction = KEYS[event.code];
+      if (!direction) return;
+      event.preventDefault();
+      moveRef.current(direction);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [playing]);
+
+  const onPointerDown = (event) => {
+    if (!playing || won) return;
+    const previous = swipeRef.current;
+    swipeRef.current = beginSwipe(previous, event);
+    if (swipeRef.current !== previous) {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  };
+
+  const onPointerUp = (event) => {
+    const swipe = finishSwipe(swipeRef.current, event, SWIPE_PX);
+    swipeRef.current = swipe.current;
+    if (!playing || won || !swipe.delta) return;
+    const { x, y } = swipe.delta;
+    if (Math.abs(x) > Math.abs(y)) {
+      move(x > 0 ? 'R' : 'L');
+    } else {
+      move(y > 0 ? 'D' : 'U');
+    }
+  };
+
+  const confirmFinish = () => {
+    if (won) {
+      submit(moves, false);
+      return;
+    }
+    Modal.confirm({
+      title: t('结束本局'),
+      content: t('结束后按当前成绩结算，不能继续。'),
+      onOk: () => submit(moves, true),
+    });
   };
 
   const reward = result && skillResultMessage(result, t, info?.symbol);
@@ -334,7 +394,17 @@ const Sokoban = () => {
         )}
         {puzzle && (
           <div className='puzzle-board'>
-            <div className='sokoban-grid' style={{ '--cols': puzzle.width }}>
+            <div
+              className='sokoban-grid'
+              style={{ '--cols': puzzle.width }}
+              onPointerDown={onPointerDown}
+              onPointerUp={onPointerUp}
+              onPointerCancel={(event) => {
+                if (swipeRef.current?.id === event.pointerId) {
+                  swipeRef.current = null;
+                }
+              }}
+            >
               {Array.from(
                 { length: puzzle.width * puzzle.height },
                 (_, index) => {
@@ -342,15 +412,17 @@ const Sokoban = () => {
                     goal = puzzle.goals.includes(index),
                     box = puzzle.boxes.includes(index),
                     player = puzzle.player === index;
-                  const direction = Object.entries(KEYS).find(
-                    ([key, dir]) =>
-                      key.startsWith('Arrow') &&
-                      puzzle.player +
-                        { U: -puzzle.width, D: puzzle.width, L: -1, R: 1 }[
-                          dir
-                        ] ===
-                        index,
-                  )?.[1];
+                  const sameRow =
+                    Math.floor(index / puzzle.width) ===
+                    Math.floor(puzzle.player / puzzle.width);
+                  let direction = null;
+                  if (index === puzzle.player - puzzle.width) direction = 'U';
+                  else if (index === puzzle.player + puzzle.width)
+                    direction = 'D';
+                  else if (sameRow && index === puzzle.player - 1)
+                    direction = 'L';
+                  else if (sameRow && index === puzzle.player + 1)
+                    direction = 'R';
                   return (
                     <button
                       type='button'
@@ -447,7 +519,7 @@ const Sokoban = () => {
               >
                 {t('重置棋盘')}
               </Button>
-              <Button loading={busy} onClick={() => submit(moves, !won)}>
+              <Button loading={busy} onClick={confirmFinish}>
                 {won ? t('提交成绩') : t('结束并结算')}
               </Button>
             </>

@@ -108,6 +108,19 @@ For commercial licensing, please contact support@quantumnous.com
   cursor: default;
 }
 
+.minesweeper-board.is-playing .minesweeper-cell.is-chordable {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(var(--semi-blue-5), 0.35);
+}
+
+.minesweeper-board.is-playing .minesweeper-cell.is-chordable:hover {
+  background: var(--semi-color-primary-light-default);
+}
+
+.minesweeper-overflagged {
+  color: var(--semi-color-danger);
+}
+
 /* 翻开：凸起的格子压平、数字淡入；连锁展开时按 --reveal-delay 从点击处一圈一圈铺开。 */
 .minesweeper-cell.is-open {
   animation: minesweeper-open 0.22s ease-out var(--reveal-delay, 0ms) both;

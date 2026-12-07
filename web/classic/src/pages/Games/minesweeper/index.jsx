@@ -230,6 +230,7 @@ const Minesweeper = () => {
     if (!removeGameStorage(FLAGS_KEY).ok) setStorageWarning(true);
     restore(response.data);
     setFlagMode(false);
+    playSound('start');
   };
 
   const reveal = async (targets) => {
@@ -324,9 +325,44 @@ const Minesweeper = () => {
   };
 
   const playing = !!game && !end;
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (
+        event.target.closest?.(
+          'input, textarea, select, [contenteditable], .semi-modal',
+        )
+      ) {
+        return;
+      }
+      if (event.code === 'KeyF' || event.code === 'Space') {
+        event.preventDefault();
+        playSound('click');
+        setFlagMode((previous) => !previous);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
+
   const cellAt = (event) => {
     const cell = event.target.closest('[data-index]');
     return cell ? Number(cell.dataset.index) : null;
+  };
+
+  const chordReveal = (index) => {
+    const count = cells[index];
+    if (!(count > 0)) return;
+    const around = neighbors(index, game.width, game.height);
+    const flagged = around.filter((near) => flags.has(near)).length;
+    const targets = around.filter(
+      (near) => cells[near] === HIDDEN && !flags.has(near),
+    );
+    if (flagged === count && targets.length > 0) {
+      reveal(targets);
+    }
   };
 
   const onBoardClick = (event) => {
@@ -343,14 +379,15 @@ const Minesweeper = () => {
       return;
     }
     // 点一个数字：周围插的旗正好等于它时，一次翻开周围其余的格子。
-    const count = cells[index];
-    const around = neighbors(index, game.width, game.height);
-    const flagged = around.filter((near) => flags.has(near)).length;
-    const targets = around.filter(
-      (near) => cells[near] === HIDDEN && !flags.has(near),
-    );
-    if (count > 0 && flagged === count && targets.length > 0) {
-      reveal(targets);
+    chordReveal(index);
+  };
+
+  const onBoardAuxClick = (event) => {
+    if (event.button !== 1 || !playing) return;
+    const index = cellAt(event);
+    if (index !== null && cells[index] > 0) {
+      event.preventDefault();
+      chordReveal(index);
     }
   };
 
@@ -375,13 +412,30 @@ const Minesweeper = () => {
     const index = cellAt(event);
     if (index === null || cells[index] !== HIDDEN) return;
     if (pressRef.current) clearTimeout(pressRef.current.timer);
-    const press = { index, pointerId: event.pointerId };
+    const press = {
+      index,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+    };
     press.timer = setTimeout(() => {
       guardUntilRef.current = Date.now() + PRESS_GUARD_MS;
       pressRef.current = null;
       toggleFlag(index);
     }, LONG_PRESS_MS);
     pressRef.current = press;
+  };
+
+  const onBoardPointerMove = (event) => {
+    if (!pressRef.current || event.pointerId !== pressRef.current.pointerId) {
+      return;
+    }
+    const dx = event.clientX - pressRef.current.x;
+    const dy = event.clientY - pressRef.current.y;
+    if (dx * dx + dy * dy > 100) {
+      clearTimeout(pressRef.current.timer);
+      pressRef.current = null;
+    }
   };
 
   const cancelPress = (event) => {
@@ -425,8 +479,19 @@ const Minesweeper = () => {
       return { className: 'is-mine', icon: <Bomb /> };
     }
     if (count !== HIDDEN) {
+      let chordable = false;
+      if (playing && count > 0) {
+        const around = neighbors(index, width, height);
+        let flaggedAround = 0;
+        let hiddenUnflagged = false;
+        for (const near of around) {
+          if (flags.has(near)) flaggedAround += 1;
+          else if (shownCells[near] === HIDDEN) hiddenUnflagged = true;
+        }
+        chordable = flaggedAround === count && hiddenUnflagged;
+      }
       return {
-        className: `is-open is-n${count}`,
+        className: `is-open is-n${count}${chordable ? ' is-chordable' : ''}`,
         icon: count > 0 ? count : null,
       };
     }
@@ -517,7 +582,9 @@ const Minesweeper = () => {
         <div className='game-hud'>
           <span>
             {t('剩余雷数')}
-            <strong>{minesLeft}</strong>
+            <strong className={minesLeft < 0 ? 'minesweeper-overflagged' : ''}>
+              {minesLeft}
+            </strong>
           </span>
           <span>
             {t('用时')}
@@ -538,8 +605,10 @@ const Minesweeper = () => {
               gridTemplateColumns: `repeat(${width}, var(--minesweeper-cell))`,
             }}
             onClick={onBoardClick}
+            onAuxClick={onBoardAuxClick}
             onContextMenu={onBoardContextMenu}
             onPointerDown={onBoardPointerDown}
+            onPointerMove={onBoardPointerMove}
             onPointerUp={cancelPress}
             onPointerLeave={cancelPress}
             onPointerCancel={cancelPress}

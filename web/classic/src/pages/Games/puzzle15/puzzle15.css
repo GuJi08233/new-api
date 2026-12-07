@@ -24,7 +24,7 @@ For commercial licensing, please contact support@quantumnous.com
   --puzzle15-size: 3;
   container-type: inline-size;
   position: relative;
-  width: min(100%, 420px);
+  width: min(100%, 400px, max(250px, calc(100dvh - 310px)));
   aspect-ratio: 1;
   border-radius: 14px;
   border: 1px solid var(--semi-color-border);
@@ -33,6 +33,10 @@ For commercial licensing, please contact support@quantumnous.com
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+}
+
+.puzzle15-board.is-playing {
+  touch-action: none;
 }
 
 .puzzle15-tile {

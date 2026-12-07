@@ -24,7 +24,7 @@ For commercial licensing, please contact support@quantumnous.com
   container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  width: min(100%, 468px);
+  width: min(100%, 440px, max(260px, calc(100dvh - 330px)));
   aspect-ratio: 1;
   border: 2px solid var(--semi-color-text-2);
   border-radius: 10px;
@@ -123,12 +123,19 @@ For commercial licensing, please contact support@quantumnous.com
   justify-content: center;
 }
 
+.sudoku-notes span.is-same-note {
+  color: var(--semi-color-primary);
+  font-weight: 700;
+  border-radius: 3px;
+  background: rgba(var(--semi-blue-5), 0.14);
+}
+
 .sudoku-pad {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
-  width: min(100%, 468px);
-  margin-top: 14px;
+  width: min(100%, 440px);
+  margin-top: 10px;
 }
 
 .sudoku-pad-key {

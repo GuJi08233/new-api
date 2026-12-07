@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { Lightbulb, RotateCcw, Star, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -119,6 +119,85 @@ export default function LogicPuzzle({ gameKey }) {
     false,
   ];
   const towers = round?.towers || [[3, 2, 1], [], []];
+  const keyRef = useRef(null);
+
+  const chooseTower = (index) => {
+    if (!playing || busy) return;
+    if (selected === null) {
+      if (!towers[index]?.length) {
+        playSound('error');
+        return;
+      }
+      playSound('tick');
+      setSelected(index);
+      return;
+    }
+    if (selected === index) {
+      playSound('click');
+      setSelected(null);
+      return;
+    }
+    const source = towers[selected];
+    const target = towers[index];
+    if (
+      target.length > 0 &&
+      source[source.length - 1] > target[target.length - 1]
+    ) {
+      playSound('error');
+      return;
+    }
+    send('move', { from: selected, to: index });
+  };
+
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    ) {
+      return;
+    }
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Escape' && selected !== null) {
+      event.preventDefault();
+      setSelected(null);
+      return;
+    }
+    if (
+      (event.code === 'KeyZ' || event.code === 'Backspace') &&
+      round?.moves > 0 &&
+      !busy
+    ) {
+      event.preventDefault();
+      send('undo');
+      return;
+    }
+    if (!lights) {
+      const peg = {
+        Digit1: 0,
+        Numpad1: 0,
+        Digit2: 1,
+        Numpad2: 1,
+        Digit3: 2,
+        Numpad3: 2,
+      }[event.code];
+      if (peg !== undefined) {
+        event.preventDefault();
+        chooseTower(peg);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onKeyDown = (event) => keyRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playing]);
   // 熄灯盘面现在最少还要按几下，每一步之后重新算。
   const lightsLeft = useMemo(
     () => (lights && round ? lightsMinimum(round.board, round.size) : -1),
@@ -278,11 +357,7 @@ export default function LogicPuzzle({ gameKey }) {
                     index: index + 1,
                     count: tower.length,
                   })}
-                  onClick={() => {
-                    if (selected === null) setSelected(index);
-                    else if (selected === index) setSelected(null);
-                    else send('move', { from: selected, to: index });
-                  }}
+                  onClick={() => chooseTower(index)}
                 >
                   <span className='hanoi-pole' />
                   <span className='hanoi-disks'>
@@ -300,7 +375,7 @@ export default function LogicPuzzle({ gameKey }) {
                     ))}
                   </span>
                   <span className='hanoi-label'>
-                    {index === 2 ? t('目标') : String(index + 1)}
+                    {index === 2 ? `${t('目标')} (3)` : String(index + 1)}
                   </span>
                 </button>
               );

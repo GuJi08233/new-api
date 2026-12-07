@@ -25,7 +25,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .flood-progress-wrap {
-  width: min(100%, 420px);
+  width: min(100%, 400px, max(240px, calc(100dvh - 370px)));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -54,7 +54,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 .flood-board {
   display: grid;
-  width: min(100%, 420px);
+  width: min(100%, 400px, max(240px, calc(100dvh - 370px)));
   aspect-ratio: 1;
   padding: 6px;
   border-radius: 14px;
@@ -99,7 +99,7 @@ For commercial licensing, please contact support@quantumnous.com
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
-  width: min(100%, 420px);
+  width: min(100%, 400px, max(240px, calc(100dvh - 370px)));
 }
 
 .flood-swatch {

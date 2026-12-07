@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { Delete } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -113,31 +113,54 @@ export default function Bulls() {
     if (!playing || busy || !ready) return;
     send('answer', { answer: guess });
   };
-  const note = (digit) =>
+  const note = (digit) => {
+    playSound('tick');
     setNotes((current) => ({
       ...current,
       [digit]: NOTE_CYCLE[current[digit] || ''],
     }));
+  };
+
+  const keyRef = useRef(null);
+  keyRef.current = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.target?.closest?.(
+        'input, textarea, select, [contenteditable], .semi-modal',
+      )
+    )
+      return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Escape' && guess.length > 0) {
+      event.preventDefault();
+      playSound('click');
+      setGuess('');
+      return;
+    }
+    if (/^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      press(event.key);
+    } else if (event.key === 'Backspace') {
+      event.preventDefault();
+      if (guess.length > 0) {
+        playSound('click');
+        setGuess((value) => value.slice(0, -1));
+      }
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      submit();
+    }
+  };
 
   useEffect(() => {
     if (!playing) return undefined;
-    const onKey = (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target?.closest?.('input, textarea, .semi-modal')) return;
-      if (/^[0-9]$/.test(event.key)) {
-        event.preventDefault();
-        press(event.key);
-      } else if (event.key === 'Backspace') {
-        event.preventDefault();
-        setGuess((value) => value.slice(0, -1));
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        submit();
-      }
-    };
+    const onKey = (event) => keyRef.current?.(event);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [playing]);
 
   const confirmFinish = () =>
     Modal.confirm({
