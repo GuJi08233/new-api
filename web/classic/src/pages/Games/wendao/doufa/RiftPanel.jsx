@@ -581,7 +581,6 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             onEnd={submitRoom}
             onExit={retreat}
             exitLabel={t('撤退')}
-            phoneMode
           />
           {(checking || error) && (
             <div className='df-rift-fight-banner' role='status'>

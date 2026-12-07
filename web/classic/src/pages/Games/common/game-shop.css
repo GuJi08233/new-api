@@ -104,3 +104,10 @@
 .wd-phone .game-shop-card-foot {
   flex-wrap: wrap;
 }
+
+@container wendao-phone (min-width: 560px) {
+  .wd-phone .game-shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+}

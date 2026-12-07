@@ -870,6 +870,51 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('Fight adapts to desktop viewports by enabling fullscreen button when phoneMode is not forced', async () => {
+    const setup = trialSetup('warrior');
+    const shell = makeShellValue();
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <Fight
+              seed={9}
+              setup={setup}
+              title='试剑台'
+              onFinish={() => {}}
+              onRetreat={() => {}}
+              retreatLabel='退走'
+            />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+        {
+          createNodeMock: (el) => {
+            if (el.type === 'canvas') return makeFakeCanvas(1120, 640);
+            if (el.type === 'div') {
+              return {
+                getBoundingClientRect: () => ({
+                  left: 0,
+                  top: 0,
+                  width: 1120,
+                  height: 640,
+                }),
+              };
+            }
+            return null;
+          },
+        },
+      );
+    });
+
+    expect(rendered.root.findAllByProps({ 'aria-label': '全屏' })).toHaveLength(
+      1,
+    );
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'doufa-touch-deck' }),
+    ).toHaveLength(0);
+  });
+
   test('createRenderer portrait camera-follow clamps tightly with dockedControls and suppresses duplicate bottom canvas boss bar when externalHud is enabled', () => {
     const canvas = makeFakeCanvas(390, 480);
     const fight = createFight(11, {

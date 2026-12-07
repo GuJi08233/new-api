@@ -744,8 +744,8 @@
   background: var(--wd-paper);
 }
 .jn-map-canvas {
-  width: 680px;
-  height: 480px;
+  width: max(100%, 680px);
+  height: max(100%, 480px);
 }
 .jn-map-scene {
   position: absolute;
@@ -1792,6 +1792,114 @@
   color: var(--wd-ink-2);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.jn-trials-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@container wendao-phone (min-width: 720px) {
+  .jn-map-viewport {
+    height: clamp(440px, calc(100dvh - 290px), 640px);
+  }
+
+  .jn-node-dot {
+    width: 40px;
+    height: 40px;
+  }
+
+  .jn-node.is-boss .jn-node-dot {
+    width: 48px;
+    height: 48px;
+  }
+
+  .jn-node.is-side .jn-node-dot {
+    width: 34px;
+    height: 34px;
+  }
+
+  .jn-node-name {
+    max-width: 112px;
+    font-size: 12px;
+  }
+
+  .jn-chapters {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .jn-chapter {
+    min-height: 34px;
+    padding: 5px 14px;
+    font-size: 13px;
+  }
+
+  .jn-action-dock {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .jn-create .df-classes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .jn-create-scroll {
+    justify-content: center;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .jn-create-footer .semi-button {
+    display: flex;
+    max-width: 360px;
+    margin: 0 auto;
+  }
+
+  .wd-story-top {
+    padding: 20px 32px 0;
+  }
+
+  .wd-story-dock {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 0 28px 28px;
+  }
+
+  .wd-story-face {
+    width: 84px;
+    height: 84px;
+    margin-top: -40px;
+  }
+
+  .wd-story-body p {
+    font-size: 16px;
+    line-height: 1.9;
+  }
+
+  .wd-story-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .jn-battle-overlay.is-recap > .df-card,
+  .jn-battle-body > .df-card {
+    width: 100%;
+    max-width: 680px;
+    margin: auto;
+  }
+
+  .jn-trials-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

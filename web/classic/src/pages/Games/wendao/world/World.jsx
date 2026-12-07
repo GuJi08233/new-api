@@ -346,73 +346,80 @@ const WorldPage = () => {
   return (
     <WendaoLayout className='dg-page'>
       <div className='wd-world-layout' data-testid='wendao-world-stage'>
-        <WorldMapSvg
-          selected={here}
-          open={book.open}
-          bounties={book.bounties}
-          travelRegion={travelRegion}
-          meditationRegion={meditationRegion}
-          regionInfo={info?.regions}
-          realms={text.realms}
-          sects={text.path.sects}
-          onSelect={setRegion}
-          onOpenActivity={openActivity}
-        />
+        <div className='wd-world-primary'>
+          <WorldMapSvg
+            selected={here}
+            open={book.open}
+            bounties={book.bounties}
+            travelRegion={travelRegion}
+            meditationRegion={meditationRegion}
+            regionInfo={info?.regions}
+            realms={text.realms}
+            sects={text.path.sects}
+            onSelect={setRegion}
+            onOpenActivity={openActivity}
+          />
 
-        <div
-          className='dl-regions'
-          role='tablist'
-          aria-label={t('地域')}
-          data-testid='world-region-pills'
-        >
-          {REGION_IDS.map((key, i) => {
-            const count = (book.bounties || []).filter(
-              (c) => c.region === i && !c.done,
-            ).length;
-            const isTravelHere = travelRegion === i;
-            const isMedHere = meditationRegion === i;
-            return (
-              <button
-                key={key}
-                type='button'
-                role='tab'
-                aria-selected={here === i}
-                className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
-                onClick={() => setRegion(i)}
-              >
-                <strong>{regions[key].name}</strong>
-                <small>
-                  {isTravelHere ? (
-                    t('游历中')
-                  ) : isMedHere ? (
-                    t('打坐中')
-                  ) : book.open[i] ? (
-                    t('{{n}} 悬赏', { n: count })
-                  ) : (
-                    <>
-                      <Lock size={10} aria-hidden /> {text.realms[i]}
-                    </>
-                  )}
-                </small>
-              </button>
-            );
-          })}
+          <div
+            className='dl-regions'
+            role='tablist'
+            aria-label={t('地域')}
+            data-testid='world-region-pills'
+          >
+            {REGION_IDS.map((key, i) => {
+              const count = (book.bounties || []).filter(
+                (c) => c.region === i && !c.done,
+              ).length;
+              const isTravelHere = travelRegion === i;
+              const isMedHere = meditationRegion === i;
+              return (
+                <button
+                  key={key}
+                  type='button'
+                  role='tab'
+                  aria-selected={here === i}
+                  className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
+                  onClick={() => setRegion(i)}
+                >
+                  <strong>{regions[key].name}</strong>
+                  <small>
+                    {isTravelHere ? (
+                      t('游历中')
+                    ) : isMedHere ? (
+                      t('打坐中')
+                    ) : book.open[i] ? (
+                      t('{{n}} 悬赏', { n: count })
+                    ) : (
+                      <>
+                        <Lock size={10} aria-hidden /> {text.realms[i]}
+                      </>
+                    )}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <ActiveDuelNotice active={book.active} busy={busy} onGiveUp={giveUp} />
+        <div className='wd-world-detail'>
+          <ActiveDuelNotice
+            active={book.active}
+            busy={busy}
+            onGiveUp={giveUp}
+          />
 
-        {loot && activeView !== 'travel' && (
-          <div className='dl-active is-loot' role='status'>
-            <span>
-              {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
-                n: formatAmount(loot.exp),
-              })}
-            </span>
-            <CostChips cost={loot.res} sign='+' />
-          </div>
-        )}
+          {loot && activeView !== 'travel' && (
+            <div className='dl-active is-loot' role='status'>
+              <span>
+                {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
+                  n: formatAmount(loot.exp),
+                })}
+              </span>
+              <CostChips cost={loot.res} sign='+' />
+            </div>
+          )}
 
-        <section className='df-card wd-region-card'>
+          <section className='df-card wd-region-card'>
           <div className='wd-region-head'>
             <div className='df-title'>{regions[id].name}</div>
             <div className='wd-region-badges'>
@@ -581,7 +588,8 @@ const WorldPage = () => {
           </ul>
 
           {error && !activeView && <div className='df-error'>{error}</div>}
-        </section>
+          </section>
+        </div>
       </div>
 
       <PhoneSheet

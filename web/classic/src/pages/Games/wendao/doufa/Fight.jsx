@@ -32,7 +32,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { playSound } from '../../common/sound';
 import { getEnemyNames } from '../../dungeon/text';
-import { useWendao } from '../store';
 import { createControls } from './controls';
 import {
   BTN_ATTACK,
@@ -76,10 +75,9 @@ const coarsePointer = () =>
   typeof window !== 'undefined' &&
   (window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false);
 
-const initialTouchState = (inPhone) =>
+const initialTouchState = () =>
   coarsePointer() ||
-  (Boolean(inPhone) &&
-    typeof window !== 'undefined' &&
+  (typeof window !== 'undefined' &&
     window.innerWidth > 0 &&
     window.innerWidth < 600);
 
@@ -110,8 +108,7 @@ export default function Fight({
   phoneMode,
 }) {
   const { t } = useTranslation();
-  const shell = useWendao();
-  const inPhone = phoneMode ?? Boolean(shell?.inPhoneShell);
+  const inPhone = phoneMode === true;
 
   const stageRef = useRef(null);
   const arenaRef = useRef(null);
@@ -144,9 +141,7 @@ export default function Fight({
   });
   const [knob, setKnob] = useState(null);
   const [full, setFull] = useState(false);
-  const [showTouchPad, setShowTouchPad] = useState(() =>
-    initialTouchState(inPhone),
-  );
+  const [showTouchPad, setShowTouchPad] = useState(initialTouchState);
 
   const finishRef = useRef(onFinish || onEnd);
   finishRef.current = onFinish || onEnd;
@@ -480,7 +475,8 @@ export default function Fight({
   const canFullscreen =
     !inPhone &&
     typeof document !== 'undefined' &&
-    Boolean(document.fullscreenEnabled);
+    Boolean(document.fullscreenEnabled) &&
+    (typeof window === 'undefined' || window.innerWidth >= 768);
 
   return (
     <div

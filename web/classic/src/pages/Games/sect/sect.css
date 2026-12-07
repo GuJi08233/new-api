@@ -2198,6 +2198,96 @@
   }
 }
 
+@container wendao-phone (min-width: 720px) {
+  .sc-resources.is-sticky {
+    top: -16px;
+    padding: 10px 14px;
+  }
+
+  .sc-res {
+    padding: 6px 10px;
+  }
+
+  .sc-res strong {
+    font-size: 15px;
+  }
+
+  .sc-launcher {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .sc-launcher-tile {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 46px;
+    padding: 8px 12px;
+  }
+
+  .sc-launcher-label {
+    font-size: 13px;
+  }
+
+  .sc-unfounded-tabs {
+    max-width: 480px;
+  }
+
+  .sc-disciple-list,
+  .sc-mission-list,
+  .sc-outposts,
+  .sc-neighbors,
+  .sc-listings,
+  .sc-daily-list,
+  .sc-bag {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+  }
+
+  .sc-market-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sc-market-field.is-full {
+    grid-column: auto;
+  }
+
+  .sc-tournament,
+  .sc-duel-overlay > .sc-duel,
+  .sc-duel-overlay > .sc-end {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+
+  .sc-arena {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .sc-moves {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@container wendao-phone (min-width: 1080px) {
+  .sc-buildings,
+  .sc-recruits,
+  .sc-disciple-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sc-plots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sc-fighter.is-hit,
   .sc-pop {

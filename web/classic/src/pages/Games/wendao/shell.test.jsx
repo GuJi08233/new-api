@@ -1946,4 +1946,53 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     expect(leftOverflow.style.marginLeft).toBe('');
     expect(leftOverflow.dataset.wdClampX).toBeUndefined();
   });
+
+  test('WendaoPhoneShell 根据 showChrome 切换 has-chrome 类，并在 TopHud 保留桌面标签与全部 data-testid', async () => {
+    const ctx = makeContext({ hasActiveRules: true });
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoContext.Provider value={ctx}>
+              <WendaoPhoneShell showChrome>
+                <main data-testid='wendao-stage' />
+              </WendaoPhoneShell>
+            </WendaoContext.Provider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+
+    const shellWithChrome = rendered.root.findByProps({
+      'data-testid': 'wendao-phone-shell',
+    });
+    expect(shellWithChrome.props.className).toContain('has-chrome');
+    expect(
+      rendered.root.findAllByProps({
+        className: 'wd-hud-brand wd-hud-brand-desktop',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ className: 'wd-hud-btn-label' }).length,
+    ).toBeGreaterThanOrEqual(4);
+
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoContext.Provider value={ctx}>
+              <WendaoPhoneShell showChrome={false}>
+                <main data-testid='wendao-stage' />
+              </WendaoPhoneShell>
+            </WendaoContext.Provider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+
+    const shellWithoutChrome = rendered.root.findByProps({
+      'data-testid': 'wendao-phone-shell',
+    });
+    expect(shellWithoutChrome.props.className).not.toContain('has-chrome');
+  });
 });

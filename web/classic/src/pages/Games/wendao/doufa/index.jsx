@@ -230,7 +230,6 @@ export default function DoufaPractice({ hero, compact = false }) {
             setup={trialSetup(cls, weapons, skill, room)}
             title={t('试剑台')}
             subtitle={biomeNames[room] || room}
-            phoneMode={Boolean(shell?.inPhoneShell)}
             onFinish={(next) => {
               setResult(next);
               setPhase('result');

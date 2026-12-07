@@ -93,41 +93,47 @@ const TopHud = ({ minimal = false }) => {
           onClick={exitToGames}
         >
           <ArrowLeft size={16} aria-hidden />
+          <span className='wd-hud-btn-label'>{t('返回')}</span>
         </button>
 
         {minimal ? (
           <span className='wd-hud-brand'>{t('问道')}</span>
         ) : (
-          <button
-            type='button'
-            className='wd-hud-hero'
-            data-testid='wendao-hud-hero'
-            aria-label={t('角色')}
-            onClick={() => openSheet('hero')}
-          >
-            <span
-              className={`wd-hud-avatar${breakReady ? ' is-break-ready' : ''}`}
-              title={breakReady ? t('机缘在手，可以突破了') : undefined}
+          <>
+            <span className='wd-hud-brand wd-hud-brand-desktop'>
+              {t('问道')}
+            </span>
+            <button
+              type='button'
+              className='wd-hud-hero'
+              data-testid='wendao-hud-hero'
+              aria-label={t('角色')}
+              onClick={() => openSheet('hero')}
             >
-              <Portrait who={hero ? `hero_${hero.class}` : 'hero_warrior'} />
-            </span>
-            <span className='wd-hud-hero-meta'>
-              <span className='wd-hud-realm'>
-                {hero
-                  ? t('{{realm}} {{layer}} 层', {
-                      realm: realms[hero.realm ?? 0] || '',
-                      layer: hero.layer || 1,
-                    })
-                  : t('踏入仙途')}
+              <span
+                className={`wd-hud-avatar${breakReady ? ' is-break-ready' : ''}`}
+                title={breakReady ? t('机缘在手，可以突破了') : undefined}
+              >
+                <Portrait who={hero ? `hero_${hero.class}` : 'hero_warrior'} />
               </span>
-              <span className='wd-hud-exp-track' aria-hidden>
-                <span
-                  className={`wd-hud-exp-fill${breakReady ? ' is-break-ready' : ''}`}
-                  style={{ width: `${expPct}%` }}
-                />
+              <span className='wd-hud-hero-meta'>
+                <span className='wd-hud-realm'>
+                  {hero
+                    ? t('{{realm}} {{layer}} 层', {
+                        realm: realms[hero.realm ?? 0] || '',
+                        layer: hero.layer || 1,
+                      })
+                    : t('踏入仙途')}
+                </span>
+                <span className='wd-hud-exp-track' aria-hidden>
+                  <span
+                    className={`wd-hud-exp-fill${breakReady ? ' is-break-ready' : ''}`}
+                    style={{ width: `${expPct}%` }}
+                  />
+                </span>
               </span>
-            </span>
-          </button>
+            </button>
+          </>
         )}
       </div>
 
@@ -159,6 +165,7 @@ const TopHud = ({ minimal = false }) => {
               onClick={() => openSheet('agenda')}
             >
               <Bell size={15} aria-hidden />
+              <span className='wd-hud-btn-label'>{t('待办')}</span>
               {badgeCount > 0 && (
                 <span
                   className={`wd-hud-badge na-tabular-nums${urgentCount > 0 ? ' is-urgent' : ''}`}
@@ -177,6 +184,7 @@ const TopHud = ({ minimal = false }) => {
               onClick={() => openSheet('rankings')}
             >
               <Trophy size={15} aria-hidden />
+              <span className='wd-hud-btn-label'>{t('风云榜')}</span>
             </button>
 
             {hasActiveRules && (
@@ -188,6 +196,7 @@ const TopHud = ({ minimal = false }) => {
                 onClick={() => openSheet('rules')}
               >
                 <HelpCircle size={15} aria-hidden />
+                <span className='wd-hud-btn-label'>{t('玩法说明')}</span>
               </button>
             )}
           </>

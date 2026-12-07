@@ -167,18 +167,20 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial }) => {
           <strong>{done}</strong> / {weekly.trials.length}
         </span>
       </section>
-      {weekly.trials.map((trial, index) => (
-        <TrialCard
-          key={`${weekly.week}-${index}`}
-          info={info}
-          hero={hero}
-          trial={trial}
-          index={index}
-          cleared={weekly.cleared[index]}
-          busy={busy}
-          onTrial={onTrial}
-        />
-      ))}
+      <div className='jn-trials-grid'>
+        {weekly.trials.map((trial, index) => (
+          <TrialCard
+            key={`${weekly.week}-${index}`}
+            info={info}
+            hero={hero}
+            trial={trial}
+            index={index}
+            cleared={weekly.cleared[index]}
+            busy={busy}
+            onTrial={onTrial}
+          />
+        ))}
+      </div>
       <section className='jn-detail jn-trial-chest'>
         <header>
           <Gift size={18} />

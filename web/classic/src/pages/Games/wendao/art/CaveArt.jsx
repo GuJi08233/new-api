@@ -146,7 +146,7 @@ const CaveArt = ({ levels = {} }) => {
       viewBox='0 0 400 170'
       role='img'
       aria-hidden='true'
-      preserveAspectRatio='xMidYMid slice'
+      preserveAspectRatio='xMidYMid meet'
     >
       <rect width='400' height='170' style={ink('paper-2')} />
       <path

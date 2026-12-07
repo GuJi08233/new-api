@@ -166,19 +166,15 @@ const MapPanel = ({
       if (!vp || !pos) return;
       const viewW = vp.clientWidth || 360;
       const viewH = vp.clientHeight || 340;
+      const canvasW = Math.max(MAP_CANVAS_W, vp.scrollWidth || 0);
+      const canvasH = Math.max(MAP_CANVAS_H, vp.scrollHeight || 0);
       const left = Math.max(
         0,
-        Math.min(
-          MAP_CANVAS_W - viewW,
-          (pos.x / 100) * MAP_CANVAS_W - viewW / 2,
-        ),
+        Math.min(canvasW - viewW, (pos.x / 100) * canvasW - viewW / 2),
       );
       const top = Math.max(
         0,
-        Math.min(
-          MAP_CANVAS_H - viewH,
-          (pos.y / 100) * MAP_CANVAS_H - viewH / 2,
-        ),
+        Math.min(canvasH - viewH, (pos.y / 100) * canvasH - viewH / 2),
       );
       if (typeof vp.scrollTo === 'function') {
         vp.scrollTo({ left, top, behavior });

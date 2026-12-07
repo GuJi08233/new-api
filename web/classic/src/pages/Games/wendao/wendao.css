@@ -861,32 +861,9 @@ html.dark .wd-rank-modal {
   color: var(--wd-ink);
 }
 
-@media (min-width: 768px) {
-  .wd-phone-backdrop {
-    align-items: center;
-    padding: 6px 16px;
-    background: radial-gradient(
-        circle at 18% 20%,
-        var(--wd-red-soft),
-        transparent 42%
-      ),
-      radial-gradient(
-        circle at 82% 78%,
-        rgba(110, 143, 120, 0.14),
-        transparent 46%
-      ),
-      var(--semi-color-bg-0);
-  }
-
-  .wd-phone {
-    width: min(100%, 430px);
-    height: min(100%, calc(100dvh - 76px), 860px);
-    border: 1px solid var(--wd-line-2);
-    border-radius: 26px;
-    box-shadow:
-      0 24px 64px -20px rgba(0, 0, 0, 0.32),
-      0 0 0 1px var(--wd-line);
-  }
+.wd-hud-btn-label,
+.wd-hud-brand-desktop {
+  display: none;
 }
 
 /* ---------- 顶部常驻 HUD (~54px) ---------- */
@@ -1901,6 +1878,259 @@ html.dark .wd-phone .wd-toast-pill.is-success {
   .wd-rank-me {
     padding: 8px 10px;
     font-size: 12px;
+  }
+}
+
+@keyframes wd-sheet-pop {
+  from {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---------- 平板与桌面端自适应（不再受限于 430px 手机框） ---------- */
+@media (min-width: 768px) {
+  .wd-phone-backdrop {
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    background: var(--wd-paper);
+  }
+
+  .wd-phone {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .wd-tab-panel {
+    padding: 16px 24px 24px;
+  }
+
+  .wd-phone .games-stage {
+    padding: 12px 16px;
+  }
+
+  .wd-top-hud {
+    min-height: 56px;
+    padding: 8px 18px;
+    gap: 12px;
+  }
+
+  .wd-hud-left {
+    gap: 10px;
+  }
+
+  .wd-hud-right {
+    gap: 8px;
+  }
+
+  .wd-hud-hero {
+    max-width: 260px;
+    padding: 4px 10px 4px 4px;
+    gap: 9px;
+  }
+
+  .wd-hud-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .wd-hud-realm {
+    font-size: 13px;
+  }
+
+  .wd-hud-resources {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    max-width: none;
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  .wd-hud-res-row {
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .wd-hud-icon-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  .wd-phone .game-sound-toggle {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+  }
+
+  .wd-context-strip {
+    min-height: 34px;
+    padding: 4px 18px;
+    font-size: 13px;
+  }
+
+  .wd-context-action {
+    font-size: 13px;
+  }
+
+  .wd-sheet-layer {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .wd-sheet-panel {
+    width: min(92%, 620px);
+    max-height: 84%;
+    border: 1px solid var(--wd-line-2);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+    animation: wd-sheet-pop 0.18s ease-out;
+  }
+
+  .wd-sheet-panel.is-full {
+    width: min(92%, 880px);
+    height: min(86%, 780px);
+    max-height: 88%;
+  }
+
+  .wd-sheet-handle {
+    display: none;
+  }
+
+  .wd-sheet-header {
+    padding: 14px 18px 12px 20px;
+  }
+
+  .wd-sheet-body {
+    padding: 16px 20px 20px;
+  }
+
+  .wd-sheet-footer {
+    padding: 12px 20px;
+  }
+
+  .wd-confirm-card {
+    max-width: 400px;
+    padding: 20px 20px 16px;
+  }
+
+  .wd-toast-stack {
+    right: auto;
+    left: 50%;
+    width: min(92%, 480px);
+    transform: translateX(-50%);
+  }
+
+  .wd-phone-portals .semi-tooltip-wrapper {
+    max-width: min(320px, calc(100% - 16px));
+    max-width: min(320px, calc(100cqi - 16px));
+  }
+
+  .wd-bag-res-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .wd-phone.has-chrome {
+    display: grid;
+    grid-template-columns: 188px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'hud hud'
+      'nav strip'
+      'nav stage';
+  }
+
+  .wd-phone.has-chrome > .wd-top-hud {
+    grid-area: hud;
+  }
+
+  .wd-phone.has-chrome > .wd-context-strip {
+    grid-area: strip;
+  }
+
+  .wd-phone.has-chrome > .wd-stage {
+    grid-area: stage;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .wd-phone.has-chrome > .wd-bottom-dock {
+    grid-area: nav;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 14px 10px;
+    border-top: 0;
+    border-right: 1px solid var(--wd-line-2);
+    overflow-y: auto;
+  }
+
+  .wd-dock-tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 10px;
+  }
+
+  .wd-dock-tab.is-active::before {
+    top: 50%;
+    left: 0;
+    width: 3.5px;
+    height: 22px;
+    transform: translateY(-50%);
+  }
+
+  .wd-dock-icon {
+    position: static;
+  }
+
+  .wd-dock-badge {
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+  }
+
+  .wd-dock-label {
+    font-size: 14px;
+    letter-spacing: 1.5px;
+  }
+
+  .wd-hud-brand-desktop {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 4px;
+  }
+
+  .wd-hud-icon-btn {
+    width: auto;
+    padding: 0 10px;
+    gap: 5px;
+  }
+
+  .wd-hud-btn-label {
+    display: inline;
+    font-family: var(--wd-serif);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
 

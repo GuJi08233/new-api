@@ -823,7 +823,10 @@ export const WendaoPhoneShell = ({
 
   return (
     <div className='wd-phone-backdrop'>
-      <div className='wd-page wd-phone' data-testid='wendao-phone-shell'>
+      <div
+        className={`wd-page wd-phone${showChrome ? ' has-chrome' : ''}`}
+        data-testid='wendao-phone-shell'
+      >
         {ConfigProvider ? (
           <ConfigProvider
             locale={outerLocale}

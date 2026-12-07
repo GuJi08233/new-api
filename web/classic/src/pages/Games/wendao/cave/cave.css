@@ -5,6 +5,9 @@
   gap: 10px;
 }
 .cv-hero-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 14px;
@@ -731,6 +734,26 @@
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
+  }
+}
+
+@container wendao-phone (min-width: 820px) {
+  .wd-cave-art {
+    max-width: 560px;
+    max-height: 210px;
+  }
+  .cv-views {
+    max-width: 560px;
+  }
+  .cv-view {
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .cv-rooms,
+  .cv-brews,
+  .cv-relics,
+  .cv-beasts {
+    gap: 12px;
   }
 }
 
