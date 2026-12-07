@@ -55,7 +55,33 @@ mock.module('./usePlayTurnstile', () => ({
   usePlayTurnstile: () => turnstile,
   PlayTurnstile: () => null,
 }));
+const Stub = ({ children }) => <>{children}</>;
+const Select = ({ children, value, onChange }) => (
+  <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+    {children}
+  </select>
+);
+Select.Option = ({ children, value }) => (
+  <option value={value}>{children}</option>
+);
+const Tabs = ({ children }) => <div>{children}</div>;
+Tabs.TabPane = ({ children }) => <div>{children}</div>;
+const Collapse = ({ children }) => <div>{children}</div>;
+Collapse.Panel = ({ children }) => <div>{children}</div>;
+const Radio = ({ children }) => <label>{children}</label>;
+Radio.Group = ({ children }) => <div>{children}</div>;
+const Typography = { Text: Stub, Title: Stub, Paragraph: Stub };
+const Modal = ({ visible, children }) => (visible ? <div>{children}</div> : null);
+Modal.confirm = (options) => (confirmation = options);
+const Toast = { info: () => {}, success: () => {}, error: () => {}, warning: () => {} };
+const Dropdown = ({ children }) => <>{children}</>;
+Dropdown.Menu = Stub;
+Dropdown.Item = Stub;
+
 mock.module('@douyinfe/semi-ui', () => ({
+  Avatar: Stub,
+  Badge: Stub,
+  Banner: Stub,
   Button: ({ children, onClick, disabled, ...props }) => (
     <button
       aria-label={props['aria-label']}
@@ -65,7 +91,31 @@ mock.module('@douyinfe/semi-ui', () => ({
       {children}
     </button>
   ),
-  Modal: { confirm: (options) => (confirmation = options) },
+  Card: Stub,
+  Checkbox: ({ children }) => <label>{children}</label>,
+  Collapse,
+  ConfigProvider: Stub,
+  Divider: () => <hr />,
+  Dropdown,
+  Empty: Stub,
+  Input: (props) => <input {...props} />,
+  InputNumber: (props) => <input {...props} />,
+  Modal,
+  Pagination: Stub,
+  Popover: Stub,
+  Progress: Stub,
+  Radio,
+  RadioGroup: Radio.Group,
+  Select,
+  Spin: Stub,
+  Switch: (props) => <input type='checkbox' {...props} />,
+  TabPane: Tabs.TabPane,
+  Table: Stub,
+  Tabs,
+  Tag: Stub,
+  Toast,
+  Tooltip: Stub,
+  Typography,
 }));
 mock.module('./GameLayout', () => ({
   default: ({ children }) => <div>{children}</div>,
@@ -85,7 +135,10 @@ mock.module('./LocalBest', () => ({ localBestNote: () => '' }));
 mock.module('./useLocalBest', () => ({
   useLocalBest: () => ({ bests: {}, record: () => null }),
 }));
-mock.module('./sound', () => ({ playSound: () => {} }));
+mock.module('./sound', () => ({
+  playSound: () => {},
+  useGameSound: () => ({ muted: false, toggle: () => {} }),
+}));
 mock.module('../sect/parts', () => ({
   useSectText: () => ({ resources: {} }),
   eventSentence: () => '',
