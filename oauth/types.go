@@ -1,5 +1,7 @@
 package oauth
 
+import "time"
+
 // OAuthToken represents the token received from OAuth provider
 type OAuthToken struct {
 	AccessToken  string `json:"access_token"`
@@ -20,6 +22,8 @@ type OAuthUser struct {
 	DisplayName string
 	// Email is the email from the OAuth provider
 	Email string
+	// AccountCreatedAt is the upstream OAuth account registration timestamp (when available, e.g., GitHub created_at)
+	AccountCreatedAt *time.Time `json:"account_created_at,omitempty"`
 	// Extra contains any additional provider-specific data
 	Extra map[string]any
 }

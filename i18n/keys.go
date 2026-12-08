@@ -402,8 +402,9 @@ const (
 	MsgOAuthConnectFailed   = "oauth.connect_failed"
 	MsgOAuthTokenFailed     = "oauth.token_failed"
 	MsgOAuthUserInfoEmpty   = "oauth.user_info_empty"
-	MsgOAuthTrustLevelLow   = "oauth.trust_level_low"
-	MsgOAuthPendingNotFound = "oauth.pending_registration_not_found"
+	MsgOAuthTrustLevelLow         = "oauth.trust_level_low"
+	MsgOAuthGitHubAccountAgeLow   = "oauth.github_account_age_low"
+	MsgOAuthPendingNotFound       = "oauth.pending_registration_not_found"
 )
 
 // Model layer error messages (for translation in controller)
@@ -438,8 +439,17 @@ const (
 
 // Risk control related messages
 const (
-	MsgRiskControlBlocked    = "risk_control.blocked"
-	MsgRiskProbeGuardBlocked = "risk_control.probe_guard_blocked"
+	MsgRiskControlBlocked         = "risk_control.blocked"
+	MsgRiskProbeGuardBlocked      = "risk_control.probe_guard_blocked"
+	MsgIPBanPageTitle             = "risk_control.ip_ban_page.title"
+	MsgIPBanPageHeading           = "risk_control.ip_ban_page.heading"
+	MsgIPBanPageDescription       = "risk_control.ip_ban_page.description"
+	MsgIPBanPageCurrentIP         = "risk_control.ip_ban_page.current_ip"
+	MsgIPBanPageReason            = "risk_control.ip_ban_page.reason"
+	MsgIPBanPageRestrictionPeriod = "risk_control.ip_ban_page.restriction_period"
+	MsgIPBanPageUnblocksAt        = "risk_control.ip_ban_page.unblocks_at"
+	MsgIPBanPagePermanent         = "risk_control.ip_ban_page.permanent"
+	MsgIPBanPageContactAdmin      = "risk_control.ip_ban_page.contact_admin"
 	MsgAuthUserBannedReason  = "auth.user_banned_reason"
 )
 

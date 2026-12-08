@@ -32,12 +32,39 @@ var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 type WalletFunding struct {
 	userId   int
 	consumed int // 实际预扣的用户额度
+	chargeId int // 若存在当日有效签到额度，记录关联的 WalletCharge ID
 }
 
 func (w *WalletFunding) Source() string { return BillingSourceWallet }
 
 func (w *WalletFunding) PreConsume(amount int) error {
 	if amount <= 0 {
+		return nil
+	}
+	if w.chargeId > 0 {
+		if err := model.SetWalletChargeQuota(w.userId, w.chargeId, w.consumed+amount, false); err != nil {
+			if errors.Is(err, model.ErrInsufficientWalletQuota) {
+				return ErrInsufficientWalletQuota
+			}
+			return err
+		}
+		w.consumed += amount
+		return nil
+	}
+	hasGrants, err := model.HasPendingCheckinGrants(w.userId)
+	if err != nil {
+		return err
+	}
+	if hasGrants {
+		charge, err := model.ReserveWalletCharge(w.userId, amount)
+		if err != nil {
+			if errors.Is(err, model.ErrInsufficientWalletQuota) {
+				return ErrInsufficientWalletQuota
+			}
+			return err
+		}
+		w.chargeId = charge.Id
+		w.consumed += amount
 		return nil
 	}
 	reserved, err := model.TryReserveUserQuota(w.userId, amount)
@@ -55,13 +82,40 @@ func (w *WalletFunding) Settle(delta int) error {
 	if delta == 0 {
 		return nil
 	}
+	if w.chargeId > 0 {
+		target := max(0, w.consumed+delta)
+		if err := model.SetWalletChargeQuota(w.userId, w.chargeId, target, true); err != nil {
+			return err
+		}
+		w.consumed = target
+		return nil
+	}
 	if delta > 0 {
+		hasGrants, err := model.HasPendingCheckinGrants(w.userId)
+		if err != nil {
+			return err
+		}
+		if hasGrants {
+			charge, err := model.ReserveWalletCharge(w.userId, 0)
+			if err != nil {
+				return err
+			}
+			w.chargeId = charge.Id
+			if err := model.SetWalletChargeQuota(w.userId, w.chargeId, delta, true); err != nil {
+				return err
+			}
+			w.consumed += delta
+			return nil
+		}
 		return model.DecreaseUserQuota(w.userId, delta, false)
 	}
 	return model.IncreaseUserQuota(w.userId, -delta, false)
 }
 
 func (w *WalletFunding) Refund() error {
+	if w.chargeId > 0 {
+		return model.RefundWalletCharge(w.userId, w.chargeId)
+	}
 	if w.consumed <= 0 {
 		return nil
 	}

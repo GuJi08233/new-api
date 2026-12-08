@@ -249,10 +249,12 @@ func (s *BillingSession) reserveFunding(delta int, strict bool) error {
 			}
 			return nil
 		}
-		if err := model.DecreaseUserQuota(funding.userId, delta, false); err != nil {
+		if err := funding.Settle(delta); err != nil {
 			return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
 		}
-		funding.consumed += delta
+		if funding.chargeId == 0 {
+			funding.consumed += delta
+		}
 		return nil
 	case *SubscriptionFunding:
 		if err := model.ReserveUserSubscriptionQuota(funding.requestId, int64(delta)); err != nil {
@@ -275,6 +277,15 @@ func (s *BillingSession) reserveFunding(delta int, strict bool) error {
 func (s *BillingSession) rollbackFundingReserve(delta int) {
 	switch funding := s.funding.(type) {
 	case *WalletFunding:
+		if funding.chargeId > 0 {
+			target := max(0, funding.consumed-delta)
+			if err := model.SetWalletChargeQuota(funding.userId, funding.chargeId, target, true); err != nil {
+				common.SysLog("error rolling back wallet charge reserve: " + err.Error())
+			} else {
+				funding.consumed = target
+			}
+			return
+		}
 		if err := model.IncreaseUserQuota(funding.userId, delta, false); err != nil {
 			common.SysLog("error rolling back wallet funding reserve: " + err.Error())
 		} else {

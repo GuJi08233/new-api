@@ -64,6 +64,8 @@ func TestMain(m *testing.M) {
 		&RiskProbeUserState{},
 		&IpBan{},
 		&IpBanUserBan{},
+		&Checkin{},
+		&WalletCharge{},
 		&CodeUse{},
 		&TradeAccount{},
 		&TradePosition{},

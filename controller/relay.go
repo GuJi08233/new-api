@@ -181,8 +181,13 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	}
 	// 单轮内容测活防护：在计费、预扣费与选路之前拦截已知测活负载，避免浪费上游额度
 	if probePayloadErr := service.CheckProbePayloadGuard(c, request, relayInfo.StartTime); probePayloadErr != nil {
+		msg := i18n.T(c, i18n.MsgRiskProbeGuardBlocked)
+		var detailedErr *service.ProbePayloadBlockedError
+		if errors.As(probePayloadErr, &detailedErr) && strings.TrimSpace(detailedErr.Message) != "" {
+			msg = detailedErr.Message
+		}
 		newAPIError = types.NewErrorWithStatusCode(
-			errors.New(i18n.T(c, i18n.MsgRiskProbeGuardBlocked)),
+			errors.New(msg),
 			types.ErrorCodeAccessDenied,
 			http.StatusForbidden,
 			types.ErrOptionWithSkipRetry(),

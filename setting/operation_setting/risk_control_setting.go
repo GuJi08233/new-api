@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
@@ -84,8 +85,14 @@ type RiskControlSetting struct {
 	ProbePayloadPingEnabled   bool   `json:"probe_payload_ping_enabled"`
 	ProbePayloadWindowSeconds int    `json:"probe_payload_window_seconds"`
 	ProbePayloadThreshold     int    `json:"probe_payload_threshold"`
-	ProbePayloadAction        string `json:"probe_payload_action"`
-	ProbePayloadBanMinutes    int    `json:"probe_payload_ban_minutes"`
+	ProbePayloadAction             string `json:"probe_payload_action"`
+	ProbePayloadBanMinutes         int    `json:"probe_payload_ban_minutes"`
+	ProbePayloadFirstBanReason     string `json:"probe_payload_first_ban_reason"`
+	ProbePayloadSecondBanReason    string `json:"probe_payload_second_ban_reason"`
+	ProbePayloadPermanentBanReason string `json:"probe_payload_permanent_ban_reason"`
+
+	// GitHubMinAccountAgeSeconds 限制 GitHub OAuth 新注册或新绑定账号的最小注册时长（秒），0 表示不限制。
+	GitHubMinAccountAgeSeconds int64 `json:"github_min_account_age_seconds"`
 
 	// SessionRiskRecordingEnabled 控制是否在调用/错误日志中记录客户端会话 ID 与缓存关联键。
 	// 默认关闭;关闭后仅停止记录新请求,保留已有历史记录供排查。
@@ -158,6 +165,12 @@ const (
 	RiskDefaultProbePayloadThreshold     = 3
 	RiskMinProbePayloadThreshold         = 1
 	RiskMaxProbePayloadThreshold         = 1000
+
+	RiskDefaultProbePayloadFirstBanReason     = "因测活请求，账号已暂停使用 {minutes} 分钟，将于 {until}（北京时间）恢复。请关闭客户端自动测活功能。"
+	RiskDefaultProbePayloadSecondBanReason    = "再次检测到测活请求，账号已暂停使用 {minutes} 分钟，将于 {until}（北京时间）恢复。再次违规将永久封禁。"
+	RiskDefaultProbePayloadPermanentBanReason = "因多次测活，账号已被永久封禁。如需申诉，请联系管理员。"
+
+	RiskMaxGitHubMinAccountAgeSeconds = 10 * 365 * 24 * 3600
 )
 
 // RiskDefaultErrorGuardStatusCodes 是 Error Guard 未配置状态码时关注的默认集合:
@@ -365,6 +378,23 @@ func ValidateRiskControlOption(key string, value string) error {
 		if _, err := ParseProbePayloadTextRules(value); err != nil {
 			return err
 		}
+	case "probe_payload_first_ban_reason", "probe_payload_second_ban_reason", "probe_payload_permanent_ban_reason":
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" {
+			return nil
+		}
+		expanded := RenderProbePayloadReason(trimmed, 3, RiskMaxIpBanMinutes, 253402185599)
+		if strings.ContainsAny(expanded, "{}") {
+			return fmt.Errorf("测活封禁提示模板仅支持 {count}、{minutes}、{until} 变量")
+		}
+		if utf8.RuneCountInString(expanded) > 255 {
+			return fmt.Errorf("测活封禁提示模板展开变量后不能超过 255 个字符")
+		}
+	case "github_min_account_age_seconds":
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || seconds < 0 || seconds > RiskMaxGitHubMinAccountAgeSeconds {
+			return fmt.Errorf("GitHub 账号最小注册时长必须为 0 到 %d 秒", RiskMaxGitHubMinAccountAgeSeconds)
+		}
 	case "session_risk_recording_enabled":
 		if value != "true" && value != "false" {
 			return fmt.Errorf("会话标识记录开关必须为 true 或 false")
@@ -466,9 +496,13 @@ var riskControlSetting = RiskControlSetting{
 	ProbePayloadPingEnabled:     true,
 	ProbePayloadWindowSeconds:   RiskDefaultProbePayloadWindowSeconds,
 	ProbePayloadThreshold:       RiskDefaultProbePayloadThreshold,
-	ProbePayloadAction:          RiskRuleActionDisableUser,
-	ProbePayloadBanMinutes:      0,
-	SessionRiskRecordingEnabled: false,
+	ProbePayloadAction:             RiskRuleActionDisableUser,
+	ProbePayloadBanMinutes:         0,
+	ProbePayloadFirstBanReason:     RiskDefaultProbePayloadFirstBanReason,
+	ProbePayloadSecondBanReason:    RiskDefaultProbePayloadSecondBanReason,
+	ProbePayloadPermanentBanReason: RiskDefaultProbePayloadPermanentBanReason,
+	GitHubMinAccountAgeSeconds:     0,
+	SessionRiskRecordingEnabled:    false,
 }
 
 // ResolvedIpBanFirstMinutes 返回生效的首次临时封禁时长(分钟)。
@@ -637,6 +671,50 @@ func (s *RiskControlSetting) ResolvedProbePayloadBanMinutes() int {
 		return 0
 	}
 	return s.ProbePayloadBanMinutes
+}
+
+// ResolvedProbePayloadBanReasonTemplate 根据违规次数返回对应级别的单轮测活封禁提示模板。
+func (s *RiskControlSetting) ResolvedProbePayloadBanReasonTemplate(offense int, permanent bool) string {
+	if permanent {
+		if s != nil && strings.TrimSpace(s.ProbePayloadPermanentBanReason) != "" {
+			return strings.TrimSpace(s.ProbePayloadPermanentBanReason)
+		}
+		return RiskDefaultProbePayloadPermanentBanReason
+	}
+	if offense <= 1 {
+		if s != nil && strings.TrimSpace(s.ProbePayloadFirstBanReason) != "" {
+			return strings.TrimSpace(s.ProbePayloadFirstBanReason)
+		}
+		return RiskDefaultProbePayloadFirstBanReason
+	}
+	if s != nil && strings.TrimSpace(s.ProbePayloadSecondBanReason) != "" {
+		return strings.TrimSpace(s.ProbePayloadSecondBanReason)
+	}
+	return RiskDefaultProbePayloadSecondBanReason
+}
+
+// RenderProbePayloadReason 将模板中的 {count}、{minutes}、{until} 替换为实际处罚详情。
+func RenderProbePayloadReason(template string, count int, minutes int, until int64) string {
+	deadline := "永久"
+	if until > 0 {
+		deadline = time.Unix(until, 0).In(time.FixedZone("UTC+8", 8*60*60)).Format("2006-01-02 15:04:05")
+	}
+	return strings.NewReplacer(
+		"{count}", strconv.Itoa(count),
+		"{minutes}", strconv.Itoa(minutes),
+		"{until}", deadline,
+	).Replace(strings.TrimSpace(template))
+}
+
+// ResolvedGitHubMinAccountAgeSeconds 返回生效的 GitHub OAuth 最小账号注册时长（秒）。
+func (s *RiskControlSetting) ResolvedGitHubMinAccountAgeSeconds() int64 {
+	if s == nil || s.GitHubMinAccountAgeSeconds <= 0 {
+		return 0
+	}
+	if s.GitHubMinAccountAgeSeconds > RiskMaxGitHubMinAccountAgeSeconds {
+		return RiskMaxGitHubMinAccountAgeSeconds
+	}
+	return s.GitHubMinAccountAgeSeconds
 }
 
 // NormalizeProbePayloadText 对单轮测活文本做 NFKC 归一化、转小写并折叠空白,保证全角/半角与空格变体一致匹配。

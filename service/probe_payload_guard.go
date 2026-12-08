@@ -20,6 +20,22 @@ import (
 // ErrProbePayloadBlocked 表示请求因命中单轮内容测活防护被拒绝。
 var ErrProbePayloadBlocked = errors.New("request blocked by probe payload guard")
 
+// ProbePayloadBlockedError 携带面向用户的分级测活封禁/拦截说明，并保持与 ErrProbePayloadBlocked 兼容。
+type ProbePayloadBlockedError struct {
+	Message string
+}
+
+func (e *ProbePayloadBlockedError) Error() string {
+	if e != nil && strings.TrimSpace(e.Message) != "" {
+		return e.Message
+	}
+	return ErrProbePayloadBlocked.Error()
+}
+
+func (e *ProbePayloadBlockedError) Unwrap() error {
+	return ErrProbePayloadBlocked
+}
+
 const (
 	probePayloadPingPrompt   = "Call the probe_ping function with ok=true to acknowledge readiness. You must use the tool."
 	maxProbePayloadTextBytes = 64 * 1024
@@ -125,7 +141,11 @@ func CheckProbePayloadGuard(c *gin.Context, request dto.Request, startTime time.
 	if res.Ignored {
 		if enforcing {
 			markRiskBlocked(c)
-			return ErrProbePayloadBlocked
+			msg := "测活请求已拦截，本次未追加账号处罚"
+			if res.User.Status == common.UserStatusDisabled && strings.TrimSpace(res.User.DisableReason) != "" {
+				msg = strings.TrimSpace(res.User.DisableReason)
+			}
+			return &ProbePayloadBlockedError{Message: msg}
 		}
 		return nil
 	}
@@ -162,20 +182,30 @@ func CheckProbePayloadGuard(c *gin.Context, request dto.Request, startTime time.
 			common.SysLog(fmt.Sprintf("%s: failed to ban ip %s: %s", model.RiskBanSourceProbePayload, banIpTarget, banErr.Error()))
 		}
 	}
+	var userMessage string
 	if operation_setting.RiskActionDisablesUser(action) {
-		if disErr := escalateUserBan(setting, userId, reason, model.RiskBanSourceProbePayload, setting.ResolvedProbePayloadBanMinutes(), ip, ua, evidence); disErr != nil {
+		displayReason, disErr := escalateUserBanWithDisplayReason(
+			setting, userId, reason, model.RiskBanSourceProbePayload, setting.ResolvedProbePayloadBanMinutes(), ip, ua,
+			func(offense int, minutes int, expiresAt int64) string {
+				template := setting.ResolvedProbePayloadBanReasonTemplate(offense, expiresAt == 0)
+				return operation_setting.RenderProbePayloadReason(template, offense, minutes, expiresAt)
+			},
+			evidence,
+		)
+		if disErr != nil {
 			common.SysLog(fmt.Sprintf("%s: failed to disable user %d: %s", model.RiskBanSourceProbePayload, userId, disErr.Error()))
 		}
+		userMessage = displayReason
 	}
 	common.SysLog(fmt.Sprintf("probe payload guard: blocked request, %s, action=%s", reason, action))
 	markRiskBlocked(c)
-	return ErrProbePayloadBlocked
+	return &ProbePayloadBlockedError{Message: userMessage}
 }
 
 func extractSingleTurnProbeText(request dto.Request) (string, bool) {
 	switch r := request.(type) {
 	case *dto.GeneralOpenAIRequest:
-		if r == nil || r.Prompt != nil || r.Input != nil || r.Prefix != nil || r.Suffix != nil || hasRawJSONValue(r.Audio) {
+		if r == nil || r.Prompt != nil || r.Input != nil || r.Prefix != nil || r.Suffix != nil || hasRawJSONValue(r.Audio) || hasRawJSONValue(r.FunctionCall) {
 			return "", false
 		}
 		var content any

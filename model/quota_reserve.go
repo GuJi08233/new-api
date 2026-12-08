@@ -21,6 +21,7 @@ func ValidateWalletQuota(quota int) error {
 
 // 余额是账务状态，始终读取主库；缓存和批量统计不得决定可消费额度。
 func getUserQuotaForRead(id int, _ bool) (int, error) {
+	expireDueCheckinGrantsIfAny(id)
 	var user User
 	err := DB.Select("quota").Where("id = ?", id).First(&user).Error
 	return user.Quota, err

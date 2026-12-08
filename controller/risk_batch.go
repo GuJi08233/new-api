@@ -191,11 +191,14 @@ func applyRiskBatchTarget(c *gin.Context, request riskBatchRequest, result riskB
 			return changed, err
 		}
 		status, eventType := common.UserStatusDisabled, model.RiskEventBanManual
+		var expiresAt int64
 		if request.Action == "enable_user" {
 			status, eventType = common.UserStatusEnabled, model.RiskEventUnban
+		} else if request.ExpireMinutes > 0 {
+			expiresAt = time.Now().Add(time.Duration(request.ExpireMinutes) * time.Minute).Unix()
 		}
 		if err := model.DB.Transaction(func(tx *gorm.DB) error {
-			return model.SetManualUserRiskState(tx, state.Id, state.Role, status, request.Reason)
+			return model.SetManualUserRiskState(tx, state.Id, state.Role, status, request.Reason, expiresAt)
 		}); err != nil {
 			return false, err
 		}
@@ -205,10 +208,26 @@ func applyRiskBatchTarget(c *gin.Context, request riskBatchRequest, result riskB
 		if err := model.InvalidateUserTokensCache(state.Id); err != nil {
 			common.SysError(err.Error())
 		}
-		if err := model.InsertRiskEvent(&model.RiskEvent{EventType: eventType, UserId: state.Id, Username: state.Username, Reason: request.Reason, OperatorId: operatorId}); err != nil {
+		event := &model.RiskEvent{EventType: eventType, UserId: state.Id, Username: state.Username, Reason: request.Reason, OperatorId: operatorId}
+		if request.Action == "disable_user" && expiresAt > 0 {
+			event.Evidence = &model.RiskRuleEvidence{
+				RuleId:     model.RiskBanSourceManual,
+				Name:       "批量临时禁用",
+				Metric:     model.RiskBanSourceManual,
+				Action:     operation_setting.RiskRuleActionDisableUser,
+				BanMinutes: request.ExpireMinutes,
+				ExpiresAt:  expiresAt,
+			}
+		}
+		if err := model.InsertRiskEvent(event); err != nil {
 			common.SysError("failed to record risk event: " + err.Error())
 		}
-		recordManageAuditFor(c, state.Id, "risk.batch.user", map[string]interface{}{"action": request.Action, "reason": request.Reason})
+		auditData := map[string]interface{}{"action": request.Action, "reason": request.Reason}
+		if request.Action == "disable_user" && expiresAt > 0 {
+			auditData["expire_minutes"] = request.ExpireMinutes
+			auditData["expires_at"] = expiresAt
+		}
+		recordManageAuditFor(c, state.Id, "risk.batch.user", auditData)
 		return true, nil
 	case "ip":
 		var expiresAt int64

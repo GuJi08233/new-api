@@ -24,19 +24,23 @@ import {
   Input,
   InputNumber,
   Modal,
+  Radio,
+  RadioGroup,
   Select,
   Space,
   Switch,
   Table,
   Tag,
+  TextArea,
   Typography,
 } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
-import { API, showError, timestamp2string } from '../../helpers';
+import { API, showError, showSuccess, timestamp2string } from '../../helpers';
 import IpTag from '../../components/common/ui/IpTag';
 import RiskUserState from './RiskUserState';
 import { RiskBatchToolbar } from './RiskBatchModal';
+import { RISK_MAX_BAN_MINUTES, riskBanDurations } from './riskLabels';
 import useRiskFilters, { riskInteger } from './useRiskFilters';
 
 const { Text } = Typography;
@@ -76,7 +80,68 @@ export default function SharedSessionRisk({
   const [meta, setMeta] = useState({});
   const [activeItem, setActiveItem] = useState(null);
   const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const [evidenceBanOpen, setEvidenceBanOpen] = useState(false);
+  const [evidenceBanDuration, setEvidenceBanDuration] = useState(0);
+  const [evidenceBanMinutes, setEvidenceBanMinutes] = useState(1440);
+  const [evidenceBanReason, setEvidenceBanReason] = useState('');
+  const [evidenceBanSaving, setEvidenceBanSaving] = useState(false);
   const requestRef = useRef(null);
+
+  const submitEvidenceBan = async () => {
+    if (evidenceBanSaving || !activeItem || !selectedUserIds.length) return;
+    const expireMinutes =
+      evidenceBanDuration === 'custom'
+        ? evidenceBanMinutes
+        : evidenceBanDuration;
+    if (
+      evidenceBanDuration === 'custom' &&
+      (!Number.isInteger(evidenceBanMinutes) ||
+        evidenceBanMinutes < 1 ||
+        evidenceBanMinutes > RISK_MAX_BAN_MINUTES)
+    ) {
+      showError(t('临时封禁时长必须为 1 到 43200 分钟'));
+      return;
+    }
+    setEvidenceBanSaving(true);
+    try {
+      const res = await API.post(
+        '/api/risk/shared_sessions/ban_users',
+        {
+          kind,
+          identifier: activeItem.identifier,
+          hours,
+          exclude_whitelist: excludeWhitelist,
+          user_ids: selectedUserIds,
+          reason: evidenceBanReason.trim(),
+          expire_minutes: expireMinutes,
+        },
+        { skipErrorHandler: true },
+      );
+      if (!res.data.success) throw new Error(res.data.message);
+      const data = res.data.data || {};
+      const failedCount = (data.failures || []).length;
+      showSuccess(
+        t('定向封禁完成：成功 {{success}} 个，失败 {{failed}} 个', {
+          success: data.success || 0,
+          failed: failedCount,
+        }),
+      );
+      if (failedCount > 0) {
+        const detail = data.failures
+          .slice(0, 3)
+          .map((item) => `#${item.id}: ${item.message}`)
+          .join('；');
+        showError(detail);
+      }
+      setEvidenceBanOpen(false);
+      setSelectedUserIds([]);
+      loadData();
+    } catch (e) {
+      showError(e.response?.data?.message || e.message);
+    } finally {
+      setEvidenceBanSaving(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     requestRef.current?.abort();
@@ -331,14 +396,33 @@ export default function SharedSessionRisk({
       >
         {activeItem && (
           <Space vertical align='start' className='w-full'>
-            <RiskBatchToolbar
-              mode='user'
-              targets={selectedUserIds.map((id) => ({
-                type: 'user',
-                value: String(id),
-              }))}
-              onBatch={onBatch}
-            />
+            <Space wrap align='center'>
+              <RiskBatchToolbar
+                mode='user'
+                targets={selectedUserIds.map((id) => ({
+                  type: 'user',
+                  value: String(id),
+                }))}
+                onBatch={onBatch}
+              />
+              {selectedUserIds.length > 0 && (
+                <Button
+                  type='danger'
+                  theme='solid'
+                  disabled={selectedUserIds.length > 100}
+                  onClick={() => {
+                    setEvidenceBanDuration(0);
+                    setEvidenceBanMinutes(1440);
+                    setEvidenceBanReason('');
+                    setEvidenceBanOpen(true);
+                  }}
+                >
+                  {t('按证据定向封禁 ({{count}})', {
+                    count: selectedUserIds.length,
+                  })}
+                </Button>
+              )}
+            </Space>
             <Table
               className='w-full'
               dataSource={activeItem.users || []}
@@ -409,6 +493,62 @@ export default function SharedSessionRisk({
             />
           </Space>
         )}
+      </Modal>
+      <Modal
+        title={t('按共享证据定向封禁账号')}
+        visible={evidenceBanOpen}
+        width={540}
+        onOk={submitEvidenceBan}
+        onCancel={() => {
+          if (!evidenceBanSaving) setEvidenceBanOpen(false);
+        }}
+        okText={t('确认封禁')}
+        okType='danger'
+        confirmLoading={evidenceBanSaving}
+        maskClosable={!evidenceBanSaving}
+        closable={!evidenceBanSaving}
+      >
+        <Space vertical align='start' className='w-full'>
+          <Banner
+            type='warning'
+            description={t(
+              '服务端将在当前时间窗口（近 {{hours}} 小时）内二次核验所选 {{count}} 个账号确实关联当前共享标识后再执行禁用，并将关联标识写入风控事件证据。',
+              { hours, count: selectedUserIds.length },
+            )}
+          />
+          <Text>{t('禁用期限')}</Text>
+          <RadioGroup
+            type='button'
+            value={evidenceBanDuration}
+            onChange={(event) => setEvidenceBanDuration(event.target.value)}
+            disabled={evidenceBanSaving}
+          >
+            {riskBanDurations.map((preset) => (
+              <Radio key={preset.minutes} value={preset.minutes}>
+                {t(preset.label)}
+              </Radio>
+            ))}
+            <Radio value='custom'>{t('自定义')}</Radio>
+          </RadioGroup>
+          {evidenceBanDuration === 'custom' && (
+            <InputNumber
+              value={evidenceBanMinutes}
+              onChange={setEvidenceBanMinutes}
+              min={1}
+              max={RISK_MAX_BAN_MINUTES}
+              suffix={t('分钟')}
+              disabled={evidenceBanSaving}
+            />
+          )}
+          <TextArea
+            value={evidenceBanReason}
+            onChange={setEvidenceBanReason}
+            rows={3}
+            maxCount={512}
+            placeholder={t('封禁原因（可选，留空使用默认说明）')}
+            disabled={evidenceBanSaving}
+          />
+        </Space>
       </Modal>
     </>
   );

@@ -31,7 +31,7 @@ import {
 } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
-import { API, timestamp2string } from '../../helpers';
+import { API, isRoot, timestamp2string } from '../../helpers';
 import {
   riskEventTypeMeta,
   riskRelativeTime,
@@ -41,6 +41,7 @@ import {
 import useRiskFilters, { riskInteger } from './useRiskFilters';
 import useRiskAssignees from './useRiskAssignees';
 import { RiskBatchToolbar } from './RiskBatchModal';
+import RiskGitHubAgeBanModal from './RiskGitHubAgeBanModal';
 
 const { Text } = Typography;
 
@@ -72,6 +73,7 @@ const DisabledUsers = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [githubBanOpen, setGithubBanOpen] = useState(false);
 
   useEffect(() => setKeyword(filters.keyword), [filters.keyword]);
   useEffect(() => {
@@ -278,11 +280,20 @@ const DisabledUsers = ({
         >
           {t('刷新')}
         </Button>
+        {isRoot() && (
+          <Button
+            type='warning'
+            theme='light'
+            onClick={() => setGithubBanOpen(true)}
+          >
+            {t('GitHub 幼龄号清扫')}
+          </Button>
+        )}
       </Space>
       {error && <Banner type='danger' className='mb-3' description={error} />}
       <Text type='tertiary' size='small' className='block mb-2'>
         {t(
-          '临时禁用来自自动规则，到期后系统自动恢复；永久禁用（包括管理员手动禁用）需要管理员启用。',
+          '临时禁用（来自自动规则或手动临时禁用）到期后系统自动恢复；永久禁用需要管理员手动启用。',
         )}
       </Text>
       <Table
@@ -311,6 +322,13 @@ const DisabledUsers = ({
         targets={selected.map((id) => ({ type: 'user', value: String(id) }))}
         onBatch={onBatch}
       />
+      {githubBanOpen && (
+        <RiskGitHubAgeBanModal
+          visible={githubBanOpen}
+          onClose={() => setGithubBanOpen(false)}
+          onApplied={() => setReload((n) => n + 1)}
+        />
+      )}
     </>
   );
 };

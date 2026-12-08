@@ -84,10 +84,21 @@ const KEY_PP_WINDOW = `${KEY_PREFIX}probe_payload_window_seconds`;
 const KEY_PP_THRESHOLD = `${KEY_PREFIX}probe_payload_threshold`;
 const KEY_PP_ACTION = `${KEY_PREFIX}probe_payload_action`;
 const KEY_PP_BAN_MINUTES = `${KEY_PREFIX}probe_payload_ban_minutes`;
+const KEY_PP_FIRST_BAN_REASON = `${KEY_PREFIX}probe_payload_first_ban_reason`;
+const KEY_PP_SECOND_BAN_REASON = `${KEY_PREFIX}probe_payload_second_ban_reason`;
+const KEY_PP_PERMANENT_BAN_REASON = `${KEY_PREFIX}probe_payload_permanent_ban_reason`;
+const KEY_GITHUB_MIN_AGE_SECONDS = `${KEY_PREFIX}github_min_account_age_seconds`;
 const KEY_SESSION_RECORDING = `${KEY_PREFIX}session_risk_recording_enabled`;
 
 const DEFAULT_PROBE_PAYLOAD_TEXT_RULES =
   'Reply with exactly OK\nreply exactly: OK\nReply with exactly: OK\nsay OK\nREPLY `PONG` ONLY\n回复两个字：可用\n请回复"API 连接正常"，并告诉我你的模型名称。';
+const DEFAULT_PP_FIRST_BAN_REASON =
+  '因测活请求，账号已暂停使用 {minutes} 分钟，将于 {until}（北京时间）恢复。请关闭客户端自动测活功能。';
+const DEFAULT_PP_SECOND_BAN_REASON =
+  '再次检测到测活请求，账号已暂停使用 {minutes} 分钟，将于 {until}（北京时间）恢复。再次违规将永久封禁。';
+const DEFAULT_PP_PERMANENT_BAN_REASON =
+  '因多次测活，账号已被永久封禁。如需申诉，请联系管理员。';
+const MAX_GITHUB_MIN_AGE_SECONDS = 10 * 365 * 24 * 3600;
 
 // 系统设置里的 IP 日志开关。白名单账号的 IP 豁免依据日志中的地址,关闭时豁免不生效。
 const KEY_GLOBAL_IP_LOG = 'GlobalRecordIpLogEnabled';
@@ -258,6 +269,10 @@ const RiskSettings = ({ onInspect, onViewEvents, onSaved }) => {
   const [ppThreshold, setPpThreshold] = useState(3);
   const [ppAction, setPpAction] = useState('disable_user');
   const [ppBanMinutes, setPpBanMinutes] = useState(0);
+  const [ppFirstBanReason, setPpFirstBanReason] = useState('');
+  const [ppSecondBanReason, setPpSecondBanReason] = useState('');
+  const [ppPermanentBanReason, setPpPermanentBanReason] = useState('');
+  const [githubMinAgeSeconds, setGithubMinAgeSeconds] = useState(0);
   const [ppSampleText, setPpSampleText] = useState('');
   const [ppPreviewing, setPpPreviewing] = useState(false);
   const [ppPreviewResult, setPpPreviewResult] = useState(null);
@@ -358,6 +373,13 @@ const RiskSettings = ({ onInspect, onViewEvents, onSaved }) => {
         setPpAction(optionMap[KEY_PP_ACTION] || 'disable_user');
         const ppBan = parseInt(optionMap[KEY_PP_BAN_MINUTES], 10);
         setPpBanMinutes(Number.isFinite(ppBan) && ppBan > 0 ? ppBan : 0);
+        setPpFirstBanReason(optionMap[KEY_PP_FIRST_BAN_REASON] || '');
+        setPpSecondBanReason(optionMap[KEY_PP_SECOND_BAN_REASON] || '');
+        setPpPermanentBanReason(optionMap[KEY_PP_PERMANENT_BAN_REASON] || '');
+        const ghMinAge = parseInt(optionMap[KEY_GITHUB_MIN_AGE_SECONDS], 10);
+        setGithubMinAgeSeconds(
+          Number.isFinite(ghMinAge) && ghMinAge > 0 ? ghMinAge : 0,
+        );
         setSessionRecording(optionMap[KEY_SESSION_RECORDING] === 'true');
         setPublicKeyUsersText(
           parseJsonArray(optionMap[KEY_PUBLIC_KEY_USERS]).join(','),
@@ -541,6 +563,13 @@ const RiskSettings = ({ onInspect, onViewEvents, onSaved }) => {
       { key: KEY_PP_THRESHOLD, value: String(ppThreshold) },
       { key: KEY_PP_ACTION, value: ppAction },
       { key: KEY_PP_BAN_MINUTES, value: String(ppBanMinutes) },
+      { key: KEY_PP_FIRST_BAN_REASON, value: ppFirstBanReason.trim() },
+      { key: KEY_PP_SECOND_BAN_REASON, value: ppSecondBanReason.trim() },
+      { key: KEY_PP_PERMANENT_BAN_REASON, value: ppPermanentBanReason.trim() },
+      {
+        key: KEY_GITHUB_MIN_AGE_SECONDS,
+        value: String(Math.max(0, Math.floor(githubMinAgeSeconds || 0))),
+      },
       { key: KEY_SESSION_RECORDING, value: String(sessionRecording) },
       { key: KEY_PUBLIC_KEY_USERS, value: JSON.stringify(publicKeyUserIds) },
       { key: KEY_WHITELIST, value: JSON.stringify(whitelistUserIds) },
@@ -1051,6 +1080,32 @@ const RiskSettings = ({ onInspect, onViewEvents, onSaved }) => {
                     </Tag>
                   )}
                 </Space>
+                <Text>
+                  {t(
+                    '分级封禁提示模板（留空使用默认文案，支持变量 {count}、{minutes}、{until}）',
+                  )}
+                </Text>
+                <Input
+                  value={ppFirstBanReason}
+                  onChange={setPpFirstBanReason}
+                  maxLength={255}
+                  prefix={t('首次')}
+                  placeholder={DEFAULT_PP_FIRST_BAN_REASON}
+                />
+                <Input
+                  value={ppSecondBanReason}
+                  onChange={setPpSecondBanReason}
+                  maxLength={255}
+                  prefix={t('再犯')}
+                  placeholder={DEFAULT_PP_SECOND_BAN_REASON}
+                />
+                <Input
+                  value={ppPermanentBanReason}
+                  onChange={setPpPermanentBanReason}
+                  maxLength={255}
+                  prefix={t('永久')}
+                  placeholder={DEFAULT_PP_PERMANENT_BAN_REASON}
+                />
                 <Button
                   onClick={() =>
                     onViewEvents?.({ rule_id: 'probe_payload', hours: 24 })
@@ -1137,6 +1192,67 @@ const RiskSettings = ({ onInspect, onViewEvents, onSaved }) => {
                   }
                 >
                   {t('查看近 24 小时演练与处置事件')}
+                </Button>
+              </Space>
+            </Card>
+
+            <Card
+              className='mb-4'
+              title={t('源头准入防护(GitHub OAuth 注册时长)')}
+            >
+              <Space vertical align='start' style={{ width: '100%' }}>
+                <Text type='tertiary'>
+                  {t(
+                    '限制通过 GitHub OAuth 新注册或新绑定的账号必须满足最低注册时长，防止批量注册新号薅取额度。仅拦截新注册与新绑定，不影响已绑定老用户的正常登录；存量幼龄号可前往「处置管理 -> 已禁用账号」使用批量清扫工具。',
+                  )}
+                </Text>
+                <Space wrap align='center'>
+                  <Text>{t('GitHub 账号最小注册时长(秒,0 表示不限制)')}</Text>
+                  <InputNumber
+                    value={githubMinAgeSeconds}
+                    min={0}
+                    max={MAX_GITHUB_MIN_AGE_SECONDS}
+                    style={{ width: 160 }}
+                    onChange={(v) =>
+                      setGithubMinAgeSeconds(v > 0 ? Math.floor(v) : 0)
+                    }
+                  />
+                  {githubMinAgeSeconds > 0 && (
+                    <Text type='tertiary' size='small'>
+                      {t('约 {{days}} 天', {
+                        days: (githubMinAgeSeconds / 86400).toFixed(1),
+                      })}
+                    </Text>
+                  )}
+                </Space>
+                <Space wrap>
+                  {[
+                    { label: t('不限制'), seconds: 0 },
+                    { label: t('7 天'), seconds: 7 * 86400 },
+                    { label: t('30 天'), seconds: 30 * 86400 },
+                    { label: t('90 天'), seconds: 90 * 86400 },
+                    { label: t('180 天'), seconds: 180 * 86400 },
+                  ].map((preset) => (
+                    <Button
+                      key={preset.seconds}
+                      size='small'
+                      theme={
+                        githubMinAgeSeconds === preset.seconds
+                          ? 'solid'
+                          : 'light'
+                      }
+                      onClick={() => setGithubMinAgeSeconds(preset.seconds)}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </Space>
+                <Button
+                  onClick={() =>
+                    onViewEvents?.({ rule_id: 'github_age_gate', hours: 24 })
+                  }
+                >
+                  {t('查看近 24 小时准入拦截记录')}
                 </Button>
               </Space>
             </Card>

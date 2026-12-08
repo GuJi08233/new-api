@@ -3,8 +3,11 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -12,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // GetRiskRankings 返回风控排行榜。
@@ -524,4 +528,185 @@ func ResetProbePayloadUserState(c *gin.Context) {
 	}
 	recordManageAuditFor(c, userId, "risk.probe_payload.reset", map[string]interface{}{"user_id": userId})
 	common.ApiSuccess(c, nil)
+}
+
+// ManageGitHubAgeBan 预览或批量封禁注册时长不足阈值的 GitHub 绑定账号（仅 root）。
+func ManageGitHubAgeBan(c *gin.Context) {
+	if c.GetInt("role") != common.RoleRootUser {
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "仅 root 可以执行 GitHub 账号年龄批量清扫"})
+		return
+	}
+	var req service.GitHubAgeBanRequest
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiErrorMsg(c, "invalid request")
+		return
+	}
+	result, err := service.BatchBanYoungGitHubUsers(c.Request.Context(), req, c.GetInt("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if !req.DryRun && result.Banned > 0 {
+		recordManageAudit(c, "risk.github_age_ban", map[string]interface{}{
+			"minimum_age_seconds": req.MinimumAgeSeconds,
+			"expire_minutes":      req.ExpireMinutes,
+			"matched":             result.Matched,
+			"banned":              result.Banned,
+			"rate_limited":        result.RateLimited,
+		})
+	}
+	common.ApiSuccess(c, result)
+}
+
+type banSharedSessionUsersRequest struct {
+	Kind             string `json:"kind"` // session | cache
+	Identifier       string `json:"identifier"`
+	Hours            int    `json:"hours"`
+	ExcludeWhitelist bool   `json:"exclude_whitelist"`
+	UserIds          []int  `json:"user_ids"`
+	Reason           string `json:"reason"`
+	ExpireMinutes    int    `json:"expire_minutes"` // 0 表示永久禁用
+}
+
+// BanSharedSessionUsers 对共享会话/缓存关联键下的选定账号执行定向封禁，
+// 服务端按同一时间窗口复核所选账号确实归属于该标识后逐条执行权限校验与禁用。
+func BanSharedSessionUsers(c *gin.Context) {
+	var req banSharedSessionUsersRequest
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
+		common.ApiErrorMsg(c, "invalid request")
+		return
+	}
+	if req.Kind != model.SharedSessionKindSession && req.Kind != model.SharedSessionKindCache {
+		common.ApiErrorMsg(c, "无效的会话关联维度")
+		return
+	}
+	identifier := common.NormalizeSessionIdentifier(req.Identifier)
+	if identifier == "" {
+		common.ApiErrorMsg(c, "无效的会话或缓存标识")
+		return
+	}
+	if req.ExpireMinutes < 0 || req.ExpireMinutes > operation_setting.RiskMaxIpBanMinutes {
+		common.ApiErrorMsg(c, "封禁时长无效")
+		return
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if utf8.RuneCountInString(reason) > 512 {
+		common.ApiErrorMsg(c, "封禁原因不能超过 512 个字符")
+		return
+	}
+	if reason == "" {
+		if req.Kind == model.SharedSessionKindCache {
+			reason = "共享缓存关联标识风控封禁"
+		} else {
+			reason = "共享客户端会话 ID 风控封禁"
+		}
+	}
+
+	seen := make(map[int]bool, len(req.UserIds))
+	selected := make([]int, 0, len(req.UserIds))
+	for _, id := range req.UserIds {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			selected = append(selected, id)
+		}
+	}
+	if len(selected) == 0 || len(selected) > 100 {
+		common.ApiErrorMsg(c, "请选择 1 到 100 个关联账号")
+		return
+	}
+	sort.Ints(selected)
+
+	var excludeIds []int
+	if setting := operation_setting.GetRiskControlSetting(); req.ExcludeWhitelist && setting != nil {
+		excludeIds = setting.WhitelistUserIds
+	}
+	associatedIds, err := model.GetSharedSessionDetailUsers(req.Kind, identifier, req.Hours, excludeIds)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if len(associatedIds) < 2 {
+		common.ApiErrorMsg(c, "选定时间窗口内不存在多账号共享该标识的证据")
+		return
+	}
+	associatedSet := make(map[int]bool, len(associatedIds))
+	for _, id := range associatedIds {
+		associatedSet[id] = true
+	}
+	for _, id := range selected {
+		if !associatedSet[id] {
+			common.ApiErrorMsg(c, fmt.Sprintf("账号 #%d 在选定窗口内未关联该标识，已中止处置", id))
+			return
+		}
+	}
+
+	states, err := riskUserStates(selected, c.GetInt("role"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	var expiresAt int64
+	if req.ExpireMinutes > 0 {
+		expiresAt = time.Now().Add(time.Duration(req.ExpireMinutes) * time.Minute).Unix()
+	}
+	operatorId := c.GetInt("id")
+	ruleName := "shared_" + req.Kind
+	success := 0
+	failures := make([]gin.H, 0)
+	for _, id := range selected {
+		state, exists := states[id]
+		if !exists {
+			failures = append(failures, gin.H{"id": id, "message": "用户不存在"})
+			continue
+		}
+		if !state.CanDisable {
+			failures = append(failures, gin.H{"id": id, "username": state.Username, "message": "无权限禁用或已永久禁用"})
+			continue
+		}
+		if err := model.DB.Transaction(func(tx *gorm.DB) error {
+			return model.SetManualUserRiskState(tx, state.Id, state.Role, common.UserStatusDisabled, reason, expiresAt)
+		}); err != nil {
+			failures = append(failures, gin.H{"id": id, "username": state.Username, "message": err.Error()})
+			continue
+		}
+		_ = model.InvalidateUserCache(state.Id)
+		_ = model.InvalidateUserTokensCache(state.Id)
+		event := &model.RiskEvent{
+			EventType:  model.RiskEventBanManual,
+			UserId:     state.Id,
+			Username:   state.Username,
+			Rule:       ruleName,
+			Reason:     reason,
+			OperatorId: operatorId,
+			Evidence: &model.RiskRuleEvidence{
+				RuleId:      ruleName,
+				Name:        "共享会话/缓存定向封禁",
+				Metric:      ruleName,
+				MatchedRule: identifier,
+				Action:      operation_setting.RiskRuleActionDisableUser,
+				BanMinutes:  req.ExpireMinutes,
+				ExpiresAt:   expiresAt,
+			},
+		}
+		if err := model.InsertRiskEvent(event); err != nil {
+			common.SysError("failed to record shared session ban event: " + err.Error())
+		}
+		success++
+	}
+	recordManageAudit(c, "risk.shared_session.ban_users", map[string]interface{}{
+		"kind":           req.Kind,
+		"identifier":     identifier,
+		"hours":          req.Hours,
+		"user_ids":       selected,
+		"success":        success,
+		"failures":       len(failures),
+		"expire_minutes": req.ExpireMinutes,
+		"reason":         reason,
+	})
+	common.ApiSuccess(c, gin.H{
+		"total_users": len(selected),
+		"success":     success,
+		"failures":    failures,
+	})
 }

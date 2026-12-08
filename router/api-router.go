@@ -129,7 +129,7 @@ func SetApiRouter(router *gin.Engine) {
 
 				// Check-in routes
 				selfRoute.GET("/checkin", controller.GetCheckinStatus)
-				selfRoute.POST("/checkin", middleware.TurnstileCheck(), controller.DoCheckin)
+				selfRoute.POST("/checkin", middleware.CheckinRateLimit(), middleware.TurnstileCheck(), controller.DoCheckin)
 
 				// Custom OAuth bindings
 				selfRoute.GET("/oauth/bindings", controller.GetUserOAuthBindings)
@@ -461,9 +461,11 @@ func SetApiRouter(router *gin.Engine) {
 			riskRoute.GET("/multi_account", controller.GetMultiAccountRanking)
 			riskRoute.GET("/multi_account/detail", controller.GetMultiAccountDetail)
 			riskRoute.GET("/shared_sessions", controller.GetSharedSessions)
+			riskRoute.POST("/shared_sessions/ban_users", controller.BanSharedSessionUsers)
 			riskRoute.POST("/probe_payload/preview", controller.PreviewProbePayloadText)
 			riskRoute.GET("/probe_payload/users/:id", controller.GetProbePayloadUserState)
 			riskRoute.POST("/probe_payload/users/:id/reset", controller.ResetProbePayloadUserState)
+			riskRoute.POST("/github_age_ban", controller.ManageGitHubAgeBan)
 			riskRoute.GET("/events", controller.GetRiskEvents)
 			riskRoute.GET("/overview", controller.GetRiskOverview)
 			riskRoute.POST("/batch", controller.ManageRiskBatch)
@@ -477,6 +479,8 @@ func SetApiRouter(router *gin.Engine) {
 			riskRoute.POST("/event_reviews", controller.ReviewRiskEventsBatch)
 			riskRoute.GET("/ip_bans", controller.GetIpBans)
 			riskRoute.POST("/ip_bans", controller.AddIpBan)
+			riskRoute.POST("/ip_bans/batch_import", controller.BatchImportIpBans)
+			riskRoute.PUT("/ip_bans/batch", controller.BatchUpdateIpBans)
 			riskRoute.PUT("/ip_bans/:id", controller.UpdateIpBan)
 			riskRoute.GET("/ip_bans/:id/users", controller.GetIpBanRelatedUsers)
 			riskRoute.DELETE("/ip_bans/:id", controller.DeleteIpBan)

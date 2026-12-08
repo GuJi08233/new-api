@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/QuantumNous/new-api/constant"
 
@@ -1036,11 +1037,12 @@ func updateAdminPermissionsForUserInTx(c *gin.Context, tx *gorm.DB, userID int, 
 }
 
 type ManageRequest struct {
-	Id     int    `json:"id"`
-	Action string `json:"action"`
-	Value  int    `json:"value"`
-	Mode   string `json:"mode"`
-	Reason string `json:"reason"` // 封禁/解禁原因,写入风控事件供审计
+	Id            int    `json:"id"`
+	Action        string `json:"action"`
+	Value         int    `json:"value"`
+	Mode          string `json:"mode"`
+	Reason        string `json:"reason"`         // 封禁/解禁原因,写入风控事件供审计
+	ExpireMinutes int    `json:"expire_minutes"` // 手动临时禁用时长(分钟),0 表示永久
 }
 
 // ManageUser Only admin user can do this
@@ -1072,6 +1074,10 @@ func ManageUser(c *gin.Context) {
 		user.Status = common.UserStatusDisabled
 		if user.Role == common.RoleRootUser {
 			common.ApiErrorI18n(c, i18n.MsgUserCannotDisableRootUser)
+			return
+		}
+		if req.ExpireMinutes < 0 || req.ExpireMinutes > operation_setting.RiskMaxIpBanMinutes {
+			common.ApiErrorMsg(c, "封禁时长无效")
 			return
 		}
 	case "enable":
@@ -1124,6 +1130,7 @@ func ManageUser(c *gin.Context) {
 				common.ApiError(c, err)
 				return
 			}
+			_ = model.ConsumeCheckinGrantsForManualAdjust(user.Id, req.Value)
 			recordManageAuditFor(c, user.Id, "user.quota_subtract", map[string]interface{}{
 				"quota": logger.LogQuota(req.Value),
 			})
@@ -1138,6 +1145,9 @@ func ManageUser(c *gin.Context) {
 			if err := model.DB.Model(&model.User{}).Where("id = ?", user.Id).Update("quota", req.Value).Error; err != nil {
 				common.ApiError(c, err)
 				return
+			}
+			if req.Value < oldQuota {
+				_ = model.ConsumeCheckinGrantsForManualAdjust(user.Id, oldQuota-req.Value)
 			}
 			recordManageAuditFor(c, user.Id, "user.quota_override", map[string]interface{}{
 				"from": logger.LogQuota(oldQuota),
@@ -1157,11 +1167,16 @@ func ManageUser(c *gin.Context) {
 		return
 	}
 
+	var manualDisableExpiresAt int64
+	if req.Action == "disable" && req.ExpireMinutes > 0 {
+		manualDisableExpiresAt = time.Now().Add(time.Duration(req.ExpireMinutes) * time.Minute).Unix()
+	}
+
 	// 事务内先锁定目标用户并确认角色仍是权限判断时读到的值，再只写本次操作改动的列：
 	// 把读出的整行写回，会覆盖掉期间其他请求对分组、绑定、角色等字段的修改。
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if req.Action == "disable" || req.Action == "enable" {
-			return model.SetManualUserRiskState(tx, user.Id, checkedRole, user.Status, strings.TrimSpace(req.Reason))
+			return model.SetManualUserRiskState(tx, user.Id, checkedRole, user.Status, strings.TrimSpace(req.Reason), manualDisableExpiresAt)
 		}
 		if err := model.LockUserRole(tx, user.Id, checkedRole); err != nil {
 			return err
@@ -1210,13 +1225,24 @@ func ManageUser(c *gin.Context) {
 		if req.Action == "enable" {
 			eventType = model.RiskEventUnban
 		}
-		if err := model.InsertRiskEvent(&model.RiskEvent{
+		event := &model.RiskEvent{
 			EventType:  eventType,
 			UserId:     user.Id,
 			Username:   user.Username,
 			Reason:     strings.TrimSpace(req.Reason),
 			OperatorId: c.GetInt("id"),
-		}); err != nil {
+		}
+		if req.Action == "disable" && manualDisableExpiresAt > 0 {
+			event.Evidence = &model.RiskRuleEvidence{
+				RuleId:     model.RiskBanSourceManual,
+				Name:       "手动临时禁用",
+				Metric:     model.RiskBanSourceManual,
+				Action:     operation_setting.RiskRuleActionDisableUser,
+				BanMinutes: req.ExpireMinutes,
+				ExpiresAt:  manualDisableExpiresAt,
+			}
+		}
+		if err := model.InsertRiskEvent(event); err != nil {
 			common.SysLog(fmt.Sprintf("failed to record risk event for user %d: %s", user.Id, err.Error()))
 		}
 	}
@@ -1227,6 +1253,10 @@ func ManageUser(c *gin.Context) {
 	}
 	if reason := strings.TrimSpace(req.Reason); reason != "" {
 		auditParams["reason"] = reason
+	}
+	if req.Action == "disable" && manualDisableExpiresAt > 0 {
+		auditParams["expire_minutes"] = req.ExpireMinutes
+		auditParams["expires_at"] = manualDisableExpiresAt
 	}
 	recordManageAuditFor(c, user.Id, "user.manage", auditParams)
 	clearUser := model.User{

@@ -13,6 +13,8 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -304,6 +306,11 @@ func handleOAuthBind(c *gin.Context, provider oauth.Provider, verifier string) {
 		}
 	}
 
+	if err := validateOAuthAccountAgeForNewAssociation(c, provider, oauthUser, time.Now(), true); err != nil {
+		respondOAuthUserError(c, err)
+		return
+	}
+
 	_, err = middleware.CurrentCookieUser(c)
 	if err != nil {
 		common.ApiError(c, err)
@@ -381,6 +388,10 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 	// User doesn't exist, create new user if registration is enabled
 	if !common.RegisterEnabled {
 		return nil, &OAuthRegistrationDisabledError{}
+	}
+
+	if err := validateOAuthAccountAgeForNewAssociation(c, provider, oauthUser, time.Now(), false); err != nil {
+		return nil, err
 	}
 
 	// 邀请码验证（OAuth 注册也需要邀请码）
@@ -550,6 +561,36 @@ func (e *OAuthEmailAlreadyTakenError) Error() string {
 	return "email is already in use"
 }
 
+type OAuthAccountAgeTooLowError struct{}
+
+func (e *OAuthAccountAgeTooLowError) Error() string {
+	return "oauth account age too low"
+}
+
+func validateOAuthAccountAgeForNewAssociation(c *gin.Context, provider oauth.Provider, oauthUser *oauth.OAuthUser, now time.Time, isBind bool) error {
+	if _, ok := provider.(*oauth.GitHubProvider); !ok {
+		return nil
+	}
+	minAgeSeconds := operation_setting.GetRiskControlSetting().ResolvedGitHubMinAccountAgeSeconds()
+	if minAgeSeconds <= 0 {
+		return nil
+	}
+	ip := ""
+	if c != nil {
+		ip = c.ClientIP()
+	}
+	if oauthUser == nil || oauthUser.AccountCreatedAt == nil {
+		service.RecordGitHubAgeGateAlert(ip, "", "", 0, minAgeSeconds, isBind)
+		return &OAuthAccountAgeTooLowError{}
+	}
+	ageSeconds := now.Unix() - oauthUser.AccountCreatedAt.Unix()
+	if ageSeconds <= minAgeSeconds {
+		service.RecordGitHubAgeGateAlert(ip, oauthUser.Username, oauthUser.ProviderUserID, max(0, ageSeconds), minAgeSeconds, isBind)
+		return &OAuthAccountAgeTooLowError{}
+	}
+	return nil
+}
+
 // OAuthInvitationCodeError 表示注册被邀请码问题（缺失/无效/已使用）阻断。
 // 响应会附带 reason=invitation_code_required，前端据此引导补填邀请码而不是终止流程。
 type OAuthInvitationCodeError struct {
@@ -604,6 +645,8 @@ func respondOAuthUserError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgUserRegisterDisabled)
 	case *OAuthEmailAlreadyTakenError:
 		common.ApiErrorI18n(c, i18n.MsgUserEmailAlreadyTaken)
+	case *OAuthAccountAgeTooLowError:
+		common.ApiErrorI18n(c, i18n.MsgOAuthGitHubAccountAgeLow)
 	case *OAuthInvitationCodeError:
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,

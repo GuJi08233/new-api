@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
@@ -20,7 +21,9 @@ func GetCheckinStatus(c *gin.Context) {
 		return
 	}
 	userId := c.GetInt("id")
-	// 获取月份参数，默认为当前月份
+	if setting.ClientCheckEnabled {
+		service.EnsureCheckinRiskDevice(c)
+	}
 	month := c.DefaultQuery("month", time.Now().Format("2006-01"))
 
 	stats, err := model.GetUserCheckinStats(userId, month)
@@ -35,10 +38,11 @@ func GetCheckinStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
-			"enabled":   setting.Enabled,
-			"min_quota": setting.MinQuota,
-			"max_quota": setting.MaxQuota,
-			"stats":     stats,
+			"enabled":        setting.Enabled,
+			"min_quota":      setting.MinQuota,
+			"max_quota":      setting.MaxQuota,
+			"expire_enabled": setting.IsExpireEnabled(),
+			"stats":          stats,
 		},
 	})
 }
@@ -52,8 +56,18 @@ func DoCheckin(c *gin.Context) {
 	}
 
 	userId := c.GetInt("id")
+	// 先做已签到快速检查，避免重复点击污染集群统计或触发无效计算。
+	if checked, err := model.HasCheckedInToday(userId); err != nil {
+		common.ApiError(c, err)
+		return
+	} else if checked {
+		common.ApiErrorMsg(c, "今日已签到")
+		return
+	}
 
-	checkin, err := model.UserCheckin(userId)
+	// 非浏览器/定时脚本/聚集异常仅压低到奖励下沿，不拒绝请求、不在用户侧暴露评分结果。
+	risk := service.AssessCheckinRisk(c, userId)
+	checkin, err := model.UserCheckinWithRisk(userId, risk.Score, risk.Evidence)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
@@ -61,14 +75,21 @@ func DoCheckin(c *gin.Context) {
 		})
 		return
 	}
+
 	model.RecordAuditLog(model.ClientLogSource(c), userId, "", model.LogTypeSystem,
 		fmt.Sprintf("用户签到，获得额度 %s", logger.LogQuota(checkin.QuotaAwarded)),
 		map[string]interface{}{"quota_awarded": checkin.QuotaAwarded})
+	if risk.Score < 100 {
+		common.SysLog(fmt.Sprintf("checkin client score low: user=%d score=%d awarded=%d ua=%q",
+			userId, risk.Score, checkin.QuotaAwarded, c.Request.UserAgent()))
+		service.RecordCheckinRiskAlert(userId, c.GetString("username"), c.ClientIP(), risk.Score, risk.Reasons, checkin.QuotaAwarded)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "签到成功",
 		"data": gin.H{
 			"quota_awarded": checkin.QuotaAwarded,
-			"checkin_date":  checkin.CheckinDate},
+			"checkin_date":  checkin.CheckinDate,
+		},
 	})
 }

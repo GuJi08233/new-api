@@ -51,6 +51,12 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
   const isUser = target.type === 'user';
   const isEditIpBan = !isUser && target.action === 'edit_ip_ban';
   const isRelease = target.action === 'enable' || target.action === 'unban_ip';
+  const banMinutes = duration === 'custom' ? minutes : duration;
+  const customInvalid =
+    duration === 'custom' &&
+    (!Number.isInteger(minutes) ||
+      minutes < 1 ||
+      minutes > RISK_MAX_BAN_MINUTES);
   // 同一目标已有临时封禁时,这次操作只能延长它。
   const exactBan = state?.ip_bans?.find((ban) => ban.target === state.value);
   const extending =
@@ -58,9 +64,11 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
   const title = isUser
     ? isRelease
       ? t('启用用户')
-      : state?.user?.status === 2
-        ? t('转为永久禁用')
-        : t('永久禁用用户')
+      : banMinutes > 0
+        ? t('临时禁用用户')
+        : state?.user?.status === 2
+          ? t('转为永久禁用')
+          : t('永久禁用用户')
     : isRelease
       ? t('解除封禁')
       : isEditIpBan
@@ -115,12 +123,6 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
     };
   }, [target.type, value]);
 
-  const banMinutes = duration === 'custom' ? minutes : duration;
-  const customInvalid =
-    duration === 'custom' &&
-    (!Number.isInteger(minutes) ||
-      minutes < 1 ||
-      minutes > RISK_MAX_BAN_MINUTES);
   const permitted = isUser
     ? isRelease
       ? state?.user?.can_enable
@@ -132,7 +134,7 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
   const confirm = async () => {
     if (!state || !permitted || saving || validatedValue !== value.trim())
       return;
-    if (!isUser && !isRelease && customInvalid) {
+    if (!isRelease && customInvalid) {
       showError(t('临时封禁时长必须为 1 到 43200 分钟'));
       return;
     }
@@ -140,11 +142,17 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
     try {
       let res;
       if (isUser) {
-        res = await API.post(
-          '/api/user/manage',
-          { id: Number(value), action: target.action, reason: reason.trim() },
-          { skipErrorHandler: true },
-        );
+        const payload = {
+          id: Number(value),
+          action: target.action,
+          reason: reason.trim(),
+        };
+        if (target.action === 'disable') {
+          payload.expire_minutes = banMinutes;
+        }
+        res = await API.post('/api/user/manage', payload, {
+          skipErrorHandler: true,
+        });
       } else if (isRelease) {
         res = await API.delete(`/api/risk/ip_bans/${target.banId}`, {
           skipErrorHandler: true,
@@ -241,20 +249,33 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
         {isUser && !isRelease && (
           <Banner
             type='warning'
-            description={t(
-              '该账号将永久禁用，直到管理员手动启用；其令牌将无法继续调用。',
-            )}
+            description={
+              banMinutes > 0 && !customInvalid
+                ? t(
+                    '该账号将被临时禁用至 {{time}}，到期后由系统自动恢复；期间其令牌将无法继续调用。',
+                    {
+                      time: timestamp2string(
+                        Math.floor(Date.now() / 1000) + banMinutes * 60,
+                      ),
+                    },
+                  )
+                : t(
+                    '该账号将永久禁用，直到管理员手动启用；其令牌将无法继续调用。',
+                  )
+            }
           />
         )}
-        {!isUser && !isRelease && (
+        {!isRelease && (
           <>
-            <Typography.Text>{t('封禁期限')}</Typography.Text>
+            <Typography.Text>
+              {isUser ? t('禁用期限') : t('封禁期限')}
+            </Typography.Text>
             <RadioGroup
               type='button'
               value={duration}
               onChange={(event) => setDuration(event.target.value)}
               disabled={saving}
-              aria-label={t('封禁期限')}
+              aria-label={isUser ? t('禁用期限') : t('封禁期限')}
             >
               {riskBanDurations.map((preset) => (
                 <Radio key={preset.minutes} value={preset.minutes}>
@@ -281,26 +302,32 @@ const RiskDispositionModal = ({ target, onCancel, onSuccess }) => {
                     ? `${t('到期时间')}: ${timestamp2string(
                         Math.floor(Date.now() / 1000) + banMinutes * 60,
                       )}`
-                    : t('永久封禁，需手动解除')}
+                    : isUser
+                      ? t('永久禁用，需手动启用')
+                      : t('永久封禁，需手动解除')}
               </Typography.Text>
             </Space>
-            <Space>
-              <Switch
-                checked={autoBanUser}
-                onChange={setAutoBanUser}
-                disabled={saving}
-              />
-              <Typography.Text>
-                {t(
-                  '连带自动禁用命中该封禁的普通账号（豁免白名单、公开密钥账号与管理员）',
-                )}
-              </Typography.Text>
-            </Space>
-            <Typography.Text type='tertiary'>
-              {t(
-                '该 IP 或网段的请求将被拦截；已认证的全局白名单账号仍按豁免规则处理。',
-              )}
-            </Typography.Text>
+            {!isUser && (
+              <>
+                <Space>
+                  <Switch
+                    checked={autoBanUser}
+                    onChange={setAutoBanUser}
+                    disabled={saving}
+                  />
+                  <Typography.Text>
+                    {t(
+                      '连带自动禁用命中该封禁的普通账号（豁免白名单、公开密钥账号与管理员）',
+                    )}
+                  </Typography.Text>
+                </Space>
+                <Typography.Text type='tertiary'>
+                  {t(
+                    '该 IP 或网段的请求将被拦截；已认证的全局白名单账号仍按豁免规则处理。',
+                  )}
+                </Typography.Text>
+              </>
+            )}
           </>
         )}
         {state?.blacklist_blocked && (

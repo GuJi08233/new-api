@@ -386,6 +386,53 @@ func GetIpBanById(id int) (*IpBan, error) {
 	return &ban, err
 }
 
+// GetIpBansByIds 按主键批量读取 IP 封禁记录。
+func GetIpBansByIds(ids []int) ([]*IpBan, error) {
+	if len(ids) == 0 {
+		return []*IpBan{}, nil
+	}
+	var bans []*IpBan
+	err := DB.Where("id IN ?", ids).Find(&bans).Error
+	return bans, err
+}
+
+// BatchUpdateIpBans 批量更新多条 IP 封禁的原因、期限与连带封号开关，并重载内存缓存。
+func BatchUpdateIpBans(ids []int, reason *string, expiresAt *int64, autoBanUser *bool) (int64, error) {
+	if len(ids) == 0 {
+		return 0, errors.New("封禁 ID 列表不能为空")
+	}
+	updates := map[string]interface{}{
+		"updated_at": common.GetTimestamp(),
+	}
+	if reason != nil {
+		updates["reason"] = truncateRiskField(strings.TrimSpace(*reason), 512)
+	}
+	if expiresAt != nil {
+		updates["expires_at"] = *expiresAt
+	}
+	if autoBanUser != nil {
+		updates["auto_ban_user"] = *autoBanUser
+	}
+	if len(updates) == 1 {
+		return 0, errors.New("至少指定一个要修改的字段")
+	}
+	var affected int64
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&IpBan{}).Where("id IN ?", ids).Updates(updates)
+		affected = res.RowsAffected
+		return res.Error
+	})
+	if err != nil {
+		return 0, err
+	}
+	if affected > 0 {
+		if err := ReloadIpBanCache(); err != nil {
+			common.SysLog("failed to reload ip ban cache: " + err.Error())
+		}
+	}
+	return affected, nil
+}
+
 // DeleteIpBanById 删除一条封禁(解封)并重载缓存。
 func DeleteIpBanById(id int) error {
 	if id <= 0 {

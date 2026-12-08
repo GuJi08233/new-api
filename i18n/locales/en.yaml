@@ -354,6 +354,7 @@ oauth.connect_failed: "Unable to connect to {{.Provider}} server, please try aga
 oauth.token_failed: "Failed to get token from {{.Provider}}, please check settings"
 oauth.user_info_empty: "{{.Provider}} returned empty user info, please check settings"
 oauth.trust_level_low: "Linux DO trust level does not meet the minimum required by administrator"
+oauth.github_account_age_low: "GitHub account age does not meet the minimum registration duration required by the administrator"
 oauth.pending_registration_not_found: "No pending registration found or it has expired, please sign in again"
 
 # Model layer error messages
@@ -385,6 +386,15 @@ distributor.invalid_request_parse_model: "Invalid request, unable to parse model
 # Risk control messages
 risk_control.blocked: "Request blocked by risk control, please contact the administrator"
 risk_control.probe_guard_blocked: "Request blocked: bulk model probing detected from your IP"
+risk_control.ip_ban_page.title: "Access Restricted - {{.SystemName}}"
+risk_control.ip_ban_page.heading: "Access Restricted"
+risk_control.ip_ban_page.description: "Your current IP address has been restricted from accessing this service."
+risk_control.ip_ban_page.current_ip: "Current IP"
+risk_control.ip_ban_page.reason: "Reason"
+risk_control.ip_ban_page.restriction_period: "Restriction"
+risk_control.ip_ban_page.unblocks_at: "Unblocks At"
+risk_control.ip_ban_page.permanent: "Permanent"
+risk_control.ip_ban_page.contact_admin: "If you believe this is a mistake, please contact the site administrator."
 
 # Custom OAuth provider messages
 custom_oauth.not_found: "Custom OAuth provider not found"

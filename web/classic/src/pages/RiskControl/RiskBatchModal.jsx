@@ -84,9 +84,12 @@ export default function RiskBatchModal({ batch, onClose, onApplied }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
-  const [duration, setDuration] = useState(60);
+  const supportsDuration =
+    batch.action === 'ban_ip' || batch.action === 'disable_user';
+  const [duration, setDuration] = useState(batch.action === 'ban_ip' ? 60 : 0);
   const [minutes, setMinutes] = useState(120);
   const [reload, setReload] = useState(0);
+  const selectedMinutes = duration === 'custom' ? minutes : duration;
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -120,7 +123,7 @@ export default function RiskBatchModal({ batch, onClose, onApplied }) {
       minutes > RISK_MAX_BAN_MINUTES);
   const submit = async () => {
     if (submitting || !allowed.length || !reason.trim()) return;
-    if (batch.action === 'ban_ip' && customInvalid) {
+    if (supportsDuration && customInvalid) {
       setError(t('封禁时长无效'));
       return;
     }
@@ -133,12 +136,7 @@ export default function RiskBatchModal({ batch, onClose, onApplied }) {
           ...batch,
           targets: allowed.map((item) => item.target),
           reason: reason.trim(),
-          expire_minutes:
-            batch.action !== 'ban_ip'
-              ? 0
-              : duration === 'custom'
-                ? minutes
-                : duration,
+          expire_minutes: !supportsDuration ? 0 : selectedMinutes,
         },
         { skipErrorHandler: true },
       );
@@ -186,9 +184,14 @@ export default function RiskBatchModal({ batch, onClose, onApplied }) {
         className='mb-3'
         description={
           batch.action === 'disable_user'
-            ? t(
-                '仅处理明确勾选的账号，禁用为永久；临时禁用账号将转为永久禁用。',
-              )
+            ? selectedMinutes > 0 && !customInvalid
+              ? t(
+                  '仅处理明确勾选的账号，将临时禁用 {{minutes}} 分钟，到期后系统自动恢复。',
+                  { minutes: selectedMinutes },
+                )
+              : t(
+                  '仅处理明确勾选的账号，禁用为永久；临时禁用账号将转为永久禁用。',
+                )
             : batch.action === 'ban_ip'
               ? t(
                   '封禁会影响所选地址或网段的请求。当前管理员来源 IP 会被服务端排除。',
@@ -225,7 +228,7 @@ export default function RiskBatchModal({ batch, onClose, onApplied }) {
               </Typography.Text>
             )}
           </Space>
-          {batch.action === 'ban_ip' && (
+          {supportsDuration && (
             <Space wrap>
               <RadioGroup
                 type='button'

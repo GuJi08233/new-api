@@ -355,6 +355,7 @@ oauth.connect_failed: "无法连接至 {{.Provider}} 服务器，请稍后重试
 oauth.token_failed: "{{.Provider}} 获取 Token 失败，请检查设置"
 oauth.user_info_empty: "{{.Provider}} 获取用户信息为空，请检查设置"
 oauth.trust_level_low: "Linux DO 信任等级未达到管理员设置的最低信任等级"
+oauth.github_account_age_low: "GitHub 账号注册时长未达到管理员设置的最低要求"
 oauth.pending_registration_not_found: "没有待完成的注册或已过期，请重新登录"
 
 # Model layer error messages
@@ -386,6 +387,15 @@ distributor.invalid_request_parse_model: "无效的请求，无法解析模型"
 # Risk control messages
 risk_control.blocked: "请求被风控拦截，请联系管理员"
 risk_control.probe_guard_blocked: "请求被拦截：检测到您的 IP 存在批量测活行为"
+risk_control.ip_ban_page.title: "访问受限 - {{.SystemName}}"
+risk_control.ip_ban_page.heading: "当前 IP 访问受限"
+risk_control.ip_ban_page.description: "您当前的 IP 地址因触发站点安全风控已被限制访问。"
+risk_control.ip_ban_page.current_ip: "当前 IP"
+risk_control.ip_ban_page.reason: "封禁原因"
+risk_control.ip_ban_page.restriction_period: "限制时长"
+risk_control.ip_ban_page.unblocks_at: "解封时间"
+risk_control.ip_ban_page.permanent: "永久封禁"
+risk_control.ip_ban_page.contact_admin: "如有疑问或误封申诉，请联系站点管理员。"
 
 # Custom OAuth provider messages
 custom_oauth.not_found: "自定义 OAuth 提供商不存在"

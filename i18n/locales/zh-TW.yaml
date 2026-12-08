@@ -355,6 +355,7 @@ oauth.connect_failed: "無法連接至 {{.Provider}} 伺服器，請稍後重試
 oauth.token_failed: "{{.Provider}} 獲取 Token 失敗，請檢查設定"
 oauth.user_info_empty: "{{.Provider}} 獲取使用者資訊為空，請檢查設定"
 oauth.trust_level_low: "Linux DO 信任等級未達到管理員設定的最低信任等級"
+oauth.github_account_age_low: "GitHub 帳號註冊時長未達到管理員設定的最低要求"
 oauth.pending_registration_not_found: "沒有待完成的註冊或已過期，請重新登入"
 
 # Model layer error messages
@@ -386,6 +387,15 @@ distributor.invalid_request_parse_model: "無效的請求，無法解析模型"
 # Risk control messages
 risk_control.blocked: "請求被風控攔截，請聯繫管理員"
 risk_control.probe_guard_blocked: "請求被攔截：偵測到您的 IP 存在批次測活行為"
+risk_control.ip_ban_page.title: "存取受限 - {{.SystemName}}"
+risk_control.ip_ban_page.heading: "目前 IP 存取受限"
+risk_control.ip_ban_page.description: "您目前的 IP 位址因觸發站點安全風控已被限制存取。"
+risk_control.ip_ban_page.current_ip: "目前 IP"
+risk_control.ip_ban_page.reason: "封禁原因"
+risk_control.ip_ban_page.restriction_period: "限制時長"
+risk_control.ip_ban_page.unblocks_at: "解封時間"
+risk_control.ip_ban_page.permanent: "永久封禁"
+risk_control.ip_ban_page.contact_admin: "如有疑問或誤封申訴，請聯繫站點管理員。"
 
 # Custom OAuth provider messages
 custom_oauth.not_found: "自訂 OAuth 供應者不存在"

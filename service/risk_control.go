@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
+	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
 
@@ -171,7 +172,7 @@ func checkRequestRisk(c *gin.Context, setting *operation_setting.RiskControlSett
 	ip := c.ClientIP()
 	ua := c.Request.UserAgent()
 
-	if !whitelisted && blockedByIpBan(c, setting, ip, userId, ua) {
+	if !whitelisted && blockedByIpBan(c, setting, ip, userId, ua) != nil {
 		return ErrRiskBlocked
 	}
 
@@ -213,23 +214,120 @@ func checkRequestRisk(c *gin.Context, setting *operation_setting.RiskControlSett
 
 // blockedByIpBan 判断来源地址是否命中生效中的动态封禁,命中时记录拦截事件并打标。
 // 动态封禁独立于风控总开关:它是显式处置记录(手动添加或自动升级产生),
-// 关闭检测开关不应让已生效的封禁失效。若封禁开启了连带封号且请求已认证普通账号,
-// 同时自动禁用该账号并记录 ban_id -> user_id 关联(白名单、公开密钥账号与管理员豁免)。
-func blockedByIpBan(c *gin.Context, setting *operation_setting.RiskControlSetting, ip string, userId int, ua string) bool {
+// 关闭检测开关不应让已生效的封禁失效。若封禁开启了连带封号且请求可识别已认证普通账号
+// （支持 Gin 上下文、Session 以及多协议 API Key 凭据），同时自动禁用该账号并记录关联。
+func blockedByIpBan(c *gin.Context, setting *operation_setting.RiskControlSetting, ip string, userId int, ua string) *model.IpBan {
 	if ip == "" {
-		return false
+		return nil
 	}
 	ban, matched := model.MatchActiveIpBan(ip)
 	if !matched {
-		return false
+		return nil
 	}
-	if ban.AutoBanUser && userId > 0 {
-		cascadeDisableUserByIpBan(setting, ban, userId, ip, ua)
+	resolvedUserId := userId
+	if resolvedUserId <= 0 {
+		resolvedUserId = resolveIpBanRequestUserId(c)
+	}
+	if resolvedUserId > 0 && isRiskWhitelisted(setting, resolvedUserId) {
+		return nil
+	}
+	if ban.AutoBanUser && resolvedUserId > 0 {
+		cascadeDisableUserByIpBan(setting, ban, resolvedUserId, ip, ua)
 	}
 	common.SysLog(fmt.Sprintf("risk control: blocked request, ip=%q hit active ban target=%q", ip, ban.Target))
-	recordBlockEvent(model.RiskEventBlockIp, userId, ip, ua, "ban:"+ban.Target)
+	recordBlockEvent(model.RiskEventBlockIp, resolvedUserId, ip, ua, "ban:"+ban.Target)
 	markRiskBlocked(c)
-	return true
+	return ban
+}
+
+func resolveIpBanRequestUserId(c *gin.Context) int {
+	if c == nil || c.Request == nil {
+		return 0
+	}
+	if id := c.GetInt("id"); id > 0 {
+		return id
+	}
+	if _, ok := c.Get(sessions.DefaultKey); ok {
+		switch v := sessions.Default(c).Get("id").(type) {
+		case int:
+			if v > 0 {
+				return v
+			}
+		case int64:
+			if v > 0 {
+				return int(v)
+			}
+		case float64:
+			if v > 0 {
+				return int(v)
+			}
+		case string:
+			if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+				return parsed
+			}
+		}
+	}
+	key := extractIpBanTokenKey(c)
+	if key == "" {
+		return 0
+	}
+	token, err := model.GetTokenByKey(key, false)
+	if err != nil || token == nil || token.Status != common.TokenStatusEnabled {
+		return 0
+	}
+	if token.ExpiredTime != -1 && token.ExpiredTime < common.GetTimestamp() {
+		return 0
+	}
+	if !token.UnlimitedQuota && token.RemainQuota <= 0 {
+		return 0
+	}
+	return token.UserId
+}
+
+func extractIpBanTokenKey(c *gin.Context) string {
+	if protocol := c.Request.Header.Get("Sec-WebSocket-Protocol"); protocol != "" {
+		for _, part := range strings.Split(protocol, ",") {
+			part = strings.TrimSpace(part)
+			if strings.HasPrefix(part, "openai-insecure-api-key.") {
+				if key := normalizeIpBanTokenKey(strings.TrimPrefix(part, "openai-insecure-api-key.")); key != "" {
+					return key
+				}
+			}
+		}
+	}
+	path := c.Request.URL.Path
+	if strings.Contains(path, "/v1/messages") || strings.Contains(path, "/v1/models") {
+		if key := normalizeIpBanTokenKey(c.Request.Header.Get("x-api-key")); key != "" {
+			return key
+		}
+	}
+	if strings.HasPrefix(path, "/v1beta/models") ||
+		strings.HasPrefix(path, "/v1beta/openai/models") ||
+		strings.HasPrefix(path, "/v1/models/") {
+		if key := normalizeIpBanTokenKey(c.Query("key")); key != "" {
+			return key
+		}
+		if key := normalizeIpBanTokenKey(c.Request.Header.Get("x-goog-api-key")); key != "" {
+			return key
+		}
+	}
+	key := strings.TrimSpace(c.Request.Header.Get("Authorization"))
+	if key == "" || key == "midjourney-proxy" {
+		key = c.Request.Header.Get("mj-api-secret")
+	}
+	return normalizeIpBanTokenKey(key)
+}
+
+func normalizeIpBanTokenKey(key string) string {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return ""
+	}
+	if len(key) > len("Bearer ") && strings.EqualFold(key[:len("Bearer ")], "Bearer ") {
+		key = strings.TrimSpace(key[len("Bearer "):])
+	}
+	key = strings.TrimPrefix(key, "sk-")
+	return strings.TrimSpace(key)
 }
 
 func cascadeDisableUserByIpBan(setting *operation_setting.RiskControlSetting, ban *model.IpBan, userId int, ip string, ua string) {
@@ -284,16 +382,22 @@ func cascadeDisableUserByIpBan(setting *operation_setting.RiskControlSetting, ba
 	common.SysLog(fmt.Sprintf("risk control: cascade disabled user %d for ip ban #%d target=%s", userId, ban.Id, ban.Target))
 }
 
+// MatchAndHandleIpBan 只做动态 IP 封禁校验并返回命中的封禁记录，供中转/控制台/页面入口复用。
+// 全局白名单账号豁免；纯内存匹配，未命中时零开销。
+func MatchAndHandleIpBan(c *gin.Context) *model.IpBan {
+	setting := operation_setting.GetRiskControlSetting()
+	userId := c.GetInt("id")
+	if userId > 0 && isRiskWhitelisted(setting, userId) {
+		return nil
+	}
+	return blockedByIpBan(c, setting, c.ClientIP(), userId, c.Request.UserAgent())
+}
+
 // CheckIpBan 只做动态 IP 封禁校验,供中转链路以外的入口(模型列表、注册、验证码)复用。
 // 全局白名单账号豁免;未认证的请求没有账号身份,一律按封禁处理。
 // 纯内存匹配,未命中时零开销。
 func CheckIpBan(c *gin.Context) bool {
-	setting := operation_setting.GetRiskControlSetting()
-	userId := c.GetInt("id")
-	if userId > 0 && isRiskWhitelisted(setting, userId) {
-		return false
-	}
-	return blockedByIpBan(c, setting, c.ClientIP(), userId, c.Request.UserAgent())
+	return MatchAndHandleIpBan(c) != nil
 }
 
 // markRiskBlocked 标记本次请求是被风控主动拒绝的,供 Error Guard 排除自身产生的错误响应。
@@ -337,31 +441,45 @@ func DisableUserForRisk(userId int, reason string, source string, fixedMinutes i
 //     每轮扫描里反复命中,不加这道判断,一次滥用就能在每次到期后把账号再推一级。
 func escalateUserBan(setting *operation_setting.RiskControlSetting, userId int, reason string,
 	source string, fixedMinutes int, sourceIp string, sourceUa string, evidence ...*model.RiskRuleEvidence) error {
+	_, err := escalateUserBanWithDisplayReason(setting, userId, reason, source, fixedMinutes, sourceIp, sourceUa, nil, evidence...)
+	return err
+}
+
+func escalateUserBanWithDisplayReason(setting *operation_setting.RiskControlSetting, userId int, reason string,
+	source string, fixedMinutes int, sourceIp string, sourceUa string,
+	displayReasonBuilder func(offense int, minutes int, expiresAt int64) string,
+	evidence ...*model.RiskRuleEvidence) (string, error) {
 	if userId <= 0 {
-		return nil
+		return "", nil
 	}
 	if isAccountBanExempt(setting, userId) {
 		// 豁免不能是静默的:否则规则对着一个永远处置不了的账号空转,你无从发现
-		return recordExemptSkipAlert(userId, sourceIp, reason, evidence...)
+		return "", recordExemptSkipAlert(userId, sourceIp, reason, evidence...)
 	}
 	if source == model.RiskBanSourceAutoRule && !hasUserActivitySinceLastBan(userId) {
-		return nil
+		return "", nil
 	}
 
 	now := time.Now()
 	offenses, err := model.CountRecentUserBanEvents(userId, now.Add(-banOffenseLookback).Unix())
 	if err != nil {
-		return err
+		return "", err
 	}
 	escalation := resolveBanEscalation(setting, int(offenses)+1, fixedMinutes, now)
 	fullReason := fmt.Sprintf("%s:%s", escalation.describe("禁用"), reason)
+	disableReason := fullReason
+	if displayReasonBuilder != nil {
+		if rendered := strings.TrimSpace(displayReasonBuilder(escalation.offense, escalation.minutes, escalation.expiresAt)); rendered != "" {
+			disableReason = rendered
+		}
+	}
 
-	changed, err := model.DisableRegularUser(userId, fullReason, escalation.expiresAt)
+	changed, err := model.DisableRegularUser(userId, disableReason, escalation.expiresAt)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !changed {
-		return nil
+		return "", nil
 	}
 	if err := model.InvalidateUserCache(userId); err != nil {
 		common.SysLog(fmt.Sprintf("risk control: failed to invalidate user cache for %d: %s", userId, err.Error()))
@@ -370,8 +488,9 @@ func escalateUserBan(setting *operation_setting.RiskControlSetting, userId int, 
 		common.SysLog(fmt.Sprintf("risk control: failed to invalidate tokens cache for %d: %s", userId, err.Error()))
 	}
 	model.RecordLogWithAdminInfo(model.NewLogSource(sourceIp, sourceUa), userId, model.LogTypeManage, "[风控] "+fullReason, map[string]interface{}{
-		"source": "risk_control",
-		"reason": fullReason,
+		"source":         "risk_control",
+		"reason":         fullReason,
+		"disable_reason": disableReason,
 	})
 	username, _ := model.GetUsernameById(userId, false)
 	event := withRiskEvidence(model.RiskEvent{
@@ -390,7 +509,7 @@ func escalateUserBan(setting *operation_setting.RiskControlSetting, userId int, 
 	}
 	auditErr := insertRiskEventLogged(event)
 	common.SysLog(fmt.Sprintf("risk control: disabled user %d, source=%s, reason=%s", userId, source, fullReason))
-	return auditErr
+	return disableReason, auditErr
 }
 
 var riskControlDaemonOnce sync.Once

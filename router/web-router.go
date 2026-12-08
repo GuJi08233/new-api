@@ -24,7 +24,7 @@ type WebAssets struct {
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
 	webFS := common.EmbedFolder(assets.BuildFS, "web/classic/dist")
 
-	router.NoRoute(pluginDispatcher, gzip.Gzip(gzip.DefaultCompression), middleware.GlobalWebRateLimit(), middleware.Cache(), static.Serve("/", webFS), func(c *gin.Context) {
+	router.NoRoute(pluginDispatcher, gzip.Gzip(gzip.DefaultCompression), middleware.GlobalWebRateLimit(), middleware.Cache(), static.Serve("/", webFS), middleware.IpBanGuardWeb(), func(c *gin.Context) {
 		c.Set(middleware.RouteTagKey, "web")
 		if strings.HasPrefix(c.Request.RequestURI, "/v1") || strings.HasPrefix(c.Request.RequestURI, "/api") || strings.HasPrefix(c.Request.RequestURI, "/assets") {
 			controller.RelayNotFound(c)

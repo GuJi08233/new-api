@@ -372,6 +372,11 @@ const CheckinCalendar = ({ t, status, turnstileEnabled, turnstileSiteKey }) => {
             <ul className='list-disc list-inside space-y-0.5'>
               <li>{t('每日签到可获得随机额度奖励')}</li>
               <li>{t('签到奖励将直接添加到您的账户余额')}</li>
+              {checkinData.expire_enabled && (
+                <li>
+                  {t('签到赠送额度仅限当日使用，次日将自动回收未使用部分')}
+                </li>
+              )}
               <li>{t('每日仅可签到一次，请勿重复签到')}</li>
             </ul>
           </Typography.Text>

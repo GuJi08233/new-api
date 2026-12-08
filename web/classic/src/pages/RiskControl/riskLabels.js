@@ -33,6 +33,16 @@ export const riskSourceLabel = (source, t) => {
       return t('UA 黑名单');
     case 'ip_ban_cascade':
       return t('IP 封禁连带禁用');
+    case 'checkin_risk':
+      return t('签到风控抑制');
+    case 'github_age_gate':
+      return t('GitHub 注册时长准入');
+    case 'github_age_ban':
+      return t('GitHub 幼龄账号批量封禁');
+    case 'shared_session':
+      return t('共享会话定向封禁');
+    case 'shared_cache':
+      return t('共享缓存定向封禁');
     default:
       return source || '-';
   }
@@ -138,7 +148,12 @@ export const riskRuleLabel = (item, rules, t) => {
   if (
     ruleId === 'probe_guard' ||
     ruleId === 'probe_payload' ||
-    ruleId === 'error_guard'
+    ruleId === 'error_guard' ||
+    ruleId === 'checkin_risk' ||
+    ruleId === 'github_age_gate' ||
+    ruleId === 'github_age_ban' ||
+    ruleId === 'shared_session' ||
+    ruleId === 'shared_cache'
   )
     return riskSourceLabel(ruleId, t);
   const configured = (rules || []).find(

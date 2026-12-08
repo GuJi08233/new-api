@@ -1078,13 +1078,19 @@ func validateTieredBillingOption(key, value string) error {
 func validateQuotaGrantOption(key, value string) error {
 	switch key {
 	case "QuotaForNewUser", "QuotaForInvitee",
-		"checkin_setting.min_quota", "checkin_setting.max_quota":
+		"checkin_setting.min_quota", "checkin_setting.max_quota", "checkin_setting.special_quota":
 		quota, err := strconv.Atoi(value)
 		if err != nil {
 			return fmt.Errorf("%s 必须是整数", key)
 		}
 		if ValidateWalletQuota(quota) != nil {
 			return fmt.Errorf("%s 超出额度有效范围", key)
+		}
+		return nil
+	case "checkin_setting.special_weekday":
+		day, err := strconv.Atoi(value)
+		if err != nil || day < 1 || day > 7 {
+			return fmt.Errorf("%s 必须为 1 到 7", key)
 		}
 		return nil
 	default:

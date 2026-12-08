@@ -10,9 +10,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// SetManualUserRiskState 将状态、原因与临时到期时间原子更新，防止手动永久禁用
-// 被后台的到期恢复误解除。权限判断所用的角色必须在事务内再次确认。
-func SetManualUserRiskState(tx *gorm.DB, userId, expectedRole, status int, reason string) error {
+// SetManualUserRiskState 将状态、原因与临时到期时间原子更新，
+// 支持永久（expiresAt=0）与临时（expiresAt>0）手动禁用；启用时自动清空原因和到期时间。
+// 权限判断所用的角色必须在事务内再次确认。
+func SetManualUserRiskState(tx *gorm.DB, userId, expectedRole, status int, reason string, expiresAt ...int64) error {
 	if status != common.UserStatusEnabled && status != common.UserStatusDisabled {
 		return errors.New("账号状态无效")
 	}
@@ -22,11 +23,14 @@ func SetManualUserRiskState(tx *gorm.DB, userId, expectedRole, status int, reaso
 	if err := LockUserRole(tx, userId, expectedRole); err != nil {
 		return err
 	}
+	var disableExpiresAt int64
 	if status == common.UserStatusEnabled {
 		reason = ""
+	} else if len(expiresAt) > 0 && expiresAt[0] > 0 {
+		disableExpiresAt = expiresAt[0]
 	}
 	return tx.Model(&User{}).Where("id = ?", userId).Updates(map[string]interface{}{
-		"status": status, "disable_reason": reason, "disable_expires_at": 0,
+		"status": status, "disable_reason": reason, "disable_expires_at": disableExpiresAt,
 	}).Error
 }
 
