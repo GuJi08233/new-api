@@ -188,6 +188,26 @@ For commercial licensing, please contact support@quantumnous.com
   animation: slots-pulse 0.8s ease-in-out 3;
 }
 
+.slots-reel.is-anticipating {
+  box-shadow:
+    inset 0 0 0 2px #fbbf24,
+    0 0 18px rgba(245, 158, 11, 0.45);
+  animation: slots-anticipation 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes slots-anticipation {
+  from {
+    box-shadow:
+      inset 0 0 0 2px rgba(251, 191, 36, 0.7),
+      0 0 10px rgba(245, 158, 11, 0.25);
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 2px #fde047,
+      0 0 24px rgba(245, 158, 11, 0.7);
+  }
+}
+
 .slots-strip {
   will-change: transform;
 }

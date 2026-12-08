@@ -238,14 +238,10 @@ button.landlord-card:focus-visible {
 }
 
 .landlord-card.is-back {
-  background: repeating-linear-gradient(
-    45deg,
-    #567aa8,
-    #567aa8 4px,
-    #6e91bd 4px,
-    #6e91bd 8px
-  );
-  border: 3px solid #fffdf6;
+  background:
+    url('/games/art/hub/card-back.webp') center / cover no-repeat,
+    #132245;
+  border: 2px solid rgba(251, 191, 36, 0.65);
 }
 
 .landlord-bids {

@@ -81,21 +81,23 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .memory-card-back {
-  border-color: rgba(var(--semi-indigo-5), 0.3);
-  background: rgba(var(--semi-indigo-5), 0.14);
-  transition: background-color 0.15s ease;
+  border-color: rgba(217, 179, 98, 0.55);
+  background:
+    url('/games/art/hub/card-back.webp') center / cover no-repeat,
+    #132245;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
 }
 
 .memory-card-back::after {
-  content: '';
-  width: 30%;
-  height: 30%;
-  border-radius: 50%;
-  border: 2px solid rgba(var(--semi-indigo-5), 0.45);
+  content: none;
 }
 
 .memory-board.is-playing .memory-card:not(.is-up):hover .memory-card-back {
-  background: rgba(var(--semi-indigo-5), 0.22);
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
 }
 
 .memory-card-front {

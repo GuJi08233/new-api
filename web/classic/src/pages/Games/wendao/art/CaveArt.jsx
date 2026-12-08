@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { WENDAO_ART } from '../../common/gameArt';
 import { ink, stroke } from './ink';
 
 // 洞府图：山崖上开出的一座洞府，里面从左到右是静室(蒲团与香炉)、灵泉(山石与泉池)、丹室(丹炉)与器室(剑架)。还没开辟的屋子只画
@@ -140,55 +141,72 @@ const Forge = ({ lit }) => (
 const CaveArt = ({ levels = {} }) => {
   const total = Object.values(levels).reduce((sum, n) => sum + (n || 0), 0);
   const wisps = Math.min(Math.ceil(total / 5), 6);
+  const rooms = [
+    { key: 'quiet', x: 18, w: 94, lit: levels.quiet > 0 },
+    { key: 'spring', x: 118, w: 106, lit: levels.spring > 0 },
+    { key: 'furnace', x: 230, w: 86, lit: levels.furnace > 0 },
+    { key: 'forge', x: 320, w: 66, lit: levels.forge > 0 },
+  ];
   return (
     <svg
-      className='wd-cave-art'
+      className='wd-cave-art has-art'
       viewBox='0 0 400 170'
       role='img'
       aria-hidden='true'
-      preserveAspectRatio='xMidYMid meet'
+      preserveAspectRatio='xMidYMid slice'
     >
       <rect width='400' height='170' style={ink('paper-2')} />
       <path
         d='M0 170 L0 60 Q40 30 80 34 Q120 6 170 14 Q220 0 260 18 Q310 8 350 30 Q380 40 400 58 L400 170 Z'
         style={ink('mtn-2', 0.75)}
       />
-      <path
-        d='M20 60 Q60 50 90 58 M300 36 Q330 32 360 46'
-        style={stroke('ink-3', 1.2, 0.6)}
-      />
-      <path
-        d='M56 170 L56 92 Q60 40 200 38 Q340 40 344 92 L344 170 Z'
-        style={ink('paper-3')}
-      />
-      <path
-        d='M56 170 L56 92 Q60 40 200 38 Q340 40 344 92 L344 170'
-        style={stroke('ink-2', 3)}
-      />
-      <path d='M56 150 L344 150' style={stroke('ink-3', 1.2, 0.6)} />
       <Quiet lit={levels.quiet > 0} />
       <Spring lit={levels.spring > 0} />
       <Furnace lit={levels.furnace > 0} />
       <Forge lit={levels.forge > 0} />
+      <image
+        className='wd-art-img wd-cave-art-img'
+        href={WENDAO_ART.cave}
+        x='0'
+        y='0'
+        width='400'
+        height='170'
+        preserveAspectRatio='xMidYMid slice'
+      />
+      {rooms.map((room) =>
+        room.lit ? (
+          <ellipse
+            key={room.key}
+            className='wd-cave-glint'
+            cx={room.x + room.w / 2}
+            cy='148'
+            rx={room.w * 0.34}
+            ry='8'
+            style={ink('gold', 0.24)}
+          />
+        ) : (
+          <rect
+            key={room.key}
+            x={room.x}
+            y='54'
+            width={room.w}
+            height='116'
+            rx='12'
+            style={ink('paper', 0.42)}
+          />
+        ),
+      )}
       {Array.from({ length: wisps }, (_, i) => (
         <path
           key={i}
           className='wd-cave-wisp'
           style={{
-            ...stroke('mist', 3, 0.7),
+            ...stroke('mist', 3, 0.75),
             animationDelay: `${i * 0.9}s`,
           }}
           d={`M${90 + i * 44} 52 Q${100 + i * 44} 40 ${92 + i * 44} 28 Q${86 + i * 44} 18 ${98 + i * 44} 8`}
         />
       ))}
-      <path
-        d='M10 170 L10 120 M10 128 Q2 120 0 124 M10 136 Q22 126 30 132'
-        style={stroke('ink', 2.4)}
-      />
-      <path
-        d='M390 170 L390 110 M390 120 Q378 112 372 118 M390 130 Q400 124 400 126'
-        style={stroke('ink', 2.4)}
-      />
     </svg>
   );
 };

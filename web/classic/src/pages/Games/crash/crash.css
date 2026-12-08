@@ -75,6 +75,60 @@ For commercial licensing, please contact support@quantumnous.com
   overflow: hidden;
 }
 
+.crash-chart.has-space {
+  border-color: rgba(99, 102, 241, 0.35);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(15, 23, 42, 0.25) 0%,
+      rgba(10, 14, 28, 0.68) 100%
+    ),
+    var(--crash-space-art) center / cover no-repeat;
+  box-shadow:
+    inset 0 0 28px rgba(15, 23, 42, 0.65),
+    0 14px 32px -20px rgba(30, 58, 138, 0.6);
+}
+
+.crash-chart.has-space .crash-guide {
+  stroke: rgba(148, 163, 184, 0.22);
+}
+
+.crash-chart.has-space .crash-guide-label {
+  color: rgba(203, 213, 225, 0.78);
+}
+
+.crash-chart.has-space .crash-readout-value {
+  color: #f8fafc;
+  text-shadow: 0 4px 20px rgba(15, 23, 42, 0.8);
+}
+
+.crash-chart.has-space.is-idle .crash-readout-value {
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.crash-chart.has-space.is-crashed .crash-readout-value {
+  color: #fb7185;
+  text-shadow: 0 0 24px rgba(244, 63, 94, 0.65);
+}
+
+.crash-chart.has-space.is-cashed .crash-readout-value {
+  color: #34d399;
+  text-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+}
+
+.crash-chart.has-space .crash-readout-caption {
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.crash-rocket-sprite {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.7))
+    drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
 .crash-chart svg {
   position: absolute;
   inset: 0;
@@ -263,6 +317,11 @@ For commercial licensing, please contact support@quantumnous.com
   .crash-tip svg {
     width: 24px;
     height: 24px;
+  }
+
+  .crash-rocket-sprite {
+    width: 36px;
+    height: 36px;
   }
 
   .crash-cashout {

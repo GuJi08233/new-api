@@ -17,7 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useId } from 'react';
+import { WENDAO_ART } from '../../common/gameArt';
 import { ink, stroke } from './ink';
 
 // 灵兽：白虎、青鹿、玄龟、赤雀、石猿与九尾灵狐，水墨的小身形。stage 是进化的阶数：幼兽小一圈，成兽身后有一圈灵光，
@@ -223,14 +224,23 @@ const Egg = () => (
 
 const BeastArt = ({ kind, stage = 0, egg = false, active = false }) => {
   const Body = BODIES[kind] || BODIES.baihu;
+  const imgUrl = !egg ? WENDAO_ART.beasts[kind] : null;
+  const clipId = useId();
   const scale = [0.82, 0.94, 1][stage] ?? 1;
   return (
     <svg
-      className={`wd-beast-art${active ? ' is-active' : ''}`}
+      className={`wd-beast-art${active ? ' is-active' : ''}${imgUrl ? ' has-art' : ''}`}
       viewBox='0 -6 100 84'
       role='img'
       aria-hidden='true'
     >
+      {imgUrl && (
+        <defs>
+          <clipPath id={clipId}>
+            <circle cx='50' cy='38' r='34' />
+          </clipPath>
+        </defs>
+      )}
       {egg ? (
         <Egg />
       ) : (
@@ -239,11 +249,11 @@ const BeastArt = ({ kind, stage = 0, egg = false, active = false }) => {
             <circle
               className='wd-beast-aura'
               cx='50'
-              cy='40'
-              r={stage >= 2 ? 38 : 32}
+              cy='38'
+              r={stage >= 2 ? 39 : 36}
               style={ink(
                 stage >= 2 ? 'acc-fire' : 'acc-ice',
-                stage >= 2 ? 0.18 : 0.14,
+                stage >= 2 ? 0.24 : 0.18,
               )}
             />
           )}
@@ -258,6 +268,31 @@ const BeastArt = ({ kind, stage = 0, egg = false, active = false }) => {
             transform={`translate(50 70) scale(${scale}) translate(-50 -70)`}
           >
             <Body />
+            {imgUrl && (
+              <>
+                <image
+                  className='wd-art-img wd-beast-img'
+                  href={imgUrl}
+                  x='16'
+                  y='4'
+                  width='68'
+                  height='68'
+                  clipPath={`url(#${clipId})`}
+                  preserveAspectRatio='xMidYMid slice'
+                />
+                <circle
+                  cx='50'
+                  cy='38'
+                  r='34'
+                  fill='none'
+                  style={stroke(
+                    stage >= 2 ? 'gold' : stage >= 1 ? 'acc-ice' : 'line-2',
+                    stage >= 1 ? 1.8 : 1.2,
+                    0.85,
+                  )}
+                />
+              </>
+            )}
           </g>
         </>
       )}

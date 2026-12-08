@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useRef, useState } from 'react';
 import { InputNumber } from '@douyinfe/semi-ui';
-import { Flame, Rocket } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import GameLayout from '../common/GameLayout';
@@ -33,6 +33,8 @@ import {
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
+import { spawnBurst, triggerScreenShake } from '../common/effects';
+import { FLAGSHIP_ART } from '../common/gameArt';
 import { useGameInfo } from '../common/useGameInfo';
 import { useWagerRound } from '../common/useWagerRound';
 import './crash.css';
@@ -183,7 +185,10 @@ const CrashFlight = ({
 
   return (
     <>
-      <div className={`crash-chart is-${state}`}>
+      <div
+        className={`crash-chart has-space is-${state}`}
+        style={{ '--crash-space-art': `url(${FLAGSHIP_ART.crash.spaceBg})` }}
+      >
         <svg
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           preserveAspectRatio='none'
@@ -250,7 +255,17 @@ const CrashFlight = ({
               transform: `translate(-50%, -50%) rotate(${flying ? angle : 0}deg)`,
             }}
           >
-            {flying ? <Rocket /> : <Flame />}
+            {flying ? (
+              <img
+                src={FLAGSHIP_ART.crash.rocket}
+                alt=''
+                aria-hidden='true'
+                className='crash-rocket-sprite'
+                draggable={false}
+              />
+            ) : (
+              <Flame />
+            )}
           </span>
         )}
         <div className='crash-readout'>
@@ -337,9 +352,17 @@ const Crash = () => {
       round.status === 'finished'
     ) {
       if (round.cashout_multiplier > 0) {
-        playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
+        playWagerFeedback(
+          { bet: round.bet, win: round.win },
+          { cashout: true },
+        );
+        spawnBurst({
+          count: 20,
+          colors: ['#34d399', '#38bdf8', '#fde68a', '#ffffff'],
+        });
       } else {
         playSound('bomb');
+        triggerScreenShake(null, 'heavy');
       }
     }
     seenRef.current = { session: round.session_id, status: round.status };

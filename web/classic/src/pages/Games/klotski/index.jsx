@@ -41,6 +41,8 @@ import { writeGameStorage, removeGameStorage } from '../common/gameStorage';
 import { LocalBestBox, localBestNote } from '../common/LocalBest';
 import { useLocalBest } from '../common/useLocalBest';
 import { playSound } from '../common/sound';
+import { FLAGSHIP_ART } from '../common/gameArt';
+import { spawnBurst } from '../common/effects';
 import {
   DIRS,
   HEIGHT,
@@ -255,8 +257,12 @@ const Klotski = () => {
       setPieces(next);
       setMoves(allMoves);
       setSelectedId(id);
-      playSound('move', { pitch: id === 0 ? 0.88 : 1.05 });
+      playSound('woodClick', { pitch: id === 0 ? 0.86 : 1.04 });
       if (isSolved(next)) {
+        spawnBurst({
+          count: 34,
+          colors: ['#fbbf24', '#ef4444', '#10b981', '#fef3c7'],
+        });
         submit(allMoves);
       }
       return true;
@@ -521,9 +527,7 @@ const Klotski = () => {
                   <div
                     key={idx}
                     className={
-                      isExit
-                        ? 'klotski-grid-cell is-exit'
-                        : 'klotski-grid-cell'
+                      isExit ? 'klotski-grid-cell is-exit' : 'klotski-grid-cell'
                     }
                   />
                 );
@@ -561,7 +565,18 @@ const Klotski = () => {
                   onPointerUp={onPiecePointerUp}
                   onPointerCancel={onPiecePointerUp}
                 >
-                  <span className='klotski-piece-face'>{piece.name}</span>
+                  <span className='klotski-piece-face has-art'>
+                    {FLAGSHIP_ART.klotski[piece.role] && (
+                      <img
+                        src={FLAGSHIP_ART.klotski[piece.role]}
+                        alt=''
+                        aria-hidden='true'
+                        className='klotski-piece-art'
+                        draggable={false}
+                      />
+                    )}
+                    <span className='klotski-piece-label'>{piece.name}</span>
+                  </span>
                 </button>
               );
             })}

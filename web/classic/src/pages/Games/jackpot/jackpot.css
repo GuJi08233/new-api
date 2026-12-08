@@ -29,6 +29,38 @@ For commercial licensing, please contact support@quantumnous.com
   aspect-ratio: 1;
 }
 
+.jackpot-vault-art {
+  position: absolute;
+  inset: 22%;
+  width: 56%;
+  height: 56%;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0.34;
+  pointer-events: none;
+  filter: saturate(1.1);
+}
+
+.jackpot-ring.is-urgent {
+  animation: jackpot-pulse 0.7s ease-in-out infinite;
+}
+
+@keyframes jackpot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jackpot-ring.is-urgent {
+    animation: none;
+  }
+}
+
 .jackpot-ring svg {
   width: 100%;
   height: 100%;

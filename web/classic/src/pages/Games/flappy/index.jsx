@@ -36,7 +36,12 @@ import {
   skillRuleSummary,
 } from '../common/skill';
 import { useGameInfo } from '../common/useGameInfo';
-import { Floaters, useFloaters } from '../common/effects';
+import {
+  Floaters,
+  spawnBurst,
+  triggerScreenShake,
+  useFloaters,
+} from '../common/effects';
 import { playSound } from '../common/sound';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import {
@@ -451,8 +456,17 @@ const Flappy = () => {
             y: Math.max((game.y / SCALE / SCREEN_HEIGHT) * 100 - 6, 6),
             kind: 'gold',
           });
+          if (game.score % 10 === 0) {
+            spawnBurst({
+              count: 22,
+              colors: ['#fbbf24', '#38bdf8', '#34d399', '#ffffff'],
+            });
+          }
         }
-        if (game.over) playSound('hit');
+        if (game.over) {
+          playSound('hit');
+          triggerScreenShake(null, 'heavy');
+        }
         for (let i = fx.particles.length - 1; i >= 0; i--) {
           const p = fx.particles[i];
           p.x += p.vx;

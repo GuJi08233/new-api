@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { WENDAO_ART } from '../../common/gameArt';
 import { ink, stroke } from './ink';
 
 // 敌人的水墨剪影：墨色身形，加一点本色(青泥的绿、火灵的赤、冰晶的青……)与朱砂的眼睛。画布 120×120，标识与
@@ -760,11 +761,17 @@ const ART = {
 // hasEnemyArt 表示这个敌人画过。内容检查(../content.test.js)用它找出只能画成一团墨影的敌人。
 export const hasEnemyArt = (id) => Object.hasOwn(ART, id);
 
-// EnemyArt 是一个敌人的画像；不认识的敌人画一团墨影。
+// EnemyArt 是一个敌人的画像；重要首领叠加水墨淡彩立绘，其余敌人保留水墨矢量剪影。
 const EnemyArt = ({ id, className = '' }) => {
   const Art = ART[id];
+  const imgUrl = WENDAO_ART.enemies[id];
+  const isFallenTaixu = id === 'taixu';
   return (
-    <svg className={`wd-enemy ${className}`} viewBox='0 0 120 120' aria-hidden>
+    <svg
+      className={`wd-enemy ${imgUrl ? 'has-art' : ''} ${className}`}
+      viewBox='0 0 120 120'
+      aria-hidden
+    >
       <ellipse cx='60' cy='114' rx='40' ry='5' style={ink('ink', 0.12)} />
       {Art ? (
         <Art />
@@ -773,6 +780,17 @@ const EnemyArt = ({ id, className = '' }) => {
           <circle cx='60' cy='66' r='34' style={ink('ink', 0.8)} />
           <Eyes y={62} />
         </>
+      )}
+      {imgUrl && (
+        <image
+          className={`wd-art-img wd-enemy-img${isFallenTaixu ? ' is-fallen' : ''}`}
+          href={imgUrl}
+          x='2'
+          y='2'
+          width='116'
+          height='116'
+          preserveAspectRatio='xMidYMid slice'
+        />
       )}
     </svg>
   );

@@ -54,6 +54,37 @@ For commercial licensing, please contact support@quantumnous.com
   height: 46%;
 }
 
+.mines-icon-art {
+  width: 78%;
+  height: 78%;
+  border-radius: 9px;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mines-cell.is-gem .mines-icon-art {
+  animation: mines-pop 0.3s ease-out;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+}
+
+.mines-cell.is-spare .mines-icon-art {
+  width: 56%;
+  height: 56%;
+  opacity: 0.42;
+  animation: mines-fade 0.3s ease-out;
+}
+
+.mines-cell.is-mine .mines-icon-art {
+  animation: mines-fade 0.3s ease-out;
+}
+
+.mines-cell.is-exploded .mines-icon-art {
+  width: 84%;
+  height: 84%;
+  box-shadow: 0 0 16px rgba(254, 202, 202, 0.65);
+}
+
 .mines-board.is-playing .mines-cell.is-hidden {
   cursor: pointer;
   background-image: linear-gradient(

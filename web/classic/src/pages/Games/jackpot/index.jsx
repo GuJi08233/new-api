@@ -35,7 +35,14 @@ import {
 import { useGameInfo } from '../common/useGameInfo';
 import { useVisiblePolling } from '../common/useVisiblePolling';
 import { useWagerShortcut } from '../common/wager';
-import { announceWin, celebrate } from '../common/effects';
+import {
+  announceWin,
+  celebrate,
+  spawnBurst,
+  triggerScreenShake,
+} from '../common/effects';
+import { recordGameResult } from '../common/gameAchievements';
+import { FLAGSHIP_ART } from '../common/gameArt';
 import { playSound } from '../common/sound';
 import './jackpot.css';
 
@@ -290,14 +297,17 @@ const Jackpot = () => {
     if (drawnOwn) {
       playSound('jackpot');
       celebrate(1.5);
+      spawnBurst({ count: 36 });
+      triggerScreenShake(null, 'heavy');
       announceWin({ win: drawnPayout, bet: drawnWinnerStake, big: true });
+      recordGameResult({ won: true, bigWin: true, jackpot: true });
     } else {
       playSound('drop');
     }
   }, [revealedShown, drawnOwn, drawnPayout, drawnWinnerStake]);
   useEffect(() => {
     if (secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5) {
-      playSound('tick');
+      playSound('countdown', { pitch: 1 + (5 - secondsLeft) * 0.06 });
     }
   }, [secondsLeft]);
   useEffect(() => {
@@ -436,7 +446,16 @@ const Jackpot = () => {
           revealed && drawn.own ? 'games-stage is-big-win' : 'games-stage'
         }
       >
-        <div className='jackpot-ring'>
+        <div
+          className={`jackpot-ring ${secondsLeft !== null && secondsLeft > 0 && secondsLeft <= 5 ? 'is-urgent' : ''}`}
+        >
+          <img
+            src={FLAGSHIP_ART.jackpot.vault}
+            alt=''
+            aria-hidden='true'
+            className='jackpot-vault-art'
+            draggable={false}
+          />
           <svg viewBox='-120 -120 240 240' aria-hidden>
             <circle r={RING_RADIUS} className='jackpot-ring-track' />
             {shownArcs.length === 1 ? (

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Empty, Input, Spin, Tooltip } from '@douyinfe/semi-ui';
 import {
@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
+import { UserContext } from '../../../context/User';
 import {
   GAME_ORDER,
   GAME_SECTIONS,
@@ -48,7 +49,15 @@ import {
 } from '../../../constants';
 import { GAME_ICONS, GAME_PAGES } from '../registry';
 import { useGameLibrary } from './useGameLibrary';
-import { AnimatedBalance, SoundToggle, WinBanner } from './effects';
+import {
+  AchievementToast,
+  AnimatedBalance,
+  SoundToggle,
+  StageThemeToggle,
+  WinBanner,
+  useStageTheme,
+} from './effects';
+import { recordGameVisit, setActiveGameUserId } from './gameAchievements';
 import '../games.css';
 
 const ILLUSTRATION_SIZE = { width: 150, height: 150 };
@@ -366,6 +375,9 @@ const GameLayout = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { game: routeGameKey } = useParams();
+  const [userState] = useContext(UserContext);
+  const userId = userState?.user?.id || 0;
+  const [stageTheme] = useStageTheme();
   const isNarrow = useNarrowViewport();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
@@ -381,6 +393,13 @@ const GameLayout = ({
   const CurrentGameIcon = currentGameKey
     ? GAME_ICONS[currentGameKey] || Gamepad2
     : null;
+
+  useEffect(() => {
+    setActiveGameUserId(userId);
+    if (currentGameKey && !loading && !unavailable) {
+      recordGameVisit(currentGameKey, userId);
+    }
+  }, [currentGameKey, loading, unavailable, userId]);
 
   useEffect(() => {
     setSwitcherOpen(false);
@@ -426,7 +445,9 @@ const GameLayout = ({
   }
 
   return (
-    <div className={`games-page ${isSingleScreen ? 'is-game-shell' : ''}`}>
+    <div
+      className={`games-page ${isSingleScreen ? 'is-game-shell' : ''} stage-theme-${stageTheme}`}
+    >
       <div className='games-glow' aria-hidden />
       <div
         className={`games-container game-page ${isSingleScreen ? 'is-shell' : ''} ${className}`.trim()}
@@ -490,6 +511,7 @@ const GameLayout = ({
                 </Button>
               </Tooltip>
             )}
+            <StageThemeToggle />
             <SoundToggle />
           </div>
         </header>
@@ -513,6 +535,7 @@ const GameLayout = ({
         </GameDrawer>
       )}
       <WinBanner symbol={symbol} />
+      <AchievementToast />
     </div>
   );
 };

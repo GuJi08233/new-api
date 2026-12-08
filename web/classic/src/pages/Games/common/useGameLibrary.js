@@ -21,6 +21,7 @@ import { useCallback, useContext, useEffect, useState } from 'react';
 import { UserContext } from '../../../context/User';
 import { GAME_ORDER } from '../../../constants/game.constants';
 import { readGameStorage, writeGameStorage } from './gameStorage';
+import { recordFavoritesCount } from './gameAchievements';
 
 const knownGames = new Set(GAME_ORDER);
 
@@ -64,6 +65,7 @@ export function useGameLibrary() {
             : [...previous.favorites, game],
         };
         writeGameStorage(key, next);
+        recordFavoritesCount(next.favorites.length, userId);
         return next;
       });
     },

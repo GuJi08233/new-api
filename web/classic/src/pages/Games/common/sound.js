@@ -133,6 +133,26 @@ const TONES = {
     { freq: 1568, at: 0.31, dur: 0.28, type: 'sine', gain: 0.24 },
     { freq: 2093, at: 0.36, dur: 0.32, type: 'sine', gain: 0.16 },
   ],
+  achievement: [
+    { freq: 587, dur: 0.07, type: 'triangle', gain: 0.22 },
+    { freq: 880, at: 0.06, dur: 0.08, type: 'triangle', gain: 0.24 },
+    { freq: 1175, at: 0.13, dur: 0.1, type: 'sine', gain: 0.25 },
+    { freq: 1760, at: 0.22, dur: 0.26, type: 'sine', gain: 0.22 },
+  ],
+  fever: [
+    { freq: 659, dur: 0.06, type: 'triangle', gain: 0.22 },
+    { freq: 988, at: 0.05, dur: 0.07, type: 'triangle', gain: 0.24 },
+    { freq: 1319, at: 0.1, dur: 0.16, type: 'sine', gain: 0.24 },
+  ],
+  woodClick: [
+    { freq: 290, slide: 185, dur: 0.055, type: 'triangle', gain: 0.32 },
+    { noise: true, dur: 0.025, gain: 0.09, filter: 1600 },
+  ],
+  countdown: [{ freq: 920, slide: 860, dur: 0.045, type: 'sine', gain: 0.18 }],
+  powerup: [
+    { freq: 440, slide: 880, dur: 0.11, type: 'triangle', gain: 0.22 },
+    { freq: 880, slide: 1320, at: 0.08, dur: 0.14, type: 'sine', gain: 0.2 },
+  ],
 };
 
 // 同一种音效这么短的间隔内只响一次：一帧里碰了好几块砖、一次落了好几颗球，不会叠成一声刺耳的爆音。

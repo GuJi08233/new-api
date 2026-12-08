@@ -58,6 +58,9 @@ import GameHubCatalog, {
   ILLUSTRATION_SIZE,
   rewardsLeft,
 } from './GameHubCatalog';
+import GameHubAchievements from './GameHubAchievements';
+import { AchievementToast } from './common/effects';
+import { HUB_ART } from './common/gameArt';
 import './games.css';
 
 const Games = () => {
@@ -675,7 +678,11 @@ const Games = () => {
     const todoCount = wendaoSummary?.todos || 0;
 
     return (
-      <section className='games-wendao-spotlight' aria-label={t('问道')}>
+      <section
+        className='games-wendao-spotlight has-art'
+        style={{ '--wendao-art': `url(${HUB_ART.wendaoSpotlight})` }}
+        aria-label={t('问道')}
+      >
         <div className='games-wendao-spotlight-main'>
           <span className='games-wendao-spotlight-seal' aria-hidden='true'>
             {t('道')}
@@ -799,15 +806,42 @@ const Games = () => {
     <div className='games-page'>
       <div className='games-glow' aria-hidden />
       <div className='games-container'>
-        <div className='games-hero'>
-          <div className='games-hero-head'>
-            <span className='games-hero-icon'>
-              <Gamepad2 size={24} />
-            </span>
-            <h1 className='games-hero-title'>{t('游戏中心')}</h1>
+        <div
+          className='games-hero has-banner'
+          style={{ '--hero-art': `url(${HUB_ART.heroBanner})` }}
+        >
+          <div className='games-hero-content'>
+            <div className='games-hero-head'>
+              <span className='games-hero-icon'>
+                <Gamepad2 size={24} />
+              </span>
+              <div>
+                <h1 className='games-hero-title'>{t('游戏中心')}</h1>
+                <p className='games-hero-sub'>{heroSubtitle}</p>
+              </div>
+            </div>
+            {!loading && games.length > 0 && (
+              <div className='games-hero-badges'>
+                <span className='games-hero-badge'>
+                  {t('{{count}} 款开放游戏', { count: games.length })}
+                </span>
+                {claimableCount > 0 && (
+                  <span className='games-hero-badge is-gold'>
+                    {t('今日可领 {{count}} 次奖励', { count: claimableCount })}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          <p className='games-hero-sub'>{heroSubtitle}</p>
         </div>
+
+        {!loading && !closed && (
+          <GameHubAchievements
+            games={games}
+            gameMetaMap={gameMetaMap}
+            onNavigateGame={(key) => navigate(`/games/${key}`)}
+          />
+        )}
 
         {renderWendaoSpotlight()}
 
@@ -888,6 +922,7 @@ const Games = () => {
           />
         </GameHubWallet>
       </div>
+      <AchievementToast />
     </div>
   );
 };

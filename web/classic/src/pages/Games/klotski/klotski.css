@@ -42,8 +42,11 @@ For commercial licensing, please contact support@quantumnous.com
   width: 100%;
   aspect-ratio: 4 / 5;
   border-radius: 10px;
-  background:
-    radial-gradient(circle at 50% 35%, rgba(120, 53, 15, 0.28), transparent 72%),
+  background: radial-gradient(
+      circle at 50% 35%,
+      rgba(120, 53, 15, 0.28),
+      transparent 72%
+    ),
     linear-gradient(180deg, #1d0c05 0%, #140803 100%);
   box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.65);
   overflow: hidden;
@@ -112,10 +115,45 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 2px;
   font-weight: 800;
   letter-spacing: 0.08em;
+  overflow: hidden;
   transition:
     box-shadow 0.14s ease,
     filter 0.14s ease,
     border-color 0.14s ease;
+}
+
+.klotski-piece-face.has-art {
+  justify-content: flex-end;
+  padding-bottom: 5px;
+}
+
+.klotski-piece-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.klotski-piece-label {
+  position: relative;
+  z-index: 1;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(20, 8, 3, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  backdrop-filter: blur(2px);
+  font-size: 0.72em;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+}
+
+.klotski-piece.is-soldier .klotski-piece-label {
+  padding: 0 5px;
+  font-size: 0.76em;
 }
 
 /* 曹操：2×2 鎏金朱漆主块 */
@@ -188,7 +226,12 @@ For commercial licensing, please contact support@quantumnous.com
   width: 50%;
   height: 20px;
   border-radius: 0 0 8px 8px;
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.16), rgba(251, 191, 36, 0.45), rgba(251, 191, 36, 0.16));
+  background: linear-gradient(
+    90deg,
+    rgba(251, 191, 36, 0.16),
+    rgba(251, 191, 36, 0.45),
+    rgba(251, 191, 36, 0.16)
+  );
   border: 1px solid rgba(251, 191, 36, 0.55);
   border-top: none;
   color: #fde68a;

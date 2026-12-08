@@ -40,6 +40,7 @@ import {
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
+import { FLAGSHIP_ART } from '../common/gameArt';
 import { WINNER_MS, GAP_MS, leaderAt, planRace, progressAt } from './logic';
 import './horserace.css';
 
@@ -281,7 +282,10 @@ const Horserace = () => {
           message.kind === 'big-win' ? 'games-stage is-big-win' : 'games-stage'
         }
       >
-        <div className={`horserace-track ${busy ? 'is-racing' : ''}`}>
+        <div
+          className={`horserace-track has-art ${busy ? 'is-racing' : ''}`}
+          style={{ '--track-art': `url(${FLAGSHIP_ART.horserace.track})` }}
+        >
           <div className='horserace-finish' aria-hidden />
           {horses.map((_, horse) => {
             const progress = race ? progressAt(race.plans[horse], elapsed) : 0;
@@ -298,7 +302,12 @@ const Horserace = () => {
                   aria-label={horseNames[horse]}
                 >
                   <span className='horserace-body' aria-hidden>
-                    🐎
+                    <img
+                      src={FLAGSHIP_ART.horserace.steed}
+                      alt=''
+                      className='horserace-steed-img'
+                      draggable={false}
+                    />
                   </span>
                   <span className='horserace-number'>{horse + 1}</span>
                   {busy && progress > 0 && progress < 1 && (

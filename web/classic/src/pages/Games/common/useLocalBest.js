@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { UserContext } from '../../../context/User';
 import { readGameStorage, writeGameStorage } from './gameStorage';
+import { recordBestBroken } from './gameAchievements';
 
 // 解谜类游戏在本机记下的个人最佳(最短用时、最少步数)，按账号、游戏与难度分开。服务端只记"赢下过的最高难度"，
 // 这里补上同一难度里的快慢，给玩家一个挑战自己的目标；只是浏览器里的记录，不参与奖励，换设备或清空浏览器数据就没了。
@@ -52,9 +53,12 @@ export function useLocalBest(game) {
       const saved = { ...previous, [level]: next };
       writeGameStorage(key, saved);
       setBests(saved);
+      if (Object.keys(improved).length > 0) {
+        recordBestBroken(userId || 0);
+      }
       return improved;
     },
-    [key],
+    [key, userId],
   );
 
   return { bests, record };

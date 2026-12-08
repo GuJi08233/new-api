@@ -65,7 +65,15 @@ import {
   skillResultMessage,
   skillRuleSummary,
 } from '../common/skill';
-import { Floaters, SoundToggle, useFloaters } from '../common/effects';
+import {
+  AchievementToast,
+  Floaters,
+  SoundToggle,
+  spawnBurst,
+  triggerScreenShake,
+  useFloaters,
+} from '../common/effects';
+import { recordGameVisit } from '../common/gameAchievements';
 import { playSound } from '../common/sound';
 import { withTurnstile } from '../common/api';
 import { usePendingReplay } from '../common/usePendingReplay';
@@ -585,6 +593,13 @@ function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
         : names[cleared - 1];
       const pitch = Math.min(1.5, 1 + (fx.combo - 1) * 0.08);
       playSound(difficult || fx.combo >= 2 ? 'combo' : 'clear', { pitch });
+      if (cleared >= 4 || isTSpin) {
+        triggerScreenShake(null, cleared >= 4 ? 'heavy' : 'normal');
+        spawnBurst({
+          count: cleared >= 4 ? 28 : 16,
+          colors: ['#22d3ee', '#fbbf24', '#a855f7', '#ffffff'],
+        });
+      }
       float(`${label} +${formatNumber(game.score - previous.score)}`, {
         y: 45,
         kind: difficult ? 'gold' : 'gain',
@@ -683,6 +698,9 @@ const Tetris = () => {
     const load = async () => {
       try {
         const res = await API.get('/api/game/tetris');
+        if (res.data.success) {
+          recordGameVisit('tetris');
+        }
         if (!res.data.success) {
           setUnavailable(res.data.message);
           return;
@@ -1354,6 +1372,7 @@ const Tetris = () => {
           <div className='tetris-turnstile'>{turnstile.widget}</div>
         )}
       </div>
+      <AchievementToast />
     </div>
   );
 };

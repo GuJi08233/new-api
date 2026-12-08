@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useRef, useState } from 'react';
 import { InputNumber } from '@douyinfe/semi-ui';
-import { Bomb, Dices, Gem } from 'lucide-react';
+import { Dices } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import GameLayout from '../common/GameLayout';
@@ -32,6 +32,8 @@ import {
   wagerResultMessage,
 } from '../common/wager';
 import { playSound } from '../common/sound';
+import { spawnBurst, triggerScreenShake } from '../common/effects';
+import { FLAGSHIP_ART } from '../common/gameArt';
 import { useGameInfo } from '../common/useGameInfo';
 import { useWagerRound } from '../common/useWagerRound';
 import './mines.css';
@@ -85,10 +87,21 @@ const Mines = () => {
     if (previous.session === round.session_id) {
       if (count > previous.revealed) {
         playSound('reveal', { pitch: 1 + Math.min(count, 20) * 0.04 });
+        spawnBurst({
+          count: 14,
+          colors: ['#34d399', '#22d3ee', '#fef08a', '#ffffff'],
+        });
       }
       if (previous.status === 'playing' && round.status === 'finished') {
-        if (round.exploded !== undefined) playSound('bomb');
-        else playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
+        if (round.exploded !== undefined) {
+          playSound('bomb');
+          triggerScreenShake(null, 'heavy');
+        } else {
+          playWagerFeedback(
+            { bet: round.bet, win: round.win },
+            { cashout: true },
+          );
+        }
       }
     }
     seenRef.current = {
@@ -241,8 +254,24 @@ const Mines = () => {
                 })}
                 onClick={() => send('pick', { index })}
               >
-                {(state === 'gem' || state === 'spare') && <Gem />}
-                {(state === 'mine' || state === 'exploded') && <Bomb />}
+                {(state === 'gem' || state === 'spare') && (
+                  <img
+                    src={FLAGSHIP_ART.mines.gem}
+                    alt=''
+                    aria-hidden='true'
+                    className='mines-icon-art'
+                    draggable={false}
+                  />
+                )}
+                {(state === 'mine' || state === 'exploded') && (
+                  <img
+                    src={FLAGSHIP_ART.mines.bomb}
+                    alt=''
+                    aria-hidden='true'
+                    className='mines-icon-art'
+                    draggable={false}
+                  />
+                )}
               </button>
             );
           })}

@@ -2136,11 +2136,69 @@ html.dark .wd-phone .wd-toast-pill.is-success {
 
 @media (prefers-reduced-motion: reduce) {
   .wd-hud-avatar.is-break-ready,
-  .wd-sheet-panel {
+  .wd-sheet-panel,
+  .wd-story .wd-scene-art-img {
     animation: none !important;
   }
 
   .wd-hud-exp-fill {
     transition: none !important;
   }
+}
+
+/* ---------- 水墨插画素材主题融合 ---------- */
+.wd-art-img {
+  pointer-events: none;
+  transition:
+    filter 0.25s ease,
+    opacity 0.25s ease;
+}
+
+.wd-portrait.has-art,
+.wd-enemy.has-art {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.wd-portrait-img.is-ghost {
+  opacity: 0.74;
+  filter: saturate(0.45) brightness(1.06);
+}
+
+.wd-portrait-img.is-fallen,
+.wd-enemy-img.is-fallen {
+  filter: contrast(1.24) brightness(0.74) hue-rotate(-14deg) saturate(1.28);
+}
+
+.wd-story .wd-scene-art-img {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wd-scene-breathe 26s ease-in-out infinite alternate;
+}
+
+@keyframes wd-scene-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+
+html.dark .wd-art-img,
+body[theme-mode='dark'] .wd-art-img {
+  filter: brightness(0.78) contrast(1.07) saturate(0.94);
+}
+
+html.dark .wd-portrait-img.is-ghost,
+body[theme-mode='dark'] .wd-portrait-img.is-ghost {
+  opacity: 0.7;
+  filter: brightness(0.84) saturate(0.42);
+}
+
+html.dark .wd-portrait-img.is-fallen,
+body[theme-mode='dark'] .wd-portrait-img.is-fallen,
+html.dark .wd-enemy-img.is-fallen,
+body[theme-mode='dark'] .wd-enemy-img.is-fallen {
+  filter: brightness(0.68) contrast(1.28) hue-rotate(-14deg) saturate(1.25);
 }

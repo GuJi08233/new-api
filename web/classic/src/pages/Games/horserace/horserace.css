@@ -40,6 +40,21 @@ For commercial licensing, please contact support@quantumnous.com
     inset 0 -3px 0 #f8fafc,
     0 16px 32px -22px #14532d;
 }
+.horserace-track.has-art {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.05) 0 40px,
+      transparent 40px 80px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(6, 78, 59, 0.62) 0%,
+      rgba(20, 83, 45, 0.72) 50%,
+      rgba(6, 78, 59, 0.78) 100%
+    ),
+    var(--track-art) center / cover no-repeat;
+}
 .horserace-track.is-racing {
   animation: horserace-scroll 0.6s linear infinite;
 }
@@ -47,7 +62,8 @@ For commercial licensing, please contact support@quantumnous.com
   to {
     background-position:
       -80px 0,
-      0 0;
+      0 0,
+      center;
   }
 }
 .horserace-finish {
@@ -86,18 +102,27 @@ For commercial licensing, please contact support@quantumnous.com
   will-change: left;
 }
 .horserace-body {
-  display: inline-block;
-  font-size: 30px;
-  line-height: 1;
-  transform: scaleX(-1);
-  filter: drop-shadow(0 3px 2px #0006);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--silk) 70%, transparent))
+    drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+.horserace-steed-img {
+  width: 44px;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 .horserace-track.is-racing .horserace-horse:not(.is-finished) .horserace-body {
   animation: horserace-gallop 0.32s ease-in-out infinite;
 }
 @keyframes horserace-gallop {
   50% {
-    transform: scaleX(-1) translateY(-4px) rotate(4deg);
+    transform: translateY(-4px) rotate(-4deg);
   }
 }
 .horserace-number,

@@ -36,7 +36,12 @@ import {
   skillRuleSummary,
 } from '../common/skill';
 import { useGameInfo } from '../common/useGameInfo';
-import { Floaters, useFloaters } from '../common/effects';
+import {
+  Floaters,
+  spawnBurst,
+  triggerScreenShake,
+  useFloaters,
+} from '../common/effects';
 import { playSound } from '../common/sound';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import {
@@ -380,7 +385,11 @@ function drawScene(canvas, game, particles, bestScore, isDarkTheme) {
   ctx.fillRect(0, GROUND_Y, SCREEN_WIDTH, 2);
 
   // 滚动碎石纹理
-  ctx.fillStyle = lerpHex('rgba(146, 64, 14, 0.26)', 'rgba(148, 163, 184, 0.28)', night);
+  ctx.fillStyle = lerpHex(
+    'rgba(146, 64, 14, 0.26)',
+    'rgba(148, 163, 184, 0.28)',
+    night,
+  );
   const pebbleOffset = distPx % 48;
   for (let x = -pebbleOffset; x < SCREEN_WIDTH + 48; x += 48) {
     ctx.fillRect(x, GROUND_Y + 8, 12, 2);
@@ -416,10 +425,15 @@ function drawScene(canvas, game, particles, bestScore, isDarkTheme) {
   const speedRatio = ((game?.speed || BASE_SPEED) / BASE_SPEED).toFixed(1);
   ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'right';
-  ctx.fillStyle = night > 0.5 ? 'rgba(226, 232, 240, 0.72)' : 'rgba(71, 85, 105, 0.78)';
+  ctx.fillStyle =
+    night > 0.5 ? 'rgba(226, 232, 240, 0.72)' : 'rgba(71, 85, 105, 0.78)';
   const hiText = `HI ${String(Math.max(bestScore, score)).padStart(5, '0')}`;
   const scoreText = String(score).padStart(5, '0');
-  ctx.fillText(`${speedRatio}x   ${hiText}   ${scoreText}`, SCREEN_WIDTH - 14, 24);
+  ctx.fillText(
+    `${speedRatio}x   ${hiText}   ${scoreText}`,
+    SCREEN_WIDTH - 14,
+    24,
+  );
 }
 
 function finishPayload(run) {
@@ -639,9 +653,16 @@ const Dino = () => {
           run.lastMilestone = milestone;
           playSound('levelUp');
           float(`${milestone * 100}`, { x: 18, y: 22 });
+          if (milestone % 5 === 0) {
+            spawnBurst({
+              count: 22,
+              colors: ['#fbbf24', '#34d399', '#38bdf8', '#ffffff'],
+            });
+          }
         }
         if (game.over) {
           playSound('hit');
+          triggerScreenShake(null, 'heavy');
         }
 
         // 更新扬尘粒子
@@ -988,9 +1009,7 @@ const Dino = () => {
             <button
               type='button'
               className={
-                touchState.jump
-                  ? 'dino-touch-btn is-pressed'
-                  : 'dino-touch-btn'
+                touchState.jump ? 'dino-touch-btn is-pressed' : 'dino-touch-btn'
               }
               onPointerDown={(event) => {
                 event.preventDefault();

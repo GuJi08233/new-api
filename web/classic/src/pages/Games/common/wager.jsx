@@ -21,7 +21,14 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber, signed } from './api';
 import { SideBox } from './SideBox';
-import { NICE_WIN_MULTIPLIER, announceWin, celebrate } from './effects';
+import {
+  NICE_WIN_MULTIPLIER,
+  announceWin,
+  celebrate,
+  spawnBurst,
+  triggerScreenShake,
+} from './effects';
+import { recordGameResult } from './gameAchievements';
 import { playSound } from './sound';
 
 // 下注游戏共用的部分。info 是 GET /api/game/<key> 返回的 wagerInfo 部分：max_bet、net_today、plays_today、best_win。
@@ -103,16 +110,24 @@ export function playWagerFeedback(result, { cashout = false } = {}) {
   if (result.win >= BIG_WIN_MULTIPLIER * result.bet && result.win > 0) {
     playSound('bigWin');
     celebrate(1.5);
+    spawnBurst({ count: 36 });
+    triggerScreenShake(null, 'heavy');
     announceWin({ win: result.win, bet: result.bet, big: true });
+    recordGameResult({ won: true, bigWin: true, jackpot: true });
   } else if (result.win >= NICE_WIN_MULTIPLIER * result.bet && result.win > 0) {
     playSound(cashout ? 'cashout' : 'coin');
+    spawnBurst({ count: 22 });
+    triggerScreenShake(null, 'normal');
     announceWin({ win: result.win, bet: result.bet, big: false });
+    recordGameResult({ won: true, bigWin: true });
   } else if (result.win > result.bet) {
     playSound(cashout ? 'cashout' : 'coin');
+    recordGameResult({ won: true });
   } else if (result.win === result.bet) {
     playSound('chip');
   } else {
     playSound('lose', { pitch: 1.5 });
+    recordGameResult({ lost: true });
   }
 }
 

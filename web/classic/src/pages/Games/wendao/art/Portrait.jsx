@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { WENDAO_ART } from '../../common/gameArt';
 import { ink, stroke } from './ink';
 
 // 人物半身像：头、发式、衣袍与几件标志性的配饰按人物拼出来，画布 120×140。人物见 pkg/wendao/story.md。
@@ -162,9 +163,11 @@ const Portrait = ({ who, className = '' }) => {
   const c = CAST[who] || CAST.hero_warrior;
   const eye = c.eyes === 'red' ? 'red' : 'ink';
   const shoulder = c.wide ? 6 : 0;
+  const imgUrl = WENDAO_ART.portraits[who];
+  const isFallen = who === 'taixu_fallen';
   return (
     <svg
-      className={`wd-portrait ${className}`}
+      className={`wd-portrait ${imgUrl ? 'has-art' : ''} ${c.ghost ? 'is-ghost' : ''} ${isFallen ? 'is-fallen' : ''} ${className}`}
       viewBox='0 0 120 140'
       aria-hidden
     >
@@ -304,6 +307,17 @@ const Portrait = ({ who, className = '' }) => {
           />
         )}
       </g>
+      {imgUrl && (
+        <image
+          className={`wd-art-img wd-portrait-img${c.ghost ? ' is-ghost' : ''}${isFallen ? ' is-fallen' : ''}`}
+          href={imgUrl}
+          x='0'
+          y='0'
+          width='120'
+          height='140'
+          preserveAspectRatio='xMidYMid slice'
+        />
+      )}
     </svg>
   );
 };

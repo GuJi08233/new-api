@@ -216,21 +216,17 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .blackjack-card.is-back {
-  border-color: rgba(var(--semi-indigo-5), 0.5);
-  background: repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.14) 0 4px,
-      transparent 4px 10px
-    ),
-    var(--semi-color-primary);
+  border-color: rgba(217, 179, 98, 0.72);
+  background:
+    url('/games/art/hub/card-back.webp') center / cover no-repeat,
+    #132245;
+  box-shadow:
+    0 6px 14px -8px rgba(15, 23, 42, 0.65),
+    inset 0 0 0 1px rgba(251, 191, 36, 0.35);
 }
 
 .blackjack-card.is-back::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 5px;
+  content: none;
 }
 
 body[theme-mode='dark'] .blackjack-card:not(.is-back) {

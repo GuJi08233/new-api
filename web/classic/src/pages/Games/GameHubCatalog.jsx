@@ -36,6 +36,7 @@ import { useTranslation } from 'react-i18next';
 import { GAME_SECTIONS } from '../../constants';
 import { GAME_ICONS } from './registry';
 import { formatCoins, signed } from './common/api';
+import { SECTION_BANNERS } from './common/gameArt';
 
 const { Text } = Typography;
 
@@ -317,102 +318,117 @@ const GameHubCatalog = ({
                 </Button>
               </div>
             )}
-            {visibleSections.map(({ section, games: sectionGames }) => (
-              <section
-                id={`games-section-${section.key}`}
-                className='games-play-section'
-                key={section.key}
-              >
-                <div className='games-play-section-head'>
-                  <h3>{sectionMap[section.key].name}</h3>
-                  <Text type='tertiary' className='na-tabular-nums'>
-                    {sectionGames.length}
-                  </Text>
-                </div>
-                <p className='games-play-section-desc'>
-                  {sectionMap[section.key].description}
-                </p>
-                <div className='games-list'>
-                  {sectionGames.map((game) => {
-                    const meta = gameMetaMap[game.key];
-                    const Icon = GAME_ICONS[game.key] || Gamepad2;
-                    const left = rewardsLeft(game);
-                    return (
-                      <article className='games-card-shell' key={game.key}>
-                        <button
-                          type='button'
-                          className='games-list-card'
-                          onClick={() => onNavigateGame(game.key)}
-                        >
-                          <span
-                            className={`games-list-cover cover-${game.key}`}
+            {visibleSections.map(({ section, games: sectionGames }) => {
+              const bannerUrl = SECTION_BANNERS[section.key];
+              return (
+                <section
+                  id={`games-section-${section.key}`}
+                  className='games-play-section'
+                  key={section.key}
+                >
+                  <div
+                    className={`games-play-section-banner ${bannerUrl ? 'has-art' : ''} is-sec-${section.key}`}
+                    style={
+                      bannerUrl
+                        ? { '--section-art': `url(${bannerUrl})` }
+                        : undefined
+                    }
+                  >
+                    <div className='games-play-section-head'>
+                      <h3>{sectionMap[section.key].name}</h3>
+                      <Text
+                        type='tertiary'
+                        className='na-tabular-nums games-section-pill-count'
+                      >
+                        {sectionGames.length}
+                      </Text>
+                    </div>
+                    <p className='games-play-section-desc'>
+                      {sectionMap[section.key].description}
+                    </p>
+                  </div>
+                  <div className='games-list'>
+                    {sectionGames.map((game) => {
+                      const meta = gameMetaMap[game.key];
+                      const Icon = GAME_ICONS[game.key] || Gamepad2;
+                      const left = rewardsLeft(game);
+                      return (
+                        <article className='games-card-shell' key={game.key}>
+                          <button
+                            type='button'
+                            className='games-list-card'
+                            onClick={() => onNavigateGame(game.key)}
                           >
-                            <Icon size={32} />
-                          </span>
-                          <span className='games-list-body'>
-                            <span className='games-list-head'>
-                              <span className='games-list-title'>
-                                {meta.name}
+                            <span
+                              className={`games-list-cover cover-${game.key}`}
+                            >
+                              <Icon size={32} />
+                            </span>
+                            <span className='games-list-body'>
+                              <span className='games-list-head'>
+                                <span className='games-list-title'>
+                                  {meta.name}
+                                </span>
+                                {meta.isNew && (
+                                  <span className='games-new-badge'>
+                                    {t('新')}
+                                  </span>
+                                )}
+                                {left > 0 && (
+                                  <span className='games-reward-badge'>
+                                    {t('可领 {{count}}', { count: left })}
+                                  </span>
+                                )}
+                                {left === 0 && (
+                                  <span className='games-reward-badge is-done'>
+                                    {t('已领满')}
+                                  </span>
+                                )}
+                                <span
+                                  className={`games-kind-tag kind-${game.kind}`}
+                                >
+                                  {kindMap[game.kind]?.name}
+                                </span>
                               </span>
-                              {meta.isNew && (
-                                <span className='games-new-badge'>
-                                  {t('新')}
-                                </span>
-                              )}
-                              {left > 0 && (
-                                <span className='games-reward-badge'>
-                                  {t('可领 {{count}}', { count: left })}
-                                </span>
-                              )}
-                              {left === 0 && (
-                                <span className='games-reward-badge is-done'>
-                                  {t('已领满')}
-                                </span>
-                              )}
-                              <span
-                                className={`games-kind-tag kind-${game.kind}`}
-                              >
-                                {kindMap[game.kind]?.name}
+                              <span className='games-list-desc'>
+                                {meta.description}
+                              </span>
+                              <span className='games-list-meta'>
+                                {gameProgress(game, t, symbol).map((line) => (
+                                  <span key={line}>{line}</span>
+                                ))}
                               </span>
                             </span>
-                            <span className='games-list-desc'>
-                              {meta.description}
-                            </span>
-                            <span className='games-list-meta'>
-                              {gameProgress(game, t, symbol).map((line) => (
-                                <span key={line}>{line}</span>
-                              ))}
-                            </span>
-                          </span>
-                        </button>
-                        <button
-                          type='button'
-                          className={`games-favorite ${favorites.includes(game.key) ? 'is-active' : ''}`}
-                          aria-pressed={favorites.includes(game.key)}
-                          aria-label={
-                            favorites.includes(game.key)
-                              ? t('取消收藏 {{name}}', {
-                                  name: meta.name,
-                                })
-                              : t('收藏 {{name}}', { name: meta.name })
-                          }
-                          onClick={() => toggleFavorite(game.key)}
-                        >
-                          <Star
-                            size={17}
-                            fill={
+                          </button>
+                          <button
+                            type='button'
+                            className={`games-favorite ${favorites.includes(game.key) ? 'is-active' : ''}`}
+                            aria-pressed={favorites.includes(game.key)}
+                            aria-label={
                               favorites.includes(game.key)
-                                ? 'currentColor'
-                                : 'none'
+                                ? t('取消收藏 {{name}}', {
+                                    name: meta.name,
+                                  })
+                                : t('收藏 {{name}}', { name: meta.name })
                             }
-                          />
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
+                            onClick={() => toggleFavorite(game.key)}
+                          >
+                            <Star
+                              size={17}
+                              fill={
+                                favorites.includes(game.key)
+                                  ? 'currentColor'
+                                  : 'none'
+                              }
+                            />
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </>
         ) : (
           <Empty

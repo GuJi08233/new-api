@@ -184,6 +184,8 @@ const Slots = () => {
   const [balance, setBalance] = useState(0);
   const [bet, setBet] = useState(1);
   const [spinning, setSpinning] = useState(false);
+  // 前两个转轮停在同一符号时点亮第三个转轮的悬念光效，增强开奖期待感。
+  const [anticipating, setAnticipating] = useState(false);
   // 上一次旋转的结果 { result } 或失败原因 { error }。
   const [outcome, setOutcome] = useState(null);
   const auto = useAutoPlay();
@@ -244,6 +246,7 @@ const Slots = () => {
       if (motionRef.current) {
         cancelAnimationFrame(motionRef.current.frame);
         motionRef.current.sounds?.forEach(clearTimeout);
+        clearTimeout(motionRef.current.anticipationTimer);
       }
       motionRef.current = null;
     },
@@ -279,6 +282,8 @@ const Slots = () => {
         // 旋转被拒绝或请求没有得到答复：页面上的余额与今日输赢可能已经过时(请求也可能已经结算)，重新读取。
         loadInfo(true);
       }
+      clearTimeout(motion.anticipationTimer);
+      setAnticipating(false);
       setOutcome(motion.response);
       setSpinning(false);
       if (result) {
@@ -313,6 +318,7 @@ const Slots = () => {
     motionRef.current = motion;
     playSound('start');
     setSpinning(true);
+    setAnticipating(false);
     setOutcome(null);
     // 转动过程就是开奖过程，系统要求减少动态效果时也照常播放，停在服务端选出的结果上。
     animateSpin(motion, stripRefs.current, () => settleSpin(motion));
@@ -339,10 +345,31 @@ const Slots = () => {
       now,
     );
     motion.sounds = scheduleStopSounds(motion, now);
+    const stops = response.result?.stops;
+    if (
+      stops?.length >= 3 &&
+      rule.reels[0]?.[stops[0]] &&
+      rule.reels[0][stops[0]] === rule.reels[1]?.[stops[1]]
+    ) {
+      const reel2StopMs = Math.max(
+        (motion.reels[1].plan.decelAt + STOP_DURATION - now) * 1000,
+        0,
+      );
+      motion.anticipationTimer = setTimeout(() => {
+        if (motionRef.current === motion) {
+          setAnticipating(true);
+          playSound('fever');
+        }
+      }, reel2StopMs);
+    }
   }, [rule, stake, t, settleSpin]);
 
   const canSpin =
-    !!rule && !spinning && stake >= minBet && stake <= balance && stake <= maxBet;
+    !!rule &&
+    !spinning &&
+    stake >= minBet &&
+    stake <= balance &&
+    stake <= maxBet;
   auto.bind(() => (canSpin ? spin() : auto.stop()));
 
   useWagerShortcut(spin, canSpin && !auto.active);
@@ -454,7 +481,13 @@ const Slots = () => {
           {rule.reels.map((strip, index) => (
             <div
               key={index}
-              className={index < hitReels ? 'slots-reel is-hit' : 'slots-reel'}
+              className={[
+                'slots-reel',
+                index < hitReels ? 'is-hit' : '',
+                anticipating && index === 2 ? 'is-anticipating' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
             >
               <div
                 className='slots-strip'

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { WENDAO_ART } from '../../common/gameArt';
 import { ink, pinePath, ridge, scatter, stroke } from './ink';
 
 // 五章的水墨底图：青岚山、赤霞原、北冥寒渊、万妖林、九幽。画布 800×520，铺满容器(多出的部分裁掉)。每章的色调来自
@@ -300,9 +301,10 @@ const Jiuyou = () => {
 
 const SCENES = [Qinglan, Chixia, Hanyuan, Wanyao, Jiuyou];
 
-// ChapterScene 是第 chapter 章(从 0 起)的底图。
+// ChapterScene 是第 chapter 章(从 0 起)的底图：底层保留矢量水墨作为即时占位与降级，上层铺设水墨淡彩插画。
 const ChapterScene = ({ chapter, className = '' }) => {
   const Scene = SCENES[chapter] || Qinglan;
+  const imgUrl = WENDAO_ART.scenes[chapter] || WENDAO_ART.scenes[0];
   return (
     <svg
       className={`wd-scene is-ch${chapter + 1} ${className}`}
@@ -311,6 +313,17 @@ const ChapterScene = ({ chapter, className = '' }) => {
       aria-hidden
     >
       <Scene />
+      {imgUrl && (
+        <image
+          className='wd-art-img wd-scene-art-img'
+          href={imgUrl}
+          x='0'
+          y='0'
+          width={W}
+          height={H}
+          preserveAspectRatio='xMidYMid slice'
+        />
+      )}
     </svg>
   );
 };
