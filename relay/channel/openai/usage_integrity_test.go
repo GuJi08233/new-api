@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -106,6 +107,81 @@ func TestResponsesTerminalUsagePreservesDetailsAndExplicitZero(t *testing.T) {
 			assert.Equal(t, tt.reasoning, usage.CompletionTokenDetails.ReasoningTokens)
 			assert.Equal(t, tt.cached, usage.PromptTokensDetails.CachedTokens)
 			assert.Contains(t, recorder.Body.String(), `"type":"response.`+tt.event+`"`)
+		})
+	}
+}
+
+func TestOA2ChatStreamExtractsMiniMaxCachedTokens(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	info := newOpenAIStreamWriteRelayInfo(relayconstant.RelayModeChatCompletions, types.RelayFormatOpenAI)
+	info.ChannelType = constant.ChannelTypeOA2
+	info.SupportStreamOptions = true
+	info.ShouldIncludeUsage = true
+
+	frames := "data: {\"id\":\"076da84b\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"OK.\"}}],\"created\":1797158219,\"model\":\"MiniMax-M3.1-Flash\",\"object\":\"chat.completion.chunk\",\"usage\":null}\n\n" +
+		"data: {\"id\":\"076da84b\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"delta\":{\"role\":\"assistant\"}}],\"created\":1797158219,\"model\":\"MiniMax-M3.1-Flash\",\"object\":\"chat.completion.chunk\",\"usage\":null}\n\n" +
+		"data: {\"id\":\"076da84b\",\"choices\":[],\"created\":1797158219,\"model\":\"MiniMax-M3.1-Flash\",\"object\":\"chat.completion.chunk\",\"usage\":{\"total_tokens\":4884,\"prompt_tokens\":4880,\"completion_tokens\":4,\"prompt_tokens_details\":{\"cached_tokens\":4864}}}\n\n" +
+		"data: [DONE]\n\n"
+
+	usage, apiErr := OaiStreamHandler(c, info, &http.Response{Body: io.NopCloser(strings.NewReader(frames))})
+	require.Nil(t, apiErr)
+	require.NotNil(t, usage)
+	assert.Equal(t, 4880, usage.PromptTokens)
+	assert.Equal(t, 4, usage.CompletionTokens)
+	assert.Equal(t, 4864, usage.PromptTokensDetails.CachedTokens)
+	assert.Contains(t, recorder.Body.String(), `"cached_tokens":4864`)
+}
+
+func TestApplyUsagePostProcessingOA2Fallbacks(t *testing.T) {
+	tests := []struct {
+		name        string
+		channelType int
+		usage       dto.Usage
+		body        string
+		wantCached  int
+	}{
+		{
+			name:        "OA2 keeps standard prompt_tokens_details.cached_tokens",
+			channelType: constant.ChannelTypeOA2,
+			usage:       dto.Usage{PromptTokens: 4880, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 4864}, PromptCacheHitTokens: 100},
+			wantCached:  4864,
+		},
+		{
+			name:        "OA2 falls back to input_tokens_details.cached_tokens",
+			channelType: constant.ChannelTypeOA2,
+			usage:       dto.Usage{PromptTokens: 1000, InputTokensDetails: &dto.InputTokenDetails{CachedTokens: 800}},
+			wantCached:  800,
+		},
+		{
+			name:        "OA2 falls back to prompt_cache_hit_tokens",
+			channelType: constant.ChannelTypeOA2,
+			usage:       dto.Usage{PromptTokens: 1000, PromptCacheHitTokens: 640},
+			wantCached:  640,
+		},
+		{
+			name:        "OA2 falls back to llama.cpp timings.cache_n",
+			channelType: constant.ChannelTypeOA2,
+			usage:       dto.Usage{PromptTokens: 1000},
+			body:        `{"timings":{"cache_n":512}}`,
+			wantCached:  512,
+		},
+		{
+			name:        "OA2 ignores negative timings.cache_n",
+			channelType: constant.ChannelTypeOA2,
+			usage:       dto.Usage{PromptTokens: 1000},
+			body:        `{"timings":{"cache_n":-50}}`,
+			wantCached:  0,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{ChannelType: tc.channelType}}
+			usage := tc.usage
+			applyUsagePostProcessing(info, &usage, []byte(tc.body))
+			assert.Equal(t, tc.wantCached, usage.PromptTokensDetails.CachedTokens)
 		})
 	}
 }

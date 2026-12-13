@@ -80,3 +80,49 @@ func TestSetupRequestHeaderSendsCredentialsOnlyForNonEmptyKey(t *testing.T) {
 		})
 	}
 }
+
+func TestConvertOpenAIRequestStreamOptionsPolicy(t *testing.T) {
+	tests := []struct {
+		name                 string
+		channelType          int
+		supportStreamOptions bool
+		wantPreserved        bool
+	}{
+		{name: "OA2 with SupportStreamOptions keeps stream_options", channelType: constant.ChannelTypeOA2, supportStreamOptions: true, wantPreserved: true},
+		{name: "OA2 keeps stream_options even without flag", channelType: constant.ChannelTypeOA2, supportStreamOptions: false, wantPreserved: true},
+		{name: "OpenAI keeps stream_options", channelType: constant.ChannelTypeOpenAI, supportStreamOptions: true, wantPreserved: true},
+		{name: "Azure keeps stream_options", channelType: constant.ChannelTypeAzure, supportStreamOptions: true, wantPreserved: true},
+		{name: "Custom without SupportStreamOptions clears stream_options", channelType: constant.ChannelTypeCustom, supportStreamOptions: false, wantPreserved: false},
+		{name: "OpenRouter without SupportStreamOptions clears stream_options", channelType: constant.ChannelTypeOpenRouter, supportStreamOptions: false, wantPreserved: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &dto.GeneralOpenAIRequest{
+				Model:         "MiniMax-M3.1-Flash",
+				Stream:        common.GetPointer(true),
+				StreamOptions: &dto.StreamOptions{IncludeUsage: common.GetPointer(true)},
+			}
+			info := &relaycommon.RelayInfo{
+				OriginModelName: "MiniMax-M3.1-Flash",
+				IsStream:        true,
+				ChannelMeta: &relaycommon.ChannelMeta{
+					UpstreamModelName:    "MiniMax-M3.1-Flash",
+					ChannelType:          tc.channelType,
+					SupportStreamOptions: tc.supportStreamOptions,
+				},
+			}
+			got, err := (&Adaptor{}).ConvertOpenAIRequest(nil, info, req)
+			require.NoError(t, err)
+			converted, ok := got.(*dto.GeneralOpenAIRequest)
+			require.True(t, ok)
+			if tc.wantPreserved {
+				require.NotNil(t, converted.StreamOptions)
+				require.NotNil(t, converted.StreamOptions.IncludeUsage)
+				assert.True(t, *converted.StreamOptions.IncludeUsage)
+			} else {
+				assert.Nil(t, converted.StreamOptions)
+			}
+		})
+	}
+}
