@@ -58,6 +58,7 @@ const ChannelsActions = ({
   activePage,
   pageSize,
   setActivePage,
+  onOpenVirtualCapture,
   t,
 }) => {
   return (
@@ -91,7 +92,9 @@ const ChannelsActions = ({
               if (statusFilter === 'archived') {
                 Modal.confirm({
                   title: t('确定是否要恢复所选通道？'),
-                  content: t('恢复后通道将处于手动禁用状态，确认可用后可再启用'),
+                  content: t(
+                    '恢复后通道将处于手动禁用状态，确认可用后可再启用',
+                  ),
                   onOk: () => batchRestoreChannels(),
                 });
               } else {
@@ -105,7 +108,9 @@ const ChannelsActions = ({
               }
             }}
           >
-            {statusFilter === 'archived' ? t('恢复所选通道') : t('归档所选通道')}
+            {statusFilter === 'archived'
+              ? t('恢复所选通道')
+              : t('归档所选通道')}
           </Button>
 
           <Button
@@ -250,6 +255,15 @@ const ChannelsActions = ({
               {t('批量操作')}
             </Button>
           </Dropdown>
+
+          <Button
+            size='small'
+            type='tertiary'
+            className='w-full md:w-auto'
+            onClick={() => onOpenVirtualCapture?.()}
+          >
+            {t('虚拟录制模型')}
+          </Button>
 
           <CompactModeToggle
             compactMode={compactMode}

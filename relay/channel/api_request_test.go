@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -612,4 +614,169 @@ func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.
 	require.Equal(t, "Codex CLI", upstreamReq.Header.Get("Originator"))
 	require.Equal(t, "sess-123", upstreamReq.Header.Get("Session_id"))
 	require.Empty(t, upstreamReq.Header.Get("X-Codex-Beta-Features"))
+}
+
+func TestProcessHeaderOverride_DynamicSessionIDAndUUIDPlaceholders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("prefers extracted client session_id and never interpolates api_key inside it", func(t *testing.T) {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		ctx.Set(common.RequestSessionIdentityKey, common.RequestSessionIdentity{
+			SessionID: "client-{api_key}-sess",
+		})
+
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ApiKey: "secret-upstream-key",
+				HeadersOverride: map[string]any{
+					"X-Claude-Code-Session-Id": "{session_id}",
+					"Session_id":               "prefix-{session_id}",
+					"X-Client-Request-Id":      "{uuid}",
+					"X-Another-Id":             "{uuid}",
+					"Authorization":            "Bearer {api_key}",
+				},
+			},
+		}
+
+		headers, err := processHeaderOverride(info, ctx)
+		require.NoError(t, err)
+		assert.Equal(t, "client-{api_key}-sess", headers["x-claude-code-session-id"])
+		assert.Equal(t, "prefix-client-{api_key}-sess", headers["session_id"])
+		assert.Equal(t, "Bearer secret-upstream-key", headers["authorization"])
+		_, err = uuid.Parse(headers["x-client-request-id"])
+		require.NoError(t, err)
+		_, err = uuid.Parse(headers["x-another-id"])
+		require.NoError(t, err)
+		assert.NotEqual(t, headers["x-client-request-id"], headers["x-another-id"])
+	})
+
+	t.Run("derives deterministic conversation UUID across turns when client sends no session header", func(t *testing.T) {
+		turn1 := []byte(`{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"refactor auth"},{"role":"assistant","content":"sure"}]}`)
+		turn2 := []byte(`{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"refactor auth"},{"role":"assistant","content":"sure"},{"role":"user","content":"next step"}]}`)
+
+		resolveFor := func(userID int, body []byte) map[string]string {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+			ctx.Set(common.KeyRequestBody, body)
+			info := &relaycommon.RelayInfo{
+				UserId:  userID,
+				TokenId: 7,
+				ChannelMeta: &relaycommon.ChannelMeta{
+					HeadersOverride: map[string]any{
+						"X-Claude-Code-Session-Id": "{session_id}",
+						"Session_id":               "{session_id}",
+					},
+				},
+			}
+			headers, err := processHeaderOverride(info, ctx)
+			require.NoError(t, err)
+			return headers
+		}
+
+		h1 := resolveFor(10, turn1)
+		h2 := resolveFor(10, turn2)
+		hOtherUser := resolveFor(11, turn1)
+
+		_, err := uuid.Parse(h1["x-claude-code-session-id"])
+		require.NoError(t, err)
+		assert.Equal(t, h1["x-claude-code-session-id"], h1["session_id"])
+		assert.Equal(t, h1["x-claude-code-session-id"], h2["x-claude-code-session-id"])
+		assert.NotEqual(t, h1["x-claude-code-session-id"], hOtherUser["x-claude-code-session-id"])
+	})
+
+	t.Run("channel test falls back to generated UUID instead of sending literal placeholder", func(t *testing.T) {
+		info := &relaycommon.RelayInfo{
+			IsChannelTest: true,
+			ChannelMeta: &relaycommon.ChannelMeta{
+				HeadersOverride: map[string]any{
+					"Session_id":          "{session_id}",
+					"X-Client-Request-Id": "{uuid}",
+				},
+			},
+		}
+
+		headers, err := processHeaderOverride(info, nil)
+		require.NoError(t, err)
+		_, err = uuid.Parse(headers["session_id"])
+		require.NoError(t, err)
+		_, err = uuid.Parse(headers["x-client-request-id"])
+		require.NoError(t, err)
+	})
+}
+
+func TestDoRequest_RecordsChannelRequestCaptureWhenActive(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service.InitHttpClient()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer upstream.Close()
+
+	const channelID = 98765
+	t.Cleanup(func() {
+		service.ClearChannelRequestCapture(channelID)
+	})
+
+	send := func(isChannelTest bool) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		rawBody := `{"model":"claude-sonnet-4-5","system":[{"type":"text","text":"You are Claude Code"}],"messages":[{"role":"user","content":"hi"}]}`
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages?beta=true", strings.NewReader(rawBody))
+		c.Request.Header.Set("Authorization", "Bearer sk-client-gateway-token")
+		c.Request.Header.Set("User-Agent", "claude-cli/2.1.327 (external, cli)")
+		c.Request.Header.Set("X-App", "cli")
+		c.Request.Header.Set("Anthropic-Beta", "claude-code-20250219")
+		c.Set(common.KeyRequestBody, []byte(rawBody))
+
+		req, err := http.NewRequest(http.MethodPost, upstream.URL+"/v1/messages?beta=true", strings.NewReader(rawBody))
+		require.NoError(t, err)
+		req.Header.Set("X-Api-Key", "sk-ant-upstream-secret")
+
+		info := &relaycommon.RelayInfo{
+			IsChannelTest:   isChannelTest,
+			OriginModelName: "claude-sonnet-4-5",
+			ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelId:         channelID,
+				UpstreamModelName: "claude-sonnet-4-5",
+				ChannelSetting: dto.ChannelSettings{
+					PassThroughBodyEnabled:    true,
+					PassThroughHeadersEnabled: true,
+				},
+			},
+		}
+
+		resp, err := doRequest(c, req, info)
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		_ = resp.Body.Close()
+	}
+
+	// Inactive channel records nothing.
+	send(false)
+	assert.Empty(t, service.GetChannelRequestCapture(channelID).Items)
+
+	// Active channel records real client requests, scrubs secrets, and skips channel tests.
+	service.StartChannelRequestCapture(channelID, 5*time.Minute, 5, true)
+	send(true)
+	assert.Empty(t, service.GetChannelRequestCapture(channelID).Items)
+
+	send(false)
+	snap := service.GetChannelRequestCapture(channelID)
+	require.Len(t, snap.Items, 1)
+	item := snap.Items[0]
+	assert.Equal(t, http.MethodPost, item.Method)
+	assert.Equal(t, "/v1/messages?beta=true", item.ClientPath)
+	assert.Equal(t, http.StatusOK, item.UpstreamStatus)
+	assert.True(t, item.PassThroughBody)
+	assert.True(t, item.PassThroughHeaders)
+	assert.Equal(t, []string{service.ChannelCaptureRedactedValue}, item.ClientHeaders["Authorization"])
+	assert.Equal(t, []string{"claude-cli/2.1.327 (external, cli)"}, item.ClientHeaders["User-Agent"])
+	assert.Equal(t, []string{"cli"}, item.ClientHeaders["X-App"])
+	assert.Equal(t, []string{service.ChannelCaptureRedactedValue}, item.UpstreamHeaders["X-Api-Key"])
+	assert.Equal(t, []string{"claude-cli/2.1.327 (external, cli)"}, item.UpstreamHeaders["User-Agent"])
+	assert.Contains(t, item.RequestBody, `"You are Claude Code"`)
 }

@@ -49,6 +49,10 @@ func Distribute() func(c *gin.Context) {
 			abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
 		}
+		// 虚拟录制模型：仅拦截管理员开启的短时录制模型请求，零上游/零扣费返回模拟响应
+		if handleVirtualRequestCapture(c, modelRequest.Model) {
+			return
+		}
 		// Probe Guard:实时检测单 IP 短窗口遍历多模型的批量测活行为,命中即拒绝并封禁来源 IP
 		if probeErr := service.CheckProbeGuard(c, modelRequest.Model); probeErr != nil {
 			abortWithOpenAiMessage(c, http.StatusTooManyRequests, i18n.T(c, i18n.MsgRiskProbeGuardBlocked), types.ErrorCodeAccessDenied)

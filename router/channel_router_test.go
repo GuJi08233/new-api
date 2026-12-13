@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -113,6 +114,10 @@ func TestSetApiRouterChannelPermissionRevocation(t *testing.T) {
 		{http.MethodPost, "/codex/oauth/start"}, {http.MethodPost, "/codex/oauth/complete"},
 		{http.MethodPost, "/1/codex/oauth/start"}, {http.MethodPost, "/1/codex/oauth/complete"},
 		{http.MethodPost, "/1/codex/refresh"}, {http.MethodGet, "/1/codex/usage"},
+		{http.MethodGet, "/request_capture/virtual"}, {http.MethodPost, "/request_capture/virtual/start"},
+		{http.MethodPost, "/request_capture/virtual/stop"}, {http.MethodDelete, "/request_capture/virtual"},
+		{http.MethodGet, "/1/request_capture"}, {http.MethodPost, "/1/request_capture/start"},
+		{http.MethodPost, "/1/request_capture/stop"}, {http.MethodDelete, "/1/request_capture"},
 	} {
 		t.Run(route.method+" "+route.path, func(t *testing.T) {
 			recorder, response := channelRouterRequest(t, engine, admin, route.method, route.path, "{}")
@@ -133,4 +138,52 @@ func TestSetApiRouterChannelRootRestrictionsRemain(t *testing.T) {
 		assert.Equal(t, false, response["success"])
 		assert.Equal(t, i18n.T(nil, i18n.MsgAuthInsufficientPrivilege), response["message"])
 	}
+}
+
+func TestSetApiRouterChannelRequestCaptureLifecycle(t *testing.T) {
+	db, engine, admin := channelRouterFixture(t)
+	channel := model.Channel{Name: "capture-ch", Type: 1, Key: "secret", Status: common.ChannelStatusEnabled}
+	require.NoError(t, db.Create(&channel).Error)
+	t.Cleanup(func() {
+		service.ClearChannelRequestCapture(channel.Id)
+		service.ClearVirtualRequestCapture()
+	})
+
+	require.NoError(t, authz.SetUserPermissions(admin.Id, authz.PermissionsMap{
+		authz.ResourceChannel: {authz.ActionSensitiveWrite: true},
+	}))
+
+	// Virtual model capture start -> get -> stop -> clear
+	rec, resp := channelRouterRequest(t, engine, admin, http.MethodPost, "/request_capture/virtual/start", `{"model_name":"claude-capture","duration_seconds":300,"max_items":5,"only_self":true}`)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
+	data := resp["data"].(map[string]any)
+	assert.Equal(t, true, data["recording"])
+	assert.Equal(t, "claude-capture", data["model_name"])
+	assert.Equal(t, true, data["only_self"])
+
+	rec, resp = channelRouterRequest(t, engine, admin, http.MethodPost, "/request_capture/virtual/stop", "")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
+	assert.Equal(t, false, resp["data"].(map[string]any)["recording"])
+
+	rec, resp = channelRouterRequest(t, engine, admin, http.MethodDelete, "/request_capture/virtual", "")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
+
+	// Channel capture start -> stop -> clear
+	chBase := fmt.Sprintf("/%d/request_capture", channel.Id)
+	rec, resp = channelRouterRequest(t, engine, admin, http.MethodPost, chBase+"/start", `{"duration_seconds":300,"max_items":5}`)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
+	assert.Equal(t, true, resp["data"].(map[string]any)["recording"])
+
+	rec, resp = channelRouterRequest(t, engine, admin, http.MethodPost, chBase+"/stop", "")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
+	assert.Equal(t, false, resp["data"].(map[string]any)["recording"])
+
+	rec, resp = channelRouterRequest(t, engine, admin, http.MethodDelete, chBase, "")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, true, resp["success"])
 }

@@ -279,6 +279,10 @@ func ListModels(c *gin.Context, modelType int) {
 		}
 	}
 
+	if captureModel := service.ActiveVirtualCaptureModelForUser(c.GetInt("id")); captureModel != "" && !common.StringsContains(userModelNames, captureModel) {
+		userModelNames = append(userModelNames, captureModel)
+	}
+
 	ownerByModel := map[string]string{}
 	if len(ownerGroups) > 0 {
 		ownerByModel = getPreferredModelOwners(userModelNames, ownerGroups)

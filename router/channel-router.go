@@ -81,4 +81,12 @@ var channelPermissionRoutes = []permissionRoute{
 	{method: http.MethodPost, path: "/upstream_updates/apply_all", permission: authz.ChannelWrite, handler: controller.ApplyAllChannelUpstreamModelUpdates},
 	{method: http.MethodPost, path: "/upstream_updates/detect", permission: authz.ChannelOperate, handler: controller.DetectChannelUpstreamModelUpdates},
 	{method: http.MethodPost, path: "/upstream_updates/detect_all", permission: authz.ChannelOperate, handler: controller.DetectAllChannelUpstreamModelUpdates},
+	{method: http.MethodGet, path: "/request_capture/virtual", permission: authz.ChannelSensitiveWrite, handler: controller.GetVirtualRequestCapture},
+	{method: http.MethodPost, path: "/request_capture/virtual/start", permission: authz.ChannelSensitiveWrite, handler: controller.StartVirtualRequestCapture},
+	{method: http.MethodPost, path: "/request_capture/virtual/stop", permission: authz.ChannelSensitiveWrite, handler: controller.StopVirtualRequestCapture},
+	{method: http.MethodDelete, path: "/request_capture/virtual", permission: authz.ChannelSensitiveWrite, handler: controller.ClearVirtualRequestCapture},
+	{method: http.MethodGet, path: "/:id/request_capture", permission: authz.ChannelSensitiveWrite, handler: controller.GetChannelRequestCapture},
+	{method: http.MethodPost, path: "/:id/request_capture/start", permission: authz.ChannelSensitiveWrite, handler: controller.StartChannelRequestCapture},
+	{method: http.MethodPost, path: "/:id/request_capture/stop", permission: authz.ChannelSensitiveWrite, handler: controller.StopChannelRequestCapture},
+	{method: http.MethodDelete, path: "/:id/request_capture", permission: authz.ChannelSensitiveWrite, handler: controller.ClearChannelRequestCapture},
 }

@@ -40,6 +40,7 @@ import {
   CLAUDE_CLI_HEADER_PASSTHROUGH_TEMPLATE,
   CODEX_CLI_HEADER_PASSTHROUGH_TEMPLATE,
 } from '../../../../constants/channel-affinity-template.constants';
+import { CLIENT_PARAM_DISGUISE_TEMPLATES } from '../../../../constants/client-disguise-presets.constants';
 
 const { Text } = Typography;
 
@@ -390,6 +391,7 @@ const AWS_BEDROCK_ANTHROPIC_COMPAT_TEMPLATE = {
 const TEMPLATE_GROUP_OPTIONS = [
   { label: '基础模板', value: 'basic' },
   { label: '场景模板', value: 'scenario' },
+  { label: '客户端伪装', value: 'disguise' },
 ];
 
 const TEMPLATE_PRESET_CONFIG = {
@@ -435,6 +437,7 @@ const TEMPLATE_PRESET_CONFIG = {
     kind: 'operations',
     payload: AWS_BEDROCK_ANTHROPIC_COMPAT_TEMPLATE,
   },
+  ...CLIENT_PARAM_DISGUISE_TEMPLATES,
 };
 
 const FIELD_GUIDE_TARGET_OPTIONS = [
@@ -1125,15 +1128,24 @@ const ParamOverrideEditorModal = ({ visible, value, onSave, onCancel }) => {
     }
   }, [operations, selectedOperationId]);
 
+  const templateGroupOptions = useMemo(
+    () =>
+      TEMPLATE_GROUP_OPTIONS.map((item) => ({
+        value: item.value,
+        label: t(item.label),
+      })),
+    [t],
+  );
+
   const templatePresetOptions = useMemo(
     () =>
       Object.entries(TEMPLATE_PRESET_CONFIG)
         .filter(([, config]) => config.group === templateGroupKey)
         .map(([value, config]) => ({
           value,
-          label: config.label,
+          label: t(config.label),
         })),
-    [templateGroupKey],
+    [templateGroupKey, t],
   );
 
   useEffect(() => {
@@ -1927,11 +1939,11 @@ const ParamOverrideEditorModal = ({ visible, value, onSave, onCancel }) => {
               <Tag color='grey'>{t('模板')}</Tag>
               <Select
                 value={templateGroupKey}
-                optionList={TEMPLATE_GROUP_OPTIONS}
+                optionList={templateGroupOptions}
                 onChange={(nextValue) =>
                   setTemplateGroupKey(nextValue || 'basic')
                 }
-                style={{ width: 120 }}
+                style={{ width: 130 }}
               />
               <Select
                 value={templatePresetKey}

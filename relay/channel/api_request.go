@@ -2,12 +2,14 @@ package channel
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +25,9 @@ import (
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/tidwall/gjson"
 )
 
 // ApplyUpstreamBodyMetadata 补齐包装请求体的长度和独立重放能力。
@@ -59,7 +63,12 @@ func SetupApiRequestHeader(info *common.RelayInfo, c *gin.Context, req *http.Hea
 	}
 }
 
-const clientHeaderPlaceholderPrefix = "{client_header:"
+const (
+	clientHeaderPlaceholderPrefix = "{client_header:"
+	apiKeyPlaceholder             = "{api_key}"
+	sessionIDPlaceholder          = "{session_id}"
+	uuidPlaceholder               = "{uuid}"
+)
 
 const (
 	headerPassthroughAllKey        = "*"
@@ -199,7 +208,143 @@ func PassesAllClientHeaders(info *common.RelayInfo, c *gin.Context) bool {
 	return false
 }
 
-func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey string) (string, bool, error) {
+func readCachedRequestBodySample(c *gin.Context, maxBytes int64) ([]byte, int64, bool) {
+	if c == nil {
+		return nil, 0, false
+	}
+	if storageRaw, exists := c.Get(common2.KeyBodyStorage); exists && storageRaw != nil {
+		if storage, ok := storageRaw.(common2.BodyStorage); ok {
+			reader, err := storage.NewReader()
+			if err != nil {
+				return nil, 0, false
+			}
+			defer reader.Close()
+			totalSize := storage.Size()
+			data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+			if err != nil {
+				return nil, totalSize, false
+			}
+			truncated := int64(len(data)) > maxBytes
+			if truncated {
+				data = data[:maxBytes]
+			}
+			if totalSize < int64(len(data)) {
+				totalSize = int64(len(data))
+			}
+			return data, totalSize, truncated
+		}
+	}
+	if cached, exists := c.Get(common2.KeyRequestBody); exists && cached != nil {
+		if raw, ok := cached.([]byte); ok {
+			totalSize := int64(len(raw))
+			if totalSize > maxBytes {
+				return slices.Clone(raw[:maxBytes]), totalSize, true
+			}
+			return slices.Clone(raw), totalSize, false
+		}
+	}
+	return nil, 0, false
+}
+
+func resolveHeaderSessionID(info *common.RelayInfo, c *gin.Context, hasClientRequest bool) string {
+	if hasClientRequest && c != nil {
+		if rawIdentity, exists := c.Get(common2.RequestSessionIdentityKey); exists {
+			if identity, ok := rawIdentity.(common2.RequestSessionIdentity); ok {
+				if identity.SessionID != "" {
+					return identity.SessionID
+				}
+				if identity.CacheKey != "" {
+					return identity.CacheKey
+				}
+			}
+		}
+		bodySample, _, _ := readCachedRequestBodySample(c, 64<<10)
+		identity := common2.ExtractRequestSessionIdentity(c.Request.Header, bodySample)
+		if identity.SessionID != "" {
+			return identity.SessionID
+		}
+		if identity.CacheKey != "" {
+			return identity.CacheKey
+		}
+		if derived := deriveConversationSessionUUID(info, bodySample); derived != "" {
+			return derived
+		}
+	}
+	return uuid.NewString()
+}
+
+// deriveConversationSessionUUID produces a stable RFC 4122 UUID from the
+// caller scope and the first user turn so multi-turn conversations from
+// clients without native session headers still share one {session_id}.
+func deriveConversationSessionUUID(info *common.RelayInfo, body []byte) string {
+	if len(body) == 0 || !gjson.ValidBytes(body) {
+		return ""
+	}
+	var seed string
+	if msgs := gjson.GetBytes(body, "messages"); msgs.IsArray() {
+		msgs.ForEach(func(_, item gjson.Result) bool {
+			if strings.EqualFold(item.Get("role").String(), "user") {
+				seed = item.Get("content").Raw
+				return false
+			}
+			return true
+		})
+	}
+	if seed == "" {
+		if input := gjson.GetBytes(body, "input"); input.Exists() {
+			if input.Type == gjson.String {
+				seed = input.Str
+			} else if input.IsArray() {
+				input.ForEach(func(_, item gjson.Result) bool {
+					if strings.EqualFold(item.Get("role").String(), "user") {
+						seed = item.Get("content").Raw
+						return false
+					}
+					return true
+				})
+				if seed == "" {
+					items := input.Array()
+					if len(items) > 0 {
+						seed = items[0].Raw
+					}
+				}
+			}
+		}
+	}
+	if seed == "" {
+		if contents := gjson.GetBytes(body, "contents"); contents.IsArray() {
+			contents.ForEach(func(_, item gjson.Result) bool {
+				if strings.EqualFold(item.Get("role").String(), "user") {
+					seed = item.Get("parts").Raw
+					return false
+				}
+				return true
+			})
+		}
+	}
+	seed = strings.TrimSpace(seed)
+	if seed == "" {
+		return ""
+	}
+	const maxSeedLen = 4096
+	if len(seed) > maxSeedLen {
+		seed = seed[:maxSeedLen]
+	}
+	h := sha256.New()
+	if info != nil {
+		h.Write([]byte(strconv.Itoa(info.UserId)))
+		h.Write([]byte{0})
+		h.Write([]byte(strconv.Itoa(info.TokenId)))
+		h.Write([]byte{0})
+	}
+	h.Write([]byte(seed))
+	sum := h.Sum(nil)
+	sum[6] = (sum[6] & 0x0f) | 0x50
+	sum[8] = (sum[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
+}
+
+func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey string, getSessionID func() string) (string, bool, error) {
 	trimmed := strings.TrimSpace(template)
 	if strings.HasPrefix(trimmed, clientHeaderPlaceholderPrefix) {
 		afterPrefix := trimmed[len(clientHeaderPlaceholderPrefix):]
@@ -219,12 +364,32 @@ func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey str
 		if strings.TrimSpace(clientHeaderValue) == "" {
 			return "", false, nil
 		}
-		// Do not interpolate {api_key} inside client-supplied content.
+		// Do not interpolate placeholders inside client-supplied content.
 		return clientHeaderValue, true, nil
 	}
 
-	if strings.Contains(template, "{api_key}") {
-		template = strings.ReplaceAll(template, "{api_key}", apiKey)
+	if strings.Contains(template, "{") {
+		var sb strings.Builder
+		sb.Grow(len(template))
+		for i := 0; i < len(template); {
+			switch {
+			case strings.HasPrefix(template[i:], apiKeyPlaceholder):
+				sb.WriteString(apiKey)
+				i += len(apiKeyPlaceholder)
+			case strings.HasPrefix(template[i:], sessionIDPlaceholder):
+				if getSessionID != nil {
+					sb.WriteString(getSessionID())
+				}
+				i += len(sessionIDPlaceholder)
+			case strings.HasPrefix(template[i:], uuidPlaceholder):
+				sb.WriteString(uuid.NewString())
+				i += len(uuidPlaceholder)
+			default:
+				sb.WriteByte(template[i])
+				i++
+			}
+		}
+		template = sb.String()
 	}
 	if strings.TrimSpace(template) == "" {
 		return "", false, nil
@@ -236,6 +401,8 @@ func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey str
 // Supported placeholders:
 //   - {api_key}: resolved to the channel API key
 //   - {client_header:<name>}: resolved to the incoming request header value
+//   - {session_id}: resolved to the request session/cache ID, or a conversation-stable UUID
+//   - {uuid}: resolved to a freshly generated RFC 4122 UUID
 //
 // Header passthrough rules (keys only; values are ignored):
 //   - "*": passthrough all incoming headers by name (excluding unsafe headers)
@@ -339,6 +506,16 @@ func resolveHeaderOverrideValues(info *common.RelayInfo, c *gin.Context) (map[st
 		}
 	}
 
+	var resolvedSessionID string
+	sessionIDResolved := false
+	getSessionID := func() string {
+		if !sessionIDResolved {
+			resolvedSessionID = resolveHeaderSessionID(info, c, hasClientRequest)
+			sessionIDResolved = true
+		}
+		return resolvedSessionID
+	}
+
 	for k, v := range headerOverrideSource {
 		if isHeaderPassthroughRuleKey(k) {
 			continue
@@ -358,7 +535,7 @@ func resolveHeaderOverrideValues(info *common.RelayInfo, c *gin.Context) (map[st
 			continue
 		}
 
-		value, include, err := applyHeaderOverridePlaceholders(str, c, info.ApiKey)
+		value, include, err := applyHeaderOverridePlaceholders(str, c, info.ApiKey, getSessionID)
 		if err != nil {
 			return nil, types.NewError(err, types.ErrorCodeChannelHeaderOverrideInvalid)
 		}
@@ -519,11 +696,27 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	if err := ApplyHeaderOverrideToRequest(info, c, prepared); err != nil {
 		return nil, err
 	}
+	var captureDraft *service.CapturedChannelRequest
+	var captureStart time.Time
+	if info != nil && !info.IsChannelTest && info.ChannelId > 0 && c != nil && c.Request != nil && service.IsChannelRequestCaptureActive(info.ChannelId) {
+		captureDraft = buildChannelCaptureDraft(c, prepared, info, fullRequestURL)
+		captureStart = time.Now()
+	}
 	requestCtx := context.Background()
 	if c != nil && c.Request != nil {
 		requestCtx = c.Request.Context()
 	}
 	targetConn, handshakeResp, err := websocket.DefaultDialer.DialContext(requestCtx, fullRequestURL, targetHeader)
+	if captureDraft != nil {
+		captureDraft.DurationMs = time.Since(captureStart).Milliseconds()
+		if handshakeResp != nil {
+			captureDraft.UpstreamStatus = handshakeResp.StatusCode
+		}
+		if err != nil {
+			captureDraft.Error = err.Error()
+		}
+		service.RecordChannelRequestCapture(info.ChannelId, *captureDraft)
+	}
 	if handshakeResp != nil && info != nil && info.ChannelMeta != nil && info.ChannelSetting.PassThroughHeadersEnabled {
 		helper.CopyUpstreamResponseHeaders(c, handshakeResp)
 	}
@@ -570,6 +763,60 @@ func doPreparedRequest(c *gin.Context, req *http.Request, info *common.RelayInfo
 
 func keepUpstreamRedirectResponse(_ *http.Request, _ []*http.Request) error {
 	return http.ErrUseLastResponse
+}
+
+func buildChannelCaptureDraft(c *gin.Context, req *http.Request, info *common.RelayInfo, fallbackURL string) *service.CapturedChannelRequest {
+	draft := &service.CapturedChannelRequest{
+		ChannelID:          info.ChannelId,
+		RequestID:          c.GetString(common2.RequestIdKey),
+		OriginModel:        info.OriginModelName,
+		UpstreamModel:      info.UpstreamModelName,
+		PassThroughBody:    model_setting.GetGlobalSettings().PassThroughRequestEnabled || (info.ChannelMeta != nil && info.ChannelSetting.PassThroughBodyEnabled),
+		PassThroughHeaders: PassesAllClientHeaders(info, c),
+		ClientHeaders:      service.CloneHTTPHeaderMap(c.Request.Header),
+	}
+	if c.Request.URL != nil {
+		draft.ClientPath = c.Request.URL.RequestURI()
+	}
+	if req != nil {
+		draft.Method = req.Method
+		if req.URL != nil {
+			draft.UpstreamURL = req.URL.String()
+		}
+		draft.UpstreamHeaders = service.CloneHTTPHeaderMap(req.Header)
+		if req.Host != "" && (req.URL == nil || req.Host != req.URL.Host) {
+			draft.UpstreamHeaders["Host"] = []string{req.Host}
+		}
+	}
+	if draft.Method == "" {
+		draft.Method = c.Request.Method
+	}
+	if draft.UpstreamURL == "" {
+		draft.UpstreamURL = fallbackURL
+	}
+
+	bodySample, bodySize, truncated := readCachedRequestBodySample(c, service.ChannelCaptureMaxBodyBytes)
+	if len(bodySample) == 0 && req != nil && req.GetBody != nil {
+		if bodyReader, err := req.GetBody(); err == nil && bodyReader != nil {
+			data, readErr := io.ReadAll(io.LimitReader(bodyReader, service.ChannelCaptureMaxBodyBytes+1))
+			_ = bodyReader.Close()
+			if readErr == nil && len(data) > 0 {
+				truncated = int64(len(data)) > service.ChannelCaptureMaxBodyBytes
+				if truncated {
+					data = data[:service.ChannelCaptureMaxBodyBytes]
+				}
+				bodySample = data
+				bodySize = int64(len(data))
+				if req.ContentLength > bodySize {
+					bodySize = req.ContentLength
+				}
+			}
+		}
+	}
+	draft.RequestBody = string(bodySample)
+	draft.RequestBodySize = bodySize
+	draft.RequestBodyTrunc = truncated
+	return draft
 }
 
 func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *common.RelayInfo, headersPrepared bool) (*http.Response, error) {
@@ -620,8 +867,20 @@ func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *commo
 		}
 	}
 
+	var captureDraft *service.CapturedChannelRequest
+	var captureStart time.Time
+	if info != nil && !info.IsChannelTest && info.ChannelId > 0 && c != nil && c.Request != nil && service.IsChannelRequestCaptureActive(info.ChannelId) {
+		captureDraft = buildChannelCaptureDraft(c, req, info, "")
+		captureStart = time.Now()
+	}
+
 	resp, err := relayClient.Do(req)
 	if err != nil {
+		if captureDraft != nil {
+			captureDraft.DurationMs = time.Since(captureStart).Milliseconds()
+			captureDraft.Error = err.Error()
+			service.RecordChannelRequestCapture(info.ChannelId, *captureDraft)
+		}
 		if cancelUpstream != nil {
 			cancelUpstream()
 		}
@@ -629,10 +888,20 @@ func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *commo
 		return nil, types.NewError(err, types.ErrorCodeDoRequestFailed, types.ErrOptionWithHideErrMsg("upstream error: do request failed"))
 	}
 	if resp == nil {
+		if captureDraft != nil {
+			captureDraft.DurationMs = time.Since(captureStart).Milliseconds()
+			captureDraft.Error = "resp is nil"
+			service.RecordChannelRequestCapture(info.ChannelId, *captureDraft)
+		}
 		if cancelUpstream != nil {
 			cancelUpstream()
 		}
 		return nil, errors.New("resp is nil")
+	}
+	if captureDraft != nil {
+		captureDraft.DurationMs = time.Since(captureStart).Milliseconds()
+		captureDraft.UpstreamStatus = resp.StatusCode
+		service.RecordChannelRequestCapture(info.ChannelId, *captureDraft)
 	}
 	if PassesAllClientHeaders(info, c) {
 		if err := decodeUpstreamResponse(resp); err != nil {

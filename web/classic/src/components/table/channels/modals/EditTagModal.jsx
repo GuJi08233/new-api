@@ -27,6 +27,8 @@ import {
   verifyJSON,
   selectFilter,
 } from '../../../../helpers';
+import ClientHeaderPresetDropdown from './ClientHeaderPresetDropdown';
+import { buildMergedHeaderOverrideJson } from '../../../../constants/client-disguise-presets.constants';
 import {
   SideSheet,
   Space,
@@ -670,7 +672,26 @@ const EditTagModal = (props) => {
                     }
                     extraText={
                       <div className='flex flex-col gap-1'>
-                        <div className='flex gap-2 flex-wrap items-center'>
+                        <div className='flex gap-3 flex-wrap items-center'>
+                          <ClientHeaderPresetDropdown
+                            onSelectPreset={(preset, applyMode) => {
+                              try {
+                                const nextJson = buildMergedHeaderOverrideJson(
+                                  inputs.header_override || '',
+                                  preset.headers,
+                                  applyMode,
+                                );
+                                handleInputChange('header_override', nextJson);
+                                showSuccess(t('已应用客户端伪装预设'));
+                              } catch {
+                                showError(
+                                  t(
+                                    '当前请求头覆盖不是合法的 JSON 对象，请先修正后再合并',
+                                  ),
+                                );
+                              }
+                            }}
+                          />
                           <Text
                             className='!text-semi-color-primary cursor-pointer'
                             onClick={() =>
@@ -703,9 +724,22 @@ const EditTagModal = (props) => {
                           <Text type='tertiary' size='small'>
                             {t('支持变量：')}
                           </Text>
-                          <div className='text-xs text-tertiary ml-2'>
+                          <div className='text-xs text-tertiary ml-2 space-y-0.5'>
                             <div>
                               {t('渠道密钥')}: {'{api_key}'}
+                            </div>
+                            <div>
+                              {t('客户端请求头')}:{' '}
+                              {'{client_header:Header-Name}'}
+                            </div>
+                            <div>
+                              {t(
+                                '会话 ID（优先客户端会话，否则按首轮对话稳定生成）',
+                              )}
+                              : {'{session_id}'}
+                            </div>
+                            <div>
+                              {t('随机 UUID（每次请求重新生成）')}: {'{uuid}'}
                             </div>
                           </div>
                         </div>

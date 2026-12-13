@@ -65,6 +65,12 @@ import SingleModelSelectModal from './SingleModelSelectModal';
 import OllamaModelModal from './OllamaModelModal';
 import CodexOAuthModal from './CodexOAuthModal';
 import ParamOverrideEditorModal from './ParamOverrideEditorModal';
+import ChannelRequestCaptureModal from './ChannelRequestCaptureModal';
+import ClientHeaderPresetDropdown from './ClientHeaderPresetDropdown';
+import {
+  buildMergedHeaderOverrideJson,
+  buildMergedParamOverrideJson,
+} from '../../../../constants/client-disguise-presets.constants';
 import JSONEditor from '../../../common/ui/JSONEditor';
 import StatusCodeRiskGuardModal from './StatusCodeRiskGuardModal';
 import ChannelKeyDisplay from '../../../common/ui/ChannelKeyDisplay';
@@ -451,6 +457,7 @@ const EditChannelModal = (props) => {
     useState(false);
   const [paramOverrideEditorVisible, setParamOverrideEditorVisible] =
     useState(false);
+  const [requestCaptureVisible, setRequestCaptureVisible] = useState(false);
 
   // 密钥显示状态
   const [keyDisplayState, setKeyDisplayState] = useState({
@@ -971,6 +978,49 @@ const EditChannelModal = (props) => {
 
   const clearParamOverride = () => {
     handleInputChange('param_override', '');
+  };
+
+  const applyClientHeaderPreset = (preset, applyMode) => {
+    try {
+      const nextJson = buildMergedHeaderOverrideJson(
+        inputs.header_override || '',
+        preset.headers,
+        applyMode,
+      );
+      handleInputChange('header_override', nextJson);
+      showSuccess(t('已应用客户端伪装预设'));
+    } catch {
+      showError(t('当前请求头覆盖不是合法的 JSON 对象，请先修正后再合并'));
+    }
+  };
+
+  const applyCapturedHeaderOverride = (headersMap, applyMode) => {
+    try {
+      const mode = applyMode === 'replace' ? 'replace' : 'merge_overwrite';
+      const nextJson = buildMergedHeaderOverrideJson(
+        inputs.header_override || '',
+        headersMap,
+        mode,
+      );
+      handleInputChange('header_override', nextJson);
+      showSuccess(t('已写入请求头覆盖，请记得点击提交保存渠道配置'));
+    } catch {
+      showError(t('当前请求头覆盖不是合法的 JSON 对象，请先修正后再合并'));
+    }
+  };
+
+  const applyCapturedParamOverride = (operations, applyMode) => {
+    try {
+      const nextJson = buildMergedParamOverrideJson(
+        inputs.param_override || '',
+        operations,
+        applyMode === 'replace' ? 'replace' : 'append',
+      );
+      handleInputChange('param_override', nextJson);
+      showSuccess(t('已写入参数覆盖，请记得点击提交保存渠道配置'));
+    } catch {
+      showError(t('当前参数覆盖不是合法的 JSON 对象，请先修正后再追加'));
+    }
   };
 
   const loadChannel = async () => {
@@ -2902,7 +2952,16 @@ const EditChannelModal = (props) => {
                     }
                     extraText={
                       <div className='flex flex-col gap-1'>
-                        <div className='flex gap-2 flex-wrap items-center'>
+                        <div className='flex gap-3 flex-wrap items-center'>
+                          <ClientHeaderPresetDropdown
+                            onSelectPreset={applyClientHeaderPreset}
+                          />
+                          <Text
+                            className='!text-semi-color-primary cursor-pointer'
+                            onClick={() => setRequestCaptureVisible(true)}
+                          >
+                            {t('录制真实请求')}
+                          </Text>
                           <Text
                             className='!text-semi-color-primary cursor-pointer'
                             onClick={() =>
@@ -2947,9 +3006,22 @@ const EditChannelModal = (props) => {
                           <Text type='tertiary' size='small'>
                             {t('支持变量：')}
                           </Text>
-                          <div className='text-xs text-tertiary ml-2'>
+                          <div className='text-xs text-tertiary ml-2 space-y-0.5'>
                             <div>
                               {t('渠道密钥')}: {'{api_key}'}
+                            </div>
+                            <div>
+                              {t('客户端请求头')}:{' '}
+                              {'{client_header:Header-Name}'}
+                            </div>
+                            <div>
+                              {t(
+                                '会话 ID（优先客户端会话，否则按首轮对话稳定生成）',
+                              )}
+                              : {'{session_id}'}
+                            </div>
+                            <div>
+                              {t('随机 UUID（每次请求重新生成）')}: {'{uuid}'}
                             </div>
                           </div>
                         </div>
@@ -3236,7 +3308,17 @@ const EditChannelModal = (props) => {
                     checkedText={t('开')}
                     uncheckedText={t('关')}
                     onChange={(value) => handlePassThroughAllChange(value)}
-                    extraText={t('一键同时开启请求体与请求头透传')}
+                    extraText={
+                      <div className='flex items-center gap-2 flex-wrap'>
+                        <span>{t('一键同时开启请求体与请求头透传')}</span>
+                        <Text
+                          className='!text-semi-color-primary cursor-pointer'
+                          onClick={() => setRequestCaptureVisible(true)}
+                        >
+                          {t('录制并复制真实请求')}
+                        </Text>
+                      </div>
+                    }
                   />
                   <Form.Switch
                     field='pass_through_rewrite_model_enabled'
@@ -5227,6 +5309,22 @@ const EditChannelModal = (props) => {
           handleInputChange('param_override', nextValue);
           setParamOverrideEditorVisible(false);
         }}
+      />
+
+      <ChannelRequestCaptureModal
+        visible={requestCaptureVisible}
+        onCancel={() => setRequestCaptureVisible(false)}
+        channelId={isEdit ? channelId : 0}
+        channelName={inputs.name}
+        initialMode={isEdit && channelId ? 'channel' : 'virtual'}
+        passThroughBodyEnabled={Boolean(
+          channelSettings.pass_through_body_enabled,
+        )}
+        passThroughHeadersEnabled={Boolean(
+          channelSettings.pass_through_headers_enabled,
+        )}
+        onApplyHeaderOverride={applyCapturedHeaderOverride}
+        onApplyParamOverride={applyCapturedParamOverride}
       />
 
       <ModelSelectModal
