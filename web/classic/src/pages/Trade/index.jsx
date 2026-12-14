@@ -48,7 +48,6 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
-import { initVChartSemiTheme } from '@visactor/vchart-semi-theme';
 import { useIsMobile } from '../../hooks/common/useIsMobile';
 import AssetsView from './AssetsView';
 import FuturesView from './FuturesView';
@@ -190,10 +189,6 @@ const Trade = () => {
         window.clearTimeout(futuresFlushTimerRef.current);
       }
     };
-  }, []);
-
-  useEffect(() => {
-    initVChartSemiTheme({ isWatchingThemeSwitch: true });
   }, []);
 
   useEffect(() => {

@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  useRef,
+  useMemo,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   API,
@@ -64,9 +71,14 @@ import ModelSelectModal from './ModelSelectModal';
 import SingleModelSelectModal from './SingleModelSelectModal';
 import OllamaModelModal from './OllamaModelModal';
 import CodexOAuthModal from './CodexOAuthModal';
-import ParamOverrideEditorModal from './ParamOverrideEditorModal';
-import ChannelRequestCaptureModal from './ChannelRequestCaptureModal';
 import ClientHeaderPresetDropdown from './ClientHeaderPresetDropdown';
+
+const ParamOverrideEditorModal = lazy(
+  () => import('./ParamOverrideEditorModal'),
+);
+const ChannelRequestCaptureModal = lazy(
+  () => import('./ChannelRequestCaptureModal'),
+);
 import {
   buildMergedHeaderOverrideJson,
   buildMergedParamOverrideJson,
@@ -5301,31 +5313,39 @@ const EditChannelModal = (props) => {
         />
       </Modal>
 
-      <ParamOverrideEditorModal
-        visible={paramOverrideEditorVisible}
-        value={inputs.param_override || ''}
-        onCancel={() => setParamOverrideEditorVisible(false)}
-        onSave={(nextValue) => {
-          handleInputChange('param_override', nextValue);
-          setParamOverrideEditorVisible(false);
-        }}
-      />
+      {paramOverrideEditorVisible && (
+        <Suspense fallback={null}>
+          <ParamOverrideEditorModal
+            visible={paramOverrideEditorVisible}
+            value={inputs.param_override || ''}
+            onCancel={() => setParamOverrideEditorVisible(false)}
+            onSave={(nextValue) => {
+              handleInputChange('param_override', nextValue);
+              setParamOverrideEditorVisible(false);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <ChannelRequestCaptureModal
-        visible={requestCaptureVisible}
-        onCancel={() => setRequestCaptureVisible(false)}
-        channelId={isEdit ? channelId : 0}
-        channelName={inputs.name}
-        initialMode={isEdit && channelId ? 'channel' : 'virtual'}
-        passThroughBodyEnabled={Boolean(
-          channelSettings.pass_through_body_enabled,
-        )}
-        passThroughHeadersEnabled={Boolean(
-          channelSettings.pass_through_headers_enabled,
-        )}
-        onApplyHeaderOverride={applyCapturedHeaderOverride}
-        onApplyParamOverride={applyCapturedParamOverride}
-      />
+      {requestCaptureVisible && (
+        <Suspense fallback={null}>
+          <ChannelRequestCaptureModal
+            visible={requestCaptureVisible}
+            onCancel={() => setRequestCaptureVisible(false)}
+            channelId={isEdit ? channelId : 0}
+            channelName={inputs.name}
+            initialMode={isEdit && channelId ? 'channel' : 'virtual'}
+            passThroughBodyEnabled={Boolean(
+              channelSettings.pass_through_body_enabled,
+            )}
+            passThroughHeadersEnabled={Boolean(
+              channelSettings.pass_through_headers_enabled,
+            )}
+            onApplyHeaderOverride={applyCapturedHeaderOverride}
+            onApplyParamOverride={applyCapturedParamOverride}
+          />
+        </Suspense>
+      )}
 
       <ModelSelectModal
         visible={modelModalVisible}

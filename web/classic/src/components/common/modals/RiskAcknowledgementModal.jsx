@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   Modal,
   Button,
@@ -25,10 +32,12 @@ import {
   Checkbox,
   Input,
   Space,
+  Spin,
 } from '@douyinfe/semi-ui';
 import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
-import MarkdownRenderer from '../markdown/MarkdownRenderer';
+
+const MarkdownRenderer = lazy(() => import('../markdown/MarkdownRenderer'));
 
 const { Text } = Typography;
 
@@ -48,7 +57,15 @@ const RiskMarkdownBlock = React.memo(function RiskMarkdownBlock({
         contentVisibility: 'auto',
       }}
     >
-      <MarkdownRenderer content={markdownContent} />
+      <Suspense
+        fallback={
+          <div className='py-4 flex justify-center'>
+            <Spin size='small' spinning={true} />
+          </div>
+        }
+      >
+        <MarkdownRenderer content={markdownContent} />
+      </Suspense>
     </div>
   );
 });
@@ -81,7 +98,9 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
 
   const allChecked = useMemo(() => {
     if (checklist.length === 0) return true;
-    return checkedItems.length === checklist.length && checkedItems.every(Boolean);
+    return (
+      checkedItems.length === checklist.length && checkedItems.every(Boolean)
+    );
   }, [checkedItems, checklist.length]);
 
   const typedMatched = useMemo(() => {
@@ -134,8 +153,9 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
       }
     >
       <div className='flex flex-col gap-4'>
-
-        <RiskMarkdownBlock markdownContent={markdownContent} />
+        {visible ? (
+          <RiskMarkdownBlock markdownContent={markdownContent} />
+        ) : null}
 
         {detailItems.length > 0 ? (
           <div

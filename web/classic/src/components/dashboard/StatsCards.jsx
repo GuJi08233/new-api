@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { memo, useMemo } from 'react';
 import { Card, Avatar, Skeleton, Tag } from '@douyinfe/semi-ui';
-import { VChart } from '@visactor/react-vchart';
+import LazyVChart from '../common/ui/LazyVChart';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -31,7 +31,7 @@ const StatSparkline = memo(
     );
     return (
       <div className='w-24 h-10 shrink-0'>
-        <VChart spec={spec} option={option} />
+        <LazyVChart spec={spec} option={option} />
       </div>
     );
   },

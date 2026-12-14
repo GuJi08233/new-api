@@ -17,10 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Empty, Radio, RadioGroup, Typography } from '@douyinfe/semi-ui';
-import { VChart } from '@visactor/react-vchart';
-import { initVChartSemiTheme } from '@visactor/vchart-semi-theme';
+import LazyVChart from '../../components/common/ui/LazyVChart';
 import { useTranslation } from 'react-i18next';
 import { riskEventTypeMeta } from './riskLabels';
 
@@ -82,10 +81,6 @@ const stepHint = (step, t) =>
 const RiskTrendChart = ({ buckets = [], since, hours = 24, height = 260 }) => {
   const { t } = useTranslation();
   const [measure, setMeasure] = useState('hits');
-
-  useEffect(() => {
-    initVChartSemiTheme({ isWatchingThemeSwitch: true });
-  }, []);
 
   const step = slotStep(hours);
   const values = useMemo(() => {
@@ -161,7 +156,7 @@ const RiskTrendChart = ({ buckets = [], since, hours = 24, height = 260 }) => {
           <Radio value='records'>{t('记录条数')}</Radio>
         </RadioGroup>
       </div>
-      <VChart spec={spec} option={CHART_CONFIG} />
+      <LazyVChart spec={spec} option={CHART_CONFIG} />
     </div>
   );
 };
@@ -173,10 +168,6 @@ export const RiskTimelineChart = ({
   height = 200,
 }) => {
   const { t } = useTranslation();
-
-  useEffect(() => {
-    initVChartSemiTheme({ isWatchingThemeSwitch: true });
-  }, []);
 
   const step = slotStep(hours);
   const values = useMemo(() => {
@@ -239,7 +230,7 @@ export const RiskTimelineChart = ({
       <Text type='tertiary' size='small' className='block mb-2'>
         {stepHint(step, t)}
       </Text>
-      <VChart spec={spec} option={CHART_CONFIG} />
+      <LazyVChart spec={spec} option={CHART_CONFIG} />
     </div>
   );
 };

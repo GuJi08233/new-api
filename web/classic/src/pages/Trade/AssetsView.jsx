@@ -33,7 +33,7 @@ import {
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
-import { VChart } from '@visactor/react-vchart';
+import LazyVChart from '../../components/common/ui/LazyVChart';
 import { ArrowDownToLine, ArrowUpFromLine, Gift } from 'lucide-react';
 import FuturesPositions from './FuturesPositions';
 import LedgerCard from './LedgerCard';
@@ -612,7 +612,7 @@ const AssetsView = ({
           </Title>
           {history.length > 1 ? (
             <div style={{ height: 260 }}>
-              <VChart spec={curveSpec} />
+              <LazyVChart spec={curveSpec} />
             </div>
           ) : (
             <Text type='tertiary' size='small'>
@@ -626,7 +626,7 @@ const AssetsView = ({
           </Title>
           {valuation?.equity > 0 ? (
             <div style={{ height: 260 }}>
-              <VChart spec={pieSpec} />
+              <LazyVChart spec={pieSpec} />
             </div>
           ) : (
             <Text type='tertiary' size='small'>

@@ -20,9 +20,15 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 
-const Loading = ({ size = 'small' }) => {
+const Loading = ({ size = 'small', fullscreen = true }) => {
   return (
-    <div className='fixed inset-0 w-screen h-screen flex items-center justify-center'>
+    <div
+      className={
+        fullscreen
+          ? 'fixed inset-0 w-screen h-screen flex items-center justify-center'
+          : 'min-h-[60vh] w-full flex items-center justify-center'
+      }
+    >
       <Spin size={size} spinning={true} />
     </div>
   );

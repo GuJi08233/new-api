@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { preloadRoute } from '../../../routes/routeLoaders';
 import SkeletonWrapper from '../components/SkeletonWrapper';
 
 const Navigation = ({
@@ -81,6 +82,9 @@ const Navigation = ({
           key={link.itemKey}
           to={targetPath}
           aria-current={isActive ? 'page' : undefined}
+          onPointerEnter={() => preloadRoute(targetPath)}
+          onFocus={() => preloadRoute(targetPath)}
+          onTouchStart={() => preloadRoute(targetPath)}
           className={`na-nav-link flex-shrink-0 ${mobileSizing} ${
             isActive ? 'na-nav-link-active' : ''
           }`}

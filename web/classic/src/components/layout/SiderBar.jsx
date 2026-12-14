@@ -26,6 +26,7 @@ import { useSidebarCollapsed } from '../../hooks/common/useSidebarCollapsed';
 import { useSidebar } from '../../hooks/common/useSidebar';
 import { useMinimumLoadingTime } from '../../hooks/common/useMinimumLoadingTime';
 import { isAdmin, isRoot, showError } from '../../helpers';
+import { preloadRoute } from '../../routes/routeLoaders';
 import SkeletonWrapper from './components/SkeletonWrapper';
 
 import { Nav, Divider, Button } from '@douyinfe/semi-ui';
@@ -476,6 +477,9 @@ const SiderBar = ({ onNavigate = () => {} }) => {
                 style={{ textDecoration: 'none' }}
                 to={to}
                 onClick={onNavigate}
+                onPointerEnter={() => preloadRoute(to)}
+                onFocus={() => preloadRoute(to)}
+                onTouchStart={() => preloadRoute(to)}
               >
                 {itemElement}
               </Link>

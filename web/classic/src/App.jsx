@@ -24,55 +24,50 @@ import { AuthRedirect, PrivateRoute, AdminRoute, RootRoute } from './helpers';
 import SecurityVerificationGate from './components/auth/SecurityVerificationGate';
 import { StatusContext } from './context/Status';
 import SetupCheck from './components/layout/SetupCheck';
+import { routeModuleLoaders } from './routes/routeLoaders';
 
-const User = lazy(() => import('./pages/User'));
-const RegisterForm = lazy(() => import('./components/auth/RegisterForm'));
-const LoginForm = lazy(() => import('./components/auth/LoginForm'));
-const NotFound = lazy(() => import('./pages/NotFound'));
-const Forbidden = lazy(() => import('./pages/Forbidden'));
-const Setting = lazy(() => import('./pages/Setting'));
-const PasswordResetForm = lazy(
-  () => import('./components/auth/PasswordResetForm'),
-);
-const PasswordResetConfirm = lazy(
-  () => import('./components/auth/PasswordResetConfirm'),
-);
-const Channel = lazy(() => import('./pages/Channel'));
-const Token = lazy(() => import('./pages/Token'));
-const Redemption = lazy(() => import('./pages/Redemption'));
-const SystemInfo = lazy(() => import('./pages/SystemInfo'));
-const TradeAdmin = lazy(() => import('./pages/TradeAdmin'));
-const GameAdmin = lazy(() => import('./pages/GameAdmin'));
-const InvitationCode = lazy(() => import('./pages/InvitationCode'));
-const TopUp = lazy(() => import('./pages/TopUp'));
-const Log = lazy(() => import('./pages/Log'));
-const Chat = lazy(() => import('./pages/Chat'));
-const Chat2Link = lazy(() => import('./pages/Chat2Link'));
-const Midjourney = lazy(() => import('./pages/Midjourney'));
-const Pricing = lazy(() => import('./pages/Pricing'));
-const Task = lazy(() => import('./pages/Task'));
-const ModelPage = lazy(() => import('./pages/Model'));
-const ModelDeploymentPage = lazy(() => import('./pages/ModelDeployment'));
-const Playground = lazy(() => import('./pages/Playground'));
-const Subscription = lazy(() => import('./pages/Subscription'));
-const OAuth2Callback = lazy(() => import('./components/auth/OAuth2Callback'));
-const PersonalSetting = lazy(
-  () => import('./components/settings/PersonalSetting'),
-);
-const Setup = lazy(() => import('./pages/Setup'));
+const User = lazy(routeModuleLoaders.User);
+const RegisterForm = lazy(routeModuleLoaders.RegisterForm);
+const LoginForm = lazy(routeModuleLoaders.LoginForm);
+const NotFound = lazy(routeModuleLoaders.NotFound);
+const Forbidden = lazy(routeModuleLoaders.Forbidden);
+const Setting = lazy(routeModuleLoaders.Setting);
+const PasswordResetForm = lazy(routeModuleLoaders.PasswordResetForm);
+const PasswordResetConfirm = lazy(routeModuleLoaders.PasswordResetConfirm);
+const Channel = lazy(routeModuleLoaders.Channel);
+const Token = lazy(routeModuleLoaders.Token);
+const Redemption = lazy(routeModuleLoaders.Redemption);
+const SystemInfo = lazy(routeModuleLoaders.SystemInfo);
+const TradeAdmin = lazy(routeModuleLoaders.TradeAdmin);
+const GameAdmin = lazy(routeModuleLoaders.GameAdmin);
+const InvitationCode = lazy(routeModuleLoaders.InvitationCode);
+const TopUp = lazy(routeModuleLoaders.TopUp);
+const Log = lazy(routeModuleLoaders.Log);
+const Chat = lazy(routeModuleLoaders.Chat);
+const Chat2Link = lazy(routeModuleLoaders.Chat2Link);
+const Midjourney = lazy(routeModuleLoaders.Midjourney);
+const Pricing = lazy(routeModuleLoaders.Pricing);
+const Task = lazy(routeModuleLoaders.Task);
+const ModelPage = lazy(routeModuleLoaders.ModelPage);
+const ModelDeploymentPage = lazy(routeModuleLoaders.ModelDeploymentPage);
+const Playground = lazy(routeModuleLoaders.Playground);
+const Subscription = lazy(routeModuleLoaders.Subscription);
+const OAuth2Callback = lazy(routeModuleLoaders.OAuth2Callback);
+const PersonalSetting = lazy(routeModuleLoaders.PersonalSetting);
+const Setup = lazy(routeModuleLoaders.Setup);
 
-const Home = lazy(() => import('./pages/Home'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const RiskControl = lazy(() => import('./pages/RiskControl'));
-const TaskPlugin = lazy(() => import('./pages/TaskPlugin'));
-const About = lazy(() => import('./pages/About'));
-const UserAgreement = lazy(() => import('./pages/UserAgreement'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const Rankings = lazy(() => import('./pages/Rankings'));
-const Trade = lazy(() => import('./pages/Trade'));
-const Games = lazy(() => import('./pages/Games'));
-const GameLobby = lazy(() => import('./pages/Games/GameLobby'));
-const GamePage = lazy(() => import('./pages/Games/GamePage'));
+const Home = lazy(routeModuleLoaders.Home);
+const Dashboard = lazy(routeModuleLoaders.Dashboard);
+const RiskControl = lazy(routeModuleLoaders.RiskControl);
+const TaskPlugin = lazy(routeModuleLoaders.TaskPlugin);
+const About = lazy(routeModuleLoaders.About);
+const UserAgreement = lazy(routeModuleLoaders.UserAgreement);
+const PrivacyPolicy = lazy(routeModuleLoaders.PrivacyPolicy);
+const Rankings = lazy(routeModuleLoaders.Rankings);
+const Trade = lazy(routeModuleLoaders.Trade);
+const Games = lazy(routeModuleLoaders.Games);
+const GameLobby = lazy(routeModuleLoaders.GameLobby);
+const GamePage = lazy(routeModuleLoaders.GamePage);
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();
@@ -109,7 +104,7 @@ function App() {
     <>
       <SecurityVerificationGate />
       <SetupCheck>
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<Loading fullscreen={false} />}>
           <Routes>
             <Route path='/' element={<Home />} />
             <Route path='/setup' element={<Setup />} />

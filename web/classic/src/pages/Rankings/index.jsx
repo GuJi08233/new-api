@@ -25,8 +25,7 @@ import React, {
   useMemo,
 } from 'react';
 import { Empty, Skeleton } from '@douyinfe/semi-ui';
-import { VChart } from '@visactor/react-vchart';
-import { initVChartSemiTheme } from '@visactor/vchart-semi-theme';
+import LazyVChart from '../../components/common/ui/LazyVChart';
 import { useTranslation } from 'react-i18next';
 import { API, showError, getLobeHubIcon, renderQuota } from '../../helpers';
 import { useIsMobile } from '../../hooks/common/useIsMobile';
@@ -250,7 +249,7 @@ function TrendChart({
         </div>
       )}
       <div className='rankings-trend-chart' style={{ height }}>
-        <VChart spec={spec} />
+        <LazyVChart spec={spec} />
       </div>
     </>
   );
@@ -324,7 +323,7 @@ function Sparkline({ series, metric, data, allowZero = false }) {
 
   return (
     <span className='rankings-sparkline'>
-      <VChart spec={spec} />
+      <LazyVChart spec={spec} />
     </span>
   );
 }
@@ -1296,10 +1295,6 @@ const Rankings = () => {
     return () => {
       document.body.classList.remove('rankings-page-active');
     };
-  }, []);
-
-  useEffect(() => {
-    initVChartSemiTheme({ isWatchingThemeSwitch: true });
   }, []);
 
   // Every tab resolves the same calendar window server-side, so whichever one

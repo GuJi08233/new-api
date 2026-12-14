@@ -81,12 +81,7 @@ const renderApp = () => {
     <React.StrictMode>
       <StatusProvider>
         <UserProvider>
-          <BrowserRouter
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
+          <BrowserRouter useTransitions={false}>
             <ThemeProvider>
               <SemiLocaleWrapper>
                 <PageLayout />

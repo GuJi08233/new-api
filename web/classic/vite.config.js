@@ -67,22 +67,46 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-core': ['react', 'react-dom', 'react-router-dom'],
-          'semi-ui': ['@douyinfe/semi-icons', '@douyinfe/semi-ui'],
-          tools: ['axios', 'history', 'marked'],
-          'react-components': [
-            'react-dropzone',
-            'react-fireworks',
-            'react-telegram-login',
-            'react-toastify',
-            'react-turnstile',
-          ],
-          i18n: [
-            'i18next',
-            'react-i18next',
-            'i18next-browser-languagedetector',
-          ],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (!normalized.includes('/node_modules/')) {
+            return undefined;
+          }
+          if (
+            /\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(
+              normalized,
+            )
+          ) {
+            return 'react-core';
+          }
+          if (
+            /\/node_modules\/@douyinfe\/semi-(ui|icons|foundation|animation|animation-react|theme-default)\//.test(
+              normalized,
+            )
+          ) {
+            return 'semi-ui';
+          }
+          if (normalized.includes('/node_modules/lucide-react/')) {
+            return 'lucide-icons';
+          }
+          if (/\/node_modules\/(axios|history|marked)\//.test(normalized)) {
+            return 'tools';
+          }
+          if (
+            /\/node_modules\/(react-dropzone|react-fireworks|react-telegram-login|react-toastify|react-turnstile)\//.test(
+              normalized,
+            )
+          ) {
+            return 'react-components';
+          }
+          if (
+            /\/node_modules\/(i18next|react-i18next|i18next-browser-languagedetector)\//.test(
+              normalized,
+            )
+          ) {
+            return 'i18n';
+          }
+          return undefined;
         },
       },
     },
