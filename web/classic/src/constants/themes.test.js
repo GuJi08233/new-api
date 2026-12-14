@@ -170,4 +170,39 @@ describe('theme registry and parity invariants', () => {
       THEME_PRESETS.length,
     );
   });
+
+  test('CSS cascade layer order is locked in index.html before Semi styles load', () => {
+    const expectedLayerOrder =
+      '@layer tailwind-base, semi, tailwind-components, tailwind-utils;';
+    const indexHtml = fs.readFileSync(
+      path.join(CLASSIC_ROOT, 'index.html'),
+      'utf8',
+    );
+    const indexCss = fs.readFileSync(
+      path.join(CLASSIC_ROOT, 'src/index.css'),
+      'utf8',
+    );
+    const indexJsx = fs.readFileSync(
+      path.join(CLASSIC_ROOT, 'src/index.jsx'),
+      'utf8',
+    );
+
+    const headMatch = indexHtml.match(/<head>([\s\S]*?)<\/head>/i);
+    expect(headMatch).toBeTruthy();
+    const headContent = headMatch[1];
+    const layerOrderPos = headContent.indexOf(expectedLayerOrder);
+    expect(layerOrderPos).toBeGreaterThan(-1);
+    expect(indexCss).toContain(expectedLayerOrder);
+
+    const indexCssImportPos = indexJsx.indexOf("import './index.css';");
+    const pageLayoutImportPos = indexJsx.indexOf(
+      "import PageLayout from './components/layout/PageLayout';",
+    );
+    const semiUiImportPos = indexJsx.indexOf("from '@douyinfe/semi-ui';");
+    const themesCssPos = indexJsx.indexOf("import './styles/themes.css';");
+    expect(indexCssImportPos).toBeGreaterThan(-1);
+    expect(indexCssImportPos).toBeLessThan(pageLayoutImportPos);
+    expect(indexCssImportPos).toBeLessThan(semiUiImportPos);
+    expect(indexCssImportPos).toBeLessThan(themesCssPos);
+  });
 });

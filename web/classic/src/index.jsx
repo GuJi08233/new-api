@@ -20,13 +20,13 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import './index.css';
 import { UserProvider } from './context/User';
 import 'react-toastify/dist/ReactToastify.css';
 import { StatusProvider } from './context/Status';
 import { ThemeProvider } from './context/Theme';
 import PageLayout from './components/layout/PageLayout';
 import { i18nReady } from './i18n/i18n';
-import './index.css';
 import './styles/themes.css';
 import './styles/themes/purcarte.css';
 import './styles/themes/halo-academy.css';
