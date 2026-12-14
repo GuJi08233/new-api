@@ -452,4 +452,4 @@ const InsightsView = ({ t }) => {
   );
 };
 
-export default InsightsView;
+export default React.memo(InsightsView);

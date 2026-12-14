@@ -653,4 +653,4 @@ const AssetsView = ({
   );
 };
 
-export default AssetsView;
+export default React.memo(AssetsView);

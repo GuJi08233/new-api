@@ -45,6 +45,7 @@ html[data-theme-preset='cyber-hud'] body {
   --na-sider-backdrop: blur(10px) saturate(135%);
   --na-sider-border-color: rgba(0, 130, 153, 0.2);
   --na-card-bg: rgba(249, 252, 253, 0.92);
+  --na-table-card-bg: rgba(249, 252, 253, 0.96);
   --na-card-backdrop: blur(8px) saturate(130%);
   --na-card-border: rgba(0, 130, 153, 0.22);
   --na-card-border-width: 1px;
@@ -124,6 +125,7 @@ html[data-theme-preset='cyber-hud'] body[theme-mode='dark'] {
   --na-sider-backdrop: blur(10px) saturate(140%);
   --na-sider-border-color: rgba(0, 229, 255, 0.2);
   --na-card-bg: rgba(12, 19, 30, 0.84);
+  --na-table-card-bg: rgba(12, 19, 30, 0.94);
   --na-card-backdrop: blur(10px) saturate(140%);
   --na-card-border: rgba(0, 229, 255, 0.22);
   --na-card-border-width: 1px;

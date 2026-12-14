@@ -321,4 +321,4 @@ const LeaderboardView = ({ perUnit, onAccountChanged, t }) => {
   );
 };
 
-export default LeaderboardView;
+export default React.memo(LeaderboardView);

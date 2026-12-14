@@ -293,52 +293,29 @@ function TokensPage() {
   }, [modelOptions, selectedModel, tokensData.t, fluentNoticeOpen]);
 
   useEffect(() => {
-    const selector = '#fluent-new-api-container';
+    const containerId = 'fluent-new-api-container';
     const root = document.body || document.documentElement;
 
-    const existing = document.querySelector(selector);
+    const existing = document.getElementById(containerId);
+    let wasPresent = Boolean(existing);
     if (existing) {
-      console.log('Fluent container detected (initial):', existing);
       window.dispatchEvent(
         new CustomEvent('fluent-container:appeared', { detail: existing }),
       );
     }
 
-    const isOrContainsTarget = (node) => {
-      if (!(node && node.nodeType === 1)) return false;
-      if (node.id === 'fluent-new-api-container') return true;
-      return (
-        typeof node.querySelector === 'function' &&
-        !!node.querySelector(selector)
-      );
-    };
-
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        // appeared
-        for (const added of m.addedNodes) {
-          if (isOrContainsTarget(added)) {
-            const el = document.querySelector(selector);
-            if (el) {
-              console.log('Fluent container appeared:', el);
-              window.dispatchEvent(
-                new CustomEvent('fluent-container:appeared', { detail: el }),
-              );
-            }
-            break;
-          }
-        }
-        // removed
-        for (const removed of m.removedNodes) {
-          if (isOrContainsTarget(removed)) {
-            const elNow = document.querySelector(selector);
-            if (!elNow) {
-              console.log('Fluent container removed');
-              window.dispatchEvent(new CustomEvent('fluent-container:removed'));
-            }
-            break;
-          }
-        }
+    // Use O(1) getElementById per mutation batch instead of subtree querySelector per node.
+    const observer = new MutationObserver(() => {
+      const elNow = document.getElementById(containerId);
+      const isPresent = Boolean(elNow);
+      if (isPresent && !wasPresent) {
+        wasPresent = true;
+        window.dispatchEvent(
+          new CustomEvent('fluent-container:appeared', { detail: elNow }),
+        );
+      } else if (!isPresent && wasPresent) {
+        wasPresent = false;
+        window.dispatchEvent(new CustomEvent('fluent-container:removed'));
       }
     });
 

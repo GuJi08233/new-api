@@ -419,4 +419,4 @@ const TradeView = ({
   );
 };
 
-export default TradeView;
+export default React.memo(TradeView);

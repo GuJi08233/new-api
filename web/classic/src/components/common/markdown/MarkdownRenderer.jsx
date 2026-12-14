@@ -27,7 +27,6 @@ import RehypeKatex from 'rehype-katex';
 import RemarkGfm from 'remark-gfm';
 import RehypeHighlight from 'rehype-highlight';
 import { useRef, useState, useEffect, useMemo } from 'react';
-import mermaid from 'mermaid';
 import React from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 import clsx from 'clsx';
@@ -36,30 +35,51 @@ import { copy, rehypeSplitWordsIntoSpans } from '../../../helpers';
 import { IconCopy } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
 
-// securityLevel 必须保持 'strict'：图表内容可能来自上游模型返回或提示词注入，
-// 'loose' 会跳过 URL 净化并允许 click 指令绑定全局函数，从而形成可点击 XSS。
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'default',
-  securityLevel: 'strict',
-});
+let mermaidLoaderPromise = null;
+
+function loadMermaid() {
+  if (!mermaidLoaderPromise) {
+    mermaidLoaderPromise = import('mermaid').then((mod) => {
+      const mermaid = mod.default || mod;
+      // securityLevel 必须保持 'strict'：图表内容可能来自上游模型返回或提示词注入，
+      // 'loose' 会跳过 URL 净化并允许 click 指令绑定全局函数，从而形成可点击 XSS。
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'default',
+        securityLevel: 'strict',
+      });
+      return mermaid;
+    });
+  }
+  return mermaidLoaderPromise;
+}
 
 export function Mermaid(props) {
   const ref = useRef(null);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    if (props.code && ref.current) {
-      mermaid
-        .run({
+    if (!props.code || !ref.current) {
+      return undefined;
+    }
+    let cancelled = false;
+    loadMermaid()
+      .then((mermaid) => {
+        if (cancelled || !ref.current) return null;
+        return mermaid.run({
           nodes: [ref.current],
           suppressErrors: true,
-        })
-        .catch((e) => {
+        });
+      })
+      .catch((e) => {
+        if (!cancelled) {
           setHasError(true);
           console.error('[Mermaid] ', e.message);
-        });
-    }
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [props.code]);
 
   function viewSvgInNewWindow() {

@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect, useContext, useRef, useMemo } from 'react';
+import {
+  useState,
+  useEffect,
+  useContext,
+  useRef,
+  useMemo,
+  useDeferredValue,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { API, copy, showError, showInfo, showSuccess } from '../../helpers';
 import { Modal } from '@douyinfe/semi-ui';
@@ -101,6 +108,8 @@ export const useModelPricingData = () => {
     }
   }, [siteDisplayType]);
 
+  const deferredSearchValue = useDeferredValue(searchValue);
+
   const matchingModels = useMemo(() => {
     let result = models;
 
@@ -138,6 +147,9 @@ export const useModelPricingData = () => {
     if (filterTag !== 'all') {
       const tagLower = filterTag.toLowerCase();
       result = result.filter((model) => {
+        if (model._normalizedTagsSet) {
+          return model._normalizedTagsSet.has(tagLower);
+        }
         if (!model.tags) return false;
         const tagsArr = model.tags
           .toLowerCase()
@@ -149,24 +161,21 @@ export const useModelPricingData = () => {
     }
 
     // 搜索筛选
-    if (searchValue.length > 0) {
-      const searchTerm = searchValue.toLowerCase();
+    if (deferredSearchValue.length > 0) {
+      const searchTerm = deferredSearchValue.toLowerCase();
       result = result.filter(
         (model) =>
-          (model.model_name &&
-            model.model_name.toLowerCase().includes(searchTerm)) ||
-          (model.description &&
-            model.description.toLowerCase().includes(searchTerm)) ||
-          (model.tags && model.tags.toLowerCase().includes(searchTerm)) ||
-          (model.vendor_name &&
-            model.vendor_name.toLowerCase().includes(searchTerm)),
+          (model._searchName || '').includes(searchTerm) ||
+          (model._searchDesc || '').includes(searchTerm) ||
+          (model._searchTags || '').includes(searchTerm) ||
+          (model._searchVendor || '').includes(searchTerm),
       );
     }
 
     return result;
   }, [
     models,
-    searchValue,
+    deferredSearchValue,
     filterGroup,
     filterQuotaType,
     filterEndpointType,
@@ -225,6 +234,19 @@ export const useModelPricingData = () => {
         m.vendor_icon = vendor.icon;
         m.vendor_description = vendor.description;
       }
+
+      m._searchName = m.model_name ? m.model_name.toLowerCase() : '';
+      m._searchDesc = m.description ? m.description.toLowerCase() : '';
+      m._searchTags = m.tags ? m.tags.toLowerCase() : '';
+      m._searchVendor = m.vendor_name ? m.vendor_name.toLowerCase() : '';
+      m._normalizedTagsSet = m._searchTags
+        ? new Set(
+            m._searchTags
+              .split(/[,;|]+/)
+              .map((tag) => tag.trim())
+              .filter(Boolean),
+          )
+        : null;
     }
     models.sort((a, b) => {
       return a.quota_type - b.quota_type;
@@ -248,50 +270,65 @@ export const useModelPricingData = () => {
 
   const loadPricing = async () => {
     setLoading(true);
-    let url = '/api/pricing';
-    const res = await API.get(url);
-    const {
-      success,
-      message,
-      data,
-      vendors,
-      group_ratio,
-      usable_group,
-      supported_endpoint,
-      auto_groups,
-    } = res.data;
-    if (success) {
-      setGroupRatio(group_ratio);
-      setUsableGroup(usable_group);
-      setSelectedGroup('all');
-      // 构建供应商 Map 方便查找
-      const vendorMap = {};
-      if (Array.isArray(vendors)) {
-        vendors.forEach((v) => {
-          vendorMap[v.id] = v;
-        });
-      }
-      setVendorsMap(vendorMap);
-      setEndpointMap(supported_endpoint || {});
-      setAutoGroups(auto_groups || []);
+    try {
+      // 并行发起 3 个独立请求，消除串行等待瀑布
+      const [pricingResult, ratioResult, perfResult] = await Promise.allSettled(
+        [
+          API.get('/api/pricing'),
+          API.get('/api/ratio_config'),
+          API.get('/api/perf-metrics/summary?hours=24'),
+        ],
+      );
 
-      // 加载分组定价数据
-      try {
-        const ratioRes = await API.get('/api/ratio_config');
-        if (ratioRes.data?.success) {
-          setGroupPricing(ratioRes.data.data);
+      if (pricingResult.status !== 'fulfilled') {
+        throw pricingResult.reason;
+      }
+
+      const {
+        success,
+        message,
+        data,
+        vendors,
+        group_ratio,
+        usable_group,
+        supported_endpoint,
+        auto_groups,
+      } = pricingResult.value.data;
+
+      if (success) {
+        setGroupRatio(group_ratio);
+        setUsableGroup(usable_group);
+        setSelectedGroup('all');
+        // 构建供应商 Map 方便查找
+        const vendorMap = {};
+        if (Array.isArray(vendors)) {
+          vendors.forEach((v) => {
+            vendorMap[v.id] = v;
+          });
         }
-      } catch (e) {
-        // 分组定价数据加载失败不影响主流程
-        console.warn('Failed to load group pricing data:', e);
-      }
+        setVendorsMap(vendorMap);
+        setEndpointMap(supported_endpoint || {});
+        setAutoGroups(auto_groups || []);
 
-      // 加载模型性能指标（近 24h TPS/首字延迟/成功率），失败不影响主流程
-      try {
-        const perfRes = await API.get('/api/perf-metrics/summary?hours=24');
-        if (perfRes.data?.success && Array.isArray(perfRes.data.data?.models)) {
+        if (
+          ratioResult.status === 'fulfilled' &&
+          ratioResult.value.data?.success
+        ) {
+          setGroupPricing(ratioResult.value.data.data);
+        } else if (ratioResult.status === 'rejected') {
+          console.warn(
+            'Failed to load group pricing data:',
+            ratioResult.reason,
+          );
+        }
+
+        if (
+          perfResult.status === 'fulfilled' &&
+          perfResult.value.data?.success &&
+          Array.isArray(perfResult.value.data.data?.models)
+        ) {
           const map = {};
-          perfRes.data.data.models.forEach((m) => {
+          perfResult.value.data.data.models.forEach((m) => {
             if (m?.model_name) {
               map[m.model_name] = m;
             }
@@ -300,16 +337,14 @@ export const useModelPricingData = () => {
         } else {
           setPerfMap({});
         }
-      } catch (e) {
-        // 性能数据非关键路径，静默降级为空
-        setPerfMap({});
-      }
 
-      setModelsFormat(data, group_ratio, vendorMap);
-    } else {
-      showError(message);
+        setModelsFormat(data, group_ratio, vendorMap);
+      } else {
+        showError(message);
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const refresh = async () => {

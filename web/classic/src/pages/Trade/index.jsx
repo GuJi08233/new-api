@@ -23,6 +23,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -73,6 +74,9 @@ const ShortPlayHub = lazy(() => import('./ShortPlayHub'));
 const ArenaView = lazy(() => import('./ArenaView'));
 
 const { Text, Title } = Typography;
+const EMPTY_QUOTES = Object.freeze({});
+const EMPTY_LIST = Object.freeze([]);
+const QUOTE_FLUSH_MS = 250;
 
 // 合并接口返回的行情：推送已经带来的字段比接口里的新，保留推送的。
 function mergeQuotes(previous, symbols) {
@@ -84,20 +88,13 @@ function mergeQuotes(previous, symbols) {
   return next;
 }
 
-// 24 小时行情推送并进行情表。
-function applyTicker(previous, data) {
-  return {
-    ...previous,
-    [data.s]: {
-      ...previous[data.s],
-      price: data.c,
-      open: data.o,
-      high: data.h,
-      low: data.l,
-      volume: data.v,
-      quote_volume: data.q,
-    },
-  };
+// 批量合并 24 小时行情或标记价推送，减少高频 SSE 带来的整树重渲染。
+function mergeBufferedQuotes(previous, buffered) {
+  const next = { ...previous };
+  for (const [symbol, patch] of Object.entries(buffered)) {
+    next[symbol] = { ...previous[symbol], ...patch };
+  }
+  return next;
 }
 
 // 模拟盘单页工作台：所有子视图（现货、合约、短线玩法、策略组合、K线盲测、资产、排行榜、市场资讯）
@@ -147,6 +144,53 @@ const Trade = () => {
   // 顶部行情条的数据：页面上已有的行情推送把每条 24 小时行情发到这里，行情条自己保存，推送不会让整个页面重绘。
   const [tickerFeed] = useState(() => new EventTarget());
   const isMobile = useIsMobile();
+
+  // 将高频 SSE 行情推送按 250ms 批量合入 React state，避免每条 tick 触发整页重渲染。
+  const spotQuoteBufferRef = useRef({});
+  const spotFlushTimerRef = useRef(null);
+  const futuresQuoteBufferRef = useRef({});
+  const futuresFlushTimerRef = useRef(null);
+
+  const enqueueSpotPatch = useCallback((symbolKey, patch) => {
+    spotQuoteBufferRef.current[symbolKey] = {
+      ...spotQuoteBufferRef.current[symbolKey],
+      ...patch,
+    };
+    if (spotFlushTimerRef.current === null) {
+      spotFlushTimerRef.current = window.setTimeout(() => {
+        spotFlushTimerRef.current = null;
+        const batch = spotQuoteBufferRef.current;
+        spotQuoteBufferRef.current = {};
+        setQuotes((previous) => mergeBufferedQuotes(previous, batch));
+      }, QUOTE_FLUSH_MS);
+    }
+  }, []);
+
+  const enqueueFuturesPatch = useCallback((symbolKey, patch) => {
+    futuresQuoteBufferRef.current[symbolKey] = {
+      ...futuresQuoteBufferRef.current[symbolKey],
+      ...patch,
+    };
+    if (futuresFlushTimerRef.current === null) {
+      futuresFlushTimerRef.current = window.setTimeout(() => {
+        futuresFlushTimerRef.current = null;
+        const batch = futuresQuoteBufferRef.current;
+        futuresQuoteBufferRef.current = {};
+        setFuturesQuotes((previous) => mergeBufferedQuotes(previous, batch));
+      }, QUOTE_FLUSH_MS);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (spotFlushTimerRef.current !== null) {
+        window.clearTimeout(spotFlushTimerRef.current);
+      }
+      if (futuresFlushTimerRef.current !== null) {
+        window.clearTimeout(futuresFlushTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     initVChartSemiTheme({ isWatchingThemeSwitch: true });
@@ -258,8 +302,16 @@ const Trade = () => {
     },
     {
       ticker: (data) => {
-        if ((isSpot && !spotTerminalActive) || isBaskets || isShortHub)
-          setQuotes((previous) => applyTicker(previous, data));
+        if ((isSpot && !spotTerminalActive) || isBaskets || isShortHub) {
+          enqueueSpotPatch(data.s, {
+            price: data.c,
+            open: data.o,
+            high: data.h,
+            low: data.l,
+            volume: data.v,
+            quote_volume: data.q,
+          });
+        }
         publishTicker(data);
       },
     },
@@ -272,20 +324,23 @@ const Trade = () => {
     },
     {
       ticker: (data) => {
-        setFuturesQuotes((previous) => applyTicker(previous, data));
+        enqueueFuturesPatch(data.s, {
+          price: data.c,
+          open: data.o,
+          high: data.h,
+          low: data.l,
+          volume: data.v,
+          quote_volume: data.q,
+        });
         publishTicker(data);
       },
       mark: (data) =>
-        setFuturesQuotes((previous) => ({
-          ...previous,
-          [data.s]: {
-            ...previous[data.s],
-            mark: data.p,
-            index: data.i,
-            funding_rate: data.r,
-            next_funding_time: data.T,
-          },
-        })),
+        enqueueFuturesPatch(data.s, {
+          mark: data.p,
+          index: data.i,
+          funding_rate: data.r,
+          next_funding_time: data.T,
+        }),
     },
   );
 
@@ -314,6 +369,19 @@ const Trade = () => {
     loadSelf();
     setNoticeKey((value) => value + 1);
   }, [loadSelf]);
+
+  const spotFuturesTarget =
+    spotItem?.futures && self?.futures?.enabled ? spotItem.futures : '';
+  const switchSpotToFutures = useMemo(
+    () => (spotFuturesTarget ? () => openFutures(spotFuturesTarget) : null),
+    [spotFuturesTarget, openFutures],
+  );
+
+  const futuresSpotTarget = futuresItem?.spot || '';
+  const switchFuturesToSpot = useMemo(
+    () => (futuresSpotTarget ? () => openSymbol(futuresSpotTarget) : null),
+    [futuresSpotTarget, openSymbol],
+  );
 
   const hasShortPlay =
     self?.short_events?.enabled ||
@@ -511,7 +579,7 @@ const Trade = () => {
                     <div className={spotSymbol ? 'hidden' : ''}>
                       <MarketList
                         symbols={market.symbols}
-                        quotes={quotes}
+                        quotes={isSpot && !spotSymbol ? quotes : EMPTY_QUOTES}
                         onOpen={openSymbol}
                         t={t}
                       />
@@ -528,9 +596,13 @@ const Trade = () => {
                         key={spotItem.symbol}
                         active={spotTerminalActive}
                         item={spotItem}
-                        initialQuote={quotes[spotItem.symbol]}
+                        initialQuote={
+                          spotTerminalActive
+                            ? quotes[spotItem.symbol]
+                            : undefined
+                        }
                         allSymbols={market.symbols}
-                        allQuotes={quotes}
+                        allQuotes={spotTerminalActive ? quotes : EMPTY_QUOTES}
                         self={self}
                         perUnit={perUnit}
                         feeBps={market.fee_bps}
@@ -538,11 +610,7 @@ const Trade = () => {
                         onTicker={publishTicker}
                         onBack={backToSpotList}
                         onOpenSymbol={openSymbol}
-                        onSwitchFutures={
-                          spotItem.futures && self?.futures?.enabled
-                            ? () => openFutures(spotItem.futures)
-                            : null
-                        }
+                        onSwitchFutures={switchSpotToFutures}
                         onAccountChanged={loadSelf}
                         noticeKey={noticeKey}
                         t={t}
@@ -569,7 +637,11 @@ const Trade = () => {
                       <MarketList
                         futures
                         symbols={futures.symbols}
-                        quotes={futuresQuotes}
+                        quotes={
+                          isFutures && !futuresSymbol
+                            ? futuresQuotes
+                            : EMPTY_QUOTES
+                        }
                         onOpen={openFutures}
                         t={t}
                       />
@@ -586,9 +658,15 @@ const Trade = () => {
                         key={futuresItem.symbol}
                         active={futuresTerminalActive}
                         item={futuresItem}
-                        initialQuote={futuresQuotes[futuresItem.symbol]}
+                        initialQuote={
+                          futuresTerminalActive
+                            ? futuresQuotes[futuresItem.symbol]
+                            : undefined
+                        }
                         allSymbols={futures.symbols}
-                        allQuotes={futuresQuotes}
+                        allQuotes={
+                          futuresTerminalActive ? futuresQuotes : EMPTY_QUOTES
+                        }
                         self={self}
                         perUnit={perUnit}
                         market={futures}
@@ -596,11 +674,7 @@ const Trade = () => {
                         onTicker={publishTicker}
                         onBack={backToFuturesList}
                         onOpenSymbol={openFutures}
-                        onSwitchSpot={
-                          futuresItem.spot
-                            ? () => openSymbol(futuresItem.spot)
-                            : null
-                        }
+                        onSwitchSpot={switchFuturesToSpot}
                         onAccountChanged={loadSelf}
                         noticeKey={noticeKey}
                         t={t}
@@ -619,10 +693,10 @@ const Trade = () => {
                     initialTab={shortSubTab}
                     self={self}
                     perUnit={perUnit}
-                    spotSymbols={market?.symbols || []}
-                    futuresSymbols={futures?.symbols || []}
-                    spotQuotes={quotes}
-                    futuresQuotes={futuresQuotes}
+                    spotSymbols={market?.symbols || EMPTY_LIST}
+                    futuresSymbols={futures?.symbols || EMPTY_LIST}
+                    spotQuotes={isShortHub ? quotes : EMPTY_QUOTES}
+                    futuresQuotes={isShortHub ? futuresQuotes : EMPTY_QUOTES}
                     onAccountChanged={loadSelf}
                     t={t}
                   />
@@ -639,8 +713,8 @@ const Trade = () => {
                     perUnit={perUnit}
                     spotMarket={market}
                     futuresMarket={futures}
-                    spotQuotes={quotes}
-                    futuresQuotes={futuresQuotes}
+                    spotQuotes={isBaskets ? quotes : EMPTY_QUOTES}
+                    futuresQuotes={isBaskets ? futuresQuotes : EMPTY_QUOTES}
                     onOpenSpot={openSymbol}
                     onOpenFutures={openFutures}
                     onAccountChanged={loadSelf}
@@ -655,8 +729,8 @@ const Trade = () => {
                 <Suspense fallback={<Spin size='large' />}>
                   <ArenaView
                     active={isArena}
-                    spotSymbols={market?.symbols || []}
-                    futuresSymbols={futures?.symbols || []}
+                    spotSymbols={market?.symbols || EMPTY_LIST}
+                    futuresSymbols={futures?.symbols || EMPTY_LIST}
                     onOpenSpot={openSymbol}
                     onOpenFutures={openFutures}
                     t={t}

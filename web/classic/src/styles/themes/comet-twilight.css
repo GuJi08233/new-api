@@ -44,6 +44,7 @@ html[data-theme-preset='comet-twilight'] body {
   --na-sider-backdrop: blur(14px) saturate(160%);
   --na-sider-border-color: rgba(124, 92, 255, 0.14);
   --na-card-bg: rgba(255, 253, 255, 0.74);
+  --na-table-card-bg: rgba(255, 253, 255, 0.92);
   --na-card-backdrop: blur(12px) saturate(155%);
   --na-card-border: rgba(124, 92, 255, 0.16);
   --na-card-border-width: 1px;
@@ -127,6 +128,7 @@ html[data-theme-preset='comet-twilight'] body[theme-mode='dark'] {
   --na-sider-backdrop: blur(14px) saturate(170%);
   --na-sider-border-color: rgba(192, 132, 252, 0.18);
   --na-card-bg: rgba(22, 19, 48, 0.66);
+  --na-table-card-bg: rgba(22, 19, 48, 0.92);
   --na-card-backdrop: blur(12px) saturate(165%);
   --na-card-border: rgba(192, 132, 252, 0.22);
   --na-card-border-width: 1px;

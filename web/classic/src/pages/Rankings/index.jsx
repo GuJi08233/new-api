@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useCallback,
+  useMemo,
+} from 'react';
 import { Empty, Skeleton } from '@douyinfe/semi-ui';
 import { VChart } from '@visactor/react-vchart';
 import { initVChartSemiTheme } from '@visactor/vchart-semi-theme';
@@ -1284,6 +1290,13 @@ const Rankings = () => {
   // A tab stays mounted once opened, so switching back does not refetch or
   // flash a skeleton.
   const [opened, setOpened] = useState(['llm']);
+
+  useLayoutEffect(() => {
+    document.body.classList.add('rankings-page-active');
+    return () => {
+      document.body.classList.remove('rankings-page-active');
+    };
+  }, []);
 
   useEffect(() => {
     initVChartSemiTheme({ isWatchingThemeSwitch: true });

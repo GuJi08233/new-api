@@ -19,39 +19,119 @@ For commercial licensing, please contact support@quantumnous.com
 
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import LanguageDetector from 'i18next-browser-languagedetector';
+import { normalizeLanguage, supportedLanguages } from './language';
 
-import enTranslation from './locales/en.json';
-import frTranslation from './locales/fr.json';
-import zhCNTranslation from './locales/zh-CN.json';
-import zhTWTranslation from './locales/zh-TW.json';
-import ruTranslation from './locales/ru.json';
-import jaTranslation from './locales/ja.json';
-import viTranslation from './locales/vi.json';
-import { supportedLanguages } from './language';
+const localeLoaders = {
+  'zh-CN': () => import('./locales/zh-CN.json'),
+  'zh-TW': () => import('./locales/zh-TW.json'),
+  en: () => import('./locales/en.json'),
+  fr: () => import('./locales/fr.json'),
+  ru: () => import('./locales/ru.json'),
+  ja: () => import('./locales/ja.json'),
+  vi: () => import('./locales/vi.json'),
+};
 
-i18n
-  .use(LanguageDetector)
+function resolveSupportedLocale(language) {
+  if (!language) {
+    return null;
+  }
+  const normalized = normalizeLanguage(language);
+  if (localeLoaders[normalized]) {
+    return normalized;
+  }
+  const base = String(normalized).split('-')[0].toLowerCase();
+  const matched = supportedLanguages.find(
+    (lang) => lang.toLowerCase() === base,
+  );
+  return matched || null;
+}
+
+function detectInitialLanguage() {
+  if (typeof window === 'undefined') {
+    return 'zh-CN';
+  }
+  try {
+    const rawUser = window.localStorage.getItem('user');
+    if (rawUser) {
+      const user = JSON.parse(rawUser);
+      if (user?.setting) {
+        const settings = JSON.parse(user.setting);
+        const userLang = resolveSupportedLocale(settings?.language);
+        if (userLang) {
+          return userLang;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage/parse errors
+  }
+
+  try {
+    const saved = resolveSupportedLocale(
+      window.localStorage.getItem('i18nextLng'),
+    );
+    if (saved) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (typeof navigator !== 'undefined') {
+    const candidates = Array.isArray(navigator.languages)
+      ? navigator.languages
+      : [navigator.language];
+    for (const candidate of candidates) {
+      const matched = resolveSupportedLocale(candidate);
+      if (matched) {
+        return matched;
+      }
+    }
+  }
+
+  return 'zh-CN';
+}
+
+const lazyLocaleBackend = {
+  type: 'backend',
+  init() {},
+  read(language, _namespace, callback) {
+    const target = resolveSupportedLocale(language) || 'zh-CN';
+    const loader = localeLoaders[target] || localeLoaders['zh-CN'];
+    loader()
+      .then((mod) => {
+        const payload = mod?.default || mod;
+        callback(null, payload?.translation || payload || {});
+      })
+      .catch((error) => {
+        callback(error, null);
+      });
+  },
+};
+
+const initialLanguage = detectInitialLanguage();
+
+export const i18nReady = i18n
+  .use(lazyLocaleBackend)
   .use(initReactI18next)
   .init({
+    lng: initialLanguage,
     load: 'currentOnly',
     supportedLngs: supportedLanguages,
-    resources: {
-      en: enTranslation,
-      'zh-CN': zhCNTranslation,
-      'zh-TW': zhTWTranslation,
-      fr: frTranslation,
-      ru: ruTranslation,
-      ja: jaTranslation,
-      vi: viTranslation,
-    },
     fallbackLng: 'zh-CN',
+    ns: ['translation'],
+    defaultNS: 'translation',
     nsSeparator: false,
     interpolation: {
       escapeValue: false,
     },
+    react: {
+      useSuspense: false,
+    },
   });
 
-window.__i18n = i18n;
+if (typeof window !== 'undefined') {
+  window.__i18n = i18n;
+}
 
 export default i18n;

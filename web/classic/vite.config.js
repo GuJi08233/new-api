@@ -56,7 +56,7 @@ export default defineConfig({
     }),
   ],
   optimizeDeps: {
-    force: true,
+    force: process.env.VITE_FORCE_OPTIMIZE === 'true',
     esbuildOptions: {
       loader: {
         '.js': 'jsx',

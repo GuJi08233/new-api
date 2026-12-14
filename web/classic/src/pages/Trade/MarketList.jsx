@@ -908,4 +908,4 @@ const MarketList = ({ symbols, quotes, futures = false, onOpen, t }) => {
   );
 };
 
-export default MarketList;
+export default memo(MarketList);

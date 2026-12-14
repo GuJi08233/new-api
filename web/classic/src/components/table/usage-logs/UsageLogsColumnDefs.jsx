@@ -742,16 +742,8 @@ export const getLogsColumns = ({
           if (record.group) {
             return <>{renderGroup(record.group)}</>;
           } else {
-            let other = null;
-            try {
-              other = JSON.parse(record.other);
-            } catch (e) {
-              console.error(
-                `Failed to parse record.other: "${record.other}".`,
-                e,
-              );
-            }
-            if (other === null) {
+            const other = getLogOther(record.other);
+            if (!other) {
               return <></>;
             }
             if (other.group !== undefined) {
@@ -1063,8 +1055,8 @@ export const getLogsColumns = ({
         }
         let content = t('渠道') + `：${record.channel}`;
         if (record.other !== '') {
-          let other = JSON.parse(record.other);
-          if (other === null) {
+          const other = getLogOther(record.other);
+          if (!other) {
             return <></>;
           }
           if (other.admin_info !== undefined) {

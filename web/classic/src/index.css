@@ -155,7 +155,9 @@ code {
 .sidebar-nav-item {
   border-radius: 10px;
   margin: 3px 8px;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   padding: 8px 12px;
 }
 
@@ -178,7 +180,9 @@ code {
   align-items: center;
   justify-content: center;
   margin-right: 10px;
-  transition: all 0.2s ease;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .sidebar-sub-icon-container {
@@ -189,7 +193,9 @@ code {
   justify-content: center;
   margin-right: 10px;
   margin-left: 1px;
-  transition: all 0.2s ease;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
 /* 分割线样式 */
@@ -232,7 +238,9 @@ code {
   align-items: center;
   justify-content: center;
   background-color: var(--semi-color-fill-0);
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .sidebar-collapse-icon-container {
@@ -752,29 +760,36 @@ html.dark .sbg-variant-green {
   padding-right: 0 !important;
 }
 
-/* ==================== Banner 背景模糊球 ==================== */
+/* ==================== Banner 背景光晕球（纯径向渐变，避免超大半径 GPU blur） ==================== */
 .blur-ball {
   position: absolute;
-  width: 360px;
-  height: 360px;
+  width: 680px;
+  height: 680px;
   border-radius: 50%;
-  filter: blur(120px);
   pointer-events: none;
   z-index: -1;
 }
 
 .blur-ball-indigo {
-  background: var(--na-hero-glow-1, #6366f1);
-  top: 40px;
+  background: radial-gradient(
+    circle,
+    var(--na-hero-glow-1, #6366f1) 0%,
+    transparent 68%
+  );
+  top: -120px;
   left: 50%;
   transform: translateX(-50%);
   opacity: 0.34;
 }
 
 .blur-ball-teal {
-  background: var(--na-hero-glow-2, #14b8a6);
-  top: 200px;
-  left: 30%;
+  background: radial-gradient(
+    circle,
+    var(--na-hero-glow-2, #14b8a6) 0%,
+    transparent 68%
+  );
+  top: 40px;
+  left: calc(30% - 160px);
   opacity: 0.28;
 }
 
@@ -814,14 +829,12 @@ html:not(.dark) .blur-ball-teal {
   background: radial-gradient(
       circle at -5% -10%,
       var(--pb1) 0%,
-      transparent 60%
+      transparent 68%
     ),
-    radial-gradient(circle at 105% -10%, var(--pb2) 0%, transparent 55%),
-    radial-gradient(circle at 5% 110%, var(--pb3) 0%, transparent 55%),
-    radial-gradient(circle at 105% 110%, var(--pb4) 0%, transparent 50%);
-  filter: blur(var(--pb-blur));
+    radial-gradient(circle at 105% -10%, var(--pb2) 0%, transparent 64%),
+    radial-gradient(circle at 5% 110%, var(--pb3) 0%, transparent 64%),
+    radial-gradient(circle at 105% 110%, var(--pb4) 0%, transparent 60%);
   opacity: var(--pb-opacity);
-  transform: translateZ(0);
 }
 
 /* 暗黑模式下更柔和的色彩和透明度 */
@@ -839,9 +852,9 @@ html.dark .with-pastel-balls {
   --pb-blur: 65px;
 }
 
-/* 暗黑模式下用更柔和的混合模式避免突兀的高亮 */
+/* 暗黑模式下保持柔和透明度（避免 mix-blend-mode: screen 造成额外合成开销） */
 html.dark .with-pastel-balls::before {
-  mix-blend-mode: screen;
+  opacity: var(--pb-opacity);
 }
 
 /* ==================== 表格卡片滚动设置 ==================== */

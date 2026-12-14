@@ -164,6 +164,7 @@ html[data-theme-preset='halo-academy'] body[theme-mode='dark'] {
 
   /* Sleek Tactical Midnight Glass HUD */
   --na-card-bg: rgba(15, 30, 54, 0.84);
+  --na-table-card-bg: rgba(15, 30, 54, 0.94);
   --na-card-backdrop: blur(10px) saturate(150%);
   --na-card-border: rgba(56, 189, 248, 0.24);
   --na-card-border-width: 1px;

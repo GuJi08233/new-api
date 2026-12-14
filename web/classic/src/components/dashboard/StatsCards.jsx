@@ -17,11 +17,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Card, Avatar, Skeleton, Tag } from '@douyinfe/semi-ui';
 import { VChart } from '@visactor/react-vchart';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+
+const StatSparkline = memo(
+  ({ trendData, trendColor, getTrendSpec, option }) => {
+    const spec = useMemo(
+      () => getTrendSpec(trendData, trendColor),
+      [getTrendSpec, trendData, trendColor],
+    );
+    return (
+      <div className='w-24 h-10 shrink-0'>
+        <VChart spec={spec} option={option} />
+      </div>
+    );
+  },
+);
 
 const StatsCards = ({
   groupedStatsData,
@@ -107,12 +121,12 @@ const StatsCards = ({
                   ) : (
                     (loading ||
                       (item.trendData && item.trendData.length > 0)) && (
-                      <div className='w-24 h-10 shrink-0'>
-                        <VChart
-                          spec={getTrendSpec(item.trendData, item.trendColor)}
-                          option={CHART_CONFIG}
-                        />
-                      </div>
+                      <StatSparkline
+                        trendData={item.trendData}
+                        trendColor={item.trendColor}
+                        getTrendSpec={getTrendSpec}
+                        option={CHART_CONFIG}
+                      />
                     )
                   )}
                 </div>

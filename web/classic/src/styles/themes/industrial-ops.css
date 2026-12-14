@@ -204,7 +204,8 @@ html[data-theme-preset='industrial-ops'] body[theme-mode='dark'] {
 }
 
 /* ---- Perforated Speaker-Grille Backdrop Mask & Hero Matrix ---- */
-html[data-theme-preset='industrial-ops'] body:not(:has(.rankings-page))::after {
+html[data-theme-preset='industrial-ops']
+  body:not(.rankings-page-active)::after {
   mask-image: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.96) 0%,

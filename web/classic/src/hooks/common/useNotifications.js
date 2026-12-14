@@ -17,75 +17,62 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
+
+const EMPTY_ANNOUNCEMENTS = [];
+
+const getAnnouncementKey = (a) =>
+  `${a?.publishDate || ''}-${(a?.content || '').slice(0, 30)}`;
+
+function readNoticeReadKeys() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('notice_read_keys'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
 
 export const useNotifications = (statusState) => {
   const [noticeVisible, setNoticeVisible] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [readVersion, setReadVersion] = useState(0);
 
-  const announcements = statusState?.status?.announcements || [];
+  const announcements =
+    statusState?.status?.announcements || EMPTY_ANNOUNCEMENTS;
 
-  // Helper functions
-  const getAnnouncementKey = (a) =>
-    `${a?.publishDate || ''}-${(a?.content || '').slice(0, 30)}`;
-
-  const calculateUnreadCount = () => {
-    if (!announcements.length) return 0;
-    let readKeys = [];
-    try {
-      readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-    } catch (_) {
-      readKeys = [];
-    }
-    const readSet = new Set(readKeys);
-    return announcements.filter((a) => !readSet.has(getAnnouncementKey(a)))
-      .length;
-  };
-
-  const getUnreadKeys = () => {
-    if (!announcements.length) return [];
-    let readKeys = [];
-    try {
-      readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-    } catch (_) {
-      readKeys = [];
-    }
-    const readSet = new Set(readKeys);
+  const unreadKeys = useMemo(() => {
+    if (!announcements.length) return EMPTY_ANNOUNCEMENTS;
+    const readSet = new Set(readNoticeReadKeys());
     return announcements
       .filter((a) => !readSet.has(getAnnouncementKey(a)))
       .map(getAnnouncementKey);
-  };
+    // readVersion forces recomputation only when notices are marked read
+  }, [announcements, readVersion]);
 
-  // Effects
-  useEffect(() => {
-    setUnreadCount(calculateUnreadCount());
-  }, [announcements]);
+  const unreadCount = unreadKeys.length;
 
-  // Actions
-  const handleNoticeOpen = () => {
+  const getUnreadKeys = useCallback(() => unreadKeys, [unreadKeys]);
+
+  const handleNoticeOpen = useCallback(() => {
     setNoticeVisible(true);
-  };
+  }, []);
 
-  const handleNoticeClose = () => {
+  const handleNoticeClose = useCallback(() => {
     setNoticeVisible(false);
     if (announcements.length) {
-      let readKeys = [];
-      try {
-        readKeys = JSON.parse(localStorage.getItem('notice_read_keys')) || [];
-      } catch (_) {
-        readKeys = [];
-      }
+      const readKeys = readNoticeReadKeys();
       const mergedKeys = Array.from(
         new Set([...readKeys, ...announcements.map(getAnnouncementKey)]),
       );
       localStorage.setItem('notice_read_keys', JSON.stringify(mergedKeys));
+      setReadVersion((v) => v + 1);
     }
-    setUnreadCount(0);
-  };
+  }, [announcements]);
 
   return {
     noticeVisible,
     unreadCount,
+    unreadKeys,
     announcements,
     handleNoticeOpen,
     handleNoticeClose,

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@douyinfe/semi-ui';
 import {
@@ -48,27 +48,29 @@ import {
   getPromptCacheSummary,
 } from '../../components/table/usage-logs/UsageLogsColumnDefs';
 
+const USAGE_LOG_COLUMN_KEYS = Object.freeze({
+  TIME: 'time',
+  CHANNEL: 'channel',
+  USERNAME: 'username',
+  TOKEN: 'token',
+  GROUP: 'group',
+  TYPE: 'type',
+  MODEL: 'model',
+  USE_TIME: 'use_time',
+  PROMPT: 'prompt',
+  COMPLETION: 'completion',
+  COST: 'cost',
+  RETRY: 'retry',
+  IP: 'ip',
+  UA: 'ua',
+  DETAILS: 'details',
+});
+
 export const useLogsData = () => {
   const { t } = useTranslation();
 
   // Define column keys for selection
-  const COLUMN_KEYS = {
-    TIME: 'time',
-    CHANNEL: 'channel',
-    USERNAME: 'username',
-    TOKEN: 'token',
-    GROUP: 'group',
-    TYPE: 'type',
-    MODEL: 'model',
-    USE_TIME: 'use_time',
-    PROMPT: 'prompt',
-    COMPLETION: 'completion',
-    COST: 'cost',
-    RETRY: 'retry',
-    IP: 'ip',
-    UA: 'ua',
-    DETAILS: 'details',
-  };
+  const COLUMN_KEYS = USAGE_LOG_COLUMN_KEYS;
 
   // Basic state
   const [logs, setLogs] = useState([]);
@@ -344,21 +346,24 @@ export const useLogsData = () => {
   };
 
   // User info function
-  const showUserInfoFunc = async (userId) => {
-    if (!isAdminUser) {
-      return;
-    }
-    const res = await API.get(`/api/user/${userId}`);
-    const { success, message, data } = res.data;
-    if (success) {
-      setUserInfoData(data);
-      setShowUserInfoModal(true);
-    } else {
-      showError(message);
-    }
-  };
+  const showUserInfoFunc = useCallback(
+    async (userId) => {
+      if (!isAdminUser) {
+        return;
+      }
+      const res = await API.get(`/api/user/${userId}`);
+      const { success, message, data } = res.data;
+      if (success) {
+        setUserInfoData(data);
+        setShowUserInfoModal(true);
+      } else {
+        showError(message);
+      }
+    },
+    [isAdminUser],
+  );
 
-  const openChannelAffinityUsageCacheModal = (affinity) => {
+  const openChannelAffinityUsageCacheModal = useCallback((affinity) => {
     const a = affinity || {};
     setChannelAffinityUsageCacheTarget({
       rule_name: a.rule_name || a.reason || '',
@@ -367,7 +372,7 @@ export const useLogsData = () => {
       key_fp: a.key_fp || '',
     });
     setShowChannelAffinityUsageCacheModal(true);
-  };
+  }, []);
 
   const openParamOverrideModal = (log, other) => {
     const lines = Array.isArray(other?.po) ? other.po.filter(Boolean) : [];
@@ -863,14 +868,20 @@ export const useLogsData = () => {
   };
 
   // Copy text function
-  const copyText = async (e, text) => {
-    e.stopPropagation();
-    if (await copy(text)) {
-      showSuccess('已复制：' + text);
-    } else {
-      Modal.error({ title: t('无法复制到剪贴板，请手动复制'), content: text });
-    }
-  };
+  const copyText = useCallback(
+    async (e, text) => {
+      e.stopPropagation();
+      if (await copy(text)) {
+        showSuccess('已复制：' + text);
+      } else {
+        Modal.error({
+          title: t('无法复制到剪贴板，请手动复制'),
+          content: text,
+        });
+      }
+    },
+    [t],
+  );
 
   // Initialize data
   useEffect(() => {

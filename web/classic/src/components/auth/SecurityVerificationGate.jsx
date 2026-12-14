@@ -128,6 +128,16 @@ export default function SecurityVerificationGate() {
       finish(event.data.proof);
     };
     window.addEventListener('message', receive);
+    return () => {
+      unregister();
+      window.removeEventListener('message', receive);
+      pending.current?.reject(new Error('安全验证已取消'));
+      popup.current?.window?.close();
+    };
+  }, [t]);
+
+  useEffect(() => {
+    if (!challenge) return undefined;
     const timer = window.setInterval(() => {
       if (popup.current?.window?.closed) {
         popup.current = null;
@@ -136,13 +146,9 @@ export default function SecurityVerificationGate() {
       }
     }, 500);
     return () => {
-      unregister();
       window.clearInterval(timer);
-      window.removeEventListener('message', receive);
-      pending.current?.reject(new Error('安全验证已取消'));
-      popup.current?.window?.close();
     };
-  }, [t]);
+  }, [challenge, t]);
 
   const verify = async (telegramCode) => {
     setLoading(true);

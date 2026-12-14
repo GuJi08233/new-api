@@ -60,9 +60,9 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
   const {
     noticeVisible,
     unreadCount,
+    unreadKeys,
     handleNoticeOpen,
     handleNoticeClose,
-    getUnreadKeys,
   } = useNotifications(statusState);
 
   const { mainNavLinks } = useNavigation(
@@ -80,7 +80,7 @@ const HeaderBar = ({ onMobileMenuToggle, drawerOpen }) => {
         onClose={handleNoticeClose}
         isMobile={isMobile}
         defaultTab={unreadCount > 0 ? 'system' : 'inApp'}
-        unreadKeys={getUnreadKeys()}
+        unreadKeys={unreadKeys}
       />
 
       <div className='w-full px-3 md:px-4'>

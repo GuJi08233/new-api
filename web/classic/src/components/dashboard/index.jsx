@@ -101,23 +101,28 @@ const Dashboard = () => {
   };
 
   const initChart = async () => {
-    await dashboardData.loadQuotaData().then((data) => {
-      if (data && data.length > 0) {
-        dashboardCharts.updateChartData(data);
-      }
-    });
-    await loadUserData();
-    await dashboardData.loadUptimeData();
-    await dashboardData.loadModelAvailabilityData();
+    await Promise.allSettled([
+      dashboardData.loadQuotaData().then((data) => {
+        if (data && data.length > 0) {
+          dashboardCharts.updateChartData(data);
+        }
+      }),
+      loadUserData(),
+      dashboardData.loadUptimeData(),
+      dashboardData.loadModelAvailabilityData(),
+    ]);
   };
 
   const handleRefresh = async () => {
-    const data = await dashboardData.refresh();
-    if (data && data.length > 0) {
-      dashboardCharts.updateChartData(data);
-    }
-    await loadUserData();
-    await dashboardData.loadModelAvailabilityData();
+    await Promise.allSettled([
+      dashboardData.refresh().then((data) => {
+        if (data && data.length > 0) {
+          dashboardCharts.updateChartData(data);
+        }
+      }),
+      loadUserData(),
+      dashboardData.loadModelAvailabilityData(),
+    ]);
   };
 
   const handleSearchConfirm = async () => {
@@ -152,13 +157,13 @@ const Dashboard = () => {
     }),
   );
 
-  const modelAvailabilityLegendData = Object.entries(MODEL_AVAILABILITY_STATUS_MAP).map(
-    ([status, info]) => ({
-      status,
-      color: info.color,
-      label: dashboardData.t(info.text),
-    }),
-  );
+  const modelAvailabilityLegendData = Object.entries(
+    MODEL_AVAILABILITY_STATUS_MAP,
+  ).map(([status, info]) => ({
+    status,
+    color: info.color,
+    label: dashboardData.t(info.text),
+  }));
 
   // ========== Effects ==========
   useEffect(() => {

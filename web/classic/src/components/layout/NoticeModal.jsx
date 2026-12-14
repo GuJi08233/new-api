@@ -41,12 +41,14 @@ import {
 import { StatusContext } from '../../context/Status';
 import { Bell, Megaphone } from 'lucide-react';
 
+const EMPTY_LIST = [];
+
 const NoticeModal = ({
   visible,
   onClose,
   isMobile,
   defaultTab = 'inApp',
-  unreadKeys = [],
+  unreadKeys = EMPTY_LIST,
 }) => {
   const { t } = useTranslation();
   const [noticeContent, setNoticeContent] = useState('');
@@ -55,7 +57,7 @@ const NoticeModal = ({
 
   const [statusState] = useContext(StatusContext);
 
-  const announcements = statusState?.status?.announcements || [];
+  const announcements = statusState?.status?.announcements || EMPTY_LIST;
 
   const unreadSet = useMemo(() => new Set(unreadKeys), [unreadKeys]);
 
@@ -63,23 +65,25 @@ const NoticeModal = ({
     `${item?.publishDate || ''}-${(item?.content || '').slice(0, 30)}`;
 
   const processedAnnouncements = useMemo(() => {
-    return (announcements || []).slice(0, 20).map((item) => {
+    if (!visible) return EMPTY_LIST;
+    return announcements.slice(0, 20).map((item) => {
       const pubDate = item?.publishDate ? new Date(item.publishDate) : null;
       const absoluteTime =
         pubDate && !isNaN(pubDate.getTime())
           ? `${pubDate.getFullYear()}-${String(pubDate.getMonth() + 1).padStart(2, '0')}-${String(pubDate.getDate()).padStart(2, '0')} ${String(pubDate.getHours()).padStart(2, '0')}:${String(pubDate.getMinutes()).padStart(2, '0')}`
           : item?.publishDate || '';
+      const key = getKeyForItem(item);
       return {
-        key: getKeyForItem(item),
+        key,
         type: item.type || 'default',
         time: absoluteTime,
-        content: item.content,
-        extra: item.extra,
+        htmlContent: sanitizeRichHTML(marked.parse(item.content || '')),
+        htmlExtra: item.extra ? sanitizeRichHTML(marked.parse(item.extra)) : '',
         relative: getRelativeTime(item.publishDate),
-        isUnread: unreadSet.has(getKeyForItem(item)),
+        isUnread: unreadSet.has(key),
       };
     });
-  }, [announcements, unreadSet]);
+  }, [visible, announcements, unreadSet]);
 
   const handleCloseTodayNotice = () => {
     const today = new Date().toDateString();
@@ -174,37 +178,28 @@ const NoticeModal = ({
     return (
       <div className='max-h-[55vh] overflow-y-auto pr-2 card-content-scroll'>
         <Timeline mode='left'>
-          {processedAnnouncements.map((item, idx) => {
-            const htmlContent = sanitizeRichHTML(
-              marked.parse(item.content || ''),
-            );
-            const htmlExtra = item.extra
-              ? sanitizeRichHTML(marked.parse(item.extra))
-              : '';
-            return (
-              <Timeline.Item
-                key={idx}
-                type={item.type}
-                time={`${item.relative ? item.relative + ' ' : ''}${item.time}`}
-                extra={
-                  item.extra ? (
-                    <div
-                      className='text-xs text-gray-500'
-                      dangerouslySetInnerHTML={{ __html: htmlExtra }}
-                    />
-                  ) : null
-                }
-                className={item.isUnread ? '' : ''}
-              >
-                <div>
+          {processedAnnouncements.map((item, idx) => (
+            <Timeline.Item
+              key={idx}
+              type={item.type}
+              time={`${item.relative ? item.relative + ' ' : ''}${item.time}`}
+              extra={
+                item.htmlExtra ? (
                   <div
-                    className={item.isUnread ? 'shine-text' : ''}
-                    dangerouslySetInnerHTML={{ __html: htmlContent }}
+                    className='text-xs text-gray-500'
+                    dangerouslySetInnerHTML={{ __html: item.htmlExtra }}
                   />
-                </div>
-              </Timeline.Item>
-            );
-          })}
+                ) : null
+              }
+            >
+              <div>
+                <div
+                  className={item.isUnread ? 'shine-text' : ''}
+                  dangerouslySetInnerHTML={{ __html: item.htmlContent }}
+                />
+              </div>
+            </Timeline.Item>
+          ))}
         </Timeline>
       </div>
     );
@@ -256,7 +251,7 @@ const NoticeModal = ({
       }
       size={isMobile ? 'full-width' : 'large'}
     >
-      {renderBody()}
+      {visible ? renderBody() : null}
     </Modal>
   );
 };

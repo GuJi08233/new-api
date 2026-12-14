@@ -80,6 +80,7 @@ html[data-theme-preset='purcarte'] body {
 
   /* Frosted Glass Surfaces & Elevation */
   --na-card-bg: rgba(255, 255, 255, 0.62);
+  --na-table-card-bg: rgba(255, 255, 255, 0.9);
   --na-card-backdrop: blur(14px) saturate(175%);
   --na-card-border: rgba(91, 82, 240, 0.18);
   --na-card-border-width: 1px;
@@ -176,6 +177,7 @@ html[data-theme-preset='purcarte'] body[theme-mode='dark'] {
 
   /* Frosted Glass Surfaces & Elevation */
   --na-card-bg: rgba(18, 27, 51, 0.56);
+  --na-table-card-bg: rgba(18, 27, 51, 0.9);
   --na-card-backdrop: blur(14px) saturate(175%);
   --na-card-border: rgba(255, 255, 255, 0.15);
   --na-card-border-width: 1px;

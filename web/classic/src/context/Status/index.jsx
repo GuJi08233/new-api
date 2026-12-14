@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { initialState, reducer } from './reducer';
 
 export const StatusContext = React.createContext({
@@ -27,9 +27,10 @@ export const StatusContext = React.createContext({
 
 export const StatusProvider = ({ children }) => {
   const [state, dispatch] = React.useReducer(reducer, initialState);
+  const contextValue = useMemo(() => [state, dispatch], [state]);
 
   return (
-    <StatusContext.Provider value={[state, dispatch]}>
+    <StatusContext.Provider value={contextValue}>
       {children}
     </StatusContext.Provider>
   );

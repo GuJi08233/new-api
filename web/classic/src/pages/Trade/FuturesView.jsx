@@ -503,4 +503,4 @@ const FuturesView = ({
   );
 };
 
-export default FuturesView;
+export default React.memo(FuturesView);

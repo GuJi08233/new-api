@@ -74,16 +74,15 @@ body[theme-mode='dark'] .rankings-page {
 
 /* The layout's content area and footer are painted in the same paper while
    this page is open, so the page does not end in a white band above the
-   footer. :has() keeps it to this page even though the stylesheet stays
-   loaded after navigating away. The colors repeat --rk-paper because the
-   variables live on .rankings-page, below these elements. */
-body:has(.rankings-page) .semi-layout-content,
-body:has(.rankings-page) .semi-layout-footer {
+   footer. Rankings toggles body.rankings-page-active on mount/unmount so the
+   styling stays scoped without global :has() selector checks. */
+body.rankings-page-active .semi-layout-content,
+body.rankings-page-active .semi-layout-footer {
   background: #f3eee3;
 }
 
-body[theme-mode='dark']:has(.rankings-page) .semi-layout-content,
-body[theme-mode='dark']:has(.rankings-page) .semi-layout-footer {
+body.rankings-page-active[theme-mode='dark'] .semi-layout-content,
+body.rankings-page-active[theme-mode='dark'] .semi-layout-footer {
   background: #191815;
 }
 

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Table,
@@ -32,6 +32,89 @@ import { IconChevronDown, IconChevronUp } from '@douyinfe/semi-icons';
 import PropTypes from 'prop-types';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { useMinimumLoadingTime } from '../../../hooks/common/useMinimumLoadingTime';
+
+const MobileRowCard = memo(
+  ({
+    record,
+    index,
+    columns,
+    visibleColumns,
+    expandedRowRender,
+    rowExpandable,
+    t,
+  }) => {
+    const [showDetails, setShowDetails] = useState(false);
+    const [hasOpened, setHasOpened] = useState(false);
+
+    const hasDetails =
+      expandedRowRender && (!rowExpandable || rowExpandable(record));
+
+    return (
+      <Card className='!rounded-2xl'>
+        {columns.map((col, colIdx) => {
+          if (visibleColumns && !visibleColumns[col.key]) {
+            return null;
+          }
+
+          const title = col.title;
+          const cellContent = col.render
+            ? col.render(record[col.dataIndex], record, index)
+            : record[col.dataIndex];
+
+          if (!title) {
+            return (
+              <div key={col.key || colIdx} className='mt-2.5 flex justify-end'>
+                {cellContent}
+              </div>
+            );
+          }
+
+          return (
+            <div
+              key={col.key || colIdx}
+              className='flex justify-between items-start py-2 border-b last:border-b-0 border-dashed border-semi-color-border'
+            >
+              <span className='text-xs font-medium text-semi-color-text-2 mr-3 whitespace-nowrap select-none pt-0.5'>
+                {title}
+              </span>
+              <div className='na-tabular-nums flex-1 break-all flex justify-end items-center gap-1 text-sm text-semi-color-text-0'>
+                {cellContent !== undefined && cellContent !== null
+                  ? cellContent
+                  : '-'}
+              </div>
+            </div>
+          );
+        })}
+
+        {hasDetails && (
+          <>
+            <Button
+              theme='borderless'
+              size='small'
+              className='w-full flex justify-center mt-2 !rounded-lg text-na-accent-text hover:bg-semi-color-fill-0'
+              icon={showDetails ? <IconChevronUp /> : <IconChevronDown />}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowDetails((prev) => {
+                  const next = !prev;
+                  if (next) setHasOpened(true);
+                  return next;
+                });
+              }}
+            >
+              {showDetails ? t('收起') : t('详情')}
+            </Button>
+            {(hasOpened || showDetails) && (
+              <Collapsible isOpen={showDetails} keepDOM>
+                <div className='pt-2'>{expandedRowRender(record, index)}</div>
+              </Collapsible>
+            )}
+          </>
+        )}
+      </Card>
+    );
+  },
+);
 
 /**
  * CardTable 响应式表格组件
@@ -129,79 +212,6 @@ const CardTable = ({
 
   const isEmpty = !showSkeleton && (!dataSource || dataSource.length === 0);
 
-  const MobileRowCard = ({ record, index }) => {
-    const [showDetails, setShowDetails] = useState(false);
-    const rowKeyVal = getRowKey(record, index);
-
-    const hasDetails =
-      tableProps.expandedRowRender &&
-      (!tableProps.rowExpandable || tableProps.rowExpandable(record));
-
-    return (
-      <Card key={rowKeyVal} className='!rounded-2xl'>
-        {columns.map((col, colIdx) => {
-          if (
-            tableProps?.visibleColumns &&
-            !tableProps.visibleColumns[col.key]
-          ) {
-            return null;
-          }
-
-          const title = col.title;
-          const cellContent = col.render
-            ? col.render(record[col.dataIndex], record, index)
-            : record[col.dataIndex];
-
-          if (!title) {
-            return (
-              <div key={col.key || colIdx} className='mt-2.5 flex justify-end'>
-                {cellContent}
-              </div>
-            );
-          }
-
-          return (
-            <div
-              key={col.key || colIdx}
-              className='flex justify-between items-start py-2 border-b last:border-b-0 border-dashed border-semi-color-border'
-            >
-              <span className='text-xs font-medium text-semi-color-text-2 mr-3 whitespace-nowrap select-none pt-0.5'>
-                {title}
-              </span>
-              <div className='na-tabular-nums flex-1 break-all flex justify-end items-center gap-1 text-sm text-semi-color-text-0'>
-                {cellContent !== undefined && cellContent !== null
-                  ? cellContent
-                  : '-'}
-              </div>
-            </div>
-          );
-        })}
-
-        {hasDetails && (
-          <>
-            <Button
-              theme='borderless'
-              size='small'
-              className='w-full flex justify-center mt-2 !rounded-lg text-na-accent-text hover:bg-semi-color-fill-0'
-              icon={showDetails ? <IconChevronUp /> : <IconChevronDown />}
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowDetails(!showDetails);
-              }}
-            >
-              {showDetails ? t('收起') : t('详情')}
-            </Button>
-            <Collapsible isOpen={showDetails} keepDOM>
-              <div className='pt-2'>
-                {tableProps.expandedRowRender(record, index)}
-              </div>
-            </Collapsible>
-          </>
-        )}
-      </Card>
-    );
-  };
-
   if (isEmpty) {
     if (tableProps.empty) return tableProps.empty;
     return (
@@ -218,6 +228,11 @@ const CardTable = ({
           key={getRowKey(record, index)}
           record={record}
           index={index}
+          columns={columns}
+          visibleColumns={tableProps?.visibleColumns}
+          expandedRowRender={tableProps.expandedRowRender}
+          rowExpandable={tableProps.rowExpandable}
+          t={t}
         />
       ))}
       {!hidePagination && tableProps.pagination && dataSource.length > 0 && (

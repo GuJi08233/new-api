@@ -17,12 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { changePercent, decimalsOf, formatPrice, trendClass } from './api';
 import { getSymbolName, resolveSymbolMeta } from './symbols';
 
 // 每个品种滚过去用的秒数，滚完一圈的时间随品种数变长，速度不变。
 const SECONDS_PER_ITEM = 6;
+const TICKER_FLUSH_MS = 250;
 
 // 顶部行情条：当前市场(现货或合约)每个品种的直观名称、最新价与 24 小时涨跌，点一格进入交易。
 const TickerStrip = ({ items, feed, current, onOpen, t }) => {
@@ -32,15 +33,27 @@ const TickerStrip = ({ items, feed, current, onOpen, t }) => {
   const setRef = useRef(null);
 
   useEffect(() => {
+    let buffer = {};
+    let timer = null;
     const onTicker = (event) => {
       const data = event.detail;
-      setLive((previous) => ({
-        ...previous,
-        [data.s]: { price: data.c, open: data.o },
-      }));
+      buffer[data.s] = { price: data.c, open: data.o };
+      if (timer === null) {
+        timer = window.setTimeout(() => {
+          timer = null;
+          const batch = buffer;
+          buffer = {};
+          setLive((previous) => ({ ...previous, ...batch }));
+        }, TICKER_FLUSH_MS);
+      }
     };
     feed.addEventListener('ticker', onTicker);
-    return () => feed.removeEventListener('ticker', onTicker);
+    return () => {
+      feed.removeEventListener('ticker', onTicker);
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    };
   }, [feed]);
 
   // 一份内容比行情条宽时才滚动。元素在这里取好：卸载之后才送到的尺寸变化回调里 ref 已经是 null。
@@ -114,4 +127,4 @@ const TickerStrip = ({ items, feed, current, onOpen, t }) => {
   );
 };
 
-export default TickerStrip;
+export default memo(TickerStrip);

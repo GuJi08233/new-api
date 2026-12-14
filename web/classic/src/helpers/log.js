@@ -17,15 +17,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+const EMPTY_LOG_OTHER = Object.freeze({});
+const LOG_OTHER_CACHE_MAX = 500;
+const logOtherCache = new Map();
+
 export function getLogOther(otherStr) {
   if (otherStr === undefined || otherStr === null || otherStr === '') {
-    return {};
+    return EMPTY_LOG_OTHER;
   }
   if (typeof otherStr === 'object') {
     return otherStr;
   }
+  if (logOtherCache.has(otherStr)) {
+    return logOtherCache.get(otherStr);
+  }
   try {
-    return JSON.parse(otherStr);
+    const parsed = JSON.parse(otherStr);
+    if (logOtherCache.size >= LOG_OTHER_CACHE_MAX) {
+      const oldestKey = logOtherCache.keys().next().value;
+      logOtherCache.delete(oldestKey);
+    }
+    logOtherCache.set(otherStr, parsed);
+    return parsed;
   } catch (e) {
     console.error(`Failed to parse record.other: "${otherStr}".`, e);
     return null;
