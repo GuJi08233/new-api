@@ -76,13 +76,11 @@ export const DEFAULT_CHART_SPECS = {
       state: {
         hover: {
           outerRadius: 0.85,
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.9,
         },
         selected: {
           outerRadius: 0.85,
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.9,
         },
       },
     },
@@ -105,8 +103,7 @@ export const DEFAULT_CHART_SPECS = {
     bar: {
       state: {
         hover: {
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.86,
         },
       },
     },

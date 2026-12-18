@@ -46,7 +46,7 @@ import {
   createSeriesMarkers,
 } from 'lightweight-charts';
 import { useTranslation } from 'react-i18next';
-import { useActualTheme } from '../../context/Theme';
+import { useActualTheme, useThemePreset } from '../../context/Theme';
 import { UserContext } from '../../context/User';
 import { timestamp2string } from '../../helpers';
 import {
@@ -213,6 +213,7 @@ const CandleChart = ({
   t,
 }) => {
   const actualTheme = useActualTheme();
+  const themePreset = useThemePreset();
   const [userState] = useContext(UserContext);
   const userId = userState.user?.id;
   const drawing = useDrawings();
@@ -777,7 +778,7 @@ const CandleChart = ({
       topColor: withAlpha(colors.primary, 0.16),
     });
     paint(false);
-  }, [actualTheme, paint]);
+  }, [actualTheme, themePreset, paint]);
 
   // 1 分钟 K 线推送并进当前周期的最后一根。成交量按分钟累加：同一分钟里推送的是累计值，换分钟时把上一分钟的最终值记进底数。
   useEffect(() => {

@@ -57,7 +57,7 @@ import {
   createChart,
   createSeriesMarkers,
 } from 'lightweight-charts';
-import { useActualTheme } from '../../context/Theme';
+import { useActualTheme, useThemePreset } from '../../context/Theme';
 import { timestamp2string } from '../../helpers';
 import { cssColor, formatPrice, tradeGet, trendClass, withAlpha } from './api';
 import { SymbolAvatar } from './SymbolIdentity';
@@ -118,6 +118,7 @@ const ArenaView = ({
   t,
 }) => {
   const actualTheme = useActualTheme();
+  const themePreset = useThemePreset();
   const [interval, setIntervalValue] = useState('15m');
   const [blindMode, setBlindMode] = useState(true);
   const [leverage, setLeverage] = useState(5);
@@ -339,13 +340,12 @@ const ArenaView = ({
       '--semi-color-border',
       'rgba(148,163,184,0.2)',
     );
-    const bgColor = cssColor('--semi-color-bg-1', '#ffffff');
 
     const chart = createChart(host, {
       width: host.clientWidth,
       height: host.clientHeight || 380,
       layout: {
-        background: { color: bgColor },
+        background: { color: 'transparent' },
         textColor,
         attributionLogo: true,
       },
@@ -402,7 +402,7 @@ const ArenaView = ({
       markersRef.current = null;
       priceLinesRef.current = [];
     };
-  }, [actualTheme, blindMode]);
+  }, [actualTheme, themePreset, blindMode]);
 
   // 同步当前可见 K 线、持仓价位线与买卖打点
   useEffect(() => {
@@ -463,7 +463,7 @@ const ArenaView = ({
       }
     }
     chartRef.current?.timeScale().scrollToRealTime();
-  }, [arena, t]);
+  }, [arena, actualTheme, themePreset, blindMode, t]);
 
   const metrics = arena ? calcArenaMetrics(arena) : null;
   const result = arena?.finished ? gradeArenaResult(arena) : null;

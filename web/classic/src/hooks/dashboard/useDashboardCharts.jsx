@@ -82,13 +82,11 @@ export const useDashboardCharts = (
       state: {
         hover: {
           outerRadius: 0.85,
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.9,
         },
         selected: {
           outerRadius: 0.85,
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.9,
         },
       },
     },
@@ -143,8 +141,7 @@ export const useDashboardCharts = (
     bar: {
       state: {
         hover: {
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.86,
         },
       },
     },
@@ -213,6 +210,12 @@ export const useDashboardCharts = (
       text: t('调用趋势'),
       subtext: '',
     },
+    line: {
+      style: {
+        lineWidth: 2,
+        curveType: 'monotone',
+      },
+    },
     tooltip: {
       mark: {
         content: [
@@ -272,10 +275,12 @@ export const useDashboardCharts = (
       subtext: '',
     },
     bar: {
+      style: {
+        cornerRadius: [4, 4, 0, 0],
+      },
       state: {
         hover: {
-          stroke: '#000',
-          lineWidth: 1,
+          fillOpacity: 0.86,
         },
       },
     },
@@ -308,7 +313,8 @@ export const useDashboardCharts = (
       subtext: '',
     },
     bar: {
-      state: { hover: { stroke: '#000', lineWidth: 1 } },
+      style: { cornerRadius: [4, 4, 0, 0] },
+      state: { hover: { fillOpacity: 0.86 } },
     },
     tooltip: {
       mark: {
@@ -352,7 +358,8 @@ export const useDashboardCharts = (
       subtext: '',
     },
     bar: {
-      state: { hover: { stroke: '#000', lineWidth: 1 } },
+      style: { cornerRadius: [0, 4, 4, 0] },
+      state: { hover: { fillOpacity: 0.86 } },
     },
     label: {
       visible: true,
@@ -400,7 +407,8 @@ export const useDashboardCharts = (
       subtext: '',
     },
     bar: {
-      state: { hover: { stroke: '#000', lineWidth: 1 } },
+      style: { cornerRadius: [0, 4, 4, 0] },
+      state: { hover: { fillOpacity: 0.86 } },
     },
     label: {
       visible: true,
@@ -454,8 +462,8 @@ export const useDashboardCharts = (
         },
       },
     ],
-    area: { style: { fillOpacity: 0.15 } },
-    line: { style: { lineWidth: 2 } },
+    area: { style: { fillOpacity: 0.15, curveType: 'monotone' } },
+    line: { style: { lineWidth: 2, curveType: 'monotone' } },
     point: { visible: false },
     tooltip: {
       mark: {

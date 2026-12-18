@@ -132,13 +132,34 @@ export const updateChartSpec = (
   }));
 };
 
+const hexToRgba = (hex, alpha) => {
+  const match =
+    typeof hex === 'string' &&
+    hex.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!match) {
+    return hex;
+  }
+  const raw = match[1];
+  const full =
+    raw.length === 3
+      ? raw
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : raw;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 export const getTrendSpec = (data, color) => ({
-  type: 'line',
+  type: 'area',
   data: [{ id: 'trend', values: data.map((val, idx) => ({ x: idx, y: val })) }],
   xField: 'x',
   yField: 'y',
   height: 40,
-  width: 100,
+  width: 96,
   axes: [
     {
       orient: 'bottom',
@@ -149,23 +170,38 @@ export const getTrendSpec = (data, color) => ({
       visible: false,
     },
   ],
-  padding: 0,
+  padding: { top: 4, bottom: 4, left: 2, right: 2 },
   autoFit: false,
   legends: { visible: false },
   tooltip: { visible: false },
   crosshair: { visible: false },
+  area: {
+    style: {
+      curveType: 'monotone',
+      fill: {
+        gradient: 'linear',
+        x0: 0,
+        y0: 0,
+        x1: 0,
+        y1: 1,
+        stops: [
+          { offset: 0, color: hexToRgba(color, 0.22) },
+          { offset: 1, color: hexToRgba(color, 0) },
+        ],
+      },
+    },
+  },
   line: {
     style: {
       stroke: color,
       lineWidth: 2,
+      curveType: 'monotone',
     },
   },
   point: {
     visible: false,
   },
-  background: {
-    fill: 'transparent',
-  },
+  background: 'transparent',
 });
 
 // ========== UI 工具函数 ==========
@@ -267,23 +303,26 @@ export const renderModelAvailabilityList = (
   );
 
   const renderItem = (model, idx) => (
-    <div key={idx} className='p-2 hover:bg-white rounded-lg transition-colors'>
+    <div
+      key={idx}
+      className='p-2 hover:bg-semi-color-fill-0 rounded-lg transition-colors'
+    >
       <div className='flex items-center justify-between mb-1'>
         <div className='flex items-center gap-2'>
           <div
             className='w-2 h-2 rounded-full flex-shrink-0'
             style={{ backgroundColor: getStatusColor(model.status) }}
           />
-          <span className='text-sm font-medium text-gray-900'>
+          <span className='text-sm font-medium text-semi-color-text-0'>
             {model.model_name}
           </span>
         </div>
-        <span className='text-xs text-gray-500'>
+        <span className='text-xs text-semi-color-text-2'>
           {model.total_count > 0 ? `${model.success_rate.toFixed(2)}%` : '-'}
         </span>
       </div>
       <div className='flex items-center gap-2'>
-        <span className='text-xs text-gray-500'>
+        <span className='text-xs text-semi-color-text-2'>
           {getStatusText(model.status)}
         </span>
         {model.total_count > 0 ? (
@@ -300,13 +339,13 @@ export const renderModelAvailabilityList = (
             </div>
           )
         ) : (
-          <div className='flex-1 text-xs text-gray-400'>
+          <div className='flex-1 text-xs text-semi-color-text-3'>
             {t('过去24小时无调用记录')}
           </div>
         )}
       </div>
       {model.total_count > 0 && (
-        <div className='text-xs text-gray-400 mt-1 flex gap-3'>
+        <div className='text-xs text-semi-color-text-3 mt-1 flex gap-3'>
           <span>{t('总计')}: {model.total_count}{t('次')}</span>
           <span>{t('成功')}: {model.success_count}{t('次')}</span>
           <span>{t('失败')}: {model.error_count}{t('次')}</span>
@@ -352,23 +391,26 @@ export const renderMonitorList = (
   });
 
   const renderItem = (monitor, idx) => (
-    <div key={idx} className='p-2 hover:bg-white rounded-lg transition-colors'>
+    <div
+      key={idx}
+      className='p-2 hover:bg-semi-color-fill-0 rounded-lg transition-colors'
+    >
       <div className='flex items-center justify-between mb-1'>
         <div className='flex items-center gap-2'>
           <div
             className='w-2 h-2 rounded-full flex-shrink-0'
             style={{ backgroundColor: getUptimeStatusColor(monitor.status) }}
           />
-          <span className='text-sm font-medium text-gray-900'>
+          <span className='text-sm font-medium text-semi-color-text-0'>
             {monitor.name}
           </span>
         </div>
-        <span className='text-xs text-gray-500'>
+        <span className='text-xs text-semi-color-text-2'>
           {((monitor.uptime || 0) * 100).toFixed(2)}%
         </span>
       </div>
       <div className='flex items-center gap-2'>
-        <span className='text-xs text-gray-500'>
+        <span className='text-xs text-semi-color-text-2'>
           {getUptimeStatusText(monitor.status)}
         </span>
         <div className='flex-1'>
@@ -387,7 +429,7 @@ export const renderMonitorList = (
     <div key={gname || 'default'} className='mb-2'>
       {gname && (
         <>
-          <div className='text-md font-semibold text-gray-500 px-2 py-1'>
+          <div className='text-md font-semibold text-semi-color-text-2 px-2 py-1'>
             {gname}
           </div>
           <Divider />

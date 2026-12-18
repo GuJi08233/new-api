@@ -21,7 +21,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { ArrowDownRight, ArrowUpRight, HelpCircle } from 'lucide-react';
 import { AreaSeries, createChart, LineStyle } from 'lightweight-charts';
-import { useActualTheme } from '../../context/Theme';
+import { useActualTheme, useThemePreset } from '../../context/Theme';
 import { API } from '../../helpers';
 import { chartTime, cssColor, withAlpha } from './api';
 
@@ -48,7 +48,11 @@ const clockOf = (seconds) => {
 };
 
 // usePredictionLive 每秒拉一次价格、本轮目标价与最近成交；支持多币种(BTC/ETH/SOL/XRP)与多周期(5m/15m)。
-export function usePredictionLive(asset = 'BTC', interval = '5m', active = true) {
+export function usePredictionLive(
+  asset = 'BTC',
+  interval = '5m',
+  active = true,
+) {
   const [live, setLive] = useState(null);
 
   useEffect(() => {
@@ -119,6 +123,7 @@ export const PredictionPricePanel = ({
   t,
 }) => {
   const theme = useActualTheme();
+  const themePreset = useThemePreset();
   const hostRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
@@ -183,7 +188,7 @@ export const PredictionPricePanel = ({
       seriesRef.current = null;
       targetRef.current = null;
     };
-  }, [theme, digits, minMove]);
+  }, [theme, themePreset, digits, minMove]);
 
   useEffect(() => {
     if (!active) return;
@@ -229,7 +234,7 @@ export const PredictionPricePanel = ({
         : null;
     }
     chartRef.current?.timeScale().fitContent();
-  }, [points, target, rising, hasDiff, theme, t]);
+  }, [points, target, rising, hasDiff, theme, themePreset, t]);
 
   return (
     <div className='flex flex-col gap-2'>

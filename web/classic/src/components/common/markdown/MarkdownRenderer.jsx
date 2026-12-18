@@ -34,27 +34,19 @@ import { Button, Tooltip, Toast } from '@douyinfe/semi-ui';
 import { copy, rehypeSplitWordsIntoSpans } from '../../../helpers';
 import { IconCopy } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
+import { useActualTheme } from '../../../context/Theme';
 
 let mermaidLoaderPromise = null;
 
 function loadMermaid() {
   if (!mermaidLoaderPromise) {
-    mermaidLoaderPromise = import('mermaid').then((mod) => {
-      const mermaid = mod.default || mod;
-      // securityLevel 必须保持 'strict'：图表内容可能来自上游模型返回或提示词注入，
-      // 'loose' 会跳过 URL 净化并允许 click 指令绑定全局函数，从而形成可点击 XSS。
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: 'default',
-        securityLevel: 'strict',
-      });
-      return mermaid;
-    });
+    mermaidLoaderPromise = import('mermaid').then((mod) => mod.default || mod);
   }
   return mermaidLoaderPromise;
 }
 
 export function Mermaid(props) {
+  const actualTheme = useActualTheme();
   const ref = useRef(null);
   const [hasError, setHasError] = useState(false);
 
@@ -63,9 +55,22 @@ export function Mermaid(props) {
       return undefined;
     }
     let cancelled = false;
+    setHasError(false);
     loadMermaid()
       .then((mermaid) => {
         if (cancelled || !ref.current) return null;
+        // securityLevel 必须保持 'strict'：图表内容可能来自上游模型返回或提示词注入，
+        // 'loose' 会跳过 URL 净化并允许 click 指令绑定全局函数，从而形成可点击 XSS。
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: actualTheme === 'dark' ? 'dark' : 'default',
+          themeVariables: {
+            background: 'transparent',
+          },
+          securityLevel: 'strict',
+        });
+        ref.current.removeAttribute('data-processed');
+        ref.current.textContent = props.code;
         return mermaid.run({
           nodes: [ref.current],
           suppressErrors: true,
@@ -80,7 +85,7 @@ export function Mermaid(props) {
     return () => {
       cancelled = true;
     };
-  }, [props.code]);
+  }, [props.code, actualTheme]);
 
   function viewSvgInNewWindow() {
     const svg = ref.current?.querySelector('svg');
@@ -104,7 +109,7 @@ export function Mermaid(props) {
         padding: '12px',
         border: '1px solid var(--semi-color-border)',
         borderRadius: '8px',
-        backgroundColor: 'var(--semi-color-bg-1)',
+        backgroundColor: 'transparent',
         margin: '12px 0',
       }}
       ref={ref}
