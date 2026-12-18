@@ -211,25 +211,53 @@ kbd,
 }
 
 /* ---- Semi Modals, SideSheets, Popovers & Dropdowns ---- */
-.semi-modal-content {
+.semi-modal-content:not(.semi-modal-content-fullScreen) {
   border-radius: var(--na-radius-modal);
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--na-overlay-border, var(--semi-color-border));
   box-shadow: var(--na-shadow-modal);
   background-color: var(--semi-color-bg-2);
 }
 
 .semi-sidesheet-inner {
-  border-left: 1px solid var(--semi-color-border);
   box-shadow: var(--na-shadow-modal);
   background-color: var(--semi-color-bg-2);
 }
 
-.semi-popover-content,
-.semi-dropdown-wrapper {
+.semi-sidesheet-right .semi-sidesheet-inner {
+  border-left: 1px solid var(--na-overlay-border, var(--semi-color-border));
+}
+
+.semi-sidesheet-left .semi-sidesheet-inner {
+  border-right: 1px solid var(--na-overlay-border, var(--semi-color-border));
+}
+
+.semi-sidesheet-top .semi-sidesheet-inner {
+  border-bottom: 1px solid var(--na-overlay-border, var(--semi-color-border));
+}
+
+.semi-sidesheet-bottom .semi-sidesheet-inner {
+  border-top: 1px solid var(--na-overlay-border, var(--semi-color-border));
+}
+
+.semi-popover-wrapper,
+.semi-dropdown-wrapper,
+.na-appearance-popover {
   border-radius: 12px;
-  border: 1px solid var(--semi-color-border);
+  border: 1px solid var(--na-overlay-border, var(--semi-color-border));
   box-shadow: var(--semi-shadow-elevated);
   background-color: var(--semi-color-bg-2);
+}
+
+.semi-popover-wrapper:not(.semi-popover-with-arrow) {
+  overflow: hidden;
+}
+
+.semi-popover-wrapper .semi-popover-icon-arrow path:first-child {
+  fill: var(--na-overlay-border, var(--semi-color-border));
+}
+
+.semi-popover-wrapper .semi-popover-icon-arrow path:last-child {
+  fill: var(--semi-color-bg-2);
 }
 
 .semi-dropdown-menu {
@@ -273,15 +301,44 @@ html:not([data-theme-glass='off']) .semi-sidesheet-mask {
 
 .semi-input-wrapper:hover,
 .semi-select:hover,
-.semi-input-textarea-wrapper:hover {
+.semi-input-textarea-wrapper:hover,
+.semi-tagInput:hover {
   border-color: rgba(var(--na-primary-rgb), 0.35);
 }
 
 .semi-input-wrapper-focus,
 .semi-select-focus,
-.semi-input-textarea-wrapper-focus {
+.semi-input-textarea-wrapper-focus,
+.semi-tagInput-focus {
   border-color: var(--semi-color-primary);
   box-shadow: 0 0 0 3px rgba(var(--na-primary-rgb), 0.16);
+}
+
+/* Nested inner inputs inside composite Semi controls stay borderless & transparent
+   so the outer control draws a single unified surface and focus ring. */
+.semi-select-filterable .semi-input-wrapper,
+.semi-tagInput-wrapper .semi-tagInput-wrapper-input,
+.semi-datepicker-range-input-wrapper .semi-input-wrapper,
+.semi-cascader-selection .semi-cascader-search-wrapper .semi-input-wrapper,
+.semi-tree-select-triggerSingleSearch-wrapper .semi-input-wrapper {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.semi-input-wrapper.semi-input-wrapper__with-prepend,
+.semi-input-wrapper.semi-input-wrapper__with-append {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.semi-input-borderless:not(:focus-within):not(:hover),
+.semi-select-borderless:not(:focus-within):not(:hover) {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 .semi-button:focus-visible {

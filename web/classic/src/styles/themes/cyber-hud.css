@@ -211,8 +211,9 @@ html[data-theme-preset='cyber-hud'] .na-auth-card {
 }
 
 html[data-theme-preset='cyber-hud'] .semi-table-wrapper,
-html[data-theme-preset='cyber-hud'] .semi-popover-content,
-html[data-theme-preset='cyber-hud'] .semi-dropdown-wrapper {
+html[data-theme-preset='cyber-hud'] .semi-popover-wrapper,
+html[data-theme-preset='cyber-hud'] .semi-dropdown-wrapper,
+html[data-theme-preset='cyber-hud'] .na-appearance-popover {
   border-radius: var(--na-radius-card);
 }
 
@@ -378,7 +379,8 @@ html.dark[data-theme-preset='cyber-hud'] .na-hero-cta:hover {
 /* Razor-clean focus rings (crisp telemetry perimeter, no diffuse fog) */
 html[data-theme-preset='cyber-hud'] .semi-input-wrapper-focus,
 html[data-theme-preset='cyber-hud'] .semi-select-focus,
-html[data-theme-preset='cyber-hud'] .semi-input-textarea-wrapper-focus {
+html[data-theme-preset='cyber-hud'] .semi-input-textarea-wrapper-focus,
+html[data-theme-preset='cyber-hud'] .semi-tagInput-focus {
   border-color: var(--semi-color-primary);
   box-shadow: 0 0 0 2px rgba(var(--na-primary-rgb), 0.22);
 }

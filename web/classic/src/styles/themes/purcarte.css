@@ -369,7 +369,11 @@ html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
 html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
   .semi-select:not(.semi-select-disabled),
 html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
-  .semi-input-textarea-wrapper:not(.semi-input-textarea-wrapper-disabled) {
+  .semi-input-textarea-wrapper:not(.semi-input-textarea-wrapper-disabled),
+html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+  .semi-tagInput:not(.semi-tagInput-disabled),
+html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+  .semi-datepicker-range-input:not(.semi-datepicker-range-input-disabled) {
   background-color: rgba(255, 255, 255, 0.58);
 }
 
@@ -378,7 +382,11 @@ html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
 html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
   .semi-select:not(.semi-select-disabled),
 html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
-  .semi-input-textarea-wrapper:not(.semi-input-textarea-wrapper-disabled) {
+  .semi-input-textarea-wrapper:not(.semi-input-textarea-wrapper-disabled),
+html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+  .semi-tagInput:not(.semi-tagInput-disabled),
+html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+  .semi-datepicker-range-input:not(.semi-datepicker-range-input-disabled) {
   background-color: rgba(15, 23, 45, 0.56);
 }
 
@@ -411,16 +419,20 @@ html[data-theme-preset='purcarte']
 /* Elevated Overlays Keep Solid --semi-color-bg-2 with Purcarte Rim */
 html[data-theme-preset='purcarte'] .semi-modal-content,
 html[data-theme-preset='purcarte'] .semi-sidesheet-inner,
-html[data-theme-preset='purcarte'] .semi-popover-content,
-html[data-theme-preset='purcarte'] .semi-dropdown-wrapper {
-  border-color: rgba(91, 82, 240, 0.18);
+html[data-theme-preset='purcarte'] .semi-popover-wrapper,
+html[data-theme-preset='purcarte'] .semi-dropdown-wrapper,
+html[data-theme-preset='purcarte'] .na-appearance-popover {
+  --na-overlay-border: rgba(91, 82, 240, 0.18);
+  border-color: var(--na-overlay-border);
 }
 
 html.dark[data-theme-preset='purcarte'] .semi-modal-content,
 html.dark[data-theme-preset='purcarte'] .semi-sidesheet-inner,
-html.dark[data-theme-preset='purcarte'] .semi-popover-content,
-html.dark[data-theme-preset='purcarte'] .semi-dropdown-wrapper {
-  border-color: rgba(167, 155, 255, 0.22);
+html.dark[data-theme-preset='purcarte'] .semi-popover-wrapper,
+html.dark[data-theme-preset='purcarte'] .semi-dropdown-wrapper,
+html.dark[data-theme-preset='purcarte'] .na-appearance-popover {
+  --na-overlay-border: rgba(167, 155, 255, 0.22);
+  border-color: var(--na-overlay-border);
 }
 
 /* ---- Refined Glass-Off Solid Fallback ---- */

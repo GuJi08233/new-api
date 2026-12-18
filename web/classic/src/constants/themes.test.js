@@ -205,4 +205,38 @@ describe('theme registry and parity invariants', () => {
     expect(indexCssImportPos).toBeLessThan(semiUiImportPos);
     expect(indexCssImportPos).toBeLessThan(themesCssPos);
   });
+
+  test('overlay stylesheets target .semi-popover-wrapper instead of inner .semi-popover-content', () => {
+    const stylesDir = path.join(CLASSIC_ROOT, 'src/styles');
+    const styleFiles = [
+      path.join(stylesDir, 'beautify.css'),
+      ...THEME_PRESETS.filter((preset) => preset.category === 'featured').map(
+        (preset) => path.join(stylesDir, 'themes', `${preset.id}.css`),
+      ),
+    ];
+
+    for (const filePath of styleFiles) {
+      const cssNoComments = fs
+        .readFileSync(filePath, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(cssNoComments).not.toContain('.semi-popover-content');
+    }
+
+    const beautifyCss = fs.readFileSync(
+      path.join(stylesDir, 'beautify.css'),
+      'utf8',
+    );
+    expect(beautifyCss).toContain('.semi-popover-wrapper');
+    expect(beautifyCss).toContain('.na-appearance-popover');
+    expect(beautifyCss).toContain('.semi-popover-icon-arrow');
+    expect(beautifyCss).toContain(
+      '.semi-select-filterable .semi-input-wrapper',
+    );
+    expect(beautifyCss).toContain(
+      '.semi-datepicker-range-input-wrapper .semi-input-wrapper',
+    );
+    expect(beautifyCss).toContain(
+      '.semi-tagInput-wrapper .semi-tagInput-wrapper-input',
+    );
+  });
 });

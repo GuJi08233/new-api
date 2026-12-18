@@ -420,16 +420,20 @@ html.dark[data-theme-preset='halo-academy']
 /* Crisp Tactical Overlays */
 html[data-theme-preset='halo-academy'] .semi-modal-content,
 html[data-theme-preset='halo-academy'] .semi-sidesheet-inner,
-html[data-theme-preset='halo-academy'] .semi-popover-content,
-html[data-theme-preset='halo-academy'] .semi-dropdown-wrapper {
-  border-color: rgba(0, 114, 220, 0.22);
+html[data-theme-preset='halo-academy'] .semi-popover-wrapper,
+html[data-theme-preset='halo-academy'] .semi-dropdown-wrapper,
+html[data-theme-preset='halo-academy'] .na-appearance-popover {
+  --na-overlay-border: rgba(0, 114, 220, 0.22);
+  border-color: var(--na-overlay-border);
 }
 
 html.dark[data-theme-preset='halo-academy'] .semi-modal-content,
 html.dark[data-theme-preset='halo-academy'] .semi-sidesheet-inner,
-html.dark[data-theme-preset='halo-academy'] .semi-popover-content,
-html.dark[data-theme-preset='halo-academy'] .semi-dropdown-wrapper {
-  border-color: rgba(56, 189, 248, 0.26);
+html.dark[data-theme-preset='halo-academy'] .semi-popover-wrapper,
+html.dark[data-theme-preset='halo-academy'] .semi-dropdown-wrapper,
+html.dark[data-theme-preset='halo-academy'] .na-appearance-popover {
+  --na-overlay-border: rgba(56, 189, 248, 0.26);
+  border-color: var(--na-overlay-border);
 }
 
 /* ---- Refined Glass-Off Solid Fallback ---- */

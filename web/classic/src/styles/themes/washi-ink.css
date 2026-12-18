@@ -344,19 +344,24 @@ html[data-theme-preset='washi-ink']
 
 html[data-theme-preset='washi-ink'] .semi-input-wrapper,
 html[data-theme-preset='washi-ink'] .semi-select,
-html[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper {
+html[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper,
+html[data-theme-preset='washi-ink'] .semi-tagInput,
+html[data-theme-preset='washi-ink'] .semi-datepicker-range-input {
   background-color: var(--semi-color-bg-2);
 }
 
 html.dark[data-theme-preset='washi-ink'] .semi-input-wrapper,
 html.dark[data-theme-preset='washi-ink'] .semi-select,
-html.dark[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper {
+html.dark[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper,
+html.dark[data-theme-preset='washi-ink'] .semi-tagInput,
+html.dark[data-theme-preset='washi-ink'] .semi-datepicker-range-input {
   background-color: var(--semi-color-bg-0);
 }
 
 html[data-theme-preset='washi-ink'] .semi-input-wrapper-focus,
 html[data-theme-preset='washi-ink'] .semi-select-focus,
-html[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper-focus {
+html[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper-focus,
+html[data-theme-preset='washi-ink'] .semi-tagInput-focus {
   box-shadow: 0 0 0 2px rgba(var(--na-primary-rgb), 0.16);
 }
 
