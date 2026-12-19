@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/relay"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -252,4 +254,161 @@ func TestKlingNativeRouteSubmitPollSettleAndQuery(t *testing.T) {
 	assert.Contains(t, queryRecorder.Body.String(), `"task_status":"succeed"`)
 	assert.NotContains(t, queryRecorder.Body.String(), "kling-private-1")
 	assert.NotContains(t, queryRecorder.Body.String(), upstream.URL)
+}
+
+// 原生路由 /kling/v1/videos/text2video 请求体只有 model_name 而没有 model 字段。
+// 必须经过真实的 PrepareTaskPluginRoute → Distribute → RelayTask 链路，
+// 验证普通令牌与指定渠道令牌都能正确拿到 kling-v1 计价，不会退化成 kling_text_to_video 报价格未配置。
+func TestKlingNativeRouteSubmitThroughDistributePricesResolvedModel(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service.InitHttpClient()
+
+	previousDB, previousRODB, previousLogDB := model.DB, model.RO_DB, model.LOG_DB
+	previousMainType, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
+	previousMemoryCache := common.MemoryCacheEnabled
+	previousBatchUpdate := common.BatchUpdateEnabled
+	previousLogConsume := common.LogConsumeEnabled
+	previousRedisEnabled := common.RedisEnabled
+	previousSelfUse := operation_setting.SelfUseModeEnabled
+	previousModelPrices := ratio_setting.ModelPrice2JSONString()
+	previousModelRatios := ratio_setting.ModelRatio2JSONString()
+	previousGroupRatios := ratio_setting.GroupRatio2JSONString()
+
+	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, database.AutoMigrate(
+		&model.User{},
+		&model.Token{},
+		&model.Channel{},
+		&model.Ability{},
+		&model.Task{},
+		&model.Log{},
+		&model.UserSubscription{},
+		&model.SubscriptionPlan{},
+		&model.Checkin{},
+	))
+	model.DB = database
+	model.RO_DB = database
+	model.LOG_DB = database
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	common.MemoryCacheEnabled = false
+	common.BatchUpdateEnabled = false
+	common.LogConsumeEnabled = false
+	common.RedisEnabled = false
+	operation_setting.SelfUseModeEnabled = false
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"kling-v1":0.2}`))
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
+	t.Cleanup(func() {
+		model.DB = previousDB
+		model.RO_DB = previousRODB
+		model.LOG_DB = previousLogDB
+		common.SetDatabaseTypes(previousMainType, previousLogType)
+		common.MemoryCacheEnabled = previousMemoryCache
+		common.BatchUpdateEnabled = previousBatchUpdate
+		common.LogConsumeEnabled = previousLogConsume
+		common.RedisEnabled = previousRedisEnabled
+		operation_setting.SelfUseModeEnabled = previousSelfUse
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(previousModelPrices))
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousModelRatios))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousGroupRatios))
+	})
+
+	require.NoError(t, database.Create(&model.User{
+		Id:       17,
+		Username: "kling-distribute-user",
+		Group:    "default",
+		Quota:    1_000_000,
+	}).Error)
+	token := model.Token{
+		UserId:         17,
+		Key:            "kling-distribute-token",
+		Name:           "kling-distribute-token",
+		Status:         common.TokenStatusEnabled,
+		ExpiredTime:    -1,
+		UnlimitedQuota: true,
+		Group:          "default",
+	}
+	require.NoError(t, database.Create(&token).Error)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"code":0,"message":"","data":{"task_id":"kling-upstream-1","task_status":"submitted"}}`)
+	}))
+	defer upstream.Close()
+
+	channel := model.Channel{
+		Type:    constant.ChannelTypeKling,
+		Name:    "kling-distribute-ch",
+		Key:     "sk-kling-test",
+		BaseURL: &upstream.URL,
+		Status:  common.ChannelStatusEnabled,
+		Models:  "kling-v1",
+		Group:   "default",
+	}
+	require.NoError(t, database.Create(&channel).Error)
+	require.NoError(t, database.Create(&model.Ability{
+		Group:     "default",
+		Model:     "kling-v1",
+		ChannelId: channel.Id,
+		Enabled:   true,
+	}).Error)
+
+	generation := pluginruntime.DefaultRegistry.Generation()
+	require.NotNil(t, generation)
+	submitBinding, found := generation.LookupDeclaredRoute(http.MethodPost, "/kling/v1/videos/text2video")
+	require.True(t, found)
+
+	for _, tc := range []struct {
+		name            string
+		specificChannel bool
+	}{
+		{name: "normal channel selection", specificChannel: false},
+		{name: "token specific channel", specificChannel: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.POST("/kling/v1/videos/text2video",
+				func(c *gin.Context) {
+					c.Set(pluginruntime.ContextKeyPinnedRoute, pluginruntime.PinnedRoute{
+						Generation: generation,
+						Plugin:     submitBinding.Plugin,
+						Route:      submitBinding.Route,
+					})
+					common.SetContextKey(c, constant.ContextKeyUserId, 17)
+					common.SetContextKey(c, constant.ContextKeyTokenId, token.Id)
+					common.SetContextKey(c, constant.ContextKeyTokenKey, token.Key)
+					common.SetContextKey(c, constant.ContextKeyTokenUnlimited, true)
+					common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+					common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+					common.SetContextKey(c, constant.ContextKeyTokenGroup, "default")
+					common.SetContextKey(c, constant.ContextKeyUserQuota, 1_000_000)
+					if tc.specificChannel {
+						common.SetContextKey(c, constant.ContextKeyTokenSpecificChannelId, strconv.Itoa(channel.Id))
+					}
+					c.Next()
+				},
+				middleware.PrepareTaskPluginRoute(),
+				middleware.Distribute(),
+				RelayTask,
+			)
+
+			req := httptest.NewRequest(
+				http.MethodPost,
+				"/kling/v1/videos/text2video",
+				bytes.NewBufferString(`{"model_name":"kling-v1","prompt":"a lighthouse"}`),
+			)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			assert.Contains(t, rec.Body.String(), `"task_status":"submitted"`)
+			var tasks []model.Task
+			require.NoError(t, database.Order("id DESC").Limit(1).Find(&tasks).Error)
+			require.Len(t, tasks, 1)
+			assert.Equal(t, "kling-v1", tasks[0].Properties.OriginModelName)
+			assert.Equal(t, common.QuotaFromFloat(0.2*common.QuotaPerUnit), tasks[0].Quota)
+		})
+	}
 }

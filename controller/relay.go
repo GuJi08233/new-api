@@ -1065,6 +1065,9 @@ func RelayTask(c *gin.Context) {
 		})
 		return
 	}
+	if relayInfo.OriginModelName == "" {
+		relayInfo.OriginModelName = c.GetString("resolved_task_model")
+	}
 	if action := c.GetString("task_action"); action != "" {
 		relayInfo.Action = action
 	}

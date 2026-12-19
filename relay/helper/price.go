@@ -310,11 +310,11 @@ func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (types
 	var modelRatio float64
 
 	// 确定计费方式和价格
-	if groupBillingMode == "per-request" && hasGroupPrice {
-		// 分组配置为按次计费且有价格
+	if (groupBillingMode == "per-request" || groupBillingMode == "") && hasGroupPrice {
+		// 分组配置为按次计费且有价格，或未显式设置模式但配置了分组固定价格
 		modelPrice = groupModelPrice
 		usePrice = true
-	} else if groupBillingMode == "per-token" && hasGroupRatio {
+	} else if (groupBillingMode == "per-token" || groupBillingMode == billing_setting.BillingModeRatio) && hasGroupRatio {
 		// 分组配置为按量计费且有倍率
 		modelRatio = groupModelRatio
 		usePrice = false

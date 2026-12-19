@@ -455,3 +455,96 @@ func TestModelPriceHelperPerCallUsesSelectedGroupPrice(t *testing.T) {
 		})
 	}
 }
+
+// ModelPriceHelperPerCall 必须处理"仅设置了 GroupModelPrice 但未显式写入 GroupBillingMode"的分组价格，
+// 同时在显式设置为 per-token / ratio 模式时继续尊重按量倍率、不误用残留的 GroupModelPrice。
+func TestModelPriceHelperPerCallGroupPriceModeFallback(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	savedSelfUse := operation_setting.SelfUseModeEnabled
+	savedGroupRatio := ratio_setting.GroupRatio2JSONString()
+	savedGlobalPrices := ratio_setting.ModelPrice2JSONString()
+	savedGlobalRatios := ratio_setting.ModelRatio2JSONString()
+	savedGroupPrices := ratio_setting.GroupModelPrice2JSONString()
+	savedGroupRatios := ratio_setting.GroupModelRatio2JSONString()
+	savedGroupModes := ratio_setting.GroupBillingMode2JSONString()
+	operation_setting.SelfUseModeEnabled = false
+	t.Cleanup(func() {
+		operation_setting.SelfUseModeEnabled = savedSelfUse
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(savedGroupRatio))
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedGlobalPrices))
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedGlobalRatios))
+		require.NoError(t, ratio_setting.UpdateGroupModelPriceByJSONString(savedGroupPrices))
+		require.NoError(t, ratio_setting.UpdateGroupModelRatioByJSONString(savedGroupRatios))
+		require.NoError(t, ratio_setting.UpdateGroupBillingModeByJSONString(savedGroupModes))
+	})
+
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"vip":0.5}`))
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"global-and-group-task":10}`))
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{}`))
+
+	tests := []struct {
+		name           string
+		modelName      string
+		groupPrices    string
+		groupRatios    string
+		groupModes     string
+		wantUsePrice   bool
+		wantModelPrice float64
+		wantModelRatio float64
+		wantQuota      int
+	}{
+		{
+			name:           "group fixed price without billing mode does not fail as unconfigured",
+			modelName:      "group-only-video",
+			groupPrices:    `{"vip":{"group-only-video":2}}`,
+			groupRatios:    `{}`,
+			groupModes:     `{}`,
+			wantUsePrice:   true,
+			wantModelPrice: 2,
+			wantQuota:      500000,
+		},
+		{
+			name:           "group fixed price without billing mode overrides global price",
+			modelName:      "global-and-group-task",
+			groupPrices:    `{"vip":{"global-and-group-task":4}}`,
+			groupRatios:    `{}`,
+			groupModes:     `{}`,
+			wantUsePrice:   true,
+			wantModelPrice: 4,
+			wantQuota:      1000000,
+		},
+		{
+			name:           "explicit ratio billing mode ignores stale group fixed price",
+			modelName:      "group-ratio-video",
+			groupPrices:    `{"vip":{"group-ratio-video":9}}`,
+			groupRatios:    `{"vip":{"group-ratio-video":4}}`,
+			groupModes:     `{"vip":{"group-ratio-video":"ratio"}}`,
+			wantUsePrice:   false,
+			wantModelPrice: -1,
+			wantModelRatio: 4,
+			wantQuota:      500000,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, ratio_setting.UpdateGroupModelPriceByJSONString(tc.groupPrices))
+			require.NoError(t, ratio_setting.UpdateGroupModelRatioByJSONString(tc.groupRatios))
+			require.NoError(t, ratio_setting.UpdateGroupBillingModeByJSONString(tc.groupModes))
+
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			info := &relaycommon.RelayInfo{
+				OriginModelName: tc.modelName,
+				UserGroup:       "default",
+				UsingGroup:      "vip",
+			}
+
+			priceData, err := ModelPriceHelperPerCall(ctx, info)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantUsePrice, priceData.UsePrice)
+			assert.Equal(t, tc.wantModelPrice, priceData.ModelPrice)
+			assert.Equal(t, tc.wantModelRatio, priceData.ModelRatio)
+			assert.Equal(t, tc.wantQuota, priceData.Quota)
+		})
+	}
+}

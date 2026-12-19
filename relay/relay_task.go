@@ -24,6 +24,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
 )
@@ -259,8 +260,45 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if pinnedPlugin.Plugin != nil {
 		pluginKey = pinnedPlugin.Plugin.Meta.Key
 	}
-	exprStr, exists := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
-	useTiered := exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+	var (
+		groupRatioInfo types.GroupRatioInfo
+		exprStr        string
+		exists         bool
+		useTiered      bool
+	)
+	common.OptionMapRWMutex.RLock()
+	groupRatioInfo = helper.HandleGroupRatio(c, info)
+	usingGroup := info.UsingGroup
+	groupBillingMode := ratio_setting.GetGroupBillingMode(usingGroup, modelName)
+	switch groupBillingMode {
+	case billing_setting.BillingModeTieredExpr:
+		useTiered = true
+		if groupExpr := strings.TrimSpace(ratio_setting.GetGroupBillingExpr(usingGroup, modelName)); groupExpr != "" {
+			exprStr, exists = groupExpr, true
+		} else if info.UpstreamModelName != "" && info.UpstreamModelName != modelName {
+			if mappedGroupExpr := strings.TrimSpace(ratio_setting.GetGroupBillingExpr(usingGroup, info.UpstreamModelName)); mappedGroupExpr != "" {
+				exprStr, exists = mappedGroupExpr, true
+			}
+		}
+		if !exists {
+			exprStr, exists = billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+		}
+	case "per-request":
+		if _, hasGroupPrice := ratio_setting.GetGroupModelPrice(usingGroup, modelName); !hasGroupPrice {
+			exprStr, exists = billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+			useTiered = exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+		}
+	case "per-token", billing_setting.BillingModeRatio:
+		if _, hasGroupRatio := ratio_setting.GetGroupModelRatio(usingGroup, modelName); !hasGroupRatio {
+			exprStr, exists = billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+			useTiered = exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+		}
+	default:
+		exprStr, exists = billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+		useTiered = exists || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr
+	}
+	common.OptionMapRWMutex.RUnlock()
+
 	if useTiered {
 		provider, supported := adaptor.(channel.TaskUsageFactsProvider)
 		if !exists || !supported {
@@ -282,14 +320,17 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		} else {
 			facts = provider.ExtractUsageFacts(c, info)
 		}
-		cost, trace, runErr := billingexpr.RunExprWithRequest(exprStr, billingexpr.TokenParams{}, billingexpr.RequestInput{Usage: facts})
-		if runErr != nil || cost < 0 {
-			if runErr == nil {
-				runErr = fmt.Errorf("negative task expression result")
-			}
+		cost, trace, runErr := billingexpr.RunExprWithRequest(exprStr, billingexpr.TokenParams{}, billingexpr.RequestInput{
+			Headers:     info.RequestHeaders,
+			EvaluatedAt: info.StartTime,
+			Usage:       facts,
+		})
+		if runErr != nil {
 			return nil, service.TaskErrorWrapper(runErr, "model_price_error", http.StatusBadRequest)
 		}
-		groupRatioInfo := helper.HandleGroupRatio(c, info)
+		if err := billingexpr.ValidateCost(cost); err != nil {
+			return nil, service.TaskErrorWrapper(err, "model_price_error", http.StatusBadRequest)
+		}
 		quota, clamp := common.QuotaRoundChecked(cost * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
 		noteTaskQuotaClamp(info, clamp)
 		priceData = types.PriceData{Quota: quota, QuotaToPreConsume: quota, GroupRatioInfo: groupRatioInfo}
