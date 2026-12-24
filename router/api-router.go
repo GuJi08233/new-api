@@ -377,6 +377,12 @@ func SetApiRouter(router *gin.Engine) {
 			taskPluginRoute.DELETE("/:key/versions/:version", controller.DeleteTaskPluginVersion)
 		}
 		apiRouter.GET("/task_plugin_options", middleware.AdminAuth(), middleware.RequirePermission(authz.TaskPluginBind), controller.GetTaskPluginOptions)
+		requestPluginRoute := apiRouter.Group("/request_plugin")
+		{
+			requestPluginRoute.GET("/instances", middleware.AdminAuth(), middleware.RequirePermission(authz.TaskPluginBind), controller.GetRequestPluginInstances)
+			requestPluginRoute.PUT("/instances", middleware.RootAuth(), controller.UpdateRequestPluginInstances)
+			requestPluginRoute.POST("/dry_run", middleware.RootAuth(), controller.DryRunRequestPlugin)
+		}
 		ratioSyncRoute := apiRouter.Group("/ratio_sync")
 		ratioSyncRoute.Use(middleware.RootAuth())
 		{

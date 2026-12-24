@@ -22,6 +22,7 @@ import { Tabs, TabPane } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import TaskPluginInstalled from './TaskPluginInstalled';
 import TaskPluginMarketplace from './TaskPluginMarketplace';
+import RequestPluginInstances from './RequestPluginInstances';
 
 const TaskPlugin = () => {
   const { t } = useTranslation();
@@ -35,6 +36,11 @@ const TaskPlugin = () => {
         <TabPane tab={t('已安装插件')} itemKey='installed'>
           <div className='mt-4'>
             <TaskPluginInstalled refreshKey={revision} onChanged={bump} />
+          </div>
+        </TabPane>
+        <TabPane tab={t('请求处理实例')} itemKey='request-instances'>
+          <div className='mt-4'>
+            <RequestPluginInstances refreshKey={revision} />
           </div>
         </TabPane>
         <TabPane tab={t('插件市场')} itemKey='marketplace'>

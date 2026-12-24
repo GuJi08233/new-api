@@ -8,8 +8,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -35,13 +37,70 @@ type volcSignRequest struct {
 // running on runtime, or nil outside one; utils.fetch reads its fetcher and
 // budget there, so no request data lives in the runtime's globals.
 func injectGlobals(runtime *moejs.Runtime, identity func() string, now func() time.Time, logOutput func(string), currentCall func() *runtimeCall) error {
-	utils := map[string]any{
+	r := runtime.Realm()
+	jsonTools, err := namespaceObject(r, map[string]moejs.Value{
+		"clone": runtime.Function("clone", 1, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			if moejs.Arg(args, 0).IsUndefined() {
+				return moejs.Undefined(), r.TypeError("json.clone requires a JSON value")
+			}
+			budget := &jsonStateBudget{ctx: context.Background(), bytes: MaxJSONToolBytes, nodes: maxJSONToolNodes, realm: r}
+			value, err := newJSONStateNode(moejs.Arg(args, 0), 0, budget)
+			if err != nil {
+				var exception *moejs.Exception
+				var interrupted *moejs.InterruptedError
+				if errors.As(err, &exception) || errors.As(err, &interrupted) {
+					return moejs.Undefined(), err
+				}
+				return moejs.Undefined(), r.TypeError("json.clone: %s", err)
+			}
+			return value.jsValue(r)
+		}),
+	})
+	if err != nil {
+		return err
+	}
+	utils, err := namespaceObject(r, map[string]moejs.Value{
 		"fetch": runtime.Function("fetch", 1, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			call := currentCall()
 			if call == nil {
 				return moejs.Undefined(), fmt.Errorf("utils.fetch is not available outside hooks")
 			}
 			return call.fetch(r, moejs.Arg(args, 0))
+		}),
+		"paramOverride": runtime.Function("paramOverride", 2, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			call := currentCall()
+			if call == nil {
+				return moejs.Undefined(), fmt.Errorf("utils.paramOverride is not available outside hooks")
+			}
+			return call.paramOverride(r, moejs.Arg(args, 0), moejs.Arg(args, 1))
+		}),
+		"attachments": runtime.Function("attachments", 0, func(r *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+			call := currentCall()
+			if call == nil {
+				return moejs.Undefined(), fmt.Errorf("utils.attachments is not available outside hooks")
+			}
+			return call.attachments(r)
+		}),
+		"media": runtime.Function("media", 1, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			call := currentCall()
+			if call == nil {
+				return moejs.Undefined(), fmt.Errorf("utils.media is not available outside hooks")
+			}
+			return call.media(r, moejs.Arg(args, 0))
+		}),
+		"mediaText": runtime.Function("mediaText", 2, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			call := currentCall()
+			if call == nil {
+				return moejs.Undefined(), fmt.Errorf("utils.mediaText is not available outside hooks")
+			}
+			return call.mediaText(r, moejs.Arg(args, 0), moejs.Arg(args, 1))
+		}),
+		"keywords": runtime.Function("keywords", 3, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			call := currentCall()
+			if call == nil {
+				return moejs.Undefined(), fmt.Errorf("utils.keywords is not available outside hooks")
+			}
+			return call.keywords(r, moejs.Arg(args, 0), moejs.Arg(args, 1), moejs.Arg(args, 2))
 		}),
 		"hasCapability": runtime.Function("hasCapability", 1, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			name, err := stringValue(r, moejs.Arg(args, 0))
@@ -50,24 +109,7 @@ func injectGlobals(runtime *moejs.Runtime, identity func() string, now func() ti
 			}
 			return moejs.Bool(HasCapability(name)), nil
 		}),
-		"json": map[string]any{
-			"clone": runtime.Function("clone", 1, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
-				if moejs.Arg(args, 0).IsUndefined() {
-					return moejs.Undefined(), r.TypeError("json.clone requires a JSON value")
-				}
-				budget := &jsonStateBudget{ctx: context.Background(), bytes: MaxJSONToolBytes, nodes: maxJSONToolNodes, realm: r}
-				value, err := newJSONStateNode(moejs.Arg(args, 0), 0, budget)
-				if err != nil {
-					var exception *moejs.Exception
-					var interrupted *moejs.InterruptedError
-					if errors.As(err, &exception) || errors.As(err, &interrupted) {
-						return moejs.Undefined(), err
-					}
-					return moejs.Undefined(), r.TypeError("json.clone: %s", err)
-				}
-				return value.jsValue(r)
-			}),
-		},
+		"json": jsonTools,
 		"unixNow": runtime.Function("unixNow", 0, func(*moejs.Realm, moejs.Value, []moejs.Value) (moejs.Value, error) {
 			return moejs.Int(now().Unix()), nil
 		}),
@@ -201,11 +243,14 @@ func injectGlobals(runtime *moejs.Runtime, identity func() string, now func() ti
 			}
 			return r.FromGo(signed)
 		}),
-	}
-	if err := runtime.SetGlobal("utils", utils); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	return runtime.SetGlobal("console", map[string]any{
+	if err = runtime.SetGlobal("utils", utils); err != nil {
+		return err
+	}
+	console, err := namespaceObject(r, map[string]moejs.Value{
 		"log": runtime.Function("log", 0, func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			parts := make([]string, len(args))
 			for i, argument := range args {
@@ -225,6 +270,24 @@ func injectGlobals(runtime *moejs.Runtime, identity func() string, now func() ti
 			return moejs.Undefined(), nil
 		}),
 	})
+	if err != nil {
+		return err
+	}
+	return runtime.SetGlobal("console", console)
+}
+
+// namespaceObject builds a global namespace of host functions as a JavaScript
+// object, members in name order. A Go map would be converted only when a hook
+// first reads it, as part of that call's conversions, and the namespace would
+// then keep that call's request data alive for the runtime's lifetime.
+func namespaceObject(r *moejs.Realm, members map[string]moejs.Value) (moejs.Value, error) {
+	object := r.NewObject()
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		if err := object.CreateDataPropertyOrThrow(r, r.KeyFromGoString(name), members[name]); err != nil {
+			return moejs.Undefined(), err
+		}
+	}
+	return r.FromGo(object)
 }
 
 // stringValue reads a host function's string parameter: undefined and null

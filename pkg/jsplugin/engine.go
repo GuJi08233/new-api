@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"maps"
 	"math/big"
+	"os"
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/Calcium-Ion/moejs"
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 )
 
@@ -27,6 +30,13 @@ const (
 )
 
 var ErrCallAdmissionTimeout = errors.New("plugin call admission timed out")
+
+// ErrCallTimeout is what interrupts a hook that runs past the call timeout.
+var ErrCallTimeout = errors.New("plugin call timed out")
+
+// ErrMemoryLimit is what stops a hook whose JavaScript keeps more memory
+// than the configured memory limit allows.
+var ErrMemoryLimit = moejs.ErrMemoryLimit
 
 const hookErrorMessageLimit = 512
 
@@ -96,19 +106,24 @@ type Options struct {
 	Version     string
 	Timeout     time.Duration
 	Concurrency int
+	// MemoryLimit is the per-call JavaScript allocation limit in bytes.
+	// Zero uses PLUGIN_MEMORY_LIMIT_MB / constant.PluginMemoryLimitMB (default
+	// 512 MiB); a negative value disables the limit.
+	MemoryLimit int64
 	Now         func() time.Time
 	Log         func(string)
 }
 
 type Engine struct {
-	key       string
-	version   string
-	timeout   time.Duration
-	now       func() time.Time
-	log       func(string)
-	module    *moejs.Module
-	pool      chan *runtimeInstance
-	semaphore chan struct{}
+	key         string
+	version     string
+	timeout     time.Duration
+	memoryLimit int64
+	now         func() time.Time
+	log         func(string)
+	module      *moejs.Module
+	pool        chan *runtimeInstance
+	semaphore   chan struct{}
 	// parked bounds the runtimes that lent their slot to other calls while
 	// utils.fetch waits on the network; its capacity is the concurrency.
 	parked  chan struct{}
@@ -174,17 +189,18 @@ func Compile(source string, options Options) (*Engine, error) {
 	}
 
 	engine := &Engine{
-		key:       options.Key,
-		version:   options.Version,
-		timeout:   timeout,
-		now:       now,
-		log:       options.Log,
-		module:    module,
-		semaphore: make(chan struct{}, concurrency),
-		parked:    make(chan struct{}, concurrency),
-		pool:      make(chan *runtimeInstance, concurrency),
-		hooks:     make(map[hookKey]moejs.Hook),
-		exports:   make(map[string]struct{}),
+		key:         options.Key,
+		version:     options.Version,
+		timeout:     timeout,
+		memoryLimit: options.MemoryLimit,
+		now:         now,
+		log:         options.Log,
+		module:      module,
+		semaphore:   make(chan struct{}, concurrency),
+		parked:      make(chan struct{}, concurrency),
+		pool:        make(chan *runtimeInstance, concurrency),
+		hooks:       make(map[hookKey]moejs.Hook),
+		exports:     make(map[string]struct{}),
 	}
 	instance, err := engine.newRuntime(context.Background())
 	if err != nil {
@@ -203,22 +219,34 @@ func Compile(source string, options Options) (*Engine, error) {
 // Export returns one module export without exposing engine values outside the
 // engine boundary. It is used for declarative exports such as meta.
 func (e *Engine) Export(ctx context.Context, exportName string) (any, error) {
+	value, _, err := e.exportWithMemberJSON(ctx, exportName)
+	return value, err
+}
+
+// exportWithMemberJSON is Export that also returns members of the export as
+// the text JSON.stringify writes for them, which keeps the member order of
+// their objects; one text per member, nil when the export has no such member.
+func (e *Engine) exportWithMemberJSON(ctx context.Context, exportName string, members ...string) (any, []json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	select {
 	case e.semaphore <- struct{}{}:
 		defer func() { <-e.semaphore }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, nil, ctx.Err()
 	}
 
 	instance, err := e.getRuntime(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reusable := true
 	defer func() {
 		instance.runtime.ClearInterrupt()
 		instance.logContext.context = nil
 		if reusable {
+			instance.runtime.ReleaseCallData()
 			e.putRuntime(instance)
 		}
 	}()
@@ -227,20 +255,30 @@ func (e *Engine) Export(ctx context.Context, exportName string) (any, error) {
 	defer watchdog.stop()
 	value, found := instance.runtime.Export(exportName)
 	if !found || value.IsUndefined() {
-		return nil, fmt.Errorf("plugin export %q not found", exportName)
+		return nil, nil, fmt.Errorf("plugin export %q not found", exportName)
 	}
 	result, err := instance.runtime.ToGo(value)
+	texts := make([]json.RawMessage, len(members))
+	for index, member := range members {
+		if err != nil {
+			break
+		}
+		var memberValue moejs.Value
+		if memberValue, err = instance.runtime.Get(value, member); err == nil && !memberValue.IsUndefined() {
+			texts[index], err = instance.runtime.AppendJSON(nil, memberValue)
+		}
+	}
 	if err == nil {
-		return result, nil
+		return result, texts, nil
 	}
 	reusable = false
 	var interrupted *moejs.InterruptedError
 	if errors.As(err, &interrupted) {
-		return nil, fmt.Errorf("plugin %s@%s export %s interrupted: %w", e.key, e.version, exportName, interruptCause(interrupted))
+		return nil, nil, fmt.Errorf("plugin %s@%s export %s interrupted: %w", e.key, e.version, exportName, interruptCause(interrupted))
 	}
 	var exception *moejs.Exception
 	errors.As(err, &exception)
-	return nil, fmt.Errorf("plugin %s@%s export %s failed: %w%s", e.key, e.version, exportName, err, thrownAt(instance.runtime, exception))
+	return nil, nil, fmt.Errorf("plugin %s@%s export %s failed: %w%s", e.key, e.version, exportName, err, thrownAt(instance.runtime, exception))
 }
 
 // HasExport reports whether a module export was defined when the plugin
@@ -256,6 +294,9 @@ func (e *Engine) HasExport(exportName string) bool {
 // HasCallablePath reports whether an exported value, or a nested member below
 // it, exists and is callable.
 func (e *Engine) HasCallablePath(ctx context.Context, exportName string, members ...string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	select {
 	case e.semaphore <- struct{}{}:
 		defer func() { <-e.semaphore }()
@@ -275,6 +316,7 @@ func (e *Engine) HasCallablePath(ctx context.Context, exportName string, members
 		instance.runtime.ClearInterrupt()
 		instance.logContext.context = nil
 		if reusable {
+			instance.runtime.ReleaseCallData()
 			e.putRuntime(instance)
 		}
 	}()
@@ -347,6 +389,13 @@ func (e *Engine) CallPathInto(ctx context.Context, target any, exportName string
 	return err
 }
 
+// CallPathJSONInto is CallJSONInto for a function nested below an exported
+// object, such as native.render: objects keep their member order.
+func (e *Engine) CallPathJSONInto(ctx context.Context, target any, exportName string, members []string, args ...any) error {
+	_, _, err := e.call(ctx, callOptions{target: target, stringify: true}, exportName, members, args...)
+	return err
+}
+
 // CallPathWithAdmissionTimeout gives long-lived observers a separate bound for
 // waiting on JavaScript capacity. Once admitted, the hook receives the
 // engine's full execution timeout instead of inheriting time already spent in
@@ -374,18 +423,38 @@ func (e *Engine) CallPathWithMemberJSON(
 	members []string,
 	args ...any,
 ) (result any, text json.RawMessage, err error) {
-	return e.call(ctx, callOptions{admissionTimeout: admissionTimeout, jsonMember: member}, exportName, members, args...)
+	var jsonMembers []string
+	if member != "" {
+		jsonMembers = []string{member}
+	}
+	return e.call(ctx, callOptions{admissionTimeout: admissionTimeout, jsonMembers: jsonMembers}, exportName, members, args...)
+}
+
+// CallPathWithMembersJSON is CallPathWithMemberJSON for a result that may
+// carry its JSON value at one of several places: it returns the text of the
+// first of paths the result has. A path names nested members with dots, such
+// as "next.body".
+func (e *Engine) CallPathWithMembersJSON(
+	ctx context.Context,
+	admissionTimeout time.Duration,
+	paths []string,
+	exportName string,
+	members []string,
+	args ...any,
+) (result any, text json.RawMessage, err error) {
+	return e.call(ctx, callOptions{admissionTimeout: admissionTimeout, jsonMembers: paths}, exportName, members, args...)
 }
 
 // callOptions is what a hook call does besides calling: the bound on waiting
 // for a JavaScript slot, the Go value the result is stored in instead of
-// being returned (from its JSON.stringify text when stringify is set), and a
-// member of the result also returned as JSON text.
+// being returned (from its JSON.stringify text when stringify is set), a
+// member of the result also returned as JSON text, or no result at all.
 type callOptions struct {
 	admissionTimeout time.Duration
 	target           any
 	stringify        bool
-	jsonMember       string
+	jsonMembers      []string
+	discardResult    bool
 }
 
 func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, members []string, args ...any) (any, json.RawMessage, error) {
@@ -409,6 +478,7 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 	}
 	call.runtime, call.hook = instance.runtime, hook.Name()
 	call.fetcher, _ = ctx.Value(fetcherContextKey{}).(Fetcher)
+	call.transform, _ = ctx.Value(transformContextKey{}).(*TransformContext)
 	instance.call = call
 	reusable := true
 	defer func() {
@@ -442,8 +512,7 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 		callArgs = append(callArgs, converted)
 	}
 
-	timedOut := errors.New("plugin call timed out")
-	call.watchdog = watchRuntimeContext(instance.runtime, ctx, e.timeout, timedOut)
+	call.watchdog = watchRuntimeContext(instance.runtime, ctx, e.timeout, ErrCallTimeout)
 	// utils.fetch pauses and restarts the watchdog; stop whichever watch is
 	// current when the call ends.
 	defer call.watchdog.stop()
@@ -455,6 +524,7 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 		var result any
 		var memberText json.RawMessage
 		switch {
+		case opts.discardResult:
 		case opts.target != nil && opts.stringify:
 			err = instance.runtime.Unmarshal(value, opts.target)
 		case opts.target != nil:
@@ -462,13 +532,10 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 		default:
 			result, err = instance.runtime.ToGo(value)
 		}
-		if err == nil && opts.jsonMember != "" {
+		if err == nil && len(opts.jsonMembers) > 0 {
 			// After the result's Go value: AppendJSON may run a toJSON or
 			// a getter, which ToGo never does.
-			var member moejs.Value
-			if member, err = instance.runtime.Get(value, opts.jsonMember); err == nil && !member.IsUndefined() {
-				memberText, err = instance.runtime.AppendJSON(nil, member)
-			}
+			memberText, err = memberJSON(instance.runtime, value, opts.jsonMembers)
 		}
 		if err == nil {
 			return result, memberText, nil
@@ -481,7 +548,7 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 		// json.Unmarshal do, which is the host codec (common/json.go), and
 		// Unmarshal and AppendJSON as JSON.stringify does (a BigInt, a cycle).
 		var internal *moejs.InternalError
-		if (opts.target != nil || opts.jsonMember != "") && !errors.As(err, &exception) && !errors.As(err, &internal) {
+		if (opts.target != nil || len(opts.jsonMembers) > 0) && !errors.As(err, &exception) && !errors.As(err, &internal) {
 			return nil, nil, &ResultError{err: err}
 		}
 	}
@@ -546,6 +613,9 @@ func (e *Engine) hook(exportName string, members []string) (moejs.Hook, error) {
 }
 
 func (e *Engine) acquireCallSlot(ctx context.Context, admissionTimeout time.Duration) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if admissionTimeout <= 0 {
 		select {
 		case e.semaphore <- struct{}{}:
@@ -725,10 +795,61 @@ func (e *Engine) getRuntime(ctx context.Context) (*runtimeInstance, error) {
 	select {
 	case instance := <-e.pool:
 		instance.logContext.context = ctx
+		// What an earlier call allocated never counts against this one.
+		instance.runtime.ResetAllocation()
 		return instance, nil
 	default:
 		return e.newRuntime(ctx)
 	}
+}
+
+// memberJSON is the JSON.stringify text of the first of paths value has a
+// value other than null or undefined at, nil when it has none.
+func memberJSON(runtime *moejs.Runtime, value moejs.Value, paths []string) (json.RawMessage, error) {
+	for _, path := range paths {
+		if path == "" {
+			continue
+		}
+		current := value
+		for name := range strings.SplitSeq(path, ".") {
+			if !current.IsObject() {
+				current = moejs.Undefined()
+				break
+			}
+			var err error
+			if current, err = runtime.Get(current, name); err != nil {
+				return nil, err
+			}
+		}
+		if !current.IsNullish() {
+			return runtime.AppendJSON(nil, current)
+		}
+	}
+	return nil, nil
+}
+
+// resolveMemoryLimit returns the per-call JavaScript allocation budget in bytes;
+// 0 disables the limit. Explicit Options.MemoryLimit takes precedence over
+// PLUGIN_MEMORY_LIMIT_MB and constant.PluginMemoryLimitMB.
+func resolveMemoryLimit(override int64) int64 {
+	if override > 0 {
+		return override
+	}
+	if override < 0 {
+		return 0
+	}
+	if raw, ok := os.LookupEnv("PLUGIN_MEMORY_LIMIT_MB"); ok {
+		if mb, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
+			if mb <= 0 {
+				return 0
+			}
+			return int64(mb) << 20
+		}
+	}
+	if constant.PluginMemoryLimitMB <= 0 {
+		return 0
+	}
+	return int64(constant.PluginMemoryLimitMB) << 20
 }
 
 // runtimeWatchdog interrupts a runtime with timeoutError once it has run for
@@ -803,7 +924,10 @@ func (w *runtimeWatchdog) resume() {
 func (e *Engine) newRuntime(ctx context.Context) (*runtimeInstance, error) {
 	// Code compiled from strings would bypass the upload-time syntax checks,
 	// so eval and the Function constructors throw an EvalError.
-	runtime := moejs.NewRuntime(moejs.Options{DisableDynamicCode: true})
+	runtime := moejs.NewRuntime(moejs.Options{
+		DisableDynamicCode: true,
+		MemoryLimit:        resolveMemoryLimit(e.memoryLimit),
+	})
 	logContext := &runtimeLogContext{context: ctx}
 	instance := &runtimeInstance{runtime: runtime, logContext: logContext}
 	logOutput := e.log

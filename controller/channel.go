@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/channel/ollama"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
+	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -515,6 +516,26 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	}
 	if err := validateTaskPluginChannel(channel); err != nil {
 		return err
+	}
+	if channelSetting := channel.GetSetting(); len(channelSetting.RequestPlugins) > 0 {
+		saved := make(map[string]request_plugin_setting.Instance)
+		for _, instance := range request_plugin_setting.GetInstances() {
+			saved[instance.ID] = instance
+		}
+		bound := make(map[string]bool, len(channelSetting.RequestPlugins))
+		for _, id := range channelSetting.RequestPlugins {
+			instance, exists := saved[id]
+			if !exists {
+				return fmt.Errorf("请求处理插件实例 %q 不存在", id)
+			}
+			if instance.PluginScope != nil {
+				return fmt.Errorf("请求处理插件实例 %q 使用插件推荐范围，不能手动绑定到渠道", id)
+			}
+			if bound[id] {
+				return fmt.Errorf("请求处理插件实例 %q 不能重复绑定", id)
+			}
+			bound[id] = true
+		}
 	}
 
 	// 如果是添加操作，检查 channel 和 key 是否为空
@@ -2529,6 +2550,9 @@ func validateTaskPluginChannel(channel *model.Channel) error {
 	plugin, ok := jsplugin.DefaultRegistry.Get(pluginKey)
 	if !ok {
 		return fmt.Errorf("任务插件 %q 未注册或未启用", pluginKey)
+	}
+	if !plugin.Meta.HasTaskPart() {
+		return fmt.Errorf("插件 %q 仅支持请求处理，不能绑定为任务插件渠道", pluginKey)
 	}
 	if channel.BaseURL == nil || strings.TrimSpace(*channel.BaseURL) == "" {
 		if plugin.Meta.BaseURL == "" {

@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/relayconvert"
 	"github.com/QuantumNous/new-api/setting/model_setting"
@@ -88,6 +89,10 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		}
 	}
 
+	if newAPIError = requestplugin.Request(c, info, request); newAPIError != nil {
+		return newAPIError
+	}
+
 	if summary := request.GenerationConfig.ThinkingConfig.ThinkingSummary(); summary != "" {
 		info.ReasoningEffort = summary
 	}
@@ -145,8 +150,13 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		if err != nil {
 			return types.NewErrorWithStatusCode(err, types.ErrorCodeReadRequestBodyFailed, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
-		if upstreamBytes, bErr := storage.Bytes(); bErr == nil {
+		var upstreamBytes []byte
+		if raw, bErr := storage.Bytes(); bErr == nil {
+			upstreamBytes = raw
 			relaycommon.SetReasoningEffortFromRequest(info, upstreamBytes)
+		}
+		if apiErr := requestplugin.PassThrough(c, info, upstreamBytes); apiErr != nil {
+			return apiErr
 		}
 		requestBody = common.ReaderOnly(storage)
 	} else {
@@ -161,12 +171,21 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 
+		jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData)
+		if newAPIError != nil {
+			return newAPIError
+		}
+
 		// apply param override
 		if len(info.ParamOverride) > 0 {
 			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
 			if err != nil {
 				return newAPIErrorFromParamOverride(err)
 			}
+		}
+
+		if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+			return newAPIError
 		}
 
 		logger.LogDebug(c, "Gemini request body: %s", jsonData)
@@ -269,12 +288,21 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo) (newAPI
 		return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
 
+	jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData)
+	if newAPIError != nil {
+		return newAPIError
+	}
+
 	// apply param override
 	if len(info.ParamOverride) > 0 {
 		jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
 		if err != nil {
 			return newAPIErrorFromParamOverride(err)
 		}
+	}
+
+	if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+		return newAPIError
 	}
 	logger.LogDebug(c, "Gemini embedding request body: %s", jsonData)
 	body, size, closer, err := relaycommon.NewOutboundJSONBody(jsonData)

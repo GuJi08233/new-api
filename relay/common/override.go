@@ -199,6 +199,7 @@ func ApplyParamOverrideWithRelayInfo(jsonData []byte, info *RelayInfo) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
+	MarkRequestPluginOverrides(info, jsonData, result)
 	syncReasoningEffortAfterParamOverride(info, jsonData, result)
 	syncRuntimeHeaderOverrideFromContext(info, overrideCtx)
 	if info != nil {
@@ -225,6 +226,54 @@ func syncReasoningEffortAfterParamOverride(info *RelayInfo, before, after []byte
 		return
 	}
 	info.ReasoningEffort = current
+}
+
+// ReasoningEffortFromJSON reads the reasoning effort a JSON body of format
+// sets, and whether the body holds a reasoning control at all.
+func ReasoningEffortFromJSON(format types.RelayFormat, data []byte) (string, bool) {
+	effort, exists := reasoningSummaryFromJSON(format, data)
+	if exists {
+		return effort, true
+	}
+	if format == types.RelayFormatOpenAI {
+		if enabled := gjson.GetBytes(data, "reasoning.enabled"); enabled.Exists() {
+			if enabled.Type != gjson.True && enabled.Type != gjson.False {
+				return "", true
+			}
+			if !enabled.Bool() {
+				return "none", true
+			}
+			if budget := gjson.GetBytes(data, "reasoning.max_tokens"); budget.Exists() {
+				return reasoningEffortFromBudgetValue(budget)
+			}
+			return "high", true
+		}
+		if budget := gjson.GetBytes(data, "reasoning.max_tokens"); budget.Exists() {
+			return reasoningEffortFromBudgetValue(budget)
+		}
+	}
+	return "", false
+}
+
+func reasoningEffortFromBudgetValue(value gjson.Result) (string, bool) {
+	if value.Type != gjson.Number {
+		return "", true
+	}
+	budget := value.Float()
+	switch {
+	case budget == 0:
+		return "none", true
+	case budget < 0:
+		return "high", true
+	case budget <= 1024:
+		return "minimal", true
+	case budget <= 4096:
+		return "low", true
+	case budget <= 16384:
+		return "medium", true
+	default:
+		return "high", true
+	}
 }
 
 // reasoningSummaryFromJSON 按最终请求格式从请求体提取推理参数摘要，与各处理器记录日志时的口径一致。

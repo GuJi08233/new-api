@@ -72,6 +72,8 @@ import SingleModelSelectModal from './SingleModelSelectModal';
 import OllamaModelModal from './OllamaModelModal';
 import CodexOAuthModal from './CodexOAuthModal';
 import ClientHeaderPresetDropdown from './ClientHeaderPresetDropdown';
+import ChannelRequestPluginsField from './ChannelRequestPluginsField';
+import { isPluginTask } from '../../../../pages/TaskPlugin/requestPluginUtils';
 
 const ParamOverrideEditorModal = lazy(
   () => import('./ParamOverrideEditorModal'),
@@ -228,6 +230,8 @@ const EditChannelModal = (props) => {
     disable_keep_alive: false,
     // 仅任务插件渠道（类型 61）：驱动该渠道的插件
     task_plugin_key: '',
+    // 非任务插件渠道绑定的请求处理插件实例 ID 列表（按执行顺序）
+    request_plugins: [],
     pass_through_body_enabled: false,
     pass_through_headers_enabled: false,
     pass_through_rewrite_model_enabled: false,
@@ -324,9 +328,45 @@ const EditChannelModal = (props) => {
   const [isEnterpriseAccount, setIsEnterpriseAccount] = useState(false); // 是否为企业账户
   const [doubaoApiEditUnlocked, setDoubaoApiEditUnlocked] = useState(false); // 豆包渠道自定义 API 地址隐藏入口
   const [taskPluginOptions, setTaskPluginOptions] = useState([]);
+  const [requestPluginInstances, setRequestPluginInstances] = useState([]);
+  const [requestPluginInstancesLoading, setRequestPluginInstancesLoading] =
+    useState(false);
+  const [requestPluginInstancesFailed, setRequestPluginInstancesFailed] =
+    useState(false);
 
   useEffect(() => {
-    if (inputs.type !== 61) return;
+    if (!props.visible) return;
+    let cancelled = false;
+    setRequestPluginInstancesLoading(true);
+    setRequestPluginInstancesFailed(false);
+    Promise.all([
+      API.get('/api/request_plugin/instances', {
+        skipErrorHandler: true,
+      }).catch(() => null),
+      API.get('/api/task_plugin_options', {
+        skipErrorHandler: true,
+      }).catch(() => null),
+    ]).then(([instRes, optRes]) => {
+      if (cancelled) return;
+      if (instRes?.data?.success) {
+        const list = instRes.data.data?.instances || [];
+        setRequestPluginInstances(Array.isArray(list) ? list : []);
+      } else {
+        setRequestPluginInstances([]);
+        setRequestPluginInstancesFailed(true);
+      }
+      if (optRes?.data?.success && Array.isArray(optRes.data.data)) {
+        setTaskPluginOptions(optRes.data.data);
+      }
+      setRequestPluginInstancesLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.visible]);
+
+  useEffect(() => {
+    if (inputs.type !== 61 || taskPluginOptions.length > 0) return;
     API.get('/api/task_plugin_options').then((res) => {
       if (res.data.success) {
         setTaskPluginOptions(res.data.data || []);
@@ -591,6 +631,7 @@ const EditChannelModal = (props) => {
     rate_limit_max_requests: 0,
     rate_limit_max_success: 0,
     rate_limit_max_tokens: 0,
+    request_plugins: [],
   });
   // 当日已承接请求数（编辑时由后端返回，仅用于展示）
   const [todayRequestCount, setTodayRequestCount] = useState(0);
@@ -1088,6 +1129,11 @@ const EditChannelModal = (props) => {
           data.proxy = parsedSettings.proxy || '';
           data.disable_keep_alive = parsedSettings.disable_keep_alive === true;
           data.task_plugin_key = parsedSettings.task_plugin_key || '';
+          data.request_plugins = Array.isArray(parsedSettings.request_plugins)
+            ? parsedSettings.request_plugins.filter(
+                (id) => typeof id === 'string' && id.trim(),
+              )
+            : [];
           data.pass_through_body_enabled =
             parsedSettings.pass_through_body_enabled || false;
           data.pass_through_headers_enabled =
@@ -1136,6 +1182,7 @@ const EditChannelModal = (props) => {
           data.proxy = '';
           data.disable_keep_alive = false;
           data.task_plugin_key = '';
+          data.request_plugins = [];
           data.pass_through_body_enabled = false;
           data.pass_through_headers_enabled = false;
           data.pass_through_rewrite_model_enabled = false;
@@ -1165,6 +1212,7 @@ const EditChannelModal = (props) => {
         data.proxy = '';
         data.disable_keep_alive = false;
         data.task_plugin_key = '';
+        data.request_plugins = [];
         data.pass_through_body_enabled = false;
         data.pass_through_headers_enabled = false;
         data.pass_through_rewrite_model_enabled = false;
@@ -1352,6 +1400,9 @@ const EditChannelModal = (props) => {
         rate_limit_max_requests: data.rate_limit_max_requests || 0,
         rate_limit_max_success: data.rate_limit_max_success || 0,
         rate_limit_max_tokens: data.rate_limit_max_tokens || 0,
+        request_plugins: Array.isArray(data.request_plugins)
+          ? data.request_plugins
+          : [],
       });
       setTodayRequestCount(data.today_request_count || 0);
       setTodaySuccessCount(data.today_success_count || 0);
@@ -1414,7 +1465,9 @@ const EditChannelModal = (props) => {
         data.test_cache_bust_enabled ||
         (data.rate_limit_max_requests && data.rate_limit_max_requests !== 0) ||
         (data.rate_limit_max_success && data.rate_limit_max_success !== 0) ||
-        (data.rate_limit_max_tokens && data.rate_limit_max_tokens !== 0);
+        (data.rate_limit_max_tokens && data.rate_limit_max_tokens !== 0) ||
+        (Array.isArray(data.request_plugins) &&
+          data.request_plugins.length > 0);
       if (hasAdvancedValues) {
         setAdvancedSettingsOpen(true);
       }
@@ -1791,6 +1844,7 @@ const EditChannelModal = (props) => {
       rate_limit_max_requests: 0,
       rate_limit_max_success: 0,
       rate_limit_max_tokens: 0,
+      request_plugins: [],
     });
     setTodayRequestCount(0);
     // 重置密钥模式状态
@@ -1960,6 +2014,9 @@ const EditChannelModal = (props) => {
     const formValues = formApiRef.current ? formApiRef.current.getValues() : {};
     let localInputs = { ...formValues };
     localInputs.param_override = inputs.param_override;
+    localInputs.request_plugins = Array.isArray(inputs.request_plugins)
+      ? inputs.request_plugins
+      : [];
 
     if (localInputs.type === 58) {
       localInputs.key = (localInputs.key || '').trim();
@@ -2179,6 +2236,12 @@ const EditChannelModal = (props) => {
       ...(localInputs.type === 61 && localInputs.task_plugin_key
         ? { task_plugin_key: localInputs.task_plugin_key }
         : {}),
+      // 非任务插件渠道可绑定有序的请求处理插件实例
+      ...(localInputs.type !== 61 &&
+      Array.isArray(localInputs.request_plugins) &&
+      localInputs.request_plugins.length > 0
+        ? { request_plugins: localInputs.request_plugins }
+        : {}),
       pass_through_body_enabled: localInputs.pass_through_body_enabled || false,
       pass_through_headers_enabled:
         localInputs.pass_through_headers_enabled || false,
@@ -2353,6 +2416,7 @@ const EditChannelModal = (props) => {
     delete localInputs.rate_limit_max_requests;
     delete localInputs.rate_limit_max_success;
     delete localInputs.rate_limit_max_tokens;
+    delete localInputs.request_plugins;
     delete localInputs.is_enterprise_account;
     // 顶层的 vertex_key_type 不应发送给后端
     delete localInputs.vertex_key_type;
@@ -3348,6 +3412,19 @@ const EditChannelModal = (props) => {
                     )}
                   />
 
+                  {inputs.type !== 61 && (
+                    <ChannelRequestPluginsField
+                      value={inputs.request_plugins || []}
+                      onChange={(next) =>
+                        handleChannelSettingsChange('request_plugins', next)
+                      }
+                      instances={requestPluginInstances}
+                      plugins={taskPluginOptions}
+                      loading={requestPluginInstancesLoading}
+                      loadFailed={requestPluginInstancesFailed}
+                    />
+                  )}
+
                   <Form.Input
                     field='proxy'
                     label={t('代理地址')}
@@ -3815,10 +3892,12 @@ const EditChannelModal = (props) => {
                           rules={[
                             { required: true, message: t('请选择任务插件') },
                           ]}
-                          optionList={taskPluginOptions.map((plugin) => ({
-                            value: plugin.key,
-                            label: `${plugin.name} (${plugin.key})`,
-                          }))}
+                          optionList={taskPluginOptions
+                            .filter(isPluginTask)
+                            .map((plugin) => ({
+                              value: plugin.key,
+                              label: `${plugin.name} (${plugin.key})`,
+                            }))}
                           style={{ width: '100%' }}
                           filter
                           onChange={(value) => {

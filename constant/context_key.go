@@ -99,4 +99,9 @@ const (
 	// fallback in authHelper (finishAdminAudit) skips its record to avoid
 	// duplicate entries.
 	ContextKeyAuditLogged ContextKey = "audit_logged"
+
+	// ContextKeyConsumeLog carries the settled consume log parameters so
+	// request-plugin report hooks can read usage and cost even when consume
+	// log persistence is disabled.
+	ContextKeyConsumeLog ContextKey = "consume_log"
 )

@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/requestpatch"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/types"
@@ -199,6 +200,16 @@ type RelayInfo struct {
 	UseRuntimeHeadersOverride             bool
 	ParamOverrideAudit                    []string
 
+	// Request processing plugin state:
+	// RequestPluginHeaders and per-attempt RequestPluginRecord entries reset on retry in InitChannelMeta,
+	// while ingress records ([:requestPluginIngressRecord]) are preserved across retries.
+	// RequestPluginSteps accumulates across attempts for admin audit.
+	RequestPluginHeaders          []requestpatch.Effect
+	RequestPluginSteps            []RequestPluginStep
+	RequestPluginRecord           []RequestPluginRecord
+	requestPluginAttemptStepStart int
+	requestPluginIngressRecord    int
+
 	// UpstreamRequestBodySize is the byte size of the marshaled upstream request
 	// body. It is set when the body is wrapped in a BodyStorage (see
 	// relay/common/outbound_body.go), so that DoApiRequest can populate
@@ -247,6 +258,16 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	common.SetContextKey(c, constant.ContextKeyResponseModelName, "")
 	info.SendResponseCount = 0
 	info.ReceivedResponseCount = 0
+	info.RequestPluginHeaders = nil
+	if info.requestPluginIngressRecord > 0 && info.requestPluginIngressRecord <= len(info.RequestPluginRecord) {
+		info.RequestPluginRecord = append([]RequestPluginRecord(nil), info.RequestPluginRecord[:info.requestPluginIngressRecord]...)
+	} else {
+		info.RequestPluginRecord = nil
+	}
+	info.requestPluginAttemptStepStart = len(info.RequestPluginSteps)
+	info.RequestConversionChain = nil
+	info.FinalRequestRelayFormat = ""
+	info.InitRequestConversionChain()
 	if info.ClaudeConvertInfo != nil {
 		info.ClaudeConvertInfo = &ClaudeConvertInfo{LastMessagesType: LastMessageTypeNone}
 	}

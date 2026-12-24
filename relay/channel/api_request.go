@@ -559,6 +559,22 @@ func ResolveHeaderOverrideValues(info *common.RelayInfo, c *gin.Context) (http.H
 		return nil, err
 	}
 	headers := make(http.Header, len(values))
+	if info != nil && len(info.RequestPluginHeaders) > 0 {
+		for _, effect := range info.RequestPluginHeaders {
+			for _, name := range effect.Remove {
+				name = strings.TrimSpace(name)
+				if !common.IsRequestPluginProtectedHeader(name) {
+					headers.Del(name)
+				}
+			}
+			for name, value := range effect.Set {
+				name = strings.TrimSpace(name)
+				if !common.IsRequestPluginProtectedHeader(name) {
+					headers.Set(name, value)
+				}
+			}
+		}
+	}
 	applyHeaderOverrideValues(headers, nil, values)
 	return headers, nil
 }
@@ -617,7 +633,53 @@ func ApplyHeaderOverrideToRequest(info *common.RelayInfo, c *gin.Context, req *h
 				delete(req.Header, name)
 			}
 		}
+		// Apply request plugin header.patch effects before channel header overrides.
+		// Protect standard credential/framing headers and any header whose current
+		// value carries info.ApiKey.
+		var pluginValues map[string][]string
+		if info != nil && len(info.RequestPluginHeaders) > 0 {
+			pluginValues = make(map[string][]string)
+			headerContainsAPIKey := func(name string) bool {
+				if info.ApiKey == "" {
+					return false
+				}
+				for _, v := range req.Header.Values(name) {
+					if strings.Contains(v, info.ApiKey) {
+						return true
+					}
+				}
+				return false
+			}
+			for _, effect := range info.RequestPluginHeaders {
+				for _, name := range effect.Remove {
+					name = strings.TrimSpace(name)
+					if !common.IsRequestPluginProtectedHeader(name) && !headerContainsAPIKey(name) {
+						req.Header.Del(name)
+					}
+					pluginValues[strings.ToLower(name)] = nil
+				}
+				for name, value := range effect.Set {
+					name = strings.TrimSpace(name)
+					if !common.IsRequestPluginProtectedHeader(name) && !headerContainsAPIKey(name) {
+						req.Header.Set(name, value)
+					}
+					pluginValues[strings.ToLower(name)] = nil
+				}
+			}
+			for name := range pluginValues {
+				pluginValues[name] = slices.Clone(req.Header.Values(name))
+			}
+		}
 		applyHeaderOverrideValues(req.Header, req, headerOverride)
+		if len(pluginValues) > 0 {
+			var replaced []string
+			for name, values := range pluginValues {
+				if !slices.Equal(values, req.Header.Values(name)) {
+					replaced = append(replaced, name)
+				}
+			}
+			info.MarkRequestPluginHeaderOverrides(replaced)
+		}
 	}
 	// net/http sends "Go-http-client/1.1" when User-Agent is absent; an
 	// explicitly empty value suppresses it so a client without a UA stays without one.

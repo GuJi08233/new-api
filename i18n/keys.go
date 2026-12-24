@@ -538,3 +538,10 @@ const (
 	MsgTradeFuturesCrossMargin      = "trade.futures_cross_margin"
 	MsgTradeFuturesLevelsInvalid    = "trade.futures_levels_invalid"
 )
+
+// Request processing plugin messages
+const (
+	MsgRelayRequestRejected     = "relay.request_rejected"
+	MsgRelayResponseRejected    = "relay.response_rejected"
+	MsgRelayRequestPluginFailed = "relay.request_plugin_failed"
+)

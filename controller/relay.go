@@ -25,6 +25,7 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -81,9 +82,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	//originalModel := common.GetContextKeyString(c, constant.ContextKeyOriginalModel)
 
 	var (
-		newAPIError *types.NewAPIError
-		ws          *websocket.Conn
-		relayInfo   *relaycommon.RelayInfo
+		newAPIError   *types.NewAPIError
+		ws            *websocket.Conn
+		relayInfo     *relaycommon.RelayInfo
+		ingressRecord []relaycommon.RequestPluginRecord
 	)
 
 	if relayFormat == types.RelayFormatOpenAIRealtime {
@@ -95,6 +97,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 		defer ws.Close()
 	}
+
+	// Registered first so it runs LAST — after response writing, finishReply,
+	// billing settlement, and consume/error log recording.
+	defer func() {
+		requestplugin.Report(c, relayFormat, relayInfo, ingressRecord, newAPIError)
+	}()
 
 	defer func() {
 		if newAPIError != nil {
@@ -154,6 +162,18 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 	}()
 
+	// Ingress snapshots the request plugin plan and runs before request
+	// parsing, token estimation, and billing pre-consume.
+	var ingressSteps []relaycommon.RequestPluginStep
+	if relayFormat == types.RelayFormatOpenAIRealtime {
+		requestplugin.Prepare(c)
+	} else if ingressSteps, ingressRecord, newAPIError = requestplugin.Ingress(c, relayFormat); newAPIError != nil {
+		ingress := &relaycommon.RelayInfo{}
+		ingress.SetRequestPluginIngress(ingressSteps, ingressRecord)
+		recordRequestPluginIngressErrorLog(c, newAPIError, ingress)
+		return
+	}
+
 	request, err := helper.GetAndValidateRequest(c, relayFormat)
 	if err != nil {
 		// Map "request body too large" to 413 so clients can handle it correctly
@@ -170,6 +190,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		newAPIError = types.NewError(err, types.ErrorCodeGenRelayInfoFailed)
 		return
 	}
+	relayInfo.SetRequestPluginIngress(ingressSteps, ingressRecord)
 	if documentCount, known := dto.GetRequestDocumentCount(request); known {
 		common.SetContextKey(c, constant.ContextKeyEstimatedDocs, documentCount)
 	}
@@ -382,7 +403,9 @@ channelLoop:
 			func() {
 				defer finish(false)
 				relayInfo.StreamStatus = nil
+				finishReply := requestplugin.Reply(c, relayFormat, relayInfo)
 				newAPIError = relaySelectedChannel(c, relayInfo, relayFormat)
+				finishReply()
 				finish(newAPIError == nil && channelAttemptCompleted(c, relayInfo.StreamStatus))
 			}()
 
@@ -394,7 +417,7 @@ channelLoop:
 			newAPIError = service.NormalizeViolationFeeError(newAPIError)
 			relayInfo.LastError = newAPIError
 
-			processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError)
+			processChannelErrorWithInfo(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo)
 
 			// Determine remaining retry budget for shouldRetry check
 			var remainingForCheck int
@@ -795,7 +818,7 @@ func shouldRetry(c *gin.Context, openaiErr *types.NewAPIError, retryTimes int) b
 	if types.IsChannelError(openaiErr) {
 		return true
 	}
-	if types.IsSkipRetryError(openaiErr) {
+	if types.IsSkipRetryError(openaiErr) || isRequestPluginError(openaiErr) {
 		return false
 	}
 	if retryTimes <= 0 {
@@ -845,7 +868,7 @@ func shouldRetryWithChannelSetting(c *gin.Context, openaiErr *types.NewAPIError,
 	if types.IsChannelError(openaiErr) {
 		return true
 	}
-	if types.IsSkipRetryError(openaiErr) {
+	if types.IsSkipRetryError(openaiErr) || isRequestPluginError(openaiErr) {
 		return false
 	}
 	if retryTimes <= 0 {
@@ -874,13 +897,54 @@ func shouldRetryWithChannelSetting(c *gin.Context, openaiErr *types.NewAPIError,
 	return operation_setting.ShouldRetryByStatusCode(code)
 }
 
+func isRequestPluginError(err *types.NewAPIError) bool {
+	if err == nil {
+		return false
+	}
+	code := err.GetErrorCode()
+	return code == types.ErrorCodeRequestRejected || code == types.ErrorCodeRequestPluginFailed || code == types.ErrorCodeResponseRejected
+}
+
+func recordRequestPluginIngressErrorLog(c *gin.Context, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
+	if err == nil || !constant.ErrorLogEnabled || !types.IsRecordErrorLog(err) {
+		return
+	}
+	userId := c.GetInt("id")
+	tokenName := c.GetString("token_name")
+	modelName := c.GetString("original_model")
+	tokenId := c.GetInt("token_id")
+	userGroup := service.ResolveEffectiveGroup(c, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
+	other := make(map[string]interface{})
+	if c.Request != nil && c.Request.URL != nil {
+		other["request_path"] = c.Request.URL.Path
+	}
+	other["error_type"] = err.GetErrorType()
+	other["error_code"] = err.GetErrorCode()
+	other["status_code"] = err.StatusCode
+	other["admin_info"] = make(map[string]interface{})
+	service.AppendRequestPluginLogInfo(relayInfo, other)
+	startTime := common.GetContextKeyTime(c, constant.ContextKeyRequestStartTime)
+	if startTime.IsZero() {
+		startTime = time.Now()
+	}
+	elapsedMilliseconds := max(time.Since(startTime).Milliseconds(), 0)
+	other["use_time_ms"] = elapsedMilliseconds
+	useTimeSeconds := int(elapsedMilliseconds / 1000)
+	model.RecordErrorLog(c, userId, 0, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
+}
+
 func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError) {
+	processChannelErrorWithInfo(c, channelError, err, nil)
+}
+
+func processChannelErrorWithInfo(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
 	logger.LogError(c, fmt.Sprintf("channel error (channel #%d, status code: %d): %s", channelError.ChannelId, err.StatusCode, common.LocalLogPreview(err.Error())))
 	// 不要使用context获取渠道信息，异步处理时可能会出现渠道信息不一致的情况
 	// do not use context to get channel info, there may be inconsistent channel info when processing asynchronously
 	// 渠道级自动禁用状态码取自本次请求命中渠道的上下文：判定在此同步完成，只有禁用动作异步执行。
+	// Request plugin rejections/failures are local policy decisions and never penalize channel health.
 	channelSetting, _ := common.GetContextKeyType[dto.ChannelSettings](c, constant.ContextKeyChannelSetting)
-	if service.ShouldDisableChannelWithSetting(err, channelSetting) && channelError.AutoBan {
+	if !isRequestPluginError(err) && service.ShouldDisableChannelWithSetting(err, channelSetting) && channelError.AutoBan {
 		gopool.Go(func() {
 			service.DisableChannel(channelError, err.ErrorWithStatusCode())
 		})
@@ -925,6 +989,7 @@ func processChannelError(c *gin.Context, channelError types.ChannelError, err *t
 		}
 		service.AppendChannelAffinityAdminInfo(c, adminInfo)
 		other["admin_info"] = adminInfo
+		service.AppendRequestPluginLogInfo(relayInfo, other)
 		startTime := common.GetContextKeyTime(c, constant.ContextKeyRequestStartTime)
 		if startTime.IsZero() {
 			startTime = time.Now()

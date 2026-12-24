@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/plugins"
+	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -44,6 +46,11 @@ type taskPluginUploadRequest struct {
 	// Icon carries the sidecar icon.svg / icon.png as a data URI. It is optional
 	// and stored separately from the source so the JavaScript stays readable.
 	Icon string `json:"icon"`
+	// MarketplaceIndexURL / MarketplaceIndexURLCC optionally identify the
+	// marketplace source the plugin was installed from; when provided, it must
+	// match one of the configured TaskPluginMarketplaceSources.
+	MarketplaceIndexURL   string `json:"marketplace_index_url"`
+	MarketplaceIndexURLCC string `json:"marketplaceIndexUrl"`
 }
 
 func UploadTaskPlugin(c *gin.Context) {
@@ -55,6 +62,22 @@ func UploadTaskPlugin(c *gin.Context) {
 	if len(request.Source) > maxTaskPluginSourceBytes {
 		common.ApiErrorMsg(c, "plugin source exceeds 8 MiB")
 		return
+	}
+	indexURL := strings.TrimSpace(request.MarketplaceIndexURL)
+	if alt := strings.TrimSpace(request.MarketplaceIndexURLCC); alt != "" {
+		if indexURL != "" && indexURL != alt {
+			common.ApiErrorMsg(c, "conflicting marketplace_index_url values")
+			return
+		}
+		indexURL = alt
+	}
+	if indexURL != "" {
+		if !slices.ContainsFunc(setting.GetTaskPluginMarketplaceSources(), func(source setting.TaskPluginMarketplaceSource) bool {
+			return strings.TrimSpace(source.IndexURL) == indexURL
+		}) {
+			common.ApiErrorMsg(c, "The plugin's marketplace source is not in the source list")
+			return
+		}
 	}
 	if expected := strings.TrimSpace(request.SourceSha256); expected != "" {
 		actual := fmt.Sprintf("%x", sha256.Sum256([]byte(request.Source)))
@@ -84,7 +107,7 @@ func UploadTaskPlugin(c *gin.Context) {
 	if request.Enabled != nil {
 		enabled = *request.Enabled
 	}
-	if enabled && !request.Force {
+	if enabled && !request.Force && loaded.Meta.HasTaskPart() {
 		if err = jsplugin.PreflightRoutingConflict(jsplugin.DefaultRegistry.Generation(), loaded); err != nil {
 			common.ApiErrorMsg(c, err.Error())
 			return
@@ -99,11 +122,18 @@ func UploadTaskPlugin(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if err = syncTaskPluginsOnceContext(c.Request.Context()); err != nil {
+	if err = SyncTaskPluginsOnceContext(c.Request.Context()); err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, taskPluginDetail{Plugin: &plugin, Meta: loaded.Meta, Source: string(plugin.Source), Layer: "override", HasIcon: plugin.HasIcon()})
+	common.ApiSuccess(c, taskPluginDetail{
+		Plugin:          &plugin,
+		Meta:            loaded.Meta,
+		Source:          string(plugin.Source),
+		Layer:           "override",
+		HasIcon:         plugin.HasIcon(),
+		taskPluginParts: servedTaskPluginParts(loaded.Meta, plugin.Active && plugin.Enabled),
+	})
 }
 
 func GetTaskPluginVersions(c *gin.Context) {
@@ -128,6 +158,49 @@ type taskPluginListItem struct {
 	FactoryMeta   *jsplugin.Meta `json:"factory_meta,omitempty"`
 	ChannelCount  int            `json:"channel_count"`
 	InFlightCount int64          `json:"in_flight_count"`
+	taskPluginParts
+}
+
+// taskPluginParts exposes capability and request-processing metadata alongside
+// task plugin list and detail items for the plugin pages and editors.
+type taskPluginParts struct {
+	Task           bool                     `json:"task"`
+	Transform      bool                     `json:"transform"`
+	TransformHooks []string                 `json:"transform_hooks"`
+	ConfigSchema   json.RawMessage          `json:"config_schema,omitempty"`
+	Optional       bool                     `json:"optional,omitempty"`
+	Scope          *jsplugin.TransformScope `json:"scope,omitempty"`
+	Samples        []jsplugin.Sample        `json:"samples,omitempty"`
+	NameI18n       jsplugin.LocalizedText   `json:"name_i18n,omitempty"`
+}
+
+func taskPluginPartsFromMeta(meta jsplugin.Meta) taskPluginParts {
+	hooks := meta.TransformHooks()
+	if hooks == nil {
+		hooks = []string{}
+	}
+	parts := taskPluginParts{
+		Task:           meta.FetchMode != "",
+		Transform:      meta.HasTransformPart(),
+		TransformHooks: hooks,
+		ConfigSchema:   meta.ConfigSchemaJSON(),
+		Optional:       meta.Optional,
+		Scope:          meta.Scope,
+		Samples:        append([]jsplugin.Sample(nil), meta.Samples...),
+	}
+	if meta.NameI18n != nil {
+		parts.NameI18n = meta.NameI18n
+	}
+	return parts
+}
+
+func servedTaskPluginParts(meta jsplugin.Meta, served bool) taskPluginParts {
+	if plugin, ok := jsplugin.DefaultRegistry.GetIgnoringMasterSwitch(meta.Key); served && ok && plugin.Meta.Version == meta.Version {
+		parts := taskPluginPartsFromMeta(plugin.Meta)
+		parts.Task = plugin.Meta.HasTaskPart()
+		return parts
+	}
+	return taskPluginPartsFromMeta(meta)
 }
 
 type taskPluginRebuildOutcome struct {
@@ -241,6 +314,7 @@ func ListTaskPlugins(c *gin.Context) {
 			item.ChannelCount = len(channels)
 			item.InFlightCount = inFlight
 		}
+		item.taskPluginParts = servedTaskPluginParts(item.Meta, item.RuntimeStatus == "registered")
 		items = append(items, item)
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -303,6 +377,7 @@ type taskPluginDetail struct {
 	Source  string            `json:"source"`
 	Layer   string            `json:"layer"`
 	HasIcon bool              `json:"has_icon"`
+	taskPluginParts
 }
 
 // GetTaskPluginIcon serves a plugin logo as an image. The active override wins
@@ -347,7 +422,14 @@ func GetTaskPlugin(c *gin.Context) {
 			taskPluginCompileError(c, compileErr)
 			return
 		}
-		common.ApiSuccess(c, taskPluginDetail{Plugin: plugin, Meta: loaded.Meta, Source: string(plugin.Source), Layer: "override", HasIcon: plugin.HasIcon()})
+		common.ApiSuccess(c, taskPluginDetail{
+			Plugin:          plugin,
+			Meta:            loaded.Meta,
+			Source:          string(plugin.Source),
+			Layer:           "override",
+			HasIcon:         plugin.HasIcon(),
+			taskPluginParts: servedTaskPluginParts(loaded.Meta, plugin.Active && plugin.Enabled),
+		})
 		return
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) || version != "" {
@@ -365,7 +447,13 @@ func GetTaskPlugin(c *gin.Context) {
 		return
 	}
 	_, _, hasIcon := plugins.Icon(key)
-	common.ApiSuccess(c, taskPluginDetail{Meta: loaded.Meta, Source: source, Layer: "factory", HasIcon: hasIcon})
+	common.ApiSuccess(c, taskPluginDetail{
+		Meta:            loaded.Meta,
+		Source:          source,
+		Layer:           "factory",
+		HasIcon:         hasIcon,
+		taskPluginParts: servedTaskPluginParts(loaded.Meta, !setting.IsTaskPluginFactoryDisabled(key)),
+	})
 }
 
 type taskPluginDryRunRequest struct {
@@ -448,7 +536,7 @@ func DeleteTaskPluginVersion(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if err = syncTaskPluginsOnceContext(c.Request.Context()); err != nil {
+	if err = SyncTaskPluginsOnceContext(c.Request.Context()); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -489,7 +577,7 @@ func ActivateTaskPlugin(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if err = syncTaskPluginsOnceContext(c.Request.Context()); err != nil {
+	if err = SyncTaskPluginsOnceContext(c.Request.Context()); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -574,7 +662,7 @@ func SetTaskPluginStatus(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if err := syncTaskPluginsOnceContext(c.Request.Context()); err != nil {
+	if err := SyncTaskPluginsOnceContext(c.Request.Context()); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -645,8 +733,14 @@ func GetTaskPluginOptions(c *gin.Context) {
 			if layer == 1 && setting.IsTaskPluginFactoryDisabled(meta.Key) {
 				continue
 			}
-			if _, ok := jsplugin.DefaultRegistry.Get(meta.Key); !ok {
-				continue
+			loaded, ok := jsplugin.DefaultRegistry.Get(meta.Key)
+			switchedOff := !ok
+			if switchedOff {
+				// With the task plugin master switch off, request processing
+				// plugins still run while task plugin channels do not.
+				if loaded, ok = jsplugin.DefaultRegistry.GetIgnoringMasterSwitch(meta.Key); !ok || !loaded.Meta.HasTransformPart() {
+					continue
+				}
 			}
 			seen[meta.Key] = true
 			hasIcon := false
@@ -657,21 +751,40 @@ func GetTaskPluginOptions(c *gin.Context) {
 			} else {
 				_, _, hasIcon = plugins.Icon(meta.Key)
 			}
-			options = append(options, gin.H{
-				"key":           meta.Key,
-				"name":          meta.Name,
-				"description":   meta.Description,
-				"icon":          meta.Icon,
-				"hasIcon":       hasIcon,
-				"baseUrl":       meta.BaseURL,
-				"sortPriority":  meta.SortPriority,
-				"website":       meta.Website,
-				"models":        meta.Models,
-				"channelTypes":  meta.ChannelTypes,
-				"upstreams":     meta.Upstreams,
-				"usageSchema":   meta.UsageSchema,
-				"usageProfiles": meta.UsageProfiles,
-			})
+			hooks := loaded.TransformHooks()
+			if hooks == nil {
+				hooks = []string{}
+			}
+			option := gin.H{
+				"key":             meta.Key,
+				"name":            meta.Name,
+				"version":         meta.Version,
+				"description":     meta.Description,
+				"icon":            meta.Icon,
+				"hasIcon":         hasIcon,
+				"has_icon":        hasIcon,
+				"baseUrl":         meta.BaseURL,
+				"sortPriority":    meta.SortPriority,
+				"website":         meta.Website,
+				"models":          meta.Models,
+				"channelTypes":    meta.ChannelTypes,
+				"upstreams":       meta.Upstreams,
+				"usageSchema":     meta.UsageSchema,
+				"usageProfiles":   meta.UsageProfiles,
+				"task":            loaded.Meta.HasTaskPart() && !switchedOff,
+				"transform":       loaded.Meta.HasTransformPart(),
+				"transform_hooks": hooks,
+				"optional":        meta.Optional,
+				"scope":           meta.Scope,
+				"samples":         append([]jsplugin.Sample{}, meta.Samples...),
+			}
+			if schema := meta.ConfigSchemaJSON(); schema != nil {
+				option["config_schema"] = schema
+			}
+			if meta.NameI18n != nil {
+				option["name_i18n"] = meta.NameI18n
+			}
+			options = append(options, option)
 		}
 	}
 	sort.Slice(options, func(i, j int) bool {
@@ -692,10 +805,12 @@ var taskPluginSyncState = struct {
 }{hashes: map[string]string{}, errors: map[string]string{}}
 
 func syncTaskPluginsOnce() error {
-	return syncTaskPluginsOnceContext(context.Background())
+	return SyncTaskPluginsOnceContext(context.Background())
 }
 
-func syncTaskPluginsOnceContext(ctx context.Context) error {
+// SyncTaskPluginsOnceContext loads enabled active plugin rows into the registry
+// and publishes any unloaded enabled plugins so request processing fails closed.
+func SyncTaskPluginsOnceContext(ctx context.Context) error {
 	started := time.Now()
 	taskPluginSyncState.Lock()
 	defer taskPluginSyncState.Unlock()
@@ -814,6 +929,15 @@ func syncTaskPluginsOnceContext(ctx context.Context) error {
 	}
 	pluginErrors := jsplugin.DefaultRegistry.RoutingErrors()
 	maps.Copy(pluginErrors, taskPluginSyncState.errors)
+	// Request plugins fail closed on an enabled active plugin that could not load.
+	unloaded := map[string]string{}
+	for _, plugin := range databasePlugins {
+		loaded, _ := jsplugin.DefaultRegistry.GetIgnoringMasterSwitch(plugin.Key)
+		if loaded == nil {
+			unloaded[plugin.Key] = pluginErrors[plugin.Key]
+		}
+	}
+	requestplugin.SetUnloadedPlugins(unloaded)
 	pluginErrorCount := len(pluginErrors)
 	status := "success"
 	if pluginErrorCount > 0 {

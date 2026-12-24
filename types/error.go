@@ -41,6 +41,9 @@ const (
 	ErrorCodeInvalidRequest         ErrorCode = "invalid_request"
 	ErrorCodeSensitiveWordsDetected ErrorCode = "sensitive_words_detected"
 	ErrorCodeViolationFeeGrokCSAM   ErrorCode = "violation_fee.grok.csam"
+	ErrorCodeRequestRejected        ErrorCode = "request_rejected"
+	ErrorCodeResponseRejected       ErrorCode = "response_rejected"
+	ErrorCodeRequestPluginFailed    ErrorCode = "request_plugin_failed"
 
 	// new api error
 	ErrorCodeCountTokenFailed       ErrorCode = "count_token_failed"
@@ -147,6 +150,12 @@ func (e *NewAPIError) ErrorWithStatusCode() string {
 	return fmt.Sprintf("status_code=%d, %s", e.StatusCode, msg)
 }
 
+func (e *NewAPIError) skipSensitiveMasking() bool {
+	return e.errorCode == ErrorCodeCountTokenFailed ||
+		e.errorCode == ErrorCodeRequestRejected ||
+		e.errorCode == ErrorCodeResponseRejected
+}
+
 func (e *NewAPIError) MaskSensitiveError() string {
 	if e == nil {
 		return ""
@@ -155,7 +164,7 @@ func (e *NewAPIError) MaskSensitiveError() string {
 		return string(e.errorCode)
 	}
 	errStr := e.Err.Error()
-	if e.errorCode == ErrorCodeCountTokenFailed {
+	if e.skipSensitiveMasking() {
 		return errStr
 	}
 	return common.MaskSensitiveInfo(errStr)
@@ -214,7 +223,7 @@ func (e *NewAPIError) ToOpenAIError() OpenAIError {
 			Code:    e.errorCode,
 		}
 	}
-	if e.errorCode != ErrorCodeCountTokenFailed {
+	if !e.skipSensitiveMasking() {
 		result.Message = common.MaskSensitiveInfo(result.Message)
 	}
 	if result.Message == "" {
@@ -243,7 +252,7 @@ func (e *NewAPIError) ToClaudeError() ClaudeError {
 			Type:    string(e.errorType),
 		}
 	}
-	if e.errorCode != ErrorCodeCountTokenFailed {
+	if !e.skipSensitiveMasking() {
 		result.Message = common.MaskSensitiveInfo(result.Message)
 	}
 	if result.Message == "" {

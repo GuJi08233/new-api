@@ -12,6 +12,7 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/types"
@@ -52,6 +53,7 @@ func RelayResponsesInputTokens(c *gin.Context) {
 	}
 	info.RelayMode = relayconstant.RelayModeResponsesInputTokens
 	info.IsStream = false
+	requestplugin.Prepare(c)
 
 	if endpointErr := checkModelEndpointProtection(c, info.OriginModelName, c.Request.URL.Path); endpointErr != nil {
 		newAPIError = endpointErr
@@ -83,6 +85,10 @@ func RelayResponsesInputTokens(c *gin.Context) {
 			newAPIError = types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
 			return
 		}
+		if apiErr := requestplugin.PassThrough(c, info, nil); apiErr != nil {
+			newAPIError = apiErr
+			return
+		}
 		requestBody = passBody
 	} else {
 		convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *copied)
@@ -90,6 +96,7 @@ func RelayResponsesInputTokens(c *gin.Context) {
 			newAPIError = types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 			return
 		}
+		relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
 		jsonData, err := common.Marshal(convertedRequest)
 		if err != nil {
 			newAPIError = types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
@@ -98,6 +105,10 @@ func RelayResponsesInputTokens(c *gin.Context) {
 		jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
 		if err != nil {
 			newAPIError = types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+			return
+		}
+		jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData)
+		if newAPIError != nil {
 			return
 		}
 		if len(info.ParamOverride) > 0 {
@@ -110,6 +121,9 @@ func RelayResponsesInputTokens(c *gin.Context) {
 				newAPIError = types.NewErrorWithStatusCode(err, types.ErrorCodeChannelParamOverrideInvalid, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 				return
 			}
+		}
+		if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+			return
 		}
 		body, size, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
 		if err != nil {

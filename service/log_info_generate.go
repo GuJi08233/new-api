@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -123,7 +124,30 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	appendBillingInfo(relayInfo, other)
 	appendParamOverrideInfo(relayInfo, other)
 	appendStreamStatus(relayInfo, other)
+	AppendRequestPluginLogInfo(relayInfo, other)
 	return other
+}
+
+// AppendRequestPluginLogInfo attaches public request plugin records under
+// other["request_plugins"] (capped at 32 entries / 8 KiB) and admin-only step
+// traces under other["admin_info"]["request_plugins"].
+func AppendRequestPluginLogInfo(relayInfo *relaycommon.RelayInfo, other map[string]interface{}) {
+	if relayInfo == nil || other == nil {
+		return
+	}
+	if len(relayInfo.RequestPluginRecord) > 0 {
+		if capped := relaycommon.CapRequestPluginRecord(slices.Clone(relayInfo.RequestPluginRecord)); len(capped) > 0 {
+			other["request_plugins"] = capped
+		}
+	}
+	if len(relayInfo.RequestPluginSteps) > 0 {
+		adminInfo, ok := other["admin_info"].(map[string]interface{})
+		if !ok || adminInfo == nil {
+			adminInfo = map[string]interface{}{}
+			other["admin_info"] = adminInfo
+		}
+		adminInfo["request_plugins"] = slices.Clone(relayInfo.RequestPluginSteps)
+	}
 }
 
 func appendParamOverrideInfo(relayInfo *relaycommon.RelayInfo, other map[string]interface{}) {
@@ -306,6 +330,7 @@ func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData types.Price
 		other["user_group_ratio"] = priceData.GroupRatioInfo.GroupSpecialRatio
 	}
 	appendRequestPath(nil, relayInfo, other)
+	AppendRequestPluginLogInfo(relayInfo, other)
 	return other
 }
 

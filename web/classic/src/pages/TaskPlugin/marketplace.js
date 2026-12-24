@@ -22,6 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 export const SUPPORTED_INDEX_VERSION = 1;
 export const SUPPORTED_PLUGIN_KIND = 'task';
+export const SUPPORTED_PLUGIN_KINDS = ['task', 'request', 'transform'];
 // 与后端 maxTaskPluginSourceBytes / 图标上限保持一致
 export const MAX_PLUGIN_SOURCE_BYTES = 8 * 1024 * 1024;
 export const MAX_PLUGIN_ICON_BYTES = 512 * 1024;
@@ -54,6 +55,98 @@ const stringArray = (value) =>
 const trimmedString = (value) =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
+const parseHttpUrl = (value) => {
+  const raw = trimmedString(value);
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+};
+
+const parseLocalizedField = (value) => {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const mapped = {};
+  for (const [locale, text] of Object.entries(value)) {
+    if (typeof text === 'string') mapped[locale] = text;
+  }
+  return Object.keys(mapped).length > 0 ? mapped : undefined;
+};
+
+const parseDocumentFile = (value) => {
+  if (typeof value === 'string') {
+    const raw = trimmedString(value);
+    if (!raw) return undefined;
+    const httpUrl = parseHttpUrl(raw);
+    return httpUrl ? { path: raw, sourceUrl: httpUrl } : { path: raw };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const path = trimmedString(value.path);
+  if (!path) return undefined;
+  let sha256;
+  if (value.sha256 != null) {
+    const rawSha = trimmedString(value.sha256);
+    if (!rawSha || !/^[0-9a-f]{64}$/i.test(rawSha)) return undefined;
+    sha256 = rawSha.toLowerCase();
+  }
+  return {
+    path,
+    sha256,
+    sourceUrl: parseHttpUrl(value.sourceUrl),
+  };
+};
+
+const parseMarketplaceDocument = (value) => {
+  const file = parseDocumentFile(value);
+  if (!file) return undefined;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !value.translations ||
+    typeof value.translations !== 'object' ||
+    Array.isArray(value.translations)
+  ) {
+    return file;
+  }
+  const translations = {};
+  let count = 0;
+  for (const [tag, entry] of Object.entries(value.translations)) {
+    if (count >= 10) break;
+    const translation = parseDocumentFile(entry);
+    if (!tag || !translation) continue;
+    translations[tag] = translation;
+    count += 1;
+  }
+  return count > 0 ? { ...file, translations } : file;
+};
+
+const parseRevokedEntries = (value) => {
+  if (!Array.isArray(value)) return [];
+  const entries = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const sha256 =
+      typeof entry.sha256 === 'string' ? entry.sha256.trim().toLowerCase() : '';
+    if (!/^[0-9a-f]{64}$/.test(sha256)) continue;
+    entries.push({
+      sha256,
+      key: trimmedString(entry.key),
+      reason: parseLocalizedField(entry.reason),
+    });
+  }
+  return entries;
+};
+
 function parseMarketplacePlugin(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const key = trimmedString(entry.key);
@@ -66,16 +159,19 @@ function parseMarketplacePlugin(entry) {
     const path = trimmedString(candidate.path);
     if (!version || !path) continue;
     const kind = trimmedString(candidate.kind);
-    if (kind && kind !== SUPPORTED_PLUGIN_KIND) continue;
+    if (kind && !SUPPORTED_PLUGIN_KINDS.includes(kind)) continue;
     versions.push({
       version,
       path,
+      kind,
       sha256: trimmedString(candidate.sha256),
       minApiVersion: Number.isFinite(Number(candidate.minApiVersion))
         ? Number(candidate.minApiVersion)
         : undefined,
       allowedHosts: stringArray(candidate.allowedHosts),
       baseUrl: trimmedString(candidate.baseUrl),
+      readme: parseMarketplaceDocument(candidate.readme),
+      changelog: parseMarketplaceDocument(candidate.changelog),
     });
   }
   if (versions.length === 0) return null;
@@ -101,38 +197,14 @@ function parseMarketplacePlugin(entry) {
   let iconFile;
   if (entry.iconFile && typeof entry.iconFile === 'object') {
     const iconPath = trimmedString(entry.iconFile.path);
-    if (iconPath && pluginIconMediaType(iconPath)) {
+    if (
+      iconPath &&
+      (pluginIconMediaType(iconPath) || /\/[^./]+$/.test(iconPath))
+    ) {
       iconFile = {
         path: iconPath,
         sha256: trimmedString(entry.iconFile.sha256),
       };
-    }
-  }
-
-  let description;
-  if (typeof entry.description === 'string') {
-    description = entry.description;
-  } else if (
-    entry.description &&
-    typeof entry.description === 'object' &&
-    !Array.isArray(entry.description)
-  ) {
-    description = {};
-    for (const [locale, text] of Object.entries(entry.description)) {
-      if (typeof text === 'string') description[locale] = text;
-    }
-  }
-
-  let website;
-  const rawWebsite = trimmedString(entry.website);
-  if (rawWebsite) {
-    try {
-      const parsed = new URL(rawWebsite);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        website = parsed.toString();
-      }
-    } catch {
-      website = undefined;
     }
   }
 
@@ -141,16 +213,67 @@ function parseMarketplacePlugin(entry) {
     name: trimmedString(entry.name) || key,
     icon,
     iconFile,
-    description,
-    website,
+    description: parseLocalizedField(entry.description),
+    website: parseHttpUrl(entry.website),
+    readme: parseMarketplaceDocument(entry.readme),
+    changelog: parseMarketplaceDocument(entry.changelog),
     sortPriority: Number.isInteger(entry.sortPriority) ? entry.sortPriority : 0,
     channelTypes: Array.isArray(entry.channelTypes)
       ? entry.channelTypes.filter((item) => Number.isFinite(item))
       : [],
     models: stringArray(entry.models) || [],
+    task: typeof entry.task === 'boolean' ? entry.task : undefined,
+    provider: typeof entry.provider === 'boolean' ? entry.provider : undefined,
+    transform:
+      typeof entry.transform === 'boolean' ? entry.transform : undefined,
     latest,
     versions,
   };
+}
+
+export function isMarketplaceTransformPlugin(plugin) {
+  if (!plugin) return false;
+  if (plugin.transform !== undefined) return Boolean(plugin.transform);
+  if (plugin.task === undefined && plugin.provider === undefined) {
+    return (plugin.versions || []).some(
+      (item) => item.kind === 'request' || item.kind === 'transform',
+    );
+  }
+  return false;
+}
+
+export function isMarketplaceTaskPlugin(plugin) {
+  if (!plugin) return false;
+  if (plugin.task !== undefined) return Boolean(plugin.task);
+  return !isMarketplaceTransformPlugin(plugin) && !plugin.provider;
+}
+
+export function isMarketplaceProviderPlugin(plugin) {
+  return Boolean(plugin?.provider);
+}
+
+export function findRevokedEntry(index, sha256) {
+  const hash = typeof sha256 === 'string' ? sha256.trim().toLowerCase() : '';
+  if (!hash) return undefined;
+  return (index?.revoked || []).find((entry) => entry.sha256 === hash);
+}
+
+export function resolveMarketplaceDocUrl(indexUrl, doc, language) {
+  if (!doc) return null;
+  let chosen = doc;
+  if (doc.translations && typeof doc.translations === 'object') {
+    const lang = String(language || '').toLowerCase();
+    const primary = lang.split('-')[0];
+    const entries = Object.entries(doc.translations);
+    const match =
+      entries.find(([tag]) => tag.toLowerCase() === lang) ||
+      entries.find(([tag]) => tag.toLowerCase().split('-')[0] === primary);
+    if (match) {
+      chosen = match[1];
+    }
+  }
+  if (chosen.sourceUrl) return chosen.sourceUrl;
+  return resolvePluginSourceUrl(indexUrl, chosen.path);
 }
 
 // 索引只是展示缓存：格式不对的插件条目跳过而不让整个源失败，准入仍以服务端编译为准
@@ -177,6 +300,7 @@ export function parseMarketplaceIndex(payload) {
     indexVersion,
     name: typeof payload.name === 'string' ? payload.name : '',
     plugins,
+    revoked: parseRevokedEntries(payload.revoked),
   };
 }
 
@@ -232,8 +356,34 @@ export function pluginIconMediaType(fileName) {
   return null;
 }
 
+function detectPluginIconMediaType(fileName, bytes) {
+  const fromName = pluginIconMediaType(fileName);
+  if (fromName) return fromName;
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  const head = new TextDecoder('utf-8', { fatal: false })
+    .decode(bytes.subarray(0, Math.min(bytes.length, 256)))
+    .trimStart()
+    .toLowerCase();
+  if (head.startsWith('<svg') || head.startsWith('<?xml')) {
+    return 'image/svg+xml';
+  }
+  return null;
+}
+
 export function encodePluginIconBytes(fileName, bytes) {
-  const mediaType = pluginIconMediaType(fileName);
+  const mediaType = detectPluginIconMediaType(fileName, bytes);
   if (
     !mediaType ||
     bytes.length === 0 ||

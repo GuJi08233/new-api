@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -27,6 +27,8 @@ import {
   Empty,
   Input,
   Modal,
+  Radio,
+  RadioGroup,
   Select,
   Space,
   Spin,
@@ -47,8 +49,13 @@ import {
   fetchMarketplaceIndex,
   fetchPluginIconDataUri,
   fetchPluginSourceText,
+  findRevokedEntry,
   findRuntimeFailure,
+  isMarketplaceProviderPlugin,
+  isMarketplaceTaskPlugin,
+  isMarketplaceTransformPlugin,
   localizedText,
+  resolveMarketplaceDocUrl,
   resolvePluginSourceUrl,
   sha256Hex,
 } from './marketplace';
@@ -69,9 +76,11 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
   const { t, i18n } = useTranslation();
   const [sources, setSources] = useState([]);
   const [sourceUrl, setSourceUrl] = useState('');
+  const [category, setCategory] = useState('all');
   const [index, setIndex] = useState(null);
   const [indexError, setIndexError] = useState('');
   const [indexLoading, setIndexLoading] = useState(false);
+  const [cardIcons, setCardIcons] = useState({});
   const [installed, setInstalled] = useState([]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [editingSources, setEditingSources] = useState([]);
@@ -137,12 +146,46 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
     loadIndex(sourceUrl);
   }, [sourceUrl]);
 
+  // 为声明了 iconFile 的市场插件并行拉取并校验同源图标（失败不阻断展示）
+  useEffect(() => {
+    setCardIcons({});
+    if (!index?.plugins?.length || !sourceUrl) return undefined;
+    let cancelled = false;
+    const withIconFile = index.plugins.filter((plugin) => plugin.iconFile);
+    if (withIconFile.length === 0) return undefined;
+    Promise.all(
+      withIconFile.map(async (plugin) => {
+        const iconUrl = resolvePluginSourceUrl(
+          sourceUrl,
+          plugin.iconFile.path,
+        );
+        if (!iconUrl) return [plugin.key, null];
+        const dataUri = await fetchPluginIconDataUri(
+          iconUrl,
+          plugin.iconFile.sha256,
+        );
+        return [plugin.key, dataUri];
+      }),
+    ).then((pairs) => {
+      if (cancelled) return;
+      const next = {};
+      for (const [key, uri] of pairs) {
+        if (uri) next[key] = uri;
+      }
+      setCardIcons(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [index, sourceUrl]);
+
   // 版本切换时重新拉取源码并在浏览器端先比对一次 sha256
   useEffect(() => {
     if (!target || !targetVersion) return undefined;
     const entry = target.plugin.versions.find(
       (item) => item.version === targetVersion,
     );
+    if (!entry) return undefined;
     let cancelled = false;
     setFetched(null);
     setFetchError('');
@@ -182,7 +225,7 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
     return () => {
       cancelled = true;
     };
-  }, [target, targetVersion]);
+  }, [target, targetVersion, t]);
 
   const openInstall = (plugin) => {
     setTarget({
@@ -193,14 +236,22 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
     setTargetVersion(plugin.latest);
   };
 
+  const targetEntry = target?.plugin.versions.find(
+    (item) => item.version === targetVersion,
+  );
+
   const digestMismatch = Boolean(
     fetched?.entry.sha256 &&
       fetched.digest &&
       fetched.digest.toLowerCase() !== fetched.entry.sha256.toLowerCase(),
   );
 
+  const targetRevoked =
+    findRevokedEntry(index, targetEntry?.sha256) ||
+    findRevokedEntry(index, fetched?.digest);
+
   const install = async () => {
-    if (!fetched || digestMismatch) return;
+    if (!fetched || digestMismatch || targetRevoked) return;
     setInstalling(true);
     try {
       // 不传 force：路由冲突必须让管理员在已安装列表里处理，而不是静默覆盖
@@ -210,6 +261,7 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
         enabled: true,
         remark: `${target.source.name} v${fetched.entry.version}`,
         icon: fetched.icon || undefined,
+        marketplaceIndexUrl: target.source.index_url,
       });
       if (!res.data.success) {
         showError(res.data.message);
@@ -311,21 +363,101 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
     }
   };
 
+  const renderCapabilityTags = (plugin) => (
+    <>
+      {isMarketplaceTaskPlugin(plugin) && (
+        <Tag size='small' color='blue'>
+          {t('任务插件')}
+        </Tag>
+      )}
+      {isMarketplaceTransformPlugin(plugin) && (
+        <Tag size='small' color='violet'>
+          {t('请求处理插件')}
+        </Tag>
+      )}
+      {isMarketplaceProviderPlugin(plugin) && (
+        <Tag size='small' color='cyan'>
+          {t('模型提供商')}
+        </Tag>
+      )}
+    </>
+  );
+
   const installButtonText = (state) => {
     if (state.status === 'not_installed') return t('安装');
-    if (state.status === 'upgradable') return t('升级');
+    if (state.status === 'upgradable') return t('更新到最新版本');
     return t('查看');
   };
 
+  const allPlugins = useMemo(() => index?.plugins || [], [index]);
+  const taskCount = useMemo(
+    () => allPlugins.filter(isMarketplaceTaskPlugin).length,
+    [allPlugins],
+  );
+  const transformCount = useMemo(
+    () => allPlugins.filter(isMarketplaceTransformPlugin).length,
+    [allPlugins],
+  );
+  const filteredPlugins = useMemo(() => {
+    if (category === 'task') {
+      return allPlugins.filter(isMarketplaceTaskPlugin);
+    }
+    if (category === 'transform') {
+      return allPlugins.filter(isMarketplaceTransformPlugin);
+    }
+    return allPlugins;
+  }, [allPlugins, category]);
+
   const isOfficial = OFFICIAL_INDEX_URLS.includes(sourceUrl);
   const missingHashes =
-    index?.plugins.length > 0 &&
-    index.plugins.some((plugin) =>
+    allPlugins.length > 0 &&
+    allPlugins.some((plugin) =>
       plugin.versions.some((version) => !version.sha256),
     );
-  const targetEntry = target?.plugin.versions.find(
-    (item) => item.version === targetVersion,
-  );
+
+  const targetReadmeUrl = target
+    ? resolveMarketplaceDocUrl(
+        target.source.index_url,
+        targetEntry?.readme || target.plugin.readme,
+        i18n.language,
+      )
+    : null;
+  const targetChangelogUrl = target
+    ? resolveMarketplaceDocUrl(
+        target.source.index_url,
+        targetEntry?.changelog || target.plugin.changelog,
+        i18n.language,
+      )
+    : null;
+
+  const formatAllowedHostsValue = () => {
+    const hosts = targetEntry?.allowedHosts || [];
+    if (hosts.length > 0) {
+      return (
+        <Space wrap spacing={4}>
+          {hosts.map((host) => (
+            <Tag key={host} size='small' color='blue'>
+              {host}
+            </Tag>
+          ))}
+        </Space>
+      );
+    }
+    if (target && isMarketplaceTransformPlugin(target.plugin)) {
+      return (
+        <Text type='tertiary' size='small'>
+          {t(
+            '无固定声明（若插件调用外部服务，目标主机由实例配置中的 URL 字段决定）',
+          )}
+        </Text>
+      );
+    }
+    return (
+      <Text type='tertiary' size='small'>
+        {t('无额外允许主机')}
+      </Text>
+    );
+  };
 
   return (
     <div className='space-y-4'>
@@ -353,15 +485,32 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
               {t('刷新')}
             </Button>
           </Space>
-          <Button
-            icon={<IconSetting />}
-            onClick={() => {
-              setEditingSources(sources.map((item) => ({ ...item })));
-              setSourcesOpen(true);
-            }}
-          >
-            {t('管理插件源')}
-          </Button>
+          <Space wrap>
+            <RadioGroup
+              type='button'
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <Radio value='all'>
+                {t('全部')} ({allPlugins.length})
+              </Radio>
+              <Radio value='task'>
+                {t('任务插件')} ({taskCount})
+              </Radio>
+              <Radio value='transform'>
+                {t('请求处理插件')} ({transformCount})
+              </Radio>
+            </RadioGroup>
+            <Button
+              icon={<IconSetting />}
+              onClick={() => {
+                setEditingSources(sources.map((item) => ({ ...item })));
+                setSourcesOpen(true);
+              }}
+            >
+              {t('管理插件源')}
+            </Button>
+          </Space>
         </div>
         {sourceUrl && (
           <Text type='tertiary' size='small' className='block mt-2 break-all'>
@@ -397,12 +546,29 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
       )}
 
       <Spin spinning={indexLoading}>
-        {index && index.plugins.length === 0 && (
-          <Empty description={t('该源没有可用的插件')} />
+        {index && filteredPlugins.length === 0 && (
+          <Empty
+            description={
+              allPlugins.length === 0
+                ? t('该源没有可用的插件')
+                : t('当前分类下没有匹配的插件')
+            }
+          />
         )}
         <div className='grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'>
-          {(index?.plugins || []).map((plugin) => {
+          {filteredPlugins.map((plugin) => {
             const state = deriveInstallState(plugin, installed);
+            const latestEntry = plugin.versions.find(
+              (item) => item.version === plugin.latest,
+            );
+            const isLatestRevoked = Boolean(
+              findRevokedEntry(index, latestEntry?.sha256),
+            );
+            const cardReadmeUrl = resolveMarketplaceDocUrl(
+              sourceUrl,
+              latestEntry?.readme || plugin.readme,
+              i18n.language,
+            );
             return (
               <Card
                 key={plugin.key}
@@ -419,14 +585,21 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                     pluginKey={plugin.key}
                     name={plugin.name}
                     icon={plugin.icon}
+                    iconSrc={cardIcons[plugin.key]}
                     size={40}
                   />
                   <div className='min-w-0 flex-1'>
-                    <div className='flex items-center gap-2 flex-wrap'>
+                    <div className='flex items-center gap-1.5 flex-wrap'>
                       <Title heading={6} className='!mb-0'>
                         {plugin.name}
                       </Title>
                       <Tag size='small'>v{plugin.latest}</Tag>
+                      {renderCapabilityTags(plugin)}
+                      {isLatestRevoked && (
+                        <Tag size='small' color='red'>
+                          {t('已撤销')}
+                        </Tag>
+                      )}
                     </div>
                     <Text type='tertiary' size='small'>
                       {plugin.key}
@@ -453,6 +626,21 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                 <div className='flex items-center justify-between gap-2 mt-auto pt-3'>
                   <div>{renderInstallState(state)}</div>
                   <Space>
+                    {cardReadmeUrl && (
+                      <Button
+                        size='small'
+                        theme='borderless'
+                        onClick={() =>
+                          window.open(
+                            cardReadmeUrl,
+                            '_blank',
+                            'noopener,noreferrer',
+                          )
+                        }
+                      >
+                        {t('文档')}
+                      </Button>
+                    )}
                     {plugin.website && (
                       <Button
                         size='small'
@@ -497,8 +685,15 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
         visible={Boolean(target)}
         onCancel={() => setTarget(null)}
         onOk={install}
-        okText={t('安装并启用')}
-        okButtonProps={{ disabled: !fetched || fetching || digestMismatch }}
+        okText={
+          target?.installState.status === 'upgradable'
+            ? t('更新到最新版本')
+            : t('安装并启用')
+        }
+        okButtonProps={{
+          disabled:
+            !fetched || fetching || digestMismatch || Boolean(targetRevoked),
+        }}
         confirmLoading={installing}
         width={860}
       >
@@ -509,7 +704,9 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                 pluginKey={target.plugin.key}
                 name={target.plugin.name}
                 icon={target.plugin.icon}
-                iconSrc={fetched?.icon || undefined}
+                iconSrc={
+                  fetched?.icon || cardIcons[target.plugin.key] || undefined
+                }
                 size={36}
               />
               <Select
@@ -525,6 +722,9 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                 }))}
                 onChange={setTargetVersion}
               />
+              <Space wrap spacing={4}>
+                {renderCapabilityTags(target.plugin)}
+              </Space>
               {target.installState.status !== 'not_installed' && (
                 <Text type='tertiary' size='small'>
                   {t('当前 v{{from}} → 安装 v{{to}}', {
@@ -533,27 +733,105 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                   })}
                 </Text>
               )}
+              {(targetReadmeUrl || targetChangelogUrl) && (
+                <Space spacing={4} className='ml-auto'>
+                  {targetReadmeUrl && (
+                    <Button
+                      size='small'
+                      theme='borderless'
+                      onClick={() =>
+                        window.open(
+                          targetReadmeUrl,
+                          '_blank',
+                          'noopener,noreferrer',
+                        )
+                      }
+                    >
+                      {t('使用说明')}
+                    </Button>
+                  )}
+                  {targetChangelogUrl && (
+                    <Button
+                      size='small'
+                      theme='borderless'
+                      onClick={() =>
+                        window.open(
+                          targetChangelogUrl,
+                          '_blank',
+                          'noopener,noreferrer',
+                        )
+                      }
+                    >
+                      {t('更新日志')}
+                    </Button>
+                  )}
+                </Space>
+              )}
             </div>
             <Descriptions
               row
               size='small'
               data={[
                 { key: t('标识'), value: target.plugin.key },
+                {
+                  key: t('插件类型'),
+                  value: (
+                    <Space wrap spacing={4}>
+                      {renderCapabilityTags(target.plugin)}
+                    </Space>
+                  ),
+                },
+                { key: t('版本'), value: `v${targetVersion}` },
                 { key: t('来源'), value: target.source.name },
                 {
-                  key: t('默认地址'),
-                  value: targetEntry?.baseUrl || '-',
-                },
-                {
                   key: t('允许访问的主机'),
-                  value: (targetEntry?.allowedHosts || []).join(', ') || '-',
+                  value: formatAllowedHostsValue(),
                 },
-                {
-                  key: t('模型'),
-                  value: target.plugin.models.join(', ') || '-',
-                },
+                ...(targetEntry?.baseUrl
+                  ? [{ key: t('默认地址'), value: targetEntry.baseUrl }]
+                  : []),
+                ...(target.plugin.models.length > 0
+                  ? [
+                      {
+                        key: t('模型'),
+                        value: target.plugin.models.join(', '),
+                      },
+                    ]
+                  : []),
+                ...(targetEntry?.sha256
+                  ? [
+                      {
+                        key: 'SHA-256',
+                        value: (
+                          <Text
+                            size='small'
+                            style={{ fontFamily: 'monospace' }}
+                            className='break-all'
+                          >
+                            {targetEntry.sha256}
+                          </Text>
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
             />
+            {targetRevoked && (
+              <Banner
+                type='danger'
+                closeIcon={null}
+                description={
+                  targetRevoked.reason
+                    ? t('该版本已被插件源撤销，禁止安装：{{reason}}', {
+                        reason: localizedText(
+                          targetRevoked.reason,
+                          i18n.language,
+                        ),
+                      })
+                    : t('该版本已被插件源撤销，禁止安装')
+                }
+              />
+            )}
             {(target.installState.status === 'modified' ||
               target.installState.modified) && (
               <Banner
@@ -583,7 +861,7 @@ const TaskPluginMarketplace = ({ refreshKey, onChanged }) => {
                 )}
               />
             )}
-            {fetched && !digestMismatch && fetched.entry.sha256 && (
+            {fetched && !digestMismatch && !targetRevoked && fetched.entry.sha256 && (
               <Banner
                 type={fetched.digest ? 'success' : 'info'}
                 closeIcon={null}

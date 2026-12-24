@@ -133,16 +133,31 @@ func ExtendWriteDeadline(c *gin.Context) {
 	now := time.Now()
 	deadline := now.Add(streamWriteTimeout)
 	var writer http.ResponseWriter = c.Writer
-	for {
+	for range 16 {
+		if writer == nil {
+			break
+		}
 		if stream, ok := writer.(*streamResponseWriter); ok {
 			deadline = stream.budget.Deadline(now, 0)
 			break
+		}
+		if inner, ok := writer.(interface{ InnerWriter() gin.ResponseWriter }); ok {
+			next := inner.InnerWriter()
+			if next == nil || http.ResponseWriter(next) == writer {
+				break
+			}
+			writer = next
+			continue
 		}
 		unwrapper, ok := writer.(interface{ Unwrap() http.ResponseWriter })
 		if !ok {
 			break
 		}
-		writer = unwrapper.Unwrap()
+		next := unwrapper.Unwrap()
+		if next == nil || next == writer {
+			break
+		}
+		writer = next
 	}
 	_ = http.NewResponseController(c.Writer).SetWriteDeadline(deadline)
 }
@@ -180,6 +195,10 @@ func (w *streamResponseWriter) WriteString(data string) (int, error) {
 }
 
 func (w *streamResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *streamResponseWriter) InnerWriter() gin.ResponseWriter {
 	return w.ResponseWriter
 }
 

@@ -50,6 +50,12 @@ import {
   localizedText,
   MAX_PLUGIN_SOURCE_BYTES,
 } from './marketplace';
+import {
+  getPluginDisplayName,
+  getPluginScope,
+  isPluginTask,
+  isPluginTransform,
+} from './requestPluginUtils';
 
 const { Text } = Typography;
 
@@ -380,12 +386,14 @@ const TaskPluginInstalled = ({ refreshKey, onChanged }) => {
         <div className='flex items-center gap-3 min-w-0'>
           <TaskPluginIcon
             pluginKey={item.meta.key}
-            name={item.meta.name}
+            name={getPluginDisplayName(item, i18n.language)}
             icon={item.meta.icon}
             hasIcon={item.has_icon}
           />
           <div className='min-w-0'>
-            <div className='font-medium truncate'>{item.meta.name}</div>
+            <div className='font-medium truncate'>
+              {getPluginDisplayName(item, i18n.language)}
+            </div>
             <Text type='tertiary' size='small'>
               {item.meta.key}
             </Text>
@@ -395,6 +403,28 @@ const TaskPluginInstalled = ({ refreshKey, onChanged }) => {
           </div>
         </div>
       ),
+    },
+    {
+      title: t('能力'),
+      key: 'capabilities',
+      render: (_, item) => {
+        const hasTask = isPluginTask(item);
+        const hasTransform = isPluginTransform(item);
+        const hooks = Array.isArray(item.transform_hooks)
+          ? item.transform_hooks
+          : [];
+        return (
+          <Space wrap spacing={4}>
+            {hasTask && <Tag color='blue'>{t('任务插件')}</Tag>}
+            {hasTransform && <Tag color='violet'>{t('请求处理插件')}</Tag>}
+            {hooks.map((hook) => (
+              <Tag key={hook} size='small' color='cyan'>
+                {hook}
+              </Tag>
+            ))}
+          </Space>
+        );
+      },
     },
     {
       title: t('版本'),
@@ -619,6 +649,32 @@ const TaskPluginInstalled = ({ refreshKey, onChanged }) => {
                       .map((protocol) => protocol.name)
                       .join(', ') || '-',
                 },
+                ...(isPluginTransform(detail)
+                  ? [
+                      {
+                        key: t('请求处理阶段'),
+                        value:
+                          (detail.transform_hooks || []).join(', ') || '-',
+                      },
+                    ]
+                  : []),
+                ...(getPluginScope(detail)
+                  ? [
+                      {
+                        key: t('推荐范围'),
+                        value: [
+                          getPluginScope(detail).models.length > 0
+                            ? `${t('模型')}: ${getPluginScope(detail).models.join(', ')}`
+                            : '',
+                          getPluginScope(detail).channel_types.length > 0
+                            ? `${t('渠道类型')}: ${getPluginScope(detail).channel_types.join(', ')}`
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' | '),
+                      },
+                    ]
+                  : []),
               ]}
             />
             <pre className='text-xs bg-[var(--semi-color-fill-0)] rounded-lg p-3 max-h-[50vh] overflow-auto whitespace-pre'>

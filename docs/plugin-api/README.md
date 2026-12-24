@@ -1,10 +1,19 @@
-# Task plugin API v1
+# Plugin API v1
 
-Task plugins are single-file synchronous ECMAScript modules. The plugin contract
-is currently unreleased; [`v1.schema.json`](./v1.schema.json) and
-[`v1.d.ts`](./v1.d.ts) are the authoritative v1 contract.
+`new-api` supports two distinct JavaScript plugin contracts that share the
+single-file synchronous ECMAScript module runtime and upload management surface
+while remaining strictly isolated in routing and execution:
 
-## Contract and lifecycle
+- **Task plugins** (type-61 Task Plugin channels & asynchronous tasks):
+  [`v1.md`](./v1.md), [`v1.d.ts`](./v1.d.ts), and
+  [`v1.schema.json`](./v1.schema.json) are the authoritative v1 contract.
+- **Request processing plugins** (`outbound` / `egress` request inspection and
+  RFC 6902 patching on synchronous relay channels):
+  [`request-v1.md`](./request-v1.md) defines the request processing contract,
+  sandbox limits, instance scopes, relay lifecycle, logging redaction rules,
+  and differences from upstream `QuantumNous/new-api v1.0.0-rc.52`.
+
+## Task plugin contract and lifecycle
 
 Every plugin exports `meta`, `buildSubmitRequest`, `parseSubmitResponse`, and
 `parseTaskResult`. A `per_task` plugin also exports `buildQueryRequest`; a

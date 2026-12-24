@@ -491,3 +491,6 @@ trade.futures_leverage_down: "逐倉倉位的槓桿只能調高，想降低風�
 trade.futures_open_orders: "該合約還有掛著的委託，請先撤單再調整槓桿"
 trade.futures_cross_margin: "全倉倉位共用帳戶資金作保證金，不能單獨追加或減少"
 trade.futures_levels_invalid: "停利、停損最多各 {{.Max}} 檔，每檔都要有數量，合計不能超過倉位數量"
+relay.request_rejected: "請求被策略拒絕"
+relay.response_rejected: "回應被策略攔截"
+relay.request_plugin_failed: "請求處理插件執行失敗"

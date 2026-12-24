@@ -491,3 +491,6 @@ trade.futures_leverage_down: "逐仓仓位的杠杆只能调高，想降低风�
 trade.futures_open_orders: "该合约还有挂着的委托，请先撤单再调整杠杆"
 trade.futures_cross_margin: "全仓仓位共用账户资金作保证金，不能单独追加或减少"
 trade.futures_levels_invalid: "止盈、止损最多各 {{.Max}} 档，每档都要有数量，合计不能超过仓位数量"
+relay.request_rejected: "请求被策略拒绝"
+relay.response_rejected: "响应被策略拦截"
+relay.request_plugin_failed: "请求处理插件执行失败"

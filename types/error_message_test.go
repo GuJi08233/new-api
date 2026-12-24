@@ -47,3 +47,36 @@ func TestSetMessageReachesUpstreamErrorPayloads(t *testing.T) {
 		assert.Equal(t, "not_found_error", apiErr.ToClaudeError().Type)
 	})
 }
+
+func TestRequestPluginRejectionCodesNotMaskedAsDomains(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		code ErrorCode
+		msg  string
+	}{
+		{
+			name: "request_rejected dotted code",
+			code: ErrorCodeRequestRejected,
+			msg:  "The request was flagged by content moderation (code: moderation.flagged)",
+		},
+		{
+			name: "response_rejected dotted code",
+			code: ErrorCodeResponseRejected,
+			msg:  "The reply was flagged by content moderation (code: moderation.flagged)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			apiErr := NewErrorWithStatusCode(
+				assert.AnError,
+				tc.code,
+				http.StatusBadRequest,
+				ErrOptionWithSkipRetry(),
+			)
+			apiErr.SetMessage(tc.msg)
+
+			assert.Equal(t, tc.msg, apiErr.ToOpenAIError().Message)
+			assert.Equal(t, tc.msg, apiErr.ToClaudeError().Message)
+			assert.Equal(t, tc.msg, apiErr.MaskSensitiveError())
+		})
+	}
+}

@@ -42,6 +42,9 @@ import {
 import { ITEMS_PER_PAGE } from '../../constants';
 import { useTableCompactMode } from '../common/useTableCompactMode';
 import ParamOverrideEntry from '../../components/table/usage-logs/components/ParamOverrideEntry';
+import RequestPluginLogSection, {
+  RequestPluginAdminTrace,
+} from '../../components/table/usage-logs/components/RequestPluginLogSection';
 import {
   formatCacheHitRate,
   formatTokenCount,
@@ -640,6 +643,29 @@ export const useLogsData = () => {
                 event.stopPropagation();
                 openParamOverrideModal(logs[i], other);
               }}
+            />
+          ),
+        });
+      }
+      if (
+        Array.isArray(other?.request_plugins) &&
+        other.request_plugins.length > 0
+      ) {
+        expandDataLocal.push({
+          key: t('请求处理插件'),
+          value: <RequestPluginLogSection records={other.request_plugins} />,
+        });
+      }
+      if (
+        isAdminUser &&
+        Array.isArray(other?.admin_info?.request_plugins) &&
+        other.admin_info.request_plugins.length > 0
+      ) {
+        expandDataLocal.push({
+          key: t('请求处理追踪'),
+          value: (
+            <RequestPluginAdminTrace
+              steps={other.admin_info.request_plugins}
             />
           ),
         });

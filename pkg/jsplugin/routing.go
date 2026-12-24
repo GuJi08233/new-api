@@ -941,6 +941,11 @@ func buildRoutingGenerationFromPlugins(effective map[string]*LoadedPlugin, numbe
 		plugin := effective[key]
 		generation.byKey[key] = plugin
 		generation.plugins = append(generation.plugins, plugin)
+		// Pure request-processing plugins do not participate in task model,
+		// channel type, native route, or protocol routing.
+		if !plugin.Meta.HasTaskPart() {
+			continue
+		}
 		for _, model := range plugin.Meta.Models {
 			generation.modelPlugins[model] = append(generation.modelPlugins[model], plugin)
 			if _, exists := generation.byModel[model]; !exists {

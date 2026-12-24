@@ -13,8 +13,10 @@ import (
 
 type ChannelSettings struct {
 	// TaskPluginKey 绑定的任务插件（仅任务插件渠道类型 61 使用）
-	TaskPluginKey          string `json:"task_plugin_key,omitempty"`
-	ForceFormat            bool   `json:"force_format,omitempty"`
+	TaskPluginKey string `json:"task_plugin_key,omitempty"`
+	// RequestPlugins 绑定的请求处理插件实例 ID 列表（按渠道执行顺序排列）
+	RequestPlugins         []string `json:"request_plugins,omitempty"`
+	ForceFormat            bool     `json:"force_format,omitempty"`
 	ThinkingToContent      bool   `json:"thinking_to_content,omitempty"`
 	Proxy                  string `json:"proxy"`
 	PassThroughBodyEnabled bool   `json:"pass_through_body_enabled,omitempty"`

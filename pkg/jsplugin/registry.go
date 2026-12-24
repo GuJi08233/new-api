@@ -29,8 +29,10 @@ import (
 const APIVersion1 = 1
 
 const (
+	MaxPluginKeyLength            = 30
 	maxLocalizedTextLocales       = 16
 	maxMetaDescriptionRunes       = 512
+	maxMetaNameRunes              = 128
 	maxUsageFieldDescriptionRunes = 256
 )
 
@@ -42,7 +44,7 @@ var localeTagPattern = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$`)
 
 // ValidPluginKey checks the canonical identifier accepted by plugin manifests.
 func ValidPluginKey(key string) bool {
-	return len(key) <= 30 && pluginKeyPattern.MatchString(key)
+	return len(key) <= MaxPluginKeyLength && pluginKeyPattern.MatchString(key)
 }
 
 // LocalizedText is locale-keyed display copy. Plugin source may use a bare
@@ -91,6 +93,7 @@ type Meta struct {
 	APIVersion           int                         `json:"apiVersion"`
 	Key                  string                      `json:"key"`
 	Name                 string                      `json:"name"`
+	NameI18n             LocalizedText               `json:"name_i18n,omitempty"` // the locales of a name given as an object; Name is its en text
 	Icon                 string                      `json:"icon,omitempty"`
 	Description          LocalizedText               `json:"description,omitempty"`
 	Version              string                      `json:"version"`
@@ -107,6 +110,34 @@ type Meta struct {
 	UsageExamples        []UsageExample              `json:"usageExamples,omitempty"`
 	UsageProfiles        []UsageProfile              `json:"usageProfiles,omitempty"`
 	Auth                 AuthMeta                    `json:"auth"`
+	// ConfigSchema is the schema of a request processing instance's config.
+	ConfigSchema *ConfigSchema `json:"configSchema,omitempty"`
+	// Optional lets a request skip an instance of the plugin that fails at a
+	// stage; without it the failure stops the request.
+	Optional bool `json:"optional,omitempty"`
+	// Scope is the range of requests the plugin is made for, which an
+	// administrator confirms once to run an instance there.
+	Scope *TransformScope `json:"scope,omitempty"`
+	// Samples are the requests the request plugin editor offers to try the
+	// plugin with.
+	Samples []Sample `json:"samples,omitempty"`
+	// noTaskPart marks a plugin that does not export buildSubmitRequest.
+	// CompilePlugin sets it; a Meta built by hand has the task part.
+	noTaskPart bool
+	// transformHooks are the request processing hooks the plugin exports, in
+	// TransformStages order, then ReplyHook and ReportHook. CompilePlugin sets them.
+	transformHooks []string
+}
+
+// HasTaskPart reports whether the plugin is a task driver: it exports
+// buildSubmitRequest.
+func (m Meta) HasTaskPart() bool {
+	return !m.noTaskPart
+}
+
+// Clone returns a deep copy of m that shares no mutable slices or maps.
+func (m Meta) Clone() Meta {
+	return cloneMeta(m)
 }
 
 // Upstream kinds a plugin driver can address. Every driver speaks to its
@@ -263,10 +294,13 @@ type Registry struct {
 	disabledFactory map[string]struct{}
 	masterEnabled   atomic.Bool
 	generation      atomic.Pointer[RoutingGeneration]
-	preparer        RoutingGenerationPreparer
-	routingErrors   map[string]string
-	lastRebuildErr  string
-	lastRebuild     RoutingRebuildOutcome
+	// switchedOff are, with the master switch off, the enabled plugins it
+	// leaves out of the published generation; nil with the switch on.
+	switchedOff    atomic.Pointer[map[string]*LoadedPlugin]
+	preparer       RoutingGenerationPreparer
+	routingErrors  map[string]string
+	lastRebuildErr string
+	lastRebuild    RoutingRebuildOutcome
 }
 
 func NewRegistry() *Registry {
@@ -327,6 +361,9 @@ func (r *Registry) register(source string, options Options, factory bool) (*Load
 	return plugin, nil
 }
 
+// taskOnlyMetaFields are the manifest fields only a task part reads.
+var taskOnlyMetaFields = []string{"routes", "protocols", "fetchMode", "submitResponseTypes", "usageSchema", "usageExamples", "usageProfiles", "auth", "channelTypes", "upstreams"}
+
 // CompilePlugin validates a plugin without publishing it. Callers that refresh
 // multiple plugins use this together with ReplaceOverrides so readers observe a
 // single generation transition.
@@ -335,31 +372,94 @@ func CompilePlugin(source string, options Options) (*LoadedPlugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	value, err := engine.Export(context.Background(), "meta")
+	value, members, err := engine.exportWithMemberJSON(context.Background(), "meta", "configSchema", "samples")
 	if err != nil {
 		return nil, err
 	}
+	configSchema, samples := members[0], members[1]
 	meta, err := decodeMeta(value)
 	if err != nil {
 		return nil, err
+	}
+	for _, stage := range append(slices.Clone(TransformStages), ReplyHook, ReportHook) {
+		if !engine.HasExport(stage) {
+			continue
+		}
+		callable, callableErr := engine.HasCallablePath(context.Background(), stage)
+		if callableErr != nil {
+			return nil, callableErr
+		}
+		if !callable {
+			return nil, fmt.Errorf("plugin %s export %q is not a function", meta.Key, stage)
+		}
+		meta.transformHooks = append(meta.transformHooks, stage)
+	}
+	if configSchema != nil {
+		if !meta.HasTransformPart() {
+			return nil, fmt.Errorf("plugin %s meta configSchema belongs to the request processing part; export ingress, request, outbound, egress, reply or report, or remove it", meta.Key)
+		}
+		if meta.ConfigSchema, err = decodeConfigSchema(configSchema); err != nil {
+			return nil, err
+		}
+	}
+	if samples != nil {
+		if !meta.HasTransformPart() {
+			return nil, fmt.Errorf("plugin %s meta samples belongs to the request processing part; export ingress, request, outbound, egress, reply or report, or remove it", meta.Key)
+		}
+		if meta.Samples, err = decodeSamples(samples); err != nil {
+			return nil, err
+		}
+	}
+	metaObject, _ := value.(map[string]any)
+	for _, field := range []string{"optional", "scope"} {
+		if _, present := metaObject[field]; present && !meta.HasTransformPart() {
+			return nil, fmt.Errorf("plugin %s meta %s belongs to the request processing part; export ingress, request, outbound, egress, reply or report, or remove it", meta.Key, field)
+		}
+	}
+	if engine.HasExport("validateConfig") {
+		if !meta.HasTransformPart() {
+			return nil, fmt.Errorf("plugin %s export validateConfig belongs to the request processing part; export ingress, request, outbound, egress, reply or report, or remove it", meta.Key)
+		}
+		callable, callableErr := engine.HasCallablePath(context.Background(), "validateConfig")
+		if callableErr != nil {
+			return nil, callableErr
+		}
+		if !callable {
+			return nil, fmt.Errorf("plugin %s export %q is not a function", meta.Key, "validateConfig")
+		}
+	}
+	if !engine.HasExport("buildSubmitRequest") {
+		if !meta.HasTransformPart() {
+			return nil, fmt.Errorf("plugin %s has no task part (export buildSubmitRequest) or request processing part (export ingress, request, outbound, egress, reply or report)", meta.Key)
+		}
+		for _, field := range taskOnlyMetaFields {
+			if _, present := metaObject[field]; present {
+				return nil, fmt.Errorf("plugin %s meta %s belongs to the task part; export buildSubmitRequest or remove it", meta.Key, field)
+			}
+		}
+		meta.noTaskPart = true
+		meta.SubmitResponseTypes = nil
 	}
 	if err = normalizeV1Meta(&meta); err != nil {
 		return nil, err
 	}
 	engine.key = meta.Key
 	engine.version = meta.Version
-	requiredHooks := []string{"buildSubmitRequest", "parseSubmitResponse", "parseTaskResult"}
-	if slices.Contains(meta.SubmitResponseTypes, "sse") {
-		if UsesSubmitEventDelta(meta, engine) {
-			requiredHooks = append(requiredHooks, "parseSubmitEventDelta")
-		} else {
-			requiredHooks = append(requiredHooks, "parseSubmitEvent")
+	var requiredHooks []string
+	if meta.HasTaskPart() {
+		requiredHooks = []string{"buildSubmitRequest", "parseSubmitResponse", "parseTaskResult"}
+		if slices.Contains(meta.SubmitResponseTypes, "sse") {
+			if UsesSubmitEventDelta(meta, engine) {
+				requiredHooks = append(requiredHooks, "parseSubmitEventDelta")
+			} else {
+				requiredHooks = append(requiredHooks, "parseSubmitEvent")
+			}
 		}
-	}
-	if meta.FetchMode == "batch" {
-		requiredHooks = append(requiredHooks, "buildBatchQueryRequest", "parseBatchResult")
-	} else {
-		requiredHooks = append(requiredHooks, "buildQueryRequest")
+		if meta.FetchMode == "batch" {
+			requiredHooks = append(requiredHooks, "buildBatchQueryRequest", "parseBatchResult")
+		} else {
+			requiredHooks = append(requiredHooks, "buildQueryRequest")
+		}
 	}
 	for _, hook := range requiredHooks {
 		has, hasErr := engine.HasCallablePath(context.Background(), hook)
@@ -529,6 +629,22 @@ func CompilePlugin(source string, options Options) (*LoadedPlugin, error) {
 
 func (r *Registry) Get(platform string) (*LoadedPlugin, bool) {
 	return r.Generation().Get(platform)
+}
+
+// GetIgnoringMasterSwitch returns the plugin of key as Get does, and with
+// the master switch off, the enabled plugin the switch leaves out. Request
+// processing looks plugins up with it: the master switch covers task plugin
+// channels only, while a plugin switched off on its own stays off.
+func (r *Registry) GetIgnoringMasterSwitch(key string) (*LoadedPlugin, bool) {
+	if plugin, ok := r.Get(key); ok {
+		return plugin, true
+	}
+	switchedOff := r.switchedOff.Load()
+	if switchedOff == nil {
+		return nil, false
+	}
+	plugin, ok := (*switchedOff)[key]
+	return plugin, ok
 }
 
 func (r *Registry) GetByChannelType(channelType int) (*LoadedPlugin, bool) {
@@ -767,6 +883,13 @@ func (r *Registry) publishGeneration(
 	}
 	r.routingErrors = routingErrors
 	r.activeOverride = activeOverride
+	// Every caller updated the layers before publishing.
+	var switchedOff *map[string]*LoadedPlugin
+	if !r.masterEnabled.Load() {
+		plugins := effectivePlugins(filterDisabledFactory(r.factory, r.disabledFactory), r.override)
+		switchedOff = &plugins
+	}
+	r.switchedOff.Store(switchedOff)
 	r.lastRebuildErr = ""
 	status := "success"
 	if len(routingErrors) > 0 {
@@ -892,6 +1015,21 @@ func cloneMeta(meta Meta) Meta {
 	}
 	if meta.Description != nil {
 		meta.Description = maps.Clone(meta.Description)
+	}
+	if meta.NameI18n != nil {
+		meta.NameI18n = maps.Clone(meta.NameI18n)
+	}
+	if meta.Scope != nil {
+		meta.Scope = &TransformScope{
+			Models:       slices.Clone(meta.Scope.Models),
+			ChannelTypes: slices.Clone(meta.Scope.ChannelTypes),
+		}
+	}
+	meta.transformHooks = slices.Clone(meta.transformHooks)
+	meta.Samples = slices.Clone(meta.Samples)
+	for index := range meta.Samples {
+		meta.Samples[index].Name = maps.Clone(meta.Samples[index].Name)
+		meta.Samples[index].Body = slices.Clone(meta.Samples[index].Body)
 	}
 	meta.UsageSchema = CloneUsageSchema(meta.UsageSchema)
 	meta.UsageExamples = CloneUsageExamples(meta.UsageExamples)
@@ -1022,7 +1160,7 @@ func decodeMeta(value any) (Meta, error) {
 	}
 	for field := range object {
 		switch field {
-		case "requiredCapabilities", "submitResponseTypes", "sortPriority", "website", "apiVersion", "key", "name", "icon", "description", "version", "author", "baseUrl", "channelTypes", "channelType", "compatibleChannelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "routes", "protocols", "usageSchema", "usageExamples", "usageProfiles", "auth", "endpoints", "submitPaths", "actions":
+		case "requiredCapabilities", "submitResponseTypes", "sortPriority", "website", "apiVersion", "key", "name", "icon", "description", "version", "author", "baseUrl", "channelTypes", "channelType", "compatibleChannelTypes", "models", "fetchMode", "allowedHosts", "upstreams", "routes", "protocols", "usageSchema", "usageExamples", "usageProfiles", "auth", "endpoints", "submitPaths", "actions", "configSchema", "optional", "scope", "samples":
 		default:
 			return Meta{}, &UnknownMetaFieldError{Field: field}
 		}
@@ -1036,7 +1174,12 @@ func decodeMeta(value any) (Meta, error) {
 	if meta.Key, err = stringMetaField(object, "key"); err != nil {
 		return Meta{}, err
 	}
-	if meta.Name, err = stringMetaField(object, "name"); err != nil {
+	if _, localized := object["name"].(map[string]any); localized {
+		if meta.NameI18n, err = localizedTextMetaField(object, "name", maxMetaNameRunes); err != nil {
+			return Meta{}, err
+		}
+		meta.Name = meta.NameI18n["en"]
+	} else if meta.Name, err = stringMetaField(object, "name"); err != nil {
 		return Meta{}, err
 	}
 	if meta.Icon, err = stringMetaField(object, "icon"); err != nil {
@@ -1156,6 +1299,16 @@ func decodeMeta(value any) (Meta, error) {
 			return Meta{}, fmt.Errorf("plugin meta %s is no longer supported; declare routes instead", removedField)
 		}
 	}
+	if rawOptional, exists := object["optional"]; exists {
+		if meta.Optional, ok = rawOptional.(bool); !ok {
+			return Meta{}, fmt.Errorf("plugin meta optional must be a boolean")
+		}
+	}
+	if rawScope, exists := object["scope"]; exists {
+		if meta.Scope, err = decodeTransformScope(rawScope); err != nil {
+			return Meta{}, err
+		}
+	}
 	switch auth := object["auth"].(type) {
 	case nil:
 	case string:
@@ -1269,6 +1422,11 @@ func normalizeV1Meta(meta *Meta) error {
 			}
 		}
 	}
+	if meta.NameI18n != nil {
+		if err := validateLocalizedText(meta.NameI18n, "name", maxMetaNameRunes); err != nil {
+			return err
+		}
+	}
 	if err := validateLocalizedText(meta.Description, "description", maxMetaDescriptionRunes); err != nil {
 		return err
 	}
@@ -1300,11 +1458,13 @@ func normalizeV1Meta(meta *Meta) error {
 	if !pluginVersionPattern.MatchString(meta.Version) {
 		return fmt.Errorf("plugin meta version must be semver")
 	}
-	if meta.FetchMode != "per_task" && meta.FetchMode != "batch" {
-		return fmt.Errorf("plugin meta fetchMode must be per_task or batch")
-	}
-	if len(meta.Models) == 0 {
-		return fmt.Errorf("plugin meta models must contain at least one model")
+	if meta.HasTaskPart() {
+		if meta.FetchMode != "per_task" && meta.FetchMode != "batch" {
+			return fmt.Errorf("plugin meta fetchMode must be per_task or batch")
+		}
+		if len(meta.Models) == 0 {
+			return fmt.Errorf("plugin meta models must contain at least one model")
+		}
 	}
 	seenChannelTypes := make(map[int]struct{}, len(meta.ChannelTypes))
 	for _, channelType := range meta.ChannelTypes {
@@ -2037,6 +2197,12 @@ func localizedTextMetaField(object map[string]any, name string, maxRunes int) (L
 	if !exists {
 		return nil, nil
 	}
+	return decodeLocalizedText(value, "plugin meta "+name, maxRunes)
+}
+
+// decodeLocalizedText reads a string or locale object as LocalizedText;
+// subject names it in errors.
+func decodeLocalizedText(value any, subject string, maxRunes int) (LocalizedText, error) {
 	var text LocalizedText
 	switch typed := value.(type) {
 	case string:
@@ -2046,51 +2212,55 @@ func localizedTextMetaField(object map[string]any, name string, maxRunes int) (L
 		for locale, raw := range typed {
 			item, ok := raw.(string)
 			if !ok {
-				return nil, fmt.Errorf("plugin meta %s locale %q must be a string", name, locale)
+				return nil, fmt.Errorf("%s locale %q must be a string", subject, locale)
 			}
 			text[locale] = item
 		}
 	default:
-		return nil, fmt.Errorf("plugin meta %s must be a string or object", name)
+		return nil, fmt.Errorf("%s must be a string or object", subject)
 	}
-	if err := validateLocalizedText(text, name, maxRunes); err != nil {
+	if err := validateLocalizedTextNamed(text, subject, maxRunes); err != nil {
 		return nil, err
 	}
 	return text, nil
 }
 
 func validateLocalizedText(text LocalizedText, name string, maxRunes int) error {
+	return validateLocalizedTextNamed(text, "plugin meta "+name, maxRunes)
+}
+
+func validateLocalizedTextNamed(text LocalizedText, subject string, maxRunes int) error {
 	if text == nil {
 		return nil
 	}
 	if len(text) > maxLocalizedTextLocales {
-		return fmt.Errorf("plugin meta %s must not exceed %d locales", name, maxLocalizedTextLocales)
+		return fmt.Errorf("%s must not exceed %d locales", subject, maxLocalizedTextLocales)
 	}
 	canonical := make(map[string]string, len(text))
 	for locale, value := range text {
 		if !localeTagPattern.MatchString(locale) {
-			return fmt.Errorf("plugin meta %s has invalid locale %q", name, locale)
+			return fmt.Errorf("%s has invalid locale %q", subject, locale)
 		}
 		canonicalLocale := canonicalLocaleTag(locale)
 		if _, duplicate := canonical[canonicalLocale]; duplicate {
-			return fmt.Errorf("plugin meta %s has duplicate locale %q", name, canonicalLocale)
+			return fmt.Errorf("%s has duplicate locale %q", subject, canonicalLocale)
 		}
 		trimmed := strings.TrimSpace(value)
 		if trimmed == "" {
-			return fmt.Errorf("plugin meta %s value for %q must be a non-empty string", name, locale)
+			return fmt.Errorf("%s value for %q must be a non-empty string", subject, locale)
 		}
 		for _, character := range trimmed {
 			if unicode.IsControl(character) {
-				return fmt.Errorf("plugin meta %s value for %q must not contain control characters", name, locale)
+				return fmt.Errorf("%s value for %q must not contain control characters", subject, locale)
 			}
 		}
 		if utf8.RuneCountInString(trimmed) > maxRunes {
-			return fmt.Errorf("plugin meta %s must not exceed %d characters", name, maxRunes)
+			return fmt.Errorf("%s must not exceed %d characters", subject, maxRunes)
 		}
 		canonical[canonicalLocale] = trimmed
 	}
 	if strings.TrimSpace(canonical["en"]) == "" {
-		return fmt.Errorf("plugin meta %s must include a non-empty \"en\" value", name)
+		return fmt.Errorf("%s must include a non-empty \"en\" value", subject)
 	}
 	for locale := range text {
 		delete(text, locale)

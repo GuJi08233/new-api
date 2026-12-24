@@ -490,3 +490,6 @@ trade.futures_leverage_down: "The leverage of isolated positions can only be rai
 trade.futures_open_orders: "This contract has open orders; cancel them before adjusting the leverage"
 trade.futures_cross_margin: "Cross positions share the account balance as margin and cannot add or reduce margin on their own"
 trade.futures_levels_invalid: "At most {{.Max}} take profit and {{.Max}} stop loss levels; each level needs a quantity, and the levels together cannot exceed the position"
+relay.request_rejected: "Request rejected by policy"
+relay.response_rejected: "Response rejected by policy"
+relay.request_plugin_failed: "A request plugin failed"
