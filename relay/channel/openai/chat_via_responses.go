@@ -39,6 +39,10 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	if oaiError := responsesResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
+	serviceTier := strings.TrimSpace(responsesResp.ServiceTier)
+	if info != nil && serviceTier != "" {
+		info.ActualServiceTier = serviceTier
+	}
 
 	chatResult, err := relayconvert.ConvertResponse(c, info, types.RelayFormatOpenAI, &responsesResp)
 	if err != nil {
@@ -47,6 +51,9 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	chatResp, ok := chatResult.Value.(*dto.OpenAITextResponse)
 	if !ok {
 		return nil, types.NewOpenAIError(fmt.Errorf("expected OpenAI chat response, got %T", chatResult.Value), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+	}
+	if serviceTier != "" && chatResp.ServiceTier == "" {
+		chatResp.ServiceTier = serviceTier
 	}
 	if chatID := helper.GetResponseID(c); chatID != "" {
 		chatResp.Id = chatID
@@ -84,6 +91,7 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 
 	accumulator := relayconvert.NewResponsesBufferedAccumulator()
 	var finalResponse *dto.OpenAIResponsesResponse
+	var actualServiceTier string
 	var streamErr *types.NewAPIError
 
 	scanner := helper.NewStreamScanner(resp.Body)
@@ -108,6 +116,14 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 			logger.LogError(c, "failed to unmarshal buffered responses stream event: "+err.Error())
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
 			break
+		}
+		if streamResp.Response != nil {
+			if tier := strings.TrimSpace(streamResp.Response.ServiceTier); tier != "" {
+				actualServiceTier = tier
+				if info != nil {
+					info.ActualServiceTier = tier
+				}
+			}
 		}
 		accumulator.ProcessEvent(&streamResp)
 		switch streamResp.Type {
@@ -158,6 +174,9 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	if !ok {
 		return nil, types.NewOpenAIError(fmt.Errorf("expected OpenAI chat response, got %T", chatResult.Value), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
 	}
+	if actualServiceTier != "" && chatResp.ServiceTier == "" {
+		chatResp.ServiceTier = actualServiceTier
+	}
 	if chatID := helper.GetResponseID(c); chatID != "" {
 		chatResp.Id = chatID
 	}
@@ -204,6 +223,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
 	}
 	streamErr := (*types.NewAPIError)(nil)
+	var actualServiceTier string
 	var streamWriteErr error
 	writeFailed := false
 
@@ -234,6 +254,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			if len(value.Choices) == 0 && value.Usage == nil {
 				return true
 			}
+			if actualServiceTier != "" && value.ServiceTier == "" {
+				value.ServiceTier = actualServiceTier
+			}
 			if err := helper.ObjectData(c, &value); err != nil {
 				streamWriteErr = err
 				writeFailed = true
@@ -243,6 +266,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		case *dto.ChatCompletionsStreamResponse:
 			if value == nil || (len(value.Choices) == 0 && value.Usage == nil) {
 				return true
+			}
+			if actualServiceTier != "" && value.ServiceTier == "" {
+				value.ServiceTier = actualServiceTier
 			}
 			if err := helper.ObjectData(c, value); err != nil {
 				streamWriteErr = err
@@ -288,6 +314,14 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			logger.LogError(c, "failed to unmarshal responses stream event: "+err.Error())
 			sr.Error(err)
 			return
+		}
+		if streamResp.Response != nil {
+			if tier := strings.TrimSpace(streamResp.Response.ServiceTier); tier != "" {
+				actualServiceTier = tier
+				if info != nil {
+					info.ActualServiceTier = tier
+				}
+			}
 		}
 
 		if streamResp.Type == "error" {
@@ -360,7 +394,11 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 	}
 	if info.RelayFormat == types.RelayFormatOpenAI && info.ShouldIncludeUsage && usage != nil {
-		if err := helper.ObjectData(c, helper.GenerateFinalUsageResponse(responseId, createAt, info.UpstreamModelName, *usage)); err != nil {
+		finalUsageResp := helper.GenerateFinalUsageResponse(responseId, createAt, info.UpstreamModelName, *usage)
+		if actualServiceTier != "" && finalUsageResp.ServiceTier == "" {
+			finalUsageResp.ServiceTier = actualServiceTier
+		}
+		if err := helper.ObjectData(c, finalUsageResp); err != nil {
 			return usage, nil
 		}
 	}

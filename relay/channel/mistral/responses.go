@@ -13,10 +13,45 @@ import (
 	"github.com/QuantumNous/new-api/dto"
 )
 
+func validateMistralUnsupportedResponsesFeatures(request dto.OpenAIResponsesRequest) error {
+	if request.Reasoning != nil {
+		if request.Reasoning.HasPersistent() {
+			return fmt.Errorf("mistral does not support reasoning.experimental.persistent")
+		}
+		if request.Reasoning.HasExperimental() {
+			return fmt.Errorf("mistral does not support reasoning.experimental")
+		}
+		if request.Reasoning.HasMode() {
+			return fmt.Errorf("mistral does not support reasoning.mode")
+		}
+	}
+	if isJSONValuePresent(request.Tools) {
+		var tools []map[string]json.RawMessage
+		if err := common.Unmarshal(request.Tools, &tools); err == nil {
+			for _, tool := range tools {
+				if tool == nil {
+					continue
+				}
+				var typ string
+				if err := common.Unmarshal(tool["type"], &typ); err == nil {
+					switch strings.ToLower(strings.TrimSpace(typ)) {
+					case "clock", "hosted_clock":
+						return fmt.Errorf("mistral does not support hosted clock tool")
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // requestResponses2Mistral adapts any standard OpenAI Responses request to
 // Mistral's stateless POST /v1/responses schema without rejecting unsupported
 // OpenAI-only or stateful options.
 func requestResponses2Mistral(request dto.OpenAIResponsesRequest) (*dto.OpenAIResponsesRequest, error) {
+	if err := validateMistralUnsupportedResponsesFeatures(request); err != nil {
+		return nil, err
+	}
 	input, err := normalizeMistralResponsesInput(request.Input)
 	if err != nil {
 		return nil, err
@@ -51,6 +86,9 @@ func requestResponses2Mistral(request dto.OpenAIResponsesRequest) (*dto.OpenAIRe
 // requestResponsesInputTokens2Mistral keeps only the fields documented for
 // Mistral's POST /v1/responses/input_tokens endpoint.
 func requestResponsesInputTokens2Mistral(request dto.OpenAIResponsesRequest) (*dto.OpenAIResponsesRequest, error) {
+	if err := validateMistralUnsupportedResponsesFeatures(request); err != nil {
+		return nil, err
+	}
 	input, err := normalizeMistralResponsesInput(request.Input)
 	if err != nil {
 		return nil, err

@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -20,10 +21,23 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
+// PreparedResponsesOutbound holds the prepared upstream adaptor and body for an
+// OpenAI Responses attempt, shared identically between HTTP and WebSocket relays.
+type PreparedResponsesOutbound struct {
+	Adaptor     channel.Adaptor
+	PassThrough bool
+	PassBody    io.Reader
+	JSONData    []byte
+}
+
+// PrepareResponsesOutbound runs the unified OpenAI Responses outbound request
+// preparation pipeline: channel metadata initialization, model mapping, request
+// plugins, adaptor conversion, disabled-field removal, channel defaults,
+// outbound plugins, parameter overrides, egress plugins, and reasoning tracking.
+func PrepareResponsesOutbound(c *gin.Context, info *relaycommon.RelayInfo) (*PreparedResponsesOutbound, *types.NewAPIError) {
 	info.InitChannelMeta(c)
 	if info.RelayMode == relayconstant.RelayModeResponsesCompact && !common.IsResponsesCompactAPIType(info.ApiType) {
-		return types.NewErrorWithStatusCode(
+		return nil, types.NewErrorWithStatusCode(
 			fmt.Errorf("unsupported endpoint %q for api type %d", "/v1/responses/compact", info.ApiType),
 			types.ErrorCodeInvalidRequest,
 			http.StatusBadRequest,
@@ -53,7 +67,7 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 			PromptCacheRetention: req.PromptCacheRetention,
 		}
 	default:
-		return types.NewErrorWithStatusCode(
+		return nil, types.NewErrorWithStatusCode(
 			fmt.Errorf("invalid request type, expected dto.OpenAIResponsesRequest or dto.OpenAIResponsesCompactionRequest, got %T", info.Request),
 			types.ErrorCodeInvalidRequest,
 			http.StatusBadRequest,
@@ -63,79 +77,112 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 
 	request, err := common.DeepCopy(responsesReq)
 	if err != nil {
-		return types.NewError(fmt.Errorf("failed to copy request to GeneralOpenAIRequest: %w", err), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
+		return nil, types.NewError(fmt.Errorf("failed to copy request to GeneralOpenAIRequest: %w", err), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
+	}
+	if responsesReq.Reasoning != nil {
+		request.Reasoning = responsesReq.Reasoning.Clone()
 	}
 
 	err = helper.ModelMappedHelper(c, info, request)
 	if err != nil {
-		return types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
+		return nil, types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
 	}
 
-	if newAPIError = requestplugin.Request(c, info, request); newAPIError != nil {
-		return newAPIError
+	if newAPIError := requestplugin.Request(c, info, request); newAPIError != nil {
+		return nil, newAPIError
 	}
 
 	if request.Reasoning != nil && request.Reasoning.Effort != "" {
 		info.ReasoningEffort = request.Reasoning.Effort
+	} else if request.Reasoning != nil && request.Reasoning.HasPersistent() {
+		info.ReasoningEffort = ""
 	}
 
 	adaptor := GetAdaptor(info.ApiType)
 	if adaptor == nil {
-		return types.NewError(fmt.Errorf("invalid api type: %d", info.ApiType), types.ErrorCodeInvalidApiType, types.ErrOptionWithSkipRetry())
+		return nil, types.NewError(fmt.Errorf("invalid api type: %d", info.ApiType), types.ErrorCodeInvalidApiType, types.ErrOptionWithSkipRetry())
 	}
 	adaptor.Init(info)
-	var requestBody io.Reader
+
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
 		passBody, err := relaycommon.GetPassThroughRequestBody(c, info)
 		if err != nil {
-			return types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
+			return nil, types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
 		}
 		if apiErr := requestplugin.PassThrough(c, info, nil); apiErr != nil {
-			return apiErr
+			return nil, apiErr
 		}
-		requestBody = passBody
+		return &PreparedResponsesOutbound{
+			Adaptor:     adaptor,
+			PassThrough: true,
+			PassBody:    passBody,
+		}, nil
+	}
+
+	convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *request)
+	if err != nil {
+		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
+	relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
+	jsonData, err := common.Marshal(convertedRequest)
+	if err != nil {
+		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
+
+	// remove disabled fields for OpenAI Responses API
+	jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
+	if err != nil {
+		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
+
+	jsonData, err = relaycommon.ApplyChannelDefaultFields(jsonData, info)
+	if err != nil {
+		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
+
+	jsonData, newAPIError := requestplugin.Outbound(c, info, jsonData)
+	if newAPIError != nil {
+		return nil, newAPIError
+	}
+
+	// apply param override
+	if len(info.ParamOverride) > 0 {
+		jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
+		if err != nil {
+			return nil, newAPIErrorFromParamOverride(err)
+		}
+	}
+
+	if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
+		return nil, newAPIError
+	}
+
+	logger.LogDebug(c, "requestBody: %s", jsonData)
+	relaycommon.SetReasoningEffortFromRequest(info, jsonData)
+
+	return &PreparedResponsesOutbound{
+		Adaptor:  adaptor,
+		JSONData: jsonData,
+	}, nil
+}
+
+func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
+	prepared, newAPIError := PrepareResponsesOutbound(c, info)
+	if newAPIError != nil {
+		return newAPIError
+	}
+
+	adaptor := prepared.Adaptor
+	var requestBody io.Reader
+	if prepared.PassThrough {
+		requestBody = prepared.PassBody
 	} else {
-		convertedRequest, err := adaptor.ConvertOpenAIResponsesRequest(c, info, *request)
-		if err != nil {
-			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-		}
-		relaycommon.AppendRequestConversionFromRequest(info, convertedRequest)
-		jsonData, err := common.Marshal(convertedRequest)
-		if err != nil {
-			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-		}
-
-		// remove disabled fields for OpenAI Responses API
-		jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
-		if err != nil {
-			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
-		}
-
-		jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData)
-		if newAPIError != nil {
-			return newAPIError
-		}
-
-		// apply param override
-		if len(info.ParamOverride) > 0 {
-			jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
-			if err != nil {
-				return newAPIErrorFromParamOverride(err)
-			}
-		}
-
-		if newAPIError = requestplugin.Egress(c, info, jsonData); newAPIError != nil {
-			return newAPIError
-		}
-
-		logger.LogDebug(c, "requestBody: %s", jsonData)
-		relaycommon.SetReasoningEffortFromRequest(info, jsonData)
-		body, size, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
+		body, size, closer, err := relaycommon.NewOutboundJSONBody(prepared.JSONData)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 		defer closer.Close()
-		jsonData = nil
+		prepared.JSONData = nil
 		info.UpstreamRequestBodySize = size
 		requestBody = body
 	}

@@ -264,6 +264,9 @@ func applyReasoningEffort(reqObj dto.Request, info *relaycommon.RelayInfo, effor
 		}
 	case *dto.OpenAIResponsesRequest:
 		if req != nil {
+			if req.Reasoning != nil && req.Reasoning.HasPersistent() {
+				return
+			}
 			if req.Reasoning == nil {
 				req.Reasoning = &dto.Reasoning{}
 			}
@@ -481,6 +484,20 @@ func attemptCall(c *gin.Context, info *relaycommon.RelayInfo) Call {
 		}
 	}
 	call.User, call.Token = requester(c)
+	var betaValues []string
+	if c != nil && c.Request != nil {
+		betaValues = append(betaValues, c.Request.Header.Values("Anthropic-Beta")...)
+	}
+	if len(betaValues) == 0 && info != nil {
+		for k, v := range info.RequestHeaders {
+			if strings.EqualFold(k, "anthropic-beta") && strings.TrimSpace(v) != "" {
+				betaValues = append(betaValues, v)
+			}
+		}
+	}
+	if len(betaValues) > 0 {
+		call.BaseHeaders = http.Header{"Anthropic-Beta": betaValues}
+	}
 	return call
 }
 

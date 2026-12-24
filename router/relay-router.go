@@ -108,10 +108,18 @@ func SetRelayRouter(router *gin.Engine) {
 	relayV1Router.Use(middleware.ErrorGuard())
 	relayV1Router.Use(middleware.SystemPerformanceCheck())
 	relayV1Router.Use(middleware.TokenAuth())
-	relayV1Router.Use(middleware.ModelRequestRateLimit())
+	{
+		// OpenAI/Codex Responses over WebSocket (GET /v1/responses).
+		// Handshake runs auth and IP ban guard before upgrade; per-turn rate limits
+		// and channel distribution run inside each WS turn.
+		responsesWSRouter := relayV1Router.Group("")
+		responsesWSRouter.Use(middleware.IpBanGuard())
+		responsesWSRouter.GET("/responses", controller.RelayResponsesWebSocket)
+	}
 	{
 		// WebSocket 路由（统一到 Relay）
 		wsRouter := relayV1Router.Group("")
+		wsRouter.Use(middleware.ModelRequestRateLimit())
 		wsRouter.Use(middleware.Distribute())
 		wsRouter.GET("/realtime", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAIRealtime)
@@ -120,6 +128,7 @@ func SetRelayRouter(router *gin.Engine) {
 	{
 		//http router
 		httpRouter := relayV1Router.Group("")
+		httpRouter.Use(middleware.ModelRequestRateLimit())
 		httpRouter.Use(middleware.Distribute())
 
 		// claude related routes

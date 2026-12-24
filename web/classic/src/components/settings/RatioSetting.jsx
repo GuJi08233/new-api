@@ -26,6 +26,7 @@ import GroupRatioSettings from '../../pages/Setting/Ratio/GroupRatioSettings';
 import ModelRatioNotSetEditor from '../../pages/Setting/Ratio/ModelRationNotSetEditor';
 import UpstreamRatioSync from '../../pages/Setting/Ratio/UpstreamRatioSync';
 import ToolPriceSettings from '../../pages/Setting/Ratio/ToolPriceSettings';
+import SpeedTierRatioSettings from '../../pages/Setting/Ratio/SpeedTierRatioSettings';
 
 import { API, showError, toBoolean } from '../../helpers';
 
@@ -49,6 +50,7 @@ const RatioSetting = () => {
     UserUsableGroups: '',
     GroupDescriptions: '',
     'group_ratio_setting.group_special_usable_group': '',
+    'billing_setting.speed_tier_ratio': '',
   });
 
   const [loading, setLoading] = useState(false);
@@ -112,6 +114,9 @@ const RatioSetting = () => {
           </Tabs.TabPane>
           <Tabs.TabPane tab={t('工具调用定价')} itemKey='tool_price'>
             <ToolPriceSettings options={inputs} />
+          </Tabs.TabPane>
+          <Tabs.TabPane tab={t('速度档倍率设置')} itemKey='speed_tier_ratio'>
+            <SpeedTierRatioSettings options={inputs} refresh={onRefresh} />
           </Tabs.TabPane>
         </Tabs>
       </Card>

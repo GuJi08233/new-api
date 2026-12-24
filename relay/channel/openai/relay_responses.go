@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -33,6 +34,11 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	if oaiError := responsesResponse.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
+	if info != nil {
+		if tier := strings.TrimSpace(responsesResponse.ServiceTier); tier != "" {
+			info.ActualServiceTier = tier
+		}
+	}
 
 	// 写入新的 response body
 	service.IOCopyRawBytesGracefully(c, resp, responseBody)
@@ -48,6 +54,149 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	return usage, nil
 }
 
+// ResponsesStreamEventTracker inspects OpenAI Responses streaming events (used by
+// both HTTP/SSE OaiResponsesStreamHandler and Responses over WebSocket) without
+// mutating or stripping the raw event payload.
+type ResponsesStreamEventTracker struct {
+	info                *relaycommon.RelayInfo
+	usage               *dto.Usage
+	responseTextBuilder strings.Builder
+	toolOutputs         []dto.ResponsesOutput
+	seenToolIDs         map[string]bool
+	imageCallsBillable  bool
+	terminalOutputSeen  bool
+	usageSeen           bool
+	responseID          string
+	responseModel       string
+}
+
+func NewResponsesStreamEventTracker(info *relaycommon.RelayInfo) *ResponsesStreamEventTracker {
+	return &ResponsesStreamEventTracker{
+		info:               info,
+		usage:              &dto.Usage{},
+		seenToolIDs:        make(map[string]bool),
+		imageCallsBillable: true,
+	}
+}
+
+type ResponsesTrackedEvent struct {
+	Event           dto.ResponsesStreamResponse
+	IsTerminal      bool
+	IsCompleted     bool
+	IsError         bool
+	ResponseID      string
+	CompletedStatus string
+}
+
+func (t *ResponsesStreamEventTracker) ProcessEvent(c *gin.Context, data string) (ResponsesTrackedEvent, error) {
+	var streamResponse dto.ResponsesStreamResponse
+	if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
+		return ResponsesTrackedEvent{}, err
+	}
+	result := ResponsesTrackedEvent{
+		Event: streamResponse,
+	}
+	if t.info != nil {
+		t.info.SetFirstResponseTime()
+	}
+	if streamResponse.Response != nil {
+		if id := strings.TrimSpace(streamResponse.Response.ID); id != "" {
+			t.responseID = id
+			result.ResponseID = id
+		}
+		if modelName := strings.TrimSpace(streamResponse.Response.Model); modelName != "" {
+			t.responseModel = modelName
+			if c != nil {
+				common.SetContextKey(c, constant.ContextKeyResponseModelName, modelName)
+			}
+		}
+		if t.info != nil {
+			if tier := strings.TrimSpace(streamResponse.Response.ServiceTier); tier != "" {
+				t.info.ActualServiceTier = tier
+			}
+		}
+	}
+
+	switch streamResponse.Type {
+	case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
+		result.IsTerminal = true
+		if streamResponse.Response != nil {
+			if streamResponse.Response.Usage != nil {
+				t.usage = relayconvert.UsageFromResponsesUsage(streamResponse.Response.Usage)
+				t.usageSeen = true
+			}
+			t.imageCallsBillable = responsesImageCallsBillable(streamResponse.Response.Status)
+			// 完整终态优先，避免 item.done 与终态重复收费；保留每张图片的实际质量。
+			if streamResponse.Response.Output != nil {
+				t.toolOutputs = streamResponse.Response.Output
+				t.terminalOutputSeen = true
+			}
+			var status string
+			if common.Unmarshal(streamResponse.Response.Status, &status) == nil {
+				result.CompletedStatus = status
+				if (streamResponse.Type == "response.completed" || streamResponse.Type == "response.done") && status == "completed" {
+					result.IsCompleted = true
+				}
+			}
+		}
+		if streamResponse.Type != "response.completed" && streamResponse.Type != "response.done" {
+			t.imageCallsBillable = false
+		}
+	case "error":
+		result.IsTerminal = true
+		result.IsError = true
+		t.imageCallsBillable = false
+	case "response.output_text.delta":
+		t.responseTextBuilder.WriteString(streamResponse.Delta)
+	case dto.ResponsesOutputTypeItemDone:
+		if streamResponse.Item != nil && !t.terminalOutputSeen {
+			item := streamResponse.Item
+			key := item.ID
+			if key == "" && streamResponse.OutputIndex != nil {
+				key = fmt.Sprintf("index:%d", *streamResponse.OutputIndex)
+			}
+			if key != "" && t.seenToolIDs[key] {
+				break
+			}
+			if key != "" {
+				t.seenToolIDs[key] = true
+			}
+			t.toolOutputs = append(t.toolOutputs, *item)
+		}
+	}
+	return result, nil
+}
+
+func (t *ResponsesStreamEventTracker) ResponseID() string {
+	return t.responseID
+}
+
+func (t *ResponsesStreamEventTracker) HasOutputOrUsage() bool {
+	return t.usageSeen || t.usage.CompletionTokens > 0 || t.responseTextBuilder.Len() > 0 || len(t.toolOutputs) > 0
+}
+
+func (t *ResponsesStreamEventTracker) FinalizeUsage() *dto.Usage {
+	if !t.usageSeen && t.usage.CompletionTokens == 0 {
+		tempStr := t.responseTextBuilder.String()
+		if len(tempStr) > 0 && t.info != nil {
+			t.usage.CompletionTokens = service.CountTextToken(tempStr, t.info.UpstreamModelName)
+		}
+	}
+	if !t.usageSeen && t.usage.PromptTokens == 0 && t.usage.CompletionTokens != 0 && t.info != nil {
+		t.usage.PromptTokens = t.info.GetEstimatePromptTokens()
+	}
+	t.usage.TotalTokens = t.usage.PromptTokens + t.usage.CompletionTokens
+	if t.info != nil {
+		for i := range t.toolOutputs {
+			if t.toolOutputs[i].Type == dto.ResponsesOutputTypeImageGenerationCall && !t.imageCallsBillable {
+				continue
+			}
+			t.info.CountResponsesToolCall(&t.toolOutputs[i])
+		}
+	}
+	return t.usage
+}
+
 func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	if resp == nil || resp.Body == nil {
 		logger.LogError(c, "invalid response or response body")
@@ -56,94 +205,25 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 
 	defer service.CloseResponseBodyGracefully(resp)
 
-	var usage = &dto.Usage{}
-	var responseTextBuilder strings.Builder
-	var toolOutputs []dto.ResponsesOutput
-	seenToolIDs := make(map[string]bool)
-	imageCallsBillable := true
-	terminalOutputSeen := false
-	usageSeen := false
+	tracker := NewResponsesStreamEventTracker(info)
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
-
-		// 检查当前数据是否包含 completed 状态和 usage 信息
-		var streamResponse dto.ResponsesStreamResponse
-		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
+		tracked, err := tracker.ProcessEvent(c, data)
+		if err != nil {
 			logger.LogError(c, "failed to unmarshal stream response: "+err.Error())
 			sr.Error(err)
 			return
 		}
-		switch streamResponse.Type {
-		case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
-			if streamResponse.Response != nil {
-				if streamResponse.Response.Usage != nil {
-					usage = relayconvert.UsageFromResponsesUsage(streamResponse.Response.Usage)
-					usageSeen = true
-				}
-				imageCallsBillable = responsesImageCallsBillable(streamResponse.Response.Status)
-				// 完整终态优先，避免 item.done 与终态重复收费；保留每张图片的实际质量。
-				if streamResponse.Response.Output != nil {
-					toolOutputs = streamResponse.Response.Output
-					terminalOutputSeen = true
-				}
-			}
-			if streamResponse.Type != "response.completed" && streamResponse.Type != "response.done" {
-				imageCallsBillable = false
-			}
-		case "response.output_text.delta":
-			// 处理输出文本
-			responseTextBuilder.WriteString(streamResponse.Delta)
-		case dto.ResponsesOutputTypeItemDone:
-			if streamResponse.Item != nil && !terminalOutputSeen {
-				item := streamResponse.Item
-				key := item.ID
-				if key == "" && streamResponse.OutputIndex != nil {
-					key = fmt.Sprintf("index:%d", *streamResponse.OutputIndex)
-				}
-				if key != "" && seenToolIDs[key] {
-					break
-				}
-				if key != "" {
-					seenToolIDs[key] = true
-				}
-				toolOutputs = append(toolOutputs, *item)
-			}
-		}
-		if err := helper.ResponseChunkData(c, streamResponse, data); err != nil {
+		if err := helper.ResponseChunkData(c, tracked.Event, data); err != nil {
 			sr.Stop(err)
 			return
 		}
-		if (streamResponse.Type == "response.completed" || streamResponse.Type == "response.done") && streamResponse.Response != nil {
-			var status string
-			if common.Unmarshal(streamResponse.Response.Status, &status) == nil && status == "completed" {
-				sr.Done()
-			}
+		if tracked.IsCompleted {
+			sr.Done()
 		}
 	})
 
-	if !usageSeen && usage.CompletionTokens == 0 {
-		// 计算输出文本的 token 数量
-		tempStr := responseTextBuilder.String()
-		if len(tempStr) > 0 {
-			// 非正常结束，使用输出文本的 token 数量
-			completionTokens := service.CountTextToken(tempStr, info.UpstreamModelName)
-			usage.CompletionTokens = completionTokens
-		}
-	}
-
-	if !usageSeen && usage.PromptTokens == 0 && usage.CompletionTokens != 0 {
-		usage.PromptTokens = info.GetEstimatePromptTokens()
-	}
-
-	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
-	for i := range toolOutputs {
-		if toolOutputs[i].Type == dto.ResponsesOutputTypeImageGenerationCall && !imageCallsBillable {
-			continue
-		}
-		info.CountResponsesToolCall(&toolOutputs[i])
-	}
-
-	return usage, nil
+	return tracker.FinalizeUsage(), nil
 }
 
 func responsesImageCallsBillable(status []byte) bool {

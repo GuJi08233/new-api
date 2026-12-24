@@ -47,6 +47,7 @@ import RequestPluginLogSection, {
 } from '../../components/table/usage-logs/components/RequestPluginLogSection';
 import {
   formatCacheHitRate,
+  formatSpeedTierRatio,
   formatTokenCount,
   getPromptCacheSummary,
 } from '../../components/table/usage-logs/UsageLogsColumnDefs';
@@ -543,10 +544,117 @@ export const useLogsData = () => {
             value: content,
           });
         }
+        if (other?.reasoning_persistent === true) {
+          const deadline =
+            typeof other.reasoning_persistent_deadline === 'string'
+              ? other.reasoning_persistent_deadline.trim()
+              : '';
+          expandDataLocal.push({
+            key: t('持续推理 (Persistent)'),
+            value: deadline ? `${t('已启用')} (${deadline})` : t('已启用'),
+          });
+        }
         if (other?.reasoning_effort) {
           expandDataLocal.push({
             key: t('Reasoning Effort'),
             value: other.reasoning_effort,
+          });
+        }
+        if (
+          typeof other?.reasoning_mode === 'string' &&
+          other.reasoning_mode.trim() !== ''
+        ) {
+          expandDataLocal.push({
+            key: t('推理模式'),
+            value: other.reasoning_mode.trim(),
+          });
+        }
+        if (
+          typeof other?.reasoning_summary === 'string' &&
+          other.reasoning_summary.trim() !== ''
+        ) {
+          expandDataLocal.push({
+            key: t('推理摘要'),
+            value: other.reasoning_summary.trim(),
+          });
+        }
+        const requestedServiceTier =
+          typeof other?.requested_service_tier === 'string'
+            ? other.requested_service_tier.trim()
+            : '';
+        const actualServiceTier =
+          typeof other?.actual_service_tier === 'string'
+            ? other.actual_service_tier.trim()
+            : '';
+        const requestedSpeed =
+          typeof other?.requested_speed === 'string'
+            ? other.requested_speed.trim()
+            : '';
+        const actualSpeed =
+          typeof other?.actual_speed === 'string'
+            ? other.actual_speed.trim()
+            : '';
+        const isClaudeTierLog =
+          other?.claude === true ||
+          Boolean(requestedSpeed) ||
+          Boolean(actualSpeed);
+        if (isClaudeTierLog) {
+          if (requestedSpeed || actualSpeed) {
+            const speedParts = [];
+            if (requestedSpeed) {
+              speedParts.push(`${t('请求档')}：${requestedSpeed}`);
+            }
+            if (actualSpeed) {
+              speedParts.push(`${t('实际生效档')}：${actualSpeed}`);
+            }
+            expandDataLocal.push({
+              key: t('速度档 (usage.speed)'),
+              value: speedParts.join(' · '),
+            });
+          }
+          if (requestedServiceTier || actualServiceTier) {
+            const anthropicTierParts = [];
+            if (requestedServiceTier) {
+              anthropicTierParts.push(
+                `${t('请求档')}：${requestedServiceTier}`,
+              );
+            }
+            if (actualServiceTier) {
+              anthropicTierParts.push(
+                `${t('实际生效档')}：${actualServiceTier}`,
+              );
+            }
+            expandDataLocal.push({
+              key: t('Anthropic 服务档 (usage.service_tier)'),
+              value: anthropicTierParts.join(' · '),
+            });
+          }
+        } else if (requestedServiceTier || actualServiceTier) {
+          const openAITierParts = [];
+          if (requestedServiceTier) {
+            openAITierParts.push(`${t('请求档')}：${requestedServiceTier}`);
+          }
+          if (actualServiceTier) {
+            openAITierParts.push(`${t('实际生效档')}：${actualServiceTier}`);
+          }
+          expandDataLocal.push({
+            key: t('服务档位'),
+            value: openAITierParts.join(' · '),
+          });
+        }
+        const speedTierRatioText = formatSpeedTierRatio(
+          other?.speed_tier_ratio,
+        );
+        if (speedTierRatioText) {
+          const ratioKey =
+            typeof other?.speed_tier_ratio_key === 'string'
+              ? other.speed_tier_ratio_key.trim()
+              : '';
+          expandDataLocal.push({
+            key: t('速度档倍率'),
+            value: ratioKey
+              ? `${speedTierRatioText}x (${ratioKey})`
+              : `${speedTierRatioText}x`,
           });
         }
         if (other?.billing_mode === 'tiered_expr' && other?.expr_b64) {
@@ -559,6 +667,48 @@ export const useLogsData = () => {
               displayMode: billingDisplayMode,
             }),
           });
+        }
+        if (
+          other?.transport === 'ws' ||
+          other?.transport === 'ws_http_fallback'
+        ) {
+          expandDataLocal.push({
+            key: t('传输方式'),
+            value:
+              other.transport === 'ws'
+                ? t('WebSocket 原生')
+                : t('WebSocket (HTTP 降级)'),
+          });
+          if (
+            typeof other.ws_turn_index === 'number' &&
+            other.ws_turn_index > 0
+          ) {
+            expandDataLocal.push({
+              key: t('连接轮次'),
+              value: t('第 {{turn}} 轮', { turn: other.ws_turn_index }),
+            });
+          }
+          if (
+            typeof other.ws_conn_duration_ms === 'number' &&
+            Number.isFinite(other.ws_conn_duration_ms) &&
+            other.ws_conn_duration_ms >= 0
+          ) {
+            const ms = other.ws_conn_duration_ms;
+            expandDataLocal.push({
+              key: t('连接时长'),
+              value:
+                ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`,
+            });
+          }
+          if (
+            typeof other.ws_conn_id === 'string' &&
+            other.ws_conn_id.trim() !== ''
+          ) {
+            expandDataLocal.push({
+              key: t('连接 ID'),
+              value: other.ws_conn_id.trim(),
+            });
+          }
         }
       }
       if (logs[i].type === 6) {
@@ -664,9 +814,7 @@ export const useLogsData = () => {
         expandDataLocal.push({
           key: t('请求处理追踪'),
           value: (
-            <RequestPluginAdminTrace
-              steps={other.admin_info.request_plugins}
-            />
+            <RequestPluginAdminTrace steps={other.admin_info.request_plugins} />
           ),
         });
       }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
@@ -348,6 +349,8 @@ export function outbound(ctx, req) {
 		{field: "stream", value: true, body: `{"model":"gpt-4o","stream":false}`},
 		{field: "n", value: 4, body: `{"model":"gpt-4o","n":1}`},
 		{field: "service_tier", value: "priority", body: `{"model":"gpt-4o","service_tier":"default"}`},
+		{field: "speed", value: "fast", body: `{"model":"claude-opus-4-6","speed":"standard"}`},
+		{field: "reasoning/experimental", value: map[string]any{"persistent": true}, body: `{"model":"gpt-5.4","reasoning":{"experimental":{"persistent":false}}}`},
 		{field: "seconds", value: 20, body: `{"model":"sora","seconds":5}`},
 	}
 
@@ -615,4 +618,131 @@ func TestDryRunWithHistoryGuardFixture(t *testing.T) {
 	assert.Equal(t, "continue", res.Steps[1].Action)
 	assert.Contains(t, string(res.Body), "[HISTORY_FREEZE_V1]")
 	assert.NotEmpty(t, res.Record)
+}
+
+func TestFastModeBetaHeaderBillingGuard(t *testing.T) {
+	const headerPatchSrc = `
+export const meta = { apiVersion: 1, key: "rp_beta_guard", name: "Beta Guard", version: "1.0.0", author: { name: "test" } };
+export function outbound(ctx, req) {
+	const eff = { type: "header.patch" };
+	if (ctx.config.set) eff.set = ctx.config.set;
+	if (ctx.config.remove) eff.remove = ctx.config.remove;
+	return { action: "continue", effects: [eff] };
+}
+`
+	registerTestPlugin(t, "rp_beta_guard", headerPatchSrc)
+
+	t.Run("rejects adding fast-mode beta token", func(t *testing.T) {
+		cfg, err := common.Marshal(map[string]any{
+			"set": map[string]string{"anthropic-beta": "fast-mode-2026-02-01"},
+		})
+		require.NoError(t, err)
+		setTestInstances(t, []request_plugin_setting.Instance{
+			{ID: "rp_b1", Name: "B1", Plugin: "rp_beta_guard", Enabled: true, Global: true, Config: cfg},
+		})
+		outcome := NewPlan().Run(context.Background(), Call{
+			Stage:  StageOutbound,
+			Format: string(types.RelayFormatClaude),
+			Model:  "claude-opus-4-6",
+			Body:   []byte(`{"model":"claude-opus-4-6"}`),
+		})
+		require.NotNil(t, outcome.Failed)
+		assert.Equal(t, errorGuard, outcome.Failed.Class)
+	})
+
+	t.Run("rejects removing anthropic-beta when request carries fast-mode token", func(t *testing.T) {
+		cfg, err := common.Marshal(map[string]any{
+			"remove": []string{"anthropic-beta"},
+		})
+		require.NoError(t, err)
+		setTestInstances(t, []request_plugin_setting.Instance{
+			{ID: "rp_b2", Name: "B2", Plugin: "rp_beta_guard", Enabled: true, Global: true, Config: cfg},
+		})
+		c := newTestGinContext(http.MethodPost, "/v1/messages", []byte(`{"model":"claude-opus-4-6"}`), "application/json")
+		c.Request.Header.Set("Anthropic-Beta", "fast-mode-2026-02-01,prompt-caching-2024-07-31")
+		Prepare(c)
+		info := &relaycommon.RelayInfo{
+			RelayFormat:     types.RelayFormatClaude,
+			OriginModelName: "claude-opus-4-6",
+			ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: 1, ChannelType: constant.ChannelTypeAnthropic},
+		}
+		_, apiErr := Outbound(c, info, []byte(`{"model":"claude-opus-4-6"}`))
+		require.NotNil(t, apiErr)
+		require.Len(t, info.RequestPluginSteps, 1)
+		assert.Equal(t, errorGuard, info.RequestPluginSteps[0].Error)
+	})
+
+	t.Run("rejects overwriting anthropic-beta when body speed is fast", func(t *testing.T) {
+		cfg, err := common.Marshal(map[string]any{
+			"set": map[string]string{"anthropic-beta": "prompt-caching-2024-07-31"},
+		})
+		require.NoError(t, err)
+		setTestInstances(t, []request_plugin_setting.Instance{
+			{ID: "rp_b3", Name: "B3", Plugin: "rp_beta_guard", Enabled: true, Global: true, Config: cfg},
+		})
+		outcome := NewPlan().Run(context.Background(), Call{
+			Stage:  StageOutbound,
+			Format: string(types.RelayFormatClaude),
+			Model:  "claude-opus-4-6",
+			Body:   []byte(`{"model":"claude-opus-4-6","speed":"fast"}`),
+		})
+		require.NotNil(t, outcome.Failed)
+		assert.Equal(t, errorGuard, outcome.Failed.Class)
+	})
+
+	t.Run("allows non-fast-mode anthropic-beta changes that preserve fast-mode tokens", func(t *testing.T) {
+		cfg, err := common.Marshal(map[string]any{
+			"set": map[string]string{"anthropic-beta": "fast-mode-2026-02-01,prompt-caching-2024-07-31"},
+		})
+		require.NoError(t, err)
+		setTestInstances(t, []request_plugin_setting.Instance{
+			{ID: "rp_b4", Name: "B4", Plugin: "rp_beta_guard", Enabled: true, Global: true, Config: cfg},
+		})
+		outcome := NewPlan().Run(context.Background(), Call{
+			Stage:       StageOutbound,
+			Format:      string(types.RelayFormatClaude),
+			Model:       "claude-opus-4-6",
+			Body:        []byte(`{"model":"claude-opus-4-6"}`),
+			BaseHeaders: http.Header{"Anthropic-Beta": []string{"fast-mode-2026-02-01"}},
+		})
+		require.Nil(t, outcome.Failed)
+		require.Nil(t, outcome.Rejected)
+	})
+}
+
+func TestApplyReasoningEffortPreservesPersistentReasoning(t *testing.T) {
+	t.Run("skips effort injection when OpenAIResponsesRequest has Persistent", func(t *testing.T) {
+		rawExp := json.RawMessage(`{"persistent":{"deadline":"2026-12-31T00:00:00Z"}}`)
+		req := &dto.OpenAIResponsesRequest{
+			Model: "gpt-5.4",
+			Reasoning: &dto.Reasoning{
+				Experimental: rawExp,
+			},
+		}
+		info := &relaycommon.RelayInfo{
+			ReasoningPersistent: true,
+		}
+
+		applyReasoningEffort(req, info, "high")
+		assert.Empty(t, req.Reasoning.Effort)
+		assert.JSONEq(t, string(rawExp), string(req.Reasoning.Experimental))
+		assert.Empty(t, info.ReasoningEffort)
+
+		applyReasoningEffort(req, info, "none")
+		assert.Empty(t, req.Reasoning.Effort)
+		assert.JSONEq(t, string(rawExp), string(req.Reasoning.Experimental))
+		assert.Empty(t, info.ReasoningEffort)
+	})
+
+	t.Run("injects effort normally when Persistent is absent", func(t *testing.T) {
+		req := &dto.OpenAIResponsesRequest{
+			Model: "gpt-5.4",
+		}
+		info := &relaycommon.RelayInfo{}
+
+		applyReasoningEffort(req, info, "high")
+		require.NotNil(t, req.Reasoning)
+		assert.Equal(t, "high", req.Reasoning.Effort)
+		assert.Equal(t, "high", info.ReasoningEffort)
+	})
 }

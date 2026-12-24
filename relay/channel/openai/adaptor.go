@@ -617,14 +617,16 @@ func (a *Adaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommo
 		effort = ""
 	}
 	if effort != "" {
+		request.Model = originModel
 		if request.Reasoning == nil {
 			request.Reasoning = &dto.Reasoning{
 				Effort: effort,
 			}
-		} else {
-			request.Reasoning.Effort = effort
+		} else if !request.Reasoning.HasPersistent() {
+			cloned := request.Reasoning.Clone()
+			cloned.Effort = effort
+			request.Reasoning = cloned
 		}
-		request.Model = originModel
 	}
 	if info != nil && request.Reasoning != nil && request.Reasoning.Effort != "" {
 		info.ReasoningEffort = request.Reasoning.Effort

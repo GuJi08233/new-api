@@ -16,6 +16,15 @@ import (
 )
 
 func OpenAIChatRequestToGeminiGenerateContent(c *gin.Context, textRequest dto.GeneralOpenAIRequest, info *relaycommon.RelayInfo) (*dto.GeminiChatRequest, error) {
+	if len(textRequest.Reasoning) > 0 && common.GetJsonType(textRequest.Reasoning) != "null" {
+		var dtoReasoning dto.Reasoning
+		if err := common.Unmarshal(textRequest.Reasoning, &dtoReasoning); err == nil {
+			if dtoReasoning.HasPersistent() || dtoReasoning.HasExperimental() {
+				return nil, errors.New("Gemini API does not support reasoning.experimental / persistent")
+			}
+		}
+	}
+
 	geminiRequest := dto.GeminiChatRequest{
 		Contents: make([]dto.GeminiChatContent, 0, len(textRequest.Messages)),
 		GenerationConfig: dto.GeminiChatGenerationConfig{
@@ -169,6 +178,10 @@ func OpenAIChatRequestToGeminiGenerateContent(c *gin.Context, textRequest dto.Ge
 		codeExecution := false
 		urlContext := false
 		for _, tool := range textRequest.Tools {
+			toolType := strings.TrimSpace(tool.Type)
+			if toolType != "" && toolType != "function" {
+				return nil, fmt.Errorf("Gemini API does not support non-function tool type %q", toolType)
+			}
 			if tool.Function.Name == "googleSearch" {
 				googleSearch = true
 				continue

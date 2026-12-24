@@ -137,6 +137,10 @@ type ChannelOtherSettings struct {
 	AllowServiceTier                      bool                  `json:"allow_service_tier,omitempty"`         // 是否允许 service_tier 透传（默认过滤以避免额外计费）
 	AllowInferenceGeo                     bool                  `json:"allow_inference_geo,omitempty"`        // 是否允许 inference_geo 透传（仅 Claude，默认过滤以满足数据驻留合规
 	AllowSpeed                            bool                  `json:"allow_speed,omitempty"`                // 是否允许 speed 透传（仅 Claude，默认过滤以避免意外切换推理速度模式）
+	DefaultServiceTier                    string                `json:"default_service_tier,omitempty"`       // 渠道默认 service_tier（客户端显式值优先）
+	DefaultSpeed                          string                `json:"default_speed,omitempty"`              // 渠道默认 speed（仅 Claude，客户端显式值优先）
+	AllowPersistent                       *bool                 `json:"allow_persistent,omitempty"`           // 是否允许 OpenAI Responses reasoning.experimental.persistent（未配置时默认允许）
+	ResponsesWebSocketMode                string                `json:"responses_ws_mode,omitempty"`          // OpenAI/Codex Responses over WebSocket 模式: auto(默认) / native / http_fallback / disabled
 	AllowSafetyIdentifier                 bool                  `json:"allow_safety_identifier,omitempty"`    // 是否允许 safety_identifier 透传（默认过滤以保护用户隐私）
 	DisableStore                          bool                  `json:"disable_store,omitempty"`              // 是否禁用 store 透传（默认允许透传，禁用后可能导致 Codex 无法使用）
 	AllowIncludeObfuscation               bool                  `json:"allow_include_obfuscation,omitempty"`  // 是否允许 stream_options.include_obfuscation 透传（默认过滤以避免关闭流混淆保护）
@@ -165,6 +169,39 @@ func (s *ChannelOtherSettings) IsOpenRouterEnterprise() bool {
 		return false
 	}
 	return *s.OpenRouterEnterprise
+}
+
+// IsPersistentAllowed returns true unless the channel explicitly disables
+// OpenAI Responses reasoning.experimental.persistent passthrough.
+func (s ChannelOtherSettings) IsPersistentAllowed() bool {
+	if s.AllowPersistent == nil {
+		return true
+	}
+	return *s.AllowPersistent
+}
+
+const (
+	ResponsesWSModeAuto         = "auto"
+	ResponsesWSModeNative       = "native"
+	ResponsesWSModeHTTPFallback = "http_fallback"
+	ResponsesWSModeDisabled     = "disabled"
+)
+
+// NormalizedResponsesWebSocketMode returns the normalized channel Responses WS mode,
+// defaulting to "auto" when unset so existing channels have zero behavior change.
+func (s ChannelOtherSettings) NormalizedResponsesWebSocketMode() string {
+	switch strings.ToLower(strings.TrimSpace(s.ResponsesWebSocketMode)) {
+	case "", ResponsesWSModeAuto:
+		return ResponsesWSModeAuto
+	case ResponsesWSModeNative:
+		return ResponsesWSModeNative
+	case ResponsesWSModeHTTPFallback:
+		return ResponsesWSModeHTTPFallback
+	case ResponsesWSModeDisabled:
+		return ResponsesWSModeDisabled
+	default:
+		return ResponsesWSModeAuto
+	}
 }
 
 const (

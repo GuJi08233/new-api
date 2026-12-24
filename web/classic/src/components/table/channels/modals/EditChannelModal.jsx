@@ -271,12 +271,16 @@ const EditChannelModal = (props) => {
     is_enterprise_account: false,
     // 字段透传控制默认值
     allow_service_tier: false,
+    allow_persistent: true,
+    default_service_tier: '',
     disable_store: false, // false = 允许透传（默认开启）
     allow_safety_identifier: false,
     allow_include_obfuscation: false,
     allow_inference_geo: false,
     allow_speed: false,
+    default_speed: '',
     claude_beta_query: false,
+    responses_ws_mode: '',
     upstream_model_update_check_enabled: false,
     upstream_model_update_auto_sync_enabled: false,
     upstream_model_update_last_check_time: 0,
@@ -748,7 +752,21 @@ const EditChannelModal = (props) => {
         console.error('解析设置失败:', error);
       }
     }
-    settings[key] = value;
+    if (key === 'allow_persistent' && value !== false) {
+      delete settings.allow_persistent;
+    } else if (
+      (key === 'default_service_tier' || key === 'default_speed') &&
+      !value
+    ) {
+      delete settings[key];
+    } else if (
+      key === 'responses_ws_mode' &&
+      (!value || value === 'auto')
+    ) {
+      delete settings.responses_ws_mode;
+    } else {
+      settings[key] = value;
+    }
     const settingsJson = JSON.stringify(settings);
     handleInputChange('settings', settingsJson);
   };
@@ -1251,6 +1269,8 @@ const EditChannelModal = (props) => {
             parsedSettings.openrouter_enterprise === true;
           // 读取字段透传控制设置
           data.allow_service_tier = parsedSettings.allow_service_tier || false;
+          data.allow_persistent = parsedSettings.allow_persistent !== false;
+          data.default_service_tier = parsedSettings.default_service_tier || '';
           data.disable_store = parsedSettings.disable_store || false;
           data.allow_safety_identifier =
             parsedSettings.allow_safety_identifier || false;
@@ -1259,7 +1279,13 @@ const EditChannelModal = (props) => {
           data.allow_inference_geo =
             parsedSettings.allow_inference_geo || false;
           data.allow_speed = parsedSettings.allow_speed || false;
+          data.default_speed = parsedSettings.default_speed || '';
           data.claude_beta_query = parsedSettings.claude_beta_query || false;
+          data.responses_ws_mode =
+            parsedSettings.responses_ws_mode &&
+            parsedSettings.responses_ws_mode !== 'auto'
+              ? parsedSettings.responses_ws_mode
+              : '';
           data.upstream_model_update_check_enabled =
             parsedSettings.upstream_model_update_check_enabled === true;
           data.upstream_model_update_auto_sync_enabled =
@@ -1293,12 +1319,16 @@ const EditChannelModal = (props) => {
           data.aws_key_type = 'ak_sk';
           data.is_enterprise_account = false;
           data.allow_service_tier = false;
+          data.allow_persistent = true;
+          data.default_service_tier = '';
           data.disable_store = false;
           data.allow_safety_identifier = false;
           data.allow_include_obfuscation = false;
           data.allow_inference_geo = false;
           data.allow_speed = false;
+          data.default_speed = '';
           data.claude_beta_query = false;
+          data.responses_ws_mode = '';
           data.upstream_model_update_check_enabled = false;
           data.upstream_model_update_auto_sync_enabled = false;
           data.upstream_model_update_last_check_time = 0;
@@ -1320,12 +1350,16 @@ const EditChannelModal = (props) => {
         data.aws_key_type = 'ak_sk';
         data.is_enterprise_account = false;
         data.allow_service_tier = false;
+        data.allow_persistent = true;
+        data.default_service_tier = '';
         data.disable_store = false;
         data.allow_safety_identifier = false;
         data.allow_include_obfuscation = false;
         data.allow_inference_geo = false;
         data.allow_speed = false;
+        data.default_speed = '';
         data.claude_beta_query = false;
+        data.responses_ws_mode = '';
         data.upstream_model_update_check_enabled = false;
         data.upstream_model_update_auto_sync_enabled = false;
         data.upstream_model_update_last_check_time = 0;
@@ -1450,6 +1484,7 @@ const EditChannelModal = (props) => {
         data.pass_through_rewrite_model_enabled ||
         data.force_format ||
         data.claude_beta_query ||
+        Boolean(data.responses_ws_mode && data.responses_ws_mode !== 'auto') ||
         data.system_prompt_override ||
         data.retry_on_same_channel ||
         (data.retry_times && data.retry_times !== 0) ||
@@ -2318,18 +2353,66 @@ const EditChannelModal = (props) => {
       localInputs.type === 57
     ) {
       settings.allow_service_tier = localInputs.allow_service_tier === true;
-      // 仅 OpenAI 渠道需要 store / safety_identifier / include_obfuscation
+      const responsesWsMode = String(
+        localInputs.responses_ws_mode || '',
+      ).trim();
+      if (
+        responsesWsMode === 'native' ||
+        responsesWsMode === 'http_fallback' ||
+        responsesWsMode === 'disabled'
+      ) {
+        settings.responses_ws_mode = responsesWsMode;
+      } else {
+        delete settings.responses_ws_mode;
+      }
+      const defaultServiceTier = String(
+        localInputs.default_service_tier || '',
+      ).trim();
+      // 仅 OpenAI / Codex 渠道需要 store / safety_identifier / include_obfuscation / allow_persistent
       if (localInputs.type === 1 || localInputs.type === 57) {
         settings.disable_store = localInputs.disable_store === true;
         settings.allow_safety_identifier =
           localInputs.allow_safety_identifier === true;
         settings.allow_include_obfuscation =
           localInputs.allow_include_obfuscation === true;
+        if (localInputs.allow_persistent === false) {
+          settings.allow_persistent = false;
+        } else {
+          delete settings.allow_persistent;
+        }
+        const validOpenAITiers = [
+          'auto',
+          'default',
+          'flex',
+          'scale',
+          'priority',
+          'fast',
+          'ultrafast',
+        ];
+        if (validOpenAITiers.includes(defaultServiceTier)) {
+          settings.default_service_tier = defaultServiceTier;
+        } else {
+          delete settings.default_service_tier;
+        }
+        delete settings.default_speed;
       }
       if (localInputs.type === 14) {
         settings.allow_inference_geo = localInputs.allow_inference_geo === true;
         settings.allow_speed = localInputs.allow_speed === true;
         settings.claude_beta_query = localInputs.claude_beta_query === true;
+        const validClaudeTiers = ['auto', 'standard_only'];
+        if (validClaudeTiers.includes(defaultServiceTier)) {
+          settings.default_service_tier = defaultServiceTier;
+        } else {
+          delete settings.default_service_tier;
+        }
+        const defaultSpeed = String(localInputs.default_speed || '').trim();
+        if (defaultSpeed === 'standard' || defaultSpeed === 'fast') {
+          settings.default_speed = defaultSpeed;
+        } else {
+          delete settings.default_speed;
+        }
+        delete settings.allow_persistent;
       }
     }
 
@@ -2424,12 +2507,16 @@ const EditChannelModal = (props) => {
     delete localInputs.aws_key_type;
     // 清理字段透传控制的临时字段
     delete localInputs.allow_service_tier;
+    delete localInputs.allow_persistent;
+    delete localInputs.default_service_tier;
     delete localInputs.disable_store;
     delete localInputs.allow_safety_identifier;
     delete localInputs.allow_include_obfuscation;
     delete localInputs.allow_inference_geo;
     delete localInputs.allow_speed;
+    delete localInputs.default_speed;
     delete localInputs.claude_beta_query;
+    delete localInputs.responses_ws_mode;
     delete localInputs.upstream_model_update_check_enabled;
     delete localInputs.upstream_model_update_auto_sync_enabled;
     delete localInputs.upstream_model_update_last_check_time;
@@ -3198,6 +3285,45 @@ const EditChannelModal = (props) => {
                           'service_tier 字段用于指定服务层级，允许透传可能导致实际计费高于预期。默认关闭以避免额外费用',
                         )}
                       />
+                      <Form.Select
+                        field='default_service_tier'
+                        label={t('默认 service_tier')}
+                        style={{ width: '100%' }}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'default_service_tier',
+                            value ?? '',
+                          )
+                        }
+                        optionList={[
+                          { label: t('未设置'), value: '' },
+                          { label: 'auto', value: 'auto' },
+                          { label: 'default', value: 'default' },
+                          { label: 'flex', value: 'flex' },
+                          { label: 'scale', value: 'scale' },
+                          { label: 'priority', value: 'priority' },
+                          { label: 'fast', value: 'fast' },
+                          { label: 'ultrafast', value: 'ultrafast' },
+                        ]}
+                        extraText={t(
+                          '当客户端未指定 service_tier 时自动填充该默认值；客户端显式值优先',
+                        )}
+                      />
+                      <Form.Switch
+                        field='allow_persistent'
+                        label={t('允许 Persistent 持续推理')}
+                        checkedText={t('开')}
+                        uncheckedText={t('关')}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'allow_persistent',
+                            value,
+                          )
+                        }
+                        extraText={t(
+                          '允许客户端通过 reasoning.persistent 等参数启用长时间持续推理模式。默认开启，关闭后将剥离相关字段',
+                        )}
+                      />
                       <Form.Switch
                         field='disable_store'
                         label={t('禁用 store 透传')}
@@ -3245,6 +3371,38 @@ const EditChannelModal = (props) => {
                           'include_obfuscation 用于控制 Responses 流混淆字段。默认关闭以避免客户端关闭该安全保护',
                         )}
                       />
+                      <Form.Select
+                        field='responses_ws_mode'
+                        label={t('Responses WebSocket 模式')}
+                        style={{ width: '100%' }}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'responses_ws_mode',
+                            value ?? '',
+                          )
+                        }
+                        optionList={[
+                          {
+                            label: t('自动（默认，不支持时降级 HTTP/SSE）'),
+                            value: '',
+                          },
+                          {
+                            label: t('仅原生 WebSocket'),
+                            value: 'native',
+                          },
+                          {
+                            label: t('强制降级 HTTP/SSE'),
+                            value: 'http_fallback',
+                          },
+                          {
+                            label: t('禁用 WebSocket'),
+                            value: 'disabled',
+                          },
+                        ]}
+                        extraText={t(
+                          '控制该渠道处理 Responses over WebSocket 请求时的上游传输方式；默认自动协商，上游不支持时自动降级为 HTTP/SSE',
+                        )}
+                      />
                     </>
                   )}
 
@@ -3266,6 +3424,25 @@ const EditChannelModal = (props) => {
                         }
                         extraText={t(
                           'service_tier 字段用于指定服务层级，允许透传可能导致实际计费高于预期。默认关闭以避免额外费用',
+                        )}
+                      />
+                      <Form.Select
+                        field='default_service_tier'
+                        label={t('默认 service_tier')}
+                        style={{ width: '100%' }}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'default_service_tier',
+                            value ?? '',
+                          )
+                        }
+                        optionList={[
+                          { label: t('未设置'), value: '' },
+                          { label: 'auto', value: 'auto' },
+                          { label: 'standard_only', value: 'standard_only' },
+                        ]}
+                        extraText={t(
+                          '当客户端未指定 service_tier 时自动填充该默认值；客户端显式值优先',
                         )}
                       />
                       <Form.Switch
@@ -3293,6 +3470,57 @@ const EditChannelModal = (props) => {
                         }
                         extraText={t(
                           'speed 字段用于控制 Claude 推理速度模式。默认关闭以避免意外切换到 fast 模式',
+                        )}
+                      />
+                      <Form.Select
+                        field='default_speed'
+                        label={t('默认 speed')}
+                        style={{ width: '100%' }}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'default_speed',
+                            value ?? '',
+                          )
+                        }
+                        optionList={[
+                          { label: t('未设置'), value: '' },
+                          { label: 'standard', value: 'standard' },
+                          { label: 'fast', value: 'fast' },
+                        ]}
+                        extraText={t(
+                          '当客户端未指定 speed 时自动填充该默认值；客户端显式值优先，设置为 fast 时自动附带 fast-mode-2026-02-01',
+                        )}
+                      />
+                      <Form.Select
+                        field='responses_ws_mode'
+                        label={t('Responses WebSocket 模式')}
+                        style={{ width: '100%' }}
+                        onChange={(value) =>
+                          handleChannelOtherSettingsChange(
+                            'responses_ws_mode',
+                            value ?? '',
+                          )
+                        }
+                        optionList={[
+                          {
+                            label: t('自动（默认，不支持时降级 HTTP/SSE）'),
+                            value: '',
+                          },
+                          {
+                            label: t('仅原生 WebSocket'),
+                            value: 'native',
+                          },
+                          {
+                            label: t('强制降级 HTTP/SSE'),
+                            value: 'http_fallback',
+                          },
+                          {
+                            label: t('禁用 WebSocket'),
+                            value: 'disabled',
+                          },
+                        ]}
+                        extraText={t(
+                          '控制该渠道处理 Responses over WebSocket 请求时的上游传输方式；默认自动协商，上游不支持时自动降级为 HTTP/SSE',
                         )}
                       />
                     </>

@@ -837,11 +837,26 @@ func RequestClaudeToOpenAI(body []byte, flags TransformFlags) ([]byte, error) {
 	// Thinking -> reasoning_effort
 	if thinking, ok := req["thinking"].(map[string]any); ok {
 		if typ, ok := thinking["type"].(string); ok {
-			if typ == "adaptive" {
+			switch strings.ToLower(strings.TrimSpace(typ)) {
+			case "adaptive":
 				result["reasoning_effort"] = "high"
-			} else if typ == "enabled" {
-				result["reasoning_effort"] = "medium"
-			} else if typ == "disabled" {
+			case "enabled":
+				budget := interface2Int(thinking["budget_tokens"])
+				switch {
+				case budget <= 0:
+					result["reasoning_effort"] = "medium"
+				case budget <= 1536:
+					result["reasoning_effort"] = "low"
+				case budget < 4096:
+					result["reasoning_effort"] = "medium"
+				case budget < 8192:
+					result["reasoning_effort"] = "high"
+				case budget < 16384:
+					result["reasoning_effort"] = "xhigh"
+				default:
+					result["reasoning_effort"] = "max"
+				}
+			case "disabled":
 				result["reasoning_effort"] = "none"
 			}
 		}
@@ -857,6 +872,46 @@ func RequestClaudeToOpenAI(body []byte, flags TransformFlags) ([]byte, error) {
 		}
 		if current, exists := config["format"]; exists {
 			formatValue = current
+		}
+	}
+
+	// Claude speed & Anthropic service_tier -> OpenAI service_tier
+	var claudeSpeed string
+	if rawSpeed, exists := req["speed"]; exists && rawSpeed != nil {
+		s, ok := rawSpeed.(string)
+		if !ok {
+			return nil, fmt.Errorf("Claude speed must be a string")
+		}
+		claudeSpeed = strings.ToLower(strings.TrimSpace(s))
+	}
+	var claudeServiceTier string
+	if rawTier, exists := req["service_tier"]; exists && rawTier != nil {
+		s, ok := rawTier.(string)
+		if !ok {
+			return nil, fmt.Errorf("Claude service_tier must be a string")
+		}
+		claudeServiceTier = strings.ToLower(strings.TrimSpace(s))
+	}
+	if claudeSpeed == "fast" && claudeServiceTier == "standard_only" {
+		return nil, fmt.Errorf("contradictory Claude request: speed=\"fast\" cannot be combined with service_tier=\"standard_only\"")
+	}
+	if claudeSpeed != "" {
+		switch claudeSpeed {
+		case "fast":
+			result["service_tier"] = "priority"
+		case "standard":
+			result["service_tier"] = "default"
+		default:
+			return nil, fmt.Errorf("unsupported Claude speed %q", claudeSpeed)
+		}
+	} else if claudeServiceTier != "" {
+		switch claudeServiceTier {
+		case "auto":
+			result["service_tier"] = "auto"
+		case "standard_only":
+			result["service_tier"] = "default"
+		default:
+			return nil, fmt.Errorf("unsupported Claude service_tier %q", claudeServiceTier)
 		}
 	}
 	if formatValue != nil {

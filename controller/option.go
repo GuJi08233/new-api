@@ -229,6 +229,19 @@ func UpdateOption(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"success": false, "message": err.Error()})
 			return
 		}
+	case billing_setting.SpeedTierRatioOptionKey:
+		err = billing_setting.ValidateSpeedTierRatioMapJSONString(option.Value.(string))
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{"success": false, "message": err.Error()})
+			return
+		}
+	default:
+		if strings.HasPrefix(option.Key, "responses_ws_setting.") {
+			if err = operation_setting.ValidateResponsesWSSettingOption(option.Key, option.Value.(string)); err != nil {
+				c.JSON(http.StatusOK, gin.H{"success": false, "message": err.Error()})
+				return
+			}
+		}
 	case "GroupBillingExpr":
 		err = ratio_setting.ValidateGroupBillingExprJSONString(option.Value.(string))
 		if err != nil {

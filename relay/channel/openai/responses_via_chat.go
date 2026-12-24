@@ -3,6 +3,7 @@ package openai
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
@@ -33,6 +34,10 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	if oaiError := chatResp.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
+	serviceTier := strings.TrimSpace(chatResp.ServiceTier)
+	if info != nil && serviceTier != "" {
+		info.ActualServiceTier = serviceTier
+	}
 
 	if responseID := helper.GetResponseID(c); responseID != "" {
 		chatResp.Id = responseID
@@ -44,6 +49,9 @@ func OaiChatToResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	responsesResp, ok := convertResult.Value.(*dto.OpenAIResponsesResponse)
 	if !ok {
 		return nil, types.NewOpenAIError(fmt.Errorf("expected OpenAI responses response, got %T", convertResult.Value), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+	}
+	if serviceTier != "" && responsesResp.ServiceTier == "" {
+		responsesResp.ServiceTier = serviceTier
 	}
 	usage := convertResult.Usage
 	if usage == nil || usage.TotalTokens == 0 {
@@ -76,10 +84,14 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		return nil, types.NewOpenAIError(err, types.ErrorCodeBadResponse, http.StatusInternalServerError)
 	}
 	streamErr := (*types.NewAPIError)(nil)
+	var actualServiceTier string
 	var streamWriteErr error
 	writeFailed := false
 
 	sendEvent := func(event relayconvert.ChatToResponsesStreamEvent) bool {
+		if actualServiceTier != "" && event.Payload.Response != nil && event.Payload.Response.ServiceTier == "" {
+			event.Payload.Response.ServiceTier = actualServiceTier
+		}
 		data, err := common.Marshal(event.Payload)
 		if err != nil {
 			streamErr = types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
@@ -113,6 +125,12 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			logger.LogError(c, "failed to unmarshal chat stream response: "+err.Error())
 			sr.Error(err)
 			return
+		}
+		if tier := strings.TrimSpace(chunk.ServiceTier); tier != "" {
+			actualServiceTier = tier
+			if info != nil {
+				info.ActualServiceTier = tier
+			}
 		}
 
 		results, err := relayconvert.ConvertStreamResponseChunk(c, info, state, &chunk)

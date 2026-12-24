@@ -96,7 +96,7 @@ func ContentParts(content any) ([]map[string]any, error) {
 	return responsesContentParts(content)
 }
 
-func responsesRequestFunctionDeclarations(raw []byte) ([]dto.FunctionRequest, error) {
+func responsesRequestFunctionDeclarations(raw []byte, rejectNonFunction bool) ([]dto.FunctionRequest, error) {
 	if !rawJSONPresent(raw) {
 		return nil, nil
 	}
@@ -108,7 +108,11 @@ func responsesRequestFunctionDeclarations(raw []byte) ([]dto.FunctionRequest, er
 
 	functions := make([]dto.FunctionRequest, 0, len(tools))
 	for _, tool := range tools {
-		if strings.TrimSpace(common.Interface2String(tool["type"])) != "function" {
+		toolType := strings.TrimSpace(common.Interface2String(tool["type"]))
+		if toolType != "function" {
+			if rejectNonFunction || toolType == "clock" {
+				return nil, fmt.Errorf("target API does not support hosted Responses tool %q", toolType)
+			}
 			continue
 		}
 		name := strings.TrimSpace(common.Interface2String(tool["name"]))
@@ -125,7 +129,11 @@ func responsesRequestFunctionDeclarations(raw []byte) ([]dto.FunctionRequest, er
 }
 
 func RequestFunctionDeclarations(raw []byte) ([]dto.FunctionRequest, error) {
-	return responsesRequestFunctionDeclarations(raw)
+	return responsesRequestFunctionDeclarations(raw, false)
+}
+
+func RequestFunctionDeclarationsStrict(raw []byte) ([]dto.FunctionRequest, error) {
+	return responsesRequestFunctionDeclarations(raw, true)
 }
 
 func responsesReasoningEffort(req *dto.OpenAIResponsesRequest) string {

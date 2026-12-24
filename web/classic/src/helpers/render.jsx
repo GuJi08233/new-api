@@ -1494,6 +1494,21 @@ function renderBillingArticle(lines, { showReferenceNote = true } = {}) {
   );
 }
 
+function parseSpeedTierRatio(value) {
+  if (value === undefined || value === null || value === '') {
+    return 1;
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0 || num === 1) {
+    return 1;
+  }
+  return num;
+}
+
+function formatSpeedTierRatioValue(ratio) {
+  return String(Number(ratio.toFixed(4)));
+}
+
 // Shared core for simple price rendering (used by OpenAI-like and Claude-like variants)
 function renderPriceSimpleCore({
   modelRatio,
@@ -1510,10 +1525,14 @@ function renderPriceSimpleCore({
   cacheCreationRatio1h = 1.0,
   image = false,
   imageRatio = 1.0,
+  speedTierRatio = 1,
   isSystemPromptOverride = false,
   displayMode = 'price',
   outputMode = 'text',
 }) {
+  const effectiveSpeedTierRatio = parseSpeedTierRatio(speedTierRatio);
+  const hasSpeedTierRatio = effectiveSpeedTierRatio !== 1;
+  const speedTierRatioText = formatSpeedTierRatioValue(effectiveSpeedTierRatio);
   const { ratio: effectiveGroupRatio, label: ratioLabel } = getEffectiveRatio(
     groupRatio,
     user_group_ratio,
@@ -1669,6 +1688,15 @@ function renderPriceSimpleCore({
       }
     }
 
+    if (hasSpeedTierRatio) {
+      segments.push({
+        tone: 'primary',
+        text: i18next.t('速度档倍率 {{speedTierRatio}}x', {
+          speedTierRatio: speedTierRatioText,
+        }),
+      });
+    }
+
     if (isSystemPromptOverride) {
       segments.push({
         tone: 'primary',
@@ -1681,15 +1709,35 @@ function renderPriceSimpleCore({
 
   if (modelPrice !== -1) {
     if (isPriceDisplayMode(displayMode, modelPrice)) {
-      return joinBillingSummary([
+      const summaryParts = [
         i18next.t('模型价格：{{symbol}}{{price}}', {
           symbol: symbol,
           price: (modelPrice * rate).toFixed(6),
         }),
         getGroupRatioText(groupRatio, user_group_ratio),
-      ]);
+      ];
+      if (hasSpeedTierRatio) {
+        summaryParts.push(
+          i18next.t('速度档倍率 {{speedTierRatio}}x', {
+            speedTierRatio: speedTierRatioText,
+          }),
+        );
+      }
+      return joinBillingSummary(summaryParts);
     }
     const displayPrice = (modelPrice * rate).toFixed(6);
+    if (hasSpeedTierRatio) {
+      return i18next.t(
+        '价格：{{symbol}}{{price}} * {{ratioType}}：{{ratio}} * 速度档倍率：{{speedTierRatio}}',
+        {
+          symbol: symbol,
+          price: displayPrice,
+          ratioType: ratioLabel,
+          ratio: finalGroupRatio,
+          speedTierRatio: speedTierRatioText,
+        },
+      );
+    }
     return i18next.t('价格：{{symbol}}{{price}} * {{ratioType}}：{{ratio}}', {
       symbol: symbol,
       price: displayPrice,
@@ -1761,6 +1809,13 @@ function renderPriceSimpleCore({
     }
 
     parts.push(getGroupRatioText(groupRatio, user_group_ratio));
+    if (hasSpeedTierRatio) {
+      parts.push(
+        i18next.t('速度档倍率 {{speedTierRatio}}x', {
+          speedTierRatio: speedTierRatioText,
+        }),
+      );
+    }
 
     let result = joinBillingSummary(parts);
     if (isSystemPromptOverride) {
@@ -1800,6 +1855,9 @@ function renderPriceSimpleCore({
   }
 
   parts.push(`{{ratioType}}: {{groupRatio}}`);
+  if (hasSpeedTierRatio) {
+    parts.push(i18next.t('速度档倍率: {{speedTierRatio}}'));
+  }
 
   let result = i18next.t(parts.join(' * '), {
     ratio: modelRatio,
@@ -1810,6 +1868,7 @@ function renderPriceSimpleCore({
     cacheCreationRatio5m: cacheCreationRatio5m,
     cacheCreationRatio1h: cacheCreationRatio1h,
     imageRatio: imageRatio,
+    speedTierRatio: speedTierRatioText,
   });
 
   if (isSystemPromptOverride) {
@@ -1855,8 +1914,12 @@ export function renderModelPrice(opts) {
     audio_input_price: audioInputPrice = 0,
     image_generation_call: imageGenerationCall = false,
     image_generation_call_price: imageGenerationCallPrice = 0,
+    speed_tier_ratio: rawSpeedTierRatio,
     displayMode = 'price',
   } = opts;
+  const speedTierRatio = parseSpeedTierRatio(rawSpeedTierRatio);
+  const hasSpeedTierRatio = speedTierRatio !== 1;
+  const speedTierRatioText = formatSpeedTierRatioValue(speedTierRatio);
   const modelPrice = resolveEffectiveModelPrice(rawModelPrice, modelRatio);
   const { ratio: effectiveGroupRatio, label: ratioLabel } = getEffectiveRatio(
     _groupRatio,
@@ -1875,18 +1938,35 @@ export function renderModelPrice(opts) {
           usdAmount: modelPrice,
           rate,
         }),
-        buildBillingPriceText(
-          '按次 {{symbol}}{{price}} * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
-          {
-            symbol,
-            usdAmount: modelPrice,
-            rate,
-            ratioType: ratioLabel,
-            ratio: groupRatio,
-            amountKey: 'price',
-            total: formatBillingDisplayPrice(modelPrice * groupRatio, rate),
-          },
-        ),
+        hasSpeedTierRatio
+          ? buildBillingPriceText(
+              '按次 {{symbol}}{{price}} * {{ratioType}} {{ratio}} * 速度档倍率 {{speedTierRatio}} = {{symbol}}{{total}}',
+              {
+                symbol,
+                usdAmount: modelPrice,
+                rate,
+                ratioType: ratioLabel,
+                ratio: groupRatio,
+                speedTierRatio: speedTierRatioText,
+                amountKey: 'price',
+                total: formatBillingDisplayPrice(
+                  modelPrice * groupRatio * speedTierRatio,
+                  rate,
+                ),
+              },
+            )
+          : buildBillingPriceText(
+              '按次 {{symbol}}{{price}} * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
+              {
+                symbol,
+                usdAmount: modelPrice,
+                rate,
+                ratioType: ratioLabel,
+                ratio: groupRatio,
+                amountKey: 'price',
+                total: formatBillingDisplayPrice(modelPrice * groupRatio, rate),
+              },
+            ),
       ]);
     }
 
@@ -2070,16 +2150,33 @@ export function renderModelPrice(opts) {
             rate,
           })
         : null,
-      buildBillingText(
-        '{{inputDesc}} + {{outputDesc}}{{extraServices}} = {{symbol}}{{total}}',
-        {
-          inputDesc,
-          outputDesc,
-          extraServices,
-          symbol,
-          total: formatBillingDisplayPrice(price, rate),
-        },
-      ),
+      hasSpeedTierRatio
+        ? buildBillingText('速度档倍率：{{speedTierRatio}}x', {
+            speedTierRatio: speedTierRatioText,
+          })
+        : null,
+      hasSpeedTierRatio
+        ? buildBillingText(
+            '({{inputDesc}} + {{outputDesc}}{{extraServices}}) * 速度档倍率 {{speedTierRatio}} = {{symbol}}{{total}}',
+            {
+              inputDesc,
+              outputDesc,
+              extraServices,
+              speedTierRatio: speedTierRatioText,
+              symbol,
+              total: formatBillingDisplayPrice(price * speedTierRatio, rate),
+            },
+          )
+        : buildBillingText(
+            '{{inputDesc}} + {{outputDesc}}{{extraServices}} = {{symbol}}{{total}}',
+            {
+              inputDesc,
+              outputDesc,
+              extraServices,
+              symbol,
+              total: formatBillingDisplayPrice(price, rate),
+            },
+          ),
     ];
 
     return renderBillingArticle(billingLines);
@@ -2087,6 +2184,25 @@ export function renderModelPrice(opts) {
 
   if (modelPrice !== -1) {
     const displayPrice = (modelPrice * rate).toFixed(6);
+    if (hasSpeedTierRatio) {
+      const displayTotal = (
+        modelPrice *
+        groupRatio *
+        speedTierRatio *
+        rate
+      ).toFixed(6);
+      return i18next.t(
+        '按次：{{symbol}}{{price}} * {{ratioType}}：{{ratio}} * 速度档倍率：{{speedTierRatio}} = {{symbol}}{{total}}',
+        {
+          symbol: symbol,
+          price: displayPrice,
+          ratio: groupRatio,
+          speedTierRatio: speedTierRatioText,
+          total: displayTotal,
+          ratioType: ratioLabel,
+        },
+      );
+    }
     const displayTotal = (modelPrice * groupRatio * rate).toFixed(6);
     return i18next.t(
       '按次：{{symbol}}{{price}} * {{ratioType}}：{{ratio}} = {{symbol}}{{total}}',
@@ -2178,6 +2294,11 @@ export function renderModelPrice(opts) {
         ratioType: ratioLabel,
         ratio: groupRatio,
       }),
+      hasSpeedTierRatio
+        ? buildBillingText('速度档倍率 {{speedTierRatio}}x', {
+            speedTierRatio: speedTierRatioText,
+          })
+        : null,
     ]
       .filter(Boolean)
       .join('，'),
@@ -2278,9 +2399,18 @@ export function renderModelPrice(opts) {
           },
         )
       : null,
-    buildBillingText('合计：{{total}}', {
-      total: renderDisplayAmountFromUsd(totalAmount),
-    }),
+    hasSpeedTierRatio
+      ? buildBillingText(
+          '合计：{{baseTotal}} * 速度档倍率 {{speedTierRatio}} = {{total}}',
+          {
+            baseTotal: renderDisplayAmountFromUsd(totalAmount),
+            speedTierRatio: speedTierRatioText,
+            total: renderDisplayAmountFromUsd(totalAmount * speedTierRatio),
+          },
+        )
+      : buildBillingText('合计：{{total}}', {
+          total: renderDisplayAmountFromUsd(totalAmount),
+        }),
   ]);
 }
 
@@ -2646,7 +2776,11 @@ export function renderTieredModelPrice(opts) {
     cache_creation_tokens: cacheCreationTokens = 0,
     cache_creation_tokens_5m: cacheCreationTokens5m = 0,
     cache_creation_tokens_1h: cacheCreationTokens1h = 0,
+    speed_tier_ratio: rawSpeedTierRatio,
   } = opts;
+  const speedTierRatio = parseSpeedTierRatio(rawSpeedTierRatio);
+  const hasSpeedTierRatio = speedTierRatio !== 1;
+  const speedTierRatioText = formatSpeedTierRatioValue(speedTierRatio);
   let exprStr = '';
   try {
     exprStr = decodeFromBase64(exprB64);
@@ -2691,6 +2825,11 @@ export function renderTieredModelPrice(opts) {
           rate,
         }),
       ),
+    hasSpeedTierRatio
+      ? buildBillingText('速度档倍率：{{speedTierRatio}}x', {
+          speedTierRatio: speedTierRatioText,
+        })
+      : null,
   ];
 
   return renderBillingArticle(lines);
@@ -2706,9 +2845,13 @@ export function renderTieredModelPriceSimple(opts) {
     cache_creation_tokens_5m: cacheCreationTokens5m = 0,
     cache_creation_tokens_1h: cacheCreationTokens1h = 0,
     cache_creation_tokens: cacheCreationTokens = 0,
+    speed_tier_ratio: rawSpeedTierRatio,
     displayMode = 'price',
     outputMode = 'segments',
   } = opts;
+  const speedTierRatio = parseSpeedTierRatio(rawSpeedTierRatio);
+  const hasSpeedTierRatio = speedTierRatio !== 1;
+  const speedTierRatioText = formatSpeedTierRatioValue(speedTierRatio);
   let exprStr = '';
   try {
     exprStr = decodeFromBase64(exprB64);
@@ -2760,6 +2903,15 @@ export function renderTieredModelPriceSimple(opts) {
       }
     }
 
+    if (hasSpeedTierRatio) {
+      segments.push({
+        tone: 'primary',
+        text: i18next.t('速度档倍率 {{speedTierRatio}}x', {
+          speedTierRatio: speedTierRatioText,
+        }),
+      });
+    }
+
     return segments;
   }
 
@@ -2782,6 +2934,7 @@ export function renderModelPriceSimple(opts) {
     cache_creation_ratio_1h: cacheCreationRatio1h = 1.0,
     image = false,
     image_ratio: imageRatio = 1.0,
+    speed_tier_ratio: speedTierRatio = 1,
     is_system_prompt_overwritten: isSystemPromptOverride = false,
     provider = 'openai',
     displayMode = 'price',
@@ -2803,6 +2956,7 @@ export function renderModelPriceSimple(opts) {
     cacheCreationRatio1h,
     image,
     imageRatio,
+    speedTierRatio,
     isSystemPromptOverride,
     displayMode,
     outputMode,
@@ -3109,8 +3263,12 @@ export function renderClaudeModelPrice(opts) {
     cache_creation_ratio_5m: cacheCreationRatio5m = 1.0,
     cache_creation_tokens_1h: cacheCreationTokens1h = 0,
     cache_creation_ratio_1h: cacheCreationRatio1h = 1.0,
+    speed_tier_ratio: rawSpeedTierRatio,
     displayMode = 'price',
   } = opts;
+  const speedTierRatio = parseSpeedTierRatio(rawSpeedTierRatio);
+  const hasSpeedTierRatio = speedTierRatio !== 1;
+  const speedTierRatioText = formatSpeedTierRatioValue(speedTierRatio);
   const modelPrice = resolveEffectiveModelPrice(rawModelPrice, modelRatio);
   const { ratio: effectiveGroupRatio, label: ratioLabel } = getEffectiveRatio(
     _groupRatio,
@@ -3130,17 +3288,33 @@ export function renderClaudeModelPrice(opts) {
           usdAmount: modelPrice,
           rate,
         }),
-        buildBillingPriceText(
-          '模型价格 {{symbol}}{{price}} / 次 * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
-          {
-            symbol,
-            usdAmount: modelPrice,
-            rate,
-            ratioType: ratioLabel,
-            ratio: groupRatio,
-            total: formatBillingDisplayPrice(modelPrice * groupRatio, rate),
-          },
-        ),
+        hasSpeedTierRatio
+          ? buildBillingPriceText(
+              '模型价格 {{symbol}}{{price}} / 次 * {{ratioType}} {{ratio}} * 速度档倍率 {{speedTierRatio}} = {{symbol}}{{total}}',
+              {
+                symbol,
+                usdAmount: modelPrice,
+                rate,
+                ratioType: ratioLabel,
+                ratio: groupRatio,
+                speedTierRatio: speedTierRatioText,
+                total: formatBillingDisplayPrice(
+                  modelPrice * groupRatio * speedTierRatio,
+                  rate,
+                ),
+              },
+            )
+          : buildBillingPriceText(
+              '模型价格 {{symbol}}{{price}} / 次 * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
+              {
+                symbol,
+                usdAmount: modelPrice,
+                rate,
+                ratioType: ratioLabel,
+                ratio: groupRatio,
+                total: formatBillingDisplayPrice(modelPrice * groupRatio, rate),
+              },
+            ),
       ]);
     }
 
@@ -3301,20 +3475,50 @@ export function renderClaudeModelPrice(opts) {
             },
           )
         : null,
-      buildBillingText(
-        '{{breakdown}} * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
-        {
-          breakdown: breakdownText,
-          ratioType: ratioLabel,
-          ratio: groupRatio,
-          symbol,
-          total: formatBillingDisplayPrice(price, rate),
-        },
-      ),
+      hasSpeedTierRatio
+        ? buildBillingText('速度档倍率：{{speedTierRatio}}x', {
+            speedTierRatio: speedTierRatioText,
+          })
+        : null,
+      hasSpeedTierRatio
+        ? buildBillingText(
+            '({{breakdown}}) * {{ratioType}} {{ratio}} * 速度档倍率 {{speedTierRatio}} = {{symbol}}{{total}}',
+            {
+              breakdown: breakdownText,
+              ratioType: ratioLabel,
+              ratio: groupRatio,
+              speedTierRatio: speedTierRatioText,
+              symbol,
+              total: formatBillingDisplayPrice(price * speedTierRatio, rate),
+            },
+          )
+        : buildBillingText(
+            '{{breakdown}} * {{ratioType}} {{ratio}} = {{symbol}}{{total}}',
+            {
+              breakdown: breakdownText,
+              ratioType: ratioLabel,
+              ratio: groupRatio,
+              symbol,
+              total: formatBillingDisplayPrice(price, rate),
+            },
+          ),
     ]);
   }
 
   if (modelPrice !== -1) {
+    if (hasSpeedTierRatio) {
+      return i18next.t(
+        '模型价格：{{symbol}}{{price}} * {{ratioType}}：{{ratio}} * 速度档倍率：{{speedTierRatio}} = {{symbol}}{{total}}',
+        {
+          symbol: symbol,
+          price: (modelPrice * rate).toFixed(6),
+          ratioType: ratioLabel,
+          ratio: groupRatio,
+          speedTierRatio: speedTierRatioText,
+          total: (modelPrice * groupRatio * speedTierRatio * rate).toFixed(6),
+        },
+      );
+    }
     return i18next.t(
       '模型价格：{{symbol}}{{price}} * {{ratioType}}：{{ratio}} = {{symbol}}{{total}}',
       {
@@ -3372,6 +3576,11 @@ export function renderClaudeModelPrice(opts) {
         ratio: groupRatio,
       },
     ),
+    hasSpeedTierRatio
+      ? buildBillingText('速度档倍率：{{speedTierRatio}}x', {
+          speedTierRatio: speedTierRatioText,
+        })
+      : null,
     hasSplitCacheCreation
       ? buildBillingText(
           '缓存创建倍率 5m {{cacheCreationRatio5m}} / 1h {{cacheCreationRatio1h}}',
@@ -3490,9 +3699,18 @@ export function renderClaudeModelPrice(opts) {
         ),
       },
     ),
-    buildBillingText('合计：{{total}}', {
-      total: renderDisplayAmountFromUsd(totalAmount),
-    }),
+    hasSpeedTierRatio
+      ? buildBillingText(
+          '合计：{{baseTotal}} * 速度档倍率 {{speedTierRatio}} = {{total}}',
+          {
+            baseTotal: renderDisplayAmountFromUsd(totalAmount),
+            speedTierRatio: speedTierRatioText,
+            total: renderDisplayAmountFromUsd(totalAmount * speedTierRatio),
+          },
+        )
+      : buildBillingText('合计：{{total}}', {
+          total: renderDisplayAmountFromUsd(totalAmount),
+        }),
   ]);
 }
 

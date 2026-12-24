@@ -1073,6 +1073,48 @@ func (channel *Channel) ValidateSettings() error {
 			return err
 		}
 	}
+	if err := validateChannelTierDefaults(channel.Type, channelOtherSettings); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateChannelTierDefaults(channelType int, other *dto.ChannelOtherSettings) error {
+	if other == nil {
+		return nil
+	}
+	tier := strings.TrimSpace(other.DefaultServiceTier)
+	if tier != "" {
+		if channelType == constant.ChannelTypeAnthropic {
+			switch tier {
+			case "auto", "standard_only":
+			default:
+				return fmt.Errorf("invalid Claude default_service_tier %q: allowed values are auto, standard_only", tier)
+			}
+		} else {
+			switch tier {
+			case "auto", "default", "flex", "scale", "priority", "fast", "ultrafast":
+			default:
+				return fmt.Errorf("invalid default_service_tier %q", tier)
+			}
+		}
+	}
+	speed := strings.TrimSpace(other.DefaultSpeed)
+	if speed != "" {
+		switch speed {
+		case "standard", "fast":
+		default:
+			return fmt.Errorf("invalid default_speed %q: allowed values are standard, fast", speed)
+		}
+	}
+	wsMode := strings.ToLower(strings.TrimSpace(other.ResponsesWebSocketMode))
+	if wsMode != "" {
+		switch wsMode {
+		case dto.ResponsesWSModeAuto, dto.ResponsesWSModeNative, dto.ResponsesWSModeHTTPFallback, dto.ResponsesWSModeDisabled:
+		default:
+			return fmt.Errorf("invalid responses_ws_mode %q: allowed values are auto, native, http_fallback, disabled", other.ResponsesWebSocketMode)
+		}
+	}
 	return nil
 }
 

@@ -170,6 +170,91 @@ var billingFields = []string{
 	"seconds",
 	"duration",
 	"service_tier",
+	"speed",
+	"reasoning.experimental",
+}
+
+const ClaudeFastModeBetaToken = "fast-mode-2026-02-01"
+
+// ParseBetaHeaderTokens splits comma-separated anthropic-beta header values,
+// trimming whitespace and removing empty/duplicate tokens while preserving order.
+func ParseBetaHeaderTokens(values ...string) []string {
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	for _, raw := range values {
+		for _, part := range strings.Split(raw, ",") {
+			token := strings.TrimSpace(part)
+			if token == "" {
+				continue
+			}
+			lower := strings.ToLower(token)
+			if _, ok := seen[lower]; ok {
+				continue
+			}
+			seen[lower] = struct{}{}
+			out = append(out, token)
+		}
+	}
+	return out
+}
+
+// IsFastModeBetaToken reports whether an anthropic-beta token enables Claude fast mode.
+func IsFastModeBetaToken(token string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(token)), "fast-mode-")
+}
+
+// HasFastModeBetaToken reports whether any value contains a fast-mode-* beta token.
+func HasFastModeBetaToken(values ...string) bool {
+	for _, token := range ParseBetaHeaderTokens(values...) {
+		if IsFastModeBetaToken(token) {
+			return true
+		}
+	}
+	return false
+}
+
+// EnsureFastModeBetaHeader guarantees a fast-mode beta token is present without
+// duplicating an existing fast-mode-* token.
+func EnsureFastModeBetaHeader(values ...string) string {
+	tokens := ParseBetaHeaderTokens(values...)
+	for _, token := range tokens {
+		if IsFastModeBetaToken(token) {
+			return strings.Join(tokens, ",")
+		}
+	}
+	tokens = append(tokens, ClaudeFastModeBetaToken)
+	return strings.Join(tokens, ",")
+}
+
+// StripFastModeBetaHeader removes all fast-mode-* tokens from anthropic-beta header values.
+func StripFastModeBetaHeader(values ...string) string {
+	tokens := ParseBetaHeaderTokens(values...)
+	kept := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		if !IsFastModeBetaToken(token) {
+			kept = append(kept, token)
+		}
+	}
+	return strings.Join(kept, ",")
+}
+
+// SameFastModeBetaTokens returns an error if the set of fast-mode-* tokens in
+// anthropic-beta differs between before and after (used by the plugin billing guard).
+func SameFastModeBetaTokens(before, after string) error {
+	extract := func(raw string) []string {
+		var out []string
+		for _, token := range ParseBetaHeaderTokens(raw) {
+			if IsFastModeBetaToken(token) {
+				out = append(out, strings.ToLower(token))
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	if !slices.Equal(extract(before), extract(after)) {
+		return fmt.Errorf("effects must not change billing-sensitive anthropic-beta fast-mode tokens")
+	}
+	return nil
 }
 
 // SameBillingFields rejects a change to any billing-relevant request member.

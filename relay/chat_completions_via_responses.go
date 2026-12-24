@@ -135,6 +135,11 @@ func chatCompletionsViaResponses(c *gin.Context, info *relaycommon.RelayInfo, ad
 		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
 
+	jsonData, err = relaycommon.ApplyChannelDefaultFields(jsonData, info)
+	if err != nil {
+		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+	}
+
 	jsonData, apiErr = requestplugin.Outbound(c, info, jsonData)
 	if apiErr != nil {
 		return nil, apiErr

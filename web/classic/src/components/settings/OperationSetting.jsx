@@ -27,6 +27,7 @@ import SettingsLog from '../../pages/Setting/Operation/SettingsLog';
 import SettingsMonitoring from '../../pages/Setting/Operation/SettingsMonitoring';
 import SettingsCreditLimit from '../../pages/Setting/Operation/SettingsCreditLimit';
 import SettingsCheckin from '../../pages/Setting/Operation/SettingsCheckin';
+import SettingsResponsesWebSocket from '../../pages/Setting/Operation/SettingsResponsesWebSocket';
 import { API, showError, toBoolean } from '../../helpers';
 
 const OperationSetting = () => {
@@ -87,6 +88,18 @@ const OperationSetting = () => {
 
     /* 令牌设置 */
     'token_setting.max_user_tokens': 1000,
+
+    /* Responses WebSocket 设置 */
+    'responses_ws_setting.enabled': true,
+    'responses_ws_setting.max_concurrent_turns_per_conn': 1,
+    'responses_ws_setting.max_frame_bytes': 4194304,
+    'responses_ws_setting.read_timeout_seconds': 60,
+    'responses_ws_setting.idle_timeout_seconds': 300,
+    'responses_ws_setting.max_conn_duration_seconds': 3600,
+    'responses_ws_setting.ping_interval_seconds': 30,
+    'responses_ws_setting.pong_timeout_seconds': 15,
+    'responses_ws_setting.max_conns_per_user': 10,
+    'responses_ws_setting.upstream_dial_timeout_seconds': 15,
   });
 
   let [loading, setLoading] = useState(false);
@@ -159,6 +172,10 @@ const OperationSetting = () => {
         {/* 签到设置 */}
         <Card style={{ marginTop: '10px' }}>
           <SettingsCheckin options={inputs} refresh={onRefresh} />
+        </Card>
+        {/* Responses WebSocket 设置 */}
+        <Card style={{ marginTop: '10px' }}>
+          <SettingsResponsesWebSocket options={inputs} refresh={onRefresh} />
         </Card>
       </Spin>
     </>

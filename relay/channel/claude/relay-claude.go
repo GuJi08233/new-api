@@ -82,6 +82,18 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 	return relayconvert.FormatClaudeResponseInfo(claudeResponse, oaiResponse, claudeInfo)
 }
 
+func applyClaudeUsageTierToRelayInfo(info *relaycommon.RelayInfo, usage *dto.ClaudeUsage) {
+	if info == nil || usage == nil {
+		return
+	}
+	if speed := strings.TrimSpace(usage.Speed); speed != "" {
+		info.ActualSpeed = speed
+	}
+	if tier := strings.TrimSpace(usage.ServiceTier); tier != "" {
+		info.ActualServiceTier = tier
+	}
+}
+
 func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claudeInfo *ClaudeResponseInfo, data string) *types.NewAPIError {
 	var claudeResponse dto.ClaudeResponse
 	err := common.UnmarshalJsonStr(data, &claudeResponse)
@@ -97,6 +109,12 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	}
 	if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
 		maybeMarkClaudeRefusal(c, *claudeResponse.Delta.StopReason)
+	}
+	if claudeResponse.Message != nil && claudeResponse.Message.Usage != nil {
+		applyClaudeUsageTierToRelayInfo(info, claudeResponse.Message.Usage)
+	}
+	if claudeResponse.Usage != nil {
+		applyClaudeUsageTierToRelayInfo(info, claudeResponse.Usage)
 	}
 	if info.RelayFormat == types.RelayFormatClaude {
 		FormatClaudeResponseInfo(&claudeResponse, nil, claudeInfo)
@@ -239,6 +257,13 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		claudeInfo.Usage = &dto.Usage{}
 	}
 	if claudeResponse.Usage != nil {
+		applyClaudeUsageTierToRelayInfo(info, claudeResponse.Usage)
+		if speed := strings.TrimSpace(claudeResponse.Usage.Speed); speed != "" {
+			claudeInfo.Speed = speed
+		}
+		if tier := strings.TrimSpace(claudeResponse.Usage.ServiceTier); tier != "" {
+			claudeInfo.ServiceTier = tier
+		}
 		claudeInfo.Usage.PromptTokens = claudeResponse.Usage.InputTokens
 		claudeInfo.Usage.CompletionTokens = claudeResponse.Usage.OutputTokens
 		claudeInfo.Usage.TotalTokens = claudeResponse.Usage.InputTokens + claudeResponse.Usage.OutputTokens

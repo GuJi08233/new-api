@@ -66,6 +66,9 @@ func RelayResponsesInputTokens(c *gin.Context) {
 		newAPIError = types.NewError(fmt.Errorf("failed to copy responses input_tokens request: %w", err), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
 		return
 	}
+	if req.Reasoning != nil {
+		copied.Reasoning = req.Reasoning.Clone()
+	}
 	if err := helper.ModelMappedHelper(c, info, copied); err != nil {
 		newAPIError = types.NewError(err, types.ErrorCodeChannelModelMappedError, types.ErrOptionWithSkipRetry())
 		return
@@ -103,6 +106,11 @@ func RelayResponsesInputTokens(c *gin.Context) {
 			return
 		}
 		jsonData, err = relaycommon.RemoveDisabledFields(jsonData, info.ChannelOtherSettings, info.ChannelSetting.PassThroughBodyEnabled)
+		if err != nil {
+			newAPIError = types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+			return
+		}
+		jsonData, err = relaycommon.ApplyChannelDefaultFields(jsonData, info)
 		if err != nil {
 			newAPIError = types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 			return

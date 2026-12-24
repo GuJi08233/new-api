@@ -277,10 +277,14 @@ func ChatCompletionsRequestToResponsesRequest(req *dto.GeneralOpenAIRequest) (*d
 				}
 				tools = append(tools, function)
 			default:
-				// Best-effort: keep original tool shape for unknown types.
+				// Preserve non-function hosted tools (e.g. clock) and their extra fields cleanly.
+				b, err := common.Marshal(tool)
+				if err != nil {
+					return nil, fmt.Errorf("marshal tool %q: %w", tool.Type, err)
+				}
 				var m map[string]any
-				if b, err := common.Marshal(tool); err == nil {
-					_ = common.Unmarshal(b, &m)
+				if err := common.Unmarshal(b, &m); err != nil {
+					return nil, fmt.Errorf("unmarshal tool %q: %w", tool.Type, err)
 				}
 				if len(m) == 0 {
 					m = map[string]any{"type": tool.Type}
@@ -288,7 +292,10 @@ func ChatCompletionsRequestToResponsesRequest(req *dto.GeneralOpenAIRequest) (*d
 				tools = append(tools, m)
 			}
 		}
-		toolsRaw, _ = common.Marshal(tools)
+		toolsRaw, err = common.Marshal(tools)
+		if err != nil {
+			return nil, fmt.Errorf("marshal tools: %w", err)
+		}
 	}
 
 	var toolChoiceRaw json.RawMessage
@@ -375,10 +382,29 @@ func ChatCompletionsRequestToResponsesRequest(req *dto.GeneralOpenAIRequest) (*d
 		out.MaxOutputTokens = lo.ToPtr(*maxOutputTokens)
 	}
 
-	if req.ReasoningEffort != "" {
+	if len(req.ServiceTier) > 0 && common.GetJsonType(req.ServiceTier) != "null" {
+		var serviceTier string
+		if err := common.Unmarshal(req.ServiceTier, &serviceTier); err != nil {
+			return nil, fmt.Errorf("invalid service_tier: %w", err)
+		}
+		out.ServiceTier = strings.TrimSpace(serviceTier)
+	}
+
+	if len(req.Reasoning) > 0 && common.GetJsonType(req.Reasoning) != "null" {
+		var reasoningObj dto.Reasoning
+		if err := common.Unmarshal(req.Reasoning, &reasoningObj); err != nil {
+			return nil, fmt.Errorf("invalid reasoning: %w", err)
+		}
+		if !reasoningObj.HasPersistent() && strings.TrimSpace(reasoningObj.Effort) == "" && strings.TrimSpace(req.ReasoningEffort) != "" {
+			reasoningObj.Effort = strings.TrimSpace(req.ReasoningEffort)
+		}
+		out.Reasoning = &reasoningObj
+	} else if effort := strings.TrimSpace(req.ReasoningEffort); effort != "" {
 		out.Reasoning = &dto.Reasoning{
-			Effort:  req.ReasoningEffort,
-			Summary: "detailed",
+			Effort: effort,
+		}
+		if !strings.EqualFold(effort, "none") {
+			out.Reasoning.Summary = "detailed"
 		}
 	}
 

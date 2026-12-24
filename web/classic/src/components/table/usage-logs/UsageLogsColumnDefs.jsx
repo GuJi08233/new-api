@@ -210,6 +210,28 @@ function renderIsStream(bool, t, streamStatus) {
   }
 }
 
+function renderTransportTag(other, t) {
+  const transport = other?.transport;
+  if (transport !== 'ws' && transport !== 'ws_http_fallback') {
+    return null;
+  }
+  const isNative = transport === 'ws';
+  const modeLabel = isNative
+    ? t('WebSocket 原生')
+    : t('WebSocket (HTTP 降级)');
+  const turnSuffix =
+    typeof other?.ws_turn_index === 'number' && other.ws_turn_index > 0
+      ? ` #${other.ws_turn_index}`
+      : '';
+  return (
+    <Tooltip content={`${t('传输方式')}：${modeLabel}${turnSuffix}`}>
+      <Tag color={isNative ? 'cyan' : 'amber'} size='small' shape='circle'>
+        {isNative ? 'WS' : 'WS→HTTP'}
+      </Tag>
+    </Tooltip>
+  );
+}
+
 function renderUseTime(type, preciseMilliseconds) {
   const seconds = Number.parseInt(type, 10);
   const milliseconds = Number(preciseMilliseconds);
@@ -399,6 +421,188 @@ function renderModelName(record, copyText, t, isAdminUser) {
       </>
     );
   }
+}
+
+function trimNonEmpty(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function capitalizeTierLabel(value) {
+  if (!value) {
+    return '';
+  }
+  if (/^[a-z][a-z0-9_-]*$/.test(value)) {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+  return value;
+}
+
+export function parseEffectiveSpeedTierRatio(ratio) {
+  if (ratio === undefined || ratio === null || ratio === '') {
+    return null;
+  }
+  const parsed = Number(ratio);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed === 1) {
+    return null;
+  }
+  return parsed;
+}
+
+export function formatSpeedTierRatio(ratio) {
+  const parsed = parseEffectiveSpeedTierRatio(ratio);
+  if (parsed === null) {
+    return '';
+  }
+  return String(Number(parsed.toFixed(4)));
+}
+
+function getClaudeSpeedMeta(raw) {
+  const norm = raw.toLowerCase();
+  if (norm === 'fast') {
+    return { norm, color: 'amber', label: 'Fast' };
+  }
+  if (norm === 'standard') {
+    return { norm, color: 'grey', label: 'Standard' };
+  }
+  return { norm, color: 'cyan', label: capitalizeTierLabel(raw) };
+}
+
+function getOpenAIServiceTierMeta(raw) {
+  const lower = raw.toLowerCase();
+  if (lower === 'ultrafast') {
+    return { norm: 'ultrafast', color: 'red', label: 'Ultrafast' };
+  }
+  if (lower === 'fast') {
+    return { norm: 'fast', color: 'amber', label: 'Fast' };
+  }
+  if (lower === 'priority') {
+    return { norm: 'priority', color: 'orange', label: 'Priority' };
+  }
+  if (lower === 'default' || lower === 'standard') {
+    return { norm: 'standard', color: 'grey', label: 'Standard' };
+  }
+  if (lower === 'flex') {
+    return { norm: 'flex', color: 'teal', label: 'Flex' };
+  }
+  return { norm: lower, color: 'cyan', label: capitalizeTierLabel(raw) };
+}
+
+export function getSpeedTierBadgeInfo(other) {
+  if (!other || typeof other !== 'object') {
+    return null;
+  }
+
+  const requestedSpeed = trimNonEmpty(other.requested_speed);
+  const actualSpeed = trimNonEmpty(other.actual_speed);
+  const requestedServiceTier = trimNonEmpty(other.requested_service_tier);
+  const actualServiceTier = trimNonEmpty(other.actual_service_tier);
+  const speedTierRatio = parseEffectiveSpeedTierRatio(other.speed_tier_ratio);
+  const speedTierRatioKey = trimNonEmpty(other.speed_tier_ratio_key);
+
+  const isClaude =
+    other.claude === true || Boolean(actualSpeed) || Boolean(requestedSpeed);
+
+  if (isClaude) {
+    const effectiveSpeed = actualSpeed || requestedSpeed;
+    if (!effectiveSpeed) {
+      return null;
+    }
+    const effectiveMeta = getClaudeSpeedMeta(effectiveSpeed);
+    const requestedMeta = requestedSpeed
+      ? getClaudeSpeedMeta(requestedSpeed)
+      : null;
+    const actualMeta = actualSpeed ? getClaudeSpeedMeta(actualSpeed) : null;
+    const label =
+      requestedMeta && actualMeta && requestedMeta.norm !== actualMeta.norm
+        ? `${requestedMeta.label} → ${actualMeta.label}`
+        : effectiveMeta.label;
+    return {
+      provider: 'claude',
+      color: effectiveMeta.color,
+      label,
+      requestedTier: requestedSpeed,
+      actualTier: actualSpeed,
+      requestedServiceTier,
+      actualServiceTier,
+      speedTierRatio,
+      speedTierRatioKey,
+    };
+  }
+
+  const effectiveServiceTier = actualServiceTier || requestedServiceTier;
+  if (!effectiveServiceTier) {
+    return null;
+  }
+  const effectiveMeta = getOpenAIServiceTierMeta(effectiveServiceTier);
+  const requestedMeta = requestedServiceTier
+    ? getOpenAIServiceTierMeta(requestedServiceTier)
+    : null;
+  const actualMeta = actualServiceTier
+    ? getOpenAIServiceTierMeta(actualServiceTier)
+    : null;
+  const label =
+    requestedMeta && actualMeta && requestedMeta.norm !== actualMeta.norm
+      ? `${requestedMeta.label} → ${actualMeta.label}`
+      : effectiveMeta.label;
+  return {
+    provider: 'openai',
+    color: effectiveMeta.color,
+    label,
+    requestedTier: requestedServiceTier,
+    actualTier: actualServiceTier,
+    requestedServiceTier,
+    actualServiceTier,
+    speedTierRatio,
+    speedTierRatioKey,
+  };
+}
+
+function buildSpeedTierTooltip(info, t) {
+  if (!info) {
+    return null;
+  }
+  const lines = [];
+  if (info.provider === 'claude') {
+    if (info.requestedTier) {
+      lines.push(`${t('请求速度档')}：${info.requestedTier}`);
+    }
+    if (info.actualTier) {
+      lines.push(`${t('实际速度档 (usage.speed)')}：${info.actualTier}`);
+    }
+    if (info.requestedServiceTier) {
+      lines.push(
+        `${t('请求服务档 (service_tier)')}：${info.requestedServiceTier}`,
+      );
+    }
+    if (info.actualServiceTier) {
+      lines.push(
+        `${t('实际服务档 (usage.service_tier)')}：${info.actualServiceTier}`,
+      );
+    }
+  } else {
+    if (info.requestedTier) {
+      lines.push(`${t('请求档')}：${info.requestedTier}`);
+    }
+    if (info.actualTier) {
+      lines.push(`${t('实际生效档')}：${info.actualTier}`);
+    }
+  }
+  if (info.speedTierRatio !== null) {
+    const ratioStr = formatSpeedTierRatio(info.speedTierRatio);
+    lines.push(
+      `${t('速度档倍率')}：${ratioStr}x${info.speedTierRatioKey ? ` (${info.speedTierRatioKey})` : ''}`,
+    );
+  }
+  if (lines.length === 0) {
+    return null;
+  }
+  return (
+    <div style={{ lineHeight: 1.6, display: 'flex', flexDirection: 'column' }}>
+      {lines.map((line, i) => (
+        <div key={i}>{line}</div>
+      ))}
+    </div>
+  );
 }
 
 function toTokenNumber(value) {
@@ -770,22 +974,57 @@ export const getLogsColumns = ({
       title: t('模型'),
       dataIndex: 'model_name',
       render: (text, record, index) => {
-        const effort = getLogOther(record.other)?.reasoning_effort;
+        const other = getLogOther(record.other);
+        const effort = trimNonEmpty(other?.reasoning_effort);
+        const isPersistent = other?.reasoning_persistent === true;
+        const persistentDeadline = trimNonEmpty(
+          other?.reasoning_persistent_deadline,
+        );
+        const reasoningMode = trimNonEmpty(other?.reasoning_mode);
+        const speedTierInfo =
+          record.type === 2 ? getSpeedTierBadgeInfo(other) : null;
         return record.type === 0 ||
           record.type === 2 ||
           record.type === 5 ||
           record.type === 6 ? (
           <div className='flex flex-wrap items-center gap-1'>
             {renderModelName(record, copyText, t, isAdminUser)}
-            {record.type === 2 &&
-              typeof effort === 'string' &&
-              effort.trim() !== '' && (
-                <Tooltip content={`${t('思考强度')}：${effort}`}>
-                  <Tag color='purple' size='small' shape='circle'>
-                    {effort}
-                  </Tag>
-                </Tooltip>
-              )}
+            {record.type === 2 && isPersistent && (
+              <Tooltip
+                content={
+                  persistentDeadline
+                    ? `${t('持续推理 (Persistent)')}：${t('已启用')} (${persistentDeadline})`
+                    : `${t('持续推理 (Persistent)')}：${t('已启用')}`
+                }
+              >
+                <Tag color='indigo' size='small' shape='circle'>
+                  {persistentDeadline
+                    ? `Persistent · ${persistentDeadline}`
+                    : 'Persistent'}
+                </Tag>
+              </Tooltip>
+            )}
+            {record.type === 2 && reasoningMode !== '' && (
+              <Tooltip content={`${t('推理模式')}：${reasoningMode}`}>
+                <Tag color='violet' size='small' shape='circle'>
+                  {reasoningMode}
+                </Tag>
+              </Tooltip>
+            )}
+            {record.type === 2 && effort !== '' && (
+              <Tooltip content={`${t('思考强度')}：${effort}`}>
+                <Tag color='purple' size='small' shape='circle'>
+                  {effort}
+                </Tag>
+              </Tooltip>
+            )}
+            {speedTierInfo && (
+              <Tooltip content={buildSpeedTierTooltip(speedTierInfo, t)}>
+                <Tag color={speedTierInfo.color} size='small' shape='circle'>
+                  {speedTierInfo.label}
+                </Tag>
+              </Tooltip>
+            )}
           </div>
         ) : (
           <></>
@@ -808,6 +1047,7 @@ export const getLogsColumns = ({
                 {renderUseTime(text, other?.use_time_ms)}
                 {renderFirstUseTime(other?.frt, t)}
                 {renderIsStream(record.is_stream, t, other?.stream_status)}
+                {renderTransportTag(other, t)}
                 {renderTps(record, t)}
               </Space>
             </>
@@ -818,6 +1058,7 @@ export const getLogsColumns = ({
               <Space>
                 {renderUseTime(text, other?.use_time_ms)}
                 {renderIsStream(record.is_stream, t)}
+                {renderTransportTag(other, t)}
                 {renderTps(record, t)}
               </Space>
             </>

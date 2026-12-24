@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/relay/channel"
@@ -76,12 +77,40 @@ func shouldAppendClaudeBetaQuery(info *relaycommon.RelayInfo) bool {
 }
 
 func CommonClaudeHeadersOperation(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) {
-	// common headers operation
-	anthropicBeta := c.Request.Header.Get("anthropic-beta")
-	if anthropicBeta != "" {
-		req.Set("anthropic-beta", anthropicBeta)
+	rawBetas := append([]string(nil), req.Values("anthropic-beta")...)
+	if c != nil && c.Request != nil {
+		rawBetas = append(rawBetas, c.Request.Header.Values("anthropic-beta")...)
 	}
-	model_setting.GetClaudeSettings().WriteHeaders(info.OriginModelName, req)
+	if tokens := relaycommon.ParseBetaHeaderTokens(rawBetas...); len(tokens) > 0 {
+		req.Set("anthropic-beta", strings.Join(tokens, ","))
+	}
+
+	claudeSettings := model_setting.GetClaudeSettings()
+	if info != nil {
+		if info.OriginModelName != "" {
+			claudeSettings.WriteHeaders(info.OriginModelName, req)
+		}
+		if info.ChannelMeta != nil && info.UpstreamModelName != "" && info.UpstreamModelName != info.OriginModelName {
+			claudeSettings.WriteHeaders(info.UpstreamModelName, req)
+		}
+	}
+
+	isPassThrough := model_setting.GetGlobalSettings().PassThroughRequestEnabled ||
+		(info != nil && info.ChannelMeta != nil && info.ChannelSetting.PassThroughBodyEnabled)
+	if isPassThrough || info == nil {
+		return
+	}
+
+	if strings.EqualFold(strings.TrimSpace(info.RequestedSpeed), "fast") {
+		req.Set("anthropic-beta", relaycommon.EnsureFastModeBetaHeader(req.Values("anthropic-beta")...))
+	} else if info.ChannelMeta != nil && !info.ChannelOtherSettings.AllowSpeed && strings.TrimSpace(info.ChannelOtherSettings.DefaultSpeed) == "" {
+		stripped := relaycommon.StripFastModeBetaHeader(req.Values("anthropic-beta")...)
+		if stripped == "" {
+			req.Del("anthropic-beta")
+		} else {
+			req.Set("anthropic-beta", stripped)
+		}
+	}
 }
 
 func (a *Adaptor) SetupRequestHeader(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) error {

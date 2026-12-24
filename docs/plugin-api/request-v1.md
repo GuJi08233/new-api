@@ -544,7 +544,7 @@ interface JSONPatchEffect {
      - 扣除首尾 `add` 与 `move` 后，单次原子重建最多可无损复制 **510** 个媒体字段。
 - **计费字段保护（`SameBillingFields`）**：
   - 在 `outbound` 以及 Late `ingress` 阶段，`json.patch` 应用前后宿主严格比对以下计费关键字段，**任何增删改均视为 `guard` 违规失败**：
-    `model`、`stream`、`stream_options`、`n`、`generationConfig.candidateCount`、`size`、`quality`、`resolution`、`seconds`、`duration`、`service_tier`。
+    `model`、`stream`、`stream_options`、`n`、`generationConfig.candidateCount`、`size`、`quality`、`resolution`、`seconds`、`duration`、`service_tier`、`speed`、`reasoning.experimental`。
   - 在入口 `ingress` 阶段强制保护 `model`、`stream` 不被修改。
 
 ### 5.2 `header.patch` 与受保护请求头
@@ -564,6 +564,7 @@ interface HeaderPatchEffect {
   - 认证与帧头：`authorization`、`proxy-authorization`、`cookie`、`host`、`content-length`、`content-type`、`content-encoding`、`x-api-key`、`api-key`、`x-goog-api-key`；
   - RFC 9110 hop-by-hop 头：`connection`、`keep-alive`、`proxy-connection`、`proxy-authenticate`、`te`、`trailer`、`transfer-encoding`、`upgrade`；
   - 动态密钥保护：任何头值包含当前渠道 `info.ApiKey` 的请求头。
+- **计费敏感 Beta Token 保护（`SameFastModeBetaTokens`）**：在 `outbound` 与 Late `ingress` 阶段，`header.patch` 对 `anthropic-beta` 的任何 `set` / `remove` 操作均不得增删或改写 `fast-mode-*` token（例如 `fast-mode-2026-02-01`），违约判定为 `guard` 失败；增删其他非 `fast-mode-*` token 不受影响。
 - 渠道自身的 `HeadersOverride` 在插件 `header.patch` 之后生效，渠道覆盖胜出并在管理员日志中标记 `headers.overridden`。
 
 ### 5.3 `reasoning.set`
@@ -581,7 +582,7 @@ interface ReasoningSetEffect {
 - 仅当客户端原始请求未指定推理强度（`req.summary.reasoningEffort === ""`）或 `override === true` 时生效；多个实例连续生效时**后者覆盖前者**；
 - 宿主按目标协议原生注入到对应请求 DTO（并同步记录到 `info.ReasoningEffort` 与日志中）：
   - **OpenAI Chat**：设置 `reasoning_effort`（含 `"none"`）；
-  - **OpenAI Responses**：初始化/更新 `reasoning.effort`；
+  - **OpenAI Responses**：初始化/更新 `reasoning.effort`（若请求已携带 `reasoning.experimental.persistent`，宿主保持其原样，不注入 `effort` 也不改写为 `disabled`）；
   - **Claude**：`effort === "none"` 关闭 `thinking` 与 `output_config`；其他档位对自适应推理模型设置 `thinking: { type: "adaptive" }` + `output_config.effort`，其余模型设置 `thinking: { type: "enabled", budget_tokens }`；
   - **Gemini**：初始化 `generationConfig.thinkingConfig`，`effort === "none"` 置 `thinkingBudget = 0`，其余档位按模型类型设置 `thinkingLevel` / `thinkingBudget`。
 

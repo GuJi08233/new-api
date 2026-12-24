@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/base64"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -87,6 +88,48 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	}
 	if relayInfo.ReasoningEffort != "" {
 		other["reasoning_effort"] = relayInfo.ReasoningEffort
+	}
+	if relayInfo.ReasoningPersistent {
+		other["reasoning_persistent"] = true
+	}
+	if relayInfo.ReasoningPersistentDeadline != "" {
+		other["reasoning_persistent_deadline"] = relayInfo.ReasoningPersistentDeadline
+	}
+	if relayInfo.ReasoningMode != "" {
+		other["reasoning_mode"] = relayInfo.ReasoningMode
+	}
+	if relayInfo.ReasoningSummary != "" {
+		other["reasoning_summary"] = relayInfo.ReasoningSummary
+	}
+	if relayInfo.RequestedServiceTier != "" {
+		other["requested_service_tier"] = relayInfo.RequestedServiceTier
+	}
+	if relayInfo.ActualServiceTier != "" {
+		other["actual_service_tier"] = relayInfo.ActualServiceTier
+	}
+	if relayInfo.RequestedSpeed != "" {
+		other["requested_speed"] = relayInfo.RequestedSpeed
+	}
+	if relayInfo.ActualSpeed != "" {
+		other["actual_speed"] = relayInfo.ActualSpeed
+	}
+	if !math.IsNaN(relayInfo.SpeedTierRatio) && !math.IsInf(relayInfo.SpeedTierRatio, 0) && relayInfo.SpeedTierRatio > 0 && relayInfo.SpeedTierRatio != 1 {
+		other["speed_tier_ratio"] = relayInfo.SpeedTierRatio
+		if relayInfo.SpeedTierRatioKey != "" {
+			other["speed_tier_ratio_key"] = relayInfo.SpeedTierRatioKey
+		}
+	}
+	if relayInfo.Transport != "" {
+		other["transport"] = relayInfo.Transport
+		if relayInfo.WsTurnIndex > 0 {
+			other["ws_turn_index"] = relayInfo.WsTurnIndex
+		}
+		if relayInfo.WsConnDurationMs >= 0 {
+			other["ws_conn_duration_ms"] = relayInfo.WsConnDurationMs
+		}
+		if relayInfo.WsConnId != "" {
+			other["ws_conn_id"] = relayInfo.WsConnId
+		}
 	}
 	if relayInfo.IsModelMapped {
 		other["is_model_mapped"] = true

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	common2 "github.com/QuantumNous/new-api/common"
+	appconstant "github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/constant"
@@ -792,6 +793,108 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	//all, err := io.ReadAll(requestBody)
 	//err = service.WssString(c, targetConn, string(all))
 	return targetConn, nil
+}
+
+const DefaultResponsesWSOpenAIBeta = "responses_websockets=2026-02-06"
+
+var wsDialForbiddenHeaders = []string{
+	"Upgrade",
+	"Connection",
+	"Sec-WebSocket-Key",
+	"Sec-WebSocket-Version",
+	"Sec-WebSocket-Extensions",
+	"Sec-WebSocket-Accept",
+	"Content-Type",
+	"Content-Length",
+	"Accept",
+}
+
+// DialResponsesWebSocket establishes an upstream OpenAI/Codex Responses WebSocket
+// connection using the channel's configured URL, auth/override headers, and proxy.
+// Returns the handshake *http.Response even on dial failure so callers can inspect
+// non-101 status codes (e.g. 404/405/426/501) for automatic HTTP/SSE fallback.
+func DialResponsesWebSocket(ctx context.Context, a Adaptor, c *gin.Context, info *common.RelayInfo, dialTimeout time.Duration) (*websocket.Conn, *http.Response, error) {
+	fullRequestURL, err := a.GetRequestURL(info)
+	if err != nil {
+		return nil, nil, fmt.Errorf("get request url failed: %w", err)
+	}
+	wsURL := httpURLToWebSocketURL(fullRequestURL)
+
+	targetHeader := http.Header{}
+	if err := a.SetupRequestHeader(c, &targetHeader, info); err != nil {
+		return nil, nil, fmt.Errorf("setup request header failed: %w", err)
+	}
+	prepared := &http.Request{Header: targetHeader}
+	if err := ApplyHeaderOverrideToRequest(info, c, prepared); err != nil {
+		return nil, nil, err
+	}
+	// Preserve client OpenAI-Beta header when present; otherwise supply default
+	// Responses WebSocket beta token for OpenAI/Codex upstreams.
+	if c != nil && c.Request != nil {
+		if clientBeta := strings.TrimSpace(c.Request.Header.Get("OpenAI-Beta")); clientBeta != "" && targetHeader.Get("OpenAI-Beta") == "" {
+			targetHeader.Set("OpenAI-Beta", clientBeta)
+		}
+	}
+	if targetHeader.Get("OpenAI-Beta") == "" {
+		targetHeader.Set("OpenAI-Beta", DefaultResponsesWSOpenAIBeta)
+	} else if info != nil && info.ChannelType == appconstant.ChannelTypeCodex {
+		beta := targetHeader.Get("OpenAI-Beta")
+		if !strings.Contains(strings.ToLower(beta), "responses_websockets=") {
+			targetHeader.Set("OpenAI-Beta", DefaultResponsesWSOpenAIBeta+","+beta)
+		}
+	}
+	for _, h := range wsDialForbiddenHeaders {
+		targetHeader.Del(h)
+	}
+
+	dialer := websocket.Dialer{
+		HandshakeTimeout: dialTimeout,
+		Proxy:            http.ProxyFromEnvironment,
+	}
+	if info != nil && info.ChannelMeta != nil && (info.ChannelSetting.Proxy != "" || info.ChannelSetting.DisableKeepAlive) {
+		proxyClient, proxyErr := service.NewProxyHttpClientOptions(info.ChannelSetting.Proxy, service.ProxyClientOptions{
+			DisableKeepAlive: info.ChannelSetting.DisableKeepAlive,
+		})
+		if proxyErr != nil {
+			return nil, nil, fmt.Errorf("new proxy http client failed: %w", proxyErr)
+		}
+		if tr, ok := proxyClient.Transport.(*http.Transport); ok && tr != nil {
+			dialer.Proxy = tr.Proxy
+			dialer.NetDialContext = tr.DialContext
+			dialer.TLSClientConfig = tr.TLSClientConfig
+		}
+	} else if baseClient := service.GetHttpClient(); baseClient != nil {
+		if tr, ok := baseClient.Transport.(*http.Transport); ok && tr != nil {
+			dialer.Proxy = tr.Proxy
+			dialer.NetDialContext = tr.DialContext
+			dialer.TLSClientConfig = tr.TLSClientConfig
+		}
+	}
+
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if dialTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, dialTimeout)
+		defer cancel()
+	}
+	targetConn, handshakeResp, err := dialer.DialContext(ctx, wsURL, targetHeader)
+	if err != nil {
+		return nil, handshakeResp, err
+	}
+	return targetConn, handshakeResp, nil
+}
+
+func httpURLToWebSocketURL(raw string) string {
+	switch {
+	case strings.HasPrefix(raw, "https://"):
+		return "wss://" + strings.TrimPrefix(raw, "https://")
+	case strings.HasPrefix(raw, "http://"):
+		return "ws://" + strings.TrimPrefix(raw, "http://")
+	default:
+		return raw
+	}
 }
 
 type cancelResponseBody struct {

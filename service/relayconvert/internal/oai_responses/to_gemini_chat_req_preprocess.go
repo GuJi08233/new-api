@@ -1,6 +1,8 @@
 package oairesponses
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -18,6 +20,10 @@ const (
 )
 
 func PrepareOpenAIResponsesRequest(request dto.OpenAIResponsesRequest) (dto.OpenAIResponsesRequest, error) {
+	if request.Reasoning != nil && (request.Reasoning.HasPersistent() || request.Reasoning.HasExperimental()) {
+		return request, errors.New("Gemini API does not support reasoning.experimental / persistent")
+	}
+
 	tools, err := filterGeminiResponsesTools(request.Tools)
 	if err != nil {
 		return request, err
@@ -45,10 +51,15 @@ func filterGeminiResponsesTools(raw []byte) ([]byte, error) {
 
 	filtered := make([]map[string]any, 0, len(tools))
 	for _, tool := range tools {
-		if strings.TrimSpace(common.Interface2String(tool["type"])) != "function" {
+		toolType := strings.TrimSpace(common.Interface2String(tool["type"]))
+		switch toolType {
+		case "function":
+			filtered = append(filtered, tool)
+		case "clock":
+			return nil, fmt.Errorf("Gemini API does not support hosted Responses tool %q", toolType)
+		default:
 			continue
 		}
-		filtered = append(filtered, tool)
 	}
 	if len(filtered) == 0 {
 		return nil, nil

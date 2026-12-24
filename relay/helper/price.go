@@ -266,6 +266,66 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		priceData.QuotaToPreConsume = quota
 	}
 
+	if priceData.QuotaToPreConsume > 0 {
+		var speedProvider, requestedTier string
+		switch req := info.Request.(type) {
+		case *dto.ClaudeRequest:
+			if req != nil && len(req.Speed) > 0 {
+				var speed string
+				if err := common.Unmarshal(req.Speed, &speed); err == nil {
+					speed = strings.TrimSpace(speed)
+					if speed != "" {
+						speedProvider = "claude"
+						requestedTier = speed
+					}
+				}
+			}
+		case *dto.GeneralOpenAIRequest:
+			if req != nil && len(req.ServiceTier) > 0 {
+				var tier string
+				if err := common.Unmarshal(req.ServiceTier, &tier); err == nil {
+					tier = strings.TrimSpace(tier)
+					if tier != "" {
+						speedProvider = "openai"
+						requestedTier = tier
+					}
+				}
+			}
+		case *dto.OpenAIResponsesRequest:
+			if req != nil {
+				if tier := strings.TrimSpace(req.ServiceTier); tier != "" {
+					speedProvider = "openai"
+					requestedTier = tier
+				}
+			}
+		case *dto.OpenAIResponsesCompactionRequest:
+			if req != nil {
+				if tier := strings.TrimSpace(req.ServiceTier); tier != "" {
+					speedProvider = "openai"
+					requestedTier = tier
+				}
+			}
+		}
+		if requestedTier == "" {
+			if info.GetFinalRequestRelayFormat() == types.RelayFormatClaude && strings.TrimSpace(info.RequestedSpeed) != "" {
+				speedProvider = "claude"
+				requestedTier = strings.TrimSpace(info.RequestedSpeed)
+			} else if strings.TrimSpace(info.RequestedServiceTier) != "" {
+				speedProvider = "openai"
+				requestedTier = strings.TrimSpace(info.RequestedServiceTier)
+			}
+		}
+		if requestedTier != "" {
+			if speedRatio, _, ok := billing_setting.ResolveSpeedTierRatio(speedProvider, info.OriginModelName, requestedTier); ok && speedRatio > 1.0 {
+				scaledQuota, clamp := common.QuotaFromFloatChecked(float64(priceData.QuotaToPreConsume) * speedRatio)
+				if clamp != nil && info.QuotaClamp == nil {
+					info.QuotaClamp = clamp
+				}
+				priceData.QuotaToPreConsume = scaledQuota
+			}
+		}
+	}
+
 	if common.DebugEnabled {
 		logger.LogDebug(c, "model_price_helper result: %s", priceData.ToSetting())
 	}

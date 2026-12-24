@@ -54,7 +54,11 @@ func TestRequestClaudeToOpenAIReasoningEffort(t *testing.T) {
 		effort   string
 	}{
 		{name: "disabled", settings: `"thinking":{"type":"disabled"}`, effort: "none"},
+		{name: "enabled low", settings: `"thinking":{"type":"enabled","budget_tokens":1280}`, effort: "low"},
 		{name: "enabled", settings: `"thinking":{"type":"enabled","budget_tokens":2048}`, effort: "medium"},
+		{name: "enabled high", settings: `"thinking":{"type":"enabled","budget_tokens":4096}`, effort: "high"},
+		{name: "enabled xhigh", settings: `"thinking":{"type":"enabled","budget_tokens":8192}`, effort: "xhigh"},
+		{name: "enabled max", settings: `"thinking":{"type":"enabled","budget_tokens":16384}`, effort: "max"},
 		{name: "adaptive with explicit effort", settings: `"thinking":{"type":"adaptive"},"output_config":{"effort":"low"}`, effort: "low"},
 	}
 
@@ -65,6 +69,35 @@ func TestRequestClaudeToOpenAIReasoningEffort(t *testing.T) {
 			var request map[string]any
 			require.NoError(t, common.Unmarshal(converted, &request))
 			assert.Equal(t, tt.effort, request["reasoning_effort"])
+		})
+	}
+}
+
+func TestRequestClaudeToOpenAISpeedAndServiceTier(t *testing.T) {
+	tests := []struct {
+		name     string
+		settings string
+		wantTier string
+		wantErr  bool
+	}{
+		{name: "speed fast", settings: `"speed":"fast"`, wantTier: "priority"},
+		{name: "speed standard", settings: `"speed":"standard"`, wantTier: "default"},
+		{name: "service_tier auto", settings: `"service_tier":"auto"`, wantTier: "auto"},
+		{name: "service_tier standard_only", settings: `"service_tier":"standard_only"`, wantTier: "default"},
+		{name: "contradictory fast and standard_only", settings: `"speed":"fast","service_tier":"standard_only"`, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			converted, err := RequestClaudeToOpenAI([]byte(`{"model":"test","messages":[],`+tt.settings+`}`), TransformFlags{})
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			var request map[string]any
+			require.NoError(t, common.Unmarshal(converted, &request))
+			assert.Equal(t, tt.wantTier, request["service_tier"])
 		})
 	}
 }

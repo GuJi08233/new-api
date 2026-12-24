@@ -134,6 +134,11 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 
+		jsonData, err = relaycommon.ApplyChannelDefaultFields(jsonData, info)
+		if err != nil {
+			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
+		}
+
 		jsonData, newAPIError = requestplugin.Outbound(c, info, jsonData)
 		if newAPIError != nil {
 			return newAPIError

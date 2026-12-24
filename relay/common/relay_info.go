@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 type ThinkingContentInfo struct {
@@ -157,9 +158,23 @@ type RelayInfo struct {
 	OutputAudioFormat      string
 	RealtimeTools          []dto.RealTimeTool
 	IsFirstRequest         bool
-	AudioUsage             bool
-	ReasoningEffort        string
-	UserSetting            dto.UserSetting
+	AudioUsage                  bool
+	ReasoningEffort             string
+	ReasoningPersistent         bool
+	ReasoningPersistentDeadline string
+	ReasoningMode               string
+	ReasoningSummary            string
+	RequestedServiceTier        string
+	ActualServiceTier           string
+	RequestedSpeed              string
+	ActualSpeed                 string
+	SpeedTierRatio              float64
+	SpeedTierRatioKey           string
+	Transport                   string // "" (HTTP), "ws" (native WS), "ws_http_fallback" (WS degraded to HTTP/SSE)
+	WsTurnIndex                 int
+	WsConnDurationMs            int64
+	WsConnId                    string
+	UserSetting                 dto.UserSetting
 	UserEmail              string
 	UserQuota              int
 	RelayFormat            types.RelayFormat
@@ -281,6 +296,22 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	}
 	// 每次尝试都从客户端原始请求重新记录推理参数，上一个渠道的模型后缀或参数覆盖结果不会带进下一次重试的日志。
 	info.ReasoningEffort = reasoningEffortFromRequest(info.Request)
+	info.ReasoningPersistent = false
+	info.ReasoningPersistentDeadline = ""
+	info.ReasoningMode = ""
+	info.ReasoningSummary = ""
+	info.RequestedServiceTier = ""
+	info.ActualServiceTier = ""
+	info.RequestedSpeed = ""
+	info.ActualSpeed = ""
+	info.SpeedTierRatio = 0
+	info.SpeedTierRatioKey = ""
+	if req, ok := info.Request.(*dto.OpenAIResponsesRequest); ok && req != nil && req.Reasoning != nil {
+		info.ReasoningPersistent = req.Reasoning.HasPersistent()
+		info.ReasoningPersistentDeadline = req.Reasoning.PersistentDeadline()
+		info.ReasoningMode = req.Reasoning.ModeString()
+		info.ReasoningSummary = req.Reasoning.EffectiveSummary()
+	}
 	channelType := common.GetContextKeyInt(c, constant.ContextKeyChannelType)
 	paramOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelParamOverride)
 	headerOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelHeaderOverride)
@@ -993,8 +1024,9 @@ func RemoveDisabledFields(jsonData []byte, channelOtherSettings dto.ChannelOther
 		return jsonData, nil
 	}
 
-	// 默认移除 service_tier，除非明确允许（避免额外计费风险）
-	if !channelOtherSettings.AllowServiceTier {
+	// 默认移除 service_tier，除非明确允许或渠道配置了默认 service_tier（客户端显式值优先）
+	allowServiceTier := channelOtherSettings.AllowServiceTier || strings.TrimSpace(channelOtherSettings.DefaultServiceTier) != ""
+	if !allowServiceTier {
 		if _, exists := data["service_tier"]; exists {
 			delete(data, "service_tier")
 		}
@@ -1007,8 +1039,9 @@ func RemoveDisabledFields(jsonData []byte, channelOtherSettings dto.ChannelOther
 		}
 	}
 
-	// 默认移除 speed，除非明确允许（避免意外切换 Claude 推理速度模式）
-	if !channelOtherSettings.AllowSpeed {
+	// 默认移除 speed，除非明确允许或渠道配置了默认 speed（客户端显式值优先）
+	allowSpeed := channelOtherSettings.AllowSpeed || strings.TrimSpace(channelOtherSettings.DefaultSpeed) != ""
+	if !allowSpeed {
 		if _, exists := data["speed"]; exists {
 			delete(data, "speed")
 		}
@@ -1044,6 +1077,29 @@ func RemoveDisabledFields(jsonData []byte, channelOtherSettings dto.ChannelOther
 		}
 	}
 
+	// 若渠道显式禁用 Persistent，则仅移除 reasoning.experimental.persistent，不注入 effort 或改写为 disabled
+	if !channelOtherSettings.IsPersistentAllowed() {
+		if reasoningAny, exists := data["reasoning"]; exists {
+			if reasoningObj, ok := reasoningAny.(map[string]interface{}); ok {
+				if expAny, expExists := reasoningObj["experimental"]; expExists {
+					if expObj, ok := expAny.(map[string]interface{}); ok {
+						delete(expObj, "persistent")
+						if len(expObj) == 0 {
+							delete(reasoningObj, "experimental")
+						} else {
+							reasoningObj["experimental"] = expObj
+						}
+					}
+				}
+				if len(reasoningObj) == 0 {
+					delete(data, "reasoning")
+				} else {
+					data["reasoning"] = reasoningObj
+				}
+			}
+		}
+	}
+
 	jsonDataAfter, err := common.Marshal(data)
 	if err != nil {
 		common.SysError("RemoveDisabledFields Marshal error :" + err.Error())
@@ -1061,14 +1117,78 @@ func hasRemovableDisabledField(jsonData []byte, channelOtherSettings dto.Channel
 		"store",
 		"safety_identifier",
 		"stream_options.include_obfuscation",
+		"reasoning.experimental.persistent",
 	)
 
-	return (!channelOtherSettings.AllowServiceTier && values[0].Exists()) ||
+	allowServiceTier := channelOtherSettings.AllowServiceTier || strings.TrimSpace(channelOtherSettings.DefaultServiceTier) != ""
+	allowSpeed := channelOtherSettings.AllowSpeed || strings.TrimSpace(channelOtherSettings.DefaultSpeed) != ""
+
+	return (!allowServiceTier && values[0].Exists()) ||
 		(!channelOtherSettings.AllowInferenceGeo && values[1].Exists()) ||
-		(!channelOtherSettings.AllowSpeed && values[2].Exists()) ||
+		(!allowSpeed && values[2].Exists()) ||
 		(channelOtherSettings.DisableStore && values[3].Exists()) ||
 		(!channelOtherSettings.AllowSafetyIdentifier && values[4].Exists()) ||
-		(!channelOtherSettings.AllowIncludeObfuscation && values[5].Exists())
+		(!channelOtherSettings.AllowIncludeObfuscation && values[5].Exists()) ||
+		(!channelOtherSettings.IsPersistentAllowed() && values[6].Exists())
+}
+
+// ApplyChannelDefaultFields injects channel-level default service_tier / speed
+// only when the client did not explicitly supply those fields (client explicit
+// values always take precedence). Skipped in passthrough mode or when no defaults
+// are configured on the channel.
+func ApplyChannelDefaultFields(jsonData []byte, info *RelayInfo) ([]byte, error) {
+	if info == nil || info.ChannelMeta == nil || len(jsonData) == 0 {
+		return jsonData, nil
+	}
+	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
+		return jsonData, nil
+	}
+	defaultTier := strings.TrimSpace(info.ChannelOtherSettings.DefaultServiceTier)
+	defaultSpeed := strings.TrimSpace(info.ChannelOtherSettings.DefaultSpeed)
+	if defaultTier == "" && defaultSpeed == "" {
+		return jsonData, nil
+	}
+	if !gjson.ValidBytes(jsonData) {
+		return jsonData, nil
+	}
+
+	format := info.GetFinalRequestRelayFormat()
+	isClaudeFormat := format == types.RelayFormatClaude
+	updated := jsonData
+
+	if defaultTier != "" {
+		existing := gjson.GetBytes(updated, "service_tier")
+		if !existing.Exists() || existing.Type == gjson.Null || (existing.Type == gjson.String && strings.TrimSpace(existing.String()) == "") {
+			compatible := false
+			if isClaudeFormat {
+				compatible = defaultTier == "auto" || defaultTier == "standard_only"
+			} else if format == types.RelayFormatOpenAI || format == types.RelayFormatOpenAIResponses {
+				compatible = defaultTier != "standard_only"
+			}
+			if compatible {
+				next, err := sjson.SetBytes(updated, "service_tier", defaultTier)
+				if err != nil {
+					return jsonData, err
+				}
+				updated = next
+			}
+		}
+	}
+
+	if defaultSpeed != "" && isClaudeFormat {
+		existing := gjson.GetBytes(updated, "speed")
+		if !existing.Exists() || existing.Type == gjson.Null || (existing.Type == gjson.String && strings.TrimSpace(existing.String()) == "") {
+			if defaultSpeed == "standard" || defaultSpeed == "fast" {
+				next, err := sjson.SetBytes(updated, "speed", defaultSpeed)
+				if err != nil {
+					return jsonData, err
+				}
+				updated = next
+			}
+		}
+	}
+
+	return updated, nil
 }
 
 // RemoveGeminiDisabledFields removes disabled fields from Gemini request JSON data

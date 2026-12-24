@@ -18,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 func sendStreamData(c *gin.Context, info *relaycommon.RelayInfo, data string, forceFormat bool, thinkToContent bool) error {
@@ -135,6 +136,13 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			}
 
 			lastStreamData = data
+			if info != nil {
+				if tier := gjson.Get(data, "service_tier"); tier.Type == gjson.String {
+					if trimmed := strings.TrimSpace(tier.String()); trimmed != "" {
+						info.ActualServiceTier = trimmed
+					}
+				}
+			}
 			if err := processTokenData(info.RelayMode, data, &responseTextBuilder, &toolCount); err != nil {
 				logger.LogError(c, "error processing stream token data: "+err.Error())
 				sr.Error(err)
@@ -267,6 +275,12 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 
 	if oaiError := simpleResponse.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
+	}
+
+	if info != nil {
+		if tier := strings.TrimSpace(simpleResponse.ServiceTier); tier != "" {
+			info.ActualServiceTier = tier
+		}
 	}
 
 	for _, choice := range simpleResponse.Choices {

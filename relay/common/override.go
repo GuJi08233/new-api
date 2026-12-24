@@ -212,7 +212,7 @@ func ApplyParamOverrideWithRelayInfo(jsonData []byte, info *RelayInfo) ([]byte, 
 	return result, nil
 }
 
-// syncReasoningEffortAfterParamOverride 让日志里的 reasoning_effort 跟随实际发往上游的请求体：
+// syncReasoningEffortAfterParamOverride 让日志里的 reasoning_effort 及扩展推理/服务层级字段跟随实际发往上游的请求体：
 // 覆盖改写了推理参数就采用改写后的值，删除了就清空；没有触及推理参数时保留处理器或转换器
 // 记录的原值（例如 Chat 转 Claude 时保留客户端的 reasoning_effort）。
 func syncReasoningEffortAfterParamOverride(info *RelayInfo, before, after []byte) {
@@ -222,10 +222,13 @@ func syncReasoningEffortAfterParamOverride(info *RelayInfo, before, after []byte
 	format := info.GetFinalRequestRelayFormat()
 	previous, existedBefore := reasoningSummaryFromJSON(format, before)
 	current, existsAfter := reasoningSummaryFromJSON(format, after)
-	if existedBefore == existsAfter && previous == current {
-		return
+	desiredEffort := info.ReasoningEffort
+	if existedBefore != existsAfter || previous != current {
+		desiredEffort = current
 	}
-	info.ReasoningEffort = current
+
+	SetReasoningEffortFromRequest(info, after)
+	info.ReasoningEffort = desiredEffort
 }
 
 // ReasoningEffortFromJSON reads the reasoning effort a JSON body of format

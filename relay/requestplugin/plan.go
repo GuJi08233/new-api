@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -366,6 +367,10 @@ type Call struct {
 	// Headers are header.patch effects queued by earlier outbound instances in
 	// the current channel attempt.
 	Headers []requestpatch.Effect
+	// BaseHeaders carries non-secret request headers (e.g. anthropic-beta)
+	// already present before plugin header.patch effects run, used by the
+	// billing guard to detect modifications to billing-sensitive header tokens.
+	BaseHeaders http.Header
 	// Summary is the request stage summary.
 	Summary *jsplugin.TransformSummary
 	// form is non-nil when Body is the JSON view of a multipart/form-data body.
@@ -724,9 +729,24 @@ func (p *Plan) runInstance(
 		return next, "", nil
 	}
 
+	baseHeader := http.Header{}
+	if call.BaseHeaders != nil {
+		baseHeader = call.BaseHeaders.Clone()
+	}
+	if len(headers) > 0 {
+		if _, materialized, hdrErr := requestpatch.Apply(nil, baseHeader, headers, nil); hdrErr == nil {
+			baseHeader = materialized
+		}
+	}
+	if speed := gjson.GetBytes(body, "speed"); speed.Type == gjson.String && strings.EqualFold(strings.TrimSpace(speed.String()), "fast") {
+		baseHeader.Set("Anthropic-Beta", relaycommon.EnsureFastModeBetaHeader(baseHeader.Values("Anthropic-Beta")...))
+	}
+	beforeBeta := strings.Join(baseHeader.Values("Anthropic-Beta"), ",")
+
 	// Always apply patches against the ORIGINAL body (real base64 media bytes),
 	// never the placeholder view passed into JS.
-	if next.body, _, err = requestpatch.Apply(body, nil, patches, relaycommon.IsRequestPluginProtectedHeader); err != nil {
+	var nextHeader http.Header
+	if next.body, nextHeader, err = requestpatch.Apply(body, baseHeader, patches, relaycommon.IsRequestPluginProtectedHeader); err != nil {
 		return instanceChange{}, errorInvalidEffect, err
 	}
 	if call.form != nil {
@@ -748,6 +768,12 @@ func (p *Plan) runInstance(
 	if call.Stage == StageOutbound || call.Late {
 		if err = relaycommon.SameBillingFields(body, next.body); err != nil {
 			return instanceChange{}, errorGuard, err
+		}
+		if len(next.headers) > 0 {
+			afterBeta := strings.Join(nextHeader.Values("Anthropic-Beta"), ",")
+			if err = relaycommon.SameFastModeBetaTokens(beforeBeta, afterBeta); err != nil {
+				return instanceChange{}, errorGuard, err
+			}
 		}
 	}
 	next.record.Changes, next.record.MoreChanges = describeChanges(effects, body, next.body)

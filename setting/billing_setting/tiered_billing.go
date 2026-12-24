@@ -23,29 +23,34 @@ const (
 	BillingModeField      = "billing_mode"
 	BillingExprField      = "billing_expr"
 	BillingExprOptionKey  = "billing_setting.billing_expr"
+	SpeedTierRatioField   = "speed_tier_ratio"
 	// PluginBillingExprOption stores per-plugin task usage expressions keyed by
 	// PluginBillingExprKey(plugin, model).
 	PluginBillingExprOption = "billing_setting.plugin_billing_expr"
+	SpeedTierRatioOptionKey = "billing_setting.speed_tier_ratio"
 	maxTaskExprSmokeTests   = 64
 )
 
 // BillingSetting is managed by config.GlobalConfig.Register.
 // DB keys: billing_setting.billing_mode, billing_setting.billing_expr,
-// billing_setting.plugin_billing_expr
+// billing_setting.plugin_billing_expr, billing_setting.speed_tier_ratio
 type BillingSetting struct {
-	BillingMode       map[string]string `json:"billing_mode"`
-	BillingExpr       map[string]string `json:"billing_expr"`
-	PluginBillingExpr map[string]string `json:"plugin_billing_expr"`
+	BillingMode       map[string]string  `json:"billing_mode"`
+	BillingExpr       map[string]string  `json:"billing_expr"`
+	PluginBillingExpr map[string]string  `json:"plugin_billing_expr"`
+	SpeedTierRatio    map[string]float64 `json:"speed_tier_ratio"`
 }
 
 var billingSetting = BillingSetting{
 	BillingMode:       make(map[string]string),
 	BillingExpr:       make(map[string]string),
 	PluginBillingExpr: make(map[string]string),
+	SpeedTierRatio:    make(map[string]float64),
 }
 
 func init() {
 	config.GlobalConfig.Register("billing_setting", &billingSetting)
+	RebuildSpeedTierRatioIndex()
 }
 
 // ---------------------------------------------------------------------------

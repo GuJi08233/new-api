@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/samber/lo"
+	"github.com/tidwall/gjson"
 
 	"github.com/gin-gonic/gin"
 )
@@ -299,10 +300,65 @@ func (r *GeneralOpenAIRequest) GetSystemRoleName() string {
 const CustomType = "custom"
 
 type ToolCallRequest struct {
-	ID       string          `json:"id,omitempty"`
-	Type     string          `json:"type"`
-	Function FunctionRequest `json:"function,omitempty"`
-	Custom   json.RawMessage `json:"custom,omitempty"`
+	ID       string                     `json:"id,omitempty"`
+	Type     string                     `json:"type"`
+	Function FunctionRequest            `json:"function,omitempty"`
+	Custom   json.RawMessage            `json:"custom,omitempty"`
+	Extra    map[string]json.RawMessage `json:"-"`
+}
+
+func (t *ToolCallRequest) isFunctionZero() bool {
+	return t.Function.Description == "" &&
+		t.Function.Name == "" &&
+		t.Function.Parameters == nil &&
+		t.Function.ParametersJsonSchema == nil &&
+		t.Function.Arguments == "" &&
+		t.Function.Strict == nil
+}
+
+func (t *ToolCallRequest) UnmarshalJSON(data []byte) error {
+	type alias ToolCallRequest
+	var parsed alias
+	if err := common.Unmarshal(data, &parsed); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := common.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	delete(raw, "id")
+	delete(raw, "type")
+	delete(raw, "function")
+	delete(raw, "custom")
+	*t = ToolCallRequest(parsed)
+	if len(raw) > 0 {
+		t.Extra = raw
+	} else {
+		t.Extra = nil
+	}
+	return nil
+}
+
+func (t ToolCallRequest) MarshalJSON() ([]byte, error) {
+	if len(t.Extra) == 0 && (t.Type == "" || t.Type == "function" || !t.isFunctionZero()) {
+		type alias ToolCallRequest
+		return common.Marshal(alias(t))
+	}
+	out := make(map[string]any, len(t.Extra)+4)
+	for k, v := range t.Extra {
+		out[k] = v
+	}
+	if t.ID != "" {
+		out["id"] = t.ID
+	}
+	out["type"] = t.Type
+	if t.Type == "function" || !t.isFunctionZero() {
+		out["function"] = t.Function
+	}
+	if len(t.Custom) > 0 {
+		out["custom"] = t.Custom
+	}
+	return common.Marshal(out)
 }
 
 type FunctionRequest struct {
@@ -1068,10 +1124,154 @@ func (r *OpenAIResponsesRequest) GetToolsMap() []map[string]any {
 }
 
 type Reasoning struct {
-	Effort  string          `json:"effort,omitempty"`
-	Summary string          `json:"summary,omitempty"`
-	Mode    json.RawMessage `json:"mode,omitempty"`
-	Context json.RawMessage `json:"context,omitempty"`
+	Effort          string                     `json:"effort,omitempty"`
+	Summary         string                     `json:"summary,omitempty"`
+	GenerateSummary string                     `json:"generate_summary,omitempty"`
+	Mode            json.RawMessage            `json:"mode,omitempty"`
+	Context         json.RawMessage            `json:"context,omitempty"`
+	Experimental    json.RawMessage            `json:"experimental,omitempty"`
+	Extra           map[string]json.RawMessage `json:"-"`
+}
+
+func (r *Reasoning) UnmarshalJSON(data []byte) error {
+	type alias Reasoning
+	var parsed alias
+	if err := common.Unmarshal(data, &parsed); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := common.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	delete(raw, "effort")
+	delete(raw, "summary")
+	delete(raw, "generate_summary")
+	delete(raw, "mode")
+	delete(raw, "context")
+	delete(raw, "experimental")
+	*r = Reasoning(parsed)
+	if len(raw) > 0 {
+		r.Extra = raw
+	} else {
+		r.Extra = nil
+	}
+	return nil
+}
+
+func (r Reasoning) MarshalJSON() ([]byte, error) {
+	if len(r.Extra) == 0 {
+		type alias Reasoning
+		return common.Marshal(alias(r))
+	}
+	out := make(map[string]any, len(r.Extra)+6)
+	for k, v := range r.Extra {
+		out[k] = v
+	}
+	if r.Effort != "" {
+		out["effort"] = r.Effort
+	}
+	if r.Summary != "" {
+		out["summary"] = r.Summary
+	}
+	if r.GenerateSummary != "" {
+		out["generate_summary"] = r.GenerateSummary
+	}
+	if len(r.Mode) > 0 {
+		out["mode"] = r.Mode
+	}
+	if len(r.Context) > 0 {
+		out["context"] = r.Context
+	}
+	if len(r.Experimental) > 0 {
+		out["experimental"] = r.Experimental
+	}
+	return common.Marshal(out)
+}
+
+func (r *Reasoning) HasPersistent() bool {
+	if r == nil || len(r.Experimental) == 0 || !gjson.ValidBytes(r.Experimental) {
+		return false
+	}
+	p := gjson.GetBytes(r.Experimental, "persistent")
+	if !p.Exists() || p.Type == gjson.Null || p.Type == gjson.False {
+		return false
+	}
+	return true
+}
+
+func (r *Reasoning) PersistentDeadline() string {
+	if !r.HasPersistent() {
+		return ""
+	}
+	d := gjson.GetBytes(r.Experimental, "persistent.deadline")
+	if d.Type == gjson.String {
+		return strings.TrimSpace(d.String())
+	}
+	return ""
+}
+
+func (r *Reasoning) HasExperimental() bool {
+	if r == nil || len(r.Experimental) == 0 {
+		return false
+	}
+	trimmed := strings.TrimSpace(string(r.Experimental))
+	return trimmed != "" && trimmed != "null" && trimmed != "{}"
+}
+
+func (r *Reasoning) ModeString() string {
+	if r == nil || len(r.Mode) == 0 || !gjson.ValidBytes(r.Mode) {
+		return ""
+	}
+	v := gjson.ParseBytes(r.Mode)
+	if v.Type == gjson.String {
+		return strings.TrimSpace(v.String())
+	}
+	return ""
+}
+
+func (r *Reasoning) HasMode() bool {
+	if r == nil || len(r.Mode) == 0 {
+		return false
+	}
+	trimmed := strings.TrimSpace(string(r.Mode))
+	return trimmed != "" && trimmed != "null"
+}
+
+func (r *Reasoning) EffectiveSummary() string {
+	if r == nil {
+		return ""
+	}
+	if strings.TrimSpace(r.Summary) != "" {
+		return strings.TrimSpace(r.Summary)
+	}
+	return strings.TrimSpace(r.GenerateSummary)
+}
+
+func (r *Reasoning) Clone() *Reasoning {
+	if r == nil {
+		return nil
+	}
+	cloned := &Reasoning{
+		Effort:          r.Effort,
+		Summary:         r.Summary,
+		GenerateSummary: r.GenerateSummary,
+	}
+	if len(r.Mode) > 0 {
+		cloned.Mode = append(json.RawMessage(nil), r.Mode...)
+	}
+	if len(r.Context) > 0 {
+		cloned.Context = append(json.RawMessage(nil), r.Context...)
+	}
+	if len(r.Experimental) > 0 {
+		cloned.Experimental = append(json.RawMessage(nil), r.Experimental...)
+	}
+	if len(r.Extra) > 0 {
+		cloned.Extra = make(map[string]json.RawMessage, len(r.Extra))
+		for k, v := range r.Extra {
+			cloned.Extra[k] = append(json.RawMessage(nil), v...)
+		}
+	}
+	return cloned
 }
 
 type Input struct {

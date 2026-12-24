@@ -22,6 +22,8 @@ type ClaudeResponseInfo struct {
 	RawUsage             *dto.ClaudeUsage
 	InputTokensReported  bool
 	OutputTokensReported bool
+	Speed                string
+	ServiceTier          string
 }
 
 func StopReasonClaudeToOpenAI(reason string) string {
@@ -271,6 +273,20 @@ func BuildMessageDeltaPatchUsage(claudeResponse *dto.ClaudeResponse, claudeInfo 
 		usage.CacheCreation.Ephemeral5mInputTokens = cacheCreation5m
 		usage.CacheCreation.Ephemeral1hInputTokens = cacheCreation1h
 	}
+	if strings.TrimSpace(usage.Speed) == "" {
+		if speed := strings.TrimSpace(claudeInfo.Speed); speed != "" {
+			usage.Speed = speed
+		} else if claudeInfo.RawUsage != nil && strings.TrimSpace(claudeInfo.RawUsage.Speed) != "" {
+			usage.Speed = strings.TrimSpace(claudeInfo.RawUsage.Speed)
+		}
+	}
+	if strings.TrimSpace(usage.ServiceTier) == "" {
+		if tier := strings.TrimSpace(claudeInfo.ServiceTier); tier != "" {
+			usage.ServiceTier = tier
+		} else if claudeInfo.RawUsage != nil && strings.TrimSpace(claudeInfo.RawUsage.ServiceTier) != "" {
+			usage.ServiceTier = strings.TrimSpace(claudeInfo.RawUsage.ServiceTier)
+		}
+	}
 	return usage
 }
 
@@ -323,6 +339,12 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 
 		if claudeResponse.Message != nil && claudeResponse.Message.Usage != nil {
 			claudeInfo.RawUsage = dto.MergeClaudeUsage(nil, claudeResponse.Message.Usage)
+			if speed := strings.TrimSpace(claudeResponse.Message.Usage.Speed); speed != "" {
+				claudeInfo.Speed = speed
+			}
+			if tier := strings.TrimSpace(claudeResponse.Message.Usage.ServiceTier); tier != "" {
+				claudeInfo.ServiceTier = tier
+			}
 			claudeInfo.InputTokensReported = claudeResponse.Message.Usage.HasInputTokens()
 			claudeInfo.OutputTokensReported = claudeResponse.Message.Usage.HasOutputTokens()
 			claudeInfo.Usage.PromptTokens = claudeResponse.Message.Usage.InputTokens
@@ -349,6 +371,12 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 	} else if claudeResponse.Type == "message_delta" {
 		if claudeResponse.Usage != nil {
 			claudeInfo.RawUsage = dto.MergeClaudeUsage(claudeInfo.RawUsage, claudeResponse.Usage)
+			if speed := strings.TrimSpace(claudeResponse.Usage.Speed); speed != "" {
+				claudeInfo.Speed = speed
+			}
+			if tier := strings.TrimSpace(claudeResponse.Usage.ServiceTier); tier != "" {
+				claudeInfo.ServiceTier = tier
+			}
 			claudeInfo.Usage.UsageSemantic = "anthropic"
 			if claudeResponse.Usage.HasInputTokens() {
 				claudeInfo.Usage.PromptTokens = claudeResponse.Usage.InputTokens

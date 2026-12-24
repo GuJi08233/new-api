@@ -79,10 +79,19 @@ func ResponsesRequestToChatCompletionsRequest(req *dto.OpenAIResponsesRequest) (
 	}
 
 	if req.Reasoning != nil {
-		out.ReasoningEffort = req.Reasoning.Effort
+		if req.Reasoning.HasPersistent() || req.Reasoning.HasExperimental() {
+			return nil, errors.New("Chat Completions API does not support reasoning.experimental / persistent")
+		}
+		if req.Reasoning.HasMode() {
+			return nil, errors.New("Chat Completions API does not support reasoning.mode")
+		}
+		out.ReasoningEffort = strings.TrimSpace(req.Reasoning.Effort)
 	}
-	if req.ServiceTier != "" {
-		out.ServiceTier, _ = common.Marshal(req.ServiceTier)
+	if tier := strings.TrimSpace(req.ServiceTier); tier != "" {
+		out.ServiceTier, err = common.Marshal(tier)
+		if err != nil {
+			return nil, fmt.Errorf("marshal service_tier: %w", err)
+		}
 	}
 	if len(req.ParallelToolCalls) > 0 && common.GetJsonType(req.ParallelToolCalls) == "boolean" {
 		var parallelToolCalls bool
@@ -335,25 +344,32 @@ func responsesRequestToolsToChat(raw json.RawMessage) ([]dto.ToolCallRequest, er
 	for _, tool := range tools {
 		toolType := strings.TrimSpace(common.Interface2String(tool["type"]))
 		if toolType == "function" {
+			fn := dto.FunctionRequest{
+				Name:        strings.TrimSpace(common.Interface2String(tool["name"])),
+				Description: common.Interface2String(tool["description"]),
+				Parameters:  tool["parameters"],
+			}
+			if strict, ok := tool["strict"].(bool); ok {
+				fn.Strict = &strict
+			}
 			out = append(out, dto.ToolCallRequest{
-				Type: "function",
-				Function: dto.FunctionRequest{
-					Name:        strings.TrimSpace(common.Interface2String(tool["name"])),
-					Description: common.Interface2String(tool["description"]),
-					Parameters:  tool["parameters"],
-				},
+				Type:     "function",
+				Function: fn,
 			})
 			continue
 		}
-
-		rawTool, err := common.Marshal(tool)
-		if err != nil {
-			return nil, err
+		if toolType == dto.CustomType {
+			rawTool, err := common.Marshal(tool)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, dto.ToolCallRequest{
+				Type:   toolType,
+				Custom: rawTool,
+			})
+			continue
 		}
-		out = append(out, dto.ToolCallRequest{
-			Type:   toolType,
-			Custom: rawTool,
-		})
+		return nil, fmt.Errorf("Chat Completions API does not support hosted Responses tool %q", toolType)
 	}
 	return out, nil
 }

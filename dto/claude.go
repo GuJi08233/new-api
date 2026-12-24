@@ -580,6 +580,8 @@ type ClaudeUsage struct {
 	ClaudeCacheCreation5mTokens int                  `json:"claude_cache_creation_5_m_tokens"`
 	ClaudeCacheCreation1hTokens int                  `json:"claude_cache_creation_1_h_tokens"`
 	ServerToolUse               *ClaudeServerToolUse `json:"server_tool_use,omitempty"`
+	ServiceTier                 string               `json:"service_tier,omitempty"`
+	Speed                       string               `json:"speed,omitempty"`
 	BillingUsage                *BillingUsage        `json:"billing_usage,omitempty"`
 	inputTokensPresent          bool
 	outputTokensPresent         bool
@@ -659,6 +661,12 @@ func MergeClaudeUsage(current, delta *ClaudeUsage) *ClaudeUsage {
 	if delta.ServerToolUse != nil {
 		tools := *delta.ServerToolUse
 		merged.ServerToolUse = &tools
+	}
+	if strings.TrimSpace(delta.ServiceTier) != "" {
+		merged.ServiceTier = strings.TrimSpace(delta.ServiceTier)
+	}
+	if strings.TrimSpace(delta.Speed) != "" {
+		merged.Speed = strings.TrimSpace(delta.Speed)
 	}
 	return merged
 }

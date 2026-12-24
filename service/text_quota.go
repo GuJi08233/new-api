@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/types"
 
@@ -295,6 +296,24 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 	ratio := dModelRatio.Mul(dGroupRatio)
 	summary.ToolCallSurchargeQuota = calculateTextToolCallSurcharge(ctx, relayInfo, &summary)
 
+	relayInfo.SpeedTierRatio = 0
+	relayInfo.SpeedTierRatioKey = ""
+	isTieredExpr := relayInfo.TieredBillingSnapshot != nil && relayInfo.TieredBillingSnapshot.BillingMode == billing_setting.BillingModeTieredExpr
+	speedTierRatio := 1.0
+	speedTierRatioKey := ""
+	if !isTieredExpr {
+		provider := "openai"
+		effectiveTier := relayInfo.ActualServiceTier
+		if summary.IsClaudeUsageSemantic || relayInfo.GetFinalRequestRelayFormat() == types.RelayFormatClaude {
+			provider = "claude"
+			effectiveTier = relayInfo.ActualSpeed
+		}
+		if resolvedRatio, matchedKey, ok := billing_setting.ResolveSpeedTierRatio(provider, summary.ModelName, effectiveTier); ok {
+			speedTierRatio = resolvedRatio
+			speedTierRatioKey = matchedKey
+		}
+	}
+
 	var audioInputQuota decimal.Decimal
 	if !relayInfo.PriceData.UsePrice {
 		baseTokens := dPromptTokens
@@ -349,9 +368,11 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 
 		promptQuota := baseTokens.Add(cachedTokensWithRatio).Add(imageTokensWithRatio).Add(cachedCreationTokensWithRatio)
 		completionQuota := dCompletionTokens.Mul(dCompletionRatio)
-		quotaCalculateDecimal := promptQuota.Add(completionQuota).Mul(ratio)
-		quotaCalculateDecimal = quotaCalculateDecimal.Add(summary.ToolCallSurchargeQuota)
-		quotaCalculateDecimal = quotaCalculateDecimal.Add(audioInputQuota)
+		tokenQuota := promptQuota.Add(completionQuota).Mul(ratio).Add(audioInputQuota)
+		if speedTierRatio != 1.0 {
+			tokenQuota = tokenQuota.Mul(decimal.NewFromFloat(speedTierRatio))
+		}
+		quotaCalculateDecimal := tokenQuota.Add(summary.ToolCallSurchargeQuota)
 		quotaCalculateDecimal = relayInfo.PriceData.ApplyOtherRatiosToDecimal(quotaCalculateDecimal)
 
 		if !ratio.IsZero() && quotaCalculateDecimal.LessThanOrEqual(decimal.Zero) {
@@ -361,13 +382,20 @@ func calculateTextQuotaSummary(ctx *gin.Context, relayInfo *relaycommon.RelayInf
 		summary.Quota = quota
 		noteQuotaClamp(relayInfo, clamp)
 	} else {
-		quotaCalculateDecimal := dModelPrice.Mul(dQuotaPerUnit).Mul(dGroupRatio)
-		quotaCalculateDecimal = quotaCalculateDecimal.Add(summary.ToolCallSurchargeQuota)
-		quotaCalculateDecimal = quotaCalculateDecimal.Add(audioInputQuota)
+		basePriceQuota := dModelPrice.Mul(dQuotaPerUnit).Mul(dGroupRatio)
+		if speedTierRatio != 1.0 {
+			basePriceQuota = basePriceQuota.Mul(decimal.NewFromFloat(speedTierRatio))
+		}
+		quotaCalculateDecimal := basePriceQuota.Add(summary.ToolCallSurchargeQuota).Add(audioInputQuota)
 		quotaCalculateDecimal = relayInfo.PriceData.ApplyOtherRatiosToDecimal(quotaCalculateDecimal)
 		quota, clamp := common.QuotaFromDecimalChecked(quotaCalculateDecimal)
 		summary.Quota = quota
 		noteQuotaClamp(relayInfo, clamp)
+	}
+
+	if !isTieredExpr && speedTierRatio != 1.0 {
+		relayInfo.SpeedTierRatio = speedTierRatio
+		relayInfo.SpeedTierRatioKey = speedTierRatioKey
 	}
 
 	if !summary.hasBillableUsage() {
@@ -414,6 +442,8 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 			tieredBillingApplied = true
 			tieredResult = tieredRes
 			summary.Quota = composeTieredTextQuota(relayInfo, summary, tieredQuota, tieredRes)
+			relayInfo.SpeedTierRatio = 0
+			relayInfo.SpeedTierRatioKey = ""
 		}
 	}
 

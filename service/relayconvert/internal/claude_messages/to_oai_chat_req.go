@@ -1,6 +1,8 @@
 package claudemessages
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -42,6 +44,21 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info *re
 		openAIRequest.Stream = common.GetPointer(*claudeRequest.Stream)
 	}
 
+	if effort := resolveClaudeReasoningEffort(claudeRequest); effort != "" {
+		openAIRequest.ReasoningEffort = effort
+	}
+
+	mappedServiceTier, err := mapClaudeTierToOpenAIServiceTier(claudeRequest.Speed, claudeRequest.ServiceTier)
+	if err != nil {
+		return nil, err
+	}
+	if mappedServiceTier != "" {
+		openAIRequest.ServiceTier, err = common.Marshal(mappedServiceTier)
+		if err != nil {
+			return nil, fmt.Errorf("marshal service_tier: %w", err)
+		}
+	}
+
 	isOpenRouter := relaymeta.RelayInfoChannelType(info) == constant.ChannelTypeOpenRouter
 	if isOpenRouter {
 		if effort := claudeRequest.GetEfforts(); effort != "" {
@@ -80,20 +97,31 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info *re
 		openAIRequest.Stop = claudeRequest.StopSequences
 	}
 
-	tools, _ := common.Any2Type[[]dto.Tool](claudeRequest.Tools)
-	openAITools := make([]dto.ToolCallRequest, 0)
-	for _, claudeTool := range tools {
-		openAITool := dto.ToolCallRequest{
-			Type: "function",
-			Function: dto.FunctionRequest{
-				Name:        claudeTool.Name,
-				Description: claudeTool.Description,
-				Parameters:  claudeTool.InputSchema,
-			},
+	if claudeRequest.Tools != nil {
+		rawTools, err := common.Any2Type[[]map[string]any](claudeRequest.Tools)
+		if err != nil {
+			return nil, fmt.Errorf("invalid Claude tools: %w", err)
 		}
-		openAITools = append(openAITools, openAITool)
+		openAITools := make([]dto.ToolCallRequest, 0, len(rawTools))
+		for _, rawTool := range rawTools {
+			if typ, _ := rawTool["type"].(string); typ != "" && typ != "custom" {
+				return nil, fmt.Errorf("Claude server tool type %q cannot be converted to an OpenAI function", typ)
+			}
+			fn := dto.FunctionRequest{
+				Name:        common.Interface2String(rawTool["name"]),
+				Description: common.Interface2String(rawTool["description"]),
+				Parameters:  rawTool["input_schema"],
+			}
+			if strict, ok := rawTool["strict"].(bool); ok {
+				fn.Strict = &strict
+			}
+			openAITools = append(openAITools, dto.ToolCallRequest{
+				Type:     "function",
+				Function: fn,
+			})
+		}
+		openAIRequest.Tools = openAITools
 	}
-	openAIRequest.Tools = openAITools
 
 	openAIMessages := make([]dto.Message, 0)
 	if claudeRequest.System != nil {
@@ -210,6 +238,78 @@ func ClaudeMessagesRequestToOpenAIChat(claudeRequest dto.ClaudeRequest, info *re
 
 	openAIRequest.Messages = openAIMessages
 	return &openAIRequest, nil
+}
+
+func resolveClaudeReasoningEffort(req dto.ClaudeRequest) string {
+	if effort := strings.TrimSpace(req.GetEfforts()); effort != "" {
+		return effort
+	}
+	if req.Thinking == nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(req.Thinking.Type)) {
+	case "disabled":
+		return "none"
+	case "adaptive":
+		return "high"
+	case "enabled":
+		return claudeBudgetToReasoningEffort(req.Thinking.GetBudgetTokens())
+	default:
+		return ""
+	}
+}
+
+func claudeBudgetToReasoningEffort(budget int) string {
+	switch {
+	case budget <= 0:
+		return "medium"
+	case budget <= 1536:
+		return "low"
+	case budget < 4096:
+		return "medium"
+	case budget < 8192:
+		return "high"
+	case budget < 16384:
+		return "xhigh"
+	default:
+		return "max"
+	}
+}
+
+func mapClaudeTierToOpenAIServiceTier(rawSpeed json.RawMessage, rawServiceTier string) (string, error) {
+	var speed string
+	if len(rawSpeed) > 0 && common.GetJsonType(rawSpeed) != "null" {
+		if err := common.Unmarshal(rawSpeed, &speed); err != nil {
+			return "", fmt.Errorf("invalid Claude speed: %w", err)
+		}
+		speed = strings.ToLower(strings.TrimSpace(speed))
+	}
+	serviceTier := strings.ToLower(strings.TrimSpace(rawServiceTier))
+
+	if speed == "fast" && serviceTier == "standard_only" {
+		return "", errors.New("contradictory Claude request: speed=\"fast\" cannot be combined with service_tier=\"standard_only\"")
+	}
+	if speed != "" {
+		switch speed {
+		case "fast":
+			return "priority", nil
+		case "standard":
+			return "default", nil
+		default:
+			return "", fmt.Errorf("unsupported Claude speed %q", speed)
+		}
+	}
+	if serviceTier != "" {
+		switch serviceTier {
+		case "auto":
+			return "auto", nil
+		case "standard_only":
+			return "default", nil
+		default:
+			return "", fmt.Errorf("unsupported Claude service_tier %q", serviceTier)
+		}
+	}
+	return "", nil
 }
 
 func requestToJSONString(v interface{}) string {

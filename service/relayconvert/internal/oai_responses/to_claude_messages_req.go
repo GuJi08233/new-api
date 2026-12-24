@@ -1,6 +1,8 @@
 package oairesponses
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -11,6 +13,8 @@ import (
 	sharedclaude "github.com/QuantumNous/new-api/service/relayconvert/internal/shared/claude"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 func convertOpenAIResponsesRequestToClaudeMessages(c *gin.Context, _ *relaycommon.RelayInfo, request any) (any, error) {
@@ -46,7 +50,7 @@ func OpenAIResponsesRequestToClaudeMessages(c *gin.Context, req *dto.OpenAIRespo
 		claudeRequest.MaxTokens = &defaultMaxTokens
 	}
 
-	functions, err := RequestFunctionDeclarations(req.Tools)
+	functions, err := RequestFunctionDeclarationsStrict(req.Tools)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +65,12 @@ func OpenAIResponsesRequestToClaudeMessages(c *gin.Context, req *dto.OpenAIRespo
 	if toolChoice != nil || RawJSONPresent(req.ParallelToolCalls) {
 		claudeRequest.ToolChoice = sharedclaude.MapOpenAIToolChoice(toolChoice, ParallelToolCalls(req.ParallelToolCalls))
 	}
-	applyResponsesReasoningToClaude(req, claudeRequest)
+	if err := applyResponsesReasoningToClaude(req, claudeRequest); err != nil {
+		return nil, err
+	}
+	if err := applyOpenAIServiceTierToClaude(req.ServiceTier, claudeRequest); err != nil {
+		return nil, err
+	}
 
 	systemMessages := make([]dto.ClaudeMediaMessage, 0)
 	if RawJSONPresent(req.Instructions) {
@@ -154,24 +163,101 @@ func responsesFunctionParametersToClaudeInputSchema(parameters any) map[string]i
 	}
 }
 
-func applyResponsesReasoningToClaude(req *dto.OpenAIResponsesRequest, claudeRequest *dto.ClaudeRequest) {
-	effort := ReasoningEffort(req)
+func isClaudeAdaptiveModel(model string) bool {
+	lower := strings.ToLower(strings.TrimSpace(model))
+	return strings.Contains(lower, "opus-4-6") ||
+		strings.Contains(lower, "opus-4-7") ||
+		strings.Contains(lower, "opus-4-8") ||
+		strings.Contains(lower, "sonnet-4-6")
+}
+
+func mergeClaudeOutputConfigEffort(existing json.RawMessage, effort string) json.RawMessage {
+	base := []byte("{}")
+	if gjson.ValidBytes(existing) && gjson.ParseBytes(existing).IsObject() {
+		base = existing
+	}
+	updated, err := sjson.SetBytes(base, "effort", effort)
+	if err != nil {
+		return existing
+	}
+	return json.RawMessage(updated)
+}
+
+func applyResponsesReasoningToClaude(req *dto.OpenAIResponsesRequest, claudeRequest *dto.ClaudeRequest) error {
+	if req == nil || req.Reasoning == nil {
+		return nil
+	}
+	if req.Reasoning.HasPersistent() || req.Reasoning.HasExperimental() {
+		return errors.New("Claude Messages API does not support reasoning.experimental / persistent")
+	}
+	if req.Reasoning.HasMode() {
+		return errors.New("Claude Messages API does not support reasoning.mode")
+	}
+
+	effort := strings.ToLower(strings.TrimSpace(req.Reasoning.Effort))
 	switch effort {
-	case "low":
+	case "":
+	case "none":
 		claudeRequest.Thinking = &dto.Thinking{
-			Type:         "enabled",
-			BudgetTokens: common.GetPointer(1280),
+			Type: "disabled",
 		}
-	case "medium":
-		claudeRequest.Thinking = &dto.Thinking{
-			Type:         "enabled",
-			BudgetTokens: common.GetPointer(2048),
+	case "minimal", "low", "medium", "high", "xhigh", "max":
+		if isClaudeAdaptiveModel(claudeRequest.Model) {
+			claudeRequest.Thinking = &dto.Thinking{
+				Type: "adaptive",
+			}
+			mappedEffort := effort
+			if mappedEffort == "minimal" {
+				mappedEffort = "low"
+			}
+			claudeRequest.OutputConfig = mergeClaudeOutputConfigEffort(claudeRequest.OutputConfig, mappedEffort)
+		} else {
+			budgets := map[string]int{
+				"minimal": 1024,
+				"low":     1280,
+				"medium":  2048,
+				"high":    4096,
+				"xhigh":   8192,
+				"max":     16384,
+			}
+			budget := budgets[effort]
+			if claudeRequest.MaxTokens != nil && *claudeRequest.MaxTokens > 1024 && budget >= int(*claudeRequest.MaxTokens) {
+				budget = int(*claudeRequest.MaxTokens) - 1
+			}
+			claudeRequest.Thinking = &dto.Thinking{
+				Type:         "enabled",
+				BudgetTokens: common.GetPointer(budget),
+			}
 		}
-	case "high":
-		claudeRequest.Thinking = &dto.Thinking{
-			Type:         "enabled",
-			BudgetTokens: common.GetPointer(4096),
+	}
+
+	if summary := strings.ToLower(strings.TrimSpace(req.Reasoning.EffectiveSummary())); summary != "" &&
+		claudeRequest.Thinking != nil && claudeRequest.Thinking.Type != "disabled" {
+		if summary == "none" {
+			claudeRequest.Thinking.Display = "omitted"
+		} else {
+			claudeRequest.Thinking.Display = "summarized"
 		}
+	}
+	return nil
+}
+
+func applyOpenAIServiceTierToClaude(rawTier string, claudeRequest *dto.ClaudeRequest) error {
+	tier := strings.ToLower(strings.TrimSpace(rawTier))
+	switch tier {
+	case "":
+		return nil
+	case "priority", "fast":
+		claudeRequest.Speed = json.RawMessage(`"fast"`)
+		return nil
+	case "default":
+		claudeRequest.Speed = json.RawMessage(`"standard"`)
+		return nil
+	case "auto":
+		claudeRequest.ServiceTier = "auto"
+		return nil
+	default:
+		return fmt.Errorf("Claude Messages API does not support OpenAI service_tier %q", tier)
 	}
 }
 

@@ -2,6 +2,7 @@ package oaichat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/reasoning"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 const (
@@ -31,7 +34,11 @@ func OpenAIChatRequestToClaudeMessages(c *gin.Context, textRequest dto.GeneralOp
 	claudeTools := make([]any, 0, len(textRequest.Tools))
 
 	for _, tool := range textRequest.Tools {
-		if params, ok := tool.Function.Parameters.(map[string]any); ok || tool.Type == "function" {
+		toolType := strings.TrimSpace(tool.Type)
+		if toolType != "" && toolType != "function" {
+			return nil, fmt.Errorf("Claude Messages API does not support non-function tool type %q", toolType)
+		}
+		if params, ok := tool.Function.Parameters.(map[string]any); ok || toolType == "function" {
 			claudeTool := dto.Tool{
 				Name:        tool.Function.Name,
 				Description: tool.Function.Description,
@@ -135,7 +142,7 @@ func OpenAIChatRequestToClaudeMessages(c *gin.Context, textRequest dto.GeneralOp
 		claudeRequest.Thinking = &dto.Thinking{
 			Type: "adaptive",
 		}
-		claudeRequest.OutputConfig = json.RawMessage(fmt.Sprintf(`{"effort":"%s"}`, effortLevel))
+		claudeRequest.OutputConfig = mergeChatToClaudeOutputConfigEffort(claudeRequest.OutputConfig, effortLevel)
 		if strings.HasPrefix(baseModel, "claude-opus-4-7") ||
 			strings.HasPrefix(baseModel, "claude-opus-4-8") {
 			claudeRequest.Thinking.Display = "summarized"
@@ -153,7 +160,7 @@ func OpenAIChatRequestToClaudeMessages(c *gin.Context, textRequest dto.GeneralOp
 		if strings.HasPrefix(trimmedModel, "claude-opus-4-7") ||
 			strings.HasPrefix(trimmedModel, "claude-opus-4-8") {
 			claudeRequest.Thinking = &dto.Thinking{Type: "adaptive", Display: "summarized"}
-			claudeRequest.OutputConfig = json.RawMessage(`{"effort":"high"}`)
+			claudeRequest.OutputConfig = mergeChatToClaudeOutputConfigEffort(claudeRequest.OutputConfig, "high")
 			claudeRequest.Temperature = nil
 			claudeRequest.TopP = nil
 			claudeRequest.TopK = nil
@@ -174,39 +181,11 @@ func OpenAIChatRequestToClaudeMessages(c *gin.Context, textRequest dto.GeneralOp
 		}
 	}
 
-	if textRequest.ReasoningEffort != "" {
-		switch textRequest.ReasoningEffort {
-		case "low":
-			claudeRequest.Thinking = &dto.Thinking{
-				Type:         "enabled",
-				BudgetTokens: common.GetPointer[int](1280),
-			}
-		case "medium":
-			claudeRequest.Thinking = &dto.Thinking{
-				Type:         "enabled",
-				BudgetTokens: common.GetPointer[int](2048),
-			}
-		case "high":
-			claudeRequest.Thinking = &dto.Thinking{
-				Type:         "enabled",
-				BudgetTokens: common.GetPointer[int](4096),
-			}
-		}
+	if err := applyChatReasoningToClaude(&textRequest, &claudeRequest); err != nil {
+		return nil, err
 	}
-
-	if textRequest.Reasoning != nil {
-		var reasoningConfig openRouterRequestReasoning
-		if err := common.Unmarshal(textRequest.Reasoning, &reasoningConfig); err != nil {
-			return nil, err
-		}
-
-		budgetTokens := reasoningConfig.MaxTokens
-		if budgetTokens > 0 {
-			claudeRequest.Thinking = &dto.Thinking{
-				Type:         "enabled",
-				BudgetTokens: &budgetTokens,
-			}
-		}
+	if err := applyChatServiceTierToClaude(textRequest.ServiceTier, &claudeRequest); err != nil {
+		return nil, err
 	}
 
 	if textRequest.Stop != nil {
@@ -415,4 +394,131 @@ func OpenAIChatRequestToClaudeMessages(c *gin.Context, textRequest dto.GeneralOp
 	claudeRequest.Prompt = ""
 	claudeRequest.Messages = claudeMessages
 	return &claudeRequest, nil
+}
+
+func isChatClaudeAdaptiveModel(model string) bool {
+	lower := strings.ToLower(strings.TrimSpace(model))
+	return strings.Contains(lower, "opus-4-6") ||
+		strings.Contains(lower, "opus-4-7") ||
+		strings.Contains(lower, "opus-4-8") ||
+		strings.Contains(lower, "sonnet-4-6")
+}
+
+func mergeChatToClaudeOutputConfigEffort(existing json.RawMessage, effort string) json.RawMessage {
+	base := []byte("{}")
+	if gjson.ValidBytes(existing) && gjson.ParseBytes(existing).IsObject() {
+		base = existing
+	}
+	updated, err := sjson.SetBytes(base, "effort", effort)
+	if err != nil {
+		return existing
+	}
+	return json.RawMessage(updated)
+}
+
+func applyChatReasoningToClaude(textRequest *dto.GeneralOpenAIRequest, claudeRequest *dto.ClaudeRequest) error {
+	effort := strings.ToLower(strings.TrimSpace(textRequest.ReasoningEffort))
+	var summary string
+	var explicitBudget int
+
+	if len(textRequest.Reasoning) > 0 && common.GetJsonType(textRequest.Reasoning) != "null" {
+		var dtoReasoning dto.Reasoning
+		if err := common.Unmarshal(textRequest.Reasoning, &dtoReasoning); err != nil {
+			return err
+		}
+		if dtoReasoning.HasPersistent() || dtoReasoning.HasExperimental() {
+			return errors.New("Claude Messages API does not support reasoning.experimental / persistent")
+		}
+		if dtoReasoning.HasMode() {
+			return errors.New("Claude Messages API does not support reasoning.mode")
+		}
+		if e := strings.ToLower(strings.TrimSpace(dtoReasoning.Effort)); e != "" {
+			effort = e
+		}
+		summary = strings.ToLower(strings.TrimSpace(dtoReasoning.EffectiveSummary()))
+
+		var reasoningConfig openRouterRequestReasoning
+		if err := common.Unmarshal(textRequest.Reasoning, &reasoningConfig); err != nil {
+			return err
+		}
+		explicitBudget = reasoningConfig.MaxTokens
+	}
+
+	if explicitBudget > 0 {
+		claudeRequest.Thinking = &dto.Thinking{
+			Type:         "enabled",
+			BudgetTokens: &explicitBudget,
+		}
+	} else {
+		switch effort {
+		case "":
+		case "none":
+			claudeRequest.Thinking = &dto.Thinking{
+				Type: "disabled",
+			}
+		case "minimal", "low", "medium", "high", "xhigh", "max":
+			if isChatClaudeAdaptiveModel(claudeRequest.Model) {
+				claudeRequest.Thinking = &dto.Thinking{
+					Type: "adaptive",
+				}
+				mappedEffort := effort
+				if mappedEffort == "minimal" {
+					mappedEffort = "low"
+				}
+				claudeRequest.OutputConfig = mergeChatToClaudeOutputConfigEffort(claudeRequest.OutputConfig, mappedEffort)
+			} else {
+				budgets := map[string]int{
+					"minimal": 1024,
+					"low":     1280,
+					"medium":  2048,
+					"high":    4096,
+					"xhigh":   8192,
+					"max":     16384,
+				}
+				budget := budgets[effort]
+				if claudeRequest.MaxTokens != nil && *claudeRequest.MaxTokens > 1024 && budget >= int(*claudeRequest.MaxTokens) {
+					budget = int(*claudeRequest.MaxTokens) - 1
+				}
+				claudeRequest.Thinking = &dto.Thinking{
+					Type:         "enabled",
+					BudgetTokens: common.GetPointer(budget),
+				}
+			}
+		}
+	}
+
+	if summary != "" && claudeRequest.Thinking != nil && claudeRequest.Thinking.Type != "disabled" {
+		if summary == "none" {
+			claudeRequest.Thinking.Display = "omitted"
+		} else {
+			claudeRequest.Thinking.Display = "summarized"
+		}
+	}
+	return nil
+}
+
+func applyChatServiceTierToClaude(raw json.RawMessage, claudeRequest *dto.ClaudeRequest) error {
+	if len(raw) == 0 || common.GetJsonType(raw) == "null" {
+		return nil
+	}
+	var tier string
+	if err := common.Unmarshal(raw, &tier); err != nil {
+		return fmt.Errorf("invalid service_tier: %w", err)
+	}
+	tier = strings.ToLower(strings.TrimSpace(tier))
+	switch tier {
+	case "":
+		return nil
+	case "priority", "fast":
+		claudeRequest.Speed = json.RawMessage(`"fast"`)
+		return nil
+	case "default":
+		claudeRequest.Speed = json.RawMessage(`"standard"`)
+		return nil
+	case "auto":
+		claudeRequest.ServiceTier = "auto"
+		return nil
+	default:
+		return fmt.Errorf("Claude Messages API does not support OpenAI service_tier %q", tier)
+	}
 }

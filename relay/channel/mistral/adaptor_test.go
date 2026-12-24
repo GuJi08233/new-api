@@ -925,3 +925,44 @@ func TestMistralImageChunkSerializationAndDetailNormalization(t *testing.T) {
 		assert.JSONEq(t, `[{"type":"text","text":"captured"}]`, gjson.GetBytes(body, "messages.2.content").Raw)
 	})
 }
+
+func TestConvertOpenAIResponsesRequestRejectsUnsupportedFeaturesExplicitly(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		wantErr string
+	}{
+		{
+			name:    "persistent reasoning",
+			raw:     `{"model":"mistral-large-4","input":"hi","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}}}`,
+			wantErr: "persistent",
+		},
+		{
+			name:    "experimental reasoning",
+			raw:     `{"model":"mistral-large-4","input":"hi","reasoning":{"experimental":{"custom_flag":true}}}`,
+			wantErr: "experimental",
+		},
+		{
+			name:    "reasoning mode",
+			raw:     `{"model":"mistral-large-4","input":"hi","reasoning":{"mode":"pro"}}`,
+			wantErr: "reasoning.mode",
+		},
+		{
+			name:    "hosted clock tool",
+			raw:     `{"model":"mistral-large-4","input":"hi","tools":[{"type":"clock","timezone":"UTC"}]}`,
+			wantErr: "clock",
+		},
+	}
+
+	for _, mode := range []int{relayconstant.RelayModeResponses, relayconstant.RelayModeResponsesInputTokens} {
+		for _, tt := range tests {
+			t.Run(fmt.Sprintf("mode_%d_%s", mode, tt.name), func(t *testing.T) {
+				var req dto.OpenAIResponsesRequest
+				require.NoError(t, common.UnmarshalJsonStr(tt.raw, &req))
+				_, err := (&Adaptor{}).ConvertOpenAIResponsesRequest(nil, &relaycommon.RelayInfo{RelayMode: mode}, req)
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+			})
+		}
+	}
+}

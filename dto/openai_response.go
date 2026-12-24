@@ -38,13 +38,14 @@ type OpenAITextResponseChoice struct {
 }
 
 type OpenAITextResponse struct {
-	Id      string                     `json:"id"`
-	Model   string                     `json:"model"`
-	Object  string                     `json:"object"`
-	Created any                        `json:"created"`
-	Choices []OpenAITextResponseChoice `json:"choices"`
-	Error   any                        `json:"error,omitempty"`
-	Usage   `json:"usage"`
+	Id          string                     `json:"id"`
+	Model       string                     `json:"model"`
+	Object      string                     `json:"object"`
+	Created     any                        `json:"created"`
+	Choices     []OpenAITextResponseChoice `json:"choices"`
+	ServiceTier string                     `json:"service_tier,omitempty"`
+	Error       any                        `json:"error,omitempty"`
+	Usage       `json:"usage"`
 }
 
 // GetOpenAIError 从动态错误类型中提取OpenAIError结构
@@ -145,6 +146,7 @@ type ChatCompletionsStreamResponse struct {
 	Created           int64                                 `json:"created"`
 	Model             string                                `json:"model"`
 	SystemFingerprint *string                               `json:"system_fingerprint"`
+	ServiceTier       string                                `json:"service_tier,omitempty"`
 	Choices           []ChatCompletionsStreamResponseChoice `json:"choices"`
 	Usage             *Usage                                `json:"usage"`
 }
@@ -192,6 +194,7 @@ func (c *ChatCompletionsStreamResponse) Copy() *ChatCompletionsStreamResponse {
 		Created:           c.Created,
 		Model:             c.Model,
 		SystemFingerprint: c.SystemFingerprint,
+		ServiceTier:       c.ServiceTier,
 		Choices:           choices,
 		Usage:             c.Usage,
 	}
@@ -304,6 +307,7 @@ type OpenAIResponsesResponse struct {
 	ParallelToolCalls  bool               `json:"parallel_tool_calls"`
 	PreviousResponseID json.RawMessage    `json:"previous_response_id"`
 	Reasoning          *Reasoning         `json:"reasoning"`
+	ServiceTier        string             `json:"service_tier,omitempty"`
 	Store              bool               `json:"store"`
 	Temperature        float64            `json:"temperature"`
 	ToolChoice         json.RawMessage    `json:"tool_choice"`
