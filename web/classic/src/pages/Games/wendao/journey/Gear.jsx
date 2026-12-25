@@ -22,6 +22,7 @@ import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Anvil,
   Bookmark,
+  ChevronDown,
   FlaskConical,
   Footprints,
   Gem,
@@ -31,6 +32,7 @@ import {
   RefreshCw,
   Save,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Swords,
   Trash2,
@@ -67,6 +69,7 @@ import {
   getSkillNames,
   getWeaponNames,
 } from '../doufa/text';
+import BuildWorkbench from './BuildWorkbench';
 import { getKeyText } from './text';
 
 const SLOT_ICONS = {
@@ -89,11 +92,23 @@ const formatModTags = (mods, t) => {
 };
 
 // 本命法器(四槽位 + 五行套装 + 行囊) + 旧法宝祭炼与丹符；出战武器另在世界配置。
-const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
+const Gear = ({
+  info,
+  hero,
+  res,
+  rare,
+  busy,
+  act,
+  onGo,
+  onEquip,
+  onPractice,
+  initialSelection,
+}) => {
   const { t } = useTranslation();
   const text = useDungeonText();
   const shell = useContext(WendaoContext);
   const effectiveRare = rare ?? shell?.heroState?.rare;
+  const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(initialSelection));
   const [slotFilter, setSlotFilter] = useState('all');
   const [presetNames, setPresetNames] = useState({});
   const [bulkGrade, setBulkGrade] = useState(0);
@@ -210,6 +225,28 @@ const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
 
   return (
     <div className='jn-gear'>
+      <button
+        type='button'
+        className='wb-toggle'
+        data-testid='workbench-toggle'
+        aria-expanded={workbenchOpen}
+        onClick={() => setWorkbenchOpen((open) => !open)}
+      >
+        <SlidersHorizontal size={16} aria-hidden />
+        {t('wendao.workbench.title')}
+        <ChevronDown size={16} aria-hidden />
+      </button>
+      {workbenchOpen && (
+        <BuildWorkbench
+          info={info}
+          hero={hero}
+          busy={busy}
+          act={act}
+          onEquip={onEquip}
+          onPractice={onPractice}
+          initialSelection={initialSelection}
+        />
+      )}
       <div className='eq-section' data-testid='build-presets-section'>
         <div className='jn-gear-head'>
           <h5 className='inline-flex items-center gap-1.5'>

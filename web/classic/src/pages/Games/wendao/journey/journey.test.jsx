@@ -617,6 +617,65 @@ describe('DoufaPractice', () => {
     },
   );
 
+  test('gear workbench sends the uncommitted build to the 30 second dummy', async () => {
+    const store = makeStore({
+      hero: makeHero({
+        class: 'warrior',
+        gear_bag: [
+          { id: 1, slot: 'robe', element: 0, base: { stat: 'vigor', val: 20 } },
+          { id: 2, slot: 'boots', element: 0, base: { stat: 'speed', val: 8 } },
+        ],
+        beasts: [{ id: 3, kind: 'baihu', power: 12, mods: { damage: 5 } }],
+        build_presets: [
+          {
+            equip: { robe: 1, boots: 2 },
+            beast: 3,
+            weapons: ['fan'],
+            skill: 'nova',
+          },
+        ],
+      }),
+    });
+    store.worldState.duelBook.arms = {
+      weapons: ['sword', 'fan'],
+      skills: ['quake', 'nova'],
+      loadout: { weapons: ['sword'], skill: 'quake' },
+    };
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    const click = (id) =>
+      act(() =>
+        rendered.root.findByProps({ 'data-testid': id }).props.onClick(),
+      );
+    click('journey-action-gear');
+    click('workbench-toggle');
+    click('workbench-mode-0');
+    click('workbench-practice');
+    globalThis.document ??= new EventTarget();
+    act(() =>
+      rendered.root
+        .findByProps({ theme: 'solid', block: true })
+        .props.onClick(),
+    );
+    const { setup, durationTicks } = rendered.root.findByType(Fight).props;
+    expect(durationTicks).toBe(1800);
+    expect(setup).toMatchObject({
+      weapons: ['fan'],
+      skill: 'nova',
+      mods: { vigor: 20, speed: 8, damage: 13, pierce: 1 },
+      beast: { kind: 'baihu', resonance: true },
+    });
+    expect(store.patchState).not.toHaveBeenCalled();
+    act(() => rendered.root.findByType(Fight).props.onExit());
+    click('wendao-sheet-close');
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'workbench-mode-0' }).props[
+        'aria-pressed'
+      ],
+    ).toBe(true);
+  });
+
   test('keeps boss scales while the dummy stays at 50000 HP', () => {
     const game = mountPractice();
     game.click('encounter-leviathan');

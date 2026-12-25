@@ -670,3 +670,43 @@ test('wendao.spark.* covers all themes, choices and reward variants in seven loc
     }
   }
 });
+
+test('Build workbench covers all labels and placeholders in seven locales', () => {
+  const keys = (translation) =>
+    Object.keys(translation)
+      .filter((key) => key.startsWith('wendao.workbench.'))
+      .sort();
+  const source = readLocale('zh-CN').data.translation;
+  const expected = keys(source);
+  for (const key of [
+    'title',
+    'apply',
+    'practice',
+    'style.resonance',
+    'scope',
+  ]) {
+    expect(expected).toContain('wendao.workbench.' + key);
+  }
+  for (const lang of LOCALES) {
+    const {
+      data: { translation },
+      duplicates,
+    } = readLocale(lang);
+    expect(duplicates, lang).toEqual([]);
+    expect(keys(translation), lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

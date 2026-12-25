@@ -130,7 +130,7 @@ const JourneyPage = () => {
   const { isActive } = useContext(WendaoPanelContext);
   const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
-  const arms = worldState?.duelBook?.arms || null;
+  const arms = worldState?.duelBook?.arms ?? hero?.arms ?? null;
   // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
   const pendingWeek = useWendaoNow((now) =>
     Boolean(hero?.battle?.trial && hero.weekly?.ends <= now),
@@ -147,6 +147,11 @@ const JourneyPage = () => {
   const [subSheet, setSubSheet] = useState(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [practiceSource, setPracticeSource] = useState(null);
+  const [workbenchTrial, setWorkbenchTrial] = useState(null);
+  // The gear sheet unmounts during practice. Restore only local selections on return.
+  useEffect(() => {
+    if (subSheet !== 'gear') setWorkbenchTrial(null);
+  }, [subSheet]);
   const [pendingFirstFight, setPendingFirstFight] = useState(null);
   const [createTrialLock, setCreateTrialLock] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -421,7 +426,20 @@ const JourneyPage = () => {
             data.hero,
           );
         }
-        patchState?.(data);
+        // Preset actions return a HeroView, whereas /duel/arms returns a book.
+        // Keep the dock and the workbench on the same loadout without a refetch.
+        if (
+          action === 'apply_build_preset' &&
+          data.hero?.arms &&
+          worldState?.duelBook
+        ) {
+          patchState?.({
+            ...data,
+            book: { ...worldState.duelBook, arms: data.hero.arms },
+          });
+        } else {
+          patchState?.(data);
+        }
         setFight(
           (current) =>
             data.fight ||
@@ -488,6 +506,7 @@ const JourneyPage = () => {
     [
       notify,
       patchState,
+      worldState?.duelBook,
       refreshAgenda,
       sectText,
       syncTravelHero,
@@ -1125,10 +1144,17 @@ const JourneyPage = () => {
           >
             <Gear
               info={info}
-              hero={hero}
+              hero={arms && arms !== hero.arms ? { ...hero, arms } : hero}
               res={heroState.res}
-              busy={busy}
+              busy={busy || armsBusy}
               act={act}
+              onEquip={equipArms}
+              initialSelection={workbenchTrial?.selection}
+              onPractice={(build, selection) => {
+                setWorkbenchTrial({ build, selection });
+                setPracticeSource('workbench');
+                setPracticeOpen(true);
+              }}
               onGo={(target) => {
                 setSubSheet(null);
                 go?.({ part: 'journey', ...target });
@@ -1350,6 +1376,9 @@ const JourneyPage = () => {
         {hero && practiceOpen && (
           <DoufaPractice
             hero={hero}
+            initialBuild={
+              practiceSource === 'workbench' ? workbenchTrial?.build : null
+            }
             compact
             notice={
               practiceSource === 'defeat' || practiceSource === 'first-fight'

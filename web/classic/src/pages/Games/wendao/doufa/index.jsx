@@ -283,6 +283,7 @@ export default function DoufaPractice({
   hero,
   compact = false,
   initialClass,
+  initialBuild,
   trialMode = false,
   notice = '',
   onBackToPick,
@@ -295,14 +296,20 @@ export default function DoufaPractice({
   const startingClass = resolveInitialClass(initialClass, resolvedHero?.class);
   const [cls, setCls] = useState(startingClass);
   const [weapons, setWeapons] = useState(() =>
-    content.classes[startingClass].weapons.slice(),
+    initialBuild?.weapons?.length
+      ? initialBuild.weapons
+      : content.classes[startingClass].weapons.slice(),
   );
   const [skill, setSkill] = useState(
-    () => content.classes[startingClass].skill.kind,
+    () => initialBuild?.skill || content.classes[startingClass].skill.kind,
   );
-  const [room, setRoom] = useState(() => content.trial.room);
-  const [encounterId, setEncounterId] = useState('standard');
-  const [useHeroBuild, setUseHeroBuild] = useState(false);
+  const [room, setRoom] = useState(() =>
+    initialBuild ? 'altar' : content.trial.room,
+  );
+  const [encounterId, setEncounterId] = useState(
+    initialBuild ? 'training_dummy' : 'standard',
+  );
+  const [useHeroBuild, setUseHeroBuild] = useState(Boolean(initialBuild));
   const [selectedHpScale, setHpScale] = useState(100);
   const [selectedDmgScale, setDmgScale] = useState(100);
   const [phase, setPhase] = useState(trialMode ? 'brief' : 'pick');
@@ -348,8 +355,8 @@ export default function DoufaPractice({
     };
   }, [t]);
   const heroProfile = useMemo(
-    () => buildHeroPracticeProfile(resolvedHero),
-    [resolvedHero],
+    () => initialBuild ?? buildHeroPracticeProfile(resolvedHero),
+    [initialBuild, resolvedHero],
   );
   const heroModLabels = heroProfile
     ? [
@@ -1055,20 +1062,26 @@ export default function DoufaPractice({
               >
                 <span className='df-hero-build-title'>
                   <UserCheck size={14} aria-hidden />
-                  <strong>{t('代入当前主角构筑')}</strong>
+                  <strong>
+                    {initialBuild
+                      ? t('wendao.workbench.trialBuild')
+                      : t('代入当前主角构筑')}
+                  </strong>
                 </span>
                 <span className='df-hero-build-state'>
                   {useHeroBuild ? t('已启用') : t('未启用')}
                 </span>
               </button>
               <p className='df-affix-note'>
-                {useHeroBuild
-                  ? t(
-                      '已载入主角当前法器套装、奇经八脉、出战灵兽与流派配置，仅用于本地测伤切磋（不写存档、不耗灵石）。',
-                    )
-                  : t(
-                      '开启后将代入主角当前装备、奇经八脉、灵兽羁绊与出战灵兽，验证真实 BD 输出。',
-                    )}
+                {initialBuild
+                  ? t('wendao.workbench.trialNote')
+                  : useHeroBuild
+                    ? t(
+                        '已载入主角当前法器套装、奇经八脉、出战灵兽与流派配置，仅用于本地测伤切磋（不写存档、不耗灵石）。',
+                      )
+                    : t(
+                        '开启后将代入主角当前装备、奇经八脉、灵兽羁绊与出战灵兽，验证真实 BD 输出。',
+                      )}
               </p>
               {useHeroBuild && (
                 <div

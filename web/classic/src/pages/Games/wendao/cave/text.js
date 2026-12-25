@@ -345,10 +345,11 @@ const ENHANCE_BASE_ORE = [40, 70, 120, 190, 280];
 const ENHANCE_STEP_PCT = [100, 140, 190, 250, 320];
 
 export function scaleGearVal(val, enhance = 0) {
-  if (!val || val <= 0) return 0;
+  const value = Number(val);
+  if (!Number.isSafeInteger(value) || value <= 0) return 0;
   const e = Math.min(Math.max(Number(enhance) || 0, 0), MAX_GEAR_ENHANCE);
-  if (e === 0) return val;
-  return Math.floor((val * (100 + 12 * e) + 50) / 100);
+  if (e === 0) return value;
+  return Math.floor((value * (100 + 12 * e) + 50) / 100);
 }
 
 export function enhanceGearCost(equipRules, quality, currentEnhance = 0) {
@@ -387,7 +388,7 @@ export function reforgeGearCost(equipRules, quality, locked = false) {
   };
 }
 
-function gearAffixWeight(stat) {
+export function gearAffixWeight(stat) {
   switch (stat) {
     case 'damage':
     case 'haste':
@@ -412,7 +413,7 @@ function gearAffixWeight(stat) {
 
 export function computeGearScore(gear) {
   if (!gear) return 0;
-  if (typeof gear.score === 'number' && gear.score > 0) return gear.score;
+  if (Number.isSafeInteger(gear.score) && gear.score > 0) return gear.score;
   const q = Math.min(Math.max(Number(gear.quality) || 0, 0), 4);
   const e = Math.min(Math.max(Number(gear.enhance) || 0, 0), MAX_GEAR_ENHANCE);
   let score = (q + 1) * 20 + e * (15 + q * 5);
