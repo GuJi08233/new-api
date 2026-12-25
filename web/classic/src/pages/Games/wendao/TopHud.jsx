@@ -36,9 +36,50 @@ import { getRealmNames } from '../sect/text';
 import Portrait from './art/Portrait';
 import { URGENT_KEYS } from './Agenda';
 import { getHeroTitle } from './journey/text';
-import { useWendao } from './store';
+import { useWendaoState, useWendaoNow } from './store';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
+
+const ExpProgress = ({ heroState, breakReady }) => {
+  const hero = heroState?.hero || null;
+  const expPct = useWendaoNow((now) => {
+    const syncedAt = Number.isFinite(
+      Number(hero?.now || heroState?.syncedAt || now),
+    )
+      ? Number(hero?.now || heroState?.syncedAt || now)
+      : 0;
+    const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
+    const elapsed = hero && !hero.travel ? Math.max(0, safeNow - syncedAt) : 0;
+    const heroExp = Number.isFinite(Number(hero?.exp)) ? Number(hero.exp) : 0;
+    const heroRate = Number.isFinite(Number(hero?.rate))
+      ? Number(hero.rate)
+      : 0;
+    const heroNeed = Number.isFinite(Number(hero?.need))
+      ? Number(hero.need)
+      : 0;
+    const exp = hero
+      ? hero.bottleneck
+        ? heroNeed
+        : Math.min(heroExp + (heroRate * elapsed) / 3600, heroNeed)
+      : 0;
+    const rawPct = hero
+      ? hero.bottleneck
+        ? 100
+        : heroNeed > 0
+          ? (exp / heroNeed) * 100
+          : 0
+      : 0;
+    return Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
+  });
+  return (
+    <span className='wd-hud-exp-track' aria-hidden>
+      <span
+        className={`wd-hud-exp-fill${breakReady ? ' is-break-ready' : ''}`}
+        style={{ width: `${expPct}%` }}
+      />
+    </span>
+  );
+};
 
 const TopHud = ({ minimal = false }) => {
   const { t } = useTranslation();
@@ -47,44 +88,18 @@ const TopHud = ({ minimal = false }) => {
     sectState,
     balance,
     agenda,
-    now,
     openSheet,
     hasActiveRules,
     exitToGames,
-  } = useWendao();
+  } = useWendaoState();
 
   const realms = useMemo(() => getRealmNames(t), [t]);
   const hero = heroState?.hero || null;
 
-  const syncedAt = Number.isFinite(
-    Number(hero?.now || heroState?.syncedAt || now),
-  )
-    ? Number(hero?.now || heroState?.syncedAt || now)
-    : 0;
-  const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
-  const elapsed = hero && !hero.travel ? Math.max(0, safeNow - syncedAt) : 0;
-  const heroExp = Number.isFinite(Number(hero?.exp)) ? Number(hero.exp) : 0;
-  const heroRate = Number.isFinite(Number(hero?.rate)) ? Number(hero.rate) : 0;
-  const heroNeed = Number.isFinite(Number(hero?.need)) ? Number(hero.need) : 0;
-  const exp = hero
-    ? hero.bottleneck
-      ? heroNeed
-      : Math.min(heroExp + (heroRate * elapsed) / 3600, heroNeed)
-    : 0;
-  const rawPct = hero
-    ? hero.bottleneck
-      ? 100
-      : heroNeed > 0
-        ? (exp / heroNeed) * 100
-        : 0
-    : 0;
-  const expPct = Number.isFinite(rawPct)
-    ? Math.max(0, Math.min(100, rawPct))
-    : 0;
   const breakReady = Boolean(
     hero?.bottleneck &&
-      hero?.break_key &&
-      (hero?.keys?.[hero.break_key] || 0) > 0,
+    hero?.break_key &&
+    (hero?.keys?.[hero.break_key] || 0) > 0,
   );
 
   const stone = heroState?.res?.stone ?? sectState?.sect?.res?.stone ?? 0;
@@ -149,12 +164,7 @@ const TopHud = ({ minimal = false }) => {
                     </span>
                   )}
                 </span>
-                <span className='wd-hud-exp-track' aria-hidden>
-                  <span
-                    className={`wd-hud-exp-fill${breakReady ? ' is-break-ready' : ''}`}
-                    style={{ width: `${expPct}%` }}
-                  />
-                </span>
+                <ExpProgress heroState={heroState} breakReady={breakReady} />
               </span>
             </button>
           </>

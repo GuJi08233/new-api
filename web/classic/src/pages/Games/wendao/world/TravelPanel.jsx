@@ -22,7 +22,7 @@ import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { CostChips, formatAmount, formatLeft } from '../../sect/parts';
 import { useWendaoShell } from '../shell';
-import { useWendao } from '../store';
+import { useWendaoNow } from '../store';
 import { REGION_IDS, getRegionText } from '../duel/text';
 
 // 收益始终展示服务端核算值；进度条共用统一 Store 的 1 秒时钟 now，每分钟由统一心跳同步收益。
@@ -42,7 +42,9 @@ export default function TravelPanel({
 }) {
   const { t } = useTranslation();
   const { go } = useWendaoShell();
-  const shell = useWendao();
+  const now = useWendaoNow(
+    (time) => nowProp ?? (travel?.active ? time : 0) ?? 0,
+  );
   if (!travel) return null;
 
   const regionIds = REGION_IDS.includes('guixu')
@@ -56,7 +58,6 @@ export default function TravelPanel({
     ...getRegionText(t),
   };
   const active = travel.active;
-  const now = nowProp ?? shell?.now ?? 0;
 
   let elapsed = 0;
   if (active) {

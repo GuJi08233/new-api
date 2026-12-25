@@ -55,7 +55,7 @@ import DoufaPractice from '../doufa';
 import { encodeInputs } from '../doufa/engine';
 import { getSkillNames, getWeaponNames } from '../doufa/text';
 import { WendaoLayout, useWendaoPart } from '../shell';
-import { WendaoPanelContext, useWendao } from '../store';
+import { WendaoPanelContext, useWendaoState, useWendaoNow } from '../store';
 import ArmsPanel from '../world/ArmsPanel';
 import TravelNotice from '../world/TravelNotice';
 import BattleStage from './BattleStage';
@@ -112,7 +112,6 @@ const JourneyPage = () => {
   const {
     heroState,
     worldState,
-    now,
     focus,
     go,
     patchState,
@@ -125,14 +124,16 @@ const JourneyPage = () => {
     notify,
     triggerCelebrate,
     exitToGames,
-  } = useWendao();
+  } = useWendaoState();
 
   const { isActive } = useContext(WendaoPanelContext);
   const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
   const arms = worldState?.duelBook?.arms || null;
   // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
-  const pendingWeek = Boolean(hero?.battle?.trial && hero.weekly?.ends <= now);
+  const pendingWeek = useWendaoNow((now) =>
+    Boolean(hero?.battle?.trial && hero.weekly?.ends <= now),
+  );
   useEffect(() => {
     if (pendingWeek) notify?.(t('wendao.roadGuard.weekPending'), 'info');
   }, [pendingWeek, notify, t]);
@@ -621,14 +622,20 @@ const JourneyPage = () => {
     hero?.break_key &&
     (hero?.keys?.[hero.break_key] || 0) > 0,
   );
-  const tribulationReady = hero?.tribulation?.trials.some(
-    (trial, i) => i < hero.realm && !trial.seal && !(trial.ready_at > now),
+  const tribulationReady = useWendaoNow((now) =>
+    Boolean(
+      hero?.tribulation?.trials.some(
+        (trial, i) => i < hero.realm && !trial.seal && !(trial.ready_at > now),
+      ),
+    ),
   );
-  const qiReady = Boolean(
-    hero &&
-    !hero.bottleneck &&
-    (hero.qi_ready || 0) <= now &&
-    (heroState?.pills?.qi || 0) + (heroState?.pills?.peiyuan || 0) > 0,
+  const qiReady = useWendaoNow((now) =>
+    Boolean(
+      hero &&
+      !hero.bottleneck &&
+      (hero.qi_ready || 0) <= now &&
+      (heroState?.pills?.qi || 0) + (heroState?.pills?.peiyuan || 0) > 0,
+    ),
   );
   const weeklyLeft = hero?.weekly
     ? hero.weekly.cleared.filter((cleared) => !cleared).length
@@ -774,7 +781,6 @@ const JourneyPage = () => {
             <MapPanel
               info={info}
               hero={hero}
-              now={now}
               busy={busy}
               selected={selected}
               nodeSheetOpen={nodeSheetOpen && !hasImmersive}
@@ -1047,7 +1053,6 @@ const JourneyPage = () => {
             <TrialsPanel
               info={info}
               hero={hero}
-              now={now}
               busy={busy}
               onRefresh={syncTravelHero}
               onTrial={async (fields) => {
@@ -1068,7 +1073,6 @@ const JourneyPage = () => {
             <TowerPanel
               info={info}
               hero={hero}
-              now={now}
               busy={busy}
               onJump={() =>
                 act('tower_jump', { expected_week: hero.tower.week })

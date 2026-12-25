@@ -196,7 +196,8 @@ export function setSoundEnabled(next) {
 
 // 音效开关的状态与切换，所有游戏页共用一个值。
 export function useGameSound() {
-  const on = useSyncExternalStore(subscribe, isSoundEnabled);
+  // 服务端与首次水合都使用默认开启状态，挂载后再读取浏览器偏好。
+  const on = useSyncExternalStore(subscribe, isSoundEnabled, () => true);
   const toggle = useCallback(() => setSoundEnabled(!enabled), []);
   return [on, toggle];
 }

@@ -72,7 +72,7 @@ import { REGION_IDS, getRegionText } from './duel/text';
 import HeroCard from './journey/HeroCard';
 import { heroEventLines } from './journey/lines';
 import { getChapterText, getKeyText, getNodeText } from './journey/text';
-import { useWendao } from './store';
+import { useWendaoState, useWendaoNow } from './store';
 
 const HERO_SHEET_ID = 'hero';
 const BAG_SHEET_ID = 'bag';
@@ -85,33 +85,33 @@ const TOAST_ARIA_LIVE = 'polite';
 const isTravelViewEnvelope = (val) =>
   Boolean(
     val &&
-      typeof val === 'object' &&
-      ('active' in val ||
-        Array.isArray(val.available) ||
-        Array.isArray(val.rates)),
+    typeof val === 'object' &&
+    ('active' in val ||
+      Array.isArray(val.available) ||
+      Array.isArray(val.rates)),
   );
 
 const isMeditationViewEnvelope = (val) =>
   Boolean(
     val &&
-      typeof val === 'object' &&
-      ('active' in val ||
-        Array.isArray(val.available) ||
-        Array.isArray(val.bonuses) ||
-        Array.isArray(val.rates)),
+    typeof val === 'object' &&
+    ('active' in val ||
+      Array.isArray(val.available) ||
+      Array.isArray(val.bonuses) ||
+      Array.isArray(val.rates)),
   );
 
 const hasActiveSessionFields = (val) =>
   Boolean(
     val &&
-      typeof val === 'object' &&
-      (val.token != null ||
-        val.started != null ||
-        val.started_at != null ||
-        val.at != null ||
-        val.elapsed != null ||
-        val.bonus_pct != null ||
-        val.region != null),
+    typeof val === 'object' &&
+    (val.token != null ||
+      val.started != null ||
+      val.started_at != null ||
+      val.at != null ||
+      val.elapsed != null ||
+      val.bonus_pct != null ||
+      val.region != null),
   );
 
 const PORTAL_CLAMP_PAD = 8;
@@ -125,13 +125,15 @@ export function clampPortalPopups(portalEl, pad = PORTAL_CLAMP_PAD) {
   ) {
     return;
   }
+  const nodes = portalEl.querySelectorAll('.semi-portal-inner');
+  if (!nodes.length) return;
   const portalRect = portalEl.getBoundingClientRect();
   if (!portalRect || portalRect.width <= 0) return;
 
   const minLeft = portalRect.left + pad;
   const maxRight = portalRect.right - pad;
-  const nodes = portalEl.querySelectorAll('.semi-portal-inner');
-
+  // 先统一清理旧偏移，再批量读取位置，最后写入，避免每个弹层各触发一次布局。
+  const shifts = [];
   for (const inner of nodes) {
     if (
       !inner ||
@@ -144,7 +146,10 @@ export function clampPortalPopups(portalEl, pad = PORTAL_CLAMP_PAD) {
       inner.style.marginLeft = '';
       delete inner.dataset.wdClampX;
     }
-    const rect = inner.getBoundingClientRect();
+    shifts.push({ inner, shift: 0 });
+  }
+  for (const item of shifts) {
+    const rect = item.inner.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) continue;
 
     let shift = 0;
@@ -154,6 +159,9 @@ export function clampPortalPopups(portalEl, pad = PORTAL_CLAMP_PAD) {
     if (rect.left + shift < minLeft) {
       shift = Math.ceil(minLeft - rect.left);
     }
+    item.shift = shift;
+  }
+  for (const { inner, shift } of shifts) {
     if (shift !== 0) {
       inner.style.marginLeft = `${shift}px`;
       if (inner.dataset) inner.dataset.wdClampX = String(shift);
@@ -185,10 +193,37 @@ export const resolveActiveMeditation = (hero, worldState) => {
   return hasActiveSessionFields(raw) ? raw : null;
 };
 
+const TravelElapsed = ({ travel }) => {
+  const { t } = useTranslation();
+  const elapsedSec = useWendaoNow((now) => {
+    const started = Number(
+      travel.started ?? travel.started_at ?? travel.at ?? 0,
+    );
+    const baseElapsed = Number.isFinite(Number(travel.elapsed))
+      ? Math.max(0, Number(travel.elapsed))
+      : 0;
+    const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
+    const rawElapsed =
+      Number.isFinite(started) && started > 0 && safeNow > 0
+        ? Math.max(baseElapsed, safeNow - started)
+        : baseElapsed;
+    const capSeconds = Number.isFinite(Number(travel.cap_seconds))
+      ? Math.max(0, Number(travel.cap_seconds))
+      : 0;
+    return capSeconds > 0 ? Math.min(capSeconds, rawElapsed) : rawElapsed;
+  });
+  if (!elapsedSec) return null;
+  return (
+    <span className='wd-context-meta na-tabular-nums'>
+      {formatLeft(elapsedSec, t)}
+    </span>
+  );
+};
+
 // 顶部紧贴 HUD 的可折叠单行动态条：优先展示未完战斗、游历、灵脉打坐，否则展示当前主目标，一键直达。
 export const ContextStrip = () => {
   const { t } = useTranslation();
-  const { heroState, worldState, agenda, now, go } = useWendao();
+  const { heroState, worldState, agenda, go } = useWendaoState();
   const [collapsed, setCollapsed] = useState(false);
 
   const agendaText = useMemo(
@@ -237,27 +272,11 @@ export const ContextStrip = () => {
   } else if (travel) {
     const region =
       agendaText.regions[REGION_IDS[travel.region ?? 0]]?.name || '';
-    const started = Number(
-      travel.started ?? travel.started_at ?? travel.at ?? 0,
-    );
-    const baseElapsed = Number.isFinite(Number(travel.elapsed))
-      ? Math.max(0, Number(travel.elapsed))
-      : 0;
-    const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
-    const rawElapsed =
-      Number.isFinite(started) && started > 0 && safeNow > 0
-        ? Math.max(baseElapsed, safeNow - started)
-        : baseElapsed;
-    const capSeconds = Number.isFinite(Number(travel.cap_seconds))
-      ? Math.max(0, Number(travel.cap_seconds))
-      : 0;
-    const elapsedSec =
-      capSeconds > 0 ? Math.min(capSeconds, rawElapsed) : rawElapsed;
     item = {
       urgent: false,
       Icon: Compass,
       text: t('正在{{region}}游历，结束后领取收获', { region }),
-      meta: elapsedSec > 0 ? formatLeft(elapsedSec, t) : '',
+      travel,
       target: { part: 'world', region: travel.region ?? 0, view: 'travel' },
     };
   } else if (meditation) {
@@ -324,6 +343,7 @@ export const ContextStrip = () => {
         >
           <Icon size={13} className='wd-context-icon' aria-hidden />
           <span className='wd-context-text'>{item.text}</span>
+          {item.travel && <TravelElapsed travel={item.travel} />}
           {item.meta && (
             <span className='wd-context-meta na-tabular-nums'>{item.meta}</span>
           )}
@@ -356,14 +376,18 @@ const QuickHeroContent = ({ onClose }) => {
     info,
     heroState,
     sectState,
-    now,
     patchState,
     syncTravelHero,
     refreshAgenda,
     go,
     notify,
     triggerCelebrate,
-  } = useWendao();
+  } = useWendaoState();
+  const now = useWendaoNow();
+  const journeyInfo = useMemo(
+    () => (info ? { ...info, ...info.journey } : null),
+    [info],
+  );
   const [busy, setBusy] = useState(false);
   const [breakCeremony, setBreakCeremony] = useState(false);
   const busyRef = useRef(false);
@@ -486,7 +510,7 @@ const QuickHeroContent = ({ onClose }) => {
   return (
     <HeroCard
       hero={hero}
-      info={info ? { ...info, ...info.journey } : null}
+      info={journeyInfo}
       pills={heroState?.pills ?? sectState?.sect?.pills}
       stone={heroState?.res?.stone ?? sectState?.sect?.res?.stone}
       onTribulation={act}
@@ -511,7 +535,7 @@ const QuickHeroContent = ({ onClose }) => {
 // 顶栏资源胶囊点开的储物袋速览抽屉：游戏币余额、库房四资源、丹药、灵药、机缘与快捷跳转。
 const QuickBagContent = ({ onClose }) => {
   const { t } = useTranslation();
-  const { balance, symbol, heroState, sectState, go } = useWendao();
+  const { balance, symbol, heroState, sectState, go } = useWendaoState();
 
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
@@ -638,7 +662,7 @@ export const WendaoPhoneShell = ({
     combatLock,
     immersiveNode,
     portalContainer,
-  } = useWendao();
+  } = useWendaoState();
 
   const agendaText = useMemo(
     () => ({

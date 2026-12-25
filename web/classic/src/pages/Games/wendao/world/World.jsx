@@ -45,7 +45,12 @@ import DuelRun from '../duel/DuelRun';
 import { registerDuelShell } from '../duel/shellBridge';
 import { REGION_IDS, getRegionText, getTierNames } from '../duel/text';
 import { WendaoLayout, useWendaoPart } from '../shell';
-import { WendaoPanelContext, useWendao } from '../store';
+import {
+  WendaoPanelContext,
+  useWendao,
+  useWendaoNow,
+  useWendaoState,
+} from '../store';
 import {
   GUIXU_SEA_NODES,
   GUIXU_SEA_SIDE,
@@ -91,6 +96,14 @@ const computeTravelElapsed = (travel, now) => {
     : rawElapsed;
 };
 
+const TravelTime = ({ travel }) => {
+  const { t } = useTranslation();
+  const elapsed = useWendaoNow((now) => computeTravelElapsed(travel, now));
+  return elapsed >= (travel.active.cap_seconds || 0)
+    ? t('游历中')
+    : formatLeft(elapsed, t);
+};
+
 const WorldPage = () => {
   const { t } = useTranslation();
   const text = useSectText();
@@ -100,7 +113,6 @@ const WorldPage = () => {
   const {
     heroState,
     worldState,
-    now,
     focus,
     clearFocus,
     go,
@@ -108,7 +120,7 @@ const WorldPage = () => {
     syncTravelHero,
     syncDuelState,
     refreshAgenda,
-  } = useWendao() || {};
+  } = useWendaoState() || {};
 
   const focused = focus?.part === 'world' ? focus : null;
   const [region, setRegion] = useState(
@@ -376,9 +388,6 @@ const WorldPage = () => {
   const meditationActive = meditation?.active || null;
   const travelRegion = travelActive ? travelActive.region : null;
   const meditationRegion = meditationActive ? meditationActive.region : null;
-  const travelElapsed = computeTravelElapsed(travel, now);
-  const travelCapped =
-    Boolean(travelActive) && travelElapsed >= (travelActive.cap_seconds || 0);
   const activeWeapons = (book.arms?.loadout?.weapons || []).map(
     (w) => weaponNames[w] || w,
   );
@@ -799,22 +808,26 @@ const WorldPage = () => {
                   />
                 </div>
                 <span className='wd-world-tile-meta na-tabular-nums'>
-                  {travelActive
-                    ? travelRegion === here
-                      ? travelCapped
-                        ? t('游历中')
-                        : formatLeft(travelElapsed, t)
-                      : regions[regionIds[travelRegion]]?.name
-                    : travel?.available?.[here]
-                      ? travel?.rates?.[here]?.essence > 0
-                        ? t('修为 +{{n}} · 器魂 +{{e}}', {
-                            n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                            e: travel.rates[here].essence,
-                          })
-                        : t('修为 +{{n}}', {
-                            n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                          })
-                      : text.realms[here] || (isGuixu ? t('炼虚') : '')}
+                  {travelActive ? (
+                    travelRegion === here ? (
+                      <TravelTime travel={travel} />
+                    ) : (
+                      regions[regionIds[travelRegion]]?.name
+                    )
+                  ) : travel?.available?.[here] ? (
+                    travel?.rates?.[here]?.essence > 0 ? (
+                      t('修为 +{{n}} · 器魂 +{{e}}', {
+                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                        e: travel.rates[here].essence,
+                      })
+                    ) : (
+                      t('修为 +{{n}}', {
+                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                      })
+                    )
+                  ) : (
+                    text.realms[here] || (isGuixu ? t('炼虚') : '')
+                  )}
                 </span>
               </button>
 
@@ -1006,7 +1019,6 @@ const WorldPage = () => {
           <TravelPanel
             travel={travel}
             region={here}
-            now={now}
             blocked={Boolean(book.active || hero.battle)}
             riftActive={riftActive}
             meditation={meditationActive}

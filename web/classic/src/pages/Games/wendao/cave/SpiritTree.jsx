@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { memo, useRef, useState } from 'react';
 import { Droplets, Sparkles, Wind, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoNow } from '../context';
 import { getEquipQualityText, getEquipSlotText } from './text';
 import './spirit_tree.css';
 
@@ -194,10 +195,17 @@ const TreeRules = memo(function TreeRules({
   );
 });
 
-const SpiritTree = ({ tree, now, busy, act }) => {
+const SpiritTree = ({ tree, now: nowProp, fallbackNow, busy, act }) => {
   const { t } = useTranslation();
   const inFlight = useRef(false);
   const [harvest, setHarvest] = useState({ seq: 0, drops: [] });
+  const now = useWendaoNow((time) => {
+    if (nowProp != null) return nowProp;
+    if (!tree?.next_charge_at || tree.charges >= tree.max_charges) {
+      return fallbackNow ?? 0;
+    }
+    return time;
+  });
   if (!tree) return null;
   const {
     level,

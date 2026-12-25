@@ -54,56 +54,92 @@ export function readPalette(el) {
   };
 }
 
-const foeColor = (pal, kind) =>
-  ({
-    slime: pal.green,
-    goblin: pal.brown,
-    goblin_chief: pal.brown,
-    werewolf: pal.stone,
-    shade_mage: pal.violet,
-    lava_elemental: pal.fire,
-    beetle: pal.brown,
-    troll: pal.brown,
-    flame_lord: pal.fire,
-    skeleton: pal.bone,
-    moth: pal.violet,
-    gargoyle: pal.stone,
-    slime_king: pal.tint,
-    death_knight: pal.bone,
-    abyss_guard: pal.ice,
-    void_walker: pal.violet,
-    soul_eater: pal.violet,
-    crystal_golem: pal.ice,
-    lich: pal.bone,
-    abyss_drake: pal.ice,
-    treant: pal.green,
-    viper: pal.green,
-    fox_guard: pal.fire,
-    bear: pal.brown,
-    spider: pal.violet,
-    fox_emperor: pal.fire,
-    nether_hound: pal.violet,
-    hungry_ghost: pal.bone,
-    judge: pal.red,
-    soul_lord: pal.violet,
-    taixu: pal.ice,
-    patriarch: pal.violet,
-    array_node: pal.jade,
-    array_warden: pal.jade,
-    mirror_cultivator: pal.ice,
-    leviathan: pal.ice,
-    training_dummy: pal.brown,
-  })[kind] || pal.stone;
+const FOE_COLORS = {
+  slime: 'green',
+  goblin: 'brown',
+  goblin_chief: 'brown',
+  werewolf: 'stone',
+  shade_mage: 'violet',
+  lava_elemental: 'fire',
+  beetle: 'brown',
+  troll: 'brown',
+  flame_lord: 'fire',
+  skeleton: 'bone',
+  moth: 'violet',
+  gargoyle: 'stone',
+  slime_king: 'tint',
+  death_knight: 'bone',
+  abyss_guard: 'ice',
+  void_walker: 'violet',
+  soul_eater: 'violet',
+  crystal_golem: 'ice',
+  lich: 'bone',
+  abyss_drake: 'ice',
+  treant: 'green',
+  viper: 'green',
+  fox_guard: 'fire',
+  bear: 'brown',
+  spider: 'violet',
+  fox_emperor: 'fire',
+  nether_hound: 'violet',
+  hungry_ghost: 'bone',
+  judge: 'red',
+  soul_lord: 'violet',
+  taixu: 'ice',
+  patriarch: 'violet',
+  array_node: 'jade',
+  array_warden: 'jade',
+  mirror_cultivator: 'ice',
+  leviathan: 'ice',
+  training_dummy: 'brown',
+};
+const foeColor = (pal, kind) => pal[FOE_COLORS[kind]] || pal.stone;
 
-const beastColor = (pal, kind) =>
-  ({
-    baihu: pal.gold,
-    lu: pal.jade,
-    gui: pal.ice,
-    que: pal.fire,
-    yuan: pal.brown,
-    hu: pal.violet,
-  })[kind] || pal.gold;
+const BEAST_COLORS = {
+  baihu: 'gold',
+  lu: 'jade',
+  gui: 'ice',
+  que: 'fire',
+  yuan: 'brown',
+  hu: 'violet',
+};
+const beastColor = (pal, kind) => pal[BEAST_COLORS[kind]] || pal.gold;
+
+const SIDES = [-1, 1];
+const clamp = (v, lo, hi) =>
+  hi < lo ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi);
+
+// 每局独立的特效池。只在达到新的峰值时分配；存活对象保持绘制顺序，
+// 过期项移到尾部供下一次复用。所有限制仅用于画面，不截断引擎事件或回放输入。
+class EffectPool {
+  constructor(limit) {
+    this.limit = limit;
+    this.items = [];
+    this.length = 0;
+  }
+
+  take() {
+    if (this.length === this.limit) return null;
+    const index = this.length++;
+    return (this.items[index] ??= {});
+  }
+
+  age() {
+    let live = 0;
+    for (let i = 0; i < this.length; i++) {
+      const item = this.items[i];
+      if (--item.life <= 0) continue;
+      if (live !== i) {
+        this.items[i] = this.items[live];
+        this.items[live] = item;
+      }
+      live++;
+    }
+    this.length = live;
+  }
+}
+
+const isHit = (event) => event.k === 'hit';
 
 const hitTargetKey = (f, event) => {
   const explicitId = event.foeId ?? event.targetId;
@@ -117,19 +153,24 @@ const hitTargetKey = (f, event) => {
   return `position:${event.x},${event.y}`;
 };
 
-export const aggregateHitEvents = (f, events) => {
-  const output = [];
-  const hits = new Map();
+export const aggregateHitEvents = (
+  f,
+  events,
+  limit = Infinity,
+  output = [],
+  hits = new Map(),
+) => {
   for (const event of events) {
     if (event.k !== 'hit') {
       output.push(event);
       continue;
     }
+    if (limit === 0) continue;
     const key = hitTargetKey(f, event);
     const previous = hits.get(key);
     if (previous) {
       previous.n += Number(event.n) || 0;
-    } else {
+    } else if (hits.size < limit) {
       const combined = { ...event, n: Number(event.n) || 0 };
       hits.set(key, combined);
       output.push(combined);
@@ -157,20 +198,36 @@ export function createRenderer(canvas, options) {
   const view = { w: 1, h: 1, dpr: 1, zoom: 1, camX: 0, camY: 0, follow: false };
   let room = null;
   let roomZoom = 0;
-  const bits = [];
-  const floats = [];
-  const trail = [];
+  const bits = new EffectPool(reduced ? 64 : 192);
+  const floats = new EffectPool(32);
+  const trail = new EffectPool(reduced ? 8 : 16);
+  const batch = [];
+  const hits = new Map();
   let shake = 0;
   let hurtFlash = 0;
   let clock = 0;
 
   function resize(w, h) {
-    view.w = Math.max(1, w);
-    view.h = Math.max(1, h);
-    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(view.w * view.dpr);
-    canvas.height = Math.round(view.h * view.dpr);
-    room = null;
+    const width = Math.max(1, w);
+    const height = Math.max(1, h);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelsX = Math.round(width * dpr);
+    const pixelsY = Math.round(height * dpr);
+    if (
+      view.w === width &&
+      view.h === height &&
+      view.dpr === dpr &&
+      canvas.width === pixelsX &&
+      canvas.height === pixelsY
+    )
+      return false;
+    if (canvas.width !== pixelsX) canvas.width = pixelsX;
+    if (canvas.height !== pixelsY) canvas.height = pixelsY;
+    if (view.dpr !== dpr) room = null;
+    view.w = width;
+    view.h = height;
+    view.dpr = dpr;
+    return true;
   }
 
   function layout(f) {
@@ -192,8 +249,6 @@ export function createRenderer(canvas, options) {
       : fit;
     const vw = view.w / view.zoom;
     const vh = view.h / view.zoom;
-    const clamp = (v, lo, hi) =>
-      hi < lo ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi);
     // 触控按键停靠在画布外时镜头紧贴场地边界，不留空白；旧悬浮按键模式下才多留两成边距避免主角被按键遮挡。
     const edgePad = view.follow && !dockedControls;
     const padX = edgePad ? vw * 0.2 : 0;
@@ -467,56 +522,77 @@ export function createRenderer(canvas, options) {
     roomZoom = view.zoom;
   }
 
+  function effect(kind, x, y, life, size, color, spread = 0, angle = 0) {
+    const bit = bits.take();
+    if (!bit) return;
+    bit.kind = kind;
+    bit.x = x;
+    bit.y = y;
+    bit.life = bit.max = life;
+    bit.size = size;
+    bit.color = color;
+    bit.spread = spread;
+    bit.a = angle;
+  }
+
   function burst(x, y, n, color, speed, life) {
     if (reduced) n = Math.min(n, 2);
     for (let i = 0; i < n; i++) {
+      const bit = bits.take();
+      if (!bit) break;
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.4 + Math.random() * 0.8);
-      bits.push({
-        x,
-        y,
-        vx: Math.cos(a) * s,
-        vy: Math.sin(a) * s,
-        life,
-        max: life,
-        color,
-        size: 1.5 + Math.random() * 2,
-      });
+      bit.kind = 'spark';
+      bit.x = x;
+      bit.y = y;
+      bit.vx = Math.cos(a) * s;
+      bit.vy = Math.sin(a) * s;
+      bit.life = bit.max = life;
+      bit.color = color;
+      bit.size = 1.5 + Math.random() * 2;
     }
   }
 
   function float(x, y, text, color) {
-    floats.push({ x, y, text, color, life: 40 });
+    const item = floats.take();
+    if (!item) return;
+    item.x = x;
+    item.y = y;
+    item.text = text;
+    item.color = color;
+    item.life = 40;
   }
 
   function absorb(f, events) {
-    for (const e of aggregateHitEvents(f, events)) {
+    // 同一帧同一目标的合击继续累加。只为仍有显示空间的目标建聚合记录。
+    const sparks = reduced ? 2 : 4;
+    const limit = Math.max(
+      Math.ceil((bits.limit - bits.length) / sparks),
+      floats.limit - floats.length,
+    );
+    const visible =
+      events.length === 1 || !events.some(isHit)
+        ? events
+        : aggregateHitEvents(f, events, limit, batch, hits);
+    for (const e of visible) {
       const x = toPx(e.x);
       const y = toPx(e.y);
       switch (e.k) {
         case 'hit': {
           burst(x, y, 4, pal.ink, 1.6, 14);
           float(x, y - 12, String(e.n), pal.ink);
+          if (bits.length === bits.limit) break;
           const hitDummy = f.foes.some(
             (foe) =>
               foe.kind === 'training_dummy' && foe.x === e.x && foe.y === e.y,
           );
           if (hitDummy) {
-            bits.push({
-              dummyRipple: true,
-              x,
-              y,
-              life: 20,
-              max: 20,
-              size: 20,
-              spread: 44,
-              color: pal.jade,
-            });
+            effect('dummyRipple', x, y, 20, 20, pal.jade, 44);
           }
           break;
         }
         case 'die':
-          bits.push({ blot: true, x, y, life: 26, max: 26, size: 12 });
+          effect('blot', x, y, 26, 12, pal.ink);
           burst(x, y, 9, pal.ink, 2.2, 22);
           break;
         case 'pick':
@@ -528,87 +604,30 @@ export function createRenderer(canvas, options) {
           float(x, y - 16, `-${e.n}`, pal.red);
           break;
         case 'blast':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 16,
-            max: 16,
-            size: 6,
-            color: pal.violet,
-          });
+          effect('ring', x, y, 16, 6, pal.violet);
           burst(x, y, 6, pal.violet, 1.8, 14);
           break;
         case 'ward':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 18,
-            max: 18,
-            size: 12,
-            color: pal.ice,
-          });
+          effect('ring', x, y, 18, 12, pal.ice);
           if (labels.wardBlocked) float(x, y - 20, labels.wardBlocked, pal.ice);
           break;
         case 'deflect':
           burst(x, y, 3, pal.paper, 1.8, 10);
           break;
         case 'cast':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 22,
-            max: 22,
-            size: 10,
-            color: pal.robe[f.p.cls],
-          });
+          effect('ring', x, y, 22, 10, pal.robe[f.p.cls]);
           break;
         case 'frost':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 24,
-            max: 24,
-            size: 14,
-            spread: Math.max(70, e.n || 120),
-            color: pal.ice,
-          });
+          effect('ring', x, y, 24, 14, pal.ice, Math.max(70, e.n || 120));
           burst(x, y, 10, pal.ice, 2.5, 22);
           break;
         case 'strike':
-          bits.push({
-            bolt: true,
-            x,
-            y,
-            life: 16,
-            max: 16,
-            color: pal.violet,
-          });
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 18,
-            max: 18,
-            size: 8,
-            spread: 48,
-            color: pal.gold,
-          });
+          effect('bolt', x, y, 16, 0, pal.violet);
+          effect('ring', x, y, 18, 8, pal.gold, 48);
           burst(x, y, 8, pal.gold, 2.2, 16);
           break;
         case 'lotus':
-          bits.push({
-            lotus: true,
-            x,
-            y,
-            life: 28,
-            max: 28,
-            size: 14,
-            color: pal.jade,
-          });
+          effect('lotus', x, y, 28, 14, pal.jade);
           burst(x, y, 8, pal.jade, 1.8, 20);
           if (e.n > 0) float(x, y - 22, `+${e.n}`, pal.jade);
           break;
@@ -617,35 +636,17 @@ export function createRenderer(canvas, options) {
           break;
         case 'meteor':
           if (!reduced) shake = Math.max(shake, 10);
-          bits.push({
-            blot: true,
+          effect('blot', x, y, 32, Math.min(28, (e.n || 56) * 0.45), pal.fire);
+          effect('ring', x, y, 20, 10, pal.fire, Math.max(46, e.n || 56));
+          effect(
+            'ring',
             x,
             y,
-            life: 32,
-            max: 32,
-            size: Math.min(28, (e.n || 56) * 0.45),
-            color: pal.fire,
-          });
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 20,
-            max: 20,
-            size: 10,
-            spread: Math.max(46, e.n || 56),
-            color: pal.fire,
-          });
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 14,
-            max: 14,
-            size: 6,
-            spread: Math.max(28, (e.n || 56) * 0.65),
-            color: pal.gold,
-          });
+            14,
+            6,
+            pal.gold,
+            Math.max(28, (e.n || 56) * 0.65),
+          );
           burst(x, y, 12, pal.fire, 2.8, 22);
           burst(x, y, 6, pal.gold, 2.1, 18);
           break;
@@ -653,58 +654,31 @@ export function createRenderer(canvas, options) {
           burst(x, y, 6, pal.violet, 2.0, 16);
           break;
         case 'shadow_slash':
-          bits.push({
-            slash: true,
-            x,
-            y,
-            a: rad(e.n),
-            life: 14,
-            max: 14,
-            size: 36,
-            color: pal.violet,
-          });
+          effect('slash', x, y, 14, 36, pal.violet, 0, rad(e.n));
           burst(x, y, 6, pal.ink, 2.2, 14);
           break;
         case 'sword_rain':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 18,
-            max: 18,
-            size: 12,
-            spread: 54,
-            color: pal.jade,
-          });
+          effect('ring', x, y, 18, 12, pal.jade, 54);
           burst(x, y, 8, pal.jade, 2.2, 16);
           burst(x, y, 4, pal.gold, 1.8, 14);
           break;
         case 'void_nova':
           if (!reduced) shake = Math.max(shake, 8);
-          bits.push({
-            voidNova: true,
+          effect(
+            'voidNova',
             x,
             y,
-            life: 28,
-            max: 28,
-            size: 16,
-            spread: Math.max(120, e.n || 150),
-            color: pal.violet,
-          });
+            28,
+            16,
+            pal.violet,
+            Math.max(120, e.n || 150),
+          );
           burst(x, y, 12, pal.violet, 2.6, 22);
           burst(x, y, 8, pal.gold, 2.1, 18);
           break;
         case 'phase':
           if (!reduced) shake = 14;
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 30,
-            max: 30,
-            size: 30,
-            color: pal.red,
-          });
+          effect('ring', x, y, 30, 30, pal.red);
           break;
         case 'dry':
           float(x, y - 22, labels.noMana, pal.ice);
@@ -714,72 +688,31 @@ export function createRenderer(canvas, options) {
           break;
         case 'beast_cast': {
           const bCol = f.beast ? beastColor(pal, f.beast.kind) : pal.gold;
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 18,
-            max: 18,
-            size: 8,
-            spread: 38,
-            color: bCol,
-          });
+          effect('ring', x, y, 18, 8, bCol, 38);
           burst(x, y, 7, bCol, 2.0, 16);
           break;
         }
         case 'beast_heal':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 22,
-            max: 22,
-            size: 10,
-            spread: 44,
-            color: pal.jade,
-          });
+          effect('ring', x, y, 22, 10, pal.jade, 44);
           burst(x, y, 8, pal.jade, 1.7, 18);
           if (e.n > 0) float(x, y - 22, `+${e.n}`, pal.jade);
           break;
         case 'beast_guard':
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 20,
-            max: 20,
-            size: 12,
-            spread: Math.max(52, e.n || 64),
-            color: pal.ice,
-          });
+          effect('ring', x, y, 20, 12, pal.ice, Math.max(52, e.n || 64));
           burst(x, y, 8, pal.ice, 2.1, 18);
           break;
         case 'beast_slam':
           if (!reduced) shake = Math.max(shake, 7);
-          bits.push({
-            blot: true,
-            x,
-            y,
-            life: 26,
-            max: 26,
-            size: 20,
-            color: pal.brown,
-          });
-          bits.push({
-            ring: true,
-            x,
-            y,
-            life: 20,
-            max: 20,
-            size: 12,
-            spread: Math.max(68, e.n || 80),
-            color: pal.gold,
-          });
+          effect('blot', x, y, 26, 20, pal.brown);
+          effect('ring', x, y, 20, 12, pal.gold, Math.max(68, e.n || 80));
           burst(x, y, 10, pal.brown, 2.5, 20);
           break;
         default:
       }
     }
+    // 批次可能同时包含大量非命中事件，绘制后就释放对原始事件的引用。
+    batch.length = 0;
+    hits.clear();
   }
 
   function drawTethers(f) {
@@ -1135,7 +1068,7 @@ export function createRenderer(canvas, options) {
       ctx.fillStyle = e.phase > 0 ? pal.violet : pal.ice;
       ctx.strokeStyle = pal.ink;
       ctx.lineWidth = 2;
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.beginPath();
         ctx.moveTo(r * 0.25, side * r * 0.48);
         ctx.quadraticCurveTo(
@@ -1236,7 +1169,7 @@ export function createRenderer(canvas, options) {
       }
       // 额前双古眸。
       ctx.fillStyle = e.phase > 0 ? pal.red : pal.gold;
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.beginPath();
         ctx.arc(r * 0.66, side * r * 0.34, 3.2, 0, Math.PI * 2);
         ctx.fill();
@@ -1380,7 +1313,7 @@ export function createRenderer(canvas, options) {
         ? 0.8
         : 0.6 + Math.abs(Math.sin(clock / 4 + e.id)) * 0.5;
       ctx.globalAlpha = 0.55;
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.beginPath();
         ctx.ellipse(
           side * r * 0.9,
@@ -1451,7 +1384,7 @@ export function createRenderer(canvas, options) {
     }
     if (e.kind === 'treant') {
       ctx.beginPath();
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.moveTo(side * r * 0.6, -r * 0.5);
         ctx.lineTo(side * r * 1.35, -r * 1.1);
         ctx.lineTo(side * r * 1.15, -r * 1.55);
@@ -1459,7 +1392,7 @@ export function createRenderer(canvas, options) {
       ctx.stroke();
     } else if (e.kind === 'spider') {
       ctx.beginPath();
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         for (let k = -1; k <= 1; k++) {
           ctx.moveTo(side * r * 0.7, k * r * 0.5);
           ctx.lineTo(side * r * 1.5, k * r * 0.9);
@@ -1503,9 +1436,10 @@ export function createRenderer(canvas, options) {
           ctx.stroke();
           ctx.setLineDash([]);
         }
-        const liveNodes = f.foes.filter(
-          (o) => o.hp > 0 && o.kind === spec.boss?.summon?.kind,
-        ).length;
+        let liveNodes = 0;
+        for (const node of f.foes) {
+          if (node.hp > 0 && node.kind === spec.boss?.summon?.kind) liveNodes++;
+        }
         if (liveNodes > 0) {
           ctx.strokeStyle = pal.jade;
           ctx.globalAlpha = 0.55 + Math.min(liveNodes, 2) * 0.16;
@@ -1547,7 +1481,7 @@ export function createRenderer(canvas, options) {
     const ey = Math.sin(look) * r * 0.35;
     ctx.globalAlpha = 1;
     ctx.fillStyle = e.kind === 'skeleton' ? pal.ink : pal.paper;
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       ctx.beginPath();
       ctx.arc(
         ex + side * r * 0.32 * Math.cos(look + Math.PI / 2),
@@ -1842,6 +1776,15 @@ export function createRenderer(canvas, options) {
     ctx.restore();
   }
 
+  function afterimage(x, y, shadow) {
+    const image = trail.take();
+    if (!image) return;
+    image.x = x;
+    image.y = y;
+    image.shadow = shadow;
+    image.life = image.max = shadow ? 16 : 12;
+  }
+
   function drawPlayer(f) {
     const p = f.p;
     const x = toPx(p.x);
@@ -1849,11 +1792,10 @@ export function createRenderer(canvas, options) {
     const r = toPx(p.r);
     const face = rad(p.face);
     const robe = pal.robe[p.cls] || pal.ink;
-    if (p.dash > 0) trail.push({ x, y, life: 12, max: 12 });
-    if (p.shadow > 0) {
-      trail.push({ x, y, life: 16, max: 16, shadow: true, color: robe });
-    }
-    for (const t of trail) {
+    if (p.dash > 0) afterimage(x, y, false);
+    if (p.shadow > 0) afterimage(x, y, true);
+    for (let i = 0; i < trail.length; i++) {
+      const t = trail.items[i];
       const k = t.life / (t.max || 12);
       ctx.globalAlpha = k * (t.shadow ? 0.42 : 0.25);
       ctx.fillStyle = t.shadow ? pal.violet : pal.ink;
@@ -2302,7 +2244,7 @@ export function createRenderer(canvas, options) {
       }
     } else if (b.kind === 'que') {
       ctx.fillStyle = pal.fire;
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.beginPath();
         ctx.ellipse(
           side * r * 0.92,
@@ -2340,7 +2282,7 @@ export function createRenderer(canvas, options) {
     } else if (b.kind === 'lu') {
       ctx.strokeStyle = pal.gold;
       ctx.lineWidth = 1.4;
-      for (const side of [-1, 1]) {
+      for (const side of SIDES) {
         ctx.beginPath();
         ctx.moveTo(side * r * 0.35, -r * 0.8);
         ctx.lineTo(side * r * 0.72, -r * 1.45);
@@ -2368,7 +2310,7 @@ export function createRenderer(canvas, options) {
     // 灵动双眼。
     const look = rad(f.p.face);
     ctx.fillStyle = pal.paper;
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       ctx.beginPath();
       ctx.arc(
         Math.cos(look) * r * 0.26 +
@@ -2408,22 +2350,33 @@ export function createRenderer(canvas, options) {
   }
 
   function drawBits() {
+    bits.age();
+    floats.age();
+    trail.age();
+    if (bits.length) ctx.save();
     for (let i = bits.length - 1; i >= 0; i--) {
-      const b = bits[i];
-      b.life--;
-      if (b.life <= 0) {
-        bits.splice(i, 1);
+      const b = bits.items[i];
+      const k = b.life / b.max;
+      if (b.kind === 'spark') {
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= 0.9;
+        b.vy *= 0.9;
+        ctx.globalAlpha = k * 0.8;
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.size * k + 0.5, 0, Math.PI * 2);
+        ctx.fill();
         continue;
       }
-      const k = b.life / b.max;
       ctx.save();
-      if (b.blot) {
+      if (b.kind === 'blot') {
         ctx.globalAlpha = k * 0.35;
         ctx.fillStyle = b.color || pal.ink;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.size * (1.6 - k * 0.6), 0, Math.PI * 2);
         ctx.fill();
-      } else if (b.slash) {
+      } else if (b.kind === 'slash') {
         // 踏影连斩残影弧光。
         ctx.save();
         ctx.translate(b.x, b.y);
@@ -2441,7 +2394,7 @@ export function createRenderer(canvas, options) {
         ctx.arc(0, 0, b.size * (0.86 + (1 - k) * 0.25), -0.85, 0.85);
         ctx.stroke();
         ctx.restore();
-      } else if (b.voidNova) {
+      } else if (b.kind === 'voidNova') {
         // 归墟星爆：暗星玄紫冲击波环 + 八芒星辉光芒（减动效模式下定格渐变扩散圈）。
         const prog = reduced ? 0.85 : 1 - k;
         const radLen = b.size + prog * (b.spread - b.size);
@@ -2481,7 +2434,7 @@ export function createRenderer(canvas, options) {
           );
           ctx.stroke();
         }
-      } else if (b.dummyRipple) {
+      } else if (b.kind === 'dummyRipple') {
         // 心魔木桩受击浮光玉涟漪：减动效模式下定格柔光环。
         const prog = reduced ? 0.35 : 1 - k;
         const radLen = b.size + prog * (b.spread - b.size);
@@ -2499,14 +2452,14 @@ export function createRenderer(canvas, options) {
         ctx.arc(b.x, b.y, radLen * 0.76, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-      } else if (b.ring) {
+      } else if (b.kind === 'ring') {
         ctx.globalAlpha = k * 0.6;
         ctx.strokeStyle = b.color;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.size + (1 - k) * (b.spread || 70), 0, Math.PI * 2);
         ctx.stroke();
-      } else if (b.bolt) {
+      } else if (b.kind === 'bolt') {
         // 九霄雷印落雷：自天而降的紫金锯齿雷弧。
         ctx.globalAlpha = k * 0.92;
         ctx.strokeStyle = b.color;
@@ -2522,7 +2475,7 @@ export function createRenderer(canvas, options) {
         ctx.strokeStyle = pal.paper;
         ctx.lineWidth = 1.4;
         ctx.stroke();
-      } else if (b.lotus) {
+      } else if (b.kind === 'lotus') {
         // 青莲护体：八瓣青莲法阵向周身绽开。
         const radLen = b.size + (1 - k) * 76;
         ctx.globalAlpha = k * 0.65;
@@ -2545,38 +2498,22 @@ export function createRenderer(canvas, options) {
           );
           ctx.stroke();
         }
-      } else {
-        b.x += b.vx;
-        b.y += b.vy;
-        b.vx *= 0.9;
-        b.vy *= 0.9;
-        ctx.globalAlpha = k * 0.8;
-        ctx.fillStyle = b.color;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.size * k + 0.5, 0, Math.PI * 2);
-        ctx.fill();
       }
       ctx.restore();
     }
+    if (bits.length) ctx.restore();
+    if (!floats.length) return;
+    ctx.save();
+    ctx.font = `600 11px ${pal.serif}`;
+    ctx.textAlign = 'center';
     for (let i = floats.length - 1; i >= 0; i--) {
-      const t = floats[i];
-      t.life--;
-      if (t.life <= 0) {
-        floats.splice(i, 1);
-        continue;
-      }
+      const t = floats.items[i];
       if (!reduced) t.y -= 0.45;
-      ctx.save();
       ctx.globalAlpha = Math.min(1, t.life / 15);
       ctx.fillStyle = t.color;
-      ctx.font = `600 11px ${pal.serif}`;
-      ctx.textAlign = 'center';
       ctx.fillText(t.text, t.x, t.y);
-      ctx.restore();
     }
-    for (let i = trail.length - 1; i >= 0; i--) {
-      if (--trail[i].life <= 0) trail.splice(i, 1);
-    }
+    ctx.restore();
   }
 
   function bar(x, y, w, h, value, max, color, text) {

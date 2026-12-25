@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   Anvil,
@@ -38,6 +38,7 @@ import {
   useSectText,
 } from '../../sect/parts';
 import CaveArt from '../art/CaveArt';
+import { useWendaoNow, useWendaoDeadline } from '../context';
 import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
@@ -277,8 +278,13 @@ const CaveSanctumBar = ({ info, hero, res, busy, act }) => {
 };
 
 // 灵脉聚宝盆：洞府屋子总等级达到 4 级后自动凝聚灵石、灵草、玄铁与器魂（上限 24 小时），不发游戏币。
-const SpiritBasinCard = ({ basin, now, busy, act }) => {
+const SpiritBasinCard = ({ basin, now: nowProp, busy, act }) => {
   const { t } = useTranslation();
+  const now = useWendaoNow((time) => {
+    if (nowProp != null) return nowProp;
+    if (!basin?.unlocked || !basin.basin_at) return 0;
+    return Math.min(time, basin.basin_at + (basin.cap_seconds || 86400));
+  });
   if (!basin) return null;
 
   const capSeconds = basin.cap_seconds || 86400;
@@ -432,9 +438,51 @@ const SpiritBasinCard = ({ basin, now, busy, act }) => {
   );
 };
 
+const CaveHeader = React.memo(function CaveHeader({
+  hero,
+  info,
+  res,
+  now: nowProp,
+  busy,
+  act,
+}) {
+  const activeTheme = hero.cave_theme || hero.cave_sanctum?.active || 'qinglan';
+  return (
+    <>
+      <div
+        className={`cv-hero-art is-theme-${activeTheme}`}
+        data-cave-theme={activeTheme}
+      >
+        <CaveArt levels={hero.cave} theme={activeTheme} />
+      </div>
+      {hero.spirit_tree && (
+        <SpiritTree
+          tree={hero.spirit_tree}
+          now={nowProp}
+          fallbackNow={hero.now}
+          busy={busy}
+          act={act}
+        />
+      )}
+      <CaveSanctumBar info={info} hero={hero} res={res} busy={busy} act={act} />
+      <SpiritBasinCard basin={hero.basin} now={nowProp} busy={busy} act={act} />
+    </>
+  );
+});
+
 // 洞府：宗主本人修行的地方。顶上一幅洞府图与灵脉聚宝盆，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽、经脉五栏切换。focus 是从顶上的
 // 待办或落败复盘点过来时要打开的那一块。
-const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
+const Cave = ({
+  info,
+  hero,
+  res,
+  pills,
+  rare,
+  now: nowProp,
+  busy,
+  act,
+  focus,
+}) => {
   const { t } = useTranslation();
   const [view, setView] = useState(() =>
     VALID_VIEWS.has(focus?.view) ? focus.view : 'rooms',
@@ -443,7 +491,19 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
     if (VALID_VIEWS.has(focus?.view)) setView(focus.view);
   }, [focus?.view, focus?.seq]);
 
-  const claims = furnaceClaims(hero, info.elixir, now);
+  // 非倒计时视图只需在丹药可收、添火窗口或引兽冷却变化时更新角标。
+  const deadlines = useMemo(() => {
+    const times = [hero.lure_ready || 0];
+    for (const brew of hero.furnaces || []) {
+      times.push(brew.end, brew.stoke_from, brew.stoke_to + 1);
+    }
+    return times;
+  }, [hero.furnaces, hero.lure_ready]);
+  const now = useWendaoDeadline(deadlines, nowProp);
+  const claims = useMemo(
+    () => furnaceClaims(hero, info.elixir, now),
+    [hero, info.elixir, now],
+  );
   const furnaceAlertCount =
     claims.readyCount + claims.brews.filter(({ canStoke }) => canStoke).length;
   const maxBond = info?.beast?.max_bond ?? 100;
@@ -464,26 +524,16 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
     { key: 'meridian', label: t('经脉'), badge: 0 },
   ];
 
-  const activeTheme = hero.cave_theme || hero.cave_sanctum?.active || 'qinglan';
-
   return (
     <div className='cv-cave'>
-      <div
-        className={`cv-hero-art is-theme-${activeTheme}`}
-        data-cave-theme={activeTheme}
-      >
-        <CaveArt levels={hero.cave} theme={activeTheme} />
-      </div>
-      {hero.spirit_tree && (
-        <SpiritTree
-          tree={hero.spirit_tree}
-          now={now ?? hero.now}
-          busy={busy}
-          act={act}
-        />
-      )}
-      <CaveSanctumBar info={info} hero={hero} res={res} busy={busy} act={act} />
-      <SpiritBasinCard basin={hero.basin} now={now} busy={busy} act={act} />
+      <CaveHeader
+        hero={hero}
+        info={info}
+        res={res}
+        now={nowProp}
+        busy={busy}
+        act={act}
+      />
       <div className='cv-views' role='tablist' aria-label={t('洞府')}>
         {views.map(({ key, label, badge }) => (
           <button
@@ -519,7 +569,7 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
           claims={claims}
           res={res}
           rare={rare}
-          now={now}
+          now={nowProp}
           busy={busy}
           act={act}
         />
@@ -531,7 +581,7 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
           res={res}
           pills={pills}
           rare={rare}
-          now={now}
+          now={nowProp}
           busy={busy}
           act={act}
         />

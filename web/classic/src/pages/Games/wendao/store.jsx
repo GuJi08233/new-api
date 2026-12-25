@@ -18,9 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -35,6 +33,15 @@ import { isGameOverlayOpen } from '../common/gameKeys';
 import { readGameStorage, writeGameStorage } from '../common/gameStorage';
 import { useGameInfo } from '../common/useGameInfo';
 import { useVisiblePolling } from '../common/useVisiblePolling';
+import { WendaoClockContext, WendaoContext } from './context';
+
+export {
+  WendaoContext,
+  WendaoPanelContext,
+  useWendao,
+  useWendaoNow,
+  useWendaoState,
+} from './context';
 
 export const VALID_PARTS = ['journey', 'cave', 'world', 'sect', 'abyss'];
 
@@ -91,11 +98,11 @@ export function todoPartOf(todo) {
 const isActivityEnvelope = (val) =>
   Boolean(
     val &&
-      typeof val === 'object' &&
-      ('active' in val ||
-        Array.isArray(val.available) ||
-        Array.isArray(val.bonuses) ||
-        Array.isArray(val.rates)),
+    typeof val === 'object' &&
+    ('active' in val ||
+      Array.isArray(val.available) ||
+      Array.isArray(val.bonuses) ||
+      Array.isArray(val.rates)),
   );
 
 const extractActiveActivity = (val) => {
@@ -160,15 +167,21 @@ const INITIAL_RIFT_STATE = {
   error: '',
 };
 
-export const WendaoContext = createContext(null);
-
-export const WendaoPanelContext = createContext({
-  panelKey: null,
-  isActive: true,
-});
-
-export function useWendao() {
-  return useContext(WendaoContext);
+function createWendaoClock() {
+  let now = Math.floor(Date.now() / 1000);
+  const listeners = new Set();
+  return {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    publish(next) {
+      if (next === now) return;
+      now = next;
+      listeners.forEach((listener) => listener());
+    },
+  };
 }
 
 const canUseBrowserHistoryGuard = () =>
@@ -284,28 +297,31 @@ export const WendaoStoreProvider = ({
   const clockOffsetRef = useRef(0);
   const hasAnchoredClockRef = useRef(false);
   const maxAnchoredServerSecRef = useRef(0);
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const anchorClock = useCallback((serverSec) => {
-    if (
-      typeof serverSec !== 'number' ||
-      !Number.isFinite(serverSec) ||
-      serverSec <= 0
-    ) {
-      return;
-    }
-    const nextSec = Math.floor(serverSec);
-    if (hasAnchoredClockRef.current) {
-      const liveNow = Math.max(
-        maxAnchoredServerSecRef.current,
-        Math.floor((Date.now() + clockOffsetRef.current) / 1000),
-      );
-      if (nextSec <= liveNow) return;
-    }
-    hasAnchoredClockRef.current = true;
-    maxAnchoredServerSecRef.current = nextSec;
-    clockOffsetRef.current = nextSec * 1000 - Date.now();
-    setNow(nextSec);
-  }, []);
+  const [clock] = useState(createWendaoClock);
+  const anchorClock = useCallback(
+    (serverSec) => {
+      if (
+        typeof serverSec !== 'number' ||
+        !Number.isFinite(serverSec) ||
+        serverSec <= 0
+      ) {
+        return;
+      }
+      const nextSec = Math.floor(serverSec);
+      if (hasAnchoredClockRef.current) {
+        const liveNow = Math.max(
+          maxAnchoredServerSecRef.current,
+          Math.floor((Date.now() + clockOffsetRef.current) / 1000),
+        );
+        if (nextSec <= liveNow) return;
+      }
+      hasAnchoredClockRef.current = true;
+      maxAnchoredServerSecRef.current = nextSec;
+      clockOffsetRef.current = nextSec * 1000 - Date.now();
+      clock.publish(nextSec);
+    },
+    [clock],
+  );
 
   useEffect(() => {
     const syncClock = () => {
@@ -316,15 +332,19 @@ export const WendaoStoreProvider = ({
       if (hasAnchoredClockRef.current) {
         maxAnchoredServerSecRef.current = next;
       }
-      setNow((prev) => (next > prev ? next : prev));
+      if (next > clock.getSnapshot()) clock.publish(next);
     };
     let timer = null;
     const start = () => {
-      if (timer || (typeof document !== 'undefined' && document.hidden)) return;
+      if (
+        timer !== null ||
+        (typeof document !== 'undefined' && document.hidden)
+      )
+        return;
       timer = setInterval(syncClock, 1000);
     };
     const stop = () => {
-      if (!timer) return;
+      if (timer === null) return;
       clearInterval(timer);
       timer = null;
     };
@@ -346,7 +366,7 @@ export const WendaoStoreProvider = ({
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
-  }, []);
+  }, [clock]);
 
   // 战斗锁、弹层栈、沉浸式遮罩、子视图返回栈、规则侧栏登记。
   const [combatLock, setCombatLockState] = useState(false);
@@ -362,8 +382,8 @@ export const WendaoStoreProvider = ({
     const panel = activePanelRef?.current;
     return Boolean(
       panel &&
-        typeof panel.querySelector === 'function' &&
-        panel.querySelector('.df-arena'),
+      typeof panel.querySelector === 'function' &&
+      panel.querySelector('.df-arena'),
     );
   }, [activePanelRef]);
 
@@ -376,8 +396,8 @@ export const WendaoStoreProvider = ({
     const check = () =>
       Boolean(
         panel &&
-          typeof panel.querySelector === 'function' &&
-          panel.querySelector('.df-arena'),
+        typeof panel.querySelector === 'function' &&
+        panel.querySelector('.df-arena'),
       );
     setDomCombatLock(check());
 
@@ -1617,7 +1637,6 @@ export const WendaoStoreProvider = ({
       refreshAgenda,
       ackReturn,
       unseenReturn,
-      now,
       heroState,
       worldState,
       sectState,
@@ -1668,7 +1687,6 @@ export const WendaoStoreProvider = ({
       refreshAgenda,
       ackReturn,
       unseenReturn,
-      now,
       heroState,
       worldState,
       sectState,
@@ -1699,6 +1717,8 @@ export const WendaoStoreProvider = ({
   );
 
   return (
-    <WendaoContext.Provider value={value}>{children}</WendaoContext.Provider>
+    <WendaoClockContext.Provider value={clock}>
+      <WendaoContext.Provider value={value}>{children}</WendaoContext.Provider>
+    </WendaoClockContext.Provider>
   );
 };

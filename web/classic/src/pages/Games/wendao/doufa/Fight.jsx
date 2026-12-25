@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Crown,
@@ -111,6 +117,83 @@ const bossIntentLabel = (boss, t) => {
   return boss.phase > 0 ? t('狂暴') : t('蓄势待发');
 };
 
+// 触摸移动只刷新摇杆，暂停或换局时释放当前指针。
+const FightStick = React.memo(function FightStick({
+  controlsRef,
+  pausedRef,
+  finishedRef,
+}) {
+  const stickRef = useRef(null);
+  const [knob, setKnob] = useState(null);
+  const stickDown = (e) => {
+    if (pausedRef.current || finishedRef.current || stickRef.current) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const box = e.currentTarget.getBoundingClientRect();
+    stickRef.current = {
+      id: e.pointerId,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      x: e.clientX - box.left,
+      y: e.clientY - box.top,
+    };
+    setKnob({ x: stickRef.current.x, y: stickRef.current.y, dx: 0, dy: 0 });
+  };
+  const stickMove = (e) => {
+    const s = stickRef.current;
+    if (!s || s.id !== e.pointerId) return;
+    let dx = e.clientX - s.clientX;
+    let dy = e.clientY - s.clientY;
+    const d = Math.hypot(dx, dy);
+    controlsRef.current?.setStick(
+      d > 8 ? angleOf(Math.round(dx * 100), Math.round(dy * 100)) : -1,
+    );
+    if (d > STICK_RADIUS) {
+      dx = (dx / d) * STICK_RADIUS;
+      dy = (dy / d) * STICK_RADIUS;
+    }
+    setKnob({ x: s.x, y: s.y, dx, dy });
+  };
+  const stickUp = (e) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    controlsRef.current?.setStick(-1);
+    setKnob(null);
+  };
+
+  return (
+    <div
+      className='df-deck-stick'
+      data-testid='doufa-joystick'
+      onPointerDown={stickDown}
+      onPointerMove={stickMove}
+      onPointerUp={stickUp}
+      onPointerCancel={stickUp}
+      onLostPointerCapture={stickUp}
+    >
+      {!knob && (
+        <div className='df-stick-guide' aria-hidden='true'>
+          <div className='df-stick-guide-dot' />
+        </div>
+      )}
+      {knob && (
+        <div
+          className='df-stick'
+          style={{ left: knob.x, top: knob.y }}
+          aria-hidden='true'
+        >
+          <div
+            className='df-knob'
+            style={{
+              transform: `translate(${knob.dx}px, ${knob.dy}px)`,
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+});
+
 // Fight 打一间房：竖屏适配画布、顶部精简态势与单一首领血条、底部停靠式摇杆按键(桌面可一键显隐，键鼠始终生效)。
 // 固定 60 帧步进 engine.js，不改任何仿真坐标与判定；打完把要点与逐帧输入交给 onFinish/onEnd 供服务端重放核对。
 export default function Fight({
@@ -138,8 +221,8 @@ export default function Fight({
   const canvasRef = useRef(null);
   const controlsRef = useRef(null);
   const pausedRef = useRef(false);
+  const pauseFramesRef = useRef(null);
   const finishedRef = useRef(false);
-  const stickRef = useRef(null);
   const stopEarlyRef = useRef(null);
 
   const classSpec = content.classes[setup.cls];
@@ -178,7 +261,6 @@ export default function Fight({
       : null,
     boss: null,
   });
-  const [knob, setKnob] = useState(null);
   const [full, setFull] = useState(false);
   const [showTouchPad, setShowTouchPad] = useState(initialTouchState);
 
@@ -188,12 +270,11 @@ export default function Fight({
   const resolvedExitLabel = retreatLabel || exitLabel || t('退出');
 
   const setPause = useCallback((next) => {
-    if (finishedRef.current) return;
+    if (finishedRef.current || (!next && document.hidden)) return;
     pausedRef.current = next;
+    pauseFramesRef.current?.(next);
     setPaused(next);
     controlsRef.current?.reset();
-    stickRef.current = null;
-    setKnob(null);
   }, []);
 
   useEffect(() => {
@@ -235,10 +316,11 @@ export default function Fight({
       onPause: () => setPause(!pausedRef.current),
     });
     controlsRef.current = controls;
-    setPause(false);
     const inputs = [];
-    let raf = 0;
-    let last = performance.now();
+    const events = [];
+    let raf = null;
+    let activeFrame = null;
+    let last = 0;
     let acc = 0;
     let frames = 0;
     let endTimer = null;
@@ -264,7 +346,14 @@ export default function Fight({
       bossKey: '',
     };
 
+    const stopFrames = () => {
+      activeFrame = null;
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
+    };
+
     const emitFinish = (timedOut = false, stoppedEarly = false) => {
+      stopFrames();
       finishRef.current?.({
         ...summary(fight),
         weaponDmg: fight.weaponDmg,
@@ -287,22 +376,36 @@ export default function Fight({
       emitFinish(false, true);
     };
 
-    const size = () => {
-      const box = arena.getBoundingClientRect();
-      if (box.width > 0 && box.height > 0) {
-        renderer.resize(box.width, box.height);
-        renderer.draw(fight, []);
-      }
+    const size = (box) => {
+      if (document.hidden || !(box.width > 0 && box.height > 0)) return;
+      if (renderer.resize(box.width, box.height)) renderer.draw(fight, []);
     };
-    size();
+    const measure = () => {
+      if (!document.hidden) size(arena.getBoundingClientRect());
+    };
+    measure();
     let resizeObserver = null;
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(size);
+      resizeObserver = new ResizeObserver(([entry]) => size(entry.contentRect));
       resizeObserver.observe(arena);
     }
+    const onWindowResize = () => {
+      // 仅切换屏幕像素比时，ResizeObserver 的 CSS 尺寸可能不变。
+      if (
+        !resizeObserver ||
+        renderer.view.dpr !== Math.min(window.devicePixelRatio || 1, 2)
+      )
+        measure();
+    };
+    window.addEventListener('resize', onWindowResize);
     let themeObserver = null;
+    let paletteDirty = false;
     if (typeof MutationObserver !== 'undefined') {
       themeObserver = new MutationObserver(() => {
+        if (document.hidden) {
+          paletteDirty = true;
+          return;
+        }
         renderer.refreshPalette();
         renderer.draw(fight, []);
       });
@@ -316,18 +419,26 @@ export default function Fight({
       });
     }
     const onVisibility = () => {
-      if (document.hidden) setPause(true);
+      if (document.hidden) {
+        stopFrames();
+        setPause(true);
+        return;
+      }
+      measure();
+      if (paletteDirty) {
+        paletteDirty = false;
+        renderer.refreshPalette();
+        renderer.draw(fight, []);
+      }
     };
     const onBlur = () => setPause(true);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('blur', onBlur);
 
     const frame = (now) => {
-      raf = requestAnimationFrame(frame);
-      const dt = now - last;
+      const dt = Math.max(0, now - last);
       last = now;
-      if (pausedRef.current) return;
-      const events = [];
+      events.length = 0;
       if (!finishedRef.current) {
         acc += Math.min(dt, 250);
         while (
@@ -356,9 +467,10 @@ export default function Fight({
         if (activeBoss) {
           const bossSpec = content.foes[activeBoss.kind]?.boss;
           if (bossSpec?.summon?.shield_pct > 0) {
-            shieldNodes = fight.foes.filter(
-              (e) => e.hp > 0 && e.kind === bossSpec.summon.kind,
-            ).length;
+            for (const foe of fight.foes) {
+              if (foe.hp > 0 && foe.kind === bossSpec.summon.kind)
+                shieldNodes++;
+            }
             shieldPct = Math.min(shieldNodes * bossSpec.summon.shield_pct, 75);
           }
         }
@@ -489,9 +601,29 @@ export default function Fight({
         );
       }
     };
-    raf = requestAnimationFrame(frame);
+    // 保留切后台后手动继续的约定，恢复时只重置帧时间戳，不补跑暂停期间的步数。
+    pauseFramesRef.current = (pause) => {
+      stopFrames();
+      if (pause || document.hidden) return;
+      last = performance.now();
+      // 每次继续只创建一个回调。已取消的帧即使迟到，也不能推进旧局或另开循环。
+      const run = (now) => {
+        if (run !== activeFrame) return;
+        if (document.hidden) {
+          onVisibility();
+          return;
+        }
+        raf = requestAnimationFrame(run);
+        frame(now);
+      };
+      activeFrame = run;
+      raf = requestAnimationFrame(run);
+    };
+    setPause(Boolean(document.hidden));
     return () => {
-      cancelAnimationFrame(raf);
+      pauseFramesRef.current = null;
+      stopFrames();
+      window.removeEventListener('resize', onWindowResize);
       clearTimeout(endTimer);
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
@@ -527,47 +659,11 @@ export default function Fight({
 
   const toggleTouchPad = () => {
     if (showTouchPad) {
-      stickRef.current = null;
-      setKnob(null);
       controlsRef.current?.resetTouch();
     }
     setShowTouchPad(!showTouchPad);
   };
 
-  const stickDown = (e) => {
-    if (pausedRef.current || finishedRef.current || stickRef.current) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const box = e.currentTarget.getBoundingClientRect();
-    stickRef.current = {
-      id: e.pointerId,
-      x: e.clientX - box.left,
-      y: e.clientY - box.top,
-    };
-    setKnob({ x: stickRef.current.x, y: stickRef.current.y, dx: 0, dy: 0 });
-  };
-  const stickMove = (e) => {
-    const s = stickRef.current;
-    if (!s || s.id !== e.pointerId) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    let dx = e.clientX - box.left - s.x;
-    let dy = e.clientY - box.top - s.y;
-    const d = Math.hypot(dx, dy);
-    controlsRef.current?.setStick(
-      d > 8 ? angleOf(Math.round(dx * 100), Math.round(dy * 100)) : -1,
-    );
-    if (d > STICK_RADIUS) {
-      dx = (dx / d) * STICK_RADIUS;
-      dy = (dy / d) * STICK_RADIUS;
-    }
-    setKnob({ x: s.x, y: s.y, dx, dy });
-  };
-  const stickUp = (e) => {
-    if (stickRef.current?.id !== e.pointerId) return;
-    stickRef.current = null;
-    controlsRef.current?.setStick(-1);
-    setKnob(null);
-  };
   const button = (bit) => ({
     onPointerDown: (e) => {
       if (pausedRef.current || finishedRef.current) return;
@@ -583,12 +679,18 @@ export default function Fight({
     onContextMenu: (e) => e.preventDefault(),
   });
 
-  const weapons = getWeaponNames(t);
-  const skills = getSkillNames(t);
-  const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
-  const beastNames = getBeastNames(t);
-  const beastSkills = getBeastSkillNames(t);
-  const blessingText = getBlessingText(t);
+  const { weapons, skills, enemyNames, beastNames, beastSkills, blessingText } =
+    useMemo(
+      () => ({
+        weapons: getWeaponNames(t),
+        skills: getSkillNames(t),
+        enemyNames: { ...getEnemyNames(t), ...getDoufaEnemyNames(t) },
+        beastNames: getBeastNames(t),
+        beastSkills: getBeastSkillNames(t),
+        blessingText: getBlessingText(t),
+      }),
+      [t],
+    );
   const skill = skillOf(setup);
   const activeWeaponId = setup.weapons[hud.slot] || setup.weapons[0];
   const other = setup.weapons.length > 1 ? setup.weapons[1 - hud.slot] : null;
@@ -876,35 +978,12 @@ export default function Fight({
 
       {showTouchPad ? (
         <div className='df-touch-deck' data-testid='doufa-touch-deck'>
-          <div
-            className='df-deck-stick'
-            data-testid='doufa-joystick'
-            onPointerDown={stickDown}
-            onPointerMove={stickMove}
-            onPointerUp={stickUp}
-            onPointerCancel={stickUp}
-            onLostPointerCapture={stickUp}
-          >
-            {!knob && (
-              <div className='df-stick-guide' aria-hidden='true'>
-                <div className='df-stick-guide-dot' />
-              </div>
-            )}
-            {knob && (
-              <div
-                className='df-stick'
-                style={{ left: knob.x, top: knob.y }}
-                aria-hidden='true'
-              >
-                <div
-                  className='df-knob'
-                  style={{
-                    transform: `translate(${knob.dx}px, ${knob.dy}px)`,
-                  }}
-                />
-              </div>
-            )}
-          </div>
+          <FightStick
+            key={`${seed}-${paused}`}
+            controlsRef={controlsRef}
+            pausedRef={pausedRef}
+            finishedRef={finishedRef}
+          />
           <div className='df-deck-pad'>
             {skill && (
               <button

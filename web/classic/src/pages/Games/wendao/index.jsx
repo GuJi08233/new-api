@@ -49,7 +49,7 @@ import {
   VALID_PARTS,
   WendaoPanelContext,
   WendaoStoreProvider,
-  useWendao,
+  useWendaoState,
 } from './store';
 import '../sect/sect.css';
 import './journey/journey.css';
@@ -78,7 +78,6 @@ export const CaveStage = () => {
   const { info } = useWendaoPart('cave');
   const {
     heroState,
-    now,
     focus,
     go,
     patchState,
@@ -86,7 +85,7 @@ export const CaveStage = () => {
     refreshAgenda,
     notify,
     triggerCelebrate,
-  } = useWendao();
+  } = useWendaoState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
@@ -233,7 +232,6 @@ export const CaveStage = () => {
           res={heroState.res}
           pills={heroState.pills}
           rare={heroState.rare}
-          now={now}
           busy={busy}
           act={act}
           focus={focus?.part === 'cave' ? focus : null}
@@ -252,7 +250,26 @@ const PART_COMPONENTS = {
   abyss: Abyss,
 };
 
-const KeepAlivePanel = ({ panelKey, isActive, Component, onRef, onScroll }) => {
+const KeepAlivePanel = React.memo(function KeepAlivePanel({
+  panelKey,
+  isActive,
+  Component,
+  panelRefs,
+  scrollPosRef,
+}) {
+  const onRef = useCallback(
+    (node) => {
+      panelRefs.current[panelKey] = node;
+    },
+    [panelKey, panelRefs],
+  );
+  const onScroll = useCallback(
+    (event) => {
+      if (isActive)
+        scrollPosRef.current[panelKey] = event.currentTarget.scrollTop;
+    },
+    [isActive, panelKey, scrollPosRef],
+  );
   const ctxValue = useMemo(
     () => ({ panelKey, isActive }),
     [panelKey, isActive],
@@ -272,13 +289,13 @@ const KeepAlivePanel = ({ panelKey, isActive, Component, onRef, onScroll }) => {
       </section>
     </WendaoPanelContext.Provider>
   );
-};
+});
 
 export const KeepAliveStage = ({
   activePanelRef,
   components = PART_COMPONENTS,
 }) => {
-  const { part, mountedParts } = useWendao();
+  const { part, mountedParts } = useWendaoState();
   const panelRefs = useRef({});
   const scrollPosRef = useRef({});
 
@@ -288,7 +305,7 @@ export const KeepAliveStage = ({
     if (activeEl && typeof scrollPosRef.current[part] === 'number') {
       activeEl.scrollTop = scrollPosRef.current[part];
     }
-  }, [activePanelRef, part]);
+  }, [activePanelRef, part, mountedParts, components]);
 
   return (
     <main className='wd-stage' data-testid='wendao-stage'>
@@ -303,15 +320,8 @@ export const KeepAliveStage = ({
             panelKey={key}
             isActive={isActive}
             Component={PartComponent}
-            onRef={(node) => {
-              panelRefs.current[key] = node;
-              if (isActive && activePanelRef) activePanelRef.current = node;
-            }}
-            onScroll={(event) => {
-              if (isActive) {
-                scrollPosRef.current[key] = event.currentTarget.scrollTop;
-              }
-            }}
+            panelRefs={panelRefs}
+            scrollPosRef={scrollPosRef}
           />
         );
       })}
@@ -329,7 +339,7 @@ const WendaoBody = ({ portalRef, activePanelRef, toasts, onDismissToast }) => {
     agendaError,
     loadAgenda,
     exitToGames,
-  } = useWendao();
+  } = useWendaoState();
 
   // 先检查游戏启用/封禁状态，避免禁用或被拦时卡在待办同步重试页。
   if (loading || unavailable || !info) {

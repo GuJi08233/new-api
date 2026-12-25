@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -36,7 +36,7 @@ import { useTranslation } from 'react-i18next';
 import { getClassText, getEnemyNames } from '../../dungeon/text';
 import { playSound } from '../../common/sound';
 import { PhoneOverlay } from '../Sheet';
-import { useWendao } from '../store';
+import { useWendaoState } from '../store';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
@@ -290,7 +290,7 @@ export default function DoufaPractice({
   onPhaseChange,
 }) {
   const { t } = useTranslation();
-  const shell = useWendao();
+  const shell = useWendaoState();
   const resolvedHero = hero ?? shell?.heroState?.hero;
   const startingClass = resolveInitialClass(initialClass, resolvedHero?.class);
   const [cls, setCls] = useState(startingClass);
@@ -316,15 +316,41 @@ export default function DoufaPractice({
   const [lastRecordMeta, setLastRecordMeta] = useState(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [touch] = useState(coarsePointer);
-  const classText = getClassText(t);
-  const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
-  const weaponNames = getWeaponNames(t);
-  const weaponText = getWeaponText(t);
-  const skillNames = getSkillNames(t);
-  const skillText = getSkillText(t);
-  const biomeNames = getBiomeNames(t);
-  const beastNames = getBeastNames(t);
-  const heroProfile = buildHeroPracticeProfile(resolvedHero);
+  const {
+    classText,
+    enemyNames,
+    weaponNames,
+    weaponText,
+    skillNames,
+    skillText,
+    biomeNames,
+    beastNames,
+    encounters,
+  } = useMemo(() => {
+    const classText = getClassText(t);
+    const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
+    const weaponNames = getWeaponNames(t);
+    const weaponText = getWeaponText(t);
+    const skillNames = getSkillNames(t);
+    const skillText = getSkillText(t);
+    const biomeNames = getBiomeNames(t);
+    const beastNames = getBeastNames(t);
+    return {
+      classText,
+      enemyNames,
+      weaponNames,
+      weaponText,
+      skillNames,
+      skillText,
+      biomeNames,
+      beastNames,
+      encounters: getPracticeEncounters(t, enemyNames),
+    };
+  }, [t]);
+  const heroProfile = useMemo(
+    () => buildHeroPracticeProfile(resolvedHero),
+    [resolvedHero],
+  );
   const heroModLabels = heroProfile
     ? [
         ...(heroProfile.mods.vigor > 0
@@ -333,7 +359,6 @@ export default function DoufaPractice({
         ...activeModsList(heroProfile.mods, t),
       ]
     : [];
-  const encounters = getPracticeEncounters(t, enemyNames);
   const activeEncounter =
     encounters.find((item) => item.id === encounterId) || encounters[0];
   const hpScale = activeEncounter.isDummy ? 100 : selectedHpScale;

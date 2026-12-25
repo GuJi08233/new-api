@@ -30,6 +30,7 @@ import {
 } from '../../sect/parts';
 import FurnaceArt from '../art/FurnaceArt';
 import { useWendaoConfirm } from '../confirm';
+import { useWendaoNow } from '../context';
 import { getElixirText, getFireText, getGradeNames, gradeOdds } from './text';
 
 // 品质的几率写成"上品 30% · 中品 45% · 下品 25%"。
@@ -52,7 +53,8 @@ const Odds = ({ score, rules }) => {
 };
 
 // 一座正在炼的丹炉：进度、调火时机、出炉。
-const BrewCard = ({ claim, index, now, rules, text, busy, act }) => {
+const BrewCard = ({ claim, index, now: nowProp, rules, text, busy, act }) => {
+  const now = useWendaoNow((time) => nowProp ?? Math.min(time, claim.brew.end));
   const { t } = useTranslation();
   const fires = getFireText(t);
   const { brew, recipe, canStoke, stock, blocked, maxStack } = claim;
@@ -136,7 +138,17 @@ const BrewCard = ({ claim, index, now, rules, text, busy, act }) => {
 };
 
 // 丹室：正在炼的几炉、丹方(选火候开炉)与炼好的丹(服用)。
-const Furnace = ({ info, hero, claims, res, rare, now, busy, act }) => {
+const Furnace = ({
+  info,
+  hero,
+  claims,
+  res,
+  rare,
+  now: nowProp,
+  busy,
+  act,
+}) => {
+  const qiCooling = useWendaoNow((time) => hero.qi_ready > (nowProp ?? time));
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
@@ -154,7 +166,6 @@ const Furnace = ({ info, hero, claims, res, rare, now, busy, act }) => {
     (hero.elixirs[r.id] || []).some((n) => n > 0),
   );
   const buffs = Object.entries(hero.buffs);
-  const qiCooling = hero.qi_ready > now;
   const { brews, readyCount, uncertain } = claims;
 
   // 服下带持续场次的丹药时若已有同类药力，先确认覆盖，避免误把上品盖成下品。
@@ -265,7 +276,7 @@ const Furnace = ({ info, hero, claims, res, rare, now, busy, act }) => {
                 key={`${claim.brew.recipe}-${claim.brew.start}`}
                 claim={claim}
                 index={index}
-                now={now}
+                now={nowProp}
                 rules={rules}
                 text={text}
                 busy={busy}

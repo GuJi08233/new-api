@@ -64,19 +64,34 @@ export function useWendaoShell() {
     combatLock,
     setCombatLock,
   } = shell;
-  return {
-    focus,
-    clearFocus,
-    go,
-    refreshAgenda,
-    agenda,
-    openSheet,
-    closeSheet,
-    notify,
-    confirm,
-    combatLock,
-    setCombatLock,
-  };
+  return useMemo(
+    () => ({
+      focus,
+      clearFocus,
+      go,
+      refreshAgenda,
+      agenda,
+      openSheet,
+      closeSheet,
+      notify,
+      confirm,
+      combatLock,
+      setCombatLock,
+    }),
+    [
+      focus,
+      clearFocus,
+      go,
+      refreshAgenda,
+      agenda,
+      openSheet,
+      closeSheet,
+      notify,
+      confirm,
+      combatLock,
+      setCombatLock,
+    ],
+  );
 }
 
 export const WENDAO_PARTS = [
@@ -117,7 +132,7 @@ export function useWendaoPart(part) {
       ),
     [setInfo, ruleKey],
   );
-  return { info, patch, reload };
+  return useMemo(() => ({ info, patch, reload }), [info, patch, reload]);
 }
 
 // WendaoLayout 在手机壳内作为舞台桥接层：去掉桌面顶栏与侧栏，将当前板块的 side 实时投射到手机壳的玩法说明抽屉中。

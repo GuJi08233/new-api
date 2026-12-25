@@ -30,6 +30,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoNow } from '../context';
 import EnemyArt from '../art/EnemyArt';
 import { getEnemyNames } from '../../dungeon/text';
 import { CostChips, formatLeft, pillName, useSectText } from '../../sect/parts';
@@ -125,13 +126,25 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
   );
 };
 
+const WeekCountdown = ({ ends, now }) => {
+  const { t } = useTranslation();
+  const left = useWendaoNow((time) =>
+    ends ? Math.max(0, ends - (now ?? time)) : 0,
+  );
+  return left > 0
+    ? t('{{time}}后换下一周的三关', { time: formatLeft(left, t) })
+    : t('下一次操作时换到新的一周');
+};
+
 // 周天试炼：每周三关，敌人取自打败了首领的最后一章，每关一种天象。过了的关这一周不能再打；三关全过另有宝箱。
 const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const chapters = getChapterText(t);
   const weekly = hero.weekly;
-  const expired = Boolean(weekly && weekly.ends <= now);
+  const expired = useWendaoNow((time) =>
+    Boolean(weekly && weekly.ends <= (now ?? time)),
+  );
   const pendingTrial = Boolean(hero.battle?.trial);
   useEffect(() => {
     if (expired && !pendingTrial) onRefresh?.();
@@ -155,7 +168,7 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
   }
 
   const done = weekly.cleared.filter(Boolean).length;
-  const left = Math.max(0, weekly.ends - now);
+
   return (
     <div className='jn-map-wrap'>
       <section className='jn-detail jn-steps-head'>
@@ -169,11 +182,13 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
           </p>
           <p className='jn-muted jn-trial-ends'>
             <CalendarDays size={13} aria-hidden />
-            {!expired
-              ? t('{{time}}后换下一周的三关', { time: formatLeft(left, t) })
-              : pendingTrial
-                ? t('wendao.roadGuard.weekPending')
-                : t('已过期')}
+            {!expired ? (
+              <WeekCountdown ends={weekly.ends} now={now} />
+            ) : pendingTrial ? (
+              t('wendao.roadGuard.weekPending')
+            ) : (
+              t('已过期')
+            )}
             {expired && !pendingTrial && (
               <Button size='small' onClick={onRefresh} disabled={busy}>
                 {t('刷新')}

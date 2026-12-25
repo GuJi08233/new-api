@@ -58,7 +58,8 @@ export function createControls({ canvas, onPause }) {
   let held = 0;
   let latched = 0;
   let stick = -1;
-  let mouse = null;
+  let mouseX = 0;
+  let mouseY = 0;
   let mouseAim = false;
   let mouseButtons = 0;
 
@@ -96,12 +97,17 @@ export function createControls({ canvas, onPause }) {
     keys.clear();
     mouseButtons = 0;
     latched = 0;
-    mouse = null;
     mouseAim = false;
   };
   const point = (e) => {
+    if (Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) {
+      mouseX = e.offsetX;
+      mouseY = e.offsetY;
+      return;
+    }
     const box = canvas.getBoundingClientRect();
-    mouse = { x: e.clientX - box.left, y: e.clientY - box.top };
+    mouseX = e.clientX - box.left;
+    mouseY = e.clientY - box.top;
   };
   const onMouseMove = (e) => {
     point(e);
@@ -151,9 +157,9 @@ export function createControls({ canvas, onPause }) {
       for (const code of keys) buttons |= KEY_BUTTONS[code] || 0;
       latched = 0;
       let aim = -1;
-      if (mouseAim && mouse && view) {
-        const wx = (view.camX + mouse.x / view.zoom) * 100;
-        const wy = (view.camY + mouse.y / view.zoom) * 100;
+      if (mouseAim && view) {
+        const wx = (view.camX + mouseX / view.zoom) * 100;
+        const wy = (view.camY + mouseY / view.zoom) * 100;
         if (Math.abs(wx - f.p.x) + Math.abs(wy - f.p.y) > 200)
           aim = angleOf(Math.round(wx - f.p.x), Math.round(wy - f.p.y));
       }

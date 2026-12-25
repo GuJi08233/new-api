@@ -32,6 +32,7 @@ import {
 } from '../../sect/parts';
 import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
+import { useWendaoNow } from '../context';
 import {
   beastMove,
   beastSkillCooldownSec,
@@ -279,7 +280,20 @@ const BeastAwakening = ({ beast, name, rules, hero, res, rare, busy, act }) => {
 };
 
 // 一只灵兽(或一颗蛋)：画像、名字、资质、等级与经验、亲密、招式，以及喂养、嬉戏、出战、进化、觉醒、起名与放生。
-const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
+const BeastCard = React.memo(function BeastCard({
+  info,
+  beast,
+  hero,
+  res,
+  pills,
+  rare,
+  now: nowProp,
+  busy,
+  act,
+}) {
+  const now = useWendaoNow(
+    (time) => nowProp ?? Math.min(time, beast.hatch || 0),
+  );
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
@@ -654,10 +668,13 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
       </p>
     </div>
   );
-};
+});
 
 // 兽苑：万灵图鉴与羁绊、引兽(三种饵料)与养着的灵兽。
-const Beasts = ({ info, hero, res, pills, rare, now, busy, act }) => {
+const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
+  const now = useWendaoNow(
+    (time) => nowProp ?? Math.min(time, hero.lure_ready || 0),
+  );
   const { t } = useTranslation();
   const sectText = useSectText();
   const baits = getBaitText(t);
@@ -857,7 +874,7 @@ const Beasts = ({ info, hero, res, pills, rare, now, busy, act }) => {
                 res={res}
                 pills={pills}
                 rare={rare}
-                now={now}
+                now={nowProp}
                 busy={busy}
                 act={act}
               />

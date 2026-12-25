@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -45,6 +51,7 @@ import {
   useSectText,
 } from '../../sect/parts';
 import PhoneSheet from '../Sheet';
+import { useWendaoNow, useWendaoDeadline } from '../context';
 import EnemyArt from '../art/EnemyArt';
 import ChapterScene from '../art/Scene';
 import TeamPicker, { readyTeam } from './TeamPicker';
@@ -98,7 +105,7 @@ function nodeState(node, hero, now) {
 const MapPanel = ({
   info,
   hero,
-  now,
+  now: nowProp,
   busy,
   selected,
   nodeSheetOpen = false,
@@ -112,25 +119,53 @@ const MapPanel = ({
   onStory,
 }) => {
   const { t } = useTranslation();
-  const chapters = getChapterText(t);
-  const texts = getNodeText(t);
-  const kinds = getNodeKindNames(t);
-  const qlMeta = getQinglanLampMeta(t);
-  const gxMeta = getGuixuSeaMeta(t);
-  const regionalMetas = getRegionalQuestsMeta(t);
-  const nodes = info.nodes || [];
-  const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
-  const qlNodes = nodes.filter((node) => node.side === QINGLAN_LAMP_SIDE);
-  const gxNodes = nodes.filter((node) => node.side === GUIXU_SEA_SIDE);
-  const regionalNodesBySide = Object.fromEntries(
-    REGIONAL_MYSTERY_SIDES.map((side) => [
-      side,
-      nodes.filter((node) => node.side === side),
-    ]),
+  // 地图只在采集节点解锁时改变；精确到秒的剩余时间由抽屉里的文字单独订阅。
+  const deadlines = useMemo(
+    () => Object.values(hero.ready || {}),
+    [hero.ready],
   );
-  const availableRegionalSides = REGIONAL_MYSTERY_SIDES.filter(
-    (side) => regionalNodesBySide[side].length > 0,
+  const now = useWendaoDeadline(deadlines, nowProp);
+  const { chapters, texts, kinds, qlMeta, gxMeta, regionalMetas } = useMemo(
+    () => ({
+      chapters: getChapterText(t),
+      texts: getNodeText(t),
+      kinds: getNodeKindNames(t),
+      qlMeta: getQinglanLampMeta(t),
+      gxMeta: getGuixuSeaMeta(t),
+      regionalMetas: getRegionalQuestsMeta(t),
+    }),
+    [t],
   );
+  const {
+    nodes,
+    byId,
+    qlNodes,
+    gxNodes,
+    regionalNodesBySide,
+    availableRegionalSides,
+  } = useMemo(() => {
+    const nodes = info.nodes || [];
+    const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
+    const qlNodes = nodes.filter((node) => node.side === QINGLAN_LAMP_SIDE);
+    const gxNodes = nodes.filter((node) => node.side === GUIXU_SEA_SIDE);
+    const regionalNodesBySide = Object.fromEntries(
+      REGIONAL_MYSTERY_SIDES.map((side) => [
+        side,
+        nodes.filter((node) => node.side === side),
+      ]),
+    );
+    const availableRegionalSides = REGIONAL_MYSTERY_SIDES.filter(
+      (side) => regionalNodesBySide[side].length > 0,
+    );
+    return {
+      nodes,
+      byId,
+      qlNodes,
+      gxNodes,
+      regionalNodesBySide,
+      availableRegionalSides,
+    };
+  }, [info.nodes]);
   const hasQinglanLamp = qlNodes.length > 0;
   const hasGuixuSea = gxNodes.length > 0;
   const hasSubmapSide = (side) => {
@@ -1259,7 +1294,7 @@ const MapPanel = ({
           info={info}
           node={current}
           hero={hero}
-          now={now}
+          now={nowProp}
           busy={busy}
           state={currentState}
           onVisit={onVisit}
@@ -1267,6 +1302,18 @@ const MapPanel = ({
         />
       )}
     </div>
+  );
+};
+
+const NodeCooldown = ({ until, now: nowProp }) => {
+  const { t } = useTranslation();
+  const now = useWendaoNow((time) => nowProp ?? time);
+  return (
+    <span className='jn-lock'>
+      {t('{{left}}后可以再来', {
+        left: formatLeft(until - now, t),
+      })}
+    </span>
   );
 };
 
@@ -1428,20 +1475,14 @@ const NodeDetailSheet = ({
           </Button>
         )}
       {state === 'cooling' && (
-        <span className='jn-lock'>
-          {t('{{left}}后可以再来', {
-            left: formatLeft(hero.ready[node.id] - now, t),
-          })}
-        </span>
+        <NodeCooldown until={hero.ready[node.id]} now={now} />
       )}
       {showBagWarning && (
         <span
           className='jn-first-clear-warning'
           data-testid='journey-first-clear-bag-warning'
         >
-          {t(
-            '行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。',
-          )}
+          {t('行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。')}
         </span>
       )}
       {node.kind === 'story' && state === 'open' && isQlCave && (

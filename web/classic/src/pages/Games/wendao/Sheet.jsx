@@ -28,7 +28,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { WendaoPanelContext, useWendao } from './store';
+import { WendaoPanelContext, useWendaoState } from './store';
 import { useModalFocus } from './useModalFocus';
 
 // 维护已打开的抽屉栈，保证 Escape 总是只关闭最顶层抽屉。
@@ -49,7 +49,7 @@ export const PhoneSheet = ({
 }) => {
   const { t } = useTranslation();
   const titleId = useId();
-  const shell = useWendao();
+  const shell = useWendaoState();
   const panel = useContext(WendaoPanelContext);
   const visible = Boolean(open) && (panel?.isActive ?? true);
   const onCloseRef = useRef(onClose);
@@ -169,7 +169,7 @@ export const PhoneOverlay = ({
   testId = 'wendao-immersive-overlay',
   children,
 }) => {
-  const shell = useWendao();
+  const shell = useWendaoState();
   const panel = useContext(WendaoPanelContext);
   const visible = Boolean(open) && (panel?.isActive ?? true);
   const onBackRef = useRef(onBack);

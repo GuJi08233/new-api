@@ -33,6 +33,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoNow } from '../context';
 import EnemyArt from '../art/EnemyArt';
 import { getEnemyNames } from '../../dungeon/text';
 import {
@@ -73,6 +74,18 @@ const getTowerAffixMeta = (t) => ({
     hero: t('伤害 +10% · 攻速 +10%'),
   },
 });
+
+const WeekCountdown = ({ ends, now }) => {
+  const { t } = useTranslation();
+  const left = useWendaoNow((time) =>
+    ends ? Math.max(0, ends - (now ?? time)) : 0,
+  );
+  return left > 0
+    ? t('{{time}}后重置本周层数与词缀', {
+        time: formatLeft(left, t),
+      })
+    : t('下一次操作时换到新的一周');
+};
 
 // 星渊无尽塔：每周轮换双词缀的终局爬塔挑战。普通层为两波高阶敌众，每 5 层为首领层，必掉本命法器与灵药破境丹。
 const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
@@ -128,7 +141,7 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
     maxBag > 0 &&
     (hero?.gear_bag?.length ?? 0) >= maxBag,
   );
-  const left = tower.ends ? Math.max(0, tower.ends - now) : 0;
+
   const disabled = busy || Boolean(hero.travel || hero.meditation);
 
   return (
@@ -152,11 +165,7 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
           {tower.ends > 0 && (
             <p className='jn-muted jn-trial-ends'>
               <CalendarDays size={13} aria-hidden />
-              {left > 0
-                ? t('{{time}}后重置本周层数与词缀', {
-                    time: formatLeft(left, t),
-                  })
-                : t('下一次操作时换到新的一周')}
+              <WeekCountdown ends={tower.ends} now={now} />
             </p>
           )}
         </div>
