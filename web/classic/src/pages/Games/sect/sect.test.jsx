@@ -761,6 +761,120 @@ describe('每日宝箱连签倒计时', () => {
   }
 });
 
+describe('PathPanel 藏经阁兑换', () => {
+  const inventory = (weapons = [], skills = []) => ({
+    data: { success: true, data: { book: { arms: { weapons, skills } } } },
+  });
+
+  async function mountDisciple(readBook) {
+    const { value } = makeShell();
+    value.sectState.sect = makeSect({ founded: false });
+    value.sectState.standing = {
+      identity: 'disciple',
+      realm: 1,
+      path: { sect: 'tianjian', rank: 0, merit: 1000 },
+    };
+    value.info.sect.path.sects = [
+      {
+        id: 'tianjian',
+        goods: [
+          { id: 'pill_heal', rank: 0, merit: 10 },
+          { id: 'arm_flying_sword', rank: 0, merit: 180 },
+          { id: 'skill_blades', rank: 0, merit: 480 },
+        ],
+      },
+    ];
+    // 与共享 GET 一样，普通读取复用同地址的在途请求。
+    let pending;
+    getSpy.mockImplementation((url, config) => {
+      if (url !== '/api/game/wendao/duel/state') {
+        return Promise.resolve({ data: { success: true, data: {} } });
+      }
+      if (config.disableDuplicate) return readBook();
+      pending ??= readBook().finally(() => {
+        pending = null;
+      });
+      return pending;
+    });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    const goodsButton = (name) =>
+      tree.root
+        .findAllByProps({ className: 'sc-listing sc-goods-item' })
+        .find((item) => textOf(item.findByType('strong')) === name)
+        .findByType('button');
+    return { tree, goodsButton, patchState: value.patchState };
+  }
+
+  test('购买前的在途请求最后返回也不能覆盖已有，贡献只扣一次', async () => {
+    const old = Promise.withResolvers();
+    const fresh = Promise.withResolvers();
+    const readBook = mock()
+      .mockReturnValueOnce(old.promise)
+      .mockReturnValueOnce(fresh.promise);
+    const { tree, goodsButton, patchState } = await mountDisciple(readBook);
+    const standing = {
+      identity: 'disciple',
+      path: { sect: 'tianjian', merit: 820 },
+    };
+    postSpy.mockResolvedValue({ data: { success: true, data: { standing } } });
+    await act(async () => {
+      goodsButton('飞剑').props.onClick();
+    });
+    expect(readBook).toHaveBeenCalledTimes(2);
+    expect(goodsButton('飞剑').props.disabled).toBe(true);
+    await act(async () => fresh.resolve(inventory(['flying_sword'])));
+    expect(textOf(goodsButton('飞剑'))).toBe('已有');
+    await act(async () => old.resolve(inventory()));
+    expect(textOf(goodsButton('飞剑'))).toBe('已有');
+    expect(goodsButton('飞剑').props.disabled).toBe(true);
+    expect(postSpy.mock.calls.map(([, body]) => body.goods)).toEqual([
+      'arm_flying_sword',
+    ]);
+    const merits = patchState.mock.calls
+      .filter(([patch]) => patch.standing)
+      .map(([patch]) => patch.standing.path.merit);
+    expect(merits).toEqual([820]);
+    await act(async () => tree.unmount());
+  });
+
+  test('刷新失败仅禁用藏经阁，重试读取法术库存且不重复兑换', async () => {
+    const readBook = mock()
+      .mockResolvedValueOnce(inventory())
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+      .mockResolvedValueOnce(inventory([], ['blades']));
+    const { tree, goodsButton } = await mountDisciple(readBook);
+    await act(async () => goodsButton('剑阵').props.onClick());
+    expect(goodsButton('剑阵').props.disabled).toBe(true);
+    expect(goodsButton('飞剑').props.disabled).toBe(true);
+    expect(goodsButton('回春丹').props.disabled).toBe(false);
+    const retry = tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '重试');
+    await act(async () => retry.props.onClick());
+    expect(textOf(goodsButton('剑阵'))).toBe('已有');
+    expect(goodsButton('飞剑').props.disabled).toBe(false);
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  test('藏经阁兑换被拒和普通丹药兑换成功都无需重新读取装备', async () => {
+    const readBook = mock().mockResolvedValue(inventory());
+    const { tree, goodsButton } = await mountDisciple(readBook);
+    postSpy.mockResolvedValueOnce({
+      data: { success: false, message: '贡献不足' },
+    });
+    await act(async () => goodsButton('飞剑').props.onClick());
+    expect(goodsButton('飞剑').props.disabled).toBe(false);
+    await act(async () => goodsButton('回春丹').props.onClick());
+    expect(postSpy).toHaveBeenCalledTimes(2);
+    expect(readBook).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+});
+
 describe('M4 宗门移动端重构核心契约', () => {
   test('text.js 保留全部受保护跨页导出', () => {
     const t = (s) => s;

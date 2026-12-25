@@ -205,6 +205,12 @@ func TrialSetup(class string) Setup {
 	return setup
 }
 
+// HasWeapon 判断斗法规则是否支持这件法宝。
+func HasWeapon(id string) bool {
+	_, ok := content.Weapons[id]
+	return ok
+}
+
 // SkillOfKind 找种类为 kind 的法术：先查流派法术，再查独立法术表。
 func SkillOfKind(kind string) (SkillSpec, bool) {
 	for _, class := range content.Classes {

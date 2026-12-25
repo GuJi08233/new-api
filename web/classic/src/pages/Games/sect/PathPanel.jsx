@@ -250,9 +250,16 @@ const DisciplePath = ({
   const text = useSectText();
   const confirm = useWendaoConfirm();
   const [gift, setGift] = useState(NO_GIFT);
-  // 换到法宝或法术以后重新读一遍契约，藏经阁里已有的标出来。
+  const [libraryRefresh, setLibraryRefresh] = useState('idle');
+  // 兑换成功后和重试时都要绕过兑换前仍在途的库存请求。
+  const refreshLibrary = async () => {
+    setLibraryRefresh('loading');
+    const updated = await reloadBook({ disableDuplicate: true });
+    setLibraryRefresh(updated?.arms ? 'idle' : 'failed');
+  };
   const exchange = async (id) => {
-    if (await actPath('exchange', { goods: id })) reloadBook();
+    const success = await actPath('exchange', { goods: id });
+    if (success && isLibraryGoods(id)) await refreshLibrary();
   };
   const path = standing.path;
   const npc = rules.sects.find((item) => item.id === path.sect);
@@ -442,11 +449,19 @@ const DisciplePath = ({
           '换来的斗法法宝与法术永久属于你，退出宗门也在；到「世界」里配置出战，只在悬赏、宗门任务与入门试炼里带，九幽秘境里不带。',
         )}
       </p>
+      {libraryRefresh === 'failed' && (
+        <div className='sc-path-row' role='alert'>
+          <span>{t('刷新失败')}</span>
+          <Button size='small' disabled={busy} onClick={refreshLibrary}>
+            {t('重试')}
+          </Button>
+        </div>
+      )}
       <GoodsList
         goods={(npc?.goods || []).filter((g) => isLibraryGoods(g.id))}
         rank={rank}
         merit={merit}
-        busy={busy}
+        busy={busy || libraryRefresh !== 'idle'}
         onExchange={exchange}
         owned={owned}
       />
@@ -495,14 +510,16 @@ const PathPanel = ({
     [patchState],
   );
 
-  const loadBook = useCallback(async () => {
-    const mine = ++bookSeq.current;
-    const res = await gameGet('/api/game/wendao/duel/state', t);
-    if (mine !== bookSeq.current) return;
-    if (res.data) {
+  const loadBook = useCallback(
+    async (config) => {
+      const mine = ++bookSeq.current;
+      const res = await gameGet('/api/game/wendao/duel/state', t, config);
+      if (mine !== bookSeq.current || !res.data) return;
       applyDuelPayload(res.data);
-    }
-  }, [applyDuelPayload, t]);
+      return res.data.book;
+    },
+    [applyDuelPayload, t],
+  );
   useEffect(() => {
     if (identity === 'loose' || identity === 'disciple') loadBook();
   }, [identity, loadBook]);

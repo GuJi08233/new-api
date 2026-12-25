@@ -150,7 +150,8 @@ type Setup struct {
 	Beast   *BeastSetup `json:"beast,omitempty"`
 }
 
-func (s Setup) valid() bool {
+// Valid 判断这份开局能否交给 New 创建战局。
+func (s Setup) Valid() bool {
 	_, ok := content.Classes[s.Class]
 	_, roomOk := content.Rooms[s.Room]
 	if !ok || !roomOk || len(s.Weapons) < 1 || len(s.Weapons) > 2 || len(s.Waves) < 1 || !s.Mods.valid() ||
@@ -163,7 +164,7 @@ func (s Setup) valid() bool {
 		}
 	}
 	for _, w := range s.Weapons {
-		if _, ok := content.Weapons[w]; !ok {
+		if !HasWeapon(w) {
 			return false
 		}
 	}
@@ -354,7 +355,7 @@ const (
 
 // New 开一间房。种子为 0 时按 1 算。
 func New(seed uint32, setup Setup) (*Fight, error) {
-	if !setup.valid() {
+	if !setup.Valid() {
 		return nil, ErrSetup
 	}
 	class := content.Classes[setup.Class]

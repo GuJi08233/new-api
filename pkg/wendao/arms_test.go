@@ -133,6 +133,43 @@ func TestEquipSetsTheLoadoutContractsUse(t *testing.T) {
 	assert.Equal(t, Loadout{Weapons: doufa.StartingWeapons(dungeon.ClassWarrior), Skill: "quake"}, h.Loadout(), "a stale loadout falls back")
 }
 
+func TestStaleInventoryFallsBackBeforeDuel(t *testing.T) {
+	for _, tc := range []struct{ name, weapon, skill string }{
+		{"weapon", "retired_weapon", "nova"},
+		{"skill", "spear", "retired_skill"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sv := looseSave(t)
+			sv.RollDuels("d1")
+			h := sv.Hero
+			h.Arms = &Arms{
+				Weapons: []string{tc.weapon},
+				Skills:  []string{tc.skill},
+				Loadout: &Loadout{Weapons: []string{tc.weapon}, Skill: tc.skill},
+			}
+
+			defaults := doufa.StartingWeapons(h.Class)
+			view := h.ArmsView()
+			assert.NotContains(t, view.Weapons, "retired_weapon")
+			assert.NotContains(t, view.Skills, "retired_skill")
+			assert.Equal(t, Loadout{Weapons: defaults, Skill: doufa.ClassSkill(h.Class)}, view.Loadout)
+			assert.ErrorIs(t, h.Equip([]string{tc.weapon}, tc.skill), ErrAction)
+
+			bounty := sv.Duels.Bounties[0]
+			duel, err := sv.StartDuel(DuelBounty, bounty.Id, 77, 500)
+			require.NoError(t, err)
+			assert.Equal(t, defaults, duel.Setup.Weapons)
+			assert.Empty(t, duel.Setup.Skill)
+			_, err = doufa.New(duel.Seed, duel.Setup)
+			assert.NoError(t, err)
+			assert.Equal(t, ContractTries-1, bounty.Tries)
+			assert.Equal(t, []string{tc.weapon}, h.Arms.Weapons)
+			assert.Equal(t, []string{tc.skill}, h.Arms.Skills)
+			assert.Equal(t, &Loadout{Weapons: []string{tc.weapon}, Skill: tc.skill}, h.Arms.Loadout)
+		})
+	}
+}
+
 // 散修与掌门也可消耗器魂与灵石直接参悟捆仙索、踏影连斩、陨星坠；装备后同步生效于历练与世界契约，不影响九幽秘境。
 func TestComprehendArmAndJourneyLoadout(t *testing.T) {
 	sv := looseSave(t)
