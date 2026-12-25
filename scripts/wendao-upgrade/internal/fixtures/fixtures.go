@@ -55,7 +55,7 @@ func Build() ([]Sample, error) {
 		d.Outpost, d.OutpostToken = region, fmt.Sprintf("00000000-0000-4000-8000-%012d", region)
 	}
 	for i := range sect.MissionSlots() {
-		d := sect.Disciples[7+i]
+		d := sect.Disciples[8+i]
 		d.Mission = i + 1
 		sect.Missions = append(sect.Missions, &wendao.Mission{Id: i + 1, Key: "herbs", Team: []int{d.Id}, Start: Now, End: Now + 3600})
 	}
@@ -155,6 +155,13 @@ func Build() ([]Sample, error) {
 	hero.Battle.RequestId = "00000000-0000-4000-8000-000000000732"
 	base, err := save.Encode()
 	if err != nil {
+		return nil, err
+	}
+	normalized, err := wendao.ParseSave(base)
+	if err != nil {
+		return nil, err
+	}
+	if base, err = normalized.Encode(); err != nil {
 		return nil, err
 	}
 	result = append(result, Sample{Name: "current_journey", Kind: "save", Data: base})

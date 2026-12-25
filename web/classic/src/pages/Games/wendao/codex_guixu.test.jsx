@@ -188,20 +188,19 @@ beforeAll(async () => {
   mock.module('../../../helpers', () => ({
     showError: () => {},
     API: {
-      get: () => Promise.resolve({ data: { success: true, data: {} } }),
-      post: () => Promise.resolve({ data: { success: true, data: {} } }),
+      get: async (url) => {
+        const res = await gameGetSpy(url);
+        return { data: { success: true, data: res?.data ?? {} } };
+      },
+      post: async (url, body) => {
+        const { request_id: _rid, ...rest } = body || {};
+        const res = await postOnceSpy(url, rest);
+        return { data: { success: true, data: res?.data ?? {} } };
+      },
     },
   }));
   mock.module('../../../helpers/utils', () => ({
     getUserIdFromLocalStorage: () => 42,
-  }));
-  mock.module('../common/api', () => ({
-    formatCoins: (v) => String(v ?? 0),
-    gameGet: (...args) => gameGetSpy(...args),
-    gamePost: async () => ({ data: {} }),
-    gamePostOnce: (...args) => postOnceSpy(...args),
-    requestReceiptFor: () => 'req-1',
-    settleRequestReceipt: () => {},
   }));
   mock.module('../common/sound', () => ({
     playSound: () => {},
@@ -429,11 +428,10 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     await act(async () => {
       await claimTier1.props.onClick();
     });
-    expect(postOnceSpy).toHaveBeenCalledWith(
-      '/api/game/wendao/hero/action',
-      { action: 'claim_road', index: 1 },
-      expect.any(Function),
-    );
+    expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
+      action: 'claim_road',
+      index: 1,
+    });
     expect(ctx.patchState).toHaveBeenCalled();
 
     // 一键领取全部已达档位 (index = -1)
@@ -443,11 +441,10 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     await act(async () => {
       await claimAllBtn.props.onClick();
     });
-    expect(postOnceSpy).toHaveBeenCalledWith(
-      '/api/game/wendao/hero/action',
-      { action: 'claim_road', index: -1 },
-      expect.any(Function),
-    );
+    expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
+      action: 'claim_road',
+      index: -1,
+    });
     expect(ctx.triggerCelebrate).toHaveBeenCalled();
   });
 
@@ -495,11 +492,10 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     await act(async () => {
       await claimBtn.props.onClick();
     });
-    expect(postOnceSpy).toHaveBeenCalledWith(
-      '/api/game/wendao/hero/action',
-      { action: 'claim_achieve', item: 'c_forge_spirit' },
-      expect.any(Function),
-    );
+    expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
+      action: 'claim_achieve',
+      item: 'c_forge_spirit',
+    });
     expect(ctx.patchState).toHaveBeenCalled();
 
     // 点击卸下称号（恢复默认）
@@ -509,11 +505,10 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     await act(async () => {
       await clearBtn.props.onClick();
     });
-    expect(postOnceSpy).toHaveBeenCalledWith(
-      '/api/game/wendao/hero/action',
-      { action: 'set_title', item: '' },
-      expect.any(Function),
-    );
+    expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
+      action: 'set_title',
+      item: '',
+    });
   });
 
   test('MapPanel 在第五章后独立渲染归墟海先行篇子图层，不污染第五章主线分母，且展示问心登顶共鸣徽记', () => {
