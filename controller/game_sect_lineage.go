@@ -73,7 +73,6 @@ func actSectLineage(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		previewSectManagement(current, now)
 	}
 	respondSectManagement(c, current, now, events, replayed)
 }

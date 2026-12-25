@@ -34,6 +34,13 @@ func sectOccupiedDisciples(save *wendao.Save, sessions []*model.GameSession) ([]
 
 // respondSectManagement 让同步与下院操作使用同一视图，出战占用只是提示，写操作仍在存档锁内重新判断。
 func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool) {
+	userId := c.GetInt("id")
+	if replayed {
+		if err := previewSectManagement(userId, save, now); err != nil {
+			respondSectError(c, err)
+			return
+		}
+	}
 	if events == nil {
 		events = []wendao.Ev{}
 	}
@@ -48,7 +55,6 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 	}
 
 	if view != nil || lineage != nil {
-		userId := c.GetInt("id")
 		sessions, err := model.GetPlayingGameSessions(userId, []string{sectTournamentGame, sectArenaGame}, now-skillSessionTTL)
 		var busy []int
 		if err == nil {
@@ -73,25 +79,35 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 }
 
 // previewSectManagement 只在读档副本上结算，查询和重放都展示同一时刻的进度，不重复发放事件。
-func previewSectManagement(save *wendao.Save, now int64) {
+func previewSectManagement(userId int, save *wendao.Save, now int64) error {
 	rollWendaoDaily(save)
 	if save.Sect != nil {
+		level, err := model.GetSectAllianceLevel(userId)
+		if err != nil {
+			return err
+		}
+		save.Sect.AllianceLevel = level
 		save.Sect.Tick(now)
 	}
 	save.TickHero(now)
+	return nil
 }
 
 func getSectOutpost(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	save, err := loadWendaoSave(c.GetInt("id"))
+	userId := c.GetInt("id")
+	save, err := loadWendaoSave(userId)
 	if err != nil {
 		respondSectError(c, err)
 		return
 	}
 	now := common.GetTimestamp()
-	previewSectManagement(save, now)
+	if err := previewSectManagement(userId, save, now); err != nil {
+		respondSectError(c, err)
+		return
+	}
 	respondSectManagement(c, save, now, nil, false)
 }
 
@@ -156,7 +172,6 @@ func actSectOutpost(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		previewSectManagement(current, now)
 	}
 	respondSectManagement(c, current, now, events, replayed)
 }

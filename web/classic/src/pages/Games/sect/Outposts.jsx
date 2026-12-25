@@ -26,7 +26,12 @@ import { REGION_IDS } from '../wendao/duel/text';
 
 const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
   const region = outpost.region;
-  const regionText = text.regions[REGION_IDS[region]];
+  const regionId = REGION_IDS[region];
+  const regionText = text.regions[regionId];
+  const reachHint =
+    regionId === 'guixu'
+      ? t('归墟海下院（需主殿 5 级并过退潮礁滩）')
+      : t('先在历练中通过这个地域的任意节点');
   const slots = outpost.slots || 2;
   const level = outpost.built ? outpost.level || 1 : 0;
   const maxLevel = outpost.max_level || 3;
@@ -68,9 +73,7 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
             <Map size={16} /> {regionText?.name}
           </h3>
           <p className='sc-muted'>
-            {outpost.reached
-              ? t('已到达，可在这里经营下院')
-              : t('先在历练中通过这个地域的任意节点')}
+            {outpost.reached ? t('已到达，可在这里经营下院') : reachHint}
           </p>
         </div>
         {outpost.built && (
@@ -86,7 +89,7 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
             {t(
               '主殿 {{hall}} 级后可建一座下院，最多驻守 {{slots}} 名筑基弟子。',
               {
-                hall: outpost.hall_need || 3,
+                hall: outpost.hall_need,
                 slots,
               },
             )}
@@ -284,7 +287,7 @@ export default function Outposts({ outposts, sect, now, busy, act, focus }) {
           key={region.region}
           outpost={{
             ...region,
-            hall_need: outposts.hall_need,
+            hall_need: region.build_hall ?? outposts.hall_need,
             min_realm: outposts.min_realm,
             slots: region.slots || outposts.slots,
             max_level: region.max_level || outposts.max_level || 3,

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"testing/synctest"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -38,6 +39,130 @@ func wendaoSaveRow(t *testing.T, player *gamePlayer) model.GameSave {
 	var row model.GameSave
 	require.NoError(t, player.env.db.Where("user_id = ? AND game = ?", player.user.Id, wendao.SaveKey).Take(&row).Error)
 	return row
+}
+
+func TestWendaoOutpostAlliancePreview(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	const alliancePath = "/api/game/wendao/sect/alliance"
+	const actionPath = "/api/game/wendao/sect/action"
+	for _, tc := range []struct {
+		name     string
+		from, to int
+	}{
+		{"leave", 5, 0},
+		{"switch", 5, 2},
+		{"upgrade", 4, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			synctest.Test(t, func(t *testing.T) {
+				player := env.player(0, gameTestIpA)
+				disciple := prepareOutpostSect(t, player)
+				player.ok(http.MethodPost, alliancePath+"/create", map[string]any{"name": "青云盟"})
+				require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("leader_id = ?", player.user.Id).
+					Updates(map[string]any{"level": tc.from, "funds": wendao.AllianceUpgradeFunds(tc.from)}).Error)
+
+				var teacher int
+				editWendao(t, player, func(save *wendao.Save) {
+					save.Hero.Realm = 2
+					save.Hero.Nodes["c3_arrive"] = &wendao.NodeRecord{Clears: 1}
+					save.Sect.Buildings[wendao.BuildingAlchemy] = 1
+					save.Sect.Disciples[0].Trait = wendao.TraitSteady
+					save.Sect.Disciples[1].Realm = wendao.LineageMinRealm
+					teacher = save.Sect.Disciples[1].Id
+				})
+				built := player.ok(http.MethodPost, outpostPath, map[string]any{"action": "build", "region": 1})
+				candidate := built["sect"].(map[string]any)["recruits"].([]any)[0].(map[string]any)
+				receipts := []struct {
+					path string
+					body map[string]any
+				}{
+					{outpostPath, map[string]any{"action": "station", "region": 1, "disciple": disciple, "request_id": "station"}},
+					{lineagePath, map[string]any{"action": "recruit", "teacher": teacher, "index": 0, "candidate_sum": candidate["sum"], "request_id": "recruit"}},
+					{actionPath, map[string]any{"action": "craft", "pill": wendao.PillHeal, "count": 1, "request_id": "craft"}},
+				}
+				for _, req := range receipts {
+					player.ok(http.MethodPost, req.path, req.body)
+				}
+				editSect(t, player, func(s *wendao.Sect) {
+					s.Last = common.GetTimestamp() - 7200
+					s.Carry.Stone = 0.5
+				})
+
+				if tc.name == "upgrade" {
+					player.ok(http.MethodPost, alliancePath+"/upgrade", nil)
+				} else {
+					player.ok(http.MethodPost, alliancePath+"/leave", nil)
+					if tc.name == "switch" {
+						other := &model.SectAlliance{Name: "赤霞盟", Level: tc.to, LeaderId: env.player(0, gameTestIpB).user.Id, Members: 1}
+						require.NoError(t, env.db.Create(other).Error)
+						player.ok(http.MethodPost, alliancePath+"/join", map[string]any{"id": other.Id})
+					}
+				}
+
+				// 仙盟变化后不发心跳，存档仍保留旧等级和两小时待结算的产出。
+				before := wendaoSaveRow(t, player)
+				old := sectOf(t, player)
+				require.Equal(t, tc.from, old.AllianceLevel)
+				preview := player.ok(http.MethodGet, outpostPath, nil)
+				assert.Equal(t, before, wendaoSaveRow(t, player))
+				lineage := player.ok(http.MethodGet, lineagePath, nil)
+				assert.Equal(t, before, wendaoSaveRow(t, player))
+				assert.Equal(t, preview["sect"], lineage["sect"])
+				assert.Equal(t, preview["outposts"], lineage["outposts"])
+				for _, req := range receipts {
+					replay := player.ok(http.MethodPost, req.path, req.body)
+					assert.Equal(t, true, replay["replayed"], req.path)
+					assert.Equal(t, []any{}, replay["events"], req.path)
+					assert.Equal(t, preview["sect"], replay["sect"], req.path)
+					assert.Equal(t, preview["outposts"], replay["outposts"], req.path)
+					assert.Equal(t, before, wendaoSaveRow(t, player), req.path)
+				}
+
+				// 同一时刻建第二座空院，产率不变；加回建院费用后应与预览逐项相等。
+				post := player.ok(http.MethodPost, outpostPath, map[string]any{"action": "build", "region": 2})
+				settled := sectOf(t, player)
+				require.Equal(t, tc.to, settled.AllianceLevel)
+				assert.Equal(t, before.Version+1, wendaoSaveRow(t, player).Version)
+				sect := preview["sect"].(map[string]any)
+				assert.Equal(t, post["sect"].(map[string]any)["rates"], sect["rates"])
+				total := preview["outposts"].(map[string]any)["total"].(map[string]any)
+				assert.Equal(t, post["outposts"].(map[string]any)["total"], total)
+				assert.InDelta(t, 20*(1+wendao.AllianceBonusPerLevel*float64(tc.to)), total["stone"], 1e-9)
+				cost := wendao.OutpostCost(2)
+				assert.Greater(t, settled.Res.Stone+cost.Stone, old.Res.Stone)
+				assert.Equal(t, map[string]any{
+					"stone": float64(settled.Res.Stone + cost.Stone),
+					"herb":  float64(settled.Res.Herb + cost.Herb),
+					"ore":   float64(settled.Res.Ore + cost.Ore),
+					"rep":   float64(settled.Res.Rep + cost.Rep),
+				}, sect["res"])
+			})
+		})
+	}
+}
+
+func TestWendaoOutpostPreviewAllianceQueryFailure(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	prepareOutpostSect(t, player)
+	build := map[string]any{"action": "build", "region": 1, "request_id": "build"}
+	player.ok(http.MethodPost, outpostPath, build)
+	before := wendaoSaveRow(t, player)
+
+	// 只让预览查询失败，重放仍能在事务内查到等级并识别收据。
+	const callback = "sect-alliance-preview-failure"
+	failure := errors.New("alliance preview unavailable")
+	require.NoError(t, env.db.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); !inTx && tx.Statement.Table == "sect_alliance_members" {
+			tx.AddError(failure)
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+	assert.Equal(t, failure.Error(), player.fails(http.MethodGet, outpostPath, nil))
+	assert.Equal(t, failure.Error(), player.fails(http.MethodPost, outpostPath, build))
+	assert.Equal(t, before, wendaoSaveRow(t, player))
 }
 
 func assertAllDisciplesBusy(t *testing.T, answer map[string]any) {
