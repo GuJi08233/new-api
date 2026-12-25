@@ -487,20 +487,21 @@ test('Bulls reserves button activation and submits the intact guess only from th
   expect(sent.map(({ body }) => body.answer)).toEqual(['123']);
 });
 
+const sokobanSession = {
+  session_id: 7,
+  elapsed: 30,
+  puzzle: {
+    width: 5,
+    height: 3,
+    walls: [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
+    player: 6,
+    boxes: [7],
+    goals: [8],
+  },
+};
+
 test('Sokoban keeps moves after 401 and submits them after reloading', async () => {
-  const session = {
-    session_id: 7,
-    elapsed: 30,
-    puzzle: {
-      width: 5,
-      height: 3,
-      walls: [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
-      player: 6,
-      boxes: [7],
-      goals: [8],
-    },
-  };
-  getReply = () => ok({ session });
+  getReply = () => ok({ session: sokobanSession });
   postReply = () => Promise.reject({ response: { status: 401 } });
   await mount(<Sokoban />);
   await act(async () => {
@@ -524,20 +525,48 @@ test('Sokoban keeps moves after 401 and submits them after reloading', async () 
   expect(localStorage.getItem('game-sokoban-v1:7')).toBeNull();
 });
 
+test.each([
+  ['setItem', 'game-sokoban-v1:7', 'once'],
+  ['removeItem', 'game-sokoban-v1', 'once'],
+  ['setItem', 'game-sokoban-v1:7', 'always'],
+])(
+  'Sokoban restores and submits legacy moves when %s on %s fails %s',
+  async (method, failedKey, frequency) => {
+    const saved = JSON.stringify({ session_id: 7, moves: 'R' });
+    const other = JSON.stringify({ session_id: 8, moves: 'R' });
+    localStorage.setItem('game-sokoban-v1', saved);
+    localStorage.setItem('game-sokoban-v1:8', other);
+    const original = localStorage[method];
+    localStorage[method] = (key, ...args) => {
+      if (key !== failedKey) return original(key, ...args);
+      if (frequency === 'once') localStorage[method] = original;
+      throw new Error('Storage unavailable');
+    };
+    getReply = () => ok({ session: sokobanSession });
+    postReply = () => ok({ balance: 11, progress: {}, best_score: 1 });
+
+    await mount(<Sokoban />);
+    const submit = button('提交成绩');
+    expect(submit).toBeDefined();
+    expect(localStorage.getItem('game-sokoban-v1')).toBe(saved);
+    expect(localStorage.getItem('game-sokoban-v1:7')).toBe(
+      frequency === 'always' ? null : saved,
+    );
+    await act(async () => submit.props.onClick());
+    expect(sent).toEqual([
+      {
+        url: '/api/game/sokoban/finish',
+        body: { session_id: 7, moves: 'R', abandon: false },
+      },
+    ]);
+    expect(localStorage.getItem('game-sokoban-v1:7')).toBeNull();
+    expect(localStorage.getItem('game-sokoban-v1')).toBeNull();
+    expect(localStorage.getItem('game-sokoban-v1:8')).toBe(other);
+  },
+);
+
 test('Sokoban keeps another session when the submitted session is cleared', async () => {
-  const session7 = {
-    session_id: 7,
-    elapsed: 30,
-    puzzle: {
-      width: 5,
-      height: 3,
-      walls: [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
-      player: 6,
-      boxes: [7],
-      goals: [8],
-    },
-  };
-  const session8 = { ...session7, session_id: 8 };
+  const session8 = { ...sokobanSession, session_id: 8 };
   localStorage.setItem(
     'game-sokoban-v1',
     JSON.stringify({ session_id: 7, moves: 'R' }),
@@ -546,15 +575,19 @@ test('Sokoban keeps another session when the submitted session is cleared', asyn
     'game-sokoban-v1:8',
     JSON.stringify({ session_id: 8, moves: 'R' }),
   );
-  getReply = () => ok({ session: session7 });
+  getReply = () => ok({ session: sokobanSession });
   postReply = () => ok({ balance: 11, progress: {}, best_score: 1 });
   await mount(<Sokoban />);
+  expect(localStorage.getItem('game-sokoban-v1')).toBeNull();
+  // 另一页面在本局结算前写入了会话 8 的旧键。
+  const legacy8 = JSON.stringify({ session_id: 8, moves: '' });
+  localStorage.setItem('game-sokoban-v1', legacy8);
   const submit = rendered.root
     .findAllByType('button')
     .find((node) => node.props.children === '提交成绩');
   await act(async () => submit.props.onClick());
   expect(localStorage.getItem('game-sokoban-v1:7')).toBeNull();
-  expect(localStorage.getItem('game-sokoban-v1')).toBeNull();
+  expect(localStorage.getItem('game-sokoban-v1')).toBe(legacy8);
   expect(JSON.parse(localStorage.getItem('game-sokoban-v1:8'))).toEqual({
     session_id: 8,
     moves: 'R',
@@ -568,6 +601,7 @@ test('Sokoban keeps another session when the submitted session is cleared', asyn
     .find((node) => node.props.children === '提交成绩');
   await act(async () => retry.props.onClick());
   expect(sent.at(-1).body).toMatchObject({ session_id: 8, moves: 'R' });
+  expect(localStorage.getItem('game-sokoban-v1')).toBeNull();
 });
 
 function Room({ onUnavailable }) {

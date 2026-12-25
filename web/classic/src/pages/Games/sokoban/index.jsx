@@ -71,16 +71,20 @@ const readSavedMoves = (sessionId) => {
         stored.moves.length <= 4096
       ) {
         if (key === STORAGE) {
-          localStorage.setItem(
-            storageKey(sessionId),
-            JSON.stringify({ session_id: sessionId, moves: stored.moves }),
-          );
-          localStorage.removeItem(STORAGE);
+          try {
+            localStorage.setItem(
+              storageKey(sessionId),
+              JSON.stringify({ session_id: sessionId, moves: stored.moves }),
+            );
+            localStorage.removeItem(STORAGE);
+          } catch {
+            /* 迁移失败仍用已校验的步序恢复本局。 */
+          }
         }
         return stored.moves;
       }
     } catch {
-      /* 单条旧记录损坏时仍尝试读取带编号的记录。 */
+      /* 单条记录读取失败时继续尝试下一个键。 */
     }
   }
   return '';
@@ -91,6 +95,12 @@ const removeSavedMoves = (sessionId) => {
     localStorage.removeItem(storageKey(sessionId));
   } catch {
     /* 存储失败不打断对局。 */
+  }
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE) || 'null');
+    if (stored?.session_id === sessionId) localStorage.removeItem(STORAGE);
+  } catch {
+    /* 迁移残留的旧记录清理失败不影响结算。 */
   }
 };
 
