@@ -175,7 +175,7 @@ beforeAll(async () => {
   }));
   mock.module('./sound', () => ({
     playSound: () => {},
-    useGameSound: () => ({ muted: false, toggle: () => {} }),
+    useGameSound: () => [true, () => {}],
   }));
   mock.module('../wendao/doufa/Fight', () => ({
     default: (props) => {
@@ -224,7 +224,6 @@ afterAll(async () => {
   const realSound = await import('./sound?real');
   mock.module('./sound', () => realSound);
 });
-
 function deferred() {
   let resolve;
   const promise = new Promise((done) => (resolve = done));
@@ -254,6 +253,8 @@ beforeEach(() => {
   info = { balance: 10, symbol: '币' };
   sent.length = 0;
   reads.length = 0;
+  fightProps = null;
+  confirmation = null;
   patch.mockClear();
   loggedOut.mockClear();
   getReply = () => ok({ session: oldRound });
@@ -278,11 +279,16 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => rendered?.unmount());
-  rendered = null;
-  for (const [key, value] of Object.entries(nativeGlobals)) {
-    if (value === undefined) delete globalThis[key];
-    else globalThis[key] = value;
+  try {
+    await act(async () => rendered?.unmount());
+  } finally {
+    rendered = null;
+    fightProps = null;
+    confirmation = null;
+    for (const [key, value] of Object.entries(nativeGlobals)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 
