@@ -302,7 +302,7 @@ html:not([data-theme-glass='off']) .semi-sidesheet-mask {
 .semi-input-wrapper:hover,
 .semi-select:hover,
 .semi-input-textarea-wrapper:hover,
-.semi-tagInput:hover {
+.semi-tagInput:not(.semi-tagInput-disabled):hover {
   border-color: rgba(var(--na-primary-rgb), 0.35);
 }
 
@@ -327,15 +327,23 @@ html:not([data-theme-glass='off']) .semi-sidesheet-mask {
   border-radius: 0 !important;
 }
 
-.semi-input-wrapper.semi-input-wrapper__with-prepend,
-.semi-input-wrapper.semi-input-wrapper__with-append {
+.semi-input-wrapper.semi-input-wrapper__with-prepend:not(
+  .semi-input-wrapper-focus
+),
+.semi-input-wrapper.semi-input-wrapper__with-append:not(
+  .semi-input-wrapper-focus
+) {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
-.semi-input-borderless:not(:focus-within):not(:hover),
-.semi-select-borderless:not(:focus-within):not(:hover) {
+.semi-input-borderless:not(:focus-within):not(:hover):not(
+    .semi-input-wrapper-error
+  ):not(.semi-input-wrapper-warning):not(.semi-input-wrapper-disabled),
+.semi-select-borderless:not(:focus-within):not(:hover):not(.semi-select-error):not(
+    .semi-select-warning
+  ):not(.semi-select-disabled) {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;

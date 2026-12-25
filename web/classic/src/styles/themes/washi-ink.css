@@ -345,16 +345,20 @@ html[data-theme-preset='washi-ink']
 html[data-theme-preset='washi-ink'] .semi-input-wrapper,
 html[data-theme-preset='washi-ink'] .semi-select,
 html[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper,
-html[data-theme-preset='washi-ink'] .semi-tagInput,
-html[data-theme-preset='washi-ink'] .semi-datepicker-range-input {
+html[data-theme-preset='washi-ink']
+  .semi-tagInput:not(.semi-tagInput-disabled),
+html[data-theme-preset='washi-ink']
+  .semi-datepicker-range-input:not(.semi-datepicker-range-input-disabled) {
   background-color: var(--semi-color-bg-2);
 }
 
 html.dark[data-theme-preset='washi-ink'] .semi-input-wrapper,
 html.dark[data-theme-preset='washi-ink'] .semi-select,
 html.dark[data-theme-preset='washi-ink'] .semi-input-textarea-wrapper,
-html.dark[data-theme-preset='washi-ink'] .semi-tagInput,
-html.dark[data-theme-preset='washi-ink'] .semi-datepicker-range-input {
+html.dark[data-theme-preset='washi-ink']
+  .semi-tagInput:not(.semi-tagInput-disabled),
+html.dark[data-theme-preset='washi-ink']
+  .semi-datepicker-range-input:not(.semi-datepicker-range-input-disabled) {
   background-color: var(--semi-color-bg-0);
 }
 

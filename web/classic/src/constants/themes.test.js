@@ -239,4 +239,62 @@ describe('theme registry and parity invariants', () => {
       '.semi-tagInput-wrapper .semi-tagInput-wrapper-input',
     );
   });
+
+  test('control surface overrides preserve composite and disabled states', () => {
+    const stylesDir = path.join(CLASSIC_ROOT, 'src/styles');
+    const normalizeCss = (css) =>
+      css
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([(),])\s*/g, '$1');
+    const beautifyCss = normalizeCss(
+      fs.readFileSync(path.join(stylesDir, 'beautify.css'), 'utf8'),
+    );
+    const washiCss = normalizeCss(
+      fs.readFileSync(path.join(stylesDir, 'themes/washi-ink.css'), 'utf8'),
+    );
+
+    expect(beautifyCss).toContain(
+      '.semi-tagInput:not(.semi-tagInput-disabled):hover',
+    );
+    expect(beautifyCss).not.toContain('.semi-tagInput:hover');
+    expect(beautifyCss).not.toContain(
+      '.semi-input-wrapper.semi-input-wrapper__with-prepend,.semi-input-wrapper.semi-input-wrapper__with-append{',
+    );
+    expect(beautifyCss).not.toContain(
+      '.semi-input-borderless:not(:focus-within):not(:hover),.semi-select-borderless:not(:focus-within):not(:hover){',
+    );
+
+    for (const selector of [
+      '.semi-input-wrapper.semi-input-wrapper__with-prepend:not(.semi-input-wrapper-focus)',
+      '.semi-input-wrapper.semi-input-wrapper__with-append:not(.semi-input-wrapper-focus)',
+    ]) {
+      expect(beautifyCss).toContain(selector);
+    }
+
+    for (const selector of [
+      '.semi-input-borderless:not(:focus-within):not(:hover):not(.semi-input-wrapper-error):not(.semi-input-wrapper-warning):not(.semi-input-wrapper-disabled)',
+      '.semi-select-borderless:not(:focus-within):not(:hover):not(.semi-select-error):not(.semi-select-warning):not(.semi-select-disabled)',
+    ]) {
+      expect(beautifyCss).toContain(selector);
+    }
+
+    for (const mode of [
+      "html[data-theme-preset='washi-ink']",
+      "html.dark[data-theme-preset='washi-ink']",
+    ]) {
+      expect(washiCss).toContain(
+        `${mode} .semi-tagInput:not(.semi-tagInput-disabled)`,
+      );
+      expect(washiCss).toContain(
+        `${mode} .semi-datepicker-range-input:not(.semi-datepicker-range-input-disabled)`,
+      );
+    }
+    expect(washiCss).not.toContain(
+      "html[data-theme-preset='washi-ink'] .semi-tagInput,html[data-theme-preset='washi-ink'] .semi-datepicker-range-input{",
+    );
+    expect(washiCss).not.toContain(
+      "html.dark[data-theme-preset='washi-ink'] .semi-tagInput,html.dark[data-theme-preset='washi-ink'] .semi-datepicker-range-input{",
+    );
+  });
 });
