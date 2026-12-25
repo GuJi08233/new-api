@@ -1,6 +1,8 @@
 package wendao
 
 import (
+	"math"
+	"slices"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -910,7 +912,7 @@ func TestEquipAscendGearSpiritToImmortal(t *testing.T) {
 	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
 
-	// Ascend g3Affix (already 3 affixes -> lowest affix speed=8 (score 24 < pierce 25 < vigor 30) upgraded by +1 tier).
+	// At +5, speed scores 39, below vigor (48) and pierce (50).
 	scoreBefore2 := g3Affix.Score()
 	speedBefore := g3Affix.Affixes[1].Val
 	evs = heroAct(t, save, HeroAction{Type: "ascend_gear", Index: 2})
@@ -931,4 +933,97 @@ func TestEquipAscendGearSpiritToImmortal(t *testing.T) {
 	run, err := doufa.NewRun(1, dungeon.ClassWarrior, nil)
 	require.NoError(t, err)
 	assert.Equal(t, doufa.Mods{}, run.Mods())
+}
+
+func newAscendGearSave(t *testing.T, affixes []GearAffix) *Save {
+	t.Helper()
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	h.Cave[RoomForge] = 1
+	h.Essence = AscendEssenceCost
+	s.Res.Stone = AscendStoneCost
+	s.Rare[AscendRareKey] = AscendRareCount
+	h.NextGear = 1
+	h.GearBag = []*Gear{{
+		Id: 1, Slot: EquipWeaponCharm, Quality: 3, Realm: 6, Enhance: MaxGearEnhance,
+		Base: gearBaseAffix(EquipWeaponCharm, 6, 3), Affixes: affixes,
+	}}
+	return save
+}
+
+func TestEquipAscendAffixUsesEnhancedScore(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		affixes []GearAffix
+		want    []GearAffix
+	}{
+		{
+			// At +5 the scores are 50, 42, 88 instead of 25, 27, 55.
+			name:    "dodge scores below pierce at +5",
+			affixes: []GearAffix{{"pierce", 1}, {"dodge", 9}, {"vigor", 55}},
+			want:    []GearAffix{{"pierce", 1}, {"dodge", 11}, {"vigor", 55}},
+		},
+		{
+			name:    "first affix wins a tie",
+			affixes: []GearAffix{{"haste", 9}, {"focus", 9}, {"vigor", 55}},
+			want:    []GearAffix{{"haste", 11}, {"focus", 9}, {"vigor", 55}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newAscendGearSave(t, tc.affixes)
+			heroAct(t, save, HeroAction{Type: "ascend_gear", Index: 1})
+			assert.Equal(t, tc.want, save.Hero.GearBag[0].Affixes)
+		})
+	}
+}
+
+func TestEquipAscendCounterSaturation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		before int
+		want   int
+	}{
+		{"first ascension", 0, 1},
+		{"reach maximum", math.MaxInt - 1, math.MaxInt},
+		{"stay at maximum", math.MaxInt, math.MaxInt},
+		{"recover negative count", math.MinInt, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newAscendGearSave(t, []GearAffix{{"haste", 9}, {"focus", 9}, {"vigor", 55}})
+			s, h := save.Sect, save.Hero
+			h.AscendedGears = tc.before
+			ascend := HeroAction{Type: "ascend_gear", Index: 1}
+
+			s.Rare[AscendRareKey] = AscendRareCount - 1
+			_, err := save.HeroApply(ascend, 0, "d1", 0)
+			require.ErrorIs(t, err, ErrCost)
+			assert.Equal(t, tc.before, h.AscendedGears)
+			assert.Equal(t, AscendEssenceCost, h.Essence)
+			assert.Equal(t, AscendStoneCost, s.Res.Stone)
+			assert.Equal(t, AscendRareCount-1, s.Rare[AscendRareKey])
+
+			s.Rare[AscendRareKey] = AscendRareCount
+			heroAct(t, save, ascend)
+			assert.Equal(t, tc.want, h.AscendedGears)
+
+			encoded, err := save.Encode()
+			require.NoError(t, err)
+			reloaded, err := ParseSave(encoded)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, reloaded.Hero.AscendedGears)
+
+			claim := HeroAction{Type: "claim_achieve", Item: "gear_ascend"}
+			assert.True(t, slices.ContainsFunc(AchieveView(reloaded).Items, func(item AchieveItemView) bool {
+				return item.Id == claim.Item && item.Done && !item.Claimed
+			}), "gear_ascend should be claimable after reload")
+			evs := heroAct(t, reloaded, claim)
+			assert.Contains(t, evs, Ev{K: "hero_achieve", S: "gear_ascend"})
+			res, essence, lotus := reloaded.Sect.Res, reloaded.Hero.Essence, reloaded.Sect.Rare[RareLotus]
+			_, err = reloaded.HeroApply(claim, 1, "d1", 0)
+			assert.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, res, reloaded.Sect.Res)
+			assert.Equal(t, essence, reloaded.Hero.Essence)
+			assert.Equal(t, lotus, reloaded.Sect.Rare[RareLotus])
+		})
+	}
 }
