@@ -17,14 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  lazy,
-  Suspense,
-  useEffect,
-  useState,
-  useRef,
-  useMemo,
-} from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { lazyModal } from '../../../common/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import {
   API,
@@ -75,10 +69,10 @@ import ClientHeaderPresetDropdown from './ClientHeaderPresetDropdown';
 import ChannelRequestPluginsField from './ChannelRequestPluginsField';
 import { isPluginTask } from '../../../../pages/TaskPlugin/requestPluginUtils';
 
-const ParamOverrideEditorModal = lazy(
+const ParamOverrideEditorModal = lazyModal(
   () => import('./ParamOverrideEditorModal'),
 );
-const ChannelRequestCaptureModal = lazy(
+const ChannelRequestCaptureModal = lazyModal(
   () => import('./ChannelRequestCaptureModal'),
 );
 import {
@@ -200,9 +194,6 @@ const EditChannelModal = (props) => {
   const isEdit = channelId !== undefined;
   const [loading, setLoading] = useState(isEdit);
   const isMobile = useIsMobile();
-  const handleCancel = () => {
-    props.handleClose();
-  };
   const originInputs = {
     name: '',
     type: 1,
@@ -511,9 +502,17 @@ const EditChannelModal = (props) => {
   const [codexOAuthModalVisible, setCodexOAuthModalVisible] = useState(false);
   const [codexCredentialRefreshing, setCodexCredentialRefreshing] =
     useState(false);
-  const [paramOverrideEditorVisible, setParamOverrideEditorVisible] =
-    useState(false);
-  const [requestCaptureVisible, setRequestCaptureVisible] = useState(false);
+  const [childModal, setChildModal] = useState(null);
+  const activeChild =
+    props.visible && childModal?.ownerId === channelId
+      ? childModal?.kind
+      : null;
+  const openChildModal = (kind) => setChildModal({ kind, ownerId: channelId });
+  const closeChildModal = () => setChildModal(null);
+  const closeEditor = () => {
+    closeChildModal();
+    props.handleClose();
+  };
 
   // 密钥显示状态
   const [keyDisplayState, setKeyDisplayState] = useState({
@@ -1800,6 +1799,7 @@ const EditChannelModal = (props) => {
   useEffect(() => {
     setModelSearchValue('');
     if (props.visible) {
+      closeChildModal();
       if (isEdit) {
         loadChannel();
       } else {
@@ -1849,6 +1849,7 @@ const EditChannelModal = (props) => {
 
   // 统一的模态框重置函数
   const resetModalState = () => {
+    closeChildModal();
     resolveStatusCodeRiskConfirm(false);
     formApiRef.current?.reset();
     // 重置渠道设置状态
@@ -2564,7 +2565,7 @@ const EditChannelModal = (props) => {
         setInputs(originInputs);
       }
       props.refresh();
-      props.handleClose();
+      closeEditor();
     } else {
       showError(message);
     }
@@ -2905,7 +2906,7 @@ const EditChannelModal = (props) => {
             <Button
               theme='light'
               type='primary'
-              onClick={handleCancel}
+              onClick={closeEditor}
               icon={<IconClose />}
             >
               {t('取消')}
@@ -2913,7 +2914,7 @@ const EditChannelModal = (props) => {
           </div>
         }
         closeIcon={null}
-        onCancel={() => handleCancel()}
+        onCancel={closeEditor}
       >
         <Form
           key={isEdit ? 'edit' : 'new'}
@@ -3035,7 +3036,7 @@ const EditChannelModal = (props) => {
                           size='small'
                           type='primary'
                           icon={<IconCode size={14} />}
-                          onClick={() => setParamOverrideEditorVisible(true)}
+                          onClick={() => openChildModal('params')}
                         >
                           {t('可视化编辑')}
                         </Button>
@@ -3121,7 +3122,7 @@ const EditChannelModal = (props) => {
                           />
                           <Text
                             className='!text-semi-color-primary cursor-pointer'
-                            onClick={() => setRequestCaptureVisible(true)}
+                            onClick={() => openChildModal('capture')}
                           >
                             {t('录制真实请求')}
                           </Text>
@@ -3617,7 +3618,7 @@ const EditChannelModal = (props) => {
                         <span>{t('一键同时开启请求体与请求头透传')}</span>
                         <Text
                           className='!text-semi-color-primary cursor-pointer'
-                          onClick={() => setRequestCaptureVisible(true)}
+                          onClick={() => openChildModal('capture')}
                         >
                           {t('录制并复制真实请求')}
                         </Text>
@@ -5620,38 +5621,34 @@ const EditChannelModal = (props) => {
         />
       </Modal>
 
-      {paramOverrideEditorVisible && (
-        <Suspense fallback={null}>
-          <ParamOverrideEditorModal
-            visible={paramOverrideEditorVisible}
-            value={inputs.param_override || ''}
-            onCancel={() => setParamOverrideEditorVisible(false)}
-            onSave={(nextValue) => {
-              handleInputChange('param_override', nextValue);
-              setParamOverrideEditorVisible(false);
-            }}
-          />
-        </Suspense>
+      {activeChild === 'params' && (
+        <ParamOverrideEditorModal
+          visible
+          value={inputs.param_override || ''}
+          onCancel={closeChildModal}
+          onSave={(nextValue) => {
+            handleInputChange('param_override', nextValue);
+            closeChildModal();
+          }}
+        />
       )}
 
-      {requestCaptureVisible && (
-        <Suspense fallback={null}>
-          <ChannelRequestCaptureModal
-            visible={requestCaptureVisible}
-            onCancel={() => setRequestCaptureVisible(false)}
-            channelId={isEdit ? channelId : 0}
-            channelName={inputs.name}
-            initialMode={isEdit && channelId ? 'channel' : 'virtual'}
-            passThroughBodyEnabled={Boolean(
-              channelSettings.pass_through_body_enabled,
-            )}
-            passThroughHeadersEnabled={Boolean(
-              channelSettings.pass_through_headers_enabled,
-            )}
-            onApplyHeaderOverride={applyCapturedHeaderOverride}
-            onApplyParamOverride={applyCapturedParamOverride}
-          />
-        </Suspense>
+      {activeChild === 'capture' && (
+        <ChannelRequestCaptureModal
+          visible
+          onCancel={closeChildModal}
+          channelId={isEdit ? channelId : 0}
+          channelName={inputs.name}
+          initialMode={isEdit && channelId ? 'channel' : 'virtual'}
+          passThroughBodyEnabled={Boolean(
+            channelSettings.pass_through_body_enabled,
+          )}
+          passThroughHeadersEnabled={Boolean(
+            channelSettings.pass_through_headers_enabled,
+          )}
+          onApplyHeaderOverride={applyCapturedHeaderOverride}
+          onApplyParamOverride={applyCapturedParamOverride}
+        />
       )}
 
       <ModelSelectModal

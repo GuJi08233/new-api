@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Layout, TabPane, Tabs } from '@douyinfe/semi-ui';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -37,42 +37,47 @@ import {
 } from 'lucide-react';
 
 import { isRoot } from '../../helpers';
+import ErrorBoundary from '../../components/common/ErrorBoundary';
+import { lazyWithRetry } from '../../components/common/lazyWithRetry';
 import Loading from '../../components/common/ui/Loading';
 
-const SystemSetting = lazy(
+const lazySetting = (loader) =>
+  lazyWithRetry(loader, <Loading fullscreen={false} />);
+
+const SystemSetting = lazySetting(
   () => import('../../components/settings/SystemSetting'),
 );
-const OtherSetting = lazy(
+const OtherSetting = lazySetting(
   () => import('../../components/settings/OtherSetting'),
 );
-const OperationSetting = lazy(
+const OperationSetting = lazySetting(
   () => import('../../components/settings/OperationSetting'),
 );
-const RateLimitSetting = lazy(
+const RateLimitSetting = lazySetting(
   () => import('../../components/settings/RateLimitSetting'),
 );
-const ModelSetting = lazy(
+const ModelSetting = lazySetting(
   () => import('../../components/settings/ModelSetting'),
 );
-const DashboardSetting = lazy(
+const DashboardSetting = lazySetting(
   () => import('../../components/settings/DashboardSetting'),
 );
-const RatioSetting = lazy(
+const RatioSetting = lazySetting(
   () => import('../../components/settings/RatioSetting'),
 );
-const ChatsSetting = lazy(
+const ChatsSetting = lazySetting(
   () => import('../../components/settings/ChatsSetting'),
 );
-const DrawingSetting = lazy(
+const DrawingSetting = lazySetting(
   () => import('../../components/settings/DrawingSetting'),
 );
-const PaymentSetting = lazy(
+const PaymentSetting = lazySetting(
   () => import('../../components/settings/PaymentSetting'),
 );
-const ModelDeploymentSetting = lazy(
+const ModelDeploymentSetting = lazySetting(
   () => import('../../components/settings/ModelDeploymentSetting'),
 );
-const PerformanceSetting = lazy(
+const PerformanceSetting = lazySetting(
   () => import('../../components/settings/PerformanceSetting'),
 );
 
@@ -231,9 +236,7 @@ const Setting = () => {
             {panes.map((pane) => (
               <TabPane itemKey={pane.itemKey} tab={pane.tab} key={pane.itemKey}>
                 {tabActiveKey === pane.itemKey && (
-                  <Suspense fallback={<Loading fullscreen={false} />}>
-                    {pane.content}
-                  </Suspense>
+                  <ErrorBoundary inline>{pane.content}</ErrorBoundary>
                 )}
               </TabPane>
             ))}

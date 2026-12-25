@@ -17,10 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, mock, test } from 'bun:test';
 import VChart from '@visactor/vchart';
 import { generateVChartSemiTheme } from '@visactor/vchart-semi-theme';
-import { buildVChartSemiTheme } from './LazyVChart';
+// Semi UI imports the browser-only animation runtime at module initialization.
+mock.module('lottie-web', () => ({ default: {} }));
+const { buildVChartSemiTheme } = await import('./LazyVChart');
 
 const originalDocument = globalThis.document;
 const originalGetComputedStyle = globalThis.getComputedStyle;

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import React from 'react';
-import { Empty, Button } from '@douyinfe/semi-ui';
+import { Empty, Button, Modal } from '@douyinfe/semi-ui';
 import {
   IllustrationFailure,
   IllustrationFailureDark,
@@ -38,20 +38,54 @@ class ErrorBoundary extends React.Component {
     console.error('[ErrorBoundary]', error, errorInfo);
   }
 
+  componentDidUpdate(prevProps, prevState) {
+    if (
+      prevState.hasError &&
+      this.props.visible !== false &&
+      prevProps.resetKey !== this.props.resetKey
+    ) {
+      this.retry();
+    }
+  }
+
+  retry = () => this.setState({ hasError: false });
+
   render() {
     if (this.state.hasError) {
-      const { t } = this.props;
+      const { t, inline, onCancel, visible } = this.props;
+      if (onCancel) {
+        return (
+          <Modal
+            visible={visible}
+            title={t('加载失败')}
+            onCancel={onCancel}
+            cancelText={t('取消')}
+            okText={t('重试')}
+            onOk={this.retry}
+          />
+        );
+      }
+      if (inline) {
+        return (
+          <div
+            role='alert'
+            className='flex items-center justify-center gap-2 p-4'
+          >
+            {t('加载失败')}
+            <Button onClick={this.retry}>{t('重试')}</Button>
+          </div>
+        );
+      }
       return (
         <div className='flex flex-col justify-center items-center h-screen p-8'>
           <Empty
-            image={
-              <IllustrationFailure style={{ width: 250, height: 250 }} />
-            }
+            image={<IllustrationFailure style={{ width: 250, height: 250 }} />}
             darkModeImage={
               <IllustrationFailureDark style={{ width: 250, height: 250 }} />
             }
             description={t('页面渲染出错，请刷新页面重试')}
           />
+          <Button onClick={this.retry}>{t('重试')}</Button>
           <Button
             theme='solid'
             type='primary'

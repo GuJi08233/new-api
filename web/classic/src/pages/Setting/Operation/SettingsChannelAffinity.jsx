@@ -17,14 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  lazy,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { lazyModal } from '../../../components/common/lazyWithRetry';
 import {
   Banner,
   Button,
@@ -65,7 +59,7 @@ import {
   CHANNEL_AFFINITY_RULE_TEMPLATES,
   cloneChannelAffinityTemplate,
 } from '../../../constants/channel-affinity-template.constants';
-const ParamOverrideEditorModal = lazy(
+const ParamOverrideEditorModal = lazyModal(
   () =>
     import(
       '../../../components/table/channels/modals/ParamOverrideEditorModal'
@@ -1441,17 +1435,15 @@ export default function SettingsChannelAffinity(props) {
       </Modal>
 
       {paramTemplateEditorVisible && (
-        <Suspense fallback={null}>
-          <ParamOverrideEditorModal
-            visible={paramTemplateEditorVisible}
-            value={paramTemplateDraft || ''}
-            onSave={(nextValue) => {
-              updateParamTemplateDraft(nextValue || '');
-              setParamTemplateEditorVisible(false);
-            }}
-            onCancel={() => setParamTemplateEditorVisible(false)}
-          />
-        </Suspense>
+        <ParamOverrideEditorModal
+          visible={paramTemplateEditorVisible}
+          value={paramTemplateDraft || ''}
+          onSave={(nextValue) => {
+            updateParamTemplateDraft(nextValue || '');
+            setParamTemplateEditorVisible(false);
+          }}
+          onCancel={() => setParamTemplateEditorVisible(false)}
+        />
       )}
     </>
   );

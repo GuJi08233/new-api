@@ -17,7 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { lazyModal } from '../../common/lazyWithRetry';
 import { Banner } from '@douyinfe/semi-ui';
 import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import CardPro from '../../common/ui/CardPro';
@@ -31,14 +32,16 @@ import BatchTagModal from './modals/BatchTagModal';
 import ColumnSelectorModal from './modals/ColumnSelectorModal';
 import { createCardProPagination } from '../../../helpers/utils';
 
-const EditChannelModal = lazy(() => import('./modals/EditChannelModal'));
-const EditTagModal = lazy(() => import('./modals/EditTagModal'));
-const ModelTestModal = lazy(() => import('./modals/ModelTestModal'));
-const MultiKeyManageModal = lazy(() => import('./modals/MultiKeyManageModal'));
-const ChannelUpstreamUpdateModal = lazy(
+const EditChannelModal = lazyModal(() => import('./modals/EditChannelModal'));
+const EditTagModal = lazyModal(() => import('./modals/EditTagModal'));
+const ModelTestModal = lazyModal(() => import('./modals/ModelTestModal'));
+const MultiKeyManageModal = lazyModal(
+  () => import('./modals/MultiKeyManageModal'),
+);
+const ChannelUpstreamUpdateModal = lazyModal(
   () => import('./modals/ChannelUpstreamUpdateModal'),
 );
-const ChannelRequestCaptureModal = lazy(
+const ChannelRequestCaptureModal = lazyModal(
   () => import('./modals/ChannelRequestCaptureModal'),
 );
 
@@ -83,63 +86,55 @@ const ChannelsPage = () => {
       {/* Modals */}
       <ColumnSelectorModal {...channelsData} />
       {(channelsData.showEditTag || mountedModals.editTag) && (
-        <Suspense fallback={null}>
-          <EditTagModal
-            visible={channelsData.showEditTag}
-            tag={channelsData.editingTag}
-            handleClose={() => channelsData.setShowEditTag(false)}
-            refresh={channelsData.refresh}
-          />
-        </Suspense>
+        <EditTagModal
+          visible={channelsData.showEditTag}
+          tag={channelsData.editingTag}
+          handleClose={() => channelsData.setShowEditTag(false)}
+          refresh={channelsData.refresh}
+        />
       )}
       {(channelsData.showEdit || mountedModals.edit) && (
-        <Suspense fallback={null}>
-          <EditChannelModal
-            refresh={channelsData.refresh}
-            visible={channelsData.showEdit}
-            handleClose={channelsData.closeEdit}
-            editingChannel={channelsData.editingChannel}
-          />
-        </Suspense>
+        <EditChannelModal
+          refresh={channelsData.refresh}
+          visible={channelsData.showEdit}
+          handleClose={channelsData.closeEdit}
+          editingChannel={channelsData.editingChannel}
+        />
       )}
       <BatchTagModal {...channelsData} />
       {(channelsData.showModelTestModal || mountedModals.modelTest) && (
-        <Suspense fallback={null}>
-          <ModelTestModal {...channelsData} />
-        </Suspense>
+        <ModelTestModal
+          {...channelsData}
+          visible={channelsData.showModelTestModal}
+          onCancel={channelsData.handleCloseModal}
+        />
       )}
       {(channelsData.showMultiKeyManageModal || mountedModals.multiKey) && (
-        <Suspense fallback={null}>
-          <MultiKeyManageModal
-            visible={channelsData.showMultiKeyManageModal}
-            onCancel={() => channelsData.setShowMultiKeyManageModal(false)}
-            channel={channelsData.currentMultiKeyChannel}
-            onRefresh={channelsData.refresh}
-          />
-        </Suspense>
+        <MultiKeyManageModal
+          visible={channelsData.showMultiKeyManageModal}
+          onCancel={() => channelsData.setShowMultiKeyManageModal(false)}
+          channel={channelsData.currentMultiKeyChannel}
+          onRefresh={channelsData.refresh}
+        />
       )}
       {(channelsData.showUpstreamUpdateModal ||
         mountedModals.upstreamUpdate) && (
-        <Suspense fallback={null}>
-          <ChannelUpstreamUpdateModal
-            visible={channelsData.showUpstreamUpdateModal}
-            addModels={channelsData.upstreamUpdateAddModels}
-            removeModels={channelsData.upstreamUpdateRemoveModels}
-            preferredTab={channelsData.upstreamUpdatePreferredTab}
-            confirmLoading={channelsData.upstreamApplyLoading}
-            onConfirm={channelsData.applyUpstreamUpdates}
-            onCancel={channelsData.closeUpstreamUpdateModal}
-          />
-        </Suspense>
+        <ChannelUpstreamUpdateModal
+          visible={channelsData.showUpstreamUpdateModal}
+          addModels={channelsData.upstreamUpdateAddModels}
+          removeModels={channelsData.upstreamUpdateRemoveModels}
+          preferredTab={channelsData.upstreamUpdatePreferredTab}
+          confirmLoading={channelsData.upstreamApplyLoading}
+          onConfirm={channelsData.applyUpstreamUpdates}
+          onCancel={channelsData.closeUpstreamUpdateModal}
+        />
       )}
       {(showVirtualCaptureModal || mountedModals.virtualCapture) && (
-        <Suspense fallback={null}>
-          <ChannelRequestCaptureModal
-            visible={showVirtualCaptureModal}
-            onCancel={() => setShowVirtualCaptureModal(false)}
-            initialMode='virtual'
-          />
-        </Suspense>
+        <ChannelRequestCaptureModal
+          visible={showVirtualCaptureModal}
+          onCancel={() => setShowVirtualCaptureModal(false)}
+          initialMode='virtual'
+        />
       )}
 
       {/* Main Content */}
