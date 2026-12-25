@@ -30,6 +30,7 @@ import {
   renderGroup,
   renderQuota,
   stringToColor,
+  getLogModelNames,
   getLogOther,
   renderModelTag,
   renderModelPriceSimple,
@@ -338,25 +339,35 @@ function renderBillingTag(record, t) {
   return null;
 }
 
+function renderLogModelTag(name, copyText, suffixIcon) {
+  if (!name) {
+    return suffixIcon ? (
+      <span className='inline-flex items-center gap-1'>-{suffixIcon}</span>
+    ) : (
+      '-'
+    );
+  }
+  return renderModelTag(name, {
+    onClick: (event) => copyText(event, name),
+    suffixIcon,
+  });
+}
+
 function renderModelName(record, copyText, t, isAdminUser) {
-  const other = getLogOther(record.other);
-  const modelMapped =
-    other?.is_model_mapped &&
-    other?.upstream_model_name &&
-    other?.upstream_model_name !== '';
+  const { requestModel, channelModel, responseModel } = getLogModelNames(
+    record.model_name,
+    getLogOther(record.other),
+  );
   const showResponseModel =
     isAdminUser && (record.type === 2 || record.type === 5);
-  const responseModel =
-    other?.admin_info?.response_model_name ||
-    (modelMapped ? other.upstream_model_name : record.model_name) ||
-    '-';
-  if (!isAdminUser || (!modelMapped && !showResponseModel)) {
-    return renderModelTag(record.model_name, {
-      onClick: (event) => {
-        copyText(event, record.model_name).then((r) => {});
-      },
-    });
+  if (!isAdminUser || (!channelModel && !showResponseModel)) {
+    return renderLogModelTag(requestModel, copyText);
   } else {
+    const suffixIcon = channelModel ? (
+      <Route style={{ width: '0.9em', height: '0.9em', opacity: 0.75 }} />
+    ) : (
+      <IconHelpCircle style={{ opacity: 0.75 }} />
+    );
     return (
       <>
         <Space vertical align={'start'}>
@@ -368,24 +379,14 @@ function renderModelName(record, copyText, t, isAdminUser) {
                     <Typography.Text strong style={{ marginRight: 8 }}>
                       {t('请求并计费模型')}:
                     </Typography.Text>
-                    {renderModelTag(record.model_name, {
-                      onClick: (event) => {
-                        copyText(event, record.model_name).then((r) => {});
-                      },
-                    })}
+                    {renderLogModelTag(requestModel, copyText)}
                   </div>
-                  {modelMapped && (
+                  {channelModel && (
                     <div className='flex items-center'>
                       <Typography.Text strong style={{ marginRight: 8 }}>
                         {t('渠道模型')}:
                       </Typography.Text>
-                      {renderModelTag(other.upstream_model_name, {
-                        onClick: (event) => {
-                          copyText(event, other.upstream_model_name).then(
-                            (r) => {},
-                          );
-                        },
-                      })}
+                      {renderLogModelTag(channelModel, copyText)}
                     </div>
                   )}
                   {showResponseModel && (
@@ -393,29 +394,14 @@ function renderModelName(record, copyText, t, isAdminUser) {
                       <Typography.Text strong style={{ marginRight: 8 }}>
                         {t('实际模型')}:
                       </Typography.Text>
-                      {renderModelTag(responseModel, {
-                        onClick: (event) => {
-                          copyText(event, responseModel).then((r) => {});
-                        },
-                      })}
+                      {renderLogModelTag(responseModel, copyText)}
                     </div>
                   )}
                 </Space>
               </div>
             }
           >
-            {renderModelTag(record.model_name, {
-              onClick: (event) => {
-                copyText(event, record.model_name).then((r) => {});
-              },
-              suffixIcon: modelMapped ? (
-                <Route
-                  style={{ width: '0.9em', height: '0.9em', opacity: 0.75 }}
-                />
-              ) : (
-                <IconHelpCircle style={{ opacity: 0.75 }} />
-              ),
-            })}
+            {renderLogModelTag(requestModel, copyText, suffixIcon)}
           </Popover>
         </Space>
       </>

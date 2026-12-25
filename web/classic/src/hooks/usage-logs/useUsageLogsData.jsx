@@ -29,6 +29,7 @@ import {
   timestamp2string,
   renderQuota,
   renderNumber,
+  getLogModelNames,
   getLogOther,
   copy,
   renderClaudeLogContent,
@@ -492,26 +493,23 @@ export const useLogsData = () => {
         }
       }
       if (isAdminUser && (logs[i].type === 2 || logs[i].type === 5)) {
-        const modelMapped =
-          other?.is_model_mapped &&
-          other?.upstream_model_name &&
-          other?.upstream_model_name !== '';
+        const { requestModel, channelModel, responseModel } = getLogModelNames(
+          logs[i].model_name,
+          other,
+        );
         expandDataLocal.push({
           key: t('请求并计费模型'),
-          value: logs[i].model_name,
+          value: requestModel ?? '-',
         });
-        if (modelMapped) {
+        if (channelModel) {
           expandDataLocal.push({
             key: t('渠道模型'),
-            value: other.upstream_model_name,
+            value: channelModel,
           });
         }
         expandDataLocal.push({
           key: t('实际模型'),
-          value:
-            other?.admin_info?.response_model_name ||
-            (modelMapped ? other.upstream_model_name : logs[i].model_name) ||
-            '-',
+          value: responseModel ?? '-',
         });
       }
 
