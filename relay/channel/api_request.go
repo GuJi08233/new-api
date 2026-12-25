@@ -1104,7 +1104,7 @@ func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *commo
 	if PassesAllClientHeaders(info, c) {
 		if err := decodeUpstreamResponse(resp); err != nil {
 			_ = resp.Body.Close()
-			return nil, err
+			return nil, fmt.Errorf("decode upstream response failed: %w", err)
 		}
 	}
 	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {

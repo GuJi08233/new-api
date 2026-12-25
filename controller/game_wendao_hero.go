@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"

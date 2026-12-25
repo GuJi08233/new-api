@@ -179,7 +179,8 @@ export async function checkBuild(html, assets) {
 if (import.meta.main) {
   const assets = new Map();
   for (const file of new Bun.Glob('**/*.css').scanSync({ cwd: 'dist' })) {
-    assets.set(file, readFileSync(`dist/${file}`, 'utf8'));
+    const normalized = file.replace(/\\/g, '/');
+    assets.set(normalized, readFileSync(`dist/${normalized}`, 'utf8'));
   }
   await checkBuild(readFileSync('dist/index.html', 'utf8'), assets);
 }
