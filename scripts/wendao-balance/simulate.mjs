@@ -81,6 +81,9 @@ for (const scenario of scenarios) {
     step: scenario.step || 0,
     floor: scenario.floor || 0,
     variant: scenario.variant || '',
+    comparison: scenario.comparison || '',
+    room: scenario.setup.room,
+    run_seed: scenario.run_seed || '',
     kind: scenario.kind || '',
     training: scenario.training,
     class: scenario.class,
@@ -132,14 +135,14 @@ for (const cls of Object.keys(content.classes)) {
       `${cls}/weekly trained: ${weekly.reduce((sum, r) => sum + r.wins, 0)}/${weekly.length * seeds.length} wins; ${weekly.reduce((sum, r) => sum + r.timed_out, 0)} timeouts`,
     );
   }
-  // 秘境：每重每种房间的胜场/次数与赢下来的平均秒数，old 与 new 是同一批开局。
+  // 真实关卡与同图对照分开统计，即使两组恰好使用同一张地图。
   for (const training of ['fresh', 'blessed']) {
     const rift = rows.filter(
       (r) => r.mode === 'rift' && r.class === cls && r.training === training,
     );
     const groups = new Map();
     for (const r of rift) {
-      const key = `F${r.floor} ${r.variant}`;
+      const key = `F${r.floor} ${r.comparison} ${r.room} ${r.variant}`;
       const room = `${r.kind}${r.kind === 'boss' ? '' : r.step}`;
       if (!groups.has(key)) groups.set(key, new Map());
       const g = groups.get(key);

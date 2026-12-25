@@ -14,16 +14,18 @@ import (
 )
 
 type scenario struct {
-	ID       string      `json:"id"`
-	Mode     string      `json:"mode"`
-	Chapter  int         `json:"chapter"`
-	Step     int         `json:"step,omitempty"`
-	Floor    int         `json:"floor,omitempty"`
-	Variant  string      `json:"variant,omitempty"`
-	Kind     string      `json:"kind,omitempty"`
-	Training string      `json:"training"`
-	Class    string      `json:"class"`
-	Setup    doufa.Setup `json:"setup"`
+	ID         string      `json:"id"`
+	Mode       string      `json:"mode"`
+	Chapter    int         `json:"chapter"`
+	Step       int         `json:"step,omitempty"`
+	Floor      int         `json:"floor,omitempty"`
+	Variant    string      `json:"variant,omitempty"`
+	Comparison string      `json:"comparison,omitempty"`
+	RunSeed    uint32      `json:"run_seed,omitempty"`
+	Kind       string      `json:"kind,omitempty"`
+	Training   string      `json:"training"`
+	Class      string      `json:"class"`
+	Setup      doufa.Setup `json:"setup"`
 }
 
 // cultivatedHero 的三个样本是明确的修行投入，均使用本流派起手法宝与法术，不依赖宗门特产、丹符、弟子或灵兽。
@@ -129,9 +131,7 @@ func main() {
 	}
 }
 
-// riftScenarios 是九幽秘境的同一批开局分别按旧的两份敌人表轮换(old)与现在的三份(new)发出的房间：同一轮种子、同一状态，
-// 只换敌人表份数，随机数走得一样。只有第三重两种不同；第二、四重相同，只导出 new 作前后两重的参照。fresh 是没带天赋、没拿祝福、起手法宝的
-// 下限；blessed 带筑体、锋芒各两级与锋锐、铁骨、连珠三样祝福。两种都是满血进房。
+// riftScenarios 导出当前新局和第三重旧两表轮换的真实房间。第三重另复制一组同图开局，隔离地图对敌群对照的影响。
 func riftScenarios() []scenario {
 	samples := []struct {
 		id        string
@@ -145,17 +145,13 @@ func riftScenarios() []scenario {
 		kind string
 		step int
 	}{{"fight", 1}, {"fight", 4}, {"elite", 4}, {"boss", doufa.FloorSteps - 1}}
-	variants := []struct {
-		name  string
-		pools int
-	}{{"old", 2}, {"new", 3}}
 	runSeeds := []uint32{3, 29, 113}
 	var out []scenario
 	for _, class := range dungeon.Classes {
 		for _, sample := range samples {
 			for floor := 2; floor <= 4; floor++ {
-				for _, variant := range variants {
-					if floor != 3 && variant.name == "old" {
+				for _, variant := range []string{"old", "new"} {
+					if floor != 3 && variant == "old" {
 						continue
 					}
 					for _, room := range rooms {
@@ -167,15 +163,24 @@ func riftScenarios() []scenario {
 							if err != nil {
 								panic(err)
 							}
-							run.Pools, run.Floor, run.Step, run.Choices = variant.pools, floor, room.step, []string{room.kind}
+							if variant == "old" {
+								run.Pools = 2
+							}
+							run.Floor, run.Step, run.Choices = floor, room.step, []string{room.kind}
 							run.Blessings = append(run.Blessings, sample.blessings...)
 							run.HP = run.MaxHP()
 							if err := run.Enter(0, 0); err != nil {
 								panic(err)
 							}
-							out = append(out, scenario{ID: fmt.Sprintf("rift_f%d_%s%d_r%d", floor, room.kind, room.step, runSeed), Mode: "rift",
-								Step: room.step, Floor: floor, Variant: variant.name, Kind: room.kind, Training: sample.id, Class: class,
-								Setup: run.Room.Setup})
+							s := scenario{ID: fmt.Sprintf("rift_f%d_%s%d_r%d", floor, room.kind, room.step, runSeed), Mode: "rift",
+								Step: room.step, Floor: floor, Variant: variant, Kind: room.kind, Training: sample.id, Class: class,
+								Comparison: "actual", RunSeed: runSeed, Setup: run.Room.Setup}
+							out = append(out, s)
+							if floor == 3 {
+								s.Comparison = "paired"
+								s.Setup.Room = "glade"
+								out = append(out, s)
+							}
 						}
 					}
 				}
