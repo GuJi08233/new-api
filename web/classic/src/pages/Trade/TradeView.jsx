@@ -200,6 +200,10 @@ const TradeView = ({
     prevActiveRef.current = active;
   }, [active, refresh]);
 
+  useEffect(() => {
+    if (!active) setCalcVisible(false);
+  }, [active]);
+
   const priceDigits = decimalsOf(item.rules?.tick_size);
   const qtyDigits = decimalsOf(item.rules?.step_size);
   const change = changePercent(quote.price, quote.open);
@@ -408,6 +412,7 @@ const TradeView = ({
         </div>
       </div>
       <TradeCalculatorModal
+        active={active}
         visible={calcVisible}
         onClose={() => setCalcVisible(false)}
         symbolItem={item}

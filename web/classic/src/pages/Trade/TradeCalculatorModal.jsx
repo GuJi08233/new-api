@@ -31,6 +31,7 @@ import {
 import { Calculator } from 'lucide-react';
 import { formatPrice, trendClass } from './api';
 import { formatSymbolLabel } from './symbols';
+import { panelModalVisible } from './keepAlive';
 
 const { Text } = Typography;
 
@@ -38,6 +39,7 @@ const TARGET_ROES = [10, 25, 50, 100];
 
 // 交易风控与收益计算器：支持收益/目标价、强平缓冲、补仓均价、按止损定仓位 4 种实用工具。
 const TradeCalculatorModal = ({
+  active = true,
   visible,
   onClose,
   symbolItem,
@@ -146,7 +148,7 @@ const TradeCalculatorModal = ({
 
   return (
     <Modal
-      visible={visible}
+      visible={panelModalVisible(active, visible)}
       onCancel={onClose}
       footer={null}
       width={540}

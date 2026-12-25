@@ -69,6 +69,7 @@ import { useDrawings } from './useDrawings';
 import { ChartCalendarLayer } from './ChartCalendarLayer';
 import { useChartFullscreen } from './useChartFullscreen';
 import TradingViewChart from './TradingViewChart';
+import { mergeCandleBars } from './keepAlive';
 
 // K 线图：蜡烛与成交量，可叠加 MA / EMA / 布林带，可开 MACD、RSI 副图；往左拖到头时加载更早的历史；
 // 用 1 分钟 K 线推送实时更新最后一根；画出持仓的价格线(现货的持仓均价，合约的开仓均价与强平价)与自己的买卖点，
@@ -263,20 +264,14 @@ const CandleChart = ({
     klineUrl.includes('/futures/'),
   );
   const prevActiveRef = useRef(active);
+  const realtimeBarsRef = useRef(new Map());
+  const recoveryRef = useRef(0);
+  const followLatestRef = useRef(true);
 
   useEffect(() => {
     if (!tvSymbol && advanced) setAdvanced(false);
   }, [tvSymbol, advanced]);
 
-  useEffect(() => {
-    if (active && !prevActiveRef.current) {
-      requestAnimationFrame(() => {
-        window.dispatchEvent(new Event('resize'));
-        chartRef.current?.timeScale().scrollToRealTime();
-      });
-    }
-    prevActiveRef.current = active;
-  }, [active]);
   const [showPriceLines, setShowPriceLines] = useState(() =>
     readSetting('trade-chart-price-lines', true),
   );
@@ -379,6 +374,48 @@ const CandleChart = ({
       series.macd.hist.setData(hist);
     }
   }, []);
+
+  useEffect(() => {
+    const wasActive = prevActiveRef.current;
+    if (!active && wasActive) {
+      const range = chartRef.current?.timeScale().getVisibleLogicalRange();
+      followLatestRef.current =
+        !range || range.to >= barsRef.current.length - 8;
+    }
+    if (active && !wasActive) {
+      const requestId = ++recoveryRef.current;
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      tradeGet(klineUrl, t, {
+        symbol,
+        interval: period,
+        limit: PAGE_SIZE,
+      }).then((res) => {
+        if (
+          requestId !== recoveryRef.current ||
+          !active ||
+          !res.data ||
+          !chartRef.current
+        )
+          return;
+        barsRef.current = mergeCandleBars(
+          barsRef.current,
+          res.data.map(toBar),
+          [...realtimeBarsRef.current.values()],
+        ).slice(-MAX_BARS);
+        liveRef.current = null;
+        paint(false);
+        setTick((value) => value + 1);
+        if (followLatestRef.current) {
+          chartRef.current.timeScale().scrollToRealTime();
+        }
+      });
+    }
+    prevActiveRef.current = active;
+    if (!active) recoveryRef.current++;
+    return () => {
+      recoveryRef.current++;
+    };
+  }, [active, klineUrl, period, symbol, t, paint]);
 
   // 建图：交易对、周期或副图变了就重建并重新拉历史。
   useEffect(() => {
@@ -557,6 +594,7 @@ const CandleChart = ({
     barIndexRef.current = new Map();
     timeIndexRef.current = new Map();
     liveRef.current = null;
+    realtimeBarsRef.current = new Map();
     pagingRef.current = { loading: false, done: false };
     setPicked(null);
     setPickedEvents(null);
@@ -692,13 +730,18 @@ const CandleChart = ({
         setError(res.error);
         return;
       }
-      barsRef.current = res.data.map(toBar);
+      const hadBars = barsRef.current.length > 0;
+      barsRef.current = mergeCandleBars(barsRef.current, res.data.map(toBar), [
+        ...realtimeBarsRef.current.values(),
+      ]).slice(-MAX_BARS);
       if (barsRef.current.length < PAGE_SIZE) pagingRef.current.done = true;
       paint(false);
-      chart.timeScale().setVisibleLogicalRange({
-        from: Math.max(barsRef.current.length - 120, 0),
-        to: barsRef.current.length + 4,
-      });
+      if (!hadBars) {
+        chart.timeScale().setVisibleLogicalRange({
+          from: Math.max(barsRef.current.length - 120, 0),
+          to: barsRef.current.length + 4,
+        });
+      }
       setVersion((value) => value + 1);
     });
 
@@ -797,7 +840,7 @@ const CandleChart = ({
     if (bucket < last.openMs) return;
     let live = liveRef.current;
     if (bucket > last.openMs) {
-      bars.push({
+      const nextBar = {
         openMs: bucket,
         time: chartTime(bucket),
         open,
@@ -806,8 +849,10 @@ const CandleChart = ({
         close,
         volume: minuteVolume,
         quote: minuteQuote,
-      });
+      };
+      bars.push(nextBar);
       if (bars.length > MAX_BARS) bars.shift();
+      realtimeBarsRef.current.set(bucket, { ...nextBar });
       liveRef.current = {
         bucket,
         minute: kline.t,
@@ -833,6 +878,8 @@ const CandleChart = ({
             ? null
             : Math.max(last.quote - minuteQuote, 0),
       };
+    } else if (kline.t < live.minute) {
+      return;
     } else if (kline.t > live.minute) {
       live = {
         bucket,
@@ -846,7 +893,14 @@ const CandleChart = ({
             : live.quoteBase + live.minuteQuote,
       };
     } else if (kline.t === live.minute) {
-      live = { ...live, minuteVolume, minuteQuote };
+      live = {
+        ...live,
+        minuteVolume: Math.max(live.minuteVolume, minuteVolume),
+        minuteQuote:
+          live.minuteQuote == null || minuteQuote == null
+            ? (live.minuteQuote ?? minuteQuote)
+            : Math.max(live.minuteQuote, minuteQuote),
+      };
     }
     liveRef.current = live;
     last.high = Math.max(last.high, high);
@@ -857,6 +911,7 @@ const CandleChart = ({
       live.quoteBase == null || live.minuteQuote == null
         ? null
         : live.quoteBase + live.minuteQuote;
+    realtimeBarsRef.current.set(bucket, { ...last });
     paint(true);
     setTick((value) => value + 1);
   }, [kline, symbol, period, paint]);

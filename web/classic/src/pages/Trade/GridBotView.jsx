@@ -35,6 +35,7 @@ import { showError, showSuccess } from '../../helpers';
 import { formatPrice, toUsdt, tradeGet, tradePost, trendClass } from './api';
 import { formatSymbolLabel } from './symbols';
 import { buildGridOrderPlan } from './strategies';
+import { sameOrderIds } from './keepAlive';
 
 const { Text, Title } = Typography;
 
@@ -46,6 +47,7 @@ const RANGE_PRESETS = [
 
 // 智能网格策略：将价格区间自动拆分为多档真实限价挂单，震荡市自动低买高卖，支持现货低吸网格与合约双向中性网格。
 const GridBotView = ({
+  active = true,
   self,
   perUnit,
   spotMarket,
@@ -66,7 +68,9 @@ const GridBotView = ({
   const [deploying, setDeploying] = useState(false);
   const [openOrders, setOpenOrders] = useState([]);
   const [cancelingAll, setCancelingAll] = useState(false);
+  const [ordersSyncing, setOrdersSyncing] = useState(false);
   const initializedRef = useRef('');
+  const ordersRequestRef = useRef(0);
 
   const activeSymbols = useMemo(
     () =>
@@ -112,8 +116,8 @@ const GridBotView = ({
     }
   }, [symbol, market, currentPrice]);
 
-  const loadOpenOrders = async () => {
-    if (!symbol) return;
+  const loadOpenOrders = async (requestId = ++ordersRequestRef.current) => {
+    if (!symbol || !active) return;
     const url =
       market === 'spot' ? '/api/trade/orders' : '/api/trade/futures/orders';
     const res = await tradeGet(url, t, {
@@ -122,13 +126,25 @@ const GridBotView = ({
       p: 1,
       page_size: 50,
     });
+    if (requestId !== ordersRequestRef.current || !active) return;
     if (res.data) setOpenOrders(res.data.items || []);
+    setOrdersSyncing(false);
   };
 
   useEffect(() => {
-    loadOpenOrders();
+    const requestId = ++ordersRequestRef.current;
+    setOpenOrders([]);
+    if (!active || !symbol) {
+      setOrdersSyncing(false);
+      return undefined;
+    }
+    setOrdersSyncing(true);
+    loadOpenOrders(requestId);
+    return () => {
+      if (ordersRequestRef.current === requestId) ordersRequestRef.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, market]);
+  }, [active, symbol, market]);
 
   const feeBps =
     market === 'spot'
@@ -195,35 +211,66 @@ const GridBotView = ({
   };
 
   const cancelAllForSymbol = async () => {
-    if (!symbol) return;
+    if (!active || !symbol || ordersSyncing) return;
+    const operationId = ordersRequestRef.current;
+    const operationSymbol = symbol;
+    const operationMarket = market;
     setCancelingAll(true);
     const prefix =
       market === 'spot' ? '/api/trade/orders' : '/api/trade/futures/orders';
+    const displayed = openOrders.filter((order) => order.id != null);
+    const listRes = await tradeGet(prefix, t, {
+      symbol,
+      status: 'open',
+      p: 1,
+      page_size: 50,
+    });
+    if (
+      operationId !== ordersRequestRef.current ||
+      !active ||
+      symbol !== operationSymbol ||
+      market !== operationMarket
+    ) {
+      setCancelingAll(false);
+      return;
+    }
+    if (listRes.error) {
+      setCancelingAll(false);
+      showError(t('无法核实当前挂单范围，请刷新后重试'));
+      return;
+    }
+    const latest = listRes.data?.items || [];
+    if (
+      !sameOrderIds(
+        displayed.map((order) => order.id),
+        latest.map((order) => order.id),
+      )
+    ) {
+      setOpenOrders(latest);
+      setCancelingAll(false);
+      showError(t('挂单列表已变化，请确认最新范围后再撤单'));
+      return;
+    }
     let okCount = 0;
     let failCount = 0;
-    const seen = new Set();
-    for (let page = 1; page <= 5; page++) {
-      const listRes = await tradeGet(prefix, t, {
-        symbol,
-        status: 'open',
-        p: 1,
-        page_size: 50,
-      });
-      const batch = (listRes.data?.items || []).filter(
-        (ord) => !seen.has(ord.id),
-      );
-      if (!batch.length) break;
-      for (const ord of batch) {
-        seen.add(ord.id);
-        const res = await tradePost(`${prefix}/${ord.id}/cancel`, {}, t);
-        if (res.error) failCount++;
-        else okCount++;
+    for (const ord of displayed) {
+      if (
+        operationId !== ordersRequestRef.current ||
+        symbol !== operationSymbol ||
+        market !== operationMarket
+      ) {
+        setCancelingAll(false);
+        return;
       }
-      if (batch.length < 50) break;
+      const res = await tradePost(`${prefix}/${ord.id}/cancel`, {}, t);
+      if (res.error) failCount++;
+      else okCount++;
     }
     setCancelingAll(false);
     if (failCount === 0 && okCount > 0) {
-      showSuccess(t('已撤销当前品种全部挂单（{{count}} 笔）', { count: okCount }));
+      showSuccess(
+        t('已撤销当前品种全部挂单（{{count}} 笔）', { count: okCount }),
+      );
     } else if (failCount > 0) {
       showError(
         t('部分撤单失败：成功 {{ok}} 笔，失败 {{fail}} 笔', {
@@ -405,6 +452,7 @@ const GridBotView = ({
                 theme='light'
                 icon={<Trash2 size={13} />}
                 loading={cancelingAll}
+                disabled={ordersSyncing}
                 onClick={cancelAllForSymbol}
               >
                 {t('一键全部撤单')}

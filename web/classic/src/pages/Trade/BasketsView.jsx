@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Banner,
   Button,
@@ -66,6 +66,7 @@ const PLAN_ERRORS = {
 
 // 主题组合 / 一键篮子投资：按 AI 大模型、算力芯片、科技巨头、加密蓝筹、宏观避险等主题一键批量下单，支持自定义权重篮子。
 const BasketsView = ({
+  active = true,
   self,
   perUnit,
   spotMarket,
@@ -94,6 +95,13 @@ const BasketsView = ({
     { ticker: 'NVDA', weight: 50 },
     { ticker: 'ANT', weight: 50 },
   ]);
+
+  useEffect(() => {
+    if (!active) {
+      setActiveBasket(null);
+      setCreating(false);
+    }
+  }, [active]);
 
   const spotByTicker = useMemo(
     () =>
@@ -414,7 +422,7 @@ const BasketsView = ({
 
       {/* 一键下单确认弹窗 */}
       <Modal
-        visible={!!activeEntry}
+        visible={active && !!activeEntry}
         onCancel={() => !running && setActiveBasket(null)}
         width={580}
         title={
@@ -613,7 +621,7 @@ const BasketsView = ({
 
       {/* 新建自定义组合弹窗 */}
       <Modal
-        visible={creating}
+        visible={active && creating}
         onCancel={() => setCreating(false)}
         width={520}
         title={t('新建自定义组合')}
