@@ -42,6 +42,7 @@ import { getHeroTitle } from './journey/text';
 import { useWendaoState, useWendaoNow } from './store';
 import WeeklyDigestModal from './WeeklyDigestModal';
 import CodexHubModal from './CodexHubModal';
+import { DailyPlannerCard } from './DailyPlannerModal';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
 
@@ -205,6 +206,7 @@ const HudContent = React.memo(function HudContent({
                   <ExpProgress heroState={heroState} breakReady={breakReady} />
                 </span>
               </button>
+              <DailyPlannerCard compact />
             </>
           )}
         </div>

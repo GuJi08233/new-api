@@ -202,7 +202,7 @@ const WorldPage = () => {
 
   // 响应站内直达 focus：{ part: 'world', region?, view?: 'bounties'|'travel'|'meditation'|'arms' }
   useEffect(() => {
-    if (!focused) return;
+    if (!focused || (focused.anchor && !book)) return;
     if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
     if (focused.seq) lastFocusSeqRef.current = focused.seq;
     if (focused.region !== undefined && focused.region !== null) {
@@ -213,7 +213,7 @@ const WorldPage = () => {
       setActiveView(focused.view);
     }
     clearFocus?.();
-  }, [focused, clearFocus]);
+  }, [focused, clearFocus, book]);
 
   const giveUp = async () => {
     if (busyRef.current || !book?.active?.token) return;

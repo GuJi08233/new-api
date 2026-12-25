@@ -4736,3 +4736,38 @@ test('Peg Solitaire labels and accessible hole coordinates match in all seven lo
     }
   }
 });
+
+test('Round 21-BP daily planner covers every activity and state in seven locales', () => {
+  const prefix = 'wendao.dailyPlanner.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(45);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toMatch(
+          /仙途|日程罗盘|已完成|前往查看|灵|灵兽|宗门|药园|山门|秘境|摇钱|周课/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[罗盘门周课奖锁阵养灵书宝镜签脉风护园读]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -62,6 +62,7 @@ import { WendaoPanelContext, useWendaoState, useWendaoNow } from '../store';
 import ArmsPanel from '../world/ArmsPanel';
 import TravelNotice from '../world/TravelNotice';
 import SparkCard from '../SparkCard';
+import { DailyPlannerCard } from '../DailyPlannerModal';
 import BattleStage from './BattleStage';
 import Collection from './Collection';
 import CreateHero from './CreateHero';
@@ -825,6 +826,7 @@ const JourneyPage = () => {
         {hero && info && (
           <>
             <TravelNotice active={hero.travel} meditation={hero.meditation} />
+            {!hasImmersive && <DailyPlannerCard />}
 
             {showFirstBattlePrompt && (
               <div

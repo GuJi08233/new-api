@@ -361,7 +361,7 @@ export const KeepAliveStage = ({
   activePanelRef,
   components = PART_COMPONENTS,
 }) => {
-  const { part, combatLock } = useWendaoState();
+  const { part, combatLock, focus } = useWendaoState();
   // Store 记录访问历史，舞台只挂载当前板块和一个备用板块。
   const [{ active, standby }, setPanels] = useState({
     active: part,
@@ -385,6 +385,32 @@ export const KeepAliveStage = ({
       activeEl.scrollTop = scrollPosRef.current[active];
     }
   }, [activePanelRef, active, components]);
+
+  // 罗盘直达同一板块内的不同卡片。先恢复保活页，再等懒加载和子页签切换完成。
+  useEffect(() => {
+    if (!focus?.anchor || focus.part !== active) return;
+    const panel = panelRefs.current[active];
+    if (!panel) return;
+    const locate = () => {
+      const card = panel.getElementsByClassName(focus.anchor)[0];
+      if (!card) return false;
+      card.scrollIntoView({ block: 'start' });
+      return true;
+    };
+    if (locate()) return;
+    panel.scrollTop = 0;
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      if (locate()) observer.disconnect();
+    });
+    observer.observe(panel, { childList: true, subtree: true });
+    // 未解锁或视图缺失时卡片可能不渲染，不长期监听保活面板。
+    const timeout = setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+    };
+  }, [active, focus]);
 
   return (
     <main className='wd-stage' data-testid='wendao-stage'>
