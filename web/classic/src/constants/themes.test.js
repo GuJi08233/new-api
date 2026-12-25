@@ -21,6 +21,7 @@ import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import postcss from 'postcss';
 import {
   DEFAULT_THEME_PRESET,
   THEME_PRESETS,
@@ -31,6 +32,10 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLASSIC_ROOT = path.resolve(__dirname, '../..');
+const beautifyCss = fs.readFileSync(
+  path.join(CLASSIC_ROOT, 'src/styles/beautify.css'),
+  'utf8',
+);
 const LOCALES = ['zh-CN', 'zh-TW', 'en', 'fr', 'ru', 'ja', 'vi'];
 const SOLID_COLOR_RE =
   /^(?:#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
@@ -222,10 +227,6 @@ describe('theme registry and parity invariants', () => {
       expect(cssNoComments).not.toContain('.semi-popover-content');
     }
 
-    const beautifyCss = fs.readFileSync(
-      path.join(stylesDir, 'beautify.css'),
-      'utf8',
-    );
     expect(beautifyCss).toContain('.semi-popover-wrapper');
     expect(beautifyCss).toContain('.na-appearance-popover');
     expect(beautifyCss).toContain('.semi-popover-icon-arrow');
@@ -296,5 +297,66 @@ describe('theme registry and parity invariants', () => {
     expect(washiCss).not.toContain(
       "html.dark[data-theme-preset='washi-ink'] .semi-tagInput,html.dark[data-theme-preset='washi-ink'] .semi-datepicker-range-input{",
     );
+  });
+});
+
+describe('theme surface backgrounds', () => {
+  const styles = postcss.parse(beautifyCss);
+  const declarationsFor = (container, selector) => {
+    const rule = container.nodes.find(
+      (node) =>
+        node.type === 'rule' &&
+        node.selectors.some((s) => s.replace(/\s+/g, ' ') === selector),
+    );
+    expect(rule, selector).toBeDefined();
+    return Object.fromEntries(
+      rule.nodes.map(({ prop, value }) => [prop, value]),
+    );
+  };
+
+  test('both fixed header cells cover scrolling columns with the solid theme background', () => {
+    const header =
+      'html[data-theme-preset] .semi-table-thead > .semi-table-row > .semi-table-row-head';
+    for (const side of ['left', 'right']) {
+      const fixed = declarationsFor(
+        styles,
+        `${header}.semi-table-cell-fixed-${side}`,
+      );
+      expect(fixed['background-color']).toBe('var(--semi-color-bg-1)');
+    }
+  });
+
+  test('glass surfaces fall back to solid colors only when both filter variants are unsupported', () => {
+    const fallback = styles.nodes.find(
+      (node) =>
+        node.name === 'supports' &&
+        node.params.replace(/\s+/g, '') ===
+          'not((backdrop-filter:blur(1px))or(-webkit-backdrop-filter:blur(1px)))',
+    );
+    expect(fallback).toBeDefined();
+
+    for (const selector of [
+      'html[data-theme-preset]',
+      'html[data-theme-preset] body',
+      'html.dark[data-theme-preset]',
+      'html.dark[data-theme-preset] body',
+      "html[data-theme-preset] body[theme-mode='dark']",
+    ]) {
+      const variables = declarationsFor(fallback, selector);
+      for (const surface of ['card', 'table-card', 'sider', 'header']) {
+        expect(variables[`--na-${surface}-bg`]).toBe('var(--semi-color-bg-1)');
+      }
+      for (const surface of ['card', 'sider', 'header']) {
+        expect(variables[`--na-${surface}-backdrop`]).toBe('none');
+      }
+    }
+
+    for (const root of ['html', 'html.dark']) {
+      const bar = declarationsFor(
+        fallback,
+        `${root}[data-theme-preset='purcarte']:not([data-theme-glass='off']) .na-hero-url-bar`,
+      );
+      expect(bar['background-color']).toBe('var(--semi-color-bg-1)');
+    }
   });
 });
