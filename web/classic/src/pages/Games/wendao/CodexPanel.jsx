@@ -23,9 +23,11 @@ import {
   Award,
   BookMarked,
   Check,
+  ChevronRight,
   Crown,
   Gift,
   Lock,
+  ScrollText,
   Sparkles,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -71,6 +73,7 @@ const formatRewardChips = (item, t, resNames, pillText, rareNames) => {
 
 // 仙途图鉴与称号面板：跨板块里程碑、分类筛选、一键领奖与称号佩戴。
 const EMPTY_ITEMS = [];
+const JourneyMemoirModal = React.lazy(() => import('./JourneyMemoirModal'));
 
 const CodexPanel = () => {
   const { t } = useTranslation();
@@ -83,6 +86,8 @@ const CodexPanel = () => {
     triggerCelebrate,
   } = useWendao();
 
+  const [memoirOpen, setMemoirOpen] = useState(false);
+  const closeMemoir = useCallback(() => setMemoirOpen(false), []);
   const [category, setCategory] = useState('all');
   const [busyId, setBusyId] = useState('');
   const [titleBusy, setTitleBusy] = useState(false);
@@ -270,7 +275,24 @@ const CodexPanel = () => {
             style={{ width: `${pct}%` }}
           />
         </div>
+        <button
+          type='button'
+          className='wd-path-secondary min-h-[40px] justify-between'
+          aria-haspopup='dialog'
+          data-testid='journey-memoir-open'
+          onClick={() => setMemoirOpen(true)}
+        >
+          <ScrollText size={16} aria-hidden />
+          <span>{t('wendao.memoir.heading')}</span>
+          <ChevronRight size={16} aria-hidden />
+        </button>
       </div>
+
+      {memoirOpen && (
+        <React.Suspense fallback={<span role='status'>{t('加载中')}</span>}>
+          <JourneyMemoirModal open onClose={closeMemoir} />
+        </React.Suspense>
+      )}
 
       <DaoTitlePanel
         titles={hero.dao_titles}

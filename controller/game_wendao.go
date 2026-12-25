@@ -256,6 +256,7 @@ func init() {
 			group.GET("/rankings", middleware.GamePollRateLimit("wendao-rankings"), getWendaoRankings)
 			group.GET("/dao-card", middleware.GamePollRateLimit("wendao-dao-card"), getWendaoDaoCard)
 			group.GET("/digest", middleware.GamePollRateLimit("wendao-digest"), getWendaoWeeklyDigest)
+			group.GET("/memoir", middleware.GamePollRateLimit("wendao-memoir"), getWendaoJourneyMemoir)
 			group.POST("/agenda/sync", middleware.GameActionRateLimit("wendao-resume"), syncWendaoAgenda)
 			group.POST("/agenda/ack", middleware.GameActionRateLimit("wendao-return-ack"), acknowledgeWendaoReturn)
 			registerHeroRoutes(group.Group("/hero"))

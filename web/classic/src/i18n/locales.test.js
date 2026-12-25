@@ -2632,3 +2632,73 @@ test('心魔镜的三境、评语和回执在七种语言中齐全，插值一�
     }
   }
 });
+
+test('仙途手札七语覆盖六种画像、五维星图与十章实绩，保持游戏键区间不变', () => {
+  const prefix = 'wendao.memoir.';
+  const personas = ['sword', 'alchemy', 'beast', 'sect', 'ranger', 'wanderer'];
+  const chapters = [
+    'realm',
+    'tree',
+    'relic',
+    'alchemy',
+    'beast',
+    'atlas',
+    'sect',
+    'riddle',
+    'alliance',
+    'tower',
+  ];
+  const expected = [
+    'heading',
+    'chart',
+    'timeline',
+    'done',
+    'pending',
+    'shareTitle',
+    'copy',
+    'copied',
+    'manual',
+    'failed',
+    'noHero',
+    'noAlliance',
+    'treeGoal',
+    'noTitle',
+    ...['realm', 'relic', 'beast', 'sect', 'experience'].map(
+      (id) => 'axis.' + id,
+    ),
+    ...personas.flatMap((id) => ['persona.' + id, 'verse.' + id]),
+    ...chapters.flatMap((id) => ['chapter.' + id, 'detail.' + id]),
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const end = all.indexOf(GAME_END_KEY);
+    expect(end - all.indexOf(GAME_START_KEY) + 1, lang).toBe(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(end);
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /仙途手札|问道|靈獸|灵兽|道号未署|宗门|连胜|灵树|炼|达成|风物|星渊|复制/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

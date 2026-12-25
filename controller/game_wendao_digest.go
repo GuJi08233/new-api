@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/gin-gonic/gin"
@@ -55,4 +56,35 @@ func getWendaoWeeklyDigest(c *gin.Context) {
 
 	digest := wendao.WeeklyDigestFromSave(save, day, week, time.Now().Unix(), allianceData)
 	common.ApiSuccess(c, digest)
+}
+
+// 手札只接收登录身份，不支持指定玩家，也不加载仙盟成员列表。
+func getWendaoJourneyMemoir(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	userID := c.GetInt("id")
+	c.Header("Cache-Control", "private, no-store")
+	if userID <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgUnauthorized)
+		return
+	}
+	save, err := loadWendaoSave(userID)
+	if err != nil {
+		if errors.Is(err, wendao.ErrNewerSave) {
+			respondSectError(c, err)
+			return
+		}
+		common.ApiErrorI18n(c, i18n.MsgDatabaseError)
+		return
+	}
+	level := 0
+	if save.Hero != nil {
+		level, err = model.GetSectAllianceLevel(userID)
+		if err != nil {
+			common.ApiErrorI18n(c, i18n.MsgDatabaseError)
+			return
+		}
+	}
+	common.ApiSuccess(c, wendao.JourneyMemoirFromSave(save, wendaoNow().Unix(), level))
 }
