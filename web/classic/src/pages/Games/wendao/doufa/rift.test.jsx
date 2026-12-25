@@ -344,6 +344,212 @@ async function flush() {
   });
 }
 
+function sessionResponse(session) {
+  return { data: { success: true, data: { session, best: 2 } } };
+}
+
+async function mountRift() {
+  let renderer;
+  await act(async () => {
+    renderer = create(
+      <I18nextProvider i18n={i18n}>
+        <WendaoConfirmProvider>
+          <RiftPanel
+            info={SAMPLE_INFO}
+            patch={() => {}}
+            reload={() => {}}
+            refreshAgenda={() => {}}
+          />
+        </WendaoConfirmProvider>
+      </I18nextProvider>,
+    );
+  });
+  return renderer;
+}
+
+function riftButton(root, label) {
+  return root.findAllByType('button').find((b) => b.props.children === label);
+}
+
+describe('RiftPanel 存档恢复', () => {
+  let renderer;
+  afterEach(() => {
+    act(() => renderer?.unmount());
+    renderer = null;
+  });
+
+  test.each([
+    [
+      '战斗数据为空',
+      { floor: 0, step: 0, hp: 0, weapons: null, blessings: null },
+    ],
+    ['缺少本轮数据', undefined],
+  ])('旧局%s时也能取消或确认放弃，结算后可重新开局', async (_, run) => {
+    const old = {
+      session_id: 37,
+      version: 8,
+      status: 'playing',
+      outdated: true,
+      max_hp: 0,
+      run,
+    };
+    const post = spyOn(API, 'post')
+      .mockResolvedValueOnce(
+        sessionResponse({
+          ...old,
+          status: 'finished',
+          floors: 0,
+          result: {
+            balance: 100,
+            progress: {},
+            best_score: 2,
+            detail: { abandoned: true },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(sessionResponse(ACTIVE_SESSION));
+    spies.push(post, spyOn(API, 'get').mockResolvedValue(sessionResponse(old)));
+    renderer = await mountRift();
+    const { root } = renderer;
+    expect(root.findAllByProps({ 'data-testid': 'rift-run' })).toHaveLength(0);
+    expect(root.findAllByProps({ className: 'df-bars' })).toHaveLength(0);
+    expect(root.findAllByProps({ children: '选一间房进去' })).toHaveLength(0);
+    expect(
+      root.findByProps({ className: 'df-error' }).children.join(''),
+    ).toContain('旧版规则');
+    expect(riftButton(root, '重新读取对局')).toBeDefined();
+
+    act(() => {
+      riftButton(root, '放弃这一轮').props.onClick();
+    });
+    act(() => {
+      root
+        .findByProps({ 'data-testid': 'wendao-confirm-cancel' })
+        .props.onClick();
+    });
+    expect(post).not.toHaveBeenCalled();
+    act(() => {
+      riftButton(root, '放弃这一轮').props.onClick();
+    });
+    await act(async () => {
+      await root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toContain('/rift/act');
+    expect(post.mock.calls[0][1]).toEqual({
+      action: 'abandon',
+      session_id: 37,
+      version: 8,
+    });
+    expect(root.findByProps({ 'data-testid': 'rift-camp' })).toBeDefined();
+    await act(async () => {
+      await riftButton(root, '入秘境').props.onClick();
+    });
+    expect(post.mock.calls[1][0]).toContain('/rift/start');
+    expect(root.findByProps({ 'data-testid': 'rift-run' })).toBeDefined();
+  });
+
+  test.each([
+    ['缺少本轮数据', { run: undefined }],
+    ['法宝缺失', { run: { ...ACTIVE_SESSION.run, weapons: null } }],
+    ['祝福缺失', { run: { ...ACTIVE_SESSION.run, blessings: null } }],
+    ['生命上限无效', { max_hp: 0 }],
+  ])('当前版本%s时只能重新读取对局', async (_, partial) => {
+    const get = spyOn(API, 'get')
+      .mockResolvedValueOnce(sessionResponse({ ...ACTIVE_SESSION, ...partial }))
+      .mockResolvedValueOnce(sessionResponse(ACTIVE_SESSION));
+    const post = spyOn(API, 'post');
+    spies.push(get, post);
+    renderer = await mountRift();
+    const { root } = renderer;
+    expect(root.findAllByType('button')).toHaveLength(1);
+    await act(async () => {
+      await riftButton(root, '重新读取对局').props.onClick();
+    });
+    expect(root.findByProps({ 'data-testid': 'rift-run' })).toBeDefined();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['祝福候选为 null', { kind: 'blessing', items: null }, '都不要'],
+    ['祝福候选缺失', { kind: 'blessing' }, '都不要'],
+    ['祝福候选为空数组', { kind: 'blessing', items: [] }, '都不要'],
+    ['祭坛候选为 null', { kind: 'altar', items: null }, '悄然离去'],
+  ])('%s时由玩家主动跳过，重读后可继续选房', async (_, offer, skip) => {
+    const saved = {
+      ...ACTIVE_SESSION,
+      run: { ...ACTIVE_SESSION.run, choices: null, offer },
+    };
+    const next = {
+      ...ACTIVE_SESSION,
+      version: 3,
+      run: { ...ACTIVE_SESSION.run, step: 2, choices: ['fight'] },
+    };
+    const get = spyOn(API, 'get')
+      .mockResolvedValueOnce(sessionResponse(saved))
+      .mockResolvedValueOnce(sessionResponse(next));
+    const post = spyOn(API, 'post').mockResolvedValue(sessionResponse(next));
+    spies.push(get, post);
+    renderer = await mountRift();
+    expect(
+      renderer.root.findByProps({ children: '暂无可选奖励' }),
+    ).toBeDefined();
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => {
+      await riftButton(renderer.root, skip).props.onClick();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]).toEqual({
+      action: 'pick',
+      choice: -1,
+      session_id: 'rift-1',
+      version: 2,
+    });
+    expect(
+      renderer.root.findByProps({ className: 'df-choice is-fight' }),
+    ).toBeDefined();
+    act(() => renderer.unmount());
+    renderer = await mountRift();
+    expect(riftButton(renderer.root, skip)).toBeUndefined();
+    expect(
+      renderer.root.findByProps({ className: 'df-choice is-fight' }),
+    ).toBeDefined();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  test('有可选祝福时按原索引提交选择', async () => {
+    const offer = {
+      kind: 'blessing',
+      items: ['star_pierce', 'gale_step', 'jade_barrier'],
+    };
+    const saved = {
+      ...ACTIVE_SESSION,
+      run: { ...ACTIVE_SESSION.run, choices: null, offer },
+    };
+    const post = spyOn(API, 'post').mockResolvedValue(
+      sessionResponse(ACTIVE_SESSION),
+    );
+    spies.push(
+      post,
+      spyOn(API, 'get').mockResolvedValue(sessionResponse(saved)),
+    );
+    renderer = await mountRift();
+    const choices = renderer.root.findAllByProps({ className: 'df-choice' });
+    expect(choices).toHaveLength(3);
+    await act(async () => {
+      await choices[1].props.onClick();
+    });
+    expect(post.mock.calls[0][1]).toEqual({
+      session_id: 'rift-1',
+      version: 2,
+      action: 'pick',
+      choice: 1,
+    });
+  });
+});
+
 describe('RiftPanel 移动端手机壳适配契约', () => {
   test('营地展示道韵与玩法说明入口，并把状态回写统一 Store', async () => {
     const patchStateCalls = [];

@@ -341,6 +341,48 @@ func TestExhaustedShrineAndTreasureFallback(t *testing.T) {
 	assert.Equal(t, 50+run.MaxHP()*20/100, run.HP)
 }
 
+func TestShrineAfterFortuneGrantsLastBlessing(t *testing.T) {
+	run, err := NewRun(11, "warrior", nil)
+	require.NoError(t, err)
+	run.Step = 1
+	run.Choices = []string{"fight", "shrine"}
+	for _, blessing := range content.Blessings[1:] {
+		run.Blessings = append(run.Blessings, blessing.Id)
+	}
+	require.NoError(t, run.UseItem(ItemFortune))
+	require.Contains(t, run.Blessings, content.Blessings[0].Id)
+	run.HP = run.MaxHP() - 1
+
+	require.NoError(t, run.Enter(1, 0))
+	assert.Equal(t, run.MaxHP(), run.HP)
+	assert.Equal(t, 2, run.Step)
+	assert.Nil(t, run.Offer)
+	assert.NotEmpty(t, run.Choices)
+	assert.NotContains(t, run.Choices, "shrine")
+}
+
+func TestSavedEmptyBlessingOfferCanOnlyBeSkippedOnce(t *testing.T) {
+	run, err := NewRun(11, "warrior", nil)
+	require.NoError(t, err)
+	run.Choices = nil
+	run.Offer = &Offer{Kind: "blessing", Items: nil}
+	run.HP = 50
+
+	require.ErrorIs(t, run.Pick(0, 0), ErrRunAction)
+	assert.Equal(t, 0, run.Step)
+	assert.Equal(t, &Offer{Kind: "blessing"}, run.Offer)
+	assert.Empty(t, run.Blessings)
+
+	require.NoError(t, run.Pick(-1, 0))
+	assert.Nil(t, run.Offer)
+	assert.Equal(t, 1, run.Step)
+	assert.NotEmpty(t, run.Choices)
+	assert.Equal(t, 50, run.HP)
+	assert.Empty(t, run.Blessings)
+	require.ErrorIs(t, run.Pick(-1, 0), ErrRunAction)
+	assert.Equal(t, 1, run.Step)
+}
+
 func TestNewBlessingsInContent(t *testing.T) {
 	want := map[string]Mods{
 		"star_pierce":  {Pierce: 2, Damage: 10},

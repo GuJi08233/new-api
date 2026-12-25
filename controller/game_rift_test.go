@@ -298,21 +298,32 @@ func TestWendaoRiftTalentsAndItems(t *testing.T) {
 // 旧版卡牌秘境留在对局里的一局(或坏掉的状态)读不成斗法的一轮：当作按旧版规则开始的，只能放弃，放弃以后能开新的一轮。
 func TestWendaoRiftOldSessionCanOnlyBeAbandoned(t *testing.T) {
 	require.NoError(t, i18n.Init())
-	env := newGameTestEnv(t, riftSettings())
-	player := env.player(0, gameTestIpA)
-	old, err := model.CreateGameSession(player.user.Id, riftGame, 7, `{"steps":3,"run":{"phase":"map","choices":[{"id":4}],"hp":"many"}}`)
-	require.NoError(t, err)
+	for _, tc := range []struct {
+		name  string
+		state string
+	}{
+		{"legacy run", `{"steps":3,"run":{"phase":"map","choices":[{"id":4}],"hp":"many"}}`},
+		{"missing run", `{"steps":3}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newGameTestEnv(t, riftSettings())
+			player := env.player(0, gameTestIpA)
+			old, err := model.CreateGameSession(player.user.Id, riftGame, 7, tc.state)
+			require.NoError(t, err)
 
-	state := player.ok(http.MethodGet, riftBase+"/state", nil)["session"].(map[string]any)
-	assert.Equal(t, true, state["outdated"])
-	assert.Equal(t, float64(old.Id), state["session_id"])
-	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameRoundOpen), player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"}))
-	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameDungeonOutdated), riftReject(player, state, map[string]any{"action": "enter", "choice": 0}))
+			state := player.ok(http.MethodGet, riftBase+"/state", nil)["session"].(map[string]any)
+			assert.Equal(t, true, state["outdated"])
+			assert.Equal(t, float64(old.Id), state["session_id"])
+			assert.Equal(t, float64(old.Version), state["version"])
+			assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameRoundOpen), player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"}))
+			assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameDungeonOutdated), riftReject(player, state, map[string]any{"action": "enter", "choice": 0}))
 
-	over := riftAct(player, state, map[string]any{"action": "abandon"})
-	assert.Equal(t, model.GameSessionStatusFinished, over["status"])
-	assert.Equal(t, float64(0), over["result"].(map[string]any)["score"])
-	player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})
+			over := riftAct(player, state, map[string]any{"action": "abandon"})
+			assert.Equal(t, model.GameSessionStatusFinished, over["status"])
+			assert.Equal(t, float64(0), over["result"].(map[string]any)["score"])
+			player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})
+		})
+	}
 }
 
 // 九幽秘境零通房且未打怪直接挂机吃药或放弃时，不能累计有效时长去释放待发游戏币。
