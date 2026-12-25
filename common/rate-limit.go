@@ -467,19 +467,28 @@ end
 return 1
 `)
 	settleRedisTokenScript = redis.NewScript(`
-local curKey, pendingKey = KEYS[1], KEYS[2]
+local curKey, pendingKey, settledKey = KEYS[1], KEYS[2], KEYS[3] or ''
 local member, actual, ttl = ARGV[1], tonumber(ARGV[2]), tonumber(ARGV[3])
-if pendingKey ~= '' and member ~= '' then
-  redis.call('ZREM', pendingKey, member)
+if settledKey ~= '' then
+  local previous = redis.call('GET', settledKey)
+  if previous then
+    return tonumber(previous) or 0
+  end
 end
+local result = 0
 if actual > 0 and curKey ~= '' then
-  local val = redis.call('INCRBY', curKey, actual)
+  result = redis.call('INCRBY', curKey, actual)
   if redis.call('TTL', curKey) < 0 then
     redis.call('EXPIRE', curKey, ttl)
   end
-  return val
 end
-return 0
+if pendingKey ~= '' and member ~= '' then
+  redis.call('ZREM', pendingKey, member)
+end
+if settledKey ~= '' then
+  redis.call('SET', settledKey, result, 'EX', ttl)
+end
+return result
 `)
 )
 
@@ -521,10 +530,12 @@ func reserveRedisTokenRateLimitAt(ctx context.Context, rdb *redis.Client, subjec
 	curKey := redisModelTokenWindowKey(subject, winIdx)
 	pendingKey := redisModelTokenPendingKey(subject)
 
+	attemptID := GetUUID()
 	var member string
 	if estimatedTokens > 0 {
-		member = fmt.Sprintf("%s:%d", GetUUID(), estimatedTokens)
+		member = fmt.Sprintf("%s:%d", attemptID, estimatedTokens)
 	}
+	settledKey := fmt.Sprintf("rateLimit:%s:%s:settled:%s", ModelRequestRateLimitTokenPendingMark, subject, attemptID)
 	baseCtx := ctx
 	if baseCtx == nil {
 		baseCtx = context.Background()
@@ -567,11 +578,8 @@ func reserveRedisTokenRateLimitAt(ctx context.Context, rdb *redis.Client, subjec
 	finish := func(actualTokens int64) {
 		once.Do(func() {
 			stop()
-			if member == "" && actualTokens <= 0 {
-				return
-			}
 			cleanupCtx, done := context.WithTimeout(context.Background(), modelConcurrencyRedisTimeout)
-			if err := settleRedisTokenScript.Run(cleanupCtx, rdb, []string{curKey, pendingKey}, member, actualTokens, duration*2).Err(); err != nil {
+			if err := settleRedisTokenScript.Run(cleanupCtx, rdb, []string{curKey, pendingKey, settledKey}, member, actualTokens, duration*2).Err(); err != nil {
 				SysError(fmt.Sprintf("model token reservation settle: subject=%s, error=%v", subject, err))
 			}
 			done()

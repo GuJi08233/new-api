@@ -450,3 +450,113 @@ func TestChannelTokenReservationPrecheckSettlementAndStartWindow(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelTokenSettlementKeepsEachStartWindow(t *testing.T) {
+	for _, backend := range []string{"memory", "redis"} {
+		t.Run(backend, func(t *testing.T) {
+			enabled, client := common.RedisEnabled, common.RDB
+			t.Cleanup(func() { common.RedisEnabled, common.RDB = enabled, client })
+			common.RedisEnabled = backend == "redis"
+			if common.RedisEnabled {
+				server := miniredis.RunT(t)
+				common.RDB = redis.NewClient(&redis.Options{Addr: server.Addr()})
+				t.Cleanup(func() { _ = common.RDB.Close() })
+			}
+
+			id := nextAdmissionTestChannelID()
+			config := ChannelRequestLimitConfig{PeriodMinutes: 1, MaxTokens: 100}
+			oldStart := time.Unix(179, 0).UTC()
+			newStart := time.Unix(180, 0).UTC()
+			checkTime := time.Unix(181, 0).UTC()
+			var finishOld, finishNew func(bool)
+			var settleOld, settleNew func(int64)
+
+			if common.RedisEnabled {
+				var err error
+				finishOld, settleOld, err = beginRedisChannelAttempt(context.Background(), common.RDB, id, config, 50, oldStart)
+				require.NoError(t, err)
+				finishNew, settleNew, err = beginRedisChannelAttempt(context.Background(), common.RDB, id, config, 90, newStart)
+				require.NoError(t, err)
+			} else {
+				var err error
+				finishOld, settleOld, err = beginMemoryChannelAttempt(id, config, 50, oldStart)
+				require.NoError(t, err)
+				finishNew, settleNew, err = beginMemoryChannelAttempt(id, config, 90, newStart)
+				require.NoError(t, err)
+			}
+
+			settleNew(80)
+			finishNew(true)
+			settleOld(40)
+			finishOld(true)
+
+			oldWindow := config.periodWindowAt(oldStart)
+			newWindow := config.periodWindowAt(newStart)
+			assert.EqualValues(t, 40, getChannelWindowCount(channelPeriodTokenKeyPrefix, id, oldWindow))
+			assert.EqualValues(t, 80, getChannelWindowCount(channelPeriodTokenKeyPrefix, id, newWindow))
+
+			var finish func(bool)
+			var err error
+			if common.RedisEnabled {
+				finish, _, err = beginRedisChannelAttempt(context.Background(), common.RDB, id, config, 21, checkTime)
+			} else {
+				finish, _, err = beginMemoryChannelAttempt(id, config, 21, checkTime)
+			}
+			require.ErrorIs(t, err, ErrChannelRequestLimited)
+			assert.Nil(t, finish)
+
+			if common.RedisEnabled {
+				finish, _, err = beginRedisChannelAttempt(context.Background(), common.RDB, id, config, 20, checkTime)
+			} else {
+				finish, _, err = beginMemoryChannelAttempt(id, config, 20, checkTime)
+			}
+			require.NoError(t, err)
+			finish(false)
+			assert.EqualValues(t, 80, getChannelWindowCount(channelPeriodTokenKeyPrefix, id, config.periodWindowAt(checkTime)))
+		})
+	}
+}
+
+func TestRedisChannelTokenSettlementReplayIsIdempotent(t *testing.T) {
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() { require.NoError(t, client.Close()) })
+
+	for _, tc := range []struct {
+		name        string
+		member      string
+		withPending bool
+		expired     bool
+	}{
+		{name: "reserved", member: "attempt:50", withPending: true},
+		{name: "zero estimate", withPending: false},
+		{name: "expired reservation", member: "attempt:50", withPending: true, expired: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			curKey := "channel-settle:" + tc.name + ":current"
+			pendingKey := "channel-settle:" + tc.name + ":pending"
+			settledKey := "channel-settle:" + tc.name + ":done"
+			if tc.withPending {
+				score := float64(time.Now().Add(time.Minute).UnixMilli())
+				if tc.expired {
+					score = float64(time.Now().Add(-time.Minute).UnixMilli())
+				}
+				require.NoError(t, client.ZAdd(context.Background(), pendingKey, &redis.Z{Score: score, Member: tc.member}).Err())
+			}
+
+			first, err := settleChannelTokensScript.Run(context.Background(), client,
+				[]string{curKey, pendingKey, settledKey}, tc.member, 40, 120).Int64()
+			require.NoError(t, err)
+			replay, err := settleChannelTokensScript.Run(context.Background(), client,
+				[]string{curKey, pendingKey, settledKey}, tc.member, 40, 120).Int64()
+			require.NoError(t, err)
+			assert.Equal(t, first, replay)
+			assert.EqualValues(t, 40, first)
+			used, err := client.Get(context.Background(), curKey).Int64()
+			require.NoError(t, err)
+			assert.EqualValues(t, 40, used)
+			assert.Zero(t, client.ZCard(context.Background(), pendingKey).Val())
+			assert.Positive(t, client.TTL(context.Background(), settledKey).Val())
+		})
+	}
+}
