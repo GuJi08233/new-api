@@ -3785,3 +3785,50 @@ test('Bridges strings follow the protected range and match all seven locales', (
     }
   }
 });
+
+test('Hex 2048 has all controls and matching placeholders after the protected game keys in seven locales', () => {
+  const prefix = 'games.hex2048.';
+  const expected = [
+    'name',
+    'description',
+    'board',
+    'maxTile',
+    'upLeft',
+    'upRight',
+    'left',
+    'right',
+    'downLeft',
+    'downRight',
+    'shortcut',
+    'hint',
+    'keys',
+    'merge',
+    'spawn',
+    'blocked',
+    'over',
+  ]
+    .map((field) => prefix + field)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        key === prefix + 'shortcut' ? ['direction', 'key'] : [],
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

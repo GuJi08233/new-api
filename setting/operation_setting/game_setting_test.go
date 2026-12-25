@@ -200,6 +200,7 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting := gameSetting.Clone()
 	setting.Enabled = true
 	setting.Game2048.Enabled = true
+	setting.Hex2048.Enabled = true
 	setting.Suika.Enabled = true
 	setting.BlockBlast.Enabled = true
 	setting.Ballz.Enabled = true
@@ -211,7 +212,7 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "survivor" || game == "bubble" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "hex2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "survivor" || game == "bubble" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -242,7 +243,17 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 48, checked, "41 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 49, checked, "42 个技巧游戏与 7 个人机对战")
+}
+
+func TestGameSettingHex2048(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("hex2048")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 0.0, rule.Reward(2999))
+	assert.Equal(t, 1.0, rule.Reward(3000))
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"hex2048", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3000,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
 func TestGameSettingBubble(t *testing.T) {

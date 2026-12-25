@@ -1,0 +1,410 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.hex2048-page {
+  --game-main-width: 620px;
+}
+
+.hex2048-page .games-stage {
+  padding: 10px;
+}
+
+.hex2048-page .games-stage-message {
+  margin-top: 8px;
+  min-height: 34px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hex2048-page .game-controls {
+  margin-top: 10px;
+}
+
+.hex-console {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px clamp(6px, 2vw, 16px) 14px;
+  border: 1px solid #364877;
+  border-radius: 18px;
+  color: #f1fbff;
+  background:
+    radial-gradient(ellipse at 20% 15%, #196d873b, transparent 62%),
+    radial-gradient(ellipse at 86% 89%, #6534c847, transparent 58%),
+    radial-gradient(#97c5ff18 0.9px, transparent 1px) center / 17px 17px,
+    #090f25;
+  box-shadow:
+    inset 0 1px 0 #b5f8ff35,
+    inset 0 0 36px #02051378;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.hex-stats {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: center;
+  margin: 0 auto 10px;
+  padding: 8px 2px;
+  border: 1px solid #8ab8ff30;
+  border-radius: 12px;
+  background: #080e22a8;
+  text-align: center;
+}
+
+.hex-stats > div {
+  position: relative;
+  min-width: 0;
+  color: #ffd578;
+}
+
+.hex-stats > div:nth-child(2) {
+  color: #62ffea;
+  border-inline: 1px solid #8ab8ff3b;
+}
+
+.hex-stats > div:last-child {
+  color: #d9bcff;
+}
+
+.hex-stats span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: clamp(11px, 2.8vw, 13px);
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.hex-stats svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+
+.hex-stats strong {
+  display: block;
+  margin-top: 3px;
+  color: #f5faff;
+  font-size: clamp(17px, 4.3vw, 23px);
+  line-height: 1.1;
+}
+
+.hex-stats > div:nth-child(2) strong {
+  color: inherit;
+  font-size: clamp(21px, 5.4vw, 28px);
+  text-shadow: 0 0 18px #50ffe773;
+}
+
+.hex-gain {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 92%;
+  z-index: 2;
+  padding: 2px 9px;
+  background: #142f42;
+  border-radius: 20px;
+}
+
+.hex-orbit {
+  --pad: clamp(44px, 9.5vw, 54px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(100%, clamp(390px, calc(100svh - 298px), 568px));
+  margin: auto;
+  aspect-ratio: 1.08;
+}
+
+.hex-orbit::before,
+.hex-orbit::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 3% calc(var(--pad) / 2);
+  border: 1px dashed #779ecc56;
+  border-radius: 50%;
+}
+
+.hex-orbit::after {
+  inset: 5% 8%;
+  border: 1px solid #739aed32;
+  background: radial-gradient(
+    ellipse,
+    #3160ac35,
+    #17305a2e 64%,
+    transparent 72%
+  );
+  box-shadow: 0 0 24px #3461d51a;
+}
+
+.hex-board {
+  display: block;
+  width: calc(100% - 2 * var(--pad) - 4px);
+  overflow: visible;
+  font-family: system-ui, sans-serif;
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hex-orbit[data-playing='true'] .hex-board {
+  touch-action: none;
+  cursor: grab;
+}
+
+.hex-tiles {
+  filter: drop-shadow(0 3px 8px #639dff46);
+  pointer-events: none;
+}
+
+.hex-direction {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--pad);
+  height: var(--pad);
+  padding: 0;
+  border: 1px solid #67fdee98;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #234664, #10203c 80%);
+  color: #80fff3;
+  box-shadow:
+    0 0 15px #38e2ee29,
+    inset 0 2px 0 #cbfffe29,
+    0 3px 0 #050b20;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hex-direction kbd {
+  font:
+    700 11px/1.1 system-ui,
+    sans-serif;
+  color: #dbf9ff;
+}
+
+.hex-direction[data-direction='0'],
+.hex-direction[data-direction='1'] {
+  top: max(1px, calc(7% - var(--pad) / 2));
+}
+
+.hex-direction[data-direction='4'],
+.hex-direction[data-direction='5'] {
+  bottom: max(1px, calc(7% - var(--pad) / 2));
+}
+
+.hex-direction[data-direction='0'],
+.hex-direction[data-direction='4'] {
+  left: calc(24% - var(--pad) / 2);
+}
+
+.hex-direction[data-direction='1'],
+.hex-direction[data-direction='5'] {
+  right: calc(24% - var(--pad) / 2);
+}
+
+.hex-direction[data-direction='2'] {
+  left: 0;
+}
+
+.hex-direction[data-direction='3'] {
+  right: 0;
+}
+
+.hex-direction:disabled {
+  opacity: 0.59;
+  cursor: default;
+  box-shadow: none;
+}
+
+.hex-direction:enabled:hover,
+.hex-direction:enabled:active {
+  color: #fff;
+  border-color: #a8fff7;
+  background: #216580;
+  box-shadow: 0 0 18px #38e2ee72;
+}
+
+.hex-direction:focus-visible,
+.hex-actions button:focus-visible,
+.hex-end:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.hex-end,
+.hex-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  min-height: 44px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 24px;
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hex-end:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hex-end:enabled:hover {
+  background: var(--semi-color-fill-1);
+}
+
+.hex-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10%;
+  background: radial-gradient(
+    ellipse,
+    #050b21 14%,
+    #070e24e8 49%,
+    #070e2452 85%
+  );
+  text-align: center;
+  font-weight: 650;
+  border-radius: 16px;
+}
+
+.hex-overlay b,
+.hex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #ffd879;
+}
+
+.hex-overlay strong {
+  font-size: 34px;
+  color: #72fff0;
+}
+
+.hex-actions button {
+  padding-inline: 12px;
+  border-color: #80fff370;
+  background: #142a46;
+  color: #e9feff;
+}
+
+.hex-actions button:hover {
+  background: #254670;
+}
+
+.hex-ghost {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hex-slide[style],
+  .hex-ghost {
+    animation: hex-slide 105ms ease-out;
+  }
+
+  .hex-ghost {
+    display: inline;
+    opacity: 0;
+  }
+
+  .hex-pop {
+    animation: hex-pop 155ms 95ms ease-out both;
+  }
+
+  .hex-gain {
+    display: block;
+    animation: hex-gain 680ms ease-out both;
+  }
+
+  .hex-direction:enabled:active {
+    transform: scale(0.93);
+  }
+}
+
+@keyframes hex-slide {
+  from {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 1;
+  }
+  to {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes hex-pop {
+  from {
+    transform: scale(0);
+  }
+  58% {
+    transform: scale(1.1);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes hex-gain {
+  from {
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+
+@media (max-width: 420px) {
+  .hex2048-page .games-stage {
+    padding: 4px;
+  }
+
+  .hex-console {
+    padding-inline: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hex2048-page .games-play-button,
+  .hex2048-page .games-stage-message {
+    animation: none;
+    transition: none;
+  }
+}

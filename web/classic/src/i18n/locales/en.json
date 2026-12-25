@@ -14371,6 +14371,23 @@
     "games.bridges.replace": "Starting a new puzzle ends this round.",
     "games.bridges.zoom": "Zoom in and pan",
     "games.bridges.fit": "Fit the whole puzzle",
-    "games.bridges.retry": "Retry submission"
+    "games.bridges.retry": "Retry submission",
+    "games.hex2048.name": "Hex 2048",
+    "games.hex2048.description": "Slide in six directions and merge matching tiles to reach 2048!",
+    "games.hex2048.board": "Hexagonal board with 19 cells",
+    "games.hex2048.maxTile": "Top tile",
+    "games.hex2048.upLeft": "Up left",
+    "games.hex2048.upRight": "Up right",
+    "games.hex2048.left": "Left",
+    "games.hex2048.right": "Right",
+    "games.hex2048.downLeft": "Down left",
+    "games.hex2048.downRight": "Down right",
+    "games.hex2048.shortcut": "{{direction}} ({{key}})",
+    "games.hex2048.hint": "Swipe the board or tap an arrow to merge matching tiles",
+    "games.hex2048.keys": "Use Q, W, E, A, S and D. Each arrow shows its key.",
+    "games.hex2048.merge": "Each tile merges once per move at most. Add the values of all merged tiles to your score.",
+    "games.hex2048.spawn": "After each valid move, an empty cell gets a 2 (90%) or a 4 (10%).",
+    "games.hex2048.blocked": "No move that way. Try another direction.",
+    "games.hex2048.over": "No moves left"
   }
 }

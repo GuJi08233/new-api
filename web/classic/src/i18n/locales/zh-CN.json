@@ -14316,6 +14316,23 @@
     "games.bridges.replace": "开始新局将结束当前对局。",
     "games.bridges.zoom": "放大盘面，可滑动查看",
     "games.bridges.fit": "显示完整盘面",
-    "games.bridges.retry": "重新提交"
+    "games.bridges.retry": "重新提交",
+    "games.hex2048.name": "六边形 2048",
+    "games.hex2048.description": "沿六个方向滑动蜂巢中的数字，合出 2048！",
+    "games.hex2048.board": "19 格六边形棋盘",
+    "games.hex2048.maxTile": "最高格",
+    "games.hex2048.upLeft": "左上",
+    "games.hex2048.upRight": "右上",
+    "games.hex2048.left": "左",
+    "games.hex2048.right": "右",
+    "games.hex2048.downLeft": "左下",
+    "games.hex2048.downRight": "右下",
+    "games.hex2048.shortcut": "向{{direction}}滑动（{{key}}）",
+    "games.hex2048.hint": "滑动棋盘或轻触方向键，合并相同的数字",
+    "games.hex2048.keys": "按 Q、W、E、A、S、D 移动，方向见按钮上的箭头",
+    "games.hex2048.merge": "每格每步只能合并一次，得分等于合并出的数字之和",
+    "games.hex2048.spawn": "每次有效移动后，空位会出现 2（90%）或 4（10%）",
+    "games.hex2048.blocked": "这个方向无法移动，试试其他方向",
+    "games.hex2048.over": "无路可走"
   }
 }

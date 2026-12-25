@@ -14745,6 +14745,23 @@
     "games.bridges.replace": "Bắt đầu ván mới sẽ kết thúc ván hiện tại.",
     "games.bridges.zoom": "Phóng to và kéo để xem",
     "games.bridges.fit": "Hiện toàn bộ bàn chơi",
-    "games.bridges.retry": "Gửi lại"
+    "games.bridges.retry": "Gửi lại",
+    "games.hex2048.name": "2048 lục giác",
+    "games.hex2048.description": "Trượt theo sáu hướng và ghép các ô cùng số để đạt 2048!",
+    "games.hex2048.board": "Bàn lục giác gồm 19 ô",
+    "games.hex2048.maxTile": "Ô cao nhất",
+    "games.hex2048.upLeft": "Chéo lên trái",
+    "games.hex2048.upRight": "Chéo lên phải",
+    "games.hex2048.left": "Trái",
+    "games.hex2048.right": "Phải",
+    "games.hex2048.downLeft": "Chéo xuống trái",
+    "games.hex2048.downRight": "Chéo xuống phải",
+    "games.hex2048.shortcut": "{{direction}} ({{key}})",
+    "games.hex2048.hint": "Vuốt trên bàn hoặc chạm vào mũi tên để ghép các ô cùng số",
+    "games.hex2048.keys": "Dùng các phím Q, W, E, A, S và D theo mũi tên trên từng nút.",
+    "games.hex2048.merge": "Mỗi ô chỉ ghép tối đa một lần mỗi lượt. Điểm cộng bằng tổng giá trị các ô vừa ghép.",
+    "games.hex2048.spawn": "Sau mỗi lượt hợp lệ, một ô trống sẽ nhận số 2 (90%) hoặc 4 (10%).",
+    "games.hex2048.blocked": "Không thể đi theo hướng này. Hãy thử hướng khác.",
+    "games.hex2048.over": "Không còn nước đi"
   }
 }

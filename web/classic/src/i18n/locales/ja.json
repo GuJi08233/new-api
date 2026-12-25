@@ -14217,6 +14217,23 @@
     "games.bridges.replace": "新しい問題を始めると、今の問題は終了します。",
     "games.bridges.zoom": "拡大してスクロール",
     "games.bridges.fit": "全体を表示",
-    "games.bridges.retry": "再送信"
+    "games.bridges.retry": "再送信",
+    "games.hex2048.name": "ヘックス 2048",
+    "games.hex2048.description": "6つのほうこうにスワイプしてタイルをまとめ、2048をめざそう！",
+    "games.hex2048.board": "19マスのハニカムボード",
+    "games.hex2048.maxTile": "トップタイル",
+    "games.hex2048.upLeft": "ひだりうえ",
+    "games.hex2048.upRight": "みぎうえ",
+    "games.hex2048.left": "ひだり",
+    "games.hex2048.right": "みぎ",
+    "games.hex2048.downLeft": "ひだりした",
+    "games.hex2048.downRight": "みぎした",
+    "games.hex2048.shortcut": "{{direction}}（{{key}}）",
+    "games.hex2048.hint": "ボードをスワイプするか、ボタンをタップしておなじタイルをまとめよう",
+    "games.hex2048.keys": "ボタンにある Q、W、E、A、S、D のキーでもプレイできます。",
+    "games.hex2048.merge": "タイルがくっつくのは1ターンにいちどまで。できたタイルのぶんだけスコアがアップします。",
+    "games.hex2048.spawn": "タイルがうごくと、あいたマスに 2（90%）か 4（10%）があらわれます。",
+    "games.hex2048.blocked": "そちらにはうごかせません。ほかのボタンをためそう。",
+    "games.hex2048.over": "もううごかせません"
   }
 }

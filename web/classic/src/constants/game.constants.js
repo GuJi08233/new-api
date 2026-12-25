@@ -109,6 +109,7 @@ export const getGameLevelNames = (t) => ({
 export const GAME_ORDER = [
   'tetris',
   '2048',
+  'hex2048',
   'suika',
   'blockblast',
   'colorlines',
@@ -194,6 +195,7 @@ export const GAME_SECTIONS = [
     key: 'puzzles',
     games: [
       '2048',
+      'hex2048',
       'blockblast',
       'colorlines',
       'minesweeper',
@@ -297,6 +299,14 @@ export const getGameMetaMap = (t) => ({
     description: t('滑动合并相同的数字，合出越大的方块得分越高'),
     score: 'points',
     scoreName: t('分数'),
+  },
+  hex2048: {
+    kind: 'skill',
+    name: t('games.hex2048.name'),
+    description: t('games.hex2048.description'),
+    score: 'points',
+    scoreName: t('分数'),
+    isNew: true,
   },
   suika: {
     kind: 'skill',

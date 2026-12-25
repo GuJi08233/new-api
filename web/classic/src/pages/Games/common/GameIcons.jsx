@@ -227,6 +227,44 @@ export const Game2048Icon = createGameIcon('Game2048Icon', (id) => (
   </>
 ));
 
+// 六边形 2048 · 六枚晶格围住一束闪电
+export const Hex2048Icon = createGameIcon('Hex2048Icon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}prism`} x2='0.8' y2='1'>
+        <stop stopColor='#8affed' />
+        <stop offset='.5' stopColor='#39ccff' />
+        <stop offset='1' stopColor='#aa72ff' />
+      </linearGradient>
+      <linearGradient id={`${id}spark`} x2='.3' y2='1'>
+        <stop stopColor='#fffbd1' />
+        <stop offset='1' stopColor='#ffb522' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M1 16 8.5 3h15L31 16l-7.5 13h-15Z'
+      fill='#111337'
+      stroke={`url(#${id}prism)`}
+      strokeWidth='1.5'
+      strokeLinejoin='round'
+    />
+    {[0, 60, 120, 180, 240, 300].map((angle) => (
+      <path
+        key={angle}
+        transform={`rotate(${angle} 16 16)`}
+        d='M26 11.8 29.6 14v4L26 20.2 22.4 18v-4Z'
+        fill={angle < 180 ? '#ab86ff' : '#64f4ed'}
+      />
+    ))}
+    <path
+      d='m18.5 6-9 11h6l-2 9 9-12h-6Z'
+      fill={`url(#${id}spark)`}
+      stroke='#fffbc1'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 // 3. 贪吃蛇：翡翠灵蛇绕行追逐红苹果
 export const SnakeIcon = createGameIcon('SnakeIcon', (id) => (
   <>
@@ -3044,6 +3082,7 @@ export const ColorLinesIcon = createGameIcon('ColorLinesIcon', (id) => (
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
+  hex2048: Hex2048Icon,
   suika: SuikaIcon,
   blockblast: BlockBlastIcon,
   colorlines: ColorLinesIcon,

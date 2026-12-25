@@ -71,6 +71,7 @@ type GameSetting struct {
 	// 每个游戏一份规则，字段名(json 标签)就是游戏标识，也是 gameRuleSpecs 的键。
 	Tetris      SkillRule `json:"tetris"`
 	Game2048    SkillRule `json:"2048"`
+	Hex2048     SkillRule `json:"hex2048"`
 	Suika       SkillRule `json:"suika"`
 	BlockBlast  SkillRule `json:"blockblast"`
 	ColorLines  SkillRule `json:"colorlines"`
@@ -296,6 +297,7 @@ type gameRuleSpec struct {
 var gameRuleSpecs = map[string]gameRuleSpec{
 	"tetris":      {Kind: GameKindSkill},
 	"2048":        {Kind: GameKindSkill},
+	"hex2048":     {Kind: GameKindSkill},
 	"suika":       {Kind: GameKindSkill},
 	"blockblast":  {Kind: GameKindSkill},
 	"colorlines":  {Kind: GameKindSkill},
@@ -698,6 +700,7 @@ func DefaultGameSetting() *GameSetting {
 		// 2 到 5 分钟(按游戏节奏定)才能领；难度类游戏(扫雷、数独、记忆翻牌、数字华容道)的成绩是赢下的难度。
 		Tetris:   dailyCoinRule(5000, 180),
 		Game2048: dailyCoinRule(6000, 180),
+		Hex2048:  dailyCoinRule(3000, 180),
 		Suika: SkillRule{
 			DailyRewards:      1,
 			MinSecondsPerCoin: 180,
@@ -807,6 +810,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Tetris, true
 	case "2048":
 		return s.Game2048, true
+	case "hex2048":
+		return s.Hex2048, true
 	case "suika":
 		return s.Suika, true
 	case "blockblast":

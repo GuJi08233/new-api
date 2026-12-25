@@ -14257,6 +14257,23 @@
     "games.bridges.replace": "Commencer une autre grille mettra fin à cette partie.",
     "games.bridges.zoom": "Agrandir et faire défiler",
     "games.bridges.fit": "Afficher toute la grille",
-    "games.bridges.retry": "Renvoyer"
+    "games.bridges.retry": "Renvoyer",
+    "games.hex2048.name": "2048 hexagonal",
+    "games.hex2048.description": "Glissez dans six directions et fusionnez les tuiles identiques pour atteindre 2048 !",
+    "games.hex2048.board": "Plateau hexagonal de 19 cases",
+    "games.hex2048.maxTile": "Tuile max.",
+    "games.hex2048.upLeft": "En haut à gauche",
+    "games.hex2048.upRight": "En haut à droite",
+    "games.hex2048.left": "À gauche",
+    "games.hex2048.right": "À droite",
+    "games.hex2048.downLeft": "En bas à gauche",
+    "games.hex2048.downRight": "En bas à droite",
+    "games.hex2048.shortcut": "{{direction}} ({{key}})",
+    "games.hex2048.hint": "Glissez sur le plateau ou touchez une flèche pour fusionner les tuiles identiques",
+    "games.hex2048.keys": "Utilisez les touches Q, W, E, A, S et D indiquées sur les flèches.",
+    "games.hex2048.merge": "Une tuile ne peut fusionner qu’une fois par coup. Chaque fusion rapporte la valeur de la nouvelle tuile.",
+    "games.hex2048.spawn": "Après chaque coup valide, un 2 (90 %) ou un 4 (10 %) apparaît sur une case libre.",
+    "games.hex2048.blocked": "Déplacement impossible. Essayez une autre direction.",
+    "games.hex2048.over": "Aucun coup possible"
   }
 }
