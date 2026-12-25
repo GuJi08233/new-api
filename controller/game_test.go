@@ -36,6 +36,73 @@ func TestGameAccountingDayOverHTTP(t *testing.T) {
 	}
 }
 
+func TestGameCenterRewardProgress(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Pipes.Enabled = true
+		s.Gomoku.Enabled = true
+		s.Gomoku.Ai = boardAiRule()
+		s.Gomoku.Ai.MinSecondsPerCoin = 60
+	}))
+	player := env.player(0, gameTestIpA)
+	coin, err := model.WholeGameCoins(1)
+	require.NoError(t, err)
+	day := gameCenterDay()
+	settle := func(game, date string, reward model.GameCoins, seconds, perCoin int) {
+		t.Helper()
+		session, err := model.CreateGameSession(player.user.Id, game, 0, "")
+		require.NoError(t, err)
+		_, err = model.FinishGameSession(session, model.GameSettlement{
+			Day: date, Ip: gameRewardIpKey(gameTestIpA), DailyRewards: 1,
+			Reward: reward, Seconds: seconds, SecondsPerCoin: perCoin,
+		})
+		require.NoError(t, err)
+	}
+	summaries := func() map[string]map[string]any {
+		t.Helper()
+		games := make(map[string]map[string]any)
+		for _, item := range player.ok(http.MethodGet, "/api/game/self", nil)["games"].([]any) {
+			game := item.(map[string]any)
+			games[game["key"].(string)] = game
+		}
+		require.Contains(t, games, "pipes")
+		require.Contains(t, games, gameGomoku)
+		return games
+	}
+
+	// 上个记账日的待发不能带到今天。
+	settle("pipes", "2020-01-01", coin, 149, 150)
+	fresh := summaries()["pipes"]
+	assert.EqualValues(t, 0, fresh["pending_reward"])
+	assert.EqualValues(t, 0, fresh["seconds_today"])
+	assert.EqualValues(t, 0, fresh["rewards_today"])
+
+	settle("pipes", day, coin, 149, 150)
+	settle(pvpAiGame(gameGomoku), day, 2*coin, 75, 60)
+	games := summaries()
+	pipes := games["pipes"]
+	assert.EqualValues(t, 150, pipes["min_seconds_per_coin"])
+	assert.EqualValues(t, 149, pipes["seconds_today"])
+	assert.EqualValues(t, 1, pipes["pending_reward"])
+	assert.EqualValues(t, 0, pipes["net_today"])
+	assert.EqualValues(t, 1, pipes["rewards_today"])
+	ai := games[gameGomoku]
+	assert.EqualValues(t, 60, ai["ai_min_seconds_per_coin"])
+	assert.EqualValues(t, 75, ai["ai_seconds_today"])
+	assert.EqualValues(t, 1, ai["ai_pending_reward"])
+	assert.EqualValues(t, 1, ai["ai_earned_today"])
+	assert.EqualValues(t, 1, ai["ai_rewards_today"])
+	assert.EqualValues(t, 0, ai["net_today"])
+
+	// 未过关的下一局补足一秒，只发放上次的奖励。
+	settle("pipes", day, 0, 1, 150)
+	paid := summaries()["pipes"]
+	assert.EqualValues(t, 150, paid["seconds_today"])
+	assert.EqualValues(t, 0, paid["pending_reward"])
+	assert.EqualValues(t, 1, paid["net_today"])
+	assert.EqualValues(t, 1, paid["rewards_today"])
+}
+
 // 关掉整个游戏中心之后不能再开新局，也不能兑换，但押着游戏币的一局还能回来下完：21 点照常停牌结算，对战房间里双方照常出拳，
 // 不会眼看着后台按超时判负。游戏中心列表这时只列出这几个游戏，都结束以后整个游戏中心就打不开了。
 func TestGameCenterClosedLetsPlayersFinishStakedRounds(t *testing.T) {

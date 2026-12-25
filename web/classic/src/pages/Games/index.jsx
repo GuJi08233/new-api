@@ -53,6 +53,7 @@ import {
 } from '../../constants';
 import { formatCoins, gameGet } from './common/api';
 import { setGameCalendar } from './common/gameAchievements';
+import { getHubRewards, randomGameCandidates } from './common/hubRewards';
 import { listUserPendingReplays } from './common/gameStorage';
 import { useGameLibrary } from './common/useGameLibrary';
 import { getClassText } from './dungeon/text';
@@ -63,10 +64,7 @@ import GameHubWallet, {
   CONVERT_DECIMALS,
   findInjectedWallet,
 } from './GameHubWallet';
-import GameHubCatalog, {
-  ILLUSTRATION_SIZE,
-  rewardsLeft,
-} from './GameHubCatalog';
+import GameHubCatalog, { ILLUSTRATION_SIZE } from './GameHubCatalog';
 import GameHubAchievements from './GameHubAchievements';
 import { AchievementToast } from './common/effects';
 import { HUB_ART } from './common/gameArt';
@@ -222,19 +220,23 @@ const Games = () => {
   const kindMap = getGameKindMap(t);
   const sectionMap = getGameSectionMap(t);
   // 只列出前端认识的游戏，按 GAME_ORDER 排列。
-  const games = (info?.games || [])
+  const free = info?.free;
+  const catalog = (info?.games || [])
     .filter((game) => gameMetaMap[game.key])
     .sort((a, b) => GAME_ORDER.indexOf(a.key) - GAME_ORDER.indexOf(b.key));
+  const rewards = getHubRewards(catalog, free);
+  const { games, freeEarned, claimableCount, pendingReward, capped } = rewards;
   const kinds = GAME_KINDS.filter((kind) =>
     games.some((game) => game.kind === kind),
   );
   const searchText = query.trim().toLocaleLowerCase();
-  const shownGames = games.filter((game) => {
+  const collectionGames =
+    collection === 'rewards' ? rewards.availableGames : games;
+  const shownGames = collectionGames.filter((game) => {
     if (kindFilter !== 'all' && game.kind !== kindFilter) return false;
     if (collection === 'favorites' && !favorites.includes(game.key))
       return false;
     if (collection === 'recent' && !recent.includes(game.key)) return false;
-    if (collection === 'rewards' && !(rewardsLeft(game) > 0)) return false;
     const meta = gameMetaMap[game.key];
     return (
       !searchText ||
@@ -245,18 +247,8 @@ const Games = () => {
   });
   if (collection === 'recent')
     shownGames.sort((a, b) => recent.indexOf(a.key) - recent.indexOf(b.key));
-  // 今天还剩的免费奖励：一共几次、分布在几款游戏里，以及有免费奖励的游戏是否都已领满。
-  const rewardGames = games.filter((game) => rewardsLeft(game) >= 0);
-  const claimableGames = rewardGames.filter((game) => rewardsLeft(game) > 0);
-  const claimableCount = claimableGames.reduce(
-    (sum, game) => sum + rewardsLeft(game),
-    0,
-  );
-  // 随机挑一款：优先在当前筛选结果里挑，筛选结果为空时在全部游戏里挑；优先还能领奖励的游戏。
+  const candidates = randomGameCandidates(games, shownGames, collection);
   const playRandomGame = () => {
-    const pool = shownGames.length > 0 ? shownGames : games;
-    const claimable = pool.filter((game) => rewardsLeft(game) > 0);
-    const candidates = claimable.length > 0 ? claimable : pool;
     if (candidates.length === 0) return;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
     navigate(`/games/${pick.key}`);
@@ -322,12 +314,6 @@ const Games = () => {
       '充入的游戏币不支持换回余额，需通过游戏产出置换后方可链上提现，可用于游戏玩法、模拟盘或购买订阅',
     );
   }
-  const free = info?.free;
-  const freeEarned = Math.max(
-    free?.earned_today || 0,
-    free?.ip_earned_today || 0,
-  );
-
   const refreshAfterChange = () => {
     setRecordsVersion((version) => version + 1);
     return loadInfo();
@@ -838,7 +824,12 @@ const Games = () => {
     }
     const riftLeft = wendaoSummary?.rift_rewards_left || 0;
     const tourneyLeft = wendaoSummary?.tournament_rewards_left || 0;
-    const todoCount = wendaoSummary?.todos || 0;
+    // 问道的待办数里，秘境和大比有奖励时各占一项。
+    const rewardTodos = Number(riftLeft > 0) + Number(tourneyLeft > 0);
+    const todoCount = Math.max(
+      (wendaoSummary?.todos || 0) - (capped ? rewardTodos : 0),
+      0,
+    );
 
     return (
       <section
@@ -875,12 +866,12 @@ const Games = () => {
                         {t('{{n}} 件待办', { n: todoCount })}
                       </span>
                     )}
-                    {riftLeft > 0 && (
+                    {!capped && riftLeft > 0 && (
                       <span className='games-wendao-pill is-reward'>
                         {t('秘境可领 {{n}}', { n: riftLeft })}
                       </span>
                     )}
-                    {tourneyLeft > 0 && (
+                    {!capped && tourneyLeft > 0 && (
                       <span className='games-wendao-pill is-reward'>
                         {t('大比可领 {{n}}', { n: tourneyLeft })}
                       </span>
@@ -993,6 +984,14 @@ const Games = () => {
                     {t('今日可领 {{count}} 次奖励', { count: claimableCount })}
                   </span>
                 )}
+                {pendingReward > 0 && (
+                  <span className='games-hero-badge is-gold'>
+                    {t('待发 {{pending}} {{symbol}}', {
+                      pending: formatCoins(pendingReward),
+                      symbol,
+                    })}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -1063,9 +1062,8 @@ const Games = () => {
             closed={closed}
             games={games}
             shownGames={shownGames}
-            rewardGames={rewardGames}
-            claimableGames={claimableGames}
-            claimableCount={claimableCount}
+            rewards={rewards}
+            canPlayRandom={candidates.length > 0}
             kinds={kinds}
             kindFilter={kindFilter}
             setKindFilter={setKindFilter}

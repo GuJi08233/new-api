@@ -216,9 +216,14 @@ func registerPvpGame(key string, name string, engine pvpEngine) {
 		Summarize: func(ctx *gameContext, summary gin.H, counts gameDayCounts) {
 			rule, _ := ctx.Setting.PvpRuleOf(key)
 			ai := pvpAiGame(key)
+			user := counts.user[ai]
 			summary["ai_enabled"] = rule.Ai.Enabled
 			summary["ai_daily_rewards"] = rule.Ai.DailyRewards
-			summary["ai_rewards_today"] = max(counts.user[ai].FreePlays, counts.ip[ai].FreePlays)
+			summary["ai_rewards_today"] = max(user.FreePlays, counts.ip[ai].FreePlays)
+			summary["ai_earned_today"] = user.Coins
+			summary["ai_seconds_today"] = user.Seconds
+			summary["ai_pending_reward"] = user.PendingReward
+			summary["ai_min_seconds_per_coin"] = rule.Ai.MinSecondsPerCoin
 			summary["waiting_rooms"] = ctx.waitingRooms()[key]
 			summary["seats"] = game.seats
 		},

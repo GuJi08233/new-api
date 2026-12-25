@@ -38,6 +38,7 @@ import { useTranslation } from 'react-i18next';
 import { GAME_SECTIONS } from '../../constants';
 import { GAME_ICONS } from './registry';
 import { formatCoins, signed } from './common/api';
+import { formatDuration } from './common/skillRules';
 import { SECTION_BANNERS } from './common/gameArt';
 
 const { Text } = Typography;
@@ -111,20 +112,23 @@ function gameProgress(game, t, symbol) {
         }),
       );
   }
+  const reward = game.reward;
+  if (reward?.pending > 0) {
+    const pending = formatCoins(reward.pending);
+    lines.push(
+      reward.secondsLeft > 0
+        ? t(
+            '还有 {{pending}} {{symbol}} 待发，今天在这个游戏里再玩 {{time}} 发下一个',
+            {
+              pending,
+              symbol,
+              time: formatDuration(reward.secondsLeft, t),
+            },
+          )
+        : t('待发 {{pending}} {{symbol}}', { pending, symbol }),
+    );
+  }
   return lines;
-}
-
-// 今天在这个游戏里还能领几次免费奖励：免费游戏看领奖次数，对战看人机奖励，下注游戏看免费旋转。没有免费奖励的游戏返回 -1，
-// 已经领满返回 0。游戏卡片的角标、「今日可领」筛选和顶部的汇总都用它。
-export function rewardsLeft(game) {
-  if (!game.enabled) return -1;
-  if (game.kind === 'skill' && game.daily_rewards > 0)
-    return Math.max(game.daily_rewards - (game.rewards_today || 0), 0);
-  if (game.kind === 'pvp' && game.ai_enabled && game.ai_daily_rewards > 0)
-    return Math.max(game.ai_daily_rewards - (game.ai_rewards_today || 0), 0);
-  if (game.kind === 'wager' && game.free_spins > 0)
-    return Math.max(game.free_spins - (game.free_used_today || 0), 0);
-  return -1;
 }
 
 const ResumeTimer = ({ deadline, clockOffset, onExpired }) => {
@@ -155,9 +159,8 @@ const GameHubCatalog = ({
   closed,
   games,
   shownGames,
-  rewardGames,
-  claimableGames,
-  claimableCount,
+  rewards,
+  canPlayRandom,
   kinds,
   kindFilter,
   setKindFilter,
@@ -181,6 +184,37 @@ const GameHubCatalog = ({
 }) => {
   const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState(null);
+  const { claimableCount, pendingReward, remaining, capped } = rewards;
+  const availableGameCount = rewards.availableGames.length;
+  const rewardSummary = [];
+  if (claimableCount > 0) {
+    rewardSummary.push(
+      t('今天还能领 {{count}} 次免费奖励，分布在 {{games}} 款游戏里', {
+        count: claimableCount,
+        games: rewards.claimableGameCount,
+      }),
+    );
+  }
+  if (pendingReward > 0) {
+    rewardSummary.push(
+      t('待发 {{pending}} {{symbol}}', {
+        pending: formatCoins(pendingReward),
+        symbol,
+      }),
+    );
+  }
+  if (capped) {
+    rewardSummary.push(t('技巧与人机奖励合计已达上限'));
+  } else if (availableGameCount === 0) {
+    rewardSummary.push(t('今天的免费奖励已经全部领完，明天再来'));
+  } else if (Number.isFinite(remaining)) {
+    rewardSummary.push(
+      t('技巧与人机共享剩余 {{remaining}} {{symbol}}', {
+        remaining: formatCoins(remaining),
+        symbol,
+      }),
+    );
+  }
 
   const visibleSections = useMemo(
     () =>
@@ -208,7 +242,7 @@ const GameHubCatalog = ({
         <Button
           className='games-lobby-link'
           icon={<Shuffle size={16} />}
-          disabled={games.length === 0}
+          disabled={!canPlayRandom}
           onClick={onPlayRandomGame}
         >
           {t('随机一款')}
@@ -308,31 +342,21 @@ const GameHubCatalog = ({
                   >
                     <Icon size={14} />
                     {label}
-                    {value === 'rewards' && claimableGames.length > 0 && (
+                    {value === 'rewards' && availableGameCount > 0 && (
                       <span className='games-chip-count'>
-                        {claimableGames.length}
+                        {availableGameCount}
                       </span>
                     )}
                   </button>
                 ))}
               </div>
             </div>
-            {rewardGames.length > 0 && (
+            {rewards.hasRewards && (
               <div
-                className={`games-reward-summary${claimableCount > 0 ? '' : ' is-done'}`}
+                className={`games-reward-summary${availableGameCount > 0 ? '' : ' is-done'}`}
               >
                 <Gift size={16} />
-                <span>
-                  {claimableCount > 0
-                    ? t(
-                        '今天还能领 {{count}} 次免费奖励，分布在 {{games}} 款游戏里',
-                        {
-                          count: claimableCount,
-                          games: claimableGames.length,
-                        },
-                      )
-                    : t('今天的免费奖励已经全部领完，明天再来')}
-                </span>
+                <span>{rewardSummary.join(' · ')}</span>
               </div>
             )}
             {kinds.length > 1 && (
@@ -434,7 +458,7 @@ const GameHubCatalog = ({
                     {sectionGames.map((game) => {
                       const meta = gameMetaMap[game.key];
                       const Icon = GAME_ICONS[game.key] || Gamepad2;
-                      const left = rewardsLeft(game);
+                      const { reward } = game;
                       return (
                         <article className='games-card-shell' key={game.key}>
                           <button
@@ -457,14 +481,25 @@ const GameHubCatalog = ({
                                     {t('新')}
                                   </span>
                                 )}
-                                {left > 0 && (
+                                {reward?.left > 0 && (
                                   <span className='games-reward-badge'>
-                                    {t('可领 {{count}}', { count: left })}
+                                    {t('可领 {{count}}', {
+                                      count: reward.left,
+                                    })}
                                   </span>
                                 )}
-                                {left === 0 && (
+                                {reward?.pending > 0 && (
+                                  <span className='games-reward-badge'>
+                                    {reward.secondsLeft > 0
+                                      ? t('继续补时')
+                                      : t('继续游戏')}
+                                  </span>
+                                )}
+                                {reward && !reward.available && (
                                   <span className='games-reward-badge is-done'>
-                                    {t('已领满')}
+                                    {reward.capped
+                                      ? t('合计已达上限')
+                                      : t('已领满')}
                                   </span>
                                 )}
                                 <span
