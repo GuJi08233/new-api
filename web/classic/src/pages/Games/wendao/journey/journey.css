@@ -1935,6 +1935,41 @@
 .jn-tower-score.is-best strong {
   color: var(--wd-red);
 }
+.jn-tower-jump {
+  flex-flow: row wrap;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, var(--wd-line));
+  background:
+    radial-gradient(
+      ellipse at top left,
+      var(--wd-gold-soft, var(--wd-red-soft)),
+      transparent 75%
+    ),
+    var(--wd-paper-2);
+}
+.jn-tower-jump-copy {
+  display: flex;
+  flex: 10 1 250px;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: var(--wd-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.jn-tower-jump header {
+  color: var(--wd-red);
+}
+.jn-tower-jump-rewards {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--wd-acc-violet);
+  font-weight: 600;
+}
+.jn-tower-jump > button {
+  flex: 1 0 auto;
+}
 .jn-tower-affix-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

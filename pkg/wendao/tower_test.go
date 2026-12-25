@@ -478,3 +478,139 @@ func TestTowerExclusivityAndRiftIsolation(t *testing.T) {
 	riftTrial := doufa.TrialSetup(h.Class)
 	assert.Zero(t, riftTrial.Mods, "star tower affixes must never leak into rift setup")
 }
+
+func TestTowerJumpAnchors(t *testing.T) {
+	for _, tc := range []struct {
+		best, to, stone, essence int
+	}{
+		{5, 0, 0, 0},
+		{6, 5, 775, 120},
+		{7, 5, 775, 120},
+		{8, 5, 775, 120},
+		{9, 5, 775, 120},
+		{10, 5, 775, 120},
+		{11, 10, 2175, 340},
+		{18, 15, 4200, 660},
+		{45, 40, 23700, 3760},
+		{46, 45, 29475, 4680},
+		{100, 45, 29475, 4680},
+	} {
+		t.Run(fmt.Sprint(tc.best), func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h := save.Hero
+			h.Steps = TowerUnlockSteps
+			// 旧存档只有上周进度，预览须恢复历史最高且不写回。
+			h.Tower = &StarTower{Week: "2026-W45", Floor: tc.best}
+			view := h.TowerView("2026-W46")
+			assert.Equal(t, "2026-W45", h.Tower.Week)
+			assert.Equal(t, tc.best, view.BestFloor)
+			assert.Equal(t, tc.to > 0, view.CanJump)
+			assert.Equal(t, tc.to, view.JumpTo)
+			assert.Equal(t, tc.stone, view.JumpStone)
+			assert.Equal(t, tc.essence, view.JumpEssence)
+
+			stone, essence := save.Sect.Res.Stone, h.Essence
+			evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: view.Week}, 0, nextMonday, 0)
+			if tc.to == 0 {
+				require.ErrorIs(t, err, ErrUnavailable)
+				assert.Empty(t, evs)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, []Ev{{K: "hero_tower_jump", N: tc.to, Stone: tc.stone, Essence: tc.essence}}, evs)
+			}
+			assert.Equal(t, stone+tc.stone, save.Sect.Res.Stone)
+			assert.Equal(t, essence+tc.essence, h.Essence)
+			assert.Equal(t, tc.to, h.TowerWeekFloor("2026-W46"))
+			assert.Equal(t, tc.best, h.TowerBestFloor())
+			after := h.TowerView("2026-W46")
+			assert.False(t, after.CanJump)
+			require.NotNil(t, after.NextFloor)
+			assert.Equal(t, tc.to+1, after.NextFloor.Floor)
+		})
+	}
+}
+
+func TestTowerJumpWeeklySettlement(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	h, s := save.Hero, save.Sect
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: "2026-W45", Floor: 9, BestFloor: 18, BestWeek: "2026-W44", TotalClear: 27}
+	h.Road = &DaoRoad{Month: "2026-11", Points: 7}
+	_, err := save.HeroApply(HeroAction{Type: "sync"}, 0, nextMonday, 0)
+	require.NoError(t, err)
+	require.True(t, h.TowerView("2026-W46").CanJump)
+	before, err := save.Encode()
+	require.NoError(t, err)
+	action := HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W46"}
+	_, err = save.HeroApply(action, 0, nextMonday, 0)
+	require.NoError(t, err)
+
+	// 只允许本周进度、两种材料与一次路引积分变化。首通、胜场、九幽和其他奖励均不动。
+	want, err := ParseSave(before)
+	require.NoError(t, err)
+	want.Hero.Tower.Floor = 15
+	want.Sect.Res.Stone += 4200
+	want.Hero.Essence += 660
+	want.Hero.Road.Points += RoadPtsBattle
+	expected, err := want.Encode()
+	require.NoError(t, err)
+	got, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, expected, got)
+
+	evs, err := save.HeroApply(action, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Empty(t, evs)
+	assert.Equal(t, want.Sect.Res, s.Res)
+	assert.Equal(t, want.Hero.Essence, h.Essence)
+	assert.Equal(t, 7+RoadPtsBattle, h.Road.Points)
+	assert.True(t, h.TowerView("2026-W47").CanJump)
+}
+
+func TestTowerJumpGuards(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	h.Tower = &StarTower{Week: "2026-W45", Floor: 18, BestFloor: 18}
+	action := HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W46"}
+	_, err := save.HeroApply(action, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	h.Steps = TowerUnlockSteps
+	_, err = save.HeroApply(HeroAction{Type: "tower_jump"}, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrAction)
+	before, err := save.Encode()
+	require.NoError(t, err)
+	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W45"}, 3600, nextMonday, 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Empty(t, evs)
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "跨周拒绝也不能结算闭关修为或改变存档中的周次")
+
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 0, nextMonday, 7)
+	require.NoError(t, err)
+	assert.False(t, h.TowerView(action.ExpectedWeek).CanJump)
+	_, err = save.HeroApply(action, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	winHeroBattle(t, save, 0)
+	require.Equal(t, 1, h.Tower.Floor)
+	assert.False(t, h.TowerView(action.ExpectedWeek).CanJump)
+	_, err = save.HeroApply(action, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, 1, h.Tower.Floor)
+}
+
+func TestTowerJumpInventoryLimit(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	h := save.Hero
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: "2026-W45", BestFloor: 18}
+	save.Sect.Res.Stone, h.Essence = math.MaxInt-10, math.MaxInt-2
+	view := h.View(save.Sect, 0, weekMonday).Tower
+	assert.Equal(t, 10, view.JumpStone)
+	assert.Equal(t, 2, view.JumpEssence)
+	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: view.Week}, 0, weekMonday, 0)
+	require.NoError(t, err)
+	assert.Equal(t, []Ev{{K: "hero_tower_jump", N: 15, Stone: 10, Essence: 2}}, evs)
+	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
+	assert.Equal(t, math.MaxInt, h.Essence)
+}

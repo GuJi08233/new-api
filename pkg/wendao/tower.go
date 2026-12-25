@@ -19,6 +19,8 @@ const (
 	TowerUnlockSteps = 10
 	// TowerBossEvery 是每隔几层出现一次首领层。
 	TowerBossEvery = 5
+	// 每周最多扫荡至第 45 层。
+	towerJumpCap = 45
 	// towerLadderSize 是界面预览阶梯展示的层数窗口。
 	towerLadderSize = 10
 	// 灵石和器魂奖励都必须能用 int 表示，此上限也覆盖敌人强度的线性缩放。
@@ -99,16 +101,20 @@ type TowerFloor struct {
 
 // StarTowerView 是返回给前端的星渊无尽塔视图。
 type StarTowerView struct {
-	Unlocked   bool         `json:"unlocked"`
-	Week       string       `json:"week,omitempty"`
-	Ends       int64        `json:"ends,omitempty"`
-	Floor      int          `json:"floor"`
-	BestFloor  int          `json:"best_floor"`
-	BestWeek   string       `json:"best_week,omitempty"`
-	TotalClear int          `json:"total_clear"`
-	Affixes    []string     `json:"affixes,omitempty"`
-	NextFloor  *TowerFloor  `json:"next_floor,omitempty"`
-	Ladder     []TowerFloor `json:"ladder,omitempty"`
+	Unlocked    bool         `json:"unlocked"`
+	Week        string       `json:"week,omitempty"`
+	Ends        int64        `json:"ends,omitempty"`
+	Floor       int          `json:"floor"`
+	BestFloor   int          `json:"best_floor"`
+	BestWeek    string       `json:"best_week,omitempty"`
+	TotalClear  int          `json:"total_clear"`
+	CanJump     bool         `json:"can_jump"`
+	JumpTo      int          `json:"jump_to"`
+	JumpStone   int          `json:"jump_stone"`
+	JumpEssence int          `json:"jump_essence"`
+	Affixes     []string     `json:"affixes,omitempty"`
+	NextFloor   *TowerFloor  `json:"next_floor,omitempty"`
+	Ladder      []TowerFloor `json:"ladder,omitempty"`
 }
 
 // TowerRules 是页面所需的星渊无尽塔静态规则。
@@ -179,6 +185,16 @@ func towerAffixBonuses(affixes []string) (hpBonus, dmgBonus int, heroMods doufa.
 	return hpBonus, dmgBonus, heroMods
 }
 
+// 手打与扫荡共用每层的基础材料，不含修为和首领掉落。
+func towerMaterials(floor int) (stone, essence int) {
+	return 80 + floor*25, 12 + floor*4
+}
+
+// 高层奖励可能接近 int 上限，预览和结算都按库存剩余容量计算。
+func towerGain(stock, amount int) int {
+	return min(amount, math.MaxInt-max(stock, 0))
+}
+
 func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor {
 	if floor < 1 || floor > maxTowerFloor {
 		return TowerFloor{}
@@ -218,6 +234,7 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 		enemies = slices.Clone(towerFoes[foeIdx])
 	}
 
+	stone, essence := towerMaterials(floor)
 	return TowerFloor{
 		Floor:    floor,
 		Kind:     kind,
@@ -227,8 +244,8 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 		Dmg:      dmg,
 		Affixes:  affixes,
 		Exp:      exp,
-		Reward:   Cost{Stone: 80 + floor*25},
-		Essence:  12 + floor*4,
+		Reward:   Cost{Stone: stone},
+		Essence:  essence,
 		Pill:     pill,
 		Rare:     rare,
 		GearDrop: gearDrop,
@@ -333,6 +350,20 @@ func (h *Hero) rollTower(week string) {
 	}
 }
 
+// jumpReward 仅在本周尚未通层时开放，取严格低于历史最高层的最近星枢。
+func (t *StarTower) jumpReward() (to, stone, essence int) {
+	if t == nil || t.Week == "" || t.Floor != 0 || t.BestFloor <= TowerBossEvery {
+		return 0, 0, 0
+	}
+	to = min((t.BestFloor-1)/TowerBossEvery*TowerBossEvery, towerJumpCap)
+	for floor := 1; floor <= to; floor++ {
+		s, e := towerMaterials(floor)
+		stone += s
+		essence += e
+	}
+	return to, stone, essence
+}
+
 // TowerView 返回指定 ISO 周的星渊无尽塔只读视图，不修改存档。
 func (h *Hero) TowerView(week string) *StarTowerView {
 	if h == nil {
@@ -355,6 +386,11 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 		Affixes:    slices.Clone(snap.Affixes),
 		NextFloor:  snap.nextFloor(),
 	}
+	if h.Battle == nil && snap.Week == week {
+		view.JumpTo, view.JumpStone, view.JumpEssence = snap.jumpReward()
+		view.JumpEssence = towerGain(h.Essence, view.JumpEssence)
+		view.CanJump = view.JumpTo > 0
+	}
 	if view.NextFloor == nil {
 		return view
 	}
@@ -363,6 +399,23 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 		view.Ladder = append(view.Ladder, towerFloorWithAffixes(snap.Week, f, snap.Affixes))
 	}
 	return view
+}
+
+// jumpTower 只推进本周排名进度，保留历史纪录和实战通关次数。
+func (h *Hero) jumpTower(s *Sect) ([]Ev, error) {
+	if !h.TowerUnlocked() {
+		return nil, ErrUnavailable
+	}
+	to, stone, essence := h.Tower.jumpReward()
+	if to == 0 {
+		return nil, ErrUnavailable
+	}
+	stone = towerGain(s.Res.Stone, stone)
+	essence = towerGain(h.Essence, essence)
+	h.Tower.Floor = to
+	s.Res.Stone += stone
+	h.Essence += essence
+	return []Ev{{K: "hero_tower_jump", N: to, Stone: stone, Essence: essence}}, nil
 }
 
 // challengeTower 发起星渊无尽塔下一层的斗法挑战。
@@ -413,11 +466,10 @@ func (h *Hero) clearTowerFloor(s *Sect, spec *TowerFloor) []Ev {
 		{K: "hero_exp", N: spec.Exp},
 	}
 	evs = append(evs, h.addExp(float64(spec.Exp))...)
-	// 最高层的单次奖励可接近 int 上限，按库存剩余容量入账并报告实际增量。
 	reward := spec.Reward
-	reward.Stone = min(reward.Stone, math.MaxInt-max(s.Res.Stone, 0))
+	reward.Stone = towerGain(s.Res.Stone, reward.Stone)
 	evs = append(evs, s.gain(reward)...)
-	if essence := min(spec.Essence, math.MaxInt-max(h.Essence, 0)); essence > 0 {
+	if essence := towerGain(h.Essence, spec.Essence); essence > 0 {
 		h.Essence += essence
 		evs = append(evs, Ev{K: "hero_essence", N: essence})
 	}

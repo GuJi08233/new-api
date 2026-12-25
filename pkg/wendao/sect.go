@@ -102,6 +102,9 @@ type Ev struct {
 	At  int64   `json:"at,omitempty"`
 	// V 是附带的数目，sold/bought 是成交的灵石。
 	V int `json:"v,omitempty"`
+	// hero_tower_jump 的 N 是跃至层数，以下为实际入账的扫荡奖励。
+	Stone   int `json:"stone,omitempty"`
+	Essence int `json:"essence,omitempty"`
 }
 
 // logKinds 是要记进大事记的事。

@@ -22,6 +22,7 @@ import { Button } from '@douyinfe/semi-ui';
 import {
   CalendarDays,
   Check,
+  ChevronsUp,
   Crown,
   Flame,
   FlaskConical,
@@ -74,7 +75,7 @@ const getTowerAffixMeta = (t) => ({
 });
 
 // 星渊无尽塔：每周轮换双词缀的终局爬塔挑战。普通层为两波高阶敌众，每 5 层为首领层，必掉本命法器与灵药破境丹。
-const TowerPanel = ({ info, hero, now, busy, onChallenge }) => {
+const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const kinds = getNodeKindNames(t);
@@ -177,6 +178,51 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge }) => {
           </div>
         </div>
       </section>
+
+      {tower.can_jump && (
+        <section
+          className='jn-detail jn-tower-jump na-tabular-nums'
+          data-testid='tower-jump'
+        >
+          <div className='jn-tower-jump-copy'>
+            <header>
+              <Sparkles size={17} aria-hidden />
+              <h4>{t('wendao.towerJump.title', '星枢跃层')}</h4>
+            </header>
+            <strong>
+              {t('wendao.towerJump.route', {
+                defaultValue: '历史最高第 {{best}} 层 → 一键跃至第 {{to}} 层',
+                best: tower.best_floor,
+                to: tower.jump_to,
+              })}
+            </strong>
+            <span className='jn-tower-jump-rewards'>
+              <Gem size={14} aria-hidden />
+              {t('wendao.towerJump.rewards', {
+                defaultValue: '扫荡直领 · 灵石 +{{stone}} · 器魂 +{{essence}}',
+                stone: formatAmount(tower.jump_stone),
+                essence: formatAmount(tower.jump_essence),
+              })}
+            </span>
+            <span className='jn-muted'>
+              {t(
+                'wendao.towerJump.note',
+                '仅限本周首层通关前，历史首通奖励不重复发放。',
+              )}
+            </span>
+          </div>
+          <Button
+            theme='solid'
+            icon={<ChevronsUp size={16} aria-hidden />}
+            data-testid='tower-jump-btn'
+            loading={busy}
+            disabled={busy}
+            onClick={onJump}
+          >
+            {t('wendao.towerJump.action', '一键跃层')}
+          </Button>
+        </section>
+      )}
 
       {activeAffixes.length > 0 && (
         <section

@@ -163,6 +163,8 @@ type HeroAction struct {
 	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
 	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
+	// 星枢跃层必须确认预览周次，目标层数由服务端计算。
+	ExpectedWeek string `json:"expected_week,omitempty"`
 	// ExpectedAwaken 是页面看到的觉醒重数，显式 0 也参与校验。
 	ExpectedAwaken *int `json:"expected_awaken,omitempty"`
 	// 扩建和开脉按页面所见等级报价，显式 0 表示未开辟或未贯通。
@@ -529,6 +531,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h.Tower.aheadOf(week) {
 		return nil, ErrStaleState
 	}
+	if a.Type == "tower_jump" {
+		if a.ExpectedWeek == "" {
+			return nil, ErrAction
+		}
+		if a.ExpectedWeek != week {
+			return nil, ErrStaleState
+		}
+	}
 	if h.Day > day && TideOfDay(h.Day).Key != "" {
 		return nil, ErrUnavailable
 	}
@@ -577,6 +587,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		err = h.trial(s, a.Index, a.Team, seed, now)
 	case "tower":
 		err = h.challengeTower(s, a, seed, now)
+	case "tower_jump":
+		more, err = h.jumpTower(s)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsBattle)
+		}
 	case "craft":
 		more, err = h.craft(s, a.Item, a.Count)
 	case "qi":
@@ -1586,6 +1601,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	if tv := h.TowerView(week); tv != nil {
 		if tv.Unlocked {
 			tv.Ends = WeekEnd(day)
+		}
+		if tv.CanJump && s != nil {
+			tv.JumpStone = towerGain(s.Res.Stone, tv.JumpStone)
 		}
 		v.Tower = tv
 	}

@@ -378,6 +378,7 @@ const JourneyPage = () => {
             response.network ||
             action === 'clear' ||
             action === 'flee' ||
+            action === 'tower_jump' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
             action === 'visit'
@@ -1048,6 +1049,9 @@ const JourneyPage = () => {
               hero={hero}
               now={now}
               busy={busy}
+              onJump={() =>
+                act('tower_jump', { expected_week: hero.tower.week })
+              }
               onChallenge={async (team) => {
                 setSubSheet(null);
                 const data = await act('tower', {

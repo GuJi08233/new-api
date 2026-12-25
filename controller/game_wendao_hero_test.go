@@ -843,3 +843,60 @@ func TestTideDelayedDeliveryAndReplayAcrossMidnight(t *testing.T) {
 	assert.Equal(t, 12, save.Hero.Essence)
 	assert.Equal(t, 2, save.Hero.TideCount)
 }
+
+func TestWendaoHeroTowerJump(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(19, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	const action = path + "/action"
+	player.ok(http.MethodPost, action, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Steps = wendao.TowerUnlockSteps
+		save.Hero.Tower = &wendao.StarTower{Week: "2000-W01", Floor: 18}
+	})
+	preview := player.ok(http.MethodGet, path, nil)["hero"].(map[string]any)["tower"].(map[string]any)
+	require.Equal(t, true, preview["can_jump"])
+	week := preview["week"].(string)
+	req := map[string]any{"action": "tower_jump", "expected_week": "2000-W01", "request_id": "jump-a"}
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, action, req))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "跨周拒绝不能写入切周结果、奖励或收据")
+
+	// 失败不消耗收据。成功后的同号重试只读回进度，换号也不能重复领取。
+	req["expected_week"] = week
+	result := player.ok(http.MethodPost, action, req)
+	assert.NotContains(t, result, "fight")
+	tower := result["hero"].(map[string]any)["tower"].(map[string]any)
+	assert.Equal(t, false, tower["can_jump"])
+	assert.Equal(t, 15.0, tower["floor"])
+	assert.Contains(t, result["events"], map[string]any{
+		"k": "hero_tower_jump", "n": preview["jump_to"], "stone": preview["jump_stone"], "essence": preview["jump_essence"],
+	})
+	before, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	retry := player.ok(http.MethodPost, action, req)
+	assert.Equal(t, true, retry["replayed"])
+	assert.Empty(t, retry["events"])
+	req["expected_week"] = "2000-W01"
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, action, req))
+	req["request_id"], req["expected_week"] = "jump-b", week
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), player.fails(http.MethodPost, action, req))
+	after, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.Equal(t, 19.0, player.balance())
+	var rewards int64
+	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ? AND type = ?", player.user.Id, model.GameCoinLogTypeGameReward).Count(&rewards).Error)
+	assert.Zero(t, rewards)
+
+	top, err := model.ListWendaoTowerTop(1, week)
+	require.NoError(t, err)
+	require.Len(t, top, 1)
+	assert.Equal(t, player.user.Id, top[0].UserId)
+	assert.Equal(t, 18, top[0].TowerBestFloor)
+	assert.Equal(t, 15, top[0].TowerWeekFloor)
+}

@@ -328,24 +328,30 @@ const ROUND7_KEYS = [
 const interpolationMultiset = (value) =>
   [...value.matchAll(INTERPOLATION_RE)].map((match) => match[1]).sort();
 
-test('all seven alliance reports preserve the same interpolation variables', () => {
+test('all seven locales preserve alliance report and tower jump variables', () => {
   const fields = {
-    title: [],
-    summary: ['contributors', 'strokes'],
-    empty: [],
-    stroke: ['n'],
-    firstStrike: [],
-    killingBlow: [],
-    damage: ['damage'],
-    partial: [],
-    history: [],
+    'alliance.report.title': [],
+    'alliance.report.summary': ['contributors', 'strokes'],
+    'alliance.report.empty': [],
+    'alliance.report.stroke': ['n'],
+    'alliance.report.firstStrike': [],
+    'alliance.report.killingBlow': [],
+    'alliance.report.damage': ['damage'],
+    'alliance.report.partial': [],
+    'alliance.report.history': [],
+    'towerJump.title': [],
+    'towerJump.route': ['best', 'to'],
+    'towerJump.rewards': ['essence', 'stone'],
+    'towerJump.note': [],
+    'towerJump.action': [],
+    'towerJump.event': ['essence', 'stone', 'to'],
   };
   const locales = Object.fromEntries(
     LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
   );
   for (const lang of LOCALES) {
     for (const [field, variables] of Object.entries(fields)) {
-      const key = `wendao.alliance.report.${field}`;
+      const key = `wendao.${field}`;
       const value = locales[lang][key];
       const context = `${lang} · ${key}`;
       expect(typeof value, context).toBe('string');

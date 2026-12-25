@@ -57,6 +57,17 @@ export function heroEventLines(events, t, text, sectText) {
             : t('星渊塔 · 第 {{n}} 层通关', { n: ev.n ?? 0 }),
         );
         break;
+      case 'hero_tower_jump':
+        lines.push(
+          t('wendao.towerJump.event', {
+            defaultValue:
+              '星枢跃层 · 已跃至第 {{to}} 层，扫荡获得灵石 +{{stone}}、器魂 +{{essence}}',
+            to: ev.n,
+            stone: formatAmount(ev.stone),
+            essence: formatAmount(ev.essence),
+          }),
+        );
+        break;
       case 'hero_gear_drop':
         lines.push(
           t('获得{{quality}}{{slot}}', {
