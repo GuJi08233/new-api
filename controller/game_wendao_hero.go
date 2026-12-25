@@ -115,26 +115,39 @@ func actHero(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	var req wendao.HeroAction
-	if decodeGameRequest(c, &req) != nil || req.Type == "" {
+	var input struct {
+		wendao.HeroAction
+		Grade *int `json:"grade"`
+		Index *int `json:"index"`
+	}
+	if decodeGameRequest(c, &input) != nil || input.Type == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	action := input.HeroAction
+	hasGrade := input.Grade != nil
+	hasIndex := input.Index != nil
+	if hasGrade {
+		action.Grade = *input.Grade
+	}
+	if hasIndex {
+		action.Index = *input.Index
+	}
 	// 旧卡牌页面也会发这三种开局请求，但无法接手实时斗法。无尽塔没有旧版入口。
-	requiresDuelVersion := req.Type == "fight" || req.Type == "climb" || req.Type == "trial"
-	if requiresDuelVersion && req.DuelVersion != heroDuelVersion {
+	requiresDuelVersion := action.Type == "fight" || action.Type == "climb" || action.Type == "trial"
+	if requiresDuelVersion && action.DuelVersion != heroDuelVersion {
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoDuelVersion)
 		return
 	}
-	requestId := req.RequestId
-	req.RequestId = ""
-	sum, err := wendaoRequestSum("hero", req)
+	requestId := action.RequestId
+	action.RequestId = ""
+	sum, err := wendaoRequestSum("hero", action)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	var seed uint64
-	isFight := requiresDuelVersion || req.Type == "tower"
+	isFight := requiresDuelVersion || action.Type == "tower"
 	if isFight {
 		var err error
 		if seed, err = newSectSeed(); err != nil {
@@ -144,7 +157,7 @@ func actHero(c *gin.Context) {
 	}
 	// 退走和判负会在随行弟子受伤前结算全宗产出，沿用宗门同步时的当前仙盟等级。
 	var allianceLevel int
-	if req.Type == "flee" {
+	if action.Type == "flee" {
 		allianceLevel, err = model.GetSectAllianceLevel(c.GetInt("id"))
 		if err != nil {
 			common.ApiError(c, err)
@@ -163,18 +176,28 @@ func actHero(c *gin.Context) {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}
-			if req.Type == "create" {
+			switch action.Type {
+			case "batch_dismantle_gear":
+				if !hasGrade {
+					return wendao.ErrAction
+				}
+			case "save_build_preset", "apply_build_preset", "delete_build_preset":
+				if !hasIndex {
+					return wendao.ErrAction
+				}
+			}
+			if action.Type == "create" {
 				if err := ensureStorehouse(save, now); err != nil {
 					return err
 				}
 			}
 			save.RollSaveDaily(day, model.GameCenterDay(at.AddDate(0, 0, -1)))
-			fled := req.Type == "flee" && save.Hero != nil && save.Hero.Battle != nil
+			fled := action.Type == "flee" && save.Hero != nil && save.Hero.Battle != nil
 			if fled && save.Sect != nil {
 				save.Sect.AllianceLevel = allianceLevel
 			}
 			var err error
-			if evs, err = save.HeroApply(req, now, day, seed); err != nil {
+			if evs, err = save.HeroApply(action, now, day, seed); err != nil {
 				return err
 			}
 			view = heroView(save, now, day)
