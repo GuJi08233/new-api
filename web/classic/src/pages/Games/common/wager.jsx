@@ -28,7 +28,7 @@ import {
   spawnBurst,
   triggerScreenShake,
 } from './effects';
-import { recordGameResult } from './gameAchievements';
+import { recordGameResult, resultEventId } from './gameAchievements';
 import { playSound } from './sound';
 
 // 下注游戏共用的部分。info 是 GET /api/game/<key> 返回的 wagerInfo 部分：max_bet、net_today、plays_today、best_win。
@@ -107,27 +107,28 @@ export function wagerResultMessage(result, t, symbol) {
 // 少收回时一声低音。开奖动画停下之后再调用。
 export function playWagerFeedback(result, { cashout = false } = {}) {
   if (!result) return;
+  const eventId = resultEventId(result);
   if (result.win >= BIG_WIN_MULTIPLIER * result.bet && result.win > 0) {
     playSound('bigWin');
     celebrate(1.5);
     spawnBurst({ count: 36 });
     triggerScreenShake(null, 'heavy');
     announceWin({ win: result.win, bet: result.bet, big: true });
-    recordGameResult({ won: true, bigWin: true, jackpot: true });
+    recordGameResult({ eventId, won: true, bigWin: true, jackpot: true });
   } else if (result.win >= NICE_WIN_MULTIPLIER * result.bet && result.win > 0) {
     playSound(cashout ? 'cashout' : 'coin');
     spawnBurst({ count: 22 });
     triggerScreenShake(null, 'normal');
     announceWin({ win: result.win, bet: result.bet, big: false });
-    recordGameResult({ won: true, bigWin: true });
+    recordGameResult({ eventId, won: true, bigWin: true });
   } else if (result.win > result.bet) {
     playSound(cashout ? 'cashout' : 'coin');
-    recordGameResult({ won: true });
+    recordGameResult({ eventId, won: true });
   } else if (result.win === result.bet) {
     playSound('chip');
   } else {
     playSound('lose', { pitch: 1.5 });
-    recordGameResult({ lost: true });
+    recordGameResult({ eventId, lost: true });
   }
 }
 

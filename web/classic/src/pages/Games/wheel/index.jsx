@@ -33,6 +33,7 @@ import {
   signed,
   withTurnstile,
 } from '../common/api';
+import { setGameCalendar } from '../common/gameAchievements';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { useWagerShortcut } from '../common/wager';
@@ -190,6 +191,7 @@ const Wheel = () => {
           return;
         }
         const wheel = res.data.data;
+        setGameCalendar(wheel);
         dayEndsRef.current =
           Date.now() +
           Math.max(0, wheel.day_ends_at - wheel.server_time) * 1000;

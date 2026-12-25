@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox } from './SideBox';
 import { PlayTurnstile } from './usePlayTurnstile';
 import { announceWin, celebrate, spawnBurst } from './effects';
-import { recordGameResult } from './gameAchievements';
+import { recordGameResult, resultEventId } from './gameAchievements';
 import { playSound } from './sound';
 import {
   formatClock,
@@ -56,16 +56,17 @@ export {
 // 过关或打出了新纪录，由各游戏判断。
 export function playSkillFeedback(result, won) {
   if (!result || result.rejected) return;
+  const eventId = resultEventId(result);
   if (won || result.reward > 0) {
     playSound('win');
     celebrate(result.reward > 0 ? 1.2 : 1);
     spawnBurst();
-    recordGameResult({ won: true });
+    recordGameResult({ eventId, won: true });
     if (result.reward > 0) announceWin({ win: result.reward, reward: true });
     return;
   }
   playSound('lose');
-  recordGameResult({ lost: true });
+  recordGameResult({ eventId, lost: true });
 }
 
 // 对局用时，每秒走一格；stoppedAt 不为空时停在那一刻。since 是本地时钟上的开局时刻。

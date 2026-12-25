@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -55,19 +56,30 @@ func findGameDefinition(key string) *gameDefinition {
 type gameContext struct {
 	*gin.Context
 	UserId  int
+	Now     time.Time
 	Day     string
 	Ip      string // 计数用的 IP 键，IPv6 已归并到前缀
 	Setting *operation_setting.GameSetting
 }
 
 func newGameContext(c *gin.Context) *gameContext {
+	now := time.Now()
 	return &gameContext{
 		Context: c,
 		UserId:  c.GetInt("id"),
-		Day:     gameCenterDay(),
+		Now:     now,
+		Day:     model.GameCenterDay(now),
 		Ip:      gameRewardIpKey(c.ClientIP()),
 		Setting: operation_setting.GetGameSetting(),
 	}
+}
+
+// 游戏中心与直接打开的游戏页都使用本次计数的记账日。按当地日历取次日零点，兼容夏令时。
+func (ctx *gameContext) addGameCalendar(data gin.H) {
+	y, m, d := ctx.Now.Date()
+	data["game_day"] = ctx.Day
+	data["server_time"] = ctx.Now.Unix()
+	data["day_ends_at"] = time.Date(y, m, d+1, 0, 0, 0, 0, ctx.Now.Location()).Unix()
 }
 
 // RegisterGameRoutes 注册所有游戏的接口：每个游戏的规则接口 GET /api/game/<key> 与它自己登记的接口，以及对战房间的公共接口。
@@ -105,6 +117,7 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 			common.ApiError(c, err)
 			return
 		}
+		ctx.addGameCalendar(info)
 		info["key"] = def.Key
 		info["kind"] = def.Kind
 		info["enabled"] = enabled

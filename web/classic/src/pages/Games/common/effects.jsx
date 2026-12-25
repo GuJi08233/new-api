@@ -362,10 +362,10 @@ export function useOutcomeFeedback(id, outcome, { big = false } = {}) {
       playSound(big ? 'bigWin' : 'win');
       celebrate(big ? 1.5 : 1);
       spawnBurst();
-      recordGameResult({ won: true, bigWin: big });
+      recordGameResult({ eventId: id, won: true, bigWin: big });
     } else if (outcome === 'loss') {
       playSound('lose');
-      recordGameResult({ lost: true });
+      recordGameResult({ eventId: id, lost: true });
     } else {
       playSound('clear');
     }

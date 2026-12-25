@@ -33,6 +33,7 @@ import {
   requestReceiptFor,
   settleRequestReceipt,
 } from '../common/api';
+import { setGameCalendar } from '../common/gameAchievements';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
@@ -200,6 +201,7 @@ const Slots = () => {
           return;
         }
         const slots = res.data.data;
+        setGameCalendar(slots);
         // 第一次加载时转轮停在随机的位置，只为了好看。
         if (positionsRef.current.length === 0) {
           positionsRef.current = slots.reels.map((strip) =>

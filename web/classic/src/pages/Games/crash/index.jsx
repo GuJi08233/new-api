@@ -352,10 +352,7 @@ const Crash = () => {
       round.status === 'finished'
     ) {
       if (round.cashout_multiplier > 0) {
-        playWagerFeedback(
-          { bet: round.bet, win: round.win },
-          { cashout: true },
-        );
+        playWagerFeedback(round, { cashout: true });
         spawnBurst({
           count: 20,
           colors: ['#34d399', '#38bdf8', '#fde68a', '#ffffff'],

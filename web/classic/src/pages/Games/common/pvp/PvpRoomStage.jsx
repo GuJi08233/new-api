@@ -171,7 +171,7 @@ export const RoomView = ({
   const allRematch = rematchSeats === allSeatsMask;
   const rematchDeclined = Boolean(room.rematch_declined);
   useOutcomeFeedback(
-    room.id,
+    `room:${room.id}`,
     room.status === 'finished' ? me?.result || null : null,
     { big: room.stake > 0 },
   );

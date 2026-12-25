@@ -1,8 +1,6 @@
 package controller
 
 import (
-	"time"
-
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
@@ -53,13 +51,7 @@ func wheelInfo(ctx *gameContext) (gin.H, error) {
 	info["ip_free_used_today"] = progress.IpRewards
 	info["segments"] = wheel.Segments
 	info["payback"] = float64(paid) / float64(total)
-	start, err := time.ParseInLocation("2006-01-02", ctx.Day, time.Local)
-	if err != nil {
-		return nil, err
-	}
 	info["day"] = ctx.Day
-	info["server_time"] = common.GetTimestamp()
-	info["day_ends_at"] = start.AddDate(0, 0, 1).Unix()
 	return info, nil
 }
 

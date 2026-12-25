@@ -27,6 +27,7 @@ import {
   settleRequestReceipt,
   signed,
 } from '../common/api';
+import { setGameCalendar } from '../common/gameAchievements';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { useWagerShortcut } from '../common/wager';
@@ -256,6 +257,7 @@ const Plinko = () => {
         }
         const plinko = res.data.data;
         if (!aliveRef.current) return;
+        setGameCalendar(plinko);
         shownSnapshotRef.current = ++snapshotRef.current;
         setRule(plinko);
         // 默认选第一个开放的档。

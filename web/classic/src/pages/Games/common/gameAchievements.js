@@ -27,6 +27,9 @@ import { readGameStorage, writeGameStorage } from './gameStorage';
 const STORAGE_PREFIX = 'game-meta-progress:v1:';
 export const ACHIEVEMENT_UNLOCK_EVENT = 'game-achievement-unlock';
 const PROGRESS_CHANGE_EVENT = 'game-meta-progress-change';
+const STORAGE_ERROR_EVENT = 'game-meta-storage-error';
+const RESULT_HISTORY_LIMIT = 128;
+const localResultIds = new WeakMap();
 
 // 记录当前活跃账号，便于非组件工具函数(playSkillFeedback/playWagerFeedback)在结算时直接记入当前账号进度。
 let activeUserId = 0;
@@ -43,16 +46,49 @@ export function localDayKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function previousDayKey(dayStr) {
-  const [y, m, d] = dayStr.split('-').map(Number);
-  if (!y || !m || !d) return '';
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() - 1);
-  return localDayKey(dt);
+// 仅用 UTC 做日期字符串的日历运算，不把服务器的午夜转换成浏览器所在时区。
+function shiftDay(day, offset) {
+  const date = new Date(day + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+let calendar = null;
+
+export function setGameCalendar(data, receivedAt = Date.now()) {
+  const day = data?.game_day;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(Date.parse(day)) ||
+    shiftDay(day, 0) !== day
+  ) {
+    calendar = null;
+    return;
+  }
+  const remaining = data.day_ends_at - data.server_time;
+  calendar = {
+    day,
+    endsAt: remaining > 0 ? receivedAt + remaining * 1000 : Infinity,
+  };
+}
+
+export function getGameDay(now = new Date()) {
+  if (!calendar) return { day: localDayKey(now), authoritative: false };
+  if (now.getTime() < calendar.endsAt) {
+    return { day: calendar.day, authoritative: true };
+  }
+  // 已打开的对局可能跨过服务端午夜。收到新日历前从已知的日切时刻推算。
+  const elapsed = now.getTime() - calendar.endsAt;
+  return {
+    day: shiftDay(calendar.day, 1 + Math.floor(elapsed / 86400000)),
+    authoritative: false,
+  };
 }
 
 function emptyProgress() {
   return {
+    version: 1,
+    processedResultIds: [],
     streakDays: 0,
     lastPlayDate: '',
     playedGames: [],
@@ -76,20 +112,40 @@ function storageKey(userId) {
   return `${STORAGE_PREFIX}${userId || 0}`;
 }
 
+function readProgressState(userId) {
+  const { value, error } = readGameStorage(storageKey(userId));
+  const progress = emptyProgress();
+  if (value === null) return { progress, error };
+  // 旧版没有 version。保留已有进度，拒绝用默认值覆盖无法识别的新版记录。
+  if (
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    (value.version !== undefined && value.version !== progress.version)
+  ) {
+    return { progress, error: new Error('Unsupported game progress') };
+  }
+  for (const [key, fallback] of Object.entries(progress)) {
+    const stored = value[key];
+    if (Array.isArray(fallback)) {
+      if (Array.isArray(stored))
+        progress[key] = stored.filter((v) => typeof v === 'string');
+    } else if (typeof fallback === 'number') {
+      if (Number.isSafeInteger(stored) && stored >= 0) progress[key] = stored;
+    } else if (
+      stored !== null &&
+      !Array.isArray(stored) &&
+      typeof stored === typeof fallback
+    ) {
+      progress[key] = stored;
+    }
+  }
+  progress.processedResultIds =
+    progress.processedResultIds.slice(-RESULT_HISTORY_LIMIT);
+  return { progress };
+}
+
 export function readGameProgress(userId = activeUserId) {
-  const { value } = readGameStorage(storageKey(userId));
-  if (!value || typeof value !== 'object') return emptyProgress();
-  return {
-    ...emptyProgress(),
-    ...value,
-    playedGames: Array.isArray(value.playedGames) ? value.playedGames : [],
-    todayPlayed: Array.isArray(value.todayPlayed) ? value.todayPlayed : [],
-    dailyTargets: Array.isArray(value.dailyTargets) ? value.dailyTargets : [],
-    unlocked:
-      value.unlocked && typeof value.unlocked === 'object'
-        ? value.unlocked
-        : {},
-  };
+  return readProgressState(userId).progress;
 }
 
 export const getAchievementCatalog = (t) => [
@@ -232,7 +288,7 @@ function hashString(str) {
 }
 
 // 按日期与当前开放游戏确定性挑选 3 款今日推荐挑战，优先从不同分区(街机/解谜、对战/卡牌、运气/冒险/奖池)各选一款。
-export function pickDailyChallenges(enabledKeys, dateStr = localDayKey()) {
+export function pickDailyChallenges(enabledKeys, dateStr = getGameDay().day) {
   const unique = [...new Set((enabledKeys || []).filter(Boolean))];
   if (unique.length <= 3) return unique;
   const enabledSet = new Set(unique);
@@ -272,9 +328,10 @@ function touchDayStreak(progress, today) {
   if (progress.todayDate !== today) {
     progress.todayDate = today;
     progress.todayPlayed = [];
+    progress.dailyTargets = [];
   }
   if (progress.lastPlayDate === today) return;
-  if (progress.lastPlayDate === previousDayKey(today)) {
+  if (progress.lastPlayDate === shiftDay(today, -1)) {
     progress.streakDays = Math.max(progress.streakDays, 0) + 1;
   } else {
     progress.streakDays = 1;
@@ -282,9 +339,22 @@ function touchDayStreak(progress, today) {
   progress.lastPlayDate = today;
 }
 
-function mutateProgress(userId, mutator, now = new Date()) {
+function storageFailure(userId, progress, error) {
+  if (typeof window !== 'undefined' && window.dispatchEvent) {
+    window.dispatchEvent(
+      new CustomEvent(STORAGE_ERROR_EVENT, { detail: { userId, error } }),
+    );
+  }
+  return { progress, newlyUnlocked: [], persisted: false, error };
+}
+
+function mutateProgress(userId, mutator, now, eventId) {
   const id = userId !== undefined ? Number(userId) || 0 : activeUserId;
-  const current = readGameProgress(id);
+  const { progress: current, error } = readProgressState(id);
+  if (error) return storageFailure(id, current, error);
+  if (eventId && current.processedResultIds.includes(eventId)) {
+    return { progress: current, newlyUnlocked: [], persisted: true };
+  }
   const next = {
     ...current,
     playedGames: [...current.playedGames],
@@ -292,7 +362,12 @@ function mutateProgress(userId, mutator, now = new Date()) {
     dailyTargets: [...current.dailyTargets],
     unlocked: { ...current.unlocked },
   };
-  const today = localDayKey(now);
+  if (eventId) {
+    next.processedResultIds = [...current.processedResultIds, eventId].slice(
+      -RESULT_HISTORY_LIMIT,
+    );
+  }
+  const { day: today } = getGameDay(now);
   mutator(next, today);
 
   if (
@@ -313,7 +388,8 @@ function mutateProgress(userId, mutator, now = new Date()) {
     }
   }
 
-  writeGameStorage(storageKey(id), next);
+  const saved = writeGameStorage(storageKey(id), next);
+  if (!saved.ok) return storageFailure(id, current, saved.error);
   if (
     typeof window !== 'undefined' &&
     typeof window.dispatchEvent === 'function'
@@ -329,7 +405,7 @@ function mutateProgress(userId, mutator, now = new Date()) {
       );
     });
   }
-  return { progress: next, newlyUnlocked };
+  return { progress: next, newlyUnlocked, persisted: true };
 }
 
 export function syncDailyChallengeTargets(
@@ -337,16 +413,14 @@ export function syncDailyChallengeTargets(
   userId,
   now = new Date(),
 ) {
-  const today = localDayKey(now);
-  const targets = pickDailyChallenges(enabledKeys, today);
   return mutateProgress(
     userId,
-    (p) => {
+    (p, today) => {
       if (p.todayDate !== today) {
         p.todayDate = today;
         p.todayPlayed = [];
       }
-      p.dailyTargets = targets;
+      p.dailyTargets = pickDailyChallenges(enabledKeys, today);
     },
     now,
   );
@@ -366,11 +440,19 @@ export function recordGameVisit(gameKey, userId, now = new Date()) {
   );
 }
 
-export function recordGameResult(
-  { won = false, lost = false, bigWin = false, jackpot = false } = {},
-  userId,
-  now = new Date(),
-) {
+// 对局表的 session_id 在各游戏间唯一。无编号的旧结果只在同一结果对象的生命周期内去重。
+export function resultEventId(result) {
+  const id = result.eventId ?? result.session_id ?? result.request_id;
+  if (id != null && String(id).trim()) return String(id);
+  if (!localResultIds.has(result)) {
+    const random = crypto.getRandomValues(new Uint32Array(4));
+    localResultIds.set(result, 'local:' + random.join('-'));
+  }
+  return localResultIds.get(result);
+}
+
+export function recordGameResult(result = {}, userId, now = new Date()) {
+  const { won, lost, bigWin, jackpot } = result;
   return mutateProgress(
     userId,
     (p, today) => {
@@ -386,6 +468,7 @@ export function recordGameResult(
       if (jackpot) p.jackpots += 1;
     },
     now,
+    resultEventId(result),
   );
 }
 
@@ -413,29 +496,37 @@ export function recordFavoritesCount(count, userId, now = new Date()) {
 export function useGameAchievements() {
   const [userState] = useContext(UserContext);
   const userId = userState?.user?.id || 0;
-  const [progress, setProgress] = useState(() => readGameProgress(userId));
+  const [{ progress, error }, setState] = useState(() =>
+    readProgressState(userId),
+  );
 
   useEffect(() => {
     setActiveGameUserId(userId);
-    setProgress(readGameProgress(userId));
+    setState(readProgressState(userId));
     if (typeof window === 'undefined') return undefined;
     const onChange = (event) => {
       if (!event?.detail || event.detail.userId === userId) {
-        setProgress(readGameProgress(userId));
+        setState(readProgressState(userId));
       }
+    };
+    const onError = ({ detail }) => {
+      if (detail.userId === userId)
+        setState((prev) => ({ ...prev, error: detail.error }));
     };
     const onStorage = (event) => {
       if (event.key === storageKey(userId)) {
-        setProgress(readGameProgress(userId));
+        setState(readProgressState(userId));
       }
     };
+    window.addEventListener(STORAGE_ERROR_EVENT, onError);
     window.addEventListener(PROGRESS_CHANGE_EVENT, onChange);
     window.addEventListener('storage', onStorage);
     return () => {
+      window.removeEventListener(STORAGE_ERROR_EVENT, onError);
       window.removeEventListener(PROGRESS_CHANGE_EVENT, onChange);
       window.removeEventListener('storage', onStorage);
     };
   }, [userId]);
 
-  return { progress, userId };
+  return { progress, userId, storageError: error };
 }
