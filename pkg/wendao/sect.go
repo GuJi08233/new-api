@@ -119,6 +119,7 @@ type Ev struct {
 	Dew         *SpiritTreeDewReward `json:"dew,omitempty"`
 	BeastSniff  *BeastHuntCell       `json:"beast_sniff,omitempty"`
 	FortuneTree *FortuneTreeReward   `json:"fortune_tree,omitempty"`
+	Patrol      *PatrolBountyReward  `json:"patrol,omitempty"`
 }
 
 // logKinds 是要记进大事记的事。
@@ -127,7 +128,7 @@ var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bot
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
 	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true,
 	"grand_array": true, "grand_array_stance": true, "charm": true, "expedition": true,
-	"manual_author": true, "manual_upgrade": true, "hero_beast_patrol_claim": true}
+	"manual_author": true, "manual_upgrade": true, "hero_beast_patrol_claim": true, "patrol_bounty": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {
@@ -254,6 +255,18 @@ type Sect struct {
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
+	// PatrolBounty 是每日巡山悬赏的 UTC 日状态。收据环会淘汰旧请求，
+	// 因此当天的请求指纹与实收也跟随宗门保存，防止重发重复领奖。
+	PatrolDay           string `json:"patrol_day,omitempty"`
+	PatrolClaimed       bool   `json:"patrol_claimed,omitempty"`
+	PatrolClaimSector   int    `json:"patrol_claim_sector,omitempty"`
+	PatrolClaimDisciple int    `json:"patrol_claim_disciple,omitempty"`
+	PatrolRequestID     string `json:"patrol_request_id,omitempty"`
+	PatrolRequestSum    string `json:"patrol_request_sum,omitempty"`
+	PatrolGain          *Cost  `json:"patrol_gain,omitempty"`
+	PatrolBonusPct      int    `json:"patrol_bonus_pct,omitempty"`
+	PatrolCount         int    `json:"patrol_count,omitempty"`
+	PatrolMilestoneMask uint8  `json:"patrol_milestone_mask,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -373,6 +386,13 @@ func (s *Sect) normalize() error {
 	}
 	if s.SpringStreak < 0 || s.SpringStreak > 7 {
 		s.SpringStreak = 0
+	}
+	if s.PatrolCount < 0 {
+		s.PatrolCount = 0
+	}
+	s.PatrolMilestoneMask &= (1 << len(PatrolBountyMilestones)) - 1
+	if s.PatrolBonusPct < 0 || s.PatrolBonusPct > PatrolBountyBonusPct {
+		s.PatrolBonusPct = 0
 	}
 	s.MentorRecords = normalizeMentorRecords(s.MentorRecords)
 	for _, d := range s.Disciples {
@@ -756,15 +776,18 @@ type Action struct {
 	Option   string `json:"option,omitempty"`
 	Style    string `json:"style,omitempty"`
 	Element  int    `json:"element,omitempty"`
-	Key      string `json:"key,omitempty"`
-	Name     string `json:"name,omitempty"`
+	// Sector is a pointer so a missing or null sector cannot be confused with
+	// the valid east-route value 0.
+	Sector *int   `json:"sector,omitempty"`
+	Key    string `json:"key,omitempty"`
+	Name   string `json:"name,omitempty"`
 	// Milestone is an optional zero-based almanac tier. It accepts a number or a
 	// tier key from lightweight clients. Index and Count remain accepted for
 	// clients that reuse the garden action shape.
 	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书与功德碑按 UTC 换日。
+	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书、功德碑与巡山按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Tier        int    `json:"tier,omitempty"`
 	// 结伴游学可用 disciples 传入两名弟子编号。胜地编号从 0 起，接口另行校验是否提供。
@@ -809,6 +832,9 @@ func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "merit_stipend" {
 		return s.claimMeritStipend(a.ExpectedDay, now)
+	}
+	if a.Type == "patrol_bounty" {
+		return s.claimPatrolBounty(a, now, hero)
 	}
 	// 灵泉请求的日期先于 Tick 校验。过期页面不能因为一次拒绝而推进宗门产出、修炼或招募状态。
 	if a.Type == "spring_draw" {

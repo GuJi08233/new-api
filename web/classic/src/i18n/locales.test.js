@@ -343,6 +343,69 @@ describe('Round 12 Combat Build Guide locale invariants', () => {
   });
 });
 
+describe('Round 18-BB sect patrol bounty locale invariants', () => {
+  const keys = [
+    'wendao.patrolBounty.kicker',
+    'wendao.patrolBounty.title',
+    'wendao.patrolBounty.subtitle',
+    'wendao.patrolBounty.count',
+    'wendao.patrolBounty.sector.east',
+    'wendao.patrolBounty.sector.south',
+    'wendao.patrolBounty.sector.north',
+    'wendao.patrolBounty.omen',
+    'wendao.patrolBounty.chooseDisciple',
+    'wendao.patrolBounty.selectDisciple',
+    'wendao.patrolBounty.recommend',
+    'wendao.patrolBounty.preview',
+    'wendao.patrolBounty.received',
+    'wendao.patrolBounty.record',
+    'wendao.patrolBounty.counter',
+    'wendao.patrolBounty.base',
+    'wendao.patrolBounty.start',
+    'wendao.patrolBounty.claimed',
+    'wendao.patrolBounty.noDisciple',
+    'wendao.patrolBounty.milestones',
+    'wendao.patrolBounty.full',
+    'wendao.patrolBounty.stale',
+    'wendao.patrolBounty.zeroCoins',
+    'wendao.patrolBounty.element.metal',
+    'wendao.patrolBounty.element.wood',
+    'wendao.patrolBounty.element.water',
+    'wendao.patrolBounty.element.fire',
+    'wendao.patrolBounty.element.earth',
+  ];
+
+  test('all seven locales expose the same translated patrol namespace', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    for (const lang of LOCALES) {
+      const ownKeys = Object.keys(locales[lang]).filter((key) =>
+        key.startsWith('wendao.patrolBounty.'),
+      );
+      expect(ownKeys.sort(), lang).toEqual([...keys].sort());
+      for (const key of keys) {
+        const value = locales[lang][key];
+        const context = `${lang} · ${key}`;
+        expect(typeof value, context).toBe('string');
+        expect(value.trim().length, context).toBeGreaterThan(0);
+        expect(interpolationMultiset(value), context).toEqual(
+          interpolationMultiset(locales.en[key]),
+        );
+        if (lang === 'ja' && !key.includes('.element.')) {
+          expect(value, context).not.toBe(locales['zh-CN'][key]);
+          expect(value, context).not.toBe(locales['zh-TW'][key]);
+          expect(value, context).not.toMatch(
+            /巡山|悬赏|懸賞|游戏币|遊戲幣|灵石|靈石/,
+          );
+        } else if (lang !== 'ja' && !lang.startsWith('zh-')) {
+          expect(value, context).not.toMatch(/\p{Script=Han}/u);
+        }
+      }
+    }
+  });
+});
+
 // Keep the Round 7 key list independent of locale contents and ordering.
 const ROUND7_KEYS = [
   '30秒测伤',

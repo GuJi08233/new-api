@@ -57,6 +57,7 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	info["charms"] = wendao.CharmRulesOf()
 	info["expedition"] = wendao.ExpeditionRulesOf()
 	info["disciple_study"] = gin.H{"routes": wendao.DiscipleStudyRouteCount, "daily": true}
+	info["patrol_bounty"] = wendao.PatrolBountyRulesOf()
 	info["path"] = gin.H{
 		"sects": wendao.NpcSects, "rank_merit": wendao.RankMerit, "rank_realm": wendao.RankRealm,
 		"rank_stipend": wendao.RankStipend, "found_realm": wendao.FoundRealm, "found_cost": wendao.FoundCost,
@@ -199,13 +200,15 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 功德碑与结伴游学也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
+	// 功德碑、结伴游学与巡山令也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
 	meritStipend := req.Type == "merit_stipend" || body.ActionType == "merit_stipend"
 	study := req.Type == "disciple_study" || body.ActionType == "disciple_study"
-	if (meritStipend || study) && req.Type == "" {
+	patrolBounty := req.Type == "patrol_bounty" || body.ActionType == "patrol_bounty"
+	typedAction := meritStipend || study || patrolBounty
+	if typedAction && req.Type == "" {
 		req.Type = body.ActionType
 	}
-	if req.Type == "" || ((meritStipend || study) && body.ActionType != "" && body.ActionType != req.Type) {
+	if req.Type == "" || (typedAction && body.ActionType != "" && body.ActionType != req.Type) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -224,7 +227,7 @@ func actSect(c *gin.Context) {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend
+	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty
 	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -242,40 +245,55 @@ func actSect(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sumPayload := req
+	var sumPayload any = req
 	if meritStipend {
 		// 功德碑只认动作名与预期日期，忽略其他宗门动作共用结构里的无关字段（如 tier）。
 		sumPayload = wendao.Action{Type: req.Type, ExpectedDay: req.ExpectedDay}
+	} else if patrolBounty {
+		// 巡山收据只绑定本动作的四项输入。共用 Action 里的无关字段
+		// （如 building、team 或 choice）不能破坏断网重放的幂等性。
+		sumPayload = struct {
+			Type        string `json:"action"`
+			Sector      *int   `json:"sector,omitempty"`
+			Disciple    int    `json:"disciple"`
+			ExpectedDay string `json:"expected_day"`
+		}{Type: req.Type, Sector: req.Sector, Disciple: req.Disciple, ExpectedDay: req.ExpectedDay}
 	}
 	sum, err := wendaoRequestSum("sect", sumPayload)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	// 藏经阁的独立收据也需要原始编号，编号本身不参与请求摘要。
-	if req.Type == "tome_study" || req.Type == "tome_milestone_claim" {
+	// 藏经阁与巡山令的独立收据也需要原始编号，编号本身不参与请求摘要。
+	if req.Type == "tome_study" || req.Type == "tome_milestone_claim" || patrolBounty {
 		req.RequestId = requestId
 	}
 	userId := c.GetInt("id")
 	now := int64(0)
 	dailyAction := req.Type == "spring_draw" || dailyWithReceipt
-	if !dailyAction {
+	// 巡山先用当前时间筛掉过期对局，结算日仍在存档锁内确定。
+	if !dailyAction || patrolBounty {
 		now = wendaoNow().Unix()
 	}
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
-	if req.Type == "start_expedition" || req.Type == "mentor_teach" || study {
+	if req.Type == "start_expedition" || req.Type == "mentor_teach" || study || patrolBounty {
 		games = []string{sectTournamentGame, sectArenaGame}
 	}
-	if req.Type == "mentor_teach" {
+	if req.Type == "mentor_teach" || patrolBounty {
 		team = []int{req.Disciple}
 	}
 	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 游学和传功在锁外的时间只用于筛选出战对局。每日行动的日限与收据统一使用存档锁内的时间。
+			// 游学、巡山和传功在锁外的时间只用于筛选出战对局。每日行动的日限与收据统一使用存档锁内的时间。
 			if dailyAction || req.Type == "mentor_teach" || study {
 				now = wendaoNow().Unix()
+			}
+			if patrolBounty && save.Sect != nil {
+				if err := save.Sect.PatrolReceiptStatus(requestId, sum, now); err != nil {
+					return err
+				}
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -291,8 +309,8 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			if meritStipend || study {
-				// 已成功的重放由 Admit 处理。新领俸与结伴游学不能早于存档心跳、修炼或宗门结算。
+			if meritStipend || study || patrolBounty {
+				// 已成功的重放由上面处理。新领俸、结伴游学与巡山不能早于存档心跳、修炼或宗门结算。
 				if err := advanceWendaoActivityClock(save, now); err != nil {
 					return err
 				}
@@ -301,6 +319,12 @@ func actSect(c *gin.Context) {
 			}
 			if len(games) > 0 {
 				// 与大比、主动论剑开局共用同一把存档锁，守擂虚影不占用弟子。
+				if patrolBounty {
+					// 等待存档锁期间也可能有对局过期。
+					sessions = slices.DeleteFunc(sessions, func(session *model.GameSession) bool {
+						return session.CreatedAt < now-skillSessionTTL
+					})
+				}
 				busy, err := sectOccupiedDisciples(save, sessions)
 				if err != nil {
 					return err
@@ -328,6 +352,9 @@ func actSect(c *gin.Context) {
 			}
 			if err != nil {
 				return err
+			}
+			if patrolBounty {
+				s.PatrolRequestSum = sum
 			}
 			if save.Hero != nil && wendao.IsSectRoadActivity(req.Type, evs) {
 				save.Hero.AddRoadPoints(s.Daily.Day, wendao.RoadPtsActivity)

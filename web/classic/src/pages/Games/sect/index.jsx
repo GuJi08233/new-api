@@ -68,6 +68,7 @@ import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
 import { expiredRiddleReset as expiredUTCReset } from './DaoRiddleCard';
 import MeritSteleCard from './MeritSteleCard';
+import { expiredPatrolReset } from './PatrolBountyCard';
 import {
   SectTextProvider,
   eventSentence,
@@ -168,7 +169,7 @@ const SectPage = () => {
   // 一次操作里发生的事：资源与丹药的增减飘字，重要的事写成一句话飘出来，并配上音效。一键收获、一键结算这类一次办几件
   // 的操作，资源与丹药按种类合计成一笔。
   const showEvents = useCallback(
-    (events) => {
+    (events, patrolDay) => {
       const lines = [];
       const gains = [];
       // totals 按出现的先后记每种资源、灵药、丹药的合计：资源写成「+60 灵石」，灵药与丹药写成「回春丹 +2」。
@@ -322,7 +323,7 @@ const SectPage = () => {
         );
       }
       if (lines.length || gains.length) {
-        setNotice({ lines, gains: gains.join(' · ') });
+        setNotice({ lines, gains: gains.join(' · '), patrolDay });
       }
     },
     [addFloater, fireCelebrate, t, text],
@@ -410,6 +411,7 @@ const SectPage = () => {
           action === 'tome_study' ||
           action === 'tome_milestone_claim' ||
           action === 'merit_stipend' ||
+          action === 'patrol_bounty' ||
           action === 'unlock_sect_theme' ||
           action === 'set_sect_theme' ||
           action === 'upgrade_manual' ||
@@ -425,7 +427,10 @@ const SectPage = () => {
       }
       if (isChest) patchState?.(data);
       else accept(data);
-      showEvents(data.events || []);
+      showEvents(
+        data.events || [],
+        action === 'patrol_bounty' ? fields.expected_day : undefined,
+      );
       return true;
     },
     [accept, patchState, post, showEvents, sync, syncTravelHero],
@@ -591,8 +596,9 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
-  // 传功、游学、温书、论道台与功德碑按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  // 传功、游学、温书、论道台、功德碑与巡山令按 UTC 换日，与本地功课同时过期时合并为一次同步。
   const meritResetAt = expiredUTCReset(sect?.merit_stele?.day, now);
+  const patrolResetAt = expiredPatrolReset(sect?.patrol_bounty?.day, now);
   const syncResetAt = Math.max(
     expiredResetAt,
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
@@ -604,6 +610,7 @@ const SectPage = () => {
     expiredUTCReset(sect?.dao_riddle?.day, now),
     dailyExpired(sect?.tome_study, now) ? sect.tome_study.reset_at : 0,
     meritResetAt,
+    patrolResetAt,
   );
   useEffect(() => {
     if (!canSyncDaily || syncResetAt <= lastDailySyncRef.current) return;
@@ -998,6 +1005,7 @@ const SectPage = () => {
             )}
             <Overview
               sect={sect}
+              occupied={outposts?.busy || lineage?.busy}
               manualRules={info?.manuals}
               now={now}
               busy={busy}
@@ -1147,7 +1155,7 @@ const SectPage = () => {
               )}
             </div>
           )}
-          {notice && (
+          {notice && !expiredPatrolReset(notice.patrolDay, now) && (
             <div className='sc-notice' role='status'>
               <div>
                 {notice.lines.map((line, index) => (

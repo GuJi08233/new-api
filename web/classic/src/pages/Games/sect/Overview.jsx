@@ -37,6 +37,7 @@ import { manualEventSentence } from './manual';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import SpiritSpringCard from './SpiritSpringCard';
+import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
@@ -139,7 +140,7 @@ const EventCard = ({ sect, now, busy, act }) => {
   );
 };
 
-const Overview = ({ sect, manualRules, now, busy, act }) => {
+const Overview = ({ sect, occupied, manualRules, now, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
@@ -149,6 +150,13 @@ const Overview = ({ sect, manualRules, now, busy, act }) => {
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
+      <PatrolBountyCard
+        sect={sect}
+        occupied={occupied}
+        now={now}
+        busy={busy}
+        act={act}
+      />
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
       <WendaoSuspense>
         <ManualPanel

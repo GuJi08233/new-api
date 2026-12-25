@@ -579,6 +579,65 @@ describe('每日宝箱连签倒计时', () => {
     act(() => tree.unmount());
   });
 
+  test('总览巡山跳过出战弟子，零号山路带收据提交，换日撤下旧令和结算提示', async () => {
+    const { value } = makeShell();
+    const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    const patrol = {
+      day: '2026-12-25',
+      bonus_pct: 30,
+      bounties: [
+        { sector: 0, element: 0, reward: { stone: 42, herb: 16, ore: 8 } },
+        { sector: 1, element: 4, reward: { stone: 18, herb: 48, ore: 10 } },
+        { sector: 2, element: 2, reward: { stone: 24, herb: 14, ore: 34 } },
+      ],
+    };
+    const render = (now) =>
+      wrap(<Sect />, {
+        ...value,
+        now,
+        sectState: {
+          ...value.sectState,
+          outposts: { busy: [1] },
+          sect: makeSect({ now, patrol_bounty: patrol }),
+        },
+      });
+    let tree;
+    await act(async () => {
+      tree = create(render(midnight - 1));
+    });
+    postSpy.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { events: [{ k: 'patrol_bounty', n: 1, who: [1, 2, 3] }] },
+      },
+    });
+    const claim = tree.root.findByProps({
+      'data-testid': 'patrol-bounty-claim',
+    });
+    await act(async () => claim.props.onClick());
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/sect/action');
+    expect(body).toEqual({
+      action: 'patrol_bounty',
+      sector: 0,
+      disciple: 2,
+      expected_day: patrol.day,
+      request_id: expect.any(String),
+    });
+    expect(body.request_id.trim()).not.toBe('');
+    const notice = { className: 'sc-notice' };
+    expect(tree.root.findAllByProps(notice)).toHaveLength(1);
+    await act(async () => tree.update(render(midnight)));
+    expect(tree.root.findAllByProps(notice)).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'patrol-bounty-card' }),
+    ).toHaveLength(0);
+    await act(async () => tree.update(render(midnight + 1)));
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
   test('活跃礼盒通过主角接口带收据领取，回写主角与宗门资源', async () => {
     const { value } = makeShell();
     const day = '2026-12-24';

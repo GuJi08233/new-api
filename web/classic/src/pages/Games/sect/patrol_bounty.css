@@ -1,0 +1,197 @@
+.sc-patrol-bounty {
+  container-type: inline-size;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 14px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sc-patrol-bounty-head,
+.sc-patrol-bounty-controls,
+.sc-patrol-bounty-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sc-patrol-bounty-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sc-patrol-bounty-kicker,
+.sc-patrol-bounty-head h4,
+.sc-patrol-bounty-head p,
+.sc-patrol-bounty-hint,
+.sc-patrol-bounty-claimed {
+  margin: 0;
+}
+
+.sc-patrol-bounty-kicker,
+.sc-patrol-bounty-count,
+.sc-patrol-bounty-hint {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-patrol-bounty-head h4 {
+  font: 700 20px/1.3 var(--wd-serif, serif);
+}
+
+.sc-patrol-bounty button,
+.sc-patrol-bounty select {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+
+.sc-patrol-bounty button:focus-visible,
+.sc-patrol-bounty select:focus-visible {
+  outline: 2px solid var(--wd-jade, #3d7a5a);
+  outline-offset: 2px;
+}
+
+.sc-patrol-bounty-routes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.sc-patrol-bounty-routes button,
+.sc-patrol-bounty-disciples button,
+.sc-patrol-bounty-recommend,
+.sc-patrol-bounty-claim {
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 9px;
+  background: var(--wd-mist, #fffaf0);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+.sc-patrol-bounty-routes button.is-selected {
+  border-color: var(--wd-jade, #3d7a5a);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--wd-jade, #3d7a5a) 20%, transparent);
+}
+
+.sc-patrol-bounty-routes button:disabled,
+.sc-patrol-bounty-disciples button:disabled,
+.sc-patrol-bounty-recommend:disabled,
+.sc-patrol-bounty-claim:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.sc-patrol-bounty-route-name,
+.sc-patrol-bounty-element,
+.sc-patrol-bounty-reward {
+  display: block;
+}
+
+.sc-patrol-bounty-route-name {
+  font-weight: 700;
+}
+
+.sc-patrol-bounty-element {
+  color: var(--wd-red, #a13528);
+  font-size: 12px;
+}
+
+.sc-patrol-bounty-reward,
+.sc-patrol-bounty-preview {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-patrol-bounty-controls {
+  flex-wrap: wrap;
+}
+
+.sc-patrol-bounty-disciples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sc-patrol-bounty-disciples button.is-selected {
+  border-color: var(--wd-jade, #3d7a5a);
+  color: var(--wd-jade, #3d7a5a);
+  font-weight: 700;
+}
+
+.sc-patrol-bounty-controls label {
+  font-weight: 700;
+}
+
+.sc-patrol-bounty-controls select {
+  min-width: min(170px, 100%);
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 8px;
+  background: var(--wd-mist, #fffaf0);
+  color: inherit;
+  font: inherit;
+}
+
+.sc-patrol-bounty-recommend {
+  margin-inline-start: auto;
+}
+
+.sc-patrol-bounty-preview {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 12px 0;
+  padding: 9px 0;
+  border-block: 1px solid var(--wd-line, #d4c8af);
+}
+
+.sc-patrol-bounty-preview .is-counter {
+  color: var(--wd-jade, #3d7a5a);
+  font-weight: 700;
+}
+
+.sc-patrol-bounty-claim {
+  width: 100%;
+  border: 0;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fff);
+  font-weight: 700;
+  text-align: center;
+}
+
+.sc-patrol-bounty-claim:disabled {
+  background: var(--wd-paper-2, #ebe3d1);
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-patrol-bounty-claimed {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-jade-soft, #3d7a5a1f);
+  color: var(--wd-jade, #3d7a5a);
+  font-weight: 700;
+  text-align: center;
+}
+
+@container (max-width: 520px) {
+  .sc-patrol-bounty-routes {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-patrol-bounty-recommend {
+    margin-inline-start: 0;
+  }
+}

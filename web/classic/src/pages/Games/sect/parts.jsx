@@ -193,6 +193,8 @@ export function eventSentence(ev, text, t) {
       return t('wendao.sectTheme.applied', {
         name: t(`wendao.sectTheme.name.${ev.s}`),
       });
+    case 'patrol_bounty':
+      return t('wendao.patrolBounty.record', { who, n: ev.n });
     case 'hero_beast_patrol_claim':
       return t('wendao.beastPatrol.claimed', {
         id: ev.n,

@@ -78,6 +78,14 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		sect := save.Sect.ViewForUser(userId, now)
 		// 没有主角的旧宗门也能远征，此时没有下院视图可供页面读取占用名单。
 		sect.Expedition.Busy = busy
+		if patrol := sect.PatrolBounty; patrol != nil {
+			if now < save.Seen || (save.Hero != nil && now < save.Hero.Last) {
+				patrol.ClockStale = true
+			}
+			if !patrol.Claimed && len(busy) > 0 && !save.Sect.HasPatrolDisciple(now, busy) {
+				sect.PatrolBounty = nil
+			}
+		}
 		answer["sect"] = sect
 	}
 	common.ApiSuccess(c, answer)
