@@ -192,6 +192,18 @@ kbd,
   border-bottom: 1px solid var(--semi-color-border);
 }
 
+/* Fixed headers must mask column titles scrolling underneath them. */
+html[data-theme-preset]
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head.semi-table-cell-fixed-left,
+html[data-theme-preset]
+  .semi-table-thead
+  > .semi-table-row
+  > .semi-table-row-head.semi-table-cell-fixed-right {
+  background-color: var(--semi-color-bg-1);
+}
+
 .semi-card .semi-table-tbody > .semi-table-row {
   background-color: transparent;
 }
@@ -904,4 +916,30 @@ html[data-theme-glass='off'][data-theme-preset] body[theme-mode='dark'] {
   --na-table-card-bg: var(--semi-color-bg-1);
   --na-sider-bg: var(--semi-color-bg-1);
   --na-header-bg: var(--semi-color-bg-1);
+}
+
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  html[data-theme-preset],
+  html[data-theme-preset] body,
+  html.dark[data-theme-preset],
+  html.dark[data-theme-preset] body,
+  html[data-theme-preset] body[theme-mode='dark'] {
+    --na-card-backdrop: none;
+    --na-sider-backdrop: none;
+    --na-header-backdrop: none;
+    --na-card-bg: var(--semi-color-bg-1);
+    --na-table-card-bg: var(--semi-color-bg-1);
+    --na-sider-bg: var(--semi-color-bg-1);
+    --na-header-bg: var(--semi-color-bg-1);
+  }
+
+  /* Purcarte sets the URL bar color directly instead of using --na-header-bg. */
+  html[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+    .na-hero-url-bar,
+  html.dark[data-theme-preset='purcarte']:not([data-theme-glass='off'])
+    .na-hero-url-bar {
+    background-color: var(--semi-color-bg-1);
+  }
 }
