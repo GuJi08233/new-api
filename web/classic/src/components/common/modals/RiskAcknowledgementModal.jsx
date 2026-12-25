@@ -17,14 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Button,
@@ -37,12 +30,29 @@ import {
 import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 
-const MarkdownRenderer = lazy(() => import('../markdown/MarkdownRenderer'));
+import ErrorBoundary from '../ErrorBoundary';
+import { lazyWithRetry } from '../lazyWithRetry';
+
+const RiskBody = lazyWithRetry(async () => {
+  const { default: MarkdownRenderer } = await import(
+    '../markdown/MarkdownRenderer'
+  );
+  return {
+    default: function RiskBodyContent({ content, onReady }) {
+      useLayoutEffect(() => {
+        onReady(true);
+        return () => onReady(false);
+      }, [onReady]);
+      return <MarkdownRenderer content={content} />;
+    },
+  };
+});
 
 const { Text } = Typography;
 
 const RiskMarkdownBlock = React.memo(function RiskMarkdownBlock({
   markdownContent,
+  onReady,
 }) {
   if (!markdownContent) {
     return null;
@@ -57,20 +67,22 @@ const RiskMarkdownBlock = React.memo(function RiskMarkdownBlock({
         contentVisibility: 'auto',
       }}
     >
-      <Suspense
-        fallback={
-          <div className='py-4 flex justify-center'>
-            <Spin size='small' spinning={true} />
-          </div>
-        }
-      >
-        <MarkdownRenderer content={markdownContent} />
-      </Suspense>
+      <ErrorBoundary inline>
+        <RiskBody
+          content={markdownContent}
+          onReady={onReady}
+          fallback={
+            <div className='py-4 flex justify-center'>
+              <Spin size='small' spinning={true} />
+            </div>
+          }
+        />
+      </ErrorBoundary>
     </div>
   );
 });
 
-const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
+function RiskAcknowledgementDialog({
   visible,
   title,
   markdownContent = '',
@@ -87,14 +99,11 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
   onConfirm,
 }) {
   const isMobile = useIsMobile();
-  const [checkedItems, setCheckedItems] = useState([]);
+  const [bodyReady, setBodyReady] = useState(false);
+  const [checkedItems, setCheckedItems] = useState(() =>
+    Array(checklist.length).fill(false),
+  );
   const [typedText, setTypedText] = useState('');
-
-  useEffect(() => {
-    if (!visible) return;
-    setCheckedItems(Array(checklist.length).fill(false));
-    setTypedText('');
-  }, [visible, checklist.length]);
 
   const allChecked = useMemo(() => {
     if (checklist.length === 0) return true;
@@ -109,7 +118,8 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
   }, [typedText, requiredText]);
 
   const detailText = useMemo(() => detailItems.join(', '), [detailItems]);
-  const canConfirm = allChecked && typedMatched;
+  const canConfirm =
+    visible && (!markdownContent || bodyReady) && allChecked && typedMatched;
 
   const handleChecklistChange = useCallback((index, checked) => {
     setCheckedItems((previous) => {
@@ -145,7 +155,9 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
             theme='solid'
             type='danger'
             disabled={!canConfirm}
-            onClick={onConfirm}
+            onClick={() => {
+              if (canConfirm) onConfirm();
+            }}
           >
             {confirmText}
           </Button>
@@ -153,9 +165,10 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
       }
     >
       <div className='flex flex-col gap-4'>
-        {visible ? (
-          <RiskMarkdownBlock markdownContent={markdownContent} />
-        ) : null}
+        <RiskMarkdownBlock
+          markdownContent={markdownContent}
+          onReady={setBodyReady}
+        />
 
         {detailItems.length > 0 ? (
           <div
@@ -229,6 +242,18 @@ const RiskAcknowledgementModal = React.memo(function RiskAcknowledgementModal({
       </div>
     </Modal>
   );
-});
+}
+
+const RiskAcknowledgementModal = React.memo(
+  function RiskAcknowledgementModal(props) {
+    if (!props.visible) return null;
+    return (
+      <RiskAcknowledgementDialog
+        key={`${props.checklist?.length ?? 0}:${props.markdownContent ?? ''}`}
+        {...props}
+      />
+    );
+  },
+);
 
 export default RiskAcknowledgementModal;

@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { lazy, Suspense, useContext, useMemo } from 'react';
+import React, { Suspense, useContext, useMemo } from 'react';
 import { Route, Routes, useParams } from 'react-router-dom';
+import { lazyWithRetry } from './components/common/lazyWithRetry';
 import Loading from './components/common/ui/Loading';
 import { AuthRedirect, PrivateRoute, AdminRoute, RootRoute } from './helpers';
 import SecurityVerificationGate from './components/auth/SecurityVerificationGate';
@@ -26,48 +27,51 @@ import { StatusContext } from './context/Status';
 import SetupCheck from './components/layout/SetupCheck';
 import { routeModuleLoaders } from './routes/routeLoaders';
 
-const User = lazy(routeModuleLoaders.User);
-const RegisterForm = lazy(routeModuleLoaders.RegisterForm);
-const LoginForm = lazy(routeModuleLoaders.LoginForm);
-const NotFound = lazy(routeModuleLoaders.NotFound);
-const Forbidden = lazy(routeModuleLoaders.Forbidden);
-const Setting = lazy(routeModuleLoaders.Setting);
-const PasswordResetForm = lazy(routeModuleLoaders.PasswordResetForm);
-const PasswordResetConfirm = lazy(routeModuleLoaders.PasswordResetConfirm);
-const Channel = lazy(routeModuleLoaders.Channel);
-const Token = lazy(routeModuleLoaders.Token);
-const Redemption = lazy(routeModuleLoaders.Redemption);
-const SystemInfo = lazy(routeModuleLoaders.SystemInfo);
-const TradeAdmin = lazy(routeModuleLoaders.TradeAdmin);
-const GameAdmin = lazy(routeModuleLoaders.GameAdmin);
-const InvitationCode = lazy(routeModuleLoaders.InvitationCode);
-const TopUp = lazy(routeModuleLoaders.TopUp);
-const Log = lazy(routeModuleLoaders.Log);
-const Chat = lazy(routeModuleLoaders.Chat);
-const Chat2Link = lazy(routeModuleLoaders.Chat2Link);
-const Midjourney = lazy(routeModuleLoaders.Midjourney);
-const Pricing = lazy(routeModuleLoaders.Pricing);
-const Task = lazy(routeModuleLoaders.Task);
-const ModelPage = lazy(routeModuleLoaders.ModelPage);
-const ModelDeploymentPage = lazy(routeModuleLoaders.ModelDeploymentPage);
-const Playground = lazy(routeModuleLoaders.Playground);
-const Subscription = lazy(routeModuleLoaders.Subscription);
-const OAuth2Callback = lazy(routeModuleLoaders.OAuth2Callback);
-const PersonalSetting = lazy(routeModuleLoaders.PersonalSetting);
-const Setup = lazy(routeModuleLoaders.Setup);
+const lazyRoute = (loader) =>
+  lazyWithRetry(loader, <Loading fullscreen={false} />);
 
-const Home = lazy(routeModuleLoaders.Home);
-const Dashboard = lazy(routeModuleLoaders.Dashboard);
-const RiskControl = lazy(routeModuleLoaders.RiskControl);
-const TaskPlugin = lazy(routeModuleLoaders.TaskPlugin);
-const About = lazy(routeModuleLoaders.About);
-const UserAgreement = lazy(routeModuleLoaders.UserAgreement);
-const PrivacyPolicy = lazy(routeModuleLoaders.PrivacyPolicy);
-const Rankings = lazy(routeModuleLoaders.Rankings);
-const Trade = lazy(routeModuleLoaders.Trade);
-const Games = lazy(routeModuleLoaders.Games);
-const GameLobby = lazy(routeModuleLoaders.GameLobby);
-const GamePage = lazy(routeModuleLoaders.GamePage);
+const User = lazyRoute(routeModuleLoaders.User);
+const RegisterForm = lazyRoute(routeModuleLoaders.RegisterForm);
+const LoginForm = lazyRoute(routeModuleLoaders.LoginForm);
+const NotFound = lazyRoute(routeModuleLoaders.NotFound);
+const Forbidden = lazyRoute(routeModuleLoaders.Forbidden);
+const Setting = lazyRoute(routeModuleLoaders.Setting);
+const PasswordResetForm = lazyRoute(routeModuleLoaders.PasswordResetForm);
+const PasswordResetConfirm = lazyRoute(routeModuleLoaders.PasswordResetConfirm);
+const Channel = lazyRoute(routeModuleLoaders.Channel);
+const Token = lazyRoute(routeModuleLoaders.Token);
+const Redemption = lazyRoute(routeModuleLoaders.Redemption);
+const SystemInfo = lazyRoute(routeModuleLoaders.SystemInfo);
+const TradeAdmin = lazyRoute(routeModuleLoaders.TradeAdmin);
+const GameAdmin = lazyRoute(routeModuleLoaders.GameAdmin);
+const InvitationCode = lazyRoute(routeModuleLoaders.InvitationCode);
+const TopUp = lazyRoute(routeModuleLoaders.TopUp);
+const Log = lazyRoute(routeModuleLoaders.Log);
+const Chat = lazyRoute(routeModuleLoaders.Chat);
+const Chat2Link = lazyRoute(routeModuleLoaders.Chat2Link);
+const Midjourney = lazyRoute(routeModuleLoaders.Midjourney);
+const Pricing = lazyRoute(routeModuleLoaders.Pricing);
+const Task = lazyRoute(routeModuleLoaders.Task);
+const ModelPage = lazyRoute(routeModuleLoaders.ModelPage);
+const ModelDeploymentPage = lazyRoute(routeModuleLoaders.ModelDeploymentPage);
+const Playground = lazyRoute(routeModuleLoaders.Playground);
+const Subscription = lazyRoute(routeModuleLoaders.Subscription);
+const OAuth2Callback = lazyRoute(routeModuleLoaders.OAuth2Callback);
+const PersonalSetting = lazyRoute(routeModuleLoaders.PersonalSetting);
+const Setup = lazyRoute(routeModuleLoaders.Setup);
+
+const Home = lazyRoute(routeModuleLoaders.Home);
+const Dashboard = lazyRoute(routeModuleLoaders.Dashboard);
+const RiskControl = lazyRoute(routeModuleLoaders.RiskControl);
+const TaskPlugin = lazyRoute(routeModuleLoaders.TaskPlugin);
+const About = lazyRoute(routeModuleLoaders.About);
+const UserAgreement = lazyRoute(routeModuleLoaders.UserAgreement);
+const PrivacyPolicy = lazyRoute(routeModuleLoaders.PrivacyPolicy);
+const Rankings = lazyRoute(routeModuleLoaders.Rankings);
+const Trade = lazyRoute(routeModuleLoaders.Trade);
+const Games = lazyRoute(routeModuleLoaders.Games);
+const GameLobby = lazyRoute(routeModuleLoaders.GameLobby);
+const GamePage = lazyRoute(routeModuleLoaders.GamePage);
 
 function DynamicOAuth2Callback() {
   const { provider } = useParams();

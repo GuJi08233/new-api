@@ -17,7 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
+import ErrorBoundary from '../ErrorBoundary';
+import { lazyWithRetry } from '../lazyWithRetry';
 
 let semiThemeInitPromise = null;
 let themeObserversAttached = false;
@@ -164,16 +166,16 @@ function ensureVChartSemiTheme() {
   return semiThemeInitPromise;
 }
 
-const AsyncVChart = lazy(() =>
+const AsyncVChart = lazyWithRetry(() =>
   Promise.all([import('@visactor/react-vchart'), ensureVChartSemiTheme()]).then(
     ([mod]) => ({ default: mod.VChart }),
   ),
 );
 
-const LazyVChart = ({ fallback = null, ...props }) => (
-  <Suspense fallback={fallback}>
+const LazyVChart = (props) => (
+  <ErrorBoundary inline>
     <AsyncVChart {...props} />
-  </Suspense>
+  </ErrorBoundary>
 );
 
 export default LazyVChart;

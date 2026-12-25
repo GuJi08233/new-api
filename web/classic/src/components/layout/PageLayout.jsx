@@ -258,7 +258,7 @@ const PageLayout = () => {
                 : null),
             }}
           >
-            <ErrorBoundary>
+            <ErrorBoundary resetKey={location.pathname}>
               <App />
             </ErrorBoundary>
           </Content>
