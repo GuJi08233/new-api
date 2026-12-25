@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const duelBase = "/api/game/wendao/duel"
@@ -37,6 +39,60 @@ func giveUpCurrentDuel(t *testing.T, player *gamePlayer) map[string]any {
 	t.Helper()
 	active := player.ok(http.MethodGet, duelBase+"/state", nil)["book"].(map[string]any)["active"].(map[string]any)
 	return player.ok(http.MethodPost, duelBase+"/giveup", map[string]any{"battle_token": active["token"]})
+}
+
+// failNextDuelSaveRead makes the first post-commit save read fail. A successful
+// duel start must still answer from the save returned by its write transaction.
+func failNextDuelSaveRead(t *testing.T, env *gameTestEnv) (func(), func()) {
+	t.Helper()
+	arm := false
+	armed := false
+	const updateCallback = "duel-test-arm-save-read"
+	const queryCallback = "duel-test-fail-save-read"
+	require.NoError(t, env.db.Callback().Update().After("gorm:update").Register(updateCallback, func(tx *gorm.DB) {
+		if arm && tx.Statement.Schema != nil && tx.Statement.Schema.Name == "GameSave" {
+			arm = false
+			armed = true
+		}
+	}))
+	require.NoError(t, env.db.Callback().Query().Before("gorm:query").Register(queryCallback, func(tx *gorm.DB) {
+		if armed && tx.Statement.Schema != nil && tx.Statement.Schema.Name == "GameSave" {
+			armed = false
+			tx.AddError(errors.New("temporary save read failure"))
+		}
+	}))
+	t.Cleanup(func() {
+		_ = env.db.Callback().Update().Remove(updateCallback)
+		_ = env.db.Callback().Query().Remove(queryCallback)
+	})
+	return func() { arm = true }, func() {
+		arm = false
+		armed = false
+	}
+}
+
+func TestWendaoDuelStartsUseCommittedSaveAfterReadFailure(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	duelHero(t, player)
+	failRead, clearReadFailure := failNextDuelSaveRead(t, env)
+	failRead()
+	started := player.ok(http.MethodPost, duelBase+"/start", map[string]any{
+		"kind": wendao.DuelTrial, "id": "tianjian", "request_id": "start-read-failure",
+	})
+	assert.NotNil(t, started["duel"], "the committed transaction already contains the issued duel")
+
+	clearReadFailure()
+	giveUpCurrentDuel(t, player)
+	target := env.player(0, gameTestIpB)
+	duelHero(t, target)
+	failRead()
+	spar := player.ok(http.MethodPost, duelBase+"/spar", map[string]any{
+		"target_user_id": target.user.Id, "request_id": "spar-read-failure",
+	})
+	assert.NotNil(t, spar["duel"], "spar must also answer from the committed save")
+	clearReadFailure()
 }
 
 // rigDuel 把进行中的一场换成好打或必输的房间(站着攻击能打赢一只青泥怪，站着不动被四只青泥怪打倒)，并把发出时间往前挪，

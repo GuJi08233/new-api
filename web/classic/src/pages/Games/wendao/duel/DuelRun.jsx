@@ -89,6 +89,7 @@ export default function DuelRun({
   const [answer, setAnswer] = useState(null);
   const [error, setError] = useState('');
   const started = useRef(Boolean(preloadedRoom));
+  const startRequest = useRef(null);
   const lastRun = useRef(null);
   const clearRequest = useRef(null);
   const roomAction = useRef(null);
@@ -112,24 +113,35 @@ export default function DuelRun({
     };
   }, [shellMod]);
 
+  const startDuel = async () => {
+    if (!startRequest.current) {
+      startRequest.current =
+        kind === 'spar'
+          ? { target_user_id: Number(id), request_id: newRequestId() }
+          : {
+              kind,
+              id,
+              ...(day ? { day } : {}),
+              request_id: newRequestId(),
+            };
+    }
+    const url = kind === 'spar' ? `${API}/spar` : `${API}/start`;
+    const res = await gamePostOnce(url, startRequest.current, t);
+    if (res.error || !res.data?.duel) {
+      setError(res.error || t('这一场已经开始过了，只能放弃'));
+      setPhase('error');
+      return;
+    }
+    shellRef.current?.patchState?.(res.data);
+    setRoom(res.data.duel);
+    setPhase('fight');
+    playSound('start');
+  };
+
   useEffect(() => {
     if (active === false || started.current) return;
     started.current = true;
-    (async () => {
-      const res =
-        kind === 'spar'
-          ? await gamePostOnce(`${API}/spar`, { target_user_id: Number(id) }, t)
-          : await gamePostOnce(`${API}/start`, { kind, id, day }, t);
-      if (res.error || !res.data.duel) {
-        setError(res.error || t('这一场已经开始过了，只能放弃'));
-        setPhase('error');
-        return;
-      }
-      shellRef.current?.patchState?.(res.data);
-      setRoom(res.data.duel);
-      setPhase('fight');
-      playSound('start');
-    })();
+    startDuel();
   }, [active, kind, id, day, t]);
 
   if (active === false) return null;
@@ -293,6 +305,11 @@ export default function DuelRun({
             </p>
           )}
           <div className='df-actions'>
+            {startRequest.current && !room && (
+              <Button theme='solid' onClick={startDuel}>
+                {t('重试')}
+              </Button>
+            )}
             {lastRun.current && (
               <Button theme='solid' onClick={() => submit(lastRun.current)}>
                 {t('重新提交')}

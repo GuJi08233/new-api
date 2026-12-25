@@ -95,7 +95,7 @@ func startDuel(c *gin.Context) {
 	}
 	now := common.GetTimestamp()
 	var duel *wendao.Duel
-	_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
+	data, err := model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -132,10 +132,19 @@ func startDuel(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	save, err := loadWendaoSave(c.GetInt("id"))
-	if err != nil {
-		respondSectError(c, err)
-		return
+	var save *wendao.Save
+	if replayed {
+		save, err = loadWendaoSave(c.GetInt("id"))
+		if err != nil {
+			respondSectError(c, err)
+			return
+		}
+	} else {
+		save, err = wendao.ParseSave(data)
+		if err != nil {
+			respondSectError(c, err)
+			return
+		}
 	}
 	if replayed {
 		if active := save.Duels.Active; active != nil && active.RequestId == requestId && active.Kind == req.Kind && active.Id == req.Id {
@@ -202,7 +211,7 @@ func startDuelSpar(c *gin.Context) {
 	}
 	now := common.GetTimestamp()
 	var duel *wendao.Duel
-	_, err = model.UpdateGameSaveWithoutSession(userId, wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
+	data, err := model.UpdateGameSaveWithoutSession(userId, wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -231,10 +240,19 @@ func startDuelSpar(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	save, err := loadWendaoSave(userId)
-	if err != nil {
-		respondSectError(c, err)
-		return
+	var save *wendao.Save
+	if replayed {
+		save, err = loadWendaoSave(userId)
+		if err != nil {
+			respondSectError(c, err)
+			return
+		}
+	} else {
+		save, err = wendao.ParseSave(data)
+		if err != nil {
+			respondSectError(c, err)
+			return
+		}
 	}
 	targetIdStr := strconv.Itoa(req.TargetUserId)
 	if replayed {
