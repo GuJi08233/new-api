@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/common/limiter"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/types"
 
@@ -57,7 +58,7 @@ func checkRedisRateLimit(ctx context.Context, rdb *redis.Client, key string, max
 	// 如果在时间窗口内已达到限制，拒绝请求
 	subTime := nowTime.Sub(oldTime).Seconds()
 	if int64(subTime) < duration {
-		rdb.Expire(ctx, key, time.Duration(setting.ModelRequestRateLimitDurationMinutes)*time.Minute)
+		rdb.Expire(ctx, key, time.Duration(duration)*time.Second)
 		return false, nil
 	}
 
@@ -65,7 +66,7 @@ func checkRedisRateLimit(ctx context.Context, rdb *redis.Client, key string, max
 }
 
 // 记录Redis请求
-func recordRedisRequest(ctx context.Context, rdb *redis.Client, key string, maxCount int) {
+func recordRedisRequest(ctx context.Context, rdb *redis.Client, key string, maxCount int, duration int64) {
 	// 如果maxCount为0，不记录请求
 	if maxCount == 0 {
 		return
@@ -74,12 +75,10 @@ func recordRedisRequest(ctx context.Context, rdb *redis.Client, key string, maxC
 	now := time.Now().Format(timeFormat)
 	rdb.LPush(ctx, key, now)
 	rdb.LTrim(ctx, key, 0, int64(maxCount-1))
-	rdb.Expire(ctx, key, time.Duration(setting.ModelRequestRateLimitDurationMinutes)*time.Minute)
+	rdb.Expire(ctx, key, time.Duration(duration)*time.Second)
 }
 
-// checkRedisModelRateLimit executes the Redis-backed rate-limit checks and returns
-// a finalize(success bool) callback when allowed, or a *types.NewAPIError when denied.
-func checkRedisModelRateLimit(c *gin.Context, subject string, duration int64, totalMaxCount, successMaxCount int, tokenMaxCount int64, concurrencyLimit int) (func(bool), *types.NewAPIError) {
+func checkRedisModelRateLimit(subject string, duration int64, totalMaxCount, successMaxCount int) (func(), *types.NewAPIError) {
 	ctx := context.Background()
 	rdb := common.RDB
 
@@ -88,11 +87,11 @@ func checkRedisModelRateLimit(c *gin.Context, subject string, duration int64, to
 	allowed, err := checkRedisRateLimit(ctx, rdb, successKey, successMaxCount, duration)
 	if err != nil {
 		fmt.Println("检查成功请求数限制失败:", err.Error())
-		return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		return nil, modelRateLimitCheckError()
 	}
 	if !allowed {
 		return nil, types.NewErrorWithStatusCode(
-			fmt.Errorf("您已达到请求数限制：%d分钟内最多请求%d次", setting.ModelRequestRateLimitDurationMinutes, successMaxCount),
+			fmt.Errorf("您已达到请求数限制：%d分钟内最多请求%d次", duration/60, successMaxCount),
 			types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
 		)
 	}
@@ -110,72 +109,21 @@ func checkRedisModelRateLimit(c *gin.Context, subject string, duration int64, to
 		)
 		if err != nil {
 			fmt.Println("检查总请求数限制失败:", err.Error())
-			return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+			return nil, modelRateLimitCheckError()
 		}
 		if !allowed {
 			return nil, types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到总请求数限制：%d分钟内最多请求%d次，包括失败次数，请检查您的请求是否正确", setting.ModelRequestRateLimitDurationMinutes, totalMaxCount),
+				fmt.Errorf("您已达到总请求数限制：%d分钟内最多请求%d次，包括失败次数，请检查您的请求是否正确", duration/60, totalMaxCount),
 				types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
 			)
 		}
 	}
 
-	// 3. 检查 Token 速率限制（TPM / 每周期最多消耗 Token 数）
-	if tokenMaxCount > 0 && duration > 0 {
-		allowed, err = common.CheckModelTokenRateLimit(subject, tokenMaxCount, duration)
-		if err != nil {
-			fmt.Println("检查Token速率限制失败:", err.Error())
-			return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-		}
-		if !allowed {
-			return nil, types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到 Token 速率限制：%d分钟内最多消耗%d个 Token", setting.ModelRequestRateLimitDurationMinutes, tokenMaxCount),
-				types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
-			)
-		}
-		common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, common.ModelRateLimitTokenTarget{
-			Subject:   subject,
-			Duration:  duration,
-			MaxTokens: tokenMaxCount,
-			StartUnix: time.Now().Unix(),
-		})
-	}
-
-	// 4. 检查并发请求数限制
-	release := func() {}
-	if concurrencyLimit > 0 {
-		var reqCtx context.Context
-		if c.Request != nil {
-			reqCtx = c.Request.Context()
-		}
-		rel, ok, concErr := common.AcquireModelConcurrency(reqCtx, subject, concurrencyLimit)
-		if concErr != nil {
-			return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-		}
-		if !ok {
-			return nil, types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到并发请求数限制：最多同时处理%d个请求", concurrencyLimit),
-				types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
-			)
-		}
-		release = rel
-	}
-
-	var once sync.Once
-	return func(success bool) {
-		once.Do(func() {
-			defer release()
-			if success {
-				recordRedisRequest(ctx, rdb, successKey, successMaxCount)
-			}
-		})
-	}, nil
+	return func() { recordRedisRequest(ctx, rdb, successKey, successMaxCount, duration) }, nil
 }
 
-// checkMemoryModelRateLimit executes the in-memory rate-limit checks and returns
-// a finalize(success bool) callback when allowed, or a *types.NewAPIError when denied.
-func checkMemoryModelRateLimit(c *gin.Context, subject string, duration int64, totalMaxCount, successMaxCount int, tokenMaxCount int64, concurrencyLimit int) (func(bool), *types.NewAPIError) {
-	inMemoryRateLimiter.Init(time.Duration(setting.ModelRequestRateLimitDurationMinutes) * time.Minute)
+func checkMemoryModelRateLimit(subject string, duration int64, totalMaxCount, successMaxCount int) (func(), *types.NewAPIError) {
+	inMemoryRateLimiter.Init(time.Duration(duration) * time.Second)
 
 	totalKey := ModelRequestRateLimitCountMark + subject
 	successKey := ModelRequestRateLimitSuccessCountMark + subject
@@ -183,7 +131,7 @@ func checkMemoryModelRateLimit(c *gin.Context, subject string, duration int64, t
 	// 1. 检查成功请求数限制（只读校验，不计入失败请求；0 表示不限制）
 	if successMaxCount > 0 && !inMemoryRateLimiter.Allow(successKey, successMaxCount, duration) {
 		return nil, types.NewErrorWithStatusCode(
-			fmt.Errorf("您已达到请求数限制：%d分钟内最多请求%d次", setting.ModelRequestRateLimitDurationMinutes, successMaxCount),
+			fmt.Errorf("您已达到请求数限制：%d分钟内最多请求%d次", duration/60, successMaxCount),
 			types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
 		)
 	}
@@ -191,97 +139,168 @@ func checkMemoryModelRateLimit(c *gin.Context, subject string, duration int64, t
 	// 2. 检查总请求数限制（当totalMaxCount为0时跳过）
 	if totalMaxCount > 0 && !inMemoryRateLimiter.Request(totalKey, totalMaxCount, duration) {
 		return nil, types.NewErrorWithStatusCode(
-			fmt.Errorf("您已达到总请求数限制：%d分钟内最多请求%d次，包括失败次数，请检查您的请求是否正确", setting.ModelRequestRateLimitDurationMinutes, totalMaxCount),
+			fmt.Errorf("您已达到总请求数限制：%d分钟内最多请求%d次，包括失败次数，请检查您的请求是否正确", duration/60, totalMaxCount),
 			types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
 		)
 	}
 
-	// 3. 检查 Token 速率限制（TPM / 每周期最多消耗 Token 数）
-	if tokenMaxCount > 0 && duration > 0 {
-		allowed, err := common.CheckModelTokenRateLimit(subject, tokenMaxCount, duration)
-		if err != nil {
-			return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+	return func() {
+		if successMaxCount > 0 {
+			inMemoryRateLimiter.Request(successKey, successMaxCount, duration)
 		}
-		if !allowed {
-			return nil, types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到 Token 速率限制：%d分钟内最多消耗%d个 Token", setting.ModelRequestRateLimitDurationMinutes, tokenMaxCount),
-				types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
-			)
-		}
-		common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, common.ModelRateLimitTokenTarget{
-			Subject:   subject,
-			Duration:  duration,
-			MaxTokens: tokenMaxCount,
-			StartUnix: time.Now().Unix(),
-		})
-	}
-
-	// 4. 检查并发请求数限制
-	release := func() {}
-	if concurrencyLimit > 0 {
-		var reqCtx context.Context
-		if c.Request != nil {
-			reqCtx = c.Request.Context()
-		}
-		rel, ok, concErr := common.AcquireModelConcurrency(reqCtx, subject, concurrencyLimit)
-		if concErr != nil {
-			return nil, types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-		}
-		if !ok {
-			return nil, types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到并发请求数限制：最多同时处理%d个请求", concurrencyLimit),
-				types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
-			)
-		}
-		release = rel
-	}
-
-	var once sync.Once
-	return func(success bool) {
-		once.Do(func() {
-			defer release()
-			if successMaxCount > 0 && success {
-				inMemoryRateLimiter.Request(successKey, successMaxCount, duration)
-			}
-		})
 	}, nil
 }
 
-// CheckModelRequestRateLimit runs the model request rate-limit checks for a single
-// request or WebSocket turn. When allowed, callers must invoke the returned
-// finalize(success) callback once the request completes so concurrency slots are
-// released and successful requests are recorded.
-func CheckModelRequestRateLimit(c *gin.Context) (func(success bool), *types.NewAPIError) {
-	if !setting.ModelRequestRateLimitEnabled {
-		return func(bool) {}, nil
+// One admission follows the selected counter through retries. Only the final
+// counter can record success, while failed attempts still count towards total.
+type modelRateLimitAdmission struct {
+	config        setting.ModelRateLimitSnapshot
+	group         string
+	subject       string
+	finish        func(bool)
+	releaseTokens func()
+}
+
+func (a *modelRateLimitAdmission) close(c *gin.Context, success bool) {
+	if a.finish == nil {
+		return
+	}
+	if a.releaseTokens != nil {
+		a.releaseTokens()
+		a.releaseTokens = nil
+	}
+	common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, nil)
+	a.finish(success)
+	a.finish = nil
+	a.subject = ""
+}
+
+func (a *modelRateLimitAdmission) admit(c *gin.Context, group string) *types.NewAPIError {
+	limits, separate := a.config.LimitsForGroup(group)
+	subject := strconv.Itoa(c.GetInt("id"))
+	if separate {
+		subject += ":" + group
+	}
+	if subject == a.subject {
+		return nil
+	}
+	a.close(c, false)
+
+	duration := a.config.DurationSeconds
+	check := checkMemoryModelRateLimit
+	if common.RedisEnabled {
+		check = checkRedisModelRateLimit
+	}
+	recordSuccess, apiErr := check(subject, duration, limits.Total, limits.Success)
+	if apiErr != nil {
+		return apiErr
+	}
+	if limits.Tokens > 0 && duration > 0 {
+		allowed, err := common.CheckModelTokenRateLimit(subject, limits.Tokens, duration)
+		if err != nil {
+			return modelRateLimitCheckError()
+		}
+		if !allowed {
+			return modelTokenLimitError(duration, limits.Tokens)
+		}
 	}
 
-	duration := int64(setting.ModelRequestRateLimitDurationMinutes * 60)
-	totalMaxCount := setting.ModelRequestRateLimitCount
-	successMaxCount := setting.ModelRequestRateLimitSuccessCount
-	tokenMaxCount := setting.ModelRequestRateLimitTokenCount
-	concurrencyLimit := setting.ModelRequestRateLimitConcurrency
+	ctx := context.Background()
+	if c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	release, ok, err := common.AcquireModelConcurrency(ctx, subject, limits.Concurrency)
+	if err != nil {
+		return modelRateLimitCheckError()
+	}
+	if !ok {
+		return types.NewErrorWithStatusCode(
+			fmt.Errorf("您已达到并发请求数限制：最多同时处理%d个请求", limits.Concurrency),
+			types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
+		)
+	}
 
+	a.subject = subject
+	a.finish = func(success bool) {
+		defer release()
+		if success {
+			recordSuccess()
+		}
+	}
+	if limits.Tokens > 0 && duration > 0 {
+		common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, common.ModelRateLimitTokenTarget{
+			Subject: subject, Duration: duration, MaxTokens: limits.Tokens, StartUnix: time.Now().Unix(),
+		})
+	}
+	return nil
+}
+
+func modelRateLimitCheckError() *types.NewAPIError {
+	return types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+}
+
+func modelTokenLimitError(duration, limit int64) *types.NewAPIError {
+	return types.NewErrorWithStatusCode(
+		fmt.Errorf("您已达到 Token 速率限制：%d分钟内最多消耗%d个 Token", duration/60, limit),
+		types.ErrorCodeInvalidRequest, http.StatusTooManyRequests, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog(),
+	)
+}
+
+// CheckModelRequestRateLimit starts a request or WS turn. Multi-candidate groups
+// cannot be admitted until routing has selected the effective group.
+func CheckModelRequestRateLimit(c *gin.Context) (func(success bool), *types.NewAPIError) {
+	config := setting.GetModelRateLimitSnapshot()
+	if !config.Enabled {
+		return func(bool) {}, nil
+	}
 	group := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
 	if group == "" {
 		group = common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	}
-
-	// 独立配置的分组按用户与分组计数；其余分组共享用户全局额度。
-	subject := strconv.Itoa(c.GetInt("id"))
-	groupTotalCount, groupSuccessCount, groupTokenCount, groupConcurrency, found := setting.GetGroupRateLimitConfig(group)
-	if found {
-		totalMaxCount = groupTotalCount
-		successMaxCount = groupSuccessCount
-		tokenMaxCount = groupTokenCount
-		concurrencyLimit = groupConcurrency
-		subject += ":" + group
+	a := &modelRateLimitAdmission{config: config, group: group}
+	if !service.IsMultiCandidateGroup(group) {
+		if err := a.admit(c, group); err != nil {
+			return nil, err
+		}
 	}
+	common.SetContextKey(c, constant.ContextKeyModelRateLimitAdmission, a)
+	var once sync.Once
+	return func(success bool) {
+		once.Do(func() {
+			a.close(c, success)
+			common.SetContextKey(c, constant.ContextKeyModelRateLimitAdmission, nil)
+		})
+	}, nil
+}
 
-	if common.RedisEnabled {
-		return checkRedisModelRateLimit(c, subject, duration, totalMaxCount, successMaxCount, tokenMaxCount, concurrencyLimit)
+// BindModelRequestRateLimit runs after channel selection, before upstream work.
+// Retries in the same counter keep both their slot and their original reservation.
+func BindModelRequestRateLimit(c *gin.Context, estimatedTokens int) *types.NewAPIError {
+	a, ok := common.GetContextKeyType[*modelRateLimitAdmission](c, constant.ContextKeyModelRateLimitAdmission)
+	if !ok {
+		return nil
 	}
-	return checkMemoryModelRateLimit(c, subject, duration, totalMaxCount, successMaxCount, tokenMaxCount, concurrencyLimit)
+	if err := a.admit(c, service.ResolveEffectiveGroup(c, a.group)); err != nil {
+		return err
+	}
+	target, ok := common.GetContextKeyType[common.ModelRateLimitTokenTarget](c, constant.ContextKeyModelRateLimitTokenTarget)
+	if !ok || a.releaseTokens != nil {
+		return nil
+	}
+	settle, release, allowed, err := common.ReserveModelTokenRateLimit(
+		c.Request.Context(), target.Subject, target.MaxTokens, target.Duration, int64(estimatedTokens),
+	)
+	if err != nil || !allowed {
+		a.close(c, false)
+		if err != nil {
+			return modelRateLimitCheckError()
+		}
+		return modelTokenLimitError(target.Duration, target.MaxTokens)
+	}
+	a.releaseTokens = release
+	target.Settle = settle
+	common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, target)
+	return nil
 }
 
 // ModelRequestRateLimit 模型请求限流中间件

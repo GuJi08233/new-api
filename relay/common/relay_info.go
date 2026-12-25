@@ -131,6 +131,9 @@ type TokenCountMeta struct {
 }
 
 type RelayInfo struct {
+	// Cumulative realtime usage already recorded in per-turn TPM windows.
+	RealtimeRateLimitTokens int64
+
 	TokenId           int
 	TokenKey          string
 	TokenGroup        string

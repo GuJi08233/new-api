@@ -22,6 +22,7 @@ import (
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relay/requestplugin"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -103,13 +104,17 @@ func setupResponsesWSTestEnv(t *testing.T, channels ...*model.Channel) *response
 	}
 
 	prevDB, prevLogDB := model.DB, model.LOG_DB
+	// Background performance samples can outlive the WS handler. Avoid
+	// writing the global Redis flag when the fixture already runs in memory.
 	prevRedis := common.RedisEnabled
 	prevMemCache := common.MemoryCacheEnabled
 	prevLogConsume := common.LogConsumeEnabled
 	prevErrorLog := constant.ErrorLogEnabled
 	prevRetry := common.RetryTimes
 	model.DB, model.LOG_DB = db, db
-	common.RedisEnabled = false
+	if prevRedis {
+		common.RedisEnabled = false
+	}
 	common.MemoryCacheEnabled = false
 	common.LogConsumeEnabled = true
 	constant.ErrorLogEnabled = true
@@ -158,7 +163,9 @@ func setupResponsesWSTestEnv(t *testing.T, channels ...*model.Channel) *response
 		_ = ratio_setting.UpdateModelRatioByJSONString(prevModelRatios)
 		_ = ratio_setting.UpdateGroupRatioByJSONString(prevGroupRatios)
 		model.DB, model.LOG_DB = prevDB, prevLogDB
-		common.RedisEnabled = prevRedis
+		if prevRedis {
+			common.RedisEnabled = true
+		}
 		common.MemoryCacheEnabled = prevMemCache
 		common.LogConsumeEnabled = prevLogConsume
 		constant.ErrorLogEnabled = prevErrorLog
@@ -356,7 +363,16 @@ func TestResponsesWSSessionMultiTurnAffinityAndDisabledChannelSkip(t *testing.T)
 		Weight:   common.GetPointer(uint(10)),
 	}
 
+	previousEnabled, previousDuration := setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes
+	previousGroups := setting.ModelRequestRateLimitGroup2JSONString()
+	t.Cleanup(func() {
+		setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = previousEnabled, previousDuration
+		require.NoError(t, setting.UpdateModelRequestRateLimitGroupByJSONString(previousGroups))
+	})
+	setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = true, 1
+	require.NoError(t, setting.UpdateModelRequestRateLimitGroupByJSONString(`{"default":[0,10,10000,1]}`))
 	env := setupResponsesWSTestEnv(t, chDisabled, chA)
+	require.NoError(t, env.db.Model(&model.Token{}).Where("user_id = ?", env.user.Id).Update("group", "auto").Error)
 
 	conn, _, err := websocket.DefaultDialer.Dial(env.wsURL(""), env.authHeader())
 	require.NoError(t, err)
@@ -413,6 +429,14 @@ func TestResponsesWSSessionMultiTurnAffinityAndDisabledChannelSkip(t *testing.T)
 	assert.Equal(t, "ws", other2["transport"])
 	assert.Equal(t, float64(2), other2["ws_turn_index"])
 	assert.Equal(t, other1["ws_conn_id"], other2["ws_conn_id"])
+
+	// The selected group owns both turns, including the preferred-channel retry.
+	subject := fmt.Sprintf("%d:default", env.user.Id)
+	for limit, want := range map[int64]bool{300: false, 301: true} {
+		allowed, err := common.CheckModelTokenRateLimit(subject, limit, 60)
+		require.NoError(t, err)
+		assert.Equal(t, want, allowed, "two turns should settle exactly 300 tokens")
+	}
 
 	// Pinned to disabled channel must return explicit error event.
 	pinnedHeader := http.Header{}

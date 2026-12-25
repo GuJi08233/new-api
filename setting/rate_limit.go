@@ -23,6 +23,54 @@ var ModelRequestRateLimitGroupTokens = map[string]int64{}
 var ModelRequestRateLimitGroupConcurrency = map[string]int{}
 var ModelRequestRateLimitMutex sync.RWMutex
 
+type ModelRequestLimits struct {
+	Total, Success int
+	Tokens         int64
+	Concurrency    int
+}
+
+// ModelRateLimitSnapshot is shared by all attempts of one request or WS turn.
+// Group maps are replaced as a whole on publication and never mutated in place.
+type ModelRateLimitSnapshot struct {
+	Enabled         bool
+	DurationSeconds int64
+	Default         ModelRequestLimits
+	groups          map[string][2]int
+	tokens          map[string]int64
+	concurrency     map[string]int
+}
+
+func GetModelRateLimitSnapshot() ModelRateLimitSnapshot {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	ModelRequestRateLimitMutex.RLock()
+	defer ModelRequestRateLimitMutex.RUnlock()
+
+	return ModelRateLimitSnapshot{
+		Enabled:         ModelRequestRateLimitEnabled,
+		DurationSeconds: int64(ModelRequestRateLimitDurationMinutes) * 60,
+		Default: ModelRequestLimits{
+			Total: ModelRequestRateLimitCount, Success: ModelRequestRateLimitSuccessCount,
+			Tokens: ModelRequestRateLimitTokenCount, Concurrency: ModelRequestRateLimitConcurrency,
+		},
+		groups:      ModelRequestRateLimitGroup,
+		tokens:      ModelRequestRateLimitGroupTokens,
+		concurrency: ModelRequestRateLimitGroupConcurrency,
+	}
+}
+
+// LimitsForGroup reports whether the group has its own per-user counters.
+func (s ModelRateLimitSnapshot) LimitsForGroup(group string) (ModelRequestLimits, bool) {
+	counts, ok := s.groups[group]
+	if !ok {
+		return s.Default, false
+	}
+	return ModelRequestLimits{
+		Total: counts[0], Success: counts[1],
+		Tokens: s.tokens[group], Concurrency: s.concurrency[group],
+	}, true
+}
+
 func ModelRequestRateLimitGroup2JSONString() string {
 	ModelRequestRateLimitMutex.RLock()
 	defer ModelRequestRateLimitMutex.RUnlock()

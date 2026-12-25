@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -100,4 +102,46 @@ func TestBeginChannelAttemptPrechecksEstimatedTokensAndSettlesActual(t *testing.
 	_, apiErr3 := BeginChannelAttempt(c3, channelID, channelSetting)
 	require.NotNil(t, apiErr3)
 	assert.Equal(t, http.StatusTooManyRequests, apiErr3.StatusCode)
+}
+
+func TestRealtimeTokenLimitsFollowCurrentWindow(t *testing.T) {
+	prevRedis := common.RedisEnabled
+	common.RedisEnabled = false
+	t.Cleanup(func() { common.RedisEnabled = prevRedis })
+	// Start the process-wide eviction worker outside the virtual clock.
+	_, err := common.CheckModelTokenRateLimit("realtime-window", 100, 60)
+	require.NoError(t, err)
+	synctest.Test(t, func(t *testing.T) {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, common.ModelRateLimitTokenTarget{
+			Subject: "realtime-window", Duration: 60, MaxTokens: 100,
+		})
+		info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{
+			ChannelId: 960011, ChannelSetting: dto.ChannelSettings{RateLimitMaxTokens: 60, RateLimitPeriodMinutes: 1},
+		}}
+		config := model.NewChannelRequestLimitConfig(info.ChannelSetting)
+		usage := &dto.RealtimeUsage{TotalTokens: 60}
+		require.NoError(t, PreWssConsumeQuota(c, info, usage))
+		allowed, err := CheckRealtimeTokenLimit(c, info)
+		require.NoError(t, err)
+		assert.False(t, allowed, "channel limit reached before disconnect")
+		<-time.After(61 * time.Second)
+		allowed, err = CheckRealtimeTokenLimit(c, info)
+		require.NoError(t, err)
+		assert.True(t, allowed)
+		usage.TotalTokens = 100
+		require.NoError(t, PreWssConsumeQuota(c, info, usage))
+		assert.EqualValues(t, 40, model.GetChannelPeriodTokenCount(info.ChannelId, config))
+		// Disconnect adds only the pending tail, even if finalization is repeated.
+		usage.TotalTokens = 105
+		recordRealtimeRateLimitTokens(c, info, usage)
+		recordRealtimeRateLimitTokens(c, info, usage)
+		assert.EqualValues(t, 45, model.GetChannelPeriodTokenCount(info.ChannelId, config))
+		allowed, err = common.CheckModelTokenRateLimit("realtime-window", 46, 60)
+		require.NoError(t, err)
+		assert.True(t, allowed)
+		allowed, err = common.CheckModelTokenRateLimit("realtime-window", 45, 60)
+		require.NoError(t, err)
+		assert.False(t, allowed)
+	})
 }

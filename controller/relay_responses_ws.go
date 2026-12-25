@@ -838,32 +838,7 @@ func (s *responsesWSSession) runTurn(turnIndex int, eventType string, rawFrame [
 		common.SetContextKey(c, constant.ContextKeyEstimatedTokens, tokens)
 	}
 
-	// 8. Reserve TPM token rate limit when configured.
-	if target, ok := common.GetContextKeyType[common.ModelRateLimitTokenTarget](c, constant.ContextKeyModelRateLimitTokenTarget); ok && target.MaxTokens > 0 {
-		settleUserTokens, releaseUserTokens, allowed, reserveErr := common.ReserveModelTokenRateLimit(
-			c.Request.Context(), target.Subject, target.MaxTokens, target.Duration, int64(tokens),
-		)
-		if reserveErr != nil {
-			turnErr = types.NewErrorWithStatusCode(errors.New("rate_limit_check_failed"), types.ErrorCodeInvalidRequest, http.StatusInternalServerError, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-			return
-		}
-		if !allowed {
-			durationMinutes := max(int(target.Duration/60), 1)
-			turnErr = types.NewErrorWithStatusCode(
-				fmt.Errorf("您已达到 Token 速率限制：%d分钟内最多消耗%d个 Token", durationMinutes, target.MaxTokens),
-				types.ErrorCodeInvalidRequest,
-				http.StatusTooManyRequests,
-				types.ErrOptionWithSkipRetry(),
-				types.ErrOptionWithNoRecordErrorLog(),
-			)
-			return
-		}
-		defer releaseUserTokens()
-		target.Settle = settleUserTokens
-		common.SetContextKey(c, constant.ContextKeyModelRateLimitTokenTarget, target)
-	}
-
-	// 9. Select initial channel (honoring specific_channel_id, previous_response_id
+	// 8. Select initial channel (honoring specific_channel_id, previous_response_id
 	// affinity, active WS channel for append, and skipping WS-disabled channels).
 	service.AppendTaskPluginIdentityFilter(c, "")
 	retryParam := &service.RetryParam{
@@ -885,6 +860,11 @@ func (s *responsesWSSession) runTurn(turnIndex int, eventType string, rawFrame [
 	}
 	if setupErr := middleware.SetupContextForSelectedChannel(c, initialChannel, relayInfo.OriginModelName); setupErr != nil {
 		turnErr = setupErr
+		return
+	}
+
+	// 9. Reserve TPM against the selected group.
+	if turnErr = middleware.BindModelRequestRateLimit(c, tokens); turnErr != nil {
 		return
 	}
 
@@ -953,6 +933,10 @@ channelLoop:
 			}
 			if setupErr := middleware.SetupContextForSelectedChannel(c, ch, relayInfo.OriginModelName); setupErr != nil {
 				turnErr = setupErr
+				break
+			}
+			if rateErr := middleware.BindModelRequestRateLimit(c, tokens); rateErr != nil {
+				turnErr = rateErr
 				break
 			}
 			relayInfo.PriceData.GroupRatioInfo = helper.HandleGroupRatio(c, relayInfo)

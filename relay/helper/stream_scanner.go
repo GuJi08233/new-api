@@ -45,7 +45,7 @@ func getScannerBufferSize() int {
 	return DefaultMaxScannerBufferSize
 }
 
-func getStreamingTimeout() time.Duration {
+func StreamingTimeout() time.Duration {
 	if constant.StreamingTimeout > 0 {
 		return time.Duration(constant.StreamingTimeout) * time.Second
 	}
@@ -213,7 +213,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	streamingTimeout := getStreamingTimeout()
+	streamingTimeout := StreamingTimeout()
 
 	var (
 		stopChan    = make(chan bool, 3) // 增加缓冲区避免阻塞

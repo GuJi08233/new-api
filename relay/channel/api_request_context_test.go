@@ -1,11 +1,16 @@
 package channel
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
@@ -47,4 +52,32 @@ func TestDoRequestKeepaliveDoesNotCancelReturnedResponseBody(t *testing.T) {
 	data, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	assert.Equal(t, "data: hello\n\n", string(data))
+}
+
+func TestDoRequestCancelsStalledNonStreamBody(t *testing.T) {
+	prevTimeout, prevIdle := common.RelayTimeout, constant.StreamingTimeout
+	common.RelayTimeout, constant.StreamingTimeout = 0, 1
+	service.InitHttpClient()
+	t.Cleanup(func() {
+		common.RelayTimeout, constant.StreamingTimeout = prevTimeout, prevIdle
+		service.InitHttpClient()
+	})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer upstream.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/responses", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, upstream.URL, nil)
+	require.NoError(t, err)
+	resp, err := doRequest(c, req, &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}})
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	_, err = service.ReadResponseBody(c, resp)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.NoError(t, ctx.Err(), "only the stalled upstream attempt should be canceled")
 }

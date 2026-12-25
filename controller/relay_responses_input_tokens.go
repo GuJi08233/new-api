@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/relay"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -60,6 +61,9 @@ func RelayResponsesInputTokens(c *gin.Context) {
 		return
 	}
 
+	if newAPIError = middleware.BindModelRequestRateLimit(c, 0); newAPIError != nil {
+		return
+	}
 	info.InitChannelMeta(c)
 	copied, err := common.DeepCopy(req)
 	if err != nil {

@@ -275,11 +275,18 @@ func loadOptionsFromDatabase() {
 		value := option.Value
 		if option.Key == "ModelRequestRateLimitGroup" {
 			if normalized, changed, normErr := setting.NormalizeModelRequestRateLimitGroupJSON(option.Value); normErr == nil && changed {
+				// Another instance may have saved new limits since AllOption.
+				result := DB.Model(&Option{}).Where(&Option{Key: option.Key, Value: option.Value}).Update("value", normalized)
+				if result.Error != nil {
+					common.SysLog("failed to upgrade ModelRequestRateLimitGroup option: " + result.Error.Error())
+				}
 				value = normalized
-				if DB != nil {
-					if saveErr := DB.Save(&Option{Key: option.Key, Value: normalized}).Error; saveErr != nil {
-						common.SysLog("failed to upgrade ModelRequestRateLimitGroup option: " + saveErr.Error())
+				if result.RowsAffected == 0 {
+					current, readErr := ReadOptionValue(option.Key)
+					if readErr != nil || current == "" {
+						continue
 					}
+					value = current
 				}
 			}
 		}
