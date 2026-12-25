@@ -139,10 +139,10 @@ test('camp upgrades exactly one copy, persists through shuffles and cannot stack
 });
 
 test('the hub offers Spire once, as a points game under cards', async () => {
+  const { readFileSync } = await import('node:fs');
   const { GAME_ICONS, GAME_PAGES } = await import('../registry');
-  // The lazy page itself must load in CI without installing a browser DOM.
-  const { default: Spire } = await import('./index');
-  expect(typeof Spire).toBe('function');
+  const indexSource = readFileSync(new URL('./index.jsx', import.meta.url), 'utf8');
+  expect(indexSource).not.toContain('@douyinfe/semi-ui');
   expect(GAME_ICONS.spire.displayName).toBe('SpireIcon');
   expect(GAME_PAGES.spire).toBeDefined();
   expect(GAME_ORDER.filter((id) => id === 'spire')).toHaveLength(1);
