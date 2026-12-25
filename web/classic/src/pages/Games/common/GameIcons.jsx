@@ -2823,6 +2823,77 @@ export const SolitaireIcon = createGameIcon('SolitaireIcon', (id) => (
   </>
 ));
 
+// Four ivory aces fanned over a gold-edged felt table.
+export const AcesUpIcon = createGameIcon('AcesUpIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'felt'} x2='.7' y2='1'>
+        <stop stopColor='#39be90' />
+        <stop offset='1' stopColor='#034535' />
+      </linearGradient>
+      <linearGradient id={id + 'rim'} x2='.4' y2='1'>
+        <stop stopColor='#fff5b6' />
+        <stop offset='.56' stopColor='#efb548' />
+        <stop offset='1' stopColor='#a96a22' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}rim)`} />
+    <rect
+      x='2.4'
+      y='2.4'
+      width='27.2'
+      height='27.2'
+      rx='6.8'
+      fill={`url(#${id}felt)`}
+    />
+    {[-30, -10, 10, 30].map((angle, i) => (
+      <g
+        key={angle}
+        transform={`rotate(${angle} 16 25)`}
+        fill={i % 2 ? '#c82943' : '#132e3a'}
+      >
+        <rect
+          x='10'
+          y='7'
+          width='12'
+          height='18'
+          rx='1.8'
+          fill='#082f27'
+          opacity='.55'
+        />
+        <rect
+          x='10'
+          y='6'
+          width='12'
+          height='18'
+          rx='1.8'
+          fill='#fffbed'
+          stroke='#d7bd87'
+          strokeWidth='.6'
+        />
+        <path
+          fillRule='evenodd'
+          d='M11 12.6 12.8 7.8H14L15.8 12.6H14.6L14.3 11.6H12.5L12.2 12.6ZM12.8 10.7H14L13.4 8.9Z'
+        />
+        <path
+          d={
+            [
+              'M13.5 13.6 16 16.5Q17 19 14 18L15 19.5H12L13 18Q10 19 11 16.5Z',
+              'M13.5 13.5 16 16.5 13.5 19.5 11 16.5Z',
+              'M12.4 16a1.6 1.6 0 1 1 2.2 0A1.55 1.55 0 1 1 14 18l1 1.5h-3l1-1.5a1.55 1.55 0 1 1-.6-2Z',
+              'M16 15C12 11 9.5 17 16 20.5C22.5 17 20 11 16 15Z',
+            ][i]
+          }
+        />
+      </g>
+    ))}
+    <path
+      d='m24.7 2.5.9 2.9 2.9.9-2.9.9-.9 2.9-.9-2.9-2.9-.9 2.9-.9Z'
+      fill='#fff5b2'
+    />
+  </>
+));
+
 export const GolfIcon = createGameIcon('GolfIcon', (id) => (
   <>
     <defs>
@@ -3920,6 +3991,7 @@ export const BESPOKE_GAME_ICONS = {
   spider: SpiderIcon,
   tripeaks: TriPeaksIcon,
   golf: GolfIcon,
+  acesup: AcesUpIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
   shisen: ShisenIcon,

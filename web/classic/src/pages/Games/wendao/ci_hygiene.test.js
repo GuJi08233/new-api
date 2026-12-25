@@ -433,6 +433,7 @@ const lightweightGames = [
   'hanoi',
   'mosaic',
   'hitori',
+  'acesup',
   'yahtzee',
   'pyramid',
 ];
@@ -451,6 +452,7 @@ test.each([
   ['hanoi', '.hanoi-page button'],
   ['mosaic', '.mosaic-page button'],
   ['hitori', '.hitori-page button'],
+  ['acesup', '.acesup-stage button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -512,7 +514,25 @@ test('汉诺塔入口和共用文件遵守项目版权、轻量依赖与触控�
   }
 });
 
-test('游戏中心三十四款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
+  const css = parse(readFileSync(join(games, 'acesup/acesup.css'), 'utf8'), {
+    from: undefined,
+  });
+  for (const selector of ['.acesup-stage button', '.acesup-recovery button']) {
+    const size = {};
+    css.walkRules(selector, (rule) => {
+      rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+        size[prop] = value;
+      });
+    });
+    for (const property of ['min-width', 'min-height']) {
+      expect(size[property], selector).toMatch(/^\d+px$/);
+      expect(parseInt(size[property], 10)).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+test('游戏中心三十五款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -523,7 +543,7 @@ test('游戏中心三十四款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(34);
+  expect(new Set(gamesToCheck).size).toBe(35);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

@@ -6018,3 +6018,55 @@ test('Hitori covers all controls and accessible cells in seven locales', () => {
     }
   }
 });
+
+test('Aces Up has all 63 labels and matching placeholders beyond the protected keys', () => {
+  const prefix = 'games.acesup.';
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  expect(interpolationMultiset(source[prefix + 'card'])).toEqual([
+    'n',
+    'rank',
+    'suit',
+  ]);
+  expect(interpolationMultiset(source[prefix + 'summary'])).toEqual([
+    'moves',
+    'n',
+  ]);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      expect(typeof value, label).toBe('string');
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'zh-TW') {
+        expect(value, label).not.toMatch(
+          /[纸个标难选择张时无从库击归轮续顶奖励关计数销种复余红块记带线验录断试闲师长栏发废点获胜对应开弃请暂还键确认这游戏态过说门则叠较让为达离换储进后仅]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+        if (lang === 'ja') {
+          expect(value, label).not.toBe(english[key]);
+          expect(value, label).not.toBe(source[key]);
+          expect(text, label).not.toMatch(/[a-z]{2,}/i);
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+      }
+    }
+  }
+});
