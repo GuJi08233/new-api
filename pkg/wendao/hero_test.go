@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -242,8 +243,9 @@ func TestHeroCultivatesOffline(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)
 	rate := save.Hero.CultivateRate(save.Sect)
 	assert.InDelta(t, heroExpPerHour*(1+arrayCultivate), rate, 1e-9)
-	save.TickHero(30 * 3600)
 	h := save.Hero
+	h.Last = time.Date(2024, 1, 3, 0, 0, 0, 0, time.Local).Unix() // 两天都没有星辉加成
+	save.TickHero(h.Last + 30*3600)
 	total := h.Exp
 	for l := 1; l < h.Layer; l++ {
 		total += ExpNeed(0, l)

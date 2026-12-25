@@ -78,7 +78,6 @@ func actTravel(c *gin.Context) {
 				return wendao.ErrUnavailable
 			}
 			rollWendaoDaily(save)
-			save.Sect.Tick(now)
 			if req.Action == "start" {
 				if err := save.StartTravel(*req.Region, now); err != nil {
 					return err

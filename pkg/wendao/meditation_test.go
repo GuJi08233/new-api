@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -57,20 +58,51 @@ func TestMeditationSettlesEachModeAtItsBoundary(t *testing.T) {
 	assert.Equal(t, 57.5, h.Exp, "one hour after leaving uses the ordinary rate")
 }
 
+// 1 月 7 日是星辉日。零点先换日再心跳，不能把新一天的倍率套到前半小时。
+func TestMeditationAcrossStarSurgeMidnight(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		day            int
+		wantAtMidnight float64
+	}{
+		{"enter", 7, 41.25},
+		{"leave", 8, 47.4375},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			midnight := time.Date(2024, 1, tc.day, 0, 0, 0, 0, time.Local)
+			start, end := midnight.Unix()-1800, midnight.Unix()+1800
+			for _, syncAtMidnight := range []bool{false, true} {
+				save := looseSave(t)
+				save.Hero.Last = start
+				require.NoError(t, save.StartMeditation(0, start))
+				save.RollSaveDaily(midnight.Format(time.DateOnly), time.Unix(start, 0).Format(time.DateOnly))
+				if syncAtMidnight {
+					save.Resume(midnight.Unix())
+					assert.InDelta(t, tc.wantAtMidnight, save.Hero.Exp, 1e-9)
+				}
+				require.NoError(t, save.LeaveMeditation(save.Hero.Meditation.Token, end))
+				assert.InDelta(t, 88.6875, save.Hero.Exp, 1e-9, "syncAtMidnight=%v", syncAtMidnight)
+				assert.Equal(t, end, save.Hero.Last)
+			}
+		})
+	}
+}
+
 // 打坐长期持续，但一次离线间隔仍只补十二小时；回来结算后可继续打坐，不是游历那种整趟十二小时。
 func TestMeditationCapsEachOfflineIntervalAndContinues(t *testing.T) {
 	save := looseSave(t)
 	h := save.Hero
-	h.Realm = 2
-	require.NoError(t, save.StartMeditation(0, 1000))
-	save.TickHero(1000 + 24*3600)
+	start := time.Date(2024, 1, 3, 0, 0, 0, 0, time.Local).Unix() // 两天都没有星辉加成
+	h.Realm, h.Last = 2, start
+	require.NoError(t, save.StartMeditation(0, start))
+	save.TickHero(start + 24*3600)
 	assert.Equal(t, 3, h.Layer)
 	assert.Equal(t, 440.0, h.Exp, "twelve hours at 330 per hour, through the first two layers")
 	require.NotNil(t, h.Meditation)
-	save.TickHero(1000 + 25*3600)
+	save.TickHero(start + 25*3600)
 	assert.Equal(t, 770.0, h.Exp, "the next online interval continues at the same spirit vein")
 	h.Layer, h.Exp = MaxLayer, ExpNeed(h.Realm, MaxLayer)-1
-	save.TickHero(1000 + 26*3600)
+	save.TickHero(start + 26*3600)
 	assert.True(t, h.Bottleneck())
 	assert.Equal(t, ExpNeed(h.Realm, MaxLayer), h.Exp)
 }

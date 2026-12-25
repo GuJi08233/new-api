@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/assert"
@@ -10,7 +11,7 @@ import (
 
 // 回流把本次实际入账分项记下：跨层修为不能只拿经验条的前后差；每项最多补算十二小时。
 func TestResumeRecordsActualCultivationAndSectIncome(t *testing.T) {
-	const left = int64(100)
+	left := time.Date(2024, 1, 3, 0, 0, 0, 0, time.Local).Unix() // 两天都没有星辉加成
 	save := newHeroSave(t, dungeon.ClassWarrior)
 	h, s := save.Hero, save.Sect
 	save.Seen, h.Last, s.Last = left, left, left
@@ -39,6 +40,25 @@ func TestResumeRecordsActualCultivationAndSectIncome(t *testing.T) {
 	assert.Equal(t, now, save.Seen)
 	assert.Equal(t, now, h.Last)
 	assert.Equal(t, now, s.Last)
+}
+
+func TestResumeCapsOfflineTimeBeforeStarSurgeSplit(t *testing.T) {
+	now := time.Date(2024, 1, 7, 3, 0, 0, 0, time.Local).Unix()
+	save := looseSave(t)
+	save.Seen = now - 24*hour
+	save.Hero.Last, save.Sect.Last = save.Seen, save.Seen
+	save.RollSaveDaily("2024-01-07", "2024-01-06")
+	save.Resume(now)
+	require.NotNil(t, save.Back)
+	require.NotNil(t, save.Back.Cultivation)
+	report := save.Back.Cultivation
+	assert.True(t, report.Capped)
+	assert.EqualValues(t, 43_200, report.Seconds)
+	assert.InDelta(t, 9*50+3*57.5, report.Exp, 1e-9)
+	assert.Equal(t, now, save.Hero.Last)
+	exp := save.Hero.Exp
+	save.Resume(now)
+	assert.Equal(t, exp, save.Hero.Exp)
 }
 
 // 灵脉的加速只进自然修为；游历的收获仍待领取，回来本身不把它发进储物处。

@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"testing"
+	"testing/synctest"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -14,6 +15,60 @@ import (
 )
 
 const meditationBase = "/api/game/wendao/meditation"
+
+// 已退盟但存档还记着五级仙盟。心跳前切换活动不能提前结算宗门产出，连不足一颗的零头也要按退盟后计算。
+func TestWendaoWorldActivityDefersSectIncomeUntilSync(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	synctest.Test(t, func(t *testing.T) {
+		now := common.GetTimestamp()
+		for _, tc := range []struct {
+			base, action string
+			seconds      int64
+		}{
+			{meditationBase, "start", 7200},
+			{meditationBase, "leave", 7200},
+			{meditationBase, "start", 30},
+			{meditationBase, "leave", 30},
+			{travelBase, "start", 7200},
+			{travelBase, "finish", 7200},
+		} {
+			player := env.player(0, gameTestIpA)
+			body := map[string]any{"action": tc.action, "region": 0}
+			editWendao(t, player, func(save *wendao.Save) {
+				var err error
+				save.Hero, err = wendao.NewHero(dungeon.ClassWarrior, now)
+				require.NoError(t, err)
+				save.Sect = wendao.NewSect(1, now-tc.seconds)
+				save.Sect.Disciples = nil
+				save.Sect.Res = wendao.Cost{}
+				save.Sect.AllianceLevel = 5
+				switch tc.action {
+				case "leave":
+					require.NoError(t, save.StartMeditation(0, now))
+					body["token"] = save.Hero.Meditation.Token
+				case "finish":
+					require.NoError(t, save.StartTravel(0, now))
+					body["token"] = save.Hero.Travel.Token
+				}
+			})
+			direct := saveOf(t, player)
+			direct.Sect.AllianceLevel = 0
+			direct.Resume(now)
+			player.ok(http.MethodPost, tc.base+"/action", body)
+			assert.Equal(t, now-tc.seconds, sectOf(t, player).Last, "%+v", tc)
+			for range 2 {
+				player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
+				got := sectOf(t, player)
+				assert.Equal(t, direct.Sect.Res, got.Res, "%+v", tc)
+				assert.Equal(t, direct.Sect.Carry, got.Carry, "%+v", tc)
+				if tc.seconds == 7200 {
+					assert.Equal(t, 100, got.Res.Stone, "%+v", tc)
+				}
+			}
+		}
+	})
+}
 
 // 打坐的只读预览不写存档，离座结清同一段修为；重发和旧 token 都不能重复结清或离开新的灵脉。
 func TestWendaoMeditationSettlesAtTheActivityBoundary(t *testing.T) {
