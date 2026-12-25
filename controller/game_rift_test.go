@@ -568,14 +568,16 @@ func TestWendaoRiftSettlementLootMatchesLockedSave(t *testing.T) {
 			round := startWendaoEconomyRound(t, env, player, "rift")
 			// 预读已取到旧存档，结算事务尚未开始，此时让另一页面完成创角或用完材料次数。
 			var changed model.GameSave
+			triggered := false
 			const callback = "rift-concurrent-save"
 			require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
-				if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); inTx || changed.UserId != 0 {
+				if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); inTx || triggered {
 					return
 				}
 				if _, preview := tx.Statement.Dest.(*model.GameSave); !preview {
 					return
 				}
+				triggered = true
 				if tc.createHero {
 					player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
 				}
