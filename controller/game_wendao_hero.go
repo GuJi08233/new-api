@@ -117,6 +117,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.LeylineGather = save.LeylineGatherView(userID, now)
 		hv.BeastFormation = save.BeastFormationView(userID, now)
 		hv.ForgeTemper = save.ForgeTemperView(userID, now)
+		hv.StarObservatory = save.StarObservatoryView(userID, now)
 		hv.RealmCompass = save.RealmCompassView(userID, now)
 		hv.SteleCipher = save.SteleCipherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
@@ -227,7 +228,7 @@ func actHero(c *gin.Context) {
 	if action.Type == "" && acceptsHeroTypeAlias(alias) {
 		action.Type = alias
 	}
-	if !validHeroActionFields(raw, action.Type) {
+	if action.Type == "star_observatory" || !validHeroActionFields(raw, action.Type) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}

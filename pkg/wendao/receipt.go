@@ -12,7 +12,7 @@ import (
 // 请求收据：页面每次操作带一个请求编号(request_id)，改写存档时把编号和请求内容的摘要一起记进这份存档，和这次操作的
 // 改动在同一个事务里保存。网络断了、页面没收到回应，拿同一个编号重发时，认出是做过的那一次，不再做第二遍(不重复扣料、
 // 祭炼、购买或领奖)，交回现在的样子；编号相同而内容不同说明页面出了错，拒绝。操作本身失败时整次改写不保存，收据也就
-// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑、罗盘和淬锋另保留至次日结束。
+// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑、观星、罗盘和淬锋另保留至次日结束。
 // 没带编号的请求(旧页面)照常执行，不记。
 const (
 	ReceiptKeep = 32
@@ -43,6 +43,9 @@ type Receipt struct {
 	GardenBrew           *GardenBrewResult     `json:"garden_brew,omitempty"`
 	GardenBrewEvents     []Ev                  `json:"garden_brew_events,omitempty"`
 	TravelLoot           *TravelLoot           `json:"travel_loot,omitempty"`
+	// 观星收据是当步的私有快照，重放时重新核对线索并生成公开视图。
+	StarObservatory       *StarObservatoryState `json:"star_observatory,omitempty"`
+	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -55,6 +58,7 @@ type Receipt struct {
 	// 周考核重放时原周实收与本周宗门视图分开返回。
 	WeeklyExam *WeeklyExamReceipt `json:"weekly_exam,omitempty"`
 }
+
 
 // HeroFightResult 与历练斗法结算收据一起保存；回应丢失重发时仍能返回原战果与奖励事件。
 type HeroFightResult struct {
@@ -113,6 +117,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
 	case r.ForgeTemper != nil:
 		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
+	case r.StarObservatory != nil:
+		s.StarObservatoryArchive = append(s.StarObservatoryArchive, *r)
 	case r.RealmCompass != nil:
 		s.RealmCompassArchive = append(s.RealmCompassArchive, *r)
 	case r.GardenBrew != nil:
@@ -121,7 +127,7 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive} {
+	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive} {
 		for i := range archive {
 			if archive[i].Id == id {
 				return &archive[i]
@@ -161,6 +167,7 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	expired := func(r Receipt) bool { return r.At/86400 < yesterday }
 	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
+	s.StarObservatoryArchive = slices.DeleteFunc(s.StarObservatoryArchive, expired)
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
 	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。

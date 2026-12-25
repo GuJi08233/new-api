@@ -70,6 +70,8 @@ type Hero struct {
 	RealmCompassSeed     uint64               `json:"realm_compass_seed,omitempty"`
 	RealmCompassAttempts []realmCompassRecord `json:"realm_compass_attempts,omitempty"`
 	RealmCompassReward   *RealmCompassReward  `json:"realm_compass_reward,omitempty"`
+	// 观星台沿用 23 版存档，首次感应前不写盘面。
+	StarObservatory *StarObservatoryState `json:"star_observatory,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
@@ -801,6 +803,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, err
 		}
 	}
+	var observation *starObservation
+	if a.Type == "star_observatory" {
+		var err error
+		observation, err = sv.checkStarObservatory(a, now, day)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if a.Type == "realm_compass" {
 		if err := sv.checkRealmCompass(a, now, day); err != nil {
 			return nil, err
@@ -1068,6 +1078,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more = h.applyBeastFormation(s, formation, a.Picks)
 	case "stele_cipher":
 		more = sv.applySteleCipher(a, steleTurn, evs)
+	case "star_observatory":
+		more, err = sv.applyStarObservatory(a, observation, evs, now)
 	case "realm_compass":
 		more = sv.applyRealmCompass(a, evs)
 	case "read_gazette":
@@ -1899,6 +1911,8 @@ type HeroView struct {
 	BeastHunt      *BeastHuntView      `json:"beast_hunt,omitempty"`
 	FortuneTree    *FortuneTreeView    `json:"fortune_tree,omitempty"`
 	Incense        *CaveIncenseView    `json:"incense,omitempty"`
+	// 观星台仅由带登录用户身份的视图填入公开线索。
+	StarObservatory *StarObservatoryView `json:"star_observatory,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`

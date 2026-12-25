@@ -1,14 +1,12 @@
 package controller
 
 import (
-	"database/sql"
 	"maps"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -360,44 +358,6 @@ func TestWendaoSteleCipherFullStockRetryAndEviction(t *testing.T) {
 func concurrentSteleRequests(t *testing.T, p *gamePlayer, bodies ...map[string]any) []map[string]any {
 	t.Helper()
 	return concurrentWendaoRequests(t, p, steleActionPath, 2, bodies...)
-}
-
-func concurrentWendaoRequests(t *testing.T, p *gamePlayer, path string, connections int, bodies ...map[string]any) []map[string]any {
-	t.Helper()
-	pool, err := p.env.db.DB()
-	require.NoError(t, err)
-	pool.SetMaxOpenConns(connections)
-	if p.env.db.Dialector.Name() == "sqlite" {
-		// 保留每一条已经设置好 busy_timeout 的连接。
-		pool.SetMaxIdleConns(connections)
-		var conns []*sql.Conn
-		for range connections {
-			conn, err := pool.Conn(t.Context())
-			require.NoError(t, err)
-			_, err = conn.ExecContext(t.Context(), "PRAGMA busy_timeout = 5000")
-			require.NoError(t, err)
-			conns = append(conns, conn)
-		}
-		for _, conn := range conns {
-			require.NoError(t, conn.Close())
-		}
-	}
-	recorders := make([]*httptest.ResponseRecorder, len(bodies))
-	start := make(chan struct{})
-	var wg sync.WaitGroup
-	for i, body := range bodies {
-		wg.Go(func() {
-			<-start
-			recorders[i] = p.send(http.MethodPost, path, body)
-		})
-	}
-	close(start)
-	wg.Wait()
-	replies := make([]map[string]any, len(bodies))
-	for i, rec := range recorders {
-		require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &replies[i]), rec.Body.String())
-	}
-	return replies
 }
 
 func TestWendaoSteleCipherFullStockConcealsEarlyHitAndAllowsNewID(t *testing.T) {

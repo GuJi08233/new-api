@@ -113,6 +113,8 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/CurioBoxCard.jsx',
     'wendao/world/LeylineGatherCard.jsx',
     'wendao/world/SteleCipherCard.jsx',
+    'wendao/world/StarObservatoryCard.jsx',
+    'wendao/world/star_observatory.test.jsx',
     'wendao/cave/BeastPatrolPanel.jsx',
     'wendao/cave/BeastCareCard.jsx',
     'wendao/cave/BeastHuntCard.jsx',
@@ -235,6 +237,7 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 });
 
 test.each([
+  ['world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
   ['world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
@@ -250,6 +253,18 @@ test.each([
         expect(code).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
         expect(code).not.toMatch(
           /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
+        );
+      }
+      if (name === 'star_observatory') {
+        const header =
+          readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+            '*/',
+            1,
+          )[0] + '*/';
+        expect(code, file).toStartWith(header);
+        expect(code, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+        expect(code, file).not.toMatch(
+          /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\b/,
         );
       }
     }

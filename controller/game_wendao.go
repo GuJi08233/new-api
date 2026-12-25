@@ -259,6 +259,7 @@ func init() {
 			group.GET("/memoir", middleware.GamePollRateLimit("wendao-memoir"), getWendaoJourneyMemoir)
 			group.POST("/agenda/sync", middleware.GameActionRateLimit("wendao-resume"), syncWendaoAgenda)
 			group.POST("/agenda/ack", middleware.GameActionRateLimit("wendao-return-ack"), acknowledgeWendaoReturn)
+			group.POST("/world/star-observatory", middleware.GameActionRateLimit("wendao-star-observatory"), observeStar)
 			registerHeroRoutes(group.Group("/hero"))
 			group.POST("/cave/forge/temper", middleware.GameActionRateLimit("wendao-forge-temper"), actForgeTemper)
 			registerRiftRoutes(group.Group("/rift"))

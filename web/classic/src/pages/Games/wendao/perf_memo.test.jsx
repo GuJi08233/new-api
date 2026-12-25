@@ -37,6 +37,7 @@ import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import GearRatingCard from './journey/GearRatingCard';
 import ForgeTemperCard from './cave/ForgeTemperCard';
+import StarObservatoryCard from './world/StarObservatoryCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
@@ -132,6 +133,16 @@ const compass = {
   solved: false,
   milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
 };
+const observatory = {
+  day: compass.day,
+  row_counts: [1, 1, 1],
+  col_counts: [0, 1, 2],
+  attempts: [],
+  hits: 0,
+  done: false,
+  solves: 0,
+  milestones: [1, 3, 7, 15].map((at) => ({ at, lit: false })),
+};
 const emptyInfo = {};
 const emptyHistory = [];
 
@@ -143,6 +154,7 @@ function StaticPanelsWithClock() {
       <main>
         <GearRatingCard rating={rating} />
         <ForgeTemperCard view={temper} act={noOp} />
+        <StarObservatoryCard view={observatory} act={noOp} onRefresh={noOp} />
         <RealmCompassCard view={compass} act={noOp} onRefresh={noOp} />
         <CaveArt levels={hero.cave} />
         <MeridianResonancePanel hero={hero} />
@@ -202,14 +214,27 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
       panels.children.map(
         (panel) => panel.find((node) => typeof node.type === 'string').props,
       );
-    const initial = outputs();
-    expect(initial).toHaveLength(14);
     const temperControls = panels.findByProps({
       className: 'wd-temper-controls',
     });
     const initialControls = temperControls.props;
     expect(temperControls.findAllByType('button')).toHaveLength(4);
+    const toggle = panels.findByProps({ className: 'wd-observatory-toggle' });
+    expect(toggle.props['aria-expanded']).toBe(false);
     expect(panels.findAllByProps({ 'data-cell': 0 })).toHaveLength(1);
+    const closed = toggle.props;
+    act(() => {
+      now += 1;
+      for (const listener of listeners) listener();
+    });
+    expect(toggle.props).toBe(closed);
+    act(() => toggle.props.onClick());
+    const chart = panels.findByProps({ className: 'wd-observatory-chart' });
+    const spots = () => chart.findAllByType('button').map((b) => b.props);
+    const initialSpots = spots();
+    expect(initialSpots).toHaveLength(9);
+    const initial = outputs();
+    expect(initial).toHaveLength(15);
     const time = tree.root.findByType('time');
     expect(time.children).toEqual([String(now)]);
     for (let second = 1; second <= 10; second += 1) {
@@ -221,6 +246,8 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
       const current = outputs();
       initial.forEach((props, i) => expect(current[i]).toBe(props));
       expect(temperControls.props).toBe(initialControls);
+      const currentSpots = spots();
+      initialSpots.forEach((props, i) => expect(currentSpots[i]).toBe(props));
     }
   } finally {
     act(() => tree?.unmount());

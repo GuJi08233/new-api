@@ -21,6 +21,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -74,6 +75,7 @@ import CurioBoxCard from './CurioBoxCard';
 import DailyDivinationCard from './DivinationCard';
 import FolkloreGazetteCard from './FolkloreGazetteCard';
 import LeylineGatherCard from './LeylineGatherCard';
+import StarObservatoryCard from './StarObservatoryCard';
 import SteleCipherCard from './SteleCipherCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
@@ -159,6 +161,13 @@ const WorldPage = () => {
   const lastRealmRef = useRef(null);
 
   const hero = heroState?.hero || null;
+  const latestHero = useRef(null);
+  useLayoutEffect(() => {
+    latestHero.current = hero;
+    return () => {
+      latestHero.current = null;
+    };
+  }, [hero]);
   const book = worldState?.duelBook || null;
   const standing = worldState?.standing || null;
   const travel = worldState?.travel || null;
@@ -265,20 +274,46 @@ const WorldPage = () => {
   const postHeroAction = useCallback(
     async (fields, setActionError) => {
       if (busyRef.current) return;
+      const observing = fields.action === 'star_observatory';
+      if (
+        observing &&
+        latestHero.current?.star_observatory?.day !== fields.expected_day
+      )
+        return;
       busyRef.current = true;
       setBusy(true);
       setActionError('');
       try {
-        const res = await gamePostOnce(
-          '/api/game/wendao/hero/action',
-          fields,
-          t,
-        );
+        const { action, cell, expected_day, request_id } = fields;
+        const res = observing
+          ? await gamePostOnce(
+              '/api/game/wendao/world/star-observatory',
+              { cell, expected_day, request_id },
+              t,
+            )
+          : await gamePostOnce('/api/game/wendao/hero/action', fields, t);
+        if (observing) {
+          // 其他标签或心跳可能已先拿到新盘。迟到的整份主角响应也不能覆盖新进度。
+          const current = latestHero.current;
+          const board = current?.star_observatory;
+          if (board?.day !== expected_day) return;
+          const incoming = res.data?.hero;
+          const next = incoming?.star_observatory;
+          if (
+            incoming?.now < current.now ||
+            next?.day < board.day ||
+            (next?.day === board.day &&
+              next.attempts?.length < board.attempts.length)
+          ) {
+            await syncTravelHero?.({ summary: true });
+            return;
+          }
+        }
         if (res.error) {
           let message = res.error;
-          if (res.network && fields.action === 'open_curio_box') {
+          if (res.network && action === 'open_curio_box') {
             message = t('wendao.curioBox.network');
-          } else if (res.network && fields.action === 'stele_cipher') {
+          } else if (res.network && (action === 'stele_cipher' || observing)) {
             message = t('网络异常，请稍后重试');
           }
           setActionError(message);
@@ -287,7 +322,7 @@ const WorldPage = () => {
         }
         playSound('sparkle');
         patchState?.(res.data);
-        if (fields.action === 'resolve_tide_encounter') {
+        if (action === 'resolve_tide_encounter') {
           refreshAgenda?.();
         } else if (res.data.replayed) {
           // 收据重放可能已跨日，按当前日期重新取地域预览。
@@ -295,7 +330,7 @@ const WorldPage = () => {
         }
       } finally {
         busyRef.current = false;
-        setBusy(false);
+        if (!observing || latestHero.current) setBusy(false);
       }
     },
     [patchState, refreshAgenda, syncTravelHero, t],
@@ -643,6 +678,12 @@ const WorldPage = () => {
       />
       <LeylineGatherCard
         view={hero.leyline_gather}
+        act={submitWorldHeroAction}
+        busy={busy || Boolean(hero.battle)}
+        onRefresh={isActive ? syncTravelHero : undefined}
+      />
+      <StarObservatoryCard
+        view={hero.star_observatory}
         act={submitWorldHeroAction}
         busy={busy || Boolean(hero.battle)}
         onRefresh={isActive ? syncTravelHero : undefined}

@@ -6467,3 +6467,79 @@ test('Forge temper covers every technique, heat hint, grade, reward and seal in 
     }
   }
 });
+
+test('天机观星台的七语星位、感应、结算和永久星印逐项对应', () => {
+  const prefix = 'wendao.starObservatory.';
+  const card = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/world/StarObservatoryCard.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set([
+    ...Array.from(
+      card.matchAll(/\bt\(\s*['"](wendao\.starObservatory\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...[0, 1, 2, 3].map((n) => prefix + 'tier.' + n),
+  ]);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(29);
+  expect(new Set(expected)).toEqual(used);
+  expect([0, 1, 2, 3].map((n) => source[prefix + 'tier.' + n])).toEqual([
+    '观星初悟',
+    '微光引路',
+    '星轨初现',
+    '天机大明',
+  ]);
+  const variables = {
+    row: ['index', 'n'],
+    column: ['index', 'n'],
+    cell: ['col', 'row'],
+    used: ['n'],
+    hits: ['n'],
+    clue: ['dist', 'line'],
+    reward: ['exp', 'stone'],
+    progress: ['n'],
+    lit: ['n'],
+    locked: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(/[ぁ-んァ-ン]/);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[机观台轮费边缘数总点选内颗时发纵还几盘应记录离线银轨现灵为达仅显实际满腾间后锁]/,
+        );
+      }
+    }
+  }
+});

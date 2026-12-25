@@ -695,6 +695,160 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(settled.every((button) => button.props.disabled)).toBe(true);
   });
 
+  const starView = {
+    day: '2024-01-01',
+    row_counts: [1, 1, 1],
+    col_counts: [1, 1, 1],
+    attempts: [],
+    done: false,
+    hits: 0,
+    solves: 0,
+    milestones: [1, 3, 7, 15].map((at) => ({ at, lit: false })),
+  };
+  const worldWithStars = (state) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={state}>
+        <World />
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+
+  test('观星只向大世界专属端点发坐标与日键，跨日收据不覆盖新盘', async () => {
+    const shell = makeShellValue({ now: 1704153599 });
+    const view = starView;
+    shell.heroState.hero.star_observatory = view;
+    const response = {
+      replayed: true,
+      hero: {
+        ...shell.heroState.hero,
+        star_observatory: { ...view, day: '2024-01-02' },
+      },
+      star_observatory_result: {
+        day: view.day,
+        done: true,
+        stars: [0, 4, 8],
+        reward: { stone: 68, exp: 50 },
+      },
+    };
+    const send = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: { success: true, data: response },
+    });
+    spies.push(send);
+    act(() => {
+      rendered = create(worldWithStars(shell));
+    });
+    const card = rendered.root.findByProps({ className: 'wd-observatory' });
+    act(() => card.findByType('button').props.onClick());
+    const cell = card.findByProps({ 'data-cell': 0 });
+    const select = cell.props.onClick;
+    act(() =>
+      rendered.update(worldWithStars({ ...shell, now: shell.now + 1 })),
+    );
+    expect(cell.props.onClick).toBe(select);
+    await act(async () => select());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe(
+      '/api/game/wendao/world/star-observatory',
+    );
+    expect(send.mock.calls[0][1]).toEqual({
+      cell: 0,
+      expected_day: view.day,
+      request_id: expect.stringMatching(/^.{1,64}$/),
+    });
+    expect(shell.patchState).toHaveBeenCalledWith(response);
+    expect(shell.syncTravelHero).toHaveBeenCalled();
+    act(() => {
+      rendered.update(
+        worldWithStars({
+          ...shell,
+          heroState: { ...shell.heroState, hero: response.hero },
+        }),
+      );
+    });
+    expect(card.findAllByProps({ 'data-kind': 'unknown' })).toHaveLength(9);
+    expect(
+      card.findAllByProps({ className: 'wd-observatory-report' }),
+    ).toHaveLength(0);
+  });
+
+  test.each(['换日', '卸载', '同日已有更多探测'])(
+    '观星响应迟于%s，不能回写主角或旧星位',
+    async (change) => {
+      const shell = makeShellValue({ now: 1704153500 });
+      shell.heroState.hero.star_observatory = starView;
+      let finish;
+      const send = spyOn(helpers.API, 'post').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      spies.push(send);
+      act(() => {
+        rendered = create(worldWithStars(shell));
+      });
+      const card = rendered.root.findByProps({ className: 'wd-observatory' });
+      act(() => card.findByType('button').props.onClick());
+      let request;
+      act(() => {
+        request = card.findByProps({ 'data-cell': 0 }).props.onClick();
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+      if (change === '卸载') {
+        act(() => rendered.unmount());
+      } else {
+        const current =
+          change === '换日'
+            ? { ...starView, day: '2024-01-02' }
+            : {
+                ...starView,
+                hits: 2,
+                attempts: [0, 4].map((cell) => ({
+                  cell,
+                  hit: true,
+                  line_hint: 0,
+                })),
+              };
+        act(() =>
+          rendered.update(
+            worldWithStars({
+              ...shell,
+              heroState: {
+                ...shell.heroState,
+                hero: { ...shell.heroState.hero, star_observatory: current },
+              },
+            }),
+          ),
+        );
+      }
+      shell.syncTravelHero.mockClear();
+      await act(async () => {
+        finish({
+          data: {
+            success: true,
+            data: {
+              hero: {
+                ...shell.heroState.hero,
+                star_observatory: {
+                  ...starView,
+                  hits: 1,
+                  attempts: [{ cell: 0, hit: true, line_hint: 0 }],
+                },
+              },
+            },
+          },
+        });
+        await request;
+      });
+      expect(shell.patchState).not.toHaveBeenCalled();
+      if (change === '同日已有更多探测') {
+        expect(shell.syncTravelHero).toHaveBeenCalledWith({ summary: true });
+      } else {
+        expect(shell.syncTravelHero).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   test('古碑试译走历练接口，重放旧收据时只展示今天的残卷', async () => {
     const shell = makeShellValue({ now: 1704153599 });
     const view = {

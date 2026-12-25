@@ -1,0 +1,355 @@
+.wd-observatory {
+  --star-gold: #ffe0a1;
+  --star-line: #ddbd7c55;
+  --star-mist: #afc6e9;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 12px;
+  border: 1px solid #b99a65;
+  border-radius: 16px;
+  background:
+    radial-gradient(1px 1px at 23% 36%, #ffefd9aa, transparent) 0 0 / 49px 57px,
+    radial-gradient(1.5px 1.5px at 71% 21%, #c0dbffb3, transparent) 0 0 / 113px
+      87px,
+    radial-gradient(ellipse at 16% 0%, #2c497d90, transparent 55%),
+    radial-gradient(ellipse at 94% 90%, #37316872, transparent 52%),
+    linear-gradient(125deg, #111f3a, #0b132b 60%, #101535);
+  box-shadow:
+    inset 0 0 0 3px #0f1c36,
+    inset 0 0 0 4px #e9c98524,
+    0 4px 14px #09153318;
+  color: #ebf3ff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.wd-observatory button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-observatory button:disabled {
+  cursor: default;
+}
+.wd-observatory button:focus-visible {
+  outline: 2px solid #fff0bf;
+  outline-offset: 2px;
+}
+.wd-observatory .wd-observatory-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  text-align: start;
+  border-radius: 15px;
+  color: var(--star-gold);
+}
+.wd-observatory-toggle > svg {
+  flex: none;
+}
+.wd-observatory-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+.wd-observatory-toggle:hover {
+  background-color: #b9d7ff09;
+}
+.wd-observatory-title {
+  display: flex;
+  align-items: baseline;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 2px 14px;
+}
+.wd-observatory-title strong {
+  font: 700 18px/1.4 var(--wd-serif, serif);
+  letter-spacing: 0.05em;
+}
+.wd-observatory-title > span {
+  font-size: 12px;
+  color: var(--star-mist);
+}
+.wd-observatory-progress {
+  display: inline-flex;
+  gap: 7px;
+}
+.wd-observatory-progress i {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border: 1px solid #e6c584ac;
+  border-radius: 2px;
+  background: #081630;
+}
+.wd-observatory-progress .is-lit {
+  background: var(--star-gold);
+  box-shadow: 0 0 8px #f6b04f99;
+}
+.wd-observatory-body {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-inline: clamp(12px, 4cqi, 30px);
+  padding-block: 16px;
+  border-block: 1px solid var(--star-line);
+}
+.wd-observatory-chart {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 24px repeat(3, minmax(44px, 1fr));
+  grid-template-rows: 24px repeat(3, auto);
+  align-items: center;
+  justify-items: center;
+  gap: clamp(5px, 2cqi, 10px);
+  width: min(100%, 314px);
+  justify-self: center;
+  color: var(--star-gold);
+}
+/* 九宫以外的星数是固定线索。内圈刻度和轨迹始终居中，与隐藏星位无关。 */
+.wd-observatory-chart::before,
+.wd-observatory-chart::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  grid-area: 2 / 2 / 5 / 5;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.wd-observatory-chart::before {
+  border: 1px solid #e1c58d78;
+  background:
+    repeating-conic-gradient(
+      from -0.3deg,
+      #ccdff529 0deg 0.6deg,
+      transparent 0.6deg 45deg
+    ),
+    repeating-radial-gradient(
+      circle,
+      transparent 0 18%,
+      #f4d59755 18.2% 18.6%,
+      transparent 19% 21%
+    ),
+    radial-gradient(circle, #475f9c90, #16284e4d 70%);
+}
+.wd-observatory-chart::after {
+  background: repeating-conic-gradient(
+    #f5dba0b0 0deg 0.8deg,
+    transparent 0.8deg 5deg
+  );
+  mask-image: radial-gradient(circle, transparent 65%, #000 65.4%);
+}
+.wd-observatory-count {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--star-line);
+  border-radius: 50%;
+  background: #ffcf6b0e;
+  font:
+    bold 15px/1 Georgia,
+    serif;
+  box-sizing: border-box;
+}
+.wd-observatory-chart button {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #a3c9ff54;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #74bbf834, transparent 57%),
+    linear-gradient(155deg, #27407077, #142043a6);
+  box-shadow:
+    inset 0 0 0 4px #12224877,
+    inset 0 0 0 5px #93b1db25;
+  color: #d7edff;
+  font-size: 23px;
+  line-height: 1;
+}
+.wd-observatory-chart button:enabled:hover {
+  border-color: var(--star-gold);
+  color: var(--star-gold);
+  background-color: #3a5177;
+}
+.wd-observatory-chart [data-kind='hit'] {
+  border-color: #ffda84;
+  background: radial-gradient(circle, #ffca66 1%, #c77522a6 26%, #493352cc 68%);
+  box-shadow:
+    inset 0 0 14px #ffc15977,
+    0 0 16px #ffb23d55;
+  color: #fff5bc;
+}
+.wd-observatory-chart [data-kind='hit'] svg {
+  width: 70%;
+  height: 70%;
+  filter: drop-shadow(0 0 5px #ffcb60);
+}
+.wd-observatory-chart [data-kind='revealed'] {
+  border-color: #a8c9ef;
+  border-style: dashed;
+  color: #afccf4;
+}
+.wd-observatory-chart [data-kind='empty'] {
+  opacity: 0.4;
+}
+.wd-observatory-chart [data-kind='miss'] {
+  border-color: #81cccdaa;
+  background: #0b2540db;
+}
+.wd-observatory-signal {
+  display: grid;
+  gap: 3px;
+  font:
+    600 15px/1.1 system-ui,
+    sans-serif;
+  color: #a9f9ef;
+}
+.wd-observatory-signal small {
+  color: #cee2fe;
+  font-size: 12px;
+}
+.wd-observatory-notes {
+  min-width: 0;
+}
+.wd-observatory-score,
+.wd-observatory .is-gold {
+  color: var(--star-gold);
+}
+.wd-observatory-score {
+  font-size: 15px;
+}
+.wd-observatory p,
+.wd-observatory ol {
+  margin: 6px 0 0;
+  padding: 0;
+}
+.wd-observatory-key,
+.wd-observatory-report small {
+  color: var(--star-mist);
+}
+.wd-observatory li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1px 8px;
+  border-top: 1px solid #aac4ff26;
+  padding-block: 5px;
+}
+.wd-observatory li b {
+  color: #a9f9ef;
+}
+.wd-observatory-report {
+  margin-block: 9px;
+  padding: 12px;
+  text-align: center;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #ffd78911, #f8bf6208);
+  border: 1px solid var(--star-line);
+}
+.wd-observatory-report strong {
+  display: inline-block;
+  border: 3px double #f8d597ba;
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: var(--star-gold);
+  font: 700 17px/1.3 var(--wd-serif, serif);
+  letter-spacing: 0.06em;
+}
+.wd-observatory .wd-observatory-refresh {
+  padding-inline: 14px;
+  margin-top: 6px;
+  color: var(--star-gold);
+  border: 1px solid var(--star-line);
+  border-radius: 9px;
+}
+.wd-observatory-seals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 13px 16px;
+  color: var(--star-mist);
+}
+.wd-observatory-seals > span:first-child {
+  margin-right: auto;
+}
+.wd-observatory-seals [role='img'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-weight: 600;
+  border-radius: 16px;
+  border: 1px solid #aec5de44;
+}
+.wd-observatory-seals .is-lit {
+  border-color: #ffc95680;
+  color: var(--star-gold);
+  background-color: #f4c06817;
+}
+@container (min-width: 560px) {
+  .wd-observatory-body {
+    grid-template-columns: minmax(230px, 314px) minmax(0, 1fr);
+    gap: 5cqi;
+    max-width: 800px;
+    margin-inline: auto;
+    width: 90%;
+  }
+}
+@container (max-width: 360px) {
+  .wd-observatory .wd-observatory-toggle {
+    padding: 12px;
+    gap: 8px;
+  }
+  .wd-observatory-title {
+    flex-direction: column;
+  }
+  .wd-observatory-title strong {
+    font-size: 16px;
+  }
+  .wd-observatory-seals {
+    padding: 12px;
+    gap: 5px;
+  }
+  .wd-observatory-seals > span:first-child {
+    flex-basis: 100%;
+  }
+  .wd-observatory-seals [role='img'] {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-observatory-chart [data-kind='hit'] svg,
+  .wd-observatory-report strong {
+    animation: wd-observatory-light 0.45s ease-out;
+  }
+  @keyframes wd-observatory-light {
+    from {
+      opacity: 0.3;
+      transform: scale(0.76) rotate(-12deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
