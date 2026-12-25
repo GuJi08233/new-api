@@ -44,13 +44,12 @@ func actMeditation(c *gin.Context) {
 		return
 	}
 	now, userId := common.GetTimestamp(), c.GetInt("id")
-	allianceLevel, err := model.GetSectAllianceLevel(userId)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	sessionGame := ""
+	if req.Action == "start" {
+		sessionGame = riftGame
 	}
 	var current *wendao.Save
-	update := func(data string) (string, error) {
+	err = model.UpdateWendaoActivity(userId, sessionGame, now-riftRunTTL, func(data string, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -70,12 +69,7 @@ func actMeditation(c *gin.Context) {
 			current = save
 			return nil
 		})
-	}
-	if req.Action == "start" {
-		_, err = model.UpdateGameSaveWithoutSession(userId, wendao.SaveKey, riftGame, now-riftRunTTL, update)
-	} else {
-		_, err = model.UpdateGameSave(userId, wendao.SaveKey, update)
-	}
+	})
 	replayed := errors.Is(err, wendao.ErrReplayed)
 	if errors.Is(err, model.ErrGameRoundOpen) {
 		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)

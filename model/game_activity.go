@@ -126,6 +126,31 @@ func UpdateGameSaveWithoutSession(userId int, saveKey, sessionGame string, activ
 	return data, err
 }
 
+// UpdateWendaoActivity 与退盟共用玩家存档锁，拿到锁后再读仙盟等级，不另锁成员或仙盟行。
+// 开始活动时传入互斥的 sessionGame，先让 update 识别重放，再检查对局。
+func UpdateWendaoActivity(userId int, sessionGame string, activeSince int64, update func(data string, allianceLevel int) (string, error)) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		save, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		level, err := getSectAllianceLevelTx(tx, userId)
+		if err != nil {
+			return err
+		}
+		data, err := update(save.Data, level)
+		if err != nil {
+			return err
+		}
+		if sessionGame != "" {
+			if err := requireNoPlayingGameSessionTx(tx, userId, sessionGame, activeSince); err != nil {
+				return err
+			}
+		}
+		return writeGameSaveTx(tx, save, data)
+	})
+}
+
 // requireNoPlayingGameSessionTx 在存档锁内检查互斥对局，不再锁对局行：结算会先改对局再锁存档，加对局锁会造成反序等待。
 func requireNoPlayingGameSessionTx(tx *gorm.DB, userId int, game string, activeSince int64) error {
 	var count int64
