@@ -207,7 +207,7 @@ func actHero(c *gin.Context) {
 			}
 			switch action.Type {
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
-				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol":
+				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol", "claim_activity_chest":
 				if requestId == "" {
 					return wendao.ErrAction
 				}

@@ -28,11 +28,17 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool) g
 	preview := *save
 	if save.Sect != nil && save.Sect.Daily.Day != day {
 		sect := *save.Sect
-		sect.Daily.Day = day
+		// 灵潮需要预览日期，但其他日期的功课不能参与当天活跃度计算。
+		sect.Daily = wendao.Daily{Day: day}
 		preview.Sect = &sect
 	}
 	if save.Hero != nil && save.Hero.Day > day {
 		hero := *save.Hero
+		// RollDaily 会清空灵树今日次数，不能透过浅拷贝改写原存档。
+		if hero.SpiritTree != nil {
+			tree := *hero.SpiritTree
+			hero.SpiritTree = &tree
+		}
 		hero.RollDaily(day)
 		preview.Hero = &hero
 	}

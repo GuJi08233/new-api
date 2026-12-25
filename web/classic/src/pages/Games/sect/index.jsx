@@ -194,6 +194,10 @@ const SectPage = () => {
           case 'daily':
             playSound('sparkle');
             break;
+          case 'hero_essence':
+            gains.push(t('wendao.activityChests.reward.essence', { n: ev.n }));
+            break;
+          case 'hero_activity_chest':
           case 'daily_chest':
             playSound('win');
             fireCelebrate(1);
@@ -380,8 +384,9 @@ const SectPage = () => {
 
   const act = async (action, fields = {}) => {
     setNotice(null);
+    const isChest = action === 'claim_activity_chest';
     const data = await post(
-      '/api/game/wendao/sect/action',
+      isChest ? '/api/game/wendao/hero/action' : '/api/game/wendao/sect/action',
       { action, ...fields },
       gamePostOnce,
     );
@@ -394,9 +399,11 @@ const SectPage = () => {
       ) {
         await sync();
       }
+      if (isChest) await shell?.syncTravelHero?.();
       return false;
     }
-    accept(data);
+    if (isChest) patchState?.(data);
+    else accept(data);
     showEvents(data.events || []);
     return true;
   };

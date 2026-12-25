@@ -21,7 +21,8 @@ import React from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { ArrowRight, Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useWendaoShell } from '../wendao/shell';
+import { useWendaoState } from '../wendao/context';
+import ActivityChestsBar from '../wendao/journey/ActivityChestsBar';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
 
@@ -64,11 +65,19 @@ export function dailyPending(daily) {
 // 每日功课：今天的三件小事、做到几次、领奖与换一件；三件都领了开宝箱。
 const DailyPanel = ({ sect, now, busy, act }) => {
   const { t } = useTranslation();
-  const { go, agenda } = useWendaoShell();
+  const { go, agenda, heroState } = useWendaoState() || {};
   const daily = sect.daily;
-  if (!daily || daily.tasks.length === 0 || dailyExpired(daily, now)) {
-    return null;
-  }
+  if (dailyExpired(daily, now)) return null;
+  const activity = heroState?.hero?.activity_chests;
+  const chests = activity && activity.day === daily?.day && (
+    <ActivityChestsBar
+      key={activity.day}
+      view={activity}
+      busy={busy}
+      act={act}
+    />
+  );
+  if (!daily?.tasks.length) return chests || null;
   const names = getDailyTaskText(t);
   const chestReady = dailyChestReady(daily);
   const claimableCount = daily.tasks.filter(
@@ -82,6 +91,7 @@ const DailyPanel = ({ sect, now, busy, act }) => {
   const bonusLeft = daily.streak_bonus - (daily.streak % daily.streak_bonus);
   return (
     <div className='sc-daily'>
+      {chests}
       <div className='sc-daily-head'>
         <h4 className='sc-heading'>
           <ListTodo size={16} />

@@ -514,6 +514,65 @@ describe('每日宝箱连签倒计时', () => {
     });
   }
 
+  test('活跃礼盒通过主角接口带收据领取，回写主角与宗门资源', async () => {
+    const { value } = makeShell();
+    const day = '2026-12-24';
+    const tier = {
+      tier: 0,
+      threshold: 30,
+      claimed: false,
+      claimable: true,
+      reward: { stone: 100, herb: 50 },
+    };
+    const activity = {
+      day,
+      points: 30,
+      max_points: 100,
+      tiers: [tier],
+      sources: [],
+    };
+    value.sectState.sect.daily.day = day;
+    value.heroState.hero.activity_chests = activity;
+    const result = {
+      hero: {
+        realm: 1,
+        activity_chests: {
+          ...activity,
+          tiers: [{ ...tier, claimed: true, claimable: false }],
+        },
+      },
+      res: { stone: 1100, herb: 550, ore: 200, rep: 30 },
+      events: [
+        { k: 'hero_activity_chest', n: 30 },
+        { k: 'res', s: 'stone', n: 100 },
+        { k: 'res', s: 'herb', n: 50 },
+      ],
+    };
+    postSpy.mockResolvedValueOnce({ data: { success: true, data: result } });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    const chest = tree.root
+      .findByType(DailyPanel)
+      .findAllByType('button')
+      .find((node) => node.props['aria-label']?.startsWith('30 · '));
+    await act(async () => {
+      await chest.props.onClick();
+    });
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/hero/action');
+    expect(body).toEqual({
+      action: 'claim_activity_chest',
+      tier: 0,
+      expected_day: day,
+      request_id: expect.any(String),
+    });
+    expect(body.request_id).not.toBe('');
+    expect(value.patchState).toHaveBeenCalledWith(result);
+    act(() => tree.unmount());
+  });
+
   test('没有功课或任务为空时不展示面板', () => {
     for (const daily of [undefined, { tasks: [] }]) {
       const tree = create(wrap(<DailyPanel sect={{ daily }} />, {}));

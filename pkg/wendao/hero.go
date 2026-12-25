@@ -105,6 +105,9 @@ type Hero struct {
 	TideCount int    `json:"tide_count,omitempty"`
 	// Divination 保留最近一次求签结果，旧档未求签时省略。
 	Divination *DivinationState `json:"divination,omitempty"`
+	// 仅保存领过活跃礼盒的日期及 30、60、100 三档位图，分数从当日行为推导。
+	ActivityDay       string `json:"activity_day,omitempty"`
+	ActivityClaimMask int    `json:"activity_claim_mask,omitempty"`
 	// Road 是「问道路引」10 档免费月度修仙通行证的进度与领奖位图，见 road.go。
 	Road *DaoRoad `json:"road,omitempty"`
 	// 天劫独立于突破，首次开劫才写入存档。
@@ -175,7 +178,9 @@ type HeroAction struct {
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
-	// 求签和焚香都必须携带页面所见的记账日。
+	// 活跃礼盒的首档为 0，必须与省略或 null 区分。
+	Tier *int `json:"tier,omitempty"`
+	// 求签、焚香、奇珍阁与活跃礼盒均须携带页面所见的记账日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
@@ -566,11 +571,14 @@ func (h *Hero) GatherReady(n *JourneyNode, now int64) int64 {
 	return r.Last + n.Cooldown
 }
 
-// RollDaily 将主角的重复通关奖励和拆解次数切换到当前记账日。
+// RollDaily 将主角的每日计数和礼盒领取状态切换到当前记账日。
 func (h *Hero) RollDaily(day string) {
 	// 延迟的旧日结算不能重置今天已经用掉的灵光次数。
 	if s := h.Spark; s != nil && s.Day < day {
 		s.Day, s.UsedToday, s.Primed = day, 0, false
+	}
+	if h.ActivityDay != "" && h.ActivityDay < day {
+		h.ActivityDay, h.ActivityClaimMask = "", 0
 	}
 	if h.Day != day {
 		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
@@ -627,6 +635,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrAction
 		}
 		if *a.ExpectedWeek != week {
+			return nil, ErrStaleState
+		}
+	}
+	if a.Type == "claim_activity_chest" {
+		if a.Tier == nil || a.ExpectedDay == "" {
+			return nil, ErrAction
+		}
+		if a.ExpectedDay != day || h.ActivityDay > day || sv.dailyAheadOf(day) {
 			return nil, ErrStaleState
 		}
 	}
@@ -779,6 +795,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err == nil {
 			h.AddRoadPoints(day, RoadPtsTide)
 		}
+	case "claim_activity_chest":
+		more, err = h.claimActivityChest(s, *a.Tier, day)
 	case "claim_road":
 		roadMonth := RoadMonth(day)
 		if roadMonth == "" {
@@ -1568,6 +1586,8 @@ type HeroView struct {
 	// 今日天地灵潮、山河奇遇与签文。
 	Tide       *TideView       `json:"tide,omitempty"`
 	Divination *DivinationView `json:"divination,omitempty"`
+	// 仙途日课活跃度与当日礼盒。
+	ActivityChests ActivityChestsView `json:"activity_chests"`
 	// 问道路引 10 档免费月度通行证视图。
 	Road *DaoRoadView `json:"road,omitempty"`
 }
@@ -1688,8 +1708,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Meridians:       stats.meridian.Levels,
 		MeridianSummary: stats.meridian,
 		Tribulation:     h.tribulationView(),
-		Tide:            h.TideView(day),
-		Divination:      h.DivinationView(s, day),
+		Tide:           h.TideView(day),
+		Divination:     h.DivinationView(s, day),
+		ActivityChests: h.activityChestsView(s, day),
 		Road:            h.RoadView(RoadMonth(day)),
 	}
 	if h.Travel != nil {

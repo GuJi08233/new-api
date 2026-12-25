@@ -1001,3 +1001,57 @@ test('Sect Banquet has all labels, blessings and reward variables in seven local
     }
   }
 });
+
+test('Daily activity chests localize all tiers, sources and rewards in all seven languages', () => {
+  const prefix = 'wendao.activityChests.';
+  const keys = [
+    'title',
+    'details',
+    'next',
+    'complete',
+    'claim',
+    'claimed',
+    'locked',
+    'pillFull',
+    'tier.30',
+    'tier.60',
+    'tier.100',
+    'source.daily',
+    'source.tide',
+    'source.tree',
+    'source.journey',
+    'source.feed',
+    'source.arena',
+    'reward.stone',
+    'reward.herb',
+    'reward.ore',
+    'reward.essence',
+    'reward.qi',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
