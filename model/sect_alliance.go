@@ -225,15 +225,19 @@ func allianceOf(tx *gorm.DB, userId int) (int, error) {
 
 // GetSectAllianceOf 返回玩家所在的仙盟与自己的成员行，不在仙盟里时都为 nil。
 func GetSectAllianceOf(userId int) (*SectAlliance, *SectAllianceMember, error) {
+	return getSectAllianceOfTx(DB, userId)
+}
+
+func getSectAllianceOfTx(tx *gorm.DB, userId int) (*SectAlliance, *SectAllianceMember, error) {
 	var members []SectAllianceMember
-	if err := DB.Where("user_id = ?", userId).Limit(1).Find(&members).Error; err != nil {
+	if err := tx.Where("user_id = ?", userId).Limit(1).Find(&members).Error; err != nil {
 		return nil, nil, err
 	}
 	if len(members) == 0 {
 		return nil, nil, nil
 	}
 	var alliances []SectAlliance
-	if err := DB.Where("id = ?", members[0].AllianceId).Limit(1).Find(&alliances).Error; err != nil {
+	if err := tx.Where("id = ?", members[0].AllianceId).Limit(1).Find(&alliances).Error; err != nil {
 		return nil, nil, err
 	}
 	if len(alliances) == 0 {
@@ -244,7 +248,11 @@ func GetSectAllianceOf(userId int) (*SectAlliance, *SectAllianceMember, error) {
 
 // GetSectAllianceLevel 返回玩家所在仙盟的等级，不在仙盟里为 0。
 func GetSectAllianceLevel(userId int) (int, error) {
-	alliance, _, err := GetSectAllianceOf(userId)
+	return getSectAllianceLevelTx(DB, userId)
+}
+
+func getSectAllianceLevelTx(tx *gorm.DB, userId int) (int, error) {
+	alliance, _, err := getSectAllianceOfTx(tx, userId)
 	if err != nil || alliance == nil {
 		return 0, err
 	}

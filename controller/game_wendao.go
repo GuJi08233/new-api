@@ -122,13 +122,8 @@ func syncWendaoAgenda(c *gin.Context) {
 		return
 	}
 	now := common.GetTimestamp()
-	allianceLevel, err := model.GetSectAllianceLevel(c.GetInt("id"))
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
 	var current *wendao.Save
-	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
+	err := model.UpdateWendaoActivity(c.GetInt("id"), "", 0, func(data string, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			rollWendaoDailyAt(save, now)
 			if save.Sect != nil {

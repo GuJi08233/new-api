@@ -5,10 +5,66 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func TestUpdateWendaoActivityGuardAndRollback(t *testing.T) {
+	truncateTables(t)
+	const userId = 2118
+	seedGameUser(t, userId, 0)
+	alliance := &SectAlliance{Name: "青云盟", LeaderId: userId, Level: 5, Members: 1}
+	require.NoError(t, DB.Create(alliance).Error)
+	require.NoError(t, DB.Create(&SectAllianceMember{UserId: userId, AllianceId: alliance.Id, Role: SectAllianceRoleLeader}).Error)
+
+	now := common.GetTimestamp()
+	start := func(data string, level int) (string, error) {
+		assert.Equal(t, 5, level)
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			return save.Admit("start-1", "travel", now)
+		})
+	}
+	require.NoError(t, UpdateWendaoActivity(userId, "rift", now, start))
+	var before GameSave
+	require.NoError(t, DB.Where("user_id = ? AND game = ?", userId, wendao.SaveKey).First(&before).Error)
+	require.NoError(t, DB.Create(&GameSession{
+		UserId: userId, Game: "rift", Status: GameSessionStatusPlaying, CreatedAt: now,
+	}).Error)
+
+	// 已完成的请求优先返回重放，新请求被活跃对局拦截，二者都不能改写存档或版本。
+	assert.ErrorIs(t, UpdateWendaoActivity(userId, "rift", now, start), wendao.ErrReplayed)
+	err := UpdateWendaoActivity(userId, "rift", now, func(data string, level int) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			return save.Admit("start-2", "travel", now)
+		})
+	})
+	assert.ErrorIs(t, err, ErrGameRoundOpen)
+	var after GameSave
+	require.NoError(t, DB.Where("user_id = ? AND game = ?", userId, wendao.SaveKey).First(&after).Error)
+	assert.Equal(t, before, after)
+
+	// 心跳不受对局拦截，写入存档的同时也要更新榜单。
+	require.NoError(t, UpdateWendaoActivity(userId, "", 0, func(data string, level int) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			save.Rift.Runs = 1
+			return nil
+		})
+	}))
+	var rank WendaoRank
+	require.NoError(t, DB.Where("user_id = ?", userId).First(&rank).Error)
+	assert.Equal(t, 1, rank.RiftRuns)
+
+	err = UpdateWendaoActivity(userId+1, "", 0, func(data string, level int) (string, error) {
+		assert.Zero(t, level)
+		return "", wendao.ErrUnavailable
+	})
+	require.ErrorIs(t, err, wendao.ErrUnavailable)
+	var count int64
+	require.NoError(t, DB.Model(&GameSave{}).Where("user_id = ?", userId+1).Count(&count).Error)
+	assert.Zero(t, count, "首次更新失败应回滚占位存档")
+}
 
 // 存档活动先开始时对局不得开启；对局先开始时活动不得保存。被拒绝的开局保留原对局，活动结束后可再次开局。
 func TestGameActivitySaveAndSessionAreExclusive(t *testing.T) {
