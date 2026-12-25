@@ -379,6 +379,7 @@ const JourneyPage = () => {
             action === 'clear' ||
             action === 'flee' ||
             action === 'inherit_gear' ||
+            action === 'batch_dismantle_gear' ||
             action === 'visit'
           ) {
             await syncTravelHero?.();

@@ -173,6 +173,8 @@ type HeroAction struct {
 	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// InheritPreview 仅用于灵韵继承，Index 为目标，Target 为供体。
 	InheritPreview *GearInheritPreview `json:"inherit_preview,omitempty"`
+	// 旧客户端批量熔炼只提交 Grade，省略预览时保留原收据摘要。
+	DismantlePreview *BatchDismantlePreview `json:"dismantle_preview,omitempty"`
 	// DuelVersion 区分实时斗法开局与旧卡牌页面的同名请求。
 	DuelVersion int `json:"duel_version,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
@@ -614,7 +616,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "dismantle_gear":
 		more, err = h.dismantleGear(s, a.Index)
 	case "batch_dismantle_gear":
-		more, err = h.batchDismantleGear(s, a.Grade)
+		more, err = h.batchDismantleGear(s, a.Grade, a.DismantlePreview)
 	case "enchant_gear":
 		more, err = h.enchantGear(s, a.Index, a.Option)
 		if err == nil {

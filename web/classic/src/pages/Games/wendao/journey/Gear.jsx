@@ -54,6 +54,7 @@ import {
   refineEffect,
 } from '../cave/text';
 import {
+  BatchDismantlePanel,
   GearEnchantBadge,
   GearEnchantSelector,
   GearInheritPanel,
@@ -79,16 +80,6 @@ const EQUIP_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
 const MAX_BUILD_PRESETS = 3;
 const MAX_BUILD_PRESET_NAME = 12;
 
-const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
-  const base = equipRules?.dismantle_essence?.[gear.quality] ?? 8;
-  const enh = gear.enhance || 0;
-  let ess = base + (gear.realm || 0) * 2 + enh * Math.floor(base / 2);
-  if (tideBonusPct > 0 && ess > 0) {
-    ess = Math.floor((ess * (100 + tideBonusPct) + 50) / 100);
-  }
-  return ess;
-};
-
 const formatModTags = (mods, t) => {
   if (!mods) return [];
   const tags = [];
@@ -106,7 +97,6 @@ const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
   const [slotFilter, setSlotFilter] = useState('all');
   const [presetNames, setPresetNames] = useState({});
   const [bulkGrade, setBulkGrade] = useState(0);
-  const [confirmBulk, setConfirmBulk] = useState(false);
   const [enchantOpenId, setEnchantOpenId] = useState(null);
 
   const refineRules = info.refine;
@@ -167,21 +157,6 @@ const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
   const beastById = new Map((hero.beasts || []).map((b) => [b.id, b]));
   const tideDismantleBonus =
     hero.tide?.tide?.key === 'iron_vein' ? hero.tide.tide.second_pct || 20 : 0;
-  const bulkEligible = gearBag.filter(
-    (g) =>
-      g.quality <= bulkGrade &&
-      !equippedIds.has(g.id) &&
-      !presetGearIds.has(g.id),
-  );
-  const bulkEssencePreview = bulkEligible.reduce(
-    (sum, g) => sum + calcDismantleEssence(g, equipRules, tideDismantleBonus),
-    0,
-  );
-  const bulkGradeOptions = [
-    { grade: 0, label: t('仅凡品') },
-    { grade: 1, label: t('良品及以下') },
-    { grade: 2, label: t('上品及以下') },
-  ];
   const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
   const activeSets = equipSummary.sets || [];
@@ -191,14 +166,6 @@ const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
       presetNames[idx] !== undefined ? presetNames[idx] : existingName || '';
     const trimmed = raw.trim().slice(0, maxPresetName);
     await act('save_build_preset', { index: idx, name: trimmed });
-  };
-
-  const handleBatchDismantle = async () => {
-    if (bulkEligible.length === 0) return;
-    const resData = await act('batch_dismantle_gear', { grade: bulkGrade });
-    if (resData !== undefined) {
-      setConfirmBulk(false);
-    }
   };
 
   const handleEnchant = async (gearId, enchantKey) => {
@@ -530,87 +497,19 @@ const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
 
         {gearBag.length > 0 && (
           <>
-            <div
-              className='flex flex-col gap-2 rounded-xl border p-2.5'
-              style={{
-                borderColor: 'var(--wd-line-2, var(--semi-color-border))',
-                background: 'var(--wd-paper-2)',
-              }}
-              data-testid='gear-bulk-dismantle'
-            >
-              <div className='flex flex-wrap items-center justify-between gap-2'>
-                <strong className='text-xs'>{t('一键批量熔炼')}</strong>
-                <div className='eq-filters'>
-                  {bulkGradeOptions.map((opt) => (
-                    <button
-                      type='button'
-                      key={opt.grade}
-                      data-testid={`gear-bulk-grade-${opt.grade}`}
-                      className={`eq-filter-btn ${bulkGrade === opt.grade ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setBulkGrade(opt.grade);
-                        setConfirmBulk(false);
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className='flex flex-wrap items-center justify-between gap-2'>
-                <span
-                  className='jn-muted na-tabular-nums'
-                  data-testid='gear-bulk-preview'
-                >
-                  {bulkEligible.length > 0
-                    ? t(
-                        '可熔炼 {{count}} 件（预计 +{{ess}} 器魂；自动跳过穿戴中与方案保护）',
-                        {
-                          count: bulkEligible.length,
-                          ess: bulkEssencePreview,
-                        },
-                      )
-                    : t('暂无符合条件的未穿戴、未受方案保护法器')}
-                </span>
-                {confirmBulk ? (
-                  <div className='eq-btn-group'>
-                    <Button
-                      size='small'
-                      type='danger'
-                      theme='solid'
-                      icon={<Trash2 size={12} />}
-                      data-testid='gear-bulk-confirm'
-                      disabled={busy || bulkEligible.length === 0}
-                      onClick={handleBatchDismantle}
-                    >
-                      {t('确认熔炼（{{count}}件 · +{{ess}}魂）', {
-                        count: bulkEligible.length,
-                        ess: bulkEssencePreview,
-                      })}
-                    </Button>
-                    <Button
-                      size='small'
-                      disabled={busy}
-                      data-testid='gear-bulk-cancel'
-                      onClick={() => setConfirmBulk(false)}
-                    >
-                      {t('取消')}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    size='small'
-                    type='danger'
-                    icon={<Trash2 size={12} />}
-                    data-testid='gear-bulk-trigger'
-                    disabled={busy || bulkEligible.length === 0}
-                    onClick={() => setConfirmBulk(true)}
-                  >
-                    {t('一键批量熔炼')}
-                  </Button>
-                )}
-              </div>
-            </div>
+            <BatchDismantlePanel
+              key={[slotFilter, ...equippedIds].join(',')}
+              gearBag={gearBag}
+              equippedIds={equippedIds}
+              presetGearIds={presetGearIds}
+              equipRules={equipRules}
+              tideBonusPct={tideDismantleBonus}
+              bulkGrade={bulkGrade}
+              setBulkGrade={setBulkGrade}
+              busy={busy}
+              act={act}
+              testIdPrefix='gear'
+            />
 
             <GearInheritPanel
               gearBag={gearBag}

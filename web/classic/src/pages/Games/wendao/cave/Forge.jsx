@@ -79,6 +79,162 @@ const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
   return ess;
 };
 
+// 批量范围始终是整个行囊。清单只保存编号和数值，避免同步时引用到已变更的法器。
+export const BatchDismantlePanel = ({
+  gearBag,
+  equippedIds,
+  presetGearIds,
+  equipRules,
+  tideBonusPct,
+  bulkGrade,
+  setBulkGrade,
+  busy,
+  act,
+  testIdPrefix,
+}) => {
+  const { t } = useTranslation();
+  const [frozen, setFrozen] = useState(null);
+  const bulkGradeOptions = [
+    { grade: 0, label: t('仅凡品') },
+    { grade: 1, label: t('良品及以下') },
+    { grade: 2, label: t('上品及以下') },
+  ];
+
+  let preview = frozen;
+  if (!preview) {
+    preview = { ids: [], stone: 0, iron: 0, essence: 0 };
+    for (const gear of gearBag) {
+      if (
+        gear.quality > bulkGrade ||
+        equippedIds.has(gear.id) ||
+        presetGearIds.has(gear.id)
+      ) {
+        continue;
+      }
+      const realm = gear.realm || 0;
+      preview.ids.push(gear.id);
+      preview.stone += 30 + realm * 25 + gear.quality * 15;
+      preview.iron += 15 + realm * 12 + gear.quality * 8;
+      preview.essence += calcDismantleEssence(gear, equipRules, tideBonusPct);
+    }
+    preview.ids.sort((a, b) => a - b);
+  }
+
+  const handleBatchDismantle = () => {
+    if (busy || !preview.ids.length) return;
+    if (!frozen) {
+      setFrozen(preview);
+      return;
+    }
+    setFrozen(null);
+    return act('batch_dismantle_gear', {
+      grade: bulkGrade,
+      dismantle_preview: frozen,
+    });
+  };
+
+  return (
+    <div
+      className='flex flex-col gap-2 rounded-xl border p-2.5'
+      style={{
+        borderColor: 'var(--wd-line-2, var(--semi-color-border))',
+        background: 'var(--wd-paper-2)',
+      }}
+      data-testid={`${testIdPrefix}-bulk-dismantle`}
+    >
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <strong className='text-xs'>
+          {t('一键批量熔炼')} ·{' '}
+          {t('法器行囊：{{have}} / {{max}}', {
+            have: gearBag.length,
+            max: equipRules?.max_bag || 40,
+          })}
+        </strong>
+        <div className='eq-filters'>
+          {bulkGradeOptions.map((opt) => (
+            <button
+              type='button'
+              key={opt.grade}
+              data-testid={`${testIdPrefix}-bulk-grade-${opt.grade}`}
+              className={`eq-filter-btn ${bulkGrade === opt.grade ? 'is-active' : ''}`}
+              onClick={() => {
+                setBulkGrade(opt.grade);
+                setFrozen(null);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <span
+          className='jn-muted na-tabular-nums'
+          data-testid={`${testIdPrefix}-bulk-preview`}
+        >
+          {preview.ids.length > 0
+            ? t(
+                '可熔炼 {{count}} 件（预计 +{{ess}} 器魂；自动跳过穿戴中与方案保护）',
+                {
+                  count: preview.ids.length,
+                  ess: preview.essence,
+                },
+              )
+            : t('暂无符合条件的未穿戴、未受方案保护法器')}
+          {preview.ids.length > 0 && (
+            <span className='block'>
+              {t('灵石 +{{n}}', { n: preview.stone })} ·{' '}
+              {t('玄铁 +{{n}}', { n: preview.iron })}
+            </span>
+          )}
+          {frozen && (
+            <span className='block break-words'>
+              {frozen.ids.map((id) => `#${id}`).join(' · ')}
+            </span>
+          )}
+        </span>
+        {frozen ? (
+          <div className='eq-btn-group'>
+            <Button
+              size='small'
+              type='danger'
+              theme='solid'
+              icon={<Trash2 size={12} />}
+              data-testid={`${testIdPrefix}-bulk-confirm`}
+              disabled={busy || preview.ids.length === 0}
+              onClick={handleBatchDismantle}
+            >
+              {t('确认熔炼（{{count}}件 · +{{ess}}魂）', {
+                count: preview.ids.length,
+                ess: preview.essence,
+              })}
+            </Button>
+            <Button
+              size='small'
+              disabled={busy}
+              data-testid={`${testIdPrefix}-bulk-cancel`}
+              onClick={() => setFrozen(null)}
+            >
+              {t('取消')}
+            </Button>
+          </div>
+        ) : (
+          <Button
+            size='small'
+            type='danger'
+            icon={<Trash2 size={12} />}
+            data-testid={`${testIdPrefix}-bulk-trigger`}
+            disabled={busy || preview.ids.length === 0}
+            onClick={handleBatchDismantle}
+          >
+            {t('一键批量熔炼')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const DEFAULT_GEAR_ENCHANTS = [
   { key: 'edge', stat: 'damage', val: 6 },
   { key: 'swift', stat: 'speed', val: 6 },
@@ -471,7 +627,6 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const [lockedAffix, setLockedAffix] = useState({});
   const [flash, setFlash] = useState(null);
   const [bulkGrade, setBulkGrade] = useState(0);
-  const [confirmBulk, setConfirmBulk] = useState(false);
   const [enchantOpenId, setEnchantOpenId] = useState(null);
   const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
   const maxRefine = info?.refine?.steps?.length ?? 10;
@@ -556,30 +711,6 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
 
   const handleDismantle = async (gearId) => {
     await act('dismantle_gear', { index: gearId });
-  };
-
-  const bulkEligible = gearBag.filter(
-    (g) =>
-      g.quality <= bulkGrade &&
-      !equippedIds.has(g.id) &&
-      !presetGearIds.has(g.id),
-  );
-  const bulkEssencePreview = bulkEligible.reduce(
-    (sum, g) => sum + calcDismantleEssence(g, equipRules, tideDismantleBonus),
-    0,
-  );
-  const bulkGradeOptions = [
-    { grade: 0, label: t('仅凡品') },
-    { grade: 1, label: t('良品及以下') },
-    { grade: 2, label: t('上品及以下') },
-  ];
-
-  const handleBatchDismantle = async () => {
-    if (bulkEligible.length === 0) return;
-    const data = await act('batch_dismantle_gear', { grade: bulkGrade });
-    if (data !== undefined) {
-      setConfirmBulk(false);
-    }
   };
 
   const realmIdx = Math.min(
@@ -821,87 +952,19 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
             )}
           </p>
           {sortedBag.length > 0 && (
-            <div
-              className='flex flex-col gap-2 rounded-xl border p-2.5'
-              style={{
-                borderColor: 'var(--wd-line-2, var(--semi-color-border))',
-                background: 'var(--wd-paper-2)',
-              }}
-              data-testid='forge-bulk-dismantle'
-            >
-              <div className='flex flex-wrap items-center justify-between gap-2'>
-                <strong className='text-xs'>{t('一键批量熔炼')}</strong>
-                <div className='eq-filters'>
-                  {bulkGradeOptions.map((opt) => (
-                    <button
-                      type='button'
-                      key={opt.grade}
-                      data-testid={`forge-bulk-grade-${opt.grade}`}
-                      className={`eq-filter-btn ${bulkGrade === opt.grade ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setBulkGrade(opt.grade);
-                        setConfirmBulk(false);
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className='flex flex-wrap items-center justify-between gap-2'>
-                <span
-                  className='jn-muted na-tabular-nums'
-                  data-testid='forge-bulk-preview'
-                >
-                  {bulkEligible.length > 0
-                    ? t(
-                        '可熔炼 {{count}} 件（预计 +{{ess}} 器魂；自动跳过穿戴中与方案保护）',
-                        {
-                          count: bulkEligible.length,
-                          ess: bulkEssencePreview,
-                        },
-                      )
-                    : t('暂无符合条件的未穿戴、未受方案保护法器')}
-                </span>
-                {confirmBulk ? (
-                  <div className='eq-btn-group'>
-                    <Button
-                      size='small'
-                      type='danger'
-                      theme='solid'
-                      icon={<Trash2 size={12} />}
-                      data-testid='forge-bulk-confirm'
-                      disabled={busy || bulkEligible.length === 0}
-                      onClick={handleBatchDismantle}
-                    >
-                      {t('确认熔炼（{{count}}件 · +{{ess}}魂）', {
-                        count: bulkEligible.length,
-                        ess: bulkEssencePreview,
-                      })}
-                    </Button>
-                    <Button
-                      size='small'
-                      disabled={busy}
-                      data-testid='forge-bulk-cancel'
-                      onClick={() => setConfirmBulk(false)}
-                    >
-                      {t('取消')}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    size='small'
-                    type='danger'
-                    icon={<Trash2 size={12} />}
-                    data-testid='forge-bulk-trigger'
-                    disabled={busy || bulkEligible.length === 0}
-                    onClick={() => setConfirmBulk(true)}
-                  >
-                    {t('一键批量熔炼')}
-                  </Button>
-                )}
-              </div>
-            </div>
+            <BatchDismantlePanel
+              key={[...equippedIds].sort((a, b) => a - b).join(',')}
+              gearBag={gearBag}
+              equippedIds={equippedIds}
+              presetGearIds={presetGearIds}
+              equipRules={equipRules}
+              tideBonusPct={tideDismantleBonus}
+              bulkGrade={bulkGrade}
+              setBulkGrade={setBulkGrade}
+              busy={busy}
+              act={act}
+              testIdPrefix='forge'
+            />
           )}
           {sortedBag.length > 0 && (
             <GearInheritPanel

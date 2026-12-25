@@ -931,14 +931,22 @@ func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
 	return append(evs, s.gain(refund)...), nil
 }
 
+// BatchDismantlePreview 是确认时按编号升序排列的法器清单与预计总返还。
+type BatchDismantlePreview struct {
+	IDs     []int `json:"ids"`
+	Stone   int   `json:"stone"`
+	Iron    int   `json:"iron"`
+	Essence int   `json:"essence"`
+}
+
 // batchDismantleGear 一键批量熔炼行囊中品质 <= maxGrade(0..2) 且未穿戴、未受配装方案保护的全部法器。
-func (h *Hero) batchDismantleGear(s *Sect, maxGrade int) ([]Ev, error) {
+func (h *Hero) batchDismantleGear(s *Sect, maxGrade int, preview *BatchDismantlePreview) ([]Ev, error) {
 	if maxGrade < 0 || maxGrade > MaxBatchDismantleGrade {
 		return nil, ErrAction
 	}
 	day := activeTideDay(h, s)
 	remaining := make([]*Gear, 0, len(h.GearBag))
-	count := 0
+	ids := make([]int, 0, len(h.GearBag))
 	totalEssence := 0
 	var totalRefund Cost
 	for _, g := range h.GearBag {
@@ -947,7 +955,7 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int) ([]Ev, error) {
 		}
 		if g.Quality <= maxGrade && !h.isGearEquipped(g.Id) && !h.IsGearInPreset(g.Id) {
 			ess, refund := DismantleYieldAt(g, day)
-			count++
+			ids = append(ids, g.Id)
 			totalEssence += ess
 			totalRefund.Stone += refund.Stone
 			totalRefund.Ore += refund.Ore
@@ -955,13 +963,28 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int) ([]Ev, error) {
 		}
 		remaining = append(remaining, g)
 	}
-	if count == 0 {
+	// 在改动行囊前核对整批，最后一件也被保护时仍应提示重新确认。
+	if preview != nil {
+		if len(ids) == 0 || len(ids) > MaxGearBag || len(ids) != len(preview.IDs) ||
+			totalRefund.Stone != preview.Stone || totalRefund.Ore != preview.Iron || totalEssence != preview.Essence {
+			return nil, ErrStaleState
+		}
+		slices.Sort(ids)
+		previous := 0
+		for i, id := range ids {
+			if id <= previous || id != preview.IDs[i] {
+				return nil, ErrStaleState
+			}
+			previous = id
+		}
+	}
+	if len(ids) == 0 {
 		return nil, ErrUnavailable
 	}
 	h.GearBag = remaining
 	h.Essence += totalEssence
 	evs := []Ev{
-		{K: "batch_dismantle", N: count, V: totalEssence},
+		{K: "batch_dismantle", N: len(ids), V: totalEssence},
 		{K: "hero_essence", N: totalEssence},
 	}
 	return append(evs, s.gain(totalRefund)...), nil

@@ -142,7 +142,7 @@ func actHero(c *gin.Context) {
 	}
 	requestId := action.RequestId
 	action.RequestId = ""
-	// 直接对嵌入的 HeroAction 取摘要，包含显式的零级报价与散功快照，省略时保留旧收据。
+	// 嵌入的 HeroAction 直接接收零级报价、散功快照与批量熔炼预览，省略时保留旧收据摘要。
 	sum, err := wendaoRequestSum("hero", action)
 	if err != nil {
 		common.ApiError(c, err)

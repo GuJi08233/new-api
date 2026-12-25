@@ -181,6 +181,121 @@ func TestWendaoHeroLegacyCaveReceipts(t *testing.T) {
 	}
 }
 
+func TestWendaoHeroBatchDismantlePreview(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return time.Date(2026, 1, 4, 12, 0, 0, 0, time.Local) }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Sect.Res = wendao.Cost{}
+		save.Hero.GearBag = []*wendao.Gear{
+			{Id: 1, Slot: wendao.EquipWeaponCharm}, {Id: 2, Slot: wendao.EquipRobe}, {Id: 3, Slot: wendao.EquipPendant},
+		}
+		save.Hero.Equipped = map[string]int{wendao.EquipWeaponCharm: 1}
+		save.Hero.BuildPresets = []*wendao.BuildPreset{nil, nil, {Equip: map[string]int{wendao.EquipRobe: 2}}}
+	})
+	preview := map[string]any{"ids": []int{3}, "stone": 30, "iron": 15, "essence": 8}
+	req := map[string]any{
+		"action": "batch_dismantle_gear", "grade": 0, "request_id": "batch-preview", "dismantle_preview": preview,
+	}
+	rejectUnchanged := func() {
+		t.Helper()
+		before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, path, req))
+		after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "过期确认不能写入存档或收据")
+	}
+
+	// 只有省略预览才兼容按档位执行。即使返还完全匹配，空清单也不能放行。
+	for _, empty := range []map[string]any{
+		{},
+		{"ids": nil, "stone": 30, "iron": 15, "essence": 8},
+		{"ids": []int{}, "stone": 30, "iron": 15, "essence": 8},
+	} {
+		req["dismantle_preview"] = empty
+		rejectUnchanged()
+	}
+	req["dismantle_preview"] = preview
+
+	// 另一页面删除第三套方案，或在仍有保护时锻出 #4。
+	player.ok(http.MethodPost, path, map[string]any{"action": "delete_build_preset", "index": 2})
+	rejectUnchanged()
+	req["dismantle_preview"] = map[string]any{"ids": []int{3, 2}, "stone": 60, "iron": 30, "essence": 16}
+	rejectUnchanged()
+	req["dismantle_preview"] = preview
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.BuildPresets = []*wendao.BuildPreset{nil, nil, {Equip: map[string]int{wendao.EquipRobe: 2}}}
+		save.Hero.GearBag = append(save.Hero.GearBag, &wendao.Gear{Id: 4, Slot: wendao.EquipBoots})
+	})
+	rejectUnchanged()
+	// 仅剩同价的 #5 可熔炼，件数和返还均未变化。
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.GearBag = append(save.Hero.GearBag[:2], &wendao.Gear{Id: 5, Slot: wendao.EquipPendant})
+	})
+	rejectUnchanged()
+	preview["ids"] = []int{5}
+	preview["iron"] = 14
+	rejectUnchanged()
+	preview["iron"] = 15
+	player.ok(http.MethodPost, path, req)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, req)["replayed"])
+	preview["ids"] = []int{3}
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, path, req))
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.Len(t, save.Hero.GearBag, 2)
+	assert.Equal(t, []int{1, 2}, []int{save.Hero.GearBag[0].Id, save.Hero.GearBag[1].Id})
+	assert.Equal(t, 8, save.Hero.Essence)
+	assert.Equal(t, wendao.Cost{Stone: 30, Ore: 15}, save.Sect.Res)
+
+	// 旧页面仍可按档位熔炼，收据与引入预览前的同一请求完全一致。
+	player.ok(http.MethodPost, path, map[string]any{"action": "delete_build_preset", "index": 2})
+	legacy := map[string]any{"action": "batch_dismantle_gear", "grade": 0, "request_id": "batch-legacy"}
+	player.ok(http.MethodPost, path, legacy)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, legacy)["replayed"])
+	save, err = loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, save.Receipt("batch-legacy"))
+	assert.Equal(t, "cd29621483bee371f87d805d224d9709", save.Receipt("batch-legacy").Sum)
+	require.Len(t, save.Hero.GearBag, 1)
+	assert.Equal(t, 1, save.Hero.GearBag[0].Id)
+	assert.Equal(t, 16, save.Hero.Essence)
+	assert.Equal(t, wendao.Cost{Stone: 60, Ore: 30}, save.Sect.Res)
+}
+
+func TestWendaoHeroBatchDismantleAcrossMidnight(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	before := time.Date(2026, 1, 4, 23, 59, 59, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return before }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.GearBag = []*wendao.Gear{{Id: 3, Slot: wendao.EquipPendant}}
+	})
+	snapshot, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	// 拿到锁时已进入玄铁脉涌，目标仍为 #3，只有器魂从 8 变成了 10。
+	crossMidnightOnSaveLock(t, env, before)
+	req := map[string]any{
+		"action": "batch_dismantle_gear", "grade": 0, "request_id": "batch-midnight",
+		"dismantle_preview": map[string]any{"ids": []int{3}, "stone": 30, "iron": 15, "essence": 8},
+	}
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, path, req))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, snapshot, after, "跨日冲突不能写入切日结果、资源、行囊或收据")
+}
+
 func TestHeroElixirOverwriteConflict(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())

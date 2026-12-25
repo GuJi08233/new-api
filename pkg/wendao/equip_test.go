@@ -539,6 +539,72 @@ func TestEquipBatchDismantleAndProtection(t *testing.T) {
 	assert.Equal(t, []int{1, 2, 6}, []int{h.GearBag[0].Id, h.GearBag[1].Id, h.GearBag[2].Id})
 }
 
+func TestBatchDismantleRejectsStalePreview(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Hero)
+	}{
+		{"release preset", func(h *Hero) { h.BuildPresets = nil }},
+		{"forge another", func(h *Hero) { h.GearBag = append(h.GearBag, &Gear{Id: 4, Slot: EquipBoots}) }},
+		{"replace for same yield", func(h *Hero) { h.GearBag[2] = &Gear{Id: 5, Slot: EquipPendant} }},
+		{"equip last target", func(h *Hero) { h.Equipped[EquipPendant] = 3 }},
+		{"protect last target", func(h *Hero) { h.BuildPresets[2].Equip[EquipPendant] = 3 }},
+		{"enhance target", func(h *Hero) { h.GearBag[2].Enhance++ }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h := save.Hero
+			h.GearBag = []*Gear{{Id: 1, Slot: EquipWeaponCharm}, {Id: 2, Slot: EquipRobe}, {Id: 3, Slot: EquipPendant}}
+			h.Equipped = map[string]int{EquipWeaponCharm: 1}
+			h.BuildPresets = []*BuildPreset{nil, nil, {Equip: map[string]int{EquipRobe: 2}}}
+			action := HeroAction{Type: "batch_dismantle_gear", Grade: 0, DismantlePreview: &BatchDismantlePreview{
+				IDs: []int{3}, Stone: 30, Iron: 15, Essence: 8,
+			}}
+			tc.change(h)
+			bag, res, essence := slices.Clone(h.GearBag), save.Sect.Res, h.Essence
+			evs, err := save.HeroApply(action, 0, "2026-01-04", 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			assert.Empty(t, evs)
+			assert.Equal(t, bag, h.GearBag)
+			assert.Equal(t, res, save.Sect.Res)
+			assert.Equal(t, essence, h.Essence)
+		})
+	}
+}
+
+func TestBatchDismantleOrderedPreviewAndTide(t *testing.T) {
+	const ironDay = "2026-01-05"
+	require.Equal(t, TideIronVein, TideOfDay(ironDay).Key)
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	h.GearBag = []*Gear{
+		{Id: 4, Slot: EquipBoots, Quality: 1, Realm: 1, Enhance: 1},
+		{Id: 3, Slot: EquipPendant},
+	}
+	save.Sect.Res = Cost{Stone: 1, Ore: 2}
+	h.Day = ironDay
+	// 玄铁脉涌逐件取整，8 和 29 分别返还 10 和 35 魂。
+	for _, preview := range []BatchDismantlePreview{
+		{},
+		{IDs: []int{4, 3}, Stone: 100, Iron: 50, Essence: 45},
+		{IDs: []int{3, 3}, Stone: 100, Iron: 50, Essence: 45},
+		{IDs: []int{3, 4}, Stone: 99, Iron: 50, Essence: 45},
+		{IDs: []int{3, 4}, Stone: 100, Iron: 49, Essence: 45},
+		{IDs: []int{3, 4}, Stone: 100, Iron: 50, Essence: 37}, // 前一日的报价
+	} {
+		_, err := h.batchDismantleGear(save.Sect, 1, &preview)
+		require.ErrorIs(t, err, ErrStaleState, "%+v", preview)
+	}
+	evs, err := save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: 1, DismantlePreview: &BatchDismantlePreview{
+		IDs: []int{3, 4}, Stone: 100, Iron: 50, Essence: 45,
+	}}, 0, ironDay, 0)
+	require.NoError(t, err)
+	assert.Empty(t, h.GearBag)
+	assert.Equal(t, 45, h.Essence)
+	assert.Equal(t, Cost{Stone: 101, Ore: 52}, save.Sect.Res)
+	assert.Contains(t, evs, Ev{K: "batch_dismantle", N: 2, V: 45})
+}
+
 func TestEquipEnchantRulesModsScoreAndHasEnchantedGear(t *testing.T) {
 	rules := EquipRulesOf()
 	assert.Equal(t, EnchantMinForge, rules.EnchantMinForge)

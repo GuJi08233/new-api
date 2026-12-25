@@ -1155,7 +1155,10 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
         .findByProps({ 'data-testid': 'gear-bulk-confirm' })
         .props.onClick();
     });
-    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', { grade: 1 });
+    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', {
+      grade: 1,
+      dismantle_preview: { ids: [3, 4], stone: 100, iron: 50, essence: 34 },
+    });
 
     // 2. Forge.jsx 洗练熔炼栏：切到上品及以下(3 件, 10 + 24 + 42 = 76 魂)并确认
     await act(async () => {
@@ -1214,7 +1217,10 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
         .findByProps({ 'data-testid': 'forge-bulk-confirm' })
         .props.onClick();
     });
-    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', { grade: 2 });
+    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', {
+      grade: 2,
+      dismantle_preview: { ids: [3, 4, 5], stone: 160, iron: 81, essence: 76 },
+    });
   });
 
   test('Forge 与 Gear 展示灵纹印记徽章、6 道灵纹附魔选择器与灵韵继承转移面板', async () => {
