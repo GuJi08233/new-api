@@ -7776,3 +7776,54 @@ test('R25-CN cave advisor uses complete, localized labels outside the protected 
     }
   }
 });
+
+test('Pill refine has a complete seven-language contract after the protected game block', () => {
+  const prefix = 'games.wendao.pillRefine.';
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales.en).filter((key) =>
+    key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(33);
+  const simplifiedTraditionalResidues =
+    /[试灵药择炼炉还报阶与开结获请选为这当时显条数经绪胜败动励奖备尝师态戏标检横点环盘离竖线组终说跃车轨载过远连迹销键隐难]/u;
+  for (const lang of LOCALES) {
+    const translation = locales[lang];
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys, lang).toEqual(expected);
+    const all = Object.keys(translation);
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(simplifiedTraditionalResidues);
+      } else if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+  const japaneseText = expected
+    .map((key) => locales.ja[key].replace(INTERPOLATION_RE, ''))
+    .join('');
+  expect(japaneseText).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+  for (const key of expected) {
+    const value = locales.ja[key];
+    const context = `ja · ${key}`;
+    expect(value, context).not.toBe(locales.en[key]);
+    expect(value, context).not.toBe(locales['zh-CN'][key]);
+    expect(value, context).not.toBe(locales['zh-TW'][key]);
+    expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[a-z]/i);
+  }
+});

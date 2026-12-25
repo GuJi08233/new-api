@@ -92,6 +92,7 @@ type Save struct {
 	SteleCipherArchive     []Receipt `json:"stele_cipher_archive,omitempty"`
 	GardenBrewArchive      []Receipt `json:"garden_brew_archive,omitempty"`
 	MarketAppraiseArchive  []Receipt `json:"market_appraise_archive,omitempty"`
+	PillRefineArchive      []Receipt `json:"pill_refine_archive,omitempty"`
 	// Seen 是最近一次可见页面心跳；Back 是这一次长时间离开后回来的结算说明，见 Resume。
 	Seen int64         `json:"seen,omitempty"`
 	Back *ReturnReport `json:"back,omitempty"`
@@ -155,7 +156,8 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "relic_dig") ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
-				strings.Contains(fieldErr.Field, "market_appraise")) {
+				strings.Contains(fieldErr.Field, "market_appraise") ||
+				strings.Contains(fieldErr.Field, "pill_refine")) {
 				return nil, ErrStaleState
 			}
 			return nil, err

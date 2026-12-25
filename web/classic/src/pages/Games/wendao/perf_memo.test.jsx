@@ -67,6 +67,7 @@ import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import GearRatingCard from './journey/GearRatingCard';
 import ForgeTemperCard from './cave/ForgeTemperCard';
+import PillRefineCard from './cave/PillRefineCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import TalismanSealCard from './world/TalismanSealCard';
 import RealmCompassCard from './journey/RealmCompassCard';
@@ -171,6 +172,12 @@ const shop = {
   ],
 };
 const noOp = () => {};
+const pillRefineMemoView = {
+  day: '2023-11-14',
+  probes: [],
+  done: false,
+  solves: 0,
+};
 const temper = {
   day: '2023-11-14',
   steps: [],
@@ -479,6 +486,42 @@ test('九宫遗府选中石室后不订阅时钟，父级每秒刷新不重绘�
     expect(tree.root.findByType('time').children).toEqual([String(now)]);
     expect(tree.root.findByType('section').props).toBe(section);
     tiles().forEach((props, i) => expect(props).toBe(initial[i]));
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('九转丹诀不订阅共享时钟，心跳一秒不触发重绘', () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  let tree;
+  let renders = 0;
+  const Card = (props) => {
+    renders += 1;
+    return <PillRefineCard {...props} />;
+  };
+  try {
+    act(() => {
+      tree = create(
+        <WendaoClockContext.Provider value={clock}>
+          <Card view={pillRefineMemoView} act={noOp} />
+        </WendaoClockContext.Provider>,
+      );
+    });
+    const initial = renders;
+    act(() => {
+      now += 1;
+      for (const listener of listeners) listener();
+    });
+    expect(renders).toBe(initial);
   } finally {
     act(() => tree?.unmount());
   }

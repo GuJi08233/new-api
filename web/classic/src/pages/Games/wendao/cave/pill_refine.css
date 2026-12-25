@@ -1,0 +1,176 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-pill-refine {
+  contain: layout style;
+  min-width: 0;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 14px;
+  padding: 12px;
+  background: linear-gradient(145deg, var(--wd-paper-2), rgba(30, 87, 84, 0.08));
+}
+
+.wd-pill-refine-head,
+.wd-pill-refine-row,
+.wd-pill-refine-actions,
+.wd-pill-refine-fire {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wd-pill-refine-head {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wd-pill-refine-kicker,
+.wd-pill-refine-count,
+.wd-pill-refine-row,
+.wd-pill-refine-result span,
+.wd-pill-refine-rule {
+  color: var(--wd-muted, var(--semi-color-text-2));
+  font-size: 12px;
+}
+
+.wd-pill-refine-head h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+
+.wd-pill-refine-head p {
+  margin: 0;
+  color: var(--wd-muted, var(--semi-color-text-2));
+  font-size: 12px;
+}
+
+.wd-pill-refine-herbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.wd-pill-refine button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.wd-pill-refine button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.wd-pill-refine-herb {
+  display: flex;
+  min-width: 0 !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+}
+
+.wd-pill-refine-herb span {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.wd-pill-refine-herb.is-selected,
+.wd-pill-refine-fire button.is-selected {
+  border-color: #2f7b73;
+  background: rgba(47, 123, 115, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(47, 123, 115, 0.2);
+}
+
+.wd-pill-refine-herb.is-yang { color: #a24e3c; }
+.wd-pill-refine-herb.is-yin { color: #3976a0; }
+.wd-pill-refine-herb.is-warm { color: #9a6a32; }
+.wd-pill-refine-herb.is-cool { color: #527e8e; }
+
+.wd-pill-refine-fire {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.wd-pill-refine-fire button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+}
+
+.wd-pill-refine-actions {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.wd-pill-refine-actions button {
+  padding: 6px 12px;
+}
+
+.wd-pill-refine-actions .is-primary {
+  border-color: #2f7b73;
+  color: #fff;
+  background: #2f7b73;
+}
+
+.wd-pill-refine-report,
+.wd-pill-refine-result {
+  margin-top: 10px;
+  border-top: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  padding-top: 8px;
+}
+
+.wd-pill-refine-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.wd-pill-refine-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  align-items: center;
+}
+
+.wd-pill-refine-result b { color: #8e5e2e; }
+.wd-pill-refine-alert { margin: 8px 0 0; color: var(--semi-color-danger); font-size: 12px; }
+
+@media (max-width: 360px) {
+  .wd-pill-refine { padding: 9px; }
+  .wd-pill-refine-herbs { gap: 3px; }
+  .wd-pill-refine-herb { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-pill-refine *,
+  .wd-pill-refine *::before,
+  .wd-pill-refine *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

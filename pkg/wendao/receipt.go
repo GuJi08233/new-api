@@ -51,6 +51,11 @@ type Receipt struct {
 	RelicDig             *RelicDigState        `json:"relic_dig,omitempty"`
 	RelicDigEvents       []Ev                  `json:"relic_dig_events,omitempty"`
 	RelicDigMAC          string                `json:"relic_dig_mac,omitempty"`
+	PillRefine           *PillRefineResult     `json:"pill_refine,omitempty"`
+	PillRefineEvents     []Ev                  `json:"pill_refine_events,omitempty"`
+	// PillRefineMAC binds the private daily-game snapshot and its settlement
+	// events. It is never copied into a public view.
+	PillRefineMAC string `json:"pill_refine_mac,omitempty"`
 	// 观星收据是当步的私有快照，重放时重新核对线索并生成公开视图。
 	StarObservatory       *StarObservatoryState `json:"star_observatory,omitempty"`
 	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
@@ -140,14 +145,16 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.MarketAppraiseArchive = append(s.MarketAppraiseArchive, *r)
 	case r.GardenBrew != nil:
 		s.GardenBrewArchive = append(s.GardenBrewArchive, *r)
+	case r.PillRefine != nil:
+		s.PillRefineArchive = append(s.PillRefineArchive, *r)
 	}
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
 	for _, archive := range [][]Receipt{
-		s.ArenaDrillArchive, s.RelicDigArchive, s.TalismanSealArchive, s.SteleCipherArchive,
-		s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive,
-		s.MarketAppraiseArchive,
+		s.ArenaDrillArchive, s.RelicDigArchive, s.TalismanSealArchive, s.PillRefineArchive,
+		s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive,
+		s.StarObservatoryArchive, s.MarketAppraiseArchive,
 	} {
 		for i := range archive {
 			if archive[i].Id == id {
@@ -209,6 +216,7 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
 	s.MarketAppraiseArchive = slices.DeleteFunc(s.MarketAppraiseArchive, expired)
+	s.PillRefineArchive = slices.DeleteFunc(s.PillRefineArchive, expired)
 	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。
 	kept := 0
 	var conflict error

@@ -34,6 +34,7 @@ import { useWendaoNow } from '../context';
 import { getElixirText, getFireText, getGradeNames, gradeOdds } from './text';
 import { brewPreview, furnaceBaseScore } from './alchemy_codex';
 import AlchemyCodexPanel from './AlchemyCodexPanel';
+import PillRefineCard from './PillRefineCard';
 
 // 品质的几率写成"上品 30% · 中品 45% · 下品 25%"。
 const Odds = ({ score, rules }) => {
@@ -236,6 +237,7 @@ const Furnace = ({
           })}
         </span>
       </div>
+      {hero.pill_refine && <PillRefineCard view={hero.pill_refine} busy={busy} act={act} />}
       {buffs.length > 0 && (
         <div className='cv-buffs'>
           {buffs.map(([id, buff]) => (

@@ -72,6 +72,8 @@ type Hero struct {
 	RealmCompassReward   *RealmCompassReward  `json:"realm_compass_reward,omitempty"`
 	// 观星台沿用 23 版存档，首次感应前不写盘面。
 	StarObservatory *StarObservatoryState `json:"star_observatory,omitempty"`
+	// 丹室每日阴阳火候配伍。种子和请求收据只在服务端保存，公开视图仅有脱敏反馈。
+	PillRefine *PillRefineState `json:"pill_refine,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
@@ -1914,6 +1916,7 @@ type HeroView struct {
 	Incense        *CaveIncenseView    `json:"incense,omitempty"`
 	// 观星台仅由带登录用户身份的视图填入公开线索。
 	StarObservatory *StarObservatoryView `json:"star_observatory,omitempty"`
+	PillRefine      *PillRefineView      `json:"pill_refine,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`

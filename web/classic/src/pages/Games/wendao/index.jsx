@@ -81,6 +81,8 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'batch_dismantle_gear',
   'tree_dew',
   'light_incense',
+  'pill_refine_probe',
+  'pill_refine_settle',
 ]);
 
 // 洞府一级板块：共享统一 Store 中的主角与库房状态，操作后回写 Store 并返回服务端 data 供器室闪光与灵兽改名使用。
@@ -128,8 +130,11 @@ export const CaveStage = () => {
       setBusy(true);
       setError('');
       const temperTrial = action === 'forge_temper_trial';
+      const pillRefineAction =
+        action === 'pill_refine_probe' || action === 'pill_refine_settle';
       try {
-        const body = temperTrial ? fields : { action, ...fields };
+        const body =
+          temperTrial || pillRefineAction ? fields : { action, ...fields };
         // 同日同一解法在断网后手动重试也复用原编号。
         if (action === 'tune_array') {
           body.request_id = requestReceiptFor(
@@ -147,10 +152,13 @@ export const CaveStage = () => {
         const response = await gamePostOnce(
           temperTrial
             ? '/api/game/wendao/cave/forge/temper'
-            : '/api/game/wendao/hero/action',
+            : pillRefineAction
+              ? `/api/game/wendao/pill-refine/${action === 'pill_refine_probe' ? 'probe' : 'settle'}`
+              : '/api/game/wendao/hero/action',
           body,
           t,
         );
+        if (!latestHero.current) return null;
         if (temperTrial) {
           // 请求在途时心跳可能已经换日，或读到了另一页面推进后的炉况。
           const current = latestHero.current;
@@ -167,6 +175,27 @@ export const CaveStage = () => {
               updated.day < board.day ||
               (updated.day === board.day &&
                 updated.steps.length < board.steps.length))
+          ) {
+            await syncTravelHero();
+            return null;
+          }
+        }
+        if (pillRefineAction && response.data) {
+          // A response from yesterday must never overwrite a newer board. This
+          // also protects the settled recipe when an old probe is replayed.
+          const current = latestHero.current;
+          const board = current?.pill_refine;
+          const incoming = response.data?.hero;
+          const updated = incoming?.pill_refine;
+          if (
+            !board ||
+            board.day !== fields.expected_day ||
+            !updated ||
+            updated.day !== board.day ||
+            incoming?.now < current.now ||
+            (Array.isArray(updated.probes) &&
+              updated.probes.length < board.probes.length) ||
+            (board.done && !updated.done)
           ) {
             await syncTravelHero();
             return null;
@@ -191,7 +220,7 @@ export const CaveStage = () => {
             await syncTravelHero();
           }
           // 淬锋错误随当步控件显示，换日、推进或离开后不在页面底部留下旧提示。
-          if (temperTrial)
+          if (temperTrial || pillRefineAction)
             return response.network || !response.error
               ? null
               : { error: response.error };
@@ -219,6 +248,15 @@ export const CaveStage = () => {
                   )) ||
                 (temperTrial &&
                   ['res', 'hero_essence', 'hero_forge_trial'].includes(ev.k)) ||
+                (pillRefineAction &&
+                  [
+                    'res',
+                    'hero_essence',
+                    'hero_exp',
+                    'hero_layer',
+                    'hero_bottleneck',
+                    'hero_pill_refine',
+                  ].includes(ev.k)) ||
                 ev.k === 'fortune_tree',
             )
           ) {
@@ -238,7 +276,7 @@ export const CaveStage = () => {
         return data;
       } finally {
         busyRef.current = false;
-        if (!temperTrial || latestHero.current) setBusy(false);
+        if (latestHero.current) setBusy(false);
       }
     },
     [

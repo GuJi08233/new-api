@@ -62,6 +62,7 @@ test.each([
   ],
   ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
   ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
+  ['cave', 'PillRefineCard', 'pill_refine', '.wd-pill-refine', 'button'],
   [
     'sect',
     'OutpostAdvisorPanel',
@@ -175,6 +176,8 @@ test('Round 9–25 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/alchemy_codex.js',
     'wendao/cave/ForgeTemperCard.jsx',
     'wendao/cave/forge_temper.test.jsx',
+    'wendao/cave/PillRefineCard.jsx',
+    'wendao/cave/pill_refine.test.jsx',
     'wendao/cave/ForgeCodexPanel.jsx',
     'wendao/cave/forge_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',

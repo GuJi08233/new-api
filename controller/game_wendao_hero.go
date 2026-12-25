@@ -119,6 +119,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.ForgeTemper = save.ForgeTemperView(userID, now)
 		hv.StarObservatory = save.StarObservatoryView(userID, now)
 		hv.RelicDig = save.RelicDigView(userID, now)
+		hv.PillRefine = save.PillRefineView(userID, now)
 		hv.RealmCompass = save.RealmCompassView(userID, now)
 		hv.SteleCipher = save.SteleCipherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
