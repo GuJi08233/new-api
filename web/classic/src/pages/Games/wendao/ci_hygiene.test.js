@@ -77,6 +77,13 @@ test.each([
     '.sc-alliance-advisor',
     'button',
   ],
+  [
+    'sect',
+    'TournamentAdvisorPanel',
+    'tournament_advisor',
+    '.sc-tournament-advisor',
+    'button',
+  ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
@@ -115,7 +122,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (name === 'alliance_advisor') {
+        if (['alliance_advisor', 'tournament_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -157,6 +164,18 @@ test.each([
           controls[prop] = value;
         });
     });
+    if (name === 'tournament_advisor') {
+      expect(css.toString()).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+      const reduced = [];
+      css.walkAtRules('media', (media) => {
+        if (!reducedMotion.test(media.params)) return;
+        media.walkRules(selector + ' button svg', (rule) => {
+          rule.walkDecls('transition', ({ value }) => reduced.push(value));
+        });
+      });
+      expect(reduced).toContain('none');
+    }
     expect(panel.contain).toBe('layout style');
     for (const property of ['min-width', 'min-height']) {
       expect(controls[property]).toMatch(/^\d+px$/);
@@ -289,11 +308,14 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
+    'sect/TournamentAdvisorPanel.jsx',
+    'sect/tournament_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/outpost_advisor.test.jsx',
+    'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
     'sect/PatrolBountyCard.jsx',
     'sect/SectStewardBriefPanel.jsx',
@@ -468,6 +490,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'sect/TournamentAdvisorPanel.jsx',
+    'sect/tournament_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',

@@ -1001,6 +1001,202 @@ describe('PathPanel 藏经阁兑换', () => {
 });
 
 describe('宗门战力与概率预览', () => {
+  test('大比报名兼容缺展示字段的弟子，顾问不改勾选，离队弟子不占名额', () => {
+    const { value } = makeShell();
+    const onStart = mock();
+    const disciples = [
+      { id: 11, injured: 0 },
+      { id: 12, injured: 0, name: [0, 0, -1] },
+      { id: 13, injured: 0, element: 1 },
+      { id: 14, injured: 0 },
+    ];
+    const page = (list) =>
+      wrap(
+        <Tournament
+          sect={{ disciples: list }}
+          now={BASE_NOW}
+          turnstile={{ ready: true }}
+          onStart={onStart}
+        />,
+        value,
+      );
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(disciples));
+      });
+      const start = () =>
+        tree.root.findAllByType('button').find((b) => textOf(b) === '报名大比');
+      const checks = () => tree.root.findAllByProps({ type: 'checkbox' });
+      expect(start().props.disabled).toBe(false);
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'tournament-advisor-toggle' })
+          .props.onClick(),
+      );
+      expect(checks().map((b) => b.props.checked)).toEqual([
+        true,
+        true,
+        true,
+        false,
+      ]);
+      act(() => checks()[3].props.onChange({ target: { checked: true } }));
+      start().props.onClick();
+      expect(onStart).toHaveBeenLastCalledWith([11, 12, 13]);
+      act(() =>
+        tree.update(
+          page([{ ...disciples[0], mission: -1 }, ...disciples.slice(1)]),
+        ),
+      );
+      act(() => checks()[2].props.onChange({ target: { checked: true } }));
+      start().props.onClick();
+      expect(onStart).toHaveBeenLastCalledWith([12, 13, 14]);
+      act(() => tree.update(page(undefined)));
+      expect(start().props.disabled).toBe(true);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
+  test('大比精简快照仍按原下标换人、出五招，坏档保留重试与返回', () => {
+    const { value } = makeShell();
+    const onMove = mock();
+    const onRetry = mock();
+    const onBack = mock();
+    const page = (tournament, status = 'playing') =>
+      wrap(
+        <Tournament
+          round={{ status, tournament }}
+          onMove={onMove}
+          onRetry={onRetry}
+          onBack={onBack}
+          error='503'
+        />,
+        value,
+      );
+    const fighters = [null, { hp: 0 }, { id: 18, hp: 10, max_hp: 15, qi: 2 }];
+    const duel = {
+      phase: 'duel',
+      fighters,
+      current: 2,
+      pills: 1,
+      opponent: {
+        name: [0, {}, 0],
+        element: -1,
+        sect: '__proto__',
+        power: Infinity,
+      },
+      intent: 'constructor',
+      last: { mine: 'strike', theirs: 'guard', dealt: 26 },
+    };
+    let tree;
+    try {
+      act(() => {
+        tree = create(page({ phase: 'pick', fighters }));
+      });
+      const picks = tree.root.findAllByProps({ className: 'sc-pick-fighter' });
+      expect(picks.map((b) => b.props.disabled)).toEqual([true, false]);
+      picks[1].props.onClick();
+      expect(onMove).toHaveBeenCalledWith('pick', 2);
+      act(() => tree.update(page(duel)));
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'tournament-advisor-toggle' })
+          .props.onClick(),
+      );
+      const moves = () =>
+        tree.root
+          .findByProps({ className: 'sc-moves' })
+          .findAllByType('button');
+      expect(moves()).toHaveLength(5);
+      for (const button of moves()) {
+        expect(button.props.disabled).toBe(false);
+        button.props.onClick();
+      }
+      expect(onMove.mock.calls.slice(1)).toEqual([
+        ['strike'],
+        ['spell'],
+        ['guard'],
+        ['meditate'],
+        ['pill'],
+      ]);
+      expect(textOf(tree.toJSON())).toContain('造成 26 伤害');
+      expect(textOf(tree.toJSON())).not.toMatch(
+        /NaN|undefined|Infinity|object Object|{{/,
+      );
+      act(() =>
+        tree.update(
+          page({
+            ...duel,
+            fighters: [null, null, { hp: 15, max_hp: 15, qi: 1 }],
+          }),
+        ),
+      );
+      expect(moves().map((b) => b.props.disabled)).toEqual([
+        false,
+        true,
+        false,
+        false,
+        true,
+      ]);
+      act(() => tree.update(page(undefined)));
+      tree.root
+        .findAllByType('button')
+        .find((b) => textOf(b) === '重试')
+        .props.onClick();
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      act(() => tree.update(page(undefined, 'finished')));
+      tree.root
+        .findAllByType('button')
+        .find((b) => textOf(b) === '回到宗门')
+        .props.onClick();
+      expect(onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
+  test('大比结算兼容缺擂台的历史结果，保留实收和返丹，异常明细不阻断退出', () => {
+    const { value } = makeShell();
+    const page = (result) =>
+      wrap(
+        <Tournament
+          info={{ symbol: '币' }}
+          round={{ status: 'finished', result }}
+        />,
+        value,
+      );
+    const result = {
+      score: 2,
+      reward: 1.5,
+      rule: { tiers: [{ score: 2, coins: 1.5 }] },
+      detail: { wins: 2, abandoned: true, stone: 80, rep: 16, pills: 1 },
+    };
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(result));
+      });
+      expect(textOf(tree.toJSON())).toContain('已认输，连胜 2 场');
+      expect(textOf(tree.toJSON())).toContain('获得 1.5 币');
+      expect(textOf(tree.toJSON())).toContain('1 颗回春丹已放回丹房');
+      act(() =>
+        tree.update(
+          page({
+            score: NaN,
+            reward: Infinity,
+            rule: { tiers: [null] },
+            detail: { wins: -1, stone: Infinity, rep: -1, pills: 0.5 },
+          }),
+        ),
+      );
+      expect(textOf(tree.toJSON())).toContain('回到宗门');
+      expect(textOf(tree.toJSON())).not.toMatch(/NaN|Infinity|0\.5|连胜 -1/);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('大比、论剑攻守按加成后战力选人，缺少战斗战力时回退基础战力', async () => {
     const { value } = makeShell();
     const sect = makeSect();

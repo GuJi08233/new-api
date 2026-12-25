@@ -79,6 +79,8 @@ import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import TournamentAdvisorPanel from '../sect/TournamentAdvisorPanel';
+import { tournamentAdvisorView } from '../sect/tournament_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -873,6 +875,20 @@ test.each([
     }),
   ],
   [
+    '大比选人',
+    TournamentAdvisorPanel,
+    (watch) => {
+      const fighter = { id: 1, element: 0, power: 10, hp: 80, max_hp: 80 };
+      return tournamentAdvisorView({
+        tour: {
+          phase: 'pick',
+          fighters: [watch(fighter, 'power')],
+          opponent: { ...fighter, id: 0, element: 1 },
+        },
+      });
+    },
+  ],
+  [
     '藏宝库',
     AllianceVaultGuide,
     (watch) => ({
@@ -1095,6 +1111,83 @@ test('灵符连印折叠和试演时均不随一秒心跳重绘', async () => {
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('大比顾问展开时父级逐秒心跳零重绘，伤愈及对手意图变化才更新', () => {
+  const clock = testClock(100);
+  const disciples = [
+    { id: 1, power: 100, injured: 0, element: 0 },
+    { id: 2, power: 80, injured: 102, element: 4 },
+    { id: 3, power: 90, injured: 101, element: 2, mission: -1 },
+  ];
+  const fighters = [{ ...disciples[0], hp: 400, max_hp: 800, qi: 2 }];
+  const opponent = { element: 1, power: 80, hp: 640, max_hp: 640 };
+  function Parent({ intent }) {
+    const now = useWendaoNow();
+    const view = tournamentAdvisorView({
+      sect: { now: 100, disciples, pills: { heal: 2 } },
+      rules: { team_size: 3 },
+      now,
+      tour: intent && {
+        phase: 'duel',
+        fighters,
+        opponent,
+        current: 0,
+        intent,
+        pills: 2,
+      },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <TournamentAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (intent) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent intent={intent} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page());
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'tournament-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const body = panel.findByProps({
+      'data-testid': 'tournament-advisor-report',
+    });
+    const expectSkippedTick = () => {
+      const rootProps = panel.props;
+      const reportProps = body.props;
+      clock.tick();
+      expect(clock.listeners.size).toBe(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(panel.props).toBe(rootProps);
+      expect(body.props).toBe(reportProps);
+    };
+    expect(body.findAllByType('li')).toHaveLength(1);
+    expectSkippedTick();
+    clock.tick();
+    expect(body.findAllByType('li')).toHaveLength(2);
+    act(() => tree.update(page('strike')));
+    expect(JSON.stringify(tree.toJSON())).toContain('117–143');
+    expectSkippedTick();
+    act(() => tree.update(page('charge')));
+    expect(JSON.stringify(tree.toJSON())).toContain('146–179');
+    expectSkippedTick();
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('仙盟战备顾问展开后不订阅时钟，父级逐秒刷新不重绘，战况改变才更新', () => {

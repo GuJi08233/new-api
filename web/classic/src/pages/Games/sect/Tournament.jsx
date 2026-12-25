@@ -27,6 +27,15 @@ import { skillResultMessage } from '../common/skill';
 import { useWendaoConfirm } from '../wendao/confirm';
 import { PhoneOverlay } from '../wendao/Sheet';
 import { useWendao } from '../wendao/store';
+import TournamentAdvisorPanel from './TournamentAdvisorPanel';
+import {
+  SPELL_QI,
+  TOURNAMENT_ROUNDS,
+  tournamentBoardView,
+  tournamentAdvisorView,
+  tournamentCandidates,
+  tournamentName,
+} from './tournament_advisor';
 import { MOVES, getIntentText } from './text';
 import {
   Bar,
@@ -45,13 +54,39 @@ const EdgeTag = ({ edge }) => {
   return null;
 };
 
-const QiPips = ({ qi }) => (
-  <span className='sc-qi' aria-label={`qi ${qi}`}>
-    {Array.from({ length: 5 }, (_, i) => (
-      <span key={i} className={i < qi ? 'is-on' : ''} />
-    ))}
-  </span>
-);
+const QiPips = ({ qi }) => {
+  const { t } = useTranslation();
+  return (
+    <span className='sc-qi' role='img' aria-label={`${t('灵力')} ${qi ?? '—'}`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <span key={i} className={i < qi ? 'is-on' : ''} />
+      ))}
+    </span>
+  );
+};
+
+function fighterName(text, fighter) {
+  return (
+    text.name(tournamentName(fighter.name)).trim() ||
+    (fighter.id ? `#${fighter.id}` : '—')
+  );
+}
+
+function fighterStats(text, t, fighter) {
+  const { realm, layer } = fighter;
+  const power = fighter.combat_power ?? fighter.power;
+  const stats = [];
+  if (
+    Number.isSafeInteger(realm) &&
+    text.realms[realm] &&
+    Number.isSafeInteger(layer) &&
+    layer > 0
+  )
+    stats.push(realmLabel(text, t, realm, layer));
+  if (Number.isSafeInteger(power) && power > 0)
+    stats.push(t('战力 {{power}}', { power }));
+  return stats.join(' · ');
+}
 
 // 斗法双方的一侧。hit 是这一回合受到的伤害，heal 是回复的生命：每回合换一个 key，飘字与受击抖动都重新播放。
 const FighterPanel = ({ fighter, side, sectName, hit, heal, turnKey }) => {
@@ -64,20 +99,17 @@ const FighterPanel = ({ fighter, side, sectName, hit, heal, turnKey }) => {
     >
       <div className='sc-fighter-top'>
         <div className='sc-disciple-head'>
-          <strong>{text.name(fighter.name)}</strong>
-          <ElementTag element={fighter.element} />
+          <strong>{fighterName(text, fighter)}</strong>
+          {fighter.element != null && <ElementTag element={fighter.element} />}
           {sectName && <span className='sc-muted'>{sectName}</span>}
         </div>
         <QiPips qi={fighter.qi} />
       </div>
-      <span className='sc-muted'>
-        {realmLabel(text, t, fighter.realm, fighter.layer)} ·{' '}
-        {t('战力 {{power}}', { power: fighter.power })}
-      </span>
+      <span className='sc-muted'>{fighterStats(text, t, fighter)}</span>
       <div className='sc-fighter-hp'>
-        <Bar value={fighter.hp} max={fighter.max_hp} kind='hp' />
+        <Bar value={fighter.hp ?? 0} max={fighter.max_hp} kind='hp' />
         <span className='na-tabular-nums'>
-          {fighter.hp} / {fighter.max_hp}
+          {fighter.hp ?? '—'} / {fighter.max_hp ?? '—'}
         </span>
       </div>
       {hit > 0 && <span className='sc-pop is-hit'>-{hit}</span>}
@@ -87,18 +119,15 @@ const FighterPanel = ({ fighter, side, sectName, hit, heal, turnKey }) => {
 };
 
 // 上一回合的经过写成一两句话。
-function turnSummary(last, text, t) {
-  if (!last) return '';
+function turnSummary(last, dealt, taken, text, t) {
   const parts = [
     t('你使出{{mine}}，对手使出{{theirs}}', {
       mine: moveName(text, last.mine),
       theirs: moveName(text, last.theirs),
     }),
   ];
-  if (last.dealt + last.counter > 0)
-    parts.push(t('造成 {{n}} 伤害', { n: last.dealt + last.counter }));
-  if (last.taken + last.struck > 0)
-    parts.push(t('受到 {{n}} 伤害', { n: last.taken + last.struck }));
+  if (dealt > 0) parts.push(t('造成 {{n}} 伤害', { n: dealt }));
+  if (taken > 0) parts.push(t('受到 {{n}} 伤害', { n: taken }));
   if (last.healed > 0) parts.push(t('回复 {{n}} 生命', { n: last.healed }));
   if (last.counter > 0) parts.push(t('护体反震 {{n}}', { n: last.counter }));
   return parts.join(t('，'));
@@ -111,11 +140,14 @@ export const Duel = ({ tour, busy, onMove, opponentLabel }) => {
   const me = tour.fighters[tour.current];
   const opponent = tour.opponent;
   const last = tour.last;
+  const dealt = (last?.dealt ?? 0) + (last?.counter ?? 0);
+  const taken = (last?.taken ?? 0) + (last?.struck ?? 0);
   const turnKey = tour.turn;
   const disabled = (move) => {
     if (busy) return true;
-    if (move === 'spell') return me.qi < 2;
-    if (move === 'pill') return tour.pills <= 0 || me.hp >= me.max_hp;
+    if (move === 'spell') return me.qi < SPELL_QI;
+    if (move === 'pill')
+      return tour.pills <= 0 || (me.max_hp != null && me.hp >= me.max_hp);
     return false;
   };
   return (
@@ -125,7 +157,7 @@ export const Duel = ({ tour, busy, onMove, opponentLabel }) => {
           fighter={opponent}
           side='them'
           sectName={opponentLabel ?? text.sects[opponent.sect]}
-          hit={last ? last.dealt + last.counter : 0}
+          hit={dealt}
           turnKey={turnKey}
         />
         <div className='sc-versus'>
@@ -141,15 +173,19 @@ export const Duel = ({ tour, busy, onMove, opponentLabel }) => {
         <div className={`sc-intent is-${tour.intent}`}>
           <Shield size={15} aria-hidden />
           <span>
-            {t('对手下一招')}：<strong>{moveName(text, tour.intent)}</strong> ·{' '}
-            {intents[tour.intent]}
+            {t('对手下一招')}：<strong>{moveName(text, tour.intent)}</strong>
+            {intents[tour.intent] && ` · ${intents[tour.intent]}`}
           </span>
         </div>
-        {last && <p className='sc-turn-log'>{turnSummary(last, text, t)}</p>}
+        {last && (
+          <p className='sc-turn-log'>
+            {turnSummary(last, dealt, taken, text, t)}
+          </p>
+        )}
         <FighterPanel
           fighter={me}
           side='me'
-          hit={last ? last.taken + last.struck : 0}
+          hit={taken}
           heal={last?.healed || 0}
           turnKey={turnKey}
         />
@@ -165,7 +201,7 @@ export const Duel = ({ tour, busy, onMove, opponentLabel }) => {
           >
             <strong>
               {moveName(text, move)}
-              {move === 'pill' && ` × ${tour.pills}`}
+              {move === 'pill' && ` × ${tour.pills ?? '—'}`}
             </strong>
             <span>{text.moves[move]?.desc}</span>
           </button>
@@ -192,40 +228,46 @@ export const Pick = ({ tour, busy, onMove, opponentLabel }) => {
           {opponentLabel ?? text.sects[opponent.sect]}
         </span>
         <div className='sc-disciple-head'>
-          <strong>{text.name(opponent.name)}</strong>
-          <ElementTag element={opponent.element} />
+          <strong>{fighterName(text, opponent)}</strong>
+          {opponent.element != null && (
+            <ElementTag element={opponent.element} />
+          )}
         </div>
-        <span className='sc-muted'>
-          {realmLabel(text, t, opponent.realm, opponent.layer)} ·{' '}
-          {t('战力 {{power}}', { power: opponent.power })}
-        </span>
+        <span className='sc-muted'>{fighterStats(text, t, opponent)}</span>
       </div>
       <h4 className='sc-heading'>{t('派谁上场')}</h4>
       <div className='sc-mission-list'>
-        {tour.fighters.map((f, index) => (
-          <button
-            type='button'
-            key={f.id}
-            className='sc-pick-fighter'
-            disabled={busy || f.hp <= 0}
-            onClick={() => onMove('pick', index)}
-          >
-            <span className='sc-disciple-head'>
-              <strong>{text.name(f.name)}</strong>
-              <ElementTag element={f.element} />
-              <EdgeTag edge={tour.edges[index]} />
-              <span className='sc-power'>
-                {t('战力 {{power}}', { power: f.power })}
-              </span>
-            </span>
-            <span className='sc-fighter-hp'>
-              <Bar value={f.hp} max={f.max_hp} kind='hp' />
-              <span className='na-tabular-nums'>
-                {f.hp > 0 ? `${f.hp} / ${f.max_hp}` : t('已无力再战')}
-              </span>
-            </span>
-          </button>
-        ))}
+        {tour.fighters.map(
+          (f, index) =>
+            f && (
+              <button
+                type='button'
+                key={index}
+                className='sc-pick-fighter'
+                disabled={busy || f.hp <= 0}
+                onClick={() => onMove('pick', index)}
+              >
+                <span className='sc-disciple-head'>
+                  <strong>{fighterName(text, f)}</strong>
+                  {f.element != null && <ElementTag element={f.element} />}
+                  <EdgeTag edge={tour.edges[index]} />
+                  {f.power != null && (
+                    <span className='sc-power'>
+                      {t('战力 {{power}}', { power: f.power })}
+                    </span>
+                  )}
+                </span>
+                <span className='sc-fighter-hp'>
+                  <Bar value={f.hp ?? 0} max={f.max_hp} kind='hp' />
+                  <span className='na-tabular-nums'>
+                    {f.hp <= 0
+                      ? t('已无力再战')
+                      : `${f.hp ?? '—'} / ${f.max_hp ?? '—'}`}
+                  </span>
+                </span>
+              </button>
+            ),
+        )}
       </div>
     </div>
   );
@@ -233,18 +275,46 @@ export const Pick = ({ tour, busy, onMove, opponentLabel }) => {
 
 const EndScreen = ({ round, symbol, onBack }) => {
   const { t } = useTranslation();
-  const tour = round.tournament;
-  const detail = round.result?.detail || {};
-  const message = round.result && skillResultMessage(round.result, t, symbol);
-  let title = t('连胜 {{n}} 场', { n: tour.wins });
-  if (tour.wins === tour.rounds) title = t('五战全胜，大比夺魁！');
-  else if (detail.abandoned)
-    title = t('已认输，连胜 {{n}} 场', { n: tour.wins });
-  else if (tour.wins === 0) title = t('首轮落败');
+  const tour = round.tournament ?? {};
+  const result = round.result;
+  const detail = result?.detail ?? {};
+  const tiers = result?.rule?.tiers;
+  const message =
+    result &&
+    Number.isFinite(result.reward ?? 0) &&
+    Number.isFinite(result.score ?? 0) &&
+    (tiers == null ||
+      (Array.isArray(tiers) &&
+        tiers.every(
+          (tier) =>
+            Number.isFinite(tier?.score) && Number.isFinite(tier?.coins),
+        ))) &&
+    skillResultMessage(result, t, symbol ?? '');
+  const score = tour.wins ?? detail.wins;
+  const wins =
+    Number.isSafeInteger(score) && score >= 0 && score <= TOURNAMENT_ROUNDS
+      ? score
+      : null;
+  const stone =
+    Number.isSafeInteger(detail.stone) && detail.stone > 0 ? detail.stone : 0;
+  const rep =
+    Number.isSafeInteger(detail.rep) && detail.rep > 0 ? detail.rep : 0;
+  let title = t('games.wendao.tournamentAdvisor.over');
+  if (wins !== null) {
+    if (wins === TOURNAMENT_ROUNDS) title = t('五战全胜，大比夺魁！');
+    else if (detail.abandoned) title = t('已认输，连胜 {{n}} 场', { n: wins });
+    else if (wins === 0) title = t('首轮落败');
+    else title = t('连胜 {{n}} 场', { n: wins });
+  }
   return (
-    <PhoneOverlay open onBack={onBack} className='sc-duel-overlay is-end'>
-      <div className={`sc-end ${tour.wins >= 3 ? 'is-won' : 'is-lost'}`}>
-        {tour.wins >= 3 ? <Trophy size={44} /> : <Flag size={44} />}
+    <PhoneOverlay
+      open
+      onBack={onBack}
+      ariaLabel={title}
+      className='sc-duel-overlay is-end'
+    >
+      <div className={`sc-end ${wins >= 3 ? 'is-won' : 'is-lost'}`}>
+        {wins >= 3 ? <Trophy size={44} /> : <Flag size={44} />}
         <h3>{title}</h3>
         {message && (
           <StageMessage kind={message.kind} note={message.note}>
@@ -252,20 +322,17 @@ const EndScreen = ({ round, symbol, onBack }) => {
           </StageMessage>
         )}
         <div className='sc-end-gains'>
-          {detail.stone > 0 || detail.rep > 0 ? (
+          {stone || rep ? (
             <>
               <span>{t('宗门所得')}</span>
-              <CostChips
-                cost={{ stone: detail.stone, rep: detail.rep }}
-                sign='+'
-              />
+              <CostChips cost={{ stone, rep }} sign='+' />
             </>
-          ) : (
+          ) : detail.stone === 0 && detail.rep === 0 ? (
             <span className='sc-muted'>
               {t('今天前三次大比才有声望与灵石，这次只记战绩')}
             </span>
-          )}
-          {detail.pills > 0 && (
+          ) : null}
+          {Number.isSafeInteger(detail.pills) && detail.pills > 0 && (
             <span className='sc-muted'>
               {t('{{n}} 颗回春丹已放回丹房', { n: detail.pills })}
             </span>
@@ -289,30 +356,31 @@ export function useTeamPicker(candidates, size, initial) {
   const [team, setTeam] = useState(
     () => initial || candidates.slice(0, size).map((d) => d.id),
   );
-  const chosen = team.filter((id) => candidates.some((d) => d.id === id));
+  // A refreshed roster may remove a selected disciple or shrink the team.
+  // Only visible selections occupy slots, including during batched toggles.
+  const available = (ids) =>
+    ids.filter((id) => candidates.some((d) => d.id === id)).slice(0, size);
+  const chosen = available(team);
   const toggle = (id) =>
-    setTeam((previous) =>
-      previous.includes(id)
-        ? previous.filter((x) => x !== id)
-        : previous.length < size
-          ? [...previous, id]
-          : previous,
-    );
+    setTeam((previous) => {
+      const current = available(previous);
+      if (current.includes(id)) return current.filter((x) => x !== id);
+      return current.length < size ? [...current, id] : current;
+    });
   const list = (
     <div className='sc-picker'>
       {candidates.map((d) => (
         <Checkbox
           key={d.id}
-          checked={team.includes(d.id)}
+          checked={chosen.includes(d.id)}
           onChange={() => toggle(d.id)}
         >
           <span className='sc-pick-name'>
-            {text.name(d.name)}
-            <ElementTag element={d.element} />
-            <span className='sc-muted'>
-              {realmLabel(text, t, d.realm, d.layer)} ·{' '}
-              {t('战力 {{power}}', { power: combatPower(d) })}
-            </span>
+            {fighterName(text, d)}
+            {Number.isSafeInteger(d.element) && (
+              <ElementTag element={d.element} />
+            )}
+            <span className='sc-muted'>{fighterStats(text, t, d)}</span>
           </span>
         </Checkbox>
       ))}
@@ -338,11 +406,18 @@ export function useHomeDisciples(sect, now) {
 const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
   const { t } = useTranslation();
   const shell = useWendao();
-  const rules = info?.tournament || {};
-  const size = rules.team_size || 3;
-  const home = useHomeDisciples(sect, now);
+  const { rounds, dailyRewardRuns, ...view } = tournamentAdvisorView({
+    sect,
+    rules: info?.tournament,
+    now,
+  });
+  const { disciples, recoveredAt, teamSize: size } = view;
+  const home = useMemo(
+    () => tournamentCandidates(disciples, recoveredAt),
+    [disciples, recoveredAt],
+  );
   const [chosen, picker] = useTeamPicker(home, size);
-  const pills = Math.min(sect.pills?.heal || 0, rules.pouch_pills || 3);
+  const pills = Math.min(view.stock, view.pouch);
   return (
     <div className='sc-signup'>
       <RuleList
@@ -351,7 +426,7 @@ const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
             '带最多 {{size}} 名弟子打 {{rounds}} 轮擂台，每轮派其中一名上场，输一场就结束；成绩是连胜场数',
             {
               size,
-              rounds: rules.rounds || 5,
+              rounds,
             },
           ),
           t(
@@ -361,10 +436,11 @@ const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
             '五行相克伤害 ×1.3，被克 ×0.8；弟子的伤带到下一轮，每赢一轮全员回复 5% 生命',
           ),
           t('每天前 {{n}} 次大比按连胜场数给宗门声望与灵石', {
-            n: rules.daily_reward_runs || 3,
+            n: dailyRewardRuns,
           }),
         ]}
       />
+      <TournamentAdvisorPanel {...view} />
       <h4 className='sc-heading'>
         {t('出战弟子 {{n}} / {{size}}', { n: chosen.length, size })}
         {shell?.inPhoneShell && shell?.openSheet && (
@@ -396,13 +472,13 @@ const Signup = ({ info, sect, now, busy, turnstile, onStart }) => {
           theme='solid'
           size='large'
           loading={busy}
-          disabled={chosen.length === 0 || !turnstile.ready}
+          disabled={chosen.length === 0 || !turnstile?.ready}
           onClick={() => onStart(chosen)}
         >
           {t('报名大比')}
         </Button>
       </div>
-      <PlayTurnstile turnstile={turnstile} />
+      {turnstile && <PlayTurnstile turnstile={turnstile} />}
     </div>
   );
 };
@@ -421,7 +497,9 @@ const Tournament = ({
   onRetry,
 }) => {
   const { t } = useTranslation();
-  if (round?.status === 'finished') {
+  const snapshot = round?.tournament;
+  const tour = useMemo(() => tournamentBoardView(snapshot), [snapshot]);
+  if (round?.status === 'finished' || snapshot?.phase === 'over') {
     return <EndScreen round={round} symbol={info?.symbol} onBack={onBack} />;
   }
   if (!round) {
@@ -436,26 +514,36 @@ const Tournament = ({
       />
     );
   }
-  const tour = round.tournament;
   return (
     <DuelBoard
       tour={tour}
       busy={busy}
       onMove={onMove}
-      title={t('宗门大比 · 第 {{round}} / {{rounds}} 轮', {
-        round: Math.min(tour.round + 1, tour.rounds),
-        rounds: tour.rounds,
-      })}
+      title={
+        tour
+          ? t('宗门大比 · 第 {{round}} / {{rounds}} 轮', {
+              round: Math.min(tour.round + 1, tour.rounds),
+              rounds: tour.rounds,
+            })
+          : t('问道 · 宗门大比')
+      }
       abandonContent={t('认输后按已经连胜的场数结算。')}
       error={error}
       onRetry={onRetry}
-    />
+    >
+      {snapshot != null && (
+        <TournamentAdvisorPanel
+          {...tournamentAdvisorView({ tour: snapshot })}
+        />
+      )}
+    </DuelBoard>
   );
 };
 
 // 进行中的一场斗法：竖屏沉浸式擂台（标题与每轮进度、认输、规则抽屉与 503 重试，以及选人上场或出招）。
 // opponentLabel 是对手名字上方的一行(大比是门派名)。
 export const DuelBoard = ({
+  children,
   tour,
   busy,
   onMove,
@@ -480,6 +568,7 @@ export const DuelBoard = ({
       open
       lockCombat
       onBack={confirmAbandon}
+      ariaLabel={title}
       className='sc-duel-overlay'
     >
       <div className='sc-tournament'>
@@ -487,7 +576,7 @@ export const DuelBoard = ({
           <div className='sc-tour-head-main'>
             <strong>{title}</strong>
             <span className='sc-rounds'>
-              {Array.from({ length: tour.rounds }, (_, i) => (
+              {Array.from({ length: tour?.rounds }, (_, i) => (
                 <span
                   key={i}
                   className={
@@ -534,7 +623,12 @@ export const DuelBoard = ({
           </div>
         )}
         <div className='sc-tour-body'>
-          {tour.phase === 'pick' ? (
+          {children}
+          {!tour ? (
+            <p className='sc-hint'>
+              {t('games.wendao.tournamentAdvisor.missing')}
+            </p>
+          ) : tour.phase === 'pick' ? (
             <Pick
               tour={tour}
               busy={busy}

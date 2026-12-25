@@ -7544,6 +7544,69 @@ test('灵符连印的七语试演、品阶、实收与永久符印保留参数�
   }
 });
 
+test('R26-CR tournament advice covers seven languages outside the protected game block', () => {
+  const prefix = 'games.wendao.tournamentAdvisor.';
+  const source = ['TournamentAdvisorPanel.jsx', 'Tournament.jsx']
+    .map((file) =>
+      fs.readFileSync(
+        path.join(CLASSIC_ROOT, 'src/pages/Games/sect', file),
+        'utf8',
+      ),
+    )
+    .join('\n');
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.tournamentAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(31);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ\p{Script=Han}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[门阵顾问荐种战暂库带选强补议变场顺灵归伤对颗击轮结败预计护实满换阶负药胜无]/,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[门阵顾问荐种战暂库带选属强补议会变场顺灵归伤对将颗击轮结后败预计护实满换阶负当仅余时发体为无药胜稳尽携级终点盖应过择优]/,
+        );
+      }
+    }
+    if (lang === 'ja') {
+      const japanese = keys.map((key) => translation[key]).join('');
+      expect(japanese).toMatch(/\p{Script=Han}/u);
+      expect(japanese).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+  }
+});
+
 test('R25-CL covers every alliance advisor label in seven languages beyond the protected block', () => {
   const code = fs.readFileSync(
     path.join(CLASSIC_ROOT, 'src/pages/Games/sect/AllianceAdvisorPanel.jsx'),
