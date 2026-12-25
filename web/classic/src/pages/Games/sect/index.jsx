@@ -382,7 +382,11 @@ const SectPage = () => {
       { action, ...fields },
       gamePostOnce,
     );
-    if (!data) return false;
+    if (!data) {
+      // 另一页可能已经研习成功。只刷新重数和花费，等掌门重新确认。
+      if (action === 'upgrade_manual') await sync();
+      return false;
+    }
     accept(data);
     showEvents(data.events || []);
     return true;

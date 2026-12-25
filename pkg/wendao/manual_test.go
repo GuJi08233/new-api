@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -79,6 +80,28 @@ func TestManualAuthorAndValidation(t *testing.T) {
 	assert.Equal(t, MaxSectManuals, s.ManualCount())
 }
 
+func TestManualNameValidationAndInvisibleChars(t *testing.T) {
+	s := NewSect(311, 0)
+	s.Buildings[BuildingHall] = ManualMinHall
+	before := Cost{Stone: 5000, Ore: 2000, Rep: 1000}
+	s.Res = before
+	full := strings.Repeat("𠮷", 10)
+	for _, name := range []string{
+		"\u200b", " \u200d\u0301\ufe0f ", "\u0301", "\u3164",
+		"\t剑诀", "剑\u202e诀", "剑\u2066诀", "\u200e剑诀", "剑诀\u200f",
+		"剑\xff诀", "剑\ufffd诀", full + "𠮷",
+	} {
+		_, err := s.Apply(Action{Type: "author_manual", Name: name, Item: ManualSchoolSword}, 0)
+		require.ErrorIs(t, err, ErrAction, "name %q", name)
+		assert.Equal(t, before, s.Res)
+		assert.Empty(t, s.Manuals)
+	}
+	_, err := s.Apply(Action{Type: "author_manual", Name: " " + full + " ", Item: ManualSchoolSword}, 0)
+	require.NoError(t, err)
+	require.Len(t, s.Manuals, 1)
+	assert.Equal(t, full, s.Manuals[0].Name)
+}
+
 func TestManualUpgradeAndRareCosts(t *testing.T) {
 	s := NewSect(303, 0)
 	s.Buildings[BuildingHall] = ManualMinHall
@@ -89,10 +112,18 @@ func TestManualUpgradeAndRareCosts(t *testing.T) {
 	id := s.Manuals[0].Id
 
 	// 非法/不存在编号返回 ErrAction。
-	_, err = s.Apply(Action{Type: "upgrade_manual", Id: 0}, 0)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: 0, ExpectedLevel: 1}, 0)
 	require.ErrorIs(t, err, ErrAction)
-	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id + 99}, 0)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id + 99, ExpectedLevel: 1}, 0)
 	require.ErrorIs(t, err, ErrAction)
+
+	before := s.Res
+	for _, level := range []int{-1, 0, 2, MaxManualLevel, math.MaxInt} {
+		_, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: level}, 0)
+		require.ErrorIs(t, err, ErrStaleState, "expected_level %d", level)
+		assert.Equal(t, before, s.Res)
+		assert.Equal(t, 1, s.Manuals[0].Level)
+	}
 
 	// 升至 2、3 级仅消耗灵石/玄铁/声望且花费递增。
 	prevStone := ManualAuthorCost().Stone
@@ -101,7 +132,7 @@ func TestManualUpgradeAndRareCosts(t *testing.T) {
 		assert.Greater(t, cost.Stone, prevStone)
 		prevStone = cost.Stone
 		before := s.Res
-		evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+		evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: target - 1}, 0)
 		require.NoError(t, err)
 		assert.Equal(t, target, s.Manuals[0].Level)
 		assert.Equal(t, before.Stone-cost.Stone, s.Res.Stone)
@@ -115,13 +146,15 @@ func TestManualUpgradeAndRareCosts(t *testing.T) {
 	require.Equal(t, RareFruit, cost4.Rare)
 	require.Positive(t, cost4.RareN)
 	before4 := s.Res
-	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 2}, 0)
+	require.ErrorIs(t, err, ErrStaleState, "重数过期时优先提示刷新，即使下一档的朱果不足")
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 3}, 0)
 	require.ErrorIs(t, err, ErrCost)
 	assert.Equal(t, before4, s.Res)
 	assert.Equal(t, 3, s.Manuals[0].Level)
 
 	s.Rare[RareFruit] = cost4.RareN
-	evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 3}, 0)
 	require.NoError(t, err)
 	assert.Equal(t, 4, s.Manuals[0].Level)
 	assert.Equal(t, 0, s.Rare[RareFruit])
@@ -131,19 +164,19 @@ func TestManualUpgradeAndRareCosts(t *testing.T) {
 	cost5 := ManualUpgradeCost(5)
 	require.Equal(t, RareLingzhi, cost5.Rare)
 	require.Positive(t, cost5.RareN)
-	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 4}, 0)
 	require.ErrorIs(t, err, ErrCost)
 
 	s.Rare[RareLingzhi] = cost5.RareN
-	evs, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	evs, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 4}, 0)
 	require.NoError(t, err)
 	assert.Equal(t, MaxManualLevel, s.Manuals[0].Level)
 	assert.Equal(t, 0, s.Rare[RareLingzhi])
 	assert.Contains(t, evs, Ev{K: "manual_upgrade", S: ManualSchoolArray, N: 5})
 
-	// 满级后再升返回 ErrUnavailable；越界查询返回空花费。
-	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
-	require.ErrorIs(t, err, ErrUnavailable)
+	// 另一页仍按 4 重研习时，即使已经满级也提示刷新。
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id, ExpectedLevel: 4}, 0)
+	require.ErrorIs(t, err, ErrStaleState)
 	assert.Equal(t, ManualCost{}, ManualUpgradeCost(1))
 	assert.Equal(t, ManualCost{}, ManualUpgradeCost(MaxManualLevel+1))
 }
@@ -215,8 +248,6 @@ func TestManualSchoolBonuses(t *testing.T) {
 	noAlch := NewSect(2026, 0)
 	withAlch := NewSect(2026, 0)
 	withAlch.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
-	assert.Equal(t, 15, withAlch.ManualBonuses().DoublePillPct)
-	assert.Equal(t, 10, withAlch.ManualAlchemyQuality())
 	for _, sec := range []*Sect{noAlch, withAlch} {
 		sec.Buildings[BuildingHall] = ManualMinHall
 		sec.Buildings[BuildingAlchemy] = 1
@@ -226,6 +257,8 @@ func TestManualSchoolBonuses(t *testing.T) {
 			require.NoError(t, err)
 		}
 	}
+	assert.Equal(t, 15, withAlch.ManualBonuses().DoublePillPct)
+	assert.Equal(t, 10, withAlch.ManualAlchemyQuality())
 	assert.Greater(t, withAlch.Pills[PillHeal], noAlch.Pills[PillHeal])
 
 	// 3. 体道秘卷 Lv5：历练成功率 +15%，受伤时长 -40%（突破失败与历练失败均生效）。
@@ -315,6 +348,59 @@ func TestManualSchoolBonuses(t *testing.T) {
 	assert.InDelta(t, baseBuildOre*1.20+outpost.Ore, arrAll.Ore, 1e-6)
 }
 
+func TestManualHallGateAndSharedIDOverflow(t *testing.T) {
+	s := NewSect(312, 0)
+	s.Res = Cost{Stone: 5000, Ore: 2000, Rep: 1000}
+	manual := SectManual{Id: 42, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 2}
+	s.Manuals = []*SectManual{&manual}
+	s.NextId = 1
+	for _, hall := range []int{0, 1, 3} {
+		s.Buildings[BuildingHall] = hall
+		raw, err := (&Save{Sect: s}).Encode()
+		require.NoError(t, err)
+		s, err = ParseSect(raw)
+		require.NoError(t, err)
+		require.Equal(t, []*SectManual{&manual}, s.Manuals)
+		assert.Equal(t, 43, s.NextId)
+		assert.Zero(t, s.ManualCount())
+		assert.Zero(t, s.ManualAlchemyQuality())
+		view := s.View(0)
+		assert.Equal(t, []ManualView{}, view.Manuals)
+		assert.Equal(t, ManualBonuses{}, view.ManualBonuses)
+		_, err = s.Apply(Action{Type: "upgrade_manual", Id: 42, ExpectedLevel: 2}, 0)
+		require.ErrorIs(t, err, ErrUnavailable)
+	}
+	s.Buildings[BuildingHall] = 4
+	assert.Equal(t, 1, s.ManualCount())
+	assert.Equal(t, 4, s.ManualAlchemyQuality())
+	view := s.View(0)
+	require.Len(t, view.Manuals, 1)
+	assert.Equal(t, manual.Id, view.Manuals[0].Id)
+	assert.Equal(t, ManualBonuses{DoublePillPct: 6, AlchemyScore: 4}, view.ManualBonuses)
+
+	// 弟子和秘卷从恢复后的共用编号依次分配。
+	_, err := s.Apply(Action{Type: "recruit", Index: 0}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 43, s.Disciples[len(s.Disciples)-1].Id)
+	_, err = s.Apply(Action{Type: "author_manual", Name: "剑诀", Item: ManualSchoolSword}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 44, s.Manuals[1].Id)
+
+	s.NextId = math.MaxInt
+	before := s.Res
+	_, err = s.Apply(Action{Type: "author_manual", Name: "灵诀", Item: ManualSchoolSpirit}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, s.Res)
+	assert.Equal(t, math.MaxInt, s.NextId)
+	assert.Len(t, s.Manuals, 2)
+
+	// 编号空间不足以补发重复编号，或最大编号本身无法递增时，拒绝读入异常存档。
+	s.Manuals[1].Id = manual.Id
+	require.Error(t, s.normalize())
+	s.NextId, s.Manuals[1].Id = 1, math.MaxInt
+	require.Error(t, s.normalize())
+}
+
 func TestManualViewRulesAndNormalize(t *testing.T) {
 	s := NewSect(310, 0)
 	s.Buildings[BuildingHall] = ManualMinHall
@@ -332,11 +418,12 @@ func TestManualViewRulesAndNormalize(t *testing.T) {
 		{Id: 14, Name: "灵诀", School: ManualSchoolSpirit, Level: 3},
 		{Id: 15, Name: "超出上限", School: ManualSchoolArray, Level: 2},
 	}
-	s.normalize()
+	require.NoError(t, s.normalize())
 	require.Len(t, s.Manuals, MaxSectManuals)
 	assert.Equal(t, MaxManualLevel, s.Manuals[0].Level)
 	assert.Equal(t, 1, s.Manuals[1].Level)
-	assert.Positive(t, s.Manuals[1].Id)
+	assert.Equal(t, 15, s.Manuals[1].Id)
+	assert.Equal(t, 16, s.NextId)
 	assert.Equal(t, ManualSchoolSpirit, s.Manuals[2].School)
 
 	v := s.View(0)

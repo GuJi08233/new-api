@@ -175,22 +175,35 @@ func manualBonusesFor(school string, level int) ManualBonuses {
 }
 
 func cleanManualName(raw string) (string, bool) {
+	if !utf8.ValidString(raw) {
+		return "", false
+	}
 	name := strings.TrimSpace(raw)
 	if name == "" || utf8.RuneCountInString(name) > MaxManualNameRunes {
 		return "", false
 	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
+	visible := false
+	for _, r := range raw {
+		if r == utf8.RuneError || unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
 			return "", false
 		}
+		// 允许组合标记和连接符，但它们单独不能构成可见的名号。
+		if !visible && !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r) {
+			visible = unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
+		}
+	}
+	if !visible {
+		return "", false
 	}
 	return name, true
 }
 
-func (s *Sect) normalizeManuals() {
+// normalizeManuals 返回保留秘卷的最大编号，缺失或重复的编号由宗门统一补发。
+func (s *Sect) normalizeManuals() int {
 	if len(s.Manuals) == 0 {
-		return
+		return 0
 	}
+	maxId := 0
 	seenSchools := map[string]bool{}
 	seenIds := map[int]bool{}
 	cleaned := make([]*SectManual, 0, min(len(s.Manuals), MaxSectManuals))
@@ -200,8 +213,9 @@ func (s *Sect) normalizeManuals() {
 		}
 		m.Level = min(max(m.Level, 1), MaxManualLevel)
 		if m.Id <= 0 || seenIds[m.Id] {
-			m.Id = s.nextManualId()
+			m.Id = 0
 		}
+		maxId = max(maxId, m.Id)
 		seenSchools[m.School] = true
 		seenIds[m.Id] = true
 		cleaned = append(cleaned, m)
@@ -210,35 +224,16 @@ func (s *Sect) normalizeManuals() {
 		}
 	}
 	s.Manuals = cleaned
+	return maxId
 }
 
-func (s *Sect) nextManualId() int {
-	id := s.NextId
-	if id < 1 {
-		id = 1
-	}
-	for {
-		used := false
-		for _, m := range s.Manuals {
-			if m != nil && m.Id == id {
-				used = true
-				break
-			}
-		}
-		if !used {
-			break
-		}
-		id++
-	}
-	if s.NextId <= id {
-		s.NextId = id + 1
-	}
-	return id
+func (s *Sect) manualsUnlocked() bool {
+	return s != nil && s.Buildings[BuildingHall] >= ManualMinHall
 }
 
 // ManualCount 返回宗门已编纂的镇派秘卷数量(0..3)。
 func (s *Sect) ManualCount() int {
-	if s == nil || !s.IsFounded() {
+	if !s.manualsUnlocked() {
 		return 0
 	}
 	return len(s.Manuals)
@@ -247,7 +242,7 @@ func (s *Sect) ManualCount() int {
 // ManualBonuses 返回宗门全部镇派秘卷合并后的实时增益快照。
 func (s *Sect) ManualBonuses() ManualBonuses {
 	var total ManualBonuses
-	if s == nil || !s.IsFounded() || len(s.Manuals) == 0 {
+	if !s.manualsUnlocked() {
 		return total
 	}
 	for _, m := range s.Manuals {
@@ -291,7 +286,7 @@ func (s *Sect) authorManual(rawName, school string) ([]Ev, error) {
 	if !ok {
 		return nil, ErrAction
 	}
-	if !s.IsFounded() || s.Buildings[BuildingHall] < ManualMinHall || len(s.Manuals) >= MaxSectManuals {
+	if !s.manualsUnlocked() || len(s.Manuals) >= MaxSectManuals || !s.canAllocateIds(1) {
 		return nil, ErrUnavailable
 	}
 	for _, m := range s.Manuals {
@@ -305,21 +300,25 @@ func (s *Sect) authorManual(rawName, school string) ([]Ev, error) {
 	}
 	evs := s.spent(cost.Cost)
 	m := &SectManual{
-		Id:     s.nextManualId(),
+		Id:     s.NextId,
 		Name:   name,
 		School: school,
 		Level:  1,
 	}
+	s.NextId++
 	s.Manuals = append(s.Manuals, m)
 	return append(evs, Ev{K: "manual_author", S: school, N: 1}), nil
 }
 
-func (s *Sect) upgradeManual(id int) ([]Ev, error) {
+func (s *Sect) upgradeManual(id, expectedLevel int) ([]Ev, error) {
 	if id <= 0 {
 		return nil, ErrAction
 	}
-	if !s.IsFounded() || s.Buildings[BuildingHall] < ManualMinHall {
+	if !s.manualsUnlocked() {
 		return nil, ErrUnavailable
+	}
+	if expectedLevel < 1 || expectedLevel >= MaxManualLevel {
+		return nil, ErrStaleState
 	}
 	var target *SectManual
 	for _, m := range s.Manuals {
@@ -331,8 +330,8 @@ func (s *Sect) upgradeManual(id int) ([]Ev, error) {
 	if target == nil {
 		return nil, ErrAction
 	}
-	if target.Level >= MaxManualLevel {
-		return nil, ErrUnavailable
+	if target.Level != expectedLevel {
+		return nil, ErrStaleState
 	}
 	next := target.Level + 1
 	cost := ManualUpgradeCost(next)
@@ -352,10 +351,10 @@ func (s *Sect) upgradeManual(id int) ([]Ev, error) {
 }
 
 func (s *Sect) manualsView() []ManualView {
-	views := make([]ManualView, 0, len(s.Manuals))
-	if !s.IsFounded() {
-		return views
+	if !s.manualsUnlocked() {
+		return []ManualView{}
 	}
+	views := make([]ManualView, 0, len(s.Manuals))
 	for _, m := range s.Manuals {
 		if m == nil {
 			continue
