@@ -1312,6 +1312,53 @@ export const FutoshikiIcon = createGameIcon('FutoshikiIcon', (id) => (
   </>
 ));
 
+export const MosaicIcon = createGameIcon('MosaicIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}frame`} x2='.4' y2='1'>
+        <stop stopColor='#26707b' />
+        <stop offset='1' stopColor='#082431' />
+      </linearGradient>
+      <linearGradient id={`${id}ink`} x2='.6' y2='1'>
+        <stop stopColor='#21485b' />
+        <stop offset='1' stopColor='#041824' />
+      </linearGradient>
+      <linearGradient id={`${id}tile`} x2='1' y2='1'>
+        <stop stopColor='#f1fff8' />
+        <stop offset='1' stopColor='#80e4d3' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}frame)`} />
+    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+      <rect
+        key={i}
+        x={3.5 + (i % 3) * 8.5}
+        y={3.5 + Math.floor(i / 3) * 8.5}
+        width='8'
+        height='8'
+        rx='1.6'
+        fill={`url(#${id}${i % 2 ? 'tile' : 'ink'})`}
+      />
+    ))}
+    <g
+      fill='none'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      strokeWidth='1.4'
+    >
+      <path
+        stroke='#87ffce'
+        d='M17.7 13.4h-3.1l-.3 2.2c4.6-1.6 4.6 4.4-.2 2.7'
+      />
+      <path stroke='#1d6462' d='m5.9 14.4 3.2 3.2m0-3.2-3.2 3.2' />
+    </g>
+    <path
+      d='m25.5 1.2 1.6 3.6 3.7 1.7-3.7 1.6-1.6 3.7-1.7-3.7-3.6-1.6 3.6-1.7Z'
+      fill='#ffdb87'
+    />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3781,6 +3828,7 @@ export const BESPOKE_GAME_ICONS = {
   kakuro: KakuroIcon,
   nurikabe: NurikabeIcon,
   futoshiki: FutoshikiIcon,
+  mosaic: MosaicIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

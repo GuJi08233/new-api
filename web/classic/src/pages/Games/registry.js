@@ -53,6 +53,7 @@ export const GAME_PAGES = {
   kakuro: lazy(() => import('./kakuro')),
   nurikabe: lazy(() => import('./nurikabe')),
   futoshiki: lazy(() => import('./futoshiki')),
+  mosaic: lazy(() => import('./mosaic')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

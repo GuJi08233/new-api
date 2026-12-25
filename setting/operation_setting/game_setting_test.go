@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 62, checked, "55 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 63, checked, "56 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -721,4 +721,26 @@ func TestGameSettingYahtzee(t *testing.T) {
 	require.NoError(t, ValidateGameOption(key, `{"enabled":true,"daily_rewards":1,"tiers":[{"score":200,"coins":1}],"min_seconds_per_coin":180}`))
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1575,"coins":1}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":1576,"coins":1}]}`))
+}
+
+func TestGameSettingMosaic(t *testing.T) {
+	setting := DefaultGameSetting()
+	rule, ok := setting.SkillRuleOf("mosaic")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, []RewardTier{{Score: 2, Coins: 1}}, rule.Tiers)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 3, GameMaxTierScores()["mosaic"])
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("mosaic"))
+	setting.Mosaic.Enabled = true
+	assert.True(t, setting.GameEnabled("mosaic"))
+	setting.Enabled = false
+	assert.False(t, setting.GameEnabled("mosaic"))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"mosaic", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"mosaic", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }

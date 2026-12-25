@@ -5876,3 +5876,73 @@ test('Realm compass covers every direction, clue, reward and seal in all seven l
     }
   }
 });
+
+test('Mosaic translates every screen, board control and clue in seven languages', () => {
+  const prefix = 'games.mosaic.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/mosaic/index.jsx',
+    'pages/Games/mosaic/MosaicGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.mosaic\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  const variables = {
+    recover: ['id'],
+    levelHint: ['size', 'size'],
+    cell: ['col', 'row'],
+    clue: ['clue', 'ink'],
+    columns: ['from', 'size', 'to'],
+  };
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((k) => k.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((k) => k.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        // Keyboard legends are the only Latin text in the Japanese UI.
+        const text = value.replace(INTERPOLATION_RE, '');
+        expect(text.replace(/\b(?:Ctrl|X|Z)\b/g, ''), label).not.toMatch(
+          /[A-Za-z]/,
+        );
+        expect(value, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(value, label).not.toMatch(
+          /[数涂进门阶师戏币额开启关闭载储设备页丢这过时请对线总围边计标记键盘击绿红邻奖规则难择续确吗弃题颜满侧复销试来达发后输区应实]/u,
+        );
+      }
+    }
+  }
+});
