@@ -98,6 +98,8 @@ type Hero struct {
 	TideDay   string `json:"tide_day,omitempty"`
 	TideDone  bool   `json:"tide_done,omitempty"`
 	TideCount int    `json:"tide_count,omitempty"`
+	// Divination 保留最近一次求签结果，旧档未求签时省略。
+	Divination *DivinationState `json:"divination,omitempty"`
 	// Road 是「问道路引」10 档免费月度修仙通行证的进度与领奖位图，见 road.go。
 	Road *DaoRoad `json:"road,omitempty"`
 	// 天劫独立于突破，首次开劫才写入存档。
@@ -166,6 +168,8 @@ type HeroAction struct {
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
+	// 求签和焚香都必须携带页面所见的记账日。
+	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
 	ConfirmOverflow bool    `json:"confirm_overflow,omitempty"`
@@ -597,6 +601,12 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h.Tower.aheadOf(week) {
 		return nil, ErrStaleState
 	}
+	// 过期的签文请求不能先切日、结算闭关或重置当日次数。
+	if a.Type == "divine_lot" || a.Type == "reroll_lot" {
+		if week == "" || a.ExpectedDay != day || sv.dailyAheadOf(day) || (h.Divination != nil && h.Divination.Day > day) {
+			return nil, ErrStaleState
+		}
+	}
 	if a.Type == "tower_jump" {
 		if a.ExpectedWeek == nil || *a.ExpectedWeek == "" {
 			return nil, ErrAction
@@ -731,6 +741,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		}
 	case "reset_meridians":
 		more, err = h.resetMeridians(s, a.UsePill, a.ExpectedMeridians)
+	case "divine_lot", "reroll_lot":
+		more, err = h.divineLot(s, a.Type == "reroll_lot", day)
 	case "resolve_tide_encounter":
 		more, err = h.resolveTideEncounter(s, a, day)
 		if err == nil {
@@ -1513,8 +1525,9 @@ type HeroView struct {
 	// 奇经八脉各脉等级与汇总加成。
 	Meridians       map[string]int  `json:"meridians"`
 	MeridianSummary MeridianSummary `json:"meridian_summary"`
-	// 今日天地灵潮与每日山河奇遇。
-	Tide *TideView `json:"tide,omitempty"`
+	// 今日天地灵潮、山河奇遇与签文。
+	Tide       *TideView       `json:"tide,omitempty"`
+	Divination *DivinationView `json:"divination,omitempty"`
 	// 问道路引 10 档免费月度通行证视图。
 	Road *DaoRoadView `json:"road,omitempty"`
 }
@@ -1592,7 +1605,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	}
 	sanctum := h.CaveThemeView()
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
-		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRate(s),
+		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRateAt(s, day),
 		Bottleneck: h.Bottleneck(), BreakChance: [2]int{h.BreakChance(false), h.BreakChance(true)},
 		MaxHP: stats.maxHP, Strength: stats.strength, RelicSlots: h.RelicSlots(), PotionSlots: dungeon.PotionSlotsWith(h.Worn),
 		Cards: dungeon.DeckViews(h.Cards), Deck: h.Deck, Presets: presets, Relics: h.Relics, Worn: h.Worn, Potions: h.Potions,
@@ -1619,12 +1632,13 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		MeridianSummary: stats.meridian,
 		Tribulation:     h.tribulationView(),
 		Tide:            h.TideView(day),
+		Divination:      h.DivinationView(s, day),
 		Road:            h.RoadView(RoadMonth(day)),
 	}
 	if h.Travel != nil {
-		v.Travel, v.Rate = h.travelProgress(now), 0
+		v.Travel, v.Rate = h.travelProgress(s.Res, now), 0
 	}
-	v.Meditation = h.meditationProgress(s)
+	v.Meditation = h.meditationProgress(s, day)
 	base := h.journeySetup(NodeCombat, []string{"slime"}, 100, 100, 0, &stats)
 	if base.Valid() {
 		v.FightMaxHP, v.FightMods = base.PlayerMaxHP(), base.Mods
@@ -1709,7 +1723,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			tv.Ends = WeekEnd(day)
 		}
 		if tv.CanJump && s != nil {
-			tv.JumpStone = towerGain(s.Res.Stone, tv.JumpStone)
+			tv.JumpStone = stockGain(s.Res.Stone, tv.JumpStone)
 		}
 		v.Tower = tv
 	}

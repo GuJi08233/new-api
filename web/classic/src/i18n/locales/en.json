@@ -12583,6 +12583,22 @@
     "wendao.workbench.applied": "Build applied",
     "wendao.workbench.practice": "Test damage in practice",
     "wendao.workbench.trialBuild": "Use workbench build",
-    "wendao.workbench.trialNote": "Local practice only. This preview does not change your save."
+    "wendao.workbench.trialNote": "Local practice only. This preview does not change your save.",
+    "wendao.divination.title": "Daily Divination",
+    "wendao.divination.gift": "Gift · Spirit Stones +{{stone}} · Spirit Herbs +{{herb}} · Artifact Essence +{{essence}}",
+    "wendao.divination.draw": "Draw a lot · Free today",
+    "wendao.divination.reroll": "Burn incense · {{cost}} Spirit Stones · Guaranteed upgrade",
+    "wendao.divination.rerolled": "Incense burned today",
+    "wendao.divination.short": "Spirit Stones needed · {{n}}",
+    "wendao.divination.lot.1": "Steady Fortune",
+    "wendao.divination.lot.2": "Good Fortune",
+    "wendao.divination.lot.3": "Great Fortune",
+    "wendao.divination.verse.1": "Give the mountain moon time. The clouds will part.",
+    "wendao.divination.verse.2": "One stroke on the spring river, and the east wind carries you.",
+    "wendao.divination.verse.3": "A crane leads you through blue clouds. Heaven’s gates open for you.",
+    "wendao.divination.blessing.cultivate": "Cultivation from retreat and meditation today +{{n}}%",
+    "wendao.divination.blessing.travel": "Rewards for trips started today +{{n}}%",
+    "wendao.divination.blessing.forge": "Artifact Essence from smelting today +{{n}}%",
+    "wendao.divination.blessing.alchemy": "Quality of elixirs collected today +{{n}} points"
   }
 }

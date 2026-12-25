@@ -57,6 +57,7 @@ import {
 } from '../cave/text';
 import {
   BatchDismantlePanel,
+  dismantleBonusPct,
   GearEnchantBadge,
   GearEnchantSelector,
   GearInheritPanel,
@@ -170,8 +171,7 @@ const Gear = ({
     }
   }
   const beastById = new Map((hero.beasts || []).map((b) => [b.id, b]));
-  const tideDismantleBonus =
-    hero.tide?.tide?.key === 'iron_vein' ? hero.tide.tide.second_pct || 20 : 0;
+  const dismantleBonus = dismantleBonusPct(hero);
   const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
   const activeSets = equipSummary.sets || [];
@@ -540,7 +540,7 @@ const Gear = ({
               equippedIds={equippedIds}
               presetGearIds={presetGearIds}
               equipRules={equipRules}
-              tideBonusPct={tideDismantleBonus}
+              bonusPct={dismantleBonus}
               bulkGrade={bulkGrade}
               setBulkGrade={setBulkGrade}
               busy={busy}

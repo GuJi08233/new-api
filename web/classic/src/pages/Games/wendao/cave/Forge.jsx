@@ -69,12 +69,17 @@ const formatModsText = (mods, t) => {
   return list;
 };
 
-const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
+export const dismantleBonusPct = ({ tide, divination }) => {
+  const iron = tide?.tide?.key === 'iron_vein' ? tide.tide.second_pct || 20 : 0;
+  return iron + (divination?.blessing === 'forge' ? divination.bonus : 0);
+};
+
+const calcDismantleEssence = (gear, equipRules, bonusPct) => {
   const base = equipRules?.dismantle_essence?.[gear.quality] ?? 8;
   const enh = gear.enhance || 0;
   let ess = base + (gear.realm || 0) * 2 + enh * Math.floor(base / 2);
-  if (tideBonusPct > 0 && ess > 0) {
-    ess = Math.floor((ess * (100 + tideBonusPct) + 50) / 100);
+  if (bonusPct > 0 && ess > 0) {
+    ess = Math.floor((ess * (100 + bonusPct) + 50) / 100);
   }
   return ess;
 };
@@ -85,7 +90,7 @@ export const BatchDismantlePanel = ({
   equippedIds,
   presetGearIds,
   equipRules,
-  tideBonusPct,
+  bonusPct,
   bulkGrade,
   setBulkGrade,
   busy,
@@ -115,7 +120,7 @@ export const BatchDismantlePanel = ({
       preview.ids.push(gear.id);
       preview.stone += 30 + realm * 25 + gear.quality * 15;
       preview.iron += 15 + realm * 12 + gear.quality * 8;
-      preview.essence += calcDismantleEssence(gear, equipRules, tideBonusPct);
+      preview.essence += calcDismantleEssence(gear, equipRules, bonusPct);
     }
     preview.ids.sort((a, b) => a - b);
   }
@@ -616,8 +621,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     }
   }
   const essence = hero.essence || 0;
-  const tideDismantleBonus =
-    hero.tide?.tide?.key === 'iron_vein' ? hero.tide.tide.second_pct || 20 : 0;
+  const dismantleBonus = dismantleBonusPct(hero);
 
   const [tab, setTab] = useState(equipRules ? 'forge_gear' : 'refine');
   const [slot, setSlot] = useState('weapon_charm');
@@ -960,7 +964,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               equippedIds={equippedIds}
               presetGearIds={presetGearIds}
               equipRules={equipRules}
-              tideBonusPct={tideDismantleBonus}
+              bonusPct={dismantleBonus}
               bulkGrade={bulkGrade}
               setBulkGrade={setBulkGrade}
               busy={busy}
@@ -1028,7 +1032,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                 const yieldEss = calcDismantleEssence(
                   gear,
                   equipRules,
-                  tideDismantleBonus,
+                  dismantleBonus,
                 );
                 const flashing = reforgeFlash?.id === gear.id;
                 const canReforge =

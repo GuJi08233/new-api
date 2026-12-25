@@ -12429,6 +12429,22 @@
     "wendao.workbench.applied": "構成を適用しました",
     "wendao.workbench.practice": "試練場でダメージ測定",
     "wendao.workbench.trialBuild": "工房のビルドを使用",
-    "wendao.workbench.trialNote": "ローカル練習専用です。セーブデータには反映されません。"
+    "wendao.workbench.trialNote": "ローカル練習専用です。セーブデータには反映されません。",
+    "wendao.divination.title": "今日のおみくじ",
+    "wendao.divination.gift": "引き当てた恵み · 霊石 +{{stone}} · 霊草 +{{herb}} · 器魂 +{{essence}}",
+    "wendao.divination.draw": "心を込めて引く（本日無料）",
+    "wendao.divination.reroll": "香を焚いて開運（霊石 {{cost}} 個で必ず運勢が上昇）",
+    "wendao.divination.rerolled": "本日は開運済み",
+    "wendao.divination.short": "霊石があと {{n}} 個必要です",
+    "wendao.divination.lot.1": "平運",
+    "wendao.divination.lot.2": "吉",
+    "wendao.divination.lot.3": "大吉",
+    "wendao.divination.verse.1": "山の月を急かすな。雲が晴れれば、おのずと輝く。",
+    "wendao.divination.verse.2": "春の川にひと漕ぎすれば、東風が舟を運ぶ。",
+    "wendao.divination.verse.3": "鶴が青雲の道を導き、天の門が君に開く。",
+    "wendao.divination.blessing.cultivate": "今日の閉関・座禅で得る修為 +{{n}}%",
+    "wendao.divination.blessing.travel": "今日出発する遊歴の報酬 +{{n}}%",
+    "wendao.divination.blessing.forge": "今日の溶錬で得る器魂 +{{n}}%",
+    "wendao.divination.blessing.alchemy": "今日取り出す丹薬の品質点 +{{n}}"
   }
 }

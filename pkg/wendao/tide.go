@@ -137,6 +137,15 @@ func activeTideDay(h *Hero, s *Sect) string {
 	return best
 }
 
+// activityDay 只读预览可能早于首次换日。新行程与打坐都按当前本地日期取灵潮和卦象，
+// 尚无合法记账日的旧档保持基础速率。
+func activityDay(h *Hero, s *Sect, now int64) string {
+	if activeTideDay(h, s) == "" {
+		return ""
+	}
+	return time.Unix(now, 0).Format(time.DateOnly)
+}
+
 // TideChoice 描述今日山河奇遇的一个抉择及其确定性花费与奖励。
 type TideChoice struct {
 	Option    string         `json:"option"`

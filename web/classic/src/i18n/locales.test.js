@@ -710,3 +710,43 @@ test('Build workbench covers all labels and placeholders in seven locales', () =
     }
   }
 });
+
+test('Daily Divination covers all lots, verses and blessings in seven languages', () => {
+  const keys = [
+    'title',
+    'gift',
+    'draw',
+    'reroll',
+    'rerolled',
+    'short',
+    ...[1, 2, 3].flatMap((lot) => [`lot.${lot}`, `verse.${lot}`]),
+    'blessing.cultivate',
+    'blessing.travel',
+    'blessing.forge',
+    'blessing.alchemy',
+  ]
+    .map((key) => `wendao.divination.${key}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const actual = Object.keys(translation).filter((key) =>
+      key.startsWith('wendao.divination.'),
+    );
+    expect(actual.sort(), lang).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

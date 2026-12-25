@@ -12957,6 +12957,22 @@
     "wendao.workbench.applied": "Đã áp dụng bộ này",
     "wendao.workbench.practice": "Thử sát thương tại Đài Thử Kiếm",
     "wendao.workbench.trialBuild": "Dùng bộ đã phối thử",
-    "wendao.workbench.trialNote": "Chỉ luyện tập trên thiết bị. Bộ thử không thay đổi dữ liệu đã lưu."
+    "wendao.workbench.trialNote": "Chỉ luyện tập trên thiết bị. Bộ thử không thay đổi dữ liệu đã lưu.",
+    "wendao.divination.title": "Gieo quẻ hằng ngày",
+    "wendao.divination.gift": "Quà xin xăm · Linh thạch +{{stone}} · Linh thảo +{{herb}} · Khí hồn +{{essence}}",
+    "wendao.divination.draw": "Thành tâm xin xăm (hôm nay miễn phí)",
+    "wendao.divination.reroll": "Thắp hương đổi vận (tốn {{cost}} linh thạch, chắc chắn thăng hạng)",
+    "wendao.divination.rerolled": "Hôm nay đã đổi vận",
+    "wendao.divination.short": "Còn thiếu {{n}} linh thạch",
+    "wendao.divination.lot.1": "Xăm trung bình",
+    "wendao.divination.lot.2": "Xăm thượng",
+    "wendao.divination.lot.3": "Xăm thượng thượng",
+    "wendao.divination.verse.1": "Chớ giục trăng trên núi, mây tan trăng tự tỏ.",
+    "wendao.divination.verse.2": "Một mái chèo trên sông xuân, gió đông đưa thuyền khách.",
+    "wendao.divination.verse.3": "Hạc dẫn lối mây xanh, cửa trời rộng mở đón người.",
+    "wendao.divination.blessing.cultivate": "Tu vi bế quan và tọa thiền hôm nay +{{n}}%",
+    "wendao.divination.blessing.travel": "Thu hoạch từ chuyến du lịch khởi hành hôm nay +{{n}}%",
+    "wendao.divination.blessing.forge": "Khí hồn nhận khi dung luyện hôm nay +{{n}}%",
+    "wendao.divination.blessing.alchemy": "Điểm phẩm chất đan thu hôm nay +{{n}}"
   }
 }

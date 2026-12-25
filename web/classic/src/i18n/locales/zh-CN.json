@@ -12528,6 +12528,22 @@
     "wendao.workbench.applied": "已应用此套方案",
     "wendao.workbench.practice": "前往试剑台验伤",
     "wendao.workbench.trialBuild": "代入工作台构筑",
-    "wendao.workbench.trialNote": "仅在本地试剑，试配不会写入存档。"
+    "wendao.workbench.trialNote": "仅在本地试剑，试配不会写入存档。",
+    "wendao.divination.title": "每日问卦",
+    "wendao.divination.gift": "签礼 · 灵石 +{{stone}} · 灵草 +{{herb}} · 器魂 +{{essence}}",
+    "wendao.divination.draw": "诚心求签（今日免费）",
+    "wendao.divination.reroll": "焚香改运（消耗 {{cost}} 灵石，保底不降级）",
+    "wendao.divination.rerolled": "今日已改运",
+    "wendao.divination.short": "还差 {{n}} 灵石",
+    "wendao.divination.lot.1": "中平签",
+    "wendao.divination.lot.2": "上签",
+    "wendao.divination.lot.3": "上上签",
+    "wendao.divination.verse.1": "莫催山间月，云散自分明。",
+    "wendao.divination.verse.2": "一棹春江水，东风送客舟。",
+    "wendao.divination.verse.3": "鹤引青云路，天门为君开。",
+    "wendao.divination.blessing.cultivate": "今日闭关与打坐修为 +{{n}}%",
+    "wendao.divination.blessing.travel": "今日出发的游历收益 +{{n}}%",
+    "wendao.divination.blessing.forge": "今日熔炼器魂 +{{n}}%",
+    "wendao.divination.blessing.alchemy": "今日成丹品质分 +{{n}}"
   }
 }

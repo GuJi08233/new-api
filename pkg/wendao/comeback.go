@@ -97,7 +97,7 @@ func (sv *Save) Resume(now int64) {
 				report.Cultivation.Exp += ExpNeed(h.Realm, layer)
 			}
 		}
-		report.Travel = h.travelProgress(now)
+		report.Travel = h.travelProgress(s.Res, now)
 	}
 	sv.Seen = max(sv.Seen, now)
 	if now-since >= ReturnAfter && (report.Cultivation != nil || report.Sect != nil || report.Travel != nil) {

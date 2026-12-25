@@ -190,11 +190,6 @@ func towerMaterials(floor int) (stone, essence int) {
 	return 80 + floor*25, 12 + floor*4
 }
 
-// 高层奖励可能接近 int 上限，预览和结算都按库存剩余容量计算。
-func towerGain(stock, amount int) int {
-	return min(amount, math.MaxInt-max(stock, 0))
-}
-
 func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor {
 	if floor < 1 || floor > maxTowerFloor {
 		return TowerFloor{}
@@ -390,7 +385,7 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 	}
 	if h.Battle == nil && snap.Week == week {
 		view.JumpTo, view.JumpStone, view.JumpEssence = snap.jumpReward()
-		view.JumpEssence = towerGain(h.Essence, view.JumpEssence)
+		view.JumpEssence = stockGain(h.Essence, view.JumpEssence)
 		view.CanJump = view.JumpTo > 0
 	}
 	if view.NextFloor == nil {
@@ -415,8 +410,8 @@ func (h *Hero) jumpTower(s *Sect) ([]Ev, error) {
 	if to == 0 {
 		return nil, ErrUnavailable
 	}
-	stone = towerGain(s.Res.Stone, stone)
-	essence = towerGain(h.Essence, essence)
+	stone = stockGain(s.Res.Stone, stone)
+	essence = stockGain(h.Essence, essence)
 	h.Tower.Floor = to
 	s.Res.Stone += stone
 	h.Essence += essence
@@ -472,9 +467,9 @@ func (h *Hero) clearTowerFloor(s *Sect, spec *TowerFloor) []Ev {
 	}
 	evs = append(evs, h.addExp(float64(spec.Exp))...)
 	reward := spec.Reward
-	reward.Stone = towerGain(s.Res.Stone, reward.Stone)
+	reward.Stone = stockGain(s.Res.Stone, reward.Stone)
 	evs = append(evs, s.gain(reward)...)
-	if essence := towerGain(h.Essence, spec.Essence); essence > 0 {
+	if essence := stockGain(h.Essence, spec.Essence); essence > 0 {
 		h.Essence += essence
 		evs = append(evs, Ev{K: "hero_essence", N: essence})
 	}

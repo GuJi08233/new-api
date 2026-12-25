@@ -12469,6 +12469,22 @@
     "wendao.workbench.applied": "Configuration appliquée",
     "wendao.workbench.practice": "Tester les dégâts au dojo",
     "wendao.workbench.trialBuild": "Utiliser la configuration de l’atelier",
-    "wendao.workbench.trialNote": "Essai local uniquement. Votre sauvegarde reste intacte."
+    "wendao.workbench.trialNote": "Essai local uniquement. Votre sauvegarde reste intacte.",
+    "wendao.divination.title": "Divination du jour",
+    "wendao.divination.gift": "Offrande · Pierres spirituelles +{{stone}} · Herbes spirituelles +{{herb}} · Essence d’artefact +{{essence}}",
+    "wendao.divination.draw": "Tirer un présage · Gratuit aujourd’hui",
+    "wendao.divination.reroll": "Brûler de l’encens · {{cost}} pierres spirituelles · Rang supérieur garanti",
+    "wendao.divination.rerolled": "Encens brûlé aujourd’hui",
+    "wendao.divination.short": "Pierres spirituelles manquantes · {{n}}",
+    "wendao.divination.lot.1": "Sort paisible",
+    "wendao.divination.lot.2": "Bon augure",
+    "wendao.divination.lot.3": "Excellent augure",
+    "wendao.divination.verse.1": "Laisse la lune sur les monts attendre que les nuages se dissipent.",
+    "wendao.divination.verse.2": "Un coup de rame sur le fleuve printanier, le vent d’est porte ta barque.",
+    "wendao.divination.verse.3": "Une grue te guide à travers l’azur. Les portes célestes s’ouvrent à toi.",
+    "wendao.divination.blessing.cultivate": "Cultivation en retraite et en méditation aujourd’hui +{{n}} %",
+    "wendao.divination.blessing.travel": "Gains des voyages entamés aujourd’hui +{{n}} %",
+    "wendao.divination.blessing.forge": "Essence d’artefact obtenue par fonte aujourd’hui +{{n}} %",
+    "wendao.divination.blessing.alchemy": "Qualité des élixirs recueillis aujourd’hui +{{n}} points"
   }
 }

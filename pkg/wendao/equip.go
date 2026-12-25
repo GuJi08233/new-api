@@ -320,8 +320,18 @@ func InheritRefundEssence(donor *Gear) int {
 
 // DismantleYieldAt 按指定日期的天地灵潮(玄铁脉涌器魂 +20%)计算熔炼一件法器可得的器魂与资源返还。
 func DismantleYieldAt(g *Gear, day string) (essence int, refund Cost) {
+	return dismantleYieldWithBonus(g, TideDismantleBonusPct(day))
+}
+
+func (h *Hero) dismantleBonusPct(s *Sect) int {
+	day := activeTideDay(h, s)
+	return TideDismantleBonusPct(day) + h.divinationBonus(day, "forge")
+}
+
+// 灵潮和卦象按百分点叠加，每件只舍入一次。灵韵继承与满包自动转化仍只取基础值。
+func dismantleYieldWithBonus(g *Gear, bonus int) (essence int, refund Cost) {
 	essence, refund = DismantleYield(g)
-	if bonus := TideDismantleBonusPct(day); bonus > 0 && essence > 0 {
+	if bonus > 0 && essence > 0 {
 		essence = (essence*(100+bonus) + 50) / 100
 	}
 	return essence, refund
@@ -929,7 +939,9 @@ func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
 	if h.isGearEquipped(id) {
 		return nil, ErrUnavailable
 	}
-	essence, refund := DismantleYieldAt(g, activeTideDay(h, s))
+	essence, refund := dismantleYieldWithBonus(g, h.dismantleBonusPct(s))
+	essence = stockGain(h.Essence, essence)
+	refund = refund.cappedByStock(s.Res)
 	h.GearBag = slices.Delete(h.GearBag, idx, idx+1)
 	h.Essence += essence
 	evs := []Ev{
@@ -952,7 +964,7 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int, preview *BatchDismantle
 	if maxGrade < 0 || maxGrade > MaxBatchDismantleGrade {
 		return nil, ErrAction
 	}
-	day := activeTideDay(h, s)
+	bonus := h.dismantleBonusPct(s)
 	remaining := make([]*Gear, 0, len(h.GearBag))
 	ids := make([]int, 0, len(h.GearBag))
 	totalEssence := 0
@@ -962,7 +974,7 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int, preview *BatchDismantle
 			continue
 		}
 		if g.Quality <= maxGrade && !h.isGearEquipped(g.Id) && !h.IsGearInPreset(g.Id) {
-			ess, refund := DismantleYieldAt(g, day)
+			ess, refund := dismantleYieldWithBonus(g, bonus)
 			ids = append(ids, g.Id)
 			totalEssence += ess
 			totalRefund.Stone += refund.Stone
@@ -989,6 +1001,9 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int, preview *BatchDismantle
 	if len(ids) == 0 {
 		return nil, ErrUnavailable
 	}
+	// 预览按每件应得数确认，入账及事件按当前库存剩余容量计算。
+	totalEssence = stockGain(h.Essence, totalEssence)
+	totalRefund = totalRefund.cappedByStock(s.Res)
 	h.GearBag = remaining
 	h.Essence += totalEssence
 	evs := []Ev{

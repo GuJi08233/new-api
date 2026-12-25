@@ -74,6 +74,20 @@ type Cost struct {
 	Rep   int `json:"rep,omitempty"`
 }
 
+// stockGain 按库存剩余容量计算可入账数量，避免高层奖励或接近上限的库存发生整数回绕。
+func stockGain(stock, amount int) int {
+	return min(amount, math.MaxInt-max(stock, 0))
+}
+
+func (c Cost) cappedByStock(stock Cost) Cost {
+	return Cost{
+		Stone: stockGain(stock.Stone, c.Stone),
+		Herb:  stockGain(stock.Herb, c.Herb),
+		Ore:   stockGain(stock.Ore, c.Ore),
+		Rep:   stockGain(stock.Rep, c.Rep),
+	}
+}
+
 func (c Cost) scale(f float64) Cost {
 	round := func(v int) int { return int(math.Round(float64(v) * f)) }
 	return Cost{Stone: round(c.Stone), Herb: round(c.Herb), Ore: round(c.Ore), Rep: round(c.Rep)}

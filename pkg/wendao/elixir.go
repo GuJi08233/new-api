@@ -224,9 +224,9 @@ func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
 	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus() + b.ArrayScore + b.ManualQuality
 }
 
-// QualityScoreWithTide 是一炉加上宗门执事、山门纪事与当日天地灵潮(地火丹旺 +12)后的总品质分。
+// QualityScoreWithTide 是一炉加上宗门执事、山门纪事、当日灵潮与卦象后的总品质分。
 func (h *Hero) QualityScoreWithTide(s *Sect, b *Brew, now int64, day string) int {
-	return h.QualityScoreWithSect(s, b, now) + TideAlchemyBonus(day)
+	return h.QualityScoreWithSect(s, b, now) + TideAlchemyBonus(day) + h.divinationBonus(day, "alchemy")
 }
 
 func elixirGrade(score int) int {

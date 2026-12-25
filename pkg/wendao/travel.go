@@ -82,7 +82,7 @@ func (h *Hero) TravelRate(s *Sect, region int) TravelRate {
 	return h.TravelRateAt(s, region, activeTideDay(h, s))
 }
 
-// TravelRateAt 按指定日期的天地灵潮(剑气凌霄 +15%)计算游历每小时收益；day 为空或非日期时不叠加灵潮加成。
+// TravelRateAt 按出发当日的灵潮与卦象计算游历每小时收益；day 为空或非日期时不叠加灵潮加成。
 func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 	if region < 0 || region >= len(Regions) {
 		return TravelRate{}
@@ -98,7 +98,7 @@ func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 		Res:     Cost{Stone: 24 * size * (100 + power) / 100, Herb: 12 * size * (100 + power) / 100, Ore: 6 * size * (100 + power) / 100},
 		Essence: essence,
 	}
-	if bonus := TideTravelLootPct(day); bonus > 0 {
+	if bonus := TideTravelLootPct(day) + h.divinationBonus(day, "travel"); bonus > 0 {
 		mult := 1 + float64(bonus)/100
 		rate.Exp *= mult
 		rate.Res = rate.Res.scale(mult)
@@ -110,7 +110,7 @@ func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 }
 
 // travelProgress 只计算可领取收获，不改存档；闭关与游历分别结算，二者不重复计时。
-func (h *Hero) travelProgress(now int64) *TravelProgress {
+func (h *Hero) travelProgress(stock Cost, now int64) *TravelProgress {
 	if h.Travel == nil {
 		return nil
 	}
@@ -121,12 +121,15 @@ func (h *Hero) travelProgress(now int64) *TravelProgress {
 	for layer := h.Layer; layer <= MaxLayer; layer++ {
 		capacity += ExpNeed(h.Realm, layer)
 	}
+	res := Cost{
+		Stone: int(math.Floor(float64(t.Rate.Res.Stone)*hours + 1e-9)),
+		Herb:  int(math.Floor(float64(t.Rate.Res.Herb)*hours + 1e-9)),
+		Ore:   int(math.Floor(float64(t.Rate.Res.Ore)*hours + 1e-9)),
+	}
 	return &TravelProgress{Travel: *t, Elapsed: elapsed, CapSeconds: OfflineCap,
-		Exp: min(t.Rate.Exp*hours, max(capacity, 0)),
-		Res: Cost{Stone: int(math.Floor(float64(t.Rate.Res.Stone)*hours + 1e-9)),
-			Herb: int(math.Floor(float64(t.Rate.Res.Herb)*hours + 1e-9)),
-			Ore:  int(math.Floor(float64(t.Rate.Res.Ore)*hours + 1e-9))},
-		Essence: int(math.Floor(float64(t.Rate.Essence)*hours + 1e-9)),
+		Exp:     min(t.Rate.Exp*hours, max(capacity, 0)),
+		Res:     res.cappedByStock(stock),
+		Essence: stockGain(h.Essence, int(math.Floor(float64(t.Rate.Essence)*hours+1e-9))),
 		Capped:  now-t.Started >= OfflineCap}
 }
 
@@ -136,10 +139,11 @@ func (sv *Save) TravelView(now int64) *TravelView {
 		return nil
 	}
 	h := sv.Hero
-	v := &TravelView{Now: now, Available: make([]bool, len(Regions)), Rates: make([]TravelRate, len(Regions)), Active: h.travelProgress(now)}
+	v := &TravelView{Now: now, Available: make([]bool, len(Regions)), Rates: make([]TravelRate, len(Regions)), Active: h.travelProgress(sv.Sect.Res, now)}
+	day := activityDay(h, sv.Sect, now)
 	for region := range Regions {
 		v.Available[region] = h.TravelReached(region)
-		v.Rates[region] = h.TravelRate(sv.Sect, region)
+		v.Rates[region] = h.TravelRateAt(sv.Sect, region, day)
 	}
 	return v
 }
@@ -157,7 +161,7 @@ func (sv *Save) StartTravel(region int, now int64) error {
 		return ErrUnavailable
 	}
 	h.tick(sv.Sect, now)
-	h.Travel = &Travel{Token: common.GetUUID(), Region: region, Started: now, Rate: h.TravelRate(sv.Sect, region)}
+	h.Travel = &Travel{Token: common.GetUUID(), Region: region, Started: now, Rate: h.TravelRateAt(sv.Sect, region, activityDay(h, sv.Sect, now))}
 	return nil
 }
 
@@ -167,7 +171,7 @@ func (sv *Save) FinishTravel(token string, now int64) (*TravelLoot, error) {
 	if h == nil || sv.Sect == nil || h.Travel == nil || token == "" || token != h.Travel.Token || now < h.Travel.Started {
 		return nil, ErrUnavailable
 	}
-	progress := h.travelProgress(now)
+	progress := h.travelProgress(sv.Sect.Res, now)
 	loot := &TravelLoot{Region: progress.Region, Seconds: progress.Elapsed, Exp: progress.Exp, Res: progress.Res, Essence: progress.Essence, Capped: progress.Capped}
 	h.addExp(loot.Exp)
 	sv.Sect.gain(loot.Res)

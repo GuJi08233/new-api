@@ -134,7 +134,7 @@ func TestResumeSeparatesVeinIncomeAndPendingTravel(t *testing.T) {
 			}
 			beforeRes, beforeExp, rate := save.Sect.Res, save.Hero.Exp, save.Hero.IdleRate(save.Sect)
 			now := left + 2*hour
-			pending := save.Hero.travelProgress(now)
+			pending := save.Hero.travelProgress(save.Sect.Res, now)
 			save.Resume(now)
 			report := save.Back
 			require.NotNil(t, report)

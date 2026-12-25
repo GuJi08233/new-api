@@ -12489,6 +12489,22 @@
     "wendao.workbench.applied": "Сборка применена",
     "wendao.workbench.practice": "Проверить урон на манекене",
     "wendao.workbench.trialBuild": "Сборка из мастерской",
-    "wendao.workbench.trialNote": "Локальная тренировка не меняет сохранение."
+    "wendao.workbench.trialNote": "Локальная тренировка не меняет сохранение.",
+    "wendao.divination.title": "Гадание дня",
+    "wendao.divination.gift": "Дар · Духовные камни +{{stone}} · Духовные травы +{{herb}} · Сущность артефакта +{{essence}}",
+    "wendao.divination.draw": "Вытянуть жребий · Сегодня бесплатно",
+    "wendao.divination.reroll": "Возжечь благовония · Духовные камни ×{{cost}} · Удача точно возрастёт",
+    "wendao.divination.rerolled": "Благовония уже зажжены",
+    "wendao.divination.short": "Не хватает духовных камней · {{n}}",
+    "wendao.divination.lot.1": "Ровная судьба",
+    "wendao.divination.lot.2": "Удача",
+    "wendao.divination.lot.3": "Великая удача",
+    "wendao.divination.verse.1": "Не торопи луну над горами. Облака рассеются сами.",
+    "wendao.divination.verse.2": "Один взмах весла на весенней реке, и восточный ветер подхватит лодку.",
+    "wendao.divination.verse.3": "Журавль ведёт тебя сквозь облака, и небесные врата распахнуты.",
+    "wendao.divination.blessing.cultivate": "Сегодня развитие в затворничестве и медитации +{{n}}%",
+    "wendao.divination.blessing.travel": "Награды за начатые сегодня странствия +{{n}}%",
+    "wendao.divination.blessing.forge": "Сущность артефакта от переплавки сегодня +{{n}}%",
+    "wendao.divination.blessing.alchemy": "Качество собранных сегодня эликсиров +{{n}} очк."
   }
 }

@@ -234,6 +234,15 @@ func actHero(c *gin.Context) {
 				save.Receipt(requestId).Spark = evs
 			}
 			view = heroView(save, now, day)
+			// 和签文一起更新受影响的地域预览，避免连续求签、改运时旧倍率覆盖新倍率。
+			if action.Type == "divine_lot" || action.Type == "reroll_lot" {
+				switch save.Hero.Divination.Blessing {
+				case "travel":
+					view["travel"] = save.TravelView(now)
+				case "cultivate":
+					view["meditation"] = save.MeditationView(now)
+				}
+			}
 			if isFight {
 				save.Hero.Battle.RequestId = requestId
 				active := save.Hero.Battle.Fight

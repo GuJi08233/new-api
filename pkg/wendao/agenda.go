@@ -258,7 +258,7 @@ func (sv *Save) todos(now int64, day string) []Todo {
 	h := sv.Hero
 	combatReady := h != nil && h.Battle == nil && h.Travel == nil && h.Meditation == nil &&
 		(sv.Duels == nil || sv.Duels.Active == nil)
-	if h != nil && h.Travel != nil && h.travelProgress(now).Capped {
+	if h != nil && h.Travel != nil && h.travelProgress(s.Res, now).Capped {
 		add(1, Todo{Key: "travel_ready", Part: PartWorld, View: "travel", Region: h.Travel.Region})
 	}
 	if h != nil && h.Battle != nil {

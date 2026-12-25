@@ -63,6 +63,7 @@ import {
 } from '../journey/text';
 import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
+import DailyDivinationCard from './DivinationCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
 import TravelPanel from './TravelPanel';
@@ -133,6 +134,7 @@ const WorldPage = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tideError, setTideError] = useState('');
+  const [divinationError, setDivinationError] = useState('');
   const [loot, setLoot] = useState(null);
   const busyRef = useRef(false);
   const lastFocusSeqRef = useRef(0);
@@ -237,30 +239,26 @@ const WorldPage = () => {
     }
   };
 
-  const resolveTide = async (option) => {
+  const resolveDaily = async (fields, setActionError) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    setTideError('');
+    setActionError('');
     try {
-      const res = await gamePostOnce(
-        '/api/game/wendao/hero/action',
-        {
-          action: 'resolve_tide_encounter',
-          option,
-          day: hero.tide.day,
-          encounter_key: hero.tide.encounter.key,
-        },
-        t,
-      );
+      const res = await gamePostOnce('/api/game/wendao/hero/action', fields, t);
       if (res.error) {
-        setTideError(res.error);
+        setActionError(res.error);
         await syncTravelHero?.();
         return;
       }
       playSound('sparkle');
       patchState?.(res.data);
-      refreshAgenda?.();
+      if (fields.action === 'resolve_tide_encounter') {
+        refreshAgenda?.();
+      } else if (res.data.replayed) {
+        // 收据重放可能已跨日，按当前日期重新取地域预览。
+        syncTravelHero?.();
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -524,7 +522,24 @@ const WorldPage = () => {
         res={heroState?.res}
         busy={busy}
         error={tideError}
-        onResolve={resolveTide}
+        onResolve={(option) =>
+          resolveDaily(
+            {
+              action: 'resolve_tide_encounter',
+              option,
+              day: hero.tide.day,
+              encounter_key: hero.tide.encounter.key,
+            },
+            setTideError,
+          )
+        }
+      />
+      <DailyDivinationCard
+        divination={hero.divination}
+        stone={heroState.res?.stone ?? 0}
+        busy={busy || Boolean(hero.battle)}
+        error={divinationError}
+        onAction={(fields) => resolveDaily(fields, setDivinationError)}
       />
 
       <div className='wd-world-layout' data-testid='wendao-world-stage'>
