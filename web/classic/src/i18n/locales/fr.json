@@ -14324,6 +14324,25 @@
     "wendao.allianceGift.bonus": "Contribution +{{contribution}}",
     "wendao.allianceGift.claim": "Prendre un cadeau",
     "wendao.allianceGift.full": "Stock plein. Libérez de la place.",
-    "wendao.allianceGift.reward": "Pierres spirituelles +{{stone}} · Herbes +{{herb}}"
+    "wendao.allianceGift.reward": "Pierres spirituelles +{{stone}} · Herbes +{{herb}}",
+    "wendao.beastHunt.title": "Chasse au trésor avec la bête spirituelle",
+    "wendao.beastHunt.remaining": "Flairs restants {{remaining}} / {{limit}}",
+    "wendao.beastHunt.rule": "Choisissez une case à flairer. Chaque indice indique la distance au trésor enfoui le plus proche à cet instant, sans compter les diagonales.",
+    "wendao.beastHunt.progress": "Trésors trouvés {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "Ligne {{row}}, colonne {{col}} · {{state}}",
+    "wendao.beastHunt.sniff": "Flairer",
+    "wendao.beastHunt.hot": "Chaud",
+    "wendao.beastHunt.warm": "Tiède",
+    "wendao.beastHunt.cool": "Frais",
+    "wendao.beastHunt.found": "Trésor",
+    "wendao.beastHunt.bonusHint": "Trouvez les trois trésors pour obtenir des pierres spirituelles en bonus.",
+    "wendao.beastHunt.bonus": "Trois trésors trouvés · Bonus",
+    "wendao.beastHunt.herb": "Herbes spirituelles +{{n}}",
+    "wendao.beastHunt.stone": "Pierres spirituelles +{{n}}",
+    "wendao.beastHunt.full": "Réserve pleine. Le surplus n’a pas pu être stocké.",
+    "wendao.beastHunt.exhausted": "Plus de flair disponible aujourd’hui",
+    "wendao.beastHunt.reset": "Chaque jour à 00:00 UTC, la grille se renouvelle",
+    "wendao.beastHunt.refresh": "Actualiser la carte du jour",
+    "wendao.beastHunt.syncing": "Synchronisation de la carte…"
   }
 }

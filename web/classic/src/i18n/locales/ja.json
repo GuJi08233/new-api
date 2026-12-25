@@ -14284,6 +14284,25 @@
     "wendao.allianceGift.bonus": "こうけんポイント +{{contribution}}",
     "wendao.allianceGift.claim": "ひとつうけとる",
     "wendao.allianceGift.full": "そうこがいっぱいです。あきをつくってください。",
-    "wendao.allianceGift.reward": "れいせき +{{stone}} · やくそう +{{herb}}"
+    "wendao.allianceGift.reward": "れいせき +{{stone}} · やくそう +{{herb}}",
+    "wendao.beastHunt.title": "れいじゅうとおたからさがし",
+    "wendao.beastHunt.remaining": "のこり {{remaining}} / {{limit}} かい",
+    "wendao.beastHunt.rule": "マスをえらんでにおいをかごう。ヒントは、そのときいちばんちかくにうまっていたおたからまでのほすう。たてとよこだけかぞえてね。",
+    "wendao.beastHunt.progress": "みつけたおたから {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "うえから {{row}}、ひだりから {{col}} · {{state}}",
+    "wendao.beastHunt.sniff": "かぐ",
+    "wendao.beastHunt.hot": "あつい",
+    "wendao.beastHunt.warm": "ぽかぽか",
+    "wendao.beastHunt.cool": "ひんやり",
+    "wendao.beastHunt.found": "おたから",
+    "wendao.beastHunt.bonusHint": "おたからをみっつそろえると、れいせきももらえるよ。",
+    "wendao.beastHunt.bonus": "みっつそろった！ ボーナス",
+    "wendao.beastHunt.herb": "れいそう +{{n}}",
+    "wendao.beastHunt.stone": "れいせき +{{n}}",
+    "wendao.beastHunt.full": "そうこがいっぱいで、あふれたぶんはしまえませんでした。",
+    "wendao.beastHunt.exhausted": "きょうのたんさくはおしまい",
+    "wendao.beastHunt.reset": "まいにち 00:00 UTC にリセット",
+    "wendao.beastHunt.refresh": "きょうのマップをよみこむ",
+    "wendao.beastHunt.syncing": "マップをよみこみちゅう…"
   }
 }

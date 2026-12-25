@@ -216,7 +216,7 @@ func rollWendaoDailyAt(save *wendao.Save, timestamp int64) bool {
 
 // 心跳、宗门与主角的结算时间可能不同。即使同日也不能用较早的时刻切换活动或结算。
 func advanceWendaoActivityClock(save *wendao.Save, now int64) error {
-	if now < save.Seen || (save.Sect != nil && now < save.Sect.Last) || (save.Hero != nil && now < save.Hero.Last) {
+	if save.ActivityClockAhead(now) {
 		return wendao.ErrStaleState
 	}
 	if !rollWendaoDailyAt(save, now) {

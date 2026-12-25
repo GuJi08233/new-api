@@ -31,6 +31,7 @@ type Receipt struct {
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
 	SpiritTreeDew []Ev `json:"spirit_tree_dew,omitempty"`
+	BeastSniff    []Ev `json:"beast_sniff,omitempty"`
 	FortuneTree   []Ev `json:"fortune_tree,omitempty"`
 	Incense       []Ev `json:"incense,omitempty"`
 	ArrayTuning   []Ev `json:"array_tuning,omitempty"`

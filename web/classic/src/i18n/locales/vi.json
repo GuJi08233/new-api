@@ -14812,6 +14812,25 @@
     "wendao.allianceGift.bonus": "Cống hiến +{{contribution}}",
     "wendao.allianceGift.claim": "Nhận một phần",
     "wendao.allianceGift.full": "Kho đầy. Hãy dọn chỗ trước.",
-    "wendao.allianceGift.reward": "Linh thạch +{{stone}} · Linh thảo +{{herb}}"
+    "wendao.allianceGift.reward": "Linh thạch +{{stone}} · Linh thảo +{{herb}}",
+    "wendao.beastHunt.title": "Linh thú đánh hơi tìm báu vật",
+    "wendao.beastHunt.remaining": "Còn {{remaining}} / {{limit}} lượt đánh hơi",
+    "wendao.beastHunt.rule": "Chọn một ô để linh thú đánh hơi. Manh mối ghi số bước đến báu vật còn ẩn gần nhất lúc đó, chỉ tính bước ngang và dọc.",
+    "wendao.beastHunt.progress": "Đã tìm thấy {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "Hàng {{row}}, cột {{col}} · {{state}}",
+    "wendao.beastHunt.sniff": "Đánh hơi",
+    "wendao.beastHunt.hot": "Nóng",
+    "wendao.beastHunt.warm": "Ấm",
+    "wendao.beastHunt.cool": "Mát",
+    "wendao.beastHunt.found": "Báu vật",
+    "wendao.beastHunt.bonusHint": "Tìm đủ ba báu vật để nhận thêm linh thạch.",
+    "wendao.beastHunt.bonus": "Đủ ba báu vật · Quà thưởng",
+    "wendao.beastHunt.herb": "Linh thảo +{{n}}",
+    "wendao.beastHunt.stone": "Linh thạch +{{n}}",
+    "wendao.beastHunt.full": "Kho đã đầy, phần dư không thể nhập kho.",
+    "wendao.beastHunt.exhausted": "Đã hết lượt đánh hơi hôm nay",
+    "wendao.beastHunt.reset": "Làm mới hằng ngày lúc 00:00 UTC",
+    "wendao.beastHunt.refresh": "Tải lại bản đồ hôm nay",
+    "wendao.beastHunt.syncing": "Đang đồng bộ bản đồ…"
   }
 }

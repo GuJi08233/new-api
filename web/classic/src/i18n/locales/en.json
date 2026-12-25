@@ -14438,6 +14438,25 @@
     "wendao.allianceGift.bonus": "Contribution +{{contribution}}",
     "wendao.allianceGift.claim": "Claim one gift",
     "wendao.allianceGift.full": "Storage full. Make room first.",
-    "wendao.allianceGift.reward": "Spirit stones +{{stone}} · Herbs +{{herb}}"
+    "wendao.allianceGift.reward": "Spirit stones +{{stone}} · Herbs +{{herb}}",
+    "wendao.beastHunt.title": "Spirit Beast Treasure Hunt",
+    "wendao.beastHunt.remaining": "Sniffs left {{remaining}} / {{limit}}",
+    "wendao.beastHunt.rule": "Pick a tile to sniff. Each clue shows how many steps away the nearest buried relic was at the time. Count only horizontal and vertical steps.",
+    "wendao.beastHunt.progress": "Relics found {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "Row {{row}}, column {{col}} · {{state}}",
+    "wendao.beastHunt.sniff": "Sniff",
+    "wendao.beastHunt.hot": "Hot",
+    "wendao.beastHunt.warm": "Warm",
+    "wendao.beastHunt.cool": "Cool",
+    "wendao.beastHunt.found": "Relic",
+    "wendao.beastHunt.bonusHint": "Find all three relics for bonus spirit stones.",
+    "wendao.beastHunt.bonus": "All three found · Bonus",
+    "wendao.beastHunt.herb": "Spirit herbs +{{n}}",
+    "wendao.beastHunt.stone": "Spirit stones +{{n}}",
+    "wendao.beastHunt.full": "Storage full. Excess items could not be stored.",
+    "wendao.beastHunt.exhausted": "No sniffs left today",
+    "wendao.beastHunt.reset": "Resets daily at 00:00 UTC",
+    "wendao.beastHunt.refresh": "Refresh today’s map",
+    "wendao.beastHunt.syncing": "Syncing map…"
   }
 }

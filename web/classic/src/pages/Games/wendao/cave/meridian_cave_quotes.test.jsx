@@ -415,3 +415,43 @@ test.each([503, 429, 401])(
     expect(ctx.patchState).toHaveBeenCalledWith(result);
   },
 );
+test('兽苑嗅探提交第零格和请求编号，旧盘被拒后同步当天盘面，不自动消耗新次数', async () => {
+  const hunt = {
+    day: '2026-12-24',
+    remaining: 5,
+    limit: 5,
+    total: 3,
+    found: 0,
+    cells: [],
+  };
+  const hero = { beast_hunt: hunt, beasts: [], beast_slots: 0 };
+  const ctx = await mountCave(
+    'beasts',
+    hero,
+    { ...hero, beast_hunt: { ...hunt, day: '2026-12-25' } },
+    { ...rules, beast: { stage_levels: [10, 20, 30], den_level_cap: 3 } },
+  );
+  const firstCell = () =>
+    rendered.root
+      .findByProps({ className: 'wd-hunt-map' })
+      .findAllByType('button')[0];
+  await click(firstCell());
+  expect(post).toHaveBeenCalledTimes(1);
+  const [url, body] = post.mock.calls[0];
+  expect(url).toBe('/api/game/wendao/hero/action');
+  expect(body).toEqual({
+    action: 'beast_sniff',
+    cell: 0,
+    expected_day: hunt.day,
+    request_id: expect.any(String),
+  });
+  expect(body.request_id).toBeTruthy();
+  expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+  expect(ctx.patchState).not.toHaveBeenCalled();
+
+  await click(firstCell());
+  const next = post.mock.calls[1][1];
+  expect(next.expected_day).toBe('2026-12-25');
+  expect(next.request_id).not.toBe(body.request_id);
+  expect(ctx.patchState).toHaveBeenCalledTimes(1);
+});

@@ -3964,3 +3964,39 @@ test('Round 18-BD alliance gift keys and placeholders match across seven locales
     }
   }
 });
+
+test('Round 18-BE 嗅踪寻宝七语言键齐全、插值一致，非中文无中文残留', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const prefix = 'wendao.beastHunt.';
+  const component = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/BeastHuntCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [...component.matchAll(/\bt\(\s*['"](wendao\.beastHunt\.[^'"]+)['"]/g)].map(
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBeGreaterThan(0);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys.sort(), lang).toEqual([...used].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

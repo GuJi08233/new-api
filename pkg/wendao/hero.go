@@ -39,6 +39,7 @@ type Hero struct {
 	BasinAt     int64             `json:"basin_at,omitempty"`
 	CaveTheme   string            `json:"cave_theme,omitempty"`
 	CaveThemes  []string          `json:"cave_themes,omitempty"`
+	BeastHunt   *BeastHuntState   `json:"beast_hunt,omitempty"`
 	HeartMirror *HeartMirrorState `json:"heart_mirror,omitempty"`
 	// 校阵按 UTC 日封账，独立于通用收据窗口与本地记账日。
 	ArrayDay    string `json:"array_day,omitempty"`
@@ -184,7 +185,7 @@ type HeroStats struct {
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
-	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵与每日拆招选题。
+	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵、灵兽寻宝与每日拆招选题。
 	UserID   int      `json:"-"`
 	Type     string   `json:"action"`
 	Class    string   `json:"class"`
@@ -220,6 +221,8 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
+	// 灵兽寻宝左上角为 0，缺失或 null 不能代选。
+	Cell *int `json:"cell,omitempty"`
 	// 安神檀香为 0，不能把省略或 null 当作选择了免费香。
 	Kind *int `json:"kind,omitempty"`
 	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉、抚灵、青云奇匣、晨露、静心香炉与奇闻志携带页面所见的 UTC 日期。
@@ -661,6 +664,11 @@ func (h *Hero) RollDaily(day string) {
 	}
 }
 
+// ActivityClockAhead 同时检查心跳、宗门与主角的结算时间，三者可能分别由不同操作推进。
+func (sv *Save) ActivityClockAhead(now int64) bool {
+	return now < sv.Seen || (sv.Sect != nil && now < sv.Sect.Last) || (sv.Hero != nil && now < sv.Hero.Last)
+}
+
 // HeroApply 执行一次历练操作：先结算闭关修为，再执行操作，返回这期间发生的事。还没有主角时只能创建；资源与丹药用宗门的，
 // 宗门要已经建好。seed 只在开战时用到。出错时存档可能已经改了一部分，调用方不要保存。
 func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]Ev, error) {
@@ -740,6 +748,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if a.Type == "divine_lot" || a.Type == "reroll_lot" {
 		if week == "" || a.ExpectedDay != day || sv.dailyAheadOf(day) || (h.Divination != nil && h.Divination.Day > day) {
 			return nil, ErrStaleState
+		}
+	}
+	if a.Type == "beast_sniff" {
+		if err := sv.checkBeastSniff(a, now, day); err != nil {
+			return nil, err
 		}
 	}
 	if a.Type == "shake_fortune_tree" {
@@ -1042,6 +1055,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.feedBeastBatch(s, a.Beast, a.Item, a.Count, day)
 	case "play":
 		more, err = h.playBeast(a.Beast, day)
+	case "beast_sniff":
+		more = sv.sniffBeastHunt(a, evs)
 	case "beast_pet":
 		more, err = h.petBeast(s, a.BeastId, a.ExpectedDay)
 	case "evolve":
@@ -1746,6 +1761,7 @@ type HeroView struct {
 	SpiritTree    SpiritTreeView    `json:"spirit_tree"`
 	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
 	Gazette       GazetteView       `json:"gazette"`
+	BeastHunt     *BeastHuntView    `json:"beast_hunt,omitempty"`
 	FortuneTree   *FortuneTreeView  `json:"fortune_tree,omitempty"`
 	Incense       *CaveIncenseView  `json:"incense,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
@@ -1930,6 +1946,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		SpiritTree:    h.SpiritTreeView(now, day),
 		SpiritTreeDew: h.SpiritTreeDewView(now),
 		Gazette:       h.GazetteView(s, now),
+		BeastHunt:     h.BeastHuntView(now),
 		FortuneTree:   h.FortuneTreeView(now),
 		Incense:       h.CaveIncenseView(s, now),
 		Spark:         h.sparkView(now, day),

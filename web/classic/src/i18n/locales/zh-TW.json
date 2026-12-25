@@ -14320,6 +14320,25 @@
     "wendao.allianceGift.bonus": "盟貢 +{{contribution}}",
     "wendao.allianceGift.claim": "領取一份",
     "wendao.allianceGift.full": "倉庫已滿，請先騰出空間",
-    "wendao.allianceGift.reward": "靈石 +{{stone}} · 靈草 +{{herb}}"
+    "wendao.allianceGift.reward": "靈石 +{{stone}} · 靈草 +{{herb}}",
+    "wendao.beastHunt.title": "靈獸嗅蹤尋寶",
+    "wendao.beastHunt.remaining": "剩餘嗅探 {{remaining}} / {{limit}}",
+    "wendao.beastHunt.rule": "選一格讓靈獸嗅探。線索記錄當時距最近未出土靈寶的步數，只算上下左右。",
+    "wendao.beastHunt.progress": "已尋得 {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "第 {{row}} 列第 {{col}} 欄 · {{state}}",
+    "wendao.beastHunt.sniff": "嗅探",
+    "wendao.beastHunt.hot": "炙熱",
+    "wendao.beastHunt.warm": "溫熱",
+    "wendao.beastHunt.cool": "微涼",
+    "wendao.beastHunt.found": "靈寶",
+    "wendao.beastHunt.bonusHint": "尋齊三件靈寶，額外獲贈靈石。",
+    "wendao.beastHunt.bonus": "三寶齊聚 · 全收禮",
+    "wendao.beastHunt.herb": "靈草 +{{n}}",
+    "wendao.beastHunt.stone": "靈石 +{{n}}",
+    "wendao.beastHunt.full": "庫房已滿，超出部分未入庫",
+    "wendao.beastHunt.exhausted": "今日嗅探次數已用完",
+    "wendao.beastHunt.reset": "每日 00:00 UTC 更新",
+    "wendao.beastHunt.refresh": "重新整理今日秘境",
+    "wendao.beastHunt.syncing": "正在同步秘境…"
   }
 }

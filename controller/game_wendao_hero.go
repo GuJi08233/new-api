@@ -105,6 +105,9 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 	view := heroResources(save)
 	if save.Hero != nil && save.Sect != nil {
 		hv := save.Hero.View(save.Sect, now, day)
+		if save.ActivityClockAhead(now) {
+			hv.BeastHunt = nil
+		}
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.Achieves = wendao.AchieveView(save)
@@ -151,12 +154,20 @@ func actHero(c *gin.Context) {
 	}
 	action := input.HeroAction
 	action.UserID = c.GetInt("id")
-	// 只有校阵使用 type 别名和步骤数组。其他动作继续忽略额外的分类和问心阶层数，保留旧摘要。
-	isTuning := action.Type == "tune_array" || input.ActionType == "tune_array"
-	if isTuning && action.Type == "" {
-		action.Type = "tune_array"
+	// 校阵与嗅探同时接受 action 和 type 别名。先归一再计算摘要，冲突的动作名不能代选；其他动作保留旧摘要。
+	actionTypeStr, actionTypeIsStr := input.ActionType.(string)
+	isTuning := action.Type == "tune_array" || (actionTypeIsStr && actionTypeStr == "tune_array")
+	isSniff := action.Type == "beast_sniff" || (actionTypeIsStr && actionTypeStr == "beast_sniff")
+	if isTuning && isSniff {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
 	}
-	if action.Type == "" || (isTuning && input.ActionType != nil && input.ActionType != action.Type) {
+	if action.Type == "" && isTuning {
+		action.Type = "tune_array"
+	} else if action.Type == "" && isSniff {
+		action.Type = "beast_sniff"
+	}
+	if action.Type == "" || ((isTuning || isSniff) && input.ActionType != nil && (!actionTypeIsStr || (actionTypeStr != "" && actionTypeStr != action.Type))) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -176,6 +187,10 @@ func actHero(c *gin.Context) {
 			}
 			action.Steps[i] = *step
 		}
+	}
+	if isSniff && (action.Cell == nil || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
 	}
 	if action.Type == "forge_temper" && strings.TrimSpace(action.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -262,8 +277,8 @@ func actHero(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	// 聚宝树还要按 UTC 日保留三次请求编号，编号本身不参与通用收据摘要。
-	if action.Type == "shake_fortune_tree" {
+	// 聚宝树与灵兽嗅探按 UTC 日保留请求编号，编号本身不参与通用收据摘要。
+	if action.Type == "shake_fortune_tree" || action.Type == "beast_sniff" {
 		action.RequestId = requestId
 	}
 	var seed uint64
@@ -341,6 +356,9 @@ func actHero(c *gin.Context) {
 			if action.Type == "shake_fortune_tree" {
 				save.Receipt(requestId).FortuneTree = evs
 			}
+			if action.Type == "beast_sniff" {
+				save.Receipt(requestId).BeastSniff = evs
+			}
 			if action.Type == "tree_dew" && requestId != "" {
 				save.Receipt(requestId).SpiritTreeDew = evs
 			}
@@ -407,6 +425,14 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "shake_fortune_tree" && receipt.FortuneTree != nil {
 				view["events"] = receipt.FortuneTree
+			}
+			if action.Type == "beast_sniff" {
+				if receipt.BeastSniff != nil {
+					view["events"] = receipt.BeastSniff
+				} else if save.Hero != nil {
+					// 通用收据已淘汰，本次 Admit 的空收据随事务回滚。按当日记录还原嗅探结果。
+					view["events"] = save.Hero.BeastHunt.Replay(requestId)
+				}
 			}
 			if action.Type == "tree_dew" && receipt.SpiritTreeDew != nil {
 				view["events"] = receipt.SpiritTreeDew

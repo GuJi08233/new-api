@@ -117,6 +117,7 @@ type Ev struct {
 	Tree *SpiritTreeReward `json:"tree,omitempty"`
 	// tree_dew 是每日晨露润根的入账与确定性吉签。
 	Dew         *SpiritTreeDewReward `json:"dew,omitempty"`
+	BeastSniff  *BeastHuntCell       `json:"beast_sniff,omitempty"`
 	FortuneTree *FortuneTreeReward   `json:"fortune_tree,omitempty"`
 }
 

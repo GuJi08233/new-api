@@ -1,0 +1,274 @@
+.wd-beast-hunt {
+  container-type: inline-size;
+  --hunt-jade: color-mix(in srgb, var(--wd-jade) 60%, var(--wd-ink));
+  --hunt-gold: color-mix(in srgb, var(--wd-gold) 55%, var(--wd-ink));
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 48%, var(--wd-line));
+  border-radius: 14px;
+  color: var(--wd-ink);
+  background:
+    radial-gradient(ellipse at top left, var(--wd-jade-soft), transparent 70%),
+    linear-gradient(140deg, var(--wd-paper), var(--wd-paper-2));
+  box-shadow:
+    inset 0 0 0 3px var(--wd-paper),
+    inset 0 0 0 4px var(--wd-gold-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wd-beast-hunt header,
+.wd-beast-hunt h3,
+.wd-hunt-progress,
+.wd-hunt-legend,
+.wd-hunt-legend span,
+.wd-hunt-result {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.wd-beast-hunt header,
+.wd-hunt-legend,
+.wd-hunt-result {
+  flex-wrap: wrap;
+}
+
+.wd-beast-hunt header {
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--wd-line);
+}
+
+.wd-beast-hunt h3 {
+  margin: 0;
+  color: var(--hunt-jade);
+  font: 700 17px/1.3 var(--wd-serif);
+  letter-spacing: 0.04em;
+}
+
+.wd-beast-hunt header strong {
+  padding: 2px 9px;
+  border-radius: 14px;
+  color: var(--hunt-jade);
+  background: var(--wd-jade-soft);
+}
+
+.wd-hunt-body,
+.wd-hunt-guide {
+  display: grid;
+  gap: 10px;
+}
+
+.wd-hunt-body {
+  margin-top: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wd-hunt-guide p {
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-hunt-legend span {
+  gap: 3px;
+  font-size: 12px;
+  color: var(--hunt-ink);
+  font-weight: 650;
+}
+
+.wd-hunt-progress {
+  color: var(--hunt-gold);
+  font-weight: 650;
+}
+
+.wd-hunt-progress [role='progressbar'] {
+  flex: 1;
+  min-width: 52px;
+  overflow: hidden;
+  height: 7px;
+  border-radius: 8px;
+  background: var(--wd-line);
+}
+
+.wd-hunt-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--wd-jade), var(--wd-gold));
+}
+
+.wd-hunt-map {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  gap: 5px;
+  width: min(100%, 310px);
+  margin-inline: auto;
+}
+
+.wd-hunt-cell,
+.wd-hunt-refresh {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-hunt-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  overflow: hidden;
+  color: var(--hunt-ink);
+  border-color: color-mix(in srgb, currentColor 46%, transparent);
+  background: color-mix(in srgb, var(--hunt-color) 13%, var(--wd-paper));
+  font: 650 12px/1.1 sans-serif;
+}
+
+.wd-hunt-hidden {
+  color: var(--wd-jade);
+  background: linear-gradient(160deg, var(--wd-paper), var(--wd-jade-soft));
+}
+
+.wd-hunt-land {
+  display: block;
+  width: 100%;
+  fill: currentColor;
+}
+
+.wd-hunt-cell:enabled:hover {
+  border-color: var(--hunt-jade);
+  box-shadow: 0 0 0 2px var(--wd-jade-soft);
+}
+
+.wd-hunt-cell:enabled:active {
+  background: var(--wd-gold-soft);
+  border-color: var(--wd-gold);
+}
+
+.wd-hunt-cell:focus-visible,
+.wd-hunt-refresh:focus-visible {
+  outline: 2px solid var(--hunt-jade);
+  outline-offset: 2px;
+}
+
+.wd-hunt-cell:disabled,
+.wd-hunt-refresh:disabled {
+  cursor: default;
+}
+
+.wd-hunt-hidden:disabled,
+.wd-hunt-refresh:disabled {
+  opacity: 0.55;
+}
+
+.wd-hunt-hot {
+  --hunt-color: var(--wd-red);
+  --hunt-ink: color-mix(in srgb, var(--wd-red) 64%, var(--wd-ink));
+}
+
+.wd-hunt-warm {
+  --hunt-color: var(--wd-gold);
+  --hunt-ink: var(--hunt-gold);
+}
+
+.wd-hunt-cool {
+  --hunt-color: var(--wd-acc-ice);
+  --hunt-ink: color-mix(in srgb, var(--wd-acc-ice) 56%, var(--wd-ink));
+}
+
+.wd-hunt-found {
+  --hunt-ink: var(--hunt-jade);
+  background: radial-gradient(circle, var(--wd-gold-soft), var(--wd-jade-soft));
+  border-color: var(--wd-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--wd-paper),
+    inset 0 0 0 3px var(--wd-gold-soft);
+}
+
+.wd-hunt-reveal {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  animation: wd-hunt-reveal 230ms ease-out;
+}
+
+@keyframes wd-hunt-reveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px) scale(0.9);
+  }
+}
+
+[data-motion='lite'] .wd-hunt-reveal {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-hunt-reveal {
+    animation: none;
+  }
+}
+
+.wd-hunt-result {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--wd-jade-soft);
+  color: var(--hunt-jade);
+}
+
+.wd-hunt-result b {
+  color: var(--hunt-gold);
+}
+
+.wd-hunt-reset {
+  margin-top: 6px;
+  text-align: end;
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+
+.wd-hunt-refresh {
+  margin-top: 10px;
+  padding-inline: 14px;
+  color: var(--hunt-jade);
+  background: var(--wd-jade-soft);
+}
+
+/* 窄屏允许四字提示换行，保留完整触控面积。 */
+@container (max-width: 220px) {
+  .wd-hunt-reveal {
+    gap: 1px;
+  }
+
+  .wd-hunt-reveal svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@container (min-width: 480px) {
+  .wd-hunt-body {
+    grid-template-columns: minmax(0, 1fr) min(48%, 280px);
+    grid-template-rows: 1fr 1fr;
+    column-gap: 20px;
+  }
+
+  .wd-hunt-map {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+
+  .wd-hunt-guide {
+    align-self: end;
+  }
+
+  .wd-hunt-result {
+    align-self: start;
+  }
+}

@@ -49,6 +49,10 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 		answer = heroResources(&preview)
 		answer["summary"] = true
 		if h := preview.Hero; h != nil && preview.Sect != nil {
+			var hunt *wendao.BeastHuntView
+			if !save.ActivityClockAhead(now) {
+				hunt = h.BeastHuntView(now)
+			}
 			answer["hero"] = gin.H{
 				"now": now, "identity": preview.Identity(), "class": h.Class,
 				"realm": h.Realm, "layer": h.Layer, "steps": h.Steps,
@@ -58,6 +62,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"travel": travel.Active, "meditation": meditation.Active,
 				"heart_mirror": h.HeartMirrorView(userID, now),
 				"array_tuning": h.ArrayTuningView(preview.Sect, userID, now),
+				"beast_hunt":   hunt,
 				"curio_box":    h.CurioBoxView(now),
 				"duel_insight": h.DuelInsightView(userID, now),
 				"incense":      h.CaveIncenseView(preview.Sect, now),

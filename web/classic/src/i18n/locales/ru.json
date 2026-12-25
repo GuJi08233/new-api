@@ -14344,6 +14344,25 @@
     "wendao.allianceGift.bonus": "Вклад +{{contribution}}",
     "wendao.allianceGift.claim": "Забрать подарок",
     "wendao.allianceGift.full": "Склад полон. Освободите место.",
-    "wendao.allianceGift.reward": "Духовные камни +{{stone}} · Травы +{{herb}}"
+    "wendao.allianceGift.reward": "Духовные камни +{{stone}} · Травы +{{herb}}",
+    "wendao.beastHunt.title": "Поиск кладов с духовным зверем",
+    "wendao.beastHunt.remaining": "Попыток осталось {{remaining}} / {{limit}}",
+    "wendao.beastHunt.rule": "Выберите клетку. Подсказка показывает, сколько шагов по вертикали и горизонтали было до ближайшего зарытого клада в тот момент.",
+    "wendao.beastHunt.progress": "Найдено кладов {{found}} / {{total}}",
+    "wendao.beastHunt.cell": "Ряд {{row}}, столбец {{col}} · {{state}}",
+    "wendao.beastHunt.sniff": "Обнюхать",
+    "wendao.beastHunt.hot": "Жарко",
+    "wendao.beastHunt.warm": "Тепло",
+    "wendao.beastHunt.cool": "Свежо",
+    "wendao.beastHunt.found": "Клад",
+    "wendao.beastHunt.bonusHint": "Найдите все три клада, чтобы получить камни духа в подарок.",
+    "wendao.beastHunt.bonus": "Все три клада найдены · Бонус",
+    "wendao.beastHunt.herb": "Духовные травы +{{n}}",
+    "wendao.beastHunt.stone": "Камни духа +{{n}}",
+    "wendao.beastHunt.full": "Склад полон. Излишки не поместились.",
+    "wendao.beastHunt.exhausted": "На сегодня попыток больше нет",
+    "wendao.beastHunt.reset": "Обновление ежедневно в 00:00 UTC",
+    "wendao.beastHunt.refresh": "Обновить карту на сегодня",
+    "wendao.beastHunt.syncing": "Синхронизация карты…"
   }
 }
