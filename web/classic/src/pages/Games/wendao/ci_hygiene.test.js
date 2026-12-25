@@ -61,6 +61,8 @@ test('Round 9–20 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/BeastHuntCard.jsx',
     'wendao/cave/FortuneTreeCard.jsx',
     'wendao/cave/CaveIncenseCard.jsx',
+    'wendao/cave/AlchemyCodexPanel.jsx',
+    'wendao/cave/alchemy_codex.js',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',

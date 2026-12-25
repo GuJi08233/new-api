@@ -161,9 +161,28 @@ func FurnaceSlots(level int) int {
 // TemperCap 是某个境界淬体丹最多加到多少生命。
 func TemperCap(realm int) int { return temperBase + temperRealm*realm }
 
+// sectAlchemy 分开记录宗门丹房的双倍概率与洞府开炉时锁定的品质分。
+type sectAlchemy struct {
+	buildingDouble int
+	array          GrandArrayBonuses
+	manual         ManualBonuses
+}
+
+func (s *Sect) alchemyModifiers() sectAlchemy {
+	return sectAlchemy{
+		buildingDouble: min(max(s.Buildings[BuildingAlchemy], 0), MaxBuildingLevel) * alchemyDouble,
+		array:          s.GrandArrayBonuses(),
+		manual:         s.ManualBonuses(),
+	}
+}
+
+func (a sectAlchemy) doublePct() int {
+	return min(100, a.buildingDouble+a.array.DoublePillPct+a.manual.DoublePillPct)
+}
+
 // newBrew 为丹方预览和开炉锁定相同的阵法与典籍加成，灵潮留到收取时计算。
-func (s *Sect) newBrew() *Brew {
-	return &Brew{ArrayScore: s.ArrayAlchemyQuality(), ManualQuality: s.ManualAlchemyQuality()}
+func (a sectAlchemy) newBrew() *Brew {
+	return &Brew{ArrayScore: a.array.AlchemyScore, ManualQuality: a.manual.AlchemyScore}
 }
 
 // brew 在一座空丹炉里开炉：花资源与灵药，按火候定出炉时间。
@@ -189,7 +208,7 @@ func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: recipe.Rare, N: -recipe.RareN})
 	}
 	seconds := int64(recipe.Hours) * 3600 * int64(spec.TimePct) / 100
-	b := s.newBrew()
+	b := s.alchemyModifiers().newBrew()
 	b.Recipe, b.Fire, b.Start, b.End = id, fire, now, now+seconds
 	h.Furnaces = append(h.Furnaces, b)
 	s.Progress(TaskCraft, 1)
@@ -210,27 +229,57 @@ func (h *Hero) stoke(index int, now int64) ([]Ev, error) {
 	return []Ev{{K: "hero_stoke", S: b.Recipe}}, nil
 }
 
-// QualityScore 是一炉的品质分(不含随机数)：丹室等级、火候、调火与熟练。
-func (h *Hero) QualityScore(b *Brew) int {
+// elixirQuality 是同一时刻各炉共用的品质来源。阵法与秘卷必须另取各炉开炉时的快照。
+type elixirQuality struct {
+	furnace, path, officer, chronicle, tide, divination int
+}
+
+func (h *Hero) personalQuality() elixirQuality {
+	q := elixirQuality{furnace: furnaceScore * min(max(h.Cave[RoomFurnace], 0), MaxRoomLevel)}
+	if h.npcPerk() == PerkAlchemy {
+		q.path = perkAlchemy
+	}
+	return q
+}
+
+func (h *Hero) elixirQualityAt(s *Sect, now int64, day string) elixirQuality {
+	q := h.personalQuality()
+	q.officer = s.OfficerAlchemyBonus(now)
+	q.chronicle = s.ChronicleAlchemyBonus()
+	q.tide = TideAlchemyBonus(day)
+	q.divination = h.divinationBonus(day, "alchemy")
+	return q
+}
+
+func (q elixirQuality) baseScore(b *Brew) int {
+	array := min(max(b.ArrayScore, 0), GrandArrayMaxLevel*grandArrayFireQualityPer)
+	manual := min(max(b.ManualQuality, 0), MaxManualLevel*manualAlchemyQualityPer)
+	return q.furnace + q.path + q.officer + q.chronicle + q.tide + q.divination + array + manual
+}
+
+func (h *Hero) recipeScore(b *Brew) int {
 	spec, _ := fireSpec(b.Fire)
-	score := furnaceScore*h.Cave[RoomFurnace] + spec.Score + masteryScore*min(h.Mastery[b.Recipe], masteryMax)
+	score := spec.Score + masteryScore*min(max(h.Mastery[b.Recipe], 0), masteryMax)
 	if b.Stoked {
 		score += stokeBonus
-	}
-	if h.npcPerk() == PerkAlchemy {
-		score += perkAlchemy
 	}
 	return score
 }
 
-// QualityScoreWithSect 是一炉加上宗门丹鼎执事、山门纪事、离火炼丹阵与自创丹道典籍加成后的总品质分(不含随机数)。
-func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
-	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus() + b.ArrayScore + b.ManualQuality
+// QualityScore 是一炉的个人品质分，含丹室、功法、火候、调火与熟练。
+func (h *Hero) QualityScore(b *Brew) int {
+	q := h.personalQuality()
+	return q.furnace + q.path + h.recipeScore(b)
 }
 
-// QualityScoreWithTide 是一炉加上宗门执事、山门纪事、当日灵潮与卦象后的总品质分。
+// QualityScoreWithSect 是计入宗门增益与开炉快照、未计当日灵潮与卦象的品质分。
+func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
+	return h.QualityScoreWithTide(s, b, now, "")
+}
+
+// QualityScoreWithTide 是收丹时的总品质分，不含随机数。
 func (h *Hero) QualityScoreWithTide(s *Sect, b *Brew, now int64, day string) int {
-	return h.QualityScoreWithSect(s, b, now) + TideAlchemyBonus(day) + h.divinationBonus(day, "alchemy")
+	return h.elixirQualityAt(s, now, day).baseScore(b) + h.recipeScore(b)
 }
 
 func elixirGrade(score int) int {
@@ -282,7 +331,7 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	}
 	stock[grade] += recipe.Yield
 	h.Elixirs[b.Recipe] = stock
-	h.Mastery[b.Recipe] = min(h.Mastery[b.Recipe]+1, masteryMax)
+	h.Mastery[b.Recipe] = min(max(h.Mastery[b.Recipe], 0), masteryMax-1) + 1
 	return []Ev{{K: "hero_elixir", S: b.Recipe, N: recipe.Yield, V: grade}}, nil
 }
 

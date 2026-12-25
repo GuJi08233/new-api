@@ -1853,6 +1853,8 @@ type HeroView struct {
 	RelicBonuses []RelicBonusView `json:"relic_bonuses"`
 	// 新炉的品质基准，尚未计入所选火候、丹方熟练度与调火。
 	FurnaceBaseScore int `json:"furnace_base_score"`
+	// AlchemyBonuses 是丹方图录使用的实时派生快照，不写入存档。
+	AlchemyBonuses AlchemyBonusesView `json:"alchemy_bonuses"`
 	// 丹室：正在炼的几炉(Score 是不含随机数的品质分)、丹炉数、炼好的丹、身上的药力、熟练、淬体与九转金丹。
 	Furnaces     []BrewView        `json:"furnaces"`
 	FurnaceSlots int               `json:"furnace_slots"`
@@ -1919,6 +1921,23 @@ type HeroView struct {
 	Road *DaoRoadView `json:"road,omitempty"`
 }
 
+// AlchemyBonusSourceView 是炼丹品质或双倍出丹的一个实时来源。
+// Current/Next 都是展示用派生值，Next 为当前来源能取得的下一档提升，无法再提升时为 0。
+type AlchemyBonusSourceView struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Current int    `json:"current"`
+	Next    int    `json:"next,omitempty"`
+}
+
+// AlchemyBonusesView 汇总洞府丹方图录所需的当前炼丹加成。
+// 该结构只存在于 HeroView，SaveSchema 不包含任何对应字段。
+type AlchemyBonusesView struct {
+	QualityScore int                      `json:"quality_score"`
+	DoublePct    int                      `json:"double_pct"`
+	Sources      []AlchemyBonusSourceView `json:"sources"`
+}
+
 // BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有，
 // Resonance 与 SkillCD 是战场主动技的五行共鸣状态与冷却帧数(60 帧 = 1 秒)。
 type BeastView struct {
@@ -1944,6 +1963,43 @@ type BrewView struct {
 	StokeFrom int64 `json:"stoke_from"`
 	StokeTo   int64 `json:"stoke_to"`
 	Score     int   `json:"score"`
+}
+
+// alchemyBonusesView 只拆解新炉基准与宗门丹房的双倍几率，不包含具体丹方的火候、调火和熟练。
+func (h *Hero) alchemyBonusesView(s *Sect, q elixirQuality) AlchemyBonusesView {
+	a := s.alchemyModifiers()
+	v := AlchemyBonusesView{
+		QualityScore: q.baseScore(a.newBrew()),
+		DoublePct:    a.doublePct(),
+		Sources:      make([]AlchemyBonusSourceView, 0, 11),
+	}
+	add := func(key, kind string, current, next int) {
+		if current != 0 || next != 0 {
+			v.Sources = append(v.Sources, AlchemyBonusSourceView{Key: key, Kind: kind, Current: current, Next: next})
+		}
+	}
+	add("furnace", "quality", q.furnace, boolInt(h.Cave[RoomFurnace] < RoomCap(h.Realm))*furnaceScore)
+	add("path", "quality", q.path, 0)
+	add("officer", "quality", q.officer, 0)
+	add("chronicle", "quality", q.chronicle, 0)
+	add("tide", "quality", q.tide, 0)
+	add("divination", "quality", q.divination, 0)
+
+	arrayNext := GrandArrayBonuses{}
+	if a.array.AlchemyScore > 0 && s.GrandArrayLevel() < GrandArrayMaxLevel && s.Buildings[BuildingHall] >= GrandArrayMinHall {
+		arrayNext = grandArrayBonusesFor(1, GrandArrayFire)
+	}
+	manualNext := ManualBonuses{}
+	if a.manual.AlchemyScore > 0 && a.manual.AlchemyScore < manualAlchemyQualityPer*MaxManualLevel {
+		manualNext = manualBonusesFor(ManualSchoolAlchemy, 1)
+	}
+	buildingCap := min(MaxBuildingLevel, s.Buildings[BuildingHall])
+	add("array", "quality", a.array.AlchemyScore, arrayNext.AlchemyScore)
+	add("manual", "quality", a.manual.AlchemyScore, manualNext.AlchemyScore)
+	add("building", "double", a.buildingDouble, boolInt(s.Buildings[BuildingAlchemy] < buildingCap)*alchemyDouble)
+	add("array", "double", a.array.DoublePillPct, arrayNext.DoublePillPct)
+	add("manual", "double", a.manual.DoublePillPct, manualNext.DoublePillPct)
+	return v
 }
 
 // CompanionView 是一名可以随行的弟子。
@@ -2082,10 +2138,12 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		v.ForgeOdds[cat.Key] = h.forgeOdds(cat.Key)
 	}
 	// 新炉按当前阵法与秘卷预览，已开炉沿用各自的快照。
-	v.FurnaceBaseScore = h.QualityScoreWithTide(s, s.newBrew(), now, day)
+	quality := h.elixirQualityAt(s, now, day)
+	v.AlchemyBonuses = h.alchemyBonusesView(s, quality)
+	v.FurnaceBaseScore = v.AlchemyBonuses.QualityScore
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()
-		score := h.QualityScoreWithTide(s, b, now, day)
+		score := quality.baseScore(b) + h.recipeScore(b)
 		v.Furnaces = append(v.Furnaces, BrewView{Brew: *b, StokeFrom: from, StokeTo: to, Score: score})
 	}
 	for _, d := range s.Disciples {

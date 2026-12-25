@@ -602,6 +602,10 @@
   border-radius: 12px;
   background: var(--wd-paper-2);
 }
+.cv-relic.is-selected {
+  border-color: var(--wd-red);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--wd-red) 16%, transparent);
+}
 .cv-relic.is-worn {
   border-color: var(--wd-red);
 }
@@ -824,9 +828,10 @@
   color: var(--wd-ink-2);
   font-size: 12px;
 }
-.cv-fire-pick {
+.cv-fires .cv-fire-pick {
   flex: none;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 10px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 999px;
@@ -1908,7 +1913,8 @@
   padding: 6px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 14px;
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at 50% 50%,
       color-mix(in srgb, var(--wd-gold, #c88d22) 10%, transparent),
       transparent 72%

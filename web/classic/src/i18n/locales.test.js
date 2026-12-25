@@ -667,6 +667,41 @@ test('all seven locales preserve alliance report, tower jump, and bounty variabl
   }
 });
 
+test('Round 20-BJ alchemy codex is complete in all seven locales', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const prefix = 'wendao.alchemyCodex.';
+  const keys = Object.keys(locales.en)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  expect(keys).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    const ownKeys = all.filter((key) => key.startsWith(prefix)).sort();
+    expect(ownKeys, lang).toEqual(keys);
+    expect(
+      all.findIndex((key) => key.startsWith(prefix)),
+      lang,
+    ).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (lang !== 'zh-CN' && lang !== 'zh-TW') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve the 109 Round 7 keys and their interpolations', () => {
   expect(ROUND7_KEYS).toHaveLength(109);
   expect(new Set(ROUND7_KEYS).size).toBe(109);

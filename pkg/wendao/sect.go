@@ -1063,7 +1063,7 @@ func (s *Sect) craft(id string, count int) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: spec.Rare, N: -spec.RareN * count})
 	}
 	made := count
-	doublePct := alchemy*alchemyDouble + s.GrandArrayBonuses().DoublePillPct + s.ManualBonuses().DoublePillPct
+	doublePct := s.alchemyModifiers().doublePct()
 	for range count {
 		if s.Rng.Chance(doublePct) {
 			made++

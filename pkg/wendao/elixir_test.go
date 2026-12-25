@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -346,4 +347,119 @@ func TestCollectAllFurnaces(t *testing.T) {
 
 	_, err = save.HeroApply(HeroAction{Type: "collect_all"}, 250, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestAlchemyCodexSourcesAndSettlement(t *testing.T) {
+	const day = "2024-01-02"
+	save := newBrewSave(t, 6)
+	s, h := save.Sect, save.Hero
+	s.Buildings[BuildingHall], s.Buildings[BuildingAlchemy] = 6, 4
+	s.GrandArray = &GrandArray{Element: GrandArrayFire, Level: 2}
+	s.Manuals = []*SectManual{{Id: 9, School: ManualSchoolAlchemy, Level: 3, Name: "太清丹经"}}
+	s.Chronicles = []ChronicleEntry{{Key: StoryHerbalCodex, Choice: ChoiceHerbalRestore}}
+	d := s.Disciples[0]
+	d.Realm, d.Talent = MaxRealm, 5
+	s.Officers = map[string]int{OfficerAlchemy: d.Id}
+	h.Divination = &DivinationState{Day: day, Lot: 3, Blessing: "alchemy"}
+	h.Mastery[ElixirTemper] = 10
+	h.Day = day
+
+	before, err := save.Encode()
+	require.NoError(t, err)
+	view := h.View(s, 100, day)
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.NotContains(t, after, "alchemy_bonuses")
+	assert.Equal(t, 23, save.Schema)
+	assert.Equal(t, 77, view.FurnaceBaseScore)
+	assert.Equal(t, view.FurnaceBaseScore, view.AlchemyBonuses.QualityScore)
+	assert.Equal(t, 31, view.AlchemyBonuses.DoublePct)
+	assert.ElementsMatch(t, []AlchemyBonusSourceView{
+		{"furnace", "quality", 24, 4},
+		{"officer", "quality", 18, 0},
+		{"chronicle", "quality", 5, 0},
+		{"array", "quality", 6, 3},
+		{"manual", "quality", 6, 2},
+		{"tide", "quality", 12, 0},
+		{"divination", "quality", 6, 0},
+		{"building", "double", 16, 4},
+		{"array", "double", 6, 3},
+		{"manual", "double", 9, 3},
+	}, view.AlchemyBonuses.Sources)
+
+	// 宗门丹房掷出 30 才双倍，31 已越过阈值。
+	for _, tc := range []struct {
+		seed  uint64
+		yield int
+	}{{270, 2}, {44, 1}} {
+		s.Rng = Rng{S: tc.seed}
+		stock := s.Pills[PillHeal]
+		_, err := s.craft(PillHeal, 1)
+		require.NoError(t, err)
+		assert.Equal(t, stock+tc.yield, s.Pills[PillHeal])
+	}
+
+	_, err = h.brew(s, ElixirTemper, FireFierce, 100)
+	require.NoError(t, err)
+	require.Len(t, h.Furnaces, 1)
+	b := h.Furnaces[0]
+	assert.Equal(t, int64(1900), b.End)
+	_, err = h.stoke(0, 700)
+	require.NoError(t, err)
+	// 阵法和秘卷锁定，执事伤停即时生效。已开炉只加一次武火、熟练和调火。
+	s.GrandArray.Element, s.Manuals[0].Level, d.Injured = GrandArrayMetal, 5, 2000
+	view = h.View(s, b.End, day)
+	assert.Equal(t, 57, view.AlchemyBonuses.QualityScore)
+	require.Len(t, view.Furnaces, 1)
+	assert.Equal(t, 84, view.Furnaces[0].Score)
+	assert.Equal(t, view.Furnaces[0].Score, h.QualityScoreWithTide(s, b, b.End, day))
+	s.Rng = Rng{S: 270}
+	_, err = h.collect(s, 0, b.End)
+	require.NoError(t, err)
+	assert.Equal(t, 2, sumGrades(h.Elixirs[ElixirTemper]), "洞府只出丹方指定的颗数")
+}
+
+func TestAlchemyCodexPathAndUpgradeCaps(t *testing.T) {
+	save := newBrewSave(t, 2)
+	h := save.Hero
+	h.Realm = 0
+	h.Path = &Path{Sect: "wanhua"}
+	view := h.View(NewStorehouse(1, 0), 0, "2024-01-01")
+	assert.Equal(t, 23, view.AlchemyBonuses.QualityScore)
+	assert.Zero(t, view.AlchemyBonuses.DoublePct)
+	assert.ElementsMatch(t, []AlchemyBonusSourceView{
+		{"furnace", "quality", 8, 0}, {"path", "quality", 15, 0},
+	}, view.AlchemyBonuses.Sources)
+
+	s := save.Sect
+	h.Path, h.Realm, h.Cave[RoomFurnace] = nil, MaxRealm, MaxRoomLevel
+	s.Buildings[BuildingHall], s.Buildings[BuildingAlchemy] = 10, 10
+	s.GrandArray = &GrandArray{Element: GrandArrayFire, Level: 5}
+	s.Manuals = []*SectManual{{Id: 9, School: ManualSchoolAlchemy, Level: 5}}
+	view = h.View(s, 0, "2024-01-01")
+	assert.Equal(t, 81, view.AlchemyBonuses.QualityScore)
+	assert.Equal(t, 70, view.AlchemyBonuses.DoublePct)
+	for _, source := range view.AlchemyBonuses.Sources {
+		assert.Zero(t, source.Next, source.Key)
+	}
+}
+
+func TestElixirOutOfRangeMasteryAndBrewSnapshot(t *testing.T) {
+	save := newBrewSave(t, 1)
+	h, s := save.Hero, save.Sect
+	h.Mastery[ElixirTemper] = math.MaxInt
+	h.Furnaces = []*Brew{{
+		Recipe: ElixirTemper, Fire: FireSteady, End: 100,
+		ArrayScore: math.MaxInt, ManualQuality: math.MaxInt,
+	}}
+	view := h.View(s, 100, "2024-01-01")
+	require.Len(t, view.Furnaces, 1)
+	assert.Equal(t, 49, view.Furnaces[0].Score)
+	assert.Equal(t, math.MaxInt, h.Mastery[ElixirTemper], "预览不改写旧档")
+	s.Rng = Rng{S: 1} // 随机分 65，按上限计入熟练和开炉快照后能出上品。
+	_, err := h.collect(s, 0, 100)
+	require.NoError(t, err)
+	assert.Equal(t, 2, h.Elixirs[ElixirTemper][GradeHigh])
+	assert.Equal(t, 10, h.Mastery[ElixirTemper])
 }

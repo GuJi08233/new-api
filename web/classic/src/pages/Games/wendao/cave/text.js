@@ -163,9 +163,12 @@ export const getFireText = (t) => ({
 
 // gradeOdds 是品质分 score(不含随机数)出下品、中品、上品的几率(%)：出炉时加一个 0-99 的随机数。
 export function gradeOdds(score, rules) {
-  const atLeast = (need) => Math.min(Math.max(score + 100 - need, 0), 100);
-  const high = atLeast(rules.grade_high);
-  const mid = atLeast(rules.grade_mid) - high;
+  const atLeast = (need) =>
+    Number.isFinite(score) && Number.isFinite(need)
+      ? Math.min(Math.max(score + 100 - need, 0), 100)
+      : 0;
+  const high = atLeast(rules?.grade_high);
+  const mid = Math.max(0, atLeast(rules?.grade_mid) - high);
   return [100 - high - mid, mid, high];
 }
 

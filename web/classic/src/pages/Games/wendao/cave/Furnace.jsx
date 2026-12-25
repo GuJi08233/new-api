@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { Flame, Pill, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,8 @@ import FurnaceArt from '../art/FurnaceArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
 import { getElixirText, getFireText, getGradeNames, gradeOdds } from './text';
+import { brewPreview, furnaceBaseScore } from './alchemy_codex';
+import AlchemyCodexPanel from './AlchemyCodexPanel';
 
 // 品质的几率写成"上品 30% · 中品 45% · 下品 25%"。
 const Odds = ({ score, rules }) => {
@@ -157,9 +159,10 @@ const Furnace = ({
   const grades = getGradeNames(t);
   const fires = getFireText(t);
   const [fire, setFire] = useState('steady');
+  const [selectedRecipe, setSelectedRecipe] = useState('');
   const level = hero.cave.furnace || 0;
   const levelScore = rules.furnace_score * level;
-  const baseScore = hero.furnace_base_score ?? levelScore;
+  const baseScore = furnaceBaseScore(hero, rules);
   const free = hero.furnace_slots - hero.furnaces.length;
   const fireSpec = rules.fires.find((f) => f.key === fire);
   const owned = rules.recipes.filter((r) =>
@@ -167,6 +170,10 @@ const Furnace = ({
   );
   const buffs = Object.entries(hero.buffs);
   const { brews, readyCount, uncertain } = claims;
+  const selectCodexRecipe = useCallback((recipeId, nextFire) => {
+    setSelectedRecipe(recipeId);
+    if (nextFire) setFire(nextFire);
+  }, []);
 
   // 服下带持续场次的丹药时若已有同类药力，先确认覆盖，避免误把上品盖成下品。
   const takeElixir = (recipe, grade) => {
@@ -326,33 +333,32 @@ const Furnace = ({
         </span>
       </div>
       <p className='jn-muted'>
-        {t(
-          '品质分 = 丹室每级 {{f}} + 火候 + 调火 {{s}} + 熟练每炉 {{m}}（最多 {{max}} 炉），出炉时再加 0–99 的随机数：{{high}} 起上品，{{mid}} 起中品',
-          {
-            f: rules.furnace_score,
-            s: rules.stoke_bonus,
-            m: rules.mastery_score,
-            max: rules.mastery_max,
-            high: rules.grade_high,
-            mid: rules.grade_mid,
-          },
-        )}
+        {t('wendao.alchemyCodex.formula', {
+          base: baseScore,
+          s: rules.stoke_bonus,
+          m: rules.mastery_score,
+          max: rules.mastery_max,
+          high: rules.grade_high,
+          mid: rules.grade_mid,
+        })}
       </p>
       <div className='cv-relics'>
         {rules.recipes.map((recipe) => {
           const locked = level < recipe.furnace;
-          const mastery = hero.mastery[recipe.id] || 0;
-          const score =
-            baseScore +
-            fireSpec.score +
-            rules.mastery_score * Math.min(mastery, rules.mastery_max);
+          const { score, mastery, seconds } = brewPreview(
+            hero,
+            rules,
+            recipe,
+            fireSpec,
+            baseScore,
+          );
           const shortRare =
             recipe.rare && (rare?.[recipe.rare] || 0) < recipe.rare_n;
-          const seconds = (recipe.hours * 3600 * fireSpec.time_pct) / 100;
           return (
             <div
               key={recipe.id}
-              className={`cv-relic ${locked ? 'is-locked' : ''}`}
+              className={`cv-relic ${locked ? 'is-locked' : ''}${selectedRecipe === recipe.id ? ' is-selected' : ''}`}
+              data-testid={`furnace-recipe-${recipe.id}`}
             >
               <div className='cv-relic-head'>
                 <Pill size={16} />
@@ -360,7 +366,7 @@ const Furnace = ({
                 <span className='cv-worn'>
                   {t('一炉 {{n}} 颗 · 熟练 {{m}}', {
                     n: recipe.yield,
-                    m: Math.min(mastery, rules.mastery_max),
+                    m: mastery,
                   })}
                 </span>
               </div>
@@ -409,6 +415,17 @@ const Furnace = ({
           );
         })}
       </div>
+
+      <AlchemyCodexPanel
+        rules={rules}
+        hero={hero}
+        res={res}
+        rare={rare}
+        selectedRecipe={selectedRecipe}
+        activeFire={fire}
+        onSelect={selectCodexRecipe}
+        onFireChange={setFire}
+      />
 
       <h5 className='cv-title'>{t('丹囊')}</h5>
       {owned.length === 0 ? (

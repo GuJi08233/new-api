@@ -23,6 +23,8 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 
+import { WendaoClockContext } from '../context';
+
 const SEMI_KEYS = [
   'Avatar',
   'Badge',
@@ -1491,6 +1493,63 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
       applyBeiming.props.onClick();
     });
     expect(actFn).toHaveBeenCalledWith('set_cave_theme', { item: 'beiming' });
+  });
+
+  test('丹室跨过调火窗口时图录保持静止，切换火候能同步开炉区', async () => {
+    const info = makeCaveInfo();
+    const hero = makeHero();
+    const res = { herb: 80 };
+    const actFn = mock();
+    let now = 129;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <WendaoClockContext.Provider value={clock}>
+            <Cave
+              info={info}
+              hero={hero}
+              res={res}
+              act={actFn}
+              focus={{ view: 'furnace' }}
+            />
+          </WendaoClockContext.Provider>,
+        ),
+      );
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    const initial = byId('alchemy-codex-panel').props;
+    const badge = () =>
+      byId('cave-view-furnace').findAllByProps({
+        className: 'cv-view-badge na-tabular-nums',
+      });
+    expect(badge()).toHaveLength(0);
+    for (const second of [130, 131, 160, 161]) {
+      await act(async () => {
+        now = second;
+        for (const listener of listeners) listener();
+      });
+      expect(badge()).toHaveLength(second <= 160 ? 1 : 0);
+      expect(byId('alchemy-codex-panel').props).toBe(initial);
+    }
+    await act(async () => byId('alchemy-codex-fire-fierce').props.onClick());
+    expect(byId('alchemy-codex-fire-fierce').props['aria-pressed']).toBe(true);
+    expect(
+      rendered.root.findByProps({ role: 'radio', 'aria-checked': true }).props
+        .className,
+    ).toContain('is-fierce');
+    await act(async () => byId('alchemy-codex-select-jingang').props.onClick());
+    expect(byId('furnace-recipe-jingang').props.className).toContain(
+      'is-selected',
+    );
+    expect(actFn).not.toHaveBeenCalled();
   });
 
   test.each([
