@@ -14287,6 +14287,22 @@
     "games.kenken.progress": "已完成 {{done}} / {{total}} 個算籠",
     "games.kenken.duplicate": "同列或同欄有重複數字",
     "games.kenken.mismatch": "標紅的算籠無法得到目標數",
-    "games.kenken.ready": "全部正確，可以交卷"
+    "games.kenken.ready": "全部正確，可以交卷",
+    "games.pegball.name": "星軌彈珠台",
+    "games.pegball.description": "用 10 顆星珠挑戰三張星圖。清空橘釘，接住落下的星珠再發一球！",
+    "games.pegball.score": "分數",
+    "games.pegball.level": "星圖",
+    "games.pegball.oranges": "橘釘",
+    "games.pegball.balls": "星珠",
+    "games.pegball.board": "星軌彈珠台瞄準區",
+    "games.pegball.aim": "拖曳瞄準，放開發射。也可用 ← → 微調，按空白鍵發射。",
+    "games.pegball.goal": "打光橘釘即可過關，進入下一張星圖時補充 {{bonus}} 顆星珠。",
+    "games.pegball.scoring": "藍釘 10 分，橘釘 100 分。橘釘越少，倍率越高，最高 10 倍。單發每連中 4 釘，連擊係數加 1。",
+    "games.pegball.special": "紫釘從命中起讓本發得分加倍，綠釘值 250 分並分裂出第二顆星珠。",
+    "games.pegball.catch": "接珠槽每接住一顆星珠就補 1 球。瞄準時接珠槽暫停，每局最多發射 {{limit}} 次。",
+    "games.pegball.caught": "接珠 +{{balls}}",
+    "games.pegball.final": "{{score}} 分",
+    "games.pegball.summary": "通過 {{cleared}} / 3 關 · 接住 {{caught}} 顆星珠",
+    "games.pegball.again": "再來一局"
   }
 }

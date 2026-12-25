@@ -406,6 +406,7 @@ const GameLayout = ({
   balance,
   symbol,
   side,
+  staticFeedback = false,
   className = '',
   children,
 }) => {
@@ -532,7 +533,7 @@ const GameLayout = ({
             {!loading && !unavailable && balance !== undefined && (
               <div className='game-topbar-balance' title={t('游戏币余额')}>
                 <Coins size={15} aria-hidden />
-                <AnimatedBalance value={balance} />
+                <AnimatedBalance value={balance} animated={!staticFeedback} />
                 <span>{symbol}</span>
               </div>
             )}
@@ -574,7 +575,7 @@ const GameLayout = ({
         </GameDrawer>
       )}
       <WinBanner symbol={symbol} />
-      <AchievementToast />
+      <AchievementToast animated={!staticFeedback} />
     </div>
   );
 };

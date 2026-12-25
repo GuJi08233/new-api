@@ -471,14 +471,19 @@ export const WinBanner = ({ symbol, contained = false, getContainer } = {}) => {
 };
 
 // 顶栏的余额：数字变化时从旧值滚到新值，旁边飘出这次的增减(+12、-3)，增加为绿色、减少为红色。
-export const AnimatedBalance = ({ value }) => {
+export const AnimatedBalance = ({ value, animated = true }) => {
   const [shown, setShown] = useState(value);
   const [delta, setDelta] = useState(null);
   const previous = useRef(value);
   useEffect(() => {
     const from = previous.current;
     previous.current = value;
-    if (from === undefined || value === undefined || from === value) {
+    if (
+      !animated ||
+      from === undefined ||
+      value === undefined ||
+      from === value
+    ) {
       setShown(value);
       return undefined;
     }
@@ -498,7 +503,7 @@ export const AnimatedBalance = ({ value }) => {
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [value]);
+  }, [animated, value]);
   const rounded = shown === value ? value : Math.round(shown * 100) / 100;
   return (
     <span className='game-balance-value'>
@@ -523,7 +528,7 @@ export const AnimatedBalance = ({ value }) => {
 };
 
 // 成就解锁浮窗：全局监听客户端成就解锁事件，带金色徽章插画与清脆解锁音效，不阻塞当前操作。
-export const AchievementToast = () => {
+export const AchievementToast = ({ animated = true }) => {
   const { t } = useTranslation();
   const [queue, setQueue] = useState([]);
   const catalog = useMemo(() => getAchievementCatalog(t), [t]);
@@ -543,6 +548,7 @@ export const AchievementToast = () => {
           : [...prev, { id, key: `${id}-${Date.now()}` }],
       );
       playSound('achievement');
+      if (!animated) return;
       spawnBurst({
         x: 0.86,
         y: 0.14,
@@ -552,7 +558,7 @@ export const AchievementToast = () => {
     };
     window.addEventListener(ACHIEVEMENT_UNLOCK_EVENT, onUnlock);
     return () => window.removeEventListener(ACHIEVEMENT_UNLOCK_EVENT, onUnlock);
-  }, []);
+  }, [animated]);
 
   const current = queue[0] ? byId[queue[0].id] : null;
   const activeKey = queue[0]?.key || '';

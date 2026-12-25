@@ -14291,6 +14291,22 @@
     "games.kenken.progress": "Blocs résolus {{done}} / {{total}}",
     "games.kenken.duplicate": "Chiffre répété sur une ligne ou une colonne",
     "games.kenken.mismatch": "Cible impossible dans les blocs rouges",
-    "games.kenken.ready": "Grille correcte, prête à envoyer !"
+    "games.kenken.ready": "Grille correcte, prête à envoyer !",
+    "games.pegball.name": "Billes en orbite",
+    "games.pegball.description": "Explorez trois constellations avec 10 billes. Éliminez les plots orange et rattrapez vos billes pour rejouer !",
+    "games.pegball.score": "Score",
+    "games.pegball.level": "Carte",
+    "games.pegball.oranges": "Orange",
+    "games.pegball.balls": "Billes",
+    "games.pegball.board": "Zone de visée des billes",
+    "games.pegball.aim": "Glissez pour viser et relâchez pour tirer. Ajustez avec ← → et tirez avec Espace.",
+    "games.pegball.goal": "Éliminez tous les plots orange pour finir la carte. Vous gagnez {{bonus}} billes à chaque nouvelle carte.",
+    "games.pegball.scoring": "Les plots bleus valent 10 points et les orange 100. Le multiplicateur grimpe jusqu’à ×10 à mesure que les orange disparaissent. Le bonus de combo augmente de 1 tous les 4 impacts du même tir.",
+    "games.pegball.special": "Le violet double les points dès l’impact et jusqu’à la fin du tir. Le vert vaut 250 points et divise la bille en deux.",
+    "games.pegball.catch": "Chaque bille rattrapée vous donne une bille gratuite. Le panier s’arrête pendant la visée. Vous avez droit à {{limit}} tirs par partie au maximum.",
+    "games.pegball.caught": "Bonus +{{balls}}",
+    "games.pegball.final": "{{score}} points",
+    "games.pegball.summary": "Cartes terminées {{cleared}} / 3 · Billes rattrapées {{caught}}",
+    "games.pegball.again": "Rejouer"
   }
 }

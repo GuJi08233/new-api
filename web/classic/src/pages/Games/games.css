@@ -1642,6 +1642,10 @@ body[theme-mode='dark'] .games-reward-summary:not(.is-done) {
   --cover-from: #2dd4bf;
   --cover-to: #4f46e5;
 }
+.cover-pegball {
+  --cover-from: #38bdf8;
+  --cover-to: #6332cb;
+}
 .cover-bubble {
   --cover-from: #22d3ee;
   --cover-to: #db2777;

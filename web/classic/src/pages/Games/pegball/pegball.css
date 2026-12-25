@@ -1,0 +1,208 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.pegball-page {
+  --game-main-width: 492px;
+}
+.pegball-page .pegball-stage {
+  padding: 12px;
+}
+.pegball-machine {
+  width: clamp(274px, calc((100dvh - 312px) * 0.77778), 420px);
+  max-width: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  color: #f1f8ff;
+  background: #101938;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 12px 36px -14px #050e44bf,
+    0 0 0 1px #506bab;
+}
+.pegball-hud {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  align-items: end;
+  padding: 12px 6px;
+  text-align: center;
+  background: linear-gradient(115deg, #263775, #121b40 80%);
+  border-bottom: 1px solid #82b7ff55;
+}
+.pegball-hud span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #c0ceef;
+  overflow-wrap: anywhere;
+}
+.pegball-hud span + span {
+  border-left: 1px solid #91aae83d;
+}
+.pegball-hud strong {
+  display: block;
+  font-size: clamp(17px, 3vmin, 23px);
+  font-weight: 800;
+  color: #f4fbff;
+  line-height: 1.25;
+}
+.pegball-hud small {
+  color: #acbde6;
+  font-size: 13px;
+}
+.pegball-hud span:first-child strong {
+  color: #87efff;
+}
+.pegball-hud span:nth-child(3) strong {
+  color: #ffc57a;
+}
+.pegball-hud span:last-child strong {
+  color: #83ffcc;
+}
+.pegball-board {
+  position: relative;
+  aspect-ratio: 7/9;
+  background: #101632;
+}
+.pegball-board canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pegball-board canvas:focus-visible {
+  outline: 2px solid #94e7ff;
+  outline-offset: -2px;
+}
+.pegball-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #050d2752;
+  padding: 0 10%;
+}
+.pegball-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: center;
+  padding: clamp(16px, 3.5vmin, 28px) 7%;
+  border: 1px solid #99cbffaa;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 0%, #2d4b89, #121c41f7 62%);
+  box-shadow:
+    inset 0 1px 10px #99d9ff29,
+    0 14px 40px #030925aa;
+}
+.pegball-card > svg {
+  color: #89edff;
+}
+.pegball-card strong {
+  font-size: clamp(21px, 3.6vmin, 29px);
+  font-weight: 850;
+  text-shadow: 0 0 18px #91e9ff73;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.pegball-card p,
+#pegball-controls {
+  margin: 0;
+  color: #d3def8;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+.pegball-machine button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 6px 14px;
+  border: 1px solid #98baf052;
+  border-radius: 14px;
+  background: #23345c;
+  color: #effaff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.3;
+}
+.pegball-card button {
+  margin-top: 4px;
+  padding-inline: 26px;
+  border-radius: 30px;
+  background: linear-gradient(110deg, #93f2ff, #66ffcf);
+  box-shadow: 0 4px 22px #59e3ff4d;
+  color: #09284b;
+  font-size: 15px;
+}
+.pegball-machine button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.pegball-machine button:hover:enabled {
+  filter: brightness(1.13);
+}
+.pegball-machine button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.pegball-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px 0;
+  border-top: 1px solid #73dcff42;
+}
+.pegball-actions strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffdd87;
+  font-size: 17px;
+}
+.pegball-actions span {
+  color: #7dffbf;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+#pegball-controls {
+  font-size: 12px;
+  padding: 10px 12px;
+  color: #b6c8ee;
+}
+@media (max-width: 480px) {
+  .pegball-page .pegball-stage {
+    padding: 5px;
+  }
+  .pegball-hud {
+    padding-block: 8px;
+  }
+  .pegball-actions {
+    padding-inline: 8px;
+  }
+}

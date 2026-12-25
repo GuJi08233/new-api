@@ -14251,6 +14251,22 @@
     "games.kenken.progress": "完成した枠 {{done}} / {{total}}",
     "games.kenken.duplicate": "縦または横に同じ数字があります",
     "games.kenken.mismatch": "赤い枠の計算が合いません",
-    "games.kenken.ready": "正解です。送信できます！"
+    "games.kenken.ready": "正解です。送信できます！",
+    "games.pegball.name": "スター・ペグボール",
+    "games.pegball.description": "ボールは10こ。オレンジのピンをすべてけして、3つのステージをクリアしよう！ キャッチでボールをプラス。",
+    "games.pegball.score": "スコア",
+    "games.pegball.level": "ステージ",
+    "games.pegball.oranges": "オレンジ",
+    "games.pegball.balls": "ボール",
+    "games.pegball.board": "ねらいをつけるエリア",
+    "games.pegball.aim": "ドラッグでねらい、はなすとショット。← → でちょうせいし、スペースキーでもうてます。",
+    "games.pegball.goal": "オレンジのピンをすべてけすとクリア。つぎのステージでボールが{{bonus}}こふえます。",
+    "games.pegball.scoring": "あおは10ポイント、オレンジは100ポイント。オレンジがへるとスコアは×10までアップ。1ショットで4ヒットごとにコンボボーナスが1アップ。",
+    "games.pegball.special": "むらさきにあたるとそのショットはそこからスコアが2ばい。みどりは250ポイントでボールが2つにわかれます。",
+    "games.pegball.catch": "キャッチするたびにボールが1こふえます。ねらっているあいだはカゴがとまります。1ゲームにつき{{limit}}ショットまで。",
+    "games.pegball.caught": "キャッチ +{{balls}}",
+    "games.pegball.final": "{{score}} ポイント",
+    "games.pegball.summary": "クリア {{cleared}} / 3 · キャッチ {{caught}}",
+    "games.pegball.again": "もういちど"
   }
 }

@@ -14779,6 +14779,22 @@
     "games.kenken.progress": "Đã giải {{done}} / {{total}} vùng",
     "games.kenken.duplicate": "Có số trùng trên hàng hoặc cột",
     "games.kenken.mismatch": "Vùng màu đỏ không thể đạt số mục tiêu",
-    "games.kenken.ready": "Tất cả đều đúng. Bạn có thể nộp bài!"
+    "games.kenken.ready": "Tất cả đều đúng. Bạn có thể nộp bài!",
+    "games.pegball.name": "Bi sao quỹ đạo",
+    "games.pegball.description": "Dùng 10 viên bi sao chinh phục ba chòm sao. Phá hết chốt cam và hứng bi rơi để bắn thêm!",
+    "games.pegball.score": "Điểm",
+    "games.pegball.level": "Bản đồ",
+    "games.pegball.oranges": "Chốt cam",
+    "games.pegball.balls": "Bi sao",
+    "games.pegball.board": "Vùng ngắm bắn bi sao",
+    "games.pegball.aim": "Kéo để ngắm, thả để bắn. Dùng ← → để chỉnh góc và phím cách để bắn.",
+    "games.pegball.goal": "Phá hết chốt cam để qua màn. Bạn nhận thêm {{bonus}} viên bi khi sang bản đồ mới.",
+    "games.pegball.scoring": "Chốt xanh dương được 10 điểm, chốt cam được 100. Càng ít chốt cam, hệ số càng cao, tối đa ×10. Cứ 4 lần va chạm trong một lượt bắn, hệ số liên hoàn tăng 1.",
+    "games.pegball.special": "Chốt tím nhân đôi điểm từ lúc trúng đến hết lượt bắn. Chốt xanh lá được 250 điểm và tách bi làm đôi.",
+    "games.pegball.catch": "Mỗi lần hứng được bi, bạn nhận thêm một viên. Máng hứng dừng khi bạn ngắm. Mỗi ván bắn tối đa {{limit}} lần.",
+    "games.pegball.caught": "Hứng +{{balls}}",
+    "games.pegball.final": "{{score}} điểm",
+    "games.pegball.summary": "Qua {{cleared}} / 3 màn · Hứng được {{caught}} viên bi",
+    "games.pegball.again": "Chơi lại"
   }
 }

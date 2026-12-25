@@ -204,6 +204,7 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Suika.Enabled = true
 	setting.BlockBlast.Enabled = true
 	setting.Ballz.Enabled = true
+	setting.Pegball.Enabled = true
 	setting.TowerDefense.Enabled = true
 	setting.Survivor.Enabled = true
 	setting.Bubble.Enabled = true
@@ -212,7 +213,7 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "hex2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "survivor" || game == "bubble" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "hex2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "pegball" || game == "towerdefense" || game == "survivor" || game == "bubble" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -243,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 50, checked, "43 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 51, checked, "44 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingHex2048(t *testing.T) {
@@ -475,4 +476,15 @@ func TestGameSettingColorLines(t *testing.T) {
 	assert.Equal(t, 1.0, rule.Reward(100))
 	assert.Equal(t, 180, rule.MinSecondsPerCoin)
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"colorlines", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":100,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingPegball(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("pegball")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 0.0, rule.Reward(19999))
+	assert.Equal(t, 1.0, rule.Reward(20000))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"pegball", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":20000,"coins":1}],"min_seconds_per_coin":180}`))
 }

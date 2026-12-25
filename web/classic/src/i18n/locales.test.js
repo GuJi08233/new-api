@@ -3879,3 +3879,41 @@ test('KenKen uses the same translated clues and placeholders in seven locales', 
     }
   }
 });
+
+test('Pegball has every game and arcade label in all seven locales', () => {
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/pegball/index.jsx',
+    'pages/Games/pegball/PegballStage.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.pegball\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBeGreaterThan(0);
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith('games.pegball.'));
+    expect(keys.sort(), lang).toEqual([...used].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-'))
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+    }
+  }
+});

@@ -14405,6 +14405,22 @@
     "games.kenken.progress": "Cages solved {{done}} / {{total}}",
     "games.kenken.duplicate": "A row or column has a repeated number",
     "games.kenken.mismatch": "The red cages cannot reach their targets",
-    "games.kenken.ready": "All checks passed. Ready to submit!"
+    "games.kenken.ready": "All checks passed. Ready to submit!",
+    "games.pegball.name": "Orbital Pegball",
+    "games.pegball.description": "Take 10 starballs across three constellations. Clear every orange peg and catch falling balls for extra shots!",
+    "games.pegball.score": "Score",
+    "games.pegball.level": "Chart",
+    "games.pegball.oranges": "Orange",
+    "games.pegball.balls": "Balls",
+    "games.pegball.board": "Orbital Pegball aiming area",
+    "games.pegball.aim": "Drag to aim and release to fire. Use ← → to fine-tune and Space to shoot.",
+    "games.pegball.goal": "Hit all the orange pegs to clear a chart. Start each new chart with {{bonus}} extra balls.",
+    "games.pegball.scoring": "Blue pegs score 10 and orange pegs 100. Fewer orange pegs raise the multiplier up to ×10. Every 4 hits in one shot add 1 to the combo factor.",
+    "games.pegball.special": "Purple doubles points from that hit to the end of the shot. Green scores 250 and splits the ball in two.",
+    "games.pegball.catch": "Each catch gives you one free ball. The catcher pauses while you aim. You can take up to {{limit}} shots per game.",
+    "games.pegball.caught": "Caught +{{balls}}",
+    "games.pegball.final": "{{score}} points",
+    "games.pegball.summary": "Charts cleared {{cleared}} / 3 · Balls caught {{caught}}",
+    "games.pegball.again": "Play again"
   }
 }

@@ -1,0 +1,65 @@
+[
+  {"seed": 0, "angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "shots": [
+    {"hits": [5, 8, 11, 20, 21, 17, 27, 7, 14, 23, 9, 15, 12, 4, 0, 26, 10, 18], "landings": [40137, 21000], "caught": 0, "ticks": 1747, "score": 4480, "balls": 9, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 1, "ticks": 193, "score": 4480, "balls": 9, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 8, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 1, "ticks": 193, "score": 4480, "balls": 8, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 7, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 6, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 1, "ticks": 193, "score": 4480, "balls": 6, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 5, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 4, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 1, "ticks": 193, "score": 4480, "balls": 4, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 3, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 2, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 1, "ticks": 193, "score": 4480, "balls": 2, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 1, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [], "landings": [21000], "caught": 0, "ticks": 193, "score": 4480, "balls": 0, "oranges": 3, "cleared": 0, "over": true}
+  ]},
+  {"seed": 4294967295, "angles": [-75, 75, 0, 35, -35, -60, 12], "shots": [
+    {"hits": [0, 17, 16, 18, 12, 9, 21, 20, 3, 4], "landings": [9889], "caught": 0, "ticks": 1375, "score": 1950, "balls": 9, "oranges": 3, "cleared": 0, "over": false},
+    {"hits": [1, 14, 15, 13, 10, 7, 19, 30, 27, 26], "landings": [29633, 29810], "caught": 0, "ticks": 759, "score": 9050, "balls": 8, "oranges": 1, "cleared": 0, "over": false},
+    {"hits": [5, 8, 11, 23], "landings": [21000], "caught": 0, "ticks": 1108, "score": 10350, "balls": 12, "oranges": 7, "cleared": 1, "over": false},
+    {"hits": [2, 1, 0, 18, 19, 22, 32, 44, 35, 30, 24, 36, 29], "landings": [27394], "caught": 0, "ticks": 1314, "score": 11210, "balls": 11, "oranges": 4, "cleared": 1, "over": false},
+    {"hits": [7, 9, 14, 5, 8, 3, 13, 23, 34, 20, 38, 33, 37, 31, 28, 12, 39, 10, 27, 17, 16, 11], "landings": [2574, 22369], "caught": 1, "ticks": 1628, "score": 26570, "balls": 11, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [4, 25], "landings": [14398], "caught": 0, "ticks": 726, "score": 26770, "balls": 10, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [46], "landings": [25344], "caught": 1, "ticks": 195, "score": 26870, "balls": 10, "oranges": 1, "cleared": 1, "over": false}
+  ]},
+  {"seed": 42, "angles": [-34, 18, 53, 55], "shots": [
+    {"hits": [2, 4, 0, 3, 17, 16, 9, 20, 12, 21, 1, 6, 5, 18, 23, 26, 29, 28, 24, 15, 8, 11, 25, 19], "landings": [37898, -1], "caught": 0, "ticks": 1920, "score": 29080, "balls": 14, "oranges": 7, "cleared": 1, "over": false},
+    {"hits": [18, 19, 8, 34, 5, 13, 1, 20, 14, 35, 31, 36, 24, 9, 6, 11, 10, 16, 0, 12, 17, 2, 29, 28, 30, 15, 41], "landings": [28455, -1], "caught": 0, "ticks": 1920, "score": 60880, "balls": 18, "oranges": 9, "cleared": 2, "over": false},
+    {"hits": [3, 2, 12, 8, 18, 11, 17, 23, 27, 31, 32, 26, 37, 45, 22, 44, 29, 25, 20, 30, 21, 42, 16, 33, 13, 9, 35, 38, 46, 28, 14, 10, 24, 41, 40, 5], "landings": [-1, -1], "caught": 0, "ticks": 1920, "score": 108490, "balls": 17, "oranges": 1, "cleared": 2, "over": false},
+    {"hits": [39, 47, 7, 49, 48, 50, 52, 36, 6, 1, 4], "landings": [-1], "caught": 0, "ticks": 1920, "score": 113290, "balls": 16, "oranges": 0, "cleared": 3, "over": true}
+  ]},
+  {"seed": 2123, "angles": [17, -1, 4, -45, -17, 8, -58], "shots": [
+    {"hits": [3, 2, 1, 0, 15, 16, 11, 22, 24, 21, 26, 30, 27, 28, 19, 20, 14, 7, 10, 17], "landings": [29910, 24675], "caught": 2, "ticks": 712, "score": 7080, "balls": 11, "oranges": 2, "cleared": 0, "over": false},
+    {"hits": [5, 25, 23, 31, 29, 13, 12, 8], "landings": [18980], "caught": 1, "ticks": 1171, "score": 10330, "balls": 16, "oranges": 7, "cleared": 1, "over": false},
+    {"hits": [12, 8, 5, 2, 9, 18, 19, 23, 17, 34, 29, 24, 6, 7, 11, 1, 0, 13, 35, 16, 4, 10, 14, 28, 46, 42], "landings": [6130, 27378], "caught": 2, "ticks": 1685, "score": 18450, "balls": 17, "oranges": 3, "cleared": 1, "over": false},
+    {"hits": [26, 32, 33, 37, 22, 38, 15, 3], "landings": [18504], "caught": 1, "ticks": 892, "score": 22210, "balls": 17, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [27, 39, 44, 20, 30, 25, 31, 36, 40], "landings": [29195], "caught": 1, "ticks": 1345, "score": 24610, "balls": 22, "oranges": 9, "cleared": 2, "over": false},
+    {"hits": [7, 8, 4, 11, 3, 23, 27, 31, 22, 28, 42, 37, 45, 24, 29, 14, 33, 13, 9, 44, 41, 48, 35, 34, 47, 52, 46, 17, 16, 26, 18, 21, 15, 20, 25], "landings": [25016, -1], "caught": 1, "ticks": 1920, "score": 58790, "balls": 22, "oranges": 1, "cleared": 2, "over": false},
+    {"hits": [1, 19, 5, 0, 40, 49], "landings": [8125], "caught": 1, "ticks": 816, "score": 61390, "balls": 22, "oranges": 0, "cleared": 3, "over": true}
+  ]},
+  {"seed": 1, "angles": [-74, -4, 6, 42, 27, 43, 10, -18, -39, -36, -6, -70, -66, 15, -72, -59, 18], "shots": [
+    {"hits": [0], "landings": [38126], "caught": 0, "ticks": 383, "score": 10, "balls": 9, "oranges": 5, "cleared": 0, "over": false},
+    {"hits": [5, 2, 9, 1, 6, 8, 11, 17, 3], "landings": [36146], "caught": 0, "ticks": 637, "score": 430, "balls": 8, "oranges": 4, "cleared": 0, "over": false},
+    {"hits": [16, 20, 21, 18, 27, 29, 26, 24, 4], "landings": [18481], "caught": 0, "ticks": 1675, "score": 2910, "balls": 7, "oranges": 1, "cleared": 0, "over": false},
+    {"hits": [12, 14, 19, 10, 25, 13], "landings": [2185, 29378], "caught": 1, "ticks": 1118, "score": 10310, "balls": 12, "oranges": 7, "cleared": 1, "over": false},
+    {"hits": [2, 1, 6, 10, 15, 8, 16, 17, 11, 7, 12, 3, 4, 0, 20, 14, 19, 25, 9, 13, 35, 18], "landings": [-1, -1], "caught": 0, "ticks": 1920, "score": 12670, "balls": 11, "oranges": 4, "cleared": 1, "over": false},
+    {"hits": [36, 39, 40, 42, 30, 46, 29, 24, 22, 44, 41, 38], "landings": [6528], "caught": 0, "ticks": 1214, "score": 18400, "balls": 10, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [45, 43, 28, 33], "landings": [1462], "caught": 0, "ticks": 735, "score": 18800, "balls": 9, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [27], "landings": [18721], "caught": 0, "ticks": 308, "score": 19000, "balls": 8, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [37], "landings": [7053], "caught": 0, "ticks": 223, "score": 19100, "balls": 7, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [2511], "caught": 0, "ticks": 211, "score": 19100, "balls": 6, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [17907], "caught": 0, "ticks": 194, "score": 19100, "balls": 5, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [21], "landings": [30451], "caught": 1, "ticks": 290, "score": 19200, "balls": 5, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [15076], "caught": 0, "ticks": 254, "score": 19200, "balls": 4, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [28629], "caught": 0, "ticks": 196, "score": 19200, "balls": 3, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [18370], "caught": 0, "ticks": 266, "score": 19200, "balls": 2, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [26], "landings": [6839], "caught": 0, "ticks": 526, "score": 19300, "balls": 1, "oranges": 1, "cleared": 1, "over": false},
+    {"hits": [], "landings": [30051], "caught": 0, "ticks": 197, "score": 19300, "balls": 0, "oranges": 1, "cleared": 1, "over": true}
+  ]},
+  {"seed": 42, "angles": [-20], "shots": [
+    {"hits": [2, 1, 8, 3, 12, 23, 20], "landings": [31569, 2112], "caught": 1, "ticks": 580, "score": 1160, "balls": 10, "oranges": 5, "cleared": 0, "over": false}
+  ]}
+]

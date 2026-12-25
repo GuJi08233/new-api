@@ -3124,6 +3124,55 @@ export const ColorLinesIcon = createGameIcon('ColorLinesIcon', (id) => (
   </>
 ));
 
+// 星轨弹珠台
+export const PegballIcon = createGameIcon('PegballIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sky`} x2='.3' y2='1'>
+        <stop stopColor='#34468F' />
+        <stop offset='1' stopColor='#0C1336' />
+      </linearGradient>
+      <radialGradient id={`${id}orb`} cx='.32' cy='.22' r='.8'>
+        <stop stopColor='#fff' />
+        <stop offset='.5' stopColor='#A5F3FC' />
+        <stop offset='1' stopColor='#249CF5' />
+      </radialGradient>
+    </defs>
+    <rect
+      x='2'
+      y='1'
+      width='28'
+      height='30'
+      rx='8'
+      fill={`url(#${id}sky)`}
+      stroke='#9AB9FF'
+    />
+    <path
+      d='M16 4 10 12 Q17 10 22 18'
+      stroke='#E6FDFF'
+      strokeWidth='1.5'
+      strokeDasharray='1 3'
+      strokeLinecap='round'
+    />
+    <path d='m15 12 7 2 3 5-5 1Z' fill='#80E9FF' opacity='.55' />
+    <circle cx='22' cy='18' r='3.7' fill={`url(#${id}orb)`} stroke='#F0FAFF' />
+    <circle cx='9' cy='14' r='3.5' fill='#FF812B' stroke='#FFE39A' />
+    <path
+      d='m9 11 .8 2.2L12 14l-2.2.8L9 17l-.8-2.2L6 14l2.2-.8Z'
+      fill='#FFF8C8'
+    />
+    <circle cx='23' cy='7' r='2.3' fill='#CF97FF' />
+    <circle cx='11' cy='21' r='2' fill='#42F5B4' />
+    <circle cx='6.5' cy='6.5' r='1.5' fill='#66CCFF' />
+    <path
+      d='M9 25h14l-2 3H11Z'
+      fill='#328DD7'
+      stroke='#86EEFF'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -3141,6 +3190,7 @@ export const BESPOKE_GAME_ICONS = {
   pairlink: PairlinkIcon,
   breakout: BreakoutIcon,
   ballz: BallzIcon,
+  pegball: PegballIcon,
   towerdefense: TowerDefenseIcon,
   survivor: SurvivorIcon,
   bubble: BubbleIcon,
