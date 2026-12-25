@@ -1545,3 +1545,37 @@ test('Klondike has complete localized copy outside the fixed game block', () => 
     }
   }
 });
+
+describe('Round 13 spirit beast bonds locale invariants', () => {
+  test('all seven locales expose translated bond labels with matching placeholders', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    const keys = Object.keys(locales.en)
+      .filter((key) => key.startsWith('wendao.beastBonds.'))
+      .sort();
+    expect(keys.length).toBeGreaterThan(0);
+    for (const lang of LOCALES) {
+      const ownKeys = Object.keys(locales[lang])
+        .filter((key) => key.startsWith('wendao.beastBonds.'))
+        .sort();
+      expect(ownKeys, lang).toEqual(keys);
+      for (const key of keys) {
+        const value = locales[lang][key];
+        const context = `${lang} · ${key}`;
+        expect(typeof value, context).toBe('string');
+        expect(value.trim().length, context).toBeGreaterThan(0);
+        expect(interpolationMultiset(value), context).toEqual(
+          interpolationMultiset(locales.en[key]),
+        );
+        if (lang === 'ja') {
+          expect(value, context).not.toBe(locales['zh-CN'][key]);
+        } else if (!lang.startsWith('zh-')) {
+          expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(
+            /[\u4e00-\u9fff]/,
+          );
+        }
+      }
+    }
+  });
+});

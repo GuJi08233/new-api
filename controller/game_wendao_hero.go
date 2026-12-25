@@ -35,6 +35,7 @@ func journeyInfo() gin.H {
 		}
 		nodes = append(nodes, view)
 	}
+	beastBondRules := wendao.BeastBondRulesOf()
 	return gin.H{
 		"nodes":                 nodes,
 		"chapters":              wendao.Chapters,
@@ -66,12 +67,17 @@ func journeyInfo() gin.H {
 		"arm_comprehend":        wendao.ArmComprehendRulesOf(),
 		"elixir":                wendao.ElixirRulesOf(),
 		"beast":                 wendao.BeastRulesOf(),
-		"beast_bonds":           wendao.BeastBondRulesOf(),
-		"beast_patrol":          wendao.BeastPatrolRulesOf(),
-		"weekly":                wendao.WeeklyRulesOf(),
-		"tower":                 wendao.TowerRulesOf(),
-		"road":                  wendao.RoadRulesOf(),
-		"achieves":              wendao.AchieveRulesOf(),
+		"beast_bonds": gin.H{
+			"bonds":          wendao.BeastBondRulesOfCultivation(),
+			"max_aptitude":   beastBondRules.MaxAptitude,
+			"refine_pill":    beastBondRules.RefinePill,
+			"refine_essence": beastBondRules.RefineEssence,
+		},
+		"beast_patrol": wendao.BeastPatrolRulesOf(),
+		"weekly":       wendao.WeeklyRulesOf(),
+		"tower":        wendao.TowerRulesOf(),
+		"road":         wendao.RoadRulesOf(),
+		"achieves":     wendao.AchieveRulesOf(),
 	}
 }
 

@@ -389,7 +389,7 @@ func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 	}
 	b.Fed++
 	b.Bond = min(b.Bond+bondFeed, MaxBond)
-	offered := BeastFeedExpAt(feed.Exp, day)
+	offered := h.beastFeedExpAt(feed.Exp, day)
 	absorbed, levels := h.beastGainExp(b, float64(offered))
 	evs = append(evs, Ev{K: "hero_beast_fed", S: b.Kind, N: absorbed, V: b.Id})
 	return append(evs, levels...), nil
@@ -421,7 +421,7 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 	target := min(count, remaining)
 	startLevel := b.Level
 	fedCount := 0
-	offered := BeastFeedExpAt(feed.Exp, day)
+	offered := h.beastFeedExpAt(feed.Exp, day)
 	totalAbsorbed := 0
 	var totalCost Cost
 

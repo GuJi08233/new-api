@@ -391,8 +391,9 @@ type StatSheet struct {
 	Equip *EquipSummary `json:"equip,omitempty"`
 	// Meridian 是奇经八脉的修炼加成明细(仅在历练生效)。
 	Meridian *MeridianSummary `json:"meridian,omitempty"`
-	// BeastBond 是万灵图鉴羁绊的永久加成明细(仅在历练生效)。
-	BeastBond *BeastBondSummary `json:"beast_bond,omitempty"`
+	// BeastBond 是万灵图鉴羁绊的实时明细。旧的历练 Mods 字段仍在视图中兼容，
+	// 洞府羁绊的修行加成只作用于闭关、游历和兽苑喂养。
+	BeastBond *BeastBondsView `json:"beast_bond,omitempty"`
 }
 
 // heroStats 只在本次构建视图或开局时复用。基础力量、护体先封顶，药力随后单独计算。
@@ -405,6 +406,7 @@ type heroStats struct {
 	meridian               MeridianSummary
 	dex                    map[string]int
 	bond                   BeastBondSummary
+	bonds                  BeastBondsView
 }
 
 func (h *Hero) stats() heroStats {
@@ -418,7 +420,7 @@ func (h *Hero) stats() heroStats {
 		strength: min(partsSum(strength), dungeon.BattleMaxStrength),
 		block:    min(refine.Block, dungeon.BattleMaxBlock),
 		equip:    equip, elements: elements, meridian: h.MeridianSummary(),
-		dex: dex, bond: beastBondSummary(dex),
+		dex: dex, bond: beastBondSummary(dex), bonds: h.BeastBondsView(),
 	}
 }
 
@@ -440,7 +442,7 @@ func (h *Hero) sheet(s *Sect, stats *heroStats) StatSheet {
 		},
 		Equip:     &stats.equip,
 		Meridian:  &stats.meridian,
-		BeastBond: &stats.bond,
+		BeastBond: &stats.bonds,
 	}
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
@@ -478,7 +480,11 @@ func (h *Hero) CultivateRate(s *Sect) float64 {
 	if pct := h.MeridianCultivatePct(); pct > 0 {
 		bonus += float64(pct) / 100
 	}
-	return heroExpPerHour * float64(int(1)<<h.Realm) * (1 + bonus)
+	rate := heroExpPerHour * float64(int(1)<<h.Realm) * (1 + bonus)
+	if pct := h.BeastBondCultivationBonus().CultivatePct; pct > 0 {
+		rate *= 1 + float64(pct)/100
+	}
+	return rate
 }
 
 // addExp 加修为并自动升层；第九层修满后修为不再增加，等突破。
@@ -1557,7 +1563,7 @@ type HeroView struct {
 	BeastMods        *doufa.Mods           `json:"beast_mods,omitempty"`
 	BeastResonance   bool                  `json:"beast_resonance"`
 	BeastDex         map[string]int        `json:"beast_dex"`
-	BeastBonds       BeastBondSummary      `json:"beast_bonds"`
+	BeastBonds       BeastBondsView        `json:"beast_bonds"`
 	BeastPatrols     []BeastPatrolView     `json:"beast_patrols"`
 	BeastPatrolRules []BeastPatrolSiteRule `json:"beast_patrol_rules"`
 	LureReady        int64                 `json:"lure_ready"`
@@ -1702,7 +1708,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,
-		BeastDex: stats.dex, BeastBonds: stats.bond, BeastPatrols: h.BeastPatrolViews(now), BeastPatrolRules: BeastPatrolRulesOf(), LureReady: h.LureReady,
+		BeastDex: stats.dex, BeastBonds: stats.bonds, BeastPatrols: h.BeastPatrolViews(now), BeastPatrolRules: BeastPatrolRulesOf(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: make([]BrewView, 0, len(h.Furnaces)), FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),

@@ -1,0 +1,175 @@
+.beast-bonds-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+}
+
+.beast-bonds-summary-bar,
+.beast-bond-card-head,
+.beast-bonds-kind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.beast-bonds-summary-bar > div {
+  min-width: 0;
+}
+
+.beast-bonds-summary-bar .cv-title {
+  margin: 0;
+}
+
+.beast-bonds-count,
+.beast-bonds-bonus,
+.beast-bond-state,
+.beast-bond-bonus {
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.beast-bonds-bonus {
+  flex: 0 1 auto;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: var(--wd-red, #a43d39);
+  background: var(--wd-red-soft, #f7e8e6);
+  text-align: right;
+}
+
+.beast-bonds-details {
+  border-top: 1px solid var(--wd-line-2, #ccc);
+  padding-top: 7px;
+}
+
+.beast-bonds-details > summary {
+  color: var(--wd-ink-2);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.beast-bonds-codex,
+.beast-bonds-grid {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.beast-bonds-codex {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.beast-bonds-kind,
+.beast-bond-card {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+
+.beast-bonds-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--wd-ink-3);
+}
+
+.beast-bonds-kind.is-owned {
+  border-color: color-mix(in srgb, var(--wd-jade, #318d75) 50%, transparent);
+  color: var(--wd-jade, #318d75);
+}
+
+.beast-bonds-kind-head strong,
+.beast-bond-card-head strong {
+  overflow: hidden;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beast-bonds-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.beast-bond-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.beast-bond-card.is-unlocked {
+  border-color: color-mix(in srgb, var(--wd-red, #a43d39) 50%, transparent);
+  background: color-mix(in srgb, var(--wd-red, #a43d39) 5%, var(--wd-paper));
+}
+
+.beast-bond-card.is-locked {
+  opacity: 0.78;
+}
+
+.beast-bond-card.is-unlocked .beast-bond-state {
+  color: var(--wd-red, #a43d39);
+}
+
+.beast-bond-condition {
+  min-height: 2.2em;
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+
+.beast-bond-required {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.beast-bond-kind-dot {
+  padding: 2px 5px;
+  border: 1px dashed var(--wd-line-2, #ccc);
+  border-radius: 999px;
+  color: var(--wd-ink-3);
+  font-size: 10px;
+}
+
+.beast-bond-kind-dot.is-lit {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--wd-jade, #318d75) 60%, transparent);
+  color: var(--wd-jade, #318d75);
+  background: color-mix(in srgb, var(--wd-jade, #318d75) 9%, transparent);
+}
+
+.beast-bond-bonus {
+  color: var(--wd-gold, #9a6614);
+}
+
+[data-motion='lite'] .beast-bonds-panel *,
+.beast-bonds-panel[data-motion='lite'] * {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beast-bonds-panel * {
+    animation: none;
+    transition: none;
+  }
+}
+
+@container wendao-phone (max-width: 559px) {
+  .beast-bonds-codex,
+  .beast-bonds-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -33,6 +33,7 @@ import {
 import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
+import BeastBondsPanel from './BeastBondsPanel';
 import BeastPatrolPanel from './BeastPatrolPanel';
 import {
   beastMove,
@@ -44,156 +45,27 @@ import {
   getFeedText,
 } from './text';
 
-const BEAST_KINDS_ORDER = ['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'];
-
-const DEFAULT_BOND_SPECS = [
-  { id: 'element_trio', mods: { vigor: 15 }, power_pct: 10 },
-  { id: 'element_full', mods: { damage: 8, regen: 10 }, power_pct: 20 },
-  { id: 'fox_aura', mods: { focus: 6 }, power_pct: 10 },
-  { id: 'sage_chorus', mods: { damage: 10, vigor: 30 }, power_pct: 15 },
-];
-
-const getBeastBondMeta = (t) => ({
-  element_trio: {
-    name: t('五行聚灵'),
-    desc: t('万灵图鉴收录至少 3 种五行灵兽'),
-  },
-  element_full: {
-    name: t('五行圆满'),
-    desc: t('万灵图鉴集齐全部 5 种五行灵兽'),
-  },
-  fox_aura: {
-    name: t('九尾灵韵'),
-    desc: t('万灵图鉴收录稀有九尾灵狐'),
-  },
-  sage_chorus: {
-    name: t('圣兽齐鸣'),
-    desc: t('至少 2 种灵兽在图鉴中达到圣兽阶'),
-  },
-});
-
-function resolveBeastBonds(hero, info) {
-  if (hero.beast_bonds?.bonds?.length) {
-    return hero.beast_bonds;
-  }
-  const dex = hero.beast_dex || {};
-  const elemCount = BEAST_KINDS_ORDER.slice(0, 5).filter(
-    (kind) => (dex[kind] || 0) >= 1,
-  ).length;
-  const sageCount = BEAST_KINDS_ORDER.filter(
-    (kind) => (dex[kind] || 0) >= 3,
-  ).length;
-  const hasFox = (dex.hu || 0) >= 1;
-  const specs = info.beast_bonds?.bonds?.length
-    ? info.beast_bonds.bonds
-    : DEFAULT_BOND_SPECS;
-  const activeIds = [];
-  let powerPct = 0;
-  const bonds = specs.map((spec) => {
-    let progress = 0;
-    let target = 1;
-    if (spec.id === 'element_trio') {
-      progress = elemCount;
-      target = 3;
-    } else if (spec.id === 'element_full') {
-      progress = elemCount;
-      target = 5;
-    } else if (spec.id === 'fox_aura') {
-      progress = hasFox ? 1 : 0;
-      target = 1;
-    } else if (spec.id === 'sage_chorus') {
-      progress = sageCount;
-      target = 2;
-    }
-    const active = progress >= target;
-    if (active) {
-      activeIds.push(spec.id);
-      powerPct += spec.power_pct || 0;
-    }
-    return {
-      id: spec.id,
-      active,
-      progress: Math.min(progress, target),
-      target,
-      mods: spec.mods || {},
-      power_pct: spec.power_pct || 0,
-    };
-  });
-  return {
-    owned_count: BEAST_KINDS_ORDER.filter((kind) => (dex[kind] || 0) >= 1)
-      .length,
-    total_count: BEAST_KINDS_ORDER.length,
-    active_ids: activeIds,
-    bonds,
-    mods: {},
-    power_pct: powerPct,
-  };
-}
-
 const beastModTags = (mods, t) => {
   if (!mods) return [];
-  const tags = [];
-  if (mods.damage)
-    tags.push({
-      key: 'damage',
-      tone: 'offense',
-      label: t('伤害 +{{n}}%', { n: mods.damage }),
-    });
-  if (mods.haste)
-    tags.push({
-      key: 'haste',
-      tone: 'offense',
-      label: t('法宝冷却 -{{n}}%', { n: mods.haste }),
-    });
-  if (mods.reach)
-    tags.push({
-      key: 'reach',
-      tone: 'offense',
-      label: t('近战范围 +{{n}}%', { n: mods.reach }),
-    });
-  if (mods.pierce)
-    tags.push({
-      key: 'pierce',
-      tone: 'offense',
-      label: t('穿透 +{{n}}', { n: mods.pierce }),
-    });
-  if (mods.vigor)
-    tags.push({
-      key: 'vigor',
-      tone: 'defense',
-      label: t('生命 +{{n}}', { n: mods.vigor }),
-    });
-  if (mods.ward)
-    tags.push({
-      key: 'ward',
-      tone: 'defense',
-      label: t('护心 ×{{n}}', { n: mods.ward }),
-    });
-  if (mods.speed)
-    tags.push({
-      key: 'speed',
-      tone: 'utility',
-      label: t('移速 +{{n}}%', { n: mods.speed }),
-    });
-  if (mods.regen)
-    tags.push({
-      key: 'regen',
-      tone: 'utility',
-      label: t('回灵 +{{n}}%', { n: mods.regen }),
-    });
-  if (mods.focus)
-    tags.push({
-      key: 'focus',
-      tone: 'utility',
-      label: t('法术冷却 -{{n}}%', { n: mods.focus }),
-    });
-  if (mods.dodge)
-    tags.push({
-      key: 'dodge',
-      tone: 'utility',
-      label: t('身法冷却 -{{n}}%', { n: mods.dodge }),
-    });
-  return tags;
+  const labels = [
+    ['damage', 'offense', '伤害 +{{n}}%', mods.damage],
+    ['haste', 'offense', '法宝冷却 -{{n}}%', mods.haste],
+    ['reach', 'offense', '近战范围 +{{n}}%', mods.reach],
+    ['pierce', 'offense', '穿透 +{{n}}', mods.pierce],
+    ['vigor', 'defense', '生命 +{{n}}', mods.vigor],
+    ['ward', 'defense', '护心 ×{{n}}', mods.ward],
+    ['speed', 'utility', '移速 +{{n}}%', mods.speed],
+    ['regen', 'utility', '回灵 +{{n}}%', mods.regen],
+    ['focus', 'utility', '法术冷却 -{{n}}%', mods.focus],
+    ['dodge', 'utility', '身法冷却 -{{n}}%', mods.dodge],
+  ];
+  return labels
+    .filter(([, , , value]) => value)
+    .map(([key, tone, label, value]) => ({
+      key,
+      tone,
+      label: t(label, { n: value }),
+    }));
 };
 
 const BeastAwakening = ({
@@ -402,6 +274,9 @@ const BeastCard = React.memo(function BeastCard({
     remainingFeeds,
     feedAffordableCount(batchFeed),
   );
+  const feedBondPct = hero.beast_bonds?.summary?.feed_exp_pct || 0;
+  const feedPreviewExp = (exp) =>
+    feedBondPct > 0 ? Math.floor((exp * (100 + feedBondPct) + 50) / 100) : exp;
   const modTags = beastModTags(beast.mods, t);
   const maxAptitude = info.beast_bonds?.max_aptitude ?? 5;
   const refinePill = info.beast_bonds?.refine_pill || 'marrow';
@@ -697,9 +572,9 @@ const BeastCard = React.memo(function BeastCard({
           {
             n: beast.fed_today,
             max: rules.feeds_per_day,
-            herb: rules.feeds[0].exp,
-            qi: rules.feeds[1].exp,
-            py: rules.feeds[2].exp,
+            herb: feedPreviewExp(rules.feeds[0].exp),
+            qi: feedPreviewExp(rules.feeds[1].exp),
+            py: feedPreviewExp(rules.feeds[2].exp),
           },
         )}
       </p>
@@ -717,13 +592,10 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
   const baits = getBaitText(t);
   const kinds = getBeastText(t);
   const stages = getBeastStageNames(t);
-  const bondMeta = getBeastBondMeta(t);
   const rules = info.beast;
   const den = hero.cave.den || 0;
   const full = hero.beasts.length >= hero.beast_slots;
   const cooling = hero.lure_ready > now;
-  const dex = hero.beast_dex || {};
-  const bondSummary = resolveBeastBonds(hero, info);
   return (
     <div className='cv-furnace'>
       <div className='cv-summary'>
@@ -747,92 +619,7 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
           '出战灵兽为历练斗法提供整场加成，打赢了也长经验与亲密；等级、资质与亲密提高加成。灵兽带不进九幽秘境',
         )}
       </p>
-      <section className='cv-dex-panel' data-testid='beast-dex-panel'>
-        <div className='cv-dex-head'>
-          <h5 className='cv-title'>{t('万灵图鉴与羁绊')}</h5>
-          <span className='cv-dex-count na-tabular-nums'>
-            {t('图鉴 {{have}} / {{total}} · 羁绊 {{active}} / {{bonds}}', {
-              have: bondSummary.owned_count,
-              total: bondSummary.total_count,
-              active: bondSummary.active_ids?.length || 0,
-              bonds: bondSummary.bonds.length,
-            })}
-          </span>
-        </div>
-        <p className='cv-room-desc'>
-          {t(
-            '孵化与进化自动记入万灵图鉴，放生不回退；已激活羁绊永久累加生效，仅作用于历练斗法（不带入九幽秘境）',
-          )}
-        </p>
-        <div className='cv-dex-grid'>
-          {BEAST_KINDS_ORDER.map((kind) => {
-            const tier = dex[kind] || 0;
-            const kindInfo = kinds[kind];
-            const stageLabel =
-              tier > 0
-                ? stages[Math.min(tier - 1, stages.length - 1)]
-                : t('未收录');
-            return (
-              <div
-                key={kind}
-                className={`cv-dex-badge${tier >= 3 ? ' is-sage' : tier > 0 ? ' is-owned' : ' is-unowned'}`}
-                data-testid={`beast-dex-${kind}`}
-              >
-                <div className='cv-dex-badge-top'>
-                  <strong>{kindInfo?.name || kind}</strong>
-                  {kindInfo?.element >= 0 ? (
-                    <ElementTag element={kindInfo.element} />
-                  ) : (
-                    <span className='cv-kind is-edge'>{t('稀有')}</span>
-                  )}
-                </div>
-                <span className='cv-dex-tier'>{stageLabel}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className='cv-bonds-grid'>
-          {bondSummary.bonds.map((bond) => {
-            const meta = bondMeta[bond.id] || { name: bond.id, desc: '' };
-            const tags = beastModTags(bond.mods, t);
-            return (
-              <div
-                key={bond.id}
-                className={`cv-bond-card${bond.active ? ' is-active' : ' is-locked'}`}
-                data-testid={`beast-bond-${bond.id}`}
-              >
-                <div className='cv-bond-head'>
-                  <strong>{meta.name}</strong>
-                  <span className='cv-bond-state na-tabular-nums'>
-                    {bond.active
-                      ? t('已激活')
-                      : t('未激活 {{have}} / {{need}}', {
-                          have: bond.progress,
-                          need: bond.target,
-                        })}
-                  </span>
-                </div>
-                <p className='cv-room-desc'>{meta.desc}</p>
-                <div className='cv-beast-mods'>
-                  {tags.map((tag) => (
-                    <span
-                      key={tag.key}
-                      className={`cv-beast-mod is-${tag.tone}`}
-                    >
-                      {tag.label}
-                    </span>
-                  ))}
-                  {bond.power_pct > 0 && (
-                    <span className='cv-beast-mod is-offense'>
-                      {t('灵兽灵技威力 +{{n}}%', { n: bond.power_pct })}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <BeastBondsPanel hero={hero} info={info} kinds={kinds} stages={stages} />
       {den === 0 ? (
         <p className='cv-hint'>{t('先在洞府开辟兽苑，才能引来灵兽')}</p>
       ) : (

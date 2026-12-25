@@ -98,6 +98,14 @@ func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 		Res:     Cost{Stone: 24 * size * (100 + power) / 100, Herb: 12 * size * (100 + power) / 100, Ore: 6 * size * (100 + power) / 100},
 		Essence: essence,
 	}
+	if bonus := h.BeastBondCultivationBonus().TravelPct; bonus > 0 {
+		mult := 1 + float64(bonus)/100
+		rate.Exp *= mult
+		rate.Res = rate.Res.scale(mult)
+		if rate.Essence > 0 {
+			rate.Essence = int(math.Round(float64(rate.Essence) * mult))
+		}
+	}
 	if bonus := TideTravelLootPct(day) + h.divinationBonus(day, "travel"); bonus > 0 {
 		mult := 1 + float64(bonus)/100
 		rate.Exp *= mult
