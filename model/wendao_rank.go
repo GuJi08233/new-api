@@ -161,7 +161,12 @@ func SyncWendaoRankForUser(userId int, week string) error {
 			if err != nil {
 				return err
 			}
-			latest, ok := buildWendaoRank(userId, save.Data, common.GetTimestamp(), week)
+			// 等待存档锁期间可能已跨周，旧请求不能把新周塔层重算为零。
+			lockedNow := common.GetTimestamp()
+			if currentWendaoWeek(lockedNow) != week {
+				return nil
+			}
+			latest, ok := buildWendaoRank(userId, save.Data, lockedNow, week)
 			if !ok {
 				return nil
 			}
@@ -176,6 +181,9 @@ func SyncWendaoRankForUser(userId int, week string) error {
 	}
 	row, ok := buildWendaoRank(userId, data, now, week)
 	if !ok {
+		return nil
+	}
+	if currentWendaoWeek(common.GetTimestamp()) != week {
 		return nil
 	}
 	// 若正常写档已补上这一行，以它提交的成绩为准。
