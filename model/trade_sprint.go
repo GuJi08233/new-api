@@ -51,7 +51,7 @@ type TradeSprint struct {
 	EndTime          int64  `json:"end_time" gorm:"type:bigint;index;not null"`
 	EntryFee         int    `json:"entry_fee" gorm:"type:bigint;not null;default:0"`
 	PrizePool        int    `json:"prize_pool" gorm:"type:bigint;not null;default:0"`
-	FeeBps           int    `json:"fee_bps" gorm:"type:int;not null;default:500"`
+	FeeBps           int    `json:"fee_bps" gorm:"type:int;not null"`
 	Participants     int    `json:"participants" gorm:"type:int;not null;default:0"`
 	Status           string `json:"status" gorm:"type:varchar(16);index;not null"`
 	SettledAt        int64  `json:"settled_at" gorm:"type:bigint"`

@@ -45,6 +45,7 @@ import { formatPrice, toUsdt, tradePost, trendClass } from './api';
 import { SymbolAvatar } from './SymbolIdentity';
 import {
   PRESET_BASKETS,
+  basketLegFilled,
   buildBasketOrderPlan,
   evaluateBasket,
   normalizeWeights,
@@ -166,8 +167,13 @@ const BasketsView = ({
     const outcome = [];
     for (const item of plan.items) {
       const res = await tradePost(item.endpoint, item.payload, t);
-      if (res.error) {
-        outcome.push({ ...item, ok: false, message: res.error });
+      if (res.error || !basketLegFilled(item, res.data)) {
+        const message =
+          res.error ||
+          (Number(res.data?.filled_qty) > 0
+            ? t('部分成交') + ' · ' + res.data.filled_qty + ' ' + item.ticker
+            : t('请核对订单成交记录'));
+        outcome.push({ ...item, ok: false, message });
       } else {
         okCount++;
         outcome.push({ ...item, ok: true, order: res.data });

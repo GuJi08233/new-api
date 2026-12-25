@@ -42,6 +42,7 @@ import {
   tradePost,
   trendClass,
 } from './api';
+import { poolFeePercent } from './strategies';
 import { SymbolAvatar } from './SymbolIdentity';
 import { formatSymbolLabel, getSymbolName } from './symbols';
 
@@ -237,7 +238,6 @@ const ShortEventsView = ({
   const basePayoutX = (
     (config?.payout_bps || self?.short_events?.payout_bps || 18500) / 10000
   ).toFixed(2);
-  const poolFeePct = ((config?.fee_bps || 300) / 100).toFixed(1);
   const maxOrderUsd =
     config?.max_order_usd || self?.short_events?.max_order_usd || 100;
   const cashUsdt = toUsdt(self?.account?.cash, perUnit);
@@ -448,8 +448,7 @@ const ShortEventsView = ({
           description={
             pkMode === 'pool'
               ? t(
-                  '多人奖池擂台：开赛瞬间即封盘（零盘中偷跑），到期比较两强涨跌幅高低，胜方按本金占比瓜分总奖池（抽成 {{fee}}%）；仅一边押注或打平 100% 退本；持有体验金暂不可参与奖池。',
-                  { fee: poolFeePct },
+                  '多人奖池擂台：开赛瞬间即封盘（零盘中偷跑），到期比较两强涨跌幅高低，胜方按本金占比瓜分总奖池；仅一边押注或打平 100% 退本；持有体验金暂不可参与奖池。',
                 )
               : t(
                   '即时 1v1 对决：下单瞬间按同源实时盘口中间价锁定双方入场价（点差 ≤ 0.2%），到期同源结算，胜出派彩 {{x}}x，打平退本；禁止同组合双向对冲，单笔上限 {{max}} USDT。',
@@ -492,6 +491,9 @@ const ShortEventsView = ({
                           ? t('1 小时')
                           : t('15 分钟')}
                       </Tag>
+                      <Text type='tertiary' size='small'>
+                        {t('平台抽成')} {poolFeePercent(round, config, 300)}%
+                      </Text>
                     </div>
                     <Tag size='small' color={round.locked ? 'orange' : 'green'}>
                       {round.locked
@@ -881,7 +883,7 @@ const ShortEventsView = ({
               onChange={(e) => setRtSub(e.target.value)}
             >
               <Radio value='range'>{t('4 档价格区间奖池')}</Radio>
-              <Radio value='touch'>{t('极速触碰奖池 (触及即刻派彩)')}</Radio>
+              <Radio value='touch'>{t('极速触碰奖池 (首触结算)')}</Radio>
             </RadioGroup>
             {rtSub === 'range' ? (
               <RadioGroup
@@ -944,12 +946,10 @@ const ShortEventsView = ({
                 )
               : rtSub === 'range'
                 ? t(
-                    '4 档区间共享奖池：开赛瞬间即封盘（零盘中偷跑），到期按同源价格涨跌幅落入对应区间，胜方瓜分总奖池（抽成 {{fee}}%）；价格持平、单边押注或无人猜中 100% 退本；同局仅可押一个档位。',
-                    { fee: poolFeePct },
+                    '4 档区间共享奖池：开赛瞬间即封盘（零盘中偷跑），到期按同源价格涨跌幅落入对应区间，胜方瓜分总奖池；价格持平、单边押注或无人猜中 100% 退本；同局仅可押一个档位。',
                   )
                 : t(
-                    '极速触碰共享奖池：开赛瞬间即封盘，开赛后盘中实时中间价率先触及上轨或下轨即刻提前派彩，全程未触及则「全程未触及」获胜（抽成 {{fee}}%）；双向触及、单边押注或无人猜中 100% 退本；同局仅可押一个方向。',
-                    { fee: poolFeePct },
+                    '极速触碰奖池开赛即封盘，每分钟收盘后按同源行情确认首触并提前派彩。全程未触及则「全程未触及」获胜。同一分钟双触且无法判定先后、单边押注或无人猜中时全额退本。同局仅可押一个方向。',
                   )
           }
         />
@@ -983,7 +983,9 @@ const ShortEventsView = ({
                           {refPrice > 0 ? formatPrice(refPrice) : '--'} ·{' '}
                           {t('总池 {{amt}} USDT', {
                             amt: formatUsdt(round.total_pool, perUnit),
-                          })}
+                          })}{' '}
+                          · {t('平台抽成')} {poolFeePercent(round, config, 300)}
+                          %
                         </Text>
                       </div>
                     </div>
@@ -1098,7 +1100,9 @@ const ShortEventsView = ({
                           {refPrice > 0 ? formatPrice(refPrice) : '--'} ·{' '}
                           {t('总池 {{amt}} USDT', {
                             amt: formatUsdt(round.total_pool, perUnit),
-                          })}
+                          })}{' '}
+                          · {t('平台抽成')} {poolFeePercent(round, config, 300)}
+                          %
                         </Text>
                       </div>
                     </div>

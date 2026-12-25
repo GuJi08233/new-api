@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/binance"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/shopspring/decimal"
 )
@@ -708,11 +709,16 @@ func settlePendingShortEvents(ctx context.Context) {
 		}
 	}
 
-	// 3. 进行中与到期的共享奖池局(开赛后第一时间锁定真实中间价；触碰奖池盘中触及即刻提前结算)
+	// 3. 进行中与到期的共享奖池局(触碰局按已收盘的分钟线确认首触)
 	var openRounds []model.TradeShortRound
 	if err := model.DB.Where("status = ? AND start_time <= ?", model.TradeShortRoundOpen, now).
 		Order("end_time ASC").Limit(100).Find(&openRounds).Error; err == nil {
 		for _, round := range openRounds {
+			if round.Kind == model.TradeShortKindTouch {
+				bars := fetchTouchPoolBars(ctx, round, now)
+				settleTouchPoolRound(round, bars, now)
+				continue
+			}
 			if round.StartPriceA == "" || (round.SymbolB != "" && round.StartPriceB == "") {
 				updates := map[string]any{}
 				if round.StartPriceA == "" {
@@ -743,24 +749,6 @@ func settlePendingShortEvents(ctx context.Context) {
 				}
 				if len(updates) > 0 {
 					_ = model.DB.Model(&model.TradeShortRound{}).Where("id = ?", round.Id).Updates(updates).Error
-				}
-			}
-			// 触碰共享奖池局在开赛后盘中实时监测，触及上下轨立即提前结算派彩！
-			if round.Kind == model.TradeShortKindTouch && round.EndTime > now && round.StartPriceA != "" && round.ThresholdBps > 0 {
-				if startA, err := decimal.NewFromString(round.StartPriceA); err == nil && startA.IsPositive() {
-					if cur, ok := shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA); ok {
-						ratio := decimal.NewFromInt(int64(round.ThresholdBps)).Div(decimal.NewFromInt(10000))
-						upper := startA.Mul(decimal.NewFromInt(1).Add(ratio))
-						lower := startA.Mul(decimal.NewFromInt(1).Sub(ratio))
-						if cur.GreaterThanOrEqual(upper) {
-							_ = model.SettleTradeShortPoolRound(round.Id, "TOUCH_UP", startA.String(), "", cur.String(), "")
-							continue
-						}
-						if cur.LessThanOrEqual(lower) {
-							_ = model.SettleTradeShortPoolRound(round.Id, "TOUCH_DOWN", startA.String(), "", cur.String(), "")
-							continue
-						}
-					}
 				}
 			}
 			if round.EndTime <= now {
@@ -876,11 +864,94 @@ func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, 
 	return true
 }
 
+// 触碰局均在整分钟开赛。首分钟只取开盘价，之后按已结束的分钟请求，避免复用未收盘的缓存。
+func fetchTouchPoolBars(ctx context.Context, round model.TradeShortRound, now int64) []binance.Kline {
+	market, symbol, ok := shortEventMarketClient(round.SourceMarketA, round.SymbolA)
+	if !ok {
+		return nil
+	}
+	end := min(now/60*60, round.EndTime)
+	if end <= round.StartTime {
+		if round.StartPriceA != "" {
+			return nil
+		}
+		bars, _ := market.Klines(ctx, symbol, "1m", 1, 0)
+		return bars
+	}
+	// 同一分钟内所有轮询共用一份已收盘数据，缺档时下一分钟重试。
+	limit := min((end-round.StartTime)/60, TradeKlineMaxLimit)
+	bars, _ := market.cachedKlines(ctx, symbol, "1m", int(limit), end*1000-1, time.Minute)
+	return bars
+}
+
+// 盘中和到期都只认从开赛起连续可证的首触。不能用缺档后的价格判胜，也不能提前判未触碰。
+func settleTouchPoolRound(round model.TradeShortRound, bars []binance.Kline, now int64) {
+	if round.StartPriceA == "" && len(bars) > 0 && bars[0].OpenTime == round.StartTime*1000 && bars[0].Open.IsPositive() {
+		round.StartPriceA = bars[0].Open.String()
+		result := model.DB.Model(&model.TradeShortRound{}).
+			Where("id = ? AND status = ? AND (start_price_a = '' OR start_price_a IS NULL)", round.Id, model.TradeShortRoundOpen).
+			Update("start_price_a", round.StartPriceA)
+		if result.Error != nil {
+			common.SysError(fmt.Sprintf("short event touch open %d: %v", round.Id, result.Error))
+			return
+		}
+		if result.RowsAffected != 1 {
+			return
+		}
+	}
+	outcome, price := firstPoolTouch(round, bars, now)
+	if outcome == "" {
+		if now-round.EndTime < tradeShortFallbackRefundSec {
+			return
+		}
+		outcome = model.TradeShortOutcomeRefund
+	}
+	if err := model.SettleTradeShortPoolRound(round.Id, outcome, round.StartPriceA, "", price, ""); err != nil {
+		common.SysError(fmt.Sprintf("short event touch settle %d: %v", round.Id, err))
+	}
+}
+
+func firstPoolTouch(round model.TradeShortRound, bars []binance.Kline, now int64) (outcome, price string) {
+	start, err := decimal.NewFromString(round.StartPriceA)
+	if err != nil || !start.IsPositive() || round.ThresholdBps <= 0 {
+		return "", ""
+	}
+	delta := start.Mul(decimal.New(int64(round.ThresholdBps), -4))
+	upper, lower := start.Add(delta), start.Sub(delta)
+	next := round.StartTime * 1000
+	for _, bar := range bars {
+		if bar.OpenTime != next || bar.CloseTime != next+59999 || bar.CloseTime >= min(now, round.EndTime)*1000 ||
+			!bar.Low.IsPositive() || bar.Open.LessThan(bar.Low) || bar.Open.GreaterThan(bar.High) ||
+			bar.Close.LessThan(bar.Low) || bar.Close.GreaterThan(bar.High) {
+			return "", ""
+		}
+		// 跳空开盘已触轨时先后明确，只有开盘在轨内且同分钟双触才无法排序。
+		up, down := bar.High.GreaterThanOrEqual(upper), bar.Low.LessThanOrEqual(lower)
+		switch {
+		case bar.Open.GreaterThanOrEqual(upper):
+			return "TOUCH_UP", bar.Open.String()
+		case bar.Open.LessThanOrEqual(lower):
+			return "TOUCH_DOWN", bar.Open.String()
+		case up && down:
+			return model.TradeShortOutcomeRefund, bar.Close.String()
+		case up:
+			return "TOUCH_UP", bar.High.String()
+		case down:
+			return "TOUCH_DOWN", bar.Low.String()
+		}
+		next += 60000
+		if next == round.EndTime*1000 {
+			return "NO_TOUCH", bar.Close.String()
+		}
+	}
+	return "", ""
+}
+
 func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, now int64) {
-	openA, closeA, highA, lowA, okA := fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.EndTime, true)
+	openA, closeA, _, _, okA := fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.EndTime, true)
 	if !okA {
 		if liveA, ok := shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA); ok {
-			openA, closeA, highA, lowA, okA = liveA, liveA, liveA, liveA, true
+			openA, closeA, okA = liveA, liveA, true
 		}
 	}
 	if !okA {
@@ -918,24 +989,6 @@ func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, n
 		outcome = EvaluateShortPKOutcome(startA, closeA, startB, closeB)
 	case model.TradeShortKindRange:
 		outcome = EvaluateShortRangeBucket(startA, closeA, round.ThresholdBps)
-	case model.TradeShortKindTouch:
-		if round.ThresholdBps > 0 && startA.IsPositive() {
-			ratio := decimal.NewFromInt(int64(round.ThresholdBps)).Div(decimal.NewFromInt(10000))
-			upper := startA.Mul(decimal.NewFromInt(1).Add(ratio))
-			lower := startA.Mul(decimal.NewFromInt(1).Sub(ratio))
-			hitUp := highA.GreaterThanOrEqual(upper)
-			hitDown := lowA.LessThanOrEqual(lower)
-			switch {
-			case hitUp && hitDown:
-				outcome = model.TradeShortOutcomeRefund
-			case hitUp:
-				outcome = "TOUCH_UP"
-			case hitDown:
-				outcome = "TOUCH_DOWN"
-			default:
-				outcome = "NO_TOUCH"
-			}
-		}
 	}
 	if err := model.SettleTradeShortPoolRound(round.Id, outcome, startA.String(), startBStr, closeA.String(), endBStr); err != nil {
 		common.SysError(fmt.Sprintf("short event pool settle %d: %v", round.Id, err))

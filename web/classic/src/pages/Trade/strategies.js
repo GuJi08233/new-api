@@ -95,9 +95,45 @@ export function rankFundingArbOpportunities(
   );
 }
 
-// 计算 Delta 中性资金费率套利建仓计划：
-// 现货买入名义额 = 合约做空名义额 = N；所需资金 = N (现货) + N / lev (合约逐仓保证金) = totalUsdt
-// => N = totalUsdt * lev / (lev + 1)。
+export function poolFeePercent(pool, config, defaultBps) {
+  return (pool.fee_bps ?? config?.fee_bps ?? defaultBps) / 100;
+}
+
+// 与后端 tradesim.QtyDecimals 一致，以整数单位对齐两边步长并计算未对冲数量。
+const QTY_SCALE = 1e8;
+const qtyUnits = (qty) => Math.round(Number(qty) * QTY_SCALE);
+const formatQtyUnits = (units) =>
+  (units / QTY_SCALE).toFixed(8).replace(/\.?0+$/, '');
+
+function commonStepUnits(spot, futures) {
+  const a = qtyUnits(spot.rules?.step_size);
+  const b = qtyUnits(futures.rules?.step_size);
+  if (![a, b].every((v) => Number.isSafeInteger(v) && v > 0)) return 0;
+  let x = a;
+  let y = b;
+  while (y) [x, y] = [y, x % y];
+  return (a / x) * b;
+}
+
+function affordableUnits(budget, unitCost, step) {
+  if (!(step > 0) || !(unitCost > 0)) return 0;
+  const count = Math.floor(((budget / unitCost) * QTY_SCALE) / step + 1e-9);
+  const units = count * step;
+  if (!Number.isSafeInteger(units) || units <= 0) return 0;
+  return (units / QTY_SCALE) * unitCost > budget ? units - step : units;
+}
+
+export function orderFullyFilled(order, requestedQty = order?.qty) {
+  const filled = Number(order?.filled_qty);
+  return (
+    order?.status === 'filled' &&
+    Number.isFinite(filled) &&
+    filled > 0 &&
+    filled === Number(requestedQty) &&
+    filled === Number(order.qty)
+  );
+}
+
 export function buildFundingArbPlan({
   opportunity,
   totalUsdt,
@@ -107,27 +143,29 @@ export function buildFundingArbPlan({
 }) {
   const total = Number(totalUsdt) || 0;
   const lev = Math.max(1, Math.min(3, Math.round(Number(leverage) || 1)));
-  if (!opportunity || !(total > 0)) {
+  if (!opportunity || !Number.isFinite(total) || !(total > 0)) {
     return { valid: false, reason: 'invalid_input' };
   }
   const { spot, futures, spotPrice, futuresPrice, fundingRate } = opportunity;
   if (!(spotPrice > 0) || !(futuresPrice > 0)) {
     return { valid: false, reason: 'no_price' };
   }
-  const feeReserve = 1 + (spotFeeBps + futuresTakerFeeBps) / 10000;
-  const targetNotional = (total / feeReserve) * (lev / (lev + 1));
-  const commonStep =
-    Number(futures.rules?.step_size || 0) >= Number(spot.rules?.step_size || 0)
-      ? futures.rules?.step_size
-      : spot.rules?.step_size;
-  const qtyText = floorStep(targetNotional / futuresPrice, commonStep);
-  const qty = Number(qtyText) || 0;
+  const spotRate = spotFeeBps / 10000;
+  const futuresRate = futuresTakerFeeBps / 10000;
+  if (![spotRate, futuresRate].every((v) => Number.isFinite(v) && v >= 0)) {
+    return { valid: false, reason: 'invalid_input' };
+  }
+  const spotUnitCost = spotPrice * (1 + spotRate);
+  const futuresUnitCost = futuresPrice * (1 / lev + futuresRate);
+  const step = commonStepUnits(spot, futures);
+  const units = affordableUnits(total, spotUnitCost + futuresUnitCost, step);
+  const qty = units / QTY_SCALE;
+  const quantity = units ? formatQtyUnits(units) : '';
   const spotNotional = qty * spotPrice;
   const futuresNotional = qty * futuresPrice;
   const futuresMargin = futuresNotional / lev;
-  const estFees =
-    spotNotional * (spotFeeBps / 10000) +
-    futuresNotional * (futuresTakerFeeBps / 10000);
+  const estFees = spotNotional * spotRate + futuresNotional * futuresRate;
+  const totalCost = spotNotional + futuresMargin + estFees;
   const minSpot = Number(spot.rules?.min_notional || 0);
   const minFut = Number(futures.rules?.min_notional || 0);
   const minFutQty = Number(futures.rules?.min_qty || 0);
@@ -138,6 +176,8 @@ export function buildFundingArbPlan({
     error = 'below_min_qty';
   } else if (spotNotional < minSpot || futuresNotional < minFut) {
     error = 'below_min_notional';
+  } else if (!(totalCost <= total)) {
+    error = 'over_budget';
   }
 
   const dailyIncome =
@@ -147,19 +187,21 @@ export function buildFundingArbPlan({
   return {
     valid: !error,
     error,
-    qty: qtyText,
+    qty: quantity,
     leverage: lev,
     spotNotional,
     futuresNotional,
     futuresMargin,
     estFees,
+    totalCost,
+    futuresUnitCost,
     dailyIncome,
     breakevenDays,
     spotPayload: {
       symbol: spot.symbol,
       side: 'buy',
       type: 'market',
-      qty: qtyText,
+      qty: quantity,
       leverage: 1,
       borrow: false,
     },
@@ -170,10 +212,93 @@ export function buildFundingArbPlan({
       type: 'market',
       margin_mode: 'isolated',
       leverage: lev,
-      qty: qtyText,
+      qty: quantity,
       take_profits: [],
       stop_losses: [],
     },
+  };
+}
+
+export function canFundArb(plan, capital, available) {
+  return (
+    plan.valid &&
+    plan.totalCost > 0 &&
+    plan.totalCost <= Number(capital) &&
+    plan.totalCost <= available
+  );
+}
+
+export async function executeFundingArb({
+  plan,
+  opportunity,
+  capital,
+  available,
+  perUnit,
+  post,
+}) {
+  if (!canFundArb(plan, capital, available)) return { insufficient: true };
+  const spot = await post('/api/trade/orders', plan.spotPayload);
+  const bought = qtyUnits(spot.data?.filled_qty);
+  if (spot.error || bought === 0)
+    return { spotFailed: true, error: spot.error };
+  if (
+    !Number.isSafeInteger(bought) ||
+    bought < 0 ||
+    !['filled', 'canceled'].includes(spot.data?.status)
+  ) {
+    return { checkOrders: true };
+  }
+
+  // 首腿滑点或部分成交后，按实际支出和实际持仓重新约束空单。
+  const spent =
+    (Number(spot.data.filled_amount) + Number(spot.data.fee)) / perUnit;
+  if (!Number.isFinite(spent) || spent <= 0) {
+    return { checkOrders: true };
+  }
+  const remaining = Math.min(capital, available) - spent;
+  const rules = opportunity.futures.rules;
+  const step = qtyUnits(rules.step_size);
+  const units = Math.min(
+    Math.floor(bought / step) * step,
+    qtyUnits(plan.qty),
+    affordableUnits(remaining, plan.futuresUnitCost, step),
+  );
+  const partial = {
+    spot: formatQtyUnits(bought),
+    futures: '0',
+    netLong: formatQtyUnits(bought),
+  };
+  if (!(units > 0) || units / QTY_SCALE < Number(rules.min_qty || 0)) {
+    return { ...partial, belowQty: true };
+  }
+  if (
+    (units / QTY_SCALE) * opportunity.futuresPrice <
+    Number(rules.min_notional || 0)
+  ) {
+    return { ...partial, belowNotional: true };
+  }
+  const qty = formatQtyUnits(units);
+  const futures = await post('/api/trade/futures/orders', {
+    ...plan.futuresPayload,
+    qty,
+  });
+  if (futures.error) return { futuresFailed: true, error: futures.error };
+  const sold = qtyUnits(futures.data?.filled_qty);
+  if (
+    !Number.isSafeInteger(sold) ||
+    sold < 0 ||
+    sold > units ||
+    !['filled', 'canceled'].includes(futures.data?.status)
+  ) {
+    return { checkOrders: true };
+  }
+  return {
+    complete:
+      orderFullyFilled(spot.data, plan.qty) &&
+      orderFullyFilled(futures.data, plan.qty),
+    spot: formatQtyUnits(bought),
+    futures: formatQtyUnits(sold),
+    netLong: formatQtyUnits(bought - sold),
   };
 }
 

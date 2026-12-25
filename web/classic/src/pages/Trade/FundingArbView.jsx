@@ -40,7 +40,12 @@ import {
 } from './api';
 import SymbolIdentity from './SymbolIdentity';
 import { formatSymbolLabel } from './symbols';
-import { buildFundingArbPlan, rankFundingArbOpportunities } from './strategies';
+import {
+  buildFundingArbPlan,
+  canFundArb,
+  executeFundingArb,
+  rankFundingArbOpportunities,
+} from './strategies';
 
 const { Text, Title } = Typography;
 const QUICK_CAPITALS = [100, 200, 500, 1000];
@@ -95,43 +100,76 @@ const FundingArbView = ({
     ],
   );
 
-  const executeArb = async () => {
-    if (!plan.valid || !activeOpp) return;
-    setSubmitting(true);
-    const spotRes = await tradePost('/api/trade/orders', plan.spotPayload, t);
-    if (spotRes.error) {
-      setSubmitting(false);
-      showError(`${t('现货腿买入失败')}：${spotRes.error}`);
-      return;
-    }
-    const futRes = await tradePost(
-      '/api/trade/futures/orders',
-      plan.futuresPayload,
-      t,
-    );
-    setSubmitting(false);
-    onAccountChanged?.();
-    if (futRes.error) {
-      showError(
-        t(
-          '现货已成交，但合约空单失败({{err}})，请前往合约页手动补空或平掉现货',
-          {
-            err: futRes.error,
-          },
-        ),
-      );
-      return;
-    }
-    showSuccess(
-      t('期现对冲建仓成功：已买入现货并同步开出等量 {{lev}}x 空单', {
-        lev: leverage,
-      }),
-    );
-    setSelected(null);
-  };
-
-  const cashUsdt = toUsdt(self?.account?.cash, perUnit);
+  const cashUsdt = toUsdt(
+    Math.min(
+      self?.account?.cash ?? 0,
+      self?.valuation?.cross?.available ?? Infinity,
+    ),
+    perUnit,
+  );
   const canTrade = !!self?.enabled && !!self?.futures?.enabled;
+  const funded = canFundArb(plan, capital, cashUsdt);
+
+  const executeArb = async () => {
+    if (!canTrade || submitting || !activeOpp || !funded) return;
+    setSubmitting(true);
+    try {
+      const result = await executeFundingArb({
+        plan,
+        opportunity: activeOpp,
+        capital,
+        available: cashUsdt,
+        perUnit,
+        post: (url, payload) => tradePost(url, payload, t),
+      });
+      if (result.insufficient) {
+        showError(t('可用资金不足'));
+      } else if (result.checkOrders) {
+        showError(t('请核对订单成交记录'));
+        setSelected(null);
+      } else if (result.spotFailed) {
+        showError(
+          [t('现货腿买入失败'), result.error].filter(Boolean).join(' · '),
+        );
+      } else if (result.futuresFailed) {
+        showError(
+          t(
+            '现货已成交，但合约空单失败({{err}})，请前往合约页手动补空或平掉现货',
+            { err: result.error },
+          ),
+        );
+        setSelected(null);
+      } else if (!result.complete) {
+        const reason = result.belowQty
+          ? t('低于最小下单量')
+          : result.belowNotional
+            ? t('低于最小下单额')
+            : t('部分成交');
+        showError(
+          reason +
+            ' · ' +
+            t(
+              '现货成交 {{spot}}，合约成交 {{futures}}，净多 {{netLong}} {{ticker}}',
+              {
+                ...result,
+                ticker: activeOpp.ticker,
+              },
+            ),
+        );
+        setSelected(null);
+      } else {
+        showSuccess(
+          t('期现对冲建仓成功：已买入现货并同步开出等量 {{lev}}x 空单', {
+            lev: plan.leverage,
+          }),
+        );
+        setSelected(null);
+      }
+    } finally {
+      setSubmitting(false);
+      onAccountChanged?.();
+    }
+  };
 
   const columns = [
     {
@@ -281,7 +319,7 @@ const FundingArbView = ({
                 theme='solid'
                 icon={<Sparkles size={14} />}
                 loading={submitting}
-                disabled={!plan.valid}
+                disabled={!canTrade || !funded}
                 onClick={executeArb}
               >
                 {t('一键对冲建仓')}
@@ -325,6 +363,14 @@ const FundingArbView = ({
                 <Radio value={2}>2x</Radio>
               </RadioGroup>
             </div>
+            {plan.valid && (
+              <Text size='small' className='trade-num'>
+                {t('预计总投入（含手续费）')} {plan.totalCost.toFixed(2)} USDT
+              </Text>
+            )}
+            {plan.valid && !funded && (
+              <Text type='danger'>{t('可用资金不足')}</Text>
+            )}
             <div className='trade-calc-result grid grid-cols-2 gap-2.5 text-xs trade-num'>
               <div>
                 <Text type='tertiary' size='small'>

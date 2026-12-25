@@ -2,8 +2,10 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/binance"
 	"github.com/QuantumNous/new-api/pkg/tradesim"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/shopspring/decimal"
@@ -91,4 +93,108 @@ func TestResolveTradePredictionMarketSpec(t *testing.T) {
 
 	_, ok = ResolveTradePredictionMarketSpec("DOGE", "5m")
 	assert.False(t, ok)
+}
+
+func touchMinute(start int64, high, low int64) binance.Kline {
+	return binance.Kline{
+		OpenTime: start * 1000, CloseTime: (start+60)*1000 - 1,
+		Open: decimal.NewFromInt(100), Close: decimal.NewFromInt(100),
+		High: decimal.NewFromInt(high), Low: decimal.NewFromInt(low),
+	}
+}
+
+func TestTradeTouchFirstHit(t *testing.T) {
+	const start = 3600
+	round := model.TradeShortRound{StartPriceA: "100", ThresholdBps: 100, StartTime: start, EndTime: start + 300}
+	flat := touchMinute(start, 100, 100)
+	up := touchMinute(start+60, 101, 100)
+	down := touchMinute(start+60, 100, 99)
+	middle := touchMinute(start+120, 100, 100)
+	fourth := touchMinute(start+180, 100, 100)
+	double := touchMinute(start+60, 101, 99)
+	gapOpen := double
+	gapOpen.Open = decimal.NewFromInt(99)
+	for _, tc := range []struct {
+		name string
+		bars []binance.Kline
+		want string
+	}{
+		{"up then down", []binance.Kline{flat, up, middle, fourth, touchMinute(start+240, 100, 99)}, "TOUCH_UP"},
+		{"down then up", []binance.Kline{flat, down, middle, fourth, touchMinute(start+240, 101, 100)}, "TOUCH_DOWN"},
+		{"ambiguous", []binance.Kline{flat, double}, model.TradeShortOutcomeRefund},
+		{"open already below", []binance.Kline{flat, gapOpen}, "TOUCH_DOWN"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inProgress, _ := firstPoolTouch(round, tc.bars[:2], start+119)
+			assert.Empty(t, inProgress)
+			live, _ := firstPoolTouch(round, tc.bars[:2], start+120)
+			replay, _ := firstPoolTouch(round, tc.bars, round.EndTime+30)
+			assert.Equal(t, tc.want, live)
+			assert.Equal(t, tc.want, replay)
+		})
+	}
+	complete := []binance.Kline{flat, touchMinute(start+60, 100, 100), middle, fourth, touchMinute(start+240, 100, 100)}
+	outcome, _ := firstPoolTouch(round, complete, round.EndTime)
+	assert.Equal(t, "NO_TOUCH", outcome)
+	for _, bars := range [][]binance.Kline{{up}, complete[:4], {flat, touchMinute(start+120, 101, 100)}} {
+		outcome, _ = firstPoolTouch(round, bars, round.EndTime)
+		assert.Empty(t, outcome)
+	}
+}
+
+func setupTouchPoolWithBothSides(t *testing.T) *model.TradeShortRound {
+	t.Helper()
+	setupTradeMarketTest(t, nil)
+	require.NoError(t, model.DB.AutoMigrate(&model.TradeShortRound{}, &model.TradeShortOrder{}))
+	start := time.Now().Unix()/60*60 + 600
+	round, err := model.EnsureTradeShortRound(model.TradeShortRound{
+		RoundKey: "touch:zero", Kind: model.TradeShortKindTouch, SymbolA: "BTCUSDT",
+		StartTime: start, LockTime: start, EndTime: start + 900, DurationSec: 900, ThresholdBps: 100, FeeBps: 0,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, model.DB.Where("round_id = ?", round.Id).Delete(&model.TradeShortOrder{}).Error)
+		require.NoError(t, model.DB.Delete(round).Error)
+	})
+	require.Zero(t, round.FeeBps)
+	for i, choice := range []string{"TOUCH_UP", "TOUCH_DOWN"} {
+		userID := 7341 + i
+		fundTradeTestUser(t, userID, "200")
+		_, err = model.PlaceTradeShortOrder(model.TradeShortOrderInput{
+			UserId: userID, RoundId: round.Id, Mode: model.TradeShortModePool, Kind: round.Kind, Choice: choice,
+			SymbolA: round.SymbolA, DurationSec: 900, ExpiresAt: round.EndTime, Stake: tradeTestUsd("100"), MaxActive: tradeTestUsd("500"),
+		})
+		require.NoError(t, err)
+	}
+	return round
+}
+
+func TestTradeTouchPoolZeroFee(t *testing.T) {
+	round := setupTouchPoolWithBothSides(t)
+	start := round.StartTime
+	first, second := touchMinute(start, 100, 100), touchMinute(start+60, 101, 100)
+	settleTouchPoolRound(*round, []binance.Kline{first, second}, start+120)
+	saved, err := model.GetTradeShortRound(round.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "TOUCH_UP", saved.Outcome)
+	assert.Equal(t, tradeTestUsd("300"), tradeTestCash(t, 7341))
+	assert.Equal(t, tradeTestUsd("100"), tradeTestCash(t, 7342))
+}
+
+func TestTradeTouchGapRefund(t *testing.T) {
+	round := setupTouchPoolWithBothSides(t)
+	missingFirst := []binance.Kline{touchMinute(round.StartTime+60, 101, 100)}
+	deadline := round.EndTime + tradeShortFallbackRefundSec
+	settleTouchPoolRound(*round, missingFirst, deadline-1)
+	saved, err := model.GetTradeShortRound(round.Id)
+	require.NoError(t, err)
+	require.Equal(t, model.TradeShortRoundOpen, saved.Status)
+	assert.Equal(t, tradeTestUsd("100"), tradeTestCash(t, 7341))
+	settleTouchPoolRound(*saved, missingFirst, deadline)
+	settleTouchPoolRound(*saved, missingFirst, deadline+1)
+	saved, err = model.GetTradeShortRound(round.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.TradeShortRoundRefunded, saved.Status)
+	assert.Equal(t, tradeTestUsd("200"), tradeTestCash(t, 7341))
+	assert.Equal(t, tradeTestUsd("200"), tradeTestCash(t, 7342))
 }

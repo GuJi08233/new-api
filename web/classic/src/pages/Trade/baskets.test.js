@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'bun:test';
 import {
   PRESET_BASKETS,
+  basketLegFilled,
   buildBasketOrderPlan,
   evaluateBasket,
   normalizeWeights,
@@ -151,5 +152,44 @@ describe('trade thematic baskets', () => {
     });
     expect(plan.valid).toBe(false);
     expect(plan.items[0].error).toBe('below_min_notional');
+  });
+});
+
+describe('basket fills', () => {
+  test('requires a final full fill of the requested futures quantity', () => {
+    const item = { payload: { qty: '1.00' } };
+    const full = { status: 'filled', qty: '1', filled_qty: '1' };
+    expect(basketLegFilled(item, full)).toBe(true);
+    expect(
+      basketLegFilled(item, { ...full, status: 'canceled', filled_qty: '0.4' }),
+    ).toBe(false);
+    expect(basketLegFilled(item, { ...full, status: 'open' })).toBe(false);
+    expect(basketLegFilled(item, { ...full, filled_qty: '0' })).toBe(false);
+    expect(
+      basketLegFilled(item, { ...full, qty: '0.4', filled_qty: '0.4' }),
+    ).toBe(false);
+    expect(basketLegFilled(item, null)).toBe(false);
+  });
+
+  test('detects depth-limited spot buys even when qty equals filled_qty', () => {
+    const item = { payload: { amount: '100.00' }, step: 0.01 };
+    const order = {
+      status: 'filled',
+      qty: '0.4',
+      filled_qty: '0.4',
+      budget: 100000,
+      filled_amount: 40000,
+      fee: 40,
+    };
+    expect(basketLegFilled(item, order)).toBe(false);
+    expect(
+      basketLegFilled(item, {
+        ...order,
+        qty: '0.99',
+        filled_qty: '0.99',
+        filled_amount: 99000,
+        fee: 99,
+      }),
+    ).toBe(true);
   });
 });
