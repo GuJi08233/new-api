@@ -150,6 +150,26 @@
       "range": 82,
       "arc": 11,
       "knock": 520
+    },
+    "chakram": {
+      "kind": "shot",
+      "damage": 11,
+      "cooldown": 16,
+      "speed": 660,
+      "radius": 6,
+      "pierce": 2,
+      "cost": 2,
+      "count": 2,
+      "spread": 6,
+      "life": 58
+    },
+    "staff": {
+      "kind": "melee",
+      "damage": 28,
+      "cooldown": 26,
+      "range": 84,
+      "arc": 14,
+      "knock": 880
     }
   },
   "skills": {
@@ -201,6 +221,26 @@
       "speed": 960,
       "ticks": 12,
       "knock": 260
+    },
+    "sword_rain": {
+      "kind": "sword_rain",
+      "cost": 35,
+      "cooldown": 300,
+      "damage": 13,
+      "count": 10,
+      "pierce": 1,
+      "speed": 740,
+      "radius": 5,
+      "life": 62
+    },
+    "void_nova": {
+      "kind": "void_nova",
+      "cost": 35,
+      "cooldown": 320,
+      "damage": 32,
+      "radius": 150,
+      "knock": 760,
+      "ticks": 150
     }
   },
   "foes": {
@@ -889,6 +929,50 @@
           "rest": 34
         }
       }
+    },
+    "leviathan": {
+      "ai": "boss",
+      "hp": 1180,
+      "radius": 32,
+      "speed": 82,
+      "touch": 20,
+      "boss": {
+        "gap": 64,
+        "gap2": 38,
+        "spray": {
+          "volleys": 3,
+          "every": 20,
+          "count": 5,
+          "count2": 7,
+          "spread": 5,
+          "damage": 11,
+          "speed": 340,
+          "radius": 7
+        },
+        "ring": {
+          "volleys": 3,
+          "every": 30,
+          "count": 10,
+          "count2": 14,
+          "turn": 3,
+          "damage": 9,
+          "speed": 220,
+          "radius": 7,
+          "dual": true
+        },
+        "summon": {
+          "kind": "void_walker",
+          "count": 2,
+          "cap": 5,
+          "phase2_only": true
+        },
+        "charge": {
+          "windup": 42,
+          "dash": 660,
+          "ticks": 30,
+          "rest": 38
+        }
+      }
     }
   },
   "rooms": {
@@ -1265,6 +1349,8 @@
     "fan",
     "bell",
     "halberd",
-    "whip"
+    "whip",
+    "chakram",
+    "staff"
   ]
 }

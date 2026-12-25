@@ -295,7 +295,7 @@ func TestExpandedWeaponsAndSkills(t *testing.T) {
 	th.MarkT, th.Marks = 0, nil
 	near1 := th.spawn("beetle", th.P.X+px(50), th.P.Y)
 	near2 := th.spawn("beetle", th.P.X+px(65), th.P.Y) // inside splash radius of near1
-	far := th.spawn("beetle", th.P.X+px(320), th.P.Y)   // outside skill radius (260)
+	far := th.spawn("beetle", th.P.X+px(320), th.P.Y)  // outside skill radius (260)
 	th.Step(Pack(-1, -1, BtnSkill))
 	dmg := content.Skills["thunder_seal"].Damage
 	assert.Equal(t, near1.MaxHP-dmg-dmg/2, near1.HP, "direct strike plus splash from near2")
@@ -326,7 +326,7 @@ func TestWhipMeteorFallAndShadowStep(t *testing.T) {
 	wf, err := New(21, whipSetup)
 	require.NoError(t, err)
 	wf.MarkT, wf.Marks = 0, nil
-	mid := wf.spawn("beetle", wf.P.X+px(75), wf.P.Y)       // inside whip range (82), beyond sword (50)
+	mid := wf.spawn("beetle", wf.P.X+px(75), wf.P.Y)          // inside whip range (82), beyond sword (50)
 	flank := wf.spawn("beetle", wf.P.X+px(50), wf.P.Y+px(45)) // wide arc (11 dirs ~ 62 deg each side)
 	behind := wf.spawn("beetle", wf.P.X-px(50), wf.P.Y)
 	wf.shoot(wf.P.X+px(55), wf.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
@@ -838,4 +838,249 @@ func TestBeastAndMirrorMatchesBrowserPerTick(t *testing.T) {
 			assert.Equal(t, tc.want, runScript(tc.seed, tc.setup))
 		})
 	}
+}
+
+func TestChakramStaffSwordRainVoidNova(t *testing.T) {
+	assert.Contains(t, content.WeaponPool, "chakram")
+	assert.Contains(t, content.WeaponPool, "staff")
+
+	// chakram: twin piercing spread shots (count 2, spread 6, pierce 2, speed 660, dmg 11, cd 16, cost 2, life 58).
+	chakramSetup := TrialSetup("ranger")
+	chakramSetup.Weapons = []string{"chakram", "staff"}
+	cf, err := New(61, chakramSetup)
+	require.NoError(t, err)
+	cf.MarkT, cf.Marks = 0, nil
+	mpBefore := cf.P.MP
+	cf.P.Face = 0
+	cf.fire()
+	require.Len(t, cf.Shots, 2)
+	assert.Equal(t, content.Weapons["chakram"].Cooldown, cf.P.Cool)
+	assert.Equal(t, mpBefore-content.Weapons["chakram"].Cost*100, cf.P.MP)
+	assert.Equal(t, 6, angleGap(cf.Shots[0].A, cf.Shots[1].A), "twin chakrams fire at spread 6")
+	for _, sh := range cf.Shots {
+		assert.Equal(t, "chakram", sh.Kind)
+		assert.Equal(t, 2, sh.Pierce)
+		assert.Equal(t, 11, sh.Dmg)
+		assert.Equal(t, 58, sh.Life)
+	}
+	// Verify piercing through 3 lined-up foes along one chakram path.
+	cf.Shots = cf.Shots[:1]
+	sh := cf.Shots[0]
+	sh.A, sh.VX, sh.VY = 0, pxs(660), 0
+	sh.X, sh.Y = cf.P.X+px(12), cf.P.Y
+	f1 := cf.spawn("beetle", cf.P.X+px(30), cf.P.Y)
+	f2 := cf.spawn("beetle", cf.P.X+px(60), cf.P.Y)
+	f3 := cf.spawn("beetle", cf.P.X+px(90), cf.P.Y)
+	for i := 0; i < 15 && len(cf.Shots) > 0; i++ {
+		cf.stepShots()
+	}
+	assert.Equal(t, f1.MaxHP-11, f1.HP)
+	assert.Equal(t, f2.MaxHP-11, f2.HP)
+	assert.Equal(t, f3.MaxHP-11, f3.HP, "pierce=2 hits 3 lined-up foes before expiring")
+	assert.Empty(t, cf.Shots)
+
+	// staff: heavy sweeping shockwave melee (dmg 28, cd 26, range 84, arc 14, knock 880).
+	staffSetup := TrialSetup("warrior")
+	staffSetup.Weapons = []string{"staff", "chakram"}
+	sf, err := New(62, staffSetup)
+	require.NoError(t, err)
+	sf.MarkT, sf.Marks = 0, nil
+	front := sf.spawn("beetle", sf.P.X+px(78), sf.P.Y)
+	wideFlank := sf.spawn("beetle", sf.P.X+px(30), sf.P.Y+px(58)) // inside arc 14 (~78 deg)
+	behind := sf.spawn("beetle", sf.P.X-px(55), sf.P.Y)
+	sf.shoot(sf.P.X+px(60), sf.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
+	sf.P.Face = 0
+	sf.fire()
+	assert.Equal(t, 26, sf.P.Cool)
+	assert.Equal(t, front.MaxHP-28, front.HP)
+	assert.Equal(t, wideFlank.MaxHP-28, wideFlank.HP, "staff sweeps wide arc")
+	assert.Equal(t, behind.MaxHP, behind.HP, "staff does not hit behind")
+	assert.Positive(t, front.KX, "staff applies heavy knockback")
+	assert.Empty(t, sf.Shots, "staff deflects hostile projectiles in sweep")
+
+	// sword_rain: 10-blade converging piercing salvo toward aimed/nearest enemy cluster.
+	rainSetup := TrialSetup("ranger")
+	rainSetup.Skill = "sword_rain"
+	rf, err := New(63, rainSetup)
+	require.NoError(t, err)
+	rf.MarkT, rf.Marks = 0, nil
+	cluster := rf.spawn("troll", rf.P.X+px(180), rf.P.Y)
+	cluster.Cool = 999
+	rf.P.Face = 0
+	rf.Step(Pack(-1, 0, BtnSkill))
+	require.Len(t, rf.Shots, 10)
+	assert.Equal(t, 300, rf.P.SkillCool)
+	for _, blade := range rf.Shots {
+		assert.Equal(t, "sword_rain", blade.Kind)
+		assert.Equal(t, 1, blade.Pierce)
+		assert.Equal(t, 13, blade.Dmg)
+	}
+	assert.Contains(t, rf.Events, Ev{K: "sword_rain", X: rf.P.X, Y: rf.P.Y, N: 0})
+	for i := 0; i < 30 && len(rf.Shots) > 0; i++ {
+		rf.stepShots()
+	}
+	assert.LessOrEqual(t, cluster.HP, cluster.MaxHP-6*13, "converging sword_rain blades focus onto target cluster")
+
+	// void_nova: AoE damage (32) within radius 150, Slow (150 ticks), knockback, and clears hostile projectiles.
+	novaSetup := TrialSetup("mage")
+	novaSetup.Skill = "void_nova"
+	nf, err := New(64, novaSetup)
+	require.NoError(t, err)
+	nf.MarkT, nf.Marks = 0, nil
+	inRange := nf.spawn("beetle", nf.P.X+px(130), nf.P.Y)
+	outRange := nf.spawn("beetle", nf.P.X+px(220), nf.P.Y)
+	nf.shoot(nf.P.X+px(120), nf.P.Y, 0, 32, 200, 6, 8, 60, 0, true, "leviathan")
+	farShot := nf.shoot(nf.P.X+px(210), nf.P.Y, 0, 0, 200, 6, 8, 60, 0, true, "leviathan")
+	nf.Step(Pack(-1, -1, BtnSkill))
+	assert.Equal(t, inRange.MaxHP-32, inRange.HP)
+	assert.Equal(t, 150-1, inRange.Slow, "stepFoe decrements 150-tick Slow on same tick")
+	assert.Positive(t, inRange.KX, "void_nova knocks back foes")
+	assert.Equal(t, outRange.MaxHP, outRange.HP)
+	assert.Zero(t, outRange.Slow)
+	require.Len(t, nf.Shots, 1, "clears hostile projectile inside 150px blast radius while leaving outside shot")
+	assert.Equal(t, farShot.Id, nf.Shots[0].Id)
+}
+
+func TestLeviathanBossPhasesAndDualRingVortex(t *testing.T) {
+	setup := Setup{
+		Class:   "ranger",
+		Skill:   "sword_rain",
+		Weapons: []string{"chakram", "staff"},
+		Room:    "frost",
+		Waves:   [][]Group{{{Foe: "leviathan", N: 1}}},
+	}
+	f, err := New(65, setup)
+	require.NoError(t, err)
+	for i := 0; i < markTicks; i++ {
+		f.Step(Pack(-1, -1, 0))
+	}
+	require.Len(t, f.Foes, 1)
+	boss := f.Foes[0]
+	assert.Equal(t, "leviathan", boss.Kind)
+	assert.Equal(t, 1180, boss.MaxHP)
+	assert.Equal(t, px(32), boss.R)
+	assert.Equal(t, 0, boss.Phase)
+
+	// Phase 1: uses spray (State 1), dual-ring vortex (State 2 -> 2*10=20 orbs), and charge (State 3/4/5); never summons void_walker.
+	seenSpray, seenDualRing, seenCharge := false, false, false
+	for tick := 0; tick < 800; tick++ {
+		prevShots := len(f.Shots)
+		wasRing := boss.State == 2
+		f.Step(Pack(-1, -1, 0))
+		if boss.State == 1 {
+			seenSpray = true
+		}
+		if wasRing && len(f.Shots)-prevShots >= 20 {
+			seenDualRing = true
+		}
+		if boss.State == 3 || boss.State == 4 {
+			seenCharge = true
+		}
+		for _, e := range f.Foes {
+			assert.NotEqual(t, "void_walker", e.Kind, "phase 1 must not summon void_walker escorts")
+		}
+		if seenSpray && seenDualRing && seenCharge {
+			break
+		}
+	}
+	assert.True(t, seenSpray, "leviathan uses sweeping tidal spray volleys")
+	assert.True(t, seenDualRing, "leviathan fires swirling dual-ring vortex patterns")
+	assert.True(t, seenCharge, "leviathan uses telegraphed surging charge")
+
+	// Drop <= 50% HP -> Phase 2 immediately summons at most 2 void_walker escorts (cap 5).
+	boss.HP = boss.MaxHP / 2
+	f.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 1, boss.Phase)
+	escorts := 0
+	for _, e := range f.Foes {
+		if e.Kind == "void_walker" {
+			escorts++
+		}
+	}
+	assert.Equal(t, 2, escorts, "phase 2 summons 2 void_walker escorts")
+
+	// Re-invoking summon while 2 escorts are alive must not exceed 2 living escorts or cap 5.
+	f.summon(boss, content.Foes["leviathan"].Boss)
+	escorts = 0
+	for _, e := range f.Foes {
+		if e.Kind == "void_walker" {
+			escorts++
+		}
+	}
+	assert.Equal(t, 2, escorts)
+	assert.LessOrEqual(t, len(f.Foes), 5)
+
+	// Phase 2 dual-ring vortex fires 2*14 = 28 orbs in a single volley.
+	f.Shots = f.Shots[:0]
+	boss.State, boss.N, boss.T = 2, 1, 1
+	f.Step(Pack(-1, -1, 0))
+	hostile := 0
+	for _, sh := range f.Shots {
+		if sh.Hostile && sh.Kind == "leviathan" {
+			hostile++
+		}
+	}
+	assert.Equal(t, 28, hostile, "phase 2 dual-ring vortex fires 14 outer + 14 inner orbs")
+}
+
+// 核对新武器(chakram、staff)、新绝学(sword_rain、void_nova)与沧溟古鲲(leviathan)在 Go 与 engine.js 里逐帧完全一致。
+func TestRound6CombatMatchesBrowserPerTick(t *testing.T) {
+	runScript := func(seed uint32, setup Setup) Summary {
+		f, err := New(seed, setup)
+		require.NoError(t, err)
+		for tick := 0; tick < 1100 && !f.Over; tick++ {
+			move := 48
+			if tick >= 70 {
+				switch {
+				case tick%90 < 30:
+					move = 0
+				case tick%90 < 60:
+					move = 32
+				default:
+					move = 48
+				}
+			}
+			buttons := 0
+			if tick >= 52 && tick%2 == 0 {
+				buttons |= BtnAttack
+			}
+			if tick >= 60 && tick%120 == 0 {
+				buttons |= BtnSkill
+			}
+			if tick >= 75 && tick%150 == 0 {
+				buttons |= BtnDodge
+			}
+			if tick >= 180 && tick%180 == 0 {
+				buttons |= BtnSwap
+			}
+			f.Step(Pack(move, -1, buttons))
+		}
+		return f.Summary()
+	}
+
+	assert.Equal(t, Summary{
+		Tick: 419, HP: 400, MP: 9800, X: 34566, Y: 4220,
+		Kills: 5, Stones: 11, Taken: 60, Dealt: 1427,
+		Wave: 1, Foes: 0, Over: true, Won: true, Hash: 746356393,
+	}, runScript(20260601, Setup{
+		Class:   "ranger",
+		Skill:   "sword_rain",
+		Weapons: []string{"chakram", "staff"},
+		Room:    "frost",
+		Waves:   [][]Group{{{Foe: "leviathan", N: 1}}},
+		Mods:    Mods{Damage: 120, Vigor: 350, Regen: 100},
+	}))
+
+	assert.Equal(t, Summary{
+		Tick: 485, HP: 425, MP: 3580, X: 49375, Y: 4200,
+		Kills: 5, Stones: 10, Taken: 89, Dealt: 1398,
+		Wave: 1, Foes: 0, Over: true, Won: true, Hash: 633644914,
+	}, runScript(20260602, Setup{
+		Class:   "warrior",
+		Skill:   "void_nova",
+		Weapons: []string{"staff", "chakram"},
+		Room:    "frost",
+		Waves:   [][]Group{{{Foe: "leviathan", N: 1}}},
+		Mods:    Mods{Damage: 120, Vigor: 350, Regen: 100},
+	}))
 }

@@ -222,10 +222,11 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
                 size='small'
                 theme='solid'
                 icon={<Sparkles size={13} />}
+                data-testid='furnace-claim-all-btn'
                 disabled={busy}
-                onClick={() => act('collect_all')}
+                onClick={() => act('claim_all_elixirs')}
               >
-                {t('一键收丹（{{n}}）', { n: readyCount })}
+                {t('一键收取全部丹炉 ({{n}})', { n: readyCount })}
               </Button>
             </div>
           )}

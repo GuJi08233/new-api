@@ -173,6 +173,7 @@ let postOnceSpy = mock(async () => ({ data: {} }));
 let gameGetSpy = mock(async () => ({ data: {} }));
 
 let CodexPanel;
+let RoadPanel;
 let TopHud;
 let MapPanel;
 let RankingsPanel;
@@ -223,6 +224,7 @@ beforeAll(async () => {
   const storeMod = await import('./store');
   WendaoContext = storeMod.WendaoContext;
   CodexPanel = (await import('./CodexPanel')).default;
+  RoadPanel = (await import('./RoadPanel')).default;
   TopHud = (await import('./TopHud')).default;
   MapPanel = (await import('./journey/MapPanel')).default;
   const rankingsMod = await import('./RankingsPanel');
@@ -243,7 +245,7 @@ afterEach(() => {
 });
 
 const makeAchieveOverview = () => ({
-  total: 40,
+  total: 44,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -296,6 +298,25 @@ const makeAchieveOverview = () => ({
   ],
 });
 
+const makeRoadView = () => ({
+  month: '2026-12',
+  points: 350,
+  max_points: 1000,
+  tier: 3,
+  best_tier: 3,
+  claimed: 1,
+  claimable: 2,
+  tiers: Array.from({ length: 10 }, (_, idx) => ({
+    tier: idx,
+    points: (idx + 1) * 100,
+    reward: { stone: 300 + idx * 100 },
+    essence: idx > 0 ? 30 + idx * 10 : 0,
+    gear_drop: idx === 9,
+    unlocked: idx < 3,
+    claimed: idx === 0,
+  })),
+});
+
 const makeContext = (overrides = {}) => ({
   heroState: {
     loaded: true,
@@ -314,6 +335,7 @@ const makeContext = (overrides = {}) => ({
       steps: 50,
       title: 'seal_forger',
       achieves: makeAchieveOverview(),
+      road: makeRoadView(),
       keys: {},
       nodes: {},
       open: [],
@@ -366,6 +388,67 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       codexBtn.props.onClick();
     });
     expect(ctx.openSheet).toHaveBeenCalledWith('codex');
+
+    const roadBadge = renderer.root.findByProps({
+      'data-testid': 'wendao-hud-road-badge',
+    });
+    expect(roadBadge.children.join('')).toBe('2');
+
+    const roadBtn = renderer.root.findByProps({
+      'data-testid': 'wendao-hud-road',
+    });
+    act(() => {
+      roadBtn.props.onClick();
+    });
+    expect(ctx.openSheet).toHaveBeenCalledWith('road');
+  });
+
+  test('RoadPanel 渲染 10 档免费月度通行证，支持单档领取与一键领取全部已达档位', async () => {
+    const ctx = makeContext();
+    postOnceSpy = mock(async (_url, body) => ({
+      data: {
+        hero: ctx.heroState.hero,
+        events: [{ k: 'road_claim', n: body.index === -1 ? 2 : 1 }],
+      },
+    }));
+
+    let renderer;
+    act(() => {
+      renderer = create(wrap(ctx, <RoadPanel />));
+    });
+
+    const tierItems = renderer.root
+      .findByProps({ 'data-testid': 'road-tier-list' })
+      .findAll((n) => n.type === 'li');
+    expect(tierItems).toHaveLength(10);
+
+    // 单档领取第 2 档 (index = 1)
+    const claimTier1 = renderer.root.findByProps({
+      'data-testid': 'road-claim-1',
+    });
+    await act(async () => {
+      await claimTier1.props.onClick();
+    });
+    expect(postOnceSpy).toHaveBeenCalledWith(
+      '/api/game/wendao/hero/action',
+      { action: 'claim_road', index: 1 },
+      expect.any(Function),
+    );
+    expect(ctx.patchState).toHaveBeenCalled();
+
+    // 一键领取全部已达档位 (index = -1)
+    const claimAllBtn = renderer.root.findByProps({
+      'data-testid': 'road-claim-all',
+    });
+    await act(async () => {
+      await claimAllBtn.props.onClick();
+    });
+    expect(postOnceSpy).toHaveBeenCalledWith(
+      '/api/game/wendao/hero/action',
+      { action: 'claim_road', index: -1 },
+      expect.any(Function),
+    );
+    expect(ctx.triggerCelebrate).toHaveBeenCalled();
   });
 
   test('CodexPanel 支持分类筛选、一键领取奖励并切换佩戴称号', async () => {
@@ -536,7 +619,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
           kind: 'elite',
           side: 'guixu_sea',
           requires: ['gx_trench'],
-          enemies: ['abyss_drake'],
+          enemies: ['leviathan'],
           scale: [140, 125],
           exp: 120000,
           first: { stone: 10500 },

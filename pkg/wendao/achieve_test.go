@@ -11,7 +11,7 @@ import (
 
 func TestAchieveRulesIntegrity(t *testing.T) {
 	rules := AchieveRulesOf()
-	assert.Len(t, rules.Specs, 40, "must define exactly 40 milestones")
+	assert.Len(t, rules.Specs, 44, "must define exactly 44 milestones")
 	assert.Equal(t, []string{AchieveCatJourney, AchieveCatCave, AchieveCatWorld, AchieveCatSect, AchieveCatAbyss}, rules.Categories)
 
 	seenID := map[string]bool{}
@@ -40,7 +40,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 
 	// 刚建档时：开宗立派已经达成（newHeroSave 创建了完整宗门），但首战告捷与井底回灯尚未达成。
 	ov := AchieveView(save)
-	assert.Equal(t, 40, ov.Total)
+	assert.Equal(t, 44, ov.Total)
 	assert.Equal(t, 1, ov.Done)
 	assert.Equal(t, 1, ov.Unclaimed)
 
@@ -84,20 +84,22 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 	assert.Empty(t, save.Hero.Title)
 }
 
-func TestAchieveAll40MilestonesUnlockDeterministically(t *testing.T) {
+func TestAchieveAll44MilestonesUnlockDeterministically(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassMage)
 	h, s := save.Hero, save.Sect
 	now := int64(1700001000)
 
-	// 历练进度：5 章通关 + 四地山河奇遇 + 归墟界碑 + 炼虚境 + 天外星宫 + 问心登顶 + 星渊无尽塔 15 层
+	// 历练进度：5 章通关 + 四地山河奇遇 + 归墟界碑 + 炼虚境 + 沧溟古鲲 + 天外星宫 + 问心登顶 + 星渊无尽塔 15 层 + 问道路引 5 档
 	h.Realm = MaxRealm
 	h.Steps = MaxSteps
 	h.Tower = &StarTower{Week: "2026-W52", Floor: 15, BestFloor: 15}
-	for _, id := range []string{"c1_backhill", "ql_return", "cx_legacy", "bm_oath", "wy_pact", "c2_arrive", "c3_arrive", "c4_arrive", "c5_epilogue", "gx_stele", "gx_throne"} {
+	h.Road = &DaoRoad{Month: "2026-12", Points: 520, BestTier: 5}
+	for _, id := range []string{"c1_backhill", "ql_return", "cx_legacy", "bm_oath", "wy_pact", "c2_arrive", "c3_arrive", "c4_arrive", "c5_epilogue", "gx_stele", "gx_leviathan", "gx_throne"} {
 		h.Nodes[id] = &NodeRecord{Clears: 1, Last: now}
 	}
 
-	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化与灵纹附魔) + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重 + 全 6 种万灵图鉴 + 1 套配装方案
+	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化与灵纹附魔) + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重 + 全 6 种万灵图鉴 + 1 套配装方案 + 3 座洞天主题
+	h.CaveThemes = []string{"chixia", "beiming"}
 	for i, slot := range EquipSlots {
 		id := i + 1
 		enh := 0
@@ -130,38 +132,39 @@ func TestAchieveAll40MilestonesUnlockDeterministically(t *testing.T) {
 	h.Arms = &Arms{Weapons: []string{"flying_sword"}, Skills: []string{"blades"}}
 	h.TideCount = 1
 
-	// 宗门进度：执事、纪事碑、仙盟周首领讨伐、异地下院、论剑赛季达标、护山大阵 1 级
+	// 宗门进度：执事、纪事碑、仙盟周首领讨伐、异地下院、论剑赛季达标、护山大阵 1 级、苍穹远征凯旋 1 次
 	s.Officers = map[string]int{"teaching": s.Disciples[0].Id}
 	s.Chronicles = []ChronicleEntry{{Key: StoryHerbalCodex, Choice: ChoiceHerbalRestore, At: now}}
 	s.AllianceBoss = &AllianceBossRecord{Week: "2026-W52", AttackDay: "2026-12-25", Attacks: 1}
 	s.Outposts = []Outpost{{Region: 1, Level: 1}}
 	s.Arena.SeasonPeak = 1150
 	s.GrandArray = &GrandArray{Level: 1, Element: 0}
+	s.ExpeditionClears = 1
 
 	// 秘境进度：突破三重 (3 * FloorSteps = 21) + 天劫通关 1 劫
 	save.Rift.Records[dungeon.ClassMage].Best = 3 * doufa.FloorSteps
 	save.Rift.BestTribulation = 1
 
 	ov := AchieveView(save)
-	assert.Equal(t, 40, ov.Total)
-	assert.Equal(t, 40, ov.Done, "all 40 milestones should be verified as done")
-	assert.Equal(t, 40, ov.Unclaimed)
+	assert.Equal(t, 44, ov.Total)
+	assert.Equal(t, 44, ov.Done, "all 44 milestones should be verified as done")
+	assert.Equal(t, 44, ov.Unclaimed)
 	assert.Empty(t, ov.Titles, "titles unlock once claimed")
 
-	// 逐一领取全部 40 项，确认器魂、灵药、丹药、称号全部入账
+	// 逐一领取全部 44 项，确认器魂、灵药、丹药、称号全部入账
 	essenceBefore := h.Essence
 	for _, item := range ov.Items {
 		_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: item.Id}, now, "2026-12-25", 0)
 		require.NoError(t, err, "claim %s", item.Id)
 	}
-	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80+80+180+90+100, h.Essence)
-	assert.GreaterOrEqual(t, s.Rare[RareLotus], 6)
+	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80+80+180+90+100+100+150+100+100, h.Essence)
+	assert.GreaterOrEqual(t, s.Rare[RareLotus], 7)
 	assert.GreaterOrEqual(t, s.Rare[RareLingzhi], 1)
 
 	after := AchieveView(save)
-	assert.Equal(t, 40, after.Claimed)
+	assert.Equal(t, 44, after.Claimed)
 	assert.Zero(t, after.Unclaimed)
-	assert.Equal(t, 33, len(after.Titles))
+	assert.Equal(t, 37, len(after.Titles))
 	assert.Contains(t, after.Titles, "meridian_initiate")
 	assert.Contains(t, after.Titles, "meridian_master")
 	assert.Contains(t, after.Titles, "tribulation_walker")
@@ -174,6 +177,10 @@ func TestAchieveAll40MilestonesUnlockDeterministically(t *testing.T) {
 	assert.Contains(t, after.Titles, "spire_warden")
 	assert.Contains(t, after.Titles, "rune_artisan")
 	assert.Contains(t, after.Titles, "realm_wanderer")
+	assert.Contains(t, after.Titles, "expedition_marshal")
+	assert.Contains(t, after.Titles, "sanctum_lord")
+	assert.Contains(t, after.Titles, "dao_devotee")
+	assert.Contains(t, after.Titles, "tide_vanquisher")
 }
 
 func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {

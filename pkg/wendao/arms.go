@@ -31,8 +31,12 @@ type ArmComprehendRule struct {
 
 var armComprehendRules = []ArmComprehendRule{
 	{Id: goodsArm + "whip", Kind: "weapon", Target: "whip", MinRealm: 2, Essence: 80, Stone: 600},
+	{Id: goodsArm + "chakram", Kind: "weapon", Target: "chakram", MinRealm: 3, Essence: 70, Stone: 500},
+	{Id: goodsArm + "staff", Kind: "weapon", Target: "staff", MinRealm: 3, Essence: 70, Stone: 500},
 	{Id: goodsSkill + "shadow_step", Kind: "skill", Target: "shadow_step", MinRealm: 3, AltNode: "gx_warden", Essence: 140, Stone: 1200},
 	{Id: goodsSkill + "meteor_fall", Kind: "skill", Target: "meteor_fall", MinRealm: 3, AltNode: "gx_warden", Essence: 140, Stone: 1200},
+	{Id: goodsSkill + "sword_rain", Kind: "skill", Target: "sword_rain", MinRealm: 4, AltNode: "gx_warden", Essence: 100, Stone: 800},
+	{Id: goodsSkill + "void_nova", Kind: "skill", Target: "void_nova", MinRealm: 5, AltNode: "gx_throne", Essence: 120, Stone: 1000},
 }
 
 // ArmComprehendRulesOf 返回全部可直接参悟的绝学规则。
@@ -155,7 +159,7 @@ func (h *Hero) unlockArm(goods string) error {
 	return nil
 }
 
-// comprehendArm 消耗器魂与灵石直接参悟绝学(捆仙索 / 踏影连斩 / 陨星坠)，不限身份，永久解锁。
+// comprehendArm 消耗器魂与灵石直接参悟绝学(捆仙索 / 日月双轮 / 降魔禅杖 / 踏影连斩 / 陨星坠 / 万剑归宗 / 归墟星爆)，不限身份，永久解锁。
 func (h *Hero) comprehendArm(s *Sect, id string) ([]Ev, error) {
 	rule, ok := armComprehendRuleOf(id)
 	if !ok {

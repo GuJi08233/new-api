@@ -42,8 +42,11 @@ const SaveKey = "wendao"
 // (Hero.BuildPresets)、宗门五行护山大阵(Sect.GrandArray)、问道多维排行榜拓展(法器榜/渡劫榜)与 36 项仙途图鉴；
 // 旧存档(0..18)零丢失平滑升级，已有灵兽自动回填图鉴，新字段默认为空；20 是问道五期：星渊无尽塔(Hero.Tower)、本命法器
 // 灵纹附魔(Gear.Enchant)与灵韵继承、万宝阁器魂交易、赤霞原/北冥寒渊/万妖林三大地域山河奇遇、洞府灵脉聚宝盆
-// (Hero.BasinAt)、星渊榜与 40 项仙途图鉴；旧存档(0..19)零丢失平滑升级，新字段默认为空，21 及以上拒绝读取。
-const SaveSchema = 20
+// (Hero.BasinAt)、星渊榜与 40 项仙途图鉴；21 是问道六期：双神兵(日月双轮/降魔禅杖)与双绝学(万剑归宗/归墟星爆)
+// 参悟、归墟深海专属首领沧溟古鲲(leviathan)、洞府仙府洞天 5 主题(Hero.CaveTheme/CaveThemes)与批处理收丹喂兽、
+// 宗门苍穹远征(Sect.Expedition/ExpeditionClears)与弟子佩印(Disciple.Charm)、10 档免费月度通行证「问道路引」
+// (Hero.Road)与 44 项仙途图鉴；旧存档(0..20)零丢失平滑升级，新字段默认为空，22 及以上拒绝读取。
+const SaveSchema = 21
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")

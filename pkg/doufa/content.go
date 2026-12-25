@@ -40,14 +40,15 @@ type BossSpec struct {
 		Radius  int `json:"radius"`
 	} `json:"spray"`
 	Ring struct {
-		Volleys int `json:"volleys"`
-		Every   int `json:"every"`
-		Count   int `json:"count"`
-		Count2  int `json:"count2"`
-		Turn    int `json:"turn"`
-		Damage  int `json:"damage"`
-		Speed   int `json:"speed"`
-		Radius  int `json:"radius"`
+		Volleys int  `json:"volleys"`
+		Every   int  `json:"every"`
+		Count   int  `json:"count"`
+		Count2  int  `json:"count2"`
+		Turn    int  `json:"turn"`
+		Damage  int  `json:"damage"`
+		Speed   int  `json:"speed"`
+		Radius  int  `json:"radius"`
+		Dual    bool `json:"dual,omitempty"`
 	} `json:"ring"`
 	Summon struct {
 		Kind       string `json:"kind"`
@@ -114,6 +115,7 @@ type SkillSpec struct {
 	Ticks    int    `json:"ticks"`
 	Orbit    int    `json:"orbit"`
 	Rehit    int    `json:"rehit"`
+	Pierce   int    `json:"pierce,omitempty"`
 	Splash   int    `json:"splash,omitempty"`
 	Heal     int    `json:"heal,omitempty"`
 	Ward     int    `json:"ward,omitempty"`

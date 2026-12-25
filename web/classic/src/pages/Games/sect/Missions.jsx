@@ -19,9 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useState } from 'react';
 import { Button, Checkbox } from '@douyinfe/semi-ui';
-import { Clock, Compass, Lock } from 'lucide-react';
+import { Clock, Compass, Flame, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoConfirm } from '../wendao/confirm';
+import ExpeditionPanel from './ExpeditionPanel';
 import {
   Bar,
   CostChips,
@@ -253,63 +254,109 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
 
 const Missions = ({ sect, now, busy, act }) => {
   const { t } = useTranslation();
+  const [mode, setMode] = useState('daily');
   const library = sect.buildings.find((b) => b.key === 'library')?.level || 0;
   // 有两支以上回来了，标题旁多一个一键结算，结果与一支支结算一样。
   const ready = sect.missions.filter((m) => m.end <= now).length;
+  const activeExpedition = Boolean(sect.expedition?.active);
   return (
     <div className='sc-missions'>
-      <h4 className='sc-heading'>
-        <Compass size={16} />
-        {t('历练队伍 {{n}} / {{slots}}', {
-          n: sect.missions.length,
-          slots: sect.mission_slots,
-        })}
-        {ready > 1 && (
-          <>
-            <span className='sc-spacer' />
-            <Button
-              size='small'
-              theme='solid'
-              disabled={busy}
-              onClick={() => act('claim_all')}
-            >
-              {t('全部结算（{{n}}）', { n: ready })}
-            </Button>
-          </>
-        )}
-      </h4>
-      {sect.missions.length === 0 ? (
-        <p className='sc-muted'>
-          {t('派弟子外出历练：成功带回资源与丹药，失败时有弟子受伤')}
-        </p>
-      ) : (
-        <div className='sc-mission-list'>
-          {sect.missions.map((m) => (
-            <ActiveMission
-              key={m.id}
-              mission={m}
-              sect={sect}
-              now={now}
-              busy={busy}
-              act={act}
-            />
-          ))}
-        </div>
-      )}
-      <h4 className='sc-heading'>{t('历练去处')}</h4>
-      <div className='sc-mission-list'>
-        {sect.catalog.map((spec) => (
-          <MissionCard
-            key={spec.key}
-            spec={spec}
-            sect={sect}
-            now={now}
-            busy={busy}
-            act={act}
-            library={library}
-          />
-        ))}
+      <div
+        className='sc-missions-seg'
+        role='tablist'
+        aria-label={t('派遣模式')}
+        data-testid='missions-mode-toggle'
+      >
+        <button
+          type='button'
+          role='tab'
+          aria-selected={mode === 'daily'}
+          data-testid='missions-tab-daily'
+          className={`sc-missions-seg-btn${mode === 'daily' ? ' is-active' : ''}`}
+          onClick={() => setMode('daily')}
+        >
+          <Compass size={14} aria-hidden />
+          <span>{t('日常派遣')}</span>
+          {ready > 0 && (
+            <span className='sc-missions-seg-badge na-tabular-nums'>
+              {ready}
+            </span>
+          )}
+        </button>
+        <button
+          type='button'
+          role='tab'
+          aria-selected={mode === 'expedition'}
+          data-testid='missions-tab-expedition'
+          className={`sc-missions-seg-btn${mode === 'expedition' ? ' is-active' : ''}`}
+          onClick={() => setMode('expedition')}
+        >
+          <Flame size={14} aria-hidden />
+          <span>{t('苍穹远征')}</span>
+          {activeExpedition && (
+            <span className='sc-nav-dot' aria-hidden='true' />
+          )}
+        </button>
       </div>
+
+      {mode === 'expedition' ? (
+        <ExpeditionPanel sect={sect} now={now} busy={busy} act={act} />
+      ) : (
+        <>
+          <h4 className='sc-heading'>
+            <Compass size={16} />
+            {t('历练队伍 {{n}} / {{slots}}', {
+              n: sect.missions.length,
+              slots: sect.mission_slots,
+            })}
+            {ready > 1 && (
+              <>
+                <span className='sc-spacer' />
+                <Button
+                  size='small'
+                  theme='solid'
+                  disabled={busy}
+                  onClick={() => act('claim_all')}
+                >
+                  {t('全部结算（{{n}}）', { n: ready })}
+                </Button>
+              </>
+            )}
+          </h4>
+          {sect.missions.length === 0 ? (
+            <p className='sc-muted'>
+              {t('派弟子外出历练：成功带回资源与丹药，失败时有弟子受伤')}
+            </p>
+          ) : (
+            <div className='sc-mission-list'>
+              {sect.missions.map((m) => (
+                <ActiveMission
+                  key={m.id}
+                  mission={m}
+                  sect={sect}
+                  now={now}
+                  busy={busy}
+                  act={act}
+                />
+              ))}
+            </div>
+          )}
+          <h4 className='sc-heading'>{t('历练去处')}</h4>
+          <div className='sc-mission-list'>
+            {sect.catalog.map((spec) => (
+              <MissionCard
+                key={spec.key}
+                spec={spec}
+                sect={sect}
+                now={now}
+                busy={busy}
+                act={act}
+                library={library}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 };

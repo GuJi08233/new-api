@@ -98,7 +98,7 @@ func TestSaveSchema15To16Migration(t *testing.T) {
 	save, err := ParseSave(v15)
 	require.NoError(t, err)
 	assert.Equal(t, SaveSchema, save.Schema)
-	assert.Equal(t, 20, SaveSchema)
+	assert.Equal(t, 21, SaveSchema)
 	require.NotNil(t, save.Sect)
 	require.NotNil(t, save.Hero)
 	require.NotNil(t, save.Rift)
@@ -285,7 +285,7 @@ func TestSaveSchema19To20Migration(t *testing.T) {
 
 	save, err := ParseSave(v19)
 	require.NoError(t, err)
-	assert.Equal(t, 20, save.Schema)
+	assert.Equal(t, SaveSchema, save.Schema)
 	assert.Equal(t, 24000, save.Sect.Res.Stone)
 	assert.Equal(t, 3, save.Sect.GrandArray.Level)
 	assert.Equal(t, 360, save.Hero.Essence)
@@ -305,15 +305,74 @@ func TestSaveSchema19To20Migration(t *testing.T) {
 	require.NoError(t, err)
 	reloaded, err := ParseSave(encoded)
 	require.NoError(t, err)
-	assert.Equal(t, 20, reloaded.Schema)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
 	assert.Equal(t, int64(1700005000), reloaded.Hero.BasinAt)
 	require.NotNil(t, reloaded.Hero.Tower)
 	assert.Equal(t, 16, reloaded.Hero.TowerBestFloor())
 	assert.Equal(t, 12, reloaded.Hero.TowerWeekFloor("2026-W52"))
 	assert.True(t, reloaded.Hero.HasEnchantedGear())
 	assert.Equal(t, 1, reloaded.Hero.cleared("cx_legacy"))
+}
 
-	// schema 21+ 必须拒绝读取。
-	_, err = ParseSave(`{"schema":21,"sect":{"res":{"stone":10}}}`)
+// schema 20 的存档升级到 schema 21 零数据丢失，Round 6 新字段（洞天主题、问道路引、苍穹远征与弟子佩印）
+// 编码与重读无损，schema 22+ 拒绝读取并返回 ErrNewerSave。
+func TestSaveSchema20To21Migration(t *testing.T) {
+	v20 := `{"schema":20,` +
+		`"sect":{"version":1,"buildings":{"hall":6,"array":5},"res":{"stone":30000,"herb":8000,"ore":6000,"rep":1500},` +
+		`"disciples":[{"id":1,"name":[1,2,3],"element":0,"realm":2,"layer":3,"aptitude":3}]},` +
+		`"hero":{"class":"ranger","realm":5,"layer":5,"exp":42000,"essence":480,"cave":{"quiet":3,"spring":3,"forge":3},` +
+		`"basin_at":1700005000,"tower":{"week":"2026-W52","floor":15,"best_floor":18},` +
+		`"achieves":{"tower_floor_15":1700006000},"title":"spire_warden"},` +
+		`"rift":{"crystals":200,"earned":900,"runs":14,"best_tribulation":3}}`
+
+	save, err := ParseSave(v20)
+	require.NoError(t, err)
+	assert.Equal(t, 21, save.Schema)
+	assert.Equal(t, 30000, save.Sect.Res.Stone)
+	assert.Equal(t, 480, save.Hero.Essence)
+	assert.Equal(t, "spire_warden", save.Hero.Title)
+	assert.Equal(t, 18, save.Hero.TowerBestFloor())
+	assert.Equal(t, 1, save.Hero.UnlockedCaveThemeCount())
+	assert.Nil(t, save.Hero.Road)
+	assert.Nil(t, save.Sect.Expedition)
+	assert.Zero(t, save.Sect.ExpeditionClears)
+	require.Len(t, save.Sect.Disciples, 1)
+	assert.Zero(t, save.Sect.Disciples[0].Charm)
+
+	// 写入 Round 6 新字段并验证编码/重读无损。
+	save.Hero.CaveTheme = "beiming"
+	save.Hero.CaveThemes = []string{"chixia", "beiming"}
+	save.Hero.Road = &DaoRoad{Month: "2026-12", Points: 560, Claimed: 0b11111, BestTier: 5}
+	save.Sect.Disciples[0].Charm = 2
+	save.Sect.ExpeditionClears = 3
+	save.Sect.Expedition = &Expedition{
+		Site:    "ember_ruin",
+		Team:    []int{1},
+		Stage:   2,
+		Loot:    Cost{Stone: 500, Herb: 200},
+		Essence: 40,
+		Started: 1700007000,
+	}
+
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, 21, reloaded.Schema)
+	assert.Equal(t, "beiming", reloaded.Hero.CaveTheme)
+	assert.Equal(t, 3, reloaded.Hero.UnlockedCaveThemeCount())
+	require.NotNil(t, reloaded.Hero.Road)
+	assert.Equal(t, "2026-12", reloaded.Hero.Road.Month)
+	assert.Equal(t, 560, reloaded.Hero.Road.Points)
+	assert.Equal(t, 0b11111, reloaded.Hero.Road.Claimed)
+	assert.Equal(t, 5, reloaded.Hero.RoadBestTier())
+	assert.Equal(t, 2, reloaded.Sect.Disciples[0].Charm)
+	assert.Equal(t, 3, reloaded.Sect.ExpeditionClears)
+	require.NotNil(t, reloaded.Sect.Expedition)
+	assert.Equal(t, "ember_ruin", reloaded.Sect.Expedition.Site)
+	assert.Equal(t, 2, reloaded.Sect.Expedition.Stage)
+
+	// schema 22+ 必须拒绝读取。
+	_, err = ParseSave(`{"schema":22,"sect":{"res":{"stone":10}}}`)
 	assert.ErrorIs(t, err, ErrNewerSave)
 }

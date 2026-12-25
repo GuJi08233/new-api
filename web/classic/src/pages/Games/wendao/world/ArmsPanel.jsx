@@ -45,6 +45,22 @@ const DEFAULT_COMPREHEND_RULES = [
     stone: 600,
   },
   {
+    id: 'arm_chakram',
+    kind: 'weapon',
+    target: 'chakram',
+    min_realm: 3,
+    essence: 70,
+    stone: 500,
+  },
+  {
+    id: 'arm_staff',
+    kind: 'weapon',
+    target: 'staff',
+    min_realm: 3,
+    essence: 70,
+    stone: 500,
+  },
+  {
     id: 'skill_shadow_step',
     kind: 'skill',
     target: 'shadow_step',
@@ -61,6 +77,24 @@ const DEFAULT_COMPREHEND_RULES = [
     alt_node: 'gx_warden',
     essence: 140,
     stone: 1200,
+  },
+  {
+    id: 'skill_sword_rain',
+    kind: 'skill',
+    target: 'sword_rain',
+    min_realm: 4,
+    alt_node: 'gx_warden',
+    essence: 100,
+    stone: 800,
+  },
+  {
+    id: 'skill_void_nova',
+    kind: 'skill',
+    target: 'void_nova',
+    min_realm: 5,
+    alt_node: 'gx_throne',
+    essence: 120,
+    stone: 1000,
   },
 ];
 
@@ -313,13 +347,18 @@ export default function ArmsPanel({
             const desc = isWeapon
               ? weaponText[rule.target] || ''
               : skillText[rule.target] || '';
-            const reqLabel = rule.alt_node
-              ? t('需{{realm}}境或击败守阵古尊', {
-                  realm: realmNames[rule.min_realm] || realmNames[3],
-                })
-              : t('需{{realm}}境', {
-                  realm: realmNames[rule.min_realm] || realmNames[2],
-                });
+            const reqLabel =
+              rule.alt_node === 'gx_throne'
+                ? t('需{{realm}}境或通关天外星宫', {
+                    realm: realmNames[rule.min_realm] || realmNames[5],
+                  })
+                : rule.alt_node
+                  ? t('需{{realm}}境或击败守阵古尊', {
+                      realm: realmNames[rule.min_realm] || realmNames[3],
+                    })
+                  : t('需{{realm}}境', {
+                      realm: realmNames[rule.min_realm] || realmNames[2],
+                    });
             return (
               <div
                 key={rule.id}

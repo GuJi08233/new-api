@@ -12,6 +12,230 @@
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 14px;
   background: var(--wd-paper-2);
+  transition: border-color 0.25s ease;
+}
+.cv-hero-art.is-theme-qinglan {
+  border-color: color-mix(in srgb, #3d8f72 42%, var(--wd-line-2, #ccc));
+}
+.cv-hero-art.is-theme-chixia {
+  border-color: color-mix(in srgb, #d45d36 52%, var(--wd-line-2, #ccc));
+}
+.cv-hero-art.is-theme-beiming {
+  border-color: color-mix(in srgb, #4f8ec4 52%, var(--wd-line-2, #ccc));
+}
+.cv-hero-art.is-theme-wanyao {
+  border-color: color-mix(in srgb, #2f8b5d 52%, var(--wd-line-2, #ccc));
+}
+.cv-hero-art.is-theme-guixu {
+  border-color: color-mix(in srgb, #9e7ee6 58%, var(--wd-line-2, #ccc));
+}
+
+/* 仙府洞天 5 主题切换条 */
+.cv-sanctum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+}
+.cv-sanctum.is-theme-qinglan {
+  border-left: 3px solid #3d8f72;
+}
+.cv-sanctum.is-theme-chixia {
+  border-left: 3px solid #d45d36;
+}
+.cv-sanctum.is-theme-beiming {
+  border-left: 3px solid #4f8ec4;
+}
+.cv-sanctum.is-theme-wanyao {
+  border-left: 3px solid #2f8b5d;
+}
+.cv-sanctum.is-theme-guixu {
+  border-left: 3px solid #8a6cd6;
+}
+.cv-sanctum-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cv-sanctum-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wd-ink);
+}
+.cv-sanctum-title strong {
+  font-family: var(--wd-serif);
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.cv-sanctum-active {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-sanctum-bonus {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #b07a22) 15%, transparent);
+  color: var(--wd-gold, #9a6614);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cv-sanctum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 6px;
+}
+.cv-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 9px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+}
+.cv-theme-card.is-locked {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--wd-paper-2) 65%, var(--wd-paper));
+}
+.cv-theme-card.is-active {
+  border-color: var(--wd-red);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.cv-theme-card.is-qinglan.is-active {
+  border-color: #3d8f72;
+}
+.cv-theme-card.is-chixia.is-active {
+  border-color: #d45d36;
+}
+.cv-theme-card.is-beiming.is-active {
+  border-color: #4f8ec4;
+}
+.cv-theme-card.is-wanyao.is-active {
+  border-color: #2f8b5d;
+}
+.cv-theme-card.is-guixu.is-active {
+  border-color: #8a6cd6;
+}
+.cv-theme-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cv-theme-top strong {
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  color: var(--wd-ink);
+}
+.cv-theme-swatch {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+.cv-theme-swatch.is-qinglan {
+  background: linear-gradient(135deg, #6ab59d, #2d7a64);
+}
+.cv-theme-swatch.is-chixia {
+  background: linear-gradient(135deg, #f29d6d, #c94c2c);
+}
+.cv-theme-swatch.is-beiming {
+  background: linear-gradient(135deg, #a6d0f2, #3c6e9c);
+}
+.cv-theme-swatch.is-wanyao {
+  background: linear-gradient(135deg, #7be0a7, #246b4c);
+}
+.cv-theme-swatch.is-guixu {
+  background: linear-gradient(135deg, #f3d88b, #4c3a8a);
+}
+.cv-theme-badge.is-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-size: 10px;
+  font-weight: 700;
+}
+.cv-theme-desc {
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.cv-theme-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: auto;
+}
+.cv-theme-foot.is-unlock {
+  align-items: flex-end;
+}
+.cv-theme-req {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cv-theme-tag {
+  color: var(--wd-jade, var(--wd-acc-green));
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-theme-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-3);
+  font-size: 10px;
+  font-weight: 600;
+}
+.cv-basin-theme-bonus {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #b07a22) 16%, transparent);
+  color: var(--wd-gold, #9a6614);
+  font-size: 10px;
+  font-weight: 700;
+}
+.wd-cave-snow {
+  animation: wd-cave-snow 4.2s linear infinite;
+}
+@keyframes wd-cave-snow {
+  0% {
+    opacity: 0;
+    transform: translate(0, -6px);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-8px, 14px);
+  }
 }
 
 /* 灵脉聚宝盆 */
@@ -788,6 +1012,37 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.cv-beast-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+.cv-beast-batch-picks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cv-beast-batch-pick {
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.cv-beast-batch-pick.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-weight: 600;
 }
 .cv-evolve {
   padding: 8px 10px;
@@ -1980,6 +2235,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wd-cave-wisp,
+  .wd-cave-snow,
   .wd-cave-smoke,
   .wd-cave-fire,
   .wd-cave-ripple,

@@ -902,6 +902,7 @@ const ART = {
 };
 
 // hasEnemyArt 表示这个敌人画过。内容检查(../content.test.js)用它找出只能画成一团墨影的敌人。
+ART.leviathan = ART.gx_leviathan;
 export const hasEnemyArt = (id) => Object.hasOwn(ART, id);
 
 // EnemyArt 是一个敌人的画像；重要首领叠加水墨淡彩立绘，其余敌人保留水墨矢量剪影。

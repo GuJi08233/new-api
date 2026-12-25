@@ -85,7 +85,7 @@
     {"id":"gx_warden","chapter":4,"kind":"boss","requires":["gx_beacon"],"enemies":["array_warden"],"key":"guixu_core","side":"guixu_sea"},
     {"id":"gx_stele","chapter":4,"kind":"story","requires":["gx_warden"],"side":"guixu_sea","options":["inscribe","preserve"]},
     {"id":"gx_trench","chapter":5,"kind":"combat","requires":["gx_stele"],"enemies":["abyss_guard","soul_eater"],"side":"guixu_sea"},
-    {"id":"gx_leviathan","chapter":5,"kind":"elite","requires":["gx_trench"],"enemies":["abyss_drake"],"side":"guixu_sea"},
+    {"id":"gx_leviathan","chapter":5,"kind":"elite","requires":["gx_trench"],"enemies":["leviathan"],"side":"guixu_sea"},
     {"id":"gx_throne","chapter":5,"kind":"boss","requires":["gx_leviathan"],"enemies":["array_warden"],"side":"guixu_sea"}
   ],
   "step_enemies": ["treant","viper","nether_hound","fox_guard","hungry_ghost","abyss_guard","void_walker","lich","crystal_golem","soul_eater","flame_lord","bear","abyss_drake","spider","fox_emperor","judge","taixu","soul_lord","patriarch"],

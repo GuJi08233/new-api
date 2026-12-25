@@ -210,3 +210,76 @@ func TestComprehendArmAndJourneyLoadout(t *testing.T) {
 	assert.Equal(t, doufa.StartingWeapons(h.Class), run.Room.Setup.Weapons)
 	assert.Empty(t, run.Room.Setup.Skill)
 }
+
+// Round 6 新增双神兵(日月双轮 chakram / 降魔禅杖 staff)与双绝学(万剑归宗 sword_rain / 归墟星爆 void_nova)参悟、门槛与斗法开局校验。
+func TestComprehendRound6ArmsAndSkills(t *testing.T) {
+	sv := looseSave(t)
+	s, h := sv.Sect, sv.Hero
+	s.Res.Stone = 20000
+	h.Essence = 2000
+
+	// Realm 2 cannot comprehend chakram/staff (Realm >= 3), sword_rain (Realm >= 4 or gx_warden), or void_nova (Realm >= 5 or gx_throne).
+	h.Realm = 2
+	for _, id := range []string{
+		goodsArm + "chakram",
+		goodsArm + "staff",
+		goodsSkill + "sword_rain",
+		goodsSkill + "void_nova",
+	} {
+		_, err := sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: id}, 0, "2026-12-25", 0)
+		assert.ErrorIs(t, err, ErrUnavailable, "realm 2 should reject %s", id)
+	}
+
+	// Realm 3 unlocks arm_chakram (70 Essence + 500 Stone) and arm_staff (70 Essence + 500 Stone).
+	h.Realm = 3
+	evs, err := sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "chakram"}, 0, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedWeapons(), "chakram")
+	assert.Equal(t, 2000-70, h.Essence)
+	assert.Equal(t, 20000-500, s.Res.Stone)
+
+	evs, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "staff"}, 0, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedWeapons(), "staff")
+	assert.Equal(t, 2000-140, h.Essence)
+	assert.Equal(t, 20000-1000, s.Res.Stone)
+
+	// Clearing gx_warden unlocks skill_sword_rain even at Realm 3 (100 Essence + 800 Stone).
+	h.Nodes["gx_warden"] = &NodeRecord{Clears: 1}
+	evs, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "sword_rain"}, 0, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedSkills(), "sword_rain")
+	assert.Equal(t, 2000-240, h.Essence)
+	assert.Equal(t, 20000-1800, s.Res.Stone)
+
+	// gx_warden does NOT unlock skill_void_nova; gx_throne (or Realm 5) does (120 Essence + 1000 Stone).
+	_, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "void_nova"}, 0, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	h.Nodes["gx_throne"] = &NodeRecord{Clears: 1}
+	evs, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "void_nova"}, 0, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedSkills(), "void_nova")
+	assert.Equal(t, 2000-360, h.Essence)
+	assert.Equal(t, 20000-2800, s.Res.Stone)
+
+	// Equipping both new weapons + each new skill creates valid Journey and Contract fights.
+	for _, skill := range []string{"sword_rain", "void_nova"} {
+		require.NoError(t, h.Equip([]string{"chakram", "staff"}, skill))
+		jSetup := h.JourneySetup(NodeBoss, []string{"leviathan"}, 100, 100, 5)
+		assert.Equal(t, []string{"chakram", "staff"}, jSetup.Weapons)
+		assert.Equal(t, skill, jSetup.Skill)
+		_, err = doufa.New(1, jSetup)
+		require.NoError(t, err, "journey fight with %s", skill)
+
+		dSetup := h.duelSetup(doufa.TrialSetup(h.Class))
+		assert.Equal(t, []string{"chakram", "staff"}, dSetup.Weapons)
+		assert.Equal(t, skill, dSetup.Skill)
+		_, err = doufa.New(1, dSetup)
+		require.NoError(t, err, "contract fight with %s", skill)
+	}
+}

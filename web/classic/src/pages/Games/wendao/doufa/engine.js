@@ -949,6 +949,91 @@ function cast(f, s) {
     p.shadowDir = p.face;
     p.hurt = Math.max(p.hurt, s.ticks + 12);
     ev(f, 'shadow', p.x, p.y, p.shadowDir);
+  } else if (s.kind === 'sword_rain') {
+    let target = null;
+    let bestD = 0;
+    for (const e of f.foes) {
+      if (e.hp <= 0) continue;
+      const a = angleOf(e.x - p.x, e.y - p.y);
+      if (angleGap(a, p.face) > 12) continue;
+      const d = dist2(e.x, e.y, p.x, p.y);
+      if (!target || d < bestD) {
+        target = e;
+        bestD = d;
+      }
+    }
+    let tx = p.x + div(px(220) * cosOf(p.face), TRIG);
+    let ty = p.y + div(px(220) * sinOf(p.face), TRIG);
+    if (target) {
+      tx = target.x;
+      ty = target.y;
+      if (near(tx, ty, p.x, p.y, px(90))) {
+        const fa =
+          tx !== p.x || ty !== p.y ? angleOf(tx - p.x, ty - p.y) : p.face;
+        tx = p.x + div(px(160) * cosOf(fa), TRIG);
+        ty = p.y + div(px(160) * sinOf(fa), TRIG);
+      }
+    }
+    const perp = (p.face + 16) & (DIRS - 1);
+    const off = px(6);
+    for (let i = 0; i < s.count; i++) {
+      const lat = 2 * i - (s.count - 1);
+      const latOff = lat * px(5);
+      const backOff = Math.abs(lat) * px(2);
+      let sx =
+        p.x +
+        div(latOff * cosOf(perp), TRIG) -
+        div(backOff * cosOf(p.face), TRIG);
+      let sy =
+        p.y +
+        div(latOff * sinOf(perp), TRIG) -
+        div(backOff * sinOf(p.face), TRIG);
+      let dir = tx !== sx || ty !== sy ? angleOf(tx - sx, ty - sy) : p.face;
+      const ox = sx + div(off * cosOf(dir), TRIG);
+      const oy = sy + div(off * sinOf(dir), TRIG);
+      if (
+        solidAt(f, fdiv(sx, TILE), fdiv(sy, TILE)) ||
+        solidAt(f, fdiv(ox, TILE), fdiv(oy, TILE))
+      ) {
+        sx = p.x;
+        sy = p.y;
+        dir = (p.face + div(lat, 3)) & (DIRS - 1);
+      }
+      shoot(
+        f,
+        sx,
+        sy,
+        px(4),
+        dir,
+        s.speed,
+        s.radius,
+        dmg,
+        s.life,
+        (s.pierce || 0) + f.mods.pierce,
+        false,
+        'sword_rain',
+      );
+    }
+    ev(f, 'sword_rain', p.x, p.y, p.face);
+  } else if (s.kind === 'void_nova') {
+    const reach = px(s.radius);
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
+        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock);
+        if (e.hp > 0 && s.ticks > e.slow) e.slow = s.ticks;
+      }
+    }
+    const kept = [];
+    for (const sh of f.shots) {
+      if (sh.hostile && near(sh.x, sh.y, p.x, p.y, reach + sh.r)) {
+        ev(f, 'deflect', sh.x, sh.y, 0);
+        continue;
+      }
+      kept.push(sh);
+    }
+    f.shots = kept;
+    p.hurt = Math.max(p.hurt, 18);
+    ev(f, 'void_nova', p.x, p.y, s.radius);
   }
 }
 
@@ -1422,7 +1507,7 @@ function boss(f, e, spec) {
       e.cool--;
       return;
     }
-    if (b.summon.phase2_only && e.phase === 0) {
+    if (b.summon.phase2_only && b.summon.shield_pct > 0 && e.phase === 0) {
       if (e.pat % 2 === 0) {
         e.state = 2;
         e.n = b.ring.volleys;
@@ -1441,7 +1526,7 @@ function boss(f, e, spec) {
       e.n = b.ring.volleys;
       e.t = 1;
     } else if (e.pat === 2) {
-      if (b.summon.count > 0) {
+      if (b.summon.count > 0 && (!b.summon.phase2_only || e.phase > 0)) {
         summon(f, e, b);
         e.cool = gap;
       } else if (e.phase > 0) {
@@ -1475,8 +1560,11 @@ function boss(f, e, spec) {
       a,
     );
     e.n--;
-    if (e.n > 0) e.t = b.spray.every;
-    else {
+    if (e.n > 0) {
+      let every = b.spray.every;
+      if (e.phase > 0 && b.ring.dual) every = Math.max(12, div(every * 3, 4));
+      e.t = every;
+    } else {
       e.state = 0;
       e.cool = gap;
     }
@@ -1484,10 +1572,25 @@ function boss(f, e, spec) {
     e.t--;
     if (e.t > 0) return;
     ring(f, e, ringN, e.a, b.ring.speed, b.ring.radius, b.ring.damage);
+    if (b.ring.dual) {
+      const offset = (e.a + div(DIRS, 2 * ringN)) & (DIRS - 1);
+      ring(
+        f,
+        e,
+        ringN,
+        offset,
+        div(b.ring.speed * 3, 4),
+        b.ring.radius,
+        b.ring.damage,
+      );
+    }
     e.a = (e.a + b.ring.turn) & (DIRS - 1);
     e.n--;
-    if (e.n > 0) e.t = b.ring.every;
-    else {
+    if (e.n > 0) {
+      let every = b.ring.every;
+      if (e.phase > 0 && b.ring.dual) every = Math.max(16, div(every * 3, 4));
+      e.t = every;
+    } else {
       e.state = 0;
       e.cool = gap;
     }

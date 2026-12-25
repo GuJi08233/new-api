@@ -74,6 +74,8 @@ const SOUNDS = {
   meteor: 'bomb',
   shadow: 'flap',
   shadow_slash: 'whoosh',
+  sword_rain: 'whoosh',
+  void_nova: 'bomb',
   phase: 'bomb',
   beast_cast: 'sparkle',
   beast_heal: 'coin',

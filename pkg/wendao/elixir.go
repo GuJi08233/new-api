@@ -251,7 +251,8 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	return []Ev{{K: "hero_elixir", S: b.Recipe, N: made, V: grade}}, nil
 }
 
-// collectAll 一次收完所有已到出炉时间的丹炉；没有可收的炉子时返回 ErrUnavailable。
+// collectAll 一次收完所有已到出炉时间的丹炉（供 collect_all / claim_all_elixirs 共用）；
+// 保留与单炉收取完全一致的炸炉、品质、熟练度与事件逻辑；没有可收的炉子时返回 ErrUnavailable。
 func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
 	var evs []Ev
 	for i := 0; i < len(h.Furnaces); {

@@ -71,6 +71,7 @@ type DiscipleView struct {
 	Need         int     `json:"need"`
 	Rate         float64 `json:"rate"`
 	Power        int     `json:"power"`
+	CombatPower  int     `json:"combat_power,omitempty"`
 	Job          string  `json:"job"`
 	Mission      int     `json:"mission"`
 	Outpost      int     `json:"outpost,omitempty"`
@@ -82,6 +83,7 @@ type DiscipleView struct {
 	Generation   int     `json:"generation"`
 	TeachingPct  int     `json:"teaching_pct"`
 	OfficerPost  string  `json:"officer_post,omitempty"`
+	Charm        int     `json:"charm,omitempty"`
 	// BreakChance 是现在突破(不服丹)的成功率，没到瓶颈或已是最高境界为 0。
 	BreakChance int `json:"break_chance"`
 }
@@ -110,29 +112,29 @@ type MissionView struct {
 
 type View struct {
 	// Founded 为假时这只是散修或宗门弟子的储物处，宗门经营的页面换成身份页(拜入宗门、开宗立派)。
-	Founded      bool             `json:"founded"`
-	Now          int64            `json:"now"`
-	Created      int64            `json:"created"`
-	Buildings    []BuildingView   `json:"buildings"`
-	Res          Cost             `json:"res"`
-	Rates        Rates            `json:"rates"`
-	Pills        map[string]int   `json:"pills"`
-	Items        map[string]int   `json:"items"`
-	Arena        ArenaStats       `json:"arena"`
-	Recipes      []PillSpec       `json:"recipes"`
-	Disciples    []DiscipleView   `json:"disciples"`
-	Cap          int              `json:"cap"`
-	Missions     []*Mission       `json:"missions"`
-	MissionSlots int              `json:"mission_slots"`
-	Catalog      []MissionView    `json:"catalog"`
-	Recruits     []*CandidateView `json:"recruits"`
-	RecruitAt    int64            `json:"recruit_at"`
-	Event        *EventView       `json:"event"`
-	NextEventAt  int64            `json:"next_event_at"`
-	Log          []Ev             `json:"log"`
-	Stats        Stats            `json:"stats"`
-	Power        int              `json:"power"`
-	HallPower    int              `json:"hall_power"`
+	Founded        bool              `json:"founded"`
+	Now            int64             `json:"now"`
+	Created        int64             `json:"created"`
+	Buildings      []BuildingView    `json:"buildings"`
+	Res            Cost              `json:"res"`
+	Rates          Rates             `json:"rates"`
+	Pills          map[string]int    `json:"pills"`
+	Items          map[string]int    `json:"items"`
+	Arena          ArenaStats        `json:"arena"`
+	Recipes        []PillSpec        `json:"recipes"`
+	Disciples      []DiscipleView    `json:"disciples"`
+	Cap            int               `json:"cap"`
+	Missions       []*Mission        `json:"missions"`
+	MissionSlots   int               `json:"mission_slots"`
+	Catalog        []MissionView     `json:"catalog"`
+	Recruits       []*CandidateView  `json:"recruits"`
+	RecruitAt      int64             `json:"recruit_at"`
+	Event          *EventView        `json:"event"`
+	NextEventAt    int64             `json:"next_event_at"`
+	Log            []Ev              `json:"log"`
+	Stats          Stats             `json:"stats"`
+	Power          int               `json:"power"`
+	HallPower      int               `json:"hall_power"`
 	Garden         GardenView        `json:"garden"`
 	Rare           map[string]int    `json:"rare"`
 	Daily          DailyView         `json:"daily"`
@@ -142,6 +144,8 @@ type View struct {
 	Chronicles     []ChronicleEntry  `json:"chronicles"`
 	ChronicleBonus ChronicleBonuses  `json:"chronicle_bonus"`
 	GrandArray     GrandArrayView    `json:"grand_array"`
+	Charms         []CharmSpec       `json:"charms,omitempty"`
+	Expedition     ExpeditionView    `json:"expedition"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
 }
 
@@ -158,7 +162,8 @@ func (s *Sect) View(now int64) View {
 		NextEventAt: s.NextEventAt, Log: s.Log, Stats: s.Stats, Arena: s.Arena, HallPower: int(math.Round(HallPower(s.Buildings[BuildingHall]))),
 		Garden: s.gardenView(now), Rare: s.Rare, Daily: s.dailyView(),
 		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
-		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(), HasOutpost: len(s.Outposts) > 0,
+		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(),
+		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 	}
 	hall := s.Buildings[BuildingHall]
 	for _, key := range BuildingOrder {
@@ -190,9 +195,9 @@ func (s *Sect) View(now int64) View {
 		}
 		view := DiscipleView{Id: d.Id, Name: d.Name, Element: d.Element, Talent: d.Talent, Trait: d.Trait, Realm: d.Realm,
 			Layer: d.Layer, Exp: int(d.Exp), Need: int(ExpNeed(d.Realm, d.Layer)), Rate: math.Round(rate*10) / 10,
-			Power: s.Power(d), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
+			Power: s.Power(d), CombatPower: s.combatPower(d, now), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
 			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching,
-			OfficerPost: s.OfficerPostOf(d.Id)}
+			OfficerPost: s.OfficerPostOf(d.Id), Charm: d.Charm}
 		if d.Bottleneck() {
 			view.BreakChance = BreakChance(d, false)
 		}

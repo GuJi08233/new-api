@@ -333,6 +333,86 @@ func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 	return append(evs, h.beastGainExp(b, float64(exp))...), nil
 }
 
+// feedBeastBatch 一键批量喂养灵兽：单次最多喂 count 次(1..BeastFeeds)，自动按今日剩余次数、灵兽等级上限与
+// 当前可用灵草/丹药数量截断，避免浪费材料，并输出汇总后的消耗、经验与升级事件。
+func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string) ([]Ev, error) {
+	if count < 1 || count > BeastFeeds {
+		return nil, ErrAction
+	}
+	index := slices.IndexFunc(Feeds, func(f Feed) bool { return f.Key == key })
+	if index < 0 {
+		return nil, ErrAction
+	}
+	feed := Feeds[index]
+	b, err := h.hatched(id)
+	if err != nil {
+		return nil, err
+	}
+	if b.FedDay != day {
+		b.FedDay, b.Fed = day, 0
+	}
+	limit := b.LevelCap(h.Cave[RoomDen])
+	remaining := BeastFeeds - b.Fed
+	if remaining <= 0 || b.Level >= limit {
+		return nil, ErrUnavailable
+	}
+	target := min(count, remaining)
+	startLevel := b.Level
+	fedCount := 0
+	totalExp := 0
+	var totalCost Cost
+
+	for range target {
+		if b.Level >= limit {
+			break
+		}
+		if feed.Pill != "" {
+			if s.Pills[feed.Pill] < 1 {
+				if fedCount == 0 {
+					return nil, ErrCost
+				}
+				break
+			}
+			s.Pills[feed.Pill]--
+		} else {
+			if err := s.pay(feed.Cost); err != nil {
+				if fedCount == 0 {
+					return nil, err
+				}
+				break
+			}
+			totalCost.Stone += feed.Cost.Stone
+			totalCost.Herb += feed.Cost.Herb
+			totalCost.Ore += feed.Cost.Ore
+			totalCost.Rep += feed.Cost.Rep
+		}
+		b.Fed++
+		b.Bond = min(b.Bond+bondFeed, MaxBond)
+		exp := BeastFeedExpAt(feed.Exp, day)
+		totalExp += exp
+		h.beastGainExp(b, float64(exp))
+		fedCount++
+	}
+	if fedCount == 0 {
+		return nil, ErrUnavailable
+	}
+
+	var evs []Ev
+	if feed.Pill != "" {
+		evs = append(evs, Ev{K: "pill", S: feed.Pill, N: -fedCount})
+	} else {
+		evs = append(evs, spentEvs(totalCost)...)
+	}
+	evs = append(evs,
+		Ev{K: "hero_beast_fed", S: b.Kind, N: totalExp, V: b.Id},
+		Ev{K: "hero_beast_feed_batch", S: b.Kind, N: fedCount, V: b.Id},
+	)
+	if b.Level > startLevel {
+		evs = append(evs, Ev{K: "hero_beast_level", S: b.Kind, N: b.Level, V: b.Id})
+	}
+	return evs, nil
+}
+
 // playBeast 和灵兽嬉戏，每天一次，涨亲密。
 func (h *Hero) playBeast(id int, day string) ([]Ev, error) {
 	b, err := h.hatched(id)

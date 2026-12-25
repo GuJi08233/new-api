@@ -1160,4 +1160,338 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     });
     expect(actFn).toHaveBeenCalledWith('collect_basin');
   });
+
+  test('洞天画境 5 主题切换条展示解锁门槛、灵韵加成并触发 unlock/set 操作', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = {
+      ...makeCaveInfo(),
+      cave_themes: {
+        default: 'qinglan',
+        bonus_per_theme: 3,
+        max_bonus_pct: 12,
+        themes: [
+          { key: 'qinglan', min_realm: 0, cost: {}, default: true },
+          { key: 'chixia', min_realm: 1, cost: { stone: 300, herb: 150 } },
+          { key: 'beiming', min_realm: 2, cost: { stone: 500, ore: 250 } },
+          { key: 'wanyao', min_realm: 3, cost: { stone: 700, herb: 350 } },
+          { key: 'guixu', min_realm: 4, cost: { stone: 1000 }, essence: 50 },
+        ],
+      },
+    };
+    const baseHero = makeHero();
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+
+    // 1. 默认青岚幽谷（筑基境，可解锁赤霞丹峰；金丹门槛的北冥雪阁按钮禁用）
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              realm: 1,
+              cave_theme: 'qinglan',
+              cave_themes: ['qinglan'],
+              cave_sanctum: {
+                active: 'qinglan',
+                unlocked: ['qinglan'],
+                unlocked_count: 1,
+                total_count: 5,
+                basin_bonus_pct: 0,
+              },
+            }}
+            res={{ stone: 500, herb: 200, ore: 300 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-art-svg' }).props[
+        'data-theme'
+      ],
+    ).toBe('qinglan');
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'cave-sanctum-bonus' }),
+      ),
+    ).toContain('聚宝盆 +0%');
+
+    const unlockChixia = rendered.root.findByProps({
+      'data-testid': 'cave-theme-unlock-chixia',
+    });
+    expect(unlockChixia.props.disabled).toBe(false);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-theme-unlock-beiming' })
+        .props.disabled,
+    ).toBe(true);
+    await act(async () => {
+      unlockChixia.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('unlock_cave_theme', { item: 'chixia' });
+
+    // 2. 已解锁赤霞与北冥（+6% 灵韵），当前启用赤霞并可一键切换至北冥
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              realm: 2,
+              cave_theme: 'chixia',
+              cave_themes: ['qinglan', 'chixia', 'beiming'],
+              cave_sanctum: {
+                active: 'chixia',
+                unlocked: ['qinglan', 'chixia', 'beiming'],
+                unlocked_count: 3,
+                total_count: 5,
+                basin_bonus_pct: 6,
+              },
+              basin: {
+                unlocked: true,
+                total_levels: 7,
+                need_levels: 4,
+                basin_at: 100,
+                elapsed: 3600,
+                cap_seconds: 86400,
+                min_seconds: 600,
+                fill_pct: 4,
+                full: false,
+                can_collect: true,
+                theme_bonus_pct: 6,
+                rates: { stone: 57, herb: 29, ore: 28, essence: 10 },
+                pending: { stone: 57, herb: 29, ore: 28, essence: 10 },
+              },
+            }}
+            res={{ stone: 500, herb: 200, ore: 300 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={3700}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-art-svg' }).props[
+        'data-theme'
+      ],
+    ).toBe('chixia');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'cave-art-fx-chixia' }),
+    ).toHaveLength(1);
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'cave-sanctum-bonus' }),
+      ),
+    ).toContain('聚宝盆 +6%');
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'cave-basin-theme-bonus' }),
+      ),
+    ).toContain('洞天灵韵 +6%');
+
+    const applyBeiming = rendered.root.findByProps({
+      'data-testid': 'cave-theme-apply-beiming',
+    });
+    await act(async () => {
+      applyBeiming.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('set_cave_theme', { item: 'beiming' });
+  });
+
+  test('丹室满 2 炉成丹显示「一键收取全部丹炉」并触发 claim_all_elixirs', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeCaveInfo();
+    const baseHero = makeHero();
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+
+    // 仅 1 炉完成时不显示一键收取按钮
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={baseHero}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'furnace', seq: 10 }}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'furnace-claim-all-btn' }),
+    ).toHaveLength(0);
+
+    // 2 炉完成时显示一键收取全部丹炉 (2) 并触发 claim_all_elixirs
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              furnace_slots: 3,
+              furnaces: [
+                ...baseHero.furnaces,
+                {
+                  recipe: 'jingang',
+                  fire: 'gentle',
+                  start: 50,
+                  end: 180,
+                  stoke_from: 90,
+                  stoke_to: 140,
+                  stoked: true,
+                  score: 35,
+                },
+                {
+                  recipe: 'jingang',
+                  fire: 'steady',
+                  start: 200,
+                  end: 500,
+                  stoke_from: 300,
+                  stoke_to: 400,
+                  stoked: false,
+                  score: 20,
+                },
+              ],
+            }}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'furnace', seq: 10 }}
+          />,
+        ),
+      );
+    });
+
+    const claimAllBtn = rendered.root.findByProps({
+      'data-testid': 'furnace-claim-all-btn',
+    });
+    expect(textOf(claimAllBtn)).toContain('一键收取全部丹炉 (2)');
+    await act(async () => {
+      claimAllBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('claim_all_elixirs');
+  });
+
+  test('兽苑「一键喂满今日次数」支持切换喂养项并按剩余次数/上限禁用', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeCaveInfo();
+    const baseHero = makeHero();
+    const hero = {
+      ...baseHero,
+      beasts: [
+        {
+          ...baseHero.beasts[0],
+          id: 1,
+          kind: 'lu',
+          fed_today: 2,
+        },
+      ],
+    };
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={hero}
+            res={{ stone: 100, herb: 500, ore: 100 }}
+            pills={{ qi: 3, peiyuan: 0 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'beasts', seq: 11 }}
+          />,
+        ),
+      );
+    });
+
+    // 默认使用灵草一键喂满剩余 4 次
+    const batchBtn = rendered.root.findByProps({
+      'data-testid': 'beast-feed-batch-1',
+    });
+    expect(batchBtn.props.disabled).toBe(false);
+    await act(async () => {
+      batchBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('feed_beast_batch', {
+      beast: 1,
+      item: 'herb',
+      count: 4,
+    });
+
+    // 切换为聚气丹后再次点击一键喂满
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'beast-batch-pick-1-qi' })
+        .props.onClick();
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'beast-feed-batch-1' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('feed_beast_batch', {
+      beast: 1,
+      item: 'qi',
+      count: 4,
+    });
+
+    // 今日喂满(6/6)时按钮禁用
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...hero,
+              beasts: [{ ...hero.beasts[0], fed_today: 6 }],
+            }}
+            res={{ stone: 100, herb: 500, ore: 100 }}
+            pills={{ qi: 3, peiyuan: 0 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'beasts', seq: 11 }}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'beast-feed-batch-1' }).props
+        .disabled,
+    ).toBe(true);
+  });
 });

@@ -167,7 +167,7 @@ func (s *Sect) teamFighters(team []int, now int64) ([]*Fighter, error) {
 
 func (s *Sect) combatPower(d *Disciple, now int64) int {
 	base := s.Power(d)
-	bonusPct := s.OfficerBonuses(now).CombatPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().CombatPct
+	bonusPct := s.OfficerBonuses(now).CombatPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().CombatPct + charmCombatPct(d.Charm)
 	if bonusPct <= 0 {
 		return base
 	}

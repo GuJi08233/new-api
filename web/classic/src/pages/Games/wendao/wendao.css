@@ -2903,3 +2903,292 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   font-size: 12px;
   font-weight: 600;
 }
+
+/* ---------- 问道路引 · 10 档免费月度修仙通行证 ---------- */
+.wd-road {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wd-road-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 40%, var(--wd-line-2));
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    var(--wd-gold-soft) 0%,
+    var(--wd-paper-2) 55%
+  );
+}
+
+.wd-road-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wd-road-title-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wd-road-seal-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, transparent);
+  border-radius: 9px;
+  background: var(--wd-gold-soft);
+  color: var(--wd-gold);
+}
+
+.wd-road-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-road-heading {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.wd-road-free-tag {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 45%, transparent);
+  border-radius: 999px;
+  background: var(--wd-jade-soft);
+  color: var(--wd-jade);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.wd-road-sub {
+  margin: 2px 0 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-road-progress-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--wd-paper-3);
+}
+
+.wd-road-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--wd-jade), var(--wd-gold));
+  transition: width 0.25s ease;
+}
+
+.wd-road-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wd-road-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--wd-line);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+
+.wd-road-source-chip strong {
+  color: var(--wd-jade);
+  font-weight: 700;
+}
+
+.wd-road-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-road-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+
+.wd-road-card.is-claimable {
+  border-color: color-mix(in srgb, var(--wd-red) 50%, transparent);
+  background: linear-gradient(
+    90deg,
+    var(--wd-red-soft) 0%,
+    var(--wd-paper-2) 60%
+  );
+}
+
+.wd-road-card.is-grand {
+  border-color: color-mix(in srgb, var(--wd-gold) 65%, transparent);
+  background: linear-gradient(
+    115deg,
+    var(--wd-gold-soft) 0%,
+    var(--wd-paper-2) 65%
+  );
+}
+
+.wd-road-card.is-claimed {
+  opacity: 0.78;
+}
+
+.wd-road-card-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wd-road-tier-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-3);
+}
+
+.wd-road-card.is-claimable .wd-road-tier-badge {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+
+.wd-road-card.is-grand .wd-road-tier-badge {
+  border-color: var(--wd-gold);
+  background: var(--wd-gold-soft);
+  color: var(--wd-gold);
+}
+
+.wd-road-card.is-claimed .wd-road-tier-badge {
+  border-color: var(--wd-jade);
+  background: var(--wd-jade-soft);
+  color: var(--wd-jade);
+}
+
+.wd-road-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wd-road-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-road-card-head strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+}
+
+.wd-road-pts-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--wd-paper-3);
+  color: var(--wd-ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.wd-road-grand-tag {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, transparent);
+  border-radius: 999px;
+  background: var(--wd-gold-soft);
+  color: var(--wd-gold);
+  font-family: var(--wd-serif);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.wd-road-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.wd-road-reward-chip {
+  padding: 1px 6px;
+  border: 1px solid var(--wd-line);
+  border-radius: 6px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+
+.wd-road-reward-chip.is-featured {
+  border-color: color-mix(in srgb, var(--wd-gold) 55%, transparent);
+  background: var(--wd-gold-soft);
+  color: var(--wd-gold);
+  font-weight: 700;
+}
+
+.wd-road-card-action {
+  flex: none;
+}
+
+.wd-road-done-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--wd-jade-soft);
+  color: var(--wd-jade);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wd-road-lock-label {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-road-progress-fill {
+    transition: none !important;
+  }
+}

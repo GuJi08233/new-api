@@ -66,6 +66,7 @@ import Garden from './Garden';
 import Market from './Market';
 import PathPanel from './PathPanel';
 import { grandArrayEventSentence } from './SectArrayPanel';
+import { expeditionEventSentence } from './ExpeditionPanel';
 import { dailyPending } from './DailyPanel';
 import {
   SectTextProvider,
@@ -231,6 +232,30 @@ const SectPage = () => {
             playSound('sparkle');
             float(grandArrayEventSentence(ev, t), 'gain');
             break;
+          case 'charm':
+          case 'expedition_start':
+            playSound('sparkle');
+            float(expeditionEventSentence(ev, text, t), 'gain');
+            break;
+          case 'expedition_step':
+            playSound(ev.s === 'bold_fail' ? 'lose' : 'coin');
+            float(
+              expeditionEventSentence(ev, text, t),
+              ev.s === 'bold_fail' ? 'bad' : 'gold',
+            );
+            break;
+          case 'expedition_essence':
+            playSound('sparkle');
+            float(expeditionEventSentence(ev, text, t), 'gain');
+            break;
+          case 'expedition':
+            playSound(ev.n === 0 ? 'lose' : 'win');
+            if (ev.n === 1) fireCelebrate(1);
+            float(
+              expeditionEventSentence(ev, text, t),
+              ev.n === 0 ? 'bad' : 'gold',
+            );
+            break;
           case 'mission':
             playSound(ev.n > 0 ? 'coin' : 'lose');
             float(eventSentence(ev, text, t), ev.n > 0 ? 'gold' : 'bad');
@@ -265,7 +290,9 @@ const SectPage = () => {
         }
         if (!['res', 'pill', 'rare', 'layer'].includes(ev.k)) {
           const line =
-            grandArrayEventSentence(ev, t) || eventSentence(ev, text, t);
+            grandArrayEventSentence(ev, t) ||
+            expeditionEventSentence(ev, text, t) ||
+            eventSentence(ev, text, t);
           if (line) lines.push(line);
         }
       }
@@ -679,7 +706,7 @@ const SectPage = () => {
         key: 'missions',
         label: t('派遣'),
         Icon: Compass,
-        dot: readyMissions > 0,
+        dot: readyMissions > 0 || Boolean(sect.expedition?.active),
         badge: readyMissions > 0 ? readyMissions : 0,
         headerMeta: `${listMissions.length}/${sect.mission_slots}`,
       },

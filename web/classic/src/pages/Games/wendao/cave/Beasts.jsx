@@ -205,6 +205,7 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const feeds = getFeedText(t);
   const rules = info.beast;
   const [naming, setNaming] = useState(null);
+  const [pickedBatchFeed, setPickedBatchFeed] = useState(null);
   const out = hero.beast_out === beast.id;
   const kindInfo = kinds[beast.kind];
   const skillInfo = skills[beast.kind];
@@ -268,6 +269,27 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
       ? rules.evolutions[beast.stage]
       : null;
   const fedOut = beast.fed_today >= rules.feeds_per_day;
+  const remainingFeeds = Math.max(0, rules.feeds_per_day - beast.fed_today);
+  const feedAffordableCount = (feed) => {
+    if (!feed) return 0;
+    if (feed.pill) return pills?.[feed.pill] || 0;
+    const cost = feed.cost || {};
+    let maxN = Infinity;
+    for (const [k, need] of Object.entries(cost)) {
+      if (need > 0) {
+        maxN = Math.min(maxN, Math.floor((res?.[k] || 0) / need));
+      }
+    }
+    return Number.isFinite(maxN) ? Math.max(0, maxN) : 0;
+  };
+  const batchFeed =
+    (pickedBatchFeed && rules.feeds.find((f) => f.key === pickedBatchFeed)) ||
+    rules.feeds.find((f) => feedAffordableCount(f) > 0) ||
+    rules.feeds[0];
+  const batchCanCount = Math.min(
+    remainingFeeds,
+    feedAffordableCount(batchFeed),
+  );
   const modTags = beastModTags(beast.mods, t);
   const maxAptitude = info.beast_bonds?.max_aptitude ?? 5;
   const refinePill = info.beast_bonds?.refine_pill || 'marrow';
@@ -488,6 +510,42 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
           {t('放生')}
         </Button>
       </div>
+      {batchFeed && (
+        <div
+          className='cv-beast-batch'
+          data-testid={`beast-batch-bar-${beast.id}`}
+        >
+          <div className='cv-beast-batch-picks'>
+            {rules.feeds.map((feed) => (
+              <button
+                key={feed.key}
+                type='button'
+                data-testid={`beast-batch-pick-${beast.id}-${feed.key}`}
+                className={`cv-beast-batch-pick${batchFeed.key === feed.key ? ' is-active' : ''}`}
+                onClick={() => setPickedBatchFeed(feed.key)}
+              >
+                {feeds[feed.key]}
+              </button>
+            ))}
+          </div>
+          <Button
+            size='small'
+            theme='solid'
+            icon={<Sparkles size={12} />}
+            data-testid={`beast-feed-batch-${beast.id}`}
+            disabled={busy || capped || fedOut || batchCanCount < 1}
+            onClick={() =>
+              act('feed_beast_batch', {
+                beast: beast.id,
+                item: batchFeed.key,
+                count: remainingFeeds,
+              })
+            }
+          >
+            {t('一键喂满今日次数')}
+          </Button>
+        </div>
+      )}
       <p className='cv-room-desc'>
         {t(
           '今天喂了 {{n}} / {{max}} 次；喂一次经验：灵草 {{herb}}、聚气丹 {{qi}}、培元丹 {{py}}',

@@ -51,6 +51,8 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	info["max_item_stack"] = wendao.MaxItemStack
 	info["officers"] = wendao.OfficerRulesOf()
 	info["grand_array"] = wendao.GrandArrayRulesOf()
+	info["charms"] = wendao.CharmRulesOf()
+	info["expedition"] = wendao.ExpeditionRulesOf()
 	info["path"] = gin.H{
 		"sects": wendao.NpcSects, "rank_merit": wendao.RankMerit, "rank_realm": wendao.RankRealm,
 		"rank_stipend": wendao.RankStipend, "found_realm": wendao.FoundRealm, "found_cost": wendao.FoundCost,
@@ -205,6 +207,10 @@ func actSect(c *gin.Context) {
 			var err error
 			if evs, err = s.Apply(req, now); err != nil {
 				return err
+			}
+			// 苍穹远征结算的器魂记入主角器魂库存(若有主角)。
+			if req.Type == "expedition_step" {
+				save.CreditExpeditionEssence(evs)
 			}
 			// 宗门弟子领每日功课，宗门多记对应笔数贡献。
 			if req.Type == "daily_claim" {

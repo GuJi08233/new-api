@@ -310,36 +310,36 @@ type Ev struct {
 
 // Fight 是一间房的全部状态。
 type Fight struct {
-	Tick   int
-	Rng    uint32
-	W, H   int
-	Solid  []bool
-	Rocks  []bool
-	BossX  int
-	BossY  int
-	P      Player
-	Beast  *BeastState
+	Tick    int
+	Rng     uint32
+	W, H    int
+	Solid   []bool
+	Rocks   []bool
+	BossX   int
+	BossY   int
+	P       Player
+	Beast   *BeastState
 	Foes    []*Foe
 	Shots   []*Shot
 	Strikes []*Strike
 	Drops   []*Drop
-	Waves  [][]Group
-	Wave   int
-	Marks  []Mark
-	MarkT  int
-	NextId int
-	Kills  int
-	Stones int
-	Taken  int
-	Dealt  int
-	Prev   int
-	Over   bool
-	Won    bool
-	Hash   uint32
-	Events []Ev
-	Mods   Mods
-	FoeHP  int
-	FoeDmg int
+	Waves   [][]Group
+	Wave    int
+	Marks   []Mark
+	MarkT   int
+	NextId  int
+	Kills   int
+	Stones  int
+	Taken   int
+	Dealt   int
+	Prev    int
+	Over    bool
+	Won     bool
+	Hash    uint32
+	Events  []Ev
+	Mods    Mods
+	FoeHP   int
+	FoeDmg  int
 }
 
 // markTicks 是出怪标记亮多久；autoAimRange 是自动瞄准最远多少像素。
@@ -1016,6 +1016,76 @@ func (f *Fight) cast(s SkillSpec) {
 		p.ShadowDir = p.Face
 		p.Hurt = max(p.Hurt, s.Ticks+12)
 		f.ev("shadow", p.X, p.Y, p.ShadowDir)
+	case "sword_rain":
+		var target *Foe
+		bestD := 0
+		for _, e := range f.Foes {
+			if e.HP <= 0 {
+				continue
+			}
+			a := angleOf(e.X-p.X, e.Y-p.Y)
+			if angleGap(a, p.Face) > 12 {
+				continue
+			}
+			d := dist2(e.X, e.Y, p.X, p.Y)
+			if target == nil || d < bestD {
+				target, bestD = e, d
+			}
+		}
+		tx := p.X + px(220)*cosOf(p.Face)/trig
+		ty := p.Y + px(220)*sinOf(p.Face)/trig
+		if target != nil {
+			tx, ty = target.X, target.Y
+			if near(tx, ty, p.X, p.Y, px(90)) {
+				fa := p.Face
+				if tx != p.X || ty != p.Y {
+					fa = angleOf(tx-p.X, ty-p.Y)
+				}
+				tx = p.X + px(160)*cosOf(fa)/trig
+				ty = p.Y + px(160)*sinOf(fa)/trig
+			}
+		}
+		perp := (p.Face + 16) & (Dirs - 1)
+		off := px(6)
+		for i := 0; i < s.Count; i++ {
+			lat := 2*i - (s.Count - 1)
+			latOff := lat * px(5)
+			backOff := abs(lat) * px(2)
+			sx := p.X + latOff*cosOf(perp)/trig - backOff*cosOf(p.Face)/trig
+			sy := p.Y + latOff*sinOf(perp)/trig - backOff*sinOf(p.Face)/trig
+			dir := p.Face
+			if tx != sx || ty != sy {
+				dir = angleOf(tx-sx, ty-sy)
+			}
+			ox, oy := sx+off*cosOf(dir)/trig, sy+off*sinOf(dir)/trig
+			if f.solidAt(fdiv(sx, Tile), fdiv(sy, Tile)) || f.solidAt(fdiv(ox, Tile), fdiv(oy, Tile)) {
+				sx, sy = p.X, p.Y
+				dir = (p.Face + lat/3) & (Dirs - 1)
+			}
+			f.shoot(sx, sy, px(4), dir, s.Speed, s.Radius, dmg, s.Life, s.Pierce+f.Mods.Pierce, false, "sword_rain")
+		}
+		f.ev("sword_rain", p.X, p.Y, p.Face)
+	case "void_nova":
+		reach := px(s.Radius)
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock)
+				if e.HP > 0 && s.Ticks > e.Slow {
+					e.Slow = s.Ticks
+				}
+			}
+		}
+		kept := f.Shots[:0]
+		for _, sh := range f.Shots {
+			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach+sh.R) {
+				f.ev("deflect", sh.X, sh.Y, 0)
+				continue
+			}
+			kept = append(kept, sh)
+		}
+		f.Shots = kept
+		p.Hurt = max(p.Hurt, 18)
+		f.ev("void_nova", p.X, p.Y, s.Radius)
 	}
 }
 

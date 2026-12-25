@@ -41,6 +41,8 @@ type Disciple struct {
 	TeacherId   int     `json:"teacher_id,omitempty"`
 	TeacherName *[3]int `json:"teacher_name,omitempty"`
 	Generation  int     `json:"generation"`
+	// Charm 是宗门赐予弟子的专属佩印(0 无, 1 青锋剑印 +15%战力, 2 玄铁甲印 +25%战力, 3 灵玉符印 +20%修炼速度)。
+	Charm int `json:"charm,omitempty"`
 }
 
 // Candidate 是招募处的一个候选弟子。
@@ -94,7 +96,7 @@ var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bot
 	"break_fail": true, "talent": true, "mission": true, "event": true, "tournament": true, "arena": true,
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
 	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true,
-	"grand_array": true, "grand_array_stance": true}
+	"grand_array": true, "grand_array_stance": true, "charm": true, "expedition": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {
@@ -159,6 +161,11 @@ type Sect struct {
 	Chronicles   []ChronicleEntry `json:"chronicles,omitempty"`
 	// GrandArray 是宗门护山大阵(主殿 3 级解锁，0..5 级与五行阵势)。
 	GrandArray *GrandArray `json:"grand_array,omitempty"`
+	// Expedition 是正在进行中的三阶段苍穹远征；ExpeditionClears 是累计通关次数，ExpeditionDay/Runs 记当日出发次数。
+	Expedition       *Expedition `json:"expedition,omitempty"`
+	ExpeditionClears int         `json:"expedition_clears,omitempty"`
+	ExpeditionDay    string      `json:"expedition_day,omitempty"`
+	ExpeditionRuns   int         `json:"expedition_runs,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -226,6 +233,14 @@ func (s *Sect) normalize() {
 		if d.Generation < 1 {
 			d.Generation = 1
 		}
+		if d.Charm < CharmNone || d.Charm > CharmJade {
+			d.Charm = CharmNone
+		}
+		if s.Expedition == nil && d.Mission == ExpeditionMissionMarker {
+			d.Mission = 0
+		} else if s.inExpedition(d.Id) {
+			d.Mission = ExpeditionMissionMarker
+		}
 	}
 	if s.GrandArray != nil {
 		s.GrandArray.Level = min(max(s.GrandArray.Level, 0), GrandArrayMaxLevel)
@@ -273,6 +288,9 @@ func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
 		rate *= workExp
 	}
 	if pct := s.GrandArrayBonuses().CultivatePct; pct > 0 {
+		rate *= 1 + float64(pct)/100
+	}
+	if pct := charmCultivatePct(d.Charm); pct > 0 {
 		rate *= 1 + float64(pct)/100
 	}
 	return rate
@@ -554,6 +572,7 @@ type Action struct {
 	Post     string `json:"post,omitempty"`
 	Option   string `json:"option,omitempty"`
 	Element  int    `json:"element,omitempty"`
+	Key      string `json:"key,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 }
@@ -628,6 +647,16 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.upgradeArray()
 	case "switch_array":
 		more, err = s.switchArray(a.Element, now)
+	case "bestow_charm":
+		discipleId := a.Id
+		if discipleId == 0 {
+			discipleId = a.Disciple
+		}
+		more, err = s.bestowCharm(discipleId, a.Item, now)
+	case "start_expedition":
+		more, err = s.startExpedition(a.Key, a.Team, now)
+	case "expedition_step":
+		more, err = s.expeditionStep(a.Option, now)
 	default:
 		err = ErrAction
 	}
@@ -967,7 +996,7 @@ func (s *Sect) dismiss(id int) ([]Ev, error) {
 	if d == nil {
 		return nil, ErrAction
 	}
-	if d.Mission != 0 || d.Outpost != 0 || len(s.Disciples) <= 1 {
+	if d.Mission != 0 || d.Outpost != 0 || s.inExpedition(id) || len(s.Disciples) <= 1 {
 		return nil, ErrUnavailable
 	}
 	s.Disciples = slices.DeleteFunc(s.Disciples, func(other *Disciple) bool { return other.Id == id })

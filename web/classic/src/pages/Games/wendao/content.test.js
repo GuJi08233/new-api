@@ -255,7 +255,7 @@ describe('问道的内容在前端都有文案与画像', () => {
     }
   });
 
-  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 40 项仙途图鉴文案完整', () => {
+  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 44 项仙途图鉴文案完整', () => {
     const gxMeta = getGuixuSeaMeta(t);
     expect(gxMeta.title).toBeTruthy();
     expect(GUIXU_SEA_NODES).toHaveLength(8);
@@ -266,10 +266,12 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(hasEnemyArt('array_warden')).toBe(true);
     expect(hasEnemyArt('array_node')).toBe(true);
     expect(hasEnemyArt('gx_leviathan')).toBe(true);
+    expect(hasEnemyArt('leviathan')).toBe(true);
     expect(hasEnemyArt('mirror_cultivator')).toBe(true);
     expect(enemyNames.array_warden).toBeTruthy();
     expect(enemyNames.array_node).toBeTruthy();
     expect(enemyNames.gx_leviathan).toBeTruthy();
+    expect(enemyNames.leviathan).toBeTruthy();
     expect(enemyNames.mirror_cultivator).toBeTruthy();
 
     // 问心登顶(steps >= 50) 在第一块界碑触发额外对白，未登顶时不触发。
@@ -288,20 +290,24 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(summitLines.length).toBeGreaterThan(baseLines.length);
     expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
 
-    // 40 项仙途图鉴文案与 33+ 称号名表完整
+    // 44 项仙途图鉴文案与 37+ 称号名表完整
     const codexText = getCodexText(t);
-    expect(Object.keys(codexText)).toHaveLength(40);
+    expect(Object.keys(codexText)).toHaveLength(44);
     for (const [id, entry] of Object.entries(codexText)) {
       expect(entry.name, `codex ${id} name`).toBeTruthy();
       expect(entry.desc, `codex ${id} desc`).toBeTruthy();
     }
     const titleNames = getCodexTitleNames(t);
-    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(33);
+    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(37);
     for (const key of [
       'tower_floor_5',
       'tower_floor_15',
       'gear_enchant',
       'world_explorer',
+      'expedition_clear',
+      'cave_themes',
+      'road_tier_5',
+      'leviathan_slayer',
     ]) {
       expect(codexText[key]?.name).toBeTruthy();
       expect(codexText[key]?.desc).toBeTruthy();
@@ -311,6 +317,10 @@ describe('问道的内容在前端都有文案与画像', () => {
       'spire_warden',
       'rune_artisan',
       'realm_wanderer',
+      'expedition_marshal',
+      'sanctum_lord',
+      'dao_devotee',
+      'tide_vanquisher',
     ]) {
       expect(titleNames[titleKey]).toBeTruthy();
     }

@@ -19,9 +19,24 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Anvil, Droplets, Flame, PawPrint, Sparkles, Wind } from 'lucide-react';
+import {
+  Anvil,
+  Check,
+  Droplets,
+  Flame,
+  Lock,
+  Mountain,
+  PawPrint,
+  Sparkles,
+  Wind,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CostChips, canAfford, formatAmount } from '../../sect/parts';
+import {
+  CostChips,
+  canAfford,
+  formatAmount,
+  useSectText,
+} from '../../sect/parts';
 import CaveArt from '../art/CaveArt';
 import Beasts from './Beasts';
 import Forge from './Forge';
@@ -105,6 +120,156 @@ const VALID_VIEWS = new Set([
   'meridian',
 ]);
 
+const DEFAULT_CAVE_THEMES = [
+  { key: 'qinglan', min_realm: 0, cost: {}, default: true },
+  { key: 'chixia', min_realm: 1, cost: { stone: 300, herb: 150 } },
+  { key: 'beiming', min_realm: 2, cost: { stone: 500, ore: 250 } },
+  { key: 'wanyao', min_realm: 3, cost: { stone: 700, herb: 350 } },
+  { key: 'guixu', min_realm: 4, cost: { stone: 1000 }, essence: 50 },
+];
+
+const getCaveThemeMeta = (t) => ({
+  qinglan: { name: t('青岚幽谷'), desc: t('青山云岚，灵雾绕谷') },
+  chixia: { name: t('赤霞丹峰'), desc: t('晚霞映峰，丹炉生辉') },
+  beiming: { name: t('北冥雪阁'), desc: t('寒月映雪，冰晶凝神') },
+  wanyao: { name: t('万妖灵林'), desc: t('古竹翠林，流萤逐影') },
+  guixu: { name: t('归墟星殿'), desc: t('星环悬空，万象归墟') },
+});
+
+// 洞天画境：5 套水墨洞府主题切换条。每解锁 1 套非默认主题，灵脉聚宝盆产率永久 +3%（最高 +12%），零游戏币。
+const CaveSanctumBar = ({ info, hero, res, busy, act }) => {
+  const { t } = useTranslation();
+  const sectText = useSectText();
+  const themeMeta = getCaveThemeMeta(t);
+  const rules = info?.cave_themes;
+  const specs = rules?.themes?.length ? rules.themes : DEFAULT_CAVE_THEMES;
+  const bonusPerTheme = rules?.bonus_per_theme ?? 3;
+  const activeKey =
+    hero.cave_theme || hero.cave_sanctum?.active || rules?.default || 'qinglan';
+  const unlockedList = hero.cave_themes?.length
+    ? hero.cave_themes
+    : hero.cave_sanctum?.unlocked?.length
+      ? hero.cave_sanctum.unlocked
+      : ['qinglan'];
+  const unlockedSet = new Set(['qinglan', ...unlockedList]);
+  const extraUnlocked = specs.filter(
+    (spec) => !spec.default && unlockedSet.has(spec.key),
+  ).length;
+  const bonusPct =
+    hero.cave_sanctum?.basin_bonus_pct ?? extraUnlocked * bonusPerTheme;
+  const activeName = themeMeta[activeKey]?.name || activeKey;
+
+  return (
+    <section
+      className={`cv-sanctum is-theme-${activeKey}`}
+      data-testid='cave-sanctum-bar'
+      aria-label={t('洞天画境')}
+    >
+      <div className='cv-sanctum-head'>
+        <span className='cv-sanctum-title'>
+          <Mountain size={15} aria-hidden />
+          <strong>{t('洞天画境')}</strong>
+          <span className='cv-sanctum-active' data-testid='cave-sanctum-active'>
+            {activeName}
+          </span>
+        </span>
+        <span
+          className='cv-sanctum-bonus na-tabular-nums'
+          data-testid='cave-sanctum-bonus'
+        >
+          {t('聚宝盆 +{{n}}%', { n: bonusPct })}
+        </span>
+      </div>
+
+      <div className='cv-sanctum-grid'>
+        {specs.map((spec) => {
+          const meta = themeMeta[spec.key] || { name: spec.key, desc: '' };
+          const isUnlocked = spec.default || unlockedSet.has(spec.key);
+          const isActive = activeKey === spec.key;
+          const realmLocked = (hero.realm || 0) < (spec.min_realm || 0);
+          const shortEssence =
+            (spec.essence || 0) > 0 && (hero.essence || 0) < spec.essence;
+          const shortRes = !canAfford(spec.cost || {}, res);
+          const realmLabel =
+            sectText.realms?.[spec.min_realm] ||
+            t('境界 {{n}}', { n: spec.min_realm });
+
+          return (
+            <div
+              key={spec.key}
+              className={`cv-theme-card is-${spec.key}${isActive ? ' is-active' : ''}${isUnlocked ? ' is-unlocked' : ' is-locked'}`}
+              data-testid={`cave-theme-${spec.key}`}
+            >
+              <div className='cv-theme-top'>
+                <span
+                  className={`cv-theme-swatch is-${spec.key}`}
+                  aria-hidden
+                />
+                <strong>{meta.name}</strong>
+                {isActive && (
+                  <span className='cv-theme-badge is-active'>
+                    <Check size={11} aria-hidden />
+                    {t('当前')}
+                  </span>
+                )}
+              </div>
+              <p className='cv-theme-desc'>{meta.desc}</p>
+              {isUnlocked ? (
+                <div className='cv-theme-foot'>
+                  <span className='cv-theme-tag'>
+                    {spec.default
+                      ? t('默认洞天')
+                      : t('灵韵 +{{n}}%', { n: bonusPerTheme })}
+                  </span>
+                  {!isActive && (
+                    <Button
+                      size='small'
+                      theme='light'
+                      data-testid={`cave-theme-apply-${spec.key}`}
+                      disabled={busy}
+                      onClick={() => act('set_cave_theme', { item: spec.key })}
+                    >
+                      {t('启用')}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className='cv-theme-foot is-unlock'>
+                  <div className='cv-theme-req'>
+                    {realmLocked && (
+                      <span className='cv-theme-lock'>
+                        <Lock size={11} aria-hidden />
+                        {t('需{{realm}}', { realm: realmLabel })}
+                      </span>
+                    )}
+                    <CostChips cost={spec.cost || {}} have={res} />
+                    {spec.essence > 0 && (
+                      <span
+                        className={`mr-ess-chip na-tabular-nums${shortEssence ? ' is-short' : ''}`}
+                      >
+                        {t('器魂 × {{n}}', { n: spec.essence })}
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    size='small'
+                    theme='solid'
+                    data-testid={`cave-theme-unlock-${spec.key}`}
+                    disabled={busy || realmLocked || shortRes || shortEssence}
+                    onClick={() => act('unlock_cave_theme', { item: spec.key })}
+                  >
+                    {t('解锁')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
 // 灵脉聚宝盆：洞府屋子总等级达到 4 级后自动凝聚灵石、灵草、玄铁与器魂（上限 24 小时），不发游戏币。
 const SpiritBasinCard = ({ basin, now, busy, act }) => {
   const { t } = useTranslation();
@@ -183,6 +348,14 @@ const SpiritBasinCard = ({ basin, now, busy, act }) => {
         <span className='cv-basin-title'>
           <Sparkles size={15} aria-hidden />
           <strong>{t('灵脉聚宝盆')}</strong>
+          {basin.theme_bonus_pct > 0 && (
+            <span
+              className='cv-basin-theme-bonus na-tabular-nums'
+              data-testid='cave-basin-theme-bonus'
+            >
+              {t('洞天灵韵 +{{n}}%', { n: basin.theme_bonus_pct })}
+            </span>
+          )}
         </span>
         <span
           className='cv-basin-pct na-tabular-nums'
@@ -287,11 +460,17 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
     { key: 'meridian', label: t('经脉'), badge: 0 },
   ];
 
+  const activeTheme = hero.cave_theme || hero.cave_sanctum?.active || 'qinglan';
+
   return (
     <div className='cv-cave'>
-      <div className='cv-hero-art'>
-        <CaveArt levels={hero.cave} />
+      <div
+        className={`cv-hero-art is-theme-${activeTheme}`}
+        data-cave-theme={activeTheme}
+      >
+        <CaveArt levels={hero.cave} theme={activeTheme} />
       </div>
+      <CaveSanctumBar info={info} hero={hero} res={res} busy={busy} act={act} />
       <SpiritBasinCard basin={hero.basin} now={now} busy={busy} act={act} />
       <div className='cv-views' role='tablist' aria-label={t('洞府')}>
         {views.map(({ key, label, badge }) => (

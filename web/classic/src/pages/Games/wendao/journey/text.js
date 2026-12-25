@@ -2264,6 +2264,7 @@ export const getGuixuEnemyNames = (t) => ({
   array_warden: t('守阵古尊'),
   array_node: t('阵眼'),
   gx_leviathan: t('沧溟古鲲'),
+  leviathan: t('沧溟古鲲'),
   mirror_cultivator: t('镜影修士'),
 });
 
@@ -2302,6 +2303,10 @@ export const getCodexTitleNames = (t) => ({
   spire_warden: t('星渊尊者'),
   rune_artisan: t('灵纹巧匠'),
   realm_wanderer: t('山河行者'),
+  expedition_marshal: t('远征统帅'),
+  sanctum_lord: t('洞天之主'),
+  dao_devotee: t('问道笃行'),
+  tide_vanquisher: t('镇海剑尊'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -2322,7 +2327,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 40 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 44 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -2483,6 +2488,22 @@ export const getCodexText = (t) => ({
   world_explorer: {
     name: t('山河遍游'),
     desc: t('走完青岚山、赤霞原、北冥寒渊、万妖林四地山河奇遇'),
+  },
+  expedition_clear: {
+    name: t('苍穹远征'),
+    desc: t('派遣宗门弟子完成至少一次三阶段苍穹远征并凯旋而归'),
+  },
+  cave_themes: {
+    name: t('洞天大成'),
+    desc: t('解锁至少 3 座洞府洞天画境主题，汇聚洞天灵韵'),
+  },
+  road_tier_5: {
+    name: t('道行精进'),
+    desc: t('在月度免费通行证「问道路引」中至少达到第 5 档'),
+  },
+  leviathan_slayer: {
+    name: t('镇海伏鲲'),
+    desc: t('潜入归墟深海，击败镇守沧溟漩涡的太古首领沧溟古鲲'),
   },
 });
 

@@ -24,6 +24,7 @@ import {
   BTN_ATTACK,
   BTN_DODGE,
   BTN_SKILL,
+  BTN_SWAP,
   content,
   createFight,
   decodeInputs,
@@ -567,6 +568,157 @@ describe('doufa engine', () => {
         ...tc.want,
       });
     }
+  });
+
+  test('supports chakram, staff, sword_rain, void_nova, and leviathan with exact Go per-tick parity', () => {
+    expect(content.weapon_pool).toContain('chakram');
+    expect(content.weapon_pool).toContain('staff');
+
+    // chakram fires twin piercing spread shots
+    const chakramFight = createFight(
+      61,
+      trialSetup('ranger', ['chakram', 'staff'], 'sword_rain', 'frost'),
+    );
+    expect(chakramFight).not.toBeNull();
+    step(chakramFight, pack(-1, 0, BTN_ATTACK));
+    const chakramShots = chakramFight.shots.filter(
+      (s) => !s.hostile && s.kind === 'chakram',
+    );
+    expect(chakramShots).toHaveLength(2);
+    expect(chakramShots[0].pierce).toBe(2);
+    expect(chakramShots[0].dmg).toBe(11);
+
+    // staff sweeps wide melee arc and knocks foes back
+    const staffFight = createFight(62, {
+      ...trialSetup('warrior', ['staff', 'chakram'], 'void_nova', 'frost'),
+      waves: [[{ foe: 'beetle', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(staffFight, 0);
+    staffFight.foes[0].x = staffFight.p.x + 7800;
+    staffFight.foes[0].y = staffFight.p.y;
+    const staffHp0 = staffFight.foes[0].hp;
+    step(staffFight, pack(-1, 0, BTN_ATTACK));
+    expect(staffFight.foes[0].hp).toBe(staffHp0 - 28);
+    expect(staffFight.foes[0].kx).toBeGreaterThan(0);
+
+    // sword_rain launches 10 piercing spirit swords
+    const rainFight = createFight(63, {
+      ...trialSetup('ranger', ['chakram'], 'sword_rain', 'frost'),
+      waves: [[{ foe: 'troll', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(rainFight, 0);
+    step(rainFight, pack(-1, 0, BTN_SKILL));
+    const blades = rainFight.shots.filter(
+      (s) => !s.hostile && s.kind === 'sword_rain',
+    );
+    expect(blades).toHaveLength(10);
+    expect(blades[0].pierce).toBe(1);
+    expect(rainFight.events.some((e) => e.k === 'sword_rain')).toBe(true);
+
+    // void_nova deals AoE damage, slows for 150 ticks, knocks back, and clears hostile shots
+    const novaFight = createFight(64, {
+      ...trialSetup('mage', ['staff'], 'void_nova', 'frost'),
+      waves: [[{ foe: 'beetle', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(novaFight, 0);
+    novaFight.foes[0].x = novaFight.p.x + 12000;
+    novaFight.foes[0].y = novaFight.p.y;
+    novaFight.shots.push({
+      id: 999,
+      x: novaFight.p.x + 10000,
+      y: novaFight.p.y,
+      vx: -200,
+      vy: 0,
+      r: 700,
+      a: 32,
+      dmg: 10,
+      hostile: true,
+      life: 60,
+      pierce: 0,
+      hit: [],
+      kind: 'leviathan',
+      splash: 0,
+      knock: 0,
+      slow: 0,
+    });
+    step(novaFight, pack(-1, -1, BTN_SKILL));
+    expect(novaFight.foes[0].hp).toBe(novaFight.foes[0].maxHp - 32);
+    expect(novaFight.foes[0].slow).toBe(149);
+    expect(novaFight.shots).toHaveLength(0);
+    expect(novaFight.events.some((e) => e.k === 'void_nova')).toBe(true);
+
+    // Go <-> JS per-tick hash identity across full Leviathan Phase 1 + Phase 2 battles
+    const runScript = (seed, setup) => {
+      const f = createFight(seed, setup);
+      expect(f).not.toBeNull();
+      for (let t = 0; t < 1100 && !f.over; t++) {
+        let move = 48;
+        if (t >= 70) {
+          if (t % 90 < 30) move = 0;
+          else if (t % 90 < 60) move = 32;
+          else move = 48;
+        }
+        let buttons = 0;
+        if (t >= 52 && t % 2 === 0) buttons |= BTN_ATTACK;
+        if (t >= 60 && t % 120 === 0) buttons |= BTN_SKILL;
+        if (t >= 75 && t % 150 === 0) buttons |= BTN_DODGE;
+        if (t >= 180 && t % 180 === 0) buttons |= BTN_SWAP;
+        step(f, pack(move, -1, buttons));
+      }
+      return summary(f);
+    };
+
+    expect(
+      runScript(20260601, {
+        cls: 'ranger',
+        skill: 'sword_rain',
+        weapons: ['chakram', 'staff'],
+        room: 'frost',
+        waves: [[{ foe: 'leviathan', n: 1 }]],
+        mods: { damage: 120, vigor: 350, regen: 100 },
+      }),
+    ).toEqual({
+      tick: 419,
+      hp: 400,
+      mp: 9800,
+      x: 34566,
+      y: 4220,
+      kills: 5,
+      stones: 11,
+      taken: 60,
+      dealt: 1427,
+      wave: 1,
+      foes: 0,
+      over: true,
+      won: true,
+      hash: 746356393,
+    });
+
+    expect(
+      runScript(20260602, {
+        cls: 'warrior',
+        skill: 'void_nova',
+        weapons: ['staff', 'chakram'],
+        room: 'frost',
+        waves: [[{ foe: 'leviathan', n: 1 }]],
+        mods: { damage: 120, vigor: 350, regen: 100 },
+      }),
+    ).toEqual({
+      tick: 485,
+      hp: 425,
+      mp: 3580,
+      x: 49375,
+      y: 4200,
+      kills: 5,
+      stones: 10,
+      taken: 89,
+      dealt: 1398,
+      wave: 1,
+      foes: 0,
+      over: true,
+      won: true,
+      hash: 633644914,
+    });
   });
 
   test('rejects an unknown class or room', () => {

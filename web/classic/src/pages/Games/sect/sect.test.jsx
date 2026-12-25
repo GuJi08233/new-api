@@ -1562,4 +1562,387 @@ describe('M4 宗门移动端重构核心契约', () => {
       tree.unmount();
     });
   });
+
+  test('弟子佩印徽章与一键赐予佩印条调用 bestow_charm，远征中弟子显示远征状态且不可赐印', async () => {
+    const { value } = makeShell();
+    const actMock = mock(() => Promise.resolve(true));
+    const sect = makeSect({
+      res: { stone: 2000, herb: 1000, ore: 1000, rep: 100 },
+      charms: [
+        { id: 1, key: 'sword', cost: { stone: 300, ore: 120 }, combat_pct: 15 },
+        {
+          id: 2,
+          key: 'armor',
+          cost: { stone: 600, ore: 280, herb: 100 },
+          combat_pct: 25,
+        },
+        {
+          id: 3,
+          key: 'jade',
+          cost: { stone: 400, herb: 240, ore: 60 },
+          cultivate_pct: 20,
+        },
+      ],
+      expedition: {
+        active: {
+          site: 'ember_ruin',
+          team: [2],
+          stage: 1,
+          loot: {},
+          team_power: 200,
+          stage_power: 85,
+          bold_chance: 90,
+          steady_chance: 98,
+        },
+        clears: 0,
+        runs_today: 1,
+        daily_limit: 2,
+        min_team: 2,
+        max_team: 3,
+        max_stage: 3,
+        sites: [],
+      },
+      disciples: [
+        {
+          id: 1,
+          name: [0, 0, 1],
+          element: 0,
+          talent: 3,
+          trait: 'diligent',
+          realm: 1,
+          layer: 3,
+          exp: 40,
+          need: 100,
+          rate: 20,
+          power: 220,
+          combat_power: 253,
+          job: 'cultivate',
+          mission: 0,
+          outpost: 0,
+          injured: 0,
+          break_chance: 0,
+          qi_ready: 0,
+          generation: 1,
+          charm: 1,
+        },
+        {
+          id: 2,
+          name: [1, 2, 3],
+          element: 1,
+          talent: 2,
+          trait: 'steady',
+          realm: 1,
+          layer: 2,
+          exp: 20,
+          need: 100,
+          rate: 0,
+          power: 200,
+          combat_power: 200,
+          job: 'cultivate',
+          mission: -1,
+          outpost: 0,
+          injured: 0,
+          break_chance: 0,
+          qi_ready: 0,
+          generation: 1,
+          charm: 0,
+        },
+      ],
+    });
+
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Disciples
+            sect={sect}
+            lineage={null}
+            now={BASE_NOW}
+            elapsed={0}
+            busy={false}
+            act={actMock}
+            actLineage={mock()}
+          />,
+          value,
+        ),
+      );
+    });
+
+    // 弟子 1 展示已佩戴的青锋剑印徽章，点击「更换佩印」展开 3 种佩印。
+    const badge = tree.root.findByProps({
+      'data-testid': 'disciple-charm-badge-1',
+    });
+    expect(textOf(badge)).toContain('青锋剑印');
+    expect(textOf(badge)).toContain('+15% 战力');
+
+    // 远征中弟子 2 显示远征状态，且无赐予佩印按钮。
+    expect(textOf(tree.root)).toContain('苍穹远征中 · 焚天古墟');
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'disciple-charm-toggle-2' }),
+    ).toHaveLength(0);
+
+    const toggleBtn = tree.root.findByProps({
+      'data-testid': 'disciple-charm-toggle-1',
+    });
+    await act(async () => {
+      toggleBtn.props.onClick();
+    });
+
+    const strip = tree.root.findByProps({
+      'data-testid': 'disciple-charm-strip-1',
+    });
+    expect(textOf(strip)).toContain('玄铁甲印');
+    expect(textOf(strip)).toContain('灵玉符印');
+
+    // 已佩戴的剑印按钮禁用；点击灵玉符印触发 bestow_charm。
+    expect(
+      strip.findByProps({ 'data-testid': 'disciple-charm-btn-1-sword' }).props
+        .disabled,
+    ).toBe(true);
+    const jadeBtn = strip.findByProps({
+      'data-testid': 'disciple-charm-btn-1-jade',
+    });
+    expect(jadeBtn.props.disabled).toBe(false);
+    await act(async () => {
+      await jadeBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('bestow_charm', {
+      id: 1,
+      item: 'jade',
+    });
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('Missions 分段切换至苍穹远征：支持选址编队出发及三阶段战术交互', async () => {
+    const { value } = makeShell();
+    const actMock = mock(() => Promise.resolve(true));
+
+    const sites = [
+      {
+        key: 'ember_ruin',
+        min_hall: 3,
+        min_realm: 1,
+        power: 85,
+        stage_loot: { stone: 180, herb: 90, ore: 60, rep: 15 },
+        stage_essence: 12,
+        clear_bonus: { stone: 260, herb: 130, ore: 90, rep: 25 },
+        clear_essence: 18,
+        rare_pool: 'zhuguo',
+        rare_pct: 25,
+        unlocked: true,
+      },
+      {
+        key: 'frost_palace',
+        min_hall: 4,
+        min_realm: 2,
+        power: 240,
+        stage_loot: { stone: 360, herb: 180, ore: 120, rep: 30 },
+        stage_essence: 24,
+        clear_bonus: { stone: 520, herb: 260, ore: 180, rep: 45 },
+        clear_essence: 32,
+        rare_pool: 'lingzhi',
+        rare_pct: 30,
+        unlocked: false,
+      },
+      {
+        key: 'star_isle',
+        min_hall: 5,
+        min_realm: 3,
+        power: 680,
+        stage_loot: { stone: 640, herb: 320, ore: 240, rep: 50 },
+        stage_essence: 40,
+        clear_bonus: { stone: 920, herb: 460, ore: 360, rep: 75 },
+        clear_essence: 55,
+        rare_pool: 'lotus',
+        rare_pct: 35,
+        unlocked: false,
+      },
+    ];
+
+    const idleSect = makeSect({
+      disciples: [
+        {
+          id: 1,
+          name: [0, 0, 1],
+          element: 0,
+          talent: 3,
+          trait: 'diligent',
+          realm: 1,
+          layer: 3,
+          exp: 40,
+          need: 100,
+          rate: 20,
+          power: 50,
+          combat_power: 60,
+          job: 'cultivate',
+          mission: 0,
+          outpost: 0,
+          injured: 0,
+          break_chance: 0,
+          qi_ready: 0,
+          generation: 1,
+          charm: 1,
+        },
+        {
+          id: 2,
+          name: [1, 2, 3],
+          element: 1,
+          talent: 3,
+          trait: 'lucky',
+          realm: 1,
+          layer: 4,
+          exp: 20,
+          need: 100,
+          rate: 15,
+          power: 55,
+          combat_power: 55,
+          job: 'cultivate',
+          mission: 0,
+          outpost: 0,
+          injured: 0,
+          break_chance: 0,
+          qi_ready: 0,
+          generation: 1,
+          charm: 0,
+        },
+      ],
+      expedition: {
+        active: null,
+        clears: 2,
+        runs_today: 0,
+        daily_limit: 2,
+        min_team: 2,
+        max_team: 3,
+        max_stage: 3,
+        sites,
+      },
+    });
+
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Missions
+            sect={idleSect}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+
+    // 切换到「苍穹远征」分段
+    const expTab = tree.root.findByProps({
+      'data-testid': 'missions-tab-expedition',
+    });
+    await act(async () => {
+      expTab.props.onClick();
+    });
+
+    const panel = tree.root.findByProps({ 'data-testid': 'expedition-panel' });
+    expect(textOf(panel)).toContain('焚天古墟');
+    expect(textOf(panel)).toContain('北冥冰宫');
+    expect(textOf(panel)).toContain('归墟星岛');
+    expect(textOf(panel)).toContain('累计通关 2 次');
+
+    // 勾选两名筑基弟子并出发
+    const checkboxes = panel.findAllByType('input');
+    expect(checkboxes).toHaveLength(2);
+    for (const cb of checkboxes) {
+      await act(async () => {
+        cb.props.onChange({ target: { checked: true } });
+      });
+    }
+    expect(textOf(panel)).toContain('小队战力 115 / 推荐 85');
+
+    const startBtn = panel.findByProps({
+      'data-testid': 'expedition-start-btn',
+    });
+    expect(startBtn.props.disabled).toBe(false);
+    await act(async () => {
+      await startBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('start_expedition', {
+      key: 'ember_ruin',
+      team: [1, 2],
+    });
+
+    // 切换为进行中的第 2 重远征：校验进度条、累计战利品与 3 个战术按钮
+    const activeSect = {
+      ...idleSect,
+      expedition: {
+        ...idleSect.expedition,
+        runs_today: 1,
+        active: {
+          site: 'ember_ruin',
+          team: [1, 2],
+          stage: 2,
+          loot: { stone: 288, herb: 144, ore: 96, rep: 24 },
+          essence: 19,
+          rare: 'zhuguo',
+          log: ['s1_bold_win'],
+          started: BASE_NOW - 60,
+          team_power: 115,
+          stage_power: 106,
+          bold_chance: 71,
+          steady_chance: 97,
+        },
+      },
+    };
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Missions
+            sect={activeSect}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+
+    const activeBox = tree.root.findByProps({
+      'data-testid': 'expedition-active',
+    });
+    expect(
+      textOf(
+        activeBox.findByProps({ 'data-testid': 'expedition-stage-badge' }),
+      ),
+    ).toContain('第 2 / 3 重');
+    const spoils = activeBox.findByProps({
+      'data-testid': 'expedition-spoils',
+    });
+    expect(textOf(spoils)).toContain('器魂 +19');
+    expect(textOf(spoils)).toContain('朱果 ×1');
+
+    await act(async () => {
+      activeBox
+        .findByProps({ 'data-testid': 'expedition-btn-bold' })
+        .props.onClick();
+      activeBox
+        .findByProps({ 'data-testid': 'expedition-btn-steady' })
+        .props.onClick();
+      activeBox
+        .findByProps({ 'data-testid': 'expedition-btn-extract' })
+        .props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('expedition_step', { option: 'bold' });
+    expect(actMock).toHaveBeenCalledWith('expedition_step', {
+      option: 'steady',
+    });
+    expect(actMock).toHaveBeenCalledWith('expedition_step', {
+      option: 'extract',
+    });
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
 });

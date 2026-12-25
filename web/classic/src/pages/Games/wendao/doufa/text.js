@@ -31,6 +31,8 @@ export const getWeaponNames = (t) => ({
   bell: t('镇魂钟'),
   halberd: t('玄天戟'),
   whip: t('捆仙索'),
+  chakram: t('日月双轮'),
+  staff: t('降魔禅杖'),
 });
 
 export const getWeaponText = (t) => ({
@@ -51,6 +53,10 @@ export const getWeaponText = (t) => ({
   bell: t('近战震响周身一圈，重击并震退四方敌众、震散飞弹，不耗灵力'),
   halberd: t('近战长柄重劈，横扫范围极远且力沉势猛，不耗灵力'),
   whip: t('中远距灵索横扫，节奏迅捷、扇面宽广，能穿透鞭击众敌并荡开飞弹'),
+  chakram: t('远程，齐射两枚穿刺回旋双轮，疾速破阵，每次耗 {{n}} 点灵力', {
+    n: content.weapons.chakram?.cost ?? 2,
+  }),
+  staff: t('近战重杖横扫，宽幅气浪震飞敌众并击碎飞弹，不耗灵力'),
 });
 
 export const getSkillNames = (t) => ({
@@ -62,6 +68,8 @@ export const getSkillNames = (t) => ({
   lotus_ward: t('青莲护体'),
   meteor_fall: t('陨星坠'),
   shadow_step: t('踏影连斩'),
+  sword_rain: t('万剑归宗'),
+  void_nova: t('归墟星爆'),
 });
 
 export const getSkillText = (t) => ({
@@ -73,6 +81,8 @@ export const getSkillText = (t) => ({
   lotus_ward: t('绽开青莲回气疗伤，添一层护心并震开近敌与飞弹'),
   meteor_fall: t('召三道星陨先后坠落，延迟蓄势后引发大范围炽烈重击'),
   shadow_step: t('化影疾穿敌阵，期间免伤并沿途连斩三记、劈碎近身飞弹'),
+  sword_rain: t('召十道穿刺灵剑结阵齐发，朝前方敌群聚拢疾射'),
+  void_nova: t('引爆归墟星潮震荡周身，重创并迟缓击退众敌，同时清空圈内敌弹'),
 });
 
 // 斗法新增首领与阵眼名称（与 dungeon/text.js 的 getEnemyNames 合并使用）。
@@ -80,6 +90,7 @@ export const getDoufaEnemyNames = (t) => ({
   array_warden: t('守阵古尊'),
   array_node: t('阵眼'),
   mirror_cultivator: t('道友虚影'),
+  leviathan: t('沧溟古鲲'),
 });
 
 // 出战灵兽名称与本命主动技文案（标识与 pkg/doufa BeastSetup.Kind 一致）。

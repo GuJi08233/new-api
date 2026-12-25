@@ -23,6 +23,7 @@ import {
   Bell,
   BookMarked,
   Coins,
+  Flag,
   Gem,
   HelpCircle,
   Trophy,
@@ -91,6 +92,7 @@ const TopHud = ({ minimal = false }) => {
   const urgentCount = todos.filter((todo) => URGENT_KEYS.has(todo.key)).length;
   const badgeCount = urgentCount > 0 ? urgentCount : todos.length;
   const codexUnclaimed = hero?.achieves?.unclaimed || 0;
+  const roadClaimable = hero?.road?.claimable || 0;
   const heroTitle = hero ? getHeroTitle(t, hero) : '';
 
   return (
@@ -194,6 +196,26 @@ const TopHud = ({ minimal = false }) => {
                   aria-label={t('{{n}} 件待办', { n: badgeCount })}
                 >
                   {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type='button'
+              className='wd-hud-icon-btn'
+              data-testid='wendao-hud-road'
+              aria-label={t('问道路引')}
+              onClick={() => openSheet('road')}
+            >
+              <Flag size={15} aria-hidden />
+              <span className='wd-hud-btn-label'>{t('路引')}</span>
+              {roadClaimable > 0 && (
+                <span
+                  className='wd-hud-badge is-urgent na-tabular-nums'
+                  data-testid='wendao-hud-road-badge'
+                  aria-label={t('{{n}} 档路引可领', { n: roadClaimable })}
+                >
+                  {roadClaimable > 99 ? '99+' : roadClaimable}
                 </span>
               )}
             </button>

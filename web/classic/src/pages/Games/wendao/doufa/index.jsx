@@ -76,6 +76,17 @@ const getPracticeEncounters = (t, enemyNames) => [
     waves: content.trial.waves,
   },
   {
+    id: 'leviathan',
+    name: enemyNames.leviathan || t('沧溟古鲲'),
+    tag: t('沧溟霸主'),
+    featured: true,
+    desc: t(
+      '阔扇海潮齐射、双环星涡与蓄力突涌；半血入狂潮，节奏加速并唤虚空行者护驾',
+    ),
+    room: 'frost',
+    waves: [[{ foe: 'leviathan', n: 1 }]],
+  },
+  {
     id: 'array_warden',
     name: enemyNames.array_warden || t('守阵古尊'),
     tag: t('双阶宗师'),
@@ -363,21 +374,15 @@ export default function DoufaPractice({
         >
           {trialBanner}
           <div className='df-overlay-stage'>
-            <div
-              className={`df-card df-result ${result.won ? 'is-won' : ''}`}
-            >
+            <div className={`df-card df-result ${result.won ? 'is-won' : ''}`}>
               <div className='df-title'>{resultTitle}</div>
               <ul className='df-stats na-tabular-nums'>
-                <li>
-                  {t('用时 {{time}}', { time: formatTime(result.tick) })}
-                </li>
+                <li>{t('用时 {{time}}', { time: formatTime(result.tick) })}</li>
                 <li>{t('击败 {{n}}', { n: result.kills })}</li>
                 <li>{t('受伤 {{n}}', { n: result.taken })}</li>
                 <li>{t('拾得灵石 {{n}}', { n: result.stones })}</li>
               </ul>
-              <p className='df-muted'>
-                {t('试剑中 · 不消耗道具，不发奖励')}
-              </p>
+              <p className='df-muted'>{t('试剑中 · 不消耗道具，不发奖励')}</p>
               <div className='df-actions'>
                 <Button
                   theme='solid'
@@ -417,15 +422,19 @@ export default function DoufaPractice({
               {t('{{cls}}起手配置', { cls: classText[cls]?.name || cls })}
             </div>
             <p className='df-lead'>
-              {t('生命 {{hp}} · 灵力 {{mp}} · 法术：{{skill}} · 法宝：{{weapons}}', {
-                hp: defaultSpec.hp,
-                mp: defaultSpec.mp,
-                skill:
-                  skillNames[defaultSpec.skill.kind] || defaultSpec.skill.kind,
-                weapons: defaultSpec.weapons
-                  .map((id) => weaponNames[id] || id)
-                  .join('、'),
-              })}
+              {t(
+                '生命 {{hp}} · 灵力 {{mp}} · 法术：{{skill}} · 法宝：{{weapons}}',
+                {
+                  hp: defaultSpec.hp,
+                  mp: defaultSpec.mp,
+                  skill:
+                    skillNames[defaultSpec.skill.kind] ||
+                    defaultSpec.skill.kind,
+                  weapons: defaultSpec.weapons
+                    .map((id) => weaponNames[id] || id)
+                    .join('、'),
+                },
+              )}
             </p>
             <div className='df-trial-controls' data-testid='doufa-trial-hint'>
               <strong>{t('操作提示')}</strong>
@@ -461,7 +470,9 @@ export default function DoufaPractice({
   return (
     <div className={`df-panel ${compact ? 'is-compact' : ''}`.trim()}>
       <div className={compact ? 'df-sheet-section' : 'df-card'}>
-        {!compact && <div className='df-title'>{t('试剑台 · 宗师首领试炼')}</div>}
+        {!compact && (
+          <div className='df-title'>{t('试剑台 · 宗师首领试炼')}</div>
+        )}
         {notice && (
           <div className='df-trial-banner' data-testid='doufa-practice-notice'>
             <span className='df-trial-banner-text'>
@@ -482,7 +493,7 @@ export default function DoufaPractice({
         )}
         <p className='df-lead'>
           {t(
-            '自由搭配任意流派、双法宝、法术与场地，既可演练标准四波，也可直面双阶宗师「守阵古尊」或历代经典首领。本场战绩仅作切磋留痕，不消耗道具、不发奖励。',
+            '自由搭配任意流派、双法宝、法术与场地，既可演练标准四波，也可直面沧溟霸主「沧溟古鲲」、双阶宗师「守阵古尊」或历代经典首领。本场战绩仅作切磋留痕，不消耗道具、不发奖励。',
           )}
         </p>
 

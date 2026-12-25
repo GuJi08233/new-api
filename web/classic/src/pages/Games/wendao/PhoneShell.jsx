@@ -65,6 +65,7 @@ import {
 import BottomDock from './BottomDock';
 import CodexPanel from './CodexPanel';
 import RankingsPanel from './RankingsPanel';
+import RoadPanel from './RoadPanel';
 import PhoneSheet from './Sheet';
 import TopHud from './TopHud';
 import { REGION_IDS, getRegionText } from './duel/text';
@@ -76,6 +77,7 @@ import { useWendao } from './store';
 const HERO_SHEET_ID = 'hero';
 const BAG_SHEET_ID = 'bag';
 const AGENDA_SHEET_ID = 'agenda';
+const ROAD_SHEET_ID = 'road';
 const CODEX_SHEET_ID = 'codex';
 const RETURN_SHEET_ID = 'return-report';
 const TOAST_ARIA_LIVE = 'polite';
@@ -820,6 +822,16 @@ export const WendaoPhoneShell = ({
                 defaultExpanded
               />
             </div>
+          </PhoneSheet>
+
+          <PhoneSheet
+            open={activeSheet?.id === ROAD_SHEET_ID}
+            title={t('问道路引')}
+            sheetId={ROAD_SHEET_ID}
+            fullHeight
+            onClose={closeSheet}
+          >
+            <RoadPanel />
           </PhoneSheet>
 
           <PhoneSheet

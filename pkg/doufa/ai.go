@@ -196,7 +196,7 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 			e.Cool--
 			return
 		}
-		if b.Summon.Phase2Only && e.Phase == 0 {
+		if b.Summon.Phase2Only && b.Summon.ShieldPct > 0 && e.Phase == 0 {
 			if e.Pat%2 == 0 {
 				e.State, e.N, e.T = 2, b.Ring.Volleys, 1
 			} else {
@@ -209,7 +209,7 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 			case 1:
 				e.State, e.N, e.T = 2, b.Ring.Volleys, 1
 			case 2:
-				if b.Summon.Count > 0 {
+				if b.Summon.Count > 0 && (!b.Summon.Phase2Only || e.Phase > 0) {
 					f.summon(e, b)
 					e.Cool = gap
 				} else if e.Phase > 0 {
@@ -228,7 +228,11 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 		}
 		f.volley(e, ShotSpec{Damage: b.Spray.Damage, Speed: b.Spray.Speed, Radius: b.Spray.Radius, Count: spray, Spread: b.Spray.Spread}, a)
 		if e.N--; e.N > 0 {
-			e.T = b.Spray.Every
+			every := b.Spray.Every
+			if e.Phase > 0 && b.Ring.Dual {
+				every = max(12, every*3/4)
+			}
+			e.T = every
 		} else {
 			e.State, e.Cool = 0, gap
 		}
@@ -237,9 +241,17 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 			return
 		}
 		f.ring(e, ringN, e.A, b.Ring.Speed, b.Ring.Radius, b.Ring.Damage)
+		if b.Ring.Dual {
+			offset := (e.A + Dirs/(2*ringN)) & (Dirs - 1)
+			f.ring(e, ringN, offset, b.Ring.Speed*3/4, b.Ring.Radius, b.Ring.Damage)
+		}
 		e.A = (e.A + b.Ring.Turn) & (Dirs - 1)
 		if e.N--; e.N > 0 {
-			e.T = b.Ring.Every
+			every := b.Ring.Every
+			if e.Phase > 0 && b.Ring.Dual {
+				every = max(16, every*3/4)
+			}
+			e.T = every
 		} else {
 			e.State, e.Cool = 0, gap
 		}

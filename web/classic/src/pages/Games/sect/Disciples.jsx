@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useState } from 'react';
 import { Button, Select } from '@douyinfe/semi-ui';
-import { RefreshCw, UserPlus, Users } from 'lucide-react';
+import { RefreshCw, Sparkles, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { JOBS } from './text';
 import { useWendaoConfirm } from '../wendao/confirm';
@@ -27,6 +27,12 @@ import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
 import LineageDetails from './LineageDetails';
 import OfficersPanel from './OfficersPanel';
+import {
+  DEFAULT_CHARMS,
+  charmEffectLabel,
+  charmName,
+  expeditionSiteName,
+} from './ExpeditionPanel';
 import {
   Bar,
   CostChips,
@@ -49,6 +55,13 @@ function discipleStatus(d, sect, now, text, t) {
       label: t('驻守{{region}}下院', {
         region: text.regions[REGION_IDS[d.outpost]]?.name,
       }),
+    };
+  }
+  if (d.mission === -1 || sect.expedition?.active?.team?.includes(d.id)) {
+    const site = expeditionSiteName(sect.expedition?.active?.site, t);
+    return {
+      kind: 'away',
+      label: site ? t('苍穹远征中 · {{site}}', { site }) : t('苍穹远征中'),
     };
   }
   if (d.mission) {
@@ -81,13 +94,20 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const confirm = useWendaoConfirm();
+  const [charmOpen, setCharmOpen] = useState(false);
   const pills = sect.pills || {};
+  const charms = sect.charms?.length ? sect.charms : DEFAULT_CHARMS;
   const { go } = useWendaoShell();
   const home = !d.mission && !d.outpost && d.injured <= now;
   const status = discipleStatus(d, sect, now, text, t);
   // 两次同步之间按修炼速度把修为条往前推，到下一次同步时由服务端校准。
   const exp = Math.min(d.need, d.exp + (d.rate * elapsed) / 3600);
   const qiWait = d.qi_ready > now ? d.qi_ready - now : 0;
+
+  const handleBestow = async (key) => {
+    const ok = await act('bestow_charm', { id: d.id, item: key });
+    if (ok) setCharmOpen(false);
+  };
 
   const confirmDismiss = () =>
     confirm({
@@ -107,6 +127,15 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
         {d.officer_post && (
           <span className='sc-officer-badge'>
             {text.officers?.[d.officer_post]?.name || d.officer_post}
+          </span>
+        )}
+        {d.charm > 0 && (
+          <span
+            className={`sc-charm-badge is-c${d.charm}`}
+            data-testid={`disciple-charm-badge-${d.id}`}
+          >
+            <Sparkles size={11} aria-hidden />
+            {charmName(d.charm, t)} · {charmEffectLabel(d.charm, t)}
           </span>
         )}
         <span className='sc-power'>
@@ -229,6 +258,18 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
             {t('服洗髓丹')}
           </Button>
         )}
+        {home && (
+          <Button
+            size='small'
+            type='tertiary'
+            icon={<Sparkles size={13} />}
+            data-testid={`disciple-charm-toggle-${d.id}`}
+            disabled={busy}
+            onClick={() => setCharmOpen((prev) => !prev)}
+          >
+            {d.charm > 0 ? t('更换佩印') : t('赐予佩印')}
+          </Button>
+        )}
         <span className='sc-spacer' />
         {!d.mission && !d.outpost && sect.disciples.length > 1 && (
           <Button
@@ -242,6 +283,42 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
           </Button>
         )}
       </div>
+      {charmOpen && home && (
+        <div
+          className='sc-charm-strip'
+          data-testid={`disciple-charm-strip-${d.id}`}
+        >
+          {charms.map((spec) => {
+            const equipped = d.charm === spec.id;
+            const affordable = canAfford(spec.cost, sect.res);
+            return (
+              <div
+                key={spec.key}
+                className={`sc-charm-option is-c${spec.id}${equipped ? ' is-equipped' : ''}`}
+              >
+                <div className='sc-charm-option-top'>
+                  <strong>{charmName(spec.id, t)}</strong>
+                  <span className='sc-charm-option-eff'>
+                    {charmEffectLabel(spec.id, t)}
+                  </span>
+                </div>
+                <div className='sc-charm-option-foot'>
+                  <CostChips cost={spec.cost} have={sect.res} />
+                  <Button
+                    size='small'
+                    theme={equipped ? 'light' : 'solid'}
+                    data-testid={`disciple-charm-btn-${d.id}-${spec.key}`}
+                    disabled={busy || equipped || !affordable}
+                    onClick={() => handleBestow(spec.key)}
+                  >
+                    {equipped ? t('已佩戴') : t('赐予')}
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

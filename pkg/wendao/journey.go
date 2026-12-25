@@ -292,7 +292,7 @@ var JourneyNodes = []JourneyNode{
 		JourneyOption{Key: "inscribe", Reward: Cost{Stone: 3000, Rep: 120}, Pills: map[string]int{PillMarrow: 1, PillBreak: 1}, Rare: map[string]int{RareLotus: 1}},
 		JourneyOption{Key: "preserve", Reward: Cost{Herb: 2500, Ore: 2500, Rep: 120}, Pills: map[string]int{PillMarrow: 1, PillPeiyuan: 2}, Rare: map[string]int{RareLingzhi: 2}})),
 	onSide("guixu_sea", node("gx_trench", 5, NodeCombat, req("gx_stele"), []string{"abyss_guard", "soul_eater"}, Cost{Stone: 4800, Herb: 1800, Ore: 1800}, Cost{Stone: 1000, Herb: 380, Ore: 380})),
-	onSide("guixu_sea", node("gx_leviathan", 5, NodeElite, req("gx_trench"), []string{"abyss_drake"}, Cost{Stone: 10500, Herb: 3200, Ore: 3400, Rep: 160}, Cost{Stone: 2200, Herb: 650, Ore: 700})),
+	onSide("guixu_sea", node("gx_leviathan", 5, NodeElite, req("gx_trench"), []string{"leviathan"}, Cost{Stone: 10500, Herb: 3200, Ore: 3400, Rep: 160}, Cost{Stone: 2200, Herb: 650, Ore: 700})),
 	onSide("guixu_sea", node("gx_throne", 5, NodeBoss, req("gx_leviathan"), []string{"array_warden"}, Cost{Stone: 26000, Herb: 9000, Ore: 8000, Rep: 500}, Cost{Stone: 4800, Herb: 1600, Ore: 1400})),
 }
 

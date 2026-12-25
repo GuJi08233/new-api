@@ -118,18 +118,19 @@ type BasinYield struct {
 
 // BasinView 是洞府「灵脉聚宝盆」在当前时刻的状态视图。
 type BasinView struct {
-	Unlocked    bool       `json:"unlocked"`
-	TotalLevels int        `json:"total_levels"`
-	NeedLevels  int        `json:"need_levels"`
-	BasinAt     int64      `json:"basin_at,omitempty"`
-	Elapsed     int64      `json:"elapsed"`
-	CapSeconds  int64      `json:"cap_seconds"`
-	MinSeconds  int64      `json:"min_seconds"`
-	FillPct     int        `json:"fill_pct"`
-	Full        bool       `json:"full"`
-	CanCollect  bool       `json:"can_collect"`
-	Rates       BasinYield `json:"rates"`
-	Pending     BasinYield `json:"pending"`
+	Unlocked      bool       `json:"unlocked"`
+	TotalLevels   int        `json:"total_levels"`
+	NeedLevels    int        `json:"need_levels"`
+	BasinAt       int64      `json:"basin_at,omitempty"`
+	Elapsed       int64      `json:"elapsed"`
+	CapSeconds    int64      `json:"cap_seconds"`
+	MinSeconds    int64      `json:"min_seconds"`
+	FillPct       int        `json:"fill_pct"`
+	Full          bool       `json:"full"`
+	CanCollect    bool       `json:"can_collect"`
+	ThemeBonusPct int        `json:"theme_bonus_pct,omitempty"`
+	Rates         BasinYield `json:"rates"`
+	Pending       BasinYield `json:"pending"`
 }
 
 // BasinRules 是灵脉聚宝盆的静态规则，供前端展示门槛与上限。
@@ -167,18 +168,26 @@ func (h *Hero) BasinUnlocked() bool {
 	return h != nil && h.CaveTotalLevels() >= BasinUnlockLevels
 }
 
-// BasinRates 按洞府总等级与主角境界计算聚宝盆每小时产率（灵石、灵草、玄铁、器魂，零游戏币）。
-func BasinRates(totalLevels, realm int) BasinYield {
+// BasinRates 按洞府总等级、主角境界与可选洞天灵韵加成(%)计算聚宝盆每小时产率（灵石、灵草、玄铁、器魂，零游戏币）。
+func BasinRates(totalLevels, realm int, bonusPct ...int) BasinYield {
 	if totalLevels < BasinUnlockLevels {
 		return BasinYield{}
 	}
 	r := min(max(realm, 0), MaxRealm)
-	return BasinYield{
+	yield := BasinYield{
 		Stone:   12 + totalLevels*4 + r*14,
 		Herb:    6 + totalLevels*2 + r*7,
 		Ore:     6 + totalLevels*2 + r*6,
 		Essence: 6 + totalLevels/6 + r*2,
 	}
+	if len(bonusPct) > 0 && bonusPct[0] > 0 {
+		pct := bonusPct[0]
+		yield.Stone = (yield.Stone*(100+pct) + 50) / 100
+		yield.Herb = (yield.Herb*(100+pct) + 50) / 100
+		yield.Ore = (yield.Ore*(100+pct) + 50) / 100
+		yield.Essence = (yield.Essence*(100+pct) + 50) / 100
+	}
+	return yield
 }
 
 func (h *Hero) ensureBasinStarted(now int64) {
@@ -202,7 +211,8 @@ func (h *Hero) BasinView(now int64) *BasinView {
 		return v
 	}
 	v.BasinAt = h.BasinAt
-	v.Rates = BasinRates(totalLevels, h.Realm)
+	v.ThemeBonusPct = h.CaveThemeBonusPct()
+	v.Rates = BasinRates(totalLevels, h.Realm, v.ThemeBonusPct)
 	var elapsed int64
 	if h.BasinAt > 0 && now > h.BasinAt {
 		elapsed = min(now-h.BasinAt, BasinCapSeconds)

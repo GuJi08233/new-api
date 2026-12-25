@@ -294,3 +294,97 @@ func TestSectGrandArrayActionsAndIdempotency(t *testing.T) {
 	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), msg)
 	assert.Equal(t, 0.0, player.balance(), "grand array never pays or consumes game coins")
 }
+
+// 弟子佩印赐予与三阶段苍穹远征：规则下发、request_id 幂等、器魂入账主角与零游戏币契约。
+func TestSectCharmAndExpeditionActions(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	sectView(t, player, map[string]any{"action": "sync"})
+
+	// 1. 校验 sectInfo 规则下发。
+	info := player.ok(http.MethodGet, "/api/game/wendao", nil)
+	sectRules := info["sect"].(map[string]any)
+	assert.Len(t, sectRules["charms"].([]any), 3)
+	expRules := sectRules["expedition"].(map[string]any)
+	assert.Equal(t, float64(wendao.ExpeditionDailyLimit), expRules["daily_limit"])
+	assert.Equal(t, float64(wendao.ExpeditionMaxStage), expRules["max_stage"])
+	assert.Len(t, expRules["sites"].([]any), 3)
+
+	// 2. 准备主殿 3 级、两名筑基弟子、充足资源与主角存档。
+	_, err := model.UpdateGameSave(player.user.Id, wendao.SaveKey, func(data string) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			save.Hero = &wendao.Hero{Realm: 1, Layer: 1, Essence: 5}
+			save.Sect.Buildings[wendao.BuildingHall] = 3
+			save.Sect.Res = wendao.Cost{Stone: 5000, Herb: 3000, Ore: 2000, Rep: 200}
+			for _, d := range save.Sect.Disciples {
+				d.Realm = 2
+				d.Layer = 5
+				d.Talent = 4
+			}
+			return nil
+		})
+	})
+	require.NoError(t, err)
+
+	// 3. 赐予青锋剑印 + 幂等重放校验。
+	bestowed := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "bestow_charm",
+		"id":         1,
+		"item":       wendao.CharmKeySword,
+		"request_id": "charm-req-1",
+	})
+	d0 := bestowed["sect"].(map[string]any)["disciples"].([]any)[0].(map[string]any)
+	assert.Equal(t, float64(wendao.CharmSword), d0["charm"])
+	stoneAfterCharm := bestowed["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64)
+
+	replayedCharm := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "bestow_charm",
+		"id":         1,
+		"item":       wendao.CharmKeySword,
+		"request_id": "charm-req-1",
+	})
+	assert.Equal(t, true, replayedCharm["replayed"])
+	assert.Equal(t, stoneAfterCharm, replayedCharm["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64))
+
+	// 4. 开启苍穹远征(焚天古墟) + 幂等重放校验。
+	started := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "start_expedition",
+		"key":        wendao.ExpeditionSiteEmber,
+		"team":       []any{1, 2},
+		"request_id": "exp-start-1",
+	})
+	expView := started["sect"].(map[string]any)["expedition"].(map[string]any)
+	assert.Equal(t, float64(1), expView["runs_today"])
+	active := expView["active"].(map[string]any)
+	assert.Equal(t, wendao.ExpeditionSiteEmber, active["site"])
+	assert.Equal(t, float64(1), active["stage"])
+
+	replayedStart := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "start_expedition",
+		"key":        wendao.ExpeditionSiteEmber,
+		"team":       []any{1, 2},
+		"request_id": "exp-start-1",
+	})
+	assert.Equal(t, true, replayedStart["replayed"])
+	assert.Equal(t, float64(1), replayedStart["sect"].(map[string]any)["expedition"].(map[string]any)["runs_today"])
+
+	// 5. 连走三步稳健探查完成远征：校验通关计数递增、器魂入账主角、零游戏币。
+	var lastResp map[string]any
+	for stage := 1; stage <= 3; stage++ {
+		lastResp = player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+			"action":     "expedition_step",
+			"option":     wendao.ExpeditionOptSteady,
+			"request_id": "exp-step-" + string(rune('0'+stage)),
+		})
+	}
+	finalExp := lastResp["sect"].(map[string]any)["expedition"].(map[string]any)
+	assert.Nil(t, finalExp["active"])
+	assert.Equal(t, float64(1), finalExp["clears"])
+
+	saved, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 1, saved.Sect.ExpeditionClears)
+	assert.Greater(t, saved.Hero.Essence, 5, "expedition essence must be credited to Hero.Essence")
+	assert.Equal(t, 0.0, player.balance(), "charms and expeditions never pay or consume game coins")
+}

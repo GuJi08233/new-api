@@ -32,9 +32,12 @@ type Hero struct {
 	Steps int `json:"steps,omitempty"`
 	// QiReady 是下一颗聚气丹什么时候能服(与弟子相同，服一颗要等丹力化开)。
 	QiReady int64 `json:"qi_ready,omitempty"`
-	// Cave 是洞府里每间屋子的等级(cave.go)，BasinAt 是灵脉聚宝盆上次收取或开启的时间戳。
-	Cave    map[string]int `json:"cave,omitempty"`
-	BasinAt int64          `json:"basin_at,omitempty"`
+	// Cave 是洞府里每间屋子的等级(cave.go)，BasinAt 是灵脉聚宝盆上次收取或开启的时间戳，
+	// CaveTheme 与 CaveThemes 是洞府「仙府洞天」当前主题与已解锁的非默认主题(sanctum.go)。
+	Cave       map[string]int `json:"cave,omitempty"`
+	BasinAt    int64          `json:"basin_at,omitempty"`
+	CaveTheme  string         `json:"cave_theme,omitempty"`
+	CaveThemes []string       `json:"cave_themes,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -87,6 +90,8 @@ type Hero struct {
 	TideDay   string `json:"tide_day,omitempty"`
 	TideDone  bool   `json:"tide_done,omitempty"`
 	TideCount int    `json:"tide_count,omitempty"`
+	// Road 是「问道路引」10 档免费月度修仙通行证的进度与领奖位图，见 road.go。
+	Road *DaoRoad `json:"road,omitempty"`
 }
 
 // NodeRecord 是一个节点的通过记录。Pick 是剧情抉择选了哪一个(JourneyOption.Key)，没有抉择的节点为空。
@@ -525,16 +530,29 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		}
 	case "collect_basin":
 		more, err = h.collectBasin(s, now)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsBasin)
+		}
+	case "unlock_cave_theme":
+		more, err = h.unlockCaveTheme(s, a.Item)
+	case "set_cave_theme":
+		more, err = h.setCaveTheme(a.Item)
 	case "refine":
 		more, err = h.refine(s, a.Item)
 	case "forge_gear":
 		more, err = h.forgeGear(s, a.Item, a.Option)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "equip_gear":
 		more, err = h.equipGear(a.Index)
 	case "unequip_gear":
 		more, err = h.unequipGear(a.Item)
 	case "enhance_gear":
 		more, err = h.enhanceGear(s, a.Index)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "reforge_gear":
 		more, err = h.reforgeGear(s, a.Index, a.Option)
 	case "dismantle_gear":
@@ -543,6 +561,9 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.batchDismantleGear(s, a.Grade)
 	case "enchant_gear":
 		more, err = h.enchantGear(s, a.Index, a.Option)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "inherit_gear":
 		more, err = h.inheritGear(s, a.Index, a.Target)
 	case "save_build_preset":
@@ -555,10 +576,22 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.comprehendArm(s, a.Item)
 	case "open_meridian":
 		more, err = h.openMeridian(s, a.Item)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "reset_meridians":
 		more, err = h.resetMeridians(s, a.UsePill)
 	case "resolve_tide_encounter":
 		more, err = h.resolveTideEncounter(s, a.Option, day)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsTide)
+		}
+	case "claim_road":
+		roadMonth := RoadMonth(day)
+		if roadMonth == "" {
+			roadMonth = roadMonthFor(h, s, now)
+		}
+		more, err = h.claimRoad(s, a.Index, roadMonth)
 	case "claim_achieve":
 		more, err = sv.claimAchieve(a.Item, now)
 	case "set_title":
@@ -569,7 +602,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.stoke(a.Index, now)
 	case "collect":
 		more, err = h.collect(s, a.Index, now)
-	case "collect_all":
+	case "collect_all", "claim_all_elixirs":
 		more, err = h.collectAll(s, now)
 	case "elixir":
 		more, err = h.takeElixir(s, a.Item, a.Grade, now)
@@ -577,6 +610,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.lure(s, a.Item, now)
 	case "feed":
 		more, err = h.feedBeast(s, a.Beast, a.Item, day)
+	case "feed_beast_batch":
+		more, err = h.feedBeastBatch(s, a.Beast, a.Item, a.Count, day)
 	case "play":
 		more, err = h.playBeast(a.Beast, day)
 	case "evolve":
@@ -1131,6 +1166,7 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 	h.endBattle()
 	h.Stats.Wins++
 	s.Progress(TaskJourney, 1)
+	h.AddRoadPoints(roadMonthFor(h, s, now), RoadPtsBattle)
 	var evs []Ev
 	var exp int
 	if battle.Step > 0 {
@@ -1167,21 +1203,21 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 // HeroView 是主角在页面上的样子。Open 是现在能去的节点；Ready 是采集节点下一次能去的时间。
 type HeroView struct {
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
-	Identity    string              `json:"identity"`
-	Path        *Path               `json:"path,omitempty"`
-	Class       string              `json:"class"`
-	Realm       int                 `json:"realm"`
-	Layer       int                 `json:"layer"`
-	Exp         float64             `json:"exp"`
-	Need        float64             `json:"need"`
-	Rate        float64             `json:"rate"`
-	Travel      *TravelProgress     `json:"travel,omitempty"`
-	Meditation  *MeditationProgress `json:"meditation,omitempty"`
+	Identity     string              `json:"identity"`
+	Path         *Path               `json:"path,omitempty"`
+	Class        string              `json:"class"`
+	Realm        int                 `json:"realm"`
+	Layer        int                 `json:"layer"`
+	Exp          float64             `json:"exp"`
+	Need         float64             `json:"need"`
+	Rate         float64             `json:"rate"`
+	Travel       *TravelProgress     `json:"travel,omitempty"`
+	Meditation   *MeditationProgress `json:"meditation,omitempty"`
 	Bottleneck   bool                `json:"bottleneck"`
 	BreakKey     string              `json:"break_key"`
 	BreakKeyNode string              `json:"break_key_node,omitempty"`
 	BreakChance  [2]int              `json:"break_chance"`
-	MaxHP       int                 `json:"max_hp"`
+	MaxHP        int                 `json:"max_hp"`
 	// FightMaxHP 与 FightMods 是实际斗法的基础属性，包含修行与丹药药力；未计本场丹符、随行和灵兽。
 	FightMaxHP  int                    `json:"fight_max_hp"`
 	FightMods   doufa.Mods             `json:"fight_mods"`
@@ -1213,10 +1249,14 @@ type HeroView struct {
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
 	Companions []CompanionView `json:"companions"`
-	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态。
-	Cave    map[string]int `json:"cave"`
-	RoomCap int            `json:"room_cap"`
-	Basin   *BasinView     `json:"basin,omitempty"`
+	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
+	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
+	Cave        map[string]int `json:"cave"`
+	RoomCap     int            `json:"room_cap"`
+	Basin       *BasinView     `json:"basin,omitempty"`
+	CaveTheme   string         `json:"cave_theme"`
+	CaveThemes  []string       `json:"cave_themes"`
+	CaveSanctum CaveThemeView  `json:"cave_sanctum"`
 	// Block 是开战时的护体；Refine、Bless 是法宝的祭炼等级与祝福，RefineBonus 是戴着的法宝祭炼给的加成。
 	Block        int              `json:"block"`
 	Refine       map[string]int   `json:"refine"`
@@ -1264,6 +1304,8 @@ type HeroView struct {
 	MeridianSummary MeridianSummary `json:"meridian_summary"`
 	// 今日天地灵潮与每日山河奇遇。
 	Tide *TideView `json:"tide,omitempty"`
+	// 问道路引 10 档免费月度通行证视图。
+	Road *DaoRoadView `json:"road,omitempty"`
 }
 
 // BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有，
@@ -1310,10 +1352,10 @@ type HeroBattleView struct {
 	Trial      int      `json:"trial,omitempty"`
 	TowerFloor int      `json:"tower_floor,omitempty"`
 	Week       string   `json:"week,omitempty"`
-	Team    []int    `json:"team"`
-	Beast   int      `json:"beast,omitempty"`
-	Issued  int64    `json:"issued"`
-	Carried []string `json:"carried"`
+	Team       []int    `json:"team"`
+	Beast      int      `json:"beast,omitempty"`
+	Issued     int64    `json:"issued"`
+	Carried    []string `json:"carried"`
 }
 
 // View 返回主角在 now 时刻的样子，s 是宗门(闭关速度看聚灵阵)。
@@ -1334,6 +1376,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			gearViews = append(gearViews, g.View())
 		}
 	}
+	sanctum := h.CaveThemeView()
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
 		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRate(s),
 		Bottleneck: h.Bottleneck(), BreakChance: [2]int{h.BreakChance(false), h.BreakChance(true)},
@@ -1343,7 +1386,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Nodes: h.Nodes, Open: []string{}, Ready: map[string]int64{}, Stats: h.Stats, Now: now,
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
-		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now), Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
+		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
+		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
+		Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut,
 		BeastDex: h.BeastDexView(), BeastBonds: h.BeastBondSummary(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
@@ -1356,6 +1401,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Meridians:       merSummary.Levels,
 		MeridianSummary: merSummary,
 		Tide:            h.TideView(day),
+		Road:            h.RoadView(RoadMonth(day)),
 	}
 	if h.Travel != nil {
 		v.Travel, v.Rate = h.travelProgress(now), 0
