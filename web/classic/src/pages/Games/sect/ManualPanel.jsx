@@ -87,7 +87,7 @@ function schoolPerLevelHint(key, t) {
     case 'sword':
       return t('每重斗法战力 +4%');
     case 'alchemy':
-      return t('每重双丹 +3% · 丹室品质 +2');
+      return t('每重双倍出丹概率 +3% · 丹室品质 +2');
     case 'body':
       return t('每重历练 +3% · 伤势 -8%');
     case 'spirit':
@@ -135,7 +135,7 @@ function aggregateBonusChips(bonuses, t) {
   if (bonuses.double_pill_pct > 0) {
     chips.push({
       key: 'double_pill',
-      text: t('双倍出丹 +{{pct}}%', { pct: bonuses.double_pill_pct }),
+      text: t('双倍出丹概率 +{{pct}}%', { pct: bonuses.double_pill_pct }),
     });
   }
   if (bonuses.alchemy_score > 0) {
