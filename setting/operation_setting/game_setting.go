@@ -73,6 +73,7 @@ type GameSetting struct {
 	Game2048    SkillRule `json:"2048"`
 	Suika       SkillRule `json:"suika"`
 	BlockBlast  SkillRule `json:"blockblast"`
+	ColorLines  SkillRule `json:"colorlines"`
 	Snake       SkillRule `json:"snake"`
 	Flappy      SkillRule `json:"flappy"`
 	Minesweeper SkillRule `json:"minesweeper"`
@@ -296,6 +297,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"2048":        {Kind: GameKindSkill},
 	"suika":       {Kind: GameKindSkill},
 	"blockblast":  {Kind: GameKindSkill},
+	"colorlines":  {Kind: GameKindSkill},
 	"snake":       {Kind: GameKindSkill},
 	"flappy":      {Kind: GameKindSkill},
 	"minesweeper": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -704,6 +706,7 @@ func DefaultGameSetting() *GameSetting {
 			},
 		},
 		BlockBlast:  dailyCoinRule(3000, 180),
+		ColorLines:  dailyCoinRule(100, 180),
 		Snake:       dailyCoinRule(20, 120),
 		Flappy:      dailyCoinRule(15, 120),
 		Minesweeper: dailyCoinRule(2, 180),
@@ -805,6 +808,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Suika, true
 	case "blockblast":
 		return s.BlockBlast, true
+	case "colorlines":
+		return s.ColorLines, true
 	case "snake":
 		return s.Snake, true
 	case "flappy":

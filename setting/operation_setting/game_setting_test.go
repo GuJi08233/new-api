@@ -242,7 +242,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 46, checked, "39 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 47, checked, "40 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingBubble(t *testing.T) {
@@ -423,4 +423,16 @@ func TestGameSettingSpellingBee(t *testing.T) {
 		geniusScore := (game.State.MaxScore*spellingbee.GeniusPercent + 99) / 100
 		assert.Equal(t, 1.0, rule.Reward(geniusScore), "puzzle %d", i)
 	}
+}
+
+func TestGameSettingColorLines(t *testing.T) {
+	setting := DefaultGameSetting()
+	rule, ok := setting.SkillRuleOf("colorlines")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 100, rule.Tiers[0].Score)
+	assert.Equal(t, 1.0, rule.Reward(100))
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"colorlines", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":100,"coins":1}],"min_seconds_per_coin":180}`))
 }

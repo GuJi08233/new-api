@@ -2943,11 +2943,69 @@ export const SurvivorIcon = createGameIcon('SurvivorIcon', (id) => (
   </>
 ));
 
+export const ColorLinesIcon = createGameIcon('ColorLinesIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={`${id}orb`} cx='.3' cy='.22' r='.8'>
+        <stop stopColor='#fff' />
+        <stop offset='.16' stopColor='#67e8f9' />
+        <stop offset='1' stopColor='#155e75' />
+      </radialGradient>
+      <linearGradient id={`${id}frame`} x1='0' y1='0' x2='1' y2='1'>
+        <stop stopColor='#1e293b' />
+        <stop offset='1' stopColor='#0f172a' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='3'
+      y='3'
+      width='26'
+      height='26'
+      rx='7'
+      fill={`url(#${id}frame)`}
+      stroke='#67e8f9'
+      strokeOpacity='.6'
+    />
+    <path
+      d='M8 9h16M8 15h16M8 21h16M10 7v18M16 7v18M22 7v18'
+      stroke='#7dd3fc'
+      strokeOpacity='.16'
+    />
+    <circle cx='10' cy='9' r='3.1' fill={`url(#${id}orb)`} />
+    <circle
+      cx='16'
+      cy='15'
+      r='3.1'
+      fill='#f472b6'
+      stroke='#fbcfe8'
+      strokeWidth='.7'
+    />
+    <circle
+      cx='22'
+      cy='21'
+      r='3.1'
+      fill='#facc15'
+      stroke='#fef08a'
+      strokeWidth='.7'
+    />
+    <path
+      d='M10 9h6v6h6v6'
+      fill='none'
+      stroke='#fff'
+      strokeWidth='1.2'
+      strokeLinecap='round'
+      strokeDasharray='1.8 2'
+      opacity='.8'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
   suika: SuikaIcon,
   blockblast: BlockBlastIcon,
+  colorlines: ColorLinesIcon,
   snake: SnakeIcon,
   flappy: FlappyIcon,
   minesweeper: MinesweeperIcon,

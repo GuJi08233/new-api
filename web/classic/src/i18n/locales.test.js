@@ -3637,3 +3637,35 @@ test('Spelling Bee has a complete seven-locale translation set with no Chinese r
     }
   }
 });
+
+test('Color Lines translations stay aligned in all seven locales', () => {
+  const prefix = 'games.colorlines.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  expect(expected).toHaveLength(24);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation)
+      .filter((key) => key.startsWith(prefix))
+      .sort();
+    expect(keys, lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(source[key]),
+      );
+      expect(Object.keys(translation).indexOf(key), context).toBeGreaterThan(
+        Object.keys(translation).indexOf(GAME_END_KEY),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
