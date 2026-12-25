@@ -92,33 +92,133 @@ function detectInitialLanguage() {
   return 'zh-CN';
 }
 
-const lazyLocaleBackend = {
-  type: 'backend',
-  init() {},
-  read(language, _namespace, callback) {
-    const target = resolveSupportedLocale(language) || 'zh-CN';
-    const loader = localeLoaders[target] || localeLoaders['zh-CN'];
-    loader()
-      .then((mod) => {
-        const payload = mod?.default || mod;
-        callback(null, payload?.translation || payload || {});
-      })
-      .catch((error) => {
-        callback(error, null);
-      });
-  },
-};
+const fallbackLanguage = 'zh-CN';
+
+export function createLanguageController(instance, loaders, rememberLanguage) {
+  const loading = new Map();
+  let revision = 0;
+  let selecting = false;
+  let lastSave = Promise.resolve();
+  let preferredLanguage;
+  let confirmedLanguage;
+
+  async function ensureLocale(language) {
+    if (instance.hasResourceBundle(language, 'translation')) return;
+    if (!loading.has(language)) {
+      const pending = loaders[language]()
+        .then((mod) => {
+          const { translation } = mod.default || mod;
+          if (
+            !translation ||
+            typeof translation !== 'object' ||
+            Array.isArray(translation) ||
+            !Object.keys(translation).length
+          ) {
+            throw new Error(`Invalid locale: ${language}`);
+          }
+          instance.addResourceBundle(language, 'translation', translation);
+        })
+        .finally(() => loading.delete(language));
+      loading.set(language, pending);
+    }
+    return loading.get(language);
+  }
+
+  async function initialize(language) {
+    preferredLanguage = language;
+    const [target, fallback] = await Promise.allSettled([
+      ensureLocale(language),
+      ensureLocale(fallbackLanguage),
+    ]);
+    if (target.status === 'rejected' && fallback.status === 'rejected') {
+      throw target.reason;
+    }
+    confirmedLanguage =
+      target.status === 'fulfilled' ? language : fallbackLanguage;
+    await instance.changeLanguage(confirmedLanguage);
+  }
+
+  async function requestLanguage(language, { save, fromUserSettings } = {}) {
+    const target = resolveSupportedLocale(language);
+    if (!target) return false;
+    if (fromUserSettings) {
+      if (selecting) return false;
+      if (preferredLanguage === target) {
+        if (instance.resolvedLanguage === target) rememberLanguage(target);
+        return false;
+      }
+      preferredLanguage = target;
+    }
+
+    // Even reselecting the current language cancels an older pending load.
+    const request = ++revision;
+    selecting = !fromUserSettings;
+    try {
+      await ensureLocale(target);
+      if (request !== revision) return false;
+      if (target !== instance.resolvedLanguage) {
+        await instance.changeLanguage(target);
+        if (request !== revision) return false;
+      }
+      rememberLanguage(target);
+      if (save) {
+        // Serialize writes and skip choices superseded while waiting in line.
+        const saving = lastSave.then(async () => {
+          if (request !== revision) return false;
+          if (target === confirmedLanguage && target === preferredLanguage) {
+            return false;
+          }
+          await save(target);
+          // A completed write is the rollback point for the next queued save.
+          confirmedLanguage = target;
+          return true;
+        });
+        lastSave = saving.catch(() => {});
+        if (!(await saving) || request !== revision) return false;
+      } else {
+        confirmedLanguage = target;
+      }
+      preferredLanguage = target;
+      return true;
+    } catch (error) {
+      if (request !== revision) return false;
+      if (
+        instance.resolvedLanguage === target &&
+        confirmedLanguage !== target
+      ) {
+        await instance.changeLanguage(confirmedLanguage);
+        if (request !== revision) return false;
+        rememberLanguage(confirmedLanguage);
+      }
+      throw error;
+    } finally {
+      if (request === revision) selecting = false;
+    }
+  }
+
+  return { initialize, requestLanguage };
+}
 
 const initialLanguage = detectInitialLanguage();
+const controller = createLanguageController(i18n, localeLoaders, (language) => {
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem('i18nextLng', language);
+  }
+});
 
+export const requestLanguage = controller.requestLanguage;
+export const retryInitialLanguage = () =>
+  controller.initialize(initialLanguage);
+
+// Load bundles explicitly so changeLanguage never starts a delayed backend read.
 export const i18nReady = i18n
-  .use(lazyLocaleBackend)
   .use(initReactI18next)
   .init({
-    lng: initialLanguage,
+    resources: {},
+    lng: fallbackLanguage,
     load: 'currentOnly',
     supportedLngs: supportedLanguages,
-    fallbackLng: 'zh-CN',
+    fallbackLng: fallbackLanguage,
     ns: ['translation'],
     defaultNS: 'translation',
     nsSeparator: false,
@@ -128,7 +228,8 @@ export const i18nReady = i18n
     react: {
       useSuspense: false,
     },
-  });
+  })
+  .then(retryInitialLanguage);
 
 if (typeof window !== 'undefined') {
   window.__i18n = i18n;

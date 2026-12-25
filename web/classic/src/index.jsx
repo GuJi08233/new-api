@@ -26,7 +26,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { StatusProvider } from './context/Status';
 import { ThemeProvider } from './context/Theme';
 import PageLayout from './components/layout/PageLayout';
-import { i18nReady } from './i18n/i18n';
+import i18n, { i18nReady, retryInitialLanguage } from './i18n/i18n';
 import './styles/themes.css';
 import './styles/themes/purcarte.css';
 import './styles/themes/halo-academy.css';
@@ -44,7 +44,6 @@ import fr from '@douyinfe/semi-ui/lib/es/locale/source/fr';
 import ru_RU from '@douyinfe/semi-ui/lib/es/locale/source/ru_RU';
 import ja_JP from '@douyinfe/semi-ui/lib/es/locale/source/ja_JP';
 import vi_VN from '@douyinfe/semi-ui/lib/es/locale/source/vi_VN';
-import { normalizeLanguage } from './i18n/language';
 
 // 欢迎信息（二次开发者未经允许不准将此移除）
 // Welcome message (Do not remove this without permission from the original developer)
@@ -69,7 +68,7 @@ const semiLocales = {
 
 function SemiLocaleWrapper({ children }) {
   const { i18n } = useTranslation();
-  const semiLocale = semiLocales[normalizeLanguage(i18n.language)] || zh_CN;
+  const semiLocale = semiLocales[i18n.resolvedLanguage] || zh_CN;
   return <LocaleProvider locale={semiLocale}>{children}</LocaleProvider>;
 }
 
@@ -94,4 +93,17 @@ const renderApp = () => {
   );
 };
 
-i18nReady.finally(renderApp);
+const renderLanguageRetry = () => {
+  root.render(
+    <button
+      type='button'
+      onClick={() =>
+        retryInitialLanguage().then(renderApp, renderLanguageRetry)
+      }
+    >
+      {i18n.t('加载失败')} · {i18n.t('重试')}
+    </button>,
+  );
+};
+
+i18nReady.then(renderApp, renderLanguageRetry);
