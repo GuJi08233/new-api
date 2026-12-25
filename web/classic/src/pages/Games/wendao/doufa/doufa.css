@@ -1752,11 +1752,344 @@ button.df-choice:hover:not(:disabled) {
   }
 }
 
+/* ---------- 心魔木桩实时测伤条、连击徽章、试炼词缀与伤害复盘面板 ---------- */
+.df-combo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b8882a) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #b8882a) 14%, var(--wd-paper));
+  color: var(--wd-gold, #b8882a);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.df-dps-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade, #3f7a5a) 45%, transparent);
+  border-left: 3px solid var(--wd-jade, #3f7a5a);
+  border-radius: 7px;
+  background: var(--wd-paper);
+}
+.df-dps-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.df-dps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.df-dps-pill small {
+  color: var(--wd-ink-3);
+  font-size: 10px;
+}
+.df-dps-pill.is-timer {
+  border-color: color-mix(in srgb, var(--wd-jade, #3f7a5a) 55%, transparent);
+  color: var(--wd-jade, #3f7a5a);
+}
+.df-dps-pill.is-dps {
+  border-color: color-mix(in srgb, var(--wd-red) 45%, transparent);
+  color: var(--wd-red);
+}
+.df-dps-pill.is-combo-hot {
+  border-color: color-mix(in srgb, var(--wd-gold, #b8882a) 65%, transparent);
+  background: color-mix(in srgb, var(--wd-gold, #b8882a) 14%, var(--wd-paper));
+  color: var(--wd-gold, #b8882a);
+}
+.df-dps-stop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade, #3f7a5a) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-jade, #3f7a5a) 12%, var(--wd-paper));
+  color: var(--wd-jade, #3f7a5a);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.df-dps-stop:hover {
+  border-color: var(--wd-jade, #3f7a5a);
+  background: color-mix(in srgb, var(--wd-jade, #3f7a5a) 22%, var(--wd-paper));
+}
+
+.df-affix-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.df-hero-build-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.df-hero-build-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease;
+}
+.df-hero-build-toggle.is-on {
+  border-color: var(--wd-jade, #3f7a5a);
+  background: color-mix(in srgb, var(--wd-jade, #3f7a5a) 10%, var(--wd-paper));
+}
+.df-hero-build-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+}
+.df-hero-build-toggle.is-on .df-hero-build-title svg {
+  color: var(--wd-jade, #3f7a5a);
+}
+.df-hero-build-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.df-hero-build-toggle.is-on .df-hero-build-state {
+  border-color: color-mix(in srgb, var(--wd-jade, #3f7a5a) 55%, transparent);
+  background: color-mix(in srgb, var(--wd-jade, #3f7a5a) 16%, transparent);
+  color: var(--wd-jade, #3f7a5a);
+}
+.df-affix-note {
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.df-hero-build-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.df-affix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+.df-affix-chip.is-beast {
+  border-color: color-mix(in srgb, var(--wd-gold, #b8882a) 55%, transparent);
+  color: var(--wd-gold, #b8882a);
+  font-weight: 600;
+}
+.df-scale-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.df-scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.df-scale-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+}
+.df-scale-group {
+  display: inline-flex;
+  gap: 4px;
+}
+.df-scale-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.df-scale-btn.is-on {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+
+.df-dmg-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.df-dmg-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wd-ink);
+}
+.df-dmg-recap-head small {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+.df-dmg-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.df-dmg-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+.df-dmg-kpi small {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.df-dmg-kpi strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 16px;
+  font-weight: 700;
+}
+.df-dmg-kpi.is-accent strong {
+  color: var(--wd-red);
+}
+.df-dmg-bar {
+  display: flex;
+  width: 100%;
+  height: 11px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-3);
+}
+.df-dmg-seg {
+  height: 100%;
+  transition: width 0.18s ease;
+}
+.df-dmg-seg.is-weapon,
+.df-dmg-dot.is-weapon {
+  background: var(--wd-red);
+}
+.df-dmg-seg.is-skill,
+.df-dmg-dot.is-skill {
+  background: var(--wd-acc-violet, #6c5a8e);
+}
+.df-dmg-seg.is-beast,
+.df-dmg-dot.is-beast {
+  background: var(--wd-gold, #b8882a);
+}
+.df-dmg-seg.is-empty {
+  background: var(--wd-line-2, var(--semi-color-border));
+  opacity: 0.4;
+}
+.df-dmg-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.df-dmg-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.df-dmg-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.df-dmg-legend-label {
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+}
+.df-dmg-legend-item strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+}
+.df-dmg-legend-item small {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+
+@container wendao-phone (min-width: 560px) {
+  .df-dmg-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .df-vital-fill,
   .df-boss-hp-fill,
   .df-cd-fill,
-  .df-beast-chip-fill {
+  .df-beast-chip-fill,
+  .df-dmg-seg {
     transition: none;
   }
   .df-beast-chip.is-casting {

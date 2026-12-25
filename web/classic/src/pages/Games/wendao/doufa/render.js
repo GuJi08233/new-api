@@ -92,6 +92,7 @@ const foeColor = (pal, kind) =>
     array_warden: pal.jade,
     mirror_cultivator: pal.ice,
     leviathan: pal.ice,
+    training_dummy: pal.brown,
   })[kind] || pal.stone;
 
 const beastColor = (pal, kind) =>
@@ -460,10 +461,27 @@ export function createRenderer(canvas, options) {
       const x = toPx(e.x);
       const y = toPx(e.y);
       switch (e.k) {
-        case 'hit':
+        case 'hit': {
           burst(x, y, 4, pal.ink, 1.6, 14);
           float(x, y - 12, String(e.n), pal.ink);
+          const hitDummy = f.foes.some(
+            (foe) =>
+              foe.kind === 'training_dummy' && foe.x === e.x && foe.y === e.y,
+          );
+          if (hitDummy) {
+            bits.push({
+              dummyRipple: true,
+              x,
+              y,
+              life: 20,
+              max: 20,
+              size: 20,
+              spread: 44,
+              color: pal.jade,
+            });
+          }
           break;
+        }
         case 'die':
           bits.push({ blot: true, x, y, life: 26, max: 26, size: 12 });
           burst(x, y, 9, pal.ink, 2.2, 22);
@@ -1209,6 +1227,110 @@ export function createRenderer(canvas, options) {
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
         ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+      return;
+    }
+    if (e.kind === 'training_dummy') {
+      ctx.save();
+      const wobble =
+        !reduced && e.flash > 0 ? Math.sin(e.flash * 1.4) * 2.4 : 0;
+      ctx.translate(x + wobble, y);
+      // 玉纹八角演武基座 + 淡青灵气外环。
+      ctx.strokeStyle = pal.jade;
+      ctx.globalAlpha = e.flash > 0 ? 0.55 : 0.28;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = pal.paper;
+      ctx.strokeStyle = pal.jade;
+      ctx.globalAlpha = 0.92;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4 + Math.PI / 8;
+        const px0 = Math.cos(ang) * r;
+        const py0 = Math.sin(ang) * r;
+        if (k === 0) ctx.moveTo(px0, py0);
+        else ctx.lineTo(px0, py0);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 内部淡墨八卦定位十字线。
+      ctx.strokeStyle = pal.ink;
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, 0);
+      ctx.lineTo(r * 0.72, 0);
+      ctx.moveTo(0, -r * 0.72);
+      ctx.lineTo(0, r * 0.72);
+      ctx.stroke();
+      // 玄木横臂与玉带缠绕。
+      ctx.globalAlpha = 0.96;
+      ctx.fillStyle = pal.brown;
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-r * 0.88, -3.5, r * 1.76, 7);
+      ctx.strokeRect(-r * 0.88, -3.5, r * 1.76, 7);
+      ctx.fillStyle = pal.jade;
+      ctx.fillRect(-r * 0.76, -4, 4.5, 8);
+      ctx.fillRect(r * 0.76 - 4.5, -4, 4.5, 8);
+      // 木桩主干与束腰玉带。
+      ctx.fillStyle = pal.brown;
+      ctx.beginPath();
+      ctx.roundRect?.(-8, -r * 0.62, 16, r * 1.24, 4);
+      if (!ctx.roundRect) ctx.rect(-8, -r * 0.62, 16, r * 1.24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.jade;
+      ctx.fillRect(-8.5, 1, 17, 5);
+      ctx.strokeRect(-8.5, 1, 17, 5);
+      ctx.fillStyle = pal.gold;
+      ctx.beginPath();
+      ctx.arc(0, 3.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      // 玉冠木首与眉心镇心朱砂符。
+      ctx.fillStyle = pal.skin;
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.42, 8.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.skin;
+      ctx.strokeStyle = pal.red;
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-3, -r * 0.64, 6, 9.5);
+      ctx.strokeRect(-3, -r * 0.64, 6, 9.5);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.58);
+      ctx.lineTo(0, -r * 0.28);
+      ctx.stroke();
+      if (e.flash > 0) {
+        ctx.globalAlpha = (e.flash / 6) * 0.65;
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = (e.flash / 6) * 0.4;
+        ctx.fillStyle = pal.paper;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (e.slow > 0) {
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = pal.ice;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 8, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -2326,6 +2448,24 @@ export function createRenderer(canvas, options) {
           );
           ctx.stroke();
         }
+      } else if (b.dummyRipple) {
+        // 心魔木桩受击浮光玉涟漪：减动效模式下定格柔光环。
+        const prog = reduced ? 0.35 : 1 - k;
+        const radLen = b.size + prog * (b.spread - b.size);
+        ctx.strokeStyle = b.color || pal.jade;
+        ctx.globalAlpha = k * 0.72;
+        ctx.lineWidth = 2.2 * k + 0.8;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, radLen, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = pal.gold;
+        ctx.globalAlpha = k * 0.45;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, radLen * 0.76, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
       } else if (b.ring) {
         ctx.globalAlpha = k * 0.6;
         ctx.strokeStyle = b.color;

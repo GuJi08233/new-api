@@ -973,6 +973,14 @@
           "rest": 38
         }
       }
+    },
+    "training_dummy": {
+      "ai": "dummy",
+      "hp": 50000,
+      "radius": 22,
+      "speed": 0,
+      "touch": 0,
+      "cooldown": 99999
     }
   },
   "rooms": {

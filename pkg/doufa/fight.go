@@ -11,6 +11,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strings"
 )
 
 const (
@@ -311,36 +312,43 @@ type Ev struct {
 
 // Fight 是一间房的全部状态。
 type Fight struct {
-	Tick    int
-	Rng     uint32
-	W, H    int
-	Solid   []bool
-	Rocks   []bool
-	BossX   int
-	BossY   int
-	P       Player
-	Beast   *BeastState
-	Foes    []*Foe
-	Shots   []*Shot
-	Strikes []*Strike
-	Drops   []*Drop
-	Waves   [][]Group
-	Wave    int
-	Marks   []Mark
-	MarkT   int
-	NextId  int
-	Kills   int
-	Stones  int
-	Taken   int
-	Dealt   int
-	Prev    int
-	Over    bool
-	Won     bool
-	Hash    uint32
-	Events  []Ev
-	Mods    Mods
-	FoeHP   int
-	FoeDmg  int
+	Tick      int
+	Rng       uint32
+	W, H      int
+	Solid     []bool
+	Rocks     []bool
+	BossX     int
+	BossY     int
+	P         Player
+	Beast     *BeastState
+	Foes      []*Foe
+	Shots     []*Shot
+	Strikes   []*Strike
+	Drops     []*Drop
+	Waves     [][]Group
+	Wave      int
+	Marks     []Mark
+	MarkT     int
+	NextId    int
+	Kills     int
+	Stones    int
+	Taken     int
+	Dealt     int
+	WeaponDmg int
+	SkillDmg  int
+	BeastDmg  int
+	Hits      int
+	Combo     int
+	PeakCombo int
+	ComboTick int
+	Prev      int
+	Over      bool
+	Won       bool
+	Hash      uint32
+	Events    []Ev
+	Mods      Mods
+	FoeHP     int
+	FoeDmg    int
 }
 
 // markTicks 是出怪标记亮多久；autoAimRange 是自动瞄准最远多少像素。
@@ -349,8 +357,15 @@ const (
 	autoAimRange = 420
 	touchCool    = 30
 	beastOrbitPx = 36
+	comboWindow  = 120
 	hashStart    = 2166136261
 	hashPrime    = 16777619
+)
+
+const (
+	dmgWeapon = iota
+	dmgSkill
+	dmgBeast
 )
 
 // New 开一间房。种子为 0 时按 1 算。
@@ -502,7 +517,7 @@ func (f *Fight) markWave() {
 	f.Marks = f.Marks[:0]
 	for _, g := range f.Waves[f.Wave] {
 		for n := 0; n < g.N; n++ {
-			if content.Foes[g.Foe].AI == "boss" {
+			if content.Foes[g.Foe].AI == "boss" || (content.Foes[g.Foe].AI == "dummy" && n == 0) {
 				f.Marks = append(f.Marks, Mark{Kind: g.Foe, X: f.BossX, Y: f.BossY})
 				continue
 			}
@@ -591,6 +606,9 @@ func (f *Fight) Step(in int) {
 	}
 	if f.P.HP <= 0 || f.Tick >= MaxTicks {
 		f.Over = true
+	}
+	if f.Combo > 0 && f.Tick-f.ComboTick >= comboWindow {
+		f.Combo = 0
 	}
 	f.mixHash()
 }
@@ -691,7 +709,7 @@ func (f *Fight) stepBeast() {
 				continue
 			}
 			spec := content.Foes[e.Kind]
-			if spec.AI != "boss" && spec.AI != "turret" {
+			if spec.AI != "boss" && spec.AI != "turret" && spec.AI != "dummy" {
 				a := angleOf(e.X-f.P.X, e.Y-f.P.Y)
 				e.KX, e.KY = pxs(knock)*cosOf(a)/trig, pxs(knock)*sinOf(a)/trig
 			}
@@ -724,7 +742,7 @@ func (f *Fight) stepBeast() {
 		knock := potency(700)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, cx, cy, reach+e.R) {
-				f.hitFoe(e, dmg, angleOf(e.X-cx, e.Y-cy), knock)
+				f.hitFoeFrom(e, dmg, angleOf(e.X-cx, e.Y-cy), knock, dmgBeast)
 			}
 		}
 		f.ev("beast_slam", cx, cy, 80)
@@ -883,7 +901,7 @@ func (f *Fight) cast(s SkillSpec) {
 		reach := px(s.Radius)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
-				f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock)
+				f.hitFoeFrom(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock, dmgSkill)
 			}
 		}
 		kept := f.Shots[:0]
@@ -905,7 +923,7 @@ func (f *Fight) cast(s SkillSpec) {
 		reach := px(s.Radius)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
-				f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock)
+				f.hitFoeFrom(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock, dmgSkill)
 				if e.HP > 0 && s.Ticks > e.Slow {
 					e.Slow = s.Ticks
 				}
@@ -941,12 +959,12 @@ func (f *Fight) cast(s SkillSpec) {
 			if e.HP <= 0 {
 				continue
 			}
-			f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), 0)
+			f.hitFoeFrom(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), 0, dmgSkill)
 			f.ev("strike", e.X, e.Y, dmg)
 			if splash > 0 {
 				for _, o := range f.Foes {
 					if o != e && o.HP > 0 && near(e.X, e.Y, o.X, o.Y, splash+o.R) {
-						f.hitFoe(o, dmg/2, angleOf(o.X-e.X, o.Y-e.Y), 0)
+						f.hitFoeFrom(o, dmg/2, angleOf(o.X-e.X, o.Y-e.Y), 0, dmgSkill)
 					}
 				}
 			}
@@ -959,7 +977,7 @@ func (f *Fight) cast(s SkillSpec) {
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
 				spec := content.Foes[e.Kind]
-				if s.Knock > 0 && spec.AI != "boss" && spec.AI != "turret" {
+				if s.Knock > 0 && spec.AI != "boss" && spec.AI != "turret" && spec.AI != "dummy" {
 					a := angleOf(e.X-p.X, e.Y-p.Y)
 					e.KX, e.KY = pxs(s.Knock)*cosOf(a)/trig, pxs(s.Knock)*sinOf(a)/trig
 				}
@@ -1070,7 +1088,7 @@ func (f *Fight) cast(s SkillSpec) {
 		reach := px(s.Radius)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
-				f.hitFoe(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock)
+				f.hitFoeFrom(e, dmg, angleOf(e.X-p.X, e.Y-p.Y), s.Knock, dmgSkill)
 				if e.HP > 0 && s.Ticks > e.Slow {
 					e.Slow = s.Ticks
 				}
@@ -1101,7 +1119,7 @@ func (f *Fight) stepShadow(s SkillSpec) {
 		reach := px(s.Radius)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
-				f.hitFoe(e, dmg, p.ShadowDir, s.Knock)
+				f.hitFoeFrom(e, dmg, p.ShadowDir, s.Knock, dmgSkill)
 			}
 		}
 		kept := f.Shots[:0]
@@ -1131,7 +1149,7 @@ func (f *Fight) stepStrikes() {
 		}
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, st.X, st.Y, st.R+e.R) {
-				f.hitFoe(e, st.Dmg, angleOf(e.X-st.X, e.Y-st.Y), st.Knock)
+				f.hitFoeFrom(e, st.Dmg, angleOf(e.X-st.X, e.Y-st.Y), st.Knock, dmgSkill)
 			}
 		}
 		f.ev("meteor", st.X, st.Y, st.R/Scale)
@@ -1151,7 +1169,7 @@ func (f *Fight) stepBlades(s SkillSpec) {
 		bx, by := p.X+orbit*cosOf(a)/trig, p.Y+orbit*sinOf(a)/trig
 		for _, e := range f.Foes {
 			if e.HP > 0 && e.BladeHit == 0 && near(bx, by, e.X, e.Y, br+e.R) {
-				f.hitFoe(e, dmg, a, 0)
+				f.hitFoeFrom(e, dmg, a, 0, dmgSkill)
 				e.BladeHit = s.Rehit
 			}
 		}
@@ -1166,9 +1184,23 @@ func (f *Fight) stepBlades(s SkillSpec) {
 	}
 }
 
+func shotDamageSource(kind string) int {
+	if kind == "fire" || kind == "sword_rain" {
+		return dmgSkill
+	}
+	if strings.HasPrefix(kind, "beast_") {
+		return dmgBeast
+	}
+	return dmgWeapon
+}
+
 // hitFoe 打中一个敌人；knock 大于 0 时朝方向 a 击退(首领与原地不动的不被击退)。
 // 首领若带有阵眼护体(ShieldPct)，场上每存活一个对应阵眼减伤相应百分比(至多减免七成五)。
 func (f *Fight) hitFoe(e *Foe, dmg, a, knock int) {
+	f.hitFoeFrom(e, dmg, a, knock, dmgWeapon)
+}
+
+func (f *Fight) hitFoeFrom(e *Foe, dmg, a, knock, src int) {
 	if e.HP <= 0 {
 		return
 	}
@@ -1187,9 +1219,27 @@ func (f *Fight) hitFoe(e *Foe, dmg, a, knock int) {
 	}
 	e.HP -= dmg
 	f.Dealt += dmg
+	switch src {
+	case dmgSkill:
+		f.SkillDmg += dmg
+	case dmgBeast:
+		f.BeastDmg += dmg
+	default:
+		f.WeaponDmg += dmg
+	}
+	f.Hits++
+	if f.Combo > 0 && f.Tick-f.ComboTick >= comboWindow {
+		f.Combo = 1
+	} else {
+		f.Combo++
+	}
+	f.ComboTick = f.Tick
+	if f.Combo > f.PeakCombo {
+		f.PeakCombo = f.Combo
+	}
 	e.Flash = 6
 	f.ev("hit", e.X, e.Y, dmg)
-	if knock > 0 && spec.AI != "boss" && spec.AI != "turret" {
+	if knock > 0 && spec.AI != "boss" && spec.AI != "turret" && spec.AI != "dummy" {
 		e.KX, e.KY = pxs(knock)*cosOf(a)/trig, pxs(knock)*sinOf(a)/trig
 	}
 }
@@ -1208,6 +1258,8 @@ func (f *Fight) hurt(dmg int) bool {
 	}
 	p.HP = max(p.HP-dmg, 0)
 	f.Taken += dmg
+	f.Combo = 0
+	f.ComboTick = 0
 	p.Hurt = content.Player.Iframes
 	f.ev("hurt", p.X, p.Y, dmg)
 	return true
@@ -1236,14 +1288,15 @@ func (f *Fight) stepShots() {
 			if e.HP <= 0 || !near(s.X, s.Y, e.X, e.Y, s.R+e.R) || containsId(s.Hit, e.Id) {
 				continue
 			}
-			f.hitFoe(e, s.Dmg, s.A, s.Knock)
+			src := shotDamageSource(s.Kind)
+			f.hitFoeFrom(e, s.Dmg, s.A, s.Knock, src)
 			if s.Slow > 0 && e.HP > 0 && s.Slow > e.Slow {
 				e.Slow = s.Slow
 			}
 			if s.Splash > 0 {
 				for _, o := range f.Foes {
 					if o != e && o.HP > 0 && near(s.X, s.Y, o.X, o.Y, s.Splash+o.R) {
-						f.hitFoe(o, s.Dmg/2, s.A, 0)
+						f.hitFoeFrom(o, s.Dmg/2, s.A, 0, src)
 					}
 				}
 				f.ev("blast", s.X, s.Y, 0)
