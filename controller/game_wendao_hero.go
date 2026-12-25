@@ -177,6 +177,10 @@ func actHero(c *gin.Context) {
 		}
 		action.UserID = c.GetInt("id")
 	}
+	if action.Type == "light_incense" && (action.Kind == nil || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -310,6 +314,9 @@ func actHero(c *gin.Context) {
 			if action.Type == "tree_dew" && requestId != "" {
 				save.Receipt(requestId).SpiritTreeDew = evs
 			}
+			if action.Type == "light_incense" {
+				save.Receipt(requestId).Incense = evs
+			}
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
 			}
@@ -370,6 +377,9 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "tree_dew" && receipt.SpiritTreeDew != nil {
 				view["events"] = receipt.SpiritTreeDew
+			}
+			if action.Type == "light_incense" && receipt.Incense != nil {
+				view["events"] = receipt.Incense
 			}
 			if action.Type == "claim_spark" {
 				view["events"] = sparkEvents(receipt.Spark)

@@ -1,0 +1,231 @@
+.wd-incense {
+  container-type: inline-size;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 44%, var(--wd-line));
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at top left, var(--wd-gold-soft), transparent 60%),
+    linear-gradient(155deg, var(--wd-paper), var(--wd-paper-2));
+  font: 13px/1.5 sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--wd-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.wd-incense-head {
+  display: grid;
+  grid-template-columns: clamp(62px, 20cqi, 92px) 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.wd-incense-burner {
+  width: 100%;
+}
+
+.wd-incense-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+}
+
+.wd-incense h3,
+.wd-incense p {
+  margin: 0;
+}
+
+.wd-incense strong,
+.wd-incense h3 {
+  color: var(--wd-ink);
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-incense h3 {
+  font-size: 18px;
+}
+
+.wd-incense-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wd-incense-choice,
+.wd-incense-receipt {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--wd-paper);
+}
+
+.wd-incense-choice,
+.wd-incense-refresh {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--wd-line-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-incense-refresh {
+  border-radius: 10px;
+  background: var(--wd-paper);
+}
+
+.wd-incense-choice {
+  --aroma: var(--wd-gold);
+  grid-template-rows: auto 1fr auto;
+  border-top: 3px solid var(--aroma);
+  text-align: start;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.wd-incense-choice[data-aroma='lotus'] {
+  --aroma: var(--wd-jade);
+}
+
+.wd-incense-choice[data-aroma='ambergris'] {
+  --aroma: var(--wd-red);
+}
+
+.wd-incense-choice:enabled:hover {
+  border-color: var(--aroma);
+  background-color: color-mix(in srgb, var(--aroma) 8%, var(--wd-paper));
+}
+
+.wd-incense-choice:focus-visible,
+.wd-incense-refresh:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
+.wd-incense-details {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.wd-incense-details > :last-child {
+  color: var(--wd-ink);
+}
+
+.wd-incense-action {
+  align-self: center;
+  color: color-mix(in srgb, var(--aroma) 55%, var(--wd-ink));
+  font-weight: 700;
+  text-align: center;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background-color: color-mix(in srgb, var(--aroma) 13%, transparent);
+}
+
+.wd-incense-choice:disabled,
+.wd-incense-refresh:disabled {
+  cursor: default;
+  --aroma: var(--wd-ink-3);
+}
+
+.wd-incense-choice:disabled .wd-incense-action {
+  color: var(--wd-ink-2);
+}
+
+.wd-incense-receipt {
+  border-inline-start: 3px solid var(--wd-jade);
+  background: var(--wd-jade-soft);
+  animation: wd-incense-appear 300ms ease-out;
+}
+
+.wd-incense-beads {
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(var(--wd-line-2), var(--wd-line-2)) center / 98%
+    2px no-repeat;
+}
+
+.wd-incense-beads > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--wd-line-2);
+  background: var(--wd-paper);
+  font-size: 12px;
+}
+
+.wd-incense-beads > .is-lit {
+  color: var(--wd-paper);
+  border-color: var(--wd-jade);
+  background: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
+  box-shadow: 0 0 0 3px var(--wd-jade-soft);
+}
+
+.wd-incense-beads > :last-child {
+  border-color: var(--wd-gold);
+  box-shadow: 0 0 0 3px var(--wd-gold-soft);
+}
+
+.wd-incense-beads > .is-lit:last-child {
+  background: color-mix(in srgb, var(--wd-gold) 60%, var(--wd-ink));
+}
+
+.wd-incense-bonus {
+  font-size: 12px;
+  text-align: center;
+}
+
+@container (max-width: 535px) {
+  .wd-incense-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .wd-incense-choice {
+    grid-template-columns: 1fr minmax(64px, 32%);
+    grid-template-rows: auto auto;
+    gap: 3px 6px;
+    padding: 8px 10px;
+    border-top-width: 1px;
+    border-top-color: var(--wd-line-2);
+    border-inline-start: 3px solid var(--aroma);
+  }
+
+  .wd-incense-action {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-inline: 4px;
+  }
+}
+
+@keyframes wd-incense-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-motion='lite'] .wd-incense-receipt,
+[data-motion='lite'] .wd-incense-choice {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-incense-receipt,
+  .wd-incense-choice {
+    animation: none;
+    transition: none;
+  }
+}

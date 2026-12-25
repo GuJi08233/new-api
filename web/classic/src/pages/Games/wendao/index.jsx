@@ -76,6 +76,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'inherit_gear',
   'batch_dismantle_gear',
   'tree_dew',
+  'light_incense',
 ]);
 
 // 洞府一级板块：共享统一 Store 中的主角与库房状态，操作后回写 Store 并返回服务端 data 供器室闪光与灵兽改名使用。

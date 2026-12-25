@@ -14084,6 +14084,24 @@
     "games.spider.build": "Déplacez une carte ou une suite décroissante de même couleur vers une colonne vide ou sur une carte de valeur immédiatement supérieure, quelle que soit sa couleur.",
     "games.spider.collect": "Une suite du roi à l’as de même couleur disparaît automatiquement et rapporte 100 points. Terminez huit suites pour gagner. La récompense dépend de la difficulté.",
     "games.spider.stock": "La pioche contient cinq rangées. Si les dix colonnes sont occupées, distribuez une carte à chacune. Annuler rétablit tout le coup, y compris les cartes retournées et les suites terminées.",
-    "games.spider.keys": "H pour un indice, D pour distribuer, U ou Ctrl+Z pour annuler, Échap pour désélectionner. Les touches 1 à 9 et 0 sélectionnent la plus longue suite déplaçable ou la colonne de destination."
+    "games.spider.keys": "H pour un indice, D pour distribuer, U ou Ctrl+Z pour annuler, Échap pour désélectionner. Les touches 1 à 9 et 0 sélectionnent la plus longue suite déplaçable ou la colonne de destination.",
+    "wendao.incense.title": "Brûle-encens de sérénité",
+    "wendao.incense.rule": "Brûlez un bâton par jour (UTC). Le coffret s’ouvre tous les 7 jours de pratique, même non consécutifs.",
+    "wendao.incense.kind.sandalwood": "Santal apaisant",
+    "wendao.incense.kind.lotus": "Lotus bleu purifiant",
+    "wendao.incense.kind.ambergris": "Ambre gris de concentration",
+    "wendao.incense.free": "Gratuit",
+    "wendao.incense.cost": "Coût · {{name}} × {{n}}",
+    "wendao.incense.exp": "Cultivation +{{n}}",
+    "wendao.incense.capped": "Cultivation au maximum",
+    "wendao.incense.gain": "{{name}} +{{n}}",
+    "wendao.incense.light": "Allumer",
+    "wendao.incense.short": "Stock insuffisant · {{name}}",
+    "wendao.incense.lit": "Encens du jour · {{name}}",
+    "wendao.incense.chest": "Coffret de sérénité des sept jours",
+    "wendao.incense.opened": "Coffret de sérénité des sept jours ouvert",
+    "wendao.incense.progress": "Progression des sept jours d’encens",
+    "wendao.incense.total": "Total de jours · {{n}}",
+    "wendao.incense.refresh": "Actualiser l’encens du jour"
   }
 }

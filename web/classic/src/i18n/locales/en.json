@@ -14198,6 +14198,24 @@
     "games.spider.build": "Move a card or a descending run of one suit to an empty column or onto a card one rank higher of any suit.",
     "games.spider.collect": "A complete run from king to ace in one suit clears automatically for 100 points. Clear eight to win. Your reward tier depends on the difficulty.",
     "games.spider.stock": "The stock holds five rows. When all ten columns have cards, deal one to each. Undo restores the entire turn, including reveals and cleared runs.",
-    "games.spider.keys": "H for a hint, D to deal, U or Ctrl+Z to undo, Esc to deselect. Use 1–9 and 0 to select the longest movable run in a column or choose a destination."
+    "games.spider.keys": "H for a hint, D to deal, U or Ctrl+Z to undo, Esc to deselect. Use 1–9 and 0 to select the longest movable run in a column or choose a destination.",
+    "wendao.incense.title": "Censer of Serenity",
+    "wendao.incense.rule": "Light one stick per UTC day. A chest opens every 7 days you light incense. Skipping a day won’t reset your progress.",
+    "wendao.incense.kind.sandalwood": "Soothing Sandalwood",
+    "wendao.incense.kind.lotus": "Purifying Blue Lotus",
+    "wendao.incense.kind.ambergris": "Ambergris of Focus",
+    "wendao.incense.free": "Free",
+    "wendao.incense.cost": "Cost · {{name}} × {{n}}",
+    "wendao.incense.exp": "Cultivation +{{n}}",
+    "wendao.incense.capped": "Cultivation at limit",
+    "wendao.incense.gain": "{{name}} +{{n}}",
+    "wendao.incense.light": "Light incense",
+    "wendao.incense.short": "Not enough {{name}}",
+    "wendao.incense.lit": "Lit today · {{name}}",
+    "wendao.incense.chest": "Seven-Day Serenity Chest",
+    "wendao.incense.opened": "Seven-Day Serenity Chest opened",
+    "wendao.incense.progress": "Incense progress over seven days",
+    "wendao.incense.total": "Days lit in total · {{n}}",
+    "wendao.incense.refresh": "Refresh today’s incense"
   }
 }

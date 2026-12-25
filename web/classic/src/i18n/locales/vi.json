@@ -14572,6 +14572,24 @@
     "games.spider.build": "Di chuyển một lá hoặc một dãy cùng chất giảm dần liên tiếp vào cột trống hoặc đặt lên lá cao hơn đúng một bậc, bất kể chất.",
     "games.spider.collect": "Dãy cùng chất từ K đến A sẽ tự động được thu về và cộng 100 điểm. Thu đủ tám dãy để thắng. Mức thưởng tùy theo độ khó.",
     "games.spider.stock": "Bộ bài dự trữ có năm lượt chia. Khi cả mười cột đều có bài, mỗi cột được chia thêm một lá. Hoàn tác sẽ khôi phục cả bước, kể cả các lá đã lật và các dãy đã thu.",
-    "games.spider.keys": "H để xem gợi ý, D để chia bài, U hoặc Ctrl+Z để hoàn tác, Esc để bỏ chọn. Dùng 1–9 và 0 để chọn dãy dài nhất có thể di chuyển hoặc chọn cột đích."
+    "games.spider.keys": "H để xem gợi ý, D để chia bài, U hoặc Ctrl+Z để hoàn tác, Esc để bỏ chọn. Dùng 1–9 và 0 để chọn dãy dài nhất có thể di chuyển hoặc chọn cột đích.",
+    "wendao.incense.title": "Lư hương tĩnh tâm",
+    "wendao.incense.rule": "Thắp một nén hương mỗi ngày theo giờ UTC. Cứ đủ 7 ngày thắp hương, hộp quà tự mở. Nghỉ giữa chừng vẫn giữ tiến độ.",
+    "wendao.incense.kind.sandalwood": "Đàn hương an thần",
+    "wendao.incense.kind.lotus": "Hương sen xanh thanh tâm",
+    "wendao.incense.kind.ambergris": "Long diên hương ngưng thần",
+    "wendao.incense.free": "Miễn phí",
+    "wendao.incense.cost": "Tiêu hao {{name}} × {{n}}",
+    "wendao.incense.exp": "Tu vi +{{n}}",
+    "wendao.incense.capped": "Tu vi đã đạt giới hạn",
+    "wendao.incense.gain": "{{name}} +{{n}}",
+    "wendao.incense.light": "Thắp hương",
+    "wendao.incense.short": "Không đủ {{name}}",
+    "wendao.incense.lit": "Hôm nay đã thắp · {{name}}",
+    "wendao.incense.chest": "Hộp tĩnh tâm bảy ngày",
+    "wendao.incense.opened": "Đã mở hộp tĩnh tâm bảy ngày",
+    "wendao.incense.progress": "Tiến độ thắp hương bảy ngày",
+    "wendao.incense.total": "Tổng số ngày thắp hương · {{n}}",
+    "wendao.incense.refresh": "Cập nhật hương hôm nay"
   }
 }

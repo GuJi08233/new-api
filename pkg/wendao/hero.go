@@ -50,6 +50,11 @@ type Hero struct {
 	GazetteDay       string `json:"gazette_day,omitempty"`
 	GazetteMask      uint16 `json:"gazette_mask,omitempty"`
 	GazetteClaimMask uint8  `json:"gazette_claim_mask,omitempty"`
+	// 静心香炉按 UTC 日记最后一炷与累计天数，断签不清零。只保留最近一次实收。
+	IncenseDay    string         `json:"incense_day,omitempty"`
+	IncenseKind   int            `json:"incense_kind,omitempty"`
+	IncenseDays   int            `json:"incense_days,omitempty"`
+	IncenseReward *IncenseReward `json:"incense_reward,omitempty"`
 	// 聚宝奇珍阁按记账日换货，旧档没有货架时可直接预览。
 	TreasureShop *TreasureShopState `json:"treasure_shop,omitempty"`
 	CurioBox     *CurioBoxState     `json:"curio_box,omitempty"`
@@ -211,7 +216,9 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
-	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉、抚灵、青云奇匣、晨露与奇闻志携带页面所见的 UTC 日期。
+	// 安神檀香为 0，不能把省略或 null 当作选择了免费香。
+	Kind *int `json:"kind,omitempty"`
+	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉、抚灵、青云奇匣、晨露、静心香炉与奇闻志携带页面所见的 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
@@ -678,6 +685,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, err
 		}
 	}
+	if a.Type == "light_incense" {
+		if sv.dailyAheadOf(day) {
+			return nil, ErrStaleState
+		}
+		if err := h.checkIncense(s, a, now); err != nil {
+			return nil, err
+		}
+	}
 	// 印章资格只依赖已到达的地域和图鉴，拒绝重领时不推进闭关或切日。
 	if a.Type == "atlas_claim" {
 		if a.Region == nil || *a.Region < 0 || *a.Region >= len(Regions) {
@@ -905,6 +920,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more = h.readGazette(s, now)
 	case "claim_gazette_milestone":
 		more = h.claimGazetteMilestone(s, *a.Tier)
+	case "light_incense":
+		more, err = h.lightIncense(s, *a.Kind, a.ExpectedDay)
 	case "collect_basin":
 		more, err = h.collectBasin(s, now)
 		if err == nil {
@@ -1717,6 +1734,7 @@ type HeroView struct {
 	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
 	Gazette       GazetteView       `json:"gazette"`
 	FortuneTree   *FortuneTreeView  `json:"fortune_tree,omitempty"`
+	Incense       *CaveIncenseView  `json:"incense,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`
@@ -1899,6 +1917,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		SpiritTreeDew: h.SpiritTreeDewView(now),
 		Gazette:       h.GazetteView(s, now),
 		FortuneTree:   h.FortuneTreeView(now),
+		Incense:       h.CaveIncenseView(s, now),
 		Spark:         h.sparkView(now, day),
 		TreasureShop:  h.treasureShopView(s, day),
 		CurioBox:      h.CurioBoxView(now),

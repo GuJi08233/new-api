@@ -3428,3 +3428,58 @@ test('Spider Solitaire has the same translated keys and placeholders in all seve
     }
   }
 });
+
+test('Round 17-AY incense has matching keys, placeholders and translations in seven locales', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const prefix = 'wendao.incense.';
+  const expected = [
+    'title',
+    'rule',
+    'kind.sandalwood',
+    'kind.lotus',
+    'kind.ambergris',
+    'refresh',
+    'free',
+    'cost',
+    'exp',
+    'capped',
+    'gain',
+    'light',
+    'short',
+    'lit',
+    'chest',
+    'opened',
+    'progress',
+    'total',
+  ]
+    .map((field) => prefix + field)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /静心香炉|靜心香爐|燃香|七日静心匣|七日靜心匣|修为|灵石|靈石|灵草|靈草|玄铁|玄鐵|断签|斷簽/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

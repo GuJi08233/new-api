@@ -14143,6 +14143,24 @@
     "games.spider.build": "单张牌或同花色连续降序的牌组可以移到空列，也可以接在任意花色、点数大 1 的牌下。",
     "games.spider.collect": "同花色从 K 到 A 的完整牌组会自动收拢，每套加 100 分。收齐 8 套后按通关难度计成绩。",
     "games.spider.stock": "牌库共 5 轮。10 列都不为空时，每轮给每列各发一张。撤回会还原整步，包括翻牌和收拢。",
-    "games.spider.keys": "H 提示，D 发牌，U 或 Ctrl+Z 撤回，Esc 取消选择。数字 1–9 和 0 可选取各列最长的可移动牌组或指定目标列。"
+    "games.spider.keys": "H 提示，D 发牌，U 或 Ctrl+Z 撤回，Esc 取消选择。数字 1–9 和 0 可选取各列最长的可移动牌组或指定目标列。",
+    "wendao.incense.title": "静心香炉",
+    "wendao.incense.rule": "每日可燃一炷香，UTC 零时换日。累计每满 7 日自动开匣，断签不清零。",
+    "wendao.incense.kind.sandalwood": "安神檀香",
+    "wendao.incense.kind.lotus": "清心青莲香",
+    "wendao.incense.kind.ambergris": "凝神龙涎香",
+    "wendao.incense.free": "免费",
+    "wendao.incense.cost": "消耗 {{name}} × {{n}}",
+    "wendao.incense.exp": "修为 +{{n}}",
+    "wendao.incense.capped": "修为已达瓶颈",
+    "wendao.incense.gain": "{{name}} +{{n}}",
+    "wendao.incense.light": "燃香",
+    "wendao.incense.short": "{{name}}不足",
+    "wendao.incense.lit": "今日已燃 · {{name}}",
+    "wendao.incense.chest": "七日静心匣",
+    "wendao.incense.opened": "七日静心匣已开启",
+    "wendao.incense.progress": "七日香火进度",
+    "wendao.incense.total": "累计燃香 {{n}} 日",
+    "wendao.incense.refresh": "刷新今日香火"
   }
 }

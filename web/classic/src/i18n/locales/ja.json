@@ -14044,6 +14044,24 @@
     "games.spider.build": "カード 1 枚または同じマークで降順に連なる組を、空いた列か、マークを問わず数字が 1 つ大きいカードの上に移せます。",
     "games.spider.collect": "同じマークで K から A までそろうと自動的に取り除かれ、100 点入ります。8 組でクリアし、難易度に応じて報酬が決まります。",
     "games.spider.stock": "山札は 5 回分です。全 10 列にカードがあるとき、各列に 1 枚ずつ配れます。手を戻すと、めくったカードも完成した組も元に戻ります。",
-    "games.spider.keys": "H でヒント、D で配る、U または Ctrl+Z で一手戻す、Esc で選択解除。1～9 と 0 で各列の移動できる最長の組か移動先を選びます。"
+    "games.spider.keys": "H でヒント、D で配る、U または Ctrl+Z で一手戻す、Esc で選択解除。1～9 と 0 で各列の移動できる最長の組か移動先を選びます。",
+    "wendao.incense.title": "心静めの香炉",
+    "wendao.incense.rule": "香を焚けるのは毎日1回、UTCの0時に更新されます。通算7日ごとに宝箱が開き、休んでも進み具合は変わりません。",
+    "wendao.incense.kind.sandalwood": "安らぎの白檀",
+    "wendao.incense.kind.lotus": "心を清める青蓮香",
+    "wendao.incense.kind.ambergris": "集中の龍涎香",
+    "wendao.incense.free": "消費なし",
+    "wendao.incense.cost": "必要な{{name}} × {{n}}",
+    "wendao.incense.exp": "修為が{{n}}上昇",
+    "wendao.incense.capped": "修為は上限です",
+    "wendao.incense.gain": "{{name}}が{{n}}増加",
+    "wendao.incense.light": "香を焚く",
+    "wendao.incense.short": "{{name}}が足りません",
+    "wendao.incense.lit": "本日焚いた香 · {{name}}",
+    "wendao.incense.chest": "七日目の静心の箱",
+    "wendao.incense.opened": "七日目の静心の箱を開けました",
+    "wendao.incense.progress": "七日分の香の進み具合",
+    "wendao.incense.total": "通算{{n}}日",
+    "wendao.incense.refresh": "本日の香の状態を更新"
   }
 }

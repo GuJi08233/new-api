@@ -40,6 +40,7 @@ import {
 import CaveArt from '../art/CaveArt';
 import { useWendaoNow, useWendaoDeadline } from '../context';
 import Beasts from './Beasts';
+import CaveIncenseCard from './CaveIncenseCard';
 import Forge from './Forge';
 import Furnace from './Furnace';
 import HeartMirrorCard from './HeartMirrorCard';
@@ -490,6 +491,12 @@ const CaveHeader = React.memo(function CaveHeader({
           act={act}
         />
       )}
+      <CaveIncenseCard
+        incense={hero.incense}
+        res={res}
+        busy={busy || Boolean(hero.battle)}
+        act={act}
+      />
       <CaveSanctumBar info={info} hero={hero} res={res} busy={busy} act={act} />
       <SpiritBasinCard basin={hero.basin} now={nowProp} busy={busy} act={act} />
     </>
