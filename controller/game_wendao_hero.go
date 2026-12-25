@@ -138,6 +138,15 @@ func actHero(c *gin.Context) {
 			return
 		}
 	}
+	// 退走和判负会在随行弟子受伤前结算全宗产出，沿用宗门同步时的当前仙盟等级。
+	var allianceLevel int
+	if req.Type == "flee" {
+		allianceLevel, err = model.GetSectAllianceLevel(c.GetInt("id"))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	var now int64
 	var day string
 	var evs []wendao.Ev
@@ -157,6 +166,9 @@ func actHero(c *gin.Context) {
 			}
 			save.RollSaveDaily(day, model.GameCenterDay(at.AddDate(0, 0, -1)))
 			fled := req.Type == "flee" && save.Hero != nil && save.Hero.Battle != nil
+			if fled && save.Sect != nil {
+				save.Sect.AllianceLevel = allianceLevel
+			}
 			var err error
 			if evs, err = save.HeroApply(req, now, day, seed); err != nil {
 				return err
@@ -281,6 +293,14 @@ func clearHeroFight(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return
 	}
+	var allianceLevel int
+	if !fight.Won {
+		allianceLevel, err = model.GetSectAllianceLevel(userId)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	var evs []wendao.Ev
 	_, err = model.UpdateGameSave(userId, wendao.SaveKey, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(sv *wendao.Save) error {
@@ -296,6 +316,9 @@ func clearHeroFight(c *gin.Context) {
 			}
 			rollWendaoDaily(sv)
 			sv.Hero.RollDaily(day)
+			if !fight.Won {
+				sv.Sect.AllianceLevel = allianceLevel
+			}
 			var err error
 			evs, err = sv.FinishHeroFight(fight, now)
 			if err != nil {

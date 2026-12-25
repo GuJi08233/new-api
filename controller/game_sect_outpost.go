@@ -72,6 +72,15 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 	common.ApiSuccess(c, answer)
 }
 
+// previewSectManagement 只在读档副本上结算，查询和重放都展示同一时刻的进度，不重复发放事件。
+func previewSectManagement(save *wendao.Save, now int64) {
+	rollWendaoDaily(save)
+	if save.Sect != nil {
+		save.Sect.Tick(now)
+	}
+	save.TickHero(now)
+}
+
 func getSectOutpost(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
@@ -82,11 +91,7 @@ func getSectOutpost(c *gin.Context) {
 		return
 	}
 	now := common.GetTimestamp()
-	rollWendaoDaily(save)
-	if save.Sect != nil {
-		save.Sect.Tick(now)
-	}
-	save.TickHero(now)
+	previewSectManagement(save, now)
 	respondSectManagement(c, save, now, nil, false)
 }
 
@@ -156,6 +161,7 @@ func actSectOutpost(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
+		previewSectManagement(current, now)
 	}
 	respondSectManagement(c, current, now, events, replayed)
 }

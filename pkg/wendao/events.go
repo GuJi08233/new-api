@@ -156,7 +156,7 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 			evs = append(evs, s.gain(Cost{Herb: -wandererHerb})...)
 		}
 		evs = append(evs, s.gain(gain)...)
-		if len(s.Disciples) < s.Cap() && s.Rng.Chance(wandererJoinPct) {
+		if len(s.Disciples) < s.Cap() && s.canAllocateIds(1) && s.Rng.Chance(wandererJoinPct) {
 			d := s.addDisciple(s.newCandidate(), now)
 			evs = append(evs, Ev{K: "joined", Who: &d.Name})
 		}

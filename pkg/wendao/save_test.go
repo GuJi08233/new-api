@@ -35,6 +35,31 @@ func TestOldSaveWithoutSchemaIsUpgraded(t *testing.T) {
 	assert.Equal(t, save.Sect.Res, again.Sect.Res)
 }
 
+func TestInvalidSettlementSaveIsNeverEdited(t *testing.T) {
+	for _, tc := range []struct{ name, raw string }{
+		{"sect clock", `{"sect":{"last":-9223372036854775808}}`},
+		{"hero clock", `{"hero":{"last":-1}}`},
+		{"injury", `{"sect":{"disciples":[{"id":1,"injured":-1}]}}`},
+		{"zero id", `{"sect":{"disciples":[{"id":0}]}}`},
+		{"duplicate", `{"sect":{"disciples":[{"id":1},{"id":1}]}}`},
+		{"self", `{"sect":{"disciples":[{"id":1,"teacher_id":1}]}}`},
+		{"cycle", `{"sect":{"disciples":[{"id":1,"teacher_id":2},{"id":2,"teacher_id":1}]}}`},
+		{"missing disciple", `{"schema":12,"sect":{"disciples":[null]}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := UpdateSave(tc.raw, func(*Save) error {
+				t.Fatal("invalid save reached edit callback")
+				return nil
+			})
+			require.Error(t, err)
+			assert.Empty(t, data)
+			if tc.name == "missing disciple" {
+				assert.ErrorContains(t, err, "disciples[0]")
+			}
+		})
+	}
+}
+
 // 更新版本的程序写的存档(退回旧版本时会遇到)读不了也改不了：UpdateSave 不调用 edit，也不返回要写回的内容。
 func TestNewerSaveIsRefused(t *testing.T) {
 	newer := fmt.Sprintf(`{"schema":%d,"sect":{"res":{"stone":5}},"future_field":{"x":1}}`, SaveSchema+1)

@@ -1,6 +1,9 @@
 package wendao
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 const (
 	LineageMinRealm = 2
@@ -83,7 +86,7 @@ func (sv *Save) LineageApply(a LineageAction, now int64) ([]Ev, error) {
 	if teacher == nil {
 		return nil, ErrAction
 	}
-	if teacher.Realm < LineageMinRealm || !teacher.home(now) || len(s.Disciples) >= s.Cap() ||
+	if teacher.Realm < LineageMinRealm || teacher.Generation == math.MaxInt || !teacher.home(now) || len(s.Disciples) >= s.Cap() ||
 		(h.Battle != nil && slices.Contains(h.Battle.Team, teacher.Id)) {
 		return nil, ErrUnavailable
 	}

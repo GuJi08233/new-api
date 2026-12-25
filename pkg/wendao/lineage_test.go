@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -242,6 +243,106 @@ func TestTeachingInjuryOverlapAndOfflineCapAreDeterministic(t *testing.T) {
 	late, lateStudent := makePair()
 	late.Sect.Tick(30 * hour)
 	assert.InDelta(t, 690, total(lateStudent), 1e-9, "the most recent capped twelve hours are all healthy")
+
+	// 每小时 80 修为，第 61 秒师长痊愈，3921 秒时连同授业恰好满 100。
+	for _, times := range [][]int64{{3921}, {61, 3921}} {
+		save, student := makePair()
+		s := save.Sect
+		s.Buildings[BuildingArray] = 10
+		s.Disciples[0].Injured, student.Injured = 61, 0
+		layers := 0
+		for _, at := range times {
+			for _, ev := range s.Tick(at) {
+				if ev.K == "layer" && ev.Who != nil && *ev.Who == student.Name {
+					layers += ev.N
+				}
+			}
+		}
+		assert.Equal(t, 2, student.Layer, "ticks %v", times)
+		assert.Zero(t, student.Exp)
+		assert.Equal(t, 1, layers)
+	}
+}
+
+func TestTeachingWindowClampsRecoveryBeforeSubtracting(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		officer bool
+		wantExp float64
+	}{
+		{"without officer", false, 690},
+		{"with officer", true, 762}, // 筑基一资质长老增加 12%，授业仍只加基础的 15%。
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newLineageSave(t)
+			s := save.Sect
+			teacher, elder := s.Disciples[0], s.Disciples[1]
+			student := lineageRecruit(t, save, 0, teacher.Id, 0)
+			if tc.officer {
+				elder.Realm, elder.Talent = 1, 1
+				s.Officers = map[string]int{OfficerTeaching: elder.Id}
+			}
+			teacher.Injured, student.Injured = 1, math.MinInt64
+			before := s.Res.Stone
+			s.Tick(43201)
+			require.NotNil(t, s.Back)
+			assert.Equal(t, 1920, s.Res.Stone-before)
+			exp := student.Exp
+			for layer := 1; layer < student.Layer; layer++ {
+				exp += ExpNeed(0, layer)
+			}
+			assert.InDelta(t, tc.wantExp, exp, 1e-9)
+			encoded, err := save.Encode()
+			require.NoError(t, err)
+			assert.Empty(t, s.Tick(43201))
+			assert.Empty(t, s.Tick(43200))
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, encoded, after)
+		})
+	}
+}
+
+func TestLineageRecruitPreservesDepartedTeacherIds(t *testing.T) {
+	save := newLineageSave(t)
+	s := save.Sect
+	s.Disciples[0].Id, s.NextId = 7, 8
+	student := lineageRecruit(t, save, 0, 7, 0)
+	require.Equal(t, 8, student.Id)
+	_, err := s.dismiss(7)
+	require.NoError(t, err)
+	s.NextId = 7
+	raw, err := save.Encode()
+	require.NoError(t, err)
+	loaded, err := ParseSave(raw)
+	require.NoError(t, err)
+	s = loaded.Sect
+	_, err = s.recruit(1, 0)
+	require.NoError(t, err)
+	newcomer := s.Disciples[len(s.Disciples)-1]
+	assert.Greater(t, newcomer.Id, 8)
+	newcomer.Realm = LineageMinRealm
+	assert.Zero(t, s.teachingPct(s.disciple(8), 0))
+	assert.Equal(t, student.TeacherName, s.disciple(8).TeacherName)
+}
+
+func TestLineageRejectsExhaustedCountersBeforeSpending(t *testing.T) {
+	save := newLineageSave(t)
+	s, teacher := save.Sect, save.Sect.Disciples[0]
+	before := s.Res
+	sum, err := RequestSum(s.Recruits[0])
+	require.NoError(t, err)
+	action := LineageAction{Type: "recruit", Index: 0, Teacher: teacher.Id, CandidateSum: sum}
+	teacher.Generation = math.MaxInt
+	_, err = save.LineageApply(action, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	teacher.Generation, s.NextId = 1, math.MaxInt
+	_, err = save.LineageApply(action, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.ErrorIs(t, s.dispatch("herbs", []int{teacher.Id}, 0), ErrUnavailable)
+	assert.Equal(t, before, s.Res)
+	assert.NotNil(t, s.Recruits[0])
+	assert.Zero(t, teacher.Mission)
 }
 
 // 派遣、驻守、师长离宗或境界追平会停授；关系和姓名快照不丢失，师徒在本宗恢复条件后继续。

@@ -133,9 +133,14 @@ func ParseSave(data string) (*Save, error) {
 	// 还没走过支线；第 2 版到第 3 版多的回来记录在下一次离开很久以后才有。都没有要迁移的内容。
 	save.Schema = SaveSchema
 	if save.Sect != nil {
-		save.Sect.normalize()
+		if err := save.Sect.normalize(); err != nil {
+			return nil, err
+		}
 	}
 	if save.Hero != nil {
+		if save.Hero.Last < 0 {
+			return nil, errors.New("hero: negative settlement time")
+		}
 		save.Hero.normalize()
 		// 本周的卡牌强度不能直接用于斗法；保留本周的敌人、天象、报酬和已完成记录，只重算强度。
 		if oldSchema < 8 && save.Hero.Weekly != nil {
