@@ -17,7 +17,7 @@ var (
 	ErrUnavailable = errors.New("sect: not available now")
 	// ErrBattleMoved 表示历练的这一场已经在别处往下打了，页面看到的局面是旧的(HeroAction.Moves)。
 	ErrBattleMoved = errors.New("wendao: the battle has moved on")
-	// ErrStaleState 表示操作依据的周次或装备预览已失效，需要刷新后重新确认。
+	// ErrStaleState 表示操作依据的周次、装备预览或秘卷等级已失效，需要刷新后重新确认。
 	ErrStaleState = errors.New("wendao: stale game state")
 )
 
@@ -260,10 +260,22 @@ func (s *Sect) normalize() error {
 		}
 		maxId = max(maxId, m.Id)
 	}
+	// 未解锁的秘卷也保留编号。先计入全部有效编号，再补发缺失或重复的编号。
+	maxId = max(maxId, s.normalizeManuals())
 	if maxId == math.MaxInt {
 		return errors.New("sect: id space exhausted")
 	}
 	s.NextId = max(s.NextId, maxId+1)
+	for _, m := range s.Manuals {
+		if m.Id != 0 {
+			continue
+		}
+		if !s.canAllocateIds(1) {
+			return errors.New("sect: id space exhausted")
+		}
+		m.Id = s.NextId
+		s.NextId++
+	}
 	if s.Buildings == nil {
 		s.Buildings = map[string]int{}
 	}
@@ -295,7 +307,6 @@ func (s *Sect) normalize() error {
 			s.GrandArray.Element = GrandArrayMetal
 		}
 	}
-	s.normalizeManuals()
 	s.normalizeGarden()
 	return nil
 }
@@ -639,6 +650,8 @@ type Action struct {
 	Element  int    `json:"element,omitempty"`
 	Key      string `json:"key,omitempty"`
 	Name     string `json:"name,omitempty"`
+	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
+	ExpectedLevel int `json:"expected_level,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 }
@@ -726,7 +739,7 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 	case "author_manual":
 		more, err = s.authorManual(a.Name, a.Item)
 	case "upgrade_manual":
-		more, err = s.upgradeManual(a.Id)
+		more, err = s.upgradeManual(a.Id, a.ExpectedLevel)
 	default:
 		err = ErrAction
 	}

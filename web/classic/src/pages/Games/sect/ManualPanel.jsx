@@ -397,7 +397,12 @@ const ManualPanel = ({ sect, busy, act }) => {
                             theme='solid'
                             data-testid={`sect-manual-upgrade-${m.id}`}
                             disabled={!canUpgrade}
-                            onClick={() => act('upgrade_manual', { id: m.id })}
+                            onClick={() =>
+                              act('upgrade_manual', {
+                                id: m.id,
+                                expected_level: m.level,
+                              })
+                            }
                           >
                             {t('研习精进')}
                           </Button>
@@ -469,7 +474,6 @@ const ManualPanel = ({ sect, busy, act }) => {
                   <Input
                     size='small'
                     value={name}
-                    maxLength={MAX_NAME_RUNES}
                     placeholder={t('输入秘卷名号（最多 10 字）')}
                     onChange={(val) => setName(val)}
                   />

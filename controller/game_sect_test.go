@@ -492,9 +492,10 @@ func TestSectManualActionsAndIdempotency(t *testing.T) {
 	// 4. 研习精进至 2 级 + 幂等重放校验。
 	manualId := m0["id"]
 	upgraded := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
-		"action":     "upgrade_manual",
-		"id":         manualId,
-		"request_id": "manual-up-1",
+		"action":         "upgrade_manual",
+		"id":             manualId,
+		"expected_level": 1,
+		"request_id":     "manual-up-1",
 	})
 	upSect := upgraded["sect"].(map[string]any)
 	upManual := upSect["manuals"].([]any)[0].(map[string]any)
@@ -503,12 +504,60 @@ func TestSectManualActionsAndIdempotency(t *testing.T) {
 	stoneAfterUp := upSect["res"].(map[string]any)["stone"].(float64)
 
 	replayedUp := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
-		"action":     "upgrade_manual",
-		"id":         manualId,
-		"request_id": "manual-up-1",
+		"action":         "upgrade_manual",
+		"id":             manualId,
+		"expected_level": 1,
+		"request_id":     "manual-up-1",
 	})
 	assert.Equal(t, true, replayedUp["replayed"])
 	assert.Equal(t, float64(2), replayedUp["sect"].(map[string]any)["manuals"].([]any)[0].(map[string]any)["level"])
 	assert.Equal(t, stoneAfterUp, replayedUp["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64))
 	assert.Equal(t, 0.0, player.balance(), "custom manuals never pay or consume game coins")
+}
+
+func TestSectManualUpgradeExpectedLevel(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/sect/action"
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Last = common.GetTimestamp() + 60 // 排除测试期间的自然产出
+		s.Buildings[wendao.BuildingHall] = wendao.ManualMinHall
+		s.Manuals = []*wendao.SectManual{{Id: 7, Name: "青莲剑诀", School: wendao.ManualSchoolSword, Level: 2}}
+		// 足够连升两重，确保第二次被拒只因页面上的重数过期。
+		s.Res = wendao.Cost{Stone: 10000, Ore: 4000, Rep: 1000}
+		s.Rare[wendao.RareFruit] = 2
+	})
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+	msg := player.fails(http.MethodPost, path, map[string]any{
+		"action": "upgrade_manual", "id": 7, "request_id": "manual-no-level",
+	})
+	assert.Equal(t, stale, msg)
+
+	first := map[string]any{
+		"action": "upgrade_manual", "id": 7, "expected_level": 2, "request_id": "manual-page-a",
+	}
+	upgraded := player.ok(http.MethodPost, path, first)
+	sect := upgraded["sect"].(map[string]any)
+	assert.Equal(t, float64(3), sect["manuals"].([]any)[0].(map[string]any)["level"])
+	msg = player.fails(http.MethodPost, path, map[string]any{
+		"action": "upgrade_manual", "id": 7, "expected_level": 2, "request_id": "manual-page-b",
+	})
+	assert.Equal(t, stale, msg)
+	refreshed := player.ok(http.MethodGet, "/api/game/wendao/sect/outpost", nil)
+	assert.Equal(t, sect["manuals"], refreshed["sect"].(map[string]any)["manuals"])
+
+	// 同号原样重放优先于重数校验，同号改成当前重数也不能再扣一次。
+	replayed := player.ok(http.MethodPost, path, first)
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Equal(t, sect["manuals"], replayed["sect"].(map[string]any)["manuals"])
+	first["expected_level"] = 3
+	msg = player.fails(http.MethodPost, path, first)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), msg)
+
+	s := saveOf(t, player).Sect
+	require.Len(t, s.Manuals, 1)
+	assert.Equal(t, 3, s.Manuals[0].Level)
+	assert.Equal(t, wendao.Cost{Stone: 7600, Ore: 3200, Rep: 760}, s.Res)
+	assert.Equal(t, 2, s.Rare[wendao.RareFruit])
 }

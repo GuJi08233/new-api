@@ -181,6 +181,7 @@ function createSemiMock() {
       <input
         value={value}
         placeholder={props.placeholder}
+        maxLength={props.maxLength}
         onChange={(e) => onChange?.(e.target.value)}
       />
     ),
@@ -2204,6 +2205,43 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('研习重数过期时只读刷新宗门，不自动按新重数扣料', async () => {
+    const { value } = makeShell();
+    value.sectState.sect = makeSect({
+      buildings: [{ key: 'hall', level: 4 }],
+      res: { stone: 8000, herb: 1000, ore: 3000, rep: 800 },
+      manuals: [
+        {
+          id: 7,
+          name: '青莲剑诀',
+          school: 'sword',
+          level: 2,
+          next_cost: { stone: 2400, ore: 800, rep: 240 },
+        },
+      ],
+    });
+    const message = '操作已过期，请刷新页面后重新确认';
+    postSpy.mockResolvedValueOnce({ data: { success: false, message } });
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    await act(async () => {
+      await tree.root
+        .findByProps({ 'data-testid': 'sect-manual-upgrade-7' })
+        .props.onClick();
+    });
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][1]).toMatchObject({
+      action: 'upgrade_manual',
+      id: 7,
+      expected_level: 2,
+    });
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    expect(textOf(tree.root)).toContain(message);
+    await act(async () => tree.unmount());
+  });
+
   test('Overview 渲染藏经楼自创秘卷卡片：主殿门槛、编纂新秘卷、研习精进、满重与大事记', async () => {
     const { value } = makeShell();
     const actMock = mock(() => Promise.resolve(true));
@@ -2306,7 +2344,10 @@ describe('M4 宗门移动端重构核心契约', () => {
     await act(async () => {
       upBtn.props.onClick();
     });
-    expect(actMock).toHaveBeenCalledWith('upgrade_manual', { id: 7 });
+    expect(actMock).toHaveBeenCalledWith('upgrade_manual', {
+      id: 7,
+      expected_level: 3,
+    });
 
     // 已创的剑道按钮禁用；选择灵道并输入秘卷名号，点击「编纂新秘卷」调用 author_manual
     expect(
@@ -2319,18 +2360,28 @@ describe('M4 宗门移动端重构核心契约', () => {
         .props.onClick();
     });
     const nameInput = panel().findByType('input');
+    // 原生 maxLength 按 UTF-16 码元计数，会将 10 个补充平面汉字截为 5 个。
+    expect(nameInput.props.maxLength).toBeUndefined();
+    const fullName = '𠮷'.repeat(10);
     await act(async () => {
-      nameInput.props.onChange({ target: { value: '星辰吐纳录' } });
+      nameInput.props.onChange({ target: { value: fullName + '𠮷' } });
     });
     const authorBtn = panel().findByProps({
       'data-testid': 'sect-manual-author-btn',
     });
+    expect(textOf(panel())).toContain('11/10');
+    expect(authorBtn.props.disabled).toBe(true);
+    await act(async () => {
+      nameInput.props.onChange({ target: { value: fullName } });
+    });
+    expect(nameInput.props.value).toBe(fullName);
+    expect(textOf(panel())).toContain('10/10');
     expect(authorBtn.props.disabled).toBe(false);
     await act(async () => {
       await authorBtn.props.onClick();
     });
     expect(actMock).toHaveBeenCalledWith('author_manual', {
-      name: '星辰吐纳录',
+      name: fullName,
       item: 'spirit',
     });
 
