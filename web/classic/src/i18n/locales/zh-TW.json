@@ -12826,6 +12826,22 @@
     "games.blockblast.keys": "按 1–3 選方塊，方向鍵移動，按 Enter 或空白鍵放下。",
     "games.blockblast.deal": "每組 3 塊，不能旋轉。全部放完就會補上下一組。",
     "games.blockblast.points": "每格 10 分，同時消除 1–4 排另得 100、300、600、1000 分，之後每多一排就加倍。",
-    "games.blockblast.streak": "每一步都消除就能連擊，消除獎勵最高 5 倍。清空棋盤再加 500 分。"
+    "games.blockblast.streak": "每一步都消除就能連擊，消除獎勵最高 5 倍。清空棋盤再加 500 分。",
+    "games.ballz.name": "彈珠消塊",
+    "games.ballz.description": "瞄準空隙，讓彈珠來回反彈，收集綠珠射出滿螢幕的彈珠！",
+    "games.ballz.score": "分數",
+    "games.ballz.turn": "回合",
+    "games.ballz.balls": "彈珠",
+    "games.ballz.broken": "碎磚",
+    "games.ballz.aim": "點一下直接發射，或往下拖曳後放開。用 ← → 微調，按空白鍵發射。",
+    "games.ballz.orb": "每撞一次，磚塊上的數字減 1。吃到綠色 +1 寶珠，下一回合多一顆球。",
+    "games.ballz.landing": "第一顆落底的球決定下次發射位置。球全數落底後磚塊下降一排，碰到紅線就結束。",
+    "games.ballz.scoring": "每回合得 1 分，每擊碎一塊磚再得 2 分。每局最多 {{limit}} 回合。",
+    "games.ballz.recallHint": "快速收球會快轉到回合結束，所有碰撞照常計分。",
+    "games.ballz.board": "彈珠消塊遊戲區",
+    "games.ballz.final": "本局 {{score}} 分",
+    "games.ballz.again": "再玩一局",
+    "games.ballz.speed": "切換兩倍速",
+    "games.ballz.recall": "快速收球"
   }
 }

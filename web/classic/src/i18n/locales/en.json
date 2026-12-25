@@ -12944,6 +12944,22 @@
     "games.blockblast.keys": "Press 1–3 to select, use the arrow keys to move and press Enter or Space to place.",
     "games.blockblast.deal": "Pieces can’t rotate. Place all three to get a new set.",
     "games.blockblast.points": "Earn 10 points per square. Clearing 1–4 lines at once adds 100, 300, 600 or 1,000 points. Each extra line doubles the bonus.",
-    "games.blockblast.streak": "Clear lines on consecutive moves to multiply the line bonus up to 5×. Empty the board for 500 extra points."
+    "games.blockblast.streak": "Clear lines on consecutive moves to multiply the line bonus up to 5×. Empty the board for 500 extra points.",
+    "games.ballz.name": "Brick Breaker Ballz",
+    "games.ballz.description": "Bank shots through gaps and collect green orbs to fill the board with bouncing balls.",
+    "games.ballz.score": "Score",
+    "games.ballz.turn": "Turn",
+    "games.ballz.balls": "Balls",
+    "games.ballz.broken": "Broken",
+    "games.ballz.aim": "Tap to shoot or pull down and release. Use ← → to aim and Space to fire.",
+    "games.ballz.orb": "Each hit takes 1 off a brick. Grab a green +1 orb for an extra ball next turn.",
+    "games.ballz.landing": "The first ball to land sets your next launch point. When all balls land, the bricks drop one row. Keep them above the red line.",
+    "games.ballz.scoring": "Earn 1 point per turn and 2 per brick destroyed. Play up to {{limit}} turns.",
+    "games.ballz.recallHint": "Recall skips to the end of the turn. Every hit still counts.",
+    "games.ballz.board": "Brick Breaker Ballz playfield",
+    "games.ballz.final": "Final score · {{score}}",
+    "games.ballz.again": "Play again",
+    "games.ballz.speed": "Toggle double speed",
+    "games.ballz.recall": "Recall"
   }
 }

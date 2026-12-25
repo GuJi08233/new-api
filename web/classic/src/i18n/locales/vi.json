@@ -13318,6 +13318,22 @@
     "games.blockblast.keys": "Nhấn 1–3 để chọn, dùng phím mũi tên để di chuyển và nhấn Enter hoặc phím cách để đặt.",
     "games.blockblast.deal": "Không thể xoay khối. Đặt hết 3 khối để nhận bộ mới.",
     "games.blockblast.points": "Mỗi ô được 10 điểm. Xóa cùng lúc 1–4 dòng được thưởng 100, 300, 600 hoặc 1.000 điểm. Mỗi dòng thêm sẽ nhân đôi điểm thưởng.",
-    "games.blockblast.streak": "Xóa dòng qua các lượt liên tiếp để nhân điểm thưởng lên tới 5 lần. Xóa sạch bàn được thêm 500 điểm."
+    "games.blockblast.streak": "Xóa dòng qua các lượt liên tiếp để nhân điểm thưởng lên tới 5 lần. Xóa sạch bàn được thêm 500 điểm.",
+    "games.ballz.name": "Mưa bi phá gạch",
+    "games.ballz.description": "Nhắm vào khe hở để bi nảy liên tục. Thu thập ngọc xanh để bắn cả cơn mưa bi!",
+    "games.ballz.score": "Điểm",
+    "games.ballz.turn": "Lượt",
+    "games.ballz.balls": "Số bi",
+    "games.ballz.broken": "Gạch đã phá",
+    "games.ballz.aim": "Chạm để bắn hoặc kéo xuống rồi thả. Dùng ← → để chỉnh hướng và phím cách để bắn.",
+    "games.ballz.orb": "Mỗi lần trúng gạch, số trên viên gạch giảm 1. Nhặt ngọc xanh +1 để có thêm một viên bi từ lượt sau.",
+    "games.ballz.landing": "Viên bi đầu tiên chạm đáy sẽ xác định vị trí bắn tiếp theo. Khi tất cả bi trở về, gạch hạ một hàng. Nếu gạch chạm vạch đỏ, trò chơi kết thúc.",
+    "games.ballz.scoring": "Mỗi lượt được 1 điểm, mỗi viên gạch bị phá được thêm 2 điểm. Mỗi ván tối đa {{limit}} lượt.",
+    "games.ballz.recallHint": "Thu bi sẽ tua nhanh đến cuối lượt. Mọi va chạm vẫn được tính điểm.",
+    "games.ballz.board": "Sân chơi Mưa bi phá gạch",
+    "games.ballz.final": "Tổng điểm {{score}}",
+    "games.ballz.again": "Chơi lại",
+    "games.ballz.speed": "Bật hoặc tắt tốc độ gấp đôi",
+    "games.ballz.recall": "Thu bi"
   }
 }

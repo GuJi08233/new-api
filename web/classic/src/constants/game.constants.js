@@ -96,6 +96,7 @@ export const GAME_ORDER = [
   'puzzle15',
   'pairlink',
   'breakout',
+  'ballz',
   'sokoban',
   'lightsout',
   'hanoi',
@@ -139,7 +140,7 @@ export const GAME_ORDER = [
 export const GAME_SECTIONS = [
   {
     key: 'arcade',
-    games: ['tetris', 'suika', 'snake', 'flappy', 'breakout', 'dino'],
+    games: ['tetris', 'suika', 'snake', 'flappy', 'breakout', 'ballz', 'dino'],
   },
   { key: 'adventure', games: ['wendao'] },
   {
@@ -302,6 +303,14 @@ export const getGameMetaMap = (t) => ({
     description: t('反弹小球击碎砖块，收集多球与加宽挡板奖励'),
     score: 'points',
     scoreName: t('分数'),
+  },
+  ballz: {
+    kind: 'skill',
+    name: t('games.ballz.name'),
+    description: t('games.ballz.description'),
+    score: 'points',
+    scoreName: t('games.ballz.score'),
+    isNew: true,
   },
   sokoban: {
     kind: 'skill',

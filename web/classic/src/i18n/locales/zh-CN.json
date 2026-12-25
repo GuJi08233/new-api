@@ -12889,6 +12889,22 @@
     "games.blockblast.keys": "按 1–3 选块，方向键移动，回车或空格放下。",
     "games.blockblast.deal": "每组 3 块，不能旋转。全部放完后发下一组。",
     "games.blockblast.points": "每格 10 分，同时消除 1–4 条线另得 100、300、600、1000 分，此后每多一条翻倍。",
-    "games.blockblast.streak": "连续每步消线，消线奖励最高 5 倍。清空棋盘额外得 500 分。"
+    "games.blockblast.streak": "连续每步消线，消线奖励最高 5 倍。清空棋盘额外得 500 分。",
+    "games.ballz.name": "弹珠消块",
+    "games.ballz.description": "瞄准空隙，让弹珠来回反弹，收集绿珠打出满屏球雨！",
+    "games.ballz.score": "分数",
+    "games.ballz.turn": "回合",
+    "games.ballz.balls": "弹珠",
+    "games.ballz.broken": "碎砖",
+    "games.ballz.aim": "点按直射，或向下拖动后松开发射。← → 微调，空格发射。",
+    "games.ballz.orb": "每碰一次，砖块上的数字减 1。吃到绿色 +1 宝珠，下回合多一颗球。",
+    "games.ballz.landing": "首颗落底的球决定下次发射位置。收齐后砖块下降一行，碰到红线就结束。",
+    "games.ballz.scoring": "每回合得 1 分，每击碎一块砖再得 2 分。每局最多 {{limit}} 回合。",
+    "games.ballz.recallHint": "快速收球会快进到回合结束，所有碰撞照常计分。",
+    "games.ballz.board": "弹珠消块游戏区",
+    "games.ballz.final": "本局 {{score}} 分",
+    "games.ballz.again": "再来一局",
+    "games.ballz.speed": "切换双倍速度",
+    "games.ballz.recall": "快速收球"
   }
 }

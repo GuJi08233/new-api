@@ -12830,6 +12830,22 @@
     "games.blockblast.keys": "Choisissez un bloc avec 1–3, déplacez-le avec les flèches et posez-le avec Entrée ou Espace.",
     "games.blockblast.deal": "Les blocs ne tournent pas. Posez les trois pour en recevoir trois autres.",
     "games.blockblast.points": "Chaque case vaut 10 points. Effacer 1 à 4 lignes à la fois rapporte 100, 300, 600 ou 1 000 points de bonus. Chaque ligne de plus double ce bonus.",
-    "games.blockblast.streak": "Enchaînez les coups qui effacent des lignes pour multiplier le bonus jusqu’à 5. Videz la grille pour gagner 500 points de plus."
+    "games.blockblast.streak": "Enchaînez les coups qui effacent des lignes pour multiplier le bonus jusqu’à 5. Videz la grille pour gagner 500 points de plus.",
+    "games.ballz.name": "Pluie de billes",
+    "games.ballz.description": "Visez les espaces entre les briques et ramassez les orbes verts pour multiplier les rebonds !",
+    "games.ballz.score": "Score",
+    "games.ballz.turn": "Tour",
+    "games.ballz.balls": "Billes",
+    "games.ballz.broken": "Briques brisées",
+    "games.ballz.aim": "Touchez pour tirer ou tirez vers le bas et relâchez. Visez avec ← → et tirez avec Espace.",
+    "games.ballz.orb": "Chaque impact réduit de 1 le nombre sur la brique. Un orbe vert +1 ajoute une bille au tour suivant.",
+    "games.ballz.landing": "La première bille en bas fixe le prochain point de tir. Au retour de la dernière bille, les briques descendent d’un rang. Gardez-les au-dessus de la ligne rouge.",
+    "games.ballz.scoring": "Gagnez 1 point par tour et 2 par brique brisée. La partie dure au maximum {{limit}} tours.",
+    "games.ballz.recallHint": "Le rappel accélère la fin du tour. Tous les impacts comptent.",
+    "games.ballz.board": "Terrain de Pluie de billes",
+    "games.ballz.final": "Score final · {{score}}",
+    "games.ballz.again": "Rejouer",
+    "games.ballz.speed": "Activer ou désactiver la vitesse double",
+    "games.ballz.recall": "Rappel"
   }
 }

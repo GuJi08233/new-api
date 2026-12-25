@@ -35,6 +35,7 @@ export const GAME_PAGES = {
   puzzle15: lazy(() => import('./puzzle15')),
   pairlink: lazy(() => import('./pairlink')),
   breakout: lazy(() => import('./breakout')),
+  ballz: lazy(() => import('./ballz')),
   sokoban: lazy(() => import('./sokoban')),
   lightsout: lazy(() => import('./lightsout')),
   hanoi: lazy(() => import('./hanoi')),

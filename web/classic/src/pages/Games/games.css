@@ -1630,6 +1630,10 @@ body[theme-mode='dark'] .games-reward-summary:not(.is-done) {
   --cover-from: #fb7185;
   --cover-to: #f59e0b;
 }
+.cover-ballz {
+  --cover-from: #2dd4bf;
+  --cover-to: #4f46e5;
+}
 .cover-sokoban {
   --cover-from: #d6a46a;
   --cover-to: #92400e;

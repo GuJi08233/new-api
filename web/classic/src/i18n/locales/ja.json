@@ -12790,6 +12790,22 @@
     "games.blockblast.keys": "1〜3でえらび、カーソルキーでうごかして、Enterかスペースでおきます。",
     "games.blockblast.deal": "ブロックはまわせません。3つともおくと、つぎのセットがとどきます。",
     "games.blockblast.points": "1マス10ポイント。まとめて1〜4ラインけすと100、300、600、1000ポイントのボーナス。さらに1ラインごとにボーナスが2ばいに！",
-    "games.blockblast.streak": "つづけてラインをけすとボーナスが5ばいまでアップ。ボードをからにするとさらに500ポイント！"
+    "games.blockblast.streak": "つづけてラインをけすとボーナスが5ばいまでアップ。ボードをからにするとさらに500ポイント！",
+    "games.ballz.name": "ブロックバースト",
+    "games.ballz.description": "隙間を狙ってボールを跳ね返そう。緑のオーブを集めればボールがどんどん増える！",
+    "games.ballz.score": "スコア",
+    "games.ballz.turn": "ターン",
+    "games.ballz.balls": "ボール",
+    "games.ballz.broken": "破壊数",
+    "games.ballz.aim": "タップするか、下にドラッグして離すと発射。← → で狙いを調整し、スペースキーでも発射できます。",
+    "games.ballz.orb": "当たるたびにブロックの数字が 1 ずつ減ります。緑の +1 オーブを取ると、次のターンからボールが 1 個増えます。",
+    "games.ballz.landing": "最初に戻ったボールの位置から次のショットを打ちます。すべて戻るとブロックが 1 段下がり、赤いラインに届くとゲームオーバーです。",
+    "games.ballz.scoring": "1 ターンで 1 点、ブロックを 1 個壊すごとにさらに 2 点。最大 {{limit}} ターンまでプレイできます。",
+    "games.ballz.recallHint": "ボールを回収するとターンの最後まで早送りします。ヒットはすべてスコアに反映されます。",
+    "games.ballz.board": "ブロックバーストのプレイエリア",
+    "games.ballz.final": "スコア {{score}} 点",
+    "games.ballz.again": "もう一度プレイ",
+    "games.ballz.speed": "倍速のオン・オフ",
+    "games.ballz.recall": "ボール回収"
   }
 }

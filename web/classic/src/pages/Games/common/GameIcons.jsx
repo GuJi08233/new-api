@@ -635,6 +635,51 @@ export const BreakoutIcon = createGameIcon('BreakoutIcon', (id) => (
   </>
 ));
 
+export const BallzIcon = createGameIcon('BallzIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}ice`} x2='0' y2='1'>
+        <stop stopColor='#67faff' />
+        <stop offset='1' stopColor='#0284c7' />
+      </linearGradient>
+      <linearGradient id={`${id}heat`} x2='.3' y2='1'>
+        <stop stopColor='#ffcf65' />
+        <stop offset='1' stopColor='#f43f5e' />
+      </linearGradient>
+      <radialGradient id={`${id}pearl`} cx='.34' cy='.25' r='.8'>
+        <stop stopColor='white' />
+        <stop offset='.55' stopColor='#e0f2fe' />
+        <stop offset='1' stopColor='#818cf8' />
+      </radialGradient>
+    </defs>
+    <rect x='2' y='3' width='8' height='8' rx='2' fill={`url(#${id}ice)`} />
+    <rect x='12' y='3' width='8' height='8' rx='2' fill={`url(#${id}heat)`} />
+    <rect x='22' y='3' width='8' height='8' rx='2' fill={`url(#${id}ice)`} />
+    <path
+      d='M4.5 6h2v3m18-3h3l-3 3h3M14 6l2-1v4'
+      stroke='#172554'
+      strokeWidth='1.4'
+      strokeLinejoin='round'
+      strokeLinecap='round'
+    />
+    <circle cx='25.5' cy='23.5' r='4.6' fill='#10b981' />
+    <path
+      d='M25.5 21v5M23 23.5h5'
+      stroke='white'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+    <path d='m13 14-3 1 2-3zm6 1 2-3 2 3zm-2-2 1-2 1 2z' fill='#fbbf24' />
+    <g fill={`url(#${id}pearl)`} stroke='#4338ca' strokeWidth='.55'>
+      <circle cx='4' cy='22' r='1.3' />
+      <circle cx='8' cy='25' r='1.8' />
+      <circle cx='12.7' cy='28' r='2.1' />
+      <circle cx='15.2' cy='22.4' r='2.5' />
+      <circle cx='17.5' cy='16' r='3.1' />
+    </g>
+  </>
+));
+
 // 11. 推箱子：斜撑木箱与目标光点
 export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   <>
@@ -2349,6 +2394,7 @@ export const BESPOKE_GAME_ICONS = {
   puzzle15: Puzzle15Icon,
   pairlink: PairlinkIcon,
   breakout: BreakoutIcon,
+  ballz: BallzIcon,
   sokoban: SokobanIcon,
   lightsout: LightsoutIcon,
   hanoi: HanoiIcon,

@@ -81,6 +81,7 @@ type GameSetting struct {
 	Puzzle15    SkillRule `json:"puzzle15"`
 	Pairlink    SkillRule `json:"pairlink"`
 	Breakout    SkillRule `json:"breakout"`
+	Ballz       SkillRule `json:"ballz"`
 	Sokoban     SkillRule `json:"sokoban"`
 	Lightsout   SkillRule `json:"lightsout"`
 	Hanoi       SkillRule `json:"hanoi"`
@@ -292,6 +293,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"puzzle15":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"pairlink":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"breakout":    {Kind: GameKindSkill},
+	"ballz":       {Kind: GameKindSkill},
 	"sokoban":     {Kind: GameKindSkill, MaxTierScore: 1},
 	"lightsout":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"hanoi":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -688,6 +690,7 @@ func DefaultGameSetting() *GameSetting {
 		Puzzle15:    dailyCoinRule(2, 180),
 		Pairlink:    dailyCoinRule(2, 120),
 		Breakout:    dailyCoinRule(300, 120),
+		Ballz:       dailyCoinRule(100, 150),
 		Sokoban:     dailyCoinRule(1, 180),
 		Lightsout:   dailyCoinRule(2, 180),
 		Hanoi:       dailyCoinRule(2, 180),
@@ -785,6 +788,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Pairlink, true
 	case "breakout":
 		return s.Breakout, true
+	case "ballz":
+		return s.Ballz, true
 	case "sokoban":
 		return s.Sokoban, true
 	case "lightsout":
