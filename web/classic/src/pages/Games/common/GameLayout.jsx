@@ -129,7 +129,12 @@ const GameDrawer = ({
     const onKeyDown = (event) => {
       // 在冒泡到 window 的游戏快捷键前拦截，保留抽屉内输入和按钮的默认行为。
       event.stopPropagation();
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
+        event.preventDefault();
         onClose();
         return;
       }

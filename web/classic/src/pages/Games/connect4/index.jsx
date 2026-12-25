@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import PvpGame from '../common/pvp/PvpGame';
 import { BoardAssist, currentHint } from '../common/pvp/BoardAssist';
 import { playSound } from '../common/sound';
@@ -128,11 +129,7 @@ const Connect4Board = ({
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
         return;
       }
-      if (
-        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
-      ) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         event.preventDefault();
         setHover((c) => (c <= 0 ? 0 : c - 1));
@@ -148,7 +145,6 @@ const Connect4Board = ({
         (event.code === 'Enter' || event.code === 'Space') &&
         hoverRef.current >= 0
       ) {
-        if (event.target.closest?.('button')) return;
         event.preventDefault();
         dropRef.current(hoverRef.current);
       }

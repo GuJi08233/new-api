@@ -21,6 +21,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Equal, SkipForward } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import BetInput from '../common/BetInput';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
@@ -200,9 +201,7 @@ const Hilo = () => {
   const keyRef = useRef(null);
   keyRef.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     if (!playing || busy) return;
     if (event.code === 'KeyC') {
       if (round.wins > 0) {

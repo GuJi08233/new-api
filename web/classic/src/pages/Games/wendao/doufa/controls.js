@@ -22,6 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
 // 鼠标：在画面上移动就按鼠标瞄准，左键攻击，右键法术；按 J 攻击时改回自动瞄准。
 // 触屏：左边摇杆给方向(setStick)，右边按钮按下松开(press/release)，触屏一律自动瞄准。
 // 很快的一下点按可能落在两帧之间，所以按下时先记一笔，取样时至少让规则看到一帧按住。
+import { isGameOverlayOpen } from '../../common/gameKeys';
 import {
   BTN_ATTACK,
   BTN_DODGE,
@@ -68,6 +69,7 @@ export function createControls({ canvas, onPause }) {
 
   const onKeyDown = (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.isComposing || isGameOverlayOpen()) return;
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (!e.repeat) onPause();
       e.preventDefault();

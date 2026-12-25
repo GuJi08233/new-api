@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next';
 import { getUserIdFromLocalStorage } from '../../../helpers/utils';
 import { gameGet, gamePost } from '../common/api';
 import { announceWin, celebrate } from '../common/effects';
+import { isGameOverlayOpen } from '../common/gameKeys';
 import { readGameStorage, writeGameStorage } from '../common/gameStorage';
 import { useGameInfo } from '../common/useGameInfo';
 import { useVisiblePolling } from '../common/useVisiblePolling';
@@ -1452,7 +1453,7 @@ export const WendaoStoreProvider = ({
 
     const onKeyDown = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (confirmOpenRef.current) return;
+      if (confirmOpenRef.current || isGameOverlayOpen()) return;
       const highPriority = pickTopBackHandler(backHandlersRef.current, 100);
       if (highPriority) {
         event.preventDefault();

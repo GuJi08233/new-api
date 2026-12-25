@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import PvpGame from '../common/pvp/PvpGame';
 import { BoardAssist, currentHint } from '../common/pvp/BoardAssist';
 import { playSound } from '../common/sound';
@@ -161,11 +162,7 @@ const MancalaBoard = ({
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
         return;
       }
-      if (
-        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
-      ) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       if (event.code >= 'Digit1' && event.code <= 'Digit6') {
         event.preventDefault();
         playRef.current(Number(event.code.slice(5)) - 1);

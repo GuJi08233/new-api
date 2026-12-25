@@ -21,6 +21,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
@@ -168,12 +169,7 @@ export default function Flood() {
     if (!playing) return;
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (
-        event.target.closest?.(
-          'input, textarea, select, [contenteditable], .semi-modal',
-        )
-      )
-        return;
+      if (shouldIgnoreGameKey(event)) return;
       if (event.code === 'Space') {
         event.preventDefault();
         return;

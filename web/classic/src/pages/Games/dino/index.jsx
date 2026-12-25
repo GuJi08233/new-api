@@ -23,6 +23,7 @@ import { ArrowDown, ArrowUp, Flag, Pause, Play, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
 import { useActualTheme } from '../../../context/Theme';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { usePendingReplay } from '../common/usePendingReplay';
 import PendingReplay from '../common/PendingReplay';
@@ -720,13 +721,9 @@ const Dino = () => {
       const isPause = PAUSE_KEYS.includes(event.code);
       if (!isJump && !isDuck && !isPause) return;
 
+      if (shouldIgnoreGameKey(event)) return;
       if (!active) {
         if (event.target === document.body) event.preventDefault();
-        return;
-      }
-      if (
-        event.target.closest?.('input, textarea, select, [contenteditable]')
-      ) {
         return;
       }
       event.preventDefault();

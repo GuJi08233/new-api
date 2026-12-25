@@ -141,6 +141,7 @@ mock.module('./SideBox', () => ({
 mock.module('./skill', () => ({
   ...skillRules,
   SkillSide: () => null,
+  formatClock: () => '',
   GameClock: () => null,
   ReplayRunControls: ({ onStart }) => (
     <button onClick={onStart}>开始游戏</button>
@@ -170,6 +171,9 @@ let SectTextProvider;
 let useStepPuzzle;
 let usePvpRoom;
 let Sokoban;
+let Bulls;
+let Twentyfour;
+let Pairlink;
 let DuelRun;
 let Dino;
 let Klotski;
@@ -179,6 +183,9 @@ beforeAll(async () => {
   ({ useStepPuzzle } = await import('./useStepPuzzle'));
   ({ usePvpRoom } = await import('./pvp/usePvpRoom'));
   ({ default: Sokoban } = await import('../sokoban'));
+  ({ default: Bulls } = await import('../bulls'));
+  ({ default: Twentyfour } = await import('../twentyfour'));
+  ({ default: Pairlink } = await import('../pairlink'));
   ({ default: DuelRun } = await import('../wendao/duel/DuelRun'));
   ({ default: Dino } = await import('../dino'));
   ({ default: Klotski } = await import('../klotski'));
@@ -243,8 +250,8 @@ beforeEach(() => {
     setItem: (key, value) => data.set(key, value),
     removeItem: (key) => data.delete(key),
   };
-  globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  globalThis.document = {};
+  globalThis.window = new EventTarget();
+  globalThis.document = { querySelector: () => null };
 });
 
 afterEach(async () => {
@@ -328,6 +335,125 @@ test('a settled puzzle cannot regress to playing at the same version', async () 
   await act(async () => latest.restore(10));
   expect(latest.round.status).toBe('finished');
   expect(patch).toHaveBeenCalledTimes(1);
+});
+
+// 用真实的 window 监听器验证默认动作是否留给浏览器。EventTarget 代替当前焦点。
+async function pressKey(key, code, focus, options = {}) {
+  window.closest = (selector) =>
+    focus && selector.split(/,\s*/).includes(focus) ? window : null;
+  const event = Object.assign(new Event('keydown', { cancelable: true }), {
+    key,
+    code,
+    ...options,
+  });
+  await act(async () => {
+    window.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
+test('Sokoban keeps its saved move while a drawer or confirmation is open', async () => {
+  const puzzle = {
+    width: 5,
+    height: 5,
+    walls: [],
+    player: 12,
+    boxes: [6],
+    goals: [7],
+  };
+  getReply = () => ok({ session: { ...oldRound, elapsed: 0, puzzle } });
+  await mount(<Sokoban />);
+  const moves = () => JSON.parse(localStorage.getItem('game-sokoban-v1')).moves;
+  await pressKey('ArrowRight', 'ArrowRight');
+  expect(moves()).toBe('R');
+  for (const layer of ['.game-drawer-panel', '.semi-modal-wrap']) {
+    document.querySelector = (selector) => selector.includes(layer);
+    expect(await pressKey('r', 'KeyR', 'button')).toBe(false);
+    expect(await pressKey('z', 'KeyZ')).toBe(false);
+    expect(await pressKey('ArrowDown', 'ArrowDown')).toBe(false);
+    expect(moves()).toBe('R');
+  }
+  document.querySelector = () => null;
+  expect(await pressKey('r', 'KeyR', 'button')).toBe(true);
+  expect(moves()).toBe('');
+});
+
+test('Pairlink spends no hints or shuffles behind a drawer or after unmount', async () => {
+  const session = {
+    ...oldRound,
+    elapsed: 0,
+    seconds: 60,
+    hints: 1,
+    shuffles: 1,
+    cols: 2,
+    rows: 1,
+    board: [1, 1],
+  };
+  getReply = () => ok({ session });
+  postReply = () => ok({ ...session, version: 1, hints: 0 });
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 's') event.preventDefault();
+    },
+    { once: true },
+  );
+  await mount(<Pairlink />);
+  await pressKey('s', 'KeyS');
+  document.querySelector = () => true;
+  await pressKey('h', 'KeyH', 'button');
+  await pressKey('s', 'KeyS', 'button');
+  document.querySelector = () => null;
+  await pressKey('h', 'KeyH', 'input');
+  await pressKey('h', 'KeyH', null, { isComposing: true });
+  expect(sent).toHaveLength(0);
+  await pressKey('h', 'KeyH');
+  expect(sent.map(({ body }) => body.action)).toEqual(['hint']);
+  await act(async () => rendered.unmount());
+  await pressKey('s', 'KeyS');
+  expect(sent).toHaveLength(1);
+});
+
+test.each(['Space', 'Enter'])(
+  'Twentyfour leaves %s to high cards and preserves the expression on drawer Escape',
+  async (code) => {
+    const hand = [10, 11, 12, 13];
+    getReply = () => ok({ session: { ...oldRound, hand, skips_left: 1 } });
+    await mount(<Twentyfour />);
+    const cards = rendered.root.findByProps({ className: 'twentyfour-cards' });
+    for (const card of cards.findAllByType('button')) {
+      const key = code === 'Space' ? ' ' : 'Enter';
+      expect(await pressKey(key, code, 'button')).toBe(false);
+      // react-test-renderer 没有浏览器默认行为，模拟一次原生激活。
+      act(() => card.props.onClick());
+      expect(card.props.disabled).toBe(true);
+    }
+    document.querySelector = () => true;
+    await pressKey('Escape', 'Escape', 'button');
+    expect(
+      rendered.root.findByProps({ 'aria-live': 'polite' }).findByType('span')
+        .children,
+    ).toEqual(['10 11 12 13']);
+    expect(sent).toHaveLength(0);
+  },
+);
+
+test('Bulls reserves button activation and submits the intact guess only from the board', async () => {
+  await mount(<Bulls />);
+  for (const digit of '123') await pressKey(digit, 'Digit' + digit);
+  expect(await pressKey('Enter', 'Enter', 'button')).toBe(false);
+  expect(await pressKey(' ', 'Space', '[role="button"]')).toBe(false);
+  expect(await pressKey('Enter', 'Enter', 'a[href]')).toBe(false);
+  const note = rendered.root.findByProps({ 'aria-label': '标记数字 1' });
+  act(() => note.props.onClick());
+  expect(note.props.className).toBe('is-out');
+  document.querySelector = () => true;
+  await pressKey('Escape', 'Escape');
+  await pressKey('Enter', 'Enter');
+  document.querySelector = () => null;
+  expect(sent).toHaveLength(0);
+  await pressKey('Enter', 'Enter');
+  expect(sent.map(({ body }) => body.answer)).toEqual(['123']);
 });
 
 test('Sokoban keeps moves after 401 and submits them after reloading', async () => {

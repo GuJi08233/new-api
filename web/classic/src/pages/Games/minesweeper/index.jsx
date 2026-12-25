@@ -22,6 +22,7 @@ import { Modal } from '@douyinfe/semi-ui';
 import { Bomb, Flag, Play, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameLevelNames, getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -330,13 +331,7 @@ const Minesweeper = () => {
     if (!playing) return undefined;
     const onKeyDown = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (
-        event.target.closest?.(
-          'input, textarea, select, [contenteditable], .semi-modal',
-        )
-      ) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       if (event.code === 'KeyF' || event.code === 'Space') {
         event.preventDefault();
         playSound('click');

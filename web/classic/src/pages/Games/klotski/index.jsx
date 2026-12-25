@@ -22,6 +22,7 @@ import { Modal } from '@douyinfe/semi-ui';
 import { Award, Play, RotateCcw, Send, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameLevelNames, getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -458,9 +459,7 @@ const Klotski = () => {
   // 键盘控制：WASD / 方向键移动当前选中棋子，Z / Backspace 撤销(按 event.code 兼容中文输入法)。
   const onKey = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     if (event.code === 'KeyZ' || event.code === 'Backspace') {
       event.preventDefault();
       undoMove();

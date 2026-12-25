@@ -21,6 +21,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, RadioGroup, Radio, Select } from '@douyinfe/semi-ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
@@ -160,12 +161,7 @@ export default function Nonogram() {
   const keyRef = useRef(null);
   keyRef.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (
-      event.target.closest?.(
-        'input, textarea, select, [contenteditable], .semi-modal',
-      )
-    )
-      return;
+    if (shouldIgnoreGameKey(event)) return;
     if (event.code === 'Space' || event.code === 'KeyX') {
       event.preventDefault();
       playSound('click');

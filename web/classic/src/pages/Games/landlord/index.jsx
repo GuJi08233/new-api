@@ -22,6 +22,7 @@ import { Button } from '@douyinfe/semi-ui';
 import { ArrowUpDown, Crown, Layers, Lightbulb, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isRedSuit, SUIT_ICONS } from '../common/cards';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import PvpGame from '../common/pvp/PvpGame';
 import { groupPlayedCards, sortHandCards } from './cards';
 import { selectedHintIndex, selectionFeedback } from './selection';
@@ -227,11 +228,7 @@ const LandlordBoard = ({
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
         return;
       }
-      if (
-        event.target.closest?.('input, textarea, select, [contenteditable="true"]')
-      ) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       const s = shortcutRef.current;
       if (event.code === 'KeyH' && s.canHint) {
         event.preventDefault();
@@ -244,8 +241,7 @@ const LandlordBoard = ({
         s.clear();
       } else if (
         (event.code === 'Enter' || event.code === 'Space') &&
-        s.canPlaySelected &&
-        !event.target.closest?.('button')
+        s.canPlaySelected
       ) {
         event.preventDefault();
         s.playSelected();

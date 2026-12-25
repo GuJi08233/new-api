@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -115,13 +116,7 @@ const Pairlink = () => {
     if (!playing) return undefined;
     const onKeyDown = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (
-        event.target.closest?.(
-          'input, textarea, select, [contenteditable], .semi-modal',
-        )
-      ) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       if (event.code === 'Space') {
         event.preventDefault();
       } else if (event.code === 'Escape') {

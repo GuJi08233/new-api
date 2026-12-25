@@ -21,6 +21,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Modal, Select } from '@douyinfe/semi-ui';
 import { Lightbulb, RotateCcw, Star, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from './gameKeys';
 import GameLayout from './GameLayout';
 import { RuleList, SideBox, StageMessage } from './SideBox';
 import { playSkillFeedback, SkillSide, skillResultMessage } from './skill';
@@ -151,13 +152,7 @@ export default function LogicPuzzle({ gameKey }) {
 
   keyRef.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (
-      event.target.closest?.(
-        'input, textarea, select, [contenteditable], .semi-modal',
-      )
-    ) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     if (event.code === 'Space') {
       event.preventDefault();
       return;
