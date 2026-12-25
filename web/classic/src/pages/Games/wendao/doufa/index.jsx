@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -52,6 +52,22 @@ import {
 } from './text';
 import './doufa.css';
 import '../duel/duel.css';
+import {
+  appendPracticeRecord,
+  calcPracticeDpsDelta,
+  choosePracticeBaseline,
+  clearPracticeHistory,
+  selectPracticeBaseline,
+} from './practice_history';
+
+export {
+  appendPracticeRecord,
+  calcPracticeDpsDelta,
+  choosePracticeBaseline,
+  clearPracticeHistory,
+  MAX_PRACTICE_RECORDS,
+  selectPracticeBaseline,
+} from './practice_history';
 
 const coarsePointer = () =>
   typeof window !== 'undefined' &&
@@ -293,6 +309,10 @@ export default function DoufaPractice({
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
   const [records, setRecords] = useState({});
+  const [practiceHistory, setPracticeHistory] = useState([]);
+  const [practiceBaselineId, setPracticeBaselineId] = useState(null);
+  const [practiceBaselineManual, setPracticeBaselineManual] = useState(false);
+  const practiceRunId = useRef(0);
   const [lastRecordMeta, setLastRecordMeta] = useState(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [touch] = useState(coarsePointer);
@@ -388,11 +408,43 @@ export default function DoufaPractice({
     setResult(next);
     if (activeEncounter.isDummy) {
       const dealt = next?.dealt || 0;
+      const tick = next?.tick || 0;
       const completed =
         !next?.stoppedEarly &&
         (next?.won || (next?.timedOut && next.tick === DUMMY_DURATION_TICKS));
+      const weaponDmg = next?.weaponDmg || 0;
+      const skillDmg = next?.skillDmg || 0;
+      const beastDmg = next?.beastDmg || 0;
+      const pctOf = (value) =>
+        dealt > 0 ? Math.round((value / dealt) * 100) : 0;
+      const historyRecord = {
+        id: ++practiceRunId.current,
+        cls,
+        weapons: weapons.slice(),
+        skill,
+        useHeroBuild,
+        beastKind: useHeroBuild ? heroProfile?.beast?.kind || null : null,
+        complete: Boolean(completed),
+        stoppedEarly: Boolean(next?.stoppedEarly),
+        dps: calcDps(dealt, tick),
+        dealt,
+        peakCombo: next?.peakCombo || 0,
+        tick,
+        weaponPct: pctOf(weaponDmg),
+        skillPct: pctOf(skillDmg),
+        beastPct: pctOf(beastDmg),
+      };
+      const nextHistory = appendPracticeRecord(practiceHistory, historyRecord);
+      setPracticeHistory(nextHistory);
+      setPracticeBaselineId((current) =>
+        practiceBaselineManual &&
+        current &&
+        nextHistory.some((record) => record.id === current)
+          ? current
+          : selectPracticeBaseline(nextHistory),
+      );
       if (completed && dealt > 0) {
-        const dps = calcDps(dealt, next.tick || 0);
+        const dps = calcDps(dealt, tick);
         const peakCombo = next.peakCombo || 0;
         const prev = records[activeEncounter.id];
         const newBestDps = !prev || dps > prev.bestDps;
@@ -760,6 +812,103 @@ export default function DoufaPractice({
     );
   };
 
+  const renderPracticeHistory = () => {
+    if (!activeEncounter.isDummy && practiceHistory.length === 0) return null;
+    const baseline =
+      practiceHistory.find((record) => record.id === practiceBaselineId) ||
+      practiceHistory[0] ||
+      null;
+    return (
+      <section
+        className='df-practice-history'
+        data-testid='doufa-practice-history'
+      >
+        <div className='df-practice-history-head'>
+          <span>{t('近期测伤对比')}</span>
+          {practiceHistory.length > 0 && (
+            <button
+              type='button'
+              className='df-practice-history-clear'
+              data-testid='doufa-clear-history'
+              onClick={() => {
+                setPracticeHistory(clearPracticeHistory());
+                setPracticeBaselineId(null);
+                setPracticeBaselineManual(false);
+              }}
+            >
+              {t('清空记录')}
+            </button>
+          )}
+        </div>
+        {practiceHistory.length === 0 ? (
+          <p className='df-practice-history-empty'>{t('暂无测伤记录')}</p>
+        ) : (
+          <div className='df-practice-history-list'>
+            {practiceHistory.map((record) => {
+              const delta = calcPracticeDpsDelta(record.dps, baseline?.dps);
+              const deltaText =
+                record.id === baseline?.id
+                  ? t('基准')
+                  : delta === null
+                    ? t('基准为 0，无法计算变化')
+                    : `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%`;
+              const className = classText[record.cls]?.name || record.cls;
+              const loadout = record.weapons
+                .map((id) => weaponNames[id] || id)
+                .join('、');
+              const spell = skillNames[record.skill] || record.skill;
+              return (
+                <button
+                  key={record.id}
+                  type='button'
+                  className={`df-practice-history-row ${record.id === baseline?.id ? 'is-baseline' : ''}`}
+                  data-testid={`doufa-history-${record.id}`}
+                  aria-pressed={record.id === baseline?.id}
+                  onClick={() => {
+                    setPracticeBaselineManual(true);
+                    setPracticeBaselineId(
+                      choosePracticeBaseline(practiceHistory, record.id),
+                    );
+                  }}
+                >
+                  <span className='df-practice-history-main'>
+                    <strong>{t('编号 {{id}}', { id: record.id })}</strong>
+                    <span>
+                      {className} · {loadout} · {spell}
+                      {` · ${
+                        record.useHeroBuild ? t('主角构筑') : t('默认构筑')
+                      }`}
+                    </span>
+                  </span>
+                  <strong className='df-practice-history-delta'>
+                    {deltaText}
+                  </strong>
+                  <small className='df-practice-history-meta na-tabular-nums'>
+                    {record.complete ? t('完整 30 秒') : t('手动收招')} ·{' '}
+                    {t('DPS {{dps}}', { dps: formatDps(record.dps) })} ·{' '}
+                    {t('总伤 {{dealt}}', { dealt: record.dealt })} ·{' '}
+                    {t('连击 {{combo}}', { combo: record.peakCombo })} ·{' '}
+                    {t('耗时 {{sec}}', { sec: formatSeconds(record.tick) })}
+                  </small>
+                  <small className='df-practice-history-meta'>
+                    {t(
+                      '占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%',
+                      {
+                        weapon: record.weaponPct,
+                        skill: record.skillPct,
+                        beast: record.beastPct,
+                      },
+                    )}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div className={`df-panel ${compact ? 'is-compact' : ''}`.trim()}>
       <div className={compact ? 'df-sheet-section' : 'df-card'}>
@@ -865,6 +1014,8 @@ export default function DoufaPractice({
             )}
           </div>
         )}
+
+        {renderPracticeHistory()}
 
         <div className='dl-heading'>{t('自定义试炼词缀与构筑')}</div>
         <div className='df-affix-panel' data-testid='doufa-affixes'>
@@ -1118,6 +1269,7 @@ export default function DoufaPractice({
                   })}
                 </p>
                 {renderDamageRecap(result)}
+                {activeEncounter.isDummy && renderPracticeHistory()}
                 {!activeEncounter.isDummy && (
                   <ul className='df-stats na-tabular-nums'>
                     <li>

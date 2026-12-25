@@ -12356,6 +12356,20 @@
     "阵道": "Array Dao",
     "阵道秘卷": "Array Dao Secret Manual",
     "需突破合体境": "Requires Body Integration",
-    "需突破合体境方可踏入星宫深处": "Must break through to the Body Integration realm to enter the depths of the Astral Palace"
+    "需突破合体境方可踏入星宫深处": "Must break through to the Body Integration realm to enter the depths of the Astral Palace",
+
+    "近期测伤对比": "Recent Damage Tests",
+    "清空记录": "Clear Records",
+    "暂无测伤记录": "No damage tests yet",
+    "编号 {{id}}": "Run {{id}}",
+    "基准": "Baseline",
+    "基准为 0，无法计算变化": "Baseline is 0, change unavailable",
+    "完整 30 秒": "Full 30 seconds",
+    "DPS {{dps}}": "DPS {{dps}}",
+    "总伤 {{dealt}}": "Total {{dealt}}",
+    "连击 {{combo}}": "Combo {{combo}}",
+    "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Share: artifact {{weapon}}% · spell {{skill}}% · spirit beast {{beast}}%",
+
+    "默认构筑": "Default build"
   }
 }

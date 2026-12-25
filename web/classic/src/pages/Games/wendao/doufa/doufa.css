@@ -178,6 +178,85 @@
 .df-session-best.is-result {
   margin: 10px 0 4px;
 }
+.df-practice-history {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+.df-practice-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 700;
+}
+.df-practice-history-clear {
+  border: 0;
+  padding: 1px 4px;
+  background: transparent;
+  color: var(--wd-red);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.df-practice-history-empty {
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.df-practice-history-list {
+  display: grid;
+  gap: 5px;
+}
+.df-practice-history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 7px;
+  background: var(--wd-paper);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.df-practice-history-row:hover,
+.df-practice-history-row.is-baseline {
+  border-color: var(--wd-jade, var(--wd-tint));
+}
+.df-practice-history-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  min-width: 0;
+  font-size: 11px;
+}
+.df-practice-history-main span {
+  overflow: hidden;
+  color: var(--wd-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-practice-history-delta {
+  align-self: start;
+  color: var(--wd-jade, var(--wd-tint));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.df-practice-history-meta {
+  grid-column: 1 / -1;
+  color: var(--wd-ink-3);
+  font-size: 10px;
+  line-height: 1.4;
+}
 .df-hitless-badge,
 .df-record-new {
   display: inline-flex;
@@ -1247,7 +1326,8 @@ button.df-choice:hover:not(:disabled) {
 /* ---------- 神秘祭坛奇遇卡 ---------- */
 .df-altar-card {
   border-left-color: var(--wd-gold, #b8882a);
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at 92% 10%,
       color-mix(in srgb, var(--wd-gold, #b8882a) 12%, transparent),
       transparent 48%
@@ -1470,17 +1550,15 @@ button.df-choice:hover:not(:disabled) {
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-left: 4px solid var(--wd-red);
   border-radius: 12px;
-  background: radial-gradient(
-      circle at 92% 12%,
-      var(--wd-red-soft),
-      transparent 44%
-    ),
+  background:
+    radial-gradient(circle at 92% 12%, var(--wd-red-soft), transparent 44%),
     var(--wd-paper);
   color: var(--wd-ink);
 }
 .df-recap.is-won {
   border-left-color: var(--wd-jade, var(--wd-tint));
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at 92% 12%,
       var(--wd-jade-soft, rgba(61, 122, 90, 0.12)),
       transparent 44%

@@ -12730,6 +12730,20 @@
     "阵道": "Trận đạo",
     "阵道秘卷": "Bí quyển Trận đạo",
     "需突破合体境": "Cần đột phá cảnh giới Hợp Thể",
-    "需突破合体境方可踏入星宫深处": "Cần đột phá cảnh giới Hợp Thể mới có thể bước vào sâu trong Tinh Cung"
+    "需突破合体境方可踏入星宫深处": "Cần đột phá cảnh giới Hợp Thể mới có thể bước vào sâu trong Tinh Cung",
+
+    "近期测伤对比": "So sánh các lần thử sát thương gần đây",
+    "清空记录": "Xóa bản ghi",
+    "暂无测伤记录": "Chưa có lần thử sát thương",
+    "编号 {{id}}": "Lần {{id}}",
+    "基准": "Mốc chuẩn",
+    "基准为 0，无法计算变化": "Mốc chuẩn bằng 0, không thể tính thay đổi",
+    "完整 30 秒": "Đủ 30 giây",
+    "DPS {{dps}}": "DPS {{dps}}",
+    "总伤 {{dealt}}": "Tổng {{dealt}}",
+    "连击 {{combo}}": "Liên kích {{combo}}",
+    "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Tỷ lệ: pháp bảo {{weapon}}% · pháp thuật {{skill}}% · linh thú {{beast}}%",
+
+    "默认构筑": "Cấu hình mặc định"
   }
 }

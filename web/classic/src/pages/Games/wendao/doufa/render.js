@@ -105,6 +105,39 @@ const beastColor = (pal, kind) =>
     hu: pal.violet,
   })[kind] || pal.gold;
 
+const hitTargetKey = (f, event) => {
+  const explicitId = event.foeId ?? event.targetId;
+  if (explicitId !== undefined && explicitId !== null) {
+    return `foe:${explicitId}`;
+  }
+  const target = (f.foes || []).find(
+    (foe) => foe.x === event.x && foe.y === event.y,
+  );
+  if (target?.id !== undefined) return `foe:${target.id}`;
+  return `position:${event.x},${event.y}`;
+};
+
+export const aggregateHitEvents = (f, events) => {
+  const output = [];
+  const hits = new Map();
+  for (const event of events) {
+    if (event.k !== 'hit') {
+      output.push(event);
+      continue;
+    }
+    const key = hitTargetKey(f, event);
+    const previous = hits.get(key);
+    if (previous) {
+      previous.n += Number(event.n) || 0;
+    } else {
+      const combined = { ...event, n: Number(event.n) || 0 };
+      hits.set(key, combined);
+      output.push(combined);
+    }
+  }
+  return output;
+};
+
 // 同一格子每次画出同样的笔触。
 const tileNoise = (x, y) => {
   let h = (x * 374761393 + y * 668265263) >>> 0;
@@ -457,7 +490,7 @@ export function createRenderer(canvas, options) {
   }
 
   function absorb(f, events) {
-    for (const e of events) {
+    for (const e of aggregateHitEvents(f, events)) {
       const x = toPx(e.x);
       const y = toPx(e.y);
       switch (e.k) {

@@ -12242,6 +12242,20 @@
     "阵道": "Voie des Réseaux",
     "阵道秘卷": "Manuel secret de la Voie des Réseaux",
     "需突破合体境": "Intégration corporelle requise",
-    "需突破合体境方可踏入星宫深处": "Vous devez percer vers l’Intégration corporelle pour pénétrer au cœur du Palais stellaire"
+    "需突破合体境方可踏入星宫深处": "Vous devez percer vers l’Intégration corporelle pour pénétrer au cœur du Palais stellaire",
+
+    "近期测伤对比": "Comparaison des tests récents",
+    "清空记录": "Effacer les tests",
+    "暂无测伤记录": "Aucun test de dégâts",
+    "编号 {{id}}": "Test {{id}}",
+    "基准": "Référence",
+    "基准为 0，无法计算变化": "Référence nulle, variation indisponible",
+    "完整 30 秒": "30 secondes complètes",
+    "DPS {{dps}}": "DPS {{dps}}",
+    "总伤 {{dealt}}": "Total {{dealt}}",
+    "连击 {{combo}}": "Combo {{combo}}",
+    "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Part : artefact {{weapon}}% · sort {{skill}}% · bête spirituelle {{beast}}%",
+
+    "默认构筑": "Build par défaut"
   }
 }
