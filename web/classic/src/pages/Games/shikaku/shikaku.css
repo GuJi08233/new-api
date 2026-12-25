@@ -1,0 +1,503 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.shikaku-page {
+  --ink: #f3f8f5;
+  --muted: #b7ced4;
+  --line: #a7cfdf38;
+  --mint: #7ce7ca;
+  --sun: #ffd28d;
+  --rose: #ffacac;
+  contain: layout style;
+  color-scheme: dark;
+  min-height: 100%;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at 20% 0%, #1a4c5070, transparent 62%), #0e202d;
+  color: var(--ink);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .shikaku-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shikaku-page *,
+.shikaku-page *::before,
+.shikaku-page *::after {
+  box-sizing: border-box;
+}
+.shikaku-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.shikaku-page p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.shikaku-page svg {
+  flex-shrink: 0;
+}
+.shikaku-page :where(a, button) {
+  display: inline-flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  touch-action: manipulation;
+}
+.shikaku-page button {
+  font-size: 14px;
+  border: 1px solid var(--line);
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #ffffff08;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.shikaku-page button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.shikaku-page :is(a, button):focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.shikaku-page button[aria-pressed='true'] {
+  background: #1f534f;
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.shikaku-page button.shikaku-primary {
+  padding: 12px 24px;
+  min-width: min(100%, 190px);
+  background: var(--mint);
+  color: #0d3336;
+  font-weight: 750;
+  font-size: 16px;
+  box-shadow: 0 6px 24px #30f5c319;
+}
+.shikaku-page > p,
+.shikaku-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.shikaku-page [role='alert'] {
+  color: var(--rose);
+}
+.shikaku-bar,
+.shikaku-content {
+  margin: auto;
+  max-width: 1120px;
+  padding-inline: 20px;
+}
+.shikaku-bar,
+.shikaku-brand,
+.shikaku-bar span,
+.shikaku-page h2,
+.shikaku-round,
+.shikaku-actions,
+.shikaku-tools,
+.shikaku-nav,
+.shikaku-status,
+.shikaku-readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.shikaku-bar {
+  min-height: 70px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.shikaku-brand {
+  font-size: 17px;
+  color: var(--ink);
+  font-weight: 700;
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+.shikaku-bar span {
+  margin-left: auto;
+  color: var(--sun);
+  font-weight: 700;
+}
+.shikaku-bar button {
+  padding: 0;
+  border-radius: 50%;
+}
+.shikaku-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+  gap: 22px;
+  padding-block: 12px 36px;
+}
+.shikaku-content :is(main, aside) {
+  min-width: 0;
+}
+.shikaku-side {
+  display: grid;
+  gap: 14px;
+}
+.shikaku-stage,
+.shikaku-pending,
+.shikaku-side section {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: #163041;
+  box-shadow: 0 16px 42px #020f191f;
+}
+.shikaku-side section,
+.shikaku-pending {
+  display: grid;
+  padding: 20px;
+  gap: 12px;
+}
+.shikaku-pending {
+  margin-bottom: 12px;
+}
+.shikaku-side h2,
+.shikaku-side strong {
+  font-size: 17px;
+  color: var(--sun);
+}
+.shikaku-side h3 {
+  font-size: 15px;
+}
+.shikaku-rule {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.shikaku-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+}
+.shikaku-intro {
+  padding-block: clamp(36px, 8vh, 90px);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 16px;
+  background:
+    radial-gradient(circle, #bddde219 1px, transparent 1.4px) center/22px 22px,
+    radial-gradient(ellipse at 50% 20%, #255558, #163041 72%);
+}
+.shikaku-intro-art {
+  margin: 8px 0;
+  padding: 9px;
+  border: 1px dashed #bcead972;
+  border-radius: 28px;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 9px 15px #09233177);
+}
+.shikaku-intro h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: 0.035em;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.shikaku-intro > p {
+  max-width: 29em;
+  font-size: 15px;
+}
+.shikaku-levels {
+  display: grid;
+  width: min(100%, 430px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 12px;
+}
+.shikaku-levels button {
+  flex-direction: column;
+  padding: 15px 4px;
+  gap: 4px;
+  color: var(--muted);
+}
+.shikaku-levels strong {
+  font-size: 21px;
+}
+.shikaku-actions,
+.shikaku-tools,
+.shikaku-nav,
+.shikaku-win h2,
+.shikaku-readout {
+  justify-content: center;
+}
+.shikaku-actions p {
+  width: 100%;
+}
+.shikaku-round,
+.shikaku-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.shikaku-round strong {
+  color: var(--sun);
+}
+.shikaku-round button {
+  padding-inline: 6px;
+  background: none;
+  border-color: transparent;
+}
+.shikaku-status {
+  padding: 9px 12px;
+  margin: 10px auto 4px;
+  border-radius: 10px;
+  background: #0b1f2c85;
+}
+.shikaku-status[data-state='bad'],
+.shikaku-readout:not([data-state='idle']) {
+  color: var(--rose);
+}
+.shikaku-status[data-state='good'],
+.shikaku-readout[data-state='match'],
+.shikaku-win {
+  color: var(--mint);
+}
+.shikaku-win {
+  padding: 12px;
+}
+.shikaku-readout > span {
+  grid-area: 1 / 1;
+}
+.shikaku-measure {
+  visibility: hidden;
+}
+.shikaku-readout {
+  display: grid;
+  font-size: 13px;
+  min-height: 40px;
+  padding-block: 5px;
+  gap: 6px;
+  color: var(--muted);
+}
+.shikaku-viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #8eb6bf #123141;
+}
+.shikaku-board {
+  contain: layout style;
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--size), 1fr);
+  aspect-ratio: 1;
+  margin: auto;
+  width: min(100%, max(396px, calc(var(--size) * 55px)));
+  min-width: calc(var(--size) * 44px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: #fffaf0;
+  color: #132c41;
+}
+.shikaku-board[data-overview='true'] {
+  min-width: 0;
+  touch-action: pan-y;
+}
+.shikaku-board [role='row'],
+.shikaku-frames {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+}
+.shikaku-frames {
+  position: absolute;
+  inset: 0;
+  grid-template-rows: repeat(var(--size), 1fr);
+  pointer-events: none;
+}
+.shikaku-board [role='gridcell'] {
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: inherit;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: inset 0 0 0 0.6px #193d5544;
+  font-size: clamp(19px, 3.2vw, 27px);
+  font-weight: 750;
+  cursor: crosshair;
+  touch-action: none;
+  opacity: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+.shikaku-board span[role='gridcell'] {
+  font-size: 17px;
+  cursor: default;
+  touch-action: pan-y;
+}
+.shikaku-board button:disabled {
+  opacity: 1;
+}
+.shikaku-board button[aria-selected='true'] {
+  box-shadow: inset 0 0 0 4px #13679f;
+  background: #81dafe44;
+}
+.shikaku-board button:focus-visible {
+  outline: 3px dashed #17245a;
+  outline-offset: -6px;
+}
+.shikaku-rect,
+.shikaku-preview {
+  border: 3px solid #276453;
+  background: #c3ebd9;
+  border-radius: 5px;
+}
+.shikaku-rect[data-tone='apricot'] {
+  border-color: #a75e34;
+  background: #ffd9ba;
+}
+.shikaku-rect[data-tone='blue'] {
+  border-color: #3875a6;
+  background: #c6e4fb;
+}
+.shikaku-rect[data-tone='lilac'] {
+  border-color: #7051a1;
+  background: #e5d4fb;
+}
+.shikaku-rect[data-tone='lime'] {
+  border-color: #607928;
+  background: #e2efb4;
+}
+.shikaku-rect[data-tone='sand'] {
+  border-color: #9b7128;
+  background: #ffebab;
+}
+.shikaku-rect:not([data-state='match']) {
+  border-color: #b51e39;
+  background: repeating-linear-gradient(
+    135deg,
+    #ffe2dd 0 6px,
+    #ffcfc9 6px 10px
+  );
+}
+.shikaku-preview {
+  border: 3px dashed #a91837;
+  background: #ffb3b5aa;
+}
+.shikaku-preview[data-state='match'] {
+  border-color: #046646;
+  background: #73ecbbaa;
+}
+.shikaku-tools {
+  margin: 16px auto 10px;
+}
+.shikaku-nav {
+  margin-top: 8px;
+}
+.shikaku-stage > .shikaku-primary {
+  margin-top: 8px;
+}
+.shikaku-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (hover: hover) {
+  .shikaku-page button:enabled:hover {
+    border-color: var(--mint);
+  }
+  .shikaku-page button.shikaku-primary:enabled:hover {
+    background: #a6f7e3;
+  }
+  .shikaku-board button:enabled:hover {
+    background: #2969a51a;
+  }
+}
+@media (max-width: 980px) {
+  .shikaku-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .shikaku-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shikaku-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .shikaku-content,
+  .shikaku-bar {
+    padding-inline: 10px;
+  }
+  .shikaku-bar {
+    min-height: 56px;
+  }
+  .shikaku-brand {
+    display: none;
+  }
+  .shikaku-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .shikaku-stage {
+    padding: 10px 10px 16px;
+  }
+  .shikaku-intro {
+    padding-block: 32px;
+  }
+  .shikaku-levels,
+  .shikaku-tools,
+  .shikaku-nav {
+    gap: 6px;
+  }
+  .shikaku-tools button,
+  .shikaku-nav button {
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .shikaku-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shikaku-levels strong {
+    font-size: 18px;
+  }
+  .shikaku-readout {
+    min-height: 52px;
+  }
+  .shikaku-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shikaku-page button {
+    transition: none;
+  }
+}

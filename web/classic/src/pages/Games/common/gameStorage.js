@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|slant|starbattle):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|shikaku|slant|starbattle):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -76,7 +76,7 @@ export function removeGameStorage(key) {
   }
 }
 
-// The largest 10×10 draft and replay each fit in 512 characters.
+// Bound puzzle records before parsing, including a 10×10 Shikaku draft with 50 rectangles.
 export const PUZZLE_STORAGE_LIMIT = 2048;
 export const REPLAY_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -91,6 +91,7 @@ function readReplayRecord(target, key, userId, game, now) {
     game === 'dominosa' ||
     game === 'fillomino' ||
     game === 'galaxies' ||
+    game === 'shikaku' ||
     game === 'slant' ||
     game === 'starbattle';
   let record;
@@ -117,8 +118,12 @@ function readReplayRecord(target, key, userId, game, now) {
     record.sessionId > 0 &&
     key === `game-replay:v1:${userId}:${game}:${record.sessionId}` &&
     record.payload?.session_id === record.sessionId &&
-    Number.isFinite(record.savedAt) &&
-    Number.isFinite(record.startedAt) &&
+    Number.isSafeInteger(record.savedAt) &&
+    record.savedAt > 0 &&
+    Number.isSafeInteger(record.startedAt) &&
+    record.startedAt > 0 &&
+    record.startedAt <= now &&
+    Number.isSafeInteger(record.expiresAt) &&
     record.expiresAt === record.startedAt + REPLAY_TTL_MS &&
     record.expiresAt > now &&
     (!puzzle ||
@@ -130,7 +135,7 @@ function readReplayRecord(target, key, userId, game, now) {
           (record.startedAt >= 0 && record.savedAt >= record.startedAt)) &&
         record.savedAt <= now))
   )
-    return record;
+    return { record, raw };
   if (target.getItem(key) === raw) target.removeItem(key);
   return null;
 }
@@ -139,6 +144,14 @@ function readReplayRecord(target, key, userId, game, now) {
 export function createReplayStore(storage, userId, game, now = Date.now) {
   const prefix = `game-replay:v1:${userId}:${game}:`;
   const memory = new Map();
+  // Keep the exact bytes observed for each in-memory record. A late receipt
+  // may only remove the record it submitted, never a replacement from another
+  // tab with the same session id.
+  const observedRaw = new Map();
+  // A record saved by this store belongs to the in-flight request that
+  // created it. Keep that ownership token even if list() later observes a
+  // replacement from another tab.
+  const ownedRaw = new Map();
   const removed = new Set();
   const volatile =
     game === 'dominosa' || game === 'galaxies' || game === 'slant'
@@ -147,11 +160,16 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
   return {
     save(payload, startedAt, memoryOnly = false, includeRaw = false) {
+      const savedAt = now();
       if (
         !validOwner ||
         !Number.isSafeInteger(payload?.session_id) ||
         payload.session_id <= 0 ||
-        !Number.isFinite(startedAt)
+        !Number.isSafeInteger(startedAt) ||
+        startedAt <= 0 ||
+        !Number.isSafeInteger(savedAt) ||
+        savedAt <= 0 ||
+        !Number.isSafeInteger(startedAt + REPLAY_TTL_MS)
       ) {
         return { ok: false };
       }
@@ -162,7 +180,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         sessionId: payload.session_id,
         startedAt,
         expiresAt: startedAt + REPLAY_TTL_MS,
-        savedAt: now(),
+        savedAt,
         payload,
       };
       try {
@@ -178,6 +196,8 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         )
           return { ok: false };
         memory.set(record.sessionId, JSON.parse(serialized));
+        observedRaw.set(record.sessionId, memoryOnly ? null : serialized);
+        ownedRaw.set(record.sessionId, memoryOnly ? null : serialized);
         removed.delete(record.sessionId);
         volatile?.add(record.sessionId);
         if (memoryOnly) return { ok: false };
@@ -192,6 +212,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
     list() {
       let ok = validOwner;
       if (!validOwner) return { ok: false, value: [] };
+      const current = now();
       try {
         const target = storage();
         const keys = Array.from({ length: target.length }, (_, index) =>
@@ -200,27 +221,36 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         const missing = volatile && new Set(memory.keys());
         for (const key of keys) {
           if (!key?.startsWith(prefix)) continue;
-          const record = readReplayRecord(target, key, userId, game, now());
-          if (!record) continue;
+          const entry = readReplayRecord(target, key, userId, game, current);
+          if (!entry) continue;
+          const { record, raw } = entry;
           missing?.delete(record.sessionId);
           const previous = memory.get(record.sessionId);
           const useDisk = volatile
             ? !volatile.has(record.sessionId)
             : !previous || previous.savedAt < record.savedAt;
-          if (!removed.has(record.sessionId) && useDisk)
+          if (!removed.has(record.sessionId) && useDisk) {
             memory.set(record.sessionId, record);
+            observedRaw.set(record.sessionId, raw);
+          }
         }
         if (missing) {
           for (const id of missing) {
             if (!volatile.has(id)) memory.delete(id);
+            if (!volatile?.has(id)) {
+              observedRaw.delete(id);
+              ownedRaw.delete(id);
+            }
           }
         }
       } catch {
         ok = false;
       }
       for (const [id, record] of memory) {
-        if (record.expiresAt <= now()) {
+        if (record.expiresAt <= current) {
           memory.delete(id);
+          observedRaw.delete(id);
+          ownedRaw.delete(id);
           volatile?.delete(id);
         }
       }
@@ -233,18 +263,85 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
     // memory-only replays, including saves made while storage was full.
     forget(sessionId) {
       memory.delete(sessionId);
+      observedRaw.delete(sessionId);
+      ownedRaw.delete(sessionId);
       volatile?.delete(sessionId);
       removed.delete(sessionId);
     },
-    remove(sessionId) {
-      memory.delete(sessionId);
-      volatile?.delete(sessionId);
-      removed.add(sessionId);
+    remove(sessionId, expectedPayload) {
+      const expected = ownedRaw.has(sessionId)
+        ? ownedRaw.get(sessionId)
+        : observedRaw.get(sessionId);
       try {
-        storage().removeItem(prefix + sessionId);
-        if (volatile) removed.delete(sessionId);
+        const target = storage();
+        const key = prefix + sessionId;
+        const current = target.getItem(key);
+        if (expectedPayload !== undefined && current !== null) {
+          let matches = false;
+          try {
+            const record = JSON.parse(current);
+            matches =
+              JSON.stringify(record?.payload) ===
+              JSON.stringify(expectedPayload);
+          } catch {
+            matches = false;
+          }
+          if (!matches) {
+            memory.delete(sessionId);
+            observedRaw.delete(sessionId);
+            ownedRaw.delete(sessionId);
+            volatile?.delete(sessionId);
+            removed.delete(sessionId);
+            return { ok: true };
+          }
+        }
+        // No snapshot means this store never observed this key. It is unsafe
+        // to delete a record another tab may have created in the meantime.
+        // A null snapshot is the deliberate memory-only case.
+        if (expected !== undefined && current === expected) {
+          target.removeItem(key);
+          removed.add(sessionId);
+        } else if (expected === null && current === null) {
+          removed.add(sessionId);
+        } else if (expected !== undefined && current !== expected) {
+          // The replacement belongs to another writer. Forget the stale
+          // in-memory record and let the next list() adopt the new bytes.
+          removed.delete(sessionId);
+        } else if (expected === undefined && expectedPayload !== undefined) {
+          // An in-flight request supplied its payload but this store never
+          // observed the corresponding bytes. Do not authorize deletion.
+          memory.delete(sessionId);
+          observedRaw.delete(sessionId);
+          ownedRaw.delete(sessionId);
+          volatile?.delete(sessionId);
+          return { ok: true };
+        } else if (expected === undefined) {
+          // Preserve the historical API for a freshly created store. Callers
+          // that have an in-flight replay retain the observed snapshot above.
+          target.removeItem(key);
+          removed.add(sessionId);
+          memory.delete(sessionId);
+          observedRaw.delete(sessionId);
+          ownedRaw.delete(sessionId);
+          volatile?.delete(sessionId);
+          return { ok: true };
+        } else {
+          memory.delete(sessionId);
+          observedRaw.delete(sessionId);
+          ownedRaw.delete(sessionId);
+          volatile?.delete(sessionId);
+          return { ok: true };
+        }
+        memory.delete(sessionId);
+        observedRaw.delete(sessionId);
+        ownedRaw.delete(sessionId);
+        volatile?.delete(sessionId);
         return { ok: true };
       } catch (error) {
+        memory.delete(sessionId);
+        observedRaw.delete(sessionId);
+        ownedRaw.delete(sessionId);
+        volatile?.delete(sessionId);
         return { ok: false, error };
       }
     },
@@ -259,6 +356,7 @@ export function listUserPendingReplays(storage, userId, now = Date.now) {
   const userPrefix = `game-replay:v1:${userId}:`;
   const records = [];
   let ok = true;
+  const current = now();
   try {
     const target = storage();
     const keys = Array.from({ length: target.length }, (_, index) =>
@@ -267,8 +365,8 @@ export function listUserPendingReplays(storage, userId, now = Date.now) {
     for (const key of keys) {
       if (!key?.startsWith(userPrefix)) continue;
       const game = key.slice(userPrefix.length, key.lastIndexOf(':'));
-      const record = readReplayRecord(target, key, userId, game, now());
-      if (record) records.push(record);
+      const entry = readReplayRecord(target, key, userId, game, current);
+      if (entry) records.push(entry.record);
     }
   } catch {
     ok = false;

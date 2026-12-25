@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 79, checked, "72 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 80, checked, "73 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -1001,4 +1001,19 @@ func TestGameSettingSlant(t *testing.T) {
 	assert.Equal(t, 3, GameMaxTierScores()["slant"])
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"slant", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"slant", `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingShikaku(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("shikaku")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, []RewardTier{{Score: 2, Coins: 1}}, rule.Tiers)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 3, GameMaxTierScores()["shikaku"])
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"shikaku", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"shikaku", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }

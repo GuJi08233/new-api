@@ -1774,6 +1774,61 @@ export const SlantIcon = createGameIcon('SlantIcon', (id) => (
   </>
 ));
 
+// 矩形分割：四乘四方格中，每一块的数字就是它覆盖的格数。
+export const ShikakuIcon = createGameIcon('ShikakuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}mint`} x2='.45' y2='1'>
+        <stop stopColor='#c3fce6' />
+        <stop offset='1' stopColor='#40c7af' />
+      </linearGradient>
+      <linearGradient id={`${id}sun`} x2='.2' y2='1'>
+        <stop stopColor='#fff3af' />
+        <stop offset='1' stopColor='#ffb45f' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='5' fill='#14374b' />
+    <rect
+      x='2.5'
+      y='2.5'
+      width='13'
+      height='20'
+      rx='2.5'
+      fill={`url(#${id}mint)`}
+    />
+    <rect
+      x='16.5'
+      y='2.5'
+      width='13'
+      height='13'
+      rx='2.5'
+      fill={`url(#${id}sun)`}
+    />
+    <rect x='16.5' y='16.5' width='13' height='13' rx='2.5' fill='#acbefb' />
+    <rect x='2.5' y='23.5' width='13' height='6' rx='2' fill='#ff9c89' />
+    <path
+      d='M9 3v19M23 3v12M23 17v12M3 9h12M17 9h12M3 16h12M17 23h12M9 24v5'
+      stroke='#14374b'
+      strokeWidth='.35'
+      opacity='.25'
+    />
+    <g fill='#14374b' fontSize='8' fontWeight='800' textAnchor='middle'>
+      <text x='9' y='15.5'>
+        6
+      </text>
+      <text x='23' y='12'>
+        4
+      </text>
+      <text x='23' y='26'>
+        4
+      </text>
+      <text x='9' y='28.5' fontSize='5.5'>
+        2
+      </text>
+    </g>
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4513,6 +4568,7 @@ export const BESPOKE_GAME_ICONS = {
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,
+  shikaku: ShikakuIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

@@ -8027,3 +8027,68 @@ test('StepsAdvisor localizes the route, rewards and team in seven languages beyo
     }
   }
 });
+
+test('Shikaku covers all grid gestures, feedback and receipts in seven languages', () => {
+  const prefix = 'games.shikaku.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/shikaku/index.jsx',
+    'pages/Games/shikaku/ShikakuGame.jsx',
+    'pages/Games/shikaku/Board.jsx',
+    'pages/Games/shikaku/useShikakuSessions.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(
+      /\bt\(\s*['"](games\.shikaku\.\w+)['"]/g,
+    ))
+      used.add(key);
+  }
+  expect(used.size).toBe(59);
+  const variables = {
+    conflicts: ['count'],
+    progress: ['covered', 'total'],
+    board: ['size', 'size'],
+    cell: ['col', 'row'],
+    clue: ['area'],
+    recover: ['id'],
+  };
+  const cn = readLocale('zh-CN').data.translation;
+  const simplified =
+    /[门进阶师难选择游戏币额开关启请继将确吗盘过标签页检线个复设奖领级红纹积试叠块满冲击无编辑变阅读对发销览]/u;
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(new Set(keys), lang).toEqual(used);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(text.length, label).toBeGreaterThan(0);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(simplified);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(simplified);
+        expect(text, label).not.toMatch(/[数画点动仅该简单录体]/u);
+      } else if (!lang.startsWith('zh-')) {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

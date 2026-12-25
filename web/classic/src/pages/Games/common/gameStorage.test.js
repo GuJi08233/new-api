@@ -138,6 +138,32 @@ describe('待结算录像的账户隔离与生命周期', () => {
     expect(store.list().value).toEqual([]);
   });
 
+  test('迟到的旧回执不能删除同会话的新负载', () => {
+    const storage = replayStorage();
+    let now = 1000;
+    const first = createReplayStore(
+      () => storage,
+      1,
+      'snake',
+      () => now,
+    );
+    const oldPayload = { session_id: 7, ticks: 1 };
+    const newPayload = { session_id: 7, ticks: 2 };
+    first.save(oldPayload, 900);
+    const second = createReplayStore(
+      () => storage,
+      1,
+      'snake',
+      () => 1001,
+    );
+    expect(second.list().value[0].payload).toEqual(oldPayload);
+    now = 1001;
+    first.save(newPayload, 1001);
+    expect(first.remove(7, oldPayload).ok).toBe(true);
+    expect(second.list().value[0].payload).toEqual(newPayload);
+    expect(storage.length).toBe(1);
+  });
+
   test('listUserPendingReplays 按账号汇总本设备待提交街机录像并清理过期项', () => {
     const storage = replayStorage();
     let now = 2000;

@@ -42,6 +42,6 @@ export async function submitPendingReplay(store, game, payload, post) {
     };
   }
   if (!response.network && !response.limited)
-    response.storageFailure = !store.remove(sessionId).ok;
+    response.storageFailure = !store.remove(sessionId, payload).ok;
   return response;
 }
