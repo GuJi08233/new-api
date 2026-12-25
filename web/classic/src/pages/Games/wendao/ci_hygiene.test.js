@@ -383,6 +383,7 @@ const lightweightGames = [
   'survivor',
   'spider',
   'tripeaks',
+  'golf',
   'spellingbee',
   'colorlines',
   'bridges',
@@ -431,7 +432,7 @@ test('不等号数独保留项目版权头，测试不替换共享模块，减�
   expect(staticControls).toContain('.futo-page button');
 });
 
-test('游戏中心二十八款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心二十九款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -442,7 +443,7 @@ test('游戏中心二十八款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(28);
+  expect(new Set(gamesToCheck).size).toBe(29);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

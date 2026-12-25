@@ -5163,6 +5163,49 @@ test('TriPeaks game, controls and accessible card labels match in seven language
   }
 });
 
+test('Golf game has exactly 63 localized strings in seven languages', () => {
+  const prefix = 'games.golf.';
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const actual = all.filter((key) => key.startsWith(prefix));
+    expect(actual, lang).toEqual(expected);
+    expect(all.indexOf(actual[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of actual) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[纸尔连简标难选择张邻时无从库击归轮续顶奖励关计数销种复余红块记带线验录断试闲师长栏发废点获胜对应开弃请暂还键确认这游戏态过]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+        if (lang === 'ja') {
+          expect(value, context).not.toBe(english[key]);
+          expect(value, context).not.toBe(source[key]);
+          expect(text, context).not.toMatch(/[a-z]{2,}/i);
+          expect(text, context).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+      }
+    }
+  }
+});
+
 test('Kakuro translations follow the protected block and preserve clue coordinates', () => {
   const prefix = 'games.kakuro.';
   const source = readLocale('zh-CN').data.translation;

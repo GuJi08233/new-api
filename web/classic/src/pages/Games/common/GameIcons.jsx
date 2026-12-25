@@ -2762,6 +2762,74 @@ export const SolitaireIcon = createGameIcon('SolitaireIcon', (id) => (
   </>
 ));
 
+export const GolfIcon = createGameIcon('GolfIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'turf'} x2='.25' y2='1'>
+        <stop stopColor='#80e8cc' />
+        <stop offset='.55' stopColor='#15996e' />
+        <stop offset='1' stopColor='#07543e' />
+      </linearGradient>
+      <linearGradient id={id + 'green'} x2='0' y2='1'>
+        <stop stopColor='#d7fa76' />
+        <stop offset='1' stopColor='#6ed667' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='2' width='30' height='28' rx='8' fill={`url(#${id}turf)`} />
+    <path d='M2 17Q7 8 17 13T30 12V21H2Z' fill='#126846' />
+    <ellipse cx='16' cy='21' rx='14' ry='6' fill={`url(#${id}green)`} />
+    <ellipse cx='21' cy='20' rx='4' ry='1.6' fill='#094638' />
+    <path
+      d='M21 19.8V3'
+      stroke='#fff8d7'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+    <path
+      d='M21 3 31 6.6 21 10Z'
+      fill='#f4483b'
+      stroke='#ffce80'
+      strokeWidth='.9'
+      strokeLinejoin='round'
+    />
+    <g transform='rotate(-14 10 18)'>
+      <rect
+        x='4'
+        y='9'
+        width='12.7'
+        height='18.5'
+        rx='2.4'
+        fill='#054333'
+        opacity='.45'
+      />
+      <rect
+        x='4'
+        y='8'
+        width='12.7'
+        height='18'
+        rx='2.4'
+        fill='#fffdf0'
+        stroke='#fff'
+      />
+      <path
+        d='m6 14 1.65-4 1.65 4m-2.6-1.3h1.9'
+        stroke='#cd2344'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+      <path d='M10.4 22C1 15.5 8 13 10.4 16c2.4-3 9.4-.5 0 6Z' fill='#df2346' />
+    </g>
+    <ellipse cx='26.1' cy='26' rx='3.6' ry='1.1' fill='#074938' />
+    <circle cx='25.4' cy='23.6' r='2.8' fill='white' />
+    <path
+      d='M24 24.3h.1m1.5.6h.1m1-1.6h.1'
+      stroke='#a6c6cf'
+      strokeWidth='.95'
+      strokeLinecap='round'
+    />
+  </>
+));
+
 export const TriPeaksIcon = createGameIcon('TriPeaksIcon', (id) => (
   <>
     <defs>
@@ -3720,6 +3788,7 @@ export const BESPOKE_GAME_ICONS = {
   pyramid: PyramidIcon,
   spider: SpiderIcon,
   tripeaks: TriPeaksIcon,
+  golf: GolfIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
   shisen: ShisenIcon,
