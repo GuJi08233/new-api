@@ -117,7 +117,7 @@ func TestWendaoTravelExcludesJourneyContractsAndRift(t *testing.T) {
 	hero := "/api/game/wendao/hero/action"
 	player.ok(http.MethodPost, hero, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
 	player.ok(http.MethodPost, hero, map[string]any{"action": "visit", "node": "c1_oath"})
-	fight := player.ok(http.MethodPost, hero, map[string]any{"action": "fight", "node": "c1_backhill"})
+	fight := player.ok(http.MethodPost, hero, map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 	player.fails(http.MethodPost, travelBase+"/action", map[string]any{"action": "start", "region": 0})
 	player.ok(http.MethodPost, hero, map[string]any{"action": "flee", "battle_token": fight["fight"].(map[string]any)["token"]})
 	player.ok(http.MethodPost, "/api/game/wendao/duel/start", map[string]any{"kind": "trial", "id": "tianjian"})
@@ -127,7 +127,7 @@ func TestWendaoTravelExcludesJourneyContractsAndRift(t *testing.T) {
 	start := map[string]any{"action": "start", "region": 0, "request_id": "trip-before-rift"}
 	trip := player.ok(http.MethodPost, travelBase+"/action", start)
 	for _, action := range []string{"fight", "climb", "trial"} {
-		player.fails(http.MethodPost, hero, map[string]any{"action": action, "node": "c1_backhill"})
+		player.fails(http.MethodPost, hero, map[string]any{"action": action, "node": "c1_backhill", "duel_version": heroDuelVersion})
 	}
 	player.fails(http.MethodPost, "/api/game/wendao/duel/start", map[string]any{"kind": "trial", "id": "tianjian"})
 	player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": dungeon.ClassWarrior})

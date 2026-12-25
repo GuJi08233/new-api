@@ -21,7 +21,15 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -570,6 +578,53 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
         rendered.unmount();
       });
       rendered = null;
+    }
+  });
+
+  test('斗法协议版本只随节点、问心阶和试炼开局发送', async () => {
+    const { API } = await import('../../../../helpers');
+    const { default: MapPanel } = await import('./MapPanel');
+    const { default: StepsPanel } = await import('./StepsPanel');
+    const { default: TrialsPanel } = await import('./TrialsPanel');
+    const hero = makeHero({
+      steps_open: true,
+      nodes: { c1_oath: { clears: 1 }, c1_backhill: { clears: 1 } },
+    });
+    await act(async () => {
+      rendered = create(wrap(makeStore({ hero }), <Journey />));
+    });
+    const post = spyOn(API, 'post').mockResolvedValue({
+      data: { success: true, data: {} },
+    });
+    try {
+      await act(async () => {
+        await rendered.root
+          .findByType(MapPanel)
+          .props.onFight('c1_backhill', []);
+      });
+      for (const [tab, panel, callback, args] of [
+        ['steps', StepsPanel, 'onClimb', [[]]],
+        ['trials', TrialsPanel, 'onTrial', [1, []]],
+        ['tower', TowerPanel, 'onChallenge', [[]]],
+      ]) {
+        await act(async () => {
+          rendered.root
+            .findByProps({ 'data-testid': `journey-action-${tab}` })
+            .props.onClick();
+        });
+        await act(async () => {
+          await rendered.root.findByType(panel).props[callback](...args);
+        });
+      }
+      const bodies = post.mock.calls.map(([, { request_id, ...body }]) => body);
+      expect(bodies).toEqual([
+        { action: 'fight', node: 'c1_backhill', team: [], duel_version: 1 },
+        { action: 'climb', team: [], duel_version: 1 },
+        { action: 'trial', index: 1, team: [], duel_version: 1 },
+        { action: 'tower', team: [] },
+      ]);
+    } finally {
+      post.mockRestore();
     }
   });
 

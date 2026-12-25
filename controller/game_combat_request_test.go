@@ -54,7 +54,7 @@ func TestWendaoLongCombatReplaySettlesOverHTTP(t *testing.T) {
 				})
 			case "hero":
 				player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "visit", "node": "c1_oath"})
-				player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+				player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 				editWendao(t, player, func(save *wendao.Save) {
 					active := save.Hero.Battle.Fight
 					active.Seed, active.Setup, active.Issued = record.Seed, record.Setup, issued

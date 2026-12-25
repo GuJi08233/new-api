@@ -275,6 +275,7 @@ const (
 	MsgGameWendaoRequestReused       = "game.wendao_request_reused"
 	MsgGameRequestReused             = "game.request_reused"
 	MsgGameWendaoBattleMoved         = "game.wendao_battle_moved"
+	MsgGameWendaoDuelVersion         = "game.wendao_duel_version"
 	MsgGameShopDisabled              = "game.shop_disabled"
 	MsgGameShopNoItem                = "game.shop_no_item"
 	MsgGameShopItemLimit             = "game.shop_item_limit"

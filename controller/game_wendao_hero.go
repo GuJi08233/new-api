@@ -104,6 +104,8 @@ func getHero(c *gin.Context) {
 	common.ApiSuccess(c, heroView(save, now, gameCenterDay()))
 }
 
+const heroDuelVersion = 1
+
 // actHero 执行一次历练操作：锁住存档，先结算闭关修为，再执行操作。创建主角时先创建散修储物处。
 func actHero(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
@@ -114,6 +116,12 @@ func actHero(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	// 旧卡牌页面也会发这三种开局请求，但无法接手实时斗法。无尽塔没有旧版入口。
+	requiresDuelVersion := req.Type == "fight" || req.Type == "climb" || req.Type == "trial"
+	if requiresDuelVersion && req.DuelVersion != heroDuelVersion {
+		common.ApiErrorI18n(c, i18n.MsgGameWendaoDuelVersion)
+		return
+	}
 	requestId := req.RequestId
 	req.RequestId = ""
 	sum, err := wendaoRequestSum("hero", req)
@@ -122,7 +130,7 @@ func actHero(c *gin.Context) {
 		return
 	}
 	var seed uint64
-	isFight := req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower"
+	isFight := requiresDuelVersion || req.Type == "tower"
 	if isFight {
 		var err error
 		if seed, err = newSectSeed(); err != nil {
@@ -180,8 +188,7 @@ func actHero(c *gin.Context) {
 		}
 		save.TickHero(now)
 		view = heroView(save, now, day)
-		if save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId &&
-			(req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower") {
+		if isFight && save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId {
 			active := save.Hero.Battle.Fight
 			view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}
 		}
@@ -284,6 +291,7 @@ func clearHeroFight(c *gin.Context) {
 				return wendao.ErrBattleMoved
 			}
 			rollWendaoDaily(sv)
+			sv.Hero.RollDaily(day)
 			var err error
 			evs, err = sv.FinishHeroFight(fight, now)
 			if err != nil {

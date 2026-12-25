@@ -189,7 +189,7 @@ func TestWendaoP0GuardsAndReceiptReplay(t *testing.T) {
 
 	// 2. Rift <-> Hero.Battle mutual exclusion in both directions.
 	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "visit", "node": "c1_oath"})
-	started := player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+	started := player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 	token := started["fight"].(map[string]any)["token"].(string)
 	player.fails(http.MethodPost, "/api/game/wendao/rift/start", map[string]any{"class": dungeon.ClassWarrior})
 	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "flee", "battle_token": token})
@@ -197,7 +197,7 @@ func TestWendaoP0GuardsAndReceiptReplay(t *testing.T) {
 	rift := player.ok(http.MethodPost, "/api/game/wendao/rift/start", map[string]any{"class": dungeon.ClassWarrior})
 	sessionId := int(rift["session"].(map[string]any)["session_id"].(float64))
 	version := int(rift["session"].(map[string]any)["version"].(float64))
-	msg := player.fails(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+	msg := player.fails(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameRoundOpen), msg)
 	player.ok(http.MethodPost, "/api/game/wendao/rift/act", map[string]any{"session_id": sessionId, "version": version, "action": "abandon"})
 

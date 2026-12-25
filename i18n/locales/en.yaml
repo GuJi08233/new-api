@@ -241,6 +241,7 @@ game.wendao_newer_save: "Your Wendao progress was saved by a newer version of th
 game.wendao_request_reused: "This request number was already used for a different action. Refresh the page and try again"
 game.request_reused: "This request number was already used for a different action. Refresh the page and try again"
 game.wendao_battle_moved: "This battle already moved on in another page; the latest state has been loaded"
+game.wendao_duel_version: "Battle version mismatch. Refresh the page before starting a battle"
 game.sect_unavailable: "You cannot do that right now: it may still be locked or already full, or the disciple is away or injured"
 game.shop_disabled: "The item shop is closed"
 game.shop_no_item: "You do not have this item"

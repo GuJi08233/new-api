@@ -152,6 +152,8 @@ type HeroAction struct {
 	Beast   int      `json:"beast"`
 	Name    string   `json:"name"`
 	Option  string   `json:"option"`
+	// DuelVersion 区分实时斗法开局与旧卡牌页面的同名请求。
+	DuelVersion int `json:"duel_version,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId   string `json:"request_id,omitempty"`
 	BattleToken string `json:"battle_token,omitempty"`
@@ -450,6 +452,13 @@ func (h *Hero) GatherReady(n *JourneyNode, now int64) int64 {
 	return r.Last + n.Cooldown
 }
 
+// RollDaily 将主角的重复通关奖励和拆解次数切换到当前记账日。
+func (h *Hero) RollDaily(day string) {
+	if h.Day != day {
+		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
+	}
+}
+
 // HeroApply 执行一次历练操作：先结算闭关修为，再执行操作，返回这期间发生的事。还没有主角时只能创建；资源与丹药用宗门的，
 // 宗门要已经建好。seed 只在开战时用到。出错时存档可能已经改了一部分，调用方不要保存。
 func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]Ev, error) {
@@ -472,9 +481,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h == nil {
 		return nil, ErrUnavailable
 	}
-	if h.Day != day {
-		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
-	}
+	h.RollDaily(day)
 	evs := append(h.tick(s, now), h.hatchBeasts(now)...)
 	h.rollWeekly(day)
 	h.rollTower(day)
