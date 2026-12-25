@@ -392,13 +392,20 @@ func GetSectAllianceLevel(userId int) (int, error) {
 }
 
 func getSectAllianceLevelTx(tx *gorm.DB, userId int) (int, error) {
-	// 两侧都是主键点查。只取等级，避免每次结算都加载完整成员、公告与周战报。
-	membership := tx.Model(&SectAllianceMember{}).Select("alliance_id").Where("user_id = ?", userId)
-	var alliance SectAlliance
-	if err := tx.Select("level").Where("id = (?)", membership).Limit(1).Find(&alliance).Error; err != nil {
+	// 两侧都是主键点查。单条等值连接只取等级，避免加载完整成员、公告与周战报，并确保查询回调与错误正常透传。
+	var row struct {
+		Level int
+	}
+	err := tx.Table("sect_alliance_members").
+		Select("sect_alliances.level AS level").
+		Joins("JOIN sect_alliances ON sect_alliances.id = sect_alliance_members.alliance_id").
+		Where("sect_alliance_members.user_id = ?", userId).
+		Limit(1).
+		Find(&row).Error
+	if err != nil {
 		return 0, err
 	}
-	return alliance.Level, nil
+	return row.Level, nil
 }
 
 // ListSectAlliances 返回等级最高、人数最多的 limit 个仙盟。
