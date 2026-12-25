@@ -28,10 +28,50 @@ const (
 	ReforgeLockStonePct   = 50
 	// MaxBatchDismantleGrade 是一键批量熔炼允许的最高品质阈值(0 凡品、1 良品及以下、2 上品及以下)。
 	MaxBatchDismantleGrade = 2
+	// EnchantMinForge 是刻录灵纹附魔所需的最低器室等级。
+	EnchantMinForge = 2
+	// EnchantEssenceCost、EnchantStoneCost、EnchantRareKey 是刻录一次灵纹附魔的固定花费(器魂 35、灵石 200、朱果 1)。
+	EnchantEssenceCost = 35
+	EnchantStoneCost   = 200
+	EnchantRareKey     = RareFruit
+	// EnchantScoreBonus 是已附魔法器额外增加的评分。
+	EnchantScoreBonus = 18
+	// InheritStonePerLevel 是灵韵继承按供体强化等级收取的灵石单价(50 × 供体强化等级)。
+	InheritStonePerLevel = 50
 )
 
 // EquipSlots 是四处法器槽位，按页面展示顺序。
 var EquipSlots = []string{EquipWeaponCharm, EquipRobe, EquipPendant, EquipBoots}
+
+// GearEnchantRule 是一种可刻录的灵纹附魔规则。
+type GearEnchantRule struct {
+	Key  string     `json:"key"`
+	Stat string     `json:"stat"`
+	Val  int        `json:"val"`
+	Mods doufa.Mods `json:"mods"`
+}
+
+// GearEnchants 是 6 种可刻录的灵纹附魔，按页面展示顺序。
+var GearEnchants = []GearEnchantRule{
+	{Key: "edge", Stat: "damage", Val: 6, Mods: doufa.Mods{Damage: 6}},
+	{Key: "swift", Stat: "speed", Val: 6, Mods: doufa.Mods{Speed: 6}},
+	{Key: "spirit", Stat: "regen", Val: 10, Mods: doufa.Mods{Regen: 10}},
+	{Key: "guard", Stat: "vigor", Val: 18, Mods: doufa.Mods{Vigor: 18}},
+	{Key: "haste", Stat: "haste", Val: 5, Mods: doufa.Mods{Haste: 5}},
+	{Key: "focus", Stat: "focus", Val: 5, Mods: doufa.Mods{Focus: 5}},
+}
+
+// GearEnchantOf 按标识查询灵纹附魔规则，不认识时 ok 为 false。
+func GearEnchantOf(key string) (GearEnchantRule, bool) {
+	if key == "" {
+		return GearEnchantRule{}, false
+	}
+	idx := slices.IndexFunc(GearEnchants, func(r GearEnchantRule) bool { return r.Key == key })
+	if idx < 0 {
+		return GearEnchantRule{}, false
+	}
+	return GearEnchants[idx], true
+}
 
 // GearAffix 是一条法器词条：Stat 对应 doufa.Mods 字段名，Val 是加成数值。
 type GearAffix struct {
@@ -39,7 +79,7 @@ type GearAffix struct {
 	Val  int    `json:"val"`
 }
 
-// Gear 是一件本命法器：Slot 槽位、Quality 品质(0-4)、Element 五行套装(0-4)、Realm 锻造或掉落时的境界阶(0-5)、Enhance 注灵强化等级(0-5)。
+// Gear 是一件本命法器：Slot 槽位、Quality 品质(0-4)、Element 五行套装(0-4)、Realm 锻造或掉落时的境界阶(0-5)、Enhance 注灵强化等级(0-5)、Enchant 灵纹附魔标识。
 type Gear struct {
 	Id      int         `json:"id"`
 	Slot    string      `json:"slot"`
@@ -47,6 +87,7 @@ type Gear struct {
 	Element int         `json:"element"`
 	Realm   int         `json:"realm"`
 	Enhance int         `json:"enhance,omitempty"`
+	Enchant string      `json:"enchant,omitempty"`
 	Base    GearAffix   `json:"base"`
 	Affixes []GearAffix `json:"affixes"`
 }
@@ -95,23 +136,30 @@ type EquipSetRule struct {
 	Four    doufa.Mods `json:"four"`
 }
 
-// EquipRules 是本命法器系统的规则，供页面显示花费、品质概率、套装与洗练分解数值。
+// EquipRules 是本命法器系统的规则，供页面显示花费、品质概率、套装、灵纹附魔、灵韵继承与洗练分解数值。
 type EquipRules struct {
-	Slots             []string                         `json:"slots"`
-	Qualities         int                              `json:"qualities"`
-	MaxBag            int                              `json:"max_bag"`
-	MaxEnhance        int                              `json:"max_enhance"`
-	EnhancePct        int                              `json:"enhance_pct"`
-	EnhanceCosts      [][]EquipEnhanceCost             `json:"enhance_costs"`
-	ForgeCosts        []Cost                           `json:"forge_costs"`
-	ReforgeEssence    []int                            `json:"reforge_essence"`
-	ReforgeStone      []int                            `json:"reforge_stone"`
-	ReforgeLockEssPct int                              `json:"reforge_lock_ess_pct"`
-	ReforgeLockStnPct int                              `json:"reforge_lock_stone_pct"`
-	DismantleEssence  []int                            `json:"dismantle_essence"`
-	Catalysts         []EquipCatalystRule              `json:"catalysts"`
-	Odds              map[string][][EquipQualities]int `json:"odds"`
-	Sets              []EquipSetRule                   `json:"sets"`
+	Slots                []string                         `json:"slots"`
+	Qualities            int                              `json:"qualities"`
+	MaxBag               int                              `json:"max_bag"`
+	MaxEnhance           int                              `json:"max_enhance"`
+	EnhancePct           int                              `json:"enhance_pct"`
+	EnhanceCosts         [][]EquipEnhanceCost             `json:"enhance_costs"`
+	ForgeCosts           []Cost                           `json:"forge_costs"`
+	ReforgeEssence       []int                            `json:"reforge_essence"`
+	ReforgeStone         []int                            `json:"reforge_stone"`
+	ReforgeLockEssPct    int                              `json:"reforge_lock_ess_pct"`
+	ReforgeLockStnPct    int                              `json:"reforge_lock_stone_pct"`
+	DismantleEssence     []int                            `json:"dismantle_essence"`
+	Catalysts            []EquipCatalystRule              `json:"catalysts"`
+	Odds                 map[string][][EquipQualities]int `json:"odds"`
+	Sets                 []EquipSetRule                   `json:"sets"`
+	EnchantMinForge      int                              `json:"enchant_min_forge"`
+	EnchantEssence       int                              `json:"enchant_essence"`
+	EnchantStone         int                              `json:"enchant_stone"`
+	EnchantRare          string                           `json:"enchant_rare"`
+	EnchantScore         int                              `json:"enchant_score"`
+	Enchants             []GearEnchantRule                `json:"enchants"`
+	InheritStonePerLevel int                              `json:"inherit_stone_per_level"`
 }
 
 // equipSetRules 是五行套装(0 金、1 木、2 水、3 火、4 土)的 2 件与 4 件加成。
@@ -235,6 +283,22 @@ func DismantleYield(g *Gear) (essence int, refund Cost) {
 		Ore:   15 + r*12 + q*8,
 	}
 	return essence, refund
+}
+
+// InheritGearCost 返回将供体法器的强化等级 donorEnhance 继承至目标法器所需的灵石数量。
+func InheritGearCost(donorEnhance int) int {
+	e := min(max(donorEnhance, 0), MaxGearEnhance)
+	return InheritStonePerLevel * e
+}
+
+// InheritRefundEssence 返回灵韵继承消耗供体法器时返还的 50% 基础熔炼器魂(不含强化等级返还部分)。
+func InheritRefundEssence(donor *Gear) int {
+	if donor == nil {
+		return 0
+	}
+	q := min(max(donor.Quality, 0), EquipQualities-1)
+	r := min(max(donor.Realm, 0), MaxRealm)
+	return (dismantleEssence[q] + r*2) / 2
 }
 
 // DismantleYieldAt 按指定日期的天地灵潮(玄铁脉涌器魂 +20%)计算熔炼一件法器可得的器魂与资源返还。
@@ -413,7 +477,7 @@ func applyGearAffix(dst *doufa.Mods, a GearAffix, enhance int) {
 	}
 }
 
-// Mods 返回单件法器(主属性 + 全部副词条，计入注灵强化 +12%/级)折算出的斗法加成，并钳位到合法范围。
+// Mods 返回单件法器(主属性 + 全部副词条，计入注灵强化 +12%/级，再叠加灵纹附魔)折算出的斗法加成，并钳位到合法范围。
 func (g *Gear) Mods() doufa.Mods {
 	var m doufa.Mods
 	if g == nil {
@@ -423,11 +487,14 @@ func (g *Gear) Mods() doufa.Mods {
 	for _, a := range g.Affixes {
 		applyGearAffix(&m, a, g.Enhance)
 	}
+	if ench, ok := GearEnchantOf(g.Enchant); ok {
+		addMods(&m, ench.Mods)
+	}
 	clampMods(&m)
 	return m
 }
 
-// Score 按品质、注灵强化等级、主属性与副词条确定性计算法器评分。
+// Score 按品质、注灵强化等级、主属性、副词条与灵纹附魔(+18)确定性计算法器评分。
 func (g *Gear) Score() int {
 	if g == nil {
 		return 0
@@ -437,6 +504,9 @@ func (g *Gear) Score() int {
 	score := (q+1)*20 + e*(15+q*5) + affixScore(g.Base, e)
 	for _, a := range g.Affixes {
 		score += affixScore(a, e)
+	}
+	if _, ok := GearEnchantOf(g.Enchant); ok {
+		score += EnchantScoreBonus
 	}
 	return score
 }
@@ -719,6 +789,95 @@ func (h *Hero) reforgeGear(s *Sect, id int, option string) ([]Ev, error) {
 	}, nil
 }
 
+// HasEnchantedGear 返回主角行囊中(含已穿戴)是否存在至少一件已刻录灵纹附魔的本命法器。
+func (h *Hero) HasEnchantedGear() bool {
+	if h == nil {
+		return false
+	}
+	for _, g := range h.GearBag {
+		if g == nil {
+			continue
+		}
+		if _, ok := GearEnchantOf(g.Enchant); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// enchantGear 在器室 >= 2 级时消耗器魂、灵石与朱果，为行囊或已穿戴法器刻录或替换灵纹附魔。
+func (h *Hero) enchantGear(s *Sect, id int, enchantKey string) ([]Ev, error) {
+	if h.Cave[RoomForge] < EnchantMinForge {
+		return nil, ErrUnavailable
+	}
+	if _, ok := GearEnchantOf(enchantKey); !ok {
+		return nil, ErrAction
+	}
+	_, g := h.gearByID(id)
+	if g == nil {
+		return nil, ErrAction
+	}
+	if g.Enchant == enchantKey {
+		return nil, ErrUnavailable
+	}
+	if h.Essence < EnchantEssenceCost || s.Res.Stone < EnchantStoneCost || s.Rare[EnchantRareKey] < 1 {
+		return nil, ErrCost
+	}
+	if err := s.pay(Cost{Stone: EnchantStoneCost}); err != nil {
+		return nil, err
+	}
+	h.Essence -= EnchantEssenceCost
+	s.Rare[EnchantRareKey]--
+	if s.Rare[EnchantRareKey] == 0 {
+		delete(s.Rare, EnchantRareKey)
+	}
+	g.Enchant = enchantKey
+	return []Ev{
+		{K: "res", S: "stone", N: -EnchantStoneCost},
+		{K: "hero_essence", N: -EnchantEssenceCost},
+		{K: "rare", S: EnchantRareKey, N: -1},
+		{K: "gear_enchant", S: enchantKey, N: g.Id},
+	}, nil
+}
+
+// inheritGear 将同槽位、强化等级更高、未穿戴且未受配装方案保护的供体法器的强化等级转移给目标法器；
+// 消耗 50 × 供体强化等级 灵石与供体法器，并返还供体 50% 基础熔炼器魂。
+func (h *Hero) inheritGear(s *Sect, targetID, donorID int) ([]Ev, error) {
+	if targetID <= 0 || donorID <= 0 || targetID == donorID {
+		return nil, ErrAction
+	}
+	_, target := h.gearByID(targetID)
+	donorIdx, donor := h.gearByID(donorID)
+	if target == nil || donor == nil || donor.Slot != target.Slot {
+		return nil, ErrAction
+	}
+	if donor.Enhance <= 0 || donor.Enhance <= target.Enhance {
+		return nil, ErrUnavailable
+	}
+	if h.isGearEquipped(donor.Id) || h.IsGearInPreset(donor.Id) {
+		return nil, ErrUnavailable
+	}
+	donorEnh := min(donor.Enhance, MaxGearEnhance)
+	stoneCost := InheritGearCost(donorEnh)
+	if err := s.pay(Cost{Stone: stoneCost}); err != nil {
+		return nil, err
+	}
+	refundEss := InheritRefundEssence(donor)
+	target.Enhance = donorEnh
+	h.GearBag = slices.Delete(h.GearBag, donorIdx, donorIdx+1)
+	if refundEss > 0 {
+		h.Essence += refundEss
+	}
+	evs := []Ev{
+		{K: "res", S: "stone", N: -stoneCost},
+		{K: "gear_inherit", N: target.Enhance, V: target.Id},
+	}
+	if refundEss > 0 {
+		evs = append(evs, Ev{K: "hero_essence", N: refundEss})
+	}
+	return evs, nil
+}
+
 // dismantleGear 熔炼一件未穿戴的法器，返还器魂与部分玄铁、灵石。
 func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
 	idx, g := h.gearByID(id)
@@ -846,20 +1005,27 @@ func EquipRulesOf() EquipRules {
 	}
 	forgeCount := min(MaxRealm+1, len(forgeGearCosts))
 	return EquipRules{
-		Slots:             slices.Clone(EquipSlots),
-		Qualities:         EquipQualities,
-		MaxBag:            MaxGearBag,
-		MaxEnhance:        MaxGearEnhance,
-		EnhancePct:        EnhancePctPerLevel,
-		EnhanceCosts:      enhanceCosts,
-		ForgeCosts:        slices.Clone(forgeGearCosts[:forgeCount]),
-		ReforgeEssence:    slices.Clone(reforgeEssence[:]),
-		ReforgeStone:      slices.Clone(reforgeStone[:]),
-		ReforgeLockEssPct: ReforgeLockEssencePct,
-		ReforgeLockStnPct: ReforgeLockStonePct,
-		DismantleEssence:  slices.Clone(dismantleEssence[:]),
-		Catalysts:         catalysts,
-		Odds:              odds,
-		Sets:              sets,
+		Slots:                slices.Clone(EquipSlots),
+		Qualities:            EquipQualities,
+		MaxBag:               MaxGearBag,
+		MaxEnhance:           MaxGearEnhance,
+		EnhancePct:           EnhancePctPerLevel,
+		EnhanceCosts:         enhanceCosts,
+		ForgeCosts:           slices.Clone(forgeGearCosts[:forgeCount]),
+		ReforgeEssence:       slices.Clone(reforgeEssence[:]),
+		ReforgeStone:         slices.Clone(reforgeStone[:]),
+		ReforgeLockEssPct:    ReforgeLockEssencePct,
+		ReforgeLockStnPct:    ReforgeLockStonePct,
+		DismantleEssence:     slices.Clone(dismantleEssence[:]),
+		Catalysts:            catalysts,
+		Odds:                 odds,
+		Sets:                 sets,
+		EnchantMinForge:      EnchantMinForge,
+		EnchantEssence:       EnchantEssenceCost,
+		EnchantStone:         EnchantStoneCost,
+		EnchantRare:          EnchantRareKey,
+		EnchantScore:         EnchantScoreBonus,
+		Enchants:             slices.Clone(GearEnchants),
+		InheritStonePerLevel: InheritStonePerLevel,
 	}
 }

@@ -32,9 +32,11 @@ const (
 	MarketListingSeconds = 3 * 24 * 60 * 60
 	// MarketMaxPrice 是一单最多标多少灵石。
 	MarketMaxPrice = 10_000_000
+	// MarketGoodEssence 是器魂在万宝阁中的货物标识(存于 Save.Hero.Essence)。
+	MarketGoodEssence = "essence"
 )
 
-// MarketGood 是万宝阁里能卖的一种货物：Min、Max 是一单的数量范围(灵草、玄铁按批卖，丹药、灵药按颗)。
+// MarketGood 是万宝阁里能卖的一种货物：Min、Max 是一单的数量范围(灵草、玄铁按批卖，器魂、丹药、灵药按份/颗)。
 type MarketGood struct {
 	Key string `json:"key"`
 	Min int    `json:"min"`
@@ -45,6 +47,7 @@ type MarketGood struct {
 var MarketGoods = []MarketGood{
 	{Key: "herb", Min: 10, Max: 100000},
 	{Key: "ore", Min: 10, Max: 100000},
+	{Key: MarketGoodEssence, Min: 1, Max: 500},
 	{Key: "pill_" + PillHeal, Min: 1, Max: 99},
 	{Key: "pill_" + PillQi, Min: 1, Max: 99},
 	{Key: "pill_" + PillPeiyuan, Min: 1, Max: 99},
@@ -137,5 +140,65 @@ func SettleTrade(seller *Sect, buyer *Sect, goods string, count int, price int64
 	seller.Res.Stone += int(price - tax)
 	seller.record(now, []Ev{{K: "sold", S: goods, N: count, V: int(price - tax)}})
 	buyer.record(now, []Ev{{K: "bought", S: goods, N: count, V: int(price)}})
+	return tax, nil
+}
+
+// TakeMarketGoods 从完整存档中取出 n 份万宝阁货物：宗门货物从 Save.Sect 扣减，器魂(essence)从 Save.Hero.Essence 扣减
+// (要求已创建主角)；库存不足或状态不满足时什么都不改。
+func (sv *Save) TakeMarketGoods(goods string, n int) error {
+	if sv == nil || sv.Sect == nil {
+		return ErrUnavailable
+	}
+	if goods == MarketGoodEssence {
+		if n < 1 {
+			return ErrAction
+		}
+		if sv.Hero == nil {
+			return ErrUnavailable
+		}
+		if sv.Hero.Essence < n {
+			return ErrCost
+		}
+		sv.Hero.Essence -= n
+		return nil
+	}
+	return sv.Sect.TakeGoods(goods, n)
+}
+
+// PutMarketGoods 把 n 份万宝阁货物放回完整存档：宗门货物放进 Save.Sect，器魂(essence)放进 Save.Hero.Essence
+// (要求已创建主角)。
+func (sv *Save) PutMarketGoods(goods string, n int) error {
+	if sv == nil || sv.Sect == nil {
+		return ErrUnavailable
+	}
+	if goods == MarketGoodEssence {
+		if n < 1 {
+			return ErrAction
+		}
+		if sv.Hero == nil {
+			return ErrUnavailable
+		}
+		sv.Hero.Essence += n
+		return nil
+	}
+	return sv.Sect.PutGoods(goods, n)
+}
+
+// SettleMarketTrade 在两份完整存档之间结清一单万宝阁交易，同时支持宗门货物与主角器魂(essence)。
+func SettleMarketTrade(seller *Save, buyer *Save, goods string, count int, price int64, now int64) (int64, error) {
+	if seller == nil || seller.Sect == nil || buyer == nil || buyer.Sect == nil {
+		return 0, ErrUnavailable
+	}
+	if price < 0 || price > MarketMaxPrice || int64(buyer.Sect.Res.Stone) < price {
+		return 0, ErrCost
+	}
+	if err := buyer.PutMarketGoods(goods, count); err != nil {
+		return 0, err
+	}
+	tax := MarketTax(price)
+	buyer.Sect.Res.Stone -= int(price)
+	seller.Sect.Res.Stone += int(price - tax)
+	seller.Sect.record(now, []Ev{{K: "sold", S: goods, N: count, V: int(price - tax)}})
+	buyer.Sect.record(now, []Ev{{K: "bought", S: goods, N: count, V: int(price)}})
 	return tax, nil
 }

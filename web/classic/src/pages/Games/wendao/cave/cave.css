@@ -13,6 +13,146 @@
   border-radius: 14px;
   background: var(--wd-paper-2);
 }
+
+/* 灵脉聚宝盆 */
+.cv-basin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--wd-jade, var(--wd-acc-green)) 38%,
+      var(--wd-line, var(--semi-color-border))
+    );
+  border-left: 3px solid var(--wd-jade, var(--wd-acc-green));
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--wd-jade, var(--wd-acc-green)) 10%, var(--wd-paper))
+      0%,
+    var(--wd-paper-2) 68%
+  );
+  color: var(--wd-ink);
+}
+.cv-basin.is-full {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+  border-left-color: var(--wd-gold, #b07a22);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--wd-gold, #b07a22) 14%, var(--wd-paper)) 0%,
+    var(--wd-paper-2) 68%
+  );
+}
+.cv-basin.is-locked {
+  border-style: dashed;
+  border-left-style: solid;
+  border-left-color: var(--wd-ink-3);
+  background: var(--wd-paper-2);
+  opacity: 0.88;
+}
+.cv-basin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cv-basin-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wd-ink);
+}
+.cv-basin-title svg {
+  color: var(--wd-jade, var(--wd-acc-green));
+}
+.cv-basin.is-full .cv-basin-title svg {
+  color: var(--wd-gold, #b07a22);
+}
+.cv-basin-title strong {
+  font-family: var(--wd-serif);
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.cv-basin-pct {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--wd-jade, var(--wd-acc-green)) 14%,
+    transparent
+  );
+  color: var(--wd-jade, var(--wd-acc-green));
+  font-size: 11px;
+  font-weight: 700;
+}
+.cv-basin.is-full .cv-basin-pct {
+  background: color-mix(in srgb, var(--wd-gold, #b07a22) 18%, transparent);
+  color: var(--wd-gold, #9a6614);
+}
+.cv-basin.is-locked .cv-basin-pct {
+  background: var(--wd-paper);
+  color: var(--wd-ink-3);
+}
+.cv-basin-track {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-ink) 10%, var(--wd-paper));
+}
+.cv-basin-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--wd-jade, var(--wd-acc-green)) 0%,
+    var(--wd-gold, #c8942a) 100%
+  );
+  transition: width 0.25s ease;
+}
+.cv-basin-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cv-basin-yields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cv-basin-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-basin-chip.is-essence {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 42%, transparent);
+  color: var(--wd-gold, #9a6614);
+}
+.cv-basin-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.cv-basin-rates,
+.cv-basin-hint {
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .wd-cave-art {
   display: block;
   width: 100%;
@@ -1853,5 +1993,8 @@
   .cv-relic.is-flash-ok::after,
   .cv-relic.is-flash-fail::after {
     animation: none;
+  }
+  .cv-basin-fill {
+    transition: none;
   }
 }

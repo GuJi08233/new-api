@@ -26,7 +26,7 @@ import { gameGet, gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
 
-// 货物分类：资源(herb/ore)、丹药(pill_*)、灵药(rare_*)。
+// 货物分类：资源(herb/ore/essence)、丹药(pill_*)、灵药(rare_*)。
 export function goodsCategory(goods) {
   if (!goods) return 'all';
   if (goods.startsWith('pill_')) return 'pill';
@@ -38,6 +38,7 @@ export function goodsCategory(goods) {
 const BASE_UNIT_PRICE = {
   herb: 1,
   ore: 2,
+  essence: 15,
   pill_heal: 60,
   pill_qi: 120,
   pill_peiyuan: 200,
@@ -48,8 +49,9 @@ const BASE_UNIT_PRICE = {
   rare_lotus: 900,
 };
 
-// 宗门里这种货物现在有多少。
-function stockOf(sect, goods) {
+// 宗门或主角(器魂)里这种货物现在有多少。
+function stockOf(sect, goods, heroEssence = 0) {
+  if (goods === 'essence') return heroEssence || 0;
   if (goods === 'herb' || goods === 'ore') return sect.res?.[goods] || 0;
   if (goods.startsWith('pill_')) return sect.pills?.[goods.slice(5)] || 0;
   if (goods.startsWith('rare_')) return sect.rare?.[goods.slice(5)] || 0;
@@ -115,7 +117,9 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
   const [price, setPrice] = useState(100);
   const [target, setTarget] = useState(0);
   const good = rules.goods.find((g) => g.key === goods) || rules.goods[0];
-  const have = stockOf(sect, goods);
+  const heroEssence = view.hero_essence || 0;
+  const needsHero = goods === 'essence' && view.has_hero === false;
+  const have = stockOf(sect, goods, heroEssence);
   const tax = Math.floor((price * rules.tax_pct) / 100);
   const refUnit = referenceUnitPrice(goods, view.listings);
   const refTotal = Math.max(1, Math.round(refUnit * Math.max(count, 1)));
@@ -126,6 +130,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
     { key: 'high', label: t('偏高 +15%'), value: clampPrice(refTotal * 1.15) },
   ];
   const valid =
+    !needsHero &&
     count >= good.min &&
     count <= Math.min(good.max, have) &&
     price >= 0 &&
@@ -146,7 +151,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
             }}
             optionList={rules.goods.map((g) => ({
               value: g.key,
-              label: `${goodsName(text, g.key)}（${formatAmount(stockOf(sect, g.key))}）`,
+              label: `${goodsName(text, g.key)}（${formatAmount(stockOf(sect, g.key, heroEssence))}）`,
             }))}
           />
         </div>
@@ -234,10 +239,16 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
           {target > 0 && price === 0 ? t('赠送') : t('挂出')}
         </Button>
       </div>
-      {count > have && (
+      {needsHero ? (
         <span className='sc-hint'>
-          {t('库存只有 {{n}}', { n: formatAmount(have) })}
+          {t('需先在历练中创建主角，方可买卖器魂')}
         </span>
+      ) : (
+        count > have && (
+          <span className='sc-hint'>
+            {t('库存只有 {{n}}', { n: formatAmount(have) })}
+          </span>
+        )
       )}
     </div>
   );
@@ -324,7 +335,7 @@ const Market = ({ sect, busy, post, onSect }) => {
       <RuleList
         items={[
           t(
-            '掌门之间用灵石买卖灵草、玄铁、丹药与灵药；挂单时货物押在阁里，挂 {{days}} 天没卖出就过期，可以取回',
+            '掌门之间用灵石买卖灵草、玄铁、器魂、丹药与灵药；挂单时货物押在阁里，挂 {{days}} 天没卖出就过期，可以取回',
             { days: Math.round(rules.ttl / 86400) },
           ),
           t(
@@ -343,18 +354,28 @@ const Market = ({ sect, busy, post, onSect }) => {
             {t('道友指名给你')}
           </h4>
           <div className='sc-listings'>
-            {view.offers.map((row) => (
-              <ListingRow key={row.id} row={row} view={view}>
-                <Button
-                  size='small'
-                  theme='solid'
-                  disabled={busy || !canTrade || stone < row.price}
-                  onClick={() => act('buy', { id: row.id })}
-                >
-                  {row.price > 0 ? t('买下') : t('收下')}
-                </Button>
-              </ListingRow>
-            ))}
+            {view.offers.map((row) => {
+              const lockedEssence =
+                row.goods === 'essence' && view.has_hero === false;
+              return (
+                <ListingRow key={row.id} row={row} view={view}>
+                  <Button
+                    size='small'
+                    theme='solid'
+                    disabled={
+                      busy || !canTrade || stone < row.price || lockedEssence
+                    }
+                    onClick={() => act('buy', { id: row.id })}
+                  >
+                    {lockedEssence
+                      ? t('需创主角')
+                      : row.price > 0
+                        ? t('买下')
+                        : t('收下')}
+                  </Button>
+                </ListingRow>
+              );
+            })}
           </div>
         </>
       )}
@@ -419,21 +440,27 @@ const Market = ({ sect, busy, post, onSect }) => {
         <p className='sc-muted'>{t('现在没有人在卖')}</p>
       ) : (
         <div className='sc-listings' data-testid='market-listings'>
-          {visibleListings.map((row) => (
-            <ListingRow key={row.id} row={row} view={view}>
-              <span className='sc-muted'>
-                {formatLeft(row.expires_at - now, t)}
-              </span>
-              <Button
-                size='small'
-                theme='solid'
-                disabled={busy || !canTrade || stone < row.price}
-                onClick={() => act('buy', { id: row.id })}
-              >
-                {t('买下')}
-              </Button>
-            </ListingRow>
-          ))}
+          {visibleListings.map((row) => {
+            const lockedEssence =
+              row.goods === 'essence' && view.has_hero === false;
+            return (
+              <ListingRow key={row.id} row={row} view={view}>
+                <span className='sc-muted'>
+                  {formatLeft(row.expires_at - now, t)}
+                </span>
+                <Button
+                  size='small'
+                  theme='solid'
+                  disabled={
+                    busy || !canTrade || stone < row.price || lockedEssence
+                  }
+                  onClick={() => act('buy', { id: row.id })}
+                >
+                  {lockedEssence ? t('需创主角') : t('买下')}
+                </Button>
+              </ListingRow>
+            );
+          })}
         </div>
       )}
       {(view.page > 0 || view.more) && (

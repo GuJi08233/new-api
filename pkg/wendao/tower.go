@@ -1,0 +1,422 @@
+package wendao
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+)
+
+// 星渊无尽塔：每周轮换双词缀的终局无限爬塔挑战。通关第五章尾声(c5_epilogue)或问心阶达到 10 级后开放。
+// 每周按服务器本地日期的 ISO 周重置本周层数并轮换 2 条不重复词缀，保留历史最高层数与累计通关层数。
+// 普通层为 2 波高阶敌人，每 5 层为首领层轮换 6 位终局首领。每层每周首通奖励灵石、器魂与修为，
+// 首领层额外必掉灵药、破境丹与本命法器。不发游戏币，且全部加成严格隔离在历练斗法中、不影响九幽秘境。
+
+const (
+	// TowerUnlockSteps 是通过问心阶级数解锁星渊无尽塔的门槛。
+	TowerUnlockSteps = 10
+	// TowerBossEvery 是每隔几层出现一次首领层。
+	TowerBossEvery = 5
+	// towerLadderSize 是界面预览阶梯展示的层数窗口。
+	towerLadderSize = 10
+
+	TowerAffixSwiftTide   = "swift_tide"   // 疾风魔潮：敌伤 +15%，主角移速 +12%、身法冷却 -10%
+	TowerAffixIronBastion = "iron_bastion" // 铁壁镇渊：敌血 +25%，主角护心 +1、生命上限 +25
+	TowerAffixEmberStorm  = "ember_storm"  // 炽焰狂澜：敌伤 +20%，主角伤害 +15%
+	TowerAffixMirrorEcho  = "mirror_echo"  // 镜影叠生：敌血 +15% 敌伤 +10%，主角回灵 +15%、法术冷却 -10%
+	TowerAffixStarGrace   = "star_grace"   // 星辰庇佑：敌血 +10%，主角伤害 +10%、攻速 +10%
+)
+
+// StarTower 记录主角在星渊无尽塔的每周进度与历史纪录。
+type StarTower struct {
+	Week       string   `json:"week"`                 // ISO 周，如 "2026-W52"
+	Floor      int      `json:"floor"`                // 本周最高通关层数（0 表示尚未通关）
+	BestFloor  int      `json:"best_floor,omitempty"` // 历史最高通关层数
+	BestWeek   string   `json:"best_week,omitempty"`
+	Affixes    []string `json:"affixes,omitempty"` // 本周轮换的 2 条词缀快照
+	TotalClear int      `json:"total_clear,omitempty"`
+}
+
+// TowerAffixSpec 描述一条星渊周常词缀：对敌人的生命/伤害增幅百分比，以及对主角的斗法加成。
+type TowerAffixSpec struct {
+	Key      string     `json:"key"`
+	HPBonus  int        `json:"hp_bonus,omitempty"`
+	DmgBonus int        `json:"dmg_bonus,omitempty"`
+	HeroMods doufa.Mods `json:"hero_mods"`
+}
+
+// TowerAffixSpecs 是全部 5 条周常词缀，每周按 ISO 周确定性抽取 2 条且绝不重复。
+var TowerAffixSpecs = []TowerAffixSpec{
+	{Key: TowerAffixSwiftTide, DmgBonus: 15, HeroMods: doufa.Mods{Speed: 12, Dodge: 10}},
+	{Key: TowerAffixIronBastion, HPBonus: 25, HeroMods: doufa.Mods{Ward: 1, Vigor: 25}},
+	{Key: TowerAffixEmberStorm, DmgBonus: 20, HeroMods: doufa.Mods{Damage: 15}},
+	{Key: TowerAffixMirrorEcho, HPBonus: 15, DmgBonus: 10, HeroMods: doufa.Mods{Regen: 15, Focus: 10}},
+	{Key: TowerAffixStarGrace, HPBonus: 10, HeroMods: doufa.Mods{Damage: 10, Haste: 10}},
+}
+
+// towerFoes 是普通层第二波的高阶敌人组合，与第一波地域守卫共同构成 2 波战斗。
+var towerFoes = [][]string{
+	{"abyss_guard", "void_walker"},
+	{"nether_hound", "hungry_ghost"},
+	{"soul_eater", "crystal_golem"},
+	{"treant", "fox_guard"},
+	{"abyss_guard", "soul_eater"},
+	{"void_walker", "viper"},
+	{"nether_hound", "soul_eater"},
+	{"hungry_ghost", "crystal_golem"},
+}
+
+// towerBosses 是每 5 层依次轮换的 6 位星渊首领。
+var towerBosses = []string{
+	"flame_lord",
+	"abyss_drake",
+	"fox_emperor",
+	"patriarch",
+	"array_warden",
+	"mirror_cultivator",
+}
+
+// TowerFloor 描述星渊无尽塔某一层的敌人、强度缩放、激活词缀与每周首通奖励。
+type TowerFloor struct {
+	Floor    int      `json:"floor"`
+	Kind     string   `json:"kind"`
+	Boss     bool     `json:"boss,omitempty"`
+	Enemies  []string `json:"enemies"`
+	HP       int      `json:"hp"`
+	Dmg      int      `json:"dmg"`
+	Affixes  []string `json:"affixes,omitempty"`
+	Exp      int      `json:"exp"`
+	Reward   Cost     `json:"reward"`
+	Essence  int      `json:"essence"`
+	Pill     string   `json:"pill,omitempty"`
+	Rare     string   `json:"rare,omitempty"`
+	GearDrop bool     `json:"gear_drop,omitempty"`
+}
+
+// StarTowerView 是返回给前端的星渊无尽塔视图。
+type StarTowerView struct {
+	Unlocked   bool         `json:"unlocked"`
+	Week       string       `json:"week,omitempty"`
+	Ends       int64        `json:"ends,omitempty"`
+	Floor      int          `json:"floor"`
+	BestFloor  int          `json:"best_floor"`
+	BestWeek   string       `json:"best_week,omitempty"`
+	TotalClear int          `json:"total_clear"`
+	Affixes    []string     `json:"affixes,omitempty"`
+	NextFloor  *TowerFloor  `json:"next_floor,omitempty"`
+	Ladder     []TowerFloor `json:"ladder,omitempty"`
+}
+
+// TowerRules 是页面所需的星渊无尽塔静态规则。
+type TowerRules struct {
+	UnlockSteps int              `json:"unlock_steps"`
+	UnlockNode  string           `json:"unlock_node"`
+	BossEvery   int              `json:"boss_every"`
+	Bosses      []string         `json:"bosses"`
+	Affixes     []TowerAffixSpec `json:"affixes"`
+}
+
+// TowerRulesOf 返回星渊无尽塔的规则表。
+func TowerRulesOf() TowerRules {
+	return TowerRules{
+		UnlockSteps: TowerUnlockSteps,
+		UnlockNode:  StepsUnlock,
+		BossEvery:   TowerBossEvery,
+		Bosses:      slices.Clone(towerBosses),
+		Affixes:     slices.Clone(TowerAffixSpecs),
+	}
+}
+
+// TowerAffixByKey 按标识查找一条星渊词缀。
+func TowerAffixByKey(key string) (TowerAffixSpec, bool) {
+	idx := slices.IndexFunc(TowerAffixSpecs, func(s TowerAffixSpec) bool { return s.Key == key })
+	if idx < 0 {
+		return TowerAffixSpec{}, false
+	}
+	return TowerAffixSpecs[idx], true
+}
+
+func towerWeekSeed(week string) int {
+	var year, wk int
+	if n, err := fmt.Sscanf(week, "%d-W%d", &year, &wk); err == nil && n == 2 {
+		return year*53 + wk
+	}
+	hash := 0
+	for i := 0; i < len(week); i++ {
+		hash = hash*31 + int(week[i])
+	}
+	return hash
+}
+
+// TowerAffixesForWeek 按 ISO 周确定性选出 2 条不重复的星渊周常词缀。
+func TowerAffixesForWeek(week string) []string {
+	n := len(TowerAffixSpecs)
+	seed := towerWeekSeed(week)
+	first := mod(seed, n)
+	step := 1 + mod(seed/n, n-1)
+	second := mod(first+step, n)
+	return []string{TowerAffixSpecs[first].Key, TowerAffixSpecs[second].Key}
+}
+
+func towerAffixBonuses(affixes []string) (hpBonus, dmgBonus int, heroMods doufa.Mods) {
+	seen := make([]string, 0, len(affixes))
+	for _, key := range affixes {
+		if slices.Contains(seen, key) {
+			continue
+		}
+		seen = append(seen, key)
+		if spec, ok := TowerAffixByKey(key); ok {
+			hpBonus += spec.HPBonus
+			dmgBonus += spec.DmgBonus
+			addMods(&heroMods, spec.HeroMods)
+		}
+	}
+	clampMods(&heroMods)
+	return hpBonus, dmgBonus, heroMods
+}
+
+func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor {
+	if floor < 1 {
+		floor = 1
+	}
+	if len(affixes) != 2 {
+		affixes = TowerAffixesForWeek(week)
+	} else {
+		affixes = slices.Clone(affixes)
+	}
+	hpBonus, dmgBonus, _ := towerAffixBonuses(affixes)
+	baseHP := min(140+floor*18, 900)
+	baseDmg := min(120+floor*12, 700)
+	hp := min(max(baseHP*(100+hpBonus)/100, 50), 1000)
+	dmg := min(max(baseDmg*(100+dmgBonus)/100, 50), 1000)
+
+	boss := floor%TowerBossEvery == 0
+	kind := NodeCombat
+	var enemies []string
+	var pill, rare string
+	var gearDrop bool
+	exp := 600 + min(floor, 200)*120
+
+	if boss {
+		kind = NodeBoss
+		bossCycle := floor/TowerBossEvery - 1
+		enemies = []string{towerBosses[mod(bossCycle, len(towerBosses))]}
+		pill = PillBreak
+		if bossCycle%2 == 0 {
+			rare = RareFruit
+		} else {
+			rare = RareLingzhi
+		}
+		gearDrop = true
+		exp = 1200 + min(floor, 200)*240
+	} else {
+		foeIdx := mod(floor-1+towerWeekSeed(week), len(towerFoes))
+		enemies = slices.Clone(towerFoes[foeIdx])
+	}
+
+	return TowerFloor{
+		Floor:    floor,
+		Kind:     kind,
+		Boss:     boss,
+		Enemies:  enemies,
+		HP:       hp,
+		Dmg:      dmg,
+		Affixes:  affixes,
+		Exp:      exp,
+		Reward:   Cost{Stone: 80 + floor*25},
+		Essence:  12 + floor*4,
+		Pill:     pill,
+		Rare:     rare,
+		GearDrop: gearDrop,
+	}
+}
+
+// TowerFloorSpec 返回指定 ISO 周与层数的星渊关卡规格（确定性生成）。
+func TowerFloorSpec(week string, floor int) TowerFloor {
+	return towerFloorWithAffixes(week, floor, TowerAffixesForWeek(week))
+}
+
+// TowerUnlocked 表示星渊无尽塔是否已对主角开放：通关第五章尾声或问心阶达到 10 级。
+func (h *Hero) TowerUnlocked() bool {
+	if h == nil {
+		return false
+	}
+	return h.cleared(StepsUnlock) > 0 || h.Steps >= TowerUnlockSteps
+}
+
+// TowerBestFloor 返回主角在星渊无尽塔的历史最高通关层数。
+func (h *Hero) TowerBestFloor() int {
+	if h == nil || h.Tower == nil {
+		return 0
+	}
+	return max(h.Tower.BestFloor, h.Tower.Floor)
+}
+
+// TowerWeekFloor 返回主角在指定 ISO 周的星渊无尽塔最高通关层数。
+func (h *Hero) TowerWeekFloor(week string) int {
+	if h == nil || h.Tower == nil {
+		return 0
+	}
+	if week != "" && h.Tower.Week != week {
+		return 0
+	}
+	return h.Tower.Floor
+}
+
+// towerSnapshot 返回 week 这一周的星渊状态快照，不修改存档。有进行中的星渊战斗时保持开战当周状态。
+func (h *Hero) towerSnapshot(week string) *StarTower {
+	if h == nil || !h.TowerUnlocked() {
+		return nil
+	}
+	if h.Tower != nil && h.Battle != nil && h.Battle.TowerFloor > 0 {
+		cp := *h.Tower
+		cp.Affixes = slices.Clone(h.Tower.Affixes)
+		if len(cp.Affixes) != 2 {
+			cp.Affixes = TowerAffixesForWeek(cp.Week)
+		}
+		return &cp
+	}
+	if week == "" {
+		if h.Tower == nil {
+			return nil
+		}
+		cp := *h.Tower
+		cp.Affixes = slices.Clone(h.Tower.Affixes)
+		if len(cp.Affixes) != 2 {
+			cp.Affixes = TowerAffixesForWeek(cp.Week)
+		}
+		return &cp
+	}
+	if h.Tower != nil && h.Tower.Week == week {
+		cp := *h.Tower
+		cp.Affixes = slices.Clone(h.Tower.Affixes)
+		if len(cp.Affixes) != 2 {
+			cp.Affixes = TowerAffixesForWeek(week)
+		}
+		return &cp
+	}
+	next := &StarTower{
+		Week:    week,
+		Floor:   0,
+		Affixes: TowerAffixesForWeek(week),
+	}
+	if h.Tower != nil {
+		next.BestFloor = max(h.Tower.BestFloor, h.Tower.Floor)
+		next.BestWeek = h.Tower.BestWeek
+		next.TotalClear = h.Tower.TotalClear
+	}
+	return next
+}
+
+// rollTower 将存档里的星渊无尽塔状态切换到 day 所在的 ISO 周；有进行中的星渊战斗时不切换。
+func (h *Hero) rollTower(day string) {
+	if h == nil || !h.TowerUnlocked() {
+		return
+	}
+	if h.Battle != nil && h.Battle.TowerFloor > 0 {
+		return
+	}
+	week, _ := WeekOf(day)
+	if week == "" {
+		return
+	}
+	if snap := h.towerSnapshot(week); snap != nil {
+		h.Tower = snap
+	}
+}
+
+// TowerView 返回指定 ISO 周的星渊无尽塔只读视图，不修改存档。
+func (h *Hero) TowerView(week string) *StarTowerView {
+	if h == nil {
+		return nil
+	}
+	if !h.TowerUnlocked() {
+		return &StarTowerView{Unlocked: false}
+	}
+	snap := h.towerSnapshot(week)
+	if snap == nil {
+		return &StarTowerView{Unlocked: true}
+	}
+	next := towerFloorWithAffixes(snap.Week, snap.Floor+1, snap.Affixes)
+	start := max(1, snap.Floor-2)
+	ladder := make([]TowerFloor, 0, towerLadderSize)
+	for f := start; f < start+towerLadderSize; f++ {
+		ladder = append(ladder, towerFloorWithAffixes(snap.Week, f, snap.Affixes))
+	}
+	return &StarTowerView{
+		Unlocked:   true,
+		Week:       snap.Week,
+		Floor:      snap.Floor,
+		BestFloor:  max(snap.BestFloor, snap.Floor),
+		BestWeek:   snap.BestWeek,
+		TotalClear: snap.TotalClear,
+		Affixes:    slices.Clone(snap.Affixes),
+		NextFloor:  &next,
+		Ladder:     ladder,
+	}
+}
+
+// challengeTower 发起星渊无尽塔下一层的斗法挑战。
+func (h *Hero) challengeTower(s *Sect, team []int, seed uint64, now int64) error {
+	if !h.TowerUnlocked() || h.Tower == nil || h.Tower.Week == "" {
+		return ErrUnavailable
+	}
+	if len(h.Tower.Affixes) != 2 {
+		h.Tower.Affixes = TowerAffixesForWeek(h.Tower.Week)
+	}
+	nextFloor := h.Tower.Floor + 1
+	spec := towerFloorWithAffixes(h.Tower.Week, nextFloor, h.Tower.Affixes)
+	_, _, heroMods := towerAffixBonuses(spec.Affixes)
+	rules := battleRules{ExtraMods: heroMods}
+	return h.startBattle(
+		s,
+		&HeroBattle{TowerFloor: nextFloor, Week: h.Tower.Week},
+		spec.Kind,
+		spec.Enemies,
+		spec.HP,
+		spec.Dmg,
+		team,
+		rules,
+		seed,
+		now,
+	)
+}
+
+// clearTowerFloor 结算星渊无尽塔某层的胜利奖励与层数记录。只认开战当周的下一层，防止重复或错周结算。
+func (h *Hero) clearTowerFloor(s *Sect, battle *HeroBattle) ([]Ev, int, string) {
+	t := h.Tower
+	if t == nil || t.Week != battle.Week || battle.TowerFloor != t.Floor+1 {
+		return nil, 0, NodeCombat
+	}
+	spec := towerFloorWithAffixes(t.Week, battle.TowerFloor, t.Affixes)
+	t.Floor = battle.TowerFloor
+	t.TotalClear++
+	if t.Floor > t.BestFloor {
+		t.BestFloor = t.Floor
+		t.BestWeek = t.Week
+	}
+	evs := []Ev{
+		{K: "hero_tower", S: spec.Kind, N: spec.Floor, V: boolInt(spec.Boss)},
+		{K: "hero_exp", N: spec.Exp},
+	}
+	evs = append(evs, h.addExp(float64(spec.Exp))...)
+	evs = append(evs, s.gain(spec.Reward)...)
+	if spec.Essence > 0 {
+		h.Essence += spec.Essence
+		evs = append(evs, Ev{K: "hero_essence", N: spec.Essence})
+	}
+	if spec.Boss {
+		if spec.Pill != "" {
+			s.Pills[spec.Pill]++
+			evs = append(evs, Ev{K: "pill", S: spec.Pill, N: 1})
+		}
+		if spec.Rare != "" {
+			s.Rare[spec.Rare]++
+			evs = append(evs, Ev{K: "rare", S: spec.Rare, N: 1})
+		}
+		if spec.GearDrop {
+			evs = append(evs, h.RollGearDrop(s, MaxRealm, NodeBoss)...)
+		}
+	}
+	return evs, spec.Exp, spec.Kind
+}

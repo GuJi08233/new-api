@@ -1,0 +1,256 @@
+package wendao
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestTowerUnlockConditions(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+
+	assert.False(t, h.TowerUnlocked())
+	assert.False(t, h.TowerView("2026-W45").Unlocked)
+	_, err := save.HeroApply(HeroAction{Type: "tower"}, 0, weekMonday, 7)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 问心阶达到 10 级即可开放
+	h.Steps = TowerUnlockSteps - 1
+	assert.False(t, h.TowerUnlocked())
+	h.Steps = TowerUnlockSteps
+	assert.True(t, h.TowerUnlocked())
+	assert.True(t, h.TowerView("2026-W45").Unlocked)
+
+	// 重置问心阶，改为通关第五章尾声开放
+	h.Steps = 0
+	assert.False(t, h.TowerUnlocked())
+	h.Nodes[StepsUnlock] = &NodeRecord{Clears: 1}
+	assert.True(t, h.TowerUnlocked())
+}
+
+func TestTowerAffixesDeterministicAndUnique(t *testing.T) {
+	seenAffix := map[string]bool{}
+	seenPairs := map[string]bool{}
+	for wk := 1; wk <= 52; wk++ {
+		week := fmt.Sprintf("2026-W%02d", wk)
+		a := TowerAffixesForWeek(week)
+		b := TowerAffixesForWeek(week)
+		require.Len(t, a, 2)
+		assert.Equal(t, a, b, "affixes must be deterministic for week %s", week)
+		assert.NotEqual(t, a[0], a[1], "weekly affixes must not duplicate for week %s", week)
+		for _, key := range a {
+			_, ok := TowerAffixByKey(key)
+			assert.True(t, ok, "unknown affix %s", key)
+			seenAffix[key] = true
+		}
+		seenPairs[a[0]+","+a[1]] = true
+	}
+	assert.Len(t, seenAffix, len(TowerAffixSpecs), "all 5 affixes should appear across the year")
+	assert.GreaterOrEqual(t, len(seenPairs), 5)
+
+	rules := TowerRulesOf()
+	assert.Equal(t, TowerUnlockSteps, rules.UnlockSteps)
+	assert.Equal(t, StepsUnlock, rules.UnlockNode)
+	assert.Equal(t, TowerBossEvery, rules.BossEvery)
+	assert.Len(t, rules.Affixes, 5)
+	assert.Equal(t, []string{
+		"flame_lord", "abyss_drake", "fox_emperor",
+		"patriarch", "array_warden", "mirror_cultivator",
+	}, rules.Bosses)
+}
+
+func TestTowerFloorSpecScalingAndBossCycle(t *testing.T) {
+	week := "2026-W52"
+	f1 := TowerFloorSpec(week, 1)
+	assert.Equal(t, 1, f1.Floor)
+	assert.Equal(t, NodeCombat, f1.Kind)
+	assert.False(t, f1.Boss)
+	assert.Len(t, f1.Enemies, 2)
+	assert.Equal(t, Cost{Stone: 80 + 25}, f1.Reward)
+	assert.Equal(t, 12+4, f1.Essence)
+	assert.Greater(t, f1.Exp, 0)
+	assert.Empty(t, f1.Pill)
+	assert.Empty(t, f1.Rare)
+	assert.False(t, f1.GearDrop)
+
+	wantBosses := []struct {
+		floor int
+		boss  string
+		rare  string
+	}{
+		{5, "flame_lord", RareFruit},
+		{10, "abyss_drake", RareLingzhi},
+		{15, "fox_emperor", RareFruit},
+		{20, "patriarch", RareLingzhi},
+		{25, "array_warden", RareFruit},
+		{30, "mirror_cultivator", RareLingzhi},
+		{35, "flame_lord", RareFruit},
+	}
+	for _, tc := range wantBosses {
+		spec := TowerFloorSpec(week, tc.floor)
+		assert.True(t, spec.Boss, "floor %d should be boss", tc.floor)
+		assert.Equal(t, NodeBoss, spec.Kind)
+		assert.Equal(t, []string{tc.boss}, spec.Enemies)
+		assert.Equal(t, PillBreak, spec.Pill)
+		assert.Equal(t, tc.rare, spec.Rare)
+		assert.True(t, spec.GearDrop)
+		assert.Equal(t, Cost{Stone: 80 + tc.floor*25}, spec.Reward)
+		assert.Equal(t, 12+tc.floor*4, spec.Essence)
+		assert.LessOrEqual(t, spec.HP, 1000)
+		assert.LessOrEqual(t, spec.Dmg, 1000)
+	}
+
+	// 极高层也必须满足 doufa.Setup.Scale 上限(<= 1000)
+	extreme := TowerFloorSpec(week, 250)
+	assert.LessOrEqual(t, extreme.HP, 1000)
+	assert.LessOrEqual(t, extreme.Dmg, 1000)
+	assert.GreaterOrEqual(t, extreme.HP, 900)
+}
+
+func TestTowerBattleAffixModsAndSettlement(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	h.Realm = MaxRealm
+	h.Nodes[StepsUnlock] = &NodeRecord{Clears: 1}
+
+	// 先验证常规层开战与词缀加成
+	_, err := save.HeroApply(HeroAction{Type: "tower"}, 100, weekMonday, 11)
+	require.NoError(t, err)
+	require.NotNil(t, h.Battle)
+	require.NotNil(t, h.Battle.Fight)
+	assert.Equal(t, 1, h.Battle.TowerFloor)
+	assert.Equal(t, "2026-W45", h.Battle.Week)
+	assert.Len(t, h.Battle.Fight.Setup.Waves, 2)
+
+	// 验证词缀加成确实叠加到 Setup.Mods，且合法通过 doufa.New
+	base := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, MaxRealm)
+	_, _, affixMods := towerAffixBonuses(h.Tower.Affixes)
+	wantMods := base.Mods
+	addMods(&wantMods, affixMods)
+	clampMods(&wantMods)
+	assert.Equal(t, wantMods, h.Battle.Fight.Setup.Mods)
+	_, err = doufa.New(h.Battle.Fight.Seed, h.Battle.Fight.Setup)
+	require.NoError(t, err)
+
+	// 落败不加层数、保留历史记录
+	evs, err := save.FinishHeroFight(&doufa.Fight{Over: true, Won: false, Tick: 300}, 120)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_lost"))
+	assert.True(t, hasEv(evs, "hero_review"))
+	assert.Nil(t, h.Battle)
+	assert.Equal(t, 0, h.TowerWeekFloor("2026-W45"))
+	assert.Equal(t, 0, h.TowerBestFloor())
+
+	// 重新开战并胜利结算第 1 层
+	stoneBefore := s.Res.Stone
+	essenceBefore := h.Essence
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 130, weekMonday, 13)
+	require.NoError(t, err)
+	evs, err = save.FinishHeroFight(&doufa.Fight{Over: true, Won: true, Tick: 600}, 140)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_tower"))
+	assert.Equal(t, 1, h.TowerWeekFloor("2026-W45"))
+	assert.Equal(t, 1, h.TowerBestFloor())
+	assert.Equal(t, 1, h.Tower.TotalClear)
+	assert.Equal(t, "2026-W45", h.Tower.BestWeek)
+	assert.Equal(t, stoneBefore+80+25, s.Res.Stone)
+	assert.Equal(t, essenceBefore+12+4, h.Essence)
+
+	// 推到第 4 层后挑战第 5 层首领：验证破境丹、灵药与必掉法器
+	h.Tower.Floor = 4
+	breakBefore := s.Pills[PillBreak]
+	fruitBefore := s.Rare[RareFruit]
+	bagBefore := len(h.GearBag)
+
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 150, weekMonday, 17)
+	require.NoError(t, err)
+	assert.Equal(t, 5, h.Battle.TowerFloor)
+	assert.Equal(t, "flame_lord", h.Battle.Fight.Setup.Waves[1][0].Foe)
+
+	evs, err = save.FinishHeroFight(&doufa.Fight{Over: true, Won: true, Tick: 900}, 160)
+	require.NoError(t, err)
+	assert.Equal(t, 5, h.TowerWeekFloor("2026-W45"))
+	assert.Equal(t, 5, h.TowerBestFloor())
+	assert.Equal(t, breakBefore+1, s.Pills[PillBreak])
+	assert.Equal(t, fruitBefore+1, s.Rare[RareFruit])
+	assert.Equal(t, bagBefore+1, len(h.GearBag), "boss floor guarantees a gear drop")
+	assert.True(t, hasEv(evs, "hero_gear_drop"))
+	assert.Equal(t, MaxRealm, h.GearBag[len(h.GearBag)-1].Realm)
+}
+
+func TestTowerWeekRolloverAndActiveBattleProtection(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	h := save.Hero
+	h.Realm = MaxRealm
+	h.Steps = 12
+
+	// 周日开战第 1 层
+	_, err := save.HeroApply(HeroAction{Type: "tower"}, 100, weekSunday, 19)
+	require.NoError(t, err)
+	require.NotNil(t, h.Tower)
+	assert.Equal(t, "2026-W45", h.Tower.Week)
+	week45Affixes := append([]string(nil), h.Tower.Affixes...)
+
+	// 跨到周一时战斗尚未结束，sync 不得切周
+	_, err = save.HeroApply(HeroAction{Type: "sync"}, 200, nextMonday, 19)
+	require.NoError(t, err)
+	assert.Equal(t, "2026-W45", h.Tower.Week)
+	assert.Equal(t, week45Affixes, h.Tower.Affixes)
+	assert.Equal(t, "2026-W45", h.View(save.Sect, 200, nextMonday).Tower.Week)
+
+	// 战斗胜利计入开战的 2026-W45
+	_, err = save.FinishHeroFight(&doufa.Fight{Over: true, Won: true, Tick: 500}, 210)
+	require.NoError(t, err)
+	assert.Equal(t, 1, h.TowerWeekFloor("2026-W45"))
+	assert.Equal(t, 0, h.TowerWeekFloor("2026-W46"))
+	assert.Equal(t, 1, h.TowerBestFloor())
+
+	// 下一周只读预览不改存档，显示已重置为 0 层但保留历史最高层
+	preview := h.TowerView("2026-W46")
+	require.NotNil(t, preview)
+	assert.Equal(t, "2026-W46", preview.Week)
+	assert.Equal(t, 0, preview.Floor)
+	assert.Equal(t, 1, preview.BestFloor)
+	assert.Equal(t, 1, preview.TotalClear)
+	assert.NotEqual(t, week45Affixes, preview.Affixes)
+	assert.Equal(t, "2026-W45", h.Tower.Week, "TowerView must not mutate save")
+
+	// sync 触发正式切周
+	_, err = save.HeroApply(HeroAction{Type: "sync"}, 220, nextMonday, 23)
+	require.NoError(t, err)
+	assert.Equal(t, "2026-W46", h.Tower.Week)
+	assert.Equal(t, 0, h.Tower.Floor)
+	assert.Equal(t, 1, h.Tower.BestFloor)
+	assert.Equal(t, "2026-W45", h.Tower.BestWeek)
+	assert.Equal(t, 1, h.Tower.TotalClear)
+}
+
+func TestTowerExclusivityAndRiftIsolation(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	h := save.Hero
+	h.Realm = MaxRealm
+	h.Nodes[StepsUnlock] = &NodeRecord{Clears: 1}
+
+	// 游历中不能挑战星渊
+	h.Travel = &Travel{Region: 0, Started: 10}
+	_, err := save.HeroApply(HeroAction{Type: "tower"}, 100, weekMonday, 7)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	h.Travel = nil
+
+	// 打坐中不能挑战星渊
+	h.Meditation = &Meditation{Region: 0, Started: 10}
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 100, weekMonday, 7)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	h.Meditation = nil
+
+	// 正常开战时校验与九幽秘境完全隔离：九幽秘境开局只用 TrialSetup/基础斗法，不受星渊词缀污染
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 100, weekMonday, 7)
+	require.NoError(t, err)
+	riftTrial := doufa.TrialSetup(h.Class)
+	assert.Zero(t, riftTrial.Mods, "star tower affixes must never leak into rift setup")
+}

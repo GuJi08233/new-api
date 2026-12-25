@@ -76,6 +76,14 @@ func sectMarketView(userId int, goods string, page int) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
+	hasHero := false
+	heroEssence := 0
+	if data, err := model.GetGameSave(userId, wendao.SaveKey); err == nil {
+		if save, err := wendao.ParseSave(data); err == nil && save != nil && save.Hero != nil {
+			hasHero = true
+			heroEssence = save.Hero.Essence
+		}
+	}
 	rules := gin.H{
 		"min_hall":     wendao.MarketMinHall,
 		"max_listings": wendao.MarketMaxListings,
@@ -85,6 +93,7 @@ func sectMarketView(userId int, goods string, page int) (gin.H, error) {
 		"goods":        wendao.MarketGoods,
 	}
 	return gin.H{"rules": rules, "self": userId, "now": common.GetTimestamp(), "page": page, "more": more,
+		"has_hero": hasHero, "hero_essence": heroEssence,
 		"listings": listings, "offers": offers, "mine": mine, "trades": trades, "names": names}, nil
 }
 
@@ -128,8 +137,16 @@ func respondSectMarket(c *gin.Context, replayed bool) {
 		common.ApiError(c, err)
 		return
 	}
-	if s, err := wendao.ParseSect(data); err == nil && s != nil {
-		view["sect"] = s.View(common.GetTimestamp())
+	if save, err := wendao.ParseSave(data); err == nil && save != nil {
+		if save.Sect != nil {
+			view["sect"] = save.Sect.View(common.GetTimestamp())
+		}
+		view["has_hero"] = save.Hero != nil
+		if save.Hero != nil {
+			view["hero_essence"] = save.Hero.Essence
+		} else {
+			view["hero_essence"] = 0
+		}
 	}
 	common.ApiSuccess(c, view)
 }
@@ -189,11 +206,10 @@ func listSectMarket(c *gin.Context) {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}
-			s, err := tradingSect(save, now)
-			if err != nil {
+			if _, err := tradingSect(save, now); err != nil {
 				return err
 			}
-			return s.TakeGoods(req.Goods, req.Count)
+			return save.TakeMarketGoods(req.Goods, req.Count)
 		})
 	})
 	replayed := errors.Is(err, wendao.ErrReplayed)
@@ -218,10 +234,7 @@ func cancelSectMarket(c *gin.Context) {
 	}
 	_, err := model.CancelWendaoListing(req.Id, c.GetInt("id"), func(data string, listing *model.WendaoListing) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			if save.Sect == nil {
-				return wendao.ErrUnavailable
-			}
-			return save.Sect.PutGoods(listing.Goods, listing.Count)
+			return save.PutMarketGoods(listing.Goods, listing.Count)
 		})
 	})
 	if err != nil {
@@ -253,14 +266,13 @@ func buySectMarket(c *gin.Context) {
 		if err != nil {
 			return "", "", 0, err
 		}
-		buyer, err := tradingSect(buyerSave, now)
-		if err != nil {
+		if _, err := tradingSect(buyerSave, now); err != nil {
 			return "", "", 0, err
 		}
 		if sellerSave.Sect == nil {
 			return "", "", 0, wendao.ErrUnavailable
 		}
-		tax, err := wendao.SettleTrade(sellerSave.Sect, buyer, listing.Goods, listing.Count, listing.Price, now)
+		tax, err := wendao.SettleMarketTrade(sellerSave, buyerSave, listing.Goods, listing.Count, listing.Price, now)
 		if err != nil {
 			return "", "", 0, err
 		}

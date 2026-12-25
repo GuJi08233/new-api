@@ -98,7 +98,7 @@ func TestSaveSchema15To16Migration(t *testing.T) {
 	save, err := ParseSave(v15)
 	require.NoError(t, err)
 	assert.Equal(t, SaveSchema, save.Schema)
-	assert.Equal(t, 19, SaveSchema)
+	assert.Equal(t, 20, SaveSchema)
 	require.NotNil(t, save.Sect)
 	require.NotNil(t, save.Hero)
 	require.NotNil(t, save.Rift)
@@ -235,7 +235,7 @@ func TestSaveSchema18To19Migration(t *testing.T) {
 
 	save, err := ParseSave(v18)
 	require.NoError(t, err)
-	assert.Equal(t, 19, save.Schema)
+	assert.Equal(t, SaveSchema, save.Schema)
 	assert.Equal(t, 18000, save.Sect.Res.Stone)
 	assert.Equal(t, 240, save.Hero.Essence)
 	assert.Equal(t, 2, save.Hero.MeridianTotalLevels())
@@ -260,7 +260,7 @@ func TestSaveSchema18To19Migration(t *testing.T) {
 	require.NoError(t, err)
 	reloaded, err := ParseSave(encoded)
 	require.NoError(t, err)
-	assert.Equal(t, 19, reloaded.Schema)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
 	assert.Equal(t, 3, reloaded.Hero.BeastDex[BeastDeer])
 	assert.Equal(t, 2, reloaded.Hero.BeastDex[BeastTiger])
 	assert.Equal(t, 1, reloaded.Hero.SavedBuildPresetCount())
@@ -270,8 +270,50 @@ func TestSaveSchema18To19Migration(t *testing.T) {
 	assert.Equal(t, 2, reloaded.Sect.GrandArray.Level)
 	assert.Equal(t, 3, reloaded.Sect.GrandArray.Element)
 	assert.Equal(t, int64(1700003600), reloaded.Sect.GrandArray.SwitchAt)
+}
 
-	// schema 20+ 必须拒绝读取。
-	_, err = ParseSave(`{"schema":20,"sect":{"res":{"stone":10}}}`)
+// schema 19 的存档升级到 schema 20 零数据丢失，Round 5 新字段（星渊无尽塔、本命法器灵纹附魔、洞府灵脉聚宝盆、
+// 三大地域奇遇节点）编码与重读无损，schema 21+ 拒绝读取并返回 ErrNewerSave。
+func TestSaveSchema19To20Migration(t *testing.T) {
+	v19 := `{"schema":19,` +
+		`"sect":{"version":1,"buildings":{"hall":6,"array":5},"res":{"stone":24000,"herb":6000,"ore":4500,"rep":1100},` +
+		`"disciples":[],"grand_array":{"level":3,"element":2,"switch_at":1700003600}},` +
+		`"hero":{"class":"ranger","realm":5,"layer":3,"exp":28000,"essence":360,"cave":{"quiet":2,"spring":2,"forge":2},` +
+		`"gear_bag":[{"id":1,"slot":"weapon_charm","quality":4,"element":0,"realm":5,"enhance":5,"base":{"stat":"damage","val":18}}],` +
+		`"equip":{"weapon_charm":1},"achieves":{"grand_array":1700004000},"title":"array_grandmaster"},` +
+		`"rift":{"crystals":140,"earned":700,"runs":10,"best_tribulation":3}}`
+
+	save, err := ParseSave(v19)
+	require.NoError(t, err)
+	assert.Equal(t, 20, save.Schema)
+	assert.Equal(t, 24000, save.Sect.Res.Stone)
+	assert.Equal(t, 3, save.Sect.GrandArray.Level)
+	assert.Equal(t, 360, save.Hero.Essence)
+	assert.Equal(t, "array_grandmaster", save.Hero.Title)
+	assert.True(t, save.Hero.BasinUnlocked())
+	assert.Zero(t, save.Hero.BasinAt)
+	assert.Nil(t, save.Hero.Tower)
+	assert.False(t, save.Hero.HasEnchantedGear())
+
+	// 写入 Round 5 新字段并验证编码/重读无损。
+	save.Hero.BasinAt = 1700005000
+	save.Hero.Tower = &StarTower{Week: "2026-W52", Floor: 12, BestFloor: 16, BestWeek: "2026-W51", TotalClear: 28}
+	save.Hero.GearBag[0].Enchant = GearEnchants[0].Key
+	save.Hero.Nodes["cx_legacy"] = &NodeRecord{Clears: 1, Last: 1700005100}
+
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, 20, reloaded.Schema)
+	assert.Equal(t, int64(1700005000), reloaded.Hero.BasinAt)
+	require.NotNil(t, reloaded.Hero.Tower)
+	assert.Equal(t, 16, reloaded.Hero.TowerBestFloor())
+	assert.Equal(t, 12, reloaded.Hero.TowerWeekFloor("2026-W52"))
+	assert.True(t, reloaded.Hero.HasEnchantedGear())
+	assert.Equal(t, 1, reloaded.Hero.cleared("cx_legacy"))
+
+	// schema 21+ 必须拒绝读取。
+	_, err = ParseSave(`{"schema":21,"sect":{"res":{"stone":10}}}`)
 	assert.ErrorIs(t, err, ErrNewerSave)
 }

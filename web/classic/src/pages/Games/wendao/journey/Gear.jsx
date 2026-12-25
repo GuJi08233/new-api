@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Anvil,
@@ -53,6 +53,12 @@ import {
   getRefineKindText,
   refineEffect,
 } from '../cave/text';
+import {
+  GearEnchantBadge,
+  GearEnchantSelector,
+  GearInheritPanel,
+} from '../cave/Forge';
+import { WendaoContext } from '../store';
 import '../cave/cave.css';
 import {
   activeModsList,
@@ -92,13 +98,16 @@ const formatModTags = (mods, t) => {
 };
 
 // 本命法器(四槽位 + 五行套装 + 行囊) + 旧法宝祭炼与丹符；出战武器另在世界配置。
-const Gear = ({ info, hero, res, busy, act, onGo }) => {
+const Gear = ({ info, hero, res, rare, busy, act, onGo }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
+  const shell = useContext(WendaoContext);
+  const effectiveRare = rare ?? shell?.heroState?.rare;
   const [slotFilter, setSlotFilter] = useState('all');
   const [presetNames, setPresetNames] = useState({});
   const [bulkGrade, setBulkGrade] = useState(0);
   const [confirmBulk, setConfirmBulk] = useState(false);
+  const [enchantOpenId, setEnchantOpenId] = useState(null);
 
   const refineRules = info.refine;
   const equipRules = info.equip;
@@ -189,6 +198,16 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
     const resData = await act('batch_dismantle_gear', { grade: bulkGrade });
     if (resData !== undefined) {
       setConfirmBulk(false);
+    }
+  };
+
+  const handleEnchant = async (gearId, enchantKey) => {
+    const resData = await act('enchant_gear', {
+      index: gearId,
+      option: enchantKey,
+    });
+    if (resData !== undefined) {
+      setEnchantOpenId(null);
     }
   };
 
@@ -451,6 +470,10 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                   <span className='eq-score-badge na-tabular-nums'>
                     {t('评分 {{n}}', { n: eqScore })}
                   </span>
+                  <GearEnchantBadge
+                    enchant={equipped.enchant}
+                    testId={`paperdoll-enchant-badge-${slotKey}`}
+                  />
                 </div>
                 <div className='eq-base-stat'>
                   {formatGearAffix(t, equipped.base, eqEnh)}
@@ -589,6 +612,17 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
               </div>
             </div>
 
+            <GearInheritPanel
+              gearBag={gearBag}
+              equippedIds={equippedIds}
+              presetGearIds={presetGearIds}
+              equipRules={equipRules}
+              res={res}
+              busy={busy}
+              act={act}
+              testIdPrefix='gear'
+            />
+
             <div className='eq-filters'>
               <button
                 type='button'
@@ -657,6 +691,10 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                       <span className='eq-score-badge na-tabular-nums'>
                         {t('评分 {{n}}', { n: score })}
                       </span>
+                      <GearEnchantBadge
+                        enchant={gear.enchant}
+                        testId={`bag-enchant-badge-${gear.id}`}
+                      />
                       {isPresetProtected && (
                         <span
                           className='eq-score-badge'
@@ -752,6 +790,20 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                         </Tooltip>
                         <Button
                           size='small'
+                          theme='light'
+                          icon={<Sparkles size={12} />}
+                          data-testid={`gear-enchant-toggle-${gear.id}`}
+                          disabled={busy}
+                          onClick={() =>
+                            setEnchantOpenId((cur) =>
+                              cur === gear.id ? null : gear.id,
+                            )
+                          }
+                        >
+                          {gear.enchant ? t('更换灵纹') : t('灵纹附魔')}
+                        </Button>
+                        <Button
+                          size='small'
                           type='danger'
                           icon={<Trash2 size={12} />}
                           disabled={busy || isEquipped}
@@ -763,6 +815,19 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                         </Button>
                       </div>
                     </div>
+                    {enchantOpenId === gear.id && (
+                      <GearEnchantSelector
+                        gear={gear}
+                        equipRules={equipRules}
+                        forgeLevel={forgeLevel}
+                        essence={essence}
+                        res={res}
+                        rare={effectiveRare}
+                        busy={busy}
+                        onEnchant={handleEnchant}
+                        testIdPrefix='gear'
+                      />
+                    )}
                   </div>
                 );
               })}

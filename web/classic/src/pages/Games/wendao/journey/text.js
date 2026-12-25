@@ -1264,6 +1264,533 @@ export const getNodeText = (t) => ({
     },
   },
 
+  // 山河奇遇 · 赤霞原「残炉寻火」(第二章子图层)。
+  cx_ruin: {
+    x: 20,
+    y: 70,
+    name: t('残炉旧址'),
+    place: t('赤霞废窑'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '赤霞原南麓藏着一座半埋在赤沙里的古丹窑，残裂的赤铜炉腹下仍有微弱火髓明灭。',
+        ),
+      ),
+      line(
+        'linmu',
+        t(
+          '这炉子比赤炎魔君的老巢早了不知多少年。炉壁刻着八个字——「文火养髓，武火封锋」。',
+        ),
+      ),
+      line(
+        'linmu',
+        t(
+          '地火还在底下窜动。你要顺着风眼重燃丹火，还是借赤原铁砂淬火封炉？',
+        ),
+      ),
+    ],
+    options: {
+      rekindle: {
+        label: t('重燃丹火'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你引一缕灵气顺着风眼送入炉底，暗红余烬渐渐转为温润的琥珀色，火纹顺地脉流向火云丹穴。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '火性稳下来了。记牢炉铭——文火养髓，进丹穴后当以「琥珀文火」接续这缕地火。',
+            ),
+          ),
+        ],
+      },
+      quench: {
+        label: t('淬火封炉'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你反手压住炉口余焰，掬起赤原铁砂骤冷封炉，炉腹震鸣间迸出一道炽烈的赤铜锋芒。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '够利落！火脉直通丹穴深处。记牢炉铭——武火封锋，进丹穴后当以「赤铜武火」引动火髓。',
+            ),
+          ),
+        ],
+      },
+    },
+  },
+  cx_ember: {
+    x: 50,
+    y: 34,
+    name: t('火髓试炼'),
+    place: t('火云丹穴'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '循着地火脉络深入火云丹穴，石台中央悬着一团明灭不定的地心火髓，左右各设一座文火盏与武火炉。',
+        ),
+      ),
+      line(
+        'linmu',
+        t('两座火阵火性相反，顺着你在残炉旧址定下的火路去引，火髓才会认主。'),
+      ),
+    ],
+    options: {
+      amber_flame: {
+        label: t('琥珀文火'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你缓缓催动文火盏，地心火髓化作一盏澄明的琥珀光晕，顺着石渠流向焚天遗台。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '成了！只是火云岭上的魔火太躁，等斩了赤炎魔君，我们再去遗台收下古丹修的遗泽。',
+            ),
+          ),
+        ],
+      },
+      crimson_forge: {
+        label: t('赤铜武火'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你引动武火炉轰然作响，地心火髓骤然凝作一道炽亮赤铜流焰，直贯焚天遗台。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '火脉镇住了！等打倒火云岭上的赤炎魔君，我们再去遗台看看炉下藏了什么。',
+            ),
+          ),
+        ],
+      },
+    },
+    missingPick: [
+      line(
+        'narrator',
+        t(
+          '无法读取残炉旧址的抉择记录，火髓试炼的火路暂时无法确认，请重新核对进度。',
+        ),
+      ),
+    ],
+  },
+  cx_legacy: {
+    x: 80,
+    y: 54,
+    name: t('丹火重明'),
+    place: t('焚天遗台'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '赤炎魔君伏诛后，火云岭漫天魔火渐歇。你与林牧踏上焚天遗台，残炉遗火在台心静静燃烧。',
+        ),
+      ),
+    ],
+    branch: {
+      from: 'cx_ruin',
+      lines: {
+        rekindle: [
+          line(
+            'narrator',
+            t(
+              '温润的琥珀文火拂过焦土，石缝里竟悄然抽出几簇耐火灵草，炉台暗格缓缓开启。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '魔火烧不绝真火。古丹修留下这些灵石、灵草与温润器魂，正该交到你手里。',
+            ),
+          ),
+        ],
+        quench: [
+          line(
+            'narrator',
+            t(
+              '赤铜武火将赤原残留的煞焰尽数镇压，遗台石面上凝出一枚灼亮的炉印，暗格随声而开。',
+            ),
+          ),
+          line(
+            'linmu',
+            t(
+              '好一把镇煞的炉火！这些灵石、灵草与锋锐器魂，算古炉认下你这位传人了。',
+            ),
+          ),
+        ],
+      },
+      missing: [
+        line(
+          'narrator',
+          t('无法读取残炉旧址的抉择记录，焚天遗台结局暂时无法还原，请重新核对进度。'),
+        ),
+      ],
+    },
+  },
+
+  // 山河奇遇 · 北冥寒渊「冰碑听剑」(第三章子图层)。
+  bm_stele: {
+    x: 20,
+    y: 68,
+    name: t('寒渊冰碑'),
+    place: t('裂冰古碑'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '北冥冰原边缘斜插着一块半丈高的玄冰古碑，风雪掠过碑面细密剑痕，竟传出金石清鸣。',
+        ),
+      ),
+      line(
+        'laohan',
+        t(
+          '百年前一位守渊剑修把平生剑意封在这块冰碑里。后来人路过，要么静听其韵，要么拔剑试锋。',
+        ),
+      ),
+      line('laohan', t('小子，面对这块古碑，你打算静听剑鸣，还是拔剑试锋？')),
+    ],
+    options: {
+      listen: {
+        label: t('静听剑鸣'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你敛息闭目，听风雪穿痕而过，剑鸣如寒潭落雪，清越宁定，缓缓引向渊畔剑谷。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '心够静。记住了——既选静听剑鸣，进悬冰剑谷时便要以「凝霜守静」应和残意。',
+            ),
+          ),
+        ],
+      },
+      draw: {
+        label: t('拔剑试锋'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你并指如剑，在冰碑裂痕前遥遥一引，沉睡百年的凛冽剑气骤然呼啸而出，直贯渊畔剑谷。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '好胆气！记住了——既敢拔剑试锋，进悬冰剑谷时便要以「破冰斩浪」正面迎之。',
+            ),
+          ),
+        ],
+      },
+    },
+  },
+  bm_echo: {
+    x: 50,
+    y: 30,
+    name: t('剑意回响'),
+    place: t('悬冰剑谷'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '踏入悬冰剑谷，两侧冰壁悬满倒垂冰棱，百年前残留的剑意化作漫谷霜风迎面压来。',
+        ),
+      ),
+      line(
+        'laohan',
+        t('这股剑意最认初心——你在冰碑前怎么答的，在这里就怎么应它！'),
+      ),
+    ],
+    options: {
+      still_frost: {
+        label: t('凝霜守静'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你气沉丹田、以静制动，霜风拂过衣襟而不乱分毫；漫谷剑鸣随之收敛，冰壁上显出通往北冥剑坪的古路。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '剑意认下你了。只是渊底的幽冥蛟还在啃食寒锁，等斩了孽蛟，再去北冥剑坪领受留铭。',
+            ),
+          ),
+        ],
+      },
+      shatter_ice: {
+        label: t('破冰斩浪'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你迎着寒风一剑斩落，凛冽罡气将重重冰棱震作漫天飞雪；剑谷残意清越长吟，让开通往北冥剑坪的古路。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '痛快！剑意已经为你开路。等斩了渊底的幽冥蛟，再去北冥剑坪领受前辈留铭。',
+            ),
+          ),
+        ],
+      },
+    },
+    missingPick: [
+      line(
+        'narrator',
+        t(
+          '无法读取寒渊冰碑的抉择记录，剑意回响的应法暂时无法确认，请重新核对进度。',
+        ),
+      ),
+    ],
+  },
+  bm_oath: {
+    x: 80,
+    y: 58,
+    name: t('冰原留铭'),
+    place: t('北冥剑坪'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '幽冥蛟伏诛后，北冥剑坪上的玄雾渐渐散去，冰面深处浮起一行百年前的守渊剑铭。',
+        ),
+      ),
+    ],
+    branch: {
+      from: 'bm_stele',
+      lines: {
+        listen: [
+          line(
+            'narrator',
+            t(
+              '宁定如水的剑意沉入冰原，稳住了裂隙边缘动摇的寒脉，剑坪石匣随清鸣启封。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '守渊不止靠拼杀，也靠守得住静气。匣里的灵石、玄铁与剑魄器魂，前辈留给懂它的人。',
+            ),
+          ),
+        ],
+        draw: [
+          line(
+            'narrator',
+            t(
+              '一声贯云剑啸掠过北冥冰原，将渊畔残留的死气一斩而空，剑坪石匣应声开启。',
+            ),
+          ),
+          line(
+            'laohan',
+            t(
+              '哈哈，百年没听见这么利落的剑啸了！匣里的灵石、玄铁与剑魄器魂，全归你了。',
+            ),
+          ),
+        ],
+      },
+      missing: [
+        line(
+          'narrator',
+          t('无法读取寒渊冰碑的抉择记录，冰原留铭结局暂时无法还原，请重新核对进度。'),
+        ),
+      ],
+    },
+  },
+
+  // 山河奇遇 · 万妖林「青狐问铃」(第四章子图层)。
+  wy_shrine: {
+    x: 18,
+    y: 68,
+    name: t('古狐荒祠'),
+    place: t('青藤古祠'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '万妖林外围的青藤深处掩着一座荒废的小狐祠，供案覆满枯叶，梁间垂着一枚色如新篁的青铜小铃。',
+        ),
+      ),
+      line(
+        'qinghe',
+        t(
+          '林边采药的老辈讲过，妖族未与人族反目之前，旅人迷途都会在狐祠前摇铃问路，或是供上一束新采灵草。',
+        ),
+      ),
+      line('qinghe', t('宗主，我们要轻摇这枚青铃，还是献上一束灵草致礼？')),
+    ],
+    options: {
+      ring: {
+        label: t('轻摇青铃'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你伸手轻触梁间青铃，三声清越铃音穿过林雾，雾霭深处随即亮起一串淡青微光。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t(
+              '铃声有回音！宗主记好，入了前面的迷雾狐径，只管「循铃渡雾」便是。',
+            ),
+          ),
+        ],
+      },
+      offer: {
+        label: t('献草致礼'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你请苏青禾取出一束清露灵草供于石案，草香随林风散开，一缕轻风卷着清香掠向密林深处。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t(
+              '林风接下了这份心意。宗主记好，入了前面的迷雾狐径，只管「寻香问径」便是。',
+            ),
+          ),
+        ],
+      },
+    },
+  },
+  wy_mist: {
+    x: 50,
+    y: 32,
+    name: t('迷雾狐径'),
+    place: t('白雾灵径'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '深入白雾灵径，古木参天，浓雾把前路遮得辨不清东西。雾中隐隐浮起铃音与草香两股牵引。',
+        ),
+      ),
+      line(
+        'qinghe',
+        t('万妖林的雾最会惑人耳目——顺着我们在古狐荒祠结下的缘法走，才不会迷路。'),
+      ),
+    ],
+    options: {
+      follow_chime: {
+        label: t('循铃渡雾'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你静心分辨雾中清越铃韵，步步相随，浓雾仿佛被狐尾轻轻拨开，露出通往百狐盟石的小道。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t(
+              '雾散了！只是林心妖皇仍被大阵所困，等帮玄狐妖皇恢复清明，我们再来盟石赴约。',
+            ),
+          ),
+        ],
+      },
+      follow_scent: {
+        label: t('寻香问径'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你顺着风中清露草香前行，足下青苔次第泛起萤光，安然引你穿过迷雾，望见百狐盟石。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t(
+              '果然没走错！等解开林心大阵、令玄狐妖皇恢复清明，我们再来盟石看看旧约。',
+            ),
+          ),
+        ],
+      },
+    },
+    missingPick: [
+      line(
+        'narrator',
+        t(
+          '无法读取古狐荒祠的抉择记录，迷雾狐径的指引暂时无法确认，请重新核对进度。',
+        ),
+      ),
+    ],
+  },
+  wy_pact: {
+    x: 82,
+    y: 52,
+    name: t('妖林旧约'),
+    place: t('百狐盟石'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '破阵令玄狐妖皇恢复清明后，你与苏青禾重返百狐盟石，林间再无狂躁妖气，只剩松涛阵阵。',
+        ),
+      ),
+    ],
+    branch: {
+      from: 'wy_shrine',
+      lines: {
+        ring: [
+          line(
+            'narrator',
+            t(
+              '林风过处，荒祠青铜铃遥遥轻响，一尾青狐踏雾而来，将石匣放在百狐盟石之上。',
+            ),
+          ),
+          line(
+            'yaohuang',
+            t(
+              '听铃而至者，皆为故人。这些灵石、灵草与狐火器魂相赠问道宗，愿人妖两族重续互不侵扰之约。',
+            ),
+          ),
+        ],
+        offer: [
+          line(
+            'narrator',
+            t(
+              '百狐盟石旁一夜抽出成片新绿灵草，草叶间静静放着一份以狐火封印的回礼。',
+            ),
+          ),
+          line(
+            'yaohuang',
+            t(
+              '荒祠一束清草，胜过万言盟书。这些灵石、灵草与狐火器魂请收下，今后采药人行于林外皆可安然往返。',
+            ),
+          ),
+        ],
+      },
+      missing: [
+        line(
+          'narrator',
+          t('无法读取古狐荒祠的抉择记录，妖林旧约结局暂时无法还原，请重新核对进度。'),
+        ),
+      ],
+    },
+  },
+
   // 终局先行篇与深海篇 · 归墟海「天外来书」(第五章子图层，通关重铸封印后三身份通用开放；深海三节点需炼虚境)。
   gx_letter: {
     x: 12,
@@ -1496,6 +2023,9 @@ export const getSideText = (t) => ({
   qinghe: { name: t('药香'), who: 'qinghe' },
   linmu: { name: t('剑庐旧事'), who: 'linmu' },
   qinglan_lamp: { name: t('井底回灯'), who: 'qinghe' },
+  chixia_furnace: { name: t('残炉寻火'), who: 'linmu' },
+  beiming_blade: { name: t('冰碑听剑'), who: 'laohan' },
+  wanyao_bell: { name: t('青狐问铃'), who: 'qinghe' },
   guixu_sea: { name: t('归墟海 · 先行篇'), who: 'laohan' },
 });
 
@@ -1575,6 +2105,150 @@ export const GUIXU_SEA_NODES = [
   'gx_throne',
 ];
 
+// 三大地域山河奇遇常量与元数据：赤霞原「残炉寻火」、北冥寒渊「冰碑听剑」、万妖林「青狐问铃」。
+export const CHIXIA_FURNACE_SIDE = 'chixia_furnace';
+export const CHIXIA_FURNACE_NODES = ['cx_ruin', 'cx_ember', 'cx_legacy'];
+export const BEIMING_BLADE_SIDE = 'beiming_blade';
+export const BEIMING_BLADE_NODES = ['bm_stele', 'bm_echo', 'bm_oath'];
+export const WANYAO_BELL_SIDE = 'wanyao_bell';
+export const WANYAO_BELL_NODES = ['wy_shrine', 'wy_mist', 'wy_pact'];
+export const REGIONAL_MYSTERY_SIDES = [
+  CHIXIA_FURNACE_SIDE,
+  BEIMING_BLADE_SIDE,
+  WANYAO_BELL_SIDE,
+];
+export const ALL_SUBMAP_SIDES = new Set([
+  QINGLAN_LAMP_SIDE,
+  ...REGIONAL_MYSTERY_SIDES,
+  GUIXU_SEA_SIDE,
+]);
+
+export const getRegionalQuestsMeta = (t) => ({
+  [CHIXIA_FURNACE_SIDE]: {
+    side: CHIXIA_FURNACE_SIDE,
+    region: 1,
+    chapter: 1,
+    regionName: t('赤霞原'),
+    chapterLabel: t('第二章主图'),
+    title: t('残炉寻火'),
+    rumor: t('赤原南麓半埋的古丹窑，入夜常有地火余光映亮沙丘。'),
+    prereqNode: 'c2_arrive',
+    prereqHint: t('先到赤霞原'),
+    bossNode: 'c2_boss',
+    startNode: 'cx_ruin',
+    puzzleNode: 'cx_ember',
+    endNode: 'cx_legacy',
+    nodes: CHIXIA_FURNACE_NODES,
+    essenceBonus: 25,
+    startClue: t('线索：前往赤霞废窑探查半埋赤沙中的残炉旧址。'),
+    puzzleClue: t('线索：循着残炉火脉深入火云丹穴，依炉铭应和火髓试炼。'),
+    endOpenClue: t('线索：赤炎魔君已伏诛，登上焚天遗台见证丹火重明。'),
+    endLockedClue: t('线索：待击败火云岭的赤炎魔君后，再登焚天遗台。'),
+    puzzleTitle: t('依残炉炉铭引动地心火髓'),
+    wrongMsg: t('火脉相冲，丹穴烈焰骤散，再回看残炉旧址定下的火路。'),
+    clues: {
+      rekindle: t('残炉旧址曾重燃丹火：「文火养髓，当以琥珀文火接续地火。」'),
+      quench: t('残炉旧址曾淬火封炉：「武火封锋，当以赤铜武火引动火髓。」'),
+    },
+    answers: {
+      rekindle: { option: 'amber_flame', label: t('琥珀文火') },
+      quench: { option: 'crimson_forge', label: t('赤铜武火') },
+    },
+    endings: {
+      rekindle: {
+        badge: t('琥珀丹火'),
+        summary: t('焚天遗台重燃琥珀文火，焦土石缝间抽出耐火灵草。'),
+      },
+      quench: {
+        badge: t('赤铜火印'),
+        summary: t('赤铜武火镇住赤原煞焰，古炉留下炽亮火印与锋锐器魂。'),
+      },
+    },
+  },
+  [BEIMING_BLADE_SIDE]: {
+    side: BEIMING_BLADE_SIDE,
+    region: 2,
+    chapter: 2,
+    regionName: t('北冥寒渊'),
+    chapterLabel: t('第三章主图'),
+    title: t('冰碑听剑'),
+    rumor: t('守渊人老寒说，裂冰古碑遇风便鸣，似有百年前的剑意未散。'),
+    prereqNode: 'c3_arrive',
+    prereqHint: t('先到北冥寒渊'),
+    bossNode: 'c3_drake',
+    startNode: 'bm_stele',
+    puzzleNode: 'bm_echo',
+    endNode: 'bm_oath',
+    nodes: BEIMING_BLADE_NODES,
+    essenceBonus: 35,
+    startClue: t('线索：前往裂冰古碑聆听寒风掠过剑痕的异响。'),
+    puzzleClue: t('线索：步入悬冰剑谷，以与冰碑相合的心法应和剑意回响。'),
+    endOpenClue: t('线索：幽冥蛟已伏诛，前往北冥剑坪查看冰原留铭。'),
+    endLockedClue: t('线索：待斩除渊底幽冥蛟后，再赴北冥剑坪。'),
+    puzzleTitle: t('以初心应和百年剑意回响'),
+    wrongMsg: t('剑风逆激，冰棱震颤，再回想寒渊冰碑前的答法。'),
+    clues: {
+      listen: t('寒渊冰碑前曾静听剑鸣：「剑韵宁定，当以凝霜守静应之。」'),
+      draw: t('寒渊冰碑前曾拔剑试锋：「锋芒既出，当以破冰斩浪迎之。」'),
+    },
+    answers: {
+      listen: { option: 'still_frost', label: t('凝霜守静') },
+      draw: { option: 'shatter_ice', label: t('破冰斩浪') },
+    },
+    endings: {
+      listen: {
+        badge: t('凝霜守渊'),
+        summary: t('宁定剑意沉入北冥冰原，稳住了裂隙边缘的寒脉。'),
+      },
+      draw: {
+        badge: t('破冰剑啸'),
+        summary: t('百年剑啸贯云而出，斩绝渊畔煞气，留下剑魄器魂。'),
+      },
+    },
+  },
+  [WANYAO_BELL_SIDE]: {
+    side: WANYAO_BELL_SIDE,
+    region: 3,
+    chapter: 3,
+    regionName: t('万妖林'),
+    chapterLabel: t('第四章主图'),
+    title: t('青狐问铃'),
+    rumor: t('青藤古祠的青铜小铃无风自响，迷雾深处隐约可见淡青狐影。'),
+    prereqNode: 'c4_arrive',
+    prereqHint: t('先到万妖林口'),
+    bossNode: 'c4_boss',
+    startNode: 'wy_shrine',
+    puzzleNode: 'wy_mist',
+    endNode: 'wy_pact',
+    nodes: WANYAO_BELL_NODES,
+    essenceBonus: 45,
+    startClue: t('线索：前往林外青藤古祠探查青铜小铃与旧俗。'),
+    puzzleClue: t('线索：步入白雾灵径，循荒祠结下的缘法穿过迷雾狐径。'),
+    endOpenClue: t('线索：玄狐妖皇已恢复清明，前往百狐盟石重续妖林旧约。'),
+    endLockedClue: t('线索：待破阵令玄狐妖皇恢复清明后，再赴百狐盟石。'),
+    puzzleTitle: t('依荒祠缘法穿行白雾灵径'),
+    wrongMsg: t('白雾倒卷，前路重又迷离，再回想古狐荒祠中的礼数。'),
+    clues: {
+      ring: t('古狐荒祠前曾轻摇青铃：「青铃三响，入径当循铃渡雾。」'),
+      offer: t('古狐荒祠前曾献草致礼：「清草幽香，入径当寻香问径。」'),
+    },
+    answers: {
+      ring: { option: 'follow_chime', label: t('循铃渡雾') },
+      offer: { option: 'follow_scent', label: t('寻香问径') },
+    },
+    endings: {
+      ring: {
+        badge: t('青铃旧约'),
+        summary: t('青铃再响，玄狐妖皇隔雾致礼，与问道宗重续互不侵扰之约。'),
+      },
+      offer: {
+        badge: t('灵草狐礼'),
+        summary: t('百狐盟石旁新绿成片，此后采药人行于万妖林外皆可安然往返。'),
+      },
+    },
+  },
+});
+
 export const getGuixuSeaMeta = (t) => ({
   title: t('归墟海 · 天外来书'),
   subtitle: t('归墟海'),
@@ -1624,6 +2298,10 @@ export const getCodexTitleNames = (t) => ({
   beast_sovereign: t('万灵之主'),
   myriad_dao: t('千变道君'),
   array_grandmaster: t('阵法宗师'),
+  spire_scout: t('星渊探路'),
+  spire_warden: t('星渊尊者'),
+  rune_artisan: t('灵纹巧匠'),
+  realm_wanderer: t('山河行者'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -1644,7 +2322,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 36 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 40 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -1789,6 +2467,22 @@ export const getCodexText = (t) => ({
   rift_tribulation: {
     name: t('劫海不屈'),
     desc: t('在九幽秘境开启至少 1 级天劫并突破第一重首领'),
+  },
+  tower_floor_5: {
+    name: t('初登星渊'),
+    desc: t('在星渊无尽塔突破至第 5 层，初探星渊试炼'),
+  },
+  tower_floor_15: {
+    name: t('星渊镇岳'),
+    desc: t('在星渊无尽塔突破至第 15 层，威镇诸天星渊'),
+  },
+  gear_enchant: {
+    name: t('灵纹初成'),
+    desc: t('在洞府器室为任意一件本命法器刻录灵纹附魔'),
+  },
+  world_explorer: {
+    name: t('山河遍游'),
+    desc: t('走完青岚山、赤霞原、北冥寒渊、万妖林四地山河奇遇'),
   },
 });
 

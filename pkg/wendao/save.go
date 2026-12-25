@@ -40,8 +40,10 @@ const SaveKey = "wendao"
 // (Rift.BestTribulation)、仙盟藏宝库跨盟周限兑(Sect.AllianceBoss.VaultWeek/VaultBought)与 32 项仙途图鉴；旧存档
 // (0..17)零丢失平滑升级，新字段默认为空；19 是问道四期：万灵图鉴与灵兽羁绊(Hero.BeastDex)、3 套战斗配装方案
 // (Hero.BuildPresets)、宗门五行护山大阵(Sect.GrandArray)、问道多维排行榜拓展(法器榜/渡劫榜)与 36 项仙途图鉴；
-// 旧存档(0..18)零丢失平滑升级，已有灵兽自动回填图鉴，新字段默认为空。
-const SaveSchema = 19
+// 旧存档(0..18)零丢失平滑升级，已有灵兽自动回填图鉴，新字段默认为空；20 是问道五期：星渊无尽塔(Hero.Tower)、本命法器
+// 灵纹附魔(Gear.Enchant)与灵韵继承、万宝阁器魂交易、赤霞原/北冥寒渊/万妖林三大地域山河奇遇、洞府灵脉聚宝盆
+// (Hero.BasinAt)、星渊榜与 40 项仙途图鉴；旧存档(0..19)零丢失平滑升级，新字段默认为空，21 及以上拒绝读取。
+const SaveSchema = 20
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")

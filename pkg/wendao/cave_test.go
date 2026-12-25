@@ -68,3 +68,96 @@ func TestCaveMissingInOldSave(t *testing.T) {
 	assert.NotNil(t, save.Hero.Cave)
 	assert.Equal(t, 0, save.Hero.Cave[RoomForge])
 }
+
+// 洞府「灵脉聚宝盆」：屋子总等级达到 4 级开启，满 10 分钟可收取、上限 24 小时，按总等级与境界单调增长，仅发修仙资源与器魂。
+func TestBasinUnlockRatesCapAndCollect(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 1000000, Herb: 1000000, Ore: 1000000}
+
+	rules := BasinRulesOf()
+	assert.Equal(t, BasinUnlockLevels, rules.UnlockLevels)
+	assert.Equal(t, BasinMinSeconds, rules.MinSeconds)
+	assert.Equal(t, BasinCapSeconds, rules.CapSeconds)
+
+	// 1. 总等级 3 级：未解锁，无法收取。
+	h.Realm = 2
+	now := int64(1700000000)
+	_, err := save.HeroApply(HeroAction{Type: "room", Item: RoomQuiet}, now, "2026-12-25", 0)
+	require.NoError(t, err)
+	_, err = save.HeroApply(HeroAction{Type: "room", Item: RoomSpring}, now, "2026-12-25", 0)
+	require.NoError(t, err)
+	_, err = save.HeroApply(HeroAction{Type: "room", Item: RoomForge}, now, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.Equal(t, 3, h.CaveTotalLevels())
+	assert.False(t, h.BasinUnlocked())
+	assert.Zero(t, h.BasinAt)
+
+	lockedView := h.BasinView(now + 7200)
+	assert.False(t, lockedView.Unlocked)
+	assert.False(t, lockedView.CanCollect)
+	_, err = save.HeroApply(HeroAction{Type: "collect_basin"}, now+7200, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 2. 扩建至第 4 级：立即开启聚宝盆并记下起始时间。
+	_, err = save.HeroApply(HeroAction{Type: "room", Item: RoomFurnace}, now, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, h.BasinUnlocked())
+	assert.Equal(t, now, h.BasinAt)
+
+	// 3. 凝聚不足 10 分钟（599 秒）：不可收取。
+	shortView := h.BasinView(now + BasinMinSeconds - 1)
+	assert.True(t, shortView.Unlocked)
+	assert.False(t, shortView.CanCollect)
+	_, err = save.HeroApply(HeroAction{Type: "collect_basin"}, now+BasinMinSeconds-1, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 4. 产率随洞府总等级与境界单调提升。
+	lowRate := BasinRates(4, 0)
+	midRate := BasinRates(12, 2)
+	highRate := BasinRates(40, MaxRealm)
+	assert.Greater(t, midRate.Stone, lowRate.Stone)
+	assert.Greater(t, highRate.Stone, midRate.Stone)
+	assert.Greater(t, highRate.Essence, midRate.Essence)
+	assert.Greater(t, lowRate.Essence, 0)
+
+	// 5. 超过 24 小时上限按 24 小时截断（48 小时与 24 小时完全一致）。
+	v24 := h.BasinView(now + BasinCapSeconds)
+	v48 := h.BasinView(now + 2*BasinCapSeconds)
+	assert.True(t, v24.Full)
+	assert.Equal(t, 100, v24.FillPct)
+	assert.Equal(t, v24.Pending, v48.Pending)
+	assert.Equal(t, v24.Rates.Stone*24, v24.Pending.Stone)
+	assert.Equal(t, v24.Rates.Herb*24, v24.Pending.Herb)
+	assert.Equal(t, v24.Rates.Ore*24, v24.Pending.Ore)
+	assert.Equal(t, v24.Rates.Essence*24, v24.Pending.Essence)
+
+	// 6. 收取灵蕴：灵石/灵草/玄铁入宗门库房、器魂入主角，重置 BasinAt 并发出 basin 事件。
+	collectAt := now + 12*3600
+	expected := h.BasinView(collectAt).Pending
+	resBefore := s.Res
+	essenceBefore := h.Essence
+
+	evs, err := save.HeroApply(HeroAction{Type: "collect_basin"}, collectAt, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.Equal(t, collectAt, h.BasinAt)
+	assert.Equal(t, resBefore.Stone+expected.Stone, s.Res.Stone)
+	assert.Equal(t, resBefore.Herb+expected.Herb, s.Res.Herb)
+	assert.Equal(t, resBefore.Ore+expected.Ore, s.Res.Ore)
+	assert.Equal(t, essenceBefore+expected.Essence, h.Essence)
+
+	var basinEv *Ev
+	for i := range evs {
+		if evs[i].K == "basin" {
+			basinEv = &evs[i]
+			break
+		}
+	}
+	require.NotNil(t, basinEv, "collect_basin must emit Ev{K: \"basin\"}")
+	assert.Equal(t, expected.Essence, basinEv.N)
+	assert.Equal(t, expected.Stone, basinEv.V)
+
+	// 收取后立即再次收取被拒绝。
+	_, err = save.HeroApply(HeroAction{Type: "collect_basin"}, collectAt+60, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}

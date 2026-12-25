@@ -263,6 +263,24 @@ var JourneyNodes = []JourneyNode{
 	onSide("qinglan_lamp", withOptions(node("ql_cave", 0, NodeStory, req("ql_pavilion"), nil, Cost{}, Cost{}),
 		JourneyOption{Key: "spring_pine_moon"}, JourneyOption{Key: "moon_pine_spring"})),
 	onSide("qinglan_lamp", node("ql_return", 0, NodeStory, req("ql_cave", "c1_rift"), nil, Cost{Stone: 30, Herb: 20}, Cost{})),
+	// 山河奇遇 · 赤霞原「残炉寻火」(第二章)：残炉旧址(重燃丹火或淬火封炉)、火髓试炼(校验与第一步一致)、丹火重明。
+	onSide("chixia_furnace", withOptions(node("cx_ruin", 1, NodeStory, req("c2_arrive"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "rekindle"}, JourneyOption{Key: "quench"})),
+	onSide("chixia_furnace", withOptions(node("cx_ember", 1, NodeStory, req("cx_ruin"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "amber_flame"}, JourneyOption{Key: "crimson_forge"})),
+	onSide("chixia_furnace", node("cx_legacy", 1, NodeStory, req("cx_ember", "c2_boss"), nil, Cost{Stone: 60, Herb: 40}, Cost{})),
+	// 山河奇遇 · 北冥寒渊「冰碑听剑」(第三章)：寒渊冰碑(静听剑鸣或拔剑试锋)、剑意回响(校验与第一步一致)、冰原留铭。
+	onSide("beiming_blade", withOptions(node("bm_stele", 2, NodeStory, req("c3_arrive"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "listen"}, JourneyOption{Key: "draw"})),
+	onSide("beiming_blade", withOptions(node("bm_echo", 2, NodeStory, req("bm_stele"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "still_frost"}, JourneyOption{Key: "shatter_ice"})),
+	onSide("beiming_blade", node("bm_oath", 2, NodeStory, req("bm_echo", "c3_drake"), nil, Cost{Stone: 100, Ore: 50}, Cost{})),
+	// 山河奇遇 · 万妖林「青狐问铃」(第四章)：古狐荒祠(轻摇青铃或献草致礼)、迷雾狐径(校验与第一步一致)、妖林旧约。
+	onSide("wanyao_bell", withOptions(node("wy_shrine", 3, NodeStory, req("c4_arrive"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "ring"}, JourneyOption{Key: "offer"})),
+	onSide("wanyao_bell", withOptions(node("wy_mist", 3, NodeStory, req("wy_shrine"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "follow_chime"}, JourneyOption{Key: "follow_scent"})),
+	onSide("wanyao_bell", node("wy_pact", 3, NodeStory, req("wy_mist", "c4_boss"), nil, Cost{Stone: 150, Herb: 60}, Cost{})),
 	// 终局先行篇与深海篇 · 归墟海「天外来书」(第五章子图层，重铸封印后三身份通用开放；深海三节点需突破炼虚境)：
 	// 老寒来信、退潮礁滩(遭遇)、倒悬灯塔(强敌)、守阵古尊(双阶段首领 array_warden，掉落归墟星核)、第一块界碑(铭刻问道 / 留待后人)、
 	// 沉星海沟(炼虚遭遇)、沧溟古鲲(炼虚强敌)、天外星宫(炼虚首领 array_warden)。

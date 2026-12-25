@@ -311,7 +311,7 @@ func summarizeWendao(ctx *gameContext, summary gin.H, counts gameDayCounts) {
 	}
 }
 
-// getWendaoRankings 返回问道的六张榜单：境界榜、法器评分榜、秘境榜、渡劫秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
+// getWendaoRankings 返回问道的七张榜单：境界榜、法器评分榜、星渊榜、秘境榜、渡劫秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
 func getWendaoRankings(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
@@ -327,6 +327,11 @@ func getWendaoRankings(c *gin.Context) {
 		return
 	}
 	gearRows, err := model.ListWendaoGearTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	towerRows, err := model.ListWendaoTowerTop(wendaoRankingLimit)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -366,11 +371,14 @@ func getWendaoRankings(c *gin.Context) {
 		myAllianceId = myAlliance.Id
 	}
 
-	userIds := make([]int, 0, len(realmRows)+len(gearRows)+len(riftRows)+len(tribRows)+len(arenaRows)+len(allianceRows))
+	userIds := make([]int, 0, len(realmRows)+len(gearRows)+len(towerRows)+len(riftRows)+len(tribRows)+len(arenaRows)+len(allianceRows))
 	for _, r := range realmRows {
 		userIds = append(userIds, r.UserId)
 	}
 	for _, r := range gearRows {
+		userIds = append(userIds, r.UserId)
+	}
+	for _, r := range towerRows {
 		userIds = append(userIds, r.UserId)
 	}
 	for _, r := range riftRows {
@@ -418,6 +426,26 @@ func getWendaoRankings(c *gin.Context) {
 			"set_element": r.GearSetElement,
 			"set_pieces":  r.GearSetPieces,
 			"title":       r.HeroTitle,
+		})
+	}
+	currentWeek, _ := wendao.WeekOf(gameCenterDay())
+	towerList := make([]gin.H, 0, len(towerRows))
+	for i, r := range towerRows {
+		weekFloor := r.TowerWeekFloor
+		if r.TowerWeek != currentWeek {
+			weekFloor = 0
+		}
+		towerList = append(towerList, gin.H{
+			"rank":       i + 1,
+			"user_id":    r.UserId,
+			"name":       names[r.UserId],
+			"class":      r.HeroClass,
+			"realm":      r.Realm,
+			"layer":      r.Layer,
+			"title":      r.HeroTitle,
+			"best_floor": r.TowerBestFloor,
+			"week_floor": weekFloor,
+			"week":       r.TowerWeek,
 		})
 	}
 	riftList := make([]gin.H, 0, len(riftRows))
@@ -481,6 +509,7 @@ func getWendaoRankings(c *gin.Context) {
 		"my_ranks": gin.H{
 			"realm":       myRanks.Realm,
 			"gear":        myRanks.Gear,
+			"tower":       myRanks.Tower,
 			"rift":        myRanks.Rift,
 			"tribulation": myRanks.Tribulation,
 			"arena":       myRanks.Arena,
@@ -488,6 +517,7 @@ func getWendaoRankings(c *gin.Context) {
 		},
 		"realm":       realmList,
 		"gear":        gearList,
+		"tower":       towerList,
 		"rift":        riftList,
 		"tribulation": tribList,
 		"arena":       arenaList,

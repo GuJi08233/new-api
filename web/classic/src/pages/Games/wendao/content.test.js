@@ -43,10 +43,15 @@ import {
   getRoomText,
 } from './cave/text';
 import {
+  ALL_SUBMAP_SIDES,
+  BEIMING_BLADE_NODES,
+  CHIXIA_FURNACE_NODES,
   GUIXU_SEA_NODES,
   GUIXU_SEA_SIDE,
   QINGLAN_LAMP_NODES,
   QINGLAN_LAMP_SIDE,
+  REGIONAL_MYSTERY_SIDES,
+  WANYAO_BELL_NODES,
   getCast,
   getChapterText,
   getCodexText,
@@ -57,6 +62,7 @@ import {
   getNodeText,
   getPostEpilogueHint,
   getQinglanLampMeta,
+  getRegionalQuestsMeta,
   getSideText,
   getSignText,
   storyLines,
@@ -169,13 +175,9 @@ describe('问道的内容在前端都有文案与画像', () => {
   test('同一图层内的节点在地图上不挤在一起（井底回灯旧井初访与回访有意共用同一地标）', () => {
     // 坐标是底图的百分比。底图 800×520，按 720px 宽算，横向 8 个单位约 58px、纵向 11 个单位约 51px，大约是一个节点
     // (圆点加下面的名字)占的地方，两个节点横竖都靠得比这还近就会叠在一起。
-    // qinglan_lamp 与 guixu_sea 均在独立子图层中渲染，其中 ql_well 与 ql_return 合并在落枫镇旧井 (18,72)。
+    // 四大山河奇遇与归墟海均在独立子图层中渲染，其中 ql_well 与 ql_return 合并在落枫镇旧井 (18,72)。
     const layerOf = (node) =>
-      node.side === QINGLAN_LAMP_SIDE
-        ? QINGLAN_LAMP_SIDE
-        : node.side === GUIXU_SEA_SIDE
-          ? GUIXU_SEA_SIDE
-          : `ch${node.chapter}`;
+      ALL_SUBMAP_SIDES.has(node.side) ? node.side : `ch${node.chapter}`;
     const problems = [];
     const shown = content.nodes.filter((node) => nodes[node.id]);
     for (let i = 0; i < shown.length; i++) {
@@ -253,7 +255,7 @@ describe('问道的内容在前端都有文案与画像', () => {
     }
   });
 
-  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 36 项仙途图鉴文案完整', () => {
+  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 40 项仙途图鉴文案完整', () => {
     const gxMeta = getGuixuSeaMeta(t);
     expect(gxMeta.title).toBeTruthy();
     expect(GUIXU_SEA_NODES).toHaveLength(8);
@@ -286,15 +288,68 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(summitLines.length).toBeGreaterThan(baseLines.length);
     expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
 
-    // 36 项仙途图鉴文案与称号名表完整
+    // 40 项仙途图鉴文案与 33+ 称号名表完整
     const codexText = getCodexText(t);
-    expect(Object.keys(codexText)).toHaveLength(36);
+    expect(Object.keys(codexText)).toHaveLength(40);
     for (const [id, entry] of Object.entries(codexText)) {
       expect(entry.name, `codex ${id} name`).toBeTruthy();
       expect(entry.desc, `codex ${id} desc`).toBeTruthy();
     }
     const titleNames = getCodexTitleNames(t);
-    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(29);
+    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(33);
+    for (const key of [
+      'tower_floor_5',
+      'tower_floor_15',
+      'gear_enchant',
+      'world_explorer',
+    ]) {
+      expect(codexText[key]?.name).toBeTruthy();
+      expect(codexText[key]?.desc).toBeTruthy();
+    }
+    for (const titleKey of [
+      'spire_scout',
+      'spire_warden',
+      'rune_artisan',
+      'realm_wanderer',
+    ]) {
+      expect(titleNames[titleKey]).toBeTruthy();
+    }
+  });
+
+  test('三大地域山河奇遇（赤霞原/北冥寒渊/万妖林）节点文案、线索答案、双结局与缺失选择兜底完整', () => {
+    const metas = getRegionalQuestsMeta(t);
+    expect(REGIONAL_MYSTERY_SIDES).toEqual([
+      'chixia_furnace',
+      'beiming_blade',
+      'wanyao_bell',
+    ]);
+    expect(CHIXIA_FURNACE_NODES).toHaveLength(3);
+    expect(BEIMING_BLADE_NODES).toHaveLength(3);
+    expect(WANYAO_BELL_NODES).toHaveLength(3);
+
+    for (const side of REGIONAL_MYSTERY_SIDES) {
+      const meta = metas[side];
+      expect(meta.title).toBeTruthy();
+      expect(meta.rumor).toBeTruthy();
+      expect(meta.essenceBonus).toBeGreaterThan(0);
+      for (const id of meta.nodes) {
+        expect(nodes[id]?.name, `${id} name`).toBeTruthy();
+        expect(nodes[id]?.place, `${id} place`).toBeTruthy();
+      }
+
+      // 缺少前置抉择时，试炼与终章不静默回退到第一支。
+      const missingPuzzle = storyLines(meta.puzzleNode, nodes[meta.puzzleNode], {
+        [meta.startNode]: { clears: 1, pick: '' },
+        [meta.puzzleNode]: { clears: 1, pick: '' },
+      });
+      expect(missingPuzzle.some((l) => l.text.includes('无法读取'))).toBe(true);
+
+      const missingEnd = storyLines(meta.endNode, nodes[meta.endNode], {
+        [meta.startNode]: { clears: 1, pick: '' },
+        [meta.endNode]: { clears: 1 },
+      });
+      expect(missingEnd.some((l) => l.text.includes('无法读取'))).toBe(true);
+    }
   });
 
   test('节点与问心阶上的敌人都有名字与画像', () => {

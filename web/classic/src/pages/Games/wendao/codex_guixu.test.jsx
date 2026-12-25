@@ -243,7 +243,7 @@ afterEach(() => {
 });
 
 const makeAchieveOverview = () => ({
-  total: 36,
+  total: 40,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -702,13 +702,14 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     expect(textContent).toContain('踏影连斩');
   });
 
-  test('RankingsPanel 渲染法器榜与渡劫榜页签、套装/劫数徽章与对手切磋按钮', async () => {
+  test('RankingsPanel 渲染法器榜、星渊榜与渡劫榜页签、套装/层数/劫数徽章与对手切磋按钮', async () => {
     gameGetSpy = mock(async () => ({
       data: {
         self: 42,
         my_ranks: {
           realm: 1,
           gear: 2,
+          tower: 2,
           rift: 1,
           tribulation: 2,
           arena: 0,
@@ -739,6 +740,32 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
             set_element: 3,
             set_pieces: 2,
             title: 'seal_forger',
+          },
+        ],
+        tower: [
+          {
+            rank: 1,
+            user_id: 95,
+            name: '星渊尊客',
+            class: 'mage',
+            realm: 5,
+            layer: 8,
+            title: 'seal_forger',
+            best_floor: 18,
+            week_floor: 15,
+            week: '2026-W52',
+          },
+          {
+            rank: 2,
+            user_id: 42,
+            name: '本人',
+            class: 'ranger',
+            realm: 4,
+            layer: 9,
+            title: 'seal_forger',
+            best_floor: 12,
+            week_floor: 0,
+            week: '2026-W51',
           },
         ],
         rift: [],
@@ -821,6 +848,45 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     ).toHaveLength(1);
     expect(
       gearRow42.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(0);
+
+    // 切换到「星渊榜」
+    const towerTab = renderer.root.findByProps({
+      'data-testid': 'rank-tab-tower',
+    });
+    act(() => {
+      towerTab.props.onClick();
+    });
+    const towerRow95 = renderer.root.findByProps({
+      'data-testid': 'rank-tower-row-95',
+    });
+    const towerRow42 = renderer.root.findByProps({
+      'data-testid': 'rank-tower-row-42',
+    });
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-tower-best-95' })
+        .children.join(''),
+    ).toContain('最高第 18 层');
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-tower-week-95' })
+        .children.join(''),
+    ).toContain('本周第 15 层');
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-tower-week-42' })
+        .children.join(''),
+    ).toContain('本周待攀登');
+    expect(
+      towerRow95.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      towerRow42.findAll(
         (n) => n.type === 'button' && n.children.join('').includes('切磋'),
       ),
     ).toHaveLength(0);

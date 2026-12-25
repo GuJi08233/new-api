@@ -25,7 +25,7 @@ import ChapterScene from '../art/Scene';
 import EnemyArt from '../art/EnemyArt';
 import Portrait from '../art/Portrait';
 import { RuneGlyph } from './QinglanArt';
-import { getCast, getQinglanLampMeta } from './text';
+import { getCast, getQinglanLampMeta, getRegionalQuestsMeta } from './text';
 import './qinglan.css';
 
 // 逐字显示的速度(毫秒一个字)；系统要求减少动态效果时直接整句显示。
@@ -51,6 +51,7 @@ const StoryDialog = ({
   const { t } = useTranslation();
   const cast = getCast(t);
   const qlMeta = getQinglanLampMeta(t);
+  const regionalMetas = getRegionalQuestsMeta(t);
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
   const [sequence, setSequence] = useState([]);
@@ -64,10 +65,34 @@ const StoryDialog = ({
   const last = index >= lines.length - 1;
   const typing = shown < full;
   const isCavePuzzle = puzzle?.kind === 'qinglan_cave';
+  const isRegionalBranch = puzzle?.kind === 'regional_branch';
   const expectedAnswer = isCavePuzzle ? qlMeta.answers[puzzle.wellPick] : null;
+  const regionalMeta = isRegionalBranch ? regionalMetas[puzzle.side] : null;
+  const expectedRegional = regionalMeta?.answers?.[puzzle.startPick] || null;
   const runeLabelMap = Object.fromEntries(
     qlMeta.runes.map((r) => [r.key, r.label]),
   );
+
+  const submitRegionalChoice = async (choiceKey) => {
+    if (submitting || !expectedRegional) return;
+    if (choiceKey !== expectedRegional.option) {
+      setWrongCount((n) => n + 1);
+      setPuzzleMsg(
+        regionalMeta?.wrongMsg || t('感应相冲，请回看前置线索后再试。'),
+      );
+      return;
+    }
+    setSubmitting(true);
+    setPuzzleMsg('');
+    try {
+      const ok = await onDone?.(choiceKey);
+      if (ok === false) {
+        setPuzzleMsg(t('试炼未能响应，请重新核对进度后再试'));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const pickRune = (key) => {
     if (submitting || sequence.includes(key) || sequence.length >= 3) return;
@@ -190,19 +215,115 @@ const StoryDialog = ({
             </span>
           )}
         </div>
-        {last && !typing && !isCavePuzzle && choices?.length > 0 && (
-          <div className='wd-story-choices' role='group' aria-label={t('抉择')}>
-            {choices.map((choice) => (
-              <button
-                type='button'
-                key={choice.key}
-                className='wd-story-choice'
-                onClick={() => onDone(choice.key)}
-              >
-                <strong>{choice.label}</strong>
-                {choice.hint && <span>{choice.hint}</span>}
-              </button>
-            ))}
+        {last &&
+          !typing &&
+          !isCavePuzzle &&
+          !isRegionalBranch &&
+          choices?.length > 0 && (
+            <div
+              className='wd-story-choices'
+              role='group'
+              aria-label={t('抉择')}
+            >
+              {choices.map((choice) => (
+                <button
+                  type='button'
+                  key={choice.key}
+                  className='wd-story-choice'
+                  onClick={() => onDone(choice.key)}
+                >
+                  <strong>{choice.label}</strong>
+                  {choice.hint && <span>{choice.hint}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        {last && !typing && isRegionalBranch && (
+          <div className='ql-puzzle' data-testid='regional-branch-puzzle'>
+            {puzzle.review ? (
+              (() => {
+                const solved = Object.values(regionalMeta?.answers || {}).find(
+                  (a) => a.option === puzzle.pick,
+                );
+                return solved ? (
+                  <div className='ql-puzzle-head'>
+                    <strong>{t('奇遇试炼 · 已通过路线')}</strong>
+                    <span className='jn-muted'>{solved.label}</span>
+                  </div>
+                ) : (
+                  <p className='ql-puzzle-msg' role='status'>
+                    {t('缺少前置抉择或试炼记录，无法还原已通过的路线。')}
+                  </p>
+                );
+              })()
+            ) : !expectedRegional ? (
+              <p className='ql-puzzle-msg' role='alert'>
+                {t(
+                  '无法读取前置抉择记录，试炼感应暂时无法确认，请关闭后重新核对进度。',
+                )}
+              </p>
+            ) : (
+              <>
+                <div className='ql-puzzle-head'>
+                  <strong>{regionalMeta.puzzleTitle}</strong>
+                  <Button
+                    size='small'
+                    theme='borderless'
+                    data-testid='regional-puzzle-clue-btn'
+                    onClick={() => setShowClue((v) => !v)}
+                  >
+                    {showClue ? t('收起线索') : t('回看线索')}
+                  </Button>
+                </div>
+                {showClue && (
+                  <div
+                    className='ql-puzzle-clue-box'
+                    data-testid='regional-puzzle-clue'
+                  >
+                    {regionalMeta.clues[puzzle.startPick]}
+                  </div>
+                )}
+                <div
+                  className='wd-story-choices'
+                  role='group'
+                  aria-label={t('试炼抉择')}
+                >
+                  {(choices || []).map((choice) => (
+                    <button
+                      type='button'
+                      key={choice.key}
+                      className='wd-story-choice'
+                      data-testid={`regional-choice-${choice.key}`}
+                      disabled={submitting}
+                      onClick={() => submitRegionalChoice(choice.key)}
+                    >
+                      <strong>{choice.label}</strong>
+                      {choice.hint && <span>{choice.hint}</span>}
+                    </button>
+                  ))}
+                </div>
+                {puzzleMsg && (
+                  <p
+                    className='ql-puzzle-msg'
+                    role='alert'
+                    data-testid='regional-puzzle-error'
+                  >
+                    {puzzleMsg}
+                  </p>
+                )}
+                {wrongCount >= 1 && (
+                  <p
+                    className='ql-puzzle-hint'
+                    role='status'
+                    data-testid='regional-puzzle-hint'
+                  >
+                    {t('线索提示：{{clue}}', {
+                      clue: regionalMeta.clues[puzzle.startPick],
+                    })}
+                  </p>
+                )}
+              </>
+            )}
           </div>
         )}
         {last && !typing && isCavePuzzle && (
@@ -387,17 +508,20 @@ const StoryDialog = ({
           )}
           {last &&
             !typing &&
-            !choices?.length &&
-            (!isCavePuzzle || puzzle.review || !expectedAnswer) && (
+            (!choices?.length || isRegionalBranch) &&
+            (!isCavePuzzle || puzzle.review || !expectedAnswer) &&
+            (!isRegionalBranch || puzzle.review || !expectedRegional) && (
               <Button
                 theme='solid'
                 onClick={() =>
-                  isCavePuzzle && !puzzle.review && !expectedAnswer
+                  (isCavePuzzle && !puzzle.review && !expectedAnswer) ||
+                  (isRegionalBranch && !puzzle.review && !expectedRegional)
                     ? onClose?.()
                     : onDone?.()
                 }
               >
-                {isCavePuzzle && !puzzle.review && !expectedAnswer
+                {(isCavePuzzle && !puzzle.review && !expectedAnswer) ||
+                (isRegionalBranch && !puzzle.review && !expectedRegional)
                   ? t('关闭')
                   : doneLabel}
               </Button>

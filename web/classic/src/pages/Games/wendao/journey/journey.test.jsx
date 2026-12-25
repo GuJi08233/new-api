@@ -200,6 +200,7 @@ let BattleStage;
 let Collection;
 let Gear;
 let Journey;
+let TowerPanel;
 
 function ensureLeafMock(specifier, requiredKey, factory) {
   const resolved = require.resolve(specifier);
@@ -250,6 +251,7 @@ beforeAll(async () => {
   ({ default: Collection } = await import('./Collection'));
   ({ default: Gear } = await import('./Gear'));
   ({ default: Journey } = await import('./index'));
+  ({ default: TowerPanel } = await import('./TowerPanel'));
 });
 
 function makeJourneyInfo() {
@@ -305,6 +307,35 @@ function makeJourneyInfo() {
         signs: [
           { key: 'iron', bare: false },
           { key: 'bare', bare: true },
+        ],
+      },
+      tower: {
+        unlock_steps: 10,
+        unlock_node: 'c5_epilogue',
+        boss_every: 5,
+        bosses: [
+          'flame_lord',
+          'abyss_drake',
+          'fox_emperor',
+          'patriarch',
+          'array_warden',
+          'mirror_cultivator',
+        ],
+        affixes: [
+          { key: 'swift_tide', dmg_bonus: 15, hero_mods: { speed: 12, dodge: 10 } },
+          { key: 'iron_bastion', hp_bonus: 25, hero_mods: { ward: 1, vigor: 25 } },
+          { key: 'ember_storm', dmg_bonus: 20, hero_mods: { damage: 15 } },
+          {
+            key: 'mirror_echo',
+            hp_bonus: 15,
+            dmg_bonus: 10,
+            hero_mods: { regen: 15, focus: 10 },
+          },
+          {
+            key: 'star_grace',
+            hp_bonus: 10,
+            hero_mods: { damage: 10, haste: 10 },
+          },
         ],
       },
       refine: {
@@ -364,6 +395,57 @@ function makeHero(overrides = {}) {
     cave: { quiet: 1, spring: 0, furnace: 0, forge: 1, den: 0 },
     steps: 0,
     steps_open: false,
+    tower: {
+      unlocked: true,
+      week: '2026-W52',
+      ends: 1700500000,
+      floor: 4,
+      best_floor: 9,
+      best_week: '2026-W51',
+      total_clear: 13,
+      affixes: ['swift_tide', 'iron_bastion'],
+      next_floor: {
+        floor: 5,
+        kind: 'boss',
+        boss: true,
+        enemies: ['flame_lord'],
+        hp: 287,
+        dmg: 207,
+        affixes: ['swift_tide', 'iron_bastion'],
+        exp: 2400,
+        reward: { stone: 205 },
+        essence: 32,
+        pill: 'break',
+        rare: 'zhuguo',
+        gear_drop: true,
+      },
+      ladder: [
+        {
+          floor: 4,
+          kind: 'combat',
+          enemies: ['abyss_guard', 'void_walker'],
+          hp: 265,
+          dmg: 193,
+          exp: 1080,
+          reward: { stone: 180 },
+          essence: 28,
+        },
+        {
+          floor: 5,
+          kind: 'boss',
+          boss: true,
+          enemies: ['flame_lord'],
+          hp: 287,
+          dmg: 207,
+          exp: 2400,
+          reward: { stone: 205 },
+          essence: 32,
+          pill: 'break',
+          rare: 'zhuguo',
+          gear_drop: true,
+        },
+      ],
+    },
     weekly: {
       week: '2026-W50',
       chapter: 0,
@@ -509,6 +591,7 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       'journey-action-hero',
       'journey-action-steps',
       'journey-action-trials',
+      'journey-action-tower',
       'journey-action-cards',
       'journey-action-gear',
       'journey-action-practice',
@@ -791,5 +874,93 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(onGo).toHaveBeenNthCalledWith(1, { part: 'journey', tab: 'hero' });
     expect(onGo).toHaveBeenNthCalledWith(2, { part: 'cave', view: 'forge' });
     expect(onGo).toHaveBeenNthCalledWith(3, { part: 'journey', tab: 'cards' });
+  });
+
+  test('星渊无尽塔 TowerPanel 展示本周词缀、首领层奖励预览与一键挑战，未解锁时显示门槛提示', async () => {
+    const store = makeStore();
+    const onChallenge = mock(() => {});
+    const info = store.info.journey;
+    const hero = store.heroState.hero;
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          store,
+          <TowerPanel
+            info={info}
+            hero={hero}
+            now={store.now}
+            busy={false}
+            onChallenge={onChallenge}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'tower-week' }).children,
+    ).toContain('2026-W52');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'tower-affix-swift_tide' }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'tower-affix-iron_bastion',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'tower-current-floor' })
+        .children,
+    ).toEqual(['第 4 层']);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'tower-best-floor' }).children,
+    ).toEqual(['第 9 层']);
+
+    // 点击「挑战第 5 层」触发 onChallenge
+    const challengeBtn = rendered.root.findByProps({
+      'data-testid': 'tower-challenge-btn',
+    });
+    expect(challengeBtn.props.children).toBe('挑战第 5 层');
+    await act(async () => {
+      challengeBtn.props.onClick();
+    });
+    expect(onChallenge).toHaveBeenCalledWith([]);
+
+    // 未解锁状态显示解锁条件提示
+    await act(async () => {
+      rendered.update(
+        wrap(
+          store,
+          <TowerPanel
+            info={info}
+            hero={makeHero({ tower: { unlocked: false } })}
+            now={store.now}
+            busy={false}
+            onChallenge={onChallenge}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'tower-locked' }),
+    ).toHaveLength(1);
+  });
+
+  test('Journey 支持从操作栏与 focus tab 打开星渊无尽塔抽屉', async () => {
+    const store = makeStore({
+      focus: { part: 'journey', tab: 'tower', seq: 9 },
+    });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+        'data-sheet-id': 'journey-tower',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'tower-panel' }),
+    ).toHaveLength(1);
   });
 });

@@ -1156,11 +1156,11 @@
   color: var(--wd-ink-3);
 }
 .jn-dock-arms {
-  grid-column: span 2;
+  grid-column: span 1;
   align-items: flex-start;
   justify-content: center;
-  gap: 5px;
-  padding: 7px 9px;
+  gap: 4px;
+  padding: 6px 7px;
   text-align: left;
 }
 .jn-dock-arms-head {
@@ -1871,6 +1871,158 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- 星渊无尽塔 ---------- */
+.jn-tower-head-copy {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.jn-tower-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.jn-tower-week {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.jn-tower-scores {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.jn-tower-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 5px 9px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+.jn-tower-score span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.jn-tower-score strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 14px;
+}
+.jn-tower-score.is-best strong {
+  color: var(--wd-red);
+}
+.jn-tower-affix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.jn-tower-affix {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-left: 3px solid var(--wd-red);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+.jn-tower-affix.is-swift_tide {
+  border-left-color: var(--wd-acc-ice);
+}
+.jn-tower-affix.is-iron_bastion {
+  border-left-color: var(--wd-acc-stone);
+}
+.jn-tower-affix.is-ember_storm {
+  border-left-color: var(--wd-red);
+}
+.jn-tower-affix.is-mirror_echo {
+  border-left-color: var(--wd-acc-violet);
+}
+.jn-tower-affix.is-star_grace {
+  border-left-color: var(--wd-gold, #b07a22);
+}
+.jn-tower-affix-name {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+}
+.jn-tower-affix-enemy {
+  color: var(--wd-red);
+  font-size: 11px;
+}
+.jn-tower-affix-hero {
+  color: var(--wd-acc-green);
+  font-size: 11px;
+}
+.jn-tower-ladder {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 10px 8px;
+  border: 1px solid var(--wd-line);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+}
+.jn-tower-rung {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 6px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.jn-tower-rung.is-done {
+  border-color: var(--wd-ink-2);
+  background: var(--wd-ink-2);
+  color: var(--wd-paper);
+}
+.jn-tower-rung.is-open {
+  border-color: var(--wd-red);
+  color: var(--wd-red);
+  box-shadow: 0 0 0 2px var(--wd-red-soft);
+}
+.jn-tower-rung.is-locked {
+  opacity: 0.6;
+}
+.jn-tower-rung.is-boss:not(.is-done) {
+  border-width: 2px;
+  border-color: color-mix(
+    in srgb,
+    var(--wd-gold, var(--wd-red)) 70%,
+    var(--wd-red)
+  );
+}
+.jn-tower-rung.is-selected {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+.jn-tower-rung:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
 .jn-trials-grid {
   display: flex;
   flex-direction: column;
@@ -1914,8 +2066,17 @@
   }
 
   .jn-action-dock {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .jn-dock-arms {
+    grid-column: span 2;
+    padding: 7px 9px;
+  }
+
+  .jn-tower-ladder {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
   .jn-create .df-classes {

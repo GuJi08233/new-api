@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
+  ArrowRightLeft,
   Flame,
   Footprints,
   Gem,
@@ -78,6 +79,347 @@ const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
   return ess;
 };
 
+export const DEFAULT_GEAR_ENCHANTS = [
+  { key: 'edge', stat: 'damage', val: 6 },
+  { key: 'swift', stat: 'speed', val: 6 },
+  { key: 'spirit', stat: 'regen', val: 10 },
+  { key: 'guard', stat: 'vigor', val: 18 },
+  { key: 'haste', stat: 'haste', val: 5 },
+  { key: 'focus', stat: 'focus', val: 5 },
+];
+
+export const getGearEnchantText = (t) => ({
+  edge: { name: t('破军纹'), effect: t('伤害 +6%') },
+  swift: { name: t('追风纹'), effect: t('移速 +6%') },
+  spirit: { name: t('聚灵纹'), effect: t('回灵 +10%') },
+  guard: { name: t('镇魂纹'), effect: t('生命 +18') },
+  haste: { name: t('迅雷纹'), effect: t('法宝冷却 -5%') },
+  focus: { name: t('凝神纹'), effect: t('法术冷却 -5%') },
+});
+
+export const calcInheritRefundEssence = (donor, equipRules) => {
+  if (!donor) return 0;
+  const base = equipRules?.dismantle_essence?.[donor.quality] ?? 8;
+  return Math.floor((base + (donor.realm || 0) * 2) / 2);
+};
+
+// 灵纹印记发光徽章：展示法器当前刻录的灵纹附魔与属性加成。
+export const GearEnchantBadge = ({ enchant, testId }) => {
+  const { t } = useTranslation();
+  if (!enchant) return null;
+  const meta = getGearEnchantText(t)[enchant];
+  if (!meta) return null;
+  return (
+    <span
+      className='inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium'
+      style={{
+        borderColor: 'rgba(139, 92, 246, 0.55)',
+        background:
+          'linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(16, 185, 129, 0.14))',
+        color: 'var(--wd-ink)',
+        boxShadow: '0 0 8px rgba(139, 92, 246, 0.28)',
+      }}
+      data-testid={testId}
+    >
+      <Sparkles size={10} aria-hidden />
+      <span>
+        {t('灵纹印记 · {{name}}（{{effect}}）', {
+          name: meta.name,
+          effect: meta.effect,
+        })}
+      </span>
+    </span>
+  );
+};
+
+// 灵纹附魔 6 选 1 面板：展示六道灵纹属性与精确消耗预览。
+export const GearEnchantSelector = ({
+  gear,
+  equipRules,
+  forgeLevel,
+  essence,
+  res,
+  rare,
+  busy,
+  onEnchant,
+  testIdPrefix,
+}) => {
+  const { t } = useTranslation();
+  const sectText = useSectText();
+  const enchantText = getGearEnchantText(t);
+  const enchants = equipRules?.enchants?.length
+    ? equipRules.enchants
+    : DEFAULT_GEAR_ENCHANTS;
+  const defaultKey =
+    enchants.find((item) => item.key !== gear.enchant)?.key || enchants[0].key;
+  const [picked, setPicked] = useState(defaultKey);
+
+  const minForge = equipRules?.enchant_min_forge ?? 2;
+  const needEss = equipRules?.enchant_essence ?? 35;
+  const needStone = equipRules?.enchant_stone ?? 200;
+  const rareKey = equipRules?.enchant_rare || 'zhuguo';
+  const hasRareMap = rare !== undefined && rare !== null;
+  const ownedRare = hasRareMap ? rare[rareKey] || 0 : 0;
+  const rareName = sectText?.rares?.[rareKey] || t('朱果');
+
+  const forgeShort = forgeLevel < minForge;
+  const sameEnchant = Boolean(picked && picked === gear.enchant);
+  const canSubmit =
+    !busy &&
+    !forgeShort &&
+    Boolean(picked) &&
+    !sameEnchant &&
+    essence >= needEss &&
+    (res?.stone || 0) >= needStone &&
+    (!hasRareMap || ownedRare >= 1);
+
+  return (
+    <div
+      className='mt-2 flex flex-col gap-2 rounded-lg border p-2.5'
+      style={{
+        borderColor: 'rgba(139, 92, 246, 0.35)',
+        background: 'var(--wd-paper-2)',
+      }}
+      data-testid={`${testIdPrefix}-enchant-panel-${gear.id}`}
+    >
+      <div className='flex flex-wrap items-center justify-between gap-1'>
+        <strong className='inline-flex items-center gap-1 text-xs'>
+          <Sparkles size={12} aria-hidden />
+          {t('灵纹附魔（评分 +{{score}}）', {
+            score: equipRules?.enchant_score ?? 18,
+          })}
+        </strong>
+        {forgeShort && (
+          <span className='sc-hint text-xs'>
+            {t('需器室 {{n}} 级解锁', { n: minForge })}
+          </span>
+        )}
+      </div>
+      <div className='grid grid-cols-2 gap-1.5 sm:grid-cols-3'>
+        {enchants.map((item) => {
+          const meta = enchantText[item.key] || {
+            name: item.key,
+            effect: `${item.stat} +${item.val}`,
+          };
+          const isCurrent = gear.enchant === item.key;
+          const isSelected = picked === item.key;
+          return (
+            <button
+              key={item.key}
+              type='button'
+              data-testid={`${testIdPrefix}-enchant-rune-${gear.id}-${item.key}`}
+              className={`eq-filter-btn flex flex-col items-start gap-0.5 text-left ${isSelected ? 'is-active' : ''}`}
+              onClick={() => setPicked(item.key)}
+            >
+              <span className='font-medium'>
+                {meta.name}
+                {isCurrent ? ` (${t('当前')})` : ''}
+              </span>
+              <span className='text-[11px] opacity-80'>{meta.effect}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <span
+          className='jn-muted na-tabular-nums text-xs'
+          data-testid={`${testIdPrefix}-enchant-cost-${gear.id}`}
+        >
+          {hasRareMap
+            ? t('消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×1（现有 {{have}}）', {
+                ess: needEss,
+                stone: needStone,
+                rare: rareName,
+                have: ownedRare,
+              })
+            : t('消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×1', {
+                ess: needEss,
+                stone: needStone,
+                rare: rareName,
+              })}
+        </span>
+        <Button
+          size='small'
+          theme='solid'
+          icon={<Sparkles size={12} />}
+          data-testid={`${testIdPrefix}-enchant-submit-${gear.id}`}
+          disabled={!canSubmit}
+          onClick={() => onEnchant(gear.id, picked)}
+        >
+          {sameEnchant
+            ? t('已刻录此灵纹')
+            : gear.enchant
+              ? t('替换灵纹')
+              : t('刻录灵纹')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+// 灵韵继承面板：将同槽位、未穿戴、未受方案保护的高强化供体法器强化等级无损转移至目标法器。
+export const GearInheritPanel = ({
+  gearBag,
+  equippedIds,
+  presetGearIds,
+  equipRules,
+  res,
+  busy,
+  act,
+  testIdPrefix,
+}) => {
+  const { t } = useTranslation();
+  const [targetId, setTargetId] = useState(null);
+  const [donorId, setDonorId] = useState(null);
+
+  const stonePerLevel = equipRules?.inherit_stone_per_level ?? 50;
+  const eligibleDonors = gearBag.filter(
+    (g) =>
+      (g.enhance || 0) > 0 && !equippedIds.has(g.id) && !presetGearIds.has(g.id),
+  );
+  const eligibleTargets = gearBag.filter((tgt) =>
+    eligibleDonors.some(
+      (d) =>
+        d.id !== tgt.id &&
+        d.slot === tgt.slot &&
+        (d.enhance || 0) > (tgt.enhance || 0),
+    ),
+  );
+
+  const activeTarget =
+    eligibleTargets.find((g) => g.id === targetId) ||
+    eligibleTargets[0] ||
+    null;
+  const donorsForTarget = activeTarget
+    ? eligibleDonors
+        .filter(
+          (d) =>
+            d.id !== activeTarget.id &&
+            d.slot === activeTarget.slot &&
+            (d.enhance || 0) > (activeTarget.enhance || 0),
+        )
+        .sort((a, b) => (b.enhance || 0) - (a.enhance || 0) || b.id - a.id)
+    : [];
+  const activeDonor =
+    donorsForTarget.find((d) => d.id === donorId) || donorsForTarget[0] || null;
+
+  const stoneCost = activeDonor
+    ? stonePerLevel * (activeDonor.enhance || 0)
+    : 0;
+  const refundEss = activeDonor
+    ? calcInheritRefundEssence(activeDonor, equipRules)
+    : 0;
+  const canAffordStone = (res?.stone || 0) >= stoneCost;
+
+  const handleInherit = async () => {
+    if (!activeTarget || !activeDonor || !canAffordStone) return;
+    await act('inherit_gear', {
+      index: activeTarget.id,
+      target: activeDonor.id,
+    });
+  };
+
+  return (
+    <div
+      className='flex flex-col gap-2 rounded-xl border p-2.5'
+      style={{
+        borderColor: 'var(--wd-line-2, var(--semi-color-border))',
+        background: 'var(--wd-paper-2)',
+      }}
+      data-testid={`${testIdPrefix}-inherit-panel`}
+    >
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <strong className='inline-flex items-center gap-1 text-xs'>
+          <ArrowRightLeft size={13} aria-hidden />
+          {t('灵韵继承')}
+        </strong>
+        <span className='jn-muted text-xs'>
+          {t('灵石消耗 = {{n}} × 供体强化等级 · 返还 50% 基础器魂', {
+            n: stonePerLevel,
+          })}
+        </span>
+      </div>
+      {!activeTarget || !activeDonor ? (
+        <span
+          className='jn-muted text-xs'
+          data-testid={`${testIdPrefix}-inherit-empty`}
+        >
+          {t(
+            '暂无可继承组合（需存在同槽位、强化更高、未穿戴且未受方案保护的供体法器）',
+          )}
+        </span>
+      ) : (
+        <>
+          <div className='flex flex-col gap-1'>
+            <span className='jn-muted text-xs'>{t('选择目标法器（接收强化）：')}</span>
+            <div className='eq-filters'>
+              {eligibleTargets.map((g) => (
+                <button
+                  key={g.id}
+                  type='button'
+                  data-testid={`${testIdPrefix}-inherit-target-${g.id}`}
+                  className={`eq-filter-btn ${activeTarget.id === g.id ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setTargetId(g.id);
+                    setDonorId(null);
+                  }}
+                >
+                  {gearDisplayName(t, g)}
+                  {g.enhance > 0 ? ` +${g.enhance}` : ' +0'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className='flex flex-col gap-1'>
+            <span className='jn-muted text-xs'>
+              {t('选择供体法器（转移后消耗）：')}
+            </span>
+            <div className='eq-filters'>
+              {donorsForTarget.map((d) => (
+                <button
+                  key={d.id}
+                  type='button'
+                  data-testid={`${testIdPrefix}-inherit-donor-${d.id}`}
+                  className={`eq-filter-btn ${activeDonor.id === d.id ? 'is-active' : ''}`}
+                  onClick={() => setDonorId(d.id)}
+                >
+                  {gearDisplayName(t, d)} +{d.enhance}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <span
+              className='jn-muted na-tabular-nums text-xs'
+              data-testid={`${testIdPrefix}-inherit-preview`}
+            >
+              {t(
+                '强化继承：+{{from}} → +{{to}} · 消耗灵石 {{stone}} · 返还器魂 +{{ess}}（消耗供体）',
+                {
+                  from: activeTarget.enhance || 0,
+                  to: activeDonor.enhance,
+                  stone: stoneCost,
+                  ess: refundEss,
+                },
+              )}
+            </span>
+            <Button
+              size='small'
+              theme='solid'
+              icon={<ArrowRightLeft size={12} />}
+              data-testid={`${testIdPrefix}-inherit-submit`}
+              disabled={busy || !canAffordStone}
+              onClick={handleInherit}
+            >
+              {t('确认继承 (+{{to}})', { to: activeDonor.enhance })}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 // 器室：锻造本命法器、洗练熔炼与旧法宝祭炼三栏切换。
 const Forge = ({ info, hero, res, rare, busy, act }) => {
   const { t } = useTranslation();
@@ -116,6 +458,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const [flash, setFlash] = useState(null);
   const [bulkGrade, setBulkGrade] = useState(0);
   const [confirmBulk, setConfirmBulk] = useState(false);
+  const [enchantOpenId, setEnchantOpenId] = useState(null);
   const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
 
   const bonus = hero.refine_bonus;
@@ -167,6 +510,16 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     const data = await act('enhance_gear', { index: gearId });
     if (!data) return;
     setReforgeFlash({ id: gearId, key: Date.now() });
+  };
+
+  const handleEnchant = async (gearId, enchantKey) => {
+    const data = await act('enchant_gear', {
+      index: gearId,
+      option: enchantKey,
+    });
+    if (!data) return;
+    setReforgeFlash({ id: gearId, key: Date.now() });
+    setEnchantOpenId(null);
   };
 
   const handleDismantle = async (gearId) => {
@@ -386,6 +739,10 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                 <span className='eq-score-badge na-tabular-nums'>
                   {t('评分 {{n}}', { n: computeGearScore(forgedGear) })}
                 </span>
+                <GearEnchantBadge
+                  enchant={forgedGear.enchant}
+                  testId={`forged-enchant-badge-${forgedGear.id}`}
+                />
               </div>
               <div className='eq-base-stat'>
                 {t('主属性：{{stat}}', {
@@ -514,6 +871,18 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               </div>
             </div>
           )}
+          {sortedBag.length > 0 && (
+            <GearInheritPanel
+              gearBag={gearBag}
+              equippedIds={equippedIds}
+              presetGearIds={presetGearIds}
+              equipRules={equipRules}
+              res={res}
+              busy={busy}
+              act={act}
+              testIdPrefix='forge'
+            />
+          )}
           {sortedBag.length === 0 ? (
             <p className='jn-muted'>
               {t('行囊中尚无本命法器，先在器室锻造或挑战强敌、首领获取')}
@@ -585,6 +954,10 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                       >
                         {t('评分 {{n}}', { n: score })}
                       </span>
+                      <GearEnchantBadge
+                        enchant={gear.enchant}
+                        testId={`forge-enchant-badge-${gear.id}`}
+                      />
                       {isPresetProtected && (
                         <span
                           className='eq-score-badge'
@@ -698,7 +1071,34 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                           </Button>
                         </>
                       )}
+                      <Button
+                        size='small'
+                        theme='light'
+                        icon={<Sparkles size={12} />}
+                        data-testid={`forge-enchant-toggle-${gear.id}`}
+                        disabled={busy}
+                        onClick={() =>
+                          setEnchantOpenId((cur) =>
+                            cur === gear.id ? null : gear.id,
+                          )
+                        }
+                      >
+                        {gear.enchant ? t('更换灵纹') : t('灵纹附魔')}
+                      </Button>
                     </div>
+                    {enchantOpenId === gear.id && (
+                      <GearEnchantSelector
+                        gear={gear}
+                        equipRules={equipRules}
+                        forgeLevel={forge}
+                        essence={essence}
+                        res={res}
+                        rare={rare}
+                        busy={busy}
+                        onEnchant={handleEnchant}
+                        testIdPrefix='forge'
+                      />
+                    )}
                   </div>
                 );
               })}

@@ -19,6 +19,12 @@ func TestValidListing(t *testing.T) {
 		{"herb", 10, 100, false, true},
 		{"herb", 9, 100, false, false},
 		{"herb", 100001, 100, false, false},
+		{"essence", 1, 20, false, true},
+		{"essence", 500, 5000, false, true},
+		{"essence", 0, 20, false, false},
+		{"essence", 501, 5000, false, false},
+		{"essence", 10, 0, false, false},
+		{"essence", 10, 0, true, true},
 		{"pill_break", 1, 500, false, true},
 		{"pill_break", 100, 500, false, false},
 		{"rare_lotus", 1, 0, false, false},
@@ -70,4 +76,53 @@ func TestSettleTrade(t *testing.T) {
 	require.NoError(t, err, "a gift costs nothing")
 	assert.Equal(t, int64(0), tax)
 	assert.Equal(t, 1, buyer.Rare[RareLotus])
+}
+
+// 器魂(essence)归属 Save.Hero.Essence：买卖、挂单押货与撤单返还都需要已创建主角，未创建主角时拒绝且不扣买方灵石。
+func TestMarketEssenceTradeOnSave(t *testing.T) {
+	seller := &Save{Sect: NewSect(1, 0)}
+	buyer := &Save{Sect: NewSect(2, 0)}
+	seller.Sect.Res.Stone = 0
+	buyer.Sect.Res.Stone = 1000
+
+	// 卖家未创建主角时不能挂出器魂，也不能放回器魂。
+	assert.ErrorIs(t, seller.TakeMarketGoods(MarketGoodEssence, 10), ErrUnavailable)
+	assert.ErrorIs(t, seller.PutMarketGoods(MarketGoodEssence, 10), ErrUnavailable)
+
+	// 创建卖家主角并持有器魂。
+	var err error
+	seller.Hero, err = NewHero("warrior", 0)
+	require.NoError(t, err)
+	seller.Hero.Essence = 80
+
+	// 数量不足或非法时拒绝且不改动库存。
+	assert.ErrorIs(t, seller.TakeMarketGoods(MarketGoodEssence, 0), ErrAction)
+	assert.ErrorIs(t, seller.TakeMarketGoods(MarketGoodEssence, 81), ErrCost)
+	assert.Equal(t, 80, seller.Hero.Essence)
+
+	// 挂出 50 器魂，剩余 30。
+	require.NoError(t, seller.TakeMarketGoods(MarketGoodEssence, 50))
+	assert.Equal(t, 30, seller.Hero.Essence)
+
+	// 买家未创建主角时不能买下器魂，买家灵石与卖家灵石保持不变。
+	_, err = SettleMarketTrade(seller, buyer, MarketGoodEssence, 50, 400, 100)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, 1000, buyer.Sect.Res.Stone)
+	assert.Equal(t, 0, seller.Sect.Res.Stone)
+
+	// 创建买家主角后成交：买家扣 400 灵石得 50 器魂，卖家收 380 灵石(扣 5% = 20 税)。
+	buyer.Hero, err = NewHero("mage", 0)
+	require.NoError(t, err)
+	tax, err := SettleMarketTrade(seller, buyer, MarketGoodEssence, 50, 400, 100)
+	require.NoError(t, err)
+	assert.Equal(t, int64(20), tax)
+	assert.Equal(t, 600, buyer.Sect.Res.Stone)
+	assert.Equal(t, 50, buyer.Hero.Essence)
+	assert.Equal(t, 380, seller.Sect.Res.Stone)
+	assert.Equal(t, Ev{K: "sold", S: MarketGoodEssence, N: 50, V: 380, At: 100}, seller.Sect.Log[len(seller.Sect.Log)-1])
+	assert.Equal(t, Ev{K: "bought", S: MarketGoodEssence, N: 50, V: 400, At: 100}, buyer.Sect.Log[len(buyer.Sect.Log)-1])
+
+	// 撤单/过期返还回卖家 Hero.Essence。
+	require.NoError(t, seller.PutMarketGoods(MarketGoodEssence, 25))
+	assert.Equal(t, 55, seller.Hero.Essence)
 }

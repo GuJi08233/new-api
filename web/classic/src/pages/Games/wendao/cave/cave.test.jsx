@@ -231,6 +231,7 @@ function makeCaveInfo() {
       },
     },
     elixir: {
+      slots: [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3],
       golden_max: 5,
       furnace_score: 5,
       stoke_bonus: 15,
@@ -266,6 +267,7 @@ function makeCaveInfo() {
       edge_per: 2,
     },
     beast: {
+      slots: [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3],
       max_bond: 100,
       max_name: 8,
       den_level_cap: 5,
@@ -1015,5 +1017,147 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(rowText).toContain('回灵 +10%');
     expect(rowText).toContain('法术冷却 -6%');
     expect(rowText).toContain('灵兽灵技威力 +55%');
+  });
+
+  test('洞府顶部灵脉聚宝盆展示未解锁门槛、凝聚进度与一键收取灵蕴', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeCaveInfo();
+    const baseHero = makeHero();
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+
+    // 1. 洞府总等级不足 4 级：显示锁定门槛提示，无收取按钮
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              basin: {
+                unlocked: false,
+                total_levels: 3,
+                need_levels: 4,
+                cap_seconds: 86400,
+                min_seconds: 600,
+              },
+            }}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={1000}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'cave-basin-lock' })),
+    ).toContain('洞府 3 / 4 级');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'cave-basin-collect' }),
+    ).toHaveLength(0);
+
+    // 2. 已解锁但凝聚未满 10 分钟：按钮禁用并展示等待提示
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              basin: {
+                unlocked: true,
+                total_levels: 7,
+                need_levels: 4,
+                basin_at: 1000,
+                elapsed: 180,
+                cap_seconds: 86400,
+                min_seconds: 600,
+                fill_pct: 0,
+                full: false,
+                can_collect: false,
+                rates: { stone: 54, herb: 27, ore: 26, essence: 9 },
+                pending: { stone: 2, herb: 1, ore: 1, essence: 0 },
+              },
+            }}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={1180}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-basin-collect' }).props
+        .disabled,
+    ).toBe(true);
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'cave-basin-wait' })),
+    ).toContain('再凝聚 7 分钟可收取');
+
+    // 3. 凝聚达到 12 小时（50%）：展示累计灵石/灵草/玄铁/器魂并点击收取触发 collect_basin
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{
+              ...baseHero,
+              basin: {
+                unlocked: true,
+                total_levels: 7,
+                need_levels: 4,
+                basin_at: 1000,
+                elapsed: 43200,
+                cap_seconds: 86400,
+                min_seconds: 600,
+                fill_pct: 50,
+                full: false,
+                can_collect: true,
+                rates: { stone: 54, herb: 27, ore: 26, essence: 9 },
+                pending: { stone: 648, herb: 324, ore: 312, essence: 108 },
+              },
+            }}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0 }}
+            rare={{}}
+            now={1000 + 43200}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-basin-bar' }).props[
+        'aria-valuenow'
+      ],
+    ).toBe(50);
+    const pendingText = textOf(
+      rendered.root.findByProps({ 'data-testid': 'cave-basin-pending' }),
+    );
+    expect(pendingText).toContain('灵石 +648');
+    expect(pendingText).toContain('灵草 +324');
+    expect(pendingText).toContain('玄铁 +312');
+    expect(pendingText).toContain('器魂 +108');
+
+    const collectBtn = rendered.root.findByProps({
+      'data-testid': 'cave-basin-collect',
+    });
+    expect(collectBtn.props.disabled).toBe(false);
+    await act(async () => {
+      collectBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('collect_basin');
   });
 });

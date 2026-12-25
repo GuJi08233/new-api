@@ -51,6 +51,7 @@ func journeyInfo() gin.H {
 		"steps":                wendao.Steps(),
 		"steps_unlock":         wendao.StepsUnlock,
 		"cave":                 wendao.CaveRulesOf(),
+		"basin":                wendao.BasinRulesOf(),
 		"refine":               wendao.RefineRulesOf(),
 		"equip":                wendao.EquipRulesOf(),
 		"meridian":             wendao.MeridianRulesOf(),
@@ -60,6 +61,7 @@ func journeyInfo() gin.H {
 		"beast":                wendao.BeastRulesOf(),
 		"beast_bonds":          wendao.BeastBondRulesOf(),
 		"weekly":               wendao.WeeklyRulesOf(),
+		"tower":                wendao.TowerRulesOf(),
 		"achieves":             wendao.AchieveRulesOf(),
 	}
 }
@@ -118,7 +120,7 @@ func actHero(c *gin.Context) {
 		return
 	}
 	var seed uint64
-	isFight := req.Type == "fight" || req.Type == "climb" || req.Type == "trial"
+	isFight := req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower"
 	if isFight {
 		var err error
 		if seed, err = newSectSeed(); err != nil {
@@ -177,7 +179,7 @@ func actHero(c *gin.Context) {
 		save.TickHero(now)
 		view = heroView(save, now, day)
 		if save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId &&
-			(req.Type == "fight" || req.Type == "climb" || req.Type == "trial") {
+			(req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower") {
 			active := save.Hero.Battle.Fight
 			view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}
 		}

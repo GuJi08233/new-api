@@ -92,19 +92,19 @@ func TestSideStoriesInTheAgenda(t *testing.T) {
 	for chapter := 1; chapter <= 3; chapter++ {
 		clearMainChapter(h, chapter)
 	}
-	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "qh_garden", N: 3})
+	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "qh_garden", N: 6})
 	assert.False(t, h.Unlocked(JourneyNodeOf("lm_vow")), "the sword comes first")
 
 	for _, id := range []string{"qh_garden", "qh_miasma", "qh_herb", "qh_cure", "lm_letter", "lm_cliff", "lm_tomb"} {
 		h.Nodes[id] = &NodeRecord{Clears: 1}
 	}
-	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "lm_sword", N: 2})
+	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "lm_sword", N: 5})
 	heroAct(t, save, HeroAction{Type: "visit", Node: "lm_sword", Option: "carry"})
 	assert.True(t, h.Unlocked(JourneyNodeOf("lm_vow")))
-	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "lm_vow", N: 2})
+	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "lm_vow", N: 5})
 
 	h.Nodes["lm_vow"] = &NodeRecord{Clears: 1}
-	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "ql_well", N: 1})
+	assert.Contains(t, save.Agenda(0, "d1").Todos, Todo{Key: "side", Part: PartJourney, Tab: "map", S: "ql_well", N: 4})
 }
 
 // 周天试炼只从主线节点里取敌人，支线的强敌与奇遇节点不会轮进来。
@@ -365,4 +365,213 @@ func TestQinglanLampOldSaveCompatibility(t *testing.T) {
 			assert.Equal(t, baseHerb+20, loaded.Sect.Res.Herb)
 		})
 	}
+}
+
+// 三大地域山河奇遇（赤霞原「残炉寻火」、北冥寒渊「冰碑听剑」、万妖林「青狐问铃」）：
+// 覆盖双路线、前置拦截、跨路线与缺失抉择拒收、首通资源与器魂奖励、幂等重放与无修为/无重复奖励。
+func TestRegionalMysteryQuestsRoutesAndValidation(t *testing.T) {
+	type questCase struct {
+		side         string
+		chapter      int
+		prereqNode   string
+		bossNode     string
+		startNode    string
+		puzzleNode   string
+		endNode      string
+		wantFirst    Cost
+		wantEssence  int
+		routes       [][3]string // [startPick, wantPuzzle, wrongPuzzle]
+	}
+
+	quests := []questCase{
+		{
+			side: "chixia_furnace", chapter: 1,
+			prereqNode: "c2_arrive", bossNode: "c2_boss",
+			startNode: "cx_ruin", puzzleNode: "cx_ember", endNode: "cx_legacy",
+			wantFirst: Cost{Stone: 60, Herb: 40}, wantEssence: 25,
+			routes: [][3]string{
+				{"rekindle", "amber_flame", "crimson_forge"},
+				{"quench", "crimson_forge", "amber_flame"},
+			},
+		},
+		{
+			side: "beiming_blade", chapter: 2,
+			prereqNode: "c3_arrive", bossNode: "c3_drake",
+			startNode: "bm_stele", puzzleNode: "bm_echo", endNode: "bm_oath",
+			wantFirst: Cost{Stone: 100, Ore: 50}, wantEssence: 35,
+			routes: [][3]string{
+				{"listen", "still_frost", "shatter_ice"},
+				{"draw", "shatter_ice", "still_frost"},
+			},
+		},
+		{
+			side: "wanyao_bell", chapter: 3,
+			prereqNode: "c4_arrive", bossNode: "c4_boss",
+			startNode: "wy_shrine", puzzleNode: "wy_mist", endNode: "wy_pact",
+			wantFirst: Cost{Stone: 150, Herb: 60}, wantEssence: 45,
+			routes: [][3]string{
+				{"ring", "follow_chime", "follow_scent"},
+				{"offer", "follow_scent", "follow_chime"},
+			},
+		},
+	}
+
+	for _, q := range quests {
+		// 核对节点元数据：全为纯剧情、无修为、无重复奖励、挂在对应支线下。
+		for _, id := range []string{q.startNode, q.puzzleNode, q.endNode} {
+			n := JourneyNodeOf(id)
+			require.NotNil(t, n, id)
+			assert.Equal(t, q.side, n.Side)
+			assert.Equal(t, q.chapter, n.Chapter)
+			assert.Equal(t, NodeStory, n.Kind)
+			assert.Zero(t, n.Exp)
+			assert.Equal(t, Cost{}, n.Repeat)
+		}
+
+		for _, route := range q.routes {
+			startPick, wantPuzzle, wrongPuzzle := route[0], route[1], route[2]
+			t.Run(q.side+"/"+startPick, func(t *testing.T) {
+				save := newHeroSave(t, dungeon.ClassWarrior)
+				h, s := save.Hero, save.Sect
+
+				// 未达境界且未过前置前，起始节点被拒。
+				_, err := save.HeroApply(HeroAction{Type: "visit", Node: q.startNode, Option: startPick}, 0, "d1", 0)
+				assert.ErrorIs(t, err, ErrUnavailable)
+
+				// 境界已到但未过章节前置剧情前，仍不可开启。
+				h.Realm = q.chapter
+				_, err = save.HeroApply(HeroAction{Type: "visit", Node: q.startNode, Option: startPick}, 0, "d1", 0)
+				assert.ErrorIs(t, err, ErrUnavailable)
+
+				// 到达章节入口后可完成第一步，但不能跳过第一步直奔试炼。
+				h.Nodes[q.prereqNode] = &NodeRecord{Clears: 1}
+				_, err = save.HeroApply(HeroAction{Type: "visit", Node: q.puzzleNode, Option: wantPuzzle}, 0, "d1", 0)
+				assert.ErrorIs(t, err, ErrUnavailable)
+
+				baseRes, baseExp, baseEssence := s.Res, h.Exp, h.Essence
+				heroAct(t, save, HeroAction{Type: "visit", Node: q.startNode, Option: startPick})
+				assert.Equal(t, startPick, h.Nodes[q.startNode].Pick)
+				assert.Equal(t, baseRes, s.Res)
+				assert.Equal(t, baseExp, h.Exp)
+				assert.Equal(t, baseEssence, h.Essence)
+
+				// 跨路线答案或非法选项必须拒绝，且不改写节点、资源与器魂。
+				for _, bad := range []string{"", "bogus", wrongPuzzle} {
+					_, err = save.HeroApply(HeroAction{Type: "visit", Node: q.puzzleNode, Option: bad}, 0, "d1", 0)
+					assert.ErrorIs(t, err, ErrAction, "puzzle %s option %q must be rejected", q.puzzleNode, bad)
+				}
+				assert.Nil(t, h.Nodes[q.puzzleNode])
+				assert.Equal(t, baseRes, s.Res)
+				assert.Equal(t, baseEssence, h.Essence)
+
+				// 匹配路线通过试炼，不发即时资源与修为。
+				heroAct(t, save, HeroAction{Type: "visit", Node: q.puzzleNode, Option: wantPuzzle})
+				assert.Equal(t, wantPuzzle, h.Nodes[q.puzzleNode].Pick)
+				assert.Equal(t, baseRes, s.Res)
+				assert.Equal(t, baseExp, h.Exp)
+				assert.Equal(t, baseEssence, h.Essence)
+
+				// 未击破本章首领前不可触发终章。
+				_, err = save.HeroApply(HeroAction{Type: "visit", Node: q.endNode}, 0, "d1", 0)
+				assert.ErrorIs(t, err, ErrUnavailable)
+
+				// 击破本章首领后完成终章，一次性发放首通资源与器魂，且不可重复领取。
+				h.Nodes[q.bossNode] = &NodeRecord{Clears: 1}
+				evs := heroAct(t, save, HeroAction{Type: "visit", Node: q.endNode})
+				assert.Equal(t, 1, h.cleared(q.endNode))
+				assert.Equal(t, baseRes.Stone+q.wantFirst.Stone, s.Res.Stone)
+				assert.Equal(t, baseRes.Herb+q.wantFirst.Herb, s.Res.Herb)
+				assert.Equal(t, baseRes.Ore+q.wantFirst.Ore, s.Res.Ore)
+				assert.Equal(t, baseRes.Rep+q.wantFirst.Rep, s.Res.Rep)
+				assert.Equal(t, baseExp, h.Exp)
+				assert.Equal(t, baseEssence+q.wantEssence, h.Essence)
+				assert.Contains(t, evs, Ev{K: "hero_essence", N: q.wantEssence})
+
+				_, err = save.HeroApply(HeroAction{Type: "visit", Node: q.endNode}, 0, "d1", 0)
+				assert.ErrorIs(t, err, ErrUnavailable)
+				assert.Equal(t, baseRes.Stone+q.wantFirst.Stone, s.Res.Stone)
+				assert.Equal(t, baseEssence+q.wantEssence, h.Essence)
+			})
+		}
+
+		// 历史记录里起始节点 Pick 缺失或损坏时，试炼必须拒绝，不能静默回退。
+		t.Run(q.side+"/missing_start_pick", func(t *testing.T) {
+			for _, badPick := range []string{"", "corrupted"} {
+				save := newHeroSave(t, dungeon.ClassMage)
+				h, s := save.Hero, save.Sect
+				h.Realm = q.chapter
+				h.Nodes[q.prereqNode] = &NodeRecord{Clears: 1}
+				h.Nodes[q.startNode] = &NodeRecord{Clears: 1, Pick: badPick}
+				baseRes, baseEssence := s.Res, h.Essence
+				for _, route := range q.routes {
+					_, err := save.HeroApply(HeroAction{Type: "visit", Node: q.puzzleNode, Option: route[1]}, 0, "d1", 0)
+					assert.ErrorIs(t, err, ErrUnavailable, "bad start pick %q with puzzle option %q", badPick, route[1])
+				}
+				assert.Nil(t, h.Nodes[q.puzzleNode])
+				assert.Equal(t, baseRes, s.Res)
+				assert.Equal(t, baseEssence, h.Essence)
+			}
+		})
+	}
+}
+
+// 三大地域山河奇遇在收据重放与超期后均保持严格幂等，不重复发放资源或器魂。
+func TestRegionalMysteryReplayAndExpiryIdempotency(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	save.Hero.Realm = 1
+	save.Hero.Nodes["c2_arrive"] = &NodeRecord{Clears: 1}
+	save.Hero.Nodes["c2_boss"] = &NodeRecord{Clears: 1}
+	raw, err := save.Encode()
+	require.NoError(t, err)
+
+	applyWithReceipt := func(data string, req HeroAction, reqID string, now int64) (string, error) {
+		sum, sumErr := RequestSum(req)
+		require.NoError(t, sumErr)
+		return UpdateSave(data, func(sv *Save) error {
+			if err := sv.Admit(reqID, sum, now); err != nil {
+				return err
+			}
+			_, err := sv.HeroApply(req, now, "d1", 0)
+			return err
+		})
+	}
+
+	const t0 int64 = 1_700_000_000
+	raw, err = applyWithReceipt(raw, HeroAction{Type: "visit", Node: "cx_ruin", Option: "rekindle"}, "req-cx-1", t0)
+	require.NoError(t, err)
+
+	// 跨路线试炼被拒且不落收据。
+	_, err = applyWithReceipt(raw, HeroAction{Type: "visit", Node: "cx_ember", Option: "crimson_forge"}, "req-cx-bad", t0+10)
+	assert.ErrorIs(t, err, ErrAction)
+	parsed, err := ParseSave(raw)
+	require.NoError(t, err)
+	assert.Nil(t, parsed.Receipt("req-cx-bad"))
+	assert.Nil(t, parsed.Hero.Nodes["cx_ember"])
+
+	raw, err = applyWithReceipt(raw, HeroAction{Type: "visit", Node: "cx_ember", Option: "amber_flame"}, "req-cx-2", t0+20)
+	require.NoError(t, err)
+	beforeEnd, err := ParseSave(raw)
+	require.NoError(t, err)
+	stoneBefore, herbBefore, essBefore := beforeEnd.Sect.Res.Stone, beforeEnd.Sect.Res.Herb, beforeEnd.Hero.Essence
+
+	endReq := HeroAction{Type: "visit", Node: "cx_legacy"}
+	raw, err = applyWithReceipt(raw, endReq, "req-cx-3", t0+30)
+	require.NoError(t, err)
+
+	// 收据期内重放返回 ErrReplayed。
+	_, err = applyWithReceipt(raw, endReq, "req-cx-3", t0+40)
+	assert.ErrorIs(t, err, ErrReplayed)
+
+	// 超过收据窗口后重发被拒且绝不再发资源或器魂。
+	afterTTL := t0 + ReceiptTTL + 100
+	_, err = applyWithReceipt(raw, endReq, "req-cx-3", afterTTL)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = applyWithReceipt(raw, endReq, "req-cx-4", afterTTL+1)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	finalSave, err := ParseSave(raw)
+	require.NoError(t, err)
+	assert.Equal(t, stoneBefore+60, finalSave.Sect.Res.Stone)
+	assert.Equal(t, herbBefore+40, finalSave.Sect.Res.Herb)
+	assert.Equal(t, essBefore+25, finalSave.Hero.Essence)
 }

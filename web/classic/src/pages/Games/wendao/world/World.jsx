@@ -51,8 +51,10 @@ import {
   GUIXU_SEA_SIDE,
   QINGLAN_LAMP_NODES,
   QINGLAN_LAMP_SIDE,
+  REGIONAL_MYSTERY_SIDES,
   getGuixuSeaMeta,
   getQinglanLampMeta,
+  getRegionalQuestsMeta,
 } from '../journey/text';
 import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
@@ -428,6 +430,64 @@ const WorldPage = () => {
       ? qlPick
       : 'well';
 
+  const regionalMetas = getRegionalQuestsMeta(t);
+  const regionalSideHere = REGIONAL_MYSTERY_SIDES.find(
+    (side) => regionalMetas[side]?.region === here,
+  );
+  const regionalMetaHere =
+    regionalSideHere &&
+    journeyNodes.some((node) => node.side === regionalSideHere)
+      ? regionalMetas[regionalSideHere]
+      : null;
+  let regionalCard = null;
+  if (regionalMetaHere) {
+    const doneCount = regionalMetaHere.nodes.filter(
+      (nid) => (heroNodes[nid]?.clears || 0) > 0,
+    ).length;
+    const prereqDone =
+      (heroNodes[regionalMetaHere.prereqNode]?.clears || 0) > 0;
+    const startDone = (heroNodes[regionalMetaHere.startNode]?.clears || 0) > 0;
+    const puzzleDone =
+      (heroNodes[regionalMetaHere.puzzleNode]?.clears || 0) > 0;
+    const completed = doneCount === regionalMetaHere.nodes.length;
+    const startPick = heroNodes[regionalMetaHere.startNode]?.pick || '';
+    let targetNode = regionalMetaHere.startNode;
+    let clueText = '';
+    let buttonLabel = t('追查线索');
+    if (!prereqDone) {
+      targetNode = regionalMetaHere.startNode;
+      clueText = regionalMetaHere.prereqHint;
+      buttonLabel = t('查看前置');
+    } else if (completed) {
+      targetNode = regionalMetaHere.endNode;
+      clueText =
+        regionalMetaHere.endings[startPick]?.summary ||
+        t('奇遇抉择记录缺失，可进入奇遇图查看。');
+      buttonLabel = t('回看奇遇');
+    } else if (!startDone) {
+      targetNode = regionalMetaHere.startNode;
+      clueText = regionalMetaHere.startClue;
+    } else if (!puzzleDone) {
+      targetNode = regionalMetaHere.puzzleNode;
+      clueText = regionalMetaHere.puzzleClue;
+    } else {
+      targetNode = regionalMetaHere.endNode;
+      clueText = heroOpen.includes(regionalMetaHere.endNode)
+        ? regionalMetaHere.endOpenClue
+        : regionalMetaHere.endLockedClue;
+    }
+    regionalCard = {
+      meta: regionalMetaHere,
+      doneCount,
+      prereqDone,
+      completed,
+      startPick,
+      targetNode,
+      clueText,
+      buttonLabel,
+    };
+  }
+
   const gxClearedCount = GUIXU_SEA_NODES.filter(
     (nid) => (heroNodes[nid]?.clears || 0) > 0,
   ).length;
@@ -616,6 +676,77 @@ const WorldPage = () => {
                     }
                   >
                     {qlButtonLabel}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {regionalCard && (
+              <div
+                className={`ql-world-card ${regionalCard.completed ? 'is-done' : !regionalCard.prereqDone ? 'is-locked' : ''}`}
+                data-testid={`world-regional-rumor-${regionalCard.meta.side}`}
+              >
+                <div className='ql-world-head'>
+                  <div className='ql-world-title'>
+                    <span className='ql-world-tag'>{t('奇遇')}</span>
+                    <span>{regionalCard.meta.title}</span>
+                    {regionalCard.completed &&
+                      regionalCard.meta.endings[regionalCard.startPick]
+                        ?.badge && (
+                        <span className='wd-map-badge'>
+                          {
+                            regionalCard.meta.endings[regionalCard.startPick]
+                              .badge
+                          }
+                        </span>
+                      )}
+                  </div>
+                  <span className='ql-world-progress na-tabular-nums'>
+                    {regionalCard.doneCount} / {regionalCard.meta.nodes.length}
+                  </span>
+                </div>
+                <div className='ql-world-body'>
+                  <div className='ql-world-copy'>
+                    {regionalCard.prereqDone && !regionalCard.completed && (
+                      <p>{regionalCard.meta.rumor}</p>
+                    )}
+                    <span className='ql-world-clue'>
+                      {regionalCard.clueText}
+                    </span>
+                  </div>
+                </div>
+                <div className='ql-world-foot'>
+                  <span className='df-muted'>
+                    {!regionalCard.prereqDone
+                      ? regionalCard.meta.prereqHint
+                      : regionalCard.completed
+                        ? t('已完成{{region}}奇遇', {
+                            region: regionalCard.meta.regionName,
+                          })
+                        : t('不耗材料 · 首通赠器魂 +{{n}}', {
+                            n: regionalCard.meta.essenceBonus,
+                          })}
+                  </span>
+                  <Button
+                    size='small'
+                    theme={
+                      regionalCard.prereqDone && !regionalCard.completed
+                        ? 'solid'
+                        : 'light'
+                    }
+                    data-testid={`world-regional-enter-${regionalCard.meta.side}`}
+                    onClick={() =>
+                      go({
+                        part: 'journey',
+                        tab: 'map',
+                        chapter: regionalCard.meta.chapter,
+                        node: regionalCard.targetNode,
+                        layer: regionalCard.meta.side,
+                        from: { part: 'world', region: here },
+                      })
+                    }
+                  >
+                    {regionalCard.buttonLabel}
                   </Button>
                 </div>
               </div>

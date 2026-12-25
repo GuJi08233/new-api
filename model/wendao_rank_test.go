@@ -158,6 +158,65 @@ func TestWendaoGearAndTribulationRankings(t *testing.T) {
 	assert.Equal(t, 3, r201After.Tribulation)
 }
 
+func TestWendaoTowerRankSyncOrderingAndBackfill(t *testing.T) {
+	truncateTables(t)
+	nowWeek := currentWendaoWeek(common.GetTimestamp())
+
+	saveTower := func(userId int, class string, realm, layer int, title string, tower *wendao.StarTower) {
+		t.Helper()
+		_, err := UpdateGameSave(userId, wendao.SaveKey, func(data string) (string, error) {
+			return wendao.UpdateSave(data, func(sv *wendao.Save) error {
+				sv.Sect = wendao.NewStorehouse(uint64(userId+1), 100)
+				hero, err := wendao.NewHero(class, 100)
+				if err != nil {
+					return err
+				}
+				hero.Realm, hero.Layer, hero.Title = realm, layer, title
+				hero.Tower = tower
+				sv.Hero = hero
+				return nil
+			})
+		})
+		require.NoError(t, err)
+	}
+
+	// 301: best 15, this week 12, realm 4 -> rank 2
+	saveTower(301, dungeon.ClassWarrior, 4, 5, "spire_warden", &wendao.StarTower{Week: nowWeek, Floor: 12, BestFloor: 15})
+	// 302: best 15, this week 15, realm 3 -> rank 1 (beats 301 on week_floor)
+	saveTower(302, dungeon.ClassMage, 3, 9, "spire_warden", &wendao.StarTower{Week: nowWeek, Floor: 15, BestFloor: 15})
+	// 303: best 15, old week (0 this week), realm 5 -> rank 3 (ties best 15, week_floor 0)
+	saveTower(303, dungeon.ClassRanger, 5, 2, "", &wendao.StarTower{Week: "2024-W01", Floor: 10, BestFloor: 15})
+	// 304: best 8, this week 8, realm 5 -> rank 4
+	saveTower(304, dungeon.ClassRanger, 5, 1, "", &wendao.StarTower{Week: nowWeek, Floor: 8, BestFloor: 8})
+	// 305: no tower progress -> excluded
+	saveTower(305, dungeon.ClassWarrior, 5, 9, "", nil)
+
+	top, err := ListWendaoTowerTop(10)
+	require.NoError(t, err)
+	require.Len(t, top, 4)
+	assert.Equal(t, []int{302, 301, 303, 304}, []int{top[0].UserId, top[1].UserId, top[2].UserId, top[3].UserId})
+	assert.Equal(t, 15, top[0].TowerBestFloor)
+	assert.Equal(t, 15, top[0].TowerWeekFloor)
+	assert.Equal(t, nowWeek, top[0].TowerWeek)
+	assert.Equal(t, 0, top[2].TowerWeekFloor, "stale tower week projects 0 for current week floor")
+
+	r301, err := GetWendaoMyRanks(301)
+	require.NoError(t, err)
+	assert.Equal(t, 2, r301.Tower)
+	r305, err := GetWendaoMyRanks(305)
+	require.NoError(t, err)
+	assert.Zero(t, r305.Tower)
+
+	// Lazy backfill restores tower columns for a pre-R5 row with empty tower_week.
+	require.NoError(t, DB.Model(&WendaoRank{}).Where("user_id = ?", 301).Updates(map[string]any{
+		"tower_best_floor": 0, "tower_week_floor": 0, "tower_week": "",
+	}).Error)
+	require.NoError(t, SyncWendaoRankForUser(301))
+	r301After, err := GetWendaoMyRanks(301)
+	require.NoError(t, err)
+	assert.Equal(t, 2, r301After.Tower)
+}
+
 func TestWendaoDiagnosticsRiftTTLAndListingCleanup(t *testing.T) {
 	truncateTables(t)
 	now := common.GetTimestamp()

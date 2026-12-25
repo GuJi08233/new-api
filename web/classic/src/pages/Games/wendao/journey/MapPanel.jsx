@@ -49,10 +49,12 @@ import ChapterScene from '../art/Scene';
 import TeamPicker, { readyTeam } from './TeamPicker';
 import { QinglanMotif } from './QinglanArt';
 import {
+  ALL_SUBMAP_SIDES,
   GUIXU_SEA_NODES,
   GUIXU_SEA_SIDE,
   QINGLAN_LAMP_NODES,
   QINGLAN_LAMP_SIDE,
+  REGIONAL_MYSTERY_SIDES,
   getChapterText,
   getGuixuEnemyNames,
   getGuixuSeaMeta,
@@ -61,6 +63,7 @@ import {
   getNodeText,
   getPostEpilogueHint,
   getQinglanLampMeta,
+  getRegionalQuestsMeta,
   getSideText,
   storyLines,
 } from './text';
@@ -113,12 +116,32 @@ const MapPanel = ({
   const kinds = getNodeKindNames(t);
   const qlMeta = getQinglanLampMeta(t);
   const gxMeta = getGuixuSeaMeta(t);
+  const regionalMetas = getRegionalQuestsMeta(t);
   const nodes = info.nodes || [];
   const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
   const qlNodes = nodes.filter((node) => node.side === QINGLAN_LAMP_SIDE);
   const gxNodes = nodes.filter((node) => node.side === GUIXU_SEA_SIDE);
+  const regionalNodesBySide = Object.fromEntries(
+    REGIONAL_MYSTERY_SIDES.map((side) => [
+      side,
+      nodes.filter((node) => node.side === side),
+    ]),
+  );
+  const availableRegionalSides = REGIONAL_MYSTERY_SIDES.filter(
+    (side) => regionalNodesBySide[side].length > 0,
+  );
   const hasQinglanLamp = qlNodes.length > 0;
   const hasGuixuSea = gxNodes.length > 0;
+  const hasSubmapSide = (side) => {
+    if (side === QINGLAN_LAMP_SIDE) return hasQinglanLamp;
+    if (side === GUIXU_SEA_SIDE) return hasGuixuSea;
+    return availableRegionalSides.includes(side);
+  };
+  const submapChapterFor = (side) => {
+    if (side === QINGLAN_LAMP_SIDE) return 0;
+    if (side === GUIXU_SEA_SIDE) return 4;
+    return regionalMetas[side]?.chapter ?? 0;
+  };
   const guixuUnlocked = (hero.nodes?.c5_epilogue?.clears || 0) > 0;
   const reached = Math.min(hero.realm, info.chapters - 1);
   const selectedNode = selected ? byId[selected] : null;
@@ -131,21 +154,18 @@ const MapPanel = ({
     selectedChapter ?? focusedChapter ?? reached,
   );
   const [layer, setLayer] = useState(() => {
-    if (
-      hasQinglanLamp &&
-      (selectedNode?.side === QINGLAN_LAMP_SIDE ||
-        focus?.layer === QINGLAN_LAMP_SIDE ||
-        byId[focus?.node]?.side === QINGLAN_LAMP_SIDE)
-    ) {
-      return QINGLAN_LAMP_SIDE;
-    }
-    if (
-      hasGuixuSea &&
-      (selectedNode?.side === GUIXU_SEA_SIDE ||
-        focus?.layer === GUIXU_SEA_SIDE ||
-        byId[focus?.node]?.side === GUIXU_SEA_SIDE)
-    ) {
-      return GUIXU_SEA_SIDE;
+    const candidate =
+      (selectedNode?.side && ALL_SUBMAP_SIDES.has(selectedNode.side)
+        ? selectedNode.side
+        : null) ||
+      (focus?.layer && ALL_SUBMAP_SIDES.has(focus.layer)
+        ? focus.layer
+        : null) ||
+      (byId[focus?.node]?.side && ALL_SUBMAP_SIDES.has(byId[focus?.node].side)
+        ? byId[focus?.node].side
+        : null);
+    if (candidate && hasSubmapSide(candidate)) {
+      return candidate;
     }
     return 'main';
   });
@@ -174,14 +194,9 @@ const MapPanel = ({
     if (!selected) return;
     const target = byId[selected];
     if (!target) return;
-    if (target.side === QINGLAN_LAMP_SIDE && hasQinglanLamp) {
-      setChapter(0);
-      setLayer(QINGLAN_LAMP_SIDE);
-      return;
-    }
-    if (target.side === GUIXU_SEA_SIDE && hasGuixuSea) {
-      setChapter(4);
-      setLayer(GUIXU_SEA_SIDE);
+    if (target.side && ALL_SUBMAP_SIDES.has(target.side) && hasSubmapSide(target.side)) {
+      setChapter(submapChapterFor(target.side));
+      setLayer(target.side);
       return;
     }
     if (target.chapter <= reached) {
@@ -189,30 +204,24 @@ const MapPanel = ({
       setLayer('main');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, hasQinglanLamp, hasGuixuSea]);
+  }, [selected, hasQinglanLamp, hasGuixuSea, availableRegionalSides.length]);
 
   // 从世界地图点「去历练」或「追查线索」时消费跳转指令，避免突破后被旧跳转拉回前章。
   const lastFocusSeq = useRef(null);
   useEffect(() => {
     if (!focus?.seq || focus.seq === lastFocusSeq.current) return;
     const focusNode = focus.node ? byId[focus.node] : null;
-    if (
-      hasQinglanLamp &&
-      (focus.layer === QINGLAN_LAMP_SIDE ||
-        focusNode?.side === QINGLAN_LAMP_SIDE)
-    ) {
+    const targetSide =
+      (focus.layer && ALL_SUBMAP_SIDES.has(focus.layer)
+        ? focus.layer
+        : null) ||
+      (focusNode?.side && ALL_SUBMAP_SIDES.has(focusNode.side)
+        ? focusNode.side
+        : null);
+    if (targetSide && hasSubmapSide(targetSide)) {
       lastFocusSeq.current = focus.seq;
-      setChapter(0);
-      setLayer(QINGLAN_LAMP_SIDE);
-      return;
-    }
-    if (
-      hasGuixuSea &&
-      (focus.layer === GUIXU_SEA_SIDE || focusNode?.side === GUIXU_SEA_SIDE)
-    ) {
-      lastFocusSeq.current = focus.seq;
-      setChapter(4);
-      setLayer(GUIXU_SEA_SIDE);
+      setChapter(submapChapterFor(targetSide));
+      setLayer(targetSide);
       return;
     }
     if (typeof focus.chapter === 'number' && focus.chapter >= 0) {
@@ -220,21 +229,25 @@ const MapPanel = ({
       setChapter(Math.min(focus.chapter, reached));
       setLayer('main');
     }
-  }, [focus, reached, hasQinglanLamp, hasGuixuSea, byId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, reached, hasQinglanLamp, hasGuixuSea, availableRegionalSides.length, byId]);
 
   const inQinglanLayer = hasQinglanLamp && layer === QINGLAN_LAMP_SIDE;
+  const inRegionalLayer = availableRegionalSides.includes(layer);
+  const activeRegionalMeta = inRegionalLayer ? regionalMetas[layer] : null;
+  const activeRegionalNodes = inRegionalLayer ? regionalNodesBySide[layer] : [];
   const inGuixuLayer = hasGuixuSea && layer === GUIXU_SEA_SIDE;
-  // 主图过滤独立子图层(qinglan_lamp 与 guixu_sea)，保持 1-5 章节点布局与主线分母不变。
+  // 主图过滤独立子图层(四大山河奇遇与归墟海)，保持 1-5 章节点布局与主线分母不变。
   const shown = inQinglanLayer
     ? qlNodes
-    : inGuixuLayer
-      ? gxNodes
-      : nodes.filter(
-          (node) =>
-            node.chapter === chapter &&
-            node.side !== QINGLAN_LAMP_SIDE &&
-            node.side !== GUIXU_SEA_SIDE,
-        );
+    : inRegionalLayer
+      ? activeRegionalNodes
+      : inGuixuLayer
+        ? gxNodes
+        : nodes.filter(
+            (node) =>
+              node.chapter === chapter && !ALL_SUBMAP_SIDES.has(node.side),
+          );
   const fallback =
     shown.find((node) => nodeState(node, hero, now) === 'open') ||
     shown.find((node) => hero.open.includes(node.id)) ||
@@ -244,11 +257,12 @@ const MapPanel = ({
     byId[selected] &&
     (inQinglanLayer
       ? byId[selected].side === QINGLAN_LAMP_SIDE
-      : inGuixuLayer
-        ? byId[selected].side === GUIXU_SEA_SIDE
-        : byId[selected].chapter === chapter &&
-          byId[selected].side !== QINGLAN_LAMP_SIDE &&
-          byId[selected].side !== GUIXU_SEA_SIDE)
+      : inRegionalLayer
+        ? byId[selected].side === layer
+        : inGuixuLayer
+          ? byId[selected].side === GUIXU_SEA_SIDE
+          : byId[selected].chapter === chapter &&
+            !ALL_SUBMAP_SIDES.has(byId[selected].side))
       ? byId[selected]
       : fallback;
   const currentId = current?.id || null;
@@ -356,13 +370,38 @@ const MapPanel = ({
     [texts],
   );
 
+  const regionalStepStatusText = (node, meta) => {
+    const st = nodeState(node, hero, now);
+    if (st === 'done') {
+      const pick = hero.nodes[node.id]?.pick;
+      const pickedLabel = texts[node.id]?.options?.[pick]?.label;
+      return pickedLabel
+        ? t('已完成 · {{label}} · 点此回顾', { label: pickedLabel })
+        : t('已完成 · 点此回顾');
+    }
+    if (st === 'open') return t('当前可前往');
+    if (node.chapter > hero.realm) {
+      return t('需先突破进入{{place}}', { place: meta.regionName });
+    }
+    if (node.id === meta.startNode) return meta.prereqHint;
+    const missing = (node.requires || []).filter(
+      (id) => !(hero.nodes[id]?.clears > 0),
+    );
+    if (missing.length > 0) {
+      return t('需先完成：{{nodes}}', {
+        nodes: missing.map((id) => texts[id]?.name || id).join('、'),
+      });
+    }
+    return t('尚未解锁');
+  };
+
   // 切章或选中指定节点时自动居中滚到目标节点，免去在画布里手动找路。
   useEffect(() => {
-    if (!inQinglanLayer && !inGuixuLayer && currentId) {
+    if (!inQinglanLayer && !inRegionalLayer && !inGuixuLayer && currentId) {
       centerOnNode(currentId, 'auto');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapter, currentId, inQinglanLayer, inGuixuLayer]);
+  }, [chapter, currentId, inQinglanLayer, inRegionalLayer, inGuixuLayer]);
 
   const onPointerDown = (event) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
@@ -433,10 +472,13 @@ const MapPanel = ({
             type='button'
             role='tab'
             aria-selected={
-              !inQinglanLayer && !inGuixuLayer && chapter === index
+              !inQinglanLayer &&
+              !inRegionalLayer &&
+              !inGuixuLayer &&
+              chapter === index
             }
             key={index}
-            className={`jn-chapter ${!inQinglanLayer && !inGuixuLayer && chapter === index ? 'is-active' : ''}`}
+            className={`jn-chapter ${!inQinglanLayer && !inRegionalLayer && !inGuixuLayer && chapter === index ? 'is-active' : ''}`}
             disabled={index > reached}
             onClick={() => {
               setLayer('main');
@@ -466,6 +508,34 @@ const MapPanel = ({
             </span>
           </button>
         )}
+        {availableRegionalSides.map((side) => {
+          const meta = regionalMetas[side];
+          const isThisLayer = layer === side;
+          if (!isThisLayer && reached < meta.chapter) return null;
+          const doneCount = meta.nodes.filter(
+            (id) => (hero.nodes[id]?.clears || 0) > 0,
+          ).length;
+          return (
+            <button
+              key={side}
+              type='button'
+              role='tab'
+              aria-selected={isThisLayer}
+              data-testid={`journey-layer-${side}`}
+              className={`jn-chapter ${isThisLayer ? 'is-active' : ''}`}
+              onClick={() => {
+                setChapter(meta.chapter);
+                setLayer(side);
+              }}
+            >
+              <Sparkles size={11} aria-hidden />
+              <span>
+                {t('奇遇 · {{name}}', { name: meta.title })} {doneCount}/
+                {meta.nodes.length}
+              </span>
+            </button>
+          );
+        })}
         {hasGuixuSea && (guixuUnlocked || reached >= 4) && (
           <button
             type='button'
@@ -723,6 +793,176 @@ const MapPanel = ({
             })}
           </ol>
         </>
+      ) : inRegionalLayer && activeRegionalMeta ? (
+        (() => {
+          const meta = activeRegionalMeta;
+          const regClearedCount = meta.nodes.filter(
+            (id) => (hero.nodes[id]?.clears || 0) > 0,
+          ).length;
+          const regDone = regClearedCount === meta.nodes.length;
+          const startPick = hero.nodes[meta.startNode]?.pick || '';
+          const endingBadge = regDone ? meta.endings[startPick]?.badge : '';
+          return (
+            <>
+              <div
+                className='ql-layer-bar'
+                data-testid={`regional-submap-bar-${meta.side}`}
+              >
+                <span className='ql-layer-crumb'>
+                  {t('{{region}} › {{name}}', {
+                    region: meta.regionName,
+                    name: meta.title,
+                  })}
+                  <span className='jn-muted na-tabular-nums'>
+                    {regClearedCount}/{meta.nodes.length}
+                  </span>
+                </span>
+                <div className='ql-layer-actions'>
+                  {returnOrigin?.part === 'world' && onReturnOrigin && (
+                    <button
+                      type='button'
+                      className='ql-layer-btn'
+                      data-testid='regional-return-world'
+                      onClick={() => onReturnOrigin(returnOrigin)}
+                    >
+                      <ArrowLeft size={12} aria-hidden />
+                      <span>{t('返回世界')}</span>
+                    </button>
+                  )}
+                  <button
+                    type='button'
+                    className='ql-layer-btn'
+                    data-testid={`regional-back-ch-${meta.side}`}
+                    onClick={() => {
+                      setLayer('main');
+                      setChapter(Math.min(meta.chapter, reached));
+                    }}
+                  >
+                    <span>{meta.chapterLabel}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={`ql-submap-frame is-ch${meta.chapter + 1}`}
+                data-testid={`regional-submap-canvas-${meta.side}`}
+              >
+                <ChapterScene chapter={meta.chapter} className='jn-map-scene' />
+                <svg
+                  className='jn-map-lines'
+                  viewBox='0 0 100 100'
+                  preserveAspectRatio='none'
+                  aria-hidden
+                >
+                  {activeRegionalNodes.flatMap((node) =>
+                    (node.requires || [])
+                      .filter((id) => byId[id]?.side === meta.side)
+                      .map((id) => {
+                        const from = texts[id];
+                        const to = texts[node.id];
+                        const lit = (hero.nodes[id]?.clears || 0) > 0;
+                        return (
+                          <line
+                            key={`${id}-${node.id}`}
+                            x1={from.x}
+                            y1={from.y}
+                            x2={to.x}
+                            y2={to.y}
+                            className={`is-side ${lit ? 'is-lit' : ''}`}
+                          />
+                        );
+                      }),
+                  )}
+                </svg>
+
+                {endingBadge && (
+                  <span className='ql-submap-motif'>
+                    <Sparkles size={13} aria-hidden />
+                    <span>{endingBadge}</span>
+                  </span>
+                )}
+
+                {activeRegionalNodes.map((node) => {
+                  const st = nodeState(node, hero, now);
+                  const own = texts[node.id];
+                  return (
+                    <button
+                      type='button'
+                      key={node.id}
+                      className={`jn-node ql-submap-node is-story is-${st} is-side ${current?.id === node.id ? 'is-selected' : ''}`}
+                      style={{ left: `${own.x}%`, top: `${own.y}%` }}
+                      aria-label={own.place || own.name}
+                      data-node-id={node.id}
+                      data-testid={`regional-landmark-${node.id}`}
+                      onClick={() => onSelect(node.id)}
+                    >
+                      <span className='jn-node-dot'>
+                        {st === 'locked' ? (
+                          <Lock size={15} aria-hidden />
+                        ) : (
+                          <BookOpen size={15} aria-hidden />
+                        )}
+                        {st === 'done' && (
+                          <Check
+                            size={10}
+                            className='jn-node-check'
+                            aria-hidden
+                          />
+                        )}
+                      </span>
+                      <span className='jn-node-name'>
+                        {own.place || own.name}
+                      </span>
+                      <span className='ql-submap-place'>{own.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <ol
+                className='ql-step-list'
+                data-testid={`regional-step-list-${meta.side}`}
+              >
+                {activeRegionalNodes.map((node, index) => {
+                  const st = nodeState(node, hero, now);
+                  const own = texts[node.id];
+                  return (
+                    <li key={node.id}>
+                      <button
+                        type='button'
+                        className={`ql-step-item is-${st} ${current?.id === node.id ? 'is-selected' : ''}`}
+                        data-testid={`regional-step-${node.id}`}
+                        onClick={() => onSelect(node.id)}
+                      >
+                        <span className='ql-step-num na-tabular-nums'>
+                          {st === 'done' ? (
+                            <Check size={13} aria-hidden />
+                          ) : (
+                            index + 1
+                          )}
+                        </span>
+                        <span className='ql-step-body'>
+                          <span className='ql-step-head'>
+                            <strong>{own.place || own.name}</strong>
+                            <small>{own.name}</small>
+                          </span>
+                          <span className='ql-step-status'>
+                            {regionalStepStatusText(node, meta)}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={14}
+                          className='jn-frontier-go'
+                          aria-hidden
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          );
+        })()
       ) : inGuixuLayer ? (
         <>
           <div className='ql-layer-bar' data-testid='guixu-submap-bar'>
@@ -994,11 +1234,7 @@ const MapPanel = ({
           onStory={onStory}
           onJumpNode={(targetId) => {
             const target = byId[targetId];
-            if (
-              target &&
-              target.side !== QINGLAN_LAMP_SIDE &&
-              target.side !== GUIXU_SEA_SIDE
-            ) {
+            if (target && !ALL_SUBMAP_SIDES.has(target.side)) {
               setLayer('main');
               setChapter(Math.min(target.chapter, reached));
             }
@@ -1043,6 +1279,22 @@ const NodeDetailSheet = ({
   const enemyNames = { ...getEnemyNames(t), ...getGuixuEnemyNames(t) };
   const sides = getSideText(t);
   const qlMeta = getQinglanLampMeta(t);
+  const regionalMetas = getRegionalQuestsMeta(t);
+  const regionalMeta = REGIONAL_MYSTERY_SIDES.includes(node.side)
+    ? regionalMetas[node.side]
+    : null;
+  const isRegionalPuzzle = Boolean(
+    regionalMeta && node.id === regionalMeta.puzzleNode,
+  );
+  const isRegionalEnd = Boolean(
+    regionalMeta && node.id === regionalMeta.endNode,
+  );
+  const regionalStartPick = regionalMeta
+    ? hero.nodes[regionalMeta.startNode]?.pick || ''
+    : '';
+  const regionalEssenceBonus = isRegionalEnd
+    ? regionalMeta?.essenceBonus || 0
+    : 0;
   const own = texts[node.id];
   const clears = hero.nodes[node.id]?.clears || 0;
   const first = clears === 0;
@@ -1103,7 +1355,11 @@ const NodeDetailSheet = ({
     fights ||
     node.exp > 0 ||
     Object.values(reward).some((n) => n > 0) ||
-    (first && (node.relic || node.potions?.length || node.key));
+    (first &&
+      (node.relic ||
+        node.potions?.length ||
+        node.key ||
+        regionalEssenceBonus > 0));
   const repeatsLeft = hero.repeats_left;
 
   const openWellReview = (targetId) => {
@@ -1123,7 +1379,7 @@ const NodeDetailSheet = ({
       {lock && <span className='jn-lock'>{lock}</span>}
       {lock &&
         missingMainReq &&
-        node.side === QINGLAN_LAMP_SIDE &&
+        (node.side === QINGLAN_LAMP_SIDE || Boolean(regionalMeta)) &&
         onJumpNode && (
           <Button
             size='small'
@@ -1183,7 +1439,55 @@ const NodeDetailSheet = ({
           {t('前往')}
         </Button>
       )}
-      {node.kind === 'story' && state === 'open' && !isQlCave && (
+      {node.kind === 'story' && state === 'open' && isRegionalPuzzle && (
+        <Button
+          theme='solid'
+          disabled={busy}
+          data-testid={`regional-puzzle-start-${node.id}`}
+          onClick={() => {
+            onClose?.();
+            onStory({
+              lines,
+              chapter: node.chapter,
+              title: own.name,
+              doneLabel: t('确认'),
+              choices: node.options?.map((option) => ({
+                key: option.key,
+                label: own.options?.[option.key]?.label,
+              })),
+              puzzle: {
+                kind: 'regional_branch',
+                side: node.side,
+                startPick: regionalStartPick,
+                pick: hero.nodes[node.id]?.pick || '',
+                review: false,
+              },
+              onDone: async (choice) => {
+                if (!choice) return false;
+                const data = await onVisit(node.id, choice);
+                if (!data) return false;
+                const resolved = data.hero?.nodes?.[node.id]?.pick || choice;
+                const after = own.options?.[resolved]?.after;
+                if (after?.length) {
+                  onStory({
+                    lines: after,
+                    chapter: node.chapter,
+                    title: own.name,
+                    doneLabel: t('继续'),
+                  });
+                }
+                return true;
+              },
+            });
+          }}
+        >
+          {t('前往')}
+        </Button>
+      )}
+      {node.kind === 'story' &&
+        state === 'open' &&
+        !isQlCave &&
+        !isRegionalPuzzle && (
         <Button
           theme='solid'
           disabled={busy}
@@ -1258,7 +1562,15 @@ const NodeDetailSheet = ({
                     cavePick: hero.nodes.ql_cave?.pick || '',
                     review: true,
                   }
-                : undefined,
+                : isRegionalPuzzle
+                  ? {
+                      kind: 'regional_branch',
+                      side: node.side,
+                      startPick: regionalStartPick,
+                      pick: hero.nodes[node.id]?.pick || '',
+                      review: true,
+                    }
+                  : undefined,
             });
           }}
         >
@@ -1346,13 +1658,35 @@ const NodeDetailSheet = ({
             {picked
               ? isQlCave
                 ? t('已解开的石门次序：{{label}}', { label: picked.label })
-                : t('当时的抉择：{{label}}', { label: picked.label })
-              : clears > 0 && node.side === QINGLAN_LAMP_SIDE
+                : isRegionalPuzzle
+                  ? t('已通过的试炼路线：{{label}}', { label: picked.label })
+                  : t('当时的抉择：{{label}}', { label: picked.label })
+              : clears > 0 &&
+                  (node.side === QINGLAN_LAMP_SIDE || Boolean(regionalMeta))
                 ? t('缺少当初的抉择记录，无法还原该分支。')
                 : isQlCave
                   ? t('需依黑松亭石碑的线索依次点亮「松、月、泉」三枚刻纹')
-                  : t('这一段要做一个抉择，选哪一边各有所得')}
+                  : isRegionalPuzzle
+                    ? regionalMeta.puzzleTitle
+                    : t('这一段要做一个抉择，选哪一边各有所得')}
           </p>
+        )}
+        {isRegionalEnd && clears > 0 && regionalMeta && (
+          <div
+            className='ql-ending-card'
+            data-testid={`regional-ending-motif-${regionalMeta.side}`}
+          >
+            <div>
+              <strong>
+                {regionalMeta.endings[regionalStartPick]?.badge ||
+                  regionalMeta.title}
+              </strong>
+              <p>
+                {regionalMeta.endings[regionalStartPick]?.summary ||
+                  t('缺少前置抉择记录，暂时无法还原结局印记。')}
+              </p>
+            </div>
+          </div>
         )}
         {isQlWellLandmark && qlReturnCleared && (
           <div className='ql-ending-card' data-testid='ql-ending-motif'>
@@ -1438,6 +1772,12 @@ const NodeDetailSheet = ({
               </span>
             )}
             <CostChips cost={reward} sign='+' />
+            {first && regionalEssenceBonus > 0 && (
+              <span className='jn-reward na-tabular-nums'>
+                <Sparkles size={13} aria-hidden />
+                {t('器魂 +{{n}}', { n: regionalEssenceBonus })}
+              </span>
+            )}
             {first && node.relic && <RelicChip id={node.relic} />}
             {first &&
               (node.potions || []).map((id, index) => (

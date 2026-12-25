@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarDays,
+  Crown,
   Gem,
   Lock,
   Mountain,
@@ -57,6 +58,7 @@ import Gear from './Gear';
 import MapPanel from './MapPanel';
 import StepsPanel from './StepsPanel';
 import StoryDialog from './StoryDialog';
+import TowerPanel from './TowerPanel';
 import TrialsPanel from './TrialsPanel';
 import { heroEventLines } from './lines';
 import '../../common/logic-puzzles.css';
@@ -72,7 +74,14 @@ const coarsePointer = () =>
 
 const snapshotBattleMeta = (battle, hero) => {
   if (!battle) return null;
-  const kind = battle.trial > 0 ? 'trial' : battle.step > 0 ? 'steps' : 'node';
+  const kind =
+    battle.tower_floor > 0
+      ? 'tower'
+      : battle.trial > 0
+        ? 'trial'
+        : battle.step > 0
+          ? 'steps'
+          : 'node';
   const node = battle.node || '';
   return {
     token: battle.token || '',
@@ -80,6 +89,7 @@ const snapshotBattleMeta = (battle, hero) => {
     node,
     step: battle.step || 0,
     trial: battle.trial || 0,
+    towerFloor: battle.tower_floor || 0,
     week: battle.week || '',
     prevClears: node ? hero?.nodes?.[node]?.clears || 0 : 0,
   };
@@ -207,6 +217,12 @@ const JourneyPage = () => {
       setPracticeOpen(false);
       setNodeSheetOpen(false);
       setSubSheet('trials');
+      return;
+    }
+    if (focused.tab === 'tower') {
+      setPracticeOpen(false);
+      setNodeSheetOpen(false);
+      setSubSheet('tower');
       return;
     }
     if (focused.tab === 'cards') {
@@ -392,7 +408,9 @@ const JourneyPage = () => {
           playSound(won ? 'win' : 'lose');
           const milestone = data.events?.some(
             (ev) =>
-              ev.k === 'hero_key' || (ev.k === 'hero_step' && ev.n % 10 === 0),
+              ev.k === 'hero_key' ||
+              (ev.k === 'hero_step' && ev.n % 10 === 0) ||
+              (ev.k === 'hero_tower' && ev.v === 1),
           );
           if (won && milestone) triggerCelebrate?.(1);
           const firstBackhillWin = Boolean(
@@ -515,6 +533,19 @@ const JourneyPage = () => {
         setSubSheet('steps');
         return;
       }
+      if (target.kind === 'tower') {
+        setNodeSheetOpen(false);
+        setSubSheet('tower');
+        const weekChanged =
+          Boolean(target.week) && hero?.tower?.week !== target.week;
+        if (weekChanged || !hero?.tower) {
+          syncTravelHero?.();
+          if (weekChanged) {
+            notify?.(t('星渊无尽塔已换新的一周，已刷新本周层数与词缀'), 'info');
+          }
+        }
+        return;
+      }
       if (target.kind === 'trial') {
         setNodeSheetOpen(false);
         setSubSheet('trials');
@@ -587,6 +618,11 @@ const JourneyPage = () => {
               t('问心阶 {{n}} / {{max}}', {
                 n: hero.steps,
                 max: info.steps.length,
+              }),
+            hero.tower?.unlocked &&
+              t('星渊塔 本周 {{n}} 层 · 最高 {{best}} 层', {
+                n: hero.tower.floor || 0,
+                best: hero.tower.best_floor || 0,
               }),
           ]
             .filter(Boolean)
@@ -836,6 +872,27 @@ const JourneyPage = () => {
 
               <button
                 type='button'
+                className={`jn-dock-btn${!hero.tower?.unlocked ? ' is-locked' : ''}`}
+                data-testid='journey-action-tower'
+                onClick={() => setSubSheet('tower')}
+              >
+                <span className='jn-dock-icon'>
+                  <Crown size={16} aria-hidden />
+                  {hero.tower?.unlocked ? (
+                    <span className='jn-dock-badge na-tabular-nums'>
+                      {t('{{n}}层', { n: hero.tower.floor || 0 })}
+                    </span>
+                  ) : (
+                    <span className='jn-dock-lock' aria-hidden>
+                      <Lock size={10} />
+                    </span>
+                  )}
+                </span>
+                <span className='jn-dock-label'>{t('星渊塔')}</span>
+              </button>
+
+              <button
+                type='button'
                 className='jn-dock-btn'
                 data-testid='journey-action-cards'
                 onClick={() => setSubSheet('cards')}
@@ -952,6 +1009,26 @@ const JourneyPage = () => {
               onTrial={async (index, team) => {
                 setSubSheet(null);
                 const data = await act('trial', { index, team });
+                if (data) playSound('start');
+              }}
+            />
+          </PhoneSheet>
+
+          <PhoneSheet
+            open={subSheet === 'tower' && !hasImmersive}
+            title={t('星渊无尽塔')}
+            sheetId='journey-tower'
+            fullHeight
+            onClose={() => setSubSheet(null)}
+          >
+            <TowerPanel
+              info={info}
+              hero={hero}
+              now={now}
+              busy={busy}
+              onChallenge={async (team) => {
+                setSubSheet(null);
+                const data = await act('tower', { team });
                 if (data) playSound('start');
               }}
             />

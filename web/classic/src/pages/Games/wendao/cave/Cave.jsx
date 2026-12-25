@@ -19,9 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Anvil, Droplets, Flame, PawPrint, Wind } from 'lucide-react';
+import { Anvil, Droplets, Flame, PawPrint, Sparkles, Wind } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CostChips, canAfford } from '../../sect/parts';
+import { CostChips, canAfford, formatAmount } from '../../sect/parts';
 import CaveArt from '../art/CaveArt';
 import Beasts from './Beasts';
 import Forge from './Forge';
@@ -105,7 +105,155 @@ const VALID_VIEWS = new Set([
   'meridian',
 ]);
 
-// 洞府：宗主本人修行的地方。顶上一幅洞府图，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽、经脉五栏切换。focus 是从顶上的
+// 灵脉聚宝盆：洞府屋子总等级达到 4 级后自动凝聚灵石、灵草、玄铁与器魂（上限 24 小时），不发游戏币。
+const SpiritBasinCard = ({ basin, now, busy, act }) => {
+  const { t } = useTranslation();
+  if (!basin) return null;
+
+  const capSeconds = basin.cap_seconds || 86400;
+  const minSeconds = basin.min_seconds || 600;
+  const needLevels = basin.need_levels || 4;
+  const totalLevels = basin.total_levels || 0;
+
+  if (!basin.unlocked) {
+    return (
+      <section
+        className='cv-basin is-locked'
+        data-testid='cave-basin-card'
+        aria-label={t('灵脉聚宝盆')}
+      >
+        <div className='cv-basin-head'>
+          <span className='cv-basin-title'>
+            <Sparkles size={15} aria-hidden />
+            <strong>{t('灵脉聚宝盆')}</strong>
+          </span>
+          <span
+            className='cv-basin-pct na-tabular-nums'
+            data-testid='cave-basin-lock'
+          >
+            {t('洞府 {{have}} / {{need}} 级', {
+              have: totalLevels,
+              need: needLevels,
+            })}
+          </span>
+        </div>
+        <p className='cv-basin-hint'>
+          {t('洞府屋子总等级达到 {{n}} 级后开启，可自动凝聚最多 24 小时灵蕴', {
+            n: needLevels,
+          })}
+        </p>
+      </section>
+    );
+  }
+
+  const rates = basin.rates || {};
+  const liveTick = basin.basin_at > 0 && now >= basin.basin_at;
+  const elapsed = liveTick
+    ? Math.min(capSeconds, Math.max(0, now - basin.basin_at))
+    : Math.min(capSeconds, Math.max(0, basin.elapsed || 0));
+  const fillPct = liveTick
+    ? Math.min(100, Math.floor((elapsed * 100) / capSeconds))
+    : Math.min(100, Math.max(0, basin.fill_pct || 0));
+  const full = elapsed >= capSeconds || Boolean(basin.full);
+  const pending = liveTick
+    ? {
+        stone: Math.floor(((rates.stone || 0) * elapsed) / 3600),
+        herb: Math.floor(((rates.herb || 0) * elapsed) / 3600),
+        ore: Math.floor(((rates.ore || 0) * elapsed) / 3600),
+        essence: Math.floor(((rates.essence || 0) * elapsed) / 3600),
+      }
+    : basin.pending || {};
+  const hasYield =
+    (pending.stone || 0) > 0 ||
+    (pending.herb || 0) > 0 ||
+    (pending.ore || 0) > 0 ||
+    (pending.essence || 0) > 0;
+  const canCollect = liveTick
+    ? elapsed >= minSeconds && hasYield
+    : Boolean(basin.can_collect);
+  const waitMins = Math.max(1, Math.ceil((minSeconds - elapsed) / 60));
+
+  return (
+    <section
+      className={`cv-basin ${full ? 'is-full' : ''}`}
+      data-testid='cave-basin-card'
+      aria-label={t('灵脉聚宝盆')}
+    >
+      <div className='cv-basin-head'>
+        <span className='cv-basin-title'>
+          <Sparkles size={15} aria-hidden />
+          <strong>{t('灵脉聚宝盆')}</strong>
+        </span>
+        <span
+          className='cv-basin-pct na-tabular-nums'
+          data-testid='cave-basin-pct'
+        >
+          {full ? t('已满 100%') : t('已凝聚 {{pct}}%', { pct: fillPct })}
+        </span>
+      </div>
+
+      <div
+        className='cv-basin-track'
+        role='progressbar'
+        aria-label={t('灵脉聚宝盆凝聚进度')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={fillPct}
+        data-testid='cave-basin-bar'
+      >
+        <div className='cv-basin-fill' style={{ width: `${fillPct}%` }} />
+      </div>
+
+      <div className='cv-basin-body'>
+        <div className='cv-basin-yields' data-testid='cave-basin-pending'>
+          <span className='cv-basin-chip na-tabular-nums'>
+            {t('灵石 +{{n}}', { n: formatAmount(pending.stone || 0) })}
+          </span>
+          <span className='cv-basin-chip na-tabular-nums'>
+            {t('灵草 +{{n}}', { n: formatAmount(pending.herb || 0) })}
+          </span>
+          <span className='cv-basin-chip na-tabular-nums'>
+            {t('玄铁 +{{n}}', { n: formatAmount(pending.ore || 0) })}
+          </span>
+          <span className='cv-basin-chip is-essence na-tabular-nums'>
+            {t('器魂 +{{n}}', { n: formatAmount(pending.essence || 0) })}
+          </span>
+        </div>
+
+        <Button
+          size='small'
+          theme='solid'
+          data-testid='cave-basin-collect'
+          disabled={busy || !canCollect}
+          onClick={() => act('collect_basin')}
+        >
+          {t('收取灵蕴')}
+        </Button>
+      </div>
+
+      <div className='cv-basin-foot'>
+        <span className='cv-basin-rates na-tabular-nums'>
+          {t(
+            '每时：灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}} · 器魂 {{essence}}',
+            {
+              stone: formatAmount(rates.stone || 0),
+              herb: formatAmount(rates.herb || 0),
+              ore: formatAmount(rates.ore || 0),
+              essence: formatAmount(rates.essence || 0),
+            },
+          )}
+        </span>
+        {!canCollect && (
+          <span className='cv-basin-hint' data-testid='cave-basin-wait'>
+            {t('再凝聚 {{n}} 分钟可收取', { n: waitMins })}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+};
+
+// 洞府：宗主本人修行的地方。顶上一幅洞府图与灵脉聚宝盆，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽、经脉五栏切换。focus 是从顶上的
 // 待办或落败复盘点过来时要打开的那一块。
 const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
   const { t } = useTranslation();
@@ -144,6 +292,7 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
       <div className='cv-hero-art'>
         <CaveArt levels={hero.cave} />
       </div>
+      <SpiritBasinCard basin={hero.basin} now={now} busy={busy} act={act} />
       <div className='cv-views' role='tablist' aria-label={t('洞府')}>
         {views.map(({ key, label, badge }) => (
           <button

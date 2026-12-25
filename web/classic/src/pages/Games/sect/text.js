@@ -27,6 +27,7 @@ export const getResourceNames = (t) => ({
   herb: t('灵草'),
   ore: t('玄铁'),
   rep: t('声望'),
+  essence: t('器魂'),
 });
 
 export const getRealmNames = (t) => [

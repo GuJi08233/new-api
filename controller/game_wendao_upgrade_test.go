@@ -20,11 +20,13 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	alice := env.player(0, gameTestIpA)
 	bob := env.player(0, gameTestIpB)
 
+	currentWeek, _ := wendao.WeekOf(gameCenterDay())
 	alice.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
 	foundTestSect(t, alice)
 	editWendao(t, alice, func(sv *wendao.Save) {
 		sv.Hero.Realm, sv.Hero.Layer, sv.Hero.Steps = 2, 5, 12
 		sv.Hero.Title = "seal_forger"
+		sv.Hero.Tower = &wendao.StarTower{Week: currentWeek, Floor: 9, BestFloor: 15}
 		for i := 0; i < 4; i++ {
 			id := i + 1
 			slot := wendao.EquipSlots[i]
@@ -40,6 +42,7 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	bob.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassMage})
 	editWendao(t, bob, func(sv *wendao.Save) {
 		sv.Hero.Realm, sv.Hero.Layer = 1, 3
+		sv.Hero.Tower = &wendao.StarTower{Week: currentWeek, Floor: 15, BestFloor: 15}
 		sv.Hero.GearBag = append(sv.Hero.GearBag, &wendao.Gear{
 			Id: 1, Slot: wendao.EquipWeaponCharm, Quality: 2, Element: 3, Realm: 1,
 			Base: wendao.GearAffix{Stat: "damage", Val: 8},
@@ -72,11 +75,12 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	}
 	assert.True(t, foundInGames)
 
-	// GET /api/game/wendao/rankings returns all 6 boards and personal ranks.
+	// GET /api/game/wendao/rankings returns all 7 boards and personal ranks.
 	rank := alice.ok(http.MethodGet, "/api/game/wendao/rankings", nil)
 	myRanks := rank["my_ranks"].(map[string]any)
 	assert.EqualValues(t, 1, myRanks["realm"])
 	assert.EqualValues(t, 1, myRanks["gear"])
+	assert.EqualValues(t, 2, myRanks["tower"])
 	assert.EqualValues(t, 2, myRanks["rift"])
 	assert.EqualValues(t, 1, myRanks["tribulation"])
 
@@ -93,6 +97,17 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	assert.EqualValues(t, 4, topGear["set_pieces"])
 	assert.Equal(t, "seal_forger", topGear["title"])
 	assert.Greater(t, topGear["score"].(float64), gearBoard[1].(map[string]any)["score"].(float64))
+
+	towerBoard := rank["tower"].([]any)
+	require.Len(t, towerBoard, 2)
+	topTower := towerBoard[0].(map[string]any)
+	assert.EqualValues(t, bob.user.Id, topTower["user_id"])
+	assert.EqualValues(t, 15, topTower["best_floor"])
+	assert.EqualValues(t, 15, topTower["week_floor"])
+	secondTower := towerBoard[1].(map[string]any)
+	assert.EqualValues(t, alice.user.Id, secondTower["user_id"])
+	assert.EqualValues(t, 15, secondTower["best_floor"])
+	assert.EqualValues(t, 9, secondTower["week_floor"])
 
 	riftBoard := rank["rift"].([]any)
 	require.Len(t, riftBoard, 2)
@@ -214,4 +229,42 @@ func TestWendaoP0GuardsAndReceiptReplay(t *testing.T) {
 	row, err := model.GetSectArena(player.user.Id)
 	require.NoError(t, err)
 	assert.Equal(t, 1, row.Power, "GET /sect/arena stays read-only on DB")
+}
+
+func TestWendaoBasinCollectEndpointAndIdempotency(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassRanger})
+	now := common.GetTimestamp()
+	editWendao(t, player, func(sv *wendao.Save) {
+		sv.Hero.Realm = 2
+		sv.Hero.Cave[wendao.RoomQuiet] = 2
+		sv.Hero.Cave[wendao.RoomForge] = 2
+		sv.Hero.BasinAt = now - 6*3600
+	})
+
+	heroState := player.ok(http.MethodGet, "/api/game/wendao/hero", nil)
+	basin := heroState["hero"].(map[string]any)["basin"].(map[string]any)
+	assert.Equal(t, true, basin["unlocked"])
+	assert.Equal(t, true, basin["can_collect"])
+	pendingStone := int(basin["pending"].(map[string]any)["stone"].(float64))
+	pendingEssence := int(basin["pending"].(map[string]any)["essence"].(float64))
+	assert.Positive(t, pendingStone)
+	assert.Positive(t, pendingEssence)
+
+	stoneBefore := int(heroState["res"].(map[string]any)["stone"].(float64))
+	essenceBefore := int(heroState["hero"].(map[string]any)["essence"].(float64))
+
+	req := map[string]any{"action": "collect_basin", "request_id": "basin-collect-1"}
+	collected := player.ok(http.MethodPost, "/api/game/wendao/hero/action", req)
+	assert.EqualValues(t, stoneBefore+pendingStone, collected["res"].(map[string]any)["stone"])
+	assert.EqualValues(t, essenceBefore+pendingEssence, collected["hero"].(map[string]any)["essence"])
+	assert.Equal(t, false, collected["hero"].(map[string]any)["basin"].(map[string]any)["can_collect"])
+
+	replayed := player.ok(http.MethodPost, "/api/game/wendao/hero/action", req)
+	assert.Equal(t, true, replayed["replayed"])
+	assert.EqualValues(t, stoneBefore+pendingStone, replayed["res"].(map[string]any)["stone"])
+	assert.EqualValues(t, essenceBefore+pendingEssence, replayed["hero"].(map[string]any)["essence"])
 }

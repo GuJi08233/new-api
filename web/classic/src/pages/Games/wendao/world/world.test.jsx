@@ -123,6 +123,7 @@ function createSemiMock() {
     Button: ({ children, onClick, disabled, ...props }) => (
       <button
         type='button'
+        data-testid={props['data-testid']}
         aria-label={props['aria-label']}
         aria-pressed={props['aria-pressed']}
         onClick={onClick}
@@ -314,8 +315,11 @@ let helpers;
 let WendaoContext;
 let WendaoPanelContext;
 let WendaoConfirmProvider;
+let DungeonTextProvider;
 let SectTextProvider;
 let World;
+let MapPanel;
+let StoryDialog;
 let ArmsPanel;
 let TravelPanel;
 let TravelNotice;
@@ -331,8 +335,11 @@ beforeAll(async () => {
   helpers = await import('../../../../helpers');
   ({ WendaoContext, WendaoPanelContext } = await import('../store'));
   ({ WendaoConfirmProvider } = await import('../confirm'));
+  ({ DungeonTextProvider } = await import('../../dungeon/parts'));
   ({ SectTextProvider } = await import('../../sect/parts'));
   ({ default: World } = await import('./World'));
+  ({ default: MapPanel } = await import('../journey/MapPanel'));
+  ({ default: StoryDialog } = await import('../journey/StoryDialog'));
   ({ default: ArmsPanel } = await import('./ArmsPanel'));
   ({ default: TravelPanel } = await import('./TravelPanel'));
   ({ default: TravelNotice } = await import('./TravelNotice'));
@@ -1119,5 +1126,300 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(
       rendered.root.findAllByProps({ 'data-testid': 'world-tide-pick-a' }),
     ).toHaveLength(0);
+  });
+
+  test('World renders regional mystery cards for Chixia, Beiming & Wanyao and preserves return origin on jump', async () => {
+    const regionalJourneyNodes = [
+      { id: 'c2_arrive', chapter: 1, kind: 'story', requires: [], exp: 0, first: {}, repeat: {} },
+      { id: 'c2_boss', chapter: 1, kind: 'boss', requires: ['c2_arrive'], exp: 250, first: {}, repeat: {} },
+      { id: 'cx_ruin', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['c2_arrive'], options: [{ key: 'rekindle', reward: {} }, { key: 'quench', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'cx_ember', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['cx_ruin'], options: [{ key: 'amber_flame', reward: {} }, { key: 'crimson_forge', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'cx_legacy', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['cx_ember', 'c2_boss'], exp: 0, first: { stone: 60, herb: 40 }, repeat: {} },
+      { id: 'c3_arrive', chapter: 2, kind: 'story', requires: [], exp: 0, first: {}, repeat: {} },
+      { id: 'c3_drake', chapter: 2, kind: 'boss', requires: ['c3_arrive'], exp: 250, first: {}, repeat: {} },
+      { id: 'bm_stele', chapter: 2, kind: 'story', side: 'beiming_blade', requires: ['c3_arrive'], options: [{ key: 'listen', reward: {} }, { key: 'draw', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'bm_echo', chapter: 2, kind: 'story', side: 'beiming_blade', requires: ['bm_stele'], options: [{ key: 'still_frost', reward: {} }, { key: 'shatter_ice', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'bm_oath', chapter: 2, kind: 'story', side: 'beiming_blade', requires: ['bm_echo', 'c3_drake'], exp: 0, first: { stone: 100, ore: 50 }, repeat: {} },
+      { id: 'c4_arrive', chapter: 3, kind: 'story', requires: [], exp: 0, first: {}, repeat: {} },
+      { id: 'c4_boss', chapter: 3, kind: 'boss', requires: ['c4_arrive'], exp: 250, first: {}, repeat: {} },
+      { id: 'wy_shrine', chapter: 3, kind: 'story', side: 'wanyao_bell', requires: ['c4_arrive'], options: [{ key: 'ring', reward: {} }, { key: 'offer', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'wy_mist', chapter: 3, kind: 'story', side: 'wanyao_bell', requires: ['wy_shrine'], options: [{ key: 'follow_chime', reward: {} }, { key: 'follow_scent', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'wy_pact', chapter: 3, kind: 'story', side: 'wanyao_bell', requires: ['wy_mist', 'c4_boss'], exp: 0, first: { stone: 150, herb: 60 }, repeat: {} },
+    ];
+
+    const shell = makeShellValue({
+      info: {
+        world: {
+          contract_tries: 2,
+          regions: [{ sect: 'qinglan' }, { sect: 'chixia' }, {}, {}, {}],
+        },
+        journey: { chapters: 5, nodes: regionalJourneyNodes },
+      },
+      focus: { part: 'world', region: 1, seq: 11 },
+      heroState: {
+        hero: {
+          class: 'warrior',
+          realm: 3,
+          layer: 1,
+          nodes: {
+            c2_arrive: { clears: 1 },
+            cx_ruin: { clears: 1, pick: 'rekindle' },
+            c3_arrive: { clears: 1 },
+            c3_drake: { clears: 1 },
+            bm_stele: { clears: 1, pick: 'draw' },
+            bm_echo: { clears: 1, pick: 'shatter_ice' },
+            bm_oath: { clears: 1 },
+          },
+          open: ['cx_ember', 'c4_arrive'],
+        },
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+      worldState: {
+        travel: SAMPLE_TRAVEL,
+        meditation: SAMPLE_MEDITATION,
+        riftActive: false,
+        duelBook: { ...SAMPLE_BOOK, open: [true, true, true, true, false] },
+        standing: { identity: 'loose', realm: 3 },
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+    });
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <WendaoPanelContext.Provider
+              value={{ panelKey: 'world', isActive: true }}
+            >
+              <World />
+            </WendaoPanelContext.Provider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    // 赤霞原显示「残炉寻火」1/3 并携带返回来源跳转至火髓试炼
+    const cxCard = rendered.root.findByProps({
+      'data-testid': 'world-regional-rumor-chixia_furnace',
+    });
+    expect(nodeText(cxCard)).toContain('残炉寻火');
+    expect(nodeText(cxCard)).toContain('1 / 3');
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'world-regional-enter-chixia_furnace' })
+        .props.onClick();
+    });
+    expect(shell.go).toHaveBeenCalledWith({
+      part: 'journey',
+      tab: 'map',
+      chapter: 1,
+      node: 'cx_ember',
+      layer: 'chixia_furnace',
+      from: { part: 'world', region: 1 },
+    });
+
+    // 切换至北冥寒渊显示「冰碑听剑」3/3 与「破冰剑啸」徽记
+    const pills = rendered.root
+      .findByProps({ 'data-testid': 'world-region-pills' })
+      .findAllByType('button');
+    await act(async () => pills[2].props.onClick());
+    const bmCard = rendered.root.findByProps({
+      'data-testid': 'world-regional-rumor-beiming_blade',
+    });
+    expect(nodeText(bmCard)).toContain('冰碑听剑');
+    expect(nodeText(bmCard)).toContain('3 / 3');
+    expect(nodeText(bmCard)).toContain('破冰剑啸');
+
+    // 切换至万妖林显示「青狐问铃」0/3 未解锁前置提示
+    await act(async () => pills[3].props.onClick());
+    const wyCard = rendered.root.findByProps({
+      'data-testid': 'world-regional-rumor-wanyao_bell',
+    });
+    expect(nodeText(wyCard)).toContain('青狐问铃');
+    expect(nodeText(wyCard)).toContain('0 / 3');
+    expect(nodeText(wyCard)).toContain('先到万妖林口');
+  });
+
+  test('MapPanel filters new regional quests from main chapters and auto-switches to 3-node submap layer', async () => {
+    const nodes = [
+      { id: 'c2_arrive', chapter: 1, kind: 'story', requires: [], exp: 0, first: {}, repeat: {} },
+      { id: 'c2_boss', chapter: 1, kind: 'boss', requires: ['c2_arrive'], enemies: ['flame_lord'], scale: [98, 90], exp: 250, first: {}, repeat: {} },
+      { id: 'cx_ruin', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['c2_arrive'], options: [{ key: 'rekindle', reward: {} }, { key: 'quench', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'cx_ember', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['cx_ruin'], options: [{ key: 'amber_flame', reward: {} }, { key: 'crimson_forge', reward: {} }], exp: 0, first: {}, repeat: {} },
+      { id: 'cx_legacy', chapter: 1, kind: 'story', side: 'chixia_furnace', requires: ['cx_ember', 'c2_boss'], exp: 0, first: { stone: 60, herb: 40 }, repeat: {} },
+    ];
+    const info = { chapters: 5, companion_max: 2, nodes };
+    const hero = {
+      identity: 'loose',
+      class: 'warrior',
+      realm: 1,
+      layer: 1,
+      nodes: { c2_arrive: { clears: 1 }, cx_ruin: { clears: 1, pick: 'rekindle' } },
+      open: ['c2_boss', 'cx_ember'],
+      ready: {},
+      repeats_left: 10,
+      companions: [],
+    };
+    const onReturnOrigin = mock(() => {});
+
+    const renderMap = (extra = {}) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoConfirmProvider>
+          <DungeonTextProvider>
+            <SectTextProvider>
+              <MapPanel
+                info={info}
+                hero={hero}
+                now={1000}
+                busy={false}
+                selected={null}
+                nodeSheetOpen={false}
+                onSelect={() => {}}
+                onCloseNode={() => {}}
+                onVisit={() => Promise.resolve(null)}
+                onFight={() => {}}
+                onStory={() => {}}
+                {...extra}
+              />
+            </SectTextProvider>
+          </DungeonTextProvider>
+        </WendaoConfirmProvider>
+      </I18nextProvider>
+    );
+
+    // 主图过滤 cx_* 节点，第二章主线分母只计主线(1/2)
+    await act(async () => {
+      rendered = create(renderMap({}));
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-node-id': 'cx_ruin' }),
+    ).toHaveLength(0);
+    expect(nodeText(rendered.root)).toContain('赤霞原 · 1/2');
+
+    // focus.node=cx_ember 自动切入「残炉寻火」三节点子图层并支持原路返回世界
+    await act(async () => {
+      rendered.update(
+        renderMap({
+          selected: 'cx_ember',
+          focus: { part: 'journey', node: 'cx_ember', seq: 21 },
+          returnOrigin: { part: 'world', region: 1 },
+          onReturnOrigin,
+        }),
+      );
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'regional-submap-canvas-chixia_furnace',
+      }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'regional-landmark-cx_ember' }),
+    ).toHaveLength(1);
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'regional-return-world' })
+        .props.onClick();
+    });
+    expect(onReturnOrigin).toHaveBeenCalledWith({ part: 'world', region: 1 });
+  });
+
+  test('StoryDialog regional_branch puzzle shows clue, rejects wrong branch, submits matching branch, and guards missing pick', async () => {
+    globalThis.window.matchMedia = () => ({ matches: true });
+    const onDone = mock(() => Promise.resolve(true));
+    const onClose = mock(() => {});
+    const lines = [{ who: 'narrator', text: '石台中央悬着地心火髓。' }];
+    const choices = [
+      { key: 'amber_flame', label: '琥珀文火' },
+      { key: 'crimson_forge', label: '赤铜武火' },
+    ];
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <StoryDialog
+            lines={lines}
+            chapter={1}
+            title='火髓试炼'
+            doneLabel='确认'
+            choices={choices}
+            puzzle={{
+              kind: 'regional_branch',
+              side: 'chixia_furnace',
+              startPick: 'rekindle',
+              review: false,
+            }}
+            onDone={onDone}
+            onClose={onClose}
+          />
+        </I18nextProvider>,
+      );
+    });
+
+    // 回看线索
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'regional-puzzle-clue-btn' })
+        .props.onClick();
+    });
+    expect(
+      nodeText(
+        rendered.root.findByProps({ 'data-testid': 'regional-puzzle-clue' }),
+      ),
+    ).toContain('琥珀文火');
+
+    // 误选跨路线选项被本地拦截并提示线索
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'regional-choice-crimson_forge' })
+        .props.onClick();
+    });
+    expect(onDone).not.toHaveBeenCalled();
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'regional-puzzle-error' }),
+    ).toBeDefined();
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'regional-puzzle-hint' }),
+    ).toBeDefined();
+
+    // 选择匹配路线正常提交
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'regional-choice-amber_flame' })
+        .props.onClick();
+    });
+    expect(onDone).toHaveBeenCalledWith('amber_flame');
+
+    // 缺少前置抉择时安全提示并禁用选项按钮
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <StoryDialog
+            lines={lines}
+            chapter={1}
+            title='火髓试炼'
+            doneLabel='确认'
+            choices={choices}
+            puzzle={{
+              kind: 'regional_branch',
+              side: 'chixia_furnace',
+              startPick: '',
+              review: false,
+            }}
+            onDone={onDone}
+            onClose={onClose}
+          />
+        </I18nextProvider>,
+      );
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'regional-choice-amber_flame',
+      }),
+    ).toHaveLength(0);
+    expect(nodeText(rendered.root)).toContain('无法读取前置抉择记录');
   });
 });

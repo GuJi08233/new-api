@@ -536,3 +536,195 @@ func TestEquipBatchDismantleAndProtection(t *testing.T) {
 	require.Len(t, h.GearBag, 3)
 	assert.Equal(t, []int{1, 2, 6}, []int{h.GearBag[0].Id, h.GearBag[1].Id, h.GearBag[2].Id})
 }
+
+func TestEquipEnchantRulesModsScoreAndHasEnchantedGear(t *testing.T) {
+	rules := EquipRulesOf()
+	assert.Equal(t, EnchantMinForge, rules.EnchantMinForge)
+	assert.Equal(t, EnchantEssenceCost, rules.EnchantEssence)
+	assert.Equal(t, EnchantStoneCost, rules.EnchantStone)
+	assert.Equal(t, RareFruit, rules.EnchantRare)
+	assert.Equal(t, EnchantScoreBonus, rules.EnchantScore)
+	assert.Equal(t, InheritStonePerLevel, rules.InheritStonePerLevel)
+	require.Len(t, rules.Enchants, 6)
+
+	wantMods := map[string]doufa.Mods{
+		"edge":   {Damage: 6},
+		"swift":  {Speed: 6},
+		"spirit": {Regen: 10},
+		"guard":  {Vigor: 18},
+		"haste":  {Haste: 5},
+		"focus":  {Focus: 5},
+	}
+	for _, r := range GearEnchants {
+		want, ok := wantMods[r.Key]
+		require.True(t, ok, "unexpected enchant %q", r.Key)
+		assert.Equal(t, want, r.Mods)
+	}
+
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 5000, Herb: 500, Ore: 500}
+	s.Rare[RareFruit] = 5
+	h.Essence = 500
+
+	g := &Gear{
+		Id: 1, Slot: EquipWeaponCharm, Quality: 3, Element: 0, Realm: 2, Enhance: 2,
+		Base:    GearAffix{Stat: "damage", Val: 20},
+		Affixes: []GearAffix{{Stat: "speed", Val: 5}},
+	}
+	h.GearBag = []*Gear{g}
+	h.NextGear = 1
+	h.Equipped[EquipWeaponCharm] = 1
+	assert.False(t, h.HasEnchantedGear())
+
+	// Forge < 2 cannot enchant.
+	h.Cave[RoomForge] = 1
+	_, err := save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Invalid enchant key or gear ID fails with ErrAction.
+	h.Cave[RoomForge] = EnchantMinForge
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "bogus"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 999, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Missing essence, stone, or zhuguo fails with ErrCost without mutating state.
+	h.Essence = EnchantEssenceCost - 1
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	h.Essence = 500
+	s.Res.Stone = EnchantStoneCost - 1
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	s.Res.Stone = 5000
+	s.Rare[RareFruit] = 0
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, "", g.Enchant)
+	assert.False(t, h.HasEnchantedGear())
+
+	// Enchant with "edge" (+6% Damage, +18 score) succeeds and updates Mods, Score, EquipSummary, and HasEnchantedGear.
+	s.Rare[RareFruit] = 4
+	baseScore := g.Score()
+	baseMods := g.Mods()
+	evs := heroAct(t, save, HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"})
+	assert.Contains(t, evs, Ev{K: "gear_enchant", S: "edge", N: 1})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: -EnchantEssenceCost})
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: -EnchantStoneCost})
+	assert.Contains(t, evs, Ev{K: "rare", S: RareFruit, N: -1})
+	assert.Equal(t, "edge", g.Enchant)
+	assert.Equal(t, 500-EnchantEssenceCost, h.Essence)
+	assert.Equal(t, 5000-EnchantStoneCost, s.Res.Stone)
+	assert.Equal(t, 3, s.Rare[RareFruit])
+	assert.True(t, h.HasEnchantedGear())
+	assert.Equal(t, baseScore+EnchantScoreBonus, g.Score())
+	assert.Equal(t, baseMods.Damage+6, g.Mods().Damage)
+	sum := h.EquipSummary()
+	assert.Equal(t, g.Score(), sum.Score)
+	assert.Equal(t, g.Mods(), sum.TotalMods)
+
+	// Re-applying identical enchant fails with ErrUnavailable; replacing with "guard" swaps bonus cleanly.
+	_, err = save.HeroApply(HeroAction{Type: "enchant_gear", Index: 1, Option: "edge"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	evs = heroAct(t, save, HeroAction{Type: "enchant_gear", Index: 1, Option: "guard"})
+	assert.Contains(t, evs, Ev{K: "gear_enchant", S: "guard", N: 1})
+	assert.Equal(t, "guard", g.Enchant)
+	assert.Equal(t, baseMods.Damage, g.Mods().Damage)
+	assert.Equal(t, baseMods.Vigor+18, g.Mods().Vigor)
+	assert.Equal(t, baseScore+EnchantScoreBonus, g.Score())
+
+	// Enchanted gear stays strictly valid inside doufa.New and never leaks into Nine-Abyss Rift.
+	setup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	_, err = doufa.New(1, setup)
+	require.NoError(t, err)
+	run, err := doufa.NewRun(1, dungeon.ClassWarrior, nil)
+	require.NoError(t, err)
+	assert.Equal(t, doufa.Mods{}, run.Mods())
+}
+
+func TestEquipInheritGearAndProtection(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 1000, Herb: 200, Ore: 200}
+
+	target := &Gear{
+		Id: 1, Slot: EquipWeaponCharm, Quality: 4, Element: 0, Realm: 2, Enhance: 1, Enchant: "focus",
+		Base:    GearAffix{Stat: "damage", Val: 24},
+		Affixes: []GearAffix{{Stat: "haste", Val: 8}},
+	}
+	donorOK := &Gear{
+		Id: 2, Slot: EquipWeaponCharm, Quality: 2, Element: 1, Realm: 1, Enhance: 4,
+		Base:    GearAffix{Stat: "damage", Val: 15},
+		Affixes: []GearAffix{{Stat: "speed", Val: 6}},
+	}
+	donorPreset := &Gear{
+		Id: 3, Slot: EquipWeaponCharm, Quality: 3, Element: 2, Realm: 1, Enhance: 5,
+		Base: GearAffix{Stat: "damage", Val: 19},
+	}
+	donorOtherSlot := &Gear{
+		Id: 4, Slot: EquipRobe, Quality: 2, Element: 0, Realm: 1, Enhance: 5,
+		Base: GearAffix{Stat: "vigor", Val: 38},
+	}
+	donorLower := &Gear{
+		Id: 5, Slot: EquipWeaponCharm, Quality: 1, Element: 3, Realm: 0, Enhance: 1,
+		Base: GearAffix{Stat: "damage", Val: 8},
+	}
+	h.GearBag = []*Gear{target, donorOK, donorPreset, donorOtherSlot, donorLower}
+	h.NextGear = 5
+	h.Equipped = map[string]int{EquipWeaponCharm: 1, EquipRobe: 4}
+	h.BuildPresets = []*BuildPreset{{Name: "保留套", Equip: map[string]int{EquipWeaponCharm: 3}}}
+
+	// Invalid IDs / self / mismatched slot -> ErrAction.
+	_, err := save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 999}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 4}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Donor enhance <= target enhance -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 5}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Equipped donor -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 5, Target: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Preset-protected donor -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 3}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Insufficient stone fails with ErrCost without mutating bag or target.
+	needStone := InheritGearCost(donorOK.Enhance)
+	assert.Equal(t, 200, needStone)
+	s.Res.Stone = needStone - 1
+	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 2}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, 1, target.Enhance)
+	assert.Len(t, h.GearBag, 5)
+
+	// Valid inheritance: transfers +4 to equipped target, consumes donor, deducts 200 stone, refunds 50% base essence.
+	s.Res.Stone = 1000
+	wantRefund := InheritRefundEssence(donorOK)
+	assert.Equal(t, (dismantleEssence[2]+1*2)/2, wantRefund)
+	essBefore := h.Essence
+	evs := heroAct(t, save, HeroAction{Type: "inherit_gear", Index: 1, Target: 2})
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: -needStone})
+	assert.Contains(t, evs, Ev{K: "gear_inherit", N: 4, V: 1})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: wantRefund})
+	assert.Equal(t, 4, target.Enhance)
+	assert.Equal(t, "focus", target.Enchant, "target enchant preserved")
+	assert.Equal(t, 1000-needStone, s.Res.Stone)
+	assert.Equal(t, essBefore+wantRefund, h.Essence)
+	assert.Len(t, h.GearBag, 4)
+	_, stillThere := h.gearByID(2)
+	assert.Nil(t, stillThere)
+
+	// Idempotent replay via Save.Admit prevents re-executing inherit_gear or enchant_gear.
+	sum, err := RequestSum(HeroAction{Type: "inherit_gear", Index: 1, Target: 2})
+	require.NoError(t, err)
+	require.NoError(t, save.Admit("req-inherit-1", sum, 100))
+	assert.ErrorIs(t, save.Admit("req-inherit-1", sum, 101), ErrReplayed)
+}

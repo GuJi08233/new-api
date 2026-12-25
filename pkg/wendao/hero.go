@@ -32,8 +32,9 @@ type Hero struct {
 	Steps int `json:"steps,omitempty"`
 	// QiReady 是下一颗聚气丹什么时候能服(与弟子相同，服一颗要等丹力化开)。
 	QiReady int64 `json:"qi_ready,omitempty"`
-	// Cave 是洞府里每间屋子的等级(cave.go)。
-	Cave map[string]int `json:"cave,omitempty"`
+	// Cave 是洞府里每间屋子的等级(cave.go)，BasinAt 是灵脉聚宝盆上次收取或开启的时间戳。
+	Cave    map[string]int `json:"cave,omitempty"`
+	BasinAt int64          `json:"basin_at,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -54,6 +55,8 @@ type Hero struct {
 	BeastDex  map[string]int `json:"beast_dex,omitempty"`
 	// Weekly 是这一周的周天试炼(weekly.go)，打败第一章首领之前为 nil。
 	Weekly *Weekly `json:"weekly,omitempty"`
+	// Tower 是每周轮换双词缀的星渊无尽塔进度(tower.go)。
+	Tower *StarTower `json:"tower,omitempty"`
 	// Day 与 DayRepeats、Salvaged 记今天重复通过节点拿了几次资源、拆解了几张功法。
 	Day        string      `json:"day"`
 	DayRepeats int         `json:"day_repeats"`
@@ -96,10 +99,11 @@ type NodeRecord struct {
 // HeroBattle 记下历练斗法所在节点、问心阶级数或周天试炼的周与关卡，以及服务端发出的开局快照。
 // Carried 是已经生效并消耗的丹符，Team 与 Beast 用于结算经验和落败受伤。
 type HeroBattle struct {
-	Node  string `json:"node"`
-	Step  int    `json:"step,omitempty"`
-	Trial int    `json:"trial,omitempty"`
-	Week  string `json:"week,omitempty"`
+	Node       string `json:"node"`
+	Step       int    `json:"step,omitempty"`
+	Trial      int    `json:"trial,omitempty"`
+	TowerFloor int    `json:"tower_floor,omitempty"`
+	Week       string `json:"week,omitempty"`
 	// Run 只在迁移旧版卡牌战斗时读取；新战斗只保存 Fight。
 	Run       *dungeon.Run `json:"run,omitempty"`
 	Fight     *Duel        `json:"fight,omitempty"`
@@ -388,6 +392,7 @@ func (h *Hero) addExp(gain float64) []Ev {
 
 // tick 结算从上次到 now 的闭关修为(最多 OfflineCap 秒)，打仗时也在修炼。
 func (h *Hero) tick(s *Sect, now int64) []Ev {
+	h.ensureBasinStarted(now)
 	if now <= h.Last {
 		return nil
 	}
@@ -467,13 +472,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	}
 	evs := append(h.tick(s, now), h.hatchBeasts(now)...)
 	h.rollWeekly(day)
+	h.rollTower(day)
 	if h.Battle != nil && a.Type != "sync" && a.Type != "flee" {
 		return nil, ErrUnavailable
 	}
-	if sv.Duels != nil && sv.Duels.Active != nil && (a.Type == "fight" || a.Type == "climb" || a.Type == "trial") {
+	if sv.Duels != nil && sv.Duels.Active != nil && (a.Type == "fight" || a.Type == "climb" || a.Type == "trial" || a.Type == "tower") {
 		return nil, ErrUnavailable
 	}
-	if (h.Travel != nil || h.Meditation != nil) && (a.Type == "fight" || a.Type == "climb" || a.Type == "trial") {
+	if (h.Travel != nil || h.Meditation != nil) && (a.Type == "fight" || a.Type == "climb" || a.Type == "trial" || a.Type == "tower") {
 		return nil, ErrUnavailable
 	}
 	var more []Ev
@@ -506,12 +512,19 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		err = h.climb(s, a.Team, seed, now)
 	case "trial":
 		err = h.trial(s, a.Index, a.Team, seed, now)
+	case "tower":
+		err = h.challengeTower(s, a.Team, seed, now)
 	case "craft":
 		more, err = h.craft(s, a.Item, a.Count)
 	case "qi":
 		more, err = h.takeQi(s, a.Item, now)
 	case "room":
 		more, err = h.buildRoom(s, a.Item)
+		if err == nil {
+			h.ensureBasinStarted(now)
+		}
+	case "collect_basin":
+		more, err = h.collectBasin(s, now)
 	case "refine":
 		more, err = h.refine(s, a.Item)
 	case "forge_gear":
@@ -528,6 +541,10 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.dismantleGear(s, a.Index)
 	case "batch_dismantle_gear":
 		more, err = h.batchDismantleGear(s, a.Grade)
+	case "enchant_gear":
+		more, err = h.enchantGear(s, a.Index, a.Option)
+	case "inherit_gear":
+		more, err = h.inheritGear(s, a.Index, a.Target)
 	case "save_build_preset":
 		err = h.saveBuildPreset(a.Index, a.Name)
 	case "apply_build_preset":
@@ -741,15 +758,27 @@ func (h *Hero) visit(s *Sect, id, option string, now int64) ([]Ev, error) {
 	if h.GatherReady(n, now) > 0 {
 		return nil, ErrUnavailable
 	}
-	if n.Id == "ql_cave" {
+	// 山河奇遇解谜节点校验：答案必须与前置起始节点的抉择一致，前置抉择缺失时拒绝写入。
+	var puzzleSource string
+	var puzzleMap map[string]string
+	switch n.Id {
+	case "ql_cave":
+		puzzleSource = "ql_well"
+		puzzleMap = map[string]string{"lamp": "spring_pine_moon", "reflection": "moon_pine_spring"}
+	case "cx_ember":
+		puzzleSource = "cx_ruin"
+		puzzleMap = map[string]string{"rekindle": "amber_flame", "quench": "crimson_forge"}
+	case "bm_echo":
+		puzzleSource = "bm_stele"
+		puzzleMap = map[string]string{"listen": "still_frost", "draw": "shatter_ice"}
+	case "wy_mist":
+		puzzleSource = "wy_shrine"
+		puzzleMap = map[string]string{"ring": "follow_chime", "offer": "follow_scent"}
+	}
+	if puzzleSource != "" {
 		var want string
-		if well := h.Nodes["ql_well"]; well != nil {
-			switch well.Pick {
-			case "lamp":
-				want = "spring_pine_moon"
-			case "reflection":
-				want = "moon_pine_spring"
-			}
+		if prev := h.Nodes[puzzleSource]; prev != nil {
+			want = puzzleMap[prev.Pick]
 		}
 		if want == "" {
 			return nil, ErrUnavailable
@@ -759,6 +788,19 @@ func (h *Hero) visit(s *Sect, id, option string, now int64) ([]Ev, error) {
 		}
 	}
 	evs := h.clear(s, n, now)
+	var bonusEssence int
+	switch n.Id {
+	case "cx_legacy":
+		bonusEssence = 25
+	case "bm_oath":
+		bonusEssence = 35
+	case "wy_pact":
+		bonusEssence = 45
+	}
+	if bonusEssence > 0 {
+		h.Essence += bonusEssence
+		evs = append(evs, Ev{K: "hero_essence", N: bonusEssence})
+	}
 	if pick == nil {
 		return evs, nil
 	}
@@ -867,12 +909,13 @@ func (h *Hero) climb(s *Sect, team []int, seed uint64, now int64) error {
 	return h.startBattle(s, &HeroBattle{Step: st.Step}, st.Kind, st.Enemies, st.HP, st.Dmg, team, battleRules{}, seed, now)
 }
 
-// battleRules 是周天试炼的天象对主角这一边的改动：Bare 不带丹符、随行弟子与灵兽，Strength、Block 是开战多的力量与护体。
-// 主线节点与问心阶为零值。
+// battleRules 是周天试炼的天象或星渊无尽塔词缀对主角这一边的改动：Bare 不带丹符、随行弟子与灵兽，
+// Strength、Block 是开战多的力量与护体，ExtraMods 是星渊词缀的额外历练斗法加成。主线节点与问心阶为零值。
 type battleRules struct {
-	Bare     bool
-	Strength int
-	Block    int
+	Bare      bool
+	Strength  int
+	Block     int
+	ExtraMods doufa.Mods
 }
 
 // JourneySetup 把主角养成与一组历练敌人换成斗法开局。境界、层数、洞府、祭炼、丹药与参悟均在此生效，
@@ -948,10 +991,14 @@ func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []s
 	if battle.Trial > 0 && h.Weekly != nil {
 		chapter = h.Weekly.Chapter
 	}
+	if battle.TowerFloor > 0 {
+		chapter = MaxRealm
+	}
 	setup := h.JourneySetup(kind, enemies, hp, dmg, chapter)
 	setup.Mods.Damage += 5 * rules.Strength
 	setup.Mods.Vigor += rules.Block
 	setup.Mods.Ward += rules.Block / 12
+	addMods(&setup.Mods, rules.ExtraMods)
 	carried := []string{}
 	if rules.Bare {
 		setup.Beast = nil
@@ -1072,7 +1119,11 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 	}
 	battle := h.Battle
 	if !f.Won {
-		evs := append([]Ev{{K: "hero_lost", S: battle.Node, N: battle.Step}}, h.injureTeam(s, now)...)
+		lostN := battle.Step
+		if battle.TowerFloor > 0 {
+			lostN = battle.TowerFloor
+		}
+		evs := append([]Ev{{K: "hero_lost", S: battle.Node, N: lostN}}, h.injureTeam(s, now)...)
 		h.endBattle()
 		h.Stats.Losses++
 		return append(evs, h.reviewDefeat(s, battle, f, now)...), nil
@@ -1093,6 +1144,10 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		evs, kind, chapter = h.clearTrial(s, battle)
 		evs = append(evs, h.rewardBeast(battle.Beast, kind, chapter)...)
 		evs = append(evs, h.RollGearDrop(s, chapter, kind)...)
+	} else if battle.TowerFloor > 0 {
+		var kind string
+		evs, exp, kind = h.clearTowerFloor(s, battle)
+		evs = append(evs, h.rewardBeast(battle.Beast, kind, MaxRealm)...)
 	} else {
 		n := JourneyNodeOf(battle.Node)
 		evs, exp = h.clear(s, n, now), n.Exp
@@ -1158,9 +1213,10 @@ type HeroView struct {
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
 	Companions []CompanionView `json:"companions"`
-	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级。
+	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态。
 	Cave    map[string]int `json:"cave"`
 	RoomCap int            `json:"room_cap"`
+	Basin   *BasinView     `json:"basin,omitempty"`
 	// Block 是开战时的护体；Refine、Bless 是法宝的祭炼等级与祝福，RefineBonus 是戴着的法宝祭炼给的加成。
 	Block        int              `json:"block"`
 	Refine       map[string]int   `json:"refine"`
@@ -1187,6 +1243,8 @@ type HeroView struct {
 	BeastSlots     int              `json:"beast_slots"`
 	// Weekly 是这一周的周天试炼，还没开放时为空。
 	Weekly *WeeklyView `json:"weekly,omitempty"`
+	// Tower 是星渊无尽塔的本周进度、历史纪录与下一层预览。
+	Tower *StarTowerView `json:"tower,omitempty"`
 	// Sheet 是生命、开战力量与护体、闭关速度的来源。
 	Sheet StatSheet `json:"sheet"`
 	// 本命法器行囊、四槽位穿戴、器魂、主激活五行套装、汇总加成与 3 套流派配装方案。
@@ -1246,11 +1304,12 @@ type CompanionView struct {
 
 // HeroBattleView 是正在打的一场仗。
 type HeroBattleView struct {
-	Token   string   `json:"token"`
-	Node    string   `json:"node"`
-	Step    int      `json:"step,omitempty"`
-	Trial   int      `json:"trial,omitempty"`
-	Week    string   `json:"week,omitempty"`
+	Token      string   `json:"token"`
+	Node       string   `json:"node"`
+	Step       int      `json:"step,omitempty"`
+	Trial      int      `json:"trial,omitempty"`
+	TowerFloor int      `json:"tower_floor,omitempty"`
+	Week       string   `json:"week,omitempty"`
 	Team    []int    `json:"team"`
 	Beast   int      `json:"beast,omitempty"`
 	Issued  int64    `json:"issued"`
@@ -1284,7 +1343,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Nodes: h.Nodes, Open: []string{}, Ready: map[string]int64{}, Stats: h.Stats, Now: now,
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
-		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
+		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now), Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut,
 		BeastDex: h.BeastDexView(), BeastBonds: h.BeastBondSummary(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
@@ -1359,7 +1418,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		}
 	}
 	if h.Battle != nil {
-		v.Battle = &HeroBattleView{Node: h.Battle.Node, Step: h.Battle.Step, Trial: h.Battle.Trial, Week: h.Battle.Week,
+		v.Battle = &HeroBattleView{Node: h.Battle.Node, Step: h.Battle.Step, Trial: h.Battle.Trial,
+			TowerFloor: h.Battle.TowerFloor, Week: h.Battle.Week,
 			Token: h.Battle.Token, Team: h.Battle.Team, Beast: h.Battle.Beast, Carried: h.Battle.Carried}
 		if h.Battle.Fight != nil {
 			v.Battle.Issued = h.Battle.Fight.Issued
@@ -1367,6 +1427,13 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	}
 	if w := h.weeklyAt(day); w != nil {
 		v.Weekly = &WeeklyView{Weekly: w, Ends: WeekEnd(day)}
+	}
+	week, _ := WeekOf(day)
+	if tv := h.TowerView(week); tv != nil {
+		if tv.Unlocked {
+			tv.Ends = WeekEnd(day)
+		}
+		v.Tower = tv
 	}
 	return v
 }

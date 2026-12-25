@@ -20,6 +20,13 @@ const (
 	// quietCultivate 是静室每级让主角闭关快多少，springHP 是灵泉每级多几点最大生命。
 	quietCultivate = 0.06
 	springHP       = 3
+
+	// BasinUnlockLevels 是开启洞府「灵脉聚宝盆」所需的洞府屋子总等级门槛。
+	BasinUnlockLevels = 4
+	// BasinMinSeconds 是收取灵脉聚宝盆所需的最少凝聚秒数（10 分钟）。
+	BasinMinSeconds int64 = 600
+	// BasinCapSeconds 是灵脉聚宝盆的最大凝聚上限秒数（24 小时）。
+	BasinCapSeconds int64 = 24 * 3600
 )
 
 // RoomOrder 是洞府的屋子，按页面上的顺序。
@@ -99,4 +106,139 @@ func CaveRulesOf() CaveRules {
 		}
 	}
 	return rules
+}
+
+// BasinYield 是灵脉聚宝盆的每小时产率或当前凝聚收益（仅限修仙资源与器魂，绝不含游戏币）。
+type BasinYield struct {
+	Stone   int `json:"stone"`
+	Herb    int `json:"herb"`
+	Ore     int `json:"ore"`
+	Essence int `json:"essence"`
+}
+
+// BasinView 是洞府「灵脉聚宝盆」在当前时刻的状态视图。
+type BasinView struct {
+	Unlocked    bool       `json:"unlocked"`
+	TotalLevels int        `json:"total_levels"`
+	NeedLevels  int        `json:"need_levels"`
+	BasinAt     int64      `json:"basin_at,omitempty"`
+	Elapsed     int64      `json:"elapsed"`
+	CapSeconds  int64      `json:"cap_seconds"`
+	MinSeconds  int64      `json:"min_seconds"`
+	FillPct     int        `json:"fill_pct"`
+	Full        bool       `json:"full"`
+	CanCollect  bool       `json:"can_collect"`
+	Rates       BasinYield `json:"rates"`
+	Pending     BasinYield `json:"pending"`
+}
+
+// BasinRules 是灵脉聚宝盆的静态规则，供前端展示门槛与上限。
+type BasinRules struct {
+	UnlockLevels int   `json:"unlock_levels"`
+	MinSeconds   int64 `json:"min_seconds"`
+	CapSeconds   int64 `json:"cap_seconds"`
+}
+
+// BasinRulesOf 返回灵脉聚宝盆的规则。
+func BasinRulesOf() BasinRules {
+	return BasinRules{
+		UnlockLevels: BasinUnlockLevels,
+		MinSeconds:   BasinMinSeconds,
+		CapSeconds:   BasinCapSeconds,
+	}
+}
+
+// CaveTotalLevels 返回主角洞府五间屋子的等级之和。
+func (h *Hero) CaveTotalLevels() int {
+	if h == nil {
+		return 0
+	}
+	total := 0
+	for _, room := range RoomOrder {
+		if lv := h.Cave[room]; lv > 0 {
+			total += lv
+		}
+	}
+	return total
+}
+
+// BasinUnlocked 表示主角是否已开启洞府「灵脉聚宝盆」（洞府屋子总等级 >= 4）。
+func (h *Hero) BasinUnlocked() bool {
+	return h != nil && h.CaveTotalLevels() >= BasinUnlockLevels
+}
+
+// BasinRates 按洞府总等级与主角境界计算聚宝盆每小时产率（灵石、灵草、玄铁、器魂，零游戏币）。
+func BasinRates(totalLevels, realm int) BasinYield {
+	if totalLevels < BasinUnlockLevels {
+		return BasinYield{}
+	}
+	r := min(max(realm, 0), MaxRealm)
+	return BasinYield{
+		Stone:   12 + totalLevels*4 + r*14,
+		Herb:    6 + totalLevels*2 + r*7,
+		Ore:     6 + totalLevels*2 + r*6,
+		Essence: 6 + totalLevels/6 + r*2,
+	}
+}
+
+func (h *Hero) ensureBasinStarted(now int64) {
+	if h != nil && h.BasinAt == 0 && now > 0 && h.BasinUnlocked() {
+		h.BasinAt = now
+	}
+}
+
+// BasinView 返回主角在 now 时刻的洞府灵脉聚宝盆视图（不修改存档）。
+func (h *Hero) BasinView(now int64) *BasinView {
+	totalLevels := h.CaveTotalLevels()
+	unlocked := totalLevels >= BasinUnlockLevels
+	v := &BasinView{
+		Unlocked:    unlocked,
+		TotalLevels: totalLevels,
+		NeedLevels:  BasinUnlockLevels,
+		CapSeconds:  BasinCapSeconds,
+		MinSeconds:  BasinMinSeconds,
+	}
+	if !unlocked {
+		return v
+	}
+	v.BasinAt = h.BasinAt
+	v.Rates = BasinRates(totalLevels, h.Realm)
+	var elapsed int64
+	if h.BasinAt > 0 && now > h.BasinAt {
+		elapsed = min(now-h.BasinAt, BasinCapSeconds)
+	}
+	v.Elapsed = elapsed
+	v.FillPct = min(int(elapsed*100/BasinCapSeconds), 100)
+	v.Full = elapsed >= BasinCapSeconds
+	v.Pending = BasinYield{
+		Stone:   int(int64(v.Rates.Stone) * elapsed / 3600),
+		Herb:    int(int64(v.Rates.Herb) * elapsed / 3600),
+		Ore:     int(int64(v.Rates.Ore) * elapsed / 3600),
+		Essence: int(int64(v.Rates.Essence) * elapsed / 3600),
+	}
+	hasYield := v.Pending.Stone > 0 || v.Pending.Herb > 0 || v.Pending.Ore > 0 || v.Pending.Essence > 0
+	v.CanCollect = elapsed >= BasinMinSeconds && hasYield
+	return v
+}
+
+// collectBasin 收取洞府灵脉聚宝盆已凝聚的修仙资源与器魂，并重置凝聚起点为 now。
+func (h *Hero) collectBasin(s *Sect, now int64) ([]Ev, error) {
+	if h == nil || s == nil || !h.BasinUnlocked() {
+		return nil, ErrUnavailable
+	}
+	view := h.BasinView(now)
+	if !view.CanCollect {
+		return nil, ErrUnavailable
+	}
+	h.BasinAt = now
+	evs := s.gain(Cost{
+		Stone: view.Pending.Stone,
+		Herb:  view.Pending.Herb,
+		Ore:   view.Pending.Ore,
+	})
+	if view.Pending.Essence > 0 {
+		h.Essence += view.Pending.Essence
+	}
+	evs = append(evs, Ev{K: "basin", N: view.Pending.Essence, V: view.Pending.Stone})
+	return evs, nil
 }

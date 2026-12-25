@@ -1082,4 +1082,261 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     });
     expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', { grade: 2 });
   });
+
+  test('Forge 与 Gear 展示灵纹印记徽章、6 道灵纹附魔选择器与灵韵继承转移面板', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    info.equip.enchant_min_forge = 2;
+    info.equip.enchant_essence = 35;
+    info.equip.enchant_stone = 200;
+    info.equip.enchant_rare = 'zhuguo';
+    info.equip.enchant_score = 18;
+    info.equip.inherit_stone_per_level = 50;
+    info.equip.enchants = [
+      { key: 'edge', stat: 'damage', val: 6 },
+      { key: 'swift', stat: 'speed', val: 6 },
+      { key: 'spirit', stat: 'regen', val: 10 },
+      { key: 'guard', stat: 'vigor', val: 18 },
+      { key: 'haste', stat: 'haste', val: 5 },
+      { key: 'focus', stat: 'focus', val: 5 },
+    ];
+
+    const hero = makeGearHero();
+    hero.cave.forge = 3;
+    hero.essence = 100;
+    hero.gear_bag = [
+      // id=1: 已穿戴兵印 +1，已有破军纹附魔
+      {
+        id: 1,
+        slot: 'weapon_charm',
+        quality: 4,
+        element: 0,
+        realm: 2,
+        enhance: 1,
+        enchant: 'edge',
+        score: 300,
+        base: { stat: 'damage', val: 26 },
+        affixes: [{ stat: 'haste', val: 6 }],
+      },
+      // id=2: 同槽位未穿戴兵印 +4（合法供体，质量 2 realm 1 -> 基础拆解 35+2=37 -> 返还 18 魂，灵石 200）
+      {
+        id: 2,
+        slot: 'weapon_charm',
+        quality: 2,
+        element: 1,
+        realm: 1,
+        enhance: 4,
+        score: 240,
+        base: { stat: 'damage', val: 15 },
+        affixes: [{ stat: 'speed', val: 6 }],
+      },
+      // id=3: 同槽位 +5 但受方案保护（不得作为供体）
+      {
+        id: 3,
+        slot: 'weapon_charm',
+        quality: 3,
+        element: 2,
+        realm: 1,
+        enhance: 5,
+        score: 350,
+        base: { stat: 'damage', val: 19 },
+        affixes: [{ stat: 'focus', val: 6 }],
+      },
+      // id=4: 异槽位道袍 +5（不得跨槽位继承给兵印）
+      {
+        id: 4,
+        slot: 'robe',
+        quality: 2,
+        element: 0,
+        realm: 1,
+        enhance: 5,
+        score: 260,
+        base: { stat: 'vigor', val: 38 },
+        affixes: [{ stat: 'ward', val: 1 }],
+      },
+    ];
+    hero.equip = { weapon_charm: 1 };
+    hero.equip_summary = {
+      equipped: { weapon_charm: hero.gear_bag[0] },
+      sets: [],
+      total_mods: { damage: 35, haste: 7 },
+      score: 300,
+    };
+    hero.build_presets = [{ name: '保留方案', equip: { weapon_charm: 3 } }];
+
+    // 1. Forge.jsx 洗练熔炼栏：展示灵纹印记、打开 6 道灵纹附魔并替换附魔、执行灵韵继承
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={hero}
+            res={{ stone: 1000, ore: 500, herb: 200 }}
+            rare={{ zhuguo: 2 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-reforge' })
+        .props.onClick();
+    });
+
+    // 已附魔 1 号兵印展示发光灵纹印记徽章
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'forge-enchant-badge-1' }),
+      ),
+    ).toContain('破军纹');
+
+    // 打开 1 号法器的灵纹附魔面板，验证 6 道灵纹与消耗预览，选择凝神纹并提交
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-enchant-toggle-1' })
+        .props.onClick();
+    });
+    const enchantPanel = rendered.root.findByProps({
+      'data-testid': 'forge-enchant-panel-1',
+    });
+    const panelText = textOf(enchantPanel);
+    expect(panelText).toContain('破军纹');
+    expect(panelText).toContain('追风纹');
+    expect(panelText).toContain('聚灵纹');
+    expect(panelText).toContain('镇魂纹');
+    expect(panelText).toContain('迅雷纹');
+    expect(panelText).toContain('凝神纹');
+    expect(panelText).toContain('器魂 35');
+    expect(panelText).toContain('灵石 200');
+    expect(panelText).toContain('朱果 ×1');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-enchant-rune-1-focus' })
+        .props.onClick();
+    });
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'forge-enchant-submit-1' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('enchant_gear', {
+      index: 1,
+      option: 'focus',
+    });
+
+    // 灵韵继承面板：仅 2 号(+4)可作为 1 号(+1)的同槽位供体，3 号(方案保护)和 4 号(道袍)均被排除
+    const inheritPanel = rendered.root.findByProps({
+      'data-testid': 'forge-inherit-panel',
+    });
+    expect(
+      inheritPanel.findAllByProps({ 'data-testid': 'forge-inherit-donor-2' }),
+    ).toHaveLength(1);
+    expect(
+      inheritPanel.findAllByProps({ 'data-testid': 'forge-inherit-donor-3' }),
+    ).toHaveLength(0);
+    expect(
+      inheritPanel.findAllByProps({ 'data-testid': 'forge-inherit-donor-4' }),
+    ).toHaveLength(0);
+    const previewText = textOf(
+      inheritPanel.findByProps({ 'data-testid': 'forge-inherit-preview' }),
+    );
+    expect(previewText).toContain('+1 → +4');
+    expect(previewText).toContain('灵石 200');
+    expect(previewText).toContain('返还器魂 +18');
+
+    await act(async () => {
+      await inheritPanel
+        .findByProps({ 'data-testid': 'forge-inherit-submit' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('inherit_gear', {
+      index: 1,
+      target: 2,
+    });
+
+    // 2. Gear.jsx：纸娃娃与行囊展示灵纹印记，且支持灵纹附魔与灵韵继承
+    await act(async () => {
+      rendered.unmount();
+    });
+    rendered = null;
+    actFn.mockClear();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Gear
+            info={info}
+            hero={hero}
+            res={{ stone: 1000, ore: 500, herb: 200 }}
+            rare={{ zhuguo: 2 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      textOf(
+        rendered.root.findByProps({
+          'data-testid': 'paperdoll-enchant-badge-weapon_charm',
+        }),
+      ),
+    ).toContain('破军纹');
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'bag-enchant-badge-1' }),
+      ),
+    ).toContain('破军纹');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'gear-enchant-toggle-2' })
+        .props.onClick();
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'gear-enchant-rune-2-guard' })
+        .props.onClick();
+    });
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'gear-enchant-submit-2' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('enchant_gear', {
+      index: 2,
+      option: 'guard',
+    });
+
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'gear-inherit-submit' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('inherit_gear', {
+      index: 1,
+      target: 2,
+    });
+  });
+
+  test('万宝阁器魂(essence)归入资源分类并展示正确中文名', async () => {
+    const { goodsCategory } = await import('../../sect/Market');
+    const { goodsName } = await import('../../sect/parts');
+    const { getResourceNames } = await import('../../sect/text');
+    expect(goodsCategory('essence')).toBe('resource');
+    const t = (k) => k;
+    const text = {
+      resources: getResourceNames(t),
+      pills: {},
+      rares: {},
+      weapons: {},
+      skills: {},
+    };
+    expect(goodsName(text, 'essence')).toBe('器魂');
+  });
 });

@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Shield,
   Sparkles,
+  Star,
   Swords,
   Trophy,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ const RANKINGS_SHEET_ID = 'rankings';
 const RANK_TABS = [
   { key: 'realm', Icon: Sparkles },
   { key: 'gear', Icon: Gem },
+  { key: 'tower', Icon: Star },
   { key: 'rift', Icon: Castle },
   { key: 'tribulation', Icon: Flame },
   { key: 'arena', Icon: Swords },
@@ -382,6 +384,7 @@ const RankingsPanel = ({ visible, onClose }) => {
   const tabLabels = {
     realm: t('修为榜'),
     gear: t('法器榜'),
+    tower: t('星渊榜'),
     rift: t('九幽秘境榜'),
     tribulation: t('渡劫榜'),
     arena: t('宗门论剑榜'),
@@ -585,6 +588,114 @@ const RankingsPanel = ({ visible, onClose }) => {
           <div className='wd-rank-score'>
             <strong>{formatAmount(row.score || 0)}</strong>
             <small>{t('法器评分')}</small>
+          </div>
+          {renderSparButton(row, isMe)}
+        </li>
+      );
+    }
+
+    if (tab === 'tower') {
+      const cls = classes[row.class]?.name || '';
+      const realmName = realms[row.realm ?? 0] || '';
+      const titleLabel = row.title ? titleNames[row.title] || row.title : '';
+      const bestFloor = row.best_floor || 0;
+      const weekFloor = row.week_floor || 0;
+      return (
+        <li
+          key={`tower-${row.user_id}-${row.rank}`}
+          className={rowClass}
+          data-testid={`rank-tower-row-${row.user_id}`}
+        >
+          <span className='wd-rank-num'>
+            {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
+          </span>
+          <div className='wd-rank-info'>
+            <strong
+              style={{
+                display: 'inline-flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>{row.name || `#${row.user_id}`}</span>
+              {titleLabel && (
+                <span
+                  data-testid={`rank-tower-title-${row.user_id}`}
+                  style={{
+                    padding: '0 6px',
+                    borderRadius: 999,
+                    border:
+                      '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 35%, transparent)',
+                    background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
+                    color: 'var(--wd-red, var(--semi-color-primary))',
+                    fontSize: 10,
+                    fontWeight: 600,
+                  }}
+                >
+                  {titleLabel}
+                </span>
+              )}
+              <span
+                data-testid={`rank-tower-best-${row.user_id}`}
+                style={{
+                  padding: '0 6px',
+                  borderRadius: 999,
+                  border:
+                    '1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent)',
+                  background: 'var(--wd-gold-soft, rgba(176,122,34,0.12))',
+                  color: 'var(--wd-gold, var(--semi-color-warning))',
+                  fontSize: 10,
+                  fontWeight: 600,
+                }}
+              >
+                {t('最高第 {{n}} 层', { n: bestFloor })}
+              </span>
+              <span
+                data-testid={`rank-tower-week-${row.user_id}`}
+                style={{
+                  padding: '0 6px',
+                  borderRadius: 999,
+                  border:
+                    weekFloor > 0
+                      ? '1px solid color-mix(in srgb, var(--wd-jade, #3d7a5a) 42%, transparent)'
+                      : '1px solid var(--wd-line, var(--semi-color-border))',
+                  background:
+                    weekFloor > 0
+                      ? 'var(--wd-jade-soft, rgba(61,122,90,0.14))'
+                      : 'var(--wd-paper, var(--semi-color-bg-0))',
+                  color:
+                    weekFloor > 0
+                      ? 'var(--wd-jade, var(--semi-color-success))'
+                      : 'var(--wd-ink-3, var(--semi-color-text-2))',
+                  fontSize: 10,
+                  fontWeight: 600,
+                }}
+              >
+                {weekFloor > 0
+                  ? t('本周第 {{n}} 层', { n: weekFloor })
+                  : t('本周待攀登')}
+              </span>
+            </strong>
+            <small>
+              {[
+                cls,
+                t('{{realm}} {{layer}} 层', {
+                  realm: realmName,
+                  layer: row.layer || 1,
+                }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          </div>
+          <div className='wd-rank-score'>
+            <strong>{t('第 {{n}} 层', { n: bestFloor })}</strong>
+            <small>
+              {weekFloor > 0
+                ? t('本周第 {{n}} 层', { n: weekFloor })
+                : t('星渊无尽塔')}
+            </small>
           </div>
           {renderSparButton(row, isMe)}
         </li>

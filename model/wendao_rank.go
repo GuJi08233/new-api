@@ -2,6 +2,7 @@ package model
 
 import (
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -15,7 +16,7 @@ type WendaoRank struct {
 	UserId          int    `json:"user_id" gorm:"primaryKey;autoIncrement:false"`
 	HeroClass       string `json:"class" gorm:"type:varchar(24);not null;default:''"`
 	Identity        string `json:"identity" gorm:"type:varchar(16);not null;default:''"`
-	Realm           int    `json:"realm" gorm:"not null;default:0;index:idx_wendao_rank_realm,priority:1;index:idx_wendao_rank_gear,priority:2"`
+	Realm           int    `json:"realm" gorm:"not null;default:0;index:idx_wendao_rank_realm,priority:1;index:idx_wendao_rank_gear,priority:2;index:idx_wendao_rank_tower,priority:3"`
 	Layer           int    `json:"layer" gorm:"not null;default:0;index:idx_wendao_rank_realm,priority:2;index:idx_wendao_rank_gear,priority:3"`
 	Steps           int    `json:"steps" gorm:"not null;default:0;index:idx_wendao_rank_realm,priority:3"`
 	SectPower       int    `json:"sect_power" gorm:"not null;default:0"`
@@ -23,6 +24,9 @@ type WendaoRank struct {
 	GearSetElement  int    `json:"gear_set_element" gorm:"not null;default:0"`
 	GearSetPieces   int    `json:"gear_set_pieces" gorm:"not null;default:0"`
 	HeroTitle       string `json:"hero_title" gorm:"type:varchar(48);not null;default:''"`
+	TowerBestFloor  int    `json:"tower_best_floor" gorm:"not null;default:0;index:idx_wendao_rank_tower,priority:1"`
+	TowerWeekFloor  int    `json:"tower_week_floor" gorm:"not null;default:0;index:idx_wendao_rank_tower,priority:2"`
+	TowerWeek       string `json:"tower_week" gorm:"type:varchar(16);not null;default:''"`
 	RiftClass       string `json:"rift_class" gorm:"type:varchar(24);not null;default:''"`
 	RiftFloors      int    `json:"rift_floors" gorm:"not null;default:0;index:idx_wendao_rank_rift,priority:1;index:idx_wendao_rank_trib,priority:2"`
 	RiftScore       int    `json:"rift_score" gorm:"not null;default:0;index:idx_wendao_rank_rift,priority:2"`
@@ -36,9 +40,18 @@ type WendaoRank struct {
 type WendaoMyRanks struct {
 	Realm       int
 	Gear        int
+	Tower       int
 	Rift        int
 	Tribulation int
 	Arena       int
+}
+
+func currentWendaoWeek(ts int64) string {
+	if ts <= 0 {
+		ts = common.GetTimestamp()
+	}
+	week, _ := wendao.WeekOf(GameCenterDay(time.Unix(ts, 0)))
+	return week
 }
 
 func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
@@ -51,6 +64,7 @@ func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
 		return WendaoRank{}, false
 	}
 	row := WendaoRank{UserId: userId, UpdatedAt: now}
+	week := currentWendaoWeek(now)
 	if save.Hero != nil {
 		row.HeroClass = save.Hero.Class
 		row.Identity = save.Identity()
@@ -58,6 +72,9 @@ func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
 		row.Layer = save.Hero.Layer
 		row.Steps = save.Hero.Steps
 		row.HeroTitle = save.Hero.Title
+		row.TowerBestFloor = save.Hero.TowerBestFloor()
+		row.TowerWeekFloor = save.Hero.TowerWeekFloor(week)
+		row.TowerWeek = week
 		eq := save.Hero.EquipSummary()
 		row.GearScore = eq.Score
 		if len(eq.Sets) > 0 {
@@ -111,24 +128,34 @@ func syncWendaoRankTx(tx *gorm.DB, userId int, data string, now int64) error {
 
 // SyncWendaoRankForUser 在当前玩家尚未有榜单行或缺少新增投影列时按其已有问道存档懒补建一行，不做全表扫描。
 func SyncWendaoRankForUser(userId int) error {
+	now := common.GetTimestamp()
+	week := currentWendaoWeek(now)
 	var existing []WendaoRank
 	if err := DB.Where("user_id = ?", userId).Limit(1).Find(&existing).Error; err != nil {
 		return err
 	}
 	if len(existing) > 0 {
 		cur := existing[0]
-		if cur.GearScore > 0 || cur.RiftRuns > 0 || cur.BestTribulation > 0 || cur.HeroTitle != "" {
+		if cur.TowerWeek == week &&
+			(cur.GearScore > 0 || cur.RiftRuns > 0 || cur.BestTribulation > 0 || cur.HeroTitle != "" || cur.TowerBestFloor > 0) {
 			return nil
 		}
 		data, err := GetGameSave(userId, wendao.SaveKey)
 		if err != nil || data == "" {
 			return err
 		}
-		row, ok := buildWendaoRank(userId, data, cur.UpdatedAt)
+		row, ok := buildWendaoRank(userId, data, now)
 		if !ok {
 			return nil
 		}
-		if row.GearScore == 0 && row.RiftRuns == 0 && row.BestTribulation == 0 && row.HeroTitle == "" {
+		row.UpdatedAt = cur.UpdatedAt
+		if cur.TowerWeek == row.TowerWeek &&
+			row.GearScore == cur.GearScore &&
+			row.RiftRuns == cur.RiftRuns &&
+			row.BestTribulation == cur.BestTribulation &&
+			row.HeroTitle == cur.HeroTitle &&
+			row.TowerBestFloor == cur.TowerBestFloor &&
+			row.TowerWeekFloor == cur.TowerWeekFloor {
 			return nil
 		}
 		return DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
@@ -137,7 +164,7 @@ func SyncWendaoRankForUser(userId int) error {
 	if err != nil || data == "" {
 		return err
 	}
-	row, ok := buildWendaoRank(userId, data, common.GetTimestamp())
+	row, ok := buildWendaoRank(userId, data, now)
 	if !ok {
 		return nil
 	}
@@ -162,6 +189,15 @@ func ListWendaoGearTop(limit int) ([]WendaoRank, error) {
 	return rows, err
 }
 
+// ListWendaoTowerTop 返回星渊榜前 limit 名(历史最高层、本周层数、境界依次降序)。
+func ListWendaoTowerTop(limit int) ([]WendaoRank, error) {
+	var rows []WendaoRank
+	err := DB.Where("hero_class <> '' AND tower_best_floor > 0").
+		Order("tower_best_floor desc").Order("tower_week_floor desc").Order("realm desc").Order("updated_at asc").Order("user_id asc").
+		Limit(limit).Find(&rows).Error
+	return rows, err
+}
+
 // ListWendaoRiftTop 返回秘境榜前 limit 名(最深步数与重数降序)。
 func ListWendaoRiftTop(limit int) ([]WendaoRank, error) {
 	var rows []WendaoRank
@@ -180,7 +216,7 @@ func ListWendaoTribulationTop(limit int) ([]WendaoRank, error) {
 	return rows, err
 }
 
-// GetWendaoMyRanks 返回当前用户在境界、法器、秘境、渡劫、论剑五个个人榜中的名次(未上榜为 0)。
+// GetWendaoMyRanks 返回当前用户在境界、法器、星渊、秘境、渡劫、论剑六个个人榜中的名次(未上榜为 0)。
 func GetWendaoMyRanks(userId int) (WendaoMyRanks, error) {
 	var res WendaoMyRanks
 	var rows []WendaoRank
@@ -210,6 +246,19 @@ func GetWendaoMyRanks(userId int) (WendaoMyRanks, error) {
 				return res, err
 			}
 			res.Gear = int(ahead) + 1
+		}
+		if me.HeroClass != "" && me.TowerBestFloor > 0 {
+			var ahead int64
+			if err := DB.Model(&WendaoRank{}).Where(
+				"hero_class <> '' AND tower_best_floor > 0 AND (tower_best_floor > ? OR (tower_best_floor = ? AND tower_week_floor > ?) OR (tower_best_floor = ? AND tower_week_floor = ? AND realm > ?) OR (tower_best_floor = ? AND tower_week_floor = ? AND realm = ? AND (updated_at < ? OR (updated_at = ? AND user_id < ?))))",
+				me.TowerBestFloor, me.TowerBestFloor, me.TowerWeekFloor,
+				me.TowerBestFloor, me.TowerWeekFloor, me.Realm,
+				me.TowerBestFloor, me.TowerWeekFloor, me.Realm,
+				me.UpdatedAt, me.UpdatedAt, me.UserId,
+			).Count(&ahead).Error; err != nil {
+				return res, err
+			}
+			res.Tower = int(ahead) + 1
 		}
 		if me.RiftScore > 0 {
 			var ahead int64
