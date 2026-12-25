@@ -43,6 +43,8 @@ import ArrayTuningCard from './ArrayTuningCard';
 import BeastFormationCard from './BeastFormationCard';
 import BeastHuntCard from './BeastHuntCard';
 import Beasts from './Beasts';
+import CaveAdvisorPanel from './CaveAdvisorPanel';
+import { caveAdvisorView, DEFAULT_CAVE_THEMES, MAX_ROOM } from './cave_advisor';
 import CaveIncenseCard from './CaveIncenseCard';
 import Forge from './Forge';
 import Furnace from './Furnace';
@@ -54,7 +56,12 @@ import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
 import FortuneTreeCard from './FortuneTreeCard';
 import SpiritTreeDewCard from '../world/SpiritTreeDewCard';
-import { furnaceClaims, getRoomText, roomEffect } from './text';
+import {
+  furnaceClaims,
+  getCaveThemeMeta,
+  getRoomText,
+  roomEffect,
+} from './text';
 import './cave.css';
 
 const ROOM_ICONS = {
@@ -69,17 +76,44 @@ const ROOM_ICONS = {
 const Rooms = React.memo(function Rooms({ info, hero, res, busy, act }) {
   const { t } = useTranslation();
   const rooms = getRoomText(t);
-  const cave = info.cave;
+  const cave = info?.cave;
+  const configuredRooms =
+    cave?.rooms == null
+      ? Object.keys(ROOM_ICONS)
+      : Array.isArray(cave.rooms)
+        ? cave.rooms
+        : [];
+  const maxLevel =
+    Number.isSafeInteger(cave?.max_level) && cave.max_level > 0
+      ? Math.min(MAX_ROOM, cave.max_level)
+      : MAX_ROOM;
+  const realm =
+    Number.isSafeInteger(hero?.realm) && hero.realm >= 0
+      ? Math.min(6, hero.realm)
+      : 0;
+  const fallbackCap = Math.min(maxLevel, 2 * (realm + 1));
+  const reportedCap =
+    Number.isSafeInteger(hero?.room_cap) && hero.room_cap > 0
+      ? Math.min(maxLevel, hero.room_cap)
+      : fallbackCap;
   return (
     <div className='cv-rooms'>
-      {cave.rooms.map((room) => {
+      {configuredRooms.map((room, index) => {
+        if (typeof room !== 'string' || !Object.hasOwn(ROOM_ICONS, room))
+          return null;
+        if (configuredRooms.indexOf(room) !== index) return null;
         const Icon = ROOM_ICONS[room];
-        const rawLevel = hero.cave?.[room];
-        const level = Number.isInteger(rawLevel) && rawLevel > 0 ? rawLevel : 0;
+        const rawLevel = hero?.cave?.[room];
+        const level =
+          Number.isSafeInteger(rawLevel) && rawLevel > 0
+            ? Math.min(maxLevel, rawLevel)
+            : 0;
         const next = level + 1;
-        const maxed = level >= cave.max_level;
-        const capped = !maxed && next > hero.room_cap;
-        const cost = cave.costs[room][level];
+        const maxed = level >= maxLevel;
+        const capped = !maxed && next > reportedCap;
+        const cost = cave?.costs?.[room]?.[level];
+        const hasCost =
+          cost && typeof cost === 'object' && !Array.isArray(cost);
         return (
           <div key={room} className={`cv-room ${level ? '' : 'is-empty'}`}>
             <div className='cv-room-head'>
@@ -103,17 +137,17 @@ const Rooms = React.memo(function Rooms({ info, hero, res, busy, act }) {
               <span className='jn-muted'>{t('已到最高等级')}</span>
             ) : capped ? (
               <span className='jn-muted'>
-                {t('境界不足：现在最多建到 {{n}} 级', { n: hero.room_cap })}
+                {t('境界不足：现在最多建到 {{n}} 级', { n: reportedCap })}
               </span>
             ) : (
               <div className='cv-room-foot'>
-                <CostChips cost={cost} have={res} />
+                <CostChips cost={hasCost ? cost : null} have={res} />
                 <Button
                   size='small'
                   theme='solid'
-                  disabled={busy || !canAfford(cost, res)}
+                  disabled={busy || !hasCost || !canAfford(cost, res)}
                   onClick={() =>
-                    act(info.cave_quotes ? 'build_room' : 'room', {
+                    act(info?.cave_quotes ? 'build_room' : 'room', {
                       item: room,
                       expected_level: level,
                     })
@@ -138,22 +172,6 @@ const VALID_VIEWS = new Set([
   'meridian',
 ]);
 
-const DEFAULT_CAVE_THEMES = [
-  { key: 'qinglan', min_realm: 0, cost: {}, default: true },
-  { key: 'chixia', min_realm: 1, cost: { stone: 300, herb: 150 } },
-  { key: 'beiming', min_realm: 2, cost: { stone: 500, ore: 250 } },
-  { key: 'wanyao', min_realm: 3, cost: { stone: 700, herb: 350 } },
-  { key: 'guixu', min_realm: 4, cost: { stone: 1000 }, essence: 50 },
-];
-
-const getCaveThemeMeta = (t) => ({
-  qinglan: { name: t('青岚幽谷'), desc: t('青山云岚，灵雾绕谷') },
-  chixia: { name: t('赤霞丹峰'), desc: t('晚霞映峰，丹炉生辉') },
-  beiming: { name: t('北冥雪阁'), desc: t('寒月映雪，冰晶凝神') },
-  wanyao: { name: t('万妖灵林'), desc: t('古竹翠林，流萤逐影') },
-  guixu: { name: t('归墟星殿'), desc: t('星环悬空，万象归墟') },
-});
-
 // 洞天画境：5 套水墨洞府主题切换条。每解锁 1 套非默认主题，灵脉聚宝盆产率永久 +3%（最高 +12%），零游戏币。
 const CaveSanctumBar = React.memo(function CaveSanctumBar({
   info,
@@ -166,15 +184,26 @@ const CaveSanctumBar = React.memo(function CaveSanctumBar({
   const sectText = useSectText();
   const themeMeta = getCaveThemeMeta(t);
   const rules = info?.cave_themes;
-  const specs = rules?.themes?.length ? rules.themes : DEFAULT_CAVE_THEMES;
-  const bonusPerTheme = rules?.bonus_per_theme ?? 3;
+  const configuredSpecs = Array.isArray(rules?.themes)
+    ? rules.themes.filter(
+        (spec) =>
+          spec && typeof spec === 'object' && typeof spec.key === 'string',
+      )
+    : [];
+  const specs = configuredSpecs.length ? configuredSpecs : DEFAULT_CAVE_THEMES;
+  const bonusPerTheme =
+    Number.isSafeInteger(rules?.bonus_per_theme) && rules.bonus_per_theme > 0
+      ? Math.min(12, rules.bonus_per_theme)
+      : 3;
   const activeKey =
     hero.cave_theme || hero.cave_sanctum?.active || rules?.default || 'qinglan';
-  const unlockedList = hero.cave_themes?.length
-    ? hero.cave_themes
-    : hero.cave_sanctum?.unlocked?.length
-      ? hero.cave_sanctum.unlocked
-      : ['qinglan'];
+  const unlockedList =
+    Array.isArray(hero.cave_themes) && hero.cave_themes.length
+      ? hero.cave_themes
+      : Array.isArray(hero.cave_sanctum?.unlocked) &&
+          hero.cave_sanctum.unlocked.length
+        ? hero.cave_sanctum.unlocked
+        : ['qinglan'];
   const unlockedSet = new Set(['qinglan', ...unlockedList]);
   const extraUnlocked = specs.filter(
     (spec) => !spec.default && unlockedSet.has(spec.key),
@@ -207,7 +236,9 @@ const CaveSanctumBar = React.memo(function CaveSanctumBar({
 
       <div className='cv-sanctum-grid'>
         {specs.map((spec) => {
-          const meta = themeMeta[spec.key] || { name: spec.key, desc: '' };
+          const meta = Object.hasOwn(themeMeta, spec.key)
+            ? themeMeta[spec.key]
+            : { name: spec.key, desc: '' };
           const isUnlocked = spec.default || unlockedSet.has(spec.key);
           const isActive = activeKey === spec.key;
           const realmLocked = (hero.realm || 0) < (spec.min_realm || 0);
@@ -464,6 +495,10 @@ const CaveHeader = React.memo(function CaveHeader({
   act,
 }) {
   const activeTheme = hero.cave_theme || hero.cave_sanctum?.active || 'qinglan';
+  const advisorView = useMemo(
+    () => caveAdvisorView({ info, hero, res }),
+    [info, hero, res],
+  );
   return (
     <>
       <div
@@ -472,6 +507,7 @@ const CaveHeader = React.memo(function CaveHeader({
       >
         <CaveArt levels={hero.cave ?? undefined} theme={activeTheme} />
       </div>
+      <CaveAdvisorPanel {...advisorView} />
       {hero.array_tuning && (
         <ArrayTuningCard
           tuning={hero.array_tuning}

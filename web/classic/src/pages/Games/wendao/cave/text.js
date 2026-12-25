@@ -19,6 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 // 洞府的文案：屋子的名字与说明。标识与 pkg/wendao/cave.go 一致；文案写成字面量 t() 调用，i18n 工具才能找到。
 
+export const getCaveThemeMeta = (t) => ({
+  qinglan: { name: t('青岚幽谷'), desc: t('青山云岚，灵雾绕谷') },
+  chixia: { name: t('赤霞丹峰'), desc: t('晚霞映峰，丹炉生辉') },
+  beiming: { name: t('北冥雪阁'), desc: t('寒月映雪，冰晶凝神') },
+  wanyao: { name: t('万妖灵林'), desc: t('古竹翠林，流萤逐影') },
+  guixu: { name: t('归墟星殿'), desc: t('星环悬空，万象归墟') },
+});
+
 export const getRoomText = (t) => ({
   quiet: {
     name: t('静室'),
@@ -46,18 +54,46 @@ export const getRoomText = (t) => ({
 
 // roomEffect 是一间屋子在 level 级的效果，写成一句短话；0 级是还没建。
 export function roomEffect(t, info, room, level) {
-  const cave = info.cave;
-  if (level <= 0) return t('尚未开辟');
-  const maxRefine = info?.refine?.steps?.length ?? 10;
+  const cave = info?.cave ?? {};
+  if (!Number.isSafeInteger(level) || level <= 0) return t('尚未开辟');
+  const safeValue = (value, fallback) =>
+    Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+  const maxRefine =
+    Number.isSafeInteger(info?.refine?.steps?.length) &&
+    info.refine.steps.length > 0
+      ? info.refine.steps.length
+      : 10;
+  const quietPct = safeValue(cave.quiet_pct, 6);
+  const springHP = safeValue(cave.spring_hp, 3);
+  const furnaceSlots =
+    Number.isSafeInteger(info?.elixir?.slots?.[level]) &&
+    info.elixir.slots[level] >= 0
+      ? info.elixir.slots[level]
+      : level >= 9
+        ? 3
+        : level >= 5
+          ? 2
+          : 1;
+  const furnaceScore = safeValue(info?.elixir?.furnace_score, 4);
+  const beastSlots =
+    Number.isSafeInteger(info?.beast?.slots?.[level]) &&
+    info.beast.slots[level] >= 0
+      ? info.beast.slots[level]
+      : 1 + Math.floor(level / 4);
+  const stageLevels = Array.isArray(info?.beast?.stage_levels)
+    ? info.beast.stage_levels
+    : [];
+  const beastStep = safeValue(info?.beast?.den_level_cap, 3) || 3;
+  const beastCap = safeValue(stageLevels.at(-1), 30) || 30;
   switch (room) {
     case 'quiet':
-      return t('闭关 +{{n}}%', { n: cave.quiet_pct * level });
+      return t('闭关 +{{n}}%', { n: quietPct * level });
     case 'spring':
-      return t('最大生命 +{{n}}', { n: cave.spring_hp * level });
+      return t('最大生命 +{{n}}', { n: springHP * level });
     case 'furnace':
       return t('丹炉 {{n}} 座 · 品质 +{{s}}', {
-        n: info.elixir.slots[level],
-        s: info.elixir.furnace_score * level,
+        n: furnaceSlots,
+        s: furnaceScore * level,
       });
     case 'forge':
       return t('法宝最多祭炼到 +{{n}}', {
@@ -65,11 +101,8 @@ export function roomEffect(t, info, room, level) {
       });
     case 'den':
       return t('灵兽 {{n}} 只 · 等级上限 {{cap}}', {
-        n: info.beast.slots[level],
-        cap: Math.min(
-          info.beast.den_level_cap * level,
-          info.beast.stage_levels[info.beast.stage_levels.length - 1],
-        ),
+        n: beastSlots,
+        cap: Math.min(beastStep * level, beastCap),
       });
     default:
       return '';

@@ -59,6 +59,7 @@ import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
+import CaveAdvisorPanel from './cave/CaveAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
 import { meridianView } from './cave/meridian_codex';
@@ -1124,4 +1125,64 @@ test('九幽图鉴折叠时不派生，展开后逐秒心跳不渲染，切换�
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('洞府顾问展开后父级每秒刷新，顾问零重绘且仅库存变化时更新建议', () => {
+  const clock = testClock();
+  const render = spyOn(CaveAdvisorPanel, 'type');
+  const cave = { quiet: 1, spring: 1, furnace: 1, den: 1 };
+  const rules = {
+    rooms: ['forge'],
+    costs: { forge: [{ stone: 180, ore: 120 }] },
+  };
+  function Parent({ ore }) {
+    const now = useWendaoNow();
+    const view = caveAdvisorView({
+      info: { cave: rules },
+      hero: { cave, now, realm: 1 },
+      res: { stone: 180, ore, rep: now },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <CaveAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (ore) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent ore={ore} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(119));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'cave-advisor-' + id });
+    act(() => byId('toggle').props.onClick());
+    expect(byId('toggle').props['aria-expanded']).toBe(true);
+    expect(render).toHaveBeenCalled();
+    const row = byId('room-forge').props;
+    render.mockClear();
+    for (let i = 0; i < 3; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(byId('room-forge').props).toBe(row);
+    }
+    act(() => tree.update(page(120)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(byId('room-forge').props).not.toBe(row);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });

@@ -7722,3 +7722,57 @@ test('Slant uses all 52 localized labels after the protected game block', () => 
     }
   }
 });
+
+test('R25-CN cave advisor uses complete, localized labels outside the protected block', () => {
+  const code = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/CaveAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [...code.matchAll(/\bt\(\s*['"](wendao\.caveAdvisor\.\w+)['"]/g)].map(
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) =>
+    key.startsWith('wendao.caveAdvisor.'),
+  );
+  expect(expected).toHaveLength(44);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith('wendao.caveAdvisor.'));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        // Japanese shares characters such as 炉, 宝, 静 and 数 with simplified Chinese.
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[灵脉扩顾问总级间锁满还储阶产炼锻兽达战后资优费给领个层栏仅时树摇额]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵脉扩顾问总级间锁满还储炉阶产炼锻兽达战后资优费给领个层栏仅时树摇余额与统筹数静画库开实无门为将当现齐试态经对浇宝机缘顺选择够种]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

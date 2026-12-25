@@ -78,6 +78,7 @@ test.each([
   ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
+  ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control, companion = name + '.js') => {
@@ -91,6 +92,11 @@ test.each([
     for (const file of [component + '.jsx', companion, name + '.test.jsx']) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
+      if (name === 'cave_advisor') {
+        expect(source, file).not.toMatch(
+          /\b(?:WendaoClockContext|useWendaoDeadline|Date\.now)\b/,
+        );
+      }
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
@@ -108,7 +114,8 @@ test.each([
     if (
       name === 'beast_advisor' ||
       name === 'alliance_advisor' ||
-      name === 'rift_codex'
+      name === 'rift_codex' ||
+      name === 'cave_advisor'
     ) {
       if (name === 'rift_codex') expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
@@ -226,6 +233,9 @@ test('Round 9–25 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/Beasts.jsx',
     'wendao/cave/beast_advisor.js',
     'wendao/cave/beast_advisor.test.jsx',
+    'wendao/cave/CaveAdvisorPanel.jsx',
+    'wendao/cave/cave_advisor.js',
+    'wendao/cave/cave_advisor.test.jsx',
     'wendao/cave/MeridianResonancePanel.jsx',
     'wendao/cave/HeartMirrorCard.jsx',
     'wendao/WeeklyDigestModal.jsx',
