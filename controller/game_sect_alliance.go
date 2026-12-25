@@ -194,7 +194,7 @@ func sectAllianceView(userId int, includeSect bool) (gin.H, error) {
 		view["list"], view["names"], view["caps"] = list, names, caps
 		return view, nil
 	}
-	members, err := model.ListSectAllianceMembers(alliance.Id)
+	members, err := alliance.ListMembers()
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	}
 	stages := make([]gin.H, 0, len(wendao.AllianceStageGoals))
 	for _, g := range wendao.AllianceStageGoals {
-		cost, pills := wendao.AllianceStageReward(level, g.Bit)
+		cost, pills := alliance.StageReward(week, level, g.Bit)
 		stages = append(stages, gin.H{
 			"stage": g.Stage, "damage_pct": g.DamagePct,
 			"stone": cost.Stone, "rep": cost.Rep, "pills": pills,

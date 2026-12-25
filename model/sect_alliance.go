@@ -1,6 +1,7 @@
 package model
 
 import (
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
@@ -64,6 +65,48 @@ type SectAlliance struct {
 	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
 	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
 	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
+
+	// BossStages 按周保存达成每一档时的首领等级与奖励，不对外暴露内部结算数据。
+	BossStages allianceStageWeeks `json:"-" gorm:"type:text"`
+}
+
+// 同一周的首领等级固定。快照同时保留规则回调给出的数额，领取无需重新传入当时的奖励规则。
+type allianceStageReward struct {
+	Level int `json:"level"`
+	Stone int `json:"stone"`
+	Rep   int `json:"rep"`
+	Pills int `json:"pills"`
+}
+
+type allianceStageWeek struct {
+	Attackers int                    `json:"attackers"` // 在籍且成员行仍停留在这一周的参战人数
+	Mask      int                    `json:"mask"`      // 换周时归档，当前周以 BossStageMask 为准
+	Rewards   [3]allianceStageReward `json:"rewards"`
+}
+
+// 每名成员至多挂在一个周次。最后一人换周或离盟时回收旧快照，长期未登录也不会丢失待领奖励。
+type allianceStageWeeks map[string]*allianceStageWeek
+
+func (weeks allianceStageWeeks) Value() (driver.Value, error) {
+	if weeks == nil {
+		return nil, nil
+	}
+	data, err := common.Marshal(weeks)
+	return string(data), err
+}
+
+func (weeks *allianceStageWeeks) Scan(value any) error {
+	*weeks = nil
+	switch data := value.(type) {
+	case nil:
+		return nil
+	case []byte:
+		return common.Unmarshal(data, weeks)
+	case string:
+		return common.UnmarshalJsonStr(data, weeks)
+	default:
+		return fmt.Errorf("invalid alliance stage snapshots: %T", value)
+	}
 }
 
 // SectAllianceMember 是仙盟的一名成员(一位掌门只能在一个仙盟里)。WeekDamage 是本周对 Boss 造成的伤害，WeekAttacks 是本周
@@ -162,6 +205,32 @@ func fixedSectAlliancePeriod(day, week string) func() SectAllianceTime {
 	}
 }
 
+// 旧盟没有在籍参战人数。战报包含已离盟的人，不能直接用贡献人数替代。
+// 只在首次使用旧周数据时按仙盟和周次计数，不锁定或加载成员列表。
+func (a *SectAlliance) restoreStageWeek(tx *gorm.DB) error {
+	var attackers int64
+	if err := tx.Model(&SectAllianceMember{}).
+		Where("alliance_id = ? AND week = ? AND week_damage > 0", a.Id, a.Week).
+		Count(&attackers).Error; err != nil {
+		return err
+	}
+	if a.BossStages == nil {
+		a.BossStages = make(allianceStageWeeks)
+	}
+	a.BossStages[a.Week] = &allianceStageWeek{Attackers: int(attackers)}
+	return nil
+}
+
+// 旧盟升级后可能直接由入盟、捐献或互助触发换周，不能等到首次讨伐才补齐旧周数据。
+func (a *SectAlliance) rollWeekTx(tx *gorm.DB, week string, boss SectAllianceBoss) error {
+	if week > a.Week && a.BossStageMask != 0 && a.BossStages[a.Week] == nil {
+		if err := a.restoreStageWeek(tx); err != nil {
+			return err
+		}
+	}
+	return a.rollWeek(week, boss)
+}
+
 // rollWeek 在换周时重置周 Boss：上周击杀了就升一级，血量按现在的人数回满，重置阶段位图并快照本周机制。
 func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) error {
 	if week < a.Week {
@@ -173,9 +242,25 @@ func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) error {
 		}
 		return nil
 	}
+	if a.BossStages == nil {
+		a.BossStages = make(allianceStageWeeks)
+	}
+	if prev := a.BossStages[a.Week]; prev != nil && prev.Attackers > 0 && a.BossStageMask != 0 {
+		prev.Mask = a.BossStageMask
+		// 旧档位缺快照时必须在首领升级之前固化旧等级的金额。
+		for i, bit := range allianceGoalBits {
+			if prev.Mask&bit != 0 && prev.Rewards[i].Level == 0 {
+				cost, pills := wendao.AllianceStageReward(a.BossLevel, bit)
+				prev.Rewards[i] = allianceStageReward{Level: a.BossLevel, Stone: cost.Stone, Rep: cost.Rep, Pills: pills}
+			}
+		}
+	} else {
+		delete(a.BossStages, a.Week)
+	}
 	if a.Week != "" && a.BossHp <= 0 {
 		a.BossLevel++
 	}
+	a.BossStages[week] = &allianceStageWeek{}
 	a.Week = week
 	a.BossKind = boss.kindFor(week)
 	a.BossMaxHp = boss.Hp(a.BossLevel, a.Members)
@@ -269,29 +354,38 @@ func (a *SectAlliance) legacyBossLog(members []SectAllianceMember) wendao.Allian
 	return log
 }
 
-// 首次写入或修复战报时，在仙盟锁内读取旧数据，必须早于成员删除或本次讨伐加一。
-func (a *SectAlliance) bossLogForUpdate(tx *gorm.DB) (wendao.AllianceBossLog, []SectAllianceMember, error) {
+// 新周直接使用仙盟行上的在籍参战人数，战报中的贡献者还包括已离盟的人。
+// 仅在旧表首次补齐人数或战报损坏时做一次无锁读取，已持有仙盟锁，无需锁住其他成员。
+func (a *SectAlliance) bossLogForUpdate(tx *gorm.DB) (wendao.AllianceBossLog, error) {
 	log, err := a.WeeklyBossLog(a.Week, nil)
 	if err != nil {
 		common.SysError(fmt.Sprintf("alliance %d weekly boss log: %v", a.Id, err))
 	}
+	state := a.BossStages[a.Week]
 	if log.Strokes > 0 {
-		return log, nil, nil
+		if state == nil {
+			return log, a.restoreStageWeek(tx)
+		}
+		return log, nil
 	}
-	members, err := a.lockContributors(tx)
-	if err != nil {
-		return wendao.AllianceBossLog{}, nil, err
+	if state != nil && state.Attackers == 0 && a.BossLog == "" {
+		return log, nil
 	}
-	return a.legacyBossLog(members), members, nil
-}
-
-// 同一次讨伐需要补战报和发阶段奖励时，共用按用户编号加锁的贡献者列表。
-func (a *SectAlliance) lockContributors(tx *gorm.DB) ([]SectAllianceMember, error) {
-	members := []SectAllianceMember{}
-	err := lockForUpdate(tx).Select("user_id", "alliance_id", "week", "week_damage", "week_attacks", "week_stage_mask").
+	var members []SectAllianceMember
+	if err := tx.Select("user_id", "alliance_id", "week", "week_damage", "week_attacks").
 		Where("alliance_id = ? AND week = ? AND week_damage > 0", a.Id, a.Week).
-		Order("user_id asc").Find(&members).Error
-	return members, err
+		Order("user_id asc").Find(&members).Error; err != nil {
+		return wendao.AllianceBossLog{}, err
+	}
+	if a.BossStages == nil {
+		a.BossStages = make(allianceStageWeeks)
+	}
+	if state == nil {
+		state = &allianceStageWeek{}
+		a.BossStages[a.Week] = state
+	}
+	state.Attackers = len(members)
+	return a.legacyBossLog(members), nil
 }
 
 func (a *SectAlliance) setBossLog(log wendao.AllianceBossLog) error {
@@ -320,7 +414,7 @@ func saveAlliance(tx *gorm.DB, a *SectAlliance) error {
 		"leader_id": a.LeaderId, "level": a.Level, "funds": a.Funds, "members": a.Members, "notice": a.Notice,
 		"week": a.Week, "boss_kind": a.BossKind, "boss_level": a.BossLevel, "boss_hp": a.BossHp,
 		"boss_max_hp": a.BossMaxHp, "boss_stage_mask": a.BossStageMask, "boss_kills": a.BossKills,
-		"boss_log": a.BossLog, "bounty_state": a.BountyState, "updated_at": a.UpdatedAt,
+		"boss_stages": a.BossStages, "boss_log": a.BossLog, "bounty_state": a.BountyState, "updated_at": a.UpdatedAt,
 	}).Error
 }
 
@@ -383,6 +477,7 @@ func getSectAllianceOfTx(tx *gorm.DB, userId int) (*SectAlliance, *SectAllianceM
 	if row.Error != nil || row.RowsAffected == 0 {
 		return nil, nil, row.Error
 	}
+	alliance.accrueStages(&member, nil)
 	return &alliance, &member, nil
 }
 
@@ -392,20 +487,12 @@ func GetSectAllianceLevel(userId int) (int, error) {
 }
 
 func getSectAllianceLevelTx(tx *gorm.DB, userId int) (int, error) {
-	// 两侧都是主键点查。单条等值连接只取等级，避免加载完整成员、公告与周战报，并确保查询回调与错误正常透传。
-	var row struct {
-		Level int
-	}
-	err := tx.Table("sect_alliance_members").
-		Select("sect_alliances.level AS level").
+	// 从成员主键关联仙盟主键，只取等级。成员查询失败时直接返回原始错误，避免子查询生成空 SQL。
+	var level int
+	err := tx.Model(&SectAllianceMember{}).Select("sect_alliances.level").
 		Joins("JOIN sect_alliances ON sect_alliances.id = sect_alliance_members.alliance_id").
-		Where("sect_alliance_members.user_id = ?", userId).
-		Limit(1).
-		Find(&row).Error
-	if err != nil {
-		return 0, err
-	}
-	return row.Level, nil
+		Where("sect_alliance_members.user_id = ?", userId).Limit(1).Find(&level).Error
+	return level, err
 }
 
 // ListSectAlliances 返回等级最高、人数最多的 limit 个仙盟。
@@ -417,9 +504,25 @@ func ListSectAlliances(limit int) ([]SectAlliance, error) {
 
 // ListSectAllianceMembers 返回仙盟的成员，贡献高的在前。
 func ListSectAllianceMembers(allianceId int) ([]SectAllianceMember, error) {
+	var alliance SectAlliance
+	row := DB.Select("id", "week", "boss_level", "boss_stage_mask", "boss_stages").
+		Where("id = ?", allianceId).Limit(1).Find(&alliance)
+	if row.Error != nil || row.RowsAffected == 0 {
+		return nil, row.Error
+	}
+	return alliance.ListMembers()
+}
+
+// ListMembers 按当前仙盟快照投影待领奖励，不写回成员行。
+func (a *SectAlliance) ListMembers() ([]SectAllianceMember, error) {
 	var rows []SectAllianceMember
-	err := DB.Where("alliance_id = ?", allianceId).Order("contribution desc").Order("joined_at asc").Find(&rows).Error
-	return rows, err
+	if err := DB.Where("alliance_id = ?", a.Id).Order("contribution desc").Order("joined_at asc").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		a.accrueStages(&rows[i], nil)
+	}
+	return rows, nil
 }
 
 // CreateSectAlliance 建一个仙盟，建盟的掌门当盟主。pay 从宗门存档里扣掉建盟的花费并返回掌门的本周周首领延续资格(与建盟在同一个事务里)。
@@ -511,7 +614,7 @@ func JoinSectAllianceWithClock(userId int, allianceId int, clock func() SectAlli
 			return err
 		}
 		at := clock()
-		if err := alliance.rollWeek(at.Week, boss); err != nil {
+		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
 			return err
 		}
 		var carry SectAllianceCarry
@@ -568,7 +671,7 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 			return ErrSectAllianceNotMember
 		}
 		if alliance.Members > 1 && member.Week == alliance.Week && member.WeekDamage > 0 {
-			log, _, err := alliance.bossLogForUpdate(tx)
+			log, err := alliance.bossLogForUpdate(tx)
 			if err != nil {
 				return err
 			}
@@ -576,6 +679,9 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 				return err
 			}
 		}
+		// 离盟仍放弃待领余额，但已达成的阶段资格必须随存档带入新盟。
+		alliance.accrueStages(member, nil)
+		alliance.removeAttacker(member)
 		if err := tx.Where("user_id = ?", target).Delete(&SectAllianceMember{}).Error; err != nil {
 			return err
 		}
@@ -660,7 +766,7 @@ func DonateSectAlliance(userId int, clock func() SectAllianceTime, boss SectAlli
 		if err != nil {
 			return err
 		}
-		if err := alliance.rollWeek(at.Week, boss); err != nil {
+		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
 			return err
 		}
 		if funds <= 0 || funds >= common.MaxQuota-alliance.Funds || funds >= common.MaxQuota-member.Contribution {
@@ -727,7 +833,7 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 		if sender == nil || !targetOk {
 			return ErrSectAllianceNotMember
 		}
-		if err := alliance.rollWeek(at.Week, boss); err != nil {
+		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
 			return err
 		}
 		if funds < 0 || contrib < 0 || funds >= common.MaxQuota-alliance.Funds || contrib >= common.MaxQuota-sender.Contribution {
@@ -833,54 +939,63 @@ type SectAllianceAttack struct {
 	RewardPills    int   `json:"reward_pills,omitempty"`
 }
 
-// grantStages 将同一阶段资格和奖励的贡献者合并写回。成员行已按编号锁定，
-// 自己由本次讨伐单独结算。任一人的资格与快照不符都要回滚整次讨伐。
-func (a *SectAlliance) grantStages(tx *gorm.DB, contributors []SectAllianceMember, attacker, crossed int, boss SectAllianceBoss) error {
-	type grant struct{ before, after, stone, rep, pills int }
-	groups := make(map[grant][]int)
-	for i := range contributors {
-		m := &contributors[i]
-		if m.UserId == attacker {
-			continue
-		}
-		missing := crossed &^ m.WeekStageMask
-		g := grant{before: m.WeekStageMask, after: m.WeekStageMask}
-		for _, bit := range allianceGoalBits {
-			if missing&bit == 0 {
-				continue
+// StageReward 优先使用达成时的快照，旧行与尚未达成的档位按页面对应的首领等级计算。
+func (a *SectAlliance) StageReward(week string, level, bit int) (wendao.Cost, int) {
+	if state := a.BossStages[week]; state != nil {
+		for i, goal := range allianceGoalBits {
+			if r := state.Rewards[i]; bit == goal && r.Level > 0 {
+				return wendao.Cost{Stone: r.Stone, Rep: r.Rep}, r.Pills
 			}
-			stone, rep, pills := boss.stageRewardFor(a.BossLevel, bit)
-			g.after |= bit
-			g.stone += stone
-			g.rep += rep
-			g.pills += pills
-		}
-		if g.after != g.before {
-			groups[g] = append(groups[g], m.UserId)
 		}
 	}
-	for g, ids := range groups {
-		result := tx.Model(&SectAllianceMember{}).
-			Where("alliance_id = ? AND week = ? AND week_damage > 0", a.Id, a.Week).
-			Where("week_stage_mask = ? AND user_id IN ?", g.before, ids).
-			Updates(map[string]any{
-				"pending_stone":   gorm.Expr("pending_stone + ?", g.stone),
-				"pending_rep":     gorm.Expr("pending_rep + ?", g.rep),
-				"pending_pills":   gorm.Expr("pending_pills + ?", g.pills),
-				"week_stage_mask": g.after,
-			})
-		if result.Error != nil {
-			return result.Error
-		}
-		// 每行至少新增一个阶段位，实际改变行数与匹配行数应当相同。
-		if result.RowsAffected != int64(len(ids)) {
-			return wendao.ErrStaleState
-		}
-	}
-	return nil
+	return wendao.AllianceStageReward(level, bit)
 }
 
-// AttackSectAllianceBoss 讨伐本周的 Boss，每人每天一次。加锁顺序固定为 掌门存档 → 仙盟 → 成员(按编号升序)：
+// accrueStages 只补本人在本盟参战那一周的缺位。已落账的 Pending* 和跨盟带入的位图原样保留。
+// 读视图时只改内存副本。出手时仅把本次新获得的奖励计入 result。
+func (a *SectAlliance) accrueStages(m *SectAllianceMember, result *SectAllianceAttack) {
+	if m.AllianceId != a.Id || m.WeekDamage <= 0 {
+		return
+	}
+	mask := a.BossStageMask
+	if m.Week != a.Week {
+		past := a.BossStages[m.Week]
+		if past == nil || m.Week > a.Week {
+			return
+		}
+		mask = past.Mask
+	}
+	missing := mask &^ m.WeekStageMask
+	for i, bit := range allianceGoalBits {
+		if missing&bit == 0 {
+			continue
+		}
+		cost, pills := a.StageReward(m.Week, a.BossLevel, bit)
+		m.PendingStone += cost.Stone
+		m.PendingRep += cost.Rep
+		m.PendingPills += pills
+		m.WeekStageMask |= bit
+		if result != nil {
+			result.RewardStone += cost.Stone
+			result.RewardRep += cost.Rep
+			result.RewardPills += pills
+			result.StagesGained = append(result.StagesGained, i+1)
+		}
+	}
+}
+
+func (a *SectAlliance) removeAttacker(m *SectAllianceMember) {
+	state := a.BossStages[m.Week]
+	if m.WeekDamage <= 0 || state == nil {
+		return
+	}
+	state.Attackers--
+	if state.Attackers == 0 && m.Week != a.Week {
+		delete(a.BossStages, m.Week)
+	}
+}
+
+// AttackSectAllianceBoss 讨伐本周的 Boss，每人每天一次。加锁顺序固定为 掌门存档 → 仙盟 → 本人成员行：
 // prepare 先校验幂等收据再按周机制计算伤害，结算全盟阶段(30%/60%/击杀)与个人周目标(1/3/5 次)，并由 finish 把最新周期资格写回存档。
 func AttackSectAllianceBoss(userId int, day string, week string, boss SectAllianceBoss,
 	prepare func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error),
@@ -900,19 +1015,29 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		if err != nil {
 			return err
 		}
-		allianceId := alliance.Id
 		at := clock()
 		day, week := at.Day, at.Week
+		// 别人已触发的阶段只补进余额，不能再次计作本次讨伐所得。换周前先保住原周的待领奖励。
+		alliance.accrueStages(member, nil)
 		// 旧周也要先让 prepare 核对收据，已完成的同号请求仍然可以重放。
-		weekErr := alliance.rollWeek(week, boss)
+		weekErr := alliance.rollWeekTx(tx, week, boss)
+		if weekErr != nil && !errors.Is(weekErr, wendao.ErrStaleState) {
+			return weekErr
+		}
 		if weekErr == nil {
+			if week > member.Week {
+				alliance.removeAttacker(member)
+			}
 			weekErr = member.rollWeek(week)
 		}
-		var prior int64
-		if err := tx.Model(&SectAllianceMember{}).
-			Where("alliance_id = ? AND week = ? AND week_damage > 0 AND user_id <> ?", allianceId, week, userId).
-			Count(&prior).Error; err != nil {
+		log, err := alliance.bossLogForUpdate(tx)
+		if err != nil {
 			return err
+		}
+		state := alliance.BossStages[alliance.Week]
+		prior := state.Attackers
+		if member.WeekDamage > 0 {
+			prior--
 		}
 		already := member.AttackDay >= day || alliance.BossHp <= 0
 		plan, err := prepare(save.Data, SectAllianceAttackCtx{
@@ -922,7 +1047,7 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 			BossLevel:       alliance.BossLevel,
 			BossHp:          alliance.BossHp,
 			BossMaxHp:       alliance.BossMaxHp,
-			PriorAttackers:  int(prior),
+			PriorAttackers:  prior,
 			AlreadyAttacked: already,
 		})
 		if err != nil {
@@ -934,10 +1059,6 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		if already {
 			return ErrSectAllianceAttacked
 		}
-		log, contributors, err := alliance.bossLogForUpdate(tx)
-		if err != nil {
-			return err
-		}
 		names, err := getGameDisplayNamesTx(tx, []int{userId})
 		if err != nil {
 			return err
@@ -947,6 +1068,9 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		result.Damage = min(max(plan.Damage, 1), alliance.BossHp)
 		alliance.BossHp -= result.Damage
 		member.AttackDay = day
+		if member.WeekDamage == 0 {
+			state.Attackers++
+		}
 		member.WeekDamage += result.Damage
 		member.WeekAttacks++
 		if err := alliance.recordBounty(wendao.AllianceBountyAttack, userId); err != nil {
@@ -976,36 +1100,17 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 			result.PersonalGained = append(result.PersonalGained, idx+1)
 		}
 
-		// 全盟协作阶段(30%/60%/100% 击杀)：出过力的成员每阶段每周最多领一次，跨盟通过 WeekStageMask 防重。
-		reachedStages := boss.stageMaskFor(alliance.BossHp, alliance.BossMaxHp)
-		newlyCrossed := reachedStages &^ alliance.BossStageMask
-		alliance.BossStageMask |= reachedStages
-		missingForSelf := reachedStages &^ member.WeekStageMask
-		for idx, bit := range allianceGoalBits {
-			if missingForSelf&bit == 0 {
+		// 每档只在仙盟行上快照一次。其他参战者查看、领取、再次出手或离盟时各自补齐。
+		reached := boss.stageMaskFor(alliance.BossHp, alliance.BossMaxHp)
+		for i, bit := range allianceGoalBits {
+			if reached&bit == 0 || state.Rewards[i].Level != 0 {
 				continue
 			}
-			ss, sr, sp := boss.stageRewardFor(alliance.BossLevel, bit)
-			member.PendingStone += ss
-			member.PendingRep += sr
-			member.PendingPills += sp
-			result.RewardStone += ss
-			result.RewardRep += sr
-			result.RewardPills += sp
-			member.WeekStageMask |= bit
-			result.StagesGained = append(result.StagesGained, idx+1)
+			stone, rep, pills := boss.stageRewardFor(alliance.BossLevel, bit)
+			state.Rewards[i] = allianceStageReward{Level: alliance.BossLevel, Stone: stone, Rep: rep, Pills: pills}
 		}
-		if newlyCrossed != 0 {
-			if contributors == nil {
-				contributors, err = alliance.lockContributors(tx)
-				if err != nil {
-					return err
-				}
-			}
-			if err := alliance.grantStages(tx, contributors, userId, newlyCrossed, boss); err != nil {
-				return err
-			}
-		}
+		alliance.BossStageMask |= reached
+		alliance.accrueStages(member, result)
 		if alliance.BossHp <= 0 {
 			result.Killed = true
 			alliance.BossKills++
@@ -1060,18 +1165,20 @@ func ClaimSectAllianceBounty(userId int, claim func(data string, alliance *SectA
 // 成员的待领奖励在同一个事务里清零。
 func ClaimSectAllianceRewards(userId int, claim func(data string, m *SectAllianceMember) (string, error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := allianceOf(tx, userId); err != nil {
+		save, alliance, member, err := lockAllianceAction(tx, userId)
+		if err != nil {
 			return err
 		}
-		var member *SectAllianceMember
-		if _, err := updateGameSaveTx(tx, userId, sectGameKey, func(data string) (string, error) {
-			var err error
-			// 存档锁住之后再锁成员行，按锁住时的数额领取。
-			if member, err = lockAllianceMember(tx, userId); err != nil {
-				return "", err
-			}
-			return claim(data, member)
-		}); err != nil {
+		alliance.accrueStages(member, nil)
+		// 先让回调识别重放收据，即使余额已清零也能返回原有的重放响应。
+		updated, err := claim(save.Data, member)
+		if err != nil {
+			return err
+		}
+		if member.PendingStone == 0 && member.PendingRep == 0 && member.PendingPills == 0 {
+			return ErrSectAllianceNothing
+		}
+		if err := writeGameSaveTx(tx, save, updated); err != nil {
 			return err
 		}
 		member.PendingStone, member.PendingRep, member.PendingPills = 0, 0, 0
@@ -1105,11 +1212,9 @@ func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel 
 		return saveAllianceMember(tx, member)
 	})
 	// 重放未写库，锁内读到的仙盟与成员仍可供旧页面恢复视图。
-	if errors.Is(err, wendao.ErrReplayed) {
-		return alliance, member, err
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, wendao.ErrReplayed) {
 		return nil, nil, err
 	}
-	return alliance, member, nil
+	alliance.accrueStages(member, nil)
+	return alliance, member, err
 }

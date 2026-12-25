@@ -668,18 +668,21 @@ func TestVaultCommittedWhenViewReadFails(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			env, player := newVaultBuyer(t)
 			const callback = "vault-view-fault"
-			// 仅让写事务之后的列表查询失败，锁内读取的是单行。
+			// 锁内和刷新都按主键读单行，只对事务外的刷新注入故障。
 			require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
-				switch rows := tx.Statement.Dest.(type) {
-				case *[]model.SectAlliance:
+				if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); inTx {
+					return
+				}
+				switch row := tx.Statement.Dest.(type) {
+				case *model.SectAlliance:
 					if failure == "alliance" {
 						tx.AddError(errors.New("alliance unavailable"))
 					}
-				case *[]model.GameSave:
+				case *model.GameSave:
 					if failure == "save" {
 						tx.AddError(errors.New("save unavailable"))
-					} else if failure == "parse" && len(*rows) > 0 {
-						(*rows)[0].Data = "{"
+					} else if failure == "parse" {
+						row.Data = "{"
 					}
 				}
 			}))

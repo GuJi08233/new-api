@@ -2,6 +2,9 @@ package model
 
 import (
 	"errors"
+	"log/slog"
+	"sync/atomic"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 
@@ -14,9 +17,65 @@ import (
 type GameSave struct {
 	UserId    int    `json:"user_id" gorm:"primaryKey;autoIncrement:false;index:idx_game_save_game_user,priority:2"`
 	Game      string `json:"game" gorm:"type:varchar(32);primaryKey;index:idx_game_save_game_user,priority:1;index:idx_game_save_game_updated,priority:1"`
-	Data      string `json:"-" gorm:"type:text"`
+	Data      string `json:"-"` // 省略长度后 GORM 在 MySQL 上使用 LONGTEXT，SQLite / PostgreSQL 使用 TEXT。
 	Version   int    `json:"version" gorm:"not null;default:0"`
 	UpdatedAt int64  `json:"updated_at" gorm:"bigint;index:idx_game_save_game_updated,priority:2"`
+}
+
+const gameSaveWarnBytes = 64 * 1024
+
+// GameSaveMetrics 统计成功提交的存档写入。双人事务计两份存档、一次耗时，耗时含等锁和提交。
+type GameSaveMetrics struct {
+	Transactions   int64
+	Writes         int64
+	TotalDuration  time.Duration
+	MaxDuration    time.Duration
+	MaxJSONBytes   int64
+	OversizeWrites int64
+}
+
+var gameSaveMetrics struct {
+	transactions   atomic.Int64
+	writes         atomic.Int64
+	totalNanos     atomic.Int64
+	maxNanos       atomic.Int64
+	maxJSONBytes   atomic.Int64
+	oversizeWrites atomic.Int64
+}
+
+// GameSaveMetricsSnapshot 返回本进程启动以来的累计值，读取不阻塞写档。
+func GameSaveMetricsSnapshot() GameSaveMetrics {
+	return GameSaveMetrics{
+		Transactions:   gameSaveMetrics.transactions.Load(),
+		Writes:         gameSaveMetrics.writes.Load(),
+		TotalDuration:  time.Duration(gameSaveMetrics.totalNanos.Load()),
+		MaxDuration:    time.Duration(gameSaveMetrics.maxNanos.Load()),
+		MaxJSONBytes:   gameSaveMetrics.maxJSONBytes.Load(),
+		OversizeWrites: gameSaveMetrics.oversizeWrites.Load(),
+	}
+}
+
+func recordGameSaveMax(peak *atomic.Int64, value int64) {
+	for prev := peak.Load(); value > prev; prev = peak.Load() {
+		if peak.CompareAndSwap(prev, value) {
+			return
+		}
+	}
+}
+
+func recordGameSaveTransaction(elapsed time.Duration) {
+	gameSaveMetrics.transactions.Add(1)
+	gameSaveMetrics.totalNanos.Add(elapsed.Nanoseconds())
+	recordGameSaveMax(&gameSaveMetrics.maxNanos, elapsed.Nanoseconds())
+}
+
+func recordGameSaveWrite(game string, userID, size int) {
+	gameSaveMetrics.writes.Add(1)
+	recordGameSaveMax(&gameSaveMetrics.maxJSONBytes, int64(size))
+	if size > gameSaveWarnBytes {
+		gameSaveMetrics.oversizeWrites.Add(1)
+		slog.Warn("game_save_size_exceeded", "game", game, "user_id", userID, "bytes", size, "threshold_bytes", gameSaveWarnBytes)
+	}
 }
 
 // GameSaveUpdate 在结算一局时一起改写存档：Update 拿到当前存档内容(没有存档时为空字符串)，返回新的内容。
@@ -38,12 +97,17 @@ func GetGameSave(userId int, game string) (string, error) {
 
 // UpdateGameSave 锁住存档、交给 update 改写并保存，返回新的内容。update 返回错误时什么都不改。
 func UpdateGameSave(userId int, game string, update func(data string) (string, error)) (string, error) {
+	start := time.Now()
 	var data string
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var err error
 		data, err = updateGameSaveTx(tx, userId, game, update)
 		return err
 	})
+	if err == nil {
+		recordGameSaveTransaction(time.Since(start))
+		recordGameSaveWrite(game, userId, len(data))
+	}
 	return data, err
 }
 
@@ -89,9 +153,21 @@ func writeGameSaveTx(tx *gorm.DB, save *GameSave, data string) error {
 // UpdateTwoGameSaves 在一个事务里一起改写两位玩家(first 与 second 不同)的同一个游戏存档：update 拿到两份当前内容，返回
 // 两份新内容。按玩家编号从小到大加锁，两位玩家互相操作对方时不会互相等待。update 返回错误时什么都不改。
 func UpdateTwoGameSaves(first int, second int, game string, update func(firstData string, secondData string) (string, string, error)) error {
-	return DB.Transaction(func(tx *gorm.DB) error {
-		return updateTwoGameSavesTx(tx, first, second, game, update)
+	start := time.Now()
+	var firstSize, secondSize int
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		return updateTwoGameSavesTx(tx, first, second, game, func(a, b string) (string, string, error) {
+			nextA, nextB, err := update(a, b)
+			firstSize, secondSize = len(nextA), len(nextB)
+			return nextA, nextB, err
+		})
 	})
+	if err == nil {
+		recordGameSaveTransaction(time.Since(start))
+		recordGameSaveWrite(game, first, firstSize)
+		recordGameSaveWrite(game, second, secondSize)
+	}
+	return err
 }
 
 // updateTwoGameSavesTx 是 UpdateTwoGameSaves 在已有事务里的做法。

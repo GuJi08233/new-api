@@ -145,6 +145,8 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	before := SectAlliance{Name: "旧盟", Week: "2026-W44", LeaderId: 12, Members: 2, BossHp: 40, BossMaxHp: 100, BossStageMask: 3}
 	require.NoError(t, db.Create(&before).Error)
+	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BossStages"))
+	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BossStages"))
 	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BossLog"))
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BossLog"))
 	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BountyState"))
@@ -436,6 +438,7 @@ func TestSectAllianceMilestonesPersonalAndCrossAllianceGuard(t *testing.T) {
 		carried = SectAllianceCarry{AttackDay: m.AttackDay, Attacks: m.WeekAttacks, StageMask: m.WeekStageMask, PersonalMask: m.WeekPersonalMask}
 		return data, nil
 	}))
+	assert.Equal(t, 3, carried.StageMask, "离盟即使放弃待领奖励，也必须带走他人触发的阶段资格")
 	allianceB, err := CreateSectAlliance(carol, "赤霞盟", week, fullBoss, func(string) (string, SectAllianceCarry, error) {
 		return "ok", SectAllianceCarry{}, nil
 	})
@@ -615,7 +618,7 @@ func TestSectAllianceBountyInvalidState(t *testing.T) {
 	}
 }
 
-// 旧战报补建和同一次击杀共用贡献名单；同阶段的成员可以有不同余额，也可能已跨盟领过部分奖励。
+// 旧战报补建与同一次击杀兼容。成员可以有不同余额，也可能已跨盟领过部分奖励。
 func TestSectAllianceStageRewardsPreserveMemberBalances(t *testing.T) {
 	truncateTables(t)
 	const week = "2026-W44"
@@ -645,17 +648,20 @@ func TestSectAllianceStageRewardsPreserveMemberBalances(t *testing.T) {
 	}
 	reward := func(int64) (int, int) { return 0, 0 }
 
-	// 模拟贡献者读取后其中一人的阶段资格发生变化。同一批中其他人的奖励也必须回滚。
-	const callback = "alliance-stage-changed"
-	require.NoError(t, DB.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
-		if _, ok := tx.Statement.Dest.(*[]SectAllianceMember); ok {
-			tx.AddError(tx.Session(&gorm.Session{NewDB: true}).Model(&SectAllianceMember{}).
-				Where("user_id = ?", 3443).Update("week_stage_mask", 1).Error)
+	// 最后写回仙盟失败时，已写入的攻击者存档与成员行也必须回滚，所有人都不能领到阶段奖。
+	const callback = "alliance-stage-write-fault"
+	writeErr := errors.New("stage snapshot write failed")
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*SectAlliance); ok {
+			tx.AddError(writeErr)
 		}
 	}))
 	_, err = AttackSectAllianceBoss(leader, "2026-10-31", week, boss, prepare, reward, nil)
-	require.NoError(t, DB.Callback().Query().Remove(callback))
-	require.ErrorIs(t, err, wendao.ErrStaleState)
+	require.NoError(t, DB.Callback().Update().Remove(callback))
+	require.ErrorIs(t, err, writeErr)
+	data, err := GetGameSave(leader, sectGameKey)
+	require.NoError(t, err)
+	assert.Empty(t, data)
 	var beforeRetry []SectAllianceMember
 	require.NoError(t, DB.Where("alliance_id = ?", a.Id).Order("user_id").Find(&beforeRetry).Error)
 	assert.Equal(t, members, beforeRetry)
@@ -677,4 +683,187 @@ func TestSectAllianceStageRewardsPreserveMemberBalances(t *testing.T) {
 	log, err := current.WeeklyBossLog(week, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 5, log.Strokes)
+
+	// 新成员入盟触发换周。上周的快照不能被新首领的等级与奖励覆盖。
+	const nextWeek = "2026-W45"
+	require.NoError(t, JoinSectAlliance(3446, a.Id, nextWeek, testAllianceBoss, wendao.AllianceCap, nil))
+	_, err = AttackSectAllianceBoss(3443, "2026-11-02", nextWeek, testAllianceBoss, prepare, reward, nil)
+	require.NoError(t, err)
+	// 已在新周出手的人，旧奖励应进入余额，旧位图不能带到新周。
+	_, row, err := GetSectAllianceOf(3443)
+	require.NoError(t, err)
+	assert.Equal(t, [4]int{77, 11, 3, 0}, [4]int{row.PendingStone, row.PendingRep, row.PendingPills, row.WeekStageMask})
+	kill := func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+		assert.Equal(t, 1, ctx.PriorAttackers)
+		return SectAllianceAttackPlan{Damage: ctx.BossHp, SaveData: "kill"}, nil
+	}
+	_, err = AttackSectAllianceBoss(leader, "2026-11-02", nextWeek, testAllianceBoss, kill, reward, nil)
+	require.NoError(t, err)
+	// 3442 只领上周本盟的奖励，3443 另外获得这周二级首领的击杀奖。
+	for id, want := range map[int][3]int{3442: {75, 7, 5}, 3443: {97, 13, 4}} {
+		require.NoError(t, ClaimSectAllianceRewards(id, func(_ string, m *SectAllianceMember) (string, error) {
+			assert.Equal(t, want, [3]int{m.PendingStone, m.PendingRep, m.PendingPills})
+			return "claimed", nil
+		}))
+	}
+}
+
+func TestSectAllianceLazyStageRewards(t *testing.T) {
+	truncateTables(t)
+	const leader, idle, week = 3501, 3511, "2026-W44"
+	boss := testAllianceBoss
+	boss.StageMask = wendao.AllianceStageReachedMask
+	boss.StageReward = func(level, bit int) (int, int, int) {
+		cost, pills := wendao.AllianceStageReward(level, bit)
+		return cost.Stone, cost.Rep, pills
+	}
+	a, err := CreateSectAlliance(leader, "云海盟", week, boss, func(string) (string, SectAllianceCarry, error) {
+		return "created", SectAllianceCarry{}, nil
+	})
+	require.NoError(t, err)
+	// 十名在籍成员都已打过一次。第十一人从别盟带来次数，尚未在本盟出手。
+	reward := func(int64) (int, int) { return 0, 0 }
+	for id := leader; id <= idle; id++ {
+		seedGameUser(t, id, 0)
+		if id != leader {
+			require.NoError(t, JoinSectAlliance(id, a.Id, week, boss, func(int) int { return 11 },
+				func(string) (SectAllianceCarry, error) {
+					if id == idle {
+						return SectAllianceCarry{Attacks: 1}, nil
+					}
+					return SectAllianceCarry{}, nil
+				}))
+		}
+		if id != idle {
+			_, err = AttackSectAllianceBoss(id, "2026-10-26", week, boss, func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+				assert.Equal(t, id-leader, ctx.PriorAttackers)
+				return SectAllianceAttackPlan{SaveData: "first", Damage: 1}, nil
+			}, reward, nil)
+			require.NoError(t, err)
+		}
+	}
+	var before, after []SectAllianceMember
+	require.NoError(t, DB.Order("user_id").Find(&before).Error)
+	require.Len(t, before, 11)
+	var memberWrites, allianceWrites int64
+	const callback = "count-alliance-stage-writes"
+	require.NoError(t, DB.Callback().Update().After("gorm:update").Register(callback, func(tx *gorm.DB) {
+		switch tx.Statement.Model.(type) {
+		case *SectAllianceMember:
+			memberWrites += tx.RowsAffected
+		case *SectAlliance:
+			allianceWrites += tx.RowsAffected
+		}
+	}))
+	hit, err := AttackSectAllianceBoss(leader, "2026-10-27", week, boss, func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+		assert.Equal(t, 9, ctx.PriorAttackers)
+		return SectAllianceAttackPlan{SaveData: "killed", Damage: 100}, nil
+	}, reward, nil)
+	require.NoError(t, DB.Callback().Update().Remove(callback))
+	require.NoError(t, err)
+	assert.True(t, hit.Killed)
+	assert.Equal(t, []int{1, 2, 3}, hit.StagesGained)
+	assert.Equal(t, [3]int{720, 72, 1}, [3]int{hit.RewardStone, hit.RewardRep, hit.RewardPills})
+	assert.Equal(t, int64(1), memberWrites)
+	assert.Equal(t, int64(1), allianceWrites)
+	current, preview, err := GetSectAllianceOf(leader + 1)
+	require.NoError(t, err)
+	assert.Equal(t, 7, current.BossStageMask)
+	assert.Equal(t, [4]int{720, 72, 1, 7}, [4]int{preview.PendingStone, preview.PendingRep, preview.PendingPills, preview.WeekStageMask})
+	require.NoError(t, DB.Order("user_id").Find(&after).Error)
+	require.Len(t, after, len(before))
+	assert.Equal(t, before[1:], after[1:], "跨阶段及预览均不写回其他成员")
+	assert.Equal(t, int64(91), after[0].WeekDamage)
+
+	claim := func(_ string, m *SectAllianceMember) (string, error) {
+		assert.Equal(t, [4]int{720, 72, 1, 7}, [4]int{m.PendingStone, m.PendingRep, m.PendingPills, m.WeekStageMask})
+		return "claimed", nil
+	}
+	emptyClaim := func(data string, m *SectAllianceMember) (string, error) {
+		assert.Zero(t, [3]int{m.PendingStone, m.PendingRep, m.PendingPills})
+		return data, nil
+	}
+	for id := leader; id < idle; id++ {
+		require.NoError(t, ClaimSectAllianceRewards(id, claim))
+		assert.ErrorIs(t, ClaimSectAllianceRewards(id, emptyClaim), ErrSectAllianceNothing)
+		var m SectAllianceMember
+		require.NoError(t, DB.First(&m, id).Error)
+		assert.Equal(t, [4]int{0, 0, 0, 7}, [4]int{m.PendingStone, m.PendingRep, m.PendingPills, m.WeekStageMask})
+		assert.Zero(t, gameBalance(t, id))
+	}
+	assert.ErrorIs(t, ClaimSectAllianceRewards(idle, emptyClaim), ErrSectAllianceNothing)
+
+	// 已领过三档的成员被请出后，即使在新盟亲自击杀也不能再拿一份。
+	var carry SectAllianceCarry
+	require.NoError(t, LeaveSectAlliance(leader, leader+1, 0, func(data string, m *SectAllianceMember) (string, error) {
+		carry = SectAllianceCarry{AttackDay: m.AttackDay, Attacks: m.WeekAttacks, StageMask: m.WeekStageMask}
+		return data, nil
+	}))
+	_, err = CreateSectAlliance(leader+1, "星月盟", week, boss, func(data string) (string, SectAllianceCarry, error) {
+		return data, carry, nil
+	})
+	require.NoError(t, err)
+	hit, err = AttackSectAllianceBoss(leader+1, "2026-10-27", week, boss, func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+		return SectAllianceAttackPlan{SaveData: data, Damage: 100}, nil
+	}, reward, nil)
+	require.NoError(t, err)
+	assert.True(t, hit.Killed)
+	assert.Empty(t, hit.StagesGained)
+	assert.ErrorIs(t, ClaimSectAllianceRewards(leader+1, emptyClaim), ErrSectAllianceNothing)
+}
+
+func TestSectAllianceLegacyPendingAndClaimRollback(t *testing.T) {
+	truncateTables(t)
+	const week = "2026-W44"
+	a := SectAlliance{Name: "旧盟", LeaderId: 3520, Week: week, BossLevel: 2, BossStageMask: 3, Members: 2}
+	require.NoError(t, DB.Create(&a).Error)
+	members := []SectAllianceMember{
+		{UserId: 3520, AllianceId: a.Id, Week: week, WeekDamage: 10, WeekStageMask: 1, PendingStone: 245, PendingRep: 26, PendingPills: 2},
+		{UserId: 3521, AllianceId: a.Id, Week: week, WeekDamage: 10, WeekStageMask: 3, PendingStone: 8, PendingRep: 3, PendingPills: 1},
+	}
+	require.NoError(t, DB.Create(&members).Error)
+	// 没有快照的旧行按首领等级补缺位，已入账的各档不重算。收据失败不能消费阶段资格。
+	require.ErrorIs(t, ClaimSectAllianceRewards(3520, func(_ string, m *SectAllianceMember) (string, error) {
+		return "", wendao.ErrReplayed
+	}), wendao.ErrReplayed)
+	var unchanged SectAllianceMember
+	require.NoError(t, DB.First(&unchanged, 3520).Error)
+	assert.Equal(t, members[0], unchanged)
+	for id, want := range map[int][3]int{3520: {645, 66, 2}, 3521: {8, 3, 1}} {
+		require.NoError(t, ClaimSectAllianceRewards(id, func(_ string, m *SectAllianceMember) (string, error) {
+			assert.Equal(t, want, [3]int{m.PendingStone, m.PendingRep, m.PendingPills})
+			assert.Equal(t, 3, m.WeekStageMask)
+			return "claimed", nil
+		}))
+		_, m, err := GetSectAllianceOf(id)
+		require.NoError(t, err)
+		assert.Equal(t, [4]int{0, 0, 0, 3}, [4]int{m.PendingStone, m.PendingRep, m.PendingPills, m.WeekStageMask})
+	}
+}
+
+func TestSectAllianceLegacyStageRolloverBeforeFirstAttack(t *testing.T) {
+	truncateTables(t)
+	const oldWeek, newWeek = "2026-W44", "2026-W45"
+	a := SectAlliance{Name: "旧周盟", LeaderId: 3530, Members: 1, Week: oldWeek,
+		BossLevel: 2, BossMaxHp: 100, BossHp: 0, BossStageMask: 7}
+	require.NoError(t, DB.Create(&a).Error)
+	m := SectAllianceMember{UserId: a.LeaderId, AllianceId: a.Id, Week: oldWeek, WeekDamage: 100,
+		WeekAttacks: 1, WeekStageMask: 3, PendingStone: 9, PendingRep: 5, PendingPills: 2}
+	require.NoError(t, DB.Create(&m).Error)
+	// 旧盟直接换周，未入账的击杀奖仍按二级计算，旧余额不丢失也不重复发前两档。
+	require.NoError(t, JoinSectAlliance(3531, a.Id, newWeek, testAllianceBoss, wendao.AllianceCap, nil))
+	current, preview, err := GetSectAllianceOf(a.LeaderId)
+	require.NoError(t, err)
+	assert.Equal(t, 3, current.BossLevel)
+	assert.Zero(t, current.BossStageMask)
+	assert.Equal(t, [3]int{809, 85, 3}, [3]int{preview.PendingStone, preview.PendingRep, preview.PendingPills})
+	require.NoError(t, ClaimSectAllianceRewards(a.LeaderId, func(_ string, row *SectAllianceMember) (string, error) {
+		assert.Equal(t, oldWeek, row.Week)
+		assert.Equal(t, 7, row.WeekStageMask)
+		assert.Equal(t, [3]int{809, 85, 3}, [3]int{row.PendingStone, row.PendingRep, row.PendingPills})
+		return "claimed", nil
+	}))
+	_, claimed, err := GetSectAllianceOf(a.LeaderId)
+	require.NoError(t, err)
+	assert.Zero(t, [3]int{claimed.PendingStone, claimed.PendingRep, claimed.PendingPills})
 }
