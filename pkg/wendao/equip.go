@@ -619,24 +619,22 @@ func (h *Hero) ActiveSetElement() int {
 	return activeSetElementFromCounts(h.equipElementCounts())
 }
 
-func (h *Hero) hasActiveSet(element int) bool {
-	if element < 0 || element >= Elements {
-		return false
-	}
-	return h.equipElementCounts()[element] >= 2
-}
-
 // EquipSummary 汇总主角当前穿戴的本命法器、激活的 2 件/4 件五行套装、总评分与合计斗法加成(严格钳位在 doufa.Mods 上限内)。
 func (h *Hero) EquipSummary() EquipSummary {
+	sum, _ := h.equipSummary()
+	return sum
+}
+
+func (h *Hero) equipSummary() (EquipSummary, [Elements]int) {
+	var elemCounts [Elements]int
 	sum := EquipSummary{
 		Equipped:      map[string]*GearView{},
 		Sets:          []EquipSetBonus{},
 		ActiveElement: -1,
 	}
 	if h == nil {
-		return sum
+		return sum, elemCounts
 	}
-	var elemCounts [Elements]int
 	for _, slot := range EquipSlots {
 		id := h.Equipped[slot]
 		if id <= 0 {
@@ -674,7 +672,7 @@ func (h *Hero) EquipSummary() EquipSummary {
 	addMods(&sum.TotalMods, sum.SetMods)
 	clampMods(&sum.TotalMods)
 	sum.Score += modsScore(sum.SetMods)
-	return sum
+	return sum, elemCounts
 }
 
 // forgeGear 在器室锻造一件指定槽位的本命法器，可选放入灵药提升高品出货概率。

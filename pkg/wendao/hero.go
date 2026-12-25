@@ -313,11 +313,11 @@ func partsSum(parts []StatPart) int {
 
 // hpParts 是最大生命的来源：流派的初始生命，每多一层、每高一个境界都更多，洞府的灵泉、戴着的命路法宝与淬体丹再加；
 // 金刚寺的弟子另有门派加成。
-func (h *Hero) hpParts() []StatPart {
+func (h *Hero) hpParts(refine RefineBonus) []StatPart {
 	parts := []StatPart{
 		{Key: "class", N: dungeon.ClassHP(h.Class)}, {Key: "layer", N: heroLayerHP * (h.Layer - 1)},
 		{Key: "realm", N: heroRealmHP * h.Realm}, {Key: "spring", N: springHP * h.Cave[RoomSpring]},
-		{Key: "refine", N: h.refineBonus().HP}, {Key: "temper", N: h.Tempered},
+		{Key: "refine", N: refine.HP}, {Key: "temper", N: h.Tempered},
 	}
 	if h.npcPerk() == PerkVitality {
 		parts = append(parts, StatPart{Key: "sect", N: perkHP})
@@ -327,8 +327,8 @@ func (h *Hero) hpParts() []StatPart {
 
 // strengthParts 是开战力量的来源：每高一个境界多一点，戴着的锋路法宝与九转金丹再加；天剑宗的弟子另有门派加成。
 // 龙虎丹的药力另算(StatSheet)。
-func (h *Hero) strengthParts() []StatPart {
-	parts := []StatPart{{Key: "realm", N: h.Realm}, {Key: "refine", N: h.refineBonus().Strength}, {Key: "golden", N: h.Golden}}
+func (h *Hero) strengthParts(refine RefineBonus) []StatPart {
+	parts := []StatPart{{Key: "realm", N: h.Realm}, {Key: "refine", N: refine.Strength}, {Key: "golden", N: h.Golden}}
 	if h.npcPerk() == PerkStrength {
 		parts = append(parts, StatPart{Key: "sect", N: 1})
 	}
@@ -336,10 +336,12 @@ func (h *Hero) strengthParts() []StatPart {
 }
 
 // MaxHP 是主角的最大生命，不超过战斗的上限。
-func (h *Hero) MaxHP() int { return min(partsSum(h.hpParts()), dungeon.BattleMaxHP) }
+func (h *Hero) MaxHP() int { return min(partsSum(h.hpParts(h.refineBonus())), dungeon.BattleMaxHP) }
 
 // Strength 是主角开战时的力量(不含药力)，不超过战斗的上限。
-func (h *Hero) Strength() int { return min(partsSum(h.strengthParts()), dungeon.BattleMaxStrength) }
+func (h *Hero) Strength() int {
+	return min(partsSum(h.strengthParts(h.refineBonus())), dungeon.BattleMaxStrength)
+}
 
 // Block 是主角开战时的护体：戴着的御路法宝给的(金刚丹的药力另算)。
 func (h *Hero) Block() int { return min(h.refineBonus().Block, dungeon.BattleMaxBlock) }
@@ -365,28 +367,57 @@ type StatSheet struct {
 	BeastBond *BeastBondSummary `json:"beast_bond,omitempty"`
 }
 
+// heroStats 只在本次构建视图或开局时复用。基础力量、护体先封顶，药力随后单独计算。
+type heroStats struct {
+	refine                 RefineBonus
+	hpParts, strengthParts []StatPart
+	maxHP, strength, block int
+	equip                  EquipSummary
+	elements               [Elements]int
+	meridian               MeridianSummary
+	dex                    map[string]int
+	bond                   BeastBondSummary
+}
+
+func (h *Hero) stats() heroStats {
+	refine := h.refineBonus()
+	equip, elements := h.equipSummary()
+	dex := h.BeastDexView()
+	hp, strength := h.hpParts(refine), h.strengthParts(refine)
+	return heroStats{
+		refine: refine, hpParts: hp, strengthParts: strength,
+		maxHP:    min(partsSum(hp), dungeon.BattleMaxHP),
+		strength: min(partsSum(strength), dungeon.BattleMaxStrength),
+		block:    min(refine.Block, dungeon.BattleMaxBlock),
+		equip:    equip, elements: elements, meridian: h.MeridianSummary(),
+		dex: dex, bond: beastBondSummary(dex),
+	}
+}
+
 // Sheet 返回主角现在的属性与来源，s 是宗门(闭关速度看聚灵阵)。
 func (h *Hero) Sheet(s *Sect) StatSheet {
-	eq := h.EquipSummary()
-	mer := h.MeridianSummary()
-	bond := h.BeastBondSummary()
+	stats := h.stats()
+	return h.sheet(s, &stats)
+}
+
+func (h *Hero) sheet(s *Sect, stats *heroStats) StatSheet {
 	sheet := StatSheet{
-		HP: h.hpParts(), HPCap: dungeon.BattleMaxHP,
-		Strength: h.strengthParts(), StrengthCap: dungeon.BattleMaxStrength,
-		Block: []StatPart{{Key: "refine", N: h.refineBonus().Block}}, BlockCap: dungeon.BattleMaxBlock,
+		HP: stats.hpParts, HPCap: dungeon.BattleMaxHP,
+		Strength: stats.strengthParts, StrengthCap: dungeon.BattleMaxStrength,
+		Block: []StatPart{{Key: "refine", N: stats.refine.Block}}, BlockCap: dungeon.BattleMaxBlock,
 		Rate: []StatPart{
 			{Key: "base", N: heroExpPerHour}, {Key: "realm", N: 1 << h.Realm},
 			{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
 			{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
 		},
-		Equip:     &eq,
-		Meridian:  &mer,
-		BeastBond: &bond,
+		Equip:     &stats.equip,
+		Meridian:  &stats.meridian,
+		BeastBond: &stats.bond,
 	}
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
 	}
-	if pct := h.MeridianCultivatePct(); pct > 0 {
+	if pct := stats.meridian.CultivatePct; pct > 0 {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "meridian", N: pct})
 	}
 	if h.Meditation != nil {
@@ -453,7 +484,7 @@ func (h *Hero) tick(s *Sect, now int64) []Ev {
 	}
 	from := max(h.Last, now-OfflineCap)
 	h.Last = now
-	if h.Travel != nil {
+	if h.Travel != nil || h.Bottleneck() {
 		return nil
 	}
 	// 最近十二小时最多跨一次本地零点。按实际日期分段算灵潮，合并后一次入账。
@@ -504,8 +535,11 @@ func (h *Hero) cleared(id string) int {
 
 // GatherReady 返回采集节点下一次能去的时间，现在就能去时为 0。
 func (h *Hero) GatherReady(n *JourneyNode, now int64) int64 {
+	if n.Kind != NodeGather {
+		return 0
+	}
 	r := h.Nodes[n.Id]
-	if n.Kind != NodeGather || r == nil || r.Clears == 0 || r.Last+n.Cooldown <= now {
+	if r == nil || r.Clears == 0 || r.Last+n.Cooldown <= now {
 		return 0
 	}
 	return r.Last + n.Cooldown
@@ -1059,22 +1093,31 @@ type battleRules struct {
 // JourneySetup 把主角养成与一组历练敌人换成斗法开局。境界、层数、洞府、祭炼、丹药与参悟均在此生效，
 // 不影响九幽秘境；普通敌人分两波，精英与首领前有一波地域敌人。
 func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int) doufa.Setup {
+	stats := h.stats()
+	return h.journeySetup(kind, enemies, hp, dmg, chapter, &stats)
+}
+
+func (h *Hero) journeySetup(kind string, enemies []string, hp, dmg, chapter int, stats *heroStats) doufa.Setup {
 	region := Regions[min(max(chapter, 0), len(Regions)-1)]
-	waves := [][]doufa.Group{{{Foe: region.Foes[0], N: 3}}}
-	var last []doufa.Group
-	for _, enemy := range enemies {
-		count := 1
-		if kind == NodeCombat {
-			count = 3
-		}
-		last = append(last, doufa.Group{Foe: enemy, N: count})
+	count := 1
+	if kind == NodeCombat {
+		count = 3
 	}
-	waves = append(waves, last)
+	var last []doufa.Group
+	if len(enemies) > 0 {
+		last = make([]doufa.Group, len(enemies))
+		for i, enemy := range enemies {
+			last[i] = doufa.Group{Foe: enemy, N: count}
+		}
+	}
+	waves := [][]doufa.Group{{{Foe: region.Foes[0], N: 3}}, last}
 	setup := h.duelSetup(doufa.Setup{Room: region.Rooms[0], Waves: waves, Scale: doufa.FoeScale{HP: hp, Dmg: dmg}})
 	block, strength := h.buffPower()
+	block += stats.block
+	strength += stats.strength
 	setup.Mods = doufa.Mods{
-		Vigor:  max(h.MaxHP()-dungeon.ClassHP(h.Class), 0) + h.Block() + block,
-		Damage: 5 * (h.Strength() + strength), Ward: (h.Block() + block) / 12,
+		Vigor:  max(stats.maxHP-dungeon.ClassHP(h.Class), 0) + block,
+		Damage: 5 * strength, Ward: block / 12,
 	}
 	// 参悟的功法作为常驻修行所得，不再依赖牌组或出牌。
 	for _, card := range h.Cards {
@@ -1087,15 +1130,17 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 		addMods(&setup.Mods, RelicMods(relic))
 	}
 	// 穿戴的本命法器与五行套装加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
-	addMods(&setup.Mods, h.EquipSummary().TotalMods)
+	addMods(&setup.Mods, stats.equip.TotalMods)
 	// 奇经八脉加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
-	addMods(&setup.Mods, h.MeridianMods())
+	addMods(&setup.Mods, stats.meridian.Mods)
 	// 万灵图鉴羁绊加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
-	addMods(&setup.Mods, h.BeastBondMods())
+	addMods(&setup.Mods, stats.bond.Mods)
 	// 天劫道印只计入历练，和其他养成一起截断。
 	addMods(&setup.Mods, h.tribulationMods())
 	// 出战灵兽作为战场伙伴随行出击(含五行共鸣与万灵羁绊加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
-	setup.Beast = h.ActiveBeastSetup()
+	if b := h.beast(h.BeastOut); b != nil && b.Hatch == 0 {
+		setup.Beast = b.fightSetup(stats.meridian.BeastPct+stats.bond.PowerPct, stats.elements)
+	}
 	clampMods(&setup.Mods)
 	return setup
 }
@@ -1513,8 +1558,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	if buildPresets == nil {
 		buildPresets = []*BuildPreset{}
 	}
-	eqSummary := h.EquipSummary()
-	merSummary := h.MeridianSummary()
+	stats := h.stats()
 	gearViews := make([]GearView, 0, len(h.GearBag))
 	for _, g := range h.GearBag {
 		if g != nil {
@@ -1525,28 +1569,28 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
 		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRate(s),
 		Bottleneck: h.Bottleneck(), BreakChance: [2]int{h.BreakChance(false), h.BreakChance(true)},
-		MaxHP: h.MaxHP(), Strength: h.Strength(), RelicSlots: h.RelicSlots(), PotionSlots: dungeon.PotionSlotsWith(h.Worn),
+		MaxHP: stats.maxHP, Strength: stats.strength, RelicSlots: h.RelicSlots(), PotionSlots: dungeon.PotionSlotsWith(h.Worn),
 		Cards: dungeon.DeckViews(h.Cards), Deck: h.Deck, Presets: presets, Relics: h.Relics, Worn: h.Worn, Potions: h.Potions,
 		Keys:  h.Keys,
-		Nodes: h.Nodes, Open: []string{}, Ready: map[string]int64{}, Stats: h.Stats, Now: now,
-		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
+		Nodes: h.Nodes, Open: make([]string, 0, min(len(h.Nodes)+1, len(JourneyNodes))), Ready: map[string]int64{}, Stats: h.Stats, Now: now,
+		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: make([]CompanionView, 0, len(s.Disciples)),
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
 		SpiritTree: h.SpiritTreeView(now, day),
 		Cave:       h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
-		Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
-		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut,
-		BeastDex: h.BeastDexView(), BeastBonds: h.BeastBondSummary(), LureReady: h.LureReady,
-		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
+		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
+		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,
+		BeastDex: stats.dex, BeastBonds: stats.bond, LureReady: h.LureReady,
+		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: make([]BrewView, 0, len(h.Furnaces)), FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
-		Golden: h.Golden, Sheet: h.Sheet(s),
+		Golden: h.Golden, Sheet: h.sheet(s, &stats),
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
-		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
+		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
 		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
 		Title:           h.Title,
-		Meridians:       merSummary.Levels,
-		MeridianSummary: merSummary,
+		Meridians:       stats.meridian.Levels,
+		MeridianSummary: stats.meridian,
 		Tribulation:     h.tribulationView(),
 		Tide:            h.TideView(day),
 		Road:            h.RoadView(RoadMonth(day)),
@@ -1555,22 +1599,23 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		v.Travel, v.Rate = h.travelProgress(now), 0
 	}
 	v.Meditation = h.meditationProgress(s)
-	base := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
-	if fight, err := doufa.New(1, base); err == nil {
-		v.FightMaxHP, v.FightMods = fight.P.MaxHP, base.Mods
+	base := h.journeySetup(NodeCombat, []string{"slime"}, 100, 100, 0, &stats)
+	if base.Valid() {
+		v.FightMaxHP, v.FightMods = base.PlayerMaxHP(), base.Mods
 	}
 	for _, b := range h.Beasts {
-		res := h.beastHasResonance(b)
-		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: b.Power(), Cap: b.LevelCap(h.Cave[RoomDen]),
+		res := b.resonates(stats.elements)
+		power := b.Power()
+		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: power, Cap: b.LevelCap(h.Cave[RoomDen]),
 			Awaken: b.Awaken, MaxAwaken: MaxBeastAwaken, NextAwakenCost: b.nextAwakenCost(),
-			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: b.Mods(),
+			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: BeastMods(b.Kind, min(power, dungeon.BattleMaxBeastPower)),
 			Element: BeastElement(b.Kind), Resonance: res, SkillCD: BeastSkillCooldownTicks(b.Stage, res)})
 	}
 	if beast := h.battleBeast(); beast != nil {
 		m := BeastMods(beast.Kind, beast.Power)
 		v.BeastMods = &m
-		if setup := h.ActiveBeastSetup(); setup != nil {
-			v.BeastResonance = setup.Resonance
+		if base.Beast != nil {
+			v.BeastResonance = base.Beast.Resonance
 		}
 	}
 	for _, cat := range equipCatalysts {

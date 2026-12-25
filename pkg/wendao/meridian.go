@@ -1,7 +1,6 @@
 package wendao
 
 import (
-	"maps"
 	"slices"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -322,23 +321,35 @@ func (h *Hero) ApplyMeridianForgeLuck(odds [EquipQualities]int) [EquipQualities]
 
 // MeridianSummary 返回主角当前奇经八脉的完整汇总视图。
 func (h *Hero) MeridianSummary() MeridianSummary {
-	levels := make(map[string]int, len(MeridianSpecs))
+	summary := MeridianSummary{
+		Levels:    make(map[string]int, len(MeridianSpecs)),
+		MaxLevels: len(MeridianSpecs) * MaxMeridianLevel,
+	}
+	if h == nil {
+		return summary
+	}
 	for i := range MeridianSpecs {
-		id := MeridianSpecs[i].Id
-		if lv := h.MeridianLevel(id); lv > 0 {
-			levels[id] = lv
+		spec := &MeridianSpecs[i]
+		lv := min(max(h.Meridians[spec.Id], 0), MaxMeridianLevel)
+		if lv == 0 {
+			continue
+		}
+		summary.Levels[spec.Id] = lv
+		summary.TotalLevels += lv
+		for k := range lv {
+			summary.SpentEssence += spec.Costs[k].Essence
+		}
+		addMods(&summary.Mods, spec.LevelMods[lv-1])
+		switch spec.Id {
+		case MeridianYinwei:
+			summary.CultivatePct = spec.CultivatePct[lv-1]
+			summary.ForgeLuckPct = spec.ForgeLuckPct[lv-1]
+		case MeridianYangwei:
+			summary.BeastPct = spec.BeastPct[lv-1]
 		}
 	}
-	return MeridianSummary{
-		Levels:       maps.Clone(levels),
-		TotalLevels:  h.MeridianTotalLevels(),
-		MaxLevels:    len(MeridianSpecs) * MaxMeridianLevel,
-		SpentEssence: h.MeridianSpentEssence(),
-		Mods:         h.MeridianMods(),
-		CultivatePct: h.MeridianCultivatePct(),
-		BeastPct:     h.MeridianBeastPct(),
-		ForgeLuckPct: h.MeridianForgeLuckPct(),
-	}
+	clampMods(&summary.Mods)
+	return summary
 }
 
 // openMeridian 贯通指定经脉一重：校验境界门槛与重数上限，扣除灵石与器魂并递增重数。

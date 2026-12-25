@@ -614,3 +614,67 @@ func TestSectAllianceBountyInvalidState(t *testing.T) {
 		assert.True(t, recovered.Active(13), "raw=%s", raw)
 	}
 }
+
+// 旧战报补建和同一次击杀共用贡献名单；同阶段的成员可以有不同余额，也可能已跨盟领过部分奖励。
+func TestSectAllianceStageRewardsPreserveMemberBalances(t *testing.T) {
+	truncateTables(t)
+	const week = "2026-W44"
+	const leader = 3441
+	seedGameUser(t, leader, 0)
+	a := SectAlliance{Name: "星河盟", LeaderId: leader, Level: 3, Week: week, Members: 5, BossHp: 80, BossMaxHp: 100, BossLevel: 1}
+	require.NoError(t, DB.Create(&a).Error)
+	members := []SectAllianceMember{
+		{UserId: leader, AllianceId: a.Id, Week: week, Role: SectAllianceRoleLeader, WeekDamage: 5, WeekAttacks: 1},
+		{UserId: 3442, AllianceId: a.Id, Week: week, WeekDamage: 5, WeekAttacks: 1, PendingStone: 5, PendingPills: 2},
+		{UserId: 3443, AllianceId: a.Id, Week: week, WeekDamage: 5, WeekAttacks: 1, PendingStone: 7, PendingRep: 4},
+		{UserId: 3444, AllianceId: a.Id, Week: week, WeekDamage: 5, WeekAttacks: 1, WeekStageMask: 1},
+		{UserId: 3445, AllianceId: a.Id, Week: week, WeekDamage: 0, WeekAttacks: 1, WeekStageMask: 1},
+	}
+	require.NoError(t, DB.Create(&members).Error)
+	level, err := GetSectAllianceLevel(3442)
+	require.NoError(t, err)
+	assert.Equal(t, 3, level)
+	level, err = GetSectAllianceLevel(3446)
+	require.NoError(t, err)
+	assert.Zero(t, level)
+	boss := testAllianceBoss
+	boss.StageMask = func(hp, maxHp int64) int { return 7 }
+	boss.StageReward = func(level, bit int) (int, int, int) { return bit * 10, bit, 1 }
+	prepare := func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+		return SectAllianceAttackPlan{Damage: 80, SaveData: "hit"}, nil
+	}
+	reward := func(int64) (int, int) { return 0, 0 }
+
+	// 模拟贡献者读取后其中一人的阶段资格发生变化。同一批中其他人的奖励也必须回滚。
+	const callback = "alliance-stage-changed"
+	require.NoError(t, DB.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Dest.(*[]SectAllianceMember); ok {
+			tx.AddError(tx.Session(&gorm.Session{NewDB: true}).Model(&SectAllianceMember{}).
+				Where("user_id = ?", 3443).Update("week_stage_mask", 1).Error)
+		}
+	}))
+	_, err = AttackSectAllianceBoss(leader, "2026-10-31", week, boss, prepare, reward, nil)
+	require.NoError(t, DB.Callback().Query().Remove(callback))
+	require.ErrorIs(t, err, wendao.ErrStaleState)
+	var beforeRetry []SectAllianceMember
+	require.NoError(t, DB.Where("alliance_id = ?", a.Id).Order("user_id").Find(&beforeRetry).Error)
+	assert.Equal(t, members, beforeRetry)
+
+	_, err = AttackSectAllianceBoss(leader, "2026-10-31", week, boss, prepare, reward, nil)
+	require.NoError(t, err)
+	rows, err := ListSectAllianceMembers(a.Id)
+	require.NoError(t, err)
+	got := map[int][4]int{}
+	for _, row := range rows {
+		got[row.UserId] = [4]int{row.PendingStone, row.PendingRep, row.PendingPills, row.WeekStageMask}
+	}
+	assert.Equal(t, map[int][4]int{
+		leader: {70, 7, 3, 7}, 3442: {75, 7, 5, 7}, 3443: {77, 11, 3, 7}, 3444: {60, 6, 2, 7}, 3445: {0, 0, 0, 1},
+	}, got)
+	current, _, err := GetSectAllianceOf(leader)
+	require.NoError(t, err)
+	require.NotNil(t, current)
+	log, err := current.WeeklyBossLog(week, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 5, log.Strokes)
+}

@@ -91,25 +91,36 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	if len(id) > RequestIdMaxLen {
 		return ErrRequestReused
 	}
-	kept := s.Receipts[:0]
-	for _, r := range s.Receipts {
-		if now-r.At < ReceiptTTL {
-			kept = append(kept, r)
-		}
-	}
-	s.Receipts = kept
-	for _, r := range s.Receipts {
-		if r.Id != id {
+	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。
+	kept := 0
+	var conflict error
+	for i := range s.Receipts {
+		r := &s.Receipts[i]
+		if now-r.At >= ReceiptTTL {
 			continue
 		}
-		if r.Sum == sum {
-			return ErrReplayed
+		if conflict == nil && r.Id == id {
+			conflict = ErrRequestReused
+			if r.Sum == sum {
+				conflict = ErrReplayed
+			}
 		}
-		return ErrRequestReused
+		if kept != i {
+			s.Receipts[kept] = *r
+		}
+		kept++
+	}
+	clear(s.Receipts[kept:])
+	s.Receipts = s.Receipts[:kept]
+	if conflict != nil {
+		return conflict
+	}
+	// 先腾出新收据的位置，满窗口不需要扩容。
+	if kept >= ReceiptKeep {
+		n := copy(s.Receipts, s.Receipts[kept-ReceiptKeep+1:])
+		clear(s.Receipts[n:])
+		s.Receipts = s.Receipts[:n]
 	}
 	s.Receipts = append(s.Receipts, Receipt{Id: id, Sum: sum, At: now})
-	if extra := len(s.Receipts) - ReceiptKeep; extra > 0 {
-		s.Receipts = s.Receipts[extra:]
-	}
 	return nil
 }

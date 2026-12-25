@@ -259,7 +259,10 @@ func (s *Sect) normalize() error {
 	}
 	// 标记每条师承链的起点。遇到其他链已核验的部分或已离宗的师长即可停止。
 	visited := make(map[int]int, len(teachers))
-	for id := range teachers {
+	for id, teacher := range teachers {
+		if teacher == 0 {
+			continue
+		}
 		for current := id; current != 0; current = teachers[current] {
 			if visited[current] == id {
 				return fmt.Errorf("sect: cyclic lineage at disciple %d", current)
@@ -356,10 +359,10 @@ func (s *Sect) Power(d *Disciple) int {
 
 // cultivateRate 是弟子没有受伤时每小时的修为：资质、勤奋、聚灵阵、护山大阵(癸水)与差事(帮工只有一半)。
 func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
-	return s.cultivateRateWithManual(d, job, s.ManualBonuses().CultivatePct)
+	return s.cultivateRateWithBonuses(d, job, s.ManualBonuses().CultivatePct, s.GrandArrayBonuses().CultivatePct)
 }
 
-func (s *Sect) cultivateRateWithManual(d *Disciple, job string, manualPct int) float64 {
+func (s *Sect) cultivateRateWithBonuses(d *Disciple, job string, manualPct, arrayPct int) float64 {
 	rate := baseExpPerHour * talentMult[d.Talent] * (1 + arrayCultivate*float64(s.Buildings[BuildingArray]))
 	if d.Trait == TraitDiligent {
 		rate *= diligentExp
@@ -367,8 +370,8 @@ func (s *Sect) cultivateRateWithManual(d *Disciple, job string, manualPct int) f
 	if job != JobCultivate || d.Outpost != 0 {
 		rate *= workExp
 	}
-	if pct := s.GrandArrayBonuses().CultivatePct; pct > 0 {
-		rate *= 1 + float64(pct)/100
+	if arrayPct > 0 {
+		rate *= 1 + float64(arrayPct)/100
 	}
 	if manualPct > 0 {
 		rate *= 1 + float64(manualPct)/100
@@ -440,7 +443,11 @@ type Rates struct {
 }
 
 func (s *Sect) Rates(at int64) Rates {
-	bonus := map[string]float64{}
+	return s.rates(at, s.GrandArrayBonuses(), s.ManualBonuses())
+}
+
+func (s *Sect) rates(at int64, arrBonus GrandArrayBonuses, manual ManualBonuses) Rates {
+	var array, field, mine float64
 	for _, d := range s.Disciples {
 		if d.Job == JobCultivate || !d.home(at) {
 			continue
@@ -449,18 +456,24 @@ func (s *Sect) Rates(at int64) Rates {
 		if d.Trait == TraitClever {
 			b *= 1 + cleverBonus
 		}
-		bonus[d.Job] += b
+		switch d.Job {
+		case JobArray:
+			array += b
+		case JobField:
+			field += b
+		case JobMine:
+			mine += b
+		}
 	}
 	level := func(b string) float64 { return float64(s.Buildings[b]) }
 	alliance := 1 + AllianceBonusPerLevel*float64(s.AllianceLevel)
-	arrBonus := s.GrandArrayBonuses()
-	manualProdMult := 1 + float64(s.ManualBonuses().ProdPct)/100
+	manualProdMult := 1 + float64(manual.ProdPct)/100
 	stoneOreMult := (1 + float64(arrBonus.StoneOrePct)/100) * manualProdMult
 	herbMult := (1 + float64(arrBonus.HerbProdPct)/100) * manualProdMult
 	rate := Rates{
-		Stone: (hallStonePerLevel*level(BuildingHall) + arrayStonePerLevel*level(BuildingArray)*(1+bonus[JobArray])) * alliance * stoneOreMult,
-		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + bonus[JobField]) * alliance * herbMult,
-		Ore:   mineOrePerLevel * level(BuildingMine) * (1 + bonus[JobMine]) * alliance * stoneOreMult,
+		Stone: (hallStonePerLevel*level(BuildingHall) + arrayStonePerLevel*level(BuildingArray)*(1+array)) * alliance * stoneOreMult,
+		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + field) * alliance * herbMult,
+		Ore:   mineOrePerLevel * level(BuildingMine) * (1 + mine) * alliance * stoneOreMult,
 	}
 	for region := 1; region < len(Regions); region++ {
 		outpost := s.outpostRate(region, at)
@@ -486,6 +499,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		*stock += int(whole)
 		*frac -= whole
 	}
+	array, manual := s.GrandArrayBonuses(), s.ManualBonuses()
 	// 伤愈会恢复宗门帮工和下院的产出；按这些边界积分，避免整段离线都套用起点的低速率。
 	for at := from; at < now; {
 		until := now
@@ -494,7 +508,7 @@ func (s *Sect) Tick(now int64) []Ev {
 				until = d.Injured
 			}
 		}
-		rates := s.Rates(at)
+		rates := s.rates(at, array, manual)
 		hours := float64(until-at) / 3600
 		gain(&s.Res.Stone, &s.Carry.Stone, rates.Stone*hours)
 		gain(&s.Res.Herb, &s.Carry.Herb, rates.Herb*hours)
@@ -512,7 +526,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		if d.Mission != 0 {
 			continue
 		}
-		rate := s.cultivateRate(d, d.Job)
+		rate := s.cultivateRateWithBonuses(d, d.Job, manual.CultivatePct, array.CultivatePct)
 		var exp float64
 		if teachOfficer == nil || teachOfficerPct <= 0 {
 			injured := min(max(d.Injured, from), now) - from
@@ -1040,7 +1054,7 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 	}
 	hours := float64(spec.Seconds) / 3600
 	for _, d := range team {
-		rate := s.cultivateRateWithManual(d, JobCultivate, mission.ManualCultPct)
+		rate := s.cultivateRateWithBonuses(d, JobCultivate, mission.ManualCultPct, s.GrandArrayBonuses().CultivatePct)
 		evs = append(evs, s.addExp(d, rate*hours*missionExp)...)
 	}
 	if outcome == 0 && len(team) > 0 {

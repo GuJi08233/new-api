@@ -58,6 +58,9 @@ func TideRulesOf() TideRules {
 
 // TideOfDay 按日期(2006-01-02)确定性返回当日的天地灵潮；非合法日期或空字符串时返回零值(不触发任何加成)。
 func TideOfDay(day string) TideSpec {
+	if day == "" {
+		return TideSpec{}
+	}
 	date, err := time.Parse(time.DateOnly, day)
 	if err != nil {
 		return TideSpec{}

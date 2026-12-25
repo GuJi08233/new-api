@@ -65,3 +65,17 @@ func TestCardMovesCannotAdvanceAJourneyFight(t *testing.T) {
 	assert.Same(t, running, save.Hero.Battle)
 	assert.Zero(t, save.Hero.Stats.Wins)
 }
+
+func TestAdmitReplayClearsExpiredReceiptsOnEitherSide(t *testing.T) {
+	const now = 1800000000
+	save := &Save{Receipts: []Receipt{
+		{Id: "retry", Sum: "old", At: now - ReceiptTTL},
+		{Id: "retry", Sum: "ok", At: now - 1, HeroFight: &HeroFightResult{Won: true, Kills: 4}},
+		{Id: "expired", At: now - ReceiptTTL - 1},
+		{Id: "last", Sum: "last", At: now},
+	}}
+	require.ErrorIs(t, save.Admit("retry", "ok", now), ErrReplayed)
+	assert.Equal(t, []string{"retry", "last"}, receiptIds(save))
+	require.NotNil(t, save.Receipt("retry"))
+	assert.Equal(t, &HeroFightResult{Won: true, Kills: 4}, save.Receipt("retry").HeroFight)
+}

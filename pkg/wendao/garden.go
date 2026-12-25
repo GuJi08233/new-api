@@ -143,16 +143,20 @@ func (s *Sect) cropYieldAt(spec CropSpec, now int64) Cost {
 }
 
 func (s *Sect) cropYieldAtDay(spec CropSpec, now int64, day string, arrayYieldPct int) Cost {
+	bonus := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day) + arrayYieldPct
+	return spec.Yield.scale(s.cropYieldMultiplier(bonus))
+}
+
+func (s *Sect) cropYieldMultiplier(bonusPct int) float64 {
 	mult := 1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1)
-	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day) + arrayYieldPct; bonusPct > 0 {
+	if bonusPct > 0 {
 		mult *= 1 + float64(bonusPct)/100
 	}
-	return spec.Yield.scale(mult)
+	return mult
 }
 
 // cropSeconds 返回种下一茬灵种的生长时间(秒)，受灵田管事缩短。
-func (s *Sect) cropSeconds(spec CropSpec, now int64) int64 {
-	cut := s.OfficerBonuses(now).GardenTimePct
+func (spec CropSpec) cropSeconds(cut int) int64 {
 	if cut <= 0 {
 		return spec.Seconds
 	}
@@ -184,7 +188,7 @@ func (s *Sect) plant(index int, crop string, now int64) ([]Ev, error) {
 		return nil, err
 	}
 	*p = Plot{
-		Crop: crop, Planted: now, Ripe: now + s.cropSeconds(spec, now),
+		Crop: crop, Planted: now, Ripe: now + spec.cropSeconds(s.OfficerBonuses(now).GardenTimePct),
 		ArrayYieldPct: s.GrandArrayBonuses().GardenYield,
 	}
 	return s.spent(spec.Seed), nil
@@ -419,7 +423,7 @@ type GardenView struct {
 	WaterBumper int `json:"water_bumper"`
 }
 
-func (s *Sect) gardenView(now int64) GardenView {
+func (s *Sect) gardenView(officer OfficerBonuses, chronicleYield, arrayYield int) GardenView {
 	s.normalizeGarden()
 	v := GardenView{Plots: make([]PlotView, 0, len(s.Garden.Plots)), Log: s.Garden.Log, Harvests: s.Garden.Harvests,
 		Bumper: bumperBase, WaterBumper: waterBumper}
@@ -427,9 +431,11 @@ func (s *Sect) gardenView(now int64) GardenView {
 		v.Plots = append(v.Plots, PlotView{Crop: p.Crop, Planted: p.Planted, Ripe: p.Ripe, Waters: len(p.Waters),
 			Picks: len(p.Picks), Taken: p.Taken})
 	}
+	mult := s.cropYieldMultiplier(officer.GardenYield + chronicleYield + TideGardenYieldPct(s.Daily.Day) + arrayYield)
+	v.Crops = slices.Grow(v.Crops, len(Crops))
 	for _, spec := range Crops {
-		spec.Seconds = s.cropSeconds(spec, now)
-		spec.Yield = s.cropYieldAt(spec, now)
+		spec.Seconds = spec.cropSeconds(officer.GardenTimePct)
+		spec.Yield = spec.Yield.scale(mult)
 		v.Crops = append(v.Crops, spec)
 	}
 	return v

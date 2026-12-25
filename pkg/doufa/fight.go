@@ -9,7 +9,6 @@ package doufa
 import (
 	"cmp"
 	"errors"
-	"math"
 	"slices"
 	"strings"
 )
@@ -54,13 +53,28 @@ func sinOf(a int) int { return cosTable[(a+48)&(Dirs-1)] }
 
 // angleOf 返回 (dx, dy) 最接近的方向：点积最大的那个，一样大时取编号小的。不用三角函数，两边算得一样。
 func angleOf(dx, dy int) int {
-	best, bestDot := 0, math.MinInt
-	for i := 0; i < Dirs; i++ {
-		if d := dx*cosTable[i] + dy*cosTable[(i+48)&(Dirs-1)]; d > bestDot {
-			best, bestDot = i, d
+	// 只搜向量所在的象限。表中相邻方向的点积差在象限内由正变负，
+	// 二分找第一个不再增大的方向。跨圈的 63 与 0 平手时选 0。
+	lo := 0
+	if dy < 0 {
+		lo = Dirs * 3 / 4
+		if dx < 0 {
+			lo = Dirs / 2
+		}
+	} else if dx < 0 {
+		lo = Dirs / 4
+	}
+	hi := lo + Dirs/4
+	for lo < hi {
+		i := (lo + hi) / 2
+		diff := dx*(cosOf(i+1)-cosOf(i)) + dy*(sinOf(i+1)-sinOf(i))
+		if diff > 0 || (diff == 0 && i == Dirs-1) {
+			lo = i + 1
+		} else {
+			hi = i
 		}
 	}
-	return best
+	return lo & (Dirs - 1)
 }
 
 // angleGap 是两个方向差几格(0 到 32)。
@@ -76,12 +90,12 @@ func angleGap(a, b int) int {
 func px(v int) int  { return v * Scale }
 func pxs(v int) int { return v * Scale / FPS }
 
-func fdiv(a, b int) int {
-	q := a / b
-	if a%b != 0 && (a < 0) != (b < 0) {
-		q--
+// tileOf 负坐标也向下取整，和房间外的碰撞判定一致。
+func tileOf(x int) int {
+	if x < 0 {
+		return (x+1)/Tile - 1
 	}
-	return q
+	return x / Tile
 }
 
 func near(ax, ay, bx, by, d int) bool {
@@ -149,6 +163,11 @@ type Setup struct {
 	Mods    Mods        `json:"mods"`
 	Scale   FoeScale    `json:"scale"`
 	Beast   *BeastSetup `json:"beast,omitempty"`
+}
+
+// PlayerMaxHP 返回合法开局的生命上限，预览时无需创建战局、生成敌人位置。
+func (s Setup) PlayerMaxHP() int {
+	return content.Classes[s.Class].HP + s.Mods.Vigor
 }
 
 // Valid 判断这份开局能否交给 New 创建战局。
@@ -263,6 +282,17 @@ type Foe struct {
 	Slow        int
 	Phase       int
 	Pat         int
+
+	// 只缓存静态规则，读回战局或种类变化时按 Kind 重建。
+	specKind string
+	spec     FoeSpec
+}
+
+func (e *Foe) rules() *FoeSpec {
+	if e.specKind != e.Kind {
+		e.specKind, e.spec = e.Kind, content.Foes[e.Kind]
+	}
+	return &e.spec
 }
 
 // Shot 是一发飞弹。Hostile 为真是敌人放的；Pierce 是还能再穿过几个敌人，Hit 记已经打中过的敌人。
@@ -352,6 +382,9 @@ type Fight struct {
 	Mods      Mods
 	FoeHP     int
 	FoeDmg    int
+
+	// 仅 Replay 内部持有已退场的飞弹，逐帧调用 Step 的外部观察者仍可保留旧指针。
+	spareShots []*Shot
 }
 
 // markTicks 是出怪标记亮多久；autoAimRange 是自动瞄准最远多少像素。
@@ -385,7 +418,7 @@ func New(seed uint32, setup Setup) (*Fight, error) {
 	if seed == 0 {
 		seed = 1
 	}
-	f := &Fight{Rng: seed, H: len(rows), W: len(rows[0]), Waves: setup.Waves, NextId: 1, Hash: hashStart}
+	f := &Fight{Rng: seed, H: len(rows), W: len(rows[0]), Waves: cloneWaves(setup.Waves), NextId: 1, Hash: hashStart}
 	f.Solid = make([]bool, f.W*f.H)
 	f.Rocks = make([]bool, f.W*f.H)
 	px0, py0 := -1, -1
@@ -411,7 +444,7 @@ func New(seed uint32, setup Setup) (*Fight, error) {
 		return nil, ErrSetup
 	}
 	mods := setup.Mods
-	maxHP := class.HP + mods.Vigor
+	maxHP := setup.PlayerMaxHP()
 	f.P = Player{
 		X: px0*Tile + Tile/2, Y: py0*Tile + Tile/2, R: px(content.Player.Radius),
 		HP: maxHP, MaxHP: maxHP, MP: class.MP * 100, MaxMP: class.MP * 100,
@@ -477,8 +510,10 @@ func (f *Fight) solidAt(tx, ty int) bool {
 
 // blocked 判断半径 r 的圆放在 (x, y) 是否碰到墙或石头。
 func (f *Fight) blocked(x, y, r int) bool {
-	for ty := fdiv(y-r, Tile); ty <= fdiv(y+r, Tile); ty++ {
-		for tx := fdiv(x-r, Tile); tx <= fdiv(x+r, Tile); tx++ {
+	left, right := tileOf(x-r), tileOf(x+r)
+	top, bottom := tileOf(y-r), tileOf(y+r)
+	for ty := top; ty <= bottom; ty++ {
+		for tx := left; tx <= right; tx++ {
 			if !f.solidAt(tx, ty) {
 				continue
 			}
@@ -519,8 +554,10 @@ func (f *Fight) markWave() {
 	}
 	f.Marks = f.Marks[:0]
 	for _, g := range f.Waves[f.Wave] {
+		ai := content.Foes[g.Foe].AI
+		f.Marks = slices.Grow(f.Marks, g.N)
 		for n := 0; n < g.N; n++ {
-			if content.Foes[g.Foe].AI == "boss" || (content.Foes[g.Foe].AI == "dummy" && n == 0) {
+			if ai == "boss" || (ai == "dummy" && n == 0) {
 				f.Marks = append(f.Marks, Mark{Kind: g.Foe, X: f.BossX, Y: f.BossY})
 				continue
 			}
@@ -560,7 +597,7 @@ func (f *Fight) freeSpot() (int, int) {
 func (f *Fight) spawn(kind string, x, y int) *Foe {
 	spec := content.Foes[kind]
 	hp := max(1, spec.HP*f.FoeHP/100)
-	e := &Foe{Id: f.NextId, Kind: kind, X: x, Y: y, R: px(spec.Radius), HP: hp, MaxHP: hp}
+	e := &Foe{Id: f.NextId, Kind: kind, specKind: kind, spec: spec, X: x, Y: y, R: px(spec.Radius), HP: hp, MaxHP: hp}
 	f.NextId++
 	e.N = e.Id % 2
 	e.Cool = 40 + f.rand(60)
@@ -590,6 +627,8 @@ func (f *Fight) Step(in int) {
 	f.reap()
 	if f.MarkT > 0 {
 		if f.MarkT--; f.MarkT == 0 {
+			f.Foes = slices.Grow(f.Foes, len(f.Marks))
+			f.Events = slices.Grow(f.Events, len(f.Marks))
 			for _, m := range f.Marks {
 				f.spawn(m.Kind, m.X, m.Y)
 			}
@@ -711,7 +750,7 @@ func (f *Fight) stepBeast() {
 			if e.HP <= 0 || !near(e.X, e.Y, f.P.X, f.P.Y, reach+e.R) {
 				continue
 			}
-			spec := content.Foes[e.Kind]
+			spec := e.rules()
 			if spec.AI != "boss" && spec.AI != "turret" && spec.AI != "dummy" {
 				a := angleOf(e.X-f.P.X, e.Y-f.P.Y)
 				e.KX, e.KY = pxs(knock)*cosOf(a)/trig, pxs(knock)*sinOf(a)/trig
@@ -721,6 +760,7 @@ func (f *Fight) stepBeast() {
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, f.P.X, f.P.Y, reach+sh.R) {
 				f.ev("deflect", sh.X, sh.Y, 0)
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -855,6 +895,7 @@ func (f *Fight) fire() {
 		for _, s := range f.Shots {
 			if s.Hostile && near(s.X, s.Y, p.X, p.Y, reach+s.R) && angleGap(angleOf(s.X-p.X, s.Y-p.Y), p.Face) <= w.Arc {
 				f.ev("deflect", s.X, s.Y, 0)
+				f.retireShot(s)
 				continue
 			}
 			kept = append(kept, s)
@@ -883,7 +924,14 @@ func (f *Fight) fire() {
 func (f *Fight) shoot(x, y, r, a, speed, radius, dmg, life, pierce int, hostile bool, kind string) *Shot {
 	sp := pxs(speed)
 	off := r + px(2)
-	s := &Shot{
+	var s *Shot
+	if n := len(f.spareShots); n > 0 {
+		s = f.spareShots[n-1]
+		f.spareShots = f.spareShots[:n-1]
+	} else {
+		s = new(Shot)
+	}
+	*s = Shot{
 		Id: f.NextId, X: x + off*cosOf(a)/trig, Y: y + off*sinOf(a)/trig, VX: sp * cosOf(a) / trig, VY: sp * sinOf(a) / trig,
 		R: px(radius), A: a, Dmg: dmg, Hostile: hostile, Life: life, Pierce: pierce, Kind: kind,
 	}
@@ -910,6 +958,7 @@ func (f *Fight) cast(s SkillSpec) {
 		kept := f.Shots[:0]
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach) {
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -935,6 +984,7 @@ func (f *Fight) cast(s SkillSpec) {
 		kept := f.Shots[:0]
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach) {
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -943,7 +993,7 @@ func (f *Fight) cast(s SkillSpec) {
 		f.ev("frost", p.X, p.Y, s.Radius)
 	case "thunder_seal":
 		reach, splash := px(s.Radius), px(s.Splash)
-		var targets []*Foe
+		targets := make([]*Foe, 0, len(f.Foes))
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
 				targets = append(targets, e)
@@ -979,7 +1029,7 @@ func (f *Fight) cast(s SkillSpec) {
 		reach := px(s.Radius)
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
-				spec := content.Foes[e.Kind]
+				spec := e.rules()
 				if s.Knock > 0 && spec.AI != "boss" && spec.AI != "turret" && spec.AI != "dummy" {
 					a := angleOf(e.X-p.X, e.Y-p.Y)
 					e.KX, e.KY = pxs(s.Knock)*cosOf(a)/trig, pxs(s.Knock)*sinOf(a)/trig
@@ -989,6 +1039,7 @@ func (f *Fight) cast(s SkillSpec) {
 		kept := f.Shots[:0]
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach) {
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -998,7 +1049,7 @@ func (f *Fight) cast(s SkillSpec) {
 		f.ev("lotus", p.X, p.Y, healed)
 	case "meteor_fall":
 		reach, blastR := px(s.Radius), px(s.Splash)
-		var targets []*Foe
+		targets := make([]*Foe, 0, len(f.Foes))
 		for _, e := range f.Foes {
 			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
 				targets = append(targets, e)
@@ -1080,7 +1131,7 @@ func (f *Fight) cast(s SkillSpec) {
 				dir = angleOf(tx-sx, ty-sy)
 			}
 			ox, oy := sx+off*cosOf(dir)/trig, sy+off*sinOf(dir)/trig
-			if f.solidAt(fdiv(sx, Tile), fdiv(sy, Tile)) || f.solidAt(fdiv(ox, Tile), fdiv(oy, Tile)) {
+			if f.solidAt(tileOf(sx), tileOf(sy)) || f.solidAt(tileOf(ox), tileOf(oy)) {
 				sx, sy = p.X, p.Y
 				dir = (p.Face + lat/3) & (Dirs - 1)
 			}
@@ -1101,6 +1152,7 @@ func (f *Fight) cast(s SkillSpec) {
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach+sh.R) {
 				f.ev("deflect", sh.X, sh.Y, 0)
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -1129,6 +1181,7 @@ func (f *Fight) stepShadow(s SkillSpec) {
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach+sh.R) {
 				f.ev("deflect", sh.X, sh.Y, 0)
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -1179,6 +1232,7 @@ func (f *Fight) stepBlades(s SkillSpec) {
 		kept := f.Shots[:0]
 		for _, sh := range f.Shots {
 			if sh.Hostile && near(sh.X, sh.Y, bx, by, br+sh.R) {
+				f.retireShot(sh)
 				continue
 			}
 			kept = append(kept, sh)
@@ -1207,7 +1261,7 @@ func (f *Fight) hitFoeFrom(e *Foe, dmg, a, knock, src int) {
 	if e.HP <= 0 {
 		return
 	}
-	spec := content.Foes[e.Kind]
+	spec := e.rules()
 	if spec.AI == "boss" && spec.Boss != nil && spec.Boss.Summon.ShieldPct > 0 {
 		nodes := 0
 		for _, o := range f.Foes {
@@ -1268,6 +1322,12 @@ func (f *Fight) hurt(dmg int) bool {
 	return true
 }
 
+func (f *Fight) retireShot(s *Shot) {
+	if f.spareShots != nil {
+		f.spareShots = append(f.spareShots, s)
+	}
+}
+
 func (f *Fight) stepShots() {
 	p := &f.P
 	kept := f.Shots[:0]
@@ -1275,12 +1335,14 @@ func (f *Fight) stepShots() {
 		s.X += s.VX
 		s.Y += s.VY
 		s.Life--
-		if s.Life <= 0 || f.solidAt(fdiv(s.X, Tile), fdiv(s.Y, Tile)) {
+		if s.Life <= 0 || f.solidAt(tileOf(s.X), tileOf(s.Y)) {
 			f.ev("fizzle", s.X, s.Y, 0)
+			f.retireShot(s)
 			continue
 		}
 		if s.Hostile {
 			if near(s.X, s.Y, p.X, p.Y, s.R+p.R-px(2)) && f.hurt(s.Dmg) {
+				f.retireShot(s)
 				continue
 			}
 			kept = append(kept, s)
@@ -1305,6 +1367,7 @@ func (f *Fight) stepShots() {
 				f.ev("blast", s.X, s.Y, 0)
 			}
 			if s.Pierce <= 0 {
+				f.retireShot(s)
 				alive = false
 				break
 			}
@@ -1355,9 +1418,11 @@ func (f *Fight) pick(d *Drop) {
 
 // reap 收走倒下的敌人并掉落：首领掉十块灵石；小怪三成五掉灵石，一成回血，一成三回灵力。
 func (f *Fight) reap() {
+	dead := false
 	for _, e := range f.Foes {
 		if e.HP <= 0 {
-			if spec := content.Foes[e.Kind]; spec.AI == "boss" && spec.Boss != nil && spec.Boss.Summon.ShieldPct > 0 {
+			dead = true
+			if spec := e.rules(); spec.AI == "boss" && spec.Boss != nil && spec.Boss.Summon.ShieldPct > 0 {
 				for _, o := range f.Foes {
 					if o.HP > 0 && o.Kind == spec.Boss.Summon.Kind {
 						o.HP = 0
@@ -1365,6 +1430,9 @@ func (f *Fight) reap() {
 				}
 			}
 		}
+	}
+	if !dead {
+		return
 	}
 	kept := f.Foes[:0]
 	for _, e := range f.Foes {
@@ -1374,7 +1442,7 @@ func (f *Fight) reap() {
 		}
 		f.Kills++
 		f.ev("die", e.X, e.Y, 0)
-		if content.Foes[e.Kind].AI == "boss" {
+		if e.rules().AI == "boss" {
 			f.drop("stone", e.X, e.Y, 10)
 			continue
 		}
@@ -1427,6 +1495,7 @@ func Replay(seed uint32, setup Setup, inputs []int) (*Fight, error) {
 	if err != nil {
 		return nil, err
 	}
+	f.spareShots = []*Shot{}
 	for _, in := range inputs {
 		moveDir, aim, _ := unpack(in)
 		if in < 0 || in >= 1<<18 || moveDir >= Dirs || aim >= Dirs || f.Over {
@@ -1434,5 +1503,6 @@ func Replay(seed uint32, setup Setup, inputs []int) (*Fight, error) {
 		}
 		f.Step(in)
 	}
+	f.spareShots = nil
 	return f, nil
 }

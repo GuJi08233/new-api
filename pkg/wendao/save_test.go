@@ -531,3 +531,19 @@ func TestSaveSchema22To23ManualSnapshots(t *testing.T) {
 		})
 	}
 }
+
+// 上次返回的存档可能仍在等待入库，后续改写和编码不能改变它。
+func TestEncodedSaveRemainsSnapshot(t *testing.T) {
+	save := &Save{Sect: NewSect(7, 100)}
+	save.Sect.Res.Stone = 123
+	first, err := save.Encode()
+	require.NoError(t, err)
+	save.Sect.Res.Stone = 456
+	second, err := save.Encode()
+	require.NoError(t, err)
+	original, err := ParseSave(first)
+	require.NoError(t, err)
+	require.NotNil(t, original.Sect)
+	assert.Equal(t, 123, original.Sect.Res.Stone)
+	assert.NotEqual(t, first, second)
+}

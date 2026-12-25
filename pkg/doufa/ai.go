@@ -5,7 +5,7 @@ const shotLife = 400
 
 // stepFoe 走一个敌人的一帧：被击退时只往后滑、不出手；否则按行为走位、蓄力、出手。贴着主角时造成接触伤害。
 func (f *Fight) stepFoe(e *Foe) {
-	spec := content.Foes[e.Kind]
+	spec := e.rules()
 	for _, t := range []*int{&e.Touch, &e.BladeHit, &e.Flash, &e.Slow} {
 		if *t > 0 {
 			*t--
@@ -44,14 +44,14 @@ func abs(v int) int {
 	return v
 }
 
-func (f *Fight) touch(e *Foe, spec FoeSpec) {
+func (f *Fight) touch(e *Foe, spec *FoeSpec) {
 	if e.Touch == 0 && spec.Touch > 0 && near(e.X, e.Y, f.P.X, f.P.Y, e.R+f.P.R) && f.hurt(spec.Touch*f.FoeDmg/100) {
 		e.Touch = touchCool
 	}
 }
 
 // chaser 追着主角走，贴上就停；被墙挡住走不动时朝一侧绕 45 帧再接着追(N 记绕哪一侧，绕行本身被挡时换一侧)。
-func (f *Fight) chaser(e *Foe, spec FoeSpec) {
+func (f *Fight) chaser(e *Foe, spec *FoeSpec) {
 	p := &f.P
 	if near(e.X, e.Y, p.X, p.Y, e.R+p.R) {
 		return
@@ -84,21 +84,23 @@ func (f *Fight) walk(e *Foe, a, sp int) bool {
 
 // volley 朝方向 a 放一排飞弹：Count 发，相邻两发差 Spread 个方向。
 func (f *Fight) volley(e *Foe, s ShotSpec, a int) {
+	dmg := s.Damage * f.FoeDmg / 100
 	for i := 0; i < s.Count; i++ {
-		f.shoot(e.X, e.Y, e.R, (a+(2*i-(s.Count-1))*s.Spread/2)&(Dirs-1), s.Speed, s.Radius, s.Damage*f.FoeDmg/100, shotLife, 0, true, e.Kind)
+		f.shoot(e.X, e.Y, e.R, (a+(2*i-(s.Count-1))*s.Spread/2)&(Dirs-1), s.Speed, s.Radius, dmg, shotLife, 0, true, e.Kind)
 	}
 }
 
 // ring 从 offset 起向四周均匀放 count 发飞弹。
 func (f *Fight) ring(e *Foe, count, offset, speed, radius, dmg int) {
+	dmg = dmg * f.FoeDmg / 100
 	for i := 0; i < count; i++ {
-		f.shoot(e.X, e.Y, e.R, (offset+i*Dirs/count)&(Dirs-1), speed, radius, dmg*f.FoeDmg/100, shotLife, 0, true, e.Kind)
+		f.shoot(e.X, e.Y, e.R, (offset+i*Dirs/count)&(Dirs-1), speed, radius, dmg, shotLife, 0, true, e.Kind)
 	}
 }
 
 // shooter 保持距离放弹：太远就靠近，太近就后退，否则绕着主角横移(撞墙换边)；冷却好了先蓄力(这时锁定方向、站着不动)，
 // 蓄满朝锁定的方向放一排飞弹，所以看到它蓄力就该挪开。
-func (f *Fight) shooter(e *Foe, spec FoeSpec) {
+func (f *Fight) shooter(e *Foe, spec *FoeSpec) {
 	p := &f.P
 	if e.State == 1 {
 		if e.T--; e.T <= 0 {
@@ -129,7 +131,7 @@ func (f *Fight) shooter(e *Foe, spec FoeSpec) {
 }
 
 // charger 蓄力冲撞：慢慢靠近，进了范围先蓄力(锁定方向)，再朝那个方向猛冲，撞墙或冲完喘一会儿，喘气时是反击的时机。
-func (f *Fight) charger(e *Foe, spec FoeSpec) {
+func (f *Fight) charger(e *Foe, spec *FoeSpec) {
 	p := &f.P
 	switch e.State {
 	case 0:
@@ -160,7 +162,7 @@ func (f *Fight) charger(e *Foe, spec FoeSpec) {
 }
 
 // turret 原地放弹环，每次转一个角度，冷却快好时画面会提示。
-func (f *Fight) turret(e *Foe, spec FoeSpec) {
+func (f *Fight) turret(e *Foe, spec *FoeSpec) {
 	if e.Cool > 0 {
 		e.Cool--
 		return
@@ -172,7 +174,7 @@ func (f *Fight) turret(e *Foe, spec FoeSpec) {
 
 // boss 是首领：走动一阵就出一套招，喷射、弹环、召唤、冲撞依次轮换；生命掉到一半进入第二阶段，弹更多、间隔更短。
 // State：0 走动，1 喷射，2 弹环，3 冲撞蓄力，4 冲撞，5 冲撞后回气破绽。
-func (f *Fight) boss(e *Foe, spec FoeSpec) {
+func (f *Fight) boss(e *Foe, spec *FoeSpec) {
 	b := spec.Boss
 	p := &f.P
 	if e.Phase == 0 && e.HP*2 <= e.MaxHP {

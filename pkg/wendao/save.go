@@ -6,6 +6,7 @@ package wendao
 import (
 	"errors"
 	"strings"
+	"unsafe"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -268,5 +269,10 @@ func (s *Save) TickHero(now int64) {
 func (s *Save) Encode() (string, error) {
 	s.Schema = SaveSchema
 	data, err := common.Marshal(s)
-	return string(data), err
+	if err != nil {
+		return "", err
+	}
+	// Marshal 返回独占的字节切片。这里移交给只读字符串，不再修改或复用底层数组，
+	// 避免每次写回都再复制一份完整存档。
+	return unsafe.String(unsafe.SliceData(data), len(data)), nil
 }

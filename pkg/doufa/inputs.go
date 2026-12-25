@@ -47,18 +47,29 @@ func DecodeInputs(s string) ([]int, error) {
 		}
 		return 0, false
 	}
-	var inputs []int
+	// 先校验所有段并统计帧数，确认总长合法后只分配一次。
+	total := 0
 	for pos < len(data) {
 		value, ok := get()
 		if !ok || value >= 1<<18 {
 			return nil, ErrReplay
 		}
 		run, ok := get()
-		if !ok || run < 1 || len(inputs)+run > MaxTicks {
+		if !ok || run < 1 || total+run > MaxTicks {
 			return nil, ErrReplay
 		}
-		for k := 0; k < run; k++ {
-			inputs = append(inputs, value)
+		total += run
+	}
+	if total == 0 {
+		return nil, nil
+	}
+	inputs := make([]int, total)
+	pos = 0
+	for i := 0; i < total; {
+		value, _ := get()
+		run, _ := get()
+		for end := i + run; i < end; i++ {
+			inputs[i] = value
 		}
 	}
 	return inputs, nil

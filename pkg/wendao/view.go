@@ -1,6 +1,9 @@
 package wendao
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // 页面上看到的宗门：随机数状态、产出零头不下发，数值(花费、产出、成功率)都由服务端算好。
 
@@ -159,15 +162,22 @@ func (s *Sect) View(now int64) View {
 		chronicles = []ChronicleEntry{}
 	}
 	v := View{
-		Founded: s.IsFounded(), Now: now, Created: s.Created, Res: s.Res, Rates: s.Rates(now), Pills: s.Pills, Items: s.Items, Recipes: Pills,
+		Founded: s.IsFounded(), Now: now, Created: s.Created, Res: s.Res, Pills: s.Pills, Items: s.Items, Recipes: Pills,
 		Cap: s.Cap(), Missions: s.Missions, MissionSlots: s.MissionSlots(), RecruitAt: s.RecruitAt,
 		NextEventAt: s.NextEventAt, Log: s.Log, Stats: s.Stats, Arena: s.Arena, HallPower: int(math.Round(HallPower(s.Buildings[BuildingHall]))),
-		Garden: s.gardenView(now), Rare: s.Rare, Daily: s.dailyView(),
+		Rare: s.Rare, Daily: s.dailyView(),
 		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
 		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(),
 		Manuals: s.manualsView(), ManualBonuses: s.ManualBonuses(),
 		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 	}
+	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)
+	v.Garden = s.gardenView(officerBonuses, v.ChronicleBonus.GardenYield, v.GrandArray.Bonus.GardenYield)
+	// 没有弟子或招募位时保留原来的 nil，JSON 仍为 null。
+	v.Buildings = slices.Grow(v.Buildings, len(BuildingOrder))
+	v.Disciples = slices.Grow(v.Disciples, len(s.Disciples))
+	v.Catalog = slices.Grow(v.Catalog, len(Missions))
+	v.Recruits = slices.Grow(v.Recruits, len(s.Recruits))
 	hall := s.Buildings[BuildingHall]
 	for _, key := range BuildingOrder {
 		level := s.Buildings[key]
@@ -180,8 +190,9 @@ func (s *Sect) View(now int64) View {
 		}
 		v.Buildings = append(v.Buildings, b)
 	}
+	combatBonus := officerBonuses.CombatPct + v.ChronicleBonus.CombatPct + v.GrandArray.Bonus.CombatPct + v.ManualBonuses.CombatPct
 	for _, d := range s.Disciples {
-		baseRate := s.cultivateRate(d, d.Job)
+		baseRate := s.cultivateRateWithBonuses(d, d.Job, v.ManualBonuses.CultivatePct, v.GrandArray.Bonus.CultivatePct)
 		rate := baseRate
 		if officerBonuses.TeachingPct > 0 {
 			rate *= 1 + float64(officerBonuses.TeachingPct)/100
@@ -193,15 +204,17 @@ func (s *Sect) View(now int64) View {
 		if teaching > 0 {
 			rate += baseRate * float64(teaching) / 100
 		}
-		if d.Mission != 0 || d.Bottleneck() {
+		bottleneck := d.Bottleneck()
+		if d.Mission != 0 || bottleneck {
 			rate = 0
 		}
+		power := s.Power(d)
 		view := DiscipleView{Id: d.Id, Name: d.Name, Element: d.Element, Talent: d.Talent, Trait: d.Trait, Realm: d.Realm,
 			Layer: d.Layer, Exp: int(d.Exp), Need: int(ExpNeed(d.Realm, d.Layer)), Rate: math.Round(rate*10) / 10,
-			Power: s.Power(d), CombatPower: s.combatPower(d, now), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
+			Power: power, CombatPower: d.combatPower(power, combatBonus), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
 			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching,
 			OfficerPost: s.OfficerPostOf(d.Id), Charm: d.Charm}
-		if d.Bottleneck() {
+		if bottleneck {
 			view.BreakChance = BreakChance(d, false)
 		}
 		v.Power += view.Power

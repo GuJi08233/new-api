@@ -201,10 +201,12 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 	}
 	if len(affixes) != 2 {
 		affixes = TowerAffixesForWeek(week)
-	} else {
-		affixes = slices.Clone(affixes)
 	}
 	hpBonus, dmgBonus, _ := towerAffixBonuses(affixes)
+	return towerFloor(towerWeekSeed(week), floor, affixes, hpBonus, dmgBonus)
+}
+
+func towerFloor(seed, floor int, affixes []string, hpBonus, dmgBonus int) TowerFloor {
 	baseHP := min(140+floor*18, 900)
 	baseDmg := min(120+floor*12, 700)
 	hp := min(max(baseHP*(100+hpBonus)/100, 50), 1000)
@@ -230,7 +232,7 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 		gearDrop = true
 		exp = 1200 + min(floor, 200)*240
 	} else {
-		foeIdx := mod(floor-1+towerWeekSeed(week), len(towerFoes))
+		foeIdx := mod(floor-1+seed, len(towerFoes))
 		enemies = slices.Clone(towerFoes[foeIdx])
 	}
 
@@ -242,7 +244,7 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 		Enemies:  enemies,
 		HP:       hp,
 		Dmg:      dmg,
-		Affixes:  affixes,
+		Affixes:  slices.Clone(affixes),
 		Exp:      exp,
 		Reward:   Cost{Stone: stone},
 		Essence:  essence,
@@ -383,7 +385,7 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 		BestFloor:  max(snap.BestFloor, snap.Floor),
 		BestWeek:   snap.BestWeek,
 		TotalClear: snap.TotalClear,
-		Affixes:    slices.Clone(snap.Affixes),
+		Affixes:    snap.Affixes,
 		NextFloor:  snap.nextFloor(),
 	}
 	if h.Battle == nil && snap.Week == week {
@@ -394,9 +396,12 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 	if view.NextFloor == nil {
 		return view
 	}
+	// 同一阶梯共用周种子和词缀加成，每层仍返回独立的词缀与敌人列表。
+	seed := towerWeekSeed(snap.Week)
+	hpBonus, dmgBonus, _ := towerAffixBonuses(snap.Affixes)
 	view.Ladder = make([]TowerFloor, 0, towerLadderSize)
 	for f := max(1, snap.Floor-2); f <= maxTowerFloor && len(view.Ladder) < towerLadderSize; f++ {
-		view.Ladder = append(view.Ladder, towerFloorWithAffixes(snap.Week, f, snap.Affixes))
+		view.Ladder = append(view.Ladder, towerFloor(seed, f, snap.Affixes, hpBonus, dmgBonus))
 	}
 	return view
 }

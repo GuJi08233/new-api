@@ -29,14 +29,11 @@ type GameSaveUpdate struct {
 
 // GetGameSave 返回玩家在某个游戏里的存档内容，还没有存档时返回空字符串。
 func GetGameSave(userId int, game string) (string, error) {
-	var saves []GameSave
-	if err := DB.Where("user_id = ? AND game = ?", userId, game).Limit(1).Find(&saves).Error; err != nil {
+	var save GameSave
+	if err := DB.Select("data").Where("user_id = ? AND game = ?", userId, game).Limit(1).Find(&save).Error; err != nil {
 		return "", err
 	}
-	if len(saves) == 0 {
-		return "", nil
-	}
-	return saves[0].Data, nil
+	return save.Data, nil
 }
 
 // UpdateGameSave 锁住存档、交给 update 改写并保存，返回新的内容。update 返回错误时什么都不改。

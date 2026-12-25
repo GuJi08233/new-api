@@ -12,23 +12,32 @@ import (
 
 const browserContent = "../../web/classic/src/pages/Games/wendao/doufa/content.json"
 
+type goldenReplay struct {
+	Name    string  `json:"name"`
+	Seed    uint32  `json:"seed"`
+	Setup   Setup   `json:"setup"`
+	Inputs  string  `json:"inputs"`
+	Summary Summary `json:"summary"`
+}
+
+func goldenReplays(t testing.TB) []goldenReplay {
+	t.Helper()
+	data, err := os.ReadFile("testdata/golden.json")
+	require.NoError(t, err)
+	var records []goldenReplay
+	require.NoError(t, common.Unmarshal(data, &records))
+	require.NotEmpty(t, records)
+	return records
+}
+
 // 浏览器那份规则跑出来的操作记录，在服务端重放要得到一模一样的结果(含逐帧校验和)：这是服务端能核对斗法胜负的前提。
 // 规则改了就用 bun pkg/doufa/testdata/generate_golden.mjs 重新生成，前端的 engine.test.js 也按同一份记录核对。
 func TestReplayMatchesBrowser(t *testing.T) {
-	data, err := os.ReadFile("testdata/golden.json")
-	require.NoError(t, err)
-	var records []struct {
-		Name    string  `json:"name"`
-		Seed    uint32  `json:"seed"`
-		Setup   Setup   `json:"setup"`
-		Inputs  string  `json:"inputs"`
-		Summary Summary `json:"summary"`
-	}
-	require.NoError(t, common.Unmarshal(data, &records))
-	require.NotEmpty(t, records)
+	records := goldenReplays(t)
 	won, lost := 0, 0
 	for _, record := range records {
 		t.Run(record.Name, func(t *testing.T) {
+			t.Parallel()
 			inputs, err := DecodeInputs(record.Inputs)
 			require.NoError(t, err)
 			fight, err := Replay(record.Seed, record.Setup, inputs)
@@ -43,6 +52,33 @@ func TestReplayMatchesBrowser(t *testing.T) {
 	}
 	assert.Positive(t, won, "the records include a cleared room")
 	assert.Positive(t, lost, "the records include a defeat")
+}
+
+// 试剑台模板、调用方的开局和各场返回的战局都可以独立调整，不能改到下一场。
+func TestReplayOwnsSetupSlices(t *testing.T) {
+	setup := TrialSetup("mage")
+	weapon, group := setup.Weapons[0], setup.Waves[0][0]
+	custom := TrialSetup("mage")
+	custom.Weapons[0] = "fan"
+	custom.Waves[0][0].N++
+	assert.Equal(t, weapon, setup.Weapons[0])
+	assert.Equal(t, group, setup.Waves[0][0])
+
+	inputs := []int{Pack(-1, -1, BtnSkill)}
+	first, err := Replay(17, setup, inputs)
+	require.NoError(t, err)
+	second, err := Replay(17, setup, inputs)
+	require.NoError(t, err)
+	require.NotEmpty(t, first.Shots)
+	require.NotEmpty(t, second.Shots)
+	damage := second.Shots[0].Dmg
+	first.Shots[0].Dmg++
+	first.P.Weapons[0] = "fan"
+	first.Waves[0][0].N++
+	assert.Equal(t, damage, second.Shots[0].Dmg)
+	assert.Equal(t, weapon, second.P.Weapons[0])
+	assert.Equal(t, group, second.Waves[0][0])
+	assert.Equal(t, group, setup.Waves[0][0])
 }
 
 // 数值与房间只有 pkg/doufa/content.json 一份，前端读的复制件必须一字不差；UPDATE_CONTENT=1 时重新复制。
@@ -1256,4 +1292,16 @@ func TestTelemetryAndDummyMatchesBrowserPerTick(t *testing.T) {
 		Combo:     5,
 		PeakCombo: 5,
 	}, bossRun)
+}
+
+// 相邻方向的等点积边界及两侧都必须和浏览器按编号逐个比较的结果相同，包括 63/0。
+func TestAngleOfDirectionBoundaries(t *testing.T) {
+	assert.Zero(t, angleOf(0, 0))
+	for i := range Dirs {
+		dx, dy := sinOf(i+1)-sinOf(i), cosOf(i)-cosOf(i+1)
+		next := (i + 1) % Dirs
+		assert.Equal(t, min(i, next), angleOf(dx, dy), "tie at %d", i)
+		assert.Equal(t, i, angleOf(dx*100+dy, dy*100-dx), "before %d", i)
+		assert.Equal(t, next, angleOf(dx*100-dy, dy*100+dx), "after %d", i)
+	}
 }

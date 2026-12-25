@@ -122,7 +122,7 @@ func (s *Sect) allBuildingsMaxed() bool {
 
 // dailyPool 是今天能抽的功课，排除已抽过的功课和当天没有可接契约的榜单。
 func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
-	var pool []DailyTaskSpec
+	pool := make([]DailyTaskSpec, 0, len(DailyTasks))
 	for _, spec := range DailyTasks {
 		if (!hasHero && slices.Contains(heroTasks, spec.Key)) || (spec.Key == TaskTrade && s.CanTrade() != nil) {
 			continue

@@ -3,6 +3,7 @@ package doufa
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 
 	"github.com/QuantumNous/new-api/common"
 )
@@ -198,13 +199,18 @@ func mustLoadContent() *Content {
 	return &c
 }
 
+// 波次和每波的敌人组均可由调用方修改，不能让开局和战局共用底层数组。
+func cloneWaves(waves [][]Group) [][]Group {
+	out := slices.Clone(waves)
+	for i, wave := range waves {
+		out[i] = slices.Clone(wave)
+	}
+	return out
+}
+
 // TrialSetup 是试剑台的那一间房：流派起手的法宝，四波敌人，最后一波是首领。
 func TrialSetup(class string) Setup {
-	setup := Setup{Class: class, Room: content.Trial.Room, Waves: content.Trial.Waves}
-	if spec, ok := content.Classes[class]; ok {
-		setup.Weapons = spec.Weapons
-	}
-	return setup
+	return Setup{Class: class, Room: content.Trial.Room, Waves: cloneWaves(content.Trial.Waves), Weapons: StartingWeapons(class)}
 }
 
 // HasWeapon 判断斗法规则是否支持这件法宝。

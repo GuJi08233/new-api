@@ -641,20 +641,20 @@ func BeastSkillCooldownTicks(stage int, resonance bool) int {
 	return cd
 }
 
-// beastHasResonance 判断这只已孵化的灵兽是否与主角当前激活的五行本命法器套装(2 件/4 件)产生共鸣。
+// resonates 判断这只已孵化的灵兽是否与主角当前激活的五行本命法器套装(2 件/4 件)产生共鸣。
 // 五行灵兽需匹配对应五行套装，九尾灵狐只要激活任意一套五行套装即可共鸣。
-func (h *Hero) beastHasResonance(b *Beast) bool {
-	if h == nil || b == nil || b.Hatch != 0 {
+func (b *Beast) resonates(counts [Elements]int) bool {
+	if b == nil || b.Hatch != 0 {
 		return false
 	}
 	if b.Kind == BeastFox {
-		return h.ActiveSetElement() >= 0
+		return activeSetElementFromCounts(counts) >= 0
 	}
 	el := BeastElement(b.Kind)
 	if el < 0 {
 		return false
 	}
-	return h.hasActiveSet(el)
+	return counts[el] >= 2
 }
 
 // ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含觉醒、五行共鸣、阳维脉与万灵羁绊力道增幅)；未出战或未孵化时返回 nil。
@@ -667,12 +667,16 @@ func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if b == nil || b.Hatch != 0 {
 		return nil
 	}
-	power := b.powerWithBonus(h.MeridianBeastPct() + h.BeastBondPowerPct())
+	return b.fightSetup(h.MeridianBeastPct()+h.BeastBondPowerPct(), h.equipElementCounts())
+}
+
+func (b *Beast) fightSetup(bonusPct int, counts [Elements]int) *doufa.BeastSetup {
+	power := b.powerWithBonus(bonusPct)
 	return &doufa.BeastSetup{
 		Kind:      b.Kind,
 		Power:     min(max(power, 1), 200),
 		Stage:     min(max(b.Stage, 0), 2),
-		Resonance: h.beastHasResonance(b),
+		Resonance: b.resonates(counts),
 	}
 }
 
@@ -773,7 +777,10 @@ func (h *Hero) BeastDexView() map[string]int {
 
 // BeastBondSummary 返回主角万灵图鉴与四项永久羁绊的当前状态与累加加成。
 func (h *Hero) BeastBondSummary() BeastBondSummary {
-	dex := h.BeastDexView()
+	return beastBondSummary(h.BeastDexView())
+}
+
+func beastBondSummary(dex map[string]int) BeastBondSummary {
 	elemCount, sageCount := 0, 0
 	for _, k := range BeastKinds[:Elements] {
 		if dex[k] >= 1 {
