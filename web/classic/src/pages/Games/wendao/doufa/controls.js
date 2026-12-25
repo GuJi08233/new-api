@@ -21,7 +21,7 @@ For commercial licensing, please contact support@quantumnous.com
 // 键盘：WASD/方向键移动，J 攻击(自动瞄准)，K 法术，空格/Shift/L 身法，Q 换法宝，Esc/P 暂停。
 // 鼠标：在画面上移动就按鼠标瞄准，左键攻击，右键法术；按 J 攻击时改回自动瞄准。
 // 触屏：左边摇杆给方向(setStick)，右边按钮按下松开(press/release)，触屏一律自动瞄准。
-// 很快的一下点按可能落在两帧之间，所以按下时先记一笔，取样时至少让规则看到一帧按住。
+// 两帧之间的短按保留一帧。触指要等正常松开才补记，取消不能抹去其他来源的短按。
 import { isGameOverlayOpen } from '../../common/gameKeys';
 import {
   BTN_ATTACK,
@@ -86,13 +86,16 @@ export function createControls({ canvas, onPause }) {
   const onKeyUp = (e) => {
     keys.delete(e.code);
   };
-  const onBlur = () => {
-    keys.clear();
+  const resetTouch = () => {
     pointers.clear();
-    mouseButtons = 0;
     held = 0;
-    latched = 0;
     stick = -1;
+  };
+  const onBlur = () => {
+    resetTouch();
+    keys.clear();
+    mouseButtons = 0;
+    latched = 0;
     mouse = null;
     mouseAim = false;
   };
@@ -144,6 +147,7 @@ export function createControls({ canvas, onPause }) {
       let move = stick;
       if (dx !== 0 || dy !== 0) move = angleOf(dx * 1000, dy * 1000);
       let buttons = held | latched | mouseButtons;
+      for (const pointer of pointers.values()) pointer.sampled = true;
       for (const code of keys) buttons |= KEY_BUTTONS[code] || 0;
       latched = 0;
       let aim = -1;
@@ -161,18 +165,19 @@ export function createControls({ canvas, onPause }) {
     },
     press(bit, pointerId = bit) {
       if (pointers.has(pointerId)) return;
-      pointers.set(pointerId, bit);
+      pointers.set(pointerId, { bit, sampled: false });
       held |= bit;
-      latched |= bit;
       mouseAim = false;
     },
     release(bit, pointerId = bit, cancelled = false) {
-      if (pointers.get(pointerId) !== bit) return;
+      const pointer = pointers.get(pointerId);
+      if (pointer?.bit !== bit) return;
+      if (!cancelled && !pointer.sampled) latched |= bit;
       pointers.delete(pointerId);
       held = 0;
-      for (const pressed of pointers.values()) held |= pressed;
-      if (cancelled && !(held & bit)) latched &= ~bit;
+      for (const pressed of pointers.values()) held |= pressed.bit;
     },
+    resetTouch,
     reset: onBlur,
     dispose() {
       window.removeEventListener('keydown', onKeyDown);

@@ -91,6 +91,15 @@ export default function DuelRun({
   const started = useRef(Boolean(preloadedRoom));
   const lastRun = useRef(null);
   const clearRequest = useRef(null);
+  const roomAction = useRef(null);
+  const currentRoom = active === false ? null : room;
+
+  useEffect(() => {
+    roomAction.current = { room: currentRoom, pending: false };
+    return () => {
+      roomAction.current = null;
+    };
+  }, [currentRoom]);
 
   useEffect(() => {
     if (shellMod) return undefined;
@@ -127,8 +136,13 @@ export default function DuelRun({
 
   const finish = () => onDone?.(answer);
   const cancel = () => (onCancel ? onCancel() : onDone?.(null));
+  const canSubmit = () =>
+    room && roomAction.current?.room === room && !roomAction.current.pending;
 
   const submit = async (run) => {
+    if (!canSubmit()) return;
+    const action = roomAction.current;
+    action.pending = true;
     lastRun.current = run;
     if (!clearRequest.current) {
       clearRequest.current = {
@@ -140,7 +154,9 @@ export default function DuelRun({
     setPhase('check');
     setError('');
     const res = await gamePostOnce(`${API}/clear`, clearRequest.current, t);
+    if (roomAction.current !== action) return;
     if (res.error) {
+      action.pending = false;
       setError(res.error);
       setPhase('error');
       return;
@@ -157,7 +173,8 @@ export default function DuelRun({
     playSound(res.data.won ? 'win' : 'lose');
   };
 
-  const giveUp = async () => {
+  const giveUp = () => {
+    if (lastRun.current || !canSubmit()) return;
     if (typeof document !== 'undefined' && document.fullscreenElement) {
       document.exitFullscreen?.();
     }
@@ -168,11 +185,15 @@ export default function DuelRun({
       content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
       okType: 'danger',
       onOk: async () => {
+        if (lastRun.current || !canSubmit()) return;
+        const action = roomAction.current;
+        action.pending = true;
         const res = await gamePostOnce(
           `${API}/giveup`,
           { battle_token: room.token },
           t,
         );
+        if (roomAction.current !== action) return;
         if (res.error) {
           setError(res.error);
           setPhase('error');

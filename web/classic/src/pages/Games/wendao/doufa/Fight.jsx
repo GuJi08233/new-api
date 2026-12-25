@@ -133,6 +133,7 @@ export default function Fight({
   const canvasRef = useRef(null);
   const controlsRef = useRef(null);
   const pausedRef = useRef(false);
+  const finishedRef = useRef(false);
   const stickRef = useRef(null);
 
   const classSpec = content.classes[setup.cls];
@@ -177,6 +178,7 @@ export default function Fight({
   const resolvedExitLabel = retreatLabel || exitLabel || t('退出');
 
   const setPause = useCallback((next) => {
+    if (finishedRef.current) return;
     pausedRef.current = next;
     setPaused(next);
     controlsRef.current?.reset();
@@ -185,6 +187,7 @@ export default function Fight({
   }, []);
 
   useEffect(() => {
+    finishedRef.current = false;
     const canvas = canvasRef.current;
     const arena = arenaRef.current;
     if (!canvas || !arena) return undefined;
@@ -222,12 +225,12 @@ export default function Fight({
       onPause: () => setPause(!pausedRef.current),
     });
     controlsRef.current = controls;
+    setPause(false);
     const inputs = [];
     let raf = 0;
     let last = performance.now();
     let acc = 0;
     let frames = 0;
-    let done = false;
     let endTimer = null;
     let shown = {
       hp: -1,
@@ -276,11 +279,9 @@ export default function Fight({
       });
     }
     const onVisibility = () => {
-      if (document.hidden && !done) setPause(true);
+      if (document.hidden) setPause(true);
     };
-    const onBlur = () => {
-      if (!done) setPause(true);
-    };
+    const onBlur = () => setPause(true);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('blur', onBlur);
 
@@ -290,7 +291,7 @@ export default function Fight({
       last = now;
       if (pausedRef.current) return;
       const events = [];
-      if (!done) {
+      if (!finishedRef.current) {
         acc += Math.min(dt, 250);
         while (acc >= STEP_MS && !fight.over) {
           const input = controls.sample(fight, renderer.view);
@@ -427,8 +428,8 @@ export default function Fight({
           setHud(next);
         }
       }
-      if (fight.over && !done) {
-        done = true;
+      if (fight.over && !finishedRef.current) {
+        finishedRef.current = true;
         playSound(fight.won ? 'win' : 'lose');
         endTimer = setTimeout(
           () => finishRef.current?.({ ...summary(fight), inputs }),
@@ -466,12 +467,22 @@ export default function Fight({
   };
 
   const handleExitClick = () => {
+    if (finishedRef.current) return;
     setPause(true);
     exitHandler?.();
   };
 
+  const toggleTouchPad = () => {
+    if (showTouchPad) {
+      stickRef.current = null;
+      setKnob(null);
+      controlsRef.current?.resetTouch();
+    }
+    setShowTouchPad(!showTouchPad);
+  };
+
   const stickDown = (e) => {
-    if (pausedRef.current || stickRef.current) return;
+    if (pausedRef.current || finishedRef.current || stickRef.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const box = e.currentTarget.getBoundingClientRect();
@@ -506,7 +517,7 @@ export default function Fight({
   };
   const button = (bit) => ({
     onPointerDown: (e) => {
-      if (pausedRef.current) return;
+      if (pausedRef.current || finishedRef.current) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
       controlsRef.current?.press(bit, e.pointerId);
@@ -623,7 +634,7 @@ export default function Fight({
               aria-label={t('触控手柄')}
               data-testid='doufa-touchpad-toggle'
               tabIndex={paused ? -1 : undefined}
-              onClick={() => setShowTouchPad((prev) => !prev)}
+              onClick={toggleTouchPad}
             >
               <Gamepad2 size={15} aria-hidden />
             </button>
@@ -903,7 +914,7 @@ export default function Fight({
                 {t('继续')}
               </Button>
               {exitHandler && (
-                <Button onClick={exitHandler}>{resolvedExitLabel}</Button>
+                <Button onClick={handleExitClick}>{resolvedExitLabel}</Button>
               )}
             </div>
           </div>

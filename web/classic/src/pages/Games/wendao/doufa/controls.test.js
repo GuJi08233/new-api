@@ -71,6 +71,50 @@ test('取消未取样的触屏操作不会留下动作，快速正常点按仍�
   expect(controls.sample(fight, view)).toBe(pack(-1, -1, 0));
 });
 
+test('双指同按法术，第二指取消保留第一指正常松开的短按', () => {
+  controls.press(BTN_SKILL, 1);
+  controls.press(BTN_SKILL, 2);
+  controls.release(BTN_SKILL, 1);
+  controls.release(BTN_SKILL, 2, true);
+  expect(controls.sample(fight, view)).toBe(pack(-1, -1, BTN_SKILL));
+  expect(controls.sample(fight, view)).toBe(0);
+});
+
+test('触指取消不吞掉两帧间的 K 键短按', () => {
+  for (const type of ['keydown', 'keyup']) {
+    window.dispatchEvent(Object.assign(new Event(type), { code: 'KeyK' }));
+  }
+  controls.press(BTN_SKILL, 1);
+  controls.release(BTN_SKILL, 1, true);
+  expect(controls.sample(fight, view)).toBe(pack(-1, -1, BTN_SKILL));
+  expect(controls.sample(fight, view)).toBe(0);
+});
+
+test('同键双指在取样前全部取消不补发法术', () => {
+  controls.press(BTN_SKILL, 1);
+  controls.press(BTN_SKILL, 2);
+  controls.release(BTN_SKILL, 1, true);
+  controls.release(BTN_SKILL, 2, true);
+  expect(controls.sample(fight, view)).toBe(0);
+  expect(controls.sample(fight, view)).toBe(0);
+});
+
+test('隐藏触控面板保留键盘移动和鼠标瞄准、攻击', () => {
+  controls.setStick(16);
+  controls.press(BTN_SKILL, 1);
+  window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyD' }));
+  canvas.dispatchEvent(
+    Object.assign(new Event('mousedown'), {
+      button: 0,
+      clientX: 100,
+      clientY: 0,
+    }),
+  );
+  controls.resetTouch();
+  expect(controls.sample(fight, view)).toBe(pack(0, 0, BTN_ATTACK));
+  expect(controls.sample(fight, view)).toBe(pack(0, 0, BTN_ATTACK));
+});
+
 test('不同触屏键的指针互不释放，未知指针也不能松开已按下的键', () => {
   controls.press(BTN_ATTACK, 1);
   controls.press(BTN_SKILL, 2);
