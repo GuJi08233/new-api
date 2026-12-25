@@ -19,9 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { lazy, Suspense } from 'react';
 
-let semiThemeInitPromise = null;
-let themeObserversAttached = false;
-
 const readBodyToken = (name) => {
   if (
     typeof document === 'undefined' ||
@@ -100,68 +97,72 @@ export function buildVChartSemiTheme(generateVChartSemiTheme, mode) {
   };
 }
 
+// React.lazy runs this once for all charts, including subsequent mounts.
 function ensureVChartSemiTheme() {
-  if (!semiThemeInitPromise) {
-    semiThemeInitPromise = import('@visactor/vchart-semi-theme')
-      .then((themeApi) => {
-        let lastThemeKey = '';
-        let syncQueued = false;
-
-        const syncTheme = () => {
-          const mode = themeApi.getCurrentMode();
-          const preset =
-            typeof document !== 'undefined'
-              ? document.documentElement?.dataset?.themePreset || ''
-              : '';
-          const nextKey = `${mode}:${preset}`;
-          if (nextKey === lastThemeKey) {
-            return;
-          }
-          lastThemeKey = nextKey;
-          const theme = buildVChartSemiTheme(
-            themeApi.generateVChartSemiTheme,
-            mode,
-          );
-          themeApi.switchVChartSemiTheme(true, mode, theme);
-        };
-
-        syncTheme();
-
-        if (
-          !themeObserversAttached &&
-          typeof MutationObserver !== 'undefined' &&
-          typeof document !== 'undefined' &&
-          document.body &&
-          document.documentElement
-        ) {
-          themeObserversAttached = true;
-          const scheduleSync = () => {
-            if (syncQueued) {
-              return;
-            }
-            syncQueued = true;
-            queueMicrotask(() => {
-              syncQueued = false;
-              syncTheme();
-            });
-          };
-
-          const observer = new MutationObserver(scheduleSync);
-          observer.observe(document.body, {
-            attributes: true,
-            attributeFilter: ['theme-mode'],
-          });
-          observer.observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ['data-theme-preset'],
-          });
-        }
-      })
-      .catch(() => {
-        semiThemeInitPromise = null;
-      });
+  if (
+    typeof document === 'undefined' ||
+    !document.body ||
+    !document.documentElement
+  ) {
+    return;
   }
-  return semiThemeInitPromise;
+
+  let themeApi;
+  let observer;
+  let observing = false;
+  let lastThemeKey = '';
+  let syncQueued = false;
+
+  const syncTheme = async (retry = false) => {
+    try {
+      if (!observing && typeof MutationObserver !== 'undefined') {
+        // Reuse the same observer if only one of the two registrations succeeds.
+        observer ??= new MutationObserver(scheduleSync);
+        observer.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['theme-mode'],
+        });
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme-preset'],
+        });
+        observing = true;
+      }
+
+      themeApi ??= await import('@visactor/vchart-semi-theme');
+      const mode =
+        document.body.getAttribute('theme-mode') === 'dark' ? 'dark' : 'light';
+      const preset = document.documentElement.dataset.themePreset || '';
+      const nextKey = `${mode}:${preset}`;
+      if (nextKey === lastThemeKey) {
+        return;
+      }
+      const theme = buildVChartSemiTheme(
+        themeApi.generateVChartSemiTheme,
+        mode,
+      );
+      themeApi.switchVChartSemiTheme(true, mode, theme);
+      lastThemeKey = nextKey;
+    } catch (error) {
+      console.warn('Failed to synchronize VChart Semi theme', error);
+      if (retry) {
+        scheduleSync();
+      }
+    }
+  };
+
+  const scheduleSync = () => {
+    if (syncQueued) {
+      return;
+    }
+    syncQueued = true;
+    queueMicrotask(() => {
+      syncQueued = false;
+      syncTheme();
+    });
+  };
+
+  return syncTheme(true);
 }
 
 const AsyncVChart = lazy(() =>
