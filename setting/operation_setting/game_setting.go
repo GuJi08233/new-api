@@ -104,6 +104,7 @@ type GameSetting struct {
 	Aquarium    SkillRule `json:"aquarium"`
 	Takuzu      SkillRule `json:"takuzu"`
 	Tents       SkillRule `json:"tents"`
+	StarBattle  SkillRule `json:"starbattle"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
 	TripleMatch SkillRule `json:"triplematch"`
@@ -350,6 +351,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"aquarium":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"takuzu":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"tents":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"starbattle":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -781,6 +783,7 @@ func DefaultGameSetting() *GameSetting {
 		Aquarium:    dailyCoinRule(2, 180),
 		Takuzu:      dailyCoinRule(2, 180),
 		Tents:       dailyCoinRule(2, 180),
+		StarBattle:  dailyCoinRule(2, 180),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
 		TripleMatch: dailyCoinRule(2, 180),
@@ -939,6 +942,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Takuzu, true
 	case "tents":
 		return s.Tents, true
+	case "starbattle":
+		return s.StarBattle, true
 	case "watersort":
 		return s.Watersort, true
 	case "onestroke":

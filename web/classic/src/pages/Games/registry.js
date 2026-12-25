@@ -59,6 +59,7 @@ export const GAME_PAGES = {
   aquarium: lazy(() => import('./aquarium')),
   takuzu: lazy(() => import('./takuzu')),
   tents: lazy(() => import('./tents')),
+  starbattle: lazy(() => import('./starbattle')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

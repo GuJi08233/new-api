@@ -1465,6 +1465,48 @@ export const QueensIcon = createGameIcon('QueensIcon', (id) => (
 ));
 
 
+
+// 星战谜题：双色星云、星轨和两颗相隔的金星。
+export const StarBattleIcon = createGameIcon('StarBattleIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}night`} x2='.8' y2='1'>
+        <stop stopColor='#4770d6' />
+        <stop offset='.55' stopColor='#392776' />
+        <stop offset='1' stopColor='#131332' />
+      </linearGradient>
+      <linearGradient id={`${id}sun`} x2='.28' y2='1'>
+        <stop stopColor='#fffad3' />
+        <stop offset='.52' stopColor='#ffda59' />
+        <stop offset='1' stopColor='#ff872d' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}night)`} />
+    <path
+      d='M2 20h7v-7h7V2m14 11h-7v7h-7v10'
+      stroke='#9eb5ff'
+      strokeOpacity='.44'
+    />
+    <path
+      d='M6 15C-6 28 17 25 26 13c6-8-1-9-7-7'
+      stroke='#79edff'
+      strokeWidth='1.4'
+      strokeLinecap='round'
+    />
+    <g fill={`url(#${id}sun)`} stroke='#fff0a7' strokeLinejoin='round'>
+      <path d='m12 4 2.35 5.22 5.65.6-4.2 3.9.98 5.57L12 16.4l-5.1 2.9 1.16-5.56L4 9.82l5.64-.6Z' />
+      <path d='m23 17 1.64 3.54 3.86.46-2.82 2.67.68 3.83L23 25.6l-3.45 1.9.77-3.83L17.5 21l3.86-.46Z' />
+    </g>
+    <path d='M12 4v8l-5.1 7.3 1.16-5.56L4 9.82l5.64-.6Z' fill='#fff5b1' />
+    <path
+      d='m23 7 .9 3 3.1 1-3.1.9-.9 3.1-.9-3.1L19 11l3.1-1Z'
+      fill='#d3ffff'
+    />
+    <circle cx='10' cy='26.5' r='1.2' fill='#a5f8ff' />
+    <circle cx='5' cy='6' r='.9' fill='#fff' />
+  </>
+));
+
 // 蓄水池谜题：玻璃隔板两侧的水面各自齐平。
 export const AquariumIcon = createGameIcon('AquariumIcon', (id) => (
   <>
@@ -4102,6 +4144,7 @@ export const BESPOKE_GAME_ICONS = {
   aquarium: AquariumIcon,
   takuzu: TakuzuIcon,
   tents: TentsIcon,
+  starbattle: StarBattleIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

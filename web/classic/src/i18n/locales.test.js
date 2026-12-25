@@ -6577,3 +6577,75 @@ test('天机观星台的七语星位、感应、结算和永久星印逐项对�
     }
   }
 });
+
+test('Star Battle localizes all board, viewport and replay controls after the protected games block', () => {
+  const prefix = 'games.starbattle.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/starbattle/index.jsx',
+    'pages/Games/starbattle/StarBattleGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.starbattle\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(58);
+  expect(new Set(expected)).toEqual(used);
+  expect(source[prefix + 'name']).toBe('星战谜题');
+  expect(english[prefix + 'name']).toBe('Star Battle');
+  const variables = {
+    cell: ['col', 'mark', 'row'],
+    row: ['index', 'target', 'value'],
+    column: ['index', 'target', 'value'],
+    region: ['index', 'target', 'value'],
+    range: ['from', 'to'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(translation[prefix + 'lines'], lang).toContain('9×9');
+    expect(translation[prefix + 'lines'], lang).toContain('18');
+    expect(translation[prefix + 'tip'], lang).not.toContain('16');
+    for (const key of keys) {
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      const label = lang + ' · ' + key;
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).not.toBe(english[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[战谜题轻松标师区门进阶难游戏币额关启声载开继续盘这将数过请复储页丢还结奖规则线邻触动键换点击记个销级认试为发侧传较笔颗红绿显换择险与对涂]/u,
+        );
+      }
+    }
+  }
+});
