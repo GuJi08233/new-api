@@ -28,11 +28,22 @@ const t = (key, vars) =>
         String(vars[name] ?? `{{${name}}}`),
       )
     : key;
+const fallbackI18n = {
+  language: 'zh-CN',
+  resolvedLanguage: 'zh-CN',
+  changeLanguage: async () => {},
+};
 mock.module('react-i18next', () => ({
   ...realReactI18next,
-  useTranslation: () => ({ t }),
+  useTranslation: (...args) => {
+    const ctx = React.useContext(realReactI18next.I18nContext);
+    if (ctx?.i18n) {
+      return realReactI18next.useTranslation(...args);
+    }
+    return { t, i18n: fallbackI18n, ready: true };
+  },
   withTranslation: () => (Component) => (props) => (
-    <Component {...props} t={t} />
+    <Component {...props} t={t} i18n={fallbackI18n} />
   ),
 }));
 let values;
