@@ -112,14 +112,14 @@ const GameDrawer = ({
 }) => {
   const { t } = useTranslation();
   const panelRef = useRef(null);
-
   useLayoutEffect(() => {
     if (!visible) return;
     const panel = panelRef.current;
     const trigger = document.activeElement;
     const initialFocus =
-      panel.querySelector('.game-switcher-body input') ||
-      panel.querySelector('.game-drawer-header button');
+      panel?.querySelector('.game-switcher-body input') ||
+      panel?.querySelector('.game-drawer-header button') ||
+      panel;
     initialFocus?.focus();
     return () => trigger?.focus();
   }, [visible]);
@@ -165,6 +165,7 @@ const GameDrawer = ({
     >
       <div
         ref={panelRef}
+        tabIndex={-1}
         className={`game-drawer-panel is-${placement}`}
         role='dialog'
         aria-modal='true'

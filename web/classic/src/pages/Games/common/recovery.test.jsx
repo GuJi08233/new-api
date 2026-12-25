@@ -49,6 +49,7 @@ let info;
 const turnstile = { ready: true, take: () => '' };
 
 mock.module('../../../helpers', () => ({
+  timestamp2string: () => '',
   showError: loggedOut,
   API: {
     get: (url, config) => {

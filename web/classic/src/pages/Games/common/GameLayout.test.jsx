@@ -134,8 +134,10 @@ beforeEach(() => {
   };
   globalThis.HTMLElement = Element;
   globalThis.cancelAnimationFrame = () => {};
+  const body = new Element();
   globalThis.document = Object.assign(new EventTarget(), {
-    activeElement: new Element(),
+    body,
+    activeElement: body,
     querySelector: () => null,
   });
   playing = true;
@@ -181,6 +183,10 @@ async function renderGame(Game, key) {
 async function press(code, shiftKey = false) {
   const event = new Event('keydown', { bubbles: true, cancelable: true });
   let stopped = false;
+  Object.defineProperty(event, 'target', {
+    value: document.activeElement,
+    configurable: true,
+  });
   Object.assign(event, {
     code,
     key: code,

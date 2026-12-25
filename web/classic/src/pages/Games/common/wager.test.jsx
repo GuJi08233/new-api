@@ -33,78 +33,47 @@ import {
 
 const i18n = i18next.createInstance();
 
-class FakeElement {
-  constructor(tag) {
-    this.tag = tag;
-    this.blurred = false;
-    this.style = {};
-  }
-  closest(selector) {
-    if (this.tag === 'input' && selector.includes('input')) return this;
-    return null;
-  }
-  blur() {
-    this.blurred = true;
-  }
-  setAttribute() {}
-  appendChild() {}
-  getContext() {
-    return {
-      fillStyle: '',
-      fillRect: () => {},
-      clearRect: () => {},
-      scale: () => {},
-    };
-  }
-}
-
 let BetInput;
 let useWagerShortcut;
 let prevGlobals;
 let listeners;
+let renderer;
 
 function installWindowStub() {
-  listeners = new Map();
-  prevGlobals = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Element: globalThis.Element,
-    HTMLElement: globalThis.HTMLElement,
-  };
-  globalThis.Element = FakeElement;
-  globalThis.HTMLElement = FakeElement;
+  listeners = new Set();
+  prevGlobals = { window: globalThis.window, document: globalThis.document };
+  const body = { tagName: 'BODY' };
   globalThis.document = {
-    body: new FakeElement('body'),
-    head: new FakeElement('head'),
-    documentElement: new FakeElement('html'),
-    createElement: (tag) => new FakeElement(tag),
-    getElementsByTagName: () => [],
+    body,
+    activeElement: body,
     querySelector: () => null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
   };
   globalThis.window = {
-    addEventListener: (type, fn) => {
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type).add(fn);
+    addEventListener(type, fn) {
+      if (type === 'keydown') listeners.add(fn);
     },
-    removeEventListener: (type, fn) => {
-      listeners.get(type)?.delete(fn);
+    removeEventListener(type, fn) {
+      if (type === 'keydown') listeners.delete(fn);
     },
   };
 }
 
-function teardownWindowStub() {
-  globalThis.window = prevGlobals.window;
-  globalThis.document = prevGlobals.document;
-  globalThis.Element = prevGlobals.Element;
-  globalThis.HTMLElement = prevGlobals.HTMLElement;
+function dispatchKeyDown(overrides = {}) {
+  const event = {
+    code: 'Space',
+    target: document.body,
+    preventDefault: mock(),
+    ...overrides,
+  };
+  act(() => {
+    for (const listener of listeners) listener(event);
+  });
+  return event.preventDefault;
 }
 
-function dispatchKeyDown(event) {
-  for (const fn of listeners.get('keydown') || []) {
-    fn(event);
-  }
+function Harness({ action, enabled }) {
+  useWagerShortcut(action, enabled);
+  return null;
 }
 
 beforeAll(async () => {
@@ -129,9 +98,15 @@ beforeAll(async () => {
   const Radio = ({ children }) => <label>{children}</label>;
   Radio.Group = ({ children }) => <div>{children}</div>;
   const Typography = { Text: Stub, Title: Stub, Paragraph: Stub };
-  const Modal = ({ visible, children }) => (visible ? <div>{children}</div> : null);
+  const Modal = ({ visible, children }) =>
+    visible ? <div>{children}</div> : null;
   Modal.confirm = () => {};
-  const Toast = { info: () => {}, success: () => {}, error: () => {}, warning: () => {} };
+  const Toast = {
+    info: () => {},
+    success: () => {},
+    error: () => {},
+    warning: () => {},
+  };
   const Dropdown = ({ children }) => <>{children}</>;
   Dropdown.Menu = Stub;
   Dropdown.Item = Stub;
@@ -167,6 +142,7 @@ beforeAll(async () => {
     Typography,
   }));
   mock.module('../../../helpers', () => ({
+    timestamp2string: () => '',
     showError: () => {},
     API: {
       get: () => Promise.resolve({ data: { success: true, data: {} } }),
@@ -307,67 +283,88 @@ describe('BetInput quick-bet controls', () => {
 
 describe('useWagerShortcut', () => {
   beforeEach(installWindowStub);
-  afterEach(teardownWindowStub);
+  afterEach(() => {
+    act(() => renderer.unmount());
+    Object.assign(globalThis, prevGlobals);
+  });
 
-  test('空格键在非输入焦点触发主操作，在输入框内不触发', () => {
-    let triggered = 0;
-    const Harness = ({ enabled = true }) => {
-      useWagerShortcut(() => {
-        triggered += 1;
-      }, enabled);
-      return null;
-    };
-
-    let renderer;
+  test('控件保留空格和焦点，即使事件目标与当前焦点不同也不下注', () => {
+    const action = mock();
     act(() => {
-      renderer = create(<Harness enabled />);
+      renderer = create(<Harness action={action} />);
     });
 
-    const inputEl = new FakeElement('input');
-    let prevented = false;
-    act(() => {
-      dispatchKeyDown({
-        code: 'Space',
-        repeat: false,
-        target: inputEl,
-        preventDefault: () => {
-          prevented = true;
-        },
-      });
-    });
-    expect(triggered).toBe(0);
-    expect(prevented).toBe(false);
+    for (const tagName of [
+      'BUTTON',
+      'A',
+      'INPUT',
+      'SELECT',
+      'TEXTAREA',
+      'DIV',
+    ]) {
+      const control = {
+        tagName,
+        role: tagName === 'DIV' ? 'button' : undefined,
+        blur: mock(),
+      };
+      document.activeElement = control;
+      expect(dispatchKeyDown({ target: control })).not.toHaveBeenCalled();
+      expect(dispatchKeyDown()).not.toHaveBeenCalled();
+      document.activeElement = document.body;
+      expect(dispatchKeyDown({ target: control })).not.toHaveBeenCalled();
+      expect(control.blur).not.toHaveBeenCalled();
+    }
+    expect(action).not.toHaveBeenCalled();
+  });
 
-    const buttonEl = new FakeElement('button');
+  test('已处理、输入法合成、长按和组合键均不触发主操作', () => {
+    const action = mock();
     act(() => {
-      dispatchKeyDown({
-        code: 'Space',
-        repeat: false,
-        target: buttonEl,
-        preventDefault: () => {
-          prevented = true;
-        },
-      });
+      renderer = create(<Harness action={action} />);
     });
-    expect(triggered).toBe(1);
-    expect(prevented).toBe(true);
-    expect(buttonEl.blurred).toBe(true);
+    for (const flag of [
+      'defaultPrevented',
+      'isComposing',
+      'repeat',
+      'shiftKey',
+      'altKey',
+      'ctrlKey',
+      'metaKey',
+    ]) {
+      expect(dispatchKeyDown({ [flag]: true })).not.toHaveBeenCalled();
+    }
+    expect(dispatchKeyDown({ code: 'Enter' })).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+  });
 
+  test('只在背景且允许操作时触发一次，抽屉、禁用和卸载均不拦截', () => {
+    const action = mock();
     act(() => {
-      renderer.update(<Harness enabled={false} />);
+      renderer = create(<Harness action={action} enabled={false} />);
     });
+    expect(dispatchKeyDown()).not.toHaveBeenCalled();
+    act(() =>
+      renderer.update(<Harness action={action} enabled={() => true} />),
+    );
+    for (const panel of [
+      '.game-drawer-panel',
+      '.semi-modal-wrap',
+      '.semi-sidesheet',
+    ]) {
+      document.querySelector = (selector) =>
+        selector.includes(panel) ? {} : null;
+      expect(dispatchKeyDown()).not.toHaveBeenCalled();
+    }
+    expect(action).not.toHaveBeenCalled();
+    document.querySelector = () => null;
+    expect(dispatchKeyDown()).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(1);
+    act(() => renderer.unmount());
+    expect(dispatchKeyDown()).not.toHaveBeenCalled();
     act(() => {
-      dispatchKeyDown({
-        code: 'Space',
-        repeat: false,
-        target: globalThis.document.body,
-        preventDefault: () => {},
-      });
+      renderer = create(<Harness action={action} />);
     });
-    expect(triggered).toBe(1);
-
-    act(() => {
-      renderer.unmount();
-    });
+    expect(dispatchKeyDown()).toHaveBeenCalledTimes(1);
+    expect(action).toHaveBeenCalledTimes(2);
   });
 });

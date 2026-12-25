@@ -37,11 +37,7 @@ import { playSound } from './sound';
 // 派彩达到下注的这么多倍时按大奖展示，与服务端记审计日志的倍数一致。
 export const BIG_WIN_MULTIPLIER = 10;
 
-const SHORTCUT_BLOCKED_SELECTOR =
-  'input, textarea, select, [contenteditable], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="slider"], [role="dialog"]';
-
-// 空格键触发当前游戏的主操作(旋转、掷骰、发牌、兑现等)。输入框、下拉框或弹窗打开时不拦截；
-// 若焦点落在页面上的普通按钮(如筹码或快捷下注按钮)上，先失焦再触发主操作，避免空格误点刚才选过的筹码。
+// 只有页面背景的空格才触发主操作，聚焦的控件保留原生键盘行为。
 export function useWagerShortcut(action, enabled = true) {
   const ref = useRef({ action, enabled });
   ref.current = { action, enabled };
@@ -49,9 +45,12 @@ export function useWagerShortcut(action, enabled = true) {
     const onKeyDown = (event) => {
       if (
         event.code !== 'Space' ||
+        event.target !== document.body ||
+        document.activeElement !== document.body ||
         event.defaultPrevented ||
         event.isComposing ||
         event.repeat ||
+        event.shiftKey ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey
@@ -63,19 +62,9 @@ export function useWagerShortcut(action, enabled = true) {
           ? ref.current.enabled()
           : ref.current.enabled;
       if (!isEnabled) return;
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        target.closest(SHORTCUT_BLOCKED_SELECTOR)
-      ) {
-        return;
-      }
       if (isGameOverlayOpen() || document.querySelector('.semi-sidesheet'))
         return;
       event.preventDefault();
-      if (target instanceof HTMLElement && target !== document.body) {
-        target.blur();
-      }
       ref.current.action?.();
     };
     window.addEventListener('keydown', onKeyDown);
