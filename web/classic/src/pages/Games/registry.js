@@ -60,6 +60,7 @@ export const GAME_PAGES = {
   takuzu: lazy(() => import('./takuzu')),
   tents: lazy(() => import('./tents')),
   starbattle: lazy(() => import('./starbattle')),
+  skyscrapers: lazy(() => import('./skyscrapers')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

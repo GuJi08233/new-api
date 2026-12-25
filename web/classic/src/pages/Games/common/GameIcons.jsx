@@ -1571,6 +1571,55 @@ export const TentsIcon = createGameIcon('TentsIcon', (id) => (
   </>
 ));
 
+
+// 摩天楼数独：霓虹天际线与四向视野线索。
+export const SkyscrapersIcon = createGameIcon('SkyscrapersIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sky`} x2='0' y2='1'>
+        <stop stopColor='#5de8ff' />
+        <stop offset='1' stopColor='#1675ad' />
+      </linearGradient>
+      <linearGradient id={`${id}city`} x2='0' y2='1'>
+        <stop stopColor='#153f5b' />
+        <stop offset='1' stopColor='#071827' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1'
+      y='1'
+      width='30'
+      height='30'
+      rx='8'
+      fill={`url(#${id}city)`}
+      stroke='#4be0f5'
+      strokeWidth='1'
+    />
+    <path
+      d='M4 27h24'
+      stroke='#71efff'
+      strokeWidth='1.2'
+      strokeLinecap='round'
+    />
+    <path
+      d='M5 27V17h5v10M11 27V9h6v18M18 27V13h5v14M24 27V5h4v22'
+      fill='none'
+      stroke={`url(#${id}sky)`}
+      strokeWidth='1.5'
+    />
+    <g fill='#b8f8ff'>
+      <path d='M7 19h1v1H7zM7 22h1v1H7zM13 12h1v1h-1zM15 16h1v1h-1zM20 16h1v1h-1zM26 8h1v1h-1zM26 12h1v1h-1zM26 16h1v1h-1z' />
+    </g>
+    <path
+      d='m3.5 6 2-2 2 2m-2-2v6M28.5 26l-2 2-2-2m2 2v-6'
+      stroke='#ffd77f'
+      strokeWidth='1.1'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -4145,6 +4194,7 @@ export const BESPOKE_GAME_ICONS = {
   takuzu: TakuzuIcon,
   tents: TentsIcon,
   starbattle: StarBattleIcon,
+  skyscrapers: SkyscrapersIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

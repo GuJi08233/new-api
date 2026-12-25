@@ -520,6 +520,7 @@ const lightweightGames = [
   'takuzu',
   'tents',
   'starbattle',
+  'skyscrapers',
   'yahtzee',
   'pyramid',
 ];
@@ -544,6 +545,7 @@ test.each([
   ['takuzu', '.takuzu-page button'],
   ['tents', '.tents-page button'],
   ['starbattle', '.sb-page button'],
+  ['skyscrapers', '.sky-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -655,6 +657,41 @@ test('汉诺塔入口和共用文件遵守项目版权、轻量依赖与触控�
   }
 });
 
+test('摩天楼数独隔离布局、保留触控尺寸且不启动轮询或动画循环', () => {
+  for (const file of gameFiles('*.{js,jsx}', 'skyscrapers')) {
+    expect(readFileSync(join(games, file), 'utf8'), file).not.toMatch(
+      /\b(?:requestAnimationFrame|setInterval)\s*\(/,
+    );
+  }
+  const style = readFileSync(
+    join(games, 'skyscrapers/skyscrapers.css'),
+    'utf8',
+  );
+  const header = readFileSync(
+    join(games, 'common/GameIcons.jsx'),
+    'utf8',
+  ).split('*/', 1)[0];
+  expect(style).toStartWith(header + '*/');
+  const css = parse(style, { from: undefined });
+  const controls = {};
+  let containment;
+  css.walkRules('.sky-page', (rule) => {
+    rule.walkDecls('contain', ({ value }) => {
+      containment = value;
+    });
+  });
+  css.walkRules('.sky-page :is(a, button)', (rule) => {
+    rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+      controls[prop] = value;
+    });
+  });
+  expect(containment).toBe('layout style');
+  for (const prop of ['min-width', 'min-height']) {
+    expect(controls[prop]).toMatch(/^\d+px$/);
+    expect(parseInt(controls[prop], 10)).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   const css = parse(readFileSync(join(games, 'acesup/acesup.css'), 'utf8'), {
     from: undefined,
@@ -673,7 +710,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心四十款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心四十一款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -684,7 +721,7 @@ test('游戏中心四十款小游戏的无 DOM 测试隔离 Semi UI，无限动�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(40);
+  expect(new Set(gamesToCheck).size).toBe(41);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];
