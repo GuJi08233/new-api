@@ -191,10 +191,11 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting := gameSetting.Clone()
 	setting.Enabled = true
 	setting.Game2048.Enabled = true
+	setting.Suika.Enabled = true
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "suika" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -225,7 +226,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 32, checked, "25 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 33, checked, "26 个技巧游戏与 7 个人机对战")
 }
 
 // 快照是只读的：Clone 出来的配置改奖励档位不会写进原来的快照。

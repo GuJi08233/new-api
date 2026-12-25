@@ -1260,3 +1260,65 @@ test('Rift history and the four school guides are localized in all seven languag
     }
   }
 });
+
+test('Suika has all eleven fruits, controls and matching placeholders in seven languages', () => {
+  const keys = [
+    'name',
+    'description',
+    'hero',
+    'tagline',
+    'score',
+    'best',
+    'next',
+    'rules',
+    'controls',
+    'merge',
+    'chain',
+    'bonus',
+    'line',
+    'warning',
+    'combo',
+    'aim',
+    'finish',
+    'confirm',
+    'over',
+    'settled',
+    'collection',
+    ...Array.from({ length: 11 }, (_, tier) => `fruit.${tier}`),
+  ]
+    .map((field) => 'games.suika.' + field)
+    .sort();
+  const variables = {
+    'games.suika.aim': ['fruit'],
+    'games.suika.bonus': ['points'],
+    'games.suika.combo': ['multiplier', 'points'],
+  };
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.suika.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[key] || [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

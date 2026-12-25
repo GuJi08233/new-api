@@ -86,6 +86,7 @@ export const getGameLevelNames = (t) => ({
 export const GAME_ORDER = [
   'tetris',
   '2048',
+  'suika',
   'snake',
   'flappy',
   'minesweeper',
@@ -135,7 +136,10 @@ export const GAME_ORDER = [
 
 // 玩法分区与结算类型独立：卡牌区也可以包含下注游戏，每个游戏只属于一个分区。
 export const GAME_SECTIONS = [
-  { key: 'arcade', games: ['tetris', 'snake', 'flappy', 'breakout', 'dino'] },
+  {
+    key: 'arcade',
+    games: ['tetris', 'suika', 'snake', 'flappy', 'breakout', 'dino'],
+  },
   { key: 'adventure', games: ['wendao'] },
   {
     key: 'puzzles',
@@ -224,6 +228,14 @@ export const getGameMetaMap = (t) => ({
     description: t('滑动合并相同的数字，合出越大的方块得分越高'),
     score: 'points',
     scoreName: t('分数'),
+  },
+  suika: {
+    kind: 'skill',
+    name: t('games.suika.name'),
+    description: t('games.suika.description'),
+    score: 'points',
+    scoreName: t('games.suika.score'),
+    isNew: true,
   },
   snake: {
     kind: 'skill',

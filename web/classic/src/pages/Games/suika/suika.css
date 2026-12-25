@@ -1,0 +1,214 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.suika-stage.games-stage {
+  padding: 12px;
+  gap: 10px;
+}
+
+.suika-stage .games-stage-message {
+  margin-top: 0;
+  min-height: 32px;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 6px 10px;
+}
+
+.suika-frame {
+  width: min(100%, 424px, max(264px, calc(72dvh - 238px)));
+  border: 4px solid #286357;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 25px;
+  background: #fef9e9;
+  color: #174f47;
+  box-shadow:
+    0 5px 0 #154e47,
+    0 12px 22px -12px #093f3c80;
+  margin-bottom: 5px;
+  container-type: inline-size;
+}
+
+.suika-hud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: linear-gradient(180deg, #fff9e6, #ffefc9);
+  padding: 7px 0;
+  border-bottom: 2px solid #fffced;
+  text-align: center;
+  font-weight: 700;
+  color: #6b5935;
+  font-size: clamp(11px, 3.6cqw, 14px);
+  line-height: 1.2;
+}
+
+.suika-hud span + span {
+  border-inline-start: 1px solid #ead8ac;
+}
+
+.suika-hud strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  gap: 5px;
+  font-size: clamp(17px, 6cqw, 24px);
+  font-weight: 900;
+  color: #145e4d;
+  font-variant-numeric: tabular-nums;
+}
+
+.suika-hud svg {
+  color: #c98522;
+}
+.suika-hud .suika-fruit {
+  width: 32px;
+  height: 32px;
+}
+.suika-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 360/500;
+  overflow: hidden;
+}
+.suika-scene > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.suika-board.is-playing {
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+}
+.suika-board:focus-visible {
+  outline: 2px solid #13765a;
+  outline-offset: -3px;
+}
+
+.suika-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  overflow-y: auto;
+  text-align: center;
+  padding: 14% 4% 4%;
+}
+.suika-overlay.is-result {
+  background: #174c485e;
+  padding: 5%;
+}
+.suika-panel {
+  width: 100%;
+}
+.is-result .suika-panel {
+  margin: auto;
+  border-radius: 20px;
+  padding: 18px 8px;
+  background: #fff8ddf5;
+  box-shadow: 0 10px 30px #21473230;
+}
+.suika-panel h2 {
+  color: #145345;
+  font-size: clamp(24px, 10cqw, 42px);
+  font-weight: 900;
+  text-shadow:
+    0 2px #fffce6,
+    0 4px #edbc75;
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.is-result .suika-panel h2 {
+  font-size: clamp(19px, 7cqw, 28px);
+}
+.suika-panel strong {
+  display: block;
+  font-size: 36px;
+  color: #c34341;
+}
+.suika-panel p {
+  font-size: clamp(13px, 4cqw, 16px);
+  margin: 10px 0;
+  color: #18574e;
+  font-weight: 700;
+}
+.suika-panel .game-controls {
+  gap: 8px;
+  margin-top: 18px;
+}
+.suika-panel .games-stage-counter,
+.suika-panel .games-stage-hint {
+  color: #28564a;
+  width: 100%;
+  font-size: 12px;
+}
+.suika-panel .games-play-button.is-free {
+  min-width: 60%;
+  max-width: 100%;
+  height: clamp(38px, 12cqw, 48px);
+  background: linear-gradient(#fb6258, #d73c43);
+  font-weight: 800;
+  box-shadow:
+    inset 0 2px 0 #ffa389,
+    0 4px #a92b3b,
+    0 7px 10px #a92b3b40;
+}
+.suika-panel .games-play-button.is-free:hover:not(:disabled) {
+  background: linear-gradient(#ff7767, #e14941);
+}
+.suika-panel .games-play-button:disabled {
+  opacity: 0.68;
+}
+
+.suika-track {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 5px 3px;
+  border-top: 2px solid #246753;
+}
+.suika-track li {
+  width: calc(100% / 11);
+  border-radius: 50%;
+}
+.suika-track li[aria-current] {
+  box-shadow: 0 0 0 2px #e89e26;
+  background: #ffe095;
+}
+.suika-track canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 520px) {
+  .suika-stage.games-stage {
+    padding: 6px;
+    gap: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suika-panel .games-play-button {
+    transition: none;
+  }
+}

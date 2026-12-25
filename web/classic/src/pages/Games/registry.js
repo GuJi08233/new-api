@@ -25,6 +25,7 @@ import { BESPOKE_GAME_ICONS } from './common/GameIcons';
 export const GAME_PAGES = {
   tetris: lazy(() => import('./tetris')),
   2048: lazy(() => import('./g2048')),
+  suika: lazy(() => import('./suika')),
   snake: lazy(() => import('./snake')),
   flappy: lazy(() => import('./flappy')),
   minesweeper: lazy(() => import('./minesweeper')),

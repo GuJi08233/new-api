@@ -2234,9 +2234,65 @@ export const KlotskiIcon = createGameIcon('KlotskiIcon', (id) => (
   </>
 ));
 
+// 仙果合成：切开的西瓜、嫩叶和两颗星芒
+export const SuikaIcon = createGameIcon('SuikaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}peel`} x2='0.25' y2='1'>
+        <stop stopColor='#9bef5c' />
+        <stop offset='1' stopColor='#00866a' />
+      </linearGradient>
+      <radialGradient id={`${id}pulp`} cx='.36' cy='.24' r='.76'>
+        <stop stopColor='#ffad78' />
+        <stop offset='.6' stopColor='#ff6271' />
+        <stop offset='1' stopColor='#e42355' />
+      </radialGradient>
+    </defs>
+    <g transform='rotate(-15 16 16)'>
+      <path
+        d='M2 12Q2 10 4 10H28Q30 10 30 12C30 33 2 33 2 12Z'
+        fill={`url(#${id}peel)`}
+        stroke='#065f55'
+        strokeWidth='.8'
+      />
+      <path d='M3 11H29C29 28 3 28 3 11Z' fill='#edffc2' />
+      <path d='M4 11H28C28 25.5 4 25.5 4 11Z' fill={`url(#${id}pulp)`} />
+      <path
+        d='M6 12H13'
+        stroke='white'
+        strokeWidth='1.2'
+        strokeLinecap='round'
+        opacity='.6'
+      />
+      <g fill='#522342'>
+        <ellipse cx='10' cy='15' rx='1' ry='1.6' transform='rotate(32 10 15)' />
+        <ellipse cx='16' cy='17.5' rx='1' ry='1.6' />
+        <ellipse
+          cx='22'
+          cy='15'
+          rx='1'
+          ry='1.6'
+          transform='rotate(-32 22 15)'
+        />
+      </g>
+      <path
+        d='M18 9Q18 3 26 4Q24 10 18 9M18 9Q12 10 12 5Q17 4 18 9'
+        fill={`url(#${id}peel)`}
+      />
+    </g>
+    <path
+      d='M6 3L7 6L10 7L7 8L6 11L5 8L2 7L5 6ZM27 21L28 24L31 25L28 26L27 29L26 26L23 25L26 24Z'
+      fill='#ffcd45'
+      stroke='#fff9ca'
+      strokeWidth='.7'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
+  suika: SuikaIcon,
   snake: SnakeIcon,
   flappy: FlappyIcon,
   minesweeper: MinesweeperIcon,

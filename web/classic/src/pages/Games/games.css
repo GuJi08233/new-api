@@ -465,6 +465,10 @@ body[theme-mode='dark'] .games-list-cover {
   --cover-from: #fbbf24;
   --cover-to: #f97316;
 }
+.cover-suika {
+  --cover-from: #fda4af;
+  --cover-to: #10b981;
+}
 .cover-snake {
   --cover-from: #34d399;
   --cover-to: #0ea5e9;

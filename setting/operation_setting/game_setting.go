@@ -71,6 +71,7 @@ type GameSetting struct {
 	// 每个游戏一份规则，字段名(json 标签)就是游戏标识，也是 gameRuleSpecs 的键。
 	Tetris      SkillRule `json:"tetris"`
 	Game2048    SkillRule `json:"2048"`
+	Suika       SkillRule `json:"suika"`
 	Snake       SkillRule `json:"snake"`
 	Flappy      SkillRule `json:"flappy"`
 	Minesweeper SkillRule `json:"minesweeper"`
@@ -280,6 +281,7 @@ type gameRuleSpec struct {
 var gameRuleSpecs = map[string]gameRuleSpec{
 	"tetris":      {Kind: GameKindSkill},
 	"2048":        {Kind: GameKindSkill},
+	"suika":       {Kind: GameKindSkill},
 	"snake":       {Kind: GameKindSkill},
 	"flappy":      {Kind: GameKindSkill},
 	"minesweeper": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -666,6 +668,15 @@ func DefaultGameSetting() *GameSetting {
 		// 2 到 5 分钟(按游戏节奏定)才能领；难度类游戏(扫雷、数独、记忆翻牌、数字华容道)的成绩是赢下的难度。
 		Tetris:      dailyCoinRule(5000, 180),
 		Game2048:    dailyCoinRule(6000, 180),
+		Suika: SkillRule{
+			DailyRewards:      1,
+			MinSecondsPerCoin: 180,
+			Tiers: []RewardTier{
+				{Score: 1500, Coins: 0.25},
+				{Score: 3000, Coins: 0.5},
+				{Score: 5000, Coins: 1},
+			},
+		},
 		Snake:       dailyCoinRule(20, 120),
 		Flappy:      dailyCoinRule(15, 120),
 		Minesweeper: dailyCoinRule(2, 180),
@@ -751,6 +762,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Tetris, true
 	case "2048":
 		return s.Game2048, true
+	case "suika":
+		return s.Suika, true
 	case "snake":
 		return s.Snake, true
 	case "flappy":
