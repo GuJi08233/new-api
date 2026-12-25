@@ -14587,6 +14587,26 @@
     "wendao.leylineGather.progress": "採集 {{total}} 回・完全連鎖 {{perfect}} 回",
     "wendao.leylineGather.lit": "採集{{n}}回の霊脈印を獲得済み",
     "wendao.leylineGather.locked": "採集{{n}}回で霊脈印を獲得",
-    "wendao.leylineGather.refresh": "今日の霊脈を更新"
+    "wendao.leylineGather.refresh": "今日の霊脈を更新",
+    "wendao.sectWeeklyExam.title": "宗門の週間試験碑",
+    "wendao.sectWeeklyExam.reset": "毎週月曜 00:00 UTC に更新",
+    "wendao.sectWeeklyExam.score": "今週の得点",
+    "wendao.sectWeeklyExam.rule": "活動ごとに {{n}} 点を獲得。報酬を受け取る前でも、100 点に達すると満点の週に数えられます。",
+    "wendao.sectWeeklyExam.garden": "霊田の収穫・薬草園の虫よけ",
+    "wendao.sectWeeklyExam.study": "秘伝書の復習・二人で遊学",
+    "wendao.sectWeeklyExam.patrol": "山の巡回・遠征の進行",
+    "wendao.sectWeeklyExam.alchemy": "霊泉の採取・錬丹の火加減",
+    "wendao.sectWeeklyExam.affairs": "日課・功徳・宗門の評議",
+    "wendao.sectWeeklyExam.points": "{{n}} 点の報酬",
+    "wendao.sectWeeklyExam.claim": "受け取る",
+    "wendao.sectWeeklyExam.claimed": "受取済み",
+    "wendao.sectWeeklyExam.short": "あと {{n}} 点",
+    "wendao.sectWeeklyExam.full": "倉庫に空きなし",
+    "wendao.sectWeeklyExam.perfectWeeks": "満点を取った週 · {{n}} 回",
+    "wendao.sectWeeklyExam.seal0": "青松の印 · {{n}} 週",
+    "wendao.sectWeeklyExam.seal1": "雲の印 · {{n}} 週",
+    "wendao.sectWeeklyExam.seal2": "頂の印 · {{n}} 週",
+    "wendao.sectWeeklyExam.earned": "獲得済み",
+    "wendao.sectWeeklyExam.locked": "未獲得"
   }
 }

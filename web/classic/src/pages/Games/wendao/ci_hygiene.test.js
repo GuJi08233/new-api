@@ -101,6 +101,7 @@ test('Round 9–20 轻量组件不直接引入 Semi UI', () => {
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
     'sect/MeritSteleCard.jsx',
+    'sect/SectWeeklyExamCard.jsx',
     'sect/DiscipleStudyCard.jsx',
     'sect/PatrolBountyCard.jsx',
   ];

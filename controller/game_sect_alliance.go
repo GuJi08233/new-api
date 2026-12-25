@@ -82,8 +82,7 @@ func sectAllianceWeek() string {
 }
 
 func sectAllianceWeekAt(at time.Time) string {
-	year, week := at.ISOWeek()
-	return fmt.Sprintf("%d-W%02d", year, week)
+	return wendao.ISOWeekKey(at)
 }
 
 func sectAllianceNow() model.SectAllianceTime {

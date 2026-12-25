@@ -208,6 +208,9 @@ func ParseSave(data string) (*Save, error) {
 	save.normalizeRiftHistory()
 	save.book()
 	save.refreshDailyEligibility()
+	if save.Sect != nil {
+		save.Sect.examContext = save.weeklyExamContext()
+	}
 	// 旧契约没有场次令牌；在写回之前也保持相同身份，让刷新后的页面可以安全放弃所见的那一场。
 	if active := save.Duels.Active; active != nil && active.Token == "" {
 		token, err := RequestSum(active)
@@ -278,6 +281,7 @@ func (s *Save) Encode() (string, error) {
 	s.Schema = SaveSchema
 	if s.Sect != nil {
 		s.Sect.MentorRecords = normalizeMentorRecords(s.Sect.MentorRecords)
+		s.Sect.examContext = s.weeklyExamContext()
 	}
 	s.normalizeRiftHistory()
 	data, err := common.Marshal(s)

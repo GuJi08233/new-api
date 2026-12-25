@@ -15115,6 +15115,26 @@
     "wendao.leylineGather.progress": "Đã thu {{total}} lần · Liên kết hoàn hảo {{perfect}} lần",
     "wendao.leylineGather.lit": "Thu thập {{n}} lần · Đã mở ấn linh mạch",
     "wendao.leylineGather.locked": "Thu thập {{n}} lần để mở ấn linh mạch",
-    "wendao.leylineGather.refresh": "Làm mới linh mạch hôm nay"
+    "wendao.leylineGather.refresh": "Làm mới linh mạch hôm nay",
+    "wendao.sectWeeklyExam.title": "Bia khảo hạch tuần của tông môn",
+    "wendao.sectWeeklyExam.reset": "Đặt lại lúc 00:00 UTC mỗi thứ Hai",
+    "wendao.sectWeeklyExam.score": "Điểm tuần này",
+    "wendao.sectWeeklyExam.rule": "Mỗi hoạt động được {{n}} điểm. Tuần đạt điểm tối đa được ghi nhận ngay khi đủ 100 điểm, kể cả khi chưa nhận thưởng.",
+    "wendao.sectWeeklyExam.garden": "Thu hoạch và bảo vệ vườn",
+    "wendao.sectWeeklyExam.study": "Ôn kinh thư và cùng nhau du học",
+    "wendao.sectWeeklyExam.patrol": "Tuần sơn và tiến bước viễn chinh",
+    "wendao.sectWeeklyExam.alchemy": "Lấy nước linh tuyền và luyện đan",
+    "wendao.sectWeeklyExam.affairs": "Nhiệm vụ ngày, công đức và việc tông môn",
+    "wendao.sectWeeklyExam.points": "{{n}} điểm",
+    "wendao.sectWeeklyExam.claim": "Nhận thưởng",
+    "wendao.sectWeeklyExam.claimed": "Đã nhận",
+    "wendao.sectWeeklyExam.short": "Còn thiếu {{n}} điểm",
+    "wendao.sectWeeklyExam.full": "Kho đã đầy",
+    "wendao.sectWeeklyExam.perfectWeeks": "Số tuần đạt điểm tối đa · {{n}}",
+    "wendao.sectWeeklyExam.seal0": "Ấn Thanh Tùng · {{n}} tuần",
+    "wendao.sectWeeklyExam.seal1": "Ấn Lăng Vân · {{n}} tuần",
+    "wendao.sectWeeklyExam.seal2": "Ấn Đăng Phong · {{n}} tuần",
+    "wendao.sectWeeklyExam.earned": "Đã mở khóa",
+    "wendao.sectWeeklyExam.locked": "Chưa mở khóa"
   }
 }

@@ -170,5 +170,6 @@ func (sv *Save) TuneAlchemyHearth(userId int, a Action, now int64) ([]Ev, error)
 		evs = append(evs, Ev{K: "hearth_gift", Exp: h.GiftExp})
 		evs = append(evs, levels...)
 	}
+	sv.recordWeeklyExam("hearth_tune", evs, now)
 	return evs, nil
 }

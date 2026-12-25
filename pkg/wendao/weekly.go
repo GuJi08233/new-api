@@ -81,19 +81,24 @@ type Weekly struct {
 // weekEpoch 是推算第几周用的一个周一。
 var weekEpoch = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 
+// ISOWeekKey 使用传入时区的 ISO 周年与周数。按 UTC 结算的活动先把时刻转为 UTC。
+func ISOWeekKey(at time.Time) string {
+	year, week := at.ISOWeek()
+	return fmt.Sprintf("%d-W%02d", year, week)
+}
+
 // WeekOf 返回 day(服务器本地日期，2006-01-02)所在的 ISO 周(如 2026-W45)与从 weekEpoch 起的第几周，day 不是日期时周为空。
 func WeekOf(day string) (string, int) {
 	date, err := time.Parse(time.DateOnly, day)
 	if err != nil {
 		return "", 0
 	}
-	year, week := date.ISOWeek()
 	days := int(date.Sub(weekEpoch).Hours()) / 24
 	index := days / 7
 	if days%7 < 0 {
 		index--
 	}
-	return fmt.Sprintf("%d-W%02d", year, week), index
+	return ISOWeekKey(date), index
 }
 
 // WeekEnd 是 day 所在的这一周在服务器本地时间什么时候结束(下周一零点)，day 不是日期时为 0。

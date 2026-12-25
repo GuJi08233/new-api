@@ -579,6 +579,103 @@ describe('每日宝箱连签倒计时', () => {
     act(() => tree.unmount());
   });
 
+  test('周考核第零档走通用收据，UTC 周一与日常合并刷新并撤下旧按钮', async () => {
+    const { value } = makeShell({ syncTravelHero: mock() });
+    const monday = Date.parse('2026-12-28T00:00:00Z') / 1000;
+    const exam = {
+      week: '2026-W52',
+      reset_at: monday,
+      score: 30,
+      sources: ['garden', 'study', 'patrol', 'alchemy', 'affairs'].map(
+        (key, i) => ({ key, each: 5, points: i ? 5 : 10, max_points: 20 }),
+      ),
+      tiers: [30, 60, 100].map((threshold, tier) => ({
+        tier,
+        threshold,
+        claimed: false,
+        claimable: tier === 0,
+        reward: { stone: 120, herb: 60, rep: 5 },
+      })),
+      perfect_weeks: 0,
+      milestones: [3, 8, 16],
+    };
+    const render = (now, snapshot = exam) =>
+      wrap(<Sect />, {
+        ...value,
+        now,
+        sectState: {
+          ...value.sectState,
+          sect: makeSect({
+            now,
+            weekly_exam: snapshot,
+            merit_stele: { day: '2026-12-27' },
+          }),
+        },
+      });
+    let tree;
+    await act(async () => {
+      tree = create(render(monday - 2));
+    });
+    const card = { className: 'sc-exam' };
+    // 全局秒表与无关宗门数据变化时复用整张碑，不能随每秒刷新重建按钮。
+    const original = tree.root.findByProps(card).props;
+    await act(async () => tree.update(render(monday - 1)));
+    expect(tree.root.findByProps(card).props).toBe(original);
+    const button = tree.root.findByProps(card).findAllByType('button')[0];
+    postSpy.mockResolvedValueOnce({
+      data: { success: true, data: { events: [] } },
+    });
+    await act(async () => button.props.onClick());
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/sect/action');
+    expect(body).toEqual({
+      action: 'weekly_exam_claim',
+      tier: 0,
+      expected_week: '2026-W52',
+      request_id: expect.any(String),
+    });
+    expect(body.request_id.trim()).not.toBe('');
+    expect(value.syncTravelHero).not.toHaveBeenCalled();
+    const updated = {
+      ...exam,
+      score: 60,
+      sources: exam.sources.map((source, i) => ({
+        ...source,
+        points: i < 2 ? 15 : 10,
+      })),
+      tiers: exam.tiers.map((tier) => ({
+        ...tier,
+        claimed: tier.tier === 0,
+        claimable: tier.tier === 1,
+      })),
+    };
+    await act(async () => tree.update(render(monday - 1, updated)));
+    const buttons = tree.root.findByProps(card).findAllByType('button');
+    expect(buttons.map((b) => b.props.disabled)).toEqual([true, false, true]);
+    postSpy.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          events: [],
+          replayed: true,
+          weekly_exam_receipt: {
+            week: exam.week,
+            tier: 1,
+            gain: { essence: 5 },
+          },
+        },
+      },
+    });
+    await act(async () => buttons[1].props.onClick());
+    expect(value.syncTravelHero).toHaveBeenCalledTimes(1);
+    await act(async () => tree.update(render(monday)));
+    expect(tree.root.findAllByProps(card)).toHaveLength(0);
+    await act(async () => tree.update(render(monday + 1)));
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
   test('总览巡山跳过出战弟子，零号山路带收据提交，换日撤下旧令和结算提示', async () => {
     const { value } = makeShell();
     const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;

@@ -14627,6 +14627,26 @@
     "wendao.leylineGather.progress": "Récoltes {{total}} · Enchaînements parfaits {{perfect}}",
     "wendao.leylineGather.lit": "{{n}} récoltes · Sceau débloqué",
     "wendao.leylineGather.locked": "Obtenez ce sceau après {{n}} récoltes",
-    "wendao.leylineGather.refresh": "Actualiser les veines du jour"
+    "wendao.leylineGather.refresh": "Actualiser les veines du jour",
+    "wendao.sectWeeklyExam.title": "Épreuve hebdomadaire de la secte",
+    "wendao.sectWeeklyExam.reset": "Réinitialisation le lundi à 00:00 UTC",
+    "wendao.sectWeeklyExam.score": "Score de la semaine",
+    "wendao.sectWeeklyExam.rule": "Chaque activité rapporte {{n}} points. La semaine parfaite est comptée dès 100 points, même avant le retrait des récompenses.",
+    "wendao.sectWeeklyExam.garden": "Récoltes et protection du jardin",
+    "wendao.sectWeeklyExam.study": "Étude des écrits et voyages d’étude",
+    "wendao.sectWeeklyExam.patrol": "Patrouilles et étapes d’expédition",
+    "wendao.sectWeeklyExam.alchemy": "Puisage à la source et alchimie",
+    "wendao.sectWeeklyExam.affairs": "Tâches, mérite et affaires de la secte",
+    "wendao.sectWeeklyExam.points": "{{n}} points",
+    "wendao.sectWeeklyExam.claim": "Réclamer",
+    "wendao.sectWeeklyExam.claimed": "Récompense reçue",
+    "wendao.sectWeeklyExam.short": "Encore {{n}} points",
+    "wendao.sectWeeklyExam.full": "Réserve pleine",
+    "wendao.sectWeeklyExam.perfectWeeks": "Semaines parfaites · {{n}}",
+    "wendao.sectWeeklyExam.seal0": "Sceau du pin · {{n}} sem.",
+    "wendao.sectWeeklyExam.seal1": "Sceau des nuages · {{n}} sem.",
+    "wendao.sectWeeklyExam.seal2": "Sceau du sommet · {{n}} sem.",
+    "wendao.sectWeeklyExam.earned": "Débloqué",
+    "wendao.sectWeeklyExam.locked": "Verrouillé"
   }
 }

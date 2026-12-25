@@ -74,5 +74,5 @@ func actSectLineage(c *gin.Context) {
 			return
 		}
 	}
-	respondSectManagement(c, current, now, events, replayed)
+	respondSectManagement(c, current, now, events, replayed, nil)
 }

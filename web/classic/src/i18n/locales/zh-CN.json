@@ -14686,6 +14686,26 @@
     "wendao.leylineGather.progress": "累计采收 {{total}} 次 · 完美贯通 {{perfect}} 次",
     "wendao.leylineGather.lit": "采收 {{n}} 次 · 灵脉徽印已点亮",
     "wendao.leylineGather.locked": "采收 {{n}} 次可点亮灵脉徽印",
-    "wendao.leylineGather.refresh": "刷新今日灵脉"
+    "wendao.leylineGather.refresh": "刷新今日灵脉",
+    "wendao.sectWeeklyExam.title": "山门周度考核碑",
+    "wendao.sectWeeklyExam.reset": "每周一 00:00 UTC 重置",
+    "wendao.sectWeeklyExam.score": "本周总分",
+    "wendao.sectWeeklyExam.rule": "每次完成一项事务得 {{n}} 分。满分即记一周满考，无需先领奖。",
+    "wendao.sectWeeklyExam.garden": "灵田收获 · 护园",
+    "wendao.sectWeeklyExam.study": "藏经温书 · 结伴游学",
+    "wendao.sectWeeklyExam.patrol": "巡山令 · 远征推进",
+    "wendao.sectWeeklyExam.alchemy": "汲取灵泉 · 炼丹调火",
+    "wendao.sectWeeklyExam.affairs": "日课 · 功德 · 山门议事",
+    "wendao.sectWeeklyExam.points": "{{n}} 分赏赐",
+    "wendao.sectWeeklyExam.claim": "领取赏赐",
+    "wendao.sectWeeklyExam.claimed": "已领取",
+    "wendao.sectWeeklyExam.short": "还差 {{n}} 分",
+    "wendao.sectWeeklyExam.full": "仓位不足",
+    "wendao.sectWeeklyExam.perfectWeeks": "累计满考 {{n}} 周",
+    "wendao.sectWeeklyExam.seal0": "青松印 · {{n}} 周",
+    "wendao.sectWeeklyExam.seal1": "凌云印 · {{n}} 周",
+    "wendao.sectWeeklyExam.seal2": "登峰印 · {{n}} 周",
+    "wendao.sectWeeklyExam.earned": "已解锁",
+    "wendao.sectWeeklyExam.locked": "未解锁"
   }
 }

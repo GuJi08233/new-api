@@ -33,7 +33,7 @@ func sectOccupiedDisciples(save *wendao.Save, sessions []*model.GameSession) ([]
 }
 
 // respondSectManagement 让同步与下院操作使用同一视图，出战占用只是提示，写操作仍在存档锁内重新判断。
-func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool) {
+func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool, exam *wendao.WeeklyExamReceipt) {
 	userId := c.GetInt("id")
 	if replayed {
 		if err := previewSectManagement(userId, save, now); err != nil {
@@ -47,6 +47,9 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 	view := save.OutpostView(now)
 	lineage := save.LineageView(now)
 	answer := gin.H{"sect": nil, "standing": save.PathView(gameCenterDay()), "outposts": view, "lineage": lineage, "events": events}
+	if exam != nil {
+		answer["weekly_exam_receipt"] = exam
+	}
 	if replayed {
 		answer["replayed"] = true
 	}
@@ -97,7 +100,7 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 
 // previewSectManagement 只在读档副本上结算，查询和重放都展示同一时刻的进度，不重复发放事件。
 func previewSectManagement(userId int, save *wendao.Save, now int64) error {
-	rollWendaoDaily(save)
+	rollWendaoDailyAt(save, now)
 	if save.Sect != nil {
 		level, err := model.GetSectAllianceLevel(userId)
 		if err != nil {
@@ -120,12 +123,12 @@ func getSectOutpost(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
+	now := wendaoNow().Unix()
 	if err := previewSectManagement(userId, save, now); err != nil {
 		respondSectError(c, err)
 		return
 	}
-	respondSectManagement(c, save, now, nil, false)
+	respondSectManagement(c, save, now, nil, false, nil)
 }
 
 // actSectOutpost 的行程 token、收据和资源改动同事务保存；派驻与大比/主动论剑开局共用存档锁，不能穿插双用同一弟子。
@@ -190,5 +193,5 @@ func actSectOutpost(c *gin.Context) {
 			return
 		}
 	}
-	respondSectManagement(c, current, now, events, replayed)
+	respondSectManagement(c, current, now, events, replayed, nil)
 }

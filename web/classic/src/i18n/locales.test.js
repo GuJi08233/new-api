@@ -4532,3 +4532,73 @@ test('Leyline harvest covers five elements, three tiers, rewards and seals in se
     }
   }
 });
+
+test('Sect Weekly Exam has all labels, seal targets and numeric placeholders in seven languages', () => {
+  const prefix = 'wendao.sectWeeklyExam.';
+  const fields = [
+    'title',
+    'reset',
+    'score',
+    'rule',
+    'garden',
+    'study',
+    'patrol',
+    'alchemy',
+    'affairs',
+    'points',
+    'claim',
+    'claimed',
+    'short',
+    'full',
+    'perfectWeeks',
+    'seal0',
+    'seal1',
+    'seal2',
+    'earned',
+    'locked',
+  ];
+  const numeric = new Set([
+    'rule',
+    'points',
+    'short',
+    'perfectWeeks',
+    'seal0',
+    'seal1',
+    'seal2',
+  ]);
+  const zh = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(fields.map((field) => prefix + field));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(translation[prefix + 'reset'], lang).toContain('00:00 UTC');
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        numeric.has(field) ? ['n'] : [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(zh[key]);
+        expect(value, context).not.toBe(tw[key]);
+        expect(value, context).not.toMatch(
+          /山门|考核|灵|靈|护园|護園|赏赐|賞賜|满考|滿考/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[门总计项务满记领奖灵护园结学远进炼调课赏赐仓锁]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

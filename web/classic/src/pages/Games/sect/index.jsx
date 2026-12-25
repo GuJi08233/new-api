@@ -68,6 +68,7 @@ import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
 import { expiredRiddleReset as expiredUTCReset } from './DaoRiddleCard';
 import MeritSteleCard from './MeritSteleCard';
+import SectWeeklyExamCard from './SectWeeklyExamCard';
 import { expiredPatrolReset } from './PatrolBountyCard';
 import {
   SectTextProvider,
@@ -411,6 +412,7 @@ const SectPage = () => {
           action === 'tome_study' ||
           action === 'tome_milestone_claim' ||
           action === 'merit_stipend' ||
+          action === 'weekly_exam_claim' ||
           action === 'patrol_bounty' ||
           action === 'garden_ward' ||
           action === 'unlock_sect_theme' ||
@@ -428,6 +430,7 @@ const SectPage = () => {
       }
       if (isChest) patchState?.(data);
       else accept(data);
+      if (data.weekly_exam_receipt?.gain?.essence) syncTravelHero?.();
       showEvents(
         data.events || [],
         action === 'patrol_bounty' ? fields.expected_day : undefined,
@@ -599,6 +602,9 @@ const SectPage = () => {
     : 0;
   // 各项 UTC 日常与本地功课同时过期时合并为一次同步。
   const meritResetAt = expiredUTCReset(sect?.merit_stele?.day, now);
+  const examResetAt = dailyExpired(sect?.weekly_exam, now)
+    ? sect.weekly_exam.reset_at
+    : 0;
   const patrolResetAt = expiredPatrolReset(sect?.patrol_bounty?.day, now);
   const syncResetAt = Math.max(
     expiredResetAt,
@@ -612,6 +618,7 @@ const SectPage = () => {
     expiredUTCReset(sect?.dao_riddle?.day, now),
     dailyExpired(sect?.tome_study, now) ? sect.tome_study.reset_at : 0,
     meritResetAt,
+    examResetAt,
     patrolResetAt,
   );
   useEffect(() => {
@@ -1002,6 +1009,13 @@ const SectPage = () => {
       default:
         return (
           <>
+            {sect.weekly_exam && !examResetAt && (
+              <SectWeeklyExamCard
+                exam={sect.weekly_exam}
+                busy={busy}
+                act={act}
+              />
+            )}
             {!meritResetAt && (
               <MeritSteleCard sect={sect} busy={busy} act={act} />
             )}

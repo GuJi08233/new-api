@@ -40,6 +40,8 @@ type Receipt struct {
 	Incense       []Ev `json:"incense,omitempty"`
 	ArrayTuning   []Ev `json:"array_tuning,omitempty"`
 	Spark         []Ev `json:"spark,omitempty"`
+	// 周考核重放时原周实收与本周宗门视图分开返回。
+	WeeklyExam *WeeklyExamReceipt `json:"weekly_exam,omitempty"`
 }
 
 // HeroFightResult 与历练斗法结算收据一起保存；回应丢失重发时仍能返回原战果与奖励事件。

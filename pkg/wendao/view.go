@@ -169,6 +169,7 @@ type View struct {
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView      `json:"courtyard_themes"`
 	AlchemyHearth   *AlchemyHearthView `json:"alchemy_hearth,omitempty"`
+	WeeklyExam      *WeeklyExamView    `json:"weekly_exam,omitempty"`
 	PatrolBounty    *PatrolBountyView  `json:"patrol_bounty,omitempty"`
 }
 
@@ -206,6 +207,7 @@ func (s *Sect) View(now int64) View {
 		GardenWard:      s.GardenWardView(now),
 		DiscipleStudy:   s.DiscipleStudyView(now),
 		CourtyardThemes: s.SectThemeView(),
+		WeeklyExam:      s.WeeklyExamView(now),
 		PatrolBounty:    s.PatrolBountyView(now),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)

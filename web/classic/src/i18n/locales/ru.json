@@ -14647,6 +14647,26 @@
     "wendao.leylineGather.progress": "Сборов {{total}} · Идеальных цепочек {{perfect}}",
     "wendao.leylineGather.lit": "Сборов {{n}} · Печать открыта",
     "wendao.leylineGather.locked": "Для открытия печати нужно сборов {{n}}",
-    "wendao.leylineGather.refresh": "Обновить жилы на сегодня"
+    "wendao.leylineGather.refresh": "Обновить жилы на сегодня",
+    "wendao.sectWeeklyExam.title": "Недельное испытание секты",
+    "wendao.sectWeeklyExam.reset": "Сброс в понедельник в 00:00 UTC",
+    "wendao.sectWeeklyExam.score": "Очки за неделю",
+    "wendao.sectWeeklyExam.rule": "Каждое дело даёт {{n}} очков. Неделя засчитывается как идеальная при 100 очках, ещё до получения наград.",
+    "wendao.sectWeeklyExam.garden": "Урожай и защита сада",
+    "wendao.sectWeeklyExam.study": "Изучение книг и учебные поездки",
+    "wendao.sectWeeklyExam.patrol": "Дозоры и этапы экспедиции",
+    "wendao.sectWeeklyExam.alchemy": "Вода из источника и алхимия",
+    "wendao.sectWeeklyExam.affairs": "Ежедневные задания, заслуги и дела секты",
+    "wendao.sectWeeklyExam.points": "Очки · {{n}}",
+    "wendao.sectWeeklyExam.claim": "Забрать",
+    "wendao.sectWeeklyExam.claimed": "Получено",
+    "wendao.sectWeeklyExam.short": "Осталось очков · {{n}}",
+    "wendao.sectWeeklyExam.full": "Склад полон",
+    "wendao.sectWeeklyExam.perfectWeeks": "Идеальных недель · {{n}}",
+    "wendao.sectWeeklyExam.seal0": "Печать сосны · {{n}} нед.",
+    "wendao.sectWeeklyExam.seal1": "Печать облаков · {{n}} нед.",
+    "wendao.sectWeeklyExam.seal2": "Печать вершины · {{n}} нед.",
+    "wendao.sectWeeklyExam.earned": "Открыто",
+    "wendao.sectWeeklyExam.locked": "Закрыто"
   }
 }

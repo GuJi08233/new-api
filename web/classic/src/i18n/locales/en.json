@@ -14741,6 +14741,26 @@
     "wendao.leylineGather.progress": "Harvests {{total}} · Perfect chains {{perfect}}",
     "wendao.leylineGather.lit": "{{n}} harvests · Leyline seal unlocked",
     "wendao.leylineGather.locked": "Unlock this leyline seal after {{n}} harvests",
-    "wendao.leylineGather.refresh": "Refresh today’s leylines"
+    "wendao.leylineGather.refresh": "Refresh today’s leylines",
+    "wendao.sectWeeklyExam.title": "Weekly Sect Exam",
+    "wendao.sectWeeklyExam.reset": "Resets Monday at 00:00 UTC",
+    "wendao.sectWeeklyExam.score": "Weekly score",
+    "wendao.sectWeeklyExam.rule": "Each activity earns {{n}} points. A perfect week counts as soon as you reach 100, even before you claim rewards.",
+    "wendao.sectWeeklyExam.garden": "Harvests & garden wards",
+    "wendao.sectWeeklyExam.study": "Tome study & study trips",
+    "wendao.sectWeeklyExam.patrol": "Patrols & expedition stages",
+    "wendao.sectWeeklyExam.alchemy": "Spring draws & alchemy",
+    "wendao.sectWeeklyExam.affairs": "Daily tasks, merit & sect affairs",
+    "wendao.sectWeeklyExam.points": "{{n}} points",
+    "wendao.sectWeeklyExam.claim": "Claim reward",
+    "wendao.sectWeeklyExam.claimed": "Claimed",
+    "wendao.sectWeeklyExam.short": "{{n}} more points",
+    "wendao.sectWeeklyExam.full": "Storage full",
+    "wendao.sectWeeklyExam.perfectWeeks": "Perfect weeks · {{n}}",
+    "wendao.sectWeeklyExam.seal0": "Pine Seal · {{n}} weeks",
+    "wendao.sectWeeklyExam.seal1": "Cloud Seal · {{n}} weeks",
+    "wendao.sectWeeklyExam.seal2": "Summit Seal · {{n}} weeks",
+    "wendao.sectWeeklyExam.earned": "Unlocked",
+    "wendao.sectWeeklyExam.locked": "Locked"
   }
 }

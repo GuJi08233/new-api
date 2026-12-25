@@ -180,17 +180,31 @@ func ensureStorehouse(save *wendao.Save, now int64) error {
 	return nil
 }
 
-// actSect 执行一次经营操作：锁住存档，先结算到现在，再执行操作。还没有宗门时先开宗立派(任何操作都会建好宗门，页面打开时
-// 发一次 sync)。
+// actSect 在存档锁内结算并执行经营操作。sync 可建立散修储物处，开宗仍走 path。
 func actSect(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
+	}
+	// 先识别动作。周考核只解析自己的字段，其他操作仍用原来的 Action（包括 int 类型的 tier）。
+	var raw json.RawMessage
+	var selector struct {
+		Action string `json:"action"`
+		Type   string `json:"type"`
+	}
+	if decodeGameRequest(c, &raw) != nil || common.Unmarshal(raw, &selector) != nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	weeklyExam := selector.Action == "weekly_exam_claim" || selector.Type == "weekly_exam_claim"
+	var claim struct {
+		Tier         *int   `json:"tier"`
+		ExpectedWeek string `json:"expected_week"`
+		RequestId    string `json:"request_id"`
 	}
 	// 畦田和药剂仅在护园时解码。其余动作仍按旧客户端的未知字段处理，不参与收据摘要。
 	// 远征的进度字段则需要区分缺省和显式 null。
 	var body struct {
 		wendao.Action
-		ActionType    string          `json:"type"`
 		Route         *int            `json:"route"`
 		Choice        *int            `json:"choice"`
 		Bed           json.RawMessage `json:"bed"`
@@ -198,21 +212,28 @@ func actSect(c *gin.Context) {
 		RunId         json.RawMessage `json:"run_id"`
 		ExpectedStage json.RawMessage `json:"expected_stage"`
 	}
-	if decodeGameRequest(c, &body) != nil {
+	if weeklyExam {
+		if common.Unmarshal(raw, &claim) != nil || claim.Tier == nil || *claim.Tier < 0 ||
+			*claim.Tier >= wendao.WeeklyExamTierCount || strings.TrimSpace(claim.ExpectedWeek) == "" {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		body.Type, body.RequestId = selector.Action, claim.RequestId
+	} else if common.Unmarshal(raw, &body) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
 	req := body.Action
-	// 功德碑、结伴游学、巡山令与护园也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
-	meritStipend := req.Type == "merit_stipend" || body.ActionType == "merit_stipend"
-	study := req.Type == "disciple_study" || body.ActionType == "disciple_study"
-	patrolBounty := req.Type == "patrol_bounty" || body.ActionType == "patrol_bounty"
-	gardenWard := req.Type == "garden_ward" || body.ActionType == "garden_ward"
-	typedAction := meritStipend || study || patrolBounty || gardenWard
+	// 支持 type 别名的动作在计算收据摘要前统一为 action。
+	meritStipend := req.Type == "merit_stipend" || selector.Type == "merit_stipend"
+	study := req.Type == "disciple_study" || selector.Type == "disciple_study"
+	patrolBounty := req.Type == "patrol_bounty" || selector.Type == "patrol_bounty"
+	gardenWard := req.Type == "garden_ward" || selector.Type == "garden_ward"
+	typedAction := meritStipend || study || patrolBounty || gardenWard || weeklyExam
 	if typedAction && req.Type == "" {
-		req.Type = body.ActionType
+		req.Type = selector.Type
 	}
-	if req.Type == "" || (typedAction && body.ActionType != "" && body.ActionType != req.Type) {
+	if req.Type == "" || (typedAction && selector.Type != "" && selector.Type != req.Type) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -239,7 +260,7 @@ func actSect(c *gin.Context) {
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
 	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty || gardenWard
-	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
+	needReceipt := weeklyExam || dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -257,7 +278,13 @@ func actSect(c *gin.Context) {
 	requestId := req.RequestId
 	req.RequestId = ""
 	var sumPayload any = req
-	if meritStipend {
+	if weeklyExam {
+		sumPayload = struct {
+			Action       string `json:"action"`
+			ExpectedWeek string `json:"expected_week"`
+			Tier         int    `json:"tier"`
+		}{req.Type, claim.ExpectedWeek, *claim.Tier}
+	} else if meritStipend {
 		// 功德碑只认动作名与预期日期，忽略其他宗门动作共用结构里的无关字段（如 tier）。
 		sumPayload = wendao.Action{Type: req.Type, ExpectedDay: req.ExpectedDay}
 	} else if patrolBounty {
@@ -288,26 +315,24 @@ func actSect(c *gin.Context) {
 		req.RequestId = requestId
 	}
 	userId := c.GetInt("id")
-	now := int64(0)
-	dailyAction := req.Type == "spring_draw" || dailyWithReceipt
-	// 巡山先用当前时间筛掉过期对局，结算日仍在存档锁内确定。
-	if !dailyAction || patrolBounty {
-		now = wendaoNow().Unix()
-	}
+	var now int64
+	var examReceipt *wendao.WeeklyExamReceipt
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
 	if req.Type == "start_expedition" || req.Type == "mentor_teach" || study || patrolBounty {
 		games = []string{sectTournamentGame, sectArenaGame}
+		now = wendaoNow().Unix()
 	}
 	if req.Type == "mentor_teach" || patrolBounty {
 		team = []int{req.Disciple}
 	}
 	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 游学、巡山和传功在锁外的时间只用于筛选出战对局。每日行动的日限与收据统一使用存档锁内的时间。
-			if dailyAction || req.Type == "mentor_teach" || study {
-				now = wendaoNow().Unix()
+			// 锁外时间只用于筛选对局。经营计分、日周限额与收据共用拿到锁后的时间。
+			now = wendaoNow().Unix()
+			if weeklyExam && (save.Sect == nil || !save.Sect.IsFounded()) {
+				return wendao.ErrUnavailable
 			}
 			if patrolBounty && save.Sect != nil {
 				if err := save.Sect.PatrolReceiptStatus(requestId, sum, now); err != nil {
@@ -315,6 +340,11 @@ func actSect(c *gin.Context) {
 				}
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
+				if weeklyExam && errors.Is(err, wendao.ErrReplayed) {
+					// 同一份锁内快照同时给出原周实收和本周进度，避免解锁后重复读档。
+					current = save
+					examReceipt = save.Receipt(requestId).WeeklyExam
+				}
 				return err
 			}
 			if err := ensureStorehouse(save, now); err != nil {
@@ -328,13 +358,13 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			if meritStipend || study || patrolBounty || gardenWard {
-				// 已成功的重放由上面处理。新领俸、结伴游学、巡山与护园不能早于存档心跳、修炼或宗门结算。
+			if weeklyExam || meritStipend || study || patrolBounty || gardenWard {
+				// 已成功的重放由上面处理。新请求不能早于存档心跳、修炼或宗门结算。
 				if err := advanceWendaoActivityClock(save, now); err != nil {
 					return err
 				}
 			} else {
-				rollWendaoDaily(save)
+				rollWendaoDailyAt(save, now)
 			}
 			if len(games) > 0 {
 				// 与大比、主动论剑开局共用同一把存档锁，守擂虚影不占用弟子。
@@ -364,10 +394,16 @@ func actSect(c *gin.Context) {
 				}
 			}
 			var err error
-			if req.Type == "hearth_tune" {
+			switch req.Type {
+			case "weekly_exam_claim":
+				evs, examReceipt, err = save.ClaimWeeklyExam(claim.Tier, claim.ExpectedWeek, requestId, now)
+				if err == nil {
+					save.Receipt(requestId).WeeklyExam = examReceipt
+				}
+			case "hearth_tune":
 				evs, err = save.TuneAlchemyHearth(userId, body.Action, now)
-			} else {
-				evs, err = s.ApplyWithHero(req, now, save.Hero)
+			default:
+				evs, err = save.ApplySectAction(req, now)
 			}
 			if err != nil {
 				return err
@@ -411,6 +447,10 @@ func actSect(c *gin.Context) {
 	})
 	if errors.Is(err, wendao.ErrReplayed) {
 		// 这一步上次已经做完了，只是页面没收到回应：交回现在的样子，不再做一遍。
+		if weeklyExam {
+			respondSectManagement(c, current, now, nil, true, examReceipt)
+			return
+		}
 		save, err := loadWendaoSave(userId)
 		if err == nil && save.Sect == nil {
 			err = wendao.ErrUnavailable
@@ -419,14 +459,14 @@ func actSect(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		respondSectManagement(c, save, now, nil, true)
+		respondSectManagement(c, save, now, nil, true, examReceipt)
 		return
 	}
 	if err != nil {
 		respondSectError(c, err)
 		return
 	}
-	respondSectManagement(c, current, now, evs, false)
+	respondSectManagement(c, current, now, evs, false, examReceipt)
 }
 
 func sectTournamentView(session *model.GameSession, state *sectTournamentState) gin.H {

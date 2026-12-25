@@ -270,6 +270,12 @@ type Sect struct {
 	PatrolBonusPct      int    `json:"patrol_bonus_pct,omitempty"`
 	PatrolCount         int    `json:"patrol_count,omitempty"`
 	PatrolMilestoneMask uint8  `json:"patrol_milestone_mask,omitempty"`
+	// 首次计分才写入本周进度，未参与的 SaveSchema 23 旧档保持空值。
+	WeeklyExamWeek         string            `json:"weekly_exam_week,omitempty"`
+	WeeklyExamProgress     [examSubjects]int `json:"weekly_exam_progress,omitzero"`
+	WeeklyExamMask         uint8             `json:"weekly_exam_mask,omitempty"`
+	WeeklyExamPerfectWeeks int               `json:"weekly_exam_perfect_weeks,omitempty"`
+	examContext            weeklyExamContext
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -397,6 +403,11 @@ func (s *Sect) normalize() error {
 	if s.PatrolBonusPct < 0 || s.PatrolBonusPct > PatrolBountyBonusPct {
 		s.PatrolBonusPct = 0
 	}
+	for i, n := range s.WeeklyExamProgress {
+		s.WeeklyExamProgress[i] = min(max(0, n), examLimit)
+	}
+	s.WeeklyExamMask &= (1 << WeeklyExamTierCount) - 1
+	s.WeeklyExamPerfectWeeks = max(0, s.WeeklyExamPerfectWeeks)
 	s.MentorRecords = normalizeMentorRecords(s.MentorRecords)
 	for _, d := range s.Disciples {
 		d.Insight = min(max(d.Insight, 0), mentorPreview.InsightMax)
@@ -816,6 +827,23 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 
 // ApplyWithHero 将温书心得记入同一存档的主角修为。旧宗门可以没有主角。
 func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
+	return (&Save{Sect: s, Hero: hero}).ApplySectAction(a, now)
+}
+
+// ApplySectAction 在所有成功分支汇合后计分，包含护园、游学等提前返回的动作。
+// 对允许继续执行的旧操作，心跳或修炼时间领先时也不倒记本周考核。
+func (sv *Save) ApplySectAction(a Action, now int64) ([]Ev, error) {
+	if sv.Sect == nil {
+		return nil, ErrUnavailable
+	}
+	events, err := sv.Sect.applyAction(a, now, sv.Hero)
+	if err == nil {
+		sv.recordWeeklyExam(a.Type, events, now)
+	}
+	return events, err
+}
+
+func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 	if a.Type == "tome_study" || a.Type == "tome_milestone_claim" {
 		return s.applyTomeStudy(a, now, hero)
 	}
