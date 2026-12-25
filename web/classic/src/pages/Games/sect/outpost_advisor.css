@@ -1,0 +1,117 @@
+.sc-outpost-advisor {
+  contain: layout style;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+}
+
+.sc-outpost-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-outpost-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-outpost-advisor button:focus-visible {
+  outline: 2px solid var(--sc-accent, var(--wd-accent, #296353));
+  outline-offset: -3px;
+}
+
+.sc-outpost-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+
+.sc-oa-body,
+.sc-oa-harvest,
+.sc-oa-resource,
+.sc-oa-moves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-oa-body {
+  padding: 2px 12px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.sc-oa-body p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-oa-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sc-oa-harvest {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+}
+
+.sc-oa-resource {
+  align-content: start;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--wd-paper-2, #eee7d7);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.sc-oa-body b,
+.sc-outpost-advisor button svg:first-child {
+  color: var(--sc-accent, var(--wd-accent, #296353));
+  font-size: 14px;
+}
+
+.sc-oa-body .sc-oa-alert {
+  color: var(--wd-red, #a43f27);
+}
+
+.sc-oa-vacancy {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--wd-jade-soft, #e0eae2);
+  font-size: 12px;
+}
+
+.sc-oa-moves {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+
+.sc-oa-moves li {
+  padding-block-start: 6px;
+  border-top: 1px solid var(--wd-line, #d4c8af);
+}
+
+.sc-oa-moves .sc-oa-row {
+  justify-content: space-between;
+}

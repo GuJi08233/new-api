@@ -358,7 +358,7 @@ const stockCapacity = (sect, key) => {
     : Math.max(1, nonNegative(configured, RESOURCE_CAP));
 };
 
-const inventoryState = (sect, key, rate) => {
+export const inventoryState = (sect, key, rate) => {
   const stock = nonNegative(sect?.res?.[key]);
   const capacity = stockCapacity(sect, key);
   const full = stock >= capacity;

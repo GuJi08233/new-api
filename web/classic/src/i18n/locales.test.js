@@ -6743,3 +6743,80 @@ test('Akari has a complete localized control set in all seven locales', () => {
     }
   }
 });
+
+test('Round 24-CE localizes every outpost advisor label beyond the protected game block', () => {
+  const prefix = 'wendao.outpostAdvisor.';
+  const code = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/OutpostAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [...code.matchAll(/\bt\(\s*['"](wendao\.outpostAdvisor\.\w+)['"]/g)].map(
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  const en = readLocale('en').data.translation;
+  // Reused place, trait and realm names may share their Japanese spelling
+  // with either Chinese locale. Check the exact names instead of banning Han.
+  const sharedJapanese = {
+    赤霞原: '赤霞原',
+    北冥寒渊: '北冥寒淵',
+    万妖林: '万妖林',
+    九幽: '九幽',
+    机敏: '機敏',
+    筑基: '築基',
+    金丹: '金丹',
+    元婴: '元嬰',
+    化神: '化神',
+    合体: '合体',
+  };
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(25);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of [...keys, ...Object.keys(sharedJapanese)]) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(en[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[调顾问开门达级归过灵铁仓时满产计库驻换伤闲]/u,
+        );
+        if (sharedJapanese[key]) {
+          expect(value, label).toBe(sharedJapanese[key]);
+        } else {
+          expect(value, label).not.toBe(cn[key]);
+          expect(value, label).not.toBe(tw[key]);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[调顾问开门达级归过滩须个灵铁仓时满产计库驻换伤闲预将对类领离线结议补总执职资损腾无现筑机额阵层数与来帮后仅够从渊婴体万动间备纲当阶为宝储种让连该]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

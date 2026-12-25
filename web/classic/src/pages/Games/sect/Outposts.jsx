@@ -23,6 +23,15 @@ import { ArrowUpCircle, Compass, Map, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CostChips, canAfford, realmLabel, useSectText } from './parts';
 import { REGION_IDS } from '../wendao/duel/text';
+import OutpostAdvisorPanel from './OutpostAdvisorPanel';
+import { outpostAdvisorView } from './outpost_advisor';
+
+const list = (value) => (Array.isArray(value) ? value : []);
+
+const formattedRate = (value) =>
+  (Number.isFinite(value) && value >= 0 ? value : 0).toLocaleString(undefined, {
+    maximumFractionDigits: 2,
+  });
 
 const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
   const region = outpost.region;
@@ -36,18 +45,23 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
   const level = outpost.built ? outpost.level || 1 : 0;
   const maxLevel = outpost.max_level || 3;
   const yieldPct = outpost.yield_pct || 100;
-  const members = (outpost.members || [])
-    .map((id) => sect.disciples.find((d) => d.id === id))
+  const disciples = list(sect.disciples);
+  const members = list(outpost.members)
+    .map((id) => disciples.find((d) => d?.id === id))
     .filter(Boolean);
   const hall =
-    sect.buildings.find((building) => building.key === 'hall')?.level || 0;
-  const candidates = sect.disciples.filter(
+    list(sect.buildings).find((building) => building?.key === 'hall')?.level ||
+    0;
+  const currentNow = Number.isSafeInteger(now) ? now : 0;
+  const candidates = disciples.filter(
     (d) =>
-      !d.mission &&
-      !d.outpost &&
-      d.injured <= now &&
+      d?.mission === 0 &&
+      (d.outpost === undefined || d.outpost === 0) &&
+      Number.isSafeInteger(d.injured) &&
+      d.injured >= 0 &&
+      d.injured <= currentNow &&
       d.realm >= (outpost.min_realm || 1) &&
-      !outpost.busy?.includes(d.id),
+      !list(outpost.busy).includes(d.id),
   );
   const canBuild =
     outpost.reached &&
@@ -110,17 +124,9 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
             <span>{t('下院每小时产出')}</span>
             <span className='na-tabular-nums'>
               {t('灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
-                stone: Number(outpost.rate?.stone || 0).toLocaleString(
-                  undefined,
-                  { maximumFractionDigits: 2 },
-                ),
-                herb: Number(outpost.rate?.herb || 0).toLocaleString(
-                  undefined,
-                  { maximumFractionDigits: 2 },
-                ),
-                ore: Number(outpost.rate?.ore || 0).toLocaleString(undefined, {
-                  maximumFractionDigits: 2,
-                }),
+                stone: formattedRate(outpost.rate?.stone),
+                herb: formattedRate(outpost.rate?.herb),
+                ore: formattedRate(outpost.rate?.ore),
               })}
             </span>
           </div>
@@ -242,7 +248,15 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
   );
 };
 
-export default function Outposts({ outposts, sect, now, busy, act, focus }) {
+export default function Outposts({
+  outposts,
+  sect,
+  occupied,
+  now,
+  busy,
+  act,
+  focus,
+}) {
   const { t } = useTranslation();
   const text = useSectText();
   const ready = !!outposts;
@@ -252,7 +266,7 @@ export default function Outposts({ outposts, sect, now, busy, act, focus }) {
       .getElementById(`sc-outpost-${focus.region}`)
       ?.scrollIntoView({ block: 'center' });
   }, [ready, focus]);
-  if (!outposts || !sect) {
+  if (!outposts || !sect || sect.founded === false) {
     return <p className='sc-hint'>{t('开宗立派后才能经营下院。')}</p>;
   }
   return (
@@ -268,39 +282,42 @@ export default function Outposts({ outposts, sect, now, busy, act, focus }) {
         <strong>{t('下院合计')}</strong>
         <span className='na-tabular-nums'>
           {t('灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}', {
-            stone: Number(outposts.total?.stone || 0).toLocaleString(
-              undefined,
-              { maximumFractionDigits: 2 },
-            ),
-            herb: Number(outposts.total?.herb || 0).toLocaleString(undefined, {
-              maximumFractionDigits: 2,
-            }),
-            ore: Number(outposts.total?.ore || 0).toLocaleString(undefined, {
-              maximumFractionDigits: 2,
-            }),
+            stone: formattedRate(outposts.total?.stone),
+            herb: formattedRate(outposts.total?.herb),
+            ore: formattedRate(outposts.total?.ore),
           })}
         </span>
         <span className='sc-muted'>{t('每小时')}</span>
       </div>
-      {outposts.regions?.map((region) => (
-        <OutpostCard
-          key={region.region}
-          outpost={{
-            ...region,
-            hall_need: region.build_hall ?? outposts.hall_need,
-            min_realm: outposts.min_realm,
-            slots: region.slots || outposts.slots,
-            max_level: region.max_level || outposts.max_level || 3,
-            busy: outposts.busy,
-          }}
-          sect={sect}
-          now={now}
-          busy={busy}
-          act={act}
-          text={text}
-          t={t}
-        />
-      ))}
+      <OutpostAdvisorPanel
+        {...outpostAdvisorView({ sect, outposts, occupied })}
+      />
+      {list(outposts.regions)
+        .filter(
+          (entry) =>
+            Number.isInteger(entry?.region) &&
+            entry.region > 0 &&
+            REGION_IDS[entry.region],
+        )
+        .map((region) => (
+          <OutpostCard
+            key={region.region}
+            outpost={{
+              ...region,
+              hall_need: region.build_hall ?? outposts.hall_need,
+              min_realm: outposts.min_realm,
+              slots: region.slots || outposts.slots,
+              max_level: region.max_level || outposts.max_level || 3,
+              busy: outposts.busy,
+            }}
+            sect={sect}
+            now={now}
+            busy={busy}
+            act={act}
+            text={text}
+            t={t}
+          />
+        ))}
     </div>
   );
 }

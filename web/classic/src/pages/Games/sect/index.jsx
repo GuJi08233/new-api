@@ -950,6 +950,7 @@ const SectPage = () => {
           <Outposts
             outposts={outposts}
             sect={sect}
+            occupied={lineage?.busy}
             standing={standing}
             now={now}
             busy={busy}

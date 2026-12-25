@@ -54,10 +54,18 @@ test.each([
   ],
   ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
   ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
+  [
+    'sect',
+    'OutpostAdvisorPanel',
+    'outpost_advisor',
+    '.sc-outpost-advisor',
+    'button',
+  ],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control) => {
-    const directory = join(games, 'wendao', area);
+    const directory =
+      area === 'sect' ? join(games, area) : join(games, 'wendao', area);
     const header =
       readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
         '*/',
@@ -189,6 +197,9 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
+    'sect/OutpostAdvisorPanel.jsx',
+    'sect/outpost_advisor.js',
+    'sect/outpost_advisor.test.jsx',
     'sect/PatrolBountyCard.jsx',
     'sect/SectStewardBriefPanel.jsx',
     'sect/sect_brief.js',
@@ -334,6 +345,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'sect/OutpostAdvisorPanel.jsx',
+    'sect/outpost_advisor.js',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',

@@ -112,3 +112,25 @@ test('未指定地域门槛时沿用全局主殿等级', () => {
   expect(html).toContain('aria-disabled="true"');
   expect(renderOutpost(4, region, 4)).toContain('aria-disabled="false"');
 });
+
+test('下院视图字段缺失时仍能挂载折叠的顾问，产率不显示非数值', () => {
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <SectTextProvider>
+        <Outposts
+          sect={{ founded: true }}
+          outposts={{
+            total: { stone: 'bad', herb: Infinity },
+            regions: [
+              null,
+              { region: 1, built: true, members: 'bad', rate: { ore: NaN } },
+            ],
+          }}
+        />
+      </SectTextProvider>
+    </I18nextProvider>,
+  );
+  expect(html).toContain('data-testid="outpost-advisor-toggle"');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toMatch(/Infinity|NaN|调防建议/);
+});

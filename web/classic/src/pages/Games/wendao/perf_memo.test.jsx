@@ -40,6 +40,8 @@ import ForgeTemperCard from './cave/ForgeTemperCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
+import { outpostAdvisorView } from '../sect/outpost_advisor';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 
 const i18n = i18next.createInstance();
@@ -386,6 +388,95 @@ test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父�
     toggle();
     const before = reads;
     act(() => tree.update(page(0)));
+    expect(reads).toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染也不订阅', () => {
+  let reads = 0;
+  const regions = [
+    {
+      region: 1,
+      built: true,
+    },
+  ];
+  let now = 4600;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const disciples = [
+    {
+      id: 1,
+      realm: 1,
+      injured: 0,
+      mission: 0,
+      get outpost() {
+        reads++;
+        return 0;
+      },
+    },
+  ];
+  function Parent({ busy }) {
+    const time = useWendaoNow();
+    const view = outpostAdvisorView({
+      sect: { founded: true, now: 1000, disciples },
+      outposts: { regions, busy },
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <OutpostAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (busy) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent busy={busy} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page([]));
+    });
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'outpost-advisor-panel' });
+    const toggle = () =>
+      act(() => panel().findByType('button').props.onClick());
+    for (const expanded of [false, true]) {
+      if (expanded) toggle();
+      expect(panel().findByType('button').props['aria-expanded']).toBe(
+        expanded,
+      );
+      if (expanded) expect(reads).toBeGreaterThan(0);
+      else expect(reads).toBe(0);
+      const props = panel().props;
+      const before = reads;
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(panel().props).toBe(props);
+      expect(reads).toBe(before);
+      expect(listeners.size).toBe(1);
+    }
+    expect(panel().findAllByType('li')).toHaveLength(1);
+    act(() => tree.update(page([1])));
+    expect(panel().findAllByType('li')).toHaveLength(0);
+    toggle();
+    const before = reads;
+    act(() => tree.update(page([])));
     expect(reads).toBe(before);
   } finally {
     act(() => tree?.unmount());
