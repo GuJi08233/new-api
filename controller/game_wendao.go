@@ -1,13 +1,18 @@
 package controller
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
@@ -22,6 +27,174 @@ import (
 // 世界设定与发游戏币的规则见 pkg/wendao/world.md。
 
 const wendaoGame = "wendao"
+
+var wendaoRulesCache struct {
+	sync.Once
+	etag     string
+	body     []byte
+	sections map[string][]byte
+}
+
+// wendaoStaticRules 是问道页里不随玩家变化的规则表。它单独编码一次，作为版本内容的哈希来源，
+// 这样命中 If-None-Match 时无需读取存档、账户或再次序列化规则。
+func wendaoStaticRules() gin.H {
+	return gin.H{
+		"abyss": gin.H{
+			"catalog": gin.H{
+				"talents":         doufa.Talents(),
+				"floor_steps":     doufa.FloorSteps,
+				"retreats":        doufa.BaseRetreats,
+				"items_per_run":   doufa.ItemsPerRun,
+				"max_item_stack":  doufa.MaxItemStack,
+				"max_tribulation": doufa.MaxTribulation,
+			},
+		},
+		"sect": gin.H{
+			"tournament": gin.H{
+				"rounds":            wendao.TournamentRounds,
+				"team_size":         wendao.TeamSize,
+				"pouch_pills":       wendao.PouchPills,
+				"turns":             wendao.DuelTurns,
+				"daily_reward_runs": wendao.DailyRewardRuns,
+			},
+			"offline_cap":    wendao.OfflineCap,
+			"max_item_stack": wendao.MaxItemStack,
+			"officers":       wendao.OfficerRulesOf(),
+			"grand_array":    wendao.GrandArrayRulesOf(),
+			"manuals":        wendao.ManualRulesOf(),
+			"charms":         wendao.CharmRulesOf(),
+			"expedition":     wendao.ExpeditionRulesOf(),
+			"path": gin.H{
+				"sects":        wendao.NpcSects,
+				"rank_merit":   wendao.RankMerit,
+				"rank_realm":   wendao.RankRealm,
+				"rank_stipend": wendao.RankStipend,
+				"found_realm":  wendao.FoundRealm,
+				"found_cost":   wendao.FoundCost,
+				"rejoin_wait":  wendao.PathRejoinWait,
+				"daily_merit":  wendao.PathDailyMerit,
+				"donate_rate":  wendao.DonateRate,
+				"perks":        wendao.PerkValues,
+			},
+		},
+		"journey": journeyInfo(),
+		"world":   duelWorldInfo(),
+	}
+}
+
+func wendaoRulesETag() string {
+	wendaoRulesCache.Do(func() {
+		rules := wendaoStaticRules()
+		body, err := common.Marshal(rules)
+		if err != nil {
+			common.SysError(fmt.Sprintf("failed to encode wendao rules cache: %v", err))
+			return
+		}
+		wendaoRulesCache.body = body
+		wendaoRulesCache.sections = make(map[string][]byte, len(rules))
+		for _, key := range []string{"abyss", "sect", "journey", "world"} {
+			section, err := common.Marshal(rules[key])
+			if err != nil {
+				common.SysError(fmt.Sprintf("failed to encode wendao %s rules cache: %v", key, err))
+				return
+			}
+			wendaoRulesCache.sections[key] = section
+		}
+		sum := sha256.Sum256(body)
+		wendaoRulesCache.etag = `"` + hex.EncodeToString(sum[:8]) + `"`
+	})
+	return wendaoRulesCache.etag
+}
+
+var wendaoStaticSectionKeys = map[string]map[string]struct{}{
+	"abyss": {
+		"catalog": {},
+	},
+	"sect": {
+		"tournament": {}, "offline_cap": {}, "max_item_stack": {}, "officers": {},
+		"grand_array": {}, "manuals": {}, "charms": {}, "expedition": {}, "path": {},
+	},
+	"journey": {},
+	"world":   {},
+}
+
+// wendaoInfoJSON 把只读规则表直接取自一次编码的缓存，只为玩家进度与账户字段编码小的动态尾部。
+func wendaoInfoJSON(info gin.H) ([]byte, error) {
+	if wendaoRulesETag() == "" {
+		return nil, errors.New("wendao rules cache is empty")
+	}
+	dynamic := gin.H{}
+	sections := make(map[string][]byte, len(wendaoStaticSectionKeys))
+	for key, value := range info {
+		staticKeys, isSection := wendaoStaticSectionKeys[key]
+		if !isSection {
+			dynamic[key] = value
+			continue
+		}
+		section, ok := value.(gin.H)
+		if !ok {
+			return nil, fmt.Errorf("wendao %s rules have unexpected type", key)
+		}
+		cachedSection := wendaoRulesCache.sections[key]
+		if len(cachedSection) < 2 {
+			return nil, errors.New("wendao rules cache is empty")
+		}
+		extra := gin.H{}
+		for field, fieldValue := range section {
+			if _, isStatic := staticKeys[field]; !isStatic {
+				extra[field] = fieldValue
+			}
+		}
+		extraBody, err := common.Marshal(extra)
+		if err != nil {
+			return nil, err
+		}
+		merged := make([]byte, 0, len(cachedSection)+len(extraBody)-1)
+		merged = append(merged, cachedSection[:len(cachedSection)-1]...)
+		if len(extraBody) > 2 {
+			merged = append(merged, ',')
+			merged = append(merged, extraBody[1:len(extraBody)-1]...)
+		}
+		merged = append(merged, '}')
+		sections[key] = merged
+	}
+	for _, key := range []string{"abyss", "sect", "journey", "world"} {
+		if _, ok := info[key]; !ok {
+			continue
+		}
+		if _, ok := sections[key]; !ok {
+			return nil, fmt.Errorf("wendao %s rules are missing from cache", key)
+		}
+	}
+	dynamicBody, err := common.Marshal(dynamic)
+	if err != nil {
+		return nil, err
+	}
+	body := []byte{'{'}
+	first := true
+	for _, key := range []string{"abyss", "sect", "journey", "world"} {
+		section, ok := sections[key]
+		if !ok {
+			continue
+		}
+		if !first {
+			body = append(body, ',')
+		}
+		first = false
+		body = append(body, `"`...)
+		body = append(body, key...)
+		body = append(body, `":`...)
+		body = append(body, section...)
+	}
+	if len(dynamicBody) > 2 {
+		if !first {
+			body = append(body, ',')
+		}
+		body = append(body, dynamicBody[1:len(dynamicBody)-1]...)
+	}
+	body = append(body, '}')
+	return body, nil
+}
 
 // 问道在存档锁内取一次时间，按同一时刻结算、记收据和判断日周限额。
 var wendaoNow = time.Now

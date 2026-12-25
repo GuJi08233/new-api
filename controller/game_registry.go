@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -107,6 +108,17 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 			common.ApiErrorI18n(c, i18n.MsgGamePlayDisabled)
 			return
 		}
+		if def.Key == wendaoGame {
+			etag := wendaoRulesETag()
+			if etag != "" {
+				c.Header("Cache-Control", "private, max-age=0, must-revalidate")
+				c.Header("ETag", etag)
+				if wendaoIfNoneMatch(c.GetHeader("If-None-Match"), etag) {
+					c.Status(http.StatusNotModified)
+					return
+				}
+			}
+		}
 		info, err := def.Info(ctx)
 		if err != nil {
 			common.ApiError(c, err)
@@ -127,8 +139,29 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 			"required": ctx.Setting.PlayTurnstileRequired(def.Key),
 			"site_key": common.TurnstileSiteKey,
 		}
+		if def.Key == wendaoGame {
+			if data, err := wendaoInfoJSON(info); err == nil {
+				body := make([]byte, 0, len(data)+43)
+				body = append(body, `{"success":true,"message":"","data":`...)
+				body = append(body, data...)
+				body = append(body, '}')
+				c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+				return
+			}
+		}
 		common.ApiSuccess(c, info)
 	}
+}
+
+func wendaoIfNoneMatch(header, etag string) bool {
+	etag = strings.TrimPrefix(strings.TrimSpace(etag), "W/")
+	for _, candidate := range strings.Split(header, ",") {
+		candidate = strings.TrimPrefix(strings.TrimSpace(candidate), "W/")
+		if candidate == "*" || candidate == etag {
+			return true
+		}
+	}
+	return false
 }
 
 // GameRequestBodyMaxBytes 是整组游戏接口请求体的总上限，挂在路由组上兜底，取各接口上限里最大的一个(俄罗斯方块一小时对局的

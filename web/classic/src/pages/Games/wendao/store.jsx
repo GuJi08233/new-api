@@ -276,6 +276,7 @@ export const WendaoStoreProvider = ({
   const [agendaReady, setAgendaReady] = useState(false);
   const [agendaError, setAgendaError] = useState('');
   const agendaSeqRef = useRef(0);
+  const agendaInFlightRef = useRef(null);
   const settleTimerRef = useRef(null);
 
   const [heroState, setHeroState] = useState(INITIAL_HERO_STATE);
@@ -1187,23 +1188,33 @@ export const WendaoStoreProvider = ({
 
   // 待办同步 + 2-RTT 联动刷新：切页签不发任何请求；仅启动、60s 心跳、操作去抖后同步。
   const loadAgenda = useCallback(
-    async ({ syncHud = false } = {}) => {
+    ({ syncHud = false } = {}) => {
+      if (agendaInFlightRef.current) return agendaInFlightRef.current;
       agendaSeqRef.current += 1;
       const mine = agendaSeqRef.current;
       setAgendaError('');
-      const response = await gamePost('/api/game/wendao/agenda/sync', {}, t);
-      if (mine !== agendaSeqRef.current) return null;
-      if (response.data) {
-        setAgenda(response.data);
-        setAgendaReady(true);
-        setAgendaError('');
-        if (syncHud && !unavailableRef.current && !isCombatLocked()) {
-          syncTravelHero();
-        }
-        return response.data;
-      }
-      setAgendaError(response.error || t('加载失败，请刷新重试'));
-      return null;
+      const promise = gamePost('/api/game/wendao/agenda/sync', {}, t)
+        .then((response) => {
+          if (mine !== agendaSeqRef.current) return null;
+          if (response.data) {
+            setAgenda(response.data);
+            setAgendaReady(true);
+            setAgendaError('');
+            if (syncHud && !unavailableRef.current && !isCombatLocked()) {
+              syncTravelHero();
+            }
+            return response.data;
+          }
+          setAgendaError(response.error || t('加载失败，请刷新重试'));
+          return null;
+        })
+        .finally(() => {
+          if (agendaInFlightRef.current === promise) {
+            agendaInFlightRef.current = null;
+          }
+        });
+      agendaInFlightRef.current = promise;
+      return promise;
     },
     [isCombatLocked, syncTravelHero, t],
   );
