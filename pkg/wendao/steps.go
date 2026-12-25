@@ -9,6 +9,8 @@ const (
 	MaxSteps = 50
 	// StepsUnlock 是问心阶开放要走过的节点：第五章的尾声。
 	StepsUnlock = "c5_epilogue"
+	// stepExpMultiplier 固定沿用开放合体境前的修为倍率，不随 MaxRealm 提升。
+	stepExpMultiplier = 1200
 )
 
 // 心魔化作的敌人。普通的一级是两只，按 stepFoes 依次轮换；第 5、15、25…级是强敌，第 10、20…级是首领，都按顺序各出现一次。
@@ -52,7 +54,7 @@ type Step struct {
 	Pill    string   `json:"pill,omitempty"`
 }
 
-// StepOf 返回第 step 级(1 到 MaxSteps)。修为是化神那一章同种节点的一半。
+// StepOf 返回第 step 级(1 到 MaxSteps)。修为按同类节点的基础修为乘以固定倍率后减半。
 func StepOf(step int) Step {
 	kind, enemies := NodeCombat, stepFoes[(step-1)%len(stepFoes)]
 	pill := ""
@@ -68,7 +70,7 @@ func StepOf(step int) Step {
 	base.Rep = reward.Rep
 	return Step{
 		Step: step, Kind: kind, Enemies: enemies, HP: scale[0] + scale[2]*step, Dmg: scale[1] + scale[3]*step,
-		Exp: int(float64(nodeExp[kind]) * realmExp[MaxRealm] / 2), Reward: base, Pill: pill,
+		Exp: nodeExp[kind] * stepExpMultiplier / 2, Reward: base, Pill: pill,
 	}
 }
 

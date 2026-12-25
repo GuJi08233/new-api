@@ -542,8 +542,8 @@ func TestHeroClimbsTheSteps(t *testing.T) {
 	assert.Equal(t, 1, h.Steps)
 	assert.Equal(t, res.Stone+first.Reward.Stone, s.Res.Stone)
 	assert.Equal(t, res.Ore+first.Reward.Ore, s.Res.Ore)
-	assert.Equal(t, exp+float64(first.Exp), h.Exp)
-	assert.Equal(t, dExp+float64(first.Exp)/2, d.Exp, "a companion gets half")
+	assert.Equal(t, exp+24_000, h.Exp)
+	assert.Equal(t, dExp+12_000, d.Exp, "a companion gets half")
 	assert.Equal(t, 1, save.Hero.View(s, 0, "d1").Steps)
 
 	heroAct(t, save, HeroAction{Type: "climb"})
@@ -554,18 +554,36 @@ func TestHeroClimbsTheSteps(t *testing.T) {
 	for _, c := range []struct {
 		step int
 		pill string
-	}{{5, PillBreak}, {10, PillMarrow}} {
+		exp  float64
+	}{{5, PillBreak, 60_000}, {10, PillMarrow, 150_000}} {
 		h.Steps = c.step - 1
 		pills := s.Pills[c.pill]
-		heroAct(t, save, HeroAction{Type: "climb"})
+		exp, dExp := h.Exp, d.Exp
+		heroAct(t, save, HeroAction{Type: "climb", Team: []int{d.Id}})
 		winHeroBattle(t, save, -1)
 		assert.Equal(t, c.step, h.Steps)
 		assert.Equal(t, pills+1, s.Pills[c.pill], "step %d", c.step)
+		assert.Equal(t, exp+c.exp, h.Exp, "step %d", c.step)
+		assert.Equal(t, dExp+c.exp/2, d.Exp, "companion at step %d", c.step)
 	}
 
 	h.Steps = MaxSteps
 	_, err = save.HeroApply(HeroAction{Type: "climb"}, 0, "d1", 1)
 	assert.ErrorIs(t, err, ErrUnavailable, "nothing above the top step")
+}
+
+func TestStepExpFixedAcrossMaxRealm(t *testing.T) {
+	assert.Equal(t, 24_000, StepOf(1).Exp)
+	assert.Equal(t, 60_000, StepOf(5).Exp)
+	assert.Equal(t, 150_000, StepOf(10).Exp)
+
+	steps := Steps()
+	require.Len(t, steps, 50)
+	total := 0
+	for _, step := range steps {
+		total += step.Exp
+	}
+	assert.Equal(t, 2_010_000, total)
 }
 
 // 问心阶的每一级都能开战：强敌在第 5、15…级，首领在第 10、20…级，各出现一次；同一种的一级越往上越强、奖励越多。
