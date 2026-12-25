@@ -2636,6 +2636,85 @@ export const SolitaireIcon = createGameIcon('SolitaireIcon', (id) => (
   </>
 ));
 
+export const TriPeaksIcon = createGameIcon('TriPeaksIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='.25' y2='1'>
+        <stop stopColor='#313176' />
+        <stop offset='.62' stopColor='#067e95' />
+        <stop offset='1' stopColor='#092746' />
+      </linearGradient>
+      <linearGradient id={id + 'gilt'} x2='.35' y2='1'>
+        <stop stopColor='#fffabc' />
+        <stop offset='.65' stopColor='#ffcf54' />
+        <stop offset='1' stopColor='#e78623' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1'
+      y='1'
+      width='30'
+      height='30'
+      rx='8'
+      fill={'url(#' + id + 'sky)'}
+    />
+    <path d='m2 17 6-9 3 4 5-8 5 8 3-4 6 9v4H2Z' fill='#76e8df' />
+    <path
+      d='m5 12 3-4 2.8 4-3-1.4Zm7-2 4-6 4 6-4-2Zm9 2 3-4 3 4-3-1.4Z'
+      fill='#e0ffff'
+    />
+    <g stroke='#12385c' strokeWidth='.85'>
+      <rect
+        x='4'
+        y='13'
+        width='10'
+        height='14'
+        rx='1.8'
+        transform='rotate(-16 9 20)'
+        fill='#fff3da'
+      />
+      <rect
+        x='18'
+        y='13'
+        width='10'
+        height='14'
+        rx='1.8'
+        transform='rotate(16 23 20)'
+        fill='#fff3da'
+      />
+    </g>
+    <path
+      d='M6 18q-1-3 2-2 2-2 3 1l-1.6 4Z M24 15l3 3-4 4-2-4Z'
+      fill='#df3253'
+    />
+    <rect
+      x='10'
+      y='10'
+      width='12'
+      height='18'
+      rx='2'
+      fill='#fffef6'
+      stroke={'url(#' + id + 'gilt)'}
+      strokeWidth='1.4'
+    />
+    <path
+      d='M16 14c-1 2-4.4 3.6-4.4 5.8 0 2.3 2.6 2.9 3.9 1.1l-1.3 2.8h3.6l-1.3-2.8c1.3 1.8 3.9 1.2 3.9-1.1C20.4 17.6 17 16 16 14Z'
+      fill='#162c52'
+    />
+    <path
+      d='m11 5 3 2 2-4 2 4 3-2-1.4 5h-7.2Z'
+      fill={'url(#' + id + 'gilt)'}
+      stroke='#fff2ab'
+      strokeLinejoin='round'
+      strokeWidth='.7'
+    />
+    <path
+      d='m5 4 .7 1.7L7.5 6.5l-1.8.7L5 9l-.7-1.8-1.8-.7 1.8-.8Z'
+      fill='#fffcba'
+    />
+  </>
+));
+
 export const SpiderIcon = createGameIcon('SpiderIcon', (id) => (
   <>
     <defs>
@@ -3511,6 +3590,7 @@ export const BESPOKE_GAME_ICONS = {
   freecell: FreeCellIcon,
   pyramid: PyramidIcon,
   spider: SpiderIcon,
+  tripeaks: TriPeaksIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
   shisen: ShisenIcon,

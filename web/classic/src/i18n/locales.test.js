@@ -4941,3 +4941,52 @@ test('Alliance mentor lessons have matching elements, rewards and placeholders i
     }
   }
 });
+
+test('TriPeaks game, controls and accessible card labels match in seven languages', () => {
+  const prefix = 'games.tripeaks.';
+  const keys = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/tripeaks/index.jsx',
+    'pages/Games/tripeaks/TriPeaksGame.jsx',
+    'pages/Games/tripeaks/cards.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.tripeaks\.[^'"]+)['"]/g,
+    )) {
+      keys.add(match[1]);
+    }
+  }
+  expect(keys.size).toBe(41);
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const actual = all.filter((key) => key.startsWith(prefix));
+    expect(actual.sort(), lang).toEqual([...keys].sort());
+    for (const key of actual) {
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[纸龙连齐简标难选择挡张邻时无从库击归轮续顶奖励关计数销种复余红块记带线验录断试]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+        if (lang === 'ja')
+          expect(value, context).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+      }
+    }
+  }
+});

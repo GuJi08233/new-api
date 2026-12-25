@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 56, checked, "49 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 57, checked, "50 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingPyramid(t *testing.T) {
@@ -463,6 +463,27 @@ func TestGameSettingSpider(t *testing.T) {
 	key := GameSettingPrefix + "spider"
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+}
+
+func TestGameSettingTriPeaks(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("tripeaks"))
+	rule, ok := setting.SkillRuleOf("tripeaks")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	setting.TriPeaks.Enabled = true
+	assert.True(t, setting.GameEnabled("tripeaks"))
+	assert.Equal(t, 3, GameMaxTierScores()["tripeaks"])
+	key := GameSettingPrefix + "tripeaks"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
 }
 
 func TestGameSettingSpire(t *testing.T) {
