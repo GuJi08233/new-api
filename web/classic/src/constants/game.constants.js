@@ -132,6 +132,7 @@ export const getGameLevelNames = (t) => ({
     t('games.pegsolitaire.medium'),
     t('games.pegsolitaire.hard'),
   ],
+  knightstour: ['5×5', '6×6', '8×8'],
   freecell: [t('games.freecell.casual'), t('games.freecell.classic')],
   pyramid: [
     t('games.pyramid.easy'),
@@ -205,6 +206,7 @@ export const GAME_ORDER = [
   'mahjong',
   'shisen',
   'pegsolitaire',
+  'knightstour',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -287,6 +289,7 @@ export const GAME_SECTIONS = [
       'mahjong',
       'shisen',
       'pegsolitaire',
+      'knightstour',
     ],
   },
   {
@@ -741,6 +744,14 @@ export const getGameMetaMap = (t) => ({
     kind: 'skill',
     name: t('games.pegsolitaire.name'),
     description: t('games.pegsolitaire.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
+  },
+  knightstour: {
+    kind: 'skill',
+    name: t('games.knightstour.name'),
+    description: t('games.knightstour.description'),
     score: 'level',
     scoreName: t('难度'),
     isNew: true,

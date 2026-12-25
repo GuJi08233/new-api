@@ -3337,6 +3337,74 @@ export const PegSolitaireIcon = createGameIcon('PegSolitaireIcon', (id) => (
   </>
 ));
 
+// 骑士周游：青铜棋盘上的银色骑士与跳跃轨迹。
+export const KnightsTourIcon = createGameIcon('KnightsTourIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}board`}
+        gradientUnits='userSpaceOnUse'
+        x1='3'
+        y1='3'
+        x2='29'
+        y2='29'
+      >
+        <stop stopColor='#D8A35D' />
+        <stop offset='.5' stopColor='#8B542F' />
+        <stop offset='1' stopColor='#4A271E' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}knight`}
+        gradientUnits='userSpaceOnUse'
+        x1='10'
+        y1='6'
+        x2='23'
+        y2='27'
+      >
+        <stop stopColor='#F8FAFC' />
+        <stop offset='.45' stopColor='#CBD5E1' />
+        <stop offset='1' stopColor='#64748B' />
+      </linearGradient>
+    </defs>
+    <rect x='1.4' y='1.4' width='29.2' height='29.2' rx='6.5' fill='#321C18' />
+    <rect
+      x='2.5'
+      y='2.5'
+      width='27'
+      height='27'
+      rx='5.4'
+      fill={`url(#${id}board)`}
+    />
+    {[0, 1, 2, 3].flatMap((row) =>
+      [0, 1, 2, 3].map((col) => (
+        <rect
+          key={`${row}-${col}`}
+          x={5 + col * 5.5}
+          y={5 + row * 5.5}
+          width='5.5'
+          height='5.5'
+          fill={(row + col) % 2 ? '#6B3D2A' : '#E8BE78'}
+          opacity='.9'
+        />
+      )),
+    )}
+    <path
+      d='M7 25c4-7 7-8 8-14 1-4 5-5 7-2l-1.7 3.2 3 3.1-2.7 2.1 2.5 5.6Z'
+      fill={`url(#${id}knight)`}
+      stroke='#334155'
+      strokeWidth='1'
+      strokeLinejoin='round'
+    />
+    <circle cx='20.2' cy='10.5' r='1' fill='#0F172A' />
+    <path
+      d='M7 7.5h4M7 7.5v4M25 25h-4M25 25v-4'
+      stroke='#FDE68A'
+      strokeWidth='1.2'
+      strokeLinecap='round'
+    />
+  </>
+));
+
 export const ShisenIcon = createGameIcon('ShisenIcon', (id) => (
   <>
     <defs>
@@ -3793,4 +3861,5 @@ export const BESPOKE_GAME_ICONS = {
   mahjong: MahjongIcon,
   shisen: ShisenIcon,
   pegsolitaire: PegSolitaireIcon,
+  knightstour: KnightsTourIcon,
 };

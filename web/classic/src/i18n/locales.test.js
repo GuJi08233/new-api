@@ -33,6 +33,7 @@ const GAME_START_KEY = '+1 · {{count}}连吃';
 const GAME_END_KEY = '黄忠';
 const EXPECTED_GAME_KEY_COUNT = 63;
 const PYRAMID_KEY_COUNT = 63;
+const KNIGHTS_TOUR_KEY_COUNT = 63;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -326,6 +327,53 @@ test('Pyramid Solitaire keeps 63 localized strings after the protected game bloc
         );
       } else if (lang !== 'zh-CN') {
         expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('Knight’s Tour keeps 63 localized strings after the protected game block', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) =>
+    key.startsWith('games.knightstour.'),
+  );
+  expect(expected).toHaveLength(KNIGHTS_TOUR_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith('games.knightstour.'));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toBe(english[key]);
+        expect(text, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
+        );
+        expect(text, context).not.toMatch(
+          /[a-z]{2,}|骑士|棋盘|起点|落点|周游/i,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[两个准击动励备奖尝师开当态戏择数无时显条标检横点环盘离竖线组终经绪胜获试说请败跃车轨载过进远连迹选销键间阶隐难骑]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
       }
     }
   }

@@ -1,0 +1,267 @@
+.knightstour-page .kt-card {
+  --kt-ink: #38241b;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 30px);
+  color: var(--kt-ink);
+  border: 1px solid rgba(125, 76, 34, 0.2);
+  border-radius: 24px;
+  background: linear-gradient(145deg, #fff8e8, #f3d6a0);
+  box-shadow: 0 18px 46px rgba(75, 42, 20, 0.16);
+}
+.knightstour-page .kt-lobby {
+  text-align: center;
+}
+.knightstour-page .kt-mark {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 14px;
+  border-radius: 22px;
+  color: #f8fafc;
+  font: 48px/1 serif;
+  background: linear-gradient(145deg, #9b6338, #3e231a);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.35),
+    0 8px 16px rgba(54, 29, 19, 0.24);
+}
+.knightstour-page .kt-lobby h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+}
+.knightstour-page .kt-lobby p {
+  max-width: 540px;
+  margin: 0 auto 20px;
+  color: #6e4b37;
+}
+.knightstour-page .kt-levels {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.kt-card button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid rgba(101, 58, 30, 0.24);
+  border-radius: 12px;
+  padding: 8px 14px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.58);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.kt-card button:not(.kt-cell):hover:enabled {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(86, 47, 20, 0.14);
+}
+.kt-card button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+.knightstour-page .kt-levels button.is-selected,
+.knightstour-page .kt-start {
+  color: #fff8e8;
+  background: #704326;
+  border-color: #704326;
+}
+.knightstour-page .kt-start {
+  min-width: 160px;
+  font-weight: 700;
+}
+.knightstour-page .kt-table {
+  padding-top: 18px;
+}
+.knightstour-page .kt-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: #79563d;
+  font-size: 0.9rem;
+}
+.knightstour-page .kt-stats strong {
+  color: #452717;
+  font-size: 1.05rem;
+}
+.knightstour-page .kt-stats b {
+  color: #452717;
+}
+.knightstour-page .kt-board-wrap {
+  width: min(100%, 620px);
+  margin: 0 auto;
+}
+.knightstour-page .kt-board {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: repeat(var(--kt-size), 1fr);
+  grid-template-rows: repeat(var(--kt-size), 1fr);
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 9px solid #5b321f;
+  border-radius: 15px;
+  background: #e8be78;
+  box-shadow:
+    0 9px 0 #3f231a,
+    0 14px 26px rgba(61, 31, 17, 0.25);
+}
+.knightstour-page .kt-cell {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #55311f;
+  background: #edc888;
+  font-size: clamp(0.72rem, 2.7vw, 1rem);
+  font-weight: 700;
+}
+.knightstour-page .kt-cell.is-dark {
+  color: #f8e7bf;
+  background: #75452c;
+}
+.knightstour-page .kt-cell.is-current {
+  z-index: 2;
+  outline: 3px solid #f8d36b;
+  outline-offset: -4px;
+  color: #fff;
+  background: #9b5c30;
+  box-shadow: inset 0 0 0 4px rgba(255, 236, 157, 0.3);
+}
+.knightstour-page .kt-cell.is-target {
+  z-index: 2;
+  color: #fff;
+  background: #56856a;
+  box-shadow: inset 0 0 0 4px rgba(229, 255, 218, 0.55);
+}
+.knightstour-page .kt-cell.is-target:hover {
+  background: #3f7658;
+}
+.knightstour-page .kt-cell[data-hint],
+.knightstour-page .kt-cell:focus-visible {
+  outline: 3px solid #ffda62;
+  outline-offset: -4px;
+}
+.knightstour-page .kt-cell[data-hint] .kt-dot {
+  width: 20px;
+  height: 20px;
+  background: #ffda62;
+}
+.knightstour-page .kt-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: auto;
+  border: 2px solid #efffd8;
+  border-radius: 50%;
+  background: #91d18c;
+  box-shadow: 0 0 10px rgba(221, 255, 190, 0.9);
+}
+.knightstour-page .kt-trail {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: rgba(255, 239, 177, 0.74);
+}
+.knightstour-page .kt-status {
+  min-height: 24px;
+  margin: 18px 0 10px;
+  text-align: center;
+  font-weight: 600;
+}
+.knightstour-page .kt-status.is-warning {
+  color: #a23f2d;
+}
+.knightstour-page .kt-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.knightstour-page .kt-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.knightstour-page .kt-badge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin: 6px auto 14px;
+  color: #80530d;
+  font-weight: 700;
+}
+.knightstour-page .kt-trail-toggle {
+  min-height: 44px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #79563d;
+  font-size: 0.88rem;
+}
+.knightstour-page .kt-trail-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #704326;
+}
+@media (max-width: 480px) {
+  /* Leave space for 8 × 44px even with a vertical scrollbar at 375px. */
+  .is-game-viewport
+    .games-page
+    > .games-container.game-page.is-shell.knightstour-page,
+  .games-container.knightstour-page {
+    padding-inline: 3px;
+  }
+  .knightstour-page .kt-card {
+    border-radius: 16px;
+    padding: 12px 2px;
+  }
+  .knightstour-page .kt-board-wrap {
+    overflow-x: auto;
+  }
+  .knightstour-page .kt-board {
+    width: min(100%, 352px);
+    min-width: calc(var(--kt-size) * 44px);
+    margin-inline: auto;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .knightstour-page .kt-stats {
+    font-size: 0.75rem;
+  }
+  .knightstour-page .kt-stats strong {
+    font-size: 0.88rem;
+  }
+  .knightstour-page .kt-actions button {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-card button {
+    transition: none;
+  }
+  .kt-card button:not(.kt-cell):hover:enabled {
+    transform: none;
+  }
+}
