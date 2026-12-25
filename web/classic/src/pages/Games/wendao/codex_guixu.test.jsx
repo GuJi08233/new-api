@@ -1036,7 +1036,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
 
   test('榜单可分别查看道友与本人的道牒，关闭后不会复用他人的内容', async () => {
     gameGetSpy = mock(async (url) => {
-      if (url === '/api/game/wendao/rankings') {
+      if (url.startsWith('/api/game/wendao/rankings')) {
         return {
           data: {
             self: 42,
