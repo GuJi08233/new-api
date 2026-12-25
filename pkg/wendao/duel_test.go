@@ -95,6 +95,24 @@ func TestDuelBoardRollsOncePerDay(t *testing.T) {
 	assert.Empty(t, fresh.Duels.Bounties, "no hero, no board")
 }
 
+func TestInvalidDuelSetupPreservesTries(t *testing.T) {
+	sv := looseSave(t)
+	sv.RollDuels("d1")
+	sv.Hero.Class = "retired_class"
+	bounty := sv.Duels.Bounties[0]
+	tries := bounty.Tries
+
+	_, err := sv.StartDuel(DuelBounty, bounty.Id, 77, 500)
+	assert.Equal(t, tries, bounty.Tries)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Nil(t, sv.Duels.Active)
+
+	_, err = sv.StartDuel(DuelTrial, "taixu", 78, 501)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Zero(t, sv.Duels.Trials["taixu"])
+	assert.Nil(t, sv.Duels.Active)
+}
+
 // 接下一张契约就用掉一次挑战，发出种子与开局；一次只能有一场；放弃不退次数；次数用完或做完就不能再接；够不着的地域、
 // 不是宗门弟子都接不了宗门任务。
 func TestStartingADuelSpendsATry(t *testing.T) {

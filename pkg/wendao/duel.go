@@ -239,6 +239,9 @@ func (sv *Save) StartDuel(kind, id string, seed uint32, now int64) (*Duel, error
 	default:
 		return nil, ErrAction
 	}
+	if !setup.Valid() {
+		return nil, ErrUnavailable
+	}
 	if contract != nil {
 		contract.Tries--
 	} else {

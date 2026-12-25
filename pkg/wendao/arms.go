@@ -78,7 +78,7 @@ func (h *Hero) ownedWeapons() []string {
 	owned := doufa.StartingWeapons(h.Class)
 	if h.Arms != nil {
 		for _, w := range h.Arms.Weapons {
-			if !slices.Contains(owned, w) {
+			if doufa.HasWeapon(w) && !slices.Contains(owned, w) {
 				owned = append(owned, w)
 			}
 		}
@@ -91,7 +91,7 @@ func (h *Hero) ownedSkills() []string {
 	owned := []string{doufa.ClassSkill(h.Class)}
 	if h.Arms != nil {
 		for _, s := range h.Arms.Skills {
-			if !slices.Contains(owned, s) {
+			if _, ok := doufa.SkillOfKind(s); ok && !slices.Contains(owned, s) {
 				owned = append(owned, s)
 			}
 		}
