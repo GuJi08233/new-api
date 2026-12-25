@@ -224,6 +224,8 @@ type Sect struct {
 	ExpeditionRuns   int         `json:"expedition_runs,omitempty"`
 	// Manuals 是藏经楼自创镇派秘卷(主殿 4 级解锁，最多 3 部，每部 1..5 级)。
 	Manuals []*SectManual `json:"manuals,omitempty"`
+	// 首次温书或领印时才写入，兼容 SaveSchema 23 旧档。
+	TomeStudy *TomeStudyRecord `json:"tome_study,omitempty"`
 	// Spirit Spring 是每日一次的宗门福地仪式。字段可缺省，兼容 SaveSchema 23 旧档。
 	SpringDay    string        `json:"spring_day,omitempty"`
 	SpringStreak int           `json:"spring_streak,omitempty"`
@@ -552,6 +554,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		*frac += amount
 		// 留一点余量：每秒结算一次累加几千次，浮点误差会让刚好满一个的零头差一丝。
 		whole := math.Floor(*frac + 1e-9)
+		// 先按库存余量结算离线产出，避免满仓在温书、领印等行动前回绕成负数。
 		*stock += stockGain(*stock, int(whole))
 		*frac -= whole
 	}
@@ -747,9 +750,9 @@ type Action struct {
 	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 是页面看到的当日日期。灵泉按游戏中心日期，师徒传功、游商与丹炉温养按 UTC 日期。
-	// ExpectedDay 沿用对应视图的日期，论道台按 UTC 换日。
+	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游商、温养、论道与温书按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
+	Tier        int    `json:"tier,omitempty"`
 	Slot        *int   `json:"slot,omitempty"`
 	Flame       string `json:"flame,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
@@ -761,6 +764,14 @@ type Action struct {
 
 // Apply 先结算到 now，再执行操作，返回这期间发生的事。出错时存档可能已经改了一部分，调用方不要保存。
 func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
+	return s.ApplyWithHero(a, now, nil)
+}
+
+// ApplyWithHero 将温书心得记入同一存档的主角修为。旧宗门可以没有主角。
+func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
+	if a.Type == "tome_study" || a.Type == "tome_milestone_claim" {
+		return s.applyTomeStudy(a, now, hero)
+	}
 	if a.Type == "mentor_teach" {
 		return s.mentorTeach(a, now)
 	}

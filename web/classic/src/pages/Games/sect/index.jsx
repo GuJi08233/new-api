@@ -406,6 +406,8 @@ const SectPage = () => {
         if (
           action === 'hearth_tune' ||
           action === 'dao_riddle' ||
+          action === 'tome_study' ||
+          action === 'tome_milestone_claim' ||
           action === 'unlock_sect_theme' ||
           action === 'set_sect_theme' ||
           action === 'upgrade_manual' ||
@@ -586,13 +588,14 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
-  // 传功与论道台按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  // 传功、温书与论道台按 UTC 换日，与本地功课同时过期时合并为一次同步。
   const syncResetAt = Math.max(
     expiredResetAt,
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
       ? sect.mentor_teaching.reset_at
       : 0,
     expiredRiddleReset(sect?.dao_riddle?.day, now),
+    dailyExpired(sect?.tome_study, now) ? sect.tome_study.reset_at : 0,
   );
   useEffect(() => {
     if (!canSyncDaily || syncResetAt <= lastDailySyncRef.current) return;

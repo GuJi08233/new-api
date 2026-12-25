@@ -192,12 +192,13 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 奇遇仍允许缺省为 0；解锁景致、师徒传功、议价成交、丹炉温养、论道台与图鉴里程碑必须提供收据，论道台必须明确选择选项。
+	// 奇遇仍允许缺省为 0，论道台必须明确选择选项。
 	if body.Choice != nil {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	needReceipt := req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "almanac_claim"
+	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study"
+	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -219,9 +220,13 @@ func actSect(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// 藏经阁的独立收据也需要原始编号，编号本身不参与请求摘要。
+	if req.Type == "tome_study" || req.Type == "tome_milestone_claim" {
+		req.RequestId = requestId
+	}
 	userId := c.GetInt("id")
 	now := int64(0)
-	dailyAction := req.Type == "spring_draw" || haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle"
+	dailyAction := req.Type == "spring_draw" || dailyWithReceipt
 	if !dailyAction {
 		now = wendaoNow().Unix()
 	}
@@ -233,7 +238,7 @@ func actSect(c *gin.Context) {
 	}
 	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 每日仪式、游商、丹炉温养与论道台在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
+			// 每日行动在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
 			if dailyAction || req.Type == "mentor_teach" {
 				now = wendaoNow().Unix()
 			}
@@ -281,7 +286,7 @@ func actSect(c *gin.Context) {
 			if req.Type == "hearth_tune" {
 				evs, err = save.TuneAlchemyHearth(userId, body.Action, now)
 			} else {
-				evs, err = s.Apply(req, now)
+				evs, err = s.ApplyWithHero(req, now, save.Hero)
 			}
 			if err != nil {
 				return err

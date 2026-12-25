@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { CostChips, canAfford, useSectText } from './parts';
 import { schoolLabel } from './manual';
+import TomeStudyPanel from './TomeStudyPanel';
 
 const MIN_HALL = 4;
 const MAX_MANUALS = 3;
@@ -183,7 +184,7 @@ function aggregateBonusChips(bonuses, t) {
   return chips;
 }
 
-const ManualPanel = ({ sect, manualRules, busy, act }) => {
+const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const minHall = manualRules?.min_hall ?? MIN_HALL;
@@ -284,6 +285,12 @@ const ManualPanel = ({ sect, manualRules, busy, act }) => {
         </div>
       ) : (
         <>
+          <TomeStudyPanel
+            study={sect.tome_study}
+            expired={tomeExpired}
+            busy={busy}
+            act={act}
+          />
           {bonusChips.length > 0 && (
             <div className='sc-man-summary' data-testid='sect-manual-summary'>
               <span className='sc-man-summary-label'>

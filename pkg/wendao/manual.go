@@ -239,6 +239,20 @@ func (s *Sect) ManualCount() int {
 	return len(s.Manuals)
 }
 
+// ManualTotalLevel 藏经总重随编纂、精进即时变化，不单独存档。
+func (s *Sect) ManualTotalLevel() int {
+	if !s.manualsUnlocked() {
+		return 0
+	}
+	total := 0
+	for _, m := range s.Manuals {
+		if m != nil {
+			total += min(max(m.Level, 1), MaxManualLevel)
+		}
+	}
+	return min(total, MaxSectManuals*MaxManualLevel)
+}
+
 // ManualBonuses 返回宗门全部镇派秘卷合并后的实时增益快照。
 func (s *Sect) ManualBonuses() ManualBonuses {
 	var total ManualBonuses

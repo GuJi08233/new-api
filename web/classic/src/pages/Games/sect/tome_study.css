@@ -1,0 +1,182 @@
+.sc-tome {
+  --sc-tome-seal-ink: color-mix(
+    in srgb,
+    var(--wd-red, #a43425) 72%,
+    var(--wd-ink, #302921)
+  );
+  container-type: inline-size;
+  color: var(--wd-ink, #302921);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sc-tome h5,
+.sc-tome p,
+.sc-tome ol {
+  margin: 0;
+}
+
+.sc-tome h5,
+.sc-tome-note,
+.sc-tome-tiers strong {
+  font: 700 15px/1.45 var(--wd-serif, serif);
+}
+
+.sc-tome-daily {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 12px;
+  background:
+    linear-gradient(115deg, var(--wd-gold-soft, #b07a2218), transparent 55%),
+    var(--wd-paper, #faf6ec);
+  border: 1px solid var(--wd-line-2, #dacdaf);
+  border-radius: 10px;
+}
+
+.sc-tome-art {
+  width: 100%;
+}
+
+.sc-tome-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.sc-tome-copy .sc-tome-heading {
+  justify-content: flex-start;
+}
+
+.sc-tome-copy > p:first-of-type,
+.sc-tome-heading span {
+  color: var(--wd-ink-2, #615646);
+  font-size: 12px;
+}
+
+.sc-tome-gift {
+  font-weight: 600;
+}
+
+.sc-tome-note {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  border-inline-start: 3px double var(--wd-gold, #b07a22);
+  background: var(--wd-gold-soft, #b07a2212);
+  font-weight: 500;
+}
+
+.sc-tome-note strong {
+  margin-inline-end: 0.8em;
+  font-size: 13px;
+  color: var(--sc-tome-seal-ink);
+}
+
+.sc-tome .sc-tome-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin-top: 6px;
+  padding: 0;
+}
+
+.sc-tome-tiers li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  align-items: start;
+  background: var(--wd-paper, #faf6ec);
+  border: 1px solid var(--wd-line-2, #dacdaf);
+  border-radius: 9px;
+  padding: 10px;
+}
+
+.sc-tome progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 7px 0;
+  accent-color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-tome button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--wd-red-btn, #a93929);
+  color: var(--wd-on-red, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .sc-tome button:enabled:hover {
+    background-color: color-mix(in srgb, var(--wd-red-btn, #a93929) 87%, black);
+  }
+}
+
+.sc-tome button:focus-visible {
+  outline: 2px solid var(--wd-ink, #302921);
+  outline-offset: 2px;
+}
+
+.sc-tome button:disabled {
+  opacity: 1;
+  background: var(--wd-paper-2, #eee6d4);
+  color: var(--wd-ink-2, #615646);
+  cursor: default;
+}
+
+.sc-tome .is-stamped button {
+  border: 3px double currentColor;
+  background: var(--wd-red-soft, #b23a2a10);
+  color: var(--sc-tome-seal-ink);
+  font-family: var(--wd-serif, serif);
+}
+
+@container (max-width: 560px) {
+  .sc-tome-daily {
+    grid-template-columns: 54px 1fr;
+  }
+
+  .sc-tome-daily button {
+    grid-column: 1 / -1;
+  }
+
+  .sc-tome .sc-tome-tiers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sc-tome-tiers li {
+    grid-template: auto / minmax(0, 1fr) minmax(88px, 34%);
+    align-items: center;
+  }
+}
+
+@container (max-width: 300px) {
+  .sc-tome-tiers li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-motion='lite'] .sc-tome button {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-tome button {
+    transition: none;
+  }
+}

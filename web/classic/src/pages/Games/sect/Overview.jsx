@@ -30,7 +30,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import DailyPanel from './DailyPanel';
+import DailyPanel, { dailyExpired } from './DailyPanel';
 import DaoRiddleCard from './DaoRiddleCard';
 import { WendaoSuspense } from '../wendao/shell';
 import { manualEventSentence } from './manual';
@@ -153,6 +153,7 @@ const Overview = ({ sect, manualRules, now, busy, act }) => {
       <WendaoSuspense>
         <ManualPanel
           sect={sect}
+          tomeExpired={dailyExpired(sect.tome_study, now)}
           manualRules={manualRules}
           busy={busy}
           act={act}

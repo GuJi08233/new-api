@@ -2702,3 +2702,51 @@ test('仙途手札七语覆盖六种画像、五维星图与十章实绩，保�
     }
   }
 });
+
+test('Tome study covers every seal and daily note in all seven languages', () => {
+  const prefix = 'wendao.tomeStudy.';
+  const keys = [
+    ...'title days reset empty preview received study done note mastery total gift claim claimed locked'.split(
+      ' ',
+    ),
+    ...Array.from({ length: 7 }, (_, i) => 'note' + (i + 1)),
+    'seal1',
+    'seal2',
+    'seal3',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      keys,
+    );
+    const notes = new Set();
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (/\.note\d$/.test(key)) notes.add(value);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /焚香温书|焚香溫書|灵石|靈石|灵草|靈草|灵气|靈氣|秘卷|藏经阁|藏經閣|领印|領印|累计|共鸣/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    expect(notes.size, lang).toBe(7);
+  }
+});

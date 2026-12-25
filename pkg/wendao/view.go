@@ -154,14 +154,15 @@ type View struct {
 	GrandArray     GrandArrayView    `json:"grand_array"`
 	Manuals        []ManualView      `json:"manuals"`
 	ManualBonuses  ManualBonuses     `json:"manual_bonuses"`
+	TomeStudy      *TomeStudyView    `json:"tome_study,omitempty"`
 	Charms         []CharmSpec       `json:"charms,omitempty"`
 	Expedition     ExpeditionView    `json:"expedition"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
 	SpiritSpring   SpiritSpringView  `json:"spirit_spring"`
 	// 师徒传功每日限次与最近三条师门箴言。
 	MentorTeaching MentorTeachingView `json:"mentor_teaching"`
-	HaggleBooth    *HaggleBoothView  `json:"haggle_booth,omitempty"`
-	DaoRiddle      *DaoRiddleView    `json:"dao_riddle,omitempty"`
+	HaggleBooth    *HaggleBoothView   `json:"haggle_booth,omitempty"`
+	DaoRiddle      *DaoRiddleView     `json:"dao_riddle,omitempty"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView      `json:"courtyard_themes"`
 	AlchemyHearth   *AlchemyHearthView `json:"alchemy_hearth,omitempty"`
@@ -191,7 +192,8 @@ func (s *Sect) View(now int64) View {
 		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
 		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(),
 		Manuals: s.manualsView(), ManualBonuses: s.ManualBonuses(),
-		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
+		TomeStudy: s.TomeStudyView(now),
+		Charms:    CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 		SpiritSpring:    s.SpiritSpringView(now),
 		MentorTeaching:  s.MentorTeachingView(now),
 		HaggleBooth:     s.haggleBoothView(now),
