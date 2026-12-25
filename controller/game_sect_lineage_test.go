@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"testing/synctest"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -56,6 +57,44 @@ func TestWendaoLineageThroughTheApi(t *testing.T) {
 	assert.Equal(t, after.Sect.Res, stillSaved.Sect.Res)
 	player.fails(http.MethodPost, lineagePath, map[string]any{"action": "recruit", "index": 2, "teacher": teacher, "candidate_sum": oldCandidate["sum"], "request_id": "lineage-recruit-1"})
 	assert.Equal(t, 9.0, player.balance())
+}
+
+func TestWendaoLineageReplayPreviewsRecovery(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	synctest.Test(t, func(t *testing.T) {
+		player := env.player(0, gameTestIpA)
+		teacher := prepareOutpostSect(t, player)
+		editWendao(t, player, func(save *wendao.Save) { save.Sect.Disciples[0].Realm = wendao.LineageMinRealm })
+		view := player.ok(http.MethodGet, lineagePath, nil)
+		candidate := view["sect"].(map[string]any)["recruits"].([]any)[0].(map[string]any)
+		request := map[string]any{"action": "recruit", "index": 0, "teacher": teacher, "candidate_sum": candidate["sum"], "request_id": "lineage-recovery"}
+		player.ok(http.MethodPost, lineagePath, request)
+		editWendao(t, player, func(save *wendao.Save) {
+			s, now := save.Sect, common.GetTimestamp()
+			s.Last, s.RecruitAt, s.Disciples[0].Injured = now-3921, now-1, now-3860
+			s.Buildings[wendao.BuildingArray] = 10
+			student := s.Disciples[len(s.Disciples)-1]
+			student.Talent, student.Trait, student.Layer, student.Exp = 3, wendao.TraitSteady, 1, 0
+		})
+		before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		preview := player.ok(http.MethodGet, lineagePath, nil)
+		again := player.ok(http.MethodPost, lineagePath, request)
+		assert.Equal(t, true, again["replayed"])
+		assert.Equal(t, []any{}, again["events"])
+		sect := again["sect"].(map[string]any)
+		disciples := sect["disciples"].([]any)
+		student := disciples[len(disciples)-1].(map[string]any)
+		assert.EqualValues(t, 2, student["layer"])
+		assert.EqualValues(t, 0, student["exp"])
+		assert.EqualValues(t, 92, student["rate"])
+		assert.NotNil(t, sect["recruits"].([]any)[0])
+		assert.Equal(t, preview["sect"], sect)
+		after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+	})
 }
 
 // 忙碌师长不能在另一页收徒；结算后恢复资格，被拒绝的请求不消耗候选、名额或资源。

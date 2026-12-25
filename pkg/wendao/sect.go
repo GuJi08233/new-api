@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -215,8 +216,47 @@ func ParseSect(data string) (*Sect, error) {
 	return save.Sect, nil
 }
 
-// normalize 补上存档里省略的空表。
-func (s *Sect) normalize() {
+// normalize 校验存档中的师承与共用编号，补上省略的空表。
+func (s *Sect) normalize() error {
+	if s.Last < 0 {
+		return errors.New("sect: negative settlement time")
+	}
+	teachers := make(map[int]int, len(s.Disciples))
+	maxId := 0
+	for i, d := range s.Disciples {
+		if d == nil || d.Id <= 0 || d.Injured < 0 {
+			return fmt.Errorf("sect: invalid disciples[%d]", i)
+		}
+		if _, ok := teachers[d.Id]; ok {
+			return fmt.Errorf("sect: duplicate disciple id %d", d.Id)
+		}
+		teachers[d.Id] = d.TeacherId
+		// 师长离宗后，仍有徒弟记着他的编号，不能再分给新弟子。
+		maxId = max(maxId, d.Id, d.TeacherId, d.Mission)
+	}
+	// 标记每条师承链的起点。遇到其他链已核验的部分或已离宗的师长即可停止。
+	visited := make(map[int]int, len(teachers))
+	for id := range teachers {
+		for current := id; current != 0; current = teachers[current] {
+			if visited[current] == id {
+				return fmt.Errorf("sect: cyclic lineage at disciple %d", current)
+			}
+			if visited[current] != 0 {
+				break
+			}
+			visited[current] = id
+		}
+	}
+	for i, m := range s.Missions {
+		if m == nil {
+			return fmt.Errorf("sect: invalid missions[%d]", i)
+		}
+		maxId = max(maxId, m.Id)
+	}
+	if maxId == math.MaxInt {
+		return errors.New("sect: id space exhausted")
+	}
+	s.NextId = max(s.NextId, maxId+1)
 	if s.Buildings == nil {
 		s.Buildings = map[string]int{}
 	}
@@ -249,6 +289,7 @@ func (s *Sect) normalize() {
 		}
 	}
 	s.normalizeGarden()
+	return nil
 }
 
 // Cap 是弟子上限：主殿每级多一名。
@@ -324,15 +365,23 @@ func (s *Sect) addExp(d *Disciple, gain float64) []Ev {
 	var evs []Ev
 	d.Exp += gain
 	layers := 0
-	for d.Layer < MaxLayer && d.Exp >= ExpNeed(d.Realm, d.Layer) {
-		d.Exp -= ExpNeed(d.Realm, d.Layer)
+	for {
+		need := ExpNeed(d.Realm, d.Layer)
+		// 伤愈点分段累加会留下浮点尾差，升层和圆满按同一阈值归整。
+		if math.Abs(d.Exp-need) < 1e-9 {
+			d.Exp = need
+		}
+		if d.Layer >= MaxLayer || d.Exp < need {
+			break
+		}
+		d.Exp -= need
 		d.Layer++
 		layers++
 	}
 	if layers > 0 {
 		evs = append(evs, Ev{K: "layer", Who: &d.Name, N: layers})
 	}
-	if d.Layer == MaxLayer && d.Exp >= ExpNeed(d.Realm, d.Layer) {
+	if d.Bottleneck() {
 		d.Exp = ExpNeed(d.Realm, d.Layer)
 		if d.Realm < MaxRealm {
 			evs = append(evs, Ev{K: "bottleneck", Who: &d.Name})
@@ -381,11 +430,11 @@ func (s *Sect) Rates(at int64) Rates {
 
 // Tick 结算从上次到 now 的产出与修炼(最多 OfflineCap 秒)，到点换招募候选、出现新的奇遇。
 func (s *Sect) Tick(now int64) []Ev {
-	if now <= s.Last {
+	if s.Last < 0 || now <= s.Last {
 		return nil
 	}
-	elapsed := min(now-s.Last, OfflineCap)
-	from := now - elapsed
+	from := max(s.Last, now-OfflineCap)
+	elapsed := now - from
 	before := s.Res
 	gain := func(stock *int, frac *float64, amount float64) {
 		*frac += amount
@@ -409,7 +458,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		gain(&s.Res.Ore, &s.Carry.Ore, rates.Ore*hours)
 		at = until
 	}
-	if now-s.Last > OfflineCap {
+	if from > s.Last {
 		s.Back = &Comeback{Since: s.Last, At: now,
 			Res: Cost{Stone: s.Res.Stone - before.Stone, Herb: s.Res.Herb - before.Herb, Ore: s.Res.Ore - before.Ore}}
 	}
@@ -423,7 +472,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		rate := s.cultivateRate(d, d.Job)
 		var exp float64
 		if teachOfficer == nil || teachOfficerPct <= 0 {
-			injured := min(max(d.Injured-from, 0), elapsed)
+			injured := min(max(d.Injured, from), now) - from
 			exp = rate * (float64(elapsed-injured) + injuredExp*float64(injured)) / 3600
 		} else {
 			// 按弟子与传功长老的伤愈边界精确分段积分，保证长老受伤期间暂停、伤愈后生效且分次结算结果一致。
@@ -449,7 +498,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		}
 		if teacher := s.teachingTeacher(d); teacher != nil {
 			// 只有师徒同时痊愈后的交集时段有授业，分段结算与整段结算一致。
-			healthy := max(now-max(from, d.Injured, teacher.Injured), 0)
+			healthy := now - min(max(from, d.Injured, teacher.Injured), now)
 			exp += rate * float64(healthy) / 3600 * TeachingBonus / 100
 		}
 		evs = append(evs, s.addExp(d, exp)...)
@@ -538,6 +587,10 @@ func (s *Sect) refreshRecruits(now int64) {
 		s.Recruits[i] = s.newCandidate()
 	}
 	s.RecruitAt = now + RecruitInterval
+}
+
+func (s *Sect) canAllocateIds(count int) bool {
+	return s.NextId > 0 && s.NextId <= math.MaxInt-count
 }
 
 func (s *Sect) addDisciple(c *Candidate, now int64) *Disciple {
@@ -821,7 +874,7 @@ func (s *Sect) dispatch(key string, team []int, now int64) error {
 	if !ok || len(team) < 1 || len(team) > spec.Size {
 		return ErrAction
 	}
-	if s.Buildings[BuildingHall] < spec.Hall || len(s.Missions) >= s.MissionSlots() {
+	if s.Buildings[BuildingHall] < spec.Hall || len(s.Missions) >= s.MissionSlots() || !s.canAllocateIds(1) {
 		return ErrUnavailable
 	}
 	for _, m := range s.Missions {
@@ -978,7 +1031,7 @@ func (s *Sect) recruit(index int, now int64) ([]Ev, error) {
 	if index < 0 || index >= len(s.Recruits) || s.Recruits[index] == nil {
 		return nil, ErrAction
 	}
-	if len(s.Disciples) >= s.Cap() {
+	if len(s.Disciples) >= s.Cap() || !s.canAllocateIds(1) {
 		return nil, ErrUnavailable
 	}
 	c := s.Recruits[index]

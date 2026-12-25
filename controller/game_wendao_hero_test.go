@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"testing/synctest"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -156,6 +157,58 @@ func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	assert.Equal(t, false, lost["ended"].(map[string]any)["won"])
 	assert.Equal(t, won["hero"].(map[string]any)["nodes"], lost["hero"].(map[string]any)["nodes"], "a defeat cannot clear a node")
 	assert.Equal(t, 19.0, player.balance())
+}
+
+func TestHeroInjurySettlesWithCurrentAlliance(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	for _, tc := range []struct {
+		ending       string
+		level, stone int
+	}{
+		{"flee", 0, 500}, {"flee", 5, 575},
+		{"lost", 0, 500}, {"lost", 5, 575},
+	} {
+		t.Run(fmt.Sprintf("%s/level%d", tc.ending, tc.level), func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			synctest.Test(t, func(t *testing.T) {
+				player := env.player(0, gameTestIpA)
+				const path = "/api/game/wendao/hero"
+				player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+				player.ok(http.MethodPost, path+"/action", map[string]any{"action": "visit", "node": "c1_oath"})
+				start := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+				if tc.level > 0 {
+					alliance := &model.SectAlliance{Name: "青云", Level: tc.level}
+					require.NoError(t, env.db.Create(alliance).Error)
+					require.NoError(t, env.db.Create(&model.SectAllianceMember{UserId: player.user.Id, AllianceId: alliance.Id}).Error)
+				}
+				now := common.GetTimestamp()
+				editWendao(t, player, func(save *wendao.Save) {
+					s := wendao.NewSect(1, now-3600)
+					s.Buildings[wendao.BuildingHall], s.Buildings[wendao.BuildingArray] = 10, 10
+					s.Res, s.AllianceLevel = wendao.Cost{}, 5-tc.level
+					teacher, student := s.Disciples[0], s.Disciples[1]
+					teacher.Realm = wendao.LineageMinRealm
+					student.TeacherId, student.Talent, student.Trait = teacher.Id, 3, wendao.TraitSteady
+					save.Sect, save.Hero.Battle.Team = s, []int{teacher.Id}
+				})
+				if tc.ending == "flee" {
+					player.ok(http.MethodPost, path+"/action", map[string]any{"action": "flee", "battle_token": start["fight"].(map[string]any)["token"]})
+				} else {
+					request, _ := journeyReplay(t, player, false)
+					player.ok(http.MethodPost, path+"/clear", request)
+				}
+				save, err := loadWendaoSave(player.user.Id)
+				require.NoError(t, err)
+				s := save.Sect
+				assert.Equal(t, tc.level, s.AllianceLevel)
+				assert.Equal(t, tc.stone, s.Res.Stone)
+				assert.Greater(t, s.Disciples[0].Injured, now)
+				assert.InDelta(t, 92, s.Disciples[1].Exp, 1e-9)
+				assert.Empty(t, s.Tick(now))
+				assert.Equal(t, tc.stone, s.Res.Stone)
+			})
+		})
+	}
 }
 
 // 退回旧版本时遇到更新版本写的存档：读的接口给出明确提示，改写的接口拒绝，存档原样不动。

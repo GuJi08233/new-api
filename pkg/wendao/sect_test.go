@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,6 +9,20 @@ import (
 )
 
 const hour = int64(3600)
+
+func TestDiscipleLayerRoundingAndBottleneck(t *testing.T) {
+	s := NewSect(1, 0)
+	d := s.Disciples[0]
+	assert.Empty(t, s.addExp(d, 100-1e-6))
+	assert.Equal(t, 1, d.Layer)
+	d.Layer, d.Exp = MaxLayer-1, 0
+	need := ExpNeed(0, MaxLayer)
+	evs := s.addExp(d, math.Nextafter(ExpNeed(0, MaxLayer-1)+need, 0))
+	assert.True(t, d.Bottleneck())
+	assert.Equal(t, need, d.Exp)
+	assert.Equal(t, []Ev{{K: "layer", Who: &d.Name, N: 1}, {K: "bottleneck", Who: &d.Name}}, evs)
+	assert.Empty(t, s.addExp(d, 1))
+}
 
 // 离线收益最多结算 12 小时：隔 30 小时上线与隔 12 小时上线拿到的一样多。
 func TestTickCapsOfflineProgress(t *testing.T) {
