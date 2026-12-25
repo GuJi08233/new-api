@@ -67,7 +67,7 @@ import Market from './Market';
 import PathPanel from './PathPanel';
 import { grandArrayEventSentence } from './SectArrayPanel';
 import { expeditionEventSentence } from './ExpeditionPanel';
-import { dailyPending } from './DailyPanel';
+import { dailyExpired, dailyPending } from './DailyPanel';
 import {
   SectTextProvider,
   eventSentence,
@@ -147,6 +147,7 @@ const SectPage = () => {
   const bootedStorehouseRef = useRef(false);
   const lastFocusSeqRef = useRef(focused?.seq ?? 0);
   const lastHeroSyncRef = useRef(null);
+  const lastDailySyncRef = useRef(0);
 
   const elapsed = sect?.now ? Math.max(0, now - sect.now) : 0;
 
@@ -539,11 +540,19 @@ const SectPage = () => {
     syncSectState,
   ]);
 
-  useVisiblePolling(
-    sync,
-    SYNC_INTERVAL,
-    loaded && Boolean(sect) && isActive && !combatLock,
-  );
+  const canSync = loaded && Boolean(sect) && isActive && !combatLock;
+  useVisiblePolling(sync, SYNC_INTERVAL, canSync);
+
+  // 换日后空闲时只主动刷新一次，失败或收到旧快照时由常规轮询重试。
+  const canSyncDaily = canSync && !busy && !sectState?.loading;
+  const expiredResetAt = dailyExpired(sect?.daily, now)
+    ? sect.daily.reset_at
+    : 0;
+  useEffect(() => {
+    if (!canSyncDaily || expiredResetAt <= lastDailySyncRef.current) return;
+    lastDailySyncRef.current = expiredResetAt;
+    sync();
+  }, [canSyncDaily, expiredResetAt, sync]);
 
   const settleTournamentResult = useCallback(
     (data) => {
@@ -770,12 +779,15 @@ const SectPage = () => {
       {
         key: 'overview',
         label: t('身份'),
-        dot: Boolean(standing?.stipend_ready || dailyPending(sect.daily)),
+        dot: Boolean(
+          standing?.stipend_ready ||
+          (!expiredResetAt && dailyPending(sect.daily)),
+        ),
       },
       { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
       { key: 'shop', label: t('商店') },
     ];
-  }, [founded, ripePlots, sect, standing?.stipend_ready, t]);
+  }, [expiredResetAt, founded, ripePlots, sect, standing?.stipend_ready, t]);
 
   const openModule = (key) => {
     setError('');

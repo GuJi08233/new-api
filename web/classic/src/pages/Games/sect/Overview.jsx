@@ -138,7 +138,7 @@ const Overview = ({ sect, now, busy, act }) => {
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
-      <DailyPanel sect={sect} busy={busy} act={act} />
+      <DailyPanel sect={sect} now={now} busy={busy} act={act} />
       <h4 className='sc-heading'>
         <Building2 size={16} />
         {t('宗门建筑')}
