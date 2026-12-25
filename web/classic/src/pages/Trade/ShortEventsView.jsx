@@ -881,7 +881,7 @@ const ShortEventsView = ({
               onChange={(e) => setRtSub(e.target.value)}
             >
               <Radio value='range'>{t('4 档价格区间奖池')}</Radio>
-              <Radio value='touch'>{t('极速触碰奖池 (触及即刻派彩)')}</Radio>
+              <Radio value='touch'>{t('极速触碰奖池 (到期派彩)')}</Radio>
             </RadioGroup>
             {rtSub === 'range' ? (
               <RadioGroup
@@ -948,7 +948,7 @@ const ShortEventsView = ({
                     { fee: poolFeePct },
                   )
                 : t(
-                    '极速触碰共享奖池：开赛瞬间即封盘，开赛后盘中实时中间价率先触及上轨或下轨即刻提前派彩，全程未触及则「全程未触及」获胜（抽成 {{fee}}%）；双向触及、单边押注或无人猜中 100% 退本；同局仅可押一个方向。',
+                    '开赛即封盘，每局限选一个方向。到期按全程 1 分钟成交 K 线判定，仅触及一侧则该侧获胜，两侧都未触及则「全程未触及」获胜（抽成 {{fee}}%）。双向触及、单边押注或无人猜中时全额退本。',
                     { fee: poolFeePct },
                   )
           }

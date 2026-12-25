@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/binance"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/shopspring/decimal"
 )
@@ -52,7 +53,7 @@ var (
 const (
 	// 短线事件结算若行情连续 15 分钟彻底不可用，超时自动退还本金，防止资金永久冻结。
 	tradeShortFallbackRefundSec = int64(900)
-	// 到期 15 秒内优先使用同一市场的实时盘口中间价结算，与入场锚定价严格同源；延迟超过该窗口再回退到同一市场的 1m K 线。
+	// 优先等候截止前采集的盘口落库，超时仅允许完整对齐的历史窗口。
 	tradeShortLiveSettleGraceSec = int64(15)
 	// 行情暂时缺失的单据短时退避，避免坏币种堆积在队列头部阻塞其他健康币种结算。
 	tradeShortSettleBackoffSec = int64(15)
@@ -180,84 +181,85 @@ func currentAssetReferencePrice(symbol string) (decimal.Decimal, bool) {
 	return decimal.Zero, false
 }
 
-// freshShortOrderPrice 下单前在规范行情源上执行 ping/pong 确认盘口新鲜，读取买一/卖一中间价，
-// 同时校验盘口点差与永续资金费率结算窗口，消除滞后价、宽点差与除息跳空套利。
-func freshShortOrderPrice(ctx context.Context, arrived time.Time, symbol string, expiresAt int64, setting *operation_setting.TradeSetting) (decimal.Decimal, string, error) {
-	source, market, binanceSym, ok := resolveShortEventMarket(symbol, setting)
-	if !ok {
-		return decimal.Zero, "", ErrTradeSymbolClosed
-	}
-	staleMs := setting.StaleMs
-	if staleMs <= 0 {
-		staleMs = 3000
-	}
-	if err := market.awaitFreshBook(ctx, arrived, staleMs); err != nil {
-		return decimal.Zero, "", err
-	}
-	mid, spreadBps, ok := market.FreshMidPrice(binanceSym)
-	if !ok {
-		return decimal.Zero, "", ErrTradeMarketUnavailable
-	}
-	if spreadBps.GreaterThan(tradeShortMaxSpreadBps) {
-		return decimal.Zero, "", model.ErrTradeShortSpreadTooWide
-	}
-	if source == model.TradeShortSourceFutures {
-		if mark, hasMark := market.MarkPrice(binanceSym); hasMark && mark.NextFundingTime > 0 {
-			fundingSec := mark.NextFundingTime / 1000
-			if fundingSec >= arrived.Unix()-5 && fundingSec <= expiresAt+5 &&
-				mark.FundingRate.Abs().GreaterThanOrEqual(tradeShortMaxFundingRate) {
-				return decimal.Zero, "", model.ErrTradeShortFundingWindow
-			}
-		}
-	}
-	return mid, source, nil
+// shortQuoteLeg 是订单绑定的行情源。PK 两腿在同一读锁区间取样。
+type shortQuoteLeg struct {
+	market *TradeMarket
+	symbol string
 }
 
-// fetchShortEventBar 严格从指定同一市场读取 [startSec, endSec) 窗口对应的 1m K 线，绝不跨现货/合约回退。
-// strictOpen 为真时仅统计 OpenTime >= startSec*1000 的完整窗口 K 线，杜绝把下单前的历史影线算进触碰判定。
-func fetchShortEventBar(ctx context.Context, sourceMarket, symbol string, startSec, endSec int64, strictOpen bool) (openP, closeP, highP, lowP decimal.Decimal, ok bool) {
-	market, binanceSym, found := shortEventMarketClient(sourceMarket, symbol)
-	if !found {
-		return decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero, false
+func (leg shortQuoteLeg) priceLocked(at time.Time, maxAge time.Duration, expiresAt int64) (string, error) {
+	m := leg.market
+	if m == nil || m.bookSyncedAt.After(at) || at.Sub(m.bookSyncedAt) > maxAge {
+		return "", ErrTradeMarketStale
 	}
-	spanMin := max(2, int((endSec-startSec)/60)+3)
-	if spanMin > 500 {
-		spanMin = 500
+	mid, spread, ok := m.midPriceLocked(leg.symbol)
+	if !ok {
+		return "", ErrTradeMarketUnavailable
 	}
-	endMs := (endSec + 60) * 1000
-	klines, err := market.Klines(ctx, binanceSym, "1m", spanMin, endMs)
-	if err != nil || len(klines) == 0 {
-		return decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero, false
+	if spread.GreaterThan(tradeShortMaxSpreadBps) {
+		return "", model.ErrTradeShortSpreadTooWide
 	}
-	startMs := startSec * 1000
-	targetEndMs := endSec * 1000
-	matched := 0
-	for _, bar := range klines {
-		if strictOpen {
-			if bar.OpenTime < startMs || bar.OpenTime >= targetEndMs {
-				continue
-			}
-		} else {
-			if bar.CloseTime < startMs || bar.OpenTime >= targetEndMs {
-				continue
-			}
+	if expiresAt > 0 && m.futures {
+		mark, ok := m.marks[leg.symbol]
+		if !ok || !m.dataConnected || mark.received.Before(m.dataConnectedAt) || at.Sub(mark.received) > maxAge || mark.received.After(at) ||
+			!mark.Mark.IsPositive() || mark.NextFundingTime <= at.UnixMilli() {
+			return "", ErrTradeMarketStale
 		}
-		if matched == 0 {
+		if mark.NextFundingTime/1000 <= expiresAt+5 && mark.FundingRate.Abs().GreaterThanOrEqual(tradeShortMaxFundingRate) {
+			return "", model.ErrTradeShortFundingWindow
+		}
+	}
+	return mid.String(), nil
+}
+
+func shortQuote(a, b shortQuoteLeg, at time.Time, maxAge time.Duration, expiresAt int64) (string, string, error) {
+	tradeMarket.mu.RLock()
+	defer tradeMarket.mu.RUnlock()
+	futuresMarket.mu.RLock()
+	defer futuresMarket.mu.RUnlock()
+	if time.Now().Unix() != at.Unix() {
+		return "", "", ErrTradeMarketStale
+	}
+	priceA, err := a.priceLocked(at, maxAge, expiresAt)
+	if err != nil || b.market == nil {
+		return priceA, "", err
+	}
+	priceB, err := b.priceLocked(at, maxAge, expiresAt)
+	return priceA, priceB, err
+}
+
+// 只取完全闭合的 [start,end) 整分钟，缓存与展示查询隔离，避免复用封盘前的未完成柱。
+func fetchShortEventBar(ctx context.Context, sourceMarket, symbol string, startSec, endSec int64) (openP, closeP, highP, lowP decimal.Decimal, ok bool) {
+	market, binanceSym, found := shortEventMarketClient(sourceMarket, symbol)
+	if !found || startSec%60 != 0 || endSec%60 != 0 || endSec <= startSec || endSec-startSec > 500*60 || common.GetTimestamp() <= endSec {
+		return
+	}
+	bars, err := market.cachedKlines(ctx, binanceSym, "1m", int((endSec-startSec)/60), endSec*1000-1, 5*time.Second)
+	if err != nil {
+		return
+	}
+	return shortEventWindow(bars, startSec, endSec)
+}
+
+func shortEventWindow(bars []binance.Kline, startSec, endSec int64) (openP, closeP, highP, lowP decimal.Decimal, ok bool) {
+	if len(bars) == 0 || startSec%60 != 0 || int64(len(bars))*60 != endSec-startSec {
+		return
+	}
+	for i, bar := range bars {
+		if bar.OpenTime != startSec*1000+int64(i)*60000 || bar.CloseTime != bar.OpenTime+59999 ||
+			!bar.Low.IsPositive() || bar.Low.GreaterThan(bar.Open) || bar.Low.GreaterThan(bar.Close) ||
+			bar.High.LessThan(bar.Open) || bar.High.LessThan(bar.Close) {
+			return
+		}
+		if i == 0 {
 			openP, highP, lowP = bar.Open, bar.High, bar.Low
 		}
-		if bar.High.GreaterThan(highP) {
-			highP = bar.High
-		}
-		if bar.Low.LessThan(lowP) {
-			lowP = bar.Low
-		}
+		highP = decimal.Max(highP, bar.High)
+		lowP = decimal.Min(lowP, bar.Low)
 		closeP = bar.Close
-		matched++
 	}
-	if matched == 0 {
-		return decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero, false
-	}
-	return openP, closeP, highP, lowP, closeP.IsPositive()
+	ok = true
+	return
 }
 
 // GetTradeShortPoolRounds 自动确保下一轮可投注的共享奖池局存在(开赛瞬间即封盘，LockTime == StartTime，彻底零盘中偷跑)，
@@ -529,21 +531,27 @@ func PlaceTradeShortOrder(ctx context.Context, userId int, req PlaceTradeShortRe
 		}
 	}
 
-	expiresAt := arrived.Unix() + req.DurationSec
-	entryA, sourceA, err := freshShortOrderPrice(ctx, arrived, req.SymbolA, expiresAt, setting)
-	if err != nil {
+	sourceA, marketA, symA, _ := resolveShortEventMarket(req.SymbolA, setting)
+	a := shortQuoteLeg{marketA, symA}
+	var b shortQuoteLeg
+	var sourceB string
+	if req.Kind == model.TradeShortKindPK {
+		sourceB, b.market, b.symbol, _ = resolveShortEventMarket(req.SymbolB, setting)
+	} else {
+		req.SymbolB = ""
+	}
+	staleMs := setting.StaleMs
+	if staleMs <= 0 {
+		staleMs = 3000
+	}
+	if err := a.market.awaitFreshBook(ctx, arrived, staleMs); err != nil {
 		return nil, err
 	}
-	entryBStr, sourceB := "", ""
-	if req.Kind == model.TradeShortKindPK {
-		entryB, srcB, err := freshShortOrderPrice(ctx, arrived, req.SymbolB, expiresAt, setting)
-		if err != nil {
+	if b.market != nil && b.market != a.market {
+		if err := b.market.awaitFreshBook(ctx, arrived, staleMs); err != nil {
 			return nil, err
 		}
-		entryBStr, sourceB = entryB.String(), srcB
 	}
-
-	now := common.GetTimestamp()
 	return model.PlaceTradeShortOrder(model.TradeShortOrderInput{
 		UserId:        userId,
 		Kind:          req.Kind,
@@ -554,13 +562,13 @@ func PlaceTradeShortOrder(ctx context.Context, userId int, req PlaceTradeShortRe
 		SourceMarketB: sourceB,
 		Choice:        req.Choice,
 		DurationSec:   req.DurationSec,
-		EntryPriceA:   entryA.String(),
-		EntryPriceB:   entryBStr,
-		Stake:         stakeQuota,
-		PayoutBps:     payoutBpsForInstantShort(setting.ShortEventPayoutBps),
-		MaxActive:     maxActiveQuota,
-		ExpiresAt:     now + req.DurationSec,
-		Market:        TradeAccountingMarket(),
+		Quote: func(at time.Time, expiresAt int64) (string, string, error) {
+			return shortQuote(a, b, at, time.Duration(staleMs)*time.Millisecond, expiresAt)
+		},
+		Stake:     stakeQuota,
+		PayoutBps: payoutBpsForInstantShort(setting.ShortEventPayoutBps),
+		MaxActive: maxActiveQuota,
+		Market:    TradeAccountingMarket(),
 	})
 }
 
@@ -611,6 +619,16 @@ func StartTradeShortEvents() {
 		return
 	}
 	tradeShortStartOnce.Do(func() {
+		// 采价与串行结算、崩溃补发隔离。每次只记录下一秒到期的订单。
+		go func() {
+			for {
+				end := time.Now().Truncate(time.Second).Add(time.Second)
+				if err := captureShortClosingBooks(end); err != nil {
+					common.SysError("short event close sample: " + err.Error())
+				}
+				time.Sleep(time.Until(end))
+			}
+		}()
 		go func() {
 			ticker := time.NewTicker(time.Second)
 			defer ticker.Stop()
@@ -636,32 +654,7 @@ func settlePendingShortEvents(ctx context.Context) {
 		}
 	}
 
-	// 1. 兼容升级前遗留的活跃即时触碰单：严格按同一市场实时中间价判定提前触发。
-	var activeTouch []model.TradeShortOrder
-	if err := model.DB.Where("mode = ? AND kind = ? AND status = ? AND expires_at > ?",
-		model.TradeShortModeInstant, model.TradeShortKindTouch, model.TradeShortStatusActive, now).
-		Limit(200).Find(&activeTouch).Error; err == nil {
-		for _, ord := range activeTouch {
-			entry, err := decimal.NewFromString(ord.EntryPriceA)
-			if err != nil || !entry.IsPositive() {
-				continue
-			}
-			cur, ok := shortEventLiveMidPrice(ord.SourceMarketA, ord.SymbolA)
-			if !ok {
-				continue
-			}
-			ratio := decimal.NewFromInt(int64(ord.ThresholdBps)).Div(decimal.NewFromInt(10000))
-			upper := entry.Mul(decimal.NewFromInt(1).Add(ratio))
-			lower := entry.Mul(decimal.NewFromInt(1).Sub(ratio))
-			if cur.GreaterThanOrEqual(upper) {
-				_ = model.SettleTradeShortInstantOrder(ord.Id, "TOUCH_UP", cur.String(), "")
-			} else if cur.LessThanOrEqual(lower) {
-				_ = model.SettleTradeShortInstantOrder(ord.Id, "TOUCH_DOWN", cur.String(), "")
-			}
-		}
-	}
-
-	// 2. 到期的即时单结算（跳过短时退避中的故障单与本轮已判定不可用的标的，防止队头阻塞）
+	// 1. 到期的即时单结算（跳过短时退避中的故障单与本轮已判定不可用的标的，防止队头阻塞）
 	var dueOrders []model.TradeShortOrder
 	if err := model.DB.Where("mode = ? AND status = ? AND expires_at <= ?",
 		model.TradeShortModeInstant, model.TradeShortStatusActive, now).
@@ -675,6 +668,7 @@ func settlePendingShortEvents(ctx context.Context) {
 		}
 		tradeShortBackoffMu.Unlock()
 		for _, ord := range dueOrders {
+			now := common.GetTimestamp()
 			if now-ord.ExpiresAt < tradeShortFallbackRefundSec {
 				tradeShortBackoffMu.Lock()
 				until := tradeShortBackoff[ord.Id]
@@ -708,59 +702,40 @@ func settlePendingShortEvents(ctx context.Context) {
 		}
 	}
 
-	// 3. 进行中与到期的共享奖池局(开赛后第一时间锁定真实中间价；触碰奖池盘中触及即刻提前结算)
+	// 2. 触碰奖池只按全程成交柱结算，盘中不提前派彩。
 	var openRounds []model.TradeShortRound
 	if err := model.DB.Where("status = ? AND start_time <= ?", model.TradeShortRoundOpen, now).
 		Order("end_time ASC").Limit(100).Find(&openRounds).Error; err == nil {
 		for _, round := range openRounds {
-			if round.StartPriceA == "" || (round.SymbolB != "" && round.StartPriceB == "") {
+			now := common.GetTimestamp()
+			if now < round.EndTime && (round.StartPriceA == "" || (round.SymbolB != "" && round.StartPriceB == "")) {
 				updates := map[string]any{}
 				if round.StartPriceA == "" {
-					var pA decimal.Decimal
+					var price decimal.Decimal
 					var ok bool
-					if now-round.StartTime <= tradeShortLiveSettleGraceSec {
-						pA, ok = shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA)
+					if round.Kind != model.TradeShortKindTouch && now-round.StartTime <= tradeShortLiveSettleGraceSec {
+						price, ok = shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA)
 					} else {
-						pA, _, _, _, ok = fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.StartTime+60, true)
+						price, _, _, _, ok = fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.StartTime+60)
 					}
-					if ok && pA.IsPositive() {
-						updates["start_price_a"] = pA.String()
-						round.StartPriceA = pA.String()
+					if ok {
+						updates["start_price_a"] = price.String()
 					}
 				}
 				if round.SymbolB != "" && round.StartPriceB == "" {
-					var pB decimal.Decimal
+					var price decimal.Decimal
 					var ok bool
 					if now-round.StartTime <= tradeShortLiveSettleGraceSec {
-						pB, ok = shortEventLiveMidPrice(round.SourceMarketB, round.SymbolB)
+						price, ok = shortEventLiveMidPrice(round.SourceMarketB, round.SymbolB)
 					} else {
-						pB, _, _, _, ok = fetchShortEventBar(ctx, round.SourceMarketB, round.SymbolB, round.StartTime, round.StartTime+60, true)
+						price, _, _, _, ok = fetchShortEventBar(ctx, round.SourceMarketB, round.SymbolB, round.StartTime, round.StartTime+60)
 					}
-					if ok && pB.IsPositive() {
-						updates["start_price_b"] = pB.String()
-						round.StartPriceB = pB.String()
+					if ok {
+						updates["start_price_b"] = price.String()
 					}
 				}
 				if len(updates) > 0 {
-					_ = model.DB.Model(&model.TradeShortRound{}).Where("id = ?", round.Id).Updates(updates).Error
-				}
-			}
-			// 触碰共享奖池局在开赛后盘中实时监测，触及上下轨立即提前结算派彩！
-			if round.Kind == model.TradeShortKindTouch && round.EndTime > now && round.StartPriceA != "" && round.ThresholdBps > 0 {
-				if startA, err := decimal.NewFromString(round.StartPriceA); err == nil && startA.IsPositive() {
-					if cur, ok := shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA); ok {
-						ratio := decimal.NewFromInt(int64(round.ThresholdBps)).Div(decimal.NewFromInt(10000))
-						upper := startA.Mul(decimal.NewFromInt(1).Add(ratio))
-						lower := startA.Mul(decimal.NewFromInt(1).Sub(ratio))
-						if cur.GreaterThanOrEqual(upper) {
-							_ = model.SettleTradeShortPoolRound(round.Id, "TOUCH_UP", startA.String(), "", cur.String(), "")
-							continue
-						}
-						if cur.LessThanOrEqual(lower) {
-							_ = model.SettleTradeShortPoolRound(round.Id, "TOUCH_DOWN", startA.String(), "", cur.String(), "")
-							continue
-						}
-					}
+					_ = model.DB.Model(&model.TradeShortRound{}).Where("id = ? AND status = ?", round.Id, model.TradeShortRoundOpen).Updates(updates).Error
 				}
 			}
 			if round.EndTime <= now {
@@ -770,119 +745,185 @@ func settlePendingShortEvents(ctx context.Context) {
 	}
 }
 
-func resolveInstantClosePrice(ctx context.Context, sourceMarket, symbol string, startSec, expiresAt, now int64) (decimal.Decimal, bool) {
-	// 正常准点到期(15 秒内)直接使用同一市场的实时盘口中间价，与下单入场价完全同源。
-	if now-expiresAt <= tradeShortLiveSettleGraceSec {
-		if live, ok := shortEventLiveMidPrice(sourceMarket, symbol); ok {
-			return live, true
+// captureShortClosingBooks 仅使用 [T-1s,T) 内确认同步的盘口。两腿一次写入，
+// 重启后只读订单上的原始样本，绝不用 T 之后的新盘口代替。
+func captureShortClosingBooks(end time.Time) error {
+	var orders []model.TradeShortOrder
+	if err := model.DB.Where("mode = ? AND status = ? AND expires_at = ? AND close_at_ms = 0 AND kind IN ?",
+		model.TradeShortModeInstant, model.TradeShortStatusActive, end.Unix(), []string{model.TradeShortKindFlash, model.TradeShortKindPK, model.TradeShortKindRange}).Find(&orders).Error; err != nil {
+		return err
+	}
+	if len(orders) == 0 {
+		return nil
+	}
+	staleMs := operation_setting.GetTradeSetting().StaleMs
+	if staleMs <= 0 {
+		staleMs = 3000
+	}
+	maxAge := time.Duration(staleMs) * time.Millisecond
+	ctx, cancel := context.WithDeadline(context.Background(), end.Add(-100*time.Millisecond))
+	defer cancel()
+	type pair struct{ a, b shortQuoteLeg }
+	pairs := make(map[int]pair)
+	markets := map[*TradeMarket]bool{}
+	for _, ord := range orders {
+		var p pair
+		var ok bool
+		p.a.market, p.a.symbol, ok = shortEventMarketClient(ord.SourceMarketA, ord.SymbolA)
+		if !ok {
+			continue
+		}
+		markets[p.a.market] = true
+		if ord.Kind == model.TradeShortKindPK {
+			p.b.market, p.b.symbol, ok = shortEventMarketClient(ord.SourceMarketB, ord.SymbolB)
+			if !ok {
+				continue
+			}
+			markets[p.b.market] = true
+		}
+		pairs[ord.Id] = p
+	}
+	var wg sync.WaitGroup
+	for market := range markets {
+		wg.Go(func() { _ = market.awaitFreshBook(ctx, end.Add(-time.Second), staleMs) })
+	}
+	wg.Wait()
+	tradeMarket.mu.RLock()
+	futuresMarket.mu.RLock()
+	at := time.Now()
+	if at.Unix() == end.Unix()-1 {
+		for i, ord := range orders {
+			p, ok := pairs[ord.Id]
+			if !ok || p.a.market.bookSyncedAt.Unix() != at.Unix() || (p.b.market != nil && p.b.market.bookSyncedAt.Unix() != at.Unix()) {
+				continue
+			}
+			a, err := p.a.priceLocked(at, maxAge, 0)
+			if err != nil {
+				continue
+			}
+			var b string
+			if p.b.market != nil {
+				b, err = p.b.priceLocked(at, maxAge, 0)
+				if err != nil {
+					continue
+				}
+			}
+			orders[i].SettlePriceA, orders[i].SettlePriceB = a, b
+			orders[i].CloseAtMs = at.UnixMilli()
 		}
 	}
-	_, closeP, _, _, ok := fetchShortEventBar(ctx, sourceMarket, symbol, startSec, expiresAt, false)
-	return closeP, ok
+	futuresMarket.mu.RUnlock()
+	tradeMarket.mu.RUnlock()
+	for _, ord := range orders {
+		if ord.CloseAtMs == 0 {
+			continue
+		}
+		if err := model.DB.Model(&model.TradeShortOrder{}).Where("id = ? AND status = ? AND close_at_ms = 0", ord.Id, model.TradeShortStatusActive).
+			Updates(map[string]any{"close_at_ms": ord.CloseAtMs, "close_source": "mid", "settle_price_a": ord.SettlePriceA, "settle_price_b": ord.SettlePriceB}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func instantClosePrices(ctx context.Context, ord model.TradeShortOrder, now int64) (a, b decimal.Decimal, ok bool) {
+	if now < ord.ExpiresAt {
+		return
+	}
+	if ord.CloseAtMs != 0 {
+		if ord.CloseSource != "mid" || ord.CloseAtMs/1000 != ord.ExpiresAt-1 {
+			return
+		}
+		var err error
+		a, err = decimal.NewFromString(ord.SettlePriceA)
+		if err != nil || !a.IsPositive() {
+			return
+		}
+		if ord.Kind == model.TradeShortKindPK {
+			b, err = decimal.NewFromString(ord.SettlePriceB)
+			if err != nil || !b.IsPositive() {
+				return
+			}
+		}
+		return a, b, true
+	}
+	if now-ord.ExpiresAt <= tradeShortLiveSettleGraceSec {
+		return
+	}
+	_, a, _, _, ok = fetchShortEventBar(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt)
+	if ok && ord.Kind == model.TradeShortKindPK {
+		_, b, _, _, ok = fetchShortEventBar(ctx, ord.SourceMarketB, ord.SymbolB, ord.CreatedAt, ord.ExpiresAt)
+	}
+	return
+}
+
+func shortTouchOutcome(start, high, low decimal.Decimal, thresholdBps int) string {
+	if !start.IsPositive() || thresholdBps <= 0 {
+		return model.TradeShortOutcomeRefund
+	}
+	ratio := decimal.NewFromInt(int64(thresholdBps)).Div(decimal.NewFromInt(10000))
+	up := high.GreaterThanOrEqual(start.Mul(decimal.NewFromInt(1).Add(ratio)))
+	down := low.LessThanOrEqual(start.Mul(decimal.NewFromInt(1).Sub(ratio)))
+	switch {
+	case up && down:
+		return model.TradeShortOutcomeRefund
+	case up:
+		return "TOUCH_UP"
+	case down:
+		return "TOUCH_DOWN"
+	default:
+		return "NO_TOUCH"
+	}
 }
 
 func settleDueInstantShortOrder(ctx context.Context, ord model.TradeShortOrder, now int64) bool {
-	entryA, errA := decimal.NewFromString(ord.EntryPriceA)
-	if errA != nil || !entryA.IsPositive() {
-		_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-		return true
+	if now < ord.ExpiresAt {
+		return false
 	}
-
 	outcome := model.TradeShortOutcomeRefund
-	settleAStr, settleBStr := "", ""
-	switch ord.Kind {
-	case model.TradeShortKindFlash:
-		closeA, okA := resolveInstantClosePrice(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt, now)
-		if !okA {
-			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
-				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-				return true
-			}
-			return false
-		}
-		settleAStr = closeA.String()
-		switch closeA.Cmp(entryA) {
-		case 1:
-			outcome = "UP"
-		case -1:
-			outcome = "DOWN"
-		default:
-			outcome = model.TradeShortOutcomeRefund
-		}
-	case model.TradeShortKindPK:
-		entryB, errB := decimal.NewFromString(ord.EntryPriceB)
-		if errB != nil || !entryB.IsPositive() {
-			outcome = model.TradeShortOutcomeRefund
+	var settleA, settleB string
+	entryA, err := decimal.NewFromString(ord.EntryPriceA)
+	if err == nil && entryA.IsPositive() {
+		var a, b, high, low decimal.Decimal
+		var ok bool
+		if ord.Kind == model.TradeShortKindTouch {
+			_, a, high, low, ok = fetchShortEventBar(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt)
 		} else {
-			closeA, okA := resolveInstantClosePrice(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt, now)
-			closeB, okB := resolveInstantClosePrice(ctx, ord.SourceMarketB, ord.SymbolB, ord.CreatedAt, ord.ExpiresAt, now)
-			if !okA || !okB {
-				if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
-					_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-					return true
+			a, b, ok = instantClosePrices(ctx, ord, now)
+		}
+		if !ok && now-ord.ExpiresAt < tradeShortFallbackRefundSec {
+			return false
+		}
+		if ok {
+			settleA = a.String()
+			switch ord.Kind {
+			case model.TradeShortKindFlash:
+				if a.GreaterThan(entryA) {
+					outcome = "UP"
+				} else if a.LessThan(entryA) {
+					outcome = "DOWN"
 				}
-				return false
+			case model.TradeShortKindPK:
+				if entryB, err := decimal.NewFromString(ord.EntryPriceB); err == nil && entryB.IsPositive() {
+					settleB = b.String()
+					outcome = EvaluateShortPKOutcome(entryA, a, entryB, b)
+				}
+			case model.TradeShortKindRange:
+				outcome = EvaluateShortRangeBucket(entryA, a, ord.ThresholdBps)
+			case model.TradeShortKindTouch:
+				outcome = shortTouchOutcome(entryA, high, low, ord.ThresholdBps)
 			}
-			settleAStr, settleBStr = closeA.String(), closeB.String()
-			outcome = EvaluateShortPKOutcome(entryA, closeA, entryB, closeB)
-		}
-	case model.TradeShortKindRange:
-		// 仅兼容升级前历史遗留单。
-		closeA, okA := resolveInstantClosePrice(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt, now)
-		if !okA {
-			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
-				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-				return true
-			}
-			return false
-		}
-		settleAStr = closeA.String()
-		outcome = EvaluateShortRangeBucket(entryA, closeA, ord.ThresholdBps)
-	case model.TradeShortKindTouch:
-		// 仅兼容升级前历史遗留单；严格排除下单前开盘的 K 线，杜绝回溯旧影线。
-		_, closeA, highA, lowA, okA := fetchShortEventBar(ctx, ord.SourceMarketA, ord.SymbolA, ord.CreatedAt, ord.ExpiresAt, true)
-		if !okA {
-			if liveA, ok := shortEventLiveMidPrice(ord.SourceMarketA, ord.SymbolA); ok {
-				closeA, highA, lowA, okA = liveA, liveA, liveA, true
-			}
-		}
-		if !okA {
-			if now-ord.ExpiresAt >= tradeShortFallbackRefundSec {
-				_ = model.SettleTradeShortInstantOrder(ord.Id, model.TradeShortOutcomeRefund, "", "")
-				return true
-			}
-			return false
-		}
-		settleAStr = closeA.String()
-		ratio := decimal.NewFromInt(int64(ord.ThresholdBps)).Div(decimal.NewFromInt(10000))
-		upper := entryA.Mul(decimal.NewFromInt(1).Add(ratio))
-		lower := entryA.Mul(decimal.NewFromInt(1).Sub(ratio))
-		hitUp := highA.GreaterThanOrEqual(upper)
-		hitDown := lowA.LessThanOrEqual(lower)
-		switch {
-		case hitUp && hitDown:
-			outcome = model.TradeShortOutcomeRefund
-		case hitUp:
-			outcome = "TOUCH_UP"
-		case hitDown:
-			outcome = "TOUCH_DOWN"
-		default:
-			outcome = "NO_TOUCH"
 		}
 	}
-	if err := model.SettleTradeShortInstantOrder(ord.Id, outcome, settleAStr, settleBStr); err != nil {
+	if err := model.SettleTradeShortInstantOrder(ord.Id, outcome, settleA, settleB); err != nil {
 		common.SysError(fmt.Sprintf("short event instant settle %d: %v", ord.Id, err))
+		return false
 	}
 	return true
 }
 
 func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, now int64) {
-	openA, closeA, highA, lowA, okA := fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.EndTime, true)
-	if !okA {
-		if liveA, ok := shortEventLiveMidPrice(round.SourceMarketA, round.SymbolA); ok {
-			openA, closeA, highA, lowA, okA = liveA, liveA, liveA, liveA, true
-		}
-	}
+	openA, closeA, highA, lowA, okA := fetchShortEventBar(ctx, round.SourceMarketA, round.SymbolA, round.StartTime, round.EndTime)
 	if !okA {
 		if now-round.EndTime >= tradeShortFallbackRefundSec {
 			_ = model.SettleTradeShortPoolRound(round.Id, model.TradeShortOutcomeRefund, round.StartPriceA, round.StartPriceB, "", "")
@@ -890,19 +931,14 @@ func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, n
 		return
 	}
 	startA := openA
-	if parsed, err := decimal.NewFromString(round.StartPriceA); err == nil && parsed.IsPositive() {
+	if parsed, err := decimal.NewFromString(round.StartPriceA); round.Kind != model.TradeShortKindTouch && err == nil && parsed.IsPositive() {
 		startA = parsed
 	}
 	startBStr, endBStr := round.StartPriceB, ""
 	outcome := model.TradeShortOutcomeRefund
 	switch round.Kind {
 	case model.TradeShortKindPK:
-		openB, closeB, _, _, okB := fetchShortEventBar(ctx, round.SourceMarketB, round.SymbolB, round.StartTime, round.EndTime, true)
-		if !okB {
-			if liveB, ok := shortEventLiveMidPrice(round.SourceMarketB, round.SymbolB); ok {
-				openB, closeB, okB = liveB, liveB, true
-			}
-		}
+		openB, closeB, _, _, okB := fetchShortEventBar(ctx, round.SourceMarketB, round.SymbolB, round.StartTime, round.EndTime)
 		if !okB {
 			if now-round.EndTime >= tradeShortFallbackRefundSec {
 				_ = model.SettleTradeShortPoolRound(round.Id, model.TradeShortOutcomeRefund, startA.String(), startBStr, closeA.String(), "")
@@ -919,23 +955,7 @@ func settleDuePoolShortRound(ctx context.Context, round model.TradeShortRound, n
 	case model.TradeShortKindRange:
 		outcome = EvaluateShortRangeBucket(startA, closeA, round.ThresholdBps)
 	case model.TradeShortKindTouch:
-		if round.ThresholdBps > 0 && startA.IsPositive() {
-			ratio := decimal.NewFromInt(int64(round.ThresholdBps)).Div(decimal.NewFromInt(10000))
-			upper := startA.Mul(decimal.NewFromInt(1).Add(ratio))
-			lower := startA.Mul(decimal.NewFromInt(1).Sub(ratio))
-			hitUp := highA.GreaterThanOrEqual(upper)
-			hitDown := lowA.LessThanOrEqual(lower)
-			switch {
-			case hitUp && hitDown:
-				outcome = model.TradeShortOutcomeRefund
-			case hitUp:
-				outcome = "TOUCH_UP"
-			case hitDown:
-				outcome = "TOUCH_DOWN"
-			default:
-				outcome = "NO_TOUCH"
-			}
-		}
+		outcome = shortTouchOutcome(startA, highA, lowA, round.ThresholdBps)
 	}
 	if err := model.SettleTradeShortPoolRound(round.Id, outcome, startA.String(), startBStr, closeA.String(), endBStr); err != nil {
 		common.SysError(fmt.Sprintf("short event pool settle %d: %v", round.Id, err))

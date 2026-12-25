@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -78,10 +79,10 @@ type TradeValuation struct {
 // 合约仓位按标记价格估值(见 ValueTradeFutures，crossPending 是挂着的全仓开仓委托冻结的钱)。估值只用于展示和快照，转出看资金与
 // 全仓占用，不看它。
 func ValueTradeAccount(account model.TradeAccount, crossPending int, positions []model.TradePosition, futures []model.TradeFuturesPosition) (TradeValuation, error) {
-	return valueTradeAccount(account, crossPending, positions, futures, false)
+	return valueTradeAccount(account, crossPending, positions, futures, false, nil)
 }
 
-func valueTradeAccount(account model.TradeAccount, crossPending int, positions []model.TradePosition, futures []model.TradeFuturesPosition, accounting bool) (TradeValuation, error) {
+func valueTradeAccount(account model.TradeAccount, crossPending int, positions []model.TradePosition, futures []model.TradeFuturesPosition, accounting bool, prices *sprintPrices) (TradeValuation, error) {
 	valuation := TradeValuation{Cash: account.Cash, Frozen: account.Frozen, Holdings: []TradeHolding{}, Shorts: []TradeShort{}}
 	perUsd, err := model.TradeQuotaPerUsd()
 	if err != nil {
@@ -104,7 +105,11 @@ func valueTradeAccount(account model.TradeAccount, crossPending int, positions [
 		}
 		price, ok := tradeMarket.LastPrice(position.Symbol)
 		if accounting {
-			price, ok = freshSpotTop(position.Symbol, false)
+			if prices != nil {
+				price, ok = prices.bids[position.Symbol]
+			} else {
+				price, ok = freshSpotTop(position.Symbol, false)
+			}
 			if !ok {
 				return valuation, model.ErrTradeMarkUnavailable
 			}
@@ -123,7 +128,7 @@ func valueTradeAccount(account model.TradeAccount, crossPending int, positions [
 		}
 		valuation.Holdings = append(valuation.Holdings, holding)
 	}
-	if _, valuation.FuturesValue, valuation.Cross, err = valueTradeFutures(account.Cash, crossPending, futures, accounting); err != nil {
+	if _, valuation.FuturesValue, valuation.Cross, err = valueTradeFutures(account.Cash, crossPending, futures, accounting, prices); err != nil {
 		return valuation, err
 	}
 	valuation.Equity = max(0, valuation.Cash+valuation.Frozen+valuation.CryptoValue+valuation.StockValue+valuation.FuturesValue)
@@ -177,7 +182,7 @@ func valueTradeUser(ctx context.Context, userId int, accounting bool) (model.Tra
 	if err != nil {
 		return account, TradeValuation{}, err
 	}
-	valuation, err := valueTradeAccount(account, pending[userId], positions, futures, accounting)
+	valuation, err := valueTradeAccount(account, pending[userId], positions, futures, accounting, nil)
 	if err != nil {
 		return account, valuation, err
 	}
@@ -197,15 +202,26 @@ func valueTradeUser(ctx context.Context, userId int, accounting bool) (model.Tra
 	if err != nil {
 		return account, valuation, err
 	}
-	err = valueTradeFinancing(&valuation, loan, loans, positions, predictions, seriesPredictions, shortOrders, accounting)
+	err = valueTradeFinancing(&valuation, loan, loans, positions, predictions, seriesPredictions, shortOrders, accounting, nil)
 	return account, valuation, err
 }
 
 // valueTradeFinancing 把预测持仓、短线事件在途单、现货借款与借币卖出欠着的币算进总资产，算出借款的风险率。有借款时把钱转出去(转回额度、给
 // 合约或预测用)之后风险率不能低于 2，要留下的资金从全仓可用与可转出里扣掉；现货盘口不新鲜、风险率算不出来时这两项按 0 算。
 // 预测与短线事件持仓不能作抵押。
-func valueTradeFinancing(valuation *TradeValuation, loan model.TradeSpotMargin, loans []model.TradeSpotAssetLoan, spots []model.TradePosition, predictions []model.TradePredictionPosition, seriesPredictions []model.TradePredictionSeriesPosition, shortOrders []model.TradeShortOrder, accounting bool) error {
+func valueTradeFinancing(valuation *TradeValuation, loan model.TradeSpotMargin, loans []model.TradeSpotAssetLoan, spots []model.TradePosition, predictions []model.TradePredictionPosition, seriesPredictions []model.TradePredictionSeriesPosition, shortOrders []model.TradeShortOrder, accounting bool, prices *sprintPrices) error {
 	now := common.GetTimestamp()
+	if prices != nil {
+		now = prices.at
+		if !prices.joining {
+			// 未到期按投入额计，已到期尚未定价的注单不能当成保本。
+			for _, order := range shortOrders {
+				if order.ExpiresAt <= now {
+					return model.ErrTradeMarkUnavailable
+				}
+			}
+		}
+	}
 	loan, err := model.AccruedTradeSpotMargin(loan, now)
 	if err != nil {
 		return err
@@ -226,17 +242,17 @@ func valueTradeFinancing(valuation *TradeValuation, loan model.TradeSpotMargin, 
 		return model.ErrTradeAmountInvalid
 	}
 	valuation.PredictionValue = btcPredValue + seriesPredValue
-	valuation.ShortEventValue, err = valueTradeShortOrders(shortOrders, accounting)
+	valuation.ShortEventValue, err = valueTradeShortOrders(shortOrders, accounting && (prices == nil || prices.joining))
 	if err != nil {
 		return err
 	}
-	if err = valueTradeShorts(valuation, loans, accounting); err != nil {
+	if err = valueTradeShorts(valuation, loans, accounting, prices); err != nil {
 		return err
 	}
 	valuation.Equity = max(0, valuation.Cash+valuation.Frozen+valuation.CryptoValue+valuation.StockValue+valuation.FuturesValue+valuation.PredictionValue+valuation.ShortEventValue-
 		valuation.SpotDebt-valuation.CryptoShort-valuation.StockShort)
 	valuation.SpotPricesFresh = true
-	if valuation.SpotDebt == 0 && len(valuation.Shorts) == 0 {
+	if prices != nil || (valuation.SpotDebt == 0 && len(valuation.Shorts) == 0) {
 		return nil
 	}
 	risk, err := model.TradeSpotRiskOf(loan, loans, valuation.Cross.Withdrawable, spots, tradeFuturesMarks{market: futuresMarket})
@@ -257,7 +273,7 @@ func valueTradeFinancing(valuation *TradeValuation, loan model.TradeSpotMargin, 
 }
 
 // valueTradeShorts 按最新价给借币卖出欠着的币估值(向上取整，欠的按多算)，没有行情的按当初卖出到账的钱计。
-func valueTradeShorts(valuation *TradeValuation, loans []model.TradeSpotAssetLoan, accounting bool) error {
+func valueTradeShorts(valuation *TradeValuation, loans []model.TradeSpotAssetLoan, accounting bool, prices *sprintPrices) error {
 	perUsd, err := model.TradeQuotaPerUsd()
 	if err != nil {
 		return err
@@ -285,7 +301,11 @@ func valueTradeShorts(valuation *TradeValuation, loans []model.TradeSpotAssetLoa
 		}
 		price, ok := tradeMarket.LastPrice(loan.Symbol)
 		if accounting {
-			price, ok = freshSpotTop(loan.Symbol, true)
+			if prices != nil {
+				price, ok = prices.asks[loan.Symbol]
+			} else {
+				price, ok = freshSpotTop(loan.Symbol, true)
+			}
 			if !ok {
 				return model.ErrTradeMarkUnavailable
 			}
@@ -307,8 +327,89 @@ func valueTradeShorts(valuation *TradeValuation, loans []model.TradeSpotAssetLoa
 	return nil
 }
 
+// 报名、实时榜及终榜对同一批用户共用一份买一、卖一和合约标记价格。
+type sprintPrices struct {
+	at                int64
+	joining           bool
+	bids, asks, marks map[string]decimal.Decimal
+}
+
+func valueSprintEquity(ctx context.Context, ids []int, joining bool) (map[int]model.TradeEquity, int64, error) {
+	var accounts []model.TradeAccount
+	if err := model.DB.Where("user_id IN ?", ids).Order("user_id").Find(&accounts).Error; err != nil {
+		return nil, 0, err
+	}
+	if len(accounts) != len(ids) {
+		return nil, 0, model.ErrTradeValuationStale
+	}
+	prices := &sprintPrices{joining: joining, bids: map[string]decimal.Decimal{}, asks: map[string]decimal.Decimal{}, marks: map[string]decimal.Decimal{}}
+	vals, err := valueTradeAccountsWithPrices(ctx, accounts, prices)
+	if err != nil {
+		return nil, 0, err
+	}
+	var current []model.TradeAccount
+	if err := model.DB.Where("user_id IN ?", ids).Order("user_id").Find(&current).Error; err != nil {
+		return nil, 0, err
+	}
+	if !slices.Equal(accounts, current) {
+		return nil, 0, model.ErrTradeValuationStale
+	}
+	result := make(map[int]model.TradeEquity, len(accounts))
+	for i, account := range accounts {
+		result[account.UserId] = model.TradeEquity{Value: vals[i].Equity, Known: true, Account: account}
+	}
+	return result, prices.at, nil
+}
+
+func (prices *sprintPrices) capture(ctx context.Context, needSpot bool) error {
+	staleMs := operation_setting.GetTradeSetting().StaleMs
+	if staleMs <= 0 {
+		staleMs = 3000
+	}
+	maxAge := time.Duration(staleMs) * time.Millisecond
+	if needSpot {
+		tradeMarket.mu.RLock()
+		fresh := tradeMarket.connected && time.Since(tradeMarket.bookSyncedAt) < maxAge/2
+		tradeMarket.mu.RUnlock()
+		if !fresh && tradeMarket.awaitFreshBook(ctx, time.Now(), staleMs) != nil {
+			return model.ErrTradeMarkUnavailable
+		}
+	}
+	tradeMarket.mu.RLock()
+	defer tradeMarket.mu.RUnlock()
+	futuresMarket.mu.RLock()
+	defer futuresMarket.mu.RUnlock()
+	now := time.Now()
+	prices.at = now.Unix()
+	if needSpot {
+		if !tradeMarket.connected || now.Sub(tradeMarket.bookSyncedAt) > maxAge {
+			return model.ErrTradeMarkUnavailable
+		}
+		for symbol, book := range tradeMarket.books {
+			if len(book.bids) > 0 && book.bids[0].Price.IsPositive() {
+				prices.bids[symbol] = book.bids[0].Price
+			}
+			if len(book.asks) > 0 && book.asks[0].Price.IsPositive() {
+				prices.asks[symbol] = book.asks[0].Price
+			}
+		}
+	}
+	if futuresMarket.dataConnected {
+		for symbol, mark := range futuresMarket.marks {
+			if now.Sub(mark.received) <= maxAge && mark.Mark.IsPositive() {
+				prices.marks[symbol] = mark.Mark
+			}
+		}
+	}
+	return nil
+}
+
 // valueTradeAccounts 读出一批账户的现货持仓、合约仓位与全仓开仓委托冻结的钱，按当前行情逐个估值，顺序与 accounts 相同。
 func valueTradeAccounts(accounts []model.TradeAccount) ([]TradeValuation, error) {
+	return valueTradeAccountsWithPrices(context.Background(), accounts, nil)
+}
+
+func valueTradeAccountsWithPrices(ctx context.Context, accounts []model.TradeAccount, prices *sprintPrices) ([]TradeValuation, error) {
 	userIds := make([]int, len(accounts))
 	for i, account := range accounts {
 		userIds[i] = account.UserId
@@ -373,14 +474,19 @@ func valueTradeAccounts(accounts []model.TradeAccount) ([]TradeValuation, error)
 	for _, position := range futures {
 		futuresByUser[position.UserId] = append(futuresByUser[position.UserId], position)
 	}
+	if prices != nil {
+		if err := prices.capture(ctx, len(positions) > 0 || len(assetLoans) > 0); err != nil {
+			return nil, err
+		}
+	}
 	valuations := make([]TradeValuation, len(accounts))
 	for i, account := range accounts {
-		valuations[i], err = ValueTradeAccount(account, pending[account.UserId], positionsByUser[account.UserId], futuresByUser[account.UserId])
+		valuations[i], err = valueTradeAccount(account, pending[account.UserId], positionsByUser[account.UserId], futuresByUser[account.UserId], prices != nil, prices)
 		if err != nil {
 			return nil, err
 		}
 		if err = valueTradeFinancing(&valuations[i], loansByUser[account.UserId], assetLoansByUser[account.UserId], positionsByUser[account.UserId],
-			predictionsByUser[account.UserId], seriesByUser[account.UserId], shortByUser[account.UserId], false); err != nil {
+			predictionsByUser[account.UserId], seriesByUser[account.UserId], shortByUser[account.UserId], prices != nil, prices); err != nil {
 			return nil, err
 		}
 	}

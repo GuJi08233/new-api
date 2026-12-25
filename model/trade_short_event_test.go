@@ -4,9 +4,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func fixedShortQuote(a, b string) func(time.Time, int64) (string, string, error) {
+	return func(time.Time, int64) (string, string, error) { return a, b, nil }
+}
 
 func setupTradeShortTest(t *testing.T) {
 	t.Helper()
@@ -135,7 +140,7 @@ func TestTradeShortInstantOrderLimitsAndSettlement(t *testing.T) {
 	order, err := PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7105, Mode: TradeShortModeInstant, Kind: TradeShortKindFlash,
 		SymbolA: "NVDAUSDT", Choice: "UP", DurationSec: 60,
-		EntryPriceA: "140.0", Stake: tradeUsd(40), PayoutBps: 18500,
+		Quote: fixedShortQuote("140.0", ""), Stake: tradeUsd(40), PayoutBps: 18500,
 		MaxActive: tradeUsd(60), ExpiresAt: now + 60,
 	})
 	require.NoError(t, err)
@@ -145,7 +150,7 @@ func TestTradeShortInstantOrderLimitsAndSettlement(t *testing.T) {
 	_, err = PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7105, Mode: TradeShortModeInstant, Kind: TradeShortKindFlash,
 		SymbolA: "NVDAUSDT", Choice: "DOWN", DurationSec: 60,
-		EntryPriceA: "140.0", Stake: tradeUsd(10), PayoutBps: 18500,
+		Quote: fixedShortQuote("140.0", ""), Stake: tradeUsd(10), PayoutBps: 18500,
 		MaxActive: tradeUsd(60), ExpiresAt: now + 60,
 	})
 	require.ErrorIs(t, err, ErrTradeShortHedgeForbidden)
@@ -154,7 +159,7 @@ func TestTradeShortInstantOrderLimitsAndSettlement(t *testing.T) {
 	_, err = PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7105, Mode: TradeShortModeInstant, Kind: TradeShortKindFlash,
 		SymbolA: "BTCUSDT", Choice: "UP", DurationSec: 60,
-		EntryPriceA: "90000", Stake: tradeUsd(30), PayoutBps: 18500,
+		Quote: fixedShortQuote("90000", ""), Stake: tradeUsd(30), PayoutBps: 18500,
 		MaxActive: tradeUsd(60), ExpiresAt: now + 60,
 	})
 	require.ErrorIs(t, err, ErrTradeShortLimitReached)
@@ -179,7 +184,7 @@ func TestTradeShortAntiExploitGuards(t *testing.T) {
 	_, err := PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7106, Mode: TradeShortModeInstant, Kind: TradeShortKindRange,
 		SymbolA: "XAUUSDT", Choice: "B2", DurationSec: 3600, ThresholdBps: 150,
-		EntryPriceA: "2600", Stake: tradeUsd(50), PayoutBps: 32375,
+		Quote: fixedShortQuote("2600", ""), Stake: tradeUsd(50), PayoutBps: 32375,
 		MaxActive: tradeUsd(500), ExpiresAt: now + 3600,
 	})
 	require.ErrorIs(t, err, ErrTradeShortModeNotAllowed)
@@ -187,7 +192,7 @@ func TestTradeShortAntiExploitGuards(t *testing.T) {
 	_, err = PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7106, Mode: TradeShortModeInstant, Kind: TradeShortKindTouch,
 		SymbolA: "XAUUSDT", Choice: "NO_TOUCH", DurationSec: 900, ThresholdBps: 100,
-		EntryPriceA: "2600", Stake: tradeUsd(50), PayoutBps: 17000,
+		Quote: fixedShortQuote("2600", ""), Stake: tradeUsd(50), PayoutBps: 17000,
 		MaxActive: tradeUsd(500), ExpiresAt: now + 900,
 	})
 	require.ErrorIs(t, err, ErrTradeShortModeNotAllowed)
@@ -253,7 +258,7 @@ func TestTradeShortAntiExploitGuards(t *testing.T) {
 	_, err = PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7106, Mode: TradeShortModeInstant, Kind: TradeShortKindPK,
 		SymbolA: "NVDAUSDT", SymbolB: "AMDUSDT", Choice: "A", DurationSec: 300,
-		EntryPriceA: "140", EntryPriceB: "150", Stake: tradeUsd(20), PayoutBps: 18500,
+		Quote: fixedShortQuote("140", "150"), Stake: tradeUsd(20), PayoutBps: 18500,
 		MaxActive: tradeUsd(500), ExpiresAt: now + 300,
 	})
 	require.NoError(t, err)
@@ -261,7 +266,7 @@ func TestTradeShortAntiExploitGuards(t *testing.T) {
 	_, err = PlaceTradeShortOrder(TradeShortOrderInput{
 		UserId: 7106, Mode: TradeShortModeInstant, Kind: TradeShortKindPK,
 		SymbolA: "AMDUSDT", SymbolB: "NVDAUSDT", Choice: "A", DurationSec: 300,
-		EntryPriceA: "150", EntryPriceB: "140", Stake: tradeUsd(20), PayoutBps: 18500,
+		Quote: fixedShortQuote("150", "140"), Stake: tradeUsd(20), PayoutBps: 18500,
 		MaxActive: tradeUsd(500), ExpiresAt: now + 300,
 	})
 	require.ErrorIs(t, err, ErrTradeShortHedgeForbidden)
@@ -318,4 +323,63 @@ func TestTradeShortPoolCrashRecoveryPreservesExactRatio(t *testing.T) {
 	assert.Equal(t, TradeShortStatusLost, settledLose.Status)
 	assert.Equal(t, 0, settledLose.Payout)
 	assert.Equal(t, tradeUsd(100), tradeTestAccount(t, 7109).Cash)
+}
+
+func TestTradeShortWagerVersionAcrossUpgrade(t *testing.T) {
+	setupTradeShortTest(t)
+	require.NoError(t, DB.AutoMigrate(&GameCoinAccount{}))
+	previous := operation_setting.GetTradeSetting()
+	setting := previous.Clone()
+	setting.TradeWagerSpotBps = 10000
+	operation_setting.SetTradeSettingForTest(setting)
+	t.Cleanup(func() { operation_setting.SetTradeSettingForTest(previous) })
+	seedTradeFuturesAccount(t, 7111, 100)
+	coin := GameCoinAccount{UserId: 7111, Balance: GameCoins(tradeUsd(100)), LockedWager: GameCoins(tradeUsd(100))}
+	require.NoError(t, DB.Create(&coin).Error)
+	t.Cleanup(func() { require.NoError(t, DB.Where("user_id = ?", 7111).Delete(&GameCoinAccount{}).Error) })
+	remaining := coin.LockedWager
+	for _, mode := range []string{TradeShortModeInstant, TradeShortModePool} {
+		for _, tc := range []struct {
+			legacy  bool
+			outcome string
+			credit  bool
+		}{
+			{true, "UP", false}, {false, "DOWN", true}, {false, "UP", true}, {false, TradeShortOutcomeRefund, false},
+		} {
+			input := TradeShortOrderInput{Mode: mode, UserId: 7111, Kind: TradeShortKindFlash, SymbolA: "BTCUSDT", SourceMarketA: TradeShortSourceSpot, Choice: "UP", DurationSec: 60, Stake: tradeUsd(5), MaxActive: tradeUsd(100), PayoutBps: 18500,
+				Quote: func(at time.Time, end int64) (string, string, error) {
+					assert.Equal(t, at.Unix()+60, end)
+					return "100", "", nil
+				}}
+			if mode == TradeShortModePool {
+				start := time.Now().Unix() + 3600
+				round := TradeShortRound{RoundKey: tc.outcome + "-pool", Kind: TradeShortKindFlash, SymbolA: "BTCUSDT", SourceMarketA: TradeShortSourceSpot, DurationSec: 60, LockTime: start, StartTime: start, EndTime: start + 60, Status: TradeShortRoundOpen}
+				if tc.legacy {
+					round.RoundKey = "legacy"
+				}
+				require.NoError(t, DB.Create(&round).Error)
+				input.RoundId = round.Id
+			}
+			ord, err := PlaceTradeShortOrder(input)
+			require.NoError(t, err)
+			if mode == TradeShortModeInstant {
+				assert.Equal(t, ord.CreatedAt+60, ord.ExpiresAt)
+			}
+			if tc.legacy {
+				require.NoError(t, DB.Model(ord).Update("wager_version", 0).Error)
+			}
+			for range 2 {
+				if mode == TradeShortModeInstant {
+					require.NoError(t, SettleTradeShortInstantOrder(ord.Id, tc.outcome, "101", ""))
+				} else {
+					require.NoError(t, settleSinglePoolOrder(ord.Id, tc.outcome, tc.outcome == TradeShortOutcomeRefund, tradeUsd(10), tradeUsd(5), "101", ""))
+				}
+			}
+			if tc.credit {
+				remaining -= GameCoins(input.Stake)
+			}
+			require.NoError(t, DB.Where("user_id = ?", 7111).First(&coin).Error)
+			assert.Equal(t, remaining, coin.LockedWager, mode+" "+tc.outcome)
+		}
+	}
 }
