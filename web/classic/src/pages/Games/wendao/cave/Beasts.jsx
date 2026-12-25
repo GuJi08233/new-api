@@ -626,11 +626,12 @@ function canRenderBeastControls(info, hero, baits) {
     !Number.isSafeInteger(rules.feeds_per_day) ||
     rules.feeds_per_day < 1 ||
     rules.feeds_per_day > 6 ||
-    !Number.isSafeInteger(rules.den_level_cap) ||
+    (rules.den_level_cap != null &&
+      !Number.isSafeInteger(rules.den_level_cap)) ||
     rules.stage_levels.length !== 3 ||
     rules.stage_levels.some((level) => !Number.isSafeInteger(level)) ||
-    !Number.isFinite(rules.lure_cooldown) ||
-    !Number.isFinite(rules.hatch) ||
+    (rules.lure_cooldown != null && !Number.isFinite(rules.lure_cooldown)) ||
+    (rules.hatch != null && !Number.isFinite(rules.hatch)) ||
     rules.feeds.some(
       (f) => !Number.isSafeInteger(f?.exp) || typeof f.key !== 'string',
     ) ||
