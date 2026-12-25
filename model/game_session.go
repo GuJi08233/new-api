@@ -1275,7 +1275,10 @@ func GetUserGameDayCounts(userId int, day string) (map[string]GameDayCount, erro
 	}
 	counts := make(map[string]GameDayCount, len(rows))
 	for _, row := range rows {
-		counts[row.Game] = GameDayCount{Coins: row.Coins, Plays: row.Plays, FreePlays: row.FreePlays}
+		counts[row.Game] = GameDayCount{
+			Coins: row.Coins, Plays: row.Plays, FreePlays: row.FreePlays,
+			Seconds: row.Seconds, PendingReward: row.PendingReward,
+		}
 	}
 	return counts, nil
 }

@@ -177,6 +177,9 @@ func gameSummaries(ctx *gameContext) ([]gin.H, gameDayCounts, error) {
 		if rule, ok := ctx.Setting.SkillRuleOf(def.Key); ok {
 			summary["daily_rewards"] = rule.DailyRewards
 			summary["rewards_today"] = max(user.FreePlays, counts.ip[def.Key].FreePlays)
+			summary["seconds_today"] = user.Seconds
+			summary["pending_reward"] = user.PendingReward
+			summary["min_seconds_per_coin"] = rule.MinSecondsPerCoin
 			summary["max_reward"] = rule.MaxReward()
 		}
 		if def.Summarize != nil {
