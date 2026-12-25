@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func klotskiSetting(rule operation_setting.SkillRule) *operation_setting.GameSetting {
@@ -59,15 +61,32 @@ func TestKlotskiStartDealsClassicFormation(t *testing.T) {
 	assert.EqualValues(t, klotski.MaxMovesPerSecond, info["max_moves_per_second"])
 	player.fails(http.MethodPost, "/api/game/klotski/start", map[string]any{"difficulty": 4})
 
+	const statePath = "/api/game/klotski/state"
+	empty := player.ok(http.MethodGet, statePath, nil)
+	require.Contains(t, empty, "session")
+	assert.Nil(t, empty["session"])
+
 	started := player.ok(http.MethodPost, "/api/game/klotski/start", map[string]any{"difficulty": 3})
 	assert.EqualValues(t, 3, started["difficulty"])
 	assert.Equal(t, "hengdao", started["formation"])
 	assert.EqualValues(t, 116, started["par"])
 	assert.Len(t, started["pieces"], klotski.PieceCount)
 
-	restored := player.ok(http.MethodGet, "/api/game/klotski/state", nil)["session"].(map[string]any)
-	assert.Equal(t, started["session_id"], restored["session_id"])
-	assert.Equal(t, started["formation"], restored["formation"])
+	query := env.db.Callback().Query()
+	require.NoError(t, query.Before("gorm:query").Register("klotski-read-failure", func(tx *gorm.DB) {
+		if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "GameSession" {
+			tx.AddError(errors.New("temporary database failure"))
+		}
+	}))
+	player.fails(http.MethodGet, statePath, nil)
+	require.NoError(t, query.Remove("klotski-read-failure"))
+
+	restored, ok := player.ok(http.MethodGet, statePath, nil)["session"].(map[string]any)
+	require.True(t, ok)
+	for _, field := range []string{"session_id", "started_at", "difficulty", "formation", "par", "pieces"} {
+		assert.Equal(t, started[field], restored[field], field)
+	}
+	assert.GreaterOrEqual(t, restored["elapsed"], started["elapsed"])
 }
 
 func TestKlotskiFinishReplaysMovesAndEnforcesRateLimit(t *testing.T) {

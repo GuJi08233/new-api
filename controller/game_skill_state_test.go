@@ -11,7 +11,7 @@ import (
 )
 
 func TestSkillStateRestorationRespectsGameAndCenterSwitches(t *testing.T) {
-	games := []string{"minesweeper", "sudoku", "memory", "puzzle15", "pairlink", "sokoban", "lightsout", "hanoi"}
+	games := []string{"minesweeper", "sudoku", "memory", "puzzle15", "pairlink", "sokoban", "lightsout", "hanoi", "klotski"}
 	setting := gameSetting(nil)
 	enabled := make(map[string]any)
 	for _, game := range games {

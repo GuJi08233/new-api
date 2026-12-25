@@ -47,6 +47,7 @@ import {
   DIRS,
   HEIGHT,
   WIDTH,
+  buildGrid,
   clonePieces,
   isSolved,
   legalDirs,
@@ -58,6 +59,8 @@ import './klotski.css';
 
 const STATE_URL = '/api/game/klotski/state';
 const MOVES_KEY = 'game-klotski-moves';
+// 每步后原点平移一格，正向越过 55% 才走，反向退到 45% 以内才折返。
+const DRAG_THRESHOLD = 0.55;
 
 // 按 KeyboardEvent.code 匹配，中文输入法下也能正常使用 WASD 与方向键。
 const CODE_TO_DIR = {
@@ -78,6 +81,40 @@ function savedMoves(sessionId) {
   } catch {
     return '';
   }
+}
+
+// 恢复会把重放后的步串写回本地，先确认棋盘完整，避免用残缺数据截断存档。
+function isRestorableSession(view) {
+  if (
+    !Number.isSafeInteger(view?.session_id) ||
+    view.session_id <= 0 ||
+    !Number.isInteger(view.difficulty) ||
+    view.difficulty < 1 ||
+    !Number.isSafeInteger(view.elapsed) ||
+    view.elapsed < 0 ||
+    !Array.isArray(view.pieces)
+  ) {
+    return false;
+  }
+  const specs = previewPieces(view.difficulty);
+  return (
+    view.pieces.length === specs.length &&
+    view.pieces.every(
+      (p, id) =>
+        p?.id === id &&
+        p.w === specs[id].w &&
+        p.h === specs[id].h &&
+        Number.isInteger(p.x) &&
+        Number.isInteger(p.y) &&
+        p.x >= 0 &&
+        p.y >= 0 &&
+        p.x + p.w <= WIDTH &&
+        p.y + p.h <= HEIGHT,
+    ) &&
+    buildGrid(view.pieces)
+      .flat()
+      .filter((id) => id === -1).length === 2
+  );
 }
 
 const Klotski = () => {
@@ -103,6 +140,7 @@ const Klotski = () => {
   const [storageWarning, setStorageWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [readError, setReadError] = useState('');
 
   const boardRef = useRef(null);
   const busyRef = useRef(false);
@@ -146,16 +184,34 @@ const Klotski = () => {
   };
 
   useEffect(() => {
+    if (checked || readError) return;
     let alive = true;
-    gameGet(STATE_URL, t).then((response) => {
-      if (!alive) return;
-      if (response.data?.session) restore(response.data.session);
-      setChecked(true);
-    });
+    const failed = t('无法读取上次对局。为避免覆盖进度，请重试。');
+    gameGet(STATE_URL, t)
+      .then((response) => {
+        if (!alive) return;
+        const session = response.data?.session;
+        if (
+          response.error ||
+          (session !== null && !isRestorableSession(session))
+        ) {
+          setReadError(
+            response.error && !response.network
+              ? `${failed} ${response.error}`
+              : failed,
+          );
+          return;
+        }
+        if (session) restore(session);
+        setChecked(true);
+      })
+      .catch(() => {
+        if (alive) setReadError(failed);
+      });
     return () => {
       alive = false;
     };
-  }, [restore, t]);
+  }, [checked, readError, restore, t]);
 
   const sessionId = game?.sessionId;
   const over = !!end;
@@ -222,7 +278,7 @@ const Klotski = () => {
   );
 
   const start = async () => {
-    if (busyRef.current || !turnstile.ready) return;
+    if (!checked || playing || busyRef.current || !turnstile.ready) return;
     busyRef.current = true;
     setBusy(true);
     setError('');
@@ -345,8 +401,8 @@ const Klotski = () => {
     if (!drag || drag.pointerId !== event.pointerId) return;
     let dx = event.clientX - drag.originX;
     let dy = event.clientY - drag.originY;
-    const thresholdX = drag.cellW * 0.42;
-    const thresholdY = drag.cellH * 0.42;
+    const thresholdX = drag.cellW * DRAG_THRESHOLD;
+    const thresholdY = drag.cellH * DRAG_THRESHOLD;
 
     if (Math.abs(dx) >= Math.abs(dy)) {
       if (dx > thresholdX && applyStep(drag.id, 'R')) {
@@ -584,6 +640,21 @@ const Klotski = () => {
           <div className='klotski-exit-gate'>{t('华容道出口')}</div>
         </div>
 
+        {!checked && !readError && (
+          <StageMessage>{t('加载中...')}</StageMessage>
+        )}
+        {readError && (
+          <>
+            <StageMessage kind='error'>{readError}</StageMessage>
+            <button
+              type='button'
+              className='game-chip'
+              onClick={() => setReadError('')}
+            >
+              {t('重试')}
+            </button>
+          </>
+        )}
         {!game && checked && (
           <div className='games-stage-counter klotski-preview'>
             {t('选择经典名阵，点击开始游戏即可挑战')}

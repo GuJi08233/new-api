@@ -113,24 +113,52 @@ func TestReplayRejectsInvalidMoves(t *testing.T) {
 	require.NoError(t, err)
 
 	cases := map[string]string{
-		"empty":              "",
-		"odd length":         "8",
-		"bad piece id":       "AU",
-		"bad direction":      "8X",
-		"blocked piece":      "0D", // 曹操被关羽挡住
-		"off board":          "8D", // 左下角小卒不能向下出界
-		"exceeds max moves":  strings.Repeat("8R8L", MaxMoves/2+1),
+		"empty":             "",
+		"odd length":        "8",
+		"bad piece id":      "AU",
+		"bad direction":     "8X",
+		"blocked piece":     "0D", // 曹操被关羽挡住
+		"off board":         "8D", // 左下角小卒不能向下出界
+		"exceeds max moves": strings.Repeat("8R8L", MaxMoves/2+1),
 	}
 	for name, moves := range cases {
 		_, err := game.Replay(moves)
 		assert.ErrorIs(t, err, ErrInvalidMove, name)
 	}
+}
 
-	// 合法来回移动：横刀立马中 8 号小卒在 (0,4)，右侧 (1,4) 为空，可右移再左移。
-	after, err := game.Replay("8R8L")
-	require.NoError(t, err)
-	assert.Equal(t, game.Pieces, after)
-	assert.False(t, Solved(after))
+func TestReplayDragAndReverse(t *testing.T) {
+	for _, tc := range []struct {
+		difficulty int
+		id         int
+		out, back  string
+		x, y       int
+	}{
+		{3, 8, "8R", "8L", 1, 4},
+		{1, 2, "2U", "2D", 0, 0},
+	} {
+		game, err := New(tc.difficulty, 0)
+		require.NoError(t, err)
+		initial := ClonePieces(game.Pieces)
+		want := ClonePieces(initial)
+		want[tc.id].X, want[tc.id].Y = tc.x, tc.y
+
+		moved, err := game.Replay(tc.out)
+		require.NoError(t, err)
+		assert.Equal(t, 1, MoveCount(tc.out))
+		assert.Equal(t, want, moved)
+
+		resumed := *game
+		resumed.Pieces = moved
+		after, err := resumed.Replay(tc.back)
+		require.NoError(t, err)
+		whole, err := game.Replay(tc.out + tc.back)
+		require.NoError(t, err)
+		assert.Equal(t, 2, MoveCount(tc.out+tc.back))
+		assert.Equal(t, initial, whole)
+		assert.Equal(t, whole, after)
+		assert.False(t, Solved(whole))
+	}
 }
 
 func TestInvalidDifficulty(t *testing.T) {
