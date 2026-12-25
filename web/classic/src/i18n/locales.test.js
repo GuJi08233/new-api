@@ -584,3 +584,50 @@ test('Spirit Tree translations have the same keys and placeholders in all seven 
     }
   }
 });
+
+test('newbie track has all five goals and matching placeholders in all seven locales', () => {
+  const prefix = 'wendao.newbie.';
+  const expected = [
+    'progress',
+    'go',
+    'collapse',
+    'completed',
+    'craft_or_brew.build',
+    'craft_or_brew.refine',
+    ...[
+      'create_hero',
+      'first_battle',
+      'cave_awakening',
+      'craft_or_brew',
+      'enter_sect',
+    ].flatMap((key) => [`${key}.title`, `${key}.hint`]),
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const actual = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(actual.sort(), lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        key === prefix + 'progress' ? ['step', 'total'] : [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

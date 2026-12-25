@@ -12391,6 +12391,22 @@
     "wendao.spiritTree.gear": "{{quality}}{{slot}}",
     "wendao.spiritTree.overflow": "行囊已滿，{{gear}}熔煉為器魂 +{{n}}",
     "wendao.spiritTree.road": "道行點 +{{n}}",
-    "wendao.spiritTree.levelUp": "靈樹升至 {{level}} 級"
+    "wendao.spiritTree.levelUp": "靈樹升至 {{level}} 級",
+    "wendao.newbie.progress": "步驟 {{step}} / {{total}}",
+    "wendao.newbie.go": "立即前往",
+    "wendao.newbie.collapse": "收起新手引導",
+    "wendao.newbie.completed": "初窺大道",
+    "wendao.newbie.create_hero.title": "擇道入仙途",
+    "wendao.newbie.create_hero.hint": "在歷練中選一條道途，建立你的主角。",
+    "wendao.newbie.first_battle.title": "首戰後山試劍",
+    "wendao.newbie.first_battle.hint": "接過宗主令，去後山擊敗青泥怪。",
+    "wendao.newbie.cave_awakening.title": "初探洞府靈韻",
+    "wendao.newbie.cave_awakening.hint": "搖一搖太古靈樹，或開闢一間屋子。",
+    "wendao.newbie.craft_or_brew.title": "丹器入門",
+    "wendao.newbie.craft_or_brew.build": "先開闢丹室再開爐，缺材料可再搖靈樹。",
+    "wendao.newbie.craft_or_brew.hint": "選丹方開爐即可，缺靈草可領圖鑑首勝獎勵。",
+    "wendao.newbie.craft_or_brew.refine": "在器室祭煉一件隨身法寶。",
+    "wendao.newbie.enter_sect.title": "廣開山門",
+    "wendao.newbie.enter_sect.hint": "拜入宗門，或以散修身分完成一項每日功課。"
   }
 }

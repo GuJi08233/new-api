@@ -62,7 +62,7 @@ const AGENDA_SETTLE_MS = 800;
 const backSeenKey = (uid) => `wendao-back-seen:${uid}`;
 
 // 归一化站内跳转目标：旧的 { part: 'journey', tab: 'cave', view } 自动升格为洞府主标签，未知板块回退历练。
-export function normalizeWendaoTarget(target) {
+export function normalizeWendaoTarget(target, journeyNode) {
   if (!target || typeof target !== 'object') return null;
   if (
     target.part === 'cave' ||
@@ -75,6 +75,13 @@ export function normalizeWendaoTarget(target) {
       part: 'cave',
       view: VALID_CAVE_VIEWS.has(target.view) ? target.view : 'rooms',
     };
+  }
+  // 引导条只传 part/view。首战先定位宗主令，剧情结束后由主线目标切换到后山。
+  if (target.part === 'journey' && target.view === 'map' && !target.tab) {
+    return { ...target, tab: 'map', node: target.node ?? journeyNode };
+  }
+  if (target.part === 'sect' && target.view === 'overview' && !target.tab) {
+    return { ...target, tab: 'overview' };
   }
   if (!VALID_PARTS.includes(target.part)) {
     return { ...target, part: 'journey' };
@@ -1549,9 +1556,10 @@ export const WendaoStoreProvider = ({
     [closeAllSheets, isCombatLocked, notifyApi, part, schedulePartSwitch, t],
   );
 
+  const journeyNode = agenda?.goal?.key === 'node' ? agenda.goal.s : undefined;
   const go = useCallback(
     (rawTarget) => {
-      const target = normalizeWendaoTarget(rawTarget);
+      const target = normalizeWendaoTarget(rawTarget, journeyNode);
       if (!target) return;
       if (isCombatLocked()) {
         notifyApi?.(
@@ -1572,7 +1580,14 @@ export const WendaoStoreProvider = ({
           backHandlersRef.current.length === 0,
       );
     },
-    [closeAllSheets, isCombatLocked, notifyApi, schedulePartSwitch, t],
+    [
+      closeAllSheets,
+      isCombatLocked,
+      journeyNode,
+      notifyApi,
+      schedulePartSwitch,
+      t,
+    ],
   );
 
   const clearFocus = useCallback(() => setFocus(null), []);

@@ -12355,6 +12355,22 @@
     "wendao.spiritTree.gear": "{{quality}}の{{slot}}",
     "wendao.spiritTree.overflow": "袋が満杯のため{{gear}}を溶錬、器魂 +{{n}}",
     "wendao.spiritTree.road": "道行ポイント +{{n}}",
-    "wendao.spiritTree.levelUp": "霊樹が Lv. {{level}} に成長"
+    "wendao.spiritTree.levelUp": "霊樹が Lv. {{level}} に成長",
+    "wendao.newbie.progress": "ステップ {{step}} / {{total}}",
+    "wendao.newbie.go": "今すぐ移動",
+    "wendao.newbie.collapse": "初心者ガイドを閉じる",
+    "wendao.newbie.completed": "大道の片鱗",
+    "wendao.newbie.create_hero.title": "修行の道を選ぶ",
+    "wendao.newbie.create_hero.hint": "「修行の旅」で道を選び、主人公を作成しましょう。",
+    "wendao.newbie.first_battle.title": "裏山での初陣",
+    "wendao.newbie.first_battle.hint": "宗主令を受け取り、裏山の青泥怪を倒しましょう。",
+    "wendao.newbie.cave_awakening.title": "洞府を探索しよう",
+    "wendao.newbie.cave_awakening.hint": "太古の霊樹を揺らすか、部屋を一つ開きましょう。",
+    "wendao.newbie.craft_or_brew.title": "錬丹と法器の手ほどき",
+    "wendao.newbie.craft_or_brew.build": "丹室を開き、素材が足りなければもう一度霊樹を揺らしましょう。",
+    "wendao.newbie.craft_or_brew.hint": "丹方を選んで炉を開き、霊草が足りなければ図鑑の初勝利報酬を受け取りましょう。",
+    "wendao.newbie.craft_or_brew.refine": "器室で手持ちの法宝を一つ鍛えましょう。",
+    "wendao.newbie.enter_sect.title": "門をたたく",
+    "wendao.newbie.enter_sect.hint": "宗門に入るか、散修のまま日課を一つこなしましょう。"
   }
 }

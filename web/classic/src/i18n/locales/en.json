@@ -12509,6 +12509,22 @@
     "wendao.spiritTree.gear": "{{quality}} · {{slot}}",
     "wendao.spiritTree.overflow": "Bag full · {{gear}} converted to +{{n}} Artifact Essence",
     "wendao.spiritTree.road": "Dao points +{{n}}",
-    "wendao.spiritTree.levelUp": "Tree reached Lv. {{level}}"
+    "wendao.spiritTree.levelUp": "Tree reached Lv. {{level}}",
+    "wendao.newbie.progress": "Step {{step}} / {{total}}",
+    "wendao.newbie.go": "Go now",
+    "wendao.newbie.collapse": "Hide beginner guide",
+    "wendao.newbie.completed": "A glimpse of the Dao",
+    "wendao.newbie.create_hero.title": "Choose your path",
+    "wendao.newbie.create_hero.hint": "Pick a path in Expeditions to create your hero.",
+    "wendao.newbie.first_battle.title": "First battle",
+    "wendao.newbie.first_battle.hint": "Take the Master’s Token and defeat the Green Mud Fiend on the back hill.",
+    "wendao.newbie.cave_awakening.title": "Explore your abode",
+    "wendao.newbie.cave_awakening.hint": "Shake the Ancient Spirit Tree or build a room.",
+    "wendao.newbie.craft_or_brew.title": "Alchemy and artifacts",
+    "wendao.newbie.craft_or_brew.build": "Build the Elixir Chamber to brew, shaking the tree again if you need supplies.",
+    "wendao.newbie.craft_or_brew.hint": "Start a brew, using herbs from the Codex’s first-win reward if needed.",
+    "wendao.newbie.craft_or_brew.refine": "Refine one of your treasures in the Artifact Chamber.",
+    "wendao.newbie.enter_sect.title": "At the sect gates",
+    "wendao.newbie.enter_sect.hint": "Join a sect or complete a daily chore as an independent cultivator."
   }
 }

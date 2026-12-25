@@ -3,6 +3,7 @@ package wendao
 import (
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -317,4 +318,118 @@ func TestGuideByIdentityStates(t *testing.T) {
 		assert.Equal(t, []string{"hero", "win", "build", "dispatch", "garden", "break", "abyss"}, guideKeys(guide))
 		assert.Empty(t, doneKeys(guide))
 	})
+}
+
+func TestNewbieTrackFromCreationToSect(t *testing.T) {
+	save := &Save{}
+	keys := []string{"create_hero", "first_battle", "cave_awakening", "craft_or_brew", "enter_sect"}
+	check := func(step int, part, view string) {
+		t.Helper()
+		before, err := save.Encode()
+		require.NoError(t, err)
+		agenda := save.Agenda(0, "d1")
+		after, err := save.Encode()
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+		assert.NotContains(t, after, "newbie_track")
+		track := agenda.NewbieTrack
+		require.NotNil(t, track)
+		assert.False(t, track.Completed)
+		assert.Equal(t, step, track.Step)
+		assert.Equal(t, 5, track.Total)
+		assert.Equal(t, step-1, track.DoneCount)
+		assert.Equal(t, keys[step-1], track.CurrentKey)
+		assert.Equal(t, part, track.TargetPart)
+		assert.Equal(t, view, track.TargetView)
+		require.Len(t, track.Steps, len(keys))
+		for i, key := range keys {
+			assert.Equal(t, NewbieStep{Key: key, Done: i < step-1}, track.Steps[i])
+		}
+		payload, err := common.Marshal(agenda)
+		require.NoError(t, err)
+		assert.Contains(t, string(payload), `"newbie_track":{`)
+		data, err := common.Marshal(track)
+		require.NoError(t, err)
+		assert.Less(t, len(data), 500)
+	}
+
+	check(1, "journey", "create")
+	save, err := ParseSave("")
+	require.NoError(t, err)
+	save.Sect = NewStorehouse(1, 0)
+	heroAct(t, save, HeroAction{Type: "create", Class: dungeon.ClassWarrior})
+	check(2, "journey", "map")
+	heroAct(t, save, HeroAction{Type: "visit", Node: "c1_oath"})
+	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
+	winHeroBattle(t, save, 0)
+	check(3, "cave", "rooms")
+	heroAct(t, save, HeroAction{Type: "shake_spirit_tree"})
+	check(4, "cave", "rooms")
+	save.Sect.Res = Cost{Stone: 260, Herb: 260, Ore: 40}
+	heroAct(t, save, HeroAction{Type: "room", Item: RoomFurnace})
+	check(4, "cave", "furnace")
+	heroAct(t, save, HeroAction{Type: "brew", Item: ElixirTemper, Fire: FireSteady})
+	check(5, "sect", "overview")
+	require.NoError(t, save.JoinSect("tianjian", 1))
+	agenda := save.Agenda(1, "d1")
+	require.NotNil(t, agenda.NewbieTrack)
+	assert.True(t, agenda.NewbieTrack.Completed)
+	assert.Equal(t, 5, agenda.NewbieTrack.DoneCount)
+	assert.Empty(t, agenda.NewbieTrack.CurrentKey)
+	assert.Empty(t, agenda.NewbieTrack.TargetPart)
+	assert.Zero(t, save.Rift.Runs)
+	payload, err := common.Marshal(agenda)
+	require.NoError(t, err)
+	assert.NotContains(t, string(payload), "newbie_track", "完成后不增加响应体积")
+}
+
+func TestNewbieTrackAlternatePaths(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		hero Hero
+	}{
+		{"炼成丹药", Hero{Mastery: map[string]int{ElixirGuard: 1}}},
+		{"服丹", Hero{QiReady: 1}},
+		{"淬体", Hero{Tempered: 2}},
+		{"本命法器", Hero{GearBag: []*Gear{{Id: 1}}}},
+		{"祭炼", Hero{Refine: map[string]int{"relic": 1}}},
+		{"开脉", Hero{Meridians: map[string]int{MeridianRen: 1}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save, err := ParseSave("")
+			require.NoError(t, err)
+			save.Hero = &tc.hero
+			save.Hero.Stats.Wins = 1
+			save.Hero.Cave = map[string]int{RoomQuiet: 1}
+			save.Sect = NewStorehouse(1, 0)
+			save.Sect.Daily.Tasks = []DailyTask{{Key: TaskJourney, Have: 1, Need: 2}}
+			track := save.Agenda(0, "d1").NewbieTrack
+			require.NotNil(t, track)
+			assert.Equal(t, "enter_sect", track.CurrentKey)
+			save.Sect.Daily.Tasks[0].Have++
+			assert.True(t, save.Agenda(0, "d1").NewbieTrack.Completed, "散修做完功课即可，无需领取")
+		})
+	}
+}
+
+func TestNewbieTrackCountsOutOfOrderAndVeteranProgress(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	require.NotEmpty(t, save.Sect.Disciples)
+	track := save.Agenda(0, "d1").NewbieTrack
+	require.NotNil(t, track)
+	assert.Equal(t, 2, track.Step)
+	assert.Equal(t, 2, track.DoneCount)
+	assert.True(t, track.Steps[4].Done)
+	save.Hero.Stats.Wins = 100
+	save.Hero.Cave = map[string]int{RoomForge: 1}
+	save.Hero.Refine = map[string]int{save.Hero.Relics[0]: 0}
+	track = save.Agenda(0, "d1").NewbieTrack
+	assert.Equal(t, 4, track.Step)
+	assert.Equal(t, "forge", track.TargetView)
+	save.Hero.GearBag = []*Gear{{Id: 1}}
+	save.Hero.Realm = MaxRealm
+	assert.Zero(t, save.Rift.Runs)
+	assert.True(t, save.Agenda(0, "d1").NewbieTrack.Completed)
+	save.Sect.Disciples = nil
+	assert.Equal(t, "enter_sect", save.Agenda(0, "d1").NewbieTrack.CurrentKey)
 }

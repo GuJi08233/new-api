@@ -12883,6 +12883,22 @@
     "wendao.spiritTree.gear": "{{slot}} · {{quality}}",
     "wendao.spiritTree.overflow": "Túi đầy · Nung {{gear}} thành khí hồn +{{n}}",
     "wendao.spiritTree.road": "Điểm đạo hạnh +{{n}}",
-    "wendao.spiritTree.levelUp": "Cây lên cấp {{level}}"
+    "wendao.spiritTree.levelUp": "Cây lên cấp {{level}}",
+    "wendao.newbie.progress": "Bước {{step}} / {{total}}",
+    "wendao.newbie.go": "Đi ngay",
+    "wendao.newbie.collapse": "Ẩn hướng dẫn tân thủ",
+    "wendao.newbie.completed": "Thoáng thấy Đại Đạo",
+    "wendao.newbie.create_hero.title": "Chọn đường tu tiên",
+    "wendao.newbie.create_hero.hint": "Chọn một đạo lộ trong Lịch luyện để tạo nhân vật.",
+    "wendao.newbie.first_battle.title": "Trận đầu ở hậu sơn",
+    "wendao.newbie.first_battle.hint": "Nhận Tông chủ lệnh rồi đánh bại Thanh nê quái ở hậu sơn.",
+    "wendao.newbie.cave_awakening.title": "Khám phá động phủ",
+    "wendao.newbie.cave_awakening.hint": "Lắc Linh Thụ Thái Cổ hoặc mở một gian phòng.",
+    "wendao.newbie.craft_or_brew.title": "Nhập môn đan khí",
+    "wendao.newbie.craft_or_brew.build": "Mở Đan thất để luyện đan và lắc cây thêm nếu thiếu nguyên liệu.",
+    "wendao.newbie.craft_or_brew.hint": "Chọn đan phương và khai lò, nếu thiếu linh thảo hãy nhận thưởng trận thắng đầu trong Đồ Giám.",
+    "wendao.newbie.craft_or_brew.refine": "Tế luyện một pháp bảo đang có trong Khí thất.",
+    "wendao.newbie.enter_sect.title": "Trước cổng tông môn",
+    "wendao.newbie.enter_sect.hint": "Gia nhập tông môn hoặc làm một công khóa hằng ngày với tư cách tán tu."
   }
 }

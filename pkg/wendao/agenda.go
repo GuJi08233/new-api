@@ -1,12 +1,13 @@
 package wendao
 
-// 问道页顶上的「当前目标」与「待办」。目标是主角眼下的主线与进行中的活动；待办是四个板块里现在
+// 问道页顶上的「当前目标」与「待办」。目标是主角眼下的主线与进行中的活动；待办是五个板块里现在
 // 就能处理的事：丹炉出丹、派遣回山、灵田成熟、奇遇等着拿主意……都只是提示，页面点了跳到对应的板块与页签，能不能做仍由
 // 各自的操作接口判断。
 
-// 问道页的四个板块。
+// 问道页的五个板块。
 const (
 	PartJourney = "journey"
+	PartCave    = "cave"
 	PartWorld   = "world"
 	PartSect    = "sect"
 	PartAbyss   = "abyss"
@@ -48,10 +49,98 @@ type Todo struct {
 
 // Agenda 是目标与按急迫程度排好的待办，加上入门指引(Guide)；离开很久刚回来时 Back 是这一次补算的说明。
 type Agenda struct {
-	Goal  Goal          `json:"goal"`
-	Todos []Todo        `json:"todos"`
-	Guide []GuideStep   `json:"guide"`
-	Back  *ReturnReport `json:"back,omitempty"`
+	Goal        Goal             `json:"goal"`
+	Todos       []Todo           `json:"todos"`
+	Guide       []GuideStep      `json:"guide"`
+	NewbieTrack *NewbieTrackView `json:"newbie_track,omitzero"`
+	Back        *ReturnReport    `json:"back,omitempty"`
+}
+
+// NewbieTrackView 只给第一个未完成的目标附上跳转信息。提前做完的步骤也计入 DoneCount。
+type NewbieTrackView struct {
+	Step       int          `json:"step"`
+	Total      int          `json:"total"`
+	DoneCount  int          `json:"done_count"`
+	CurrentKey string       `json:"current_key"`
+	TargetPart string       `json:"target_part"`
+	TargetView string       `json:"target_view"`
+	Completed  bool         `json:"completed"`
+	Steps      []NewbieStep `json:"steps"`
+}
+
+type NewbieStep struct {
+	Key  string `json:"key"`
+	Done bool   `json:"done"`
+}
+
+// IsZero 让 Agenda 在序列化时省去已完成的引导，页面只在进行中的引导消失时提示一次。
+func (v *NewbieTrackView) IsZero() bool { return v == nil || v.Completed }
+
+// 开炉就算入门，无需等数小时出丹。创角自带的法宝和储物处赠送的丹药不算。
+func (h *Hero) hasCraftedOrBrewed() bool {
+	if len(h.Furnaces) > 0 || h.QiReady > 0 || h.Tempered > 0 || h.Golden > 0 || len(h.Buffs) > 0 ||
+		len(h.GearBag) > 0 || h.MeridianTotalLevels() > 0 {
+		return true
+	}
+	for _, levels := range []map[string]int{h.Mastery, h.Refine, h.Bless} {
+		for _, level := range levels {
+			if level > 0 {
+				return true
+			}
+		}
+	}
+	for _, stock := range h.Elixirs {
+		if stock[GradeLow] > 0 || stock[GradeMid] > 0 || stock[GradeHigh] > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (sv *Save) newbieTrack() *NewbieTrackView {
+	h, s := sv.Hero, sv.Sect
+	awakened := h != nil && (h.CaveTotalLevels() > 0 || (h.SpiritTree != nil && h.SpiritTree.TotalShakes > 0))
+	crafted := h != nil && h.hasCraftedOrBrewed()
+	joined := h != nil && h.Path != nil && h.Path.Sect != ""
+	if s != nil {
+		joined = joined || (s.IsFounded() && len(s.Disciples) > 0) || s.Daily.Chest || s.Daily.Streak > 0
+		for _, task := range s.Daily.Tasks {
+			joined = joined || task.Claimed || (task.Need > 0 && task.Have >= task.Need)
+			crafted = crafted || (task.Key == TaskCraft && task.Have > 0)
+		}
+	}
+
+	// 未开辟丹室时先定位到屋子，避免把刚摇过树的玩家带到锁住的丹炉。
+	craftView := "rooms"
+	if h != nil && h.Cave[RoomFurnace] > 0 {
+		craftView = "furnace"
+	} else if h != nil && h.Cave[RoomForge] > 0 {
+		craftView = "forge"
+	}
+	steps := [...]struct {
+		key, part, view string
+		done            bool
+	}{
+		{"create_hero", PartJourney, "create", h != nil},
+		{"first_battle", PartJourney, "map", h != nil && h.Stats.Wins > 0},
+		{"cave_awakening", PartCave, "rooms", awakened},
+		{"craft_or_brew", PartCave, craftView, crafted},
+		{"enter_sect", PartSect, "overview", joined},
+	}
+	track := &NewbieTrackView{Total: len(steps), Steps: make([]NewbieStep, len(steps))}
+	for i, step := range steps {
+		track.Steps[i] = NewbieStep{Key: step.key, Done: step.done}
+		if step.done {
+			track.DoneCount++
+		} else if track.Step == 0 {
+			track.Step, track.CurrentKey = i+1, step.key
+			track.TargetPart, track.TargetView = step.part, step.view
+		}
+	}
+	if track.DoneCount == track.Total {
+		track.Step, track.Completed = track.Total, true
+	}
+	return track
 }
 
 // comebackShown 是回来以后多久之内还在问道页顶上说明补算了多少。
@@ -59,7 +148,10 @@ const comebackShown = 30 * 60
 
 // Agenda 按 now 时刻的存档算出目标与待办，不改存档。调用方先结算到 now，回流说明只读持久化的 Save.Back，不能在预览时新建。
 func (sv *Save) Agenda(now int64, day string) Agenda {
-	agenda := Agenda{Goal: sv.heroGoal(), Todos: sv.todos(now, day), Guide: sv.guide()}
+	agenda := Agenda{
+		Goal: sv.heroGoal(), Todos: sv.todos(now, day),
+		Guide: sv.guide(), NewbieTrack: sv.newbieTrack(),
+	}
 	if back := sv.Back; back != nil && !back.Seen && now >= back.At && now-back.At <= comebackShown {
 		agenda.Back = back
 	}
@@ -80,12 +172,13 @@ type GuideStep struct {
 // 已开宗掌门维持包含宗门建筑、派遣与灵田在内的七步经营指引。每一步都按存档里已经做到的事打勾，刷新以后不会从头再来。
 func (sv *Save) guide() []GuideStep {
 	s, h := sv.Sect, sv.Hero
+	riftDone := sv.Rift != nil && sv.Rift.Runs > 0
 	if s == nil || !s.IsFounded() {
 		return []GuideStep{
 			{Key: "hero", Done: h != nil, Part: PartJourney},
 			{Key: "win", Done: h != nil && h.Stats.Wins > 0, Part: PartJourney, Tab: "map"},
 			{Key: "break", Done: h != nil && h.Realm >= 1, Part: PartJourney},
-			{Key: "abyss", Done: sv.Rift.Runs > 0, Part: PartAbyss},
+			{Key: "abyss", Done: riftDone, Part: PartAbyss},
 		}
 	}
 	built, dispatched, planted := false, false, false
@@ -101,7 +194,7 @@ func (sv *Save) guide() []GuideStep {
 		{Key: "dispatch", Done: dispatched, Part: PartSect, Tab: "missions"},
 		{Key: "garden", Done: planted, Part: PartSect, Tab: "garden"},
 		{Key: "break", Done: h != nil && h.Realm >= 1, Part: PartJourney},
-		{Key: "abyss", Done: sv.Rift.Runs > 0, Part: PartAbyss},
+		{Key: "abyss", Done: riftDone, Part: PartAbyss},
 	}
 }
 
@@ -148,7 +241,7 @@ func (sv *Save) heroGoal() Goal {
 	return Goal{Key: "summit", Part: PartJourney, Tab: "steps"}
 }
 
-// todos 是四个板块现在能处理的事，按急迫程度排：有时限或在等着的在前，空着的丹炉、田地在后(付得起最便宜的丹方、灵种时
+// todos 是五个板块现在能处理的事，按急迫程度排：有时限或在等着的在前，空着的丹炉、田地在后(付得起最便宜的丹方、灵种时
 // 才提)。主角在打仗时只能打完再说，历练的待办先不提。
 func (sv *Save) todos(now int64, day string) []Todo {
 	todos := []Todo{}

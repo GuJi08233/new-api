@@ -1,0 +1,118 @@
+.wd-newbie-track {
+  grid-area: strip;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--wd-line);
+  background:
+    linear-gradient(100deg, var(--wd-jade-soft), transparent 80%),
+    var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wd-newbie-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-newbie-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+}
+
+.wd-newbie-heading strong,
+.wd-newbie-complete {
+  font: 700 15px/1.4 var(--wd-serif);
+  color: var(--wd-ink);
+}
+
+.wd-newbie-copy p {
+  margin: 2px 0 0;
+}
+
+.wd-newbie-dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wd-newbie-dots > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--wd-ink-3);
+}
+
+.wd-newbie-dots > [data-done='true'] {
+  background: var(--wd-jade);
+  box-shadow: none;
+}
+
+.wd-newbie-dots > [aria-current='step'] {
+  background: var(--wd-red);
+  box-shadow:
+    0 0 0 2px var(--wd-paper),
+    0 0 0 3px var(--wd-red);
+}
+
+.wd-newbie-go,
+.wd-newbie-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.wd-newbie-go {
+  padding: 6px 12px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wd-newbie-go:hover {
+  background: var(--wd-red-btn-hover);
+}
+
+.wd-newbie-collapse {
+  width: 32px;
+  background: transparent;
+  color: var(--wd-ink-2);
+}
+
+.wd-newbie-collapse:hover {
+  background: var(--wd-jade-soft);
+}
+
+.wd-newbie-complete {
+  justify-content: center;
+  color: var(--wd-jade);
+}
+
+@container wendao-phone (max-width: 480px) {
+  .wd-newbie-track {
+    gap: 4px;
+    padding: 6px 4px 6px 10px;
+  }
+
+  .wd-newbie-heading strong {
+    width: 100%;
+  }
+
+  .wd-newbie-go {
+    padding-inline: 9px;
+  }
+}

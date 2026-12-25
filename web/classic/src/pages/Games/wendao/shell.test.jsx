@@ -740,6 +740,90 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     expect(fill.props.style.width).toBe('80%');
   });
 
+  test('HUD 新手目标独占动态条，点击后定位当前历练节点、洞府分区和宗门身份页', async () => {
+    const steps = [
+      'create_hero',
+      'first_battle',
+      'cave_awakening',
+      'craft_or_brew',
+      'enter_sect',
+    ];
+    const targets = [
+      [2, 'journey', 'map', { tab: 'map', node: 'c1_oath' }],
+      [2, 'journey', 'map', { tab: 'map', node: 'c1_backhill' }],
+      [3, 'cave', 'rooms', { view: 'rooms' }],
+      [4, 'cave', 'furnace', { view: 'furnace' }],
+      [5, 'sect', 'overview', { tab: 'overview' }],
+    ];
+    let current = targets[0];
+    postHandler = () => {
+      const [step, part, view, { node }] = current;
+      return ok({
+        goal: {
+          key: 'node',
+          part: 'journey',
+          tab: 'map',
+          s: node ?? 'c1_town',
+          n: 0,
+        },
+        todos: [],
+        guide: [],
+        newbie_track: {
+          step,
+          total: steps.length,
+          done_count: step - 1,
+          current_key: steps[step - 1],
+          target_part: part,
+          target_view: view,
+          completed: false,
+          steps: steps.map((key, i) => ({ key, done: i < step - 1 })),
+        },
+      });
+    };
+    let store;
+    function Probe() {
+      store = useWendao();
+      return null;
+    }
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoStoreProvider>
+              <WendaoPhoneShell>
+                <Probe />
+              </WendaoPhoneShell>
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+    expect(
+      rendered.root.findAllByProps({ className: 'wd-context-action' }),
+    ).toHaveLength(0);
+    for (const target of targets) {
+      if (target !== current) {
+        current = target;
+        await act(async () => {
+          await store.loadAgenda();
+        });
+      }
+      const button = rendered.root.findByProps({ className: 'wd-newbie-go' });
+      act(() => button.props.onClick());
+      const [, part, , focus] = target;
+      expect(store.part).toBe(part);
+      expect(store.focus).toMatchObject({ part, ...focus });
+    }
+    act(() =>
+      rendered.root
+        .findByProps({ className: 'wd-newbie-collapse' })
+        .props.onClick(),
+    );
+    expect(
+      rendered.root.findAllByProps({ className: 'wd-context-action' }),
+    ).toHaveLength(1);
+  });
+
   test('ContextStrip 战斗优先于游历/目标，支持一键跳转与折叠展开', async () => {
     const ctx = makeContext({
       heroState: {

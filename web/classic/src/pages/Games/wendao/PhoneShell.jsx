@@ -64,6 +64,7 @@ import {
 } from './AgendaReport';
 import BottomDock from './BottomDock';
 import CodexPanel from './CodexPanel';
+import NewbieTrack from './NewbieTrack';
 import RankingsPanel from './RankingsPanel';
 import RoadPanel from './RoadPanel';
 import PhoneSheet from './Sheet';
@@ -296,7 +297,11 @@ export const ContextStrip = () => {
         view: 'meditation',
       },
     };
-  } else if (agenda?.goal?.key === 'summit') {
+  }
+
+  // 战斗、游历与打坐保留原入口，其余时间新手引导与普通目标只显示一个。
+  const hasActivity = Boolean(item);
+  if (!hasActivity && agenda?.goal?.key === 'summit') {
     const summitRec = selectSummitRecommendation({
       agenda,
       hero,
@@ -315,7 +320,7 @@ export const ContextStrip = () => {
         target: summitRec.primary.target,
       };
     }
-  } else if (agenda?.goal) {
+  } else if (!hasActivity && agenda?.goal) {
     const text = goalText(agenda.goal, t, agendaText);
     if (text) {
       item = {
@@ -327,11 +332,8 @@ export const ContextStrip = () => {
     }
   }
 
-  if (!item) return null;
-
-  const { Icon } = item;
-
-  return (
+  const Icon = item?.Icon;
+  const strip = item && (
     <div
       className={`wd-context-strip${item.urgent ? ' is-urgent' : ''}${collapsed ? ' is-collapsed' : ''}`}
       data-testid='wendao-context-strip'
@@ -365,6 +367,11 @@ export const ContextStrip = () => {
         )}
       </button>
     </div>
+  );
+  return (
+    <NewbieTrack track={agenda?.newbie_track} go={go} paused={hasActivity}>
+      {strip}
+    </NewbieTrack>
   );
 };
 

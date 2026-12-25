@@ -12415,6 +12415,22 @@
     "wendao.spiritTree.gear": "{{slot}} · {{quality}}",
     "wendao.spiritTree.overflow": "Рюкзак полон · {{gear}} переплавлено в сущность артефакта +{{n}}",
     "wendao.spiritTree.road": "Очки Дао +{{n}}",
-    "wendao.spiritTree.levelUp": "Дерево достигло ур. {{level}}"
+    "wendao.spiritTree.levelUp": "Дерево достигло ур. {{level}}",
+    "wendao.newbie.progress": "Шаг {{step}} / {{total}}",
+    "wendao.newbie.go": "Перейти",
+    "wendao.newbie.collapse": "Скрыть подсказки для новичков",
+    "wendao.newbie.completed": "Первый проблеск Дао",
+    "wendao.newbie.create_hero.title": "Выбор пути",
+    "wendao.newbie.create_hero.hint": "Выберите путь в разделе «Странствия», чтобы создать героя.",
+    "wendao.newbie.first_battle.title": "Первый бой",
+    "wendao.newbie.first_battle.hint": "Возьмите жетон главы и победите зелёную грязевую тварь на задворках.",
+    "wendao.newbie.cave_awakening.title": "Знакомство с обителью",
+    "wendao.newbie.cave_awakening.hint": "Потрясите древнее духовное дерево или постройте комнату.",
+    "wendao.newbie.craft_or_brew.title": "Алхимия и артефакты",
+    "wendao.newbie.craft_or_brew.build": "Постройте покой эликсиров и потрясите дерево, если не хватает материалов.",
+    "wendao.newbie.craft_or_brew.hint": "Начните варку, а если не хватает трав, заберите награду за первую победу в Кодексе.",
+    "wendao.newbie.craft_or_brew.refine": "Улучшите одно из своих сокровищ в покое артефактов.",
+    "wendao.newbie.enter_sect.title": "У врат секты",
+    "wendao.newbie.enter_sect.hint": "Вступите в секту или выполните одно ежедневное дело в одиночку."
   }
 }

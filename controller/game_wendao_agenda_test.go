@@ -232,3 +232,42 @@ func TestWendaoReturnSurvivesEitherHeartbeatOrder(t *testing.T) {
 		})
 	}
 }
+
+// 线上页面从心跳取引导，验证 Gin 的实际响应与持久化存档、游戏币账本互相独立。
+func TestWendaoNewbieTrackThroughAgenda(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Stats.Wins = 1
+		save.Hero.SpiritTree = &wendao.SpiritTreeState{TotalShakes: 1}
+		save.Hero.Meridians = map[string]int{wendao.MeridianRen: 1}
+	})
+
+	active := player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
+	track, ok := active["newbie_track"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "enter_sect", track["current_key"])
+	assert.Equal(t, "sect", track["target_part"])
+	assert.Equal(t, false, track["completed"])
+	stored, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.NotContains(t, stored, "newbie_track")
+
+	editWendao(t, player, func(save *wendao.Save) {
+		require.NoError(t, save.JoinSect("tianjian", common.GetTimestamp()))
+	})
+	for _, response := range []map[string]any{
+		player.ok(http.MethodGet, agendaBase, nil),
+		player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{}),
+	} {
+		assert.NotContains(t, response, "newbie_track")
+		assert.Contains(t, response, "goal")
+		assert.Contains(t, response, "todos")
+	}
+	assert.Zero(t, player.balance())
+	var logs int64
+	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", player.user.Id).Count(&logs).Error)
+	assert.Zero(t, logs)
+}

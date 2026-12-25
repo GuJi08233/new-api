@@ -12395,6 +12395,22 @@
     "wendao.spiritTree.gear": "{{slot}} · {{quality}}",
     "wendao.spiritTree.overflow": "Sac plein · {{gear}} converti en essence d’artefact +{{n}}",
     "wendao.spiritTree.road": "Points de Dao +{{n}}",
-    "wendao.spiritTree.levelUp": "Arbre au niveau {{level}}"
+    "wendao.spiritTree.levelUp": "Arbre au niveau {{level}}",
+    "wendao.newbie.progress": "Étape {{step}} / {{total}}",
+    "wendao.newbie.go": "Y aller",
+    "wendao.newbie.collapse": "Masquer le guide de début",
+    "wendao.newbie.completed": "Un aperçu du Dao",
+    "wendao.newbie.create_hero.title": "Choisir sa voie",
+    "wendao.newbie.create_hero.hint": "Choisissez une voie dans Expéditions pour créer votre héros.",
+    "wendao.newbie.first_battle.title": "Premier combat",
+    "wendao.newbie.first_battle.hint": "Prenez le sceau du maître et battez le démon de boue verte sur la colline.",
+    "wendao.newbie.cave_awakening.title": "Explorer la demeure",
+    "wendao.newbie.cave_awakening.hint": "Secouez l’Arbre spirituel antique ou bâtissez une pièce.",
+    "wendao.newbie.craft_or_brew.title": "Élixirs et artefacts",
+    "wendao.newbie.craft_or_brew.build": "Bâtissez la salle des élixirs et secouez l’arbre si vous manquez de matériaux.",
+    "wendao.newbie.craft_or_brew.hint": "Lancez une préparation en utilisant au besoin les herbes de la première victoire du Codex.",
+    "wendao.newbie.craft_or_brew.refine": "Raffinez un de vos trésors dans la salle des artefacts.",
+    "wendao.newbie.enter_sect.title": "Aux portes de la secte",
+    "wendao.newbie.enter_sect.hint": "Rejoignez une secte ou accomplissez une tâche du jour en solitaire."
   }
 }
