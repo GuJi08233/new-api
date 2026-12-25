@@ -11,63 +11,81 @@
     </style>
     <script>
       (function () {
-        try {
-          var VALID = {
-            classic: 1,
-            ocean: 1,
-            emerald: 1,
-            amber: 1,
-            violet: 1,
-            rose: 1,
-            graphite: 1,
-            nord: 1,
-            purcarte: 1,
-            'halo-academy': 1,
-            'comet-twilight': 1,
-            'cyber-hud': 1,
-            'washi-ink': 1,
-            'industrial-ops': 1,
-          };
-          var mode = localStorage.getItem('theme-mode') || 'auto';
-          var preset = localStorage.getItem('theme-preset') || 'classic';
-          if (!VALID[preset]) preset = 'classic';
-          var glass =
-            localStorage.getItem('theme-glass') === 'false' ? 'off' : 'on';
-          var isDark =
-            mode === 'dark' ||
-            (mode !== 'light' &&
+        function safeStorageGet(key, fallback) {
+          try {
+            return localStorage.getItem(key) || fallback;
+          } catch (e) {
+            return fallback;
+          }
+        }
+
+        function prefersDarkMode() {
+          try {
+            return (
               window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var root = document.documentElement;
-          root.dataset.themePreset = preset;
-          root.dataset.themeGlass = glass;
-          if (isDark) {
-            root.classList.add('dark');
-          } else {
-            root.classList.remove('dark');
+              window.matchMedia('(prefers-color-scheme: dark)').matches
+            );
+          } catch (e) {
+            return false;
           }
-          root.style.colorScheme = isDark ? 'dark' : 'light';
-          var META = {
-            classic: ['#F5F7FB', '#0B101B'],
-            ocean: ['#EFF7FA', '#06131C'],
-            emerald: ['#F1F8F5', '#06140F'],
-            amber: ['#FAF6F0', '#14100C'],
-            violet: ['#F6F3FC', '#0E0B1A'],
-            rose: ['#FCF3F6', '#160B10'],
-            graphite: ['#F4F4F5', '#09090B'],
-            nord: ['#ECEFF4', '#1D222C'],
-            purcarte: ['#DCE7FA', '#090F22'],
-            'halo-academy': ['#EAF5FE', '#071120'],
-            'comet-twilight': ['#F7F1FA', '#0C0A1E'],
-            'cyber-hud': ['#EDF3F5', '#060A10'],
-            'washi-ink': ['#F5F1E8', '#141311'],
-            'industrial-ops': ['#EAEAE4', '#111215'],
-          };
-          var metaEl = document.querySelector('meta[name="theme-color"]');
-          if (metaEl && META[preset]) {
-            metaEl.setAttribute('content', META[preset][isDark ? 1 : 0]);
-          }
-        } catch (e) {}
+        }
+
+        var root = document.documentElement;
+        root.dataset.themePreset = 'classic';
+        root.dataset.themeGlass = 'on';
+        root.classList.remove('dark');
+        root.style.colorScheme = 'light';
+
+        var VALID = {
+          classic: 1,
+          ocean: 1,
+          emerald: 1,
+          amber: 1,
+          violet: 1,
+          rose: 1,
+          graphite: 1,
+          nord: 1,
+          purcarte: 1,
+          'halo-academy': 1,
+          'comet-twilight': 1,
+          'cyber-hud': 1,
+          'washi-ink': 1,
+          'industrial-ops': 1,
+        };
+        var mode = safeStorageGet('theme-mode', 'auto');
+        var preset = safeStorageGet('theme-preset', 'classic');
+        if (!Object.prototype.hasOwnProperty.call(VALID, preset)) {
+          preset = 'classic';
+        }
+        var glass = safeStorageGet('theme-glass', 'true');
+        var isDark = mode === 'dark' || (mode !== 'light' && prefersDarkMode());
+        root.dataset.themePreset = preset;
+        root.dataset.themeGlass = glass === 'false' ? 'off' : 'on';
+        if (isDark) {
+          root.classList.add('dark');
+          root.style.colorScheme = 'dark';
+        }
+
+        var META = {
+          classic: ['#F5F7FB', '#0B101B'],
+          ocean: ['#EFF7FA', '#06131C'],
+          emerald: ['#F1F8F5', '#06140F'],
+          amber: ['#FAF6F0', '#14100C'],
+          violet: ['#F6F3FC', '#0E0B1A'],
+          rose: ['#FCF3F6', '#160B10'],
+          graphite: ['#F4F4F5', '#09090B'],
+          nord: ['#ECEFF4', '#1D222C'],
+          purcarte: ['#DCE7FA', '#090F22'],
+          'halo-academy': ['#EAF5FE', '#071120'],
+          'comet-twilight': ['#F7F1FA', '#0C0A1E'],
+          'cyber-hud': ['#EDF3F5', '#060A10'],
+          'washi-ink': ['#F5F1E8', '#141311'],
+          'industrial-ops': ['#EAEAE4', '#111215'],
+        };
+        var metaEl = document.querySelector('meta[name="theme-color"]');
+        if (metaEl && META[preset]) {
+          metaEl.setAttribute('content', META[preset][isDark ? 1 : 0]);
+        }
       })();
     </script>
     <meta

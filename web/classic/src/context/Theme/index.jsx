@@ -63,13 +63,12 @@ const normalizePreset = (value) =>
 
 const normalizeGlass = (value) => value !== 'false';
 
-const getSystemTheme = () => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+const getSystemTheme = (query) => {
+  try {
+    return query?.matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
   }
-  return 'light';
 };
 
 const ThemeContext = createContext(null);
@@ -100,7 +99,17 @@ export const ThemeProvider = ({ children }) => {
   const [theme, _setTheme] = useState(() =>
     normalizeMode(readStorage(STORAGE_KEYS.MODE)),
   );
-  const [systemTheme, setSystemTheme] = useState(getSystemTheme);
+  const [mediaQuery] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.matchMedia?.('(prefers-color-scheme: dark)');
+    } catch {
+      return null;
+    }
+  });
+  const [systemTheme, setSystemTheme] = useState(() =>
+    getSystemTheme(mediaQuery),
+  );
   const [themePreset, _setThemePreset] = useState(() =>
     normalizePreset(readStorage(STORAGE_KEYS.PRESET)),
   );
@@ -136,18 +145,18 @@ export const ThemeProvider = ({ children }) => {
 
   // 监听系统主题变化
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      return undefined;
-    }
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    if (!mediaQuery) return;
     const handleSystemThemeChange = (e) => {
-      setSystemTheme(e.matches ? 'dark' : 'light');
+      setSystemTheme(getSystemTheme(e));
     };
-    mediaQuery.addEventListener('change', handleSystemThemeChange);
-    return () => {
-      mediaQuery.removeEventListener('change', handleSystemThemeChange);
-    };
-  }, []);
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', handleSystemThemeChange);
+      return () =>
+        mediaQuery.removeEventListener('change', handleSystemThemeChange);
+    }
+    mediaQuery.addListener?.(handleSystemThemeChange);
+    return () => mediaQuery.removeListener?.(handleSystemThemeChange);
+  }, [mediaQuery]);
 
   // 跨标签页同步主题设置
   useEffect(() => {
