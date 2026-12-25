@@ -55,6 +55,7 @@ export const GAME_PAGES = {
   futoshiki: lazy(() => import('./futoshiki')),
   mosaic: lazy(() => import('./mosaic')),
   hitori: lazy(() => import('./hitori')),
+  queens: lazy(() => import('./queens')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

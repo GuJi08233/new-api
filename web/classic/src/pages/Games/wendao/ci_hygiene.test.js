@@ -476,6 +476,7 @@ const lightweightGames = [
   'mosaic',
   'hitori',
   'acesup',
+  'queens',
   'yahtzee',
   'pyramid',
 ];
@@ -495,6 +496,7 @@ test.each([
   ['mosaic', '.mosaic-page button'],
   ['hitori', '.hitori-page button'],
   ['acesup', '.acesup-stage button'],
+  ['queens', '.queens-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -521,6 +523,31 @@ test.each([
     expect(staticControls).toContain(controls);
   },
 );
+
+test('彩区皇后按事件更新棋盘，保留布局隔离和 44px 触控区域', () => {
+  for (const file of gameFiles('*.{js,jsx}', 'queens')) {
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source, file).not.toMatch(
+      /\b(?:requestAnimationFrame|setInterval)\s*\(/,
+    );
+  }
+  const css = parse(readFileSync(join(games, 'queens/queens.css'), 'utf8'));
+  const controls = {};
+  const contained = [];
+  css.walkDecls('contain', (decl) => {
+    if (decl.value === 'layout style') contained.push(...decl.parent.selectors);
+  });
+  expect(contained).toContain('.queens-board');
+  css.walkRules('.queens-page :is(button, a)', (rule) => {
+    rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+      controls[prop] = value;
+    });
+  });
+  for (const prop of ['min-width', 'min-height']) {
+    expect(controls[prop]).toMatch(/^\d+px$/);
+    expect(parseInt(controls[prop], 10)).toBeGreaterThanOrEqual(44);
+  }
+});
 
 test('汉诺塔入口和共用文件遵守项目版权、轻量依赖与触控约束', () => {
   const header =
@@ -574,7 +601,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心三十五款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心三十六款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -585,7 +612,7 @@ test('游戏中心三十五款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(35);
+  expect(new Set(gamesToCheck).size).toBe(36);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

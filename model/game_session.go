@@ -321,6 +321,18 @@ func GetUserGameSessionByRequestId(userId int, game string, requestId string) (*
 	return findGameSessionByRequestIdTx(DB, userId, game, requestId)
 }
 
+// GetLatestGameSession 取最后开的一局，不按状态过滤。并发开局可能留下旧的进行中对局，
+// 即使新局已经结束，旧局也不能再结算或恢复。
+func GetLatestGameSession(userId int, game string) (*GameSession, error) {
+	var sessions []GameSession
+	err := DB.Where("user_id = ? AND game = ?", userId, game).
+		Order("id desc").Limit(1).Find(&sessions).Error
+	if err != nil || len(sessions) == 0 {
+		return nil, err
+	}
+	return &sessions[0], nil
+}
+
 // GetPlayingGameSession 返回用户在某个游戏里进行中的一局，没有时返回 nil。
 func GetPlayingGameSession(userId int, game string) (*GameSession, error) {
 	var sessions []GameSession

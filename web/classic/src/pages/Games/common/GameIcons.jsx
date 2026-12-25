@@ -1408,6 +1408,62 @@ export const HitoriIcon = createGameIcon('HitoriIcon', (id) => (
   </>
 ));
 
+
+// 彩区皇后。棋盘棋子和入口徽章共用镶嵌宝石的金冠。
+export const QueensCrown = createGameIcon('QueensCrown', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}gold`} x1='0' y1='0' x2='.32' y2='1'>
+        <stop stopColor='#fffbd7' />
+        <stop offset='.48' stopColor='#ffdc67' />
+        <stop offset='1' stopColor='#f39321' />
+      </linearGradient>
+    </defs>
+    <g
+      stroke='#452845'
+      strokeWidth='1.7'
+      strokeLinejoin='round'
+      fill={`url(#${id}gold)`}
+    >
+      <path d='M6 23 3 9l7.8 5L16 5l5.2 9L29 9l-3 14Z' />
+      <rect x='5.5' y='22' width='21' height='5' rx='2' />
+      <circle cx='3.4' cy='9.2' r='2.1' />
+      <circle cx='28.6' cy='9.2' r='2.1' />
+      <circle cx='16' cy='5.5' r='2.4' />
+      <path d='m16 12-3 4 3 4 3-4Z' fill='#7954cd' strokeWidth='1.3' />
+    </g>
+    <path
+      d='m6.3 13.4 1.4 6M9 24h7'
+      stroke='#fff8c7'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+  </>
+));
+
+export const QueensIcon = createGameIcon('QueensIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}violet`} x2='.6' y2='1'>
+        <stop stopColor='#8b72e8' />
+        <stop offset='1' stopColor='#50309a' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1'
+      y='1'
+      width='30'
+      height='30'
+      rx='7'
+      fill={`url(#${id}violet)`}
+    />
+    <path d='M3 8a5 5 0 0 1 5-5h8v7h-6v7H3Z' fill='#87e4cf' />
+    <path d='M29 24a5 5 0 0 1-5 5h-8v-7h6v-7h7Z' fill='#ffadbb' />
+    <path d='m24 2 1.2 3L28 6l-2.8 1-1.2 3-1-3-3-1 3-1Z' fill='#fffbe1' />
+    <QueensCrown x='3' y='3' size={26} />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3950,6 +4006,7 @@ export const BESPOKE_GAME_ICONS = {
   futoshiki: FutoshikiIcon,
   mosaic: MosaicIcon,
   hitori: HitoriIcon,
+  queens: QueensIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

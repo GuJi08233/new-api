@@ -6117,3 +6117,66 @@ test('Aces Up has all 63 labels and matching placeholders beyond the protected k
     }
   }
 });
+
+test('Queens uses the same localized rules, cell labels and controls in all seven locales', () => {
+  const prefix = 'games.queens.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/queens/index.jsx',
+    'pages/Games/queens/QueensGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.queens\.[^'"]+)['"]/g,
+    ))
+      used.add(match[1]);
+  }
+  expect(used.size).toBe(52);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  expect(source[prefix + 'name']).toBe('彩区皇后');
+  expect(english[prefix + 'name']).toBe('Colored Queens');
+  const variables = {
+    recover: ['id'],
+    cell: ['col', 'mark', 'region', 'row'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(
+          /[区门进阶师难游戏币额关启声载开继续盘这将数过请复储页丢还结奖规则题线邻触动键换点击标记个销级认试为发侧传较]/u,
+        );
+    }
+  }
+});
