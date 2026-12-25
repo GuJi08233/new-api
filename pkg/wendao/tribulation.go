@@ -49,8 +49,12 @@ type TribulationView struct {
 
 // 三雷依次考验肉身、心志与心魔。引阵卸力必过，只有硬抗掷骰。
 func (trial TribulationTrial) bodyChance() int {
+	// 与应雷时的范围校验一致，异常旧档不能参与乘法或获得虚假的成功率。
+	if trial.Strike < 0 || trial.Strike > tribulationStrikes {
+		return 0
+	}
 	chance := 90 - 5*(max(1, trial.Strike)-1)
-	if trial.Warded {
+	if trial.Strike > 0 && trial.Warded {
 		chance += tribulationWardBonus
 	}
 	return chance

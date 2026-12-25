@@ -14540,6 +14540,21 @@
     "wendao.artifactCompare.equip": "Equip {{slot}}",
     "wendao.artifactCompare.clear": "Clear preview",
     "wendao.artifactCompare.emptyHint": "Choose an unequipped artifact to compare bonuses and set effects.",
-    "wendao.artifactCompare.noCandidates": "No unequipped artifacts in your bag."
+    "wendao.artifactCompare.noCandidates": "No unequipped artifacts in your bag.",
+    "wendao.tribulationPrep.title": "Trial preview",
+    "wendao.tribulationPrep.grade": "Grade {{grade}}",
+    "wendao.tribulationPrep.readiness": "Chance to endure",
+    "wendao.tribulationPrep.resistance": "Lightning ward +{{n}} percentage points",
+    "wendao.tribulationPrep.locked": "Reach this realm to unlock the trial",
+    "wendao.tribulationPrep.complete": "All six seals earned. Trials complete!",
+    "wendao.tribulationPrep.hp": "HP left",
+    "wendao.tribulationPrep.defense": "Blocks left",
+    "wendao.tribulationPrep.rule": "Lightning uses no HP or blocks. Neither affects your chance to endure.",
+    "wendao.tribulationPrep.tip.steady": "Deflect for a guaranteed pass and +1 Temper",
+    "wendao.tribulationPrep.tip.heal": "Ward with 1 Rejuvenation Pill for +{{bonus}} percentage points",
+    "wendao.tribulationPrep.tip.stone": "Ward with {{n}} Spirit Stones for +{{bonus}} percentage points",
+    "wendao.tribulationPrep.tip.brew": "Brew a Rejuvenation Pill at the sect’s alchemy hall",
+    "wendao.tribulationPrep.tip.gather": "Collect {{n}} more Spirit Stones on your journey for the ward",
+    "wendao.tribulationPrep.tip.spring": "Upgrade the cave spring for +{{n}} Journey HP"
   }
 }

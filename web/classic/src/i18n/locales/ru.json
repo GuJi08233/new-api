@@ -14446,6 +14446,21 @@
     "wendao.artifactCompare.equip": "Надеть: {{slot}}",
     "wendao.artifactCompare.clear": "Очистить просмотр",
     "wendao.artifactCompare.emptyHint": "Выберите свободный артефакт, чтобы сравнить бонусы и эффекты наборов.",
-    "wendao.artifactCompare.noCandidates": "В сумке нет артефактов для примерки."
+    "wendao.artifactCompare.noCandidates": "В сумке нет артефактов для примерки.",
+    "wendao.tribulationPrep.title": "Прогноз испытания",
+    "wendao.tribulationPrep.grade": "Готовность {{grade}}",
+    "wendao.tribulationPrep.readiness": "Шанс выдержать удар",
+    "wendao.tribulationPrep.resistance": "Защита от молний даёт +{{n}} п. п.",
+    "wendao.tribulationPrep.locked": "Достигните этой ступени, чтобы открыть испытание",
+    "wendao.tribulationPrep.complete": "Все шесть печатей собраны. Испытания пройдены!",
+    "wendao.tribulationPrep.hp": "Запас здоровья",
+    "wendao.tribulationPrep.defense": "Запас блоков",
+    "wendao.tribulationPrep.rule": "Молния не расходует здоровье и блоки. Они не влияют на шанс выдержать удар.",
+    "wendao.tribulationPrep.tip.steady": "Отведите молнию без риска и получите +1 к закалке",
+    "wendao.tribulationPrep.tip.heal": "Потратьте пилюлю омоложения на защиту и повысьте шанс на {{bonus}} п. п.",
+    "wendao.tribulationPrep.tip.stone": "Потратьте {{n}} духовных камней на защиту и повысьте шанс на {{bonus}} п. п.",
+    "wendao.tribulationPrep.tip.brew": "Приготовьте пилюлю омоложения в алхимической мастерской секты",
+    "wendao.tribulationPrep.tip.gather": "Соберите в странствиях ещё {{n}} духовных камней для защиты",
+    "wendao.tribulationPrep.tip.spring": "Улучшите источник в пещере и получите +{{n}} к здоровью в странствиях"
   }
 }

@@ -14485,6 +14485,21 @@
     "wendao.artifactCompare.equip": "穿戴{{slot}}",
     "wendao.artifactCompare.clear": "清空预览",
     "wendao.artifactCompare.emptyHint": "选择未穿戴的法宝，查看属性和五行共鸣变化。",
-    "wendao.artifactCompare.noCandidates": "背包中暂无可试穿的法宝。"
+    "wendao.artifactCompare.noCandidates": "背包中暂无可试穿的法宝。",
+    "wendao.tribulationPrep.title": "渡劫预演",
+    "wendao.tribulationPrep.grade": "备战评级 {{grade}}",
+    "wendao.tribulationPrep.readiness": "硬抗成功率",
+    "wendao.tribulationPrep.resistance": "避雷阵 +{{n}} 个百分点",
+    "wendao.tribulationPrep.locked": "突破到此境后解锁",
+    "wendao.tribulationPrep.complete": "六境道印已齐，渡劫圆满",
+    "wendao.tribulationPrep.hp": "气血余量",
+    "wendao.tribulationPrep.defense": "护心余量（次）",
+    "wendao.tribulationPrep.rule": "天雷不消耗气血或护心次数，两者不影响硬抗成功率。",
+    "wendao.tribulationPrep.tip.steady": "引阵卸力，稳渡此雷 · 淬体 +1",
+    "wendao.tribulationPrep.tip.heal": "用一颗回春丹布阵，硬抗成功率提高 {{bonus}} 个百分点",
+    "wendao.tribulationPrep.tip.stone": "用 {{n}} 灵石布阵，硬抗成功率提高 {{bonus}} 个百分点",
+    "wendao.tribulationPrep.tip.brew": "去宗门丹房炼一颗回春丹备用",
+    "wendao.tribulationPrep.tip.gather": "布阵还差 {{n}} 灵石，去历练收集",
+    "wendao.tribulationPrep.tip.spring": "扩建洞府灵泉，历练气血 +{{n}}"
   }
 }

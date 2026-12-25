@@ -14386,6 +14386,21 @@
     "wendao.artifactCompare.equip": "{{slot}}をそうび",
     "wendao.artifactCompare.clear": "プレビューをクリア",
     "wendao.artifactCompare.emptyHint": "そうびしていないアイテムをえらんで、ボーナスとセットのこうかをくらべましょう。",
-    "wendao.artifactCompare.noCandidates": "バッグにためせるアイテムがありません。"
+    "wendao.artifactCompare.noCandidates": "バッグにためせるアイテムがありません。",
+    "wendao.tribulationPrep.title": "雷の試練プレビュー",
+    "wendao.tribulationPrep.grade": "準備ランク {{grade}}",
+    "wendao.tribulationPrep.readiness": "耐えられる確率",
+    "wendao.tribulationPrep.resistance": "避雷陣で確率が{{n}}ポイント上昇",
+    "wendao.tribulationPrep.locked": "この境地に達すると挑戦できます",
+    "wendao.tribulationPrep.complete": "六つの印がそろい、すべての試練を突破しました",
+    "wendao.tribulationPrep.hp": "残りの体力",
+    "wendao.tribulationPrep.defense": "防げる回数",
+    "wendao.tribulationPrep.rule": "雷で体力や防御回数は減りません。どちらも耐えられる確率には影響しません。",
+    "wendao.tribulationPrep.tip.steady": "雷を受け流して確実に突破し、鍛錬値を1獲得",
+    "wendao.tribulationPrep.tip.heal": "回春丹を1粒使って陣を張ると、成功率が{{bonus}}ポイント上昇",
+    "wendao.tribulationPrep.tip.stone": "霊石を{{n}}個使って陣を張ると、成功率が{{bonus}}ポイント上昇",
+    "wendao.tribulationPrep.tip.brew": "宗門の丹房で回春丹を1粒作っておく",
+    "wendao.tribulationPrep.tip.gather": "陣を張るために旅で霊石をあと{{n}}個集める",
+    "wendao.tribulationPrep.tip.spring": "洞府の霊泉を拡張すると旅の体力が{{n}}増加"
   }
 }

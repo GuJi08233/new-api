@@ -14914,6 +14914,21 @@
     "wendao.artifactCompare.equip": "Mặc {{slot}}",
     "wendao.artifactCompare.clear": "Xóa xem trước",
     "wendao.artifactCompare.emptyHint": "Chọn pháp bảo chưa trang bị để so sánh chỉ số và hiệu ứng bộ.",
-    "wendao.artifactCompare.noCandidates": "Không có pháp bảo để thử trong túi."
+    "wendao.artifactCompare.noCandidates": "Không có pháp bảo để thử trong túi.",
+    "wendao.tribulationPrep.title": "Dự đoán độ kiếp",
+    "wendao.tribulationPrep.grade": "Hạng chuẩn bị {{grade}}",
+    "wendao.tribulationPrep.readiness": "Tỷ lệ chịu sét thành công",
+    "wendao.tribulationPrep.resistance": "Trận tránh sét cộng {{n}} điểm phần trăm",
+    "wendao.tribulationPrep.locked": "Đạt cảnh giới này để mở thử thách",
+    "wendao.tribulationPrep.complete": "Đã đủ đạo ấn của sáu cảnh giới, độ kiếp viên mãn!",
+    "wendao.tribulationPrep.hp": "Sinh lực còn lại",
+    "wendao.tribulationPrep.defense": "Lượt đỡ còn lại",
+    "wendao.tribulationPrep.rule": "Thiên lôi không tiêu hao sinh lực hay lượt đỡ. Cả hai đều không ảnh hưởng đến tỷ lệ chịu sét.",
+    "wendao.tribulationPrep.tip.steady": "Dẫn trận hóa giải để chắc chắn vượt qua và nhận 1 điểm tôi thể",
+    "wendao.tribulationPrep.tip.heal": "Dùng 1 Hồi Xuân Đan lập trận để tăng {{bonus}} điểm phần trăm",
+    "wendao.tribulationPrep.tip.stone": "Dùng {{n}} linh thạch lập trận để tăng {{bonus}} điểm phần trăm",
+    "wendao.tribulationPrep.tip.brew": "Đến đan phòng tông môn luyện một viên Hồi Xuân Đan",
+    "wendao.tribulationPrep.tip.gather": "Đi lịch luyện kiếm thêm {{n}} linh thạch để lập trận",
+    "wendao.tribulationPrep.tip.spring": "Nâng cấp linh tuyền động phủ để tăng {{n}} sinh lực khi lịch luyện"
   }
 }

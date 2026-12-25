@@ -40,7 +40,7 @@ function importsOf(file) {
   return imports.get(file);
 }
 
-test('Round 9–18 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–19 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
@@ -65,6 +65,8 @@ test('Round 9–18 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/GearRatingCard.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',
+    'wendao/journey/TribulationPrepCard.jsx',
+    'wendao/journey/TribulationPanel.jsx',
     'wendao/doufa/BuildGuidePanel.jsx',
     'wendao/doufa/DamageBreakdown.jsx',
     'wendao/doufa/DoufaButton.jsx',

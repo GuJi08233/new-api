@@ -1705,10 +1705,11 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 
 // HeroView 是主角在页面上的样子。Open 是现在能去的节点；Ready 是采集节点下一次能去的时间。
 type HeroView struct {
-	Spark        *SparkView        `json:"spark,omitempty"`
-	TreasureShop *TreasureShopView `json:"treasure_shop,omitempty"`
-	CurioBox     *CurioBoxView     `json:"curio_box,omitempty"`
-	Tribulation  TribulationView   `json:"tribulation"`
+	Spark           *SparkView          `json:"spark,omitempty"`
+	TreasureShop    *TreasureShopView   `json:"treasure_shop,omitempty"`
+	CurioBox        *CurioBoxView       `json:"curio_box,omitempty"`
+	Tribulation     TribulationView     `json:"tribulation"`
+	TribulationPrep TribulationPrepView `json:"tribulation_prep"`
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
 	Identity     string              `json:"identity"`
 	Path         *Path               `json:"path,omitempty"`
@@ -1988,6 +1989,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	if base.Valid() {
 		v.FightMaxHP, v.FightMods = base.PlayerMaxHP(), base.Mods
 	}
+	v.TribulationPrep = v.tribulationPrepView(s)
 	for _, b := range h.Beasts {
 		res := b.resonates(stats.elements)
 		power := b.Power()

@@ -48,6 +48,7 @@ const HeroCard = ({
   pills,
   stone,
   onTribulation,
+  onGo,
   elapsed,
   now,
   busy,
@@ -348,6 +349,8 @@ const HeroCard = ({
           key={hero.realm}
           realm={hero.realm}
           view={hero.tribulation}
+          prep={hero.tribulation_prep}
+          onGo={onGo}
           pills={pills}
           stone={stone}
           now={now}

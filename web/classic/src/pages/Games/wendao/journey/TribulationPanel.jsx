@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -30,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import TribulationPrepCard from './TribulationPrepCard';
 import './tribulation.css';
 
 const sigils = [CloudLightning, Zap, Sun, Snowflake, Star, Orbit];
@@ -47,6 +48,7 @@ function Preparation({ view, pills, stone, busy, onStart }) {
       <div className='jn-thunder-pair'>
         <button
           type='button'
+          data-prep='heal'
           aria-pressed={item === 'heal'}
           disabled={busy || (noPill && item !== 'heal')}
           onClick={() => setItem(item === 'heal' ? '' : 'heal')}
@@ -55,6 +57,7 @@ function Preparation({ view, pills, stone, busy, onStart }) {
         </button>
         <button
           type='button'
+          data-prep='stone'
           aria-pressed={item === 'stone'}
           disabled={busy || (noStone && item !== 'stone')}
           onClick={() => setItem(item === 'stone' ? '' : 'stone')}
@@ -64,6 +67,7 @@ function Preparation({ view, pills, stone, busy, onStart }) {
       </div>
       <button
         className='jn-thunder-start'
+        data-prep='steady'
         type='button'
         disabled={busy || unavailable}
         onClick={() => onStart(item)}
@@ -121,6 +125,7 @@ function StrikeChoices({ trial, busy, onStrike }) {
             key={option}
             type='button'
             className={`is-${option}`}
+            data-prep={option}
             disabled={busy}
             onClick={() => onStrike(option)}
           >
@@ -137,6 +142,8 @@ function StrikeChoices({ trial, busy, onStrike }) {
 export default function TribulationPanel({
   realm,
   view,
+  prep,
+  onGo,
   pills,
   stone,
   now,
@@ -144,13 +151,32 @@ export default function TribulationPanel({
   act,
 }) {
   const { t } = useTranslation();
-  const [expandedRealm, setExpandedRealm] = useState(0);
-  const open = expandedRealm > 0;
-  const selected = expandedRealm || realm;
+  const [selection, setSelection] = useState(null);
+  const rite = useRef(null);
+  const open = Boolean(selection);
+  const nextRealm =
+    Number.isInteger(prep?.realm) &&
+    prep.realm > 0 &&
+    prep.realm <= realm &&
+    !prep.locked
+      ? prep.realm
+      : realm;
+  const selected = selection?.realm || nextRealm;
+  const prepare = useCallback(
+    (tip) => setSelection({ realm: nextRealm, tip }),
+    [nextRealm],
+  );
+  // 建议只定位操作，布阵、开劫与应雷仍由玩家确认。
+  useEffect(() => {
+    if (selection?.tip) {
+      rite.current?.querySelector(`[data-prep="${selection.tip}"]`)?.focus();
+    }
+  }, [selection]);
   const trial = view.trials[selected - 1];
   const earned = view.trials.filter((entry) => entry.seal).length;
   const { seal, strike, temper, ready_at: readyAt } = trial || {};
-  const passed = seal ? 3 : strike ? strike - 1 : 0;
+  const validStrike = Number.isInteger(strike) && strike >= 0 && strike <= 3;
+  const passed = seal ? 3 : validStrike && strike ? strike - 1 : 0;
   const waiting = readyAt > now;
   const quote = {
     expected_realm: realm,
@@ -164,7 +190,7 @@ export default function TribulationPanel({
         className='jn-thunder-heading'
         aria-expanded={open}
         disabled={!realm}
-        onClick={() => setExpandedRealm(open ? 0 : realm)}
+        onClick={() => setSelection(open ? null : { realm: nextRealm })}
       >
         <Zap size={20} aria-hidden />
         <strong>{t('wendao.tribulation.title')}</strong>
@@ -187,7 +213,7 @@ export default function TribulationPanel({
               aria-pressed={selected === i + 1}
               disabled={i >= realm || busy}
               className={entry.seal ? 'is-lit' : ''}
-              onClick={() => setExpandedRealm(i + 1)}
+              onClick={() => setSelection({ realm: i + 1 })}
             >
               <Sigil size={18} aria-hidden />
               {entry.seal && <Check size={11} aria-hidden />}
@@ -215,8 +241,18 @@ export default function TribulationPanel({
           </div>
         </div>
       )}
-      {open && (
-        <div className='jn-thunder-rite'>
+      {(!open || selected === prep?.realm || prep?.complete) && (
+        <TribulationPrepCard
+          prep={prep}
+          wardBonus={view.ward_bonus}
+          busy={busy}
+          waiting={waiting}
+          onPrepare={prepare}
+          onGo={onGo}
+        />
+      )}
+      {open && (seal || validStrike) && (
+        <div className='jn-thunder-rite' ref={rite}>
           {seal ? (
             <div role='status' className='jn-thunder-victory'>
               <strong>

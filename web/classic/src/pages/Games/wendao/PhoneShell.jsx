@@ -537,6 +537,7 @@ const QuickHeroContent = ({ onClose }) => {
       pills={heroState?.pills ?? sectState?.sect?.pills}
       stone={heroState?.res?.stone ?? sectState?.sect?.res?.stone}
       onTribulation={act}
+      onGo={go}
       elapsed={elapsed}
       now={now}
       busy={busy}

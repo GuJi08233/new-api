@@ -14426,6 +14426,21 @@
     "wendao.artifactCompare.equip": "Équiper {{slot}}",
     "wendao.artifactCompare.clear": "Effacer l’aperçu",
     "wendao.artifactCompare.emptyHint": "Choisissez un artefact non équipé pour comparer les bonus et les effets de set.",
-    "wendao.artifactCompare.noCandidates": "Aucun artefact à essayer dans le sac."
+    "wendao.artifactCompare.noCandidates": "Aucun artefact à essayer dans le sac.",
+    "wendao.tribulationPrep.title": "Aperçu de l’épreuve",
+    "wendao.tribulationPrep.grade": "Rang {{grade}}",
+    "wendao.tribulationPrep.readiness": "Chances d’encaisser",
+    "wendao.tribulationPrep.resistance": "Protection contre la foudre +{{n}} points de pourcentage",
+    "wendao.tribulationPrep.locked": "Atteignez ce stade pour débloquer l’épreuve",
+    "wendao.tribulationPrep.complete": "Les six sceaux sont réunis. Épreuves terminées !",
+    "wendao.tribulationPrep.hp": "PV restants",
+    "wendao.tribulationPrep.defense": "Blocages restants",
+    "wendao.tribulationPrep.rule": "La foudre ne consomme ni PV ni blocages. Ils n’influent pas sur vos chances d’encaisser.",
+    "wendao.tribulationPrep.tip.steady": "Déviez la foudre à coup sûr et gagnez 1 point d’endurcissement",
+    "wendao.tribulationPrep.tip.heal": "Utilisez une pilule de jouvence pour gagner {{bonus}} points de pourcentage",
+    "wendao.tribulationPrep.tip.stone": "Utilisez {{n}} pierres spirituelles pour gagner {{bonus}} points de pourcentage",
+    "wendao.tribulationPrep.tip.brew": "Préparez une pilule de jouvence au laboratoire de la secte",
+    "wendao.tribulationPrep.tip.gather": "En voyage, récoltez les {{n}} pierres spirituelles manquantes pour la protection",
+    "wendao.tribulationPrep.tip.spring": "Améliorez la source de la grotte pour gagner {{n}} PV en voyage"
   }
 }

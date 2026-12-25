@@ -4148,3 +4148,52 @@ test('artifact comparison has the same keys and placeholders in seven languages'
     }
   }
 });
+
+test('Round 19-BF 渡劫预演七语键完整、插值一致且位于受保护游戏词条之后', () => {
+  const prefix = 'wendao.tribulationPrep.';
+  const fields = {
+    title: [],
+    grade: ['grade'],
+    readiness: [],
+    resistance: ['n'],
+    locked: [],
+    complete: [],
+    hp: [],
+    defense: [],
+    rule: [],
+    'tip.steady': [],
+    'tip.heal': ['bonus'],
+    'tip.stone': ['bonus', 'n'],
+    'tip.brew': [],
+    'tip.gather': ['n'],
+    'tip.spring': ['n'],
+  };
+  const expected = Object.keys(fields)
+    .map((key) => prefix + key)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const first = keys.findIndex((key) => key.startsWith(prefix));
+    expect(first, lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const [field, variables] of Object.entries(fields)) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(variables);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).toMatch(/[ぁ-んァ-ヶ]/);
+        expect(value, context).not.toMatch(
+          /渡劫|硬抗|灵石|靈石|预演|預演|历练|歷練|备战|備戰/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

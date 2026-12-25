@@ -162,17 +162,22 @@ func addMods(dst *doufa.Mods, src doufa.Mods) {
 	dst.Ward += src.Ward
 }
 
+const (
+	journeyVigorCap = 500
+	journeyWardCap  = 5
+)
+
 func clampMods(m *doufa.Mods) {
 	m.Damage = min(m.Damage, 300)
 	m.Speed = min(m.Speed, 300)
 	m.Haste = min(m.Haste, 80)
 	m.Pierce = min(m.Pierce, 5)
 	m.Regen = min(m.Regen, 300)
-	m.Vigor = min(m.Vigor, 500)
+	m.Vigor = min(m.Vigor, journeyVigorCap)
 	m.Dodge = min(m.Dodge, 80)
 	m.Focus = min(m.Focus, 80)
 	m.Reach = min(m.Reach, 300)
-	m.Ward = min(m.Ward, 5)
+	m.Ward = min(m.Ward, journeyWardCap)
 }
 
 func (h *Hero) relicBonuses() []RelicBonusView {

@@ -1,5 +1,6 @@
 /* 夜空与金印为静态底图，雷光只在应雷、点印时短暂脉冲。 */
 .jn-thunder {
+  container-type: inline-size;
   --thunder-gold: #ffda94;
   --thunder-jade: #95f3df;
   --thunder-line: #95b3dc47;
@@ -25,9 +26,11 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  min-width: 0;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
 }
+.jn-thunder [data-prep]:focus,
 .jn-thunder button:focus-visible {
   outline: 2px solid white;
   outline-offset: 2px;
@@ -66,11 +69,15 @@
   gap: 4px;
   padding: 9px 0;
 }
+@container (width < 284px) {
+  .jn-thunder-sigils {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .jn-thunder-sigils button {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 36px;
   color: #b1d1ff;
   border-color: var(--thunder-line);
   background: #111e3466;
@@ -133,7 +140,6 @@
   place-items: center;
   align-content: center;
   gap: 3px;
-  min-height: 42px;
   padding: 8px 4px;
   border-color: var(--thunder-line);
   background: #111e3466;
@@ -160,7 +166,6 @@
   border-color: currentColor;
 }
 .jn-thunder .jn-thunder-start {
-  min-height: 42px;
   background: linear-gradient(115deg, #ffe6b0, #ffbe77);
   color: #40291d;
   font-weight: 700;
@@ -219,6 +224,15 @@
   .jn-thunder-sigils .is-lit[aria-pressed='true'] svg:first-child {
     animation: jn-light-seal 540ms ease-out;
   }
+}
+[data-motion='lite'] .jn-thunder-bolt,
+[data-motion='lite'] .jn-thunder-track .is-passed,
+[data-motion='lite'] .jn-thunder-victory,
+[data-motion='lite']
+  .jn-thunder-sigils
+  .is-lit[aria-pressed='true']
+  svg:first-child {
+  animation: none;
 }
 @keyframes jn-strike {
   0% {
