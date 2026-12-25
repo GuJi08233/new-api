@@ -235,6 +235,7 @@ function createCanvasCtxSpy() {
     fillRect: noop,
     strokeRect: noop,
     beginPath: noop,
+    rect: noop,
     closePath: noop,
     moveTo: noop,
     lineTo: noop,
@@ -495,6 +496,7 @@ function mountFight(props) {
   });
   return {
     byId: (id) => rendered.root.findByProps({ 'data-testid': 'doufa-' + id }),
+    frame: (time) => frame(time),
     changeSeed: (seed) => act(() => rendered.update(battle(seed))),
     finish() {
       let time = performance.now();
@@ -1047,6 +1049,47 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('Fight flushes the final dummy HUD on a long frame and finishes once', () => {
+    const onFinish = mock(() => {});
+    const game = mountFight({
+      setup: {
+        ...trialSetup('warrior'),
+        room: 'altar',
+        waves: [[{ foe: 'training_dummy', n: 1 }]],
+        beast: { kind: 'baihu', power: 80, stage: 1 },
+      },
+      durationTicks: 1800,
+      onFinish,
+    });
+    // The last beast hit lands after frame 120. Frame 123 crosses 30s.
+    const start = performance.now();
+    act(() => {
+      for (let i = 1; i <= 123; i++) game.frame(start + i * 244);
+    });
+    const metrics = game.byId('dps-hud').findAllByType('strong').map(nodeText);
+    expect(metrics[0]).toBe(i18n.t('剩余 {{sec}}s', { sec: '0.0' }));
+    act(() => {
+      game.frame(start + 31000);
+      game.byId('dummy-stop').props.onClick();
+    });
+    game.advance(349);
+    expect(onFinish).not.toHaveBeenCalled();
+    game.advance(1);
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    const [result] = onFinish.mock.calls[0];
+    expect(result).toMatchObject({
+      tick: 1800,
+      timedOut: true,
+      stoppedEarly: false,
+    });
+    expect(result.dealt).toBeGreaterThan(0);
+    expect(metrics.slice(1)).toEqual([
+      String(result.dealt),
+      (result.dealt / 30).toFixed(1),
+      i18n.t('{{n}} 连击', { n: result.combo }),
+    ]);
+  });
+
   test.each([
     ['onFinish', 'onRetreat'],
     ['onEnd', 'onExit'],
@@ -1063,6 +1106,8 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       const lateExit = leave.props.onClick;
       act(() => resume.props.onClick());
       game.finish();
+      const hp = rendered.root.findByProps({ className: 'df-vital-bar is-hp' });
+      expect(nodeText(hp)).toMatch(/\b0\//);
       game.advance(899);
       act(() => game.byId('retreat-btn').props.onClick());
       expect(

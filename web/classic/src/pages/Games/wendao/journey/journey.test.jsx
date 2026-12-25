@@ -30,6 +30,7 @@ import {
   spyOn,
   test,
 } from 'bun:test';
+import { createFight, step } from '../doufa/engine';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -206,6 +207,8 @@ let WendaoContext;
 let WendaoPanelContext;
 let BattleStage;
 let Collection;
+let DoufaPractice;
+let Fight;
 let Gear;
 let Journey;
 let TowerPanel;
@@ -234,6 +237,8 @@ beforeAll(async () => {
   ({ WendaoContext, WendaoPanelContext } = await import('../store'));
   ({ default: BattleStage } = await import('./BattleStage'));
   ({ default: Collection } = await import('./Collection'));
+  ({ default: DoufaPractice } = await import('../doufa'));
+  ({ default: Fight } = await import('../doufa/Fight'));
   ({ default: Gear } = await import('./Gear'));
   ({ default: Journey } = await import('./index'));
   ({ default: TowerPanel } = await import('./TowerPanel'));
@@ -545,6 +550,127 @@ function wrap(store, node, isActive = true) {
     </I18nextProvider>
   );
 }
+
+describe('DoufaPractice', () => {
+  const originalDocument = globalThis.document;
+  let rendered;
+
+  afterEach(() => {
+    act(() => rendered?.unmount());
+    rendered = null;
+    if (originalDocument === undefined) delete globalThis.document;
+  });
+
+  function mountPractice(hero) {
+    // Fight listens for fullscreen changes even without a canvas.
+    globalThis.document ??= new EventTarget();
+    act(() => {
+      rendered = create(wrap(makeStore(), <DoufaPractice hero={hero} />));
+    });
+    const byId = (id) =>
+      rendered.root.findByProps({ 'data-testid': 'doufa-' + id });
+    return {
+      byId,
+      click: (id) => act(() => byId(id).props.onClick()),
+      start() {
+        act(() =>
+          rendered.root
+            .findByProps({ theme: 'solid', block: true })
+            .props.onClick(),
+        );
+        return rendered.root.findByType(Fight).props;
+      },
+    };
+  }
+
+  test.each([
+    ['summaries', undefined, 11, 15],
+    ['fight_mods', { damage: 20 }, 20, 0],
+  ])(
+    'combines beast power bonuses with mods from %s',
+    (_, fightMods, damage, vigor) => {
+      const game = mountPractice({
+        fight_mods: fightMods,
+        equip_summary: { total_mods: { damage: 4 } },
+        meridian_summary: { beast_pct: 15, mods: { damage: 7 } },
+        beast_bonds: { power_pct: 10, mods: { vigor: 15 } },
+        beast_mods: { focus: 3 },
+        beast_out: 1,
+        beasts: [{ id: 1, kind: 'baihu', power: 42 }],
+      });
+      game.click('encounter-training_dummy');
+      game.click('hero-build-toggle');
+      const { setup } = game.start();
+      expect(setup.mods).toMatchObject({ damage, vigor, focus: 3 });
+      expect(setup.beast.power).toBe(53);
+    },
+  );
+
+  test('keeps boss scales while the dummy stays at 50000 HP', () => {
+    const game = mountPractice();
+    game.click('encounter-leviathan');
+    game.click('scale-hp-200');
+    game.click('scale-dmg-150');
+    game.click('encounter-training_dummy');
+    for (const stat of ['hp', 'dmg']) {
+      expect(game.byId(`scale-${stat}-100`).props).toMatchObject({
+        disabled: true,
+        'aria-pressed': true,
+      });
+    }
+    const dummy = game.start();
+    const fight = createFight(11, dummy.setup);
+    for (let i = 0; i < 50; i++) step(fight, 0);
+    expect(fight.foes[0].hp).toBe(50000);
+    expect(dummy.setup).not.toHaveProperty('scale');
+    act(() => dummy.onExit());
+    game.click('encounter-leviathan');
+    expect(game.start().setup.scale).toEqual({ hp: 200, dmg: 150 });
+  });
+
+  test('only complete dummy runs set records, while manual stops still show the recap', () => {
+    const game = mountPractice();
+    game.click('encounter-training_dummy');
+    const { durationTicks } = game.start();
+    expect(durationTicks).toBe(1800);
+
+    const finish = (result) => {
+      act(() => rendered.root.findByType(Fight).props.onFinish(result));
+      const [best] = rendered.root.findAllByProps({
+        'data-testid': 'doufa-result-record',
+      });
+      return best?.findAllByType('span').map((node) => node.children[0]);
+    };
+    const retry = (result) => {
+      const button = rendered.root.findByProps({
+        children: i18n.t('再来一次'),
+      });
+      act(() => button.props.onClick());
+      return finish(result);
+    };
+    const early = { stoppedEarly: true, tick: 60, dealt: 4000, peakCombo: 20 };
+    expect(finish(early)).toBeUndefined();
+    expect(
+      game.byId('damage-recap').findByProps({ children: early.dealt }),
+    ).toBeTruthy();
+
+    const timeout = { timedOut: true, tick: durationTicks };
+    expect(retry({ ...timeout, dealt: 0 })).toBeUndefined();
+    const [record, badge] = retry({ ...timeout, dealt: 3000, peakCombo: 5 });
+    expect(record).toContain('100');
+    expect(badge).toBe(i18n.t('刷新最佳秒伤'));
+    expect(retry(early)).toEqual([record]);
+    expect(retry({ ...early, ...timeout })).toEqual([record]);
+    expect(retry({ tick: durationTicks, dealt: 6000 })).toEqual([record]);
+    expect(
+      retry({ timedOut: true, tick: durationTicks - 1, dealt: 6000 }),
+    ).toEqual([record]);
+    expect(retry({ won: true, tick: 1500, dealt: 50000 })).toEqual([
+      expect.stringContaining('2000'),
+      badge,
+    ]);
+  });
+});
 
 describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
   let rendered = null;

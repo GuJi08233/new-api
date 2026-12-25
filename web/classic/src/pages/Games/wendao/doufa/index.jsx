@@ -112,8 +112,8 @@ function buildHeroPracticeProfile(hero) {
     addModFields(raw, hero.fight_mods);
   } else {
     addModFields(raw, hero.equip_summary?.total_mods);
-    addModFields(raw, hero.meridian_summary?.total_mods);
-    addModFields(raw, hero.beast_bonds?.total_mods);
+    addModFields(raw, hero.meridian_summary?.mods);
+    addModFields(raw, hero.beast_bonds?.mods);
   }
   addModFields(raw, hero.beast_mods);
   const mods = {
@@ -136,7 +136,7 @@ function buildHeroPracticeProfile(hero) {
   if (activeBeast && VALID_BEAST_KINDS.has(activeBeast.kind)) {
     const basePower = Math.max(1, Math.floor(Number(activeBeast.power) || 1));
     const powerPct =
-      (Number(hero.meridian_summary?.beast_power_pct) || 0) +
+      (Number(hero.meridian_summary?.beast_pct) || 0) +
       (Number(hero.beast_bonds?.power_pct) || 0);
     const boosted =
       powerPct > 0
@@ -287,8 +287,8 @@ export default function DoufaPractice({
   const [room, setRoom] = useState(() => content.trial.room);
   const [encounterId, setEncounterId] = useState('standard');
   const [useHeroBuild, setUseHeroBuild] = useState(false);
-  const [hpScale, setHpScale] = useState(100);
-  const [dmgScale, setDmgScale] = useState(100);
+  const [selectedHpScale, setHpScale] = useState(100);
+  const [selectedDmgScale, setDmgScale] = useState(100);
   const [phase, setPhase] = useState(trialMode ? 'brief' : 'pick');
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
@@ -316,6 +316,9 @@ export default function DoufaPractice({
   const encounters = getPracticeEncounters(t, enemyNames);
   const activeEncounter =
     encounters.find((item) => item.id === encounterId) || encounters[0];
+  const hpScale = activeEncounter.isDummy ? 100 : selectedHpScale;
+  const dmgScale = activeEncounter.isDummy ? 100 : selectedDmgScale;
+  const hasScale = hpScale !== 100 || dmgScale !== 100;
   const sessionRecord = records[activeEncounter.id] || null;
 
   // 创角前切换流派进入试剑时，严格跟随传入的流派与起手配置，不回落默认体修。
@@ -385,9 +388,12 @@ export default function DoufaPractice({
     setResult(next);
     if (activeEncounter.isDummy) {
       const dealt = next?.dealt || 0;
-      const dps = calcDps(dealt, next?.tick || 0);
-      const peakCombo = next?.peakCombo || 0;
-      if (dealt > 0) {
+      const completed =
+        !next?.stoppedEarly &&
+        (next?.won || (next?.timedOut && next.tick === DUMMY_DURATION_TICKS));
+      if (completed && dealt > 0) {
+        const dps = calcDps(dealt, next.tick || 0);
+        const peakCombo = next.peakCombo || 0;
         const prev = records[activeEncounter.id];
         const newBestDps = !prev || dps > prev.bestDps;
         setLastRecordMeta({ isDummy: true, newBestDps });
@@ -438,8 +444,7 @@ export default function DoufaPractice({
     room !== content.trial.room ||
     encounterId !== 'standard' ||
     useHeroBuild ||
-    hpScale !== 100 ||
-    dmgScale !== 100;
+    hasScale;
 
   const resultTitle = result
     ? activeEncounter.isDummy
@@ -637,14 +642,12 @@ export default function DoufaPractice({
           ...(heroProfile.beast ? { beast: heroProfile.beast } : {}),
         }
       : {}),
-    ...(hpScale !== 100 || dmgScale !== 100
-      ? { scale: { hp: hpScale, dmg: dmgScale } }
-      : {}),
+    ...(hasScale ? { scale: { hp: hpScale, dmg: dmgScale } } : {}),
   };
 
   const affixSummaryParts = [];
   if (useHeroBuild && heroProfile) affixSummaryParts.push(t('主角构筑'));
-  if (!activeEncounter.isDummy && (hpScale !== 100 || dmgScale !== 100)) {
+  if (hasScale) {
     affixSummaryParts.push(
       t('气血 {{hp}}% · 威势 {{dmg}}%', { hp: hpScale, dmg: dmgScale }),
     );
@@ -929,6 +932,7 @@ export default function DoufaPractice({
                   <button
                     key={`hp-${pct}`}
                     type='button'
+                    disabled={activeEncounter.isDummy}
                     aria-pressed={hpScale === pct}
                     data-testid={`doufa-scale-hp-${pct}`}
                     className={`df-scale-btn na-tabular-nums ${hpScale === pct ? 'is-on' : ''}`}
@@ -949,6 +953,7 @@ export default function DoufaPractice({
                   <button
                     key={`dmg-${pct}`}
                     type='button'
+                    disabled={activeEncounter.isDummy}
                     aria-pressed={dmgScale === pct}
                     data-testid={`doufa-scale-dmg-${pct}`}
                     className={`df-scale-btn na-tabular-nums ${dmgScale === pct ? 'is-on' : ''}`}
