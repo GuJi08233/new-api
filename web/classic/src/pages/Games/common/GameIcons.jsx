@@ -1221,6 +1221,45 @@ export const SlitherlinkIcon = createGameIcon('SlitherlinkIcon', (id) => (
   </>
 ));
 
+// 数和：斜线格把横向与纵向的和交叉标出，白格点缀着待填数字。
+export const KakuroIcon = createGameIcon('KakuroIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}grid`} x2='1' y2='1'>
+        <stop stopColor='#f0abfc' />
+        <stop offset='1' stopColor='#67e8f9' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill='#171738' />
+    <g stroke={`url(#${id}grid)`} strokeWidth='1.4' opacity='.9'>
+      <path d='M6 6h20v20H6zM6 12h20M6 18h20M6 24h20M12 6v20M18 6v20M24 6v20' />
+    </g>
+    <path d='M6 6l6 6M12 6l6 6M18 6l6 6' stroke='#fef3c7' strokeWidth='1.2' />
+    <g fill='#fef3c7' fontSize='4.8' fontWeight='700' textAnchor='middle'>
+      <text x='9' y='10'>
+        7
+      </text>
+      <text x='15' y='10'>
+        4
+      </text>
+      <text x='21' y='10'>
+        9
+      </text>
+    </g>
+    <g fill='#67e8f9' fontSize='5.2' fontWeight='700' textAnchor='middle'>
+      <text x='9' y='16'>
+        2
+      </text>
+      <text x='15' y='16'>
+        5
+      </text>
+      <text x='21' y='16'>
+        3
+      </text>
+    </g>
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3551,6 +3590,7 @@ export const BESPOKE_GAME_ICONS = {
   bulls: BullsIcon,
   nonogram: NonogramIcon,
   slitherlink: SlitherlinkIcon,
+  kakuro: KakuroIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

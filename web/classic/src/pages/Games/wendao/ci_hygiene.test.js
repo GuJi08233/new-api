@@ -304,6 +304,7 @@ const lightweightGames = [
   'shisen',
   'pegsolitaire',
   'slitherlink',
+  'kakuro',
   'yahtzee',
   'pyramid',
 ];
@@ -316,7 +317,7 @@ test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) 
   expect(files.filter(importsSemi)).toEqual([]);
 });
 
-test('游戏中心二十五款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心二十六款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -327,7 +328,7 @@ test('游戏中心二十五款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(25);
+  expect(new Set(gamesToCheck).size).toBe(26);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

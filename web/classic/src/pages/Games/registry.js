@@ -50,6 +50,7 @@ export const GAME_PAGES = {
   bulls: lazy(() => import('./bulls')),
   nonogram: lazy(() => import('./nonogram')),
   slitherlink: lazy(() => import('./slitherlink')),
+  kakuro: lazy(() => import('./kakuro')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

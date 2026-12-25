@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 57, checked, "50 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 58, checked, "51 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingPyramid(t *testing.T) {
@@ -296,6 +296,20 @@ func TestGameSettingSlitherlink(t *testing.T) {
 	assert.Equal(t, 1.0, rule.Reward(3))
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"slitherlink", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"slitherlink", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingKakuro(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("kakuro")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, []RewardTier{{Score: 2, Coins: 1}}, rule.Tiers)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"kakuro", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"kakuro", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
 func TestGameSettingPegSolitaire(t *testing.T) {

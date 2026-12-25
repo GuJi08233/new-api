@@ -1,0 +1,379 @@
+.kakuro-page {
+  min-height: 100%;
+  overflow-wrap: anywhere;
+  color: #eef2ff;
+  background:
+    radial-gradient(circle at 15% 0, #273263, transparent 45%), #0b1022;
+}
+.is-game-viewport .kakuro-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kakuro-page button,
+.kakuro-bar a {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.kakuro-page button:disabled {
+  cursor: default;
+}
+.kakuro-page button:focus-visible,
+.kakuro-bar a:focus-visible {
+  outline: 2px solid #7c65e2;
+  outline-offset: -3px;
+}
+.kakuro-bar,
+.kakuro-content {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+}
+.kakuro-bar {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.kakuro-bar a,
+.kakuro-bar button {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+.kakuro-bar span {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.kakuro-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  padding: 20px 0 48px;
+}
+.kakuro-stage,
+.kakuro-side section,
+.kakuro-pending {
+  border: 1px solid #35416d;
+  border-radius: 18px;
+  background: rgba(18, 25, 55, 0.9);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.22);
+}
+.kakuro-stage {
+  padding: 24px;
+  text-align: center;
+}
+.kakuro-intro {
+  padding: 42px 24px;
+}
+.kakuro-intro h1 {
+  margin: 10px 0 8px;
+  font-size: clamp(28px, 5vw, 44px);
+}
+.kakuro-intro p {
+  line-height: 1.65;
+  color: #b8c3e9;
+}
+.kakuro-mark {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: linear-gradient(135deg, #9d7bff, #43d6df);
+  color: #11152f;
+  font-size: 42px;
+  font-weight: 800;
+}
+.kakuro-mark i {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  font-size: 22px;
+  font-style: normal;
+}
+.kakuro-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 540px;
+  margin: 26px auto;
+}
+.kakuro-levels button,
+.kakuro-resume,
+.kakuro-primary,
+.kakuro-toolbar button,
+.kakuro-keypad button,
+.kakuro-result button {
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1px solid #475489;
+  background: #1b2751;
+  color: #e8edff;
+  cursor: pointer;
+}
+.kakuro-levels button {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+}
+.kakuro-levels strong {
+  font-size: 18px;
+}
+.kakuro-levels button[aria-pressed='true'] {
+  border-color: #8be8f2;
+  background: #263b69;
+  box-shadow: 0 0 0 2px rgba(139, 232, 242, 0.18);
+}
+.kakuro-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  margin-top: 18px;
+  border: 0;
+  background: linear-gradient(120deg, #9579ff, #43d6df);
+  color: #10142b;
+  font-weight: 800;
+}
+.kakuro-resume {
+  padding: 0 18px;
+  margin: 4px;
+}
+.kakuro-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  color: #bdc8ed;
+}
+.kakuro-stats button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+}
+.kakuro-stats b {
+  color: #fff;
+}
+.kakuro-board-scroll {
+  overflow-x: auto;
+}
+.kakuro-board {
+  width: min(100%, 610px);
+  min-width: calc(44px * var(--kakuro-size) + 4px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(var(--kakuro-size), 1fr);
+  border: 2px solid #596697;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #101831;
+}
+.kakuro-cell {
+  aspect-ratio: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  line-height: 1;
+  border: 1px solid #394873;
+  position: relative;
+}
+.kakuro-cell.is-black {
+  background: #080c1c;
+}
+.kakuro-cell.is-clue {
+  background: linear-gradient(
+    to bottom left,
+    #202d50 49.2%,
+    #8090ba 49.7%,
+    #8090ba 50.3%,
+    #202d50 50.8%
+  );
+  color: #cdd7f6;
+  font-size: clamp(10px, 2vw, 16px);
+  font-weight: 800;
+}
+.kakuro-across {
+  position: absolute;
+  top: 9%;
+  right: 10%;
+}
+.kakuro-down {
+  position: absolute;
+  bottom: 9%;
+  left: 10%;
+}
+.kakuro-cell.is-white {
+  background: #f1f5ff;
+  color: #161e42;
+  font-size: clamp(20px, 4vw, 32px);
+  font-weight: 800;
+  cursor: pointer;
+}
+.kakuro-notes {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  font-size: clamp(10px, 1.5vw, 14px);
+  font-weight: 600;
+}
+.kakuro-cell.is-white.is-run {
+  background: #dfeaff;
+}
+.kakuro-cell.is-white.is-selected {
+  background: #a9ecf2;
+  box-shadow: inset 0 0 0 3px #6254dc;
+  z-index: 1;
+}
+.kakuro-cell.is-white.is-conflict {
+  background: #ffc5cf;
+  color: #9c1d45;
+}
+.kakuro-toolbar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px auto 10px;
+}
+.kakuro-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+.kakuro-toolbar button[aria-pressed='true'] {
+  background: #725be9;
+  border-color: #b2a5ff;
+}
+.kakuro-keypad {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(44px, 1fr));
+  gap: 7px;
+  max-width: 540px;
+  margin: 10px auto;
+}
+.kakuro-keypad button {
+  font-size: 18px;
+  font-weight: 700;
+}
+.kakuro-keypad button:hover,
+.kakuro-toolbar button:hover {
+  background: #2b3b70;
+}
+.kakuro-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.kakuro-side section {
+  padding: 18px;
+}
+.kakuro-side h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #eef2ff;
+}
+.kakuro-side h2:not(:first-child) {
+  margin-top: 18px;
+}
+.kakuro-side p {
+  margin: 7px 0;
+  line-height: 1.55;
+  color: #b8c3e9;
+}
+.kakuro-result {
+  margin-top: 18px;
+  color: #b9f5dc;
+}
+.kakuro-result strong {
+  color: #fff;
+  font-size: 20px;
+}
+.kakuro-pending {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.kakuro-pending button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #596697;
+  background: transparent;
+  color: inherit;
+}
+@media (max-width: 880px) {
+  .kakuro-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .kakuro-bar,
+  .kakuro-content {
+    width: calc(100% - 16px);
+  }
+  .kakuro-content {
+    padding-top: 4px;
+  }
+  .kakuro-stage {
+    padding: 8px 0 14px;
+  }
+  .kakuro-intro {
+    padding: 20px 8px;
+  }
+  .kakuro-stats {
+    margin: 0 8px 8px;
+  }
+  .kakuro-keypad {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .kakuro-keypad button {
+    flex: 0 1 calc((100% - 16px) / 5);
+  }
+  .kakuro-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 8px 4px;
+    gap: 4px;
+  }
+  .kakuro-toolbar button {
+    justify-content: center;
+    padding: 0 4px;
+  }
+  .kakuro-cell.is-clue {
+    font-size: 12px;
+  }
+}
+@media (max-width: 373px) {
+  .kakuro-content {
+    width: 100%;
+  }
+}

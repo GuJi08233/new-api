@@ -4990,3 +4990,40 @@ test('TriPeaks game, controls and accessible card labels match in seven language
     }
   }
 });
+
+test('Kakuro translations follow the protected block and preserve clue coordinates', () => {
+  const prefix = 'games.kakuro.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  expect(interpolationMultiset(source[prefix + 'cell'])).toEqual([
+    'col',
+    'row',
+  ]);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[数门进阶师开戏说连续内复总须线横纵冲铅笔记销设键盘谜试择请处题动选载输检标奖励离弃确认范点击获胜时间]/u,
+        );
+      }
+    }
+  }
+});
