@@ -189,12 +189,12 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 奇遇仍允许缺省为 0；解锁景致、师徒传功、议价成交、丹炉温养与论道台必须提供收据，论道台必须明确选择选项。
+	// 奇遇仍允许缺省为 0；解锁景致、师徒传功、议价成交、丹炉温养、论道台与图鉴里程碑必须提供收据，论道台必须明确选择选项。
 	if body.Choice != nil {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	needReceipt := req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle"
+	needReceipt := req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "almanac_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return

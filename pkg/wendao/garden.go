@@ -105,6 +105,10 @@ type Garden struct {
 	Pick     LootDay        `json:"pick"`
 	Log      []GardenVisit  `json:"log"`
 	Harvests map[string]int `json:"harvests"`
+	// Almanac records one entry per harvested crop. It stays nil in old saves
+	// until the first harvest, keeping SaveSchema 23 payloads compact.
+	Almanac       map[string]int  `json:"almanac,omitempty"`
+	AlmanacClaims map[string]bool `json:"almanac_claims,omitempty"`
 }
 
 // PlotCount 是灵田建筑某一级时有几块灵田。
@@ -232,6 +236,7 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 	bumper := s.Rng.Chance(bumperBase + waterBumper*len(p.Waters))
 	n := spec.N
 	yield := s.cropYieldAtDay(spec, now, s.Daily.Day, p.ArrayYieldPct)
+	yield = s.applyGardenSolarTerm(spec, yield, now)
 	if bumper {
 		yield = yield.scale(2)
 		n++
@@ -248,6 +253,10 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: spec.Rare, N: n})
 	}
 	s.Garden.Harvests[spec.Key]++
+	if s.Garden.Almanac == nil {
+		s.Garden.Almanac = map[string]int{}
+	}
+	s.Garden.Almanac[spec.Key]++
 	*p = Plot{}
 	return evs, nil
 }
@@ -414,19 +423,21 @@ type PlotView struct {
 
 // GardenView 是宗门页里的灵田。
 type GardenView struct {
-	Plots    []PlotView     `json:"plots"`
-	Crops    []CropSpec     `json:"crops"`
-	Log      []GardenVisit  `json:"log"`
-	Harvests map[string]int `json:"harvests"`
+	Plots    []PlotView        `json:"plots"`
+	Crops    []CropSpec        `json:"crops"`
+	Log      []GardenVisit     `json:"log"`
+	Harvests map[string]int    `json:"harvests"`
+	Almanac  GardenAlmanacView `json:"almanac"`
 	// Bumper 是不浇灌时丰收的几率，WaterBumper 是每次浇灌多几个百分点。
 	Bumper      int `json:"bumper"`
 	WaterBumper int `json:"water_bumper"`
 }
 
-func (s *Sect) gardenView(officer OfficerBonuses, chronicleYield, arrayYield int) GardenView {
+func (s *Sect) gardenView(now int64, officer OfficerBonuses, chronicleYield, arrayYield int) GardenView {
 	s.normalizeGarden()
 	v := GardenView{Plots: make([]PlotView, 0, len(s.Garden.Plots)), Log: s.Garden.Log, Harvests: s.Garden.Harvests,
-		Bumper: bumperBase, WaterBumper: waterBumper}
+		Almanac: s.GardenAlmanacView(now),
+		Bumper:  bumperBase, WaterBumper: waterBumper}
 	for _, p := range s.Garden.Plots {
 		v.Plots = append(v.Plots, PlotView{Crop: p.Crop, Planted: p.Planted, Ripe: p.Ripe, Waters: len(p.Waters),
 			Picks: len(p.Picks), Taken: p.Taken})

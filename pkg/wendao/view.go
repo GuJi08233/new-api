@@ -143,6 +143,7 @@ type View struct {
 	Power          int               `json:"power"`
 	HallPower      int               `json:"hall_power"`
 	Garden         GardenView        `json:"garden"`
+	GardenAlmanac  GardenAlmanacView `json:"garden_almanac"`
 	Rare           map[string]int    `json:"rare"`
 	Daily          DailyView         `json:"daily"`
 	Officers       []OfficerSlotView `json:"officers"`
@@ -198,7 +199,8 @@ func (s *Sect) View(now int64) View {
 		CourtyardThemes: s.SectThemeView(),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)
-	v.Garden = s.gardenView(officerBonuses, v.ChronicleBonus.GardenYield, v.GrandArray.Bonus.GardenYield)
+	v.Garden = s.gardenView(now, officerBonuses, v.ChronicleBonus.GardenYield, v.GrandArray.Bonus.GardenYield)
+	v.GardenAlmanac = v.Garden.Almanac
 	// 没有弟子或招募位时保留原来的 nil，JSON 仍为 null。
 	v.Buildings = slices.Grow(v.Buildings, len(BuildingOrder))
 	v.Disciples = slices.Grow(v.Disciples, len(s.Disciples))

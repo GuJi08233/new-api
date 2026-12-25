@@ -730,6 +730,10 @@ type Action struct {
 	Element  int    `json:"element,omitempty"`
 	Key      string `json:"key,omitempty"`
 	Name     string `json:"name,omitempty"`
+	// Milestone is an optional zero-based almanac tier. It accepts a number or a
+	// tier key from lightweight clients. Index and Count remain accepted for
+	// clients that reuse the garden action shape.
+	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
 	// ExpectedDay 是页面看到的当日日期。灵泉按游戏中心日期，师徒传功、游商与丹炉温养按 UTC 日期。
@@ -822,6 +826,8 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.harvest(a.Index, now)
 	case "harvest_all":
 		more, err = s.harvestAll(now)
+	case "almanac_claim":
+		more, err = s.claimGardenAlmanac(a)
 	case "uproot":
 		err = s.uproot(a.Index)
 	case "daily_claim":

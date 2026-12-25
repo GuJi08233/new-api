@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next';
 import { gameGet, gamePostOnce } from '../common/api';
 import CropArt from '../wendao/art/CropArt';
 import { WendaoPanelContext, useWendao } from '../wendao/store';
+import GardenAlmanacPanel from './GardenAlmanacPanel';
 import {
   Bar,
   CostChips,
@@ -454,6 +455,7 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
           {t('全部收获')}
         </Button>
       </h4>
+      <GardenAlmanacPanel sect={sect} busy={busy} act={act} />
       <div className='sc-plots'>
         {garden.plots.map((plot, index) => (
           <PlotCard
