@@ -539,7 +539,12 @@ const PathPanel = ({
   if (duel) {
     return (
       <div className='sc-path'>
-        <DuelRun kind={duel.kind} id={duel.id} onDone={finished} />
+        <DuelRun
+          kind={duel.kind}
+          id={duel.id}
+          day={duel.day}
+          onDone={finished}
+        />
       </div>
     );
   }
@@ -557,7 +562,7 @@ const PathPanel = ({
           blocked={!book || !!travel || !!meditation}
           taskTries={world?.contract_tries ?? 2}
           actPath={actPath}
-          onTask={(c) => setDuel({ kind: c.kind, id: c.id })}
+          onTask={(c) => setDuel({ kind: c.kind, id: c.id, day: book.day })}
           onGiveUp={giveUp}
           reloadBook={loadBook}
         />

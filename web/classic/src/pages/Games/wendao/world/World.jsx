@@ -986,6 +986,7 @@ const WorldPage = () => {
                 setDuel({
                   kind: c.kind,
                   id: c.id,
+                  day: book.day,
                   title: `${regions[id].name} · ${tiers[c.tier - 1] || t('悬赏')}`,
                 });
               }}
@@ -1073,6 +1074,7 @@ const WorldPage = () => {
         <DuelRun
           kind={duel.kind}
           id={duel.id}
+          day={duel.day}
           title={duel.title}
           onDone={finished}
           onCancel={() => setDuel(null)}

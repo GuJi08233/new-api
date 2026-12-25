@@ -278,6 +278,7 @@ const (
 	MsgGameWendaoTideChanged         = "game.wendao_tide_changed"
 	MsgGameWendaoStaleState          = "game.wendao_stale_state"
 	MsgGameWendaoBattleMoved         = "game.wendao_battle_moved"
+	MsgGameWendaoBoardChanged        = "game.wendao_board_changed"
 	MsgGameShopDisabled              = "game.shop_disabled"
 	MsgGameShopNoItem                = "game.shop_no_item"
 	MsgGameShopItemLimit             = "game.shop_item_limit"

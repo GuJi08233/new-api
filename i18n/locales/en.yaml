@@ -244,6 +244,7 @@ game.wendao_tide_changed: "This encounter has expired or does not match. Refresh
 game.wendao_stale_state: "This action has expired. Refresh the page and confirm again."
 game.wendao_battle_moved: "This battle already moved on in another page; the latest state has been loaded"
 game.outpost_level_changed: "The target outpost level is missing or out of date. Refresh and try again."
+game.wendao_board_changed: "Refresh the contract board and choose a contract again"
 game.sect_unavailable: "You cannot do that right now: it may still be locked or already full, or the disciple is away or injured"
 game.shop_disabled: "The item shop is closed"
 game.shop_no_item: "You do not have this item"
