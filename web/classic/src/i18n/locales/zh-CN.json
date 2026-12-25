@@ -17592,6 +17592,23 @@
     "games.wendao.veinBreath.plain": "常品 · 初窥门径",
     "games.wendao.veinBreath.reference": "最短参考手顺 · {{moves}}",
     "games.wendao.veinBreath.reward": "实收修为 +{{exp}} · 灵石 +{{stone}} · 聚气丹 +{{qi}}",
-    "games.wendao.veinBreath.seals": "永久道印 · 累计调和 {{n}} 次"
+    "games.wendao.veinBreath.seals": "永久道印 · 累计调和 {{n}} 次",
+    "games.wendao.stepsAdvisor.title": "问心阶 · 心魔路线与收益",
+    "games.wendao.stepsAdvisor.progress": "已登 {{cleared}} / {{top}} 级",
+    "games.wendao.stepsAdvisor.distance": "还差 {{n}} 级",
+    "games.wendao.stepsAdvisor.travel": "正在游历，先结束游历并领取收益，再来登阶。",
+    "games.wendao.stepsAdvisor.meditation": "正在打坐，结束打坐后才能登阶。",
+    "games.wendao.stepsAdvisor.summit": "已登顶 {{cleared}} / {{top}} 级，全部首通奖励均已领取。",
+    "games.wendao.stepsAdvisor.unavailable": "阶位或进度数据不完整，请刷新后再查看。",
+    "games.wendao.stepsAdvisor.rewards": "从下一级起的首通奖励合计",
+    "games.wendao.stepsAdvisor.reward": "奖励",
+    "games.wendao.stepsAdvisor.toBoss": "至首领（第 {{step}} 级）",
+    "games.wendao.stepsAdvisor.toTop": "至登顶（第 {{step}} 级）",
+    "games.wendao.stepsAdvisor.exp": "修为",
+    "games.wendao.stepsAdvisor.estimate": "登顶合计已含首领阶段的奖励。修为达到瓶颈后不再增加。",
+    "games.wendao.stepsAdvisor.partial": "部分奖励数据缺失，仅汇总已知数值。",
+    "games.wendao.stepsAdvisor.team": "推荐随行弟子（{{n}} / {{max}}）",
+    "games.wendao.stepsAdvisor.manual": "按境界、层数排序。选中下一阶，点「选最强」即可采用此编队。",
+    "games.wendao.stepsAdvisor.solo": "暂无可随行的弟子，也可独自登阶。"
   }
 }

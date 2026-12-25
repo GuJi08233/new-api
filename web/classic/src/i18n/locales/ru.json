@@ -17553,6 +17553,23 @@
     "games.wendao.veinBreath.plain": "Обычная ступень · Первые шаги",
     "games.wendao.veinBreath.reference": "Кратчайший путь · {{moves}}",
     "games.wendao.veinBreath.reward": "Развитие +{{exp}} · Камни духа +{{stone}} · Пилюля сбора ци +{{qi}}",
-    "games.wendao.veinBreath.seals": "Вечные печати · Завершено {{n}}"
+    "games.wendao.veinBreath.seals": "Вечные печати · Завершено {{n}}",
+    "games.wendao.stepsAdvisor.title": "Лестница сердца · Внутренние демоны и награды",
+    "games.wendao.stepsAdvisor.progress": "Пройдено ступеней · {{cleared}} / {{top}}",
+    "games.wendao.stepsAdvisor.distance": "Осталось пройти · {{n}}",
+    "games.wendao.stepsAdvisor.travel": "Завершите странствие и заберите награды, прежде чем продолжить подъём.",
+    "games.wendao.stepsAdvisor.meditation": "Завершите медитацию, чтобы продолжить подъём.",
+    "games.wendao.stepsAdvisor.summit": "Вершина достигнута · {{cleared}} / {{top}}. Все награды за первое прохождение получены.",
+    "games.wendao.stepsAdvisor.unavailable": "Недостаточно данных о ступенях или вашем прогрессе. Обновите страницу.",
+    "games.wendao.stepsAdvisor.rewards": "Все награды за первое прохождение со следующей ступени",
+    "games.wendao.stepsAdvisor.reward": "Награда",
+    "games.wendao.stepsAdvisor.toBoss": "До босса включительно (ступень {{step}})",
+    "games.wendao.stepsAdvisor.toTop": "До вершины (ступень {{step}})",
+    "games.wendao.stepsAdvisor.exp": "Культивация",
+    "games.wendao.stepsAdvisor.estimate": "Итог до вершины включает награды до босса и за него. При достижении предела культивация не растёт.",
+    "games.wendao.stepsAdvisor.partial": "Часть данных о наградах отсутствует. Учтены только известные суммы.",
+    "games.wendao.stepsAdvisor.team": "Рекомендуемые спутники ({{n}} / {{max}})",
+    "games.wendao.stepsAdvisor.manual": "Спутники отсортированы по царству, затем по слою. Выберите следующую ступень и нажмите «Выбрать сильнейших», чтобы взять этот отряд.",
+    "games.wendao.stepsAdvisor.solo": "Сейчас нет свободных спутников. Можно подняться в одиночку."
   }
 }

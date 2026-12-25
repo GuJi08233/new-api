@@ -37,6 +37,8 @@ import TowerIntelPanel from './journey/TowerIntelPanel';
 import TowerClimbAdvisor from './journey/TowerClimbAdvisor';
 import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
+import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
+import { stepsAdvisorView } from './journey/steps_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
 import LeylineGatherCard from './world/LeylineGatherCard';
 import SteleCipherCard from './world/SteleCipherCard';
@@ -1365,4 +1367,65 @@ test('周天引气预演中，父级每秒心跳不重绘圆环或重新读盘',
     act(() => tree?.unmount());
   }
   expect(clock.listeners.size).toBe(0);
+});
+
+test('问心阶顾问展开后，父级每秒更新主角与游历快照不重绘路线，登阶后更新', () => {
+  const clock = testClock();
+  const steps = [
+    { step: 1, kind: 'combat', exp: 24000, reward: { stone: 2100 } },
+    { step: 2, kind: 'boss', exp: 150000, reward: { rep: 100 } },
+  ];
+  const companions = [];
+  function Parent({ cleared }) {
+    const now = useWendaoNow();
+    const view = stepsAdvisorView({
+      info: { steps, companion_max: 2 },
+      hero: {
+        steps_open: true,
+        steps: cleared,
+        companions,
+        now,
+        travel: { elapsed: now },
+      },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <StepsAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (cleared) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent cleared={cleared} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(0));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'steps-advisor-' + id });
+    act(() => byId('toggle').props.onClick());
+    const panel = byId('panel').props;
+    const report = byId('report').props;
+    expect(tree.root.findByType('progress').props.value).toBe(0);
+    expect(clock.listeners.size).toBe(1);
+    for (let tick = 0; tick < 3; tick++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(byId('panel').props).toBe(panel);
+      expect(byId('report').props).toBe(report);
+    }
+    act(() => tree.update(page(1)));
+    expect(tree.root.findByType('progress').props.value).toBe(1);
+    expect(byId('report').props).not.toBe(report);
+  } finally {
+    act(() => tree?.unmount());
+  }
 });

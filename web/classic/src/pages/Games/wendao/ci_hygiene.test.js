@@ -87,6 +87,13 @@ test.each([
     '.jn-trials-advisor',
     'button',
   ],
+  [
+    'journey',
+    'StepsAdvisorPanel',
+    'steps_advisor',
+    '.jn-steps-advisor',
+    'button',
+  ],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control, companion = name + '.js') => {
@@ -118,6 +125,9 @@ test.each([
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
         );
+        if (name === 'steps_advisor') {
+          expect(source, file).not.toContain('WendaoClockContext');
+        }
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
@@ -129,7 +139,8 @@ test.each([
       name === 'alliance_advisor' ||
       name === 'rift_codex' ||
       name === 'cave_advisor' ||
-      name === 'trials_advisor'
+      name === 'trials_advisor' ||
+      name === 'steps_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -215,6 +226,9 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/TowerClimbAdvisor.jsx',
     'wendao/journey/tower_advisor.js',
     'wendao/journey/tower_advisor.test.jsx',
+    'wendao/journey/StepsAdvisorPanel.jsx',
+    'wendao/journey/steps_advisor.js',
+    'wendao/journey/steps_advisor.test.jsx',
     'wendao/journey/GearRatingCard.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',

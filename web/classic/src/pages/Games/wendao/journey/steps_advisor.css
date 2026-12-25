@@ -1,0 +1,190 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-steps-advisor {
+  contain: layout style;
+  min-width: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 65%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.jn-steps-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 700 16px/1.4 var(--wd-serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  cursor: pointer;
+}
+
+.jn-steps-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.jn-steps-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-steps-advisor svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+
+.jn-steps-advisor button svg:last-child {
+  transition: transform 150ms ease;
+}
+
+.jn-steps-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-steps-advisor button svg:last-child {
+    transition: none;
+  }
+}
+
+.jn-sa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.jn-sa-report :is(p, ol) {
+  margin: 0;
+}
+
+.jn-sa-progress,
+.jn-sa-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.jn-sa-progress progress {
+  flex: 1 1 70px;
+  min-width: 0;
+  height: 7px;
+  accent-color: var(--wd-jade);
+}
+
+.jn-sa-route {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+}
+
+.jn-sa-route li,
+.jn-sa-team {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+
+.jn-sa-heading {
+  margin-bottom: 3px;
+  color: var(--wd-jade);
+}
+
+.jn-sa-heading span {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+
+.jn-sa-route .is-elite svg,
+.jn-sa-team li::marker {
+  color: var(--wd-gold);
+}
+
+.jn-sa-alert,
+.jn-sa-route .is-boss :is(.jn-sa-heading, svg) {
+  color: var(--wd-red);
+}
+
+.jn-sa-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.jn-sa-rewards {
+  width: 100%;
+  margin-bottom: 5px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--wd-paper);
+}
+
+.jn-sa-rewards caption {
+  padding-bottom: 5px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.jn-sa-rewards :is(th, td) {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--wd-line);
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-sa-rewards th:first-child {
+  text-align: start;
+  font-weight: 500;
+}
+
+.jn-sa-rewards thead {
+  background: var(--wd-jade-soft);
+}
+
+.jn-sa-pill {
+  background: var(--wd-gold-soft);
+}
+
+.jn-sa-team ol {
+  list-style: decimal;
+  padding-inline-start: 1.6em;
+}

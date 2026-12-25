@@ -17533,6 +17533,23 @@
     "games.wendao.veinBreath.plain": "Ordinaire · Premiers pas",
     "games.wendao.veinBreath.reference": "Séquence minimale · {{moves}}",
     "games.wendao.veinBreath.reward": "Cultivation +{{exp}} · Pierres spirituelles +{{stone}} · Pilule de rassemblement du qi +{{qi}}",
-    "games.wendao.veinBreath.seals": "Sceaux permanents · {{n}} réussites"
+    "games.wendao.veinBreath.seals": "Sceaux permanents · {{n}} réussites",
+    "games.wendao.stepsAdvisor.title": "Escalier du Cœur · Démons intérieurs et récompenses",
+    "games.wendao.stepsAdvisor.progress": "Marches gravies · {{cleared}} / {{top}}",
+    "games.wendao.stepsAdvisor.distance": "Reste à gravir · {{n}}",
+    "games.wendao.stepsAdvisor.travel": "Terminez votre voyage et récupérez vos récompenses avant de reprendre l’ascension.",
+    "games.wendao.stepsAdvisor.meditation": "Mettez fin à votre méditation avant de reprendre l’ascension.",
+    "games.wendao.stepsAdvisor.summit": "Sommet atteint · {{cleared}} / {{top}}. Vous avez obtenu toutes les récompenses de première victoire.",
+    "games.wendao.stepsAdvisor.unavailable": "Les données des marches ou de votre progression sont incomplètes. Actualisez la page.",
+    "games.wendao.stepsAdvisor.rewards": "Récompenses de première victoire à partir de la prochaine marche",
+    "games.wendao.stepsAdvisor.reward": "Gain",
+    "games.wendao.stepsAdvisor.toBoss": "Jusqu’au boss (marche {{step}})",
+    "games.wendao.stepsAdvisor.toTop": "Jusqu’au sommet (marche {{step}})",
+    "games.wendao.stepsAdvisor.exp": "Cultivation",
+    "games.wendao.stepsAdvisor.estimate": "Le total au sommet inclut les gains jusqu’au boss. La cultivation cesse de progresser au seuil de percée.",
+    "games.wendao.stepsAdvisor.partial": "Certaines récompenses manquent. Seuls les montants connus sont comptés.",
+    "games.wendao.stepsAdvisor.team": "Disciples conseillés ({{n}} / {{max}})",
+    "games.wendao.stepsAdvisor.manual": "Les disciples sont classés par royaume, puis par couche. Sélectionnez la prochaine marche, puis « Choisir les plus forts » pour former cette équipe.",
+    "games.wendao.stepsAdvisor.solo": "Aucun disciple disponible. Vous pouvez gravir les marches en solitaire."
   }
 }

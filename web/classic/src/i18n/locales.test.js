@@ -7965,3 +7965,65 @@ test('周天引气七语键、占位符和文字体系与卡片一致', () => {
     }
   }
 });
+
+test('StepsAdvisor localizes the route, rewards and team in seven languages beyond the protected game block', () => {
+  const prefix = 'games.wendao.stepsAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/StepsAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(/\bt\(\s*['"](games\.wendao\.stepsAdvisor\.\w+)['"]/g),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(17);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        if (!['exp', 'reward', 'progress'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+        expect(text, label).not.toMatch(
+          /[问阶线级还顶奖励为历领进请仅颈荐层选强编队暂达结]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[问阶线级还顶奖励为历领进请数仅颈荐随层选强编队独暂达后结据统点从过并来关]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

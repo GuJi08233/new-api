@@ -17493,6 +17493,23 @@
     "games.wendao.veinBreath.plain": "並・修行の第一歩",
     "games.wendao.veinBreath.reference": "最短手順の一例　{{moves}}",
     "games.wendao.veinBreath.reward": "獲得量　修練値 +{{exp}}・霊石 +{{stone}}・聚気丹 +{{qi}}",
-    "games.wendao.veinBreath.seals": "道印の記録・これまでに{{n}}回達成"
+    "games.wendao.veinBreath.seals": "道印の記録・これまでに{{n}}回達成",
+    "games.wendao.stepsAdvisor.title": "問心階の心魔と登頂報酬",
+    "games.wendao.stepsAdvisor.progress": "現在 {{cleared}} / {{top}} 段",
+    "games.wendao.stepsAdvisor.distance": "あと {{n}} 段",
+    "games.wendao.stepsAdvisor.travel": "遊歴中です。遊歴を終えて報酬を受け取ってから挑みましょう。",
+    "games.wendao.stepsAdvisor.meditation": "打坐中です。打坐を終えると次の段に挑めます。",
+    "games.wendao.stepsAdvisor.summit": "{{cleared}} / {{top}} 段を踏破しました。初回報酬はすべて獲得済みです。",
+    "games.wendao.stepsAdvisor.unavailable": "階段の情報か進行状況を読み取れません。画面を更新してください。",
+    "games.wendao.stepsAdvisor.rewards": "次の段からの初回突破報酬の合計",
+    "games.wendao.stepsAdvisor.reward": "報酬",
+    "games.wendao.stepsAdvisor.toBoss": "ボスまで（第 {{step}} 段）",
+    "games.wendao.stepsAdvisor.toTop": "頂上まで（第 {{step}} 段）",
+    "games.wendao.stepsAdvisor.exp": "修為",
+    "games.wendao.stepsAdvisor.estimate": "登頂までの合計にはボスまでの報酬も含まれます。修為は限界に達すると増えません。",
+    "games.wendao.stepsAdvisor.partial": "一部の報酬が不明のため、確認できた分のみ集計しています。",
+    "games.wendao.stepsAdvisor.team": "おすすめの同行弟子（{{n}} / {{max}}）",
+    "games.wendao.stepsAdvisor.manual": "境界と層の高い順です。次の段を選び、「最強を選択」を押すとこの編成になります。",
+    "games.wendao.stepsAdvisor.solo": "同行できる弟子はいません。一人でも挑めます。"
   }
 }

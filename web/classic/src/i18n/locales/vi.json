@@ -18021,6 +18021,23 @@
     "games.wendao.veinBreath.plain": "Thường phẩm · Bước đầu nhập môn",
     "games.wendao.veinBreath.reference": "Cách đi ngắn nhất · {{moves}}",
     "games.wendao.veinBreath.reward": "Tu vi +{{exp}} · Linh thạch +{{stone}} · Tụ Khí Đan +{{qi}}",
-    "games.wendao.veinBreath.seals": "Đạo ấn vĩnh viễn · Đã điều hòa {{n}} lần"
+    "games.wendao.veinBreath.seals": "Đạo ấn vĩnh viễn · Đã điều hòa {{n}} lần",
+    "games.wendao.stepsAdvisor.title": "Vấn Tâm Giai · Lộ trình gặp tâm ma và phần thưởng",
+    "games.wendao.stepsAdvisor.progress": "Đã vượt {{cleared}} / {{top}} bậc",
+    "games.wendao.stepsAdvisor.distance": "Còn {{n}} bậc",
+    "games.wendao.stepsAdvisor.travel": "Hãy kết thúc chuyến du lịch và nhận thưởng trước khi lên bậc.",
+    "games.wendao.stepsAdvisor.meditation": "Hãy kết thúc đả tọa trước khi lên bậc.",
+    "games.wendao.stepsAdvisor.summit": "Đã lên đỉnh {{cleared}} / {{top}} bậc và nhận đủ phần thưởng vượt bậc lần đầu.",
+    "games.wendao.stepsAdvisor.unavailable": "Thiếu dữ liệu về các bậc hoặc tiến độ. Hãy tải lại trang.",
+    "games.wendao.stepsAdvisor.rewards": "Tổng thưởng vượt bậc lần đầu tính từ bậc kế tiếp",
+    "games.wendao.stepsAdvisor.reward": "Phần thưởng",
+    "games.wendao.stepsAdvisor.toBoss": "Đến hết bậc trùm (bậc {{step}})",
+    "games.wendao.stepsAdvisor.toTop": "Đến đỉnh (bậc {{step}})",
+    "games.wendao.stepsAdvisor.exp": "Tu vi",
+    "games.wendao.stepsAdvisor.estimate": "Tổng thưởng đến đỉnh đã bao gồm cả phần thưởng đến hết bậc trùm. Tu vi ngừng tăng khi gặp bình cảnh.",
+    "games.wendao.stepsAdvisor.partial": "Thiếu một số dữ liệu thưởng. Tổng chỉ tính các phần thưởng đã biết.",
+    "games.wendao.stepsAdvisor.team": "Đệ tử đồng hành đề xuất ({{n}} / {{max}})",
+    "games.wendao.stepsAdvisor.manual": "Xếp theo cảnh giới, sau đó theo tầng. Chọn bậc kế tiếp rồi nhấn “Chọn mạnh nhất” để dùng đội hình này.",
+    "games.wendao.stepsAdvisor.solo": "Chưa có đệ tử nào có thể đồng hành. Bạn vẫn có thể lên bậc một mình."
   }
 }

@@ -17647,6 +17647,23 @@
     "games.wendao.veinBreath.plain": "Common · First steps",
     "games.wendao.veinBreath.reference": "Shortest sequence · {{moves}}",
     "games.wendao.veinBreath.reward": "Cultivation +{{exp}} · Spirit stones +{{stone}} · Qi Gathering Pill +{{qi}}",
-    "games.wendao.veinBreath.seals": "Permanent seals · {{n}} completed"
+    "games.wendao.veinBreath.seals": "Permanent seals · {{n}} completed",
+    "games.wendao.stepsAdvisor.title": "Stairway of the Heart · Inner demons and rewards",
+    "games.wendao.stepsAdvisor.progress": "Steps cleared · {{cleared}} / {{top}}",
+    "games.wendao.stepsAdvisor.distance": "{{n}} to go",
+    "games.wendao.stepsAdvisor.travel": "End your travels and collect your rewards before climbing.",
+    "games.wendao.stepsAdvisor.meditation": "End your meditation before climbing.",
+    "games.wendao.stepsAdvisor.summit": "Summit reached · {{cleared}} / {{top}}. You have earned all first-clear rewards.",
+    "games.wendao.stepsAdvisor.unavailable": "Step or progress data is incomplete. Refresh to check your route.",
+    "games.wendao.stepsAdvisor.rewards": "First-clear totals from the next step",
+    "games.wendao.stepsAdvisor.reward": "Reward",
+    "games.wendao.stepsAdvisor.toBoss": "Through the boss (step {{step}})",
+    "games.wendao.stepsAdvisor.toTop": "To the summit (step {{step}})",
+    "games.wendao.stepsAdvisor.exp": "Cultivation",
+    "games.wendao.stepsAdvisor.estimate": "The summit total includes rewards through the boss. Cultivation stops at a bottleneck.",
+    "games.wendao.stepsAdvisor.partial": "Some rewards are missing. Totals include only known amounts.",
+    "games.wendao.stepsAdvisor.team": "Recommended companions ({{n}} / {{max}})",
+    "games.wendao.stepsAdvisor.manual": "Ranked by realm, then layer. Select the next step and use “Pick strongest” to choose this team.",
+    "games.wendao.stepsAdvisor.solo": "No companions are available. You can still climb alone."
   }
 }

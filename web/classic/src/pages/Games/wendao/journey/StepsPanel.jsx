@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   Check,
@@ -38,6 +38,13 @@ import {
   useSectText,
 } from '../../sect/parts';
 import TeamPicker, { readyTeam } from './TeamPicker';
+import StepsAdvisorPanel from './StepsAdvisorPanel';
+import {
+  stepCompanions,
+  stepDetails,
+  stepsAdvisorView,
+  stepsProgress,
+} from './steps_advisor';
 import { getNodeKindNames } from './text';
 
 const KIND_ICONS = { combat: Swords, elite: Skull, boss: Crown };
@@ -46,13 +53,22 @@ const ROW = 10;
 // 问心阶：重铸封印以后开放的五十级石阶。石阶从下往上画，十级一排；点一级看心魔与奖励，下一级可以挑战。
 const StepsPanel = ({ info, hero, busy, onClimb }) => {
   const { t } = useTranslation();
-  const steps = info.steps || [];
-  const top = steps.length;
-  const next = hero.steps < top ? hero.steps + 1 : top;
+  const view = stepsAdvisorView({ info, hero });
+  const { steps, stepsOpen, cleared } = view;
+  const status = useMemo(
+    () => stepsProgress({ steps, stepsOpen, cleared }),
+    [steps, stepsOpen, cleared],
+  );
+  const next =
+    status === 'ready'
+      ? Math.min(cleared + 1, steps.length)
+      : status === 'summit'
+        ? cleared
+        : null;
   const [selected, setSelected] = useState(next);
   useEffect(() => setSelected(next), [next]);
 
-  if (!hero.steps_open) {
+  if (status === 'locked') {
     return (
       <section className='jn-detail jn-steps-locked'>
         <header>
@@ -69,6 +85,12 @@ const StepsPanel = ({ info, hero, busy, onClimb }) => {
     );
   }
 
+  if (status === 'unavailable') {
+    return (
+      <p className='jn-muted'>{t('games.wendao.stepsAdvisor.unavailable')}</p>
+    );
+  }
+  const top = steps.length;
   const rows = [];
   for (let start = 0; start < top; start += ROW) {
     rows.unshift(steps.slice(start, start + ROW));
@@ -89,7 +111,8 @@ const StepsPanel = ({ info, hero, busy, onClimb }) => {
           <strong>{hero.steps}</strong> / {top}
         </span>
       </section>
-      {hero.steps >= top && (
+      <StepsAdvisorPanel {...view} />
+      {status === 'summit' && (
         <p className='jn-steps-summit'>
           {t('五十级问心阶已全部登上。问道于心，问心无愧。')}
         </p>
@@ -129,8 +152,8 @@ const StepsPanel = ({ info, hero, busy, onClimb }) => {
       {current && (
         <StepDetail
           key={current.step}
-          info={info}
-          step={current}
+          max={view.companionMax}
+          step={stepDetails(current)}
           hero={hero}
           busy={busy}
           next={next}
@@ -141,12 +164,16 @@ const StepsPanel = ({ info, hero, busy, onClimb }) => {
   );
 };
 
-const StepDetail = ({ info, step, hero, busy, next, onClimb }) => {
+const StepDetail = ({ max, step, hero, busy, next, onClimb }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const kinds = getNodeKindNames(t);
   const enemyNames = getEnemyNames(t);
   const [team, setTeam] = useState([]);
+  const companions = useMemo(
+    () => stepCompanions(hero.companions),
+    [hero.companions],
+  );
   const done = step.step <= hero.steps;
   const open = !done && step.step === next;
   const Icon = KIND_ICONS[step.kind];
@@ -159,16 +186,22 @@ const StepDetail = ({ info, step, hero, busy, next, onClimb }) => {
         {done && <span className='jn-muted'>{t('已登上')}</span>}
       </header>
       <div className='jn-enemies'>
-        {step.enemies.map((id, index) => (
-          <span key={index} className='jn-enemy is-demon'>
-            <span className='jn-enemy-art'>
-              <EnemyArt id={id} />
-            </span>
-            {t('{{name}}的心魔', { name: enemyNames[id] })}
-          </span>
-        ))}
+        {step.enemies.map(
+          (id, index) =>
+            Object.hasOwn(enemyNames, id) && (
+              <span key={index} className='jn-enemy is-demon'>
+                <span className='jn-enemy-art'>
+                  <EnemyArt id={id} />
+                </span>
+                {t('{{name}}的心魔', { name: enemyNames[id] })}
+              </span>
+            ),
+        )}
         <span className='jn-muted'>
-          {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', { hp: step.hp, dmg: step.dmg })}
+          {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', {
+            hp: step.hp ?? '—',
+            dmg: step.dmg ?? '—',
+          })}
         </span>
       </div>
       <div className='jn-rewards'>
@@ -187,8 +220,8 @@ const StepDetail = ({ info, step, hero, busy, next, onClimb }) => {
       </div>
       {open && (
         <TeamPicker
-          companions={hero.companions}
-          max={info.companion_max}
+          companions={companions}
+          max={max}
           team={team}
           onChange={setTeam}
         />
@@ -204,7 +237,7 @@ const StepDetail = ({ info, step, hero, busy, next, onClimb }) => {
             theme='solid'
             type={step.kind === 'boss' ? 'danger' : 'primary'}
             disabled={busy || !!hero.travel || !!hero.meditation}
-            onClick={() => onClimb(readyTeam(team, hero.companions))}
+            onClick={() => onClimb(readyTeam(team, companions).slice(0, max))}
           >
             {t('登阶')}
           </Button>
