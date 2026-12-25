@@ -21,23 +21,32 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { beforeAll, describe, expect, test, mock } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, test, mock } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
-import SpiritSpringCard from './SpiritSpringCard';
-import { SectTextProvider } from './parts';
+import { createSemiMock } from './sectTestMocks';
 
 const i18n = i18next.createInstance();
-beforeAll(() => {
-  i18n.init({
+let SpiritSpringCard, SectTextProvider, tree;
+
+beforeAll(async () => {
+  await i18n.init({
     lng: 'en',
     fallbackLng: 'en',
     resources: { en },
     initImmediate: false,
   });
+  mock.module('@douyinfe/semi-ui', createSemiMock);
+  ({ SectTextProvider } = await import('./parts'));
+  ({ default: SpiritSpringCard } = await import('./SpiritSpringCard'));
+});
+
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = null;
 });
 
 const renderCard = (spring, actFn = mock(() => {})) => {
-  const renderer = create(
+  tree = create(
     <I18nextProvider i18n={i18n}>
       <SectTextProvider>
         <SpiritSpringCard
@@ -48,7 +57,7 @@ const renderCard = (spring, actFn = mock(() => {})) => {
       </SectTextProvider>
     </I18nextProvider>,
   );
-  return { renderer, actFn };
+  return { renderer: tree, actFn };
 };
 
 const baseSpring = {
