@@ -44,6 +44,8 @@ import { getClassText, getEnemyNames } from '../../dungeon/text';
 import { playSound } from '../../common/sound';
 import { PhoneOverlay } from '../Sheet';
 import { useWendaoState } from '../context';
+import { beastSetup } from '../journey/build_workbench';
+import BeastSynergyGuide from './BeastSynergyGuide';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
@@ -117,6 +119,7 @@ function practiceOutcome(t, result) {
 
 const SCALE_OPTIONS = [100, 150, 200];
 const VALID_BEAST_KINDS = new Set(['baihu', 'lu', 'gui', 'que', 'yuan', 'hu']);
+const CLASS_IDS = Object.keys(content.classes);
 
 const ALL_SKILLS = [
   ...Object.values(content.classes).map((spec) => spec.skill.kind),
@@ -126,17 +129,17 @@ const ALL_SKILLS = [
 const ALL_ROOMS = Object.keys(content.rooms);
 
 const clampInt = (v, lo, hi) =>
-  Math.min(hi, Math.max(lo, Math.floor(Number(v) || 0)));
+  Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : lo;
 
 const addModFields = (target, src) => {
   if (!src) return;
   for (const key of Object.keys(target)) {
-    target[key] += Number(src[key]) || 0;
+    if (Number.isFinite(src[key])) target[key] += src[key];
   }
 };
 
 // 从主角当前视图提取本地试剑用的构筑加成与出战灵兽（零写库、不耗币，严格限制在 doufa 合法范围内）。
-function buildHeroPracticeProfile(hero) {
+function buildHeroPracticeProfile(hero, rules) {
   if (!hero) return null;
   const raw = {
     damage: 0,
@@ -171,31 +174,33 @@ function buildHeroPracticeProfile(hero) {
     ward: clampInt(raw.ward, 0, 5),
   };
 
-  let beast = null;
-  const activeBeast = (hero.beasts || []).find(
-    (b) => b && b.id === hero.beast_out && !(b.hatch > 0),
-  );
-  if (activeBeast && VALID_BEAST_KINDS.has(activeBeast.kind)) {
-    const basePower = Math.max(1, Math.floor(Number(activeBeast.power) || 1));
-    const powerPct =
-      (Number(hero.meridian_summary?.beast_pct) || 0) +
-      (Number(hero.beast_bonds?.power_pct) || 0);
-    const boosted =
-      powerPct > 0
-        ? Math.floor((basePower * (100 + powerPct) + 50) / 100)
-        : basePower;
-    beast = {
-      kind: activeBeast.kind,
-      power: clampInt(boosted, 1, 200),
-      stage: clampInt(activeBeast.stage, 0, 2),
-      resonance: Boolean(activeBeast.resonance ?? hero.beast_resonance),
-    };
-  }
+  const patrolling =
+    Array.isArray(hero.beast_patrols) &&
+    hero.beast_patrols.some((p) => p?.beast_id === hero.beast_out);
+  const activeBeast =
+    !patrolling &&
+    Number.isSafeInteger(hero.beast_out) &&
+    hero.beast_out > 0 &&
+    Array.isArray(hero.beasts) &&
+    hero.beasts.find((b) => b?.id === hero.beast_out && (b.hatch ?? 0) === 0);
+  const beast = VALID_BEAST_KINDS.has(activeBeast?.kind)
+    ? beastSetup(
+        activeBeast,
+        hero,
+        rules,
+        (activeBeast.resonance ?? hero.beast_resonance) === true,
+      )
+    : null;
 
-  const cls = hero.class && content.classes[hero.class] ? hero.class : null;
-  const loadoutWeapons = (hero.arms?.loadout?.weapons || [])
-    .filter((id) => Boolean(content.weapons[id]))
-    .slice(0, 2);
+  const cls = CLASS_IDS.includes(hero.class) ? hero.class : null;
+  const weapons = hero.arms?.loadout?.weapons;
+  const loadoutWeapons = Array.isArray(weapons)
+    ? weapons
+        .filter(
+          (id) => typeof id === 'string' && Object.hasOwn(content.weapons, id),
+        )
+        .slice(0, 2)
+    : [];
   const loadoutSkill =
     hero.arms?.loadout?.skill && ALL_SKILLS.includes(hero.arms.loadout.skill)
       ? hero.arms.loadout.skill
@@ -284,8 +289,8 @@ const getPracticeEncounters = (t, enemyNames) => [
 ];
 
 const resolveInitialClass = (explicitClass, heroClass) => {
-  if (explicitClass && content.classes[explicitClass]) return explicitClass;
-  if (heroClass && content.classes[heroClass]) return heroClass;
+  if (CLASS_IDS.includes(explicitClass)) return explicitClass;
+  if (CLASS_IDS.includes(heroClass)) return heroClass;
   return 'warrior';
 };
 
@@ -308,6 +313,39 @@ export default function DoufaPractice({
   const { t } = useTranslation();
   const shell = useWendaoState();
   const resolvedHero = hero ?? shell?.heroState?.hero;
+  // The travel heartbeat replaces hero even when only now/exp changed.
+  const synergyHero = useMemo(
+    () => ({
+      class: resolvedHero?.class,
+      realm: resolvedHero?.realm,
+      tower: resolvedHero?.tower,
+      beasts: resolvedHero?.beasts,
+      beast_out: resolvedHero?.beast_out,
+      beast_resonance: resolvedHero?.beast_resonance,
+      beast_patrols: resolvedHero?.beast_patrols,
+      beast_dex: resolvedHero?.beast_dex,
+      beast_bonds: resolvedHero?.beast_bonds,
+      equip_summary: resolvedHero?.equip_summary,
+      active_set_element: resolvedHero?.active_set_element,
+      equip: resolvedHero?.equip,
+      gear_bag: resolvedHero?.gear_bag,
+    }),
+    [
+      resolvedHero?.class,
+      resolvedHero?.realm,
+      resolvedHero?.tower,
+      resolvedHero?.beasts,
+      resolvedHero?.beast_out,
+      resolvedHero?.beast_resonance,
+      resolvedHero?.beast_patrols,
+      resolvedHero?.beast_dex,
+      resolvedHero?.beast_bonds,
+      resolvedHero?.equip_summary,
+      resolvedHero?.active_set_element,
+      resolvedHero?.equip,
+      resolvedHero?.gear_bag,
+    ],
+  );
   const startingClass = resolveInitialClass(initialClass, resolvedHero?.class);
   const [cls, setCls] = useState(startingClass);
   const [weapons, setWeapons] = useState(() =>
@@ -375,8 +413,10 @@ export default function DoufaPractice({
     };
   }, [t]);
   const heroProfile = useMemo(
-    () => initialBuild ?? buildHeroPracticeProfile(resolvedHero),
-    [initialBuild, resolvedHero],
+    () =>
+      initialBuild ??
+      buildHeroPracticeProfile(resolvedHero, shell?.info?.journey),
+    [initialBuild, resolvedHero, shell?.info?.journey],
   );
   const heroModLabels = heroProfile
     ? [
@@ -398,7 +438,7 @@ export default function DoufaPractice({
 
   // 创角前切换流派进入试剑时，严格跟随传入的流派与起手配置，不回落默认体修。
   useEffect(() => {
-    if (!initialClass || !content.classes[initialClass]) return;
+    if (!CLASS_IDS.includes(initialClass)) return;
     const spec = content.classes[initialClass];
     setCls(initialClass);
     setWeapons(spec.weapons.slice());
@@ -1160,6 +1200,9 @@ export default function DoufaPractice({
             </div>
           )}
 
+          {phase === 'pick' && resolvedHero && (
+            <BeastSynergyGuide hero={synergyHero} />
+          )}
           <div className='df-scale-grid'>
             <div className='df-scale-row'>
               <span className='df-scale-label'>

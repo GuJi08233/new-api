@@ -4383,3 +4383,81 @@ test('Spar bounty translations stay aligned and are appended in all seven locale
     }
   }
 });
+
+test('Beast synergy scenes, bond goals and score details are localized in seven languages', () => {
+  const prefix = 'wendao.beastSynergy.';
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const expected = [
+    'title',
+    'scope',
+    'scenarios',
+    'scenario.tower',
+    'scenario.burst',
+    'scenario.sustain',
+    'hint.waves',
+    'hint.boss',
+    'hint.locked',
+    'hint.burst',
+    'hint.sustain',
+    'pressure',
+    'empty',
+    'egg',
+    'allAway',
+    'idle',
+    'top',
+    'current',
+    'best',
+    'compare',
+    'points',
+    'needSet',
+    'anySet',
+    'stats',
+    'evolve',
+    'refine',
+    'combat',
+    'cultivation',
+    'complete',
+    'next',
+    'goal.collect',
+    'goal.missing',
+    'goal.sage_chorus',
+    'goal.sacred_chorus',
+    'goal.awakened_echo',
+    'goal.heart_companions',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵兽|靈獸|羁绊|羈絆|战技|戰技|图鉴|圖鑑|出战|出戰|觉醒|覺醒|进化|進化升星/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[灵兽战协顾问场渊发续养级羁绊图鉴进阶预览击飞层护选换现觉鸣还时]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

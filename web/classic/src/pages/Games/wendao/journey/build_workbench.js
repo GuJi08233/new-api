@@ -57,7 +57,8 @@ const AWAKEN_PCT = [0, 12, 25, 40];
 // Combat modifiers are non-negative integers in HeroView. Missing rules
 // should fall back per field, even if a partial rules table is present.
 function statValue(value, fallback = 0) {
-  const n = Number(value ?? fallback);
+  if (typeof value !== 'number' && typeof value !== 'string') return fallback;
+  const n = Number(value);
   return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
 }
 
@@ -111,11 +112,11 @@ function permanentMods(hero) {
 
 // BeastView.power already includes awakening. Recover the integer base so
 // awakening, meridians and bonds stack additively as in Beast.fightSetup.
-function beastSetup(beast, hero, info, resonance) {
+export function beastSetup(beast, hero, info, resonance) {
   if (!beast) return null;
   const level = statValue(beast.awaken);
   const awaken = statValue(
-    info.beast?.awaken_power_pct?.[level],
+    info?.beast?.awaken_power_pct?.[level],
     AWAKEN_PCT[level] ?? 0,
   );
   const base = Math.round((statValue(beast.power, 1) * 100) / (100 + awaken));
