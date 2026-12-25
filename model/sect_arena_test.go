@@ -1,6 +1,7 @@
 package model
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -71,4 +72,46 @@ func TestRecordSectArenaBattleOncePerSession(t *testing.T) {
 	assert.Equal(t, []int{1016, 1, 0}, []int{attacker.Rating, attacker.Wins, attacker.Losses})
 	assert.Equal(t, []int{984, 0, 1}, []int{defender.Rating, defender.DefendWins, defender.DefendLosses})
 	assert.Empty(t, attacker.Lineup)
+}
+
+func TestSectArenaReciprocalBattles(t *testing.T) {
+	truncateTables(t)
+	for _, id := range []int{1, 2} {
+		_, err := SetSectArenaDefense(id, "[1]", 100)
+		require.NoError(t, err)
+	}
+	var ready, done sync.WaitGroup
+	var errs [2]error
+	ready.Add(2)
+	for i := range errs {
+		done.Go(func() {
+			ready.Done()
+			ready.Wait()
+			_, errs[i] = RecordSectArenaBattle(81+i, 1+i, 2-i, true, 1)
+		})
+	}
+	done.Wait()
+	for i, err := range errs {
+		require.NoError(t, err)
+		_, err = RecordSectArenaBattle(81+i, 1+i, 2-i, true, 1)
+		assert.ErrorIs(t, err, ErrSectArenaBattleRecorded)
+	}
+
+	battles, err := ListSectArenaBattles(1, 10)
+	require.NoError(t, err)
+	require.Len(t, battles, 2)
+	assert.ElementsMatch(t, []int{81, 82}, []int{battles[0].SessionId, battles[1].SessionId})
+	delta := map[int]int{}
+	for _, battle := range battles {
+		delta[battle.Attacker] += battle.AttackerDelta
+		delta[battle.Defender] += battle.DefenderDelta
+	}
+	for _, id := range []int{1, 2} {
+		row, err := GetSectArena(id)
+		require.NoError(t, err)
+		require.NotNil(t, row)
+		assert.Equal(t, 1, row.Wins)
+		assert.Equal(t, 1, row.DefendLosses)
+		assert.Equal(t, SectArenaStartRating+delta[id], row.Rating)
+	}
 }

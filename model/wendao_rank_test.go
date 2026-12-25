@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestWendaoRankSyncAndOrdering(t *testing.T) {
@@ -330,4 +331,56 @@ func TestArenaAttackerPreLockAndAllianceDuplicateName(t *testing.T) {
 	_, err = CreateSectAlliance(302, "青霄盟", "2026-W49", boss,
 		func(data string) (string, SectAllianceCarry, error) { return data, SectAllianceCarry{}, nil })
 	assert.ErrorIs(t, err, ErrSectAllianceName)
+}
+
+func TestWendaoRankBackfillPreservesConcurrentScores(t *testing.T) {
+	truncateTables(t)
+	week := currentWendaoWeek(common.GetTimestamp())
+	for _, scenario := range []string{"missing", "previous week"} {
+		t.Run(scenario, func(t *testing.T) {
+			const userID = 481
+			saveScore := func(realm, best, floor int) error {
+				_, err := UpdateGameSave(userID, wendao.SaveKey, func(data string) (string, error) {
+					return wendao.UpdateSave(data, func(sv *wendao.Save) error {
+						hero, err := wendao.NewHero(dungeon.ClassMage, 100)
+						if err != nil {
+							return err
+						}
+						hero.Realm = realm
+						hero.Tower = &wendao.StarTower{Week: week, Floor: floor, BestFloor: floor}
+						sv.Hero = hero
+						sv.Rift.Records[hero.Class] = &doufa.Record{Best: best}
+						return nil
+					})
+				})
+				return err
+			}
+			require.NoError(t, saveScore(1, 7, 2))
+			if scenario == "missing" {
+				require.NoError(t, DB.Delete(&WendaoRank{UserId: userID}).Error)
+			} else {
+				require.NoError(t, DB.Model(&WendaoRank{UserId: userID}).UpdateColumn("tower_week", "2024-W01").Error)
+			}
+
+			// 懒补建刚读到旧存档时，插入一次正常写档，精确复现读旧写新的交错。
+			written := false
+			const hook = "test:concurrent_wendao_save"
+			require.NoError(t, DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
+				if written || tx.Statement.Schema == nil || tx.Statement.Schema.Name != "GameSave" {
+					return
+				}
+				written = true
+				tx.AddError(saveScore(4, 31, 9))
+			}))
+			t.Cleanup(func() { require.NoError(t, DB.Callback().Query().Remove(hook)) })
+			require.NoError(t, SyncWendaoRankForUser(userID))
+			require.True(t, written)
+			var row WendaoRank
+			require.NoError(t, DB.First(&row, userID).Error)
+			assert.Equal(t, 4, row.Realm)
+			assert.Equal(t, 31, row.RiftScore)
+			assert.Equal(t, week, row.TowerWeek)
+			assert.Equal(t, 9, row.TowerWeekFloor)
+		})
+	}
 }

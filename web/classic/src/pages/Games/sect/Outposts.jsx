@@ -145,7 +145,9 @@ const OutpostCard = ({ outpost, sect, now, busy, act, text, t }) => {
                   size='small'
                   theme='solid'
                   disabled={busy || !canUpgrade}
-                  onClick={() => act('upgrade', { region })}
+                  onClick={() =>
+                    act('upgrade', { region, target_level: level + 1 })
+                  }
                 >
                   {t('升至 {{level}} 级', { level: level + 1 })}
                 </Button>

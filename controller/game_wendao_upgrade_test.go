@@ -162,17 +162,39 @@ func TestWendaoBatchActionsAndOutpostUpgradeEndpoints(t *testing.T) {
 	// Outpost Lv1 -> Lv2 upgrade via POST /api/game/wendao/sect/outpost.
 	foundTestSect(t, player)
 	editWendao(t, player, func(sv *wendao.Save) {
-		sv.Sect.Buildings[wendao.BuildingHall] = 5
+		sv.Sect.Buildings[wendao.BuildingHall] = 7
 		sv.Sect.Res = wendao.Cost{Stone: 50000, Herb: 20000, Ore: 20000, Rep: 5000}
 		sv.Hero.Realm = 1
 		sv.Hero.Nodes["c2_arrive"] = &wendao.NodeRecord{Clears: 1}
 	})
 	player.ok(http.MethodPost, outpostPath, map[string]any{"action": "build", "region": 1, "request_id": "op-b1"})
-	up := player.ok(http.MethodPost, outpostPath, map[string]any{"action": "upgrade", "region": 1, "request_id": "op-u1"})
+	before, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	refresh := i18n.Translate(i18n.LangEn, i18n.MsgGameOutpostLevelChanged)
+	upgrade := map[string]any{"action": "upgrade", "region": 1, "request_id": "op-u1"}
+	assert.Equal(t, refresh, player.fails(http.MethodPost, outpostPath, upgrade))
+	upgrade["target_level"] = 2
+	up := player.ok(http.MethodPost, outpostPath, upgrade)
 	region := up["outposts"].(map[string]any)["regions"].([]any)[0].(map[string]any)
 	assert.EqualValues(t, 2, region["level"])
 	assert.EqualValues(t, 3, region["slots"])
 	assert.EqualValues(t, 135, region["yield_pct"])
+
+	upgrade["request_id"] = "op-u2"
+	assert.Equal(t, refresh, player.fails(http.MethodPost, outpostPath, upgrade))
+	upgrade["request_id"] = "op-u1"
+	assert.Equal(t, true, player.ok(http.MethodPost, outpostPath, upgrade)["replayed"])
+	upgrade["target_level"] = 3
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, outpostPath, upgrade))
+
+	after, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	before.Sect.Tick(after.Sect.Last) // 按同一时刻比较，排除离线产出。
+	res := before.Sect.Res
+	assert.Equal(t, wendao.Cost{Stone: res.Stone - 3000, Herb: res.Herb - 900, Ore: res.Ore - 600, Rep: res.Rep - 75}, after.Sect.Res)
+	assert.Equal(t, 2, after.Sect.Outposts[0].Level)
+	require.Len(t, after.Sect.Log, len(before.Sect.Log)+1)
+	assert.Equal(t, "outpost_upgrade", after.Sect.Log[len(before.Sect.Log)].K)
 }
 
 func TestWendaoP0GuardsAndReceiptReplay(t *testing.T) {

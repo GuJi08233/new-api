@@ -463,8 +463,8 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		finished.State = settlement.State
 	}
 	result := &GameSettlementResult{Session: &finished}
-	counters := newGameFreeCounters(session.UserId, settlement.Ip, session.Game, settlement.Day)
-	err = DB.Transaction(func(tx *gorm.DB) error {
+	settle := func(tx *gorm.DB) error {
+		counters := newGameFreeCounters(session.UserId, settlement.Ip, session.Game, settlement.Day)
 		// 先锁住计数再切换对局状态：同一用户、同一 IP 的几局同时结算时依次进行，都不会越过次数与上限。
 		counts, err := counters.lock(tx)
 		if err != nil {
@@ -507,8 +507,16 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		if newer > 0 {
 			return ErrGameSessionSuperseded
 		}
-		if settlement.Save != nil {
-			if _, err := updateGameSaveTx(tx, session.UserId, settlement.Save.Game, settlement.Save.Update); err != nil {
+		if save := settlement.Save; save != nil {
+			_, err := updateGameSaveTx(tx, session.UserId, save.Game, func(data string) (string, error) {
+				if save.Arena != nil {
+					if err := save.Arena.recordTx(tx, session.Id, session.UserId); err != nil {
+						return "", err
+					}
+				}
+				return save.Update(data)
+			})
+			if err != nil {
 				return err
 			}
 		}
@@ -540,7 +548,12 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 			Remark:    session.Game,
 			CreatedAt: finished.FinishedAt,
 		}).Error
-	})
+	}
+	if settlement.Save != nil && settlement.Save.Arena != nil {
+		err = settlement.Save.Arena.transaction(settle)
+	} else {
+		err = DB.Transaction(settle)
+	}
 	if err != nil {
 		return nil, err
 	}

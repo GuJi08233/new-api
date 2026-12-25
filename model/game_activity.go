@@ -55,6 +55,11 @@ func CreateGameSessionAndSave(userId int, game string, seed uint32, activeSince 
 		if err := tx.Create(session).Error; err != nil {
 			return err
 		}
+		if game == SectArenaGame {
+			if err := ensureSectArenaTx(tx, userId, now); err != nil {
+				return err
+			}
+		}
 		return writeGameSaveTx(tx, save, saveData)
 	})
 	if err != nil {

@@ -5,6 +5,8 @@ import (
 	"math"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -12,6 +14,8 @@ import (
 
 // 问道宗门的论剑：每个宗门设一套守擂阵容(只记弟子编号，被挑战时按守擂宗门当时的实力上场，由电脑代打)，别的掌门挑战它，
 // 按 Elo 积分排名。论剑只发宗门资源，不发游戏币；积分只用来排名与匹配对手。
+
+const SectArenaGame = "wendao_arena"
 
 // SectArenaStartRating 是第一次设守擂阵容时的积分。
 const SectArenaStartRating = 1000
@@ -122,65 +126,101 @@ func ListSectArenaBattles(userId int, limit int) ([]SectArenaBattle, error) {
 	return rows, err
 }
 
-// RecordSectArenaBattle 记下一场论剑并按 Elo 改双方积分：挑战方 attacker 赢了(win)或输了，守擂方 defender 反之。同一局(sessionId)
-// 只记一次，重复时返回 ErrSectArenaBattleRecorded。两行按 user_id 从小到大加锁，两场方向相反的论剑同时结算也不会互相等待。
+// SectArenaSettlement 在同一事务内生成战报和挑战方赛后积分，供存档同步本月峰值。
+type SectArenaSettlement struct {
+	Defender int
+	Win      bool
+	Wins     int
+	Battle   *SectArenaBattle
+	Rating   int
+}
+
+func ensureSectArenaTx(tx *gorm.DB, userId int, now int64) error {
+	return tx.Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&SectArena{UserId: userId, Rating: SectArenaStartRating, UpdatedAt: now}).Error
+}
+
+// 死锁会回滚整个事务，必须按原对局编号重试整局，不能只重试最后一条语句。
+func (a *SectArenaSettlement) transaction(settle func(*gorm.DB) error) error {
+	var err error
+	for range 3 {
+		err = DB.Transaction(settle)
+		if err == nil {
+			return nil
+		}
+		// 存档或计数写入也可能失败，不能把已回滚的战报交给重放请求。
+		a.Battle, a.Rating = nil, 0
+		var my *mysql.MySQLError
+		var pg *pgconn.PgError
+		if (errors.As(err, &my) && my.Number == 1213) || (errors.As(err, &pg) && pg.Code == "40P01") {
+			continue
+		}
+		break
+	}
+	return err
+}
+
+// RecordSectArenaBattle 单独记录一场论剑。同一局只记一次，重复时返回 ErrSectArenaBattleRecorded。
 func RecordSectArenaBattle(sessionId int, attacker int, defender int, win bool, wins int) (*SectArenaBattle, error) {
-	battle := &SectArenaBattle{SessionId: sessionId, Attacker: attacker, Defender: defender, Win: win, Wins: wins,
-		CreatedAt: common.GetTimestamp()}
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(battle)
-		if created.Error != nil {
-			return created.Error
-		}
-		if created.RowsAffected != 1 {
-			return ErrSectArenaBattleRecorded
-		}
-		// 挑战方还没设守擂阵容时先按初始积分建行，再与守擂方按 user_id 升序加行锁，避免首场并发时漏锁。
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).
-			Create(&SectArena{UserId: attacker, Rating: SectArenaStartRating, UpdatedAt: battle.CreatedAt}).Error; err != nil {
-			return err
-		}
-		var rows []SectArena
-		if err := lockForUpdate(tx).Where("user_id IN ?", []int{attacker, defender}).Order("user_id asc").Find(&rows).Error; err != nil {
-			return err
-		}
-		ratings := map[int]int{}
-		for _, row := range rows {
-			ratings[row.UserId] = row.Rating
-		}
-		attackerRating, ok := ratings[attacker]
-		if !ok {
-			return gorm.ErrRecordNotFound
-		}
-		defenderRating, ok := ratings[defender]
-		if !ok {
-			return gorm.ErrRecordNotFound
-		}
-		battle.AttackerDelta = SectArenaEloDelta(attackerRating, defenderRating, win)
-		battle.DefenderDelta = SectArenaEloDelta(defenderRating, attackerRating, !win)
-		attackerResult, defenderResult := "losses", "defend_wins"
-		if win {
-			attackerResult, defenderResult = "wins", "defend_losses"
-		}
-		// 积分不低于 0：被打到底的宗门不会一直往下掉成负数。
-		if err := tx.Model(&SectArena{}).Where("user_id = ?", attacker).Updates(map[string]interface{}{
-			"rating":       max(attackerRating+battle.AttackerDelta, 0),
-			attackerResult: gorm.Expr(attackerResult + " + 1"),
-		}).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&SectArena{}).Where("user_id = ?", defender).Updates(map[string]interface{}{
-			"rating":       max(defenderRating+battle.DefenderDelta, 0),
-			defenderResult: gorm.Expr(defenderResult + " + 1"),
-		}).Error; err != nil {
-			return err
-		}
-		return tx.Model(battle).Updates(map[string]interface{}{
-			"attacker_delta": battle.AttackerDelta, "defender_delta": battle.DefenderDelta,
-		}).Error
+	arena := &SectArenaSettlement{Defender: defender, Win: win, Wins: wins}
+	err := arena.transaction(func(tx *gorm.DB) error {
+		return arena.recordTx(tx, sessionId, attacker)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return battle, nil
+	return arena.Battle, nil
+}
+
+func (a *SectArenaSettlement) recordTx(tx *gorm.DB, sessionId, attacker int) error {
+	now := common.GetTimestamp()
+	ratings := map[int]int{}
+	// 反向挑战也按同一顺序逐行加锁。旧对局可能尚无挑战方行，轮到该编号时才补建。
+	for _, id := range []int{min(attacker, a.Defender), max(attacker, a.Defender)} {
+		var row SectArena
+		err := lockForUpdate(tx).Where("user_id = ?", id).Take(&row).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) && id == attacker {
+			if err := ensureSectArenaTx(tx, id, now); err != nil {
+				return err
+			}
+			err = lockForUpdate(tx).Where("user_id = ?", id).Take(&row).Error
+		}
+		if err != nil {
+			return err
+		}
+		ratings[id] = row.Rating
+	}
+
+	attackerRating, defenderRating := ratings[attacker], ratings[a.Defender]
+	battle := &SectArenaBattle{
+		SessionId: sessionId, Attacker: attacker, Defender: a.Defender, Win: a.Win, Wins: a.Wins, CreatedAt: now,
+		AttackerDelta: SectArenaEloDelta(attackerRating, defenderRating, a.Win),
+		DefenderDelta: SectArenaEloDelta(defenderRating, attackerRating, !a.Win),
+	}
+	created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(battle)
+	if created.Error != nil {
+		return created.Error
+	}
+	if created.RowsAffected != 1 {
+		return ErrSectArenaBattleRecorded
+	}
+	attackerResult, defenderResult := "losses", "defend_wins"
+	if a.Win {
+		attackerResult, defenderResult = "wins", "defend_losses"
+	}
+	rating := max(attackerRating+battle.AttackerDelta, 0)
+	if err := tx.Model(&SectArena{}).Where("user_id = ?", attacker).Updates(map[string]interface{}{
+		"rating":       rating,
+		attackerResult: gorm.Expr(attackerResult + " + 1"),
+	}).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&SectArena{}).Where("user_id = ?", a.Defender).Updates(map[string]interface{}{
+		"rating":       max(defenderRating+battle.DefenderDelta, 0),
+		defenderResult: gorm.Expr(defenderResult + " + 1"),
+	}).Error; err != nil {
+		return err
+	}
+	a.Battle, a.Rating = battle, rating
+	return nil
 }
