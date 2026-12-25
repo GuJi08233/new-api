@@ -13,7 +13,7 @@ import (
 // 问道宗门的论剑：掌门之间的异步对战。守擂阵容与积分存在 sect_arenas 表里，一场挑战是一局存在 sect_arena 标识下的对局，
 // 规则与大比的斗法相同(见 pkg/sect/arena.go)。论剑不发游戏币，只发宗门资源；积分只用来排名与匹配对手。
 
-const sectArenaGame = "wendao_arena"
+const sectArenaGame = model.SectArenaGame
 
 func arenaSeason() string {
 	return wendao.ArenaSeasonOfDay(gameCenterDay())

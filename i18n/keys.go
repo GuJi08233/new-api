@@ -270,6 +270,7 @@ const (
 	MsgGameDungeonMaxed              = "game.dungeon_maxed"
 	MsgGameDungeonOutdated           = "game.dungeon_outdated"
 	MsgGameSectResources             = "game.sect_resources"
+	MsgGameOutpostLevelChanged       = "game.outpost_level_changed"
 	MsgGameSectUnavailable           = "game.sect_unavailable"
 	MsgGameWendaoNewerSave           = "game.wendao_newer_save"
 	MsgGameWendaoRequestReused       = "game.wendao_request_reused"

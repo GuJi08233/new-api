@@ -1,14 +1,17 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/wendao"
+	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // 论剑：设了守擂阵容的宗门出现在别人的对手列表里；打败全部守擂弟子就赢，按 Elo 改双方积分，资源记进挑战方的宗门，
@@ -38,6 +41,10 @@ func TestSectArenaChallengeMovesRatingsOnce(t *testing.T) {
 
 	attacker.fails(http.MethodPost, path+"/start", map[string]any{"opponent": attacker.user.Id, "team": []any{first}})
 	round := attacker.ok(http.MethodPost, path+"/start", map[string]any{"opponent": defender.user.Id, "team": []any{first}})
+	initial, err := model.GetSectArena(attacker.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, initial)
+	assert.Equal(t, model.SectArenaStartRating, initial.Rating)
 	assert.Equal(t, float64(defender.user.Id), round["defender"])
 	assert.Equal(t, float64(1), round["tournament"].(map[string]any)["rounds"])
 	attacker.fails(http.MethodPost, path+"/start", map[string]any{"opponent": defender.user.Id, "team": []any{first}})
@@ -47,7 +54,34 @@ func TestSectArenaChallengeMovesRatingsOnce(t *testing.T) {
 	editSectTournament(t, env, round["session_id"], func(tour *wendao.Tournament) {
 		tour.Opponent.Hp, tour.Intent = 1, wendao.MoveGuard
 	})
-	finished := attacker.ok(http.MethodPost, path+"/action", puzzleAction(round, map[string]any{"action": wendao.MoveStrike}))
+	// 第一次记分失败应回滚整局；原样重交时再遇一次死锁，服务端可安全重试。
+	attempts := 0
+	require.NoError(t, env.db.Callback().Update().Before("gorm:update").Register("test:arena_score", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*model.SectArena); !ok {
+			return
+		}
+		attempts++
+		switch attempts {
+		case 1:
+			tx.AddError(errors.New("arena unavailable"))
+		case 2:
+			tx.AddError(&mysql.MySQLError{Number: 1213})
+		}
+	}))
+	strike := puzzleAction(round, map[string]any{"action": wendao.MoveStrike})
+	require.Equal(t, http.StatusServiceUnavailable, attacker.send(http.MethodPost, path+"/action", strike).Code)
+	playing, err := model.GetPlayingGameSession(attacker.user.Id, sectArenaGame)
+	require.NoError(t, err)
+	require.NotNil(t, playing)
+	assert.EqualValues(t, round["version"], playing.Version)
+	battles, err := model.ListSectArenaBattles(attacker.user.Id, 10)
+	require.NoError(t, err)
+	assert.Empty(t, battles)
+	save, err := loadWendaoSave(attacker.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, save.Sect.Arena.Battles)
+
+	finished := attacker.ok(http.MethodPost, path+"/action", strike)
 	assert.Equal(t, model.GameSessionStatusFinished, finished["status"])
 	detail := finished["result"].(map[string]any)["detail"].(map[string]any)
 	assert.Equal(t, true, detail["champion"])
@@ -67,6 +101,10 @@ func TestSectArenaChallengeMovesRatingsOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, model.SectArenaStartRating+16, attackerRow.Rating)
 	assert.Equal(t, 1, attackerRow.Wins)
+	save, err = loadWendaoSave(attacker.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, attackerRow.Rating, save.Sect.Arena.SeasonPeak)
+	assert.Equal(t, 1, save.Sect.Arena.SeasonWins)
 	assert.Empty(t, attackerRow.Lineup, "an attacker without a defense cannot be challenged")
 
 	view = sectView(t, attacker, map[string]any{"action": "sync"})

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/QuantumNous/new-api/common"
@@ -22,8 +23,9 @@ func outpostBuildHall(region int) int {
 }
 
 var (
-	outpostUpgradeHall = [...]int{0, OutpostHallNeed, 5, 7}
-	outpostYieldPct    = [...]int{0, 100, 135, 175}
+	ErrOutpostLevelChanged = errors.New("wendao: refresh the outpost upgrade target")
+	outpostUpgradeHall     = [...]int{0, OutpostHallNeed, 5, 7}
+	outpostYieldPct        = [...]int{0, 100, 135, 175}
 )
 
 // Outpost 是在其他地域建起的一处下院；驻守名单只从 Disciple.Outpost 读取，避免两份名单不同步。
@@ -62,10 +64,11 @@ func OutpostUpgradeCost(region, level int) Cost {
 }
 
 type OutpostAction struct {
-	Type     string `json:"action"`
-	Region   int    `json:"region"`
-	Disciple int    `json:"disciple"`
-	Token    string `json:"token,omitempty"`
+	Type        string `json:"action"`
+	Region      int    `json:"region"`
+	TargetLevel int    `json:"target_level,omitempty"`
+	Disciple    int    `json:"disciple"`
+	Token       string `json:"token,omitempty"`
 }
 
 type OutpostRegionView struct {
@@ -210,10 +213,10 @@ func (sv *Save) OutpostApply(a OutpostAction, now int64) ([]Ev, error) {
 		more = append(s.spent(cost), Ev{K: "outpost_build", N: a.Region})
 	case "upgrade":
 		outpost := s.outpost(a.Region)
-		if outpost == nil {
-			return nil, ErrUnavailable
-		}
 		next := outpostLevel(outpost) + 1
+		if outpost == nil || a.TargetLevel != next {
+			return nil, ErrOutpostLevelChanged
+		}
 		if next > OutpostMaxLevel || s.Buildings[BuildingHall] < outpostUpgradeHall[next] {
 			return nil, ErrUnavailable
 		}

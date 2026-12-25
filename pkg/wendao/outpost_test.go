@@ -100,8 +100,8 @@ func TestOutpostRequiresFoundedSectAndReachedRegion(t *testing.T) {
 	assert.Greater(t, gxRate.Stone, 0.0)
 	assert.Greater(t, gxRate.Ore, 0.0)
 	gx.Sect.Buildings[BuildingHall] = 7
-	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5}, 0)
-	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5}, 0)
+	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5, TargetLevel: 2}, 0)
+	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5, TargetLevel: 3}, 0)
 	assert.Equal(t, 3, gx.OutpostView(0).Regions[4].Level)
 }
 
@@ -300,14 +300,14 @@ func TestOutpostUpgradeLv1ToLv3AndLegacyLevelZero(t *testing.T) {
 
 	// Hall < 5 blocks Lv2 upgrade.
 	s.Buildings[BuildingHall] = 4
-	_, err := save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	_, err := save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 2}, 100)
 	assert.ErrorIs(t, err, ErrUnavailable)
 
 	// Upgrade to Lv2: 3 slots, 135% yield.
 	s.Buildings[BuildingHall] = 5
 	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[0].Id}, 100)
 	rateLv1 := s.outpostRate(1, 100)
-	evs := outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1}, 100)
+	evs := outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 2}, 100)
 	assert.Contains(t, evs, Ev{K: "outpost_upgrade", N: 1, V: 2})
 	assert.Contains(t, s.Log, Ev{K: "outpost_upgrade", N: 1, V: 2, At: 100})
 	rateLv2 := s.outpostRate(1, 100)
@@ -318,10 +318,10 @@ func TestOutpostUpgradeLv1ToLv3AndLegacyLevelZero(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable, "Lv2 caps at 3 disciples")
 
 	// Upgrade to Lv3: requires Hall >= 7, unlocks 4th slot and 175% yield, max level rejects further upgrade.
-	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 3}, 100)
 	assert.ErrorIs(t, err, ErrUnavailable)
 	s.Buildings[BuildingHall] = 7
-	evs = outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1}, 100)
+	evs = outpostAct(t, save, OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 3}, 100)
 	assert.Contains(t, evs, Ev{K: "outpost_upgrade", N: 1, V: 3})
 	outpostAct(t, save, OutpostAction{Type: "station", Region: 1, Disciple: s.Disciples[3].Id}, 100)
 	v3 := save.OutpostView(100).Regions[0]
@@ -329,6 +329,6 @@ func TestOutpostUpgradeLv1ToLv3AndLegacyLevelZero(t *testing.T) {
 	assert.Equal(t, 4, v3.Slots)
 	assert.Equal(t, 175, v3.YieldPct)
 	assert.Nil(t, v3.UpgradeCost)
-	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1}, 100)
+	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 4}, 100)
 	assert.ErrorIs(t, err, ErrUnavailable)
 }

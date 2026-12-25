@@ -23,6 +23,8 @@ type GameSave struct {
 type GameSaveUpdate struct {
 	Game   string
 	Update func(data string) (string, error)
+	// Arena 非空时在存档锁内先记分，Update 可直接使用本场结算后的积分。
+	Arena *SectArenaSettlement
 }
 
 // GetGameSave 返回玩家在某个游戏里的存档内容，还没有存档时返回空字符串。

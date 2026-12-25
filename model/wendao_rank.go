@@ -148,7 +148,6 @@ func SyncWendaoRankForUser(userId int) error {
 		if !ok {
 			return nil
 		}
-		row.UpdatedAt = cur.UpdatedAt
 		if cur.TowerWeek == row.TowerWeek &&
 			row.GearScore == cur.GearScore &&
 			row.RiftRuns == cur.RiftRuns &&
@@ -158,7 +157,20 @@ func SyncWendaoRankForUser(userId int) error {
 			row.TowerWeekFloor == cur.TowerWeekFloor {
 			return nil
 		}
-		return DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
+		// 无需刷新时不加锁。确需回写时与正常写档一样先锁存档，不能把锁外读到的旧成绩写回榜单。
+		return DB.Transaction(func(tx *gorm.DB) error {
+			save, err := lockGameSaveTx(tx, userId, wendao.SaveKey)
+			if err != nil {
+				return err
+			}
+			latest, ok := buildWendaoRank(userId, save.Data, common.GetTimestamp())
+			if !ok {
+				return nil
+			}
+			// 保留当前榜单行的达成时间，包括等待存档锁期间其他事务提交的新时间。
+			return tx.Model(&WendaoRank{}).Where("user_id = ?", userId).
+				Select("*").Omit("user_id", "updated_at").UpdateColumns(&latest).Error
+		})
 	}
 	data, err := GetGameSave(userId, wendao.SaveKey)
 	if err != nil || data == "" {
@@ -168,7 +180,8 @@ func SyncWendaoRankForUser(userId int) error {
 	if !ok {
 		return nil
 	}
-	return DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
+	// 若正常写档已补上这一行，以它提交的成绩为准。
+	return DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
 }
 
 // ListWendaoRealmTop 返回境界榜前 limit 名(境界、层数、问心阶依次降序)。

@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -117,6 +116,8 @@ func respondSectError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, wendao.ErrCost):
 		common.ApiErrorI18n(c, i18n.MsgGameSectResources)
+	case errors.Is(err, wendao.ErrOutpostLevelChanged):
+		common.ApiErrorI18n(c, i18n.MsgGameOutpostLevelChanged)
 	case errors.Is(err, wendao.ErrUnavailable):
 		common.ApiErrorI18n(c, i18n.MsgGameSectUnavailable)
 	case errors.Is(err, wendao.ErrAction):
@@ -489,12 +490,19 @@ func actSectDuel(c *gin.Context, game string) {
 		return
 	}
 	gained := record(preview, day, now)
-	save := &model.GameSaveUpdate{Game: wendao.SaveKey, Update: func(data string) (string, error) {
+	save := &model.GameSaveUpdate{Game: wendao.SaveKey}
+	if arena {
+		save.Arena = &model.SectArenaSettlement{Defender: state.Defender, Win: tournament.Champion(), Wins: tournament.Wins}
+	}
+	save.Update = func(data string) (string, error) {
 		return updateSectSave(data, func(s *wendao.Sect) error {
 			record(s, day, now)
+			if arena {
+				s.RollArenaSeason(wendao.ArenaSeasonOfDay(day), save.Arena.Rating)
+			}
 			return nil
 		})
-	}}
+	}
 	outcome := skillOutcome{
 		Score:   tournament.Score(),
 		Seconds: min(session.PlayedSeconds(now), state.Steps*sectSecondsPerStep),
@@ -511,27 +519,8 @@ func actSectDuel(c *gin.Context, game string) {
 	if result == nil {
 		return
 	}
-	if arena {
-		// 积分在结算之后另记：同一局只记一次(按对局编号去重)。结算成功而积分没记上时只是少一次排名变动，资源与丹药不受影响。
-		battle, err := model.RecordSectArenaBattle(session.Id, session.UserId, state.Defender, tournament.Champion(), tournament.Wins)
-		if err != nil && !errors.Is(err, model.ErrSectArenaBattleRecorded) {
-			common.SysError(fmt.Sprintf("failed to record sect arena battle %d: %v", session.Id, err))
-		}
-		if battle != nil {
-			view["battle"] = battle
-			// 把挑战后的最新积分同步进本月赛季峰值，确保赛季里程碑与图鉴成就即时可读。
-			if updatedRow, rowErr := model.GetSectArena(session.UserId); rowErr == nil && updatedRow != nil {
-				season := arenaSeason()
-				if _, peakErr := model.UpdateGameSave(session.UserId, wendao.SaveKey, func(data string) (string, error) {
-					return updateSectSave(data, func(s *wendao.Sect) error {
-						s.RollArenaSeason(season, updatedRow.Rating)
-						return nil
-					})
-				}); peakErr != nil {
-					common.SysError(fmt.Sprintf("failed to sync sect arena season peak for user %d: %v", session.UserId, peakErr))
-				}
-			}
-		}
+	if arena && save.Arena.Battle != nil {
+		view["battle"] = save.Arena.Battle
 	}
 	view["status"], view["result"], view["version"] = model.GameSessionStatusFinished, result, session.Version+1
 	common.ApiSuccess(c, view)
