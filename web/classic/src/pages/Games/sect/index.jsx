@@ -66,6 +66,7 @@ import { manualEventSentence } from './manual';
 import { grandArrayEventSentence } from './SectArrayPanel';
 import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
+import { expiredRiddleReset } from './DaoRiddleCard';
 import {
   SectTextProvider,
   eventSentence,
@@ -395,6 +396,7 @@ const SectPage = () => {
       // 另一页可能已改变进度，丹炉也可能已跨 UTC 日，刷新后由掌门重新确认。
       if (
         action === 'hearth_tune' ||
+        action === 'dao_riddle' ||
         action === 'unlock_sect_theme' ||
         action === 'set_sect_theme' ||
         action === 'upgrade_manual' ||
@@ -573,11 +575,14 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
-  // 传功按 UTC 换日，与本地功课同时过期时合并为一次同步。
-  const syncResetAt =
+  // 传功与论道台按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  const syncResetAt = Math.max(
+    expiredResetAt,
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
-      ? Math.max(expiredResetAt, sect.mentor_teaching.reset_at)
-      : expiredResetAt;
+      ? sect.mentor_teaching.reset_at
+      : 0,
+    expiredRiddleReset(sect?.dao_riddle?.day, now),
+  );
   useEffect(() => {
     if (!canSyncDaily || syncResetAt <= lastDailySyncRef.current) return;
     lastDailySyncRef.current = syncResetAt;

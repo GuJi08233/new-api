@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DailyPanel from './DailyPanel';
+import DaoRiddleCard from './DaoRiddleCard';
 import { WendaoSuspense } from '../wendao/shell';
 import { manualEventSentence } from './manual';
 import OfficersPanel from './OfficersPanel';
@@ -146,6 +147,7 @@ const Overview = ({ sect, manualRules, now, busy, act }) => {
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
+      <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
       <WendaoSuspense>

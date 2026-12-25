@@ -22,6 +22,7 @@ import { defineConfig, transformWithEsbuild } from 'vite';
 import pkg from '@douyinfe/vite-plugin-semi';
 import path from 'path';
 import { codeInspectorPlugin } from 'code-inspector-plugin';
+import { daoRiddleLocales } from './scripts/dao-riddle.mjs';
 const { vitePluginSemi } = pkg;
 
 // https://vitejs.dev/config/
@@ -32,6 +33,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    daoRiddleLocales,
     codeInspectorPlugin({
       bundler: 'vite',
     }),

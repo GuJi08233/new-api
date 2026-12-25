@@ -1,0 +1,218 @@
+{
+  "q01": {
+    "zh-CN": "水克火。纵有千重焰，亦怕一溪寒。",
+    "zh-TW": "水剋火。縱有千重焰，亦怕一溪寒。",
+    "en": "Water overcomes Fire. Even a wall of flame fears a cold mountain stream.",
+    "fr": "L’Eau domine le Feu. Même un mur de flammes craint le froid d’un ruisseau.",
+    "ru": "Вода одолевает Огонь. Даже стена пламени боится холодного ручья.",
+    "ja": "水は火に勝つ。幾重に燃え盛る炎も、冷たい谷川にはかなわぬ。",
+    "vi": "Thủy khắc Hỏa. Lửa cao ngàn trượng cũng ngại một dòng suối lạnh."
+  },
+  "q02": {
+    "zh-CN": "土生金。顽石缄口，腹藏锋芒。",
+    "zh-TW": "土生金。頑石緘口，腹藏鋒芒。",
+    "en": "Earth gives rise to Metal. The silent rock cradles a hidden blade.",
+    "fr": "La Terre engendre le Métal. La roche muette cache en son sein le tranchant d’une lame.",
+    "ru": "Земля порождает Металл. В сердце безмолвной скалы таится острое лезвие.",
+    "ja": "土は金を生む。物言わぬ岩の内にこそ、鋭い刃が眠る。",
+    "vi": "Thổ sinh Kim. Đá cứng lặng thinh mà giấu lưỡi gươm sắc bén trong lòng."
+  },
+  "q03": {
+    "zh-CN": "木克土。莫轻一寸新芽，根深便可穿垣。",
+    "zh-TW": "木剋土。莫輕一寸新芽，根深便可穿垣。",
+    "en": "Wood overcomes Earth. Never scorn a tender shoot whose roots can split a wall.",
+    "fr": "Le Bois domine la Terre. Les racines d’une jeune pousse peuvent fendre un mur.",
+    "ru": "Дерево одолевает Землю. Даже малый росток может расколоть стену своими корнями.",
+    "ja": "木は土に勝つ。小さな芽も、深く根を張れば壁を貫く。",
+    "vi": "Mộc khắc Thổ. Chớ xem nhẹ mầm non, rễ sâu có thể xuyên tường."
+  },
+  "q04": {
+    "zh-CN": "木生火，火生土。看那枯枝燃尽，余灰归地。",
+    "zh-TW": "木生火，火生土。看那枯枝燃盡，餘灰歸地。",
+    "en": "Wood feeds Fire, and Fire makes Earth. Watch a dry branch turn to ash.",
+    "fr": "Le Bois nourrit le Feu qui engendre la Terre. Voyez la branche sèche se changer en cendres.",
+    "ru": "Дерево питает Огонь, а Огонь порождает Землю. Взгляните, как сухая ветка обращается в пепел.",
+    "ja": "木は火を生み、火は土を生む。枯れ枝が燃え尽き、灰が地に帰るがごとし。",
+    "vi": "Mộc sinh Hỏa, Hỏa sinh Thổ. Cành khô cháy hết, tro tàn về đất."
+  },
+  "q05": {
+    "zh-CN": "火克金。三尺寒锋，入炉也作绕指柔。",
+    "zh-TW": "火剋金。三尺寒鋒，入爐也作繞指柔。",
+    "en": "Fire overcomes Metal. Even a keen sword bends in the furnace.",
+    "fr": "Le Feu domine le Métal. Même l’épée la plus fine se plie dans la fournaise.",
+    "ru": "Огонь одолевает Металл. В жаркой печи гнётся и острый меч.",
+    "ja": "火は金に勝つ。鋭い剣も炉に入れば柔らかくなる。",
+    "vi": "Hỏa khắc Kim. Kiếm sắc ba thước vào lò cũng hóa mềm."
+  },
+  "q06": {
+    "zh-CN": "金生水，水生木。露凝金镜，滴落松间。",
+    "zh-TW": "金生水，水生木。露凝金鏡，滴落松間。",
+    "en": "Metal gives rise to Water, and Water nourishes Wood. Dew slips from a bronze mirror onto a pine.",
+    "fr": "Le Métal engendre l’Eau qui nourrit le Bois. La rosée glisse d’un miroir de bronze sur un pin.",
+    "ru": "Металл порождает Воду, а Вода питает Дерево. Роса с бронзового зеркала капает на сосну.",
+    "ja": "金は水を生み、水は木を育む。金鏡に結ぶ露が松の枝に滴るように。",
+    "vi": "Kim sinh Thủy, Thủy sinh Mộc. Sương đọng trên gương đồng nhỏ xuống cành thông."
+  },
+  "q07": {
+    "zh-CN": "青鹿属木，衔来一枝春色，替主人续回生机。",
+    "zh-TW": "青鹿屬木，銜來一枝春色，替主人續回生機。",
+    "en": "The Azure Deer belongs to Wood. It carries a sprig of spring to restore its master’s health.",
+    "fr": "Le Cerf azur appartient au Bois. Il apporte un brin de printemps pour rendre la santé à son maître.",
+    "ru": "Лазурный олень связан с Деревом. Он несёт веточку весны и возвращает хозяину здоровье.",
+    "ja": "木に属する青鹿は、春の一枝をくわえて主に活力を取り戻させる。",
+    "vi": "Thanh Lộc thuộc Mộc, ngậm một nhành xuân mang sinh khí về cho chủ nhân."
+  },
+  "q08": {
+    "zh-CN": "玄龟引水成屏。甲上波纹起，来势消三分。",
+    "zh-TW": "玄龜引水成屏。甲上波紋起，來勢消三分。",
+    "en": "The Black Tortoise raises a screen of water. Ripples cross its shell as the blow loses force.",
+    "fr": "La Tortue noire dresse un écran d’eau. L’onde court sur sa carapace et le coup perd de sa force.",
+    "ru": "Чёрная черепаха воздвигает водяной щит. По панцирю бежит рябь, и удар слабеет.",
+    "ja": "玄亀は水を引いて盾となす。甲羅に波紋が広がれば、敵の勢いも衰える。",
+    "vi": "Huyền Quy dẫn nước làm khiên. Sóng vừa lan trên mai, thế công đã giảm."
+  },
+  "q09": {
+    "zh-CN": "九尾灵狐不拘一行，五色灵光皆能相应。",
+    "zh-TW": "九尾靈狐不拘一行，五色靈光皆能相應。",
+    "en": "The Nine-Tailed Fox is bound to no single element. It answers all five colours of the light.",
+    "fr": "Le Renard à neuf queues est libre de toute attache. Il répond aux cinq couleurs de la lumière.",
+    "ru": "Девятихвостая лиса свободна от уз одной стихии. Ей созвучны все пять цветов света.",
+    "ja": "九尾霊狐は一つの属性に縛られず、五色すべての光に応じる。",
+    "vi": "Cửu Vĩ Linh Hồ không bị ràng buộc vào một hành, cả năm sắc linh quang đều có thể tương ứng."
+  },
+  "q10": {
+    "zh-CN": "赤雀振翅，真火随风遍野。灵狐所驭则是幻火。",
+    "zh-TW": "赤雀振翅，真火隨風遍野。靈狐所馭則是幻火。",
+    "en": "The Crimson Sparrow fans true fire across the field. The fox commands illusion fire.",
+    "fr": "Le Moineau écarlate répand le feu véritable d’un battement d’ailes. Le renard manie le feu illusoire.",
+    "ru": "Алый воробей взмахом крыльев разносит истинный огонь. Лиса же владеет призрачным пламенем.",
+    "ja": "赤雀が羽ばたけば真火が野を駆ける。霊狐が操るのは幻火である。",
+    "vi": "Xích Tước vỗ cánh, chân hỏa theo gió lan xa. Lửa của linh hồ lại là huyễn hỏa."
+  },
+  "q11": {
+    "zh-CN": "石猿挟山岳之势，重击之后，敌劲随之而衰。",
+    "zh-TW": "石猿挾山嶽之勢，重擊之後，敵勁隨之而衰。",
+    "en": "The Stone Ape strikes with the weight of a mountain, sapping the strength of its foe.",
+    "fr": "Le Singe de pierre frappe de tout le poids de la montagne et prive son ennemi de sa vigueur.",
+    "ru": "Каменная обезьяна обрушивает на врага всю тяжесть горы, лишая его сил.",
+    "ja": "石猿は山の重みを拳に宿す。打たれた敵は力を失う。",
+    "vi": "Thạch Viên dồn sức núi vào nắm đấm, địch trúng đòn liền mất sức."
+  },
+  "q12": {
+    "zh-CN": "十级是幼兽的关隘。行进化之法，方可迈入成兽之阶。",
+    "zh-TW": "十級是幼獸的關隘。行進化之法，方可邁入成獸之階。",
+    "en": "Level 10 is the threshold of youth. Evolution carries a young beast into adulthood.",
+    "fr": "Le niveau 10 marque la fin de l’enfance. Seule l’évolution permet de devenir adulte.",
+    "ru": "На десятом уровне кончается детство. Стать взрослым зверю поможет эволюция.",
+    "ja": "レベル10は幼獣の関門。進化を経て初めて成獣の段階に進める。",
+    "vi": "Cấp 10 là cửa ải của thú non. Qua lần tiến hóa mới bước vào hàng thú trưởng thành."
+  },
+  "q13": {
+    "zh-CN": "阵道贯通地脉，一阵既成，田矿皆丰。",
+    "zh-TW": "陣道貫通地脈，一陣既成，田礦皆豐。",
+    "en": "The Array Dao links the veins of the land. A single array enriches both fields and mines.",
+    "fr": "La Voie des Réseaux relie les veines de la terre. Une seule formation enrichit le champ et la mine.",
+    "ru": "Путь Формаций соединяет жилы земли. Одна формация обогащает поле и рудник.",
+    "ja": "陣道は地脈を結ぶ。一つの陣が成れば、田も鉱山も豊かになる。",
+    "vi": "Trận đạo nối liền địa mạch. Một trận dựng xong, ruộng và mỏ đều sung túc."
+  },
+  "q14": {
+    "zh-CN": "体道炼筋骨，根基愈厚，伤势愈易平复。",
+    "zh-TW": "體道煉筋骨，根基愈厚，傷勢愈易平復。",
+    "en": "The Body Dao tempers bone and sinew. A sturdy frame mends swiftly.",
+    "fr": "La Voie du Corps fortifie les os et les tendons. Un corps robuste guérit plus vite.",
+    "ru": "Путь Тела закаляет кости и сухожилия. У крепкого телом раны затягиваются быстрее.",
+    "ja": "体道は骨と筋を鍛える。身の土台が堅ければ、傷の治りも早い。",
+    "vi": "Thể đạo rèn gân cốt. Nền tảng càng vững, vết thương càng mau lành."
+  },
+  "q15": {
+    "zh-CN": "灵道善导气，一卷传开，满山吐纳皆得其法。",
+    "zh-TW": "靈道善導氣，一卷傳開，滿山吐納皆得其法。",
+    "en": "The Spirit Dao guides the flow of qi. One scroll teaches a whole mountain to breathe.",
+    "fr": "La Voie de l’Esprit guide le Qi. Un seul rouleau enseigne l’art du souffle à toute la montagne.",
+    "ru": "Путь Духа направляет потоки ци. Один свиток учит всю гору искусству дыхания.",
+    "ja": "霊道は気の流れを導く。一巻が伝われば、山中の弟子が呼吸の妙を知る。",
+    "vi": "Linh đạo giỏi dẫn khí. Một quyển truyền đi, cả núi đều thông phép thổ nạp."
+  },
+  "q16": {
+    "zh-CN": "丹道讲究火候。文武火相济，便多一分双收的机缘。",
+    "zh-TW": "丹道講究火候。文武火相濟，便多一分雙收的機緣。",
+    "en": "Alchemy teaches when to coax a flame and when to stoke it. A steady hand may win a second yield.",
+    "fr": "L’alchimie enseigne quand attiser le feu et quand le calmer. Une flamme bien réglée peut doubler la récolte.",
+    "ru": "Алхимия учит то раздувать пламя, то умерять его. Верный жар может удвоить плоды труда.",
+    "ja": "丹道の要は火加減にある。強火と弱火を使い分ければ、倍の実りも望めよう。",
+    "vi": "Đan đạo quý ở cách điều lửa. Lúc mạnh lúc nhẹ đúng thời, cơ may thu gấp đôi càng lớn."
+  },
+  "q17": {
+    "zh-CN": "镇派三卷，流派不可重复。剑阵既备，尚可淬体。",
+    "zh-TW": "鎮派三卷，流派不可重複。劍陣既備，尚可淬體。",
+    "en": "The sect’s three manuals must follow distinct paths. With Sword and Array taken, the Body Dao is open.",
+    "fr": "Les trois manuels doivent suivre des voies distinctes. Après l’Épée et les Réseaux vient le temps de fortifier le Corps.",
+    "ru": "Три свитка секты должны принадлежать разным путям. Освоив Меч и Формации, можно закалить Тело.",
+    "ja": "門派の三巻は流派を重ねられぬ。剣と陣がそろえば、次は体を鍛える道がある。",
+    "vi": "Ba bí quyển trấn phái không được trùng đường tu. Đã có kiếm và trận, vẫn còn đường luyện thể."
+  },
+  "q18": {
+    "zh-CN": "筑基为炉，凝气为丹。金丹成后，方有孕婴之机。",
+    "zh-TW": "築基為爐，凝氣為丹。金丹成後，方有孕嬰之機。",
+    "en": "Foundation makes the furnace in which qi condenses into a Golden Core. The Nascent Soul comes later.",
+    "fr": "La Fondation est le fourneau où le Qi se condense en Noyau d’or. L’Âme naissante viendra ensuite.",
+    "ru": "Основание подобно печи, где ци сгущается в Золотое ядро. Душа зародится позже.",
+    "ja": "築基を炉とし、気を凝らして金丹を成す。元嬰が宿るのはその先である。",
+    "vi": "Lấy Trúc Cơ làm lò, ngưng khí thành Kim Đan. Có đan rồi mới mong kết anh."
+  },
+  "q19": {
+    "zh-CN": "朱果蕴元，入炉可成培元丹，一丸抵五小时闭关之功。",
+    "zh-TW": "朱果蘊元，入爐可成培元丹，一丸抵五小時閉關之功。",
+    "en": "The fruit stores vital essence. One Origin Pill grants the fruits of five hours in seclusion.",
+    "fr": "Le fruit concentre l’essence vitale. Une pilule d’origine vaut cinq heures de retraite.",
+    "ru": "Плод хранит жизненную силу. Одна пилюля истока равна пяти часам затвора.",
+    "ja": "朱果は元気を蓄える。培元丹の一粒は、閉関五時間の功に等しい。",
+    "vi": "Chu Quả chứa nguyên khí. Một viên Bồi Nguyên Đan bằng công phu năm giờ bế quan."
+  },
+  "q20": {
+    "zh-CN": "主殿为一宗之本。殿宇未高，诸阁不可先越。",
+    "zh-TW": "主殿為一宗之本。殿宇未高，諸閣不可先越。",
+    "en": "The Main Hall is the root of the sect. No pavilion may rise above it.",
+    "fr": "La Salle principale est la racine de la secte. Aucun pavillon ne peut la dépasser.",
+    "ru": "Главный зал служит опорой секты. Ни один павильон не может превзойти его по уровню.",
+    "ja": "本殿は一門の根本。他の建物が本殿を追い越すことはできぬ。",
+    "vi": "Chính điện là gốc của tông môn. Lầu các không thể vượt cấp chính điện."
+  },
+  "q21": {
+    "zh-CN": "聚灵阵纳四方清气，凝而为石，散而助修。",
+    "zh-TW": "聚靈陣納四方清氣，凝而為石，散而助修。",
+    "en": "The Spirit Array gathers qi from every direction. Condensed, it forms stones. Released, it aids cultivation.",
+    "fr": "La Formation spirituelle attire le Qi de toutes parts. Condensé, il donne des pierres. Libéré, il nourrit la pratique.",
+    "ru": "Духовная формация собирает ци со всех сторон. Сгущаясь, она образует камни, а растекаясь, помогает в учении.",
+    "ja": "聚霊陣は四方の清気を集める。凝れば石となり、広がれば修行を助ける。",
+    "vi": "Tụ Linh Trận gom thanh khí bốn phương. Khí tụ thành đá, khí tỏa trợ tu."
+  },
+  "q22": {
+    "zh-CN": "洗髓丹涤去根骨间的浊气，资质随之精进一品。",
+    "zh-TW": "洗髓丹滌去根骨間的濁氣，資質隨之精進一品。",
+    "en": "A Marrow Cleansing Pill washes impurities from the bones, raising aptitude by one grade.",
+    "fr": "La pilule de purification de la moelle chasse les impuretés des os et élève l’aptitude d’un rang.",
+    "ru": "Пилюля очищения костного мозга изгоняет скверну из костей и повышает одарённость на ступень.",
+    "ja": "洗髄丹は骨に宿る濁りを払い、資質を一段高める。",
+    "vi": "Tẩy Tủy Đan gột sạch trọc khí trong gân cốt, nâng tư chất lên một bậc."
+  },
+  "q23": {
+    "zh-CN": "主殿出二十，聚灵阵出三十。两处合计，每小时五十枚。",
+    "zh-TW": "主殿出二十，聚靈陣出三十。兩處合計，每小時五十枚。",
+    "en": "The hall yields twenty and the array thirty. Together they yield fifty stones an hour.",
+    "fr": "La salle en donne vingt, la formation trente. Ensemble, elles livrent cinquante pierres par heure.",
+    "ru": "Зал даёт двадцать камней, формация ещё тридцать. Вместе выходит пятьдесят камней в час.",
+    "ja": "本殿から二十、聚霊陣から三十。合わせて一時間に五十個となる。",
+    "vi": "Chính điện cho hai mươi, Tụ Linh Trận cho ba mươi. Cộng lại mỗi giờ được năm mươi viên."
+  },
+  "q24": {
+    "zh-CN": "破境丹助叩重关。可添胜算，却不可保必成。",
+    "zh-TW": "破境丹助叩重關。可添勝算，卻不可保必成。",
+    "en": "A Breakthrough Pill helps open the gate. It improves the odds, but the crossing is never certain.",
+    "fr": "La pilule de percée aide à ouvrir la porte. Elle augmente les chances sans garantir le passage.",
+    "ru": "Пилюля прорыва помогает отворить врата. Шансы возрастают, но успех никто не обещает.",
+    "ja": "破境丹は難関を開く助けとなる。勝算は増すが、成功の保証はない。",
+    "vi": "Phá Cảnh Đan trợ lực khi vượt quan. Cơ hội tăng lên nhưng chưa chắc thành công."
+  }
+}

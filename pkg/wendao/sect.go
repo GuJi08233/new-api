@@ -222,6 +222,8 @@ type Sect struct {
 	Haggle        *HaggleBooth   `json:"haggle,omitempty"`
 	// 首次温养时才创建，按 UTC 日覆盖，旧档无需迁移。
 	AlchemyHearth *AlchemyHearth `json:"alchemy_hearth,omitempty"`
+	// 论道台与每日功课分开计日，UTC 零时换签。
+	DaoRiddle *DaoRiddleRecord `json:"dao_riddle,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -728,6 +730,7 @@ type Action struct {
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
 	// ExpectedDay 是页面看到的当日日期。灵泉按游戏中心日期，师徒传功、游商与丹炉温养按 UTC 日期。
+	// ExpectedDay 沿用对应视图的日期，论道台按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Slot        *int   `json:"slot,omitempty"`
 	Flame       string `json:"flame,omitempty"`
@@ -750,6 +753,9 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 			(a.ExpectedStage != nil && *a.ExpectedStage != exp.Stage) {
 			return nil, ErrStaleState
 		}
+	}
+	if a.Type == "dao_riddle" {
+		return s.answerDaoRiddle(a, now)
 	}
 	// 灵泉请求的日期先于 Tick 校验。过期页面不能因为一次拒绝而推进宗门产出、修炼或招募状态。
 	if a.Type == "spring_draw" {

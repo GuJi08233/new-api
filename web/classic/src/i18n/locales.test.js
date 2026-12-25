@@ -1999,3 +1999,101 @@ test('Dao Titles have eight translated seals, matching hints and placeholders in
     }
   }
 });
+
+test('每日问道签谜的 24 题、选项、注疏和界面在七种语言中齐全且无中文残留', () => {
+  const prefix = 'wendao.riddle.';
+  const ui = [
+    'title',
+    'hint',
+    'streak',
+    'correct',
+    'wrong',
+    'rightChoice',
+    'yourChoice',
+    'stone',
+    'qi',
+    'full',
+    'third',
+    'seventh',
+    'note',
+  ];
+  const questions = Array.from(
+    { length: 24 },
+    (_, index) => `q${String(index + 1).padStart(2, '0')}`,
+  );
+  const parts = ['question', 'choice0', 'choice1', 'choice2', 'explanation'];
+  const keys = [
+    ...ui,
+    ...questions.flatMap((q) => parts.map((part) => `${q}.${part}`)),
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const source = locales['zh-CN'];
+  for (const [lang, translation] of Object.entries(locales)) {
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      keys,
+    );
+    const tail = new Set(all.slice(all.indexOf(GAME_END_KEY) + 1));
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(tail.has(key), context).toBe(true);
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value, context).not.toContain(prefix);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(value, context).toMatch(/[ぁ-ゖァ-ヺ]/);
+        expect(value, context).not.toMatch(
+          /灵|气|兽|剑|签|问|选择|连胜|炼|该|哪|这|获|阵|门/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    expect(
+      new Set(questions.map((q) => translation[`${prefix}${q}.question`])).size,
+      lang,
+    ).toBe(24);
+    for (const q of questions) {
+      const choices = [0, 1, 2].map(
+        (i) => translation[`${prefix}${q}.choice${i}`],
+      );
+      expect(new Set(choices).size, lang + ' · ' + q).toBe(3);
+    }
+  }
+});
+
+test('问道签谜注疏仅随服务端答卷下发，公开语言包只保留题面、选项和界面', async () => {
+  const { daoRiddleLocales } = await import('../../scripts/dao-riddle.mjs');
+  const notes = JSON.parse(
+    fs.readFileSync(
+      path.join(CLASSIC_ROOT, '../../pkg/wendao/dao_riddle_notes.json'),
+      'utf8',
+    ),
+  );
+  expect(Object.keys(notes)).toHaveLength(24);
+  for (const lang of LOCALES) {
+    const file = path.join(CLASSIC_ROOT, 'src/i18n/locales', lang + '.json');
+    const { translation } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const publicLocale = JSON.parse(
+      daoRiddleLocales.load(file.replaceAll('\\', '/')),
+    );
+    for (let i = 1; i <= 24; i++) {
+      const q = `q${String(i).padStart(2, '0')}`;
+      const key = `wendao.riddle.${q}.explanation`;
+      expect(notes[q][lang], lang + ' · ' + q).toBe(translation[key]);
+      delete translation[key];
+    }
+    expect(publicLocale.translation, lang).toEqual(translation);
+  }
+});
