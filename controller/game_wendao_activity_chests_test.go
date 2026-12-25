@@ -148,13 +148,13 @@ func TestWendaoActivityChestTravelPreviewDay(t *testing.T) {
 	// 顶栏通过 /travel 读主角，预览切日不能把旧功课带到新日，也不能重置原存档的摇树进度。
 	for _, offset := range []int{1, -1} {
 		other := at.AddDate(0, 0, offset)
-		answer := worldActivityAnswer(save, other.Unix(), false)
+		answer := worldActivityAnswer(save, other.Unix(), false, 1)
 		view := answer["hero"].(wendao.HeroView).ActivityChests
 		assert.Equal(t, model.GameCenterDay(other), view.Day)
 		assert.Zero(t, view.Points)
 		assert.False(t, view.Tiers[0].Claimable)
 	}
-	today := worldActivityAnswer(save, at.Unix(), false)["hero"].(wendao.HeroView).ActivityChests
+	today := worldActivityAnswer(save, at.Unix(), false, 1)["hero"].(wendao.HeroView).ActivityChests
 	assert.Equal(t, 40, today.Points)
 	assert.Contains(t, today.Sources, wendao.ActivitySource{Key: "daily", Each: 15, Points: 30, MaxPoints: 30})
 	assert.True(t, today.Tiers[0].Claimable)

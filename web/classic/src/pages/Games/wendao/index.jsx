@@ -61,6 +61,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'build_room',
   'shake_spirit_tree',
   'forge_temper',
+  'heart_mirror_choose',
   'claim_spark',
   'open_meridian',
   'reset_meridians',
@@ -126,8 +127,12 @@ export const CaveStage = () => {
         }
         refreshAgenda();
         if (data.events?.length) {
-          // 逐摇收获由灵树卡片呈现。只有附带闭关、孵化等事件时才生成通用提示。
-          if (data.events.every((ev) => ev.k === 'spirit_tree')) {
+          // 灵树收获和心魔镜评语由各自的卡片呈现。只有附带闭关、孵化等事件时才生成通用提示。
+          if (
+            data.events.every(
+              (ev) => ev.k === 'spirit_tree' || ev.k === 'heart_mirror',
+            )
+          ) {
             setNotice(null);
           } else {
             const summary = heroEventLines(data.events, t, text, sectText);

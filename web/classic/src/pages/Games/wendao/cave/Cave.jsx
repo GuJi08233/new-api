@@ -42,6 +42,7 @@ import { useWendaoNow, useWendaoDeadline } from '../context';
 import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
+import HeartMirrorCard from './HeartMirrorCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
@@ -457,6 +458,13 @@ const CaveHeader = React.memo(function CaveHeader({
       >
         <CaveArt levels={hero.cave} theme={activeTheme} />
       </div>
+      {hero.heart_mirror && (
+        <HeartMirrorCard
+          mirror={hero.heart_mirror}
+          busy={busy || !!hero.battle}
+          act={act}
+        />
+      )}
       {hero.spirit_tree && (
         <SpiritTree
           tree={hero.spirit_tree}

@@ -31,7 +31,7 @@ func TestWendaoWorldPreviewWithClockBehindSave(t *testing.T) {
 	before, err := save.Encode()
 	require.NoError(t, err)
 
-	view := worldActivityAnswer(save, now.Unix(), false)
+	view := worldActivityAnswer(save, now.Unix(), false, 1)
 	hero := view["hero"].(wendao.HeroView)
 	assert.Equal(t, "2024-01-07", hero.Tide.Day)
 	assert.InDelta(t, save.Hero.IdleRateAt(save.Sect, "2024-01-07"), hero.Rate, 1e-9)

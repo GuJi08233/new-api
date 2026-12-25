@@ -35,10 +35,11 @@ type Hero struct {
 	QiReady int64 `json:"qi_ready,omitempty"`
 	// Cave 是洞府里每间屋子的等级(cave.go)，BasinAt 是灵脉聚宝盆上次收取或开启的时间戳，
 	// CaveTheme 与 CaveThemes 是洞府「仙府洞天」当前主题与已解锁的非默认主题(sanctum.go)。
-	Cave       map[string]int `json:"cave,omitempty"`
-	BasinAt    int64          `json:"basin_at,omitempty"`
-	CaveTheme  string         `json:"cave_theme,omitempty"`
-	CaveThemes []string       `json:"cave_themes,omitempty"`
+	Cave        map[string]int    `json:"cave,omitempty"`
+	BasinAt     int64             `json:"basin_at,omitempty"`
+	CaveTheme   string            `json:"cave_theme,omitempty"`
+	CaveThemes  []string          `json:"cave_themes,omitempty"`
+	HeartMirror *HeartMirrorState `json:"heart_mirror,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
@@ -176,6 +177,8 @@ type HeroAction struct {
 	Move     string   `json:"move"`
 	Target   int      `json:"target"`
 	Choice   *int     `json:"choice"`
+	Step     *int     `json:"step,omitempty"`
+	UserID   int      `json:"-"` // 心魔镜只使用服务端认证的玩家编号。
 	SparkId  string   `json:"spark_id,omitempty"`
 	Potion   int      `json:"potion"`
 	Fire     string   `json:"fire"`
@@ -667,6 +670,17 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrAction
 		}
 	}
+	var mirror *HeartMirrorView
+	if a.Type == "heart_mirror_choose" {
+		if a.UserID <= 0 || a.Step == nil || *a.Step < 0 || *a.Step >= heartMirrorSteps ||
+			a.Choice == nil || *a.Choice < 0 || *a.Choice > 1 || a.ExpectedDay == "" {
+			return nil, ErrAction
+		}
+		mirror = h.HeartMirrorView(a.UserID, now)
+		if mirror == nil || a.ExpectedDay != mirror.Day || *a.Step != mirror.Step || sv.dailyAheadOf(day) {
+			return nil, ErrStaleState
+		}
+	}
 	week, _ := WeekOf(day)
 	if h.Tower.aheadOf(week) {
 		return nil, ErrStaleState
@@ -800,6 +814,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.shakeSpiritTree(s, a, now, day)
 	case "tree_dew":
 		more, err = h.waterSpiritTree(s, a, now)
+	case "heart_mirror_choose":
+		more = h.chooseHeartMirror(s, mirror, *a.Choice)
 	case "collect_basin":
 		more, err = h.collectBasin(s, now)
 		if err == nil {
@@ -1604,6 +1620,7 @@ type HeroView struct {
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
 	Companions    []CompanionView   `json:"companions"`
+	HeartMirror   *HeartMirrorView  `json:"heart_mirror,omitempty"`
 	SpiritTree    SpiritTreeView    `json:"spirit_tree"`
 	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，

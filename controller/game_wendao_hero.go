@@ -99,10 +99,11 @@ func heroResources(save *wendao.Save) gin.H {
 }
 
 // heroView 只给主角与储物处的概况，斗法的种子和开局只在开战的回应里发出。
-func heroView(save *wendao.Save, now int64, day string) gin.H {
+func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 	view := heroResources(save)
 	if save.Hero != nil && save.Sect != nil {
 		hv := save.Hero.View(save.Sect, now, day)
+		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		view["hero"] = hv
 	}
@@ -121,7 +122,7 @@ func getHero(c *gin.Context) {
 	}
 	at := wendaoNow()
 	save.TickHero(at.Unix())
-	common.ApiSuccess(c, heroView(save, at.Unix(), model.GameCenterDay(at)))
+	common.ApiSuccess(c, heroView(save, at.Unix(), model.GameCenterDay(at), c.GetInt("id")))
 }
 
 const heroDuelVersion = 1
@@ -143,7 +144,14 @@ func actHero(c *gin.Context) {
 		return
 	}
 	action := input.HeroAction
+	action.UserID = c.GetInt("id")
 	if action.Type == "forge_temper" && strings.TrimSpace(action.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	// 旧收据摘要会把缺失的 choice 当作 0。心魔镜必须先拒绝缺参，避免误中第一项的收据。
+	if action.Type == "heart_mirror_choose" && (action.Step == nil || action.Choice == nil ||
+		action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -269,7 +277,7 @@ func actHero(c *gin.Context) {
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
 			}
-			view = heroView(save, now, day)
+			view = heroView(save, now, day, action.UserID)
 			if action.Type == "atlas_claim" {
 				view["atlas"] = save.TravelAtlasView()
 				view["travel"] = save.TravelView(now)
@@ -307,7 +315,7 @@ func actHero(c *gin.Context) {
 		// 用判重时的锁内快照和时刻预览。解锁后再读可能跨日或已被后续操作挤掉收据。
 		save := current
 		save.TickHero(now)
-		view = heroView(save, now, day)
+		view = heroView(save, now, day, action.UserID)
 		if action.Type == "atlas_claim" {
 			view["atlas"] = save.TravelAtlasView()
 			view["travel"] = save.TravelView(now)
@@ -401,7 +409,7 @@ func clearHeroFight(c *gin.Context) {
 			return
 		}
 		save.TickHero(receivedAt.Unix())
-		view := heroView(save, receivedAt.Unix(), model.GameCenterDay(receivedAt))
+		view := heroView(save, receivedAt.Unix(), model.GameCenterDay(receivedAt), userId)
 		view["events"], view["replayed"] = []wendao.Ev{}, true
 		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {
 			res := receipt.HeroFight
@@ -484,7 +492,7 @@ func clearHeroFight(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	view := heroView(save, settledAt.Unix(), model.GameCenterDay(settledAt))
+	view := heroView(save, settledAt.Unix(), model.GameCenterDay(settledAt), userId)
 	if replayed {
 		view["events"], view["replayed"] = []wendao.Ev{}, true
 		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {

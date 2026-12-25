@@ -18,11 +18,11 @@ func registerTravelRoutes(group *gin.RouterGroup) {
 }
 
 // worldActivityAnswer 与历练共用主角和储物处概况，游历只预览收益，结束时才真正入账。
-func worldActivityAnswer(save *wendao.Save, now int64, riftActive bool) gin.H {
-	return worldActivityView(save, now, riftActive, false)
+func worldActivityAnswer(save *wendao.Save, now int64, riftActive bool, userID int) gin.H {
+	return worldActivityView(save, now, riftActive, false, userID)
 }
 
-func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool) gin.H {
+func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, userID int) gin.H {
 	day := model.GameCenterDay(time.Unix(now, 0))
 	// 灵潮取功课和主角日键中较新的一天。只调整视图副本的日键，避免预览时重抽功课或刷新契约。
 	preview := *save
@@ -56,10 +56,11 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool) g
 				"bottleneck": h.Bottleneck(), "qi_ready": h.QiReady, "essence": h.Essence,
 				"tide": h.TideView(day), "battle": h.BattleView(),
 				"travel": travel.Active, "meditation": meditation.Active,
+				"heart_mirror": h.HeartMirrorView(userID, now),
 			}
 		}
 	} else {
-		answer = heroView(&preview, now, day)
+		answer = heroView(&preview, now, day, userID)
 		// 图鉴独立于各活动共用的 travel 信封，心跳不传风物条目。
 		answer["atlas"] = preview.TravelAtlasView()
 	}
@@ -84,7 +85,7 @@ func getWorldActivities(c *gin.Context) {
 	now := wendaoNow().Unix()
 	save.TickHero(now)
 	summary := c.Query("summary") == "1" || c.Query("view") == "summary"
-	common.ApiSuccess(c, worldActivityView(save, now, playing != nil && now-playing.CreatedAt <= riftRunTTL, summary))
+	common.ApiSuccess(c, worldActivityView(save, now, playing != nil && now-playing.CreatedAt <= riftRunTTL, summary, c.GetInt("id")))
 }
 
 // actTravel 的奖励、行程 token 与请求收据在同一个事务里改写；开始游历与九幽开局还锁住同一份存档，堵住双页面同时出发。
@@ -178,7 +179,7 @@ func updateWorldActivity(c *gin.Context, action, requestId, sum string, apply fu
 		common.ApiError(c, err)
 		return nil
 	}
-	answer := worldActivityAnswer(current, now, playing != nil && now-playing.CreatedAt <= riftRunTTL)
+	answer := worldActivityAnswer(current, now, playing != nil && now-playing.CreatedAt <= riftRunTTL, userId)
 	if replayed {
 		answer["replayed"] = true
 		if receipt := current.Receipt(requestId); receipt != nil && receipt.TravelLoot != nil {

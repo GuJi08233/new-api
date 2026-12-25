@@ -1,0 +1,194 @@
+.cv-mirror {
+  --mirror-bronze: color-mix(in srgb, var(--wd-gold) 54%, var(--wd-ink));
+  --mirror-jade: color-mix(in srgb, var(--wd-jade) 62%, var(--wd-ink));
+  padding: 12px;
+  color: var(--wd-ink);
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 56%, var(--wd-line));
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 8% 50%, var(--wd-gold-soft), transparent 45%),
+    linear-gradient(140deg, var(--wd-paper), var(--wd-paper-2));
+  box-shadow:
+    inset 0 0 0 3px var(--wd-paper),
+    inset 0 0 0 4px var(--wd-gold-soft);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cv-mirror > header,
+.cv-mirror > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.cv-mirror > header strong,
+.cv-mirror-scene strong {
+  font-family: var(--wd-serif);
+  font-size: 16px;
+  letter-spacing: 0.03em;
+}
+
+.cv-mirror > header span {
+  padding: 2px 9px;
+  border-radius: 12px;
+  color: var(--mirror-jade);
+  background: var(--wd-jade-soft);
+  font-weight: 650;
+}
+
+.cv-mirror-body {
+  display: grid;
+  grid-template-columns: min(30%, 116px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 7px 0;
+}
+
+.cv-mirror-body svg {
+  display: block;
+  width: 100%;
+}
+
+.cv-mirror-progress {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding-left: 3px;
+  color: var(--mirror-bronze);
+  font-size: 12px;
+}
+
+.cv-mirror-progress span {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--mirror-bronze);
+  background: var(--wd-paper);
+}
+
+.cv-mirror-progress span + span::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: calc(50% - 0.5px);
+  width: 17px;
+  border-top: 1px solid var(--mirror-bronze);
+}
+
+.cv-mirror-progress .is-lit {
+  border-color: var(--mirror-jade);
+  background: radial-gradient(circle at 32% 30%, #dff8db, #54977a 36%, #17594b);
+}
+
+.cv-mirror-progress .is-current {
+  outline: 1px solid var(--wd-gold);
+  outline-offset: 2px;
+  background: var(--wd-gold-soft);
+}
+
+.cv-mirror p {
+  margin: 0;
+}
+
+.cv-mirror-scene {
+  margin-top: 4px;
+  animation: cv-mirror-reveal 240ms ease-out;
+}
+
+.cv-mirror-scene strong,
+.cv-mirror-note b {
+  color: var(--mirror-bronze);
+}
+
+.cv-mirror-note {
+  border-top: 1px solid var(--wd-line);
+  padding: 5px 0;
+}
+
+.cv-mirror-note b {
+  margin-inline-end: 0.65em;
+}
+
+.cv-mirror-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(44px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cv-mirror-choices button,
+.cv-mirror-receipt {
+  background: var(--wd-jade-soft);
+  color: var(--mirror-jade);
+  border-radius: 9px;
+  padding: 7px;
+  text-align: center;
+  font-weight: 650;
+}
+
+.cv-mirror-choices button {
+  border: 1px solid currentColor;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  font-size: 14px;
+  line-height: 1.35;
+  transition: background-color 140ms ease-out;
+}
+
+.cv-mirror-choices button:last-child {
+  background-color: var(--wd-gold-soft);
+  color: var(--mirror-bronze);
+}
+
+.cv-mirror-choices button:only-child {
+  grid-column: 1 / -1;
+}
+
+.cv-mirror-choices button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.cv-mirror-choices button:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
+.cv-mirror-choices button:enabled:is(:hover, :active) {
+  background-color: var(--wd-paper);
+}
+
+.cv-mirror > footer {
+  margin-top: 7px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+@keyframes cv-mirror-reveal {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}
+
+[data-motion='lite'] .cv-mirror-scene,
+[data-motion='lite'] .cv-mirror-choices button {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-mirror-scene,
+  .cv-mirror-choices button {
+    animation: none;
+    transition: none;
+  }
+}

@@ -257,3 +257,21 @@ func (h *Hero) collectBasin(s *Sect, now int64) ([]Ev, error) {
 	evs = append(evs, Ev{K: "basin", N: view.Pending.Essence, V: view.Pending.Stone})
 	return evs, nil
 }
+
+// 澄明心境礼按本境基础闭关 12 或 24 分钟计，灵气与灵石只记录实际入账。
+func (h *Hero) heartMirrorGift(s *Sect, score int) (*HeartMirrorGift, []Ev) {
+	tier, minutes, stone := "basic", 12, 12
+	if score >= 5 {
+		tier, minutes, stone = "superior", 24, 24
+	}
+	realm := min(max(h.Realm, 0), MaxRealm)
+	exp := heroExpPerHour * float64(int(1)<<realm) * float64(minutes) / 60
+	gift := &HeartMirrorGift{
+		Tier:  tier,
+		Exp:   min(h.expCapacity(), exp),
+		Stone: stockGain(s.Res.Stone, stone),
+	}
+	evs := h.addExp(gift.Exp)
+	s.gain(Cost{Stone: gift.Stone})
+	return gift, evs
+}

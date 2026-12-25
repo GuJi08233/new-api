@@ -2571,3 +2571,64 @@ test('器魂共鸣七语键完整、占位符一致，译文不残留中文', ()
     }
   }
 });
+
+test('心魔镜的三境、评语和回执在七种语言中齐全，插值一致且无中文残留', () => {
+  const prefix = 'wendao.heartMirror.';
+  const scenes = ['greed', 'wrath', 'delusion', 'pride', 'doubt', 'illusion'];
+  const keys = [
+    'title',
+    'score',
+    'progress',
+    'clear',
+    'temper',
+    'gift.basic',
+    'gift.superior',
+    'verdict.basic',
+    'verdict.superior',
+    'receipt',
+    'rules',
+    'reset',
+    ...scenes.flatMap((id) => [
+      `scene.${id}.name`,
+      `scene.${id}.verse`,
+      `comment.${id}.ripple`,
+      `comment.${id}.still`,
+    ]),
+    'refresh',
+  ].map((suffix) => prefix + suffix);
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value, context).not.toContain(prefix);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, context).not.toMatch(
+          /心魔镜|心魔鏡|明心破妄|借力化煞|澄明心境|灵气|靈氣|灵石|靈石|闭关|閉關|三境|领取|領取|入账|入帳/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

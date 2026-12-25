@@ -67,6 +67,7 @@ test('Round 9–16 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/RiftHistoryPanel.jsx',
     'wendao/cave/BeastBondsPanel.jsx',
     'wendao/cave/MeridianResonancePanel.jsx',
+    'wendao/cave/HeartMirrorCard.jsx',
     'wendao/WeeklyDigestModal.jsx',
     'wendao/world/TravelAtlasPanel.jsx',
     'sect/HaggleBoothPanel.jsx',
