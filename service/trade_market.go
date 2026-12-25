@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -379,6 +380,7 @@ type tradeStreamHandler struct {
 	client     *binance.Client
 	symbols    []string
 	part       tradeStreamPart
+	rulesMu    sync.Mutex // 同一代连接重连时复用正在重试的规则加载。
 }
 
 func (h *tradeStreamHandler) OnConnected(connected bool) {
@@ -403,10 +405,66 @@ func (h *tradeStreamHandler) OnConnected(connected bool) {
 	m.markAllDirty()
 	if connected {
 		gopool.Go(h.seed)
+		if h.part&tradeStreamBook != 0 {
+			gopool.Go(h.seedRules)
+		}
 	}
 }
 
-// seed 在连上之后补齐推送不会主动给的数据：交易规则、24 小时行情、合约的标记价格，以及每个交易对的一份盘口(盘口只在变化时推送，
+// seedRules 只在首次或规则过期时拉全量。缺行和坏行单独退避重试，不阻塞盘口补齐，也不用等到重连。
+func (h *tradeStreamHandler) seedRules() {
+	if !h.rulesMu.TryLock() {
+		return
+	}
+	defer h.rulesMu.Unlock()
+	m := h.market
+	for delay := 2 * time.Second; ; delay = min(2*delay, time.Minute) {
+		m.mu.RLock()
+		refreshAll := time.Since(m.rulesAt) > tradeRulesTTL
+		symbols := h.symbols
+		if !refreshAll {
+			symbols = nil
+			for _, symbol := range h.symbols {
+				if _, ok := m.rules[symbol]; !ok {
+					symbols = append(symbols, symbol)
+				}
+			}
+		}
+		m.mu.RUnlock()
+		if len(symbols) == 0 || h.ctx.Err() != nil {
+			return
+		}
+
+		rules, err := h.client.ExchangeInfo(h.ctx, symbols)
+		m.mu.Lock()
+		if m.generation != h.generation {
+			m.mu.Unlock()
+			return
+		}
+		if err != nil {
+			m.recordErrorLocked(fmt.Errorf("binance exchange info: %w", err))
+		}
+		// 整次请求失败时保留旧表。部分成功时，全量结果中缺失的交易对不再沿用旧规则。
+		if rules != nil {
+			if refreshAll {
+				m.rules, m.rulesAt = rules, time.Now()
+			} else {
+				maps.Copy(m.rules, rules)
+			}
+		}
+		m.mu.Unlock()
+		if len(rules) == len(symbols) {
+			return
+		}
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+	}
+}
+
+// seed 在连上之后补齐推送不会主动给的数据：24 小时行情、合约的标记价格，以及每个交易对的一份盘口(盘口只在变化时推送，
 // 冷门交易对可能几秒都没有一份)。连接先建好再拉 REST，拉到的盘口不会比推送漏掉的更旧。
 func (h *tradeStreamHandler) seed() {
 	m := h.market
@@ -432,22 +490,6 @@ func (h *tradeStreamHandler) seed() {
 	}
 	if h.part&tradeStreamBook == 0 {
 		return
-	}
-	m.mu.RLock()
-	needRules := time.Since(m.rulesAt) > tradeRulesTTL || slices.ContainsFunc(h.symbols, func(symbol string) bool {
-		_, ok := m.rules[symbol]
-		return !ok
-	})
-	m.mu.RUnlock()
-	if needRules {
-		rules, err := h.client.ExchangeInfo(ctx, h.symbols)
-		if err != nil {
-			m.recordError(fmt.Errorf("binance exchange info: %w", err))
-		} else {
-			m.mu.Lock()
-			m.rules, m.rulesAt = rules, time.Now()
-			m.mu.Unlock()
-		}
 	}
 	for _, symbol := range h.symbols {
 		depth, err := h.client.Depth(ctx, symbol, tradeDepthLevels)
@@ -540,6 +582,9 @@ func (m *TradeMarket) applyTicker(generation uint64, ticker *binance.Ticker, pus
 
 // applyMark 记下合约的标记价格(比手里的旧就丢掉)，并让主节点检查这个合约上仓位的强平与止盈止损。
 func (m *TradeMarket) applyMark(generation uint64, mark *binance.MarkPrice, received time.Time) {
+	if !mark.Mark.IsPositive() {
+		return
+	}
 	m.mu.Lock()
 	if m.generation != generation {
 		m.mu.Unlock()
@@ -695,12 +740,14 @@ func (m *TradeMarket) MarkPrice(symbol string) (binance.MarkPrice, bool) {
 	return mark.MarkPrice, ok
 }
 
-// freshMark 返回合约在 maxAge 之内收到的标记价格：判断强平与止盈止损只用新鲜的标记价格，断线时的旧价格不能用来强平。
+// freshMark 返回事件时间和接收时间都在 maxAge 之内的正标记价格：判断强平与止盈止损只用新鲜的标记价格，断线时的旧价格不能用来强平。
 func (m *TradeMarket) freshMark(symbol string, maxAge time.Duration) (decimal.Decimal, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	mark, ok := m.marks[symbol]
-	if !ok || !m.dataConnected || time.Since(mark.received) > maxAge {
+	now := time.Now()
+	if !ok || !m.dataConnected || !mark.Mark.IsPositive() || mark.EventTime <= 0 ||
+		now.Sub(mark.received) > maxAge || now.Sub(time.UnixMilli(mark.EventTime)) > maxAge {
 		return decimal.Zero, false
 	}
 	return mark.Mark, true

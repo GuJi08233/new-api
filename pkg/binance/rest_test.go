@@ -121,6 +121,49 @@ func TestClientExchangeInfoReadsFilters(t *testing.T) {
 	}, infos)
 }
 
+func TestClientExchangeInfoKeepsValidRules(t *testing.T) {
+	const btc = `{"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT","filters":[
+		{"filterType":"PRICE_FILTER","tickSize":"0.01"},
+		{"filterType":"LOT_SIZE","stepSize":"0.001","minQty":"0.001","maxQty":"100"}]}`
+	const bad = `{"symbol":"ANTBUSDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.01x"}]}`
+	const wrongType = `{"symbol":"ANTBUSDT","filters":[{"filterType":"PRICE_FILTER","tickSize":0.01}]}`
+	for _, rows := range []string{btc + "," + bad, bad + "," + btc, wrongType + "," + btc} {
+		client := newRESTClient(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"symbols":[` + rows + `]}`))
+		})
+		infos, err := client.ExchangeInfo(context.Background(), []string{"BTCUSDT", "ANTBUSDT"})
+		require.ErrorContains(t, err, "ANTBUSDT")
+		assert.Equal(t, map[string]SymbolInfo{
+			"BTCUSDT": {Symbol: "BTCUSDT", BaseAsset: "BTC", QuoteAsset: "USDT", Status: "TRADING",
+				TickSize: d("0.01"), StepSize: d("0.001"), MinQty: d("0.001"), MaxQty: d("100")},
+		}, infos)
+	}
+}
+
+func TestClientExchangeInfoSplitsOnlyInvalidSpotSymbols(t *testing.T) {
+	client := newRESTClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("symbols") {
+		case `["BTCUSDT","ANTBUSDT"]`, `["ANTBUSDT"]`:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"code":-1121,"msg":"Invalid symbol."}`))
+		case `["BTCUSDT"]`:
+			_, _ = w.Write([]byte(`{"symbols":[{"symbol":"BTCUSDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.01"}]}]}`))
+		case `["BTCUSDT","ETHUSDT"]`:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			t.Errorf("unexpected symbol batch %s", r.URL.Query().Get("symbols"))
+		}
+	})
+	infos, err := client.ExchangeInfo(context.Background(), []string{"BTCUSDT", "ANTBUSDT"})
+	require.ErrorContains(t, err, "ANTBUSDT")
+	assert.NotContains(t, infos, "ANTBUSDT")
+	assert.Equal(t, d("0.01"), infos["BTCUSDT"].TickSize)
+
+	infos, err = client.ExchangeInfo(context.Background(), []string{"BTCUSDT", "ETHUSDT"})
+	require.Error(t, err)
+	assert.Nil(t, infos)
+}
+
 func TestClientDepthKeepsBestPriceFirst(t *testing.T) {
 	client := newRESTClient(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v3/depth", r.URL.Path)
@@ -282,6 +325,8 @@ func TestFuturesClientReadsMarkPricesAndFundingRates(t *testing.T) {
 		switch r.URL.Path {
 		case "/fapi/v1/premiumIndex":
 			_, _ = w.Write([]byte(`[
+				{"symbol":"ANTUSDT","markPrice":"0","indexPrice":"100","lastFundingRate":"0","time":1791044697000},
+				{"symbol":"ANTBUSDT","markPrice":"-1","indexPrice":"100","lastFundingRate":"0","time":1791044697000},
 				{"symbol":"BTCUSDT","markPrice":"84756.54044928","indexPrice":"84788.51847826","estimatedSettlePrice":"84834.33","lastFundingRate":"0.00005250","interestRate":"0.0001","nextFundingTime":1791072000000,"time":1791044697000},
 				{"symbol":"ETHUSDT","markPrice":"3000","indexPrice":"3001","lastFundingRate":"-0.0001","nextFundingTime":1791072000000,"time":1791044697000}
 			]`))
@@ -299,7 +344,7 @@ func TestFuturesClientReadsMarkPricesAndFundingRates(t *testing.T) {
 	t.Cleanup(server.Close)
 	client.baseURL = server.URL
 
-	marks, err := client.MarkPrices(context.Background(), []string{"BTCUSDT"})
+	marks, err := client.MarkPrices(context.Background(), []string{"BTCUSDT", "ANTUSDT", "ANTBUSDT"})
 	require.NoError(t, err)
 	assert.Equal(t, []MarkPrice{{Symbol: "BTCUSDT", EventTime: 1791044697000, Mark: d("84756.54044928"), Index: d("84788.51847826"),
 		FundingRate: d("0.00005250"), NextFundingTime: 1791072000000}}, marks)

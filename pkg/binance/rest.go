@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -247,7 +248,7 @@ func (c *Client) Tickers(ctx context.Context, symbols []string) ([]Ticker, error
 }
 
 // ExchangeInfo 查交易对的交易规则，按交易对索引。symbols 为空时直接返回空结果：不带 symbols 参数查的是全市场。合约接口不支持
-// 按列表查，查全市场(约 1 MB)再挑出要的。
+// 按列表查，查全市场(约 1 MB)再挑出要的。单个交易对出错时同时返回其余规则和错误；整次请求失败才返回 nil。
 func (c *Client) ExchangeInfo(ctx context.Context, symbols []string) (map[string]SymbolInfo, error) {
 	if len(symbols) == 0 {
 		return map[string]SymbolInfo{}, nil
@@ -260,40 +261,61 @@ func (c *Client) ExchangeInfo(ctx context.Context, symbols []string) (map[string
 		}
 		query.Set("symbols", string(list))
 	}
-	// 各种过滤器都解到同一个结构里，再按 filterType 只取用得到的几种：这几个字段名在所有过滤器里都是字符串。
+	// 只解码所需交易对的过滤器，避免一个字段类型错误导致整批解码失败。
 	var resp struct {
 		Symbols []struct {
-			Symbol     string `json:"symbol"`
-			Status     string `json:"status"`
-			BaseAsset  string `json:"baseAsset"`
-			QuoteAsset string `json:"quoteAsset"`
-			Filters    []struct {
-				FilterType     string `json:"filterType"`
-				TickSize       string `json:"tickSize"`
-				StepSize       string `json:"stepSize"`
-				MinQty         string `json:"minQty"`
-				MaxQty         string `json:"maxQty"`
-				MinNotional    string `json:"minNotional"`
-				MaxNotional    string `json:"maxNotional"`
-				Notional       string `json:"notional"`
-				MultiplierUp   string `json:"multiplierUp"`
-				MultiplierDown string `json:"multiplierDown"`
-			} `json:"filters"`
+			Symbol     string          `json:"symbol"`
+			Status     string          `json:"status"`
+			BaseAsset  string          `json:"baseAsset"`
+			QuoteAsset string          `json:"quoteAsset"`
+			Filters    json.RawMessage `json:"filters"`
 		} `json:"symbols"`
 	}
 	if err := c.get(ctx, c.endpoint("exchangeInfo"), query, &resp); err != nil {
-		return nil, err
+		// 只有现货明确拒绝了无效代码才二分定位，限频、超时等错误交给调用方退避重试。
+		var apiErr *APIError
+		if c.futures || !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest || apiErr.Code != -1121 {
+			return nil, err
+		}
+		if len(symbols) == 1 {
+			return map[string]SymbolInfo{}, fmt.Errorf("binance exchangeInfo %s: %w", symbols[0], err)
+		}
+		mid := len(symbols) / 2
+		left, leftErr := c.ExchangeInfo(ctx, symbols[:mid])
+		right, rightErr := c.ExchangeInfo(ctx, symbols[mid:])
+		if left == nil {
+			return right, errors.Join(leftErr, rightErr)
+		}
+		maps.Copy(left, right)
+		return left, errors.Join(leftErr, rightErr)
 	}
 	infos := make(map[string]SymbolInfo, len(symbols))
+	var errs []error
 	for _, symbol := range resp.Symbols {
 		if !slices.Contains(symbols, symbol.Symbol) {
+			continue
+		}
+		var filters []struct {
+			FilterType     string `json:"filterType"`
+			TickSize       string `json:"tickSize"`
+			StepSize       string `json:"stepSize"`
+			MinQty         string `json:"minQty"`
+			MaxQty         string `json:"maxQty"`
+			MinNotional    string `json:"minNotional"`
+			MaxNotional    string `json:"maxNotional"`
+			Notional       string `json:"notional"`
+			MultiplierUp   string `json:"multiplierUp"`
+			MultiplierDown string `json:"multiplierDown"`
+		}
+		if err := common.Unmarshal(symbol.Filters, &filters); err != nil {
+			errs = append(errs, fmt.Errorf("binance exchangeInfo %s: %w", symbol.Symbol, err))
 			continue
 		}
 		info := SymbolInfo{Symbol: symbol.Symbol, BaseAsset: symbol.BaseAsset, QuoteAsset: symbol.QuoteAsset, Status: symbol.Status}
 		var p decimalParser
 		hasNotional := false
 		var legacyMinNotional decimal.Decimal
-		for _, filter := range symbol.Filters {
+		for _, filter := range filters {
 			switch filter.FilterType {
 			case "PRICE_FILTER":
 				info.TickSize = p.parse("tickSize", filter.TickSize)
@@ -319,14 +341,15 @@ func (c *Client) ExchangeInfo(ctx context.Context, symbols []string) (map[string
 			}
 		}
 		if p.err != nil {
-			return nil, fmt.Errorf("binance exchangeInfo %s: %w", symbol.Symbol, p.err)
+			errs = append(errs, fmt.Errorf("binance exchangeInfo %s: %w", symbol.Symbol, p.err))
+			continue
 		}
 		if !hasNotional {
 			info.MinNotional = legacyMinNotional
 		}
 		infos[symbol.Symbol] = info
 	}
-	return infos, nil
+	return infos, errors.Join(errs...)
 }
 
 // Depth 查盘口快照。limit <= 0 时用 Binance 的默认档数(100)。
@@ -369,10 +392,14 @@ func (c *Client) MarkPrices(ctx context.Context, symbols []string) ([]MarkPrice,
 			continue
 		}
 		var p decimalParser
+		price := p.parseSigned("markPrice", row.MarkPrice)
+		if p.err == nil && !price.IsPositive() {
+			continue
+		}
 		mark := MarkPrice{
 			Symbol:          row.Symbol,
 			EventTime:       row.Time,
-			Mark:            p.parse("markPrice", row.MarkPrice),
+			Mark:            price,
 			Index:           p.parse("indexPrice", row.IndexPrice),
 			FundingRate:     p.parseSigned("lastFundingRate", row.LastFundingRate),
 			NextFundingTime: row.NextFundingTime,

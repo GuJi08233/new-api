@@ -103,9 +103,10 @@ func setFuturesTestBook(version int64, bids []tradesim.Level, asks []tradesim.Le
 func setFuturesTestMark(mark string, nextFundingTime int64) {
 	futuresMarket.mu.Lock()
 	defer futuresMarket.mu.Unlock()
+	now := time.Now()
 	futuresMarket.marks["BTCUSDT"] = tradeMark{
-		MarkPrice: binance.MarkPrice{Symbol: "BTCUSDT", Mark: tradeTestDecimal(mark), NextFundingTime: nextFundingTime},
-		received:  time.Now(),
+		MarkPrice: binance.MarkPrice{Symbol: "BTCUSDT", EventTime: now.UnixMilli(), Mark: tradeTestDecimal(mark), NextFundingTime: nextFundingTime},
+		received:  now,
 	}
 }
 
@@ -269,6 +270,47 @@ func TestFuturesTakeProfitTriggersOnTheLastPrice(t *testing.T) {
 	require.Len(t, orders, 2)
 	assert.Equal(t, model.TradeFuturesTriggerTakeProfit, orders[0].Trigger)
 	assert.Equal(t, "55.1", orders[0].FilledValue, "0.5 @ 110.2")
+}
+
+func TestFuturesIgnoresInvalidMarks(t *testing.T) {
+	for _, mode := range []string{model.TradeFuturesIsolated, model.TradeFuturesCross} {
+		t.Run(mode, func(t *testing.T) {
+			setupFuturesMarketTest(t, nil)
+			const userID = 4219
+			fundTradeTestUser(t, userID, "100")
+			setFuturesTestBook(1, tradeTestLevels("99.9", "10"), tradeTestLevels("100", "10"))
+			openFuturesTest(t, userID, TradeFuturesOrderRequest{
+				Side: model.TradeFuturesLong, Type: model.TradeOrderTypeMarket, MarginMode: mode,
+				Qty: tradeTestDecimal("9"), Leverage: 10,
+				StopLosses: []TradeFuturesLevelRequest{{Price: tradeTestDecimal("95"), Qty: tradeTestDecimal("9")}},
+			})
+			before := futuresTestPosition(t, userID, model.TradeFuturesLong)
+			cash := tradeTestCash(t, userID)
+			ledger, _, err := model.GetTradeLedgers(userID, "", 0, 10)
+			require.NoError(t, err)
+
+			// 直接模拟缓存中的零价、过时的强平价和过时的止损价，绕过写入防护。
+			now := time.Now()
+			for _, mark := range []binance.MarkPrice{
+				{Symbol: "BTCUSDT", Mark: decimal.Zero, EventTime: now.UnixMilli()},
+				{Symbol: "BTCUSDT", Mark: tradeTestDecimal("80"), EventTime: now.Add(-time.Minute).UnixMilli()},
+				{Symbol: "BTCUSDT", Mark: tradeTestDecimal("94"), EventTime: now.Add(-time.Minute).UnixMilli()},
+			} {
+				futuresMarket.mu.Lock()
+				futuresMarket.marks[mark.Symbol] = tradeMark{MarkPrice: mark, received: now}
+				futuresMarket.mu.Unlock()
+				futuresMarket.checkRisk(mark.Symbol)
+				if mode == model.TradeFuturesCross {
+					futuresMarket.checkCross(userID)
+				}
+				assert.Equal(t, before, futuresTestPosition(t, userID, model.TradeFuturesLong))
+				assert.Equal(t, cash, tradeTestCash(t, userID))
+				after, _, err := model.GetTradeLedgers(userID, "", 0, 10)
+				require.NoError(t, err)
+				assert.Equal(t, ledger, after)
+			}
+		})
+	}
 }
 
 // 标记价格让保证金加浮动盈亏跌到维持保证金时强平，保证金全部亏掉，可用资金不变。
