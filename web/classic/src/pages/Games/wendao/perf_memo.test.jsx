@@ -34,6 +34,7 @@ import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import GearRatingCard from './journey/GearRatingCard';
+import RealmCompassCard from './journey/RealmCompassCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 
@@ -109,6 +110,14 @@ const shop = {
   ],
 };
 const noOp = () => {};
+const compass = {
+  day: '2023-11-14',
+  attempts: [{ row: 0, col: 0, dir: 'SE', dist: 3, vein_hit: false }],
+  solves: 0,
+  done: false,
+  solved: false,
+  milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+};
 const emptyInfo = {};
 const emptyHistory = [];
 
@@ -119,6 +128,7 @@ function StaticPanelsWithClock() {
       <time>{now}</time>
       <main>
         <GearRatingCard rating={rating} />
+        <RealmCompassCard view={compass} act={noOp} onRefresh={noOp} />
         <CaveArt levels={hero.cave} />
         <MeridianResonancePanel hero={hero} />
         <BeastBondsPanel hero={hero} info={emptyInfo} />
@@ -149,7 +159,7 @@ function StaticPanelsWithClock() {
   );
 }
 
-test('共享时钟逐秒刷新父级，十二个静态面板均不重绘', () => {
+test('共享时钟逐秒刷新父级，十三个静态面板均不重绘', () => {
   // 只替换时钟的数据源，走真实订阅，不修改全局定时器或共享模块。
   let now = 1700000000;
   const listeners = new Set();
@@ -178,7 +188,8 @@ test('共享时钟逐秒刷新父级，十二个静态面板均不重绘', () =>
         (panel) => panel.find((node) => typeof node.type === 'string').props,
       );
     const initial = outputs();
-    expect(initial).toHaveLength(12);
+    expect(initial).toHaveLength(13);
+    expect(panels.findAllByProps({ 'data-cell': 0 })).toHaveLength(1);
     const time = tree.root.findByType('time');
     expect(time.children).toEqual([String(now)]);
     for (let second = 1; second <= 10; second += 1) {

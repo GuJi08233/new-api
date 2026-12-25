@@ -61,6 +61,13 @@ type Hero struct {
 	SteleCipherSeed     uint64              `json:"stele_cipher_seed,omitempty"`
 	SteleCipherAttempts []steleCipherRecord `json:"stele_cipher_attempts,omitempty"`
 	SteleCipherReward   *SteleCipherReward  `json:"stele_cipher_reward,omitempty"`
+	// 秘境探幽只保留最近一次开盘，UTC 日与结案标记独立于收据窗口。
+	RealmCompassDay      string               `json:"realm_compass_day,omitempty"`
+	RealmCompassDone     bool                 `json:"realm_compass_done,omitempty"`
+	RealmCompassSolves   int                  `json:"realm_compass_solves,omitempty"`
+	RealmCompassSeed     uint64               `json:"realm_compass_seed,omitempty"`
+	RealmCompassAttempts []realmCompassRecord `json:"realm_compass_attempts,omitempty"`
+	RealmCompassReward   *RealmCompassReward  `json:"realm_compass_reward,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
@@ -207,7 +214,7 @@ type HeroStats struct {
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
-	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵、灵兽寻宝、灵兽演阵、灵脉采集、古碑破译与每日拆招选题。
+	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵、灵兽寻宝、灵兽演阵、灵脉采集、古碑破译、秘境探幽与每日拆招选题。
 	UserID   int      `json:"-"`
 	Type     string   `json:"action"`
 	Class    string   `json:"class"`
@@ -247,6 +254,9 @@ type HeroAction struct {
 	Picks ElementPicks `json:"picks,omitempty"`
 	// 古碑的四枚铭文按试译顺序参与收据摘要。
 	Guess SteleGuess `json:"guess,omitempty"`
+	// 罗盘的第零行与第零列都是有效选择，不能把缺参当成零。
+	Row *int `json:"row,omitempty"`
+	Col *int `json:"col,omitempty"`
 	// 灵兽寻宝左上角为 0，缺失或 null 不能代选。
 	Cell *int `json:"cell,omitempty"`
 	// 安神檀香为 0，不能把省略或 null 当作选择了免费香。
@@ -789,6 +799,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, err
 		}
 	}
+	if a.Type == "realm_compass" {
+		if err := sv.checkRealmCompass(a, now, day); err != nil {
+			return nil, err
+		}
+	}
 	if a.Type == "read_gazette" || a.Type == "claim_gazette_milestone" {
 		if err := sv.validateGazetteAction(a, now, day); err != nil {
 			return nil, err
@@ -1051,6 +1066,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more = h.applyBeastFormation(s, formation, a.Picks)
 	case "stele_cipher":
 		more = sv.applySteleCipher(a, steleTurn, evs)
+	case "realm_compass":
+		more = sv.applyRealmCompass(a, evs)
 	case "read_gazette":
 		more = h.readGazette(s, now)
 	case "claim_gazette_milestone":
@@ -1874,6 +1891,7 @@ type HeroView struct {
 	SpiritTreeDew  SpiritTreeDewView   `json:"spirit_tree_dew"`
 	Gazette        GazetteView         `json:"gazette"`
 	BeastFormation *BeastFormationView `json:"beast_formation,omitempty"`
+	RealmCompass   *RealmCompassView   `json:"realm_compass,omitempty"`
 	SteleCipher    *SteleCipherView    `json:"stele_cipher,omitempty"`
 	BeastHunt      *BeastHuntView      `json:"beast_hunt,omitempty"`
 	FortuneTree    *FortuneTreeView    `json:"fortune_tree,omitempty"`

@@ -68,6 +68,7 @@ import Collection from './Collection';
 import CreateHero from './CreateHero';
 import Gear from './Gear';
 import MapPanel from './MapPanel';
+import RealmCompassCard from './RealmCompassCard';
 import StepsPanel from './StepsPanel';
 import StoryDialog from './StoryDialog';
 import TowerPanel from './TowerPanel';
@@ -409,6 +410,7 @@ const JourneyPage = () => {
             action === 'clear' ||
             action === 'flee' ||
             action === 'tower_jump' ||
+            action === 'realm_compass' ||
             action === 'forge_temper' ||
             action === 'tower_milestone_claim' ||
             action === 'claim_spark' ||
@@ -424,7 +426,10 @@ const JourneyPage = () => {
           ) {
             await syncTravelHero?.();
           }
-          const msg = response.error || '';
+          const msg =
+            action === 'realm_compass' && response.network
+              ? t('网络异常，请稍后重试')
+              : response.error || '';
           setError(msg);
           if (
             msg &&
@@ -1137,6 +1142,15 @@ const JourneyPage = () => {
                 </span>
               </button>
             </div>
+
+            {!hasImmersive && (
+              <RealmCompassCard
+                view={hero.realm_compass}
+                act={act}
+                busy={!isActive || busy || combatLock}
+                onRefresh={isActive ? syncTravelHero : undefined}
+              />
+            )}
           </>
         )}
 

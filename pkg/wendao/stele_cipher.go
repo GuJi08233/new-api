@@ -95,12 +95,7 @@ func (r *SteleCipherResult) ValidForDay(day string) bool {
 func (sv *Save) SteleCipherReceipt(id, day string, now int64) *Receipt {
 	r := sv.Receipt(id)
 	if r == nil {
-		for i := range sv.SteleCipherArchive {
-			if sv.SteleCipherArchive[i].Id == id {
-				r = &sv.SteleCipherArchive[i]
-				break
-			}
-		}
+		r = sv.archivedReceipt(id)
 	}
 	if r == nil || r.At > now || time.Unix(r.At, 0).UTC().Format(time.DateOnly) != day ||
 		!r.SteleCipher.ValidForDay(day) {

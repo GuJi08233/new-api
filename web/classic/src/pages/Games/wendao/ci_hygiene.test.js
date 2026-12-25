@@ -72,11 +72,13 @@ test('升阶规划器保留版权声明、布局隔离和 44px 触控区域', ()
   }
 });
 
-test('Round 9–22 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
     'wendao/journey/BuildWorkbench.jsx',
+    'wendao/journey/RealmCompassCard.jsx',
+    'wendao/journey/realm_compass.test.jsx',
     'wendao/journey/TransmogCodexPanel.jsx',
     'wendao/world/ArmsPanel.jsx',
     'wendao/world/TalismanCodexPanel.jsx',
@@ -157,32 +159,38 @@ test('Round 9–22 轻量组件不直接引入 Semi UI', () => {
   expect(components.filter(importsSemi)).toEqual([]);
 });
 
-test('古碑组件和测试保留版权头，卡片隔离布局且按钮至少 44px', () => {
-  const world = join(games, 'wendao/world');
-  for (const file of ['SteleCipherCard.jsx', 'stele_cipher.test.jsx']) {
-    const code = readFileSync(join(world, file), 'utf8');
-    expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
-    expect(code).toContain('GNU Affero General Public License');
-  }
-  const css = parse(readFileSync(join(world, 'stele_cipher.css'), 'utf8'));
-  const styles = {};
-  css.walkDecls(({ parent, prop, value }) => {
-    if (parent.selector === '.wd-stele' && prop === 'contain') {
-      styles.contain = value;
+test.each([
+  ['world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
+  ['journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
+])(
+  '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
+  (dir, component, name, selector) => {
+    const folder = join(games, 'wendao', dir);
+    for (const file of [`${component}.jsx`, `${name}.test.jsx`]) {
+      const code = readFileSync(join(folder, file), 'utf8');
+      expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
+      expect(code).toContain('GNU Affero General Public License');
     }
-    if (
-      parent.selector === '.wd-stele button' &&
-      /^min-(width|height)$/.test(prop)
-    ) {
-      styles[prop] = value;
+    const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
+    const styles = {};
+    css.walkDecls(({ parent, prop, value }) => {
+      if (parent.selector === selector && prop === 'contain') {
+        styles.contain = value;
+      }
+      if (
+        parent.selector === `${selector} button` &&
+        /^min-(width|height)$/.test(prop)
+      ) {
+        styles[prop] = value;
+      }
+    });
+    expect(styles.contain).toBe('layout style');
+    for (const dim of ['min-width', 'min-height']) {
+      expect(styles[dim]).toMatch(/^\d+px$/);
+      expect(parseInt(styles[dim], 10)).toBeGreaterThanOrEqual(44);
     }
-  });
-  expect(styles.contain).toBe('layout style');
-  for (const dim of ['min-width', 'min-height']) {
-    expect(styles[dim]).toMatch(/^\d+px$/);
-    expect(parseInt(styles[dim], 10)).toBeGreaterThanOrEqual(44);
-  }
-});
+  },
+);
 
 // 测试可能通过 Games/common/api → src/helpers 或 @/ 别名间接加载 Semi。
 const src = join(games, '../..');

@@ -5755,3 +5755,63 @@ test('Hanoi controls, board descriptions and badge are translated in every local
     }
   }
 });
+
+test('Realm compass covers every direction, clue, reward and seal in all seven locales', () => {
+  const prefix = 'wendao.realmCompass.';
+  const card = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/RealmCompassCard.jsx',
+    ),
+    'utf8',
+  );
+  const expected = new Set([
+    ...Array.from(
+      card.matchAll(/\bt\(\s*['"](wendao\.realmCompass\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'HIT'].map(
+      (dir) => prefix + 'dir.' + dir,
+    ),
+  ]);
+  expect(expected.size).toBe(35);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const ordered = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(ordered)).toEqual(expected);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(ordered);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').replace(/\bUTC\b/g, '');
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(/[ぁ-んァ-ン]/);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵脉盘宝还寻获结点头数竖离时两奖础处储满腾间后试录东残气仅显实际库计]/,
+        );
+      }
+    }
+  }
+});

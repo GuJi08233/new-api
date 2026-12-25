@@ -1,0 +1,297 @@
+.wd-compass {
+  --compass-gold: color-mix(in srgb, var(--wd-gold) 62%, var(--wd-ink));
+  --compass-jade: color-mix(in srgb, var(--wd-jade) 78%, var(--wd-ink));
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 10% 0, var(--wd-gold-soft), transparent 50%),
+    linear-gradient(145deg, var(--wd-paper), var(--wd-paper-2));
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.wd-compass :is(h3, p, ol) {
+  margin: 0;
+}
+.wd-compass button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-compass button:disabled {
+  cursor: default;
+}
+.wd-compass button:focus-visible {
+  outline: 2px solid #ffdd8d;
+  outline-offset: 1px;
+}
+.wd-compass header,
+.wd-compass h3,
+.wd-compass-legend,
+.wd-compass-seals,
+.wd-compass li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wd-compass header {
+  justify-content: space-between;
+}
+.wd-compass h3 {
+  flex-wrap: nowrap;
+  font: 700 17px/1.35 var(--wd-serif);
+}
+.wd-compass h3 svg {
+  flex: none;
+  color: var(--compass-gold);
+}
+.wd-compass header span {
+  padding: 2px 9px;
+  border-radius: 14px;
+  background: var(--wd-jade-soft);
+  color: var(--compass-jade);
+  font-weight: 650;
+}
+.wd-compass-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.wd-compass-map {
+  width: 100%;
+  min-width: 0;
+  max-width: 322px;
+  justify-self: center;
+  text-align: center;
+}
+.wd-compass-map p {
+  margin-top: 6px;
+  color: var(--compass-jade);
+}
+
+/* 星盘刻度与同心轨道透过雾面方格显现。 */
+.wd-compass-grid {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #916939;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 4px #102c31,
+    inset 0 0 0 5px #c6a56499,
+    0 4px 10px #14292224;
+  background: radial-gradient(circle, #497869 0, #184449 52%, #0d292e 92%);
+}
+.wd-compass-grid::before,
+.wd-compass-grid::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6%;
+  border-radius: 50%;
+}
+.wd-compass-grid::before {
+  border: 1px solid #f5d29480;
+  background:
+    repeating-radial-gradient(
+      circle,
+      transparent 0 14%,
+      #e9ce8838 14.2% 14.6%,
+      transparent 15% 20%
+    ),
+    repeating-conic-gradient(
+      from -0.4deg,
+      #f5d29466 0 0.8deg,
+      transparent 0.8deg 45deg
+    );
+}
+.wd-compass-grid::after {
+  background: repeating-conic-gradient(
+    #ffe2a6b3 0deg 0.8deg,
+    transparent 0.8deg 5deg
+  );
+  mask-image: radial-gradient(circle, transparent 64%, black 64.5%);
+}
+.wd-compass-grid button {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  aspect-ratio: 1;
+  border: 1px solid #e6c78480;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #709d8440, #081f29ad);
+  color: #f4dfb0;
+  box-shadow: inset 0 1px 0 #f9ffde26;
+}
+.wd-compass-grid button:enabled:hover,
+.wd-compass-grid button[aria-pressed='true'] {
+  background: #467865;
+  border-color: #ffdf91;
+  box-shadow: 0 0 8px #fdd87c50;
+}
+.wd-compass-grid [data-kind='mist']:disabled:not([aria-pressed='true']) {
+  opacity: 0.45;
+}
+.wd-compass-grid b {
+  font-size: clamp(17px, 6.6cqi, 22px);
+  line-height: 1;
+}
+.wd-compass-grid [data-kind='clue'] {
+  background: #15333c;
+  color: #fffae6;
+}
+.wd-compass-grid [data-kind='spring'] {
+  border-color: #5eebcc;
+  background: radial-gradient(circle, #1d6d60, #0c393b);
+  box-shadow:
+    inset 0 0 10px #62fbd84d,
+    0 0 7px #60fbd866;
+  color: #acffe9;
+}
+.wd-compass-grid [data-kind='spring'] svg:first-child:not(:last-child) {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  fill: currentColor;
+}
+.wd-compass-grid [data-kind='treasure'] {
+  flex-direction: column;
+  color: #fff3b5;
+  border-color: #ffe9a2;
+  background: radial-gradient(circle, #ac711f, #613914);
+  box-shadow:
+    inset 0 0 10px #ffd27a99,
+    0 0 12px #ffce59ad;
+}
+.wd-compass-grid [data-kind='treasure'] b {
+  font-size: 13px;
+}
+.wd-compass-notes {
+  min-width: 0;
+}
+.wd-compass-legend {
+  gap: 4px 14px;
+  margin-block: 7px;
+  color: var(--compass-gold);
+  font-weight: 650;
+}
+.wd-compass-legend span,
+.wd-compass-bonus {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.wd-compass-legend span + span,
+.wd-compass-bonus {
+  color: var(--compass-jade);
+}
+.wd-compass-refresh {
+  width: 100%;
+  margin-block: 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: var(--wd-jade-soft);
+  color: var(--compass-jade);
+}
+.wd-compass ol {
+  list-style: none;
+  padding: 0;
+}
+.wd-compass li {
+  border-top: 1px solid var(--wd-line);
+  padding-block: 5px;
+}
+.wd-compass li b {
+  width: 20px;
+  text-align: center;
+  border-radius: 50%;
+  color: var(--wd-paper);
+  background: var(--compass-jade);
+}
+.wd-compass li strong {
+  margin-inline-start: auto;
+}
+.wd-compass-rule {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+.wd-compass-report {
+  padding: 9px;
+  background: var(--wd-gold-soft);
+  border-radius: 8px;
+}
+.wd-compass-report strong {
+  font: 700 16px/1.4 var(--wd-serif);
+  color: var(--compass-gold);
+}
+.wd-compass-seals {
+  padding-top: 9px;
+  border-top: 1px solid var(--wd-line-2);
+}
+.wd-compass-seals span {
+  flex: 1 0 105px;
+}
+.wd-compass-seals b {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px dashed var(--wd-line-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+.wd-compass-seals .is-lit {
+  border: 1px solid currentColor;
+  color: var(--compass-gold);
+  background: var(--wd-gold-soft);
+}
+
+@container (min-width: 550px) {
+  .wd-compass-body {
+    grid-template-columns: minmax(250px, 44%) minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@container (max-width: 242px) {
+  .wd-compass-map {
+    overflow-x: auto;
+  }
+  .wd-compass-grid {
+    box-sizing: border-box;
+    min-width: 201px;
+    padding: 7px;
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-compass-grid button:enabled {
+    transition:
+      border-color 160ms,
+      box-shadow 160ms;
+  }
+  .wd-compass-grid[aria-busy='true'] [aria-pressed='true'] svg {
+    animation: wd-compass-sweep 700ms ease-out;
+  }
+}
+@keyframes wd-compass-sweep {
+  from {
+    transform: rotate(-270deg);
+  }
+}

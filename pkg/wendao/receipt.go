@@ -12,7 +12,7 @@ import (
 // 请求收据：页面每次操作带一个请求编号(request_id)，改写存档时把编号和请求内容的摘要一起记进这份存档，和这次操作的
 // 改动在同一个事务里保存。网络断了、页面没收到回应，拿同一个编号重发时，认出是做过的那一次，不再做第二遍(不重复扣料、
 // 祭炼、购买或领奖)，交回现在的样子；编号相同而内容不同说明页面出了错，拒绝。操作本身失败时整次改写不保存，收据也就
-// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑另保留至次日结束。
+// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑和罗盘另保留至次日结束。
 // 没带编号的请求(旧页面)照常执行，不记。
 const (
 	ReceiptKeep = 32
@@ -36,6 +36,8 @@ type Receipt struct {
 	BeastFormationEvents []Ev                  `json:"beast_formation_events,omitempty"`
 	SteleCipher          *SteleCipherResult    `json:"stele_cipher,omitempty"`
 	SteleCipherEvents    []Ev                  `json:"stele_cipher_events,omitempty"`
+	RealmCompass         *RealmCompassResult   `json:"realm_compass,omitempty"`
+	RealmCompassEvents   []Ev                  `json:"realm_compass_events,omitempty"`
 	TravelLoot           *TravelLoot           `json:"travel_loot,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
@@ -101,6 +103,26 @@ func RequestSum(request any) (string, error) {
 	return hex.EncodeToString(sum[:16]), nil
 }
 
+func (s *Save) archiveDailyReceipt(r *Receipt) {
+	switch {
+	case r.SteleCipher != nil:
+		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
+	case r.RealmCompass != nil:
+		s.RealmCompassArchive = append(s.RealmCompassArchive, *r)
+	}
+}
+
+func (s *Save) archivedReceipt(id string) *Receipt {
+	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive} {
+		for i := range archive {
+			if archive[i].Id == id {
+				return &archive[i]
+			}
+		}
+	}
+	return nil
+}
+
 // Admit 在执行一次操作之前调用：做过的同一次请求返回 ErrReplayed，编号相同而内容不同返回 ErrRequestReused，否则记下这张
 // 收据。id 为空时什么都不做。顺手丢掉过期的收据，超过 ReceiptKeep 张时丢掉最早的。
 func (s *Save) Admit(id, sum string, now int64) error {
@@ -110,20 +132,20 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	if len(id) > RequestIdMaxLen {
 		return ErrRequestReused
 	}
-	// 昨日早些时候的试译在今日晚些时候可能已超过 24 小时。直到次日结束，
+	// 昨日早些时候的操作在今日晚些时候可能已超过 24 小时。直到次日结束，
 	// 这些编号仍参与所有接口的摘要校验，不能被其他动作占用。
 	yesterday := now/86400 - 1
-	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, func(r Receipt) bool {
-		return r.At/86400 < yesterday
-	})
+	expired := func(r Receipt) bool { return r.At/86400 < yesterday }
+	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
+	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。
 	kept := 0
 	var conflict error
 	for i := range s.Receipts {
 		r := &s.Receipts[i]
 		if now-r.At >= ReceiptTTL {
-			if r.SteleCipher != nil && r.At/86400 >= yesterday {
-				s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
+			if !expired(*r) {
+				s.archiveDailyReceipt(r)
 			}
 			continue
 		}
@@ -143,21 +165,16 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	if conflict != nil {
 		return conflict
 	}
-	for i := range s.SteleCipherArchive {
-		r := &s.SteleCipherArchive[i]
-		if r.Id == id {
-			if r.Sum != sum {
-				return ErrRequestReused
-			}
-			return ErrReplayed
+	if r := s.archivedReceipt(id); r != nil {
+		if r.Sum != sum {
+			return ErrRequestReused
 		}
+		return ErrReplayed
 	}
 	// 先腾出新收据的位置，满窗口不需要扩容。
 	if kept >= ReceiptKeep {
 		for i := range kept - ReceiptKeep + 1 {
-			if r := &s.Receipts[i]; r.SteleCipher != nil {
-				s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
-			}
+			s.archiveDailyReceipt(&s.Receipts[i])
 		}
 		n := copy(s.Receipts, s.Receipts[kept-ReceiptKeep+1:])
 		clear(s.Receipts[n:])

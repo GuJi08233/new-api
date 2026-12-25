@@ -755,6 +755,81 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     }
   });
 
+  test('探幽罗盘通过历练动作勘探，失败刷新后原格重试沿用收据编号', async () => {
+    const { API } = await import('../../../../helpers');
+    const view = {
+      day: '2023-11-14',
+      attempts: [],
+      solves: 0,
+      milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+      solved: false,
+      done: false,
+    };
+    const store = makeStore({ hero: makeHero({ realm_compass: view }) });
+    await act(async () => {
+      rendered = create(
+        wrap(
+          {
+            ...store,
+            heroState: {
+              ...store.heroState,
+              hero: null,
+              loaded: false,
+              loading: true,
+            },
+          },
+          <Journey />,
+        ),
+      );
+    });
+    expect(rendered.root.findAllByProps({ 'data-cell': 2 })).toHaveLength(0);
+    await act(async () => rendered.update(wrap(store, <Journey />, false)));
+    expect(rendered.root.findByProps({ 'data-cell': 2 }).props.disabled).toBe(
+      true,
+    );
+    await act(async () => rendered.update(wrap(store, <Journey />)));
+    expect(rendered.root.findByProps({ 'data-cell': 2 }).props.disabled).toBe(
+      false,
+    );
+    const data = {
+      hero: {
+        ...store.heroState.hero,
+        realm_compass: {
+          ...view,
+          attempts: [{ row: 0, col: 2, dist: 3, dir: 'S', vein_hit: false }],
+        },
+      },
+    };
+    const post = spyOn(API, 'post')
+      .mockResolvedValueOnce({ data: { success: false, message: 'full' } })
+      .mockResolvedValueOnce({ data: { success: true, data } });
+    try {
+      const probe = () =>
+        rendered.root.findByProps({ 'data-cell': 2 }).props.onClick();
+      await act(async () => {
+        await probe();
+      });
+      expect(store.syncTravelHero).toHaveBeenCalledTimes(1);
+      expect(store.patchState).not.toHaveBeenCalled();
+      await act(async () => {
+        await probe();
+      });
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[0][0]).toBe('/api/game/wendao/hero/action');
+      expect(post.mock.calls[0][1]).toEqual({
+        action: 'realm_compass',
+        expected_day: view.day,
+        row: 0,
+        col: 2,
+        request_id: expect.stringMatching(/^.{1,64}$/),
+      });
+      expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+      expect(store.patchState).toHaveBeenCalledWith(data);
+    } finally {
+      post.mockRestore();
+    }
+  });
+
   test('斗法协议版本只随节点、问心阶和试炼开局发送', async () => {
     const { API } = await import('../../../../helpers');
     const { default: MapPanel } = await import('./MapPanel');
