@@ -556,6 +556,7 @@ const lightweightGames = [
   'akari',
   'battleship',
   'dominosa',
+  'magnets',
   'yahtzee',
   'pyramid',
 ];
@@ -584,6 +585,7 @@ test.each([
   ['akari', '.akari-page button'],
   ['battleship', '.bs-page button'],
   ['dominosa', '.dm-page button'],
+  ['magnets', '.magnets-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -598,7 +600,11 @@ test.each([
       const source = readFileSync(join(games, file), 'utf8');
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
-      if (['aquarium', 'starbattle', 'battleship', 'dominosa'].includes(game))
+      if (
+        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets'].includes(
+          game,
+        )
+      )
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval)\s*\(/,
         );
@@ -615,12 +621,17 @@ test.each([
       });
     });
     expect(staticControls).toContain(controls);
-    if (['aquarium', 'starbattle', 'battleship', 'dominosa'].includes(game)) {
+    if (
+      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets'].includes(
+        game,
+      )
+    ) {
       const prefix = {
         aquarium: 'aq',
         starbattle: 'sb',
         battleship: 'bs',
         dominosa: 'dm',
+        magnets: 'magnets',
       }[game];
       const targets = {};
       css.walkRules(`.${prefix}-page :where(a, button)`, (rule) => {
@@ -758,7 +769,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心四十四款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心四十五款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -769,7 +780,7 @@ test('游戏中心四十四款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(44);
+  expect(new Set(gamesToCheck).size).toBe(45);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

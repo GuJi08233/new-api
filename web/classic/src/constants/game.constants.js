@@ -157,6 +157,11 @@ export const getGameLevelNames = (t) => ({
     t('games.dominosa.medium'),
     t('games.dominosa.hard'),
   ],
+  magnets: [
+    t('games.magnets.easy'),
+    t('games.magnets.medium'),
+    t('games.magnets.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -263,6 +268,7 @@ export const GAME_ORDER = [
   'akari',
   'battleship',
   'dominosa',
+  'magnets',
   'watersort',
   'onestroke',
   'triplematch',
@@ -366,6 +372,7 @@ export const GAME_SECTIONS = [
       'akari',
       'battleship',
       'dominosa',
+      'magnets',
       'watersort',
       'onestroke',
       'triplematch',
@@ -760,8 +767,6 @@ export const getGameMetaMap = (t) => ({
     description: t('games.battleship.description'),
     score: 'level',
     scoreName: t('难度'),
-    score: 'level',
-    scoreName: t('难度'),
     isNew: true,
   },
   dominosa: {
@@ -770,6 +775,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.dominosa.description'),
     score: 'level',
     scoreName: t('games.dominosa.score'),
+    isNew: true,
+  },
+  magnets: {
+    kind: 'skill',
+    name: t('games.magnets.name'),
+    description: t('games.magnets.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   watersort: {

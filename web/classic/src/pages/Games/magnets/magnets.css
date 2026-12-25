@@ -1,0 +1,593 @@
+.magnets-page {
+  --ink: #f6f8ff;
+  --muted: #b9c6d9;
+  --mint: #8edbff;
+  --gold: #ffd38b;
+  --coral: #ff9eab;
+  --line: #35445e;
+  --panel: #121c30;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 22% 0%, #922f4147, transparent 58%),
+    radial-gradient(ellipse at 94% 82%, #22488280, transparent 50%), #090e1d;
+  min-height: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  font-size: 15px;
+  color-scheme: dark;
+}
+.is-game-viewport .magnets-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.magnets-page *,
+.magnets-page *::before,
+.magnets-page *::after {
+  box-sizing: border-box;
+}
+.magnets-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.magnets-page p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.magnets-page :where(a, button) {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  text-decoration: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.magnets-page button {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.magnets-page button:disabled {
+  cursor: default;
+}
+.magnets-page button:disabled:not(.magnets-cell) {
+  opacity: 0.54;
+}
+.magnets-page :is(a, button):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.magnets-page svg {
+  flex-shrink: 0;
+}
+.magnets-bar,
+.magnets-content {
+  width: min(1056px, 100% - 40px);
+  margin-inline: auto;
+}
+.magnets-bar,
+.magnets-bar span,
+.magnets-brand,
+.magnets-best,
+.magnets-side :is(h2, h3),
+.magnets-stats,
+.magnets-result strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.magnets-bar {
+  min-height: 64px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #ffffff19;
+}
+.magnets-bar a {
+  color: var(--muted);
+  font-size: 14px;
+}
+.magnets-brand {
+  font-weight: 750;
+  font-size: 17px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  margin-left: 8px;
+}
+.magnets-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 700;
+}
+.magnets-bar button {
+  border-radius: 50%;
+}
+.magnets-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(286px, 32%);
+  align-items: start;
+  gap: 22px;
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+.magnets-content main {
+  min-width: 0;
+}
+.magnets-stage,
+.magnets-side section,
+.magnets-pending {
+  background: linear-gradient(145deg, #1b2b42, var(--panel) 65%);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px #01091130;
+  border-radius: 20px;
+}
+.magnets-side {
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+}
+.magnets-side section {
+  padding: 19px 21px;
+}
+.magnets-side h2 {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.magnets-side h2 svg,
+.magnets-side strong {
+  color: var(--mint);
+}
+.magnets-side strong {
+  font-size: 20px;
+}
+.magnets-side p + p,
+.magnets-result p {
+  margin-top: 6px;
+}
+.magnets-side h3 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.magnets-tip {
+  background: #ffd38b0b;
+  border-left: 2px solid var(--gold);
+  padding: 10px 14px;
+  border-radius: 0 12px 12px 0;
+  margin-top: 14px;
+}
+.magnets-tip h3 {
+  color: var(--gold);
+  margin-top: 0;
+}
+.magnets-best {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.magnets-page [role='alert'],
+.magnets-page > p,
+.magnets-content main > p,
+.magnets-pending {
+  text-align: center;
+  padding: 12px;
+}
+.magnets-page [role='alert'] {
+  color: var(--coral);
+}
+.magnets-pending {
+  margin-bottom: 12px;
+}
+
+.magnets-stage {
+  text-align: center;
+  padding: 12px 22px 18px;
+  background:
+    linear-gradient(90deg, #708ec010 1px, transparent 1px) center / 21px 21px,
+    linear-gradient(#708ec010 1px, transparent 1px) center / 21px 21px,
+    radial-gradient(ellipse at 0 0, #99284033, transparent 55%),
+    radial-gradient(ellipse at 100% 0, #205de144, transparent 65%),
+    var(--panel);
+  box-shadow:
+    inset 0 1px #ffffff22,
+    0 18px 40px #04091142;
+}
+.magnets-intro {
+  padding: clamp(24px, 6vh, 64px) 18px;
+}
+.magnets-art {
+  display: block;
+  margin: 0 auto 12px;
+  width: min(100%, 356px);
+  filter: drop-shadow(0 10px 16px #0007);
+}
+.magnets-intro h1 {
+  font-size: clamp(29px, 4.2vw, 46px);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.magnets-intro > p {
+  margin: 14px auto;
+  max-width: 400px;
+  text-wrap: balance;
+}
+.magnets-levels,
+.magnets-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 26px auto 18px;
+  max-width: 456px;
+}
+.magnets-levels button,
+.magnets-actions button,
+.magnets-pending button,
+.magnets-toolbar button,
+.magnets-pages button {
+  border-radius: 12px;
+  background: #202e46;
+  border: 1px solid #415574;
+  padding: 7px 5px;
+  font-size: 14px;
+}
+.magnets-levels button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 15px 2px;
+  color: var(--muted);
+}
+.magnets-levels strong {
+  font-size: clamp(17px, 4vw, 23px);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+.magnets-levels [aria-pressed='true'],
+.magnets-toolbar [aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #193f61;
+  box-shadow:
+    0 0 0 2px #68b2f121,
+    inset 0 0 18px #4ebfff26;
+}
+.magnets-actions {
+  max-width: 456px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: auto;
+}
+.magnets-actions button {
+  flex: 1 1 144px;
+}
+.magnets-actions p {
+  width: 100%;
+}
+.magnets-page .magnets-primary {
+  color: #10152a;
+  background: linear-gradient(110deg, #ffc095, #ff7979);
+  border: 0;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 750;
+  padding: 10px 20px;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px #ffe4d8,
+    0 3px #943946,
+    0 6px 20px #ff606420;
+}
+.magnets-stats,
+.magnets-pages {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 14px;
+  padding-inline: 6px;
+}
+.magnets-stats b {
+  color: #8af4c8;
+  margin-left: 3px;
+}
+.magnets-meter {
+  height: 4px;
+  margin: 6px 8px 14px;
+  border-radius: 10px;
+  background: #51647859;
+}
+.magnets-meter > div {
+  height: 100%;
+  background: linear-gradient(90deg, #6baeff, #84f2bf);
+  border-radius: inherit;
+}
+.magnets-pages {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 auto 5px;
+  max-width: 400px;
+}
+.magnets-pages > [role='status'] {
+  flex: 1;
+  min-width: 0;
+}
+.magnets-overview {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 5px;
+}
+.magnets-overview i {
+  height: 4px;
+  width: 12px;
+  border-radius: 2px;
+  background: #48566f;
+}
+.magnets-overview [data-visible='true'] {
+  background: var(--mint);
+}
+.magnets-board {
+  contain: layout style;
+  display: grid;
+  width: min(100%, calc(60px + var(--shown) * 62px));
+  grid-template-columns: 30px repeat(var(--shown), minmax(0, 1fr)) 30px;
+  margin: auto;
+  align-items: center;
+  justify-items: center;
+  user-select: none;
+}
+.magnets-screw {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    #718095 43%,
+    #1b2539 44% 56%,
+    #62718a 57%
+  );
+  box-shadow:
+    0 0 0 2px #101a2b,
+    inset 0 1px #c6d9f1a1;
+}
+.magnets-board > b {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 36px;
+}
+.magnets-plus,
+.magnets-clue[data-axis$='pos'] {
+  color: #ff9a91;
+}
+.magnets-minus,
+.magnets-clue[data-axis$='neg'] {
+  color: #83c9ff;
+}
+.magnets-clue {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 800;
+  width: 29px;
+  border-radius: 6px;
+  letter-spacing: -0.025em;
+}
+.magnets-clue small {
+  font-size: 11px;
+  font-weight: 600;
+  margin-right: 1px;
+}
+.magnets-clue[data-state='hidden'] {
+  color: #9baac2;
+}
+.magnets-clue[data-state='met'] {
+  color: #82f1bc;
+  background: #0c4036;
+}
+.magnets-clue[data-state='over'] {
+  color: #fff;
+  background: #bc2542;
+}
+.magnets-clue[data-selected='true'] {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.magnets-page .magnets-cell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  color: #96a9c3;
+  font:
+    800 26px/1 system-ui,
+    sans-serif;
+  background: linear-gradient(#354765, #293854);
+  border: 3px solid #060d1c;
+  box-shadow:
+    inset 0 1px #ffffff36,
+    inset 0 -2px #04091266;
+  -webkit-touch-callout: none;
+}
+.magnets-cell[data-end='left'] {
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+}
+.magnets-cell[data-end='right'] {
+  border-radius: 0 12px 12px 0;
+  border-left: 1px dashed #ffffff50;
+}
+.magnets-cell[data-end='top'] {
+  border-radius: 12px 12px 0 0;
+  border-bottom: none;
+}
+.magnets-cell[data-end='bottom'] {
+  border-radius: 0 0 12px 12px;
+  border-top: 1px dashed #ffffff50;
+}
+.magnets-cell[data-pole='1'],
+.magnets-cell[data-pole='-1'] {
+  color: #fff;
+  text-shadow: 0 2px 2px #07112556;
+  font-size: 30px;
+}
+.magnets-cell[data-pole='1'] {
+  background: linear-gradient(155deg, #fc7466, #d22d42 70%);
+}
+.magnets-cell[data-pole='-1'] {
+  background: linear-gradient(155deg, #489dff, #1557cb 70%);
+}
+.magnets-cell[data-pole='2'] {
+  background: repeating-linear-gradient(-45deg, #1c283e 0 4px, #253149 4px 8px);
+  color: #b7c5dc;
+}
+.magnets-cell[data-selected='true'] {
+  border-color: #adc6e7;
+}
+.magnets-cell[aria-invalid='true'] {
+  outline: 3px solid #ff3149;
+  outline-offset: -3px;
+  box-shadow:
+    inset 0 0 0 2px #ffd4c4,
+    0 0 12px #ff1c54a1;
+  z-index: 1;
+}
+.magnets-cell[aria-invalid='true']::after {
+  content: '!';
+  font-size: 11px;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 13px;
+  line-height: 13px;
+  border-radius: 50%;
+  color: #b90019;
+  background: white;
+}
+.magnets-page .magnets-cell:focus-visible {
+  outline: 2px solid #ffdb83;
+  outline-offset: -7px;
+}
+.magnets-cell i {
+  position: absolute;
+  font: 700 20px/1 sans-serif;
+  color: var(--gold);
+  left: 1px;
+}
+.magnets-cell[data-end='left'] i {
+  right: 1px;
+  left: auto;
+}
+.magnets-toolbar {
+  margin: 14px auto;
+}
+.magnets-hint {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 6px;
+}
+.magnets-page .magnets-hint[data-warning='true'] {
+  color: #ffacae;
+}
+.magnets-result {
+  margin: 16px auto 0;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid #69eeb642;
+  background: #12393e;
+}
+.magnets-result strong {
+  justify-content: center;
+  font-size: 20px;
+  color: #93ffce;
+}
+.magnets-result button,
+.magnets-pending button {
+  margin-top: 12px;
+}
+@media (hover: hover) {
+  .magnets-page button:enabled:hover {
+    filter: brightness(1.13);
+  }
+}
+@media (max-width: 900px) {
+  .magnets-content,
+  .magnets-bar {
+    width: calc(100% - 20px);
+    max-width: 616px;
+  }
+  .magnets-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .magnets-bar {
+    min-height: 54px;
+    margin-bottom: 12px;
+  }
+  .magnets-play {
+    padding: 8px 12px 16px;
+  }
+}
+@media (max-width: 480px) {
+  .magnets-bar {
+    gap: 5px;
+  }
+  .magnets-brand {
+    font-size: 0;
+    gap: 0;
+    padding-left: 7px;
+    margin-left: 0;
+  }
+  .magnets-stage {
+    border-radius: 16px;
+    padding-inline: 6px;
+  }
+  .magnets-content {
+    width: calc(100% - 8px);
+  }
+  .magnets-side {
+    padding-inline: 5px;
+  }
+  .magnets-side section {
+    padding: 16px;
+  }
+  .magnets-intro {
+    padding: 20px 12px;
+  }
+  .magnets-stats,
+  .magnets-levels button,
+  .magnets-toolbar button {
+    font-size: 13px;
+  }
+  .magnets-toolbar button {
+    gap: 4px;
+    flex-direction: column;
+  }
+  .magnets-toolbar,
+  .magnets-levels {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .magnets-page button {
+    transition: none;
+  }
+}

@@ -1602,6 +1602,52 @@ export const StarBattleIcon = createGameIcon('StarBattleIcon', (id) => (
   </>
 ));
 
+export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'north'} x2='1' y2='.5'>
+        <stop stopColor='#ffb490' />
+        <stop offset='.42' stopColor='#ff5257' />
+        <stop offset='1' stopColor='#be163c' />
+      </linearGradient>
+      <linearGradient id={id + 'south'} x2='1' y2='.5'>
+        <stop stopColor='#2356bb' />
+        <stop offset='.55' stopColor='#288bff' />
+        <stop offset='1' stopColor='#9be7ff' />
+      </linearGradient>
+    </defs>
+    <g transform='rotate(26 16 16)' strokeLinejoin='round'>
+      <path
+        d='M4 5h7v13a5 5 0 0 0 10 0V5h7v13a12 12 0 0 1-24 0Z'
+        stroke='#142644'
+        strokeWidth='2'
+      />
+      <path
+        d='M4 5h7v13a5 5 0 0 0 5 5v7A12 12 0 0 1 4 18Z'
+        fill={`url(#${id}north)`}
+      />
+      <path
+        d='M28 5h-7v13a5 5 0 0 1-5 5v7a12 12 0 0 0 12-12Z'
+        fill={`url(#${id}south)`}
+      />
+      <path d='M4 4h7v5H4zm17 0h7v5h-7z' fill='#ebf6ff' stroke='#a0badd' />
+      <path
+        d='M5.8 14h3.4M7.5 12.3v3.4M22.8 14h3.4'
+        stroke='white'
+        strokeLinecap='round'
+        strokeWidth='1.45'
+      />
+      <path
+        d='M6 18a10 10 0 0 0 8 9.8M26 18a10 10 0 0 1-6 9.2'
+        stroke='white'
+        strokeLinecap='round'
+        opacity='.46'
+      />
+      <path d='m17 1-4 7h3l-1 5 4.5-7H16Z' fill='#ffd269' />
+    </g>
+  </>
+));
+
 // 蓄水池谜题：玻璃隔板两侧的水面各自齐平。
 export const AquariumIcon = createGameIcon('AquariumIcon', (id) => (
   <>
@@ -4293,6 +4339,7 @@ export const BESPOKE_GAME_ICONS = {
   akari: AkariIcon,
   battleship: BattleshipIcon,
   dominosa: DominosaIcon,
+  magnets: MagnetsIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
