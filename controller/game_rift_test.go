@@ -90,6 +90,67 @@ func riftReject(player *gamePlayer, session map[string]any, body map[string]any)
 	return player.fails(http.MethodPost, riftBase+"/act", body)
 }
 
+// The save callback is the last write point after the session has been read. It
+// must reject an expired session or a newly started travel and leave both rows
+// untouched so a later retry cannot observe a half-applied move.
+func TestWendaoRiftSaveWriteRechecksExpiryAndActivity(t *testing.T) {
+	env := newGameTestEnv(t, riftSettings())
+	player := env.player(0, gameTestIpA)
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
+	player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})
+	session, err := model.GetPlayingGameSession(player.user.Id, riftGame)
+	require.NoError(t, err)
+	require.NotNil(t, session)
+	baseline, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+
+	// Simulate a request that passed its initial read just before the deadline.
+	expiredAt := common.GetTimestamp() - riftRunTTL - 1
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", session.Id).Update("created_at", expiredAt).Error)
+	session.CreatedAt = expiredAt
+	err = model.UpdateGameSessionAndSave(session, session.State, "", wendao.SaveKey, func(data string) (string, error) {
+		save, parseErr := wendao.ParseSave(data)
+		if parseErr != nil {
+			return "", parseErr
+		}
+		return data, checkRiftSaveWrite(session, save, common.GetTimestamp())
+	})
+	require.ErrorIs(t, err, errRiftSessionExpired)
+	current, err := model.GetPlayingGameSession(player.user.Id, riftGame)
+	require.NoError(t, err)
+	assert.Equal(t, session.Version, current.Version)
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, baseline, after)
+
+	// An activity started by another page is rejected by the same locked callback.
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", session.Id).Update("created_at", common.GetTimestamp()).Error)
+	session.CreatedAt = common.GetTimestamp()
+	_, err = model.UpdateGameSave(player.user.Id, wendao.SaveKey, func(data string) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			save.Hero.Travel = &wendao.Travel{Token: "other-page"}
+			return nil
+		})
+	})
+	require.NoError(t, err)
+	err = model.UpdateGameSessionAndSave(session, session.State, "", wendao.SaveKey, func(data string) (string, error) {
+		save, parseErr := wendao.ParseSave(data)
+		if parseErr != nil {
+			return "", parseErr
+		}
+		return data, checkRiftSaveWrite(session, save, common.GetTimestamp())
+	})
+	require.ErrorIs(t, err, wendao.ErrUnavailable)
+	current, err = model.GetPlayingGameSession(player.user.Id, riftGame)
+	require.NoError(t, err)
+	assert.Equal(t, session.Version, current.Version)
+	after, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	active, err := wendao.ParseSave(after)
+	require.NoError(t, err)
+	assert.Equal(t, "other-page", active.Hero.Travel.Token)
+}
+
 // 秘境斗法一间房一间房地核对：服务端按房间的种子与开局重放操作记录，记录不对、提交得比帧数对应的时长快太多、或是
 // 另一个页面已经走了这一步都拒绝；倒下以后按打通的重数结算，记下最好成绩，可以再开一轮。
 func TestWendaoRiftReplaysEachRoom(t *testing.T) {

@@ -54,11 +54,11 @@ func (sv *Save) SettleBeforeActivity(now int64, allianceLevel int) {
 	if sv.Sect == nil {
 		return
 	}
+	sv.Sect.AllianceLevel = allianceLevel
 	if now-sv.lastSeen() < ReturnAfter {
 		sv.Sect.Tick(now)
 		return
 	}
-	sv.Sect.AllianceLevel = allianceLevel
 	sv.Resume(now)
 }
 

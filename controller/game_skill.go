@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
@@ -207,6 +208,12 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 		return nil
 	case errors.Is(err, model.ErrGameSessionSuperseded):
 		common.ApiErrorI18n(c, i18n.MsgGameSessionNotFound)
+		return nil
+	case errors.Is(err, errRiftSessionExpired):
+		common.ApiErrorI18n(c, i18n.MsgGameSessionExpired)
+		return nil
+	case errors.Is(err, wendao.ErrUnavailable):
+		respondSectError(c, err)
 		return nil
 	case err != nil:
 		common.SysError(fmt.Sprintf("failed to settle %s session %d for user %d: %v", session.Game, session.Id, userId, err))

@@ -67,6 +67,8 @@ func actTravel(c *gin.Context) {
 		return
 	}
 	now, userId := common.GetTimestamp(), c.GetInt("id")
+	// Offline sect production must use the alliance level at the moment it is settled,
+	// including when the level changed while the player was away.
 	allianceLevel, err := model.GetSectAllianceLevel(userId)
 	if err != nil {
 		common.ApiError(c, err)

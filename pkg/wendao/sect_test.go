@@ -37,6 +37,25 @@ func TestTickKeepsFractionalProduction(t *testing.T) {
 	assert.Equal(t, whole.Res.Herb, split.Res.Herb)
 }
 
+// A settlement that refreshes the alliance level before Tick must apply the
+// level's production multiplier to the whole offline interval.
+func TestTickUsesTheCurrentAllianceLevel(t *testing.T) {
+	base := NewSect(1, 0)
+	base.Res = Cost{}
+	base.AllianceLevel = 0
+	base.Tick(hour)
+
+	upgraded := NewSect(1, 0)
+	upgraded.Res = Cost{}
+	upgraded.AllianceLevel = 3
+	upgraded.Tick(hour)
+
+	assert.Equal(t, int(upgraded.Rates(0).Stone), upgraded.Res.Stone)
+	assert.Equal(t, int(upgraded.Rates(0).Herb), upgraded.Res.Herb)
+	assert.Greater(t, upgraded.Res.Stone, base.Res.Stone)
+	assert.Greater(t, upgraded.Res.Herb, base.Res.Herb)
+}
+
 // 受伤期间只按三成速度修炼，伤好之后恢复。
 func TestInjuryOnlySlowsTheInjuredPart(t *testing.T) {
 	s := NewSect(1, 0)
