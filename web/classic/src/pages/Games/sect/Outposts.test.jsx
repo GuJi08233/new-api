@@ -19,16 +19,55 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, mock, test } from 'bun:test';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import zhCN from '../../../i18n/locales/zh-CN.json';
-import { SectTextProvider } from './parts';
-import Outposts from './Outposts';
 
 const i18n = createInstance();
+let SectTextProvider;
+let Outposts;
+
 beforeAll(async () => {
   await i18n.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  mock.module('@douyinfe/semi-ui', () => ({
+    Avatar: 'span',
+    Badge: 'span',
+    Banner: 'div',
+    Button: ({ children, disabled, ...rest }) =>
+      React.createElement(
+        'button',
+        { disabled, 'aria-disabled': String(Boolean(disabled)), ...rest },
+        children,
+      ),
+    Card: 'div',
+    Checkbox: 'input',
+    Collapse: 'div',
+    ConfigProvider: 'div',
+    Divider: 'hr',
+    Dropdown: 'div',
+    Empty: 'div',
+    Input: 'input',
+    InputNumber: 'input',
+    Modal: { confirm: () => ({ destroy() {} }) },
+    Pagination: 'div',
+    Popover: 'div',
+    Progress: 'progress',
+    Radio: 'input',
+    RadioGroup: 'div',
+    Select: 'select',
+    Spin: 'div',
+    Switch: 'input',
+    TabPane: 'div',
+    Table: 'table',
+    Tabs: 'div',
+    Tag: 'span',
+    Toast: {},
+    Tooltip: ({ children }) => children,
+    Typography: {},
+  }));
+  ({ SectTextProvider } = await import('./parts'));
+  ({ default: Outposts } = await import('./Outposts'));
 });
 
 function renderOutpost(hall, region, hallNeed = 3) {
