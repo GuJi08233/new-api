@@ -31,14 +31,15 @@ type SpiritTreePool struct {
 
 type SpiritTreeView struct {
 	SpiritTreeState
-	MaxCharges      int            `json:"max_charges"`
-	RechargeSeconds int            `json:"recharge_seconds"`
-	Level           int            `json:"level"`
-	MaxLevel        int            `json:"max_level"`
-	Exp             int            `json:"exp"`
-	ExpNeed         int            `json:"exp_need"`
-	PityLimit       int            `json:"pity_limit"`
-	Pool            SpiritTreePool `json:"pool"`
+	Dew             SpiritTreeDewView `json:"dew"`
+	MaxCharges      int               `json:"max_charges"`
+	RechargeSeconds int               `json:"recharge_seconds"`
+	Level           int               `json:"level"`
+	MaxLevel        int               `json:"max_level"`
+	Exp             int               `json:"exp"`
+	ExpNeed         int               `json:"exp_need"`
+	PityLimit       int               `json:"pity_limit"`
+	Pool            SpiritTreePool    `json:"pool"`
 }
 
 // SpiritTreeReward 是一次摇树的实际入账。Overflow 是法器折算的额外器魂，和基础 Essence 分列。
@@ -119,7 +120,7 @@ func (h *Hero) SpiritTreeView(now int64, day string) SpiritTreeView {
 	v := SpiritTreeView{
 		SpiritTreeState: state, MaxCharges: treeMaxCharges, RechargeSeconds: treeRecharge,
 		Level: level, MaxLevel: len(treeThresholds), PityLimit: treePityLimit,
-		Pool: spiritTreePool(level, h.Realm),
+		Pool: spiritTreePool(level, h.Realm), Dew: h.SpiritTreeDewView(now),
 	}
 	if level < v.MaxLevel {
 		v.Exp = state.TotalShakes - treeThresholds[level-1]

@@ -13674,6 +13674,25 @@
     "wendao.meridianResonance.node.yangqiao": "阳跷",
     "wendao.meridianResonance.node.yinqiao": "阴跷",
     "wendao.meridianResonance.node.yangwei": "阳维",
-    "wendao.meridianResonance.node.yinwei": "阴维"
+    "wendao.meridianResonance.node.yinwei": "阴维",
+    "wendao.treeDew.title": "灵树晨露",
+    "wendao.treeDew.subtitle": "采一缕晨露，润养灵树根脉",
+    "wendao.treeDew.dayLabel": "UTC {{day}}",
+    "wendao.treeDew.progressLabel": "五日甘露进度",
+    "wendao.treeDew.day": "第 {{n}} 日",
+    "wendao.treeDew.streak": "连续润根 {{n}} 日",
+    "wendao.treeDew.total": "累计润根 {{n}} 日",
+    "wendao.treeDew.claim": "采露润根",
+    "wendao.treeDew.claimed": "今日已采露",
+    "wendao.treeDew.fortuneLabel": "灵树吉签",
+    "wendao.treeDew.gain": "{{name}} +{{n}}",
+    "wendao.treeDew.nourishment": "灵树滋养 +{{n}}",
+    "wendao.treeDew.exp": "修为 +{{n}}",
+    "wendao.treeDew.grand": "五日甘露丰实礼 · 第 {{n}} 轮",
+    "wendao.treeDew.fortune.root_awakes": "晨露入根，青芽应时而醒。",
+    "wendao.treeDew.fortune.jade_leaves": "玉叶承晓光，静聚一脉吉意。",
+    "wendao.treeDew.fortune.clear_sky": "清露洗古枝，云下自开一条路。",
+    "wendao.treeDew.fortune.green_cloud": "青云护根脉，勤润一回便有回响。",
+    "wendao.treeDew.fortune.quiet_spring": "幽泉在树下轻吟，根脉得此安宁。"
   }
 }

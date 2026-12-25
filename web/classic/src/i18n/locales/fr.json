@@ -13615,6 +13615,25 @@
     "wendao.meridianResonance.node.yangqiao": "Yangqiao",
     "wendao.meridianResonance.node.yinqiao": "Yinqiao",
     "wendao.meridianResonance.node.yangwei": "Yangwei",
-    "wendao.meridianResonance.node.yinwei": "Yinwei"
+    "wendao.meridianResonance.node.yinwei": "Yinwei",
+    "wendao.treeDew.title": "Rosée matinale de l’arbre spirituel",
+    "wendao.treeDew.subtitle": "Cueillez la rosée et nourrissez les racines",
+    "wendao.treeDew.dayLabel": "Jour UTC {{day}}",
+    "wendao.treeDew.progressLabel": "Progression du nectar sur cinq jours",
+    "wendao.treeDew.day": "Jour {{n}}",
+    "wendao.treeDew.streak": "Série de {{n}} jours",
+    "wendao.treeDew.total": "Total de {{n}} jours",
+    "wendao.treeDew.claim": "Cueillir la rosée",
+    "wendao.treeDew.claimed": "Rosée cueillie aujourd’hui",
+    "wendao.treeDew.fortuneLabel": "Présage de l’arbre spirituel",
+    "wendao.treeDew.gain": "{{name}} +{{n}}",
+    "wendao.treeDew.nourishment": "Nourriture des racines +{{n}}",
+    "wendao.treeDew.exp": "Cultivation +{{n}}",
+    "wendao.treeDew.grand": "Offrande du nectar des cinq jours · cycle {{n}}",
+    "wendao.treeDew.fortune.root_awakes": "La rosée atteint les racines, et les jeunes pousses répondent.",
+    "wendao.treeDew.fortune.jade_leaves": "Les feuilles de jade captent l’aube et une douce chance.",
+    "wendao.treeDew.fortune.clear_sky": "La rosée claire lave les branches anciennes et ouvre la voie.",
+    "wendao.treeDew.fortune.green_cloud": "Les nuages verts veillent sur les racines, chaque soin porte ses fruits.",
+    "wendao.treeDew.fortune.quiet_spring": "Une source paisible chante sous l’arbre et apaise ses racines."
   }
 }

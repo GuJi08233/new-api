@@ -48,6 +48,7 @@ test('Round 9–15 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/TransmogCodexPanel.jsx',
     'wendao/world/DivinationCard.jsx',
     'wendao/world/TreasurePavilion.jsx',
+    'wendao/world/SpiritTreeDewCard.jsx',
     'wendao/cave/BeastPatrolPanel.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',

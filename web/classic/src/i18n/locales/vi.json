@@ -14103,6 +14103,25 @@
     "wendao.meridianResonance.node.yangqiao": "Dương Kiều",
     "wendao.meridianResonance.node.yinqiao": "Âm Kiều",
     "wendao.meridianResonance.node.yangwei": "Dương Duy",
-    "wendao.meridianResonance.node.yinwei": "Âm Duy"
+    "wendao.meridianResonance.node.yinwei": "Âm Duy",
+    "wendao.treeDew.title": "Sương sớm Linh thụ",
+    "wendao.treeDew.subtitle": "Gom sương sớm tưới mát rễ cây",
+    "wendao.treeDew.dayLabel": "Ngày UTC {{day}}",
+    "wendao.treeDew.progressLabel": "Tiến độ cam lộ năm ngày",
+    "wendao.treeDew.day": "Ngày {{n}}",
+    "wendao.treeDew.streak": "Liên tục {{n}} ngày",
+    "wendao.treeDew.total": "Tổng {{n}} ngày",
+    "wendao.treeDew.claim": "Gom sương",
+    "wendao.treeDew.claimed": "Đã gom sương hôm nay",
+    "wendao.treeDew.fortuneLabel": "Cát ký của linh thụ",
+    "wendao.treeDew.gain": "{{name}} +{{n}}",
+    "wendao.treeDew.nourishment": "Dưỡng chất cho rễ +{{n}}",
+    "wendao.treeDew.exp": "Tu vi +{{n}}",
+    "wendao.treeDew.grand": "Lễ cam lộ năm ngày · chu kỳ {{n}}",
+    "wendao.treeDew.fortune.root_awakes": "Sương sớm thấm rễ, mầm xanh thức giấc.",
+    "wendao.treeDew.fortune.jade_leaves": "Lá ngọc đón bình minh, gom về điềm lành tĩnh lặng.",
+    "wendao.treeDew.fortune.clear_sky": "Sương trong rửa cành xưa, mở lối dưới trời xanh.",
+    "wendao.treeDew.fortune.green_cloud": "Mây xanh che rễ, từng bước chăm nom đều kết trái.",
+    "wendao.treeDew.fortune.quiet_spring": "Suối lặng ngân dưới cây, đưa bình yên về với rễ."
   }
 }

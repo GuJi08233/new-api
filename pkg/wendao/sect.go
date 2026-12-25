@@ -115,6 +115,8 @@ type Ev struct {
 	Exp     float64 `json:"exp,omitempty"`
 	// spirit_tree：S 是枝条档位，N 是本批序号，Tree 是这一摇的收获。
 	Tree *SpiritTreeReward `json:"tree,omitempty"`
+	// tree_dew 是每日晨露润根的入账与确定性吉签。
+	Dew *SpiritTreeDewReward `json:"dew,omitempty"`
 }
 
 // logKinds 是要记进大事记的事。

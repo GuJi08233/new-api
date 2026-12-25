@@ -13635,6 +13635,25 @@
     "wendao.meridianResonance.node.yangqiao": "Янцяо",
     "wendao.meridianResonance.node.yinqiao": "Иньцяо",
     "wendao.meridianResonance.node.yangwei": "Янвэй",
-    "wendao.meridianResonance.node.yinwei": "Иньвэй"
+    "wendao.meridianResonance.node.yinwei": "Иньвэй",
+    "wendao.treeDew.title": "Утренняя роса духовного дерева",
+    "wendao.treeDew.subtitle": "Соберите росу и напитайте корни",
+    "wendao.treeDew.dayLabel": "День UTC {{day}}",
+    "wendao.treeDew.progressLabel": "Прогресс пятидневного нектара",
+    "wendao.treeDew.day": "День {{n}}",
+    "wendao.treeDew.streak": "Серия: {{n}} дн.",
+    "wendao.treeDew.total": "Всего дней: {{n}}",
+    "wendao.treeDew.claim": "Собрать росу",
+    "wendao.treeDew.claimed": "Роса собрана сегодня",
+    "wendao.treeDew.fortuneLabel": "Предзнаменование дерева",
+    "wendao.treeDew.gain": "{{name}} +{{n}}",
+    "wendao.treeDew.nourishment": "Питание корней +{{n}}",
+    "wendao.treeDew.exp": "Культивация +{{n}}",
+    "wendao.treeDew.grand": "Пятидневный дар нектара · цикл {{n}}",
+    "wendao.treeDew.fortune.root_awakes": "Утренняя роса достигает корней, и ростки пробуждаются.",
+    "wendao.treeDew.fortune.jade_leaves": "Нефритовые листья ловят рассвет и тихую удачу.",
+    "wendao.treeDew.fortune.clear_sky": "Чистая роса омывает старые ветви и открывает путь под небом.",
+    "wendao.treeDew.fortune.green_cloud": "Зелёные облака укрывают корни, и забота приносит плоды.",
+    "wendao.treeDew.fortune.quiet_spring": "Тихий источник поёт под деревом и дарит корням покой."
   }
 }

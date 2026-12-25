@@ -1,0 +1,183 @@
+.wd-tree-dew {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 48%, var(--wd-line));
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      circle at 12% 0,
+      color-mix(in srgb, var(--wd-jade) 18%, transparent),
+      transparent 150px
+    ),
+    linear-gradient(120deg, var(--wd-paper-2), var(--wd-paper));
+  color: var(--wd-ink);
+  font: 13px/1.45 var(--wd-serif);
+}
+
+.wd-tree-dew-head,
+.wd-tree-dew-heading,
+.wd-tree-dew-meta {
+  display: flex;
+  align-items: center;
+}
+
+.wd-tree-dew-head {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wd-tree-dew-heading {
+  gap: 8px;
+}
+
+.wd-tree-dew-heading h3,
+.wd-tree-dew-heading p {
+  margin: 0;
+}
+
+.wd-tree-dew-heading h3 {
+  font-size: 16px;
+}
+
+.wd-tree-dew-heading p,
+.wd-tree-dew-day,
+.wd-tree-dew-meta {
+  color: var(--wd-ink-2);
+  font: 12px/1.4 sans-serif;
+}
+
+.wd-tree-dew-leaf {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+
+.wd-tree-dew-day {
+  white-space: nowrap;
+}
+
+.wd-tree-dew-beads {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 0 0;
+}
+
+.wd-tree-dew-bead {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--wd-ink-2);
+  font: 11px/1 sans-serif;
+}
+
+.wd-tree-dew-bead i {
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--wd-line);
+  border-radius: 50%;
+  background: var(--wd-paper-3);
+  box-shadow: 0 0 0 3px var(--wd-paper-2);
+}
+
+.wd-tree-dew-bead.is-filled {
+  color: var(--wd-jade);
+}
+
+.wd-tree-dew-bead.is-filled i {
+  border-color: var(--wd-jade);
+  background: var(--wd-jade);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wd-jade) 22%, transparent);
+}
+
+.wd-tree-dew-meta {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wd-tree-dew-claim {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--wd-red-btn);
+  border-radius: 8px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wd-tree-dew-claim:enabled:hover {
+  background: var(--wd-red-btn-hover);
+}
+
+.wd-tree-dew-claim:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.wd-tree-dew-fortune {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  border-left: 3px solid var(--wd-gold);
+  background: color-mix(in srgb, var(--wd-gold-soft) 65%, transparent);
+}
+
+.wd-tree-dew-fortune small {
+  color: var(--wd-ink-2);
+  font: 11px/1.3 sans-serif;
+}
+
+.wd-tree-dew-fortune strong {
+  letter-spacing: 0.06em;
+}
+
+.wd-tree-dew-reward-line {
+  color: var(--wd-jade);
+  font: 12px/1.35 sans-serif;
+}
+
+.wd-tree-dew-badge {
+  justify-self: start;
+  padding: 2px 7px;
+  border: 1px solid var(--wd-gold);
+  border-radius: 999px;
+  color: var(--wd-gold-ink, var(--wd-ink));
+  background: var(--wd-gold-soft);
+  font: 11px/1.3 sans-serif;
+}
+
+.wd-tree-dew-fortune.is-new {
+  animation: wd-tree-dew-reveal 360ms ease-out 1;
+}
+
+[data-motion='lite'] .wd-tree-dew-fortune.is-new {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-tree-dew-fortune.is-new {
+    animation: none;
+  }
+}
+
+@keyframes wd-tree-dew-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 420px) {
+  .wd-tree-dew-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

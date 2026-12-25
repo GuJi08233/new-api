@@ -41,7 +41,9 @@ type Hero struct {
 	CaveThemes []string       `json:"cave_themes,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
-	Spark      *SparkState      `json:"spark,omitempty"`
+	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
+	SpiritTreeDew *SpiritTreeDewState `json:"spirit_tree_dew,omitempty"`
+	Spark         *SparkState         `json:"spark,omitempty"`
 	// 聚宝奇珍阁按记账日换货，旧档没有货架时可直接预览。
 	TreasureShop *TreasureShopState `json:"treasure_shop,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
@@ -252,6 +254,12 @@ func (h *Hero) normalize() {
 	// 在 tick 推进 Last 之前修复缺失的灵露回复时间，未开启的旧档保持 nil。
 	if h.SpiritTree != nil {
 		h.SpiritTree.normalize(h.Last)
+	}
+	if h.SpiritTreeDew != nil {
+		h.SpiritTreeDew.Streak = max(h.SpiritTreeDew.Streak, 0)
+		h.SpiritTreeDew.TotalDays = max(h.SpiritTreeDew.TotalDays, 0)
+		h.SpiritTreeDew.CycleCount = max(h.SpiritTreeDew.CycleCount, 0)
+		h.SpiritTreeDew.Nourishment = max(h.SpiritTreeDew.Nourishment, 0)
 	}
 	if h.Refine == nil {
 		h.Refine = map[string]int{}
@@ -665,6 +673,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
+	// 晨露按 UTC 日校验，过期页面不能先推进闭关或每日状态。
+	if a.Type == "tree_dew" {
+		day := spiritTreeDewDay(now)
+		if a.ExpectedDay == "" || a.ExpectedDay != day ||
+			(h.SpiritTreeDew != nil && h.SpiritTreeDew.LastDay == day) {
+			return nil, ErrStaleState
+		}
+	}
 	if a.Type == "tower_jump" {
 		if a.ExpectedWeek == nil || *a.ExpectedWeek == "" {
 			return nil, ErrAction
@@ -765,6 +781,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = sv.applyTreasureShop(a)
 	case "shake_spirit_tree":
 		more, err = h.shakeSpiritTree(s, a, now, day)
+	case "tree_dew":
+		more, err = h.waterSpiritTree(s, a, now)
 	case "collect_basin":
 		more, err = h.collectBasin(s, now)
 		if err == nil {
@@ -909,7 +927,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		return nil, err
 	}
 	switch a.Type {
-	case "shake_spirit_tree", "forge_gear", "enhance_gear", "collect", "collect_all", "claim_all_elixirs",
+	case "shake_spirit_tree", "tree_dew", "forge_gear", "enhance_gear", "collect", "collect_all", "claim_all_elixirs",
 		"room", "build_room", "open_meridian":
 		h.advanceSpark(now)
 	}
@@ -1566,8 +1584,9 @@ type HeroView struct {
 	// Alchemy 是宗门丹房的等级，决定能炼哪些丹符。
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
-	Companions []CompanionView `json:"companions"`
-	SpiritTree SpiritTreeView  `json:"spirit_tree"`
+	Companions    []CompanionView   `json:"companions"`
+	SpiritTree    SpiritTreeView    `json:"spirit_tree"`
+	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`
@@ -1743,10 +1762,11 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Nodes: h.Nodes, Open: make([]string, 0, min(len(h.Nodes)+1, len(JourneyNodes))), Ready: map[string]int64{}, Stats: h.Stats, Now: now,
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: make([]CompanionView, 0, len(s.Disciples)),
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
-		SpiritTree:   h.SpiritTreeView(now, day),
-		Spark:        h.sparkView(now, day),
-		TreasureShop: h.treasureShopView(s, day),
-		Cave:         h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
+		SpiritTree:    h.SpiritTreeView(now, day),
+		SpiritTreeDew: h.SpiritTreeDewView(now),
+		Spark:         h.sparkView(now, day),
+		TreasureShop:  h.treasureShopView(s, day),
+		Cave:          h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,

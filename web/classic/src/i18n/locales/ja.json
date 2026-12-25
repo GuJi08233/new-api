@@ -13575,6 +13575,25 @@
     "wendao.meridianResonance.node.yangqiao": "陽蹻脈",
     "wendao.meridianResonance.node.yinqiao": "陰蹻脈",
     "wendao.meridianResonance.node.yangwei": "陽維脈",
-    "wendao.meridianResonance.node.yinwei": "陰維脈"
+    "wendao.meridianResonance.node.yinwei": "陰維脈",
+    "wendao.treeDew.title": "霊樹の朝露",
+    "wendao.treeDew.subtitle": "朝露を集めて根を潤す",
+    "wendao.treeDew.dayLabel": "UTC・{{day}}",
+    "wendao.treeDew.progressLabel": "五日甘露の進み具合",
+    "wendao.treeDew.day": "{{n}}日目",
+    "wendao.treeDew.streak": "連続{{n}}日",
+    "wendao.treeDew.total": "通算{{n}}日",
+    "wendao.treeDew.claim": "朝露を集める",
+    "wendao.treeDew.claimed": "本日の朝露を集めました",
+    "wendao.treeDew.fortuneLabel": "霊樹の吉兆",
+    "wendao.treeDew.gain": "{{name}}：+{{n}}",
+    "wendao.treeDew.nourishment": "根の滋養 +{{n}}",
+    "wendao.treeDew.exp": "修為 +{{n}}",
+    "wendao.treeDew.grand": "五日甘露豊穣礼 · 周期{{n}}",
+    "wendao.treeDew.fortune.root_awakes": "朝露は根に届き、若葉が目を覚ます。",
+    "wendao.treeDew.fortune.jade_leaves": "翡翠の葉が暁を受け、静かな吉兆を集める。",
+    "wendao.treeDew.fortune.clear_sky": "澄んだ露が古枝を洗い、雲の下に道を開く。",
+    "wendao.treeDew.fortune.green_cloud": "青々しい雲が根を守り、手入れの一歩が実を結ぶ。",
+    "wendao.treeDew.fortune.quiet_spring": "静かな泉の歌が樹下に響き、根に安らぎを運ぶ。"
   }
 }

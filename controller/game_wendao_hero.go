@@ -229,7 +229,7 @@ func actHero(c *gin.Context) {
 			switch action.Type {
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
 				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol", "claim_activity_chest", "claim_mastery_trial",
-				"transmog_unlock", "transmog_equip":
+				"transmog_unlock", "transmog_equip", "tree_dew":
 				if requestId == "" {
 					return wendao.ErrAction
 				}
@@ -258,6 +258,9 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "shake_spirit_tree" && requestId != "" {
 				save.Receipt(requestId).SpiritTree = evs
+			}
+			if action.Type == "tree_dew" && requestId != "" {
+				save.Receipt(requestId).SpiritTreeDew = evs
 			}
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
@@ -313,6 +316,9 @@ func actHero(c *gin.Context) {
 		if receipt := save.Receipt(requestId); receipt != nil {
 			if action.Type == "shake_spirit_tree" && receipt.SpiritTree != nil {
 				view["events"] = receipt.SpiritTree
+			}
+			if action.Type == "tree_dew" && receipt.SpiritTreeDew != nil {
+				view["events"] = receipt.SpiritTreeDew
 			}
 			if action.Type == "claim_spark" {
 				view["events"] = sparkEvents(receipt.Spark)

@@ -2492,3 +2492,34 @@ test('Round 15-AG meridian resonance namespace is complete and translated in all
     }
   }
 });
+
+test('Spirit Tree Dew has matching seven-language keys and no Chinese leftovers', () => {
+  const prefix = 'wendao.treeDew.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  expect(expected.length).toBeGreaterThan(10);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation)
+      .filter((key) => key.startsWith(prefix))
+      .sort();
+    expect(keys, lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(
+          /\p{Script=Han}/u,
+        );
+      }
+    }
+  }
+});

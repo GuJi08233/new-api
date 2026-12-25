@@ -45,6 +45,7 @@ import Furnace from './Furnace';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
+import SpiritTreeDewCard from '../world/SpiritTreeDewCard';
 import { furnaceClaims, getRoomText, roomEffect } from './text';
 import './cave.css';
 
@@ -461,6 +462,13 @@ const CaveHeader = React.memo(function CaveHeader({
           tree={hero.spirit_tree}
           now={nowProp}
           fallbackNow={hero.now}
+          busy={busy}
+          act={act}
+        />
+      )}
+      {(hero.spirit_tree_dew || hero.spirit_tree?.dew) && (
+        <SpiritTreeDewCard
+          dew={hero.spirit_tree_dew || hero.spirit_tree.dew}
           busy={busy}
           act={act}
         />

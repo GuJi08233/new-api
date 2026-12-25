@@ -13729,6 +13729,25 @@
     "wendao.meridianResonance.node.yangqiao": "Yangqiao",
     "wendao.meridianResonance.node.yinqiao": "Yinqiao",
     "wendao.meridianResonance.node.yangwei": "Yangwei",
-    "wendao.meridianResonance.node.yinwei": "Yinwei"
+    "wendao.meridianResonance.node.yinwei": "Yinwei",
+    "wendao.treeDew.subtitle": "Gather morning dew and nourish the roots",
+    "wendao.treeDew.dayLabel": "UTC day {{day}}",
+    "wendao.treeDew.progressLabel": "Five-day nectar progress",
+    "wendao.treeDew.day": "Day {{n}}",
+    "wendao.treeDew.streak": "Streak {{n}} days",
+    "wendao.treeDew.total": "Total {{n}} days",
+    "wendao.treeDew.claim": "Gather dew",
+    "wendao.treeDew.claimed": "Dew gathered today",
+    "wendao.treeDew.fortuneLabel": "Spirit tree fortune",
+    "wendao.treeDew.gain": "{{name}} +{{n}}",
+    "wendao.treeDew.nourishment": "Root nourishment +{{n}}",
+    "wendao.treeDew.exp": "Cultivation +{{n}}",
+    "wendao.treeDew.grand": "Five-day nectar bounty · cycle {{n}}",
+    "wendao.treeDew.fortune.root_awakes": "Morning dew reaches the roots, and green shoots answer the call.",
+    "wendao.treeDew.fortune.jade_leaves": "Jade leaves catch the dawn, gathering a quiet auspicious glow.",
+    "wendao.treeDew.fortune.clear_sky": "Clear dew washes the old branches, opening a road beneath the clouds.",
+    "wendao.treeDew.fortune.green_cloud": "Green clouds shelter the roots, and every careful step bears fruit.",
+    "wendao.treeDew.fortune.quiet_spring": "A quiet spring sings below the tree, bringing peace to the growing roots.",
+    "wendao.treeDew.title": "Spirit Tree Morning Dew"
   }
 }
