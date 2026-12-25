@@ -1,0 +1,218 @@
+[
+  {
+    "name": "two pairs to three",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 0, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 0, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 1, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 1, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 1, "realm": 0, "enhance": 2, "enchant": "guard", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 586,
+      "total_mods": {"damage": 25, "speed": 8, "haste": 2, "pierce": 1, "regen": 20, "vigor": 75, "dodge": 3, "focus": 4, "ward": 1},
+      "sets": [{"element": 0, "count": 2, "pieces": 2, "mods": {"damage": 8, "pierce": 1}}, {"element": 1, "count": 2, "pieces": 2, "mods": {"regen": 20, "vigor": 25}}],
+      "rating": {"score": 35, "grade": "C", "equipped_slots": 4, "best_set_pieces": 2, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 28}, {"key": "ward", "fit_pct": 24}, {"key": "flow", "fit_pct": 19}]}
+    },
+    "preview": {
+      "score": 749,
+      "total_mods": {"damage": 32, "speed": 8, "haste": 2, "regen": 20, "vigor": 135, "dodge": 3, "focus": 4},
+      "sets": [{"element": 1, "count": 3, "pieces": 2, "mods": {"regen": 20, "vigor": 25}}],
+      "rating": {"score": 49, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 40, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 34}, {"key": "ward", "fit_pct": 41}, {"key": "flow", "fit_pct": 19}]}
+    },
+    "set_changes": [{"element": 0, "pieces": 2, "current": true, "preview": false}]
+  },
+  {
+    "name": "metal",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 0, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 1, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 0, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 0, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 0, "realm": 0, "enhance": 2, "enchant": "swift", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 521,
+      "total_mods": {"damage": 25, "speed": 8, "haste": 2, "pierce": 1, "vigor": 50, "dodge": 3, "focus": 4, "ward": 1},
+      "sets": [{"element": 0, "count": 3, "pieces": 2, "mods": {"damage": 8, "pierce": 1}}],
+      "rating": {"score": 37, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 28}, {"key": "ward", "fit_pct": 15}, {"key": "flow", "fit_pct": 6}]}
+    },
+    "preview": {
+      "score": 860,
+      "total_mods": {"damage": 56, "speed": 14, "haste": 2, "pierce": 2, "vigor": 92, "dodge": 3, "focus": 4, "reach": 15},
+      "sets": [{"element": 0, "count": 4, "pieces": 2, "mods": {"damage": 8, "pierce": 1}}, {"element": 0, "count": 4, "pieces": 4, "mods": {"damage": 16, "pierce": 1, "reach": 15}}],
+      "rating": {"score": 52, "grade": "B", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 40, "recommendation": "upgrade_lowest_slot", "builds": [{"key": "burst", "fit_pct": 62}, {"key": "ward", "fit_pct": 27}, {"key": "flow", "fit_pct": 8}]}
+    },
+    "set_changes": [{"element": 0, "pieces": 4, "current": false, "preview": true}]
+  },
+  {
+    "name": "wood",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 1, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 2, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 1, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 1, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 1, "realm": 0, "enhance": 2, "enchant": "spirit", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 529,
+      "total_mods": {"damage": 17, "speed": 8, "haste": 2, "regen": 20, "vigor": 75, "dodge": 3, "focus": 4, "ward": 1},
+      "sets": [{"element": 1, "count": 3, "pieces": 2, "mods": {"regen": 20, "vigor": 25}}],
+      "rating": {"score": 37, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 20}, {"key": "ward", "fit_pct": 24}, {"key": "flow", "fit_pct": 19}]}
+    },
+    "preview": {
+      "score": 909,
+      "total_mods": {"damage": 32, "speed": 8, "haste": 2, "regen": 70, "vigor": 167, "dodge": 3, "focus": 4, "ward": 1},
+      "sets": [{"element": 1, "count": 4, "pieces": 2, "mods": {"regen": 20, "vigor": 25}}, {"element": 1, "count": 4, "pieces": 4, "mods": {"regen": 40, "vigor": 50, "ward": 1}}],
+      "rating": {"score": 52, "grade": "B", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 40, "recommendation": "upgrade_lowest_slot", "builds": [{"key": "burst", "fit_pct": 34}, {"key": "ward", "fit_pct": 56}, {"key": "flow", "fit_pct": 51}]}
+    },
+    "set_changes": [{"element": 1, "pieces": 4, "current": false, "preview": true}]
+  },
+  {
+    "name": "water",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 2, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 3, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 2, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 2, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 2, "realm": 0, "enhance": 2, "enchant": "guard", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 546,
+      "total_mods": {"damage": 17, "speed": 8, "haste": 2, "regen": 25, "vigor": 50, "dodge": 3, "focus": 12, "ward": 1},
+      "sets": [{"element": 2, "count": 3, "pieces": 2, "mods": {"regen": 25, "focus": 8}}],
+      "rating": {"score": 37, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 20}, {"key": "ward", "fit_pct": 18}, {"key": "flow", "fit_pct": 27}]}
+    },
+    "preview": {
+      "score": 936,
+      "total_mods": {"damage": 32, "speed": 8, "haste": 2, "regen": 70, "vigor": 110, "dodge": 11, "focus": 26},
+      "sets": [{"element": 2, "count": 4, "pieces": 2, "mods": {"regen": 25, "focus": 8}}, {"element": 2, "count": 4, "pieces": 4, "mods": {"regen": 45, "dodge": 8, "focus": 14}}],
+      "rating": {"score": 52, "grade": "B", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 40, "recommendation": "upgrade_lowest_slot", "builds": [{"key": "burst", "fit_pct": 34}, {"key": "ward", "fit_pct": 41}, {"key": "flow", "fit_pct": 66}]}
+    },
+    "set_changes": [{"element": 2, "pieces": 4, "current": false, "preview": true}]
+  },
+  {
+    "name": "fire",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 3, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 4, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 3, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 3, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 3, "realm": 0, "enhance": 2, "enchant": "haste", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 536,
+      "total_mods": {"damage": 27, "speed": 8, "haste": 10, "vigor": 50, "dodge": 3, "focus": 4, "ward": 1},
+      "sets": [{"element": 3, "count": 3, "pieces": 2, "mods": {"damage": 10, "haste": 8}}],
+      "rating": {"score": 37, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 32}, {"key": "ward", "fit_pct": 15}, {"key": "flow", "fit_pct": 8}]}
+    },
+    "preview": {
+      "score": 908,
+      "total_mods": {"damage": 60, "speed": 16, "haste": 29, "vigor": 92, "dodge": 3, "focus": 4},
+      "sets": [{"element": 3, "count": 4, "pieces": 2, "mods": {"damage": 10, "haste": 8}}, {"element": 3, "count": 4, "pieces": 4, "mods": {"damage": 18, "speed": 8, "haste": 14}}],
+      "rating": {"score": 52, "grade": "B", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 40, "recommendation": "upgrade_lowest_slot", "builds": [{"key": "burst", "fit_pct": 70}, {"key": "ward", "fit_pct": 27}, {"key": "flow", "fit_pct": 14}]}
+    },
+    "set_changes": [{"element": 3, "pieces": 4, "current": false, "preview": true}]
+  },
+  {
+    "name": "earth",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 2, "element": 4, "realm": 0, "enhance": 1, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 1, "element": 0, "realm": 0, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 4, "realm": 0, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 2, "element": 4, "realm": 0, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 4, "realm": 0, "enhance": 2, "enchant": "focus", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}]}
+      ]
+    },
+    "current": {
+      "score": 524,
+      "total_mods": {"damage": 17, "speed": 8, "haste": 2, "vigor": 80, "dodge": 3, "focus": 4, "ward": 2},
+      "sets": [{"element": 4, "count": 3, "pieces": 2, "mods": {"vigor": 30, "ward": 1}}],
+      "rating": {"score": 37, "grade": "C", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 20}, {"key": "ward", "fit_pct": 24}, {"key": "flow", "fit_pct": 6}]}
+    },
+    "preview": {
+      "score": 864,
+      "total_mods": {"damage": 32, "speed": 8, "haste": 2, "vigor": 182, "dodge": 13, "focus": 9, "ward": 2},
+      "sets": [{"element": 4, "count": 4, "pieces": 2, "mods": {"vigor": 30, "ward": 1}}, {"element": 4, "count": 4, "pieces": 4, "mods": {"vigor": 60, "dodge": 10, "ward": 1}}],
+      "rating": {"score": 52, "grade": "B", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 40, "recommendation": "upgrade_lowest_slot", "builds": [{"key": "burst", "fit_pct": 34}, {"key": "ward", "fit_pct": 54}, {"key": "flow", "fit_pct": 9}]}
+    },
+    "set_changes": [{"element": 4, "pieces": 4, "current": false, "preview": true}]
+  },
+  {
+    "name": "lose four with capped modifiers",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 4, "element": 2, "realm": 0, "enhance": 5, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "ward", "val": 1}, {"stat": "pierce", "val": 1}, {"stat": "vigor", "val": 80}]},
+        {"id": 2, "slot": "robe", "quality": 4, "element": 2, "realm": 0, "enhance": 5, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}, {"stat": "pierce", "val": 1}, {"stat": "vigor", "val": 80}]},
+        {"id": 3, "slot": "pendant", "quality": 4, "element": 2, "realm": 0, "enhance": 5, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "ward", "val": 1}, {"stat": "pierce", "val": 1}, {"stat": "vigor", "val": 80}]},
+        {"id": 4, "slot": "boots", "quality": 4, "element": 2, "realm": 0, "enhance": 5, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "ward", "val": 1}, {"stat": "pierce", "val": 1}, {"stat": "vigor", "val": 80}]},
+        {"id": 5, "slot": "robe", "quality": 6, "element": 3, "realm": 0, "enhance": 8, "enchant": "focus", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "focus", "val": 80}, {"stat": "unknown", "val": 5}, {"stat": "vigor", "val": -7}]}
+      ]
+    },
+    "current": {
+      "score": 2505,
+      "total_mods": {"damage": 22, "speed": 13, "pierce": 5, "regen": 70, "vigor": 500, "dodge": 8, "focus": 22, "ward": 5},
+      "sets": [{"element": 2, "count": 4, "pieces": 2, "mods": {"regen": 25, "focus": 8}}, {"element": 2, "count": 4, "pieces": 4, "mods": {"regen": 45, "dodge": 8, "focus": 14}}],
+      "rating": {"score": 100, "grade": "S", "equipped_slots": 4, "best_set_pieces": 4, "affix_coverage": 100, "recommendation": "all_optimal", "builds": [{"key": "burst", "fit_pct": 27}, {"key": "ward", "fit_pct": 95}, {"key": "flow", "fit_pct": 64}]}
+    },
+    "preview": {
+      "score": 2691,
+      "total_mods": {"damage": 22, "speed": 13, "pierce": 5, "regen": 25, "vigor": 500, "focus": 80, "ward": 5},
+      "sets": [{"element": 2, "count": 3, "pieces": 2, "mods": {"regen": 25, "focus": 8}}],
+      "rating": {"score": 93, "grade": "S", "equipped_slots": 4, "best_set_pieces": 3, "affix_coverage": 83, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 27}, {"key": "ward", "fit_pct": 89}, {"key": "flow", "fit_pct": 41}]}
+    },
+    "set_changes": [{"element": 2, "pieces": 4, "current": true, "preview": false}]
+  },
+  {
+    "name": "swap two-piece bonuses",
+    "candidate_id": 5,
+    "hero": {
+      "equip": {"boots": 4, "pendant": 3, "robe": 2, "weapon_charm": 1},
+      "gear_bag": [
+        {"id": 1, "slot": "weapon_charm", "quality": 3, "element": 3, "realm": 0, "enhance": 5, "enchant": "edge", "base": {"stat": "damage", "val": 10}, "affixes": [{"stat": "haste", "val": 2}]},
+        {"id": 2, "slot": "robe", "quality": 3, "element": 3, "realm": 0, "enhance": 5, "base": {"stat": "vigor", "val": 20}, "affixes": [{"stat": "ward", "val": 1}]},
+        {"id": 3, "slot": "pendant", "quality": 3, "element": 1, "realm": 0, "enhance": 5, "base": {"stat": "vigor", "val": 30}, "affixes": [{"stat": "focus", "val": 4}]},
+        {"id": 4, "slot": "boots", "quality": 3, "element": 4, "realm": 0, "enhance": 5, "base": {"stat": "speed", "val": 8}, "affixes": [{"stat": "dodge", "val": 3}]},
+        {"id": 5, "slot": "robe", "quality": 4, "element": 1, "realm": 0, "enhance": 5, "enchant": "guard", "base": {"stat": "vigor", "val": 50}, "affixes": [{"stat": "damage", "val": 12}, {"stat": "haste", "val": 7}, {"stat": "reach", "val": 17}]}
+      ]
+    },
+    "current": {
+      "score": 1304,
+      "total_mods": {"damage": 32, "speed": 13, "haste": 11, "vigor": 80, "dodge": 5, "focus": 6, "ward": 2},
+      "sets": [{"element": 3, "count": 2, "pieces": 2, "mods": {"damage": 10, "haste": 8}}],
+      "rating": {"score": 70, "grade": "B", "equipped_slots": 4, "best_set_pieces": 2, "affix_coverage": 33, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 39}, {"key": "ward", "fit_pct": 24}, {"key": "flow", "fit_pct": 12}]}
+    },
+    "preview": {
+      "score": 1522,
+      "total_mods": {"damage": 41, "speed": 13, "haste": 14, "regen": 20, "vigor": 171, "dodge": 5, "focus": 6, "reach": 27},
+      "sets": [{"element": 1, "count": 2, "pieces": 2, "mods": {"regen": 20, "vigor": 25}}],
+      "rating": {"score": 76, "grade": "A", "equipped_slots": 4, "best_set_pieces": 2, "affix_coverage": 50, "recommendation": "complete_4pc_set", "builds": [{"key": "burst", "fit_pct": 54}, {"key": "ward", "fit_pct": 52}, {"key": "flow", "fit_pct": 26}]}
+    },
+    "set_changes": [{"element": 1, "pieces": 2, "current": false, "preview": true}, {"element": 3, "pieces": 2, "current": true, "preview": false}]
+  }
+]

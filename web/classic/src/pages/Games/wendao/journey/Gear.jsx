@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useState } from 'react';
+import React, { useCallback, useContext, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Anvil,
@@ -71,6 +71,7 @@ import {
   getWeaponNames,
 } from '../doufa/text';
 import BuildWorkbench from './BuildWorkbench';
+import ArtifactComparePanel from './ArtifactComparePanel';
 import ForgePityBar from './ForgePityBar';
 import GearRatingCard from './GearRatingCard';
 import TransmogCodexPanel from './TransmogCodexPanel';
@@ -178,6 +179,8 @@ const Gear = ({
   const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
   const activeSets = equipSummary.sets || [];
+
+  const equip = useCallback((id) => act('equip_gear', { index: id }), [act]);
 
   const handleSavePreset = async (idx, existingName) => {
     const raw =
@@ -411,6 +414,7 @@ const Gear = ({
       </div>
 
       <GearRatingCard rating={hero.gear_rating} />
+      <ArtifactComparePanel hero={hero} info={info} busy={busy} equip={equip} />
 
       <div className='eq-section' data-testid='gear-equip-section'>
         <div className='jn-gear-head'>
@@ -694,7 +698,7 @@ const Gear = ({
                           onClick={() =>
                             isEquipped
                               ? act('unequip_gear', { item: gear.slot })
-                              : act('equip_gear', { index: gear.id })
+                              : equip(gear.id)
                           }
                         >
                           {isEquipped ? t('卸下') : t('穿戴')}

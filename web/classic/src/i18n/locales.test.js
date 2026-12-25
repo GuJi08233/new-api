@@ -74,6 +74,38 @@ const DAO_CARD_KEYS = [
   'wendao.daoCard.shareAffiliation',
 ];
 const BUILD_GUIDE_PREFIX = 'wendao.buildGuide.';
+const ARTIFACT_COMPARE_PREFIX = 'wendao.artifactCompare.';
+const ARTIFACT_COMPARE_KEYS = [
+  'kicker',
+  'title',
+  'scope',
+  'choose',
+  'empty',
+  'bagId',
+  'current',
+  'preview',
+  'score',
+  'emptySlot',
+  'stats.attack',
+  'stats.defense',
+  'stats.hp',
+  'stats.speed',
+  'stats.crit',
+  'stats.block',
+  'scoreDelta',
+  'ratingDelta',
+  'setCurrent',
+  'setPreview',
+  'noSet',
+  'setLabel',
+  'setGain',
+  'setLoss',
+  'recommend',
+  'equip',
+  'clear',
+  'emptyHint',
+  'noCandidates',
+].map((key) => ARTIFACT_COMPARE_PREFIX + key);
 
 const skipWhitespace = (source, index) => {
   while (/\s/.test(source[index] ?? '')) {
@@ -4088,6 +4120,30 @@ test('Round 18-BA Codex Hub has matching seven-language keys and no Chinese left
         expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(
           /\p{Script=Han}/u,
         );
+      }
+    }
+  }
+});
+
+test('artifact comparison has the same keys and placeholders in seven languages', () => {
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(ARTIFACT_COMPARE_PREFIX),
+    );
+    expect(keys.sort(), lang).toEqual([...ARTIFACT_COMPARE_KEYS].sort());
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
       }
     }
   }

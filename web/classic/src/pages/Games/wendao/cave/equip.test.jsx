@@ -635,6 +635,21 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     expect(setsText).toContain('庚金剑意');
     expect(setsText).toContain('2件');
 
+    // 试穿只读，确认后与行囊穿戴复用同一个操作。
+    act(() => {
+      rendered.root
+        .findByProps({ 'data-testid': 'artifact-compare-select' })
+        .props.onChange({ target: { value: '3' } });
+    });
+    expect(actFn).not.toHaveBeenCalled();
+    act(() => {
+      rendered.root
+        .findByProps({ 'data-testid': 'artifact-compare-equip' })
+        .props.onClick();
+    });
+    expect(actFn.mock.calls).toEqual([['equip_gear', { index: 3 }]]);
+    actFn.mockClear();
+
     // 行囊中未穿戴的 3 号仙器兵印带属性差值，点击穿戴触发 equip_gear
     const bagCard3 = rendered.root.findByProps({
       'data-testid': 'bag-gear-3',
