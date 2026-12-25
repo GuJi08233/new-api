@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"math"
 	"net/http"
 	"testing"
@@ -16,8 +17,50 @@ import (
 
 const meditationBase = "/api/game/wendao/meditation"
 
-// 已退盟但存档还记着五级仙盟。心跳前切换活动也必须按退盟后的当前仙盟等级结算宗门产出，连不足一颗的零头也不能多算。
-func TestWendaoWorldActivityDefersSectIncomeUntilSync(t *testing.T) {
+// 玩家已退盟，存档仍记着五级仙盟。离座和结束游历使用原活动的真实 token。
+func prepareWorldActivity(t *testing.T, player *gamePlayer, action string, seen, heroLast, sectLast int64) map[string]any {
+	t.Helper()
+	body := map[string]any{"action": action, "region": 0}
+	editWendao(t, player, func(save *wendao.Save) {
+		var err error
+		save.Seen = seen
+		save.Hero, err = wendao.NewHero(dungeon.ClassWarrior, heroLast)
+		require.NoError(t, err)
+		save.Sect = wendao.NewSect(1, sectLast)
+		save.Sect.Disciples = nil
+		save.Sect.Res = wendao.Cost{}
+		save.Sect.AllianceLevel = 5
+		switch action {
+		case "leave":
+			require.NoError(t, save.StartMeditation(0, heroLast))
+			body["token"] = save.Hero.Meditation.Token
+		case "finish":
+			require.NoError(t, save.StartTravel(0, heroLast))
+			body["token"] = save.Hero.Travel.Token
+		}
+	})
+	return body
+}
+
+func assertWorldActivityHeartbeats(t *testing.T, player *gamePlayer, settled *wendao.Save, msg string) {
+	t.Helper()
+	now := common.GetTimestamp()
+	for range 2 {
+		player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
+		got := saveOf(t, player)
+		assert.Equal(t, now, got.Seen, msg)
+		assert.Equal(t, settled.Back, got.Back, msg)
+		assert.Equal(t, now, got.Sect.Last, msg)
+		assert.Equal(t, settled.Sect.Res, got.Sect.Res, msg)
+		assert.Equal(t, settled.Sect.Carry, got.Sect.Carry, msg)
+		assert.Equal(t, now, got.Hero.Last, msg)
+		assert.Equal(t, settled.Hero.Layer, got.Hero.Layer, msg)
+		assert.Equal(t, settled.Hero.Exp, got.Hero.Exp, msg)
+	}
+}
+
+// 旧存档没有 Seen，主角刚结算过。即使宗门积攒了两小时产出，也只按退盟后的等级结清宗门和零头。
+func TestWendaoWorldActivityLegacyClock(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())
 	synctest.Test(t, func(t *testing.T) {
@@ -33,41 +76,96 @@ func TestWendaoWorldActivityDefersSectIncomeUntilSync(t *testing.T) {
 			{travelBase, "start", 7200},
 			{travelBase, "finish", 7200},
 		} {
+			msg := fmt.Sprintf("%s %s %ds", tc.base, tc.action, tc.seconds)
 			player := env.player(0, gameTestIpA)
-			body := map[string]any{"action": tc.action, "region": 0}
-			editWendao(t, player, func(save *wendao.Save) {
-				var err error
-				save.Hero, err = wendao.NewHero(dungeon.ClassWarrior, now)
-				require.NoError(t, err)
-				save.Sect = wendao.NewSect(1, now-tc.seconds)
-				save.Sect.Disciples = nil
-				save.Sect.Res = wendao.Cost{}
-				save.Sect.AllianceLevel = 5
-				switch tc.action {
-				case "leave":
-					require.NoError(t, save.StartMeditation(0, now))
-					body["token"] = save.Hero.Meditation.Token
-				case "finish":
-					require.NoError(t, save.StartTravel(0, now))
-					body["token"] = save.Hero.Travel.Token
-				}
-			})
+			body := prepareWorldActivity(t, player, tc.action, 0, now, now-tc.seconds)
 			direct := saveOf(t, player)
 			direct.Sect.AllianceLevel = 0
-			direct.Resume(now)
+			direct.Sect.Tick(now)
 			player.ok(http.MethodPost, tc.base+"/action", body)
-			settled := sectOf(t, player)
-			assert.Equal(t, 0, settled.AllianceLevel, "%+v", tc)
-			assert.Equal(t, direct.Sect.Res, settled.Res, "%+v", tc)
-			assert.Equal(t, direct.Sect.Carry, settled.Carry, "%+v", tc)
-			for range 2 {
-				player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
-				got := sectOf(t, player)
-				assert.Equal(t, direct.Sect.Res, got.Res, "%+v", tc)
-				assert.Equal(t, direct.Sect.Carry, got.Carry, "%+v", tc)
-				if tc.seconds == 7200 {
-					assert.Equal(t, 100, got.Res.Stone, "%+v", tc)
+			settled := saveOf(t, player)
+			assert.Zero(t, settled.Seen, msg)
+			assert.Nil(t, settled.Back, msg)
+			assert.Equal(t, now, settled.Sect.Last, msg)
+			assert.Zero(t, settled.Sect.AllianceLevel, msg)
+			assert.Equal(t, direct.Sect.Res, settled.Sect.Res, msg)
+			assert.Equal(t, direct.Sect.Carry, settled.Sect.Carry, msg)
+			if tc.seconds == 7200 {
+				assert.Equal(t, 100, settled.Sect.Res.Stone, msg)
+			}
+			assertWorldActivityHeartbeats(t, player, settled, msg)
+		}
+	})
+}
+
+// 活动请求先于心跳到达时，满半小时就要按切换前的活动保存回流。游历收获与宗门产出分开记账。
+func TestWendaoWorldActivityReturnBeforeSync(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	synctest.Test(t, func(t *testing.T) {
+		now := common.GetTimestamp()
+		for _, tc := range []struct {
+			seconds                int64
+			sectStone, afterTravel int
+		}{
+			{30, 0, 0},
+			{1799, 24, 35},
+			{1800, 25, 37},
+			{7200, 100, 148},
+		} {
+			left := now - tc.seconds
+			for _, activity := range []struct{ base, action, kind string }{
+				{meditationBase, "start", "cave"},
+				{meditationBase, "leave", "vein"},
+				{travelBase, "start", "cave"},
+				{travelBase, "finish", "travel"},
+			} {
+				msg := fmt.Sprintf("%s %s %ds", activity.base, activity.action, tc.seconds)
+				player := env.player(0, gameTestIpA)
+				body := prepareWorldActivity(t, player, activity.action, left, left, left)
+				player.ok(http.MethodPost, activity.base+"/action", body)
+				settled := saveOf(t, player)
+				assert.Zero(t, settled.Sect.AllianceLevel, msg)
+				assert.Equal(t, now, settled.Sect.Last, msg)
+				assert.Equal(t, now, settled.Hero.Last, msg)
+				stone := tc.sectStone
+				if activity.action == "finish" {
+					stone = tc.afterTravel
+					assert.Nil(t, settled.Hero.Travel, msg)
 				}
+				assert.Equal(t, stone, settled.Sect.Res.Stone, msg)
+				if tc.seconds == 30 {
+					assert.InDelta(t, 50.0*30/3600, settled.Sect.Carry.Stone, 1e-9, msg)
+				}
+
+				back := settled.Back
+				if tc.seconds < 1800 {
+					assert.Equal(t, left, settled.Seen, msg)
+					assert.Nil(t, back, msg)
+				} else {
+					assert.Equal(t, now, settled.Seen, msg)
+					require.NotNil(t, back, msg)
+					assert.NotEmpty(t, back.Id, msg)
+					assert.Equal(t, left, back.Since, msg)
+					assert.Equal(t, now, back.At, msg)
+					require.NotNil(t, back.Sect, msg)
+					assert.Equal(t, tc.seconds, back.Sect.Seconds, msg)
+					assert.Equal(t, tc.sectStone, back.Sect.Res.Stone, msg)
+					if activity.kind == "travel" {
+						assert.Nil(t, back.Cultivation, msg)
+						require.NotNil(t, back.Travel, msg)
+						assert.Equal(t, body["token"], back.Travel.Token, msg)
+						assert.Equal(t, tc.seconds, back.Travel.Elapsed, msg)
+						assert.Equal(t, tc.afterTravel-tc.sectStone, back.Travel.Res.Stone, msg)
+					} else {
+						assert.Nil(t, back.Travel, msg)
+						require.NotNil(t, back.Cultivation, msg)
+						assert.Equal(t, activity.kind, back.Cultivation.Kind, msg)
+						assert.Equal(t, tc.seconds, back.Cultivation.Seconds, msg)
+						assert.Positive(t, back.Cultivation.Exp, msg)
+					}
+				}
+				assertWorldActivityHeartbeats(t, player, settled, msg)
 			}
 		}
 	})
