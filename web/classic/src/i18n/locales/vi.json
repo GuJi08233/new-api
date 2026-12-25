@@ -13257,6 +13257,19 @@
     "wendao.sectTheme.unlock": "Mở khóa",
     "wendao.sectTheme.short": "Thiếu tài nguyên",
     "wendao.sectTheme.unlocked": "Đã mở khóa «{{name}}»",
-    "wendao.sectTheme.applied": "Đã đổi sang «{{name}}»"
+    "wendao.sectTheme.applied": "Đã đổi sang «{{name}}»",
+    "wendao.riftHistory.title": "Chiến ký Cửu U",
+    "wendao.riftHistory.subtitle": "5 lượt gần nhất · Tra cứu bộ",
+    "wendao.riftHistory.empty": "Khi kết thúc lượt đầu tiên, bạn sẽ thấy chiến báo ở đây.",
+    "wendao.riftHistory.floor": "Tầng {{n}}",
+    "wendao.riftHistory.rooms": "Số phòng đã vượt · {{n}}",
+    "wendao.riftHistory.retreat": "Rút lui",
+    "wendao.riftHistory.noBond": "Chưa kích hoạt liên kết",
+    "wendao.riftHistory.guide": "Bộ chúc phúc của bốn hệ",
+    "wendao.riftHistory.hint": "Chọn các chúc phúc khác nhau cùng hệ. Hiệu ứng bộ 3 món thay thế hiệu ứng bộ 2 món.",
+    "wendao.riftHistory.tip.sword": "Áp sát thủ lĩnh và vung kiếm",
+    "wendao.riftHistory.tip.thunder": "Dụ địch thành hàng để bắn xuyên",
+    "wendao.riftHistory.tip.vital": "Chặn đòn và hồi máu sau khi thắng",
+    "wendao.riftHistory.tip.wind": "Vừa di chuyển vừa đánh, né đòn mạnh"
   }
 }

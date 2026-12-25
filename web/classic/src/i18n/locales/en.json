@@ -12883,6 +12883,19 @@
     "wendao.sectTheme.unlock": "Unlock",
     "wendao.sectTheme.short": "Not enough resources",
     "wendao.sectTheme.unlocked": "Unlocked {{name}}",
-    "wendao.sectTheme.applied": "Now using {{name}}"
+    "wendao.sectTheme.applied": "Now using {{name}}",
+    "wendao.riftHistory.title": "Netherworld chronicle",
+    "wendao.riftHistory.subtitle": "Last 5 runs · Set guide",
+    "wendao.riftHistory.empty": "Your first run will appear here when it ends.",
+    "wendao.riftHistory.floor": "Floor {{n}}",
+    "wendao.riftHistory.rooms": "Rooms cleared · {{n}}",
+    "wendao.riftHistory.retreat": "Retreated",
+    "wendao.riftHistory.noBond": "No active synergies",
+    "wendao.riftHistory.guide": "Four schools at a glance",
+    "wendao.riftHistory.hint": "Pick different blessings from one school. The 3-piece bonus replaces the 2-piece bonus.",
+    "wendao.riftHistory.tip.sword": "Stay close and strike the boss",
+    "wendao.riftHistory.tip.thunder": "Line up foes for piercing shots",
+    "wendao.riftHistory.tip.vital": "Block hits and heal after wins",
+    "wendao.riftHistory.tip.wind": "Keep moving and dodge heavy blows"
   }
 }

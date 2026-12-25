@@ -12789,6 +12789,19 @@
     "wendao.sectTheme.unlock": "Открыть",
     "wendao.sectTheme.short": "Не хватает ресурсов",
     "wendao.sectTheme.unlocked": "Открыта тема «{{name}}»",
-    "wendao.sectTheme.applied": "Выбрана тема «{{name}}»"
+    "wendao.sectTheme.applied": "Выбрана тема «{{name}}»",
+    "wendao.riftHistory.title": "Летопись Девяти Преисподних",
+    "wendao.riftHistory.subtitle": "Последние 5 походов · Наборы",
+    "wendao.riftHistory.empty": "Здесь появится отчёт о вашем первом завершённом походе.",
+    "wendao.riftHistory.floor": "Этаж {{n}}",
+    "wendao.riftHistory.rooms": "Пройдено комнат · {{n}}",
+    "wendao.riftHistory.retreat": "Отступление",
+    "wendao.riftHistory.noBond": "Нет активных связей",
+    "wendao.riftHistory.guide": "Наборы четырёх школ",
+    "wendao.riftHistory.hint": "Выбирайте разные благословения одной школы. Бонус за 3 предмета заменяет бонус за 2.",
+    "wendao.riftHistory.tip.sword": "Атакуйте босса вблизи",
+    "wendao.riftHistory.tip.thunder": "Выстройте врагов в ряд и пробейте их одним выстрелом",
+    "wendao.riftHistory.tip.vital": "Блокируйте удары и лечитесь после победы",
+    "wendao.riftHistory.tip.wind": "Атакуйте на ходу и уклоняйтесь от сильных ударов"
   }
 }

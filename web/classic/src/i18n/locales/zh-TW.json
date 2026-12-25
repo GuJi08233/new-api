@@ -12765,6 +12765,19 @@
     "wendao.sectTheme.unlock": "解鎖",
     "wendao.sectTheme.short": "資源不足",
     "wendao.sectTheme.unlocked": "已解鎖「{{name}}」",
-    "wendao.sectTheme.applied": "山門已換上「{{name}}」"
+    "wendao.sectTheme.applied": "山門已換上「{{name}}」",
+    "wendao.riftHistory.title": "九幽戰記",
+    "wendao.riftHistory.subtitle": "近 5 局 · 流派湊套速查",
+    "wendao.riftHistory.empty": "暫無戰報。結算第一局後，戰記會記下你的足跡。",
+    "wendao.riftHistory.floor": "第 {{n}} 重",
+    "wendao.riftHistory.rooms": "打通 {{n}} 間",
+    "wendao.riftHistory.retreat": "撤退",
+    "wendao.riftHistory.noBond": "未啟用羈絆",
+    "wendao.riftHistory.guide": "四系流派湊套速查",
+    "wendao.riftHistory.hint": "選取同系的不同祝福。湊齊 3 件後，大成效果會取代 2 件效果。",
+    "wendao.riftHistory.tip.sword": "貼近首領，揮劍壓制",
+    "wendao.riftHistory.tip.thunder": "引敵成列，飛彈貫穿",
+    "wendao.riftHistory.tip.vital": "護心擋傷，過房回血",
+    "wendao.riftHistory.tip.wind": "邊走邊打，閃避重擊"
   }
 }

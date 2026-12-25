@@ -20,18 +20,10 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { memo, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { content } from './engine';
-import { activeModsList, getBlessingText } from './text';
+import { getBlessingText, riftEffectText } from './text';
 
 const boonTags = new Map(content.blessings.map(({ id, tag }) => [id, tag]));
 const rules = new Map(content.rift_synergies.map((rule) => [rule.tag, rule]));
-
-function effectText(effects, t) {
-  const parts = activeModsList(effects, t);
-  if (effects.room_heal_pct) {
-    parts.push(t('wendao.riftSynergy.heal', { n: effects.room_heal_pct }));
-  }
-  return parts.join(' · ');
-}
 
 // 件数和生效档位来自服务端，未解锁效果从两端共用的图鉴预览。
 export const RiftSynergyBar = memo(function RiftSynergyBar({ synergies }) {
@@ -79,7 +71,7 @@ export const RiftSynergyBar = memo(function RiftSynergyBar({ synergies }) {
                     ? t('wendao.riftSynergy.two')
                     : t('wendao.riftSynergy.three')}
                   {' · '}
-                  {effectText(
+                  {riftEffectText(
                     tier === i + 1 && active_effects ? active_effects : preview,
                     t,
                   )}

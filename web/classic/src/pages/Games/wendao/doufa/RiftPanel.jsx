@@ -302,7 +302,13 @@ const Talents = ({ info, busy, onBuy }) => {
 
 // RiftPanel 是九幽秘境：营地里选流派、升天赋、买道具，入秘境后每一步挑一间房；战斗房在手机全屏浮层里打完把操作记录
 // 交给服务端重放核对，祝福、法宝与道具都在屏内完成。状态实时回写统一 Store，保持顶栏与动态条同步。
-export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
+export default function RiftPanel({
+  info,
+  patch,
+  reload,
+  refreshAgenda,
+  renderHistory,
+}) {
   const { t } = useTranslation();
   const shell = useWendao();
   const panel = useContext(WendaoPanelContext);
@@ -465,6 +471,8 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     setState((prev) => ({
       ...prev,
       session: null,
+      // 结算后先用 reload 刷新的总览，下一次营地轮询再接管战报。
+      history: undefined,
       best: Math.max(prev?.best || 0, next.floors),
     }));
     patchState?.({
@@ -854,6 +862,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
         <Tabs type='line' activeKey={tab} onChange={setTab}>
           <TabPane itemKey='go' tab={t('出征')}>
             <div className='df-panel'>
+              {renderHistory?.(state.history ?? info.history)}
               <div className='df-card'>
                 <div className='df-title'>{t('九幽秘境')}</div>
                 <p className='df-lead'>

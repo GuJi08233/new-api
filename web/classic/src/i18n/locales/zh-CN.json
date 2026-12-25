@@ -12828,6 +12828,19 @@
     "wendao.sectTheme.unlock": "解锁",
     "wendao.sectTheme.short": "资源不足",
     "wendao.sectTheme.unlocked": "已解锁「{{name}}」",
-    "wendao.sectTheme.applied": "山门已换上「{{name}}」"
+    "wendao.sectTheme.applied": "山门已换上「{{name}}」",
+    "wendao.riftHistory.title": "九幽战记",
+    "wendao.riftHistory.subtitle": "近 5 局 · 流派凑套速查",
+    "wendao.riftHistory.empty": "暂无战报。结算第一局后，战记会记下你的足迹。",
+    "wendao.riftHistory.floor": "第 {{n}} 重",
+    "wendao.riftHistory.rooms": "打通 {{n}} 间",
+    "wendao.riftHistory.retreat": "撤退",
+    "wendao.riftHistory.noBond": "未激活羁绊",
+    "wendao.riftHistory.guide": "四系流派凑套速查",
+    "wendao.riftHistory.hint": "选取同系的不同祝福。凑齐 3 件后，大成效果替换 2 件效果。",
+    "wendao.riftHistory.tip.sword": "贴近首领，挥剑压制",
+    "wendao.riftHistory.tip.thunder": "引敌成列，飞弹贯穿",
+    "wendao.riftHistory.tip.vital": "护心挡伤，过房回血",
+    "wendao.riftHistory.tip.wind": "边走边打，闪避重击"
   }
 }

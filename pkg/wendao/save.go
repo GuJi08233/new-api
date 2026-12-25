@@ -65,6 +65,8 @@ type Save struct {
 	// Abyss 是旧版卡牌秘境的局外成长，只在读旧存档时用一次(见 riftFromAbyss)，读出以后就置空，不再写回。
 	Abyss *dungeon.Meta `json:"abyss,omitempty"`
 	Rift  *doufa.Meta   `json:"rift"`
+	// RiftHistory 是可选的只读战报，23 版旧档缺省为空，不参与成长与奖励计算。
+	RiftHistory []RiftRecord `json:"rift_history,omitempty"`
 	// Duels 是主角手上的斗法契约(悬赏、宗门任务、入门试炼)，见 duel.go。
 	Duels *DuelBook `json:"duels,omitempty"`
 	// AbyssLoot 记今天九幽秘境无尽模式已经往宗门带回几次材料。
@@ -201,6 +203,7 @@ func ParseSave(data string) (*Save, error) {
 	}
 	save.Abyss = nil
 	save.Rift.Normalize()
+	save.normalizeRiftHistory()
 	save.book()
 	save.refreshDailyEligibility()
 	// 旧契约没有场次令牌；在写回之前也保持相同身份，让刷新后的页面可以安全放弃所见的那一场。
@@ -271,6 +274,7 @@ func (s *Save) TickHero(now int64) {
 // Encode 把存档写成 JSON，记上这个程序的格式版本。
 func (s *Save) Encode() (string, error) {
 	s.Schema = SaveSchema
+	s.normalizeRiftHistory()
 	data, err := common.Marshal(s)
 	if err != nil {
 		return "", err

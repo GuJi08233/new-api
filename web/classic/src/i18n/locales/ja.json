@@ -12729,6 +12729,19 @@
     "wendao.sectTheme.unlock": "解放する",
     "wendao.sectTheme.short": "資源が足りません",
     "wendao.sectTheme.unlocked": "「{{name}}」を解放しました",
-    "wendao.sectTheme.applied": "「{{name}}」に切り替えました"
+    "wendao.sectTheme.applied": "「{{name}}」に切り替えました",
+    "wendao.riftHistory.title": "九幽の戦歴",
+    "wendao.riftHistory.subtitle": "直近5回・セット早見表",
+    "wendao.riftHistory.empty": "初めての挑戦を終えると、ここに戦歴が残ります。",
+    "wendao.riftHistory.floor": "第{{n}}層",
+    "wendao.riftHistory.rooms": "{{n}}部屋を突破",
+    "wendao.riftHistory.retreat": "撤退済み",
+    "wendao.riftHistory.noBond": "絆は未発動",
+    "wendao.riftHistory.guide": "四つの流派のセット早見表",
+    "wendao.riftHistory.hint": "同じ流派から異なる祝福を選びましょう。3個そろうと、2個の効果が3個の効果に切り替わります。",
+    "wendao.riftHistory.tip.sword": "ボスに迫り、剣で攻める",
+    "wendao.riftHistory.tip.thunder": "敵を一列に誘い、弾で貫く",
+    "wendao.riftHistory.tip.vital": "攻撃を防ぎ、勝利後に回復する",
+    "wendao.riftHistory.tip.wind": "移動しながら攻め、強打をかわす"
   }
 }

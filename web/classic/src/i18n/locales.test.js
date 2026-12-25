@@ -1213,3 +1213,50 @@ test('Sect courtyard themes cover all four scenes, actions and placeholders in s
     }
   }
 });
+
+test('Rift history and the four school guides are localized in all seven languages', () => {
+  const prefix = 'wendao.riftHistory.';
+  const fields = [
+    'title',
+    'subtitle',
+    'empty',
+    'floor',
+    'rooms',
+    'retreat',
+    'noBond',
+    'guide',
+    'hint',
+    'tip.sword',
+    'tip.thunder',
+    'tip.vital',
+    'tip.wind',
+  ];
+  const keys = fields.map((field) => prefix + field).sort();
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const [lang, translation] of Object.entries(locales)) {
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+      lang,
+    ).toEqual(keys);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        field === 'floor' || field === 'rooms' ? ['n'] : [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

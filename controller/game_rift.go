@@ -33,7 +33,9 @@ type riftState struct {
 }
 
 func registerRiftRoutes(group *gin.RouterGroup) {
-	group.GET("/state", middleware.GamePollRateLimit("rift-state"), getRiftRun)
+	stateLimit := middleware.GamePollRateLimit("rift-state")
+	group.GET("", stateLimit, getRiftRun)
+	group.GET("/state", stateLimit, getRiftRun)
 	group.POST("/start", middleware.GamePlayRateLimit("rift-start"), startRiftRun)
 	group.POST("/act", middleware.GameActionRateLimit("rift-act"), actRiftRun)
 	group.POST("/talent", middleware.GamePlayRateLimit("rift-talent"), buyRiftTalent)
@@ -57,6 +59,7 @@ func riftInfo(ctx *gameContext) (gin.H, error) {
 	}
 	wendaoPartGate(ctx, info, riftGame)
 	info["meta"] = riftMetaView(save.Rift)
+	info["history"] = riftHistoryView(save.RiftHistory)
 	info["catalog"] = gin.H{
 		"talents":         doufa.Talents(),
 		"floor_steps":     doufa.FloorSteps,
@@ -73,6 +76,17 @@ func riftInfo(ctx *gameContext) (gin.H, error) {
 		return nil, err
 	}
 	return info, nil
+}
+
+func riftHistoryView(records []wendao.RiftRecord) []gin.H {
+	history := make([]gin.H, 0, len(records))
+	for _, r := range records {
+		history = append(history, gin.H{
+			"at": r.At, "class": r.Class, "floor": r.Floor, "cleared": r.Cleared,
+			"crystals": r.Crystals, "synergies": r.Synergies, "abandoned": r.Abandoned, "won": r.Won,
+		})
+	}
+	return history
 }
 
 // riftMetaView 是局外成长在页面上的样子。
@@ -142,6 +156,7 @@ func getRiftRun(c *gin.Context) {
 		return
 	}
 	answer := gin.H{"session": nil, "best": best, "travel": save.TravelView(common.GetTimestamp())}
+	answer["history"] = riftHistoryView(save.RiftHistory)
 	answer["meditation"] = save.MeditationView(common.GetTimestamp())
 	if session != nil && common.GetTimestamp()-session.CreatedAt <= riftRunTTL {
 		answer["session"] = riftView(session, parseRiftState(session).Run, false)
@@ -438,6 +453,7 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 				if actualCrystals != crystals || actualLoot != loot || (sv.Sect == nil) != (lootDetail == nil) {
 					return errors.New("rift settlement rewards changed")
 				}
+				sv.RecordRift(run, lockedAt.Unix(), actualCrystals, abandoned)
 				return nil
 			})
 		}},

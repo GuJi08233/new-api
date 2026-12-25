@@ -258,6 +258,14 @@ export function activeModsList(mods, t) {
   return items;
 }
 
+export function riftEffectText(effects, t) {
+  const parts = activeModsList(effects, t);
+  if (effects.room_heal_pct) {
+    parts.push(t('wendao.riftSynergy.heal', { n: effects.room_heal_pct }));
+  }
+  return parts.join(' · ');
+}
+
 // 静修房文案：按服务端算好的回复比例与实际回血量显示，包含调息天赋。
 export function restRoomDesc(session, fallback, t) {
   if (!session || typeof session.rest_heal_pct !== 'number') return fallback;

@@ -12769,6 +12769,19 @@
     "wendao.sectTheme.unlock": "Débloquer",
     "wendao.sectTheme.short": "Ressources insuffisantes",
     "wendao.sectTheme.unlocked": "Décor débloqué « {{name}} »",
-    "wendao.sectTheme.applied": "Décor actuel « {{name}} »"
+    "wendao.sectTheme.applied": "Décor actuel « {{name}} »",
+    "wendao.riftHistory.title": "Chroniques des Neuf Enfers",
+    "wendao.riftHistory.subtitle": "5 dernières parties · Guide des séries",
+    "wendao.riftHistory.empty": "Votre première partie apparaîtra ici une fois terminée.",
+    "wendao.riftHistory.floor": "Étage {{n}}",
+    "wendao.riftHistory.rooms": "Salles franchies · {{n}}",
+    "wendao.riftHistory.retreat": "Retraite",
+    "wendao.riftHistory.noBond": "Aucune synergie active",
+    "wendao.riftHistory.guide": "Les quatre écoles en un coup d’œil",
+    "wendao.riftHistory.hint": "Choisissez des bénédictions différentes de la même école. Le bonus de 3 pièces remplace celui de 2 pièces.",
+    "wendao.riftHistory.tip.sword": "Pressez le boss au corps à corps",
+    "wendao.riftHistory.tip.thunder": "Alignez les ennemis pour les transpercer",
+    "wendao.riftHistory.tip.vital": "Bloquez les coups et récupérez après la victoire",
+    "wendao.riftHistory.tip.wind": "Restez mobile et esquivez les coups puissants"
   }
 }
