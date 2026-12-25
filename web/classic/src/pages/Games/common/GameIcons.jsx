@@ -1260,6 +1260,60 @@ export const KakuroIcon = createGameIcon('KakuroIcon', (id) => (
   </>
 ));
 
+// 海岛谜题：一片青蓝海域托住金色岛屿与数字线索。
+export const NurikabeIcon = createGameIcon('NurikabeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sea`} x2='1' y2='1'>
+        <stop stopColor='#1D8EA4' />
+        <stop offset='1' stopColor='#164875' />
+      </linearGradient>
+      <linearGradient id={`${id}land`} x2='0.9' y2='1'>
+        <stop stopColor='#FFF0B8' />
+        <stop offset='1' stopColor='#F2B768' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1.5'
+      y='1.5'
+      width='29'
+      height='29'
+      rx='8'
+      fill={`url(#${id}sea)`}
+    />
+    <path
+      d='M4 9h8v7h5v6h-5v6H5Z'
+      fill={`url(#${id}land)`}
+      stroke='#FFE5A1'
+      strokeWidth='1.2'
+    />
+    <path
+      d='M19 4h8v7h-4v6h5v9h-9v-7h3v-6h-3Z'
+      fill={`url(#${id}land)`}
+      stroke='#FFE5A1'
+      strokeWidth='1.2'
+    />
+    <path
+      d='M3 19h5M24 13h5M15 5v4'
+      stroke='#7BE4E6'
+      strokeWidth='1'
+      strokeLinecap='round'
+      opacity='.75'
+    />
+    <g fill='#9B5A2A' fontSize='6.5' fontWeight='800' textAnchor='middle'>
+      <text x='8' y='14'>
+        3
+      </text>
+      <text x='24' y='10'>
+        2
+      </text>
+      <text x='24' y='25'>
+        2
+      </text>
+    </g>
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3591,6 +3645,7 @@ export const BESPOKE_GAME_ICONS = {
   nonogram: NonogramIcon,
   slitherlink: SlitherlinkIcon,
   kakuro: KakuroIcon,
+  nurikabe: NurikabeIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

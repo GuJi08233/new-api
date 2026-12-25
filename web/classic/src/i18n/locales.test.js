@@ -5139,3 +5139,32 @@ test('Kakuro translations follow the protected block and preserve clue coordinat
     }
   }
 });
+
+test('Nurikabe labels match in all seven locales and stay free of source-language text', () => {
+  const prefix = 'games.nurikabe.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys, lang).toEqual(expected);
+    expect(keys[0], lang).toBe('games.nurikabe.name');
+    expect(keys.at(-1), lang).toBe('games.nurikabe.noIsland');
+    for (const key of keys) {
+      const value = translation[key];
+      expect(value.trim().length, `${lang} · ${key}`).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), `${lang} · ${key}`).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        // Japanese uses kanji, so reject a copied Chinese source value instead.
+        expect(value, `${lang} · ${key}`).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, `${lang} · ${key}`).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
