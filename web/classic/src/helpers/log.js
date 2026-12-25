@@ -21,6 +21,22 @@ const EMPTY_LOG_OTHER = Object.freeze({});
 const LOG_OTHER_CACHE_MAX = 500;
 const logOtherCache = new Map();
 
+function normalizeLogModelName(value) {
+  return typeof value === 'string' ? value.trim() || null : null;
+}
+
+export function getLogModelNames(modelName, other) {
+  return {
+    requestModel: normalizeLogModelName(modelName),
+    channelModel: other?.is_model_mapped
+      ? normalizeLogModelName(other.upstream_model_name)
+      : null,
+    responseModel: normalizeLogModelName(
+      other?.admin_info?.response_model_name,
+    ),
+  };
+}
+
 export function getLogOther(otherStr) {
   if (otherStr === undefined || otherStr === null || otherStr === '') {
     return EMPTY_LOG_OTHER;
