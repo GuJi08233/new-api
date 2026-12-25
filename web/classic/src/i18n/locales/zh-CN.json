@@ -12873,6 +12873,22 @@
     "games.suika.fruit.7": "桃",
     "games.suika.fruit.8": "菠萝",
     "games.suika.fruit.9": "哈密瓜",
-    "games.suika.fruit.10": "大西瓜"
+    "games.suika.fruit.10": "大西瓜",
+    "games.blockblast.name": "方块大作战 · Block Blast",
+    "games.blockblast.description": "在 8×8 棋盘上拼积木，横竖同消，连击冲高分",
+    "games.blockblast.lines": "消线",
+    "games.blockblast.combo": "连击",
+    "games.blockblast.bonus": "连击 ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "全清大奖 +500",
+    "games.blockblast.piece": "{{n}} 号积木，{{cells}} 格",
+    "games.blockblast.board": "8×8 积木棋盘",
+    "games.blockblast.position": "第 {{row}} 行，第 {{col}} 列",
+    "games.blockblast.invalid": "这里放不下，请换个位置",
+    "games.blockblast.over": "没有可放的位置了",
+    "games.blockblast.hint": "拖动积木，或选中后点落点。金色高亮的行列会一起消除。",
+    "games.blockblast.keys": "按 1–3 选块，方向键移动，回车或空格放下。",
+    "games.blockblast.deal": "每组 3 块，不能旋转。全部放完后发下一组。",
+    "games.blockblast.points": "每格 10 分，同时消除 1–4 条线另得 100、300、600、1000 分，此后每多一条翻倍。",
+    "games.blockblast.streak": "连续每步消线，消线奖励最高 5 倍。清空棋盘额外得 500 分。"
   }
 }

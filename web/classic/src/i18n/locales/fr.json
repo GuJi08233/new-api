@@ -12814,6 +12814,22 @@
     "games.suika.fruit.7": "Pêche",
     "games.suika.fruit.8": "Ananas",
     "games.suika.fruit.9": "Melon de Hami",
-    "games.suika.fruit.10": "Pastèque géante"
+    "games.suika.fruit.10": "Pastèque géante",
+    "games.blockblast.name": "Block Blast",
+    "games.blockblast.description": "Placez vos blocs sur la grille 8×8 et enchaînez les lignes et colonnes pour battre votre record.",
+    "games.blockblast.lines": "Lignes",
+    "games.blockblast.combo": "Combo",
+    "games.blockblast.bonus": "Combo ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "Grille vide ! +500",
+    "games.blockblast.piece": "Bloc {{n}}, cases : {{cells}}",
+    "games.blockblast.board": "Grille de blocs 8×8",
+    "games.blockblast.position": "Ligne {{row}}, colonne {{col}}",
+    "games.blockblast.invalid": "Ce bloc ne rentre pas ici. Essayez ailleurs.",
+    "games.blockblast.over": "Plus de coups possibles",
+    "games.blockblast.hint": "Faites glisser un bloc ou sélectionnez-le puis touchez la grille. Les lignes dorées disparaissent ensemble.",
+    "games.blockblast.keys": "Choisissez un bloc avec 1–3, déplacez-le avec les flèches et posez-le avec Entrée ou Espace.",
+    "games.blockblast.deal": "Les blocs ne tournent pas. Posez les trois pour en recevoir trois autres.",
+    "games.blockblast.points": "Chaque case vaut 10 points. Effacer 1 à 4 lignes à la fois rapporte 100, 300, 600 ou 1 000 points de bonus. Chaque ligne de plus double ce bonus.",
+    "games.blockblast.streak": "Enchaînez les coups qui effacent des lignes pour multiplier le bonus jusqu’à 5. Videz la grille pour gagner 500 points de plus."
   }
 }

@@ -26,6 +26,7 @@ export const GAME_PAGES = {
   tetris: lazy(() => import('./tetris')),
   2048: lazy(() => import('./g2048')),
   suika: lazy(() => import('./suika')),
+  blockblast: lazy(() => import('./blockblast')),
   snake: lazy(() => import('./snake')),
   flappy: lazy(() => import('./flappy')),
   minesweeper: lazy(() => import('./minesweeper')),

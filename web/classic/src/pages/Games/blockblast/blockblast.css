@@ -1,0 +1,419 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.blockblast-page {
+  --game-main-width: 560px;
+}
+
+.blockblast-page .games-stage {
+  padding: 14px;
+}
+
+.blockblast-page .games-stage-message {
+  min-height: 38px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.blockblast-page .game-controls {
+  margin-top: 10px;
+}
+
+.bb-console {
+  box-sizing: border-box;
+  width: min(100%, clamp(264px, calc(79svh - 235px), 464px));
+  padding: clamp(10px, 2vw, 16px);
+  border: 1px solid #44537a;
+  border-radius: 24px;
+  color: #f5f8ff;
+  background:
+    radial-gradient(ellipse at 4% 5%, #23707359, transparent 50%),
+    radial-gradient(ellipse at 99% 88%, #633eb54d, transparent 55%),
+    linear-gradient(155deg, #212e51, #101732);
+  box-shadow:
+    inset 0 1px #ffffff21,
+    0 12px 28px -14px #19204c9c;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+}
+
+.bb-stats {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr 1fr;
+  align-items: center;
+  margin: 0 0 12px;
+  text-align: center;
+}
+
+.bb-stats span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 4px;
+  color: #c7d3ec;
+  font-size: clamp(10px, 3.1cqw, 13px);
+  font-weight: 600;
+}
+
+.bb-stats svg {
+  width: 1.15em;
+  height: 1.15em;
+  color: #ffcd56;
+}
+.bb-stats strong {
+  flex-basis: 100%;
+  font-size: clamp(16px, 5cqw, 22px);
+  line-height: 1.15;
+  color: white;
+}
+.bb-stats span:nth-child(2) :is(svg, strong) {
+  color: #74ffe0;
+}
+.bb-stats span:nth-child(2) strong {
+  font-size: clamp(19px, 6.6cqw, 29px);
+}
+.bb-stats span:nth-child(3) svg {
+  color: #83ceff;
+}
+.bb-stats span:nth-child(4) svg {
+  color: #ff9066;
+}
+
+.bb-frame {
+  position: relative;
+  padding: 6px;
+  border-radius: 4cqw;
+  background: #0c132a;
+  box-shadow:
+    inset 0 2px 5px #06091b,
+    0 1px #ffffff30;
+}
+
+.bb-grid {
+  position: relative;
+  display: grid;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  aspect-ratio: 1;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bb-grid:focus-visible {
+  outline: 2px solid #82edda;
+  outline-offset: 3px;
+  border-radius: 2.5cqw;
+}
+.bb-console.is-playing .bb-grid {
+  /* Keep the changing preview on the board's own compositing layer. */
+  transform: translateZ(0);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.bb-cell {
+  contain: size layout;
+  position: relative;
+  padding: 4%;
+}
+.bb-cell::before,
+.bb-cell::after,
+.bb-flash {
+  position: absolute;
+  inset: 4%;
+  border-radius: 18%;
+  pointer-events: none;
+}
+.bb-cell::before {
+  content: '';
+  background: linear-gradient(155deg, #273454, #222e4e);
+  box-shadow: inset 0 1px #c0dcff09;
+}
+.bb-cell.is-line::after,
+.bb-cell.is-invalid::after {
+  content: '';
+  background: #fff1a33b;
+  box-shadow:
+    inset 0 0 0 2px #fff6ab,
+    0 0 12px #ffc336b5;
+}
+.bb-cell.is-invalid::after {
+  background: #ff566449;
+  box-shadow: inset 0 0 0 2px #ff8c91;
+}
+
+/* Each fixed shape keeps the same hue in the hand, preview and board. */
+.bb-console [data-piece] {
+  --gem: #4ddfcc;
+}
+.bb-console
+  :is(
+    [data-piece='3'],
+    [data-piece='8'],
+    [data-piece='12'],
+    [data-piece='18']
+  ) {
+  --gem: #ff728d;
+}
+.bb-console :is([data-piece='4'], [data-piece='9'], [data-piece='13']) {
+  --gem: #ffc453;
+}
+.bb-console
+  :is(
+    [data-piece='2'],
+    [data-piece='7'],
+    [data-piece='11'],
+    [data-piece='16']
+  ) {
+  --gem: #ab89ff;
+}
+.bb-console :is([data-piece='5'], [data-piece='10'], [data-piece='19']) {
+  --gem: #5ebfff;
+}
+.bb-console :is([data-piece='6'], [data-piece='14'], [data-piece='17']) {
+  --gem: #ff9457;
+}
+
+.bb-gem {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 19%;
+  background:
+    linear-gradient(135deg, #fff8, transparent 45%),
+    linear-gradient(0deg, #1520554d, transparent 42%), var(--gem);
+  box-shadow:
+    inset 0 1px #fff9,
+    inset 0 -1px #0002,
+    0 1px 2px #0003;
+  pointer-events: none;
+}
+.bb-gem::before {
+  content: '';
+  position: absolute;
+  inset: 9% 9% 19%;
+  border-radius: 17%;
+  background: linear-gradient(160deg, #ffffff44, transparent 48%), var(--gem);
+  box-shadow: 0 1px #fff2;
+}
+.bb-gem::after {
+  content: '';
+  position: absolute;
+  inset: 13% 51% 78% 17%;
+  border-radius: 9px;
+  background: #fff8;
+}
+.bb-gem.is-ghost {
+  position: absolute;
+  inset: 4%;
+  width: auto;
+  height: auto;
+  opacity: 0.62;
+  outline: 2px dashed #fff;
+  outline-offset: -2px;
+}
+
+.bb-tray {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4cqw;
+  margin-top: 3cqw;
+}
+.bb-tray button {
+  display: grid;
+  position: relative;
+  place-items: center;
+  padding: 0;
+  height: clamp(60px, 22cqw, 88px);
+  color: #daeaff91;
+  border: 1px solid #485581;
+  background: #0e173080;
+  border-radius: 3cqw;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bb-tray small {
+  position: absolute;
+  top: 6%;
+  left: 7%;
+  font-size: 10px;
+  font-weight: 700;
+}
+.bb-tray button:enabled {
+  cursor: grab;
+}
+.bb-tray button:enabled:hover,
+.bb-tray button[aria-pressed='true'] {
+  border-color: #71f8dc;
+  color: #7af2e6;
+  background: #29636a6b;
+  box-shadow:
+    inset 0 0 0 1px #72f9d59c,
+    0 0 12px #44ffcc1c;
+}
+.bb-tray button:focus-visible {
+  outline: 2px solid #fff;
+}
+.bb-tray button:active {
+  cursor: grabbing;
+}
+.bb-console.is-playing .bb-tray button:disabled {
+  opacity: 0.37;
+}
+
+.bb-piece {
+  --unit: min(5.1cqw, 21px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--unit));
+  grid-template-rows: repeat(var(--rows), var(--unit));
+  gap: 1px;
+  pointer-events: none;
+}
+.bb-piece[data-tall='true'] {
+  --unit: min(3.6cqw, 15px);
+}
+.bb-flying {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.bb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  padding: 12px;
+  background: #0c122adc;
+  text-align: center;
+  font-weight: 700;
+  font-size: clamp(16px, 5cqw, 22px);
+}
+.bb-overlay span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+  color: #ffcf64;
+}
+.bb-overlay strong {
+  font-size: 2.2em;
+  color: #76f9dd;
+}
+.bb-frame .game-floater {
+  color: #a0ffec;
+  text-shadow:
+    0 2px 4px #080c22,
+    0 0 12px #080c22;
+}
+.bb-frame .game-floater.is-gold {
+  color: #fff29d;
+}
+.bb-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+@keyframes bb-place {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes bb-clear {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  30% {
+    opacity: 0.9;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-gem.is-new {
+    animation: bb-place 170ms ease-out;
+  }
+  .bb-flash {
+    background: #fff8c2;
+    box-shadow: 0 0 15px #ffde69;
+    animation: bb-clear 320ms ease-out forwards;
+  }
+  .bb-tray button {
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-frame .game-floaters,
+  .bb-flash {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .blockblast-page .games-stage {
+    padding: 8px;
+  }
+  .bb-console {
+    border-radius: 18px;
+  }
+  .bb-stats {
+    margin-bottom: 8px;
+  }
+  .blockblast-page .game-controls {
+    gap: 8px;
+  }
+}
+
+@media (max-height: 660px) {
+  .blockblast-page .games-stage-message {
+    margin-top: 6px;
+    padding-block: 4px;
+    min-height: 32px;
+  }
+  .blockblast-page .games-play-button {
+    height: 40px;
+  }
+  .blockblast-page .game-controls {
+    margin-top: 6px;
+    row-gap: 5px;
+  }
+}

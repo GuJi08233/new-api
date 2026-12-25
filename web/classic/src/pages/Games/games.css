@@ -461,6 +461,10 @@ body[theme-mode='dark'] .games-list-cover {
   --cover-from: #22d3ee;
   --cover-to: #6366f1;
 }
+.cover-blockblast {
+  --cover-from: #2dd4bf;
+  --cover-to: #8b5cf6;
+}
 .cover-2048 {
   --cover-from: #fbbf24;
   --cover-to: #f97316;
@@ -1430,7 +1434,7 @@ body[theme-mode='dark'] .games-list-cover {
     #ffffff1f 0 10deg,
     transparent 10deg 30deg
   );
-  animation: game-win-spin 8s linear infinite;
+  animation: game-win-spin 8s linear;
   pointer-events: none;
 }
 .game-win-title {

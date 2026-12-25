@@ -12928,6 +12928,22 @@
     "games.suika.fruit.7": "Peach",
     "games.suika.fruit.8": "Pineapple",
     "games.suika.fruit.9": "Hami melon",
-    "games.suika.fruit.10": "Giant watermelon"
+    "games.suika.fruit.10": "Giant watermelon",
+    "games.blockblast.name": "Block Blast",
+    "games.blockblast.description": "Fit pieces on an 8×8 board and chain row and column clears for a high score.",
+    "games.blockblast.lines": "Lines",
+    "games.blockblast.combo": "Combo",
+    "games.blockblast.bonus": "Combo ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "All clear! +500",
+    "games.blockblast.piece": "Piece {{n}}, squares: {{cells}}",
+    "games.blockblast.board": "8×8 block board",
+    "games.blockblast.position": "Row {{row}}, column {{col}}",
+    "games.blockblast.invalid": "This piece won’t fit here. Try another spot.",
+    "games.blockblast.over": "No moves left",
+    "games.blockblast.hint": "Drag a piece or select it and tap the board. Gold lines clear together.",
+    "games.blockblast.keys": "Press 1–3 to select, use the arrow keys to move and press Enter or Space to place.",
+    "games.blockblast.deal": "Pieces can’t rotate. Place all three to get a new set.",
+    "games.blockblast.points": "Earn 10 points per square. Clearing 1–4 lines at once adds 100, 300, 600 or 1,000 points. Each extra line doubles the bonus.",
+    "games.blockblast.streak": "Clear lines on consecutive moves to multiply the line bonus up to 5×. Empty the board for 500 extra points."
   }
 }

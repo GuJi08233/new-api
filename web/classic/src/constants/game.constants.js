@@ -87,6 +87,7 @@ export const GAME_ORDER = [
   'tetris',
   '2048',
   'suika',
+  'blockblast',
   'snake',
   'flappy',
   'minesweeper',
@@ -145,6 +146,7 @@ export const GAME_SECTIONS = [
     key: 'puzzles',
     games: [
       '2048',
+      'blockblast',
       'minesweeper',
       'sudoku',
       'memory',
@@ -235,6 +237,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.suika.description'),
     score: 'points',
     scoreName: t('games.suika.score'),
+    isNew: true,
+  },
+  blockblast: {
+    kind: 'skill',
+    name: t('games.blockblast.name'),
+    description: t('games.blockblast.description'),
+    score: 'points',
+    scoreName: t('分数'),
     isNew: true,
   },
   snake: {

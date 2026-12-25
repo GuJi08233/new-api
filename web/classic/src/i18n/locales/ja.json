@@ -12774,6 +12774,22 @@
     "games.suika.fruit.7": "もも",
     "games.suika.fruit.8": "パイナップル",
     "games.suika.fruit.9": "ハミウリ",
-    "games.suika.fruit.10": "大玉スイカ"
+    "games.suika.fruit.10": "大玉スイカ",
+    "games.blockblast.name": "ブロックブラスト",
+    "games.blockblast.description": "8×8のボードにブロックをはめて、タテとヨコのコンボでハイスコアをねらおう！",
+    "games.blockblast.lines": "ライン",
+    "games.blockblast.combo": "コンボ",
+    "games.blockblast.bonus": "コンボ ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "オールクリア！ +500",
+    "games.blockblast.piece": "ブロック {{n}}、{{cells}} マス",
+    "games.blockblast.board": "8×8のブロックボード",
+    "games.blockblast.position": "タテ {{row}}、ヨコ {{col}}",
+    "games.blockblast.invalid": "ここにはおけません。ほかのマスをためそう。",
+    "games.blockblast.over": "もうおけるところがありません",
+    "games.blockblast.hint": "ドラッグするか、ブロックをえらんでボードをタップ。ひかるラインがまとめてきえます。",
+    "games.blockblast.keys": "1〜3でえらび、カーソルキーでうごかして、Enterかスペースでおきます。",
+    "games.blockblast.deal": "ブロックはまわせません。3つともおくと、つぎのセットがとどきます。",
+    "games.blockblast.points": "1マス10ポイント。まとめて1〜4ラインけすと100、300、600、1000ポイントのボーナス。さらに1ラインごとにボーナスが2ばいに！",
+    "games.blockblast.streak": "つづけてラインをけすとボーナスが5ばいまでアップ。ボードをからにするとさらに500ポイント！"
   }
 }

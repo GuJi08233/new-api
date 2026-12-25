@@ -2289,10 +2289,58 @@ export const SuikaIcon = createGameIcon('SuikaIcon', (id) => (
   </>
 ));
 
+// 47. 方块大作战：薄荷绿与紫晶积木，金色消行光带
+export const BlockBlastIcon = createGameIcon('BlockBlastIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}mint`} x2='0' y2='1'>
+        <stop stopColor='#88FFED' />
+        <stop offset='1' stopColor='#00AAAB' />
+      </linearGradient>
+      <linearGradient id={`${id}iris`} x2='0' y2='1'>
+        <stop stopColor='#D4ACFF' />
+        <stop offset='1' stopColor='#8243F2' />
+      </linearGradient>
+      <linearGradient id={`${id}sun`} x2='0' y2='1'>
+        <stop stopColor='#FFF496' />
+        <stop offset='1' stopColor='#FF982B' />
+      </linearGradient>
+    </defs>
+    <rect x='1.5' y='1.5' width='29' height='29' rx='8' fill='#19204C' />
+    {['m..', 'mm.', 'sss', '.ii'].map((row, r) =>
+      [...row].map((tile, c) =>
+        tile === '.' ? null : (
+          <g key={c} transform={`translate(${5.5 + c * 7.3} ${3.8 + r * 6.3})`}>
+            <rect
+              width='6.4'
+              height='5.6'
+              rx='1.4'
+              fill={`url(#${id}${{ m: 'mint', i: 'iris', s: 'sun' }[tile]})`}
+            />
+            <path
+              d='M1.2 2V1.3H5'
+              stroke='#fff'
+              strokeOpacity='.7'
+              strokeLinecap='round'
+            />
+          </g>
+        ),
+      ),
+    )}
+    <path d='M0 19 16 18l16 1-16 1Z' fill='#FFF9BE' />
+    <path
+      d='m22 3 1.6 4.4L28 9l-4.4 1.6L22 15l-1.6-4.4L16 9l4.4-1.6Z'
+      fill='#FFF6AB'
+    />
+    <circle cx='16' cy='5' r='1' fill='#fff' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
   suika: SuikaIcon,
+  blockblast: BlockBlastIcon,
   snake: SnakeIcon,
   flappy: FlappyIcon,
   minesweeper: MinesweeperIcon,

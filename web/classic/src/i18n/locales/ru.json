@@ -12834,6 +12834,22 @@
     "games.suika.fruit.7": "Персик",
     "games.suika.fruit.8": "Ананас",
     "games.suika.fruit.9": "Хамийская дыня",
-    "games.suika.fruit.10": "Огромный арбуз"
+    "games.suika.fruit.10": "Огромный арбуз",
+    "games.blockblast.name": "Блок-бласт",
+    "games.blockblast.description": "Собирайте ряды и столбцы на поле 8×8 и ставьте рекорды за счёт комбо.",
+    "games.blockblast.lines": "Линии",
+    "games.blockblast.combo": "Комбо",
+    "games.blockblast.bonus": "Комбо ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "Поле очищено! +500",
+    "games.blockblast.piece": "Фигура {{n}}, клеток: {{cells}}",
+    "games.blockblast.board": "Игровое поле 8×8",
+    "games.blockblast.position": "Ряд {{row}}, столбец {{col}}",
+    "games.blockblast.invalid": "Фигура не помещается. Попробуйте другое место.",
+    "games.blockblast.over": "Ходов больше нет",
+    "games.blockblast.hint": "Перетащите фигуру или выберите её и нажмите на поле. Золотые линии исчезнут вместе.",
+    "games.blockblast.keys": "Выберите фигуру клавишами 1–3, двигайте стрелками и нажмите Enter или пробел, чтобы поставить.",
+    "games.blockblast.deal": "Фигуры нельзя поворачивать. Разместите все три, чтобы получить следующий набор.",
+    "games.blockblast.points": "Каждая клетка даёт 10 очков. За 1–4 линии сразу начисляется ещё 100, 300, 600 или 1000 очков. Каждая следующая линия удваивает бонус.",
+    "games.blockblast.streak": "Убирайте линии несколько ходов подряд, чтобы увеличить бонус до 5 раз. За пустое поле — ещё 500 очков."
   }
 }

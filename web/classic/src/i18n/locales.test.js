@@ -1322,3 +1322,49 @@ test('Suika has all eleven fruits, controls and matching placeholders in seven l
     }
   }
 });
+
+test('Block Blast keys follow the legacy game block and preserve all placeholders in seven locales', () => {
+  const prefix = 'games.blockblast.';
+  const fields = [
+    'name',
+    'description',
+    'lines',
+    'combo',
+    'bonus',
+    'allClear',
+    'piece',
+    'board',
+    'position',
+    'invalid',
+    'over',
+    'hint',
+    'keys',
+    'deal',
+    'points',
+    'streak',
+  ];
+  const expected = fields.map((key) => prefix + key).sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

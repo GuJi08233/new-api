@@ -12810,6 +12810,22 @@
     "games.suika.fruit.7": "桃子",
     "games.suika.fruit.8": "鳳梨",
     "games.suika.fruit.9": "哈密瓜",
-    "games.suika.fruit.10": "大西瓜"
+    "games.suika.fruit.10": "大西瓜",
+    "games.blockblast.name": "方塊大作戰 · Block Blast",
+    "games.blockblast.description": "在 8×8 棋盤上拼方塊，橫排直排一起消，連擊挑戰高分",
+    "games.blockblast.lines": "消除排數",
+    "games.blockblast.combo": "連擊",
+    "games.blockblast.bonus": "連擊 ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "全消獎勵 +500",
+    "games.blockblast.piece": "第 {{n}} 塊，共 {{cells}} 格",
+    "games.blockblast.board": "8×8 方塊棋盤",
+    "games.blockblast.position": "第 {{row}} 橫列，第 {{col}} 直欄",
+    "games.blockblast.invalid": "這裡放不下，請換個位置",
+    "games.blockblast.over": "沒有位置可以放了",
+    "games.blockblast.hint": "拖曳方塊，或選取後點選位置。金色標示的橫排和直排會一起消除。",
+    "games.blockblast.keys": "按 1–3 選方塊，方向鍵移動，按 Enter 或空白鍵放下。",
+    "games.blockblast.deal": "每組 3 塊，不能旋轉。全部放完就會補上下一組。",
+    "games.blockblast.points": "每格 10 分，同時消除 1–4 排另得 100、300、600、1000 分，之後每多一排就加倍。",
+    "games.blockblast.streak": "每一步都消除就能連擊，消除獎勵最高 5 倍。清空棋盤再加 500 分。"
   }
 }

@@ -13302,6 +13302,22 @@
     "games.suika.fruit.7": "Đào",
     "games.suika.fruit.8": "Dứa",
     "games.suika.fruit.9": "Dưa Hami",
-    "games.suika.fruit.10": "Dưa hấu khổng lồ"
+    "games.suika.fruit.10": "Dưa hấu khổng lồ",
+    "games.blockblast.name": "Block Blast",
+    "games.blockblast.description": "Xếp khối trên bàn 8×8, xóa hàng và cột liên tiếp để lập kỷ lục.",
+    "games.blockblast.lines": "Số dòng",
+    "games.blockblast.combo": "Combo",
+    "games.blockblast.bonus": "Combo ×{{multiplier}} · +{{points}}",
+    "games.blockblast.allClear": "Sạch bàn! +500",
+    "games.blockblast.piece": "Khối {{n}}, số ô: {{cells}}",
+    "games.blockblast.board": "Bàn xếp khối 8×8",
+    "games.blockblast.position": "Hàng {{row}}, cột {{col}}",
+    "games.blockblast.invalid": "Khối này không vừa. Hãy thử vị trí khác.",
+    "games.blockblast.over": "Không còn chỗ đặt khối",
+    "games.blockblast.hint": "Kéo khối hoặc chọn rồi chạm vào bàn. Các hàng và cột sáng vàng sẽ biến mất cùng lúc.",
+    "games.blockblast.keys": "Nhấn 1–3 để chọn, dùng phím mũi tên để di chuyển và nhấn Enter hoặc phím cách để đặt.",
+    "games.blockblast.deal": "Không thể xoay khối. Đặt hết 3 khối để nhận bộ mới.",
+    "games.blockblast.points": "Mỗi ô được 10 điểm. Xóa cùng lúc 1–4 dòng được thưởng 100, 300, 600 hoặc 1.000 điểm. Mỗi dòng thêm sẽ nhân đôi điểm thưởng.",
+    "games.blockblast.streak": "Xóa dòng qua các lượt liên tiếp để nhân điểm thưởng lên tới 5 lần. Xóa sạch bàn được thêm 500 điểm."
   }
 }
