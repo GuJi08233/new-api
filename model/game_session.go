@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math/big"
 	"strconv"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -51,7 +52,7 @@ var (
 	ErrGameSessionClosed = errors.New("game session is no longer playing")
 	// ErrGameSessionSuperseded 表示同一用户在这局之后又开了一局，这局不能再结算。
 	ErrGameSessionSuperseded = errors.New("a newer game session has been started")
-	ErrGameSessionExpired    = errors.New("game session expired before settlement")
+	ErrGameSessionExpired    = errors.New("game session expired during settlement")
 	// ErrGameFreePlayUsed 与 ErrGameIpFreePlayUsed 表示账号、同一 IP 下的账号今天在这个游戏里的免费次数已经用完。
 	ErrGameFreePlayUsed   = errors.New("free plays of this game are used up today")
 	ErrGameIpFreePlayUsed = errors.New("free plays of this game are used up today for this ip")
@@ -171,6 +172,8 @@ type GameSettlement struct {
 	Detail string
 	// Expired 可选。在对局状态更新取得行锁后复查时限，不能在回调内访问数据库。
 	Expired func() bool
+	// Deadline 是服务端计算的最晚结算时间，零值表示由调用方自行检查时限。
+	Deadline time.Time
 	// State 不为空时替换对局里保存的状态，例如结束后记下整张雷区，供事后核查。
 	State string
 	// Reward 是按成绩与游戏规则应得的游戏币，还没有按累计时长、领奖次数与合计上限扣减。
@@ -190,6 +193,16 @@ type GameSettlement struct {
 	// Save 不为空时在同一个事务里改写玩家的局外存档，例如把这一局获得的魂晶记进去：结算与存档要么都成功，要么都不变，
 	// 重复提交只会拿到第一次结算的结果，不会重复改写存档。
 	Save *GameSaveUpdate
+}
+
+func (s *GameSettlement) checkDeadline() error {
+	if s.Expired != nil && s.Expired() {
+		return ErrGameSessionExpired
+	}
+	if !s.Deadline.IsZero() && time.Now().After(s.Deadline) {
+		return ErrGameSessionExpired
+	}
+	return nil
 }
 
 // GameRewardProgress 是账号某天在一个免费游戏里的进度：Plays 是结算了几局，Rewards、IpRewards 是账号、同一 IP 下所有账号
@@ -609,6 +622,11 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		if newer > 0 {
 			return ErrGameSessionSuperseded
 		}
+		// 等计数行、对局行锁的时间也算在时限内。后续账户和流水写入也可能
+		// 阻塞，事务返回前再次检查，超时则连同本局状态与计数一起回滚。
+		if err := settlement.checkDeadline(); err != nil {
+			return err
+		}
 		if save := settlement.Save; save != nil {
 			_, err := updateGameSaveTx(tx, session.UserId, save.Game, func(data string) (string, error) {
 				if save.Arena != nil {
@@ -629,7 +647,10 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		result.GameRewardProgress = counts.progress(claimed, granted, counts.user.Seconds+played, pending)
 		if granted == 0 {
 			result.Balance, err = readGameCoinBalanceTx(tx, session.UserId)
-			return err
+			if err != nil {
+				return err
+			}
+			return settlement.checkDeadline()
 		}
 		result.Balance, err = creditGameCoinsTx(tx, session.UserId, granted, map[string]interface{}{
 			"total_earned":         gorm.Expr("total_earned + ?", granted),
@@ -641,7 +662,7 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		if err = addGameCoinLockedWagerTx(tx, session.UserId, granted, operation_setting.GetGameSetting().FreeWagerMultiplier); err != nil {
 			return err
 		}
-		return tx.Create(&GameCoinLog{
+		if err := tx.Create(&GameCoinLog{
 			UserId:    session.UserId,
 			Type:      GameCoinLogTypeGameReward,
 			Amount:    granted,
@@ -649,7 +670,10 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 			RefId:     strconv.Itoa(session.Id),
 			Remark:    session.Game,
 			CreatedAt: finished.FinishedAt,
-		}).Error
+		}).Error; err != nil {
+			return err
+		}
+		return settlement.checkDeadline()
 	}
 	if settlement.Save != nil && settlement.Save.Arena != nil {
 		err = settlement.Save.Arena.transaction(settle)

@@ -860,7 +860,6 @@ export const BubbleIcon = createGameIcon('BubbleIcon', (id) => (
   </>
 ));
 
-
 // 美术馆照明：暖光展厅里的手绘灯泡
 export const AkariIcon = createGameIcon('AkariIcon', (id) => (
   <>
@@ -1423,7 +1422,6 @@ export const MosaicIcon = createGameIcon('MosaicIcon', (id) => (
   </>
 ));
 
-
 // 数一谜题：宣纸上的墨玉方块和朱砂圈。
 export const HitoriIcon = createGameIcon('HitoriIcon', (id) => (
   <>
@@ -1471,7 +1469,6 @@ export const HitoriIcon = createGameIcon('HitoriIcon', (id) => (
     />
   </>
 ));
-
 
 // 彩区皇后。棋盘棋子和入口徽章共用镶嵌宝石的金冠。
 export const QueensCrown = createGameIcon('QueensCrown', (id) => (
@@ -1649,6 +1646,48 @@ export const StarBattleIcon = createGameIcon('StarBattleIcon', (id) => (
   </>
 ));
 
+export const GalaxiesIcon = createGameIcon('GalaxiesIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={id + 'space'}>
+        <stop stopColor='#744fa4' />
+        <stop offset='1' stopColor='#141636' />
+      </radialGradient>
+      <linearGradient id={id + 'arm'} x2='1' y2='.2'>
+        <stop stopColor='#67dbff' />
+        <stop offset='.54' stopColor='#9b93ff' />
+        <stop offset='1' stopColor='#ffb2cf' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='9' fill={`url(#${id}space)`} />
+    <g transform='rotate(-32 16 16)'>
+      {[0, 180].map((angle) => (
+        <g key={angle} transform={`rotate(${angle} 16 16)`}>
+          <path
+            d='M2 18C-1 8 20 3 26 10c4 5-5 10-11 8 9-1 12-8 1-7C10 11 4 13 2 18Z'
+            fill={`url(#${id}arm)`}
+          />
+          <path
+            d='M5 11Q12 4 23 7'
+            stroke='#ffe0ed'
+            strokeLinecap='round'
+            strokeDasharray='.2 2.4'
+          />
+        </g>
+      ))}
+    </g>
+    <circle cx='16' cy='16' r='4.5' fill='#ffb65b' />
+    <path
+      d='M16 8l1.8 6.2L24 16l-6.2 1.8L16 24l-1.8-6.2L8 16l6.2-1.8Z'
+      fill='#fffbd6'
+    />
+    <path
+      d='M7 4l.8 2.2L10 7l-2.2.8L7 10l-.8-2.2L4 7l2.2-.8ZM25 22l.8 2.2 2.2.8-2.2.8L25 28l-.8-2.2L22 25l2.2-.8Z'
+      fill='#98f8ff'
+    />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -1737,7 +1776,6 @@ export const AquariumIcon = createGameIcon('AquariumIcon', (id) => (
   </>
 ));
 
-
 // 帐篷与树：松林里的暖灯帐篷。
 export const TentsIcon = createGameIcon('TentsIcon', (id) => (
   <>
@@ -1758,7 +1796,6 @@ export const TentsIcon = createGameIcon('TentsIcon', (id) => (
     <circle cx='23.5' cy='9' r='2' fill='#ffedaa' />
   </>
 ));
-
 
 // 摩天楼数独：霓虹天际线与四向视野线索。
 export const SkyscrapersIcon = createGameIcon('SkyscrapersIcon', (id) => (
@@ -4317,7 +4354,6 @@ export const YahtzeeIcon = createGameIcon('YahtzeeIcon', (id) => (
   </>
 ));
 
-
 // 双色数独：琥珀日曜与青银月华组成的二元棋盘
 export const TakuzuIcon = createGameIcon('TakuzuIcon', (id) => (
   <>
@@ -4388,6 +4424,7 @@ export const BESPOKE_GAME_ICONS = {
   dominosa: DominosaIcon,
   magnets: MagnetsIcon,
   masyu: MasyuIcon,
+  galaxies: GalaxiesIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

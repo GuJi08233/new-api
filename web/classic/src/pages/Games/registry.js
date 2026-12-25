@@ -66,6 +66,7 @@ export const GAME_PAGES = {
   dominosa: lazy(() => import('./dominosa')),
   magnets: lazy(() => import('./magnets')),
   masyu: lazy(() => import('./masyu')),
+  galaxies: lazy(() => import('./galaxies')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

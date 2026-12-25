@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -31,6 +32,8 @@ type skillOutcome struct {
 	Score int
 	// Expired 让有精确时限的游戏在事务取得对局行锁后复查是否已过期。
 	Expired func() bool
+	// Deadline 非零时要求等锁后、结算事务提交前仍在有效期内。
+	Deadline time.Time
 	// day 让同时写入每日存档的游戏指定同一个记账日，留空时按结算当天记账。
 	day string
 	// Seconds 是这局玩了多久(秒)，累加进玩家今天在这个游戏的游戏时长，每个游戏币所需时长按累计的时长计算。
@@ -188,6 +191,7 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 	result, err := model.FinishGameSession(session, model.GameSettlement{
 		Score:          outcome.Score,
 		Expired:        outcome.Expired,
+		Deadline:       outcome.Deadline,
 		Detail:         string(detail),
 		State:          outcome.State,
 		Reward:         reward,

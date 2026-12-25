@@ -167,6 +167,11 @@ export const getGameLevelNames = (t) => ({
     t('games.masyu.medium'),
     t('games.masyu.hard'),
   ],
+  galaxies: [
+    t('games.galaxies.easy'),
+    t('games.galaxies.medium'),
+    t('games.galaxies.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -275,6 +280,7 @@ export const GAME_ORDER = [
   'dominosa',
   'magnets',
   'masyu',
+  'galaxies',
   'watersort',
   'onestroke',
   'triplematch',
@@ -380,6 +386,7 @@ export const GAME_SECTIONS = [
       'dominosa',
       'magnets',
       'masyu',
+      'galaxies',
       'watersort',
       'onestroke',
       'triplematch',
@@ -798,6 +805,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.masyu.description'),
     score: 'level',
     scoreName: t('难度'),
+    isNew: true,
+  },
+  galaxies: {
+    kind: 'skill',
+    name: t('games.galaxies.name'),
+    description: t('games.galaxies.description'),
+    score: 'level',
+    scoreName: t('games.galaxies.score'),
     isNew: true,
   },
   watersort: {

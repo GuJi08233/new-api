@@ -76,6 +76,7 @@ export function usePuzzleStorage(
       unsaved: null,
       memoryReplay: null,
       active: null,
+      activeReplayRaw: null,
       version: 0,
       mounted: false,
       store: { current: createReplayStore(storage, userId, game) },
@@ -250,6 +251,17 @@ export function usePuzzleStorage(
     [current, key, parseDraft, scope, write, unchanged, persist],
   );
 
+  const retireRound = (id) => {
+    if (scope.active === id) scope.active = null;
+    if (scope.unsaved?.session_id === id) scope.unsaved = null;
+  };
+  const removeDraft = (id, saved) => {
+    if (!scope.readable || saved?.session_id !== id || saved !== scope.snapshot)
+      return;
+    if (remove(key).ok) scope.snapshot = null;
+    else setWarning(true);
+  };
+
   return {
     pending,
     warning,
@@ -258,8 +270,9 @@ export function usePuzzleStorage(
     refresh,
     save,
     store,
-    beginReplay: (payload, recovering) =>
-      persist(() => {
+    beginReplay: (payload, recovering) => {
+      const submittedDraft = scope.unsaved ?? scope.snapshot;
+      return persist(() => {
         if (!unchanged() || !validReplay(payload)) return null;
         const id = payload.session_id;
         const replayKey = prefix + id;
@@ -270,27 +283,40 @@ export function usePuzzleStorage(
         // lock was granted. A failed local write is the only exception.
         const missing =
           recovering && before.ok && scope.memoryReplay !== id && !present;
-        if (
-          missing ||
-          (present &&
-            (other.session_id !== id ||
-              JSON.stringify(other.grid) !== JSON.stringify(payload.grid)))
-        ) {
+        // A pending button may have waited for a lock while the same
+        // answer was re-saved. Its timestamps belong to that new attempt.
+        let replaced = false;
+        if (game === 'galaxies' && recovering && scope.memoryReplay !== id) {
+          const expected =
+            scope.active === id
+              ? scope.activeReplayRaw
+              : JSON.stringify(pending.find((r) => r.sessionId === id));
+          replaced =
+            before.error instanceof SyntaxError ||
+            (before.ok && expected != null && expected !== before.raw);
+        }
+        // Both payloads have passed the game's strict, bounded schema.
+        // Compare every field independently of JSON property order.
+        const conflict =
+          present &&
+          Object.keys(payload).some(
+            (field) =>
+              JSON.stringify(other[field]) !== JSON.stringify(payload[field]),
+          );
+        if (missing || replaced || conflict) {
           store.current.forget(id);
           invalidate();
           return null;
         }
         if (!before.ok) setWarning(true);
+        let saved = before;
         if (!recovering) {
-          const result = store.current.save(payload, Date.now(), !before.ok);
-          scope.memoryReplay = result.ok ? null : id;
-          if (!result.ok) setWarning(true);
+          saved = store.current.save(payload, Date.now(), !before.ok, true);
+          scope.memoryReplay = saved.ok ? null : id;
+          if (scope.active === id) scope.activeReplayRaw = saved.raw;
+          if (!saved.ok) setWarning(true);
         }
-        // Compare the bounded raw strings, never stringify nested metadata from storage.
-        const saved = recovering
-          ? before
-          : read(replayKey, PUZZLE_STORAGE_LIMIT);
-        return () =>
+        return ({ clearDraft = false } = {}) =>
           persist(() => {
             if (!unchanged()) return false;
             const latest = read(replayKey, PUZZLE_STORAGE_LIMIT);
@@ -306,12 +332,20 @@ export function usePuzzleStorage(
               return false;
             }
             if (!store.current.remove(id).ok) setWarning(true);
+            // Clear the exact draft under the same lock as the receipt.
+            // While on the menu a newer draft can be adopted without remounting.
+            if (clearDraft) {
+              retireRound(id);
+              removeDraft(id, submittedDraft);
+            }
             return true;
           });
-      }),
+      });
+    },
     open: (id) => {
       if (!current() || !Number.isSafeInteger(id) || id <= 0) return null;
       scope.active = id;
+      scope.activeReplayRaw = null;
       const draft = scope.unsaved ?? scope.snapshot;
       return draft?.session_id === id ? draft.marks : null;
     },
@@ -322,14 +356,11 @@ export function usePuzzleStorage(
     },
     clear: (id) => {
       if (!unchanged()) return;
-      if (scope.active === id) scope.active = null;
-      if (scope.unsaved?.session_id === id) scope.unsaved = null;
+      retireRound(id);
       const saved = scope.snapshot;
       if (saved?.session_id !== id) return;
       persist(() => {
-        if (!unchanged() || !scope.readable || saved !== scope.snapshot) return;
-        if (remove(key).ok) scope.snapshot = null;
-        else setWarning(true);
+        if (unchanged()) removeDraft(id, saved);
       });
     },
   };

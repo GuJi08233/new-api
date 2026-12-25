@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|starbattle):/;
+  /^(?:battleship|dominosa|galaxies|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|galaxies|starbattle):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -40,7 +40,9 @@ export function readGameStorage(
     const value = raw === null ? null : JSON.parse(raw);
     if (
       raw !== null &&
-      key.startsWith('dominosa:v1:') &&
+      (key.startsWith('dominosa:v1:') ||
+        key.startsWith('galaxies:v1:') ||
+        /^game-replay:v1:\d+:galaxies:/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
@@ -84,11 +86,17 @@ function readReplayRecord(target, key, userId, game, now) {
   const raw = target.getItem(key);
   if (raw === null) return null;
   const puzzle =
-    game === 'battleship' || game === 'dominosa' || game === 'starbattle';
+    game === 'battleship' ||
+    game === 'dominosa' ||
+    game === 'galaxies' ||
+    game === 'starbattle';
   let record;
   if (!puzzle || raw.length <= PUZZLE_STORAGE_LIMIT) {
     try {
       record = JSON.parse(raw);
+      // As with drafts, reject duplicate keys and noncanonical numbers
+      // before a locally edited partition can enter the recovery queue.
+      if (game === 'galaxies' && JSON.stringify(record) !== raw) record = null;
     } catch {
       record = null;
     }
@@ -111,6 +119,8 @@ function readReplayRecord(target, key, userId, game, now) {
         Number.isSafeInteger(record.startedAt) &&
         Number.isSafeInteger(record.savedAt) &&
         record.startedAt <= now &&
+        (game !== 'galaxies' ||
+          (record.startedAt >= 0 && record.savedAt >= record.startedAt)) &&
         record.savedAt <= now))
   )
     return record;
@@ -123,10 +133,11 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const prefix = `game-replay:v1:${userId}:${game}:`;
   const memory = new Map();
   const removed = new Set();
-  const volatile = game === 'dominosa' ? new Set() : null;
+  const volatile =
+    game === 'dominosa' || game === 'galaxies' ? new Set() : null;
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
   return {
-    save(payload, startedAt, memoryOnly = false) {
+    save(payload, startedAt, memoryOnly = false, includeRaw = false) {
       if (
         !validOwner ||
         !Number.isSafeInteger(payload?.session_id) ||
@@ -147,13 +158,24 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
       };
       try {
         const serialized = JSON.stringify(record);
+        if (
+          game === 'galaxies' &&
+          (serialized.length > PUZZLE_STORAGE_LIMIT ||
+            !Number.isSafeInteger(startedAt) ||
+            startedAt < 0 ||
+            !Number.isSafeInteger(record.savedAt) ||
+            record.savedAt < startedAt ||
+            record.savedAt >= record.expiresAt)
+        )
+          return { ok: false };
         memory.set(record.sessionId, JSON.parse(serialized));
         removed.delete(record.sessionId);
         volatile?.add(record.sessionId);
         if (memoryOnly) return { ok: false };
         storage().setItem(prefix + record.sessionId, serialized);
         volatile?.delete(record.sessionId);
-        return { ok: true };
+        // A read after setItem could already see another tab's record.
+        return includeRaw ? { ok: true, raw: serialized } : { ok: true };
       } catch (error) {
         return { ok: false, error };
       }
