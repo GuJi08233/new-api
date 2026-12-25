@@ -76,3 +76,62 @@ test('所有订阅结束后没有生效计数和下一次到期定时器', () =>
   expect(result.inactiveCount).toBe(0);
   expect(result.nextExpiry).toBe(0);
 });
+
+test('到期释放只统计未到期的生效或未激活订阅，永久限购保留全部历史', () => {
+  const plans = ['active', 'never', 'active'].map((period, index) => ({
+    plan: {
+      id: index + 1,
+      max_purchase_per_user: 1,
+      max_purchase_reset_period: period,
+    },
+  }));
+  const subscriptions = [
+    [1, 'active', 100],
+    [1, 'cancelled', 101],
+    [1, 'expired', 101],
+    [2, 'expired', 99],
+    [2, 'cancelled', 101],
+    [3, 'active', 101],
+    [3, 'inactive', 102],
+  ].map(([plan_id, status, end_time]) => ({
+    subscription: { plan_id, status, end_time },
+  }));
+  const { planPurchaseCountMap } = partitionSubscriptionArchive(
+    subscriptions,
+    100,
+    plans,
+  );
+  expect(planPurchaseCountMap.get(1) ?? 0).toBe(0);
+  expect(planPurchaseCountMap.get(2)).toBe(2);
+  expect(planPurchaseCountMap.get(3)).toBe(2);
+});
+
+// 2026 年 3 月 8 日是周日，日、周、月的起点各不相同。
+const now = new Date(2026, 2, 8, 12).getTime() / 1000;
+test.each([
+  ['daily', new Date(2026, 2, 8).getTime() / 1000],
+  ['weekly', new Date(2026, 2, 2).getTime() / 1000],
+  ['monthly', new Date(2026, 2, 1).getTime() / 1000],
+  ['custom', now - 3600],
+])('%s 按开始时间统计，窗口起点的过期订阅仍占名额', (period, start) => {
+  const plan = {
+    id: 1,
+    max_purchase_per_user: 2,
+    max_purchase_reset_period: period,
+    max_purchase_reset_custom_seconds: 3600,
+  };
+  const subscriptions = [start - 1, start].map((start_time) => ({
+    subscription: {
+      plan_id: 1,
+      status: 'expired',
+      start_time,
+      end_time: now - 1,
+    },
+  }));
+  const { planPurchaseCountMap } = partitionSubscriptionArchive(
+    subscriptions,
+    now + 0.5,
+    [{ plan }],
+  );
+  expect(planPurchaseCountMap.get(1)).toBe(1);
+});

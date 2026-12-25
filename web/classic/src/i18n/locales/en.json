@@ -9804,7 +9804,7 @@
     "交易确认！额度将在几秒内到账": "Transaction confirmed! Quota will be credited within seconds",
     "全局限购": "Global Limit",
     "名额刷新": "Slot Refresh",
-    "已禁用余额扣费": "Balance payment disabled",
+    "已禁用余额扣费": "Your wallet won’t be charged for usage covered by this plan.",
     "管理员未开启 Waffo Pancake 充值！": "The administrator has not enabled Waffo Pancake recharge!",
     "管理员未开启 Waffo 充值！": "The administrator has not enabled Waffo recharge!",
     "管理员未开启 Ethereum 充值！": "The administrator has not enabled Ethereum recharge!",

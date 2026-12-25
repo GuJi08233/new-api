@@ -22,8 +22,8 @@ import { act, create } from 'react-test-renderer';
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { useSubscriptionArchive } from './useSubscriptionArchive';
 
-function SubscriptionArchiveProbe({ subscriptions, onRender }) {
-  onRender(useSubscriptionArchive(subscriptions));
+function SubscriptionArchiveProbe({ subscriptions, plans, onRender }) {
+  onRender(useSubscriptionArchive(subscriptions, plans));
   return null;
 }
 
@@ -49,6 +49,42 @@ function setupSubscriptionClock() {
 }
 
 afterEach(() => mock.restore());
+
+test('已归档订阅在自定义窗口移出时自动释放名额', () => {
+  const clock = setupSubscriptionClock();
+  const plan = {
+    id: 1,
+    max_purchase_per_user: 1,
+    max_purchase_reset_period: 'custom',
+    max_purchase_reset_custom_seconds: 60,
+  };
+  const subscription = {
+    plan_id: 1,
+    status: 'expired',
+    start_time: 940,
+    end_time: 990,
+  };
+  let snapshot;
+  let renderer;
+  act(() => {
+    renderer = create(
+      <SubscriptionArchiveProbe
+        subscriptions={[{ subscription }]}
+        plans={[{ plan }]}
+        onRender={(value) => (snapshot = value)}
+      />,
+    );
+  });
+  expect(snapshot.planPurchaseCountMap.get(1)).toBe(1);
+  const [timerId, timer] = [...clock.timers][0];
+  expect(timer.delay).toBe(1000);
+  clock.timers.delete(timerId);
+  clock.advanceTo(1001000);
+  act(() => timer.callback());
+  expect(snapshot.planPurchaseCountMap.get(1) ?? 0).toBe(0);
+  expect(clock.timers.size).toBe(0);
+  act(() => renderer.unmount());
+});
 
 test('无需刷新，到期时将订阅归档并更新生效数量，保留仍有效的未激活订阅', () => {
   const clock = setupSubscriptionClock();
