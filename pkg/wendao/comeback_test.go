@@ -8,6 +8,63 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTravelAndHeartbeatPreserveReturnInEitherOrder(t *testing.T) {
+	const left, now, level = 100, 7300, 3
+	for _, first := range []string{"heartbeat", "travel"} {
+		t.Run(first, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			save.Seen, save.Hero.Last, save.Sect.Last = left, left, left
+			before := save.Sect.Res
+			if first == "heartbeat" {
+				save.Sect.AllianceLevel = level
+				save.Resume(now)
+			}
+			save.SettleBeforeActivity(now, level)
+			require.NoError(t, save.StartTravel(0, now))
+			require.NotNil(t, save.Hero.Travel)
+			back := save.Back
+			require.NotNil(t, back)
+			require.NotNil(t, back.Sect)
+			assert.EqualValues(t, 7200, back.Sect.Seconds)
+			assert.Positive(t, back.Sect.Res.Stone)
+			assert.Equal(t, level, save.Sect.AllianceLevel)
+			require.NotNil(t, back.Cultivation)
+			assert.Equal(t, "cave", back.Cultivation.Kind)
+			assert.EqualValues(t, 7200, back.Cultivation.Seconds)
+			assert.Positive(t, back.Cultivation.Exp)
+			assert.Nil(t, back.Travel)
+
+			exp := save.Hero.Exp
+			save.Resume(now)
+			assert.Equal(t, back, save.Back)
+			assert.Equal(t, before.Stone+back.Sect.Res.Stone, save.Sect.Res.Stone)
+			assert.Equal(t, exp, save.Hero.Exp)
+		})
+	}
+}
+
+func TestActivityReturnThresholdUsesLatestLegacySettlement(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	save.Hero.Last, save.Sect.Last = 100, 200
+	save.SettleBeforeActivity(200+ReturnAfter-1, 3)
+	assert.Nil(t, save.Back)
+	assert.Zero(t, save.Seen)
+	assert.EqualValues(t, 200+ReturnAfter-1, save.Sect.Last)
+	assert.EqualValues(t, 100, save.Hero.Last)
+
+	save = newHeroSave(t, dungeon.ClassWarrior)
+	save.Hero.Last, save.Sect.Last = 200, 100
+	require.NoError(t, save.StartMeditation(0, 200))
+	save.SettleBeforeActivity(200+ReturnAfter, 3)
+	require.NoError(t, save.LeaveMeditation(save.Hero.Meditation.Token, 200+ReturnAfter))
+	require.Nil(t, save.Hero.Meditation)
+	require.NotNil(t, save.Back)
+	assert.EqualValues(t, 200, save.Back.Since)
+	require.NotNil(t, save.Back.Cultivation)
+	assert.Equal(t, "vein", save.Back.Cultivation.Kind)
+	assert.EqualValues(t, ReturnAfter, save.Back.Cultivation.Seconds)
+}
+
 // 回流把本次实际入账分项记下：跨层修为不能只拿经验条的前后差；每项最多补算十二小时。
 func TestResumeRecordsActualCultivationAndSectIncome(t *testing.T) {
 	const left = int64(100)

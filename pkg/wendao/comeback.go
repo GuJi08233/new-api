@@ -35,9 +35,8 @@ type ReturnReport struct {
 	Travel      *TravelProgress    `json:"travel,omitempty"`
 }
 
-// Resume 是可见页面的心跳：结清自然修为与宗门产出，并在长时间离开后的第一次心跳记下说明。调用方在存档事务里执行。
-// 普通 GET 只预览，不能调用它生成一份新的回流记录。旧存档没有 Seen 时，以最近一次主角或宗门结算作为保守起点。
-func (sv *Save) Resume(now int64) {
+// 旧存档没有 Seen 时，以最近一次主角或宗门结算作为保守起点。
+func (sv *Save) lastSeen() int64 {
 	since := sv.Seen
 	if since == 0 {
 		if sv.Sect != nil {
@@ -47,6 +46,26 @@ func (sv *Save) Resume(now int64) {
 			since = max(since, sv.Hero.Last)
 		}
 	}
+	return since
+}
+
+// SettleBeforeActivity 在游历或打坐抢先于心跳时按旧活动记下回流。短间隔只结算宗门，主角仍由活动切换时结清。
+func (sv *Save) SettleBeforeActivity(now int64, allianceLevel int) {
+	if sv.Sect == nil {
+		return
+	}
+	if now-sv.lastSeen() < ReturnAfter {
+		sv.Sect.Tick(now)
+		return
+	}
+	sv.Sect.AllianceLevel = allianceLevel
+	sv.Resume(now)
+}
+
+// Resume 是可见页面的心跳：结清自然修为与宗门产出，并在长时间离开后的第一次心跳记下说明。调用方在存档事务里执行。
+// 普通 GET 只预览，不能调用它生成一份新的回流记录。
+func (sv *Save) Resume(now int64) {
+	since := sv.lastSeen()
 	if now < since {
 		return
 	}

@@ -28,7 +28,11 @@ var wendaoNow = time.Now
 
 // rollWendaoDaily 把存档里宗门的每日功课换到今天(还没有宗门时什么都不做)。改写问道存档、可能记功课的地方都先调用它。
 func rollWendaoDaily(save *wendao.Save) {
-	now := time.Now()
+	rollWendaoDailyAt(save, common.GetTimestamp())
+}
+
+func rollWendaoDailyAt(save *wendao.Save, timestamp int64) {
+	now := time.Unix(timestamp, 0)
 	save.RollSaveDaily(model.GameCenterDay(now), model.GameCenterDay(now.AddDate(0, 0, -1)))
 }
 
@@ -98,8 +102,13 @@ func getWendaoAgenda(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
+	previewWendaoAgenda(c, save)
+}
+
+// GET 和已读提交后的响应只在内存里换日、预览收益，不推进存档中的心跳和结算时间。
+func previewWendaoAgenda(c *gin.Context, save *wendao.Save) {
 	now := common.GetTimestamp()
-	rollWendaoDaily(save)
+	rollWendaoDailyAt(save, now)
 	if save.Sect != nil {
 		save.Sect.Tick(now)
 	}
@@ -121,7 +130,7 @@ func syncWendaoAgenda(c *gin.Context) {
 	var current *wendao.Save
 	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			rollWendaoDaily(save)
+			rollWendaoDailyAt(save, now)
 			if save.Sect != nil {
 				save.Sect.AllianceLevel = allianceLevel
 			}
@@ -161,13 +170,14 @@ func acknowledgeWendaoReturn(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	respondWendaoAgenda(c, current, common.GetTimestamp())
+	previewWendaoAgenda(c, current)
 }
 
 // respondWendaoAgenda 将规则待办、仙盟首领待办与当天可领奖次数合在一起，读取、心跳、确认都使用同一回应形状。
 func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 	ctx := newGameContext(c)
-	agenda := save.Agenda(now, ctx.Day)
+	day := model.GameCenterDay(time.Unix(now, 0))
+	agenda := save.Agenda(now, day)
 	if save.Sect != nil && save.Sect.IsFounded() {
 		alliance, member, err := model.GetSectAllianceOf(ctx.UserId)
 		if err != nil {
@@ -178,9 +188,9 @@ func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 			if member.PendingStone > 0 || member.PendingRep > 0 || member.PendingPills > 0 {
 				agenda.Todos = append(agenda.Todos, wendao.Todo{Key: "alliance_reward", Part: wendao.PartSect, Tab: "alliance", N: 1})
 			}
-			week := sectAllianceWeek()
+			week, _ := wendao.WeekOf(day)
 			bossAlive := alliance.Week != week || alliance.BossHp > 0
-			attackedToday := member.AttackDay == ctx.Day || (save.Sect.AllianceBoss != nil && save.Sect.AllianceBoss.AttackDay == ctx.Day)
+			attackedToday := member.AttackDay == day || (save.Sect.AllianceBoss != nil && save.Sect.AllianceBoss.AttackDay == day)
 			if bossAlive && !attackedToday {
 				agenda.Todos = append(agenda.Todos, wendao.Todo{Key: "alliance_boss", Part: wendao.PartSect, Tab: "alliance", N: 1})
 			}
@@ -192,7 +202,7 @@ func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 			(reward.todo.Part == wendao.PartSect && (save.Sect == nil || !save.Sect.IsFounded())) {
 			continue
 		}
-		progress, err := model.GetGameRewardProgress(ctx.UserId, ctx.Ip, reward.game, ctx.Day)
+		progress, err := model.GetGameRewardProgress(ctx.UserId, ctx.Ip, reward.game, day)
 		if err != nil {
 			common.ApiError(c, err)
 			return

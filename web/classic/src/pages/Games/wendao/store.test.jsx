@@ -484,6 +484,49 @@ describe('normalizeWendaoTarget 与 todoPartOf / todoDockPart 洞府升格规则
 });
 
 describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState 与单调时钟', () => {
+  test('迟到的已读确认只移除匹配的报告，保留最新待办和后续报告', async () => {
+    const ack = deferred();
+    let agenda = { ...DEFAULT_AGENDA, back: { id: 'A' } };
+    getHandler = (url) =>
+      url === '/api/game/wendao' ? ok(DEFAULT_INFO) : ok({});
+    postHandler = (url) =>
+      url.endsWith('/agenda/ack') ? ack.promise : ok(agenda);
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter initialEntries={['/games/wendao']}>
+            <WendaoStoreProvider>
+              <CaptureStore />
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+    let pending;
+    await act(async () => {
+      pending = latest.ackReturn('A');
+    });
+    agenda = {
+      ...DEFAULT_AGENDA,
+      back: { id: 'B' },
+      todos: [{ key: 'trial' }],
+    };
+    await act(async () => {
+      await latest.loadAgenda();
+    });
+    await act(async () => {
+      ack.resolve(await ok(DEFAULT_AGENDA));
+      await pending;
+    });
+    expect(latest.agenda).toEqual(agenda);
+    await act(async () => {
+      await latest.ackReturn('B');
+    });
+    expect(latest.agenda.back).toBeUndefined();
+    expect(latest.agenda.todos).toEqual(agenda.todos);
+  });
+
   test('RTT 1 并发请求 /wendao 与 /agenda/sync，RTT 2 立即同步 /travel，切签不发 /agenda/sync', async () => {
     const infoGate = deferred();
     const agendaGate = deferred();
