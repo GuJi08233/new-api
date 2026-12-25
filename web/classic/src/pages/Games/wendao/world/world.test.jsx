@@ -615,6 +615,96 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('打坐抽屉兼容精简旧档，心跳保留手顺，关闭抽屉取消结算', async () => {
+    const shell = makeShellValue({
+      worldState: { duelBook: {} },
+      heroState: {
+        loaded: true,
+        hero: {
+          realm: 0,
+          now: 1704067200,
+          meditation: { region: 0, token: 'old' },
+        },
+      },
+    });
+    const view = {
+      day: '2024-01-01',
+      done: false,
+      initial: [0, 2, 1, 2, 1],
+      par: 2,
+      solves: 0,
+      milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+    };
+    const get = spyOn(helpers.API, 'get').mockResolvedValue({
+      data: { success: true, data: view },
+    });
+    const pending = Promise.withResolvers();
+    const post = spyOn(helpers.API, 'post').mockReturnValue(pending.promise);
+    spies.push(get, post);
+    const world = (value) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={value}>
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(world(shell));
+    });
+    expect(get).not.toHaveBeenCalled();
+    const tile = rendered.root.findByProps({
+      'data-testid': 'world-action-meditation',
+    });
+    expect(nodeText(tile)).not.toContain('undefined');
+    await act(async () => tile.props.onClick());
+    expect(get.mock.calls[0][0]).toBe('/api/game/wendao/vein-breath');
+    const sheet = rendered.root.findByProps({
+      'data-sheet-id': 'world-meditation',
+    });
+    expect(nodeText(sheet)).toContain('离开灵脉');
+    expect(nodeText(sheet)).not.toContain('{{');
+    const buttons = sheet
+      .findByProps({ className: 'wd-breath-ring' })
+      .findAllByType('button');
+    act(() => buttons[0].props.onClick());
+    const props = buttons[0].props;
+    // 新信封显式空闲时优先于旧 hero.meditation，省略倍率与可用地域也不影响预演。
+    act(() =>
+      rendered.update(
+        world({
+          ...shell,
+          worldState: {
+            duelBook: {},
+            meditation: { now: 1704067201, active: null },
+          },
+        }),
+      ),
+    );
+    expect(nodeText(sheet)).not.toContain('离开灵脉');
+    expect(nodeText(sheet)).not.toContain('undefined');
+    expect(buttons[0].props).toBe(props);
+    act(() => buttons[1].props.onClick());
+    const submit = sheet.findByProps({ className: 'wd-breath-submit' });
+    expect(submit.props.disabled).toBe(false);
+    act(() => {
+      submit.props.onClick();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toBe('/api/game/wendao/vein-breath/settle');
+    expect(post.mock.calls[0][1].moves).toEqual([0, 1]);
+    const signal = post.mock.calls[0][2].signal;
+    expect(signal.aborted).toBe(false);
+    act(() =>
+      sheet
+        .findByProps({ 'data-testid': 'wendao-sheet-close' })
+        .props.onClick(),
+    );
+    expect(signal.aborted).toBe(true);
+    await act(async () => pending.reject(new Error('aborted')));
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(shell.syncTravelHero).not.toHaveBeenCalled();
+  });
+
   test('世界灵脉采集按顺序提交当天节点，并合入主角和库存', async () => {
     const shell = makeShellValue({ now: 1704067200 });
     const view = {

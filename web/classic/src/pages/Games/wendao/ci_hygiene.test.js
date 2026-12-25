@@ -174,6 +174,10 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/CurioBoxCard.jsx',
     'wendao/world/LeylineGatherCard.jsx',
     'wendao/world/SteleCipherCard.jsx',
+    'wendao/world/World.jsx',
+    'wendao/world/MeditationPanel.jsx',
+    'wendao/world/VeinBreathCard.jsx',
+    'wendao/world/vein_breath.test.jsx',
     'wendao/world/StarObservatoryCard.jsx',
     'wendao/world/star_observatory.test.jsx',
     'wendao/world/TalismanSealCard.jsx',
@@ -327,6 +331,7 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 test.each([
   ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
+  ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
@@ -337,11 +342,11 @@ test.each([
   (dir, component, name, selector) => {
     const folder = join(games, dir);
     const files = [`${component}.jsx`, `${name}.test.jsx`];
-    if (name === 'relic_dig') files.push('relic_dig.css');
+    const strict = name === 'relic_dig' || name === 'vein_breath';
+    if (strict) files.push(name + '.css');
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
-      if (name === 'relic_dig')
-        expect(code).not.toContain('WendaoClockContext');
+      if (strict) expect(code).not.toContain('WendaoClockContext');
       expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
       expect(code).toContain('GNU Affero General Public License');
       if (name === 'forge_temper') {
@@ -350,13 +355,14 @@ test.each([
           /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
         );
       }
-      if (name === 'talisman_seal') {
+      if (name === 'talisman_seal' || name === 'vein_breath') {
         expect(code, file).not.toContain('WendaoClockContext');
       }
       if (
         name === 'star_observatory' ||
         name === 'relic_dig' ||
-        name === 'talisman_seal'
+        name === 'talisman_seal' ||
+        name === 'vein_breath'
       ) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
@@ -378,7 +384,7 @@ test.each([
       }
     }
     const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
-    if (name === 'talisman_seal') {
+    if (name === 'talisman_seal' || name === 'vein_breath') {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
     }

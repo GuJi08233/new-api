@@ -7888,3 +7888,80 @@ test('Trials Advisor localizes all labels and tactics after the protected game b
     }
   }
 });
+
+test('周天引气七语键、占位符和文字体系与卡片一致', () => {
+  const prefix = 'games.wendao.veinBreath.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/world/VeinBreathCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(/\bt\(\s*['"](games\.wendao\.veinBreath\.\w+)['"]/g),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(31);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (key === prefix + 'rules') {
+        expect(text, label).toContain('3');
+        expect(text, label).toContain('6');
+      }
+      if (lang === 'ja') {
+        expect(text, label).not.toMatch(/[a-z]/iu);
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[气灵脉调窍压虚顺档过选诀销阶门圆达库仓实战报暂确试费极窥]/u,
+        );
+        if (
+          [
+            'title',
+            'rules',
+            'node',
+            'start',
+            'ready',
+            'goal',
+            'full',
+            'retry',
+            'reference',
+            'loading',
+          ].includes(key.slice(prefix.length))
+        ) {
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[气灵脉调窍压虚顺时档过点选诀销阶门圆达库仓实战报暂确试费极窥为级请腾间计数预复尽认结径]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

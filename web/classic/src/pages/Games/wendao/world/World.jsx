@@ -25,7 +25,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import Button from '../doufa/DoufaButton';
 import {
   ChevronRight,
   Compass,
@@ -35,7 +35,8 @@ import {
   Swords,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { gamePost, gamePostOnce } from '../../common/api';
+import { API as gameClient } from '../../../../helpers';
+import { gameGet, gamePost, gamePostOnce } from '../../common/api';
 import { playSound } from '../../common/sound';
 import {
   CostChips,
@@ -78,6 +79,7 @@ import LeylineGatherCard from './LeylineGatherCard';
 import StarObservatoryCard from './StarObservatoryCard';
 import SteleCipherCard from './SteleCipherCard';
 import MeditationPanel from './MeditationPanel';
+import VeinBreathCard from './VeinBreathCard';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
 import TravelPanel, { TravelLootNotice } from './TravelPanel';
@@ -92,6 +94,15 @@ registerDuelShell({ PhoneOverlay, useWendao, useWendaoConfirm });
 
 const API = '/api/game/wendao/duel';
 const WORLD_VIEWS = new Set(['bounties', 'travel', 'meditation', 'arms']);
+
+// 共享 gamePost 不转发 AbortSignal。抽屉关闭后中止等待，重新打开时以当日 GET 为准。
+async function settleVeinBreath(url, body, config) {
+  const { data } = await gameClient.post(url, body, {
+    ...config,
+    skipErrorHandler: true,
+  });
+  return data.success ? { data: data.data } : { error: data.message };
+}
 
 const computeTravelElapsed = (travel, now) => {
   const active = travel?.active;
@@ -171,7 +182,9 @@ const WorldPage = () => {
   const book = worldState?.duelBook || null;
   const standing = worldState?.standing || null;
   const travel = worldState?.travel || null;
-  const meditation = worldState?.meditation || null;
+  const meditation =
+    worldState?.meditation ??
+    (hero?.meditation ? { active: hero.meditation } : null);
   const riftActive = Boolean(worldState?.riftActive);
 
   // 统一 Store 按需补拉：不再自建 60 秒轮询与 1 秒时钟，复用 Store 心跳与共享 now。
@@ -531,6 +544,17 @@ const WorldPage = () => {
   const todays = (book.bounties || []).filter((c) => c.region === here);
   const openBountyCount = todays.filter((c) => !c.done).length;
   const travelActive = travel?.active || null;
+  // 历史快照可能省略打坐信封或其中的 now。只传日键，不让心跳重绘预演盘。
+  const snapshotTime = new Date(
+    Math.max(
+      0,
+      ...[meditation?.now, travel?.now, hero.now].filter(Number.isFinite),
+    ) * 1000,
+  );
+  const utcDay =
+    snapshotTime.getTime() > 0 && snapshotTime.getUTCFullYear() <= 9999
+      ? snapshotTime.toISOString().slice(0, 10)
+      : '';
   const meditationActive = meditation?.active || null;
   const travelRegion = travelActive ? travelActive.region : null;
   const meditationRegion = meditationActive ? meditationActive.region : null;
@@ -713,8 +737,8 @@ const WorldPage = () => {
         <div className='wd-world-primary'>
           <WorldMapSvg
             selected={here}
-            open={book.open}
-            bounties={book.bounties}
+            open={book.open ?? undefined}
+            bounties={book.bounties ?? undefined}
             travelRegion={travelRegion}
             meditationRegion={meditationRegion}
             regionInfo={info?.regions}
@@ -742,7 +766,7 @@ const WorldPage = () => {
                   type='button'
                   role='tab'
                   aria-selected={here === i}
-                  className={`dl-region ${here === i ? 'is-active' : ''} ${book.open[i] ? '' : 'is-locked'}`}
+                  className={`dl-region ${here === i ? 'is-active' : ''} ${book.open?.[i] ? '' : 'is-locked'}`}
                   onClick={() => setRegion(i)}
                 >
                   <strong>{regions[key].name}</strong>
@@ -751,7 +775,7 @@ const WorldPage = () => {
                       t('游历中')
                     ) : isMedHere ? (
                       t('打坐中')
-                    ) : book.open[i] ? (
+                    ) : book.open?.[i] ? (
                       t('{{n}} 悬赏', { n: count })
                     ) : (
                       <>
@@ -844,7 +868,6 @@ const WorldPage = () => {
                         : t('不耗材料 · 可随时往返第一章')}
                   </span>
                   <Button
-                    size='small'
                     theme={qlTownDone && !qlCompleted ? 'solid' : 'light'}
                     data-testid='world-qinglan-enter'
                     onClick={() =>
@@ -911,7 +934,6 @@ const WorldPage = () => {
                           })}
                   </span>
                   <Button
-                    size='small'
                     theme={
                       regionalCard.prereqDone && !regionalCard.completed
                         ? 'solid'
@@ -1017,7 +1039,9 @@ const WorldPage = () => {
                 <span className='wd-world-tile-meta na-tabular-nums'>
                   {meditationActive
                     ? meditationRegion === here
-                      ? `${t('打坐中')} +${veinBonus}%`
+                      ? Number.isFinite(veinBonus)
+                        ? `${t('打坐中')} +${veinBonus}%`
+                        : t('打坐中')
                       : regions[regionIds[meditationRegion]]?.name
                     : veinBonus > 0
                       ? `+${veinBonus}%`
@@ -1057,7 +1081,6 @@ const WorldPage = () => {
                         : t('{{region}}下院', { region: regions[id].name })}
                   </span>
                   <Button
-                    size='small'
                     onClick={() =>
                       go({ part: 'sect', tab: 'outposts', region: here })
                     }
@@ -1076,7 +1099,6 @@ const WorldPage = () => {
                     })}
                   </span>
                   <Button
-                    size='small'
                     data-testid='world-guixu-enter'
                     onClick={() =>
                       go({
@@ -1095,7 +1117,6 @@ const WorldPage = () => {
                 <li>
                   <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
                   <Button
-                    size='small'
                     onClick={() =>
                       go({ part: 'journey', tab: 'map', chapter: here })
                     }
@@ -1109,10 +1130,7 @@ const WorldPage = () => {
                   <span>
                     {t('山门：{{sect}}', { sect: text.path.sects[sect]?.name })}
                   </span>
-                  <Button
-                    size='small'
-                    onClick={() => go({ part: 'sect', tab: 'overview' })}
-                  >
+                  <Button onClick={() => go({ part: 'sect', tab: 'overview' })}>
                     {t('去身份页')}
                   </Button>
                 </li>
@@ -1120,7 +1138,7 @@ const WorldPage = () => {
               {here === 0 && (
                 <li>
                   <span>{t('九幽裂隙：九幽秘境的入口')}</span>
-                  <Button size='small' onClick={() => go({ part: 'abyss' })}>
+                  <Button onClick={() => go({ part: 'abyss' })}>
                     {t('去秘境')}
                   </Button>
                 </li>
@@ -1165,7 +1183,7 @@ const WorldPage = () => {
           ) : (
             <ContractList
               contracts={todays}
-              open={book.open}
+              open={book.open ?? undefined}
               active={book.active}
               blocked={Boolean(travelActive || meditationActive)}
               busy={busy}
@@ -1240,6 +1258,13 @@ const WorldPage = () => {
             onLeave={(token) =>
               idleAction('meditation', { action: 'leave', token })
             }
+          />
+          <VeinBreathCard
+            utcDay={utcDay}
+            busy={Boolean(busy || book.active || hero.battle)}
+            get={gameGet}
+            post={settleVeinBreath}
+            onRefresh={syncTravelHero}
           />
           {error && <div className='df-error'>{error}</div>}
         </div>

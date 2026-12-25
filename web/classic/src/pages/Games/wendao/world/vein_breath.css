@@ -1,0 +1,274 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+#wd-world-meditation .df-action {
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#wd-world-meditation .df-action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.wd-breath {
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 16px;
+  padding: 12px;
+  background:
+    radial-gradient(ellipse at 0 0, var(--wd-jade-soft), transparent 56%),
+    var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.wd-breath :is(h3, p) {
+  margin: 0;
+}
+.wd-breath header,
+.wd-breath-seals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.wd-breath header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.wd-breath h3 {
+  font: 700 17px/1.45 var(--wd-serif);
+}
+.wd-breath header > span,
+.wd-breath-seals [data-lit] {
+  border-radius: 6px;
+  background: var(--wd-jade-soft);
+  padding: 2px 7px;
+  font-weight: 600;
+}
+.wd-breath button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  padding: 6px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  touch-action: manipulation;
+}
+.wd-breath button:disabled {
+  cursor: default;
+}
+.wd-breath button:focus-visible {
+  outline: 3px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.wd-breath-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+  align-items: center;
+}
+.wd-breath-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 308px);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, #265b52, #142f31 74%);
+  box-shadow:
+    inset 0 0 0 2px #b09259,
+    inset 0 0 0 5px #173332,
+    inset 0 0 0 6px #c6ad7855,
+    0 3px 8px #152b2e29;
+}
+.wd-breath-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  stroke: #d4ba83;
+  stroke-width: 0.5;
+  opacity: 0.65;
+}
+.wd-breath-ring > strong {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24%;
+  aspect-ratio: 1;
+  border: 1px solid #bbab80;
+  border-radius: 50%;
+  background: #102527;
+  color: #f8e7c4;
+  font-size: clamp(14px, 6cqi, 19px);
+  box-shadow:
+    0 0 0 3px #122b2e,
+    0 0 0 4px #b59e6966;
+}
+.wd-breath-ring > strong[data-ready='true'] {
+  color: #102527;
+  background: #95f0ce;
+  box-shadow: 0 0 20px #95f0ce;
+}
+.wd-breath-ring button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1px;
+  font-size: clamp(11px, 4.3cqi, 13px);
+  font-weight: 600;
+  line-height: 1.2;
+  border-radius: 50%;
+  border: 2px solid var(--element);
+  background: #182c30;
+  color: #fff5df;
+  box-shadow:
+    0 0 0 2px #132728,
+    inset 0 0 10px #0006;
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
+}
+.wd-breath-ring button span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: clamp(15px, 6cqi, 19px);
+  color: var(--element);
+}
+.wd-breath-ring [data-node='0'] {
+  left: 50%;
+  top: 15%;
+  --element: #ffdf8f;
+}
+.wd-breath-ring [data-node='1'] {
+  left: 83%;
+  top: 39%;
+  --element: #a4ecc2;
+}
+.wd-breath-ring [data-node='2'] {
+  left: 71%;
+  top: 78%;
+  --element: #9edeff;
+}
+.wd-breath-ring [data-node='3'] {
+  left: 29%;
+  top: 78%;
+  --element: #ffab93;
+}
+.wd-breath-ring [data-node='4'] {
+  left: 17%;
+  top: 39%;
+  --element: #f7c89f;
+}
+.wd-breath-ring [data-pressure='1'] {
+  background: #216450;
+  box-shadow:
+    inset 0 0 0 3px #163a35,
+    0 0 10px #90ffce66;
+}
+.wd-breath-ring [data-pressure='2'] {
+  background: #673731;
+}
+.wd-breath-ring button:enabled:is(:hover, :active) {
+  box-shadow: 0 0 0 3px #fff7d1;
+}
+.wd-breath-play {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-breath-legend,
+.wd-breath-play > p,
+.wd-breath-seals [data-lit='false'] {
+  color: var(--wd-ink-2);
+}
+.wd-breath-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wd-breath .wd-breath-submit {
+  font-weight: 700;
+  color: #fff;
+  background: #24634f;
+}
+.wd-breath-play button:disabled {
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+}
+.wd-breath-report {
+  background: var(--wd-jade-soft);
+  border-radius: 10px;
+  padding: 8px;
+}
+.wd-breath-report b {
+  font: 700 17px/1.5 var(--wd-serif);
+}
+.wd-breath-seals {
+  border-top: 1px solid var(--wd-line);
+  padding-top: 10px;
+}
+.wd-breath-seals [data-lit='false'] {
+  background: var(--wd-paper-2);
+}
+.wd-breath-seals [data-lit='true'] {
+  color: var(--wd-red);
+  background: var(--wd-gold-soft);
+}
+.wd-breath > [role='alert'] {
+  color: var(--wd-red);
+  margin: 8px 0;
+}
+.wd-breath > button {
+  width: 100%;
+  margin-top: 8px;
+}
+@container (min-width: 520px) {
+  .wd-breath-body {
+    grid-template-columns: 46% minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-breath-ring button {
+    transition: none;
+  }
+}

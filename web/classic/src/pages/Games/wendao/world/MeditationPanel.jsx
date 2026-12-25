@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import Button from '../doufa/DoufaButton';
 import { useTranslation } from 'react-i18next';
 import { formatAmount } from '../../sect/parts';
 import { useWendaoShell } from '../shell';
@@ -58,6 +58,7 @@ export default function MeditationPanel({
   const bonus = active?.bonus_pct ?? meditation.bonuses?.[selected];
   const rate = active?.rate ?? meditation.rates?.[selected];
   const available = meditation.available?.[region];
+  const hasRate = Number.isFinite(bonus) && Number.isFinite(rate);
 
   return (
     <section className={compact ? 'dl-sheet-panel' : 'df-card'}>
@@ -77,13 +78,15 @@ export default function MeditationPanel({
           <div className='dl-heading'>
             {t('正在{{vein}}打坐', { vein: veinName })}
           </div>
-          <div className='dl-rate-box is-jade na-tabular-nums'>
-            {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
-              base: formatAmount(active.base_rate),
-              pct: bonus,
-              rate: formatAmount(rate),
-            })}
-          </div>
+          {hasRate && Number.isFinite(active.base_rate) && (
+            <div className='dl-rate-box is-jade na-tabular-nums'>
+              {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
+                base: formatAmount(active.base_rate),
+                pct: bonus,
+                rate: formatAmount(rate),
+              })}
+            </div>
+          )}
           <p className='df-muted'>
             {t('修为已随闭关自动结算，离座不会重复领取。')}
           </p>
@@ -91,8 +94,8 @@ export default function MeditationPanel({
             <Button
               theme='solid'
               block={compact}
-              loading={busy}
-              disabled={busy}
+              aria-busy={busy}
+              disabled={busy || !active.token}
               onClick={() => onLeave(active.token)}
             >
               {t('离开灵脉')}
@@ -101,16 +104,20 @@ export default function MeditationPanel({
         </>
       ) : (
         <>
-          <div className='dl-rate-box is-jade na-tabular-nums'>
-            {t('灵脉加成 +{{pct}}% · 自然闭关 {{rate}}/时', {
-              pct: bonus,
-              rate: formatAmount(rate),
-            })}
-          </div>
-          {!available && (
+          {hasRate && (
+            <div className='dl-rate-box is-jade na-tabular-nums'>
+              {t('灵脉加成 +{{pct}}% · 自然闭关 {{rate}}/时', {
+                pct: bonus,
+                rate: formatAmount(rate),
+              })}
+            </div>
+          )}
+          {available === false && (
             <p className='df-muted'>
               {region === 5
-                ? t('通过归墟海「退潮礁滩」或突破炼虚境后，方可在归墟星脉打坐。')
+                ? t(
+                    '通过归墟海「退潮礁滩」或突破炼虚境后，方可在归墟星脉打坐。',
+                  )
                 : t('先在历练中通过这个地域的任意节点，才能使用这里的灵脉。')}
             </p>
           )}
@@ -127,7 +134,7 @@ export default function MeditationPanel({
               <span>
                 {t('九幽秘境还有一轮未结束，先打完或放弃这一轮再来打坐。')}
               </span>
-              <Button size='small' onClick={() => go({ part: 'abyss' })}>
+              <Button onClick={() => go({ part: 'abyss' })}>
                 {t('去秘境')}
               </Button>
             </div>
@@ -136,7 +143,7 @@ export default function MeditationPanel({
             <Button
               theme='solid'
               block={compact}
-              loading={busy}
+              aria-busy={busy}
               disabled={busy || !available || !!travel || blocked || riftActive}
               onClick={() => onStart(region)}
             >

@@ -78,6 +78,9 @@ type Save struct {
 	ArenaDrill *ArenaDrillState `json:"arena_drill,omitempty"`
 	// 通用窗口淘汰的每日玩法收据保留至次日 UTC 结束，每种玩法每天最多四张。
 	ArenaDrillArchive []Receipt `json:"arena_drill_archive,omitempty"`
+	// 周天引气的永久道印和最近一次结算凭证。23 版旧档不需要迁移。
+	VeinBreath        *VeinBreathState `json:"vein_breath,omitempty"`
+	VeinBreathArchive []Receipt        `json:"vein_breath_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -154,6 +157,8 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "forge_temper") ||
 				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "relic_dig") ||
+				strings.Contains(fieldErr.Field, "vein_breath") ||
+				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "vein_breath")) ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
 				strings.Contains(fieldErr.Field, "market_appraise") ||
@@ -165,6 +170,9 @@ func ParseSave(data string) (*Save, error) {
 	}
 	if save.Schema > SaveSchema {
 		return nil, ErrNewerSave
+	}
+	if (save.VeinBreath != nil || strings.Contains(data, "vein_breath")) && !save.validVeinBreathEnvelope(data) {
+		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema
 	// 第 0 版(还没有 schema 的存档)到第 1 版只多了这个字段；第 1 版到第 2 版多的抉择只出现在新加的支线节点上，旧存档

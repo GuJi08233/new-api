@@ -72,6 +72,7 @@ import ForgeTemperCard from './cave/ForgeTemperCard';
 import PillRefineCard from './cave/PillRefineCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import TalismanSealCard from './world/TalismanSealCard';
+import VeinBreathCard from './world/VeinBreathCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
@@ -1302,6 +1303,66 @@ test('洞府顾问展开后父级每秒刷新，顾问零重绘且仅库存变�
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('周天引气预演中，父级每秒心跳不重绘圆环或重新读盘', async () => {
+  const clock = testClock();
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2023-11-14',
+        initial: [0, 2, 1, 2, 1],
+        par: 2,
+        done: false,
+        solves: 0,
+        milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+      },
+    };
+  };
+  function Host() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <VeinBreathCard
+          utcDay={new Date(now * 1000).toISOString().slice(0, 10)}
+          get={get}
+          post={noOp}
+          onRefresh={noOp}
+          busy={false}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Host />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(clock.listeners.size).toBe(1);
+    const ring = tree.root.findByProps({ className: 'wd-breath-ring' });
+    act(() => ring.findAllByType('button')[0].props.onClick());
+    const previous = ring.props;
+    const buttons = ring.findAllByType('button').map((b) => b.props);
+    clock.tick(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000001']);
+    expect(ring.props).toBe(previous);
+    ring
+      .findAllByType('button')
+      .forEach((b, i) => expect(b.props).toBe(buttons[i]));
+    expect(reads).toBe(1);
+  } finally {
+    act(() => tree?.unmount());
   }
   expect(clock.listeners.size).toBe(0);
 });

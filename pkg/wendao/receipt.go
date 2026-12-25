@@ -55,7 +55,10 @@ type Receipt struct {
 	PillRefineEvents     []Ev                  `json:"pill_refine_events,omitempty"`
 	// PillRefineMAC binds the private daily-game snapshot and its settlement
 	// events. It is never copied into a public view.
-	PillRefineMAC string `json:"pill_refine_mac,omitempty"`
+	PillRefineMAC    string            `json:"pill_refine_mac,omitempty"`
+	VeinBreath       *VeinBreathReport `json:"vein_breath,omitempty"`
+	VeinBreathEvents []Ev              `json:"vein_breath_events,omitempty"`
+	VeinBreathMAC    string            `json:"vein_breath_mac,omitempty"`
 	// 观星收据是当步的私有快照，重放时重新核对线索并生成公开视图。
 	StarObservatory       *StarObservatoryState `json:"star_observatory,omitempty"`
 	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
@@ -133,6 +136,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
 	case r.ForgeTemper != nil:
 		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
+	case r.VeinBreath != nil:
+		s.VeinBreathArchive = append(s.VeinBreathArchive, *r)
 	case r.RelicDig != nil:
 		s.RelicDigArchive = append(s.RelicDigArchive, *r)
 	case r.TalismanSeal != nil:
@@ -153,8 +158,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 func (s *Save) archivedReceipt(id string) *Receipt {
 	for _, archive := range [][]Receipt{
 		s.ArenaDrillArchive, s.RelicDigArchive, s.TalismanSealArchive, s.PillRefineArchive,
-		s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive,
-		s.StarObservatoryArchive, s.MarketAppraiseArchive,
+		s.VeinBreathArchive, s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive,
+		s.ForgeTemperArchive, s.StarObservatoryArchive, s.MarketAppraiseArchive,
 	} {
 		for i := range archive {
 			if archive[i].Id == id {
@@ -210,6 +215,7 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	s.ArenaDrillArchive = slices.DeleteFunc(s.ArenaDrillArchive, expired)
 	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
+	s.VeinBreathArchive = slices.DeleteFunc(s.VeinBreathArchive, expired)
 	s.RelicDigArchive = slices.DeleteFunc(s.RelicDigArchive, expired)
 	s.TalismanSealArchive = slices.DeleteFunc(s.TalismanSealArchive, expired)
 	s.StarObservatoryArchive = slices.DeleteFunc(s.StarObservatoryArchive, expired)
