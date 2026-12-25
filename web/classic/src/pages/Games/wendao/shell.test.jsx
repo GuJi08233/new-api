@@ -1337,6 +1337,7 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
       constructor() {
         this.nodeType = 1;
         this.children = [];
+        this.createNodeMock = () => null;
       }
     }
     globalThis.Element = FakeElement;
@@ -1617,6 +1618,7 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
         this.tag = tag;
         this.nodeType = 1;
         this.children = [];
+        this.createNodeMock = () => null;
       }
     }
     globalThis.Element = FakeElement;

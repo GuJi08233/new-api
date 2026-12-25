@@ -683,6 +683,75 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    ['原配置', null, true],
+    ['悬赏榜', 'bounties', true],
+    ['重开配置', 'arms', true],
+    ['切页返回再开配置', 'return', true],
+    ['原配置失败', null, false],
+    ['重开配置后旧请求失败', 'arms', false],
+  ])('世界斗法配置保存的结果只影响原抽屉 · %s', async (_, next, success) => {
+    const request = Promise.withResolvers();
+    spies.push(spyOn(helpers.API, 'post').mockReturnValue(request.promise));
+    const shell = makeShellValue();
+    const page = (isActive) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={shell}>
+          <WendaoPanelContext.Provider value={{ panelKey: 'world', isActive }}>
+            <World />
+          </WendaoPanelContext.Provider>
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(page(true));
+    });
+    const click = (id) =>
+      act(async () =>
+        rendered.root.findByProps({ 'data-testid': id }).props.onClick(),
+      );
+    await click('world-action-arms');
+    const panel = rendered.root.findByProps({ 'data-sheet-id': 'world-arms' });
+    const buttons = panel.findAllByType('button');
+    await act(async () =>
+      buttons.find((b) => nodeText(b).includes('长枪')).props.onClick(),
+    );
+    let saving;
+    act(() => {
+      saving = buttons.find((b) => nodeText(b) === '保存配置').props.onClick();
+    });
+    if (next === 'return') {
+      await act(async () => rendered.update(page(false)));
+      await act(async () => rendered.update(page(true)));
+      await click('world-action-arms');
+    } else if (next) {
+      await click('wendao-sheet-close');
+      await click(`world-action-${next}`);
+    }
+    const loadout = { weapons: ['sword', 'spear'], skill: 'quake' };
+    const book = { ...SAMPLE_BOOK, arms: { ...SAMPLE_BOOK.arms, loadout } };
+    await act(async () => {
+      request.resolve({
+        data: success
+          ? { success, data: { book } }
+          : { success, message: '保存失败' },
+      });
+      await saving;
+    });
+    if (success) expect(shell.patchState).toHaveBeenCalledWith({ book });
+    else expect(shell.patchState).not.toHaveBeenCalled();
+    const sheets = rendered.root.findAllByProps({
+      'data-testid': 'wendao-sheet',
+    });
+    const expected = next === 'bounties' ? 'world-bounties' : 'world-arms';
+    expect(sheets.map((s) => s.props['data-sheet-id'])).toEqual(
+      !next && success ? [] : [expected],
+    );
+    if (!success) {
+      expect(nodeText(sheets[0]).includes('保存失败')).toBe(!next);
+    }
+  });
+
   test('TravelPanel advances progress using shared store now without standalone intervals and caps at cap_seconds', async () => {
     const intervalSpy = spyOn(globalThis, 'setInterval');
     spies.push(intervalSpy);

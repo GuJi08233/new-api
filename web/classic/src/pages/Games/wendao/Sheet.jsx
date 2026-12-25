@@ -29,6 +29,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WendaoPanelContext, useWendao } from './store';
+import { useModalFocus } from './useModalFocus';
 
 // 维护已打开的抽屉栈，保证 Escape 总是只关闭最顶层抽屉。
 const openSheetEntries = [];
@@ -57,6 +58,7 @@ export const PhoneSheet = ({
 
   const host = shell?.portalContainer?.();
   const canPortal = typeof Element !== 'undefined' && host instanceof Element;
+  const dialogRef = useModalFocus(visible, zIndex, canPortal);
 
   useLayoutEffect(() => {
     if (!visible || canPortal) return;
@@ -120,6 +122,8 @@ export const PhoneSheet = ({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`wd-sheet-panel ${fullHeight ? 'is-full' : ''} ${className}`.trim()}
         role='dialog'
         aria-modal={true}
@@ -174,6 +178,7 @@ export const PhoneOverlay = ({
 
   const host = shell?.portalContainer?.();
   const canPortal = typeof Element !== 'undefined' && host instanceof Element;
+  const dialogRef = useModalFocus(visible, zIndex, canPortal);
 
   useLayoutEffect(() => {
     if (!visible || canPortal) return;
@@ -209,6 +214,10 @@ export const PhoneOverlay = ({
 
   const overlayNode = (
     <div
+      ref={dialogRef}
+      role='dialog'
+      aria-modal={true}
+      tabIndex={-1}
       className={`wd-immersive-overlay ${className}`.trim()}
       style={zIndex !== 40 ? { zIndex } : undefined}
       data-testid={testId}

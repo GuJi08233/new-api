@@ -1715,6 +1715,41 @@ button.df-choice:hover:not(:disabled) {
   .df-combat-shell:not(.is-phone) .df-touch-deck {
     height: 132px;
   }
+
+  /* 试剑台还要让出站点顶栏和练习提示的高度，画布使用手柄之外的剩余空间。 */
+  .df-trial-arena .df-combat-shell,
+  .df-trial-arena .df-stage {
+    min-height: 0;
+  }
+  .df-trial-arena .df-combat-shell {
+    height: 100%;
+  }
+  .df-trial-arena .df-combat-shell .df-touch-deck {
+    height: calc(132px + env(safe-area-inset-bottom, 0px));
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .df-trial-arena .df-deck-pad {
+    grid-template-rows: 54px 64px;
+    row-gap: 4px;
+  }
+  .df-trial-arena .df-btn-skill {
+    width: 54px;
+    height: 54px;
+  }
+  .df-trial-arena .df-btn-attack {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* 超短横屏给练习提示和首领血条留出空间。 */
+@media (min-width: 480px) and (max-height: 350px) {
+  .df-trial-arena .df-combat-shell .df-touch-deck {
+    height: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .df-trial-arena .df-deck-pad {
+    display: flex;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
