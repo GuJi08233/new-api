@@ -158,6 +158,7 @@ let StatSheet;
 let ArmsPanel;
 let WendaoConfirmProvider;
 let WendaoContext;
+let roomEffect;
 
 beforeAll(async () => {
   ensureSemiMock();
@@ -194,6 +195,7 @@ beforeAll(async () => {
   ({ default: Gear } = await import('../journey/Gear'));
   ({ default: StatSheet } = await import('../journey/StatSheet'));
   ({ default: ArmsPanel } = await import('../world/ArmsPanel'));
+  ({ roomEffect } = await import('./text'));
 });
 
 function makeEquipInfo() {
@@ -249,7 +251,7 @@ function makeEquipInfo() {
   };
 }
 
-function makeGearHero() {
+function makeGearHero(overrides = {}) {
   const g1 = {
     id: 1,
     slot: 'weapon_charm',
@@ -329,6 +331,7 @@ function makeGearHero() {
       meditation_pct: 0,
       equip: equipSummary,
     },
+    ...overrides,
   };
 }
 
@@ -467,6 +470,137 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
       await refineBtn.props.onClick();
     });
     expect(actFn).toHaveBeenCalledWith('refine', { item: 'warrior_heart' });
+  });
+
+  test('器室 10/11/14 级的祭炼上限统一截断到规则的 +10', async () => {
+    const info = makeEquipInfo();
+    info.refine.steps = Array.from({ length: 10 }, (_, index) => ({
+      level: index + 1,
+      cost: { stone: 100, ore: 50 },
+      chance: 100,
+    }));
+    const expected = {
+      10: '法宝最多祭炼到 +10',
+      11: '法宝最多祭炼到 +10',
+      14: '法宝最多祭炼到 +10',
+    };
+    for (const level of [10, 11, 14]) {
+      expect(roomEffect(i18n.t, info, 'forge', level)).toBe(expected[level]);
+    }
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={makeGearHero({ cave: { forge: 14 } })}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            rare={{ zhuguo: 2, lingzhi: 1, lotus: 0 }}
+            busy={false}
+            act={mock(() => Promise.resolve({ events: [] }))}
+          />,
+        ),
+      );
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-refine' })
+        .props.onClick();
+    });
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'forge-refine-panel' }),
+      ),
+    ).toContain('器室 14 级：法宝最多祭炼到 +10');
+  });
+
+  test('refine 与锻造收到 replayed 空事件时清掉旧反馈，不显示失败闪光', async () => {
+    const forgedItem = {
+      id: 9,
+      slot: 'weapon_charm',
+      quality: 3,
+      element: 0,
+      realm: 1,
+      enhance: 0,
+      base: { stat: 'damage', val: 48 },
+      affixes: [{ stat: 'regen', val: 20 }],
+    };
+    let forgeCalls = 0;
+    let refineCalls = 0;
+    const actFn = mock((action) => {
+      if (action === 'forge_gear') {
+        forgeCalls += 1;
+        return Promise.resolve(
+          forgeCalls === 1
+            ? {
+                events: [{ k: 'hero_gear_forge', n: forgedItem.id }],
+                hero: { gear_bag: [forgedItem] },
+              }
+            : { replayed: true, events: [] },
+        );
+      }
+      if (action === 'refine') {
+        refineCalls += 1;
+        return Promise.resolve(
+          refineCalls === 1
+            ? { events: [{ k: 'hero_refine', s: 'warrior_heart', n: 1 }] }
+            : { replayed: true, events: [] },
+        );
+      }
+      return Promise.resolve({ events: [] });
+    });
+    const info = makeEquipInfo();
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={makeGearHero()}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            rare={{ zhuguo: 2, lingzhi: 1, lotus: 0 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+    const forgeSubmit = rendered.root.findByProps({
+      'data-testid': 'forge-gear-submit',
+    });
+    await act(async () => forgeSubmit.props.onClick());
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'forge-gear-preview' }),
+    ).toHaveLength(1);
+    await act(async () => forgeSubmit.props.onClick());
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'forge-gear-preview' }),
+    ).toHaveLength(0);
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-refine' })
+        .props.onClick();
+    });
+    const refineButton = () =>
+      rendered.root
+        .findAllByType('button')
+        .find((button) => button.props.children === '祭炼');
+    await act(async () => refineButton().props.onClick());
+    expect(
+      rendered.root.findAll(
+        (node) =>
+          typeof node.props.className === 'string' &&
+          node.props.className.includes('is-flash-ok'),
+      ),
+    ).toHaveLength(1);
+    await act(async () => refineButton().props.onClick());
+    expect(
+      rendered.root.findAll(
+        (node) =>
+          typeof node.props.className === 'string' &&
+          node.props.className.includes('is-flash-fail'),
+      ),
+    ).toHaveLength(0);
   });
 
   test('Gear 行囊展示四槽位纸娃娃、五行套装徽章、属性对比与一键操作', async () => {

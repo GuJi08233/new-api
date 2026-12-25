@@ -198,10 +198,10 @@ const JourneyPage = () => {
 
   const hasImmersive = Boolean(
     story ||
-      (heroState.loaded && !hero) ||
-      hero?.battle ||
-      (ended && !practiceOpen) ||
-      practiceOpen,
+    (heroState.loaded && !hero) ||
+    hero?.battle ||
+    (ended && !practiceOpen) ||
+    practiceOpen,
   );
 
   // 进入全屏沉浸层时自动收起顶栏全局抽屉，防止 z-index 更高的 Sheet 遮挡剧情、选道途或实时斗法。
@@ -436,8 +436,8 @@ const JourneyPage = () => {
           if (won && milestone) triggerCelebrate?.(1);
           const firstBackhillWin = Boolean(
             won &&
-              prevMeta?.node === 'c1_backhill' &&
-              prevMeta.prevClears === 0,
+            prevMeta?.node === 'c1_backhill' &&
+            prevMeta.prevClears === 0,
           );
           setEnded({
             ...data.ended,
@@ -597,26 +597,26 @@ const JourneyPage = () => {
 
   const showFirstBattlePrompt = Boolean(
     hero &&
-      !hero.battle &&
-      !ended &&
-      (hero.stats?.wins || 0) === 0 &&
-      (hero.nodes?.c1_oath?.clears || 0) > 0 &&
-      hero.open?.includes('c1_backhill') &&
-      !(hero.nodes?.c1_backhill?.clears > 0),
+    !hero.battle &&
+    !ended &&
+    (hero.stats?.wins || 0) === 0 &&
+    (hero.nodes?.c1_oath?.clears || 0) > 0 &&
+    hero.open?.includes('c1_backhill') &&
+    !(hero.nodes?.c1_backhill?.clears > 0),
   );
 
   const weaponNames = getWeaponNames(t);
   const skillNames = getSkillNames(t);
   const breakReady = Boolean(
     hero?.bottleneck &&
-      hero?.break_key &&
-      (hero?.keys?.[hero.break_key] || 0) > 0,
+    hero?.break_key &&
+    (hero?.keys?.[hero.break_key] || 0) > 0,
   );
   const qiReady = Boolean(
     hero &&
-      !hero.bottleneck &&
-      (hero.qi_ready || 0) <= now &&
-      (heroState?.pills?.qi || 0) + (heroState?.pills?.peiyuan || 0) > 0,
+    !hero.bottleneck &&
+    (hero.qi_ready || 0) <= now &&
+    (heroState?.pills?.qi || 0) + (heroState?.pills?.peiyuan || 0) > 0,
   );
   const weeklyLeft = hero?.weekly
     ? hero.weekly.cleared.filter((cleared) => !cleared).length
@@ -1049,7 +1049,11 @@ const JourneyPage = () => {
               busy={busy}
               onChallenge={async (team) => {
                 setSubSheet(null);
-                const data = await act('tower', { team });
+                const data = await act('tower', {
+                  team,
+                  expected_tower_week: hero?.tower?.week || '',
+                  expected_tower_floor: (hero?.tower?.floor || 0) + 1,
+                });
                 if (data) playSound('start');
               }}
             />

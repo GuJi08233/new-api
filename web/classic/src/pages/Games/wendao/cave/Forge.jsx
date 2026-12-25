@@ -474,6 +474,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [enchantOpenId, setEnchantOpenId] = useState(null);
   const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
+  const maxRefine = info?.refine?.steps?.length ?? 10;
+  const forgeRefineCap = Math.min(forge, maxRefine);
 
   const bonus = hero.refine_bonus;
   const relics = [
@@ -483,14 +485,24 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
 
   const refine = async (relic) => {
     const data = await act('refine', { item: relic });
-    if (!data) return;
+    if (!data || data.replayed === true || !data.events?.length) {
+      setFlash(null);
+      setReforgeFlash(null);
+      setForgedGear(null);
+      return;
+    }
     const ok = data.events.some((ev) => ev.k === 'hero_refine');
     setFlash({ relic, ok, key: Date.now() });
   };
 
   const handleForgeGear = async () => {
     const data = await act('forge_gear', { item: slot, option: catalyst });
-    if (!data) return;
+    if (!data || data.replayed === true || !data.events?.length) {
+      setFlash(null);
+      setReforgeFlash(null);
+      setForgedGear(null);
+      return;
+    }
     const ev = (data.events || []).find((item) => item.k === 'hero_gear_forge');
     if (ev) {
       const created = (data.hero?.gear_bag || []).find((g) => g.id === ev.n);
@@ -1216,7 +1228,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
         <div className='cv-forge' data-testid='forge-refine-panel'>
           <div className='cv-summary'>
             <span>
-              {t('器室 {{n}} 级：法宝最多祭炼到 +{{n}}', { n: forge })}
+              {t('器室')} {t('{{n}} 级', { n: forge })}：
+              {t('法宝最多祭炼到 +{{n}}', { n: forgeRefineCap })}
             </span>
             <span>
               {t(

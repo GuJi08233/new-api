@@ -212,6 +212,7 @@ let Fight;
 let Gear;
 let Journey;
 let TowerPanel;
+let heroEventLines;
 
 beforeAll(async () => {
   ensureSemiMock();
@@ -242,6 +243,7 @@ beforeAll(async () => {
   ({ default: Gear } = await import('./Gear'));
   ({ default: Journey } = await import('./index'));
   ({ default: TowerPanel } = await import('./TowerPanel'));
+  ({ heroEventLines } = await import('./lines'));
 });
 
 function makeJourneyInfo() {
@@ -312,8 +314,16 @@ function makeJourneyInfo() {
           'mirror_cultivator',
         ],
         affixes: [
-          { key: 'swift_tide', dmg_bonus: 15, hero_mods: { speed: 12, dodge: 10 } },
-          { key: 'iron_bastion', hp_bonus: 25, hero_mods: { ward: 1, vigor: 25 } },
+          {
+            key: 'swift_tide',
+            dmg_bonus: 15,
+            hero_mods: { speed: 12, dodge: 10 },
+          },
+          {
+            key: 'iron_bastion',
+            hp_bonus: 25,
+            hero_mods: { ward: 1, vigor: 25 },
+          },
           { key: 'ember_storm', dmg_bonus: 20, hero_mods: { damage: 15 } },
           {
             key: 'mirror_echo',
@@ -337,6 +347,7 @@ function makeJourneyInfo() {
         guard_block: 3,
         edge_per: 2,
       },
+      equip: { max_bag: 40 },
     },
   };
 }
@@ -724,7 +735,12 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
         { action: 'fight', node: 'c1_backhill', team: [], duel_version: 1 },
         { action: 'climb', team: [], duel_version: 1 },
         { action: 'trial', index: 1, team: [], duel_version: 1 },
-        { action: 'tower', team: [] },
+        {
+          action: 'tower',
+          team: [],
+          expected_tower_week: '2026-W52',
+          expected_tower_floor: 5,
+        },
       ]);
     } finally {
       post.mockRestore();
@@ -1182,6 +1198,83 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(
       rendered.root.findAllByProps({ 'data-testid': 'tower-locked' }),
     ).toHaveLength(1);
+  });
+
+  test('星渊塔首通满包预警严格区分 39/40、40/40，并禁止从已通关层误开战', async () => {
+    const store = makeStore();
+    const onChallenge = mock(() => {});
+    const info = store.info.journey;
+    const bag = Array.from({ length: 39 }, (_, id) => ({ id }));
+    const mountTower = (gearBag) => {
+      rendered = create(
+        wrap(
+          store,
+          <TowerPanel
+            info={info}
+            hero={makeHero({ gear_bag: gearBag })}
+            now={store.now}
+            busy={false}
+            onChallenge={onChallenge}
+          />,
+        ),
+      );
+    };
+
+    await act(async () => mountTower(bag));
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'tower-first-clear-bag-warning',
+      }),
+    ).toHaveLength(0);
+
+    await act(async () => {
+      rendered.unmount();
+      mountTower([...bag, { id: 39 }]);
+    });
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'tower-first-clear-bag-warning',
+      }),
+    ).toHaveLength(1);
+
+    const doneRung = rendered.root
+      .findAllByType('button')
+      .find((button) => button.props['aria-label'] === '第 4 层');
+    await act(async () => doneRung.props.onClick());
+    const challengeBtn = rendered.root.findByProps({
+      'data-testid': 'tower-challenge-btn',
+    });
+    expect(challengeBtn.props.children).toBe('切回第 5 层');
+    await act(async () => challengeBtn.props.onClick());
+    expect(onChallenge).not.toHaveBeenCalled();
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'tower-challenge-btn' }).props
+        .children,
+    ).toBe('挑战第 5 层');
+  });
+
+  test('heroEventLines 汇总星渊塔、满包熔炼、聚宝盆、批量熔炼与散功事件且器魂不重复', () => {
+    const summary = heroEventLines(
+      [
+        { k: 'hero_tower', n: 5, v: 1 },
+        { k: 'hero_essence', n: 32 },
+        { k: 'hero_gear_overflow', s: 'robe', n: 17, v: 2 },
+        { k: 'hero_essence', n: 17 },
+        { k: 'basin', n: 0, v: 0 },
+        { k: 'batch_dismantle', n: 2, v: 0 },
+        { k: 'meridian_reset', n: 9 },
+      ],
+      i18n.t,
+      {},
+      {},
+    );
+    expect(summary.gains).toEqual(['器魂 +49']);
+    const lines = summary.lines.join(' · ');
+    expect(lines).toContain('星渊塔 · 第 5 层首领通关');
+    expect(lines).toContain('行囊已满');
+    expect(lines).toContain('聚宝盆收取灵石 +0');
+    expect(lines).toContain('批量熔炼 2 件法器，获得器魂 +0');
+    expect(lines).toContain('散功重修，返还器魂 +9');
   });
 
   test('Journey 支持从操作栏与 focus tab 打开星渊无尽塔抽屉', async () => {

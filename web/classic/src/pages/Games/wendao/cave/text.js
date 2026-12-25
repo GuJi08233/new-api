@@ -48,6 +48,7 @@ export const getRoomText = (t) => ({
 export function roomEffect(t, info, room, level) {
   const cave = info.cave;
   if (level <= 0) return t('尚未开辟');
+  const maxRefine = info?.refine?.steps?.length ?? 10;
   switch (room) {
     case 'quiet':
       return t('闭关 +{{n}}%', { n: cave.quiet_pct * level });
@@ -59,7 +60,9 @@ export function roomEffect(t, info, room, level) {
         s: info.elixir.furnace_score * level,
       });
     case 'forge':
-      return t('法宝最多祭炼到 +{{n}}', { n: level });
+      return t('法宝最多祭炼到 +{{n}}', {
+        n: Math.min(level, maxRefine),
+      });
     case 'den':
       return t('灵兽 {{n}} 只 · 等级上限 {{cap}}', {
         n: info.beast.slots[level],
@@ -399,8 +402,7 @@ export function computeGearScore(gear) {
   const e = Math.min(Math.max(Number(gear.enhance) || 0, 0), MAX_GEAR_ENHANCE);
   let score = (q + 1) * 20 + e * (15 + q * 5);
   if (gear.base?.stat && gear.base?.val) {
-    score +=
-      scaleGearVal(gear.base.val, e) * gearAffixWeight(gear.base.stat);
+    score += scaleGearVal(gear.base.val, e) * gearAffixWeight(gear.base.stat);
   }
   for (const af of gear.affixes || []) {
     if (af?.stat && af?.val) {
@@ -500,8 +502,7 @@ export function gearModsMap(gear) {
   }
   for (const affix of gear.affixes || []) {
     if (affix?.stat && affix?.val) {
-      mods[affix.stat] =
-        (mods[affix.stat] || 0) + scaleGearVal(affix.val, enh);
+      mods[affix.stat] = (mods[affix.stat] || 0) + scaleGearVal(affix.val, enh);
     }
   }
   return mods;

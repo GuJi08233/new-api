@@ -23,6 +23,8 @@ import {
   getBeastStageNames,
   getBeastText,
   getElixirText,
+  getEquipQualityText,
+  getEquipSlotText,
   getGradeNames,
   getRoomText,
 } from '../cave/text';
@@ -33,16 +35,68 @@ export function heroEventLines(events, t, text, sectText) {
   const keys = getKeyText(t);
   const rooms = getRoomText(t);
   const elixirs = getElixirText(t, {}, 0);
+  const gearSlots = getEquipSlotText(t);
+  const gearQualities = getEquipQualityText(t);
   const grades = getGradeNames(t);
   const beasts = getBeastText(t);
   const stages = getBeastStageNames(t);
   const signs = getSignText(t);
   const lines = [];
   const gains = [];
+  let essenceTotal = 0;
+  let hasEssenceEvent = false;
   for (const ev of events || []) {
     switch (ev.k) {
       case 'hero_exp':
         gains.push(t('修为 +{{n}}', { n: formatAmount(ev.n) }));
+        break;
+      case 'hero_tower':
+        lines.push(
+          (ev.v ?? 0) > 0
+            ? t('星渊塔 · 第 {{n}} 层首领通关', { n: ev.n ?? 0 })
+            : t('星渊塔 · 第 {{n}} 层通关', { n: ev.n ?? 0 }),
+        );
+        break;
+      case 'hero_gear_drop':
+        lines.push(
+          t('获得{{quality}}{{slot}}', {
+            quality: gearQualities[ev.v ?? 0] || t('本命法器'),
+            slot: gearSlots[ev.s]?.name || ev.s,
+          }),
+        );
+        break;
+      case 'hero_gear_overflow':
+        lines.push(
+          t('行囊已满，{{quality}}{{slot}}熔炼为器魂 +{{n}}', {
+            quality: gearQualities[ev.v ?? 0] || t('本命法器'),
+            slot: gearSlots[ev.s]?.name || ev.s,
+            n: formatAmount(ev.n ?? 0),
+          }),
+        );
+        break;
+      case 'hero_essence':
+        essenceTotal += ev.n ?? 0;
+        hasEssenceEvent = true;
+        break;
+      case 'basin':
+        essenceTotal += ev.n ?? 0;
+        hasEssenceEvent = true;
+        lines.push(t('聚宝盆收取灵石 +{{n}}', { n: formatAmount(ev.v ?? 0) }));
+        break;
+      case 'batch_dismantle':
+        lines.push(
+          t('批量熔炼 {{n}} 件法器，获得器魂 +{{ess}}', {
+            n: ev.n ?? 0,
+            ess: formatAmount(ev.v ?? 0),
+          }),
+        );
+        break;
+      case 'meridian_reset':
+        lines.push(
+          t('散功重修，返还器魂 +{{n}}', {
+            n: formatAmount(ev.n ?? 0),
+          }),
+        );
         break;
       case 'res':
         gains.push(
@@ -221,6 +275,14 @@ export function heroEventLines(events, t, text, sectText) {
         break;
       default:
     }
+  }
+  if (hasEssenceEvent) {
+    gains.push(
+      t('器魂 {{sign}}{{n}}', {
+        sign: essenceTotal > 0 ? '+' : essenceTotal < 0 ? '-' : '',
+        n: formatAmount(Math.abs(essenceTotal)),
+      }),
+    );
   }
   return { lines, gains };
 }

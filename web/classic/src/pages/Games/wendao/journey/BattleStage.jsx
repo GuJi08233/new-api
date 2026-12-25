@@ -71,9 +71,9 @@ const BattleStage = ({
     const seconds = Math.floor((ended.ticks || 0) / FPS);
     const canGoTown = Boolean(
       ended.won &&
-        ended.firstBackhillWin &&
-        hero?.open?.includes('c1_town') &&
-        onGoTown,
+      ended.firstBackhillWin &&
+      hero?.open?.includes('c1_town') &&
+      onGoTown,
     );
     const canReturn = Boolean(ended.returnTarget && onReturnStage);
     const showDefeatReview = !ended.won && !ended.fled;
@@ -140,7 +140,9 @@ const BattleStage = ({
             )}
             <Button
               theme={
-                canGoTown || (showDefeatReview && canReturn) || (ended.fled && canReturn)
+                canGoTown ||
+                (showDefeatReview && canReturn) ||
+                (ended.fled && canReturn)
                   ? 'light'
                   : 'solid'
               }
@@ -157,11 +159,13 @@ const BattleStage = ({
   }
 
   const battle = hero.battle;
-  const title = battle.trial
-    ? t('周天试炼 · 第 {{n}} 关', { n: battle.trial })
-    : battle.step
-      ? t('问心阶 · 第 {{n}} 级', { n: battle.step })
-      : nodes[battle.node]?.name;
+  const title = battle.tower_floor
+    ? t('星渊塔 · 第 {{n}} 层', { n: battle.tower_floor })
+    : battle.trial
+      ? t('周天试炼 · 第 {{n}} 关', { n: battle.trial })
+      : battle.step
+        ? t('问心阶 · 第 {{n}} 级', { n: battle.step })
+        : nodes[battle.node]?.name;
   const submit = (run) => {
     const recorded = {
       ...run,

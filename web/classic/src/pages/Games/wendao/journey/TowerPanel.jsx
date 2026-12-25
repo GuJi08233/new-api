@@ -91,10 +91,7 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge }) => {
 
   if (!tower?.unlocked) {
     return (
-      <section
-        className='jn-detail jn-steps-locked'
-        data-testid='tower-locked'
-      >
+      <section className='jn-detail jn-steps-locked' data-testid='tower-locked'>
         <header>
           <Lock size={18} />
           <h4>{t('星渊无尽塔')}</h4>
@@ -120,8 +117,16 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge }) => {
     tower.next_floor ||
     ladder[0] ||
     null;
-  const isNext = preview ? preview.floor === nextNumber : true;
+  const isNext = Boolean(preview && preview.floor === nextNumber);
   const isCleared = preview ? preview.floor <= (tower.floor || 0) : false;
+  const maxBag = info?.equip?.max_bag || 0;
+  const showBagWarning = Boolean(
+    isNext &&
+    !isCleared &&
+    tower.next_floor?.gear_drop &&
+    maxBag > 0 &&
+    (hero?.gear_bag?.length ?? 0) >= maxBag,
+  );
   const left = tower.ends ? Math.max(0, tower.ends - now) : 0;
   const disabled = busy || Boolean(hero.travel || hero.meditation);
 
@@ -315,16 +320,30 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge }) => {
                 {t('先通关第 {{n}} 层', { n: preview.floor - 1 })}
               </span>
             )}
+            {showBagWarning && (
+              <span
+                className='jn-first-clear-warning'
+                data-testid='tower-first-clear-bag-warning'
+              >
+                {t('行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。')}
+              </span>
+            )}
             <Button
               theme='solid'
               type={tower.next_floor?.boss ? 'danger' : 'primary'}
               disabled={disabled}
               data-testid='tower-challenge-btn'
-              onClick={() =>
-                onChallenge(readyTeam(team, hero.companions || []))
-              }
+              onClick={() => {
+                if (!isNext) {
+                  setSelectedFloor(nextNumber);
+                  return;
+                }
+                onChallenge(readyTeam(team, hero.companions || []));
+              }}
             >
-              {t('挑战第 {{n}} 层', { n: nextNumber })}
+              {isNext
+                ? t('挑战第 {{n}} 层', { n: nextNumber })
+                : t('切回第 {{n}} 层', { n: nextNumber })}
             </Button>
           </div>
         </section>
