@@ -39,6 +39,8 @@ import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import SpiritSpringCard from './SpiritSpringCard';
 import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
+import SectEconomyPanel from './SectEconomyPanel';
+import { deriveSectEconomy } from './sect_economy';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
   CostChips,
@@ -140,14 +142,30 @@ const EventCard = ({ sect, now, busy, act }) => {
   );
 };
 
-const Overview = ({ sect, occupied, manualRules, now, busy, act }) => {
+const Overview = ({
+  sect,
+  outposts,
+  occupied,
+  manualRules,
+  now,
+  busy,
+  act,
+}) => {
   const { t } = useTranslation();
+  const economy = React.useMemo(
+    () => deriveSectEconomy(sect, outposts),
+    [sect, outposts],
+  );
   const text = useSectText();
-  const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
+  const hall =
+    (Array.isArray(sect?.buildings)
+      ? sect.buildings.find((b) => b?.key === 'hall')?.level
+      : 0) || 1;
   return (
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
+      <SectEconomyPanel economy={economy} />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <PatrolBountyCard

@@ -508,6 +508,39 @@ describe('Round 12 Combat Build Guide locale invariants', () => {
   });
 });
 
+describe('Round 22-BU sect economy locale invariants', () => {
+  test('all seven locales expose the same 63 derived economy strings', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    const prefix = 'wendao.sectEconomy.';
+    const keys = Object.keys(locales.en).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys).toHaveLength(63);
+    for (const lang of LOCALES) {
+      const ownKeys = Object.keys(locales[lang]).filter((key) =>
+        key.startsWith(prefix),
+      );
+      expect([...ownKeys].sort(), lang).toEqual([...keys].sort());
+      for (const key of keys) {
+        const value = locales[lang][key];
+        const context = `${lang} · ${key}`;
+        expect(typeof value, context).toBe('string');
+        expect(value.trim().length, context).toBeGreaterThan(0);
+        expect(interpolationVariables(value), context).toEqual(
+          interpolationVariables(locales.en[key]),
+        );
+        if (lang === 'ja') {
+          expect(value, context).not.toBe(locales['zh-CN'][key]);
+        } else if (lang !== 'zh-CN' && lang !== 'zh-TW') {
+          expect(value, context).not.toMatch(/\p{Script=Han}/u);
+        }
+      }
+    }
+  });
+});
+
 describe('Round 18-BB sect patrol bounty locale invariants', () => {
   const keys = [
     'wendao.patrolBounty.kicker',

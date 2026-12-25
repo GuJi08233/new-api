@@ -80,6 +80,7 @@ import {
 import { PILLS, RARES } from './text';
 import './sect.css';
 import './sect_theme.css';
+import './sect_economy.css';
 
 const Alliance = React.lazy(() => import('./Alliance'));
 const Market = React.lazy(() => import('./Market'));
@@ -1022,6 +1023,7 @@ const SectPage = () => {
             )}
             <Overview
               sect={sect}
+              outposts={outposts}
               occupied={outposts?.busy || lineage?.busy}
               manualRules={info?.manuals}
               now={now}
