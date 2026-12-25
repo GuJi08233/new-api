@@ -3376,3 +3376,55 @@ test('Starfall Survivor has a complete seven-language translation set appended a
     }
   }
 });
+
+test('Spider Solitaire has the same translated keys and placeholders in all seven locales', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const keys = Object.keys(source).filter((key) =>
+    key.startsWith('games.spider.'),
+  );
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/spider/Board.jsx',
+    'pages/Games/spider/index.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.spider\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBeGreaterThan(0);
+  expect([...used].sort()).toEqual([...keys].sort());
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.spider.')),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /蜘蛛纸牌|蜘蛛接龍|花色|撤回|发牌|發牌|收拢|收攏|空列|移牌|通关|過關/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

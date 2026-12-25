@@ -55,6 +55,7 @@ export const GAME_PAGES = {
   dino: lazy(() => import('./dino')),
   spire: lazy(() => import('./spire')),
   solitaire: lazy(() => import('./solitaire')),
+  spider: lazy(() => import('./spider')),
   mahjong: lazy(() => import('./mahjong')),
   freecell: lazy(() => import('./freecell')),
   klotski: lazy(() => import('./klotski')),

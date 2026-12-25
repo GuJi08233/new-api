@@ -2475,6 +2475,73 @@ export const SolitaireIcon = createGameIcon('SolitaireIcon', (id) => (
   </>
 ));
 
+export const SpiderIcon = createGameIcon('SpiderIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'silk'} x2='.4' y2='1'>
+        <stop stopColor='#169888' />
+        <stop offset='1' stopColor='#073b48' />
+      </linearGradient>
+      <linearGradient id={id + 'amber'} x2='.7' y2='1'>
+        <stop stopColor='#fff2ae' />
+        <stop offset='1' stopColor='#e69625' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1'
+      y='1'
+      width='30'
+      height='30'
+      rx='8'
+      fill={'url(#' + id + 'silk)'}
+    />
+    <path
+      d='M5 5 27 27M16 1v30M27 5 5 27M1 16h30M4 16Q8 13 7 7Q13 8 16 4Q19 8 25 7Q24 13 28 16Q24 19 25 25Q19 24 16 28Q13 24 7 25Q8 19 4 16Z'
+      stroke='#86f7dc'
+      strokeWidth='.7'
+      opacity='.48'
+    />
+    <g transform='rotate(-17 13 20)'>
+      <rect
+        x='7'
+        y='6'
+        width='13'
+        height='19'
+        rx='2'
+        fill='#172b48'
+        stroke={'url(#' + id + 'amber)'}
+      />
+      <path d='M9 11C7 8 10 7 11 9C12 7 15 8 13 11L11 13Z' fill='#ff7376' />
+    </g>
+    <g transform='rotate(12 18 17)'>
+      <rect
+        x='11'
+        y='6'
+        width='15'
+        height='21'
+        rx='2.3'
+        fill='#fffcf2'
+        stroke={'url(#' + id + 'amber)'}
+      />
+      <path
+        d='M18.5 9V13M17 15 14.5 12H13M16 16 14 15 12.8 16M16 18 14 19 13.5 21M17 19 16 21V23M20 15 22.5 12H24M21 16 23 15 24.2 16M21 18 23 19 23.5 21M20 19 21 21V23'
+        stroke='#18263b'
+        strokeWidth='1.2'
+        strokeLinecap='round'
+      />
+      <path
+        d='M18.5 11C18 13 14.8 14.4 14.8 17C14.8 19.2 17 20.1 18.1 18.8L17.2 21H19.8L18.9 18.8C20 20.1 22.2 19.2 22.2 17C22.2 14.4 19 13 18.5 11Z'
+        fill='#18263b'
+      />
+      <path d='m18.5 14.5 1.4 2-1.4 1.8-1.4-1.8Z' fill='#f8bd4d' />
+    </g>
+    <path
+      d='M25 1.4 26 4 28.6 5 26 6 25 8.6 24 6 21.4 5 24 4Z'
+      fill='#fff4b0'
+    />
+  </>
+));
+
 // 47. 方块大作战：薄荷绿与紫晶积木，金色消行光带
 export const BlockBlastIcon = createGameIcon('BlockBlastIcon', (id) => (
   <>
@@ -2891,6 +2958,7 @@ export const BESPOKE_GAME_ICONS = {
   klotski: KlotskiIcon,
   solitaire: SolitaireIcon,
   freecell: FreeCellIcon,
+  spider: SpiderIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
 };
