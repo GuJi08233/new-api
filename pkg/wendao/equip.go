@@ -1,0 +1,805 @@
+package wendao
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+)
+
+// 本命法器：在洞府器室锻造或历练强敌/首领/问心阶/周天试炼掉落的四槽位装备，分五等品质与五行套装(2 件/4 件)。
+// 穿戴后的主属性、副词条与五行套装加成折算进历练斗法(含问心阶、周天试炼)，绝不影响九幽秘境。
+
+const (
+	EquipWeaponCharm = "weapon_charm"
+	EquipRobe        = "robe"
+	EquipPendant     = "pendant"
+	EquipBoots       = "boots"
+
+	// EquipQualities 是本命法器的品质阶数：0 凡品、1 良品、2 上品、3 灵宝、4 仙器。
+	EquipQualities = 5
+	// MaxGearBag 是主角法器行囊的上限，超出时战斗掉落自动熔炼为器魂。
+	MaxGearBag = 40
+	// MaxGearEnhance 是本命法器注灵强化的最高等级(+0..+5)，每级使主属性与副词条提升 12%。
+	MaxGearEnhance     = 5
+	EnhancePctPerLevel = 12
+	// ReforgeLockEssencePct、ReforgeLockStonePct 是洗练锁定 1 条副词条时额外增加的器魂与灵石消耗比例(%)。
+	ReforgeLockEssencePct = 60
+	ReforgeLockStonePct   = 50
+)
+
+// EquipSlots 是四处法器槽位，按页面展示顺序。
+var EquipSlots = []string{EquipWeaponCharm, EquipRobe, EquipPendant, EquipBoots}
+
+// GearAffix 是一条法器词条：Stat 对应 doufa.Mods 字段名，Val 是加成数值。
+type GearAffix struct {
+	Stat string `json:"stat"`
+	Val  int    `json:"val"`
+}
+
+// Gear 是一件本命法器：Slot 槽位、Quality 品质(0-4)、Element 五行套装(0-4)、Realm 锻造或掉落时的境界阶(0-5)、Enhance 注灵强化等级(0-5)。
+type Gear struct {
+	Id      int         `json:"id"`
+	Slot    string      `json:"slot"`
+	Quality int         `json:"quality"`
+	Element int         `json:"element"`
+	Realm   int         `json:"realm"`
+	Enhance int         `json:"enhance,omitempty"`
+	Base    GearAffix   `json:"base"`
+	Affixes []GearAffix `json:"affixes"`
+}
+
+// GearView 是页面展示的本命法器视图，在 Gear 基础上附带服务端计算的评分。
+type GearView struct {
+	Gear
+	Score int `json:"score"`
+}
+
+// EquipSetBonus 是一条激活的五行套装效果(2 件或 4 件)。
+type EquipSetBonus struct {
+	Element int        `json:"element"`
+	Count   int        `json:"count"`
+	Pieces  int        `json:"pieces"`
+	Mods    doufa.Mods `json:"mods"`
+}
+
+// EquipSummary 是主角当前穿戴的本命法器、激活的五行套装、总评分及合计斗法加成。
+type EquipSummary struct {
+	Equipped      map[string]*GearView `json:"equipped"`
+	Sets          []EquipSetBonus      `json:"sets"`
+	GearMods      doufa.Mods           `json:"gear_mods"`
+	SetMods       doufa.Mods           `json:"set_mods"`
+	TotalMods     doufa.Mods           `json:"total_mods"`
+	Score         int                  `json:"score"`
+	ActiveElement int                  `json:"active_element"`
+}
+
+// EquipEnhanceCost 是将某品质法器从当前强化等级提升 1 级所需的器魂与资源。
+type EquipEnhanceCost struct {
+	Essence int  `json:"essence"`
+	Cost    Cost `json:"cost"`
+}
+
+// EquipCatalystRule 是一种锻造灵药催化剂的规则。
+type EquipCatalystRule struct {
+	Key  string `json:"key"`
+	Rare string `json:"rare,omitempty"`
+}
+
+// EquipSetRule 是一种五行套装的 2 件与 4 件效果。
+type EquipSetRule struct {
+	Element int        `json:"element"`
+	Two     doufa.Mods `json:"two"`
+	Four    doufa.Mods `json:"four"`
+}
+
+// EquipRules 是本命法器系统的规则，供页面显示花费、品质概率、套装与洗练分解数值。
+type EquipRules struct {
+	Slots             []string                         `json:"slots"`
+	Qualities         int                              `json:"qualities"`
+	MaxBag            int                              `json:"max_bag"`
+	MaxEnhance        int                              `json:"max_enhance"`
+	EnhancePct        int                              `json:"enhance_pct"`
+	EnhanceCosts      [][]EquipEnhanceCost             `json:"enhance_costs"`
+	ForgeCosts        []Cost                           `json:"forge_costs"`
+	ReforgeEssence    []int                            `json:"reforge_essence"`
+	ReforgeStone      []int                            `json:"reforge_stone"`
+	ReforgeLockEssPct int                              `json:"reforge_lock_ess_pct"`
+	ReforgeLockStnPct int                              `json:"reforge_lock_stone_pct"`
+	DismantleEssence  []int                            `json:"dismantle_essence"`
+	Catalysts         []EquipCatalystRule              `json:"catalysts"`
+	Odds              map[string][][EquipQualities]int `json:"odds"`
+	Sets              []EquipSetRule                   `json:"sets"`
+}
+
+// equipSetRules 是五行套装(0 金、1 木、2 水、3 火、4 土)的 2 件与 4 件加成。
+var equipSetRules = [Elements]EquipSetRule{
+	{Element: 0, Two: doufa.Mods{Damage: 8, Pierce: 1}, Four: doufa.Mods{Damage: 16, Pierce: 1, Reach: 15}},
+	{Element: 1, Two: doufa.Mods{Vigor: 25, Regen: 20}, Four: doufa.Mods{Vigor: 50, Regen: 40, Ward: 1}},
+	{Element: 2, Two: doufa.Mods{Focus: 8, Regen: 25}, Four: doufa.Mods{Focus: 14, Regen: 45, Dodge: 8}},
+	{Element: 3, Two: doufa.Mods{Damage: 10, Haste: 8}, Four: doufa.Mods{Damage: 18, Haste: 14, Speed: 8}},
+	{Element: 4, Two: doufa.Mods{Vigor: 30, Ward: 1}, Four: doufa.Mods{Vigor: 60, Ward: 1, Dodge: 10}},
+}
+
+var (
+	forgeGearCosts     = []Cost{{Stone: 120, Ore: 60}, {Stone: 220, Ore: 110}, {Stone: 380, Ore: 190}, {Stone: 620, Ore: 310}, {Stone: 960, Ore: 480}, {Stone: 1500, Ore: 750}}
+	reforgeEssence     = [EquipQualities]int{10, 20, 35, 60, 100}
+	reforgeStone       = [EquipQualities]int{60, 120, 220, 380, 600}
+	dismantleEssence   = [EquipQualities]int{8, 18, 35, 70, 140}
+	affixCountByQual   = [EquipQualities]int{1, 2, 2, 3, 3}
+	enhanceBaseEssence = [EquipQualities]int{12, 22, 36, 55, 85}
+	enhanceBaseStone   = [EquipQualities]int{80, 140, 240, 380, 560}
+	enhanceBaseOre     = [EquipQualities]int{40, 70, 120, 190, 280}
+	enhanceStepPct     = [MaxGearEnhance]int{100, 140, 190, 250, 320}
+)
+
+type affixSpec struct {
+	stat    string
+	weight  int
+	minQual int
+	roll    func(realm, quality int) (lo, hi int)
+}
+
+var gearAffixPool = []affixSpec{
+	{stat: "damage", weight: 12, roll: func(r, q int) (int, int) { return 2 + r + q*2, 4 + r*2 + q*3 }},
+	{stat: "vigor", weight: 12, roll: func(r, q int) (int, int) { return 6 + r*4 + q*5, 12 + r*6 + q*8 }},
+	{stat: "speed", weight: 10, roll: func(r, q int) (int, int) { return 2 + r + q, 4 + r*2 + q*2 }},
+	{stat: "haste", weight: 10, roll: func(r, q int) (int, int) { return 2 + r/2 + q, 3 + r + q*2 }},
+	{stat: "regen", weight: 12, roll: func(r, q int) (int, int) { return 5 + r*3 + q*4, 10 + r*5 + q*6 }},
+	{stat: "dodge", weight: 10, roll: func(r, q int) (int, int) { return 2 + r/2 + q, 3 + r + q*2 }},
+	{stat: "focus", weight: 10, roll: func(r, q int) (int, int) { return 2 + r/2 + q, 3 + r + q*2 }},
+	{stat: "reach", weight: 10, roll: func(r, q int) (int, int) { return 4 + r*2 + q*3, 8 + r*4 + q*5 }},
+	{stat: "pierce", weight: 4, minQual: 2, roll: func(_, _ int) (int, int) { return 1, 1 }},
+	{stat: "ward", weight: 4, minQual: 2, roll: func(_, _ int) (int, int) { return 1, 1 }},
+}
+
+func isValidEquipSlot(slot string) bool {
+	return slices.Contains(EquipSlots, slot)
+}
+
+// normalizeEquipCatalyst 校验并规范化锻造催化剂标识；兼容 zhuguo 与 zhu_guo。
+func normalizeEquipCatalyst(opt string) (string, bool) {
+	switch opt {
+	case "":
+		return "", true
+	case RareFruit, "zhu_guo":
+		return RareFruit, true
+	case RareLingzhi:
+		return RareLingzhi, true
+	case RareLotus:
+		return RareLotus, true
+	default:
+		return "", false
+	}
+}
+
+// ForgeGearCost 返回主角在境界 realm 锻造一件法器所需的灵石与玄铁。
+func ForgeGearCost(realm int) Cost {
+	maxIdx := min(MaxRealm, len(forgeGearCosts)-1)
+	return forgeGearCosts[min(max(realm, 0), maxIdx)]
+}
+
+// EnhanceGearCost 返回将品质 quality、当前强化等级 currentEnhance(0..4) 的法器注灵强化 +1 所需的器魂、灵石与玄铁。
+func EnhanceGearCost(quality, currentEnhance int) (essence int, cost Cost) {
+	q := min(max(quality, 0), EquipQualities-1)
+	step := min(max(currentEnhance, 0), MaxGearEnhance-1)
+	pct := enhanceStepPct[step]
+	essence = (enhanceBaseEssence[q]*pct + 50) / 100
+	cost = Cost{
+		Stone: (enhanceBaseStone[q]*pct + 50) / 100,
+		Ore:   (enhanceBaseOre[q]*pct + 50) / 100,
+	}
+	return essence, cost
+}
+
+// ReforgeGearCost 返回洗练一件品质 quality 法器所需的器魂与灵石。
+func ReforgeGearCost(quality int) (essence, stone int) {
+	q := min(max(quality, 0), EquipQualities-1)
+	return reforgeEssence[q], reforgeStone[q]
+}
+
+// ReforgeGearCostWithLock 返回洗练一件品质 quality 法器所需的器魂与灵石；锁定 1 条词条时器魂 +60%、灵石 +50%。
+func ReforgeGearCostWithLock(quality int, locked bool) (essence, stone int) {
+	essence, stone = ReforgeGearCost(quality)
+	if !locked {
+		return essence, stone
+	}
+	return (essence*(100+ReforgeLockEssencePct) + 50) / 100, (stone*(100+ReforgeLockStonePct) + 50) / 100
+}
+
+// DismantleYield 返回熔炼一件法器可得的器魂与部分资源返还；已强化法器按强化等级返还部分器魂。
+func DismantleYield(g *Gear) (essence int, refund Cost) {
+	if g == nil {
+		return 0, Cost{}
+	}
+	q := min(max(g.Quality, 0), EquipQualities-1)
+	r := min(max(g.Realm, 0), MaxRealm)
+	e := min(max(g.Enhance, 0), MaxGearEnhance)
+	essence = dismantleEssence[q] + r*2 + e*(dismantleEssence[q]/2)
+	refund = Cost{
+		Stone: 30 + r*25 + q*15,
+		Ore:   15 + r*12 + q*8,
+	}
+	return essence, refund
+}
+
+func shiftQualityOdds(odds *[EquipQualities]int, from, to, amount int) {
+	move := min(odds[from], amount)
+	odds[from] -= move
+	odds[to] += move
+}
+
+// ForgeQualityOdds 返回在器室 forgeLevel 级、配合灵药 catalyst 时各品质(0-4)的出货百分比，总和恒为 100。
+func ForgeQualityOdds(forgeLevel int, catalyst string) [EquipQualities]int {
+	var odds [EquipQualities]int
+	switch {
+	case forgeLevel >= 9:
+		odds = [EquipQualities]int{4, 16, 32, 32, 16}
+	case forgeLevel >= 7:
+		odds = [EquipQualities]int{10, 24, 34, 23, 9}
+	case forgeLevel >= 5:
+		odds = [EquipQualities]int{20, 34, 28, 14, 4}
+	case forgeLevel >= 3:
+		odds = [EquipQualities]int{35, 38, 20, 6, 1}
+	default:
+		odds = [EquipQualities]int{55, 33, 10, 2, 0}
+	}
+	cat, _ := normalizeEquipCatalyst(catalyst)
+	switch cat {
+	case RareFruit:
+		shiftQualityOdds(&odds, 0, 1, 15)
+		shiftQualityOdds(&odds, 1, 2, 10)
+		shiftQualityOdds(&odds, 2, 3, 4)
+	case RareLingzhi:
+		shiftQualityOdds(&odds, 0, 2, 20)
+		shiftQualityOdds(&odds, 1, 3, 14)
+		shiftQualityOdds(&odds, 2, 4, 6)
+	case RareLotus:
+		shiftQualityOdds(&odds, 0, 3, 25)
+		shiftQualityOdds(&odds, 1, 3, 20)
+		shiftQualityOdds(&odds, 2, 4, 14)
+		shiftQualityOdds(&odds, 3, 4, 6)
+	}
+	return odds
+}
+
+func gearBaseAffix(slot string, realm, quality int) GearAffix {
+	r := min(max(realm, 0), MaxRealm)
+	q := min(max(quality, 0), EquipQualities-1)
+	switch slot {
+	case EquipWeaponCharm:
+		return GearAffix{Stat: "damage", Val: 4 + r*3 + q*4}
+	case EquipRobe:
+		return GearAffix{Stat: "vigor", Val: 10 + r*8 + q*10}
+	case EquipPendant:
+		return GearAffix{Stat: "regen", Val: 8 + r*5 + q*7}
+	case EquipBoots:
+		return GearAffix{Stat: "speed", Val: 4 + r*2 + q*3}
+	default:
+		return GearAffix{Stat: "damage", Val: 4 + r*3 + q*4}
+	}
+}
+
+func rollGearAffixesExcluding(rng *Rng, realm, quality, count int, excludeStat string) []GearAffix {
+	r := min(max(realm, 0), MaxRealm)
+	q := min(max(quality, 0), EquipQualities-1)
+	if count <= 0 {
+		return nil
+	}
+
+	candidates := make([]affixSpec, 0, len(gearAffixPool))
+	weights := make([]int, 0, len(gearAffixPool))
+	for _, spec := range gearAffixPool {
+		if q < spec.minQual || (excludeStat != "" && spec.stat == excludeStat) {
+			continue
+		}
+		candidates = append(candidates, spec)
+		weights = append(weights, spec.weight)
+	}
+
+	affixes := make([]GearAffix, 0, count)
+	for len(affixes) < count && len(candidates) > 0 {
+		idx := pickWeighted(rng, weights)
+		spec := candidates[idx]
+		lo, hi := spec.roll(r, q)
+		affixes = append(affixes, GearAffix{Stat: spec.stat, Val: rng.Range(lo, hi)})
+		candidates = slices.Delete(candidates, idx, idx+1)
+		weights = slices.Delete(weights, idx, idx+1)
+	}
+	return affixes
+}
+
+func rollGearAffixes(rng *Rng, realm, quality int) []GearAffix {
+	q := min(max(quality, 0), EquipQualities-1)
+	return rollGearAffixesExcluding(rng, realm, q, affixCountByQual[q], "")
+}
+
+func scaleEnhanceVal(val, enhance int) int {
+	if val <= 0 {
+		return 0
+	}
+	e := min(max(enhance, 0), MaxGearEnhance)
+	if e == 0 {
+		return val
+	}
+	return (val*(100+EnhancePctPerLevel*e) + 50) / 100
+}
+
+func affixScore(a GearAffix, enhance int) int {
+	v := scaleEnhanceVal(a.Val, enhance)
+	if v <= 0 {
+		return 0
+	}
+	switch a.Stat {
+	case "damage":
+		return v * 4
+	case "vigor":
+		return v
+	case "speed":
+		return v * 3
+	case "haste":
+		return v * 4
+	case "regen":
+		return v * 2
+	case "dodge":
+		return v * 3
+	case "focus":
+		return v * 4
+	case "reach":
+		return v * 2
+	case "pierce":
+		return v * 25
+	case "ward":
+		return v * 30
+	default:
+		return v * 2
+	}
+}
+
+func modsScore(m doufa.Mods) int {
+	return m.Damage*4 + m.Vigor + m.Speed*3 + m.Haste*4 + m.Regen*2 +
+		m.Dodge*3 + m.Focus*4 + m.Reach*2 + m.Pierce*25 + m.Ward*30
+}
+
+func applyGearAffix(dst *doufa.Mods, a GearAffix, enhance int) {
+	val := scaleEnhanceVal(a.Val, enhance)
+	if val <= 0 {
+		return
+	}
+	switch a.Stat {
+	case "damage":
+		dst.Damage += val
+	case "vigor":
+		dst.Vigor += val
+	case "speed":
+		dst.Speed += val
+	case "haste":
+		dst.Haste += val
+	case "regen":
+		dst.Regen += val
+	case "dodge":
+		dst.Dodge += val
+	case "focus":
+		dst.Focus += val
+	case "reach":
+		dst.Reach += val
+	case "pierce":
+		dst.Pierce += val
+	case "ward":
+		dst.Ward += val
+	}
+}
+
+// Mods 返回单件法器(主属性 + 全部副词条，计入注灵强化 +12%/级)折算出的斗法加成，并钳位到合法范围。
+func (g *Gear) Mods() doufa.Mods {
+	var m doufa.Mods
+	if g == nil {
+		return m
+	}
+	applyGearAffix(&m, g.Base, g.Enhance)
+	for _, a := range g.Affixes {
+		applyGearAffix(&m, a, g.Enhance)
+	}
+	clampMods(&m)
+	return m
+}
+
+// Score 按品质、注灵强化等级、主属性与副词条确定性计算法器评分。
+func (g *Gear) Score() int {
+	if g == nil {
+		return 0
+	}
+	q := min(max(g.Quality, 0), EquipQualities-1)
+	e := min(max(g.Enhance, 0), MaxGearEnhance)
+	score := (q+1)*20 + e*(15+q*5) + affixScore(g.Base, e)
+	for _, a := range g.Affixes {
+		score += affixScore(a, e)
+	}
+	return score
+}
+
+// View 返回带评分的法器视图。
+func (g *Gear) View() GearView {
+	if g == nil {
+		return GearView{}
+	}
+	return GearView{Gear: *g, Score: g.Score()}
+}
+
+func rollGear(rng *Rng, slot string, realm, quality int) *Gear {
+	r := min(max(realm, 0), MaxRealm)
+	q := min(max(quality, 0), EquipQualities-1)
+	return &Gear{
+		Slot:    slot,
+		Quality: q,
+		Element: rng.Intn(Elements),
+		Realm:   r,
+		Base:    gearBaseAffix(slot, r, q),
+		Affixes: rollGearAffixes(rng, r, q),
+	}
+}
+
+func (h *Hero) gearByID(id int) (int, *Gear) {
+	for i, g := range h.GearBag {
+		if g != nil && g.Id == id {
+			return i, g
+		}
+	}
+	return -1, nil
+}
+
+func (h *Hero) isGearEquipped(id int) bool {
+	if id <= 0 {
+		return false
+	}
+	for _, eqID := range h.Equipped {
+		if eqID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Hero) equipElementCounts() [Elements]int {
+	var elemCounts [Elements]int
+	if h == nil {
+		return elemCounts
+	}
+	for _, slot := range EquipSlots {
+		id := h.Equipped[slot]
+		if id <= 0 {
+			continue
+		}
+		_, g := h.gearByID(id)
+		if g == nil || g.Slot != slot {
+			continue
+		}
+		if g.Element >= 0 && g.Element < Elements {
+			elemCounts[g.Element]++
+		}
+	}
+	return elemCounts
+}
+
+func activeSetElementFromCounts(elemCounts [Elements]int) int {
+	bestEl, bestCount := -1, 1
+	for el := range Elements {
+		if elemCounts[el] > bestCount {
+			bestCount = elemCounts[el]
+			bestEl = el
+		}
+	}
+	return bestEl
+}
+
+// ActiveSetElement 返回主角当前激活的主五行套装属性(0..4)；未激活任何 2 件或 4 件套装时返回 -1。
+func (h *Hero) ActiveSetElement() int {
+	return activeSetElementFromCounts(h.equipElementCounts())
+}
+
+func (h *Hero) hasActiveSet(element int) bool {
+	if element < 0 || element >= Elements {
+		return false
+	}
+	return h.equipElementCounts()[element] >= 2
+}
+
+// EquipSummary 汇总主角当前穿戴的本命法器、激活的 2 件/4 件五行套装、总评分与合计斗法加成(严格钳位在 doufa.Mods 上限内)。
+func (h *Hero) EquipSummary() EquipSummary {
+	sum := EquipSummary{
+		Equipped:      map[string]*GearView{},
+		Sets:          []EquipSetBonus{},
+		ActiveElement: -1,
+	}
+	if h == nil {
+		return sum
+	}
+	var elemCounts [Elements]int
+	for _, slot := range EquipSlots {
+		id := h.Equipped[slot]
+		if id <= 0 {
+			continue
+		}
+		_, g := h.gearByID(id)
+		if g == nil || g.Slot != slot {
+			continue
+		}
+		gv := g.View()
+		sum.Equipped[slot] = &gv
+		sum.Score += gv.Score
+		addMods(&sum.GearMods, g.Mods())
+		if g.Element >= 0 && g.Element < Elements {
+			elemCounts[g.Element]++
+		}
+	}
+	sum.ActiveElement = activeSetElementFromCounts(elemCounts)
+	for el := range Elements {
+		count := elemCounts[el]
+		if count >= 2 {
+			rule := equipSetRules[el]
+			sum.Sets = append(sum.Sets, EquipSetBonus{Element: el, Count: count, Pieces: 2, Mods: rule.Two})
+			addMods(&sum.SetMods, rule.Two)
+		}
+		if count >= 4 {
+			rule := equipSetRules[el]
+			sum.Sets = append(sum.Sets, EquipSetBonus{Element: el, Count: count, Pieces: 4, Mods: rule.Four})
+			addMods(&sum.SetMods, rule.Four)
+		}
+	}
+	clampMods(&sum.GearMods)
+	clampMods(&sum.SetMods)
+	addMods(&sum.TotalMods, sum.GearMods)
+	addMods(&sum.TotalMods, sum.SetMods)
+	clampMods(&sum.TotalMods)
+	sum.Score += modsScore(sum.SetMods)
+	return sum
+}
+
+// forgeGear 在器室锻造一件指定槽位的本命法器，可选放入灵药提升高品出货概率。
+func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
+	if !isValidEquipSlot(slot) {
+		return nil, ErrAction
+	}
+	catalyst, ok := normalizeEquipCatalyst(option)
+	if !ok {
+		return nil, ErrAction
+	}
+	forge := h.Cave[RoomForge]
+	if forge < 1 || len(h.GearBag) >= MaxGearBag {
+		return nil, ErrUnavailable
+	}
+	cost := ForgeGearCost(h.Realm)
+	if catalyst != "" && s.Rare[catalyst] < 1 {
+		return nil, ErrCost
+	}
+	if err := s.pay(cost); err != nil {
+		return nil, err
+	}
+	evs := spentEvs(cost)
+	if catalyst != "" {
+		s.Rare[catalyst]--
+		evs = append(evs, Ev{K: "rare", S: catalyst, N: -1})
+	}
+	odds := ForgeQualityOdds(forge, catalyst)
+	quality := pickWeighted(&s.Rng, odds[:])
+	g := rollGear(&s.Rng, slot, h.Realm, quality)
+	h.NextGear++
+	g.Id = h.NextGear
+	h.GearBag = append(h.GearBag, g)
+	return append(evs, Ev{K: "hero_gear_forge", S: g.Slot, N: g.Id, V: g.Quality}), nil
+}
+
+// equipGear 穿戴行囊中编号为 id 的法器，自动替换同槽位旧法器。
+func (h *Hero) equipGear(id int) ([]Ev, error) {
+	_, g := h.gearByID(id)
+	if g == nil || !isValidEquipSlot(g.Slot) {
+		return nil, ErrAction
+	}
+	h.Equipped[g.Slot] = g.Id
+	return []Ev{{K: "hero_gear_equip", S: g.Slot, N: g.Id, V: g.Quality}}, nil
+}
+
+// unequipGear 卸下指定槽位的法器。
+func (h *Hero) unequipGear(slot string) ([]Ev, error) {
+	if !isValidEquipSlot(slot) {
+		return nil, ErrAction
+	}
+	oldID := h.Equipped[slot]
+	if oldID <= 0 {
+		return nil, ErrUnavailable
+	}
+	delete(h.Equipped, slot)
+	return []Ev{{K: "hero_gear_unequip", S: slot, N: oldID}}, nil
+}
+
+// enhanceGear 在器室消耗器魂、玄铁与灵石对行囊或已穿戴法器注灵强化 +1(最高 +5)，100% 成功。
+func (h *Hero) enhanceGear(s *Sect, id int) ([]Ev, error) {
+	if h.Cave[RoomForge] < 1 {
+		return nil, ErrUnavailable
+	}
+	_, g := h.gearByID(id)
+	if g == nil {
+		return nil, ErrAction
+	}
+	if g.Enhance >= MaxGearEnhance {
+		return nil, ErrUnavailable
+	}
+	essenceCost, cost := EnhanceGearCost(g.Quality, g.Enhance)
+	if h.Essence < essenceCost || s.Res.Stone < cost.Stone || s.Res.Ore < cost.Ore {
+		return nil, ErrCost
+	}
+	if err := s.pay(cost); err != nil {
+		return nil, err
+	}
+	h.Essence -= essenceCost
+	g.Enhance++
+	evs := append(spentEvs(cost),
+		Ev{K: "hero_essence", N: -essenceCost},
+		Ev{K: "hero_gear_enhance", S: g.Slot, N: g.Id, V: g.Enhance},
+	)
+	return evs, nil
+}
+
+// reforgeGear 消耗器魂与灵石重洗一件法器的副词条，槽位、品质、五行、强化与主属性保持不变；
+// option 为空时重洗全部副词条，为 "0"/"1"/"2" 时在 2 条及以上副词条法器上锁定该下标词条(消耗器魂 +60%、灵石 +50%)。
+func (h *Hero) reforgeGear(s *Sect, id int, option string) ([]Ev, error) {
+	if h.Cave[RoomForge] < 1 {
+		return nil, ErrUnavailable
+	}
+	_, g := h.gearByID(id)
+	if g == nil {
+		return nil, ErrAction
+	}
+	lockIdx := -1
+	if option != "" {
+		parsed, err := strconv.Atoi(option)
+		if err != nil || strconv.Itoa(parsed) != option || parsed < 0 || parsed >= len(g.Affixes) {
+			return nil, ErrAction
+		}
+		if len(g.Affixes) < 2 {
+			return nil, ErrUnavailable
+		}
+		lockIdx = parsed
+	}
+	essenceCost, stoneCost := ReforgeGearCostWithLock(g.Quality, lockIdx >= 0)
+	if h.Essence < essenceCost || s.Res.Stone < stoneCost {
+		return nil, ErrCost
+	}
+	if err := s.pay(Cost{Stone: stoneCost}); err != nil {
+		return nil, err
+	}
+	h.Essence -= essenceCost
+	if lockIdx < 0 {
+		g.Affixes = rollGearAffixes(&s.Rng, g.Realm, g.Quality)
+	} else {
+		locked := g.Affixes[lockIdx]
+		q := min(max(g.Quality, 0), EquipQualities-1)
+		total := max(affixCountByQual[q], len(g.Affixes))
+		rolled := rollGearAffixesExcluding(&s.Rng, g.Realm, q, total-1, locked.Stat)
+		next := make([]GearAffix, 0, 1+len(rolled))
+		ri := 0
+		for i := 0; i < total; i++ {
+			if i == lockIdx {
+				next = append(next, locked)
+			} else if ri < len(rolled) {
+				next = append(next, rolled[ri])
+				ri++
+			}
+		}
+		g.Affixes = next
+	}
+	return []Ev{
+		{K: "res", S: "stone", N: -stoneCost},
+		{K: "hero_essence", N: -essenceCost},
+		{K: "hero_gear_reforge", S: g.Slot, N: g.Id, V: g.Quality},
+	}, nil
+}
+
+// dismantleGear 熔炼一件未穿戴的法器，返还器魂与部分玄铁、灵石。
+func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
+	idx, g := h.gearByID(id)
+	if g == nil {
+		return nil, ErrAction
+	}
+	if h.isGearEquipped(id) {
+		return nil, ErrUnavailable
+	}
+	essence, refund := DismantleYield(g)
+	h.GearBag = slices.Delete(h.GearBag, idx, idx+1)
+	h.Essence += essence
+	evs := []Ev{
+		{K: "hero_gear_dismantle", S: g.Slot, N: g.Id, V: g.Quality},
+		{K: "hero_essence", N: essence},
+	}
+	return append(evs, s.gain(refund)...), nil
+}
+
+// RollGearDrop 在战胜强敌、首领、周天试炼或问心阶后按档位抽取法器掉落；行囊满时自动熔炼为器魂，绝不报错。
+func (h *Hero) RollGearDrop(s *Sect, realm int, tier string) []Ev {
+	if h == nil || s == nil {
+		return nil
+	}
+	chance := 0
+	catalyst := ""
+	switch tier {
+	case NodeBoss:
+		chance = 100
+		catalyst = RareLingzhi
+	case NodeElite:
+		chance = 60
+		catalyst = RareFruit
+	case NodeCombat:
+		chance = 35
+	default:
+		return nil
+	}
+	if !s.Rng.Chance(chance) {
+		return nil
+	}
+	r := min(max(realm, 0), MaxRealm)
+	level := min(max(r*2+2, 1), MaxRoomLevel)
+	odds := ForgeQualityOdds(level, catalyst)
+	quality := pickWeighted(&s.Rng, odds[:])
+	slot := EquipSlots[s.Rng.Intn(len(EquipSlots))]
+	g := rollGear(&s.Rng, slot, r, quality)
+
+	if len(h.GearBag) >= MaxGearBag {
+		essence, _ := DismantleYield(g)
+		h.Essence += essence
+		return []Ev{
+			{K: "hero_gear_overflow", S: g.Slot, N: essence, V: g.Quality},
+			{K: "hero_essence", N: essence},
+		}
+	}
+	h.NextGear++
+	g.Id = h.NextGear
+	h.GearBag = append(h.GearBag, g)
+	return []Ev{{K: "hero_gear_drop", S: g.Slot, N: g.Id, V: g.Quality}}
+}
+
+// EquipRulesOf 返回本命法器系统的完整规则。
+func EquipRulesOf() EquipRules {
+	catalysts := []EquipCatalystRule{
+		{Key: ""},
+		{Key: RareFruit, Rare: RareFruit},
+		{Key: RareLingzhi, Rare: RareLingzhi},
+		{Key: RareLotus, Rare: RareLotus},
+	}
+	odds := make(map[string][][EquipQualities]int, len(catalysts))
+	for _, cat := range catalysts {
+		levels := make([][EquipQualities]int, 0, MaxRoomLevel)
+		for lv := 1; lv <= MaxRoomLevel; lv++ {
+			levels = append(levels, ForgeQualityOdds(lv, cat.Key))
+		}
+		odds[cat.Key] = levels
+	}
+	sets := make([]EquipSetRule, Elements)
+	copy(sets, equipSetRules[:])
+	enhanceCosts := make([][]EquipEnhanceCost, EquipQualities)
+	for q := range EquipQualities {
+		steps := make([]EquipEnhanceCost, MaxGearEnhance)
+		for lv := range MaxGearEnhance {
+			ess, cost := EnhanceGearCost(q, lv)
+			steps[lv] = EquipEnhanceCost{Essence: ess, Cost: cost}
+		}
+		enhanceCosts[q] = steps
+	}
+	forgeCount := min(MaxRealm+1, len(forgeGearCosts))
+	return EquipRules{
+		Slots:             slices.Clone(EquipSlots),
+		Qualities:         EquipQualities,
+		MaxBag:            MaxGearBag,
+		MaxEnhance:        MaxGearEnhance,
+		EnhancePct:        EnhancePctPerLevel,
+		EnhanceCosts:      enhanceCosts,
+		ForgeCosts:        slices.Clone(forgeGearCosts[:forgeCount]),
+		ReforgeEssence:    slices.Clone(reforgeEssence[:]),
+		ReforgeStone:      slices.Clone(reforgeStone[:]),
+		ReforgeLockEssPct: ReforgeLockEssencePct,
+		ReforgeLockStnPct: ReforgeLockStonePct,
+		DismantleEssence:  slices.Clone(dismantleEssence[:]),
+		Catalysts:         catalysts,
+		Odds:              odds,
+		Sets:              sets,
+	}
+}

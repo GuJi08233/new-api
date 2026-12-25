@@ -37,11 +37,10 @@ mock.module('../../../helpers', () => ({
 
 const t = (key) => key;
 // 模块要在 mock.module 之后再加载，才会拿到假的 API。
-let gamePostOnce, requestReceiptFor, settleRequestReceipt;
+let gamePost, gamePostOnce, requestReceiptFor, settleRequestReceipt;
 beforeAll(async () => {
-  ({ gamePostOnce, requestReceiptFor, settleRequestReceipt } = await import(
-    './api'
-  ));
+  ({ gamePost, gamePostOnce, requestReceiptFor, settleRequestReceipt } =
+    await import('./api'));
 });
 
 describe('gamePostOnce', () => {
@@ -101,6 +100,31 @@ describe('gamePostOnce', () => {
     await gamePostOnce('/api/game/wendao/sect/action', { action: 'build' }, t);
     expect(sent).toHaveLength(2);
     expect(sent[1].body.request_id).not.toBe(sent[0].body.request_id);
+  });
+
+  test('gamePost preserves code and details for room_terms_changed', async () => {
+    const details = {
+      game: 'landlord',
+      stake: 10,
+      escrow: 20,
+      seats: 3,
+      rake_percent: 7,
+      move_seconds: 45,
+    };
+    replies = [
+      {
+        success: false,
+        code: 'room_terms_changed',
+        details,
+        message: 'terms changed',
+      },
+    ];
+    const result = await gamePost('/api/game/rooms/1/join', {}, t);
+    expect(result).toEqual({
+      error: 'terms changed',
+      code: 'room_terms_changed',
+      details,
+    });
   });
 
   // 重发也断了：照实告诉页面没有答复，由页面去读现在的样子。

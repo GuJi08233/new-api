@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ChevronRight,
@@ -46,14 +47,24 @@ import PhoneSheet from '../Sheet';
 import EnemyArt from '../art/EnemyArt';
 import ChapterScene from '../art/Scene';
 import TeamPicker, { readyTeam } from './TeamPicker';
+import { QinglanMotif } from './QinglanArt';
 import {
+  GUIXU_SEA_NODES,
+  GUIXU_SEA_SIDE,
+  QINGLAN_LAMP_NODES,
+  QINGLAN_LAMP_SIDE,
   getChapterText,
+  getGuixuEnemyNames,
+  getGuixuSeaMeta,
   getKeyText,
   getNodeKindNames,
   getNodeText,
+  getPostEpilogueHint,
+  getQinglanLampMeta,
   getSideText,
   storyLines,
 } from './text';
+import './qinglan.css';
 
 const KIND_ICONS = {
   story: BookOpen,
@@ -88,6 +99,8 @@ const MapPanel = ({
   selected,
   nodeSheetOpen = false,
   focus,
+  returnOrigin = null,
+  onReturnOrigin,
   onSelect,
   onCloseNode,
   onVisit,
@@ -98,9 +111,18 @@ const MapPanel = ({
   const chapters = getChapterText(t);
   const texts = getNodeText(t);
   const kinds = getNodeKindNames(t);
-  const nodes = info.nodes;
+  const qlMeta = getQinglanLampMeta(t);
+  const gxMeta = getGuixuSeaMeta(t);
+  const nodes = info.nodes || [];
+  const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
+  const qlNodes = nodes.filter((node) => node.side === QINGLAN_LAMP_SIDE);
+  const gxNodes = nodes.filter((node) => node.side === GUIXU_SEA_SIDE);
+  const hasQinglanLamp = qlNodes.length > 0;
+  const hasGuixuSea = gxNodes.length > 0;
+  const guixuUnlocked = (hero.nodes?.c5_epilogue?.clears || 0) > 0;
   const reached = Math.min(hero.realm, info.chapters - 1);
-  const selectedChapter = nodes.find((node) => node.id === selected)?.chapter;
+  const selectedNode = selected ? byId[selected] : null;
+  const selectedChapter = selectedNode?.chapter;
   const focusedChapter =
     typeof focus?.chapter === 'number' && focus.chapter >= 0
       ? Math.min(focus.chapter, reached)
@@ -108,6 +130,25 @@ const MapPanel = ({
   const [chapter, setChapter] = useState(
     selectedChapter ?? focusedChapter ?? reached,
   );
+  const [layer, setLayer] = useState(() => {
+    if (
+      hasQinglanLamp &&
+      (selectedNode?.side === QINGLAN_LAMP_SIDE ||
+        focus?.layer === QINGLAN_LAMP_SIDE ||
+        byId[focus?.node]?.side === QINGLAN_LAMP_SIDE)
+    ) {
+      return QINGLAN_LAMP_SIDE;
+    }
+    if (
+      hasGuixuSea &&
+      (selectedNode?.side === GUIXU_SEA_SIDE ||
+        focus?.layer === GUIXU_SEA_SIDE ||
+        byId[focus?.node]?.side === GUIXU_SEA_SIDE)
+    ) {
+      return GUIXU_SEA_SIDE;
+    }
+    return 'main';
+  });
   const viewportRef = useRef(null);
   const dragRef = useRef({
     active: false,
@@ -124,40 +165,169 @@ const MapPanel = ({
     if (prevReached.current !== reached) {
       prevReached.current = reached;
       setChapter(reached);
+      setLayer('main');
     }
   }, [reached]);
 
-  // 从顶上的目标点过来时选中的节点可能在前面的章节里，翻到那一章。只在选中的节点变了时翻，突破以后照常翻到新的一章。
+  // 从顶上的目标点或待办过来时，先按节点所属图层切换(主图或子图)，再定位到对应章节。
   useEffect(() => {
-    if (selectedChapter !== undefined && selectedChapter <= reached) {
-      setChapter(selectedChapter);
+    if (!selected) return;
+    const target = byId[selected];
+    if (!target) return;
+    if (target.side === QINGLAN_LAMP_SIDE && hasQinglanLamp) {
+      setChapter(0);
+      setLayer(QINGLAN_LAMP_SIDE);
+      return;
+    }
+    if (target.side === GUIXU_SEA_SIDE && hasGuixuSea) {
+      setChapter(4);
+      setLayer(GUIXU_SEA_SIDE);
+      return;
+    }
+    if (target.chapter <= reached) {
+      setChapter(target.chapter);
+      setLayer('main');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  }, [selected, hasQinglanLamp, hasGuixuSea]);
 
-  // 从世界地图点「去历练」时定位到对应地域的章节；同一条跳转只消费一次，避免突破后被旧跳转拉回前章。
+  // 从世界地图点「去历练」或「追查线索」时消费跳转指令，避免突破后被旧跳转拉回前章。
   const lastFocusSeq = useRef(null);
   useEffect(() => {
+    if (!focus?.seq || focus.seq === lastFocusSeq.current) return;
+    const focusNode = focus.node ? byId[focus.node] : null;
     if (
-      focus?.seq &&
-      focus.seq !== lastFocusSeq.current &&
-      typeof focus.chapter === 'number' &&
-      focus.chapter >= 0
+      hasQinglanLamp &&
+      (focus.layer === QINGLAN_LAMP_SIDE ||
+        focusNode?.side === QINGLAN_LAMP_SIDE)
     ) {
       lastFocusSeq.current = focus.seq;
-      setChapter(Math.min(focus.chapter, reached));
+      setChapter(0);
+      setLayer(QINGLAN_LAMP_SIDE);
+      return;
     }
-  }, [focus, reached]);
+    if (
+      hasGuixuSea &&
+      (focus.layer === GUIXU_SEA_SIDE || focusNode?.side === GUIXU_SEA_SIDE)
+    ) {
+      lastFocusSeq.current = focus.seq;
+      setChapter(4);
+      setLayer(GUIXU_SEA_SIDE);
+      return;
+    }
+    if (typeof focus.chapter === 'number' && focus.chapter >= 0) {
+      lastFocusSeq.current = focus.seq;
+      setChapter(Math.min(focus.chapter, reached));
+      setLayer('main');
+    }
+  }, [focus, reached, hasQinglanLamp, hasGuixuSea, byId]);
 
-  const shown = nodes.filter((node) => node.chapter === chapter);
-  const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
+  const inQinglanLayer = hasQinglanLamp && layer === QINGLAN_LAMP_SIDE;
+  const inGuixuLayer = hasGuixuSea && layer === GUIXU_SEA_SIDE;
+  // 主图过滤独立子图层(qinglan_lamp 与 guixu_sea)，保持 1-5 章节点布局与主线分母不变。
+  const shown = inQinglanLayer
+    ? qlNodes
+    : inGuixuLayer
+      ? gxNodes
+      : nodes.filter(
+          (node) =>
+            node.chapter === chapter &&
+            node.side !== QINGLAN_LAMP_SIDE &&
+            node.side !== GUIXU_SEA_SIDE,
+        );
   const fallback =
     shown.find((node) => nodeState(node, hero, now) === 'open') ||
     shown.find((node) => hero.open.includes(node.id)) ||
     shown[0];
   const current =
-    selected && byId[selected]?.chapter === chapter ? byId[selected] : fallback;
+    selected &&
+    byId[selected] &&
+    (inQinglanLayer
+      ? byId[selected].side === QINGLAN_LAMP_SIDE
+      : inGuixuLayer
+        ? byId[selected].side === GUIXU_SEA_SIDE
+        : byId[selected].chapter === chapter &&
+          byId[selected].side !== QINGLAN_LAMP_SIDE &&
+          byId[selected].side !== GUIXU_SEA_SIDE)
+      ? byId[selected]
+      : fallback;
   const currentId = current?.id || null;
+
+  const gxClearedCount = GUIXU_SEA_NODES.filter(
+    (id) => (hero.nodes[id]?.clears || 0) > 0,
+  ).length;
+  const gxStepStatusText = (node) => {
+    const st = nodeState(node, hero, now);
+    if (st === 'done' || st === 'repeat') {
+      const pick = hero.nodes[node.id]?.pick;
+      const pickedLabel = texts[node.id]?.options?.[pick]?.label;
+      if (pickedLabel) {
+        return t('已完成 · {{label}} · 点此回顾', { label: pickedLabel });
+      }
+      return node.kind === 'story'
+        ? t('已完成 · 点此回顾')
+        : t('已击破 · 点此再战');
+    }
+    if (st === 'open') return t('当前可前往');
+    if (node.id === 'gx_letter') return t('需先完成第五章尾声「问道于心」');
+    if (node.chapter > hero.realm) return t('需突破炼虚境');
+    const missing = (node.requires || []).filter(
+      (id) => !(hero.nodes[id]?.clears > 0),
+    );
+    if (missing.length > 0) {
+      return t('需先完成：{{nodes}}', {
+        nodes: missing.map((id) => texts[id]?.name || id).join('、'),
+      });
+    }
+    return t('尚未解锁');
+  };
+
+  const qlClearedCount = QINGLAN_LAMP_NODES.filter(
+    (id) => (hero.nodes[id]?.clears || 0) > 0,
+  ).length;
+  const qlPavilionDone = (hero.nodes.ql_pavilion?.clears || 0) > 0;
+  const qlWellDone = (hero.nodes.ql_well?.clears || 0) > 0;
+  const qlCaveDone = (hero.nodes.ql_cave?.clears || 0) > 0;
+  const qlReturnDone = (hero.nodes.ql_return?.clears || 0) > 0;
+  const qlWellPick = hero.nodes.ql_well?.pick || '';
+  const qlWellLandmarkTarget =
+    selected === 'ql_return' ||
+    qlCaveDone ||
+    qlReturnDone ||
+    hero.open.includes('ql_return')
+      ? 'ql_return'
+      : 'ql_well';
+  const qlWellLandmarkState = (() => {
+    if (hero.open.includes('ql_return') || hero.open.includes('ql_well')) {
+      return 'open';
+    }
+    if (qlReturnDone || qlWellDone) return 'done';
+    return 'locked';
+  })();
+  const qlStepStatusText = (node) => {
+    const st = nodeState(node, hero, now);
+    if (st === 'done') {
+      const pick = hero.nodes[node.id]?.pick;
+      const pickedLabel = texts[node.id]?.options?.[pick]?.label;
+      return pickedLabel
+        ? t('已完成 · {{label}} · 点此回顾', { label: pickedLabel })
+        : t('已完成 · 点此回顾');
+    }
+    if (st === 'open') return t('当前可前往');
+    if (node.id === 'ql_well') return t('需先到落枫镇');
+    if (node.id === 'ql_pavilion') {
+      return qlWellDone
+        ? t('山魈堵住了林道 · 需先过山魈作乱')
+        : t('需先探查落枫镇旧井并过山魈作乱');
+    }
+    if (node.id === 'ql_cave') return t('需先在黑松亭查明石碑线索');
+    if (node.id === 'ql_return') {
+      return qlCaveDone
+        ? t('需先平定雾隐谷的九幽裂隙')
+        : t('需先解开三纹石门并过九幽裂隙');
+    }
+    return t('尚未解锁');
+  };
 
   const centerOnNode = useCallback(
     (nodeId, behavior = 'auto') => {
@@ -188,9 +358,11 @@ const MapPanel = ({
 
   // 切章或选中指定节点时自动居中滚到目标节点，免去在画布里手动找路。
   useEffect(() => {
-    if (currentId) centerOnNode(currentId, 'auto');
+    if (!inQinglanLayer && !inGuixuLayer && currentId) {
+      centerOnNode(currentId, 'auto');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapter, currentId]);
+  }, [chapter, currentId, inQinglanLayer, inGuixuLayer]);
 
   const onPointerDown = (event) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
@@ -260,45 +432,347 @@ const MapPanel = ({
           <button
             type='button'
             role='tab'
-            aria-selected={chapter === index}
+            aria-selected={
+              !inQinglanLayer && !inGuixuLayer && chapter === index
+            }
             key={index}
-            className={`jn-chapter ${chapter === index ? 'is-active' : ''}`}
+            className={`jn-chapter ${!inQinglanLayer && !inGuixuLayer && chapter === index ? 'is-active' : ''}`}
             disabled={index > reached}
-            onClick={() => setChapter(index)}
+            onClick={() => {
+              setLayer('main');
+              setChapter(index);
+            }}
           >
             {index > reached && <Lock size={11} aria-hidden />}
             <span>{ch.name}</span>
           </button>
         ))}
+        {hasQinglanLamp && (
+          <button
+            type='button'
+            role='tab'
+            aria-selected={inQinglanLayer}
+            data-testid='journey-layer-qinglan'
+            className={`jn-chapter ${inQinglanLayer ? 'is-active' : ''}`}
+            onClick={() => {
+              setChapter(0);
+              setLayer(QINGLAN_LAMP_SIDE);
+            }}
+          >
+            <Sparkles size={11} aria-hidden />
+            <span>
+              {t('奇遇 · {{name}}', { name: qlMeta.title })} {qlClearedCount}/
+              {QINGLAN_LAMP_NODES.length}
+            </span>
+          </button>
+        )}
+        {hasGuixuSea && (guixuUnlocked || reached >= 4) && (
+          <button
+            type='button'
+            role='tab'
+            aria-selected={inGuixuLayer}
+            data-testid='journey-layer-guixu'
+            className={`jn-chapter ${inGuixuLayer ? 'is-active' : ''}`}
+            onClick={() => {
+              setChapter(4);
+              setLayer(GUIXU_SEA_SIDE);
+            }}
+          >
+            {guixuUnlocked ? (
+              <Compass size={11} aria-hidden />
+            ) : (
+              <Lock size={11} aria-hidden />
+            )}
+            <span>
+              {gxMeta.title} {gxClearedCount}/{GUIXU_SEA_NODES.length}
+            </span>
+          </button>
+        )}
       </div>
 
-      <div className={`jn-map-frame is-ch${chapter + 1}`}>
-        <div
-          ref={viewportRef}
-          className='jn-map-viewport'
-          data-testid='journey-map-viewport'
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onPointerLeave={endDrag}
-          onClickCapture={onClickCapture}
-        >
-          <div className={`jn-map jn-map-canvas is-ch${chapter + 1}`}>
-            <ChapterScene chapter={chapter} className='jn-map-scene' />
+      {inQinglanLayer ? (
+        <>
+          <div className='ql-layer-bar' data-testid='qinglan-submap-bar'>
+            <span className='ql-layer-crumb'>
+              {t('青岚山 › {{name}}', { name: qlMeta.title })}
+              <span className='jn-muted na-tabular-nums'>
+                {qlClearedCount}/{QINGLAN_LAMP_NODES.length}
+              </span>
+            </span>
+            <div className='ql-layer-actions'>
+              {returnOrigin?.part === 'world' && onReturnOrigin && (
+                <button
+                  type='button'
+                  className='ql-layer-btn'
+                  data-testid='qinglan-return-world'
+                  onClick={() => onReturnOrigin(returnOrigin)}
+                >
+                  <ArrowLeft size={12} aria-hidden />
+                  <span>{t('返回世界')}</span>
+                </button>
+              )}
+              <button
+                type='button'
+                className='ql-layer-btn'
+                data-testid='qinglan-back-ch1'
+                onClick={() => {
+                  setLayer('main');
+                  setChapter(0);
+                }}
+              >
+                <span>{t('第一章主图')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className='ql-submap-frame is-ch1'
+            data-testid='qinglan-submap-canvas'
+          >
+            <ChapterScene chapter={0} className='jn-map-scene' />
             <svg
               className='jn-map-lines'
               viewBox='0 0 100 100'
               preserveAspectRatio='none'
               aria-hidden
             >
-              {shown.flatMap((node) =>
-                node.requires
-                  .filter(
-                    (id) =>
-                      byId[id]?.chapter === chapter &&
-                      (byId[id].side || '') === (node.side || ''),
-                  )
+              <line
+                x1={18}
+                y1={72}
+                x2={43}
+                y2={32}
+                className={`is-side ${qlWellDone ? 'is-lit' : ''}`}
+              />
+              <line
+                x1={43}
+                y1={32}
+                x2={78}
+                y2={30}
+                className={`is-side ${qlPavilionDone ? 'is-lit' : ''}`}
+              />
+              <path
+                d='M 78 30 Q 62 76 18 72'
+                fill='none'
+                stroke={qlCaveDone ? 'var(--wd-red)' : 'var(--wd-ink)'}
+                strokeOpacity={qlCaveDone ? 0.78 : 0.35}
+                strokeWidth='1.6'
+                strokeDasharray={qlCaveDone ? undefined : '2 5'}
+                vectorEffect='non-scaling-stroke'
+              />
+            </svg>
+
+            {qlReturnDone &&
+              (qlWellPick === 'lamp' || qlWellPick === 'reflection') && (
+                <span className='ql-submap-motif'>
+                  <QinglanMotif kind={qlWellPick} />
+                  <span>{qlMeta.endings[qlWellPick]?.badge}</span>
+                </span>
+              )}
+
+            {/* 地标 1：落枫镇旧井 (18,72)，合并初访 ql_well 与回访 ql_return，避免重叠点击区 */}
+            {byId.ql_well && (
+              <button
+                type='button'
+                className={`jn-node ql-submap-node is-story is-${qlWellLandmarkState} is-side ${current?.id === 'ql_well' || current?.id === 'ql_return' ? 'is-selected' : ''}`}
+                style={{ left: '18%', top: '72%' }}
+                aria-label={texts.ql_well.place}
+                data-node-id={qlWellLandmarkTarget}
+                data-testid='ql-landmark-well'
+                onClick={() => onSelect(qlWellLandmarkTarget)}
+              >
+                <span className='jn-node-dot'>
+                  {qlWellLandmarkState === 'locked' ? (
+                    <Lock size={15} aria-hidden />
+                  ) : (
+                    <BookOpen size={15} aria-hidden />
+                  )}
+                  {qlWellLandmarkState === 'done' && (
+                    <Check size={10} className='jn-node-check' aria-hidden />
+                  )}
+                </span>
+                <span className='jn-node-name'>{texts.ql_well.place}</span>
+                <span className='ql-submap-place'>
+                  {qlReturnDone
+                    ? t('初访 · 回灯')
+                    : qlCaveDone
+                      ? t('回到旧井')
+                      : texts.ql_well.name}
+                </span>
+              </button>
+            )}
+
+            {/* 地标 2：黑松亭 (43,32) */}
+            {byId.ql_pavilion &&
+              (() => {
+                const st = nodeState(byId.ql_pavilion, hero, now);
+                return (
+                  <button
+                    type='button'
+                    className={`jn-node ql-submap-node is-story is-${st} is-side ${current?.id === 'ql_pavilion' ? 'is-selected' : ''}`}
+                    style={{ left: '43%', top: '32%' }}
+                    aria-label={texts.ql_pavilion.place}
+                    data-node-id='ql_pavilion'
+                    data-testid='ql-landmark-pavilion'
+                    onClick={() => onSelect('ql_pavilion')}
+                  >
+                    <span className='jn-node-dot'>
+                      {st === 'locked' ? (
+                        <Lock size={15} aria-hidden />
+                      ) : (
+                        <BookOpen size={15} aria-hidden />
+                      )}
+                      {st === 'done' && (
+                        <Check
+                          size={10}
+                          className='jn-node-check'
+                          aria-hidden
+                        />
+                      )}
+                    </span>
+                    <span className='jn-node-name'>
+                      {texts.ql_pavilion.place}
+                    </span>
+                    <span className='ql-submap-place'>
+                      {texts.ql_pavilion.name}
+                    </span>
+                  </button>
+                );
+              })()}
+
+            {/* 地标 3：古修洞府 (78,30)，未过黑松亭时只显示「未知地点」 */}
+            {byId.ql_cave &&
+              (() => {
+                const st = nodeState(byId.ql_cave, hero, now);
+                const label = qlPavilionDone
+                  ? texts.ql_cave.place
+                  : qlMeta.unknownPlace;
+                return (
+                  <button
+                    type='button'
+                    className={`jn-node ql-submap-node is-story is-${st} is-side ${current?.id === 'ql_cave' ? 'is-selected' : ''}`}
+                    style={{ left: '78%', top: '30%' }}
+                    aria-label={label}
+                    data-node-id='ql_cave'
+                    data-testid='ql-landmark-cave'
+                    onClick={() => onSelect('ql_cave')}
+                  >
+                    <span className='jn-node-dot'>
+                      {st === 'locked' ? (
+                        <Lock size={15} aria-hidden />
+                      ) : (
+                        <BookOpen size={15} aria-hidden />
+                      )}
+                      {st === 'done' && (
+                        <Check
+                          size={10}
+                          className='jn-node-check'
+                          aria-hidden
+                        />
+                      )}
+                    </span>
+                    <span className='jn-node-name'>{label}</span>
+                    {qlPavilionDone && (
+                      <span className='ql-submap-place'>
+                        {texts.ql_cave.name}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
+          </div>
+
+          <ol className='ql-step-list' data-testid='qinglan-step-list'>
+            {qlNodes.map((node, index) => {
+              const st = nodeState(node, hero, now);
+              const own = texts[node.id];
+              const hideCave = node.id === 'ql_cave' && !qlPavilionDone;
+              const placeTitle = hideCave ? qlMeta.unknownPlace : own.place;
+              const stepTitle = hideCave ? t('尚待查明') : own.name;
+              return (
+                <li key={node.id}>
+                  <button
+                    type='button'
+                    className={`ql-step-item is-${st} ${current?.id === node.id ? 'is-selected' : ''}`}
+                    data-testid={`ql-step-${node.id}`}
+                    onClick={() => onSelect(node.id)}
+                  >
+                    <span className='ql-step-num na-tabular-nums'>
+                      {st === 'done' ? (
+                        <Check size={13} aria-hidden />
+                      ) : (
+                        index + 1
+                      )}
+                    </span>
+                    <span className='ql-step-body'>
+                      <span className='ql-step-head'>
+                        <strong>{placeTitle}</strong>
+                        <small>{stepTitle}</small>
+                      </span>
+                      <span className='ql-step-status'>
+                        {qlStepStatusText(node)}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={14}
+                      className='jn-frontier-go'
+                      aria-hidden
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : inGuixuLayer ? (
+        <>
+          <div className='ql-layer-bar' data-testid='guixu-submap-bar'>
+            <span className='ql-layer-crumb'>
+              {t('{{sub}} › {{name}}', {
+                sub: gxMeta.subtitle,
+                name: gxMeta.title,
+              })}
+              <span className='jn-muted na-tabular-nums'>
+                {gxClearedCount}/{GUIXU_SEA_NODES.length}
+              </span>
+            </span>
+            <div className='ql-layer-actions'>
+              {hero.steps >= 50 && (
+                <span
+                  className='wd-guixu-steps-badge'
+                  data-testid='guixu-summit-badge'
+                >
+                  <Sparkles size={11} aria-hidden />
+                  <span>{gxMeta.summitBadge}</span>
+                </span>
+              )}
+              <button
+                type='button'
+                className='ql-layer-btn'
+                data-testid='guixu-back-ch5'
+                onClick={() => {
+                  setLayer('main');
+                  setChapter(4);
+                }}
+              >
+                <span>{t('第五章主图')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className='ql-submap-frame is-ch5 is-guixu'
+            data-testid='guixu-submap-canvas'
+          >
+            <ChapterScene chapter={4} className='jn-map-scene' />
+            <svg
+              className='jn-map-lines'
+              viewBox='0 0 100 100'
+              preserveAspectRatio='none'
+              aria-hidden
+            >
+              {gxNodes.flatMap((node) =>
+                (node.requires || [])
+                  .filter((id) => byId[id]?.side === GUIXU_SEA_SIDE)
                   .map((id) => {
                     const from = texts[id];
                     const to = texts[node.id];
@@ -310,75 +784,206 @@ const MapPanel = ({
                         y1={from.y}
                         x2={to.x}
                         y2={to.y}
-                        className={`${lit ? 'is-lit' : ''} ${node.side ? 'is-side' : ''}`}
+                        className={`is-side ${lit ? 'is-lit' : ''}`}
                       />
                     );
                   }),
               )}
             </svg>
-            {shown.map((node) => {
-              const state = nodeState(node, hero, now);
-              const Icon = state === 'locked' ? Lock : KIND_ICONS[node.kind];
-              const pos = texts[node.id];
+
+            {gxNodes.map((node) => {
+              const st = nodeState(node, hero, now);
+              const Icon = st === 'locked' ? Lock : KIND_ICONS[node.kind];
+              const own = texts[node.id];
               return (
                 <button
                   type='button'
                   key={node.id}
-                  className={`jn-node is-${node.kind} is-${state} ${node.side ? 'is-side' : ''} ${current?.id === node.id ? 'is-selected' : ''}`}
-                  style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                  aria-label={pos.name}
+                  className={`jn-node ql-submap-node is-${node.kind} is-${st} is-side ${current?.id === node.id ? 'is-selected' : ''}`}
+                  style={{ left: `${own.x}%`, top: `${own.y}%` }}
+                  aria-label={own.name}
                   data-node-id={node.id}
+                  data-testid={`gx-landmark-${node.id}`}
                   onClick={() => onSelect(node.id)}
                 >
                   <span className='jn-node-dot'>
-                    <Icon size={node.kind === 'boss' ? 19 : 15} aria-hidden />
-                    {state === 'done' || state === 'repeat' ? (
+                    <Icon size={node.kind === 'boss' ? 18 : 15} aria-hidden />
+                    {(st === 'done' || st === 'repeat') && (
                       <Check size={10} className='jn-node-check' aria-hidden />
-                    ) : null}
+                    )}
                   </span>
-                  <span className='jn-node-name'>{pos.name}</span>
+                  <span className='jn-node-name'>{own.name}</span>
+                  {st === 'locked' && node.chapter > hero.realm ? (
+                    <span className='ql-submap-place'>{t('需突破炼虚境')}</span>
+                  ) : (
+                    own.place &&
+                    own.place !== own.name && (
+                      <span className='ql-submap-place'>{own.place}</span>
+                    )
+                  )}
                 </button>
               );
             })}
           </div>
-        </div>
 
-        <div className='jn-map-overlay-hud'>
-          <span className='jn-map-progress na-tabular-nums'>
-            {chapters[chapter]?.place} · {clearedMain}/{mainNodes.length}
-          </span>
-          {currentId && (
+          <ol className='ql-step-list' data-testid='guixu-step-list'>
+            {gxNodes.map((node, index) => {
+              const st = nodeState(node, hero, now);
+              const own = texts[node.id];
+              return (
+                <li key={node.id}>
+                  <button
+                    type='button'
+                    className={`ql-step-item is-${st} ${current?.id === node.id ? 'is-selected' : ''}`}
+                    data-testid={`gx-step-${node.id}`}
+                    onClick={() => onSelect(node.id)}
+                  >
+                    <span className='ql-step-num na-tabular-nums'>
+                      {st === 'done' || st === 'repeat' ? (
+                        <Check size={13} aria-hidden />
+                      ) : (
+                        index + 1
+                      )}
+                    </span>
+                    <span className='ql-step-body'>
+                      <span className='ql-step-head'>
+                        <strong>{own.name}</strong>
+                        <small>{kinds[node.kind]}</small>
+                      </span>
+                      <span className='ql-step-status'>
+                        {gxStepStatusText(node)}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={14}
+                      className='jn-frontier-go'
+                      aria-hidden
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <>
+          <div className={`jn-map-frame is-ch${chapter + 1}`}>
+            <div
+              ref={viewportRef}
+              className='jn-map-viewport'
+              data-testid='journey-map-viewport'
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onPointerLeave={endDrag}
+              onClickCapture={onClickCapture}
+            >
+              <div className={`jn-map jn-map-canvas is-ch${chapter + 1}`}>
+                <ChapterScene chapter={chapter} className='jn-map-scene' />
+                <svg
+                  className='jn-map-lines'
+                  viewBox='0 0 100 100'
+                  preserveAspectRatio='none'
+                  aria-hidden
+                >
+                  {shown.flatMap((node) =>
+                    node.requires
+                      .filter(
+                        (id) =>
+                          byId[id]?.chapter === chapter &&
+                          (byId[id].side || '') === (node.side || ''),
+                      )
+                      .map((id) => {
+                        const from = texts[id];
+                        const to = texts[node.id];
+                        const lit = (hero.nodes[id]?.clears || 0) > 0;
+                        return (
+                          <line
+                            key={`${id}-${node.id}`}
+                            x1={from.x}
+                            y1={from.y}
+                            x2={to.x}
+                            y2={to.y}
+                            className={`${lit ? 'is-lit' : ''} ${node.side ? 'is-side' : ''}`}
+                          />
+                        );
+                      }),
+                  )}
+                </svg>
+                {shown.map((node) => {
+                  const state = nodeState(node, hero, now);
+                  const Icon =
+                    state === 'locked' ? Lock : KIND_ICONS[node.kind];
+                  const pos = texts[node.id];
+                  return (
+                    <button
+                      type='button'
+                      key={node.id}
+                      className={`jn-node is-${node.kind} is-${state} ${node.side ? 'is-side' : ''} ${current?.id === node.id ? 'is-selected' : ''}`}
+                      style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+                      aria-label={pos.name}
+                      data-node-id={node.id}
+                      onClick={() => onSelect(node.id)}
+                    >
+                      <span className='jn-node-dot'>
+                        <Icon
+                          size={node.kind === 'boss' ? 19 : 15}
+                          aria-hidden
+                        />
+                        {state === 'done' || state === 'repeat' ? (
+                          <Check
+                            size={10}
+                            className='jn-node-check'
+                            aria-hidden
+                          />
+                        ) : null}
+                      </span>
+                      <span className='jn-node-name'>{pos.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className='jn-map-overlay-hud'>
+              <span className='jn-map-progress na-tabular-nums'>
+                {chapters[chapter]?.place} · {clearedMain}/{mainNodes.length}
+              </span>
+              {currentId && (
+                <button
+                  type='button'
+                  className='jn-map-locate'
+                  aria-label={t('定位当前')}
+                  title={t('定位当前')}
+                  onClick={() => centerOnNode(currentId, 'smooth')}
+                >
+                  <Compass size={14} aria-hidden />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {current && currentOwn && (
             <button
               type='button'
-              className='jn-map-locate'
-              aria-label={t('定位当前')}
-              title={t('定位当前')}
-              onClick={() => centerOnNode(currentId, 'smooth')}
+              className={`jn-frontier-bar is-${current.kind} is-${currentState}`}
+              data-testid='journey-frontier-btn'
+              onClick={() => onSelect(current.id)}
             >
-              <Compass size={14} aria-hidden />
+              <span className='jn-frontier-icon'>
+                <CurrentIcon size={15} aria-hidden />
+              </span>
+              <span className='jn-frontier-meta'>
+                <strong className='jn-frontier-name'>{currentOwn.name}</strong>
+                <span className='jn-frontier-sub'>
+                  {kinds[current.kind]} · {t('点选节点查看详情')}
+                </span>
+              </span>
+              <ChevronRight size={15} className='jn-frontier-go' aria-hidden />
             </button>
           )}
-        </div>
-      </div>
-
-      {current && currentOwn && (
-        <button
-          type='button'
-          className={`jn-frontier-bar is-${current.kind} is-${currentState}`}
-          data-testid='journey-frontier-btn'
-          onClick={() => onSelect(current.id)}
-        >
-          <span className='jn-frontier-icon'>
-            <CurrentIcon size={15} aria-hidden />
-          </span>
-          <span className='jn-frontier-meta'>
-            <strong className='jn-frontier-name'>{currentOwn.name}</strong>
-            <span className='jn-frontier-sub'>
-              {kinds[current.kind]} · {t('点选节点查看详情')}
-            </span>
-          </span>
-          <ChevronRight size={15} className='jn-frontier-go' aria-hidden />
-        </button>
+        </>
       )}
 
       {current && (
@@ -387,6 +992,18 @@ const MapPanel = ({
           open={Boolean(nodeSheetOpen)}
           onClose={onCloseNode}
           onStory={onStory}
+          onJumpNode={(targetId) => {
+            const target = byId[targetId];
+            if (
+              target &&
+              target.side !== QINGLAN_LAMP_SIDE &&
+              target.side !== GUIXU_SEA_SIDE
+            ) {
+              setLayer('main');
+              setChapter(Math.min(target.chapter, reached));
+            }
+            onSelect(targetId);
+          }}
           info={info}
           node={current}
           hero={hero}
@@ -405,6 +1022,7 @@ const NodeDetailSheet = ({
   open,
   onClose,
   onStory,
+  onJumpNode,
   info,
   node,
   hero,
@@ -422,30 +1040,60 @@ const NodeDetailSheet = ({
   const kinds = getNodeKindNames(t);
   const keys = getKeyText(t);
   const chapters = getChapterText(t);
-  const enemyNames = getEnemyNames(t);
+  const enemyNames = { ...getEnemyNames(t), ...getGuixuEnemyNames(t) };
   const sides = getSideText(t);
+  const qlMeta = getQinglanLampMeta(t);
   const own = texts[node.id];
   const clears = hero.nodes[node.id]?.clears || 0;
   const first = clears === 0;
   const picked = own.options?.[hero.nodes[node.id]?.pick];
-  const lines = storyLines(node.id, own, hero.nodes);
+  const lines = storyLines(node.id, own, hero.nodes, hero);
   const fights = ['combat', 'elite', 'boss'].includes(node.kind);
   const Icon = KIND_ICONS[node.kind];
 
+  const isQlCave = node.id === 'ql_cave';
+  const qlPavilionDone = (hero.nodes.ql_pavilion?.clears || 0) > 0;
+  const hideCaveDetails = isQlCave && !qlPavilionDone;
+  const isQlWellLandmark = node.id === 'ql_well' || node.id === 'ql_return';
+  const qlWellCleared = (hero.nodes.ql_well?.clears || 0) > 0;
+  const qlReturnCleared = (hero.nodes.ql_return?.clears || 0) > 0;
+  const qlWellPick = hero.nodes.ql_well?.pick || '';
+  const byId = Object.fromEntries((info.nodes || []).map((n) => [n.id, n]));
+
   let lock = '';
+  let missingMainReq = null;
   if (state === 'locked') {
     if (node.chapter > hero.realm) {
-      lock = t('要先突破到{{realm}}才能进入{{chapter}}', {
-        realm: sectText.realms[node.chapter],
-        chapter: chapters[node.chapter]?.place,
-      });
+      lock =
+        node.side === GUIXU_SEA_SIDE
+          ? t('需突破炼虚境方可潜入此深海节点')
+          : t('要先突破到{{realm}}才能进入{{chapter}}', {
+              realm: sectText.realms[node.chapter],
+              chapter: chapters[node.chapter]?.place,
+            });
     } else {
       const missing = node.requires.filter(
         (id) => !(hero.nodes[id]?.clears > 0),
       );
-      lock = t('先走过：{{nodes}}', {
-        nodes: missing.map((id) => texts[id]?.name).join('、'),
-      });
+      missingMainReq = missing.find(
+        (id) => byId[id] && !byId[id].side && hero.open.includes(id),
+      );
+      if (!missingMainReq) {
+        missingMainReq = missing.find((id) => byId[id] && !byId[id].side);
+      }
+      if (node.id === 'ql_well') {
+        lock = t('先到落枫镇');
+      } else if (
+        node.id === 'ql_pavilion' &&
+        missing.includes('c1_imps') &&
+        qlWellCleared
+      ) {
+        lock = t('山魈堵住了林道 · 先平定山魈作乱');
+      } else {
+        lock = t('先走过：{{nodes}}', {
+          nodes: missing.map((id) => texts[id]?.name || id).join('、'),
+        });
+      }
     }
   }
 
@@ -458,9 +1106,36 @@ const NodeDetailSheet = ({
     (first && (node.relic || node.potions?.length || node.key));
   const repeatsLeft = hero.repeats_left;
 
+  const openWellReview = (targetId) => {
+    const targetText = texts[targetId];
+    if (!targetText) return;
+    onClose?.();
+    onStory({
+      lines: storyLines(targetId, targetText, hero.nodes),
+      chapter: 0,
+      title: targetText.name,
+      doneLabel: t('合上'),
+    });
+  };
+
   const footer = (
     <div className='jn-detail-actions'>
       {lock && <span className='jn-lock'>{lock}</span>}
+      {lock &&
+        missingMainReq &&
+        node.side === QINGLAN_LAMP_SIDE &&
+        onJumpNode && (
+          <Button
+            size='small'
+            theme='light'
+            data-testid='ql-jump-prereq'
+            onClick={() => onJumpNode(missingMainReq)}
+          >
+            {t('前往{{name}}', {
+              name: texts[missingMainReq]?.name || missingMainReq,
+            })}
+          </Button>
+        )}
       {state === 'cooling' && (
         <span className='jn-lock'>
           {t('{{left}}后可以再来', {
@@ -468,7 +1143,47 @@ const NodeDetailSheet = ({
           })}
         </span>
       )}
-      {node.kind === 'story' && state === 'open' && (
+      {node.kind === 'story' && state === 'open' && isQlCave && (
+        <Button
+          theme='solid'
+          disabled={busy}
+          data-testid='ql-cave-start'
+          onClick={() => {
+            onClose?.();
+            onStory({
+              lines,
+              chapter: node.chapter,
+              title: own.name,
+              doneLabel: t('确认点亮'),
+              puzzle: {
+                kind: 'qinglan_cave',
+                wellPick: qlWellPick,
+                cavePick: hero.nodes.ql_cave?.pick || '',
+                review: false,
+              },
+              onDone: async (choice) => {
+                if (!choice) return false;
+                const data = await onVisit(node.id, choice);
+                if (!data) return false;
+                const resolved = data.hero?.nodes?.[node.id]?.pick || choice;
+                const after = own.options?.[resolved]?.after;
+                if (after?.length) {
+                  onStory({
+                    lines: after,
+                    chapter: node.chapter,
+                    title: own.name,
+                    doneLabel: t('继续'),
+                  });
+                }
+                return true;
+              },
+            });
+          }}
+        >
+          {t('前往')}
+        </Button>
+      )}
+      {node.kind === 'story' && state === 'open' && !isQlCave && (
         <Button
           theme='solid'
           disabled={busy}
@@ -484,7 +1199,7 @@ const NodeDetailSheet = ({
                 key: option.key,
                 label: own.options?.[option.key]?.label,
                 hint: [
-                  ...Object.entries(option.reward)
+                  ...Object.entries(option.reward || {})
                     .filter(([, n]) => n > 0)
                     .map(
                       ([res, n]) =>
@@ -493,17 +1208,31 @@ const NodeDetailSheet = ({
                   ...Object.entries(option.pills || {}).map(
                     ([pill, n]) => `${sectText.pills[pill]?.name} ×${n}`,
                   ),
+                  ...Object.entries(option.rare || {}).map(
+                    ([rare, n]) => `${sectText.rares[rare]} ×${n}`,
+                  ),
                 ].join(' · '),
               })),
               onDone: async (choice) => {
                 const data = await onVisit(node.id, choice);
                 if (data && choice) {
-                  onStory({
-                    lines: own.options[choice].after,
-                    chapter: node.chapter,
-                    title: own.name,
-                    doneLabel: t('继续'),
-                  });
+                  const resolved = data.hero?.nodes?.[node.id]?.pick || choice;
+                  const after = own.options?.[resolved]?.after;
+                  const summitExtra =
+                    node.id === 'gx_stele' &&
+                    hero?.steps >= 50 &&
+                    own.summitBonus?.length
+                      ? own.summitBonus
+                      : [];
+                  const combined = [...(after || []), ...summitExtra];
+                  if (combined.length) {
+                    onStory({
+                      lines: combined,
+                      chapter: node.chapter,
+                      title: own.name,
+                      doneLabel: t('继续'),
+                    });
+                  }
                 }
               },
             });
@@ -522,6 +1251,14 @@ const NodeDetailSheet = ({
               chapter: node.chapter,
               title: own.name,
               doneLabel: t('合上'),
+              puzzle: isQlCave
+                ? {
+                    kind: 'qinglan_cave',
+                    wellPick: qlWellPick,
+                    cavePick: hero.nodes.ql_cave?.pick || '',
+                    review: true,
+                  }
+                : undefined,
             });
           }}
         >
@@ -545,7 +1282,7 @@ const NodeDetailSheet = ({
             if (first && own.intro) {
               onStory({
                 lines: own.intro,
-                chapter: node.chapter,
+                chapter: Math.min(node.chapter, 4),
                 title: own.name,
                 doneLabel: t('开战'),
                 onDone: fight,
@@ -568,7 +1305,7 @@ const NodeDetailSheet = ({
       title={
         <span className='jn-node-sheet-title'>
           <Icon size={16} aria-hidden />
-          <span>{own.name}</span>
+          <span>{hideCaveDetails ? qlMeta.unknownPlace : own.name}</span>
         </span>
       }
       headerExtra={
@@ -594,13 +1331,80 @@ const NodeDetailSheet = ({
             )}
           </div>
         )}
-        <p className='jn-desc'>{own.desc || own.lines?.[0]?.text}</p>
-        {node.options?.length > 0 && (
+        <p className='jn-desc'>
+          {hideCaveDetails
+            ? t('黑松林深处尚有一处未知地点，先去黑松亭查明石碑上的线索。')
+            : own.desc || own.lines?.[0]?.text}
+        </p>
+        {node.id === 'c5_epilogue' && clears > 0 && (
+          <p className='jn-muted' data-testid='epilogue-identity-hint'>
+            {getPostEpilogueHint(t, hero.identity)}
+          </p>
+        )}
+        {node.options?.length > 0 && !hideCaveDetails && (
           <p className='jn-muted'>
             {picked
-              ? t('当时的抉择：{{label}}', { label: picked.label })
-              : t('这一段要做一个抉择，选哪一边各有所得')}
+              ? isQlCave
+                ? t('已解开的石门次序：{{label}}', { label: picked.label })
+                : t('当时的抉择：{{label}}', { label: picked.label })
+              : clears > 0 && node.side === QINGLAN_LAMP_SIDE
+                ? t('缺少当初的抉择记录，无法还原该分支。')
+                : isQlCave
+                  ? t('需依黑松亭石碑的线索依次点亮「松、月、泉」三枚刻纹')
+                  : t('这一段要做一个抉择，选哪一边各有所得')}
           </p>
+        )}
+        {isQlWellLandmark && qlReturnCleared && (
+          <div className='ql-ending-card' data-testid='ql-ending-motif'>
+            <div className='ql-world-motif'>
+              <QinglanMotif
+                kind={
+                  qlWellPick === 'lamp' || qlWellPick === 'reflection'
+                    ? qlWellPick
+                    : 'well'
+                }
+              />
+            </div>
+            <div>
+              <strong>
+                {qlMeta.endings[qlWellPick]?.badge || t('井底回灯')}
+              </strong>
+              <p>
+                {qlMeta.endings[qlWellPick]?.summary ||
+                  t('旧井抉择记录缺失，暂时无法还原回访镇景。')}
+              </p>
+            </div>
+          </div>
+        )}
+        {isQlWellLandmark && qlWellCleared && (
+          <div className='ql-dual-review' data-testid='ql-well-dual-review'>
+            <div className='ql-dual-review-head'>
+              <strong>{t('落枫镇旧井 · 回忆')}</strong>
+              <span className='jn-muted'>
+                {qlReturnCleared ? t('保留初访与回访两段') : t('已记录初访')}
+              </span>
+            </div>
+            <div className='ql-dual-review-btns'>
+              <Button
+                size='small'
+                disabled={busy}
+                data-testid='ql-review-well'
+                onClick={() => openWellReview('ql_well')}
+              >
+                {t('回顾初访 · 井中灯')}
+              </Button>
+              {qlReturnCleared && (
+                <Button
+                  size='small'
+                  disabled={busy}
+                  data-testid='ql-review-return'
+                  onClick={() => openWellReview('ql_return')}
+                >
+                  {t('回顾回访 · 回灯')}
+                </Button>
+              )}
+            </div>
+          </div>
         )}
         {fights && (
           <div className='jn-enemies'>

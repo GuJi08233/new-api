@@ -29,6 +29,7 @@ import {
   CalendarDays,
   Check,
   Castle,
+  ChevronDown,
   ChevronRight,
   ChevronUp,
   ClipboardCheck,
@@ -52,9 +53,14 @@ import { readGameStorage, writeGameStorage } from '../common/gameStorage';
 import { gamePost } from '../common/api';
 import { REGION_IDS, getRegionText } from './duel/text';
 import { getRealmNames, getResourceNames } from '../sect/text';
-import { ReturnReport, agendaTarget } from './AgendaReport';
+import {
+  ReturnReport,
+  agendaTarget,
+  selectSummitRecommendation,
+  splitGuideSteps,
+} from './AgendaReport';
 import { getChapterText, getKeyText, getNodeText } from './journey/text';
-import { CAVE_TODO_KEYS, todoPartOf } from './store';
+import { CAVE_TODO_KEYS, todoPartOf, useWendao } from './store';
 
 // 问道页顶上的一条：主角眼下的主目标，和三个板块里现在就能处理的几件事(GET /api/game/wendao/agenda，按急迫程度排好)。
 // 点一下跳到对应的板块与页签；能不能做仍以那边的按钮与服务端为准。
@@ -203,7 +209,7 @@ export const goalText = (goal, t, text) => {
     case 'steps':
       return t('登问心阶第 {{n}} 级', { n: goal.n });
     case 'summit':
-      return t('问心阶已经登顶，宗门与秘境里还有许多事可做');
+      return t('问心无愧');
     default:
       return '';
   }
@@ -279,8 +285,19 @@ const Agenda = ({
   onGo,
   hideReturnReport = false,
   defaultExpanded = false,
+  hero: heroProp,
+  worldState: worldStateProp,
+  res: resProp,
 }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const hero = heroProp !== undefined ? heroProp : shell?.heroState?.hero || null;
+  const worldState =
+    worldStateProp !== undefined ? worldStateProp : shell?.worldState || null;
+  const res =
+    resProp !== undefined
+      ? resProp
+      : shell?.heroState?.res ?? shell?.sectState?.sect?.res ?? null;
   const text = useMemo(
     () => ({
       chapters: getChapterText(t),
@@ -295,7 +312,8 @@ const Agenda = ({
   );
   const uid = getUserIdFromLocalStorage();
   const [expanded, setExpanded] = useState(defaultExpanded);
-  // 收起或展开过就照那次的来；没动过时，主角已经筑基的老玩家默认收着，只留一枚「入门 n/7」。
+  const [pathExpanded, setPathExpanded] = useState(true);
+  // 收起或展开过就照那次的来；没动过时，主角已经筑基的老玩家默认收着，只留一枚「入门 n/4」。
   const [guideHidden, setGuideHidden] = useState(
     () => readGameStorage(guideHiddenKey(uid)).value,
   );
@@ -336,7 +354,7 @@ const Agenda = ({
     agenda.back.id !== backSeen
       ? agenda.back
       : null;
-  const guide = agenda.guide || [];
+  const { steps: guide, legacyPath } = splitGuideSteps(agenda.guide);
   const next = guide.find((step) => !step.done);
   const doneSteps = guide.filter((step) => step.done).length;
   const guideCollapsed =
@@ -345,6 +363,41 @@ const Agenda = ({
     writeGameStorage(guideHiddenKey(uid), hidden);
     setGuideHidden(hidden);
   };
+
+  const hasFirstWin = Boolean(
+    (hero?.stats?.wins || 0) > 0 ||
+      guide.some((step) => step.key === 'win' && step.done),
+  );
+  const showPathOption = Boolean(
+    hasFirstWin &&
+      (hero
+        ? hero.identity === 'loose'
+        : Boolean(legacyPath && !legacyPath.done)),
+  );
+  const atJindan = (hero?.realm ?? 0) >= 2;
+  const currentStone = res?.stone;
+  const continueTarget =
+    goal?.part === 'journey' && goal.key !== 'create'
+      ? agendaTarget(goal)
+      : { part: 'journey', tab: 'map' };
+
+  const summitRec = selectSummitRecommendation({
+    agenda,
+    hero,
+    worldState,
+    t,
+    text,
+  });
+  const goalDisplay = summitRec
+    ? t('{{title}} · {{next}}', {
+        title: summitRec.title,
+        next: summitRec.primary.label,
+      })
+    : goalText(goal, t, text);
+  const goalJumpTarget = summitRec
+    ? summitRec.primary.target
+    : agendaTarget(goal);
+
   return (
     <div className='wd-agenda'>
       {back && (
@@ -363,13 +416,39 @@ const Agenda = ({
         <button
           type='button'
           className='wd-goal'
-          onClick={() => onGo(agendaTarget(goal))}
+          data-testid='agenda-goal-btn'
+          onClick={() => onGo(goalJumpTarget)}
         >
           <Compass size={16} aria-hidden />
           <span className='wd-goal-label'>{t('当前目标')}</span>
-          <strong className='wd-goal-text'>{goalText(goal, t, text)}</strong>
+          <strong className='wd-goal-text'>{goalDisplay}</strong>
           <ChevronRight size={16} aria-hidden className='wd-goal-go' />
         </button>
+        {summitRec?.isFallback && (
+          <div
+            className='wd-summit-actions'
+            data-testid='agenda-summit-fallback'
+          >
+            <button
+              type='button'
+              className='wd-guide-go'
+              data-testid='agenda-summit-steps'
+              onClick={() => onGo(summitRec.primary.target)}
+            >
+              {summitRec.primary.label}
+              <ChevronRight size={14} aria-hidden />
+            </button>
+            <button
+              type='button'
+              className='wd-path-secondary'
+              data-testid='agenda-summit-world'
+              onClick={() => onGo(summitRec.secondary.target)}
+            >
+              {summitRec.secondary.label}
+              <ChevronRight size={14} aria-hidden />
+            </button>
+          </div>
+        )}
         {todos.length > 0 ? (
           <ul className='wd-todos' aria-label={t('待办')}>
             {shown.map((todo) => {
@@ -469,6 +548,84 @@ const Agenda = ({
               <ChevronRight size={14} aria-hidden />
             </button>
           </div>
+        </section>
+      )}
+      {showPathOption && (
+        <section
+          className='wd-guide wd-path-option'
+          aria-label={t('选择修行方式')}
+          data-testid='agenda-path-optional'
+        >
+          <header className='wd-guide-head'>
+            <strong>{t('选择修行方式')}</strong>
+            <span className='wd-guide-count'>{t('可选')}</span>
+            <button
+              type='button'
+              className='wd-guide-hide'
+              aria-expanded={pathExpanded}
+              data-testid='agenda-path-toggle'
+              onClick={() => setPathExpanded((open) => !open)}
+            >
+              {pathExpanded ? (
+                <>
+                  {t('收起')}
+                  <ChevronUp size={12} aria-hidden />
+                </>
+              ) : (
+                <>
+                  {t('展开')}
+                  <ChevronDown size={12} aria-hidden />
+                </>
+              )}
+            </button>
+          </header>
+          {pathExpanded && (
+            <div className='wd-path-option-body'>
+              <p>
+                {t(
+                  '你可以一直做散修独自历练，也可以随时拜入四大正道宗门领俸禄、换藏经阁法宝与法术。',
+                )}
+              </p>
+              <p className='wd-path-found-note'>
+                {atJindan
+                  ? typeof currentStone === 'number'
+                    ? currentStone >= 1000
+                      ? t(
+                          '已达金丹境且灵石充足（需 1,000 灵石，无在籍门派），可直接前往宗门页开宗立派。',
+                        )
+                      : t(
+                          '已达金丹境，再攒够 1,000 灵石（当前 {{have}} 灵石，且需散修身份）即可开宗立派。',
+                          { have: currentStone },
+                        )
+                    : t(
+                        '已达金丹境，备齐 1,000 灵石且保持散修身份即可前往宗门页开宗立派。',
+                      )
+                  : t(
+                      '修至金丹境、备齐 1,000 灵石且未在籍他宗时，可自行开宗立派。',
+                    )}
+              </p>
+              <div className='wd-path-actions'>
+                <button
+                  type='button'
+                  className='wd-guide-go'
+                  data-testid='agenda-path-continue'
+                  onClick={() => onGo(continueTarget)}
+                >
+                  {t('继续历练')}
+                  <ChevronRight size={14} aria-hidden />
+                </button>
+                <button
+                  type='button'
+                  className='wd-path-secondary'
+                  data-testid='agenda-path-sects'
+                  onClick={() => onGo({ part: 'sect' })}
+                >
+                  {t('看看四宗')}
+                  <ChevronRight size={14} aria-hidden />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>

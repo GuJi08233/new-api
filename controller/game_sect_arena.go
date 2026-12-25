@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"errors"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
@@ -12,6 +14,10 @@ import (
 // 规则与大比的斗法相同(见 pkg/sect/arena.go)。论剑不发游戏币，只发宗门资源；积分只用来排名与匹配对手。
 
 const sectArenaGame = "wendao_arena"
+
+func arenaSeason() string {
+	return wendao.ArenaSeasonOfDay(gameCenterDay())
+}
 
 const (
 	// sectArenaOpponents 是论剑页列出几个积分相近的对手。
@@ -63,9 +69,11 @@ func getSectArena(c *gin.Context) {
 		return
 	}
 	rating := model.SectArenaStartRating
+	currentRating := 0
 	var mine gin.H
 	if me != nil {
 		rating = me.Rating
+		currentRating = me.Rating
 		defenders, err := loadSectArenaDefenders(me)
 		if err != nil {
 			common.ApiError(c, err)
@@ -75,8 +83,19 @@ func getSectArena(c *gin.Context) {
 		if power := wendao.ArenaPower(defenders); power != me.Power && len(defenders) > 0 {
 			me.Power = power
 		}
-		mine = gin.H{"row": me, "lineup": sectArenaLineup(me)}
+		mine = gin.H{"row": me, "lineup": sectArenaLineup(me), "rank": wendao.ArenaRankOf(me.Rating)}
 	}
+	mySaveData, err := model.GetGameSave(userId, wendao.SaveKey)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	mySect, err := wendao.ParseSect(mySaveData)
+	if err != nil {
+		respondSectError(c, err)
+		return
+	}
+	seasonSummary := mySect.ArenaSeasonSummary(arenaSeason(), currentRating)
 	opponents, err := model.ListSectArenaOpponents(userId, rating, sectArenaOpponents)
 	if err != nil {
 		common.ApiError(c, err)
@@ -140,11 +159,105 @@ func getSectArena(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
 		"self":       userId,
 		"me":         mine,
+		"rank":       wendao.ArenaRankOf(rating),
+		"season":     seasonSummary,
 		"opponents":  opponentViews,
 		"top":        top,
 		"battles":    battles,
 		"names":      names,
 		"daily_runs": wendao.ArenaDailyRuns,
+	})
+}
+
+// claimSectArenaSeason 领取本月论剑赛季里程碑奖励(仅宗门资源/丹药/灵药，不发游戏币)，支持 request_id 幂等。
+func claimSectArenaSeason(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		Goal      int    `json:"goal"`
+		RequestId string `json:"request_id,omitempty"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.Goal <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if _, ok := wendao.ArenaSeasonGoalOf(req.Goal); !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("arena_season_claim", struct {
+		Goal int `json:"goal"`
+	}{Goal: req.Goal})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	userId := c.GetInt("id")
+	me, err := model.GetSectArena(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	currentRating := 0
+	if me != nil {
+		currentRating = me.Rating
+	}
+	season := arenaSeason()
+	now := common.GetTimestamp()
+	var evs []wendao.Ev
+	var currentSect *wendao.Sect
+	_, err = model.UpdateGameSave(userId, wendao.SaveKey, func(data string) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(req.RequestId, sum, now); err != nil {
+				return err
+			}
+			if save.Sect == nil || !save.Sect.IsFounded() {
+				return wendao.ErrUnavailable
+			}
+			save.Sect.Tick(now)
+			var claimErr error
+			evs, claimErr = save.Sect.ClaimArenaSeasonGoal(req.Goal, season, currentRating)
+			if claimErr != nil {
+				return claimErr
+			}
+			currentSect = save.Sect
+			return nil
+		})
+	})
+	if errors.Is(err, wendao.ErrReplayed) {
+		data, loadErr := model.GetGameSave(userId, wendao.SaveKey)
+		if loadErr != nil {
+			common.ApiError(c, loadErr)
+			return
+		}
+		s, parseErr := wendao.ParseSect(data)
+		if parseErr != nil {
+			respondSectError(c, parseErr)
+			return
+		}
+		resp := gin.H{
+			"replayed": true,
+			"season":   s.ArenaSeasonSummary(season, currentRating),
+			"events":   []wendao.Ev{},
+		}
+		if s != nil {
+			resp["sect"] = s.View(now)
+		}
+		common.ApiSuccess(c, resp)
+		return
+	}
+	if err != nil {
+		respondSectError(c, err)
+		return
+	}
+	if evs == nil {
+		evs = []wendao.Ev{}
+	}
+	common.ApiSuccess(c, gin.H{
+		"season": currentSect.ArenaSeasonSummary(season, currentRating),
+		"sect":   currentSect.View(now),
+		"events": evs,
 	})
 }
 

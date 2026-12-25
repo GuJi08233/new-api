@@ -39,9 +39,22 @@ export default function MeditationPanel({
   const { t } = useTranslation();
   const { go } = useWendaoShell();
   if (!meditation) return null;
-  const regions = getRegionText(t);
+  const regionIds = REGION_IDS.includes('guixu')
+    ? REGION_IDS
+    : [...REGION_IDS, 'guixu'];
+  const regions = {
+    guixu: {
+      name: t('归墟海'),
+      desc: t('极东沧澜海尽头，潮落见倒悬灯塔与天外星宫'),
+    },
+    ...getRegionText(t),
+  };
   const active = meditation.active;
   const selected = active?.region ?? region;
+  const veinName =
+    selected === 5
+      ? t('归墟星脉')
+      : t('{{region}}灵脉', { region: regions[regionIds[selected]]?.name });
   const bonus = active?.bonus_pct ?? meditation.bonuses?.[selected];
   const rate = active?.rate ?? meditation.rates?.[selected];
   const available = meditation.available?.[region];
@@ -62,9 +75,7 @@ export default function MeditationPanel({
       {active ? (
         <>
           <div className='dl-heading'>
-            {t('正在{{region}}灵脉打坐', {
-              region: regions[REGION_IDS[selected]]?.name,
-            })}
+            {t('正在{{vein}}打坐', { vein: veinName })}
           </div>
           <div className='dl-rate-box is-jade na-tabular-nums'>
             {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
@@ -98,7 +109,9 @@ export default function MeditationPanel({
           </div>
           {!available && (
             <p className='df-muted'>
-              {t('先在历练中通过这个地域的任意节点，才能使用这里的灵脉。')}
+              {region === 5
+                ? t('通过归墟海「退潮礁滩」或突破炼虚境后，方可在归墟星脉打坐。')
+                : t('先在历练中通过这个地域的任意节点，才能使用这里的灵脉。')}
             </p>
           )}
           {travel && (
@@ -127,9 +140,7 @@ export default function MeditationPanel({
               disabled={busy || !available || !!travel || blocked || riftActive}
               onClick={() => onStart(region)}
             >
-              {t('在{{region}}灵脉打坐', {
-                region: regions[REGION_IDS[region]]?.name,
-              })}
+              {t('在{{vein}}打坐', { vein: veinName })}
             </Button>
           </div>
         </>

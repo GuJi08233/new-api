@@ -31,9 +31,11 @@ import {
 import { useTranslation } from 'react-i18next';
 import { gameGet } from '../common/api';
 import { getClassText } from '../dungeon/text';
-import { getRealmNames } from '../sect/text';
+import { getArenaRank, getArenaRankText, getRealmNames } from '../sect/text';
 import { formatAmount } from '../sect/parts';
+import DuelRun from './duel/DuelRun';
 import PhoneSheet from './Sheet';
+import { useWendao } from './store';
 
 const RANKINGS_SHEET_ID = 'rankings';
 
@@ -46,10 +48,13 @@ const RANK_TABS = [
 
 const RankingsPanel = ({ visible, onClose }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
+  const hasHero = Boolean(shell?.heroState?.hero);
   const [tab, setTab] = useState('realm');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [sparTarget, setSparTarget] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,9 +83,26 @@ const RankingsPanel = ({ visible, onClose }) => {
 
   const classes = getClassText(t);
   const realms = getRealmNames(t);
+  const arenaRankNames = getArenaRankText(t);
   const rows = data?.[tab] || [];
   const selfId = data?.self || 0;
   const myRanks = data?.my_ranks || {};
+
+  const renderSparButton = (row, isMe) => {
+    if (isMe || !hasHero || !row.user_id || !row.class) return null;
+    const label = row.name || `#${row.user_id}`;
+    return (
+      <Button
+        size='small'
+        theme='light'
+        className='wd-rank-spar-btn'
+        icon={<Swords size={12} />}
+        onClick={() => setSparTarget({ user_id: row.user_id, name: label })}
+      >
+        {t('切磋')}
+      </Button>
+    );
+  };
 
   const identityText = (identity) => {
     if (identity === 'master') return t('掌门');
@@ -177,6 +199,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               <small>{t('问心阶第 {{n}} 级', { n: row.steps })}</small>
             )}
           </div>
+          {renderSparButton(row, isMe)}
         </li>
       );
     }
@@ -198,11 +221,13 @@ const RankingsPanel = ({ visible, onClose }) => {
               {t('评分 {{n}}', { n: formatAmount(row.score || 0) })}
             </small>
           </div>
+          {renderSparButton(row, isMe)}
         </li>
       );
     }
 
     if (tab === 'arena') {
+      const rankTier = getArenaRank(row.rating);
       return (
         <li key={`arena-${row.user_id}-${row.rank}`} className={rowClass}>
           <span className='wd-rank-num'>
@@ -220,7 +245,7 @@ const RankingsPanel = ({ visible, onClose }) => {
           </div>
           <div className='wd-rank-score'>
             <strong>{row.rating || 0}</strong>
-            <small>{t('论剑积分')}</small>
+            <small>{arenaRankNames[rankTier.key] || t('论剑积分')}</small>
           </div>
         </li>
       );
@@ -252,67 +277,85 @@ const RankingsPanel = ({ visible, onClose }) => {
   };
 
   return (
-    <PhoneSheet
-      open={visible}
-      onClose={onClose}
-      sheetId={RANKINGS_SHEET_ID}
-      fullHeight
-      className='wd-rank-modal wd-rank-sheet'
-      title={
-        <span className='wd-rank-sheet-title'>
-          <Trophy size={16} style={{ color: 'var(--wd-red)' }} aria-hidden />
-          <span>{t('问道风云榜')}</span>
-        </span>
-      }
-      headerExtra={
-        <Button
-          size='small'
-          theme='borderless'
-          icon={<RefreshCw size={14} />}
-          loading={loading}
-          aria-label={t('刷新')}
-          onClick={load}
-        />
-      }
-    >
-      <div className='wd-rank-tabs' role='tablist' aria-label={t('问道风云榜')}>
-        {RANK_TABS.map(({ key, Icon }) => (
-          <button
-            key={key}
-            type='button'
-            role='tab'
-            aria-selected={tab === key}
-            className={`wd-rank-tab ${tab === key ? 'is-active' : ''}`}
-            onClick={() => setTab(key)}
-          >
-            <Icon size={14} aria-hidden />
-            <span>{tabLabels[key]}</span>
-          </button>
-        ))}
-      </div>
+    <>
+      <PhoneSheet
+        open={visible}
+        onClose={onClose}
+        sheetId={RANKINGS_SHEET_ID}
+        fullHeight
+        className='wd-rank-modal wd-rank-sheet'
+        title={
+          <span className='wd-rank-sheet-title'>
+            <Trophy size={16} style={{ color: 'var(--wd-red)' }} aria-hidden />
+            <span>{t('问道风云榜')}</span>
+          </span>
+        }
+        headerExtra={
+          <Button
+            size='small'
+            theme='borderless'
+            icon={<RefreshCw size={14} />}
+            loading={loading}
+            aria-label={t('刷新')}
+            onClick={load}
+          />
+        }
+      >
+        <div
+          className='wd-rank-tabs'
+          role='tablist'
+          aria-label={t('问道风云榜')}
+        >
+          {RANK_TABS.map(({ key, Icon }) => (
+            <button
+              key={key}
+              type='button'
+              role='tab'
+              aria-selected={tab === key}
+              className={`wd-rank-tab ${tab === key ? 'is-active' : ''}`}
+              onClick={() => setTab(key)}
+            >
+              <Icon size={14} aria-hidden />
+              <span>{tabLabels[key]}</span>
+            </button>
+          ))}
+        </div>
 
-      <Spin spinning={loading}>
-        {error ? (
-          <div className='wd-rank-empty'>
-            <p role='alert'>{error}</p>
-            <Button size='small' onClick={load}>
-              {t('重试')}
-            </Button>
-          </div>
-        ) : (
-          <>
-            {renderMyRank()}
-            {rows.length === 0 ? (
-              <div className='wd-rank-empty'>
-                {t('榜单虚位以待，静候道友登临')}
-              </div>
-            ) : (
-              <ol className='wd-rank-list'>{rows.map(renderRow)}</ol>
-            )}
-          </>
-        )}
-      </Spin>
-    </PhoneSheet>
+        <Spin spinning={loading}>
+          {error ? (
+            <div className='wd-rank-empty'>
+              <p role='alert'>{error}</p>
+              <Button size='small' onClick={load}>
+                {t('重试')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              {renderMyRank()}
+              {rows.length === 0 ? (
+                <div className='wd-rank-empty'>
+                  {t('榜单虚位以待，静候道友登临')}
+                </div>
+              ) : (
+                <ol className='wd-rank-list'>{rows.map(renderRow)}</ol>
+              )}
+            </>
+          )}
+        </Spin>
+      </PhoneSheet>
+      {sparTarget && (
+        <DuelRun
+          kind='spar'
+          id={sparTarget.user_id}
+          title={t('切磋 · {{name}}', { name: sparTarget.name })}
+          onDone={() => {
+            setSparTarget(null);
+            load();
+          }}
+          onCancel={() => setSparTarget(null)}
+        />
+      )}
+    </>
   );
 };
 

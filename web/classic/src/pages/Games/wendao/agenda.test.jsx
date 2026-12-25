@@ -283,31 +283,38 @@ describe('秘境与宗门效果展示', () => {
 
 describe('沧澜界舆图', () => {
   test('渲染五域节点、游历与打坐状态和境界解锁提示', () => {
-    const html = renderToStaticMarkup(
-      <I18nextProvider i18n={i18n}>
-        <WorldMapSvg
-          selected={0}
-          open={[true, true, true, false, false]}
-          bounties={[
-            { id: 'b1', region: 2, done: false },
-            { id: 'b2', region: 2, done: false },
-          ]}
-          travelRegion={1}
-          meditationRegion={0}
-          realms={getRealmNames(t)}
-          onSelect={() => {}}
-        />
-      </I18nextProvider>,
-    );
-    expect(html).toContain('青岚山');
-    expect(html).toContain('赤霞原');
-    expect(html).toContain('北冥寒渊');
-    expect(html).toContain('万妖林');
-    expect(html).toContain('九幽');
-    expect(html).toContain('2 悬赏');
-    expect(html).toContain('游历中');
-    expect(html).toContain('打坐中');
-    expect(html).toContain('元婴');
+    let tree;
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WorldMapSvg
+            selected={0}
+            open={[true, true, true, false, false]}
+            bounties={[
+              { id: 'b1', region: 2, done: false },
+              { id: 'b2', region: 2, done: false },
+            ]}
+            travelRegion={1}
+            meditationRegion={0}
+            realms={getRealmNames(t)}
+            onSelect={() => {}}
+          />
+        </I18nextProvider>,
+      );
+    });
+    const textContent = JSON.stringify(tree.toJSON());
+    expect(textContent).toContain('青岚山');
+    expect(textContent).toContain('赤霞原');
+    expect(textContent).toContain('北冥寒渊');
+    expect(textContent).toContain('万妖林');
+    expect(textContent).toContain('九幽');
+    expect(textContent).toContain('2 悬赏');
+    expect(textContent).toContain('游历中');
+    expect(textContent).toContain('打坐中');
+    expect(textContent).toContain('元婴');
+    act(() => {
+      tree.unmount();
+    });
   });
 
   test('点击和方向键可切换舆图选中的地域', () => {
@@ -328,7 +335,7 @@ describe('沧澜界舆图', () => {
     });
 
     const tabs = tree.root.findAllByProps({ role: 'tab' });
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     act(() => {
       tabs[2].props.onClick();
       tabs[0].props.onKeyDown({
@@ -340,7 +347,7 @@ describe('沧澜界舆图', () => {
         preventDefault: () => {},
       });
     });
-    expect(picked).toEqual([2, 1, 4]);
+    expect(picked).toEqual([2, 1, 5]);
     act(() => {
       tree.unmount();
     });

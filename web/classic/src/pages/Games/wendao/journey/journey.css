@@ -339,6 +339,83 @@
   border-top: 1px solid var(--wd-line);
   background: var(--wd-paper-2);
 }
+.jn-create-footer-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.jn-create-confirm-card {
+  margin: auto 0;
+}
+.jn-first-battle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--wd-line-2);
+  border-left: 3px solid var(--wd-red);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.jn-first-battle-copy {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.jn-first-battle-copy strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+}
+.jn-first-battle-copy span {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.jn-first-battle-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.jn-first-prep {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jn-review-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--wd-line-2);
+}
+.jn-review-practice-note {
+  margin: 0;
+}
+.jn-review-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.jn-break-detail {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.jn-break-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--wd-ink);
+}
 .jn-classes {
   display: grid;
   grid-template-columns: 1fr;

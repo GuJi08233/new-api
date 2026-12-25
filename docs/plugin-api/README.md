@@ -7,8 +7,8 @@ while remaining strictly isolated in routing and execution:
 - **Task plugins** (type-61 Task Plugin channels & asynchronous tasks):
   [`v1.md`](./v1.md), [`v1.d.ts`](./v1.d.ts), and
   [`v1.schema.json`](./v1.schema.json) are the authoritative v1 contract.
-- **Request processing plugins** (`outbound` / `egress` request inspection and
-  RFC 6902 patching on synchronous relay channels):
+- **Request processing plugins** (`ingress`, `request`, `outbound`, `egress`,
+  `reply`, and `report` hooks):
   [`request-v1.md`](./request-v1.md) defines the request processing contract,
   sandbox limits, instance scopes, relay lifecycle, logging redaction rules,
   and differences from upstream `QuantumNous/new-api v1.0.0-rc.52`.
@@ -60,8 +60,9 @@ generation and verification are stateless and have no expiry; after
 verification the host still loads the task, owner, and plugin needed to serve
 the artifact. Rotating `CRYPTO_SECRET` invalidates issued URLs. The `access`
 query is redacted before request logging.
-Deployment boundaries and concurrency environment variables are documented in
-[v1.md](./v1.md#generic-task-management-api).
+See the [task routes](../../router/task-router.go) for submission, reads and
+artifact downloads. The [artifact access settings](../../setting/system_setting/task_artifact.go)
+list the environment variables and defaults for concurrency limits.
 
 The host requires `protocols.openai_video.render` to return a JSON object and
 preserves provider extensions, including output URLs and metadata. Plugins may

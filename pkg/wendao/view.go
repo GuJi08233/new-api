@@ -81,6 +81,7 @@ type DiscipleView struct {
 	TeacherName  *[3]int `json:"teacher_name,omitempty"`
 	Generation   int     `json:"generation"`
 	TeachingPct  int     `json:"teaching_pct"`
+	OfficerPost  string  `json:"officer_post,omitempty"`
 	// BreakChance 是现在突破(不服丹)的成功率，没到瓶颈或已是最高境界为 0。
 	BreakChance int `json:"break_chance"`
 }
@@ -132,18 +133,31 @@ type View struct {
 	Stats        Stats            `json:"stats"`
 	Power        int              `json:"power"`
 	HallPower    int              `json:"hall_power"`
-	Garden       GardenView       `json:"garden"`
-	Rare         map[string]int   `json:"rare"`
-	Daily        DailyView        `json:"daily"`
+	Garden         GardenView        `json:"garden"`
+	Rare           map[string]int    `json:"rare"`
+	Daily          DailyView         `json:"daily"`
+	Officers       []OfficerSlotView `json:"officers"`
+	OfficerBonus   OfficerBonuses    `json:"officer_bonus"`
+	PendingStory   *DiscipleStory    `json:"pending_story,omitempty"`
+	Chronicles     []ChronicleEntry  `json:"chronicles"`
+	ChronicleBonus ChronicleBonuses  `json:"chronicle_bonus"`
+	HasOutpost     bool              `json:"has_outpost,omitempty"`
 }
 
 // View 返回 now 时刻(已经 Tick 过)的宗门。
 func (s *Sect) View(now int64) View {
+	officerBonuses := s.OfficerBonuses(now)
+	chronicles := s.Chronicles
+	if chronicles == nil {
+		chronicles = []ChronicleEntry{}
+	}
 	v := View{
 		Founded: s.IsFounded(), Now: now, Created: s.Created, Res: s.Res, Rates: s.Rates(now), Pills: s.Pills, Items: s.Items, Recipes: Pills,
 		Cap: s.Cap(), Missions: s.Missions, MissionSlots: s.MissionSlots(), RecruitAt: s.RecruitAt,
 		NextEventAt: s.NextEventAt, Log: s.Log, Stats: s.Stats, Arena: s.Arena, HallPower: int(math.Round(HallPower(s.Buildings[BuildingHall]))),
 		Garden: s.gardenView(now), Rare: s.Rare, Daily: s.dailyView(),
+		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
+		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), HasOutpost: len(s.Outposts) > 0,
 	}
 	hall := s.Buildings[BuildingHall]
 	for _, key := range BuildingOrder {
@@ -158,11 +172,17 @@ func (s *Sect) View(now int64) View {
 		v.Buildings = append(v.Buildings, b)
 	}
 	for _, d := range s.Disciples {
-		rate := s.cultivateRate(d, d.Job)
-		teaching := s.teachingPct(d, now)
-		rate *= 1 + float64(teaching)/100
+		baseRate := s.cultivateRate(d, d.Job)
+		rate := baseRate
+		if officerBonuses.TeachingPct > 0 {
+			rate *= 1 + float64(officerBonuses.TeachingPct)/100
+		}
 		if d.Injured > now {
 			rate *= injuredExp
+		}
+		teaching := s.teachingPct(d, now)
+		if teaching > 0 {
+			rate += baseRate * float64(teaching) / 100
 		}
 		if d.Mission != 0 || d.Bottleneck() {
 			rate = 0
@@ -170,7 +190,8 @@ func (s *Sect) View(now int64) View {
 		view := DiscipleView{Id: d.Id, Name: d.Name, Element: d.Element, Talent: d.Talent, Trait: d.Trait, Realm: d.Realm,
 			Layer: d.Layer, Exp: int(d.Exp), Need: int(ExpNeed(d.Realm, d.Layer)), Rate: math.Round(rate*10) / 10,
 			Power: s.Power(d), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
-			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching}
+			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching,
+			OfficerPost: s.OfficerPostOf(d.Id)}
 		if d.Bottleneck() {
 			view.BreakChance = BreakChance(d, false)
 		}

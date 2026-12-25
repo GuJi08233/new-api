@@ -42,7 +42,7 @@ func TestNewHeroStartsLoose(t *testing.T) {
 	for _, g := range sv.guide() {
 		steps = append(steps, g.Key)
 	}
-	assert.Equal(t, []string{"hero", "win", "path", "break", "abyss"}, steps)
+	assert.Equal(t, []string{"hero", "win", "break", "abyss"}, steps)
 }
 
 // 拜入宗门以后有门派加成；俸禄一天一次；上交资源按比例换贡献，零头不收；贡献与境界够了自动晋升；宝库按身份换东西。
@@ -216,6 +216,42 @@ func TestFoundingSettlesCultivationBeforeBuildingTheArray(t *testing.T) {
 			assert.InDelta(t, before, save.Hero.Exp, 1e-9)
 			save.TickHero(4600)
 			assert.InDelta(t, after, save.Hero.Exp, 1e-9)
+		})
+	}
+}
+
+// 藏经阁新增三门绝学：万花谷捆仙索(内门 260)、天剑宗踏影连斩(真传 520)、太虚观陨星坠(真传 520)。
+func TestSectLibraryNewRound2Arms(t *testing.T) {
+	cases := []struct {
+		sect  string
+		goods string
+		rank  int
+		merit int
+		isArm bool
+	}{
+		{sect: "wanhua", goods: goodsArm + "whip", rank: RankInner, merit: 260, isArm: true},
+		{sect: "tianjian", goods: goodsSkill + "shadow_step", rank: RankHeir, merit: 520},
+		{sect: "taixu", goods: goodsSkill + "meteor_fall", rank: RankHeir, merit: 520},
+	}
+	for _, tc := range cases {
+		t.Run(tc.sect+"_"+tc.goods, func(t *testing.T) {
+			sv := looseSave(t)
+			require.NoError(t, sv.JoinSect(tc.sect, 1000))
+			sv.Hero.Path.Merit = 1000
+			sv.Hero.Path.Rank = tc.rank - 1
+			_, err := sv.Exchange(tc.goods)
+			assert.ErrorIs(t, err, ErrUnavailable)
+
+			sv.Hero.Path.Rank = tc.rank
+			evs, err := sv.Exchange(tc.goods)
+			require.NoError(t, err)
+			assert.Equal(t, []Ev{{K: "path_exchange", S: tc.goods, N: tc.merit}}, evs)
+			assert.Equal(t, 1000-tc.merit, sv.Hero.Path.Merit)
+			if tc.isArm {
+				assert.Contains(t, sv.Hero.ownedWeapons(), tc.goods[len(goodsArm):])
+			} else {
+				assert.Contains(t, sv.Hero.ownedSkills(), tc.goods[len(goodsSkill):])
+			}
 		})
 	}
 }

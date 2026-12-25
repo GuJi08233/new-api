@@ -68,6 +68,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .nonogram-cell {
   position: relative;
+  touch-action: none;
+  -webkit-touch-callout: none;
   border: 0 solid var(--semi-color-border);
   border-width: 0 1px 1px 0;
   background: var(--semi-color-bg-2);
@@ -113,6 +115,16 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .nonogram-cell:disabled {
   cursor: default;
+}
+.nonogram-cell[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px dashed var(--semi-color-primary);
+  pointer-events: none;
+}
+.nonogram-cell.is-on[aria-busy='true']::after {
+  border-color: #93c5fd;
 }
 .nonogram-cell:focus-visible {
   outline: 3px solid var(--semi-color-primary);

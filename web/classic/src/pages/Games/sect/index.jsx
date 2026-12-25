@@ -208,11 +208,18 @@ const SectPage = () => {
           case 'outpost_station':
           case 'outpost_recall':
           case 'lineage_recruit':
+          case 'officer_appoint':
+          case 'officer_vacate':
           case 'built':
           case 'joined':
           case 'talent':
             playSound('sparkle');
             float(eventSentence(ev, text, t), 'gain');
+            break;
+          case 'chronicle':
+            playSound('win');
+            fireCelebrate(1);
+            float(eventSentence(ev, text, t), 'gold');
             break;
           case 'mission':
             playSound(ev.n > 0 ? 'coin' : 'lose');

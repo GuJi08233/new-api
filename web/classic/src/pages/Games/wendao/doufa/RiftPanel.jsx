@@ -505,17 +505,31 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     else if (!next.run.over && !next.run.room) playSound('coin');
   };
 
-  // 撤退：战斗中退出，或者读到一间已经进去过的房间。要用一次退路，没有了就算倒下。
+  // 撤退或重进已发出的战斗房：都要消耗 1 次退路，用尽后再中断将直接结束本轮并按当前重数结算。
   const retreat = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
+    const reentering = !fightRoom && !!run?.room;
     confirm({
-      title: t('撤退'),
+      title:
+        run.retreats > 0
+          ? reentering
+            ? t('重新进入本房')
+            : t('撤退')
+          : t('结束本轮'),
       content:
         run.retreats > 0
-          ? t('撤退会用掉一次退路（还剩 {{n}} 次），这一间换个种子重新开始。', {
-              n: run.retreats,
-            })
-          : t('已经没有退路了，撤退这一轮就结束了。'),
+          ? reentering
+            ? t(
+                '重进已发出的战斗房会消耗 1 次退路（当前还剩 {{n}} 次，用尽后再中断将直接结束本轮并按当前重数结算），本房将换新种子重新开始。',
+                { n: run.retreats },
+              )
+            : t(
+                '撤退会消耗 1 次退路（当前还剩 {{n}} 次，用尽后再中断将直接结束本轮），这一间将换新种子重新开始。',
+                { n: run.retreats },
+              )
+          : t(
+              '当前已无剩余退路，确认后将直接结束本轮并按已打通的重数结算。',
+            ),
       okType: run.retreats > 0 ? 'primary' : 'danger',
       onOk: () => act({ action: 'retreat' }),
     });
@@ -920,22 +934,25 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
           <p className='df-muted'>
             {run.retreats > 0
               ? t(
-                  '这一间已经进去过了，重新进入要用掉一次退路（还剩 {{n}} 次），敌人不变，随机重新来过。',
+                  '这间战斗房已发出，刷新或离开后重进需消耗 1 次退路（当前还剩 {{n}} 次，退路用尽后再中断将直接结束本轮）。',
                   { n: run.retreats },
                 )
               : t(
-                  '这一间已经进去过了，退路也用完了：现在只能认输，这一轮按打通的重数结算。',
+                  '这间战斗房已发出且已无剩余退路，现在只能结束本轮，按已打通的重数结算。',
                 )}
           </p>
           <div className='df-actions'>
             <Button theme='solid' disabled={busy} onClick={retreat}>
-              {run.retreats > 0 ? t('重新进入') : t('认输')}
+              {run.retreats > 0
+                ? t('消耗 1 次退路重新进入')
+                : t('结束并按当前重数结算')}
             </Button>
           </div>
         </div>
       ) : (
         <div className='df-card'>
           <div className='df-title'>{t('选一间房进去')}</div>
+          <p className='df-muted'>{t('两间房之间的进度已保存，可继续探索')}</p>
           <div className='df-choices'>
             {(run.choices || []).map((kind, i) => (
               <button

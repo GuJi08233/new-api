@@ -1,0 +1,619 @@
+package wendao
+
+import (
+	"slices"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+)
+
+// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 28 项服务端核验里程碑。
+// 每项里程碑直接根据 Save 实时状态判定进度与达成状态，领取只发放游戏内修行资源、丹药、灵药或器魂，绝不发游戏币；
+// 关键里程碑在领取后解锁可佩戴称号(Hero.Title)。
+
+const (
+	AchieveCatJourney = "journey"
+	AchieveCatCave    = "cave"
+	AchieveCatWorld   = "world"
+	AchieveCatSect    = "sect"
+	AchieveCatAbyss   = "abyss"
+)
+
+// AchieveCategories 是图鉴分类顺序。
+var AchieveCategories = []string{
+	AchieveCatJourney,
+	AchieveCatCave,
+	AchieveCatWorld,
+	AchieveCatSect,
+	AchieveCatAbyss,
+}
+
+// AchieveSpec 是一项仙途图鉴里程碑的规则定义。
+type AchieveSpec struct {
+	Id       string         `json:"id"`
+	Category string         `json:"category"`
+	Reward   Cost           `json:"reward"`
+	Pills    map[string]int `json:"pills,omitempty"`
+	Rare     map[string]int `json:"rare,omitempty"`
+	Essence  int            `json:"essence,omitempty"`
+	Title    string         `json:"title,omitempty"`
+	eval     func(sv *Save) (progress, target int)
+}
+
+// AchieveItemView 是页面看到的单项图鉴状态。
+type AchieveItemView struct {
+	Id        string         `json:"id"`
+	Category  string         `json:"category"`
+	Done      bool           `json:"done"`
+	Claimed   bool           `json:"claimed"`
+	ClaimedAt int64          `json:"claimed_at,omitempty"`
+	Progress  int            `json:"progress"`
+	Target    int            `json:"target"`
+	Reward    Cost           `json:"reward"`
+	Pills     map[string]int `json:"pills,omitempty"`
+	Rare      map[string]int `json:"rare,omitempty"`
+	Essence   int            `json:"essence,omitempty"`
+	Title     string         `json:"title,omitempty"`
+}
+
+// AchieveOverview 是主角仙途图鉴的完整视图。
+type AchieveOverview struct {
+	Total     int               `json:"total"`
+	Done      int               `json:"done"`
+	Claimed   int               `json:"claimed"`
+	Unclaimed int               `json:"unclaimed"`
+	Titles    []string          `json:"titles"`
+	Items     []AchieveItemView `json:"items"`
+}
+
+// AchieveRules 是图鉴规则清单，供页面静态展示。
+type AchieveRules struct {
+	Categories []string      `json:"categories"`
+	Specs      []AchieveSpec `json:"specs"`
+}
+
+// achieveSpecs 是全部 28 项仙途图鉴里程碑：历练 9、洞府 6、世界 4、宗门 6、秘境 3。
+var achieveSpecs = []AchieveSpec{
+	// —— 历练 (9) ——
+	{
+		Id: "j_first_win", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 120, Herb: 60},
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("c1_backhill") > 0), 1
+		},
+	},
+	{
+		Id: "j_qinglan_lamp", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 240, Herb: 120, Rep: 20},
+		Title:  "lamp_keeper",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("ql_return") > 0), 1
+		},
+	},
+	{
+		Id: "j_golden_core", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 600},
+		Pills:  map[string]int{PillBreak: 1},
+		Title:  "golden_core",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 2
+			}
+			return min(sv.Hero.Realm, 2), 2
+		},
+	},
+	{
+		Id: "j_reseal", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 2000, Rep: 120},
+		Pills:  map[string]int{PillMarrow: 1},
+		Title:  "seal_forger",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("c5_epilogue") > 0), 1
+		},
+	},
+	{
+		Id: "j_steps_10", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 1600, Ore: 600},
+		Title:  "steadfast_heart",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 10
+			}
+			return min(sv.Hero.Steps, 10), 10
+		},
+	},
+	{
+		Id: "j_steps_50", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 5000, Rep: 300},
+		Rare:   map[string]int{RareLotus: 1},
+		Title:  "clear_conscience",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 50
+			}
+			return min(sv.Hero.Steps, 50), 50
+		},
+	},
+	{
+		Id: "j_guixu_stele", Category: AchieveCatJourney,
+		Reward: Cost{Stone: 4000, Herb: 1500, Ore: 1500},
+		Rare:   map[string]int{RareLotus: 1},
+		Title:  "guixu_pioneer",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("gx_stele") > 0), 1
+		},
+	},
+	{
+		Id: "void_ascend", Category: AchieveCatJourney,
+		Reward:  Cost{Stone: 6000, Herb: 2500, Ore: 2500, Rep: 300},
+		Pills:   map[string]int{PillMarrow: 1},
+		Essence: 120,
+		Title:   "void_ascender",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, MaxRealm
+			}
+			return min(sv.Hero.Realm, MaxRealm), MaxRealm
+		},
+	},
+	{
+		Id: "gx_throne", Category: AchieveCatJourney,
+		Reward:  Cost{Stone: 8000, Herb: 3000, Ore: 3000, Rep: 400},
+		Rare:    map[string]int{RareLotus: 2},
+		Essence: 180,
+		Title:   "star_walker",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("gx_throne") > 0), 1
+		},
+	},
+
+	// —— 洞府 (6) ——
+	{
+		Id: "c_forge_spirit", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 500, Ore: 300},
+		Essence: 60,
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			for _, g := range sv.Hero.GearBag {
+				if g != nil && g.Quality >= 3 {
+					return 1, 1
+				}
+			}
+			return 0, 1
+		},
+	},
+	{
+		Id: "c_forge_immortal", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 1500, Ore: 800},
+		Essence: 150,
+		Title:   "immortal_smith",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			for _, g := range sv.Hero.GearBag {
+				if g != nil && g.Quality >= 4 {
+					return 1, 1
+				}
+			}
+			return 0, 1
+		},
+	},
+	{
+		Id: "c_element_set", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 1200, Ore: 600},
+		Essence: 120,
+		Title:   "element_master",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 4
+			}
+			summary := sv.Hero.EquipSummary()
+			if slices.ContainsFunc(summary.Sets, func(s EquipSetBonus) bool { return s.Pieces == 4 }) {
+				return 4, 4
+			}
+			var counts [Elements]int
+			best := 0
+			for _, g := range summary.Equipped {
+				if g != nil && g.Element >= 0 && g.Element < Elements {
+					counts[g.Element]++
+					if counts[g.Element] > best {
+						best = counts[g.Element]
+					}
+				}
+			}
+			return min(best, 4), 4
+		},
+	},
+	{
+		Id: "c_elixir_high", Category: AchieveCatCave,
+		Reward: Cost{Stone: 600, Herb: 400},
+		Rare:   map[string]int{RareFruit: 1},
+		Title:  "pill_sage",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 5
+			}
+			if sv.Hero.Golden > 0 {
+				return 5, 5
+			}
+			for _, grades := range sv.Hero.Elixirs {
+				if grades[GradeHigh] > 0 {
+					return 5, 5
+				}
+			}
+			total := 0
+			for _, n := range sv.Hero.Mastery {
+				total += n
+			}
+			return min(total, 5), 5
+		},
+	},
+	{
+		Id: "c_beast_evolve", Category: AchieveCatCave,
+		Reward: Cost{Stone: 800, Herb: 500},
+		Rare:   map[string]int{RareFruit: 1},
+		Title:  "beast_tamer",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			for _, b := range sv.Hero.Beasts {
+				if b != nil && b.Stage >= 1 {
+					return 1, 1
+				}
+			}
+			return 0, 1
+		},
+	},
+	{
+		Id: "gear_enhance5", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 2400, Ore: 1200},
+		Essence: 160,
+		Title:   "divine_smith",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 5
+			}
+			best := 0
+			for _, g := range sv.Hero.GearBag {
+				if g != nil && g.Enhance > best {
+					best = g.Enhance
+				}
+			}
+			return min(best, 5), 5
+		},
+	},
+
+	// —— 世界 (4) ——
+	{
+		Id: "w_five_regions", Category: AchieveCatWorld,
+		Reward: Cost{Stone: 1200, Rep: 80},
+		Title:  "realm_walker",
+		eval: func(sv *Save) (int, int) {
+			target := min(len(Regions), Chapters)
+			if sv.Hero == nil {
+				return 0, target
+			}
+			reached := 0
+			for r := range target {
+				if sv.Hero.TravelReached(r) {
+					reached++
+				}
+			}
+			return reached, target
+		},
+	},
+	{
+		Id: "w_contract_done", Category: AchieveCatWorld,
+		Reward: Cost{Stone: 400, Herb: 200, Ore: 200},
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero != nil && sv.Hero.Weekly != nil && sv.Hero.Weekly.Weeks >= 1 {
+				return 1, 1
+			}
+			if sv.Duels != nil {
+				for _, c := range sv.Duels.Bounties {
+					if c != nil && c.Done {
+						return 1, 1
+					}
+				}
+				for _, c := range sv.Duels.Tasks {
+					if c != nil && c.Done {
+						return 1, 1
+					}
+				}
+			}
+			return 0, 1
+		},
+	},
+	{
+		Id: "w_arms_collector", Category: AchieveCatWorld,
+		Reward: Cost{Stone: 600, Ore: 300},
+		Title:  "armory_sage",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 2
+			}
+			if len(sv.Hero.Relics) >= 6 {
+				return 2, 2
+			}
+			unlocked := 0
+			if sv.Hero.Arms != nil {
+				unlocked = len(sv.Hero.Arms.Weapons) + len(sv.Hero.Arms.Skills)
+			}
+			return min(unlocked, 2), 2
+		},
+	},
+	{
+		Id: "w_weekly_triumph", Category: AchieveCatWorld,
+		Reward: Cost{Stone: 1000, Herb: 400},
+		Pills:  map[string]int{PillMarrow: 1},
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.Weekly != nil && sv.Hero.Weekly.Weeks >= 1), 1
+		},
+	},
+
+	// —— 宗门 (6) ——
+	{
+		Id: "s_found_sect", Category: AchieveCatSect,
+		Reward: Cost{Stone: 500, Herb: 300, Ore: 200, Rep: 50},
+		Title:  "sect_founder",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Sect != nil && sv.Sect.IsFounded()), 1
+		},
+	},
+	{
+		Id: "s_appoint_officer", Category: AchieveCatSect,
+		Reward: Cost{Stone: 600, Rep: 60},
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Sect != nil && len(sv.Sect.Officers) >= 1), 1
+		},
+	},
+	{
+		Id: "s_chronicle", Category: AchieveCatSect,
+		Reward: Cost{Stone: 800, Herb: 400},
+		Rare:   map[string]int{RareFruit: 1},
+		Title:  "chronicler",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Sect != nil && len(sv.Sect.Chronicles) >= 1), 1
+		},
+	},
+	{
+		Id: "s_alliance_raid", Category: AchieveCatSect,
+		Reward: Cost{Stone: 800, Ore: 400, Rep: 80},
+		eval: func(sv *Save) (int, int) {
+			if sv.Sect == nil || sv.Sect.AllianceBoss == nil {
+				return 0, 1
+			}
+			rec := sv.Sect.AllianceBoss
+			return boolInt(rec.Attacks >= 1 || rec.AttackDay != ""), 1
+		},
+	},
+	{
+		Id: "s_outpost_lineage", Category: AchieveCatSect,
+		Reward: Cost{Stone: 900, Herb: 300, Ore: 300},
+		Pills:  map[string]int{PillQi: 2},
+		Title:  "lineage_keeper",
+		eval: func(sv *Save) (int, int) {
+			if sv.Sect == nil {
+				return 0, 1
+			}
+			if len(sv.Sect.Outposts) >= 1 {
+				return 1, 1
+			}
+			for _, d := range sv.Sect.Disciples {
+				if d != nil && d.Generation >= 2 {
+					return 1, 1
+				}
+			}
+			return 0, 1
+		},
+	},
+	{
+		Id: "arena_season", Category: AchieveCatSect,
+		Reward: Cost{Stone: 2000, Rep: 200},
+		Pills:  map[string]int{PillBreak: 2},
+		Title:  "sword_champion",
+		eval: func(sv *Save) (int, int) {
+			if sv.Sect == nil {
+				return 0, 5
+			}
+			if sv.Sect.Arena.SeasonPeak >= 1150 || sv.Sect.Arena.SeasonWins >= 5 {
+				return 5, 5
+			}
+			return min(sv.Sect.Arena.SeasonWins, 5), 5
+		},
+	},
+
+	// —— 秘境 (3) ——
+	{
+		Id: "a_rift_floor1", Category: AchieveCatAbyss,
+		Reward: Cost{Stone: 300, Herb: 150, Ore: 150},
+		eval: func(sv *Save) (int, int) {
+			return min(bestRiftFloors(sv), 1), 1
+		},
+	},
+	{
+		Id: "a_rift_floor2", Category: AchieveCatAbyss,
+		Reward: Cost{Stone: 900, Herb: 400, Ore: 400},
+		Title:  "rift_walker",
+		eval: func(sv *Save) (int, int) {
+			return min(bestRiftFloors(sv), 2), 2
+		},
+	},
+	{
+		Id: "a_rift_floor3", Category: AchieveCatAbyss,
+		Reward: Cost{Stone: 2000, Ore: 800},
+		Rare:   map[string]int{RareLingzhi: 1},
+		Title:  "rift_breaker",
+		eval: func(sv *Save) (int, int) {
+			return min(bestRiftFloors(sv), 3), 3
+		},
+	},
+}
+
+var achieveIndex = func() map[string]*AchieveSpec {
+	m := make(map[string]*AchieveSpec, len(achieveSpecs))
+	for i := range achieveSpecs {
+		m[achieveSpecs[i].Id] = &achieveSpecs[i]
+	}
+	return m
+}()
+
+var titleToAchieve = func() map[string]string {
+	m := map[string]string{}
+	for i := range achieveSpecs {
+		if achieveSpecs[i].Title != "" {
+			m[achieveSpecs[i].Title] = achieveSpecs[i].Id
+		}
+	}
+	return m
+}()
+
+func bestRiftFloors(sv *Save) int {
+	if sv == nil || sv.Rift == nil {
+		return 0
+	}
+	best := 0
+	for _, rec := range sv.Rift.Records {
+		if rec != nil && rec.Best > best {
+			best = rec.Best
+		}
+	}
+	return best / doufa.FloorSteps
+}
+
+// AchieveRulesOf 返回 28 项图鉴规则供前端读取。
+func AchieveRulesOf() AchieveRules {
+	specs := make([]AchieveSpec, len(achieveSpecs))
+	copy(specs, achieveSpecs)
+	return AchieveRules{
+		Categories: slices.Clone(AchieveCategories),
+		Specs:      specs,
+	}
+}
+
+// AchieveView 按当前存档状态核验全部 28 项图鉴进度、可领数量与已解锁称号。
+func AchieveView(sv *Save) *AchieveOverview {
+	if sv == nil {
+		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}
+	}
+	var claimedMap map[string]int64
+	if sv.Hero != nil {
+		claimedMap = sv.Hero.Achieves
+	}
+	overview := &AchieveOverview{
+		Total:  len(achieveSpecs),
+		Titles: []string{},
+		Items:  make([]AchieveItemView, 0, len(achieveSpecs)),
+	}
+	for i := range achieveSpecs {
+		spec := &achieveSpecs[i]
+		prog, target := spec.eval(sv)
+		if target < 1 {
+			target = 1
+		}
+		if prog < 0 {
+			prog = 0
+		}
+		if prog > target {
+			prog = target
+		}
+		claimedAt := claimedMap[spec.Id]
+		claimed := claimedAt > 0
+		done := claimed || prog >= target
+		if done {
+			prog = target
+			overview.Done++
+		}
+		if claimed {
+			overview.Claimed++
+			if spec.Title != "" {
+				overview.Titles = append(overview.Titles, spec.Title)
+			}
+		} else if done {
+			overview.Unclaimed++
+		}
+		overview.Items = append(overview.Items, AchieveItemView{
+			Id:        spec.Id,
+			Category:  spec.Category,
+			Done:      done,
+			Claimed:   claimed,
+			ClaimedAt: claimedAt,
+			Progress:  prog,
+			Target:    target,
+			Reward:    spec.Reward,
+			Pills:     spec.Pills,
+			Rare:      spec.Rare,
+			Essence:   spec.Essence,
+			Title:     spec.Title,
+		})
+	}
+	return overview
+}
+
+// claimAchieve 服务端核验并领取一项仙途图鉴里程碑奖励，只发修行资源/丹药/灵药/器魂，绝不发游戏币。
+func (sv *Save) claimAchieve(id string, now int64) ([]Ev, error) {
+	if sv.Hero == nil || sv.Sect == nil {
+		return nil, ErrUnavailable
+	}
+	spec := achieveIndex[id]
+	if spec == nil {
+		return nil, ErrAction
+	}
+	h, s := sv.Hero, sv.Sect
+	if h.Achieves == nil {
+		h.Achieves = map[string]int64{}
+	}
+	if h.Achieves[id] > 0 {
+		return nil, ErrUnavailable
+	}
+	prog, target := spec.eval(sv)
+	if prog < max(target, 1) {
+		return nil, ErrUnavailable
+	}
+	if now <= 0 {
+		now = 1
+	}
+	h.Achieves[id] = now
+	evs := []Ev{{K: "hero_achieve", S: id}}
+	evs = append(evs, s.gain(spec.Reward)...)
+	for _, pill := range PillKeys {
+		if count := spec.Pills[pill]; count > 0 {
+			s.Pills[pill] += count
+			evs = append(evs, Ev{K: "pill", S: pill, N: count})
+		}
+	}
+	for _, rare := range RareKeys {
+		if count := spec.Rare[rare]; count > 0 {
+			s.Rare[rare] += count
+			evs = append(evs, Ev{K: "rare", S: rare, N: count})
+		}
+	}
+	if spec.Essence > 0 {
+		h.Essence += spec.Essence
+		evs = append(evs, Ev{K: "hero_essence", N: spec.Essence})
+	}
+	return evs, nil
+}
+
+// setTitle 切换主角当前佩戴的图鉴称号；空字符串表示卸下（回退默认称号）。
+func (sv *Save) setTitle(title string) error {
+	if sv.Hero == nil {
+		return ErrUnavailable
+	}
+	if title == "" {
+		sv.Hero.Title = ""
+		return nil
+	}
+	achieveId, ok := titleToAchieve[title]
+	if !ok {
+		return ErrAction
+	}
+	if sv.Hero.Achieves[achieveId] <= 0 {
+		return ErrUnavailable
+	}
+	sv.Hero.Title = title
+	return nil
+}

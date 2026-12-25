@@ -16,10 +16,11 @@ type Travel struct {
 	Rate    TravelRate `json:"rate"`
 }
 
-// TravelRate 是每小时带回的修为与材料。
+// TravelRate 是每小时带回的修为、材料与器魂(归墟海专属)。
 type TravelRate struct {
-	Exp float64 `json:"exp"`
-	Res Cost    `json:"res"`
+	Exp     float64 `json:"exp"`
+	Res     Cost    `json:"res"`
+	Essence int     `json:"essence,omitempty"`
 }
 
 // TravelProgress 是目前结束这次游历时能领取的收获。Exp 已按主角当前境界的瓶颈截断。
@@ -29,6 +30,7 @@ type TravelProgress struct {
 	CapSeconds int64   `json:"cap_seconds"`
 	Exp        float64 `json:"exp"`
 	Res        Cost    `json:"res"`
+	Essence    int     `json:"essence,omitempty"`
 	Capped     bool    `json:"capped"`
 }
 
@@ -38,6 +40,7 @@ type TravelLoot struct {
 	Seconds int64   `json:"seconds"`
 	Exp     float64 `json:"exp"`
 	Res     Cost    `json:"res"`
+	Essence int     `json:"essence,omitempty"`
 	Capped  bool    `json:"capped"`
 }
 
@@ -49,13 +52,17 @@ type TravelView struct {
 	Active    *TravelProgress `json:"active,omitempty"`
 }
 
-// TravelReached 表示主角真正到过这个地域；青岚山是出生地，其余地域要走过对应章节的至少一个节点。
+// TravelReached 表示主角真正到过这个地域；青岚山是出生地，归墟海(地域 5)需通过退潮礁滩(gx_tide)或突破炼虚境，
+// 其余地域要走过对应章节的至少一个节点。
 func (h *Hero) TravelReached(region int) bool {
 	if !h.RegionOpen(region) {
 		return false
 	}
 	if region == 0 {
 		return true
+	}
+	if region == 5 {
+		return h.cleared("gx_tide") > 0 || h.Realm >= 5
 	}
 	for id, record := range h.Nodes {
 		if record == nil || record.Clears < 1 {
@@ -70,16 +77,21 @@ func (h *Hero) TravelReached(region int) bool {
 
 // TravelRate 按地域与永久养成计算游历的每小时收益。药力、丹符、弟子和灵兽不参与挂机，不消耗战斗补给。
 // 强度百分点为层数增量 + 3×力量 + 生命成长/10，上限 50；修为在闭关速度上加 10% + 每地域 5% + 强度，
-// 材料基数为每地域档 24 灵石、12 灵草、6 玄铁，再乘 1 + 强度%。
+// 材料基数为每地域档 24 灵石、12 灵草、6 玄铁，再乘 1 + 强度%；归墟海(地域 5)另产器魂。
 func (h *Hero) TravelRate(s *Sect, region int) TravelRate {
 	if region < 0 || region >= len(Regions) {
 		return TravelRate{}
 	}
 	power := min(max(h.Layer-1, 0)+3*max(h.Strength(), 0)+max(h.MaxHP()-dungeon.ClassHP(h.Class), 0)/10, 50)
 	size := region + 1
+	essence := 0
+	if region == 5 {
+		essence = 6 * (100 + power) / 100
+	}
 	return TravelRate{
-		Exp: h.CultivateRate(s) * float64(110+5*region+power) / 100,
-		Res: Cost{Stone: 24 * size * (100 + power) / 100, Herb: 12 * size * (100 + power) / 100, Ore: 6 * size * (100 + power) / 100},
+		Exp:     h.CultivateRate(s) * float64(110+5*region+power) / 100,
+		Res:     Cost{Stone: 24 * size * (100 + power) / 100, Herb: 12 * size * (100 + power) / 100, Ore: 6 * size * (100 + power) / 100},
+		Essence: essence,
 	}
 }
 
@@ -100,7 +112,8 @@ func (h *Hero) travelProgress(now int64) *TravelProgress {
 		Res: Cost{Stone: int(math.Floor(float64(t.Rate.Res.Stone)*hours + 1e-9)),
 			Herb: int(math.Floor(float64(t.Rate.Res.Herb)*hours + 1e-9)),
 			Ore:  int(math.Floor(float64(t.Rate.Res.Ore)*hours + 1e-9))},
-		Capped: now-t.Started >= OfflineCap}
+		Essence: int(math.Floor(float64(t.Rate.Essence)*hours + 1e-9)),
+		Capped:  now-t.Started >= OfflineCap}
 }
 
 // TravelView 返回游历状态；没有主角或储物处时为 nil。
@@ -141,9 +154,12 @@ func (sv *Save) FinishTravel(token string, now int64) (*TravelLoot, error) {
 		return nil, ErrUnavailable
 	}
 	progress := h.travelProgress(now)
-	loot := &TravelLoot{Region: progress.Region, Seconds: progress.Elapsed, Exp: progress.Exp, Res: progress.Res, Capped: progress.Capped}
+	loot := &TravelLoot{Region: progress.Region, Seconds: progress.Elapsed, Exp: progress.Exp, Res: progress.Res, Essence: progress.Essence, Capped: progress.Capped}
 	h.addExp(loot.Exp)
 	sv.Sect.gain(loot.Res)
+	if loot.Essence > 0 {
+		h.Essence += loot.Essence
+	}
 	if loot.Seconds >= DailyTravelSeconds {
 		sv.Sect.Progress(TaskTravel, 1)
 	}

@@ -1,6 +1,6 @@
 {
   "chapters": 5,
-  "break_keys": ["foundation_dew","core_fire","nascent_lotus","fox_heart"],
+  "break_keys": ["foundation_dew","core_fire","nascent_lotus","fox_heart","guixu_core"],
   "nodes": [
     {"id":"c1_oath","chapter":0,"kind":"story","requires":[]},
     {"id":"c1_backhill","chapter":0,"kind":"combat","requires":["c1_oath"],"enemies":["slime"],"potions":["heal"]},
@@ -65,7 +65,19 @@
     {"id":"lm_cliff","chapter":1,"kind":"combat","requires":["lm_letter"],"enemies":["shade_mage","shade_mage"],"side":"linmu"},
     {"id":"lm_tomb","chapter":1,"kind":"elite","requires":["lm_cliff"],"enemies":["death_knight"],"side":"linmu"},
     {"id":"lm_sword","chapter":1,"kind":"story","requires":["lm_tomb"],"side":"linmu","options":["bury","carry"]},
-    {"id":"lm_vow","chapter":3,"kind":"story","requires":["c4_epilogue","lm_sword"],"side":"linmu"}
+    {"id":"lm_vow","chapter":3,"kind":"story","requires":["c4_epilogue","lm_sword"],"side":"linmu"},
+    {"id":"ql_well","chapter":0,"kind":"story","requires":["c1_town"],"side":"qinglan_lamp","options":["lamp","reflection"]},
+    {"id":"ql_pavilion","chapter":0,"kind":"story","requires":["ql_well","c1_imps"],"side":"qinglan_lamp"},
+    {"id":"ql_cave","chapter":0,"kind":"story","requires":["ql_pavilion"],"side":"qinglan_lamp","options":["spring_pine_moon","moon_pine_spring"]},
+    {"id":"ql_return","chapter":0,"kind":"story","requires":["ql_cave","c1_rift"],"side":"qinglan_lamp"},
+    {"id":"gx_letter","chapter":4,"kind":"story","requires":["c5_epilogue"],"side":"guixu_sea"},
+    {"id":"gx_tide","chapter":4,"kind":"combat","requires":["gx_letter"],"enemies":["abyss_guard","void_walker"],"side":"guixu_sea"},
+    {"id":"gx_beacon","chapter":4,"kind":"elite","requires":["gx_tide"],"enemies":["soul_lord"],"side":"guixu_sea"},
+    {"id":"gx_warden","chapter":4,"kind":"boss","requires":["gx_beacon"],"enemies":["array_warden"],"key":"guixu_core","side":"guixu_sea"},
+    {"id":"gx_stele","chapter":4,"kind":"story","requires":["gx_warden"],"side":"guixu_sea","options":["inscribe","preserve"]},
+    {"id":"gx_trench","chapter":5,"kind":"combat","requires":["gx_stele"],"enemies":["abyss_guard","soul_eater"],"side":"guixu_sea"},
+    {"id":"gx_leviathan","chapter":5,"kind":"elite","requires":["gx_trench"],"enemies":["abyss_drake"],"side":"guixu_sea"},
+    {"id":"gx_throne","chapter":5,"kind":"boss","requires":["gx_leviathan"],"enemies":["array_warden"],"side":"guixu_sea"}
   ],
   "step_enemies": ["treant","viper","nether_hound","fox_guard","hungry_ghost","abyss_guard","void_walker","lich","crystal_golem","soul_eater","flame_lord","bear","abyss_drake","spider","fox_emperor","judge","taixu","soul_lord","patriarch"],
   "signs": ["iron","fury","horde","bare","blessed"],

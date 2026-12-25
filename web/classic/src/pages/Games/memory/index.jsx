@@ -114,6 +114,7 @@ const Memory = () => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [flipping, setFlipping] = useState(null);
   const [checked, setChecked] = useState(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
@@ -255,6 +256,7 @@ const Memory = () => {
     if (!missing && faceUp.includes(index)) return;
     if (missing) hideMiss();
     busyRef.current = true;
+    setFlipping(index);
     setBusy(true);
     setError('');
     try {
@@ -264,6 +266,7 @@ const Memory = () => {
         t,
       );
       if (!mountedRef.current) return;
+      setFlipping(null);
       if (response.error) {
         setError(response.error);
         await resync();
@@ -315,7 +318,10 @@ const Memory = () => {
       settle(data.result, data.status, data.moves);
     } finally {
       busyRef.current = false;
-      if (mountedRef.current) setBusy(false);
+      if (mountedRef.current) {
+        setFlipping(null);
+        setBusy(false);
+      }
     }
   };
 
@@ -445,8 +451,10 @@ const Memory = () => {
             // 结束后翻开知道图案的牌(正常结束时是整副牌)。
             const up =
               isMatched || faceUp.includes(index) || (!!end && face !== null);
-            const Icon = face === null ? null : SYMBOL_ICONS[face];
+            const pending = flipping === index;
+            const Icon = up ? SYMBOL_ICONS[face] : null;
             const classes = ['memory-card'];
+            if (pending) classes.push('is-pending');
             if (up) classes.push('is-up');
             if (isMatched) classes.push('is-matched');
             if (missing && faceUp.includes(index)) classes.push('is-miss');
@@ -463,11 +471,13 @@ const Memory = () => {
                   isMatched ||
                   (!missing && faceUp.includes(index))
                 }
-                aria-busy={busy}
+                aria-busy={pending}
                 aria-label={t('第 {{row}} 行第 {{col}} 列，{{state}}', {
                   row: Math.floor(index / cols) + 1,
                   col: (index % cols) + 1,
-                  state: up
+                  state: pending
+                    ? t('正在翻牌，请稍候')
+                    : up
                     ? `${t('图案 {{number}}', { number: face + 1 })}${isMatched ? `，${t('已配对')}` : ''}`
                     : t('未翻开'),
                 })}
@@ -475,7 +485,7 @@ const Memory = () => {
               >
                 <span className='memory-card-inner'>
                   <span className='memory-card-back' />
-                  <span className={`memory-card-front memory-symbol-${face}`}>
+                  <span className={`memory-card-front ${up ? 'memory-symbol-' + face : ''}`}>
                     {Icon && <Icon />}
                   </span>
                 </span>
@@ -487,7 +497,7 @@ const Memory = () => {
 
         {busy && playing && (
           <div role='status' className='games-stage-counter'>
-            {t('正在翻牌，请稍候')}
+            {flipping === null ? t('重新读取对局') : t('正在翻牌，请稍候')}
           </div>
         )}
         {outcome && (

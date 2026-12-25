@@ -45,7 +45,16 @@ export default function TravelPanel({
   const shell = useWendao();
   if (!travel) return null;
 
-  const regions = getRegionText(t);
+  const regionIds = REGION_IDS.includes('guixu')
+    ? REGION_IDS
+    : [...REGION_IDS, 'guixu'];
+  const regions = {
+    guixu: {
+      name: t('归墟海'),
+      desc: t('极东沧澜海尽头，潮落见倒悬灯塔与天外星宫'),
+    },
+    ...getRegionText(t),
+  };
   const active = travel.active;
   const now = nowProp ?? shell?.now ?? 0;
 
@@ -95,7 +104,7 @@ export default function TravelPanel({
         <>
           <div className='dl-heading'>
             {t('正在{{region}}游历', {
-              region: regions[REGION_IDS[active.region]]?.name,
+              region: regions[regionIds[active.region]]?.name,
             })}
           </div>
           <p className='df-muted na-tabular-nums'>
@@ -122,6 +131,11 @@ export default function TravelPanel({
               {t('修为 +{{n}}', { n: formatAmount(active.exp) })}
             </span>
             <CostChips cost={active.res} sign='+' />
+            {active.essence > 0 && (
+              <span className='df-chip na-tabular-nums'>
+                {t('器魂 +{{n}}', { n: active.essence })}
+              </span>
+            )}
           </div>
           <p className='df-muted'>
             {t('修为在本境界圆满处停止，材料照常积累。')}
@@ -142,7 +156,9 @@ export default function TravelPanel({
         <>
           {!available && (
             <p className='df-muted'>
-              {t('先在历练中通过这个地域的任意节点，才能到这里游历。')}
+              {region === 5
+                ? t('通过归墟海「退潮礁滩」或突破炼虚境后，方可在归墟海游历。')
+                : t('先在历练中通过这个地域的任意节点，才能到这里游历。')}
             </p>
           )}
           {meditation && (
@@ -174,7 +190,7 @@ export default function TravelPanel({
               onClick={() => onStart(region)}
             >
               {t('在{{region}}开始游历', {
-                region: regions[REGION_IDS[region]]?.name,
+                region: regions[regionIds[region]]?.name,
               })}
             </Button>
           </div>
@@ -182,15 +198,26 @@ export default function TravelPanel({
       )}
       {rate && (
         <div className='dl-rate-box na-tabular-nums'>
-          {t(
-            '每小时：修为 {{exp}} · 灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}',
-            {
-              exp: formatAmount(rate.exp),
-              stone: rate.res?.stone || 0,
-              herb: rate.res?.herb || 0,
-              ore: rate.res?.ore || 0,
-            },
-          )}
+          {rate.essence > 0
+            ? t(
+                '每小时：修为 {{exp}} · 灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}} · 器魂 {{essence}}',
+                {
+                  exp: formatAmount(rate.exp),
+                  stone: rate.res?.stone || 0,
+                  herb: rate.res?.herb || 0,
+                  ore: rate.res?.ore || 0,
+                  essence: rate.essence,
+                },
+              )
+            : t(
+                '每小时：修为 {{exp}} · 灵石 {{stone}} · 灵草 {{herb}} · 玄铁 {{ore}}',
+                {
+                  exp: formatAmount(rate.exp),
+                  stone: rate.res?.stone || 0,
+                  herb: rate.res?.herb || 0,
+                  ore: rate.res?.ore || 0,
+                },
+              )}
         </div>
       )}
       {loot && (
@@ -201,6 +228,11 @@ export default function TravelPanel({
             })}
           </span>
           <CostChips cost={loot.res} sign='+' />
+          {loot.essence > 0 && (
+            <span className='df-chip na-tabular-nums'>
+              {t('器魂 +{{n}}', { n: loot.essence })}
+            </span>
+          )}
         </div>
       )}
     </section>

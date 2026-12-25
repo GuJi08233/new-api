@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { timestamp2string } from '../../../../helpers';
 import { getGameLevelNames } from '../../../../constants';
+import { formatCoins } from '../api';
 import { RuleList, SideBox, StageMessage } from '../SideBox';
 import { formatDuration, playTimeNote, rewardsLeft } from '../skill';
 import { PlayTurnstile } from '../usePlayTurnstile';
@@ -71,7 +72,9 @@ export const Lobby = ({
   const stakes = STAKE_CHIPS.filter((value) => value <= (rule.max_stake || 0));
   const rooms = lobby?.rooms || [];
   const balance = info.balance || 0;
-  const short = stake * (rule.max_loss || 1) > balance;
+  const requiredEscrow = stake * (rule.max_loss || 1);
+  const shortfall = Math.max(0, requiredEscrow - balance);
+  const short = shortfall > 0;
   const aiLeft = hasAi ? rewardsLeft(aiInfo.rule, aiInfo.progress) : 0;
 
   const handleJoinCode = () => {
@@ -216,7 +219,12 @@ export const Lobby = ({
               </Button>
             </div>
             {short && (
-              <div className='games-stage-hint'>{t('游戏币余额不足')}</div>
+              <div className='games-stage-hint'>
+                {t('游戏币余额不足，还差 {{shortfall}} {{symbol}}', {
+                  shortfall: formatCoins(shortfall),
+                  symbol,
+                })}
+              </div>
             )}
             {error && <StageMessage kind='error'>{error}</StageMessage>}
             <div className='pvp-rooms'>
@@ -270,7 +278,7 @@ export const Lobby = ({
                       <Button
                         size='small'
                         theme='solid'
-                        disabled={busy || item.own || item.escrow > balance}
+                        disabled={busy || item.own}
                         onClick={() => onJoin(item)}
                       >
                         {item.own ? t('我的房间') : t('加入')}

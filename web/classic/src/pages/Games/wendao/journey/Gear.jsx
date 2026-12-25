@@ -17,22 +17,74 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
-import { Anvil, FlaskConical, Gem, KeyRound } from 'lucide-react';
+import {
+  Anvil,
+  FlaskConical,
+  Footprints,
+  Gem,
+  Hammer,
+  KeyRound,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Swords,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford } from '../../sect/parts';
-import { getRefineKindText, refineEffect } from '../cave/text';
+import {
+  MAX_GEAR_ENHANCE,
+  computeGearScore,
+  enhanceGearCost,
+  formatGearAffix,
+  gearDisplayName,
+  gearModDiff,
+  getEquipElementText,
+  getEquipQualityText,
+  getEquipSetNames,
+  getEquipSlotText,
+  getRefineKindText,
+  refineEffect,
+} from '../cave/text';
+import '../cave/cave.css';
 import { activeModsList } from '../doufa/text';
 import { getKeyText } from './text';
 
-// 旧法宝的祭炼与丹符转为历练斗法加成；出战武器另在世界配置。
+const SLOT_ICONS = {
+  weapon_charm: Swords,
+  robe: Shield,
+  pendant: Sparkles,
+  boots: Footprints,
+};
+
+const EQUIP_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
+
+const formatModTags = (mods, t) => {
+  if (!mods) return [];
+  const tags = [];
+  if (mods.vigor) tags.push(t('生命 +{{n}}', { n: mods.vigor }));
+  tags.push(...activeModsList(mods, t));
+  return tags;
+};
+
+// 本命法器(四槽位 + 五行套装 + 行囊) + 旧法宝祭炼与丹符；出战武器另在世界配置。
 const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
+  const [slotFilter, setSlotFilter] = useState('all');
+
   const refineRules = info.refine;
+  const equipRules = info.equip;
   const refineKinds = refineRules ? getRefineKindText(t, refineRules) : null;
+  const slotText = getEquipSlotText(t);
+  const qualityText = getEquipQualityText(t);
+  const elementText = getEquipElementText(t);
+  const setNames = getEquipSetNames(t);
+
   const refineBonus = hero.refine_bonus;
   const relicBonusMap = Object.fromEntries(
     (hero.relic_bonuses || []).map((item) => [item.id, item]),
@@ -40,6 +92,47 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const hasRefineBonus =
     refineBonus &&
     (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
+
+  const gearBag = hero.gear_bag || [];
+  const equipMap = hero.equip || {};
+  const equipSummary = hero.equip_summary || {
+    equipped: {},
+    sets: [],
+    total_mods: {},
+  };
+  const essence = hero.essence || 0;
+  const forgeLevel = hero.cave?.forge || 0;
+  const maxBag = equipRules?.max_bag || 40;
+  const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
+  const equipScore = equipSummary.score || 0;
+  const equippedBySlot = {};
+  for (const s of EQUIP_SLOTS) {
+    const fromSummary = equipSummary.equipped?.[s];
+    if (fromSummary) {
+      equippedBySlot[s] = fromSummary;
+    } else if (equipMap[s]) {
+      const found = gearBag.find((g) => g.id === equipMap[s]);
+      if (found) equippedBySlot[s] = found;
+    }
+  }
+  const equippedIds = new Set(
+    Object.values(equippedBySlot)
+      .filter(Boolean)
+      .map((g) => g.id),
+  );
+  const totalEquipTags = formatModTags(equipSummary.total_mods, t);
+  const activeSets = equipSummary.sets || [];
+
+  const visibleBag = gearBag
+    .filter((g) => slotFilter === 'all' || g.slot === slotFilter)
+    .sort((a, b) => {
+      const aEq = equippedIds.has(a.id) ? 1 : 0;
+      const bEq = equippedIds.has(b.id) ? 1 : 0;
+      if (aEq !== bEq) return bEq - aEq;
+      if (a.quality !== b.quality) return b.quality - a.quality;
+      return b.id - a.id;
+    });
+
   const potionEffects = {
     heal: t('本场生命上限 +20'),
     fire: t('本场伤害 +10%'),
@@ -59,8 +152,316 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
   };
   const potions = Object.entries(hero.potions).filter(([, n]) => n > 0);
   const owned = Object.entries(hero.keys).filter(([, n]) => n > 0);
+
   return (
     <div className='jn-gear'>
+      <div className='eq-section' data-testid='gear-equip-section'>
+        <div className='jn-gear-head'>
+          <h5>
+            {t('本命法器（{{have}} / {{max}} · 器魂 {{ess}}）', {
+              have: gearBag.length,
+              max: maxBag,
+              ess: essence,
+            })}
+            {equipScore > 0 && (
+              <span
+                className='eq-score-badge na-tabular-nums'
+                data-testid='gear-total-score'
+              >
+                {t('总评分 {{n}}', { n: equipScore })}
+              </span>
+            )}
+          </h5>
+          {onGo && forgeLevel > 0 && (
+            <Button
+              size='small'
+              type='tertiary'
+              icon={<Hammer size={13} />}
+              onClick={() => onGo({ part: 'cave', view: 'forge' })}
+            >
+              {t('去器室锻造')}
+            </Button>
+          )}
+        </div>
+        <p className='jn-muted'>
+          {t(
+            '穿戴同五行本命法器可激活 2 件与 4 件套装效果，仅在历练斗法中生效，不影响九幽秘境。',
+          )}
+        </p>
+
+        <div className='eq-paperdoll' data-testid='gear-paperdoll'>
+          {EQUIP_SLOTS.map((slotKey) => {
+            const Icon = SLOT_ICONS[slotKey] || Gem;
+            const equipped = equippedBySlot[slotKey];
+            if (!equipped) {
+              return (
+                <div
+                  key={slotKey}
+                  className='eq-card is-empty'
+                  data-testid={`paperdoll-${slotKey}`}
+                >
+                  <div className='eq-card-head'>
+                    <Icon size={14} aria-hidden />
+                    <strong>{slotText[slotKey]?.name}</strong>
+                  </div>
+                  <span className='jn-muted'>{t('未穿戴')}</span>
+                </div>
+              );
+            }
+            const eqEnh = equipped.enhance || 0;
+            const eqScore = computeGearScore(equipped);
+            return (
+              <div
+                key={slotKey}
+                className={`eq-card is-q${equipped.quality}`}
+                data-testid={`paperdoll-${slotKey}`}
+              >
+                <div className='eq-card-head'>
+                  <Icon size={14} aria-hidden />
+                  <strong>{gearDisplayName(t, equipped)}</strong>
+                  {eqEnh > 0 && (
+                    <span className='eq-enh-badge na-tabular-nums'>
+                      +{eqEnh}
+                    </span>
+                  )}
+                  <span className={`eq-q-badge is-q${equipped.quality}`}>
+                    {qualityText[equipped.quality]}
+                  </span>
+                  <span className={`eq-el-badge is-el${equipped.element}`}>
+                    {elementText[equipped.element]}
+                  </span>
+                  <span className='eq-score-badge na-tabular-nums'>
+                    {t('评分 {{n}}', { n: eqScore })}
+                  </span>
+                </div>
+                <div className='eq-base-stat'>
+                  {formatGearAffix(t, equipped.base, eqEnh)}
+                </div>
+                <div className='eq-affixes'>
+                  {(equipped.affixes || []).map((af, idx) => (
+                    <span key={`${af.stat}-${idx}`} className='eq-affix-tag'>
+                      {formatGearAffix(t, af, eqEnh)}
+                    </span>
+                  ))}
+                </div>
+                <div className='eq-card-actions'>
+                  <Button
+                    size='small'
+                    theme='light'
+                    disabled={busy}
+                    onClick={() => act('unequip_gear', { item: slotKey })}
+                  >
+                    {t('卸下')}
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {activeSets.length > 0 && (
+          <div className='eq-sets-bar' data-testid='gear-active-sets'>
+            {activeSets.map((setBonus) => (
+              <span
+                key={`${setBonus.element}-${setBonus.pieces}`}
+                className='eq-set-badge'
+              >
+                <span className={`eq-el-badge is-el${setBonus.element}`}>
+                  {elementText[setBonus.element]}
+                </span>
+                <strong>
+                  {setNames[setBonus.element]}{' '}
+                  {t('{{n}}件', { n: setBonus.pieces })}
+                </strong>
+                <span>{formatModTags(setBonus.mods, t).join(' · ')}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {totalEquipTags.length > 0 && (
+          <p className='jn-gear-bonus' data-testid='gear-total-mods'>
+            {t('本命法器总加成：{{mods}}', {
+              mods: totalEquipTags.join(' · '),
+            })}
+          </p>
+        )}
+
+        {gearBag.length > 0 && (
+          <>
+            <div className='eq-filters'>
+              <button
+                type='button'
+                className={`eq-filter-btn ${slotFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setSlotFilter('all')}
+              >
+                {t('全部')} ({gearBag.length})
+              </button>
+              {EQUIP_SLOTS.map((slotKey) => (
+                <button
+                  type='button'
+                  key={slotKey}
+                  className={`eq-filter-btn ${slotFilter === slotKey ? 'is-active' : ''}`}
+                  onClick={() => setSlotFilter(slotKey)}
+                >
+                  {slotText[slotKey]?.name}
+                </button>
+              ))}
+            </div>
+            <div className='eq-bag-list' data-testid='gear-bag-list'>
+              {visibleBag.map((gear) => {
+                const isEquipped = equippedIds.has(gear.id);
+                const enh = gear.enhance || 0;
+                const score = computeGearScore(gear);
+                const currentInSlot = equippedBySlot[gear.slot];
+                const diffs = isEquipped
+                  ? []
+                  : gearModDiff(t, gear, currentInSlot);
+                const needEss =
+                  equipRules?.reforge_essence?.[gear.quality] ?? 10;
+                const needStone =
+                  equipRules?.reforge_stone?.[gear.quality] ?? 60;
+                const canReforge =
+                  forgeLevel >= 1 &&
+                  essence >= needEss &&
+                  (res?.stone || 0) >= needStone;
+                const enhMaxed = enh >= maxEnhance;
+                const enhCost = enhMaxed
+                  ? null
+                  : enhanceGearCost(equipRules, gear.quality, enh);
+                const canEnhance =
+                  !enhMaxed &&
+                  forgeLevel >= 1 &&
+                  essence >= (enhCost?.essence || 0) &&
+                  canAfford(enhCost?.cost, res);
+                return (
+                  <div
+                    key={gear.id}
+                    className={`eq-card is-q${gear.quality}`}
+                    data-testid={`bag-gear-${gear.id}`}
+                  >
+                    <div className='eq-card-head'>
+                      <strong>{gearDisplayName(t, gear)}</strong>
+                      {enh > 0 && (
+                        <span className='eq-enh-badge na-tabular-nums'>
+                          +{enh}
+                        </span>
+                      )}
+                      <span className={`eq-q-badge is-q${gear.quality}`}>
+                        {qualityText[gear.quality]}
+                      </span>
+                      <span className={`eq-el-badge is-el${gear.element}`}>
+                        {elementText[gear.element]}
+                      </span>
+                      <span className='eq-score-badge na-tabular-nums'>
+                        {t('评分 {{n}}', { n: score })}
+                      </span>
+                      {isEquipped && (
+                        <span className='cv-worn'>{t('穿戴中')}</span>
+                      )}
+                    </div>
+                    <div className='eq-base-stat'>
+                      {formatGearAffix(t, gear.base, enh)}
+                    </div>
+                    <div className='eq-affixes'>
+                      {(gear.affixes || []).map((af, idx) => (
+                        <span
+                          key={`${af.stat}-${idx}`}
+                          className='eq-affix-tag'
+                        >
+                          {formatGearAffix(t, af, enh)}
+                        </span>
+                      ))}
+                    </div>
+                    {diffs.length > 0 && (
+                      <div className='eq-diff-row'>
+                        {diffs.map((d) => (
+                          <span
+                            key={d.stat}
+                            className={`eq-diff-chip ${d.positive ? 'is-pos' : 'is-neg'}`}
+                          >
+                            {d.text}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className='eq-card-actions'>
+                      <div className='eq-btn-group'>
+                        <Button
+                          size='small'
+                          theme={isEquipped ? 'light' : 'solid'}
+                          disabled={busy}
+                          onClick={() =>
+                            isEquipped
+                              ? act('unequip_gear', { item: gear.slot })
+                              : act('equip_gear', { index: gear.id })
+                          }
+                        >
+                          {isEquipped ? t('卸下') : t('穿戴')}
+                        </Button>
+                        {!enhMaxed && (
+                          <Tooltip
+                            content={t(
+                              '注灵至 +{{next}}：器魂 {{ess}} · 灵石 {{stone}} · 玄铁 {{ore}}',
+                              {
+                                next: enh + 1,
+                                ess: enhCost.essence,
+                                stone: enhCost.cost.stone,
+                                ore: enhCost.cost.ore,
+                              },
+                            )}
+                          >
+                            <Button
+                              size='small'
+                              icon={<Zap size={12} />}
+                              data-testid={`bag-enhance-${gear.id}`}
+                              disabled={busy || !canEnhance}
+                              onClick={() =>
+                                act('enhance_gear', { index: gear.id })
+                              }
+                            >
+                              {t('注灵强化')}
+                            </Button>
+                          </Tooltip>
+                        )}
+                        <Tooltip
+                          content={t('洗练：器魂 {{ess}} · 灵石 {{stone}}', {
+                            ess: needEss,
+                            stone: needStone,
+                          })}
+                        >
+                          <Button
+                            size='small'
+                            icon={<RefreshCw size={12} />}
+                            disabled={busy || !canReforge}
+                            onClick={() =>
+                              act('reforge_gear', { index: gear.id })
+                            }
+                          >
+                            {t('洗练')}
+                          </Button>
+                        </Tooltip>
+                        <Button
+                          size='small'
+                          type='danger'
+                          icon={<Trash2 size={12} />}
+                          disabled={busy || isEquipped}
+                          onClick={() =>
+                            act('dismantle_gear', { index: gear.id })
+                          }
+                        >
+                          {t('熔炼')}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
       <div className='jn-gear-head'>
         <h5>
           {t('法宝（佩戴 {{worn}} / {{slots}}）', {

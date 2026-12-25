@@ -35,7 +35,34 @@ export const getRealmNames = (t) => [
   t('金丹'),
   t('元婴'),
   t('化神'),
+  t('炼虚'),
 ];
+
+export const ARENA_RANKS = [
+  { key: 'bronze', tier: 1, min: 0, next: 1050 },
+  { key: 'silver', tier: 2, min: 1050, next: 1150 },
+  { key: 'gold', tier: 3, min: 1150, next: 1300 },
+  { key: 'jade', tier: 4, min: 1300, next: 1500 },
+  { key: 'purple', tier: 5, min: 1500, next: 1750 },
+  { key: 'apex', tier: 6, min: 1750, next: 0 },
+];
+
+export function getArenaRank(rating) {
+  const score = Number(rating) || 0;
+  for (let i = ARENA_RANKS.length - 1; i >= 0; i -= 1) {
+    if (score >= ARENA_RANKS[i].min) return ARENA_RANKS[i];
+  }
+  return ARENA_RANKS[0];
+}
+
+export const getArenaRankText = (t) => ({
+  bronze: t('青铜剑徒'),
+  silver: t('白银剑士'),
+  gold: t('黄金剑宗'),
+  jade: t('玄玉剑尊'),
+  purple: t('紫微剑圣'),
+  apex: t('问道绝巅'),
+});
 
 export const getTalentNames = (t) => [
   '',
@@ -64,6 +91,105 @@ export const getTraitText = (t) => ({
 });
 
 export const JOBS = ['cultivate', 'field', 'mine', 'array'];
+
+export const OFFICER_POSTS = ['teaching', 'alchemy', 'garden', 'guardian'];
+
+export const getOfficerText = (t) => ({
+  teaching: {
+    name: t('传功长老'),
+    short: t('传功'),
+    desc: t('提升全宗弟子自然修炼速度（+12% ~ +30%）'),
+  },
+  alchemy: {
+    name: t('丹鼎执事'),
+    short: t('丹鼎'),
+    desc: t('提升洞府丹室品质分（+6 ~ +18）与丹房灵石/灵草折扣（10% ~ 20%）'),
+  },
+  garden: {
+    name: t('灵田管事'),
+    short: t('灵田'),
+    desc: t('缩短灵田生长时间（12% ~ 25%）并提高大宗作物收成（+10% ~ +25%）'),
+  },
+  guardian: {
+    name: t('护法统领'),
+    short: t('护法'),
+    desc: t('提升历练成功率（+8% ~ +16%）与大比/论剑战队战力（+6% ~ +15%）'),
+  },
+});
+
+export const getChronicleText = (t) => ({
+  herbal_codex: {
+    name: t('残缺药典'),
+    desc: (who) =>
+      t(
+        '{{who}}在整理前人丹札时，拾得半卷焦边药典，字里行间隐有古丹方脉络，却缺了最要紧的火候注疏。',
+        { who },
+      ),
+    choices: {
+      restore: {
+        label: t('留守丹室修复'),
+        reward: t('永久炼丹品质 +5 · 灵草 +200 · 聚气丹 ×1'),
+        summary: (who) =>
+          t('{{who}}闭门旬日补全残卷，丹室火候从此更进一层。', { who }),
+      },
+      visit_outpost: {
+        label: t('携师赴下院寻访故人'),
+        reward: t('朱果 ×2 · 声望 +150 · 弟子修为 +1800'),
+        roadNote: t('宗门尚未建下院，将改走山路寻访故人，同样可得全部收获。'),
+        summary: (who, usedRoad) =>
+          usedRoad
+            ? t('{{who}}沿山道寻访旧友讨教丹理，携朱果满载而归。', { who })
+            : t('{{who}}携卷赴下院寻访故人，得赠朱果并悟道精进。', { who }),
+      },
+    },
+  },
+  ancient_sword: {
+    name: t('古剑问心'),
+    desc: (who) =>
+      t(
+        '{{who}}于后山断崖下掘出一柄无铭古剑，剑气凌冽却隐含前辈遗志，似在叩问持剑者究竟求锋芒还是求心安。',
+        { who },
+      ),
+    choices: {
+      temper_blade: {
+        label: t('淬剑铸锋'),
+        reward: t('永久历练与论剑战力 +5% · 玄铁 +300'),
+        summary: (who) =>
+          t('{{who}}以山门灵火重淬古剑，全宗剑意愈发凌厉。', { who }),
+      },
+      return_tomb: {
+        label: t('归剑入冢'),
+        reward: t('声望 +200 · 破境丹 ×2'),
+        summary: (who) =>
+          t('{{who}}立碑封剑礼敬前贤，山门侠名远播四方。', { who }),
+      },
+    },
+  },
+  spirit_orphan: {
+    name: t('灵兽托孤'),
+    desc: (who) =>
+      t(
+        '夜雨初歇，一只受伤的灵狐衔着幼崽伏在灵田石阶前，{{who}}轻声安抚后，灵狐竟将幼崽推到山门阶下。',
+        { who },
+      ),
+    choices: {
+      shelter: {
+        label: t('收入灵田庇护'),
+        reward: t('永久灵田收成 +5% · 灵草 +250 · 九叶灵芝 ×1'),
+        summary: (who) =>
+          t('{{who}}将幼狐安置于灵田之畔，从此灵壤丰茂、百草葱郁。', { who }),
+      },
+      guide_wild: {
+        label: t('引归深山灵脉'),
+        reward: t('灵石 +250 · 声望 +120 · 聚气丹 ×2'),
+        summary: (who) =>
+          t('{{who}}护送灵狐母子重返深山灵脉，林间遗落灵石丹药以谢。', {
+            who,
+          }),
+      },
+    },
+  },
+});
 
 export const getJobNames = (t) => ({
   cultivate: t('闭关修炼'),

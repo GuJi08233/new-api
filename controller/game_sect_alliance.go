@@ -123,8 +123,12 @@ func sectAllianceView(userId int) (gin.H, error) {
 		"bonus_per_level": wendao.AllianceBonusPerLevel,
 		"name_max":        wendao.AllianceNameMaxRunes,
 		"notice_max":      sectAllianceNoticeRunes,
+		"assist_limit":    wendao.AllianceAssistDailyLimit,
+		"assist_reward":   wendao.AllianceAssistReward,
+		"assist_funds":    wendao.AllianceAssistFunds,
 	}
-	view := gin.H{"rules": rules, "self": userId, "day": gameCenterDay(), "week": sectAllianceWeek()}
+	day := gameCenterDay()
+	view := gin.H{"rules": rules, "self": userId, "day": day, "week": sectAllianceWeek()}
 	if alliance == nil {
 		list, err := model.ListSectAlliances(sectAllianceList)
 		if err != nil {
@@ -177,10 +181,12 @@ func sectAllianceView(userId int) (gin.H, error) {
 		}
 	}
 	attackers, otherAttackers := 0, 0
+	memberAttacks := make([]int, 0, len(members))
 	for i := range members {
 		if members[i].Week != week {
 			members[i].WeekDamage, members[i].WeekAttacks, members[i].WeekStageMask, members[i].WeekPersonalMask = 0, 0, 0, 0
 		}
+		memberAttacks = append(memberAttacks, members[i].WeekAttacks)
 		if members[i].WeekDamage > 0 {
 			attackers++
 			if members[i].UserId != userId {
@@ -216,13 +222,23 @@ func sectAllianceView(userId int) (gin.H, error) {
 		"attackers": attackers, "other_attackers": otherAttackers,
 		"my_attacks": myAttacks, "stages": stages, "personal": personal,
 	}
+	assistUsed, assistedIds := 0, []int{}
+	if saveData, saveErr := model.GetGameSave(userId, wendao.SaveKey); saveErr == nil {
+		if s, parseErr := wendao.ParseSect(saveData); parseErr == nil && s != nil {
+			assistUsed, assistedIds = s.AllianceAssistState(day)
+		}
+	}
 	view["alliance"] = alliance
 	view["member"] = member
 	view["members"] = members
 	view["names"] = names
 	view["boss"] = boss
+	view["array"] = wendao.ComputeAllianceArray(memberAttacks, myAttacks)
 	view["cap"] = wendao.AllianceCap(alliance.Level)
 	view["upgrade_cost"] = wendao.AllianceUpgradeFunds(alliance.Level)
+	view["assist_used"] = assistUsed
+	view["assist_limit"] = wendao.AllianceAssistDailyLimit
+	view["assisted_ids"] = assistedIds
 	return view, nil
 }
 
@@ -415,6 +431,59 @@ func donateSectAlliance(c *gin.Context) {
 		return
 	}
 	respondSectAlliance(c, nil)
+}
+
+// assistSectAlliance 同门灵气互助：每天最多 3 次(同一位同门每天 1 次、不能互助自己)，自己获灵石 80 + 声望 10，
+// 同时在仙盟事务内加 20 盟资与 20 个人贡献(不发游戏币)，支持 request_id 幂等。
+func assistSectAlliance(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		TargetUserId int    `json:"target_user_id"`
+		RequestId    string `json:"request_id,omitempty"`
+	}
+	userId := c.GetInt("id")
+	if decodeGameRequest(c, &req) != nil || req.TargetUserId <= 0 || req.TargetUserId == userId {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_assist", struct {
+		TargetUserId int `json:"target_user_id"`
+	}{TargetUserId: req.TargetUserId})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	now := common.GetTimestamp()
+	day := gameCenterDay()
+	var evs []wendao.Ev
+	_, err = model.AssistSectAlliance(userId, req.TargetUserId, wendao.AllianceAssistFunds, wendao.AllianceAssistContrib, func(data string) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(req.RequestId, sum, now); err != nil {
+				return err
+			}
+			if save.Sect == nil || !save.Sect.IsFounded() {
+				return wendao.ErrUnavailable
+			}
+			save.Sect.Tick(now)
+			var assistErr error
+			evs, assistErr = save.Sect.AssistAllianceMember(req.TargetUserId, day)
+			return assistErr
+		})
+	})
+	if errors.Is(err, wendao.ErrReplayed) {
+		respondSectAlliance(c, gin.H{"replayed": true, "events": []wendao.Ev{}, "assisted_user_id": req.TargetUserId})
+		return
+	}
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	if evs == nil {
+		evs = []wendao.Ev{}
+	}
+	respondSectAlliance(c, gin.H{"events": evs, "assisted_user_id": req.TargetUserId})
 }
 
 func upgradeSectAlliance(c *gin.Context) {

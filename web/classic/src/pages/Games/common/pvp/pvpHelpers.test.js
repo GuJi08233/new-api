@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { describe, expect, test } from 'bun:test';
-import { extractInviteCode } from './pvpHelpers';
+import {
+  buildRoomTerms,
+  extractInviteCode,
+  needsSeatConfirmation,
+} from './pvpHelpers';
 
 describe('extractInviteCode', () => {
   test('extracts raw invite code with whitespace trimmed', () => {
@@ -34,5 +38,42 @@ describe('extractInviteCode', () => {
     expect(extractInviteCode('/games/landlord?foo=1&invite=RoomCode#top')).toBe(
       'RoomCode',
     );
+  });
+});
+
+describe('buildRoomTerms and needsSeatConfirmation', () => {
+  test('builds normalized room terms matching backend gameRoomTerms', () => {
+    expect(
+      buildRoomTerms({
+        game: 'landlord',
+        stake: 10,
+        escrow: 20,
+        seats: 3,
+        rake_percent: 5,
+        move_seconds: 45,
+      }),
+    ).toEqual({
+      game: 'landlord',
+      stake: 10,
+      escrow: 20,
+      seats: 3,
+      rake_percent: 5,
+      move_seconds: 45,
+    });
+  });
+
+  test('only unlocked zero-stake friendly rooms skip confirmation modal', () => {
+    expect(needsSeatConfirmation({ stake: 0, escrow: 0, locked: false })).toBe(
+      false,
+    );
+    expect(needsSeatConfirmation({ stake: 0, escrow: 0, locked: true })).toBe(
+      true,
+    );
+    expect(
+      needsSeatConfirmation({ stake: 10, escrow: 10, locked: false }),
+    ).toBe(true);
+    expect(
+      needsSeatConfirmation({ stake: 10, escrow: 20, locked: false }),
+    ).toBe(true);
   });
 });

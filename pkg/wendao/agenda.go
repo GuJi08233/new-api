@@ -76,28 +76,24 @@ type GuideStep struct {
 	Tab  string `json:"tab,omitempty"`
 }
 
-// guide 是入门指引：七步串起主角、历练、宗门经营与秘境，每一步都按存档里已经做到的事打勾，刷新以后不会从头再来。
+// guide 是入门指引：未开宗玩家（未创角、散修、宗门弟子）只围绕历练与秘境里程碑计算，不强制拜师；
+// 已开宗掌门维持包含宗门建筑、派遣与灵田在内的七步经营指引。每一步都按存档里已经做到的事打勾，刷新以后不会从头再来。
 func (sv *Save) guide() []GuideStep {
 	s, h := sv.Sect, sv.Hero
-	if s != nil && !s.IsFounded() {
-		// 散修与宗门弟子还没有建筑、派遣与灵田(开宗立派以后才有)，这三步换成"选一条路"：拜入一个正道宗门。
-		joined := h != nil && h.Path != nil && h.Path.Sect != ""
+	if s == nil || !s.IsFounded() {
 		return []GuideStep{
 			{Key: "hero", Done: h != nil, Part: PartJourney},
 			{Key: "win", Done: h != nil && h.Stats.Wins > 0, Part: PartJourney, Tab: "map"},
-			{Key: "path", Done: joined, Part: PartSect},
 			{Key: "break", Done: h != nil && h.Realm >= 1, Part: PartJourney},
 			{Key: "abyss", Done: sv.Rift.Runs > 0, Part: PartAbyss},
 		}
 	}
 	built, dispatched, planted := false, false, false
-	if s != nil {
-		for building, level := range s.Buildings {
-			built = built || level > startBuildings[building]
-		}
-		dispatched = s.Stats.Missions > 0 || len(s.Missions) > 0
-		planted = len(s.Garden.Harvests) > 0 || s.plotsWhere(func(p *Plot) bool { return p.Crop != "" }) > 0
+	for building, level := range s.Buildings {
+		built = built || level > startBuildings[building]
 	}
+	dispatched = s.Stats.Missions > 0 || len(s.Missions) > 0
+	planted = len(s.Garden.Harvests) > 0 || s.plotsWhere(func(p *Plot) bool { return p.Crop != "" }) > 0
 	return []GuideStep{
 		{Key: "hero", Done: h != nil, Part: PartJourney},
 		{Key: "win", Done: h != nil && h.Stats.Wins > 0, Part: PartJourney, Tab: "map"},

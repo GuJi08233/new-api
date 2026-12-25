@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -19,6 +20,7 @@ import (
 func registerDuelRoutes(group *gin.RouterGroup) {
 	group.GET("/state", middleware.GamePollRateLimit("wendao-duel"), getDuelState)
 	group.POST("/start", middleware.GameActionRateLimit("duel-start"), startDuel)
+	group.POST("/spar", middleware.GameActionRateLimit("duel-spar"), startDuelSpar)
 	group.POST("/clear", middleware.GameActionRateLimit("duel-clear"), clearDuel)
 	group.POST("/giveup", middleware.GameActionRateLimit("duel-giveup"), giveUpDuel)
 	group.POST("/arms", middleware.GameActionRateLimit("duel-arms"), equipArms)
@@ -27,11 +29,12 @@ func registerDuelRoutes(group *gin.RouterGroup) {
 // duelWorldInfo 是游戏信息里世界的部分：地域与契约的规则，页面写说明用。
 func duelWorldInfo() gin.H {
 	return gin.H{
-		"regions":        wendao.Regions,
-		"bounty_slots":   wendao.BountySlots,
-		"task_slots":     wendao.TaskSlots,
-		"contract_tries": wendao.ContractTries,
-		"trial_tries":    wendao.TrialTries,
+		"regions":            wendao.Regions,
+		"bounty_slots":       wendao.BountySlots,
+		"task_slots":         wendao.TaskSlots,
+		"contract_tries":     wendao.ContractTries,
+		"trial_tries":        wendao.TrialTries,
+		"spar_daily_rewards": wendao.SparDailyRewardWins,
 	}
 }
 
@@ -125,6 +128,106 @@ func startDuel(c *gin.Context) {
 	}
 	if replayed {
 		if active := save.Duels.Active; active != nil && active.RequestId == requestId && active.Kind == req.Kind && active.Id == req.Id {
+			duel = active
+		}
+	}
+	answer := duelAnswer(save, now)
+	if duel != nil {
+		answer["duel"] = duel
+	}
+	if replayed {
+		answer["replayed"] = true
+	}
+	common.ApiSuccess(c, answer)
+}
+
+// startDuelSpar 向另一位已建主角的道友发起异步灵识镜像切磋：按对方境界、层数与流派排出 1 波 mirror_cultivator，
+// 共用 clear / giveup 重放核对流程；每日首 3 胜发宗门资源与器魂，不发游戏币，之后可无限切磋。
+func startDuelSpar(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		TargetUserId int    `json:"target_user_id"`
+		RequestId    string `json:"request_id,omitempty"`
+	}
+	userId := c.GetInt("id")
+	if decodeGameRequest(c, &req) != nil || req.TargetUserId <= 0 || req.TargetUserId == userId {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	requestId := req.RequestId
+	req.RequestId = ""
+	sum, err := wendaoRequestSum("duel_spar", req)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	targetSave, err := loadWendaoSave(req.TargetUserId)
+	if err != nil {
+		respondSectError(c, err)
+		return
+	}
+	if targetSave.Hero == nil {
+		common.ApiErrorI18n(c, i18n.MsgGameSectUnavailable)
+		return
+	}
+	names, err := model.GetGameDisplayNames([]int{req.TargetUserId})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	target := wendao.SparTarget{
+		UserId: req.TargetUserId,
+		Name:   names[req.TargetUserId],
+		Class:  targetSave.Hero.Class,
+		Realm:  targetSave.Hero.Realm,
+		Layer:  targetSave.Hero.Layer,
+	}
+	seed, err := newGameSeed()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	now := common.GetTimestamp()
+	var duel *wendao.Duel
+	_, err = model.UpdateGameSaveWithoutSession(userId, wendao.SaveKey, riftGame, now-riftRunTTL, func(data string) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(requestId, sum, now); err != nil {
+				return err
+			}
+			if save.Hero == nil {
+				return wendao.ErrUnavailable
+			}
+			if err := ensureStorehouse(save, now); err != nil {
+				return err
+			}
+			rollWendaoDaily(save)
+			var startErr error
+			duel, startErr = save.StartSpar(target, seed, now)
+			if startErr == nil {
+				duel.RequestId = requestId
+			}
+			return startErr
+		})
+	})
+	if errors.Is(err, model.ErrGameRoundOpen) {
+		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
+		return
+	}
+	replayed := errors.Is(err, wendao.ErrReplayed)
+	if err != nil && !replayed {
+		respondSectError(c, err)
+		return
+	}
+	save, err := loadWendaoSave(userId)
+	if err != nil {
+		respondSectError(c, err)
+		return
+	}
+	targetIdStr := strconv.Itoa(req.TargetUserId)
+	if replayed {
+		if active := save.Duels.Active; active != nil && active.RequestId == requestId && active.Kind == wendao.DuelKindSpar && active.Id == targetIdStr {
 			duel = active
 		}
 	}

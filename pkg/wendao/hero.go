@@ -67,6 +67,14 @@ type Hero struct {
 	Travel *Travel `json:"travel,omitempty"`
 	// Meditation 是正在打坐的灵脉，自然闭关获得独立倍率，见 meditation.go。
 	Meditation *Meditation `json:"meditation,omitempty"`
+	// GearBag 是行囊里的本命法器，Equipped 是四槽位当前穿戴的法器编号，NextGear 是自增编号，Essence 是熔炼所得器魂。见 equip.go。
+	GearBag  []*Gear        `json:"gear_bag,omitempty"`
+	Equipped map[string]int `json:"equip,omitempty"`
+	NextGear int            `json:"next_gear,omitempty"`
+	Essence  int            `json:"essence,omitempty"`
+	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
+	Achieves map[string]int64 `json:"achieves,omitempty"`
+	Title    string           `json:"title,omitempty"`
 }
 
 // NodeRecord 是一个节点的通过记录。Pick 是剧情抉择选了哪一个(JourneyOption.Key)，没有抉择的节点为空。
@@ -180,6 +188,20 @@ func (h *Hero) normalize() {
 	if h.Beasts == nil {
 		h.Beasts = []*Beast{}
 	}
+	if h.GearBag == nil {
+		h.GearBag = []*Gear{}
+	}
+	if h.Equipped == nil {
+		h.Equipped = map[string]int{}
+	}
+	if h.Achieves == nil {
+		h.Achieves = map[string]int64{}
+	}
+	for _, g := range h.GearBag {
+		if g != nil && g.Id > h.NextGear {
+			h.NextGear = g.Id
+		}
+	}
 }
 
 // NewHero 按流派创建主角：初始牌组全部放进牌组，本命法宝戴在身上，炼气一层。
@@ -263,10 +285,13 @@ type StatSheet struct {
 	Rate        []StatPart `json:"rate"`
 	// MeditationPct 是自然闭关额外相乘的灵脉百分点，不混入 Rate 中相加的聚灵阵、静室与门派来源。
 	MeditationPct int `json:"meditation_pct"`
+	// Equip 是当前穿戴本命法器与五行套装的加成明细。
+	Equip *EquipSummary `json:"equip,omitempty"`
 }
 
 // Sheet 返回主角现在的属性与来源，s 是宗门(闭关速度看聚灵阵)。
 func (h *Hero) Sheet(s *Sect) StatSheet {
+	eq := h.EquipSummary()
 	sheet := StatSheet{
 		HP: h.hpParts(), HPCap: dungeon.BattleMaxHP,
 		Strength: h.strengthParts(), StrengthCap: dungeon.BattleMaxStrength,
@@ -276,6 +301,7 @@ func (h *Hero) Sheet(s *Sect) StatSheet {
 			{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
 			{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
 		},
+		Equip: &eq,
 	}
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
@@ -461,6 +487,24 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.buildRoom(s, a.Item)
 	case "refine":
 		more, err = h.refine(s, a.Item)
+	case "forge_gear":
+		more, err = h.forgeGear(s, a.Item, a.Option)
+	case "equip_gear":
+		more, err = h.equipGear(a.Index)
+	case "unequip_gear":
+		more, err = h.unequipGear(a.Item)
+	case "enhance_gear":
+		more, err = h.enhanceGear(s, a.Index)
+	case "reforge_gear":
+		more, err = h.reforgeGear(s, a.Index, a.Option)
+	case "dismantle_gear":
+		more, err = h.dismantleGear(s, a.Index)
+	case "comprehend_arm":
+		more, err = h.comprehendArm(s, a.Item)
+	case "claim_achieve":
+		more, err = sv.claimAchieve(a.Item, now)
+	case "set_title":
+		err = sv.setTitle(a.Item)
 	case "brew":
 		more, err = h.brew(s, a.Item, a.Fire, now)
 	case "stoke":
@@ -654,6 +698,23 @@ func (h *Hero) visit(s *Sect, id, option string, now int64) ([]Ev, error) {
 	if h.GatherReady(n, now) > 0 {
 		return nil, ErrUnavailable
 	}
+	if n.Id == "ql_cave" {
+		var want string
+		if well := h.Nodes["ql_well"]; well != nil {
+			switch well.Pick {
+			case "lamp":
+				want = "spring_pine_moon"
+			case "reflection":
+				want = "moon_pine_spring"
+			}
+		}
+		if want == "" {
+			return nil, ErrUnavailable
+		}
+		if pick == nil || pick.Key != want {
+			return nil, ErrAction
+		}
+	}
 	evs := h.clear(s, n, now)
 	if pick == nil {
 		return evs, nil
@@ -665,6 +726,12 @@ func (h *Hero) visit(s *Sect, id, option string, now int64) ([]Ev, error) {
 		if count := pick.Pills[pill]; count > 0 {
 			s.Pills[pill] += count
 			evs = append(evs, Ev{K: "pill", S: pill, N: count})
+		}
+	}
+	for _, rare := range RareKeys {
+		if count := pick.Rare[rare]; count > 0 {
+			s.Rare[rare] += count
+			evs = append(evs, Ev{K: "rare", S: rare, N: count})
 		}
 	}
 	return evs, nil
@@ -795,6 +862,10 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 	for _, relic := range h.Worn {
 		addMods(&setup.Mods, RelicMods(relic))
 	}
+	// 穿戴的本命法器与五行套装加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
+	addMods(&setup.Mods, h.EquipSummary().TotalMods)
+	// 出战灵兽作为战场伙伴随行出击(含五行共鸣加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
+	setup.Beast = h.ActiveBeastSetup()
 	clampMods(&setup.Mods)
 	return setup
 }
@@ -835,7 +906,9 @@ func (h *Hero) startBattle(s *Sect, battle *HeroBattle, kind string, enemies []s
 	setup.Mods.Vigor += rules.Block
 	setup.Mods.Ward += rules.Block / 12
 	carried := []string{}
-	if !rules.Bare {
+	if rules.Bare {
+		setup.Beast = nil
+	} else {
 		for _, id := range team {
 			d := s.disciple(id)
 			dmgBonus, hpBonus := companionBonus(d.Realm)
@@ -966,15 +1039,20 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		st := StepOf(battle.Step)
 		evs, exp = h.clearStep(s, st), st.Exp
 		evs = append(evs, h.rewardBeast(battle.Beast, st.Kind, Chapters-1)...)
+		evs = append(evs, h.RollGearDrop(s, h.Realm, st.Kind)...)
 	} else if battle.Trial > 0 {
 		var kind string
 		var chapter int
 		evs, kind, chapter = h.clearTrial(s, battle)
 		evs = append(evs, h.rewardBeast(battle.Beast, kind, chapter)...)
+		evs = append(evs, h.RollGearDrop(s, chapter, kind)...)
 	} else {
 		n := JourneyNodeOf(battle.Node)
 		evs, exp = h.clear(s, n, now), n.Exp
 		evs = append(evs, h.rewardBeast(battle.Beast, n.Kind, n.Chapter)...)
+		if n.Kind == NodeElite || n.Kind == NodeBoss {
+			evs = append(evs, h.RollGearDrop(s, n.Chapter, n.Kind)...)
+		}
 	}
 	for _, id := range battle.Team {
 		if d := s.disciple(id); d != nil {
@@ -1052,18 +1130,31 @@ type HeroView struct {
 	TemperCap    int               `json:"temper_cap"`
 	Golden       int               `json:"golden"`
 	// 兽苑：灵兽、出战的那只、下一次能引兽的时间与能养几只。
-	Beasts     []BeastView `json:"beasts"`
-	BeastOut   int         `json:"beast_out"`
-	BeastMods  *doufa.Mods `json:"beast_mods,omitempty"`
-	LureReady  int64       `json:"lure_ready"`
-	BeastSlots int         `json:"beast_slots"`
+	Beasts         []BeastView `json:"beasts"`
+	BeastOut       int         `json:"beast_out"`
+	BeastMods      *doufa.Mods `json:"beast_mods,omitempty"`
+	BeastResonance bool        `json:"beast_resonance"`
+	LureReady      int64       `json:"lure_ready"`
+	BeastSlots     int         `json:"beast_slots"`
 	// Weekly 是这一周的周天试炼，还没开放时为空。
 	Weekly *WeeklyView `json:"weekly,omitempty"`
 	// Sheet 是生命、开战力量与护体、闭关速度的来源。
 	Sheet StatSheet `json:"sheet"`
+	// 本命法器行囊、四槽位穿戴、器魂、主激活五行套装与汇总加成。
+	GearBag          []GearView     `json:"gear_bag"`
+	Equip            map[string]int `json:"equip"`
+	Essence          int            `json:"essence"`
+	ActiveSetElement int            `json:"active_set_element"`
+	EquipSummary     EquipSummary   `json:"equip_summary"`
+	// 已解锁的斗法法宝、法术与当前出战配置。
+	Arms ArmsView `json:"arms"`
+	// 仙途图鉴与当前佩戴称号。
+	Achieves *AchieveOverview `json:"achieves,omitempty"`
+	Title    string           `json:"title,omitempty"`
 }
 
-// BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有。
+// BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有，
+// Resonance 与 SkillCD 是战场主动技的五行共鸣状态与冷却帧数(60 帧 = 1 秒)。
 type BeastView struct {
 	Beast
 	Power       int        `json:"power"`
@@ -1071,6 +1162,9 @@ type BeastView struct {
 	FedToday    int        `json:"fed_today"`
 	PlayedToday bool       `json:"played_today"`
 	Mods        doufa.Mods `json:"mods"`
+	Element     int        `json:"element"`
+	Resonance   bool       `json:"resonance"`
+	SkillCD     int        `json:"skill_cd"`
 }
 
 // BrewView 是丹室里正在炼的一炉：StokeFrom、StokeTo 是能调火的时间段。
@@ -1114,6 +1208,13 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	if presets == nil {
 		presets = []*DeckPreset{}
 	}
+	eqSummary := h.EquipSummary()
+	gearViews := make([]GearView, 0, len(h.GearBag))
+	for _, g := range h.GearBag {
+		if g != nil {
+			gearViews = append(gearViews, g.View())
+		}
+	}
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
 		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRate(s),
 		Bottleneck: h.Bottleneck(), BreakChance: [2]int{h.BreakChance(false), h.BreakChance(true)},
@@ -1128,6 +1229,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
+		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
+		Arms:  h.ArmsView(),
+		Title: h.Title,
 	}
 	if h.Travel != nil {
 		v.Travel, v.Rate = h.travelProgress(now), 0
@@ -1138,12 +1242,17 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		v.FightMaxHP, v.FightMods = fight.P.MaxHP, base.Mods
 	}
 	for _, b := range h.Beasts {
+		res := h.beastHasResonance(b)
 		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: b.Power(), Cap: b.LevelCap(h.Cave[RoomDen]),
-			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: b.Mods()})
+			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: b.Mods(),
+			Element: BeastElement(b.Kind), Resonance: res, SkillCD: BeastSkillCooldownTicks(b.Stage, res)})
 	}
 	if beast := h.battleBeast(); beast != nil {
 		m := BeastMods(beast.Kind, beast.Power)
 		v.BeastMods = &m
+		if setup := h.ActiveBeastSetup(); setup != nil {
+			v.BeastResonance = setup.Resonance
+		}
 	}
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()

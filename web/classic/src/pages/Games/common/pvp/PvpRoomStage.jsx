@@ -19,7 +19,17 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Bot, Copy, Flag, KeyRound } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  Copy,
+  Flag,
+  KeyRound,
+  RefreshCw,
+  RotateCcw,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOutcomeFeedback } from '../effects';
 import { playSound } from '../sound';
@@ -28,7 +38,7 @@ import { formatCoins } from '../api';
 import { isRoomOpen } from './usePvpRoom';
 import { buildRoomPlayers, formatSeatOccupancy } from './pvpHelpers';
 
-// 对局成员：座位称呼(执黑、执白……)、名字，轮到的一方高亮，extra 是每个座位后面的附加内容(例如计时)。
+// 对局成员：座位称呼(执黑、执白……)、名字，轮到的一方高亮，extra 是每个座位后面的附加内容(例如计时、准备或续局标记)。
 export const Players = ({ names, labels, toMove, seat, extra }) => (
   <div className='pvp-players'>
     {names.map((name, index) => (
@@ -92,7 +102,7 @@ export const RoomClock = ({
   );
 };
 
-// 押注对局：各座位、计时、棋盘、结果与操作。多人对局(超过两个座位)不能认输，可以托管：轮到托管的座位时由 AI 代打。
+// 押注对局：各座位、计时、准备窗口、棋盘、结果、同桌续局与操作。多人对局(超过两个座位)不能认输，可以托管。
 export const RoomView = ({
   room,
   symbol,
@@ -101,6 +111,8 @@ export const RoomView = ({
   resultNote,
   renderBoard,
   clockOffset,
+  connection = 'connected',
+  onReconnect,
   busy,
   error,
   onMove,
@@ -108,6 +120,10 @@ export const RoomView = ({
   onUndo,
   onDraw,
   onAuto,
+  onReady,
+  onRematch,
+  onRematchConfirm,
+  onRematchQuick,
   onCancel,
   onLeave,
   onCopyInvite,
@@ -115,31 +131,45 @@ export const RoomView = ({
   onBack,
 }) => {
   const { t } = useTranslation();
-  const [expiredDeadline, setExpiredDeadline] = useState(0);
+  const [, refreshDeadline] = useState(0);
   const playing = room.status === 'playing';
+  const readyPending =
+    room.status === 'waiting' &&
+    Boolean(
+      room.ready_pending ||
+        (room.player_count >= room.seats && room.deadline > 0),
+    );
   const table = room.seats > 2;
-  // 只在截止时更新棋盘可操作状态；每秒数字变化留给 RoomClock。
+  // 只在截止时更新棋盘/准备按钮状态；每秒数字变化留给 RoomClock。
   useEffect(() => {
-    if (!playing || !room.deadline) return undefined;
+    if ((!playing && !readyPending) || !room.deadline) return undefined;
     const delay = Math.max(
       (room.deadline - clockOffset()) * 1000 - Date.now(),
       0,
     );
-    const timer = setTimeout(() => setExpiredDeadline(room.deadline), delay);
+    const timer = setTimeout(
+      () => refreshDeadline((n) => n + 1),
+      Math.ceil(delay),
+    );
     return () => clearTimeout(timer);
-  }, [playing, room.deadline, clockOffset]);
+  }, [playing, readyPending, room.deadline, room.server_time, clockOffset]);
 
   const seat = room.seat;
   const state = room.state;
   const expired =
-    room.deadline > 0 &&
-    (expiredDeadline === room.deadline ||
-      Date.now() / 1000 + clockOffset() >= room.deadline);
+    room.deadline > 0 && Date.now() / 1000 + clockOffset() >= room.deadline;
   const myTurn =
     playing && !expired && (room.to_move === seat || room.to_move === -1);
   const players = buildRoomPlayers(room.members, room.seats);
   const me = players[seat];
   const auto = !!me?.auto;
+  const readySeats = room.ready_seats || 0;
+  const meReady = seat >= 0 && Boolean(readySeats & (1 << seat));
+  const rematchSeats = room.rematch_seats || 0;
+  const allSeatsMask = (1 << room.seats) - 1;
+  const meRematch = seat >= 0 && Boolean(rematchSeats & (1 << seat));
+  const allRematch = rematchSeats === allSeatsMask;
+  const rematchDeclined = Boolean(room.rematch_declined);
   useOutcomeFeedback(
     room.id,
     room.status === 'finished' ? me?.result || null : null,
@@ -151,17 +181,37 @@ export const RoomView = ({
   let message;
   let kind = '';
   let note = '';
-  if (room.status === 'waiting') {
+  if (readyPending) {
+    message = meReady
+      ? t('你已准备，等待对手确认…')
+      : t('座位已满，请在倒计时内点击准备开局');
+    note = t('超时或有人离开将关闭未开局房间，不计胜负');
+  } else if (room.status === 'waiting') {
     message = room.private
       ? room.seats > 2
         ? t('把邀请链接发给朋友，等所有座位坐满')
         : t('把邀请链接发给朋友，等对方加入')
       : t('等待其他玩家加入…');
   } else if (room.status === 'cancelled') {
-    message =
-      room.end_reason === 'expired'
-        ? t('等了太久没人加入，房间已关闭，押注已退回')
-        : t('房间已关闭，押注已退回');
+    if (room.end_reason === 'ready_timeout') {
+      message =
+        room.stake > 0
+          ? t('准备确认超时，未开局房间已关闭，押注已退回')
+          : t('准备确认超时，未开局房间已关闭');
+    } else if (room.end_reason === 'ready_left') {
+      message =
+        room.stake > 0
+          ? t('有玩家离开，本局准备已取消，押注已退回')
+          : t('有玩家离开，本局准备已取消');
+    } else if (room.end_reason === 'expired') {
+      message =
+        room.stake > 0
+          ? t('等了太久没人加入，房间已关闭，押注已退回')
+          : t('等了太久没人加入，房间已关闭');
+    } else {
+      message =
+        room.stake > 0 ? t('房间已关闭，押注已退回') : t('房间已关闭');
+    }
   } else if (room.status === 'finished') {
     const won = me?.result === 'win';
     if (me?.result === 'draw') {
@@ -218,24 +268,46 @@ export const RoomView = ({
     if (!player) return t('等待加入…');
     return index === seat ? t('我') : player.name;
   });
-  const extras = players.map((player, index) => (
-    <React.Fragment key='extra'>
-      {playing && player?.auto && (
-        <span className='pvp-auto' title={t('托管中，轮到时由 AI 代打')}>
-          <Bot size={13} aria-hidden />
-          {t('托管')}
-        </span>
-      )}
-      {playing && (room.to_move === index || room.to_move === -1) && (
-        <RoomClock
-          deadline={room.deadline}
-          moveSeconds={room.move_seconds}
-          clockOffset={clockOffset}
-          warnAudio={index === seat && !auto}
-        />
-      )}
-    </React.Fragment>
-  ));
+  const extras = players.map((player, index) => {
+    const isReady = Boolean(readySeats & (1 << index));
+    const wantsRematch = Boolean(rematchSeats & (1 << index));
+    return (
+      <React.Fragment key='extra'>
+        {readyPending && player && (
+          <span
+            className={`pvp-ready-pill ${isReady ? 'is-ready' : 'is-wait'}`}
+          >
+            {isReady && <Check size={12} aria-hidden />}
+            {isReady ? t('已准备') : t('待准备')}
+          </span>
+        )}
+        {room.status === 'finished' &&
+          !rematchDeclined &&
+          rematchSeats > 0 &&
+          player &&
+          wantsRematch && (
+            <span className='pvp-ready-pill is-ready'>
+              <Check size={12} aria-hidden />
+              {t('想再玩一局')}
+            </span>
+          )}
+        {playing && player?.auto && (
+          <span className='pvp-auto' title={t('托管中，轮到时由 AI 代打')}>
+            <Bot size={13} aria-hidden />
+            {t('托管')}
+          </span>
+        )}
+        {playing && (room.to_move === index || room.to_move === -1) && (
+          <RoomClock
+            deadline={room.deadline}
+            moveSeconds={room.move_seconds}
+            clockOffset={clockOffset}
+            warnAudio={index === seat && !auto}
+          />
+        )}
+      </React.Fragment>
+    );
+  });
 
   return (
     <div className='games-stage pvp-stage'>
@@ -251,6 +323,17 @@ export const RoomView = ({
               })}
         {' · '}
         {formatSeatOccupancy(t, room.player_count, room.seats)}
+        {readyPending && room.deadline > 0 && (
+          <>
+            {' · '}
+            <RoomClock
+              deadline={room.deadline}
+              moveSeconds={room.ready_seconds || 15}
+              clockOffset={clockOffset}
+              warnAudio={!meReady}
+            />
+          </>
+        )}
       </div>
       <Players
         names={names}
@@ -274,12 +357,65 @@ export const RoomView = ({
         onUndo,
         onDraw,
       })}
-      <StageMessage kind={kind} note={note}>
-        {message}
-      </StageMessage>
+      {connection === 'connected' || !isRoomOpen(room) ? (
+        <StageMessage kind={kind} note={note}>
+          {message}
+        </StageMessage>
+      ) : (
+        <div className='pvp-conn-status' role='status'>
+          {connection === 'syncing' ? (
+            <>
+              <RefreshCw size={14} className='pvp-spin' aria-hidden />
+              <span>{t('正在同步最新局面…')}</span>
+            </>
+          ) : (
+            <>
+              <WifiOff size={14} aria-hidden />
+              <span>
+                {playing
+                  ? t('网络中断，正在重连。对局仍在计时。')
+                  : t('网络中断，正在重连。')}
+              </span>
+              <Button size='small' onClick={onReconnect}>
+                {t('重试')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {room.status === 'finished' && rematchDeclined && (
+        <div className='pvp-rematch-note' role='status'>
+          {t('有同桌玩家已离开，你可以直接快速匹配下一局。')}
+        </div>
+      )}
+      {room.status === 'finished' &&
+        !rematchDeclined &&
+        room.rematch_enabled &&
+        allRematch &&
+        room.stake > 0 && (
+          <div className='pvp-rematch-note' role='status'>
+            {t('同桌已全员同意再玩一局，请分别确认预扣后入座新局。')}
+          </div>
+        )}
       {error && <StageMessage kind='error'>{error}</StageMessage>}
       <div className='pvp-actions'>
-        {room.status === 'waiting' && (
+        {readyPending && (
+          <>
+            <button
+              type='button'
+              className='games-play-button'
+              disabled={busy || meReady || expired}
+              onClick={onReady}
+            >
+              <Check size={16} aria-hidden />
+              {meReady ? t('已准备，等待对手…') : t('我准备好了')}
+            </button>
+            <Button type='danger' disabled={busy} onClick={onLeave}>
+              {t('离开房间')}
+            </Button>
+          </>
+        )}
+        {room.status === 'waiting' && !readyPending && (
           <>
             {room.code && (
               <>
@@ -321,15 +457,68 @@ export const RoomView = ({
             {auto ? t('取消托管') : t('托管')}
           </Button>
         )}
-        {!isRoomOpen(room) && (
-          <button
-            type='button'
-            className='games-play-button'
-            disabled={busy}
-            onClick={onBack}
-          >
-            {t('返回大厅')}
-          </button>
+        {room.status === 'cancelled' && (
+          <>
+            {onRematchQuick && (
+              <button
+                type='button'
+                className='games-play-button'
+                disabled={busy}
+                onClick={onRematchQuick}
+              >
+                <Zap size={16} aria-hidden />
+                {t('重新匹配')}
+              </button>
+            )}
+            <Button disabled={busy} onClick={onBack}>
+              {t('返回大厅')}
+            </Button>
+          </>
+        )}
+        {room.status === 'finished' && (
+          <>
+            {!rematchDeclined && room.rematch_enabled && (
+              allRematch && room.stake > 0 ? (
+                <button
+                  type='button'
+                  className='games-play-button'
+                  disabled={busy}
+                  onClick={onRematchConfirm}
+                >
+                  <RotateCcw size={16} aria-hidden />
+                  {t('确认预扣并入座新局')}
+                </button>
+              ) : (
+                <button
+                  type='button'
+                  className='games-play-button'
+                  disabled={busy || meRematch}
+                  onClick={onRematch}
+                >
+                  <RotateCcw size={16} aria-hidden />
+                  {meRematch
+                    ? t('等待同桌同意…')
+                    : rematchSeats > 0
+                      ? t('接受再玩一局')
+                      : t('邀请再玩一局')}
+                </button>
+              )
+            )}
+            {rematchDeclined && onRematchQuick && (
+              <button
+                type='button'
+                className='games-play-button'
+                disabled={busy}
+                onClick={onRematchQuick}
+              >
+                <Zap size={16} aria-hidden />
+                {t('快速匹配')}
+              </button>
+            )}
+            <Button disabled={busy} onClick={onBack}>
+              {t('返回大厅')}
+            </Button>
+          </>
         )}
       </div>
     </div>

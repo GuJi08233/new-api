@@ -413,6 +413,10 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
   const field = sect.buildings.find((b) => b.key === 'field')?.level || 0;
   const ripe = garden.plots.filter((plot) => plot.crop && now >= plot.ripe);
   const empty = garden.plots.filter((plot) => !plot.crop).length;
+  const gardenTimePct = sect.officer_bonus?.garden_time_pct || 0;
+  const gardenYieldPct =
+    (sect.officer_bonus?.garden_yield || 0) +
+    (sect.chronicle_bonus?.garden_yield || 0);
   return (
     <div className='sc-garden'>
       <h4 className='sc-heading'>
@@ -427,6 +431,18 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
             more: garden.water_bumper,
           })}
         </span>
+        {(gardenTimePct > 0 || gardenYieldPct > 0) && (
+          <span className='sc-chip is-gold'>
+            {gardenTimePct > 0 && gardenYieldPct > 0
+              ? t('执事/纪事：生长 -{{time}}% · 收成 +{{yield}}%', {
+                  time: gardenTimePct,
+                  yield: gardenYieldPct,
+                })
+              : gardenTimePct > 0
+                ? t('灵田管事：生长 -{{time}}%', { time: gardenTimePct })
+                : t('山门纪事：收成 +{{yield}}%', { yield: gardenYieldPct })}
+          </span>
+        )}
         <span className='sc-spacer' />
         <Button
           size='small'

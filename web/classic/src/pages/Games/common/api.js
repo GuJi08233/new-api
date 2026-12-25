@@ -33,6 +33,9 @@ function gameResult(promise, t) {
         : {
             error: res.data.message,
             ...(res.data.code ? { code: res.data.code } : {}),
+            ...(res.data.details !== undefined
+              ? { details: res.data.details }
+              : {}),
           },
     (error) => {
       const status = error?.response?.status;

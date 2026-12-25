@@ -38,6 +38,7 @@ export const getCast = (t) => ({
   bone: { name: t('白骨尊者'), enemy: 'lich' },
   shenyan: { name: t('沈砚'), enemy: 'death_knight' },
   slime_king: { name: t('泥沼妖王'), enemy: 'slime_king' },
+  array_warden: { name: t('守阵古尊'), enemy: 'array_warden' },
 });
 
 const line = (who, text) => ({ who, text });
@@ -86,6 +87,10 @@ export const getKeyText = (t) => ({
     name: t('天狐灵心'),
     desc: t('玄狐妖皇交出的灵心，凝结化神要用'),
   },
+  guixu_core: {
+    name: t('归墟星核'),
+    desc: t('归墟海守阵古尊留下的星核，破境炼虚要用'),
+  },
 });
 
 // 节点：name 名字；剧情节点的 lines 是一段对话；其他节点的 desc 是一句说明，intro 是第一次开战前的几句话。
@@ -130,7 +135,9 @@ export const getNodeText = (t) => ({
       ),
       line(
         'qinghe',
-        t('我叫苏青禾，在林子里采了十年药，路我熟。宗主要进林，我给你带路。'),
+        t(
+          '我叫苏青禾，在林子里采了十年药。你要进黑松林？跟紧我，别踩着那片灰叶子。',
+        ),
       ),
       line('narrator', t('镇民凑了些灵草相谢。')),
     ],
@@ -734,20 +741,13 @@ export const getNodeText = (t) => ({
       line('linmu', t('太虚观……正道盟主的位子，空出来了。')),
       line(
         'narrator',
-        t(
-          '数月之后，问道宗重回正道五宗之列。山门前新刻的四个字，在晨光里熠熠生辉：问道于心。',
-        ),
+        t('数月后，青岚山下又有人来叩门。旧匾上的四个字洗去了烟尘，问道于心。'),
       ),
+      line('narrator', t('九幽秘境留了下来，成了往来修士的历练之地。')),
       line(
         'narrator',
         t(
-          '宗门大比、论剑与仙盟照常进行。九幽秘境留了下来，成了后辈修行的历练之地。',
-        ),
-      ),
-      line(
-        'narrator',
-        t(
-          '宗主令的背面，亮起一道从未见过的纹路。山门后荒废百年的问心阶，重新为宗主敞开。',
+          '宗主令的背面，亮起一道从未见过的纹路。山门后荒废百年的问心阶，重新敞开。',
         ),
       ),
     ],
@@ -1004,30 +1004,779 @@ export const getNodeText = (t) => ({
       },
     },
   },
+
+  // 山河奇遇 · 青岚山「井底回灯」(第一章子图层)。旧井初访(ql_well)与回访(ql_return)共用 (18,72) 地标。
+  ql_well: {
+    x: 18,
+    y: 72,
+    name: t('井中灯'),
+    place: t('落枫镇旧井'),
+    lines: [
+      line('narrator', t('落枫镇口有一口荒废多年的旧井，井栏上覆着一层青苔。')),
+      line(
+        'narrator',
+        t('苏青禾把一枚铜钱投进井里。水面没有响动，井壁上却亮起一盏小灯。'),
+      ),
+      line(
+        'qinghe',
+        t(
+          '阿婆说，井里那条路，白天藏在松针底下，夜里才肯出来。你想把灯提起来看看，还是等水静下来？',
+        ),
+      ),
+    ],
+    options: {
+      lamp: {
+        label: t('提灯照路'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你探手提起井壁上的小灯，昏黄的光顺着青苔滑落，照出井沿一道指向黑松林的旧痕。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t('灯还温着。沿黑松林的旧路往里走，有座破亭，也许能找到留灯的人。'),
+          ),
+        ],
+      },
+      reflection: {
+        label: t('就水观影'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你按住灯绳，静等井水归于平镜。水面浮起一片松影与残月，隐隐映出林间一座石亭的轮廓。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t('水里映着黑松林深处的那座旧亭。等林道通了，我们去亭里看看。'),
+          ),
+        ],
+      },
+    },
+  },
+  ql_pavilion: {
+    x: 43,
+    y: 32,
+    name: t('松下碑'),
+    place: t('黑松亭'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '山魈退去后，你沿黑松林的旧路找到一座半塌的石亭。亭中立着一块青石碑，苔痕间藏着几行浅刻。',
+        ),
+      ),
+    ],
+    branch: {
+      from: 'ql_well',
+      lines: {
+        lamp: [
+          line(
+            'narrator',
+            t(
+              '你把井中带来的小灯凑近石碑，火光斜斜打在石面上，三处刻字次第显出轮廓：',
+            ),
+          ),
+          line(
+            'qinghe',
+            t('上面写着：「泉出石隙，穿松而过，最后照见一轮月。」'),
+          ),
+          line(
+            'qinghe',
+            t(
+              '碑底还指着东北边的山壁——那里藏着一座古修洞府，石门上大概也有这三道纹。',
+            ),
+          ),
+        ],
+        reflection: [
+          line(
+            'narrator',
+            t(
+              '林风拂过亭前积水，水光映上碑面，几行原本看不清的浅刻顺着波纹显了出来：',
+            ),
+          ),
+          line(
+            'qinghe',
+            t('上面写着：「水里先有月，风过见松影，最后一滴落回泉眼。」'),
+          ),
+          line(
+            'qinghe',
+            t(
+              '碑底还指着东北边的山壁——那里藏着一座古修洞府，石门上大概也有这三道纹。',
+            ),
+          ),
+        ],
+      },
+      missing: [
+        line(
+          'narrator',
+          t('无法读取旧井中的抉择记录，碑文线索暂时无法还原，请重新核对进度。'),
+        ),
+      ],
+    },
+  },
+  ql_cave: {
+    x: 78,
+    y: 30,
+    name: t('三纹石门'),
+    place: t('古修洞府'),
+    lines: [
+      line(
+        'narrator',
+        t('顺着黑松亭石碑的指引，你在东北山壁的藤蔓后找到一座古修洞府。'),
+      ),
+      line(
+        'narrator',
+        t(
+          '石门紧闭，门面上自左向右刻着「松」「月」「泉」三枚古纹，纹路里还留着微弱的灯影。',
+        ),
+      ),
+      line(
+        'qinghe',
+        t('按黑松亭石碑上的次序依次点亮这三枚刻纹，石门应该就会开了。'),
+      ),
+    ],
+    options: {
+      spring_pine_moon: {
+        label: t('泉 → 松 → 月'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '三枚刻纹依「泉、松、月」的次序亮起，石门发出低沉的机括声，缓缓向内推开。',
+            ),
+          ),
+          line(
+            'narrator',
+            t(
+              '洞府里早已空无他物，只在石案上留着一盏未熄的石灯，灯下压着一张褪色的短笺。',
+            ),
+          ),
+          line(
+            'narrator',
+            t('短笺上只写着一句话：「山里夜长，给后来人留一盏灯。」'),
+          ),
+          line(
+            'qinghe',
+            t(
+              '原来是当年的守井人留下的。等青岚山的妖患平定下来，我们把这句话带回落枫镇旧井吧。',
+            ),
+          ),
+        ],
+      },
+      moon_pine_spring: {
+        label: t('月 → 松 → 泉'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '三枚刻纹依「月、松、泉」的次序亮起，石门发出低沉的机括声，缓缓向内推开。',
+            ),
+          ),
+          line(
+            'narrator',
+            t(
+              '洞府里早已空无他物，只在石案上留着一盏未熄的石灯，灯下压着一张褪色的短笺。',
+            ),
+          ),
+          line(
+            'narrator',
+            t('短笺上只写着一句话：「山里夜长，给后来人留一盏灯。」'),
+          ),
+          line(
+            'qinghe',
+            t(
+              '原来是当年的守井人留下的。等青岚山的妖患平定下来，我们把这句话带回落枫镇旧井吧。',
+            ),
+          ),
+        ],
+      },
+    },
+    missingPick: [
+      line(
+        'narrator',
+        t(
+          '无法读取旧井中的抉择记录，石门刻纹的次序暂时无法确认，请重新核对进度。',
+        ),
+      ),
+    ],
+  },
+  ql_return: {
+    x: 18,
+    y: 72,
+    name: t('回灯'),
+    place: t('落枫镇旧井'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '雾隐谷的裂隙平定后，你与苏青禾回到落枫镇旧井边，将守井人的短笺交给了镇长。',
+        ),
+      ),
+    ],
+    branch: {
+      from: 'ql_well',
+      lines: {
+        lamp: [
+          line(
+            'narrator',
+            t(
+              '没过几日，镇民沿着通往黑松林的旧路挂起了一串小灯。入夜后，山雾里多了一条暖黄的路。',
+            ),
+          ),
+          line(
+            'mayor',
+            t('守井人留下的规矩，镇上接下了。这些灵石和灵草，请仙师一定收着。'),
+          ),
+          line(
+            'qinghe',
+            t('昨夜有位进山采药的老人迷了雾，就是循着路边那串小灯找回家的。'),
+          ),
+        ],
+        reflection: [
+          line(
+            'narrator',
+            t(
+              '没过几日，镇民合力修通了旧井旁荒废多年的石渠，清冽的井水顺渠流进了镇上的小药圃。',
+            ),
+          ),
+          line(
+            'mayor',
+            t(
+              '守井人留下的水脉，镇上重新接上了。这些灵石和灵草，请仙师一定收着。',
+            ),
+          ),
+          line(
+            'qinghe',
+            t('你看，药圃里新冒出来的嫩芽，喝的都是旧井里引来的水。'),
+          ),
+        ],
+      },
+      missing: [
+        line(
+          'narrator',
+          t('无法读取旧井中的抉择记录，回访镇景暂时无法还原，请重新核对进度。'),
+        ),
+      ],
+    },
+  },
+
+  // 终局先行篇与深海篇 · 归墟海「天外来书」(第五章子图层，通关重铸封印后三身份通用开放；深海三节点需炼虚境)。
+  gx_letter: {
+    x: 12,
+    y: 78,
+    name: t('老寒来信'),
+    place: t('北冥潮岸'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '青岚山下的封印重归平息后不久，一只北冥雪隼衔来一卷浸过海盐的拓片，落款是守渊人老寒。',
+        ),
+      ),
+      line(
+        'laohan',
+        t(
+          '拓片是从寒渊最底层的断碑上拓下来的。当年以为九幽是地脉尽头，没想到锁眼里还压着一张海图。',
+        ),
+      ),
+      line(
+        'laohan',
+        t(
+          '极东沧澜海退潮的时候，海面会露出一座倒悬的灯塔。塔影不照海面，照的是天外。',
+        ),
+      ),
+      line(
+        'laohan',
+        t(
+          '我老了，走不动海路。你手里握着问道宗的宗主令，趁大潮退尽之前，替我去礁滩边看一眼。',
+        ),
+      ),
+      line(
+        'narrator',
+        t('拓片边缘画着一枚残缺的界碑纹样，与宗主令背面新亮起的道纹隐隐相合。'),
+      ),
+    ],
+  },
+  gx_tide: {
+    x: 26,
+    y: 60,
+    name: t('退潮礁滩'),
+    place: t('退潮礁滩'),
+    desc: t('归墟海大潮退去，裸露的黑礁间游荡着被海渊死气侵染的幽冥前锋。'),
+    intro: [
+      line(
+        'narrator',
+        t('海水像被人从中间劈开般退向远方，湿冷的黑礁上浮起一排排幽紫的眼瞳。'),
+      ),
+      line(
+        'linmu',
+        t('这些家伙比九幽外围的更沉更硬——别被潮水截断后路，先清出一条道来！'),
+      ),
+    ],
+  },
+  gx_beacon: {
+    x: 40,
+    y: 36,
+    name: t('倒悬灯塔'),
+    place: t('倒悬灯塔'),
+    desc: t('塔尖朝下钉入海床的古塔，塔门前立着以古阵残片拼成的镇塔强敌。'),
+    intro: [
+      line(
+        'narrator',
+        t(
+          '倒悬灯塔的石阶直通海沟深处，塔灯里燃着的不是火，而是一缕清冷的星辉。',
+        ),
+      ),
+      line(
+        'qinghe',
+        t('塔下的灵气和沧澜界截然不同……小心，守塔的东西醒过来了！'),
+      ),
+    ],
+  },
+  gx_warden: {
+    x: 56,
+    y: 20,
+    name: t('守阵古尊'),
+    place: t('古阵祭坛'),
+    desc: t(
+      '灯塔最底层的古老镇阵傀儡。半血后会唤出两枚「阵眼」为其减伤并齐射星弹，击败可得突破炼虚所需的「归墟星核」。',
+    ),
+    intro: [
+      line(
+        'narrator',
+        t('祭坛中央的青铜古尊缓缓抬首，背后浮起两圈残破却威压逼人的星宿法阵。'),
+      ),
+      line('array_warden', t('界外问路者，未过此阵，不得观天外来书。')),
+      line('narrator', t('古阵灵光骤亮，数枚水晶般的阵眼在石柱间隐隐共鸣。')),
+    ],
+  },
+  gx_stele: {
+    x: 66,
+    y: 54,
+    name: t('第一块界碑'),
+    place: t('归墟界碑'),
+    lines: [
+      line(
+        'narrator',
+        t(
+          '守阵古尊单膝跪地，化作漫天金玉星尘。祭坛后方的海水彻底分开，露出一块半截浸在星光里的无字界碑。',
+        ),
+      ),
+      line(
+        'narrator',
+        t(
+          '碑脚刻着一行极细的小字：「沧澜一隅，尚有九海。后来者至此，可刻道名，亦可留白以待同行。」',
+        ),
+      ),
+      line(
+        'laohan',
+        t(
+          '（拓片上的余音仿佛在耳畔响起）看来沧澜界之外，真的还有天地。这一块界碑，你要如何落笔？',
+        ),
+      ),
+    ],
+    options: {
+      inscribe: {
+        label: t('铭刻问道'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你以灵力为锋，在界碑正面深深刻下「问道于心」四字。星光沿着笔划亮起，顺着海沟一路向极东蔓延。',
+            ),
+          ),
+          line(
+            'narrator',
+            t(
+              '远方的海雾里，隐约浮现出更辽阔的群岛轮廓——那是归墟海深处等待炼虚修士启封的新章。',
+            ),
+          ),
+        ],
+      },
+      preserve: {
+        label: t('留待后人'),
+        after: [
+          line(
+            'narrator',
+            t(
+              '你收回灵力，只在碑座旁留下一盏温热的灯印，让光滑的碑面继续映照天外星河。',
+            ),
+          ),
+          line(
+            'narrator',
+            t(
+              '潮声渐起，灯印在海雾中稳稳不灭。待下一轮大潮退去，沧澜界的后来人都会看见这条通往界外的路。',
+            ),
+          ),
+        ],
+      },
+    },
+    summitBonus: [
+      line(
+        'narrator',
+        t(
+          '【问心登顶共鸣】你身负「问心无愧」之道心，界碑深处竟随之浮出一行隐墨古篆：',
+        ),
+      ),
+      line(
+        'narrator',
+        t('「五十阶心魔皆破，道心如镜，可直入归墟深海——天外诸界，静候君临。」'),
+      ),
+    ],
+  },
+  gx_trench: {
+    x: 48,
+    y: 82,
+    name: t('沉星海沟'),
+    place: t('沉星海沟'),
+    desc: t('界碑之外万丈海沟，星辉沉坠成潮，非炼虚境肉身难抵此间罡压。'),
+    intro: [
+      line(
+        'narrator',
+        t('踏入炼虚境后，归墟深海的星潮不再排斥你的灵压。海沟两侧悬浮着坠落的星辰残片。'),
+      ),
+      line(
+        'linmu',
+        t('这海沟底下的灵压比九幽还重三分……前面有海渊魔物循着星光围过来了！'),
+      ),
+    ],
+  },
+  gx_leviathan: {
+    x: 78,
+    y: 80,
+    name: t('沧溟古鲲'),
+    place: t('沧溟漩涡'),
+    desc: t('盘踞在沉星海沟尽头的太古沧溟巨兽，吞吐星潮，守着通往天外星宫的涡门。'),
+    intro: [
+      line(
+        'narrator',
+        t('整片海沟骤然暗了下来——一头背负星辉的庞然巨影从涡心缓缓浮起，掀动千丈暗流。'),
+      ),
+      line(
+        'qinghe',
+        t('这就是古籍里写过的沧溟古鲲！稳住身形，别被它吐出的星潮卷进去！'),
+      ),
+    ],
+  },
+  gx_throne: {
+    x: 86,
+    y: 28,
+    name: t('天外星宫'),
+    place: t('天外星宫'),
+    desc: t('矗立在归墟极渊之上的星辰古殿，炼虚阶守阵古尊镇守星门，破之可得界外秘宝。'),
+    intro: [
+      line(
+        'narrator',
+        t('穿过沧溟漩涡，一座悬浮于无水星渊中的琉璃古殿映入眼帘。星门前，一尊更巍峨的古尊睁开了金碧双瞳。'),
+      ),
+      line(
+        'array_warden',
+        t('炼虚既成，方有资格叩响星宫。今日便以天外星阵，验你问道之心。'),
+      ),
+    ],
+  },
 });
 
 // 支线：名字与主角是谁。标识与 pkg/wendao/journey.go 里节点的 side 一致。
 export const getSideText = (t) => ({
   qinghe: { name: t('药香'), who: 'qinghe' },
   linmu: { name: t('剑庐旧事'), who: 'linmu' },
+  qinglan_lamp: { name: t('井底回灯'), who: 'qinghe' },
+  guixu_sea: { name: t('归墟海 · 先行篇'), who: 'laohan' },
+});
+
+// 结局后按当前身份给出的实时提示（固定剧情与回顾保持跨身份中立，实时称呼只用于当前互动）。
+export const getPostEpilogueHint = (t, identity) => {
+  if (identity === 'disciple') {
+    return t('可向师门报平安，问心阶照常敞开。');
+  }
+  if (identity === 'master') {
+    return t('可回山门看望弟子，问心阶照常敞开。');
+  }
+  if (identity === 'loose') {
+    return t('散修可去追查宗主令上的纹路，问心阶照常敞开。');
+  }
+  return t('问心阶已重新敞开，可前往一试。');
+};
+
+// 青岚山「井底回灯」奇遇的线索、三纹石门答案与世界卡片文案。
+export const QINGLAN_LAMP_SIDE = 'qinglan_lamp';
+export const QINGLAN_LAMP_NODES = [
+  'ql_well',
+  'ql_pavilion',
+  'ql_cave',
+  'ql_return',
+];
+
+export const getQinglanLampMeta = (t) => ({
+  title: t('井底回灯'),
+  rumor: t('镇民说，井下那盏灯昨夜又亮了。'),
+  preTownHint: t('先到落枫镇'),
+  unknownPlace: t('未知地点'),
+  runes: [
+    { key: 'pine', label: t('松') },
+    { key: 'moon', label: t('月') },
+    { key: 'spring', label: t('泉') },
+  ],
+  clues: {
+    lamp: t('泉出石隙，穿松而过，最后照见一轮月。'),
+    reflection: t('水里先有月，风过见松影，最后一滴落回泉眼。'),
+  },
+  answers: {
+    lamp: {
+      option: 'spring_pine_moon',
+      sequence: ['spring', 'pine', 'moon'],
+      firstRune: 'spring',
+      label: t('泉 → 松 → 月'),
+    },
+    reflection: {
+      option: 'moon_pine_spring',
+      sequence: ['moon', 'pine', 'spring'],
+      firstRune: 'moon',
+      label: t('月 → 松 → 泉'),
+    },
+  },
+  endings: {
+    lamp: {
+      badge: t('沿路明灯'),
+      summary: t('镇民沿黑松林旧路挂起小灯，夜行采药人循灯找回了家。'),
+    },
+    reflection: {
+      badge: t('旧渠新水'),
+      summary: t('镇民修通井边旧渠，井水引进了镇上的小药圃。'),
+    },
+  },
+});
+
+// 归墟海「天外来书 · 先行篇与深海篇」(第五章子图层)常量与元数据。
+export const GUIXU_SEA_SIDE = 'guixu_sea';
+export const GUIXU_SEA_NODES = [
+  'gx_letter',
+  'gx_tide',
+  'gx_beacon',
+  'gx_warden',
+  'gx_stele',
+  'gx_trench',
+  'gx_leviathan',
+  'gx_throne',
+];
+
+export const getGuixuSeaMeta = (t) => ({
+  title: t('归墟海 · 天外来书'),
+  subtitle: t('归墟海'),
+  lockedHint: t(
+    '重铸封印（完成第五章尾声）后开放，散修、宗门弟子与掌门皆可前往',
+  ),
+  deepHint: t('突破炼虚境后可潜入归墟深海，挑战沉星海沟、沧溟古鲲与天外星宫'),
+  summitBadge: t('问心登顶共鸣'),
+});
+
+// 归墟海与新版斗法首领敌人名字，补充 dungeon/text.js 的敌人名表。
+export const getGuixuEnemyNames = (t) => ({
+  array_warden: t('守阵古尊'),
+  array_node: t('阵眼'),
+  gx_leviathan: t('沧溟古鲲'),
+  mirror_cultivator: t('镜影修士'),
+});
+
+// 仙途图鉴可佩戴称号名表，与 pkg/wendao/achieve.go 一一对应。
+export const getCodexTitleNames = (t) => ({
+  lamp_keeper: t('守灯人'),
+  golden_core: t('结丹道友'),
+  seal_forger: t('重铸封印'),
+  steadfast_heart: t('道心坚定'),
+  clear_conscience: t('问心无愧'),
+  guixu_pioneer: t('归墟立碑'),
+  void_ascender: t('炼虚大能'),
+  star_walker: t('界外行者'),
+  immortal_smith: t('炼器宗师'),
+  element_master: t('五行归一'),
+  divine_smith: t('神匠天工'),
+  pill_sage: t('丹道圣手'),
+  beast_tamer: t('御兽真君'),
+  realm_walker: t('沧澜行者'),
+  armory_sage: t('博采众长'),
+  sect_founder: t('开山掌门'),
+  chronicler: t('青史留名'),
+  lineage_keeper: t('薪火相传'),
+  sword_champion: t('剑冠群雄'),
+  rift_walker: t('幽冥行者'),
+  rift_breaker: t('九幽破阵'),
+});
+
+export const CODEX_CATEGORIES = [
+  'all',
+  'journey',
+  'cave',
+  'world',
+  'sect',
+  'abyss',
+];
+
+export const getCodexCategoryNames = (t) => ({
+  all: t('全部'),
+  journey: t('历练'),
+  cave: t('洞府'),
+  world: t('世界'),
+  sect: t('宗门'),
+  abyss: t('秘境'),
+});
+
+// 28 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+export const getCodexText = (t) => ({
+  j_first_win: {
+    name: t('首战告捷'),
+    desc: t('在青岚山后山击退青泥怪，踏出问剑第一步'),
+  },
+  j_qinglan_lamp: {
+    name: t('井底回灯'),
+    desc: t('走完青岚山山河奇遇「井底回灯」，将守井人的灯火带回落枫镇'),
+  },
+  j_golden_core: {
+    name: t('破境成丹'),
+    desc: t('主角突破至金丹境界，足以自立门户或深入北冥寒渊'),
+  },
+  j_reseal: {
+    name: t('重铸封印'),
+    desc: t('完成第五章尾声「问道于心」，重铸青岚山下的九幽封印'),
+  },
+  j_steps_10: {
+    name: t('问心十阶'),
+    desc: t('登上山门后问心阶第 10 级，破除初段心魔'),
+  },
+  j_steps_50: {
+    name: t('问心登顶'),
+    desc: t('登顶五十级问心阶，证得「问道于心」之答'),
+  },
+  j_guixu_stele: {
+    name: t('归墟界碑'),
+    desc: t('走完归墟海先行篇，击败守阵古尊并立下第一块界碑'),
+  },
+  void_ascend: {
+    name: t('破境炼虚'),
+    desc: t('以归墟星核破除化神桎梏，踏入炼虚大道'),
+  },
+  gx_throne: {
+    name: t('星宫问道'),
+    desc: t('深入归墟深海，在天外星宫击败炼虚阶守阵古尊'),
+  },
+  c_forge_spirit: {
+    name: t('灵宝初成'),
+    desc: t('在洞府器室锻造或收获一件灵宝及以上品质的本命法器'),
+  },
+  c_forge_immortal: {
+    name: t('仙器出世'),
+    desc: t('拥有一件仙器品质的本命法器，神光自敛'),
+  },
+  c_element_set: {
+    name: t('五行合一'),
+    desc: t('同时穿戴四件同五行本命法器，激活四件套共鸣'),
+  },
+  c_elixir_high: {
+    name: t('丹成上品'),
+    desc: t('在洞府丹室炼出上品灵丹，或累计成丹满 5 炉'),
+  },
+  c_beast_evolve: {
+    name: t('灵兽化形'),
+    desc: t('令兽苑中的任意灵兽进化至成兽或圣兽'),
+  },
+  gear_enhance5: {
+    name: t('器魂通灵'),
+    desc: t('在洞府器室将任意一件本命法器注灵强化至 +5'),
+  },
+  w_five_regions: {
+    name: t('游历五地'),
+    desc: t('足迹遍及青岚山、赤霞原、北冥寒渊、万妖林与九幽五地'),
+  },
+  w_contract_done: {
+    name: t('悬赏伏魔'),
+    desc: t('完成任意一张悬赏、宗门任务，或通关一周周天试炼'),
+  },
+  w_arms_collector: {
+    name: t('藏经博采'),
+    desc: t('在藏经阁换得 2 件法宝/法术，或收集 6 件历练法宝'),
+  },
+  w_weekly_triumph: {
+    name: t('周天圆满'),
+    desc: t('在周天试炼中至少有一周三关全过，开启周天宝箱'),
+  },
+  s_found_sect: {
+    name: t('开宗立派'),
+    desc: t('凭宗主令重立问道宗山门，广纳门徒'),
+  },
+  s_appoint_officer: {
+    name: t('广授执事'),
+    desc: t('在宗门执事堂任命至少一位执事打理山门事务'),
+  },
+  s_chronicle: {
+    name: t('山门纪事'),
+    desc: t('处理弟子奇遇并在山门纪事碑留下至少一段往事'),
+  },
+  s_alliance_raid: {
+    name: t('同舟讨伐'),
+    desc: t('加入仙盟并参与至少一次仙盟周首领讨伐'),
+  },
+  s_outpost_lineage: {
+    name: t('薪火相传'),
+    desc: t('在异地建成下院，或由宗门长辈收下亲传弟子'),
+  },
+  arena_season: {
+    name: t('论剑扬名'),
+    desc: t('论剑赛季积分峰值达到 1150，或本赛季论剑累计胜场满 5 场'),
+  },
+  a_rift_floor1: {
+    name: t('初探九幽'),
+    desc: t('在九幽秘境单轮突破第一重，击败首重首领'),
+  },
+  a_rift_floor2: {
+    name: t('深入幽冥'),
+    desc: t('在九幽秘境单轮突破第二重，涉足更深境域'),
+  },
+  a_rift_floor3: {
+    name: t('破境三重'),
+    desc: t('在九幽秘境单轮突破第三重，威震九幽裂隙'),
+  },
 });
 
 // storyLines 是剧情节点 id 要播的对白(text 是它的文案，nodes 是主角的通过记录)：有抉择的节点选过以后接上所选那一支
-// 的后话(回顾时)；按之前某个抉择换一段话的节点(branch)接上那一支，万一没有记录就用第一支。
-export function storyLines(id, text, nodes) {
-  const lines = [...(text.lines || [])];
-  const picked = text.options?.[nodes[id]?.pick];
-  if (picked) lines.push(...picked.after);
-  if (text.branch) {
-    const pick = nodes[text.branch.from]?.pick;
+// 的后话(回顾时)；按之前某个抉择换一段话的节点(branch)接上那一支；若新奇遇缺少历史抉择，优先显示安全提示而非静默取第一支。
+export function storyLines(id, text, nodes = {}, hero = null) {
+  const lines = [...(text?.lines || [])];
+  const record = nodes?.[id];
+  const picked = text?.options?.[record?.pick];
+  if (picked) {
+    lines.push(...picked.after);
+  } else if (record?.clears > 0 && text?.missingPick?.length) {
+    lines.push(...text.missingPick);
+  }
+  if (text?.branch) {
+    const pick = nodes?.[text.branch.from]?.pick;
     const branches = text.branch.lines;
-    lines.push(...(branches[pick] || Object.values(branches)[0]));
+    if (pick && branches[pick]) {
+      lines.push(...branches[pick]);
+    } else if (text.branch.missing?.length) {
+      lines.push(...text.branch.missing);
+    } else {
+      lines.push(...Object.values(branches)[0]);
+    }
+  }
+  if (id === 'gx_stele' && hero?.steps >= 50 && text?.summitBonus?.length) {
+    lines.push(...text.summitBonus);
   }
   return lines;
 }
 
-// 通关(重铸封印)以后主角的称号，随问心阶登到的级数变；还没通关时没有称号。
+// 主角佩戴的称号：优先展示仙途图鉴中主动佩戴的称号，未佩戴时沿用通关与问心阶称号。
 export const getHeroTitle = (t, hero) => {
+  if (!hero) return '';
+  if (hero.title) {
+    const titles = getCodexTitleNames(t);
+    return titles[hero.title] || hero.title;
+  }
   if (!hero.steps_open) return '';
   if (hero.steps >= 50) return t('问心无愧');
   if (hero.steps >= 30) return t('道心通明');

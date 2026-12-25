@@ -18,9 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { useSectText } from '../../sect/parts';
+import { getDuelShell } from './shellBridge';
 import {
   REGION_IDS,
   getDuelKindNames,
@@ -93,6 +94,57 @@ export function ContractList({
   );
 }
 
+const ShellConfirmGiveUpButton = ({ useWendaoConfirm, busy, onGiveUp }) => {
+  const { t } = useTranslation();
+  const confirm = useWendaoConfirm();
+  return (
+    <Button
+      size='small'
+      disabled={busy}
+      onClick={() =>
+        confirm({
+          title: t('放弃这一场'),
+          content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
+          okType: 'danger',
+          onOk: onGiveUp,
+        })
+      }
+    >
+      {t('放弃这一场')}
+    </Button>
+  );
+};
+
+const ConfirmGiveUpButton = ({ busy, onGiveUp }) => {
+  const { t } = useTranslation();
+  const shell = getDuelShell();
+  if (shell?.useWendaoConfirm) {
+    return (
+      <ShellConfirmGiveUpButton
+        useWendaoConfirm={shell.useWendaoConfirm}
+        busy={busy}
+        onGiveUp={onGiveUp}
+      />
+    );
+  }
+  return (
+    <Button
+      size='small'
+      disabled={busy}
+      onClick={() =>
+        Modal.confirm({
+          title: t('放弃这一场'),
+          content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
+          okType: 'danger',
+          onOk: onGiveUp,
+        })
+      }
+    >
+      {t('放弃这一场')}
+    </Button>
+  );
+};
+
 // ActiveDuelNotice 是读到一场没打完的契约时的提示：页面关掉重开以后种子拿不回来了，只能放弃(用掉的挑战不退)。
 export function ActiveDuelNotice({ active, busy, onGiveUp }) {
   const { t } = useTranslation();
@@ -102,15 +154,13 @@ export function ActiveDuelNotice({ active, busy, onGiveUp }) {
     <div className='dl-active' role='status'>
       <span>
         {t(
-          '有一场{{kind}}没打完。刷新或离开页面以后只能放弃，用掉的挑战不退。',
+          '有一场{{kind}}没打完。离开后无法续战，本次挑战次数不退。',
           {
             kind: kinds[active.kind],
           },
         )}
       </span>
-      <Button size='small' disabled={busy} onClick={onGiveUp}>
-        {t('放弃这一场')}
-      </Button>
+      <ConfirmGiveUpButton busy={busy} onGiveUp={onGiveUp} />
     </div>
   );
 }

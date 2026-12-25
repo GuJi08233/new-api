@@ -431,3 +431,147 @@ test('duel give-up identifies the visible fight and reports a stale rejection', 
   expect(onDone).not.toHaveBeenCalled();
   expect(JSON.stringify(rendered.toJSON())).toContain('battle moved');
 });
+
+test('queued step moves submit sequentially and block undo/reset until drained', async () => {
+  const step1 = deferred();
+  const step2 = deferred();
+  let callIndex = 0;
+  postReply = () => (++callIndex === 1 ? step1.promise : step2.promise);
+  await mount(<Puzzle />);
+
+  let queueDone;
+  await act(async () => {
+    queueDone = latest.queueMove({ cell: 1 });
+    latest.queueMove({ cell: 2 });
+  });
+  expect(latest.pendingMoves).toEqual([{ cell: 1 }, { cell: 2 }]);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].body).toMatchObject({ action: 'move', cell: 1, version: 0 });
+
+  // 队列未清空前，撤销与重置都不能插队提交。
+  let undoResult;
+  let resetResult;
+  await act(async () => {
+    undoResult = await latest.send('undo');
+    resetResult = await latest.send('reset');
+  });
+  expect(undoResult).toBe(false);
+  expect(resetResult).toBe(false);
+  expect(sent).toHaveLength(1);
+
+  await act(async () => {
+    step1.resolve(await ok({ ...oldRound, version: 1, moves: 1 }));
+  });
+  expect(sent).toHaveLength(2);
+  expect(sent[1].body).toMatchObject({ action: 'move', cell: 2, version: 1 });
+  expect(latest.pendingMoves).toEqual([{ cell: 2 }]);
+
+  await act(async () => {
+    step2.resolve(await ok({ ...oldRound, version: 2, moves: 2 }));
+    await queueDone;
+  });
+  expect(latest.pendingMoves).toEqual([]);
+  expect(latest.round.version).toBe(2);
+});
+
+test('queued step failure stops remaining queue, clears preview, and reconciles from server', async () => {
+  const step1 = deferred();
+  const step2 = deferred();
+  let callIndex = 0;
+  postReply = () => {
+    callIndex += 1;
+    if (callIndex === 1) return step1.promise;
+    if (callIndex === 2) return step2.promise;
+    throw new Error('third step must not be sent after failure');
+  };
+  await mount(<Puzzle />);
+  reads.length = 0;
+
+  let queueDone;
+  await act(async () => {
+    queueDone = latest.queueMove({ cell: 0 });
+    latest.queueMove({ cell: 1 });
+    latest.queueMove({ cell: 2 });
+  });
+  expect(latest.pendingMoves).toHaveLength(3);
+
+  await act(async () => {
+    step1.resolve(await ok({ ...oldRound, version: 1, moves: 1 }));
+  });
+  getReply = () => ok({ session: { ...oldRound, version: 1, moves: 1 } });
+  await act(async () => {
+    step2.resolve({ data: { success: false, message: 'version mismatch' } });
+    await queueDone;
+  });
+
+  expect(sent).toHaveLength(2);
+  expect(latest.pendingMoves).toEqual([]);
+  expect(latest.round.version).toBe(1);
+  expect(latest.error).toBe('version mismatch');
+  expect(reads).toContain('/api/game/lightsout/state?session_id=10');
+});
+
+test('usePvpRoom tracks offline, syncing, and full-snapshot reconnect recovery', async () => {
+  const listeners = {};
+  globalThis.window = {
+    addEventListener: (event, fn) => {
+      listeners[event] = fn;
+    },
+    removeEventListener: (event) => {
+      delete listeners[event];
+    },
+  };
+  globalThis.document = {
+    hidden: false,
+    addEventListener: (event, fn) => {
+      listeners[event] = fn;
+    },
+    removeEventListener: (event) => {
+      delete listeners[event];
+    },
+  };
+  const initialPoll = deferred();
+  getReply = () => initialPoll.promise;
+  await mount(<Room onUnavailable={() => {}} />);
+
+  const initialRoom = {
+    id: 9,
+    version: 3,
+    status: 'playing',
+    server_time: 1000,
+  };
+  await act(async () => latest.setRoom(initialRoom));
+  expect(latest.connection).toBe('connected');
+  expect(latest.canAct(latest.room)).toBe(true);
+  expect(reads[0]).toBe('/api/game/rooms/9?after=3');
+
+  // 断网：标记 offline 并暂停操作提交。
+  await act(async () => listeners.offline());
+  expect(latest.connection).toBe('offline');
+  expect(latest.canAct(latest.room)).toBe(false);
+
+  // 恢复联网：进入 syncing 并拉取完整房间快照(不带 ?after=)，完成后恢复 connected。
+  const snapshotPoll = deferred();
+  const nextLongPoll = deferred();
+  let pollStep = 0;
+  getReply = () => (++pollStep === 1 ? snapshotPoll.promise : nextLongPoll.promise);
+  await act(async () => listeners.online());
+  expect(latest.connection).toBe('syncing');
+  expect(latest.canAct(latest.room)).toBe(false);
+  expect(reads[1]).toBe('/api/game/rooms/9');
+
+  await act(async () => {
+    snapshotPoll.resolve(
+      await ok({
+        id: 9,
+        version: 5,
+        status: 'playing',
+        server_time: Math.floor(Date.now() / 1000) + 2,
+      }),
+    );
+  });
+  expect(latest.connection).toBe('connected');
+  expect(latest.room.version).toBe(5);
+  expect(latest.canAct(latest.room)).toBe(true);
+  expect(reads[2]).toBe('/api/game/rooms/9?after=5');
+});

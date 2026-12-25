@@ -38,9 +38,11 @@ export const BTN_SWAP = 8;
 const MARK_TICKS = 50;
 const AUTO_AIM_RANGE = 420;
 const TOUCH_COOL = 30;
+const BEAST_ORBIT_PX = 36;
 const HASH_START = 2166136261;
 const HASH_PRIME = 16777619;
 const SHOT_LIFE = 400;
+const BEAST_KINDS = ['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'];
 
 const COS = [
   1024, 1019, 1004, 980, 946, 903, 851, 792, 724, 650, 569, 483, 392, 297, 200,
@@ -118,6 +120,19 @@ const modsValid = (m) =>
   m.ward >= 0 &&
   m.ward <= 5;
 
+const beastValid = (b) => {
+  if (!b) return true;
+  return (
+    BEAST_KINDS.includes(b.kind) &&
+    Number.isInteger(b.power) &&
+    b.power >= 1 &&
+    b.power <= 200 &&
+    Number.isInteger(b.stage) &&
+    b.stage >= 0 &&
+    b.stage <= 2
+  );
+};
+
 const unpack = (input) => [
   (input & 127) - 1,
   ((input >> 7) & 127) - 1,
@@ -136,8 +151,8 @@ export function skillOf(setup) {
   return null;
 }
 
-// trialSetup 是试剑台的那一间房；可选传入自定义法宝、法术与场地用于自由练习，不传时沿用默认。
-export function trialSetup(cls, weapons, skill, room) {
+// trialSetup 是试剑台的那一间房；可选传入自定义法宝、法术、场地与波次用于自由练习，不传时沿用默认。
+export function trialSetup(cls, weapons, skill, room, waves) {
   const spec = content.classes[cls];
   const setup = {
     cls,
@@ -148,7 +163,8 @@ export function trialSetup(cls, weapons, skill, room) {
           ? spec.weapons.slice()
           : [],
     room: room && content.rooms[room] ? room : content.trial.room,
-    waves: content.trial.waves,
+    waves:
+      Array.isArray(waves) && waves.length > 0 ? waves : content.trial.waves,
     hp: 0,
     mp: 0,
   };
@@ -174,7 +190,8 @@ export function createFight(seed, setup) {
     foeHp < 0 ||
     foeHp > 1000 ||
     foeDmg < 0 ||
-    foeDmg > 1000
+    foeDmg > 1000 ||
+    !beastValid(setup.beast)
   ) {
     return null;
   }
@@ -197,8 +214,10 @@ export function createFight(seed, setup) {
     bossX: 0,
     bossY: 0,
     p: null,
+    beast: null,
     foes: [],
     shots: [],
+    strikes: [],
     drops: [],
     room: setup.room,
     waves: setup.waves,
@@ -258,6 +277,8 @@ export function createFight(seed, setup) {
     dodgeCool: 0,
     dash: 0,
     dashDir: 0,
+    shadow: 0,
+    shadowDir: 0,
     hurt: 0,
     swing: 0,
     blades: 0,
@@ -270,6 +291,24 @@ export function createFight(seed, setup) {
   };
   if (setup.hp > 0 && setup.hp < maxHp) f.p.hp = setup.hp;
   if (setup.mp > 0 && setup.mp < cls.mp) f.p.mp = setup.mp * 100;
+  if (setup.beast) {
+    let baseCd = 300 - setup.beast.stage * 30;
+    const resonance = Boolean(setup.beast.resonance);
+    if (resonance) baseCd -= 30;
+    const orbit = px(BEAST_ORBIT_PX);
+    f.beast = {
+      kind: setup.beast.kind,
+      power: setup.beast.power,
+      stage: setup.beast.stage,
+      resonance,
+      x: f.p.x + div(orbit * cosOf(0), TRIG),
+      y: f.p.y + div(orbit * sinOf(0), TRIG),
+      cd: div(baseCd, 2),
+      maxCd: baseCd,
+      flash: 0,
+      angle: 0,
+    };
+  }
   markWave(f);
   return f;
 }
@@ -399,12 +438,14 @@ export function step(f, input) {
   f.events = [];
   f.tick++;
   stepPlayer(f, input);
+  stepBeast(f);
   const n = f.foes.length;
   for (let i = 0; i < n; i++) {
     const e = f.foes[i];
     if (e.hp > 0) stepFoe(f, e);
   }
   stepShots(f);
+  stepStrikes(f);
   stepDrops(f);
   reap(f);
   if (f.markT > 0) {
@@ -444,7 +485,127 @@ function mixHash(f) {
     mix(e.hp);
   }
   mix(f.shots.length);
+  if (f.beast) {
+    mix(f.beast.x);
+    mix(f.beast.y);
+    mix(f.beast.cd);
+    mix(f.beast.angle);
+  }
   f.hash = h;
+}
+
+function stepBeast(f) {
+  const b = f.beast;
+  if (!b) return;
+  if (b.flash > 0) b.flash--;
+  if (f.tick % 2 === 0) b.angle = (b.angle + 1) & (DIRS - 1);
+  const orbit = px(BEAST_ORBIT_PX);
+  b.x = f.p.x + div(orbit * cosOf(b.angle), TRIG);
+  b.y = f.p.y + div(orbit * sinOf(b.angle), TRIG);
+  if (b.cd > 0) b.cd--;
+  if (b.cd > 0) return;
+  let target = null;
+  let bestD = 0;
+  for (const e of f.foes) {
+    if (e.hp <= 0) continue;
+    const d = dist2(e.x, e.y, f.p.x, f.p.y);
+    if (!target || d < bestD) {
+      target = e;
+      bestD = d;
+    }
+  }
+  if (!target) return;
+  const potency = (base) => (b.resonance ? div(base * 120, 100) : base);
+  b.cd = b.maxCd;
+  b.flash = 24;
+  if (b.kind === 'baihu') {
+    const a = angleOf(target.x - b.x, target.y - b.y);
+    const dmg = potency(14 + div(b.power, 2));
+    shoot(f, b.x, b.y, px(6), a, 760, 7, dmg, 65, 2, false, 'beast_baihu');
+    ev(f, 'beast_cast', b.x, b.y, 0);
+  } else if (b.kind === 'lu') {
+    if (f.p.hp < f.p.maxHp) {
+      const heal = potency(8 + div(b.power, 4));
+      const healed = Math.min(f.p.maxHp - f.p.hp, heal);
+      f.p.hp += healed;
+      ev(f, 'beast_heal', f.p.x, f.p.y, healed);
+    } else {
+      const a = angleOf(target.x - b.x, target.y - b.y);
+      const dmg = potency(10 + div(b.power, 3));
+      shoot(f, b.x, b.y, px(6), a, 580, 6, dmg, 65, 0, false, 'beast_lu');
+      ev(f, 'beast_cast', b.x, b.y, 1);
+    }
+  } else if (b.kind === 'gui') {
+    if (f.p.ward < 3) f.p.ward++;
+    const reachPx = potency(64);
+    const reach = px(reachPx);
+    const knock = potency(520);
+    for (const e of f.foes) {
+      if (e.hp <= 0 || !near(e.x, e.y, f.p.x, f.p.y, reach + e.r)) continue;
+      const spec = content.foes[e.kind];
+      if (spec.ai !== 'boss' && spec.ai !== 'turret') {
+        const a = angleOf(e.x - f.p.x, e.y - f.p.y);
+        e.kx = div(pxs(knock) * cosOf(a), TRIG);
+        e.ky = div(pxs(knock) * sinOf(a), TRIG);
+      }
+    }
+    const kept = [];
+    for (const sh of f.shots) {
+      if (sh.hostile && near(sh.x, sh.y, f.p.x, f.p.y, reach + sh.r)) {
+        ev(f, 'deflect', sh.x, sh.y, 0);
+        continue;
+      }
+      kept.push(sh);
+    }
+    f.shots = kept;
+    ev(f, 'beast_guard', f.p.x, f.p.y, reachPx);
+  } else if (b.kind === 'que') {
+    const a = angleOf(target.x - b.x, target.y - b.y);
+    const dmg = potency(7 + div(b.power, 4));
+    for (let i = 0; i < 3; i++) {
+      const dir = (a + div((2 * i - 2) * 4, 2)) & (DIRS - 1);
+      shoot(f, b.x, b.y, px(6), dir, 580, 6, dmg, 60, 0, false, 'beast_que');
+    }
+    ev(f, 'beast_cast', b.x, b.y, 3);
+  } else if (b.kind === 'yuan') {
+    let cx = f.p.x;
+    let cy = f.p.y;
+    if (near(target.x, target.y, f.p.x, f.p.y, px(180))) {
+      cx = target.x;
+      cy = target.y;
+    }
+    const reach = px(80);
+    const dmg = potency(12 + div(b.power, 2));
+    const knock = potency(700);
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, cx, cy, reach + e.r)) {
+        hitFoe(f, e, dmg, angleOf(e.x - cx, e.y - cy), knock);
+      }
+    }
+    ev(f, 'beast_slam', cx, cy, 80);
+  } else if (b.kind === 'hu') {
+    const a = angleOf(target.x - b.x, target.y - b.y);
+    const dmg = potency(11 + div(b.power, 3));
+    for (let i = 0; i < 2; i++) {
+      const dir = (a + (2 * i - 1) * 2) & (DIRS - 1);
+      const sh = shoot(
+        f,
+        b.x,
+        b.y,
+        px(6),
+        dir,
+        520,
+        6,
+        dmg,
+        70,
+        1,
+        false,
+        'beast_hu',
+      );
+      sh.slow = 120;
+    }
+    ev(f, 'beast_cast', b.x, b.y, 5);
+  }
 }
 
 function stepPlayer(f, input) {
@@ -466,14 +627,21 @@ function stepPlayer(f, input) {
     else if (moveDir >= 0) p.face = moveDir;
   }
   const dodge = content.player.dodge;
-  if ((pressed & BTN_DODGE) !== 0 && p.dodgeCool === 0 && p.dash === 0) {
+  if (
+    (pressed & BTN_DODGE) !== 0 &&
+    p.dodgeCool === 0 &&
+    p.dash === 0 &&
+    p.shadow === 0
+  ) {
     p.dash = dodge.ticks;
     p.dashDir = p.face;
     p.dodgeCool = div(dodge.cooldown * (100 - f.mods.dodge), 100);
     if (moveDir >= 0) p.dashDir = moveDir;
     ev(f, 'dodge', p.x, p.y, p.dashDir);
   }
-  if (p.dash > 0) {
+  if (p.shadow > 0) {
+    stepShadow(f, p.skill);
+  } else if (p.dash > 0) {
     const sp = pxs(dodge.speed);
     [p.x, p.y] = move(
       f,
@@ -499,9 +667,20 @@ function stepPlayer(f, input) {
     p.cool = Math.max(p.cool, 8);
     ev(f, 'swap', p.x, p.y, p.slot);
   }
-  if ((buttons & BTN_ATTACK) !== 0 && p.cool === 0 && p.dash === 0) fire(f);
+  if (
+    (buttons & BTN_ATTACK) !== 0 &&
+    p.cool === 0 &&
+    p.dash === 0 &&
+    p.shadow === 0
+  )
+    fire(f);
   const skill = p.skill;
-  if ((pressed & BTN_SKILL) !== 0 && p.skillCool === 0 && p.dash === 0) {
+  if (
+    (pressed & BTN_SKILL) !== 0 &&
+    p.skillCool === 0 &&
+    p.dash === 0 &&
+    p.shadow === 0
+  ) {
     if (p.mp >= skill.cost * 100) cast(f, skill);
     else ev(f, 'dry', p.x, p.y, 0);
   }
@@ -604,6 +783,7 @@ function shoot(f, x, y, r, a, speed, radius, dmg, life, pierce, hostile, kind) {
     kind,
     splash: 0,
     knock: 0,
+    slow: 0,
   };
   f.shots.push(shot);
   f.nextId++;
@@ -705,7 +885,124 @@ function cast(f, s) {
     );
     p.hurt = Math.max(p.hurt, 20);
     ev(f, 'lotus', p.x, p.y, healed);
+  } else if (s.kind === 'meteor_fall') {
+    const reach = px(s.radius);
+    const blastR = px(s.splash || 0);
+    const targets = [];
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
+        targets.push(e);
+      }
+    }
+    targets.sort((a, b) => {
+      const da = dist2(a.x, a.y, p.x, p.y);
+      const db = dist2(b.x, b.y, p.x, p.y);
+      return da !== db ? da - db : a.id - b.id;
+    });
+    for (let i = 0; i < s.count; i++) {
+      let sx;
+      let sy;
+      if (targets.length > 0) {
+        const t = targets[i % targets.length];
+        sx = t.x;
+        sy = t.y;
+        if (i >= targets.length) {
+          const ang = (p.face + i * 21) & (DIRS - 1);
+          const off = px(28);
+          sx = Math.min(
+            Math.max(sx + div(off * cosOf(ang), TRIG), TILE),
+            (f.w - 1) * TILE,
+          );
+          sy = Math.min(
+            Math.max(sy + div(off * sinOf(ang), TRIG), TILE),
+            (f.h - 1) * TILE,
+          );
+        }
+      } else {
+        const off = px(90 + i * 60);
+        sx = Math.min(
+          Math.max(p.x + div(off * cosOf(p.face), TRIG), TILE),
+          (f.w - 1) * TILE,
+        );
+        sy = Math.min(
+          Math.max(p.y + div(off * sinOf(p.face), TRIG), TILE),
+          (f.h - 1) * TILE,
+        );
+      }
+      const delay = s.ticks + i * 10;
+      f.strikes.push({
+        id: f.nextId,
+        x: sx,
+        y: sy,
+        r: blastR,
+        dmg,
+        knock: s.knock || 0,
+        delay,
+        max: delay,
+        kind: 'meteor',
+      });
+      f.nextId++;
+      ev(f, 'meteor_mark', sx, sy, s.splash || 0);
+    }
+  } else if (s.kind === 'shadow_step') {
+    p.shadow = s.ticks;
+    p.shadowDir = p.face;
+    p.hurt = Math.max(p.hurt, s.ticks + 12);
+    ev(f, 'shadow', p.x, p.y, p.shadowDir);
   }
+}
+
+function stepShadow(f, s) {
+  const p = f.p;
+  const sp = pxs(s.speed);
+  [p.x, p.y] = move(
+    f,
+    p.x,
+    p.y,
+    p.r,
+    div(sp * cosOf(p.shadowDir), TRIG),
+    div(sp * sinOf(p.shadowDir), TRIG),
+  );
+  const stepEvery = Math.max(1, div(s.ticks, Math.max(1, s.count)));
+  if ((p.shadow - 1) % stepEvery === 0) {
+    const dmg = div(s.damage * (100 + f.mods.damage), 100);
+    const reach = px(s.radius);
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
+        hitFoe(f, e, dmg, p.shadowDir, s.knock || 0);
+      }
+    }
+    const kept = [];
+    for (const sh of f.shots) {
+      if (sh.hostile && near(sh.x, sh.y, p.x, p.y, reach + sh.r)) {
+        ev(f, 'deflect', sh.x, sh.y, 0);
+        continue;
+      }
+      kept.push(sh);
+    }
+    f.shots = kept;
+    ev(f, 'shadow_slash', p.x, p.y, p.shadowDir);
+  }
+  p.shadow--;
+}
+
+function stepStrikes(f) {
+  if (f.strikes.length === 0) return;
+  const kept = [];
+  for (const st of f.strikes) {
+    st.delay--;
+    if (st.delay > 0) {
+      kept.push(st);
+      continue;
+    }
+    for (const e of f.foes) {
+      if (e.hp > 0 && near(e.x, e.y, st.x, st.y, st.r + e.r)) {
+        hitFoe(f, e, st.dmg, angleOf(e.x - st.x, e.y - st.y), st.knock);
+      }
+    }
+    ev(f, 'meteor', st.x, st.y, div(st.r, SCALE));
+  }
+  f.strikes = kept;
 }
 
 // bladePoints 是剑阵几把飞剑现在的位置(画面也用)。
@@ -750,11 +1047,21 @@ function stepBlades(f, s) {
 
 function hitFoe(f, e, dmg, a, knock) {
   if (e.hp <= 0) return;
+  const spec = content.foes[e.kind];
+  if (spec.ai === 'boss' && spec.boss && spec.boss.summon.shield_pct > 0) {
+    let nodes = 0;
+    for (const o of f.foes) {
+      if (o.hp > 0 && o.kind === spec.boss.summon.kind) nodes++;
+    }
+    if (nodes > 0) {
+      const red = Math.min(nodes * spec.boss.summon.shield_pct, 75);
+      dmg = Math.max(1, div(dmg * (100 - red), 100));
+    }
+  }
   e.hp -= dmg;
   f.dealt += dmg;
   e.flash = 6;
   ev(f, 'hit', e.x, e.y, dmg);
-  const spec = content.foes[e.kind];
   if (knock > 0 && spec.ai !== 'boss' && spec.ai !== 'turret') {
     e.kx = div(pxs(knock) * cosOf(a), TRIG);
     e.ky = div(pxs(knock) * sinOf(a), TRIG);
@@ -763,7 +1070,7 @@ function hitFoe(f, e, dmg, a, knock) {
 
 function hurt(f, dmg) {
   const p = f.p;
-  if (p.hurt > 0 || p.dash > 0) return false;
+  if (p.hurt > 0 || p.dash > 0 || p.shadow > 0) return false;
   if (p.ward > 0) {
     p.ward--;
     p.hurt = content.player.iframes;
@@ -804,6 +1111,7 @@ function stepShots(f) {
         continue;
       }
       hitFoe(f, e, s.dmg, s.a, s.knock);
+      if (s.slow > 0 && e.hp > 0 && s.slow > e.slow) e.slow = s.slow;
       if (s.splash > 0) {
         for (const o of f.foes) {
           if (o !== e && o.hp > 0 && near(s.x, s.y, o.x, o.y, s.splash + o.r)) {
@@ -846,6 +1154,16 @@ function pick(f, d) {
 }
 
 function reap(f) {
+  for (const e of f.foes) {
+    if (e.hp <= 0) {
+      const spec = content.foes[e.kind];
+      if (spec.ai === 'boss' && spec.boss && spec.boss.summon.shield_pct > 0) {
+        for (const o of f.foes) {
+          if (o.hp > 0 && o.kind === spec.boss.summon.kind) o.hp = 0;
+        }
+      }
+    }
+  }
   const kept = [];
   for (const e of f.foes) {
     if (e.hp > 0) {
@@ -1076,6 +1394,17 @@ function boss(f, e, spec) {
   if (e.phase === 0 && e.hp * 2 <= e.maxHp) {
     e.phase = 1;
     ev(f, 'phase', e.x, e.y, 1);
+    if (b.summon.phase2_only) summon(f, e, b);
+    else if (b.summon.count === 0)
+      ring(
+        f,
+        e,
+        b.ring.count2,
+        angleOf(p.x - e.x, p.y - e.y),
+        b.ring.speed,
+        b.ring.radius,
+        b.ring.damage,
+      );
   }
   let gap = b.gap;
   let spray = b.spray.count;
@@ -1093,7 +1422,17 @@ function boss(f, e, spec) {
       e.cool--;
       return;
     }
-    if (e.pat === 0) {
+    if (b.summon.phase2_only && e.phase === 0) {
+      if (e.pat % 2 === 0) {
+        e.state = 2;
+        e.n = b.ring.volleys;
+        e.t = 1;
+      } else {
+        e.state = 3;
+        e.t = b.charge.windup;
+        e.a = a;
+      }
+    } else if (e.pat === 0) {
       e.state = 1;
       e.n = b.spray.volleys;
       e.t = 1;
@@ -1102,8 +1441,18 @@ function boss(f, e, spec) {
       e.n = b.ring.volleys;
       e.t = 1;
     } else if (e.pat === 2) {
-      summon(f, e, b);
-      e.cool = gap;
+      if (b.summon.count > 0) {
+        summon(f, e, b);
+        e.cool = gap;
+      } else if (e.phase > 0) {
+        e.state = 3;
+        e.t = b.charge.windup;
+        e.a = a;
+      } else {
+        e.state = 1;
+        e.n = b.spray.volleys;
+        e.t = 1;
+      }
     } else {
       e.state = 3;
       e.t = b.charge.windup;
@@ -1148,10 +1497,21 @@ function boss(f, e, spec) {
       e.state = 4;
       e.t = b.charge.ticks;
     }
-  } else {
+  } else if (e.state === 4) {
     const hit = walk(f, e, e.a, pxs(b.charge.dash));
     e.t--;
     if (hit || e.t <= 0) {
+      if (b.charge.rest > 0) {
+        e.state = 5;
+        e.t = b.charge.rest;
+      } else {
+        e.state = 0;
+        e.cool = gap;
+      }
+    }
+  } else {
+    e.t--;
+    if (e.t <= 0) {
       e.state = 0;
       e.cool = gap;
     }
@@ -1159,18 +1519,39 @@ function boss(f, e, spec) {
 }
 
 function summon(f, e, b) {
-  const r = px(content.foes[b.summon.kind].radius);
-  for (let i = 0; i < b.summon.count && f.foes.length < b.summon.cap; i++) {
-    const start = rand(f, DIRS);
-    for (let k = 0; k < 8; k++) {
-      const a = (start + k * 8) & (DIRS - 1);
-      const d = e.r + r + px(8);
-      const x = e.x + div(d * cosOf(a), TRIG);
-      const y = e.y + div(d * sinOf(a), TRIG);
-      if (!blocked(f, x, y, r)) {
-        spawn(f, b.summon.kind, x, y).cool = 40;
-        break;
+  const spec = content.foes[b.summon.kind];
+  const r = px(spec.radius);
+  let want = b.summon.count;
+  if (b.summon.phase2_only) {
+    let living = 0;
+    for (const o of f.foes) {
+      if (o.hp > 0 && o.kind === b.summon.kind) living++;
+    }
+    want -= living;
+  }
+  const start = spec.ai === 'turret' ? rand(f, DIRS) : 0;
+  for (let i = 0; i < want && f.foes.length < b.summon.cap; i++) {
+    const base =
+      spec.ai === 'turret'
+        ? (start + div(i * DIRS, Math.max(1, b.summon.count))) & (DIRS - 1)
+        : rand(f, DIRS);
+    const dists =
+      spec.ai === 'turret'
+        ? [e.r + r + px(68), e.r + r + px(36), e.r + r + px(8)]
+        : [e.r + r + px(8)];
+    let placed = false;
+    for (const d of dists) {
+      for (let k = 0; k < 8; k++) {
+        const a = (base + k * 8) & (DIRS - 1);
+        const x = e.x + div(d * cosOf(a), TRIG);
+        const y = e.y + div(d * sinOf(a), TRIG);
+        if (!blocked(f, x, y, r)) {
+          spawn(f, b.summon.kind, x, y).cool = 40;
+          placed = true;
+          break;
+        }
       }
+      if (placed) break;
     }
   }
 }

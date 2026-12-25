@@ -142,6 +142,14 @@
       "range": 86,
       "arc": 6,
       "knock": 720
+    },
+    "whip": {
+      "kind": "melee",
+      "damage": 17,
+      "cooldown": 17,
+      "range": 82,
+      "arc": 11,
+      "knock": 520
     }
   },
   "skills": {
@@ -171,6 +179,28 @@
       "knock": 500,
       "heal": 20,
       "ward": 1
+    },
+    "meteor_fall": {
+      "kind": "meteor_fall",
+      "cost": 40,
+      "cooldown": 330,
+      "damage": 48,
+      "radius": 280,
+      "count": 3,
+      "splash": 56,
+      "ticks": 28,
+      "knock": 420
+    },
+    "shadow_step": {
+      "kind": "shadow_step",
+      "cost": 28,
+      "cooldown": 240,
+      "damage": 22,
+      "radius": 44,
+      "count": 3,
+      "speed": 960,
+      "ticks": 12,
+      "knock": 260
     }
   },
   "foes": {
@@ -757,6 +787,108 @@
           "ticks": 28
         }
       }
+    },
+    "array_node": {
+      "ai": "turret",
+      "hp": 110,
+      "radius": 14,
+      "speed": 0,
+      "touch": 8,
+      "cooldown": 105,
+      "spin": 8,
+      "shot": {
+        "damage": 8,
+        "speed": 155,
+        "radius": 6,
+        "count": 4,
+        "spread": 0
+      }
+    },
+    "array_warden": {
+      "ai": "boss",
+      "hp": 1050,
+      "radius": 32,
+      "speed": 68,
+      "touch": 18,
+      "boss": {
+        "gap": 68,
+        "gap2": 52,
+        "spray": {
+          "volleys": 2,
+          "every": 24,
+          "count": 3,
+          "count2": 5,
+          "spread": 4,
+          "damage": 9,
+          "speed": 250,
+          "radius": 7
+        },
+        "ring": {
+          "volleys": 3,
+          "every": 34,
+          "count": 12,
+          "count2": 16,
+          "turn": 3,
+          "damage": 8,
+          "speed": 195,
+          "radius": 7
+        },
+        "summon": {
+          "kind": "array_node",
+          "count": 2,
+          "cap": 3,
+          "phase2_only": true,
+          "shield_pct": 25
+        },
+        "charge": {
+          "windup": 44,
+          "dash": 620,
+          "ticks": 28,
+          "rest": 56
+        }
+      }
+    },
+    "mirror_cultivator": {
+      "ai": "boss",
+      "hp": 420,
+      "radius": 13,
+      "speed": 145,
+      "touch": 12,
+      "boss": {
+        "gap": 48,
+        "gap2": 32,
+        "spray": {
+          "volleys": 3,
+          "every": 18,
+          "count": 3,
+          "count2": 5,
+          "spread": 4,
+          "damage": 9,
+          "speed": 330,
+          "radius": 6
+        },
+        "ring": {
+          "volleys": 2,
+          "every": 26,
+          "count": 10,
+          "count2": 14,
+          "turn": 3,
+          "damage": 8,
+          "speed": 230,
+          "radius": 6
+        },
+        "summon": {
+          "kind": "",
+          "count": 0,
+          "cap": 0
+        },
+        "charge": {
+          "windup": 28,
+          "dash": 700,
+          "ticks": 22,
+          "rest": 34
+        }
+      }
     }
   },
   "rooms": {
@@ -1104,6 +1236,7 @@
     "thunder",
     "fan",
     "bell",
-    "halberd"
+    "halberd",
+    "whip"
   ]
 }

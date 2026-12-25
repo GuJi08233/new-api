@@ -26,23 +26,26 @@ import { REGION_IDS, getRegionText } from '../duel/text';
 const W = 680;
 const H = 410;
 
-// 沧澜界五域坐标与色系：青岚(东域)、赤霞(南境)、北冥(极北)、万妖(西荒)、九幽(地脉尽头)。
+// 沧澜界六域坐标与色系：青岚(东域)、赤霞(南境)、北冥(极北)、万妖(西荒)、九幽(地脉尽头)、归墟海(极东星海)。
 // 间距与字号针对 360–430px 手机屏幕缩放后的清晰度与点按热区做了调优，避免标注重叠或出界。
 const REGION_NODES = [
-  { id: 'qinglan', x: 540, y: 176, tint: 'acc-green', badgeDy: 46 },
-  { id: 'chixia', x: 452, y: 304, tint: 'acc-fire', badgeDy: 46 },
-  { id: 'beiming', x: 340, y: 82, tint: 'acc-ice', badgeDy: 46 },
-  { id: 'wanyao', x: 140, y: 184, tint: 'acc-green', badgeDy: 46 },
-  { id: 'jiuyou', x: 212, y: 308, tint: 'acc-violet', badgeDy: 46 },
+  { id: 'qinglan', x: 470, y: 168, tint: 'acc-green', badgeDy: 46 },
+  { id: 'chixia', x: 424, y: 306, tint: 'acc-fire', badgeDy: 46 },
+  { id: 'beiming', x: 316, y: 82, tint: 'acc-ice', badgeDy: 46 },
+  { id: 'wanyao', x: 130, y: 184, tint: 'acc-green', badgeDy: 46 },
+  { id: 'jiuyou', x: 208, y: 308, tint: 'acc-violet', badgeDy: 46 },
+  { id: 'guixu', x: 602, y: 218, tint: 'acc-ice', badgeDy: 46 },
 ];
 
-// 五域之间的仙路连线：按境界推进顺序勾勒山海通途。
+// 六域之间的仙路连线：按境界推进顺序勾勒山海通途，极东通向归墟海。
 const ROUTE_PAIRS = [
   [0, 1],
   [1, 2],
   [0, 2],
   [2, 3],
   [3, 4],
+  [0, 5],
+  [2, 5],
 ];
 
 const SNOW_DOTS = scatter(24, 17, 240, 108);
@@ -61,7 +64,16 @@ const WorldMapSvg = ({
   onOpenActivity,
 }) => {
   const { t } = useTranslation();
-  const regions = getRegionText(t);
+  const regionIds = REGION_IDS.includes('guixu')
+    ? REGION_IDS
+    : [...REGION_IDS, 'guixu'];
+  const regions = {
+    guixu: {
+      name: t('归墟海'),
+      desc: t('极东沧澜海尽头，潮落见倒悬灯塔与天外星宫'),
+    },
+    ...getRegionText(t),
+  };
 
   const handleKeyDown = (event, idx) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -69,10 +81,10 @@ const WorldMapSvg = ({
       onSelect(idx);
     } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       event.preventDefault();
-      onSelect((idx + 1) % REGION_IDS.length);
+      onSelect((idx + 1) % regionIds.length);
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
       event.preventDefault();
-      onSelect((idx + REGION_IDS.length - 1) % REGION_IDS.length);
+      onSelect((idx + regionIds.length - 1) % regionIds.length);
     }
   };
 
@@ -238,13 +250,23 @@ const WorldMapSvg = ({
             style={stroke('acc-ice', 1.5, 0.36)}
           />
           {/* 东域青岚古松 */}
-          {[596, 616, 634].map((x, i) => (
+          {[506, 524, 540].map((x, i) => (
             <path
               key={`ql-pine-${x}`}
-              d={pinePath(x, 224 - (i % 2) * 10, 0.72 - i * 0.08)}
-              style={ink('ink', 0.3)}
+              d={pinePath(x, 214 - (i % 2) * 10, 0.66 - i * 0.08)}
+              style={ink('ink', 0.28)}
             />
           ))}
+          {/* 极东归墟海浪与倒悬灯塔剪影 */}
+          <path
+            d='M 556 266 Q 582 252 608 266 T 658 264 M 566 280 Q 594 270 622 280 T 662 278'
+            style={stroke('acc-ice', 2, 0.42)}
+          />
+          <path
+            d='M 632 146 L 642 146 L 639 178 L 635 178 Z M 628 146 L 646 146 L 637 136 Z'
+            style={ink('gold', 0.42)}
+          />
+          <circle cx='637' cy='158' r='3.2' style={ink('red', 0.68)} />
           {/* 西荒万妖古木 */}
           {[56, 76, 94].map((x, i) => (
             <path
@@ -323,8 +345,8 @@ const WorldMapSvg = ({
               : isOpen
                 ? openBounties > 0
                   ? t('{{n}} 悬赏', { n: openBounties })
-                  : sectName || ''
-                : realms[idx] || '';
+                  : sectName || (idx === 5 ? t('归墟星脉') : '')
+                : realms[idx] || (idx === 5 ? t('炼虚') : '');
 
           const nodeClasses = [
             'wd-map-node',
@@ -476,7 +498,7 @@ const WorldMapSvg = ({
           >
             <Compass size={12} aria-hidden />
             {t('正在{{region}}游历', {
-              region: regions[REGION_IDS[travelRegion]]?.name,
+              region: regions[regionIds[travelRegion]]?.name,
             })}
           </button>
         ) : meditationRegion !== null ? (
@@ -487,7 +509,7 @@ const WorldMapSvg = ({
           >
             <Sparkles size={12} aria-hidden />
             {t('正在{{region}}灵脉打坐', {
-              region: regions[REGION_IDS[meditationRegion]]?.name,
+              region: regions[regionIds[meditationRegion]]?.name,
             })}
           </button>
         ) : (

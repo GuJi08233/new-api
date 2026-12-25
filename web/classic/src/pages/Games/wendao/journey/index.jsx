@@ -33,7 +33,12 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../../common/SideBox';
-import { gamePost, gamePostOnce } from '../../common/api';
+import {
+  gamePost,
+  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../../common/api';
 import { playSound } from '../../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../../dungeon/parts';
 import { SectTextProvider, useSectText } from '../../sect/parts';
@@ -60,6 +65,25 @@ import '../../sect/sect.css';
 import '../duel/duel.css';
 import '../doufa/doufa.css';
 import './journey.css';
+
+const coarsePointer = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false);
+
+const snapshotBattleMeta = (battle, hero) => {
+  if (!battle) return null;
+  const kind = battle.trial > 0 ? 'trial' : battle.step > 0 ? 'steps' : 'node';
+  const node = battle.node || '';
+  return {
+    token: battle.token || '',
+    kind,
+    node,
+    step: battle.step || 0,
+    trial: battle.trial || 0,
+    week: battle.week || '',
+    prevClears: node ? hero?.nodes?.[node]?.clears || 0 : 0,
+  };
+};
 
 const JourneyPage = () => {
   const { t } = useTranslation();
@@ -91,18 +115,28 @@ const JourneyPage = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(focused?.node || null);
+  const [returnOrigin, setReturnOrigin] = useState(focused?.from || null);
   const [nodeSheetOpen, setNodeSheetOpen] = useState(false);
   const [subSheet, setSubSheet] = useState(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [practiceSource, setPracticeSource] = useState(null);
+  const [pendingFirstFight, setPendingFirstFight] = useState(null);
+  const [createTrialLock, setCreateTrialLock] = useState(false);
   const [notice, setNotice] = useState(null);
   const [ended, setEnded] = useState(null);
   const [fight, setFight] = useState(null);
   // story 是正在播放的一段剧情：lines、chapter、title、doneLabel、抉择 choices 与播完后做什么(onDone，有抉择时收到所选的 key)。
   const [story, setStory] = useState(null);
   const [armsBusy, setArmsBusy] = useState(false);
+  const [touch] = useState(coarsePointer);
   const busyRef = useRef(false);
   const duelSyncedClassRef = useRef(null);
   const lastFocusSeqRef = useRef(null);
+  const createReceiptRef = useRef(null);
+  const visitReceiptRef = useRef(null);
+  const createBackRef = useRef(null);
+  const battleMetaRef = useRef(null);
+  const firstFightPrepSeenRef = useRef(false);
   const subSheetRef = useRef(null);
   subSheetRef.current = subSheet;
   const nodeSheetOpenRef = useRef(false);
@@ -123,18 +157,23 @@ const JourneyPage = () => {
     syncDuelState?.();
   }, [hero?.class, arms, worldState?.loading, syncDuelState]);
 
-  // 当服务端状态已无当前战斗时清空陈旧的本地 fight 种子，保留正在进行的那一场。
+  // 当服务端状态已无当前战斗时清空陈旧的本地 fight 种子，保留正在进行的那一场；同时在结算清除 hero.battle 前暂存返回目标。
   useEffect(() => {
+    if (hero?.battle) {
+      if (battleMetaRef.current?.token !== hero.battle.token) {
+        battleMetaRef.current = snapshotBattleMeta(hero.battle, hero);
+      }
+    }
     setFight((current) =>
       current && hero?.battle?.token === current.token ? current : null,
     );
-  }, [hero?.battle?.token]);
+  }, [hero]);
 
   const hasImmersive = Boolean(
     story ||
       (heroState.loaded && !hero) ||
       hero?.battle ||
-      ended ||
+      (ended && !practiceOpen) ||
       practiceOpen,
   );
 
@@ -156,6 +195,7 @@ const JourneyPage = () => {
 
     setStory(null);
     setEnded(null);
+    setReturnOrigin(focused.from || null);
 
     if (focused.tab === 'steps') {
       setPracticeOpen(false);
@@ -201,6 +241,13 @@ const JourneyPage = () => {
       openSheet?.('hero');
       return;
     }
+    if (focused.tab === 'codex') {
+      setSubSheet(null);
+      setNodeSheetOpen(false);
+      setPracticeOpen(false);
+      openSheet?.('codex');
+      return;
+    }
     if (focused.node) {
       const validNode = info.nodes?.some((node) => node.id === focused.node);
       setSubSheet(null);
@@ -214,7 +261,11 @@ const JourneyPage = () => {
       }
       return;
     }
-    if (focused.tab === 'map' || typeof focused.chapter === 'number') {
+    if (
+      focused.tab === 'map' ||
+      focused.layer ||
+      typeof focused.chapter === 'number'
+    ) {
       setSubSheet(null);
       setPracticeOpen(false);
       setNodeSheetOpen(false);
@@ -281,7 +332,18 @@ const JourneyPage = () => {
         );
         if (!response.data) {
           playSound('error');
-          if (response.network || action === 'clear' || action === 'flee') {
+          if (action === 'create') {
+            settleRequestReceipt(createReceiptRef, response);
+          }
+          if (action === 'visit') {
+            settleRequestReceipt(visitReceiptRef, response);
+          }
+          if (
+            response.network ||
+            action === 'clear' ||
+            action === 'flee' ||
+            action === 'visit'
+          ) {
             await syncTravelHero?.();
           }
           const msg = response.error || '';
@@ -292,6 +354,24 @@ const JourneyPage = () => {
           return null;
         }
         const data = response.data;
+        if (action === 'create') {
+          settleRequestReceipt(createReceiptRef, response);
+        }
+        if (action === 'visit') {
+          settleRequestReceipt(visitReceiptRef, response);
+        }
+        const prevMeta =
+          battleMetaRef.current &&
+          (!fields.battle_token ||
+            battleMetaRef.current.token === fields.battle_token)
+            ? battleMetaRef.current
+            : null;
+        if (data.hero?.battle) {
+          battleMetaRef.current = snapshotBattleMeta(
+            data.hero.battle,
+            data.hero,
+          );
+        }
         patchState?.(data);
         setFight(
           (current) =>
@@ -303,6 +383,11 @@ const JourneyPage = () => {
         }
         refreshAgenda?.();
         if (data.ended) {
+          // 若服务端已存在另一场新开战的战斗，旧结算只提示已结算，不遮挡或覆盖新局。
+          if (data.hero?.battle) {
+            notify?.(t('上次战斗已结算'), 'info');
+            return data;
+          }
           const won = data.ended.won;
           playSound(won ? 'win' : 'lose');
           const milestone = data.events?.some(
@@ -310,11 +395,19 @@ const JourneyPage = () => {
               ev.k === 'hero_key' || (ev.k === 'hero_step' && ev.n % 10 === 0),
           );
           if (won && milestone) triggerCelebrate?.(1);
+          const firstBackhillWin = Boolean(
+            won &&
+              prevMeta?.node === 'c1_backhill' &&
+              prevMeta.prevClears === 0,
+          );
           setEnded({
             ...data.ended,
             events: data.events || [],
             fled: data.ended.fled || action === 'flee',
+            returnTarget: prevMeta,
+            firstBackhillWin,
           });
+          battleMetaRef.current = null;
         } else if (data.events?.length) {
           const summary = heroEventLines(data.events, t, text, sectText);
           if (summary.lines.length || summary.gains.length) {
@@ -368,7 +461,97 @@ const JourneyPage = () => {
   const handlePracticeBack = useCallback(() => {
     if (combatLock) return;
     setPracticeOpen(false);
+    setPracticeSource(null);
   }, [combatLock]);
+
+  const startNodeFight = useCallback(
+    async (node, team) => {
+      const data = await act('fight', { node, team });
+      if (data) playSound('start');
+      return data;
+    },
+    [act],
+  );
+
+  // 落败后「回到本关」：若已有新局或其他进行中活动先去处理当前活动；否则按暂存目标回到原节点详情、问心阶或周天试炼面板，重打需经正式开战确认。
+  const handleReturnToStage = useCallback(
+    (target) => {
+      setPracticeOpen(false);
+      setPracticeSource(null);
+      setEnded(null);
+
+      if (hero?.battle) {
+        return;
+      }
+      const activeDuel = worldState?.duelBook?.active;
+      if (activeDuel) {
+        go?.(
+          activeDuel.kind === 'bounty'
+            ? { part: 'world', view: 'bounties' }
+            : { part: 'sect', tab: 'overview' },
+        );
+        return;
+      }
+      if (hero?.travel) {
+        go?.({
+          part: 'world',
+          region: hero.travel.region ?? 0,
+          view: 'travel',
+        });
+        return;
+      }
+      if (hero?.meditation) {
+        go?.({
+          part: 'world',
+          region: hero.meditation.region ?? 0,
+          view: 'meditation',
+        });
+        return;
+      }
+      if (!target) return;
+
+      if (target.kind === 'steps') {
+        setNodeSheetOpen(false);
+        setSubSheet('steps');
+        return;
+      }
+      if (target.kind === 'trial') {
+        setNodeSheetOpen(false);
+        setSubSheet('trials');
+        const weekChanged =
+          Boolean(target.week) && hero?.weekly?.week !== target.week;
+        const alreadyCleared = Boolean(
+          target.trial > 0 && hero?.weekly?.cleared?.[target.trial - 1],
+        );
+        if (weekChanged || alreadyCleared || !hero?.weekly) {
+          syncTravelHero?.();
+          if (weekChanged) {
+            notify?.(t('周天试炼已换新的一周，已刷新本周关卡'), 'info');
+          }
+        }
+        return;
+      }
+      if (target.kind === 'node' && target.node) {
+        const validNode = info?.nodes?.some((n) => n.id === target.node);
+        if (validNode) {
+          setSubSheet(null);
+          setSelected(target.node);
+          setNodeSheetOpen(true);
+        }
+      }
+    },
+    [hero, worldState, info, go, syncTravelHero, notify, t],
+  );
+
+  const showFirstBattlePrompt = Boolean(
+    hero &&
+      !hero.battle &&
+      !ended &&
+      (hero.stats?.wins || 0) === 0 &&
+      (hero.nodes?.c1_oath?.clears || 0) > 0 &&
+      hero.open?.includes('c1_backhill') &&
+      !(hero.nodes?.c1_backhill?.clears > 0),
+  );
 
   const weaponNames = getWeaponNames(t);
   const skillNames = getSkillNames(t);
@@ -484,6 +667,41 @@ const JourneyPage = () => {
           <>
             <TravelNotice active={hero.travel} meditation={hero.meditation} />
 
+            {showFirstBattlePrompt && (
+              <div
+                className='jn-first-battle-bar'
+                data-testid='journey-first-battle-bar'
+              >
+                <div className='jn-first-battle-copy'>
+                  <strong>{t('后山异动 · 首战准备')}</strong>
+                  <span>
+                    {t('先去后山完成第一战，开战前可先试剑熟悉走位与法术')}
+                  </span>
+                </div>
+                <div className='jn-first-battle-actions'>
+                  <Button
+                    size='small'
+                    onClick={() => {
+                      setPracticeSource('first-fight');
+                      setPracticeOpen(true);
+                    }}
+                  >
+                    {t('先去试剑')}
+                  </Button>
+                  <Button
+                    size='small'
+                    theme='solid'
+                    onClick={() => {
+                      setSelected('c1_backhill');
+                      setNodeSheetOpen(true);
+                    }}
+                  >
+                    {t('前往后山')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <MapPanel
               info={info}
               hero={hero}
@@ -492,6 +710,12 @@ const JourneyPage = () => {
               selected={selected}
               nodeSheetOpen={nodeSheetOpen && !hasImmersive}
               focus={focused}
+              returnOrigin={returnOrigin}
+              onReturnOrigin={(origin) => {
+                setReturnOrigin(null);
+                setNodeSheetOpen(false);
+                go?.(origin);
+              }}
               onSelect={(nodeId) => {
                 setSelected(nodeId);
                 setNodeSheetOpen(true);
@@ -501,11 +725,39 @@ const JourneyPage = () => {
                 setNodeSheetOpen(false);
                 setStory({ ...next, key: Date.now() });
               }}
-              onVisit={(node, option) => act('visit', { node, option })}
+              onVisit={async (node, option) => {
+                const requestId = requestReceiptFor(
+                  visitReceiptRef,
+                  `visit:${node}:${option || ''}`,
+                );
+                const data = await act('visit', {
+                  node,
+                  option,
+                  request_id: requestId,
+                });
+                if (
+                  data &&
+                  node === 'c1_oath' &&
+                  data.hero?.open?.includes('c1_backhill') &&
+                  !(data.hero?.nodes?.c1_backhill?.clears > 0)
+                ) {
+                  setSelected('c1_backhill');
+                  setNodeSheetOpen(true);
+                }
+                return data;
+              }}
               onFight={async (node, team) => {
                 setNodeSheetOpen(false);
-                const data = await act('fight', { node, team });
-                if (data) playSound('start');
+                if (
+                  node === 'c1_backhill' &&
+                  !(hero?.nodes?.c1_backhill?.clears > 0) &&
+                  !hero?.battle &&
+                  !firstFightPrepSeenRef.current
+                ) {
+                  setPendingFirstFight({ node, team });
+                  return;
+                }
+                await startNodeFight(node, team);
               }}
             />
 
@@ -766,20 +1018,110 @@ const JourneyPage = () => {
               </div>
             )}
           </PhoneSheet>
+          <PhoneSheet
+            open={Boolean(pendingFirstFight) && !hasImmersive}
+            title={t('首战准备 · 后山异动')}
+            sheetId='journey-first-fight-prep'
+            onClose={() => setPendingFirstFight(null)}
+          >
+            {pendingFirstFight && (
+              <div
+                className='jn-first-prep'
+                data-testid='journey-first-fight-prep'
+              >
+                <p className='df-lead'>
+                  {t(
+                    '即将开始正式首战，走位躲开敌人攻击，配合法术与身法取胜。',
+                  )}
+                </p>
+                <div className='df-trial-controls'>
+                  <strong>{t('操作提示')}</strong>
+                  <p>
+                    {touch
+                      ? t(
+                          '触屏：左边按住拖动移动，右边的键攻击(自动瞄准)、法术、身法与换法宝。',
+                        )
+                      : t(
+                          '键盘：WASD 或方向键移动，鼠标瞄准或按 J 攻击，右键 / K 放法术，空格 / Shift 身法，Q 换法宝，Esc 暂停。',
+                        )}
+                  </p>
+                </div>
+                <div className='df-actions'>
+                  <Button
+                    theme='solid'
+                    block
+                    disabled={busy}
+                    data-testid='first-fight-start'
+                    onClick={async () => {
+                      const next = pendingFirstFight;
+                      firstFightPrepSeenRef.current = true;
+                      setPendingFirstFight(null);
+                      await startNodeFight(next.node, next.team);
+                    }}
+                  >
+                    {t('立即开战')}
+                  </Button>
+                  <Button
+                    block
+                    disabled={busy}
+                    data-testid='first-fight-practice'
+                    onClick={() => {
+                      setPracticeSource('first-fight');
+                      setPracticeOpen(true);
+                    }}
+                  >
+                    {t('先去试剑')}
+                  </Button>
+                  <Button
+                    type='tertiary'
+                    block
+                    disabled={busy}
+                    data-testid='first-fight-skip'
+                    onClick={async () => {
+                      const next = pendingFirstFight;
+                      firstFightPrepSeenRef.current = true;
+                      setPendingFirstFight(null);
+                      await startNodeFight(next.node, next.team);
+                    }}
+                  >
+                    {t('跳过提示')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </PhoneSheet>
         </>
       )}
 
       {/* 全屏沉浸式浮层：初入仙途 / 剧情对白 / 历练斗法 / 试剑台 */}
       <PhoneOverlay
         open={heroState.loaded && !hero}
+        lockCombat={createTrialLock}
+        onBack={
+          !createTrialLock
+            ? () => {
+                if (createBackRef.current) createBackRef.current();
+                else exitToGames?.();
+              }
+            : null
+        }
         className='jn-overlay-create'
       >
         <CreateHero
           busy={busy}
           error={error}
           onExit={exitToGames}
+          onTrialLockChange={setCreateTrialLock}
+          backRef={createBackRef}
           onCreate={async (cls) => {
-            const data = await act('create', { class: cls });
+            const requestId = requestReceiptFor(
+              createReceiptRef,
+              `create:${cls}`,
+            );
+            const data = await act('create', {
+              class: cls,
+              request_id: requestId,
+            });
             if (data) playSound('start');
           }}
         />
@@ -798,23 +1140,33 @@ const JourneyPage = () => {
             title={story.title}
             doneLabel={story.doneLabel}
             choices={story.choices}
+            puzzle={story.puzzle}
             onClose={() => setStory(null)}
             onDone={async (choice) => {
               const next = story.onDone;
+              if (story.puzzle && !story.puzzle.review && next) {
+                const ok = await next(choice);
+                if (ok === false) return false;
+                setStory((cur) => (cur?.key === story.key ? null : cur));
+                return true;
+              }
               setStory(null);
               if (next) await next(choice);
+              return true;
             }}
           />
         )}
       </PhoneOverlay>
 
       <PhoneOverlay
-        open={Boolean(hero && (hero.battle || ended))}
+        open={Boolean(hero && (hero.battle || (ended && !practiceOpen)))}
         lockCombat={Boolean(hero?.battle)}
-        onBack={!hero?.battle && ended ? () => setEnded(null) : null}
+        onBack={
+          !hero?.battle && ended && !practiceOpen ? () => setEnded(null) : null
+        }
         className='jn-overlay-battle'
       >
-        {hero && (hero.battle || ended) && (
+        {hero && (hero.battle || (ended && !practiceOpen)) && (
           <BattleStage
             key={hero.battle?.token || 'ended'}
             hero={hero}
@@ -829,18 +1181,44 @@ const JourneyPage = () => {
               setEnded(null);
               go?.({ part: 'journey', ...target });
             }}
+            onGoTown={() => {
+              setEnded(null);
+              setSubSheet(null);
+              setSelected('c1_town');
+              setNodeSheetOpen(true);
+            }}
+            onPractice={() => {
+              setPracticeSource('defeat');
+              setPracticeOpen(true);
+            }}
+            onReturnStage={handleReturnToStage}
           />
         )}
       </PhoneOverlay>
 
       <PhoneSheet
-        open={Boolean(hero && practiceOpen && !hero.battle && !ended && !story)}
+        open={Boolean(hero && practiceOpen && !hero.battle && !story)}
         title={t('试剑台')}
         sheetId='journey-practice'
         fullHeight
         onClose={handlePracticeBack}
       >
-        {hero && practiceOpen && <DoufaPractice hero={hero} compact />}
+        {hero && practiceOpen && (
+          <DoufaPractice
+            hero={hero}
+            compact
+            notice={
+              practiceSource === 'defeat' || practiceSource === 'first-fight'
+                ? t('练习不影响正式进度')
+                : ''
+            }
+            onBackToStage={
+              practiceSource === 'defeat' && ended?.returnTarget
+                ? () => handleReturnToStage(ended.returnTarget)
+                : undefined
+            }
+          />
+        )}
       </PhoneSheet>
     </WendaoLayout>
   );

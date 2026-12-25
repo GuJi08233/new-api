@@ -756,6 +756,149 @@ const ART = {
       </g>
     </>
   ),
+
+  // —— 归墟海 · 守阵古尊与阵眼 ——
+  array_warden: () => (
+    <>
+      <circle
+        cx='60'
+        cy='56'
+        r='46'
+        style={stroke('gold', 2, 0.72)}
+        strokeDasharray='6 4'
+      />
+      <circle cx='60' cy='56' r='37' style={stroke('jade', 1.8, 0.55)} />
+      <path
+        d='M20 112 L26 70 C14 60 18 42 32 38 L44 26 L60 14 L76 26 L88 38 C102 42 106 60 94 70 L100 112 L76 112 L68 92 L52 92 L44 112 Z'
+        style={ink('ink', 0.94)}
+      />
+      <path
+        d='M38 68 L60 88 L82 68 L74 44 L46 44 Z'
+        style={ink('mtn-3', 0.92)}
+      />
+      <path d='M44 40 L60 22 L76 40 L72 62 L48 62 Z' style={ink('bone', 0.9)} />
+      <path
+        d='M52 28 L60 18 L68 28 M46 46 L74 46'
+        style={stroke('gold', 2.4, 0.9)}
+      />
+      <SlitEyes y={50} gap={9} color='jade' />
+      <circle cx='60' cy='76' r='7.5' style={ink('red', 0.9)} />
+      <circle cx='60' cy='76' r='11' style={stroke('gold', 1.8, 0.85)} />
+      <g style={ink('acc-ice', 0.85)}>
+        <path d='M12 46 L18 32 L24 46 L18 54 Z' />
+        <path d='M96 46 L102 32 L108 46 L102 54 Z' />
+      </g>
+    </>
+  ),
+  array_node: () => (
+    <>
+      <circle
+        cx='60'
+        cy='58'
+        r='38'
+        style={stroke('jade', 2, 0.6)}
+        strokeDasharray='4 5'
+      />
+      <circle cx='60' cy='58' r='26' style={stroke('gold', 1.6, 0.72)} />
+      <path d='M60 14 L82 56 L60 104 L38 56 Z' style={ink('acc-ice', 0.84)} />
+      <path d='M60 22 L75 56 L60 94 L45 56 Z' style={ink('ink', 0.9)} />
+      <path d='M32 58 L88 58 M60 28 L60 88' style={stroke('gold', 1.8, 0.78)} />
+      <circle cx='60' cy='58' r='8' style={ink('red', 0.92)} />
+      <circle cx='60' cy='58' r='3.2' style={ink('paper', 0.95)} />
+    </>
+  ),
+  guixu_tide: () => (
+    <>
+      <path
+        d='M14 106 C18 76 34 52 60 44 C86 52 102 76 106 106 C92 98 82 108 70 100 C60 108 50 100 40 106 C28 100 22 106 14 106 Z'
+        style={ink('acc-ice', 0.85)}
+      />
+      <path
+        d='M30 100 C36 74 48 62 60 60 C72 62 84 74 90 100 Z'
+        style={ink('ink', 0.9)}
+      />
+      <SlitEyes y={72} gap={11} color='red' />
+      <path
+        d='M22 66 C34 54 44 50 54 48 M98 66 C86 54 76 50 66 48'
+        style={stroke('paper', 2, 0.6)}
+      />
+    </>
+  ),
+  guixu_beacon: () => (
+    <>
+      <path d='M42 110 L48 34 L72 34 L78 110 Z' style={ink('mtn-3', 0.94)} />
+      <path d='M36 36 L60 14 L84 36 Z' style={ink('ink', 0.94)} />
+      <circle cx='60' cy='52' r='11' style={ink('gold', 0.88)} />
+      <circle cx='60' cy='52' r='5' style={ink('red', 0.92)} />
+      <path d='M24 52 L44 52 M76 52 L96 52' style={stroke('gold', 2.4, 0.72)} />
+      <path d='M46 78 L74 78 M44 94 L76 94' style={stroke('ink', 2, 0.7)} />
+    </>
+  ),
+  // —— 归墟深海 · 沧溟古鲲 & 问道切磋 · 镜影修士 ——
+  gx_leviathan: () => (
+    <>
+      <path
+        d='M10 92 C24 82 40 94 58 88 C78 82 94 94 110 86'
+        style={stroke('acc-ice', 5, 0.42)}
+      />
+      <path
+        d='M14 78 C20 42 46 24 76 30 C92 34 104 46 108 62 C98 58 92 64 88 74 C76 82 48 86 28 84 L12 96 L20 78 Z'
+        style={ink('ink', 0.92)}
+      />
+      <path
+        d='M36 42 C46 18 68 14 82 26 C68 28 54 36 44 48 Z'
+        style={ink('acc-ice', 0.82)}
+      />
+      <path
+        d='M24 68 C42 62 66 64 84 68 C74 76 46 80 28 76 Z'
+        style={ink('acc-ice', 0.48)}
+      />
+      <g style={ink('gold', 0.88)}>
+        <circle cx='44' cy='52' r='2.4' />
+        <circle cx='58' cy='46' r='2' />
+        <circle cx='70' cy='52' r='2.2' />
+      </g>
+      <circle cx='88' cy='48' r='3.6' style={ink('red', 0.95)} />
+      <path
+        d='M96 58 L108 54 M94 64 L106 66'
+        style={stroke('gold', 2, 0.78)}
+      />
+    </>
+  ),
+  mirror_cultivator: () => (
+    <>
+      <circle
+        cx='60'
+        cy='56'
+        r='44'
+        style={stroke('acc-ice', 2, 0.55)}
+        strokeDasharray='5 4'
+      />
+      <circle cx='60' cy='56' r='34' style={ink('acc-ice', 0.14)} />
+      <path
+        d='M26 112 C28 84 40 68 60 66 C80 68 92 84 94 112 Z'
+        style={ink('ink', 0.9)}
+      />
+      <path
+        d='M46 68 L60 92 L74 68'
+        style={stroke('acc-ice', 3, 0.85)}
+      />
+      <path
+        d='M34 94 C44 88 52 96 60 92 C68 96 76 88 86 94'
+        style={stroke('gold', 2, 0.72)}
+      />
+      <ellipse cx='60' cy='46' rx='13' ry='15' style={ink('paper', 0.92)} />
+      <path
+        d='M46 38 C48 24 72 24 74 38 C66 32 54 32 46 38 Z'
+        style={ink('ink', 0.94)}
+      />
+      <path d='M54 22 L60 12 L66 22 Z' style={ink('gold', 0.88)} />
+      <SlitEyes y={46} gap={7} color='acc-ice' />
+      <path d='M98 22 L88 104' style={stroke('acc-ice', 3.4, 0.9)} />
+      <path d='M84 82 L98 84' style={stroke('gold', 3, 0.9)} />
+      <path d='M22 30 L32 98' style={stroke('mtn-2', 2.4, 0.7)} />
+    </>
+  ),
 };
 
 // hasEnemyArt 表示这个敌人画过。内容检查(../content.test.js)用它找出只能画成一团墨影的敌人。

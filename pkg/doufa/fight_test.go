@@ -80,7 +80,9 @@ func TestContentIsWellFormed(t *testing.T) {
 		assert.Contains(t, []string{"chase", "shoot", "charge", "turret", "boss"}, foe.AI, name)
 		if foe.AI == "boss" {
 			require.NotNil(t, foe.Boss, name)
-			assert.Contains(t, content.Foes, foe.Boss.Summon.Kind, name)
+			if foe.Boss.Summon.Count > 0 {
+				assert.Contains(t, content.Foes, foe.Boss.Summon.Kind, name)
+			}
 		}
 		if foe.AI == "shoot" || foe.AI == "turret" {
 			assert.Positive(t, foe.Shot.Count, name)
@@ -103,7 +105,7 @@ func TestNewRejectsUnknownSetup(t *testing.T) {
 	good := TrialSetup("warrior")
 	for _, edit := range []func(*Setup){
 		func(s *Setup) { s.Class = "monk" },
-		func(s *Setup) { s.Weapons = []string{"whip"} },
+		func(s *Setup) { s.Weapons = []string{"bow"} },
 		func(s *Setup) { s.Mods.Haste = 81 },
 		func(s *Setup) { s.Mods.Damage = -1 },
 		func(s *Setup) { s.Mods.Ward = 6 },
@@ -114,6 +116,11 @@ func TestNewRejectsUnknownSetup(t *testing.T) {
 		func(s *Setup) { s.Waves = nil },
 		func(s *Setup) { s.Waves = [][]Group{{{Foe: "dragon", N: 1}}} },
 		func(s *Setup) { s.Waves = [][]Group{{{Foe: "slime", N: 13}}} },
+		func(s *Setup) { s.Beast = &BeastSetup{Kind: "dragon", Power: 10, Stage: 0} },
+		func(s *Setup) { s.Beast = &BeastSetup{Kind: "baihu", Power: 0, Stage: 0} },
+		func(s *Setup) { s.Beast = &BeastSetup{Kind: "baihu", Power: 201, Stage: 0} },
+		func(s *Setup) { s.Beast = &BeastSetup{Kind: "baihu", Power: 10, Stage: -1} },
+		func(s *Setup) { s.Beast = &BeastSetup{Kind: "baihu", Power: 10, Stage: 3} },
 	} {
 		setup := good
 		edit(&setup)
@@ -310,4 +317,525 @@ func TestExpandedWeaponsAndSkills(t *testing.T) {
 	assert.Equal(t, foe.MaxHP, foe.HP, "lotus_ward pushes without dealing damage")
 	assert.Positive(t, foe.KX)
 	assert.Empty(t, lw.Shots)
+}
+
+func TestWhipMeteorFallAndShadowStep(t *testing.T) {
+	// whip: medium-long wide melee lash hitting multiple foes in arc and deflecting hostile shots.
+	whipSetup := TrialSetup("warrior")
+	whipSetup.Weapons = []string{"whip", "sword"}
+	wf, err := New(21, whipSetup)
+	require.NoError(t, err)
+	wf.MarkT, wf.Marks = 0, nil
+	mid := wf.spawn("beetle", wf.P.X+px(75), wf.P.Y)       // inside whip range (82), beyond sword (50)
+	flank := wf.spawn("beetle", wf.P.X+px(50), wf.P.Y+px(45)) // wide arc (11 dirs ~ 62 deg each side)
+	behind := wf.spawn("beetle", wf.P.X-px(50), wf.P.Y)
+	wf.shoot(wf.P.X+px(55), wf.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
+	wf.P.Face = 0
+	wf.fire()
+	assert.Equal(t, content.Weapons["whip"].Cooldown, wf.P.Cool)
+	assert.Less(t, mid.HP, mid.MaxHP, "whip reaches medium-long targets")
+	assert.Less(t, flank.HP, flank.MaxHP, "whip sweeps wide arc")
+	assert.Positive(t, mid.KX, "whip applies moderate knockback")
+	assert.Equal(t, behind.MaxHP, behind.HP, "whip does not hit directly behind")
+	assert.Empty(t, wf.Shots, "whip deflects hostile shots inside sweep")
+
+	// meteor_fall: schedules 3 staggered delayed AoE strikes that detonate onto foes.
+	meteorSetup := TrialSetup("mage")
+	meteorSetup.Skill = "meteor_fall"
+	mf, err := New(23, meteorSetup)
+	require.NoError(t, err)
+	mf.MarkT, mf.Marks = 0, nil
+	target := mf.spawn("beetle", mf.P.X+px(120), mf.P.Y)
+	target.HP, target.MaxHP = 500, 500
+	mf.Step(Pack(-1, -1, BtnSkill))
+	require.Len(t, mf.Strikes, 3)
+	assert.Equal(t, target.MaxHP, target.HP, "delayed strikes do not deal instant damage on cast tick")
+	assert.Greater(t, mf.Strikes[1].Delay, mf.Strikes[0].Delay)
+	assert.Greater(t, mf.Strikes[2].Delay, mf.Strikes[1].Delay)
+	// Keep target stationary inside the strike zone and advance until all 3 meteors land.
+	detonations := 0
+	for tick := 0; tick < 60 && len(mf.Strikes) > 0; tick++ {
+		target.X, target.Y = mf.Strikes[0].X, mf.Strikes[0].Y
+		target.KX, target.KY = 0, 0
+		mf.Step(Pack(-1, -1, 0))
+		for _, ev := range mf.Events {
+			if ev.K == "meteor" {
+				detonations++
+			}
+		}
+	}
+	assert.Empty(t, mf.Strikes)
+	assert.Equal(t, 3, detonations)
+	assert.Equal(t, target.MaxHP-3*content.Skills["meteor_fall"].Damage, target.HP)
+
+	// shadow_step: rapid dash-through slash granting invulnerability + multi-hit along the path.
+	shadowSetup := TrialSetup("ranger")
+	shadowSetup.Skill = "shadow_step"
+	sf, err := New(29, shadowSetup)
+	require.NoError(t, err)
+	sf.MarkT, sf.Marks = 0, nil
+	// Place a sturdy boss-sized foe along the dash path so multiple shadow slashes connect.
+	foe := sf.spawn("troll", sf.P.X+px(90), sf.P.Y)
+	foe.Cool = 999
+	startX := sf.P.X
+	sf.P.Face = 0
+	sf.Step(Pack(-1, 0, BtnSkill))
+	assert.Positive(t, sf.P.Shadow)
+	assert.False(t, sf.hurt(50), "invulnerable during shadow_step")
+	slashes := 0
+	for tick := 0; tick < content.Skills["shadow_step"].Ticks+2; tick++ {
+		sf.Step(Pack(-1, 0, 0))
+		for _, ev := range sf.Events {
+			if ev.K == "shadow_slash" {
+				slashes++
+			}
+		}
+	}
+	assert.Zero(t, sf.P.Shadow)
+	assert.Greater(t, sf.P.X, startX+px(100), "dashed forward along facing direction")
+	assert.Equal(t, content.Skills["shadow_step"].Count, slashes)
+	assert.LessOrEqual(t, foe.HP, foe.MaxHP-2*content.Skills["shadow_step"].Damage, "guaranteed multi-hit along path")
+	assert.Zero(t, sf.Taken, "took zero damage while dashing through foe")
+}
+
+func TestArrayWardenTwoPhaseAndNodeShield(t *testing.T) {
+	setup := Setup{
+		Class:   "warrior",
+		Skill:   "shadow_step",
+		Weapons: []string{"whip", "sword"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "array_warden", N: 1}}},
+	}
+	f, err := New(31, setup)
+	require.NoError(t, err)
+	// Let wave spawn.
+	for i := 0; i < markTicks; i++ {
+		f.Step(Pack(-1, -1, 0))
+	}
+	require.Len(t, f.Foes, 1)
+	boss := f.Foes[0]
+	require.Equal(t, "array_warden", boss.Kind)
+	assert.Equal(t, 0, boss.Phase)
+
+	// Phase 1: must NOT summon array_node; cycles ring (State 2) and telegraphed charge (State 3 -> 4 -> 5 rest).
+	seenRing, seenCharge, seenRest := false, false, false
+	for tick := 0; tick < 600; tick++ {
+		f.Step(Pack(-1, -1, 0))
+		if boss.State == 2 {
+			seenRing = true
+		}
+		if boss.State == 3 {
+			seenCharge = true
+		}
+		if boss.State == 5 {
+			seenRest = true
+		}
+		for _, e := range f.Foes {
+			assert.NotEqual(t, "array_node", e.Kind, "phase 1 must not summon array_node")
+		}
+		if seenRing && seenCharge && seenRest {
+			break
+		}
+	}
+	assert.True(t, seenRing, "phase 1 uses radial ring volleys")
+	assert.True(t, seenCharge, "phase 1 uses telegraphed linear charge")
+	assert.True(t, seenRest, "array_warden exposes post-charge recovery window")
+
+	// Drop boss to <= 50% HP -> Phase 2 immediately summons 2 array_node turrets.
+	boss.HP = boss.MaxHP / 2
+	f.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 1, boss.Phase)
+	var nodes []*Foe
+	for _, e := range f.Foes {
+		if e.Kind == "array_node" {
+			nodes = append(nodes, e)
+		}
+	}
+	require.Len(t, nodes, 2, "phase 2 summons 2 array_node turrets")
+
+	// With 2 living array_nodes -> 50% damage reduction (100 -> 50).
+	hpBefore := boss.HP
+	f.hitFoe(boss, 100, 0, 0)
+	assert.Equal(t, hpBefore-50, boss.HP, "2 living array_nodes reduce boss damage by 50%%")
+
+	// Destroy 1 array_node -> 25% damage reduction (100 -> 75).
+	nodes[0].HP = 0
+	hpBefore = boss.HP
+	f.hitFoe(boss, 100, 0, 0)
+	assert.Equal(t, hpBefore-75, boss.HP, "1 living array_node reduces boss damage by 25%%")
+
+	// Destroy 2nd array_node -> 0% reduction (full 100 damage).
+	nodes[1].HP = 0
+	hpBefore = boss.HP
+	f.hitFoe(boss, 100, 0, 0)
+	assert.Equal(t, hpBefore-100, boss.HP, "0 living array_nodes restore full damage")
+
+	// Verify surviving array_nodes shatter when array_warden dies.
+	f.reap()
+	extra := f.spawn("array_node", boss.X+px(40), boss.Y)
+	require.Positive(t, extra.HP)
+	boss.HP = 0
+	f.reap()
+	assert.Empty(t, f.Foes, "all array_nodes shatter when array_warden falls")
+}
+
+// 核对新武器(whip)、新法术(meteor_fall、shadow_step)与双阶首领(array_warden + array_node)
+// 在 Go 与前端 engine.js 里逐帧完全一致(与 engine.test.js 同输入、同种子、同校验和)。
+func TestNewCombatMatchesBrowserPerTick(t *testing.T) {
+	runScript := func(seed uint32, setup Setup) Summary {
+		f, err := New(seed, setup)
+		require.NoError(t, err)
+		for tick := 0; tick < 900 && !f.Over; tick++ {
+			move := 48
+			if tick >= 80 {
+				switch {
+				case tick%90 < 30:
+					move = 0
+				case tick%90 < 60:
+					move = 32
+				default:
+					move = 48
+				}
+			}
+			buttons := 0
+			if tick >= 52 && tick%2 == 0 {
+				buttons |= BtnAttack
+			}
+			if tick >= 60 && tick%120 == 0 {
+				buttons |= BtnSkill
+			}
+			if tick >= 70 && tick%150 == 0 {
+				buttons |= BtnDodge
+			}
+			f.Step(Pack(move, -1, buttons))
+		}
+		return f.Summary()
+	}
+
+	s1 := runScript(20260401, Setup{
+		Class:   "mage",
+		Skill:   "meteor_fall",
+		Weapons: []string{"whip", "talisman"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "array_warden", N: 1}}},
+		Mods:    Mods{Damage: 150, Vigor: 300, Regen: 80},
+	})
+	assert.Equal(t, Summary{
+		Tick: 508, HP: 335, MP: 9486, X: 40782, Y: 4279,
+		Kills: 4, Stones: 15, Taken: 70, Dealt: 1183,
+		Wave: 1, Foes: 0, Over: true, Won: true, Hash: 3773307719,
+	}, s1)
+
+	s2 := runScript(20260402, Setup{
+		Class:   "ranger",
+		Skill:   "shadow_step",
+		Weapons: []string{"whip", "flying_sword"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "array_warden", N: 1}}},
+		Mods:    Mods{Damage: 150, Vigor: 300, Regen: 80},
+	})
+	assert.Equal(t, Summary{
+		Tick: 645, HP: 304, MP: 10000, X: 49132, Y: 4250,
+		Kills: 3, Stones: 10, Taken: 106, Dealt: 1176,
+		Wave: 1, Foes: 0, Over: true, Won: true, Hash: 4197988183,
+	}, s2)
+}
+
+func TestSpiritBeastAllSpeciesAndResonance(t *testing.T) {
+	newBeastFight := func(beast BeastSetup, hp int) *Fight {
+		setup := Setup{
+			Class:   "warrior",
+			Weapons: []string{"sword", "talisman"},
+			Room:    "altar",
+			Waves:   [][]Group{{{Foe: "beetle", N: 1}}},
+			HP:      hp,
+			Beast:   &beast,
+		}
+		f, err := New(41, setup)
+		require.NoError(t, err)
+		f.MarkT, f.Marks = 0, nil
+		return f
+	}
+
+	// Cooldown scaling by stage and resonance (-30 ticks when resonant), plus orbit progression.
+	fCD := newBeastFight(BeastSetup{Kind: "baihu", Power: 40, Stage: 0, Resonance: false}, 0)
+	assert.Equal(t, 300, fCD.Beast.MaxCD)
+	fCD1 := newBeastFight(BeastSetup{Kind: "baihu", Power: 40, Stage: 1, Resonance: false}, 0)
+	assert.Equal(t, 270, fCD1.Beast.MaxCD)
+	fCD2 := newBeastFight(BeastSetup{Kind: "baihu", Power: 40, Stage: 2, Resonance: false}, 0)
+	assert.Equal(t, 240, fCD2.Beast.MaxCD)
+	fCD2Res := newBeastFight(BeastSetup{Kind: "baihu", Power: 40, Stage: 2, Resonance: true}, 0)
+	assert.Equal(t, 210, fCD2Res.Beast.MaxCD)
+
+	// Orbit moves deterministically around player and does not fire with no living foes.
+	fCD.Beast.CD = 1
+	x0, y0 := fCD.Beast.X, fCD.Beast.Y
+	fCD.Step(Pack(-1, -1, 0))
+	fCD.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 1, fCD.Beast.Angle)
+	assert.True(t, fCD.Beast.X != x0 || fCD.Beast.Y != y0)
+	assert.Empty(t, fCD.Shots, "beast does not fire when no foe is alive")
+	assert.Zero(t, fCD.Beast.Flash)
+
+	// 1) baihu: fast piercing golden slash (pierce=2, damage=14+Power/2, +20% with resonance).
+	fTiger := newBeastFight(BeastSetup{Kind: "baihu", Power: 40, Stage: 1, Resonance: true}, 0)
+	fTiger.spawn("beetle", fTiger.P.X+px(150), fTiger.P.Y)
+	fTiger.Beast.CD = 1
+	fTiger.Step(Pack(-1, -1, 0))
+	require.Len(t, fTiger.Shots, 1)
+	assert.Equal(t, "beast_baihu", fTiger.Shots[0].Kind)
+	assert.Equal(t, 2, fTiger.Shots[0].Pierce)
+	assert.Equal(t, (14+40/2)*120/100, fTiger.Shots[0].Dmg)
+	assert.Equal(t, 24, fTiger.Beast.Flash)
+	assert.Equal(t, 240, fTiger.Beast.CD)
+
+	// 2) lu: heals player when injured; fires wood spirit bolt when at full HP.
+	fDeerHeal := newBeastFight(BeastSetup{Kind: "lu", Power: 40, Stage: 0, Resonance: false}, 100)
+	fDeerHeal.spawn("beetle", fDeerHeal.P.X+px(150), fDeerHeal.P.Y)
+	fDeerHeal.Beast.CD = 1
+	fDeerHeal.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 100+(8+40/4), fDeerHeal.P.HP)
+	assert.Empty(t, fDeerHeal.Shots)
+
+	fDeerBolt := newBeastFight(BeastSetup{Kind: "lu", Power: 30, Stage: 0, Resonance: false}, 0)
+	fDeerBolt.spawn("beetle", fDeerBolt.P.X+px(150), fDeerBolt.P.Y)
+	fDeerBolt.Beast.CD = 1
+	fDeerBolt.Step(Pack(-1, -1, 0))
+	require.Len(t, fDeerBolt.Shots, 1)
+	assert.Equal(t, "beast_lu", fDeerBolt.Shots[0].Kind)
+	assert.Equal(t, 10+30/3, fDeerBolt.Shots[0].Dmg)
+
+	// 3) gui: grants +1 Ward (capped at 3), pushes nearby foes, and clears hostile bullets within 64 px.
+	fTurtle := newBeastFight(BeastSetup{Kind: "gui", Power: 40, Stage: 0, Resonance: false}, 0)
+	fTurtle.P.Ward = 2
+	nearFoe := fTurtle.spawn("beetle", fTurtle.P.X+px(45), fTurtle.P.Y)
+	fTurtle.shoot(fTurtle.P.X+px(40), fTurtle.P.Y, 0, 32, 200, 6, 5, 60, 0, true, "skeleton")
+	fTurtle.Beast.CD = 1
+	fTurtle.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 3, fTurtle.P.Ward)
+	assert.Positive(t, nearFoe.KX, "gui wave knocks back nearby foes")
+	assert.Empty(t, fTurtle.Shots, "gui wave destroys nearby hostile shots")
+	// Trigger again at Ward=3: must stay capped at 3.
+	fTurtle.Beast.CD = 1
+	fTurtle.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 3, fTurtle.P.Ward)
+
+	// 4) que: fires 3 fanned fire bolts toward nearest foe.
+	fBird := newBeastFight(BeastSetup{Kind: "que", Power: 40, Stage: 0, Resonance: false}, 0)
+	fBird.spawn("beetle", fBird.P.X+px(150), fBird.P.Y)
+	fBird.Beast.CD = 1
+	fBird.Step(Pack(-1, -1, 0))
+	require.Len(t, fBird.Shots, 3)
+	for _, sh := range fBird.Shots {
+		assert.Equal(t, "beast_que", sh.Kind)
+		assert.Equal(t, 7+40/4, sh.Dmg)
+	}
+
+	// 5) yuan: leaps/slams at nearest foe within 180 px dealing AoE damage + knockback in radius 80 px.
+	fApe := newBeastFight(BeastSetup{Kind: "yuan", Power: 40, Stage: 0, Resonance: false}, 0)
+	foe1 := fApe.spawn("beetle", fApe.P.X+px(120), fApe.P.Y)
+	foe2 := fApe.spawn("beetle", fApe.P.X+px(160), fApe.P.Y)
+	fApe.Beast.CD = 1
+	fApe.Step(Pack(-1, -1, 0))
+	assert.Equal(t, foe1.MaxHP-(12+40/2), foe1.HP)
+	assert.Equal(t, foe2.MaxHP-(12+40/2), foe2.HP)
+	assert.Positive(t, foe2.KX)
+
+	// 6) hu: launches 2 piercing foxfire orbs applying 120-tick Slow on hit.
+	fFox := newBeastFight(BeastSetup{Kind: "hu", Power: 30, Stage: 1, Resonance: false}, 0)
+	foxTarget := fFox.spawn("beetle", fFox.P.X+px(90), fFox.P.Y)
+	foxTarget.HP, foxTarget.MaxHP = 500, 500
+	fFox.Beast.CD = 1
+	fFox.Step(Pack(-1, -1, 0))
+	require.Len(t, fFox.Shots, 2)
+	assert.Equal(t, "beast_hu", fFox.Shots[0].Kind)
+	assert.Equal(t, 1, fFox.Shots[0].Pierce)
+	assert.Equal(t, 11+30/3, fFox.Shots[0].Dmg)
+	assert.Equal(t, 120, fFox.Shots[0].Slow)
+	for tick := 0; tick < 30 && foxTarget.Slow == 0; tick++ {
+		fFox.Step(Pack(-1, -1, 0))
+	}
+	assert.GreaterOrEqual(t, foxTarget.Slow, 115, "foxfire orbs apply 120-tick slow on hit")
+}
+
+func TestMirrorCultivatorCombat(t *testing.T) {
+	setup := Setup{
+		Class:   "ranger",
+		Weapons: []string{"flying_sword", "sword"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+	}
+	f, err := New(77, setup)
+	require.NoError(t, err)
+	for i := 0; i < markTicks; i++ {
+		f.Step(Pack(-1, -1, 0))
+	}
+	require.Len(t, f.Foes, 1)
+	rival := f.Foes[0]
+	assert.Equal(t, "mirror_cultivator", rival.Kind)
+	assert.Equal(t, f.BossX, rival.X)
+	assert.Equal(t, f.BossY, rival.Y)
+	assert.Equal(t, 0, rival.Phase)
+
+	seenSpray, seenRing, seenCharge, seenRest := false, false, false, false
+	for tick := 0; tick < 700; tick++ {
+		f.Step(Pack(-1, -1, 0))
+		assert.Len(t, f.Foes, 1, "mirror_cultivator never summons extra minions")
+		if rival.State == 1 {
+			seenSpray = true
+		}
+		if rival.State == 2 {
+			seenRing = true
+		}
+		if rival.State == 3 || rival.State == 4 {
+			seenCharge = true
+		}
+		if rival.State == 5 {
+			seenRest = true
+		}
+		if seenSpray && seenRing && seenCharge && seenRest {
+			break
+		}
+	}
+	assert.True(t, seenSpray, "mirror_cultivator uses talisman spray volleys")
+	assert.True(t, seenRing, "mirror_cultivator uses radial talisman rings")
+	assert.True(t, seenCharge, "mirror_cultivator uses telegraphed sword-dash")
+	assert.True(t, seenRest, "mirror_cultivator exposes post-dash opening")
+
+	// Drop below 50% HP -> immediate phase-2 radial talisman burst (14 shots).
+	rival.X, rival.Y = f.BossX, f.BossY
+	f.Shots = f.Shots[:0]
+	rival.HP = rival.MaxHP / 2
+	f.Step(Pack(-1, -1, 0))
+	assert.Equal(t, 1, rival.Phase)
+	hostile := 0
+	for _, sh := range f.Shots {
+		if sh.Hostile && sh.Kind == "mirror_cultivator" {
+			hostile++
+		}
+	}
+	assert.GreaterOrEqual(t, hostile, content.Foes["mirror_cultivator"].Boss.Ring.Count2, "phase-2 burst fires radial talismans")
+}
+
+// 核对六大灵兽主动技(含共鸣与阶数)及道友虚影(mirror_cultivator)在 Go 与前端 engine.js 里逐帧完全一致。
+func TestBeastAndMirrorMatchesBrowserPerTick(t *testing.T) {
+	runScript := func(seed uint32, setup Setup) Summary {
+		f, err := New(seed, setup)
+		require.NoError(t, err)
+		for tick := 0; tick < 720 && !f.Over; tick++ {
+			move := 48
+			if tick >= 70 {
+				switch {
+				case tick%90 < 30:
+					move = 0
+				case tick%90 < 60:
+					move = 32
+				default:
+					move = 48
+				}
+			}
+			buttons := 0
+			if tick >= 52 && tick%2 == 0 {
+				buttons |= BtnAttack
+			}
+			if tick >= 60 && tick%120 == 0 {
+				buttons |= BtnSkill
+			}
+			if tick >= 75 && tick%150 == 0 {
+				buttons |= BtnDodge
+			}
+			f.Step(Pack(move, -1, buttons))
+		}
+		return f.Summary()
+	}
+
+	cases := []struct {
+		name  string
+		seed  uint32
+		setup Setup
+		want  Summary
+	}{
+		{
+			name: "baihu-res",
+			seed: 20260501,
+			setup: Setup{
+				Class: "warrior", Weapons: []string{"sword", "talisman"}, Room: "altar",
+				Waves: [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+				Mods:  Mods{Damage: 80, Vigor: 200},
+				Beast: &BeastSetup{Kind: "baihu", Power: 60, Stage: 2, Resonance: true},
+			},
+			want: Summary{Tick: 317, HP: 299, MP: 5960, X: 38656, Y: 4200, Kills: 1, Stones: 10, Taken: 41, Dealt: 421, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 901889449},
+		},
+		{
+			name: "lu-heal",
+			seed: 20260502,
+			setup: Setup{
+				Class: "mage", Weapons: []string{"talisman", "sword"}, Room: "altar",
+				Waves: [][]Group{{{Foe: "mirror_cultivator", N: 1}}}, HP: 60,
+				Mods:  Mods{Damage: 80, Vigor: 200},
+				Beast: &BeastSetup{Kind: "lu", Power: 50, Stage: 1, Resonance: false},
+			},
+			want: Summary{Tick: 488, HP: 30, MP: 4650, X: 48602, Y: 4279, Kills: 1, Stones: 10, Taken: 70, Dealt: 442, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 1868242545},
+		},
+		{
+			name: "gui-res",
+			seed: 20260503,
+			setup: Setup{
+				Class: "ranger", Weapons: []string{"flying_sword", "sword"}, Room: "glade",
+				Waves: [][]Group{{{Foe: "goblin", N: 3}, {Foe: "skeleton", N: 2}}},
+				Mods:  Mods{Vigor: 150},
+				Beast: &BeastSetup{Kind: "gui", Power: 45, Stage: 1, Resonance: true},
+			},
+			want: Summary{Tick: 375, HP: 260, MP: 6020, X: 40390, Y: 4220, Kills: 5, Stones: 2, Taken: 14, Dealt: 216, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 167536792},
+		},
+		{
+			name: "que-fire",
+			seed: 20260504,
+			setup: Setup{
+				Class: "mage", Weapons: []string{"fan", "sword"}, Room: "altar",
+				Waves: [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+				Mods:  Mods{Damage: 60, Vigor: 200},
+				Beast: &BeastSetup{Kind: "que", Power: 80, Stage: 2, Resonance: false},
+			},
+			want: Summary{Tick: 272, HP: 268, MP: 9090, X: 40782, Y: 4279, Kills: 1, Stones: 10, Taken: 37, Dealt: 429, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 3162874066},
+		},
+		{
+			name: "yuan-slam",
+			seed: 20260505,
+			setup: Setup{
+				Class: "warrior", Weapons: []string{"whip", "sword"}, Room: "glade",
+				Waves: [][]Group{{{Foe: "beetle", N: 3}, {Foe: "goblin", N: 2}}},
+				Mods:  Mods{Vigor: 200},
+				Beast: &BeastSetup{Kind: "yuan", Power: 70, Stage: 0, Resonance: true},
+			},
+			want: Summary{Tick: 720, HP: 340, MP: 6390, X: 40000, Y: 4200, Kills: 4, Stones: 2, Taken: 0, Dealt: 338, Wave: 1, Foes: 1, Over: false, Won: false, Hash: 490606242},
+		},
+		{
+			name: "hu-slow",
+			seed: 20260506,
+			setup: Setup{
+				Class: "ranger", Weapons: []string{"flying_sword", "whip"}, Room: "altar",
+				Waves: [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+				Mods:  Mods{Damage: 60, Vigor: 200},
+				Beast: &BeastSetup{Kind: "hu", Power: 90, Stage: 2, Resonance: true},
+			},
+			want: Summary{Tick: 262, HP: 281, MP: 6290, X: 40000, Y: 4220, Kills: 1, Stones: 10, Taken: 29, Dealt: 429, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 1484738037},
+		},
+		{
+			name: "mirror-solo",
+			seed: 20260507,
+			setup: Setup{
+				Class: "warrior", Skill: "shadow_step", Weapons: []string{"whip", "sword"}, Room: "altar",
+				Waves: [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+				Mods:  Mods{Damage: 80, Vigor: 200},
+			},
+			want: Summary{Tick: 409, HP: 320, MP: 4280, X: 39274, Y: 6072, Kills: 1, Stones: 10, Taken: 20, Dealt: 447, Wave: 1, Foes: 0, Over: true, Won: true, Hash: 3229100856},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, runScript(tc.seed, tc.setup))
+		})
+	}
 }

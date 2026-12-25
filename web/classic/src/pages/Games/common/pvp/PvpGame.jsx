@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Modal } from '@douyinfe/semi-ui';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { copy, showInfo, showSuccess } from '../../../../helpers';
 import GameLayout from '../GameLayout';
@@ -28,7 +28,12 @@ import { usePlayTurnstile } from '../usePlayTurnstile';
 import { useGameInfo } from '../useGameInfo';
 import { useVisiblePolling } from '../useVisiblePolling';
 import { isRoomOpen, usePvpRoom } from './usePvpRoom';
-import { LOBBY_POLL_MS, extractInviteCode } from './pvpHelpers';
+import {
+  LOBBY_POLL_MS,
+  buildRoomTerms,
+  extractInviteCode,
+  needsSeatConfirmation,
+} from './pvpHelpers';
 import { RoomEntryModal } from './RoomEntryModal';
 import { Lobby, PvpSide } from './PvpLobbyPanel';
 import { RoomView } from './PvpRoomStage';
@@ -37,14 +42,7 @@ import './pvp.css';
 
 export { RoomEntryModal } from './RoomEntryModal';
 
-// 对战游戏页的外壳：大厅(快速匹配、开房间、邀请好友、加入房间)、押注对局(长轮询、计时、认输或托管)与人机对战，各游戏只提供
-// 棋盘。renderBoard({ state, seat, names, canMove, busy, over, onMove, onUndo }) 画出棋盘，state 为空时画空棋盘；names 是各座位的
-// 称呼(自己是“我”)；over 表示对局已经结束(含超时、认输，这时引擎的状态不一定是结束的)；玩家落子时调用 onMove(走法)。
-// seatLabels(state) 返回各座位的角色(例如执黑、执白)；
-// statusText({ room, state, seat, myTurn }) 可以按游戏改写对局中的提示(人机对战里 room 为空)；resultNote({ state, seat })
-// 说明正常下完的一局为什么结束(例如将死、困毙)；rules 是信息栏里的规则，randomFirst 为假时(双方同时出招)不写先走的规则。
-// 支持提示的游戏(象棋)在人机对战里另外拿到 hint(最近一次分析，走棋或悔棋后由页面清空)、hintStatus(还剩几次免费、下一次
-// 多少钱)与 onHint()；押注对局的 renderBoard 没有这几项，房间里不会出现提示。
+// 对战游戏页的外壳：大厅(快速匹配、开房间、邀请好友、加入房间)、押注对局(长轮询、计时、准备确认、同桌续局、认输或托管)与人机对战。
 const PvpGame = ({
   gameKey,
   title,
@@ -66,17 +64,21 @@ const PvpGame = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [entry, setEntry] = useState(null);
+  const [entryTermsChanged, setEntryTermsChanged] = useState(false);
+  const [pendingVerify, setPendingVerify] = useState(false);
   const [params, setParams] = useSearchParams();
   const turnstile = usePlayTurnstile(info?.play_turnstile);
   const restoredRef = useRef(false);
   const busyRef = useRef(false);
   const lobbyEpochRef = useRef(0);
   const refreshAfterRoomLost = useCallback(async () => {
+    setError(t('已离座或房间已关闭'));
     const epoch = ++lobbyEpochRef.current;
     const latest = await reload(true);
     if (latest && epoch === lobbyEpochRef.current) setLobby(latest.lobby);
-  }, [reload]);
-  const { room, setRoom, clockOffset } = usePvpRoom(t, refreshAfterRoomLost);
+  }, [reload, t]);
+  const { room, setRoom, clockOffset, connection, reconnect, canAct } =
+    usePvpRoom(t, refreshAfterRoomLost);
   const labels = (state) =>
     seatLabels ? seatLabels(state) : [t('先手'), t('后手')];
 
@@ -92,7 +94,7 @@ const PvpGame = ({
     }
   }, [info, setRoom]);
 
-  // 房间结束或取消后，获胜奖励与退回的押注已经入账；操作响应和长轮询都只带局面，另外刷新余额与最近对局。
+  // 房间结束或取消后，获胜奖励与退回的押注已经入账；另外刷新余额与最近对局。
   const roomId = room?.id;
   const roomEnded = !!room && !isRoomOpen(room);
   useEffect(() => {
@@ -106,6 +108,27 @@ const PvpGame = ({
       alive = false;
     };
   }, [gameKey, roomId, roomEnded, t, patch]);
+
+  // 零押注同桌续局全员同意后，服务端已自动建房并入座，轮询收到 rematch_room_id 时自动切换到新房间。
+  const autoRematchId =
+    room?.status === 'finished' &&
+    room.stake <= 0 &&
+    room.rematch_room_id > 0
+      ? room.rematch_room_id
+      : 0;
+  useEffect(() => {
+    if (!autoRematchId) return undefined;
+    let alive = true;
+    gameGet(`/api/game/rooms/${autoRematchId}`, t).then((response) => {
+      if (alive && response.data) {
+        setEntry(null);
+        setRoom(response.data);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [autoRematchId, t, setRoom]);
 
   // 对手同意悔棋时是别人替自己付费的那一步：悔棋次数一变就刷新余额，页面上的数字不会停在扣费之前。
   const undoUsed = room?.state?.undo?.used ?? 0;
@@ -131,17 +154,8 @@ const PvpGame = ({
   }, [gameKey, t, setRoom]);
   useVisiblePolling(pollLobby, LOBBY_POLL_MS, loaded && inLobby);
 
-  // 邀请保留到成功加入或主动取消，密码错误、网络中断与恢复已有对局都不会丢失邀请码。
-  const invite = params.get('invite');
-  const roomEntry =
-    loaded && inLobby
-      ? entry || (invite ? { type: 'join', code: invite } : null)
-      : null;
-  const closeEntry = () => {
-    if (busyRef.current) return;
-    setEntry(null);
-    setError('');
-    if (!invite) return;
+  const clearInviteParam = useCallback(() => {
+    if (!params.get('invite')) return;
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -150,11 +164,59 @@ const PvpGame = ({
       },
       { replace: true },
     );
+  }, [params, setParams]);
+
+  // 邀请保留到成功加入或主动取消，密码错误、网络中断与恢复已有对局都不会丢失邀请码。
+  const invite = params.get('invite');
+  const roomEntry =
+    loaded && (inLobby || entry?.type === 'rematch')
+      ? entry || (invite ? { type: 'join', code: invite } : null)
+      : null;
+
+  const closeEntry = () => {
+    if (busyRef.current) return;
+    setEntry(null);
+    setEntryTermsChanged(false);
+    setPendingVerify(false);
+    setError('');
+    if (invite) clearInviteParam();
   };
+
+  // 确认后的入座/开房/匹配请求丢失答复时，先查询本人未结束房间，已入座直接恢复，查不到结果则阻断盲目重提。
+  const verifySeatStatus = useCallback(async () => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const response = await gameGet(`/api/game/rooms?game=${gameKey}`, t);
+      if (response.error) {
+        setPendingVerify(true);
+        setError(response.error);
+        return false;
+      }
+      setLobby(response.data);
+      if (response.data?.active) {
+        setRoom(response.data.active);
+        setEntry(null);
+        setEntryTermsChanged(false);
+        setPendingVerify(false);
+        setError('');
+        clearInviteParam();
+        reload(true);
+        return true;
+      }
+      setPendingVerify(false);
+      setError(t('已核对：当前尚未入座，可重新确认提交。'));
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [gameKey, t, setRoom, clearInviteParam, reload]);
 
   const act = useCallback(
     async (url, body, onData, recovery = '') => {
-      if (busyRef.current) return;
+      if (busyRef.current || (room && !canAct(room))) return;
       busyRef.current = true;
       lobbyEpochRef.current += 1;
       setBusy(true);
@@ -162,6 +224,10 @@ const PvpGame = ({
       try {
         let response = await gamePost(url, body, t);
         if (response.error) {
+          if (room && isRoomOpen(room) && response.network && recovery !== 'room') {
+            reconnect();
+            return;
+          }
           setError(response.error);
           if (recovery === 'room') {
             // 离座可能已成功但响应丢失；先确认自己仍在哪个房间，避免一直轮询已失去席位的旧房间。
@@ -176,8 +242,6 @@ const PvpGame = ({
             return;
           }
           if (recovery !== 'ai') return;
-          // 落子可能已经执行，只是响应丢失；版本冲突也要恢复，不能让下一步一直带着旧版本重试。
-          // 恢复失败时保留原局，下一次操作失败后仍可重新读取；恢复结束前始终持有 busy 锁。
           const query = body.session_id ? `?session_id=${body.session_id}` : '';
           const current = await gameGet(`/api/game/${gameKey}/ai${query}`, t);
           if (!current.data) return;
@@ -188,7 +252,6 @@ const PvpGame = ({
             if (latest) setLobby(latest.lobby);
             return;
           }
-          // 指定编号时也能读回已经结算的局，和原操作成功一样显示最终局面、胜负与奖励。
           response = current;
           if (current.data.result) setError('');
         }
@@ -201,12 +264,82 @@ const PvpGame = ({
         setBusy(false);
       }
     },
-    [gameKey, t, patch, reload, setRoom],
+    [gameKey, t, patch, reload, setRoom, room, canAct, reconnect],
+  );
+
+  // 统一的入座/开房/匹配/押注续局提交：带 expected，处理 room_terms_changed 重新确认与断网核对。
+  const submitSeatAction = useCallback(
+    async ({ targetEntry, url, body, onSuccess }) => {
+      if (busyRef.current || pendingVerify) return;
+      busyRef.current = true;
+      lobbyEpochRef.current += 1;
+      setBusy(true);
+      setError('');
+      setEntryTermsChanged(false);
+      try {
+        const response = await gamePost(url, body, t);
+        if (!response.error) {
+          const balance = response.data?.balance;
+          if (balance !== undefined) patch({ balance });
+          setEntry(null);
+          setEntryTermsChanged(false);
+          setPendingVerify(false);
+          setRoom(response.data);
+          onSuccess?.(response.data);
+          return;
+        }
+        if (response.code === 'room_terms_changed' && response.details) {
+          setEntryTermsChanged(true);
+          setEntry({ ...targetEntry, terms: response.details });
+          setError('');
+          return;
+        }
+        if (response.network) {
+          // 响应丢失：先查本人当前未结束房间，已入座则直接进入，查询也失败时保留核对入口。
+          const check = await gameGet(`/api/game/rooms?game=${gameKey}`, t);
+          if (check.data) {
+            setLobby(check.data);
+            if (check.data.active) {
+              setEntry(null);
+              setEntryTermsChanged(false);
+              setPendingVerify(false);
+              setError('');
+              setRoom(check.data.active);
+              onSuccess?.(check.data.active);
+              reload(true);
+              return;
+            }
+            setError(response.error);
+            return;
+          }
+          setPendingVerify(true);
+          if (!entry && targetEntry) setEntry(targetEntry);
+          setError(response.error);
+          return;
+        }
+        setError(response.error);
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [entry, gameKey, patch, pendingVerify, reload, setRoom, t],
   );
 
   const backToLobby = async () => {
+    if (
+      room?.status === 'finished' &&
+      room.rematch_enabled &&
+      !room.rematch_room_id &&
+      !room.rematch_declined
+    ) {
+      gamePost(`/api/game/rooms/${room.id}/rematch`, { action: 'decline' }, t);
+    }
     lobbyEpochRef.current += 1;
     setRoom(null);
+    setEntry(null);
+    setEntryTermsChanged(false);
+    setPendingVerify(false);
     setAi(null);
     setAiResult(null);
     setError('');
@@ -214,8 +347,30 @@ const PvpGame = ({
     if (latest) setLobby(latest.lobby);
   };
 
-  const submitEntry = (password) => {
+  const rule = info?.rule || {};
+  const maxLoss = rule.max_loss || 1;
+
+  const submitEntry = ({ password = '', expected } = {}) => {
     if (!roomEntry) return;
+    if (roomEntry.type === 'rematch') {
+      return submitSeatAction({
+        targetEntry: roomEntry,
+        url: `/api/game/rooms/${roomEntry.rematchFromId}/rematch/join`,
+        body: { expected },
+      });
+    }
+    if (roomEntry.type === 'match') {
+      return submitSeatAction({
+        targetEntry: roomEntry,
+        url: '/api/game/rooms/match',
+        body: {
+          game: gameKey,
+          stake: expected?.stake ?? stake,
+          seats: expected?.seats ?? rule.seats,
+          expected,
+        },
+      });
+    }
     const creating = roomEntry.type === 'create';
     const url = creating
       ? '/api/game/rooms'
@@ -225,26 +380,57 @@ const PvpGame = ({
     const body = creating
       ? {
           game: gameKey,
-          stake,
-          seats: info.rule.seats,
+          stake: expected?.stake ?? stake,
+          seats: expected?.seats ?? rule.seats,
           private: roomEntry.private,
           password,
+          expected,
         }
-      : { code: roomEntry.code, password };
-    return act(url, body, (data) => {
-      setRoom(data);
-      setEntry(null);
-      if (roomEntry.code) {
-        setParams(
-          (current) => {
-            const next = new URLSearchParams(current);
-            next.delete('invite');
-            return next;
-          },
-          { replace: true },
-        );
-      }
+      : { code: roomEntry.code, password, expected };
+    return submitSeatAction({
+      targetEntry: roomEntry,
+      url,
+      body,
+      onSuccess: () => {
+        if (roomEntry.code) clearInviteParam();
+      },
     });
+  };
+
+  const startQuickMatch = (targetStake = stake) => {
+    const matchTerms = buildRoomTerms({
+      game: gameKey,
+      stake: targetStake,
+      escrow: targetStake * maxLoss,
+      seats: rule.seats || 2,
+      rake_percent: rule.rake_percent || 0,
+      move_seconds: rule.move_seconds || 0,
+    });
+    const matchEntry = { type: 'match', ...matchTerms };
+    if (targetStake > 0) {
+      setError('');
+      setEntryTermsChanged(false);
+      setPendingVerify(false);
+      setEntry(matchEntry);
+      return;
+    }
+    return submitSeatAction({
+      targetEntry: matchEntry,
+      url: '/api/game/rooms/match',
+      body: {
+        game: gameKey,
+        stake: 0,
+        seats: rule.seats,
+        expected: matchTerms,
+      },
+    });
+  };
+
+  const handleRematchQuick = async () => {
+    const prevStake = room?.stake || 0;
+    setStake(prevStake);
+    await backToLobby();
+    startQuickMatch(prevStake);
   };
 
   // 人机对局结束时结算结果带着新的领奖进度，信息栏里的剩余次数跟着更新。
@@ -276,7 +462,9 @@ const PvpGame = ({
         resultNote={resultNote}
         renderBoard={renderBoard}
         clockOffset={clockOffset}
-        busy={busy}
+        busy={busy || (isRoomOpen(room) && connection !== 'connected')}
+        connection={connection}
+        onReconnect={reconnect}
         error={error}
         onMove={(value) =>
           act(
@@ -306,6 +494,31 @@ const PvpGame = ({
         onAuto={(auto) =>
           act(`/api/game/rooms/${room.id}/auto`, { auto }, setRoom)
         }
+        onReady={() => act(`/api/game/rooms/${room.id}/ready`, {}, setRoom)}
+        onRematch={() =>
+          act(
+            `/api/game/rooms/${room.id}/rematch`,
+            { action: 'accept' },
+            setRoom,
+          )
+        }
+        onRematchConfirm={() => {
+          const terms =
+            room.rematch_terms ||
+            buildRoomTerms({
+              game: room.game,
+              stake: room.stake,
+              escrow: room.stake * maxLoss,
+              seats: room.seats,
+              rake_percent: rule.rake_percent ?? room.rake_percent,
+              move_seconds: rule.move_seconds ?? room.move_seconds,
+            });
+          setError('');
+          setEntryTermsChanged(false);
+          setPendingVerify(false);
+          setEntry({ type: 'rematch', rematchFromId: room.id, ...terms });
+        }}
+        onRematchQuick={handleRematchQuick}
         onCancel={() => act(`/api/game/rooms/${room.id}/cancel`, {}, setRoom)}
         onLeave={() =>
           act(`/api/game/rooms/${room.id}/leave`, {}, backToLobby, 'room')
@@ -344,7 +557,6 @@ const PvpGame = ({
             { session_id: ai.session_id, version: ai.version },
             (data) => {
               setAi(data.session);
-              // 已保存的分析随 session 返回，刷新和响应丢失后的恢复也使用同一份结果。
             },
             'ai',
           )
@@ -374,7 +586,6 @@ const PvpGame = ({
             `/api/game/${gameKey}/ai/draw`,
             { session_id: ai.session_id, version: ai.version },
             (data) => {
-              // 电脑拒绝时请求已经撤回，这一局照旧；接受时走正常的结算路径。
               if (data.accepted === false) {
                 setAi(data.session);
                 showInfo(t('电脑不同意和棋，对局继续'));
@@ -404,44 +615,76 @@ const PvpGame = ({
     );
   } else if (info) {
     main = (
-      <Lobby
-        info={info}
-        lobby={lobby}
-        stake={stake}
-        setStake={setStake}
-        aiLevel={aiLevel}
-        setAiLevel={setAiLevel}
-        busy={busy}
-        error={error}
-        turnstile={turnstile}
-        onQuickMatch={() =>
-          act(
-            '/api/game/rooms/match',
-            { game: gameKey, stake, seats: info.rule.seats },
-            setRoom,
-          )
-        }
-        onCreate={(isPrivate) => {
-          setError('');
-          setEntry({ type: 'create', private: isPrivate });
-        }}
-        onJoin={(item) => {
-          // 不要密码、预扣额就是押注时直接加入；要预扣更多(斗地主按两倍)时先确认。
-          if (!item.locked && item.escrow <= item.stake) {
-            return act(`/api/game/rooms/${item.id}/join`, {}, setRoom);
-          }
-          setError('');
-          setEntry({ ...item, type: 'join' });
-        }}
-        onJoinByCode={(rawCode) => {
-          const code = extractInviteCode(rawCode);
-          if (!code) return;
-          setError('');
-          setEntry({ type: 'join', code });
-        }}
-        onRefreshLobby={pollLobby}
-        onStartAi={startAi}
-      />
+      <>
+        {pendingVerify && !roomEntry && (
+          <div className='pvp-verify-bar' role='status'>
+            <span>
+              {t('上次请求未收到答复，请先核对是否已入座，避免重复提交。')}
+            </span>
+            <Button size='small' disabled={busy} onClick={verifySeatStatus}>
+              {t('核对入座状态')}
+            </Button>
+          </div>
+        )}
+        <Lobby
+          info={info}
+          lobby={lobby}
+          stake={stake}
+          setStake={setStake}
+          aiLevel={aiLevel}
+          setAiLevel={setAiLevel}
+          busy={busy || pendingVerify}
+          error={error}
+          turnstile={turnstile}
+          onQuickMatch={() => startQuickMatch(stake)}
+          onCreate={(isPrivate) => {
+            setError('');
+            setEntryTermsChanged(false);
+            setPendingVerify(false);
+            setEntry({
+              type: 'create',
+              private: isPrivate,
+              game: gameKey,
+              seats: rule.seats,
+              rake_percent: rule.rake_percent,
+              move_seconds: rule.move_seconds,
+            });
+          }}
+          onJoin={(item) => {
+            const joinEntry = { ...item, game: gameKey, type: 'join' };
+            // 仅无密码、零押注友谊赛保留一键加入；其余均先统一确认预扣与规则。
+            if (!needsSeatConfirmation(item)) {
+              const expected = buildRoomTerms({
+                game: gameKey,
+                stake: item.stake,
+                escrow: item.escrow,
+                seats: item.seats,
+                rake_percent: item.rake_percent,
+                move_seconds: item.move_seconds,
+              });
+              return submitSeatAction({
+                targetEntry: joinEntry,
+                url: `/api/game/rooms/${item.id}/join`,
+                body: { expected },
+              });
+            }
+            setError('');
+            setEntryTermsChanged(false);
+            setPendingVerify(false);
+            setEntry(joinEntry);
+          }}
+          onJoinByCode={(rawCode) => {
+            const code = extractInviteCode(rawCode);
+            if (!code) return;
+            setError('');
+            setEntryTermsChanged(false);
+            setPendingVerify(false);
+            setEntry({ type: 'join', code });
+          }}
+          onRefreshLobby={pollLobby}
+          onStartAi={startAi}
+        />
+      </>
     );
   }
 
@@ -460,16 +703,24 @@ const PvpGame = ({
       {main}
       {roomEntry && (
         <RoomEntryModal
-          key={`${roomEntry.type}:${roomEntry.id || roomEntry.code || ''}`}
+          key={`${roomEntry.type}:${roomEntry.id || roomEntry.code || roomEntry.rematchFromId || ''}`}
           entry={roomEntry}
           gameKey={gameKey}
           title={title}
-          stake={roomEntry.type === 'create' ? stake : roomEntry.stake}
-          maxLoss={info.rule?.max_loss || 1}
+          stake={
+            roomEntry.type === 'create' || roomEntry.type === 'match'
+              ? stake
+              : roomEntry.stake
+          }
+          maxLoss={maxLoss}
+          rule={rule}
           symbol={info.symbol}
           balance={info.balance || 0}
           busy={busy}
           error={error}
+          termsChanged={entryTermsChanged}
+          pendingVerify={pendingVerify}
+          onVerify={verifySeatStatus}
           onSubmit={submitEntry}
           onClose={closeEntry}
         />

@@ -34,6 +34,7 @@ import {
   RESOURCES,
   discipleName,
   getBuildingText,
+  getChronicleText,
   getCropText,
   getDailyTaskText,
   getElementNames,
@@ -42,6 +43,7 @@ import {
   getJobNames,
   getMissionText,
   getMoveText,
+  getOfficerText,
   getPathText,
   getPillText,
   getRareText,
@@ -70,6 +72,8 @@ export function SectTextProvider({ children }) {
       elements: getElementNames(t),
       traits: getTraitText(t),
       jobs: getJobNames(t),
+      officers: getOfficerText(t),
+      chronicles: getChronicleText(t),
       buildings: getBuildingText(t),
       pills: getPillText(t),
       crops: getCropText(t),
@@ -234,6 +238,25 @@ export function eventSentence(ev, text, t) {
       });
     case 'lineage_recruit':
       return t('{{who}}成为第 {{n}} 代亲传弟子', { who, n: ev.n });
+    case 'officer_appoint':
+      return t('任命{{who}}为{{post}}', {
+        who,
+        post: text.officers?.[ev.s]?.name || ev.s,
+      });
+    case 'officer_vacate':
+      return who
+        ? t('{{who}}卸任{{post}}', {
+            who,
+            post: text.officers?.[ev.s]?.name || ev.s,
+          })
+        : t('{{post}}已卸任', {
+            post: text.officers?.[ev.s]?.name || ev.s,
+          });
+    case 'chronicle':
+      return t('山门纪事 · {{name}}（{{who}}）', {
+        name: text.chronicles?.[ev.s]?.name || ev.s,
+        who,
+      });
     case 'mission': {
       const name = text.missions[ev.s]?.name;
       if (ev.n === 2) return t('{{name}}大获全胜', { name });

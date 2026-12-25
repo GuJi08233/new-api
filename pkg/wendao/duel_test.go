@@ -219,7 +219,7 @@ func TestDuelViewHidesTheIssuedFight(t *testing.T) {
 	sv.Duels.Bounties[0].Region = 0
 	view := sv.DuelView()
 	assert.Empty(t, view.Tasks)
-	assert.Equal(t, []bool{true, false, false, false, false}, view.Open)
+	assert.Equal(t, []bool{true, false, false, false, false, false}, view.Open)
 	assert.Nil(t, view.Active)
 	_, err := sv.StartDuel(DuelBounty, sv.Duels.Bounties[0].Id, 31, 10)
 	require.NoError(t, err)
@@ -229,4 +229,62 @@ func TestDuelViewHidesTheIssuedFight(t *testing.T) {
 
 	empty := &Save{}
 	assert.Nil(t, empty.DuelView())
+}
+
+// 道友镜像切磋：按对方境界、层数与流派确定性生成 1 波 mirror_cultivator，每日首 3 胜发宗门灵石/声望与器魂，之后可无限友谊切磋；
+// 归墟海(地域 5)在突破炼虚或通关退潮礁滩(gx_tide)后开放。
+func TestDuelMirrorSparAndRegionFiveOpen(t *testing.T) {
+	sv := looseSave(t)
+	sv.RollDuels("d1")
+	assert.False(t, sv.Hero.RegionOpen(5))
+	sv.Hero.Nodes["gx_tide"] = &NodeRecord{Clears: 1}
+	assert.True(t, sv.Hero.RegionOpen(5))
+
+	for _, class := range []string{dungeon.ClassWarrior, dungeon.ClassMage, dungeon.ClassRanger} {
+		for realm := 0; realm < len(Regions); realm++ {
+			setup := sv.Hero.duelSetup(SparSetup(SparTarget{UserId: 99, Name: "道友", Class: class, Realm: realm, Layer: 5}))
+			require.Len(t, setup.Waves, 1)
+			assert.Equal(t, []doufa.Group{{Foe: SparFoeId, N: 1}}, setup.Waves[0])
+			_, err := doufa.New(42, setup)
+			require.NoError(t, err, "%s realm %d", class, realm)
+		}
+	}
+
+	target := SparTarget{UserId: 88, Name: "太虚道友", Class: dungeon.ClassMage, Realm: 2, Layer: 4}
+	beforeStone := sv.Sect.Res.Stone
+	beforeRep := sv.Sect.Res.Rep
+	beforeEssence := sv.Hero.Essence
+
+	for i := 1; i <= SparDailyRewardWins; i++ {
+		duel, err := sv.StartSpar(target, uint32(10+i), int64(100*i))
+		require.NoError(t, err)
+		assert.Equal(t, DuelKindSpar, duel.Kind)
+		assert.Equal(t, "88", duel.Id)
+		assert.Equal(t, "太虚道友", duel.TargetName)
+		evs, err := sv.FinishDuel(duelWon, int64(100*i+50))
+		require.NoError(t, err)
+		assert.Contains(t, evs, Ev{K: "essence", N: SparRewardEssence})
+		assert.Equal(t, i, sv.DuelView().SparWins)
+	}
+	assert.Equal(t, beforeStone+3*(120+2*40), sv.Sect.Res.Stone)
+	assert.Equal(t, beforeRep+3*SparRewardRep, sv.Sect.Res.Rep)
+	assert.Equal(t, beforeEssence+3*SparRewardEssence, sv.Hero.Essence)
+
+	// 第 4 次及以后为无奖友谊切磋，不阻拦发起也不发额外奖励。
+	_, err := sv.StartSpar(target, 99, 500)
+	require.NoError(t, err)
+	evs, err := sv.FinishDuel(duelWon, 550)
+	require.NoError(t, err)
+	assert.Equal(t, []Ev{{K: "duel_won", S: DuelKindSpar}}, evs)
+	assert.Equal(t, beforeStone+3*(120+2*40), sv.Sect.Res.Stone)
+	assert.Equal(t, beforeEssence+3*SparRewardEssence, sv.Hero.Essence)
+
+	// 换日后有奖切磋次数重置。
+	sv.RollDuels("d2")
+	assert.Equal(t, 0, sv.DuelView().SparWins)
+	_, err = sv.StartSpar(target, 100, 600)
+	require.NoError(t, err)
+	evs, err = sv.FinishDuel(duelWon, 650)
+	require.NoError(t, err)
+	assert.Contains(t, evs, Ev{K: "essence", N: SparRewardEssence})
 }

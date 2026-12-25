@@ -3240,3 +3240,120 @@ body[theme-mode='dark'] .games-wendao-spotlight.has-art {
     animation: none;
   }
 }
+
+/* ---------- 游戏中心首页紧凑恢复条 ---------- */
+.games-resume-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.games-resume-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--semi-color-border);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-0);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.games-resume-item.is-pvp {
+  border-color: var(--semi-color-primary-light-active);
+  background: var(--semi-color-primary-light-default);
+}
+
+.games-resume-item.is-replay {
+  border-color: var(--semi-color-warning-light-active);
+  background: var(--semi-color-warning-light-default);
+}
+
+.games-resume-item:hover {
+  border-color: var(--semi-color-primary);
+}
+
+.games-resume-item:focus-visible {
+  outline: 2px solid var(--semi-color-primary);
+  outline-offset: 2px;
+}
+
+.games-resume-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--cover-from, #3b82f6),
+    var(--cover-to, #1d4ed8)
+  );
+}
+
+.games-resume-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.games-resume-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.games-resume-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--semi-color-primary);
+  background: var(--semi-color-bg-0);
+}
+
+.games-resume-item.is-replay .games-resume-badge {
+  color: var(--semi-color-warning);
+}
+
+.games-resume-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--semi-color-primary);
+}
+
+.games-resume-timer.is-low {
+  color: var(--semi-color-danger);
+}
+
+.games-resume-status {
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.games-resume-arrow {
+  flex-shrink: 0;
+  color: var(--semi-color-text-2);
+}

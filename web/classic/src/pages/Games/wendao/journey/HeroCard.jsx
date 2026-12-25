@@ -52,6 +52,7 @@ const HeroCard = ({
   onBreak,
   onQi,
   onJumpNode,
+  onJumpCultivate,
 }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
@@ -64,9 +65,11 @@ const HeroCard = ({
   const exp = hero.bottleneck
     ? hero.need
     : Math.min(hero.exp + (hero.rate * elapsed) / 3600, hero.need);
-  const key = hero.break_key;
-  const hasKey = key && (hero.keys[key] || 0) > 0;
+  const key = hero.break_key || '';
+  const isMaxRealm = !key;
+  const hasKey = Boolean(key && (hero.keys?.[key] || 0) > 0);
   const pillCount = pills?.break || 0;
+  const effectiveUsePill = usePill && pillCount > 0;
   const qiCount = pills?.qi || 0;
   const peiyuanCount = pills?.peiyuan || 0;
   const qiWait = hero.qi_ready > now ? hero.qi_ready - now : 0;
@@ -83,8 +86,13 @@ const HeroCard = ({
             rank: sectText.path.ranks[hero.path?.rank || 0],
           })
         : t('{{class}}散修', { class: className });
-  const breakReady = Boolean(hero.bottleneck && key && hasKey);
-  const breakKeyNode = hero.break_key_node;
+  const breakReady = Boolean(!isMaxRealm && hero.bottleneck && hasKey);
+  const breakKeyNode = hero.break_key_node || '';
+  const baseChance = hero.break_chance?.[0] ?? 0;
+  const pillChance = hero.break_chance?.[1] ?? baseChance;
+  const layerShortfall = Math.max(0, Math.ceil((hero.need || 0) - exp));
+  const layersLeft = Math.max(0, 9 - (hero.layer || 1));
+  const nextRealmName = sectText.realms[hero.realm + 1];
   return (
     <section
       className={`jn-hero ${breakReady ? 'is-break-ready' : ''} ${breakCeremony ? 'jn-break-ceremony' : ''}`}
@@ -195,15 +203,83 @@ const HeroCard = ({
           )}
         </div>
       </div>
-      {hero.bottleneck && (
-        <div className='jn-break'>
+      {!isMaxRealm && !hero.bottleneck && (
+        <div
+          className='jn-break is-shortfall'
+          data-testid='hero-break-shortfall'
+        >
           <Sparkles size={16} aria-hidden />
-          {!key ? (
+          <div className='jn-break-detail'>
+            <span className='jn-break-copy na-tabular-nums'>
+              {layersLeft > 0
+                ? t(
+                    '距{{realm}}九层圆满还差 {{layers}} 层（本层还差 {{exp}} 修为）',
+                    {
+                      realm: sectText.realms[hero.realm],
+                      layers: layersLeft,
+                      exp: formatAmount(layerShortfall),
+                    },
+                  )
+                : t('距九层圆满还差 {{exp}} 修为', {
+                    exp: formatAmount(layerShortfall),
+                  })}
+            </span>
+            {!hasKey && (
+              <span className='jn-muted'>
+                {t('突破{{realm}}还需机缘「{{key}}」', {
+                  realm: nextRealmName,
+                  key: keys[key]?.name,
+                })}
+              </span>
+            )}
+            {(onJumpCultivate || (!hasKey && breakKeyNode && onJumpNode)) && (
+              <div className='jn-break-actions'>
+                {onJumpCultivate && (
+                  <button
+                    type='button'
+                    className='jn-break-jump'
+                    data-testid='hero-cultivate-jump'
+                    onClick={onJumpCultivate}
+                  >
+                    <Compass size={13} aria-hidden />
+                    <span>{t('去静室修行')}</span>
+                  </button>
+                )}
+                {!hasKey && breakKeyNode && onJumpNode && (
+                  <button
+                    type='button'
+                    className='jn-break-jump'
+                    data-testid='hero-break-key-jump'
+                    onClick={() => onJumpNode(breakKeyNode)}
+                  >
+                    <Compass size={13} aria-hidden />
+                    <span>{t('去获取机缘')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {hero.bottleneck && (
+        <div
+          className='jn-break'
+          data-testid={
+            isMaxRealm
+              ? 'hero-break-max'
+              : !hasKey
+                ? 'hero-break-missing-key'
+                : 'hero-break-ready'
+          }
+        >
+          <Sparkles size={16} aria-hidden />
+          {isMaxRealm ? (
             <span>{t('已修至化神圆满，沧澜界再没有更高的境界')}</span>
           ) : !hasKey ? (
-            <>
+            <div className='jn-break-detail'>
               <span className='jn-break-copy'>
-                {t('第九层圆满。突破需要{{key}}：{{desc}}', {
+                {t('第九层圆满。突破{{realm}}需要{{key}}：{{desc}}', {
+                  realm: nextRealmName,
                   key: keys[key]?.name,
                   desc: keys[key]?.desc,
                 })}
@@ -213,6 +289,7 @@ const HeroCard = ({
                   <button
                     type='button'
                     className='jn-break-jump'
+                    data-testid='hero-break-key-jump'
                     onClick={() => onJumpNode(breakKeyNode)}
                   >
                     <Compass size={13} aria-hidden />
@@ -220,30 +297,44 @@ const HeroCard = ({
                   </button>
                 </div>
               )}
-            </>
+            </div>
           ) : (
-            <div className='jn-break-actions'>
-              <span className='na-tabular-nums'>
-                {t('成功率 {{pct}}%', {
-                  pct: hero.break_chance[usePill ? 1 : 0],
-                })}
-              </span>
-              <Checkbox
-                checked={usePill}
-                disabled={pillCount < 1}
-                onChange={(event) => setUsePill(event.target.checked)}
-              >
-                {t('服破境丹（剩 {{n}}）', { n: pillCount })}
-              </Checkbox>
-              <Button
-                theme='solid'
-                size='small'
-                icon={<Sparkles size={13} />}
-                disabled={busy}
-                onClick={() => onBreak(usePill && pillCount > 0)}
-              >
-                {t('突破{{realm}}', { realm: sectText.realms[hero.realm + 1] })}
-              </Button>
+            <div className='jn-break-detail'>
+              <div className='jn-break-meta na-tabular-nums'>
+                <span>
+                  {t('直接突破 {{base}}% · 服破境丹 {{pill}}%', {
+                    base: baseChance,
+                    pill: pillChance,
+                  })}
+                </span>
+                <span className='jn-muted'>
+                  {t('失败会损失本层 40% 修为并消耗所用破境丹，不会丢失机缘')}
+                </span>
+              </div>
+              <div className='jn-break-actions'>
+                <span className='na-tabular-nums'>
+                  {t('本次成功率 {{pct}}%', {
+                    pct: effectiveUsePill ? pillChance : baseChance,
+                  })}
+                </span>
+                <Checkbox
+                  checked={effectiveUsePill}
+                  disabled={pillCount < 1}
+                  onChange={(event) => setUsePill(event.target.checked)}
+                >
+                  {t('服破境丹（剩 {{n}}）', { n: pillCount })}
+                </Checkbox>
+                <Button
+                  theme='solid'
+                  size='small'
+                  icon={<Sparkles size={13} />}
+                  disabled={busy}
+                  data-testid='hero-break-submit'
+                  onClick={() => onBreak(effectiveUsePill)}
+                >
+                  {t('突破{{realm}}', { realm: nextRealmName })}
+                </Button>
+              </div>
             </div>
           )}
         </div>

@@ -1,0 +1,816 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function ensureSemiMock() {
+  const resolved = require.resolve('@douyinfe/semi-ui');
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  const cached = require.cache[resolved];
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    SEMI_KEYS.some((key) => !(key in cached.exports))
+  ) {
+    delete require.cache[resolved];
+  }
+  mock.module('@douyinfe/semi-ui', () => ({
+    Avatar: () => null,
+    Badge: ({ children }) => <span>{children}</span>,
+    Banner: ({ description, children }) => (
+      <div>
+        {description}
+        {children}
+      </div>
+    ),
+    Button: ({ children, onClick, disabled, ...props }) => (
+      <button
+        type='button'
+        data-testid={props['data-testid']}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    ),
+    Card: ({ children }) => <div>{children}</div>,
+    Checkbox: ({ children }) => <label>{children}</label>,
+    Collapse: Object.assign(({ children }) => <div>{children}</div>, {
+      Panel: ({ children }) => <div>{children}</div>,
+    }),
+    ConfigProvider: ({ children }) => <>{children}</>,
+    Divider: () => null,
+    Dropdown: Object.assign(({ children }) => <>{children}</>, {
+      Menu: ({ children }) => <div>{children}</div>,
+      Item: ({ children }) => <div>{children}</div>,
+    }),
+    Empty: ({ title, children }) => (
+      <div>
+        {title}
+        {children}
+      </div>
+    ),
+    Input: () => <input />,
+    InputNumber: () => <input type='number' />,
+    Modal: { confirm: () => ({ destroy() {} }) },
+    Pagination: () => null,
+    Popover: ({ children }) => <>{children}</>,
+    Progress: () => null,
+    Radio: Object.assign(({ children }) => <label>{children}</label>, {
+      Group: ({ children }) => <div>{children}</div>,
+    }),
+    RadioGroup: ({ children }) => <div>{children}</div>,
+    Select: Object.assign(({ children }) => <select>{children}</select>, {
+      Option: ({ children }) => <option>{children}</option>,
+    }),
+    Spin: ({ children }) => <div>{children}</div>,
+    Switch: () => <input type='checkbox' />,
+    TabPane: ({ children }) => <div>{children}</div>,
+    Table: () => null,
+    Tabs: Object.assign(({ children }) => <div>{children}</div>, {
+      TabPane: ({ children }) => <div>{children}</div>,
+    }),
+    Tag: ({ children }) => <span>{children}</span>,
+    Toast: {
+      info: () => {},
+      error: () => {},
+      warning: () => {},
+      success: () => {},
+    },
+    Tooltip: ({ children }) => <>{children}</>,
+    Typography: {
+      Text: ({ children }) => <span>{children}</span>,
+      Title: ({ children }) => <h3>{children}</h3>,
+      Paragraph: ({ children }) => <p>{children}</p>,
+    },
+  }));
+  globalThis[flag] = true;
+}
+
+function ensureLeafMock(specifier, requiredKey, factory) {
+  const resolved = require.resolve(specifier);
+  const cached = require.cache[resolved];
+  if (cached?.exports && requiredKey in cached.exports) {
+    return;
+  }
+  mock.module(specifier, factory);
+}
+
+const i18n = i18next.createInstance();
+let DungeonTextProvider;
+let SectTextProvider;
+let Forge;
+let Beasts;
+let Gear;
+let StatSheet;
+let ArmsPanel;
+let WendaoConfirmProvider;
+let WendaoContext;
+
+beforeAll(async () => {
+  ensureSemiMock();
+  ensureLeafMock('../../../../helpers', 'API', () => ({
+    showError: () => {},
+    API: {
+      get: () => Promise.resolve({ data: { success: true, data: {} } }),
+      post: () => Promise.resolve({ data: { success: true, data: {} } }),
+    },
+  }));
+  ensureLeafMock(
+    '../../../../helpers/utils',
+    'getUserIdFromLocalStorage',
+    () => ({
+      getUserIdFromLocalStorage: () => 42,
+    }),
+  );
+  ensureLeafMock('../../common/sound', 'playSound', () => ({
+    playSound: () => {},
+    useGameSound: () => [true, () => {}],
+  }));
+  await i18n.init({
+    lng: 'zh-CN',
+    fallbackLng: 'zh-CN',
+    resources: { 'zh-CN': { translation: {} } },
+    interpolation: { escapeValue: false },
+  });
+  ({ DungeonTextProvider } = await import('../../dungeon/parts'));
+  ({ SectTextProvider } = await import('../../sect/parts'));
+  ({ WendaoConfirmProvider } = await import('../confirm'));
+  ({ WendaoContext } = await import('../store'));
+  ({ default: Forge } = await import('./Forge'));
+  ({ default: Beasts } = await import('./Beasts'));
+  ({ default: Gear } = await import('../journey/Gear'));
+  ({ default: StatSheet } = await import('../journey/StatSheet'));
+  ({ default: ArmsPanel } = await import('../world/ArmsPanel'));
+});
+
+function makeEquipInfo() {
+  const mkOdds = (arr) => Array.from({ length: 10 }, () => arr);
+  return {
+    max_potion_stack: 5,
+    potion_recipes: [],
+    refine: {
+      bless: 10,
+      strength_max: 3,
+      hp: 3,
+      block: 2,
+      edge_step: 5,
+      kinds: { warrior_heart: 'edge' },
+      steps: [{ level: 1, cost: { stone: 100, ore: 50 }, chance: 100 }],
+    },
+    equip: {
+      slots: ['weapon_charm', 'robe', 'pendant', 'boots'],
+      qualities: 5,
+      max_bag: 40,
+      forge_costs: [
+        { stone: 120, ore: 60 },
+        { stone: 220, ore: 110 },
+      ],
+      reforge_essence: [10, 20, 35, 60, 100],
+      reforge_stone: [60, 120, 220, 380, 600],
+      dismantle_essence: [8, 18, 35, 70, 140],
+      catalysts: [
+        { key: '' },
+        { key: 'zhuguo', rare: 'zhuguo' },
+        { key: 'lingzhi', rare: 'lingzhi' },
+        { key: 'lotus', rare: 'lotus' },
+      ],
+      odds: {
+        '': mkOdds([35, 38, 20, 6, 1]),
+        zhuguo: mkOdds([20, 43, 26, 10, 1]),
+        lingzhi: mkOdds([15, 24, 34, 20, 7]),
+        lotus: mkOdds([10, 18, 6, 45, 21]),
+      },
+      sets: [
+        {
+          element: 0,
+          two: { damage: 8, pierce: 1 },
+          four: { damage: 16, pierce: 1, reach: 15 },
+        },
+        {
+          element: 1,
+          two: { vigor: 25, regen: 20 },
+          four: { vigor: 50, regen: 40, ward: 1 },
+        },
+      ],
+    },
+  };
+}
+
+function makeGearHero() {
+  const g1 = {
+    id: 1,
+    slot: 'weapon_charm',
+    quality: 3,
+    element: 0,
+    realm: 1,
+    enhance: 2,
+    score: 268,
+    base: { stat: 'damage', val: 19 },
+    affixes: [
+      { stat: 'haste', val: 6 },
+      { stat: 'pierce', val: 1 },
+    ],
+  };
+  const g2 = {
+    id: 2,
+    slot: 'robe',
+    quality: 2,
+    element: 0,
+    realm: 1,
+    enhance: 0,
+    score: 128,
+    base: { stat: 'vigor', val: 38 },
+    affixes: [{ stat: 'ward', val: 1 }],
+  };
+  const g3 = {
+    id: 3,
+    slot: 'weapon_charm',
+    quality: 4,
+    element: 1,
+    realm: 1,
+    enhance: 0,
+    score: 222,
+    base: { stat: 'damage', val: 23 },
+    affixes: [{ stat: 'speed', val: 10 }],
+  };
+  const equipSummary = {
+    equipped: { weapon_charm: g1, robe: g2 },
+    sets: [{ element: 0, count: 2, pieces: 2, mods: { damage: 8, pierce: 1 } }],
+    gear_mods: { damage: 24, haste: 7, pierce: 1, vigor: 38, ward: 1 },
+    set_mods: { damage: 8, pierce: 1 },
+    total_mods: { damage: 32, haste: 7, pierce: 2, vigor: 38, ward: 1 },
+    score: 453,
+    active_element: 0,
+  };
+  return {
+    realm: 1,
+    cave: { forge: 4 },
+    relics: ['warrior_heart'],
+    worn: ['warrior_heart'],
+    relic_slots: 3,
+    potion_slots: 2,
+    alchemy: 1,
+    potions: {},
+    keys: {},
+    refine: {},
+    bless: {},
+    refine_bonus: { hp: 0, block: 0, strength: 0 },
+    relic_bonuses: [],
+    gear_bag: [g1, g2, g3],
+    equip: { weapon_charm: 1, robe: 2 },
+    essence: 120,
+    equip_summary: equipSummary,
+    sheet: {
+      hp: [{ key: 'class', n: 80 }],
+      hp_cap: 500,
+      strength: [{ key: 'realm', n: 1 }],
+      strength_cap: 30,
+      block: [{ key: 'refine', n: 0 }],
+      block_cap: 120,
+      rate: [
+        { key: 'base', n: 10 },
+        { key: 'realm', n: 2 },
+        { key: 'array', n: 0 },
+        { key: 'quiet', n: 0 },
+      ],
+      meditation_pct: 0,
+      equip: equipSummary,
+    },
+  };
+}
+
+function textOf(node) {
+  if (node == null) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (Array.isArray(node.children)) return node.children.map(textOf).join('');
+  return '';
+}
+
+function wrap(node) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <DungeonTextProvider>
+        <SectTextProvider>{node}</SectTextProvider>
+      </DungeonTextProvider>
+    </I18nextProvider>
+  );
+}
+
+describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
+  let rendered = null;
+
+  afterEach(async () => {
+    if (rendered) {
+      await act(async () => {
+        rendered.unmount();
+      });
+      rendered = null;
+    }
+  });
+
+  test('Forge 器室支持锻造法器、洗练熔炼与旧法宝祭炼三栏切换', async () => {
+    const forgedItem = {
+      id: 9,
+      slot: 'robe',
+      quality: 3,
+      element: 2,
+      realm: 1,
+      base: { stat: 'vigor', val: 48 },
+      affixes: [{ stat: 'regen', val: 20 }],
+    };
+    const actFn = mock((action) => {
+      if (action === 'forge_gear') {
+        return Promise.resolve({
+          events: [{ k: 'hero_gear_forge', s: 'robe', n: 9, v: 3 }],
+          hero: { gear_bag: [forgedItem] },
+        });
+      }
+      return Promise.resolve({ events: [] });
+    });
+    const info = makeEquipInfo();
+    const hero = makeGearHero();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            rare={{ zhuguo: 2, lingzhi: 1, lotus: 0 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    // 选择道袍 + 九叶灵芝催化剂并锻造
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-slot-robe' })
+        .props.onClick();
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-catalyst-lingzhi' })
+        .props.onClick();
+    });
+    const oddsText = textOf(
+      rendered.root.findByProps({ 'data-testid': 'forge-odds-row' }),
+    );
+    expect(oddsText).toContain('仙器');
+    expect(oddsText).toContain('7');
+
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'forge-gear-submit' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('forge_gear', {
+      item: 'robe',
+      option: 'lingzhi',
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'forge-gear-preview' }),
+    ).toHaveLength(1);
+
+    // 切到洗练熔炼：洗练已穿戴法器 & 熔炼未穿戴法器
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-reforge' })
+        .props.onClick();
+    });
+    const card3 = rendered.root.findByProps({
+      'data-testid': 'reforge-gear-3',
+    });
+    await act(async () => {
+      await card3.findAllByType('button')[0].props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('reforge_gear', { index: 3 });
+    const card3After = rendered.root.findByProps({
+      'data-testid': 'reforge-gear-3',
+    });
+    await act(async () => {
+      await card3After.findAllByType('button')[1].props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('dismantle_gear', { index: 3 });
+
+    // 切到法宝祭炼：旧祭炼功能完整保留
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-refine' })
+        .props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'forge-refine-panel' }),
+    ).toHaveLength(1);
+    const refineBtn = rendered.root
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '祭炼');
+    expect(refineBtn).toBeTruthy();
+    await act(async () => {
+      await refineBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('refine', { item: 'warrior_heart' });
+  });
+
+  test('Gear 行囊展示四槽位纸娃娃、五行套装徽章、属性对比与一键操作', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    const hero = makeGearHero();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Gear
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    // 四槽位完整渲染，且激活的 2 件金系套装与总加成可见
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'paperdoll-weapon_charm' }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'paperdoll-boots' }),
+    ).toHaveLength(1);
+    const setsText = textOf(
+      rendered.root.findByProps({ 'data-testid': 'gear-active-sets' }),
+    );
+    expect(setsText).toContain('庚金剑意');
+    expect(setsText).toContain('2件');
+
+    // 行囊中未穿戴的 3 号仙器兵印带属性差值，点击穿戴触发 equip_gear
+    const bagCard3 = rendered.root.findByProps({
+      'data-testid': 'bag-gear-3',
+    });
+    const diffChips = bagCard3.findAll(
+      (node) =>
+        typeof node.props.className === 'string' &&
+        node.props.className.includes('eq-diff-chip'),
+    );
+    expect(diffChips.length).toBeGreaterThan(0);
+
+    const equipBtn = bagCard3
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '穿戴');
+    expect(equipBtn).toBeTruthy();
+    await act(async () => {
+      equipBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('equip_gear', { index: 3 });
+
+    // 纸娃娃上点击卸下触发 unequip_gear
+    const unequipBtn = rendered.root
+      .findByProps({ 'data-testid': 'paperdoll-robe' })
+      .findAllByType('button')
+      .find((btn) => btn.props.children === '卸下');
+    expect(unequipBtn).toBeTruthy();
+    await act(async () => {
+      unequipBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('unequip_gear', { item: 'robe' });
+  });
+
+  test('StatSheet 展示本命法器与五行套装属性分解行', async () => {
+    const hero = makeGearHero();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <StatSheet
+            sheet={hero.sheet}
+            rate={20}
+            hp={150}
+            mods={hero.equip_summary.total_mods}
+            beastMods={null}
+            relicBonuses={[]}
+          />,
+        ),
+      );
+    });
+
+    const row = rendered.root.findByProps({
+      'data-testid': 'stat-sheet-equip',
+    });
+    const text = textOf(row);
+    expect(text).toContain('本命法器与套装');
+    expect(text).toContain('已穿戴 2 / 4 件');
+    expect(text).toContain('评分 453');
+    expect(text).toContain('庚金剑意');
+  });
+
+  test('Forge 支持注灵强化(+0..+5)、评分展示与锁定词条洗练', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    const hero = makeGearHero();
+    hero.essence = 500;
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={hero}
+            res={{ stone: 5000, ore: 3000, herb: 500 }}
+            rare={{}}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-reforge' })
+        .props.onClick();
+    });
+
+    // g1 显示 +2 强化徽章与评分 268
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'gear-enhance-badge-1' }),
+      ),
+    ).toBe('+2');
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'gear-score-1' })),
+    ).toContain('268');
+
+    // 点击锁定第 1 条词条并执行锁词洗练
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'lock-affix-1-0' })
+        .props.onClick();
+    });
+    const card1Text = textOf(
+      rendered.root.findByProps({ 'data-testid': 'reforge-gear-1' }),
+    );
+    expect(card1Text).toContain('已锁定词条');
+    expect(card1Text).toContain('96'); // 60 * 1.6 = 96 essence
+
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'reforge-submit-1' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('reforge_gear', {
+      index: 1,
+      option: '0',
+    });
+
+    // 一键注灵强化触发 enhance_gear
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'enhance-gear-1' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('enhance_gear', { index: 1 });
+  });
+
+  test('Beasts 展示灵兽战场主动灵技、冷却与五行共鸣徽章', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = {
+      beast: {
+        max_bond: 100,
+        max_name: 8,
+        den_level_cap: 3,
+        stage_levels: [10, 20, 30],
+        feeds_per_day: 6,
+        lure_cooldown: 28800,
+        hatch: 14400,
+        exp_need: Array.from({ length: 31 }, () => 100),
+        evolutions: [
+          { cost: { stone: 2000, herb: 1000 }, rare: 'zhuguo', rare_n: 2 },
+        ],
+        feeds: [
+          { key: 'herb', exp: 60, cost: { herb: 100 } },
+          { key: 'qi', exp: 400, pill: 'qi' },
+          { key: 'peiyuan', exp: 700, pill: 'peiyuan' },
+        ],
+        baits: [{ key: 'plain', cost: { stone: 300, herb: 200 }, fox_pct: 0 }],
+      },
+    };
+    const hero = {
+      cave: { den: 5 },
+      beast_slots: 2,
+      beast_out: 1,
+      lure_ready: 0,
+      equip_summary: { sets: [{ element: 0, count: 2, pieces: 2 }] },
+      beasts: [
+        {
+          id: 1,
+          kind: 'baihu',
+          name: '',
+          aptitude: 4,
+          level: 12,
+          cap: 15,
+          exp: 20,
+          stage: 1,
+          bond: 30,
+          power: 24,
+          played_today: false,
+          fed_today: 0,
+          mods: { damage: 8, haste: 12 },
+          element: 0,
+          resonance: true,
+          skill_cd: 240,
+        },
+        {
+          id: 2,
+          kind: 'que',
+          name: '',
+          aptitude: 3,
+          level: 5,
+          cap: 10,
+          exp: 10,
+          stage: 0,
+          bond: 10,
+          power: 12,
+          played_today: false,
+          fed_today: 0,
+          mods: { damage: 5, speed: 8 },
+          element: 3,
+          resonance: false,
+          skill_cd: 300,
+        },
+      ],
+    };
+
+    await act(async () => {
+      rendered = create(
+        <WendaoConfirmProvider>
+          {wrap(
+            <Beasts
+              info={info}
+              hero={hero}
+              res={{ stone: 1000, herb: 1000 }}
+              pills={{ qi: 1, peiyuan: 0 }}
+              rare={{}}
+              now={1000}
+              busy={false}
+              act={actFn}
+            />,
+          )}
+        </WendaoConfirmProvider>,
+      );
+    });
+
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'beast-resonance-1' })),
+    ).toContain('五行共鸣已激活');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'beast-resonance-2' }),
+    ).toHaveLength(0);
+
+    const skill1 = textOf(
+      rendered.root.findByProps({ 'data-testid': 'beast-skill-1' }),
+    );
+    expect(skill1).toContain('金刃疾袭');
+    expect(skill1).toContain('4.0');
+    const skill2 = textOf(
+      rendered.root.findByProps({ 'data-testid': 'beast-skill-2' }),
+    );
+    expect(skill2).toContain('离火羽雨');
+    expect(skill2).toContain('5.0');
+  });
+
+  test('ArmsPanel 展示参悟绝学条带并支持消耗器魂灵石直接参悟捆仙索', async () => {
+    const onComprehend = mock(() => Promise.resolve());
+    const shell = {
+      info: {
+        journey: {
+          arm_comprehend: [
+            {
+              id: 'arm_whip',
+              kind: 'weapon',
+              target: 'whip',
+              min_realm: 2,
+              essence: 80,
+              stone: 600,
+            },
+            {
+              id: 'skill_shadow_step',
+              kind: 'skill',
+              target: 'shadow_step',
+              min_realm: 3,
+              alt_node: 'gx_warden',
+              essence: 140,
+              stone: 1200,
+            },
+            {
+              id: 'skill_meteor_fall',
+              kind: 'skill',
+              target: 'meteor_fall',
+              min_realm: 3,
+              alt_node: 'gx_warden',
+              essence: 140,
+              stone: 1200,
+            },
+          ],
+        },
+      },
+      heroState: {
+        hero: { realm: 2, essence: 200, nodes: {} },
+        res: { stone: 2000 },
+      },
+      worldState: {},
+    };
+    const arms = {
+      weapons: ['sword', 'talisman'],
+      skills: ['quake'],
+      loadout: { weapons: ['sword', 'talisman'], skill: 'quake' },
+    };
+
+    await act(async () => {
+      rendered = create(
+        <WendaoContext.Provider value={shell}>
+          {wrap(<ArmsPanel arms={arms} onComprehend={onComprehend} />)}
+        </WendaoContext.Provider>,
+      );
+    });
+
+    const stripText = textOf(
+      rendered.root.findByProps({ 'data-testid': 'arms-comprehend-strip' }),
+    );
+    expect(stripText).toContain('捆仙索');
+    expect(stripText).toContain('踏影连斩');
+    expect(stripText).toContain('陨星坠');
+
+    // 金丹境可参悟捆仙索，但踏影连斩需元婴境或击败守阵古尊
+    const whipBtn = rendered.root.findByProps({
+      'data-testid': 'comprehend-arm_whip',
+    });
+    const shadowBtn = rendered.root.findByProps({
+      'data-testid': 'comprehend-skill_shadow_step',
+    });
+    expect(whipBtn.props.disabled).toBe(false);
+    expect(shadowBtn.props.disabled).toBe(true);
+
+    await act(async () => {
+      await whipBtn.props.onClick();
+    });
+    expect(onComprehend).toHaveBeenCalledWith('arm_whip');
+  });
+});

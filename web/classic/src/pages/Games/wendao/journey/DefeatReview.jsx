@@ -41,13 +41,13 @@ const TIP_TARGETS = {
   upgrade: { part: 'journey', tab: 'cards' },
 };
 
-// 输法与变强建议都由服务端重放结果给出；点建议跳到对应的养成页面。
-const DefeatReview = ({ events, onGo }) => {
+// 输法与变强建议都由服务端重放结果给出；点建议跳到对应的养成页面，并提供无消耗试剑与回到本关入口。
+const DefeatReview = ({ events, onGo, onPractice, onReturnStage }) => {
   const { t } = useTranslation();
-  const review = events.find((ev) => ev.k === 'hero_review');
-  if (!review) return null;
+  const review = (events || []).find((ev) => ev.k === 'hero_review');
+  if (!review && !onPractice && !onReturnStage) return null;
   const realms = getRealmNames(t);
-  const tips = events.filter((ev) => ev.k === 'hero_tip');
+  const tips = (events || []).filter((ev) => ev.k === 'hero_tip');
   const causes = {
     close: t('差一点就赢了：敌人只剩不到四分之一的生命，补上一点就能翻过来。'),
     burst: t('被打得太快：生命和护体扛不住敌人的攻势，先把这两样补上。'),
@@ -96,7 +96,7 @@ const DefeatReview = ({ events, onGo }) => {
 
   return (
     <div className='jn-review'>
-      <p className='jn-review-cause'>{causes[review.s]}</p>
+      {review && <p className='jn-review-cause'>{causes[review.s]}</p>}
       {tips.length > 0 && (
         <>
           <h4 className='jn-review-head'>{t('可以从这里变强')}</h4>
@@ -117,6 +117,36 @@ const DefeatReview = ({ events, onGo }) => {
             ))}
           </ul>
         </>
+      )}
+      {(onPractice || onReturnStage) && (
+        <div className='jn-review-actions'>
+          {onPractice && (
+            <p className='jn-muted jn-review-practice-note'>
+              {t('练习不影响正式进度')}
+            </p>
+          )}
+          <div className='jn-review-action-row'>
+            {onPractice && (
+              <Button
+                block
+                data-testid='defeat-review-practice'
+                onClick={onPractice}
+              >
+                {t('去试剑')}
+              </Button>
+            )}
+            {onReturnStage && (
+              <Button
+                theme='solid'
+                block
+                data-testid='defeat-review-return'
+                onClick={onReturnStage}
+              >
+                {t('回到本关')}
+              </Button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

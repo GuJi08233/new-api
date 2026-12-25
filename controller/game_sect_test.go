@@ -150,3 +150,74 @@ func TestSectTournamentSettlesOnce(t *testing.T) {
 	assert.Nil(t, state["session"])
 	player.ok(http.MethodPost, path+"/start", map[string]any{"team": []any{first}})
 }
+
+// 执事堂任命/卸任、弟子奇遇结算与请求幂等、sectInfo 规则暴露及不发游戏币契约。
+func TestSectOfficersAndChronicleActions(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	sectView(t, player, map[string]any{"action": "sync"})
+
+	info := player.ok(http.MethodGet, "/api/game/wendao", nil)
+	sectRules := info["sect"].(map[string]any)
+	officerRules := sectRules["officers"].(map[string]any)
+	assert.Equal(t, float64(wendao.OfficerMinRealm), officerRules["min_realm"])
+	assert.Len(t, officerRules["posts"].([]any), 4)
+
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Disciples[0].Realm = 2
+		s.Disciples[0].Talent = 4
+	})
+	view := sectView(t, player, map[string]any{"action": "sync"})
+	firstId := view["disciples"].([]any)[0].(map[string]any)["id"]
+
+	// 筑基以上弟子自动触发「残缺药典」，支持幂等结算并记入山门纪事碑。
+	pending := view["pending_story"].(map[string]any)
+	assert.Equal(t, wendao.StoryHerbalCodex, pending["key"])
+	beforeHerb := view["res"].(map[string]any)["herb"].(float64)
+
+	resolved := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "resolve_chronicle",
+		"option":     wendao.ChoiceHerbalRestore,
+		"request_id": "chronicle-req-1",
+	})
+	sectAfter := resolved["sect"].(map[string]any)
+	assert.Nil(t, sectAfter["pending_story"])
+	assert.GreaterOrEqual(t, sectAfter["res"].(map[string]any)["herb"].(float64), beforeHerb+200)
+	chronicles := sectAfter["chronicles"].([]any)
+	require.Len(t, chronicles, 1)
+	assert.Equal(t, wendao.ChoiceHerbalRestore, chronicles[0].(map[string]any)["choice"])
+
+	// 重发相同 request_id 幂等返回，不重复发灵草。
+	replayed := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "resolve_chronicle",
+		"option":     wendao.ChoiceHerbalRestore,
+		"request_id": "chronicle-req-1",
+	})
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Len(t, replayed["sect"].(map[string]any)["chronicles"].([]any), 1)
+
+	// 任命与卸任执事支持幂等，并反映在 sect.officers / officer_bonus。
+	appointed := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "appoint_officer",
+		"post":       wendao.OfficerTeaching,
+		"disciple":   firstId,
+		"request_id": "officer-req-1",
+	})
+	assert.Greater(t, appointed["sect"].(map[string]any)["officer_bonus"].(map[string]any)["teaching_pct"].(float64), float64(0))
+	replayAppoint := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "appoint_officer",
+		"post":       wendao.OfficerTeaching,
+		"disciple":   firstId,
+		"request_id": "officer-req-1",
+	})
+	assert.Equal(t, true, replayAppoint["replayed"])
+
+	vacated := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "vacate_officer",
+		"post":       wendao.OfficerTeaching,
+		"request_id": "officer-vac-1",
+	})
+	assert.Nil(t, vacated["sect"].(map[string]any)["officer_bonus"].(map[string]any)["teaching_pct"])
+	assert.Equal(t, 0.0, player.balance(), "officers and chronicles never pay game coins")
+}

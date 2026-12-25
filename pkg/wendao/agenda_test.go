@@ -241,3 +241,80 @@ func TestAgendaCanFoundTodoForReadyLooseCultivator(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, todoKeys(save.Agenda(0, "d1").Todos), "can_found", "already founded")
 }
+
+// A2 自由择路：无角色无宗门不生成掌门任务；散修与门派弟子均不含强制 path 步骤，切换身份或离宗冷却不重置已完成步骤；
+// 已开宗掌门保留七步经营指引。
+func TestGuideByIdentityStates(t *testing.T) {
+	guideKeys := func(steps []GuideStep) []string {
+		keys := make([]string, 0, len(steps))
+		for _, step := range steps {
+			keys = append(keys, step.Key)
+		}
+		return keys
+	}
+	doneKeys := func(steps []GuideStep) []string {
+		keys := []string{}
+		for _, step := range steps {
+			if step.Done {
+				keys = append(keys, step.Key)
+			}
+		}
+		return keys
+	}
+
+	t.Run("no hero and no sect never emits master tasks or path", func(t *testing.T) {
+		empty, err := ParseSave("")
+		require.NoError(t, err)
+		guide := empty.Agenda(0, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "break", "abyss"}, guideKeys(guide))
+		assert.Empty(t, doneKeys(guide))
+		assert.NotContains(t, guideKeys(guide), "path")
+		assert.NotContains(t, guideKeys(guide), "build")
+		assert.NotContains(t, guideKeys(guide), "dispatch")
+		assert.NotContains(t, guideKeys(guide), "garden")
+	})
+
+	t.Run("loose cultivator completes guide without joining any sect", func(t *testing.T) {
+		save := newHeroSave(t, dungeon.ClassRanger)
+		save.Sect = NewStorehouse(1, 0)
+		assert.Equal(t, "loose", save.Identity())
+		guide := save.Agenda(0, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "break", "abyss"}, guideKeys(guide))
+		assert.Equal(t, []string{"hero"}, doneKeys(guide))
+
+		save.Hero.Stats.Wins = 1
+		save.Hero.Realm = 1
+		save.Rift.Runs = 1
+		guide = save.Agenda(0, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "break", "abyss"}, doneKeys(guide))
+	})
+
+	t.Run("disciple shares milestone guide and leaving sect keeps progress", func(t *testing.T) {
+		save := newHeroSave(t, dungeon.ClassMage)
+		save.Sect = NewStorehouse(1, 0)
+		save.Hero.Path = &Path{Sect: "taixu", Joined: 100}
+		save.Hero.Stats.Wins = 2
+		save.Hero.Realm = 1
+		assert.Equal(t, "disciple", save.Identity())
+		guide := save.Agenda(200, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "break", "abyss"}, guideKeys(guide))
+		assert.Equal(t, []string{"hero", "win", "break"}, doneKeys(guide))
+
+		// 退出宗门进入冷却后，已完成的步骤不应重置。
+		save.Hero.Path = &Path{Left: 200}
+		assert.Equal(t, "loose", save.Identity())
+		guideAfterLeave := save.Agenda(300, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "break", "abyss"}, guideKeys(guideAfterLeave))
+		assert.Equal(t, []string{"hero", "win", "break"}, doneKeys(guideAfterLeave))
+	})
+
+	t.Run("founded sect master retains seven-step management guide", func(t *testing.T) {
+		save, err := ParseSave("")
+		require.NoError(t, err)
+		save.Sect = NewSect(1, 0)
+		// 既有旧档未创角但已开宗，保留原有宗门指引。
+		guide := save.Agenda(0, "d1").Guide
+		assert.Equal(t, []string{"hero", "win", "build", "dispatch", "garden", "break", "abyss"}, guideKeys(guide))
+		assert.Empty(t, doneKeys(guide))
+	})
+}

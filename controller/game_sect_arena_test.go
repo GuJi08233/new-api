@@ -79,3 +79,62 @@ func TestSectArenaChallengeMovesRatingsOnce(t *testing.T) {
 	assert.Empty(t, overview["opponents"], "attackers without a defense are not listed")
 	assert.Len(t, overview["battles"], 1)
 }
+
+// 论剑段位与月度赛季里程碑：GET 返回段位与四档赛季目标；POST /season/claim 幂等领取宗门资源/丹药/灵药，不发游戏币。
+func TestSectArenaSeasonRanksAndClaimIdempotency(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/sect/arena"
+
+	sectView(t, player, map[string]any{"action": "sync"})
+	overview := player.ok(http.MethodGet, path, nil)
+	assert.Equal(t, "bronze", overview["rank"].(map[string]any)["key"])
+	season := overview["season"].(map[string]any)
+	assert.Equal(t, arenaSeason(), season["season"])
+	assert.Len(t, season["goals"].([]any), 4)
+
+	// 未达标不可领取，非法 goal 返回错误。
+	player.fails(http.MethodPost, path+"/season/claim", map[string]any{"goal": 0})
+	player.fails(http.MethodPost, path+"/season/claim", map[string]any{"goal": 5})
+	player.fails(http.MethodPost, path+"/season/claim", map[string]any{"goal": 1, "request_id": "too-early"})
+
+	// 写入本月 12 战 5 胜并设积分为 1180（黄金剑宗），核对四档均可领且幂等不重复入账。
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Arena.Season = arenaSeason()
+		s.Arena.SeasonBattles = 12
+		s.Arena.SeasonWins = 5
+		s.Arena.SeasonPeak = 1180
+	})
+	_, err := model.SetSectArenaDefense(player.user.Id, "[1]", 100)
+	require.NoError(t, err)
+	require.NoError(t, env.db.Model(&model.SectArena{}).Where("user_id = ?", player.user.Id).Update("rating", 1180).Error)
+
+	overview = player.ok(http.MethodGet, path, nil)
+	assert.Equal(t, "gold", overview["rank"].(map[string]any)["key"])
+	assert.Equal(t, float64(1180), overview["season"].(map[string]any)["peak"])
+
+	before := sectView(t, player, map[string]any{"action": "sync"})
+	beforeStone := before["res"].(map[string]any)["stone"].(float64)
+
+	claimed1 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 1, "request_id": "season-g1"})
+	after1Stone := claimed1["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64)
+	assert.Equal(t, beforeStone+300, after1Stone)
+	assert.Equal(t, true, claimed1["season"].(map[string]any)["goals"].([]any)[0].(map[string]any)["claimed"])
+
+	// 相同 request_id 重发返回 replayed 且不重复入账；换新 request_id 再领同一档被拒绝。
+	replay1 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 1, "request_id": "season-g1"})
+	assert.Equal(t, true, replay1["replayed"])
+	assert.Equal(t, after1Stone, replay1["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64))
+	player.fails(http.MethodPost, path+"/season/claim", map[string]any{"goal": 1, "request_id": "season-g1-dup"})
+
+	claimed2 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 2, "request_id": "season-g2"})
+	assert.Equal(t, float64(1), claimed2["sect"].(map[string]any)["pills"].(map[string]any)[wendao.PillQi])
+
+	claimed3 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 3, "request_id": "season-g3"})
+	assert.Equal(t, float64(1), claimed3["sect"].(map[string]any)["pills"].(map[string]any)[wendao.PillBreak])
+
+	claimed4 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 4, "request_id": "season-g4"})
+	assert.Equal(t, float64(1), claimed4["sect"].(map[string]any)["rare"].(map[string]any)[wendao.RareFruit])
+	assert.Equal(t, 0.0, player.balance(), "arena season milestones never pay game coins")
+}

@@ -88,7 +88,20 @@ const foeColor = (pal, kind) =>
     soul_lord: pal.violet,
     taixu: pal.ice,
     patriarch: pal.violet,
+    array_node: pal.jade,
+    array_warden: pal.jade,
+    mirror_cultivator: pal.ice,
   })[kind] || pal.stone;
+
+const beastColor = (pal, kind) =>
+  ({
+    baihu: pal.gold,
+    lu: pal.jade,
+    gui: pal.ice,
+    que: pal.fire,
+    yuan: pal.brown,
+    hu: pal.violet,
+  })[kind] || pal.gold;
 
 // 同一格子每次画出同样的笔触。
 const tileNoise = (x, y) => {
@@ -547,6 +560,59 @@ export function createRenderer(canvas, options) {
           burst(x, y, 8, pal.jade, 1.8, 20);
           if (e.n > 0) float(x, y - 22, `+${e.n}`, pal.jade);
           break;
+        case 'meteor_mark':
+          burst(x, y, 3, pal.gold, 1.1, 14);
+          break;
+        case 'meteor':
+          if (!reduced) shake = Math.max(shake, 10);
+          bits.push({
+            blot: true,
+            x,
+            y,
+            life: 32,
+            max: 32,
+            size: Math.min(28, (e.n || 56) * 0.45),
+            color: pal.fire,
+          });
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 20,
+            max: 20,
+            size: 10,
+            spread: Math.max(46, e.n || 56),
+            color: pal.fire,
+          });
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 14,
+            max: 14,
+            size: 6,
+            spread: Math.max(28, (e.n || 56) * 0.65),
+            color: pal.gold,
+          });
+          burst(x, y, 12, pal.fire, 2.8, 22);
+          burst(x, y, 6, pal.gold, 2.1, 18);
+          break;
+        case 'shadow':
+          burst(x, y, 6, pal.violet, 2.0, 16);
+          break;
+        case 'shadow_slash':
+          bits.push({
+            slash: true,
+            x,
+            y,
+            a: rad(e.n),
+            life: 14,
+            max: 14,
+            size: 36,
+            color: pal.violet,
+          });
+          burst(x, y, 6, pal.ink, 2.2, 14);
+          break;
         case 'phase':
           if (!reduced) shake = 14;
           bits.push({
@@ -565,8 +631,200 @@ export function createRenderer(canvas, options) {
         case 'spawn':
           burst(x, y, 6, pal.ink, 1.4, 18);
           break;
+        case 'beast_cast': {
+          const bCol = f.beast ? beastColor(pal, f.beast.kind) : pal.gold;
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 18,
+            max: 18,
+            size: 8,
+            spread: 38,
+            color: bCol,
+          });
+          burst(x, y, 7, bCol, 2.0, 16);
+          break;
+        }
+        case 'beast_heal':
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 22,
+            max: 22,
+            size: 10,
+            spread: 44,
+            color: pal.jade,
+          });
+          burst(x, y, 8, pal.jade, 1.7, 18);
+          if (e.n > 0) float(x, y - 22, `+${e.n}`, pal.jade);
+          break;
+        case 'beast_guard':
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 20,
+            max: 20,
+            size: 12,
+            spread: Math.max(52, e.n || 64),
+            color: pal.ice,
+          });
+          burst(x, y, 8, pal.ice, 2.1, 18);
+          break;
+        case 'beast_slam':
+          if (!reduced) shake = Math.max(shake, 7);
+          bits.push({
+            blot: true,
+            x,
+            y,
+            life: 26,
+            max: 26,
+            size: 20,
+            color: pal.brown,
+          });
+          bits.push({
+            ring: true,
+            x,
+            y,
+            life: 20,
+            max: 20,
+            size: 12,
+            spread: Math.max(68, e.n || 80),
+            color: pal.gold,
+          });
+          burst(x, y, 10, pal.brown, 2.5, 20);
+          break;
         default:
       }
+    }
+  }
+
+  function drawTethers(f) {
+    for (const boss of f.foes) {
+      if (boss.hp <= 0) continue;
+      const spec = content.foes[boss.kind];
+      if (spec?.ai !== 'boss' || !(spec.boss?.summon?.shield_pct > 0)) continue;
+      const bx = toPx(boss.x);
+      const by = toPx(boss.y);
+      for (const node of f.foes) {
+        if (node.hp <= 0 || node.kind !== spec.boss.summon.kind) continue;
+        const nx = toPx(node.x);
+        const ny = toPx(node.y);
+        const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 0.12 + node.id);
+        ctx.save();
+        // 玉金阵脉连线：让玩家一眼看清阵眼正为古尊供盾。
+        ctx.strokeStyle = pal.jade;
+        ctx.globalAlpha = 0.2 + pulse * 0.14;
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.gold;
+        ctx.globalAlpha = 0.65 + pulse * 0.25;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        if (!reduced) ctx.lineDashOffset = -(clock * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (!reduced) {
+          for (let k = 0; k < 2; k++) {
+            const prog = ((clock * 0.018 + k * 0.5 + node.id * 0.17) % 1);
+            const px0 = nx + (bx - nx) * prog;
+            const py0 = ny + (by - ny) * prog;
+            ctx.fillStyle = pal.gold;
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath();
+            ctx.arc(px0, py0, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStrikes(f) {
+    if (!f.strikes?.length) return;
+    for (const st of f.strikes) {
+      const x = toPx(st.x);
+      const y = toPx(st.y);
+      const r = toPx(st.r);
+      const progress = Math.max(0, Math.min(1, 1 - st.delay / Math.max(1, st.max)));
+      ctx.save();
+      // 地面星陨预警圈：外环朱砂虚线 + 内缩金环 + 四芒星印。
+      ctx.fillStyle = pal.fire;
+      ctx.globalAlpha = 0.08 + progress * 0.14;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = pal.red;
+      ctx.globalAlpha = 0.5 + progress * 0.4;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = pal.gold;
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(4, r * (1 - progress * 0.82)), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 中心星印。
+      const star = 6 + progress * 4;
+      ctx.beginPath();
+      ctx.moveTo(x - star, y);
+      ctx.lineTo(x + star, y);
+      ctx.moveTo(x, y - star);
+      ctx.lineTo(x, y + star);
+      ctx.stroke();
+
+      // 坠落星体轨迹（最后 14 帧自天际斜坠）。
+      if (st.delay <= 14) {
+        const left = st.delay / 14;
+        if (reduced) {
+          ctx.fillStyle = pal.gold;
+          ctx.globalAlpha = 0.55 + (1 - left) * 0.4;
+          ctx.beginPath();
+          ctx.arc(x, y, 5 + (1 - left) * 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const sx = x + left * 52;
+          const sy = y - left * 138;
+          ctx.strokeStyle = pal.fire;
+          ctx.globalAlpha = 0.75;
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sx + 14, sy - 36);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+
+          ctx.fillStyle = pal.gold;
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = pal.paper;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
   }
 
@@ -621,6 +879,109 @@ export function createRenderer(canvas, options) {
       spec.ai === 'chase' || spec.ai === 'boss'
         ? Math.sin(clock / 9 + e.id) * 1.2
         : 0;
+    if (e.kind === 'mirror_cultivator') {
+      ctx.save();
+      ctx.translate(x, y + (reduced ? 0 : bob));
+      const rot = reduced ? 0 : clock * 0.03;
+      // 外圈道韵虚影灵环：二阶化作赤金剑气法轮。
+      ctx.strokeStyle = e.phase > 0 ? pal.red : pal.ice;
+      ctx.globalAlpha = e.phase > 0 ? 0.72 : 0.48;
+      ctx.lineWidth = e.phase > 0 ? 2.2 : 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 7, rot, rot + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (e.state === 5) {
+        ctx.strokeStyle = pal.gold;
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // 道袍剪影（青玄虚影长袍 + 襟带）。
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = e.phase > 0 ? pal.violet : pal.ice;
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.95);
+      ctx.quadraticCurveTo(r * 1.05, -r * 0.2, r * 0.92, r * 1.02);
+      ctx.quadraticCurveTo(0, r * 1.18, -r * 0.92, r * 1.02);
+      ctx.quadraticCurveTo(-r * 1.05, -r * 0.2, 0, -r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 道冠与面部。
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.skin;
+      ctx.beginPath();
+      ctx.arc(
+        Math.cos(look) * 2.5,
+        -r * 0.22 + Math.sin(look) * 2.5,
+        r * 0.44,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.ink;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.52, r * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.56);
+      ctx.lineTo(r * 0.42, -r * 0.56);
+      ctx.stroke();
+      // 身侧悬停飞剑（蓄力/突进时化作凌厉剑芒，二阶双剑护身）。
+      const dashGlow = e.state === 3 || e.state === 4;
+      const swords = e.phase > 0 ? [-1, 1] : [1];
+      for (const side of swords) {
+        const sx = Math.cos(look + side * 1.25) * (r + 5);
+        const sy = Math.sin(look + side * 1.25) * (r + 5);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(look);
+        ctx.strokeStyle = dashGlow ? pal.red : pal.gold;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = dashGlow ? 3 : 2.1;
+        ctx.beginPath();
+        ctx.moveTo(-9, 0);
+        ctx.lineTo(dashGlow ? 16 : 11, 0);
+        ctx.stroke();
+        ctx.strokeStyle = pal.paper;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(dashGlow ? 13 : 8, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (e.flash > 0) {
+        ctx.globalAlpha = (e.flash / 6) * 0.6;
+        ctx.fillStyle = pal.paper;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (e.slow > 0) {
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = pal.ice;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(x, y + bob);
     ctx.lineWidth = spec.ai === 'boss' ? 2.4 : 1.6;
@@ -648,7 +1009,14 @@ export function createRenderer(canvas, options) {
     }
     ctx.globalAlpha = 0.88;
     ctx.beginPath();
-    if (spec.ai === 'turret') {
+    if (e.kind === 'array_node') {
+      // 阵眼：菱形玉晶碑体。
+      ctx.moveTo(0, -r * 1.18);
+      ctx.lineTo(r * 0.96, 0);
+      ctx.lineTo(0, r * 1.18);
+      ctx.lineTo(-r * 0.96, 0);
+      ctx.closePath();
+    } else if (spec.ai === 'turret') {
       ctx.rect(-r, -r, r * 2, r * 2);
     } else if (spec.ai === 'chase' || spec.ai === 'boss') {
       ctx.ellipse(0, 0, r * 1.08, r * 0.92, 0, 0, Math.PI * 2);
@@ -658,6 +1026,25 @@ export function createRenderer(canvas, options) {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.stroke();
+    if (e.kind === 'array_node') {
+      const pulse = reduced ? 1 : 0.72 + 0.28 * Math.sin(clock * 0.14 + e.id);
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.85 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.56);
+      ctx.lineTo(r * 0.45, 0);
+      ctx.lineTo(0, r * 0.56);
+      ctx.lineTo(-r * 0.45, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4 + (reduced ? 0 : pulse * 2.5), 0, Math.PI * 2);
+      ctx.globalAlpha = 0.38 * pulse;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = pal.ink;
+    }
     if (
       e.kind === 'goblin' ||
       e.kind === 'goblin_chief' ||
@@ -708,7 +1095,58 @@ export function createRenderer(canvas, options) {
         ctx.lineTo(k * r * 0.45 + k * 2, -r * 1.25 + Math.abs(k) * 4);
       }
       ctx.stroke();
-      if (e.phase > 0) {
+      if (e.kind === 'array_warden') {
+        // 守阵古尊：青铜玉纹八卦阵轮 + 二阶金玉法环 + 阵眼护盾圈 + 冲锋后回气破绽提示。
+        ctx.save();
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        if (e.phase > 0) {
+          const rot = reduced ? 0 : clock * 0.02;
+          ctx.strokeStyle = pal.gold;
+          ctx.globalAlpha = 0.82;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([8, 5]);
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 9, rot, rot + Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        const liveNodes = f.foes.filter(
+          (o) => o.hp > 0 && o.kind === spec.boss?.summon?.kind,
+        ).length;
+        if (liveNodes > 0) {
+          ctx.strokeStyle = pal.jade;
+          ctx.globalAlpha = 0.55 + Math.min(liveNodes, 2) * 0.16;
+          ctx.lineWidth = 2.6 + liveNodes * 0.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 15, 0, Math.PI * 2);
+          ctx.stroke();
+          if (liveNodes >= 2) {
+            ctx.strokeStyle = pal.gold;
+            ctx.globalAlpha = 0.68;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, r + 20, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        if (e.state === 5) {
+          // 冲锋后回气破绽：柔和金虚环提示可乘之机。
+          ctx.strokeStyle = pal.gold;
+          ctx.globalAlpha = 0.78;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      } else if (e.phase > 0) {
         ctx.strokeStyle = pal.red;
         ctx.globalAlpha = 0.8;
         ctx.beginPath();
@@ -767,7 +1205,21 @@ export function createRenderer(canvas, options) {
     const y = toPx(s.y);
     const r = toPx(s.r);
     ctx.save();
-    if (s.hostile) {
+    if (s.hostile && s.kind === 'mirror_cultivator') {
+      ctx.translate(x, y);
+      ctx.rotate(rad(s.a));
+      ctx.fillStyle = pal.red;
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(r + 4, 0);
+      ctx.lineTo(-r - 2, -r * 0.72);
+      ctx.lineTo(-r * 0.4, 0);
+      ctx.lineTo(-r - 2, r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (s.hostile) {
       ctx.fillStyle = pal.red;
       ctx.globalAlpha = 0.95;
       ctx.beginPath();
@@ -777,6 +1229,61 @@ export function createRenderer(canvas, options) {
       ctx.globalAlpha = 0.85;
       ctx.beginPath();
       ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (s.kind === 'beast_baihu') {
+      ctx.translate(x, y);
+      ctx.rotate(rad(s.a));
+      ctx.strokeStyle = pal.gold;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(-2, 0, r + 3, -0.9, 0.9);
+      ctx.stroke();
+      ctx.strokeStyle = pal.paper;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(-1, 0, r + 2, -0.65, 0.65);
+      ctx.stroke();
+    } else if (s.kind === 'beast_lu') {
+      ctx.fillStyle = pal.jade;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = pal.paper;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (s.kind === 'beast_que') {
+      ctx.translate(x, y);
+      ctx.rotate(rad(s.a));
+      ctx.fillStyle = pal.fire;
+      ctx.beginPath();
+      ctx.moveTo(r + 4, 0);
+      ctx.lineTo(-r - 3, -r * 0.65);
+      ctx.lineTo(-r * 0.4, 0);
+      ctx.lineTo(-r - 3, r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.gold;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (s.kind === 'beast_hu') {
+      ctx.fillStyle = pal.violet;
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = pal.paper;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.38, 0, Math.PI * 2);
       ctx.fill();
     } else if (s.kind === 'fire') {
       ctx.fillStyle = pal.fire;
@@ -879,13 +1386,23 @@ export function createRenderer(canvas, options) {
     const r = toPx(p.r);
     const face = rad(p.face);
     const robe = pal.robe[p.cls] || pal.ink;
-    if (p.dash > 0) trail.push({ x, y, life: 12 });
+    if (p.dash > 0) trail.push({ x, y, life: 12, max: 12 });
+    if (p.shadow > 0) {
+      trail.push({ x, y, life: 16, max: 16, shadow: true, color: robe });
+    }
     for (const t of trail) {
-      ctx.globalAlpha = (t.life / 12) * 0.25;
-      ctx.fillStyle = pal.ink;
+      const k = t.life / (t.max || 12);
+      ctx.globalAlpha = k * (t.shadow ? 0.42 : 0.25);
+      ctx.fillStyle = t.shadow ? pal.violet : pal.ink;
       ctx.beginPath();
-      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y, t.shadow ? r * (0.88 + k * 0.18) : r, 0, Math.PI * 2);
       ctx.fill();
+      if (t.shadow) {
+        ctx.strokeStyle = pal.paper;
+        ctx.globalAlpha = k * 0.5;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
     const weaponId = p.weapons[p.slot];
@@ -942,6 +1459,40 @@ export function createRenderer(canvas, options) {
         ctx.beginPath();
         ctx.arc(x, y, reach * 0.94, face - arc * 0.85, face + arc * 0.85);
         ctx.stroke();
+      } else if (weaponId === 'whip') {
+        // 捆仙索：宽幅灵索弧鞭与金玉尾梢裂光。
+        const prog = 1 - p.swing / 10;
+        const sweepStart = face - arc;
+        const sweepEnd = face + arc;
+        const tipAng = sweepStart + (sweepEnd - sweepStart) * Math.min(1, prog * 1.25);
+        ctx.strokeStyle = pal.jade;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(x, y, reach * 0.86, sweepStart, sweepEnd);
+        ctx.stroke();
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(face) * r, y + Math.sin(face) * r);
+        const ctrlAng = face + (tipAng - face) * 0.35;
+        ctx.quadraticCurveTo(
+          x + Math.cos(ctrlAng) * (reach * 0.56),
+          y + Math.sin(ctrlAng) * (reach * 0.56),
+          x + Math.cos(tipAng) * (reach * 0.94),
+          y + Math.sin(tipAng) * (reach * 0.94),
+        );
+        ctx.stroke();
+        ctx.fillStyle = pal.gold;
+        ctx.globalAlpha = (p.swing / 10) * 0.9;
+        ctx.beginPath();
+        ctx.arc(
+          x + Math.cos(tipAng) * (reach * 0.94),
+          y + Math.sin(tipAng) * (reach * 0.94),
+          3.2,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
       } else {
         ctx.lineWidth = 7;
         ctx.beginPath();
@@ -999,6 +1550,19 @@ export function createRenderer(canvas, options) {
         ctx.fill();
         ctx.lineWidth = 1.4;
         ctx.stroke();
+      } else if (weaponId === 'whip') {
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(
+          x + Math.cos(face) * (r + 6),
+          y + Math.sin(face) * (r + 6),
+          4.5,
+          0,
+          Math.PI * 1.65,
+        );
+        ctx.stroke();
+        ctx.strokeStyle = pal.ink;
       } else {
         const len =
           weaponId === 'halberd' ? 24 : weaponId === 'spear' ? 21 : 15;
@@ -1109,6 +1673,165 @@ export function createRenderer(canvas, options) {
     }
   }
 
+  function drawBeast(f) {
+    const b = f.beast;
+    if (!b) return;
+    const bx = toPx(b.x);
+    const by = toPx(b.y) + (reduced ? 0 : Math.sin(clock * 0.14) * 1.6);
+    const px0 = toPx(f.p.x);
+    const py0 = toPx(f.p.y);
+    const col = beastColor(pal, b.kind);
+    const r = 6.5 + b.stage * 1.25;
+    ctx.save();
+    // 淡墨灵犀牵引弧线。
+    ctx.strokeStyle = b.resonance ? pal.gold : col;
+    ctx.globalAlpha = b.resonance ? 0.22 : 0.14;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(px0, py0);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.translate(bx, by);
+    // 五行共鸣激活时的流光金环。
+    if (b.resonance) {
+      const spin = reduced ? 0 : clock * 0.04;
+      ctx.strokeStyle = pal.gold;
+      ctx.globalAlpha = 0.82;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 7.5, spin, spin + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.18;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 释放本命主动技时的脉冲扩散光环。
+    if (b.flash > 0) {
+      const prog = 1 - b.flash / 24;
+      ctx.strokeStyle = b.resonance ? pal.gold : col;
+      ctx.globalAlpha = (b.flash / 24) * 0.85;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 3 + (reduced ? 4 : prog * 16), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // 九尾灵狐尾焰 / 赤雀双翼（画在身体后方）。
+    ctx.globalAlpha = 0.88;
+    ctx.strokeStyle = pal.ink;
+    ctx.lineWidth = 1.2;
+    if (b.kind === 'hu') {
+      ctx.fillStyle = pal.violet;
+      for (const ang of [-2.4, -Math.PI, 2.4]) {
+        ctx.beginPath();
+        ctx.ellipse(
+          Math.cos(ang) * (r * 0.9),
+          Math.sin(ang) * (r * 0.9),
+          r * 0.62,
+          r * 0.28,
+          ang,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (b.kind === 'que') {
+      ctx.fillStyle = pal.fire;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(
+          side * r * 0.92,
+          0,
+          r * 0.65,
+          r * 0.32,
+          side * 0.45,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    // 灵兽本体。
+    ctx.fillStyle = col;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    // 物种特征饰纹。
+    if (b.kind === 'baihu') {
+      ctx.fillStyle = pal.paper;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.65, -r * 0.55);
+      ctx.lineTo(-r * 0.95, -r * 1.15);
+      ctx.lineTo(-r * 0.25, -r * 0.85);
+      ctx.moveTo(r * 0.65, -r * 0.55);
+      ctx.lineTo(r * 0.95, -r * 1.15);
+      ctx.lineTo(r * 0.25, -r * 0.85);
+      ctx.fill();
+      ctx.stroke();
+    } else if (b.kind === 'lu') {
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.4;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * r * 0.35, -r * 0.8);
+        ctx.lineTo(side * r * 0.72, -r * 1.45);
+        ctx.moveTo(side * r * 0.55, -r * 1.12);
+        ctx.lineTo(side * r * 0.95, -r * 1.18);
+        ctx.stroke();
+      }
+    } else if (b.kind === 'gui') {
+      ctx.strokeStyle = pal.paper;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.65);
+      ctx.lineTo(r * 0.58, 0);
+      ctx.lineTo(0, r * 0.65);
+      ctx.lineTo(-r * 0.58, 0);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (b.kind === 'yuan') {
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.1, r * 0.55, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+    // 灵动双眼。
+    const look = rad(f.p.face);
+    ctx.fillStyle = pal.paper;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(
+        Math.cos(look) * r * 0.26 +
+          side * r * 0.28 * Math.cos(look + Math.PI / 2),
+        Math.sin(look) * r * 0.26 +
+          side * r * 0.28 * Math.sin(look + Math.PI / 2),
+        1.4,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawMarks(f) {
     for (const m of f.marks) {
       const x = toPx(m.x);
@@ -1144,10 +1867,28 @@ export function createRenderer(canvas, options) {
       ctx.save();
       if (b.blot) {
         ctx.globalAlpha = k * 0.35;
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = b.color || pal.ink;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.size * (1.6 - k * 0.6), 0, Math.PI * 2);
         ctx.fill();
+      } else if (b.slash) {
+        // 踏影连斩残影弧光。
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.a);
+        ctx.globalAlpha = k * 0.85;
+        ctx.strokeStyle = b.color || pal.violet;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 4.2 * k + 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.size * (0.82 + (1 - k) * 0.25), -1.05, 1.05);
+        ctx.stroke();
+        ctx.strokeStyle = pal.paper;
+        ctx.lineWidth = 1.6 * k + 0.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.size * (0.86 + (1 - k) * 0.25), -0.85, 0.85);
+        ctx.stroke();
+        ctx.restore();
       } else if (b.ring) {
         ctx.globalAlpha = k * 0.6;
         ctx.strokeStyle = b.color;
@@ -1390,9 +2131,12 @@ export function createRenderer(canvas, options) {
     );
     ctx.restore();
     drawMarks(f);
+    drawStrikes(f);
     for (const d of f.drops) drawDrop(d);
+    drawTethers(f);
     for (const e of f.foes) drawFoe(e, f);
     drawPlayer(f);
+    drawBeast(f);
     for (const sh of f.shots) drawShot(sh);
     drawBits();
     drawHud(f);

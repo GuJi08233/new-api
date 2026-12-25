@@ -1,0 +1,460 @@
+package wendao
+
+import (
+	"testing"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestEquipForgeCatalystsAndDeterminism(t *testing.T) {
+	// Validate odds table across all forge levels and catalysts.
+	for _, cat := range []string{"", RareFruit, "zhu_guo", RareLingzhi, RareLotus} {
+		for lv := 1; lv <= MaxRoomLevel; lv++ {
+			odds := ForgeQualityOdds(lv, cat)
+			sum := 0
+			for _, v := range odds {
+				assert.GreaterOrEqual(t, v, 0)
+				sum += v
+			}
+			assert.Equal(t, 100, sum, "level=%d catalyst=%q", lv, cat)
+		}
+	}
+	// Higher catalysts shift expected quality upward at the same forge level.
+	expectedTier := func(odds [EquipQualities]int) int {
+		score := 0
+		for q, pct := range odds {
+			score += q * pct
+		}
+		return score
+	}
+	oNone := expectedTier(ForgeQualityOdds(5, ""))
+	oFruit := expectedTier(ForgeQualityOdds(5, RareFruit))
+	oLingzhi := expectedTier(ForgeQualityOdds(5, RareLingzhi))
+	oLotus := expectedTier(ForgeQualityOdds(5, RareLotus))
+	assert.Less(t, oNone, oFruit)
+	assert.Less(t, oFruit, oLingzhi)
+	assert.Less(t, oLingzhi, oLotus)
+	assert.Equal(t, ForgeQualityOdds(5, RareFruit), ForgeQualityOdds(5, "zhu_guo"))
+
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 5000, Herb: 5000, Ore: 5000}
+	s.Rare[RareFruit] = 2
+	s.Rare[RareLingzhi] = 1
+	s.Rare[RareLotus] = 1
+
+	// Forge room level 0 cannot forge.
+	_, err := save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipWeaponCharm}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	h.Cave[RoomForge] = 4
+	_, err = save.HeroApply(HeroAction{Type: "forge_gear", Item: "invalid_slot"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipWeaponCharm, Option: "unknown_herb"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Deterministic forging from the same RNG state produces identical gear.
+	save2 := newHeroSave(t, dungeon.ClassWarrior)
+	save2.Sect.Res = s.Res
+	save2.Sect.Rare[RareFruit] = 2
+	save2.Hero.Cave[RoomForge] = 4
+	save2.Sect.Rng = s.Rng
+
+	stoneBefore, oreBefore := s.Res.Stone, s.Res.Ore
+	evs := heroAct(t, save, HeroAction{Type: "forge_gear", Item: EquipWeaponCharm, Option: "zhu_guo"})
+	evs2 := heroAct(t, save2, HeroAction{Type: "forge_gear", Item: EquipWeaponCharm, Option: RareFruit})
+	assert.True(t, hasEv(evs, "hero_gear_forge"))
+	assert.True(t, hasEv(evs, "rare"))
+	assert.Equal(t, evs, evs2)
+	require.Len(t, h.GearBag, 1)
+	require.Len(t, save2.Hero.GearBag, 1)
+	assert.Equal(t, h.GearBag[0], save2.Hero.GearBag[0])
+	assert.Equal(t, 1, h.GearBag[0].Id)
+	assert.Equal(t, EquipWeaponCharm, h.GearBag[0].Slot)
+	assert.Equal(t, 1, s.Rare[RareFruit])
+	cost := ForgeGearCost(h.Realm)
+	assert.Equal(t, stoneBefore-cost.Stone, s.Res.Stone)
+	assert.Equal(t, oreBefore-cost.Ore, s.Res.Ore)
+	assert.NotEmpty(t, h.GearBag[0].Affixes)
+
+	// Missing catalyst fails with ErrCost without mutating resources or bag.
+	s.Rare[RareLotus] = 0
+	stoneBefore = s.Res.Stone
+	_, err = save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipRobe, Option: RareLotus}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, stoneBefore, s.Res.Stone)
+	assert.Len(t, h.GearBag, 1)
+
+	// Full bag rejects forging.
+	for len(h.GearBag) < MaxGearBag {
+		h.NextGear++
+		h.GearBag = append(h.GearBag, &Gear{Id: h.NextGear, Slot: EquipBoots, Base: GearAffix{Stat: "speed", Val: 4}})
+	}
+	_, err = save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipBoots}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestEquipWearSwapUnequipAndFiveElementSets(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	h := save.Hero
+
+	// Invalid equip / unequip calls.
+	_, err := save.HeroApply(HeroAction{Type: "equip_gear", Index: 999}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "unequip_gear", Item: "nope"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "unequip_gear", Item: EquipRobe}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Verify 2pc + 4pc bonuses for every element 0..4.
+	for el := range Elements {
+		h.GearBag = []*Gear{
+			{Id: 1, Slot: EquipWeaponCharm, Quality: 2, Element: el, Base: GearAffix{Stat: "damage", Val: 10}},
+			{Id: 2, Slot: EquipRobe, Quality: 2, Element: el, Base: GearAffix{Stat: "vigor", Val: 20}},
+			{Id: 3, Slot: EquipPendant, Quality: 2, Element: el, Base: GearAffix{Stat: "regen", Val: 15}},
+			{Id: 4, Slot: EquipBoots, Quality: 2, Element: el, Base: GearAffix{Stat: "speed", Val: 8}},
+			{Id: 5, Slot: EquipWeaponCharm, Quality: 3, Element: (el + 1) % Elements, Base: GearAffix{Stat: "damage", Val: 16}},
+		}
+		h.Equipped = map[string]int{}
+
+		// 1 piece -> no set bonus.
+		evs := heroAct(t, save, HeroAction{Type: "equip_gear", Index: 1})
+		assert.True(t, hasEv(evs, "hero_gear_equip"))
+		assert.Empty(t, h.EquipSummary().Sets)
+
+		// 2 pieces -> 2pc bonus active.
+		heroAct(t, save, HeroAction{Type: "equip_gear", Index: 2})
+		sum2 := h.EquipSummary()
+		require.Len(t, sum2.Sets, 1)
+		assert.Equal(t, el, sum2.Sets[0].Element)
+		assert.Equal(t, 2, sum2.Sets[0].Pieces)
+		assert.Equal(t, equipSetRules[el].Two, sum2.SetMods)
+
+		// 4 pieces -> 2pc + 4pc bonuses both active.
+		heroAct(t, save, HeroAction{Type: "equip_gear", Index: 3})
+		heroAct(t, save, HeroAction{Type: "equip_gear", Index: 4})
+		sum4 := h.EquipSummary()
+		require.Len(t, sum4.Sets, 2)
+		assert.Equal(t, 2, sum4.Sets[0].Pieces)
+		assert.Equal(t, 4, sum4.Sets[1].Pieces)
+		var wantSet doufa.Mods
+		addMods(&wantSet, equipSetRules[el].Two)
+		addMods(&wantSet, equipSetRules[el].Four)
+		clampMods(&wantSet)
+		assert.Equal(t, wantSet, sum4.SetMods)
+
+		// Swapping weapon_charm to a different element drops 4pc while keeping 2pc (3 pieces of el).
+		heroAct(t, save, HeroAction{Type: "equip_gear", Index: 5})
+		assert.Equal(t, 5, h.Equipped[EquipWeaponCharm])
+		sumSwap := h.EquipSummary()
+		require.Len(t, sumSwap.Sets, 1)
+		assert.Equal(t, 2, sumSwap.Sets[0].Pieces)
+		assert.Equal(t, 3, sumSwap.Sets[0].Count)
+
+		// Unequipping clears slot.
+		evs = heroAct(t, save, HeroAction{Type: "unequip_gear", Item: EquipWeaponCharm})
+		assert.True(t, hasEv(evs, "hero_gear_unequip"))
+		assert.Zero(t, h.Equipped[EquipWeaponCharm])
+	}
+}
+
+func TestEquipReforgeAndDismantle(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 5000, Ore: 5000}
+	h.Cave[RoomForge] = 5
+
+	// Forge two items.
+	heroAct(t, save, HeroAction{Type: "forge_gear", Item: EquipPendant})
+	heroAct(t, save, HeroAction{Type: "forge_gear", Item: EquipBoots})
+	require.Len(t, h.GearBag, 2)
+	g1 := h.GearBag[0]
+	g2 := h.GearBag[1]
+
+	// Equip g1, cannot dismantle equipped item.
+	heroAct(t, save, HeroAction{Type: "equip_gear", Index: g1.Id})
+	_, err := save.HeroApply(HeroAction{Type: "dismantle_gear", Index: g1.Id}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Dismantle unequipped g2 grants essence + partial stone/ore refund.
+	wantEss, wantRefund := DismantleYield(g2)
+	stoneBefore, oreBefore := s.Res.Stone, s.Res.Ore
+	evs := heroAct(t, save, HeroAction{Type: "dismantle_gear", Index: g2.Id})
+	assert.True(t, hasEv(evs, "hero_gear_dismantle"))
+	assert.True(t, hasEv(evs, "hero_essence"))
+	assert.Equal(t, wantEss, h.Essence)
+	assert.Equal(t, stoneBefore+wantRefund.Stone, s.Res.Stone)
+	assert.Equal(t, oreBefore+wantRefund.Ore, s.Res.Ore)
+	assert.Len(t, h.GearBag, 1)
+
+	// Reforge g1 fails when essence is insufficient.
+	needEss, needStone := ReforgeGearCost(g1.Quality)
+	h.Essence = needEss - 1
+	_, err = save.HeroApply(HeroAction{Type: "reforge_gear", Index: g1.Id}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+
+	// Reforge g1 succeeds and preserves identity/slot/quality/element/realm/base.
+	h.Essence = needEss + 5
+	stoneBefore = s.Res.Stone
+	slotBefore, qualBefore, elemBefore, realmBefore, baseBefore := g1.Slot, g1.Quality, g1.Element, g1.Realm, g1.Base
+	evs = heroAct(t, save, HeroAction{Type: "reforge_gear", Index: g1.Id})
+	assert.True(t, hasEv(evs, "hero_gear_reforge"))
+	assert.Equal(t, 5, h.Essence)
+	assert.Equal(t, stoneBefore-needStone, s.Res.Stone)
+	assert.Equal(t, slotBefore, g1.Slot)
+	assert.Equal(t, qualBefore, g1.Quality)
+	assert.Equal(t, elemBefore, g1.Element)
+	assert.Equal(t, realmBefore, g1.Realm)
+	assert.Equal(t, baseBefore, g1.Base)
+	assert.Len(t, g1.Affixes, affixCountByQual[qualBefore])
+}
+
+func TestEquipCombatDropAndBagOverflow(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+
+	// Boss drop is guaranteed and adds to bag.
+	evs := h.RollGearDrop(s, 2, NodeBoss)
+	assert.True(t, hasEv(evs, "hero_gear_drop"))
+	require.Len(t, h.GearBag, 1)
+	assert.Equal(t, 1, h.GearBag[0].Id)
+
+	// Fill bag to MaxGearBag; next boss drop overflows safely into Essence.
+	for len(h.GearBag) < MaxGearBag {
+		h.NextGear++
+		h.GearBag = append(h.GearBag, &Gear{Id: h.NextGear, Slot: EquipRobe, Base: GearAffix{Stat: "vigor", Val: 10}})
+	}
+	essBefore := h.Essence
+	evs = h.RollGearDrop(s, 3, NodeBoss)
+	assert.Len(t, h.GearBag, MaxGearBag, "bag must never exceed MaxGearBag")
+	assert.True(t, hasEv(evs, "hero_gear_overflow"))
+	assert.True(t, hasEv(evs, "hero_essence"))
+	assert.Greater(t, h.Essence, essBefore)
+
+	// Winning a chapter boss node triggers a guaranteed gear drop/overflow via FinishHeroFight.
+	h.GearBag = h.GearBag[:0]
+	boss := JourneyNodeOf("c1_boss")
+	require.NotNil(t, boss)
+	for _, req := range boss.Requires {
+		h.Nodes[req] = &NodeRecord{Clears: 1}
+	}
+	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_boss"})
+	evs = winHeroBattle(t, save, 0)
+	assert.True(t, hasEv(evs, "hero_gear_drop"))
+	assert.Len(t, h.GearBag, 1)
+}
+
+func TestEquipJourneySetupClampAndRiftIsolation(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+
+	baseSetup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+
+	// Equip 4 extreme-stat items of the same element to verify clamping inside doufa.Mods.valid().
+	h.GearBag = []*Gear{
+		{Id: 1, Slot: EquipWeaponCharm, Quality: 4, Element: 0, Base: GearAffix{Stat: "damage", Val: 250}, Affixes: []GearAffix{{Stat: "pierce", Val: 4}, {Stat: "haste", Val: 60}}},
+		{Id: 2, Slot: EquipRobe, Quality: 4, Element: 0, Base: GearAffix{Stat: "vigor", Val: 400}, Affixes: []GearAffix{{Stat: "ward", Val: 4}, {Stat: "dodge", Val: 60}}},
+		{Id: 3, Slot: EquipPendant, Quality: 4, Element: 0, Base: GearAffix{Stat: "regen", Val: 250}, Affixes: []GearAffix{{Stat: "focus", Val: 60}, {Stat: "vigor", Val: 200}, {Stat: "ward", Val: 3}}},
+		{Id: 4, Slot: EquipBoots, Quality: 4, Element: 0, Base: GearAffix{Stat: "speed", Val: 250}, Affixes: []GearAffix{{Stat: "damage", Val: 200}, {Stat: "haste", Val: 40}}},
+	}
+	for _, g := range h.GearBag {
+		h.Equipped[g.Slot] = g.Id
+	}
+
+	boosted := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	assert.Greater(t, boosted.Mods.Damage, baseSetup.Mods.Damage)
+	assert.Greater(t, boosted.Mods.Vigor, baseSetup.Mods.Vigor)
+	assert.Equal(t, 300, boosted.Mods.Damage)
+	assert.Equal(t, 500, boosted.Mods.Vigor)
+	assert.Equal(t, 5, boosted.Mods.Pierce)
+	assert.Equal(t, 5, boosted.Mods.Ward)
+	assert.Equal(t, 80, boosted.Mods.Haste)
+
+	// Setup must remain strictly valid for doufa.New.
+	_, err := doufa.New(1, boosted)
+	require.NoError(t, err)
+
+	// View & StatSheet expose EquipSummary accurately.
+	view := h.View(s, 0, "d1")
+	require.NotNil(t, view.Sheet.Equip)
+	assert.Equal(t, view.EquipSummary, *view.Sheet.Equip)
+	assert.Len(t, view.EquipSummary.Sets, 2)
+
+	// Nine-Abyss Rift runs remain completely isolated from Hero equipment.
+	run, err := doufa.NewRun(1, dungeon.ClassWarrior, nil)
+	require.NoError(t, err)
+	assert.Equal(t, doufa.Mods{}, run.Mods())
+}
+
+func TestEquipOldSaveCompatibility(t *testing.T) {
+	save, err := ParseSave(`{"sect":null,"hero":{"class":"warrior","realm":1,"layer":3}}`)
+	require.NoError(t, err)
+	require.NotNil(t, save.Hero)
+	assert.NotNil(t, save.Hero.GearBag)
+	assert.NotNil(t, save.Hero.Equipped)
+	assert.Empty(t, save.Hero.GearBag)
+	assert.Empty(t, save.Hero.Equipped)
+	assert.Zero(t, save.Hero.Essence)
+	assert.Empty(t, save.Hero.EquipSummary().Sets)
+
+	// NextGear syncs if a save has items with higher ID than stored NextGear.
+	save2, err := ParseSave(`{"sect":null,"hero":{"class":"mage","gear_bag":[{"id":7,"slot":"robe","quality":1,"element":2,"base":{"stat":"vigor","val":18}}]}}`)
+	require.NoError(t, err)
+	assert.Equal(t, 7, save2.Hero.NextGear)
+}
+
+func TestEquipEnhanceScoreAndActiveSetElement(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 50000, Herb: 50000, Ore: 50000}
+	h.Essence = 5000
+
+	g := &Gear{
+		Id: 1, Slot: EquipWeaponCharm, Quality: 3, Element: 3, Realm: 2,
+		Base:    GearAffix{Stat: "damage", Val: 22},
+		Affixes: []GearAffix{{Stat: "haste", Val: 8}, {Stat: "vigor", Val: 25}, {Stat: "pierce", Val: 1}},
+	}
+	h.GearBag = []*Gear{g}
+	h.NextGear = 1
+	h.Equipped[EquipWeaponCharm] = 1
+
+	// Forge room level 0 cannot enhance.
+	_, err := save.HeroApply(HeroAction{Type: "enhance_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	h.Cave[RoomForge] = 1
+	_, err = save.HeroApply(HeroAction{Type: "enhance_gear", Index: 999}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Insufficient essence fails without mutating state.
+	essNeed, costNeed := EnhanceGearCost(g.Quality, 0)
+	h.Essence = essNeed - 1
+	stoneBefore := s.Res.Stone
+	_, err = save.HeroApply(HeroAction{Type: "enhance_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, 0, g.Enhance)
+	assert.Equal(t, stoneBefore, s.Res.Stone)
+
+	// Enhance deterministically +0 -> +5; each step increases score & mods (+12%/lv).
+	h.Essence = 5000
+	prevScore := g.Score()
+	prevDamage := g.Mods().Damage
+	for want := 1; want <= MaxGearEnhance; want++ {
+		essNeed, costNeed = EnhanceGearCost(g.Quality, want-1)
+		essBefore, stBefore, oreBefore := h.Essence, s.Res.Stone, s.Res.Ore
+		evs := heroAct(t, save, HeroAction{Type: "enhance_gear", Index: 1})
+		assert.True(t, hasEv(evs, "hero_gear_enhance"))
+		assert.Equal(t, want, g.Enhance)
+		assert.Equal(t, essBefore-essNeed, h.Essence)
+		assert.Equal(t, stBefore-costNeed.Stone, s.Res.Stone)
+		assert.Equal(t, oreBefore-costNeed.Ore, s.Res.Ore)
+		assert.Greater(t, g.Score(), prevScore)
+		assert.Greater(t, g.Mods().Damage, prevDamage)
+		prevScore = g.Score()
+		prevDamage = g.Mods().Damage
+	}
+	// At +5 (+60%): base 22 * 1.6 = 35, haste 8 * 1.6 = 13, vigor 25 * 1.6 = 40, pierce 1 * 1.6 = 2.
+	assert.Equal(t, 35, g.Mods().Damage)
+	assert.Equal(t, 13, g.Mods().Haste)
+	assert.Equal(t, 40, g.Mods().Vigor)
+	assert.Equal(t, 2, g.Mods().Pierce)
+
+	// Cannot enhance past +5.
+	_, err = save.HeroApply(HeroAction{Type: "enhance_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// HeroView and EquipSummary expose gear scores and ActiveSetElement.
+	assert.Equal(t, -1, h.ActiveSetElement())
+	g2 := &Gear{Id: 2, Slot: EquipRobe, Quality: 2, Element: 3, Realm: 2, Base: GearAffix{Stat: "vigor", Val: 30}}
+	h.GearBag = append(h.GearBag, g2)
+	h.Equipped[EquipRobe] = 2
+	assert.Equal(t, 3, h.ActiveSetElement())
+
+	view := h.View(s, 0, "d1")
+	require.Len(t, view.GearBag, 2)
+	assert.Equal(t, g.Score(), view.GearBag[0].Score)
+	assert.Equal(t, 3, view.ActiveSetElement)
+	assert.Equal(t, 3, view.EquipSummary.ActiveElement)
+	assert.Greater(t, view.EquipSummary.Score, g.Score()+g2.Score())
+
+	// Even extreme +5 stats clamp safely inside doufa.Mods.valid().
+	extreme := &Gear{
+		Id: 3, Slot: EquipBoots, Quality: 4, Element: 3, Enhance: 5,
+		Base:    GearAffix{Stat: "speed", Val: 250},
+		Affixes: []GearAffix{{Stat: "pierce", Val: 5}, {Stat: "ward", Val: 5}, {Stat: "haste", Val: 70}},
+	}
+	h.GearBag = append(h.GearBag, extreme)
+	h.Equipped[EquipBoots] = 3
+	setup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	_, err = doufa.New(1, setup)
+	require.NoError(t, err)
+}
+
+func TestEquipLockedAffixReforge(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 50000, Ore: 50000}
+	h.Cave[RoomForge] = 5
+	h.Essence = 5000
+
+	// 1-affix quality-0 gear cannot lock an affix.
+	g0 := &Gear{
+		Id: 1, Slot: EquipBoots, Quality: 0, Element: 0, Realm: 0,
+		Base:    GearAffix{Stat: "speed", Val: 4},
+		Affixes: []GearAffix{{Stat: "vigor", Val: 8}},
+	}
+	// 3-affix quality-3 gear supports locking index 0, 1, or 2.
+	g3 := &Gear{
+		Id: 2, Slot: EquipWeaponCharm, Quality: 3, Element: 1, Realm: 2, Enhance: 3,
+		Base: GearAffix{Stat: "damage", Val: 22},
+		Affixes: []GearAffix{
+			{Stat: "pierce", Val: 1},
+			{Stat: "haste", Val: 7},
+			{Stat: "damage", Val: 12},
+		},
+	}
+	h.GearBag = []*Gear{g0, g3}
+	h.NextGear = 2
+
+	_, err := save.HeroApply(HeroAction{Type: "reforge_gear", Index: 1, Option: "0"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable, "1-affix gear cannot lock")
+	_, err = save.HeroApply(HeroAction{Type: "reforge_gear", Index: 2, Option: "3"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction, "out-of-range lock index")
+	_, err = save.HeroApply(HeroAction{Type: "reforge_gear", Index: 2, Option: "bad"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction, "non-numeric lock index")
+	_, err = save.HeroApply(HeroAction{Type: "reforge_gear", Index: 2, Option: "+0"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction, "non-canonical lock index")
+
+	// Check +60% essence and +50% stone surcharge.
+	baseEss, baseStone := ReforgeGearCost(g3.Quality)
+	lockEss, lockStone := ReforgeGearCostWithLock(g3.Quality, true)
+	assert.Equal(t, baseEss*160/100, lockEss)
+	assert.Equal(t, baseStone*150/100, lockStone)
+
+	// Insufficient locked essence fails without mutation.
+	h.Essence = lockEss - 1
+	_, err = save.HeroApply(HeroAction{Type: "reforge_gear", Index: 2, Option: "0"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+
+	// Repeat locked reforges preserve index 0 (pierce +1), never duplicate its stat, and keep Enhance.
+	h.Essence = 5000
+	locked := g3.Affixes[0]
+	for range 12 {
+		essBefore, stBefore := h.Essence, s.Res.Stone
+		evs := heroAct(t, save, HeroAction{Type: "reforge_gear", Index: 2, Option: "0"})
+		assert.True(t, hasEv(evs, "hero_gear_reforge"))
+		assert.Equal(t, essBefore-lockEss, h.Essence)
+		assert.Equal(t, stBefore-lockStone, s.Res.Stone)
+		assert.Equal(t, 3, g3.Enhance, "enhance level preserved")
+		require.Len(t, g3.Affixes, 3)
+		assert.Equal(t, locked, g3.Affixes[0], "locked affix preserved at exact index")
+		seen := map[string]bool{}
+		for _, af := range g3.Affixes {
+			assert.False(t, seen[af.Stat], "affix stats must stay unique: %+v", g3.Affixes)
+			seen[af.Stat] = true
+		}
+	}
+}

@@ -168,6 +168,407 @@ describe('doufa engine', () => {
     expect(lotusFight.p.ward).toBe(1);
   });
 
+  test('supports whip, meteor_fall, shadow_step, and 2-phase array_warden deterministically with Go parity', () => {
+    // whip: wide medium-long melee lash that deflects shots in its sweep
+    const whipFight = createFight(21, {
+      ...trialSetup('warrior', ['whip', 'sword'], 'quake', 'altar'),
+      waves: [[{ foe: 'beetle', n: 1 }]],
+    });
+    expect(whipFight).not.toBeNull();
+    for (let i = 0; i < 55; i++) step(whipFight, 0);
+    whipFight.foes[0].x = whipFight.p.x + 7500;
+    whipFight.foes[0].y = whipFight.p.y;
+    const hp0 = whipFight.foes[0].hp;
+    step(whipFight, pack(-1, 0, BTN_ATTACK));
+    expect(whipFight.foes[0].hp).toBeLessThan(hp0);
+
+    // meteor_fall: schedules 3 staggered AoE strikes that detonate after delay
+    const meteorFight = createFight(23, {
+      ...trialSetup('mage', ['whip'], 'meteor_fall', 'altar'),
+      waves: [[{ foe: 'beetle', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(meteorFight, 0);
+    meteorFight.foes[0].x = meteorFight.p.x + 12000;
+    meteorFight.foes[0].y = meteorFight.p.y;
+    meteorFight.foes[0].hp = 500;
+    meteorFight.foes[0].maxHp = 500;
+    step(meteorFight, pack(-1, -1, BTN_SKILL));
+    expect(meteorFight.strikes).toHaveLength(3);
+    let blasts = 0;
+    for (let i = 0; i < 60 && meteorFight.strikes.length > 0; i++) {
+      meteorFight.foes[0].x = meteorFight.strikes[0].x;
+      meteorFight.foes[0].y = meteorFight.strikes[0].y;
+      meteorFight.foes[0].kx = 0;
+      meteorFight.foes[0].ky = 0;
+      step(meteorFight, 0);
+      blasts += meteorFight.events.filter((e) => e.k === 'meteor').length;
+    }
+    expect(blasts).toBe(3);
+    expect(meteorFight.foes[0].hp).toBe(
+      500 - 3 * content.skills.meteor_fall.damage,
+    );
+
+    // shadow_step: dash-through with invulnerability and multi-hit
+    const shadowFight = createFight(29, {
+      ...trialSetup('ranger', ['whip'], 'shadow_step', 'altar'),
+      waves: [[{ foe: 'troll', n: 1 }]],
+    });
+    for (let i = 0; i < 55; i++) step(shadowFight, 0);
+    shadowFight.foes[0].x = shadowFight.p.x + 9000;
+    shadowFight.foes[0].y = shadowFight.p.y;
+    shadowFight.foes[0].cool = 999;
+    const startX = shadowFight.p.x;
+    step(shadowFight, pack(-1, 0, BTN_SKILL));
+    expect(shadowFight.p.shadow).toBeGreaterThan(0);
+    let slashes = 0;
+    for (let i = 0; i < content.skills.shadow_step.ticks + 2; i++) {
+      step(shadowFight, pack(-1, 0, 0));
+      slashes += shadowFight.events.filter(
+        (e) => e.k === 'shadow_slash',
+      ).length;
+    }
+    expect(shadowFight.p.shadow).toBe(0);
+    expect(shadowFight.p.x).toBeGreaterThan(startX + 10000);
+    expect(slashes).toBe(content.skills.shadow_step.count);
+    expect(shadowFight.taken).toBe(0);
+
+    // Per-tick Go <-> JS bit-identical parity on array_warden (Phase 1 -> Phase 2 + array_node shield)
+    const runScript = (seed, setup) => {
+      const f = createFight(seed, setup);
+      expect(f).not.toBeNull();
+      for (let t = 0; t < 900 && !f.over; t++) {
+        let move = 48;
+        if (t >= 80) {
+          if (t % 90 < 30) move = 0;
+          else if (t % 90 < 60) move = 32;
+          else move = 48;
+        }
+        let buttons = 0;
+        if (t >= 52 && t % 2 === 0) buttons |= BTN_ATTACK;
+        if (t >= 60 && t % 120 === 0) buttons |= BTN_SKILL;
+        if (t >= 70 && t % 150 === 0) buttons |= BTN_DODGE;
+        step(f, pack(move, -1, buttons));
+      }
+      return summary(f);
+    };
+
+    expect(
+      runScript(20260401, {
+        cls: 'mage',
+        skill: 'meteor_fall',
+        weapons: ['whip', 'talisman'],
+        room: 'altar',
+        waves: [[{ foe: 'array_warden', n: 1 }]],
+        mods: { damage: 150, vigor: 300, regen: 80 },
+      }),
+    ).toEqual({
+      tick: 508,
+      hp: 335,
+      mp: 9486,
+      x: 40782,
+      y: 4279,
+      kills: 4,
+      stones: 15,
+      taken: 70,
+      dealt: 1183,
+      wave: 1,
+      foes: 0,
+      over: true,
+      won: true,
+      hash: 3773307719,
+    });
+
+    expect(
+      runScript(20260402, {
+        cls: 'ranger',
+        skill: 'shadow_step',
+        weapons: ['whip', 'flying_sword'],
+        room: 'altar',
+        waves: [[{ foe: 'array_warden', n: 1 }]],
+        mods: { damage: 150, vigor: 300, regen: 80 },
+      }),
+    ).toEqual({
+      tick: 645,
+      hp: 304,
+      mp: 10000,
+      x: 49132,
+      y: 4250,
+      kills: 3,
+      stones: 10,
+      taken: 106,
+      dealt: 1176,
+      wave: 1,
+      foes: 0,
+      over: true,
+      won: true,
+      hash: 4197988183,
+    });
+  });
+
+  test('supports active Spirit Beast companions (all 6 kinds + resonance) and mirror_cultivator with exact Go parity', () => {
+    // Reject invalid beast setups.
+    expect(
+      createFight(1, {
+        ...trialSetup('warrior'),
+        beast: { kind: 'dragon', power: 20, stage: 0, resonance: false },
+      }),
+    ).toBeNull();
+    expect(
+      createFight(1, {
+        ...trialSetup('warrior'),
+        beast: { kind: 'baihu', power: 0, stage: 0, resonance: false },
+      }),
+    ).toBeNull();
+    expect(
+      createFight(1, {
+        ...trialSetup('warrior'),
+        beast: { kind: 'baihu', power: 201, stage: 0, resonance: false },
+      }),
+    ).toBeNull();
+    expect(
+      createFight(1, {
+        ...trialSetup('warrior'),
+        beast: { kind: 'baihu', power: 20, stage: 3, resonance: false },
+      }),
+    ).toBeNull();
+
+    const runScript = (seed, setup) => {
+      const f = createFight(seed, setup);
+      expect(f).not.toBeNull();
+      for (let t = 0; t < 720 && !f.over; t++) {
+        let move = 48;
+        if (t >= 70) {
+          if (t % 90 < 30) move = 0;
+          else if (t % 90 < 60) move = 32;
+          else move = 48;
+        }
+        let buttons = 0;
+        if (t >= 52 && t % 2 === 0) buttons |= BTN_ATTACK;
+        if (t >= 60 && t % 120 === 0) buttons |= BTN_SKILL;
+        if (t >= 75 && t % 150 === 0) buttons |= BTN_DODGE;
+        step(f, pack(move, -1, buttons));
+      }
+      return summary(f);
+    };
+
+    const cases = [
+      {
+        name: 'baihu-res',
+        seed: 20260501,
+        setup: {
+          cls: 'warrior',
+          weapons: ['sword', 'talisman'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          mods: { damage: 80, vigor: 200 },
+          beast: { kind: 'baihu', power: 60, stage: 2, resonance: true },
+        },
+        want: {
+          tick: 317,
+          hp: 299,
+          mp: 5960,
+          x: 38656,
+          y: 4200,
+          kills: 1,
+          stones: 10,
+          taken: 41,
+          dealt: 421,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 901889449,
+        },
+      },
+      {
+        name: 'lu-heal',
+        seed: 20260502,
+        setup: {
+          cls: 'mage',
+          weapons: ['talisman', 'sword'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          hp: 60,
+          mods: { damage: 80, vigor: 200 },
+          beast: { kind: 'lu', power: 50, stage: 1, resonance: false },
+        },
+        want: {
+          tick: 488,
+          hp: 30,
+          mp: 4650,
+          x: 48602,
+          y: 4279,
+          kills: 1,
+          stones: 10,
+          taken: 70,
+          dealt: 442,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 1868242545,
+        },
+      },
+      {
+        name: 'gui-res',
+        seed: 20260503,
+        setup: {
+          cls: 'ranger',
+          weapons: ['flying_sword', 'sword'],
+          room: 'glade',
+          waves: [
+            [
+              { foe: 'goblin', n: 3 },
+              { foe: 'skeleton', n: 2 },
+            ],
+          ],
+          mods: { vigor: 150 },
+          beast: { kind: 'gui', power: 45, stage: 1, resonance: true },
+        },
+        want: {
+          tick: 375,
+          hp: 260,
+          mp: 6020,
+          x: 40390,
+          y: 4220,
+          kills: 5,
+          stones: 2,
+          taken: 14,
+          dealt: 216,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 167536792,
+        },
+      },
+      {
+        name: 'que-fire',
+        seed: 20260504,
+        setup: {
+          cls: 'mage',
+          weapons: ['fan', 'sword'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          mods: { damage: 60, vigor: 200 },
+          beast: { kind: 'que', power: 80, stage: 2, resonance: false },
+        },
+        want: {
+          tick: 272,
+          hp: 268,
+          mp: 9090,
+          x: 40782,
+          y: 4279,
+          kills: 1,
+          stones: 10,
+          taken: 37,
+          dealt: 429,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 3162874066,
+        },
+      },
+      {
+        name: 'yuan-slam',
+        seed: 20260505,
+        setup: {
+          cls: 'warrior',
+          weapons: ['whip', 'sword'],
+          room: 'glade',
+          waves: [
+            [
+              { foe: 'beetle', n: 3 },
+              { foe: 'goblin', n: 2 },
+            ],
+          ],
+          mods: { vigor: 200 },
+          beast: { kind: 'yuan', power: 70, stage: 0, resonance: true },
+        },
+        want: {
+          tick: 720,
+          hp: 340,
+          mp: 6390,
+          x: 40000,
+          y: 4200,
+          kills: 4,
+          stones: 2,
+          taken: 0,
+          dealt: 338,
+          wave: 1,
+          foes: 1,
+          over: false,
+          won: false,
+          hash: 490606242,
+        },
+      },
+      {
+        name: 'hu-slow',
+        seed: 20260506,
+        setup: {
+          cls: 'ranger',
+          weapons: ['flying_sword', 'whip'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          mods: { damage: 60, vigor: 200 },
+          beast: { kind: 'hu', power: 90, stage: 2, resonance: true },
+        },
+        want: {
+          tick: 262,
+          hp: 281,
+          mp: 6290,
+          x: 40000,
+          y: 4220,
+          kills: 1,
+          stones: 10,
+          taken: 29,
+          dealt: 429,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 1484738037,
+        },
+      },
+      {
+        name: 'mirror-solo',
+        seed: 20260507,
+        setup: {
+          cls: 'warrior',
+          skill: 'shadow_step',
+          weapons: ['whip', 'sword'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          mods: { damage: 80, vigor: 200 },
+        },
+        want: {
+          tick: 409,
+          hp: 320,
+          mp: 4280,
+          x: 39274,
+          y: 6072,
+          kills: 1,
+          stones: 10,
+          taken: 20,
+          dealt: 447,
+          wave: 1,
+          foes: 0,
+          over: true,
+          won: true,
+          hash: 3229100856,
+        },
+      },
+    ];
+
+    for (const tc of cases) {
+      expect({ name: tc.name, ...runScript(tc.seed, tc.setup) }).toEqual({
+        name: tc.name,
+        ...tc.want,
+      });
+    }
+  });
+
   test('rejects an unknown class or room', () => {
     expect(
       createFight(1, { ...trialSetup('warrior'), cls: 'monk' }),
@@ -176,7 +577,7 @@ describe('doufa engine', () => {
       createFight(1, { ...trialSetup('warrior'), room: 'cave' }),
     ).toBeNull();
     expect(
-      createFight(1, { ...trialSetup('warrior'), weapons: ['whip'] }),
+      createFight(1, { ...trialSetup('warrior'), weapons: ['bow'] }),
     ).toBeNull();
   });
 });

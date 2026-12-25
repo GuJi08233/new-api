@@ -277,9 +277,11 @@ func TestJourneyContentIsWellFormed(t *testing.T) {
 		seen[n.Id] = true
 		sideOf[n.Id] = n.Side
 		if n.Side != "" {
-			assert.Empty(t, n.Key, n.Id)
+			if n.Side != "guixu_sea" {
+				assert.Empty(t, n.Key, n.Id)
+				assert.NotEqual(t, NodeBoss, n.Kind, n.Id)
+			}
 			assert.Empty(t, n.Relic, n.Id)
-			assert.NotEqual(t, NodeBoss, n.Kind, n.Id)
 		}
 		if len(n.Options) > 0 {
 			assert.Equal(t, NodeStory, n.Kind, "%s: only story nodes ask for a choice", n.Id)
@@ -291,9 +293,16 @@ func TestJourneyContentIsWellFormed(t *testing.T) {
 				for pill := range o.Pills {
 					assert.Contains(t, PillKeys, pill, n.Id)
 				}
+				for rare := range o.Rare {
+					assert.Contains(t, RareKeys, rare, n.Id)
+				}
 			}
 		}
-		assert.Less(t, n.Chapter, Chapters)
+		if n.Side == "guixu_sea" {
+			assert.LessOrEqual(t, n.Chapter, MaxRealm, n.Id)
+		} else {
+			assert.Less(t, n.Chapter, Chapters, n.Id)
+		}
 		fights := n.Kind == NodeCombat || n.Kind == NodeElite || n.Kind == NodeBoss
 		assert.Equal(t, fights, len(n.Enemies) > 0, n.Id)
 		if fights {
@@ -313,11 +322,11 @@ func TestJourneyContentIsWellFormed(t *testing.T) {
 			keys[n.Key] = true
 		}
 	}
-	// 每个境界一章；第 r+1 章的首领掉落突破境界 r 的机缘，化神是最高境界，最后一章不再掉机缘。
-	assert.Equal(t, MaxRealm+1, Chapters)
+	// 主线保持 5 章(0..4)，炼虚(5)通过归墟海守阵古尊掉落的归墟星核(guixu_core)突破并开放深海节点。
+	assert.Equal(t, 5, Chapters)
 	assert.Len(t, BreakKeys, MaxRealm)
 	for realm := 0; realm < MaxRealm; realm++ {
-		assert.True(t, keys[BreakKeys[realm]], "chapter %d drops the key to break realm %d", realm+1, realm)
+		assert.True(t, keys[BreakKeys[realm]], "realm %d break key %s must drop", realm, BreakKeys[realm])
 	}
 	assert.Len(t, keys, MaxRealm)
 	// 五章连成一条主线：每章主线的第一个节点接在上一章主线的最后一个节点后面，最后一个节点是剧情收尾。
@@ -327,7 +336,7 @@ func TestJourneyContentIsWellFormed(t *testing.T) {
 	}
 }
 
-// 元婴第九层圆满、拿到天狐灵心以后能突破到化神，进入最后一章；化神已是最高境界，再没有可以突破的了，也没有对应的机缘。
+// 元婴突破化神、化神凭归墟星核突破炼虚；炼虚已是最高境界，再没有可以突破的了，也没有对应的机缘。
 func TestHeroReachesTheTopRealm(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassRanger)
 	h := save.Hero
@@ -338,18 +347,28 @@ func TestHeroReachesTheTopRealm(t *testing.T) {
 	}
 	h.Realm, h.Layer, h.Exp = 3, MaxLayer, ExpNeed(3, MaxLayer)
 	h.Keys[BreakKeys[3]] = 1
-	assert.False(t, h.Unlocked(JourneyNodeOf("c5_arrive")), "the last chapter needs the top realm")
+	assert.False(t, h.Unlocked(JourneyNodeOf("c5_arrive")), "the fifth chapter needs Huashen")
 
 	for h.Realm == 3 {
 		h.Layer, h.Exp = MaxLayer, ExpNeed(3, MaxLayer)
 		heroAct(t, save, HeroAction{Type: "breakthrough"})
 	}
-	assert.Equal(t, MaxRealm, h.Realm)
+	assert.Equal(t, 4, h.Realm)
 	assert.Empty(t, h.Keys)
 	assert.True(t, h.Unlocked(JourneyNodeOf("c5_arrive")))
+	assert.Equal(t, BreakKeys[4], h.View(save.Sect, 0, "d1").BreakKey)
+
+	// 化神九层圆满 + 归墟星核 -> 突破炼虚(MaxRealm = 5)
+	h.Keys[BreakKeys[4]] = 1
+	for h.Realm == 4 {
+		h.Layer, h.Exp = MaxLayer, ExpNeed(4, MaxLayer)
+		heroAct(t, save, HeroAction{Type: "breakthrough"})
+	}
+	assert.Equal(t, MaxRealm, h.Realm)
+	assert.Empty(t, h.Keys)
 
 	h.Layer, h.Exp = MaxLayer, ExpNeed(MaxRealm, MaxLayer)
-	h.Keys["fox_heart"] = 1
+	h.Keys["guixu_core"] = 1
 	_, err := save.HeroApply(HeroAction{Type: "breakthrough"}, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable, "nothing lies beyond the top realm")
 	assert.Empty(t, save.Hero.View(save.Sect, 0, "d1").BreakKey)

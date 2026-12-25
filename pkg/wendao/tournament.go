@@ -160,13 +160,26 @@ func (s *Sect) teamFighters(team []int, now int64) ([]*Fighter, error) {
 		if !d.home(now) {
 			return nil, ErrUnavailable
 		}
-		fighters = append(fighters, s.fighter(d))
+		fighters = append(fighters, s.fighterAt(d, now))
 	}
 	return fighters, nil
 }
 
+func (s *Sect) combatPower(d *Disciple, now int64) int {
+	base := s.Power(d)
+	bonusPct := s.OfficerBonuses(now).CombatPct + s.ChronicleCombatPct()
+	if bonusPct <= 0 {
+		return base
+	}
+	return max(1, int(math.Round(float64(base)*float64(100+bonusPct)/100)))
+}
+
 func (s *Sect) fighter(d *Disciple) *Fighter {
-	power := s.Power(d)
+	return s.fighterAt(d, s.Last)
+}
+
+func (s *Sect) fighterAt(d *Disciple, now int64) *Fighter {
+	power := s.combatPower(d, now)
 	return &Fighter{Id: d.Id, Name: d.Name, Element: d.Element, Realm: d.Realm, Layer: d.Layer,
 		Power: power, Hp: power * hpPerPower, MaxHp: power * hpPerPower}
 }
@@ -387,6 +400,13 @@ func (s *Sect) RecordTournament(t *Tournament, day string, now int64) Cost {
 		s.gain(reward)
 	}
 	s.Stats.DayRuns++
+	if t.Wins > 0 {
+		var mvp *Disciple
+		if len(t.Fighters) > 0 {
+			mvp = s.disciple(t.Fighters[0].Id)
+		}
+		s.checkChronicleTriggers(now, nil, false, nil, true, mvp)
+	}
 	s.record(now, []Ev{{K: "tournament", N: t.Wins}})
 	return reward
 }

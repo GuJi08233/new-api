@@ -57,8 +57,13 @@ import {
   getResourceNames,
 } from '../sect/text';
 import Agenda, { getGuideText, goalText } from './Agenda';
-import { ReturnReport, agendaTarget } from './AgendaReport';
+import {
+  ReturnReport,
+  agendaTarget,
+  selectSummitRecommendation,
+} from './AgendaReport';
 import BottomDock from './BottomDock';
+import CodexPanel from './CodexPanel';
 import RankingsPanel from './RankingsPanel';
 import PhoneSheet from './Sheet';
 import TopHud from './TopHud';
@@ -71,6 +76,7 @@ import { useWendao } from './store';
 const HERO_SHEET_ID = 'hero';
 const BAG_SHEET_ID = 'bag';
 const AGENDA_SHEET_ID = 'agenda';
+const CODEX_SHEET_ID = 'codex';
 const RETURN_SHEET_ID = 'return-report';
 const TOAST_ARIA_LIVE = 'polite';
 
@@ -268,6 +274,25 @@ export const ContextStrip = () => {
         view: 'meditation',
       },
     };
+  } else if (agenda?.goal?.key === 'summit') {
+    const summitRec = selectSummitRecommendation({
+      agenda,
+      hero,
+      worldState,
+      t,
+      text: agendaText,
+    });
+    if (summitRec) {
+      item = {
+        urgent: Boolean(summitRec.primary.urgent),
+        Icon: Compass,
+        text: t('{{title}} · {{next}}', {
+          title: summitRec.title,
+          next: summitRec.primary.label,
+        }),
+        target: summitRec.primary.target,
+      };
+    }
   } else if (agenda?.goal) {
     const text = goalText(agenda.goal, t, agendaText);
     if (text) {
@@ -464,6 +489,10 @@ const QuickHeroContent = ({ onClose }) => {
       onJumpNode={(nodeId) => {
         onClose();
         go({ part: 'journey', tab: 'map', node: nodeId });
+      }}
+      onJumpCultivate={() => {
+        onClose();
+        go({ part: 'cave', view: 'rooms' });
       }}
     />
   );
@@ -791,6 +820,16 @@ export const WendaoPhoneShell = ({
                 defaultExpanded
               />
             </div>
+          </PhoneSheet>
+
+          <PhoneSheet
+            open={activeSheet?.id === CODEX_SHEET_ID}
+            title={t('仙途图鉴')}
+            sheetId={CODEX_SHEET_ID}
+            fullHeight
+            onClose={closeSheet}
+          >
+            <CodexPanel />
           </PhoneSheet>
 
           <RankingsPanel

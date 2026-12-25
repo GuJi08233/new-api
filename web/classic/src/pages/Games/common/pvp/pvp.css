@@ -641,7 +641,116 @@ For commercial licensing, please contact support@quantumnous.com
 @media (prefers-reduced-motion: reduce) {
   .board-hint-mark,
   .board-hint-cell,
-  .connect4-hint-arrow {
+  .connect4-hint-arrow,
+  .pvp-spin {
     animation: none;
   }
+}
+
+.pvp-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pvp-entry-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--semi-color-fill-0);
+  border: 1px solid var(--semi-color-border);
+  font-size: 13px;
+}
+
+.pvp-entry-terms > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pvp-entry-terms dt {
+  color: var(--semi-color-text-2);
+  flex-shrink: 0;
+}
+
+.pvp-entry-terms dd {
+  margin: 0;
+  text-align: right;
+  color: var(--semi-color-text-0);
+  font-variant-numeric: tabular-nums;
+}
+
+.pvp-entry-terms dd.is-strong {
+  font-weight: 700;
+  color: var(--semi-color-warning);
+}
+
+.pvp-entry-verify,
+.pvp-verify-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pvp-verify-bar {
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--semi-color-warning-light-active);
+  background: var(--semi-color-warning-light-default);
+  color: var(--semi-color-text-0);
+  font-size: 13px;
+}
+
+.pvp-conn-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--semi-color-warning);
+  background: var(--semi-color-warning-light-default);
+  color: var(--semi-color-text-0);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pvp-spin {
+  animation: pvp-spin 1s linear infinite;
+}
+
+.pvp-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pvp-ready-pill.is-ready {
+  color: var(--semi-color-success);
+  background: var(--semi-color-success-light-default);
+}
+
+.pvp-ready-pill.is-wait {
+  color: var(--semi-color-warning);
+  background: var(--semi-color-warning-light-default);
+}
+
+.pvp-rematch-note {
+  font-size: 13px;
+  text-align: center;
+  color: var(--semi-color-text-2);
 }

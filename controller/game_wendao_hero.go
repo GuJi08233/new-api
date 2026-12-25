@@ -50,9 +50,12 @@ func journeyInfo() gin.H {
 		"steps_unlock":         wendao.StepsUnlock,
 		"cave":                 wendao.CaveRulesOf(),
 		"refine":               wendao.RefineRulesOf(),
+		"equip":                wendao.EquipRulesOf(),
+		"arm_comprehend":       wendao.ArmComprehendRulesOf(),
 		"elixir":               wendao.ElixirRulesOf(),
 		"beast":                wendao.BeastRulesOf(),
 		"weekly":               wendao.WeeklyRulesOf(),
+		"achieves":             wendao.AchieveRulesOf(),
 	}
 }
 
@@ -70,7 +73,9 @@ func heroView(save *wendao.Save, now int64, day string) gin.H {
 		view["res"], view["pills"], view["rare"] = save.Sect.Res, save.Sect.Pills, save.Sect.Rare
 	}
 	if save.Hero != nil && save.Sect != nil {
-		view["hero"] = save.Hero.View(save.Sect, now, day)
+		hv := save.Hero.View(save.Sect, now, day)
+		hv.Achieves = wendao.AchieveView(save)
+		view["hero"] = hv
 	}
 	return view
 }

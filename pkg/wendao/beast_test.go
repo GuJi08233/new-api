@@ -3,6 +3,7 @@ package wendao
 import (
 	"testing"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -235,4 +236,87 @@ func TestBeastDifferentiatedModsAndHeroView(t *testing.T) {
 	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
 	assert.GreaterOrEqual(t, h.Battle.Fight.Setup.Mods.Focus, fox.Mods().Focus)
 	assert.GreaterOrEqual(t, h.Battle.Fight.Setup.Mods.Regen, fox.Mods().Regen)
+}
+
+func TestBeastActiveSetupElementalResonanceAndRiftIsolation(t *testing.T) {
+	save := newDenSave(t, MaxRoomLevel)
+	s, h := save.Sect, save.Hero
+
+	// No summoned beast -> ActiveBeastSetup is nil.
+	assert.Nil(t, h.ActiveBeastSetup())
+
+	// Unhatched egg -> ActiveBeastSetup is nil.
+	egg := &Beast{Id: 1, Kind: BeastTiger, Aptitude: 3, Hatch: 9999}
+	h.Beasts = []*Beast{egg}
+	h.BeastOut = 1
+	assert.Nil(t, h.ActiveBeastSetup())
+
+	// Elemental beast resonates only when matching 2pc/4pc elemental set is equipped.
+	tiger := &Beast{Id: 2, Kind: BeastTiger, Aptitude: 4, Level: 12, Stage: 1, Bond: 40}
+	fox := &Beast{Id: 3, Kind: BeastFox, Aptitude: 5, Level: 20, Stage: 2, Bond: 80}
+	h.Beasts = []*Beast{tiger, fox}
+	h.BeastOut = 2
+
+	setupNoSet := h.ActiveBeastSetup()
+	require.NotNil(t, setupNoSet)
+	assert.Equal(t, BeastTiger, setupNoSet.Kind)
+	assert.Equal(t, 1, setupNoSet.Stage)
+	assert.False(t, setupNoSet.Resonance)
+	assert.Equal(t, 270, BeastSkillCooldownTicks(1, false))
+
+	// Equip 2pc Fire (element 3): Tiger (Gold 0) does NOT resonate, Fox (rare) DOES resonate.
+	h.GearBag = []*Gear{
+		{Id: 1, Slot: EquipWeaponCharm, Quality: 2, Element: 3, Base: GearAffix{Stat: "damage", Val: 12}},
+		{Id: 2, Slot: EquipRobe, Quality: 2, Element: 3, Base: GearAffix{Stat: "vigor", Val: 24}},
+		{Id: 3, Slot: EquipPendant, Quality: 2, Element: 0, Base: GearAffix{Stat: "regen", Val: 14}},
+		{Id: 4, Slot: EquipBoots, Quality: 2, Element: 0, Base: GearAffix{Stat: "speed", Val: 8}},
+	}
+	h.Equipped = map[string]int{EquipWeaponCharm: 1, EquipRobe: 2}
+	assert.False(t, h.ActiveBeastSetup().Resonance, "gold tiger does not match fire set")
+	h.BeastOut = 3
+	foxSetup := h.ActiveBeastSetup()
+	require.NotNil(t, foxSetup)
+	assert.True(t, foxSetup.Resonance, "nine-tail fox resonates with any active set")
+	assert.Equal(t, 210, BeastSkillCooldownTicks(2, true))
+
+	// Equip 2pc Gold as well: Tiger now resonates!
+	h.Equipped[EquipPendant] = 3
+	h.Equipped[EquipBoots] = 4
+	h.BeastOut = 2
+	tigerSetup := h.ActiveBeastSetup()
+	require.NotNil(t, tigerSetup)
+	assert.True(t, tigerSetup.Resonance)
+
+	// JourneySetup wires Setup.Beast and passes doufa.New validation.
+	jSetup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	require.NotNil(t, jSetup.Beast)
+	assert.Equal(t, *tigerSetup, *jSetup.Beast)
+	fight, err := doufa.New(42, jSetup)
+	require.NoError(t, err)
+	for range 10 {
+		fight.Step(doufa.Pack(-1, -1, 0))
+	}
+
+	// Bare weekly trial strips Setup.Beast.
+	require.NoError(t, h.startBattle(s, &HeroBattle{Node: "c1_backhill"}, NodeCombat, []string{"slime"}, 100, 100, nil, battleRules{Bare: true}, 42, 0))
+	assert.Nil(t, h.Battle.Fight.Setup.Beast)
+	h.endBattle()
+
+	// HeroView exposes Element, Resonance, SkillCD, and BeastResonance.
+	view := h.View(s, 0, "d1")
+	assert.True(t, view.BeastResonance)
+	require.Len(t, view.Beasts, 2)
+	assert.Equal(t, 0, view.Beasts[0].Element)
+	assert.True(t, view.Beasts[0].Resonance)
+	assert.Equal(t, 240, view.Beasts[0].SkillCD)
+	assert.Equal(t, -1, view.Beasts[1].Element)
+	assert.True(t, view.Beasts[1].Resonance)
+	assert.Equal(t, 210, view.Beasts[1].SkillCD)
+
+	// Nine-Abyss Rift remains completely isolated from spirit beasts.
+	run, err := doufa.NewRun(1, dungeon.ClassWarrior, nil)
+	require.NoError(t, err)
+	require.NoError(t, run.Enter(0, 1000))
+	require.NotNil(t, run.Room)
+	assert.Nil(t, run.Room.Setup.Beast)
 }

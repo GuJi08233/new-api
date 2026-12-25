@@ -30,6 +30,7 @@ export const getWeaponNames = (t) => ({
   fan: t('清风扇'),
   bell: t('镇魂钟'),
   halberd: t('玄天戟'),
+  whip: t('捆仙索'),
 });
 
 export const getWeaponText = (t) => ({
@@ -49,6 +50,7 @@ export const getWeaponText = (t) => ({
   }),
   bell: t('近战震响周身一圈，重击并震退四方敌众、震散飞弹，不耗灵力'),
   halberd: t('近战长柄重劈，横扫范围极远且力沉势猛，不耗灵力'),
+  whip: t('中远距灵索横扫，节奏迅捷、扇面宽广，能穿透鞭击众敌并荡开飞弹'),
 });
 
 export const getSkillNames = (t) => ({
@@ -58,6 +60,8 @@ export const getSkillNames = (t) => ({
   frost_ring: t('玄冰环'),
   thunder_seal: t('九霄雷印'),
   lotus_ward: t('青莲护体'),
+  meteor_fall: t('陨星坠'),
+  shadow_step: t('踏影连斩'),
 });
 
 export const getSkillText = (t) => ({
@@ -67,6 +71,34 @@ export const getSkillText = (t) => ({
   frost_ring: t('寒气环扫周身并清掉飞弹，伤敌的同时令其迟缓'),
   thunder_seal: t('引天雷劈落至多四名近敌，落雷处激荡波及周遭'),
   lotus_ward: t('绽开青莲回气疗伤，添一层护心并震开近敌与飞弹'),
+  meteor_fall: t('召三道星陨先后坠落，延迟蓄势后引发大范围炽烈重击'),
+  shadow_step: t('化影疾穿敌阵，期间免伤并沿途连斩三记、劈碎近身飞弹'),
+});
+
+// 斗法新增首领与阵眼名称（与 dungeon/text.js 的 getEnemyNames 合并使用）。
+export const getDoufaEnemyNames = (t) => ({
+  array_warden: t('守阵古尊'),
+  array_node: t('阵眼'),
+  mirror_cultivator: t('道友虚影'),
+});
+
+// 出战灵兽名称与本命主动技文案（标识与 pkg/doufa BeastSetup.Kind 一致）。
+export const getBeastNames = (t) => ({
+  baihu: t('白虎'),
+  lu: t('青鹿'),
+  gui: t('玄龟'),
+  que: t('赤雀'),
+  yuan: t('石猿'),
+  hu: t('九尾灵狐'),
+});
+
+export const getBeastSkillNames = (t) => ({
+  baihu: t('金刃疾袭'),
+  lu: t('生息甘露'),
+  gui: t('玄冥灵盾'),
+  que: t('离火羽雨'),
+  yuan: t('撼地重震'),
+  hu: t('九尾幻炎'),
 });
 
 // 斗法场地名称，标识与 pkg/doufa/content.json 的 rooms 一致。

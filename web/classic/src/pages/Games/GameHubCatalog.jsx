@@ -17,13 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Empty, Input, Typography } from '@douyinfe/semi-ui';
 import {
   IllustrationConstruction,
   IllustrationConstructionDark,
 } from '@douyinfe/semi-illustrations';
 import {
+  ArrowRight,
+  Clock,
   Gamepad2,
   Gift,
   History,
@@ -125,6 +127,30 @@ export function rewardsLeft(game) {
   return -1;
 }
 
+const ResumeTimer = ({ deadline, clockOffset, onExpired }) => {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  const expiredSentRef = useRef(false);
+  useEffect(() => {
+    expiredSentRef.current = false;
+    const timer = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  const offset = clockOffset ? clockOffset() : 0;
+  const remaining = Math.max(0, Math.ceil(deadline - (now + offset)));
+  useEffect(() => {
+    if (remaining === 0 && !expiredSentRef.current) {
+      expiredSentRef.current = true;
+      onExpired?.();
+    }
+  }, [remaining, onExpired]);
+  return (
+    <span className={`games-resume-timer ${remaining <= 10 ? 'is-low' : ''}`}>
+      <Clock size={12} aria-hidden />
+      {remaining}s
+    </span>
+  );
+};
+
 const GameHubCatalog = ({
   closed,
   games,
@@ -145,9 +171,13 @@ const GameHubCatalog = ({
   kindMap,
   sectionMap,
   symbol,
+  resumeItems = [],
+  clockOffset,
+  onRefreshActiveRooms,
   onPlayRandomGame,
   onOpenLobby,
   onNavigateGame,
+  onNavigatePath,
 }) => {
   const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState(null);
@@ -200,6 +230,59 @@ const GameHubCatalog = ({
         )}
         {games.length > 0 ? (
           <>
+            {resumeItems.length > 0 && (
+              <div
+                className='games-resume-strip'
+                role='region'
+                aria-label={t('待继续的对局与进度')}
+              >
+                {resumeItems.map((item) => {
+                  const Icon = GAME_ICONS[item.gameKey] || Gamepad2;
+                  return (
+                    <button
+                      key={item.key}
+                      type='button'
+                      className={`games-resume-item is-${item.kind}`}
+                      onClick={() =>
+                        onNavigatePath
+                          ? onNavigatePath(item.path)
+                          : onNavigateGame(item.gameKey)
+                      }
+                    >
+                      <span
+                        className={`games-resume-icon cover-${item.gameKey}`}
+                        aria-hidden
+                      >
+                        <Icon size={16} />
+                      </span>
+                      <span className='games-resume-body'>
+                        <span className='games-resume-head'>
+                          <strong>{item.title}</strong>
+                          <span className='games-resume-badge'>
+                            {item.badge}
+                          </span>
+                          {item.deadline > 0 && (
+                            <ResumeTimer
+                              deadline={item.deadline}
+                              clockOffset={clockOffset}
+                              onExpired={onRefreshActiveRooms}
+                            />
+                          )}
+                        </span>
+                        <span className='games-resume-status'>
+                          {item.status}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        size={15}
+                        className='games-resume-arrow'
+                        aria-hidden
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className='games-discovery'>
               <Input
                 prefix={<Search size={17} />}

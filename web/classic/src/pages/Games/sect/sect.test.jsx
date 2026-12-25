@@ -36,6 +36,8 @@ import {
   PILLS,
   RARES,
   RESOURCES,
+  getArenaRank,
+  getArenaRankText,
   getItemText,
   getPathText,
   getPillText,
@@ -226,11 +228,15 @@ let WendaoPanelContext;
 let WendaoConfirmContext;
 let SectTextProvider;
 let Sect;
+let Overview;
 let Disciples;
 let Missions;
 let Garden;
+let Market;
 let DuelBoard;
 let PathPanel;
+let ArenaRankBadge;
+let ArenaSeasonTrack;
 
 const BASE_NOW = 1700003600;
 
@@ -493,11 +499,14 @@ beforeAll(async () => {
   ({ WendaoContext, WendaoPanelContext } = await import('../wendao/store'));
   ({ WendaoConfirmContext } = await import('../wendao/confirm'));
   ({ default: Sect } = await import('./index'));
+  ({ default: Overview } = await import('./Overview'));
   ({ default: Disciples } = await import('./Disciples'));
   ({ default: Missions } = await import('./Missions'));
   ({ default: Garden } = await import('./Garden'));
+  ({ default: Market } = await import('./Market'));
   ({ DuelBoard } = await import('./Tournament'));
   ({ default: PathPanel } = await import('./PathPanel'));
+  ({ ArenaRankBadge, ArenaSeasonTrack } = await import('./Arena'));
 });
 
 afterAll(() => {
@@ -626,7 +635,12 @@ describe('M4 宗门移动端重构核心契约', () => {
     expect(RESOURCES).toEqual(['stone', 'herb', 'ore', 'rep']);
     expect(PILLS).toEqual(['heal', 'qi', 'peiyuan', 'break', 'marrow']);
     expect(RARES).toEqual(['zhuguo', 'lingzhi', 'lotus']);
-    expect(getRealmNames(t).length).toBe(5);
+    expect(getRealmNames(t).length).toBe(6);
+    expect(getRealmNames(t)[5]).toBe('炼虚');
+    expect(getArenaRank(1000).key).toBe('bronze');
+    expect(getArenaRank(1150).key).toBe('gold');
+    expect(getArenaRank(1750).key).toBe('apex');
+    expect(getArenaRankText(t).apex).toBe('问道绝巅');
     expect(getPathText(t).sects.tianjian.name).toBe('天剑宗');
     expect(getItemText(t).spirit_talisman.name).toBe('聚灵符');
     expect(getResourceNames(t).stone).toBe('灵石');
@@ -1047,6 +1061,332 @@ describe('M4 宗门移动端重构核心契约', () => {
       tree.root.findByProps({ 'data-testid': 'sect-resource-strip' }),
     ).toBeTruthy();
     expect(textOf(tree.root)).toContain('散修');
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('执事堂四席支持任命/卸任并展示增益，弟子奇遇支持抉择与山门纪事碑刻录', async () => {
+    const { value } = makeShell();
+    const actMock = mock(() => Promise.resolve(true));
+    const sect = makeSect({
+      has_outpost: false,
+      officers: [
+        {
+          post: 'teaching',
+          disciple_id: 1,
+          active: true,
+          teaching_pct: 19,
+        },
+        { post: 'alchemy', disciple_id: 0, active: false },
+        { post: 'garden', disciple_id: 0, active: false },
+        { post: 'guardian', disciple_id: 0, active: false },
+      ],
+      officer_bonus: { teaching_pct: 19 },
+      pending_story: {
+        key: 'herbal_codex',
+        disciple_id: 1,
+        name: [0, 0, 1],
+        triggered: BASE_NOW - 60,
+      },
+      chronicles: [
+        {
+          key: 'ancient_sword',
+          choice: 'temper_blade',
+          disciple_id: 1,
+          name: [0, 0, 1],
+          at: BASE_NOW - 300,
+        },
+      ],
+      chronicle_bonus: { combat_pct: 5 },
+    });
+
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Overview sect={sect} now={BASE_NOW} busy={false} act={actMock} />,
+          value,
+        ),
+      );
+    });
+
+    // 执事堂展示四席与生效增益，点击卸任调用 vacate_officer
+    const officers = tree.root.findByProps({
+      'data-testid': 'sect-officers-panel',
+    });
+    expect(textOf(officers)).toContain('传功长老');
+    expect(textOf(officers)).toContain('全宗修炼 +19%');
+    const vacateBtn = officers
+      .findAllByType('button')
+      .find((b) => textOf(b).includes('卸任'));
+    await act(async () => {
+      vacateBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('vacate_officer', {
+      post: 'teaching',
+    });
+
+    // 弟子奇遇卡片展示残缺药典与无下院时的山路提示，点击选项调用 resolve_chronicle
+    const story = tree.root.findByProps({
+      'data-testid': 'sect-pending-story',
+    });
+    expect(textOf(story)).toContain('残缺药典');
+    expect(textOf(story)).toContain('改走山路寻访故人');
+    const restoreBtn = story
+      .findAllByType('button')
+      .find((b) => textOf(b) === '留守丹室修复');
+    await act(async () => {
+      restoreBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('resolve_chronicle', {
+      option: 'restore',
+    });
+
+    // 山门纪事碑展示已刻录纪事与永久增益
+    const stele = tree.root.findByProps({
+      'data-testid': 'sect-chronicles-stele',
+    });
+    expect(textOf(stele)).toContain('古剑问心');
+    expect(textOf(stele)).toContain('历练/论剑战力 +5%');
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('万宝阁支持分类筛选、单价/最新排序切换与快捷定价按钮', async () => {
+    getSpy.mockImplementation((url) => {
+      if (url.includes('/sect/garden/neighbors')) {
+        return Promise.resolve({
+          data: { success: true, data: { neighbors: [] } },
+        });
+      }
+      if (url.includes('/sect/market')) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              self: 1,
+              now: BASE_NOW,
+              page: 0,
+              more: false,
+              names: { 2: '青云掌门', 3: '丹霞道友' },
+              offers: [],
+              listings: [
+                {
+                  id: 101,
+                  seller_id: 2,
+                  goods: 'herb',
+                  count: 100,
+                  price: 300, // 单价 3
+                  expires_at: BASE_NOW + 3000,
+                },
+                {
+                  id: 102,
+                  seller_id: 3,
+                  goods: 'herb',
+                  count: 100,
+                  price: 150, // 单价 1.5
+                  expires_at: BASE_NOW + 1000,
+                },
+                {
+                  id: 103,
+                  seller_id: 2,
+                  goods: 'pill_qi',
+                  count: 2,
+                  price: 200,
+                  expires_at: BASE_NOW + 5000,
+                },
+                {
+                  id: 104,
+                  seller_id: 3,
+                  goods: 'rare_zhuguo',
+                  count: 1,
+                  price: 180,
+                  expires_at: BASE_NOW + 2000,
+                },
+              ],
+              mine: [],
+              trades: [],
+              rules: {
+                min_hall: 2,
+                ttl: 259200,
+                tax_pct: 5,
+                max_listings: 5,
+                max_price: 999999,
+                goods: [
+                  { key: 'herb', min: 10, max: 1000 },
+                  { key: 'pill_qi', min: 1, max: 20 },
+                  { key: 'rare_zhuguo', min: 1, max: 20 },
+                ],
+              },
+            },
+          },
+        });
+      }
+      return Promise.resolve({ data: { success: true, data: {} } });
+    });
+
+    const { value } = makeShell();
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Market
+            sect={makeSect()}
+            busy={false}
+            post={mock()}
+            onSect={mock()}
+          />,
+          value,
+        ),
+      );
+    });
+
+    const toolbar = tree.root.findByProps({ 'data-testid': 'market-toolbar' });
+    const listingsNode = () =>
+      tree.root.findByProps({ 'data-testid': 'market-listings' });
+
+    // 切到「丹药」分类后只展示聚气丹挂单
+    const pillTab = toolbar
+      .findAllByType('button')
+      .find((b) => textOf(b) === '丹药');
+    await act(async () => {
+      pillTab.props.onClick();
+    });
+    expect(textOf(listingsNode())).toContain('聚气丹');
+    expect(textOf(listingsNode())).not.toContain('朱果');
+
+    // 切回「资源」分类并验证单价从低到高排序 vs 最新挂单排序
+    const resTab = toolbar
+      .findAllByType('button')
+      .find((b) => textOf(b) === '资源');
+    await act(async () => {
+      resTab.props.onClick();
+    });
+    const textAsc = textOf(listingsNode());
+    expect(textAsc.indexOf('150 灵石')).toBeLessThan(
+      textAsc.indexOf('300 灵石'),
+    );
+
+    const sortBtn = toolbar.findByProps({
+      'data-testid': 'market-sort-toggle',
+    });
+    await act(async () => {
+      sortBtn.props.onClick();
+    });
+    expect(textOf(sortBtn)).toContain('最新挂单');
+    const textNewest = textOf(listingsNode());
+    expect(textNewest.indexOf('300 灵石')).toBeLessThan(
+      textNewest.indexOf('150 灵石'),
+    );
+
+    // 快捷定价按钮渲染并能一键设定价格
+    const quickBox = tree.root.findByProps({
+      'data-testid': 'market-quick-prices',
+    });
+    const quickMid = quickBox
+      .findAllByType('button')
+      .find((b) => textOf(b).includes('参考价'));
+    expect(quickMid).toBeTruthy();
+    await act(async () => {
+      quickMid.props.onClick();
+    });
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('论剑六档段位徽章与月度赛季四档里程碑支持一键领取', async () => {
+    const { value } = makeShell();
+    const onClaim = mock();
+    const season = {
+      season: '2026-10',
+      battles: 12,
+      wins: 5,
+      peak: 1180,
+      claimed: 1,
+      rank: { key: 'gold', tier: 3, min_rating: 1150, next_min: 1300 },
+      goals: [
+        {
+          id: 1,
+          kind: 'battles',
+          target: 5,
+          progress: 12,
+          reached: true,
+          claimed: true,
+          reward: { stone: 300, rep: 30 },
+        },
+        {
+          id: 2,
+          kind: 'wins',
+          target: 5,
+          progress: 5,
+          reached: true,
+          claimed: false,
+          reward: { stone: 500, herb: 250, rep: 50 },
+          pill: 'qi',
+          pill_count: 1,
+        },
+        {
+          id: 3,
+          kind: 'battles',
+          target: 12,
+          progress: 12,
+          reached: true,
+          claimed: false,
+          reward: { stone: 800, ore: 300, rep: 80 },
+          pill: 'break',
+          pill_count: 1,
+        },
+        {
+          id: 4,
+          kind: 'peak',
+          target: 1150,
+          progress: 1180,
+          reached: true,
+          claimed: false,
+          reward: { stone: 1200, rep: 120 },
+          rare: 'zhuguo',
+          rare_count: 1,
+        },
+      ],
+    };
+
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <>
+            <ArenaRankBadge rating={1180} rank={season.rank} />
+            <ArenaSeasonTrack season={season} busy={false} onClaim={onClaim} />
+          </>,
+          value,
+        ),
+      );
+    });
+    const hero = tree.root.findByProps({ 'data-testid': 'arena-rank-hero' });
+    expect(textOf(hero)).toContain('黄金剑宗');
+    expect(textOf(hero)).toContain('1180');
+
+    const track = tree.root.findByProps({
+      'data-testid': 'arena-season-track',
+    });
+    expect(textOf(track)).toContain('月度赛季 · 2026-10');
+    expect(textOf(track)).toContain('聚气丹 ×1');
+    expect(textOf(track)).toContain('破境丹 ×1');
+    expect(textOf(track)).toContain('朱果 ×1');
+
+    const goal2 = track.findByProps({ 'data-testid': 'arena-season-goal-2' });
+    const claimBtn = goal2.findByType('button');
+    expect(textOf(claimBtn)).toBe('领取');
+    await act(async () => {
+      claimBtn.props.onClick();
+    });
+    expect(onClaim).toHaveBeenCalledWith(2);
+
     await act(async () => {
       tree.unmount();
     });

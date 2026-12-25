@@ -1564,6 +1564,242 @@
   text-align: right;
 }
 
+.sc-ladder-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 论剑六档段位与月度赛季里程碑 */
+.sc-rank-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+}
+
+.sc-rank-hero.is-gold {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+  box-shadow: 0 0 14px
+    color-mix(in srgb, var(--wd-gold, #b07a22) 16%, transparent);
+}
+
+.sc-rank-hero.is-jade {
+  border-color: color-mix(in srgb, var(--wd-jade, #3d7a5a) 55%, transparent);
+  box-shadow: 0 0 14px
+    color-mix(in srgb, var(--wd-jade, #3d7a5a) 18%, transparent);
+}
+
+.sc-rank-hero.is-purple {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-acc-violet, #6c5a8e) 60%,
+    transparent
+  );
+  box-shadow: 0 0 16px
+    color-mix(in srgb, var(--wd-acc-violet, #6c5a8e) 22%, transparent);
+}
+
+.sc-rank-hero.is-apex {
+  border-color: color-mix(in srgb, var(--wd-red, #b23a2a) 62%, transparent);
+  box-shadow: 0 0 18px
+    color-mix(in srgb, var(--wd-gold, #b07a22) 28%, transparent);
+}
+
+.sc-rank-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+}
+
+.sc-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.sc-rank-badge.is-compact {
+  padding: 1px 7px;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-rank-badge.is-bronze {
+  border-color: color-mix(in srgb, #9a6b42 45%, transparent);
+  background: color-mix(in srgb, #9a6b42 14%, transparent);
+  color: #8c5a32;
+}
+
+.sc-rank-badge.is-silver {
+  border-color: color-mix(in srgb, #6c7a89 48%, transparent);
+  background: color-mix(in srgb, #6c7a89 14%, transparent);
+  color: #546474;
+}
+
+.sc-rank-badge.is-gold {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+  background: var(--wd-gold-soft, rgba(176, 122, 34, 0.16));
+  color: var(--wd-gold, #b07a22);
+}
+
+.sc-rank-badge.is-jade {
+  border-color: color-mix(in srgb, var(--wd-jade, #3d7a5a) 55%, transparent);
+  background: var(--wd-jade-soft, rgba(61, 122, 90, 0.16));
+  color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-rank-badge.is-purple {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-acc-violet, #6c5a8e) 58%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--wd-acc-violet, #6c5a8e) 18%,
+    transparent
+  );
+  color: var(--wd-acc-violet, #6c5a8e);
+}
+
+.sc-rank-badge.is-apex {
+  border-color: color-mix(in srgb, var(--wd-red, #b23a2a) 60%, transparent);
+  background: linear-gradient(
+    135deg,
+    var(--wd-red-soft, rgba(178, 58, 42, 0.16)),
+    var(--wd-gold-soft, rgba(176, 122, 34, 0.22))
+  );
+  color: var(--wd-red, #b23a2a);
+}
+
+.sc-season-card {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+}
+
+.sc-season-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.sc-season-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 14px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-season-title svg {
+  color: var(--wd-gold, var(--semi-color-warning));
+}
+
+.sc-season-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-season-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-season-goal.is-ready {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--wd-gold-soft, rgba(176, 122, 34, 0.14)) 45%,
+    var(--wd-paper, var(--semi-color-bg-0))
+  );
+}
+
+.sc-season-goal.is-claimed {
+  opacity: 0.78;
+}
+
+.sc-season-goal-top,
+.sc-season-goal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+.sc-season-goal-top strong {
+  font-size: 13px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-season-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 仙盟同门灵气互助条 */
+.sc-assist-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade, #3d7a5a) 36%, transparent);
+  border-radius: 10px;
+  background: var(--wd-jade-soft, rgba(61, 122, 90, 0.12));
+}
+
+.sc-assist-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wd-jade, var(--semi-color-success));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-rank-hero {
+    box-shadow: none;
+  }
+}
+
 /* 仙盟：公告、妖王血条、待领奖励与捐献。 */
 .sc-alliance-create,
 .sc-alliance-manage {
@@ -2178,11 +2414,558 @@
   }
 }
 
+/* ---------- 执事堂 · 弟子奇遇 · 山门纪事碑 ---------- */
+
+.sc-officers-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-officer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-officer-card.is-active {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-gold, #c89b3c) 48%,
+    var(--wd-line, var(--semi-color-border))
+  );
+  background: color-mix(
+    in srgb,
+    var(--wd-gold, #c89b3c) 6%,
+    var(--wd-paper, var(--semi-color-bg-0))
+  );
+}
+
+.sc-officer-card.is-suspended {
+  border-style: dashed;
+}
+
+.sc-officer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sc-officer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 13px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-officer-title svg {
+  color: var(--wd-red, var(--semi-color-primary));
+}
+
+.sc-officer-state {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-officer-state.is-active {
+  background: color-mix(in srgb, var(--wd-jade, #2e7d5b) 14%, transparent);
+  color: var(--wd-jade, #2e7d5b);
+}
+
+.sc-officer-state.is-suspended {
+  background: color-mix(in srgb, var(--wd-gold, #b45309) 14%, transparent);
+  color: var(--wd-gold, #b45309);
+}
+
+.sc-officer-state.is-vacant {
+  background: var(--wd-paper-2, var(--semi-color-fill-0));
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+}
+
+.sc-officer-holder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.sc-officer-bonus {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-jade, var(--semi-color-success));
+}
+
+.sc-officer-bonus.is-paused {
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+  text-decoration: line-through;
+}
+
+.sc-officer-desc {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.sc-officer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+.sc-officer-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #c89b3c) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #c89b3c) 12%, transparent);
+  color: var(--wd-gold, #9a6b16);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sc-story-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--wd-gold, #c89b3c) 60%,
+      var(--wd-line, var(--semi-color-border))
+    );
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(
+      in srgb,
+      var(--wd-gold, #c89b3c) 10%,
+      var(--wd-paper, var(--semi-color-bg-0))
+    ),
+    var(--wd-paper-2, var(--semi-color-bg-1))
+  );
+}
+
+.sc-story-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-story-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--wd-red-btn, var(--wd-red, var(--semi-color-primary)));
+  color: var(--wd-on-red, #fdfaf3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sc-story-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+}
+
+.sc-story-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-story-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-story-reward {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-jade, var(--semi-color-success));
+}
+
+.sc-chronicle-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sc-chronicle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-chronicle-item {
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-chronicle-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.sc-chronicle-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+}
+
+/* ---------- 仙盟合力绘阵 · 八卦星阵画卷 ---------- */
+
+@keyframes sc-array-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.sc-array-mural {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 12px;
+  background: linear-gradient(
+    180deg,
+    var(--wd-paper, var(--semi-color-bg-0)),
+    var(--wd-paper-2, var(--semi-color-bg-1))
+  );
+}
+
+.sc-array-mural.is-complete {
+  border-color: color-mix(in srgb, var(--wd-gold, #c89b3c) 70%, transparent);
+  box-shadow: inset 0 0 24px
+    color-mix(in srgb, var(--wd-gold, #c89b3c) 12%, transparent);
+}
+
+.sc-array-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sc-array-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-array-complete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #c89b3c) 65%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--wd-gold, #c89b3c) 14%, transparent);
+  color: var(--wd-gold, #9a6b16);
+  font-size: 12px;
+}
+
+.sc-array-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-array-svg {
+  width: 100%;
+  max-width: 236px;
+  height: auto;
+  overflow: visible;
+}
+
+.sc-array-ring-outer {
+  fill: color-mix(in srgb, var(--wd-paper-2, #f5efe3) 75%, transparent);
+  stroke: var(--wd-line-2, rgba(120, 102, 78, 0.32));
+  stroke-width: 1.25;
+}
+
+.sc-array-ring-guide {
+  fill: none;
+  stroke: var(--wd-line, rgba(120, 102, 78, 0.22));
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.sc-array-aura {
+  animation: sc-array-pulse 3.2s ease-in-out infinite;
+}
+
+.sc-array-ray {
+  stroke: rgba(120, 102, 78, 0.22);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.sc-array-ray.is-lit {
+  stroke: #c89b3c;
+  stroke-dasharray: none;
+  stroke-width: 1.8;
+}
+
+.sc-array-stroke {
+  stroke: rgba(110, 96, 78, 0.26);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 4 5;
+  transition:
+    stroke 0.25s ease,
+    stroke-width 0.25s ease;
+}
+
+.sc-array-stroke.is-lit {
+  stroke: #c89b3c;
+  stroke-width: 3;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px rgba(200, 155, 60, 0.45));
+}
+
+.sc-array-stroke.is-selected {
+  stroke: #b54032;
+  stroke-width: 3.4;
+}
+
+.sc-array-core {
+  fill: var(--wd-paper, #faf6ee);
+  stroke: rgba(110, 96, 78, 0.42);
+  stroke-width: 1.8;
+}
+
+.sc-array-core.is-warm {
+  stroke: #c89b3c;
+}
+
+.sc-array-core.is-lit {
+  fill: color-mix(in srgb, #c89b3c 20%, var(--wd-paper, #faf6ee));
+  stroke: #b54032;
+  stroke-width: 2.2;
+}
+
+.sc-array-core-text {
+  fill: var(--wd-ink, #2d251d);
+  font-family: var(--wd-serif, inherit);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sc-array-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.sc-array-node circle {
+  fill: var(--wd-paper, #faf6ee);
+  stroke: rgba(110, 96, 78, 0.42);
+  stroke-width: 1.4;
+  transition:
+    fill 0.2s ease,
+    stroke 0.2s ease;
+}
+
+.sc-array-node text {
+  fill: var(--wd-ink-3, #7a6d5d);
+  font-family: var(--wd-serif, inherit);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.sc-array-node.is-lit circle {
+  fill: #d8a63c;
+  stroke: #8c5a10;
+  stroke-width: 1.6;
+}
+
+.sc-array-node.is-lit text {
+  fill: #fdfaf3;
+}
+
+.sc-array-node.is-selected circle,
+.sc-array-node:focus-visible circle {
+  stroke: #b54032;
+  stroke-width: 2.4;
+}
+
+.sc-array-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sc-array-inspect {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  font-size: 12px;
+}
+
+.sc-array-inspect strong.is-lit {
+  color: var(--wd-gold, #9a6b16);
+}
+
+.sc-array-seals-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-array-seals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.sc-array-seals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sc-array-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+  font-size: 11px;
+}
+
+.sc-array-seal.is-lit {
+  border-style: solid;
+  border-color: var(--wd-red, #b54032);
+  background: color-mix(
+    in srgb,
+    var(--wd-red, #b54032) 10%,
+    var(--wd-paper, #faf6ee)
+  );
+  color: var(--wd-red, #b54032);
+}
+
+/* ---------- 万宝阁分类筛选、排序与快捷定价 ---------- */
+
+.sc-market-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sc-market-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sc-market-cat {
+  padding: 4px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sc-market-cat:hover {
+  border-color: var(--wd-red, var(--semi-color-primary));
+}
+
+.sc-market-cat.is-active {
+  border-color: var(--wd-red, var(--semi-color-primary));
+  background: var(--wd-red-btn, var(--wd-red, var(--semi-color-primary)));
+  color: var(--wd-on-red, #fdfaf3);
+}
+
+.sc-market-quick-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 @container wendao-phone (min-width: 520px) {
   .sc-buildings,
   .sc-recruits,
-  .sc-event-choices {
+  .sc-event-choices,
+  .sc-officers-grid,
+  .sc-story-choices {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sc-array-stage {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .sc-array-svg {
+    flex: none;
+    width: 210px;
   }
 
   .sc-boss-goals {
@@ -2290,7 +3073,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sc-fighter.is-hit,
-  .sc-pop {
+  .sc-pop,
+  .sc-array-aura {
     animation: none;
+  }
+
+  .sc-array-stroke,
+  .sc-array-node circle {
+    transition: none;
   }
 }

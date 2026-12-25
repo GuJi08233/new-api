@@ -43,15 +43,19 @@ new-api 的管理入口是 `/console/risk_control`。普通管理员可调查和
 | `GET /overview` | 概览、真实扫描结果与本节点状态；独立分区失败时返回可用数据和 `errors` |
 | `GET /rankings?paginated=true` | 服务端分页、`keyword` 搜索和排序，返回 `items`、`total`、`meta`；保留原 top N 查询兼容性 |
 | `GET /multi_account?paginated=true` | 多账号关联的服务端分页与 IP 搜索 |
+| `GET /multi_account/detail?ip=…` | 查询指定 IP 的关联账号明细 |
 | `GET /shared_sessions`、`POST /shared_sessions/ban_users` | 跨账号共享会话 ID 或缓存关联键排查，以及按窗口二次核验证据定向封禁所选账号 |
 | `POST /github_age_ban` | （仅 root）Dry-Run 预览或批量封禁低于注册时长阈值的存量 GitHub 绑定账号 |
 | `POST /probe_payload/preview` | 单轮内容测活文本规则的只读命中测试（与实时中转共用归一化逻辑） |
 | `GET /probe_payload/users/:id`、`POST /probe_payload/users/:id/reset` | 查询与清零单个账号的单轮内容测活计数与待定窗口 |
 | `GET /state`、`GET /detail` | 当前状态与对象证据 |
+| `GET /disabled_users`、`GET /users?ids=…` | 分页查询禁用账号，或按 ID 批量查询账号 |
+| `GET /assignees` | 查询可指派的事件负责人 |
 | `GET /rules`、`POST /rules/preview` | 规则元数据与只读命中预览 |
 | `GET /events` | 事件分页，支持类型、账号、IP、UA、起止时间、规则、处理状态、负责人筛选 |
 | `GET /events/:id/reviews` | 当前事件与最近 100 条处理记录 |
 | `PUT /events/:id/review` | 提交 `status`、`note`、`assignee_id`、`version`，检查并发版本 |
+| `POST /event_reviews` | [批量处理事件](../controller/risk_console.go) |
 | `POST /batch` | `preview: true` 仅核对影响，实际提交逐项复核；账号使用 `user`（支持永久或 `expire_minutes` 临时禁用），封 IP 使用 `ip`，解除指定记录使用 `ip_ban` 与记录 ID |
 | `GET/POST /ip_bans`、`PUT /ip_bans/:id`、`PUT /ip_bans/batch`、`POST /ip_bans/batch_import`、`GET /ip_bans/:id/users`、`DELETE /ip_bans/:id` | IP 封禁管理、在线编辑、批量编辑、批量文本导入、连带禁用账号追溯与解除 |
 

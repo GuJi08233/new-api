@@ -67,9 +67,12 @@ const SEMI_KEYS = [
 function ensureSemiMock() {
   const resolved = require.resolve('@douyinfe/semi-ui');
   const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
-  if (globalThis[flag]) return;
   const cached = require.cache[resolved];
-  if (cached?.exports && SEMI_KEYS.some((key) => !(key in cached.exports))) {
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    SEMI_KEYS.some((key) => !(key in cached.exports))
+  ) {
     delete require.cache[resolved];
   }
   mock.module('@douyinfe/semi-ui', () => {

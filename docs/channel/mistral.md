@@ -11,7 +11,7 @@ Disable request-body pass-through to use these conversions.
 | `/v1/chat/completions` | `/openai/v1/chat/completions` |
 | `/v1/responses` | `/v1/responses` |
 | `/v1/responses/input_tokens` | `/v1/responses/input_tokens` |
-| `/v1/messages` | `/v1/responses`, or `/openai/v1/chat/completions` when `stop_sequences` is supplied |
+| `/v1/messages` | `/v1/responses`, or `/openai/v1/chat/completions` for nonempty `stop_sequences` when forced Responses conversion is disabled |
 
 Both streaming and non-streaming requests support text, reasoning, function
 calls, and tool-result replay. Standard OpenAI and Anthropic requests are
@@ -70,6 +70,10 @@ without rejecting common client defaults:
   Mistral are normalized to JSON integers for strict OpenAI SDKs.
 - `POST /v1/responses/input_tokens` forwards the documented token-counting
   fields without charging generation quota.
+
+The [Responses adapter](../../relay/channel/mistral/responses.go) rejects
+`reasoning.mode`, `reasoning.experimental` (including `persistent`), and the
+`clock` and `hosted_clock` tool types on both Responses endpoints.
 
 ## Claude Messages compatibility
 

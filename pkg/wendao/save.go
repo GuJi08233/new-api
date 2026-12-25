@@ -31,8 +31,12 @@ const SaveKey = "wendao"
 // 11 是可见页面心跳(Seen)与持久化的分项回流说明(Back)，旧存档从最近一次结算起算；12 是异地下院与弟子驻守，旧存档默认没有下院；
 // 13 是弟子师承与自然授业，历史弟子默认一代，没有师长；14 是仙盟周首领的掌门个人周期资格记录(Sect.AllianceBoss)，防止跨盟
 // 重复讨伐或重复领取阶段、击杀与个人目标奖励，旧存档读出默认为空；15 是下院升级等级(Outpost.Level，旧存档 0 按 1 级算)
-// 以及历练斗法/游历收据结果缓存。
-const SaveSchema = 15
+// 以及历练斗法/游历收据结果缓存；16 是本命法器与器魂(Hero.GearBag/Equip/NextGear/Essence)、宗门执事与山门纪事
+// (Sect.Officers/PendingStory/Chronicles)、归墟海先行篇(guixu_sea)与仙途图鉴称号(Hero.Achieves/Title)，旧存档读出默认
+// 为空，已有进度零丢失；17 是问道二期：本命法器注灵强化与锁定洗练(Gear.Enhance)、出战灵兽主动技与五行共鸣、炼虚境
+// (MaxRealm=5)与归墟海地域/深海章节(Region 5)、论剑赛季里程碑与镜影切磋、仙盟同门灵气互助；旧存档(0..16)零丢失迁移，
+// 若在二期前已击败守阵古尊(gx_warden)但尚未突破炼虚境，自动补发一枚归墟星核(guixu_core)。
+const SaveSchema = 17
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")
@@ -122,6 +126,10 @@ func ParseSave(data string) (*Save, error) {
 					trial.Dmg = min(max(dmg*sign.Dmg/100, 50), 1000)
 				}
 			}
+		}
+		// 第 17 版为守阵古尊补发归墟星核：老存档在二期前已通关 gx_warden 且尚未突破至炼虚境时，自动补发一枚。
+		if oldSchema < 17 && save.Hero.Realm < MaxRealm && save.Hero.cleared("gx_warden") > 0 && save.Hero.Keys[BreakKeys[4]] == 0 {
+			save.Hero.Keys[BreakKeys[4]] = 1
 		}
 		// 第八版把历练换成斗法：旧战斗不能接着出牌，退还尚未使用的丹符，保留全部已取得的进度与养成。
 		if battle := save.Hero.Battle; battle != nil && battle.Fight == nil {

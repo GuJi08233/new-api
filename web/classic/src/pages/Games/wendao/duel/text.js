@@ -20,8 +20,15 @@ For commercial licensing, please contact support@quantumnous.com
 // 世界地图与斗法契约的文案：标识与 pkg/wendao/duel.go 一致，地域对应剧情的五章(剧情设定见 pkg/wendao/story.md)。
 // 文案写成字面量 t() 调用，i18n 工具才能找到。
 
-// 地域的标识，顺序与服务端 wendao.Regions 一致：第 i 个地域在主角到第 i 个境界时开放。
-export const REGION_IDS = ['qinglan', 'chixia', 'beiming', 'wanyao', 'jiuyou'];
+// 地域的标识，顺序与服务端 wendao.Regions 一致：第 i 个地域在主角到第 i 个境界时开放，地域 5 为归墟海。
+export const REGION_IDS = [
+  'qinglan',
+  'chixia',
+  'beiming',
+  'wanyao',
+  'jiuyou',
+  'guixu',
+];
 
 export const getRegionText = (t) => ({
   qinglan: {
@@ -44,6 +51,10 @@ export const getRegionText = (t) => ({
     name: t('九幽'),
     desc: t('地脉的尽头，死气凝成的倒悬之城，没有日月'),
   },
+  guixu: {
+    name: t('归墟海'),
+    desc: t('极东沧澜海尽头，潮落见倒悬灯塔与天外星宫'),
+  },
 });
 
 // 契约的难度档：一清剿(两波)、二讨伐(三波加精英)、三斩首(两波加首领)。
@@ -53,4 +64,5 @@ export const getDuelKindNames = (t) => ({
   bounty: t('悬赏'),
   task: t('宗门任务'),
   trial: t('入门试炼'),
+  spar: t('道友切磋'),
 });

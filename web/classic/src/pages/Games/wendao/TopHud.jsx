@@ -18,7 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useMemo } from 'react';
-import { ArrowLeft, Bell, Coins, Gem, HelpCircle, Trophy } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  BookMarked,
+  Coins,
+  Gem,
+  HelpCircle,
+  Trophy,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCoins } from '../common/api';
 import { SoundToggle } from '../common/effects';
@@ -26,6 +34,7 @@ import { formatAmount } from '../sect/format';
 import { getRealmNames } from '../sect/text';
 import Portrait from './art/Portrait';
 import { URGENT_KEYS } from './Agenda';
+import { getHeroTitle } from './journey/text';
 import { useWendao } from './store';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
@@ -81,6 +90,8 @@ const TopHud = ({ minimal = false }) => {
   const todos = agenda?.todos || [];
   const urgentCount = todos.filter((todo) => URGENT_KEYS.has(todo.key)).length;
   const badgeCount = urgentCount > 0 ? urgentCount : todos.length;
+  const codexUnclaimed = hero?.achieves?.unclaimed || 0;
+  const heroTitle = hero ? getHeroTitle(t, hero) : '';
 
   return (
     <header className='wd-top-hud' data-testid='wendao-top-hud'>
@@ -117,13 +128,24 @@ const TopHud = ({ minimal = false }) => {
                 <Portrait who={hero ? `hero_${hero.class}` : 'hero_warrior'} />
               </span>
               <span className='wd-hud-hero-meta'>
-                <span className='wd-hud-realm'>
-                  {hero
-                    ? t('{{realm}} {{layer}} 层', {
-                        realm: realms[hero.realm ?? 0] || '',
-                        layer: hero.layer || 1,
-                      })
-                    : t('踏入仙途')}
+                <span className='wd-hud-realm-row'>
+                  <span className='wd-hud-realm'>
+                    {hero
+                      ? t('{{realm}} {{layer}} 层', {
+                          realm: realms[hero.realm ?? 0] || '',
+                          layer: hero.layer || 1,
+                        })
+                      : t('踏入仙途')}
+                  </span>
+                  {heroTitle && (
+                    <span
+                      className='wd-hud-title-seal'
+                      data-testid='wendao-hud-title'
+                      title={heroTitle}
+                    >
+                      {heroTitle}
+                    </span>
+                  )}
                 </span>
                 <span className='wd-hud-exp-track' aria-hidden>
                   <span
@@ -172,6 +194,26 @@ const TopHud = ({ minimal = false }) => {
                   aria-label={t('{{n}} 件待办', { n: badgeCount })}
                 >
                   {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type='button'
+              className='wd-hud-icon-btn'
+              data-testid='wendao-hud-codex'
+              aria-label={t('仙途图鉴')}
+              onClick={() => openSheet('codex')}
+            >
+              <BookMarked size={15} aria-hidden />
+              <span className='wd-hud-btn-label'>{t('图鉴')}</span>
+              {codexUnclaimed > 0 && (
+                <span
+                  className='wd-hud-badge is-urgent na-tabular-nums'
+                  data-testid='wendao-hud-codex-badge'
+                  aria-label={t('{{n}} 项图鉴可领', { n: codexUnclaimed })}
+                >
+                  {codexUnclaimed > 99 ? '99+' : codexUnclaimed}
                 </span>
               )}
             </button>

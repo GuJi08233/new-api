@@ -1,0 +1,434 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Button, Spin } from '@douyinfe/semi-ui';
+import {
+  Award,
+  BookMarked,
+  Check,
+  Crown,
+  Gift,
+  Lock,
+  Sparkles,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { gamePostOnce } from '../common/api';
+import { playSound } from '../common/sound';
+import { formatAmount } from '../sect/format';
+import { getPillText, getRareText, getResourceNames } from '../sect/text';
+import {
+  CODEX_CATEGORIES,
+  getCodexCategoryNames,
+  getCodexText,
+  getCodexTitleNames,
+} from './journey/text';
+import { useWendao } from './store';
+
+export { CODEX_CATEGORIES, getCodexCategoryNames, getCodexText };
+
+const formatRewardChips = (item, t, resNames, pillText, rareNames) => {
+  const chips = [];
+  const reward = item.reward || {};
+  for (const key of ['stone', 'herb', 'ore', 'rep']) {
+    if (reward[key] > 0) {
+      chips.push(`${resNames[key] || key} +${formatAmount(reward[key])}`);
+    }
+  }
+  if (item.essence > 0) {
+    chips.push(t('器魂 +{{n}}', { n: formatAmount(item.essence) }));
+  }
+  for (const [pill, count] of Object.entries(item.pills || {})) {
+    if (count > 0) {
+      chips.push(`${pillText[pill]?.name || pill} ×${count}`);
+    }
+  }
+  for (const [rare, count] of Object.entries(item.rare || {})) {
+    if (count > 0) {
+      chips.push(`${rareNames[rare] || rare} ×${count}`);
+    }
+  }
+  return chips;
+};
+
+// 仙途图鉴与称号面板：24 项跨板块里程碑、分类筛选、一键领奖与称号佩戴。
+const CodexPanel = () => {
+  const { t } = useTranslation();
+  const {
+    heroState,
+    patchState,
+    syncTravelHero,
+    refreshAgenda,
+    notify,
+    triggerCelebrate,
+  } = useWendao();
+
+  const [category, setCategory] = useState('all');
+  const [busyId, setBusyId] = useState('');
+  const [titleBusy, setTitleBusy] = useState(false);
+  const busyRef = useRef(false);
+
+  const hero = heroState?.hero || null;
+  const achieves = hero?.achieves || null;
+  const activeTitle = hero?.title || '';
+
+  const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
+  const codexText = useMemo(() => getCodexText(t), [t]);
+  const titleNames = useMemo(() => getCodexTitleNames(t), [t]);
+  const resNames = useMemo(() => getResourceNames(t), [t]);
+  const pillText = useMemo(() => getPillText(t), [t]);
+  const rareNames = useMemo(() => getRareText(t), [t]);
+
+  const items = achieves?.items || [];
+  const unlockedTitles = achieves?.titles || [];
+  const total = achieves?.total || items.length || 24;
+  const doneCount = achieves?.done || 0;
+  const claimedCount = achieves?.claimed || 0;
+  const unclaimedCount = achieves?.unclaimed || 0;
+  const pct =
+    total > 0 ? Math.min(100, Math.round((doneCount / total) * 100)) : 0;
+
+  const unclaimedByCat = useMemo(() => {
+    const map = { all: 0 };
+    for (const item of items) {
+      if (item.done && !item.claimed) {
+        map.all += 1;
+        map[item.category] = (map[item.category] || 0) + 1;
+      }
+    }
+    return map;
+  }, [items]);
+
+  const visibleItems = useMemo(() => {
+    const filtered =
+      category === 'all'
+        ? items
+        : items.filter((item) => item.category === category);
+    // 可领取排最前，未完成次之，已领取排在最后。
+    const rank = (it) => (it.done && !it.claimed ? 0 : !it.done ? 1 : 2);
+    return filtered.slice().sort((a, b) => rank(a) - rank(b));
+  }, [items, category]);
+
+  const claimAchieve = useCallback(
+    async (id) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusyId(id);
+      try {
+        const res = await gamePostOnce(
+          '/api/game/wendao/hero/action',
+          { action: 'claim_achieve', item: id },
+          t,
+        );
+        if (!res.data) {
+          playSound('error');
+          if (res.network) await syncTravelHero?.();
+          if (res.error) notify?.(res.error, 'error');
+          return;
+        }
+        patchState?.(res.data);
+        refreshAgenda?.();
+        playSound('win');
+        const label = codexText[id]?.name || id;
+        notify?.(
+          t('已领取仙途图鉴「{{name}}」奖励', { name: label }),
+          'success',
+        );
+        if (items.find((it) => it.id === id)?.title) {
+          triggerCelebrate?.(1);
+        }
+      } finally {
+        busyRef.current = false;
+        setBusyId('');
+      }
+    },
+    [
+      codexText,
+      items,
+      notify,
+      patchState,
+      refreshAgenda,
+      syncTravelHero,
+      t,
+      triggerCelebrate,
+    ],
+  );
+
+  const selectTitle = useCallback(
+    async (titleId) => {
+      if (busyRef.current) return;
+      if (titleId === activeTitle) return;
+      busyRef.current = true;
+      setTitleBusy(true);
+      try {
+        const res = await gamePostOnce(
+          '/api/game/wendao/hero/action',
+          { action: 'set_title', item: titleId },
+          t,
+        );
+        if (!res.data) {
+          playSound('error');
+          if (res.network) await syncTravelHero?.();
+          if (res.error) notify?.(res.error, 'error');
+          return;
+        }
+        patchState?.(res.data);
+        playSound('sparkle');
+        notify?.(
+          titleId
+            ? t('已佩戴称号「{{title}}」', {
+                title: titleNames[titleId] || titleId,
+              })
+            : t('已卸下佩戴称号'),
+          'success',
+        );
+      } finally {
+        busyRef.current = false;
+        setTitleBusy(false);
+      }
+    },
+    [activeTitle, notify, patchState, syncTravelHero, t, titleNames],
+  );
+
+  if (!heroState?.loaded && !heroState?.error) {
+    return (
+      <div className='wd-quick-empty'>
+        <Spin spinning />
+      </div>
+    );
+  }
+
+  if (!hero) {
+    return (
+      <div className='wd-quick-empty'>
+        <p>{t('选定道途踏入仙途后，即可开启仙途图鉴与称号')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className='wd-codex' data-testid='wendao-codex-panel'>
+      <div className='wd-codex-summary'>
+        <div className='wd-codex-summary-top'>
+          <div className='wd-codex-title-block'>
+            <span className='wd-codex-seal-icon' aria-hidden>
+              <BookMarked size={18} />
+            </span>
+            <div>
+              <strong className='wd-codex-heading'>{t('仙途图鉴')}</strong>
+              <p className='wd-codex-sub na-tabular-nums'>
+                {t('已达成 {{done}} / {{total}} · 已领 {{claimed}}', {
+                  done: doneCount,
+                  total,
+                  claimed: claimedCount,
+                })}
+              </p>
+            </div>
+          </div>
+          {unclaimedCount > 0 && (
+            <span
+              className='wd-codex-unclaimed-pill na-tabular-nums'
+              data-testid='codex-unclaimed-count'
+            >
+              <Gift size={12} aria-hidden />
+              <span>{t('{{n}} 项可领', { n: unclaimedCount })}</span>
+            </span>
+          )}
+        </div>
+
+        <div className='wd-codex-progress-track' aria-hidden>
+          <span
+            className='wd-codex-progress-fill'
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+
+      <section className='wd-codex-titles' data-testid='codex-title-wardrobe'>
+        <div className='wd-codex-section-head'>
+          <span className='wd-codex-section-title'>
+            <Crown size={14} aria-hidden />
+            <span>{t('佩戴称号')}</span>
+          </span>
+          <span
+            className='wd-codex-active-title'
+            data-testid='codex-active-title'
+          >
+            {activeTitle
+              ? titleNames[activeTitle] || activeTitle
+              : t('未佩戴（沿用默认）')}
+          </span>
+        </div>
+
+        {unlockedTitles.length > 0 ? (
+          <div className='wd-codex-title-list'>
+            <button
+              type='button'
+              className={`wd-codex-title-chip${activeTitle === '' ? ' is-active' : ''}`}
+              disabled={titleBusy}
+              data-testid='codex-title-clear'
+              onClick={() => selectTitle('')}
+            >
+              {t('默认')}
+            </button>
+            {unlockedTitles.map((tid) => (
+              <button
+                key={tid}
+                type='button'
+                className={`wd-codex-title-chip${activeTitle === tid ? ' is-active' : ''}`}
+                disabled={titleBusy}
+                data-testid={`codex-title-${tid}`}
+                onClick={() => selectTitle(tid)}
+              >
+                <Award size={11} aria-hidden />
+                <span>{titleNames[tid] || tid}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className='wd-codex-hint'>
+            {t(
+              '领取带有称号印记的图鉴里程碑后，即可在此佩戴并展示于顶栏与角色印记。',
+            )}
+          </p>
+        )}
+      </section>
+
+      <div className='wd-codex-tabs' role='tablist' aria-label={t('图鉴分类')}>
+        {CODEX_CATEGORIES.map((cat) => {
+          const count = unclaimedByCat[cat] || 0;
+          return (
+            <button
+              key={cat}
+              type='button'
+              role='tab'
+              aria-selected={category === cat}
+              data-testid={`codex-tab-${cat}`}
+              className={`wd-codex-tab${category === cat ? ' is-active' : ''}`}
+              onClick={() => setCategory(cat)}
+            >
+              <span>{categoryNames[cat]}</span>
+              {count > 0 && (
+                <span className='wd-codex-tab-dot na-tabular-nums'>
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <ul className='wd-codex-list' data-testid='codex-milestone-list'>
+        {visibleItems.map((item) => {
+          const meta = codexText[item.id] || { name: item.id, desc: '' };
+          const rewards = formatRewardChips(
+            item,
+            t,
+            resNames,
+            pillText,
+            rareNames,
+          );
+          const state = item.claimed
+            ? 'claimed'
+            : item.done
+              ? 'claimable'
+              : 'locked';
+          const progress = Math.min(item.progress || 0, item.target || 1);
+          const target = Math.max(item.target || 1, 1);
+
+          return (
+            <li
+              key={item.id}
+              className={`wd-codex-card is-${state}`}
+              data-testid={`codex-item-${item.id}`}
+            >
+              <div className='wd-codex-card-main'>
+                <span className='wd-codex-card-icon' aria-hidden>
+                  {state === 'claimed' ? (
+                    <Check size={14} />
+                  ) : state === 'claimable' ? (
+                    <Sparkles size={14} />
+                  ) : (
+                    <Lock size={13} />
+                  )}
+                </span>
+                <div className='wd-codex-card-body'>
+                  <div className='wd-codex-card-head'>
+                    <strong>{meta.name}</strong>
+                    <span className='wd-codex-cat-tag'>
+                      {categoryNames[item.category] || item.category}
+                    </span>
+                    {item.title && (
+                      <span className='wd-codex-title-badge'>
+                        {t('称号 · {{title}}', {
+                          title: titleNames[item.title] || item.title,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <p className='wd-codex-card-desc'>{meta.desc}</p>
+                  <div className='wd-codex-card-foot'>
+                    <div className='wd-codex-rewards'>
+                      {rewards.map((chip, idx) => (
+                        <span
+                          key={idx}
+                          className='wd-codex-reward-chip na-tabular-nums'
+                        >
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
+                    {target > 1 && (
+                      <span className='wd-codex-step-num na-tabular-nums'>
+                        {progress}/{target}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className='wd-codex-card-action'>
+                {state === 'claimable' ? (
+                  <Button
+                    theme='solid'
+                    size='small'
+                    loading={busyId === item.id}
+                    disabled={Boolean(busyId)}
+                    data-testid={`codex-claim-${item.id}`}
+                    onClick={() => claimAchieve(item.id)}
+                  >
+                    {t('领取')}
+                  </Button>
+                ) : state === 'claimed' ? (
+                  <span className='wd-codex-done-label'>{t('已领')}</span>
+                ) : (
+                  <span className='wd-codex-lock-label na-tabular-nums'>
+                    {progress}/{target}
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+export default CodexPanel;

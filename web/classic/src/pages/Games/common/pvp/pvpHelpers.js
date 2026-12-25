@@ -49,6 +49,32 @@ export function formatSeatOccupancy(t, occupied, seats) {
   return t('{{occupied}}/{{seats}} 人', { occupied, seats });
 }
 
+// 与后端 gameRoomTerms 一致，供创建、快速匹配、公开加入、邀请加入和押注续局统一核对条件。
+export function buildRoomTerms({
+  game,
+  stake = 0,
+  escrow = 0,
+  seats = 2,
+  rake_percent = 0,
+  move_seconds = 0,
+} = {}) {
+  return {
+    game,
+    stake: Number(stake || 0),
+    escrow: Number(escrow || 0),
+    seats: Number(seats || 2),
+    rake_percent: Number(rake_percent || 0),
+    move_seconds: Number(move_seconds || 0),
+  };
+}
+
+// 无密码、零押注友谊赛保留一键加入；密码房或涉及游戏币预扣时统一走确认弹窗。
+export function needsSeatConfirmation(room) {
+  return Boolean(
+    room?.locked || Number(room?.stake || 0) > 0 || Number(room?.escrow || 0) > 0,
+  );
+}
+
 export function buildRoomPlayers(members, seats) {
   return Array.from({ length: seats }, (_, index) =>
     members.find((member) => member.seat === index),

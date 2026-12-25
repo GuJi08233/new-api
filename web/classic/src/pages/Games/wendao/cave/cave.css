@@ -717,6 +717,583 @@
   color: var(--wd-jade, var(--wd-acc-green));
 }
 
+/* ---------- 器室二级分段与本命法器(五品质 + 五行套装) ---------- */
+.cv-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.cv-subtab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.cv-subtab.is-active {
+  border-color: color-mix(in srgb, var(--wd-red) 45%, transparent);
+  background: var(--wd-paper);
+  color: var(--wd-red);
+}
+.eq-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--wd-line-2, var(--semi-color-border));
+}
+.eq-slots-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.eq-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.eq-slot-btn strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+}
+.eq-slot-btn span {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.eq-slot-btn.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.eq-catalysts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eq-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.eq-cat-btn.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-weight: 600;
+}
+.eq-cat-btn.is-short {
+  opacity: 0.65;
+}
+.eq-odds-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.eq-odd-chip {
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: var(--wd-paper);
+}
+.eq-odd-chip.is-q0 {
+  color: var(--wd-ink-2);
+}
+.eq-odd-chip.is-q1 {
+  border-color: #3d7a5a;
+  color: #3d7a5a;
+}
+.eq-odd-chip.is-q2 {
+  border-color: #336d9b;
+  color: #336d9b;
+}
+.eq-odd-chip.is-q3 {
+  border-color: #7c4ba8;
+  color: #7c4ba8;
+}
+.eq-odd-chip.is-q4 {
+  border-color: #c88d22;
+  color: #b07814;
+  font-weight: 600;
+}
+.eq-paperdoll {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.eq-bag-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.eq-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+}
+.eq-card.is-empty {
+  border-style: dashed;
+  opacity: 0.78;
+}
+.eq-card.is-q0 {
+  border-color: color-mix(in srgb, #8c857b 55%, var(--wd-line-2, #ccc));
+}
+.eq-card.is-q1 {
+  border-color: #3d7a5a;
+}
+.eq-card.is-q2 {
+  border-color: #336d9b;
+}
+.eq-card.is-q3 {
+  border-color: #7c4ba8;
+  background: color-mix(in srgb, #7c4ba8 5%, var(--wd-paper-2));
+}
+.eq-card.is-q4 {
+  border-color: #c88d22;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #e6b850 14%, var(--wd-paper-2)),
+    var(--wd-paper-2)
+  );
+}
+.eq-card.is-flash {
+  animation: cv-flash-ok 1.2s ease-out;
+}
+.eq-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+}
+.eq-card-head strong {
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  color: var(--wd-ink);
+}
+.eq-q-badge {
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+}
+.eq-q-badge.is-q0 {
+  background: #8c857b;
+}
+.eq-q-badge.is-q1 {
+  background: #3d7a5a;
+}
+.eq-q-badge.is-q2 {
+  background: #336d9b;
+}
+.eq-q-badge.is-q3 {
+  background: #7c4ba8;
+}
+.eq-q-badge.is-q4 {
+  background: #c88d22;
+}
+.eq-el-badge {
+  padding: 0 6px;
+  border-radius: 5px;
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.eq-el-badge.is-el0 {
+  color: #b5831d;
+}
+.eq-el-badge.is-el1 {
+  color: #3d7a5a;
+}
+.eq-el-badge.is-el2 {
+  color: #2f6c9a;
+}
+.eq-el-badge.is-el3 {
+  color: #b83b2e;
+}
+.eq-el-badge.is-el4 {
+  color: #8b633c;
+}
+.eq-base-stat {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-ink);
+}
+.eq-affixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eq-affix-tag {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+.eq-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eq-diff-chip {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.eq-diff-chip.is-pos {
+  background: rgba(61, 122, 90, 0.14);
+  color: #2e6b4a;
+}
+.eq-diff-chip.is-neg {
+  background: rgba(184, 59, 46, 0.12);
+  color: #a83328;
+}
+.eq-sets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eq-set-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  background: var(--wd-paper);
+  font-size: 11px;
+  color: var(--wd-ink);
+}
+.eq-set-badge strong {
+  font-family: var(--wd-serif);
+}
+.eq-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+.eq-btn-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eq-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.eq-filter-btn {
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.eq-filter-btn.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-weight: 600;
+}
+.eq-sets-ref {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.eq-set-ref-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  font-size: 11px;
+  color: var(--wd-ink-2);
+}
+
+/* ---------- 本命法器注灵强化、评分、锁词条与灵兽五行共鸣 ---------- */
+.eq-enh-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #c88d22, #a86b14);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.eq-score-badge {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #c88d22) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #c88d22) 12%, var(--wd-paper));
+  color: var(--wd-gold, #a67016);
+  font-size: 11px;
+  font-weight: 600;
+}
+.eq-affix-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.eq-affix-lock-btn:hover {
+  border-color: var(--wd-red);
+}
+.eq-affix-lock-btn.is-locked {
+  border-color: var(--wd-gold, #c88d22);
+  background: color-mix(in srgb, var(--wd-gold, #c88d22) 16%, var(--wd-paper));
+  color: var(--wd-gold, #9b6610);
+  font-weight: 600;
+}
+.eq-lock-hint {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.eq-enhance-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--wd-line-2, var(--semi-color-border));
+}
+
+.cv-resonance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #c88d22) 65%, transparent);
+  border-radius: 999px;
+  background: linear-gradient(
+    135deg,
+    rgba(230, 184, 80, 0.24),
+    rgba(61, 122, 90, 0.16)
+  );
+  color: #9e680f;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(217, 164, 65, 0.35);
+  animation: cv-resonance-pulse 2.4s ease-in-out infinite;
+}
+@keyframes cv-resonance-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 4px rgba(217, 164, 65, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 11px rgba(217, 164, 65, 0.55);
+  }
+}
+.cv-beast-skill {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper);
+}
+.cv-beast-skill.is-resonated {
+  border-color: color-mix(in srgb, var(--wd-gold, #c88d22) 60%, transparent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #e6b850 10%, var(--wd-paper)),
+    var(--wd-paper)
+  );
+}
+.cv-beast-skill-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cv-beast-skill-head strong {
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  color: var(--wd-ink);
+}
+.cv-beast-skill-cd {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-beast-skill.is-resonated .cv-beast-skill-cd {
+  background: color-mix(in srgb, var(--wd-gold, #c88d22) 16%, transparent);
+  color: #9e680f;
+}
+.cv-beast-skill-hint {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+
+/* ---------- 斗法配置 · 参悟绝学条带 ---------- */
+.dl-comprehend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #c88d22) 38%, var(--wd-line-2, var(--semi-color-border)));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--wd-gold, #c88d22) 5%, var(--wd-paper-2));
+}
+.dl-comprehend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dl-comprehend-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  color: var(--wd-ink);
+}
+.dl-comprehend-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.dl-comprehend-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+.dl-comprehend-item.is-owned {
+  opacity: 0.78;
+}
+.dl-comprehend-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.dl-comprehend-top strong {
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  color: var(--wd-ink);
+}
+.dl-comprehend-kind {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+.dl-comprehend-owned {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--wd-jade, var(--wd-acc-green));
+  font-size: 11px;
+  font-weight: 600;
+}
+.dl-comprehend-desc {
+  margin: 0;
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dl-comprehend-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-resonance-badge {
+    animation: none;
+  }
+}
+
+@container wendao-phone (min-width: 560px) {
+  .eq-slots-pick,
+  .eq-paperdoll {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .eq-bag-list,
+  .eq-sets-ref {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
 @container wendao-phone (min-width: 560px) {
   .cv-rooms {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

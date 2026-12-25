@@ -19,8 +19,199 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test } from 'bun:test';
-import AllianceBossPanel, { previewBossBonus } from './AllianceBossPanel';
+import { beforeAll, describe, expect, mock, test } from 'bun:test';
+import AllianceBossPanel, {
+  AllianceArrayMural,
+  previewBossBonus,
+} from './AllianceBossPanel';
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function ensureSemiMock() {
+  const resolved = require.resolve('@douyinfe/semi-ui');
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  if (globalThis[flag]) return;
+  const cached = require.cache[resolved];
+  if (cached?.exports && SEMI_KEYS.some((key) => !(key in cached.exports))) {
+    delete require.cache[resolved];
+  }
+  const Select = ({ children, value, onChange }) => (
+    <select value={value ?? ''} onChange={(e) => onChange?.(e.target.value)}>
+      {children}
+    </select>
+  );
+  Select.Option = ({ children, value }) => (
+    <option value={value}>{children}</option>
+  );
+  const Dropdown = ({ children }) => <>{children}</>;
+  Dropdown.Menu = ({ children }) => <div>{children}</div>;
+  Dropdown.Item = ({ children, onClick }) => (
+    <button type='button' onClick={onClick}>
+      {children}
+    </button>
+  );
+  const Collapse = ({ children }) => <div>{children}</div>;
+  Collapse.Panel = ({ children }) => <div>{children}</div>;
+  const TabPane = ({ children }) => <div>{children}</div>;
+  const Tabs = ({ children }) => <div>{children}</div>;
+  Tabs.TabPane = TabPane;
+  const Radio = ({ children, value }) => (
+    <label>
+      <input type='radio' value={value} readOnly />
+      {children}
+    </label>
+  );
+  const RadioGroup = ({ children }) => <div>{children}</div>;
+  Radio.Group = RadioGroup;
+  mock.module('@douyinfe/semi-ui', () => ({
+    Avatar: () => null,
+    Badge: ({ children }) => <span>{children}</span>,
+    Banner: ({ description, children }) => (
+      <div>
+        {description}
+        {children}
+      </div>
+    ),
+    Button: ({ children, onClick, disabled, ...props }) => (
+      <button
+        type='button'
+        aria-label={props['aria-label']}
+        aria-pressed={props['aria-pressed']}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        {children}
+      </button>
+    ),
+    Card: ({ children }) => <div>{children}</div>,
+    Checkbox: ({ children, checked, disabled, onChange }) => (
+      <label>
+        <input
+          type='checkbox'
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange?.({ target: { checked: e.target.checked } })
+          }
+        />
+        {children}
+      </label>
+    ),
+    Collapse,
+    ConfigProvider: ({ children }) => <>{children}</>,
+    Divider: () => null,
+    Dropdown,
+    Empty: ({ title, children }) => (
+      <div>
+        <div>{title}</div>
+        {children}
+      </div>
+    ),
+    Input: ({ value, onChange, ...props }) => (
+      <input
+        value={value}
+        placeholder={props.placeholder}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    ),
+    InputNumber: ({ value, onChange }) => (
+      <input
+        type='number'
+        value={value}
+        onChange={(e) => onChange?.(Number(e.target.value))}
+      />
+    ),
+    Modal: { confirm: () => ({ destroy() {} }) },
+    Pagination: () => null,
+    Popover: ({ children }) => <>{children}</>,
+    Progress: () => null,
+    Radio,
+    RadioGroup,
+    Select,
+    Spin: ({ children }) => <div data-testid='semi-spin'>{children}</div>,
+    Switch: ({ checked, onChange }) => (
+      <input
+        type='checkbox'
+        checked={Boolean(checked)}
+        onChange={(e) => onChange?.(e.target.checked)}
+      />
+    ),
+    TabPane,
+    Table: () => null,
+    Tabs,
+    Tag: ({ children }) => <span>{children}</span>,
+    Toast: {
+      info: () => {},
+      error: () => {},
+      warning: () => {},
+      success: () => {},
+    },
+    Tooltip: ({ children }) => <>{children}</>,
+    Typography: {
+      Text: ({ children }) => <span>{children}</span>,
+      Title: ({ children }) => <h3>{children}</h3>,
+      Paragraph: ({ children }) => <p>{children}</p>,
+    },
+  }));
+  globalThis[flag] = true;
+}
+
+function ensureLeafMock(specifier, requiredKey, factory) {
+  const resolved = require.resolve(specifier);
+  const cached = require.cache[resolved];
+  if (cached?.exports && requiredKey in cached.exports) return;
+  mock.module(specifier, factory);
+}
+
+let AllianceMemberList;
+beforeAll(async () => {
+  ensureSemiMock();
+  ensureLeafMock('../../../helpers', 'API', () => ({
+    showError: () => {},
+    API: {
+      get: () => Promise.resolve({ data: { success: true, data: {} } }),
+      post: () => Promise.resolve({ data: { success: true, data: {} } }),
+    },
+  }));
+  ensureLeafMock('../../../helpers/utils', 'getUserIdFromLocalStorage', () => ({
+    getUserIdFromLocalStorage: () => 42,
+  }));
+  ensureLeafMock('../common/sound', 'playSound', () => ({
+    playSound: () => {},
+    useGameSound: () => [true, () => {}],
+  }));
+  ({ AllianceMemberList } = await import('./Alliance'));
+});
 
 const t = (key, values = {}) =>
   key.replace(/{{(\w+)}}/g, (_, name) => String(values[name] ?? `{{${name}}}`));
@@ -156,5 +347,80 @@ describe('仙盟周首领机制与协作目标', () => {
     expect(html).toContain('个人周目标（本周已讨伐 3 次）');
     expect(html).toContain('本周讨伐 5 次');
     expect(html).toContain('破境丹 ×1');
+  });
+
+  test('合力绘阵八卦星阵画卷展示进度、个人落印与十二笔大成庆贺', () => {
+    const midHtml = renderToStaticMarkup(
+      <AllianceArrayMural
+        array={{
+          total: 12,
+          strokes: 7,
+          raw_strokes: 7,
+          my_strokes: 3,
+          nodes: 7,
+          contributors: 3,
+          completed: false,
+          solo_seals: [1, 3, 5],
+          seals_lit: 2,
+        }}
+        t={t}
+      />,
+    );
+    expect(midHtml).toContain('合力绘阵 · 八卦星阵');
+    expect(midHtml).toContain('已绘 7 / 12 笔');
+    expect(midHtml).toContain('本周 3 位道友落墨');
+    expect(midHtml).toContain('本周已绘 3 笔');
+    expect(midHtml).toContain('1 印');
+    expect(midHtml).toContain('3 印');
+    expect(midHtml).toContain('5 印');
+    expect(midHtml).not.toContain('星阵大成 · 万法归元');
+
+    const fullHtml = renderToStaticMarkup(
+      <AllianceArrayMural
+        array={{
+          total: 12,
+          strokes: 12,
+          raw_strokes: 15,
+          my_strokes: 5,
+          nodes: 12,
+          contributors: 4,
+          completed: true,
+          solo_seals: [1, 3, 5],
+          seals_lit: 3,
+        }}
+        t={t}
+      />,
+    );
+    expect(fullHtml).toContain('已绘 12 / 12 笔');
+    expect(fullHtml).toContain('星阵大成 · 万法归元');
+    expect(fullHtml).toContain('阵成');
+  });
+
+  test('同门灵气互助展示今日次数、已相助标记与灵气相助按钮', () => {
+    const html = renderToStaticMarkup(
+      <AllianceMemberList
+        members={[
+          { user_id: 1, role: 'leader', contribution: 200, week_damage: 500 },
+          { user_id: 2, role: 'member', contribution: 120, week_damage: 300 },
+          { user_id: 3, role: 'member', contribution: 80, week_damage: 100 },
+        ]}
+        names={{ 1: '青云掌门', 2: '紫霞仙子', 3: '玄冥长老' }}
+        selfId={1}
+        leader={true}
+        busy={false}
+        assistUsed={1}
+        assistLimit={3}
+        assistedIds={[2]}
+        onAssist={() => {}}
+        onKick={() => {}}
+        t={t}
+      />,
+    );
+    expect(html).toContain('今日同门灵气互助 1 / 3');
+    expect(html).toContain('青云掌门');
+    expect(html).toContain('紫霞仙子');
+    expect(html).toContain('玄冥长老');
+    expect(html).toContain('已相助');
+    expect(html).toContain('灵气相助');
   });
 });

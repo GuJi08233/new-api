@@ -192,6 +192,44 @@ export function beastMove(t, kind, power) {
   }
 }
 
+// 灵兽战场主动技能说明，与 pkg/doufa/fight.go 和 doufa/engine.js 保持一致。
+export const getBeastSkillText = (t) => ({
+  baihu: {
+    name: t('金刃疾袭'),
+    desc: t('向近敌斩出高速穿透金刃（穿透 2 敌）'),
+  },
+  lu: {
+    name: t('生息甘露'),
+    desc: t('为主角回复生命；满血时改放木灵飞弹'),
+  },
+  gui: {
+    name: t('玄冥灵盾'),
+    desc: t('添 1 层护心并释放灵波震退近敌、清除飞弹'),
+  },
+  que: {
+    name: t('离火羽雨'),
+    desc: t('朝近敌扇形齐射三道离火羽弹'),
+  },
+  yuan: {
+    name: t('撼地重震'),
+    desc: t('跃击重砸敌群，造成范围重伤与强力击退'),
+  },
+  hu: {
+    name: t('九尾幻炎'),
+    desc: t('放出两道穿透幻炎球并令命中之敌迟缓'),
+  },
+});
+
+export function beastSkillCooldownSec(stage = 0, resonance = false, skillCd) {
+  const ticks =
+    typeof skillCd === 'number' && skillCd > 0
+      ? skillCd
+      : 300 -
+        Math.min(Math.max(Number(stage) || 0, 0), 2) * 30 -
+        (resonance ? 30 : 0);
+  return (ticks / 60).toFixed(1);
+}
+
 export const getBeastStageNames = (t) => [t('幼兽'), t('成兽'), t('圣兽')];
 
 export const getBaitText = (t) => ({
@@ -205,3 +243,252 @@ export const getFeedText = (t) => ({
   qi: t('喂聚气丹'),
   peiyuan: t('喂培元丹'),
 });
+
+// 本命法器：四槽位、五品质、五行套装、灵药催化剂与词条文案。标识与 pkg/wendao/equip.go 一致。
+export const getEquipSlotText = (t) => ({
+  weapon_charm: { name: t('兵印'), desc: t('主增伤害，攻伐之器') },
+  robe: { name: t('道袍'), desc: t('主增生命，护身法衣') },
+  pendant: { name: t('玉佩'), desc: t('主增回灵，温养丹田') },
+  boots: { name: t('步履'), desc: t('主增移速，缩地成寸') },
+});
+
+export const getEquipQualityText = (t) => [
+  t('凡品'),
+  t('良品'),
+  t('上品'),
+  t('灵宝'),
+  t('仙器'),
+];
+
+export const getEquipElementText = (t) => [
+  t('金'),
+  t('木'),
+  t('水'),
+  t('火'),
+  t('土'),
+];
+
+export const getEquipSetNames = (t) => [
+  t('庚金剑意'),
+  t('青木长生'),
+  t('玄水灵潮'),
+  t('离火焚天'),
+  t('厚土镇岳'),
+];
+
+export const getEquipCatalystText = (t) => ({
+  '': { name: t('不加灵药'), desc: t('按器室基础概率锻造') },
+  zhuguo: { name: t('朱果'), desc: t('小幅提升良品至灵宝概率') },
+  lingzhi: { name: t('九叶灵芝'), desc: t('显著提升上品至仙器概率') },
+  lotus: { name: t('七彩莲'), desc: t('大幅提升灵宝与仙器概率') },
+});
+
+export const MAX_GEAR_ENHANCE = 5;
+
+const ENHANCE_BASE_ESSENCE = [12, 22, 36, 55, 85];
+const ENHANCE_BASE_STONE = [80, 140, 240, 380, 560];
+const ENHANCE_BASE_ORE = [40, 70, 120, 190, 280];
+const ENHANCE_STEP_PCT = [100, 140, 190, 250, 320];
+
+export function scaleGearVal(val, enhance = 0) {
+  if (!val || val <= 0) return 0;
+  const e = Math.min(Math.max(Number(enhance) || 0, 0), MAX_GEAR_ENHANCE);
+  if (e === 0) return val;
+  return Math.floor((val * (100 + 12 * e) + 50) / 100);
+}
+
+export function enhanceGearCost(equipRules, quality, currentEnhance = 0) {
+  const q = Math.min(Math.max(Number(quality) || 0, 0), 4);
+  const step = Math.min(
+    Math.max(Number(currentEnhance) || 0, 0),
+    MAX_GEAR_ENHANCE - 1,
+  );
+  const fromRules = equipRules?.enhance_costs?.[q]?.[step];
+  if (fromRules) {
+    return {
+      essence: fromRules.essence || 0,
+      cost: fromRules.cost || { stone: 0, ore: 0 },
+    };
+  }
+  const pct = ENHANCE_STEP_PCT[step];
+  return {
+    essence: Math.floor((ENHANCE_BASE_ESSENCE[q] * pct + 50) / 100),
+    cost: {
+      stone: Math.floor((ENHANCE_BASE_STONE[q] * pct + 50) / 100),
+      ore: Math.floor((ENHANCE_BASE_ORE[q] * pct + 50) / 100),
+    },
+  };
+}
+
+export function reforgeGearCost(equipRules, quality, locked = false) {
+  const q = Math.min(Math.max(Number(quality) || 0, 0), 4);
+  const baseEss = equipRules?.reforge_essence?.[q] ?? 10;
+  const baseStone = equipRules?.reforge_stone?.[q] ?? 60;
+  if (!locked) return { essence: baseEss, stone: baseStone };
+  const essPct = equipRules?.reforge_lock_ess_pct ?? 60;
+  const stnPct = equipRules?.reforge_lock_stone_pct ?? 50;
+  return {
+    essence: Math.floor((baseEss * (100 + essPct) + 50) / 100),
+    stone: Math.floor((baseStone * (100 + stnPct) + 50) / 100),
+  };
+}
+
+function gearAffixWeight(stat) {
+  switch (stat) {
+    case 'damage':
+    case 'haste':
+    case 'focus':
+      return 4;
+    case 'vigor':
+      return 1;
+    case 'speed':
+    case 'dodge':
+      return 3;
+    case 'regen':
+    case 'reach':
+      return 2;
+    case 'pierce':
+      return 25;
+    case 'ward':
+      return 30;
+    default:
+      return 2;
+  }
+}
+
+export function computeGearScore(gear) {
+  if (!gear) return 0;
+  if (typeof gear.score === 'number' && gear.score > 0) return gear.score;
+  const q = Math.min(Math.max(Number(gear.quality) || 0, 0), 4);
+  const e = Math.min(Math.max(Number(gear.enhance) || 0, 0), MAX_GEAR_ENHANCE);
+  let score = (q + 1) * 20 + e * (15 + q * 5);
+  if (gear.base?.stat && gear.base?.val) {
+    score +=
+      scaleGearVal(gear.base.val, e) * gearAffixWeight(gear.base.stat);
+  }
+  for (const af of gear.affixes || []) {
+    if (af?.stat && af?.val) {
+      score += scaleGearVal(af.val, e) * gearAffixWeight(af.stat);
+    }
+  }
+  return score;
+}
+
+export function formatGearAffix(t, affix, enhance = 0) {
+  if (!affix || !affix.val) return '';
+  const n = scaleGearVal(affix.val, enhance);
+  switch (affix.stat) {
+    case 'damage':
+      return t('伤害 +{{n}}%', { n });
+    case 'vigor':
+      return t('生命 +{{n}}', { n });
+    case 'speed':
+      return t('移速 +{{n}}%', { n });
+    case 'haste':
+      return t('法宝冷却 -{{n}}%', { n });
+    case 'regen':
+      return t('回灵 +{{n}}%', { n });
+    case 'dodge':
+      return t('身法冷却 -{{n}}%', { n });
+    case 'focus':
+      return t('法术冷却 -{{n}}%', { n });
+    case 'reach':
+      return t('近战范围 +{{n}}%', { n });
+    case 'pierce':
+      return t('穿透 +{{n}}', { n });
+    case 'ward':
+      return t('护心 ×{{n}}', { n });
+    default:
+      return `${affix.stat} +${n}`;
+  }
+}
+
+export function formatGearModDelta(t, stat, delta) {
+  if (!delta) return '';
+  const sign = delta > 0 ? '+' : '-';
+  const n = Math.abs(delta);
+  switch (stat) {
+    case 'damage':
+      return t('伤害 {{sign}}{{n}}%', { sign, n });
+    case 'vigor':
+      return t('生命 {{sign}}{{n}}', { sign, n });
+    case 'speed':
+      return t('移速 {{sign}}{{n}}%', { sign, n });
+    case 'haste':
+      return t('法宝冷却 {{sign}}{{n}}%', {
+        sign: delta > 0 ? '-' : '+',
+        n,
+      });
+    case 'regen':
+      return t('回灵 {{sign}}{{n}}%', { sign, n });
+    case 'dodge':
+      return t('身法冷却 {{sign}}{{n}}%', {
+        sign: delta > 0 ? '-' : '+',
+        n,
+      });
+    case 'focus':
+      return t('法术冷却 {{sign}}{{n}}%', {
+        sign: delta > 0 ? '-' : '+',
+        n,
+      });
+    case 'reach':
+      return t('近战范围 {{sign}}{{n}}%', { sign, n });
+    case 'pierce':
+      return t('穿透 {{sign}}{{n}}', { sign, n });
+    case 'ward':
+      return t('护心 {{sign}}{{n}}', { sign, n });
+    default:
+      return `${stat} ${sign}${n}`;
+  }
+}
+
+export function gearDisplayName(t, gear) {
+  if (!gear) return '';
+  const slots = getEquipSlotText(t);
+  const qualities = getEquipQualityText(t);
+  const elements = getEquipElementText(t);
+  return t('{{element}}行·{{quality}}{{slot}}', {
+    element: elements[gear.element] || elements[0],
+    quality: qualities[gear.quality] || qualities[0],
+    slot: slots[gear.slot]?.name || gear.slot,
+  });
+}
+
+export function gearModsMap(gear) {
+  const mods = {};
+  if (!gear) return mods;
+  const enh = gear.enhance || 0;
+  if (gear.base?.stat && gear.base?.val) {
+    mods[gear.base.stat] =
+      (mods[gear.base.stat] || 0) + scaleGearVal(gear.base.val, enh);
+  }
+  for (const affix of gear.affixes || []) {
+    if (affix?.stat && affix?.val) {
+      mods[affix.stat] =
+        (mods[affix.stat] || 0) + scaleGearVal(affix.val, enh);
+    }
+  }
+  return mods;
+}
+
+export function gearModDiff(t, candidate, current) {
+  if (!candidate) return [];
+  const next = gearModsMap(candidate);
+  const prev = current ? gearModsMap(current) : {};
+  const keys = Array.from(
+    new Set([...Object.keys(next), ...Object.keys(prev)]),
+  );
+  const diffs = [];
+  for (const stat of keys) {
+    const delta = (next[stat] || 0) - (prev[stat] || 0);
+    if (delta !== 0) {
+      diffs.push({
+        stat,
+        delta,
+        positive: delta > 0,
+        text: formatGearModDelta(t, stat, delta),
+      });
+    }
+  }
+  return diffs;
+}

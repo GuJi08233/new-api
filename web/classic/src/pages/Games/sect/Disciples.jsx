@@ -26,6 +26,7 @@ import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
 import LineageDetails from './LineageDetails';
+import OfficersPanel from './OfficersPanel';
 import {
   Bar,
   CostChips,
@@ -103,6 +104,11 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
         <ElementTag element={d.element} />
         <TalentTag talent={d.talent} />
         <TraitTag trait={d.trait} />
+        {d.officer_post && (
+          <span className='sc-officer-badge'>
+            {text.officers?.[d.officer_post]?.name || d.officer_post}
+          </span>
+        )}
         <span className='sc-power'>
           {t('战力 {{power}}', { power: d.power })}
         </span>
@@ -336,6 +342,7 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
   const full = sect.disciples.length >= sect.cap;
   return (
     <div className='sc-disciples'>
+      <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <h4 className='sc-heading'>
         <Users size={16} />
         {t('弟子 {{n}} / {{cap}}', { n: sect.disciples.length, cap: sect.cap })}

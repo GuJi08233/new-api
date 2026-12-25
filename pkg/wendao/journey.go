@@ -53,8 +53,8 @@ func EnemyScale(n *JourneyNode) (hp, dmg int) {
 	return scale[0] + chapterScaleHP*n.Chapter, scale[1] + chapterScaleDmg*n.Chapter
 }
 
-// BreakKeys 是主角从境界 r 突破到 r+1 要用掉的机缘，由第 r+1 章的首领掉落。化神是最高的境界，没有再往上的机缘。
-var BreakKeys = [...]string{"foundation_dew", "core_fire", "nascent_lotus", "fox_heart"}
+// BreakKeys 是主角从境界 r 突破到 r+1 要用掉的机缘，前四枚由第 r+1 章首领掉落，第五枚(归墟星核)由归墟海守阵古尊掉落。
+var BreakKeys = [...]string{"foundation_dew", "core_fire", "nascent_lotus", "fox_heart", "guixu_core"}
 
 // 宗门与历练互通：随行弟子、丹房炼丹符、聚气丹。
 const (
@@ -108,12 +108,13 @@ type JourneyNode struct {
 	Options  []JourneyOption `json:"options,omitempty"`
 }
 
-// JourneyOption 是剧情里的一个抉择：Key 是标识(前端按它写选项与后话，之后的剧情也按它讲)，Reward 与 Pills 是选了它
-// 额外给的宗门资源与丹药。
+// JourneyOption 是剧情里的一个抉择：Key 是标识(前端按它写选项与后话，之后的剧情也按它讲)，Reward、Pills 与 Rare 是选了它
+// 额外给的宗门资源、丹药与灵药。
 type JourneyOption struct {
 	Key    string         `json:"key"`
 	Reward Cost           `json:"reward"`
 	Pills  map[string]int `json:"pills,omitempty"`
+	Rare   map[string]int `json:"rare,omitempty"`
 }
 
 // option 返回剧情节点的抉择 key；没有抉择的节点只认空的 key，有抉择的节点必须选一个认识的。
@@ -255,6 +256,26 @@ var JourneyNodes = []JourneyNode{
 	onSide("linmu", withOptions(node("lm_sword", 1, NodeStory, req("lm_tomb"), nil, Cost{Rep: 20}, Cost{}),
 		JourneyOption{Key: "bury", Reward: Cost{Stone: 300}}, JourneyOption{Key: "carry", Reward: Cost{Ore: 300}})),
 	onSide("linmu", node("lm_vow", 3, NodeStory, req("c4_epilogue", "lm_sword"), nil, Cost{Stone: 500, Rep: 40}, Cost{})),
+	// 山河奇遇 · 青岚山「井底回灯」(第一章)：井中灯(提灯照路或就水观影)、松下碑、三纹石门(校验与第一步选择一致)、回灯。
+	onSide("qinglan_lamp", withOptions(node("ql_well", 0, NodeStory, req("c1_town"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "lamp"}, JourneyOption{Key: "reflection"})),
+	onSide("qinglan_lamp", node("ql_pavilion", 0, NodeStory, req("ql_well", "c1_imps"), nil, Cost{}, Cost{})),
+	onSide("qinglan_lamp", withOptions(node("ql_cave", 0, NodeStory, req("ql_pavilion"), nil, Cost{}, Cost{}),
+		JourneyOption{Key: "spring_pine_moon"}, JourneyOption{Key: "moon_pine_spring"})),
+	onSide("qinglan_lamp", node("ql_return", 0, NodeStory, req("ql_cave", "c1_rift"), nil, Cost{Stone: 30, Herb: 20}, Cost{})),
+	// 终局先行篇与深海篇 · 归墟海「天外来书」(第五章子图层，重铸封印后三身份通用开放；深海三节点需突破炼虚境)：
+	// 老寒来信、退潮礁滩(遭遇)、倒悬灯塔(强敌)、守阵古尊(双阶段首领 array_warden，掉落归墟星核)、第一块界碑(铭刻问道 / 留待后人)、
+	// 沉星海沟(炼虚遭遇)、沧溟古鲲(炼虚强敌)、天外星宫(炼虚首领 array_warden)。
+	onSide("guixu_sea", node("gx_letter", 4, NodeStory, req("c5_epilogue"), nil, Cost{Stone: 800, Rep: 40}, Cost{})),
+	onSide("guixu_sea", node("gx_tide", 4, NodeCombat, req("gx_letter"), []string{"abyss_guard", "void_walker"}, Cost{Stone: 3200, Herb: 1200, Ore: 1200}, Cost{Stone: 700, Herb: 260, Ore: 260})),
+	onSide("guixu_sea", node("gx_beacon", 4, NodeElite, req("gx_tide"), []string{"soul_lord"}, Cost{Stone: 7500, Herb: 2000, Ore: 2200, Rep: 100}, Cost{Stone: 1600, Herb: 450, Ore: 480})),
+	onSide("guixu_sea", withKey(node("gx_warden", 4, NodeBoss, req("gx_beacon"), []string{"array_warden"}, Cost{Stone: 18000, Herb: 6500, Ore: 5500, Rep: 350}, Cost{Stone: 3400, Herb: 1200, Ore: 1000}), BreakKeys[4])),
+	onSide("guixu_sea", withOptions(node("gx_stele", 4, NodeStory, req("gx_warden"), nil, Cost{Stone: 6000, Herb: 2400, Ore: 2400, Rep: 200}, Cost{}),
+		JourneyOption{Key: "inscribe", Reward: Cost{Stone: 3000, Rep: 120}, Pills: map[string]int{PillMarrow: 1, PillBreak: 1}, Rare: map[string]int{RareLotus: 1}},
+		JourneyOption{Key: "preserve", Reward: Cost{Herb: 2500, Ore: 2500, Rep: 120}, Pills: map[string]int{PillMarrow: 1, PillPeiyuan: 2}, Rare: map[string]int{RareLingzhi: 2}})),
+	onSide("guixu_sea", node("gx_trench", 5, NodeCombat, req("gx_stele"), []string{"abyss_guard", "soul_eater"}, Cost{Stone: 4800, Herb: 1800, Ore: 1800}, Cost{Stone: 1000, Herb: 380, Ore: 380})),
+	onSide("guixu_sea", node("gx_leviathan", 5, NodeElite, req("gx_trench"), []string{"abyss_drake"}, Cost{Stone: 10500, Herb: 3200, Ore: 3400, Rep: 160}, Cost{Stone: 2200, Herb: 650, Ore: 700})),
+	onSide("guixu_sea", node("gx_throne", 5, NodeBoss, req("gx_leviathan"), []string{"array_warden"}, Cost{Stone: 26000, Herb: 9000, Ore: 8000, Rep: 500}, Cost{Stone: 4800, Herb: 1600, Ore: 1400})),
 }
 
 var journeyNodeIndex = func() map[string]*JourneyNode {

@@ -99,7 +99,10 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
     if (active === false || started.current) return;
     started.current = true;
     (async () => {
-      const res = await gamePostOnce(`${API}/start`, { kind, id }, t);
+      const res =
+        kind === 'spar'
+          ? await gamePostOnce(`${API}/spar`, { target_user_id: Number(id) }, t)
+          : await gamePostOnce(`${API}/start`, { kind, id }, t);
       if (res.error || !res.data.duel) {
         setError(res.error || t('这一场已经开始过了，只能放弃'));
         setPhase('error');
@@ -154,7 +157,7 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
       confirmRef.current || ((options) => Modal.confirm(options));
     openConfirm({
       title: t('放弃这一场'),
-      content: t('放弃会用掉这次挑战，不能重来。'),
+      content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
       okType: 'danger',
       onOk: async () => {
         const res = await gamePostOnce(
@@ -176,8 +179,10 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
     });
   };
 
+  const resolvedKind = room?.kind || kind;
+  const isSpar = resolvedKind === 'spar';
   const kindNames = getDuelKindNames(t);
-  const resolvedTitle = title || kindNames[room?.kind || kind] || t('斗法');
+  const resolvedTitle = title || kindNames[resolvedKind] || t('斗法');
   const lockCombat =
     phase === 'fight' || phase === 'starting' || phase === 'check';
   const onBack =
@@ -197,7 +202,9 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
           exitLabel={t('放弃')}
         />
         <p className='df-combat-foot-note'>
-          {t('战斗中离开本页会放弃这一场，用掉的挑战不退。')}
+          {isSpar
+            ? t('切磋中离开本页将结束本场切磋，可随时再次挑战道友镜像。')
+            : t('战斗中离开本页会放弃这一场，用掉的挑战不退。')}
         </p>
       </>
     );
@@ -206,6 +213,8 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
     for (const ev of answer.events || []) {
       if (ev.k === 'res') {
         lines.push(`${text.resources[ev.s]} ${ev.n > 0 ? '+' : ''}${ev.n}`);
+      } else if (ev.k === 'essence') {
+        lines.push(t('器魂 +{{n}}', { n: ev.n }));
       } else {
         const line = eventSentence(ev, text, t);
         if (line) lines.push(line);
@@ -222,8 +231,17 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
             <li>{t('击败 {{n}}', { n: answer.kills })}</li>
           </ul>
           {lines.length > 0 && <p className='df-lead'>{lines.join(' · ')}</p>}
+          {answer.won && isSpar && lines.length === 0 && (
+            <p className='df-muted'>
+              {t('今日有奖切磋已达上限，此次为友谊切磋。')}
+            </p>
+          )}
           {!answer.won && (
-            <p className='df-muted'>{t('这一场没打赢，用掉了一次挑战。')}</p>
+            <p className='df-muted'>
+              {isSpar
+                ? t('切磋惜败，可随时再向道友讨教。')
+                : t('这一场没打赢，用掉了一次挑战。')}
+            </p>
           )}
           <div className='df-actions'>
             <Button theme='solid' onClick={finish}>
@@ -238,6 +256,13 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
       <div className='df-overlay-stage'>
         <div className='df-card'>
           <div className='df-error'>{error}</div>
+          {lastRun.current && (
+            <p className='df-muted'>
+              {t(
+                '本场已结束且操作记录仍保留在本页，请优先原样重新提交核对，重复提交不会多扣挑战次数。',
+              )}
+            </p>
+          )}
           <div className='df-actions'>
             {lastRun.current && (
               <Button theme='solid' onClick={() => submit(lastRun.current)}>

@@ -7,11 +7,19 @@ import (
 )
 
 const (
-	OutpostHallNeed = 3
-	OutpostMinRealm = 1
-	OutpostSlots    = 2
-	OutpostMaxLevel = 3
+	OutpostHallNeed      = 3
+	OutpostGuixuHallNeed = 5
+	OutpostMinRealm      = 1
+	OutpostSlots         = 2
+	OutpostMaxLevel      = 3
 )
+
+func outpostBuildHall(region int) int {
+	if region == 5 {
+		return OutpostGuixuHallNeed
+	}
+	return OutpostHallNeed
+}
 
 var (
 	outpostUpgradeHall = [...]int{0, OutpostHallNeed, 5, 7}
@@ -64,6 +72,7 @@ type OutpostRegionView struct {
 	Region       int   `json:"region"`
 	Reached      bool  `json:"reached"`
 	Built        bool  `json:"built"`
+	BuildHall    int   `json:"build_hall,omitempty"`
 	Level        int   `json:"level"`
 	MaxLevel     int   `json:"max_level"`
 	Slots        int   `json:"slots"`
@@ -114,7 +123,7 @@ func (s *Sect) outpostRate(region int, at int64) Rates {
 		return Rates{}
 	}
 	base := [...]Rates{{}, {Stone: 16, Herb: 6, Ore: 12}, {Stone: 20, Herb: 8, Ore: 16},
-		{Stone: 24, Herb: 20, Ore: 8}, {Stone: 30, Herb: 10, Ore: 20}}
+		{Stone: 24, Herb: 20, Ore: 8}, {Stone: 30, Herb: 10, Ore: 20}, {Stone: 38, Herb: 16, Ore: 26}}
 	levelMult := float64(outpostYieldPct[min(outpostLevel(outpost), OutpostMaxLevel)]) / 100
 	var rate Rates
 	for _, d := range s.Disciples {
@@ -141,7 +150,11 @@ func (sv *Save) OutpostView(now int64) *OutpostView {
 	v := &OutpostView{HallNeed: OutpostHallNeed, MinRealm: OutpostMinRealm, Slots: OutpostSlots, MaxLevel: OutpostMaxLevel,
 		Regions: []OutpostRegionView{}, Busy: []int{}}
 	for region := 1; region < len(Regions); region++ {
-		view := OutpostRegionView{Region: region, Reached: sv.Hero.TravelReached(region), MaxLevel: OutpostMaxLevel,
+		reached := sv.Hero.TravelReached(region)
+		if region == 5 {
+			reached = reached && sv.Hero.cleared("gx_tide") > 0
+		}
+		view := OutpostRegionView{Region: region, Reached: reached, BuildHall: outpostBuildHall(region), MaxLevel: OutpostMaxLevel,
 			Slots: OutpostSlots, YieldPct: outpostYieldPct[1], Cost: OutpostCost(region),
 			Members: []int{}, Rate: s.outpostRate(region, now)}
 		if outpost := s.outpost(region); outpost != nil {
@@ -183,7 +196,7 @@ func (sv *Save) OutpostApply(a OutpostAction, now int64) ([]Ev, error) {
 	var more []Ev
 	switch a.Type {
 	case "build":
-		if s.Buildings[BuildingHall] < OutpostHallNeed || !h.TravelReached(a.Region) || s.outpost(a.Region) != nil {
+		if s.Buildings[BuildingHall] < outpostBuildHall(a.Region) || !h.TravelReached(a.Region) || (a.Region == 5 && h.cleared("gx_tide") == 0) || s.outpost(a.Region) != nil {
 			return nil, ErrUnavailable
 		}
 		cost := OutpostCost(a.Region)
@@ -227,6 +240,7 @@ func (sv *Save) OutpostApply(a OutpostAction, now int64) ([]Ev, error) {
 			return nil, ErrUnavailable
 		}
 		d.Outpost, d.OutpostToken, d.Job = a.Region, common.GetUUID(), JobCultivate
+		s.vacateDiscipleOfficer(d.Id)
 		more = []Ev{{K: "outpost_station", N: a.Region, Who: &d.Name}}
 	case "recall":
 		d := s.disciple(a.Disciple)

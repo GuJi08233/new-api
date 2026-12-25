@@ -102,18 +102,82 @@ func unpack(in int) (move, aim, buttons int) {
 	return (in & 127) - 1, (in>>7)&127 - 1, (in >> 14) & 15
 }
 
+// BeastSetup 是出战灵兽的配置：种类、力道(1..200)、进化阶段(0=幼兽、1=成兽、2=圣兽)与五行共鸣。
+type BeastSetup struct {
+	Kind      string `json:"kind"`
+	Power     int    `json:"power"`
+	Stage     int    `json:"stage"`
+	Resonance bool   `json:"resonance"`
+}
+
+func (b *BeastSetup) valid() bool {
+	if b == nil {
+		return true
+	}
+	switch b.Kind {
+	case "baihu", "lu", "gui", "que", "yuan", "hu":
+	default:
+		return false
+	}
+	return b.Power >= 1 && b.Power <= 200 && b.Stage >= 0 && b.Stage <= 2
+}
+
+// BeastState 是场上出战灵兽的实时状态：绕主角运转的位置、角度、主动技冷却与触发闪光。
+type BeastState struct {
+	Kind      string
+	Power     int
+	Stage     int
+	Resonance bool
+	X, Y      int
+	CD        int
+	MaxCD     int
+	Flash     int
+	Angle     int
+}
+
 // Setup 是开一间房要的东西：流派、两件法宝、房间模板与各波敌人；HP、MP 为 0 时满状态开局(都是点数，不是单位)。Skill 是
 // 法术的种类(quake、nova、blades)，为空时用流派自己的；世界里的契约让主角换用换来的别家法术。
 type Setup struct {
-	Class   string    `json:"cls"`
-	Skill   string    `json:"skill,omitempty"`
-	Weapons []string  `json:"weapons"`
-	Room    string    `json:"room"`
-	Waves   [][]Group `json:"waves"`
-	HP      int       `json:"hp"`
-	MP      int       `json:"mp"`
-	Mods    Mods      `json:"mods"`
-	Scale   FoeScale  `json:"scale"`
+	Class   string      `json:"cls"`
+	Skill   string      `json:"skill,omitempty"`
+	Weapons []string    `json:"weapons"`
+	Room    string      `json:"room"`
+	Waves   [][]Group   `json:"waves"`
+	HP      int         `json:"hp"`
+	MP      int         `json:"mp"`
+	Mods    Mods        `json:"mods"`
+	Scale   FoeScale    `json:"scale"`
+	Beast   *BeastSetup `json:"beast,omitempty"`
+}
+
+func (s Setup) valid() bool {
+	_, ok := content.Classes[s.Class]
+	_, roomOk := content.Rooms[s.Room]
+	if !ok || !roomOk || len(s.Weapons) < 1 || len(s.Weapons) > 2 || len(s.Waves) < 1 || !s.Mods.valid() ||
+		s.Scale.HP < 0 || s.Scale.HP > 1000 || s.Scale.Dmg < 0 || s.Scale.Dmg > 1000 || !s.Beast.valid() {
+		return false
+	}
+	if s.Skill != "" {
+		if _, ok := SkillOfKind(s.Skill); !ok {
+			return false
+		}
+	}
+	for _, w := range s.Weapons {
+		if _, ok := content.Weapons[w]; !ok {
+			return false
+		}
+	}
+	for _, wave := range s.Waves {
+		if len(wave) < 1 {
+			return false
+		}
+		for _, g := range wave {
+			if _, ok := content.Foes[g.Foe]; !ok || g.N < 1 || g.N > 12 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Mods 是一轮里祝福叠出来的加成：百分数(伤害、移速、回灵、近战范围加多少，法宝、身法、法术冷却减多少)或点数(生命上限、
@@ -169,6 +233,8 @@ type Player struct {
 	DodgeCool int
 	Dash      int
 	DashDir   int
+	Shadow    int
+	ShadowDir int
 	Hurt      int
 	Swing     int
 	Blades    int
@@ -204,8 +270,21 @@ type Shot struct {
 	Pierce              int
 	Splash              int
 	Knock               int
+	Slow                int
 	Hit                 []int
 	Kind                string
+}
+
+// Strike 是延迟落下的范围法术(如陨星坠)：Delay 倒计时到 0 时在 (X, Y) 半径 R 内爆发伤害。
+type Strike struct {
+	Id    int
+	X, Y  int
+	R     int
+	Dmg   int
+	Knock int
+	Delay int
+	Max   int
+	Kind  string
 }
 
 // Drop 是地上的掉落：stone 灵石、heal 回血、mana 回灵力。
@@ -239,9 +318,11 @@ type Fight struct {
 	BossX  int
 	BossY  int
 	P      Player
-	Foes   []*Foe
-	Shots  []*Shot
-	Drops  []*Drop
+	Beast  *BeastState
+	Foes    []*Foe
+	Shots   []*Shot
+	Strikes []*Strike
+	Drops   []*Drop
 	Waves  [][]Group
 	Wave   int
 	Marks  []Mark
@@ -266,38 +347,21 @@ const (
 	markTicks    = 50
 	autoAimRange = 420
 	touchCool    = 30
+	beastOrbitPx = 36
 	hashStart    = 2166136261
 	hashPrime    = 16777619
 )
 
 // New 开一间房。种子为 0 时按 1 算。
 func New(seed uint32, setup Setup) (*Fight, error) {
-	class, ok := content.Classes[setup.Class]
-	rows, roomOk := content.Rooms[setup.Room]
-	if !ok || !roomOk || len(setup.Weapons) < 1 || len(setup.Weapons) > 2 || len(setup.Waves) < 1 || !setup.Mods.valid() ||
-		setup.Scale.HP < 0 || setup.Scale.HP > 1000 || setup.Scale.Dmg < 0 || setup.Scale.Dmg > 1000 {
+	if !setup.valid() {
 		return nil, ErrSetup
 	}
+	class := content.Classes[setup.Class]
+	rows := content.Rooms[setup.Room]
 	skill := class.Skill
 	if setup.Skill != "" {
-		if skill, ok = SkillOfKind(setup.Skill); !ok {
-			return nil, ErrSetup
-		}
-	}
-	for _, w := range setup.Weapons {
-		if _, ok := content.Weapons[w]; !ok {
-			return nil, ErrSetup
-		}
-	}
-	for _, wave := range setup.Waves {
-		if len(wave) < 1 {
-			return nil, ErrSetup
-		}
-		for _, g := range wave {
-			if _, ok := content.Foes[g.Foe]; !ok || g.N < 1 || g.N > 12 {
-				return nil, ErrSetup
-			}
-		}
+		skill, _ = SkillOfKind(setup.Skill)
 	}
 	if seed == 0 {
 		seed = 1
@@ -349,6 +413,24 @@ func New(seed uint32, setup Setup) (*Fight, error) {
 	}
 	if setup.MP > 0 && setup.MP < class.MP {
 		f.P.MP = setup.MP * 100
+	}
+	if setup.Beast != nil {
+		baseCD := 300 - setup.Beast.Stage*30
+		if setup.Beast.Resonance {
+			baseCD -= 30
+		}
+		orbit := px(beastOrbitPx)
+		f.Beast = &BeastState{
+			Kind:      setup.Beast.Kind,
+			Power:     setup.Beast.Power,
+			Stage:     setup.Beast.Stage,
+			Resonance: setup.Beast.Resonance,
+			X:         f.P.X + orbit*cosOf(0)/trig,
+			Y:         f.P.Y + orbit*sinOf(0)/trig,
+			CD:        baseCD / 2,
+			MaxCD:     baseCD,
+			Angle:     0,
+		}
 	}
 	f.markWave()
 	return f, nil
@@ -476,6 +558,7 @@ func (f *Fight) Step(in int) {
 	f.Events = f.Events[:0]
 	f.Tick++
 	f.stepPlayer(in)
+	f.stepBeast()
 	n := len(f.Foes)
 	for i := 0; i < n; i++ {
 		if e := f.Foes[i]; e.HP > 0 {
@@ -483,6 +566,7 @@ func (f *Fight) Step(in int) {
 		}
 	}
 	f.stepShots()
+	f.stepStrikes()
 	f.stepDrops()
 	f.reap()
 	if f.MarkT > 0 {
@@ -524,7 +608,135 @@ func (f *Fight) mixHash() {
 		mix(e.HP)
 	}
 	mix(len(f.Shots))
+	if f.Beast != nil {
+		mix(f.Beast.X)
+		mix(f.Beast.Y)
+		mix(f.Beast.CD)
+		mix(f.Beast.Angle)
+	}
 	f.Hash = h
+}
+
+// stepBeast 更新场上灵兽同伴：绕主角平滑运转，冷却归零且场上有活敌时自动施放本命主动技。
+func (f *Fight) stepBeast() {
+	b := f.Beast
+	if b == nil {
+		return
+	}
+	if b.Flash > 0 {
+		b.Flash--
+	}
+	if f.Tick%2 == 0 {
+		b.Angle = (b.Angle + 1) & (Dirs - 1)
+	}
+	orbit := px(beastOrbitPx)
+	b.X = f.P.X + orbit*cosOf(b.Angle)/trig
+	b.Y = f.P.Y + orbit*sinOf(b.Angle)/trig
+	if b.CD > 0 {
+		b.CD--
+	}
+	if b.CD > 0 {
+		return
+	}
+	var target *Foe
+	bestD := 0
+	for _, e := range f.Foes {
+		if e.HP <= 0 {
+			continue
+		}
+		d := dist2(e.X, e.Y, f.P.X, f.P.Y)
+		if target == nil || d < bestD {
+			target, bestD = e, d
+		}
+	}
+	if target == nil {
+		return
+	}
+	potency := func(base int) int {
+		if b.Resonance {
+			return base * 120 / 100
+		}
+		return base
+	}
+	b.CD = b.MaxCD
+	b.Flash = 24
+	switch b.Kind {
+	case "baihu":
+		a := angleOf(target.X-b.X, target.Y-b.Y)
+		dmg := potency(14 + b.Power/2)
+		f.shoot(b.X, b.Y, px(6), a, 760, 7, dmg, 65, 2, false, "beast_baihu")
+		f.ev("beast_cast", b.X, b.Y, 0)
+	case "lu":
+		if f.P.HP < f.P.MaxHP {
+			heal := potency(8 + b.Power/4)
+			healed := min(f.P.MaxHP-f.P.HP, heal)
+			f.P.HP += healed
+			f.ev("beast_heal", f.P.X, f.P.Y, healed)
+		} else {
+			a := angleOf(target.X-b.X, target.Y-b.Y)
+			dmg := potency(10 + b.Power/3)
+			f.shoot(b.X, b.Y, px(6), a, 580, 6, dmg, 65, 0, false, "beast_lu")
+			f.ev("beast_cast", b.X, b.Y, 1)
+		}
+	case "gui":
+		if f.P.Ward < 3 {
+			f.P.Ward++
+		}
+		reachPx := potency(64)
+		reach := px(reachPx)
+		knock := potency(520)
+		for _, e := range f.Foes {
+			if e.HP <= 0 || !near(e.X, e.Y, f.P.X, f.P.Y, reach+e.R) {
+				continue
+			}
+			spec := content.Foes[e.Kind]
+			if spec.AI != "boss" && spec.AI != "turret" {
+				a := angleOf(e.X-f.P.X, e.Y-f.P.Y)
+				e.KX, e.KY = pxs(knock)*cosOf(a)/trig, pxs(knock)*sinOf(a)/trig
+			}
+		}
+		kept := f.Shots[:0]
+		for _, sh := range f.Shots {
+			if sh.Hostile && near(sh.X, sh.Y, f.P.X, f.P.Y, reach+sh.R) {
+				f.ev("deflect", sh.X, sh.Y, 0)
+				continue
+			}
+			kept = append(kept, sh)
+		}
+		f.Shots = kept
+		f.ev("beast_guard", f.P.X, f.P.Y, reachPx)
+	case "que":
+		a := angleOf(target.X-b.X, target.Y-b.Y)
+		dmg := potency(7 + b.Power/4)
+		for i := 0; i < 3; i++ {
+			dir := (a + (2*i-2)*4/2) & (Dirs - 1)
+			f.shoot(b.X, b.Y, px(6), dir, 580, 6, dmg, 60, 0, false, "beast_que")
+		}
+		f.ev("beast_cast", b.X, b.Y, 3)
+	case "yuan":
+		cx, cy := f.P.X, f.P.Y
+		if near(target.X, target.Y, f.P.X, f.P.Y, px(180)) {
+			cx, cy = target.X, target.Y
+		}
+		reach := px(80)
+		dmg := potency(12 + b.Power/2)
+		knock := potency(700)
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, cx, cy, reach+e.R) {
+				f.hitFoe(e, dmg, angleOf(e.X-cx, e.Y-cy), knock)
+			}
+		}
+		f.ev("beast_slam", cx, cy, 80)
+	case "hu":
+		a := angleOf(target.X-b.X, target.Y-b.Y)
+		dmg := potency(11 + b.Power/3)
+		for i := 0; i < 2; i++ {
+			dir := (a + (2*i-1)*2) & (Dirs - 1)
+			sh := f.shoot(b.X, b.Y, px(6), dir, 520, 6, dmg, 70, 1, false, "beast_hu")
+			sh.Slow = 120
+		}
+		f.ev("beast_cast", b.X, b.Y, 5)
+	}
 }
 
 func (f *Fight) stepPlayer(in int) {
@@ -546,14 +758,16 @@ func (f *Fight) stepPlayer(in int) {
 		p.Face = moveDir
 	}
 	dodge := content.Player.Dodge
-	if pressed&BtnDodge != 0 && p.DodgeCool == 0 && p.Dash == 0 {
+	if pressed&BtnDodge != 0 && p.DodgeCool == 0 && p.Dash == 0 && p.Shadow == 0 {
 		p.Dash, p.DashDir, p.DodgeCool = dodge.Ticks, p.Face, dodge.Cooldown*(100-f.Mods.Dodge)/100
 		if moveDir >= 0 {
 			p.DashDir = moveDir
 		}
 		f.ev("dodge", p.X, p.Y, p.DashDir)
 	}
-	if p.Dash > 0 {
+	if p.Shadow > 0 {
+		f.stepShadow(p.Skill)
+	} else if p.Dash > 0 {
 		sp := pxs(dodge.Speed)
 		p.X, p.Y, _ = f.move(p.X, p.Y, p.R, sp*cosOf(p.DashDir)/trig, sp*sinOf(p.DashDir)/trig)
 		p.Dash--
@@ -565,11 +779,11 @@ func (f *Fight) stepPlayer(in int) {
 		p.Cool = max(p.Cool, 8)
 		f.ev("swap", p.X, p.Y, p.Slot)
 	}
-	if buttons&BtnAttack != 0 && p.Cool == 0 && p.Dash == 0 {
+	if buttons&BtnAttack != 0 && p.Cool == 0 && p.Dash == 0 && p.Shadow == 0 {
 		f.fire()
 	}
 	skill := p.Skill
-	if pressed&BtnSkill != 0 && p.SkillCool == 0 && p.Dash == 0 {
+	if pressed&BtnSkill != 0 && p.SkillCool == 0 && p.Dash == 0 && p.Shadow == 0 {
 		if p.MP >= skill.Cost*100 {
 			f.cast(skill)
 		} else {
@@ -760,7 +974,98 @@ func (f *Fight) cast(s SkillSpec) {
 		f.Shots = kept
 		p.Hurt = max(p.Hurt, 20)
 		f.ev("lotus", p.X, p.Y, healed)
+	case "meteor_fall":
+		reach, blastR := px(s.Radius), px(s.Splash)
+		var targets []*Foe
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				targets = append(targets, e)
+			}
+		}
+		slices.SortFunc(targets, func(a, b *Foe) int {
+			if c := cmp.Compare(dist2(a.X, a.Y, p.X, p.Y), dist2(b.X, b.Y, p.X, p.Y)); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.Id, b.Id)
+		})
+		for i := 0; i < s.Count; i++ {
+			var sx, sy int
+			if len(targets) > 0 {
+				t := targets[i%len(targets)]
+				sx, sy = t.X, t.Y
+				if i >= len(targets) {
+					ang := (p.Face + i*21) & (Dirs - 1)
+					off := px(28)
+					sx = min(max(sx+off*cosOf(ang)/trig, Tile), (f.W-1)*Tile)
+					sy = min(max(sy+off*sinOf(ang)/trig, Tile), (f.H-1)*Tile)
+				}
+			} else {
+				off := px(90 + i*60)
+				sx = min(max(p.X+off*cosOf(p.Face)/trig, Tile), (f.W-1)*Tile)
+				sy = min(max(p.Y+off*sinOf(p.Face)/trig, Tile), (f.H-1)*Tile)
+			}
+			delay := s.Ticks + i*10
+			f.Strikes = append(f.Strikes, &Strike{
+				Id: f.NextId, X: sx, Y: sy, R: blastR, Dmg: dmg, Knock: s.Knock, Delay: delay, Max: delay, Kind: "meteor",
+			})
+			f.NextId++
+			f.ev("meteor_mark", sx, sy, s.Splash)
+		}
+	case "shadow_step":
+		p.Shadow = s.Ticks
+		p.ShadowDir = p.Face
+		p.Hurt = max(p.Hurt, s.Ticks+12)
+		f.ev("shadow", p.X, p.Y, p.ShadowDir)
 	}
+}
+
+// stepShadow 踏影连斩的一帧：沿锁定方向高速穿刺，每隔数帧向身周斩出连击并斩碎近身敌弹。
+func (f *Fight) stepShadow(s SkillSpec) {
+	p := &f.P
+	sp := pxs(s.Speed)
+	p.X, p.Y, _ = f.move(p.X, p.Y, p.R, sp*cosOf(p.ShadowDir)/trig, sp*sinOf(p.ShadowDir)/trig)
+	stepEvery := max(1, s.Ticks/max(1, s.Count))
+	if (p.Shadow-1)%stepEvery == 0 {
+		dmg := s.Damage * (100 + f.Mods.Damage) / 100
+		reach := px(s.Radius)
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, p.X, p.Y, reach+e.R) {
+				f.hitFoe(e, dmg, p.ShadowDir, s.Knock)
+			}
+		}
+		kept := f.Shots[:0]
+		for _, sh := range f.Shots {
+			if sh.Hostile && near(sh.X, sh.Y, p.X, p.Y, reach+sh.R) {
+				f.ev("deflect", sh.X, sh.Y, 0)
+				continue
+			}
+			kept = append(kept, sh)
+		}
+		f.Shots = kept
+		f.ev("shadow_slash", p.X, p.Y, p.ShadowDir)
+	}
+	p.Shadow--
+}
+
+func (f *Fight) stepStrikes() {
+	if len(f.Strikes) == 0 {
+		return
+	}
+	kept := f.Strikes[:0]
+	for _, st := range f.Strikes {
+		st.Delay--
+		if st.Delay > 0 {
+			kept = append(kept, st)
+			continue
+		}
+		for _, e := range f.Foes {
+			if e.HP > 0 && near(e.X, e.Y, st.X, st.Y, st.R+e.R) {
+				f.hitFoe(e, st.Dmg, angleOf(e.X-st.X, e.Y-st.Y), st.Knock)
+			}
+		}
+		f.ev("meteor", st.X, st.Y, st.R/Scale)
+	}
+	f.Strikes = kept
 }
 
 // stepBlades 转一格剑阵：每把飞剑碰到的敌人受伤(同一个敌人隔 Rehit 帧才再挨一下)，碰到的敌方飞弹打掉。
@@ -791,24 +1096,37 @@ func (f *Fight) stepBlades(s SkillSpec) {
 }
 
 // hitFoe 打中一个敌人；knock 大于 0 时朝方向 a 击退(首领与原地不动的不被击退)。
+// 首领若带有阵眼护体(ShieldPct)，场上每存活一个对应阵眼减伤相应百分比(至多减免七成五)。
 func (f *Fight) hitFoe(e *Foe, dmg, a, knock int) {
 	if e.HP <= 0 {
 		return
+	}
+	spec := content.Foes[e.Kind]
+	if spec.AI == "boss" && spec.Boss != nil && spec.Boss.Summon.ShieldPct > 0 {
+		nodes := 0
+		for _, o := range f.Foes {
+			if o.HP > 0 && o.Kind == spec.Boss.Summon.Kind {
+				nodes++
+			}
+		}
+		if nodes > 0 {
+			red := min(nodes*spec.Boss.Summon.ShieldPct, 75)
+			dmg = max(1, dmg*(100-red)/100)
+		}
 	}
 	e.HP -= dmg
 	f.Dealt += dmg
 	e.Flash = 6
 	f.ev("hit", e.X, e.Y, dmg)
-	spec := content.Foes[e.Kind]
 	if knock > 0 && spec.AI != "boss" && spec.AI != "turret" {
 		e.KX, e.KY = pxs(knock)*cosOf(a)/trig, pxs(knock)*sinOf(a)/trig
 	}
 }
 
-// hurt 主角受伤；冲刺中或刚受过伤(无敌帧)时不受。
+// hurt 主角受伤；冲刺中、踏影中或刚受过伤(无敌帧)时不受。
 func (f *Fight) hurt(dmg int) bool {
 	p := &f.P
-	if p.Hurt > 0 || p.Dash > 0 {
+	if p.Hurt > 0 || p.Dash > 0 || p.Shadow > 0 {
 		return false
 	}
 	if p.Ward > 0 {
@@ -848,6 +1166,9 @@ func (f *Fight) stepShots() {
 				continue
 			}
 			f.hitFoe(e, s.Dmg, s.A, s.Knock)
+			if s.Slow > 0 && e.HP > 0 && s.Slow > e.Slow {
+				e.Slow = s.Slow
+			}
 			if s.Splash > 0 {
 				for _, o := range f.Foes {
 					if o != e && o.HP > 0 && near(s.X, s.Y, o.X, o.Y, s.Splash+o.R) {
@@ -907,6 +1228,17 @@ func (f *Fight) pick(d *Drop) {
 
 // reap 收走倒下的敌人并掉落：首领掉十块灵石；小怪三成五掉灵石，一成回血，一成三回灵力。
 func (f *Fight) reap() {
+	for _, e := range f.Foes {
+		if e.HP <= 0 {
+			if spec := content.Foes[e.Kind]; spec.AI == "boss" && spec.Boss != nil && spec.Boss.Summon.ShieldPct > 0 {
+				for _, o := range f.Foes {
+					if o.HP > 0 && o.Kind == spec.Boss.Summon.Kind {
+						o.HP = 0
+					}
+				}
+			}
+		}
+	}
 	kept := f.Foes[:0]
 	for _, e := range f.Foes {
 		if e.HP > 0 {

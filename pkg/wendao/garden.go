@@ -130,9 +130,26 @@ func (s *Sect) normalizeGarden() {
 // ready 表示这块地上的作物到 now 已经熟了。
 func (p *Plot) ready(now int64) bool { return p.Crop != "" && now >= p.Ripe }
 
-// cropYield 是一茬作物的收成(不算丰收与被摘)：灵草、玄铁按灵田建筑等级加成。
+// cropYield 是一茬作物的收成(不算丰收与被摘)：灵草、玄铁按灵田建筑等级、灵田管事与山门纪事加成。
 func (s *Sect) cropYield(spec CropSpec) Cost {
-	return spec.Yield.scale(1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1))
+	return s.cropYieldAt(spec, s.Last)
+}
+
+func (s *Sect) cropYieldAt(spec CropSpec, now int64) Cost {
+	mult := 1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1)
+	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct(); bonusPct > 0 {
+		mult *= 1 + float64(bonusPct)/100
+	}
+	return spec.Yield.scale(mult)
+}
+
+// cropSeconds 返回种下一茬灵种的生长时间(秒)，受灵田管事缩短。
+func (s *Sect) cropSeconds(spec CropSpec, now int64) int64 {
+	cut := s.OfficerBonuses(now).GardenTimePct
+	if cut <= 0 {
+		return spec.Seconds
+	}
+	return max(int64(60), int64(math.Round(float64(spec.Seconds)*float64(100-cut)/100)))
 }
 
 func (s *Sect) plot(index int) (*Plot, error) {
@@ -159,7 +176,7 @@ func (s *Sect) plant(index int, crop string, now int64) ([]Ev, error) {
 	if err := s.pay(spec.Seed); err != nil {
 		return nil, err
 	}
-	*p = Plot{Crop: crop, Planted: now, Ripe: now + spec.Seconds}
+	*p = Plot{Crop: crop, Planted: now, Ripe: now + s.cropSeconds(spec, now)}
 	return s.spent(spec.Seed), nil
 }
 
@@ -200,7 +217,7 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 	spec, _ := CropOf(p.Crop)
 	bumper := s.Rng.Chance(bumperBase + waterBumper*len(p.Waters))
 	n := spec.N
-	yield := s.cropYield(spec)
+	yield := s.cropYieldAt(spec, now)
 	if bumper {
 		yield = yield.scale(2)
 		n++
@@ -322,7 +339,7 @@ func (s *Sect) PickFrom(visitor int, name string, index int, now int64) (Cost, e
 		return Cost{}, ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
-	taken := s.cropYield(spec).scale(pickShare)
+	taken := s.cropYieldAt(spec, now).scale(pickShare)
 	p.Picks = append(p.Picks, visitor)
 	p.Taken += int(pickShare * 100)
 	s.Garden.recordVisit(GardenVisit{Name: name, Kind: "pick", Crop: p.Crop, N: taken.Herb + taken.Ore, At: now})
@@ -393,7 +410,8 @@ func (s *Sect) gardenView(now int64) GardenView {
 			Picks: len(p.Picks), Taken: p.Taken})
 	}
 	for _, spec := range Crops {
-		spec.Yield = s.cropYield(spec)
+		spec.Seconds = s.cropSeconds(spec, now)
+		spec.Yield = s.cropYieldAt(spec, now)
 		v.Crops = append(v.Crops, spec)
 	}
 	return v

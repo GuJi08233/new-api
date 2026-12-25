@@ -1,0 +1,649 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from 'bun:test';
+
+const SEMI_KEYS = [
+  'Avatar',
+  'Badge',
+  'Banner',
+  'Button',
+  'Card',
+  'Checkbox',
+  'Collapse',
+  'ConfigProvider',
+  'Divider',
+  'Dropdown',
+  'Empty',
+  'Input',
+  'InputNumber',
+  'Modal',
+  'Pagination',
+  'Popover',
+  'Progress',
+  'Radio',
+  'RadioGroup',
+  'Select',
+  'Spin',
+  'Switch',
+  'TabPane',
+  'Table',
+  'Tabs',
+  'Tag',
+  'Toast',
+  'Tooltip',
+  'Typography',
+];
+
+function ensureSemiMock() {
+  const resolved = require.resolve('@douyinfe/semi-ui');
+  const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
+  const cached = require.cache[resolved];
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    SEMI_KEYS.some((key) => !(key in cached.exports))
+  ) {
+    delete require.cache[resolved];
+  }
+  mock.module('@douyinfe/semi-ui', () => {
+    const Button = ({ children, onClick, disabled, loading, ...props }) => (
+      <button
+        type='button'
+        data-testid={props['data-testid']}
+        aria-label={props['aria-label']}
+        onClick={onClick}
+        disabled={disabled || loading}
+      >
+        {children}
+      </button>
+    );
+    const Select = ({ children, value, onChange }) => (
+      <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+        {children}
+      </select>
+    );
+    Select.Option = ({ children, value }) => (
+      <option value={value}>{children}</option>
+    );
+    const Dropdown = ({ children }) => <>{children}</>;
+    Dropdown.Menu = ({ children }) => <div>{children}</div>;
+    Dropdown.Item = ({ children, onClick }) => (
+      <button type='button' onClick={onClick}>
+        {children}
+      </button>
+    );
+    const Collapse = ({ children }) => <div>{children}</div>;
+    Collapse.Panel = ({ children }) => <div>{children}</div>;
+    const Tabs = ({ children }) => <div>{children}</div>;
+    Tabs.TabPane = ({ children }) => <div>{children}</div>;
+    const Radio = ({ children, value }) => (
+      <label>
+        <input type='radio' value={value} readOnly />
+        {children}
+      </label>
+    );
+    Radio.Group = ({ children }) => <div>{children}</div>;
+    return {
+      Avatar: () => null,
+      Badge: ({ children }) => <span>{children}</span>,
+      Banner: ({ description, children }) => (
+        <div>
+          {description}
+          {children}
+        </div>
+      ),
+      Button,
+      Card: ({ children }) => <div>{children}</div>,
+      Checkbox: ({ children, checked, onChange }) => (
+        <label>
+          <input
+            type='checkbox'
+            checked={Boolean(checked)}
+            onChange={(e) =>
+              onChange?.({ target: { checked: e.target.checked } })
+            }
+          />
+          {children}
+        </label>
+      ),
+      Collapse,
+      ConfigProvider: ({ children }) => <>{children}</>,
+      Divider: () => <hr />,
+      Dropdown,
+      Empty: ({ description }) => <div>{description}</div>,
+      Input: (props) => <input {...props} />,
+      InputNumber: (props) => <input type='number' {...props} />,
+      Modal: ({ visible, children }) =>
+        visible ? <div>{children}</div> : null,
+      Pagination: () => null,
+      Popover: ({ children }) => <>{children}</>,
+      Progress: () => null,
+      Radio,
+      RadioGroup: Radio.Group,
+      Select,
+      Spin: ({ children }) => <div>{children}</div>,
+      Switch: () => null,
+      TabPane: Tabs.TabPane,
+      Table: () => null,
+      Tabs,
+      Tag: ({ children }) => <span>{children}</span>,
+      Toast: {
+        info: () => {},
+        success: () => {},
+        warning: () => {},
+        error: () => {},
+      },
+      Tooltip: ({ children }) => <>{children}</>,
+      Typography: { Text: ({ children }) => <span>{children}</span> },
+    };
+  });
+  globalThis[flag] = true;
+}
+
+let postOnceSpy = mock(async () => ({ data: {} }));
+
+let CodexPanel;
+let TopHud;
+let MapPanel;
+let WendaoContext;
+let DungeonTextProvider;
+let SectTextProvider;
+let i18n;
+
+beforeAll(async () => {
+  ensureSemiMock();
+  mock.module('../../../helpers', () => ({
+    showError: () => {},
+    API: {
+      get: () => Promise.resolve({ data: { success: true, data: {} } }),
+      post: () => Promise.resolve({ data: { success: true, data: {} } }),
+    },
+  }));
+  mock.module('../../../helpers/utils', () => ({
+    getUserIdFromLocalStorage: () => 42,
+  }));
+  mock.module('../common/api', () => ({
+    formatCoins: (v) => String(v ?? 0),
+    gameGet: async () => ({ data: {} }),
+    gamePost: async () => ({ data: {} }),
+    gamePostOnce: (...args) => postOnceSpy(...args),
+    requestReceiptFor: () => 'req-1',
+    settleRequestReceipt: () => {},
+  }));
+  mock.module('../common/sound', () => ({
+    playSound: () => {},
+  }));
+  mock.module('../common/effects', () => ({
+    AnimatedBalance: ({ value }) => <span>{value}</span>,
+    SoundToggle: () => <button type='button' aria-label='sound' />,
+    WinBanner: () => null,
+    announceWin: () => {},
+    celebrate: () => {},
+    setCelebrateContainer: () => {},
+  }));
+  i18n = i18next.createInstance();
+  await i18n.init({
+    lng: 'zh-CN',
+    fallbackLng: 'zh-CN',
+    resources: { 'zh-CN': { translation: {} } },
+    interpolation: { escapeValue: false },
+  });
+  const storeMod = await import('./store');
+  WendaoContext = storeMod.WendaoContext;
+  CodexPanel = (await import('./CodexPanel')).default;
+  TopHud = (await import('./TopHud')).default;
+  MapPanel = (await import('./journey/MapPanel')).default;
+  DungeonTextProvider = (await import('../dungeon/parts')).DungeonTextProvider;
+  SectTextProvider = (await import('../sect/parts')).SectTextProvider;
+});
+
+beforeEach(() => {
+  postOnceSpy = mock(async () => ({ data: {} }));
+});
+
+afterEach(() => {
+  postOnceSpy.mockReset();
+});
+
+const makeAchieveOverview = () => ({
+  total: 28,
+  done: 3,
+  claimed: 1,
+  unclaimed: 2,
+  titles: ['seal_forger'],
+  items: [
+    {
+      id: 'j_first_win',
+      category: 'journey',
+      done: true,
+      claimed: false,
+      progress: 1,
+      target: 1,
+      reward: { stone: 120, herb: 60 },
+      title: '',
+    },
+    {
+      id: 'j_reseal',
+      category: 'journey',
+      done: true,
+      claimed: true,
+      claimed_at: 1700000000,
+      progress: 1,
+      target: 1,
+      reward: { stone: 2000, rep: 120 },
+      pills: { marrow: 1 },
+      title: 'seal_forger',
+    },
+    {
+      id: 'c_forge_spirit',
+      category: 'cave',
+      done: true,
+      claimed: false,
+      progress: 1,
+      target: 1,
+      reward: { stone: 500, ore: 300 },
+      essence: 60,
+      title: '',
+    },
+    {
+      id: 'a_rift_floor3',
+      category: 'abyss',
+      done: false,
+      claimed: false,
+      progress: 1,
+      target: 3,
+      reward: { stone: 2000, ore: 800 },
+      rare: { lingzhi: 1 },
+      title: 'rift_breaker',
+    },
+  ],
+});
+
+const makeContext = (overrides = {}) => ({
+  heroState: {
+    loaded: true,
+    loading: false,
+    error: '',
+    res: { stone: 9000, herb: 1000, ore: 800, rep: 200 },
+    hero: {
+      class: 'ranger',
+      realm: 4,
+      layer: 9,
+      exp: 0,
+      need: 1000,
+      rate: 100,
+      now: 1700000000,
+      steps_open: true,
+      steps: 50,
+      title: 'seal_forger',
+      achieves: makeAchieveOverview(),
+      keys: {},
+      nodes: {},
+      open: [],
+      ready: {},
+    },
+  },
+  sectState: { sect: null },
+  balance: 0,
+  agenda: { todos: [] },
+  now: 1700000000,
+  openSheet: mock(() => {}),
+  patchState: mock(() => {}),
+  syncTravelHero: mock(async () => {}),
+  refreshAgenda: mock(() => {}),
+  notify: mock(() => {}),
+  triggerCelebrate: mock(() => {}),
+  hasActiveRules: false,
+  exitToGames: mock(() => {}),
+  ...overrides,
+});
+
+const wrap = (ctx, node) => (
+  <I18nextProvider i18n={i18n}>
+    <WendaoContext.Provider value={ctx}>{node}</WendaoContext.Provider>
+  </I18nextProvider>
+);
+
+describe('仙途图鉴与归墟海先行篇前端交互', () => {
+  test('TopHud 显示当前佩戴称号印记与未领图鉴红点，点击可打开图鉴抽屉', () => {
+    const ctx = makeContext();
+    let renderer;
+    act(() => {
+      renderer = create(wrap(ctx, <TopHud />));
+    });
+
+    const titleNode = renderer.root.findByProps({
+      'data-testid': 'wendao-hud-title',
+    });
+    expect(titleNode.children.join('')).toBe('重铸封印');
+
+    const badge = renderer.root.findByProps({
+      'data-testid': 'wendao-hud-codex-badge',
+    });
+    expect(badge.children.join('')).toBe('2');
+
+    const codexBtn = renderer.root.findByProps({
+      'data-testid': 'wendao-hud-codex',
+    });
+    act(() => {
+      codexBtn.props.onClick();
+    });
+    expect(ctx.openSheet).toHaveBeenCalledWith('codex');
+  });
+
+  test('CodexPanel 支持分类筛选、一键领取奖励并切换佩戴称号', async () => {
+    const ctx = makeContext();
+    postOnceSpy = mock(async (_url, body) => ({
+      data: {
+        hero: {
+          ...ctx.heroState.hero,
+          title:
+            body.action === 'set_title' ? body.item : ctx.heroState.hero.title,
+        },
+      },
+    }));
+
+    let renderer;
+    act(() => {
+      renderer = create(wrap(ctx, <CodexPanel />));
+    });
+
+    // 默认「全部」包含 4 条样例记录，可领取排在最前
+    const listBefore = renderer.root
+      .findByProps({ 'data-testid': 'codex-milestone-list' })
+      .findAll((n) => n.type === 'li');
+    expect(listBefore).toHaveLength(4);
+    expect(listBefore[0].props['data-testid']).toBe('codex-item-j_first_win');
+
+    // 切换到「洞府」分类
+    const caveTab = renderer.root.findByProps({
+      'data-testid': 'codex-tab-cave',
+    });
+    act(() => {
+      caveTab.props.onClick();
+    });
+    const caveItems = renderer.root
+      .findByProps({ 'data-testid': 'codex-milestone-list' })
+      .findAll((n) => n.type === 'li');
+    expect(caveItems).toHaveLength(1);
+    expect(caveItems[0].props['data-testid']).toBe('codex-item-c_forge_spirit');
+
+    // 点击领取洞府里程碑
+    const claimBtn = renderer.root.findByProps({
+      'data-testid': 'codex-claim-c_forge_spirit',
+    });
+    await act(async () => {
+      await claimBtn.props.onClick();
+    });
+    expect(postOnceSpy).toHaveBeenCalledWith(
+      '/api/game/wendao/hero/action',
+      { action: 'claim_achieve', item: 'c_forge_spirit' },
+      expect.any(Function),
+    );
+    expect(ctx.patchState).toHaveBeenCalled();
+
+    // 点击卸下称号（恢复默认）
+    const clearBtn = renderer.root.findByProps({
+      'data-testid': 'codex-title-clear',
+    });
+    await act(async () => {
+      await clearBtn.props.onClick();
+    });
+    expect(postOnceSpy).toHaveBeenCalledWith(
+      '/api/game/wendao/hero/action',
+      { action: 'set_title', item: '' },
+      expect.any(Function),
+    );
+  });
+
+  test('MapPanel 在第五章后独立渲染归墟海先行篇子图层，不污染第五章主线分母，且展示问心登顶共鸣徽记', () => {
+    const info = {
+      chapters: 5,
+      companion_max: 2,
+      nodes: [
+        {
+          id: 'c5_boss',
+          chapter: 4,
+          kind: 'boss',
+          requires: [],
+          enemies: ['patriarch'],
+          scale: [120, 105],
+          exp: 1000,
+          first: {},
+          repeat: {},
+        },
+        {
+          id: 'c5_epilogue',
+          chapter: 4,
+          kind: 'story',
+          requires: ['c5_boss'],
+          exp: 0,
+          first: {},
+          repeat: {},
+        },
+        {
+          id: 'gx_letter',
+          chapter: 4,
+          kind: 'story',
+          side: 'guixu_sea',
+          requires: ['c5_epilogue'],
+          exp: 0,
+          first: { stone: 800 },
+          repeat: {},
+        },
+        {
+          id: 'gx_tide',
+          chapter: 4,
+          kind: 'combat',
+          side: 'guixu_sea',
+          requires: ['gx_letter'],
+          enemies: ['abyss_guard', 'void_walker'],
+          scale: [132, 115],
+          exp: 400,
+          first: { stone: 3200 },
+          repeat: {},
+        },
+        {
+          id: 'gx_beacon',
+          chapter: 4,
+          kind: 'elite',
+          side: 'guixu_sea',
+          requires: ['gx_tide'],
+          enemies: ['soul_lord'],
+          scale: [132, 120],
+          exp: 1000,
+          first: { stone: 7500 },
+          repeat: {},
+        },
+        {
+          id: 'gx_warden',
+          chapter: 4,
+          kind: 'boss',
+          side: 'guixu_sea',
+          requires: ['gx_beacon'],
+          enemies: ['array_warden'],
+          scale: [122, 105],
+          exp: 2500,
+          first: { stone: 18000 },
+          repeat: {},
+        },
+        {
+          id: 'gx_stele',
+          chapter: 4,
+          kind: 'story',
+          side: 'guixu_sea',
+          requires: ['gx_warden'],
+          exp: 0,
+          first: { stone: 6000 },
+          repeat: {},
+          options: [
+            { key: 'inscribe', reward: { stone: 3000 } },
+            { key: 'preserve', reward: { herb: 2500 } },
+          ],
+        },
+        {
+          id: 'gx_trench',
+          chapter: 5,
+          kind: 'combat',
+          side: 'guixu_sea',
+          requires: ['gx_stele'],
+          enemies: ['abyss_guard', 'soul_eater'],
+          scale: [140, 120],
+          exp: 48000,
+          first: { stone: 4800 },
+          repeat: {},
+        },
+        {
+          id: 'gx_leviathan',
+          chapter: 5,
+          kind: 'elite',
+          side: 'guixu_sea',
+          requires: ['gx_trench'],
+          enemies: ['abyss_drake'],
+          scale: [140, 125],
+          exp: 120000,
+          first: { stone: 10500 },
+          repeat: {},
+        },
+        {
+          id: 'gx_throne',
+          chapter: 5,
+          kind: 'boss',
+          side: 'guixu_sea',
+          requires: ['gx_leviathan'],
+          enemies: ['array_warden'],
+          scale: [130, 110],
+          exp: 300000,
+          first: { stone: 26000 },
+          repeat: {},
+        },
+      ],
+    };
+    const hero = {
+      identity: 'loose',
+      realm: 4,
+      layer: 9,
+      steps: 50,
+      steps_open: true,
+      nodes: {
+        c5_boss: { clears: 1 },
+        c5_epilogue: { clears: 1 },
+        gx_letter: { clears: 1 },
+      },
+      open: ['gx_tide'],
+      ready: {},
+      companions: [],
+      repeats_left: 10,
+    };
+
+    const onSelect = mock(() => {});
+    const ctx = makeContext();
+    let renderer;
+    act(() => {
+      renderer = create(
+        wrap(
+          ctx,
+          <DungeonTextProvider>
+            <SectTextProvider>
+              <MapPanel
+                info={info}
+                hero={hero}
+                now={1700000000}
+                busy={false}
+                selected='c5_epilogue'
+                onSelect={onSelect}
+                onCloseNode={() => {}}
+                onVisit={() => {}}
+                onFight={() => {}}
+                onStory={() => {}}
+              />
+            </SectTextProvider>
+          </DungeonTextProvider>,
+        ),
+      );
+    });
+
+    // 第五章主图只计主线节点 (2/2)，不含归墟海子图层 5 节点
+    const progressEl = renderer.root.findByProps({
+      className: 'jn-map-progress na-tabular-nums',
+    });
+    expect(progressEl.children.join('')).toContain('2/2');
+
+    // 点击切换到归墟海先行篇子图层
+    const guixuTab = renderer.root.findByProps({
+      'data-testid': 'journey-layer-guixu',
+    });
+    act(() => {
+      guixuTab.props.onClick();
+    });
+
+    // 验证子图层画布、问心登顶共鸣徽记和全部 8 个节点渲染完整（含炼虚深海三节点）
+    expect(
+      renderer.root.findByProps({ 'data-testid': 'guixu-submap-canvas' }),
+    ).toBeTruthy();
+    expect(
+      renderer.root.findByProps({ 'data-testid': 'guixu-summit-badge' }),
+    ).toBeTruthy();
+    for (const id of [
+      'gx_letter',
+      'gx_tide',
+      'gx_beacon',
+      'gx_warden',
+      'gx_stele',
+      'gx_trench',
+      'gx_leviathan',
+      'gx_throne',
+    ]) {
+      expect(
+        renderer.root.findByProps({ 'data-testid': `gx-landmark-${id}` }),
+      ).toBeTruthy();
+    }
+
+    // 化神境(realm=4)下，炼虚深海节点明确展示「需突破炼虚境」门槛
+    const trenchStep = renderer.root.findByProps({
+      'data-testid': 'gx-step-gx_trench',
+    });
+    const trenchStatus = trenchStep.findByProps({
+      className: 'ql-step-status',
+    });
+    expect(trenchStatus.children.join('')).toContain('需突破炼虚境');
+
+    // 点选守阵古尊触发 onSelect('gx_warden')
+    const wardenLandmark = renderer.root.findByProps({
+      'data-testid': 'gx-landmark-gx_warden',
+    });
+    act(() => {
+      wardenLandmark.props.onClick();
+    });
+    expect(onSelect).toHaveBeenCalledWith('gx_warden');
+  });
+});

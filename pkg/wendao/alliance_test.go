@@ -108,3 +108,62 @@ func TestAllianceBossMechanicsAndGoals(t *testing.T) {
 	assert.Zero(t, stageMask)
 	assert.Zero(t, personalMask)
 }
+
+func TestAllianceGrandArraySummary(t *testing.T) {
+	empty := ComputeAllianceArray(nil, 0)
+	assert.Equal(t, AllianceArrayTotal, empty.Total)
+	assert.Zero(t, empty.Strokes)
+	assert.Zero(t, empty.Contributors)
+	assert.False(t, empty.Completed)
+	assert.Equal(t, []int{1, 3, 5}, empty.SoloSeals)
+	assert.Zero(t, empty.SealsLit)
+
+	mid := ComputeAllianceArray([]int{3, 0, 2, -1, 4}, 3)
+	assert.Equal(t, 9, mid.Strokes)
+	assert.Equal(t, 9, mid.RawStrokes)
+	assert.Equal(t, 9, mid.Nodes)
+	assert.Equal(t, 3, mid.MyStrokes)
+	assert.Equal(t, 3, mid.Contributors)
+	assert.Equal(t, 2, mid.SealsLit, "3 personal attacks lights seals 1 and 3")
+	assert.False(t, mid.Completed)
+
+	full := ComputeAllianceArray([]int{5, 5, 6}, 5)
+	assert.Equal(t, AllianceArrayTotal, full.Strokes, "strokes cap cleanly at AllianceArrayTotal")
+	assert.Equal(t, 16, full.RawStrokes)
+	assert.Equal(t, 3, full.SealsLit)
+	assert.True(t, full.Completed)
+}
+
+// 同门灵气互助：每日最多 3 次、同一位同门每天最多 1 次，发宗门灵石 80 + 声望 10，跨日自动重置。
+func TestAllianceDailySpiritAssist(t *testing.T) {
+	s := NewSect(55, 0)
+	used, assisted := s.AllianceAssistState("2026-10-31")
+	assert.Zero(t, used)
+	assert.Empty(t, assisted)
+
+	_, err := s.AssistAllianceMember(0, "2026-10-31")
+	assert.ErrorIs(t, err, ErrAction)
+
+	beforeStone, beforeRep := s.Res.Stone, s.Res.Rep
+	for i, targetId := range []int{101, 102, 103} {
+		evs, err := s.AssistAllianceMember(targetId, "2026-10-31")
+		require.NoError(t, err)
+		assert.NotEmpty(t, evs)
+		u, list := s.AllianceAssistState("2026-10-31")
+		assert.Equal(t, i+1, u)
+		assert.Contains(t, list, targetId)
+	}
+	assert.Equal(t, beforeStone+3*AllianceAssistReward.Stone, s.Res.Stone)
+	assert.Equal(t, beforeRep+3*AllianceAssistReward.Rep, s.Res.Rep)
+
+	_, err = s.AssistAllianceMember(101, "2026-10-31")
+	assert.ErrorIs(t, err, ErrUnavailable, "cannot assist same member twice in one day")
+	_, err = s.AssistAllianceMember(104, "2026-10-31")
+	assert.ErrorIs(t, err, ErrUnavailable, "daily assist limit is 3")
+
+	usedNext, assistedNext := s.AllianceAssistState("2026-11-01")
+	assert.Zero(t, usedNext)
+	assert.Empty(t, assistedNext)
+	_, err = s.AssistAllianceMember(101, "2026-11-01")
+	require.NoError(t, err)
+}

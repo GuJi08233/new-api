@@ -42,7 +42,7 @@ func TestOutpostRequiresFoundedSectAndReachedRegion(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable)
 
 	save := newOutpostSave(t)
-	for _, region := range []int{0, 5, -1} {
+	for _, region := range []int{0, len(Regions), -1} {
 		_, err = save.OutpostApply(OutpostAction{Type: "build", Region: region}, 0)
 		assert.ErrorIs(t, err, ErrAction)
 	}
@@ -63,9 +63,11 @@ func TestOutpostRequiresFoundedSectAndReachedRegion(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable)
 	assert.Equal(t, after, save.Sect.Res)
 	view := save.OutpostView(0)
-	require.Len(t, view.Regions, 4)
+	require.Len(t, view.Regions, 5)
 	assert.True(t, view.Regions[0].Built)
 	assert.True(t, view.Regions[0].Reached)
+	assert.Equal(t, 5, view.Regions[4].Region)
+	assert.Equal(t, 5, view.Regions[4].BuildHall)
 	assert.Empty(t, view.Regions[0].Members)
 	assert.Zero(t, view.Total)
 	assert.Empty(t, view.Busy)
@@ -77,6 +79,30 @@ func TestOutpostRequiresFoundedSectAndReachedRegion(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCost)
 	assert.Empty(t, poor.Sect.Outposts)
 	assert.Equal(t, 1999, poor.Sect.Res.Stone)
+
+	// 归墟海(地域 5)下院需主殿 >= 5 级且通过退潮礁滩(gx_tide)，支持同样 1-3 级升级并产出更高资源。
+	gx := newOutpostSave(t)
+	gx.Sect.Res = Cost{Stone: 60000, Herb: 20000, Ore: 20000, Rep: 2000}
+	gx.Hero.Nodes["gx_tide"] = &NodeRecord{Clears: 1}
+	gx.Sect.Buildings[BuildingHall] = 4
+	_, err = gx.OutpostApply(OutpostAction{Type: "build", Region: 5}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable, "Region 5 outpost requires Hall >= 5")
+
+	gx.Sect.Buildings[BuildingHall] = 5
+	delete(gx.Hero.Nodes, "gx_tide")
+	_, err = gx.OutpostApply(OutpostAction{Type: "build", Region: 5}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable, "Region 5 outpost requires gx_tide cleared")
+
+	gx.Hero.Nodes["gx_tide"] = &NodeRecord{Clears: 1}
+	outpostAct(t, gx, OutpostAction{Type: "build", Region: 5}, 0)
+	outpostAct(t, gx, OutpostAction{Type: "station", Region: 5, Disciple: gx.Sect.Disciples[0].Id}, 0)
+	gxRate := gx.OutpostView(0).Regions[4].Rate
+	assert.Greater(t, gxRate.Stone, 0.0)
+	assert.Greater(t, gxRate.Ore, 0.0)
+	gx.Sect.Buildings[BuildingHall] = 7
+	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5}, 0)
+	outpostAct(t, gx, OutpostAction{Type: "upgrade", Region: 5}, 0)
+	assert.Equal(t, 3, gx.OutpostView(0).Regions[4].Level)
 }
 
 // 派驻占用固定名额，召回核对本次 token。召回不恢复旧工位，不能用旧页召回后来重新派驻的弟子。

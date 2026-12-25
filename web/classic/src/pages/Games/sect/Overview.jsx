@@ -31,6 +31,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DailyPanel from './DailyPanel';
+import OfficersPanel from './OfficersPanel';
+import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
   CostChips,
   canAfford,
@@ -131,6 +133,8 @@ const Overview = ({ sect, now, busy, act }) => {
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
   return (
     <div className='sc-overview'>
+      <PendingStoryCard sect={sect} busy={busy} act={act} />
+      <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
       <DailyPanel sect={sect} busy={busy} act={act} />
       <h4 className='sc-heading'>
@@ -194,6 +198,7 @@ const Overview = ({ sect, now, busy, act }) => {
           );
         })}
       </div>
+      <ChroniclesStele sect={sect} now={now} />
       <h4 className='sc-heading'>{t('宗门大事记')}</h4>
       {sect.log.length === 0 ? (
         <p className='sc-muted'>{t('宗门初立，还没有大事')}</p>

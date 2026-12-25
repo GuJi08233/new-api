@@ -11,12 +11,12 @@ import (
 func TestMeditationNeedsAReachedRegion(t *testing.T) {
 	save := looseSave(t)
 	view := save.MeditationView(1000)
-	assert.Equal(t, []bool{true, false, false, false, false}, view.Available)
-	assert.Equal(t, []int{65, 70, 75, 80, 85}, view.Bonuses)
-	assert.InDeltaSlice(t, []float64{82.5, 85, 87.5, 90, 92.5}, view.Rates, 1e-9)
+	assert.Equal(t, []bool{true, false, false, false, false, false}, view.Available)
+	assert.Equal(t, []int{65, 70, 75, 80, 85, 95}, view.Bonuses)
+	assert.InDeltaSlice(t, []float64{82.5, 85, 87.5, 90, 92.5, 97.5}, view.Rates, 1e-9)
 	assert.Nil(t, view.Active)
 	assert.ErrorIs(t, save.StartMeditation(-1, 1000), ErrAction)
-	assert.ErrorIs(t, save.StartMeditation(5, 1000), ErrAction)
+	assert.ErrorIs(t, save.StartMeditation(len(Regions), 1000), ErrAction)
 	save.Hero.Realm = 1
 	assert.ErrorIs(t, save.StartMeditation(1, 1000), ErrUnavailable)
 	save.Hero.Nodes["c2_arrive"] = &NodeRecord{Clears: 1}
@@ -180,4 +180,18 @@ func TestMeditationSaveUpgradeAndRoundTrip(t *testing.T) {
 	assert.Equal(t, save.MeditationView(123), again.MeditationView(123))
 	require.NoError(t, again.LeaveMeditation(again.Hero.Meditation.Token, 123+3600))
 	assert.Equal(t, 82.5, again.Hero.Exp)
+}
+
+// 归墟星脉(地域 5)打坐提供 +95% 自然闭关倍率，需通过退潮礁滩或突破炼虚境后入座。
+func TestMeditationGuixuSpiritVeinGrants95Pct(t *testing.T) {
+	save := looseSave(t)
+	save.Hero.Realm = 4
+	assert.ErrorIs(t, save.StartMeditation(5, 1000), ErrUnavailable)
+	save.Hero.Nodes["gx_tide"] = &NodeRecord{Clears: 1}
+	require.NoError(t, save.StartMeditation(5, 1000))
+	view := save.MeditationView(1000)
+	require.NotNil(t, view.Active)
+	assert.Equal(t, 5, view.Active.Region)
+	assert.Equal(t, 95, view.Active.BonusPct)
+	assert.InDelta(t, save.Hero.CultivateRate(save.Sect)*1.95, view.Active.Rate, 1e-9)
 }

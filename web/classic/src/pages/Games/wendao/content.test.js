@@ -43,20 +43,32 @@ import {
   getRoomText,
 } from './cave/text';
 import {
+  GUIXU_SEA_NODES,
+  GUIXU_SEA_SIDE,
+  QINGLAN_LAMP_NODES,
+  QINGLAN_LAMP_SIDE,
   getCast,
   getChapterText,
+  getCodexText,
+  getCodexTitleNames,
+  getGuixuEnemyNames,
+  getGuixuSeaMeta,
   getKeyText,
   getNodeText,
+  getPostEpilogueHint,
+  getQinglanLampMeta,
   getSideText,
   getSignText,
+  storyLines,
 } from './journey/text';
+import { hasQinglanRune } from './journey/QinglanArt';
 
 // 只核对文案在不在，不用真的翻译。
 const t = (key) => key;
 
 const nodes = getNodeText(t);
 const cast = getCast(t);
-const enemyNames = getEnemyNames(t);
+const enemyNames = { ...getEnemyNames(t), ...getGuixuEnemyNames(t) };
 
 // 每条检查都把问题收成一张单子，失败时一次看到全部缺漏。
 describe('问道的内容在前端都有文案与画像', () => {
@@ -154,15 +166,28 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(Object.keys(nodes).filter((id) => !known.has(id))).toEqual([]);
   });
 
-  test('同一章的节点在地图上不挤在一起', () => {
+  test('同一图层内的节点在地图上不挤在一起（井底回灯旧井初访与回访有意共用同一地标）', () => {
     // 坐标是底图的百分比。底图 800×520，按 720px 宽算，横向 8 个单位约 58px、纵向 11 个单位约 51px，大约是一个节点
     // (圆点加下面的名字)占的地方，两个节点横竖都靠得比这还近就会叠在一起。
+    // qinglan_lamp 与 guixu_sea 均在独立子图层中渲染，其中 ql_well 与 ql_return 合并在落枫镇旧井 (18,72)。
+    const layerOf = (node) =>
+      node.side === QINGLAN_LAMP_SIDE
+        ? QINGLAN_LAMP_SIDE
+        : node.side === GUIXU_SEA_SIDE
+          ? GUIXU_SEA_SIDE
+          : `ch${node.chapter}`;
     const problems = [];
     const shown = content.nodes.filter((node) => nodes[node.id]);
     for (let i = 0; i < shown.length; i++) {
       for (let j = i + 1; j < shown.length; j++) {
         const [a, b] = [shown[i], shown[j]];
-        if (a.chapter !== b.chapter) continue;
+        if (layerOf(a) !== layerOf(b)) continue;
+        if (
+          (a.id === 'ql_well' && b.id === 'ql_return') ||
+          (a.id === 'ql_return' && b.id === 'ql_well')
+        ) {
+          continue;
+        }
         const [p, q] = [nodes[a.id], nodes[b.id]];
         if (Math.abs(p.x - q.x) < 8 && Math.abs(p.y - q.y) < 11) {
           problems.push(`${a.id}(${p.x},${p.y}) 与 ${b.id}(${q.x},${q.y})`);
@@ -170,6 +195,106 @@ describe('问道的内容在前端都有文案与画像', () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  test('青岚山「井底回灯」坐标、分支、三纹刻纹图符、缺失选择兜底与结局后身份提示完整', () => {
+    const meta = getQinglanLampMeta(t);
+    expect(nodes.ql_well.x).toBe(18);
+    expect(nodes.ql_well.y).toBe(72);
+    expect(nodes.ql_pavilion.x).toBe(43);
+    expect(nodes.ql_pavilion.y).toBe(32);
+    expect(nodes.ql_cave.x).toBe(78);
+    expect(nodes.ql_cave.y).toBe(30);
+    expect(nodes.ql_return.x).toBe(18);
+    expect(nodes.ql_return.y).toBe(72);
+
+    expect(meta.runes.map((r) => r.key)).toEqual(['pine', 'moon', 'spring']);
+    for (const rune of meta.runes) {
+      expect(rune.label).toBeTruthy();
+      expect(hasQinglanRune(rune.key)).toBe(true);
+    }
+
+    for (const id of QINGLAN_LAMP_NODES) {
+      expect(nodes[id]?.place).toBeTruthy();
+    }
+
+    // 缺少历史 ql_well.pick 时，不静默回落到 lamp 分支。
+    const missingPavilion = storyLines('ql_pavilion', nodes.ql_pavilion, {
+      ql_well: { clears: 1, pick: '' },
+      ql_pavilion: { clears: 1 },
+    });
+    expect(missingPavilion.some((l) => l.text.includes('无法读取旧井'))).toBe(
+      true,
+    );
+    expect(missingPavilion.some((l) => l.text.includes('泉出石隙'))).toBe(
+      false,
+    );
+
+    const missingCave = storyLines('ql_cave', nodes.ql_cave, {
+      ql_well: { clears: 1, pick: '' },
+      ql_cave: { clears: 1, pick: '' },
+    });
+    expect(missingCave.some((l) => l.text.includes('无法读取旧井'))).toBe(true);
+
+    const missingReturn = storyLines('ql_return', nodes.ql_return, {
+      ql_well: { clears: 1 },
+      ql_return: { clears: 1 },
+    });
+    expect(missingReturn.some((l) => l.text.includes('无法读取旧井'))).toBe(
+      true,
+    );
+    expect(missingReturn.some((l) => l.text.includes('挂起了一串小灯'))).toBe(
+      false,
+    );
+
+    // 结局后三种身份提示均有效。
+    for (const identity of ['loose', 'disciple', 'master']) {
+      expect(getPostEpilogueHint(t, identity)).toBeTruthy();
+    }
+  });
+
+  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 28 项仙途图鉴文案完整', () => {
+    const gxMeta = getGuixuSeaMeta(t);
+    expect(gxMeta.title).toBeTruthy();
+    expect(GUIXU_SEA_NODES).toHaveLength(8);
+    for (const id of GUIXU_SEA_NODES) {
+      expect(nodes[id]?.name).toBeTruthy();
+      expect(nodes[id]?.place).toBeTruthy();
+    }
+    expect(hasEnemyArt('array_warden')).toBe(true);
+    expect(hasEnemyArt('array_node')).toBe(true);
+    expect(hasEnemyArt('gx_leviathan')).toBe(true);
+    expect(hasEnemyArt('mirror_cultivator')).toBe(true);
+    expect(enemyNames.array_warden).toBeTruthy();
+    expect(enemyNames.array_node).toBeTruthy();
+    expect(enemyNames.gx_leviathan).toBeTruthy();
+    expect(enemyNames.mirror_cultivator).toBeTruthy();
+
+    // 问心登顶(steps >= 50) 在第一块界碑触发额外对白，未登顶时不触发。
+    const baseLines = storyLines(
+      'gx_stele',
+      nodes.gx_stele,
+      { gx_stele: { clears: 1, pick: 'inscribe' } },
+      { steps: 40 },
+    );
+    const summitLines = storyLines(
+      'gx_stele',
+      nodes.gx_stele,
+      { gx_stele: { clears: 1, pick: 'inscribe' } },
+      { steps: 50 },
+    );
+    expect(summitLines.length).toBeGreaterThan(baseLines.length);
+    expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
+
+    // 28 项仙途图鉴文案与称号名表完整
+    const codexText = getCodexText(t);
+    expect(Object.keys(codexText)).toHaveLength(28);
+    for (const [id, entry] of Object.entries(codexText)) {
+      expect(entry.name, `codex ${id} name`).toBeTruthy();
+      expect(entry.desc, `codex ${id} desc`).toBeTruthy();
+    }
+    const titleNames = getCodexTitleNames(t);
+    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(21);
   });
 
   test('节点与问心阶上的敌人都有名字与画像', () => {

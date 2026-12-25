@@ -18,10 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Gem, PawPrint } from 'lucide-react';
+import { Gem, Hammer, PawPrint } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { formatAmount } from '../../sect/parts';
+import { getEquipElementText, getEquipSetNames } from '../cave/text';
 import { activeModsList } from '../doufa/text';
 import { getStatPartNames } from './text';
 
@@ -36,11 +37,25 @@ const formatModChips = (mods, t) => {
 // 属性来源：最大生命、开战力量与护体、闭关速度各由哪些来源加起来。数与来源都来自服务端(hero.sheet、hero.rate)，这里只
 // 负责写出来：祭炼标「佩戴」(换下法宝就没有)，丹药的药力标还管几场，没标的都是永久的；超过战斗上限的部分不生效，单独
 // 写一句。
-const StatSheet = ({ sheet, rate, hp, mods, beastMods, relicBonuses }) => {
+const StatSheet = ({
+  sheet,
+  rate,
+  hp,
+  mods,
+  beastMods,
+  relicBonuses,
+  equipSummary,
+}) => {
   const { t } = useTranslation();
   const dungeonText = useDungeonText();
   const names = getStatPartNames(t);
+  const elementNames = getEquipElementText(t);
+  const setNames = getEquipSetNames(t);
   const beastChips = formatModChips(beastMods, t);
+  const eq = equipSummary || sheet?.equip || null;
+  const equipChips = formatModChips(eq?.total_mods, t);
+  const equippedCount = eq?.equipped ? Object.keys(eq.equipped).length : 0;
+  const activeSets = eq?.sets || [];
   const activeRelics = (relicBonuses || []).filter((item) => {
     const modItems = formatModChips(item.mods, t);
     return (
@@ -151,6 +166,34 @@ const StatSheet = ({ sheet, rate, hp, mods, beastMods, relicBonuses }) => {
           )}
         </dd>
       </div>
+      {(equippedCount > 0 ||
+        equipChips.length > 0 ||
+        activeSets.length > 0) && (
+        <div className='jn-sheet-row' data-testid='stat-sheet-equip'>
+          <dt>{t('本命法器与套装')}</dt>
+          <dd className='jn-sheet-parts jn-sheet-span'>
+            <div className='jn-sheet-bonuses'>
+              <span className='jn-sheet-bonus-tag'>
+                <Hammer size={12} aria-hidden />
+                {t('已穿戴 {{n}} / 4 件', { n: equippedCount })}
+                {eq?.score > 0 ? ` · ${t('评分 {{n}}', { n: eq.score })}` : ''}
+                {equipChips.length > 0 ? `：${equipChips.join(' · ')}` : ''}
+              </span>
+              {activeSets.map((setBonus) => (
+                <span
+                  key={`${setBonus.element}-${setBonus.pieces}`}
+                  className='jn-sheet-bonus-tag'
+                >
+                  {elementNames[setBonus.element]} ·{' '}
+                  {setNames[setBonus.element]}{' '}
+                  {t('{{n}}件', { n: setBonus.pieces })}：
+                  {formatModChips(setBonus.mods, t).join(' · ')}
+                </span>
+              ))}
+            </div>
+          </dd>
+        </div>
+      )}
       {(beastChips.length > 0 || activeRelics.length > 0) && (
         <div className='jn-sheet-row'>
           <dt>{t('额外被动')}</dt>

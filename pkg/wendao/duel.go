@@ -2,9 +2,11 @@ package wendao
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
 // 斗法契约：世界上要打的斗法都是契约——入门试炼(拜入正道宗门要先过的一场)、宗门任务(宗门弟子每天的差事，给贡献)、悬赏
@@ -16,9 +18,10 @@ import (
 // 入门试炼每天五次；第二天榜单整个换一批。
 
 const (
-	DuelTrial  = "trial"
-	DuelTask   = "task"
-	DuelBounty = "bounty"
+	DuelTrial    = "trial"
+	DuelTask     = "task"
+	DuelBounty   = "bounty"
+	DuelKindSpar = "spar"
 	// BountySlots、TaskSlots 是悬赏榜与宗门每天发几张；ContractTries 是每张最多挑战几次，TrialTries 是每个宗门的入门试炼
 	// 每天最多几次。
 	BountySlots   = 3
@@ -27,10 +30,16 @@ const (
 	TrialTries    = 5
 	// MaxTier 是契约难度的最高档：一清剿、二讨伐、三斩首。
 	MaxTier = 3
+	// SparDailyRewardWins 是每天前几次道友镜像切磋胜利发宗门资源与器魂，之后仍可无限友谊切磋。
+	SparDailyRewardWins = 3
+	// SparFoeId 是道友镜像切磋的对手标识(pkg/doufa/content.json)。
+	SparFoeId         = "mirror_cultivator"
+	SparRewardRep     = 15
+	SparRewardEssence = 15
 )
 
-// Region 是世界地图上的一个地域：第 i 个地域在主角到第 i 个境界时开放，对应第 i+1 章。Sect 是山门在这里的正道宗门，
-// Rooms、Foes、Elite、Boss 是这里的契约用的房间模板与敌人，五个地域与历练共用自己的敌人表。
+// Region 是世界地图上的一个地域：第 i 个地域在主角到第 i 个境界时开放，对应第 i+1 章；地域 5 为归墟海。
+// Sect 是山门在这里的正道宗门，Rooms、Foes、Elite、Boss 是这里的契约用的房间模板与敌人，各地域与历练共用自己的敌人表。
 type Region struct {
 	Id    string   `json:"id"`
 	Sect  string   `json:"sect,omitempty"`
@@ -40,7 +49,7 @@ type Region struct {
 	Boss  string   `json:"-"`
 }
 
-// Regions 是五个地域：青岚山、赤霞原、北冥寒渊、万妖林、九幽，与剧情的五章一一对应。
+// Regions 是六个地域：青岚山、赤霞原、北冥寒渊、万妖林、九幽、归墟海。
 var Regions = [...]Region{
 	{Id: "qinglan", Sect: "tianjian", Rooms: []string{"glade", "bamboo"}, Foes: []string{"slime", "skeleton", "moth", "goblin", "gargoyle"},
 		Elite: "goblin_chief", Boss: "slime_king"},
@@ -52,6 +61,8 @@ var Regions = [...]Region{
 		Elite: "bear", Boss: "fox_emperor"},
 	{Id: "jiuyou", Rooms: []string{"altar", "frost"}, Foes: []string{"nether_hound", "hungry_ghost", "abyss_guard", "soul_eater"},
 		Elite: "judge", Boss: "patriarch"},
+	{Id: "guixu", Rooms: []string{"altar", "frost"}, Foes: []string{"abyss_guard", "void_walker", "soul_eater"},
+		Elite: "soul_lord", Boss: "array_warden"},
 }
 
 // trialWaves 是各宗门的入门试炼：一间房、两波敌人，按各宗的路数挑的敌人。敌人强度按第一个地域的一档算。
@@ -75,19 +86,22 @@ type Contract struct {
 	Merit  int    `json:"merit,omitempty"`
 }
 
-// Duel 是进行中的一场：Kind、Id 指哪张契约(入门试炼的 Id 是宗门)，Seed 与 Setup 是发给浏览器的种子与开局，Issued 是发出的
-// 时间(秒)，提交时不能早于"帧数 ÷ 60"秒的八成。Token 绑定结算与放弃的场次，RequestId 只用于重发该次开局。
+// Duel 是进行中的一场：Kind、Id 指哪张契约(入门试炼的 Id 是宗门，切磋的 Id 是对方用户编号)，Seed 与 Setup 是发给浏览器的
+// 种子与开局，Issued 是发出的时间(秒)，提交时不能早于"帧数 ÷ 60"秒的八成。Token 绑定结算与放弃的场次，RequestId 只用于重发该次开局。
 type Duel struct {
-	Kind      string      `json:"kind"`
-	Id        string      `json:"id"`
-	Seed      uint32      `json:"seed"`
-	Setup     doufa.Setup `json:"setup"`
-	Issued    int64       `json:"issued"`
-	Token     string      `json:"token"`
-	RequestId string      `json:"request_id,omitempty"`
+	Kind        string      `json:"kind"`
+	Id          string      `json:"id"`
+	Seed        uint32      `json:"seed"`
+	Setup       doufa.Setup `json:"setup"`
+	Issued      int64       `json:"issued"`
+	Token       string      `json:"token"`
+	RequestId   string      `json:"request_id,omitempty"`
+	TargetRealm int         `json:"target_realm,omitempty"`
+	TargetName  string      `json:"target_name,omitempty"`
 }
 
-// DuelBook 是主角手上的斗法契约：今天的悬赏榜与宗门任务、每个宗门的入门试炼今天用了几次、进行中的一场。Rng 是榜单的随机数。
+// DuelBook 是主角手上的斗法契约：今天的悬赏榜与宗门任务、每个宗门的入门试炼今天用了几次、进行中的一场，以及今天道友镜像切磋
+// 的获胜次数。Rng 是榜单的随机数。
 type DuelBook struct {
 	Day      string         `json:"day"`
 	Rng      uint32         `json:"rng"`
@@ -95,6 +109,8 @@ type DuelBook struct {
 	Tasks    []*Contract    `json:"tasks,omitempty"`
 	Trials   map[string]int `json:"trials,omitempty"`
 	Active   *Duel          `json:"active,omitempty"`
+	SparDay  string         `json:"spar_day,omitempty"`
+	SparWins int            `json:"spar_wins,omitempty"`
 }
 
 func (b *DuelBook) rand(n int) int {
@@ -114,10 +130,26 @@ func (sv *Save) book() *DuelBook {
 	return sv.Duels
 }
 
-// RegionOpen 表示主角的境界够得着第 i 个地域。
-func (h *Hero) RegionOpen(i int) bool { return i >= 0 && i < len(Regions) && h.Realm >= i }
+// RegionOpen 表示主角的境界够得着第 i 个地域；归墟海(地域 5)在突破炼虚或走过退潮礁滩(gx_tide)后开放。
+func (h *Hero) RegionOpen(i int) bool {
+	if i < 0 || i >= len(Regions) {
+		return false
+	}
+	if i == 5 {
+		return h.Realm >= 5 || h.cleared("gx_tide") > 0
+	}
+	return h.Realm >= i
+}
 
-// RollDuels 把契约换到 day 这一天：整个榜单换一批，入门试炼的次数清零，昨天没打完的一场作废。没有主角、已经是今天时什么都不做。
+func (b *DuelBook) rollSparDay(day string) {
+	if day == "" || b.SparDay == day {
+		return
+	}
+	b.SparDay = day
+	b.SparWins = 0
+}
+
+// RollDuels 把契约换到 day 这一天：整个榜单换一批，入门试炼与镜像切磋的当日计数清零，昨天没打完的一场作废。没有主角、已经是今天时什么都不做。
 // 榜单由存档里的随机数决定，没写回存档时再算一遍结果相同，所以只读的接口可以在一份副本上先算。
 func (sv *Save) RollDuels(day string) {
 	b := sv.book()
@@ -136,6 +168,7 @@ func (sv *Save) RollDuels(day string) {
 		}
 	}
 	b.Day, b.Trials, b.Active = day, nil, nil
+	b.rollSparDay(day)
 	b.Bounties, b.Tasks = nil, nil
 	for i := 1; i <= BountySlots; i++ {
 		b.Bounties = append(b.Bounties, sv.newContract(DuelBounty, fmt.Sprintf("b%d", i)))
@@ -148,7 +181,7 @@ func (sv *Save) RollDuels(day string) {
 // newContract 排一张契约：地域取最远开放的那个或再近一个，难度随机；报酬按地域与难度涨。
 func (sv *Save) newContract(kind, id string) *Contract {
 	b := sv.book()
-	realm := sv.Hero.Realm
+	realm := min(max(sv.Hero.Realm, 0), len(Regions)-1)
 	region := realm - b.rand(min(realm+1, 2))
 	tier := 1 + b.rand(MaxTier)
 	c := &Contract{Id: id, Kind: kind, Region: region, Tier: tier, Tries: ContractTries}
@@ -270,8 +303,71 @@ func (b *DuelBook) contractSetup(c *Contract) doufa.Setup {
 	return doufa.Setup{Room: room, Waves: out, Scale: doufa.FoeScale{HP: 90 + 12*c.Tier + 8*c.Region, Dmg: 85 + 8*c.Tier + 5*c.Region}}
 }
 
+// SparTarget 是镜像切磋的目标道友快照：由服务端从目标玩家的问道存档读出。
+type SparTarget struct {
+	UserId int
+	Name   string
+	Class  string
+	Realm  int
+	Layer  int
+}
+
+// SparSetup 按目标道友的境界、层数与流派确定性地排出一波镜像切磋开局。
+func SparSetup(target SparTarget) doufa.Setup {
+	realm := min(max(target.Realm, 0), len(Regions)-1)
+	layer := min(max(target.Layer, 1), MaxLayer)
+	hp := 85 + realm*22 + (layer-1)*2
+	dmg := 80 + realm*15 + (layer-1)*2
+	switch target.Class {
+	case dungeon.ClassWarrior:
+		hp += 10
+		dmg += 5
+	case dungeon.ClassMage:
+		hp -= 5
+		dmg += 14
+	case dungeon.ClassRanger:
+		dmg += 10
+	}
+	room := Regions[realm].Rooms[0]
+	return doufa.Setup{
+		Room:  room,
+		Waves: [][]doufa.Group{{{Foe: SparFoeId, N: 1}}},
+		Scale: doufa.FoeScale{HP: min(max(hp, 50), 500), Dmg: min(max(dmg, 50), 400)},
+	}
+}
+
+// SparReward 返回当日有奖镜像切磋获胜时的宗门资源与器魂(不发游戏币)。
+func SparReward(targetRealm int) (Cost, int) {
+	realm := max(targetRealm, 0)
+	return Cost{Stone: 120 + realm*40, Rep: SparRewardRep}, SparRewardEssence
+}
+
+// StartSpar 向另一位已建主角的道友发起异步灵识镜像切磋：与契约共用 Active 与重放核对流程，每日无次数上限，前 SparDailyRewardWins 次获胜有奖。
+func (sv *Save) StartSpar(target SparTarget, seed uint32, now int64) (*Duel, error) {
+	b := sv.book()
+	if sv.Hero == nil || b.Active != nil || sv.Hero.Battle != nil || sv.Hero.Travel != nil || sv.Hero.Meditation != nil {
+		return nil, ErrUnavailable
+	}
+	if target.UserId <= 0 {
+		return nil, ErrAction
+	}
+	realm := min(max(target.Realm, 0), len(Regions)-1)
+	setup := sv.Hero.duelSetup(SparSetup(target))
+	b.Active = &Duel{
+		Kind:        DuelKindSpar,
+		Id:          strconv.Itoa(target.UserId),
+		Seed:        seed,
+		Setup:       setup,
+		Issued:      now,
+		Token:       common.GetUUID(),
+		TargetRealm: realm,
+		TargetName:  target.Name,
+	}
+	return b.Active, nil
+}
+
 // FinishDuel 记下打完的这一场(f 是服务端重放出来的结果)：这一场不管输赢都结束；赢了按种类给东西——入门试炼拜入那个宗门，
-// 宗门任务记贡献并给一点灵石，悬赏给宗门资源，那张契约算完成。
+// 宗门任务记贡献并给一点灵石，悬赏给宗门资源，镜像切磋每日首三次获胜给灵石、声望与器魂，那张契约算完成。
 func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 	b := sv.book()
 	duel := b.Active
@@ -283,6 +379,23 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 		return []Ev{{K: "duel_lost", S: duel.Kind}}, nil
 	}
 	evs := []Ev{{K: "duel_won", S: duel.Kind}}
+	if duel.Kind == DuelKindSpar {
+		if b.Day != "" {
+			b.rollSparDay(b.Day)
+		}
+		if b.SparWins < SparDailyRewardWins {
+			b.SparWins++
+			reward, essence := SparReward(duel.TargetRealm)
+			if sv.Sect != nil {
+				evs = append(evs, sv.Sect.gain(reward)...)
+			}
+			if essence > 0 && sv.Hero != nil {
+				sv.Hero.Essence += essence
+				evs = append(evs, Ev{K: "essence", N: essence})
+			}
+		}
+		return evs, nil
+	}
 	if duel.Kind == DuelTrial {
 		if err := sv.JoinSect(duel.Id, now); err != nil {
 			return nil, err
@@ -314,22 +427,25 @@ func (sv *Save) GiveUpDuel() error {
 }
 
 // DuelView 是契约在页面上的样子：今天的悬赏、宗门任务(宗门弟子才有)、每个宗门的入门试炼用了几次、进行中的是哪一张(不带
-// 种子与开局：只有接下契约的那次回应里有)，每个地域主角够不够得着，以及出战的法宝与法术。
+// 种子与开局：只有接下契约的那次回应里有)，每个地域主角够不够得着，以及出战的法宝与法术、今日切磋有奖胜场。
 type DuelView struct {
-	Day      string         `json:"day"`
-	Bounties []*Contract    `json:"bounties"`
-	Tasks    []*Contract    `json:"tasks"`
-	Trials   map[string]int `json:"trials"`
-	Active   *ActiveDuel    `json:"active,omitempty"`
-	Open     []bool         `json:"open"`
-	Arms     ArmsView       `json:"arms"`
+	Day       string         `json:"day"`
+	Bounties  []*Contract    `json:"bounties"`
+	Tasks     []*Contract    `json:"tasks"`
+	Trials    map[string]int `json:"trials"`
+	Active    *ActiveDuel    `json:"active,omitempty"`
+	Open      []bool         `json:"open"`
+	Arms      ArmsView       `json:"arms"`
+	SparWins  int            `json:"spar_wins"`
+	SparLimit int            `json:"spar_limit"`
 }
 
 // ActiveDuel 是进行中那一场的概况。
 type ActiveDuel struct {
-	Kind  string `json:"kind"`
-	Id    string `json:"id"`
-	Token string `json:"token"`
+	Kind       string `json:"kind"`
+	Id         string `json:"id"`
+	Token      string `json:"token"`
+	TargetName string `json:"target_name,omitempty"`
 }
 
 // DuelView 是主角现在的契约；没有主角时为 nil。
@@ -338,12 +454,25 @@ func (sv *Save) DuelView() *DuelView {
 		return nil
 	}
 	b := sv.book()
-	v := &DuelView{Day: b.Day, Bounties: b.Bounties, Tasks: []*Contract{}, Trials: b.Trials, Open: make([]bool, len(Regions)), Arms: sv.Hero.ArmsView()}
+	sparWins := 0
+	if b.SparDay == b.Day {
+		sparWins = b.SparWins
+	}
+	v := &DuelView{
+		Day:       b.Day,
+		Bounties:  b.Bounties,
+		Tasks:     []*Contract{},
+		Trials:    b.Trials,
+		Open:      make([]bool, len(Regions)),
+		Arms:      sv.Hero.ArmsView(),
+		SparWins:  sparWins,
+		SparLimit: SparDailyRewardWins,
+	}
 	if sv.Identity() == "disciple" {
 		v.Tasks = b.Tasks
 	}
 	if b.Active != nil {
-		v.Active = &ActiveDuel{Kind: b.Active.Kind, Id: b.Active.Id, Token: b.Active.Token}
+		v.Active = &ActiveDuel{Kind: b.Active.Kind, Id: b.Active.Id, Token: b.Active.Token, TargetName: b.Active.TargetName}
 	}
 	for i := range Regions {
 		v.Open[i] = sv.Hero.RegionOpen(i)

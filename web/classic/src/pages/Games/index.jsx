@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Empty, Modal } from '@douyinfe/semi-ui';
 import {
@@ -44,7 +51,8 @@ import {
   getGameMetaMap,
   getGameSectionMap,
 } from '../../constants';
-import { formatCoins } from './common/api';
+import { formatCoins, gameGet } from './common/api';
+import { listUserPendingReplays } from './common/gameStorage';
 import { useGameLibrary } from './common/useGameLibrary';
 import { getClassText } from './dungeon/text';
 import { getPathText, getRealmNames } from './sect/text';
@@ -66,10 +74,14 @@ import './games.css';
 const Games = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [, userDispatch] = useContext(UserContext);
+  const [userState, userDispatch] = useContext(UserContext);
+  const userId = userState?.user?.id;
   const [info, setInfo] = useState(null);
   const [unavailable, setUnavailable] = useState('');
   const [loading, setLoading] = useState(true);
+  const [activeRooms, setActiveRooms] = useState([]);
+  const [pendingReplays, setPendingReplays] = useState([]);
+  const lobbyOffsetRef = useRef(0);
   const [convertAmount, setConvertAmount] = useState(1);
   const [converting, setConverting] = useState(false);
   const [depositAmount, setDepositAmount] = useState(1);
@@ -117,6 +129,51 @@ const Games = () => {
   useEffect(() => {
     loadInfo();
   }, [loadInfo]);
+
+  const hasPvpGames = Boolean(
+    info?.closed || info?.games?.some((game) => game.kind === 'pvp'),
+  );
+  const loadActiveRooms = useCallback(async () => {
+    if (!hasPvpGames) {
+      setActiveRooms([]);
+      return;
+    }
+    const res = await gameGet('/api/game/lobby', t);
+    if (!res.data) return;
+    if (res.data.server_time) {
+      lobbyOffsetRef.current = res.data.server_time - Date.now() / 1000;
+    }
+    setActiveRooms(res.data.active_rooms || []);
+  }, [hasPvpGames, t]);
+
+  useEffect(() => {
+    loadActiveRooms();
+  }, [loadActiveRooms]);
+
+  const loadPendingReplays = useCallback(() => {
+    setPendingReplays(listUserPendingReplays(() => localStorage, userId).value);
+  }, [userId]);
+
+  useEffect(() => {
+    loadPendingReplays();
+    const refreshLocal = () => loadPendingReplays();
+    const refreshVisible = () => {
+      if (!document.hidden) {
+        loadPendingReplays();
+        loadActiveRooms();
+      }
+    };
+    window.addEventListener('storage', refreshLocal);
+    window.addEventListener('focus', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
+    return () => {
+      window.removeEventListener('storage', refreshLocal);
+      window.removeEventListener('focus', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
+    };
+  }, [loadPendingReplays, loadActiveRooms]);
+
+  const getLobbyOffset = useCallback(() => lobbyOffsetRef.current, []);
 
   const account = info?.account;
   const balance = account?.balance || 0;
@@ -623,6 +680,102 @@ const Games = () => {
   const wendaoPath = getPathText(t);
   const wendaoRegions = getRegionText(t);
 
+  const resumeItems = useMemo(() => {
+    const items = [];
+    const sortedRooms = [...activeRooms]
+      .filter((room) => gameMetaMap[room.game])
+      .sort((a, b) => {
+        const rank = (r) =>
+          r.status === 'playing' ? 0 : r.ready_pending ? 1 : 2;
+        return rank(a) - rank(b);
+      });
+    for (const room of sortedRooms) {
+      const meta = gameMetaMap[room.game];
+      const timed =
+        room.deadline > 0 && (room.status === 'playing' || room.ready_pending);
+      items.push({
+        key: `pvp:${room.id}`,
+        kind: 'pvp',
+        gameKey: room.game,
+        title: meta.name,
+        badge: t('返回对局'),
+        status:
+          room.status === 'playing'
+            ? t('计时仍在继续')
+            : room.ready_pending
+              ? t('正在确认准备')
+              : t('等待对手加入'),
+        deadline: timed ? room.deadline : 0,
+        path: `/games/${room.game}`,
+      });
+    }
+    const seenReplayGames = new Set();
+    for (const record of pendingReplays) {
+      const meta = gameMetaMap[record.game];
+      if (!meta || seenReplayGames.has(record.game)) continue;
+      seenReplayGames.add(record.game);
+      items.push({
+        key: `replay:${record.game}:${record.sessionId}`,
+        kind: 'replay',
+        gameKey: record.game,
+        title: meta.name,
+        badge: t('上局待提交'),
+        status: t('上局成绩待提交 · 本设备'),
+        path: `/games/${record.game}`,
+      });
+    }
+    if (
+      !closed &&
+      wendaoGame &&
+      wendaoSummary?.created &&
+      wendaoSummary?.activity &&
+      wendaoSummary.activity !== 'idle'
+    ) {
+      const activityMap = {
+        rift: {
+          title: t('九幽秘境'),
+          badge: t('继续探索'),
+          status: t('秘境探索进度已保存'),
+          path: '/games/wendao?part=abyss',
+        },
+        battle: {
+          title: t('问道历练'),
+          badge: t('继续探索'),
+          status: t('历练斗法进行中'),
+          path: '/games/wendao?part=journey',
+        },
+        duel: {
+          title: t('问道契约'),
+          badge: t('继续探索'),
+          status: t('悬赏契约进行中'),
+          path: '/games/wendao?part=world',
+        },
+        travel: {
+          title: t('问道游历'),
+          badge: t('继续探索'),
+          status: t('正在游历中'),
+          path: '/games/wendao?part=world',
+        },
+        meditation: {
+          title: t('问道打坐'),
+          badge: t('继续探索'),
+          status: t('正在灵脉打坐'),
+          path: '/games/wendao?part=world',
+        },
+      };
+      const entry = activityMap[wendaoSummary.activity];
+      if (entry) {
+        items.push({
+          key: `wendao:${wendaoSummary.activity}`,
+          kind: 'explore',
+          gameKey: 'wendao',
+          ...entry,
+        });
+      }
+    }
+    return items;
+  }, [activeRooms, pendingReplays, closed, wendaoGame, wendaoSummary, gameMetaMap, t]);
+
   const renderWendaoSpotlight = () => {
     if (!wendaoGame || closed) return null;
     const created = Boolean(wendaoSummary?.created);
@@ -916,9 +1069,13 @@ const Games = () => {
             kindMap={kindMap}
             sectionMap={sectionMap}
             symbol={symbol}
+            resumeItems={resumeItems}
+            clockOffset={getLobbyOffset}
+            onRefreshActiveRooms={loadActiveRooms}
             onPlayRandomGame={playRandomGame}
             onOpenLobby={() => navigate('/games/lobby')}
             onNavigateGame={(key) => navigate(`/games/${key}`)}
+            onNavigatePath={(path) => navigate(path)}
           />
         </GameHubWallet>
       </div>

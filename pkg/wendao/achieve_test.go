@@ -1,0 +1,258 @@
+package wendao
+
+import (
+	"testing"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAchieveRulesIntegrity(t *testing.T) {
+	rules := AchieveRulesOf()
+	assert.Len(t, rules.Specs, 28, "must define exactly 28 milestones")
+	assert.Equal(t, []string{AchieveCatJourney, AchieveCatCave, AchieveCatWorld, AchieveCatSect, AchieveCatAbyss}, rules.Categories)
+
+	seenID := map[string]bool{}
+	seenTitle := map[string]bool{}
+	catCounts := map[string]int{}
+	for _, spec := range rules.Specs {
+		assert.NotEmpty(t, spec.Id)
+		assert.False(t, seenID[spec.Id], "duplicate achieve id: %s", spec.Id)
+		seenID[spec.Id] = true
+		catCounts[spec.Category]++
+		if spec.Title != "" {
+			assert.False(t, seenTitle[spec.Title], "duplicate title id: %s", spec.Title)
+			seenTitle[spec.Title] = true
+		}
+		hasReward := spec.Reward != (Cost{}) || len(spec.Pills) > 0 || len(spec.Rare) > 0 || spec.Essence > 0
+		assert.True(t, hasReward, "achieve %s must grant in-game cultivation reward", spec.Id)
+	}
+	for _, cat := range rules.Categories {
+		assert.GreaterOrEqual(t, catCounts[cat], 3, "every tab must have at least 3 milestones: %s", cat)
+	}
+}
+
+func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	now := int64(1700000100)
+
+	// 刚建档时：开宗立派已经达成（newHeroSave 创建了完整宗门），但首战告捷与井底回灯尚未达成。
+	ov := AchieveView(save)
+	assert.Equal(t, 28, ov.Total)
+	assert.Equal(t, 1, ov.Done)
+	assert.Equal(t, 1, ov.Unclaimed)
+
+	// 未达成时拒绝领取
+	_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: "j_first_win"}, now, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 未知里程碑拒绝
+	_, err = save.HeroApply(HeroAction{Type: "claim_achieve", Item: "unknown_id"}, now, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// 未解锁称号不能佩戴
+	_, err = save.HeroApply(HeroAction{Type: "set_title", Item: "sect_founder"}, now, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 领取已达成的开宗立派：发放资源并解锁称号，不可重复领取
+	stoneBefore := save.Sect.Res.Stone
+	repBefore := save.Sect.Res.Rep
+	evs, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: "s_found_sect"}, now, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_achieve"))
+	assert.Equal(t, stoneBefore+500, save.Sect.Res.Stone)
+	assert.Equal(t, repBefore+50, save.Sect.Res.Rep)
+	assert.Equal(t, now, save.Hero.Achieves["s_found_sect"])
+
+	// 重复领取被拒绝，不再发放第二次奖励
+	_, err = save.HeroApply(HeroAction{Type: "claim_achieve", Item: "s_found_sect"}, now+10, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, stoneBefore+500, save.Sect.Res.Stone)
+
+	// 佩戴与卸下称号
+	_, err = save.HeroApply(HeroAction{Type: "set_title", Item: "sect_founder"}, now+20, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.Equal(t, "sect_founder", save.Hero.Title)
+
+	_, err = save.HeroApply(HeroAction{Type: "set_title", Item: "nonexistent_title"}, now+25, "2026-12-25", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	_, err = save.HeroApply(HeroAction{Type: "set_title", Item: ""}, now+30, "2026-12-25", 0)
+	require.NoError(t, err)
+	assert.Empty(t, save.Hero.Title)
+}
+
+func TestAchieveAll28MilestonesUnlockDeterministically(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	h, s := save.Hero, save.Sect
+	now := int64(1700001000)
+
+	// 历练进度：5 章通关 + 井底回灯 + 归墟界碑 + 炼虚境 + 天外星宫 + 问心登顶
+	h.Realm = MaxRealm
+	h.Steps = MaxSteps
+	for _, id := range []string{"c1_backhill", "ql_return", "c2_arrive", "c3_arrive", "c4_arrive", "c5_epilogue", "gx_stele", "gx_throne"} {
+		h.Nodes[id] = &NodeRecord{Clears: 1, Last: now}
+	}
+
+	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化) + 上品丹 + 进化灵兽
+	for i, slot := range EquipSlots {
+		id := i + 1
+		enh := 0
+		if i == 0 {
+			enh = 5
+		}
+		h.GearBag = append(h.GearBag, &Gear{Id: id, Slot: slot, Quality: 4, Element: 0, Realm: 5, Enhance: enh})
+		h.Equipped[slot] = id
+	}
+	h.Elixirs[ElixirTemper] = [3]int{0, 0, 1}
+	h.Beasts = append(h.Beasts, &Beast{Id: 1, Kind: BeastFox, Stage: 1, Level: 12})
+
+	// 世界进度：周天试炼全通 + 藏经阁法宝/法术
+	h.Weekly = &Weekly{Week: "2026-W52", Chapter: 4, Weeks: 1, Cleared: []bool{true, true, true}}
+	h.Arms = &Arms{Weapons: []string{"flying_sword"}, Skills: []string{"blades"}}
+
+	// 宗门进度：执事、纪事碑、仙盟周首领讨伐、异地下院、论剑赛季达标
+	s.Officers = map[string]int{"teaching": s.Disciples[0].Id}
+	s.Chronicles = []ChronicleEntry{{Key: StoryHerbalCodex, Choice: ChoiceHerbalRestore, At: now}}
+	s.AllianceBoss = &AllianceBossRecord{Week: "2026-W52", AttackDay: "2026-12-25", Attacks: 1}
+	s.Outposts = []Outpost{{Region: 1, Level: 1}}
+	s.Arena.SeasonPeak = 1150
+
+	// 秘境进度：突破三重 (3 * FloorSteps = 21)
+	save.Rift.Records[dungeon.ClassMage].Best = 3 * doufa.FloorSteps
+
+	ov := AchieveView(save)
+	assert.Equal(t, 28, ov.Total)
+	assert.Equal(t, 28, ov.Done, "all 28 milestones should be verified as done")
+	assert.Equal(t, 28, ov.Unclaimed)
+	assert.Empty(t, ov.Titles, "titles unlock once claimed")
+
+	// 逐一领取全部 28 项，确认器魂、灵药、丹药、称号全部入账
+	essenceBefore := h.Essence
+	for _, item := range ov.Items {
+		_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: item.Id}, now, "2026-12-25", 0)
+		require.NoError(t, err, "claim %s", item.Id)
+	}
+	assert.Equal(t, essenceBefore+60+150+120+120+180+160, h.Essence)
+	assert.GreaterOrEqual(t, s.Rare[RareLotus], 4)
+	assert.GreaterOrEqual(t, s.Rare[RareLingzhi], 1)
+
+	after := AchieveView(save)
+	assert.Equal(t, 28, after.Claimed)
+	assert.Zero(t, after.Unclaimed)
+	assert.GreaterOrEqual(t, len(after.Titles), 19)
+}
+
+func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {
+	// 三种身份（散修、宗门弟子、掌门）在完成 c5_epilogue 后都可完整通关归墟海先行篇。
+	for _, identity := range []string{"loose", "disciple", "master"} {
+		t.Run(identity, func(t *testing.T) {
+			save, err := ParseSave("")
+			require.NoError(t, err)
+			if identity == "master" {
+				save.Sect = NewSect(11, 100)
+			} else {
+				save.Sect = NewStorehouse(11, 100)
+			}
+			_, err = save.HeroApply(HeroAction{Type: "create", Class: dungeon.ClassWarrior}, 100, "2026-12-25", 0)
+			require.NoError(t, err)
+			if identity == "disciple" {
+				save.Hero.Path = &Path{Sect: "tianjian", Rank: 1}
+			}
+			assert.Equal(t, identity, save.Identity())
+
+			h := save.Hero
+			h.Realm = MaxRealm
+			// 未过 c5_epilogue 时不能进入老寒来信
+			_, err = save.HeroApply(HeroAction{Type: "visit", Node: "gx_letter"}, 100, "2026-12-25", 0)
+			assert.ErrorIs(t, err, ErrUnavailable)
+
+			// 过完第五章尾声后开放，且不影响主线章节、问心阶、周天试炼
+			h.Nodes["c5_boss"] = &NodeRecord{Clears: 1, Last: 100}
+			h.Nodes["c5_epilogue"] = &NodeRecord{Clears: 1, Last: 100}
+			assert.True(t, h.StepsOpen())
+			assert.Equal(t, 5, Chapters)
+			assert.Equal(t, "c5_epilogue", StepsUnlock)
+			assert.Equal(t, 4, h.trialChapter(), "guixu_sea does not alter weekly trial chapter")
+
+			// 1. 老寒来信
+			_, err = save.HeroApply(HeroAction{Type: "visit", Node: "gx_letter"}, 110, "2026-12-25", 0)
+			require.NoError(t, err)
+			// 2. 退潮礁滩
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_tide"}, 120, "2026-12-25", 17)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+			// 3. 倒悬灯塔
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_beacon"}, 130, "2026-12-25", 19)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+			// 4. 守阵古尊 (array_warden，首通掉落归墟星核 guixu_core)
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_warden"}, 140, "2026-12-25", 23)
+			require.NoError(t, err)
+			require.NotNil(t, h.Battle)
+			require.NotNil(t, h.Battle.Fight)
+			lastWave := h.Battle.Fight.Setup.Waves[len(h.Battle.Fight.Setup.Waves)-1]
+			assert.Equal(t, "array_warden", lastWave[0].Foe)
+			winHeroBattle(t, save, 0)
+			assert.Equal(t, 1, h.Keys[BreakKeys[4]], "gx_warden drops guixu_core")
+
+			// 5. 第一块界碑（抉择 inscribe / preserve）
+			pick := "inscribe"
+			if identity == "disciple" {
+				pick = "preserve"
+			}
+			lotusBefore := save.Sect.Rare[RareLotus]
+			lingzhiBefore := save.Sect.Rare[RareLingzhi]
+			marrowBefore := save.Sect.Pills[PillMarrow]
+			_, err = save.HeroApply(HeroAction{Type: "visit", Node: "gx_stele", Option: pick}, 150, "2026-12-25", 0)
+			require.NoError(t, err)
+			assert.Equal(t, pick, h.Nodes["gx_stele"].Pick)
+			assert.Equal(t, marrowBefore+1, save.Sect.Pills[PillMarrow])
+			if pick == "inscribe" {
+				assert.Equal(t, lotusBefore+1, save.Sect.Rare[RareLotus])
+			} else {
+				assert.Equal(t, lingzhiBefore+2, save.Sect.Rare[RareLingzhi])
+			}
+
+			// 6-8. 深海三节点需炼虚境(Realm >= 5)；化神境下被拒，炼虚境下可依次通关
+			h.Realm = 4
+			assert.False(t, h.Unlocked(JourneyNodeOf("gx_trench")))
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_trench"}, 155, "2026-12-25", 25)
+			assert.ErrorIs(t, err, ErrUnavailable)
+
+			h.Realm = MaxRealm
+			assert.True(t, h.Unlocked(JourneyNodeOf("gx_trench")))
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_trench"}, 160, "2026-12-25", 29)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_leviathan"}, 170, "2026-12-25", 31)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_throne"}, 180, "2026-12-25", 37)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+
+			// 归墟界碑与天外星宫里程碑均随之可领
+			ov := AchieveView(save)
+			var steleItem, throneItem *AchieveItemView
+			for i := range ov.Items {
+				if ov.Items[i].Id == "j_guixu_stele" {
+					steleItem = &ov.Items[i]
+				}
+				if ov.Items[i].Id == "gx_throne" {
+					throneItem = &ov.Items[i]
+				}
+			}
+			require.NotNil(t, steleItem)
+			assert.True(t, steleItem.Done)
+			assert.False(t, steleItem.Claimed)
+			require.NotNil(t, throneItem)
+			assert.True(t, throneItem.Done)
+			assert.False(t, throneItem.Claimed)
+		})
+	}
+}

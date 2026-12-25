@@ -24,7 +24,9 @@ import { useTranslation } from 'react-i18next';
 import ChapterScene from '../art/Scene';
 import EnemyArt from '../art/EnemyArt';
 import Portrait from '../art/Portrait';
-import { getCast } from './text';
+import { RuneGlyph } from './QinglanArt';
+import { getCast, getQinglanLampMeta } from './text';
+import './qinglan.css';
 
 // 逐字显示的速度(毫秒一个字)；系统要求减少动态效果时直接整句显示。
 const TYPE_MS = 32;
@@ -42,18 +44,69 @@ const StoryDialog = ({
   title,
   doneLabel,
   choices,
+  puzzle,
   onDone,
   onClose,
 }) => {
   const { t } = useTranslation();
   const cast = getCast(t);
+  const qlMeta = getQinglanLampMeta(t);
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
+  const [sequence, setSequence] = useState([]);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [puzzleMsg, setPuzzleMsg] = useState('');
+  const [showClue, setShowClue] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const revealAllRef = useRef(false);
   const current = lines[index] || lines[0];
   const full = current ? current.text.length : 0;
   const last = index >= lines.length - 1;
   const typing = shown < full;
+  const isCavePuzzle = puzzle?.kind === 'qinglan_cave';
+  const expectedAnswer = isCavePuzzle ? qlMeta.answers[puzzle.wellPick] : null;
+  const runeLabelMap = Object.fromEntries(
+    qlMeta.runes.map((r) => [r.key, r.label]),
+  );
+
+  const pickRune = (key) => {
+    if (submitting || sequence.includes(key) || sequence.length >= 3) return;
+    setPuzzleMsg('');
+    setSequence((prev) => [...prev, key]);
+  };
+
+  const undoRune = () => {
+    if (submitting || sequence.length === 0) return;
+    setPuzzleMsg('');
+    setSequence((prev) => prev.slice(0, -1));
+  };
+
+  const resetRunes = () => {
+    if (submitting) return;
+    setPuzzleMsg('');
+    setSequence([]);
+  };
+
+  const submitPuzzle = async () => {
+    if (submitting || sequence.length !== 3 || !expectedAnswer) return;
+    const submitted = sequence.join('_');
+    if (submitted !== expectedAnswer.option) {
+      setWrongCount((n) => n + 1);
+      setPuzzleMsg(t('灯影散了，再看看亭中的碑文'));
+      setSequence([]);
+      return;
+    }
+    setSubmitting(true);
+    setPuzzleMsg('');
+    try {
+      const ok = await onDone?.(expectedAnswer.option);
+      if (ok === false) {
+        setPuzzleMsg(t('石门未能响应，请重新核对进度后再试'));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (reducedMotion() || revealAllRef.current) {
@@ -137,7 +190,7 @@ const StoryDialog = ({
             </span>
           )}
         </div>
-        {last && !typing && choices?.length > 0 && (
+        {last && !typing && !isCavePuzzle && choices?.length > 0 && (
           <div className='wd-story-choices' role='group' aria-label={t('抉择')}>
             {choices.map((choice) => (
               <button
@@ -150,6 +203,170 @@ const StoryDialog = ({
                 {choice.hint && <span>{choice.hint}</span>}
               </button>
             ))}
+          </div>
+        )}
+        {last && !typing && isCavePuzzle && (
+          <div className='ql-puzzle' data-testid='ql-cave-puzzle'>
+            {puzzle.review ? (
+              (() => {
+                const solved = Object.values(qlMeta.answers).find(
+                  (a) => a.option === puzzle.cavePick,
+                );
+                return solved ? (
+                  <>
+                    <div className='ql-puzzle-head'>
+                      <strong>{t('三纹石门 · 已解开次序')}</strong>
+                      <span className='jn-muted'>{solved.label}</span>
+                    </div>
+                    <div className='ql-puzzle-runes'>
+                      {solved.sequence.map((key, idx) => (
+                        <div
+                          key={key}
+                          className='ql-rune-btn is-selected'
+                          data-testid={`ql-solved-${idx + 1}`}
+                        >
+                          <span className='ql-rune-order na-tabular-nums'>
+                            {idx + 1}
+                          </span>
+                          <RuneGlyph kind={key} active />
+                          <span className='ql-rune-label'>
+                            {runeLabelMap[key]}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className='ql-puzzle-msg' role='status'>
+                    {t('缺少旧井或石门的历史记录，无法还原已解开的刻纹次序。')}
+                  </p>
+                );
+              })()
+            ) : !expectedAnswer ? (
+              <p className='ql-puzzle-msg' role='alert'>
+                {t(
+                  '无法读取旧井中的抉择记录，石门刻纹次序暂时无法确认，请关闭后重新核对进度。',
+                )}
+              </p>
+            ) : (
+              <>
+                <div className='ql-puzzle-head'>
+                  <strong>{t('依次点亮三枚刻纹')}</strong>
+                  <Button
+                    size='small'
+                    theme='borderless'
+                    data-testid='ql-puzzle-clue-btn'
+                    onClick={() => setShowClue((v) => !v)}
+                  >
+                    {showClue ? t('收起线索') : t('回看线索')}
+                  </Button>
+                </div>
+                {showClue && (
+                  <div
+                    className='ql-puzzle-clue-box'
+                    data-testid='ql-puzzle-clue'
+                  >
+                    {t('黑松亭碑文：「{{clue}}」', {
+                      clue: qlMeta.clues[puzzle.wellPick],
+                    })}
+                  </div>
+                )}
+                <div
+                  className='ql-puzzle-runes'
+                  role='group'
+                  aria-label={t('三纹石门刻纹')}
+                >
+                  {qlMeta.runes.map((rune) => {
+                    const orderIdx = sequence.indexOf(rune.key);
+                    const picked = orderIdx >= 0;
+                    return (
+                      <button
+                        type='button'
+                        key={rune.key}
+                        className={`ql-rune-btn ${picked ? 'is-selected' : ''}`}
+                        aria-pressed={picked}
+                        aria-label={
+                          picked
+                            ? t('{{name}}（第 {{n}} 枚）', {
+                                name: rune.label,
+                                n: orderIdx + 1,
+                              })
+                            : rune.label
+                        }
+                        data-testid={`ql-rune-${rune.key}`}
+                        disabled={picked || submitting}
+                        onClick={() => pickRune(rune.key)}
+                      >
+                        {picked && (
+                          <span className='ql-rune-order na-tabular-nums'>
+                            {orderIdx + 1}
+                          </span>
+                        )}
+                        <RuneGlyph kind={rune.key} active={picked} />
+                        <span className='ql-rune-label'>{rune.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className='ql-puzzle-seq' data-testid='ql-puzzle-seq'>
+                  <span>{t('当前次序：')}</span>
+                  <strong>
+                    {sequence.length > 0
+                      ? sequence.map((k) => runeLabelMap[k]).join(' → ')
+                      : t('尚未点亮')}
+                  </strong>
+                </div>
+                {puzzleMsg && (
+                  <p
+                    className='ql-puzzle-msg'
+                    role='alert'
+                    data-testid='ql-puzzle-error'
+                  >
+                    {puzzleMsg}
+                  </p>
+                )}
+                {wrongCount >= 2 && (
+                  <p
+                    className='ql-puzzle-hint'
+                    role='status'
+                    data-testid='ql-puzzle-hint'
+                  >
+                    {t('提示：第一枚刻纹应先点亮「{{rune}}」。', {
+                      rune: runeLabelMap[expectedAnswer.firstRune],
+                    })}
+                  </p>
+                )}
+                <div className='ql-puzzle-actions'>
+                  <div className='ql-puzzle-tools'>
+                    <Button
+                      size='small'
+                      disabled={sequence.length === 0 || submitting}
+                      data-testid='ql-puzzle-undo'
+                      onClick={undoRune}
+                    >
+                      {t('撤销上一步')}
+                    </Button>
+                    <Button
+                      size='small'
+                      disabled={sequence.length === 0 || submitting}
+                      data-testid='ql-puzzle-reset'
+                      onClick={resetRunes}
+                    >
+                      {t('重置')}
+                    </Button>
+                  </div>
+                  <Button
+                    theme='solid'
+                    disabled={sequence.length !== 3 || submitting}
+                    loading={submitting}
+                    data-testid='ql-puzzle-submit'
+                    onClick={submitPuzzle}
+                  >
+                    {doneLabel || t('确认点亮')}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
         <div className='wd-story-actions'>
@@ -168,11 +385,23 @@ const StoryDialog = ({
               {t('跳过')}
             </Button>
           )}
-          {last && !typing && !choices?.length && (
-            <Button theme='solid' onClick={() => onDone()}>
-              {doneLabel}
-            </Button>
-          )}
+          {last &&
+            !typing &&
+            !choices?.length &&
+            (!isCavePuzzle || puzzle.review || !expectedAnswer) && (
+              <Button
+                theme='solid'
+                onClick={() =>
+                  isCavePuzzle && !puzzle.review && !expectedAnswer
+                    ? onClose?.()
+                    : onDone?.()
+                }
+              >
+                {isCavePuzzle && !puzzle.review && !expectedAnswer
+                  ? t('关闭')
+                  : doneLabel}
+              </Button>
+            )}
         </div>
       </div>
     </div>

@@ -67,6 +67,17 @@ For commercial licensing, please contact support@quantumnous.com
   transform: rotateY(180deg);
 }
 
+.memory-card.is-pending {
+  outline: 3px solid var(--semi-color-primary);
+  outline-offset: 1px;
+  border-radius: 12px;
+}
+
+.memory-card.is-pending .memory-card-inner {
+  transform: rotateY(72deg);
+  transition-duration: 0.14s;
+}
+
 .memory-card-back,
 .memory-card-front {
   position: absolute;
@@ -262,6 +273,12 @@ For commercial licensing, please contact support@quantumnous.com
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .memory-card-inner {
+    transition: none;
+  }
+  .memory-card.is-pending .memory-card-inner {
+    transform: none;
+  }
   .memory-card.is-matched .memory-card-inner {
     animation: none;
   }

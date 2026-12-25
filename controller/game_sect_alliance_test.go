@@ -160,6 +160,15 @@ func TestSectAllianceBossIdempotencyCrossAllianceAndAgenda(t *testing.T) {
 	atk := hit["attack"].(map[string]any)
 	assert.Equal(t, float64(20), atk["bonus_pct"])
 	assert.Equal(t, []any{float64(1)}, atk["personal_gained"])
+	arr := hit["array"].(map[string]any)
+	assert.Equal(t, float64(wendao.AllianceArrayTotal), arr["total"])
+	assert.Equal(t, float64(1), arr["strokes"])
+	assert.Equal(t, float64(1), arr["my_strokes"])
+	assert.Equal(t, float64(1), arr["seals_lit"])
+	assert.Equal(t, false, arr["completed"])
+
+	gotAlliance := alice.ok(http.MethodGet, path, nil)
+	assert.Equal(t, float64(1), gotAlliance["array"].(map[string]any)["strokes"])
 
 	// 相同 request_id 重发讨伐返回 replayed 且不重复扣血/发奖；不同阵容复用同一 request_id 被拒绝。
 	replay := alice.ok(http.MethodPost, path+"/attack", map[string]any{"team": team3, "request_id": "atk-req-1"})
@@ -199,4 +208,73 @@ func TestSectAllianceBossIdempotencyCrossAllianceAndAgenda(t *testing.T) {
 	hitB := alice.ok(http.MethodPost, path+"/attack", map[string]any{"team": team3, "request_id": "atk-req-3"})
 	assert.NotContains(t, hitB["attack"].(map[string]any), "personal_gained", "personal goal 1 was already awarded in alliance A this week")
 	assert.Equal(t, 0.0, alice.balance(), "alliances never pay game coins")
+}
+
+// 仙盟「同门灵气互助」：每日最多 3 次、同盟不同成员每人 1 次，不能互助自己或盟外之人；给发起者灵石 80 + 声望 10，
+// 事务内同时增加盟资 +20 与贡献 +20，支持 request_id 幂等且绝不发游戏币。
+func TestSectAllianceDailySpiritAssist(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	alice := env.player(0, gameTestIpA)
+	bob := env.player(0, gameTestIpB)
+	carol := env.player(0, gameTestIpA)
+	dave := env.player(0, gameTestIpB)
+	outsider := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/sect/alliance"
+
+	for _, p := range []*gamePlayer{alice, bob, carol, dave, outsider} {
+		sectView(t, p, map[string]any{"action": "sync"})
+		editSect(t, p, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 2
+			s.Res = wendao.Cost{Stone: 5000, Herb: 500, Ore: 100, Rep: 100}
+		})
+	}
+	created := alice.ok(http.MethodPost, path+"/create", map[string]any{"name": "灵气盟"})
+	allianceId := created["alliance"].(map[string]any)["id"]
+	assert.Equal(t, float64(0), created["assist_used"])
+	assert.Equal(t, float64(wendao.AllianceAssistDailyLimit), created["assist_limit"])
+	assert.Empty(t, created["assisted_ids"])
+
+	for _, p := range []*gamePlayer{bob, carol, dave} {
+		p.ok(http.MethodPost, path+"/join", map[string]any{"id": allianceId})
+	}
+
+	// 不能互助自己或盟外成员。
+	alice.fails(http.MethodPost, path+"/assist", map[string]any{"target_user_id": alice.user.Id})
+	alice.fails(http.MethodPost, path+"/assist", map[string]any{"target_user_id": outsider.user.Id})
+
+	beforeStone := sectView(t, alice, map[string]any{"action": "sync"})["res"].(map[string]any)["stone"].(float64)
+	beforeRep := sectView(t, alice, map[string]any{"action": "sync"})["res"].(map[string]any)["rep"].(float64)
+
+	res1 := alice.ok(http.MethodPost, path+"/assist", map[string]any{"target_user_id": bob.user.Id, "request_id": "assist-1"})
+	assert.Equal(t, float64(1), res1["assist_used"])
+	assert.Equal(t, []any{float64(bob.user.Id)}, res1["assisted_ids"])
+	assert.Equal(t, float64(wendao.AllianceAssistFunds), res1["alliance"].(map[string]any)["funds"])
+	assert.Equal(t, float64(wendao.AllianceAssistContrib), res1["member"].(map[string]any)["contribution"])
+	assert.Equal(t, beforeStone+float64(wendao.AllianceAssistReward.Stone), res1["sect"].(map[string]any)["res"].(map[string]any)["stone"])
+	assert.Equal(t, beforeRep+float64(wendao.AllianceAssistReward.Rep), res1["sect"].(map[string]any)["res"].(map[string]any)["rep"])
+
+	// 幂等重发返回 replayed，不重复增加盟资、贡献与宗门灵石。
+	replay1 := alice.ok(http.MethodPost, path+"/assist", map[string]any{"target_user_id": bob.user.Id, "request_id": "assist-1"})
+	assert.Equal(t, true, replay1["replayed"])
+	assert.Equal(t, float64(wendao.AllianceAssistFunds), replay1["alliance"].(map[string]any)["funds"])
+	assert.Equal(t, float64(wendao.AllianceAssistContrib), replay1["member"].(map[string]any)["contribution"])
+
+	// 同一天不能再次互助同一同门。
+	alice.fails(http.MethodPost, path+"/assist", map[string]any{"target_user_id": bob.user.Id, "request_id": "assist-1-dup"})
+
+	// 再助威 2 位同门达到 3/3 上限。
+	alice.ok(http.MethodPost, path+"/assist", map[string]any{"target_user_id": carol.user.Id, "request_id": "assist-2"})
+	res3 := alice.ok(http.MethodPost, path+"/assist", map[string]any{"target_user_id": dave.user.Id, "request_id": "assist-3"})
+	assert.Equal(t, float64(3), res3["assist_used"])
+	assert.Equal(t, float64(3*wendao.AllianceAssistFunds), res3["alliance"].(map[string]any)["funds"])
+	assert.Equal(t, float64(3*wendao.AllianceAssistContrib), res3["member"].(map[string]any)["contribution"])
+	assert.Equal(t, 0.0, alice.balance(), "alliance spirit assist never pays game coins")
+
+	// 第 4 位同门超过每日 3 次上限，拒绝。
+	fifth := env.player(0, gameTestIpB)
+	sectView(t, fifth, map[string]any{"action": "sync"})
+	editSect(t, fifth, func(s *wendao.Sect) { s.Buildings[wendao.BuildingHall] = 2 })
+	fifth.ok(http.MethodPost, path+"/join", map[string]any{"id": allianceId})
+	alice.fails(http.MethodPost, path+"/assist", map[string]any{"target_user_id": fifth.user.Id, "request_id": "assist-4"})
 }

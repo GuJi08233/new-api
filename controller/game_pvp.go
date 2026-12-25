@@ -28,6 +28,8 @@ const (
 	pvpPollInterval = time.Second
 	// pvpWaitingSeconds 是房间等待对手的最长时间，过了就关闭并退回押注。
 	pvpWaitingSeconds = 30 * 60
+	// pvpReadySeconds 是五子棋友谊赛满员后开局前的准备确认窗口时长。
+	pvpReadySeconds   = 15
 	pvpLobbyLimit     = 50
 	pvpRecentLimit    = 10
 	pvpRoomCodeLength = 8
@@ -298,6 +300,8 @@ func resolveGameRoom(ctx context.Context, room *model.GameRoom) (bool, error) {
 			return false, timeoutErr
 		}
 		err = finishPvpRoom(room, game, duelScores(winnerSeat), model.GameRoomEndTimeout, room.State)
+	case room.IsReadyPending() && now > room.Deadline:
+		err = model.CancelGameRoom(room, model.GameRoomEndReadyTimeout)
 	case room.Status == model.GameRoomStatusWaiting && now-room.CreatedAt > pvpWaitingSeconds:
 		err = model.CancelGameRoom(room, model.GameRoomEndExpired)
 	default:

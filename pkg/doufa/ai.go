@@ -169,13 +169,18 @@ func (f *Fight) turret(e *Foe, spec FoeSpec) {
 }
 
 // boss 是首领：走动一阵就出一套招，喷射、弹环、召唤、冲撞依次轮换；生命掉到一半进入第二阶段，弹更多、间隔更短。
-// State：0 走动，1 喷射，2 弹环，3 冲撞蓄力，4 冲撞。
+// State：0 走动，1 喷射，2 弹环，3 冲撞蓄力，4 冲撞，5 冲撞后回气破绽。
 func (f *Fight) boss(e *Foe, spec FoeSpec) {
 	b := spec.Boss
 	p := &f.P
 	if e.Phase == 0 && e.HP*2 <= e.MaxHP {
 		e.Phase = 1
 		f.ev("phase", e.X, e.Y, 1)
+		if b.Summon.Phase2Only {
+			f.summon(e, b)
+		} else if b.Summon.Count == 0 {
+			f.ring(e, b.Ring.Count2, angleOf(p.X-e.X, p.Y-e.Y), b.Ring.Speed, b.Ring.Radius, b.Ring.Damage)
+		}
 	}
 	gap, spray, ringN := b.Gap, b.Spray.Count, b.Ring.Count
 	if e.Phase > 0 {
@@ -191,16 +196,30 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 			e.Cool--
 			return
 		}
-		switch e.Pat {
-		case 0:
-			e.State, e.N, e.T = 1, b.Spray.Volleys, 1
-		case 1:
-			e.State, e.N, e.T = 2, b.Ring.Volleys, 1
-		case 2:
-			f.summon(e, b)
-			e.Cool = gap
-		default:
-			e.State, e.T, e.A = 3, b.Charge.Windup, a
+		if b.Summon.Phase2Only && e.Phase == 0 {
+			if e.Pat%2 == 0 {
+				e.State, e.N, e.T = 2, b.Ring.Volleys, 1
+			} else {
+				e.State, e.T, e.A = 3, b.Charge.Windup, a
+			}
+		} else {
+			switch e.Pat {
+			case 0:
+				e.State, e.N, e.T = 1, b.Spray.Volleys, 1
+			case 1:
+				e.State, e.N, e.T = 2, b.Ring.Volleys, 1
+			case 2:
+				if b.Summon.Count > 0 {
+					f.summon(e, b)
+					e.Cool = gap
+				} else if e.Phase > 0 {
+					e.State, e.T, e.A = 3, b.Charge.Windup, a
+				} else {
+					e.State, e.N, e.T = 1, b.Spray.Volleys, 1
+				}
+			default:
+				e.State, e.T, e.A = 3, b.Charge.Windup, a
+			}
 		}
 		e.Pat = (e.Pat + 1) % 4
 	case 1:
@@ -228,25 +247,64 @@ func (f *Fight) boss(e *Foe, spec FoeSpec) {
 		if e.T--; e.T <= 0 {
 			e.State, e.T = 4, b.Charge.Ticks
 		}
-	default:
+	case 4:
 		hit := f.walk(e, e.A, pxs(b.Charge.Dash))
 		if e.T--; hit || e.T <= 0 {
+			if b.Charge.Rest > 0 {
+				e.State, e.T = 5, b.Charge.Rest
+			} else {
+				e.State, e.Cool = 0, gap
+			}
+		}
+	default:
+		if e.T--; e.T <= 0 {
 			e.State, e.Cool = 0, gap
 		}
 	}
 }
 
 // summon 在首领身边放出几只小怪(场上已经满了就不放)，从随机的方向起找不挡路的空地。
+// 炮台类阵眼会分散落位在首领两侧，并按 Phase2Only 限制同场存活上限。
 func (f *Fight) summon(e *Foe, b *BossSpec) {
-	r := px(content.Foes[b.Summon.Kind].Radius)
-	for i := 0; i < b.Summon.Count && len(f.Foes) < b.Summon.Cap; i++ {
-		start := f.rand(Dirs)
-		for k := 0; k < 8; k++ {
-			a := (start + k*8) & (Dirs - 1)
-			d := e.R + r + px(8)
-			x, y := e.X+d*cosOf(a)/trig, e.Y+d*sinOf(a)/trig
-			if !f.blocked(x, y, r) {
-				f.spawn(b.Summon.Kind, x, y).Cool = 40
+	spec := content.Foes[b.Summon.Kind]
+	r := px(spec.Radius)
+	want := b.Summon.Count
+	if b.Summon.Phase2Only {
+		living := 0
+		for _, o := range f.Foes {
+			if o.HP > 0 && o.Kind == b.Summon.Kind {
+				living++
+			}
+		}
+		want -= living
+	}
+	start := 0
+	if spec.AI == "turret" {
+		start = f.rand(Dirs)
+	}
+	for i := 0; i < want && len(f.Foes) < b.Summon.Cap; i++ {
+		base := start
+		if spec.AI == "turret" {
+			base = (start + i*Dirs/max(1, b.Summon.Count)) & (Dirs - 1)
+		} else {
+			base = f.rand(Dirs)
+		}
+		dists := []int{e.R + r + px(8)}
+		if spec.AI == "turret" {
+			dists = []int{e.R + r + px(68), e.R + r + px(36), e.R + r + px(8)}
+		}
+		placed := false
+		for _, d := range dists {
+			for k := 0; k < 8; k++ {
+				a := (base + k*8) & (Dirs - 1)
+				x, y := e.X+d*cosOf(a)/trig, e.Y+d*sinOf(a)/trig
+				if !f.blocked(x, y, r) {
+					f.spawn(b.Summon.Kind, x, y).Cool = 40
+					placed = true
+					break
+				}
+			}
+			if placed {
 				break
 			}
 		}

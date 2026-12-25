@@ -35,6 +35,8 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
   const [round, setRound] = useState(null);
   const [difficulty, setDifficulty] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [pendingMoves, setPendingMoves] = useState([]);
+  const queueRef = useRef(null);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState('');
   const busyRef = useRef(false);
@@ -109,11 +111,11 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
 
   const loaded = !!info;
   useEffect(() => {
-    if (loaded) restore();
+    if (loaded && !busyRef.current) restore();
   }, [loaded, restore]);
 
   // 开局(action 为 start)或在当前一局里做一步。失败时重新读出这一局，再显示失败原因；返回这一步是否成功。
-  const send = async (action, fields = {}) => {
+  const sendStep = async (action, fields = {}) => {
     if (busyRef.current || (action === 'start' && !turnstile.ready)) {
       return false;
     }
@@ -141,6 +143,7 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
         t,
       );
       if (!aliveRef.current) return false;
+      if (currentRef.current !== current) return false;
       if (response.data) {
         restoreSeq.current += 1;
         setChecked(true);
@@ -150,12 +153,58 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
         else accept(response.data);
         return true;
       }
+      if (queueRef.current) {
+        queueRef.current = null;
+        setPendingMoves([]);
+      }
       await restore(starting ? 0 : current.session_id);
       if (aliveRef.current) setError(response.error);
       return false;
     } finally {
       busyRef.current = false;
       if (aliveRef.current) setBusy(false);
+    }
+  };
+
+  // 外部动作(撤销、重置、结束、开局)不得越过正在提交的连续填格队列。
+  const send = async (action, fields = {}) => {
+    if (queueRef.current) return false;
+    return sendStep(action, fields);
+  };
+
+  // 仅连续填格使用队列。保留请求中的一步用于预览，每次 sendStep 从已确认的局面取版本。
+  const queueMove = async (fields) => {
+    const active = currentRef.current;
+    if (active?.status !== 'playing' || active.session_id !== round?.session_id)
+      return;
+    if (queueRef.current) {
+      queueRef.current.push(fields);
+      setPendingMoves([...queueRef.current]);
+      return;
+    }
+    if (busyRef.current) return;
+    const queue = [fields];
+    queueRef.current = queue;
+    setPendingMoves([...queue]);
+    try {
+      while (queue.length) {
+        const saved = await sendStep('move', queue[0]);
+        const next = currentRef.current;
+        if (
+          !saved ||
+          !aliveRef.current ||
+          next?.session_id !== active.session_id ||
+          next.status !== 'playing'
+        )
+          break;
+        queue.shift();
+        setPendingMoves([...queue]);
+      }
+    } finally {
+      if (queueRef.current === queue) {
+        queueRef.current = null;
+        if (aliveRef.current) setPendingMoves([]);
+      }
     }
   };
 
@@ -178,6 +227,8 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
     checked,
     error,
     send,
+    queueMove,
+    pendingMoves,
     restore,
     elapsedSeconds,
   };

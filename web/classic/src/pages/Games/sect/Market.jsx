@@ -17,14 +17,36 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, InputNumber, Select, Tag } from '@douyinfe/semi-ui';
-import { Gift, History, Package, Store } from 'lucide-react';
+import { ArrowUpDown, Gift, History, Package, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
 import { gameGet, gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
+
+// 货物分类：资源(herb/ore)、丹药(pill_*)、灵药(rare_*)。
+export function goodsCategory(goods) {
+  if (!goods) return 'all';
+  if (goods.startsWith('pill_')) return 'pill';
+  if (goods.startsWith('rare_')) return 'rare';
+  return 'resource';
+}
+
+// 缺省参考单价(灵石/份)，在当前市场无同种挂单时供快捷定价按钮参考。
+const BASE_UNIT_PRICE = {
+  herb: 1,
+  ore: 2,
+  pill_heal: 60,
+  pill_qi: 120,
+  pill_peiyuan: 200,
+  pill_break: 400,
+  pill_marrow: 1500,
+  rare_zhuguo: 160,
+  rare_lingzhi: 320,
+  rare_lotus: 900,
+};
 
 // 宗门里这种货物现在有多少。
 function stockOf(sect, goods) {
@@ -32,6 +54,17 @@ function stockOf(sect, goods) {
   if (goods.startsWith('pill_')) return sect.pills?.[goods.slice(5)] || 0;
   if (goods.startsWith('rare_')) return sect.rare?.[goods.slice(5)] || 0;
   return 0;
+}
+
+// 计算一种货物在当前挂单里的参考单价（优先取在售均价，否则回退缺省基价）。
+function referenceUnitPrice(goods, listings = []) {
+  const units = listings
+    .filter((row) => row.goods === goods && row.price > 0 && row.count > 0)
+    .map((row) => row.price / row.count);
+  if (units.length > 0) {
+    return units.reduce((sum, n) => sum + n, 0) / units.length;
+  }
+  return BASE_UNIT_PRICE[goods] || 10;
 }
 
 // 一单：货物与数量、单价与总价、谁挂的、还剩多久；action 是右边的按钮。
@@ -72,7 +105,7 @@ const ListingRow = ({ row, view, children, note }) => {
   );
 };
 
-// 挂单表单：选货物、数量、总价，可以指名卖给一位道友(指名时可以 0 灵石赠送)。
+// 挂单表单：选货物、数量、总价，提供快捷定价按钮，可以指名卖给一位道友(指名时可以 0 灵石赠送)。
 const ListingForm = ({ view, sect, busy, act, friends }) => {
   const { t } = useTranslation();
   const text = useSectText();
@@ -84,6 +117,14 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
   const good = rules.goods.find((g) => g.key === goods) || rules.goods[0];
   const have = stockOf(sect, goods);
   const tax = Math.floor((price * rules.tax_pct) / 100);
+  const refUnit = referenceUnitPrice(goods, view.listings);
+  const refTotal = Math.max(1, Math.round(refUnit * Math.max(count, 1)));
+  const clampPrice = (v) => Math.min(rules.max_price, Math.max(1, Math.round(v)));
+  const quickPrices = [
+    { key: 'low', label: t('低价 -10%'), value: clampPrice(refTotal * 0.9) },
+    { key: 'mid', label: t('参考价'), value: clampPrice(refTotal) },
+    { key: 'high', label: t('偏高 +15%'), value: clampPrice(refTotal * 1.15) },
+  ];
   const valid =
     count >= good.min &&
     count <= Math.min(good.max, have) &&
@@ -145,6 +186,33 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
           />
         </div>
       </div>
+      <div
+        className='sc-market-quick-prices'
+        data-testid='market-quick-prices'
+      >
+        <span className='sc-muted'>{t('快捷定价')}</span>
+        {quickPrices.map((preset) => (
+          <Button
+            key={preset.key}
+            size='small'
+            theme='light'
+            disabled={busy}
+            onClick={() => setPrice(preset.value)}
+          >
+            {preset.label}（{formatAmount(preset.value)}）
+          </Button>
+        ))}
+        {target > 0 && (
+          <Button
+            size='small'
+            theme='light'
+            disabled={busy}
+            onClick={() => setPrice(0)}
+          >
+            {t('0 灵石赠送')}
+          </Button>
+        )}
+      </div>
       <div className='sc-building-foot'>
         <span className='sc-muted'>
           {price > 0
@@ -180,7 +248,9 @@ const Market = ({ sect, busy, post, onSect }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const [view, setView] = useState(null);
+  const [category, setCategory] = useState('all');
   const [goods, setGoods] = useState('');
+  const [sortBy, setSortBy] = useState('unit_asc');
   const [page, setPage] = useState(0);
   const [friends, setFriends] = useState([]);
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 0;
@@ -217,11 +287,38 @@ const Market = ({ sect, busy, post, onSect }) => {
     if (data.sect) onSect(data.sect);
   };
 
+  const categoryTabs = useMemo(
+    () => [
+      { key: 'all', label: t('全部') },
+      { key: 'resource', label: t('资源') },
+      { key: 'pill', label: t('丹药') },
+      { key: 'rare', label: t('灵药') },
+    ],
+    [t],
+  );
+
+  const visibleListings = useMemo(() => {
+    const rows = (view?.listings || []).filter(
+      (row) => category === 'all' || goodsCategory(row.goods) === category,
+    );
+    return [...rows].sort((a, b) => {
+      if (sortBy === 'newest') {
+        return (b.expires_at || 0) - (a.expires_at || 0) || b.id - a.id;
+      }
+      const ua = a.count > 0 ? a.price / a.count : Infinity;
+      const ub = b.count > 0 ? b.price / b.count : Infinity;
+      return ua - ub || a.id - b.id;
+    });
+  }, [category, sortBy, view?.listings]);
+
   if (!view) return null;
   const rules = view.rules;
   const now = view.now;
   const canTrade = hall >= rules.min_hall;
   const stone = sect.res?.stone || 0;
+  const filteredGoodsOptions = rules.goods.filter(
+    (g) => category === 'all' || goodsCategory(g.key) === category,
+  );
   return (
     <div className='sc-market'>
       <RuleList
@@ -275,18 +372,54 @@ const Market = ({ sect, busy, post, onSect }) => {
           }}
           optionList={[
             { value: '', label: t('全部货物') },
-            ...rules.goods.map((g) => ({
+            ...filteredGoodsOptions.map((g) => ({
               value: g.key,
               label: goodsName(text, g.key),
             })),
           ]}
         />
       </h4>
-      {view.listings.length === 0 ? (
+      <div className='sc-market-toolbar' data-testid='market-toolbar'>
+        <div
+          className='sc-market-cats'
+          role='group'
+          aria-label={t('货物分类')}
+        >
+          {categoryTabs.map((item) => (
+            <button
+              key={item.key}
+              type='button'
+              className={`sc-market-cat${category === item.key ? ' is-active' : ''}`}
+              aria-pressed={category === item.key}
+              onClick={() => {
+                setCategory(item.key);
+                if (goods && item.key !== 'all' && goodsCategory(goods) !== item.key) {
+                  setGoods('');
+                }
+                setPage(0);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Button
+          size='small'
+          theme='light'
+          icon={<ArrowUpDown size={13} />}
+          data-testid='market-sort-toggle'
+          onClick={() =>
+            setSortBy((prev) => (prev === 'unit_asc' ? 'newest' : 'unit_asc'))
+          }
+        >
+          {sortBy === 'unit_asc' ? t('单价从低到高') : t('最新挂单')}
+        </Button>
+      </div>
+      {visibleListings.length === 0 ? (
         <p className='sc-muted'>{t('现在没有人在卖')}</p>
       ) : (
-        <div className='sc-listings'>
-          {view.listings.map((row) => (
+        <div className='sc-listings' data-testid='market-listings'>
+          {visibleListings.map((row) => (
             <ListingRow key={row.id} row={row} view={view}>
               <span className='sc-muted'>
                 {formatLeft(row.expires_at - now, t)}

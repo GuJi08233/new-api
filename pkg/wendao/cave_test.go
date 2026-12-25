@@ -12,18 +12,20 @@ import (
 func TestCaveRoomsFollowRealm(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)
 	s, h := save.Sect, save.Hero
-	s.Res = Cost{Stone: 100000, Herb: 100000, Ore: 100000}
+	s.Res = Cost{Stone: 1000000, Herb: 1000000, Ore: 1000000}
 
 	evs := heroAct(t, save, HeroAction{Type: "room", Item: RoomQuiet})
 	assert.Equal(t, 1, h.Cave[RoomQuiet])
 	assert.True(t, hasEv(evs, "hero_room"))
-	assert.Equal(t, 100000-RoomCost(RoomQuiet, 1).Stone, s.Res.Stone)
+	assert.Equal(t, 1000000-RoomCost(RoomQuiet, 1).Stone, s.Res.Stone)
 
 	heroAct(t, save, HeroAction{Type: "room", Item: RoomQuiet})
 	_, err := save.HeroApply(HeroAction{Type: "room", Item: RoomQuiet}, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable, "炼气只能建到 2 级")
 
 	h.Realm = MaxRealm
+	assert.Equal(t, 12, MaxRoomLevel)
+	assert.Equal(t, 12, RoomCap(MaxRealm))
 	for range MaxRoomLevel - 2 {
 		heroAct(t, save, HeroAction{Type: "room", Item: RoomQuiet})
 	}

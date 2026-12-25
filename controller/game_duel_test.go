@@ -163,7 +163,7 @@ func TestWendaoDuelBountyPaysOnce(t *testing.T) {
 	id := bountyAt(t, player, 0)
 	book := player.ok(http.MethodGet, duelBase+"/state", nil)["book"].(map[string]any)
 	reward := book["bounties"].([]any)[0].(map[string]any)["reward"].(map[string]any)["stone"].(float64)
-	assert.Equal(t, []any{true, false, false, false, false}, book["open"])
+	assert.Equal(t, []any{true, false, false, false, false, false}, book["open"])
 	stone := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{"action": "sync"})["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64)
 
 	start := map[string]any{"kind": wendao.DuelBounty, "id": id, "request_id": "start-1"}
@@ -323,4 +323,66 @@ func TestWendaoLegacyDuelCanBeAbandonedAfterRefresh(t *testing.T) {
 	gaveUp := giveUpCurrentDuel(t, player)
 	assert.Nil(t, gaveUp["book"].(map[string]any)["active"])
 	assert.Equal(t, float64(1), gaveUp["book"].(map[string]any)["trials"].(map[string]any)["tianjian"])
+}
+
+// 异步道友镜像切磋：不能切磋自己或未建主角的玩家；发起返回 1 波 mirror_cultivator，走同一套 clear / giveup 重放核对；
+// 每日首 3 胜发灵石(120 + 目标境界*40)、声望 15 与器魂 15（零游戏币），第 4 胜起为无奖友谊切磋。
+func TestWendaoDuelMirrorSparFlow(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	alice := env.player(0, gameTestIpA)
+	bob := env.player(0, gameTestIpB)
+	noHero := env.player(0, gameTestIpA)
+	duelHero(t, alice)
+	duelHero(t, bob)
+	editWendao(t, bob, func(save *wendao.Save) {
+		save.Hero.Realm = 2
+		save.Hero.Layer = 5
+	})
+
+	alice.fails(http.MethodPost, duelBase+"/spar", map[string]any{"target_user_id": alice.user.Id})
+	alice.fails(http.MethodPost, duelBase+"/spar", map[string]any{"target_user_id": noHero.user.Id})
+
+	startReq := map[string]any{"target_user_id": bob.user.Id, "request_id": "spar-start-1"}
+	started := alice.ok(http.MethodPost, duelBase+"/spar", startReq)
+	duel := started["duel"].(map[string]any)
+	assert.Equal(t, wendao.DuelKindSpar, duel["kind"])
+	waves := duel["setup"].(map[string]any)["waves"].([]any)
+	require.Len(t, waves, 1)
+	assert.Equal(t, wendao.SparFoeId, waves[0].([]any)[0].(map[string]any)["foe"])
+
+	// 同 request_id 重发返回原开局且不重开。
+	replayed := alice.ok(http.MethodPost, duelBase+"/spar", startReq)
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Equal(t, duel["token"], replayed["duel"].(map[string]any)["token"])
+
+	// 放弃切磋正常结束。
+	gaveUp := giveUpCurrentDuel(t, alice)
+	assert.Nil(t, gaveUp["book"].(map[string]any)["active"])
+
+	beforeSave, err := loadWendaoSave(alice.user.Id)
+	require.NoError(t, err)
+	beforeStone := beforeSave.Sect.Res.Stone
+	beforeRep := beforeSave.Sect.Res.Rep
+	beforeEssence := beforeSave.Hero.Essence
+
+	// 连续打赢 3 场有奖切磋，再打第 4 场无奖友谊切磋。
+	for i := 1; i <= 4; i++ {
+		alice.ok(http.MethodPost, duelBase+"/spar", map[string]any{"target_user_id": bob.user.Id})
+		won := alice.ok(http.MethodPost, duelBase+"/clear", duelClearBody(t, alice, rigDuel(t, alice, true)))
+		assert.Equal(t, true, won["won"])
+		expectedWins := min(i, wendao.SparDailyRewardWins)
+		assert.Equal(t, float64(expectedWins), won["book"].(map[string]any)["spar_wins"])
+		if i <= wendao.SparDailyRewardWins {
+			assert.Contains(t, won["events"], map[string]any{"k": "essence", "n": float64(wendao.SparRewardEssence)})
+		} else {
+			assert.Equal(t, []any{map[string]any{"k": "duel_won", "s": wendao.DuelKindSpar}}, won["events"])
+		}
+	}
+	afterSave, err := loadWendaoSave(alice.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, beforeStone+3*(120+2*40), afterSave.Sect.Res.Stone)
+	assert.Equal(t, beforeRep+3*wendao.SparRewardRep, afterSave.Sect.Res.Rep)
+	assert.Equal(t, beforeEssence+3*wendao.SparRewardEssence, afterSave.Hero.Essence)
+	assert.Equal(t, 0.0, alice.balance(), "mirror sparring never pays game coins")
 }

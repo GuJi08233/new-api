@@ -48,7 +48,14 @@ import {
   summary,
 } from './engine';
 import { createRenderer } from './render';
-import { getBlessingText, getSkillNames, getWeaponNames } from './text';
+import {
+  getBeastNames,
+  getBeastSkillNames,
+  getBlessingText,
+  getDoufaEnemyNames,
+  getSkillNames,
+  getWeaponNames,
+} from './text';
 
 const STEP_MS = 1000 / FPS;
 const SOUNDS = {
@@ -63,7 +70,15 @@ const SOUNDS = {
   frost: 'sparkle',
   strike: 'bomb',
   lotus: 'coin',
+  meteor_mark: 'sparkle',
+  meteor: 'bomb',
+  shadow: 'flap',
+  shadow_slash: 'whoosh',
   phase: 'bomb',
+  beast_cast: 'sparkle',
+  beast_heal: 'coin',
+  beast_guard: 'sparkle',
+  beast_slam: 'bomb',
 };
 const STICK_RADIUS = 40;
 
@@ -87,6 +102,7 @@ const bossIntentLabel = (boss, t) => {
   if (boss.state === 2) return t('灵环散射');
   if (boss.state === 3) return t('蓄力冲锋');
   if (boss.state === 4) return t('疾冲突袭');
+  if (boss.state === 5) return t('回气破绽');
   return boss.phase > 0 ? t('狂暴') : t('蓄势待发');
 };
 
@@ -137,6 +153,16 @@ export default function Fight({
     dodgePct: 100,
     slot: 0,
     ward: setup.mods?.ward || 0,
+    beast: setup.beast
+      ? {
+          kind: setup.beast.kind,
+          stage: setup.beast.stage || 0,
+          resonance: Boolean(setup.beast.resonance),
+          cd: 0,
+          pct: 50,
+          flash: false,
+        }
+      : null,
     boss: null,
   });
   const [knob, setKnob] = useState(null);
@@ -162,7 +188,7 @@ export default function Fight({
     if (!canvas || !arena) return undefined;
     const fight = createFight(seed, setup);
     if (!fight) return undefined;
-    const names = getEnemyNames(t);
+    const names = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
     const skillCoolMax = Math.max(
       1,
       div(fight.p.skill.cooldown * (100 - fight.mods.focus), 100),
@@ -215,6 +241,7 @@ export default function Fight({
       dodgePct: -1,
       slot: -1,
       ward: -1,
+      beastKey: '',
       bossKey: '',
     };
 
@@ -278,6 +305,17 @@ export default function Fight({
         const activeBoss = fight.foes.find(
           (e) => content.foes[e.kind]?.ai === 'boss',
         );
+        let shieldNodes = 0;
+        let shieldPct = 0;
+        if (activeBoss) {
+          const bossSpec = content.foes[activeBoss.kind]?.boss;
+          if (bossSpec?.summon?.shield_pct > 0) {
+            shieldNodes = fight.foes.filter(
+              (e) => e.hp > 0 && e.kind === bossSpec.summon.kind,
+            ).length;
+            shieldPct = Math.min(shieldNodes * bossSpec.summon.shield_pct, 75);
+          }
+        }
         const boss = activeBoss
           ? {
               kind: activeBoss.kind,
@@ -285,10 +323,12 @@ export default function Fight({
               maxHp: activeBoss.maxHp,
               phase: activeBoss.phase,
               state: activeBoss.state,
+              nodes: shieldNodes,
+              shieldPct,
             }
           : null;
         const bossKey = boss
-          ? `${boss.kind}:${boss.hp}:${boss.phase}:${boss.state}`
+          ? `${boss.kind}:${boss.hp}:${boss.phase}:${boss.state}:${boss.nodes}`
           : '';
         const skillPct =
           fight.p.skillCool > 0
@@ -318,6 +358,32 @@ export default function Fight({
           ),
         );
         const foesLeft = fight.foes.length + fight.marks.length;
+        const beast = fight.beast
+          ? {
+              kind: fight.beast.kind,
+              stage: fight.beast.stage,
+              resonance: fight.beast.resonance,
+              cd: fight.beast.cd > 0 ? Math.ceil(fight.beast.cd / FPS) : 0,
+              pct:
+                fight.beast.cd > 0
+                  ? Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        Math.round(
+                          (1 -
+                            fight.beast.cd / Math.max(1, fight.beast.maxCd)) *
+                            100,
+                        ),
+                      ),
+                    )
+                  : 100,
+              flash: fight.beast.flash > 0,
+            }
+          : null;
+        const beastKey = beast
+          ? `${beast.kind}:${beast.cd}:${beast.pct}:${beast.resonance ? 1 : 0}:${beast.flash ? 1 : 0}`
+          : '';
         const next = {
           hp: Math.max(0, fight.p.hp),
           maxHp: fight.p.maxHp,
@@ -335,6 +401,7 @@ export default function Fight({
           dodgePct,
           slot: fight.p.slot,
           ward: fight.p.ward,
+          beast,
           boss,
         };
         if (
@@ -351,9 +418,10 @@ export default function Fight({
           next.dodgePct !== shown.dodgePct ||
           next.slot !== shown.slot ||
           next.ward !== shown.ward ||
+          beastKey !== shown.beastKey ||
           bossKey !== shown.bossKey
         ) {
-          shown = { ...next, bossKey };
+          shown = { ...next, beastKey, bossKey };
           setHud(next);
         }
       }
@@ -451,7 +519,9 @@ export default function Fight({
 
   const weapons = getWeaponNames(t);
   const skills = getSkillNames(t);
-  const enemyNames = getEnemyNames(t);
+  const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
+  const beastNames = getBeastNames(t);
+  const beastSkills = getBeastSkillNames(t);
   const blessingText = getBlessingText(t);
   const skill = skillOf(setup);
   const activeWeaponId = setup.weapons[hud.slot] || setup.weapons[0];
@@ -501,6 +571,46 @@ export default function Fight({
                 <Shield size={11} aria-hidden />
                 {t('护心 ×{{n}}', { n: hud.ward })}
               </span>
+            )}
+            {hud.beast && (
+              <Tooltip
+                content={
+                  hud.beast.resonance
+                    ? t(
+                        '{{name}} · {{skill}}（五行共鸣：冷却缩短、威力 +20%）',
+                        {
+                          name: beastNames[hud.beast.kind] || hud.beast.kind,
+                          skill: beastSkills[hud.beast.kind] || '',
+                        },
+                      )
+                    : t('{{name}} · {{skill}}', {
+                        name: beastNames[hud.beast.kind] || hud.beast.kind,
+                        skill: beastSkills[hud.beast.kind] || '',
+                      })
+                }
+                position='bottom'
+              >
+                <span
+                  className={`df-beast-chip na-tabular-nums ${hud.beast.resonance ? 'is-resonant' : ''} ${hud.beast.flash ? 'is-casting' : ''}`.trim()}
+                  data-testid='doufa-beast-pill'
+                >
+                  <span
+                    className='df-beast-chip-fill'
+                    style={{ width: `${hud.beast.pct}%` }}
+                    aria-hidden='true'
+                  />
+                  <Sparkles size={11} aria-hidden />
+                  <strong>
+                    {beastNames[hud.beast.kind] || hud.beast.kind}
+                  </strong>
+                  {hud.beast.resonance && (
+                    <span className='df-beast-res-tag'>{t('共鸣')}</span>
+                  )}
+                  <small>
+                    {hud.beast.cd > 0 ? `${hud.beast.cd}s` : t('就绪')}
+                  </small>
+                </span>
+              </Tooltip>
             )}
           </div>
           <div className='df-combat-tools'>
@@ -588,6 +698,18 @@ export default function Fight({
               <span className='df-boss-intent'>
                 {bossIntentLabel(hud.boss, t)}
               </span>
+              {hud.boss.nodes > 0 && (
+                <span
+                  className='df-boss-shield na-tabular-nums'
+                  data-testid='doufa-boss-shield'
+                >
+                  <Shield size={11} aria-hidden />
+                  {t('阵眼 ×{{n}} (-{{pct}}%)', {
+                    n: hud.boss.nodes,
+                    pct: hud.boss.shieldPct,
+                  })}
+                </span>
+              )}
               <span className='df-boss-num na-tabular-nums'>
                 {hud.boss.hp} / {hud.boss.maxHp}
               </span>

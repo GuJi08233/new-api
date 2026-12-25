@@ -46,6 +46,15 @@ import { registerDuelShell } from '../duel/shellBridge';
 import { REGION_IDS, getRegionText, getTierNames } from '../duel/text';
 import { WendaoLayout, useWendaoPart } from '../shell';
 import { WendaoPanelContext, useWendao } from '../store';
+import {
+  GUIXU_SEA_NODES,
+  GUIXU_SEA_SIDE,
+  QINGLAN_LAMP_NODES,
+  QINGLAN_LAMP_SIDE,
+  getGuixuSeaMeta,
+  getQinglanLampMeta,
+} from '../journey/text';
+import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
 import MeditationPanel from './MeditationPanel';
 import TravelPanel from './TravelPanel';
@@ -53,6 +62,7 @@ import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
 import '../doufa/doufa.css';
 import '../duel/duel.css';
+import '../journey/qinglan.css';
 
 registerDuelShell({ PhoneOverlay, useWendao, useWendaoConfirm });
 
@@ -156,9 +166,8 @@ const WorldPage = () => {
     if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
     if (focused.seq) lastFocusSeqRef.current = focused.seq;
     if (focused.region !== undefined && focused.region !== null) {
-      setRegion(
-        Math.max(0, Math.min(REGION_IDS.length - 1, Number(focused.region))),
-      );
+      const maxRegion = Math.max(REGION_IDS.length, 6) - 1;
+      setRegion(Math.max(0, Math.min(maxRegion, Number(focused.region))));
     }
     if (focused.view && WORLD_VIEWS.has(focused.view)) {
       setActiveView(focused.view);
@@ -302,7 +311,16 @@ const WorldPage = () => {
     );
   }
 
-  const regions = getRegionText(t);
+  const regionIds = REGION_IDS.includes('guixu')
+    ? REGION_IDS
+    : [...REGION_IDS, 'guixu'];
+  const regions = {
+    guixu: {
+      name: t('归墟海'),
+      desc: t('极东沧澜海尽头，潮落见倒悬灯塔与天外星宫'),
+    },
+    ...getRegionText(t),
+  };
   const tiers = getTierNames(t);
   const weaponNames = getWeaponNames(t);
 
@@ -310,11 +328,13 @@ const WorldPage = () => {
   const defaultRegion = Math.max(0, (book.open || []).lastIndexOf(true));
   const here =
     region != null
-      ? Math.max(0, Math.min(REGION_IDS.length - 1, region))
+      ? Math.max(0, Math.min(regionIds.length - 1, region))
       : defaultRegion;
 
-  const id = REGION_IDS[here];
+  const id = regionIds[here];
   const open = Boolean(book.open?.[here]);
+  const isGuixu = here === 5;
+  const gxMeta = getGuixuSeaMeta(t);
   const sect = info?.regions?.[here]?.sect;
   const todays = (book.bounties || []).filter((c) => c.region === here);
   const openBountyCount = todays.filter((c) => !c.done).length;
@@ -333,10 +353,63 @@ const WorldPage = () => {
       ? meditationActive.bonus_pct
       : meditation?.bonuses?.[here];
 
+  const journeyNodes = info?.journey?.nodes || [];
+  const hasQinglanLamp = journeyNodes.some(
+    (node) => node.side === QINGLAN_LAMP_SIDE,
+  );
+  const qlMeta = getQinglanLampMeta(t);
+  const heroNodes = hero.nodes || {};
+  const heroOpen = hero.open || [];
+  const qlDoneCount = QINGLAN_LAMP_NODES.filter(
+    (nid) => (heroNodes[nid]?.clears || 0) > 0,
+  ).length;
+  const qlTownDone = (heroNodes.c1_town?.clears || 0) > 0;
+  const qlPavilionDone = (heroNodes.ql_pavilion?.clears || 0) > 0;
+  const qlCompleted = qlDoneCount === QINGLAN_LAMP_NODES.length;
+  const qlPick = heroNodes.ql_well?.pick || '';
+  let qlTargetNode = 'ql_well';
+  let qlClueText = '';
+  let qlButtonLabel = t('追查线索');
+  if (!qlTownDone) {
+    qlTargetNode = 'ql_well';
+    qlClueText = qlMeta.preTownHint;
+    qlButtonLabel = t('查看前置');
+  } else if (qlCompleted) {
+    qlTargetNode = 'ql_return';
+    qlClueText =
+      qlMeta.endings[qlPick]?.summary ||
+      t('旧井的抉择记录缺失，可进入奇遇图查看。');
+    qlButtonLabel = t('回看奇遇');
+  } else if (!(heroNodes.ql_well?.clears > 0)) {
+    qlTargetNode = 'ql_well';
+    qlClueText = t('线索：前往落枫镇旧井打听亮灯的事。');
+  } else if (!qlPavilionDone) {
+    qlTargetNode = 'ql_pavilion';
+    qlClueText = heroOpen.includes('ql_pavilion')
+      ? t('线索：沿黑松林的旧路找一座破亭。')
+      : t('线索：山魈堵住了黑松林旧路，先平定山魈作乱。');
+  } else if (!(heroNodes.ql_cave?.clears > 0)) {
+    qlTargetNode = 'ql_cave';
+    qlClueText = t('线索：前往黑松亭指引的古修洞府，按碑文解开三纹石门。');
+  } else {
+    qlTargetNode = 'ql_return';
+    qlClueText = heroOpen.includes('ql_return')
+      ? t('线索：雾隐谷裂隙已平，回到落枫镇旧井转交守井人的短笺。')
+      : t('线索：待雾隐谷的九幽裂隙平定后，再回落枫镇旧井。');
+  }
+  const qlMotifKind =
+    qlCompleted && (qlPick === 'lamp' || qlPick === 'reflection')
+      ? qlPick
+      : 'well';
+
+  const gxClearedCount = GUIXU_SEA_NODES.filter(
+    (nid) => (heroNodes[nid]?.clears || 0) > 0,
+  ).length;
+
   const openActivity = (view, targetRegion) => {
     if (targetRegion != null) {
       setRegion(
-        Math.max(0, Math.min(REGION_IDS.length - 1, Number(targetRegion))),
+        Math.max(0, Math.min(regionIds.length - 1, Number(targetRegion))),
       );
     }
     setError('');
@@ -366,7 +439,7 @@ const WorldPage = () => {
             aria-label={t('地域')}
             data-testid='world-region-pills'
           >
-            {REGION_IDS.map((key, i) => {
+            {regionIds.map((key, i) => {
               const count = (book.bounties || []).filter(
                 (c) => c.region === i && !c.done,
               ).length;
@@ -391,7 +464,8 @@ const WorldPage = () => {
                       t('{{n}} 悬赏', { n: count })
                     ) : (
                       <>
-                        <Lock size={10} aria-hidden /> {text.realms[i]}
+                        <Lock size={10} aria-hidden />{' '}
+                        {text.realms[i] || (i === 5 ? t('炼虚') : '')}
                       </>
                     )}
                   </small>
@@ -416,6 +490,11 @@ const WorldPage = () => {
                 })}
               </span>
               <CostChips cost={loot.res} sign='+' />
+              {loot.essence > 0 && (
+                <span className='df-chip na-tabular-nums'>
+                  {t('器魂 +{{n}}', { n: loot.essence })}
+                </span>
+              )}
             </div>
           )}
 
@@ -432,7 +511,7 @@ const WorldPage = () => {
               {!open && (
                 <span className='wd-map-badge is-locked'>
                   <Lock size={10} aria-hidden />
-                  {text.realms[here]}
+                  {text.realms[here] || (isGuixu ? t('炼虚') : '')}
                 </span>
               )}
             </div>
@@ -442,11 +521,70 @@ const WorldPage = () => {
 
           {!open && (
             <p className='df-muted'>
-              {t('要{{need}}，现在{{realm}}', {
-                need: text.realms[here],
-                realm: text.realms[standing?.realm ?? hero.realm ?? 0],
-              })}
+              {isGuixu
+                ? t('通过归墟海「退潮礁滩」或突破炼虚境后开放')
+                : t('要{{need}}，现在{{realm}}', {
+                    need: text.realms[here],
+                    realm: text.realms[standing?.realm ?? hero.realm ?? 0],
+                  })}
             </p>
+          )}
+
+          {here === 0 && hasQinglanLamp && (
+            <div
+              className={`ql-world-card ${qlCompleted ? 'is-done' : !qlTownDone ? 'is-locked' : ''}`}
+              data-testid='world-qinglan-rumor'
+            >
+              <div className='ql-world-head'>
+                <div className='ql-world-title'>
+                  <span className='ql-world-tag'>{t('奇遇')}</span>
+                  <span>{qlMeta.title}</span>
+                  {qlCompleted && qlMeta.endings[qlPick]?.badge && (
+                    <span className='wd-map-badge'>
+                      {qlMeta.endings[qlPick].badge}
+                    </span>
+                  )}
+                </div>
+                <span className='ql-world-progress na-tabular-nums'>
+                  {qlDoneCount} / {QINGLAN_LAMP_NODES.length}
+                </span>
+              </div>
+              <div className='ql-world-body'>
+                <div className='ql-world-motif'>
+                  <QinglanMotif kind={qlMotifKind} />
+                </div>
+                <div className='ql-world-copy'>
+                  {qlTownDone && !qlCompleted && <p>{qlMeta.rumor}</p>}
+                  <span className='ql-world-clue'>{qlClueText}</span>
+                </div>
+              </div>
+              <div className='ql-world-foot'>
+                <span className='df-muted'>
+                  {!qlTownDone
+                    ? t('抵达落枫镇后开启')
+                    : qlCompleted
+                      ? t('已完成青岚山奇遇')
+                      : t('不耗材料 · 可随时往返第一章')}
+                </span>
+                <Button
+                  size='small'
+                  theme={qlTownDone && !qlCompleted ? 'solid' : 'light'}
+                  data-testid='world-qinglan-enter'
+                  onClick={() =>
+                    go({
+                      part: 'journey',
+                      tab: 'map',
+                      chapter: 0,
+                      node: qlTargetNode,
+                      layer: QINGLAN_LAMP_SIDE,
+                      from: { part: 'world', region: here },
+                    })
+                  }
+                >
+                  {qlButtonLabel}
+                </Button>
+              </div>
+            </div>
           )}
 
           <div className='wd-world-actions'>
@@ -487,12 +625,17 @@ const WorldPage = () => {
                     ? travelCapped
                       ? t('游历中')
                       : formatLeft(travelElapsed, t)
-                    : regions[REGION_IDS[travelRegion]]?.name
+                    : regions[regionIds[travelRegion]]?.name
                   : travel?.available?.[here]
-                    ? t('修为 +{{n}}', {
-                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                      })
-                    : text.realms[here]}
+                    ? travel?.rates?.[here]?.essence > 0
+                      ? t('修为 +{{n}} · 器魂 +{{e}}', {
+                          n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                          e: travel.rates[here].essence,
+                        })
+                      : t('修为 +{{n}}', {
+                          n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                        })
+                    : text.realms[here] || (isGuixu ? t('炼虚') : '')}
               </span>
             </button>
 
@@ -504,17 +647,17 @@ const WorldPage = () => {
             >
               <div className='wd-world-tile-top'>
                 <Sparkles size={15} aria-hidden />
-                <strong>{t('灵脉打坐')}</strong>
+                <strong>{isGuixu ? t('归墟星脉打坐') : t('灵脉打坐')}</strong>
                 <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
               </div>
               <span className='wd-world-tile-meta na-tabular-nums'>
                 {meditationActive
                   ? meditationRegion === here
                     ? `${t('打坐中')} +${veinBonus}%`
-                    : regions[REGION_IDS[meditationRegion]]?.name
+                    : regions[regionIds[meditationRegion]]?.name
                   : veinBonus > 0
                     ? `+${veinBonus}%`
-                    : text.realms[here]}
+                    : text.realms[here] || (isGuixu ? t('炼虚') : '')}
               </span>
             </button>
 
@@ -541,7 +684,9 @@ const WorldPage = () => {
                 <span>
                   {here === 0
                     ? t('青岚山是本宗山门，下院建在其他地域')
-                    : t('{{region}}下院', { region: regions[id].name })}
+                    : isGuixu
+                      ? t('归墟海下院（需主殿 5 级并过退潮礁滩）')
+                      : t('{{region}}下院', { region: regions[id].name })}
                 </span>
                 <Button
                   size='small'
@@ -553,17 +698,44 @@ const WorldPage = () => {
                 </Button>
               </li>
             )}
-            <li>
-              <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
-              <Button
-                size='small'
-                onClick={() =>
-                  go({ part: 'journey', tab: 'map', chapter: here })
-                }
-              >
-                {t('去历练')}
-              </Button>
-            </li>
+            {isGuixu ? (
+              <li>
+                <span>
+                  {t('{{title}}（{{done}}/{{total}}）', {
+                    title: gxMeta.title,
+                    done: gxClearedCount,
+                    total: GUIXU_SEA_NODES.length,
+                  })}
+                </span>
+                <Button
+                  size='small'
+                  data-testid='world-guixu-enter'
+                  onClick={() =>
+                    go({
+                      part: 'journey',
+                      tab: 'map',
+                      chapter: 4,
+                      layer: GUIXU_SEA_SIDE,
+                      from: { part: 'world', region: 5 },
+                    })
+                  }
+                >
+                  {t('出海历练')}
+                </Button>
+              </li>
+            ) : (
+              <li>
+                <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
+                <Button
+                  size='small'
+                  onClick={() =>
+                    go({ part: 'journey', tab: 'map', chapter: here })
+                  }
+                >
+                  {t('去历练')}
+                </Button>
+              </li>
+            )}
             {sect && (
               <li>
                 <span>

@@ -1,0 +1,486 @@
+/* 青岚山「井底回灯」奇遇：世界传闻卡片、历练子图层小地图、有序列表与三纹石门解谜。全部取自 wendao.css 的 --wd-* 变量。 */
+
+/* ---------- 世界页 · 青岚山传闻卡片 ---------- */
+.ql-world-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 32%, var(--wd-line-2));
+  border-left: 3px solid var(--wd-red);
+  border-radius: 10px;
+  background: linear-gradient(
+      135deg,
+      var(--wd-red-soft) 0%,
+      transparent 52%
+    ),
+    var(--wd-paper-2);
+}
+.ql-world-card.is-done {
+  border-color: color-mix(in srgb, var(--wd-jade) 42%, var(--wd-line-2));
+  border-left-color: var(--wd-jade);
+  background: linear-gradient(
+      135deg,
+      var(--wd-jade-soft) 0%,
+      transparent 55%
+    ),
+    var(--wd-paper-2);
+}
+.ql-world-card.is-locked {
+  border-color: var(--wd-line-2);
+  border-left-color: var(--wd-ink-3);
+  background: var(--wd-paper-2);
+}
+.ql-world-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ql-world-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ql-world-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ql-world-card.is-done .ql-world-tag {
+  background: var(--wd-jade-soft);
+  color: var(--wd-jade);
+}
+.ql-world-progress {
+  flex: none;
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ql-world-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ql-world-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ql-world-copy p {
+  margin: 0;
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ql-world-clue {
+  color: var(--wd-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ql-world-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ql-world-motif {
+  flex: none;
+  width: 56px;
+  height: 42px;
+}
+.ql-motif-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- 历练地图 · 奇遇子图层 ---------- */
+.ql-layer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.ql-layer-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ql-layer-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ql-layer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ql-layer-btn:hover {
+  border-color: var(--wd-red);
+  color: var(--wd-red);
+}
+.ql-layer-btn.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.ql-layer-btn:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+
+.ql-submap-frame {
+  position: relative;
+  width: 100%;
+  height: 228px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 14px;
+  background: var(--wd-paper);
+}
+.ql-submap-motif {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 999px;
+  background: var(--wd-mist);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ql-submap-motif svg {
+  width: 24px;
+  height: 18px;
+}
+.ql-submap-node .jn-node-name {
+  max-width: 104px;
+}
+.ql-submap-place {
+  font-size: 10px;
+  color: var(--wd-ink-3);
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--wd-mist);
+  white-space: nowrap;
+}
+
+/* 触屏友好有序列表：无需精确拖动即可直达每个地点与前置说明 */
+.ql-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ql-step-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ql-step-item.is-selected {
+  border-color: var(--wd-red);
+  box-shadow: inset 0 0 0 1px var(--wd-red);
+}
+.ql-step-item.is-open {
+  border-left: 3px solid var(--wd-red);
+  background: color-mix(in srgb, var(--wd-red-soft) 50%, var(--wd-paper-2));
+}
+.ql-step-item.is-done {
+  border-left: 3px solid var(--wd-jade);
+}
+.ql-step-item.is-locked {
+  opacity: 0.78;
+}
+.ql-step-item:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+.ql-step-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 50%;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ql-step-item.is-open .ql-step-num {
+  border-color: var(--wd-red);
+  background: var(--wd-red);
+  color: var(--wd-on-red);
+}
+.ql-step-item.is-done .ql-step-num {
+  border-color: var(--wd-jade);
+  background: var(--wd-jade);
+  color: var(--wd-paper);
+}
+.ql-step-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ql-step-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.ql-step-head strong {
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ql-step-head small {
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.ql-step-status {
+  color: var(--wd-ink-2);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* 详情抽屉里的双回顾区与回访图样 */
+.ql-dual-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px dashed var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.ql-dual-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ql-dual-review-head strong {
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  color: var(--wd-ink);
+}
+.ql-dual-review-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ql-ending-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 40%, var(--wd-line-2));
+  border-radius: 10px;
+  background: var(--wd-jade-soft);
+}
+.ql-ending-card p {
+  margin: 2px 0 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- 三纹石门解谜交互（StoryDialog） ---------- */
+.ql-puzzle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wd-paper) 96%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.ql-puzzle-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ql-puzzle-head strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 14px;
+}
+.ql-puzzle-clue-box {
+  padding: 7px 10px;
+  border-left: 3px solid var(--wd-red);
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ql-puzzle-runes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ql-rune-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 82px;
+  padding: 8px 6px;
+  border: 1.5px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.14s ease;
+}
+.ql-rune-btn:hover:not(:disabled) {
+  border-color: var(--wd-red);
+}
+.ql-rune-btn.is-selected {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  box-shadow: inset 0 0 0 1px var(--wd-red);
+}
+.ql-rune-btn:disabled {
+  cursor: default;
+}
+.ql-rune-btn:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.ql-rune-svg {
+  width: 38px;
+  height: 38px;
+}
+.ql-rune-label {
+  font-family: var(--wd-serif);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ql-rune-order {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--wd-red);
+  color: var(--wd-on-red);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ql-puzzle-seq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+.ql-puzzle-seq strong {
+  color: var(--wd-ink);
+}
+.ql-puzzle-msg {
+  margin: 0;
+  color: var(--wd-red);
+  font-family: var(--wd-serif);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ql-puzzle-hint {
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--wd-gold-soft);
+  color: var(--wd-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ql-puzzle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ql-puzzle-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ql-rune-btn {
+    transition: none;
+  }
+}

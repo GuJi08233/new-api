@@ -67,7 +67,7 @@ func ListGameLobby(c *gin.Context) {
 	for _, room := range resumable {
 		owned = append(owned, pvpLobbyRoomSummary(room, userId, seats[room.Id], names))
 	}
-	common.ApiSuccess(c, gin.H{"rooms": listed, "active_rooms": owned})
+	common.ApiSuccess(c, gin.H{"rooms": listed, "active_rooms": owned, "server_time": common.GetTimestamp()})
 }
 
 func pvpLobbyRoomSummary(room *model.GameRoom, viewer int, seats []model.GameRoomSeat, names map[int]string) gin.H {
@@ -81,9 +81,12 @@ func pvpLobbyRoomSummary(room *model.GameRoom, viewer int, seats []model.GameRoo
 	return gin.H{
 		"id": room.Id, "game": room.Game, "status": room.Status,
 		"stake": room.Stake, "escrow": room.Escrow,
+		"rake_percent": room.RakePercent, "move_seconds": room.MoveSeconds,
 		"seats": room.Seats, "player_count": room.Players,
 		"locked": room.Locked(), "private": room.Private,
-		"members": pvpRoomMembers(room, seats, names), "host": names[room.HostId],
+		"deadline": room.Deadline, "to_move": room.ToMove,
+		"ready_pending": room.IsReadyPending(),
+		"members":       pvpRoomMembers(room, seats, names), "host": names[room.HostId],
 		"own": mySeat >= 0, "seat": mySeat, "created_at": room.CreatedAt,
 	}
 }

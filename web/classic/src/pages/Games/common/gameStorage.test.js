@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { describe, expect, test } from 'bun:test';
-import { createReplayStore, REPLAY_TTL_MS } from './gameStorage';
+import {
+  createReplayStore,
+  listUserPendingReplays,
+  REPLAY_TTL_MS,
+} from './gameStorage';
 
 export function replayStorage() {
   const data = new Map();
@@ -132,5 +136,48 @@ describe('待结算录像的账户隔离与生命周期', () => {
     expect(store.list().value).toHaveLength(1);
     expect(store.remove(9).ok).toBe(false);
     expect(store.list().value).toEqual([]);
+  });
+
+  test('listUserPendingReplays 按账号汇总本设备待提交街机录像并清理过期项', () => {
+    const storage = replayStorage();
+    let now = 2000;
+    createReplayStore(
+      () => storage,
+      10,
+      'snake',
+      () => now,
+    ).save({ session_id: 1, steps: 5 }, 1000);
+    createReplayStore(
+      () => storage,
+      10,
+      'tetris',
+      () => now + 10,
+    ).save({ session_id: 2, score: 100 }, 1500);
+    createReplayStore(
+      () => storage,
+      20,
+      'snake',
+      () => now,
+    ).save({ session_id: 3, steps: 8 }, 1000);
+    storage.setItem('game-replay:v1:10:dino:99', '{corrupt');
+
+    const user10 = listUserPendingReplays(() => storage, 10, () => now);
+    expect(user10.ok).toBe(true);
+    expect(user10.value.map((r) => `${r.game}:${r.sessionId}`)).toEqual([
+      'snake:1',
+      'tetris:2',
+    ]);
+    expect(
+      listUserPendingReplays(() => storage, 20, () => now).value.map(
+        (r) => `${r.game}:${r.sessionId}`,
+      ),
+    ).toEqual(['snake:3']);
+    // 过期后只清理过期项，其他未过期项仍保留。
+    now = 1000 + REPLAY_TTL_MS + 1;
+    expect(
+      listUserPendingReplays(() => storage, 10, () => now).value.map(
+        (r) => `${r.game}:${r.sessionId}`,
+      ),
+    ).toEqual(['tetris:2']);
   });
 });

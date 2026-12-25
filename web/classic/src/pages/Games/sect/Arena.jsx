@@ -19,13 +19,157 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
-import { Flag, Shield, Swords, Trophy } from 'lucide-react';
+import {
+  Award,
+  Crown,
+  Flag,
+  Shield,
+  Sparkles,
+  Swords,
+  Trophy,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
-import { gameGet } from '../common/api';
+import { gameGet, gamePostOnce } from '../common/api';
+import { playSound } from '../common/sound';
 import { PhoneOverlay } from '../wendao/Sheet';
-import { CostChips, ElementTag, realmLabel, useSectText } from './parts';
+import { useWendao } from '../wendao/store';
+import {
+  Bar,
+  CostChips,
+  ElementTag,
+  pillName,
+  realmLabel,
+  useSectText,
+} from './parts';
+import { getArenaRank, getArenaRankText } from './text';
 import { DuelBoard, useHomeDisciples, useTeamPicker } from './Tournament';
+
+// 论剑六档段位徽章：按积分映射青铜剑徒至问道绝巅，支持完整卡与紧凑徽标两种模式。
+export const ArenaRankBadge = ({ rating, rank, compact = false }) => {
+  const { t } = useTranslation();
+  const names = getArenaRankText(t);
+  const resolved = rank?.key ? rank : getArenaRank(rating);
+  const key = resolved.key || 'bronze';
+  const label = names[key] || key;
+  const Icon = key === 'apex' ? Crown : key === 'purple' ? Sparkles : Award;
+  if (compact) {
+    return (
+      <span
+        className={`sc-rank-badge is-${key} is-compact`}
+        data-testid={`arena-rank-badge-${key}`}
+      >
+        <Icon size={11} aria-hidden />
+        <span>{label}</span>
+      </span>
+    );
+  }
+  const score = Number(rating) || 0;
+  const nextMin = resolved.next_min ?? resolved.next ?? 0;
+  return (
+    <div className={`sc-rank-hero is-${key}`} data-testid='arena-rank-hero'>
+      <span className={`sc-rank-badge is-${key}`}>
+        <Icon size={15} aria-hidden />
+        <strong>{label}</strong>
+      </span>
+      <div className='sc-rank-hero-meta'>
+        <span className='na-tabular-nums'>
+          {t('当前积分 {{rating}}', { rating: score > 0 ? score : '-' })}
+        </span>
+        <span className='sc-muted na-tabular-nums'>
+          {nextMin > 0
+            ? t('距下一段位还差 {{n}} 分', { n: Math.max(nextMin - score, 0) })
+            : t('已登论剑最高段位')}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+// 月度论剑赛季四档里程碑：参战 5 场、胜场 5 场、参战 12 场、赛季峰值 1150+，一键幂等领取。
+export const ArenaSeasonTrack = ({ season, busy, onClaim }) => {
+  const { t } = useTranslation();
+  const text = useSectText();
+  if (!season || !Array.isArray(season.goals) || season.goals.length === 0) {
+    return null;
+  }
+  const goalTitle = (goal) => {
+    if (goal.kind === 'wins') {
+      return t('本月胜场 {{target}} 场', { target: goal.target });
+    }
+    if (goal.kind === 'peak') {
+      return t('赛季峰值 {{target}}+', { target: goal.target });
+    }
+    return t('本月参战 {{target}} 场', { target: goal.target });
+  };
+  return (
+    <section className='sc-season-card' data-testid='arena-season-track'>
+      <div className='sc-season-head'>
+        <div className='sc-season-title'>
+          <Trophy size={15} aria-hidden />
+          <strong>
+            {t('月度赛季 · {{season}}', { season: season.season || '-' })}
+          </strong>
+        </div>
+        <span className='sc-muted sc-season-meta na-tabular-nums'>
+          {t('参战 {{battles}} · 胜 {{wins}} · 峰值 {{peak}}', {
+            battles: season.battles || 0,
+            wins: season.wins || 0,
+            peak: season.peak || 0,
+          })}
+        </span>
+      </div>
+      <div className='sc-season-list'>
+        {season.goals.map((goal) => {
+          const ready = goal.reached && !goal.claimed;
+          const progress = Math.min(goal.progress || 0, goal.target);
+          return (
+            <div
+              key={goal.id}
+              data-testid={`arena-season-goal-${goal.id}`}
+              className={`sc-season-goal${goal.claimed ? ' is-claimed' : ready ? ' is-ready' : ''}`}
+            >
+              <div className='sc-season-goal-top'>
+                <strong>{goalTitle(goal)}</strong>
+                <span className='sc-muted na-tabular-nums'>
+                  {progress} / {goal.target}
+                </span>
+              </div>
+              <Bar
+                value={progress}
+                max={goal.target}
+                kind={goal.reached ? 'peak' : ''}
+              />
+              <div className='sc-season-goal-foot'>
+                <div className='sc-season-rewards'>
+                  <CostChips cost={goal.reward} sign='+' />
+                  {goal.pill && goal.pill_count > 0 && (
+                    <span className='sc-chip is-pill'>
+                      {pillName(text, goal.pill)} ×{goal.pill_count}
+                    </span>
+                  )}
+                  {goal.rare && goal.rare_count > 0 && (
+                    <span className='sc-chip is-pill'>
+                      {text.rares?.[goal.rare] || goal.rare} ×{goal.rare_count}
+                    </span>
+                  )}
+                </div>
+                <Button
+                  size='small'
+                  theme={ready ? 'solid' : 'light'}
+                  disabled={busy || !ready}
+                  onClick={() => onClaim?.(goal.id)}
+                >
+                  {goal.claimed ? t('已领取') : ready ? t('领取') : t('未达标')}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
 
 // 守擂弟子的一行：名字、五行、境界与战力。
 const DefenderChip = ({ fighter }) => {
@@ -93,8 +237,16 @@ const ArenaEnd = ({ round, names, dailyRuns, onBack }) => {
   );
 };
 
-// 论剑大厅：自己的积分与守擂阵容、出战弟子、积分相近的对手、论剑榜与最近战报。
-const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
+// 论剑大厅：自己的积分与守擂阵容、月度赛季进度、出战弟子、积分相近的对手、论剑榜与最近战报。
+const ArenaLobby = ({
+  overview,
+  sect,
+  now,
+  busy,
+  onDefend,
+  onChallenge,
+  onClaimSeason,
+}) => {
   const { t } = useTranslation();
   const home = useHomeDisciples(sect, now);
   const all = useMemo(
@@ -122,6 +274,10 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
             n: overview.daily_runs,
           }),
         ]}
+      />
+      <ArenaRankBadge
+        rating={row?.rating ?? 1000}
+        rank={overview.me?.rank || overview.rank}
       />
       <div className='sc-arena-me'>
         <span>
@@ -155,6 +311,12 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
           <strong>{row?.power || '-'}</strong>
         </span>
       </div>
+
+      <ArenaSeasonTrack
+        season={overview.season}
+        busy={busy}
+        onClaim={onClaimSeason}
+      />
 
       <h4 className='sc-heading'>
         <Shield size={15} />
@@ -202,6 +364,7 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
           <div key={opponent.user_id} className='sc-mission sc-opponent'>
             <div className='sc-mission-head'>
               <strong>{userName(opponent.user_id)}</strong>
+              <ArenaRankBadge rating={opponent.rating} compact />
               <span className='sc-muted na-tabular-nums'>
                 {t('积分 {{rating}}', { rating: opponent.rating })} ·{' '}
                 {t('守擂战力 {{power}}', {
@@ -237,6 +400,7 @@ const ArenaLobby = ({ overview, sect, now, busy, onDefend, onChallenge }) => {
             <span className='sc-ladder-who'>
               <span className='sc-ladder-rank'>{index + 1}</span>
               <strong>{userName(entry.user_id)}</strong>
+              <ArenaRankBadge rating={entry.rating} compact />
             </span>
             <span className='sc-spacer' />
             <span className='sc-muted sc-ladder-meta na-tabular-nums'>
@@ -298,6 +462,7 @@ const Arena = ({
   onClearError,
 }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
   const [overview, setOverview] = useState(null);
   const [retryAction, setRetryAction] = useState(null);
 
@@ -312,6 +477,23 @@ const Arena = ({
   const defend = async (team) => {
     const data = await post('/api/game/wendao/sect/arena/defense', { team });
     if (data) load();
+  };
+
+  const claimSeason = async (goal) => {
+    const data = await post(
+      '/api/game/wendao/sect/arena/season/claim',
+      { goal },
+      gamePostOnce,
+    );
+    if (!data) return;
+    if (data.season) {
+      setOverview((prev) => (prev ? { ...prev, season: data.season } : prev));
+    }
+    if (data.sect) {
+      shell?.patchState?.({ sect: data.sect });
+    }
+    playSound('win');
+    onSettled?.();
   };
 
   const challenge = async (opponent, team) => {
@@ -403,6 +585,7 @@ const Arena = ({
       busy={busy}
       onDefend={defend}
       onChallenge={challenge}
+      onClaimSeason={claimSeason}
     />
   );
 };

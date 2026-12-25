@@ -19,7 +19,7 @@ func newTravelSave(t *testing.T) *Save {
 // 世界地图只按境界开放，游历则必须真正到达；出生地始终可去，未知节点不能伪造到达记录。
 func TestTravelRequiresAReachedRegion(t *testing.T) {
 	save := newTravelSave(t)
-	assert.Equal(t, []bool{true, false, false, false, false}, save.TravelView(0).Available)
+	assert.Equal(t, []bool{true, false, false, false, false, false}, save.TravelView(0).Available)
 	assert.ErrorIs(t, save.StartTravel(-1, 0), ErrAction)
 	assert.ErrorIs(t, save.StartTravel(len(Regions), 0), ErrAction)
 	save.Hero.Realm = 1
@@ -199,4 +199,34 @@ func TestTravelSaveUpgradeAndRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, save.Hero.Travel, again.Hero.Travel)
 	assert.Equal(t, save.TravelView(3600), again.TravelView(3600))
+}
+
+// 第六地域归墟海(region=5)：需通过退潮礁滩(gx_tide)或突破炼虚境；游历提供最高收益并额外产出器魂。
+func TestTravelGuixuRegionGrantsBonusEssence(t *testing.T) {
+	save := newTravelSave(t)
+	h := save.Hero
+	h.Realm = 4
+	assert.False(t, h.TravelReached(5))
+	assert.ErrorIs(t, save.StartTravel(5, 0), ErrUnavailable)
+
+	// 通过退潮礁滩后，化神境即可前往归墟海游历
+	h.Nodes["gx_tide"] = &NodeRecord{Clears: 1}
+	assert.True(t, h.TravelReached(5))
+	r4 := h.TravelRate(save.Sect, 4)
+	r5 := h.TravelRate(save.Sect, 5)
+	assert.Greater(t, r5.Exp, r4.Exp)
+	assert.Greater(t, r5.Res.Stone, r4.Res.Stone)
+	assert.Zero(t, r4.Essence)
+	assert.Positive(t, r5.Essence)
+
+	require.NoError(t, save.StartTravel(5, 0))
+	progress := save.TravelView(2 * 3600).Active
+	require.NotNil(t, progress)
+	assert.Equal(t, r5.Essence*2, progress.Essence)
+
+	essenceBefore := h.Essence
+	loot, err := save.FinishTravel(h.Travel.Token, 2*3600)
+	require.NoError(t, err)
+	assert.Equal(t, r5.Essence*2, loot.Essence)
+	assert.Equal(t, essenceBefore+loot.Essence, h.Essence)
 }

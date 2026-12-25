@@ -26,11 +26,14 @@ type MeditationView struct {
 	Active    *MeditationProgress `json:"active,omitempty"`
 }
 
-// MeditationBonus 是地域灵脉对自然闭关的百分比加成。各地域为 65%、70%、75%、80%、85%，略高于同地域游历的最高修为速度，
-// 让打坐侧重修为、游历兼得材料。它在现有闭关来源之外相乘，不影响丹药的即时修为或游历开局速率。
+// MeditationBonus 是地域灵脉对自然闭关的百分比加成。前五域为 65%、70%、75%、80%、85%，归墟星脉(地域 5)为 95%，
+// 略高于同地域游历的最高修为速度，让打坐侧重修为、游历兼得材料。它在现有闭关来源之外相乘，不影响丹药的即时修为或游历开局速率。
 func MeditationBonus(region int) int {
 	if region < 0 || region >= len(Regions) {
 		return 0
+	}
+	if region == 5 {
+		return 95
 	}
 	return 65 + 5*region
 }

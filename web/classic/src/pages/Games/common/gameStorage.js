@@ -144,3 +144,52 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
     },
   };
 }
+
+// 供游戏中心首页汇总当前登录账号在本设备上尚未提交结算的街机录像，严格按 userId 隔离，不读取其他账号记录。
+export function listUserPendingReplays(storage, userId, now = Date.now) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return { ok: true, value: [] };
+  }
+  const userPrefix = `game-replay:v1:${userId}:`;
+  const records = [];
+  let ok = true;
+  try {
+    const target = storage();
+    const keys = Array.from({ length: target.length }, (_, index) =>
+      target.key(index),
+    );
+    for (const key of keys) {
+      if (!key?.startsWith(userPrefix)) continue;
+      let record;
+      try {
+        record = JSON.parse(target.getItem(key));
+      } catch {
+        record = null;
+      }
+      const expectedKey =
+        record && typeof record.game === 'string' && record.game
+          ? `${userPrefix}${record.game}:${record.sessionId}`
+          : '';
+      if (
+        !record ||
+        record.version !== 1 ||
+        record.userId !== userId ||
+        !expectedKey ||
+        key !== expectedKey ||
+        !Number.isSafeInteger(record.sessionId) ||
+        record.payload?.session_id !== record.sessionId ||
+        !Number.isFinite(record.startedAt) ||
+        record.expiresAt !== record.startedAt + REPLAY_TTL_MS ||
+        record.expiresAt <= now()
+      ) {
+        target.removeItem(key);
+        continue;
+      }
+      records.push(record);
+    }
+  } catch {
+    ok = false;
+  }
+  records.sort((a, b) => a.savedAt - b.savedAt);
+  return { ok, value: records };
+}

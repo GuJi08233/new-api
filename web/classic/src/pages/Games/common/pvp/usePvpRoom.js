@@ -26,6 +26,13 @@ const RETRY_MS = 3000;
 export const isRoomOpen = (room) =>
   room?.status === 'waiting' || room?.status === 'playing';
 
+export const shouldPollRoom = (room) =>
+  isRoomOpen(room) ||
+  (room?.status === 'finished' &&
+    Boolean(room?.rematch_enabled) &&
+    !room?.rematch_room_id &&
+    !room?.rematch_declined);
+
 // 对战房间的长轮询：房间还在等待或对局中时，一直带着当前版本请求 GET /api/game/rooms/:id?after=version，
 // 服务端在房间有变化(对手走了一步、加入、超时)时立即返回，否则最多等 25 秒。自己走的一步由 setRoom 直接换上新状态。
 // clockOffset() 是服务器时钟减本地时钟(秒)，倒计时按服务器时间算。
@@ -33,7 +40,9 @@ export function usePvpRoom(t, onUnavailable) {
   const [room, setRoomState] = useState(null);
   const roomRef = useRef(null);
   const offsetRef = useRef(0);
-  const versionRef = useRef(-1);
+  const [connection, setConnection] = useState('connected');
+  const reconnectRef = useRef(null);
+  const pausedRef = useRef(false);
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
 
@@ -53,48 +62,98 @@ export function usePvpRoom(t, onUnavailable) {
     if (next?.server_time) {
       offsetRef.current = next.server_time - Date.now() / 1000;
     }
-    versionRef.current = next?.version ?? -1;
+    if (next?.id !== current?.id || !isRoomOpen(next)) {
+      pausedRef.current = false;
+      setConnection('connected');
+    }
     setRoomState(next);
   }, []);
 
   const roomId = room?.id;
-  const open = isRoomOpen(room);
+  const polling = shouldPollRoom(room);
   useEffect(() => {
-    if (!roomId || !open) return undefined;
-    let alive = true;
-    const controller = new AbortController();
-    const loop = async () => {
-      while (alive) {
-        const response = await gameGet(
-          `/api/game/rooms/${roomId}?after=${versionRef.current}`,
-          t,
-          { signal: controller.signal },
-        );
-        if (!alive || roomRef.current?.id !== roomId) return;
-        if (response.data) {
-          if (response.data.version !== versionRef.current) {
-            setRoom(response.data);
-          }
-          if (!isRoomOpen(response.data)) return;
-        } else if (
-          response.code === 'room_not_player' ||
-          response.code === 'room_not_found'
-        ) {
-          setRoom(null);
-          onUnavailableRef.current?.();
-          return;
-        } else {
-          await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    if (!roomId || !polling) return undefined;
+    let controller;
+    let timer;
+    const stop = () => {
+      clearTimeout(timer);
+      controller?.abort();
+    };
+    const offline = () => {
+      stop();
+      if (isRoomOpen(roomRef.current)) {
+        pausedRef.current = true;
+        setConnection('offline');
+      }
+    };
+    const poll = async (full) => {
+      const current = roomRef.current;
+      if (current?.id !== roomId || !shouldPollRoom(current)) return;
+      controller = new AbortController();
+      const { signal } = controller;
+      const query = full ? '' : `?after=${current.version}`;
+      const response = await gameGet(`/api/game/rooms/${roomId}${query}`, t, {
+        signal,
+      });
+      const latest = roomRef.current;
+      if (signal.aborted || latest?.id !== roomId || !shouldPollRoom(latest))
+        return;
+      if (response.data) {
+        // 同版本的完整快照也用于校时。恢复期间若有更新的落子回应，保留它。
+        if (full || response.data.version !== latest.version)
+          setRoom(response.data);
+        pausedRef.current = false;
+        setConnection('connected');
+        if (shouldPollRoom(roomRef.current)) poll(false);
+      } else if (
+        response.code === 'room_not_player' ||
+        response.code === 'room_not_found'
+      ) {
+        setRoom(null);
+        onUnavailableRef.current?.();
+      } else {
+        offline();
+        if (navigator.onLine !== false) {
+          timer = setTimeout(reconnect, RETRY_MS);
         }
       }
     };
-    loop();
-    return () => {
-      alive = false;
-      controller.abort();
+    const reconnect = () => {
+      if (roomRef.current?.id !== roomId || !shouldPollRoom(roomRef.current))
+        return;
+      stop();
+      if (isRoomOpen(roomRef.current)) {
+        pausedRef.current = true;
+        setConnection('syncing');
+      }
+      poll(true);
     };
-  }, [roomId, open, t, setRoom]);
+    const visibility = () => {
+      if (!document.hidden && navigator.onLine !== false) reconnect();
+    };
+    reconnectRef.current = reconnect;
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', reconnect);
+    document.addEventListener?.('visibilitychange', visibility);
+    if (navigator.onLine === false) offline();
+    else if (pausedRef.current) reconnect();
+    else poll(false);
+    return () => {
+      reconnectRef.current = null;
+      stop();
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', reconnect);
+      document.removeEventListener?.('visibilitychange', visibility);
+    };
+  }, [roomId, polling, t, setRoom]);
 
   const clockOffset = useCallback(() => offsetRef.current, []);
-  return { room, setRoom, clockOffset };
+  const reconnect = useCallback(() => reconnectRef.current?.(), []);
+  // 确认框可能跨越断线或换局，提交前再核对一次。
+  const canAct = useCallback(
+    (view) =>
+      (!isRoomOpen(view) || !pausedRef.current) && roomRef.current === view,
+    [],
+  );
+  return { room, setRoom, clockOffset, connection, reconnect, canAct };
 }

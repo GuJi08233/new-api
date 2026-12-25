@@ -11,12 +11,218 @@ const (
 	ArenaDailyRuns = 5
 )
 
-// ArenaStats 是宗门的论剑战绩，Day 与 DayRuns 记今天挑战了几次。
+// ArenaRank 是论剑的六档段位：按当前积分确定，完全由服务端按固定阈值算出。
+type ArenaRank struct {
+	Key       string `json:"key"`
+	Tier      int    `json:"tier"`
+	MinRating int    `json:"min_rating"`
+	NextMin   int    `json:"next_min,omitempty"`
+}
+
+// ArenaRanks 是六档论剑段位：青铜剑徒、白银剑士、黄金剑宗、玄玉剑尊、紫微剑圣、问道绝巅。
+var ArenaRanks = [...]ArenaRank{
+	{Key: "bronze", Tier: 1, MinRating: 0, NextMin: 1050},
+	{Key: "silver", Tier: 2, MinRating: 1050, NextMin: 1150},
+	{Key: "gold", Tier: 3, MinRating: 1150, NextMin: 1300},
+	{Key: "jade", Tier: 4, MinRating: 1300, NextMin: 1500},
+	{Key: "purple", Tier: 5, MinRating: 1500, NextMin: 1750},
+	{Key: "apex", Tier: 6, MinRating: 1750, NextMin: 0},
+}
+
+// ArenaRankOf 按积分返回对应的论剑段位。
+func ArenaRankOf(rating int) ArenaRank {
+	for i := len(ArenaRanks) - 1; i >= 0; i-- {
+		if rating >= ArenaRanks[i].MinRating {
+			return ArenaRanks[i]
+		}
+	}
+	return ArenaRanks[0]
+}
+
+// ArenaSeasonGoal 是每月论剑赛季的四档里程碑，只发宗门资源、丹药与灵药，不发游戏币。
+type ArenaSeasonGoal struct {
+	Id        int    `json:"id"`
+	Bit       int    `json:"bit"`
+	Kind      string `json:"kind"`
+	Target    int    `json:"target"`
+	Reward    Cost   `json:"reward"`
+	Pill      string `json:"pill,omitempty"`
+	PillCount int    `json:"pill_count,omitempty"`
+	Rare      string `json:"rare,omitempty"`
+	RareCount int    `json:"rare_count,omitempty"`
+}
+
+// ArenaSeasonGoals 是月度赛季的四档目标：参战 5 场、胜场 5 场、参战 12 场、赛季峰值 1150+。
+var ArenaSeasonGoals = [...]ArenaSeasonGoal{
+	{Id: 1, Bit: 1 << 0, Kind: "battles", Target: 5, Reward: Cost{Stone: 300, Rep: 30}},
+	{Id: 2, Bit: 1 << 1, Kind: "wins", Target: 5, Reward: Cost{Stone: 500, Herb: 250, Rep: 50}, Pill: PillQi, PillCount: 1},
+	{Id: 3, Bit: 1 << 2, Kind: "battles", Target: 12, Reward: Cost{Stone: 800, Ore: 300, Rep: 80}, Pill: PillBreak, PillCount: 1},
+	{Id: 4, Bit: 1 << 3, Kind: "peak", Target: 1150, Reward: Cost{Stone: 1200, Rep: 120}, Rare: RareFruit, RareCount: 1},
+}
+
+// ArenaSeasonGoalOf 按编号找对应的赛季目标。
+func ArenaSeasonGoalOf(id int) (ArenaSeasonGoal, bool) {
+	for _, g := range ArenaSeasonGoals {
+		if g.Id == id {
+			return g, true
+		}
+	}
+	return ArenaSeasonGoal{}, false
+}
+
+// ArenaStats 是宗门的论剑战绩，Day 与 DayRuns 记今天挑战了几次，Season* 记本月赛季的进度与已领位图。
 type ArenaStats struct {
-	Battles int    `json:"battles"`
-	Wins    int    `json:"wins"`
-	Day     string `json:"day"`
-	DayRuns int    `json:"day_runs"`
+	Battles       int    `json:"battles"`
+	Wins          int    `json:"wins"`
+	Day           string `json:"day"`
+	DayRuns       int    `json:"day_runs"`
+	Season        string `json:"season,omitempty"`
+	SeasonBattles int    `json:"season_battles,omitempty"`
+	SeasonWins    int    `json:"season_wins,omitempty"`
+	SeasonPeak    int    `json:"season_peak,omitempty"`
+	SeasonClaimed int    `json:"season_claimed,omitempty"`
+}
+
+// ArenaSeasonOfDay 从 YYYY-MM-DD 日期字符串里切出 YYYY-MM 赛季标识。
+func ArenaSeasonOfDay(day string) string {
+	if len(day) < 7 {
+		return ""
+	}
+	return day[:7]
+}
+
+// RollArenaSeason 在换月时重置赛季战绩与领奖位图，并把当前积分记入本月峰值。
+func (s *Sect) RollArenaSeason(season string, rating int) {
+	if s == nil || season == "" {
+		return
+	}
+	if s.Arena.Season != season {
+		s.Arena.Season = season
+		s.Arena.SeasonBattles = 0
+		s.Arena.SeasonWins = 0
+		s.Arena.SeasonPeak = max(rating, 0)
+		s.Arena.SeasonClaimed = 0
+		return
+	}
+	if rating > s.Arena.SeasonPeak {
+		s.Arena.SeasonPeak = rating
+	}
+}
+
+// SeasonGoalProgress 返回该赛季目标当前的进度值。
+func (a ArenaStats) SeasonGoalProgress(g ArenaSeasonGoal) int {
+	switch g.Kind {
+	case "battles":
+		return a.SeasonBattles
+	case "wins":
+		return a.SeasonWins
+	case "peak":
+		return a.SeasonPeak
+	default:
+		return 0
+	}
+}
+
+// SeasonGoalReached 表示是否已达到该赛季目标。
+func (a ArenaStats) SeasonGoalReached(g ArenaSeasonGoal) bool {
+	return a.SeasonGoalProgress(g) >= g.Target
+}
+
+// ArenaSeasonGoalView 是页面展示用的单档赛季里程碑。
+type ArenaSeasonGoalView struct {
+	Id        int    `json:"id"`
+	Kind      string `json:"kind"`
+	Target    int    `json:"target"`
+	Progress  int    `json:"progress"`
+	Reached   bool   `json:"reached"`
+	Claimed   bool   `json:"claimed"`
+	Reward    Cost   `json:"reward"`
+	Pill      string `json:"pill,omitempty"`
+	PillCount int    `json:"pill_count,omitempty"`
+	Rare      string `json:"rare,omitempty"`
+	RareCount int    `json:"rare_count,omitempty"`
+}
+
+// ArenaSeasonSummary 是论剑页展示用的当月赛季总览。
+type ArenaSeasonSummary struct {
+	Season  string                `json:"season"`
+	Battles int                   `json:"battles"`
+	Wins    int                   `json:"wins"`
+	Peak    int                   `json:"peak"`
+	Claimed int                   `json:"claimed"`
+	Rank    ArenaRank             `json:"rank"`
+	Goals   []ArenaSeasonGoalView `json:"goals"`
+}
+
+// ArenaSeasonSummary 返回当月赛季只读快照，不改写宗门存档。rating 为玩家当前的论剑积分(未上榜时传 0)。
+func (s *Sect) ArenaSeasonSummary(season string, rating int) ArenaSeasonSummary {
+	var stats ArenaStats
+	if s != nil {
+		stats = s.Arena
+	}
+	if season != "" {
+		if stats.Season != season {
+			stats.Season = season
+			stats.SeasonBattles = 0
+			stats.SeasonWins = 0
+			stats.SeasonPeak = max(rating, 0)
+			stats.SeasonClaimed = 0
+		} else if rating > stats.SeasonPeak {
+			stats.SeasonPeak = rating
+		}
+	}
+	goals := make([]ArenaSeasonGoalView, 0, len(ArenaSeasonGoals))
+	for _, g := range ArenaSeasonGoals {
+		progress := stats.SeasonGoalProgress(g)
+		goals = append(goals, ArenaSeasonGoalView{
+			Id:        g.Id,
+			Kind:      g.Kind,
+			Target:    g.Target,
+			Progress:  progress,
+			Reached:   progress >= g.Target,
+			Claimed:   stats.SeasonClaimed&g.Bit != 0,
+			Reward:    g.Reward,
+			Pill:      g.Pill,
+			PillCount: g.PillCount,
+			Rare:      g.Rare,
+			RareCount: g.RareCount,
+		})
+	}
+	return ArenaSeasonSummary{
+		Season:  stats.Season,
+		Battles: stats.SeasonBattles,
+		Wins:    stats.SeasonWins,
+		Peak:    stats.SeasonPeak,
+		Claimed: stats.SeasonClaimed,
+		Rank:    ArenaRankOf(rating),
+		Goals:   goals,
+	}
+}
+
+// ClaimArenaSeasonGoal 领取当月第 goalId 档论剑赛季奖励：先同步赛季与峰值，再校验达标且未领过，发宗门资源/丹药/灵药(不发游戏币)。
+func (s *Sect) ClaimArenaSeasonGoal(goalId int, season string, rating int) ([]Ev, error) {
+	if s == nil || !s.IsFounded() {
+		return nil, ErrUnavailable
+	}
+	g, ok := ArenaSeasonGoalOf(goalId)
+	if !ok {
+		return nil, ErrAction
+	}
+	s.RollArenaSeason(season, rating)
+	if !s.Arena.SeasonGoalReached(g) || s.Arena.SeasonClaimed&g.Bit != 0 {
+		return nil, ErrUnavailable
+	}
+	s.Arena.SeasonClaimed |= g.Bit
+	evs := s.gain(g.Reward)
+	if g.Pill != "" && g.PillCount > 0 {
+		s.Pills[g.Pill] += g.PillCount
+		evs = append(evs, Ev{K: "pill", S: g.Pill, N: g.PillCount})
+	}
+	if g.Rare != "" && g.RareCount > 0 {
+		s.Rare[g.Rare] += g.RareCount
+		evs = append(evs, Ev{K: "rare", S: g.Rare, N: g.RareCount})
+	}
+	return evs, nil
 }
 
 // ArenaLineup 校验并整理守擂阵容：一到 TeamSize 名宗门里的弟子，不能重复。弟子在不在宗门里不要紧。
@@ -80,15 +286,20 @@ func ArenaReward(t *Tournament, hall int) Cost {
 	return reward
 }
 
-// RecordArena 把论剑的结果记进宗门：放回没用完的回春丹，记战绩，今天前 ArenaDailyRuns 次论剑发声望与灵石，返回发了多少。
+// RecordArena 把论剑的结果记进宗门：放回没用完的回春丹，记战绩与本月赛季场次，今天前 ArenaDailyRuns 次论剑发声望与灵石，返回发了多少。
 func (s *Sect) RecordArena(t *Tournament, day string, now int64) Cost {
 	s.Pills[PillHeal] += t.Pills
 	if s.Arena.Day != day {
 		s.Arena.Day, s.Arena.DayRuns = day, 0
 	}
+	if season := ArenaSeasonOfDay(day); season != "" {
+		s.RollArenaSeason(season, 0)
+	}
 	s.Arena.Battles++
+	s.Arena.SeasonBattles++
 	if t.Champion() {
 		s.Arena.Wins++
+		s.Arena.SeasonWins++
 	}
 	var reward Cost
 	if s.Arena.DayRuns < ArenaDailyRuns {

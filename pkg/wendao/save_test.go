@@ -83,3 +83,83 @@ func TestOldAbyssBecomesTheRift(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 99, capped.Rift.Items["elixir"], "folded items stay within the bag limit")
 }
+
+// schema 0..15 的历史存档升级到 schema 16 零数据丢失，新字段默认补空，写回后可再次无损读取。
+func TestSaveSchema15To16Migration(t *testing.T) {
+	v15 := `{"schema":15,` +
+		`"sect":{"version":1,"buildings":{"hall":5,"field":3,"array":4},"res":{"stone":8800,"herb":3200,"ore":1900,"rep":420},` +
+		`"pills":{"qi":6,"break":2},"rare":{"zhuguo":3},"disciples":[],"outposts":[{"region":1,"level":2}]},` +
+		`"hero":{"class":"ranger","realm":4,"layer":9,"exp":1200,"cards":[{"id":"r_shoot","up":true}],"deck":[0],` +
+		`"relics":["jade"],"worn":["jade"],"nodes":{"c5_epilogue":{"clears":1,"last":1700000000}},"steps":25,` +
+		`"cave":{"quiet":6,"forge":5},"stats":{"wins":42,"losses":3,"breakthroughs":4}},` +
+		`"rift":{"crystals":150,"earned":600,"runs":12,"records":{"ranger":{"runs":12,"best":18}}}}`
+
+	save, err := ParseSave(v15)
+	require.NoError(t, err)
+	assert.Equal(t, SaveSchema, save.Schema)
+	assert.Equal(t, 17, SaveSchema)
+	require.NotNil(t, save.Sect)
+	require.NotNil(t, save.Hero)
+	require.NotNil(t, save.Rift)
+
+	// 既有进度与资源完整保留
+	assert.Equal(t, 8800, save.Sect.Res.Stone)
+	assert.Equal(t, 420, save.Sect.Res.Rep)
+	assert.Equal(t, 6, save.Sect.Pills[PillQi])
+	assert.Equal(t, 3, save.Sect.Rare[RareFruit])
+	require.Len(t, save.Sect.Outposts, 1)
+	assert.Equal(t, 2, save.Sect.Outposts[0].Level)
+	assert.Equal(t, 4, save.Hero.Realm)
+	assert.Equal(t, 25, save.Hero.Steps)
+	assert.Equal(t, 1, save.Hero.Nodes["c5_epilogue"].Clears)
+	assert.Equal(t, 18, save.Rift.Records["ranger"].Best)
+	assert.NotNil(t, save.Hero.Achieves, "schema 16 initializes achieves map")
+	assert.Empty(t, save.Hero.Title)
+
+	save.Hero.Achieves["j_reseal"] = 1700001000
+	save.Hero.Title = "seal_forger"
+
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
+	assert.Equal(t, save.Sect.Res, reloaded.Sect.Res)
+	assert.Equal(t, save.Hero.Steps, reloaded.Hero.Steps)
+	assert.Equal(t, save.Rift.Records["ranger"].Best, reloaded.Rift.Records["ranger"].Best)
+	assert.Equal(t, int64(1700001000), reloaded.Hero.Achieves["j_reseal"])
+	assert.Equal(t, "seal_forger", reloaded.Hero.Title)
+}
+
+// schema 16 的历史存档升级到 schema 17 零数据丢失；若此前已击败守阵古尊(gx_warden)但尚未突破炼虚，自动补发归墟星核。
+func TestSaveSchema16To17MigrationAndGuixuCoreGrant(t *testing.T) {
+	v16 := `{"schema":16,` +
+		`"sect":{"version":1,"buildings":{"hall":7,"array":6},"res":{"stone":15000,"herb":4000,"ore":3000,"rep":800},"disciples":[]},` +
+		`"hero":{"class":"warrior","realm":4,"layer":9,"exp":30000,"keys":{},"nodes":{"c5_epilogue":{"clears":1,"last":1700000000},"gx_warden":{"clears":1,"last":1700000100}},"achieves":{"j_guixu_stele":1700000200},"title":"guixu_pioneer"},` +
+		`"rift":{"crystals":90,"earned":300,"runs":5}}`
+
+	save, err := ParseSave(v16)
+	require.NoError(t, err)
+	assert.Equal(t, 17, save.Schema)
+	assert.Equal(t, 4, save.Hero.Realm)
+	assert.Equal(t, 1, save.Hero.Keys[BreakKeys[4]], "pre-R2 save that already cleared gx_warden receives guixu_core")
+	assert.Equal(t, "guixu_pioneer", save.Hero.Title)
+	assert.Equal(t, 15000, save.Sect.Res.Stone)
+
+	// 写回 schema 17 后再次读出，即使之后消耗了归墟星核或已突破炼虚，也不会重复补发。
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	save.Hero.Realm = 5
+	delete(save.Hero.Keys, BreakKeys[4])
+	encodedMax, err := save.Encode()
+	require.NoError(t, err)
+
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, 1, reloaded.Hero.Keys[BreakKeys[4]])
+
+	reloadedMax, err := ParseSave(encodedMax)
+	require.NoError(t, err)
+	assert.Equal(t, 5, reloadedMax.Hero.Realm)
+	assert.Zero(t, reloadedMax.Hero.Keys[BreakKeys[4]])
+}

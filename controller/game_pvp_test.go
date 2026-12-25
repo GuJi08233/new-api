@@ -72,6 +72,7 @@ func TestPvpInvitePreviewShowsStakeWithoutJoining(t *testing.T) {
 	preview := guest.ok(http.MethodGet, "/api/game/rooms/invite?code="+created["code"].(string), nil)
 	assert.Equal(t, map[string]any{
 		"game": gameRps, "stake": 17.0, "escrow": 17.0, "seats": 2.0,
+		"rake_percent": 0.0, "move_seconds": 20.0,
 		"player_count": 1.0, "locked": true, "status": model.GameRoomStatusWaiting,
 	}, preview)
 	assert.Equal(t, 100.0, guest.balance())
@@ -84,6 +85,72 @@ func TestPvpInvitePreviewShowsStakeWithoutJoining(t *testing.T) {
 	host.ok(http.MethodPost, gameRoomPath(room.Id, "cancel"), nil)
 	guest.fails(http.MethodGet, "/api/game/rooms/invite?code="+created["code"].(string), nil)
 	assert.Equal(t, 100.0, guest.balance())
+}
+
+func TestPvpEntryRequiresReconfirmationBeforeEscrow(t *testing.T) {
+	setting := gameSetting(func(s *operation_setting.GameSetting) {
+		s.Landlord = operation_setting.PvpRule{Enabled: true, MaxStake: 100, RakePercent: 5, MoveSeconds: 45}
+	})
+	env := newGameTestEnv(t, setting)
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	terms := map[string]any{
+		"game": gameLandlord, "stake": 10.0, "escrow": 20.0, "seats": 3.0,
+		"rake_percent": 5.0, "move_seconds": 45.0,
+	}
+	stale := map[string]any{
+		"game": gameLandlord, "stake": 10, "escrow": 10, "seats": 3,
+		"rake_percent": 5, "move_seconds": 45,
+	}
+	for _, path := range []string{"/api/game/rooms", "/api/game/rooms/match"} {
+		refused := host.call(http.MethodPost, path, map[string]any{"game": gameLandlord, "stake": 10, "expected": stale})
+		assert.Equal(t, false, refused["success"])
+		assert.Equal(t, "room_terms_changed", refused["code"])
+		assert.Equal(t, terms, refused["details"])
+	}
+	assert.Equal(t, 100.0, host.balance())
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameLandlord, "stake": 10, "expected": terms})
+	id := jsonInt(t, created["id"])
+	assert.Equal(t, 80.0, host.balance())
+	changed := setting.Clone()
+	changed.Landlord.RakePercent = 7
+	operation_setting.SetGameSettingForTest(changed)
+	for _, path := range []string{"/api/game/lobby", "/api/game/rooms?game=landlord"} {
+		rooms := guest.ok(http.MethodGet, path, nil)["rooms"].([]any)
+		require.Len(t, rooms, 1)
+		listed := rooms[0].(map[string]any)
+		assert.Equal(t, 5.0, listed["rake_percent"])
+		assert.Equal(t, 45.0, listed["move_seconds"])
+	}
+	// 快速匹配仍选择最早的房间。旧房间的抽成不同，必须让玩家再次确认。
+	match := map[string]any{"game": gameLandlord, "stake": 10, "expected": map[string]any{
+		"game": gameLandlord, "stake": 10, "escrow": 20, "seats": 3,
+		"rake_percent": 7, "move_seconds": 45,
+	}}
+	refused := guest.call(http.MethodPost, "/api/game/rooms/match", match)
+	assert.Equal(t, "room_terms_changed", refused["code"])
+	assert.Equal(t, terms, refused["details"])
+	for _, path := range []string{gameRoomPath(id, "join"), "/api/game/rooms/join"} {
+		reply := guest.call(http.MethodPost, path, map[string]any{"code": created["code"], "expected": stale})
+		assert.Equal(t, "room_terms_changed", reply["code"])
+	}
+	assert.Equal(t, 100.0, guest.balance())
+	assert.Empty(t, guest.ok(http.MethodGet, "/api/game/lobby", nil)["active_rooms"])
+
+	match["expected"] = refused["details"]
+	joined := guest.ok(http.MethodPost, "/api/game/rooms/match", match)
+	assert.Equal(t, created["id"], joined["id"])
+	assert.Equal(t, 80.0, guest.balance())
+	guest.fails(http.MethodPost, "/api/game/rooms/match", match)
+	active := guest.ok(http.MethodGet, "/api/game/landlord", nil)["lobby"].(map[string]any)["active"].(map[string]any)
+	assert.Equal(t, joined["id"], active["id"])
+	assert.Equal(t, 2.0, active["player_count"])
+	guest.ok(http.MethodPost, gameRoomPath(id, "leave"), nil)
+	assert.Equal(t, 100.0, guest.balance())
+	var logs []model.GameCoinLog
+	require.NoError(t, env.db.Where("user_id = ? AND type = ?", guest.user.Id, model.GameCoinLogTypeGamePvp).Order("id").Find(&logs).Error)
+	require.Len(t, logs, 2)
+	assert.Equal(t, -20.0, coinsOf(t, logs[0].Amount))
+	assert.Equal(t, 20.0, coinsOf(t, logs[1].Amount))
 }
 
 func TestPvpRoomPasswordAndSeatContract(t *testing.T) {
@@ -363,7 +430,9 @@ func TestPvpEscrowAndNetOverflowSafety(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodPost, "/api/game/rooms", nil)
 	c.Set("id", host.user.Id)
-	room, _ := createPvpRoom(c, gameLandlord, operation_setting.PvpRule{Enabled: true, MoveSeconds: 30}, model.GameCoins(common.MaxQuota/2+1), false, "")
+	room, _ := createPvpRoom(c, gameRoomCreateRequest{
+		Game: gameLandlord, Stake: model.GameCoins(common.MaxQuota/2 + 1),
+	}, operation_setting.PvpRule{Enabled: true, MoveSeconds: 30})
 	assert.Nil(t, room)
 	assert.Contains(t, w.Body.String(), `"success":false`)
 
@@ -399,4 +468,179 @@ func TestPvpCancelReturnsRefundedBalanceAndInviteTrimsSpace(t *testing.T) {
 	cancelled := host.ok(http.MethodPost, gameRoomPath(id, "cancel"), nil)
 	assert.Equal(t, 100.0, cancelled["balance"])
 	assert.Equal(t, 100.0, host.balance())
+}
+
+func TestPvpGomokuFriendlyReadyWindowStartsIdempotently(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Gomoku = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 45}
+	}))
+	host, guest, viewer := env.player(0, gameTestIpA), env.player(0, gameTestIpB), env.player(0, "192.0.2.3")
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameGomoku, "stake": 0})
+	roomId := jsonInt(t, created["id"])
+	assert.Equal(t, model.GameRoomStatusWaiting, created["status"])
+	assert.Equal(t, false, created["ready_pending"])
+
+	joined := guest.ok(http.MethodPost, gameRoomPath(roomId, "join"), nil)
+	assert.Equal(t, model.GameRoomStatusWaiting, joined["status"])
+	assert.Equal(t, true, joined["ready_pending"])
+	assert.EqualValues(t, 0, joined["ready_seats"])
+	assert.EqualValues(t, pvpReadySeconds, joined["ready_seconds"])
+	assert.Greater(t, jsonInt(t, joined["deadline"]), 0)
+	assert.Nil(t, joined["state"], "准备期间尚未生成棋盘")
+
+	// 满员准备房不出现在公开列表，但双方刷新仍可恢复。
+	publicLobby := viewer.ok(http.MethodGet, "/api/game/lobby?game="+gameGomoku, nil)
+	assert.Empty(t, publicLobby["rooms"])
+	hostLobby := host.ok(http.MethodGet, "/api/game/lobby?game="+gameGomoku, nil)
+	require.Len(t, hostLobby["active_rooms"], 1)
+	assert.Equal(t, true, hostLobby["active_rooms"].([]any)[0].(map[string]any)["ready_pending"])
+
+	// 房主确认准备，重复点击幂等（不推进版本）。
+	ready1 := host.ok(http.MethodPost, gameRoomPath(roomId, "ready"), nil)
+	assert.Equal(t, model.GameRoomStatusWaiting, ready1["status"])
+	assert.EqualValues(t, 1, ready1["ready_seats"])
+	v1 := jsonInt(t, ready1["version"])
+	ready1Again := host.ok(http.MethodPost, gameRoomPath(roomId, "ready"), nil)
+	assert.EqualValues(t, v1, ready1Again["version"])
+	assert.EqualValues(t, 1, ready1Again["ready_seats"])
+
+	// 刷新恢复已准备状态。
+	refreshed := host.ok(http.MethodGet, fmt.Sprintf("/api/game/rooms/%d", roomId), nil)
+	assert.Equal(t, model.GameRoomStatusWaiting, refreshed["status"])
+	assert.EqualValues(t, 1, refreshed["ready_seats"])
+	assert.Equal(t, true, refreshed["ready_pending"])
+
+	// 对手确认准备后立即开局，重复确认仍幂等。
+	started := guest.ok(http.MethodPost, gameRoomPath(roomId, "ready"), nil)
+	assert.Equal(t, model.GameRoomStatusPlaying, started["status"])
+	assert.Equal(t, false, started["ready_pending"])
+	require.NotNil(t, started["state"])
+	againAfterStart := host.ok(http.MethodPost, gameRoomPath(roomId, "ready"), nil)
+	assert.Equal(t, model.GameRoomStatusPlaying, againAfterStart["status"])
+	assert.Equal(t, started["version"], againAfterStart["version"])
+}
+
+func TestPvpGomokuFriendlyReadyLeaveAndTimeoutCloseCleanly(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Gomoku = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 45}
+	}))
+	host, guest := env.player(0, gameTestIpA), env.player(0, gameTestIpB)
+
+	// 1. 准备期间客座离座，整间未开局房间关闭。
+	c1 := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameGomoku, "stake": 0})
+	id1 := jsonInt(t, c1["id"])
+	guest.ok(http.MethodPost, gameRoomPath(id1, "join"), nil)
+	host.ok(http.MethodPost, gameRoomPath(id1, "ready"), nil)
+	left := guest.ok(http.MethodPost, gameRoomPath(id1, "leave"), nil)
+	assert.Equal(t, model.GameRoomStatusCancelled, left["status"])
+	assert.Equal(t, model.GameRoomEndReadyLeft, left["end_reason"])
+	assert.EqualValues(t, 0, left["deadline"])
+
+	// 2. 准备超时后，到期扫描与轮询均关闭房间并标明 ready_timeout。
+	c2 := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameGomoku, "stake": 0})
+	id2 := jsonInt(t, c2["id"])
+	guest.ok(http.MethodPost, gameRoomPath(id2, "join"), nil)
+	require.NoError(t, env.db.Model(&model.GameRoom{}).Where("id = ?", id2).
+		Update("deadline", common.GetTimestamp()-1).Error)
+	due, err := model.ListDueGameRooms(common.GetTimestamp(), common.GetTimestamp()-pvpWaitingSeconds, 10)
+	require.NoError(t, err)
+	require.Len(t, due, 1)
+	assert.Equal(t, id2, due[0].Id)
+
+	polled := host.ok(http.MethodGet, fmt.Sprintf("/api/game/rooms/%d", id2), nil)
+	assert.Equal(t, model.GameRoomStatusCancelled, polled["status"])
+	assert.Equal(t, model.GameRoomEndReadyTimeout, polled["end_reason"])
+	assert.EqualValues(t, 0, polled["deadline"])
+}
+
+func TestPvpRematchZeroStakeAutoJoinsAndDeclineBlocks(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 20}
+	}))
+	host, guest := env.player(0, gameTestIpA), env.player(0, gameTestIpB)
+
+	// 友谊赛先结束一局。
+	c1 := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameRps, "stake": 0})
+	id1 := jsonInt(t, c1["id"])
+	guest.ok(http.MethodPost, gameRoomPath(id1, "join"), nil)
+	finished := host.ok(http.MethodPost, gameRoomPath(id1, "resign"), nil)
+	assert.Equal(t, model.GameRoomStatusFinished, finished["status"])
+	assert.Equal(t, true, finished["rematch_enabled"])
+
+	// 一方邀请再玩一局，重复邀请幂等。
+	vote1 := host.ok(http.MethodPost, gameRoomPath(id1, "rematch"), map[string]any{"action": "accept"})
+	assert.Equal(t, model.GameRoomStatusFinished, vote1["status"])
+	assert.EqualValues(t, 1, vote1["rematch_seats"])
+	assert.EqualValues(t, 0, vote1["rematch_room_id"])
+	vote1Again := host.ok(http.MethodPost, gameRoomPath(id1, "rematch"), map[string]any{"action": "accept"})
+	assert.Equal(t, vote1["version"], vote1Again["version"])
+
+	// 另一方同意后，零押注自动建房并直接开局；旧局结算不变。
+	nextRoom := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch"), map[string]any{"action": "accept"})
+	nextId := jsonInt(t, nextRoom["id"])
+	assert.NotEqual(t, id1, nextId)
+	assert.Equal(t, model.GameRoomStatusPlaying, nextRoom["status"])
+	assert.EqualValues(t, id1, nextRoom["rematch_from"])
+
+	oldAfter := host.ok(http.MethodGet, fmt.Sprintf("/api/game/rooms/%d", id1), nil)
+	assert.Equal(t, model.GameRoomStatusFinished, oldAfter["status"])
+	assert.Equal(t, model.GameRoomEndResign, oldAfter["end_reason"])
+	assert.EqualValues(t, nextId, oldAfter["rematch_room_id"])
+
+	// 结束新局后，若有人离开(decline)，另一方无法继续发起续局。
+	guest.ok(http.MethodPost, gameRoomPath(nextId, "resign"), nil)
+	declined := guest.ok(http.MethodPost, gameRoomPath(nextId, "rematch"), map[string]any{"action": "decline"})
+	assert.NotZero(t, jsonInt(t, declined["rematch_declined"]))
+	host.fails(http.MethodPost, gameRoomPath(nextId, "rematch"), map[string]any{"action": "accept"})
+}
+
+func TestPvpRematchStakedRequiresPerPlayerEscrowConfirmation(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, RakePercent: 5, MoveSeconds: 20}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameRps, "stake": 10})
+	id1 := jsonInt(t, created["id"])
+	guest.ok(http.MethodPost, gameRoomPath(id1, "join"), nil)
+	host.ok(http.MethodPost, gameRoomPath(id1, "resign"), nil)
+	hostAfter := host.balance()
+	guestAfter := guest.balance()
+	assert.Equal(t, 90.0, hostAfter)
+	assert.Equal(t, 109.0, guestAfter)
+
+	// 双方同意再玩一局时，押注局绝不自动扣币。
+	host.ok(http.MethodPost, gameRoomPath(id1, "rematch"), map[string]any{"action": "accept"})
+	bothAgreed := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch"), map[string]any{"action": "accept"})
+	assert.Equal(t, model.GameRoomStatusFinished, bothAgreed["status"])
+	assert.EqualValues(t, 3, bothAgreed["rematch_seats"])
+	assert.EqualValues(t, 0, bothAgreed["rematch_room_id"])
+	assert.Equal(t, hostAfter, host.balance(), "押注续局确认前不得扣币")
+	assert.Equal(t, guestAfter, guest.balance(), "押注续局确认前不得扣币")
+	terms := bothAgreed["rematch_terms"].(map[string]any)
+	assert.Equal(t, 10.0, terms["escrow"])
+
+	// 过期条件返回 room_terms_changed 且不扣币。
+	stale := map[string]any{"game": gameRps, "stake": 10, "escrow": 5, "seats": 2, "rake_percent": 5, "move_seconds": 20}
+	refused := host.call(http.MethodPost, gameRoomPath(id1, "rematch/join"), map[string]any{"expected": stale})
+	assert.Equal(t, false, refused["success"])
+	assert.Equal(t, "room_terms_changed", refused["code"])
+	assert.Equal(t, hostAfter, host.balance())
+
+	// 房主确认预扣入座：仅扣房主，进入等待；客座尚未扣币。
+	room2Host := host.ok(http.MethodPost, gameRoomPath(id1, "rematch/join"), map[string]any{"expected": terms})
+	id2 := jsonInt(t, room2Host["id"])
+	assert.Equal(t, model.GameRoomStatusWaiting, room2Host["status"])
+	assert.Equal(t, hostAfter-10, host.balance())
+	assert.Equal(t, guestAfter, guest.balance())
+
+	// 客座确认预扣入座：扣客座并正式开局。
+	room2Guest := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch/join"), map[string]any{"expected": terms})
+	assert.EqualValues(t, id2, room2Guest["id"])
+	assert.Equal(t, model.GameRoomStatusPlaying, room2Guest["status"])
+	assert.Equal(t, guestAfter-10, guest.balance())
 }

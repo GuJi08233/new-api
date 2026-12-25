@@ -387,6 +387,68 @@ func (h *Hero) releaseBeast(s *Sect, id int) ([]Ev, error) {
 	return append(evs, s.gain(Cost{Rep: b.Level})...), nil
 }
 
+// BeastElement 返回灵兽种类对应的五行(0 金、1 木、2 水、3 火、4 土)；九尾灵狐等稀有灵兽返回 -1(可与任意激活的五行套装共鸣)。
+func BeastElement(kind string) int {
+	switch kind {
+	case BeastTiger:
+		return 0
+	case BeastDeer:
+		return 1
+	case BeastTurtle:
+		return 2
+	case BeastBird:
+		return 3
+	case BeastApe:
+		return 4
+	default:
+		return -1
+	}
+}
+
+// BeastSkillCooldownTicks 返回灵兽战场主动技能的触发冷却帧数(60 帧 = 1 秒)：300/270/240，五行共鸣时再减 30 帧。
+func BeastSkillCooldownTicks(stage int, resonance bool) int {
+	s := min(max(stage, 0), len(beastStages)-1)
+	cd := 300 - s*30
+	if resonance {
+		cd -= 30
+	}
+	return cd
+}
+
+// beastHasResonance 判断这只已孵化的灵兽是否与主角当前激活的五行本命法器套装(2 件/4 件)产生共鸣。
+// 五行灵兽需匹配对应五行套装，九尾灵狐只要激活任意一套五行套装即可共鸣。
+func (h *Hero) beastHasResonance(b *Beast) bool {
+	if h == nil || b == nil || b.Hatch != 0 {
+		return false
+	}
+	if b.Kind == BeastFox {
+		return h.ActiveSetElement() >= 0
+	}
+	el := BeastElement(b.Kind)
+	if el < 0 {
+		return false
+	}
+	return h.hasActiveSet(el)
+}
+
+// ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含五行共鸣标记)；未出战或未孵化时返回 nil。
+// 仅在历练、问心阶与周天试炼的斗法中传入，绝不带入九幽秘境。
+func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
+	if h == nil {
+		return nil
+	}
+	b := h.beast(h.BeastOut)
+	if b == nil || b.Hatch != 0 {
+		return nil
+	}
+	return &doufa.BeastSetup{
+		Kind:      b.Kind,
+		Power:     min(max(b.Power(), 1), 200),
+		Stage:     min(max(b.Stage, 0), 2),
+		Resonance: h.beastHasResonance(b),
+	}
+}
+
 // battleBeast 是这一场出战的灵兽，没有时为 nil。
 func (h *Hero) battleBeast() *dungeon.BattleBeast {
 	b := h.beast(h.BeastOut)

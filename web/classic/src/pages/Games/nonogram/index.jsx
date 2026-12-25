@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, RadioGroup, Radio, Select } from '@douyinfe/semi-ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +47,7 @@ export default function Nonogram() {
   const [marks, setMarks] = useState({ session: 0, cells: {} });
   const [tool, setTool] = useState('fill');
   const [finish, setFinish] = useState(null);
+  const drag = useRef(null);
   const {
     info,
     loading,
@@ -60,6 +61,8 @@ export default function Nonogram() {
     checked,
     error,
     send,
+    queueMove,
+    pendingMoves,
     restore,
     elapsedSeconds,
   } = useStepPuzzle('nonogram', {
@@ -91,35 +94,68 @@ export default function Nonogram() {
   });
 
   const size = round?.size || SIZES[difficulty - 1];
-  const filled = round?.filled || Array(size * size).fill(false);
+  const filled = round?.filled?.slice() || Array(size * size).fill(false);
+  const pending = new Set();
+  for (const { cell } of pendingMoves) {
+    filled[cell] = !filled[cell];
+    pending.add(cell);
+  }
   const rowClues = round?.rows || Array(size).fill([]);
   const colClues = round?.cols || Array(size).fill([]);
-  const { rows, cols } = useMemo(
-    () => boardLines(filled, size),
-    [filled, size],
-  );
+  const { rows, cols } = boardLines(filled, size);
   const marked = marks.session === round?.session_id ? marks.cells : {};
   const doneRows = rows.map((line, i) => lineMatches(line, rowClues[i]));
   const doneCols = cols.map((line, i) => lineMatches(line, colClues[i]));
   const longest = Math.max(1, ...colClues.map((clue) => clue.length));
 
-  const toggleMark = (cell) => {
-    playSound('tick');
-    setMarks({
-      session: round.session_id,
-      cells: { ...marked, [cell]: !marked[cell] },
-    });
-  };
-  const press = (cell, alternate) => {
-    if (!playing || busy) return;
-    const marking = (tool === 'mark') !== alternate;
+  const hasPending = pendingMoves.length > 0;
+  const locked = !playing || (busy && !hasPending);
+  const press = (cell, marking) => {
+    if (locked) return;
     if (marking) {
-      if (!filled[cell]) toggleMark(cell);
+      if (filled[cell] || pending.has(cell)) return;
+      playSound('tick');
+      setMarks((previous) => {
+        const session = round.session_id;
+        const cells = previous.session === session ? previous.cells : {};
+        return { session, cells: { ...cells, [cell]: !cells[cell] } };
+      });
       return;
     }
     if (marked[cell]) return;
-    send('move', { cell });
+    queueMove({ cell });
   };
+
+  // 指针捕获后事件仍指向起始格。按实际坐标定位，快速划过时补齐漏掉的格子。
+  const moveDrag = (event) => {
+    const stroke = drag.current;
+    if (!stroke || stroke.id !== event.pointerId || locked) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    if (!event.currentTarget.contains(target) || target?.dataset.cell == null) {
+      stroke.last = null;
+      return;
+    }
+    const cell = Number(target.dataset.cell);
+    const from = stroke.last ?? cell;
+    stroke.last = cell;
+    const row = Math.floor(from / size);
+    const col = from % size;
+    const dy = Math.floor(cell / size) - row;
+    const dx = (cell % size) - col;
+    const steps = Math.max(1, Math.abs(dx), Math.abs(dy));
+    for (let i = 1; i <= steps; i++) {
+      const next =
+        Math.round(row + (dy * i) / steps) * size +
+        Math.round(col + (dx * i) / steps);
+      if (stroke.seen.has(next)) continue;
+      stroke.seen.add(next);
+      press(next, stroke.marking);
+    }
+  };
+
+  useEffect(() => {
+    drag.current = null;
+  }, [round?.session_id, playing, error, locked]);
 
   const keyRef = useRef(null);
   keyRef.current = (event) => {
@@ -137,7 +173,8 @@ export default function Nonogram() {
     } else if (
       (event.code === 'KeyZ' || event.code === 'Backspace') &&
       round?.moves > 0 &&
-      !busy
+      !busy &&
+      !hasPending
     ) {
       event.preventDefault();
       send('undo');
@@ -151,18 +188,22 @@ export default function Nonogram() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [playing]);
 
-  const confirm = (action) =>
+  const confirm = (action) => {
+    if (busy || hasPending) return;
     Modal.confirm({
       title: action === 'reset' ? t('重置当前棋盘') : t('结束本局'),
       content:
         action === 'reset'
           ? t('回到本局初始盘面，已走步骤会清空。')
           : t('结束后按当前成绩结算，不能继续。'),
-      onOk: () => {
-        if (action === 'reset') setMarks({ session: round?.session_id || 0, cells: {} });
-        send(action);
+      onOk: async () => {
+        const saved = await send(action);
+        if (saved && action === 'reset') {
+          setMarks({ session: round?.session_id || 0, cells: {} });
+        }
       },
     });
+  };
   const shownFinish =
     finish && finish.session === round?.session_id ? finish : null;
   const result =
@@ -238,6 +279,15 @@ export default function Nonogram() {
             style={{ '--nonogram-size': size, '--nonogram-clues': longest }}
             aria-label={t('数织棋盘')}
             onContextMenu={(event) => event.preventDefault()}
+            onPointerMove={moveDrag}
+            onPointerUp={(event) => {
+              if (event.pointerId !== drag.current?.id) return;
+              moveDrag(event);
+              drag.current = null;
+            }}
+            onLostPointerCapture={(event) => {
+              if (event.pointerId === drag.current?.id) drag.current = null;
+            }}
           >
             <span className='nonogram-corner' />
             {colClues.map((clue, col) => (
@@ -267,7 +317,9 @@ export default function Nonogram() {
                       key={cell}
                       type='button'
                       className={`nonogram-cell ${on ? 'is-on' : ''} ${marked[cell] && !on ? 'is-marked' : ''} ${col % 5 === 4 && col < size - 1 ? 'is-edge-right' : ''} ${row % 5 === 4 && row < size - 1 ? 'is-edge-bottom' : ''} ${row === 0 ? 'is-top' : ''} ${col === 0 ? 'is-left' : ''}`}
-                      disabled={!playing}
+                      data-cell={cell}
+                      disabled={locked}
+                      aria-busy={pending.has(cell)}
                       aria-pressed={on}
                       aria-label={t('第 {{row}} 行第 {{col}} 列，{{state}}', {
                         row: row + 1,
@@ -278,10 +330,25 @@ export default function Nonogram() {
                             ? t('已打叉')
                             : t('空白'),
                       })}
-                      onClick={() => press(cell, false)}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0 || !event.isPrimary || drag.current || locked)
+                          return;
+                        event.currentTarget.setPointerCapture?.(event.pointerId);
+                        const marking = tool === 'mark';
+                        drag.current = {
+                          id: event.pointerId,
+                          last: cell,
+                          seen: new Set([cell]),
+                          marking,
+                        };
+                        press(cell, marking);
+                      }}
+                      onClick={(event) => {
+                        if (event.detail === 0) press(cell, tool === 'mark');
+                      }}
                       onContextMenu={(event) => {
                         event.preventDefault();
-                        press(cell, true);
+                        if (!drag.current) press(cell, tool !== 'mark');
                       }}
                     />
                   );
@@ -305,7 +372,11 @@ export default function Nonogram() {
         )}
         {playing && (
           <p className='logic-help' aria-live='polite'>
-            {busy ? t('正在保存…') : t('点格子涂黑，再点一次取消；右键打叉')}
+            {pendingMoves.length
+              ? t('正在保存，剩余 {{n}} 步', { n: pendingMoves.length })
+              : busy
+                ? t('正在保存…')
+                : t('点按或拖动涂黑，再次经过可擦除。右键打叉。')}
           </p>
         )}
         <div className='logic-controls'>
@@ -313,19 +384,19 @@ export default function Nonogram() {
             <>
               <Button
                 icon={<Undo2 size={16} />}
-                disabled={busy || !round.moves}
+                disabled={busy || hasPending || !round.moves}
                 onClick={() => send('undo')}
               >
                 {t('撤销')}
               </Button>
               <Button
                 icon={<RotateCcw size={16} />}
-                disabled={busy || !round.moves}
+                disabled={busy || hasPending || !round.moves}
                 onClick={() => confirm('reset')}
               >
                 {t('重置')}
               </Button>
-              <Button disabled={busy} onClick={() => confirm('finish')}>
+              <Button disabled={busy || hasPending} onClick={() => confirm('finish')}>
                 {t('结束本局')}
               </Button>
             </>

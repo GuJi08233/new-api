@@ -33,12 +33,13 @@ import {
 } from './parts';
 
 // 历练成功率，与 pkg/sect.MissionChance 一致：队伍总战力等于推荐战力时七成，按比例增减，五行相合每人 +10%，
-// 藏经阁每级 +2%，夹在 10%~95%。
-function missionChance(spec, team, library) {
+// 藏经阁每级 +2%，另加护法统领与山门纪事加成，夹在 10%~95%。
+function missionChance(spec, team, library, bonusPct = 0) {
   const total = team.reduce((sum, d) => sum + d.power, 0);
   let chance = Math.round((70 * total) / spec.power);
   chance += team.filter((d) => d.element === spec.element).length * 10;
   chance += library * 2;
+  chance += bonusPct;
   return Math.min(Math.max(chance, 10), 95);
 }
 
@@ -119,6 +120,9 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
     (d) => !d.mission && !d.outpost && d.injured <= now,
   );
   const chosen = home.filter((d) => team.includes(d.id));
+  const missionBonus =
+    (sect.officer_bonus?.mission_pct || 0) +
+    (sect.chronicle_bonus?.combat_pct || 0);
   const info = text.missions[spec.key];
 
   const open = () => {
@@ -200,9 +204,15 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
             <span>
               {t('成功率 {{chance}}%', {
                 chance: chosen.length
-                  ? missionChance(spec, chosen, library)
+                  ? missionChance(spec, chosen, library, missionBonus)
                   : 0,
               })}
+              {missionBonus > 0 && (
+                <span className='sc-muted'>
+                  {' '}
+                  {t('（含执事/纪事 +{{pct}}%）', { pct: missionBonus })}
+                </span>
+              )}
             </span>
             <span className='sc-spacer' />
             <Button size='small' onClick={() => setPicking(false)}>

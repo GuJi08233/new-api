@@ -93,7 +93,7 @@ type Ev struct {
 var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bottleneck": true, "realm": true,
 	"break_fail": true, "talent": true, "mission": true, "event": true, "tournament": true, "arena": true,
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
-	"lineage_recruit": true}
+	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {
@@ -151,6 +151,11 @@ type Sect struct {
 	inSect  bool
 	// Back 是最近一次离开超过离线结算上限以后回来的那一次，问道页顶上据此说明补算了多少(见 Agenda)。
 	Back *Comeback `json:"back,omitempty"`
+	// Officers 是执事堂的四处执事位(职位键 -> 弟子编号)。
+	Officers map[string]int `json:"officers,omitempty"`
+	// PendingStory 是等待掌门抉择的弟子奇遇；Chronicles 是永久刻录的山门纪事碑。
+	PendingStory *DiscipleStory   `json:"pending_story,omitempty"`
+	Chronicles   []ChronicleEntry `json:"chronicles,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -377,13 +382,38 @@ func (s *Sect) Tick(now int64) []Ev {
 	}
 
 	var evs []Ev
+	teachOfficer, teachOfficerPct := s.teachingOfficerBase()
 	for _, d := range s.Disciples {
 		if d.Mission != 0 {
 			continue
 		}
-		injured := min(max(d.Injured-from, 0), elapsed)
 		rate := s.cultivateRate(d, d.Job)
-		exp := rate * (float64(elapsed-injured) + injuredExp*float64(injured)) / 3600
+		var exp float64
+		if teachOfficer == nil || teachOfficerPct <= 0 {
+			injured := min(max(d.Injured-from, 0), elapsed)
+			exp = rate * (float64(elapsed-injured) + injuredExp*float64(injured)) / 3600
+		} else {
+			// 按弟子与传功长老的伤愈边界精确分段积分，保证长老受伤期间暂停、伤愈后生效且分次结算结果一致。
+			for at := from; at < now; {
+				until := now
+				if d.Injured > at && d.Injured < until {
+					until = d.Injured
+				}
+				if teachOfficer.Injured > at && teachOfficer.Injured < until {
+					until = teachOfficer.Injured
+				}
+				dFactor := 1.0
+				if at < d.Injured {
+					dFactor = injuredExp
+				}
+				oMult := 1.0
+				if at >= teachOfficer.Injured {
+					oMult = 1 + float64(teachOfficerPct)/100
+				}
+				exp += rate * dFactor * oMult * float64(until-at) / 3600
+				at = until
+			}
+		}
 		if teacher := s.teachingTeacher(d); teacher != nil {
 			// 只有师徒同时痊愈后的交集时段有授业，分段结算与整段结算一致。
 			healthy := max(now-max(from, d.Injured, teacher.Injured), 0)
@@ -506,6 +536,8 @@ type Action struct {
 	UsePill  bool   `json:"use_pill"`
 	Item     string `json:"item"`
 	Crop     string `json:"crop"`
+	Post     string `json:"post,omitempty"`
+	Option   string `json:"option,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 }
@@ -570,11 +602,20 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.openDailyChest()
 	case "daily_reroll":
 		err = s.rerollDaily(a.Index)
+	case "appoint_officer":
+		more, err = s.appointOfficer(a.Post, a.Disciple, now)
+	case "vacate_officer":
+		more, err = s.vacateOfficer(a.Post)
+	case "resolve_chronicle":
+		more, err = s.resolveChronicle(a.Option, now)
 	default:
 		err = ErrAction
 	}
 	if err != nil {
 		return nil, err
+	}
+	if a.Type != "resolve_chronicle" && s.IsFounded() {
+		s.checkChronicleTriggers(now, nil, false, nil, false, nil)
 	}
 	s.trackDaily(a.Type, more)
 	s.record(now, more)
@@ -641,7 +682,7 @@ func (s *Sect) craft(id string, count int) ([]Ev, error) {
 	if spec.Rare != "" && s.Rare[spec.Rare] < spec.RareN*count {
 		return nil, ErrCost
 	}
-	if err := s.pay(spec.Cost.scale(float64(count))); err != nil {
+	if err := s.pay(s.officerCraftCost(spec, count, s.Last)); err != nil {
 		return nil, err
 	}
 	var evs []Ev
@@ -717,6 +758,7 @@ func (s *Sect) breakthrough(id int, pill bool, now int64) ([]Ev, error) {
 		d.Realm++
 		d.Layer, d.Exp = 1, 0
 		s.Stats.Breakthroughs++
+		s.checkChronicleTriggers(now, nil, false, d, false, nil)
 		return append(evs, Ev{K: "realm", Who: &d.Name, N: d.Realm}), nil
 	}
 	d.Exp -= ExpNeed(d.Realm, d.Layer) * breakFailExp
@@ -814,6 +856,9 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		}
 	}
 	chance := MissionChance(spec, powers, elements, s.Buildings[BuildingLibrary])
+	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct(); bonusPct > 0 {
+		chance = min(max(chance+bonusPct, missionMin), missionMax)
+	}
 	roll := s.Rng.Intn(100)
 	outcome := 0
 	switch {
@@ -848,6 +893,11 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "injured", Who: &hurt.Name, N: missionInjury / 3600})
 	}
 	s.Stats.Missions++
+	var lead *Disciple
+	if len(team) > 0 {
+		lead = team[0]
+	}
+	s.checkChronicleTriggers(now, lead, outcome > 0, nil, false, nil)
 	return evs, nil
 }
 
@@ -900,6 +950,7 @@ func (s *Sect) dismiss(id int) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	s.Disciples = slices.DeleteFunc(s.Disciples, func(other *Disciple) bool { return other.Id == id })
+	s.vacateDiscipleOfficer(id)
 	if s.Event != nil && s.Event.Target == id {
 		s.Event.Target = 0
 	}

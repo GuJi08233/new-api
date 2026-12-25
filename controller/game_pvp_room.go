@@ -84,13 +84,45 @@ func pvpRoomView(room *model.GameRoom, viewer int) (gin.H, error) {
 		"server_time":  common.GetTimestamp(),
 		"move_seconds": room.MoveSeconds,
 		"auto_seats":   room.AutoSeats,
+		"ready_seats":  room.ReadySeats,
+		"ready_pending": room.IsReadyPending(),
 		"rake_percent": room.RakePercent,
 		"winner_id":    room.WinnerId,
 		"end_reason":   room.EndReason,
 		"rake":         room.Rake,
 		"created_at":   room.CreatedAt,
 	}
-	if seat == 0 && room.Status == model.GameRoomStatusWaiting {
+	if room.IsReadyPending() {
+		view["ready_seconds"] = pvpReadySeconds
+	}
+	if room.Status == model.GameRoomStatusFinished {
+		view["rematch_seats"] = room.RematchSeats
+		view["rematch_declined"] = room.RematchDeclined
+		view["rematch_room_id"] = room.RematchRoomId
+		setting := operation_setting.GetGameSetting()
+		rule, ok := setting.PvpRuleOf(room.Game)
+		game := pvpGames[room.Game]
+		rematchEnabled := ok && game != nil && setting.GameEnabled(room.Game) && room.Seats == game.seats &&
+			(room.Stake == 0 || validGameStake(room.Stake, rule.MaxStake))
+		view["rematch_enabled"] = rematchEnabled
+		if room.Stake > 0 && rematchEnabled {
+			if room.RematchRoomId > 0 {
+				if nextRoom, err := model.GetGameRoom(room.RematchRoomId); err == nil {
+					view["rematch_terms"] = gameRoomTerms{
+						Game: nextRoom.Game, Stake: nextRoom.Stake, Escrow: nextRoom.Escrow, Seats: nextRoom.Seats,
+						RakePercent: nextRoom.RakePercent, MoveSeconds: nextRoom.MoveSeconds,
+					}
+					view["rematch_room_status"] = nextRoom.Status
+				}
+			} else if escrow, err := safeWagerMul(room.Stake, game.maxLoss); err == nil {
+				view["rematch_terms"] = gameRoomTerms{
+					Game: room.Game, Stake: room.Stake, Escrow: escrow, Seats: room.Seats,
+					RakePercent: rule.RakePercent, MoveSeconds: rule.MoveSeconds,
+				}
+			}
+		}
+	}
+	if seat == 0 && room.Status == model.GameRoomStatusWaiting && !room.IsReadyPending() {
 		view["code"] = room.Code
 	}
 	if room.State != "" {
@@ -135,6 +167,8 @@ func pvpLobby(ctx context.Context, userId int, game string) (gin.H, error) {
 			"id":           room.Id,
 			"stake":        room.Stake,
 			"escrow":       room.Escrow,
+			"rake_percent": room.RakePercent,
+			"move_seconds": room.MoveSeconds,
 			"seats":        room.Seats,
 			"player_count": room.Players,
 			"locked":       room.Locked(),
@@ -223,6 +257,45 @@ func registerGameRoomRoutes(group *gin.RouterGroup) {
 	group.POST("/:id/draw/answer", middleware.GamePlayRateLimit("room-draw"), AnswerDrawGameRoom)
 	group.POST("/:id/cancel", middleware.GamePlayRateLimit("room-cancel"), CancelGameRoom)
 	group.POST("/:id/leave", middleware.GamePlayRateLimit("room-leave"), LeaveGameRoom)
+	group.POST("/:id/ready", middleware.GamePlayRateLimit("room-ready"), ReadyGameRoom)
+	group.POST("/:id/rematch", middleware.GamePlayRateLimit("room-rematch"), RematchGameRoom)
+	group.POST("/:id/rematch/join", middleware.GamePlayRateLimit("room-rematch"), JoinRematchGameRoom)
+}
+
+// pvpReadyWindowSeconds 返回满员后的准备确认时长(秒)；当前仅五子棋友谊赛启用 15 秒准备窗口。
+func pvpReadyWindowSeconds(room *model.GameRoom) int {
+	if room.Game == gameGomoku && room.Stake == 0 {
+		return pvpReadySeconds
+	}
+	return 0
+}
+
+// 新客户端回传确认时看到的条件。只用于比较，扣币仍按实际房间计算。
+type gameRoomTerms struct {
+	Game        string          `json:"game"`
+	Stake       model.GameCoins `json:"stake"`
+	Escrow      model.GameCoins `json:"escrow"`
+	Seats       int             `json:"seats"`
+	RakePercent int             `json:"rake_percent"`
+	MoveSeconds int             `json:"move_seconds"`
+}
+
+func (expected *gameRoomTerms) confirmed(c *gin.Context, room *model.GameRoom) bool {
+	if expected == nil {
+		return true // 兼容未携带确认条件的旧客户端。
+	}
+	actual := gameRoomTerms{
+		Game: room.Game, Stake: room.Stake, Escrow: room.Escrow, Seats: room.Seats,
+		RakePercent: room.RakePercent, MoveSeconds: room.MoveSeconds,
+	}
+	if *expected == actual {
+		return true
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": false, "code": "room_terms_changed", "details": actual,
+		"message": common.TranslateMessage(c, i18n.MsgGameRoomChanged),
+	})
+	return false
 }
 
 type gameRoomCreateRequest struct {
@@ -231,11 +304,13 @@ type gameRoomCreateRequest struct {
 	Private  bool            `json:"private"`
 	Seats    *int            `json:"seats"`
 	Password string          `json:"password"`
+	Expected *gameRoomTerms  `json:"expected"`
 }
 
 type gameRoomJoinRequest struct {
-	Code     string `json:"code"`
-	Password string `json:"password"`
+	Code     string         `json:"code"`
+	Password string         `json:"password"`
+	Expected *gameRoomTerms `json:"expected"`
 }
 
 type gameRoomMoveRequest struct {
@@ -249,6 +324,14 @@ type gameRoomAutoRequest struct {
 
 type gameRoomUndoAnswerRequest struct {
 	Accept *bool `json:"accept"`
+}
+
+type gameRoomRematchRequest struct {
+	Action string `json:"action"`
+}
+
+type gameRoomRematchJoinRequest struct {
+	Expected *gameRoomTerms `json:"expected"`
 }
 
 // PreviewGameRoomInvite 只读取邀请码对应的入座条件，不扣币、不占座或暴露私密局面。
@@ -272,6 +355,7 @@ func PreviewGameRoomInvite(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"game": room.Game, "stake": room.Stake, "escrow": room.Escrow,
+		"rake_percent": room.RakePercent, "move_seconds": room.MoveSeconds,
 		"seats": room.Seats, "player_count": room.Players,
 		"locked": room.Locked(), "status": room.Status,
 	})
@@ -350,25 +434,28 @@ func respondGameRoomError(c *gin.Context, err error) {
 }
 
 // createPvpRoom 按规则开一个等待对手的房间并押下押注，返回 nil 时已写好错误响应。
-func createPvpRoom(c *gin.Context, game string, rule operation_setting.PvpRule, stake model.GameCoins, private bool, password string) (*model.GameRoom, model.GameCoins) {
-	escrow, err := safeWagerMul(stake, pvpGames[game].maxLoss)
+func createPvpRoom(c *gin.Context, req gameRoomCreateRequest, rule operation_setting.PvpRule) (*model.GameRoom, model.GameCoins) {
+	escrow, err := safeWagerMul(req.Stake, pvpGames[req.Game].maxLoss)
 	if err != nil {
 		respondGameRoomError(c, err)
 		return nil, 0
 	}
 	room := &model.GameRoom{
-		Game:        game,
-		Stake:       stake,
+		Game:        req.Game,
+		Stake:       req.Stake,
 		Escrow:      escrow,
-		Seats:       pvpGames[game].seats,
-		Private:     private,
+		Seats:       pvpGames[req.Game].seats,
+		Private:     req.Private,
 		Code:        common.GetRandomString(pvpRoomCodeLength),
 		HostId:      c.GetInt("id"),
 		RakePercent: rule.RakePercent,
 		MoveSeconds: rule.MoveSeconds,
 	}
-	if password != "" {
-		hash, err := common.Password2Hash(password)
+	if !req.Expected.confirmed(c, room) {
+		return nil, 0
+	}
+	if req.Password != "" {
+		hash, err := common.Password2Hash(req.Password)
 		if err != nil {
 			respondGameRoomError(c, err)
 			return nil, 0
@@ -398,7 +485,7 @@ func CreateGameRoom(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	room, balance := createPvpRoom(c, req.Game, rule, req.Stake, req.Private, req.Password)
+	room, balance := createPvpRoom(c, req, rule)
 	if room == nil {
 		return
 	}
@@ -407,7 +494,7 @@ func CreateGameRoom(c *gin.Context) {
 
 // joinPvpRoom 以玩家身份加入等待中的房间，坐满后开局，首个行动座位随机决定。押注对局不能和同一 IP 下的账号对战。
 // 返回 false 时已写好错误响应。
-func joinPvpRoom(c *gin.Context, room *model.GameRoom, password string) bool {
+func joinPvpRoom(c *gin.Context, room *model.GameRoom, req gameRoomJoinRequest) bool {
 	userId := c.GetInt("id")
 	if _, ok := pvpOpenRule(c, room.Game); !ok {
 		return false
@@ -428,11 +515,14 @@ func joinPvpRoom(c *gin.Context, room *model.GameRoom, password string) bool {
 	case room.Status != model.GameRoomStatusWaiting:
 		common.ApiErrorI18n(c, i18n.MsgGameRoomStarted)
 		return false
-	case room.Locked() && !common.ValidatePasswordAndHash(password, room.PasswordHash):
+	case room.Locked() && !common.ValidatePasswordAndHash(req.Password, room.PasswordHash):
 		common.ApiErrorI18n(c, i18n.MsgGameRoomPassword)
 		return false
 	}
-	balance, err := model.JoinGameRoom(room, userId, ip, func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
+	if !req.Expected.confirmed(c, room) {
+		return false
+	}
+	balance, err := model.JoinGameRoomReady(room, userId, ip, pvpReadyWindowSeconds(room), func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
 		return startPvpRoom(room, seats)
 	})
 	if err != nil {
@@ -480,7 +570,7 @@ func JoinGameRoomById(c *gin.Context) {
 		respondGameRoomError(c, err)
 		return
 	}
-	joinPvpRoom(c, room, req.Password)
+	joinPvpRoom(c, room, req)
 }
 
 // JoinGameRoomByCode 凭邀请码加入房间，私密房间只能这样加入。
@@ -500,7 +590,7 @@ func JoinGameRoomByCode(c *gin.Context) {
 		respondGameRoomError(c, err)
 		return
 	}
-	joinPvpRoom(c, room, req.Password)
+	joinPvpRoom(c, room, req)
 }
 
 // MatchGameRoom 快速匹配：加入大厅里押注相同、等得最久的房间，没有时开一个公开房间等别人来。
@@ -540,7 +630,11 @@ func MatchGameRoom(c *gin.Context) {
 		if room.Status != model.GameRoomStatusWaiting {
 			continue
 		}
-		balance, err := model.JoinGameRoom(room, userId, gameRewardIpKey(c.ClientIP()), func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
+		// 最早的同底注房间可能仍使用旧抽成和限时。
+		if !req.Expected.confirmed(c, room) {
+			return
+		}
+		balance, err := model.JoinGameRoomReady(room, userId, gameRewardIpKey(c.ClientIP()), pvpReadyWindowSeconds(room), func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
 			return startPvpRoom(room, seats)
 		})
 		if errors.Is(err, model.ErrGameRoomChanged) || errors.Is(err, model.ErrGameRoomFull) {
@@ -554,7 +648,8 @@ func MatchGameRoom(c *gin.Context) {
 		respondGameRoom(c, room, gin.H{"balance": balance})
 		return
 	}
-	room, balance := createPvpRoom(c, req.Game, rule, req.Stake, false, "")
+	req.Private = false
+	room, balance := createPvpRoom(c, req, rule)
 	if room == nil {
 		return
 	}
@@ -607,8 +702,8 @@ func PollGameRoom(c *gin.Context) {
 	giveUp := time.Now().Add(pvpPollTimeout)
 	for room.Version <= after && time.Now().Before(giveUp) {
 		wait := time.Until(giveUp)
-		if room.Status == model.GameRoomStatusPlaying && room.Deadline > 0 {
-			// 这一步快到截止时间时提前醒来，超时判负要及时告诉双方。
+		if (room.Status == model.GameRoomStatusPlaying || room.IsReadyPending()) && room.Deadline > 0 {
+			// 这一步或满员准备快到截止时间时提前醒来，超时裁决要及时告诉双方。
 			wait = min(wait, max(time.Until(time.Unix(room.Deadline+1, 0)), 10*time.Millisecond))
 		}
 		changed, cancel := gameRoomWatch.watch(room.Id, room.Version)
@@ -949,7 +1044,11 @@ func CancelGameRoom(c *gin.Context) {
 		return
 	}
 	if room.Status == model.GameRoomStatusWaiting {
-		if err := model.CancelGameRoom(room, model.GameRoomEndCancel); err != nil {
+		reason := model.GameRoomEndCancel
+		if room.IsReadyPending() {
+			reason = model.GameRoomEndReadyLeft
+		}
+		if err := model.CancelGameRoom(room, reason); err != nil {
 			respondGameRoomError(c, err)
 			return
 		}
@@ -961,4 +1060,165 @@ func CancelGameRoom(c *gin.Context) {
 		return
 	}
 	respondGameRoom(c, room, gin.H{"balance": account.Balance})
+}
+
+// ReadyGameRoom 在满员准备确认窗口里提交准备；重复提交幂等。全员确认后在同一事务里开局。
+func ReadyGameRoom(c *gin.Context) {
+	room := loadPlayerGameRoom(c)
+	if room == nil {
+		return
+	}
+	if room.Status == model.GameRoomStatusPlaying || room.Status == model.GameRoomStatusCancelled {
+		respondGameRoom(c, room, nil)
+		return
+	}
+	before := room.Version
+	if err := model.ReadyGameRoom(room, c.GetInt("id"), func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
+		return startPvpRoom(room, seats)
+	}); err != nil {
+		respondGameRoomError(c, err)
+		return
+	}
+	if room.Version != before {
+		gameRoomWatch.notify(room.Id)
+	}
+	respondGameRoom(c, room, nil)
+}
+
+var errPvpTermsMismatch = errors.New("room terms changed")
+
+// RematchGameRoom 在已结束的房间上邀请/同意或拒绝同桌再玩一局。零押注全员同意后自动创建并开局；押注局全员同意后由玩家逐人确认预扣再入座。
+func RematchGameRoom(c *gin.Context) {
+	room := loadPlayerGameRoom(c)
+	if room == nil {
+		return
+	}
+	var req gameRoomRematchRequest
+	if err := decodeGameRequest(c, &req); err != nil && !errors.Is(err, io.EOF) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	accept := true
+	switch strings.TrimSpace(req.Action) {
+	case "", "accept":
+		accept = true
+	case "decline":
+		accept = false
+	default:
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	var nextTemplate *model.GameRoom
+	if accept {
+		rule, ok := pvpOpenRule(c, room.Game)
+		if !ok || !validPvpStake(c, room.Stake, rule) {
+			return
+		}
+		if room.Seats != pvpGames[room.Game].seats {
+			common.ApiErrorI18n(c, i18n.MsgGamePlayDisabled)
+			return
+		}
+		if room.Stake == 0 {
+			nextTemplate = &model.GameRoom{
+				Game:        room.Game,
+				Seats:       room.Seats,
+				Code:        common.GetRandomString(pvpRoomCodeLength),
+				RakePercent: rule.RakePercent,
+				MoveSeconds: rule.MoveSeconds,
+			}
+		}
+	}
+	before := room.Version
+	created, err := model.VoteRematchGameRoom(room, c.GetInt("id"), accept, nextTemplate, func(seats []model.GameRoomSeat) (model.GameRoomStart, error) {
+		return startPvpRoom(nextTemplate, seats)
+	})
+	if err != nil {
+		respondGameRoomError(c, err)
+		return
+	}
+	if room.Version != before {
+		gameRoomWatch.notify(room.Id)
+	}
+	if created != nil {
+		respondGameRoom(c, created, gin.H{"rematch_from": room.Id})
+		return
+	}
+	respondGameRoom(c, room, nil)
+}
+
+// JoinRematchGameRoom 让押注同桌续局中的玩家在逐人确认预扣后入座新房间。
+func JoinRematchGameRoom(c *gin.Context) {
+	room := loadPlayerGameRoom(c)
+	if room == nil {
+		return
+	}
+	var req gameRoomRematchJoinRequest
+	if err := decodeGameRequest(c, &req); err != nil && !errors.Is(err, io.EOF) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	rule, ok := pvpOpenRule(c, room.Game)
+	if !ok || !validPvpStake(c, room.Stake, rule) {
+		return
+	}
+	game := pvpGames[room.Game]
+	if game == nil || room.Seats != game.seats {
+		common.ApiErrorI18n(c, i18n.MsgGamePlayDisabled)
+		return
+	}
+	escrow, err := safeWagerMul(room.Stake, game.maxLoss)
+	if err != nil {
+		respondGameRoomError(c, err)
+		return
+	}
+	nextTemplate := &model.GameRoom{
+		Game:        room.Game,
+		Stake:       room.Stake,
+		Escrow:      escrow,
+		Seats:       room.Seats,
+		Code:        common.GetRandomString(pvpRoomCodeLength),
+		RakePercent: rule.RakePercent,
+		MoveSeconds: rule.MoveSeconds,
+	}
+	var mismatched *gameRoomTerms
+	beforeFinished := room.Version
+	nextRoom, balance, err := model.JoinRematchGameRoom(
+		room,
+		c.GetInt("id"),
+		gameRewardIpKey(c.ClientIP()),
+		nextTemplate,
+		func(target *model.GameRoom) error {
+			if req.Expected == nil {
+				return nil
+			}
+			actual := gameRoomTerms{
+				Game: target.Game, Stake: target.Stake, Escrow: target.Escrow, Seats: target.Seats,
+				RakePercent: target.RakePercent, MoveSeconds: target.MoveSeconds,
+			}
+			if *req.Expected == actual {
+				return nil
+			}
+			mismatched = &actual
+			return errPvpTermsMismatch
+		},
+		func(target *model.GameRoom, seats []model.GameRoomSeat) (model.GameRoomStart, error) {
+			return startPvpRoom(target, seats)
+		},
+	)
+	if errors.Is(err, errPvpTermsMismatch) && mismatched != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false, "code": "room_terms_changed", "details": *mismatched,
+			"message": common.TranslateMessage(c, i18n.MsgGameRoomChanged),
+		})
+		return
+	}
+	if err != nil {
+		respondGameRoomError(c, err)
+		return
+	}
+	if room.Version != beforeFinished {
+		gameRoomWatch.notify(room.Id)
+	}
+	gameRoomWatch.notify(nextRoom.Id)
+	respondGameRoom(c, nextRoom, gin.H{"balance": balance, "rematch_from": room.Id})
 }

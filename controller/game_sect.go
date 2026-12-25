@@ -49,6 +49,7 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	wendaoPartGate(ctx, info, sectTournamentGame)
 	info["offline_cap"] = wendao.OfflineCap
 	info["max_item_stack"] = wendao.MaxItemStack
+	info["officers"] = wendao.OfficerRulesOf()
 	info["path"] = gin.H{
 		"sects": wendao.NpcSects, "rank_merit": wendao.RankMerit, "rank_realm": wendao.RankRealm,
 		"rank_stipend": wendao.RankStipend, "found_realm": wendao.FoundRealm, "found_cost": wendao.FoundCost,
@@ -82,11 +83,13 @@ func registerSectRoutes(group *gin.RouterGroup) {
 	group.GET("/arena/battle", middleware.GamePollRateLimit("sect-arena-battle"), getSectArenaBattle)
 	group.POST("/arena/start", middleware.GamePlayRateLimit("sect-arena-start"), startSectArena)
 	group.POST("/arena/action", middleware.GameActionRateLimit("sect-arena-action"), actSectArena)
+	group.POST("/arena/season/claim", middleware.GameActionRateLimit("sect-arena-season"), claimSectArenaSeason)
 	group.GET("/alliance", middleware.GamePollRateLimit("sect-alliance"), getSectAlliance)
 	group.POST("/alliance/create", middleware.GamePlayRateLimit("sect-alliance"), createSectAlliance)
 	group.POST("/alliance/join", middleware.GamePlayRateLimit("sect-alliance"), joinSectAlliance)
 	group.POST("/alliance/leave", middleware.GamePlayRateLimit("sect-alliance"), leaveSectAlliance)
 	group.POST("/alliance/donate", middleware.GameActionRateLimit("sect-alliance-donate"), donateSectAlliance)
+	group.POST("/alliance/assist", middleware.GameActionRateLimit("sect-alliance-assist"), assistSectAlliance)
 	group.POST("/alliance/upgrade", middleware.GamePlayRateLimit("sect-alliance"), upgradeSectAlliance)
 	group.POST("/alliance/notice", middleware.GamePlayRateLimit("sect-alliance"), setSectAllianceNotice)
 	group.POST("/alliance/attack", middleware.GamePlayRateLimit("sect-alliance-attack"), attackSectAlliance)
@@ -508,6 +511,18 @@ func actSectDuel(c *gin.Context, game string) {
 		}
 		if battle != nil {
 			view["battle"] = battle
+			// 把挑战后的最新积分同步进本月赛季峰值，确保赛季里程碑与图鉴成就即时可读。
+			if updatedRow, rowErr := model.GetSectArena(session.UserId); rowErr == nil && updatedRow != nil {
+				season := arenaSeason()
+				if _, peakErr := model.UpdateGameSave(session.UserId, wendao.SaveKey, func(data string) (string, error) {
+					return updateSectSave(data, func(s *wendao.Sect) error {
+						s.RollArenaSeason(season, updatedRow.Rating)
+						return nil
+					})
+				}); peakErr != nil {
+					common.SysError(fmt.Sprintf("failed to sync sect arena season peak for user %d: %v", session.UserId, peakErr))
+				}
+			}
 		}
 	}
 	view["status"], view["result"], view["version"] = model.GameSessionStatusFinished, result, session.Version+1

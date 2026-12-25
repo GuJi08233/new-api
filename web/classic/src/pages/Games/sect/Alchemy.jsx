@@ -25,20 +25,25 @@ import { CostChips, canAfford, useSectText } from './parts';
 
 const MAX_CRAFT = 10;
 
-function scaleCost(cost, count) {
+function scaleCost(cost, count, discPct = 0) {
   const scaled = {};
   for (const [key, value] of Object.entries(cost || {})) {
-    scaled[key] = value * count;
+    const raw = value * count;
+    if (discPct > 0 && (key === 'stone' || key === 'herb') && raw > 0) {
+      scaled[key] = Math.max(1, Math.round((raw * (100 - discPct)) / 100));
+    } else {
+      scaled[key] = raw;
+    }
   }
   return scaled;
 }
 
-const Recipe = ({ recipe, sect, alchemy, busy, act }) => {
+const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const [count, setCount] = useState(1);
   const unlocked = alchemy >= recipe.alchemy;
-  const cost = scaleCost(recipe.cost, count);
+  const cost = scaleCost(recipe.cost, count, discPct);
   const info = text.pills[recipe.key];
   const rareHave = recipe.rare ? sect.rare?.[recipe.rare] || 0 : 0;
   const rareNeed = recipe.rare ? recipe.rare_n * count : 0;
@@ -103,6 +108,7 @@ const Recipe = ({ recipe, sect, alchemy, busy, act }) => {
 const Alchemy = ({ sect, busy, act }) => {
   const { t } = useTranslation();
   const alchemy = sect.buildings.find((b) => b.key === 'alchemy')?.level || 0;
+  const discPct = sect.officer_bonus?.alchemy_disc || 0;
   return (
     <div className='sc-alchemy'>
       <h4 className='sc-heading'>
@@ -113,6 +119,11 @@ const Alchemy = ({ sect, busy, act }) => {
               pct: alchemy * 4,
             })
           : t('还没有建丹房，先在宗门里建造')}
+        {discPct > 0 && (
+          <span className='sc-chip is-gold'>
+            {t('丹鼎执事灵石/灵草 -{{pct}}%', { pct: discPct })}
+          </span>
+        )}
       </h4>
       <div className='sc-mission-list'>
         {sect.recipes.map((recipe) => (
@@ -121,6 +132,7 @@ const Alchemy = ({ sect, busy, act }) => {
             recipe={recipe}
             sect={sect}
             alchemy={alchemy}
+            discPct={discPct}
             busy={busy}
             act={act}
           />

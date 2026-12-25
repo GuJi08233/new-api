@@ -33,10 +33,14 @@ func TestEveryLibraryGoodOpensInTheFightRules(t *testing.T) {
 				require.NoError(t, err, "%s %s", sect.Id, g.Id)
 			}
 		}
-		assert.Equal(t, 3, weapons, sect.Id)
+		wantWeapons := 3
+		if sect.Id == "wanhua" {
+			wantWeapons = 4
+		}
+		assert.Equal(t, wantWeapons, weapons, sect.Id)
 		wantSkills := 1
 		if sect.Id == "tianjian" || sect.Id == "taixu" {
-			wantSkills = 2
+			wantSkills = 3
 		}
 		assert.Equal(t, wantSkills, skills, sect.Id)
 	}
@@ -127,4 +131,82 @@ func TestEquipSetsTheLoadoutContractsUse(t *testing.T) {
 
 	h.Arms.Loadout = &Loadout{Weapons: []string{"thunder"}, Skill: "quake"}
 	assert.Equal(t, Loadout{Weapons: doufa.StartingWeapons(dungeon.ClassWarrior), Skill: "quake"}, h.Loadout(), "a stale loadout falls back")
+}
+
+// 散修与掌门也可消耗器魂与灵石直接参悟捆仙索、踏影连斩、陨星坠；装备后同步生效于历练与世界契约，不影响九幽秘境。
+func TestComprehendArmAndJourneyLoadout(t *testing.T) {
+	sv := looseSave(t)
+	s, h := sv.Sect, sv.Hero
+	s.Res.Stone = 10000
+	h.Essence = 1000
+
+	// Unknown item rejected.
+	_, err := sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: "arm_sword"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Realm 0 cannot comprehend whip (needs Realm >= 2) or skills (needs Realm >= 3 or gx_warden).
+	_, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "whip"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "shadow_step"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Realm 2 金丹 unlocks arm_whip.
+	h.Realm = 2
+	h.Essence = 10
+	_, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "whip"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+
+	h.Essence = 500
+	stoneBefore := s.Res.Stone
+	evs, err := sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "whip"}, 0, "d1", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedWeapons(), "whip")
+	assert.Equal(t, 500-80, h.Essence)
+	assert.Equal(t, stoneBefore-600, s.Res.Stone)
+
+	// Already owned cannot comprehend again.
+	_, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsArm + "whip"}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Clearing gx_warden unlocks skill comprehension even before Realm 3.
+	h.Nodes["gx_warden"] = &NodeRecord{Clears: 1}
+	evs, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "shadow_step"}, 0, "d1", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedSkills(), "shadow_step")
+
+	// Realm 3 元婴 unlocks meteor_fall even without gx_warden.
+	delete(h.Nodes, "gx_warden")
+	h.Realm = 3
+	evs, err = sv.HeroApply(HeroAction{Type: "comprehend_arm", Item: goodsSkill + "meteor_fall"}, 0, "d1", 0)
+	require.NoError(t, err)
+	assert.True(t, hasEv(evs, "hero_comprehend_arm"))
+	assert.Contains(t, h.ownedSkills(), "meteor_fall")
+
+	// Equipping whip + meteor_fall flows into both JourneySetup and duelSetup, and doufa.New succeeds.
+	require.NoError(t, h.Equip([]string{"whip", "sword"}, "meteor_fall"))
+	jSetup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	assert.Equal(t, []string{"whip", "sword"}, jSetup.Weapons)
+	assert.Equal(t, "meteor_fall", jSetup.Skill)
+	_, err = doufa.New(1, jSetup)
+	require.NoError(t, err)
+
+	dSetup := h.duelSetup(doufa.TrialSetup(h.Class))
+	assert.Equal(t, []string{"whip", "sword"}, dSetup.Weapons)
+	assert.Equal(t, "meteor_fall", dSetup.Skill)
+	_, err = doufa.New(1, dSetup)
+	require.NoError(t, err)
+
+	// HeroView exposes updated ArmsView.
+	view := h.View(s, 0, "d1")
+	assert.Equal(t, h.ArmsView(), view.Arms)
+
+	// Nine-Abyss Rift remains strictly isolated from hero loadout.
+	run, err := doufa.NewRun(1, h.Class, nil)
+	require.NoError(t, err)
+	require.NoError(t, run.Enter(0, 1000))
+	require.NotNil(t, run.Room)
+	assert.Equal(t, doufa.StartingWeapons(h.Class), run.Room.Setup.Weapons)
+	assert.Empty(t, run.Room.Setup.Skill)
 }

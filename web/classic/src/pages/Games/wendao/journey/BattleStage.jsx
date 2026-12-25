@@ -43,6 +43,9 @@ const BattleStage = ({
   onFlee,
   onBack,
   onGo,
+  onGoTown,
+  onPractice,
+  onReturnStage,
 }) => {
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
@@ -63,9 +66,17 @@ const BattleStage = ({
     });
   };
 
-  if (ended) {
+  if (ended && !hero?.battle) {
     const summary = heroEventLines(ended.events, t, text, sectText);
     const seconds = Math.floor((ended.ticks || 0) / FPS);
+    const canGoTown = Boolean(
+      ended.won &&
+        ended.firstBackhillWin &&
+        hero?.open?.includes('c1_town') &&
+        onGoTown,
+    );
+    const canReturn = Boolean(ended.returnTarget && onReturnStage);
+    const showDefeatReview = !ended.won && !ended.fled;
     return (
       <div className='jn-battle-overlay is-recap'>
         <div className={`df-card df-result ${ended.won ? 'is-won' : ''}`}>
@@ -96,11 +107,47 @@ const BattleStage = ({
               <p className='jn-muted'>{summary.gains.join(' · ')}</p>
             )}
           </div>
-          {!ended.won && !ended.fled && (
-            <DefeatReview events={ended.events} onGo={onGo} />
+          {showDefeatReview && (
+            <DefeatReview
+              events={ended.events}
+              onGo={onGo}
+              onPractice={onPractice}
+              onReturnStage={
+                canReturn ? () => onReturnStage(ended.returnTarget) : undefined
+              }
+            />
           )}
           <div className='df-actions jn-battle-recap-actions'>
-            <Button theme='solid' block onClick={onBack}>
+            {canGoTown && (
+              <Button
+                theme='solid'
+                block
+                data-testid='battle-recap-go-town'
+                onClick={onGoTown}
+              >
+                {t('去落枫镇')}
+              </Button>
+            )}
+            {ended.fled && canReturn && (
+              <Button
+                theme='solid'
+                block
+                data-testid='battle-recap-return-stage'
+                onClick={() => onReturnStage(ended.returnTarget)}
+              >
+                {t('回到本关')}
+              </Button>
+            )}
+            <Button
+              theme={
+                canGoTown || (showDefeatReview && canReturn) || (ended.fled && canReturn)
+                  ? 'light'
+                  : 'solid'
+              }
+              block
+              data-testid='battle-recap-back'
+              onClick={onBack}
+            >
               {t('返回地图')}
             </Button>
           </div>

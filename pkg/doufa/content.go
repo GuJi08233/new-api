@@ -50,14 +50,17 @@ type BossSpec struct {
 		Radius  int `json:"radius"`
 	} `json:"ring"`
 	Summon struct {
-		Kind  string `json:"kind"`
-		Count int    `json:"count"`
-		Cap   int    `json:"cap"`
+		Kind       string `json:"kind"`
+		Count      int    `json:"count"`
+		Cap        int    `json:"cap"`
+		Phase2Only bool   `json:"phase2_only,omitempty"`
+		ShieldPct  int    `json:"shield_pct,omitempty"`
 	} `json:"summon"`
 	Charge struct {
 		Windup int `json:"windup"`
 		Dash   int `json:"dash"`
 		Ticks  int `json:"ticks"`
+		Rest   int `json:"rest,omitempty"`
 	} `json:"charge"`
 }
 

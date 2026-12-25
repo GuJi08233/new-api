@@ -34,6 +34,10 @@ import { GAME_ICONS } from './registry';
 import GameLayout from './common/GameLayout';
 import { gameGet, gamePost } from './common/api';
 import { RoomEntryModal } from './common/pvp/PvpGame';
+import {
+  buildRoomTerms,
+  needsSeatConfirmation,
+} from './common/pvp/pvpHelpers';
 import { useVisiblePolling } from './common/useVisiblePolling';
 import './game-lobby.css';
 
@@ -46,7 +50,6 @@ const RoomCard = ({
   symbol,
   active,
   busy,
-  balance,
   onJoin,
   onResume,
 }) => {
@@ -54,6 +57,7 @@ const RoomCard = ({
   const Icon = GAME_ICONS[room.game] || Gamepad2;
   const participating = active || room.seat >= 0;
   const playing = room.status === 'playing';
+  const readyPending = room.ready_pending;
   return (
     <article className='game-lobby-room'>
       <div className='game-lobby-room-head'>
@@ -61,8 +65,12 @@ const RoomCard = ({
           <Icon size={22} />
         </span>
         <strong>{meta.name}</strong>
-        <Tag color={playing ? 'green' : 'blue'}>
-          {playing ? t('对局中') : t('等待中')}
+        <Tag color={playing ? 'green' : readyPending ? 'amber' : 'blue'}>
+          {playing
+            ? t('对局中')
+            : readyPending
+              ? t('待准备')
+              : t('等待中')}
         </Tag>
         {room.private && <Tag>{t('邀请房')}</Tag>}
         {room.locked && (
@@ -89,9 +97,7 @@ const RoomCard = ({
       <Button
         block
         theme='solid'
-        disabled={
-          busy || (!participating && (playing || room.escrow > balance))
-        }
+        disabled={busy || (!participating && playing)}
         onClick={() => (participating ? onResume(room) : onJoin(room))}
       >
         {participating ? t('返回对局') : playing ? t('对局中') : t('加入房间')}
@@ -111,6 +117,8 @@ const GameLobby = () => {
   const [error, setError] = useState('');
   const [entryError, setEntryError] = useState('');
   const [entry, setEntry] = useState(null);
+  const [termsChanged, setTermsChanged] = useState(false);
+  const [pendingVerify, setPendingVerify] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const loadedRef = useRef(false);
@@ -173,37 +181,81 @@ const GameLobby = () => {
     (room) => metaMap[room.game],
   );
   const resume = (room) => navigate(`/games/${room.game}`);
-  const openEntry = (room) => {
-    setEntryError('');
-    setEntry({ ...room, type: 'join' });
+
+  const verifySeat = async (target) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const recovery = await gameGet('/api/game/lobby', t);
+      if (recovery.error) {
+        setPendingVerify(true);
+        setEntryError(recovery.error);
+        return;
+      }
+      setSnapshot({ filter: '', data: recovery.data });
+      const joined = recovery.data?.active_rooms.find(
+        (room) =>
+          (target?.id && room.id === target.id) ||
+          (target?.game && room.game === target.game),
+      );
+      if (joined) {
+        navigate(`/games/${joined.game}`);
+        return;
+      }
+      setPendingVerify(false);
+      setEntryError(t('已核对：尚未入座，可重新确认加入。'));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
-  const join = async (password) => {
-    if (!entry || busyRef.current) return;
+
+  const submitJoin = async (target, { password = '', expected } = {}) => {
+    if (!target || busyRef.current || pendingVerify) return;
     busyRef.current = true;
     requestRef.current?.abort();
     requestRef.current = null;
     setLoading(false);
     setBusy(true);
     setEntryError('');
+    setTermsChanged(false);
     try {
       const response = await gamePost(
-        `/api/game/rooms/${entry.id}/join`,
-        { password },
+        `/api/game/rooms/${target.id}/join`,
+        { password, expected },
         t,
       );
       if (response.error) {
+        if (response.code === 'room_terms_changed' && response.details) {
+          setTermsChanged(true);
+          setEntry({ ...target, type: 'join', terms: response.details });
+          setEntryError('');
+          return;
+        }
         if (response.network) {
           // 加入可能已经扣币入座，只是响应丢失；先读取自己的席位，确认后恢复对局，避免再次提交。
           const recovery = await gameGet('/api/game/lobby', t);
-          const joined = recovery.data?.active_rooms.find(
-            (room) => room.id === entry.id,
-          );
-          if (joined) {
-            navigate(`/games/${joined.game}`);
+          if (recovery.data) {
+            setSnapshot({ filter: '', data: recovery.data });
+            const joined = recovery.data.active_rooms.find(
+              (room) => room.id === target.id || room.game === target.game,
+            );
+            if (joined) {
+              navigate(`/games/${joined.game}`);
+              return;
+            }
+            if (!entry) setError(response.error);
+            else setEntryError(response.error);
             return;
           }
+          setPendingVerify(true);
+          setEntry({ ...target, type: 'join' });
+          setEntryError(response.error);
+          return;
         }
-        setEntryError(response.error);
+        if (!entry) setError(response.error);
+        else setEntryError(response.error);
         return;
       }
       navigate(`/games/${response.data.game}`);
@@ -211,6 +263,27 @@ const GameLobby = () => {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const openEntry = (room) => {
+    setError('');
+    setEntryError('');
+    setTermsChanged(false);
+    setPendingVerify(false);
+    // 无密码、零押注友谊赛保留一键加入；密码房或押注房统一弹窗确认。
+    if (!needsSeatConfirmation(room)) {
+      const expected = buildRoomTerms({
+        game: room.game,
+        stake: room.stake,
+        escrow: room.escrow,
+        seats: room.seats,
+        rake_percent: room.rake_percent,
+        move_seconds: room.move_seconds,
+      });
+      submitJoin(room, { expected });
+      return;
+    }
+    setEntry({ ...room, type: 'join' });
   };
 
   return (
@@ -255,7 +328,6 @@ const GameLobby = () => {
                 symbol={symbol}
                 active
                 busy={busy}
-                balance={balance}
                 onJoin={openEntry}
                 onResume={resume}
               />
@@ -291,7 +363,6 @@ const GameLobby = () => {
                   meta={metaMap[room.game]}
                   symbol={symbol}
                   busy={busy}
-                  balance={balance}
                   onJoin={openEntry}
                   onResume={resume}
                 />
@@ -316,11 +387,16 @@ const GameLobby = () => {
           balance={balance}
           busy={busy}
           error={entryError}
-          onSubmit={join}
+          termsChanged={termsChanged}
+          pendingVerify={pendingVerify}
+          onVerify={() => verifySeat(entry)}
+          onSubmit={(payload) => submitJoin(entry, payload)}
           onClose={() => {
             if (busyRef.current) return;
             setEntry(null);
             setEntryError('');
+            setTermsChanged(false);
+            setPendingVerify(false);
           }}
         />
       )}

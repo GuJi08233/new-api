@@ -34,7 +34,9 @@ import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
 import {
   beastMove,
+  beastSkillCooldownSec,
   getBaitText,
+  getBeastSkillText,
   getBeastStageNames,
   getBeastText,
   getFeedText,
@@ -112,11 +114,27 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
   const kinds = getBeastText(t);
+  const skills = getBeastSkillText(t);
   const stages = getBeastStageNames(t);
   const feeds = getFeedText(t);
   const rules = info.beast;
   const [naming, setNaming] = useState(null);
   const out = hero.beast_out === beast.id;
+  const kindInfo = kinds[beast.kind];
+  const skillInfo = skills[beast.kind];
+  const activeSets = hero.equip_summary?.sets || [];
+  const beastElement =
+    typeof beast.element === 'number'
+      ? beast.element
+      : (kindInfo?.element ?? -1);
+  const resonated =
+    typeof beast.resonance === 'boolean'
+      ? beast.resonance
+      : beast.kind === 'hu'
+        ? activeSets.length > 0
+        : beastElement >= 0 &&
+          activeSets.some((setBonus) => setBonus.element === beastElement);
+  const cdSec = beastSkillCooldownSec(beast.stage, resonated, beast.skill_cd);
 
   const release = () =>
     confirm({
@@ -187,6 +205,15 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
             )}
             <TalentTag talent={beast.aptitude} />
             <span className='cv-stage'>{stages[beast.stage]}</span>
+            {resonated && (
+              <span
+                className='cv-resonance-badge'
+                data-testid={`beast-resonance-${beast.id}`}
+              >
+                <Sparkles size={11} aria-hidden />
+                {t('五行共鸣已激活')}
+              </span>
+            )}
             {out && <span className='cv-worn'>{t('出战中')}</span>}
           </div>
           {modTags.length > 0 ? (
@@ -204,6 +231,31 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
           )}
         </div>
       </div>
+      {skillInfo && (
+        <div
+          className={`cv-beast-skill${resonated ? ' is-resonated' : ''}`}
+          data-testid={`beast-skill-${beast.id}`}
+        >
+          <div className='cv-beast-skill-head'>
+            <strong>
+              {t('战场灵技：{{name}}', { name: skillInfo.name })}
+            </strong>
+            <span className='cv-beast-skill-cd na-tabular-nums'>
+              {resonated
+                ? t('共鸣冷却 {{sec}} 秒 · 威力 +20%', { sec: cdSec })
+                : t('冷却 {{sec}} 秒', { sec: cdSec })}
+            </span>
+          </div>
+          <p className='cv-room-desc'>{skillInfo.desc}</p>
+          {!resonated && (
+            <span className='cv-beast-skill-hint'>
+              {beast.kind === 'hu'
+                ? t('激活任意 2 件本命法器五行套装即可触发共鸣（冷却 -0.5 秒 · 威力 +20%）')
+                : t('穿戴同五行 2 件本命法器激活共鸣（冷却 -0.5 秒 · 威力 +20%）')}
+            </span>
+          )}
+        </div>
+      )}
       {naming !== null && (
         <div className='cv-naming'>
           <Input

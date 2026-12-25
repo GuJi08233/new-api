@@ -1,6 +1,6 @@
-# 渠道而外设置说明
+# 渠道额外设置说明
 
-该配置用于设置一些额外的渠道参数，可以通过 JSON 对象进行配置。主要包含以下两个设置项：
+渠道的 `setting` 使用 JSON 对象，完整字段见 [ChannelSettings](../../dto/channel_settings.go)。常用设置包括以下三项。
 
 1. force_format
     - 用于标识是否对数据进行强制格式化为 OpenAI 格式
@@ -23,7 +23,7 @@
 ```json
 {
     "force_format": true,
-   "thinking_to_content": true,
+    "thinking_to_content": true,
     "proxy": "socks5://xxxxxxx"
 }
 ```
@@ -68,6 +68,8 @@
 | 渠道 `setting` 字段 | 含义 |
 | --- | --- |
 | `rate_limit_max_requests` | 每周期承接的请求总数（包括失败、重试和渠道测试）。`rate_limit_period_minutes` 为 `0` 或 `1` 时即为 RPM：按整分钟重置，不另设 `rpm_limit`，旧配置继续生效。 |
+| `rate_limit_max_success` | 每周期成功完成的请求数。 |
+| `rate_limit_max_tokens` | 每周期消耗的输入与输出 Token 总量。周期为 1 分钟时对应 TPM。[计数逻辑](../../model/channel_request_limit.go)在调用完成后累计用量。 |
 | `daily_request_limit` | 每日承接的请求总数。 |
 | `daily_success_limit` | 每日成功次数。请求开始时预留名额，失败或取消会释放；跨午夜的请求归到开始当天。异步任务按提交结果计，不按后台轮询结果计。 |
 | `concurrency_limit` | 同时处理的请求数。流式请求在结束后释放名额。 |
@@ -83,8 +85,8 @@ Mistral 渠道支持 OpenAI Chat Completions 和 Responses 请求。Chat 请求�
 助手消息中的 `reasoning_content`（或 `reasoning`）会转换为 Mistral 的
 `thinking` 内容块，用于多轮对话回传，而不是混入最终答案。
 
-Claude `/v1/messages` 请求自动转换为 Mistral `/v1/responses`，无需额外开启
-Chat Completions 转 Responses 策略。流式和非流式结果均返回 Claude 格式，
+Claude `/v1/messages` 请求默认转换为 Mistral `/v1/responses`。提供非空
+`stop_sequences` 且未强制使用 Responses 时，[适配器](../../relay/channel/mistral/adaptor.go)改走 Chat Completions。流式和非流式结果均返回 Claude 格式，
 保留明文思考、文本、工具调用及用量；历史 `thinking` 块会作为 Responses
 reasoning item 回传。此路径要求关闭请求体透传。
 
@@ -96,8 +98,7 @@ Claude 的 `output_config.effort` 优先于 `thinking` 的默认映射；
 具体可选值仍取决于模型，例如 Mistral Large 4 支持 `low`、`medium`、`high`。
 
 Mistral Responses 是无状态 API：必须在 `input` 中携带历史消息、思考和工具结果。
-仅有 `previous_response_id`、`conversation` ID 或 OpenAI 托管 `prompt` 模板时，
-网关无法恢复其内容，仍会明确报错，不能通过丢弃这些字段来假装完成转换。
-其他提供商的加密思考或签名也不能转换成 Mistral 的明文思考。
+[转换时](../../relay/channel/mistral/responses.go)会省略 `previous_response_id`、`conversation` 和 OpenAI 托管的 `prompt`，网关无法据此恢复历史内容。
+其他提供商的加密思考或签名也不能转换成 Mistral 的明文思考。字段兼容范围见 [Mistral 协议说明](mistral.md)。
 参考 [Mistral Responses 文档](https://docs.mistral.ai/inference/conversations/responses)
 和[思考历史回传说明](https://docs.mistral.ai/inference/conversations/reasoning)。

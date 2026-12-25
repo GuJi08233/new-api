@@ -452,6 +452,57 @@ func DonateSectAlliance(userId int, pay func(data string) (string, int64, error)
 	return alliance, err
 }
 
+// AssistSectAlliance 同门灵气互助：先在锁住掌门存档时校验当日额度/幂等收据并发宗门资源，再按 仙盟 → 成员(按编号升序) 加锁，
+// 核对双方同属该仙盟后在同一事务里增加盟资与发起者贡献。
+func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64, updateSave func(data string) (string, error)) (*SectAlliance, error) {
+	if targetUserId <= 0 || targetUserId == userId {
+		return nil, ErrSectAllianceNotMember
+	}
+	var alliance *SectAlliance
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		allianceId, err := allianceOf(tx, userId)
+		if err != nil {
+			return err
+		}
+		if _, err := updateGameSaveTx(tx, userId, sectGameKey, updateSave); err != nil {
+			return err
+		}
+		if alliance, err = lockAlliance(tx, allianceId); err != nil {
+			return err
+		}
+		var rows []SectAllianceMember
+		if err := lockForUpdate(tx).Where("user_id IN ?", []int{userId, targetUserId}).Order("user_id asc").Find(&rows).Error; err != nil {
+			return err
+		}
+		var sender *SectAllianceMember
+		targetOk := false
+		for i := range rows {
+			if rows[i].AllianceId != allianceId {
+				continue
+			}
+			if rows[i].UserId == userId {
+				sender = &rows[i]
+			}
+			if rows[i].UserId == targetUserId {
+				targetOk = true
+			}
+		}
+		if sender == nil || !targetOk {
+			return ErrSectAllianceNotMember
+		}
+		if funds < 0 || contrib < 0 || funds >= common.MaxQuota-alliance.Funds || contrib >= common.MaxQuota-sender.Contribution {
+			return ErrSectAllianceFunds
+		}
+		alliance.Funds += funds
+		sender.Contribution += contrib
+		if err := saveAllianceMember(tx, sender); err != nil {
+			return err
+		}
+		return saveAlliance(tx, alliance)
+	})
+	return alliance, err
+}
+
 // UpgradeSectAlliance 由盟主花盟资把仙盟升一级。costOf 返回 level 级升一级要的盟资，0 表示已经满级。
 func UpgradeSectAlliance(userId int, costOf func(level int) int64) (*SectAlliance, error) {
 	var alliance *SectAlliance

@@ -206,6 +206,11 @@ func (h *Hero) QualityScore(b *Brew) int {
 	return score
 }
 
+// QualityScoreWithSect 是一炉加上宗门丹鼎执事与山门纪事加成后的总品质分(不含随机数)。
+func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
+	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus()
+}
+
 // collect 收一炉炼好的丹：武火先看炸没炸炉，再按品质分加一个 0-99 的随机数定品级。
 func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	if index < 0 || index >= len(h.Furnaces) {
@@ -223,7 +228,7 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	}
 	grade := GradeHigh
 	if recipe.Graded {
-		score := h.QualityScore(b) + s.Rng.Intn(100)
+		score := h.QualityScoreWithSect(s, b, now) + s.Rng.Intn(100)
 		switch {
 		case score >= gradeHigh:
 			grade = GradeHigh

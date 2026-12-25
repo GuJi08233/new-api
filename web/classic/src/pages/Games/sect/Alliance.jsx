@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Input, InputNumber } from '@douyinfe/semi-ui';
-import { Crown, Flame, Gift, Users } from 'lucide-react';
+import { Crown, Flame, Gift, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
 import { gameGet, gamePostOnce } from '../common/api';
@@ -131,7 +131,83 @@ const AllianceList = ({ view, sect, busy, act }) => {
   );
 };
 
-// 已经入盟：仙盟概况、升级与公告、捐献、本周妖王（机制与协作/个人目标）、成员。
+// 同门成员列表与每日「灵气相助」按钮：独立导出以便单元测试与仙盟页复用。
+export const AllianceMemberList = ({
+  members,
+  names,
+  selfId,
+  leader,
+  busy,
+  assistUsed = 0,
+  assistLimit = 3,
+  assistedIds = [],
+  onAssist,
+  onKick,
+  t,
+}) => {
+  const assistedSet = new Set(assistedIds || []);
+  const assistExhausted = assistUsed >= assistLimit;
+  return (
+    <div className='sc-alliance-members' data-testid='alliance-member-list'>
+      <div className='sc-assist-strip'>
+        <span className='sc-assist-count na-tabular-nums'>
+          <Sparkles size={13} aria-hidden />
+          {t('今日同门灵气互助 {{used}} / {{limit}}', {
+            used: assistUsed,
+            limit: assistLimit,
+          })}
+        </span>
+        <span className='sc-muted'>
+          {t('助威得 80 灵石 + 10 声望，并添 20 盟资与贡献')}
+        </span>
+      </div>
+      <ol className='sc-ladder'>
+        {members.map((row) => {
+          const isMe = row.user_id === selfId;
+          const assisted = assistedSet.has(row.user_id);
+          return (
+            <li key={row.user_id} className={isMe ? 'is-me' : ''}>
+              <span className='sc-ladder-who'>
+                {row.role === 'leader' && <Crown size={14} />}
+                <strong>{names[row.user_id] || `#${row.user_id}`}</strong>
+              </span>
+              <span className='sc-spacer' />
+              <span className='sc-muted sc-ladder-meta na-tabular-nums'>
+                {t('贡献 {{n}}', { n: formatAmount(row.contribution) })} ·{' '}
+                {t('本周伤害 {{n}}', { n: formatAmount(row.week_damage) })}
+              </span>
+              {!isMe && (
+                <span className='sc-ladder-actions'>
+                  <Button
+                    size='small'
+                    theme={assisted ? 'light' : 'solid'}
+                    className='sc-assist-btn'
+                    icon={<Sparkles size={12} />}
+                    disabled={busy || assisted || assistExhausted}
+                    onClick={() => onAssist?.(row.user_id)}
+                  >
+                    {assisted ? t('已相助') : t('灵气相助')}
+                  </Button>
+                  {leader && (
+                    <Button
+                      size='small'
+                      type='danger'
+                      theme='borderless'
+                      disabled={busy}
+                      onClick={() => onKick?.(row.user_id)}
+                    >
+                      {t('请出')}
+                    </Button>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+};
 const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
@@ -249,6 +325,7 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
       </div>
       <AllianceBossPanel
         boss={boss}
+        array={view.array}
         selectedDisciples={selectedDisciples}
         lastAttack={lastAttack}
         resources={text.resources}
@@ -342,35 +419,21 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
         <Users size={15} />
         {t('成员')}
       </h4>
-      <ol className='sc-ladder'>
-        {view.members.map((row) => (
-          <li
-            key={row.user_id}
-            className={row.user_id === view.self ? 'is-me' : ''}
-          >
-            <span className='sc-ladder-who'>
-              {row.role === 'leader' && <Crown size={14} />}
-              <strong>{view.names[row.user_id] || `#${row.user_id}`}</strong>
-            </span>
-            <span className='sc-spacer' />
-            <span className='sc-muted sc-ladder-meta na-tabular-nums'>
-              {t('贡献 {{n}}', { n: formatAmount(row.contribution) })} ·{' '}
-              {t('本周伤害 {{n}}', { n: formatAmount(row.week_damage) })}
-            </span>
-            {leader && row.user_id !== view.self && (
-              <Button
-                size='small'
-                type='danger'
-                theme='borderless'
-                disabled={busy}
-                onClick={() => confirmLeave(row.user_id)}
-              >
-                {t('请出')}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ol>
+      <AllianceMemberList
+        members={view.members}
+        names={view.names}
+        selfId={view.self}
+        leader={leader}
+        busy={busy}
+        assistUsed={view.assist_used ?? 0}
+        assistLimit={view.assist_limit ?? view.rules?.assist_limit ?? 3}
+        assistedIds={view.assisted_ids || []}
+        onAssist={(targetUserId) =>
+          act('assist', { target_user_id: targetUserId })
+        }
+        onKick={(targetUserId) => confirmLeave(targetUserId)}
+        t={t}
+      />
       <div className='sc-building-foot'>
         <span className='sc-spacer' />
         <Button
@@ -403,10 +466,13 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     load();
   }, [load]);
 
-  // 捐献、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
+  // 捐献、灵气互助、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
   const act = async (action, body = {}) => {
     const idempotent =
-      action === 'donate' || action === 'attack' || action === 'claim';
+      action === 'donate' ||
+      action === 'assist' ||
+      action === 'attack' ||
+      action === 'claim';
     const data = await post(
       `/api/game/wendao/sect/alliance/${action}`,
       body,
@@ -416,7 +482,9 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     setView(data);
     if (data.sect) onSect(data.sect);
     if (data.events?.length) onEvents(data.events);
-    if (action === 'attack' && data.attack) {
+    if (action === 'assist') {
+      playSound('win');
+    } else if (action === 'attack' && data.attack) {
       setLastAttack(data.attack);
       playSound(data.attack.killed ? 'win' : 'hit');
       if (data.attack.killed) {

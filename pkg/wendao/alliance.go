@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -19,10 +20,66 @@ const (
 	AllianceNameMaxRunes = 12
 	// AllianceBonusPerLevel 是仙盟每级给成员宗门的产出加成。
 	AllianceBonusPerLevel = 0.03
-	// allianceBossBaseHp 是一级周 Boss 每名成员对应的血量，每升一级乘 allianceBossGrowth。
+	// AllianceBossBaseHp 是一级周 Boss 每名成员对应的血量，每升一级乘 allianceBossGrowth。
 	allianceBossBaseHp = 1200
 	allianceBossGrowth = 1.6
+	// AllianceArrayTotal 是仙盟「合力绘阵」八卦星阵的总笔画数。
+	AllianceArrayTotal = 12
+	// AllianceAssistDailyLimit 是每天最多「同门灵气互助」几次(每人每天只能互助同一位同门一次)。
+	AllianceAssistDailyLimit = 3
+	// AllianceAssistFunds 与 AllianceAssistContrib 是每次灵气互助增加的盟资与个人贡献。
+	AllianceAssistFunds   = 20
+	AllianceAssistContrib = 20
 )
+
+// AllianceAssistReward 是每次同门灵气互助发给自己的宗门资源(不发游戏币)。
+var AllianceAssistReward = Cost{Stone: 80, Rep: 10}
+
+// AllianceArraySummary 是仙盟「合力绘阵」八卦星阵的本周进度快照，完全由成员本周讨伐次数实时汇总，无需额外库表字段。
+type AllianceArraySummary struct {
+	Total        int   `json:"total"`
+	Strokes      int   `json:"strokes"`
+	RawStrokes   int   `json:"raw_strokes"`
+	MyStrokes    int   `json:"my_strokes"`
+	Nodes        int   `json:"nodes"`
+	Contributors int   `json:"contributors"`
+	Completed    bool  `json:"completed"`
+	SoloSeals    []int `json:"solo_seals"`
+	SealsLit     int   `json:"seals_lit"`
+}
+
+// ComputeAllianceArray 根据仙盟各成员本周的讨伐次数与查看者本人本周讨伐次数，汇总八卦星阵进度。
+func ComputeAllianceArray(memberWeekAttacks []int, myWeekAttacks int) AllianceArraySummary {
+	raw := 0
+	contributors := 0
+	for _, n := range memberWeekAttacks {
+		if n > 0 {
+			raw += n
+			contributors++
+		}
+	}
+	strokes := min(raw, AllianceArrayTotal)
+	mine := max(myWeekAttacks, 0)
+	seals := make([]int, 0, len(AlliancePersonalGoals))
+	sealsLit := 0
+	for _, g := range AlliancePersonalGoals {
+		seals = append(seals, g.Attacks)
+		if mine >= g.Attacks {
+			sealsLit++
+		}
+	}
+	return AllianceArraySummary{
+		Total:        AllianceArrayTotal,
+		Strokes:      strokes,
+		RawStrokes:   raw,
+		MyStrokes:    mine,
+		Nodes:        strokes,
+		Contributors: contributors,
+		Completed:    strokes >= AllianceArrayTotal,
+		SoloSeals:    seals,
+		SealsLit:     sealsLit,
+	}
+}
 
 // 三套按 ISO 周轮换的仙盟周首领机制，换周时快照在仙盟表上，整周不变：
 //   - iron_shell（玄甲妖王）：满编 3 名弟子同阵破甲，讨伐伤害 +20%；少于 3 人按常值结算。
@@ -44,13 +101,54 @@ const (
 // AllianceBossKinds 是按周轮换的三套周首领机制顺序。
 var AllianceBossKinds = []string{AllianceBossIronShell, AllianceBossBloodFury, AllianceBossSpiritTide}
 
-// AllianceBossRecord 记在掌门存档里，跨仙盟保留本周已取得的周首领资格与最近讨伐日期，防止退盟换盟重复讨伐或重复领奖。
+// AllianceBossRecord 记在掌门存档里，跨仙盟保留本周已取得的周首领资格与最近讨伐日期，防止退盟换盟重复讨伐或重复领奖；
+// AssistDay/AssistCount/Assisted 记今天「同门灵气互助」的进度。
 type AllianceBossRecord struct {
 	Week         string `json:"week,omitempty"`
 	AttackDay    string `json:"attack_day,omitempty"`
 	Attacks      int    `json:"attacks,omitempty"`
 	StageMask    int    `json:"stage_mask,omitempty"`
 	PersonalMask int    `json:"personal_mask,omitempty"`
+	AssistDay    string `json:"assist_day,omitempty"`
+	AssistCount  int    `json:"assist_count,omitempty"`
+	Assisted     []int  `json:"assisted,omitempty"`
+}
+
+// AllianceAssistState 返回今天已经灵气互助了几次，以及已互助过的同门编号列表(只读)。
+func (s *Sect) AllianceAssistState(day string) (int, []int) {
+	if s == nil || s.AllianceBoss == nil || s.AllianceBoss.AssistDay != day {
+		return 0, []int{}
+	}
+	if len(s.AllianceBoss.Assisted) == 0 {
+		return s.AllianceBoss.AssistCount, []int{}
+	}
+	return s.AllianceBoss.AssistCount, slices.Clone(s.AllianceBoss.Assisted)
+}
+
+// AssistAllianceMember 执行一次同门灵气互助：每天最多 AllianceAssistDailyLimit 次，且同一天对同一位同门最多一次；
+// 发给宗门灵石与声望(不发游戏币)。
+func (s *Sect) AssistAllianceMember(targetUserId int, day string) ([]Ev, error) {
+	if s == nil || !s.IsFounded() {
+		return nil, ErrUnavailable
+	}
+	if targetUserId <= 0 || day == "" {
+		return nil, ErrAction
+	}
+	if s.AllianceBoss == nil {
+		s.AllianceBoss = &AllianceBossRecord{}
+	}
+	rec := s.AllianceBoss
+	if rec.AssistDay != day {
+		rec.AssistDay = day
+		rec.AssistCount = 0
+		rec.Assisted = nil
+	}
+	if rec.AssistCount >= AllianceAssistDailyLimit || slices.Contains(rec.Assisted, targetUserId) {
+		return nil, ErrUnavailable
+	}
+	rec.AssistCount++
+	rec.Assisted = append(rec.Assisted, targetUserId)
+	return s.gain(AllianceAssistReward), nil
 }
 
 // AllianceBossState 返回掌门在 week 这一周的跨盟延续资格：AttackDay 始终保留（同日换盟不能再打），周次、全盟阶段与个人目标
