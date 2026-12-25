@@ -74,6 +74,11 @@ export const getGameLevelNames = (t) => ({
   twentyfour: [t('简单'), t('普通'), t('困难')],
   bulls: [t('3 位数'), t('4 位数'), t('4 位数 · 6 次')],
   nonogram: ['5×5', '8×8', '10×10'],
+  slitherlink: [
+    t('games.slitherlink.easy'),
+    t('games.slitherlink.medium'),
+    t('games.slitherlink.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -143,6 +148,7 @@ export const GAME_ORDER = [
   'twentyfour',
   'bulls',
   'nonogram',
+  'slitherlink',
   'watersort',
   'onestroke',
   'triplematch',
@@ -224,6 +230,7 @@ export const GAME_SECTIONS = [
       'twentyfour',
       'bulls',
       'nonogram',
+      'slitherlink',
       'watersort',
       'onestroke',
       'triplematch',
@@ -498,6 +505,14 @@ export const getGameMetaMap = (t) => ({
     description: t('按行列数字提示涂黑格子，画出隐藏的图案'),
     score: 'level',
     scoreName: t('难度'),
+  },
+  slitherlink: {
+    kind: 'skill',
+    name: t('games.slitherlink.name'),
+    description: t('games.slitherlink.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
   },
   watersort: {
     kind: 'skill',

@@ -1184,6 +1184,43 @@ export const NonogramIcon = createGameIcon('NonogramIcon', (id) => (
   </>
 ));
 
+// 数回：一条绕过右下角的环，左上格恰好有两条实边。
+export const SlitherlinkIcon = createGameIcon('SlitherlinkIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}loop`} x2='1' y2='1'>
+        <stop stopColor='#67E8F9' />
+        <stop offset='1' stopColor='#34D399' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill='#122444' />
+    <path
+      d='M6 6H26V16H16V26H6Z'
+      stroke={`url(#${id}loop)`}
+      strokeLinejoin='round'
+      strokeWidth='2.8'
+    />
+    {[6, 16, 26].map((y) =>
+      [6, 16, 26].map((x) => (
+        <circle
+          key={`${x}-${y}`}
+          cx={x}
+          cy={y}
+          r='1.9'
+          fill={x === 26 && y === 26 ? '#627A98' : '#F0FDFA'}
+        />
+      )),
+    )}
+    <path
+      d='M9.5 9.6C10 7.6 14 8.5 12 10.8L9.4 13H12.8'
+      stroke='#FCD580'
+      strokeWidth='1.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3241,6 +3278,7 @@ export const BESPOKE_GAME_ICONS = {
   twentyfour: TwentyFourIcon,
   bulls: BullsIcon,
   nonogram: NonogramIcon,
+  slitherlink: SlitherlinkIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
