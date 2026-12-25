@@ -25,7 +25,14 @@ const PERIOD_UNIT_SECONDS = {
   s: 1n,
 };
 
-export function parseSubscriptionPeriodDuration(input) {
+// time.Duration stores nanoseconds, so custom subscription periods must fit
+// inside an int64 when the backend computes their next boundary.
+export const MAX_SUBSCRIPTION_CUSTOM_SECONDS = 9223372036;
+
+export function parseSubscriptionPeriodDuration(
+  input,
+  maxSeconds = Number.MAX_SAFE_INTEGER,
+) {
   if (typeof input !== 'string' || !input.trim()) return null;
 
   const source = input.trim().toLowerCase();
@@ -43,7 +50,7 @@ export function parseSubscriptionPeriodDuration(input) {
     // while fractional seconds are never rounded into a different period.
     if (numerator % scale !== 0n) return null;
     totalSeconds += numerator / scale;
-    if (totalSeconds > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    if (totalSeconds > BigInt(maxSeconds)) return null;
     consumed = match.index + match[0].length;
   }
 

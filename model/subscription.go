@@ -63,6 +63,10 @@ const (
 	TierPeriodNone    = "none"    // Never resets, total cap only
 )
 
+// MaxSubscriptionCustomSeconds is the largest duration that can be converted
+// to a time.Duration without overflowing nanoseconds.
+const MaxSubscriptionCustomSeconds int64 = math.MaxInt64 / int64(time.Second)
+
 // QuotaTier defines a single tier in a multi-tier quota configuration
 type QuotaTier struct {
 	Period        string `json:"period"`         // monthly|weekly|daily|hourly|custom|none
@@ -95,9 +99,10 @@ var (
 	ErrSubscriptionOrderExpired       = errors.New("subscription order expired")
 	// Purchase-limit outcomes are sentinels so a payment callback can tell a
 	// final refusal (no redelivery will free a seat) from a transient failure.
-	ErrSubscriptionAlreadyHeld          = errors.New("已持有该套餐，到期后可重新购买")
-	ErrSubscriptionPurchaseLimitReached = errors.New("已达到该套餐购买上限")
-	ErrSubscriptionPlanSoldOut          = errors.New("该套餐已售罄")
+	ErrSubscriptionAlreadyHeld            = errors.New("已持有该套餐，到期后可重新购买")
+	ErrSubscriptionPurchaseLimitReached   = errors.New("已达到该套餐购买上限")
+	ErrSubscriptionPlanSoldOut            = errors.New("该套餐已售罄")
+	ErrSubscriptionPlanHasLiveSubscribers = errors.New("已有有效或待激活订阅，不能修改额度档位结构")
 )
 
 const (
@@ -666,6 +671,9 @@ func calcPlanEndTime(start time.Time, plan *SubscriptionPlan) (int64, error) {
 	if plan == nil {
 		return 0, errors.New("plan is nil")
 	}
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return 0, err
+	}
 	if plan.DurationValue <= 0 && plan.DurationUnit != SubscriptionDurationCustom {
 		return 0, errors.New("duration_value must be > 0")
 	}
@@ -686,6 +694,23 @@ func calcPlanEndTime(start time.Time, plan *SubscriptionPlan) (int64, error) {
 	default:
 		return 0, fmt.Errorf("invalid duration_unit: %s", plan.DurationUnit)
 	}
+}
+
+// ValidateSubscriptionPlanTimeBounds rejects custom durations that cannot be
+// represented by Go's nanosecond-based time.Duration.
+func ValidateSubscriptionPlanTimeBounds(plan *SubscriptionPlan) error {
+	if plan == nil {
+		return errors.New("plan is nil")
+	}
+	if plan.DurationUnit == SubscriptionDurationCustom &&
+		(plan.CustomSeconds <= 0 || plan.CustomSeconds > MaxSubscriptionCustomSeconds) {
+		return fmt.Errorf("custom_seconds must be between 1 and %d", MaxSubscriptionCustomSeconds)
+	}
+	if NormalizeResetPeriod(plan.QuotaResetPeriod) == SubscriptionResetCustom &&
+		(plan.QuotaResetCustomSeconds <= 0 || plan.QuotaResetCustomSeconds > MaxSubscriptionCustomSeconds) {
+		return fmt.Errorf("quota_reset_custom_seconds must be between 1 and %d", MaxSubscriptionCustomSeconds)
+	}
+	return nil
 }
 
 func NormalizeResetPeriod(period string) string {
@@ -747,6 +772,9 @@ func getPlanPurchaseWindowStart(plan *SubscriptionPlan, now int64) int64 {
 
 func calcNextResetTime(base time.Time, plan *SubscriptionPlan, endUnix int64) int64 {
 	if plan == nil {
+		return 0
+	}
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
 		return 0
 	}
 	period := NormalizeResetPeriod(plan.QuotaResetPeriod)
@@ -1171,6 +1199,9 @@ func hasLiveUserSubscriptionOfPlan(db *gorm.DB, userId int, planId int, now int6
 // same plan by one plan period instead of creating a duplicate row. Returns
 // nil when the user holds no live subscription of the plan.
 func renewUserSubscriptionForPlanTx(tx *gorm.DB, userId int, plan *SubscriptionPlan) (*UserSubscription, error) {
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return nil, err
+	}
 	// 配置了全局限购的套餐不提供持有期续期：名额必须等到期释放后重新购买，
 	// 否则持有者可以无限顺延、永久占用稀缺名额。
 	if plan.MaxPurchaseTotal > 0 {
@@ -1231,6 +1262,17 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 	}
 	if userId <= 0 {
 		return nil, false, errors.New("invalid user id")
+	}
+	// Serialize purchases with plan edits and use the same current snapshot for
+	// renewal, limits, and the subscription rows created below.
+	var lockedPlan SubscriptionPlan
+	if err := LockSubscriptionPlanForUpdate(tx, plan.Id, &lockedPlan); err != nil {
+		return nil, false, err
+	}
+	lockedPlan.NormalizeDefaults()
+	*plan = lockedPlan
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return nil, false, err
 	}
 	// 同套餐续期不占新名额，先于限购检查
 	renewed, err := renewUserSubscriptionForPlanTx(tx, userId, plan)
@@ -2053,6 +2095,9 @@ func buildSubscriptionSummaries(subs []UserSubscription, now int64) ([]Subscript
 	for _, sub := range subs {
 		subCopy := sub
 		plan := plansById[sub.PlanId]
+		if err := ValidateSubscriptionPlanTimeBounds(&plan); err != nil {
+			return nil, err
+		}
 		summary := SubscriptionSummary{
 			Subscription:            &subCopy,
 			PlanTitle:               plan.Title,
@@ -2202,6 +2247,9 @@ func resetUserSubscriptionTx(tx *gorm.DB, sub *UserSubscription, plan *Subscript
 	if tx == nil || sub == nil || plan == nil {
 		return errors.New("invalid reset args")
 	}
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return err
+	}
 	if sub.QuotaResetVersion == math.MaxInt64 {
 		return errors.New("subscription quota reset version exhausted")
 	}
@@ -2234,7 +2282,13 @@ func resetUserSubscriptionTx(tx *gorm.DB, sub *UserSubscription, plan *Subscript
 		}
 		usage.UsageInPeriod = 0
 		usage.UsageInWindow = 0
-		usage.ResetVersion++
+		if missing {
+			// A deleted row may have belonged to an older generation. Reusing
+			// version 1 would let that generation refund into the new row.
+			usage.ResetVersion = sub.QuotaResetVersion
+		} else {
+			usage.ResetVersion++
+		}
 		if advanceResetTime || missing {
 			if isCalendarAligned(tier) {
 				start, end := calcTierPeriodBoundaries(time.Unix(now, 0), tier.Period)
@@ -2529,6 +2583,9 @@ func (r *SubscriptionPreConsumeRecord) captureQuotaSnapshot(sub *UserSubscriptio
 func maybeResetUserSubscriptionWithPlanTx(tx *gorm.DB, sub *UserSubscription, plan *SubscriptionPlan, now int64) error {
 	if tx == nil || sub == nil || plan == nil {
 		return errors.New("invalid reset args")
+	}
+	if err := ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return err
 	}
 	if sub.NextResetTime > 0 && sub.NextResetTime > now {
 		return nil
@@ -3111,6 +3168,64 @@ func (p *SubscriptionPlan) GetQuotaTiers() []QuotaTier {
 // HasMultiTier returns true if the plan has multi-tier quota configured
 func (p *SubscriptionPlan) HasMultiTier() bool {
 	return len(p.GetQuotaTiers()) > 0
+}
+
+// SubscriptionPlanQuotaStructureChanged reports changes that would make an
+// existing subscription's tier usage rows refer to a different rule. Limits
+// may still be edited because they do not change row identity or period.
+func SubscriptionPlanQuotaStructureChanged(existing, requested *SubscriptionPlan) bool {
+	if existing == nil || requested == nil {
+		return true
+	}
+	if existing.TotalAmount != requested.TotalAmount ||
+		NormalizeResetPeriod(existing.QuotaResetPeriod) != NormalizeResetPeriod(requested.QuotaResetPeriod) ||
+		existing.QuotaResetCustomSeconds != requested.QuotaResetCustomSeconds {
+		return true
+	}
+	existingTiers := existing.GetQuotaTiers()
+	requestedTiers := requested.GetQuotaTiers()
+	if len(existingTiers) != len(requestedTiers) {
+		return true
+	}
+	for i := range existingTiers {
+		if existingTiers[i].Period != requestedTiers[i].Period ||
+			existingTiers[i].CustomSeconds != requestedTiers[i].CustomSeconds {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateSubscriptionPlanUpdateTx prevents quota rule changes while a plan
+// is held by a live subscription. The rows are locked in the same transaction
+// as the plan update so a concurrent purchase cannot observe a split rule.
+func ValidateSubscriptionPlanUpdateTx(tx *gorm.DB, existing, requested *SubscriptionPlan, now int64) error {
+	if tx == nil || existing == nil || requested == nil {
+		return errors.New("invalid subscription plan update args")
+	}
+	if !SubscriptionPlanQuotaStructureChanged(existing, requested) {
+		return nil
+	}
+	var holders []UserSubscription
+	if err := lockForUpdate(tx).
+		Where("plan_id = ? AND status IN ? AND end_time > ?", existing.Id,
+			[]string{SubscriptionStatusActive, SubscriptionStatusInactive}, now).
+		Find(&holders).Error; err != nil {
+		return err
+	}
+	if len(holders) > 0 {
+		return ErrSubscriptionPlanHasLiveSubscribers
+	}
+	return nil
+}
+
+// LockSubscriptionPlanForUpdate loads a plan under the transaction lock used
+// by subscription mutations.
+func LockSubscriptionPlanForUpdate(tx *gorm.DB, id int, plan *SubscriptionPlan) error {
+	if tx == nil || id <= 0 || plan == nil {
+		return errors.New("invalid subscription plan lock args")
+	}
+	return lockForUpdate(tx).Where("id = ?", id).First(plan).Error
 }
 
 // NormalizeTierPeriod normalizes a tier period string

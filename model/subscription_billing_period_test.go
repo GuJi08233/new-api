@@ -389,6 +389,84 @@ func TestLegacySubscriptionRefundDoesNotBorrowCurrentPeriod(t *testing.T) {
 	assert.Zero(t, usages[2].UsageInWindow, "永不重置的累计档位可以正常退款")
 }
 
+func TestManualResetRecreatedTierCannotAcceptOldRefund(t *testing.T) {
+	plan, sub := seedPeriodicBillingSubscription(t, true)
+	_, err := AdminResetUserSubscriptionsByPlan(sub.UserId, plan.Id, false)
+	require.NoError(t, err)
+	_, err = PreConsumeUserSubscription("old-recreated-tier", sub.UserId, "test", 0, 60, "default")
+	require.NoError(t, err)
+
+	// Simulate a missing row after the first reset. The second reset must give
+	// recreated rows a newer generation than the in-flight request snapshot.
+	require.NoError(t, DB.Where("user_subscription_id = ?", sub.Id).Delete(&UserSubscriptionTierUsage{}).Error)
+	_, err = AdminResetUserSubscriptionsByPlan(sub.UserId, plan.Id, false)
+	require.NoError(t, err)
+	_, err = PreConsumeUserSubscription("new-recreated-tier", sub.UserId, "test", 0, 40, "default")
+	require.NoError(t, err)
+
+	require.NoError(t, RefundSubscriptionPreConsume("old-recreated-tier"))
+	var updated UserSubscription
+	require.NoError(t, DB.First(&updated, sub.Id).Error)
+	assert.EqualValues(t, 40, updated.AmountUsed)
+	var usages []UserSubscriptionTierUsage
+	require.NoError(t, DB.Where("user_subscription_id = ?", sub.Id).Order("tier_index").Find(&usages).Error)
+	require.Len(t, usages, 3)
+	for _, usage := range usages {
+		assert.EqualValues(t, 40, usage.UsageInPeriod+usage.UsageInWindow)
+		assert.EqualValues(t, updated.QuotaResetVersion, usage.ResetVersion)
+	}
+}
+
+func TestSubscriptionPlanUpdateRejectsQuotaStructureChangeWithLiveHolder(t *testing.T) {
+	plan, sub := seedPeriodicBillingSubscription(t, true)
+	requested := *plan
+	requested.QuotaTiers = `[{"period":"hourly","limit":100},{"period":"daily","limit":100},{"period":"none","limit":1000}]`
+
+	require.ErrorIs(t, DB.Transaction(func(tx *gorm.DB) error {
+		var locked SubscriptionPlan
+		require.NoError(t, LockSubscriptionPlanForUpdate(tx, plan.Id, &locked))
+		return ValidateSubscriptionPlanUpdateTx(tx, &locked, &requested, sub.StartTime+1)
+	}), ErrSubscriptionPlanHasLiveSubscribers)
+
+	var unchanged SubscriptionPlan
+	require.NoError(t, DB.First(&unchanged, plan.Id).Error)
+	assert.Equal(t, plan.QuotaTiers, unchanged.QuotaTiers)
+}
+
+func TestSubscriptionPlanCustomDurationRejectsNanosecondOverflow(t *testing.T) {
+	plan := &SubscriptionPlan{
+		DurationUnit:  SubscriptionDurationCustom,
+		CustomSeconds: MaxSubscriptionCustomSeconds + 1,
+	}
+	assert.Error(t, ValidateSubscriptionPlanTimeBounds(plan))
+	_, err := calcPlanEndTime(time.Unix(100, 0), plan)
+	assert.Error(t, err)
+}
+
+func TestManualResetRejectsHistoricalCustomResetOverflow(t *testing.T) {
+	truncateTables(t)
+	now := GetDBTimestamp()
+	plan := &SubscriptionPlan{
+		Title:                   "invalid historical period",
+		DurationUnit:            SubscriptionDurationDay,
+		DurationValue:           1,
+		QuotaResetPeriod:        SubscriptionResetCustom,
+		QuotaResetCustomSeconds: MaxSubscriptionCustomSeconds + 1,
+	}
+	require.NoError(t, DB.Create(plan).Error)
+	sub := &UserSubscription{
+		UserId: 1, PlanId: plan.Id, Status: SubscriptionStatusActive,
+		StartTime: now, EndTime: now + 86400,
+	}
+	require.NoError(t, DB.Create(sub).Error)
+	require.Error(t, DB.Transaction(func(tx *gorm.DB) error {
+		return resetUserSubscriptionTx(tx, sub, plan, now, true)
+	}))
+	var unchanged UserSubscription
+	require.NoError(t, DB.First(&unchanged, sub.Id).Error)
+	assert.Zero(t, unchanged.QuotaResetVersion)
+}
+
 func TestSubscriptionBillingRejectsOutOfRangeAmounts(t *testing.T) {
 	_, sub := seedPeriodicBillingSubscription(t, true)
 	_, err := PreConsumeUserSubscription("oversized", sub.UserId, "test", 0, common.MaxQuota, "default")

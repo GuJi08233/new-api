@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'bun:test';
 import {
   formatSubscriptionPeriodDuration,
+  MAX_SUBSCRIPTION_CUSTOM_SECONDS,
   parseSubscriptionPeriodDuration,
 } from './subscriptionDuration';
 
@@ -104,4 +105,24 @@ describe('订阅周期时长回显', () => {
       ).toBe(seconds);
     },
   );
+});
+
+describe('基础订阅周期的纳秒边界', () => {
+  test('接受可转换为 time.Duration 的最大秒数', () => {
+    expect(
+      parseSubscriptionPeriodDuration(
+        `${MAX_SUBSCRIPTION_CUSTOM_SECONDS}s`,
+        MAX_SUBSCRIPTION_CUSTOM_SECONDS,
+      ),
+    ).toBe(MAX_SUBSCRIPTION_CUSTOM_SECONDS);
+  });
+
+  test('拒绝超过后端纳秒范围一秒的基础周期', () => {
+    expect(
+      parseSubscriptionPeriodDuration(
+        `${MAX_SUBSCRIPTION_CUSTOM_SECONDS + 1}s`,
+        MAX_SUBSCRIPTION_CUSTOM_SECONDS,
+      ),
+    ).toBeNull();
+  });
 });
