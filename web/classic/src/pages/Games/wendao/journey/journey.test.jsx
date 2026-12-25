@@ -31,6 +31,7 @@ import {
   test,
 } from 'bun:test';
 import { createFight, step } from '../doufa/engine';
+import { WendaoClockContext } from '../context';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -1308,6 +1309,184 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(
       rendered.root.findAllByProps({ 'data-testid': 'tower-locked' }),
     ).toHaveLength(1);
+  });
+
+  test('星渊塔复盘在倒计时和历练心跳时保持静止，跨周隐藏旧快照', () => {
+    const store = makeStore();
+    const hero = store.heroState.hero;
+    let now = hero.tower.ends - 3;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const panel = () =>
+      wrap(
+        store,
+        <WendaoClockContext.Provider value={clock}>
+          <TowerPanel
+            info={{ ...store.info.journey, balance: now }}
+            hero={{ ...hero, now, exp: hero.exp + now - store.now }}
+            onRefresh={store.syncTravelHero}
+          />
+        </WendaoClockContext.Provider>,
+      );
+    act(() => {
+      rendered = create(panel());
+    });
+    const advisor = rendered.root.findByProps({
+      'data-testid': 'tower-advisor',
+    });
+    const toggle = advisor.findByType('button');
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = advisor.findByProps({
+      'data-testid': 'tower-advisor-report',
+    });
+    const initial = report.props;
+    for (let i = 0; i < 3; i++) {
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+        rendered.update(panel());
+      });
+      if (now < hero.tower.ends) expect(report.props).toBe(initial);
+    }
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'tower-advisor' }),
+    ).toHaveLength(0);
+    expect(store.syncTravelHero).toHaveBeenCalledTimes(1);
+  });
+
+  test('星渊塔复盘与挑战只计实际选中且仍空闲的随行，忽略异常条目和陈旧阶梯', () => {
+    const store = makeStore();
+    const hero = store.heroState.hero;
+    const onChallenge = mock(() => {});
+    const ally = {
+      id: 8,
+      name: [0, 0, 0],
+      element: 0,
+      realm: 2,
+      layer: 1,
+      damage_pct: 5,
+      hp: 9,
+    };
+    const tower = {
+      ...hero.tower,
+      ladder: [
+        null,
+        { floor: '5' },
+        { floor: 5, enemies: ['constructor'], hp: 'bad' },
+      ],
+    };
+    const panel = (ready) =>
+      wrap(
+        store,
+        <TowerPanel
+          info={store.info.journey}
+          hero={{
+            ...hero,
+            tower,
+            fight_max_hp: 140,
+            companions: [
+              null,
+              { id: 9, ready: 'true', name: {} },
+              { ...ally, ready },
+            ],
+          }}
+          onChallenge={onChallenge}
+        />,
+      );
+    act(() => {
+      rendered = create(panel(true));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    act(() => byId('tower-advisor').findByType('button').props.onClick());
+    const stats = () =>
+      byId('tower-advisor-report')
+        .findAllByType('b')
+        .map((node) => node.children.join(''));
+    expect(stats()).toEqual(['+0%', '1', '165']);
+    expect(
+      byId('tower-preview')
+        .findAllByType('span')
+        .some((node) => node.children.includes('生命 ×287% · 伤害 ×207%')),
+    ).toBe(true);
+    act(() =>
+      rendered.root.findByProps({ className: 'jn-member' }).props.onClick(),
+    );
+    expect(stats()).toEqual(['+5%', '1', '174']);
+    act(() => byId('tower-challenge-btn').props.onClick());
+    expect(onChallenge).toHaveBeenLastCalledWith([8]);
+    act(() => rendered.update(panel(false)));
+    expect(stats()).toEqual(['+0%', '1', '165']);
+    act(() => byId('tower-challenge-btn').props.onClick());
+    expect(onChallenge).toHaveBeenLastCalledWith([]);
+  });
+
+  test('星渊塔异常层号禁止挑战，满层仍能领取本周已达标的宝箱', () => {
+    const store = makeStore();
+    const hero = store.heroState.hero;
+    const actHero = mock(() => {});
+    const panel = (tower) =>
+      wrap(
+        store,
+        <TowerPanel
+          info={store.info.journey}
+          hero={{ ...hero, tower }}
+          act={actHero}
+        />,
+      );
+    act(() => {
+      rendered = create(
+        panel({
+          ...hero.tower,
+          floor: '4',
+          best_floor: -1,
+          can_jump: 'true',
+          affixes: 'invalid',
+          ladder: {},
+        }),
+      );
+    });
+    for (const id of ['tower-jump', 'tower-preview', 'tower-challenge-btn'])
+      expect(rendered.root.findAllByProps({ 'data-testid': id })).toHaveLength(
+        0,
+      );
+    act(() =>
+      rendered.update(
+        panel({
+          unlocked: true,
+          week: '2026-W52',
+          completed: true,
+          floor: Number('368934881474191029'),
+          milestones: [
+            {
+              tier: 3,
+              floor: 5,
+              claimed: false,
+              claimable: true,
+              exp: 'invalid',
+            },
+          ],
+        }),
+      ),
+    );
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'tower-challenge-btn' }),
+    ).toHaveLength(0);
+    const box = rendered.root.findByProps({
+      'data-testid': 'tower-milestone-3',
+    });
+    expect(box.props.disabled).toBeFalsy();
+    act(() => box.props.onClick());
+    expect(actHero).toHaveBeenCalledWith('tower_milestone_claim', {
+      tier: 3,
+      expected_week: '2026-W52',
+    });
   });
 
   test('星渊塔首通满包预警严格区分 39/40、40/40，并禁止从已通关层误开战', async () => {

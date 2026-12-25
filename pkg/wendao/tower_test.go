@@ -128,6 +128,7 @@ func TestTowerInvalidProgress(t *testing.T) {
 			}
 			view := h.TowerView(week)
 			require.NotNil(t, view)
+			assert.Equal(t, floor == last, view.Completed)
 			assert.Nil(t, view.NextFloor)
 			assert.Empty(t, view.Ladder)
 			_, err := save.HeroApply(HeroAction{Type: "tower"}, 0, weekMonday, 7)
@@ -144,6 +145,7 @@ func TestTowerInvalidProgress(t *testing.T) {
 	h.Tower = &StarTower{Week: week, Floor: last - 1}
 	view := h.TowerView(week)
 	require.NotNil(t, view.NextFloor)
+	assert.False(t, view.Completed)
 	assert.Equal(t, last, view.NextFloor.Floor)
 	assert.Equal(t, 80+25*last, view.NextFloor.Reward.Stone)
 	assert.Equal(t, 12+4*last, view.NextFloor.Essence)
@@ -155,6 +157,7 @@ func TestTowerInvalidProgress(t *testing.T) {
 	require.NoError(t, err)
 	evs := winHeroBattle(t, save, 0)
 	assert.Equal(t, last, h.Tower.Floor)
+	assert.True(t, h.TowerView(week).Completed)
 	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
 	assert.Equal(t, math.MaxInt, h.Essence)
 	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: math.MaxInt - stone})

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { towerMilestones } from './tower_advisor';
 import './tower_intel.css';
 
 const chest = (
@@ -40,25 +41,23 @@ const chest = (
 function TowerIntelPanel({ tower, busy, act }) {
   const { t, i18n } = useTranslation();
   if (
-    !tower?.unlocked ||
+    tower?.unlocked !== true ||
     !tower.week ||
     !Number.isInteger(tower.floor) ||
-    tower.floor < 0
+    tower.floor < 0 ||
+    (!Number.isSafeInteger(tower.floor) && tower.completed !== true)
   )
     return null;
   const { intel, week } = tower;
   const showIntel =
-    intel?.floor === tower.floor + 1 && Array.isArray(intel.tags) && intel.tip;
-  const milestones = Array.isArray(tower.milestones)
-    ? tower.milestones.filter(
-        (box) =>
-          Number.isInteger(box?.tier) &&
-          box.tier >= 1 &&
-          box.tier <= 3 &&
-          Number.isInteger(box.floor) &&
-          box.floor > 0,
-      )
-    : [];
+    intel?.floor === tower.floor + 1 &&
+    !tower.completed &&
+    Array.isArray(intel.tags) &&
+    intel.tags.every((tag) =>
+      ['boss', 'shield', 'waves', 'charge', 'barrage', 'ranged'].includes(tag),
+    ) &&
+    ['breakShield', 'burst', 'dodge', 'weave', 'focus'].includes(intel.tip);
+  const milestones = towerMilestones(tower);
   if (!showIntel && !milestones.length) return null;
 
   return (
@@ -112,9 +111,20 @@ function TowerIntelPanel({ tower, busy, act }) {
                       {!claimed && (
                         <span>
                           {t('wendao.towerIntel.reward', {
-                            stone: reward?.stone ?? 0,
-                            herb: reward?.herb ?? 0,
-                            exp: (exp ?? 0).toLocaleString(i18n.language, {
+                            stone:
+                              Number.isSafeInteger(reward?.stone) &&
+                              reward.stone >= 0
+                                ? reward.stone
+                                : 0,
+                            herb:
+                              Number.isSafeInteger(reward?.herb) &&
+                              reward.herb >= 0
+                                ? reward.herb
+                                : 0,
+                            exp: (Number.isFinite(exp) && exp >= 0
+                              ? exp
+                              : 0
+                            ).toLocaleString(i18n.language, {
                               maximumFractionDigits: 2,
                             }),
                           })}

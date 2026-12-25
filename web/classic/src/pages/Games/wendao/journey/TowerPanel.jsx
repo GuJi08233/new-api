@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   CalendarDays,
@@ -45,8 +45,12 @@ import {
 } from '../../sect/parts';
 import { getDoufaEnemyNames } from '../doufa/text';
 import TeamPicker, { readyTeam } from './TeamPicker';
+import TowerClimbAdvisor from './TowerClimbAdvisor';
+import { towerProgress, towerScale } from './tower_advisor';
 import TowerIntelPanel from './TowerIntelPanel';
-import { getNodeKindNames } from './text';
+
+const nonnegative = (n) => Number.isSafeInteger(n) && n >= 0;
+const positive = (n) => Number.isSafeInteger(n) && n > 0;
 
 const getTowerAffixMeta = (t) => ({
   swift_tide: {
@@ -72,7 +76,7 @@ const getTowerAffixMeta = (t) => ({
   star_grace: {
     name: t('星辰庇佑'),
     enemy: t('敌人生命 +10%'),
-    hero: t('伤害 +10% · 攻速 +10%'),
+    hero: t('伤害 +{{dmg}}%，法宝冷却 -{{haste}}%', { dmg: 10, haste: 10 }),
   },
 });
 
@@ -101,28 +105,69 @@ const TowerPanel = ({
 }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
-  const kinds = getNodeKindNames(t);
   const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
   const affixMeta = getTowerAffixMeta(t);
   const tower = hero?.tower;
+  const { status, week, floor, best, next } = towerProgress(tower);
+  const ends = tower?.ends;
   const expired = useWendaoNow(
-    (time) => tower?.ends > 0 && (now ?? time) >= tower.ends,
+    (time) => positive(ends) && (now ?? time ?? hero?.now) >= ends,
   );
   const pending = busy || Boolean(hero?.battle);
-  const nextNumber = (tower?.floor || 0) + 1;
+  const nextNumber = next?.floor;
+  const companionMax = info?.companion_max === 1 ? 1 : 2;
+  const feeds = info?.beast?.feeds_per_day;
+  const affixes = info?.tower?.affixes;
+  const advisorInfo = useMemo(
+    () => ({
+      companion_max: companionMax,
+      beast: { feeds_per_day: feeds },
+      tower: { affixes },
+    }),
+    [companionMax, feeds, affixes],
+  );
   const [selectedFloor, setSelectedFloor] = useState(nextNumber);
-  const [team, setTeam] = useState([]);
+  const [selectedTeam, setTeam] = useState([]);
+  const companions = useMemo(() => {
+    if (!Array.isArray(hero?.companions)) return [];
+    const seen = new Set();
+    return hero.companions.filter((ally) => {
+      if (
+        !positive(ally?.id) ||
+        seen.has(ally.id) ||
+        typeof ally.ready !== 'boolean' ||
+        !Array.isArray(ally.name) ||
+        !ally.name.every(Number.isSafeInteger) ||
+        !nonnegative(ally.element) ||
+        ally.element > 4 ||
+        !nonnegative(ally.realm) ||
+        ally.realm > 6 ||
+        !positive(ally.layer) ||
+        !positive(ally.damage_pct) ||
+        ally.damage_pct > 9 ||
+        !positive(ally.hp) ||
+        ally.hp > 17
+      )
+        return false;
+      seen.add(ally.id);
+      return true;
+    });
+  }, [hero?.companions]);
+  const team = useMemo(
+    () => readyTeam(selectedTeam, companions).slice(0, companionMax),
+    [selectedTeam, companions, companionMax],
+  );
 
   useEffect(() => {
     setSelectedFloor(nextNumber);
-  }, [nextNumber, tower?.week]);
+  }, [nextNumber, week]);
 
   // 只在周界刷新服务端快照，不用本地时钟推算领奖资格。
   useEffect(() => {
     if (expired && !pending) onRefresh?.();
   }, [expired, pending, onRefresh]);
 
-  if (!tower?.unlocked) {
+  if (status === 'locked') {
     return (
       <section className='jn-detail jn-steps-locked' data-testid='tower-locked'>
         <header>
@@ -136,32 +181,59 @@ const TowerPanel = ({
         </p>
         <p className='jn-muted'>
           {t('通关第五章尾声或问心阶达到第 {{n}} 级后开放。', {
-            n: info?.tower?.unlock_steps || 10,
+            n: positive(info?.tower?.unlock_steps)
+              ? info.tower.unlock_steps
+              : 10,
           })}
         </p>
       </section>
     );
   }
 
-  const ladder = tower.ladder || [];
-  const activeAffixes = tower.affixes || [];
-  const preview =
-    ladder.find((item) => item.floor === selectedFloor) ||
-    tower.next_floor ||
-    ladder[0] ||
-    null;
-  const isNext = Boolean(preview && preview.floor === nextNumber);
-  const isCleared = preview ? preview.floor <= (tower.floor || 0) : false;
-  const maxBag = info?.equip?.max_bag || 0;
+  const current = !expired && Boolean(week) && !hero.battle;
+  const ladder = new Map();
+  if (current && next && Array.isArray(tower.ladder)) {
+    for (const row of tower.ladder) {
+      if (positive(row?.floor))
+        ladder.set(row.floor, row.floor === nextNumber ? next : row);
+    }
+  }
+  const activeAffixes =
+    current && Array.isArray(tower.affixes)
+      ? [...new Set(tower.affixes)].filter(
+          (key) => typeof key === 'string' && Object.hasOwn(affixMeta, key),
+        )
+      : [];
+  // next_floor is the challenge contract, even when the ladder contains
+  // a stale copy of the same row.
+  const preview = current && next && (ladder.get(selectedFloor) ?? next);
+  const enemies = Array.isArray(preview?.enemies)
+    ? preview.enemies.filter(
+        (id) => typeof id === 'string' && Object.hasOwn(enemyNames, id),
+      )
+    : [];
+  const isNext = Boolean(preview && preview === next);
+  const isCleared = preview && preview.floor <= floor;
+  const maxBag = info?.equip?.max_bag;
+  const canJump =
+    current &&
+    floor === 0 &&
+    tower.can_jump === true &&
+    positive(tower.jump_to) &&
+    tower.jump_to < best &&
+    nonnegative(tower.jump_stone) &&
+    nonnegative(tower.jump_essence);
   const showBagWarning = Boolean(
     isNext &&
     !isCleared &&
-    tower.next_floor?.gear_drop &&
-    maxBag > 0 &&
-    (hero?.gear_bag?.length ?? 0) >= maxBag,
+    next.gear_drop === true &&
+    positive(maxBag) &&
+    Array.isArray(hero.gear_bag) &&
+    hero.gear_bag.length >= maxBag,
   );
 
-  const disabled = busy || expired || Boolean(hero.travel || hero.meditation);
+  const disabled =
+    pending || !current || Boolean(hero.travel || hero.meditation);
 
   return (
     <div className='jn-map-wrap jn-tower-wrap' data-testid='tower-panel'>
@@ -169,10 +241,10 @@ const TowerPanel = ({
         <div className='jn-tower-head-copy'>
           <div className='jn-tower-title-row'>
             <h4>{t('星渊无尽塔')}</h4>
-            {tower.week && (
+            {week && (
               <span className='jn-tower-week' data-testid='tower-week'>
                 <CalendarDays size={12} aria-hidden />
-                {tower.week}
+                {week}
               </span>
             )}
           </div>
@@ -181,10 +253,10 @@ const TowerPanel = ({
               '每周重置层数并轮换两条星渊词缀，历史最高层永久保留。每 5 层为首领层，必掉灵药、破境丹与本命法器。',
             )}
           </p>
-          {tower.ends > 0 && !expired && (
+          {current && positive(ends) && (
             <p className='jn-muted jn-trial-ends'>
               <CalendarDays size={13} aria-hidden />
-              <WeekCountdown ends={tower.ends} now={now} />
+              <WeekCountdown ends={ends} now={now} />
             </p>
           )}
         </div>
@@ -192,7 +264,7 @@ const TowerPanel = ({
           <div className='jn-tower-score'>
             <span>{t('本周进度')}</span>
             <strong data-testid='tower-current-floor'>
-              {t('第 {{n}} 层', { n: tower.floor || 0 })}
+              {t('第 {{n}} 层', { n: expired ? '—' : (floor ?? '—') })}
             </strong>
           </div>
           <div className='jn-tower-score is-best'>
@@ -201,7 +273,7 @@ const TowerPanel = ({
               {t('历史最高')}
             </span>
             <strong data-testid='tower-best-floor'>
-              {t('第 {{n}} 层', { n: tower.best_floor || 0 })}
+              {t('第 {{n}} 层', { n: best ?? '—' })}
             </strong>
           </div>
         </div>
@@ -218,7 +290,7 @@ const TowerPanel = ({
         </button>
       )}
 
-      {!expired && tower.can_jump && (
+      {canJump && (
         <section
           className='jn-detail jn-tower-jump na-tabular-nums'
           data-testid='tower-jump'
@@ -231,7 +303,7 @@ const TowerPanel = ({
             <strong>
               {t('wendao.towerJump.route', {
                 defaultValue: '历史最高第 {{best}} 层 → 一键跃至第 {{to}} 层',
-                best: tower.best_floor,
+                best,
                 to: tower.jump_to,
               })}
             </strong>
@@ -255,7 +327,7 @@ const TowerPanel = ({
             icon={<ChevronsUp size={16} aria-hidden />}
             data-testid='tower-jump-btn'
             loading={busy}
-            disabled={busy}
+            disabled={pending}
             onClick={onJump}
           >
             {t('wendao.towerJump.action', '一键跃层')}
@@ -274,7 +346,7 @@ const TowerPanel = ({
           </header>
           <div className='jn-tower-affix-grid'>
             {activeAffixes.map((key) => {
-              const meta = affixMeta[key] || { name: key, enemy: '', hero: '' };
+              const meta = affixMeta[key];
               return (
                 <div
                   key={key}
@@ -291,18 +363,49 @@ const TowerPanel = ({
         </section>
       )}
 
-      {!expired && <TowerIntelPanel tower={tower} busy={pending} act={act} />}
+      {current && <TowerIntelPanel tower={tower} busy={pending} act={act} />}
 
-      {ladder.length > 0 && (
+      {!expired && !hero.battle && (
+        <TowerClimbAdvisor
+          key={week}
+          info={advisorInfo}
+          team={team}
+          tower={tower}
+          heroClass={hero.class}
+          realm={hero.realm}
+          fight_mods={hero.fight_mods}
+          fight_max_hp={hero.fight_max_hp}
+          arms={hero.arms}
+          companions={companions}
+          potions={hero.potions}
+          potion_slots={hero.potion_slots}
+          worn={hero.worn}
+          relics={hero.relics}
+          relic_slots={hero.relic_slots}
+          equip={hero.equip}
+          gear_bag={hero.gear_bag}
+          equip_summary={hero.equip_summary}
+          active_set_element={hero.active_set_element}
+          beasts={hero.beasts}
+          beast_out={hero.beast_out}
+          beast_mods={hero.beast_mods}
+          beast_resonance={hero.beast_resonance}
+          beast_patrols={hero.beast_patrols}
+          beast_bonds={hero.beast_bonds}
+          beast_dex={hero.beast_dex}
+        />
+      )}
+
+      {ladder.size > 0 && (
         <div
           className='jn-tower-ladder'
           role='list'
           aria-label={t('星渊阶梯')}
           data-testid='tower-ladder'
         >
-          {ladder.map((item) => {
+          {[...ladder.values()].map((item) => {
             const state =
-              item.floor <= (tower.floor || 0)
+              item.floor <= floor
                 ? 'done'
                 : item.floor === nextNumber
                   ? 'open'
@@ -312,12 +415,12 @@ const TowerPanel = ({
                 type='button'
                 role='listitem'
                 key={item.floor}
-                className={`jn-tower-rung is-${state}${item.boss ? ' is-boss' : ''}${preview?.floor === item.floor ? ' is-selected' : ''}`}
+                className={`jn-tower-rung is-${state}${item.boss === true ? ' is-boss' : ''}${preview?.floor === item.floor ? ' is-selected' : ''}`}
                 aria-label={t('第 {{n}} 层', { n: item.floor })}
                 aria-current={state === 'open' ? 'step' : undefined}
                 onClick={() => setSelectedFloor(item.floor)}
               >
-                {item.boss && <Crown size={11} aria-hidden />}
+                {item.boss === true && <Crown size={11} aria-hidden />}
                 <span>{item.floor}</span>
                 {state === 'done' && (
                   <Check size={10} className='jn-step-check' aria-hidden />
@@ -330,31 +433,31 @@ const TowerPanel = ({
 
       {preview && (
         <section
-          className={`jn-detail jn-tower-preview is-${preview.kind}`}
+          className={`jn-detail jn-tower-preview is-${preview.boss === true ? 'boss' : 'combat'}`}
           data-testid='tower-preview'
         >
           <header>
-            {preview.boss ? <Crown size={18} /> : <Swords size={18} />}
+            {preview.boss === true ? <Crown size={18} /> : <Swords size={18} />}
             <h4>{t('第 {{n}} 层', { n: preview.floor })}</h4>
             <span className='jn-kind'>
-              {preview.boss ? t('星渊首领') : kinds[preview.kind] || t('遭遇')}
+              {preview.boss === true ? t('星渊首领') : t('遭遇')}
             </span>
             {isCleared && <span className='jn-muted'>{t('本周已通关')}</span>}
           </header>
 
           <div className='jn-enemies'>
-            {(preview.enemies || []).map((id, index) => (
+            {enemies.map((id, index) => (
               <span key={`${id}-${index}`} className='jn-enemy'>
                 <span className='jn-enemy-art'>
                   <EnemyArt id={id} />
                 </span>
-                {enemyNames[id] || id}
+                {enemyNames[id]}
               </span>
             ))}
             <span className='jn-muted'>
               {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', {
-                hp: preview.hp,
-                dmg: preview.dmg,
+                hp: towerScale(preview.hp) ?? '—',
+                dmg: towerScale(preview.dmg) ?? '—',
               })}
             </span>
           </div>
@@ -363,28 +466,32 @@ const TowerPanel = ({
             <span className='jn-reward-label'>{t('本周首通奖励')}</span>
             <span className='jn-reward'>
               <Sparkles size={13} />
-              {t('修为 +{{n}}', { n: formatAmount(preview.exp || 0) })}
+              {t('修为 +{{n}}', {
+                n: nonnegative(preview.exp) ? formatAmount(preview.exp) : '—',
+              })}
             </span>
-            <CostChips cost={preview.reward} sign='+' />
-            {preview.essence > 0 && (
+            {positive(preview.reward?.stone) && (
+              <CostChips cost={{ stone: preview.reward.stone }} sign='+' />
+            )}
+            {positive(preview.essence) && (
               <span className='jn-reward'>
                 <Gem size={13} />
                 {t('器魂 +{{n}}', { n: formatAmount(preview.essence) })}
               </span>
             )}
-            {preview.pill && (
+            {preview.pill === 'break' && (
               <span className='jn-reward is-key'>
                 <FlaskConical size={13} />
                 {pillName(sectText, preview.pill)}
               </span>
             )}
-            {preview.rare && (
+            {['zhuguo', 'lingzhi'].includes(preview.rare) && (
               <span className='jn-reward is-key'>
                 <Sparkles size={13} />
                 {sectText.rares?.[preview.rare] || preview.rare} ×1
               </span>
             )}
-            {preview.gear_drop && (
+            {preview.gear_drop === true && (
               <span className='jn-reward is-key'>
                 <Crown size={13} />
                 {t('必掉本命法器')}
@@ -394,8 +501,8 @@ const TowerPanel = ({
 
           {isNext && (
             <TeamPicker
-              companions={hero.companions}
-              max={info?.companion_max || 2}
+              companions={companions}
+              max={companionMax}
               team={team}
               onChange={setTeam}
             />
@@ -417,15 +524,16 @@ const TowerPanel = ({
             )}
             <Button
               theme='solid'
-              type={tower.next_floor?.boss ? 'danger' : 'primary'}
+              type={next.boss === true ? 'danger' : 'primary'}
               disabled={disabled}
               data-testid='tower-challenge-btn'
               onClick={() => {
+                if (disabled) return;
                 if (!isNext) {
                   setSelectedFloor(nextNumber);
                   return;
                 }
-                onChallenge(readyTeam(team, hero.companions || []));
+                onChallenge(team);
               }}
             >
               {isNext

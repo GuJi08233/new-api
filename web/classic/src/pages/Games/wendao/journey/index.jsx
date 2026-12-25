@@ -71,6 +71,7 @@ import MapPanel from './MapPanel';
 import StepsPanel from './StepsPanel';
 import StoryDialog from './StoryDialog';
 import TowerPanel from './TowerPanel';
+import { towerProgress } from './tower_advisor';
 import TrialsPanel from './TrialsPanel';
 import { heroEventLines } from './lines';
 import '../../common/logic-puzzles.css';
@@ -134,6 +135,12 @@ const JourneyPage = () => {
   const { isActive } = useContext(WendaoPanelContext);
   const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
+  const tower = towerProgress(hero?.tower);
+  const towerEnds = hero?.tower?.ends;
+  const towerExpired = useWendaoNow(
+    (time) =>
+      Number.isSafeInteger(towerEnds) && towerEnds > 0 && time >= towerEnds,
+  );
   const arms = worldState?.duelBook?.arms ?? hero?.arms ?? null;
   const gearHero = useMemo(
     () => (arms && arms !== hero?.arms ? { ...hero, arms } : hero),
@@ -692,6 +699,15 @@ const JourneyPage = () => {
 
   const weaponNames = getWeaponNames(t);
   const skillNames = getSkillNames(t);
+  const dockWeapons = Array.isArray(arms?.loadout?.weapons)
+    ? arms.loadout.weapons
+        .slice(0, 2)
+        .filter(
+          (id) => typeof id === 'string' && Object.hasOwn(weaponNames, id),
+        )
+    : [];
+  const skill = arms?.loadout?.skill;
+  const cardCount = Array.isArray(hero?.cards) ? hero.cards.length : 0;
   const breakReady = Boolean(
     hero?.bottleneck &&
     hero?.break_key &&
@@ -734,10 +750,10 @@ const JourneyPage = () => {
                 n: hero.steps,
                 max: info.steps.length,
               }),
-            hero.tower?.unlocked &&
+            tower.status !== 'locked' &&
               t('星渊塔 本周 {{n}} 层 · 最高 {{best}} 层', {
-                n: hero.tower.floor || 0,
-                best: hero.tower.best_floor || 0,
+                n: towerExpired ? '—' : (tower.floor ?? '—'),
+                best: tower.best ?? '—',
               }),
           ]
             .filter(Boolean)
@@ -1006,20 +1022,22 @@ const JourneyPage = () => {
 
               <button
                 type='button'
-                className={`jn-dock-btn${!hero.tower?.unlocked ? ' is-locked' : ''}`}
+                className={`jn-dock-btn${tower.status === 'locked' ? ' is-locked' : ''}`}
                 data-testid='journey-action-tower'
                 onClick={() => setSubSheet('tower')}
               >
                 <span className='jn-dock-icon'>
                   <Crown size={16} aria-hidden />
-                  {hero.tower?.unlocked ? (
-                    <span className='jn-dock-badge na-tabular-nums'>
-                      {t('{{n}}层', { n: hero.tower.floor || 0 })}
-                    </span>
-                  ) : (
+                  {tower.status === 'locked' ? (
                     <span className='jn-dock-lock' aria-hidden>
                       <Lock size={10} />
                     </span>
+                  ) : (
+                    !towerExpired && (
+                      <span className='jn-dock-badge na-tabular-nums'>
+                        {t('{{n}}层', { n: tower.floor ?? '—' })}
+                      </span>
+                    )
                   )}
                 </span>
                 <span className='jn-dock-label'>{t('星渊塔')}</span>
@@ -1034,7 +1052,7 @@ const JourneyPage = () => {
                 <span className='jn-dock-icon'>
                   <BookOpen size={16} aria-hidden />
                   <span className='jn-dock-badge na-tabular-nums'>
-                    {hero.cards.length}
+                    {cardCount}
                   </span>
                 </span>
                 <span className='jn-dock-label'>{t('功法')}</span>
@@ -1049,7 +1067,11 @@ const JourneyPage = () => {
                 <span className='jn-dock-icon'>
                   <Gem size={16} aria-hidden />
                   <span className='jn-dock-badge na-tabular-nums'>
-                    {hero.worn.length}/{hero.relic_slots}
+                    {Array.isArray(hero.worn) ? hero.worn.length : 0}/
+                    {Number.isSafeInteger(hero.relic_slots) &&
+                    hero.relic_slots >= 0
+                      ? hero.relic_slots
+                      : '—'}
                   </span>
                 </span>
                 <span className='jn-dock-label'>{t('法宝与行囊')}</span>
@@ -1097,16 +1119,17 @@ const JourneyPage = () => {
                 <span className='jn-dock-arms-chips'>
                   {arms ? (
                     <>
-                      {(arms.loadout?.weapons || []).map((id) => (
-                        <span key={id} className='jn-dock-chip'>
-                          {weaponNames[id] || id}
+                      {dockWeapons.map((id, i) => (
+                        <span key={i} className='jn-dock-chip'>
+                          {weaponNames[id]}
                         </span>
                       ))}
-                      {arms.loadout?.skill && (
-                        <span className='jn-dock-chip is-skill'>
-                          {skillNames[arms.loadout.skill] || arms.loadout.skill}
-                        </span>
-                      )}
+                      {typeof skill === 'string' &&
+                        Object.hasOwn(skillNames, skill) && (
+                          <span className='jn-dock-chip is-skill'>
+                            {skillNames[skill]}
+                          </span>
+                        )}
                     </>
                   ) : (
                     <span className='jn-dock-chip'>{t('更换配置')}</span>
@@ -1171,19 +1194,18 @@ const JourneyPage = () => {
           >
             <TowerPanel
               info={info}
-              hero={hero}
+              hero={gearHero}
               busy={busy}
               act={act}
               onRefresh={syncTravelHero}
-              onJump={() =>
-                act('tower_jump', { expected_week: hero.tower.week })
-              }
+              onJump={() => act('tower_jump', { expected_week: tower.week })}
               onChallenge={async (team) => {
+                if (towerExpired || !tower.next) return;
                 setSubSheet(null);
                 const data = await act('tower', {
                   team,
-                  expected_tower_week: hero?.tower?.week || '',
-                  expected_tower_floor: (hero?.tower?.floor || 0) + 1,
+                  expected_tower_week: tower.week,
+                  expected_tower_floor: tower.next.floor,
                 });
                 if (data) playSound('start');
               }}
@@ -1192,7 +1214,7 @@ const JourneyPage = () => {
 
           <PhoneSheet
             open={subSheet === 'cards' && !hasImmersive}
-            title={t('功法 {{n}}', { n: hero.cards.length })}
+            title={t('功法 {{n}}', { n: cardCount })}
             sheetId='journey-cards'
             fullHeight
             onClose={() => setSubSheet(null)}

@@ -1,0 +1,197 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-detail.jn-tower-advisor {
+  contain: layout style;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  color: var(--wd-ink);
+  overflow-wrap: anywhere;
+}
+
+.jn-advisor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 700 16px var(--wd-serif);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jn-advisor-toggle:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.jn-advisor-toggle svg,
+.jn-advisor-heading svg {
+  flex: none;
+  color: var(--wd-gold);
+}
+
+.jn-advisor-toggle svg:last-child {
+  margin-inline-start: auto;
+  color: var(--wd-ink-2);
+}
+
+.jn-advisor-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-tower-advisor p,
+.jn-tower-advisor h5,
+.jn-tower-advisor ol,
+.jn-tower-advisor ul {
+  margin: 0;
+}
+
+.jn-advisor-report,
+.jn-tower-advisor > p {
+  padding: 0 12px 12px;
+}
+
+.jn-advisor-report {
+  display: grid;
+  gap: 12px;
+}
+
+.jn-advisor-muted {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.jn-advisor-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  padding-block: 8px;
+  border-block: 1px solid var(--wd-line);
+}
+
+.jn-advisor-stats span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: start;
+  gap: 3px;
+  padding-inline: 4px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--wd-ink-2);
+}
+
+.jn-advisor-stats span + span {
+  border-inline-start: 1px solid var(--wd-line);
+}
+
+.jn-advisor-stats b {
+  width: 100%;
+  color: var(--wd-ink);
+  font-size: 17px;
+}
+
+.jn-advisor-floors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.jn-advisor-floor {
+  padding: 9px 10px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+
+.jn-advisor-floor:first-child {
+  border-color: var(--wd-gold);
+}
+
+.jn-advisor-heading,
+.jn-advisor-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+}
+
+.jn-advisor-heading {
+  margin-bottom: 4px;
+}
+
+.jn-advisor-heading span {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--wd-gold-soft);
+  font-size: 12px;
+}
+
+.jn-advisor-checks {
+  margin-top: 5px;
+  font-weight: 600;
+  color: var(--wd-jade);
+}
+
+.jn-advisor-checks .is-risk,
+.jn-advisor-advice li::marker {
+  color: var(--wd-red);
+}
+
+.jn-advisor-report h5,
+.jn-advisor-heading strong {
+  font: 700 15px var(--wd-serif);
+}
+
+.jn-advisor-advice {
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--wd-gold);
+  background: var(--wd-gold-soft);
+}
+
+.jn-advisor-advice ol {
+  list-style: decimal;
+  padding-inline-start: 1.4em;
+}
+
+.jn-advisor-advice li,
+.jn-advisor-build p {
+  margin-top: 4px;
+}
+
+.jn-advisor-floor .jn-advisor-shield {
+  margin-top: 6px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--wd-gold);
+}

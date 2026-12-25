@@ -115,6 +115,8 @@ type StarTowerView struct {
 	Affixes     []string     `json:"affixes,omitempty"`
 	NextFloor   *TowerFloor  `json:"next_floor,omitempty"`
 	Ladder      []TowerFloor `json:"ladder,omitempty"`
+	// 层数上限可能超出前端安全整数范围。缺少下一层也可能是进度异常，不能据此判断登顶。
+	Completed bool `json:"completed,omitempty"`
 
 	Intel      *TowerFloorIntel `json:"intel,omitempty"`
 	Milestones []TowerMilestone `json:"milestones,omitempty"`
@@ -388,6 +390,7 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 	}
 	// 跨周未结束的战斗仍展示开战快照，不能拿旧周进度预览新周奖励。
 	if week != "" && snap.Week == week {
+		view.Completed = snap.Floor == maxTowerFloor
 		view.Milestones = h.towerMilestones(week)
 		if view.NextFloor != nil {
 			view.Intel = view.NextFloor.intel()

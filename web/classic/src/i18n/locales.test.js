@@ -5348,3 +5348,98 @@ test('Futoshiki covers all controls and accessible clues in seven locales', () =
     }
   }
 });
+
+test('Round 22-BW tower climb advice and combat estimates are localized in all seven languages', () => {
+  const prefix = 'wendao.towerAdvisor.';
+  const fields = {
+    title: [],
+    unavailable: [],
+    complete: [],
+    record: ['best', 'floor', 'total'],
+    last: ['dmg', 'floor', 'hp', 'names'],
+    claim: ['floor'],
+    near: ['floor', 'remaining'],
+    damage: [],
+    ward: [],
+    hp: [],
+    next: [],
+    boss: [],
+    chest: [],
+    scale: ['dmg', 'hp'],
+    pressure: ['hp', 'peak'],
+    time: ['seconds'],
+    survive: ['hits'],
+    slow: [],
+    fragile: [],
+    priority: [],
+    build: [],
+    weapon: ['dps', 'hit', 'position', 'weapon'],
+    skill: ['skill'],
+    relics: ['max', 'names', 'used'],
+    gear: ['score', 'used'],
+    noSet: [],
+    set: ['element', 'pieces'],
+    beast: ['beast', 'level', 'state'],
+    resonant: [],
+    unmatched: [],
+    noBeast: [],
+    enemy: ['damage', 'hp', 'name', 'units', 'wave'],
+    weakened: ['dmg'],
+    shield: ['each', 'nodes', 'reduction'],
+    beastCooldown: ['seconds'],
+    basis: ['guard', 'hits', 'seconds'],
+    'action.team': [],
+    'action.deploy': ['beast'],
+    'action.shield': ['skill'],
+    'action.defend': [],
+    'action.swap': ['weapon'],
+    'action.attack': [],
+    'action.equip': ['slot'],
+    'action.relic': [],
+    'action.resonate': ['element'],
+    'action.pair': [],
+    'action.set': ['element', 'missing'],
+    'action.feed': [],
+    'action.burst': [],
+    'action.group': [],
+  };
+  const expected = Object.keys(fields)
+    .map((field) => prefix + field)
+    .sort();
+  const english = readLocale('en').data.translation;
+  const simplified = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        fields[key.slice(prefix.length)],
+      );
+      if (lang !== 'en') expect(value, context).not.toBe(english[key]);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(simplified[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵兽|靈獸|首领|首領|五行套|出战|出戰|傷害|冲层|爬塔|護心|神兵/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[层顾对战总领击伤术宝灵兽鸣装启换发优开护抗还级强选锻炼满与体标阵过]|[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

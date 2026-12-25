@@ -104,6 +104,9 @@ test('Round 9–22 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/ActivityChestsBar.jsx',
     'wendao/journey/ForgePityBar.jsx',
     'wendao/journey/TowerIntelPanel.jsx',
+    'wendao/journey/TowerClimbAdvisor.jsx',
+    'wendao/journey/tower_advisor.js',
+    'wendao/journey/tower_advisor.test.jsx',
     'wendao/journey/GearRatingCard.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',
@@ -321,6 +324,28 @@ test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () =>
     '.strong',
     '.partial',
   ]);
+});
+
+test('星渊塔复盘限制布局影响，展开按钮至少 44 像素见方', () => {
+  const file = join(games, 'wendao/journey/tower_advisor.css');
+  const css = parse(readFileSync(file, 'utf8'), { from: file });
+  const styles = {};
+  css.walkRules('.jn-advisor-toggle', (rule) => {
+    rule.walkDecls((decl) => {
+      styles[decl.prop] = decl.value;
+    });
+  });
+  let containment;
+  css.walkRules('.jn-detail.jn-tower-advisor', (rule) => {
+    rule.walkDecls('contain', (decl) => {
+      containment = decl.value;
+    });
+  });
+  expect(containment).toBe('layout style');
+  for (const prop of ['min-width', 'min-height']) {
+    expect(styles[prop]).toMatch(/^\d+px$/);
+    expect(parseInt(styles[prop], 10)).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test('问道与宗门的无限动画逐项响应减弱动效或使用手机壳开关', () => {

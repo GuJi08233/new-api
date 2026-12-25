@@ -2015,12 +2015,20 @@
 }
 .jn-tower-ladder {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(44px, (100% - 20px) / 5), 1fr)
+  );
   gap: 5px;
   padding: 10px 8px;
   border: 1px solid var(--wd-line);
   border-radius: 12px;
   background: var(--wd-paper-2);
+}
+.jn-tower-wrap button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
 }
 .jn-tower-rung {
   position: relative;
@@ -2028,7 +2036,8 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
   padding: 0 4px;
   border: 1px solid var(--wd-line-2);
   border-radius: 6px;
@@ -2122,7 +2131,10 @@
   }
 
   .jn-tower-ladder {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(max(44px, (100% - 45px) / 10), 1fr)
+    );
   }
 
   .jn-create .df-classes {
