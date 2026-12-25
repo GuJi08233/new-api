@@ -52,6 +52,7 @@ import MasteryTrialsPanel, {
   masteryTrialPassed,
 } from './MasteryTrialsPanel';
 import DamageBreakdown from './DamageBreakdown';
+import DuelInsightCard from './DuelInsightCard';
 import DoufaButton from './DoufaButton';
 import {
   buildPracticeSetup,
@@ -969,6 +970,14 @@ export default function DoufaPractice({
               </button>
             )}
           </div>
+        )}
+        {!trialMode && phase === 'pick' && resolvedHero?.duel_insight && act && (
+          <DuelInsightCard
+            view={resolvedHero.duel_insight}
+            act={act}
+            busy={busy}
+            onRefresh={shell?.syncTravelHero}
+          />
         )}
         {phase === 'pick' && masteryPanel}
         <p className='df-lead'>

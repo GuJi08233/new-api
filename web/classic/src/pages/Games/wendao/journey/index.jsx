@@ -400,6 +400,7 @@ const JourneyPage = () => {
             action === 'tower_milestone_claim' ||
             action === 'claim_spark' ||
             action === 'claim_mastery_trial' ||
+            action === 'duel_insight_answer' ||
             action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
@@ -414,6 +415,7 @@ const JourneyPage = () => {
           if (
             msg &&
             (action === 'claim_mastery_trial' ||
+              action === 'duel_insight_answer' ||
               subSheetRef.current ||
               nodeSheetOpenRef.current)
           ) {
@@ -494,7 +496,11 @@ const JourneyPage = () => {
         } else if (data.events?.length) {
           const summary = heroEventLines(data.events, t, text, sectText);
           if (summary.lines.length || summary.gains.length) {
-            if (subSheetRef.current || nodeSheetOpenRef.current) {
+            if (
+              action === 'duel_insight_answer' ||
+              subSheetRef.current ||
+              nodeSheetOpenRef.current
+            ) {
               const msg = [...summary.lines, ...summary.gains].join(' · ');
               if (msg) notify?.(msg, 'success');
             } else {

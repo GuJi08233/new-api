@@ -1,0 +1,168 @@
+.df-insight {
+  container-type: inline-size;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 45%),
+    var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.df-insight-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.df-insight-head h4 {
+  flex: 1 1 128px;
+  margin: 0;
+  font: 700 16px/1.4 var(--wd-serif);
+}
+
+.df-insight-wins {
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 20px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--wd-gold-soft);
+  color: var(--wd-ink);
+}
+
+.df-insight-round {
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+
+.df-insight-prompt {
+  margin: 10px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--wd-jade);
+  font: 600 14px/1.65 var(--wd-serif);
+}
+
+.df-insight-moves {
+  display: grid;
+  gap: 6px;
+}
+
+@container (min-width: 510px) {
+  .df-insight-moves {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.df-insight-moves button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: var(--wd-paper);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.df-insight-mark {
+  flex: 0 0 24px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 50%;
+  line-height: 22px;
+  text-align: center;
+  font-weight: 700;
+  background: var(--wd-paper-2);
+}
+
+.df-insight-moves button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.df-insight-moves button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.df-insight-moves[aria-busy='true'] button {
+  cursor: progress;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+}
+
+@media (hover: hover) {
+  .df-insight-moves button:enabled:hover {
+    border-color: var(--wd-jade);
+    background: var(--wd-jade-soft);
+  }
+}
+
+.df-insight-moves button:enabled:active,
+.df-insight-moves .is-best {
+  background: var(--wd-jade-soft);
+  border-color: var(--wd-jade);
+}
+
+.df-insight-moves .is-picked {
+  background: var(--wd-red-soft);
+  border-color: var(--wd-red);
+}
+
+.df-insight-moves small {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: var(--wd-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.df-insight-moves .is-picked .df-insight-mark {
+  color: var(--wd-red);
+}
+
+.df-insight-moves .is-best .df-insight-mark {
+  color: var(--wd-jade);
+}
+
+.df-insight-review {
+  margin-top: 10px;
+  border-top: 1px solid var(--wd-line);
+  padding-top: 8px;
+}
+
+.df-insight-review p {
+  margin: 4px 0 0;
+}
+
+.df-insight-review b {
+  margin-inline-end: 6px;
+  color: var(--wd-jade);
+}
+
+[data-motion='lite'] .df-insight-moves button {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-insight-moves button {
+    transition: none;
+    animation: none;
+  }
+}

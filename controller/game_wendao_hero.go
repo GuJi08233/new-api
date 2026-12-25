@@ -106,6 +106,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv := save.Hero.View(save.Sect, now, day)
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
+		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
 		view["hero"] = hv
 	}
 	return view
@@ -167,6 +168,14 @@ func actHero(c *gin.Context) {
 	if (action.Type == "read_gazette" || action.Type == "claim_gazette_milestone") && strings.TrimSpace(action.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
+	}
+	if action.Type == "duel_insight_answer" {
+		// 旧收据摘要会把未传的 choice 归为 0，必须先区分缺失与显式的第零招。
+		if action.Choice == nil || strings.TrimSpace(action.RequestId) == "" || action.ExpectedDay == "" {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		action.UserID = c.GetInt("id")
 	}
 	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)

@@ -3218,3 +3218,89 @@ test('Fortune Tree keys follow the game block and match in all seven locales', (
     }
   }
 });
+
+test('论道名局拆解七语题面与私有评注齐全，公开词表不含答案或评注', () => {
+  const prefix = 'wendao.duelInsight.';
+  const ui = [
+    'title',
+    'round',
+    'wins',
+    'best',
+    'chosen',
+    'won',
+    'missed',
+    'lesson',
+  ];
+  const questions = Array.from(
+    { length: 12 },
+    (_, i) => prefix + 'q' + String(i + 1).padStart(2, '0'),
+  );
+  const fields = ['question', 'choice0', 'choice1', 'choice2'];
+  const expected = [
+    ...ui.map((field) => prefix + field),
+    ...questions.flatMap((q) => fields.map((field) => q + '.' + field)),
+  ];
+  const notes = JSON.parse(
+    fs.readFileSync(
+      path.join(CLASSIC_ROOT, '../../pkg/wendao/duel_insight_notes.json'),
+      'utf8',
+    ),
+  );
+  expect(Object.keys(notes).sort()).toEqual(questions.map((q) => q + '.note'));
+  for (const note of Object.values(notes)) {
+    expect(Object.keys(note).sort()).toEqual([...LOCALES].sort());
+  }
+
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      [...expected].sort(),
+    );
+    const tail = keys.slice(keys.indexOf(GAME_END_KEY) + 1);
+    expect(
+      tail.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    const publicValues = new Set(Object.values(translation));
+    for (const q of questions) {
+      const choices = [0, 1, 2].map((i) => translation[q + '.choice' + i]);
+      expect(new Set(choices).size, lang + ' · ' + q).toBe(3);
+      const context = lang + ' · ' + q;
+      // 所有题面和应手都不能附带任一语言的判分标记或答后标签。
+      for (const part of [translation[q + '.question'], ...choices]) {
+        expect(part, context).not.toMatch(
+          /[✓✔✅☑★✗❌]|正确答案|正確答案|正解|correct answer|bonne réponse|верный ответ|đáp án đúng/i,
+        );
+        for (const label of ['best', 'chosen', 'won', 'missed']) {
+          expect(part, context).not.toContain(translation[prefix + label]);
+        }
+      }
+      const note = q + '.note';
+      for (const privateText of Object.values(notes[note])) {
+        expect(publicValues.has(privateText), context).toBe(false);
+      }
+    }
+    expect(
+      new Set(questions.map((q) => translation[q + '.question'])).size,
+    ).toBe(12);
+    for (const key of [...expected, ...Object.keys(notes)]) {
+      const value = notes[key]?.[lang] ?? translation[key];
+      const context = lang + ' · ' + key;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        [prefix + 'wins', prefix + 'round'].includes(key) ? ['n'] : [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).toMatch(/[ぁ-ゖァ-ヺ]/);
+        expect(value, context).not.toMatch(
+          /论|論道|灵|护|对|阵|应手|應手|拆招|蓄力|选|盾后|該怎樣/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

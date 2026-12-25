@@ -125,7 +125,8 @@ type Hero struct {
 	TideDone  bool   `json:"tide_done,omitempty"`
 	TideCount int    `json:"tide_count,omitempty"`
 	// Divination 保留最近一次求签结果，旧档未求签时省略。
-	Divination *DivinationState `json:"divination,omitempty"`
+	Divination  *DivinationState  `json:"divination,omitempty"`
+	DuelInsight *DuelInsightState `json:"duel_insight,omitempty"`
 	// 低四位记录剑心试炼首通赏赐，第五位记录结业礼。跨日保留。
 	MasteryMask int `json:"mastery_mask,omitempty"`
 	// 仅保存领过活跃礼盒的日期及 30、60、100 三档位图，分数从当日行为推导。
@@ -170,11 +171,13 @@ type HeroStats struct {
 	Breakthroughs int `json:"breakthroughs"`
 }
 
-// HeroAction 是历练里的一次操作。Choice 为灵光三选一，Move、Target、Potion、Moves 只兼容旧请求形状，旧出牌操作会拒绝；Team 是开战(或登
+// HeroAction 是历练里的一次操作。Choice 为灵光或拆招三选一，Move、Target、Potion、Moves 只兼容旧请求形状，旧出牌操作会拒绝；Team 是开战(或登
 // 问心阶)时随行的弟子；Item、Count 是在丹房炼的丹符与份数(洞府的操作里 Item 是屋子、法宝或丹方，摇树时 Count 为 1 或 5)；Fire 是开炉的火候，
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
+	// UserID 只由控制器从登录上下文注入，用于心魔镜与每日拆招选题。
+	UserID   int      `json:"-"`
 	Type     string   `json:"action"`
 	Class    string   `json:"class"`
 	Node     string   `json:"node"`
@@ -190,7 +193,6 @@ type HeroAction struct {
 	Target   int      `json:"target"`
 	Choice   *int     `json:"choice"`
 	Step     *int     `json:"step,omitempty"`
-	UserID   int      `json:"-"` // 心魔镜只使用服务端认证的玩家编号。
 	SparkId  string   `json:"spark_id,omitempty"`
 	Potion   int      `json:"potion"`
 	Fire     string   `json:"fire"`
@@ -273,6 +275,9 @@ func (h *Hero) normalize() {
 	// 在 tick 推进 Last 之前修复缺失的灵露回复时间，未开启的旧档保持 nil。
 	if h.SpiritTree != nil {
 		h.SpiritTree.normalize(h.Last)
+	}
+	if h.DuelInsight != nil {
+		h.DuelInsight.Wins = max(h.DuelInsight.Wins, 0)
 	}
 	if h.SpiritTreeDew != nil {
 		h.SpiritTreeDew.Streak = max(h.SpiritTreeDew.Streak, 0)
@@ -718,6 +723,17 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, err
 		}
 	}
+	var insight duelInsightQuestion
+	if a.Type == "duel_insight_answer" {
+		if a.UserID <= 0 || a.Choice == nil || *a.Choice < 0 || *a.Choice > 2 {
+			return nil, ErrAction
+		}
+		var utcDay string
+		utcDay, insight = h.duelInsightForDay(a.UserID, now)
+		if utcDay == "" || a.ExpectedDay != utcDay || (h.DuelInsight != nil && h.DuelInsight.Day == utcDay) {
+			return nil, ErrStaleState
+		}
+	}
 	// 晨露按 UTC 日校验，过期页面不能先推进闭关或每日状态。
 	if a.Type == "tree_dew" {
 		day := spiritTreeDewDay(now)
@@ -869,6 +885,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err == nil {
 			h.ensureBasinStarted(now)
 		}
+	case "duel_insight_answer":
+		more = h.answerDuelInsight(s, a.ExpectedDay, insight, *a.Choice)
 	case "claim_spark":
 		more = h.claimSpark(s, *a.Choice)
 	case "treasure_buy", "treasure_refresh":
@@ -1767,8 +1785,9 @@ type HeroView struct {
 	MeridianSummary   MeridianSummary   `json:"meridian_summary"`
 	MeridianResonance MeridianResonance `json:"meridian_resonance"`
 	// 今日天地灵潮、山河奇遇与签文。
-	Tide       *TideView       `json:"tide,omitempty"`
-	Divination *DivinationView `json:"divination,omitempty"`
+	Tide        *TideView        `json:"tide,omitempty"`
+	Divination  *DivinationView  `json:"divination,omitempty"`
+	DuelInsight *DuelInsightView `json:"duel_insight,omitempty"`
 	// 剑心试炼首通与结业礼。
 	MasteryTrials MasteryTrialsView `json:"mastery_trials"`
 	// 仙途日课活跃度与当日礼盒。

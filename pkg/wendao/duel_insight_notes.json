@@ -1,0 +1,110 @@
+{
+  "wendao.duelInsight.q01.note": {
+    "zh-CN": "水克火。两翼只是余焰，水针点灭喙中真火，第三道火弧便无从生起。",
+    "zh-TW": "水剋火。兩翼只是餘焰，水針點滅喙中真火，第三道火弧便無從生起。",
+    "en": "Water overcomes fire. The wings only carry the embers. Douse the spark in the beak and the third arc never forms.",
+    "ja": "水は火に勝る。翼の炎は残り火だ。くちばしの奥の火種を消せば、三筋目は生まれない。",
+    "fr": "L’eau éteint le feu. Les ailes ne font que porter les braises. Éteignez l’étincelle dans le bec pour empêcher le troisième arc de jaillir.",
+    "ru": "Вода гасит огонь. На крыльях лишь отсветы пламени. Погасите искру в клюве, и третья дуга не появится.",
+    "vi": "Thủy khắc Hỏa. Trên cánh chỉ còn tàn lửa. Dập đốm lửa trong mỏ thì vệt thứ ba không thể hình thành."
+  },
+  "wendao.duelInsight.q02.note": {
+    "zh-CN": "金克木。盾面能再生，主藤却只有一根。剪断它，藤盾就断了生机。",
+    "zh-TW": "金剋木。盾面能再生，主藤卻只有一根。剪斷它，藤盾就斷了生機。",
+    "en": "Metal cuts wood. The shield can replace its branches, but losing its only link to the earth stops all regrowth.",
+    "ja": "金は木に勝る。枝は何度でも生えるが、大地から力を得るつるは一本だ。そこを切れば再生は止まる。",
+    "fr": "Le métal tranche le bois. Les branches repoussent tant que la liane mère puise sa force dans la terre. Coupez ce lien pour arrêter la repousse.",
+    "ru": "Металл рубит дерево. Ветви отрастают, пока главная лоза черпает силу из земли. Перережьте её, и щит перестанет расти.",
+    "vi": "Kim khắc Mộc. Cành có thể mọc lại nhờ dây chính hút sức từ đất. Cắt dây ấy sẽ chặn đường tái sinh của khiên."
+  },
+  "wendao.duelInsight.q03.note": {
+    "zh-CN": "木克土。趁甲缝未合让根须扎入，借生长之力把两片土甲撑开。",
+    "zh-TW": "木剋土。趁甲縫未合讓根鬚扎入，借生長之力把兩片土甲撐開。",
+    "en": "Wood overcomes earth. Slip roots into the seam while there is room. As they grow, they force the plates apart.",
+    "ja": "木は土に勝る。隙間が閉じる前に根を差し込めば、伸びる力で鎧を押し広げられる。",
+    "fr": "Le bois fend la terre. Glissez des racines dans la fente tant qu’il est temps. En poussant, elles écarteront les plaques.",
+    "ru": "Дерево раздвигает землю. Пока есть зазор, пустите в него корни. Разрастаясь, они раздвинут пластины.",
+    "vi": "Mộc khắc Thổ. Đưa rễ vào khi khe còn hở. Rễ lớn dần sẽ đẩy hai mảnh giáp tách ra."
+  },
+  "wendao.duelInsight.q04.note": {
+    "zh-CN": "火克金。牵动一根丝，余丝仍会绞紧。熔断收网的金环，整张网才会松开。",
+    "zh-TW": "火剋金。牽動一根絲，餘絲仍會絞緊。熔斷收網的金環，整張網才會鬆開。",
+    "en": "Fire melts metal. Loosen one wire and the others still pull tight. Melt the ring that draws them in and the whole net goes slack.",
+    "ja": "火は金に勝る。糸を一本緩めても残りが締まる。糸を束ねる輪を溶かせば網全体が緩む。",
+    "fr": "Le feu fond le métal. Même si un fil se détend, les autres tirent encore. Faites fondre l’anneau qui les serre pour relâcher tout le filet.",
+    "ru": "Огонь плавит металл. Ослабив одну нить, вы не остановите остальные. Расплавьте кольцо, и вся сеть обмякнет.",
+    "vi": "Hỏa khắc Kim. Nới một sợi thì các sợi khác vẫn siết chặt. Nung chảy vòng thu dây sẽ khiến cả lưới chùng xuống."
+  },
+  "wendao.duelInsight.q05.note": {
+    "zh-CN": "土克水。水龙穿过窄口才能入圃，封住渠口便能拦下整股水势。",
+    "zh-TW": "土剋水。水龍穿過窄口才能入圃，封住渠口便能攔下整股水勢。",
+    "en": "Earth holds back water. The entire dragon has to pass through the narrow mouth. One well-placed dam stops the surge.",
+    "ja": "土は水に勝る。竜が畑に入るには狭い出口を通るしかない。そこを土でふさげば水の勢いを丸ごと止められる。",
+    "fr": "La terre retient l’eau. Le dragon doit emprunter ce passage étroit. Une digue à sa sortie suffit à arrêter le flot.",
+    "ru": "Земля сдерживает воду. Весь поток должен пройти через узкое устье канала. Одна дамба на выходе остановит дракона.",
+    "vi": "Thổ khắc Thủy. Cả luồng nước phải qua cửa kênh hẹp mới vào được vườn. Một con đập ở đó đủ chặn cả thế rồng."
+  },
+  "wendao.duelInsight.q06.note": {
+    "zh-CN": "水克火。趁吸气把水雾带进炉膛，既绕过反震的炉壳，又能浇熄炉心。",
+    "zh-TW": "水剋火。趁吸氣把水霧帶進爐膛，既繞過反震的爐殼，又能澆熄爐心。",
+    "en": "Water quenches fire. Let the inward draft draw mist past the shell and straight into the heart of the flame.",
+    "ja": "水は火に勝る。吸い込む風に霧を乗せれば、外側に触れずに炉の奥の火を消せる。",
+    "fr": "L’eau éteint le feu. Le courant d’air aspire la brume jusqu’au foyer sans que vous ayez à frapper la coque.",
+    "ru": "Вода гасит огонь. На вдохе тяга увлечёт туман прямо к пламени. Ударять по печи не придётся.",
+    "vi": "Thủy khắc Hỏa. Theo luồng khí hút vào, sương nước lọt qua vỏ lò mà không bị phản đòn và dập tắt ngọn lửa bên trong."
+  },
+  "wendao.duelInsight.q07.note": {
+    "zh-CN": "木克土。三墙共用一道土符，嫩芽穿符便断了重筑的法力。",
+    "zh-TW": "木剋土。三牆共用一道土符，嫩芽穿符便斷了重築的法力。",
+    "en": "Wood overcomes earth. All three walls draw on a single talisman. A sprout piercing it cuts off the power to rebuild.",
+    "ja": "木は土に勝る。三つの壁を作る力は一枚の札に宿る。芽で札を破れば壁はもう戻らない。",
+    "fr": "Le bois fend la terre. Les trois murs dépendent du même talisman. Une pousse qui le perce les prive du pouvoir de se reformer.",
+    "ru": "Дерево раздвигает землю. Все три стены питаются от одного талисмана. Росток пробьёт его и лишит стены силы возрождения.",
+    "vi": "Mộc khắc Thổ. Ba bức tường cùng dựa vào một lá bùa. Mầm cây xuyên qua bùa sẽ cắt nguồn lực dựng lại tường."
+  },
+  "wendao.duelInsight.q08.note": {
+    "zh-CN": "火克金。把火力集中在薄弱的钟沿，下一次震动就会撕开软化的裂口。",
+    "zh-TW": "火剋金。把火力集中在薄弱的鐘沿，下一次震動就會撕開軟化的裂口。",
+    "en": "Fire softens metal. Heat the weak spot on the rim and the next vibration will tear the crack open.",
+    "ja": "火は金に勝る。薄くなった縁に火を集めて金属を軟らかくすれば、次の振動でひびが広がる。",
+    "fr": "Le feu ramollit le métal. Concentrez la chaleur sur le bord fragile et la prochaine vibration élargira la fêlure.",
+    "ru": "Огонь размягчает металл. Нагрейте слабое место на краю колокола, и от следующего удара трещина разойдётся.",
+    "vi": "Hỏa khắc Kim. Nung mềm chỗ yếu trên vành chuông, lần rung tiếp theo sẽ khiến vết nứt toác rộng."
+  },
+  "wendao.duelInsight.q09.note": {
+    "zh-CN": "金克木。竹杖同时牵动两缕木丝，斩杖一招便可制住双傀。",
+    "zh-TW": "金剋木。竹杖同時牽動兩縷木絲，斬杖一招便可制住雙傀。",
+    "en": "Metal cuts wood. The staff pulls both strings, so breaking it brings both puppets to a halt.",
+    "ja": "金は木に勝る。二本の糸を操る竹杖を断てば、両方の木偶が一度に止まる。",
+    "fr": "Le métal tranche le bois. Le bâton tire les deux fils. Brisez-le pour immobiliser les deux pantins en un seul geste.",
+    "ru": "Металл рубит дерево. Посох управляет сразу двумя нитями. Разрубите его, и обе куклы замрут.",
+    "vi": "Kim khắc Mộc. Gậy trúc điều khiển cả hai sợi tơ nên chỉ cần chém gãy gậy là cả hai con rối đều dừng lại."
+  },
+  "wendao.duelInsight.q10.note": {
+    "zh-CN": "土克水。攻击水影只会催生分身，封住泉眼才能断掉它们共用的水脉。",
+    "zh-TW": "土剋水。攻擊水影只會催生分身，封住泉眼才能斷掉它們共用的水脈。",
+    "en": "Earth checks water. Each blow creates another reflection. Plug the spring to cut off the water they all draw on.",
+    "ja": "土は水に勝る。影を打てば数が増える。湧き口をふさいで、すべての影を支える水の流れを絶とう。",
+    "fr": "La terre retient l’eau. Chaque coup crée un reflet de plus. Bouchez la source pour couper leur unique arrivée d’eau.",
+    "ru": "Земля сдерживает воду. Каждый удар порождает ещё одну тень. Перекройте родник, чтобы лишить их общего источника сил.",
+    "vi": "Thổ khắc Thủy. Đánh vào bóng chỉ khiến chúng sinh thêm. Bịt mạch suối sẽ cắt nguồn nước chung của chúng."
+  },
+  "wendao.duelInsight.q11.note": {
+    "zh-CN": "金克木。金刀能切开绳结，又不会引发藤蔓遇热收紧的反应。",
+    "zh-TW": "金剋木。金刀能切開繩結，又不會引發藤蔓遇熱收緊的反應。",
+    "en": "Metal cuts wood. A clean cut opens the knot without heating the vines and tightening their grip.",
+    "ja": "金は木に勝る。小刀ならつるを熱で締め付けることなく結び目を切り開ける。",
+    "fr": "Le métal tranche le bois. Le couteau défait le nœud sans chauffer les lianes, qui se resserreraient sur le disciple.",
+    "ru": "Металл рубит дерево. Нож разрежет узел без нагрева, и лозы не сдавят товарища ещё сильнее.",
+    "vi": "Kim khắc Mộc. Dao thép cắt được nút dây mà không làm dây nóng lên và siết chặt người bị trói."
+  },
+  "wendao.duelInsight.q12.note": {
+    "zh-CN": "水克火。七线相交时施下水印，便能同时熄灭七道火线，无须逐灯追赶。",
+    "zh-TW": "水剋火。七線相交時施下水印，便能同時熄滅七道火線，無須逐燈追趕。",
+    "en": "Water quenches fire. Set the seal where the threads meet to douse them together before they reach the center.",
+    "ja": "水は火に勝る。糸が交わる場所に印を置けば、灯を一つずつ追わずに七本の炎をすべて消せる。",
+    "fr": "L’eau éteint le feu. Au croisement, un seul sceau peut éteindre les sept fils avant qu’ils atteignent le centre.",
+    "ru": "Вода гасит огонь. В точке пересечения одна печать погасит сразу семь нитей, прежде чем они достигнут центра.",
+    "vi": "Thủy khắc Hỏa. Đặt ấn nơi các đường lửa giao nhau sẽ dập cả bảy cùng lúc trước khi chúng tới tâm trận."
+  }
+}
