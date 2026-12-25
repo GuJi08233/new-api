@@ -2995,6 +2995,75 @@ export const MahjongIcon = createGameIcon('MahjongIcon', (id) => (
   </>
 ));
 
+// 孔明棋：黄杨木托盘、青玉棋子与留空的金色天心。
+export const PegSolitaireIcon = createGameIcon('PegSolitaireIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}wood`} x2='.45' y2='1'>
+        <stop stopColor='#FFE5A3' />
+        <stop offset='.48' stopColor='#D68C49' />
+        <stop offset='1' stopColor='#944824' />
+      </linearGradient>
+      <radialGradient id={`${id}jade`} cx='.3' cy='.23' r='.76'>
+        <stop stopColor='#F4FFF1' />
+        <stop offset='.32' stopColor='#8EF5C9' />
+        <stop offset='.75' stopColor='#16977A' />
+        <stop offset='1' stopColor='#034440' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='2.6' width='30' height='29' rx='7.5' fill='#582713' />
+    <rect
+      x='1'
+      y='.6'
+      width='30'
+      height='29'
+      rx='7.5'
+      fill={`url(#${id}wood)`}
+    />
+    <rect
+      x='2.6'
+      y='2.2'
+      width='26.8'
+      height='25.8'
+      rx='6.2'
+      stroke='#FFE3A0'
+      strokeWidth='.8'
+    />
+    <path d='M4 10Q13 7 28 9M4 22Q17 25 28 20' stroke='#823716' opacity='.42' />
+    {[
+      [16, 5.3],
+      [10.9, 10.2],
+      [16, 10.2],
+      [21.1, 10.2],
+      [5.8, 15.1],
+      [10.9, 15.1],
+      [21.1, 15.1],
+      [26.2, 15.1],
+      [10.9, 20],
+      [16, 20],
+      [21.1, 20],
+      [16, 24.9],
+    ].map(([x, y]) => (
+      <g key={`${x}-${y}`}>
+        <circle cx={x} cy={y + 0.4} r='2.35' fill='#633417' />
+        <circle cx={x} cy={y - 0.15} r='2.12' fill={`url(#${id}jade)`} />
+      </g>
+    ))}
+    <circle
+      cx='16'
+      cy='15.1'
+      r='2.55'
+      fill='#532A1D'
+      stroke='#FFEC9D'
+      strokeWidth='.8'
+    />
+    <path
+      d='m16 13 .6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z'
+      fill='#FFDC72'
+    />
+  </>
+));
+
 export const ShisenIcon = createGameIcon('ShisenIcon', (id) => (
   <>
     <defs>
@@ -3363,4 +3432,5 @@ export const BESPOKE_GAME_ICONS = {
   spire: SpireIcon,
   mahjong: MahjongIcon,
   shisen: ShisenIcon,
+  pegsolitaire: PegSolitaireIcon,
 };

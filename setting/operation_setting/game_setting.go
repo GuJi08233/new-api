@@ -118,6 +118,7 @@ type GameSetting struct {
 	WendaoTournament SkillRule `json:"wendao_tournament"`
 	TowerDefense     SkillRule `json:"towerdefense"`
 	Survivor         SkillRule `json:"survivor"`
+	PegSolitaire     SkillRule `json:"pegsolitaire"`
 
 	Slots     WagerRule `json:"slots"`
 	Wheel     WheelRule `json:"wheel"`
@@ -350,6 +351,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"wendao_tournament": {Kind: GameKindSkill, MaxTierScore: 5},
 	"towerdefense":      {Kind: GameKindSkill},
 	"survivor":          {Kind: GameKindSkill},
+	"pegsolitaire":      {Kind: GameKindSkill, MaxTierScore: 3},
 
 	"slots":     {Kind: GameKindWager, MinBet: 1, MaxBet: 1000},
 	"wheel":     {Kind: GameKindWager},
@@ -766,6 +768,7 @@ func DefaultGameSetting() *GameSetting {
 		WendaoTournament: wendaoTournamentRule(),
 		TowerDefense:     dailyCoinRule(6000, 150),
 		Survivor:         dailyCoinRule(3300, 180),
+		PegSolitaire:     dailyCoinRule(2, 180),
 
 		Slots:     WagerRule{MaxBet: 10},
 		Wheel:     WheelRule{FreeSpins: 1, SpinCost: 1},
@@ -912,6 +915,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Mahjong, true
 	case "shisen":
 		return s.Shisen, true
+	case "pegsolitaire":
+		return s.PegSolitaire, true
 	case "wendao":
 		return s.Wendao, true
 	case "wendao_tournament":

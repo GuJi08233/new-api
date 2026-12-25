@@ -4664,3 +4664,35 @@ test('Yacht Dice labels, scoring choices and placeholders match in all seven loc
     }
   }
 });
+
+test('Peg Solitaire labels and accessible hole coordinates match in all seven locales', () => {
+  const prefix = 'games.pegsolitaire.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(31);
+  expect(source[prefix + 'centerFinish']).toBe('天心归位');
+  expect(readLocale('en').data.translation[prefix + 'centerFinish']).toBe(
+    'Center Finish',
+  );
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

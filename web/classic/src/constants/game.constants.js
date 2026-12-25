@@ -106,6 +106,11 @@ export const getGameLevelNames = (t) => ({
     t('games.shisen.medium'),
     t('games.shisen.hard'),
   ],
+  pegsolitaire: [
+    t('games.pegsolitaire.easy'),
+    t('games.pegsolitaire.medium'),
+    t('games.pegsolitaire.hard'),
+  ],
   freecell: [t('games.freecell.casual'), t('games.freecell.classic')],
   wordle: [
     t('games.wordle.classic'),
@@ -167,6 +172,7 @@ export const GAME_ORDER = [
   'spire',
   'mahjong',
   'shisen',
+  'pegsolitaire',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -245,6 +251,7 @@ export const GAME_SECTIONS = [
       'klotski',
       'mahjong',
       'shisen',
+      'pegsolitaire',
     ],
   },
   {
@@ -648,6 +655,14 @@ export const getGameMetaMap = (t) => ({
     kind: 'skill',
     name: t('games.shisen.name'),
     description: t('games.shisen.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
+  },
+  pegsolitaire: {
+    kind: 'skill',
+    name: t('games.pegsolitaire.name'),
+    description: t('games.pegsolitaire.description'),
     score: 'level',
     scoreName: t('难度'),
     isNew: true,

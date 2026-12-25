@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 54, checked, "47 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 55, checked, "48 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingHex2048(t *testing.T) {
@@ -281,6 +281,27 @@ func TestGameSettingSlitherlink(t *testing.T) {
 	assert.Equal(t, 1.0, rule.Reward(3))
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"slitherlink", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"slitherlink", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingPegSolitaire(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("pegsolitaire"))
+	rule, ok := setting.SkillRuleOf("pegsolitaire")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	setting.PegSolitaire.Enabled = true
+	assert.True(t, setting.GameEnabled("pegsolitaire"))
+	assert.Equal(t, 3, GameMaxTierScores()["pegsolitaire"])
+	key := GameSettingPrefix + "pegsolitaire"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
 }
 
 func TestGameSettingBubble(t *testing.T) {
