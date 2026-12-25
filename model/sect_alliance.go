@@ -62,6 +62,7 @@ type SectAlliance struct {
 	BossStageMask int    `json:"boss_stage_mask" gorm:"not null;default:0"`
 	BossLog       string `json:"-" gorm:"type:text"`
 	BountyState   string `json:"-" gorm:"type:text"`
+	BanquetState  string `json:"-" gorm:"type:text"`
 	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
 	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
 	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
@@ -1217,4 +1218,89 @@ func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel 
 	}
 	alliance.accrueStages(member, nil)
 	return alliance, member, err
+}
+
+// SectAllianceBanquetResult 使用事务内快照响应，无需重新读取整份仙盟成员列表。
+type SectAllianceBanquetResult struct {
+	AllianceLevel int
+	AllianceId    int
+	Now           int64
+	Sect          *wendao.Sect
+	Banquet       wendao.AllianceBanquetView
+	Events        []wendao.Ev
+	Replayed      bool
+}
+
+// ToastSectAllianceBanquet 入盟、退盟和被请出时都先锁本人存档，拿到锁后即可按主键只读归属。
+// 只再锁定本盟一行，补领时甚至不必改写宴席。仅发宗门资源，不结算修炼或改写榜单。
+func ToastSectAllianceBanquet(userId int, expectedDay, requestId, sum string, clock func() SectAllianceTime) (*SectAllianceBanquetResult, error) {
+	var result SectAllianceBanquetResult
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		row, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		id, err := allianceOf(tx, userId)
+		if err != nil {
+			return err
+		}
+		save, err := wendao.ParseSave(row.Data)
+		if err != nil {
+			return err
+		}
+		if save.Sect == nil || !save.Sect.IsFounded() {
+			return wendao.ErrUnavailable
+		}
+		alliance, err := lockAlliance(tx.Select("id", "level", "banquet_state"), id)
+		if err != nil {
+			return err
+		}
+		at := clock()
+		state := wendao.ReadAllianceBanquet(alliance.BanquetState, at.Day)
+		count := state.Count
+		err = save.Admit(requestId, sum, at.Now)
+		if err == nil {
+			if expectedDay != at.Day || state.Day != at.Day {
+				return wendao.ErrStaleState
+			}
+			guest := wendao.BanquetGuest{UserId: userId, At: at.Now}
+			if save.Sect.BanquetDay != at.Day {
+				names, err := getGameDisplayNamesTx(tx, []int{userId})
+				if err != nil {
+					return err
+				}
+				guest.Name = names[userId]
+			}
+			result.Events, err = save.Sect.ToastAllianceBanquet(&state, alliance.Level, guest, requestId)
+		}
+		result.Replayed = errors.Is(err, wendao.ErrReplayed)
+		if err != nil && !result.Replayed {
+			return err
+		}
+		result.AllianceId, result.AllianceLevel = id, alliance.Level
+		result.Now, result.Sect = at.Now, save.Sect
+		result.Banquet = state.View(save.Sect, alliance.Level)
+		if result.Replayed {
+			result.Events = []wendao.Ev{}
+			return nil
+		}
+		if state.Count != count {
+			data, err := common.Marshal(state)
+			if err != nil {
+				return err
+			}
+			if err := tx.Model(alliance).Update("banquet_state", string(data)).Error; err != nil {
+				return err
+			}
+		}
+		updated, err := save.Encode()
+		if err != nil {
+			return err
+		}
+		return writeGameSaveRowTx(tx, row, updated, at.Now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
 }

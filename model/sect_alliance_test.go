@@ -141,7 +141,7 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	conn.SetMaxOpenConns(1)
 	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 
-	// 在独立内存库中还原无周战报和悬赏的旧表，验证加列和再次启动均保留原行。
+	// 在独立内存库中还原无周战报、悬赏和论道宴的旧表，验证加列和再次启动均保留原行。
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	before := SectAlliance{Name: "旧盟", Week: "2026-W44", LeaderId: 12, Members: 2, BossHp: 40, BossMaxHp: 100, BossStageMask: 3}
 	require.NoError(t, db.Create(&before).Error)
@@ -151,6 +151,8 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BossLog"))
 	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BountyState"))
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BountyState"))
+	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BanquetState"))
+	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BanquetState"))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var after SectAlliance
 	require.NoError(t, db.First(&after, before.Id).Error)
@@ -159,10 +161,13 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	log.RecordAttack(12, "青云", 60, 1793000000, false)
 	require.NoError(t, after.setBossLog(log))
 	require.NoError(t, after.recordBounty(wendao.AllianceBountyAttack, 12))
+	const banquet = `{"day":"2026-10-27","count":1,"guests":[{"user_id":12,"name":"青云","at":1793100000,"toast":0}]}`
+	require.NoError(t, db.Model(&after).Update("banquet_state", banquet).Error)
 	require.NoError(t, saveAlliance(db, &after))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var restarted SectAlliance
 	require.NoError(t, db.First(&restarted, before.Id).Error)
+	assert.Equal(t, banquet, restarted.BanquetState)
 	loaded, err := restarted.WeeklyBossLog(before.Week, nil)
 	require.NoError(t, err)
 	assert.Equal(t, log, loaded)

@@ -945,3 +945,59 @@ test('Treasure Pavilion covers all goods and discounts in seven locales with mat
     }
   }
 });
+
+test('Sect Banquet has all labels, blessings and reward variables in seven locales', () => {
+  const fields = [
+    'title',
+    'count',
+    'refresh',
+    'tea',
+    'reward',
+    'tier',
+    'claimed',
+    'reached',
+    'seats',
+    'empty',
+    'toast',
+    'claim',
+    'done',
+    'limit',
+    'blessing.0',
+    'blessing.1',
+    'blessing.2',
+    'blessing.3',
+  ];
+  const variables = {
+    count: ['n'],
+    tier: ['n'],
+    reward: ['herb', 'rep', 'stone'],
+  };
+  const prefix = 'wendao.banquet.';
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(
+      fields.map((field) => prefix + field).sort(),
+    );
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] || [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

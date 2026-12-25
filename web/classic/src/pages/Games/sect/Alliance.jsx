@@ -31,6 +31,7 @@ import { useWendao } from '../wendao/store';
 import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
+import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 
 // 没有入盟时：建一个仙盟，或者加入现有的仙盟。
@@ -421,6 +422,13 @@ const AllianceHome = ({
         )
       )}
 
+      <AllianceBanquetPanel
+        banquet={view.banquet}
+        busy={busy}
+        onToast={(body) => act('banquet/toast', body)}
+        onRefresh={onRefresh}
+      />
+
       <AllianceBountyPanel
         bounties={view.bounties}
         week={view.bounty_week}
@@ -642,9 +650,11 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     return result;
   };
 
-  // 捐献、灵气互助、藏宝库兑换、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
+  // 消耗和领奖操作带请求编号，网络断了重发不会重复扣发。
   const act = async (action, body = {}) => {
+    const banquet = action === 'banquet/toast';
     const idempotent =
+      banquet ||
       action === 'donate' ||
       action === 'assist' ||
       action === 'attack' ||
@@ -656,8 +666,9 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       action === 'vault/buy' ? buyVault : idempotent ? gamePostOnce : undefined,
     );
     if (!data) {
-      // 换盟、升级或换周后，只刷新旧页面，等掌门重新确认。
+      // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
       if (
+        banquet ||
         action === 'leave' ||
         action === 'upgrade' ||
         action === 'bounty/claim'
@@ -666,7 +677,17 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       }
       return false;
     }
-    if (data.refresh_required) {
+    if (banquet) {
+      // 举杯只返回本次宴席快照，保留同页的盟务和周首领。跨日重放或换盟后重新取页。
+      if (
+        data.alliance_id !== view.alliance.id ||
+        data.banquet.day !== view.day
+      ) {
+        await load();
+      } else {
+        setView((current) => ({ ...current, banquet: data.banquet }));
+      }
+    } else if (data.refresh_required) {
       // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
       setRefreshRequired(true);
       load();
@@ -677,7 +698,10 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     }
     if (data.sect) onSect(data.sect);
     if (data.events?.length) onEvents(data.events);
-    if (action === 'assist' || (action === 'bounty/claim' && !data.replayed)) {
+    if (
+      action === 'assist' ||
+      ((banquet || action === 'bounty/claim') && !data.replayed)
+    ) {
       playSound('win');
     } else if (action === 'vault/buy') {
       playSound('win');

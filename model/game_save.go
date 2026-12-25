@@ -140,14 +140,19 @@ func lockGameSaveTx(tx *gorm.DB, userId int, game string) (*GameSave, error) {
 // writeGameSaveTx 把锁住的存档改成 data。
 func writeGameSaveTx(tx *gorm.DB, save *GameSave, data string) error {
 	now := common.GetTimestamp()
-	if err := tx.Model(&GameSave{}).Where("user_id = ? AND game = ?", save.UserId, save.Game).
-		Updates(map[string]interface{}{"data": data, "version": save.Version + 1, "updated_at": now}).Error; err != nil {
+	if err := writeGameSaveRowTx(tx, save, data, now); err != nil {
 		return err
 	}
 	if save.Game == sectGameKey {
 		return syncWendaoRankTx(tx, save.UserId, data, now)
 	}
 	return nil
+}
+
+// writeGameSaveRowTx 只更新已锁住的存档行。涉及榜单数值的操作应走 writeGameSaveTx 同步投影。
+func writeGameSaveRowTx(tx *gorm.DB, save *GameSave, data string, now int64) error {
+	return tx.Model(&GameSave{}).Where("user_id = ? AND game = ?", save.UserId, save.Game).
+		Updates(map[string]interface{}{"data": data, "version": save.Version + 1, "updated_at": now}).Error
 }
 
 // UpdateTwoGameSaves 在一个事务里一起改写两位玩家(first 与 second 不同)的同一个游戏存档：update 拿到两份当前内容，返回

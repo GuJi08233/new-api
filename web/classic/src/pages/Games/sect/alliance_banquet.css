@@ -1,0 +1,246 @@
+.sc-banquet {
+  container-type: inline-size;
+  margin-block: 14px;
+  border: 1px solid var(--wd-line-2, #c9b894);
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sc-banquet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  color: #f4da9e;
+  background:
+    linear-gradient(105deg, #163934 15%, transparent 75%),
+    radial-gradient(
+      circle at calc(100% - 98px) 40%,
+      #efce8b 0 20px,
+      transparent 21px
+    ),
+    linear-gradient(155deg, #1f4740, #59857b);
+  position: relative;
+  isolation: isolate;
+}
+
+.sc-banquet-head::before,
+.sc-banquet-head::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(65%, 380px);
+  background: #30564f;
+  clip-path: polygon(
+    0 100%,
+    32% 44%,
+    42% 65%,
+    54% 28%,
+    74% 77%,
+    90% 35%,
+    100% 50%,
+    100% 100%
+  );
+}
+
+.sc-banquet-head::after {
+  background: #1a3d38;
+  clip-path: polygon(
+    0 100%,
+    44% 60%,
+    57% 84%,
+    78% 48%,
+    85% 57%,
+    100% 20%,
+    100% 100%
+  );
+}
+
+.sc-banquet-head svg {
+  flex: none;
+}
+
+.sc-banquet h4,
+.sc-banquet h5,
+.sc-banquet strong,
+.sc-banquet-action {
+  font-family: var(--wd-serif, serif);
+  font-weight: 700;
+}
+
+.sc-banquet h4 {
+  margin: 0;
+  font-size: 19px;
+  color: #fff9ea;
+  text-shadow: 0 1px 3px #10342d;
+}
+
+.sc-banquet button {
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.sc-banquet button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.sc-banquet-head button {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: #163934ad;
+  border: 1px solid #f4da9e80;
+  color: inherit;
+}
+
+.sc-banquet-body {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.sc-banquet-body p,
+.sc-banquet-goal span {
+  margin: 0;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-banquet-tea,
+.sc-banquet-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.sc-banquet-action {
+  padding: 10px 18px;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fdfaf3);
+  box-shadow:
+    inset 0 0 0 3px var(--wd-red-btn, #b23a2a),
+    inset 0 0 0 4px #efce8b99;
+  border: none;
+  font-size: 14px;
+}
+
+.sc-banquet-action:enabled:hover {
+  background: var(--wd-red-btn-hover, #982f21);
+}
+
+.sc-banquet-action:disabled {
+  background: var(--wd-paper-3, #e0d6c0);
+  color: inherit;
+  box-shadow: none;
+}
+
+.sc-banquet-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-banquet-tiers > div {
+  padding: 9px 10px;
+  border: 1px solid var(--wd-line, #dacfb9);
+  border-radius: 8px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-banquet-tiers .is-reached {
+  border-color: var(--wd-jade, #3d7a5a);
+  background: var(--wd-jade-soft, #e0eadc);
+}
+
+.sc-banquet-track {
+  height: 5px;
+  margin: 8px 0;
+  border-radius: 5px;
+  background: var(--wd-line, #d4cbb7);
+}
+
+.sc-banquet-track span {
+  display: block;
+  height: 100%;
+  background: var(--wd-gold, #b07a22);
+  border-radius: inherit;
+}
+
+.sc-banquet .is-reached .sc-banquet-track span {
+  background: var(--wd-jade, #3d7a5a);
+}
+
+.sc-banquet h5 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.sc-banquet h5::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--wd-line-2, #c9b894);
+}
+
+.sc-banquet ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sc-banquet li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-banquet li strong {
+  flex: none;
+  max-width: 40%;
+  color: var(--wd-red, #b23a2a);
+}
+
+@container (max-width: 510px) {
+  .sc-banquet-tiers {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-banquet-action {
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+
+/* 宴席静态展示，精简动效下也屏蔽主题给原生按钮附加的动效。 */
+[data-motion='lite'] .sc-banquet button {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-banquet button {
+    animation: none;
+    transition: none;
+  }
+}

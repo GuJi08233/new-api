@@ -170,6 +170,10 @@ type Sect struct {
 	// AllianceBoss 记下掌门本周已取得的仙盟周首领讨伐日期、次数与已获阶段/个人目标位图，防止退盟换盟后在同一天重复讨伐或
 	// 同一周跨盟重复领奖。
 	AllianceBoss *AllianceBossRecord `json:"alliance_boss,omitempty"`
+	// 论道宴资格跟随掌门。最低位是茶礼，随后三位依次是 3、5、8 人祥瑞。
+	BanquetDay      string   `json:"banquet_day,omitempty"`
+	BanquetTierMask int      `json:"banquet_tier_mask,omitempty"`
+	BanquetReceipts []string `json:"banquet_receipts,omitempty"`
 	// Garden 是掌门亲手打理的灵田，Rare 是灵田种出来的灵药。
 	Garden Garden         `json:"garden"`
 	Rare   map[string]int `json:"rare,omitempty"`

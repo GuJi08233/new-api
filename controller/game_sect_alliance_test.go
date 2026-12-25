@@ -681,7 +681,7 @@ func TestVaultCommittedWhenViewReadFails(t *testing.T) {
 				case *model.GameSave:
 					if failure == "save" {
 						tx.AddError(errors.New("save unavailable"))
-					} else if failure == "parse" {
+					} else if failure == "parse" && tx.RowsAffected > 0 {
 						row.Data = "{"
 					}
 				}

@@ -214,6 +214,7 @@ func sectAllianceView(userId int, includeSect bool) (gin.H, error) {
 func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAllianceMember, names map[int]string) {
 	alliance, member, save := snapshot.alliance, snapshot.member, snapshot.save
 	day := model.GameCenterDay(snapshot.at)
+	view["banquet"] = wendao.ReadAllianceBanquet(alliance.BanquetState, day).View(save.Sect, alliance.Level)
 	// 页面上按本周显示：还没换周的仙盟，周 Boss 视同已经换过(满血、等级按上周是否击杀、轮换新机制)，成员的本周伤害与目标视同清零。
 	// 时钟回拨时重放仍展示已经保存的进度。藏宝库独立按服务器周次读取。
 	serverWeek := sectAllianceWeekAt(snapshot.at)
@@ -853,4 +854,36 @@ func claimSectAllianceBounty(c *gin.Context) {
 		return
 	}
 	respondSectAlliance(c, gin.H{"events": evs, "bounty_contribution": contribution})
+}
+
+// toastSectAllianceBanquet 举杯与补领共用同一个按日签收的操作。
+func toastSectAllianceBanquet(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedDay string `json:"expected_day"`
+		RequestId   string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_banquet_toast", req.ExpectedDay)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.ToastSectAllianceBanquet(c.GetInt("id"), req.ExpectedDay, req.RequestId, sum, sectAllianceNow)
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	// 沿用宗门页的离线产出预览，只改事务提交后的响应快照，不额外查盟或写榜单。
+	result.Sect.AllianceLevel = result.AllianceLevel
+	result.Sect.Tick(result.Now)
+	common.ApiSuccess(c, gin.H{
+		"alliance_id": result.AllianceId, "banquet": result.Banquet, "sect": result.Sect.View(result.Now),
+		"replayed": result.Replayed, "events": result.Events,
+	})
 }
