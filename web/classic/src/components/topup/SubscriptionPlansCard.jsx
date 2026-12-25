@@ -433,11 +433,13 @@ const SubscriptionPlansCard = ({
   const {
     currentSubscriptions,
     archivedSubscriptions,
+    planPurchaseCountMap,
     activeCount,
     inactiveCount,
     now,
   } = useSubscriptionArchive(
     allSubscriptions.length > 0 ? allSubscriptions : activeSubscriptions,
+    plans,
   );
   const hasActiveSubscription = activeCount > 0;
   const hasAnySubscription =
@@ -448,16 +450,6 @@ const SubscriptionPlansCard = ({
     billingPreference === 'subscription_only';
   const subscriptionPreferenceLabel =
     billingPreference === 'subscription_only' ? t('仅用订阅') : t('优先订阅');
-
-  const planPurchaseCountMap = useMemo(() => {
-    const map = new Map();
-    (allSubscriptions || []).forEach((sub) => {
-      const planId = sub?.subscription?.plan_id;
-      if (!planId) return;
-      map.set(planId, (map.get(planId) || 0) + 1);
-    });
-    return map;
-  }, [allSubscriptions]);
 
   const planTitleMap = useMemo(() => {
     const map = new Map();

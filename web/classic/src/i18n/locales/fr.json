@@ -9600,7 +9600,7 @@
     "个未激活": "inactif(s)",
     "全局限购": "Limite globale",
     "名额刷新": "Renouvellement des places",
-    "已禁用余额扣费": "Paiement par solde désactivé",
+    "已禁用余额扣费": "Le solde de votre portefeuille ne sera pas utilisé pour les requêtes couvertes par ce forfait.",
     "管理员未开启 Waffo Pancake 充值！": "L'administrateur n'a pas activé la recharge Waffo Pancake !",
     "管理员未开启 Waffo 充值！": "L'administrateur n'a pas activé la recharge Waffo !",
     "管理员未开启 Ethereum 充值！": "L'administrateur n'a pas activé la recharge Ethereum !",

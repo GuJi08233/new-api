@@ -20,21 +20,24 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useState } from 'react';
 import { partitionSubscriptionArchive } from '../../helpers/subscriptionArchive';
 
-export function useSubscriptionArchive(subscriptions) {
+export function useSubscriptionArchive(subscriptions, plans) {
   const [clockNow, setClockNow] = useState(() => Date.now() / 1000);
   const now = Math.max(clockNow, Date.now() / 1000);
-  const partition = partitionSubscriptionArchive(subscriptions, now);
-  const { nextExpiry } = partition;
+  const partition = partitionSubscriptionArchive(subscriptions, now, plans);
+  const nextUpdate = Math.min(
+    partition.nextExpiry || Infinity,
+    partition.nextPurchaseRelease,
+  );
 
   useEffect(() => {
-    if (!nextExpiry) return;
+    if (!Number.isFinite(nextUpdate)) return;
     const delay = Math.min(
-      Math.max(1, nextExpiry * 1000 - Date.now()),
+      Math.max(1, nextUpdate * 1000 - Date.now()),
       2147483647,
     );
     const timer = setTimeout(() => setClockNow(Date.now() / 1000), delay);
     return () => clearTimeout(timer);
-  }, [nextExpiry, clockNow]);
+  }, [nextUpdate, clockNow]);
 
   return { ...partition, now };
 }
