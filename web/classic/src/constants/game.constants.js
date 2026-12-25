@@ -187,6 +187,11 @@ export const getGameLevelNames = (t) => ({
     t('games.shikaku.medium'),
     t('games.shikaku.hard'),
   ],
+  shakashaka: [
+    t('games.shakashaka.easy'),
+    t('games.shakashaka.medium'),
+    t('games.shakashaka.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -299,6 +304,7 @@ export const GAME_ORDER = [
   'fillomino',
   'slant',
   'shikaku',
+  'shakashaka',
   'watersort',
   'onestroke',
   'triplematch',
@@ -408,6 +414,7 @@ export const GAME_SECTIONS = [
       'fillomino',
       'slant',
       'shikaku',
+      'shakashaka',
       'watersort',
       'onestroke',
       'triplematch',
@@ -858,6 +865,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.shikaku.description'),
     score: 'level',
     scoreName: t('games.shikaku.score'),
+    isNew: true,
+  },
+  shakashaka: {
+    kind: 'skill',
+    name: t('games.shakashaka.name'),
+    description: t('games.shakashaka.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   watersort: {

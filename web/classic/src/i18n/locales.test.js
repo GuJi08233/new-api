@@ -8155,3 +8155,64 @@ test('Shikaku covers all grid gestures, feedback and receipts in seven languages
     }
   }
 });
+
+test('Shakashaka keeps all controls after the protected 63 keys in seven languages', () => {
+  const prefix = 'games.shakashaka.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/shakashaka/index.jsx',
+    'pages/Games/shakashaka/ShakashakaGame.jsx',
+    'pages/Games/shakashaka/useShakashakaSessions.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(
+      /\bt\(\s*['"](games\.shakashaka\.\w+)['"]/g,
+    ))
+      used.add(key);
+  }
+  expect(used.size).toBe(44);
+  const variables = {
+    cell: ['col', 'row', 'state'],
+    columns: ['first', 'last', 'total'],
+    recover: ['id'],
+  };
+  const english = readLocale('en').data.translation;
+  const chinese = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(new Set(keys), lang).toEqual(used);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      expect(all.indexOf(key), label).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(chinese[key]);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[纸让个区为门进阶师选择难开谜题会结当对换确认继续游戏载这盘过离轻点环栏键复销设说带数邻总倾边须组储无发试还标记侧输读奖领级吗该显将应属转场样条达删随单击动辑错]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

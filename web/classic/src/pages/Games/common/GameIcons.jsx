@@ -4521,6 +4521,41 @@ export const TakuzuIcon = createGameIcon('TakuzuIcon', (id) => (
   </>
 ));
 
+// 三角折纸：四片纸角围出一枚折叠的菱形。
+export const ShakashakaIcon = createGameIcon('ShakashakaIcon', () => (
+  <>
+    <rect
+      x='2'
+      y='2'
+      width='28'
+      height='28'
+      rx='7'
+      fill='#f7ead1'
+      stroke='#8b5e3c'
+    />
+    <path d='M4 4h24v24H4z' fill='none' stroke='#c79d6e' strokeWidth='.8' />
+    <path
+      d='m16 4 12 12-12 12L4 16Z'
+      fill='#7aa8b7'
+      stroke='#2e5e72'
+      strokeWidth='1.4'
+    />
+    <path d='m16 4 12 12-12 12-12-12Z' fill='#d7eef0' opacity='.8' />
+    <path
+      d='M16 4v24M4 16h24'
+      stroke='#fff8e7'
+      strokeWidth='1.1'
+      opacity='.9'
+    />
+    <path
+      d='m16 9 7 7-7 7-7-7Z'
+      fill='#f4c76a'
+      stroke='#9a6429'
+      strokeWidth='1.1'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4569,6 +4604,7 @@ export const BESPOKE_GAME_ICONS = {
   fillomino: FillominoIcon,
   slant: SlantIcon,
   shikaku: ShikakuIcon,
+  shakashaka: ShakashakaIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
