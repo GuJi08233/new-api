@@ -108,3 +108,43 @@ func TestSellTradePredictionNormalizesMarketSpec(t *testing.T) {
 	assert.False(t, body.Success)
 	assert.Contains(t, body.Message, "Invalid")
 }
+
+func TestTradeSelfViewCountsBonusPrincipalOnce(t *testing.T) {
+	game := newGameTestEnv(t, gameSetting(nil))
+	require.NoError(t, game.db.AutoMigrate(&model.Checkin{}, &model.TradeAccount{}, &model.TradePosition{}, &model.TradeLedger{},
+		&model.TradeFuturesPosition{}, &model.TradeFuturesOrder{}, &model.TradeSpotMargin{}, &model.TradeSpotAssetLoan{},
+		&model.TradePredictionPosition{}, &model.TradePredictionSeriesPosition{}, &model.TradeShortOrder{},
+		&model.TradeProfitOutDay{}, &model.TradeBonusPoolDay{}, &model.TradeBonusClaim{}, &model.TradeSnapshot{}))
+
+	first := game.player(0, gameTestIpA).user.Id
+	require.NoError(t, game.db.Create(&model.TradeAccount{
+		UserId: first, Cash: 50, BonusPrincipal: 50, BonusMode: model.TradeBonusModeFirst,
+	}).Error)
+	view, err := tradeSelfView(first)
+	require.NoError(t, err)
+	assert.Equal(t, 0, view["total_pnl"])
+	assert.Equal(t, 0, view["today_pnl"])
+
+	mixed := game.player(0, gameTestIpA).user.Id
+	require.NoError(t, game.db.Create(&model.TradeAccount{
+		UserId: mixed, Cash: 160, TotalIn: 120, TotalOut: 20, QuotaPrincipal: 100,
+		BonusPrincipal: 50, BonusMode: model.TradeBonusModeRanking,
+	}).Error)
+	view, err = tradeSelfView(mixed)
+	require.NoError(t, err)
+	assert.Equal(t, 10, view["total_pnl"])
+	assert.Equal(t, 10, view["today_pnl"])
+
+	// 前日累计盈利 4，回收体验金不会改变累计盈利或当日盈利。
+	require.NoError(t, game.db.Create(&model.TradeSnapshot{UserId: mixed, Day: "2020-01-01", Equity: 154, NetIn: 150}).Error)
+	view, err = tradeSelfView(mixed)
+	require.NoError(t, err)
+	assert.Equal(t, 10, view["total_pnl"])
+	assert.Equal(t, 6, view["today_pnl"])
+	_, err = model.ForfeitTradeBonus(mixed)
+	require.NoError(t, err)
+	view, err = tradeSelfView(mixed)
+	require.NoError(t, err)
+	assert.Equal(t, 10, view["total_pnl"])
+	assert.Equal(t, 6, view["today_pnl"])
+}

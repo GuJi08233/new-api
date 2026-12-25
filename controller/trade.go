@@ -212,7 +212,8 @@ func tradeSelfView(userId int) (gin.H, error) {
 		return nil, err
 	}
 	netIn := account.TotalIn - account.TotalOut + account.BonusPrincipal
-	todayPnl := valuation.Equity - netIn
+	totalPnl := valuation.Equity - netIn
+	todayPnl := totalPnl
 	if base != nil {
 		todayPnl -= base.Equity - base.NetIn
 	}
@@ -243,7 +244,7 @@ func tradeSelfView(userId int) (gin.H, error) {
 			"entry_fee_usd": setting.SprintEntryFeeUsd,
 			"fee_bps":       setting.SprintFeeBps,
 		},
-		"spot":                 tradeSpotSettings(setting),
+		"spot": tradeSpotSettings(setting),
 		"futures": gin.H{
 			"enabled":          setting.Enabled && setting.FuturesEnabled,
 			"taker_fee_bps":    setting.FuturesTakerFeeBps,
@@ -253,7 +254,7 @@ func tradeSelfView(userId int) (gin.H, error) {
 		},
 		"account":   account,
 		"valuation": valuation,
-		"total_pnl": valuation.Equity - account.BonusPrincipal - netIn,
+		"total_pnl": totalPnl,
 		"today_pnl": todayPnl,
 		"withdrawable": gin.H{
 			"quota":           quotaWithdrawable,

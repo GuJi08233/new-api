@@ -161,7 +161,10 @@ func LiquidateTradeFuturesCross(userId int, market TradeFuturesMarket, feeBps in
 		}
 		for i := range positions {
 			position := &positions[i]
-			mark, _ := market.MarkPrice(position.Symbol)
+			mark, ok := market.MarkPrice(position.Symbol)
+			if !ok || !mark.IsPositive() {
+				return ErrTradeMarkUnavailable
+			}
 			if err = cancelTradeFuturesClosingTx(tx, account, position, TradeCancelByPosition); err != nil {
 				return err
 			}
