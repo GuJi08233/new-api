@@ -1,0 +1,240 @@
+.sc-mentor {
+  --mentor-accent: var(--sc-accent, var(--wd-jade, #22614c));
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  border-radius: 12px;
+  background: var(--wd-paper, #fffcf4);
+  color: var(--wd-ink, #312e26);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.sc-mentor :is(h4, h5, p, figure, blockquote) {
+  margin: 0;
+}
+
+.sc-mentor-head,
+.sc-mentor-student,
+.sc-mentor figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.sc-mentor-head {
+  justify-content: space-between;
+}
+
+.sc-mentor h4,
+.sc-mentor h5,
+.sc-mentor blockquote {
+  font: 700 17px/1.5 var(--wd-serif, serif);
+}
+
+.sc-mentor [role='status'],
+.sc-mentor-trait {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--wd-paper-2, #f3efe2);
+  color: var(--sc-accent, var(--wd-jade, #22614c));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sc-mentor .is-taught {
+  border: 1px solid currentColor;
+  color: var(--wd-red, #a13326);
+}
+
+.sc-mentor-note,
+.sc-mentor figcaption {
+  font-size: 12px;
+  color: var(--wd-ink-3, #625e51);
+}
+
+.sc-mentor select,
+.sc-mentor-teach {
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-mentor select {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line, #ded6c1);
+  background: var(--wd-paper-2, #f3efe2);
+  color: inherit;
+  font-size: 16px;
+}
+
+.sc-mentor-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-mentor-cards label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  border-radius: 9px;
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.sc-mentor-cards strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.sc-mentor input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mentor-accent);
+}
+
+.sc-mentor-cards span,
+.sc-mentor-cards .is-chosen strong {
+  color: var(--mentor-accent);
+  font-weight: 600;
+}
+
+.sc-mentor-cards .is-chosen {
+  background-color: var(--wd-paper-2, #f3efe2);
+  border-color: var(--mentor-accent);
+  box-shadow: inset 0 0 0 1px var(--mentor-accent);
+}
+
+.sc-mentor-teach {
+  background: var(--sc-deep, #22614c);
+  color: #fffdf5;
+  border: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.sc-mentor :is(button, select):disabled,
+.sc-mentor [aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.sc-mentor :focus-visible {
+  outline: 2px solid var(--mentor-accent);
+  outline-offset: 2px;
+}
+
+/* 卷轴两端嵌木轴，纸面随山门景致变化。 */
+.sc-mentor-scroll {
+  position: relative;
+  padding: 12px 20px;
+  margin: 2px 4px;
+  background:
+    linear-gradient(
+      90deg,
+      #99652d24,
+      transparent 12%,
+      transparent 88%,
+      #99652d24
+    ),
+    var(--wd-paper-2, #f5eddb);
+}
+
+.sc-mentor-scroll::before,
+.sc-mentor-scroll::after {
+  content: '';
+  position: absolute;
+  inset-block: -4px;
+  width: 7px;
+  border-block: 3px solid #bc945b;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #513720, #b0804e 45%, #5a3820);
+}
+
+.sc-mentor-scroll::before {
+  left: -3px;
+}
+
+.sc-mentor-scroll::after {
+  right: -3px;
+}
+
+.sc-mentor h5 {
+  color: var(--wd-red, #a13326);
+  text-align: center;
+  font-size: 15px;
+}
+
+.sc-mentor figure {
+  padding-top: 7px;
+}
+
+.sc-mentor figure + figure {
+  margin-top: 9px;
+  border-top: 1px dashed var(--wd-line, #ded6c1);
+}
+
+.sc-mentor figcaption strong {
+  color: var(--mentor-accent);
+}
+
+.sc-mentor time {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-mentor blockquote {
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@container (max-width: 490px) {
+  .sc-mentor-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sc-mentor-cards label {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .sc-mentor-cards span {
+    margin-inline-start: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-mentor-cards label {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-mentor-cards label {
+  transition: none;
+}

@@ -188,8 +188,8 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 旧动作可以省略收据；解锁景致必须随扣费一起记下收据。
-	if req.Type == "unlock_sect_theme" && strings.TrimSpace(req.RequestId) == "" {
+	// 旧动作可以省略收据；解锁景致与师徒传功必须随操作一起记下收据。
+	if (req.Type == "unlock_sect_theme" || req.Type == "mentor_teach") && strings.TrimSpace(req.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -217,13 +217,13 @@ func actSect(c *gin.Context) {
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
-	if req.Type == "start_expedition" {
+	if req.Type == "start_expedition" || req.Type == "mentor_teach" {
 		games = []string{sectTournamentGame, sectArenaGame}
 	}
 	_, err = model.UpdateGameSaveWithSessions(c.GetInt("id"), wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 灵泉必须在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
-			if req.Type == "spring_draw" {
+			// 每日仪式在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
+			if req.Type == "spring_draw" || req.Type == "mentor_teach" {
 				now = common.GetTimestamp()
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
@@ -241,13 +241,17 @@ func actSect(c *gin.Context) {
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
 			rollWendaoDaily(save)
-			if req.Type == "start_expedition" {
+			if len(games) > 0 {
 				// 与大比、主动论剑开局共用同一把存档锁，守擂虚影不占用弟子。
 				busy, err := sectOccupiedDisciples(save, sessions)
 				if err != nil {
 					return err
 				}
-				for _, id := range req.Team {
+				team := req.Team
+				if req.Type == "mentor_teach" {
+					team = []int{req.Disciple}
+				}
+				for _, id := range team {
 					if slices.Contains(busy, id) {
 						return wendao.ErrUnavailable
 					}

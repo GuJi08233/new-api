@@ -26,6 +26,7 @@ import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
 import LineageDetails from './LineageDetails';
+import MentorTeachingPanel from './MentorTeachingPanel';
 import OfficersPanel from './OfficersPanel';
 import {
   DEFAULT_CHARMS,
@@ -125,6 +126,14 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
         <ElementTag element={d.element} />
         <TalentTag talent={d.talent} />
         <TraitTag trait={d.trait} />
+        {d.insight > 0 && (
+          <span className='sc-mentor-trait'>
+            {t('wendao.mentor.insight', { n: d.insight })}
+          </span>
+        )}
+        {d.morale_until > now && (
+          <span className='sc-mentor-trait'>{t('wendao.mentor.morale')}</span>
+        )}
         {d.officer_post && (
           <span className='sc-officer-badge'>
             {text.officers?.[d.officer_post]?.name || d.officer_post}
@@ -425,6 +434,13 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
   const full = sect.disciples.length >= sect.cap;
   return (
     <div className='sc-disciples'>
+      <MentorTeachingPanel
+        sect={sect}
+        lineage={lineage}
+        now={now}
+        busy={busy}
+        act={act}
+      />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <h4 className='sc-heading'>
         <Users size={16} />

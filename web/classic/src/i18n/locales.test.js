@@ -1790,3 +1790,60 @@ test('Travel atlas covers every curio in seven languages with matching placehold
     }
   }
 });
+
+test('师徒传功的七语文案、九句箴言与插值一致，非中文无中文残留', () => {
+  const styles = ['dao', 'body', 'craft'];
+  const keys = [
+    'title',
+    'ready',
+    'done',
+    'reset',
+    'student',
+    'choose',
+    'candidate',
+    'empty',
+    'injured',
+    'style',
+    ...styles,
+    'exp',
+    'expFull',
+    'daoEffect',
+    'insightFull',
+    'bodyEffect',
+    'craftEffect',
+    'teach',
+    'insight',
+    'morale',
+    'scroll',
+    ...styles.flatMap((style) => [1, 2, 3].map((n) => `quote.${style}.${n}`)),
+  ]
+    .map((suffix) => `wendao.mentor.${suffix}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const own = all.filter((key) => key.startsWith('wendao.mentor.'));
+    expect(all.indexOf(own[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(own.sort(), lang).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /传功|傳功|讲经|講經|淬体|淬體|悟性|修为|修為|灵石|靈石|灵草|靈草|师门|師門/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -85,6 +85,8 @@ type DiscipleView struct {
 	TeacherName  *[3]int `json:"teacher_name,omitempty"`
 	Generation   int     `json:"generation"`
 	TeachingPct  int     `json:"teaching_pct"`
+	Insight      int     `json:"insight,omitempty"`
+	MoraleUntil  int64   `json:"morale_until,omitempty"`
 	OfficerPost  string  `json:"officer_post,omitempty"`
 	Charm        int     `json:"charm,omitempty"`
 	// 护法在任且生效时，另给出护法随队出征后的战力。
@@ -155,6 +157,8 @@ type View struct {
 	Expedition     ExpeditionView    `json:"expedition"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
 	SpiritSpring   SpiritSpringView  `json:"spirit_spring"`
+	// 师徒传功每日限次与最近三条师门箴言。
+	MentorTeaching MentorTeachingView `json:"mentor_teaching"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView `json:"courtyard_themes"`
 }
@@ -176,6 +180,7 @@ func (s *Sect) View(now int64) View {
 		Manuals: s.manualsView(), ManualBonuses: s.ManualBonuses(),
 		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 		SpiritSpring:    s.SpiritSpringView(now),
+		MentorTeaching:  s.MentorTeachingView(now),
 		CourtyardThemes: s.SectThemeView(),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)
@@ -200,7 +205,7 @@ func (s *Sect) View(now int64) View {
 	baseCombatBonus := v.ChronicleBonus.CombatPct + v.GrandArray.Bonus.CombatPct + v.ManualBonuses.CombatPct
 	combatBonus := officerBonuses.CombatPct + baseCombatBonus
 	for _, d := range s.Disciples {
-		baseRate := s.cultivateRateWithBonuses(d, d.Job, v.ManualBonuses.CultivatePct, v.GrandArray.Bonus.CultivatePct)
+		baseRate := s.naturalCultivationRate(d, v.ManualBonuses.CultivatePct, v.GrandArray.Bonus.CultivatePct)
 		rate := baseRate
 		if officerBonuses.TeachingPct > 0 {
 			rate *= 1 + float64(officerBonuses.TeachingPct)/100
@@ -221,6 +226,7 @@ func (s *Sect) View(now int64) View {
 			Layer: d.Layer, Exp: int(d.Exp), Need: int(ExpNeed(d.Realm, d.Layer)), Rate: math.Round(rate*10) / 10,
 			Power: power, CombatPower: d.combatPower(power, combatBonus), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
 			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching,
+			Insight: d.Insight, MoraleUntil: d.MoraleUntil,
 			OfficerPost: s.OfficerPostOf(d.Id), Charm: d.Charm}
 		if officerBonuses.CombatPct > 0 {
 			view.PowerWithoutGuardian = d.combatPower(power, baseCombatBonus)

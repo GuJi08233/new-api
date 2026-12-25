@@ -73,6 +73,12 @@ func (s *Sect) teachingPct(student *Disciple, now int64) int {
 	return TeachingBonus
 }
 
+// 亲传授业和执事加成以弟子的自然修炼速度为基准。讲经所得悟性每点提高 1%，不放大服丹、历练等奖励。
+func (s *Sect) naturalCultivationRate(d *Disciple, manualPct, arrayPct int) float64 {
+	rate := s.cultivateRateWithBonuses(d, d.Job, manualPct, arrayPct)
+	return rate * (1 + float64(d.Insight)/100)
+}
+
 // LineageApply 从当前候选里收一名亲传，花费与宗门容量沿用普通招募。结算后核对候选摘要，既拒绝旧页，也允许读取副本预览的新候选。
 func (sv *Save) LineageApply(a LineageAction, now int64) ([]Ev, error) {
 	if a.Type != "recruit" || a.CandidateSum == "" {

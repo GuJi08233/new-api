@@ -276,6 +276,9 @@ func (s *Save) TickHero(now int64) {
 // Encode 把存档写成 JSON，记上这个程序的格式版本。
 func (s *Save) Encode() (string, error) {
 	s.Schema = SaveSchema
+	if s.Sect != nil {
+		s.Sect.MentorRecords = normalizeMentorRecords(s.Sect.MentorRecords)
+	}
 	s.normalizeRiftHistory()
 	data, err := common.Marshal(s)
 	if err != nil {

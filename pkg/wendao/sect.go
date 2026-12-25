@@ -46,6 +46,9 @@ type Disciple struct {
 	TeacherId   int     `json:"teacher_id,omitempty"`
 	TeacherName *[3]int `json:"teacher_name,omitempty"`
 	Generation  int     `json:"generation"`
+	// 讲经积累悟性，演武振奋士气。旧档两项都从零开始。
+	Insight     int   `json:"insight,omitempty"`
+	MoraleUntil int64 `json:"morale_until,omitempty"`
 	// Charm 是宗门赐予弟子的专属佩印(0 无, 1 青锋剑印 +15%战力, 2 玄铁甲印 +25%战力, 3 灵玉符印 +20%修炼速度)。
 	Charm int `json:"charm,omitempty"`
 }
@@ -214,6 +217,8 @@ type Sect struct {
 	SpringDay    string        `json:"spring_day,omitempty"`
 	SpringStreak int           `json:"spring_streak,omitempty"`
 	SpringLast   *SpringReport `json:"spring_last,omitempty"`
+	// 传功纪要按新到旧排列，首条同时记录最近一次传功的 UTC 日期。
+	MentorRecords []MentorRecord `json:"mentor_records,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -337,7 +342,9 @@ func (s *Sect) normalize() error {
 	if s.SpringStreak < 0 || s.SpringStreak > 7 {
 		s.SpringStreak = 0
 	}
+	s.MentorRecords = normalizeMentorRecords(s.MentorRecords)
 	for _, d := range s.Disciples {
+		d.Insight = min(max(d.Insight, 0), mentorPreview.InsightMax)
 		if d.Generation < 1 {
 			d.Generation = 1
 		}
@@ -368,7 +375,7 @@ func (s *Sect) MissionSlots() int { return 1 + s.Buildings[BuildingHall]/3 }
 
 func (s *Sect) disciple(id int) *Disciple {
 	for _, d := range s.Disciples {
-		if d.Id == id {
+		if d != nil && d.Id == id {
 			return d
 		}
 	}
@@ -556,7 +563,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		if d.Mission != 0 {
 			continue
 		}
-		rate := s.cultivateRateWithBonuses(d, d.Job, manual.CultivatePct, array.CultivatePct)
+		rate := s.naturalCultivationRate(d, manual.CultivatePct, array.CultivatePct)
 		var exp float64
 		if teachOfficer == nil || teachOfficerPct <= 0 {
 			injured := min(max(d.Injured, from), now) - from
@@ -711,12 +718,13 @@ type Action struct {
 	Crop     string `json:"crop"`
 	Post     string `json:"post,omitempty"`
 	Option   string `json:"option,omitempty"`
+	Style    string `json:"style,omitempty"`
 	Element  int    `json:"element,omitempty"`
 	Key      string `json:"key,omitempty"`
 	Name     string `json:"name,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 是每日灵泉汲气时页面看到的游戏中心日期。
+	// ExpectedDay 是页面看到的仪式日期。灵泉按游戏中心日期，师徒传功按 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
@@ -727,6 +735,9 @@ type Action struct {
 
 // Apply 先结算到 now，再执行操作，返回这期间发生的事。出错时存档可能已经改了一部分，调用方不要保存。
 func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
+	if a.Type == "mentor_teach" {
+		return s.mentorTeach(a, now)
+	}
 	// 旧客户端可省略任意一项；显式传入空编号或零阶段也必须校验。
 	if a.Type == "expedition_step" && (a.RunId != nil || a.ExpectedStage != nil) {
 		exp := s.Expedition

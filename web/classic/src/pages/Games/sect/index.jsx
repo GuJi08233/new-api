@@ -397,6 +397,7 @@ const SectPage = () => {
         action === 'unlock_sect_theme' ||
         action === 'set_sect_theme' ||
         action === 'upgrade_manual' ||
+        action === 'mentor_teach' ||
         action === 'start_expedition' ||
         action === 'expedition_step'
       ) {
@@ -571,11 +572,16 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
+  // 传功按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  const syncResetAt =
+    tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
+      ? Math.max(expiredResetAt, sect.mentor_teaching.reset_at)
+      : expiredResetAt;
   useEffect(() => {
-    if (!canSyncDaily || expiredResetAt <= lastDailySyncRef.current) return;
-    lastDailySyncRef.current = expiredResetAt;
+    if (!canSyncDaily || syncResetAt <= lastDailySyncRef.current) return;
+    lastDailySyncRef.current = syncResetAt;
     sync();
-  }, [canSyncDaily, expiredResetAt, sync]);
+  }, [canSyncDaily, syncResetAt, sync]);
 
   const settleTournamentResult = useCallback(
     (data) => {
