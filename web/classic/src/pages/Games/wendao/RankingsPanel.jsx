@@ -77,10 +77,19 @@ export const MySparProfileCard = ({ hero, t }) => {
   const equipSummary = hero.equip_summary || {};
   const gearScore = equipSummary.score || 0;
   const sets = Array.isArray(equipSummary.sets) ? equipSummary.sets : [];
-  const topSet = sets.length > 0 ? sets[sets.length - 1] : null;
+  let topSet = null;
+  for (const set of sets) {
+    if (
+      !topSet ||
+      set.pieces > topSet.pieces ||
+      (set.pieces === topSet.pieces && set.element < topSet.element)
+    ) {
+      topSet = set;
+    }
+  }
   const activeBeast =
     (hero.beasts || []).find(
-      (b) => b && b.id === hero.active_beast && !(b.hatch > 0),
+      (b) => b && b.id === hero.beast_out && !(b.hatch > 0),
     ) || null;
   const beastResonance = Boolean(
     hero.beast_resonance || activeBeast?.resonance,

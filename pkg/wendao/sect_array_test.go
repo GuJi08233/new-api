@@ -178,6 +178,54 @@ func TestGrandArrayNoRetroactiveTick(t *testing.T) {
 	assert.InDelta(t, baseRates.Ore*1.06*2, gotOre, 1e-6, "earth period yields +6% ore")
 }
 
+func TestGrandArrayDoesNotRetroactivelyChangeGardenAndBrew(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		from, to        int
+		picked, harvest int
+		quality, grade  int
+	}{
+		// 一级灵田的青草产量为 60，五级木阵下为 78。道友先摘走一成。
+		{"wood_to_fire", GrandArrayWood, GrandArrayFire, 8, 70, 4, GradeLow},
+		{"fire_to_wood", GrandArrayFire, GrandArrayWood, 6, 54, 19, GradeMid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newBrewSave(t, 1)
+			s, h := save.Sect, save.Hero
+			s.Buildings[BuildingField] = 1
+			s.GrandArray = &GrandArray{Level: 5, Element: tc.from}
+			_, err := s.plant(0, "qingcao", 0)
+			require.NoError(t, err)
+			_, err = h.brew(s, ElixirTemper, FireSteady, 0)
+			require.NoError(t, err)
+
+			data, err := save.Encode()
+			require.NoError(t, err)
+			save, err = ParseSave(data)
+			require.NoError(t, err)
+			s, h = save.Sect, save.Hero
+			_, err = s.switchArray(tc.to, hour/2)
+			require.NoError(t, err)
+
+			require.Len(t, h.Furnaces, 1)
+			assert.Equal(t, tc.quality, h.QualityScoreWithSect(s, h.Furnaces[0], hour))
+			s.Rng = Rng{S: 3} // 随机分 53，只有开炉时的离火阵能让总分达到中品。
+			_, err = h.collect(s, 0, hour)
+			require.NoError(t, err)
+			assert.Equal(t, 2, h.Elixirs[ElixirTemper][tc.grade])
+
+			picked, err := s.PickFrom(11, "道友", 0, hour+PickGrace)
+			require.NoError(t, err)
+			assert.Equal(t, Cost{Herb: tc.picked}, picked)
+			s.Rng = Rng{S: 3} // 不触发丰收。
+			before := s.Res.Herb
+			_, err = s.harvest(0, hour+PickGrace)
+			require.NoError(t, err)
+			assert.Equal(t, tc.harvest, s.Res.Herb-before)
+		})
+	}
+}
+
 func TestGrandArrayStanceBonuses(t *testing.T) {
 	// 0 级时无论选什么五行都没有任何加成。
 	s0 := NewSect(105, 0)
@@ -237,7 +285,9 @@ func TestGrandArrayStanceBonuses(t *testing.T) {
 	baseQuality := h.QualityScoreWithSect(sFire, brew, 0)
 	sFire.GrandArray = &GrandArray{Level: 5, Element: GrandArrayFire}
 	assert.Equal(t, 15, sFire.ArrayAlchemyQuality())
-	assert.Equal(t, baseQuality+15, h.QualityScoreWithSect(sFire, brew, 0))
+	_, err = h.brew(sFire, ElixirTemper, FireSteady, 0)
+	require.NoError(t, err)
+	assert.Equal(t, baseQuality+15, h.QualityScoreWithSect(sFire, h.Furnaces[0], 0))
 
 	// 对比相同随机种子下大量炼丹的双倍出丹数量：火阵 Lv5 (+15%) 应显著多于 0 级。
 	noFire := NewSect(2025, 0)

@@ -743,9 +743,12 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       title: 'meridian_master',
       equip_summary: {
         score: 860,
-        sets: [{ element: 0, pieces: 4 }],
+        sets: [
+          { element: 0, pieces: 4 },
+          { element: 4, pieces: 2 },
+        ],
       },
-      active_beast: 2,
+      beast_out: 2,
       beast_resonance: true,
       beasts: [
         {
@@ -774,10 +777,27 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     expect(textContent).toContain('炼虚 3 层');
     expect(textContent).toContain('周天大成');
     expect(textContent).toContain('860');
+    expect(textContent).toContain('金4件套');
     expect(textContent).toContain('霜牙');
     expect(textContent).toContain('五行共鸣');
     expect(textContent).toContain('捆仙索');
     expect(textContent).toContain('踏影连斩');
+  });
+
+  test('MySparProfileCard 同件数套装优先展示元素编号较小的一套', () => {
+    const gold = { element: 0, pieces: 2 };
+    const earth = { element: 4, pieces: 2 };
+    for (const sets of [
+      [gold, earth],
+      [earth, gold],
+    ]) {
+      const hero = { equip_summary: { sets } };
+      let renderer;
+      act(() => {
+        renderer = create(<MySparProfileCard hero={hero} t={i18n.t} />);
+      });
+      expect(JSON.stringify(renderer.toJSON())).toContain('金2件套');
+    }
   });
 
   test('RankingsPanel 渲染法器榜、星渊榜与渡劫榜页签、套装/层数/劫数徽章与对手切磋按钮', async () => {

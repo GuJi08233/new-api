@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
 // 战斗配装方案：将主角当前的四槽位本命法器、出战武器、法术与灵兽保存为至多 3 套方案，支持一键切换；
@@ -105,7 +107,7 @@ func (h *Hero) saveBuildPreset(index int, name string) error {
 
 // applyBuildPreset 一键应用第 index(0..2) 个战斗配装方案：
 // 1. 按方案恢复仍存在于行囊中的本命法器(未在方案中的槽位卸空，已熔炼法器安全跳过)；
-// 2. 按方案切换仍拥有的出战武器与法术；
+// 2. 出战武器与法术必须全部有效，否则整套方案不生效；
 // 3. 若方案灵兽为 0 则撤下灵兽，否则在仍拥有且已孵化时切换出战。
 func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 	if index < 0 || index >= MaxBuildPresets {
@@ -114,6 +116,9 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 	p := h.buildPreset(index)
 	if p == nil {
 		return nil, ErrUnavailable
+	}
+	if !dungeon.IsClass(h.Class) {
+		return nil, ErrAction
 	}
 
 	nextEquip := map[string]int{}
@@ -126,27 +131,11 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 			nextEquip[slot] = id
 		}
 	}
+	// Equip 校验通过才写入配置，成功后再切换法器与灵兽。
+	if err := h.Equip(p.Weapons, p.Skill); err != nil {
+		return nil, err
+	}
 	h.Equipped = nextEquip
-
-	curLoadout := h.Loadout()
-	ownedWeapons := h.ownedWeapons()
-	weapons := make([]string, 0, 2)
-	for _, w := range p.Weapons {
-		if len(weapons) >= 2 {
-			break
-		}
-		if slices.Contains(ownedWeapons, w) && !slices.Contains(weapons, w) {
-			weapons = append(weapons, w)
-		}
-	}
-	if len(weapons) == 0 {
-		weapons = slices.Clone(curLoadout.Weapons)
-	}
-	skill := curLoadout.Skill
-	if p.Skill != "" && slices.Contains(h.ownedSkills(), p.Skill) {
-		skill = p.Skill
-	}
-	_ = h.Equip(weapons, skill)
 
 	if p.Beast == 0 {
 		h.BeastOut = 0

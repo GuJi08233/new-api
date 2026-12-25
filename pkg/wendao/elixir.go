@@ -116,11 +116,12 @@ func elixirRecipe(id string) (ElixirRecipe, bool) {
 
 // Brew 是丹室里正在炼的一炉。
 type Brew struct {
-	Recipe string `json:"recipe"`
-	Fire   string `json:"fire"`
-	Start  int64  `json:"start"`
-	End    int64  `json:"end"`
-	Stoked bool   `json:"stoked,omitempty"`
+	Recipe     string `json:"recipe"`
+	Fire       string `json:"fire"`
+	Start      int64  `json:"start"`
+	End        int64  `json:"end"`
+	Stoked     bool   `json:"stoked,omitempty"`
+	ArrayScore int    `json:"array_score,omitempty"` // 开炉时的离火阵品质分，旧存档为 0。
 }
 
 // StokeWindow 返回这一炉能调火的时间段：炼到三分之一到三分之二之间。
@@ -174,7 +175,10 @@ func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: recipe.Rare, N: -recipe.RareN})
 	}
 	seconds := int64(recipe.Hours) * 3600 * int64(spec.TimePct) / 100
-	h.Furnaces = append(h.Furnaces, &Brew{Recipe: id, Fire: fire, Start: now, End: now + seconds})
+	h.Furnaces = append(h.Furnaces, &Brew{
+		Recipe: id, Fire: fire, Start: now, End: now + seconds,
+		ArrayScore: s.ArrayAlchemyQuality(),
+	})
 	s.Progress(TaskCraft, 1)
 	return append(evs, Ev{K: "hero_brew", S: id}), nil
 }
@@ -208,7 +212,7 @@ func (h *Hero) QualityScore(b *Brew) int {
 
 // QualityScoreWithSect 是一炉加上宗门丹鼎执事、山门纪事与离火炼丹阵加成后的总品质分(不含随机数)。
 func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
-	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus() + s.ArrayAlchemyQuality()
+	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus() + b.ArrayScore
 }
 
 // QualityScoreWithTide 是一炉加上宗门执事、山门纪事与当日天地灵潮(地火丹旺 +12)后的总品质分。
