@@ -153,6 +153,8 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BountyState"))
 	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BanquetState"))
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BanquetState"))
+	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "GiftState"))
+	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "GiftState"))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var after SectAlliance
 	require.NoError(t, db.First(&after, before.Id).Error)
@@ -162,12 +164,14 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	require.NoError(t, after.setBossLog(log))
 	require.NoError(t, after.recordBounty(wendao.AllianceBountyAttack, 12))
 	const banquet = `{"day":"2026-10-27","count":1,"guests":[{"user_id":12,"name":"青云","at":1793100000,"toast":0}]}`
-	require.NoError(t, db.Model(&after).Update("banquet_state", banquet).Error)
-	require.NoError(t, saveAlliance(db, &after))
+	const gift = `{"day":"2026-10-27","pending":[12],"recent":[12]}`
+	require.NoError(t, db.Model(&after).Updates(map[string]any{"banquet_state": banquet, "gift_state": gift}).Error)
+	require.NoError(t, saveAlliance(db, &after, "boss_log", "bounty_state"))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var restarted SectAlliance
 	require.NoError(t, db.First(&restarted, before.Id).Error)
 	assert.Equal(t, banquet, restarted.BanquetState)
+	assert.Equal(t, gift, restarted.GiftState)
 	loaded, err := restarted.WeeklyBossLog(before.Week, nil)
 	require.NoError(t, err)
 	assert.Equal(t, log, loaded)

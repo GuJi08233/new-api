@@ -1,0 +1,112 @@
+.sc-alliance-gift {
+  margin-block: 14px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, #c9b894);
+  border-radius: 12px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sc-alliance-gift > header,
+.sc-alliance-gift-stats,
+.sc-alliance-gift-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.sc-alliance-gift > header {
+  color: #fff2d7;
+  background: linear-gradient(120deg, #713729, #994632 70%, #ae613e);
+}
+
+.sc-alliance-gift > header > svg {
+  flex: none;
+  color: #ffda94;
+}
+
+.sc-alliance-gift h4 {
+  margin: 0;
+  color: inherit;
+  font: 700 19px/1.5 var(--wd-serif, serif);
+}
+
+.sc-alliance-gift button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #ffda9480;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-alliance-gift > header button {
+  display: grid;
+  place-items: center;
+  margin-inline-start: auto;
+}
+
+.sc-alliance-gift-stats {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.sc-alliance-gift-stats strong {
+  font-size: 15px;
+}
+
+.sc-alliance-gift-feed {
+  max-height: 6.6em;
+  overflow-y: auto;
+  margin: 0 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #ebe3d1);
+  color: var(--wd-ink-2, #5c5750);
+  list-style: none;
+}
+
+.sc-alliance-gift-feed li {
+  padding-block: 2px;
+}
+
+.sc-alliance-gift-feed li::before {
+  content: '✦';
+  color: #ad7437;
+  margin-inline-end: 8px;
+}
+
+.sc-alliance-gift-actions {
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.sc-alliance-gift-actions button {
+  flex: 1 1 145px;
+  background: #8d402e;
+  color: #fff8e8;
+  font-weight: 700;
+}
+
+.sc-alliance-gift-actions button + button {
+  background: #346454;
+}
+
+.sc-alliance-gift-actions span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.sc-alliance-gift button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

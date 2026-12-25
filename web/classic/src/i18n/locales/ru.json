@@ -14327,6 +14327,23 @@
     "games.pegball.caught": "Поймано +{{balls}}",
     "games.pegball.final": "Очки · {{score}}",
     "games.pegball.summary": "Пройдено карт {{cleared}} / 3 · Поймано шариков {{caught}}",
-    "games.pegball.again": "Ещё раз"
+    "games.pegball.again": "Ещё раз",
+    "wendao.allianceGift.title": "Сундук подарков союза",
+    "wendao.allianceGift.rule": "Раз в день можно бесплатно отправить подарок. Забрать можно только подарки других участников. Сброс в полночь по UTC.",
+    "wendao.allianceGift.refresh": "Обновить сундук",
+    "wendao.allianceGift.remaining": "Осталось подарков · {{n}}",
+    "wendao.allianceGift.sent": "Сегодня подарок отправлен",
+    "wendao.allianceGift.unsent": "Сегодня подарок ещё не отправлен",
+    "wendao.allianceGift.claimed": "Получено сегодня · {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "Последние подарки",
+    "wendao.allianceGift.entry": "Отправитель подарка — {{name}}",
+    "wendao.allianceGift.you": "вы",
+    "wendao.allianceGift.ally": "союзник",
+    "wendao.allianceGift.empty": "Отправьте первый подарок за сегодня.",
+    "wendao.allianceGift.send": "Отправить бесплатно",
+    "wendao.allianceGift.bonus": "Вклад +{{contribution}}",
+    "wendao.allianceGift.claim": "Забрать подарок",
+    "wendao.allianceGift.full": "Склад полон. Освободите место.",
+    "wendao.allianceGift.reward": "Духовные камни +{{stone}} · Травы +{{herb}}"
   }
 }

@@ -91,8 +91,8 @@ func sectAllianceNow() model.SectAllianceTime {
 	return model.SectAllianceTime{Now: at.Unix(), Day: model.GameCenterDay(at), Week: sectAllianceWeekAt(at)}
 }
 
-// 仙盟同心祈愿按 UTC 自然日结算，与宗门页面本地时区的其他日常操作隔离。
-func sectAllianceWishNow() model.SectAllianceTime {
+// 仙盟同心祈愿和同门灵礼按 UTC 自然日结算，与宗门页面本地时区的其他日常操作隔离。
+func sectAllianceUTCNow() model.SectAllianceTime {
 	at := wendaoNow()
 	return model.SectAllianceTime{Now: at.Unix(), Day: at.UTC().Format(time.DateOnly), Week: sectAllianceWeekAt(at)}
 }
@@ -338,9 +338,10 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	view["vault"] = vault
 	view["vault_bought"] = vaultBought
 	view["has_hero"] = save.Hero != nil
-	wishDay := snapshot.at.UTC().Format(time.DateOnly)
-	wishState := wendao.ReadAllianceWish(alliance.WishState, wishDay)
+	utcDay := snapshot.at.UTC().Format(time.DateOnly)
+	wishState := wendao.ReadAllianceWish(alliance.WishState, utcDay)
 	view["wish"] = wishState.View(member.UserId, save.Sect, names)
+	view["gift"] = wendao.ReadAllianceGift(alliance.GiftState, utcDay).View(member.UserId, save.Sect)
 }
 
 func getSectAlliance(c *gin.Context) {
@@ -947,7 +948,7 @@ func publishSectAllianceWish(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	result, err := model.PublishSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.Kind, req.RequestId, sum, sectAllianceWishNow)
+	result, err := model.PublishSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.Kind, req.RequestId, sum, sectAllianceUTCNow)
 	respondSectAllianceWish(c, result, err)
 }
 
@@ -972,7 +973,7 @@ func boostSectAllianceWish(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	result, err := model.BoostSectAllianceWish(c.GetInt("id"), req.TargetUserId, req.ExpectedDay, req.RequestId, sum, sectAllianceWishNow)
+	result, err := model.BoostSectAllianceWish(c.GetInt("id"), req.TargetUserId, req.ExpectedDay, req.RequestId, sum, sectAllianceUTCNow)
 	respondSectAllianceWish(c, result, err)
 }
 
@@ -993,7 +994,7 @@ func claimSectAllianceWish(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	result, err := model.ClaimSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.RequestId, sum, sectAllianceWishNow)
+	result, err := model.ClaimSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.RequestId, sum, sectAllianceUTCNow)
 	respondSectAllianceWish(c, result, err)
 }
 
@@ -1080,4 +1081,39 @@ func respondSectAllianceAstrolabe(c *gin.Context, result *model.SectAllianceAstr
 		"replayed":            result.Replayed, "events": result.Events,
 		"astrolabe_contribution": result.Contribution,
 	})
+}
+
+// 投赠和领取的操作类型由路由指定，收据绑定操作与页面上的 UTC 日。
+func sectAllianceGift(action string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !requireGameEnabled(c, wendaoGame) {
+			return
+		}
+		var req wendao.AllianceGiftRequest
+		if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || strings.TrimSpace(req.RequestID) == "" ||
+			(req.ExpectedAllianceID != nil && *req.ExpectedAllianceID <= 0) {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		req.Action = action
+		sum, err := wendaoRequestSum("alliance_gift_"+action, req.ExpectedDay)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		result, err := model.UpdateSectAllianceGift(c.GetInt("id"), req, sum, sectAllianceUTCNow)
+		if err != nil {
+			respondAllianceError(c, err)
+			return
+		}
+		// 只在提交后的页面快照上预览离线产出。
+		result.Sect.AllianceLevel = result.AllianceLevel
+		result.Sect.Tick(result.Now)
+		common.ApiSuccess(c, gin.H{
+			"alliance_id": result.AllianceId, "gift": result.Gift,
+			"member_contribution": result.MemberContribution,
+			"sect":                result.Sect.ViewForUser(c.GetInt("id"), result.Now),
+			"replayed":            result.Replayed, "events": result.Events,
+		})
+	}
 }

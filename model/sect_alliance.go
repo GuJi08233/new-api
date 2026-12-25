@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // 问道宗门的仙盟：几位掌门结成的同盟，一起捐资源升级仙盟、每周合力讨伐一个 Boss。规则(花费、上限、血量、奖励)在 pkg/sect，
@@ -65,6 +64,7 @@ type SectAlliance struct {
 	BountyState     string `json:"-" gorm:"type:text"`
 	BanquetState    string `json:"-" gorm:"type:text"`
 	WishState       string `json:"-" gorm:"type:text"`
+	GiftState       string `json:"-" gorm:"type:text"`
 	AstrolabeWeek   string `json:"-" gorm:"type:varchar(10)"`
 	AstrolabePoints int    `json:"-" gorm:"not null;default:0"`
 	BossKills       int    `json:"boss_kills" gorm:"not null;default:0"`
@@ -227,13 +227,25 @@ func (a *SectAlliance) restoreStageWeek(tx *gorm.DB) error {
 }
 
 // 旧盟升级后可能直接由入盟、捐献或互助触发换周，不能等到首次讨伐才补齐旧周数据。
-func (a *SectAlliance) rollWeekTx(tx *gorm.DB, week string, boss SectAllianceBoss) error {
+// 返回本次换周确实需要写回的列。同周入盟、捐献、互助不回写首领快照。
+func (a *SectAlliance) rollWeekTx(tx *gorm.DB, week string, boss SectAllianceBoss) ([]string, error) {
 	if week > a.Week && a.BossStageMask != 0 && a.BossStages[a.Week] == nil {
 		if err := a.restoreStageWeek(tx); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return a.rollWeek(week, boss)
+	oldWeek, oldKind := a.Week, a.BossKind
+	if err := a.rollWeek(week, boss); err != nil {
+		return nil, err
+	}
+	if a.Week != oldWeek {
+		return []string{"week", "boss_kind", "boss_level", "boss_hp", "boss_max_hp", "boss_stage_mask",
+			"boss_stages", "boss_log", "bounty_state"}, nil
+	}
+	if a.BossKind != oldKind {
+		return []string{"boss_kind"}, nil
+	}
+	return nil, nil
 }
 
 // rollWeek 在换周时重置周 Boss：上周击杀了就升一级，血量按现在的人数回满，重置阶段位图并快照本周机制。
@@ -412,24 +424,16 @@ func (m *SectAllianceMember) rollWeek(week string) error {
 	return nil
 }
 
-// saveAlliance 写回仙盟的可变字段。
-func saveAlliance(tx *gorm.DB, a *SectAlliance) error {
+// 只更新本次操作的列。显式 Select 也会写入零值（例如清空待领奖励或首领血量）。
+func saveAlliance(tx *gorm.DB, a *SectAlliance, columns ...string) error {
 	a.UpdatedAt = common.GetTimestamp()
-	return tx.Model(&SectAlliance{}).Where("id = ?", a.Id).Updates(map[string]interface{}{
-		"leader_id": a.LeaderId, "level": a.Level, "funds": a.Funds, "members": a.Members, "notice": a.Notice,
-		"week": a.Week, "boss_kind": a.BossKind, "boss_level": a.BossLevel, "boss_hp": a.BossHp,
-		"boss_max_hp": a.BossMaxHp, "boss_stage_mask": a.BossStageMask, "boss_kills": a.BossKills,
-		"boss_stages": a.BossStages, "boss_log": a.BossLog, "bounty_state": a.BountyState, "updated_at": a.UpdatedAt,
-	}).Error
+	return tx.Model(&SectAlliance{}).Where("id = ?", a.Id).
+		Select(append(columns, "updated_at")).Updates(a).Error
 }
 
-func saveAllianceMember(tx *gorm.DB, m *SectAllianceMember) error {
-	return tx.Model(&SectAllianceMember{}).Where("user_id = ?", m.UserId).Updates(map[string]interface{}{
-		"role": m.Role, "contribution": m.Contribution, "week": m.Week, "week_damage": m.WeekDamage,
-		"week_attacks": m.WeekAttacks, "week_stage_mask": m.WeekStageMask, "week_personal_mask": m.WeekPersonalMask,
-		"attack_day": m.AttackDay, "pending_stone": m.PendingStone, "pending_rep": m.PendingRep,
-		"pending_pills": m.PendingPills,
-	}).Error
+func saveAllianceMember(tx *gorm.DB, m *SectAllianceMember, column string, more ...string) error {
+	return tx.Model(&SectAllianceMember{}).Where("user_id = ? AND alliance_id = ?", m.UserId, m.AllianceId).
+		Select(append(more, column)).Updates(m).Error
 }
 
 func lockAlliance(tx *gorm.DB, id int) (*SectAlliance, error) {
@@ -466,6 +470,19 @@ func allianceOf(tx *gorm.DB, userId int) (int, error) {
 		return 0, ErrSectAllianceNotMember
 	}
 	return member.AllianceId, nil
+}
+
+// 建盟、入盟与离盟都先锁本人存档，锁内查归属不依赖 MySQL 的 clientFoundRows。
+// ON DUPLICATE KEY UPDATE 的空更新也可能报告一行，不能据此增加人数。
+func requireNoSectAlliance(tx *gorm.DB, userId int) error {
+	_, err := allianceOf(tx, userId)
+	if errors.Is(err, ErrSectAllianceNotMember) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return ErrSectAllianceJoined
 }
 
 // GetSectAllianceOf 返回玩家所在的仙盟与自己的成员行，不在仙盟里时都为 nil。
@@ -546,6 +563,9 @@ func CreateSectAllianceWithClock(userId int, name string, clock func() SectAllia
 		var at SectAllianceTime
 		var carry SectAllianceCarry
 		if _, err := updateGameSaveTx(tx, userId, sectGameKey, func(data string) (string, error) {
+			if err := requireNoSectAlliance(tx, userId); err != nil {
+				return "", err
+			}
 			at = clock()
 			updated, c, err := pay(data, at)
 			carry = c
@@ -572,12 +592,8 @@ func CreateSectAllianceWithClock(userId int, name string, clock func() SectAllia
 			AttackDay: carry.AttackDay, WeekAttacks: carry.Attacks, WeekStageMask: carry.StageMask,
 			WeekPersonalMask: carry.PersonalMask, JoinedAt: at.Now,
 		}
-		created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(member)
-		if created.Error != nil {
-			return created.Error
-		}
-		if created.RowsAffected != 1 {
-			return ErrSectAllianceJoined
+		if err := tx.Create(member).Error; err != nil {
+			return err
 		}
 		return nil
 	})
@@ -608,20 +624,20 @@ func JoinSectAlliance(userId int, allianceId int, week string, boss SectAlliance
 func JoinSectAllianceWithClock(userId int, allianceId int, clock func() SectAllianceTime, boss SectAllianceBoss, capOf func(level int) int,
 	readCarry func(data string, week string) (SectAllianceCarry, error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		var save *GameSave
-		if readCarry != nil {
-			var err error
-			save, err = lockGameSaveTx(tx, userId, sectGameKey)
-			if err != nil {
-				return err
-			}
+		save, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		if err := requireNoSectAlliance(tx, userId); err != nil {
+			return err
 		}
 		alliance, err := lockAlliance(tx, allianceId)
 		if err != nil {
 			return err
 		}
 		at := clock()
-		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
+		weekColumns, err := alliance.rollWeekTx(tx, at.Week, boss)
+		if err != nil {
 			return err
 		}
 		var carry SectAllianceCarry
@@ -639,15 +655,11 @@ func JoinSectAllianceWithClock(userId int, allianceId int, clock func() SectAlli
 			AttackDay: carry.AttackDay, WeekAttacks: carry.Attacks, WeekStageMask: carry.StageMask,
 			WeekPersonalMask: carry.PersonalMask, JoinedAt: at.Now,
 		}
-		created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(member)
-		if created.Error != nil {
-			return created.Error
-		}
-		if created.RowsAffected != 1 {
-			return ErrSectAllianceJoined
+		if err := tx.Create(member).Error; err != nil {
+			return err
 		}
 		alliance.Members++
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, append(weekColumns, "members")...)
 	})
 }
 
@@ -680,7 +692,9 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 		if member.AllianceId != allianceId {
 			return ErrSectAllianceNotMember
 		}
+		columns := []string{"members"}
 		if alliance.Members > 1 && member.Week == alliance.Week && member.WeekDamage > 0 {
+			columns = append(columns, "boss_log")
 			log, err := alliance.bossLogForUpdate(tx)
 			if err != nil {
 				return err
@@ -691,9 +705,16 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 		}
 		// 离盟仍放弃待领余额，但已达成的阶段资格必须随存档带入新盟。
 		alliance.accrueStages(member, nil)
-		alliance.removeAttacker(member)
-		if err := tx.Where("user_id = ?", target).Delete(&SectAllianceMember{}).Error; err != nil {
-			return err
+		if member.WeekDamage > 0 && alliance.BossStages[member.Week] != nil {
+			alliance.removeAttacker(member)
+			columns = append(columns, "boss_stages")
+		}
+		removed := tx.Where("user_id = ? AND alliance_id = ?", target, allianceId).Delete(&SectAllianceMember{})
+		if removed.Error != nil {
+			return removed.Error
+		}
+		if removed.RowsAffected != 1 {
+			return ErrSectAllianceNotMember
 		}
 		alliance.Members--
 		if alliance.Members <= 0 {
@@ -731,8 +752,9 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 					return ErrSectAllianceNotMember
 				}
 				alliance.LeaderId = next.UserId
+				columns = append(columns, "leader_id")
 			}
-			if err := saveAlliance(tx, alliance); err != nil {
+			if err := saveAlliance(tx, alliance, columns...); err != nil {
 				return err
 			}
 		}
@@ -751,11 +773,11 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 
 // lockAllianceAction 统一按掌门存档、仙盟、成员的顺序加锁，锁定后再次确认归属。
 func lockAllianceAction(tx *gorm.DB, userId int) (*GameSave, *SectAlliance, *SectAllianceMember, error) {
-	allianceId, err := allianceOf(tx, userId)
+	save, err := lockGameSaveTx(tx, userId, sectGameKey)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	save, err := lockGameSaveTx(tx, userId, sectGameKey)
+	allianceId, err := allianceOf(tx, userId)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -790,7 +812,8 @@ func DonateSectAlliance(userId int, clock func() SectAllianceTime, boss SectAlli
 		if err != nil {
 			return err
 		}
-		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
+		weekColumns, err := alliance.rollWeekTx(tx, at.Week, boss)
+		if err != nil {
 			return err
 		}
 		if funds <= 0 || funds >= common.MaxQuota-alliance.Funds || funds >= common.MaxQuota-member.Contribution {
@@ -804,10 +827,10 @@ func DonateSectAlliance(userId int, clock func() SectAllianceTime, boss SectAlli
 		if err := writeGameSaveTx(tx, save, updated); err != nil {
 			return err
 		}
-		if err := saveAllianceMember(tx, member); err != nil {
+		if err := saveAllianceMember(tx, member, "contribution"); err != nil {
 			return err
 		}
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, append(weekColumns, "funds", "bounty_state")...)
 	})
 	return alliance, err
 }
@@ -820,11 +843,11 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 	}
 	var alliance *SectAlliance
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		allianceId, err := allianceOf(tx, userId)
+		save, err := lockGameSaveTx(tx, userId, sectGameKey)
 		if err != nil {
 			return err
 		}
-		save, err := lockGameSaveTx(tx, userId, sectGameKey)
+		allianceId, err := allianceOf(tx, userId)
 		if err != nil {
 			return err
 		}
@@ -832,7 +855,7 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 			return err
 		}
 		var rows []SectAllianceMember
-		if err := lockForUpdate(tx).Where("user_id IN ?", []int{userId, targetUserId}).Order("user_id asc").Find(&rows).Error; err != nil {
+		if err := lockForUpdate(tx).Where("alliance_id = ? AND user_id IN ?", allianceId, []int{userId, targetUserId}).Order("user_id asc").Find(&rows).Error; err != nil {
 			return err
 		}
 		var sender *SectAllianceMember
@@ -857,7 +880,8 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 		if sender == nil || !targetOk {
 			return ErrSectAllianceNotMember
 		}
-		if err := alliance.rollWeekTx(tx, at.Week, boss); err != nil {
+		weekColumns, err := alliance.rollWeekTx(tx, at.Week, boss)
+		if err != nil {
 			return err
 		}
 		if funds < 0 || contrib < 0 || funds >= common.MaxQuota-alliance.Funds || contrib >= common.MaxQuota-sender.Contribution {
@@ -871,10 +895,10 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 		if err := writeGameSaveTx(tx, save, updated); err != nil {
 			return err
 		}
-		if err := saveAllianceMember(tx, sender); err != nil {
+		if err := saveAllianceMember(tx, sender, "contribution"); err != nil {
 			return err
 		}
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, append(weekColumns, "funds", "bounty_state")...)
 	})
 	return alliance, err
 }
@@ -905,7 +929,7 @@ func UpgradeSectAlliance(userId int, expectedAllianceID, expectedLevel *int, cos
 		}
 		alliance.Funds -= cost
 		alliance.Level++
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, "level", "funds")
 	})
 	return alliance, err
 }
@@ -925,7 +949,7 @@ func SetSectAllianceNotice(userId int, notice string) error {
 			return ErrSectAllianceNotLeader
 		}
 		alliance.Notice = notice
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, "notice")
 	})
 }
 
@@ -1044,7 +1068,7 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		// 别人已触发的阶段只补进余额，不能再次计作本次讨伐所得。换周前先保住原周的待领奖励。
 		alliance.accrueStages(member, nil)
 		// 旧周也要先让 prepare 核对收据，已完成的同号请求仍然可以重放。
-		weekErr := alliance.rollWeekTx(tx, week, boss)
+		weekColumns, weekErr := alliance.rollWeekTx(tx, week, boss)
 		if weekErr != nil && !errors.Is(weekErr, wendao.ErrStaleState) {
 			return weekErr
 		}
@@ -1152,10 +1176,12 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		if err := writeGameSaveTx(tx, save, finalData); err != nil {
 			return err
 		}
-		if err := saveAllianceMember(tx, member); err != nil {
+		if err := saveAllianceMember(tx, member, "week", "week_damage", "week_attacks", "week_stage_mask",
+			"week_personal_mask", "attack_day", "pending_stone", "pending_rep", "pending_pills"); err != nil {
 			return err
 		}
-		return saveAlliance(tx, alliance)
+		return saveAlliance(tx, alliance, append(weekColumns, "boss_hp", "boss_stage_mask", "boss_kills",
+			"boss_stages", "boss_log", "bounty_state")...)
 	})
 	if err != nil {
 		return nil, err
@@ -1181,7 +1207,7 @@ func ClaimSectAllianceBounty(userId int, claim func(data string, alliance *SectA
 		if err := writeGameSaveTx(tx, save, updated); err != nil {
 			return err
 		}
-		return saveAllianceMember(tx, member)
+		return saveAllianceMember(tx, member, "contribution")
 	})
 }
 
@@ -1206,7 +1232,7 @@ func ClaimSectAllianceRewards(userId int, claim func(data string, m *SectAllianc
 			return err
 		}
 		member.PendingStone, member.PendingRep, member.PendingPills = 0, 0, 0
-		return saveAllianceMember(tx, member)
+		return saveAllianceMember(tx, member, "week_stage_mask", "pending_stone", "pending_rep", "pending_pills")
 	})
 }
 
@@ -1233,7 +1259,7 @@ func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel 
 		if err := writeGameSaveTx(tx, save, updated); err != nil {
 			return err
 		}
-		return saveAllianceMember(tx, member)
+		return saveAllianceMember(tx, member, "contribution")
 	})
 	// 重放未写库，锁内读到的仙盟与成员仍可供旧页面恢复视图。
 	if err != nil && !errors.Is(err, wendao.ErrReplayed) {

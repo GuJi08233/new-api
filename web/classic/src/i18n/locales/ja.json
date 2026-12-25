@@ -14267,6 +14267,23 @@
     "games.pegball.caught": "キャッチ +{{balls}}",
     "games.pegball.final": "{{score}} ポイント",
     "games.pegball.summary": "クリア {{cleared}} / 3 · キャッチ {{caught}}",
-    "games.pegball.again": "もういちど"
+    "games.pegball.again": "もういちど",
+    "wendao.allianceGift.title": "なかまのギフトボックス",
+    "wendao.allianceGift.rule": "まいにちひとつ、むりょうでおくれます。うけとれるのは、ほかのなかまのギフトだけです。UTC 0:00 にリセット。",
+    "wendao.allianceGift.refresh": "ギフトをこうしん",
+    "wendao.allianceGift.remaining": "のこり {{n}} こ",
+    "wendao.allianceGift.sent": "きょうはおくりました",
+    "wendao.allianceGift.unsent": "きょうはまだおくっていません",
+    "wendao.allianceGift.claimed": "きょうのうけとり {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "さいきんのギフト",
+    "wendao.allianceGift.entry": "{{name}}からのギフト",
+    "wendao.allianceGift.you": "あなた",
+    "wendao.allianceGift.ally": "なかま",
+    "wendao.allianceGift.empty": "きょうさいしょのギフトをおくりましょう。",
+    "wendao.allianceGift.send": "むりょうでおくる",
+    "wendao.allianceGift.bonus": "こうけんポイント +{{contribution}}",
+    "wendao.allianceGift.claim": "ひとつうけとる",
+    "wendao.allianceGift.full": "そうこがいっぱいです。あきをつくってください。",
+    "wendao.allianceGift.reward": "れいせき +{{stone}} · やくそう +{{herb}}"
   }
 }

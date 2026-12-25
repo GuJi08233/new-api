@@ -14795,6 +14795,23 @@
     "games.pegball.caught": "Hứng +{{balls}}",
     "games.pegball.final": "{{score}} điểm",
     "games.pegball.summary": "Qua {{cleared}} / 3 màn · Hứng được {{caught}} viên bi",
-    "games.pegball.again": "Chơi lại"
+    "games.pegball.again": "Chơi lại",
+    "wendao.allianceGift.title": "Hòm quà đồng môn",
+    "wendao.allianceGift.rule": "Mỗi ngày được gửi miễn phí một phần quà. Chỉ được nhận quà của đồng môn khác. Đặt lại lúc 0 giờ UTC.",
+    "wendao.allianceGift.refresh": "Làm mới hòm quà",
+    "wendao.allianceGift.remaining": "Còn {{n}} phần quà",
+    "wendao.allianceGift.sent": "Hôm nay đã gửi",
+    "wendao.allianceGift.unsent": "Hôm nay chưa gửi",
+    "wendao.allianceGift.claimed": "Đã nhận hôm nay {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "Quà gần đây",
+    "wendao.allianceGift.entry": "{{name}} đã gửi một phần quà",
+    "wendao.allianceGift.you": "Bạn",
+    "wendao.allianceGift.ally": "Một đồng môn",
+    "wendao.allianceGift.empty": "Hãy gửi phần quà đầu tiên hôm nay.",
+    "wendao.allianceGift.send": "Gửi quà miễn phí",
+    "wendao.allianceGift.bonus": "Cống hiến +{{contribution}}",
+    "wendao.allianceGift.claim": "Nhận một phần",
+    "wendao.allianceGift.full": "Kho đầy. Hãy dọn chỗ trước.",
+    "wendao.allianceGift.reward": "Linh thạch +{{stone}} · Linh thảo +{{herb}}"
   }
 }

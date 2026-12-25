@@ -14303,6 +14303,23 @@
     "games.pegball.caught": "接珠 +{{balls}}",
     "games.pegball.final": "{{score}} 分",
     "games.pegball.summary": "通過 {{cleared}} / 3 關 · 接住 {{caught}} 顆星珠",
-    "games.pegball.again": "再來一局"
+    "games.pegball.again": "再來一局",
+    "wendao.allianceGift.title": "同門靈禮匣",
+    "wendao.allianceGift.rule": "每日可免費投贈一份，只能領取其他同門的靈禮。每日 UTC 零點重置。",
+    "wendao.allianceGift.refresh": "重新整理靈禮匣",
+    "wendao.allianceGift.remaining": "匣中剩餘 {{n}} 份",
+    "wendao.allianceGift.sent": "今日已投贈",
+    "wendao.allianceGift.unsent": "今日未投贈",
+    "wendao.allianceGift.claimed": "今日已領取 {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "最近贈禮",
+    "wendao.allianceGift.entry": "{{name}}投贈了一份靈禮",
+    "wendao.allianceGift.you": "你",
+    "wendao.allianceGift.ally": "一位同門",
+    "wendao.allianceGift.empty": "今日還無人投贈，來送出第一份靈禮吧。",
+    "wendao.allianceGift.send": "免費投贈",
+    "wendao.allianceGift.bonus": "盟貢 +{{contribution}}",
+    "wendao.allianceGift.claim": "領取一份",
+    "wendao.allianceGift.full": "倉庫已滿，請先騰出空間",
+    "wendao.allianceGift.reward": "靈石 +{{stone}} · 靈草 +{{herb}}"
   }
 }

@@ -21,7 +21,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Crown, Flame, Gem, Gift, Lock, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
-import { gameGet, gamePostOnce, newRequestId } from '../common/api';
+import {
+  gameGet,
+  gamePostOnce,
+  newRequestId,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { playSound } from '../common/sound';
 import { celebrate } from '../common/effects';
 import { useWendaoConfirm } from '../wendao/confirm';
@@ -32,6 +38,7 @@ import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
+import AllianceGiftPanel from './AllianceGiftPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 import AllianceAstrolabePanel from './AllianceAstrolabePanel';
 
@@ -324,6 +331,8 @@ const AllianceHome = ({
   const confirm = useWendaoConfirm();
   const { alliance, member, boss } = view;
   const toast = useCallback((body) => act('banquet/toast', body), [act]);
+  const sendGift = useCallback((body) => act('gift/send', body), [act]);
+  const claimGift = useCallback((body) => act('gift/claim', body), [act]);
   const infuse = useCallback((body) => act('astrolabe/infuse', body), [act]);
   const claimStar = useCallback((body) => act('astrolabe/claim', body), [act]);
   const leader = alliance.leader_id === view.self;
@@ -446,6 +455,19 @@ const AllianceHome = ({
         onPublish={(body) => act('wish/publish', body)}
         onBoost={(body) => act('wish/boost', body)}
         onClaim={(body) => act('wish/claim', body)}
+        onRefresh={onRefresh}
+      />
+
+      <AllianceGiftPanel
+        gift={view.gift}
+        names={view.names}
+        self={view.self}
+        utcDay={
+          now ? new Date(now * 1000).toISOString().slice(0, 10) : undefined
+        }
+        busy={busy}
+        onSend={sendGift}
+        onClaim={claimGift}
         onRefresh={onRefresh}
       />
 
@@ -653,6 +675,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshRequired, setRefreshRequired] = useState(false);
   const pendingVault = useRef(new Map());
+  const pendingGiftClaim = useRef(null);
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -686,36 +709,59 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     return result;
   }, []);
 
+  // 同一天可领多份。自动重试仍然断网时，手动重试同一领取次数也沿用原收据。
+  const allianceId = view?.alliance?.id;
+  const claimed = view?.gift?.claimed;
+  const claimGiftOnce = useCallback(
+    async (url, body, translate) => {
+      const key = [allianceId, body.expected_day, claimed].join('/');
+      const id = requestReceiptFor(pendingGiftClaim, key);
+      const result = await gamePostOnce(
+        url,
+        { ...body, request_id: id },
+        translate,
+      );
+      // 首次响应丢失后，重试被限流或要求登录仍不能确定第一次是否到账。
+      if (!result.auth && !result.limited) {
+        settleRequestReceipt(pendingGiftClaim, result);
+      }
+      return result;
+    },
+    [allianceId, claimed],
+  );
+
   // 消耗和领奖操作带请求编号，网络断了重发不会重复扣发。
   const act = useCallback(
     async (action, body = {}) => {
       const banquet = action === 'banquet/toast';
       const wishAction = action.startsWith('wish/');
+      const giftAction = action === 'gift/send' || action === 'gift/claim';
       const astrolabe =
         action === 'astrolabe/infuse' || action === 'astrolabe/claim';
       const idempotent =
         banquet ||
         wishAction ||
+        giftAction ||
         astrolabe ||
         action === 'donate' ||
         action === 'assist' ||
         action === 'attack' ||
         action === 'claim' ||
         action === 'bounty/claim';
+      let send = idempotent ? gamePostOnce : undefined;
+      if (action === 'vault/buy') send = buyVault;
+      if (action === 'gift/claim') send = claimGiftOnce;
       const data = await post(
         `/api/game/wendao/sect/alliance/${action}`,
-        body,
-        action === 'vault/buy'
-          ? buyVault
-          : idempotent
-            ? gamePostOnce
-            : undefined,
+        giftAction ? { ...body, expected_alliance_id: view.alliance.id } : body,
+        send,
       );
       if (!data) {
         // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
         if (
           banquet ||
           wishAction ||
+          giftAction ||
           astrolabe ||
           action === 'leave' ||
           action === 'upgrade' ||
@@ -746,7 +792,10 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
           setView((current) => {
             const next = { ...current, wish: data.wish };
             if (data.contribution == null) return next;
-            next.member = { ...current.member, contribution: data.contribution };
+            next.member = {
+              ...current.member,
+              contribution: data.contribution,
+            };
             next.members = current.members
               .map((row) =>
                 row.user_id === current.self
@@ -760,17 +809,24 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
             return next;
           });
         }
-      } else if (astrolabe) {
+      } else if (astrolabe || giftAction) {
+        const section = giftAction ? 'gift' : 'astrolabe';
+        const snapshot = data[section];
         if (
           data.alliance_id !== view.alliance.id ||
-          data.astrolabe?.week !== view.astrolabe?.week ||
-          data.astrolabe?.day !== view.astrolabe?.day
+          !snapshot?.day ||
+          snapshot.day !== view[section]?.day ||
+          (astrolabe && snapshot.week !== view.astrolabe?.week)
         ) {
           await load();
         } else {
           // 重放也使用服务器返回的贡献余额，避免重复累加或藏宝库仍显示旧余额。
           setView((current) => {
-            if (current.alliance?.id !== data.alliance_id) return current;
+            if (
+              current.alliance?.id !== data.alliance_id ||
+              current[section]?.day !== snapshot.day
+            )
+              return current;
             const contribution =
               data.member_contribution ?? current.member.contribution;
             const members = current.members
@@ -783,7 +839,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
               );
             return {
               ...current,
-              astrolabe: data.astrolabe,
+              [section]: snapshot,
               member: { ...current.member, contribution },
               members,
             };
@@ -802,7 +858,11 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       if (data.events?.length) onEvents(data.events);
       if (
         action === 'assist' ||
-        ((banquet || wishAction || astrolabe || action === 'bounty/claim') &&
+        ((banquet ||
+          wishAction ||
+          giftAction ||
+          astrolabe ||
+          action === 'bounty/claim') &&
           !data.replayed)
       ) {
         playSound('win');
@@ -833,6 +893,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     },
     [
       buyVault,
+      claimGiftOnce,
       load,
       notify,
       onEvents,

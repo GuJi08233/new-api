@@ -199,6 +199,8 @@ type Sect struct {
 	AllianceBoosted     []int  `json:"alliance_boosted,omitempty"`
 	// 每个 UTC 日最多一愿、三次助力和一次领取，保留请求号与摘要，通用收据被挤出后仍可核对。
 	AllianceWishRequests map[string]string `json:"alliance_wish_requests,omitempty"`
+	// 灵礼的投赠与领取收据跟随掌门，退盟时不会随成员行删除。
+	AllianceGift *AllianceGiftRecord `json:"alliance_gift,omitempty"`
 	// AstrolabeDay、AstrolabeWeek 与 AstrolabeTierMask 是星盘共建的紧凑个人资格，兼容 SaveSchema 23 旧档。
 	AstrolabeDay      string `json:"astrolabe_day,omitempty"`
 	AstrolabeWeek     string `json:"astrolabe_week,omitempty"`

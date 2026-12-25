@@ -151,8 +151,16 @@ func writeGameSaveTx(tx *gorm.DB, save *GameSave, data string) error {
 
 // writeGameSaveRowTx 只更新已锁住的存档行。涉及榜单数值的操作应走 writeGameSaveTx 同步投影。
 func writeGameSaveRowTx(tx *gorm.DB, save *GameSave, data string, now int64) error {
-	return tx.Model(&GameSave{}).Where("user_id = ? AND game = ?", save.UserId, save.Game).
-		Updates(map[string]interface{}{"data": data, "version": save.Version + 1, "updated_at": now}).Error
+	update := tx.Model(&GameSave{}).Where("user_id = ? AND game = ?", save.UserId, save.Game).
+		Updates(map[string]any{"data": data, "version": save.Version + 1, "updated_at": now})
+	if update.Error != nil {
+		return update.Error
+	}
+	// version 必定递增。未写入存档就不能提交同一事务内的礼池、贡献等变更。
+	if update.RowsAffected != 1 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // UpdateTwoGameSaves 在一个事务里一起改写两位玩家(first 与 second 不同)的同一个游戏存档：update 拿到两份当前内容，返回

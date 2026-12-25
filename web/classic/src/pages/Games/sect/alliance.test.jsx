@@ -1055,3 +1055,114 @@ test('原生盟名和捐献控件保留建盟与整数库存限制', async () =>
     get.mockRestore();
   }
 });
+
+test('灵礼投赠和领取各带独立收据，局部响应更新礼池与贡献，换盟时刷新整页', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const path = '/api/game/wendao/sect/alliance';
+  const response = (data) => ({ data: { success: true, data } });
+  const gift = {
+    day: '2027-01-05',
+    recent: [1],
+    remaining: 1,
+    claimable: true,
+    claimed: 0,
+    claim_limit: 3,
+    reward: { stone: 20, herb: 5 },
+    contribution: 2,
+  };
+  const page = {
+    self: 2,
+    day: '2027-01-04',
+    alliance: { id: 7, name: '云海盟', level: 1, leader_id: 1 },
+    member: { contribution: 1 },
+    members: [{ user_id: 2, contribution: 1, week_damage: 11 }],
+    names: { 1: '云岫', 2: '青蘅' },
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 50, max_hp: 100 },
+    gift,
+  };
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(
+      response({
+        ...page,
+        gift: { ...gift, sent: true },
+        member: { contribution: 3 },
+      }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        ...page,
+        alliance: { ...page.alliance, id: 8, name: '紫霄盟' },
+      }),
+    );
+  const sent = { ...gift, sent: true, remaining: 3, recent: [2, 3, 1] };
+  const result = { alliance_id: 7, member_contribution: 3, gift: sent };
+  const post = spyOn(API, 'post')
+    .mockResolvedValueOnce(response(result))
+    .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+    .mockImplementationOnce(() => Promise.reject({ response: { status: 429 } }))
+    .mockResolvedValueOnce(
+      response({
+        ...result,
+        replayed: true,
+        gift: { ...sent, remaining: 2, claimed: 1 },
+      }),
+    )
+    .mockResolvedValueOnce(response({ ...result, alliance_id: 8 }));
+  let rendered;
+  try {
+    rendered = await renderAlliance(mock());
+    const actions = () =>
+      rendered.root
+        .findByProps({ className: 'sc-alliance-gift-actions' })
+        .findAllByType('button');
+    await act(async () => {
+      await actions()[0].props.onClick();
+    });
+    expect(actions()[0].props.disabled).toBe(true);
+    expect(actions()[1].props.disabled).toBe(false);
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    // 断网后自动重试被限流，再次手动重试，三次提交应指向同一份礼。
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    expect(post.mock.calls[2][1]).toEqual(post.mock.calls[1][1]);
+    expect(post.mock.calls[3][1]).toEqual(post.mock.calls[1][1]);
+    expect(get).toHaveBeenCalledTimes(2);
+    const text = JSON.stringify(rendered.toJSON());
+    expect(text).toContain('云海盟');
+    expect(text).toContain('贡献 3');
+    expect(text).toContain('本周伤害 11');
+    for (const [i, action] of ['send', 'claim'].entries()) {
+      const [url, body] = post.mock.calls[i];
+      expect(url).toBe(path + '/gift/' + action);
+      expect(body).toEqual({
+        expected_day: gift.day,
+        expected_alliance_id: page.alliance.id,
+        request_id: expect.any(String),
+      });
+      expect(body.request_id.length).toBeGreaterThan(0);
+    }
+    expect(post.mock.calls[0][1].request_id).not.toBe(
+      post.mock.calls[1][1].request_id,
+    );
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    expect(post.mock.calls[4][1].request_id).not.toBe(
+      post.mock.calls[3][1].request_id,
+    );
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(rendered.toJSON())).toContain('紫霄盟');
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});

@@ -14366,6 +14366,23 @@
     "games.pegball.caught": "接珠 +{{balls}}",
     "games.pegball.final": "{{score}} 分",
     "games.pegball.summary": "通过 {{cleared}} / 3 关 · 接住 {{caught}} 颗星珠",
-    "games.pegball.again": "再来一局"
+    "games.pegball.again": "再来一局",
+    "wendao.allianceGift.title": "同门灵礼匣",
+    "wendao.allianceGift.rule": "每日可免费投赠一份，只能领取其他同门的灵礼。每日 UTC 零点重置。",
+    "wendao.allianceGift.refresh": "刷新灵礼匣",
+    "wendao.allianceGift.remaining": "匣中剩余 {{n}} 份",
+    "wendao.allianceGift.sent": "今日已投赠",
+    "wendao.allianceGift.unsent": "今日未投赠",
+    "wendao.allianceGift.claimed": "今日已领取 {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "最近赠礼",
+    "wendao.allianceGift.entry": "{{name}}投赠了一份灵礼",
+    "wendao.allianceGift.you": "你",
+    "wendao.allianceGift.ally": "一位同门",
+    "wendao.allianceGift.empty": "今日还无人投赠，来送出第一份灵礼吧。",
+    "wendao.allianceGift.send": "免费投赠",
+    "wendao.allianceGift.bonus": "盟贡 +{{contribution}}",
+    "wendao.allianceGift.claim": "领取一份",
+    "wendao.allianceGift.full": "仓库已满，请先腾出空间",
+    "wendao.allianceGift.reward": "灵石 +{{stone}} · 灵草 +{{herb}}"
   }
 }

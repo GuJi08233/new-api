@@ -14307,6 +14307,23 @@
     "games.pegball.caught": "Bonus +{{balls}}",
     "games.pegball.final": "{{score}} points",
     "games.pegball.summary": "Cartes terminées {{cleared}} / 3 · Billes rattrapées {{caught}}",
-    "games.pegball.again": "Rejouer"
+    "games.pegball.again": "Rejouer",
+    "wendao.allianceGift.title": "Coffre de l’alliance",
+    "wendao.allianceGift.rule": "Offrez un cadeau gratuit par jour. Seuls les cadeaux des autres membres sont à prendre. Réinitialisation à minuit UTC.",
+    "wendao.allianceGift.refresh": "Actualiser le coffre",
+    "wendao.allianceGift.remaining": "Cadeaux restants · {{n}}",
+    "wendao.allianceGift.sent": "Cadeau offert aujourd’hui",
+    "wendao.allianceGift.unsent": "Aucun cadeau offert aujourd’hui",
+    "wendao.allianceGift.claimed": "Reçus aujourd’hui · {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "Derniers cadeaux",
+    "wendao.allianceGift.entry": "Cadeau de {{name}}",
+    "wendao.allianceGift.you": "vous",
+    "wendao.allianceGift.ally": "un membre",
+    "wendao.allianceGift.empty": "Offrez le premier cadeau de la journée.",
+    "wendao.allianceGift.send": "Offrir gratuitement",
+    "wendao.allianceGift.bonus": "Contribution +{{contribution}}",
+    "wendao.allianceGift.claim": "Prendre un cadeau",
+    "wendao.allianceGift.full": "Stock plein. Libérez de la place.",
+    "wendao.allianceGift.reward": "Pierres spirituelles +{{stone}} · Herbes +{{herb}}"
   }
 }

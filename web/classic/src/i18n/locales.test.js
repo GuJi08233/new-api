@@ -3917,3 +3917,50 @@ test('Pegball has every game and arcade label in all seven locales', () => {
     }
   }
 });
+
+test('Round 18-BD alliance gift keys and placeholders match across seven locales', () => {
+  const prefix = 'wendao.allianceGift.';
+  const expected = [
+    'title',
+    'rule',
+    'refresh',
+    'remaining',
+    'sent',
+    'unsent',
+    'claimed',
+    'recent',
+    'entry',
+    'you',
+    'ally',
+    'empty',
+    'send',
+    'bonus',
+    'claim',
+    'full',
+    'reward',
+  ]
+    .map((field) => prefix + field)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix)).sort();
+    expect(keys, lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

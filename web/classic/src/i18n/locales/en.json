@@ -14421,6 +14421,23 @@
     "games.pegball.caught": "Caught +{{balls}}",
     "games.pegball.final": "{{score}} points",
     "games.pegball.summary": "Charts cleared {{cleared}} / 3 · Balls caught {{caught}}",
-    "games.pegball.again": "Play again"
+    "games.pegball.again": "Play again",
+    "wendao.allianceGift.title": "Alliance gift chest",
+    "wendao.allianceGift.rule": "Send one free gift a day. Only gifts from other members can be claimed. Resets at midnight UTC.",
+    "wendao.allianceGift.refresh": "Refresh gift chest",
+    "wendao.allianceGift.remaining": "Gifts left · {{n}}",
+    "wendao.allianceGift.sent": "Sent today",
+    "wendao.allianceGift.unsent": "No gift sent today",
+    "wendao.allianceGift.claimed": "Claimed today · {{n}}/{{limit}}",
+    "wendao.allianceGift.recent": "Recent gifts",
+    "wendao.allianceGift.entry": "{{name}} sent a gift",
+    "wendao.allianceGift.you": "You",
+    "wendao.allianceGift.ally": "An ally",
+    "wendao.allianceGift.empty": "Be the first to send a gift today.",
+    "wendao.allianceGift.send": "Send a free gift",
+    "wendao.allianceGift.bonus": "Contribution +{{contribution}}",
+    "wendao.allianceGift.claim": "Claim one gift",
+    "wendao.allianceGift.full": "Storage full. Make room first.",
+    "wendao.allianceGift.reward": "Spirit stones +{{stone}} · Herbs +{{herb}}"
   }
 }
