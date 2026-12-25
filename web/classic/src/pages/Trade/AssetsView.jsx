@@ -86,11 +86,15 @@ const AssetsView = ({
   const dirtyRef = useRef(false);
   const valuation = self?.valuation;
   const bonus = self?.bonus;
+  const activeBonus =
+    self?.account?.bonus_principal ?? bonus?.bonus_principal ?? 0;
+  const bonusMode = self?.account?.bonus_mode ?? bonus?.bonus_mode;
+  const bonusAmount = { amount: formatUsdt(activeBonus, perUnit) };
   const canClaimFirstBonus = Boolean(
     bonus?.enabled &&
-      !bonus?.first_claimed &&
-      (bonus?.first_amount_usd || 0) > 0 &&
-      (bonus?.bonus_principal || 0) === 0,
+    !bonus?.first_claimed &&
+    (bonus?.first_amount_usd || 0) > 0 &&
+    activeBonus === 0,
   );
   const bonusTurnstile = usePlayTurnstile({
     required: Boolean(canClaimFirstBonus && bonus?.turnstile_required),
@@ -117,7 +121,7 @@ const AssetsView = ({
     Modal.confirm({
       title: t('确认放弃当前体验金'),
       content:
-        bonus?.bonus_mode === 'first'
+        bonusMode === 'first'
           ? t(
               '放弃新手体验金将清空当前体验金余额（含未转出盈利），如有盈利请先点「转出」。确认继续吗？',
             )
@@ -419,27 +423,6 @@ const AssetsView = ({
                 </Tag>
               )}
             </div>
-            {(bonus.bonus_principal || 0) > 0 && (
-              <div className='flex items-center gap-2'>
-                <Tag color='green'>
-                  {bonus.bonus_mode === 'first'
-                    ? t('当前持有新手体验金 {{amount}} USDT', {
-                        amount: formatUsdt(bonus.bonus_principal, perUnit),
-                      })
-                    : t('当前持有 1:1 加赠体验金 {{amount}} USDT', {
-                        amount: formatUsdt(bonus.bonus_principal, perUnit),
-                      })}
-                </Tag>
-                <Button
-                  size='small'
-                  type='danger'
-                  loading={forfeitingBonus}
-                  onClick={handleForfeitBonus}
-                >
-                  {t('放弃体验金')}
-                </Button>
-              </div>
-            )}
           </div>
           {canClaimFirstBonus && (
             <div className='flex flex-col gap-2'>
@@ -529,6 +512,25 @@ const AssetsView = ({
           >
             {t('转出')}
           </Button>
+          {activeBonus > 0 && (
+            <div className='flex items-center gap-2'>
+              <Tag color='green'>
+                {bonusMode === 'first'
+                  ? t('当前持有新手体验金 {{amount}} USDT', bonusAmount)
+                  : bonusMode === 'ranking'
+                    ? t('当前持有榜单体验金 {{amount}} USDT', bonusAmount)
+                    : t('当前持有 1:1 加赠体验金 {{amount}} USDT', bonusAmount)}
+              </Tag>
+              <Button
+                size='small'
+                type='danger'
+                loading={forfeitingBonus}
+                onClick={handleForfeitBonus}
+              >
+                {t('放弃体验金')}
+              </Button>
+            </div>
+          )}
           <Text type='tertiary' size='small'>
             {t('可转出 {{quota}} USDT', {
               quota: formatUsdt(self.withdrawable?.quota, perUnit),

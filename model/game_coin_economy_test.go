@@ -418,3 +418,60 @@ func TestLandlordMultiplayerRoomWithdrawableAndLockedWagerReflectRisk(t *testing
 		assert.Equal(t, coin(10), farmerAcc.LockedWager, "only risked 1x stake counts toward turnover")
 	}
 }
+
+func TestGameCoinEscrowRefundRestoresWithdrawable(t *testing.T) {
+	for _, initial := range []GameCoins{coin(20), coin(15), 0} {
+		t.Run(initial.Decimal().String(), func(t *testing.T) {
+			truncateTables(t)
+			const id = 6630
+			seedTradeUser(t, id, 0)
+			require.NoError(t, DB.Create(&GameCoinAccount{UserId: id, Balance: coin(20), WithdrawableBalance: initial}).Error)
+			stake := coinText("8.5")
+			room := createTestGameRoom(t, id, stake, 5)
+			require.NoError(t, CancelGameRoom(room, GameRoomEndCancel))
+			require.ErrorIs(t, CancelGameRoom(room, GameRoomEndCancel), ErrGameRoomChanged)
+			account, err := GetGameCoinAccount(id)
+			require.NoError(t, err)
+			assert.Equal(t, coin(20), account.Balance)
+			assert.Equal(t, initial, account.WithdrawableBalance)
+			assert.Zero(t, account.TotalWagered)
+
+			rule := GameJackpotEntryRule{MaxBet: coin(20), RoundSeconds: 60, RakePercent: 5}
+			round, _, err := EnterGameJackpot(id, stake, rule, gameTestIp)
+			require.NoError(t, err)
+			refunded, err := RefundStaleGameJackpot(round.CreatedAt + 1)
+			require.NoError(t, err)
+			require.NotNil(t, refunded)
+			account, err = GetGameCoinAccount(id)
+			require.NoError(t, err)
+			assert.Equal(t, coin(20), account.Balance)
+			assert.Equal(t, initial, account.WithdrawableBalance)
+			assert.Zero(t, account.TotalWagered)
+		})
+	}
+}
+
+func TestGameJackpotRefundPreservesOtherCredits(t *testing.T) {
+	truncateTables(t)
+	const id = 6631
+	seedTradeUser(t, id, 0)
+	require.NoError(t, DB.Create(&GameCoinAccount{UserId: id, Balance: coin(20), WithdrawableBalance: coin(15)}).Error)
+	rule := GameJackpotEntryRule{MaxBet: coin(20), RoundSeconds: 60, RakePercent: 5}
+	round, _, err := EnterGameJackpot(id, coin(6), rule, gameTestIp)
+	require.NoError(t, err)
+	_, _, err = EnterGameJackpot(id, coinText("2.5"), rule, gameTestIp)
+	require.NoError(t, err)
+	_, err = AdjustGameCoins(id, coin(3), "reward")
+	require.NoError(t, err)
+	refunded, err := RefundStaleGameJackpot(round.CreatedAt + 1)
+	require.NoError(t, err)
+	require.NotNil(t, refunded)
+	refunded, err = RefundStaleGameJackpot(round.CreatedAt + 1)
+	require.NoError(t, err)
+	assert.Nil(t, refunded)
+	account, err := GetGameCoinAccount(id)
+	require.NoError(t, err)
+	assert.Equal(t, coin(23), account.Balance)
+	assert.Equal(t, coin(18), account.WithdrawableBalance)
+	assert.Zero(t, account.TotalWagered)
+}

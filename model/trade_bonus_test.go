@@ -12,6 +12,9 @@ import (
 
 func enableTradeBonusForTest(t *testing.T, mutate func(*operation_setting.TradeSetting)) {
 	t.Helper()
+	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusPoolDay{}).Error)
+	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusClaim{}).Error)
+	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusIpClaim{}).Error)
 	prev := operation_setting.GetTradeSetting()
 	setting := operation_setting.DefaultTradeSetting()
 	setting.Enabled = true
@@ -149,8 +152,6 @@ func TestTradeMatchBonusTaskLockLossOrderReclaimAndZeroDeficit(t *testing.T) {
 
 func TestTradeRankingBonusClaimDedupePoolAndReclaim(t *testing.T) {
 	truncateTables(t)
-	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusPoolDay{}).Error)
-	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusClaim{}).Error)
 	enableTradeBonusForTest(t, func(s *operation_setting.TradeSetting) {
 		s.RankingBonusEnabled = true
 		s.RankingBonusPeriod = operation_setting.TradeBonusPeriodWeekly
@@ -217,14 +218,13 @@ func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
 	_, _, err = ClaimTradeRankingBonus(userId, "2026-W47", 20, "10.0.0.30", tradeTestDay)
 	require.NoError(t, err)
 
-	// 买入 20U 现货持仓保留敞口，并用剩余资金开逐仓合约模拟强平跳空穿仓。
+	// 买入 40U 现货持仓保留敞口，并用剩余资金开逐仓合约模拟强平跳空穿仓。
 	_, err = PlaceTradeOrder(TradeOrderInput{
-		UserId: userId, Symbol: "BTCUSDT", Side: TradeSideBuy, Type: TradeOrderTypeMarket, Qty: 20_000_000,
-		Fill: TradeFill{Qty: 20_000_000, Value: decimal.NewFromInt(20), Amount: tradeUsd(20), Fee: 0, Price: "100"},
+		UserId: userId, Symbol: "BTCUSDT", Side: TradeSideBuy, Type: TradeOrderTypeMarket, Qty: 40_000_000,
+		Fill: TradeFill{Qty: 40_000_000, Value: decimal.NewFromInt(40), Amount: tradeUsd(40), Fee: 0, Price: "100"},
 	})
 	require.NoError(t, err)
 	openTradeFutures(t, userId, tradeFuturesSymbol, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, nil)
-	require.NoError(t, DB.Model(&TradeAccount{}).Where("user_id = ?", userId).Update("cash", 0).Error)
 
 	liquidated, err := LiquidateTradeFuturesPosition(userId, tradeFuturesSymbol, TradeFuturesLong, decimal.NewFromInt(80),
 		tradeTestMarket{}.Brackets(tradeFuturesSymbol), 0)
@@ -232,12 +232,130 @@ func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
 	require.True(t, liquidated)
 
 	after := tradeTestAccount(t, userId)
-	assert.Zero(t, after.Cash)
-	assert.Zero(t, after.BonusPrincipal)
+	assert.Equal(t, -tradeUsd(10), after.Cash)
+	assert.Equal(t, tradeUsd(20), after.BonusPrincipal)
+	assert.Equal(t, TradeBonusModeRanking, after.BonusMode)
 	assert.Equal(t, tradeUsd(30), after.QuotaPrincipal, "surviving spot exposure must retain QuotaPrincipal")
 	assert.Equal(t, coin(30), after.CoinPrincipal, "surviving spot exposure must retain CoinPrincipal")
+	_, err = PlaceTradeOrder(TradeOrderInput{
+		UserId: userId, Symbol: "BTCUSDT", Side: TradeSideSell, Type: TradeOrderTypeMarket, Qty: 40_000_000,
+		Fill: TradeFill{Qty: 40_000_000, Value: decimal.NewFromInt(40), Amount: tradeUsd(40), Price: "100"},
+	})
+	require.NoError(t, err)
+	after = tradeTestAccount(t, userId)
+	assert.Equal(t, tradeUsd(30), after.Cash)
+	assert.Zero(t, TradeQuotaWithdrawable(after, after.Cash, after.Cash, 0, 0, 0))
+	assert.Equal(t, coin(10), TradeCoinWithdrawable(after, after.Cash, after.Cash))
+	_, _, err = TransferGameCoinsFromTrade(userId, coin(10), tradeTestDay, 0, nil, tradeCashEquity(t, userId))
+	require.NoError(t, err)
+	assert.Equal(t, coin(10), gameBalance(t, userId))
 	userQuota, err := GetUserQuota(userId, true)
 	require.NoError(t, err)
 	assert.Equal(t, tradeUsd(50), userQuota, "bonus deficit shield must not debit main quota")
 }
 
+func TestTradeFirstBonusDeficitWithFrozenOrder(t *testing.T) {
+	truncateTables(t)
+	enableTradeBonusForTest(t, nil)
+	const id = 6731
+	seedTradeUser(t, id, 0)
+	_, _, err := ClaimTradeFirstBonus(id, gameTestIp, tradeTestDay)
+	require.NoError(t, err)
+	openTradeFutures(t, id, tradeFuturesSymbol, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, nil)
+	order, err := PlaceTradeOrder(TradeOrderInput{
+		UserId: id, Symbol: "BTCUSDT", Side: TradeSideBuy, Type: TradeOrderTypeLimit,
+		Price: "90", Qty: tradeFuturesCoin, Rest: true, Freeze: tradeUsd(90),
+	})
+	require.NoError(t, err)
+	liquidated, err := LiquidateTradeFuturesPosition(id, tradeFuturesSymbol, TradeFuturesLong, decimal.NewFromInt(80),
+		tradeTestMarket{}.Brackets(tradeFuturesSymbol), 0)
+	require.NoError(t, err)
+	require.True(t, liquidated)
+	_, err = ForfeitTradeBonus(id)
+	require.ErrorIs(t, err, ErrTradeBonusClosePositionsFirst)
+	_, err = CancelTradeOrder(id, order.Id, "cancel")
+	require.NoError(t, err)
+
+	account := tradeTestAccount(t, id)
+	assert.Equal(t, tradeUsd(80), account.Cash)
+	assert.Equal(t, tradeUsd(100), account.BonusPrincipal)
+	assert.Equal(t, TradeBonusModeFirst, account.BonusMode)
+	assert.Zero(t, TradeQuotaWithdrawable(account, account.Cash, account.Cash, 0, tradeUsd(100), tradeUsd(20)))
+	_, _, err = TransferQuotaFromTrade(id, 1, tradeTestDay, tradeUsd(100), nil, tradeCashEquity(t, id))
+	require.ErrorIs(t, err, ErrTradeWithdrawExceeded)
+	quota, err := GetUserQuota(id, true)
+	require.NoError(t, err)
+	assert.Zero(t, quota)
+	after, err := ForfeitTradeBonus(id)
+	require.NoError(t, err)
+	assert.Zero(t, after.Cash)
+	assert.Zero(t, after.BonusPrincipal)
+}
+
+func TestTradeFirstBonusDeficitWithSecondPosition(t *testing.T) {
+	for _, tc := range []struct {
+		closeValue                  string
+		cash, bonus, profit, wallet float64
+	}{
+		{"935", 115, 100, 15, 25},
+		{"815", 0, 0, 0, 20},
+	} {
+		t.Run(tc.closeValue, func(t *testing.T) {
+			truncateTables(t)
+			enableTradeBonusForTest(t, nil)
+			const id = 6732
+			seedTradeUser(t, id, 20)
+			_, _, err := ClaimTradeFirstBonus(id, gameTestIp, tradeTestDay)
+			require.NoError(t, err)
+			openTradeFutures(t, id, tradeFuturesSymbol, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, nil)
+			openTradeFutures(t, id, tradeFuturesOther, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "900", 10, 0, nil)
+			liquidated, err := LiquidateTradeFuturesPosition(id, tradeFuturesSymbol, TradeFuturesLong, decimal.NewFromInt(80),
+				tradeTestMarket{}.Brackets(tradeFuturesSymbol), 0)
+			require.NoError(t, err)
+			require.True(t, liquidated)
+			_, err = closeTradeFutures(id, tradeFuturesOther, TradeFuturesLong, tradeFuturesCoin, tc.closeValue, 0)
+			require.NoError(t, err)
+			account := tradeTestAccount(t, id)
+			assert.Equal(t, tradeUsd(tc.cash), account.Cash)
+			assert.Equal(t, tradeUsd(tc.bonus), account.BonusPrincipal)
+			assert.Equal(t, tradeUsd(tc.profit), TradeQuotaWithdrawable(account, account.Cash, account.Cash, 0, tradeUsd(100), tradeUsd(20)))
+			var waived []int
+			require.NoError(t, DB.Model(&TradeLedger{}).Where("user_id = ? AND type = ?", id, TradeLedgerBonusZero).
+				Pluck("amount", &waived).Error)
+			if tc.profit > 0 {
+				assert.Empty(t, waived)
+				after, profit, err := TransferQuotaFromTrade(id, tradeUsd(5), tradeTestDay, tradeUsd(5), nil, tradeCashEquity(t, id))
+				require.NoError(t, err)
+				assert.Equal(t, tradeUsd(5), profit)
+				assert.Zero(t, after.Cash)
+				assert.Zero(t, after.BonusPrincipal)
+			} else {
+				assert.Equal(t, []int{tradeUsd(5)}, waived, "只核销第二个逐仓释放保证金后仍未抵扣的亏空")
+			}
+			quota, err := GetUserQuota(id, true)
+			require.NoError(t, err)
+			assert.Equal(t, tradeUsd(tc.wallet), quota)
+		})
+	}
+}
+
+func TestTradeBonusForfeitAfterCampaignEnds(t *testing.T) {
+	truncateTables(t)
+	enableTradeBonusForTest(t, nil)
+	const id = 6733
+	seedTradeUser(t, id, 10)
+	_, _, err := ClaimTradeFirstBonus(id, gameTestIp, tradeTestDay)
+	require.NoError(t, err)
+	setting := *operation_setting.GetTradeSetting()
+	setting.BonusEnabled = false
+	operation_setting.SetTradeSettingForTest(&setting)
+	_, err = TransferQuotaToTrade(id, tradeUsd(10), tradeCashEquity(t, id))
+	require.ErrorIs(t, err, ErrTradeBonusActiveExists)
+	account, err := ForfeitTradeBonus(id)
+	require.NoError(t, err)
+	assert.Zero(t, account.Cash)
+	assert.Zero(t, account.BonusPrincipal)
+	account, err = TransferQuotaToTrade(id, tradeUsd(10), tradeCashEquity(t, id))
+	require.NoError(t, err)
+	assert.Equal(t, tradeUsd(10), account.QuotaPrincipal)
+}

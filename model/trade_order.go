@@ -319,9 +319,6 @@ func PlaceTradeOrder(in TradeOrderInput) (*TradeOrder, error) {
 		default:
 			finishTradeOrder(account, order, TradeOrderStatusCanceled, TradeCancelByDepth)
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
-			return err
-		}
 		if err = saveTradePositionTx(tx, position); err != nil {
 			return err
 		}
@@ -335,7 +332,10 @@ func PlaceTradeOrder(in TradeOrderInput) (*TradeOrder, error) {
 				return ErrTradeSpotMarginLevel
 			}
 		}
-		return saveTradeOrderTx(tx, order)
+		if err = saveTradeOrderTx(tx, order); err != nil {
+			return err
+		}
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err
@@ -386,13 +386,13 @@ func FillTradeOrder(orderId int, fill TradeFill) (*TradeOrder, error) {
 		if order.FilledQty == order.Qty {
 			finishTradeOrder(account, &order, TradeOrderStatusFilled, "")
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
-			return err
-		}
 		if err = saveTradePositionTx(tx, position); err != nil {
 			return err
 		}
-		return saveTradeOrderTx(tx, &order)
+		if err = saveTradeOrderTx(tx, &order); err != nil {
+			return err
+		}
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err
@@ -435,10 +435,10 @@ func CancelTradeOrder(userId int, orderId int, reason string) (*TradeOrder, erro
 			}
 		}
 		finishTradeOrder(account, &order, TradeOrderStatusCanceled, reason)
-		if err = saveTradeAccountTx(tx, account); err != nil {
+		if err = saveTradeOrderTx(tx, &order); err != nil {
 			return err
 		}
-		return saveTradeOrderTx(tx, &order)
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err

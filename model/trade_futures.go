@@ -427,7 +427,8 @@ func settleTradeDeficitTx(tx *gorm.DB, account *TradeAccount) (TradeDeficitCover
 // 注销了的用户也要扣，否则这笔亏空没地方记，强平会一直失败；游戏币账户已经锁在模拟盘账户之后，加锁顺序与转账一致。
 func coverTradeDeficitTx(tx *gorm.DB, account *TradeAccount, quotaLedger string, coinLedger string, noticeMarket string) (TradeDeficitCover, error) {
 	var cover TradeDeficitCover
-	if account.Cash >= 0 {
+	// 体验金账户只用模拟盘回款抵扣负现金。待所有敞口写回后由 saveTradeAccountTx 核销剩余亏空。
+	if account.Cash >= 0 || account.BonusPrincipal > 0 {
 		return cover, nil
 	}
 	var open int64
@@ -436,29 +437,6 @@ func coverTradeDeficitTx(tx *gorm.DB, account *TradeAccount, quotaLedger string,
 		return cover, err
 	}
 	if open > 0 {
-		return cover, nil
-	}
-	// 体验金保护区间穿仓：直接归零结清体验金，绝不倒扣用户的游戏币或平台主余额欠费。
-	// 若账户仍持有其他未平仓敞口（现货/逐仓/预测/短线等），保留自有本金归属计数，避免后续回笼资金破坏本金隔离。
-	if account.BonusPrincipal > 0 {
-		hasExposure, err := hasTradeOpenExposureTx(tx, account.UserId)
-		if err != nil {
-			return cover, err
-		}
-		deficit := -account.Cash
-		account.Cash = 0
-		account.BonusPrincipal = 0
-		account.BonusMode = ""
-		if !hasExposure {
-			account.QuotaPrincipal = 0
-			account.CoinPrincipal = 0
-		}
-		if err := tradeLedgerTx(tx, account, &TradeLedger{Type: TradeLedgerBonusZero, Amount: deficit}); err != nil {
-			return cover, err
-		}
-		if err := resetGameCoinLockedWagerIfEmptyTx(tx, account.UserId); err != nil {
-			return cover, err
-		}
 		return cover, nil
 	}
 	deficit := -account.Cash
@@ -1093,10 +1071,10 @@ func PlaceTradeFuturesOrder(in TradeFuturesOrderInput) (*TradeFuturesOrder, erro
 		if covered, err = settleTradeDeficitTx(tx, account); err != nil {
 			return err
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
+		if err = saveTradeFuturesOrderTx(tx, order); err != nil {
 			return err
 		}
-		return saveTradeFuturesOrderTx(tx, order)
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err
@@ -1192,10 +1170,10 @@ func FillTradeFuturesOrder(orderId int, fill TradeFuturesFill, market TradeFutur
 		if covered, err = settleTradeDeficitTx(tx, account); err != nil {
 			return err
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
+		if err = saveTradeFuturesOrderTx(tx, order); err != nil {
 			return err
 		}
-		return saveTradeFuturesOrderTx(tx, order)
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err

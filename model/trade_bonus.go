@@ -144,7 +144,11 @@ func CheckUserRecentApiActivity(userId int, activeDays int, minUsedUsd float64) 
 }
 
 // hasTradeOpenExposureTx 检查用户是否存在任何未平仓位、未撤委托、现货借款/借币或未结预测。
-func hasTradeOpenExposureTx(tx *gorm.DB, userId int) (bool, error) {
+func hasTradeOpenExposureTx(tx *gorm.DB, account *TradeAccount) (bool, error) {
+	if account.Frozen > 0 {
+		return true, nil
+	}
+	userId := account.UserId
 	if tx.Migrator().HasTable(&TradePosition{}) {
 		var count int64
 		if err := tx.Model(&TradePosition{}).Where("user_id = ? AND qty > 0", userId).Count(&count).Error; err != nil {
@@ -242,7 +246,7 @@ func isTradeAccountEmptyTx(tx *gorm.DB, account *TradeAccount) (bool, error) {
 	if account.Cash != 0 || account.Frozen != 0 || account.BonusPrincipal != 0 {
 		return false, nil
 	}
-	hasExposure, err := hasTradeOpenExposureTx(tx, account.UserId)
+	hasExposure, err := hasTradeOpenExposureTx(tx, account)
 	return !hasExposure, err
 }
 
@@ -373,7 +377,7 @@ func ForfeitTradeBonus(userId int) (*TradeAccount, error) {
 		if account.BonusPrincipal <= 0 {
 			return nil
 		}
-		hasExposure, txErr := hasTradeOpenExposureTx(tx, userId)
+		hasExposure, txErr := hasTradeOpenExposureTx(tx, account)
 		if txErr != nil {
 			return txErr
 		}
@@ -556,4 +560,3 @@ func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip stri
 	}
 	return account, bonusQuota, nil
 }
-

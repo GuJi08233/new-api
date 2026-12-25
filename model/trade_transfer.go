@@ -70,6 +70,9 @@ func TradeCoinReturnable(account TradeAccount, equity int) GameCoins {
 // - 游戏币本金只能退回游戏币，不能转成平台额度；
 // - 超过全部自有本金的部分算作盈利，受对应盈利上限约束。
 func TradeQuotaWithdrawable(account TradeAccount, crossWithdrawable int, equity int, profitUsed int, profitCap int, firstProfitCap int) int {
+	if account.BonusPrincipal > 0 && account.Frozen > 0 {
+		return 0
+	}
 	_ = settleTradeCoinPrincipal(&account, TradeEquity{Value: equity, Known: true, Account: account})
 	available := max(0, crossWithdrawable-account.BonusPrincipal)
 	if account.BonusPrincipal > 0 && account.BonusMode == TradeBonusModeFirst && account.QuotaPrincipal == 0 {
@@ -92,6 +95,9 @@ func TradeQuotaWithdrawable(account TradeAccount, crossWithdrawable int, equity 
 
 // TradeCoinWithdrawable 返回当前最多可转回游戏币的数量(已扣除体验金本金与全仓占用)。
 func TradeCoinWithdrawable(account TradeAccount, crossWithdrawable int, equity int) GameCoins {
+	if account.BonusPrincipal > 0 && account.Frozen > 0 {
+		return 0
+	}
 	returnable := TradeCoinReturnable(account, equity)
 	available := GameCoins(max(0, crossWithdrawable-account.BonusPrincipal))
 	return min(returnable, available)
@@ -213,7 +219,7 @@ func TransferQuotaFromTrade(userId int, quota int, day string, dailyProfitCap in
 		reclaimed := 0
 		isFirstBonus := account.BonusPrincipal > 0 && account.BonusMode == TradeBonusModeFirst && account.QuotaPrincipal == 0
 		if account.BonusPrincipal > 0 {
-			hasExposure, err := hasTradeOpenExposureTx(tx, userId)
+			hasExposure, err := hasTradeOpenExposureTx(tx, account)
 			if err != nil {
 				return err
 			}
@@ -347,7 +353,7 @@ func TransferGameCoinsFromTrade(userId int, amount GameCoins, day string, dailyP
 		}
 		reclaimed := 0
 		if account.BonusPrincipal > 0 {
-			hasExposure, err := hasTradeOpenExposureTx(tx, userId)
+			hasExposure, err := hasTradeOpenExposureTx(tx, account)
 			if err != nil {
 				return err
 			}
@@ -468,4 +474,3 @@ func withdrawTradeCashTx(tx *gorm.DB, account *TradeAccount, quota int, day stri
 	}
 	return profit, nil
 }
-

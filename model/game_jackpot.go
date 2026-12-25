@@ -65,6 +65,8 @@ type GameJackpotEntry struct {
 	Amount    GameCoins `json:"amount" gorm:"type:bigint"`
 	Ip        string    `json:"-" gorm:"type:varchar(64)"`
 	CreatedAt int64     `json:"created_at" gorm:"bigint"`
+	// EscrowWithdrawable 记录本次投入扣掉的可提现份额，仅在未开奖退款时恢复。
+	EscrowWithdrawable GameCoins `json:"-" gorm:"type:bigint;not null;default:0"`
 }
 
 // gameJackpotRef 是奖池流水的关联编号，与对局编号区分开。
@@ -146,13 +148,16 @@ func EnterGameJackpot(userId int, amount GameCoins, rule GameJackpotEntryRule, i
 		if entered+amount > rule.MaxBet {
 			return ErrGameJackpotLimit
 		}
-		balance, err = debitGameCoinsTx(tx, userId, amount, map[string]interface{}{
-			"total_wagered": gorm.Expr("total_wagered + ?", amount),
-		})
+		account, err := lockGameCoinAccountTx(tx, userId)
 		if err != nil {
 			return err
 		}
-		if err := tx.Create(&GameJackpotEntry{RoundId: round.Id, UserId: userId, Amount: amount, Ip: ip, CreatedAt: now}).Error; err != nil {
+		entry := GameJackpotEntry{RoundId: round.Id, UserId: userId, Amount: amount, Ip: ip, CreatedAt: now}
+		balance, entry.EscrowWithdrawable, err = escrowGameCoinsTx(tx, account, amount)
+		if err != nil {
+			return err
+		}
+		if err := tx.Create(&entry).Error; err != nil {
 			return err
 		}
 		round.Pot += amount
@@ -327,11 +332,12 @@ func RefundStaleGameJackpot(staleBefore int64) (*GameJackpotRound, error) {
 			return err
 		}
 		totals, users := gameJackpotTotals(entries)
+		withdrawable := make(map[int]GameCoins)
+		for _, entry := range entries {
+			withdrawable[entry.UserId] += entry.EscrowWithdrawable
+		}
 		for _, userId := range users {
-			// 没有开奖，这些投入不算下注过。
-			balance, err := creditGameCoinsTx(tx, userId, totals[userId], map[string]interface{}{
-				"total_wagered": gorm.Expr("total_wagered - ?", totals[userId]),
-			})
+			balance, err := refundGameCoinEscrowTx(tx, userId, totals[userId], withdrawable[userId])
 			if err != nil {
 				return err
 			}
