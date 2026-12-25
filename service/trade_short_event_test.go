@@ -1,7 +1,11 @@
 package service
 
 import (
+	"context"
 	"testing"
+	"time"
+
+	"github.com/QuantumNous/new-api/pkg/binance"
 
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/tradesim"
@@ -91,4 +95,85 @@ func TestResolveTradePredictionMarketSpec(t *testing.T) {
 
 	_, ok = ResolveTradePredictionMarketSpec("DOGE", "5m")
 	assert.False(t, ok)
+}
+
+func TestShortQuoteFundingAndSynchronization(t *testing.T) {
+	at := time.Unix(1700000000, 0)
+	m := newTradeMarket(true)
+	m.connected, m.dataConnected = true, true
+	m.bookSyncedAt = at
+	m.books["XAUUSDT"] = &tradeBook{bids: tradeTestLevels("999", "1"), asks: tradeTestLevels("1001", "1")}
+	leg := shortQuoteLeg{m, "XAUUSDT"}
+	end := at.Unix() + 60
+	for _, tc := range []struct {
+		name      string
+		funding   int64
+		connected bool
+		age       time.Duration
+		want      error
+	}{
+		{"missing", 0, true, 0, ErrTradeMarketStale},
+		{"disconnected", end + 30, false, 0, ErrTradeMarketStale},
+		{"stale", end + 30, true, 4 * time.Second, ErrTradeMarketStale},
+		{"equal", end, true, 0, model.ErrTradeShortFundingWindow},
+		{"buffer", end + 5, true, 0, model.ErrTradeShortFundingWindow},
+		{"clear", end + 6, true, 0, nil},
+	} {
+		m.dataConnected = tc.connected
+		m.marks[leg.symbol] = tradeMark{received: at.Add(-tc.age), MarkPrice: binance.MarkPrice{Mark: tradeTestDecimal("1000"), NextFundingTime: tc.funding * 1000, FundingRate: tradeTestDecimal("-0.0003")}}
+		_, err := leg.priceLocked(at, 3*time.Second, end)
+		require.ErrorIs(t, err, tc.want, tc.name)
+	}
+	m.bookSyncedAt = at.Add(-4 * time.Second)
+	_, err := leg.priceLocked(at, 3*time.Second, 0)
+	require.ErrorIs(t, err, ErrTradeMarketStale)
+	m.bookSyncedAt = at
+	m.books[leg.symbol].asks = tradeTestLevels("1002", "1")
+	_, err = leg.priceLocked(at, 3*time.Second, 0)
+	require.ErrorIs(t, err, model.ErrTradeShortSpreadTooWide)
+}
+
+func TestShortInstantCloseRequiresPairedCutoff(t *testing.T) {
+	ord := model.TradeShortOrder{Kind: model.TradeShortKindPK, CreatedAt: 61, ExpiresAt: 361, CloseAtMs: 360999, CloseSource: "mid", SettlePriceA: "100", SettlePriceB: "200"}
+	a, b, ok := instantClosePrices(context.Background(), ord, 800)
+	require.True(t, ok)
+	assert.Equal(t, "100", a.String())
+	assert.Equal(t, "200", b.String())
+	for _, ms := range []int64{0, 359999, 361000} {
+		ord.CloseAtMs = ms
+		_, _, ok = instantClosePrices(context.Background(), ord, 800)
+		assert.False(t, ok)
+	}
+	ord.CloseAtMs, ord.SettlePriceB = 360500, ""
+	_, _, ok = instantClosePrices(context.Background(), ord, 361)
+	assert.False(t, ok)
+}
+
+func TestShortTouchRequiresCompleteWindow(t *testing.T) {
+	bar := binance.Kline{OpenTime: 60000, CloseTime: 119999, Open: tradeTestDecimal("100"), Close: tradeTestDecimal("100")}
+	for _, tc := range []struct{ high, low, high2, low2, want string }{
+		{"101", "100", "100", "100", "TOUCH_UP"},
+		{"100", "99", "100", "100", "TOUCH_DOWN"},
+		{"101", "99", "100", "100", model.TradeShortOutcomeRefund},
+		{"101", "100", "100", "99", model.TradeShortOutcomeRefund},
+		{"100", "100", "100", "100", "NO_TOUCH"},
+	} {
+		bars := []binance.Kline{bar, bar}
+		bars[0].High, bars[0].Low = tradeTestDecimal(tc.high), tradeTestDecimal(tc.low)
+		bars[1].OpenTime, bars[1].CloseTime = 120000, 179999
+		bars[1].High, bars[1].Low = tradeTestDecimal(tc.high2), tradeTestDecimal(tc.low2)
+		start, _, high, low, ok := shortEventWindow(bars, 60, 180)
+		require.True(t, ok)
+		assert.Equal(t, tc.want, shortTouchOutcome(start, high, low, 100))
+	}
+	bar.High, bar.Low = bar.Open, bar.Open
+	for _, window := range []struct {
+		bars       []binance.Kline
+		start, end int64
+	}{
+		{[]binance.Kline{bar}, 60, 180}, {[]binance.Kline{bar}, 0, 120}, {[]binance.Kline{bar, bar}, 60, 180}, {[]binance.Kline{bar}, 60, 119}, {[]binance.Kline{bar}, 61, 121},
+	} {
+		_, _, _, _, ok := shortEventWindow(window.bars, window.start, window.end)
+		assert.False(t, ok)
+	}
 }

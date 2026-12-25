@@ -1,7 +1,10 @@
 package model
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -17,7 +20,10 @@ const (
 	TradeSprintKind4H    = "4h"
 	TradeSprintKindDaily = "daily"
 
+	TradeSprintRuleVersion   = 1
 	TradeSprintStatusOpen    = "open"
+	TradeSprintStatusPaying  = "paying"
+	TradeSprintStatusReview  = "review"
 	TradeSprintStatusSettled = "settled"
 
 	TradeSprintEntryActive    = "active"
@@ -43,6 +49,7 @@ var (
 
 type TradeSprint struct {
 	Id               int    `json:"id"`
+	RuleVersion      int    `json:"rule_version" gorm:"not null;default:0"`
 	PeriodKey        string `json:"period_key" gorm:"type:varchar(48);uniqueIndex;not null"`
 	Kind             string `json:"kind" gorm:"type:varchar(16);index;not null"`
 	DurationSec      int64  `json:"duration_sec" gorm:"type:bigint;not null"`
@@ -59,20 +66,22 @@ type TradeSprint struct {
 }
 
 type TradeSprintEntry struct {
-	Id          int    `json:"id"`
-	SprintId    int    `json:"sprint_id" gorm:"uniqueIndex:idx_trade_sprint_user,priority:1;not null"`
-	UserId      int    `json:"user_id" gorm:"uniqueIndex:idx_trade_sprint_user,priority:2;index;not null"`
-	StartEquity int    `json:"start_equity" gorm:"type:bigint;not null"`
-	StartNetIn  int    `json:"start_net_in" gorm:"type:bigint;not null"`
-	EntryFee    int    `json:"entry_fee" gorm:"type:bigint;not null"`
-	EndEquity   int    `json:"end_equity" gorm:"type:bigint;not null;default:0"`
-	EndNetIn    int    `json:"end_net_in" gorm:"type:bigint;not null;default:0"`
-	ReturnBps   int64  `json:"return_bps" gorm:"type:bigint;not null;default:0"`
-	FinalRank   int    `json:"final_rank" gorm:"type:int;not null;default:0"`
-	Prize       int    `json:"prize" gorm:"type:bigint;not null;default:0"`
-	Status      string `json:"status" gorm:"type:varchar(16);index;not null"`
-	CreatedAt   int64  `json:"created_at" gorm:"type:bigint"`
-	UpdatedAt   int64  `json:"updated_at" gorm:"type:bigint"`
+	Id              int    `json:"id"`
+	SprintId        int    `json:"sprint_id" gorm:"uniqueIndex:idx_trade_sprint_user,priority:1;not null"`
+	UserId          int    `json:"user_id" gorm:"uniqueIndex:idx_trade_sprint_user,priority:2;index;not null"`
+	StartEquity     int    `json:"start_equity" gorm:"type:bigint;not null"`
+	StartNetIn      int    `json:"start_net_in" gorm:"type:bigint;not null"`
+	EntryFee        int    `json:"entry_fee" gorm:"type:bigint;not null"`
+	FrozenAt        *int64 `json:"frozen_at,omitempty" gorm:"type:bigint"`
+	EndAssetVersion *int64 `json:"-" gorm:"type:bigint"`
+	EndEquity       int    `json:"end_equity" gorm:"type:bigint;not null;default:0"`
+	EndNetIn        int    `json:"end_net_in" gorm:"type:bigint;not null;default:0"`
+	ReturnBps       int64  `json:"return_bps" gorm:"type:bigint;not null;default:0"`
+	FinalRank       int    `json:"final_rank" gorm:"type:int;not null;default:0"`
+	Prize           int    `json:"prize" gorm:"type:bigint;not null;default:0"`
+	Status          string `json:"status" gorm:"type:varchar(16);index;not null"`
+	CreatedAt       int64  `json:"created_at" gorm:"type:bigint"`
+	UpdatedAt       int64  `json:"updated_at" gorm:"type:bigint"`
 }
 
 // ComputeSprintReturnBps 计算扣除存取款干扰后的真实赛段收益率(万分比，10000 = +100%)。
@@ -113,6 +122,7 @@ func EnsureTradeSprint(sprint TradeSprint) (*TradeSprint, error) {
 	if sprint.PeriodKey == "" || sprint.Kind == "" || sprint.DurationSec <= 0 || sprint.EndTime <= sprint.StartTime {
 		return nil, ErrTradeAmountInvalid
 	}
+	sprint.RuleVersion = TradeSprintRuleVersion
 	if sprint.Status == "" {
 		sprint.Status = TradeSprintStatusOpen
 	}
@@ -123,19 +133,36 @@ func EnsureTradeSprint(sprint TradeSprint) (*TradeSprint, error) {
 		return nil, err
 	}
 	var saved TradeSprint
-	err := DB.Where("period_key = ?", sprint.PeriodKey).First(&saved).Error
-	return &saved, err
+	if err := DB.Where("period_key = ?", sprint.PeriodKey).First(&saved).Error; err != nil {
+		return nil, err
+	}
+	// 尚未收取报名费、没有参赛者的旧场次可直接启用新规则。
+	if saved.RuleVersion == 0 && saved.Status == TradeSprintStatusOpen && saved.Participants == 0 && saved.PrizePool == 0 {
+		entries := DB.Model(&TradeSprintEntry{}).Select("id").Where("sprint_id = ?", saved.Id)
+		if err := DB.Model(&saved).Where("rule_version = 0 AND participants = 0 AND prize_pool = 0 AND NOT EXISTS (?)", entries).
+			Update("rule_version", TradeSprintRuleVersion).Error; err != nil {
+			return nil, err
+		}
+		if err := DB.First(&saved, saved.Id).Error; err != nil {
+			return nil, err
+		}
+	}
+	return &saved, nil
+}
+
+func TradeSprintMinQuota() (int, error) {
+	unit, err := TradeQuotaPerUsd()
+	if err != nil {
+		return 0, err
+	}
+	return common.QuotaFromDecimalStrict(decimal.NewFromInt(TradeSprintMinEquityUsd).Mul(decimal.NewFromInt(int64(unit))))
 }
 
 func JoinTradeSprint(sprintId, userId int, equity TradeEquity, market TradeFuturesMarket) (*TradeSprintEntry, error) {
 	if sprintId <= 0 || userId <= 0 {
 		return nil, ErrTradeAmountInvalid
 	}
-	perUsd, err := TradeQuotaPerUsd()
-	if err != nil {
-		return nil, err
-	}
-	minRemain, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(TradeSprintMinEquityUsd).Mul(decimal.NewFromInt(int64(perUsd))))
+	minRemain, err := TradeSprintMinQuota()
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +188,7 @@ func JoinTradeSprint(sprintId, userId int, equity TradeEquity, market TradeFutur
 			return err
 		}
 		now := time.Now().Unix()
-		if sprint.Status != TradeSprintStatusOpen || now >= sprint.RegisterDeadline || now >= sprint.EndTime {
+		if sprint.RuleVersion != TradeSprintRuleVersion || sprint.Status != TradeSprintStatusOpen || now >= sprint.RegisterDeadline || now >= sprint.EndTime {
 			return ErrTradeSprintClosed
 		}
 		var existing int64
@@ -224,105 +251,237 @@ func JoinTradeSprint(sprintId, userId int, equity TradeEquity, market TradeFutur
 	return &entry, err
 }
 
-type TradeSprintSettlementRow struct {
-	EntryId   int
-	UserId    int
-	EndEquity int
-	EndNetIn  int
-	ReturnBps int64
-	FinalRank int
-	Prize     int
-	Refund    bool
+// FreezeTradeSprintEntries 只接受截止前最后一秒采集的估值。截止后锁内复核整个批次，
+// 期间发生任何资产变动都不能拿新余额替代旧快照。所有同刻结束的计分场次一起提交。
+func FreezeTradeSprintEntries(endTime, sampledAt int64, values map[int]TradeEquity) error {
+	if sampledAt != endTime-1 || common.GetTimestamp() < endTime {
+		return ErrTradeValuationStale
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var sprints []TradeSprint
+		if err := lockForUpdate(tx).Where("end_time = ? AND status = ? AND rule_version = ? AND participants >= 2",
+			endTime, TradeSprintStatusOpen, TradeSprintRuleVersion).Order("id").Find(&sprints).Error; err != nil {
+			return err
+		}
+		var pending []TradeSprintEntry
+		users := map[int]bool{}
+		for _, sprint := range sprints {
+			var entries []TradeSprintEntry
+			if err := lockForUpdate(tx).Where("sprint_id = ?", sprint.Id).Find(&entries).Error; err != nil {
+				return err
+			}
+			if len(entries) != sprint.Participants {
+				return ErrTradeValuationStale
+			}
+			for _, e := range entries {
+				if e.Status != TradeSprintEntryActive || (e.FrozenAt == nil) != (entries[0].FrozenAt == nil) || (e.FrozenAt == nil) != (e.EndAssetVersion == nil) {
+					return ErrTradeValuationStale
+				}
+				if e.FrozenAt == nil {
+					pending = append(pending, e)
+					users[e.UserId] = true
+				}
+			}
+		}
+		if len(pending) == 0 {
+			return nil
+		}
+		ids := make([]int, 0, len(users))
+		for id := range users {
+			ids = append(ids, id)
+		}
+		var accounts []TradeAccount
+		if err := lockForUpdate(tx).Where("user_id IN ?", ids).Order("user_id").Find(&accounts).Error; err != nil {
+			return err
+		}
+		if len(accounts) != len(ids) {
+			return ErrTradeValuationStale
+		}
+		for _, account := range accounts {
+			v, ok := values[account.UserId]
+			if !ok || v.Account != account {
+				return ErrTradeValuationStale
+			}
+			if !v.Known || v.Value < 0 || v.Value >= common.MaxQuota {
+				return ErrTradeMarkUnavailable
+			}
+		}
+		minBase, err := TradeSprintMinQuota()
+		if err != nil {
+			return err
+		}
+		for _, e := range pending {
+			v := values[e.UserId]
+			own := max(0, v.Value-v.Account.BonusPrincipal)
+			net := v.Account.TotalIn - v.Account.TotalOut
+			bps, _ := ComputeSprintReturnBps(e.StartEquity, e.StartNetIn, own, net, minBase)
+			res := tx.Model(&TradeSprintEntry{}).
+				Where("id = ? AND sprint_id = ? AND status = ? AND frozen_at IS NULL", e.Id, e.SprintId, TradeSprintEntryActive).
+				Updates(map[string]any{"end_equity": own, "end_net_in": net, "return_bps": bps,
+					"frozen_at": sampledAt, "end_asset_version": v.Account.AssetVersion})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return ErrTradeValuationStale
+			}
+		}
+		return nil
+	})
 }
 
-// SettleTradeSprint 幂等完成闪电冲榜赛结算与奖金发放。
-// 两阶段崩溃安全：先在事务内持久化每条参赛记录的排名、奖金与 paying/refunding 状态并关闭赛事，再逐户加账户锁安全入账；
-// 若中途崩溃，下次轮询由 RecoverPendingTradeSprintEntries 自动补发。
-func SettleTradeSprint(sprintId int, rows []TradeSprintSettlementRow) error {
-	now := common.GetTimestamp()
-	var sprint TradeSprint
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		if err := lockForUpdate(tx).Where("id = ?", sprintId).First(&sprint).Error; err != nil {
+// RankTradeSprintEntries 预览和终榜均从已计分的完整参赛集合推导名次及奖金。
+func RankTradeSprintEntries(sprint TradeSprint, entries []TradeSprintEntry) error {
+	if sprint.PrizePool < 0 || sprint.PrizePool >= common.MaxQuota || sprint.FeeBps < 0 || sprint.FeeBps > 10000 {
+		return ErrTradeAmountInvalid
+	}
+	slices.SortFunc(entries, func(a, b TradeSprintEntry) int {
+		return cmp.Or(cmp.Compare(b.ReturnBps, a.ReturnBps), cmp.Compare(b.Profit(), a.Profit()), cmp.Compare(a.UserId, b.UserId))
+	})
+	fee, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(sprint.PrizePool)).Mul(decimal.NewFromInt(int64(sprint.FeeBps))).Div(decimal.NewFromInt(10000)).Floor())
+	if err != nil {
+		return err
+	}
+	split := SprintPrizeSplitBps(len(entries))
+	for i := range entries {
+		entries[i].FinalRank = i + 1
+		entries[i].Prize = 0
+		if i < len(split) {
+			prize, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(sprint.PrizePool - fee)).Mul(decimal.NewFromInt(int64(split[i]))).Div(decimal.NewFromInt(10000)).Floor())
+			if err != nil {
+				return err
+			}
+			entries[i].Prize = prize
+		}
+	}
+	return nil
+}
+
+func (e TradeSprintEntry) Profit() int {
+	return (e.EndEquity - e.EndNetIn) - (e.StartEquity - e.StartNetIn)
+}
+
+// SettleTradeSprint 只确定应付额。所有名次、归属与金额均由锁内记录推导，付款统一走补发流程。
+func SettleTradeSprint(sprintId int) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var sprint TradeSprint
+		if err := lockForUpdate(tx).First(&sprint, sprintId).Error; err != nil {
 			return err
 		}
 		if sprint.Status != TradeSprintStatusOpen {
 			return nil
 		}
-		for _, row := range rows {
-			nextStatus := TradeSprintEntryPaying
-			if row.Refund {
-				nextStatus = TradeSprintEntryRefunding
-			}
-			if err := tx.Model(&TradeSprintEntry{}).
-				Where("id = ? AND sprint_id = ? AND status = ?", row.EntryId, sprint.Id, TradeSprintEntryActive).
-				Updates(map[string]any{
-					"end_equity": row.EndEquity,
-					"end_net_in": row.EndNetIn,
-					"return_bps": row.ReturnBps,
-					"final_rank": row.FinalRank,
-					"prize":      row.Prize,
-					"status":     nextStatus,
-					"updated_at": now,
-				}).Error; err != nil {
-				return err
-			}
+		if common.GetTimestamp() < sprint.EndTime || sprint.RuleVersion != TradeSprintRuleVersion {
+			return ErrTradeSprintClosed
 		}
-		return tx.Model(&TradeSprint{}).Where("id = ? AND status = ?", sprint.Id, TradeSprintStatusOpen).
-			Updates(map[string]any{"status": TradeSprintStatusSettled, "settled_at": now}).Error
-	})
-	if err != nil {
-		return err
-	}
-	var pending []TradeSprintEntry
-	if err := DB.Where("sprint_id = ? AND status IN ?", sprintId, []string{TradeSprintEntryPaying, TradeSprintEntryRefunding}).Order("id ASC").Find(&pending).Error; err != nil {
-		return err
-	}
-	for _, item := range pending {
-		if err := settleSingleSprintEntry(sprint.Kind, item.Id); err != nil {
+		var entries []TradeSprintEntry
+		if err := lockForUpdate(tx).Where("sprint_id = ?", sprint.Id).Find(&entries).Error; err != nil {
 			return err
 		}
-	}
-	return nil
+		if len(entries) != sprint.Participants {
+			return ErrTradeValuationStale
+		}
+		pool := 0
+		for _, e := range entries {
+			if e.Status != TradeSprintEntryActive || e.EntryFee != sprint.EntryFee || e.EntryFee < 0 || pool >= common.MaxQuota-e.EntryFee {
+				return ErrTradeAmountInvalid
+			}
+			if len(entries) > 1 && (e.FrozenAt == nil || *e.FrozenAt != sprint.EndTime-1 || e.EndAssetVersion == nil) {
+				return ErrTradeMarkUnavailable
+			}
+			pool += e.EntryFee
+		}
+		if pool != sprint.PrizePool {
+			return ErrTradeAmountInvalid
+		}
+		if err := RankTradeSprintEntries(sprint, entries); err != nil {
+			return err
+		}
+		for _, e := range entries {
+			status := TradeSprintEntryPaying
+			if len(entries) == 1 {
+				status = TradeSprintEntryRefunding
+				e.EndEquity, e.EndNetIn, e.ReturnBps, e.Prize = e.StartEquity, e.StartNetIn, 0, e.EntryFee
+			}
+			if e.Prize < 0 || e.Prize > pool {
+				return ErrTradeAmountInvalid
+			}
+			pool -= e.Prize
+			res := tx.Model(&TradeSprintEntry{}).Where("id = ? AND sprint_id = ? AND user_id = ? AND status = ?", e.Id, sprint.Id, e.UserId, TradeSprintEntryActive).
+				Updates(map[string]any{"end_equity": e.EndEquity, "end_net_in": e.EndNetIn, "return_bps": e.ReturnBps, "final_rank": e.FinalRank, "prize": e.Prize, "status": status})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return ErrTradeValuationStale
+			}
+		}
+		res := tx.Model(&TradeSprint{}).Where("id = ? AND status = ?", sprint.Id, TradeSprintStatusOpen).Update("status", TradeSprintStatusPaying)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return ErrTradeValuationStale
+		}
+		return nil
+	})
 }
 
-// RecoverPendingTradeSprintEntries 补发因进程崩溃停留在 paying/refunding 状态的冲榜赛奖金或退费。
+// RecoverPendingTradeSprintEntries 固定本轮上界，失败的单户留待下一轮，不阻塞后页。
+// 旧版已关闭但尚未确定名次的 active 明细缺少历史计分依据，只标记待核对。
 func RecoverPendingTradeSprintEntries(limit int) error {
 	if limit <= 0 {
 		limit = 50
 	}
-	var pending []TradeSprintEntry
-	if err := DB.Where("status IN ?", []string{TradeSprintEntryPaying, TradeSprintEntryRefunding}).Order("id ASC").Limit(limit).Find(&pending).Error; err != nil {
+	legacy := DB.Model(&TradeSprintEntry{}).Select("sprint_id").Where("status = ?", TradeSprintEntryActive)
+	if err := DB.Model(&TradeSprint{}).Where("rule_version = 0 AND (status = ? OR (status = ? AND end_time <= ?)) AND id IN (?)",
+		TradeSprintStatusSettled, TradeSprintStatusOpen, common.GetTimestamp(), legacy).Update("status", TradeSprintStatusReview).Error; err != nil {
 		return err
 	}
-	if len(pending) == 0 {
-		return nil
-	}
-	sprintIds := make([]int, 0, len(pending))
-	seen := map[int]bool{}
-	for _, e := range pending {
-		if !seen[e.SprintId] {
-			seen[e.SprintId] = true
-			sprintIds = append(sprintIds, e.SprintId)
-		}
-	}
-	var sprints []TradeSprint
-	if err := DB.Where("id IN ?", sprintIds).Find(&sprints).Error; err != nil {
+	pending := DB.Model(&TradeSprintEntry{}).Where("status IN ?", []string{TradeSprintEntryPaying, TradeSprintEntryRefunding})
+	var upper int
+	if err := pending.Session(&gorm.Session{}).Select("COALESCE(MAX(id),0)").Scan(&upper).Error; err != nil {
 		return err
 	}
-	kindById := make(map[int]string, len(sprints))
-	for _, s := range sprints {
-		kindById[s.Id] = s.Kind
-	}
-	for _, item := range pending {
-		kind := kindById[item.SprintId]
-		if kind == "" {
-			kind = TradeSprintKind4H
-		}
-		if err := settleSingleSprintEntry(kind, item.Id); err != nil {
+	var failures []error
+	for cursor := 0; cursor < upper; {
+		var page []TradeSprintEntry
+		if err := pending.Session(&gorm.Session{}).Where("id > ? AND id <= ?", cursor, upper).Order("id").Limit(limit).Find(&page).Error; err != nil {
 			return err
 		}
+		if len(page) == 0 {
+			break
+		}
+		ids := make([]int, len(page))
+		for i, e := range page {
+			ids[i] = e.SprintId
+		}
+		var sprints []TradeSprint
+		if err := DB.Where("id IN ?", ids).Find(&sprints).Error; err != nil {
+			return err
+		}
+		kinds := map[int]string{}
+		for _, s := range sprints {
+			kinds[s.Id] = s.Kind
+		}
+		for _, e := range page {
+			cursor = e.Id
+			kind := kinds[e.SprintId]
+			var err error
+			if kind == "" {
+				err = gorm.ErrRecordNotFound
+			} else {
+				err = settleSingleSprintEntry(kind, e.Id)
+			}
+			if err != nil {
+				failures = append(failures, fmt.Errorf("sprint %d entry %d: %w", e.SprintId, e.Id, err))
+			}
+		}
 	}
-	return nil
+	unpaid := DB.Model(&TradeSprintEntry{}).Select("sprint_id").Where("status <> ?", TradeSprintEntrySettled)
+	err := DB.Model(&TradeSprint{}).Where("status = ? AND id NOT IN (?)", TradeSprintStatusPaying, unpaid).
+		Updates(map[string]any{"status": TradeSprintStatusSettled, "settled_at": common.GetTimestamp()}).Error
+	return errors.Join(append(failures, err)...)
 }
 
 func settleSingleSprintEntry(kind string, entryId int) error {
@@ -334,12 +493,12 @@ func settleSingleSprintEntry(kind string, entryId int) error {
 		return nil
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
-		account, err := lockTradeAccountTx(tx, identity.UserId)
-		if err != nil {
+		var account TradeAccount
+		if err := lockForUpdate(tx).Where("user_id = ?", identity.UserId).First(&account).Error; err != nil {
 			return err
 		}
 		var entry TradeSprintEntry
-		if err := tx.Where("id = ?", entryId).First(&entry).Error; err != nil {
+		if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", entryId, identity.UserId).First(&entry).Error; err != nil {
 			return err
 		}
 		if entry.Status != TradeSprintEntryPaying && entry.Status != TradeSprintEntryRefunding {
@@ -357,7 +516,7 @@ func settleSingleSprintEntry(kind string, entryId int) error {
 		if err := tx.Save(&entry).Error; err != nil {
 			return err
 		}
-		if err := saveTradeAccountTx(tx, account); err != nil {
+		if err := saveTradeAccountTx(tx, &account); err != nil {
 			return err
 		}
 		if credit > 0 {

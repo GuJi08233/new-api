@@ -25,6 +25,8 @@ const (
 	TradeShortModePool    = "pool"
 	TradeShortModeInstant = "instant"
 
+	tradeShortWagerOnSettlement = 1
+
 	TradeShortSourceSpot    = "spot"
 	TradeShortSourceFutures = "futures"
 
@@ -86,6 +88,11 @@ type TradeShortRound struct {
 
 // TradeShortOrder 记录用户在短线事件中的每一笔投入(既支持关联 RoundId 的奖池局，也支持独立到期结算的即时单)。
 type TradeShortOrder struct {
+	// 0 为没有可靠记账标记的存量单。只有显式采用延迟抵扣的新单才在结算时计流水。
+	WagerVersion  int    `json:"-" gorm:"not null;default:0"`
+	QuoteAtMs     int64  `json:"quote_at_ms,omitempty" gorm:"type:bigint"`
+	CloseAtMs     int64  `json:"close_at_ms,omitempty" gorm:"type:bigint;not null;default:0"`
+	CloseSource   string `json:"close_source,omitempty" gorm:"type:varchar(16)"`
 	Id            int    `json:"id"`
 	UserId        int    `json:"user_id" gorm:"index:idx_trade_short_user,priority:1;not null"`
 	RoundId       int    `json:"round_id" gorm:"index;not null;default:0"`
@@ -166,6 +173,8 @@ func GetTradeShortRoundPools(roundIds []int) (map[int]map[string]int, error) {
 }
 
 type TradeShortOrderInput struct {
+	// 在账户锁内同步读取已确认的盘口，回调不得执行网络请求。
+	Quote         func(at time.Time, expiresAt int64) (string, string, error)
 	UserId        int
 	RoundId       int
 	Kind          string
@@ -195,7 +204,7 @@ type TradeShortOrderInput struct {
 func PlaceTradeShortOrder(input TradeShortOrderInput) (*TradeShortOrder, error) {
 	if input.UserId <= 0 || input.Stake <= 0 || input.Stake >= common.MaxQuota ||
 		input.MaxActive <= 0 || input.MaxActive >= common.MaxQuota ||
-		input.SymbolA == "" || input.Choice == "" || input.DurationSec <= 0 || input.ExpiresAt <= 0 {
+		input.SymbolA == "" || input.Choice == "" || input.DurationSec <= 0 {
 		return nil, ErrTradeShortInvalid
 	}
 	if input.Mode != TradeShortModePool && input.Mode != TradeShortModeInstant {
@@ -210,7 +219,7 @@ func PlaceTradeShortOrder(input TradeShortOrderInput) (*TradeShortOrder, error) 
 		if err != nil {
 			return err
 		}
-		now := time.Now().Unix()
+		var now, quoteAtMs int64
 		if input.Mode == TradeShortModePool {
 			if account.BonusPrincipal > 0 {
 				return ErrTradeShortBonusNotAllowed
@@ -222,6 +231,7 @@ func PlaceTradeShortOrder(input TradeShortOrderInput) (*TradeShortOrder, error) 
 			if err := lockForUpdate(tx).Where("id = ?", input.RoundId).First(&round).Error; err != nil {
 				return err
 			}
+			now = time.Now().Unix()
 			if round.Status != TradeShortRoundOpen || now >= round.LockTime || now >= round.StartTime || now >= round.EndTime {
 				return ErrTradeShortRoundClosed
 			}
@@ -251,8 +261,8 @@ func PlaceTradeShortOrder(input TradeShortOrderInput) (*TradeShortOrder, error) 
 			input.SourceMarketB = round.SourceMarketB
 			input.Kind = round.Kind
 		} else {
-			if now >= input.ExpiresAt {
-				return ErrTradeShortRoundClosed
+			if input.Quote == nil {
+				return ErrTradeShortInvalid
 			}
 			var conflict int64
 			switch input.Kind {
@@ -290,8 +300,22 @@ func PlaceTradeShortOrder(input TradeShortOrderInput) (*TradeShortOrder, error) 
 		if err := checkTradeAffordTx(tx, account, input.Stake, input.Stake, input.Market); err != nil {
 			return err
 		}
+		if input.Mode == TradeShortModeInstant {
+			at := time.Now()
+			now, quoteAtMs = at.Unix(), at.UnixMilli()
+			input.ExpiresAt = now + input.DurationSec
+			if input.ExpiresAt <= now {
+				return ErrTradeShortInvalid
+			}
+			input.EntryPriceA, input.EntryPriceB, err = input.Quote(at, input.ExpiresAt)
+			if err != nil {
+				return err
+			}
+		}
 		account.Cash -= input.Stake
 		order = TradeShortOrder{
+			WagerVersion:  tradeShortWagerOnSettlement,
+			QuoteAtMs:     quoteAtMs,
 			UserId:        input.UserId,
 			RoundId:       input.RoundId,
 			Kind:          input.Kind,
@@ -364,7 +388,7 @@ func SettleTradeShortInstantOrder(orderId int, outcome, settlePriceA, settlePric
 			return err
 		}
 		var order TradeShortOrder
-		if err := tx.Where("id = ?", orderId).First(&order).Error; err != nil {
+		if err := lockForUpdate(tx).Where("id = ?", orderId).First(&order).Error; err != nil {
 			return err
 		}
 		if order.Status != TradeShortStatusActive {
@@ -397,6 +421,12 @@ func SettleTradeShortInstantOrder(orderId int, outcome, settlePriceA, settlePric
 		account.Cash += payout
 		order.Payout = payout
 		order.Outcome = outcome
+		if order.CloseAtMs != 0 && (outcome != TradeShortOutcomeRefund || settlePriceA != "") && (order.SettlePriceA != settlePriceA || order.SettlePriceB != settlePriceB) {
+			return ErrTradeValuationStale
+		}
+		if order.CloseAtMs == 0 && settlePriceA != "" && order.ExpiresAt%60 == 0 && order.CreatedAt%60 == 0 {
+			order.CloseSource, order.CloseAtMs = "kline_1m", order.ExpiresAt*1000-1
+		}
 		order.SettlePriceA = settlePriceA
 		order.SettlePriceB = settlePriceB
 		order.Status = status
@@ -408,7 +438,7 @@ func SettleTradeShortInstantOrder(orderId int, outcome, settlePriceA, settlePric
 			return err
 		}
 		// 仅真实胜负结算才计入游戏币解锁流水，平局退本不解锁流水。
-		if status == TradeShortStatusWon || status == TradeShortStatusLost {
+		if order.WagerVersion == tradeShortWagerOnSettlement && (status == TradeShortStatusWon || status == TradeShortStatusLost) {
 			if err := creditGameCoinWagerFromTradeTx(tx, account, order.Stake, operation_setting.GetTradeSetting().TradeWagerSpotBps); err != nil {
 				return err
 			}
@@ -559,7 +589,7 @@ func settleSinglePoolOrder(orderId int, outcome string, refundAll bool, distribu
 			return err
 		}
 		var order TradeShortOrder
-		if err := tx.Where("id = ?", orderId).First(&order).Error; err != nil {
+		if err := lockForUpdate(tx).Where("id = ?", orderId).First(&order).Error; err != nil {
 			return err
 		}
 		if order.Status != TradeShortStatusActive {
@@ -604,7 +634,7 @@ func settleSinglePoolOrder(orderId int, outcome string, refundAll bool, distribu
 			return err
 		}
 		// 仅真实对决(非退本)才消减游戏币解锁流水，杜绝单边零损耗白刷流水。
-		if status == TradeShortStatusWon || status == TradeShortStatusLost {
+		if order.WagerVersion == tradeShortWagerOnSettlement && (status == TradeShortStatusWon || status == TradeShortStatusLost) {
 			if err := creditGameCoinWagerFromTradeTx(tx, account, order.Stake, operation_setting.GetTradeSetting().TradeWagerSpotBps); err != nil {
 				return err
 			}

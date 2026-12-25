@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -85,86 +86,51 @@ func buildSprintStandings(sprint model.TradeSprint, entries []model.TradeSprintE
 	if err != nil {
 		return nil, nil, err
 	}
-	perUsd, err := model.TradeQuotaPerUsd()
-	if err != nil {
-		return nil, nil, err
-	}
-	minBase, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(model.TradeSprintMinEquityUsd).Mul(decimal.NewFromInt(int64(perUsd))))
-	if err != nil {
-		return nil, nil, err
-	}
-
-	type scored struct {
-		entry  model.TradeSprintEntry
-		bps    int64
-		profit int
-	}
-	list := make([]scored, 0, len(entries))
-
-	if sprint.Status == model.TradeSprintStatusSettled {
-		for _, e := range entries {
-			profit := (e.EndEquity - e.EndNetIn) - (e.StartEquity - e.StartNetIn)
-			list = append(list, scored{entry: e, bps: e.ReturnBps, profit: profit})
+	entries = slices.Clone(entries)
+	switch sprint.Status {
+	case model.TradeSprintStatusSettled, model.TradeSprintStatusPaying:
+		slices.SortFunc(entries, func(a, b model.TradeSprintEntry) int { return cmp.Compare(a.FinalRank, b.FinalRank) })
+	case model.TradeSprintStatusOpen:
+		if sprint.RuleVersion != model.TradeSprintRuleVersion || common.GetTimestamp() >= sprint.EndTime {
+			return nil, nil, model.ErrTradeMarkUnavailable
 		}
-		slices.SortFunc(list, func(a, b scored) int {
-			return cmp.Or(cmp.Compare(a.entry.FinalRank, b.entry.FinalRank), cmp.Compare(b.bps, a.bps), cmp.Compare(a.entry.UserId, b.entry.UserId))
-		})
-	} else {
-		var accounts []model.TradeAccount
-		if err := model.DB.Where("user_id IN ?", userIds).Find(&accounts).Error; err != nil {
-			return nil, nil, err
-		}
-		valuations, err := valueTradeAccounts(accounts)
+		values, _, err := valueSprintEquity(context.Background(), userIds, false)
 		if err != nil {
 			return nil, nil, err
 		}
-		byUserAcc := make(map[int]model.TradeAccount, len(accounts))
-		byUserVal := make(map[int]TradeValuation, len(accounts))
-		for i, acc := range accounts {
-			byUserAcc[acc.UserId] = acc
-			byUserVal[acc.UserId] = valuations[i]
+		minBase, err := model.TradeSprintMinQuota()
+		if err != nil {
+			return nil, nil, err
 		}
-		for _, e := range entries {
-			acc := byUserAcc[e.UserId]
-			val := byUserVal[e.UserId]
-			curNetIn := acc.TotalIn - acc.TotalOut
-			// 扣除体验金本金，杜绝赛中领取体验金被误算为赛段交易盈利。
-			ownEquity := max(0, val.Equity-acc.BonusPrincipal)
-			bps, profit := model.ComputeSprintReturnBps(e.StartEquity, e.StartNetIn, ownEquity, curNetIn, minBase)
-			list = append(list, scored{entry: e, bps: bps, profit: profit})
+		for i := range entries {
+			e := &entries[i]
+			v := values[e.UserId]
+			e.EndEquity = max(0, v.Value-v.Account.BonusPrincipal)
+			e.EndNetIn = v.Account.TotalIn - v.Account.TotalOut
+			e.ReturnBps, _ = model.ComputeSprintReturnBps(e.StartEquity, e.StartNetIn, e.EndEquity, e.EndNetIn, minBase)
 		}
-		slices.SortFunc(list, func(a, b scored) int {
-			return cmp.Or(cmp.Compare(b.bps, a.bps), cmp.Compare(b.profit, a.profit), cmp.Compare(a.entry.UserId, b.entry.UserId))
-		})
+		if err := model.RankTradeSprintEntries(sprint, entries); err != nil {
+			return nil, nil, err
+		}
+	default:
+		return nil, nil, model.ErrTradeMarkUnavailable
 	}
 
-	split := model.SprintPrizeSplitBps(len(list))
-	distributable := 0
-	if sprint.PrizePool > 0 && len(split) > 0 {
-		fee, _ := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(sprint.PrizePool)).Mul(decimal.NewFromInt(int64(sprint.FeeBps))).Div(decimal.NewFromInt(10000)).Floor())
-		distributable = max(0, sprint.PrizePool-fee)
-	}
-
-	standings := make([]TradeSprintStanding, 0, len(list))
+	standings := make([]TradeSprintStanding, 0, len(entries))
 	var me *TradeSprintStanding
-	for i, item := range list {
-		rank := i + 1
-		prize := item.entry.Prize
-		if sprint.Status == model.TradeSprintStatusOpen && i < len(split) && distributable > 0 {
-			prize, _ = common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(distributable)).Mul(decimal.NewFromInt(int64(split[i]))).Div(decimal.NewFromInt(10000)).Floor())
-		}
-		name := names[item.entry.UserId]
+	for _, e := range entries {
+		name := names[e.UserId]
 		if name == "" {
-			name = fmt.Sprintf("Trader #%d", item.entry.UserId)
+			name = fmt.Sprintf("Trader #%d", e.UserId)
 		}
 		row := TradeSprintStanding{
-			Rank:       rank,
-			UserId:     item.entry.UserId,
+			Rank:       e.FinalRank,
+			UserId:     e.UserId,
 			Name:       name,
-			ReturnRate: float64(item.bps) / 10000.0,
-			Profit:     item.profit,
-			Prize:      prize,
-			Me:         item.entry.UserId == viewerId,
+			ReturnRate: float64(e.ReturnBps) / 10000.0,
+			Profit:     e.Profit(),
+			Prize:      e.Prize,
+			Me:         e.UserId == viewerId,
 		}
 		standings = append(standings, row)
 		if row.Me {
@@ -187,6 +153,10 @@ func GetTradeSprintBoard(viewerId int) ([]TradeSprintView, []model.TradeSprint, 
 		entries, err := model.ListTradeSprintEntries(sprint.Id)
 		if err != nil {
 			return nil, nil, err
+		}
+		if sprint.RuleVersion != model.TradeSprintRuleVersion {
+			active = append(active, TradeSprintView{Sprint: *sprint, Joined: slices.ContainsFunc(entries, func(e model.TradeSprintEntry) bool { return e.UserId == viewerId })})
+			continue
 		}
 		standings, me, err := buildSprintStandings(*sprint, entries, viewerId)
 		if err != nil {
@@ -224,12 +194,14 @@ func JoinCurrentTradeSprint(ctx context.Context, userId int, kind string) (*mode
 		return nil, err
 	}
 	for range 3 {
-		account, valuation, valErr := ValueTradeUserForTransfer(ctx, userId)
+		values, _, valErr := valueSprintEquity(ctx, []int{userId}, true)
+		if errors.Is(valErr, model.ErrTradeValuationStale) {
+			continue
+		}
 		if valErr != nil {
 			return nil, valErr
 		}
-		equity := model.TradeEquity{Value: valuation.Equity, Known: true, Account: account}
-		entry, joinErr := model.JoinTradeSprint(sprint.Id, userId, equity, TradeAccountingMarket())
+		entry, joinErr := model.JoinTradeSprint(sprint.Id, userId, values[userId], TradeAccountingMarket())
 		if errors.Is(joinErr, model.ErrTradeValuationStale) {
 			continue
 		}
@@ -245,6 +217,17 @@ func StartTradeSprints() {
 		return
 	}
 	tradeSprintStartOnce.Do(func() {
+		// 赛段均在整分钟结束。采样独立于补发，避免慢账户占用截止窗口。
+		go func() {
+			for {
+				end := time.Now().Truncate(time.Minute).Add(time.Minute)
+				time.Sleep(time.Until(end.Add(-time.Second)))
+				if err := captureSprintCutoff(end); err != nil {
+					common.SysError(fmt.Sprintf("sprint cutoff %d: %v", end.Unix(), err))
+				}
+				time.Sleep(time.Until(end))
+			}
+		}()
 		go func() {
 			ticker := time.NewTicker(15 * time.Second)
 			defer ticker.Stop()
@@ -255,115 +238,67 @@ func StartTradeSprints() {
 	})
 }
 
+func captureSprintCutoff(end time.Time) error {
+	var sprints []model.TradeSprint
+	if err := model.DB.Where("end_time = ? AND status = ? AND rule_version = ? AND participants >= 2",
+		end.Unix(), model.TradeSprintStatusOpen, model.TradeSprintRuleVersion).Find(&sprints).Error; err != nil {
+		return err
+	}
+	users := map[int]bool{}
+	for _, sprint := range sprints {
+		entries, err := model.ListTradeSprintEntries(sprint.Id)
+		if err != nil {
+			return err
+		}
+		if len(entries) != sprint.Participants {
+			return model.ErrTradeValuationStale
+		}
+		for _, e := range entries {
+			users[e.UserId] = true
+		}
+	}
+	if len(users) == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), end)
+	defer cancel()
+	values, sampledAt, err := valueSprintEquity(ctx, slices.Collect(maps.Keys(users)), false)
+	if err != nil {
+		return err
+	}
+	// 定价和持仓读取均须在右端点之前完成。等待时不持有数据库锁。
+	if !time.Now().Before(end) {
+		return model.ErrTradeValuationStale
+	}
+	time.Sleep(time.Until(end))
+	return model.FreezeTradeSprintEntries(end.Unix(), sampledAt, values)
+}
+
 func settleEndedSprints() {
 	if !model.DB.Migrator().HasTable(&model.TradeSprint{}) {
 		return
 	}
-	if err := model.RecoverPendingTradeSprintEntries(50); err != nil {
-		common.SysError("sprint settlement recovery: " + err.Error())
-	}
-	now := common.GetTimestamp()
 	var ended []model.TradeSprint
-	if err := model.DB.Where("status = ? AND end_time <= ?", model.TradeSprintStatusOpen, now).Limit(20).Find(&ended).Error; err != nil {
+	// 预留一个轮询周期给截止事务。错过采样的场次只能待核对，禁止按当前行情追算。
+	if err := model.DB.Where("status = ? AND rule_version = ? AND end_time <= ?", model.TradeSprintStatusOpen, model.TradeSprintRuleVersion, common.GetTimestamp()-15).
+		Order("end_time, id").Find(&ended).Error; err != nil {
 		common.SysError("sprint settlement scan: " + err.Error())
 		return
 	}
-	perUsd, err := model.TradeQuotaPerUsd()
-	if err != nil {
-		return
-	}
-	minBase, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(model.TradeSprintMinEquityUsd).Mul(decimal.NewFromInt(int64(perUsd))))
-	if err != nil {
-		return
-	}
 	for _, sprint := range ended {
-		entries, err := model.ListTradeSprintEntries(sprint.Id)
-		if err != nil {
-			continue
-		}
-		if len(entries) == 0 {
-			_ = model.SettleTradeSprint(sprint.Id, nil)
-			continue
-		}
-		// 人数不足 2 人：100% 退还报名费，不扣抽成。
-		if len(entries) < 2 {
-			rows := make([]model.TradeSprintSettlementRow, len(entries))
-			for i, e := range entries {
-				rows[i] = model.TradeSprintSettlementRow{
-					EntryId:   e.Id,
-					UserId:    e.UserId,
-					EndEquity: e.StartEquity,
-					EndNetIn:  e.StartNetIn,
-					FinalRank: 1,
-					Prize:     e.EntryFee,
-					Refund:    true,
+		if err := model.SettleTradeSprint(sprint.Id); err != nil {
+			common.SysError(fmt.Sprintf("sprint settle %d: %v", sprint.Id, err))
+			if errors.Is(err, model.ErrTradeMarkUnavailable) {
+				// 未采集到截止行情的场次不能在后续轮询中恢复。再次检查未冻结条件，避免覆盖迟到的截止事务。
+				missing := model.DB.Model(&model.TradeSprintEntry{}).Select("id").Where("sprint_id = ? AND frozen_at IS NULL", sprint.Id)
+				if reviewErr := model.DB.Model(&model.TradeSprint{}).Where("id = ? AND status = ? AND EXISTS (?)", sprint.Id, model.TradeSprintStatusOpen, missing).
+					Update("status", model.TradeSprintStatusReview).Error; reviewErr != nil {
+					common.SysError(fmt.Sprintf("sprint review %d: %v", sprint.Id, reviewErr))
 				}
 			}
-			if err := model.SettleTradeSprint(sprint.Id, rows); err != nil {
-				common.SysError(fmt.Sprintf("sprint refund %d: %v", sprint.Id, err))
-			}
-			continue
 		}
-
-		userIds := make([]int, len(entries))
-		for i, e := range entries {
-			userIds[i] = e.UserId
-		}
-		var accounts []model.TradeAccount
-		if err := model.DB.Where("user_id IN ?", userIds).Find(&accounts).Error; err != nil {
-			continue
-		}
-		valuations, err := valueTradeAccounts(accounts)
-		if err != nil {
-			continue
-		}
-		byUserAcc := make(map[int]model.TradeAccount, len(accounts))
-		byUserVal := make(map[int]TradeValuation, len(accounts))
-		for i, acc := range accounts {
-			byUserAcc[acc.UserId] = acc
-			byUserVal[acc.UserId] = valuations[i]
-		}
-		type scored struct {
-			entry     model.TradeSprintEntry
-			endEquity int
-			endNetIn  int
-			bps       int64
-			profit    int
-		}
-		list := make([]scored, 0, len(entries))
-		for _, e := range entries {
-			acc := byUserAcc[e.UserId]
-			val := byUserVal[e.UserId]
-			curNetIn := acc.TotalIn - acc.TotalOut
-			ownEquity := max(0, val.Equity-acc.BonusPrincipal)
-			bps, profit := model.ComputeSprintReturnBps(e.StartEquity, e.StartNetIn, ownEquity, curNetIn, minBase)
-			list = append(list, scored{entry: e, endEquity: ownEquity, endNetIn: curNetIn, bps: bps, profit: profit})
-		}
-		slices.SortFunc(list, func(a, b scored) int {
-			return cmp.Or(cmp.Compare(b.bps, a.bps), cmp.Compare(b.profit, a.profit), cmp.Compare(a.entry.UserId, b.entry.UserId))
-		})
-
-		split := model.SprintPrizeSplitBps(len(list))
-		fee, _ := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(sprint.PrizePool)).Mul(decimal.NewFromInt(int64(sprint.FeeBps))).Div(decimal.NewFromInt(10000)).Floor())
-		distributable := max(0, sprint.PrizePool-fee)
-		rows := make([]model.TradeSprintSettlementRow, len(list))
-		for i, item := range list {
-			prize := 0
-			if i < len(split) && distributable > 0 {
-				prize, _ = common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(distributable)).Mul(decimal.NewFromInt(int64(split[i]))).Div(decimal.NewFromInt(10000)).Floor())
-			}
-			rows[i] = model.TradeSprintSettlementRow{
-				EntryId:   item.entry.Id,
-				UserId:    item.entry.UserId,
-				EndEquity: item.endEquity,
-				EndNetIn:  item.endNetIn,
-				ReturnBps: item.bps,
-				FinalRank: i + 1,
-				Prize:     prize,
-			}
-		}
-		if err := model.SettleTradeSprint(sprint.Id, rows); err != nil {
-			common.SysError(fmt.Sprintf("sprint settle %d: %v", sprint.Id, err))
-		}
+	}
+	if err := model.RecoverPendingTradeSprintEntries(50); err != nil {
+		common.SysError("sprint settlement recovery: " + err.Error())
 	}
 }

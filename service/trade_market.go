@@ -42,18 +42,20 @@ type TradeMarket struct {
 	// stream 是盘口所在的连接，下单前在它上面确认盘口是最新的。
 	stream tradeSyncer
 	// bookSyncedAt 是同一代连接最近一次ping/pong确认的时间；盘口没变化不等于数据过期。
-	bookSyncedAt time.Time
+	bookSyncedAt    time.Time
+	bookConnectedAt time.Time
 	// connected 表示盘口连接连着；dataConnected 表示合约的 /market 连接连着，现货只有一条连接，与 connected 相同。
-	connected     bool
-	dataConnected bool
-	books         map[string]*tradeBook
-	tickers       map[string]binance.Ticker
-	klines        map[string]binance.Kline
-	marks         map[string]tradeMark
-	rules         map[string]binance.SymbolInfo
-	rulesAt       time.Time
-	lastError     string
-	errorAt       int64
+	connected       bool
+	dataConnected   bool
+	dataConnectedAt time.Time
+	books           map[string]*tradeBook
+	tickers         map[string]binance.Ticker
+	klines          map[string]binance.Kline
+	marks           map[string]tradeMark
+	rules           map[string]binance.SymbolInfo
+	rulesAt         time.Time
+	lastError       string
+	errorAt         int64
 	// positionSymbols 是还有人持仓的合约，定时从数据库读：合约关掉以后这些合约也要连着。
 	positionSymbols   []string
 	positionSymbolsAt time.Time
@@ -388,12 +390,14 @@ func (h *tradeStreamHandler) OnConnected(connected bool) {
 	}
 	if h.part&tradeStreamBook != 0 {
 		m.connected = connected
+		m.bookConnectedAt = time.Now()
 		m.bookSyncedAt = time.Time{}
 		// 断线期间盘口可能变了却收不到推送，旧盘口不能再用来成交；重连后重新拉一份。
 		m.books = map[string]*tradeBook{}
 	}
 	if h.part&tradeStreamData != 0 {
 		m.dataConnected = connected
+		m.dataConnectedAt = time.Now()
 	}
 	m.mu.Unlock()
 	m.markAllDirty()
@@ -607,7 +611,7 @@ func (m *TradeMarket) recordTaken(symbol string, version int64, side tradesim.Si
 // since 之前推出的盘口变化都已经读到。最多等 staleMs 毫秒，等不到返回 ErrTradeMarketStale。
 func (m *TradeMarket) awaitFreshBook(ctx context.Context, since time.Time, staleMs int) error {
 	m.mu.RLock()
-	stream, connected, generation := m.stream, m.connected, m.generation
+	stream, connected, generation, connectedAt := m.stream, m.connected, m.generation, m.bookConnectedAt
 	m.mu.RUnlock()
 	if stream == nil || !connected {
 		return ErrTradeMarketUnavailable
@@ -628,7 +632,7 @@ func (m *TradeMarket) awaitFreshBook(ctx context.Context, since time.Time, stale
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.connected || m.generation != generation || m.stream != stream {
+	if !m.connected || m.generation != generation || m.stream != stream || m.bookConnectedAt != connectedAt {
 		return ErrTradeMarketStale
 	}
 	m.bookSyncedAt = time.Now()
@@ -660,6 +664,10 @@ func (m *TradeMarket) LastPrice(symbol string) (decimal.Decimal, bool) {
 func (m *TradeMarket) FreshMidPrice(symbol string) (mid decimal.Decimal, spreadBps decimal.Decimal, ok bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	return m.midPriceLocked(symbol)
+}
+
+func (m *TradeMarket) midPriceLocked(symbol string) (mid decimal.Decimal, spreadBps decimal.Decimal, ok bool) {
 	if !m.connected {
 		return decimal.Zero, decimal.Zero, false
 	}

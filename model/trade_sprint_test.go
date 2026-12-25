@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +27,8 @@ func TestComputeSprintReturnBpsNeutralizesDeposits(t *testing.T) {
 	assert.Equal(t, tradeUsd(100), profit)
 }
 
-func TestTradeSprintJoinAndSettlement(t *testing.T) {
+func setupSprintTest(t *testing.T) {
+	t.Helper()
 	require.NoError(t, DB.AutoMigrate(&TradeSprint{}, &TradeSprintEntry{}))
 	truncateTables(t)
 	t.Cleanup(func() {
@@ -34,6 +36,10 @@ func TestTradeSprintJoinAndSettlement(t *testing.T) {
 		require.NoError(t, DB.Where("1 = 1").Delete(&TradeSprint{}).Error)
 	})
 
+}
+
+func TestTradeSprintJoinAndSettlement(t *testing.T) {
+	setupSprintTest(t)
 	seedTradeFuturesAccount(t, 7201, 100)
 	seedTradeFuturesAccount(t, 7202, 15) // 扣 10 报名费后只剩 5 < 10 最低留存
 	seedTradeFuturesAccount(t, 7203, 100)
@@ -96,21 +102,98 @@ func TestTradeSprintJoinAndSettlement(t *testing.T) {
 	require.NoError(t, err)
 
 	// 两人参赛，奖池 20 USDT，扣 5% = 19 USDT；按 70%/30% 分得 13.3 / 5.7。
-	rows := []TradeSprintSettlementRow{
-		{EntryId: e1.Id, UserId: 7201, EndEquity: tradeUsd(110), EndNetIn: tradeUsd(100), ReturnBps: 2222, FinalRank: 1, Prize: tradeUsd(13.3)},
-		{EntryId: e3.Id, UserId: 7203, EndEquity: tradeUsd(95), EndNetIn: tradeUsd(100), ReturnBps: 556, FinalRank: 2, Prize: tradeUsd(5.7)},
-	}
-	require.NoError(t, SettleTradeSprint(sprint.Id, rows))
-	require.NoError(t, SettleTradeSprint(sprint.Id, rows)) // 幂等
-	assert.Equal(t, tradeUsd(90+13.3), tradeTestAccount(t, 7201).Cash)
-	assert.Equal(t, tradeUsd(90+5.7), tradeTestAccount(t, 7203).Cash)
+	end := now - 1
+	require.NoError(t, DB.Model(sprint).Update("end_time", end).Error)
+	v1, v3 := equityOf(7201), equityOf(7203)
+	v1.Value, v3.Value = tradeUsd(110), tradeUsd(95)
+	require.NoError(t, FreezeTradeSprintEntries(end, end-1, map[int]TradeEquity{7201: v1, 7203: v3}))
+	require.NoError(t, SettleTradeSprint(sprint.Id))
+	require.NoError(t, SettleTradeSprint(sprint.Id))
+	require.NoError(t, RecoverPendingTradeSprintEntries(1))
+	require.NoError(t, RecoverPendingTradeSprintEntries(1))
+	assert.Equal(t, tradeUsd(103.3), tradeTestAccount(t, 7201).Cash)
+	assert.Equal(t, tradeUsd(95.7), tradeTestAccount(t, 7203).Cash)
+	require.NoError(t, DB.First(e1, e1.Id).Error)
+	require.NoError(t, DB.First(e3, e3.Id).Error)
+	assert.Equal(t, int64(2222), e1.ReturnBps)
+	assert.Equal(t, int64(556), e3.ReturnBps)
+	assert.Equal(t, TradeSprintEntrySettled, e3.Status)
+}
 
-	// 模拟崩溃恢复：将一条记录置回 paying，RecoverPendingTradeSprintEntries 补发一次并落库为 settled。
-	require.NoError(t, DB.Model(&TradeSprintEntry{}).Where("id = ?", e3.Id).Update("status", TradeSprintEntryPaying).Error)
-	beforeCash := tradeTestAccount(t, 7203).Cash
-	require.NoError(t, RecoverPendingTradeSprintEntries(10))
-	assert.Equal(t, beforeCash+tradeUsd(5.7), tradeTestAccount(t, 7203).Cash)
-	var recovered TradeSprintEntry
-	require.NoError(t, DB.First(&recovered, e3.Id).Error)
-	assert.Equal(t, TradeSprintEntrySettled, recovered.Status)
+func TestFreezeTradeSprintEntriesRequiresCompleteSnapshot(t *testing.T) {
+	setupSprintTest(t)
+	const end = int64(1700000000)
+	sprint := TradeSprint{PeriodKey: "cutoff", Kind: TradeSprintKind4H, RuleVersion: TradeSprintRuleVersion, Status: TradeSprintStatusOpen, EndTime: end, Participants: 2, EntryFee: 10, PrizePool: 20}
+	require.NoError(t, DB.Create(&sprint).Error)
+	entries := []TradeSprintEntry{
+		{SprintId: sprint.Id, UserId: 1, Status: TradeSprintEntryActive, EntryFee: 10},
+		{SprintId: sprint.Id, UserId: 2, Status: TradeSprintEntryActive, EntryFee: 10},
+	}
+	require.NoError(t, DB.Create(&entries).Error)
+	accounts := []TradeAccount{{UserId: 1, Cash: 50}, {UserId: 2, Cash: 55}}
+	require.NoError(t, DB.Create(&accounts).Error)
+	vals := map[int]TradeEquity{1: {Account: accounts[0], Value: 50, Known: true}}
+	require.ErrorIs(t, FreezeTradeSprintEntries(end, end-1, vals), ErrTradeValuationStale)
+	vals[2] = TradeEquity{Account: accounts[1], Value: 55, Known: true}
+	require.ErrorIs(t, FreezeTradeSprintEntries(end, end, vals), ErrTradeValuationStale)
+	require.NoError(t, DB.Model(&accounts[1]).Update("asset_version", 1).Error)
+	require.ErrorIs(t, FreezeTradeSprintEntries(end, end-1, vals), ErrTradeValuationStale)
+	require.ErrorIs(t, SettleTradeSprint(sprint.Id), ErrTradeMarkUnavailable)
+	var count int64
+	require.NoError(t, DB.Model(&TradeSprintEntry{}).Where("frozen_at IS NOT NULL OR status <> ?", TradeSprintEntryActive).Count(&count).Error)
+	assert.Zero(t, count)
+	require.NoError(t, DB.First(&accounts[1], 2).Error)
+	vals[2] = TradeEquity{Account: accounts[1], Value: 60, Known: true}
+	require.NoError(t, FreezeTradeSprintEntries(end, end-1, vals))
+	require.NoError(t, FreezeTradeSprintEntries(end, end-1, nil))
+	frozen, err := ListTradeSprintEntries(sprint.Id)
+	require.NoError(t, err)
+	require.Len(t, frozen, 2)
+	assert.Equal(t, 60, frozen[1].EndEquity)
+	require.NoError(t, DB.Model(&sprint).Update("participants", 3).Error)
+	require.ErrorIs(t, SettleTradeSprint(sprint.Id), ErrTradeValuationStale)
+	require.NoError(t, DB.Model(&TradeLedger{}).Where("type = ?", TradeLedgerSprintPrize).Count(&count).Error)
+	assert.Zero(t, count)
+}
+
+func TestSprintPayoutFailureIsolation(t *testing.T) {
+	setupSprintTest(t)
+	sprints := []TradeSprint{
+		{PeriodKey: "prize", Kind: TradeSprintKind4H, Status: TradeSprintStatusPaying, Participants: 2, RuleVersion: TradeSprintRuleVersion},
+		{PeriodKey: "refund", Kind: TradeSprintKindDaily, Status: TradeSprintStatusPaying, Participants: 1, RuleVersion: TradeSprintRuleVersion},
+		{PeriodKey: "legacy", Kind: TradeSprintKindDaily, Status: TradeSprintStatusSettled, Participants: 2},
+	}
+	require.NoError(t, DB.Create(&sprints).Error)
+	entries := []TradeSprintEntry{
+		{SprintId: sprints[0].Id, UserId: 1, Prize: 10, Status: TradeSprintEntryPaying},
+		{SprintId: sprints[0].Id, UserId: 2, Prize: 5, Status: TradeSprintEntryPaying},
+		{SprintId: sprints[1].Id, UserId: 3, EntryFee: 4, Prize: 4, Status: TradeSprintEntryRefunding},
+		{SprintId: sprints[2].Id, UserId: 1, Status: TradeSprintEntrySettled},
+		{SprintId: sprints[2].Id, UserId: 2, Status: TradeSprintEntryActive},
+	}
+	require.NoError(t, DB.Create(&entries).Error)
+	require.NoError(t, DB.Create(&[]TradeAccount{{UserId: 1, Cash: common.MaxQuota - 10}, {UserId: 2, Cash: 30}, {UserId: 3, Cash: 40}}).Error)
+	require.ErrorIs(t, RecoverPendingTradeSprintEntries(1), ErrTradeAmountInvalid)
+	assert.Equal(t, common.MaxQuota-10, tradeTestAccount(t, 1).Cash)
+	assert.Equal(t, 35, tradeTestAccount(t, 2).Cash)
+	assert.Equal(t, 44, tradeTestAccount(t, 3).Cash)
+	require.NoError(t, DB.First(&sprints[2], sprints[2].Id).Error)
+	assert.Equal(t, TradeSprintStatusReview, sprints[2].Status)
+	require.NoError(t, DB.First(&entries[0], entries[0].Id).Error)
+	assert.Equal(t, TradeSprintEntryPaying, entries[0].Status)
+	require.NoError(t, DB.Model(&TradeAccount{}).Where("user_id = ?", 1).Update("cash", 20).Error)
+	require.NoError(t, RecoverPendingTradeSprintEntries(1))
+	require.NoError(t, RecoverPendingTradeSprintEntries(1))
+	assert.Equal(t, 30, tradeTestAccount(t, 1).Cash)
+	assert.Equal(t, 35, tradeTestAccount(t, 2).Cash)
+	assert.Equal(t, 44, tradeTestAccount(t, 3).Cash)
+	var ledgers []TradeLedger
+	require.NoError(t, DB.Where("amount > 0").Order("user_id").Find(&ledgers).Error)
+	require.Len(t, ledgers, 3)
+	for i, row := range ledgers {
+		assert.Equal(t, entries[i].Id, row.OrderId)
+		assert.Equal(t, entries[i].UserId, row.UserId)
+		assert.Equal(t, entries[i].Prize, row.Amount)
+	}
+	assert.Equal(t, TradeLedgerSprintRefund, ledgers[2].Type)
 }
