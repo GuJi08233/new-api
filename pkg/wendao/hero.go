@@ -140,6 +140,9 @@ type HeroAction struct {
 	Beast   int      `json:"beast"`
 	Name    string   `json:"name"`
 	Option  string   `json:"option"`
+	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
+	Day          string `json:"day,omitempty"`
+	EncounterKey string `json:"encounter_key,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId   string `json:"request_id,omitempty"`
 	BattleToken string `json:"battle_token,omitempty"`
@@ -454,6 +457,9 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h == nil {
 		return nil, ErrUnavailable
 	}
+	if h.Day > day && TideOfDay(h.Day).Key != "" {
+		return nil, ErrUnavailable
+	}
 	if h.Day != day {
 		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
 	}
@@ -525,7 +531,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "reset_meridians":
 		more, err = h.resetMeridians(s, a.UsePill)
 	case "resolve_tide_encounter":
-		more, err = h.resolveTideEncounter(s, a.Option, day)
+		more, err = h.resolveTideEncounter(s, a, day)
 	case "claim_achieve":
 		more, err = sv.claimAchieve(a.Item, now)
 	case "set_title":

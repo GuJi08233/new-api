@@ -4,8 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // testAllianceBoss 是测试用的周 Boss：每名成员 100 血，击杀奖励 10 灵石、1 声望、1 颗丹。
@@ -288,5 +290,112 @@ func TestSectAllianceMilestonesPersonalAndCrossAllianceGuard(t *testing.T) {
 		default:
 			assert.Empty(t, hit.PersonalGained)
 		}
+	}
+}
+
+const vaultTestUser = 3150
+
+func setupVault(t *testing.T) {
+	t.Helper()
+	truncateTables(t)
+	seedGameUser(t, vaultTestUser, 0)
+	save := &wendao.Save{Sect: wendao.NewSect(1, 0)}
+	data, err := save.Encode()
+	require.NoError(t, err)
+	alliance, err := CreateSectAlliance(vaultTestUser, "藏宝盟", "2027-W01", testAllianceBoss, func(string) (string, SectAllianceCarry, error) {
+		return data, SectAllianceCarry{}, nil
+	})
+	require.NoError(t, err)
+	require.NoError(t, DB.Model(alliance).Update("level", 3).Error)
+	require.NoError(t, DB.Model(&SectAllianceMember{}).Where("user_id = ?", vaultTestUser).Update("contribution", 500).Error)
+}
+
+func redeemVaultItem(id, item string) error {
+	_, _, err := RedeemSectAllianceVault(vaultTestUser, func(data string, level int, contribution int64) (string, int64, error) {
+		var good wendao.AllianceVaultGood
+		updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(id, item, 1); err != nil {
+				return err
+			}
+			var err error
+			good, _, err = save.RedeemAllianceVault(item, level, contribution, "2027-W01")
+			return err
+		})
+		return updated, good.Cost, err
+	})
+	return err
+}
+
+func TestVaultMemberWriteFailureRollsBackReceipt(t *testing.T) {
+	setupVault(t)
+	var before, after GameSave
+	require.NoError(t, DB.Where("user_id = ? AND game = ?", vaultTestUser, sectGameKey).First(&before).Error)
+	writeErr := errors.New("member write failed")
+	const callback = "vault-member-write-fault"
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*SectAllianceMember); ok {
+			tx.AddError(writeErr)
+		}
+	}))
+	err := redeemVaultItem("purchase", "vault_lotus")
+	require.NoError(t, DB.Callback().Update().Remove(callback))
+	require.ErrorIs(t, err, writeErr)
+	require.NoError(t, DB.Where("user_id = ? AND game = ?", vaultTestUser, sectGameKey).First(&after).Error)
+	assert.Equal(t, before, after, "version, inventory, cap and receipt must roll back together")
+	_, member, err := GetSectAllianceOf(vaultTestUser)
+	require.NoError(t, err)
+	assert.Equal(t, int64(500), member.Contribution)
+	require.NoError(t, redeemVaultItem("purchase", "vault_lotus"))
+	require.ErrorIs(t, redeemVaultItem("purchase", "vault_lotus"), wendao.ErrReplayed)
+	_, member, err = GetSectAllianceOf(vaultTestUser)
+	require.NoError(t, err)
+	assert.Equal(t, int64(320), member.Contribution)
+}
+
+func TestVaultConcurrentLastPurchase(t *testing.T) {
+	for _, tc := range []struct {
+		name, secondID, secondItem string
+		wantErr                    error
+	}{
+		{"same request", "first", "vault_lotus", wendao.ErrReplayed},
+		{"last lotus", "second", "vault_lotus", wendao.ErrUnavailable},
+		{"different goods", "second", "vault_qi", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupVault(t)
+			start, results := make(chan struct{}), make(chan error, 2)
+			for id, item := range []string{"vault_lotus", tc.secondItem} {
+				requestID := "first"
+				if id == 1 {
+					requestID = tc.secondID
+				}
+				go func() {
+					<-start
+					results <- redeemVaultItem(requestID, item)
+				}()
+			}
+			close(start)
+			first, second := <-results, <-results
+			if first != nil {
+				first, second = second, first
+			}
+			require.NoError(t, first)
+			require.ErrorIs(t, second, tc.wantErr)
+			data, err := GetGameSave(vaultTestUser, sectGameKey)
+			require.NoError(t, err)
+			save, err := wendao.ParseSave(data)
+			require.NoError(t, err)
+			_, member, err := GetSectAllianceOf(vaultTestUser)
+			require.NoError(t, err)
+			want := map[string]int{"vault_lotus": 1}
+			if tc.secondItem == "vault_qi" {
+				want["vault_qi"] = 1
+			}
+			assert.Equal(t, want, save.Sect.AllianceVaultBought("2027-W01"))
+			assert.Equal(t, 1, save.Sect.Rare[wendao.RareLotus])
+			assert.Equal(t, 2*want["vault_qi"], save.Sect.Pills[wendao.PillQi])
+			assert.Equal(t, int64(320-50*want["vault_qi"]), member.Contribution)
+			assert.Len(t, save.Receipts, len(want))
+		})
 	}
 }

@@ -71,7 +71,11 @@ func syncSectAllianceBossSave(data string, m *model.SectAllianceMember) (string,
 
 // sectAllianceWeek 是周 Boss 所在的周，按服务器本地时间的 ISO 周计算(与游戏中心按本地 0 点切日一致)。
 func sectAllianceWeek() string {
-	year, week := time.Now().ISOWeek()
+	return sectAllianceWeekAt(wendaoNow())
+}
+
+func sectAllianceWeekAt(at time.Time) string {
+	year, week := at.ISOWeek()
 	return fmt.Sprintf("%d-W%02d", year, week)
 }
 
@@ -110,12 +114,15 @@ func updateSectSave(data string, edit func(s *wendao.Sect) error) (string, error
 	})
 }
 
-// sectAllianceView 是仙盟页：自己所在的仙盟(成员、周 Boss、升级要的盟资)，没有入盟时列出现有的仙盟。
-func sectAllianceView(userId int) (gin.H, error) {
-	alliance, member, err := model.GetSectAllianceOf(userId)
-	if err != nil {
-		return nil, err
-	}
+// 读页面可能失败，已提交的兑换也可以直接使用事务里的快照组装旧版页面。
+type sectAllianceSnapshot struct {
+	at       time.Time
+	alliance *model.SectAlliance
+	member   *model.SectAllianceMember
+	save     *wendao.Save
+}
+
+func sectAllianceBaseView(userId int, at time.Time) gin.H {
 	rules := gin.H{
 		"create_cost":     wendao.AllianceCreateCost,
 		"min_hall":        wendao.AllianceMinHall,
@@ -127,8 +134,30 @@ func sectAllianceView(userId int) (gin.H, error) {
 		"assist_reward":   wendao.AllianceAssistReward,
 		"assist_funds":    wendao.AllianceAssistFunds,
 	}
-	day := gameCenterDay()
-	view := gin.H{"rules": rules, "self": userId, "day": day, "week": sectAllianceWeek()}
+	return gin.H{"rules": rules, "self": userId, "day": model.GameCenterDay(at), "week": sectAllianceWeekAt(at)}
+}
+
+// sectAllianceView 是仙盟页：自己所在的仙盟(成员、周 Boss、升级要的盟资)，没有入盟时列出现有的仙盟。
+func sectAllianceView(userId int, includeSect bool) (gin.H, error) {
+	alliance, member, err := model.GetSectAllianceOf(userId)
+	if err != nil {
+		return nil, err
+	}
+	at := wendaoNow()
+	view := sectAllianceBaseView(userId, at)
+	var save *wendao.Save
+	if alliance != nil || includeSect {
+		save, err = loadWendaoSave(userId)
+		if err != nil {
+			return nil, err
+		}
+		if alliance != nil && save.Sect == nil {
+			return nil, wendao.ErrUnavailable
+		}
+		if includeSect && save.Sect != nil {
+			view["sect"] = save.Sect.View(at.Unix())
+		}
+	}
 	if alliance == nil {
 		list, err := model.ListSectAlliances(sectAllianceList)
 		if err != nil {
@@ -161,8 +190,16 @@ func sectAllianceView(userId int) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
+	snapshot := sectAllianceSnapshot{at: at, alliance: alliance, member: member, save: save}
+	snapshot.populate(view, members, names)
+	return view, nil
+}
+
+func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAllianceMember, names map[int]string) {
+	alliance, member, save := snapshot.alliance, snapshot.member, snapshot.save
+	day := model.GameCenterDay(snapshot.at)
 	// 页面上按本周显示：还没换周的仙盟，周 Boss 视同已经换过(满血、等级按上周是否击杀、轮换新机制)，成员的本周伤害与目标视同清零。
-	week := sectAllianceWeek()
+	week := sectAllianceWeekAt(snapshot.at)
 	level, hp, maxHp, kind, stageMask := alliance.BossLevel, alliance.BossHp, alliance.BossMaxHp, alliance.BossKind, alliance.BossStageMask
 	if alliance.Week != week {
 		if alliance.Week != "" && alliance.BossHp <= 0 {
@@ -189,7 +226,7 @@ func sectAllianceView(userId int) (gin.H, error) {
 		memberAttacks = append(memberAttacks, members[i].WeekAttacks)
 		if members[i].WeekDamage > 0 {
 			attackers++
-			if members[i].UserId != userId {
+			if members[i].UserId != member.UserId {
 				otherAttackers++
 			}
 		}
@@ -222,18 +259,8 @@ func sectAllianceView(userId int) (gin.H, error) {
 		"attackers": attackers, "other_attackers": otherAttackers,
 		"my_attacks": myAttacks, "stages": stages, "personal": personal,
 	}
-	assistUsed, assistedIds := 0, []int{}
-	vaultBought := map[string]int{}
-	hasHero := false
-	if saveData, saveErr := model.GetGameSave(userId, wendao.SaveKey); saveErr == nil {
-		if save, parseErr := wendao.ParseSave(saveData); parseErr == nil && save != nil {
-			if save.Sect != nil {
-				assistUsed, assistedIds = save.Sect.AllianceAssistState(day)
-				vaultBought = save.Sect.AllianceVaultBought(week)
-			}
-			hasHero = save.Hero != nil
-		}
-	}
+	assistUsed, assistedIds := save.Sect.AllianceAssistState(day)
+	vaultBought := save.Sect.AllianceVaultBought(week)
 	vault := make([]gin.H, 0, len(wendao.AllianceVaultGoods))
 	for _, g := range wendao.AllianceVaultGoods {
 		bought := vaultBought[g.Id]
@@ -263,15 +290,14 @@ func sectAllianceView(userId int) (gin.H, error) {
 	view["assisted_ids"] = assistedIds
 	view["vault"] = vault
 	view["vault_bought"] = vaultBought
-	view["has_hero"] = hasHero
-	return view, nil
+	view["has_hero"] = save.Hero != nil
 }
 
 func getSectAlliance(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	view, err := sectAllianceView(c.GetInt("id"))
+	view, err := sectAllianceView(c.GetInt("id"), false)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -281,22 +307,13 @@ func getSectAlliance(c *gin.Context) {
 
 // respondSectAlliance 在一次仙盟操作之后回应最新的仙盟页，以及(改了宗门时)最新的宗门。
 func respondSectAlliance(c *gin.Context, extra gin.H) {
-	userId := c.GetInt("id")
-	view, err := sectAllianceView(userId)
+	view, err := sectAllianceView(c.GetInt("id"), true)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	for key, value := range extra {
 		view[key] = value
-	}
-	data, err := model.GetGameSave(userId, wendao.SaveKey)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if s, err := wendao.ParseSect(data); err == nil && s != nil {
-		view["sect"] = s.View(common.GetTimestamp())
 	}
 	common.ApiSuccess(c, view)
 }
@@ -517,8 +534,9 @@ func buySectAllianceVault(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Item      string `json:"item"`
-		RequestId string `json:"request_id,omitempty"`
+		SupportsRefresh bool   `json:"supports_refresh,omitempty"`
+		Item            string `json:"item"`
+		RequestId       string `json:"request_id,omitempty"`
 	}
 	if decodeGameRequest(c, &req) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -536,14 +554,14 @@ func buySectAllianceVault(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	week := sectAllianceWeek()
+	userId := c.GetInt("id")
+	var snapshot sectAllianceSnapshot
 	var evs []wendao.Ev
-	var heroEssence int
-	hasHeroEssence := false
-	_, _, err = model.RedeemSectAllianceVault(c.GetInt("id"), func(data string, allianceLevel int, contribution int64) (string, int64, error) {
-		var cost int64
+	snapshot.alliance, snapshot.member, err = model.RedeemSectAllianceVault(userId, func(data string, allianceLevel int, contribution int64) (string, int64, error) {
+		snapshot.at = wendaoNow()
+		now := snapshot.at.Unix()
 		updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+			snapshot.save = save
 			if err := save.Admit(req.RequestId, sum, now); err != nil {
 				return err
 			}
@@ -552,36 +570,47 @@ func buySectAllianceVault(c *gin.Context) {
 			}
 			save.Sect.Tick(now)
 			save.TickHero(now)
-			redeemed, redeemedEvs, redeemErr := save.RedeemAllianceVault(req.Item, allianceLevel, contribution, week)
-			if redeemErr != nil {
-				return redeemErr
-			}
-			cost = redeemed.Cost
-			evs = redeemedEvs
-			if save.Hero != nil {
-				heroEssence = save.Hero.Essence
-				hasHeroEssence = true
-			}
-			return nil
+			var redeemErr error
+			_, evs, redeemErr = save.RedeemAllianceVault(good.Id, allianceLevel, contribution, sectAllianceWeekAt(snapshot.at))
+			return redeemErr
 		})
-		return updated, cost, err
+		return updated, good.Cost, err
 	})
-	if errors.Is(err, wendao.ErrReplayed) {
-		respondSectAlliance(c, gin.H{"replayed": true, "events": []wendao.Ev{}, "vault_item": good.Id})
-		return
-	}
-	if err != nil {
+	replayed := errors.Is(err, wendao.ErrReplayed)
+	if err != nil && !replayed {
 		respondAllianceError(c, err)
 		return
 	}
-	if evs == nil {
-		evs = []wendao.Ev{}
+
+	// 购买已提交或有有效收据。刷新失败只影响视图，不能把它报成可重新购买的失败。
+	view, readErr := sectAllianceView(userId, true)
+	if readErr != nil {
+		view = gin.H{}
+		if !req.SupportsRefresh {
+			// 旧页面直接替换整个视图，使用锁内快照，成员列表至少包含自己。
+			view = sectAllianceBaseView(userId, snapshot.at)
+			snapshot.populate(view, []model.SectAllianceMember{*snapshot.member}, map[int]string{})
+			if snapshot.save.Sect != nil {
+				view["sect"] = snapshot.save.Sect.View(snapshot.at.Unix())
+			}
+		} else if !replayed {
+			week := sectAllianceWeekAt(snapshot.at)
+			view["member"] = snapshot.member
+			view["week"] = week
+			view["vault_bought"] = snapshot.save.Sect.AllianceVaultBought(week)
+		}
+		view["refresh_required"] = true
 	}
-	extra := gin.H{"events": evs, "vault_item": good.Id}
-	if hasHeroEssence {
-		extra["hero_essence"] = heroEssence
+	view["vault_item"] = good.Id
+	if replayed {
+		view["replayed"], view["events"] = true, []wendao.Ev{}
+	} else {
+		view["vault_cost"], view["events"] = good.Cost, evs
+		if snapshot.save.Hero != nil {
+			view["hero_essence"] = snapshot.save.Hero.Essence
+		}
 	}
-	respondSectAlliance(c, extra)
+	common.ApiSuccess(c, view)
 }
 
 func upgradeSectAlliance(c *gin.Context) {

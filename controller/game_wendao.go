@@ -23,6 +23,9 @@ import (
 
 const wendaoGame = "wendao"
 
+// 历练与藏宝库在存档锁内取一次时间，按同一时刻结算、记收据和判断日周限额。
+var wendaoNow = time.Now
+
 // rollWendaoDaily 把存档里宗门的每日功课换到今天(还没有宗门时什么都不做)。改写问道存档、可能记功课的地方都先调用它。
 func rollWendaoDaily(save *wendao.Save) {
 	now := time.Now()

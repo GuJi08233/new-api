@@ -163,7 +163,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 	assert.Equal(t, 0, viewBefore.Tide.Count)
 
 	// Day 1 (star_surge) 选 a：修为 +80，器魂 +12
-	evs, err := save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, 10, dayStar, 0)
+	evs, err := save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: dayStar, EncounterKey: "stargaze_terrace"}, 10, dayStar, 0)
 	require.NoError(t, err)
 	require.NotEmpty(t, evs)
 	assert.Equal(t, Ev{K: "tide_encounter", S: TideStarSurge}, evs[0])
@@ -174,12 +174,12 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 	assert.True(t, h.View(s, 10, dayStar).Tide.Done)
 
 	// 同一天重复结缘拒绝
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b"}, 20, dayStar, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b", Day: dayStar, EncounterKey: "stargaze_terrace"}, 20, dayStar, 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
 
 	// Day 2 (alchemy_flame) 选 a 灵草不足时不标记完成
 	s.Res.Herb = 10
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, 30, dayAlchemy, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: dayAlchemy, EncounterKey: "wandering_alchemist"}, 30, dayAlchemy, 0)
 	assert.ErrorIs(t, err, ErrCost)
 	assert.Equal(t, dayStar, h.TideDay)
 	assert.Equal(t, 1, h.TideCount)
@@ -188,7 +188,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 	s.Res.Herb = 100
 	stoneBefore := s.Res.Stone
 	qiBefore := s.Pills[PillQi]
-	evs, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, 40, dayAlchemy, 0)
+	evs, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: dayAlchemy, EncounterKey: "wandering_alchemist"}, 40, dayAlchemy, 0)
 	require.NoError(t, err)
 	assert.Equal(t, Ev{K: "tide_encounter", S: TideAlchemyFlame}, evs[0])
 	assert.Equal(t, 60, s.Res.Herb)
@@ -198,7 +198,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 
 	// Day 3 (jade_rain) 选 b：灵石 +85，灵草 +35，朱果 +1
 	stoneBefore, herbBefore, fruitBefore := s.Res.Stone, s.Res.Herb, s.Rare[RareFruit]
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b"}, 50, dayRain, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b", Day: dayRain, EncounterKey: "spirit_rain_sprout"}, 50, dayRain, 0)
 	require.NoError(t, err)
 	assert.Equal(t, stoneBefore+85, s.Res.Stone)
 	assert.Equal(t, herbBefore+35, s.Res.Herb)
@@ -207,7 +207,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 
 	// Day 4 (iron_vein) 选 a：玄铁 +55，器魂 +12
 	oreBefore, essBefore := s.Res.Ore, h.Essence
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, 60, dayIron, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: dayIron, EncounterKey: "ancient_sword_tomb"}, 60, dayIron, 0)
 	require.NoError(t, err)
 	assert.Equal(t, oreBefore+55, s.Res.Ore)
 	assert.Equal(t, essBefore+12, h.Essence)
@@ -215,7 +215,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 
 	// Day 5 (sword_wind) 选 b：器魂 +14，玄铁 +50
 	oreBefore, essBefore = s.Res.Ore, h.Essence
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b"}, 70, daySword, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "b", Day: daySword, EncounterKey: "plank_road_escort"}, 70, daySword, 0)
 	require.NoError(t, err)
 	assert.Equal(t, oreBefore+50, s.Res.Ore)
 	assert.Equal(t, essBefore+14, h.Essence)
@@ -225,7 +225,7 @@ func TestResolveTideEncounterViaHeroApply(t *testing.T) {
 	h.Beasts = []*Beast{{Id: 1, Kind: BeastTiger, Aptitude: 3, Level: 1, Bond: 10}}
 	h.BeastOut = 1
 	herbBefore, repBefore := s.Res.Herb, s.Res.Rep
-	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, 80, dayBeast, 0)
+	_, err = save.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: dayBeast, EncounterKey: "spirit_cub_feeding"}, 80, dayBeast, 0)
 	require.NoError(t, err)
 	assert.Equal(t, herbBefore+65, s.Res.Herb)
 	assert.Equal(t, repBefore+3, s.Res.Rep)
@@ -273,4 +273,47 @@ func TestTideHooksEndToEndThroughHeroApply(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 75, fedExp)
+}
+
+func TestTideChoiceRequiresDisplayedEncounter(t *testing.T) {
+	const today = "2024-01-02"
+	for _, tc := range []struct{ name, day, key string }{
+		{"old page without target", "", ""},
+		{"yesterday", "2024-01-01", "stargaze_terrace"},
+		{"same encounter last cycle", "2023-12-27", "wandering_alchemist"},
+		{"wrong encounter", today, "stargaze_terrace"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sv := newHeroSave(t, dungeon.ClassWarrior)
+			sv.Sect.Res.Herb = 40
+			action := HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: tc.day, EncounterKey: tc.key}
+			events, err := sv.HeroApply(action, 0, today, 0)
+			require.ErrorIs(t, err, ErrTideChanged)
+			assert.Empty(t, events)
+			assert.Equal(t, 40, sv.Sect.Res.Herb)
+			assert.Zero(t, sv.Sect.Pills[PillQi])
+			assert.Empty(t, sv.Hero.TideDay)
+			assert.False(t, sv.Hero.TideDone)
+			assert.Zero(t, sv.Hero.TideCount)
+		})
+	}
+}
+
+func TestTideCannotRollBackDay(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassWarrior)
+	const today = "2024-01-02"
+	current := HeroAction{Type: "resolve_tide_encounter", Option: "b", Day: today, EncounterKey: "wandering_alchemist"}
+	_, err := sv.HeroApply(current, 0, today, 0)
+	require.NoError(t, err)
+	sv.Hero.DayRepeats, sv.Hero.Salvaged = 2, 3
+	old := HeroAction{Type: current.Type, Option: "a", Day: "2024-01-01", EncounterKey: "stargaze_terrace"}
+	_, err = sv.HeroApply(old, 0, old.Day, 0)
+	require.Error(t, err)
+	_, err = sv.HeroApply(current, 0, today, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, today, sv.Hero.TideDay)
+	assert.Equal(t, 1, sv.Hero.TideCount)
+	assert.Equal(t, 14, sv.Hero.Essence)
+	assert.Equal(t, 2, sv.Hero.DayRepeats)
+	assert.Equal(t, 3, sv.Hero.Salvaged)
 }

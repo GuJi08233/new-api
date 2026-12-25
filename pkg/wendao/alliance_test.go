@@ -255,3 +255,21 @@ func TestAllianceVaultRedemption(t *testing.T) {
 	_, _, err = noHeroSave.RedeemAllianceVault("vault_qi", 1, 100, week)
 	require.NoError(t, err)
 }
+
+func TestAllianceVaultCannotRollBackWeek(t *testing.T) {
+	sv := newHeroSave(t, "warrior")
+	const week = "2027-W01"
+	for _, item := range []string{"vault_lotus", "vault_qi"} {
+		_, _, err := sv.RedeemAllianceVault(item, 3, 500, week)
+		require.NoError(t, err)
+	}
+	_, _, err := sv.RedeemAllianceVault("vault_essence", 3, 500, "2026-W53")
+	require.ErrorIs(t, err, ErrUnavailable)
+	_, _, err = sv.RedeemAllianceVault("vault_lotus", 3, 500, week)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, week, sv.Sect.AllianceBoss.VaultWeek)
+	assert.Equal(t, map[string]int{"vault_lotus": 1, "vault_qi": 1}, sv.Sect.AllianceVaultBought(week))
+	assert.Equal(t, 1, sv.Sect.Rare[RareLotus])
+	assert.Equal(t, 2, sv.Sect.Pills[PillQi])
+	assert.Zero(t, sv.Hero.Essence)
+}

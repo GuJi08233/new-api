@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"errors"
 	"slices"
 	"time"
 )
@@ -247,24 +248,26 @@ func (h *Hero) TideView(day string) *TideView {
 	}
 }
 
+// ErrTideChanged 表示页面上的奇遇已失效，需要按最新天象重新选择。
+var ErrTideChanged = errors.New("wendao: tide encounter changed")
+
 // resolveTideEncounter 结算今日山河奇遇的一次二选一("a" / "b")抉择，每天至多完成一次，不发游戏币。
-func (h *Hero) resolveTideEncounter(s *Sect, option, day string) ([]Ev, error) {
-	if option != "a" && option != "b" {
+func (h *Hero) resolveTideEncounter(s *Sect, a HeroAction, day string) ([]Ev, error) {
+	if a.Option != "a" && a.Option != "b" {
 		return nil, ErrAction
-	}
-	tide := TideOfDay(day)
-	if tide.Key == "" {
-		return nil, ErrUnavailable
-	}
-	if h.TideDay == day && h.TideDone {
-		return nil, ErrUnavailable
 	}
 	enc := WorldEncounterOfDay(day, h)
 	if enc == nil || len(enc.Choices) < 2 {
 		return nil, ErrUnavailable
 	}
+	if a.Day != day || a.EncounterKey != enc.Key || day < h.TideDay {
+		return nil, ErrTideChanged
+	}
+	if day == h.TideDay && h.TideDone {
+		return nil, ErrUnavailable
+	}
 	choice := enc.Choices[0]
-	if option == "b" {
+	if a.Option == "b" {
 		choice = enc.Choices[1]
 	}
 	var evs []Ev
@@ -306,5 +309,5 @@ func (h *Hero) resolveTideEncounter(s *Sect, option, day string) ([]Ev, error) {
 	h.TideDay = day
 	h.TideDone = true
 	h.TideCount++
-	return append([]Ev{{K: "tide_encounter", S: tide.Key}}, evs...), nil
+	return append([]Ev{{K: "tide_encounter", S: enc.Tide}}, evs...), nil
 }

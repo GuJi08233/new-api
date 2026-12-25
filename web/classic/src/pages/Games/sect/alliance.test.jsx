@@ -509,3 +509,99 @@ describe('仙盟周首领机制与协作目标', () => {
     expect(html).toContain('3 级仙盟解锁');
   });
 });
+
+test('藏宝库已确认兑换但页面读取失败时保留货架，只重试读取', async () => {
+  const { act, create } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const { default: Alliance } = await import('./Alliance');
+  const { WendaoContext } = await import('../wendao/store');
+  const { SectTextProvider } = await import('./parts');
+  const { I18nextProvider } = await import('react-i18next');
+  const { createInstance } = await import('i18next');
+  const i18n = createInstance();
+  await i18n.init({ lng: 'zh-CN', resources: {} });
+  const view = {
+    self: 1,
+    alliance: { id: 1, level: 1, leader_id: 2 },
+    member: { contribution: 500 },
+    members: [],
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 0, max_hp: 100 },
+    vault: [
+      {
+        id: 'vault_qi',
+        kind: 'pill',
+        item: 'qi',
+        amount: 2,
+        cost: 50,
+        weekly_limit: 3,
+        bought: 0,
+        unlocked: true,
+      },
+    ],
+  };
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce({ data: { success: true, data: view } })
+    .mockResolvedValueOnce({ data: { success: false, message: '读取失败' } })
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...view,
+          member: { contribution: 450 },
+          vault: [{ ...view.vault[0], bought: 1 }],
+        },
+      },
+    });
+  const post = spyOn(API, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: { refresh_required: true, vault_item: 'vault_qi' },
+    },
+  });
+  let rendered;
+  try {
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={{ refreshAgenda: () => {} }}>
+            <SectTextProvider>
+              <Alliance
+                sect={{ res: {}, disciples: [] }}
+                post={async (url, body, send) =>
+                  (await send(url, body, t)).data
+                }
+              />
+            </SectTextProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const shelf = () => rendered.root.findByType(AllianceVaultShelf);
+    await act(async () => {
+      await shelf().props.onBuy('vault_qi');
+    });
+    expect(post.mock.calls[0][1]).toMatchObject({
+      item: 'vault_qi',
+      supports_refresh: true,
+      request_id: expect.any(String),
+    });
+    expect(shelf().props.busy).toBe(true);
+    const refresh = rendered.root
+      .findByProps({ role: 'status' })
+      .findByType('button');
+    await act(async () => {
+      await refresh.props.onClick();
+    });
+    expect(shelf().props.contribution).toBe(450);
+    expect(shelf().props.vault[0].bought).toBe(1);
+    expect(shelf().props.busy).toBe(false);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(3);
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});

@@ -274,6 +274,7 @@ const (
 	MsgGameWendaoNewerSave           = "game.wendao_newer_save"
 	MsgGameWendaoRequestReused       = "game.wendao_request_reused"
 	MsgGameRequestReused             = "game.request_reused"
+	MsgGameWendaoTideChanged         = "game.wendao_tide_changed"
 	MsgGameWendaoBattleMoved         = "game.wendao_battle_moved"
 	MsgGameShopDisabled              = "game.shop_disabled"
 	MsgGameShopNoItem                = "game.shop_no_item"

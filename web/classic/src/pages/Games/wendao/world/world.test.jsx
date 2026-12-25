@@ -1078,6 +1078,8 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       expect.objectContaining({
         action: 'resolve_tide_encounter',
         option: 'a',
+        day: sampleTide.day,
+        encounter_key: sampleTide.encounter.key,
       }),
     );
     expect(shell.patchState).toHaveBeenCalledTimes(1);
