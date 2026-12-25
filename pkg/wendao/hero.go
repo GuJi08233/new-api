@@ -3,6 +3,7 @@ package wendao
 import (
 	"math"
 	"slices"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -408,12 +409,23 @@ func (h *Hero) tick(s *Sect, now int64) []Ev {
 	if now <= h.Last {
 		return nil
 	}
-	elapsed := min(now-h.Last, OfflineCap)
+	from := max(h.Last, now-OfflineCap)
 	h.Last = now
 	if h.Travel != nil {
 		return nil
 	}
-	return h.addExp(h.IdleRate(s) * float64(elapsed) / 3600)
+	// 最近十二小时最多跨一次本地零点。按实际日期分段算灵潮，合并后一次入账。
+	today := time.Unix(now, 0)
+	year, month, day := today.Date()
+	midnight := time.Date(year, month, day, 0, 0, 0, 0, time.Local).Unix()
+	var gain float64
+	if from < midnight {
+		previous := time.Unix(from, 0).Format(time.DateOnly)
+		gain = h.IdleRateAt(s, previous) * float64(midnight-from) / 3600
+		from = midnight
+	}
+	gain += h.IdleRateAt(s, today.Format(time.DateOnly)) * float64(now-from) / 3600
+	return h.addExp(gain)
 }
 
 // BreakChance 是主角现在突破的成功率(%)，pill 表示服破境丹。
