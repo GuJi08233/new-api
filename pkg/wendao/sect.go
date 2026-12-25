@@ -187,6 +187,15 @@ type Sect struct {
 	BanquetDay      string   `json:"banquet_day,omitempty"`
 	BanquetTierMask int      `json:"banquet_tier_mask,omitempty"`
 	BanquetReceipts []string `json:"banquet_receipts,omitempty"`
+	// AllianceWishDay/AllianceBoostDay 记仙盟同心祈愿的跨盟每日资格。列表上限很小，旧的 SaveSchema 23 存档可直接读取。
+	AllianceWishDay     string `json:"alliance_wish_day,omitempty"`
+	AllianceWishKind    string `json:"alliance_wish_kind,omitempty"`
+	AllianceWishClaimed bool   `json:"alliance_wish_claimed,omitempty"`
+	AllianceBoostDay    string `json:"alliance_boost_day,omitempty"`
+	AllianceBoostCount  int    `json:"alliance_boost_count,omitempty"`
+	AllianceBoosted     []int  `json:"alliance_boosted,omitempty"`
+	// 每个 UTC 日最多一愿、三次助力和一次领取，保留请求号与摘要，通用收据被挤出后仍可核对。
+	AllianceWishRequests map[string]string `json:"alliance_wish_requests,omitempty"`
 	// Garden 是掌门亲手打理的灵田，Rare 是灵田种出来的灵药。
 	Garden Garden         `json:"garden"`
 	Rare   map[string]int `json:"rare,omitempty"`
@@ -541,7 +550,7 @@ func (s *Sect) Tick(now int64) []Ev {
 		*frac += amount
 		// 留一点余量：每秒结算一次累加几千次，浮点误差会让刚好满一个的零头差一丝。
 		whole := math.Floor(*frac + 1e-9)
-		*stock += int(whole)
+		*stock += stockGain(*stock, int(whole))
 		*frac -= whole
 	}
 	array, manual := s.GrandArrayBonuses(), s.ManualBonuses()

@@ -13535,6 +13535,26 @@
     "wendao.almanac.crop.tieteng": "Liane de fer",
     "wendao.almanac.crop.zhuguo": "Fruit vermillon",
     "wendao.almanac.crop.lingzhi": "Lingzhi à neuf feuilles",
-    "wendao.almanac.crop.lotus": "Lotus aux sept couleurs"
+    "wendao.almanac.crop.lotus": "Lotus aux sept couleurs",
+    "wendao.allianceWish.title": "Vœu uni de l’alliance",
+    "wendao.allianceWish.subtitle": "Un vœu par jour, soutenu par vos alliés. Le cadeau ne contient que des ressources de secte.",
+    "wendao.allianceWish.refresh": "Actualiser les vœux",
+    "wendao.allianceWish.mine": "Mon vœu du jour",
+    "wendao.allianceWish.boostsLeft": "{{n}} soutiens restants aujourd’hui",
+    "wendao.allianceWish.choose": "Choisissez la ressource que vous souhaitez recevoir et partagez votre vœu avec vos alliés.",
+    "wendao.allianceWish.kind.stone": "Cadeau de pierres",
+    "wendao.allianceWish.kind.herb": "Cadeau d’herbes",
+    "wendao.allianceWish.kind.aura": "Don d’aura (renommée)",
+    "wendao.allianceWish.publish": "Publier le vœu du jour",
+    "wendao.allianceWish.published": "Vous avez déjà fait un vœu aujourd’hui. Revenez demain.",
+    "wendao.allianceWish.progress": "Progression du vœu uni",
+    "wendao.allianceWish.progressText": "{{used}} / {{total}} alliés ont aidé",
+    "wendao.allianceWish.claim": "Recevoir le cadeau du vœu",
+    "wendao.allianceWish.claimed": "Cadeau du jour reçu",
+    "wendao.allianceWish.list": "Vœux des alliés",
+    "wendao.allianceWish.limit": "Jusqu’à {{n}} soutiens par jour",
+    "wendao.allianceWish.boosted": "Encens ajouté",
+    "wendao.allianceWish.boost": "Ajouter de l’encens",
+    "wendao.allianceWish.empty": "Aucun allié n’a encore formulé de vœu."
   }
 }

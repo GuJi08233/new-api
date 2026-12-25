@@ -91,6 +91,12 @@ func sectAllianceNow() model.SectAllianceTime {
 	return model.SectAllianceTime{Now: at.Unix(), Day: model.GameCenterDay(at), Week: sectAllianceWeekAt(at)}
 }
 
+// 仙盟同心祈愿按 UTC 自然日结算，与宗门页面本地时区的其他日常操作隔离。
+func sectAllianceWishNow() model.SectAllianceTime {
+	at := wendaoNow()
+	return model.SectAllianceTime{Now: at.Unix(), Day: at.UTC().Format(time.DateOnly), Week: sectAllianceWeekAt(at)}
+}
+
 // respondAllianceError 把仙盟与宗门规则的错误写成响应。
 func respondAllianceError(c *gin.Context, err error) {
 	switch {
@@ -321,6 +327,9 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	view["vault"] = vault
 	view["vault_bought"] = vaultBought
 	view["has_hero"] = save.Hero != nil
+	wishDay := snapshot.at.UTC().Format(time.DateOnly)
+	wishState := wendao.ReadAllianceWish(alliance.WishState, wishDay)
+	view["wish"] = wishState.View(member.UserId, save.Sect, names)
 }
 
 func getSectAlliance(c *gin.Context) {
@@ -886,4 +895,93 @@ func toastSectAllianceBanquet(c *gin.Context) {
 		"alliance_id": result.AllianceId, "banquet": result.Banquet, "sect": result.Sect.ViewForUser(c.GetInt("id"), result.Now),
 		"replayed": result.Replayed, "events": result.Events,
 	})
+}
+
+func respondSectAllianceWish(c *gin.Context, result *model.SectAllianceWishResult, err error) {
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	// 与论道宴一致，离线产出仅用于显示，不提前结算到存档。
+	result.Sect.AllianceLevel = result.AllianceLevel
+	result.Sect.Tick(result.Now)
+	view := gin.H{
+		"alliance_id": result.AllianceId, "wish": result.Wish, "sect": result.Sect.View(result.Now),
+		"replayed": result.Replayed, "events": result.Events,
+	}
+	if result.Contribution != nil {
+		view["contribution"] = *result.Contribution
+	}
+	common.ApiSuccess(c, view)
+}
+
+func publishSectAllianceWish(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedDay string `json:"expected_day"`
+		Kind        string `json:"kind"`
+		RequestId   string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || strings.TrimSpace(req.Kind) == "" || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_wish_publish", struct {
+		ExpectedDay string `json:"expected_day"`
+		Kind        string `json:"kind"`
+	}{req.ExpectedDay, req.Kind})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.PublishSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.Kind, req.RequestId, sum, sectAllianceWishNow)
+	respondSectAllianceWish(c, result, err)
+}
+
+func boostSectAllianceWish(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedDay  string `json:"expected_day"`
+		TargetUserId int    `json:"target_user_id"`
+		RequestId    string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || req.TargetUserId <= 0 || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_wish_boost", struct {
+		ExpectedDay  string `json:"expected_day"`
+		TargetUserId int    `json:"target_user_id"`
+	}{req.ExpectedDay, req.TargetUserId})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.BoostSectAllianceWish(c.GetInt("id"), req.TargetUserId, req.ExpectedDay, req.RequestId, sum, sectAllianceWishNow)
+	respondSectAllianceWish(c, result, err)
+}
+
+func claimSectAllianceWish(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedDay string `json:"expected_day"`
+		RequestId   string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_wish_claim", req.ExpectedDay)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.ClaimSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.RequestId, sum, sectAllianceWishNow)
+	respondSectAllianceWish(c, result, err)
 }

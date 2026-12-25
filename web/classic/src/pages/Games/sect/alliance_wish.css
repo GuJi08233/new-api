@@ -1,0 +1,268 @@
+.sc-alliance-wish {
+  container-type: inline-size;
+  margin-block: 14px;
+  border: 1px solid var(--wd-line-2, #c9b894);
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sc-alliance-wish-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  color: #fff6df;
+  background: linear-gradient(125deg, #4d2b55 0%, #7b4c75 52%, #b27b87 100%);
+}
+
+.sc-alliance-wish-mark {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 1px solid #f9dfb2aa;
+  border-radius: 50%;
+  color: #f9dfb2;
+  font-size: 15px;
+  box-shadow: inset 0 0 0 4px #4d2b5577;
+}
+
+.sc-alliance-wish-mark span:nth-child(2) {
+  font-size: 22px;
+  color: #fff9ea;
+}
+
+.sc-alliance-wish h4 {
+  margin: 0;
+  color: #fff9ea;
+  font-family: var(--wd-serif, serif);
+  font-size: 19px;
+}
+
+.sc-alliance-wish-head p,
+.sc-alliance-wish-body p {
+  margin: 2px 0 0;
+  color: inherit;
+  opacity: 0.82;
+  font-size: 12px;
+}
+
+.sc-alliance-wish-refresh {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  border: 1px solid #f9dfb280;
+  border-radius: 8px;
+  color: inherit;
+  background: #4d2b5566;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.sc-alliance-wish-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.sc-alliance-wish-mine,
+.sc-alliance-wish-list {
+  padding: 11px 12px;
+  border: 1px solid var(--wd-line, #dacfb9);
+  border-radius: 9px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-alliance-wish-section-head,
+.sc-alliance-wish-progress-foot,
+.sc-alliance-wish-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sc-alliance-wish-section-head strong,
+.sc-alliance-wish-person strong,
+.sc-alliance-wish-action,
+.sc-alliance-wish-boost {
+  font-family: var(--wd-serif, serif);
+  font-weight: 700;
+}
+
+.sc-alliance-wish-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff8e8;
+  background: #78556f;
+  font-size: 11px;
+}
+
+.sc-alliance-wish-compose > p {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-alliance-wish-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 9px 0;
+}
+
+.sc-alliance-wish-kinds button,
+.sc-alliance-wish-boost,
+.sc-alliance-wish-action {
+  border: 1px solid var(--wd-line-2, #c9b894);
+  border-radius: 7px;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  cursor: pointer;
+}
+
+.sc-alliance-wish-kinds button {
+  display: grid;
+  gap: 3px;
+  place-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px;
+  font-size: 12px;
+}
+
+.sc-alliance-wish-kinds button span,
+.sc-alliance-wish-kind span {
+  color: #8f5e8e;
+  font-size: 18px;
+}
+
+.sc-alliance-wish-kinds button.is-selected {
+  border-color: #8f5e8e;
+  background: #f3dfeb;
+  box-shadow: inset 0 0 0 1px #8f5e8e;
+}
+
+.sc-alliance-wish-action {
+  min-height: 34px;
+  padding: 6px 14px;
+  color: #fffaf0;
+  background: #8b476c;
+}
+
+.sc-alliance-wish-action:disabled,
+.sc-alliance-wish-boost:disabled,
+.sc-alliance-wish-kinds button:disabled,
+.sc-alliance-wish-refresh:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.sc-alliance-wish-progress {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.sc-alliance-wish-kind {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sc-alliance-wish-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--wd-line, #d4cbb7);
+}
+
+.sc-alliance-wish-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8f5e8e, #cf9e78);
+  transition: width 180ms ease-out;
+}
+
+.sc-alliance-wish-done {
+  color: #397253;
+  font-weight: 700;
+}
+
+.sc-alliance-wish-list ul {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  margin: 9px 0 0;
+  list-style: none;
+}
+
+.sc-alliance-wish-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--wd-line, #dacfb9);
+}
+
+.sc-alliance-wish-person {
+  align-items: flex-start;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sc-alliance-wish-person span,
+.sc-alliance-wish-count,
+.sc-alliance-wish-list .sc-muted {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 11px;
+}
+
+.sc-alliance-wish-boost {
+  min-height: 30px;
+  padding: 4px 10px;
+  color: #68415e;
+  background: #f8eee1;
+  white-space: nowrap;
+}
+
+@container (max-width: 450px) {
+  .sc-alliance-wish-section-head,
+  .sc-alliance-wish-progress-foot {
+    flex-wrap: wrap;
+  }
+
+  .sc-alliance-wish-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sc-alliance-wish-count {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .sc-alliance-wish-boost {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-alliance-wish-track span {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-alliance-wish-track span {
+  transition: none;
+}

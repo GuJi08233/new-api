@@ -2308,3 +2308,53 @@ test('Garden almanac has matching seven-locale keys and no Chinese leftovers', (
     }
   }
 });
+
+test('Alliance Heartwish has all labels and matching placeholders in seven locales', () => {
+  const prefix = 'wendao.allianceWish.';
+  const fields = [
+    'title',
+    'subtitle',
+    'refresh',
+    'mine',
+    'boostsLeft',
+    'choose',
+    'kind.stone',
+    'kind.herb',
+    'kind.aura',
+    'publish',
+    'published',
+    'progress',
+    'progressText',
+    'claim',
+    'claimed',
+    'list',
+    'limit',
+    'boosted',
+    'boost',
+    'empty',
+  ];
+  const expected = fields.map((key) => prefix + key).sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

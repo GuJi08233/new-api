@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -63,6 +64,7 @@ type SectAlliance struct {
 	BossLog       string `json:"-" gorm:"type:text"`
 	BountyState   string `json:"-" gorm:"type:text"`
 	BanquetState  string `json:"-" gorm:"type:text"`
+	WishState     string `json:"-" gorm:"type:text"`
 	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
 	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
 	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
@@ -212,7 +214,7 @@ func (a *SectAlliance) restoreStageWeek(tx *gorm.DB) error {
 	var attackers int64
 	if err := tx.Model(&SectAllianceMember{}).
 		Where("alliance_id = ? AND week = ? AND week_damage > 0", a.Id, a.Week).
-		Count(&attackers).Error; err != nil {
+		Select("COUNT(*)").Find(&attackers).Error; err != nil {
 		return err
 	}
 	if a.BossStages == nil {
@@ -441,25 +443,27 @@ func lockAlliance(tx *gorm.DB, id int) (*SectAlliance, error) {
 
 func lockAllianceMember(tx *gorm.DB, userId int) (*SectAllianceMember, error) {
 	var m SectAllianceMember
-	if err := lockForUpdate(tx).Where("user_id = ?", userId).First(&m).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrSectAllianceNotMember
-		}
-		return nil, err
+	row := lockForUpdate(tx).Where("user_id = ?", userId).Limit(1).Find(&m)
+	if row.Error != nil {
+		return nil, row.Error
+	}
+	if row.RowsAffected == 0 {
+		return nil, ErrSectAllianceNotMember
 	}
 	return &m, nil
 }
 
 // allianceOf 读出玩家所在的仙盟 id(不加锁)，不在仙盟里时返回 ErrSectAllianceNotMember。
 func allianceOf(tx *gorm.DB, userId int) (int, error) {
-	var ids []int
-	if err := tx.Model(&SectAllianceMember{}).Where("user_id = ?", userId).Limit(1).Pluck("alliance_id", &ids).Error; err != nil {
-		return 0, err
+	var member SectAllianceMember
+	row := tx.Select("alliance_id").Where("user_id = ?", userId).Limit(1).Find(&member)
+	if row.Error != nil {
+		return 0, row.Error
 	}
-	if len(ids) == 0 {
+	if row.RowsAffected == 0 {
 		return 0, ErrSectAllianceNotMember
 	}
-	return ids[0], nil
+	return member.AllianceId, nil
 }
 
 // GetSectAllianceOf 返回玩家所在的仙盟与自己的成员行，不在仙盟里时都为 nil。
@@ -692,11 +696,25 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 				return err
 			}
 		} else {
+			// 离盟时撤下本人的签，释放榜位。已经给别人的助力和个人当日限次均保留。
+			if alliance.WishState != "" {
+				state := wendao.ReadAllianceWish(alliance.WishState, "")
+				if state.Find(target) != nil {
+					state.Wishes = slices.DeleteFunc(state.Wishes, func(w wendao.AllianceWish) bool { return w.UserId == target })
+					if err := alliance.saveWishes(tx, state); err != nil {
+						return err
+					}
+				}
+			}
 			if alliance.LeaderId == target {
 				var next SectAllianceMember
-				if err := lockForUpdate(tx).Where("alliance_id = ?", allianceId).
-					Order("contribution DESC, joined_at ASC, user_id ASC").Take(&next).Error; err != nil {
-					return err
+				row := lockForUpdate(tx).Where("alliance_id = ?", allianceId).
+					Order("contribution DESC, joined_at ASC, user_id ASC").Limit(1).Find(&next)
+				if row.Error != nil {
+					return row.Error
+				}
+				if row.RowsAffected == 0 {
+					return ErrSectAllianceNotMember
 				}
 				promoted := tx.Model(&SectAllianceMember{}).
 					Where("alliance_id = ? AND user_id = ?", allianceId, next.UserId).
@@ -1297,6 +1315,166 @@ func ToastSectAllianceBanquet(userId int, expectedDay, requestId, sum string, cl
 		if err != nil {
 			return err
 		}
+		return writeGameSaveRowTx(tx, row, updated, at.Now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// SectAllianceWishResult 只返回操作涉及的快照，避免提交后再查询整盟或重新加载存档。
+type SectAllianceWishResult struct {
+	AllianceId    int
+	AllianceLevel int
+	Now           int64
+	Sect          *wendao.Sect
+	Wish          wendao.AllianceWishView
+	Contribution  *int64
+	Events        []wendao.Ev
+	Replayed      bool
+}
+
+func (a *SectAlliance) saveWishes(tx *gorm.DB, state wendao.AllianceWishState) error {
+	data, err := common.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return tx.Model(a).Update("wish_state", string(data)).Error
+}
+
+type sectAllianceWishAction struct {
+	op           string
+	kind         string
+	targetUserId int
+}
+
+func PublishSectAllianceWish(userId int, expectedDay, kind, requestID, sum string, clock func() SectAllianceTime) (*SectAllianceWishResult, error) {
+	return updateSectAllianceWish(userId, expectedDay, requestID, sum, clock, sectAllianceWishAction{op: "publish", kind: kind})
+}
+
+func BoostSectAllianceWish(userId, targetUserId int, expectedDay, requestID, sum string, clock func() SectAllianceTime) (*SectAllianceWishResult, error) {
+	if targetUserId <= 0 || targetUserId == userId {
+		return nil, ErrSectAllianceNotMember
+	}
+	return updateSectAllianceWish(userId, expectedDay, requestID, sum, clock, sectAllianceWishAction{op: "boost", targetUserId: targetUserId})
+}
+
+func ClaimSectAllianceWish(userId int, expectedDay, requestID, sum string, clock func() SectAllianceTime) (*SectAllianceWishResult, error) {
+	return updateSectAllianceWish(userId, expectedDay, requestID, sum, clock, sectAllianceWishAction{op: "claim"})
+}
+
+// 入盟和退盟先锁本人存档，故拿锁后才查归属。只锁一行仙盟和点香所需的成员，不读取盟友存档。
+func updateSectAllianceWish(userId int, expectedDay, requestID, sum string, clock func() SectAllianceTime, action sectAllianceWishAction) (*SectAllianceWishResult, error) {
+	var result SectAllianceWishResult
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		row, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		id, err := allianceOf(tx, userId)
+		if err != nil {
+			return err
+		}
+		save, err := wendao.ParseSave(row.Data)
+		if err != nil {
+			return err
+		}
+		alliance, err := lockAlliance(tx.Select("id", "level", "wish_state"), id)
+		if err != nil {
+			return err
+		}
+		var targetMember bool
+		if action.op == "boost" {
+			// 锁定读确保拿到最新贡献，且不会把已经离盟的目标当成本盟成员。
+			var members []SectAllianceMember
+			if err := lockForUpdate(tx).Select("user_id", "contribution").
+				Where("alliance_id = ? AND user_id IN ?", id, []int{userId, action.targetUserId}).
+				Order("user_id").Find(&members).Error; err != nil {
+				return err
+			}
+			for i := range members {
+				if members[i].UserId == userId {
+					result.Contribution = &members[i].Contribution
+				} else if members[i].UserId == action.targetUserId {
+					targetMember = true
+				}
+			}
+			if result.Contribution == nil {
+				return ErrSectAllianceNotMember
+			}
+		}
+		at := clock()
+		state := wendao.ReadAllianceWish(alliance.WishState, at.Day)
+		result.AllianceId, result.AllianceLevel = id, alliance.Level
+		result.Now, result.Sect = at.Now, save.Sect
+		result.Events = []wendao.Ev{}
+		err = save.AdmitAllianceWish(requestID, sum, at.Now, at.Day)
+		result.Replayed = errors.Is(err, wendao.ErrReplayed)
+		if err != nil && !result.Replayed {
+			return err
+		}
+		if result.Replayed {
+			result.Wish = state.View(userId, save.Sect, nil)
+			return nil
+		}
+		if expectedDay != at.Day || state.Day != at.Day {
+			return wendao.ErrStaleState
+		}
+		switch action.op {
+		case "publish":
+			if err := save.Sect.PublishAllianceWish(at.Day, action.kind, userId); err != nil {
+				return err
+			}
+			if err := state.Publish(userId, action.kind); err != nil {
+				return err
+			}
+		case "boost":
+			if !targetMember {
+				return ErrSectAllianceNotMember
+			}
+			if err := save.Sect.BoostAllianceWish(at.Day, action.targetUserId); err != nil {
+				return err
+			}
+			if err := state.Boost(action.targetUserId, userId); err != nil {
+				return err
+			}
+			if *result.Contribution < 0 || *result.Contribution >= common.MaxQuota-wendao.AllianceWishBoostContribution {
+				return ErrSectAllianceFunds
+			}
+			*result.Contribution += wendao.AllianceWishBoostContribution
+			update := tx.Model(&SectAllianceMember{}).Where("user_id = ? AND alliance_id = ?", userId, id).
+				Update("contribution", *result.Contribution)
+			if update.Error != nil {
+				return update.Error
+			}
+			if update.RowsAffected != 1 {
+				return ErrSectAllianceNotMember
+			}
+			result.Events = save.Sect.ApplyAllianceWishBoostReward()
+		case "claim":
+			wish := state.Find(userId)
+			if wish == nil || wish.Boosts != wendao.AllianceWishRequired {
+				return wendao.ErrUnavailable
+			}
+			reward, err := save.Sect.ClaimAllianceWish(at.Day, wish.Kind)
+			if err != nil {
+				return err
+			}
+			result.Events = save.Sect.ApplyAllianceWishReward(reward)
+		default:
+			return wendao.ErrAction
+		}
+		if action.op != "claim" {
+			if err := alliance.saveWishes(tx, state); err != nil {
+				return err
+			}
+		}
+		updated, err := save.Encode()
+		if err != nil {
+			return err
+		}
+		result.Wish = state.View(userId, save.Sect, nil)
 		return writeGameSaveRowTx(tx, row, updated, at.Now)
 	})
 	if err != nil {

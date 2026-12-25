@@ -13495,6 +13495,26 @@
     "wendao.almanac.crop.tieteng": "鉄藤",
     "wendao.almanac.crop.zhuguo": "朱果",
     "wendao.almanac.crop.lingzhi": "九葉霊芝",
-    "wendao.almanac.crop.lotus": "七彩蓮"
+    "wendao.almanac.crop.lotus": "七彩蓮",
+    "wendao.allianceWish.title": "みんなのねがい",
+    "wendao.allianceWish.subtitle": "ねがいごとは１にち１つ。なかまがおこうをそなえると、しゅぎょうにやくだつギフトがもらえます。",
+    "wendao.allianceWish.refresh": "ねがいをこうしん",
+    "wendao.allianceWish.mine": "きょうのねがい",
+    "wendao.allianceWish.boostsLeft": "きょうのサポートはあと{{n}}かい",
+    "wendao.allianceWish.choose": "ほしいギフトをえらんで、なかまにねがいをつたえましょう。",
+    "wendao.allianceWish.kind.stone": "れいせきのギフト",
+    "wendao.allianceWish.kind.herb": "れいそうのギフト",
+    "wendao.allianceWish.kind.aura": "れいきのギフト（めいせい）",
+    "wendao.allianceWish.publish": "ねがいをつたえる",
+    "wendao.allianceWish.published": "きょうはもうねがいをつたえました。またあした。",
+    "wendao.allianceWish.progress": "サポートのようす",
+    "wendao.allianceWish.progressText": "{{total}}にんのうち{{used}}にんがサポート",
+    "wendao.allianceWish.claim": "ギフトをうけとる",
+    "wendao.allianceWish.claimed": "きょうのギフトはうけとりずみ",
+    "wendao.allianceWish.list": "なかまのねがい",
+    "wendao.allianceWish.limit": "サポートは１にち{{n}}かいまで",
+    "wendao.allianceWish.boosted": "おこうをそなえました",
+    "wendao.allianceWish.boost": "おこうをそなえる",
+    "wendao.allianceWish.empty": "なかまのねがいはまだありません。"
   }
 }

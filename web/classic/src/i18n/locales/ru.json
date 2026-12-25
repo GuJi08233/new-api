@@ -13555,6 +13555,26 @@
     "wendao.almanac.crop.tieteng": "Железная лоза",
     "wendao.almanac.crop.zhuguo": "Алый плод",
     "wendao.almanac.crop.lingzhi": "Девятилистный линчжи",
-    "wendao.almanac.crop.lotus": "Семицветный лотос"
+    "wendao.almanac.crop.lotus": "Семицветный лотос",
+    "wendao.allianceWish.title": "Общее желание союза",
+    "wendao.allianceWish.subtitle": "Одно желание в день, поддержанное союзниками. В подарке только ресурсы секты.",
+    "wendao.allianceWish.refresh": "Обновить желания",
+    "wendao.allianceWish.mine": "Моё желание сегодня",
+    "wendao.allianceWish.boostsLeft": "Осталось поддержек сегодня: {{n}}",
+    "wendao.allianceWish.choose": "Выберите небольшой ресурс для практики и поделитесь желанием с союзом.",
+    "wendao.allianceWish.kind.stone": "Подарок камней",
+    "wendao.allianceWish.kind.herb": "Подарок трав",
+    "wendao.allianceWish.kind.aura": "Дар ауры (слава)",
+    "wendao.allianceWish.publish": "Загадать желание сегодня",
+    "wendao.allianceWish.published": "Сегодня вы уже загадали желание. Новое можно загадать завтра.",
+    "wendao.allianceWish.progress": "Прогресс общего желания",
+    "wendao.allianceWish.progressText": "Помогли {{used}} из {{total}} союзников",
+    "wendao.allianceWish.claim": "Забрать подарок желания",
+    "wendao.allianceWish.claimed": "Сегодняшний подарок получен",
+    "wendao.allianceWish.list": "Желания союзников",
+    "wendao.allianceWish.limit": "До {{n}} поддержек в день",
+    "wendao.allianceWish.boosted": "Благовоние добавлено",
+    "wendao.allianceWish.boost": "Добавить благовоние",
+    "wendao.allianceWish.empty": "Пока никто из союзников не загадал желание."
   }
 }

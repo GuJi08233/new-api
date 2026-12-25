@@ -13649,6 +13649,26 @@
     "wendao.almanac.crop.tieteng": "Iron vine",
     "wendao.almanac.crop.zhuguo": "Vermilion fruit",
     "wendao.almanac.crop.lingzhi": "Nine-leaf lingzhi",
-    "wendao.almanac.crop.lotus": "Seven-color lotus"
+    "wendao.almanac.crop.lotus": "Seven-color lotus",
+    "wendao.allianceWish.title": "Alliance Heartwish",
+    "wendao.allianceWish.subtitle": "Make one wish each day. Allies add incense, and the shared gift contains only sect resources.",
+    "wendao.allianceWish.refresh": "Refresh wishes",
+    "wendao.allianceWish.mine": "My wish today",
+    "wendao.allianceWish.boostsLeft": "{{n}} boosts left today",
+    "wendao.allianceWish.choose": "Choose a small cultivation supply and share your wish with the alliance.",
+    "wendao.allianceWish.kind.stone": "Spirit stone gift",
+    "wendao.allianceWish.kind.herb": "Spirit herb gift",
+    "wendao.allianceWish.kind.aura": "Aura gift (renown)",
+    "wendao.allianceWish.publish": "Make today’s wish",
+    "wendao.allianceWish.published": "You’ve already made a wish today. You can make another tomorrow.",
+    "wendao.allianceWish.progress": "Heartwish progress",
+    "wendao.allianceWish.progressText": "{{used}} / {{total}} allies have helped",
+    "wendao.allianceWish.claim": "Claim the heartwish gift",
+    "wendao.allianceWish.claimed": "Today’s gift claimed",
+    "wendao.allianceWish.list": "Ally wishes",
+    "wendao.allianceWish.limit": "Up to {{n}} boosts each day",
+    "wendao.allianceWish.boosted": "Incense added",
+    "wendao.allianceWish.boost": "Add incense",
+    "wendao.allianceWish.empty": "No ally has made a wish yet."
   }
 }

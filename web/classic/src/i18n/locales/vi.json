@@ -14023,6 +14023,26 @@
     "wendao.almanac.crop.tieteng": "Dây mây sắt",
     "wendao.almanac.crop.zhuguo": "Quả chu sa",
     "wendao.almanac.crop.lingzhi": "Linh chi chín lá",
-    "wendao.almanac.crop.lotus": "Sen bảy màu"
+    "wendao.almanac.crop.lotus": "Sen bảy màu",
+    "wendao.allianceWish.title": "Ước nguyện đồng lòng",
+    "wendao.allianceWish.subtitle": "Mỗi ngày một điều ước, đồng đội thắp hương hỗ trợ. Quà chỉ gồm tài nguyên tông môn.",
+    "wendao.allianceWish.refresh": "Làm mới điều ước",
+    "wendao.allianceWish.mine": "Điều ước hôm nay của tôi",
+    "wendao.allianceWish.boostsLeft": "Còn {{n}} lượt hỗ trợ hôm nay",
+    "wendao.allianceWish.choose": "Chọn một vật phẩm tu luyện nhỏ và gửi điều ước đến tiên minh.",
+    "wendao.allianceWish.kind.stone": "Quà linh thạch",
+    "wendao.allianceWish.kind.herb": "Quà linh thảo",
+    "wendao.allianceWish.kind.aura": "Quà linh khí (danh vọng)",
+    "wendao.allianceWish.publish": "Gửi điều ước hôm nay",
+    "wendao.allianceWish.published": "Bạn đã ước hôm nay. Hãy quay lại vào ngày mai.",
+    "wendao.allianceWish.progress": "Tiến độ điều ước đồng lòng",
+    "wendao.allianceWish.progressText": "Đã có {{used}} / {{total}} đồng đội hỗ trợ",
+    "wendao.allianceWish.claim": "Nhận quà điều ước",
+    "wendao.allianceWish.claimed": "Đã nhận quà hôm nay",
+    "wendao.allianceWish.list": "Điều ước của đồng đội",
+    "wendao.allianceWish.limit": "Tối đa {{n}} lượt hỗ trợ mỗi ngày",
+    "wendao.allianceWish.boosted": "Đã thắp hương",
+    "wendao.allianceWish.boost": "Thắp hương hỗ trợ",
+    "wendao.allianceWish.empty": "Chưa có đồng đội nào gửi điều ước."
   }
 }

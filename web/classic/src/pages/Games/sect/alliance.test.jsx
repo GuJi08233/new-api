@@ -783,3 +783,68 @@ test('藏宝库已确认兑换但页面读取失败时保留货架，只重试�
     get.mockRestore();
   }
 });
+
+test('祈愿使用独立 UTC 日期和请求号，轻量响应保留仙盟并同步个人贡献', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const day = '2027-01-05';
+  const entry = { user_id: 2, kind: 'herb', boosts: 0 };
+  const view = {
+    day: '2027-01-04',
+    self: 1,
+    alliance: { id: 17, name: '同心盟', level: 1, leader_id: 2 },
+    member: { user_id: 1, contribution: 5 },
+    members: [
+      { user_id: 2, contribution: 10 },
+      { user_id: 1, contribution: 5 },
+    ],
+    names: { 1: '青蘅', 2: '云岫' },
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 100, max_hp: 100 },
+    wish: { day, wishes: [entry], boost_used: 0 },
+    vault: [{ id: 'vault_qi', cost: 10, remaining: 1, unlocked: true }],
+  };
+  const response = (data) => ({ data: { success: true, data } });
+  const get = spyOn(API, 'get').mockResolvedValue(response(view));
+  const post = spyOn(API, 'post').mockResolvedValue(
+    response({
+      alliance_id: 17,
+      contribution: 15,
+      wish: {
+        day,
+        wishes: [{ ...entry, boosts: 1, boosted: true }],
+        boost_used: 1,
+      },
+    }),
+  );
+  let rendered;
+  try {
+    rendered = await renderAlliance();
+    const boost = () =>
+      rendered.root.findByProps({ 'data-testid': 'alliance-wish-boost-2' });
+    await act(async () => {
+      await boost().props.onClick();
+    });
+    expect(post.mock.calls[0][0]).toBe(
+      '/api/game/wendao/sect/alliance/wish/boost',
+    );
+    expect(post.mock.calls[0][1]).toEqual({
+      expected_day: day,
+      target_user_id: 2,
+      request_id: expect.any(String),
+    });
+    expect(boost().props.disabled).toBe(true);
+    expect(
+      rendered.root.findByType(AllianceVaultShelf).props.contribution,
+    ).toBe(15);
+    expect(
+      rendered.root.findByType(AllianceMemberList).props.members[0],
+    ).toMatchObject({ user_id: 1, contribution: 15 });
+    expect(get).toHaveBeenCalledTimes(1);
+  } finally {
+    rendered?.unmount();
+    get.mockRestore();
+    post.mockRestore();
+  }
+});

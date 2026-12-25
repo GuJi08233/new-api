@@ -13594,6 +13594,26 @@
     "wendao.almanac.crop.tieteng": "铁藤",
     "wendao.almanac.crop.zhuguo": "朱果",
     "wendao.almanac.crop.lingzhi": "九叶灵芝",
-    "wendao.almanac.crop.lotus": "七彩莲"
+    "wendao.almanac.crop.lotus": "七彩莲",
+    "wendao.allianceWish.title": "仙盟同心祈愿",
+    "wendao.allianceWish.subtitle": "每日一愿，盟友点香相扶，同心礼只给宗门修行资源。",
+    "wendao.allianceWish.refresh": "刷新祈愿榜",
+    "wendao.allianceWish.mine": "我的今日祈愿",
+    "wendao.allianceWish.boostsLeft": "今日还可助力 {{n}} 次",
+    "wendao.allianceWish.choose": "选择一份普通修行补给，向盟友发出心愿。",
+    "wendao.allianceWish.kind.stone": "灵石微礼",
+    "wendao.allianceWish.kind.herb": "灵草微礼",
+    "wendao.allianceWish.kind.aura": "灵气微礼（声望）",
+    "wendao.allianceWish.publish": "发下今日祈愿",
+    "wendao.allianceWish.published": "今日已发愿，明天可再次祈愿。",
+    "wendao.allianceWish.progress": "同心助力进度",
+    "wendao.allianceWish.progressText": "已获 {{used}} / {{total}} 位盟友助力",
+    "wendao.allianceWish.claim": "领取同心祈愿礼",
+    "wendao.allianceWish.claimed": "今日同心礼已领取",
+    "wendao.allianceWish.list": "盟友祈愿榜",
+    "wendao.allianceWish.limit": "每日最多助力 {{n}} 次",
+    "wendao.allianceWish.boosted": "已点香",
+    "wendao.allianceWish.boost": "点香助力",
+    "wendao.allianceWish.empty": "暂时还没有盟友发愿。"
   }
 }

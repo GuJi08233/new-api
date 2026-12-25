@@ -32,6 +32,7 @@ import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
+import AllianceWishPanel from './AllianceWishPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 
 // 没有入盟时：建一个仙盟，或者加入现有的仙盟。
@@ -430,6 +431,16 @@ const AllianceHome = ({
         onRefresh={onRefresh}
       />
 
+      <AllianceWishPanel
+        wish={view.wish}
+        names={view.names}
+        busy={busy}
+        onPublish={(body) => act('wish/publish', body)}
+        onBoost={(body) => act('wish/boost', body)}
+        onClaim={(body) => act('wish/claim', body)}
+        onRefresh={onRefresh}
+      />
+
       <AllianceBountyPanel
         bounties={view.bounties}
         week={view.bounty_week}
@@ -656,8 +667,10 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const act = useCallback(
     async (action, body = {}) => {
       const banquet = action === 'banquet/toast';
+      const wishAction = action.startsWith('wish/');
       const idempotent =
         banquet ||
+        wishAction ||
         action === 'donate' ||
         action === 'assist' ||
         action === 'attack' ||
@@ -676,6 +689,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
         if (
           banquet ||
+          wishAction ||
           action === 'leave' ||
           action === 'upgrade' ||
           action === 'bounty/claim'
@@ -694,6 +708,31 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         } else {
           setView((current) => ({ ...current, banquet: data.banquet }));
         }
+      } else if (wishAction) {
+        // 祈愿按 UTC 日返回局部快照。仅合并本盟当日的榜单与本人贡献。
+        if (
+          data.alliance_id !== view.alliance.id ||
+          data.wish.day !== view.wish.day
+        ) {
+          await load();
+        } else {
+          setView((current) => {
+            const next = { ...current, wish: data.wish };
+            if (data.contribution == null) return next;
+            next.member = { ...current.member, contribution: data.contribution };
+            next.members = current.members
+              .map((row) =>
+                row.user_id === current.self
+                  ? { ...row, contribution: data.contribution }
+                  : row,
+              )
+              .sort(
+                (a, b) =>
+                  b.contribution - a.contribution || a.joined_at - b.joined_at,
+              );
+            return next;
+          });
+        }
       } else if (data.refresh_required) {
         // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
         setRefreshRequired(true);
@@ -707,7 +746,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       if (data.events?.length) onEvents(data.events);
       if (
         action === 'assist' ||
-        ((banquet || action === 'bounty/claim') && !data.replayed)
+        ((banquet || wishAction || action === 'bounty/claim') && !data.replayed)
       ) {
         playSound('win');
       } else if (action === 'vault/buy') {
