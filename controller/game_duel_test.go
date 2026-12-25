@@ -487,3 +487,27 @@ func TestWendaoDuelMirrorSparFlow(t *testing.T) {
 	assert.Equal(t, beforeEssence+3*wendao.SparRewardEssence, afterSave.Hero.Essence)
 	assert.Equal(t, 0.0, alice.balance(), "mirror sparring never pays game coins")
 }
+
+func TestWendaoSparHetiSnapshot(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	alice := env.player(0, gameTestIpA)
+	bob := env.player(0, gameTestIpB)
+	duelHero(t, alice)
+	duelHero(t, bob)
+	editWendao(t, bob, func(save *wendao.Save) { save.Hero.Realm = 6 })
+
+	req := map[string]any{"target_user_id": bob.user.Id, "request_id": "spar-heti"}
+	started := alice.ok(http.MethodPost, duelBase+"/spar", req)
+	duel := started["duel"].(map[string]any)
+	assert.Equal(t, float64(6), duel["target_realm"])
+	require.NotEmpty(t, duel["token"])
+
+	// 对方境界变化后，重发同一请求仍返回起局时的快照。
+	editWendao(t, bob, func(save *wendao.Save) { save.Hero.Realm = 5 })
+	replayed := alice.ok(http.MethodPost, duelBase+"/spar", req)
+	assert.Equal(t, true, replayed["replayed"])
+	snapshot := replayed["duel"].(map[string]any)
+	assert.Equal(t, duel["token"], snapshot["token"])
+	assert.Equal(t, float64(6), snapshot["target_realm"])
+}

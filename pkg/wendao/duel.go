@@ -327,7 +327,7 @@ type SparTarget struct {
 
 // SparSetup 按目标道友的境界、层数与流派确定性地排出一波镜像切磋开局。
 func SparSetup(target SparTarget) doufa.Setup {
-	realm := min(max(target.Realm, 0), len(Regions)-1)
+	realm := min(max(target.Realm, 0), MaxRealm)
 	layer := min(max(target.Layer, 1), MaxLayer)
 	hp := 85 + realm*22 + (layer-1)*2
 	dmg := 80 + realm*15 + (layer-1)*2
@@ -341,7 +341,8 @@ func SparSetup(target SparTarget) doufa.Setup {
 	case dungeon.ClassRanger:
 		dmg += 10
 	}
-	room := Regions[realm].Rooms[0]
+	// 合体境复用归墟海的房间，镜像强度仍按目标的实际境界计算。
+	room := Regions[min(realm, len(Regions)-1)].Rooms[0]
 	return doufa.Setup{
 		Room:  room,
 		Waves: [][]doufa.Group{{{Foe: SparFoeId, N: 1}}},
@@ -364,7 +365,7 @@ func (sv *Save) StartSpar(target SparTarget, seed uint32, now int64) (*Duel, err
 	if target.UserId <= 0 {
 		return nil, ErrAction
 	}
-	realm := min(max(target.Realm, 0), len(Regions)-1)
+	realm := min(max(target.Realm, 0), MaxRealm)
 	setup := sv.Hero.duelSetup(SparSetup(target))
 	b.Active = &Duel{
 		Kind:        DuelKindSpar,

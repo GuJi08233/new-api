@@ -315,7 +315,7 @@ func TestDuelMirrorSparAndRegionFiveOpen(t *testing.T) {
 	assert.True(t, sv.Hero.RegionOpen(5))
 
 	for _, class := range []string{dungeon.ClassWarrior, dungeon.ClassMage, dungeon.ClassRanger} {
-		for realm := 0; realm < len(Regions); realm++ {
+		for realm := 0; realm <= MaxRealm; realm++ {
 			setup := sv.Hero.duelSetup(SparSetup(SparTarget{UserId: 99, Name: "道友", Class: class, Realm: realm, Layer: 5}))
 			require.Len(t, setup.Waves, 1)
 			assert.Equal(t, []doufa.Group{{Foe: SparFoeId, N: 1}}, setup.Waves[0])
@@ -361,4 +361,37 @@ func TestDuelMirrorSparAndRegionFiveOpen(t *testing.T) {
 	evs, err = sv.FinishDuel(duelWon, 650)
 	require.NoError(t, err)
 	assert.Contains(t, evs, Ev{K: "essence", N: SparRewardEssence})
+}
+
+// 炼虚和合体共用归墟海房间，镜像强度和读档后的胜场奖励仍按各自的境界计算。
+func TestSparHetiSnapshotAndReward(t *testing.T) {
+	for _, tc := range []struct {
+		realm int
+		scale doufa.FoeScale
+		stone int
+	}{
+		{5, doufa.FoeScale{HP: 195, Dmg: 165}, 320},
+		{6, doufa.FoeScale{HP: 217, Dmg: 180}, 360},
+	} {
+		sv := looseSave(t)
+		sv.RollDuels("d1")
+		target := SparTarget{UserId: 88, Class: dungeon.ClassRanger, Realm: tc.realm, Layer: 1}
+		duel, err := sv.StartSpar(target, 42, 1000)
+		require.NoError(t, err)
+		assert.Equal(t, Regions[5].Rooms[0], duel.Setup.Room, "realm %d", tc.realm)
+		assert.Equal(t, tc.scale, duel.Setup.Scale, "realm %d", tc.realm)
+		assert.Equal(t, tc.realm, duel.TargetRealm)
+
+		data, err := sv.Encode()
+		require.NoError(t, err)
+		restored, err := ParseSave(data)
+		require.NoError(t, err)
+		require.NotNil(t, restored.Duels.Active)
+		assert.Equal(t, tc.realm, restored.Duels.Active.TargetRealm)
+
+		before := restored.Sect.Res.Stone
+		_, err = restored.FinishDuel(duelWon, 1050)
+		require.NoError(t, err)
+		assert.Equal(t, tc.stone, restored.Sect.Res.Stone-before, "realm %d", tc.realm)
+	}
 }
