@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const outpostPath = "/api/game/wendao/sect/outpost"
@@ -29,6 +31,102 @@ func prepareOutpostSect(t *testing.T, player *gamePlayer) int {
 		disciple = save.Sect.Disciples[0].Id
 	})
 	return disciple
+}
+
+func wendaoSaveRow(t *testing.T, player *gamePlayer) model.GameSave {
+	t.Helper()
+	var row model.GameSave
+	require.NoError(t, player.env.db.Where("user_id = ? AND game = ?", player.user.Id, wendao.SaveKey).Take(&row).Error)
+	return row
+}
+
+func assertAllDisciplesBusy(t *testing.T, answer map[string]any) {
+	t.Helper()
+	disciples := answer["sect"].(map[string]any)["disciples"].([]any)
+	require.NotEmpty(t, disciples)
+	var ids []any
+	for _, disciple := range disciples {
+		ids = append(ids, disciple.(map[string]any)["id"])
+	}
+	for _, key := range []string{"outposts", "lineage"} {
+		assert.ElementsMatch(t, ids, answer[key].(map[string]any)["busy"], key)
+	}
+}
+
+func TestSectCraftSurvivesSessionQueryFailure(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	prepareOutpostSect(t, player)
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingAlchemy] = 1
+		s.Pills[wendao.PillHeal] = 0
+		s.Last = common.GetTimestamp() + 60 // 排除自然产出
+	})
+	before := wendaoSaveRow(t, player)
+	const callback = "sect-session-preview-failure"
+	require.NoError(t, env.db.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); !inTx && tx.Statement.Table == "game_sessions" {
+			tx.AddError(errors.New("session preview unavailable"))
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+
+	const path = "/api/game/wendao/sect/action"
+	request := map[string]any{"action": "craft", "pill": wendao.PillHeal, "count": 1, "request_id": "craft-once"}
+	answer := player.ok(http.MethodPost, path, request)
+	assertAllDisciplesBusy(t, answer)
+	after := wendaoSaveRow(t, player)
+	assert.Equal(t, before.Version+1, after.Version)
+	save, err := wendao.ParseSave(after.Data)
+	require.NoError(t, err)
+	assert.Equal(t, 10000-20, save.Sect.Res.Stone)
+	assert.Equal(t, 5000-40, save.Sect.Res.Herb)
+	made := save.Sect.Pills[wendao.PillHeal]
+	assert.Positive(t, made)
+	require.Len(t, answer["events"], 1)
+	event := answer["events"].([]any)[0].(map[string]any)
+	assert.Equal(t, "pill", event["k"])
+	assert.Equal(t, wendao.PillHeal, event["s"])
+	assert.EqualValues(t, made, event["n"])
+	sect := answer["sect"].(map[string]any)
+	assert.EqualValues(t, save.Sect.Res.Herb, sect["res"].(map[string]any)["herb"])
+	assert.EqualValues(t, made, sect["pills"].(map[string]any)[wendao.PillHeal])
+
+	retry := player.ok(http.MethodPost, path, request)
+	assert.Equal(t, true, retry["replayed"])
+	assert.Equal(t, []any{}, retry["events"])
+	assertAllDisciplesBusy(t, retry)
+	assert.Equal(t, after, wendaoSaveRow(t, player))
+}
+
+func TestSectInvalidSessionAllowsSyncButBlocksStationAndRecruit(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	id := prepareOutpostSect(t, player)
+	editSect(t, player, func(s *wendao.Sect) { s.Disciples[0].Realm = wendao.LineageMinRealm })
+	player.ok(http.MethodPost, outpostPath, map[string]any{"action": "build", "region": 1})
+	session, err := model.CreateGameSession(player.user.Id, sectTournamentGame, 1, "{}")
+	require.NoError(t, err)
+
+	sync := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{"action": "sync"})
+	assertAllDisciplesBusy(t, sync)
+	sect := sync["sect"].(map[string]any)
+	before := wendaoSaveRow(t, player)
+	save, err := wendao.ParseSave(before.Data)
+	require.NoError(t, err)
+	assert.EqualValues(t, save.Sect.Res.Stone, sect["res"].(map[string]any)["stone"])
+	assert.EqualValues(t, save.Sect.Res.Herb, sect["res"].(map[string]any)["herb"])
+	candidate := sect["recruits"].([]any)[0].(map[string]any)
+	player.fails(http.MethodPost, outpostPath, map[string]any{"action": "station", "region": 1, "disciple": id})
+	player.fails(http.MethodPost, lineagePath, map[string]any{"action": "recruit", "teacher": id, "index": 0, "candidate_sum": candidate["sum"]})
+	assert.Equal(t, before, wendaoSaveRow(t, player))
+
+	require.NoError(t, env.db.Model(session).Update("created_at", common.GetTimestamp()-skillSessionTTL-1).Error)
+	refreshed := player.ok(http.MethodGet, outpostPath, nil)
+	assert.Equal(t, []any{}, refreshed["outposts"].(map[string]any)["busy"])
+	assert.Equal(t, []any{}, refreshed["lineage"].(map[string]any)["busy"])
 }
 
 // 建院、派驻、召回与收据一起保存；只读预览不发资源，旧驻守token不能结束同一地域后来的一次派驻。
