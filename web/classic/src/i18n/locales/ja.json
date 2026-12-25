@@ -16572,6 +16572,26 @@
     "games.skyscrapers.today": "きょう",
     "games.skyscrapers.rewardRule": "ほうしゅうルール",
     "games.skyscrapers.best": "ベストきろく",
-    "games.skyscrapers.score": "スコア"
+    "games.skyscrapers.score": "スコア",
+    "games.akari.name": "びじゅつかんのしょうめい",
+    "games.akari.description": "ランプをおいて、すべてのゆかマスをてらし、かべのすうじもあわせましょう。",
+    "games.akari.easy": "かんたん",
+    "games.akari.medium": "ふつう",
+    "games.akari.hard": "むずかしい",
+    "games.akari.invalid": "ばんめんまたはこたえがただしくありません",
+    "games.akari.loading": "よみこみちゅう…",
+    "games.akari.start": "しょうめいをはじめる",
+    "games.akari.resume": "ラウンドをさいかい",
+    "games.akari.back": "ゲームセンターにもどる",
+    "games.akari.complete": "すべてのてんじしつがあかるくなりました！",
+    "games.akari.progress": "{{lit}} / {{total}} マスてんとう",
+    "games.akari.mark": "マークペン",
+    "games.akari.reset": "ばんめんをリセット",
+    "games.akari.undo": "もとにもどす",
+    "games.akari.submit": "かいとうをそうしん",
+    "games.akari.submitting": "そうしんちゅう…",
+    "games.akari.leave": "後で続ける",
+    "games.akari.wall": "かべのヒント",
+    "games.akari.cell": "うえから{{row}}ぎょうめ、ひだりから{{col}}れつめ"
   }
 }

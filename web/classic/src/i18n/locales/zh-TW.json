@@ -16608,6 +16608,26 @@
     "games.skyscrapers.today": "今日",
     "games.skyscrapers.rewardRule": "獎勵規則",
     "games.skyscrapers.best": "最佳成績",
-    "games.skyscrapers.score": "分數"
+    "games.skyscrapers.score": "分數",
+    "games.akari.name": "美術館照明",
+    "games.akari.description": "在美術館放置燈泡，照亮所有白格，同時遵守牆面線索。",
+    "games.akari.easy": "輕鬆",
+    "games.akari.medium": "標準",
+    "games.akari.hard": "挑戰",
+    "games.akari.invalid": "棋盤或提交內容無效",
+    "games.akari.loading": "載入中…",
+    "games.akari.start": "開始照明",
+    "games.akari.resume": "繼續本局",
+    "games.akari.back": "返回遊戲中心",
+    "games.akari.complete": "展廳全部點亮！",
+    "games.akari.progress": "已照亮 {{lit}} / {{total}} 格",
+    "games.akari.mark": "標記筆",
+    "games.akari.reset": "重設棋盤",
+    "games.akari.undo": "復原",
+    "games.akari.submit": "送出通關",
+    "games.akari.submitting": "送出中…",
+    "games.akari.leave": "稍後繼續",
+    "games.akari.wall": "牆面線索",
+    "games.akari.cell": "第 {{row}} 行第 {{col}} 列"
   }
 }

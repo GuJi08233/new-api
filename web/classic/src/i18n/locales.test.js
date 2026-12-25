@@ -6714,3 +6714,32 @@ test('Star Battle localizes all board, viewport and replay controls after the pr
     }
   }
 });
+
+test('Akari has a complete localized control set in all seven locales', () => {
+  const prefix = 'games.akari.';
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(20);
+  const variables = { progress: ['lit', 'total'], cell: ['col', 'row'] };
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(typeof value, lang + ' · ' + key).toBe('string');
+      expect(text.trim().length, lang + ' · ' + key).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), lang + ' · ' + key).toEqual(variables[key.slice(prefix.length)] ?? []);
+      if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'ja')
+        expect(text, lang + ' · ' + key).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, key).not.toBe(english[key]);
+        expect(value, key).not.toBe(source[key]);
+        expect(text, key).not.toMatch(/[a-z]{2,}/i);
+        expect(text, key).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+    }
+  }
+});

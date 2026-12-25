@@ -16612,6 +16612,26 @@
     "games.skyscrapers.today": "Aujourd’hui",
     "games.skyscrapers.rewardRule": "Règle de récompense",
     "games.skyscrapers.best": "Meilleur score",
-    "games.skyscrapers.score": "Score"
+    "games.skyscrapers.score": "Score",
+    "games.akari.name": "Éclairage de galerie",
+    "games.akari.description": "Placez des ampoules pour éclairer chaque case et respecter les indices des murs.",
+    "games.akari.easy": "Facile",
+    "games.akari.medium": "Standard",
+    "games.akari.hard": "Défi",
+    "games.akari.invalid": "La grille ou l’envoi est invalide",
+    "games.akari.loading": "Chargement…",
+    "games.akari.start": "Commencer",
+    "games.akari.resume": "Reprendre la partie",
+    "games.akari.back": "Retour au centre de jeux",
+    "games.akari.complete": "Toutes les salles sont éclairées !",
+    "games.akari.progress": "{{lit}} / {{total}} cases éclairées",
+    "games.akari.mark": "Stylo de marquage",
+    "games.akari.reset": "Réinitialiser",
+    "games.akari.undo": "Annuler",
+    "games.akari.submit": "Valider la solution",
+    "games.akari.submitting": "Envoi…",
+    "games.akari.leave": "Continuer plus tard",
+    "games.akari.wall": "Indice du mur",
+    "games.akari.cell": "Ligne {{row}}, colonne {{col}}"
   }
 }

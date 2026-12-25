@@ -17100,6 +17100,26 @@
     "games.skyscrapers.today": "Hôm nay",
     "games.skyscrapers.rewardRule": "Quy tắc thưởng",
     "games.skyscrapers.best": "Kỷ lục",
-    "games.skyscrapers.score": "Điểm"
+    "games.skyscrapers.score": "Điểm",
+    "games.akari.name": "Thắp sáng phòng tranh",
+    "games.akari.description": "Đặt bóng đèn để soi sáng mọi ô trống và khớp các số trên tường.",
+    "games.akari.easy": "Dễ",
+    "games.akari.medium": "Tiêu chuẩn",
+    "games.akari.hard": "Thử thách",
+    "games.akari.invalid": "Bàn chơi hoặc lời giải không hợp lệ",
+    "games.akari.loading": "Đang tải…",
+    "games.akari.start": "Bắt đầu",
+    "games.akari.resume": "Tiếp tục ván",
+    "games.akari.back": "Về trung tâm trò chơi",
+    "games.akari.complete": "Mọi phòng tranh đã sáng!",
+    "games.akari.progress": "Đã sáng {{lit}} / {{total}} ô",
+    "games.akari.mark": "Bút đánh dấu",
+    "games.akari.reset": "Đặt lại bàn",
+    "games.akari.undo": "Hoàn tác",
+    "games.akari.submit": "Gửi lời giải",
+    "games.akari.submitting": "Đang gửi…",
+    "games.akari.leave": "Chơi tiếp sau",
+    "games.akari.wall": "Số trên tường",
+    "games.akari.cell": "Hàng {{row}}, cột {{col}}"
   }
 }

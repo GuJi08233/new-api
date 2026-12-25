@@ -16632,6 +16632,26 @@
     "games.skyscrapers.today": "Сегодня",
     "games.skyscrapers.rewardRule": "Правило награды",
     "games.skyscrapers.best": "Лучший результат",
-    "games.skyscrapers.score": "Счёт"
+    "games.skyscrapers.score": "Счёт",
+    "games.akari.name": "Освещение галереи",
+    "games.akari.description": "Расставьте лампы, осветите все клетки и соблюдите числа на стенах.",
+    "games.akari.easy": "Легко",
+    "games.akari.medium": "Стандарт",
+    "games.akari.hard": "Испытание",
+    "games.akari.invalid": "Поле или решение недействительны",
+    "games.akari.loading": "Загрузка…",
+    "games.akari.start": "Начать игру",
+    "games.akari.resume": "Продолжить раунд",
+    "games.akari.back": "В центр игр",
+    "games.akari.complete": "Вся галерея освещена!",
+    "games.akari.progress": "Освещено клеток: {{lit}} / {{total}}",
+    "games.akari.mark": "Режим отметок",
+    "games.akari.reset": "Сбросить поле",
+    "games.akari.undo": "Отменить",
+    "games.akari.submit": "Отправить решение",
+    "games.akari.submitting": "Отправка…",
+    "games.akari.leave": "Продолжить позже",
+    "games.akari.wall": "Число на стене",
+    "games.akari.cell": "Строка {{row}}, столбец {{col}}"
   }
 }

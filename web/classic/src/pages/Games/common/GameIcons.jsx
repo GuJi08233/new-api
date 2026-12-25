@@ -860,6 +860,23 @@ export const BubbleIcon = createGameIcon('BubbleIcon', (id) => (
   </>
 ));
 
+
+// 美术馆照明：暖光展厅里的手绘灯泡
+export const AkariIcon = createGameIcon('AkariIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={`${id}glow`} cx='50%' cy='42%' r='55%'>
+        <stop stopColor='#FFF7B2' />
+        <stop offset='1' stopColor='#F5B83D' />
+      </radialGradient>
+    </defs>
+    <circle cx='16' cy='14' r='11' fill='#F7C85B' opacity='.25' />
+    <path d='M10 13.4a6.4 6.4 0 1 1 10.8 4.6c-1.1.9-1.7 1.9-1.9 3.1h-5.8c-.2-1.2-.8-2.2-1.9-3.1a6.4 6.4 0 0 1-1.2-4.6Z' fill={`url(#${id}glow)`} stroke='#A85B15' strokeWidth='1.5' />
+    <path d='M13.3 23h5.4M14.2 25.5h3.6' stroke='#8E4E1A' strokeWidth='1.8' strokeLinecap='round' />
+    <path d='m16 4 .7 2.2M7.2 8.1l1.8 1.2M24.8 8.1 23 9.3M5 15h2M27 15h-2' stroke='#E29A27' strokeWidth='1.5' strokeLinecap='round' />
+  </>
+));
+
 // 11. 推箱子：斜撑木箱与目标光点
 export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   <>
@@ -4195,6 +4212,7 @@ export const BESPOKE_GAME_ICONS = {
   tents: TentsIcon,
   starbattle: StarBattleIcon,
   skyscrapers: SkyscrapersIcon,
+  akari: AkariIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

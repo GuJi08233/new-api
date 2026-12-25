@@ -16726,6 +16726,26 @@
     "games.skyscrapers.today": "Today",
     "games.skyscrapers.rewardRule": "Reward rule",
     "games.skyscrapers.best": "Best",
-    "games.skyscrapers.score": "Score"
+    "games.skyscrapers.score": "Score",
+    "games.akari.name": "Gallery Light Up",
+    "games.akari.description": "Place bulbs to illuminate every floor tile while matching each wall clue.",
+    "games.akari.easy": "Easy",
+    "games.akari.medium": "Standard",
+    "games.akari.hard": "Challenge",
+    "games.akari.invalid": "The board or submission is invalid",
+    "games.akari.loading": "Loading…",
+    "games.akari.start": "Start lighting",
+    "games.akari.resume": "Resume round",
+    "games.akari.back": "Back to game center",
+    "games.akari.complete": "Every gallery is lit!",
+    "games.akari.progress": "{{lit}} / {{total}} tiles lit",
+    "games.akari.mark": "Marking pen",
+    "games.akari.reset": "Reset board",
+    "games.akari.undo": "Undo",
+    "games.akari.submit": "Submit solution",
+    "games.akari.submitting": "Submitting…",
+    "games.akari.leave": "Continue later",
+    "games.akari.wall": "Wall clue",
+    "games.akari.cell": "Row {{row}}, column {{col}}"
   }
 }

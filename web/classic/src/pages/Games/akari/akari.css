@@ -1,0 +1,229 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+.akari-page {
+  contain: layout style;
+  min-width: 0;
+  color: #4b321c;
+  background:
+    radial-gradient(circle at 50% -10%, #fff4bf, transparent 44%), #f8f3e8;
+  min-height: 100%;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.akari-page *,
+.akari-page *::before,
+.akari-page *::after {
+  box-sizing: border-box;
+}
+.akari-page :is(button, a) {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.akari-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(760px, 100%);
+  margin: 0 auto 14px;
+  min-height: 44px;
+}
+.akari-bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.akari-stage {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 22px;
+  background: #fffdf7;
+  border: 1px solid #ead8b9;
+  border-radius: 24px;
+  box-shadow: 0 14px 40px #76521d18;
+  text-align: center;
+}
+.akari-intro {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding-block: clamp(32px, 8vh, 76px);
+}
+.akari-hero {
+  color: #d1881d;
+  filter: drop-shadow(0 0 14px #f6c45d);
+}
+.akari-stage h1 {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 38px);
+}
+.akari-stage p {
+  color: #806748;
+  margin: 0;
+}
+.akari-page button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.akari-levels,
+.akari-actions,
+.akari-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.akari-levels button,
+.akari-actions button,
+.akari-toolbar button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #e7c98e;
+  border-radius: 12px;
+  padding: 8px 14px;
+  color: #5b3c1a;
+  background: #fff8e6;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.akari-levels button {
+  display: grid;
+  gap: 1px;
+}
+.akari-levels button[aria-pressed='true'],
+.akari-actions button:first-child {
+  color: #fffaf0;
+  background: #b46b13;
+  border-color: #9a590c;
+}
+.akari-toolbar {
+  justify-content: space-between;
+  margin-bottom: 14px;
+  color: #806748;
+}
+.akari-toolbar button {
+  padding-inline: 10px;
+}
+.akari-board {
+  display: grid;
+  grid-template-columns: repeat(var(--akari-size, 9), minmax(0, 1fr));
+  width: min(100%, 610px);
+  margin: 0 auto;
+  border: 4px solid #75502d;
+  border-radius: 12px;
+  overflow: hidden;
+  contain: layout style;
+}
+.akari-page .akari-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #cfb88f;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  position: relative;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.akari-floor {
+  background: #f5ead2;
+  color: #b87919;
+}
+.akari-floor:not(.is-lit) {
+  background: #d5cec0;
+  color: #7b6f61;
+}
+.akari-floor.is-lit {
+  background: #ffe8a3;
+  box-shadow: inset 0 0 22px #ffc84d80;
+}
+.akari-floor.is-conflict {
+  background: #ffc9bd;
+  color: #b52d1b;
+}
+.akari-wall {
+  background: #5c4939;
+  color: #fff0bd;
+  cursor: default;
+}
+.akari-wall.is-clue-good {
+  background: #416b4c;
+  color: #f3ffe3;
+}
+.akari-wall.is-clue-over {
+  background: #8b4036;
+  color: #fff1e7;
+}
+.akari-wall small {
+  position: absolute;
+  inset: auto 3px 2px auto;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.akari-wall b {
+  font-size: clamp(16px, 4vw, 24px);
+}
+.akari-actions {
+  margin-top: 16px;
+}
+.akari-result {
+  padding-block: 68px;
+  color: #9b6112;
+}
+.akari-result p {
+  color: #806748;
+}
+.akari-stage [role='alert'] {
+  color: #ad2e23;
+}
+@media (max-width: 520px) {
+  .akari-page {
+    padding: 10px 4px;
+  }
+  .akari-stage {
+    padding: 14px 8px 20px;
+    border-radius: 18px;
+  }
+  .akari-toolbar {
+    font-size: 12px;
+  }
+  .akari-board {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .akari-page button {
+    transition: none;
+  }
+  .akari-page *,
+  .akari-page *::before,
+  .akari-page *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
