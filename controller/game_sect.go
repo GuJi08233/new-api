@@ -186,12 +186,15 @@ func actSect(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	// 只有缺省字段才兼容旧客户端。直接解码到指针会把显式 null 也当成缺省。
+	// 畦田和药剂仅在护园时解码。其余动作仍按旧客户端的未知字段处理，不参与收据摘要。
+	// 远征的进度字段则需要区分缺省和显式 null。
 	var body struct {
 		wendao.Action
 		ActionType    string          `json:"type"`
 		Route         *int            `json:"route"`
 		Choice        *int            `json:"choice"`
+		Bed           json.RawMessage `json:"bed"`
+		Ward          json.RawMessage `json:"ward"`
 		RunId         json.RawMessage `json:"run_id"`
 		ExpectedStage json.RawMessage `json:"expected_stage"`
 	}
@@ -200,17 +203,25 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 功德碑、结伴游学与巡山令也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
+	// 功德碑、结伴游学、巡山令与护园也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
 	meritStipend := req.Type == "merit_stipend" || body.ActionType == "merit_stipend"
 	study := req.Type == "disciple_study" || body.ActionType == "disciple_study"
 	patrolBounty := req.Type == "patrol_bounty" || body.ActionType == "patrol_bounty"
-	typedAction := meritStipend || study || patrolBounty
+	gardenWard := req.Type == "garden_ward" || body.ActionType == "garden_ward"
+	typedAction := meritStipend || study || patrolBounty || gardenWard
 	if typedAction && req.Type == "" {
 		req.Type = body.ActionType
 	}
 	if req.Type == "" || (typedAction && body.ActionType != "" && body.ActionType != req.Type) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
+	}
+	if gardenWard {
+		if common.Unmarshal(body.Bed, &req.Bed) != nil || req.Bed == nil ||
+			common.Unmarshal(body.Ward, &req.Ward) != nil || req.Ward == nil {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
 	}
 	team := req.Team
 	if study {
@@ -227,7 +238,7 @@ func actSect(c *gin.Context) {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty
+	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty || gardenWard
 	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -258,6 +269,14 @@ func actSect(c *gin.Context) {
 			Disciple    int    `json:"disciple"`
 			ExpectedDay string `json:"expected_day"`
 		}{Type: req.Type, Sector: req.Sector, Disciple: req.Disciple, ExpectedDay: req.ExpectedDay}
+	} else if gardenWard {
+		// 只对护园的有效入参签收，重发时忽略其他经营操作的字段。
+		sumPayload = struct {
+			Action      string `json:"action"`
+			Bed         *int   `json:"bed"`
+			Ward        *int   `json:"ward"`
+			ExpectedDay string `json:"expected_day"`
+		}{req.Type, req.Bed, req.Ward, req.ExpectedDay}
 	}
 	sum, err := wendaoRequestSum("sect", sumPayload)
 	if err != nil {
@@ -309,8 +328,8 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			if meritStipend || study || patrolBounty {
-				// 已成功的重放由上面处理。新领俸、结伴游学与巡山不能早于存档心跳、修炼或宗门结算。
+			if meritStipend || study || patrolBounty || gardenWard {
+				// 已成功的重放由上面处理。新领俸、结伴游学、巡山与护园不能早于存档心跳、修炼或宗门结算。
 				if err := advanceWendaoActivityClock(save, now); err != nil {
 					return err
 				}

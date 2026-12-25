@@ -144,6 +144,7 @@ type View struct {
 	HallPower      int               `json:"hall_power"`
 	Garden         GardenView        `json:"garden"`
 	GardenAlmanac  GardenAlmanacView `json:"garden_almanac"`
+	GardenWard     *GardenWardView   `json:"garden_ward,omitempty"`
 	Rare           map[string]int    `json:"rare"`
 	Daily          DailyView         `json:"daily"`
 	Officers       []OfficerSlotView `json:"officers"`
@@ -202,6 +203,7 @@ func (s *Sect) View(now int64) View {
 		HaggleBooth:     s.haggleBoothView(now),
 		DaoRiddle:       s.DaoRiddleView(now),
 		MeritStele:      s.MeritSteleView(now),
+		GardenWard:      s.GardenWardView(now),
 		DiscipleStudy:   s.DiscipleStudyView(now),
 		CourtyardThemes: s.SectThemeView(),
 		PatrolBounty:    s.PatrolBountyView(now),

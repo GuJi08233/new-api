@@ -1162,6 +1162,55 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('灵田护园提交零号畦田与药剂，换日后只同步一次且不代玩家施药', async () => {
+    const { value } = makeShell({
+      focus: { part: 'sect', tab: 'garden', seq: 1 },
+    });
+    const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    value.sectState.sect.garden_ward = {
+      day: '2026-12-25',
+      // 即使快照的重置时间偏晚，UTC 零点也要收起昨日选择并同步当天的虫情。
+      reset_at: midnight + 1,
+      beds: [0, 1, 2],
+      count: 2,
+      milestones: [3, 10, 25],
+      base_gain: { herb: 20, stone: 10 },
+      matched_gain: { herb: 28, stone: 14 },
+    };
+    const render = (now) => wrap(<Sect />, { ...value, now });
+    let tree;
+    await act(async () => {
+      tree = create(render(midnight - 1));
+    });
+    const card = tree.root.findByProps({ className: 'sc-ward' });
+    act(() => {
+      for (const group of card.findAllByProps({ role: 'group' })) {
+        group.findAllByType('button')[0].props.onClick();
+      }
+    });
+    await act(async () => {
+      card.findByProps({ className: 'sc-ward-submit' }).props.onClick();
+    });
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/sect/action');
+    expect(body).toEqual({
+      action: 'garden_ward',
+      bed: 0,
+      ward: 0,
+      expected_day: '2026-12-25',
+      request_id: expect.any(String),
+    });
+    expect(body.request_id.trim()).not.toBe('');
+    expect(value.syncSectState).not.toHaveBeenCalled();
+    await act(async () => tree.update(render(midnight)));
+    expect(tree.root.findAllByProps({ className: 'sc-ward' })).toHaveLength(0);
+    await act(async () => tree.update(render(midnight + 1)));
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
   test('游学经宗门接口带收据派遣，跨 UTC 零点只同步一次且不自动重发', async () => {
     const { value } = makeShell({
       focus: { part: 'sect', tab: 'disciples', seq: 1 },

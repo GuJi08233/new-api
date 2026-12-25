@@ -412,6 +412,7 @@ const SectPage = () => {
           action === 'tome_milestone_claim' ||
           action === 'merit_stipend' ||
           action === 'patrol_bounty' ||
+          action === 'garden_ward' ||
           action === 'unlock_sect_theme' ||
           action === 'set_sect_theme' ||
           action === 'upgrade_manual' ||
@@ -596,11 +597,12 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
-  // 传功、游学、温书、论道台、功德碑与巡山令按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  // 各项 UTC 日常与本地功课同时过期时合并为一次同步。
   const meritResetAt = expiredUTCReset(sect?.merit_stele?.day, now);
   const patrolResetAt = expiredPatrolReset(sect?.patrol_bounty?.day, now);
   const syncResetAt = Math.max(
     expiredResetAt,
+    expiredUTCReset(sect?.garden_ward?.day, now),
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
       ? sect.mentor_teaching.reset_at
       : 0,

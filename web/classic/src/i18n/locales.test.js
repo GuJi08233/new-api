@@ -4197,3 +4197,60 @@ test('Round 19-BF 渡劫预演七语键完整、插值一致且位于受保护�
     }
   }
 });
+
+test('Garden Ward has all seven translations, numeric placeholders and no Chinese residue', () => {
+  const prefix = 'wendao.gardenWard.';
+  const fields = [
+    'title',
+    'rule',
+    'total',
+    'beds',
+    'bed',
+    'wards',
+    ...[0, 1, 2].flatMap((id) => [`pest.${id}`, `hint.${id}`, `ward.${id}`]),
+    'choose',
+    'match',
+    'mild',
+    'submit',
+    'full',
+    'done',
+    'herb',
+    'stone',
+    ...[3, 10, 25].map((target) => `badge.${target}`),
+    'earned',
+    'locked',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const simplified = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      const numeric = ['total', 'bed', 'herb', 'stone'].includes(field);
+      expect(interpolationMultiset(value), context).toEqual(
+        numeric ? ['n'] : [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(simplified[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵|靈|护园|護園|驱虫|驅蟲|噬根|寒霜蛾/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

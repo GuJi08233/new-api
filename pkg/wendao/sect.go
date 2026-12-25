@@ -210,6 +210,9 @@ type Sect struct {
 	// Garden 是掌门亲手打理的灵田，Rare 是灵田种出来的灵药。
 	Garden Garden         `json:"garden"`
 	Rare   map[string]int `json:"rare,omitempty"`
+	// 最近一次驱护的 UTC 日期独立于短期请求收据。徽章从永久次数推算。
+	GardenWardLast  *GardenWardReport `json:"garden_ward_last,omitempty"`
+	GardenWardCount int               `json:"garden_ward_count,omitempty"`
 	// Daily 是今天的功课。主角身份、洞府和当日契约决定的抽取条件不存档。
 	Daily          Daily `json:"daily"`
 	hasHero        bool
@@ -787,7 +790,10 @@ type Action struct {
 	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书、功德碑与巡山按 UTC 换日。
+	// 畦田和药剂都从 0 编号，缺省或 null 表示尚未选择。
+	Bed  *int `json:"bed,omitempty"`
+	Ward *int `json:"ward,omitempty"`
+	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书、护园与功德碑按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Tier        int    `json:"tier,omitempty"`
 	// 结伴游学可用 disciples 传入两名弟子编号。胜地编号从 0 起，接口另行校验是否提供。
@@ -818,6 +824,9 @@ func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "disciple_study" {
 		return s.discipleStudy(a, now)
+	}
+	if a.Type == "garden_ward" {
+		return s.gardenWard(a, now)
 	}
 	// 旧客户端可省略任意一项；显式传入空编号或零阶段也必须校验。
 	if a.Type == "expedition_step" && (a.RunId != nil || a.ExpectedStage != nil) {

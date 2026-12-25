@@ -1,0 +1,216 @@
+.sc-ward {
+  container-type: inline-size;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      ellipse at 100% 0,
+      var(--wd-jade-soft, #3d7a5a1f),
+      transparent 65%
+    ),
+    var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sc-ward header,
+.sc-ward-summary,
+.sc-ward-report,
+.sc-ward-summary p {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.sc-ward header,
+.sc-ward-summary {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.sc-ward h4 {
+  margin: 0;
+  font: 700 19px/1.35 var(--wd-serif, serif);
+}
+
+.sc-ward p,
+.sc-ward small,
+.sc-ward-beds span,
+.sc-ward-badges {
+  margin: 0;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 13px;
+}
+
+.sc-ward header strong,
+.sc-ward .is-matched {
+  color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-ward-beds,
+.sc-ward-remedies,
+.sc-ward-badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-ward button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 10px;
+  background: var(--wd-paper, #f5f0e5);
+  color: inherit;
+  font: inherit;
+  text-wrap: balance;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.sc-ward button:focus-visible {
+  outline: 2px solid var(--wd-ink, #2b2824);
+  outline-offset: 2px;
+}
+
+.sc-ward button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.sc-ward-beds button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+}
+
+.sc-ward-beds svg,
+.sc-ward-report svg {
+  border-radius: 50%;
+  background: var(--wd-jade-soft, #3d7a5a1f);
+}
+
+.sc-ward-remedies button,
+.sc-ward-badges li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.sc-ward svg {
+  flex: none;
+}
+
+.sc-ward-remedies svg {
+  color: var(--wd-red, #b23a2a);
+}
+
+.sc-ward button[aria-pressed='true'] {
+  border-color: var(--wd-jade, #3d7a5a);
+  background: var(--wd-jade-soft, #3d7a5a1f);
+  box-shadow: inset 0 0 0 1px var(--wd-jade, #3d7a5a);
+}
+
+.sc-ward-summary {
+  min-height: 46px;
+}
+
+.sc-ward-summary p {
+  flex-wrap: wrap;
+}
+
+.sc-ward .sc-ward-submit {
+  padding-inline: 18px;
+  border-color: transparent;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fdfaf3);
+  font-weight: 600;
+}
+
+.sc-ward-badges {
+  padding: 10px 0 0;
+  border-top: 1px solid var(--wd-line, #d4c8af);
+  list-style: none;
+  text-align: center;
+}
+
+.sc-ward-badges li {
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.sc-ward-badges .is-earned {
+  background: var(--wd-gold-soft, #b07a2221);
+  color: var(--wd-ink, #2b2824);
+  font-weight: 600;
+}
+
+.sc-ward-badges .is-earned svg {
+  color: var(--wd-gold, #b07a22);
+}
+
+@media (hover: hover) {
+  .sc-ward button[aria-pressed]:enabled:hover {
+    border-color: var(--wd-jade, #3d7a5a);
+  }
+
+  .sc-ward .sc-ward-submit:enabled:hover {
+    background: var(--wd-red-btn-hover, #982f21);
+  }
+}
+
+@container (max-width: 420px) {
+  .sc-ward-beds {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-ward-beds button {
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: 2px 8px;
+    text-align: start;
+  }
+
+  .sc-ward-beds svg {
+    grid-row: span 2;
+  }
+
+  .sc-ward-beds span {
+    grid-column: 2 / -1;
+  }
+
+  .sc-ward-remedies button,
+  .sc-ward-badges li {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .sc-ward-summary {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-ward button {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-ward button {
+  transition: none;
+}
