@@ -6180,3 +6180,66 @@ test('Queens uses the same localized rules, cell labels and controls in all seve
     }
   }
 });
+
+test('Aquarium covers all seven locales, including water tools and spoken clues', () => {
+  const prefix = 'games.aquarium.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/aquarium/index.jsx',
+    'pages/Games/aquarium/AquariumGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.aquarium\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBe(59);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  const variables = {
+    cell: ['col', 'row', 'tank'],
+    row: ['index', 'target', 'value'],
+    column: ['index', 'target', 'value'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-'))
+        expect(value, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(value, label).not.toMatch(
+          /[数题难门进阶师开说须线侧标满红绿齐谜试择请盘动选载输检记奖励离确点击时间个会关则后吗启复对币总戏换无浏现继续规览认误边过这递里闭额单调键拥应为层仅与显达]/u,
+        );
+      }
+    }
+  }
+});

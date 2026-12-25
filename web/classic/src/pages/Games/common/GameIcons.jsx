@@ -1464,6 +1464,49 @@ export const QueensIcon = createGameIcon('QueensIcon', (id) => (
   </>
 ));
 
+
+// 蓄水池谜题：玻璃隔板两侧的水面各自齐平。
+export const AquariumIcon = createGameIcon('AquariumIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}glass`} x2='0.5' y2='1'>
+        <stop stopColor='#183e67' />
+        <stop offset='1' stopColor='#041937' />
+      </linearGradient>
+      <linearGradient id={`${id}sea`} x2='0' y2='1'>
+        <stop stopColor='#63fff6' />
+        <stop offset='.42' stopColor='#14bdef' />
+        <stop offset='1' stopColor='#2564ea' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}glass)`} />
+    <path
+      d='M4 12q3-2 6 0t6 0v5h5v11H8a4 4 0 0 1-4-4Z'
+      fill={`url(#${id}sea)`}
+    />
+    <path d='M22 21q3-1.8 6 0v3a4 4 0 0 1-4 4h-2Z' fill={`url(#${id}sea)`} />
+    <g
+      stroke='#baf9ff'
+      strokeWidth='1.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    >
+      <rect x='4' y='4' width='24' height='24' rx='4' />
+      <path d='M16 4v13h6v11M4 12q3-2 6 0t6 0M22 21q3-1.8 6 0' />
+    </g>
+    <path
+      d='M22 6.2c-1.2 2-3.2 3.8-3.2 5.8a3.2 3.2 0 1 0 6.4 0c0-2-2-3.8-3.2-5.8Z'
+      fill='#59e8ff'
+    />
+    <path d='M20.4 12q0 1 .9 1.5M7 8v1' stroke='white' strokeLinecap='round' />
+    <g fill='#e5fdff'>
+      <circle cx='9' cy='18' r='1.5' />
+      <circle cx='13' cy='23' r='1' />
+      <circle cx='12' cy='15' r='.65' />
+    </g>
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -4007,6 +4050,7 @@ export const BESPOKE_GAME_ICONS = {
   mosaic: MosaicIcon,
   hitori: HitoriIcon,
   queens: QueensIcon,
+  aquarium: AquariumIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

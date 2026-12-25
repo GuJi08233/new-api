@@ -344,6 +344,18 @@ func GetPlayingGameSession(userId int, game string) (*GameSession, error) {
 	return &sessions[0], nil
 }
 
+// GetResumableSkillSession 与 FinishGameSession 的作废规则一致。并发开局可能留下两条
+// playing 记录，最新一局结算后，较早的记录仍然不能恢复。
+func GetResumableSkillSession(userId int, game string) (*GameSession, error) {
+	var sessions []GameSession
+	err := DB.Where("user_id = ? AND game = ?", userId, game).
+		Order("id desc").Limit(1).Find(&sessions).Error
+	if err != nil || len(sessions) == 0 || sessions[0].Status != GameSessionStatusPlaying {
+		return nil, err
+	}
+	return &sessions[0], nil
+}
+
 // ListUserFinishedGameSessions 返回玩家在某个游戏里最近结束的几局，从新到旧。
 func ListUserFinishedGameSessions(userId int, game string, limit int) ([]*GameSession, error) {
 	var sessions []*GameSession
