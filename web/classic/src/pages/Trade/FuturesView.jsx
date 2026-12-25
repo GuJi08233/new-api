@@ -88,6 +88,7 @@ const FuturesView = ({
   const [refreshKey, setRefreshKey] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [calcVisible, setCalcVisible] = useState(false);
+  const [bookReady, setBookReady] = useState(false);
   const [isFav, setIsFav] = useState(() =>
     readTradeFavorites(true).includes(symbol),
   );
@@ -155,11 +156,27 @@ const FuturesView = ({
       book: (data) => {
         if (data.s !== symbol) return;
         setBook(data);
+        const ask = Number(data.a?.[0]?.[0]);
+        const bid = Number(data.b?.[0]?.[0]);
+        setBookReady(
+          (Number.isFinite(ask) && ask > 0) ||
+            (Number.isFinite(bid) && bid > 0),
+        );
         setQuote((previous) => ({
           ...previous,
           bid: data.b?.[0]?.[0],
           ask: data.a?.[0]?.[0],
         }));
+      },
+      invalidate: () => {
+        setBook(null);
+        setBookReady(false);
+        setQuote((previous) => {
+          const next = { ...previous };
+          delete next.bid;
+          delete next.ask;
+          return next;
+        });
       },
     },
   );
@@ -186,6 +203,7 @@ const FuturesView = ({
   useEffect(() => {
     setQuote(initialQuote || {});
     setBook(null);
+    setBookReady(false);
     setTrades([]);
     setKline(null);
     loadFills();
@@ -193,6 +211,18 @@ const FuturesView = ({
     // 换合约时才重置，initialQuote 之后的变化由推送接管。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol]);
+
+  useEffect(() => {
+    if (!active) {
+      setBookReady(false);
+      setQuote((previous) => {
+        const next = { ...previous };
+        delete next.bid;
+        delete next.ask;
+        return next;
+      });
+    }
+  }, [active]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -220,6 +250,10 @@ const FuturesView = ({
     }
     prevActiveRef.current = active;
   }, [active, refresh]);
+
+  useEffect(() => {
+    if (!active) setCalcVisible(false);
+  }, [active]);
 
   // 资金费结算倒计时每秒走一次（隐藏时暂停）。
   useEffect(() => {
@@ -471,6 +505,7 @@ const FuturesView = ({
             brackets={bracketInfo?.brackets}
             maxLeverage={item.max_leverage}
             canOpen={item.open}
+            marketQuoteReady={bookReady}
             pickedPrice={picked}
             onPlaced={refresh}
             t={t}
@@ -488,6 +523,7 @@ const FuturesView = ({
         </div>
       </div>
       <TradeCalculatorModal
+        active={active}
         visible={calcVisible}
         onClose={() => setCalcVisible(false)}
         symbolItem={item}

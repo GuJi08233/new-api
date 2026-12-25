@@ -66,12 +66,18 @@ export function useTradeStream(
   const key = `${futures ? 'futures' : 'spot'}|${(symbols || []).join(',')}|${kline || ''}|${book || ''}|${trades || ''}`;
 
   useEffect(() => {
-    if (!enabled || !symbols?.length) return undefined;
+    if (!enabled || !symbols?.length) {
+      setConnected(false);
+      handlersRef.current?.invalidate?.();
+      return undefined;
+    }
     let source = null;
     let timer = null;
     let delay = 2000;
     let stopped = false;
-    const dispatch = (name) => (event) => {
+    let connectionId = 0;
+    const dispatch = (name, id) => (event) => {
+      if (stopped || id !== connectionId) return;
       let data;
       try {
         data = JSON.parse(event.data);
@@ -79,11 +85,14 @@ export function useTradeStream(
         return;
       }
       if (name === 'status') {
-        setConnected(!!data.connected);
+        const isConnected = !!data.connected;
+        setConnected(isConnected);
+        if (!isConnected) handlersRef.current?.invalidate?.();
       }
       handlersRef.current?.[name]?.(data);
     };
     const connect = () => {
+      const id = ++connectionId;
       const params = new URLSearchParams({ symbols: symbols.join(',') });
       if (kline) params.set('kline', kline);
       if (book) params.set('book', book);
@@ -94,14 +103,16 @@ export function useTradeStream(
         method: 'GET',
       });
       ['status', 'ticker', 'kline', 'book', 'mark', 'trades'].forEach((name) =>
-        source.addEventListener(name, dispatch(name)),
+        source.addEventListener(name, dispatch(name, id)),
       );
       source.addEventListener('open', () => {
         delay = 2000;
       });
       const retry = () => {
+        if (stopped || id !== connectionId) return;
         setConnected(false);
-        if (stopped || timer) return;
+        handlersRef.current?.invalidate?.();
+        if (timer) return;
         timer = setTimeout(() => {
           timer = null;
           connect();
@@ -116,6 +127,8 @@ export function useTradeStream(
     connect();
     return () => {
       stopped = true;
+      setConnected(false);
+      handlersRef.current?.invalidate?.();
       clearTimeout(timer);
       source?.close();
     };

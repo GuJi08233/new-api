@@ -202,6 +202,10 @@ const Trade = () => {
     }
   }, [activeNav, symbol]);
 
+  useEffect(() => {
+    setQuickTransfer(null);
+  }, [activeNav]);
+
   const loadSelf = useCallback(async () => {
     const res = await tradeGet('/api/trade/self', t);
     if (res.error) {
@@ -776,6 +780,7 @@ const Trade = () => {
 
         {quickTransfer && self && (
           <TransferModal
+            active
             direction={quickTransfer}
             self={self}
             perUnit={perUnit}

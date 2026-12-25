@@ -33,13 +33,22 @@ import {
   usePlayTurnstile,
 } from '../Games/common/usePlayTurnstile';
 import { toUsdt, tradePost } from './api';
+import { transferModalVisible } from './keepAlive';
 
 const { Text } = Typography;
 
 // 在平台额度或游戏币钱包与模拟盘之间转账，均支持小数。
 // 游戏币转入不再受每日 15 币限制；游戏币本金只能退回游戏币，盈利只能转出到平台额度。
 // 转入时若满足游戏中心任务且全局池有余量，可勾选领取 1:1 体验金加赠；出金时自动回收剩余体验金。
-const TransferModal = ({ direction, self, perUnit, onClose, onDone, t }) => {
+const TransferModal = ({
+  active = true,
+  direction,
+  self,
+  perUnit,
+  onClose,
+  onDone,
+  t,
+}) => {
   const [amount, setAmount] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [wallet, setWallet] = useState('quota');
@@ -120,7 +129,7 @@ const TransferModal = ({ direction, self, perUnit, onClose, onDone, t }) => {
 
   return (
     <Modal
-      visible
+      visible={transferModalVisible(active, direction)}
       title={isIn ? t('转入模拟盘') : t('从模拟盘转出')}
       onCancel={onClose}
       footer={

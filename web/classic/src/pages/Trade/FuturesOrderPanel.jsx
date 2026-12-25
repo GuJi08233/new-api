@@ -44,6 +44,7 @@ import {
   tradePost,
 } from './api';
 import { getSymbolName } from './symbols';
+import { marketQuotePrice } from './keepAlive';
 
 const { Text } = Typography;
 const PERCENTS = [0.25, 0.5, 0.75, 1];
@@ -68,6 +69,7 @@ const FuturesOrderPanel = ({
   brackets,
   maxLeverage,
   canOpen,
+  marketQuoteReady = false,
   pickedPrice,
   onPlaced,
   t,
@@ -129,7 +131,7 @@ const FuturesOrderPanel = ({
   const lev = Math.max(leverage, 1);
   const last = Number(quote?.price) || 0;
   // 开多在卖一成交，开空在买一成交。
-  const bookPrice = Number(isLong ? quote?.ask : quote?.bid) || last;
+  const bookPrice = marketQuotePrice(quote, side, marketQuoteReady);
   const calcPrice = type === 'limit' ? Number(price) || 0 : bookPrice;
   const input = Number(amount) || 0;
   let qtyText = '';
@@ -256,6 +258,10 @@ const FuturesOrderPanel = ({
   };
 
   const submit = async () => {
+    if (type === 'market' && !marketQuoteReady) {
+      showError(t('等待最新盘口后再提交市价单'));
+      return;
+    }
     if (pending) {
       showError(t('杠杆调整未确认，请先确认或还原'));
       return;

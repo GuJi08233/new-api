@@ -83,6 +83,7 @@ const AssetsView = ({
   const [claimingBonus, setClaimingBonus] = useState(false);
   const [forfeitingBonus, setForfeitingBonus] = useState(false);
   const prevActiveRef = useRef(active);
+  const forfeitModalRef = useRef(null);
   const dirtyRef = useRef(false);
   const valuation = self?.valuation;
   const bonus = self?.bonus;
@@ -114,7 +115,8 @@ const AssetsView = ({
   };
 
   const handleForfeitBonus = () => {
-    Modal.confirm({
+    if (!active) return;
+    forfeitModalRef.current = Modal.confirm({
       title: t('确认放弃当前体验金'),
       content:
         bonus?.bonus_mode === 'first'
@@ -180,6 +182,14 @@ const AssetsView = ({
     }
     prevActiveRef.current = active;
   }, [active, onAccountChanged]);
+
+  useEffect(() => {
+    if (!active) {
+      setTransfer(null);
+      forfeitModalRef.current?.destroy?.();
+      forfeitModalRef.current = null;
+    }
+  }, [active]);
 
   useEffect(() => {
     let alive = true;
@@ -638,6 +648,7 @@ const AssetsView = ({
       <PnlCalendar perUnit={perUnit} refreshKey={refreshKey} t={t} />
       <LedgerCard perUnit={perUnit} refreshKey={refreshKey} t={t} />
       <TransferModal
+        active={active}
         direction={transfer}
         self={self}
         perUnit={perUnit}
