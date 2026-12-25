@@ -221,21 +221,31 @@ export default function TravelPanel({
               )}
         </div>
       )}
-      {loot && (
-        <div className='dl-active is-loot' role='status'>
-          <span>
-            {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
-              n: formatAmount(loot.exp),
-            })}
-          </span>
-          <CostChips cost={loot.res} sign='+' />
-          {loot.essence > 0 && (
-            <span className='df-chip na-tabular-nums'>
-              {t('器魂 +{{n}}', { n: loot.essence })}
-            </span>
-          )}
-        </div>
-      )}
+      {loot && <TravelLootNotice loot={loot} />}
     </section>
+  );
+}
+
+export function TravelLootNotice({ loot }) {
+  const { t } = useTranslation();
+  return (
+    <div className='dl-active is-loot' role='status'>
+      <span>
+        {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
+          n: formatAmount(loot.exp),
+        })}
+      </span>
+      <CostChips cost={loot.res} sign='+' />
+      {loot.curio && (
+        <span className='df-chip'>
+          {t('wendao.atlas.discovery', { name: t(loot.curio) })}
+        </span>
+      )}
+      {loot.essence > 0 && (
+        <span className='df-chip na-tabular-nums'>
+          {t('器魂 +{{n}}', { n: loot.essence })}
+        </span>
+      )}
+    </div>
   );
 }

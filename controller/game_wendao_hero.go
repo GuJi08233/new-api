@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -140,6 +141,10 @@ func actHero(c *gin.Context) {
 		return
 	}
 	action := input.HeroAction
+	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if input.Count != nil {
 		action.Count = *input.Count
 	} else if action.Type == "shake_spirit_tree" {
@@ -248,6 +253,10 @@ func actHero(c *gin.Context) {
 				save.Receipt(requestId).Spark = evs
 			}
 			view = heroView(save, now, day)
+			if action.Type == "atlas_claim" {
+				view["atlas"] = save.TravelAtlasView()
+				view["travel"] = save.TravelView(now)
+			}
 			// 和签文一起更新受影响的地域预览，避免连续求签、改运时旧倍率覆盖新倍率。
 			if action.Type == "divine_lot" || action.Type == "reroll_lot" {
 				switch save.Hero.Divination.Blessing {
@@ -282,6 +291,10 @@ func actHero(c *gin.Context) {
 		save := current
 		save.TickHero(now)
 		view = heroView(save, now, day)
+		if action.Type == "atlas_claim" {
+			view["atlas"] = save.TravelAtlasView()
+			view["travel"] = save.TravelView(now)
+		}
 		if isFight && save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId {
 			active := save.Hero.Battle.Fight
 			view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}

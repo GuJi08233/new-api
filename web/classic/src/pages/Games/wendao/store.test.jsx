@@ -684,6 +684,7 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
         return ok({
           hero: { nodes, cards: [1], travel: active, exp: 5 },
           travel: { active },
+          atlas: { found: 3, claimable: 1 },
         });
       }
       return ok({
@@ -706,6 +707,10 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
       );
     });
     expect(latest.heroState.hero.travel).toEqual(active);
+    expect(latest.worldState.atlas).toEqual({ found: 3, claimable: 1 });
+    await act(async () => {
+      latest.patchState({ atlas: { found: 3, claimable: 0 } });
+    });
     await act(async () => {
       await latest.loadAgenda({ syncHud: true });
     });
@@ -719,6 +724,7 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
     });
     expect(latest.heroState.res.stone).toBe(120);
     expect(latest.worldState.travel.active).toBeUndefined();
+    expect(latest.worldState.atlas).toEqual({ found: 3, claimable: 0 });
   });
 
   test('patchState 保留真实 TravelView/MeditationView 信封并仅同步 .active，且不破坏空信封', async () => {

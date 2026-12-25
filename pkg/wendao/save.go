@@ -154,6 +154,8 @@ func ParseSave(data string) (*Save, error) {
 			return nil, err
 		}
 		save.Hero.normalize()
+		// 在 Admit 清理早期游历收据之前，保留老档已经走过的风物线索。
+		save.restoreTravelAtlas()
 		// 本周的卡牌强度不能直接用于斗法；保留本周的敌人、天象、报酬和已完成记录，只重算强度。
 		if oldSchema < 8 && save.Hero.Weekly != nil {
 			for i := range save.Hero.Weekly.Trials {

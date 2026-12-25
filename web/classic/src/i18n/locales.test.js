@@ -1719,3 +1719,74 @@ test('Transmog wardrobe and affix codex match across seven locales outside the g
     }
   }
 });
+
+test('Travel atlas covers every curio in seven languages with matching placeholders', () => {
+  const prefix = 'wendao.atlas.';
+  const curios = [
+    'pine',
+    'lamp',
+    'maple',
+    'ember',
+    'sand',
+    'shard',
+    'frost',
+    'scale',
+    'echo',
+    'bell',
+    'leaf',
+    'silk',
+    'wick',
+    'ink',
+    'ferry',
+    'shell',
+    'lens',
+    'star',
+  ];
+  const keys = [
+    'title',
+    'progress',
+    'discovery',
+    'ready',
+    'hint',
+    'unknown',
+    'reward',
+    'claim',
+    'claimRegion',
+    'sealed',
+    ...curios.flatMap((id) => [id + '.name', id + '.source', id + '.story']),
+  ]
+    .map((suffix) => prefix + suffix)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      keys,
+    );
+    expect(
+      new Set(curios.map((id) => translation[prefix + id + '.name'])).size,
+      lang,
+    ).toBe(curios.length);
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /收录|收錄|已钤|领取|領取|灵气|靈氣|灵石|靈石/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

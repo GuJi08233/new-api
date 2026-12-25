@@ -66,7 +66,8 @@ import ArmsPanel from './ArmsPanel';
 import DailyDivinationCard from './DivinationCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
-import TravelPanel from './TravelPanel';
+import TravelAtlasPanel from './TravelAtlasPanel';
+import TravelPanel, { TravelLootNotice } from './TravelPanel';
 import TreasurePavilion from './TreasurePavilion';
 import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
@@ -137,6 +138,7 @@ const WorldPage = () => {
   const [tideError, setTideError] = useState('');
   const [divinationError, setDivinationError] = useState('');
   const [treasureError, setTreasureError] = useState('');
+  const [atlasError, setAtlasError] = useState('');
   const [loot, setLoot] = useState(null);
   const busyRef = useRef(false);
   const lastFocusSeqRef = useRef(0);
@@ -155,6 +157,11 @@ const WorldPage = () => {
       syncTravelHero?.();
     }
   }, [heroState?.loaded, heroState?.loading, heroState?.error, syncTravelHero]);
+
+  // 新建主角可能还没有全量游历视图，重新打开抽屉也同步其他页面的收录和领印。
+  useEffect(() => {
+    if (isActive && activeView === 'travel') syncTravelHero?.();
+  }, [activeView, isActive, syncTravelHero]);
 
   useEffect(() => {
     if (hero && !book && !worldState?.loading && !worldState?.error) {
@@ -285,7 +292,19 @@ const WorldPage = () => {
         return;
       }
       patchState?.(res.data);
-      setLoot(res.data.loot || null);
+      const received = res.data.loot;
+      if (received) {
+        // 仅提示本次新增的一件。重放旧收据或跨页面补齐多件时不冒报。
+        const before = worldState?.atlas?.regions?.[received.region];
+        const after = res.data.atlas?.regions?.[received.region];
+        const discovery =
+          before && after?.found === before.found + 1
+            ? after.curios.find(
+                (item, i) => item.found && !before.curios[i].found,
+              )
+            : null;
+        setLoot({ ...received, curio: discovery?.name_key });
+      }
       playSound(
         fields.action === 'start'
           ? 'start'
@@ -615,21 +634,7 @@ const WorldPage = () => {
             onGiveUp={giveUp}
           />
 
-          {loot && activeView !== 'travel' && (
-            <div className='dl-active is-loot' role='status'>
-              <span>
-                {t('游历已结束，修为 +{{n}}，材料已放入储物处。', {
-                  n: formatAmount(loot.exp),
-                })}
-              </span>
-              <CostChips cost={loot.res} sign='+' />
-              {loot.essence > 0 && (
-                <span className='df-chip na-tabular-nums'>
-                  {t('器魂 +{{n}}', { n: loot.essence })}
-                </span>
-              )}
-            </div>
-          )}
+          {loot && activeView !== 'travel' && <TravelLootNotice loot={loot} />}
 
           <section className='df-card wd-region-card'>
             <div className='wd-region-head'>
@@ -1055,6 +1060,13 @@ const WorldPage = () => {
             onFinish={(token) =>
               idleAction('travel', { action: 'finish', token })
             }
+          />
+          <TravelAtlasPanel
+            atlas={worldState?.atlas}
+            region={travelRegion ?? loot?.region ?? here}
+            busy={busy || Boolean(hero.battle)}
+            error={atlasError}
+            onAction={(fields) => postHeroAction(fields, setAtlasError)}
           />
           {error && <div className='df-error'>{error}</div>}
         </div>

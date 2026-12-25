@@ -83,6 +83,8 @@ type Hero struct {
 	Arms *Arms `json:"arms,omitempty"`
 	// Travel 是正在进行、等待结束领取的游历；这期间暂停普通闭关，见 travel.go。
 	Travel *Travel `json:"travel,omitempty"`
+	// 每个地域占四位，依次记录三件风物和一枚已领印章。
+	AtlasMask uint32 `json:"atlas,omitempty"`
 	// Meditation 是正在打坐的灵脉，自然闭关获得独立倍率，见 meditation.go。
 	Meditation *Meditation `json:"meditation,omitempty"`
 	// GearBag 是行囊里的本命法器，Equipped 是四槽位当前穿戴的法器编号，NextGear 是自增编号，Essence 是熔炼所得器魂，
@@ -183,6 +185,8 @@ type HeroAction struct {
 	EncounterKey string `json:"encounter_key,omitempty"`
 	// 活跃礼盒的首档为 0，必须与省略或 null 区分。
 	Tier *int `json:"tier,omitempty"`
+	// 青岚山的地域编号为 0，省略或 null 均不能领印。
+	Region *int `json:"region,omitempty"`
 	// 求签、焚香、奇珍阁与活跃礼盒均须携带页面所见的记账日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
@@ -619,6 +623,15 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h == nil {
 		return nil, ErrUnavailable
 	}
+	// 印章资格只依赖已到达的地域和图鉴，拒绝重领时不推进闭关或切日。
+	if a.Type == "atlas_claim" {
+		if a.Region == nil || *a.Region < 0 || *a.Region >= len(Regions) {
+			return nil, ErrAction
+		}
+		if h.Battle != nil || !h.canClaimTravelAtlas(*a.Region) {
+			return nil, ErrUnavailable
+		}
+	}
 	// 过期或错号在切日、闭关、孵化之前拒绝，连内存里的存档也不改变。
 	if a.Type == "claim_spark" {
 		p := h.Spark.active(now, day)
@@ -818,6 +831,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.claimRoad(s, a, roadMonth)
 	case "claim_achieve":
 		more, err = sv.claimAchieve(a.Item, now)
+	case "atlas_claim":
+		more = h.claimTravelAtlas(s, *a.Region)
 	case "set_title":
 		err = sv.setTitle(a.Item)
 	case "brew":

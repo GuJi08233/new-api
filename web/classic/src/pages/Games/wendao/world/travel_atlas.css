@@ -1,0 +1,222 @@
+.wd-atlas {
+  margin-top: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background:
+    linear-gradient(115deg, var(--wd-gold-soft), transparent 50%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-atlas button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-atlas button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.wd-atlas-summary,
+.wd-atlas header,
+.wd-atlas footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wd-atlas-summary {
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--wd-red);
+  text-align: start;
+}
+
+.wd-atlas strong,
+.wd-atlas li b {
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-atlas-summary strong {
+  color: var(--wd-ink);
+}
+
+.wd-atlas-summary span,
+.wd-atlas header span {
+  margin-inline-start: auto;
+  font-size: 12px;
+  text-align: end;
+  color: var(--wd-ink-2);
+}
+
+.wd-atlas-dot {
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wd-red);
+  box-shadow: 0 0 0 3px var(--wd-red-soft);
+}
+
+.wd-atlas-summary::after {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.wd-atlas-summary[aria-expanded='true']::after {
+  transform: rotate(225deg);
+}
+
+.wd-atlas-hint,
+.wd-atlas [role='alert'] {
+  margin: 0 12px 10px;
+  line-height: 1.6;
+  color: var(--wd-ink-2);
+}
+
+.wd-atlas [role='alert'] {
+  color: var(--wd-red);
+}
+
+.wd-atlas-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  padding: 4px 12px 14px;
+}
+
+.wd-atlas article {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-inline: 1px solid var(--wd-line-2);
+  background:
+    radial-gradient(ellipse at 100% 0, var(--wd-jade-soft), transparent 55%),
+    linear-gradient(
+      90deg,
+      var(--wd-gold-soft),
+      transparent 8% 92%,
+      var(--wd-gold-soft)
+    ),
+    var(--wd-paper);
+  box-shadow:
+    inset 0 0 0 4px var(--wd-paper),
+    inset 0 0 0 5px var(--wd-line);
+}
+
+/* 卷轴两端的木杆与包金轴头 */
+.wd-atlas article::before,
+.wd-atlas article::after {
+  content: '';
+  position: absolute;
+  inset-inline: -4px;
+  height: 5px;
+  border-inline: 5px solid var(--wd-gold);
+  border-radius: 2px;
+  background: linear-gradient(
+    var(--wd-ink-2),
+    var(--wd-ink-3),
+    var(--wd-ink-2)
+  );
+}
+
+.wd-atlas article::before {
+  top: -2px;
+}
+
+.wd-atlas article::after {
+  bottom: -2px;
+}
+
+.wd-atlas-seal {
+  flex: none;
+  transform: rotate(-5deg);
+}
+
+.wd-atlas header .wd-atlas-seal {
+  color: var(--wd-ink-3);
+}
+
+.wd-atlas .is-sealed .wd-atlas-seal,
+.wd-atlas .is-sealed footer {
+  color: var(--wd-red);
+}
+
+.wd-atlas ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.wd-atlas li {
+  border-top: 1px dashed var(--wd-line-2);
+  padding: 8px 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-atlas li b {
+  margin-inline-end: 8px;
+  font-size: 14px;
+}
+
+.wd-atlas .is-found b {
+  color: var(--wd-jade);
+}
+
+.wd-atlas small {
+  font-size: 12px;
+}
+
+.wd-atlas li p {
+  margin: 4px 0 0;
+  line-height: 1.6;
+  color: var(--wd-ink);
+}
+
+.wd-atlas footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 3px double var(--wd-line-2);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.wd-atlas footer button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  font-weight: 700;
+}
+
+.wd-atlas footer button:hover:enabled {
+  background: var(--wd-red-btn-hover);
+}
+
+.wd-atlas footer button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+[data-motion='lite'] .wd-atlas-summary::after {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-atlas-summary::after {
+    transition: none;
+  }
+}

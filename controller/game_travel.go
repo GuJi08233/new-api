@@ -60,6 +60,8 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool) g
 		}
 	} else {
 		answer = heroView(&preview, now, day)
+		// 图鉴独立于各活动共用的 travel 信封，心跳不传风物条目。
+		answer["atlas"] = preview.TravelAtlasView()
 	}
 	answer["travel"], answer["meditation"], answer["rift_active"] = travel, meditation, riftActive
 	return answer

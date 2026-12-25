@@ -147,6 +147,7 @@ const INITIAL_HERO_STATE = {
 
 const INITIAL_WORLD_STATE = {
   travel: null,
+  atlas: null,
   meditation: null,
   riftActive: false,
   duelBook: null,
@@ -633,6 +634,11 @@ export const WendaoStoreProvider = ({
               return {
                 ...prev,
                 travel: nextTravel,
+                // 心跳不传风物条目，沿用最近一次全量游历或领印的结果。
+                atlas:
+                  travelFresh && data.atlas !== undefined
+                    ? data.atlas
+                    : prev.atlas,
                 meditation: nextMeditation,
                 riftActive: riftFresh
                   ? Boolean(data.rift_active)
@@ -1042,7 +1048,9 @@ export const WendaoStoreProvider = ({
               : undefined;
 
       const hasTravelTop =
-        partial.travel !== undefined || partial.meditation !== undefined;
+        partial.travel !== undefined ||
+        partial.meditation !== undefined ||
+        partial.atlas !== undefined;
       const hasDuelBook =
         partial.duelBook !== undefined || partial.book !== undefined;
       const hasStanding = partial.standing !== undefined;
@@ -1086,10 +1094,13 @@ export const WendaoStoreProvider = ({
                 ? partial.book
                 : prev.duelBook;
           const nextStanding = hasStanding ? partial.standing : prev.standing;
+          const nextAtlas =
+            partial.atlas !== undefined ? partial.atlas : prev.atlas;
           const nextLoaded = prev.loaded || hasWorldLoadedData;
           const nextError = hasWorldLoadedData ? '' : prev.error;
           if (
             nextTravel === prev.travel &&
+            nextAtlas === prev.atlas &&
             nextMeditation === prev.meditation &&
             resolvedRiftActive === prev.riftActive &&
             nextDuelBook === prev.duelBook &&
@@ -1102,6 +1113,7 @@ export const WendaoStoreProvider = ({
           return {
             ...prev,
             travel: nextTravel,
+            atlas: nextAtlas,
             meditation: nextMeditation,
             riftActive: resolvedRiftActive,
             duelBook: nextDuelBook,

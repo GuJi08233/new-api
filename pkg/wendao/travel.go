@@ -117,6 +117,15 @@ func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 	return rate
 }
 
+// expCapacity 是当前境界圆满前还能吸收的修为，跨层时也按实际余量计算。
+func (h *Hero) expCapacity() float64 {
+	capacity := -h.Exp
+	for layer := h.Layer; layer <= MaxLayer; layer++ {
+		capacity += ExpNeed(h.Realm, layer)
+	}
+	return max(capacity, 0)
+}
+
 // travelProgress 只计算可领取收获，不改存档；闭关与游历分别结算，二者不重复计时。
 func (h *Hero) travelProgress(stock Cost, now int64) *TravelProgress {
 	if h.Travel == nil {
@@ -125,17 +134,13 @@ func (h *Hero) travelProgress(stock Cost, now int64) *TravelProgress {
 	t := h.Travel
 	elapsed := min(max(now-t.Started, 0), int64(OfflineCap))
 	hours := float64(elapsed) / 3600
-	capacity := -h.Exp
-	for layer := h.Layer; layer <= MaxLayer; layer++ {
-		capacity += ExpNeed(h.Realm, layer)
-	}
 	res := Cost{
 		Stone: int(math.Floor(float64(t.Rate.Res.Stone)*hours + 1e-9)),
 		Herb:  int(math.Floor(float64(t.Rate.Res.Herb)*hours + 1e-9)),
 		Ore:   int(math.Floor(float64(t.Rate.Res.Ore)*hours + 1e-9)),
 	}
 	return &TravelProgress{Travel: *t, Elapsed: elapsed, CapSeconds: OfflineCap,
-		Exp:     min(t.Rate.Exp*hours, max(capacity, 0)),
+		Exp:     min(t.Rate.Exp*hours, h.expCapacity()),
 		Res:     res.cappedByStock(stock),
 		Essence: stockGain(h.Essence, int(math.Floor(float64(t.Rate.Essence)*hours+1e-9))),
 		Capped:  now-t.Started >= OfflineCap}
@@ -189,6 +194,7 @@ func (sv *Save) FinishTravel(token string, now int64) (*TravelLoot, error) {
 	if loot.Seconds >= DailyTravelSeconds {
 		sv.Sect.Progress(TaskTravel, 1)
 	}
+	sv.discoverTravelCurio(h.Travel)
 	h.Travel = nil
 	h.Last = max(h.Last, now)
 	return loot, nil
