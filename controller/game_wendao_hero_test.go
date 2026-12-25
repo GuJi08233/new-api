@@ -935,3 +935,45 @@ func TestWendaoHeroTribulationReceipts(t *testing.T) {
 	assert.Equal(t, 1, saved.Sect.Rare[wendao.RareLingzhi])
 	assert.Equal(t, 19.0, player.balance())
 }
+
+func TestWendaoHeroSpiritTreeReceiptAndZeroCoins(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	created := player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	tree := created["hero"].(map[string]any)["spirit_tree"].(map[string]any)
+	assert.EqualValues(t, 12, tree["charges"])
+	req := map[string]any{"action": "shake_spirit_tree", "count": 5, "expected_level": 1, "request_id": "five"}
+	result := player.ok(http.MethodPost, path, req)
+	events := result["events"].([]any)
+	require.Len(t, events, 5)
+	for i, event := range events {
+		ev := event.(map[string]any)
+		assert.Equal(t, "spirit_tree", ev["k"])
+		assert.EqualValues(t, i+1, ev["n"])
+		assert.NotEmpty(t, ev["tree"].(map[string]any)["resources"])
+	}
+	assert.EqualValues(t, 2, events[4].(map[string]any)["tree"].(map[string]any)["level_up"])
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	replay := player.ok(http.MethodPost, path, req)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Equal(t, events, replay["events"])
+	req["count"] = 1
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, path, req))
+	req["request_id"] = "stale"
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, path, req))
+	for _, count := range []int{-1, 0, 2, 6} {
+		player.fails(http.MethodPost, path, map[string]any{"action": "shake_spirit_tree", "count": count})
+	}
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	single := player.ok(http.MethodPost, path, map[string]any{"action": "shake_spirit_tree"})
+	assert.EqualValues(t, 6, single["hero"].(map[string]any)["spirit_tree"].(map[string]any)["charges"])
+	assert.Equal(t, 0.0, player.balance())
+	var logs int64
+	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", player.user.Id).Count(&logs).Error)
+	assert.Zero(t, logs)
+}

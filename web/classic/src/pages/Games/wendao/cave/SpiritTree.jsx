@@ -1,0 +1,316 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { memo, useRef, useState } from 'react';
+import { Droplets, Sparkles, Wind, Zap } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { getEquipQualityText, getEquipSlotText } from './text';
+import './spirit_tree.css';
+
+const rareNames = { zhuguo: '朱果', lingzhi: '九叶灵芝', lotus: '七彩莲' };
+const resources = { stone: '灵石', herb: '灵草', ore: '玄铁' };
+
+// 树冠、虬枝和金实只绘制一次，摇动的是外层容器。
+const treeArt = (
+  <svg viewBox='0 0 160 128' aria-hidden='true' fill='none'>
+    <circle cx='83' cy='58' r='52' fill='var(--wd-gold)' opacity='.14' />
+    <circle cx='83' cy='58' r='47' stroke='var(--wd-gold)' opacity='.44' />
+    <path
+      d='M9 108Q28 100 40 105T94 104T151 109M27 116Q48 111 71 115T129 115'
+      stroke='var(--wd-jade)'
+      opacity='.38'
+    />
+    <path
+      d='M35 108Q40 96 54 99L64 91L84 95L99 90L123 106Q91 116 35 108'
+      fill='var(--wd-mtn-3)'
+    />
+    <path
+      d='M38 105L52 94L66 99L92 94L103 88L119 103L100 98L84 105L61 101Z'
+      fill='var(--wd-jade)'
+    />
+    <path
+      d='M55 104Q81 93 70 80Q61 72 65 61Q42 62 27 47Q48 61 67 54Q79 48 77 28L89 20Q80 46 91 39L114 26Q98 42 84 50Q69 59 77 68Q93 60 103 62Q122 64 135 49Q126 69 107 68Q88 66 84 76Q96 91 85 96L106 104Q89 104 78 100Q67 108 55 104'
+      fill='var(--wd-ink-2)'
+    />
+    <path
+      d='M81 47Q61 65 77 78T71 102M86 73Q94 64 109 65'
+      stroke='var(--wd-paper-3)'
+      strokeWidth='2'
+      opacity='.68'
+    />
+    <g fill='var(--wd-jade)'>
+      <path d='M13 49Q14 38 27 37Q34 22 49 31Q66 28 71 43Q45 54 13 49M84 57Q91 45 105 45Q115 29 126 40Q142 39 150 53Q124 63 84 57' />
+      <path d='M41 29Q46 16 63 16Q78 1 95 13Q114 9 123 26Q101 34 77 28Q53 35 41 29' />
+    </g>
+    <path
+      d='M37 31Q44 16 63 17Q78 2 95 13Q115 10 122 27Q112 19 94 23Q74 15 60 24ZM9 48Q14 35 27 36Q35 23 52 31Q31 33 28 43ZM89 53Q96 42 106 44Q118 27 128 40Q140 38 148 51Q132 41 120 47L116 43Z'
+      fill='var(--wd-acc-green)'
+    />
+    <path
+      d='M23 51V70M55 46V63M96 54V74M132 54V78M106 24V38'
+      stroke='var(--wd-gold)'
+      strokeWidth='1.5'
+    />
+    <g fill='var(--wd-gold)' stroke='var(--wd-paper)' strokeWidth='1.4'>
+      <circle cx='23' cy='70' r='4' />
+      <circle cx='55' cy='63' r='4' />
+      <circle cx='96' cy='74' r='4' />
+      <circle cx='132' cy='78' r='5' />
+      <circle cx='106' cy='38' r='4' />
+    </g>
+    <path
+      d='M38 73l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM132 11l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z'
+      fill='var(--wd-gold)'
+    />
+  </svg>
+);
+
+const Harvest = memo(function Harvest({ drops }) {
+  const { t } = useTranslation();
+  return (
+    <ol className='cv-tree-drops'>
+      {drops.map(({ s: grade, n, tree: reward }) => {
+        const gains = [];
+        for (const [key, name] of Object.entries(resources)) {
+          if (reward.resources[key])
+            gains.push(`${t(name)} +${reward.resources[key]}`);
+        }
+        if (reward.essence) gains.push(`${t('器魂')} +${reward.essence}`);
+        if (reward.rare) gains.push(`${t(rareNames[reward.rare])} +1`);
+        if (reward.gear_slot) {
+          const gear = t('wendao.spiritTree.gear', {
+            quality: getEquipQualityText(t)[reward.quality],
+            slot: getEquipSlotText(t)[reward.gear_slot].name,
+          });
+          gains.push(
+            reward.overflow
+              ? t('wendao.spiritTree.overflow', { gear, n: reward.overflow })
+              : gear,
+          );
+        }
+        if (reward.road_points)
+          gains.push(t('wendao.spiritTree.road', { n: reward.road_points }));
+        return (
+          <li
+            key={n}
+            className={`cv-tree-drop is-${grade}`}
+            style={{ animationDelay: `${(n - 1) * 75}ms` }}
+          >
+            <strong>
+              {grade === 'gold' && <Sparkles size={14} aria-hidden />}
+              {t(`wendao.spiritTree.${grade}`)}
+              {reward.guaranteed && (
+                <span>{t('wendao.spiritTree.guaranteed')}</span>
+              )}
+            </strong>
+            <span>{gains.join(' · ')}</span>
+            {reward.level_up && (
+              <b>
+                {t('wendao.spiritTree.levelUp', { level: reward.level_up })}
+              </b>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+});
+
+const TreeMeter = ({ label, value, max, gold, maxed }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className={gold ? 'cv-tree-pair is-gold' : 'cv-tree-pair'}>
+        <b>{label}</b>
+        <span>{maxed ? t('wendao.spiritTree.maxed') : `${value}/${max}`}</span>
+      </div>
+      <div
+        className={gold ? 'cv-tree-track is-gold' : 'cv-tree-track'}
+        role='progressbar'
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={maxed ? 1 : max}
+        aria-valuenow={maxed ? 1 : value}
+      >
+        <span style={{ transform: `scaleX(${maxed ? 1 : value / max})` }} />
+      </div>
+    </>
+  );
+};
+
+const TreeRules = memo(function TreeRules({
+  pool,
+  guaranteed,
+  interval,
+  limit,
+}) {
+  const { t } = useTranslation();
+  return (
+    <details>
+      <summary>
+        {t('wendao.spiritTree.rates', {
+          gold: guaranteed ? 100 : pool.gold_pct,
+          yield: pool.yield_pct,
+        })}
+      </summary>
+      <p>
+        {t('wendao.spiritTree.odds', {
+          common: pool.common_pct,
+          spirit: pool.spirit_pct,
+          gold: pool.gold_pct,
+        })}
+      </p>
+      <p>{t('wendao.spiritTree.rules', { minutes: interval / 60, limit })}</p>
+      <p>
+        {t('wendao.spiritTree.rare', {
+          herbs: pool.rare.map((key) => t(rareNames[key])).join(' · '),
+        })}
+      </p>
+      {pool.gear_pct > 0 && (
+        <p>
+          {t('wendao.spiritTree.gearOdds', {
+            pct: pool.gear_pct,
+            quality: getEquipQualityText(t)[pool.min_quality],
+          })}
+        </p>
+      )}
+    </details>
+  );
+});
+
+const SpiritTree = ({ tree, now, busy, act }) => {
+  const { t } = useTranslation();
+  const inFlight = useRef(false);
+  const [harvest, setHarvest] = useState({ seq: 0, drops: [] });
+  if (!tree) return null;
+  const {
+    level,
+    exp,
+    exp_need: need,
+    pity,
+    pity_limit: limit,
+    max_charges: cap,
+    next_charge_at: next,
+    recharge_seconds: interval,
+    pool,
+  } = tree;
+  // 复用问道的校时秒钟，跨过多个回复点也无需轮询或在本地改写快照。
+  const recovered =
+    next && now >= next ? 1 + Math.floor((now - next) / interval) : 0;
+  const charges = Math.min(cap, tree.charges + recovered);
+  const wait = Math.max(0, next + recovered * interval - now);
+  const time = `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}`;
+  const maxed = level === tree.max_level;
+  const guaranteed = pity === limit - 1;
+  const golden = harvest.drops.some((drop) => drop.s === 'gold');
+
+  const shake = async (count) => {
+    if (busy || inFlight.current || !charges) return;
+    inFlight.current = true;
+    try {
+      const data = await act('shake_spirit_tree', {
+        count,
+        expected_level: level,
+      });
+      const drops = data?.events?.filter(
+        (ev) => ev.k === 'spirit_tree' && ev.tree,
+      );
+      if (drops?.length) setHarvest((prev) => ({ seq: prev.seq + 1, drops }));
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  return (
+    <section className='cv-tree' aria-label={t('wendao.spiritTree.title')}>
+      <header>
+        <strong>{t('wendao.spiritTree.title')}</strong>
+        <span className='cv-tree-dew'>
+          <Droplets size={15} aria-hidden />
+          {t('wendao.spiritTree.dew', { n: charges, cap })}
+        </span>
+      </header>
+      <div className='cv-tree-row'>
+        <div
+          className={`cv-tree-art${golden ? ' is-gold' : ''}${harvest.seq ? ' is-shaking' : ''}`}
+          key={harvest.seq}
+        >
+          {treeArt}
+        </div>
+        <div className='cv-tree-meters'>
+          <div className='cv-tree-pair'>
+            <span>{t('wendao.spiritTree.today', { n: tree.today })}</span>
+            <span>
+              {charges === cap
+                ? t('wendao.spiritTree.full')
+                : t('wendao.spiritTree.next', { time })}
+            </span>
+          </div>
+          <TreeMeter
+            label={t('wendao.spiritTree.level', { level })}
+            value={exp}
+            max={need}
+            maxed={maxed}
+          />
+          <TreeMeter
+            gold
+            label={
+              guaranteed
+                ? t('wendao.spiritTree.nextGold')
+                : t('wendao.spiritTree.pity')
+            }
+            value={pity}
+            max={limit}
+          />
+        </div>
+      </div>
+      <TreeRules
+        pool={pool}
+        guaranteed={guaranteed}
+        interval={interval}
+        limit={limit}
+      />
+      <div className='cv-tree-actions'>
+        <button
+          type='button'
+          disabled={busy || !charges}
+          onClick={() => shake(1)}
+        >
+          <Wind size={16} aria-hidden />
+          {t('wendao.spiritTree.once')}
+        </button>
+        <button
+          type='button'
+          disabled={busy || charges < 2}
+          onClick={() => shake(5)}
+        >
+          <Zap size={16} aria-hidden />
+          {charges >= 2 && charges < 5
+            ? t('wendao.spiritTree.partial', { n: charges })
+            : t('wendao.spiritTree.five')}
+        </button>
+      </div>
+      <div aria-live='polite' aria-atomic='true'>
+        {harvest.seq > 0 && <Harvest key={harvest.seq} drops={harvest.drops} />}
+      </div>
+    </section>
+  );
+};
+
+export default SpiritTree;

@@ -118,6 +118,7 @@ func actHero(c *gin.Context) {
 	}
 	var input struct {
 		wendao.HeroAction
+		Count *int `json:"count"`
 		Grade *int `json:"grade"`
 		Index *int `json:"index"`
 	}
@@ -126,6 +127,15 @@ func actHero(c *gin.Context) {
 		return
 	}
 	action := input.HeroAction
+	if input.Count != nil {
+		action.Count = *input.Count
+	} else if action.Type == "shake_spirit_tree" {
+		action.Count = 1
+	}
+	if action.Type == "shake_spirit_tree" && action.Count == 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	hasGrade := input.Grade != nil
 	hasIndex := input.Index != nil
 	if hasGrade {
@@ -210,6 +220,9 @@ func actHero(c *gin.Context) {
 			if evs, err = save.HeroApply(action, now, day, seed); err != nil {
 				return err
 			}
+			if action.Type == "shake_spirit_tree" && requestId != "" {
+				save.Receipt(requestId).SpiritTree = evs
+			}
 			view = heroView(save, now, day)
 			if isFight {
 				save.Hero.Battle.RequestId = requestId
@@ -246,6 +259,11 @@ func actHero(c *gin.Context) {
 			view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}
 		}
 		view["events"], view["replayed"] = []wendao.Ev{}, true
+		if action.Type == "shake_spirit_tree" {
+			if receipt := save.Receipt(requestId); receipt != nil && receipt.SpiritTree != nil {
+				view["events"] = receipt.SpiritTree
+			}
+		}
 		common.ApiSuccess(c, view)
 		return
 	}

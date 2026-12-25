@@ -42,6 +42,7 @@ import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
 import MeridianPanel from './MeridianPanel';
+import SpiritTree from './SpiritTree';
 import { furnaceClaims, getRoomText, roomEffect } from './text';
 import './cave.css';
 
@@ -473,6 +474,14 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
       >
         <CaveArt levels={hero.cave} theme={activeTheme} />
       </div>
+      {hero.spirit_tree && (
+        <SpiritTree
+          tree={hero.spirit_tree}
+          now={now ?? hero.now}
+          busy={busy}
+          act={act}
+        />
+      )}
       <CaveSanctumBar info={info} hero={hero} res={res} busy={busy} act={act} />
       <SpiritBasinCard basin={hero.basin} now={now} busy={busy} act={act} />
       <div className='cv-views' role='tablist' aria-label={t('洞府')}>

@@ -268,3 +268,56 @@ test('旧规则没有 cave_quotes 时，散功被拒也刷新并清除上次的�
   expect(rendered.root.findAllByProps({ role: 'status' })).toHaveLength(0);
   expect(byId('meridian-node-ren').props['aria-label']).toContain('3/3');
 });
+
+test('灵树等级过期后刷新快照，下次连摇使用新等级与独立收据', async () => {
+  const tree = {
+    charges: 12,
+    max_charges: 12,
+    next_charge_at: 0,
+    recharge_seconds: 1800,
+    today: 0,
+    pity: 0,
+    pity_limit: 10,
+    level: 1,
+    max_level: 10,
+    exp: 0,
+    exp_need: 5,
+    pool: {
+      common_pct: 72,
+      spirit_pct: 24,
+      gold_pct: 4,
+      yield_pct: 100,
+      rare: ['zhuguo'],
+    },
+  };
+  const ctx = await mountCave(
+    'rooms',
+    { spirit_tree: tree, now: 100 },
+    {
+      spirit_tree: { ...tree, level: 2, charges: 7, next_charge_at: 1900 },
+      now: 100,
+    },
+  );
+  const five = () =>
+    rendered.root
+      .findByProps({ className: 'cv-tree-actions' })
+      .findAllByType('button')[1];
+  await click(five());
+  const first = post.mock.calls[0][1];
+  expect(first).toEqual({
+    action: 'shake_spirit_tree',
+    count: 5,
+    expected_level: 1,
+    request_id: expect.any(String),
+  });
+  expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+  expect(ctx.patchState).not.toHaveBeenCalled();
+  await click(five());
+  expect(post.mock.calls[1][1]).toEqual({
+    ...first,
+    expected_level: 2,
+    request_id: expect.any(String),
+  });
+  expect(post.mock.calls[1][1].request_id).not.toBe(first.request_id);
+  expect(ctx.patchState).toHaveBeenCalledTimes(1);
+});

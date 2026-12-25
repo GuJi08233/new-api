@@ -39,6 +39,8 @@ type Hero struct {
 	BasinAt    int64          `json:"basin_at,omitempty"`
 	CaveTheme  string         `json:"cave_theme,omitempty"`
 	CaveThemes []string       `json:"cave_themes,omitempty"`
+	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
+	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -135,7 +137,7 @@ type HeroStats struct {
 }
 
 // HeroAction 是历练里的一次操作。Move、Target、Choice、Potion、Moves 只兼容旧请求形状，旧出牌操作会拒绝；Team 是开战(或登
-// 问心阶)时随行的弟子；Item、Count 是在丹房炼的丹符与份数(洞府的操作里 Item 是屋子、法宝或丹方)；Fire 是开炉的火候，
+// 问心阶)时随行的弟子；Item、Count 是在丹房炼的丹符与份数(洞府的操作里 Item 是屋子、法宝或丹方，摇树时 Count 为 1 或 5)；Fire 是开炉的火候，
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
@@ -172,7 +174,7 @@ type HeroAction struct {
 	ExpectedStep  *int `json:"expected_step,omitempty"`
 	// ExpectedAwaken 是页面看到的觉醒重数，显式 0 也参与校验。
 	ExpectedAwaken *int `json:"expected_awaken,omitempty"`
-	// 扩建和开脉按页面所见等级报价，显式 0 表示未开辟或未贯通。
+	// 摇树、扩建和开脉按页面所见等级报价，显式 0 表示未开辟或未贯通。
 	ExpectedLevel *int `json:"expected_level,omitempty"`
 	// 只有 nil 兼容旧请求。显式空快照表示确认时没有任何已开经脉。
 	ExpectedMeridians map[string]int `json:"expected_meridians,omitempty"`
@@ -216,6 +218,10 @@ func (h *Hero) normalize() {
 	}
 	if h.Cave == nil {
 		h.Cave = map[string]int{}
+	}
+	// 在 tick 推进 Last 之前修复缺失的灵露回复时间，未开启的旧档保持 nil。
+	if h.SpiritTree != nil {
+		h.SpiritTree.normalize(h.Last)
 	}
 	if h.Refine == nil {
 		h.Refine = map[string]int{}
@@ -507,6 +513,9 @@ func (h *Hero) GatherReady(n *JourneyNode, now int64) int64 {
 func (h *Hero) RollDaily(day string) {
 	if h.Day != day {
 		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
+		if h.SpiritTree != nil {
+			h.SpiritTree.Today = 0
+		}
 	}
 }
 
@@ -608,6 +617,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err == nil {
 			h.ensureBasinStarted(now)
 		}
+	case "shake_spirit_tree":
+		more, err = h.shakeSpiritTree(s, a, now, day)
 	case "collect_basin":
 		more, err = h.collectBasin(s, now)
 		if err == nil {
@@ -1370,6 +1381,7 @@ type HeroView struct {
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
 	Companions []CompanionView `json:"companions"`
+	SpiritTree SpiritTreeView  `json:"spirit_tree"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`
@@ -1517,7 +1529,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Nodes: h.Nodes, Open: []string{}, Ready: map[string]int64{}, Stats: h.Stats, Now: now,
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
-		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
+		SpiritTree: h.SpiritTreeView(now, day),
+		Cave:       h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut,

@@ -27,6 +27,8 @@ type Receipt struct {
 	Duel       *DuelResult      `json:"duel,omitempty"`
 	HeroFight  *HeroFightResult `json:"hero_fight,omitempty"`
 	TravelLoot *TravelLoot      `json:"travel_loot,omitempty"`
+	// 断网重发摇树时，返回原来的逐摇明细。
+	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 }
 
 // HeroFightResult 与历练斗法结算收据一起保存；回应丢失重发时仍能返回原战果与奖励事件。

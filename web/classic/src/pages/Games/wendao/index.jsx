@@ -61,6 +61,7 @@ const ERROR_KIND = 'error';
 const CAVE_RESYNC_ON_REJECTION = new Set([
   'room',
   'build_room',
+  'shake_spirit_tree',
   'open_meridian',
   'reset_meridians',
   'awaken_beast',
@@ -125,8 +126,14 @@ export const CaveStage = () => {
         }
         refreshAgenda();
         if (data.events?.length) {
-          const summary = heroEventLines(data.events, t, text, sectText);
-          if (summary.lines.length || summary.gains.length) setNotice(summary);
+          // 逐摇收获由灵树卡片呈现。只有附带闭关、孵化等事件时才生成通用提示。
+          if (data.events.every((ev) => ev.k === 'spirit_tree')) {
+            setNotice(null);
+          } else {
+            const summary = heroEventLines(data.events, t, text, sectText);
+            if (summary.lines.length || summary.gains.length)
+              setNotice(summary);
+          }
           if (data.events.some((ev) => ev.k === 'hero_realm')) {
             triggerCelebrate?.(1);
           } else {
