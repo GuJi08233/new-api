@@ -25,6 +25,15 @@ type WendaoRank struct {
 	GearSetElement  int    `json:"gear_set_element" gorm:"not null;default:0"`
 	GearSetPieces   int    `json:"gear_set_pieces" gorm:"not null;default:0"`
 	HeroTitle       string `json:"hero_title" gorm:"type:varchar(48);not null;default:''"`
+	DaoSeals        int    `json:"dao_seals" gorm:"not null;default:0"`
+	BeastKind       string `json:"beast_kind" gorm:"type:varchar(24);not null;default:''"`
+	BeastStage      int    `json:"beast_stage" gorm:"not null;default:0"`
+	BeastAwaken     int    `json:"beast_awaken" gorm:"not null;default:0"`
+	BeastResonance  bool   `json:"beast_resonance"`
+	CodexDone       int    `json:"codex_done" gorm:"not null;default:0"`
+	SpiritTreeLevel int    `json:"spirit_tree_level" gorm:"not null;default:0"`
+	HeroWins        int    `json:"wins" gorm:"not null;default:0"`
+	SectName        string `json:"sect_name" gorm:"type:varchar(32);not null;default:''"`
 	TowerBestFloor  int    `json:"tower_best_floor" gorm:"not null;default:0;index:idx_wendao_rank_tower,priority:1"`
 	TowerWeekFloor  int    `json:"tower_week_floor" gorm:"not null;default:0;index:idx_wendao_rank_tower,priority:2"`
 	TowerWeek       string `json:"tower_week" gorm:"type:varchar(16);not null;default:''"`
@@ -66,27 +75,16 @@ func buildWendaoRank(userId int, data string, now int64, week string) (WendaoRan
 	}
 	row := WendaoRank{UserId: userId, UpdatedAt: now}
 	if save.Hero != nil {
-		row.HeroClass = save.Hero.Class
-		row.Identity = save.Identity()
-		row.Realm = save.Hero.Realm
-		row.Layer = save.Hero.Layer
-		row.Steps = save.Hero.Steps
-		row.HeroTitle = save.Hero.Title
-		row.TowerBestFloor = save.Hero.TowerBestFloor()
-		row.TowerWeekFloor = save.Hero.TowerWeekFloor(week)
-		row.TowerWeek = week
-		eq := save.Hero.EquipSummary()
-		row.GearScore = eq.Score
-		if len(eq.Sets) > 0 {
-			top := eq.Sets[0]
-			for _, set := range eq.Sets[1:] {
-				if set.Pieces > top.Pieces || (set.Pieces == top.Pieces && set.Element < top.Element) {
-					top = set
-				}
-			}
-			row.GearSetElement = top.Element
-			row.GearSetPieces = top.Pieces
-		}
+		card := wendao.DaoCardRankFromSave(save, week)
+		row.Identity, row.Steps = save.Identity(), save.Hero.Steps
+		row.HeroClass, row.HeroTitle = card.HeroClass, card.HeroTitle
+		row.Realm, row.Layer, row.DaoSeals = card.Realm, card.Layer, card.DaoSeals
+		row.HeroWins, row.SectName = card.HeroWins, card.SectName
+		row.CodexDone, row.SpiritTreeLevel = card.CodexDone, card.SpiritTreeLevel
+		row.BeastKind, row.BeastStage = card.BeastKind, card.BeastStage
+		row.BeastAwaken, row.BeastResonance = card.BeastAwaken, card.BeastResonance
+		row.TowerBestFloor, row.TowerWeekFloor, row.TowerWeek = card.TowerBestFloor, card.TowerWeekFloor, card.TowerWeek
+		row.GearScore, row.GearSetElement, row.GearSetPieces = card.GearScore, card.GearSetElement, card.GearSetPieces
 	}
 	if save.Sect != nil && save.Sect.IsFounded() {
 		for _, d := range save.Sect.Disciples {
@@ -114,6 +112,16 @@ func buildWendaoRank(userId int, data string, now int64, week string) (WendaoRan
 	return row, true
 }
 
+// GetWendaoDaoCardRank 按主键只读公开投影。索引缺失时不能回源读取他人的存档。
+func GetWendaoDaoCardRank(userID int) (*wendao.DaoCardRankProjection, error) {
+	var rank wendao.DaoCardRankProjection
+	result := DB.Model(&WendaoRank{}).Where("user_id = ? AND hero_class <> ?", userID, "").Limit(1).Find(&rank)
+	if result.Error != nil || result.RowsAffected == 0 {
+		return nil, result.Error
+	}
+	return &rank, nil
+}
+
 // syncWendaoRankTx 在写回问道存档的同一事务里更新该玩家的榜单投影行。
 func syncWendaoRankTx(tx *gorm.DB, userId int, data string, now int64) error {
 	row, ok := buildWendaoRank(userId, data, now, currentWendaoWeek(now))
@@ -135,7 +143,9 @@ func SyncWendaoRankForUser(userId int, week string) error {
 	}
 	if len(existing) > 0 {
 		cur := existing[0]
-		if cur.TowerWeek == week &&
+		// 有主角时灵树至少一级，零表示旧榜单行尚未补齐道牒字段。仅在本人查看榜单时懒补。
+		needsCard := cur.HeroClass != "" && cur.SpiritTreeLevel == 0
+		if !needsCard && cur.TowerWeek == week &&
 			(cur.GearScore > 0 || cur.RiftRuns > 0 || cur.BestTribulation > 0 || cur.HeroTitle != "" || cur.TowerBestFloor > 0) {
 			return nil
 		}
@@ -147,7 +157,7 @@ func SyncWendaoRankForUser(userId int, week string) error {
 		if !ok {
 			return nil
 		}
-		if cur.TowerWeek == row.TowerWeek &&
+		if !needsCard && cur.TowerWeek == row.TowerWeek &&
 			row.GearScore == cur.GearScore &&
 			row.RiftRuns == cur.RiftRuns &&
 			row.BestTribulation == cur.BestTribulation &&

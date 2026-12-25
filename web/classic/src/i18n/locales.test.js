@@ -33,6 +33,46 @@ const GAME_START_KEY = '+1 · {{count}}连吃';
 const GAME_END_KEY = '黄忠';
 const EXPECTED_GAME_KEY_COUNT = 63;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
+const DAO_CARD_KEYS = [
+  'wendao.daoCard.kicker',
+  'wendao.daoCard.heading',
+  'wendao.daoCard.shareTitle',
+  'wendao.daoCard.shareRealm',
+  'wendao.daoCard.shareClass',
+  'wendao.daoCard.shareTitleLine',
+  'wendao.daoCard.shareSeals',
+  'wendao.daoCard.shareGear',
+  'wendao.daoCard.shareBeast',
+  'wendao.daoCard.shareTower',
+  'wendao.daoCard.shareCodex',
+  'wendao.daoCard.shareWins',
+  'wendao.daoCard.unknown',
+  'wendao.daoCard.noTitle',
+  'wendao.daoCard.none',
+  'wendao.daoCard.stage',
+  'wendao.daoCard.layerSuffix',
+  'wendao.daoCard.seals',
+  'wendao.daoCard.sealLit',
+  'wendao.daoCard.sealEmpty',
+  'wendao.daoCard.gear',
+  'wendao.daoCard.set',
+  'wendao.daoCard.noSet',
+  'wendao.daoCard.beast',
+  'wendao.daoCard.awaken',
+  'wendao.daoCard.resonance',
+  'wendao.daoCard.tower',
+  'wendao.daoCard.floor',
+  'wendao.daoCard.weekFloor',
+  'wendao.daoCard.codex',
+  'wendao.daoCard.spiritTree',
+  'wendao.daoCard.copyText',
+  'wendao.daoCard.copy',
+  'wendao.daoCard.copied',
+  'wendao.daoCard.manual',
+  'wendao.daoCard.loadFailed',
+  'wendao.daoCard.contribution',
+  'wendao.daoCard.shareAffiliation',
+];
 
 const skipWhitespace = (source, index) => {
   while (/\s/.test(source[index] ?? '')) {
@@ -210,6 +250,32 @@ describe('game locale parity invariants', () => {
       }
     }
   });
+});
+
+test('Dao Card keys and placeholders match in all seven locales without untranslated Chinese', () => {
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith('wendao.daoCard.'),
+    );
+    expect(keys.sort(), lang).toEqual([...DAO_CARD_KEYS].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
 });
 
 // Keep the Round 7 key list independent of locale contents and ordering.

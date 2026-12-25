@@ -167,6 +167,7 @@ export const PhoneOverlay = ({
   zIndex = 40,
   className = '',
   testId = 'wendao-immersive-overlay',
+  ariaLabel,
   children,
 }) => {
   const shell = useWendaoState();
@@ -217,6 +218,7 @@ export const PhoneOverlay = ({
       ref={dialogRef}
       role='dialog'
       aria-modal={true}
+      aria-label={ariaLabel}
       tabIndex={-1}
       className={`wd-immersive-overlay ${className}`.trim()}
       style={zIndex !== 40 ? { zIndex } : undefined}

@@ -1,0 +1,77 @@
+package wendao
+
+import (
+	"testing"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestDaoCardViewFromSaveIncludesLongTermProgress(t *testing.T) {
+	var trials [6]TribulationTrial
+	for i := range trials {
+		trials[i].Seal = &TribulationReward{}
+	}
+	hero := &Hero{
+		Class: "warrior", Realm: 6, Layer: 8, Title: "star_walker", Stats: HeroStats{Wins: 37},
+		Path: &Path{Sect: "tianjian"}, SpiritTree: &SpiritTreeState{TotalShakes: 570},
+		Tribulation: &TribulationState{Trials: trials},
+		GearBag: []*Gear{
+			{Id: 1, Slot: EquipWeaponCharm, Quality: 3, Element: 0, Realm: 6, Base: GearAffix{Stat: "damage", Val: 14}},
+			{Id: 2, Slot: EquipRobe, Quality: 3, Element: 0, Realm: 6, Base: GearAffix{Stat: "damage", Val: 14}},
+			{Id: 3, Slot: EquipPendant, Quality: 3, Element: 0, Realm: 6, Base: GearAffix{Stat: "vigor", Val: 14}},
+			{Id: 4, Slot: EquipBoots, Quality: 3, Element: 0, Realm: 6, Base: GearAffix{Stat: "ward", Val: 14}},
+		},
+		Equipped: map[string]int{EquipWeaponCharm: 1, EquipRobe: 2, EquipPendant: 3, EquipBoots: 4},
+		BeastOut: 9, Beasts: []*Beast{{Id: 9, Kind: BeastTiger, Stage: 2, Awaken: 3, Level: 30}},
+	}
+	save := &Save{Hero: hero}
+	hero.Achieves = make(map[string]int64)
+	for _, spec := range AchieveRulesOf().Specs {
+		hero.Achieves[spec.Id] = 1
+	}
+
+	card := DaoCardViewFromSave(save, "2026-W52", "星河同盟", 1234)
+	assert.Equal(t, 6, card.Seals)
+	assert.Equal(t, 10, card.SpiritTreeLevel)
+	assert.Equal(t, DaoCardCodexTotal, card.CodexDone)
+	assert.Equal(t, DaoCardCodexTotal, card.CodexTotal)
+	assert.Equal(t, 3, card.BeastAwaken)
+	assert.Equal(t, BeastTiger, card.BeastKind)
+	assert.True(t, card.BeastResonance)
+	assert.Equal(t, 2, card.BeastStage)
+	assert.Equal(t, 37, card.Wins)
+	assert.Equal(t, "tianjian", card.SectName)
+	assert.Equal(t, "星河同盟", card.AllianceName)
+	assert.Equal(t, int64(1234), card.AllianceContribution)
+	assert.Greater(t, card.GearScore, 0)
+	assert.Equal(t, 0, card.ActiveSet)
+
+	encoded, err := common.Marshal(card)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), "game_coin")
+	assert.NotContains(t, string(encoded), "seed")
+	assert.Less(t, len(encoded), 1536)
+}
+
+func TestDaoCardViewFromRankIsProjectionOnly(t *testing.T) {
+	card := DaoCardViewFromRank(DaoCardRankProjection{
+		HeroClass: "mage", HeroTitle: "star_walker", Realm: 4, Layer: 9, DaoSeals: 99,
+		GearScore: 88, GearSetElement: 3, GearSetPieces: 4, BeastKind: BeastFox, BeastStage: 2,
+		BeastAwaken: 99, BeastResonance: true, TowerBestFloor: 20, TowerWeekFloor: 4, TowerWeek: "2026-W51",
+		CodexDone: 99, SpiritTreeLevel: 8, HeroWins: 11, SectName: "taixu",
+	}, "2026-W52")
+	assert.Equal(t, 6, card.Seals)
+	assert.Equal(t, 3, card.ActiveSet)
+	assert.Equal(t, 3, card.BeastAwaken)
+	assert.Equal(t, DaoCardCodexTotal, card.CodexDone)
+	assert.Empty(t, card.AllianceName)
+	assert.Zero(t, card.TowerWeek)
+	assert.Equal(t, 20, card.TowerBest)
+
+	encoded, err := common.Marshal(card)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), "balance")
+	assert.NotContains(t, string(encoded), "Data")
+}

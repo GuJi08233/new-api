@@ -44,6 +44,7 @@ import { formatAmount } from '../sect/parts';
 import { getBeastStageNames } from './cave/text';
 import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
 import { getCodexTitleNames, getHeroTitle } from './journey/text';
+import DaoCardModal from './DaoCardModal';
 import DuelRun from './duel/DuelRun';
 import PhoneSheet from './Sheet';
 import { useWendao } from './store';
@@ -372,6 +373,23 @@ const RankingsPanel = ({ visible, onClose }) => {
   const requests = useRef({});
   const { data, loading = false, error } = boards[tab] || {};
   const [sparTarget, setSparTarget] = useState(null);
+  const [daoTarget, setDaoTarget] = useState(null);
+  const [daoResponse, setDaoResponse] = useState(null);
+
+  useEffect(() => {
+    if (!visible || daoTarget === null) return;
+    let active = true;
+    const url =
+      daoTarget === 'self'
+        ? '/api/game/wendao/dao-card'
+        : `/api/game/wendao/dao-card?user_id=${encodeURIComponent(daoTarget)}`;
+    gameGet(url, t).then((response) => {
+      if (active) setDaoResponse(response);
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, daoTarget, t]);
 
   const load = useCallback(async () => {
     const latest = requests.current;
@@ -410,7 +428,12 @@ const RankingsPanel = ({ visible, onClose }) => {
   }, [tab, t]);
 
   useEffect(() => {
-    if (visible && !data && !loading && !error) load();
+    if (!visible) {
+      setDaoTarget(null);
+      setDaoResponse(null);
+      return;
+    }
+    if (!data && !loading && !error) load();
   }, [visible, data, loading, error, load]);
 
   const tabLabels = {
@@ -509,6 +532,23 @@ const RankingsPanel = ({ visible, onClose }) => {
       .filter(Boolean)
       .join(' ');
 
+    const name = row.name || `#${row.user_id}`;
+    const playerName =
+      !isMe && row.user_id > 0 && row.class ? (
+        <button
+          type='button'
+          className='wd-dao-card-player'
+          data-testid={`rankings-dao-card-${row.user_id}`}
+          aria-label={`${name} · ${t('wendao.daoCard.heading')}`}
+          aria-haspopup='dialog'
+          onClick={() => setDaoTarget(row.user_id)}
+        >
+          {name}
+        </button>
+      ) : (
+        name
+      );
+
     if (tab === 'realm') {
       const cls = classes[row.class]?.name || '';
       const realmName = realms[row.realm ?? 0] || '';
@@ -518,7 +558,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
           </span>
           <div className='wd-rank-info'>
-            <strong>{row.name || `#${row.user_id}`}</strong>
+            <strong>{playerName}</strong>
             <small>
               {[
                 cls,
@@ -565,7 +605,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             <strong
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              <span>{row.name || `#${row.user_id}`}</span>
+              {playerName}
               {titleLabel && (
                 <span
                   data-testid={`rank-gear-title-${row.user_id}`}
@@ -649,7 +689,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                 gap: 6,
               }}
             >
-              <span>{row.name || `#${row.user_id}`}</span>
+              {playerName}
               {titleLabel && (
                 <span
                   data-testid={`rank-tower-title-${row.user_id}`}
@@ -771,7 +811,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             <strong
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
-              <span>{row.name || `#${row.user_id}`}</span>
+              {playerName}
               <span
                 data-testid={`rank-trib-badge-${row.user_id}`}
                 style={{
@@ -884,14 +924,26 @@ const RankingsPanel = ({ visible, onClose }) => {
           </span>
         }
         headerExtra={
-          <Button
-            size='small'
-            theme='borderless'
-            icon={<RefreshCw size={14} />}
-            loading={loading}
-            aria-label={t('刷新')}
-            onClick={load}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {hasHero && (
+              <Button
+                size='small'
+                theme='light'
+                data-testid='rankings-dao-card-button'
+                onClick={() => setDaoTarget('self')}
+              >
+                {t('wendao.daoCard.heading')}
+              </Button>
+            )}
+            <Button
+              size='small'
+              theme='borderless'
+              icon={<RefreshCw size={14} />}
+              loading={loading}
+              aria-label={t('刷新')}
+              onClick={load}
+            />
+          </div>
         }
       >
         <MySparProfileCard hero={hero} t={t} />
@@ -946,6 +998,18 @@ const RankingsPanel = ({ visible, onClose }) => {
           title={t('切磋 · {{name}}', { name: sparTarget.name })}
           onDone={() => setSparTarget(null)}
           onCancel={() => setSparTarget(null)}
+        />
+      )}
+      {visible && daoTarget !== null && (
+        <DaoCardModal
+          open
+          card={daoResponse?.data}
+          loading={!daoResponse}
+          error={daoResponse?.error}
+          onClose={() => {
+            setDaoTarget(null);
+            setDaoResponse(null);
+          }}
         />
       )}
     </>

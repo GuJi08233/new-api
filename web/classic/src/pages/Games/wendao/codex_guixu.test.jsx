@@ -1034,6 +1034,51 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     }
   });
 
+  test('榜单可分别查看道友与本人的道牒，关闭后不会复用他人的内容', async () => {
+    gameGetSpy = mock(async (url) => {
+      if (url === '/api/game/wendao/rankings') {
+        return {
+          data: {
+            self: 42,
+            realm: [{ rank: 1, user_id: 99, class: 'mage', name: '玄剑道友' }],
+          },
+        };
+      }
+      return {
+        data: { gear_score: url.endsWith('?user_id=99') ? 1234 : 5678 },
+      };
+    });
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        wrap(makeContext(), <RankingsPanel visible onClose={() => {}} />),
+      );
+    });
+    const find = (id) => renderer.root.findByProps({ 'data-testid': id });
+    await act(async () => find('rankings-dao-card-99').props.onClick());
+    expect(gameGetSpy).toHaveBeenCalledWith(
+      '/api/game/wendao/dao-card?user_id=99',
+    );
+    expect(
+      find('dao-card-modal')
+        .findAllByType('strong')
+        .some((node) => node.children.join('') === '1234'),
+    ).toBe(true);
+    act(() =>
+      find('dao-card-modal')
+        .findByProps({ className: 'wd-dao-card-close' })
+        .props.onClick(),
+    );
+    await act(async () => find('rankings-dao-card-button').props.onClick());
+    expect(gameGetSpy).toHaveBeenCalledWith('/api/game/wendao/dao-card');
+    expect(
+      find('dao-card-modal')
+        .findAllByType('strong')
+        .some((node) => node.children.join('') === '5678'),
+    ).toBe(true);
+    act(() => renderer.unmount());
+  });
+
   test('RankingsPanel 渲染法器榜、星渊榜与渡劫榜页签、套装/层数/劫数徽章与对手切磋按钮', async () => {
     gameGetSpy = mock(async () => ({
       data: {

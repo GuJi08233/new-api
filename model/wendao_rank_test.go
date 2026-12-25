@@ -334,6 +334,23 @@ func TestArenaAttackerPreLockAndAllianceDuplicateName(t *testing.T) {
 	assert.ErrorIs(t, err, ErrSectAllianceName)
 }
 
+func TestWendaoRankDaoCardBackfill(t *testing.T) {
+	truncateTables(t)
+	const userID = 484
+	week := currentWendaoWeek(common.GetTimestamp())
+	saveWendaoTowerFloor(t, userID, week, 7)
+	// 模拟本周已有成绩、道牒新增列尚未补齐的旧行。
+	require.NoError(t, DB.Model(&WendaoRank{UserId: userID}).UpdateColumns(map[string]any{
+		"spirit_tree_level": 0, "updated_at": int64(123),
+	}).Error)
+	require.NoError(t, SyncWendaoRankForUser(userID, week))
+	var row WendaoRank
+	require.NoError(t, DB.First(&row, userID).Error)
+	assert.Equal(t, 1, row.SpiritTreeLevel)
+	assert.Equal(t, 7, row.TowerWeekFloor)
+	assert.Equal(t, int64(123), row.UpdatedAt)
+}
+
 func TestWendaoRankBackfillPreservesConcurrentScores(t *testing.T) {
 	truncateTables(t)
 	week := currentWendaoWeek(common.GetTimestamp())

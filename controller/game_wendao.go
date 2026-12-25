@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -253,6 +254,7 @@ func init() {
 		Routes: func(group *gin.RouterGroup) {
 			group.GET("/agenda", middleware.GamePollRateLimit("wendao-agenda"), getWendaoAgenda)
 			group.GET("/rankings", middleware.GamePollRateLimit("wendao-rankings"), getWendaoRankings)
+			group.GET("/dao-card", middleware.GamePollRateLimit("wendao-dao-card"), getWendaoDaoCard)
 			group.POST("/agenda/sync", middleware.GameActionRateLimit("wendao-resume"), syncWendaoAgenda)
 			group.POST("/agenda/ack", middleware.GameActionRateLimit("wendao-return-ack"), acknowledgeWendaoReturn)
 			registerHeroRoutes(group.Group("/hero"))
@@ -263,6 +265,59 @@ func init() {
 			registerSectRoutes(group.Group("/sect"))
 		},
 	})
+}
+
+// getWendaoDaoCard 返回轻量公开道牒。本人的请求才会读取并解析 GameSave，查看他人只读 WendaoRank。
+func getWendaoDaoCard(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	viewerID := c.GetInt("id")
+	targetID := viewerID
+	if raw := c.Query("user_id"); raw != "" {
+		id, err := strconv.Atoi(raw)
+		if err != nil || id <= 0 {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		targetID = id
+	}
+	week, _ := wendao.WeekOf(gameCenterDay())
+	if targetID != viewerID {
+		rank, err := model.GetWendaoDaoCardRank(targetID)
+		if err != nil {
+			common.ApiErrorI18n(c, i18n.MsgDatabaseError)
+			return
+		}
+		if rank == nil {
+			common.ApiErrorI18n(c, i18n.MsgNotFound)
+			return
+		}
+		common.ApiSuccess(c, wendao.DaoCardViewFromRank(*rank, week))
+		return
+	}
+	save, err := loadWendaoSave(viewerID)
+	if err != nil {
+		if errors.Is(err, wendao.ErrNewerSave) {
+			respondSectError(c, err)
+			return
+		}
+		common.ApiErrorI18n(c, i18n.MsgDatabaseError)
+		return
+	}
+	alliance, member, err := model.GetSectAllianceOf(viewerID)
+	if err != nil {
+		common.ApiErrorI18n(c, i18n.MsgDatabaseError)
+		return
+	}
+	allianceName, contribution := "", int64(0)
+	if alliance != nil {
+		allianceName = alliance.Name
+		if member != nil {
+			contribution = member.Contribution
+		}
+	}
+	common.ApiSuccess(c, wendao.DaoCardViewFromSave(save, week, allianceName, contribution))
 }
 
 // wendaoRewardTodos 是两个发游戏币的玩法(九幽秘境、宗门大比)今天的奖励还没领满时的待办。玩法关着、不发奖励时不提。
