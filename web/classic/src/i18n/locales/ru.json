@@ -14122,6 +14122,23 @@
     "wendao.incense.opened": "Ларец покоя за 7 дней открыт",
     "wendao.incense.progress": "Прогресс за семь дней благовоний",
     "wendao.incense.total": "Всего дней · {{n}}",
-    "wendao.incense.refresh": "Обновить благовония на сегодня"
+    "wendao.incense.refresh": "Обновить благовония на сегодня",
+    "wendao.gearRating.kicker": "ИНСПЕКТОР АРТЕФАКТОВ",
+    "wendao.gearRating.title": "Оценка сборки артефактов",
+    "wendao.gearRating.scoreUnit": "/ 100",
+    "wendao.gearRating.scoreLabel": "Общая оценка артефактов",
+    "wendao.gearRating.grade": "Ранг {{grade}}",
+    "wendao.gearRating.slots": "Слоты {{equipped}}/4",
+    "wendao.gearRating.setPieces": "Лучший комплект: {{pieces}} шт.",
+    "wendao.gearRating.affixCoverage": "Аффиксы {{pct}}%",
+    "wendao.gearRating.recommendation.equip_empty_slot": "Заполните пустой слот артефактом",
+    "wendao.gearRating.recommendation.complete_2pc_set": "Соберите комплект из 2 подходящих частей",
+    "wendao.gearRating.recommendation.complete_4pc_set": "Соберите комплект из 4 подходящих частей",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "Сначала улучшите слот с низкой оценкой",
+    "wendao.gearRating.recommendation.all_optimal": "Все слоты собраны оптимально",
+    "wendao.gearRating.builds": "Сравнить соответствие сборкам",
+    "wendao.gearRating.build.burst": "Взрыв · Пожун",
+    "wendao.gearRating.build.ward": "Защита · Сюаньцзя",
+    "wendao.gearRating.build.flow": "Поток · Линъюнь"
   }
 }

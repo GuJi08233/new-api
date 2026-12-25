@@ -14102,6 +14102,23 @@
     "wendao.incense.opened": "Coffret de sérénité des sept jours ouvert",
     "wendao.incense.progress": "Progression des sept jours d’encens",
     "wendao.incense.total": "Total de jours · {{n}}",
-    "wendao.incense.refresh": "Actualiser l’encens du jour"
+    "wendao.incense.refresh": "Actualiser l’encens du jour",
+    "wendao.gearRating.kicker": "INSPECTEUR D’ARTEFACTS",
+    "wendao.gearRating.title": "Évaluation du build d’artefacts",
+    "wendao.gearRating.scoreUnit": "/ 100",
+    "wendao.gearRating.scoreLabel": "Note globale des artefacts",
+    "wendao.gearRating.grade": "rang {{grade}}",
+    "wendao.gearRating.slots": "Emplacements {{equipped}}/4",
+    "wendao.gearRating.setPieces": "Meilleur set {{pieces}} pièces",
+    "wendao.gearRating.affixCoverage": "Affixes {{pct}} %",
+    "wendao.gearRating.recommendation.equip_empty_slot": "Équipez un artefact dans un emplacement vide",
+    "wendao.gearRating.recommendation.complete_2pc_set": "Complétez un set assorti de 2 pièces",
+    "wendao.gearRating.recommendation.complete_4pc_set": "Complétez le set assorti de 4 pièces",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "Améliorez d’abord l’emplacement le moins bien noté",
+    "wendao.gearRating.recommendation.all_optimal": "Tous les emplacements sont optimaux",
+    "wendao.gearRating.builds": "Comparer les affinités de build",
+    "wendao.gearRating.build.burst": "Burst · Pojun",
+    "wendao.gearRating.build.ward": "Ward · Xuanjia",
+    "wendao.gearRating.build.flow": "Flow · Lingyun"
   }
 }

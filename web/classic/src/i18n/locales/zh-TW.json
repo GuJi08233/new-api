@@ -14098,6 +14098,23 @@
     "wendao.incense.opened": "七日靜心匣已開啟",
     "wendao.incense.progress": "七日香火進度",
     "wendao.incense.total": "累計燃香 {{n}} 日",
-    "wendao.incense.refresh": "更新今日香火"
+    "wendao.incense.refresh": "更新今日香火",
+    "wendao.gearRating.kicker": "道器體檢",
+    "wendao.gearRating.title": "法器構築評分",
+    "wendao.gearRating.scoreUnit": "/ 100",
+    "wendao.gearRating.scoreLabel": "綜合道器評分",
+    "wendao.gearRating.grade": "{{grade}} 階評級",
+    "wendao.gearRating.slots": "已穿戴 {{equipped}}/4 槽位",
+    "wendao.gearRating.setPieces": "最高同系套裝 {{pieces}} 件",
+    "wendao.gearRating.affixCoverage": "詞條覆蓋率 {{pct}}%",
+    "wendao.gearRating.recommendation.equip_empty_slot": "先為未穿戴槽位補上法器",
+    "wendao.gearRating.recommendation.complete_2pc_set": "優先湊齊同系 2 件套",
+    "wendao.gearRating.recommendation.complete_4pc_set": "繼續湊齊同系 4 件套",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "優先升級評分最低的槽位",
+    "wendao.gearRating.recommendation.all_optimal": "目前所有槽位都已達到最佳構築",
+    "wendao.gearRating.builds": "展開查看三套流派契合度",
+    "wendao.gearRating.build.burst": "破軍爆發",
+    "wendao.gearRating.build.ward": "玄甲護體",
+    "wendao.gearRating.build.flow": "靈韻回轉"
   }
 }

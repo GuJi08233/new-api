@@ -14590,6 +14590,23 @@
     "wendao.incense.opened": "Đã mở hộp tĩnh tâm bảy ngày",
     "wendao.incense.progress": "Tiến độ thắp hương bảy ngày",
     "wendao.incense.total": "Tổng số ngày thắp hương · {{n}}",
-    "wendao.incense.refresh": "Cập nhật hương hôm nay"
+    "wendao.incense.refresh": "Cập nhật hương hôm nay",
+    "wendao.gearRating.kicker": "KIỂM TRA PHÁP KHÍ",
+    "wendao.gearRating.title": "Đánh giá bộ pháp khí",
+    "wendao.gearRating.scoreUnit": "/ 100",
+    "wendao.gearRating.scoreLabel": "Điểm pháp khí tổng thể",
+    "wendao.gearRating.grade": "Hạng {{grade}}",
+    "wendao.gearRating.slots": "Ô trang bị {{equipped}}/4",
+    "wendao.gearRating.setPieces": "Bộ cao nhất {{pieces}} món",
+    "wendao.gearRating.affixCoverage": "Thuộc tính {{pct}}%",
+    "wendao.gearRating.recommendation.equip_empty_slot": "Trang bị pháp khí vào ô trống",
+    "wendao.gearRating.recommendation.complete_2pc_set": "Hoàn tất bộ cùng hệ 2 món",
+    "wendao.gearRating.recommendation.complete_4pc_set": "Hoàn tất bộ cùng hệ 4 món",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "Ưu tiên nâng ô có điểm thấp nhất",
+    "wendao.gearRating.recommendation.all_optimal": "Mọi ô đều đã tối ưu",
+    "wendao.gearRating.builds": "So sánh độ hợp bộ",
+    "wendao.gearRating.build.burst": "Bộc phát · Phá quân",
+    "wendao.gearRating.build.ward": "Hộ thể · Huyền giáp",
+    "wendao.gearRating.build.flow": "Linh vận · Hồi chuyển"
   }
 }

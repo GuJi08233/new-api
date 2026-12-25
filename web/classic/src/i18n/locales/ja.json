@@ -14062,6 +14062,23 @@
     "wendao.incense.opened": "七日目の静心の箱を開けました",
     "wendao.incense.progress": "七日分の香の進み具合",
     "wendao.incense.total": "通算{{n}}日",
-    "wendao.incense.refresh": "本日の香の状態を更新"
+    "wendao.incense.refresh": "本日の香の状態を更新",
+    "wendao.gearRating.kicker": "法器インスペクター",
+    "wendao.gearRating.title": "法器ビルド評価",
+    "wendao.gearRating.scoreUnit": "/ 100点",
+    "wendao.gearRating.scoreLabel": "法器の総合評価",
+    "wendao.gearRating.grade": "{{grade}}ランク",
+    "wendao.gearRating.slots": "装備枠 {{equipped}}/4",
+    "wendao.gearRating.setPieces": "最大セット {{pieces}}個",
+    "wendao.gearRating.affixCoverage": "詞条 {{pct}}%",
+    "wendao.gearRating.recommendation.equip_empty_slot": "空いている枠に法器を装備",
+    "wendao.gearRating.recommendation.complete_2pc_set": "同系統の2点セットを完成",
+    "wendao.gearRating.recommendation.complete_4pc_set": "同系統の4点セットを完成",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "評価の低い枠から強化",
+    "wendao.gearRating.recommendation.all_optimal": "全枠が最適な構成",
+    "wendao.gearRating.builds": "ビルド適性を比較",
+    "wendao.gearRating.build.burst": "破軍・爆発",
+    "wendao.gearRating.build.ward": "玄甲・護体",
+    "wendao.gearRating.build.flow": "霊韻・回転"
   }
 }

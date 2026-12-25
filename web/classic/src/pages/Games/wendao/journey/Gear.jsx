@@ -72,6 +72,7 @@ import {
 } from '../doufa/text';
 import BuildWorkbench from './BuildWorkbench';
 import ForgePityBar from './ForgePityBar';
+import GearRatingCard from './GearRatingCard';
 import TransmogCodexPanel from './TransmogCodexPanel';
 import { getKeyText } from './text';
 
@@ -408,6 +409,8 @@ const Gear = ({
           })}
         </div>
       </div>
+
+      <GearRatingCard rating={hero.gear_rating} />
 
       <div className='eq-section' data-testid='gear-equip-section'>
         <div className='jn-gear-head'>

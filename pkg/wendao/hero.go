@@ -1789,6 +1789,7 @@ type HeroView struct {
 	AscendedGears    int            `json:"ascended_gears,omitempty"`
 	ActiveSetElement int            `json:"active_set_element"`
 	EquipSummary     EquipSummary   `json:"equip_summary"`
+	GearRating       GearRating     `json:"gear_rating"`
 	AffixCodex       AffixCodexView `json:"affix_codex"`
 	Transmog         TransmogView   `json:"transmog"`
 	BuildPresets     []*BuildPreset `json:"build_presets"`
@@ -1932,7 +1933,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
 		ForgePity: h.forgePityView(s, now),
-		GearBag:   gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
+		GearBag:   gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip, GearRating: h.GearRatingView(),
 		AffixCodex: codex, Transmog: h.transmogView(codex),
 		BuildPresets:      buildPresets,
 		Arms:              h.ArmsView(),

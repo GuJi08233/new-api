@@ -14216,6 +14216,23 @@
     "wendao.incense.opened": "Seven-Day Serenity Chest opened",
     "wendao.incense.progress": "Incense progress over seven days",
     "wendao.incense.total": "Days lit in total · {{n}}",
-    "wendao.incense.refresh": "Refresh today’s incense"
+    "wendao.incense.refresh": "Refresh today’s incense",
+    "wendao.gearRating.kicker": "GEAR INSPECTOR",
+    "wendao.gearRating.title": "Artifact build rating",
+    "wendao.gearRating.scoreUnit": "/ 100",
+    "wendao.gearRating.scoreLabel": "Overall artifact rating",
+    "wendao.gearRating.grade": "{{grade}} rank",
+    "wendao.gearRating.slots": "Slots {{equipped}}/4",
+    "wendao.gearRating.setPieces": "Best set {{pieces}}pc",
+    "wendao.gearRating.affixCoverage": "Affixes {{pct}}%",
+    "wendao.gearRating.recommendation.equip_empty_slot": "Equip an artifact in an empty slot",
+    "wendao.gearRating.recommendation.complete_2pc_set": "Complete a matching 2-piece set",
+    "wendao.gearRating.recommendation.complete_4pc_set": "Complete the matching 4-piece set",
+    "wendao.gearRating.recommendation.upgrade_lowest_slot": "Upgrade the lowest-rated slot first",
+    "wendao.gearRating.recommendation.all_optimal": "All slots are at their optimal setup",
+    "wendao.gearRating.builds": "Compare build affinities",
+    "wendao.gearRating.build.burst": "Burst · Pojun",
+    "wendao.gearRating.build.ward": "Ward · Xuanjia",
+    "wendao.gearRating.build.flow": "Flow · Lingyun"
   }
 }

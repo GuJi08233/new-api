@@ -60,6 +60,7 @@ test('Round 9–16 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/ActivityChestsBar.jsx',
     'wendao/journey/ForgePityBar.jsx',
     'wendao/journey/TowerIntelPanel.jsx',
+    'wendao/journey/GearRatingCard.jsx',
     'wendao/doufa/BuildGuidePanel.jsx',
     'wendao/doufa/DamageBreakdown.jsx',
     'wendao/doufa/DoufaButton.jsx',
