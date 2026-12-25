@@ -39,7 +39,7 @@ function importsOf(file) {
   return imports.get(file);
 }
 
-test('Round 9–12 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–13 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
@@ -54,6 +54,11 @@ test('Round 9–12 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/DoufaButton.jsx',
     'sect/AllianceBanquetPanel.jsx',
     'sect/SpiritSpringCard.jsx',
+    'wendao/doufa/MasteryTrialsPanel.jsx',
+    'sect/SectThemePanel.jsx',
+    'wendao/doufa/RiftHistoryPanel.jsx',
+    'wendao/cave/BeastBondsPanel.jsx',
+    'wendao/WeeklyDigestModal.jsx',
   ];
   const leaks = components.filter((file) =>
     importsOf(file).some(({ path }) => isSemi(path)),
