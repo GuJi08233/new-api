@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -27,6 +27,7 @@ import {
   Gem,
   HelpCircle,
   Leaf,
+  ScrollText,
   Trophy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +39,7 @@ import Portrait from './art/Portrait';
 import { URGENT_KEYS } from './Agenda';
 import { getHeroTitle } from './journey/text';
 import { useWendaoState, useWendaoNow } from './store';
+import WeeklyDigestModal from './WeeklyDigestModal';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
 
@@ -89,6 +91,7 @@ const TopHud = ({
   onToggleMotion,
 }) => {
   const { t } = useTranslation();
+  const [digestOpen, setDigestOpen] = useState(false);
   const {
     heroState,
     sectState,
@@ -117,7 +120,8 @@ const TopHud = ({
   const heroTitle = hero ? getHeroTitle(t, hero) : '';
 
   return (
-    <header className='wd-top-hud' data-testid='wendao-top-hud'>
+    <>
+      <header className='wd-top-hud' data-testid='wendao-top-hud'>
       <div className='wd-hud-left'>
         <button
           type='button'
@@ -259,6 +263,17 @@ const TopHud = ({
             <button
               type='button'
               className='wd-hud-icon-btn'
+              data-testid='wendao-hud-digest'
+              aria-label={t('wendao.digest.entry')}
+              onClick={() => setDigestOpen(true)}
+            >
+              <ScrollText size={15} aria-hidden />
+              <span className='wd-hud-btn-label'>{t('wendao.digest.entry')}</span>
+            </button>
+
+            <button
+              type='button'
+              className='wd-hud-icon-btn'
               data-testid='wendao-hud-rankings'
               aria-label={t('风云榜')}
               onClick={() => openSheet('rankings')}
@@ -307,7 +322,12 @@ const TopHud = ({
           <SoundToggle tooltipPosition={SOUND_TOOLTIP_POSITION} />
         </span>
       </div>
-    </header>
+      </header>
+      <WeeklyDigestModal
+        open={digestOpen}
+        onClose={() => setDigestOpen(false)}
+      />
+    </>
   );
 };
 
