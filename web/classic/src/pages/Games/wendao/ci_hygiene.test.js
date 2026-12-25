@@ -125,6 +125,8 @@ test('Round 9–22 轻量组件不直接引入 Semi UI', () => {
     'sect/GardenWardCard.jsx',
     'sect/AllianceAstrolabePanel.jsx',
     'sect/Alliance.jsx',
+    'sect/AllianceVaultGuide.jsx',
+    'sect/alliance_vault_guide.js',
     'sect/SpiritSpringCard.jsx',
     'sect/AlchemyHearthCard.jsx',
     'wendao/doufa/MasteryTrialsPanel.jsx',

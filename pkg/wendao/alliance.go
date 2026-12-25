@@ -290,6 +290,31 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 	if contribution < good.Cost {
 		return AllianceVaultGood{}, nil, ErrCost
 	}
+	// Vault rewards must fit before the member contribution is debited. This
+	// keeps a full pill stack from becoming a paid no-op and guards malformed
+	// negative or overflowing inventory values.
+	switch good.Kind {
+	case VaultKindEssence:
+		if sv.Hero.Essence < 0 || sv.Hero.Essence > math.MaxInt-good.Amount {
+			return AllianceVaultGood{}, nil, ErrItemLimit
+		}
+	case VaultKindPill:
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
+		stock := s.Pills[good.Item]
+		if stock < 0 || stock > MaxItemStack-good.Amount {
+			return AllianceVaultGood{}, nil, ErrItemLimit
+		}
+	case VaultKindRare:
+		if s.Rare == nil {
+			s.Rare = map[string]int{}
+		}
+		stock := s.Rare[good.Item]
+		if stock < 0 || stock > math.MaxInt-good.Amount {
+			return AllianceVaultGood{}, nil, ErrItemLimit
+		}
+	}
 	if s.AllianceBoss == nil {
 		s.AllianceBoss = &AllianceBossRecord{}
 	}

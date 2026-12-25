@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,6 +41,22 @@ func TestAllianceRules(t *testing.T) {
 	s.Disciples[0].Injured = hour
 	_, err = s.AllianceAttack([]int{s.Disciples[0].Id}, 0)
 	assert.ErrorIs(t, err, ErrUnavailable, "injured disciples cannot fight the boss")
+}
+
+func TestAllianceVaultRejectsFullInventoryBeforeCharging(t *testing.T) {
+	sv := newHeroSave(t, "warrior")
+	sv.Sect.Pills[PillQi] = MaxItemStack - 1
+	_, _, err := sv.RedeemAllianceVault("vault_qi", 1, 50, "2027-W01")
+	assert.ErrorIs(t, err, ErrItemLimit)
+	assert.Equal(t, MaxItemStack-1, sv.Sect.Pills[PillQi])
+
+	sv.Sect.Pills[PillQi] = MaxItemStack
+	_, _, err = sv.RedeemAllianceVault("vault_qi", 1, 50, "2027-W01")
+	assert.ErrorIs(t, err, ErrItemLimit)
+
+	sv.Hero.Essence = math.MaxInt
+	_, _, err = sv.RedeemAllianceVault("vault_essence", 1, 60, "2027-W01")
+	assert.ErrorIs(t, err, ErrItemLimit)
 }
 
 // 周首领三套机制轮换、阵容/血量/同盟人数增伤、全盟三档与个人三档目标，以及跨盟周资格同步。

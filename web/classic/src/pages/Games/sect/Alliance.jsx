@@ -42,6 +42,7 @@ import AllianceGiftPanel from './AllianceGiftPanel';
 import AllianceMentorPanel from './AllianceMentorPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 import AllianceAstrolabePanel from './AllianceAstrolabePanel';
+import AllianceVaultGuide from './AllianceVaultGuide';
 
 // 没有入盟时：建一个仙盟，或者加入现有的仙盟。
 const AllianceList = ({ view, sect, busy, act }) => {
@@ -321,6 +322,7 @@ const AllianceHome = ({
   view,
   sect,
   now,
+  heroEssence,
   busy,
   lastAttack,
   act,
@@ -643,6 +645,31 @@ const AllianceHome = ({
         </>
       )}
 
+      <AllianceVaultGuide
+        allianceLevel={alliance.level}
+        contribution={member.contribution}
+        vault={view.vault}
+        sectRes={sect?.res}
+        sectPills={sect?.pills}
+        sectRare={sect?.rare}
+        heroEssence={heroEssence}
+        hasHero={view.has_hero !== false}
+        assistUsed={view.assist_used ?? 0}
+        assistLimit={view.assist_limit ?? view.rules?.assist_limit ?? 3}
+        assistedIds={view.assisted_ids}
+        members={view.members}
+        self={view.self}
+        gift={view.gift}
+        mentor={view.mentor}
+        wish={view.wish}
+        astrolabe={view.astrolabe}
+        bounties={view.bounties}
+        banquet={view.banquet}
+        boss={view.boss}
+        attackDay={member.attack_day}
+        day={view.day}
+      />
+
       <h4 className='sc-heading'>
         <Users size={15} />
         {t('成员')}
@@ -693,6 +720,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const pendingMentorPost = useRef(null);
   const pendingMentorLearn = useRef(null);
   const loading = useRef(false);
+  const heroEssence = shell?.heroState?.hero?.essence;
 
   const load = useCallback(async () => {
     // 灵礼和传功同时跨 UTC 零点时只请求一次仙盟页。
@@ -980,6 +1008,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       view={view}
       sect={sect}
       now={now}
+      heroEssence={heroEssence}
       busy={busy || refreshing}
       onRefresh={load}
       lastAttack={lastAttack}

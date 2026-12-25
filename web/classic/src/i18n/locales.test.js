@@ -34,6 +34,8 @@ const GAME_END_KEY = '黄忠';
 const EXPECTED_GAME_KEY_COUNT = 63;
 const PYRAMID_KEY_COUNT = 63;
 const KNIGHTS_TOUR_KEY_COUNT = 63;
+const ALLIANCE_VAULT_GUIDE_PREFIX = 'wendao.allianceVaultGuide.';
+const ALLIANCE_VAULT_GUIDE_KEY_COUNT = 63;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -291,6 +293,49 @@ describe('game locale parity invariants', () => {
       }
     }
   });
+});
+
+test('all seven locales expose the 63 alliance vault guide strings', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const englishKeys = Object.keys(locales.en).filter((key) =>
+    key.startsWith(ALLIANCE_VAULT_GUIDE_PREFIX),
+  );
+  expect(englishKeys).toHaveLength(ALLIANCE_VAULT_GUIDE_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(ALLIANCE_VAULT_GUIDE_PREFIX),
+    );
+    expect([...keys].sort()).toEqual([...englishKeys].sort());
+    for (const key of englishKeys) {
+      expect(typeof locales[lang][key]).toBe('string');
+      expect(locales[lang][key].trim().length).toBeGreaterThan(0);
+      expect(interpolationVariables(locales[lang][key])).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+    }
+  }
+  for (const lang of LOCALES.filter(
+    (item) => !item.startsWith('zh-') && item !== 'ja',
+  )) {
+    for (const key of englishKeys) {
+      expect(locales[lang][key]).not.toMatch(/[\u3400-\u9fff]/);
+    }
+  }
+  const sharedJaKanji = new Set([
+    'wendao.allianceVaultGuide.item.essence',
+    'wendao.allianceVaultGuide.item.break',
+    'wendao.allianceVaultGuide.item.fruit',
+    'wendao.allianceVaultGuide.item.lotus',
+    'wendao.allianceVaultGuide.source.banquet',
+    'wendao.allianceVaultGuide.sourceDaily',
+  ]);
+  for (const key of englishKeys) {
+    if (sharedJaKanji.has(key)) continue;
+    expect(locales.ja[key]).not.toBe(locales['zh-CN'][key]);
+    expect(locales.ja[key]).not.toBe(locales['zh-TW'][key]);
+  }
 });
 
 test('Pyramid Solitaire keeps 63 localized strings after the protected game block', () => {
