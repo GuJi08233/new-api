@@ -343,8 +343,10 @@ export default function Fight({
       }
       for (const e of events) if (SOUNDS[e.k]) playSound(SOUNDS[e.k]);
       renderer.draw(fight, events);
-      if (frames === 0 || ++frames % 6 === 0) {
-        if (frames === 0) frames = 1;
+      const timedOut = durationTicks > 0 && fight.tick >= durationTicks;
+      const finishing = !finishedRef.current && (fight.over || timedOut);
+      frames++;
+      if (frames === 1 || frames % 6 === 0 || finishing) {
         const activeBoss = fight.foes.find(
           (e) => content.foes[e.kind]?.ai === 'boss',
         );
@@ -452,6 +454,7 @@ export default function Fight({
           boss,
         };
         if (
+          finishing ||
           next.hp !== shown.hp ||
           next.maxHp !== shown.maxHp ||
           next.mp !== shown.mp ||
@@ -476,8 +479,7 @@ export default function Fight({
           setHud(next);
         }
       }
-      const timedOut = durationTicks > 0 && fight.tick >= durationTicks;
-      if ((fight.over || timedOut) && !finishedRef.current) {
+      if (finishing) {
         finishedRef.current = true;
         playSound(fight.won || timedOut ? 'win' : 'lose');
         endTimer = setTimeout(
