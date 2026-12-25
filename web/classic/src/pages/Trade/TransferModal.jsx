@@ -56,10 +56,12 @@ const TransferModal = ({
   const isIn = direction === 'in';
   const isCoin = wallet === 'game_coin';
   const bonus = self?.bonus;
-  const activeBonus = self?.account?.bonus_principal || 0;
+  const activeBonus =
+    self?.account?.bonus_principal ?? bonus?.bonus_principal ?? 0;
   const canOfferMatch =
     isIn &&
     activeBonus <= 0 &&
+    bonus?.enabled &&
     bonus?.match_enabled &&
     !bonus?.match_claimed &&
     bonus?.task_completed &&
@@ -122,6 +124,51 @@ const TransferModal = ({
     !(isIn && activeBonus > 0) &&
     (!claimMatch || !canOfferMatch || turnstile.ready);
 
+  const isFirstWithdrawal =
+    !isIn &&
+    !isCoin &&
+    activeBonus > 0 &&
+    (self.account?.bonus_mode ?? bonus?.bonus_mode) === 'first' &&
+    !self.account?.quota_principal;
+  // 与转出接口一致，先将十进制输入按记账单位向下取整。每日上限只限制到账金额。
+  let payout = 0;
+  if (isFirstWithdrawal && valid && amount.length <= 32) {
+    const [whole, fraction = ''] = amount.split('.');
+    payout = Number(
+      (BigInt(whole + fraction) * BigInt(perUnit)) /
+        BigInt(10) ** BigInt(fraction.length),
+    );
+  }
+  const forfeited = Math.max(
+    0,
+    (self.account?.cash || 0) - activeBonus - payout,
+  );
+  const settlement =
+    payout > 0
+      ? t(
+          '本次到账 {{payout}} USDT，回收体验金本金 {{principal}} USDT，放弃未提走的盈利 {{profit}} USDT。',
+          {
+            payout: toUsdt(payout, perUnit),
+            principal: toUsdt(activeBonus, perUnit),
+            profit: toUsdt(forfeited, perUnit),
+          },
+        )
+      : null;
+
+  const handleTransfer = () => {
+    if (settlement && forfeited > 0) {
+      Modal.confirm({
+        title: t('确认放弃 {{amount}} USDT 盈利？', {
+          amount: toUsdt(forfeited, perUnit),
+        }),
+        content: settlement,
+        onOk: submit,
+      });
+      return;
+    }
+    return submit();
+  };
+
   const matchPreview =
     claimMatch && canOfferMatch && Number(amount) > 0
       ? Math.min(Number(amount), bonus?.match_max_usd || 0)
@@ -136,8 +183,8 @@ const TransferModal = ({
         <Button
           theme='solid'
           loading={submitting}
-          disabled={!valid}
-          onClick={submit}
+          disabled={!valid || (isFirstWithdrawal && payout === 0)}
+          onClick={handleTransfer}
         >
           {isIn ? t('转入') : t('转出')}
         </Button>
@@ -200,6 +247,11 @@ const TransferModal = ({
               { bonus: toUsdt(activeBonus, perUnit).toFixed(2) },
             )}
           />
+        )}
+        {settlement && (
+          <Text type={forfeited > 0 ? 'warning' : 'secondary'}>
+            {settlement}
+          </Text>
         )}
         {canOfferMatch && (
           <div className='flex flex-col gap-2 rounded-lg border border-[var(--semi-color-border)] p-3'>

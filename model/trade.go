@@ -221,7 +221,7 @@ func lockTradeAccountTx(tx *gorm.DB, userId int) (*TradeAccount, error) {
 }
 
 // saveTradeAccountTx 写回锁住后改过的账户。金额都必须在 [0, 2^53) 里，越界说明上游算错了，整笔事务回滚，不写出夹过的数字。
-// 资金例外：合约亏损可以让它暂时是负的(有全仓仓位撑着，或者在同一个事务里从站内额度补回之前，见 settleTradeDeficitTx)，
+// 资金例外：合约亏损可以让它暂时是负的(有全仓仓位撑着、体验金账户尚有资产待释放，或在事务内补回之前)，
 // 其他地方花钱之前都先检查资金够不够。
 func saveTradeAccountTx(tx *gorm.DB, account *TradeAccount) error {
 	if account.Cash <= -common.MaxQuota || account.Cash >= common.MaxQuota {
@@ -238,9 +238,27 @@ func saveTradeAccountTx(tx *gorm.DB, account *TradeAccount) error {
 	if account.AssetVersion < 0 || account.AssetVersion >= common.MaxQuota-1 {
 		return ErrTradeAmountInvalid
 	}
+	// 先写回仓位和委托再判断是否耗尽。保留负现金，撤单、卖出或平仓回款会自然先抵亏。
+	exhausted := false
+	deficit := 0
+	if account.BonusPrincipal > 0 && account.Cash <= 0 {
+		open, err := hasTradeOpenExposureTx(tx, account)
+		if err != nil {
+			return err
+		}
+		if !open {
+			exhausted = true
+			deficit = -account.Cash
+			account.Cash = 0
+			account.BonusPrincipal = 0
+			account.BonusMode = ""
+			account.QuotaPrincipal = 0
+			account.CoinPrincipal = 0
+		}
+	}
 	account.AssetVersion++
 	account.UpdatedAt = common.GetTimestamp()
-	return tx.Model(&TradeAccount{}).Where("user_id = ?", account.UserId).Updates(map[string]interface{}{
+	err := tx.Model(&TradeAccount{}).Where("user_id = ?", account.UserId).Updates(map[string]interface{}{
 		"cash":            account.Cash,
 		"frozen":          account.Frozen,
 		"quota_principal": account.QuotaPrincipal,
@@ -253,6 +271,15 @@ func saveTradeAccountTx(tx *gorm.DB, account *TradeAccount) error {
 		"total_out":       account.TotalOut,
 		"updated_at":      account.UpdatedAt,
 	}).Error
+	if err != nil || !exhausted {
+		return err
+	}
+	if deficit > 0 {
+		if err := tradeLedgerTx(tx, account, &TradeLedger{Type: TradeLedgerBonusZero, Amount: deficit}); err != nil {
+			return err
+		}
+	}
+	return resetGameCoinLockedWagerIfEmptyTx(tx, account.UserId)
 }
 
 // tradeLedgerTx 写一条账单，Balance 取账户当前的资金合计。

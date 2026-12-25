@@ -287,6 +287,28 @@ func debitGameCoinsTx(tx *gorm.DB, userId int, amount GameCoins, fields map[stri
 	return readGameCoinBalanceTx(tx, userId)
 }
 
+// escrowGameCoinsTx 在锁定的账户上扣押，记录余额下降时实际扣掉的可提现份额。
+func escrowGameCoinsTx(tx *gorm.DB, account *GameCoinAccount, amount GameCoins) (balance, withdrawable GameCoins, err error) {
+	balance, err = debitGameCoinsTx(tx, account.UserId, amount, map[string]interface{}{
+		"total_wagered": gorm.Expr("total_wagered + ?", amount),
+	})
+	if err != nil {
+		return 0, 0, err
+	}
+	return balance, min(amount, max(0, account.WithdrawableBalance-balance)), nil
+}
+
+// refundGameCoinEscrowTx 仅恢复原押注中可提现的部分，不改变退款前其他入账的属性。
+func refundGameCoinEscrowTx(tx *gorm.DB, userId int, amount, withdrawable GameCoins) (GameCoins, error) {
+	if withdrawable < 0 || withdrawable > amount {
+		return 0, ErrGameCoinAmountInvalid
+	}
+	return creditGameCoinsTx(tx, userId, amount, map[string]interface{}{
+		"total_wagered":        gorm.Expr("total_wagered - ?", amount),
+		"withdrawable_balance": gorm.Expr("withdrawable_balance + ?", withdrawable),
+	})
+}
+
 func readGameCoinBalanceTx(tx *gorm.DB, userId int) (GameCoins, error) {
 	var balance GameCoins
 	err := tx.Model(&GameCoinAccount{}).Where("user_id = ?", userId).Select("balance").Scan(&balance).Error
