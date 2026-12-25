@@ -813,4 +813,273 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     });
     expect(onComprehend).toHaveBeenCalledWith('arm_whip');
   });
+
+  test('Gear 展示 3 槽位流派配装方案、方案保护标签与一键切换/保存/清除', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    const hero = makeGearHero();
+    hero.beasts = [
+      { id: 11, kind: 'baihu', name: '雪牙' },
+      { id: 12, kind: 'que', name: '' },
+    ];
+    hero.build_presets = [
+      {
+        name: '攻伐剑修',
+        equip: { weapon_charm: 3, robe: 2 },
+        weapons: ['sword', 'flying_sword'],
+        skill: 'blades',
+        beast: 11,
+      },
+      null,
+    ];
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Gear
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    // 3 个方案槽位完整渲染，第 1 格展示名称、法器数、武器、法术、灵兽
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'build-preset-slot-0' }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'build-preset-slot-2' }),
+    ).toHaveLength(1);
+    const slot0Text = textOf(
+      rendered.root.findByProps({ 'data-testid': 'build-preset-slot-0' }),
+    );
+    expect(slot0Text).toContain('攻伐剑修');
+    expect(slot0Text).toContain('法器 2/4');
+    expect(slot0Text).toContain('长剑 / 飞剑');
+    expect(slot0Text).toContain('剑阵');
+    expect(slot0Text).toContain('雪牙');
+
+    // 行囊中被方案引用的 3 号、2 号法器带「方案保护」标签，未被方案引用的 1 号不带
+    expect(
+      textOf(
+        rendered.root.findByProps({
+          'data-testid': 'bag-preset-protected-3',
+        }),
+      ),
+    ).toContain('方案保护');
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'bag-preset-protected-1',
+      }),
+    ).toHaveLength(0);
+
+    // 一键切换方案 0
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'build-preset-apply-0' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('apply_build_preset', { index: 0 });
+
+    // 给空槽位 1 命名并保存当前配置
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'build-preset-name-1' })
+        .props.onChange({ target: { value: '玄盾续航' } });
+    });
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'build-preset-save-1' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('save_build_preset', {
+      index: 1,
+      name: '玄盾续航',
+    });
+
+    // 清除方案 0
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'build-preset-delete-0' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('delete_build_preset', { index: 0 });
+  });
+
+  test('Gear 与 Forge 支持一键批量熔炼预览（跳过穿戴与方案保护、计入玄铁脉涌）并确认执行', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    const hero = makeGearHero();
+    hero.gear_bag = [
+      // id=1: 穿戴中，凡品 -> 跳过
+      {
+        id: 1,
+        slot: 'weapon_charm',
+        quality: 0,
+        element: 0,
+        realm: 0,
+        enhance: 0,
+        base: { stat: 'damage', val: 4 },
+        affixes: [],
+      },
+      // id=2: 方案保护中，凡品 -> 跳过
+      {
+        id: 2,
+        slot: 'robe',
+        quality: 0,
+        element: 0,
+        realm: 0,
+        enhance: 0,
+        base: { stat: 'vigor', val: 10 },
+        affixes: [],
+      },
+      // id=3: 可熔炼，凡品 realm=0 -> 8 魂 (iron_vein +20% -> 10 魂)
+      {
+        id: 3,
+        slot: 'pendant',
+        quality: 0,
+        element: 1,
+        realm: 0,
+        enhance: 0,
+        base: { stat: 'regen', val: 8 },
+        affixes: [],
+      },
+      // id=4: 可熔炼，良品 realm=1 -> 18 + 2 = 20 魂 (iron_vein +20% -> 24 魂)
+      {
+        id: 4,
+        slot: 'boots',
+        quality: 1,
+        element: 2,
+        realm: 1,
+        enhance: 0,
+        base: { stat: 'speed', val: 8 },
+        affixes: [],
+      },
+      // id=5: 可熔炼，上品 realm=0 -> 35 魂 (iron_vein +20% -> 42 魂)
+      {
+        id: 5,
+        slot: 'boots',
+        quality: 2,
+        element: 3,
+        realm: 0,
+        enhance: 0,
+        base: { stat: 'speed', val: 10 },
+        affixes: [],
+      },
+    ];
+    hero.equip = { weapon_charm: 1 };
+    hero.equip_summary = {
+      equipped: { weapon_charm: hero.gear_bag[0] },
+      sets: [],
+      total_mods: {},
+      score: 36,
+    };
+    hero.build_presets = [{ name: '保留套', equip: { robe: 2 } }];
+    hero.tide = { tide: { key: 'iron_vein', second_pct: 20 } };
+
+    // 1. Gear.jsx 批量熔炼：默认仅凡品(1 件, 10 魂)，切到良品及以下(2 件, 34 魂)并确认
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Gear
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'gear-bulk-preview' })),
+    ).toContain('可熔炼 1 件（预计 +10 器魂');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'gear-bulk-grade-1' })
+        .props.onClick();
+    });
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'gear-bulk-preview' })),
+    ).toContain('可熔炼 2 件（预计 +34 器魂');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'gear-bulk-trigger' })
+        .props.onClick();
+    });
+    expect(actFn).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'gear-bulk-confirm' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', { grade: 1 });
+
+    // 2. Forge.jsx 洗练熔炼栏：切到上品及以下(3 件, 10 + 24 + 42 = 76 魂)并确认
+    await act(async () => {
+      rendered.unmount();
+    });
+    rendered = null;
+    actFn.mockClear();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            rare={{}}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-reforge' })
+        .props.onClick();
+    });
+
+    expect(
+      textOf(
+        rendered.root.findByProps({
+          'data-testid': 'reforge-preset-protected-2',
+        }),
+      ),
+    ).toContain('方案保护');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-bulk-grade-2' })
+        .props.onClick();
+    });
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'forge-bulk-preview' }),
+      ),
+    ).toContain('可熔炼 3 件（预计 +76 器魂');
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-bulk-trigger' })
+        .props.onClick();
+    });
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'forge-bulk-confirm' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('batch_dismantle_gear', { grade: 2 });
+  });
 });

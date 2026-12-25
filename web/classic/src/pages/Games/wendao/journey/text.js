@@ -1620,6 +1620,10 @@ export const getCodexTitleNames = (t) => ({
   meridian_master: t('周天大成'),
   tribulation_walker: t('渡劫行者'),
   tide_observer: t('观天问道'),
+  beast_walker: t('御兽行者'),
+  beast_sovereign: t('万灵之主'),
+  myriad_dao: t('千变道君'),
+  array_grandmaster: t('阵法宗师'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -1640,7 +1644,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 32 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 36 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -1710,6 +1714,18 @@ export const getCodexText = (t) => ({
     name: t('奇经贯通'),
     desc: t('贯通周天奇经八脉，累计脉位重数达到 12 重'),
   },
+  beast_dex_3: {
+    name: t('百兽初识'),
+    desc: t('收录至少 3 种灵兽入万灵图鉴，开启灵兽羁绊'),
+  },
+  beast_dex_all: {
+    name: t('万灵归心'),
+    desc: t('将全部 6 种灵兽收录入万灵图鉴，集齐沧澜百兽'),
+  },
+  build_preset: {
+    name: t('万法随心'),
+    desc: t('在流派配装中保存至少 1 套战斗方案，随战局一键切换'),
+  },
   w_five_regions: {
     name: t('游历五地'),
     desc: t('足迹遍及青岚山、赤霞原、北冥寒渊、万妖林与九幽五地'),
@@ -1753,6 +1769,10 @@ export const getCodexText = (t) => ({
   arena_season: {
     name: t('论剑扬名'),
     desc: t('论剑赛季积分峰值达到 1150，或本赛季论剑累计胜场满 5 场'),
+  },
+  grand_array: {
+    name: t('护山大阵'),
+    desc: t('在宗门开启五行护山大阵，令山门阵法至少达到 1 级'),
   },
   a_rift_floor1: {
     name: t('初探九幽'),

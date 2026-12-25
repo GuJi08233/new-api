@@ -26,6 +26,8 @@ const (
 	// ReforgeLockEssencePct、ReforgeLockStonePct 是洗练锁定 1 条副词条时额外增加的器魂与灵石消耗比例(%)。
 	ReforgeLockEssencePct = 60
 	ReforgeLockStonePct   = 50
+	// MaxBatchDismantleGrade 是一键批量熔炼允许的最高品质阈值(0 凡品、1 良品及以下、2 上品及以下)。
+	MaxBatchDismantleGrade = 2
 )
 
 // EquipSlots 是四处法器槽位，按页面展示顺序。
@@ -734,6 +736,42 @@ func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
 		{K: "hero_essence", N: essence},
 	}
 	return append(evs, s.gain(refund)...), nil
+}
+
+// batchDismantleGear 一键批量熔炼行囊中品质 <= maxGrade(0..2) 且未穿戴、未受配装方案保护的全部法器。
+func (h *Hero) batchDismantleGear(s *Sect, maxGrade int) ([]Ev, error) {
+	if maxGrade < 0 || maxGrade > MaxBatchDismantleGrade {
+		return nil, ErrAction
+	}
+	day := activeTideDay(h, s)
+	remaining := make([]*Gear, 0, len(h.GearBag))
+	count := 0
+	totalEssence := 0
+	var totalRefund Cost
+	for _, g := range h.GearBag {
+		if g == nil {
+			continue
+		}
+		if g.Quality <= maxGrade && !h.isGearEquipped(g.Id) && !h.IsGearInPreset(g.Id) {
+			ess, refund := DismantleYieldAt(g, day)
+			count++
+			totalEssence += ess
+			totalRefund.Stone += refund.Stone
+			totalRefund.Ore += refund.Ore
+			continue
+		}
+		remaining = append(remaining, g)
+	}
+	if count == 0 {
+		return nil, ErrUnavailable
+	}
+	h.GearBag = remaining
+	h.Essence += totalEssence
+	evs := []Ev{
+		{K: "batch_dismantle", N: count, V: totalEssence},
+		{K: "hero_essence", N: totalEssence},
+	}
+	return append(evs, s.gain(totalRefund)...), nil
 }
 
 // RollGearDrop 在战胜强敌、首领、周天试炼或问心阶后按档位抽取法器掉落；行囊满时自动熔炼为器魂，绝不报错。

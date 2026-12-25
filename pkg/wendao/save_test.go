@@ -98,7 +98,7 @@ func TestSaveSchema15To16Migration(t *testing.T) {
 	save, err := ParseSave(v15)
 	require.NoError(t, err)
 	assert.Equal(t, SaveSchema, save.Schema)
-	assert.Equal(t, 18, SaveSchema)
+	assert.Equal(t, 19, SaveSchema)
 	require.NotNil(t, save.Sect)
 	require.NotNil(t, save.Hero)
 	require.NotNil(t, save.Rift)
@@ -175,7 +175,7 @@ func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 
 	save, err := ParseSave(v17)
 	require.NoError(t, err)
-	assert.Equal(t, 18, save.Schema)
+	assert.Equal(t, SaveSchema, save.Schema)
 	assert.Equal(t, 22000, save.Sect.Res.Stone)
 	assert.Equal(t, 320, save.Hero.Essence)
 	assert.Equal(t, "void_ascender", save.Hero.Title)
@@ -198,7 +198,7 @@ func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 	require.NoError(t, err)
 	reloaded, err := ParseSave(encoded)
 	require.NoError(t, err)
-	assert.Equal(t, 18, reloaded.Schema)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
 	assert.Equal(t, 5, reloaded.Hero.MeridianTotalLevels())
 	assert.Equal(t, "2026-12-25", reloaded.Hero.TideDay)
 	assert.True(t, reloaded.Hero.TideDone)
@@ -206,8 +206,8 @@ func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 	assert.Equal(t, 2, reloaded.Rift.BestTribulation)
 	assert.Equal(t, map[string]int{"vault_essence": 2}, reloaded.Sect.AllianceVaultBought("2026-W52"))
 
-	// schema 19+ 必须被拒绝。
-	_, err = ParseSave(`{"schema":19,"sect":{"res":{"stone":10}}}`)
+	// 高于当前版本的 schema 必须被拒绝。
+	_, err = ParseSave(fmt.Sprintf(`{"schema":%d,"sect":{"res":{"stone":10}}}`, SaveSchema+1))
 	assert.ErrorIs(t, err, ErrNewerSave)
 
 	// 秘境带回材料：0 劫与历史公式完全一致，1..3 劫每级 +20%。
@@ -221,4 +221,57 @@ func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 		Herb:  baseLoot.Herb * 140 / 100,
 		Ore:   baseLoot.Ore * 140 / 100,
 	}, trib2Loot)
+}
+
+// schema 18 的存档升级到 schema 19 零数据丢失，已有灵兽自动回填万灵图鉴，Round 4 新字段（万灵图鉴、战斗配装方案、
+// 护山大阵）编码与重读无损，schema 20+ 拒绝读取并返回 ErrNewerSave。
+func TestSaveSchema18To19Migration(t *testing.T) {
+	v18 := `{"schema":18,` +
+		`"sect":{"version":1,"buildings":{"hall":5,"array":4},"res":{"stone":18000,"herb":4200,"ore":2800,"rep":700},"disciples":[]},` +
+		`"hero":{"class":"warrior","realm":4,"layer":6,"exp":16000,"essence":240,"meridians":{"ren":2},"tide_count":3,` +
+		`"beasts":[{"id":1,"kind":"baihu","stage":1,"level":15,"aptitude":3},{"id":2,"kind":"hu","stage":0,"level":5,"aptitude":4}],` +
+		`"achieves":{"meridian_open":1700000800},"title":"meridian_initiate"},` +
+		`"rift":{"crystals":80,"earned":400,"runs":6,"best_tribulation":2}}`
+
+	save, err := ParseSave(v18)
+	require.NoError(t, err)
+	assert.Equal(t, 19, save.Schema)
+	assert.Equal(t, 18000, save.Sect.Res.Stone)
+	assert.Equal(t, 240, save.Hero.Essence)
+	assert.Equal(t, 2, save.Hero.MeridianTotalLevels())
+	assert.Equal(t, 3, save.Hero.TideCount)
+	assert.Equal(t, 2, save.Rift.BestTribulation)
+	assert.Equal(t, "meridian_initiate", save.Hero.Title)
+
+	// 已有灵兽在 normalize() 时自动回填万灵图鉴，新字段默认为空。
+	assert.Equal(t, 2, save.Hero.BeastDex[BeastTiger])
+	assert.Equal(t, 1, save.Hero.BeastDex[BeastFox])
+	assert.Zero(t, save.Hero.SavedBuildPresetCount())
+	assert.Nil(t, save.Sect.GrandArray)
+
+	// 写入 Round 4 新字段并验证编码/重读无损。
+	save.Hero.BeastDex[BeastDeer] = 3
+	save.Hero.BuildPresets = []*BuildPreset{
+		{Name: "剑阵爆发", Equip: map[string]int{EquipWeaponCharm: 1}, Weapons: []string{"flying_sword"}, Skill: "blades", Beast: 1},
+	}
+	save.Sect.GrandArray = &GrandArray{Level: 2, Element: 3, SwitchAt: 1700003600}
+
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, 19, reloaded.Schema)
+	assert.Equal(t, 3, reloaded.Hero.BeastDex[BeastDeer])
+	assert.Equal(t, 2, reloaded.Hero.BeastDex[BeastTiger])
+	assert.Equal(t, 1, reloaded.Hero.SavedBuildPresetCount())
+	require.NotNil(t, reloaded.Hero.BuildPresets[0])
+	assert.Equal(t, "剑阵爆发", reloaded.Hero.BuildPresets[0].Name)
+	require.NotNil(t, reloaded.Sect.GrandArray)
+	assert.Equal(t, 2, reloaded.Sect.GrandArray.Level)
+	assert.Equal(t, 3, reloaded.Sect.GrandArray.Element)
+	assert.Equal(t, int64(1700003600), reloaded.Sect.GrandArray.SwitchAt)
+
+	// schema 20+ 必须拒绝读取。
+	_, err = ParseSave(`{"schema":20,"sect":{"res":{"stone":10}}}`)
+	assert.ErrorIs(t, err, ErrNewerSave)
 }

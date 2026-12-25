@@ -221,3 +221,76 @@ func TestSectOfficersAndChronicleActions(t *testing.T) {
 	assert.Nil(t, vacated["sect"].(map[string]any)["officer_bonus"].(map[string]any)["teaching_pct"])
 	assert.Equal(t, 0.0, player.balance(), "officers and chronicles never pay game coins")
 }
+
+// 护山大阵：sectInfo 规则下发、开启/升级/切换阵势、冷却校验、request_id 幂等与零游戏币契约。
+func TestSectGrandArrayActionsAndIdempotency(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	sectView(t, player, map[string]any{"action": "sync"})
+
+	info := player.ok(http.MethodGet, "/api/game/wendao", nil)
+	sectRules := info["sect"].(map[string]any)
+	arrayRules := sectRules["grand_array"].(map[string]any)
+	assert.Equal(t, float64(wendao.GrandArrayMinHall), arrayRules["min_hall"])
+	assert.Equal(t, float64(wendao.GrandArrayMaxLevel), arrayRules["max_level"])
+	assert.Equal(t, float64(wendao.GrandArraySwitchCooldown), arrayRules["switch_cooldown"])
+	assert.Len(t, arrayRules["costs"].([]any), wendao.GrandArrayMaxLevel)
+	assert.Len(t, arrayRules["stances"].([]any), wendao.Elements)
+
+	// 主殿 1 级时开启大阵失败。
+	msg := player.fails(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "upgrade_array",
+		"request_id": "arr-locked-1",
+	})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), msg)
+
+	// 升到主殿 3 级并准备足够资源后开启护山大阵。
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingHall] = wendao.GrandArrayMinHall
+		s.Res = wendao.Cost{Stone: 5000, Ore: 2000, Rep: 500}
+	})
+	upgraded := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "upgrade_array",
+		"request_id": "arr-up-1",
+	})
+	arrView := upgraded["sect"].(map[string]any)["grand_array"].(map[string]any)
+	assert.Equal(t, float64(1), arrView["level"])
+	assert.Equal(t, float64(wendao.GrandArrayMetal), arrView["element"])
+	assert.Equal(t, float64(5), arrView["bonus"].(map[string]any)["combat_pct"])
+
+	// 重发相同 request_id 幂等返回，不重复扣费或二次升级。
+	replayedUp := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "upgrade_array",
+		"request_id": "arr-up-1",
+	})
+	assert.Equal(t, true, replayedUp["replayed"])
+	assert.Equal(t, float64(1), replayedUp["sect"].(map[string]any)["grand_array"].(map[string]any)["level"])
+
+	// 切换至离火炼丹阵（3 火），验证幂等与冷却阻止连续切换。
+	switched := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "switch_array",
+		"element":    wendao.GrandArrayFire,
+		"request_id": "arr-sw-1",
+	})
+	swArr := switched["sect"].(map[string]any)["grand_array"].(map[string]any)
+	assert.Equal(t, float64(wendao.GrandArrayFire), swArr["element"])
+	assert.Equal(t, float64(3), swArr["bonus"].(map[string]any)["alchemy_score"])
+	assert.Greater(t, swArr["switch_at"].(float64), float64(0))
+
+	replayedSw := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "switch_array",
+		"element":    wendao.GrandArrayFire,
+		"request_id": "arr-sw-1",
+	})
+	assert.Equal(t, true, replayedSw["replayed"])
+
+	// 冷却期内再次切换至癸水聚灵阵必须被拒。
+	msg = player.fails(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "switch_array",
+		"element":    wendao.GrandArrayWater,
+		"request_id": "arr-sw-2",
+	})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), msg)
+	assert.Equal(t, 0.0, player.balance(), "grand array never pays or consumes game coins")
+}

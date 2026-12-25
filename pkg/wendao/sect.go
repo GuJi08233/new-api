@@ -93,7 +93,8 @@ type Ev struct {
 var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bottleneck": true, "realm": true,
 	"break_fail": true, "talent": true, "mission": true, "event": true, "tournament": true, "arena": true,
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
-	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true}
+	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true,
+	"grand_array": true, "grand_array_stance": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {
@@ -156,6 +157,8 @@ type Sect struct {
 	// PendingStory 是等待掌门抉择的弟子奇遇；Chronicles 是永久刻录的山门纪事碑。
 	PendingStory *DiscipleStory   `json:"pending_story,omitempty"`
 	Chronicles   []ChronicleEntry `json:"chronicles,omitempty"`
+	// GrandArray 是宗门护山大阵(主殿 3 级解锁，0..5 级与五行阵势)。
+	GrandArray *GrandArray `json:"grand_array,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -224,6 +227,12 @@ func (s *Sect) normalize() {
 			d.Generation = 1
 		}
 	}
+	if s.GrandArray != nil {
+		s.GrandArray.Level = min(max(s.GrandArray.Level, 0), GrandArrayMaxLevel)
+		if s.GrandArray.Element < 0 || s.GrandArray.Element >= Elements {
+			s.GrandArray.Element = GrandArrayMetal
+		}
+	}
 	s.normalizeGarden()
 }
 
@@ -254,7 +263,7 @@ func (s *Sect) Power(d *Disciple) int {
 	return int(math.Round(power))
 }
 
-// cultivateRate 是弟子没有受伤时每小时的修为：资质、勤奋、聚灵阵与差事(帮工只有一半)。
+// cultivateRate 是弟子没有受伤时每小时的修为：资质、勤奋、聚灵阵、护山大阵(癸水)与差事(帮工只有一半)。
 func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
 	rate := baseExpPerHour * talentMult[d.Talent] * (1 + arrayCultivate*float64(s.Buildings[BuildingArray]))
 	if d.Trait == TraitDiligent {
@@ -262,6 +271,9 @@ func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
 	}
 	if job != JobCultivate || d.Outpost != 0 {
 		rate *= workExp
+	}
+	if pct := s.GrandArrayBonuses().CultivatePct; pct > 0 {
+		rate *= 1 + float64(pct)/100
 	}
 	return rate
 }
@@ -332,10 +344,13 @@ func (s *Sect) Rates(at int64) Rates {
 	}
 	level := func(b string) float64 { return float64(s.Buildings[b]) }
 	alliance := 1 + AllianceBonusPerLevel*float64(s.AllianceLevel)
+	arrBonus := s.GrandArrayBonuses()
+	stoneOreMult := 1 + float64(arrBonus.StoneOrePct)/100
+	herbMult := 1 + float64(arrBonus.HerbProdPct)/100
 	rate := Rates{
-		Stone: (hallStonePerLevel*level(BuildingHall) + arrayStonePerLevel*level(BuildingArray)*(1+bonus[JobArray])) * alliance,
-		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + bonus[JobField]) * alliance,
-		Ore:   mineOrePerLevel * level(BuildingMine) * (1 + bonus[JobMine]) * alliance,
+		Stone: (hallStonePerLevel*level(BuildingHall) + arrayStonePerLevel*level(BuildingArray)*(1+bonus[JobArray])) * alliance * stoneOreMult,
+		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + bonus[JobField]) * alliance * herbMult,
+		Ore:   mineOrePerLevel * level(BuildingMine) * (1 + bonus[JobMine]) * alliance * stoneOreMult,
 	}
 	for region := 1; region < len(Regions); region++ {
 		outpost := s.outpostRate(region, at)
@@ -538,6 +553,7 @@ type Action struct {
 	Crop     string `json:"crop"`
 	Post     string `json:"post,omitempty"`
 	Option   string `json:"option,omitempty"`
+	Element  int    `json:"element,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 }
@@ -608,6 +624,10 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.vacateOfficer(a.Post)
 	case "resolve_chronicle":
 		more, err = s.resolveChronicle(a.Option, now)
+	case "upgrade_array":
+		more, err = s.upgradeArray()
+	case "switch_array":
+		more, err = s.switchArray(a.Element, now)
 	default:
 		err = ErrAction
 	}
@@ -691,8 +711,9 @@ func (s *Sect) craft(id string, count int) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: spec.Rare, N: -spec.RareN * count})
 	}
 	made := count
+	doublePct := alchemy*alchemyDouble + s.GrandArrayBonuses().DoublePillPct
 	for range count {
-		if s.Rng.Chance(alchemy * alchemyDouble) {
+		if s.Rng.Chance(doublePct) {
 			made++
 		}
 	}
@@ -856,7 +877,7 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		}
 	}
 	chance := MissionChance(spec, powers, elements, s.Buildings[BuildingLibrary])
-	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct(); bonusPct > 0 {
+	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().MissionPct; bonusPct > 0 {
 		chance = min(max(chance+bonusPct, missionMin), missionMax)
 	}
 	roll := s.Rng.Intn(100)

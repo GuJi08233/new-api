@@ -764,4 +764,256 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(rowText).toContain('锻造高品福缘 +8%');
     expect(textOf(rendered.root)).toContain('经脉 20%');
   });
+
+  test('兽苑展示万灵图鉴与羁绊、灵兽洗髓按钮及资源不足禁用态', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = {
+      ...makeCaveInfo(),
+      beast_bonds: {
+        max_aptitude: 5,
+        refine_pill: 'marrow',
+        refine_essence: 40,
+        bonds: [
+          { id: 'element_trio', mods: { vigor: 15 }, power_pct: 10 },
+          {
+            id: 'element_full',
+            mods: { damage: 8, regen: 10 },
+            power_pct: 20,
+          },
+          { id: 'fox_aura', mods: { focus: 6 }, power_pct: 10 },
+          { id: 'sage_chorus', mods: { damage: 10, vigor: 30 }, power_pct: 15 },
+        ],
+      },
+    };
+    const hero = {
+      ...makeHero(),
+      essence: 80,
+      beast_dex: { baihu: 3, lu: 2, gui: 1, hu: 3 },
+      beast_bonds: {
+        owned_count: 4,
+        total_count: 6,
+        active_ids: ['element_trio', 'fox_aura', 'sage_chorus'],
+        mods: { vigor: 45, damage: 10, focus: 6 },
+        power_pct: 35,
+        bonds: [
+          {
+            id: 'element_trio',
+            active: true,
+            progress: 3,
+            target: 3,
+            mods: { vigor: 15 },
+            power_pct: 10,
+          },
+          {
+            id: 'element_full',
+            active: false,
+            progress: 3,
+            target: 5,
+            mods: { damage: 8, regen: 10 },
+            power_pct: 20,
+          },
+          {
+            id: 'fox_aura',
+            active: true,
+            progress: 1,
+            target: 1,
+            mods: { focus: 6 },
+            power_pct: 10,
+          },
+          {
+            id: 'sage_chorus',
+            active: true,
+            progress: 2,
+            target: 2,
+            mods: { damage: 10, vigor: 30 },
+            power_pct: 15,
+          },
+        ],
+      },
+      beasts: [
+        {
+          id: 1,
+          kind: 'baihu',
+          name: '白虎',
+          stage: 1,
+          level: 12,
+          cap: 20,
+          exp: 20,
+          bond: 20,
+          aptitude: 3,
+          power: 24,
+          played_today: false,
+          fed_today: 0,
+          mods: { damage: 8, haste: 12 },
+        },
+        {
+          id: 2,
+          kind: 'hu',
+          name: '九尾灵狐',
+          stage: 2,
+          level: 25,
+          cap: 30,
+          exp: 0,
+          bond: 100,
+          aptitude: 5,
+          power: 60,
+          played_today: true,
+          fed_today: 0,
+          mods: { damage: 17, focus: 25, regen: 26 },
+        },
+      ],
+    };
+
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={hero}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0, marrow: 1 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'beasts', seq: 3 }}
+          />,
+        ),
+      );
+    });
+
+    const panel = rendered.root.findByProps({
+      'data-testid': 'beast-dex-panel',
+    });
+    const panelText = textOf(panel);
+    expect(panelText).toContain('万灵图鉴与羁绊');
+    expect(panelText).toContain('图鉴 4 / 6 · 羁绊 3 / 4');
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'beast-dex-baihu' })),
+    ).toContain('圣兽');
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'beast-dex-lu' })),
+    ).toContain('成兽');
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'beast-dex-gui' })),
+    ).toContain('幼兽');
+    expect(
+      textOf(rendered.root.findByProps({ 'data-testid': 'beast-dex-que' })),
+    ).toContain('未收录');
+
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'beast-bond-element_trio' }),
+      ),
+    ).toContain('已激活');
+    expect(
+      textOf(
+        rendered.root.findByProps({ 'data-testid': 'beast-bond-element_full' }),
+      ),
+    ).toContain('未激活 3 / 5');
+
+    // 资质 3 的白虎显示灵兽洗髓按钮，点击触发 refine_beast_aptitude；天品(5)九尾灵狐不显示洗髓栏
+    const refineBtn = rendered.root.findByProps({
+      'data-testid': 'beast-refine-btn-1',
+    });
+    expect(refineBtn.props.disabled).toBe(false);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'beast-refine-bar-2' }),
+    ).toHaveLength(0);
+    await act(async () => {
+      refineBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('refine_beast_aptitude', { beast: 1 });
+
+    // 洗髓丹或器魂不足时按钮禁用
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            info={info}
+            hero={{ ...hero, essence: 30 }}
+            res={{ stone: 100, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0, marrow: 1 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'beasts', seq: 3 }}
+          />,
+        ),
+      );
+    });
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'beast-refine-btn-1' }).props
+        .disabled,
+    ).toBe(true);
+  });
+
+  test('StatSheet 展示万灵羁绊属性分解行', async () => {
+    const sheet = {
+      hp: [{ key: 'class', n: 80 }],
+      hp_cap: 300,
+      strength: [{ key: 'realm', n: 3 }],
+      strength_cap: 20,
+      block: [],
+      block_cap: 100,
+      rate: [
+        { key: 'base', n: 10 },
+        { key: 'realm', n: 8 },
+        { key: 'array', n: 0 },
+        { key: 'quiet', n: 0 },
+      ],
+      meditation_pct: 0,
+      beast_bond: {
+        owned_count: 6,
+        total_count: 6,
+        active_ids: ['element_trio', 'element_full', 'fox_aura', 'sage_chorus'],
+        bonds: [{}, {}, {}, {}],
+        mods: { vigor: 45, damage: 18, regen: 10, focus: 6 },
+        power_pct: 55,
+      },
+    };
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <StatSheet
+            sheet={sheet}
+            rate={80}
+            hp={160}
+            mods={{ damage: 18, ward: 0 }}
+            beastMods={null}
+            relicBonuses={[]}
+          />,
+        ),
+      );
+    });
+
+    const row = rendered.root.findByProps({
+      'data-testid': 'stat-sheet-beast-bond',
+    });
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+    const rowText = textOf(row);
+    expect(rowText).toContain('万灵羁绊');
+    expect(rowText).toContain('已激活 4 / 4 项');
+    expect(rowText).toContain('生命 +45');
+    expect(rowText).toContain('伤害 +18%');
+    expect(rowText).toContain('回灵 +10%');
+    expect(rowText).toContain('法术冷却 -6%');
+    expect(rowText).toContain('灵兽灵技威力 +55%');
+  });
 });

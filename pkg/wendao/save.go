@@ -38,8 +38,10 @@ const SaveKey = "wendao"
 // 若在二期前已击败守阵古尊(gx_warden)但尚未突破炼虚境，自动补发一枚归墟星核(guixu_core)；18 是问道三期：洞府奇经八脉
 // (Hero.Meridians)、沧澜天地灵潮与每日山河奇遇(Hero.TideDay/TideDone/TideCount)、九幽秘境劫数挑战与神秘祭坛
 // (Rift.BestTribulation)、仙盟藏宝库跨盟周限兑(Sect.AllianceBoss.VaultWeek/VaultBought)与 32 项仙途图鉴；旧存档
-// (0..17)零丢失平滑升级，新字段默认为空。
-const SaveSchema = 18
+// (0..17)零丢失平滑升级，新字段默认为空；19 是问道四期：万灵图鉴与灵兽羁绊(Hero.BeastDex)、3 套战斗配装方案
+// (Hero.BuildPresets)、宗门五行护山大阵(Sect.GrandArray)、问道多维排行榜拓展(法器榜/渡劫榜)与 36 项仙途图鉴；
+// 旧存档(0..18)零丢失平滑升级，已有灵兽自动回填图鉴，新字段默认为空。
+const SaveSchema = 19
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")

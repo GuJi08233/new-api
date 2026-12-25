@@ -46,11 +46,12 @@ type Hero struct {
 	Tempered int               `json:"tempered,omitempty"`
 	Golden   int               `json:"golden,omitempty"`
 	// Beasts 是兽苑里的灵兽(含还没孵出来的蛋)，BeastOut 是出战的那只(0 为不带)，NextBeast 是上一只的编号，LureReady
-	// 是下一次能引兽的时间。见 beast.go。
-	Beasts    []*Beast `json:"beasts,omitempty"`
-	BeastOut  int      `json:"beast_out,omitempty"`
-	NextBeast int      `json:"next_beast,omitempty"`
-	LureReady int64    `json:"lure_ready,omitempty"`
+	// 是下一次能引兽的时间，BeastDex 记录每种灵兽曾经达到的最高阶位+1(1=幼兽, 2=成兽, 3=圣兽)。见 beast.go。
+	Beasts    []*Beast       `json:"beasts,omitempty"`
+	BeastOut  int            `json:"beast_out,omitempty"`
+	NextBeast int            `json:"next_beast,omitempty"`
+	LureReady int64          `json:"lure_ready,omitempty"`
+	BeastDex  map[string]int `json:"beast_dex,omitempty"`
 	// Weekly 是这一周的周天试炼(weekly.go)，打败第一章首领之前为 nil。
 	Weekly *Weekly `json:"weekly,omitempty"`
 	// Day 与 DayRepeats、Salvaged 记今天重复通过节点拿了几次资源、拆解了几张功法。
@@ -72,6 +73,8 @@ type Hero struct {
 	Equipped map[string]int `json:"equip,omitempty"`
 	NextGear int            `json:"next_gear,omitempty"`
 	Essence  int            `json:"essence,omitempty"`
+	// BuildPresets 是最多 3 套流派战斗配装方案(法器/武器/法术/灵兽)，没存过的格子为 nil，见 build_preset.go。
+	BuildPresets []*BuildPreset `json:"build_presets,omitempty"`
 	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
 	Achieves map[string]int64 `json:"achieves,omitempty"`
 	Title    string           `json:"title,omitempty"`
@@ -194,6 +197,7 @@ func (h *Hero) normalize() {
 	if h.Beasts == nil {
 		h.Beasts = []*Beast{}
 	}
+	h.syncBeastDex()
 	if h.GearBag == nil {
 		h.GearBag = []*Gear{}
 	}
@@ -298,12 +302,15 @@ type StatSheet struct {
 	Equip *EquipSummary `json:"equip,omitempty"`
 	// Meridian 是奇经八脉的修炼加成明细(仅在历练生效)。
 	Meridian *MeridianSummary `json:"meridian,omitempty"`
+	// BeastBond 是万灵图鉴羁绊的永久加成明细(仅在历练生效)。
+	BeastBond *BeastBondSummary `json:"beast_bond,omitempty"`
 }
 
 // Sheet 返回主角现在的属性与来源，s 是宗门(闭关速度看聚灵阵)。
 func (h *Hero) Sheet(s *Sect) StatSheet {
 	eq := h.EquipSummary()
 	mer := h.MeridianSummary()
+	bond := h.BeastBondSummary()
 	sheet := StatSheet{
 		HP: h.hpParts(), HPCap: dungeon.BattleMaxHP,
 		Strength: h.strengthParts(), StrengthCap: dungeon.BattleMaxStrength,
@@ -313,8 +320,9 @@ func (h *Hero) Sheet(s *Sect) StatSheet {
 			{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
 			{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
 		},
-		Equip:    &eq,
-		Meridian: &mer,
+		Equip:     &eq,
+		Meridian:  &mer,
+		BeastBond: &bond,
 	}
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
@@ -518,6 +526,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.reforgeGear(s, a.Index, a.Option)
 	case "dismantle_gear":
 		more, err = h.dismantleGear(s, a.Index)
+	case "batch_dismantle_gear":
+		more, err = h.batchDismantleGear(s, a.Grade)
+	case "save_build_preset":
+		err = h.saveBuildPreset(a.Index, a.Name)
+	case "apply_build_preset":
+		more, err = h.applyBuildPreset(a.Index)
+	case "delete_build_preset":
+		err = h.deleteBuildPreset(a.Index)
 	case "comprehend_arm":
 		more, err = h.comprehendArm(s, a.Item)
 	case "open_meridian":
@@ -548,6 +564,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.playBeast(a.Beast, day)
 	case "evolve":
 		more, err = h.evolveBeast(s, a.Beast)
+	case "refine_beast_aptitude":
+		more, err = h.refineBeastAptitude(s, a.Beast)
 	case "summon":
 		err = h.summonBeast(a.Beast)
 	case "rename":
@@ -891,7 +909,9 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 	addMods(&setup.Mods, h.EquipSummary().TotalMods)
 	// 奇经八脉加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
 	addMods(&setup.Mods, h.MeridianMods())
-	// 出战灵兽作为战场伙伴随行出击(含五行共鸣加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
+	// 万灵图鉴羁绊加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
+	addMods(&setup.Mods, h.BeastBondMods())
+	// 出战灵兽作为战场伙伴随行出击(含五行共鸣与万灵羁绊加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
 	setup.Beast = h.ActiveBeastSetup()
 	clampMods(&setup.Mods)
 	return setup
@@ -1156,23 +1176,26 @@ type HeroView struct {
 	Tempered     int               `json:"tempered"`
 	TemperCap    int               `json:"temper_cap"`
 	Golden       int               `json:"golden"`
-	// 兽苑：灵兽、出战的那只、下一次能引兽的时间与能养几只。
-	Beasts         []BeastView `json:"beasts"`
-	BeastOut       int         `json:"beast_out"`
-	BeastMods      *doufa.Mods `json:"beast_mods,omitempty"`
-	BeastResonance bool        `json:"beast_resonance"`
-	LureReady      int64       `json:"lure_ready"`
-	BeastSlots     int         `json:"beast_slots"`
+	// 兽苑：灵兽、出战的那只、下一次能引兽的时间、能养几只与万灵图鉴羁绊。
+	Beasts         []BeastView      `json:"beasts"`
+	BeastOut       int              `json:"beast_out"`
+	BeastMods      *doufa.Mods      `json:"beast_mods,omitempty"`
+	BeastResonance bool             `json:"beast_resonance"`
+	BeastDex       map[string]int   `json:"beast_dex"`
+	BeastBonds     BeastBondSummary `json:"beast_bonds"`
+	LureReady      int64            `json:"lure_ready"`
+	BeastSlots     int              `json:"beast_slots"`
 	// Weekly 是这一周的周天试炼，还没开放时为空。
 	Weekly *WeeklyView `json:"weekly,omitempty"`
 	// Sheet 是生命、开战力量与护体、闭关速度的来源。
 	Sheet StatSheet `json:"sheet"`
-	// 本命法器行囊、四槽位穿戴、器魂、主激活五行套装与汇总加成。
+	// 本命法器行囊、四槽位穿戴、器魂、主激活五行套装、汇总加成与 3 套流派配装方案。
 	GearBag          []GearView     `json:"gear_bag"`
 	Equip            map[string]int `json:"equip"`
 	Essence          int            `json:"essence"`
 	ActiveSetElement int            `json:"active_set_element"`
 	EquipSummary     EquipSummary   `json:"equip_summary"`
+	BuildPresets     []*BuildPreset `json:"build_presets"`
 	// 已解锁的斗法法宝、法术与当前出战配置。
 	Arms ArmsView `json:"arms"`
 	// 仙途图鉴与当前佩戴称号。
@@ -1240,6 +1263,10 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	if presets == nil {
 		presets = []*DeckPreset{}
 	}
+	buildPresets := h.BuildPresets
+	if buildPresets == nil {
+		buildPresets = []*BuildPreset{}
+	}
 	eqSummary := h.EquipSummary()
 	merSummary := h.MeridianSummary()
 	gearViews := make([]GearView, 0, len(h.GearBag))
@@ -1258,11 +1285,13 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: []CompanionView{},
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
 		Cave: h.Cave, RoomCap: RoomCap(h.Realm), Block: h.Block(), Refine: h.Refine, Bless: h.Bless,
-		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut, LureReady: h.LureReady,
+		RefineBonus: h.refineBonus(), RelicBonuses: h.relicBonuses(), Beasts: []BeastView{}, BeastOut: h.BeastOut,
+		BeastDex: h.BeastDexView(), BeastBonds: h.BeastBondSummary(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
 		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
+		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
 		Title:           h.Title,
 		Meridians:       merSummary.Levels,

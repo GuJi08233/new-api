@@ -11,7 +11,7 @@ import (
 
 func TestAchieveRulesIntegrity(t *testing.T) {
 	rules := AchieveRulesOf()
-	assert.Len(t, rules.Specs, 32, "must define exactly 32 milestones")
+	assert.Len(t, rules.Specs, 36, "must define exactly 36 milestones")
 	assert.Equal(t, []string{AchieveCatJourney, AchieveCatCave, AchieveCatWorld, AchieveCatSect, AchieveCatAbyss}, rules.Categories)
 
 	seenID := map[string]bool{}
@@ -40,7 +40,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 
 	// 刚建档时：开宗立派已经达成（newHeroSave 创建了完整宗门），但首战告捷与井底回灯尚未达成。
 	ov := AchieveView(save)
-	assert.Equal(t, 32, ov.Total)
+	assert.Equal(t, 36, ov.Total)
 	assert.Equal(t, 1, ov.Done)
 	assert.Equal(t, 1, ov.Unclaimed)
 
@@ -84,7 +84,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 	assert.Empty(t, save.Hero.Title)
 }
 
-func TestAchieveAll32MilestonesUnlockDeterministically(t *testing.T) {
+func TestAchieveAll36MilestonesUnlockDeterministically(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassMage)
 	h, s := save.Hero, save.Sect
 	now := int64(1700001000)
@@ -96,7 +96,7 @@ func TestAchieveAll32MilestonesUnlockDeterministically(t *testing.T) {
 		h.Nodes[id] = &NodeRecord{Clears: 1, Last: now}
 	}
 
-	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化) + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重
+	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化) + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重 + 全 6 种万灵图鉴 + 1 套配装方案
 	for i, slot := range EquipSlots {
 		id := i + 1
 		enh := 0
@@ -108,6 +108,13 @@ func TestAchieveAll32MilestonesUnlockDeterministically(t *testing.T) {
 	}
 	h.Elixirs[ElixirTemper] = [3]int{0, 0, 1}
 	h.Beasts = append(h.Beasts, &Beast{Id: 1, Kind: BeastFox, Stage: 1, Level: 12})
+	h.BeastDex = map[string]int{}
+	for _, kind := range BeastKinds {
+		h.BeastDex[kind] = 2
+	}
+	h.BuildPresets = []*BuildPreset{
+		{Name: "烈火法阵", Equip: map[string]int{EquipWeaponCharm: 1}, Weapons: []string{"talisman"}, Skill: "meteor"},
+	}
 	h.Meridians = map[string]int{
 		MeridianRen:   3,
 		MeridianDu:    3,
@@ -120,41 +127,46 @@ func TestAchieveAll32MilestonesUnlockDeterministically(t *testing.T) {
 	h.Arms = &Arms{Weapons: []string{"flying_sword"}, Skills: []string{"blades"}}
 	h.TideCount = 1
 
-	// 宗门进度：执事、纪事碑、仙盟周首领讨伐、异地下院、论剑赛季达标
+	// 宗门进度：执事、纪事碑、仙盟周首领讨伐、异地下院、论剑赛季达标、护山大阵 1 级
 	s.Officers = map[string]int{"teaching": s.Disciples[0].Id}
 	s.Chronicles = []ChronicleEntry{{Key: StoryHerbalCodex, Choice: ChoiceHerbalRestore, At: now}}
 	s.AllianceBoss = &AllianceBossRecord{Week: "2026-W52", AttackDay: "2026-12-25", Attacks: 1}
 	s.Outposts = []Outpost{{Region: 1, Level: 1}}
 	s.Arena.SeasonPeak = 1150
+	s.GrandArray = &GrandArray{Level: 1, Element: 0}
 
 	// 秘境进度：突破三重 (3 * FloorSteps = 21) + 天劫通关 1 劫
 	save.Rift.Records[dungeon.ClassMage].Best = 3 * doufa.FloorSteps
 	save.Rift.BestTribulation = 1
 
 	ov := AchieveView(save)
-	assert.Equal(t, 32, ov.Total)
-	assert.Equal(t, 32, ov.Done, "all 32 milestones should be verified as done")
-	assert.Equal(t, 32, ov.Unclaimed)
+	assert.Equal(t, 36, ov.Total)
+	assert.Equal(t, 36, ov.Done, "all 36 milestones should be verified as done")
+	assert.Equal(t, 36, ov.Unclaimed)
 	assert.Empty(t, ov.Titles, "titles unlock once claimed")
 
-	// 逐一领取全部 32 项，确认器魂、灵药、丹药、称号全部入账
+	// 逐一领取全部 36 项，确认器魂、灵药、丹药、称号全部入账
 	essenceBefore := h.Essence
 	for _, item := range ov.Items {
 		_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: item.Id}, now, "2026-12-25", 0)
 		require.NoError(t, err, "claim %s", item.Id)
 	}
-	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90, h.Essence)
-	assert.GreaterOrEqual(t, s.Rare[RareLotus], 4)
+	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80, h.Essence)
+	assert.GreaterOrEqual(t, s.Rare[RareLotus], 5)
 	assert.GreaterOrEqual(t, s.Rare[RareLingzhi], 1)
 
 	after := AchieveView(save)
-	assert.Equal(t, 32, after.Claimed)
+	assert.Equal(t, 36, after.Claimed)
 	assert.Zero(t, after.Unclaimed)
-	assert.GreaterOrEqual(t, len(after.Titles), 23)
+	assert.Equal(t, 29, len(after.Titles))
 	assert.Contains(t, after.Titles, "meridian_initiate")
 	assert.Contains(t, after.Titles, "meridian_master")
 	assert.Contains(t, after.Titles, "tribulation_walker")
 	assert.Contains(t, after.Titles, "tide_observer")
+	assert.Contains(t, after.Titles, "beast_walker")
+	assert.Contains(t, after.Titles, "beast_sovereign")
+	assert.Contains(t, after.Titles, "myriad_dao")
+	assert.Contains(t, after.Titles, "array_grandmaster")
 }
 
 func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {

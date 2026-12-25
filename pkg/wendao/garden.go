@@ -141,7 +141,7 @@ func (s *Sect) cropYieldAt(spec CropSpec, now int64) Cost {
 
 func (s *Sect) cropYieldAtDay(spec CropSpec, now int64, day string) Cost {
 	mult := 1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1)
-	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day); bonusPct > 0 {
+	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day) + s.GrandArrayBonuses().GardenYield; bonusPct > 0 {
 		mult *= 1 + float64(bonusPct)/100
 	}
 	return spec.Yield.scale(mult)

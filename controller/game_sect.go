@@ -50,6 +50,7 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	info["offline_cap"] = wendao.OfflineCap
 	info["max_item_stack"] = wendao.MaxItemStack
 	info["officers"] = wendao.OfficerRulesOf()
+	info["grand_array"] = wendao.GrandArrayRulesOf()
 	info["path"] = gin.H{
 		"sects": wendao.NpcSects, "rank_merit": wendao.RankMerit, "rank_realm": wendao.RankRealm,
 		"rank_stipend": wendao.RankStipend, "found_realm": wendao.FoundRealm, "found_cost": wendao.FoundCost,

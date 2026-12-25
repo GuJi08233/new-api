@@ -21,12 +21,15 @@ import React, { useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Anvil,
+  Bookmark,
   FlaskConical,
   Footprints,
   Gem,
   Hammer,
   KeyRound,
+  Layers,
   RefreshCw,
+  Save,
   Shield,
   Sparkles,
   Swords,
@@ -51,7 +54,12 @@ import {
   refineEffect,
 } from '../cave/text';
 import '../cave/cave.css';
-import { activeModsList } from '../doufa/text';
+import {
+  activeModsList,
+  getBeastNames,
+  getSkillNames,
+  getWeaponNames,
+} from '../doufa/text';
 import { getKeyText } from './text';
 
 const SLOT_ICONS = {
@@ -62,6 +70,18 @@ const SLOT_ICONS = {
 };
 
 const EQUIP_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
+const MAX_BUILD_PRESETS = 3;
+const MAX_BUILD_PRESET_NAME = 12;
+
+const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
+  const base = equipRules?.dismantle_essence?.[gear.quality] ?? 8;
+  const enh = gear.enhance || 0;
+  let ess = base + (gear.realm || 0) * 2 + enh * Math.floor(base / 2);
+  if (tideBonusPct > 0 && ess > 0) {
+    ess = Math.floor((ess * (100 + tideBonusPct) + 50) / 100);
+  }
+  return ess;
+};
 
 const formatModTags = (mods, t) => {
   if (!mods) return [];
@@ -76,6 +96,9 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
   const [slotFilter, setSlotFilter] = useState('all');
+  const [presetNames, setPresetNames] = useState({});
+  const [bulkGrade, setBulkGrade] = useState(0);
+  const [confirmBulk, setConfirmBulk] = useState(false);
 
   const refineRules = info.refine;
   const equipRules = info.equip;
@@ -84,6 +107,9 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
   const qualityText = getEquipQualityText(t);
   const elementText = getEquipElementText(t);
   const setNames = getEquipSetNames(t);
+  const weaponNames = getWeaponNames(t);
+  const skillNames = getSkillNames(t);
+  const beastNames = getBeastNames(t);
 
   const refineBonus = hero.refine_bonus;
   const relicBonusMap = Object.fromEntries(
@@ -120,8 +146,51 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
       .filter(Boolean)
       .map((g) => g.id),
   );
+  const bagIdSet = new Set(gearBag.map((g) => g.id));
+  const buildPresets = hero.build_presets || [];
+  const presetGearIds = new Set();
+  for (const preset of buildPresets) {
+    if (!preset?.equip) continue;
+    for (const gid of Object.values(preset.equip)) {
+      if (gid > 0) presetGearIds.add(gid);
+    }
+  }
+  const beastById = new Map((hero.beasts || []).map((b) => [b.id, b]));
+  const tideDismantleBonus =
+    hero.tide?.tide?.key === 'iron_vein' ? hero.tide.tide.second_pct || 20 : 0;
+  const bulkEligible = gearBag.filter(
+    (g) =>
+      g.quality <= bulkGrade &&
+      !equippedIds.has(g.id) &&
+      !presetGearIds.has(g.id),
+  );
+  const bulkEssencePreview = bulkEligible.reduce(
+    (sum, g) => sum + calcDismantleEssence(g, equipRules, tideDismantleBonus),
+    0,
+  );
+  const bulkGradeOptions = [
+    { grade: 0, label: t('仅凡品') },
+    { grade: 1, label: t('良品及以下') },
+    { grade: 2, label: t('上品及以下') },
+  ];
+  const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
   const activeSets = equipSummary.sets || [];
+
+  const handleSavePreset = async (idx, existingName) => {
+    const raw =
+      presetNames[idx] !== undefined ? presetNames[idx] : existingName || '';
+    const trimmed = raw.trim().slice(0, maxPresetName);
+    await act('save_build_preset', { index: idx, name: trimmed });
+  };
+
+  const handleBatchDismantle = async () => {
+    if (bulkEligible.length === 0) return;
+    const resData = await act('batch_dismantle_gear', { grade: bulkGrade });
+    if (resData !== undefined) {
+      setConfirmBulk(false);
+    }
+  };
 
   const visibleBag = gearBag
     .filter((g) => slotFilter === 'all' || g.slot === slotFilter)
@@ -155,6 +224,155 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
 
   return (
     <div className='jn-gear'>
+      <div className='eq-section' data-testid='build-presets-section'>
+        <div className='jn-gear-head'>
+          <h5 className='inline-flex items-center gap-1.5'>
+            <Layers size={15} aria-hidden />
+            {t('流派配装方案')}
+          </h5>
+          <span className='jn-muted na-tabular-nums'>
+            {t('已存 {{have}} / {{max}}', {
+              have: buildPresets.filter(Boolean).length,
+              max: MAX_BUILD_PRESETS,
+            })}
+          </span>
+        </div>
+        <p className='jn-muted'>
+          {t(
+            '一键保存或切换本命法器、出战武器、法术与灵兽组合；被方案引用的法器将受「方案保护」，不会被批量熔炼误删。',
+          )}
+        </p>
+        <div
+          className='grid grid-cols-1 gap-2 sm:grid-cols-3'
+          data-testid='build-presets-bar'
+        >
+          {Array.from({ length: MAX_BUILD_PRESETS }, (_, idx) => {
+            const preset = buildPresets[idx] || null;
+            const slotLabel = preset?.name || t('方案 {{n}}', { n: idx + 1 });
+            const inputVal =
+              presetNames[idx] !== undefined
+                ? presetNames[idx]
+                : preset?.name || '';
+            const ownedGearCount = preset?.equip
+              ? Object.values(preset.equip).filter((id) => bagIdSet.has(id))
+                  .length
+              : 0;
+            const weaponsLabel = (preset?.weapons || [])
+              .map((w) => weaponNames[w] || w)
+              .join(' / ');
+            const skillLabel = preset?.skill
+              ? skillNames[preset.skill] || preset.skill
+              : '';
+            const beastObj =
+              preset?.beast > 0 ? beastById.get(preset.beast) : null;
+            const beastLabel =
+              preset?.beast > 0
+                ? beastObj?.name ||
+                  beastNames[beastObj?.kind] ||
+                  t('灵兽 #{{id}}', { id: preset.beast })
+                : t('无灵兽');
+            return (
+              <div
+                key={idx}
+                className={`eq-card ${preset ? '' : 'is-empty'}`}
+                data-testid={`build-preset-slot-${idx}`}
+              >
+                <div className='eq-card-head'>
+                  <Bookmark size={13} aria-hidden />
+                  <strong>{slotLabel}</strong>
+                  <span className='cv-worn'>
+                    {preset
+                      ? t('法器 {{n}}/4', { n: ownedGearCount })
+                      : t('空槽位')}
+                  </span>
+                </div>
+                {preset ? (
+                  <div className='flex flex-col gap-1 text-xs'>
+                    {weaponsLabel && (
+                      <span className='jn-muted'>
+                        {t('武器：{{list}}', { list: weaponsLabel })}
+                      </span>
+                    )}
+                    {skillLabel && (
+                      <span className='jn-muted'>
+                        {t('法术：{{name}}', { name: skillLabel })}
+                      </span>
+                    )}
+                    <span className='jn-muted'>
+                      {t('灵兽：{{name}}', { name: beastLabel })}
+                    </span>
+                  </div>
+                ) : (
+                  <span className='jn-muted'>
+                    {t('尚未保存配置，点击下方保存当前配装')}
+                  </span>
+                )}
+                <input
+                  type='text'
+                  value={inputVal}
+                  maxLength={maxPresetName}
+                  aria-label={t('方案 {{n}} 名称', { n: idx + 1 })}
+                  placeholder={t('自定义方案名（选填）')}
+                  data-testid={`build-preset-name-${idx}`}
+                  className='w-full rounded-md border px-2 py-1 text-xs'
+                  style={{
+                    borderColor: 'var(--wd-line-2, var(--semi-color-border))',
+                    background: 'var(--wd-paper)',
+                    color: 'var(--wd-ink)',
+                  }}
+                  onChange={(e) =>
+                    setPresetNames((prev) => ({
+                      ...prev,
+                      [idx]: e.target.value,
+                    }))
+                  }
+                />
+                <div className='eq-card-actions'>
+                  <div className='eq-btn-group'>
+                    {preset && (
+                      <Button
+                        size='small'
+                        theme='solid'
+                        disabled={busy}
+                        data-testid={`build-preset-apply-${idx}`}
+                        onClick={() =>
+                          act('apply_build_preset', { index: idx })
+                        }
+                      >
+                        {t('一键切换')}
+                      </Button>
+                    )}
+                    <Button
+                      size='small'
+                      theme={preset ? 'light' : 'solid'}
+                      icon={<Save size={12} />}
+                      disabled={busy}
+                      data-testid={`build-preset-save-${idx}`}
+                      onClick={() => handleSavePreset(idx, preset?.name)}
+                    >
+                      {t('保存当前配置')}
+                    </Button>
+                    {preset && (
+                      <Button
+                        size='small'
+                        type='danger'
+                        disabled={busy}
+                        data-testid={`build-preset-delete-${idx}`}
+                        onClick={() =>
+                          act('delete_build_preset', { index: idx })
+                        }
+                      >
+                        {t('清除')}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className='eq-section' data-testid='gear-equip-section'>
         <div className='jn-gear-head'>
           <h5>
@@ -289,6 +507,88 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
 
         {gearBag.length > 0 && (
           <>
+            <div
+              className='flex flex-col gap-2 rounded-xl border p-2.5'
+              style={{
+                borderColor: 'var(--wd-line-2, var(--semi-color-border))',
+                background: 'var(--wd-paper-2)',
+              }}
+              data-testid='gear-bulk-dismantle'
+            >
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <strong className='text-xs'>{t('一键批量熔炼')}</strong>
+                <div className='eq-filters'>
+                  {bulkGradeOptions.map((opt) => (
+                    <button
+                      type='button'
+                      key={opt.grade}
+                      data-testid={`gear-bulk-grade-${opt.grade}`}
+                      className={`eq-filter-btn ${bulkGrade === opt.grade ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setBulkGrade(opt.grade);
+                        setConfirmBulk(false);
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <span
+                  className='jn-muted na-tabular-nums'
+                  data-testid='gear-bulk-preview'
+                >
+                  {bulkEligible.length > 0
+                    ? t(
+                        '可熔炼 {{count}} 件（预计 +{{ess}} 器魂；自动跳过穿戴中与方案保护）',
+                        {
+                          count: bulkEligible.length,
+                          ess: bulkEssencePreview,
+                        },
+                      )
+                    : t('暂无符合条件的未穿戴、未受方案保护法器')}
+                </span>
+                {confirmBulk ? (
+                  <div className='eq-btn-group'>
+                    <Button
+                      size='small'
+                      type='danger'
+                      theme='solid'
+                      icon={<Trash2 size={12} />}
+                      data-testid='gear-bulk-confirm'
+                      disabled={busy || bulkEligible.length === 0}
+                      onClick={handleBatchDismantle}
+                    >
+                      {t('确认熔炼（{{count}}件 · +{{ess}}魂）', {
+                        count: bulkEligible.length,
+                        ess: bulkEssencePreview,
+                      })}
+                    </Button>
+                    <Button
+                      size='small'
+                      disabled={busy}
+                      data-testid='gear-bulk-cancel'
+                      onClick={() => setConfirmBulk(false)}
+                    >
+                      {t('取消')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size='small'
+                    type='danger'
+                    icon={<Trash2 size={12} />}
+                    data-testid='gear-bulk-trigger'
+                    disabled={busy || bulkEligible.length === 0}
+                    onClick={() => setConfirmBulk(true)}
+                  >
+                    {t('一键批量熔炼')}
+                  </Button>
+                )}
+              </div>
+            </div>
+
             <div className='eq-filters'>
               <button
                 type='button'
@@ -311,6 +611,7 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
             <div className='eq-bag-list' data-testid='gear-bag-list'>
               {visibleBag.map((gear) => {
                 const isEquipped = equippedIds.has(gear.id);
+                const isPresetProtected = presetGearIds.has(gear.id);
                 const enh = gear.enhance || 0;
                 const score = computeGearScore(gear);
                 const currentInSlot = equippedBySlot[gear.slot];
@@ -356,6 +657,14 @@ const Gear = ({ info, hero, res, busy, act, onGo }) => {
                       <span className='eq-score-badge na-tabular-nums'>
                         {t('评分 {{n}}', { n: score })}
                       </span>
+                      {isPresetProtected && (
+                        <span
+                          className='eq-score-badge'
+                          data-testid={`bag-preset-protected-${gear.id}`}
+                        >
+                          {t('方案保护')}
+                        </span>
+                      )}
                       {isEquipped && (
                         <span className='cv-worn'>{t('穿戴中')}</span>
                       )}

@@ -135,6 +135,9 @@ func (s *Sect) outpostRate(region int, at int64) Rates {
 			bonus *= 1.3
 		}
 		bonus *= 1 + AllianceBonusPerLevel*float64(s.AllianceLevel)
+		if pct := s.GrandArrayBonuses().OutpostPct; pct > 0 {
+			bonus *= 1 + float64(pct)/100
+		}
 		rate.Stone += base[region].Stone * bonus
 		rate.Herb += base[region].Herb * bonus
 		rate.Ore += base[region].Ore * bonus

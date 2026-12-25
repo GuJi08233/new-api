@@ -24,11 +24,28 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	foundTestSect(t, alice)
 	editWendao(t, alice, func(sv *wendao.Save) {
 		sv.Hero.Realm, sv.Hero.Layer, sv.Hero.Steps = 2, 5, 12
+		sv.Hero.Title = "seal_forger"
+		for i := 0; i < 4; i++ {
+			id := i + 1
+			slot := wendao.EquipSlots[i]
+			sv.Hero.GearBag = append(sv.Hero.GearBag, &wendao.Gear{
+				Id: id, Slot: slot, Quality: 3, Element: 0, Realm: 2,
+				Base: wendao.GearAffix{Stat: "damage", Val: 14},
+			})
+			sv.Hero.Equipped[slot] = id
+		}
+		sv.Rift.Runs, sv.Rift.Earned, sv.Rift.BestTribulation = 4, 320, 2
 		sv.Rift.Records[dungeon.ClassWarrior] = &doufa.Record{Runs: 2, Best: 18}
 	})
 	bob.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassMage})
 	editWendao(t, bob, func(sv *wendao.Save) {
 		sv.Hero.Realm, sv.Hero.Layer = 1, 3
+		sv.Hero.GearBag = append(sv.Hero.GearBag, &wendao.Gear{
+			Id: 1, Slot: wendao.EquipWeaponCharm, Quality: 2, Element: 3, Realm: 1,
+			Base: wendao.GearAffix{Stat: "damage", Val: 8},
+		})
+		sv.Hero.Equipped[wendao.EquipWeaponCharm] = 1
+		sv.Rift.Runs, sv.Rift.Earned, sv.Rift.BestTribulation = 3, 500, 1
 		sv.Rift.Records[dungeon.ClassMage] = &doufa.Record{Runs: 1, Best: 25}
 	})
 
@@ -55,18 +72,41 @@ func TestWendaoSelfSummaryAndRankingsEndpoint(t *testing.T) {
 	}
 	assert.True(t, foundInGames)
 
-	// GET /api/game/wendao/rankings returns all 4 boards and personal ranks.
+	// GET /api/game/wendao/rankings returns all 6 boards and personal ranks.
 	rank := alice.ok(http.MethodGet, "/api/game/wendao/rankings", nil)
 	myRanks := rank["my_ranks"].(map[string]any)
 	assert.EqualValues(t, 1, myRanks["realm"])
+	assert.EqualValues(t, 1, myRanks["gear"])
 	assert.EqualValues(t, 2, myRanks["rift"])
+	assert.EqualValues(t, 1, myRanks["tribulation"])
+
 	realmBoard := rank["realm"].([]any)
 	require.Len(t, realmBoard, 2)
 	assert.EqualValues(t, alice.user.Id, realmBoard[0].(map[string]any)["user_id"])
+
+	gearBoard := rank["gear"].([]any)
+	require.Len(t, gearBoard, 2)
+	topGear := gearBoard[0].(map[string]any)
+	assert.EqualValues(t, alice.user.Id, topGear["user_id"])
+	assert.Equal(t, dungeon.ClassWarrior, topGear["class"])
+	assert.EqualValues(t, 0, topGear["set_element"])
+	assert.EqualValues(t, 4, topGear["set_pieces"])
+	assert.Equal(t, "seal_forger", topGear["title"])
+	assert.Greater(t, topGear["score"].(float64), gearBoard[1].(map[string]any)["score"].(float64))
+
 	riftBoard := rank["rift"].([]any)
 	require.Len(t, riftBoard, 2)
 	assert.EqualValues(t, bob.user.Id, riftBoard[0].(map[string]any)["user_id"])
 	assert.EqualValues(t, 25/doufa.FloorSteps, riftBoard[0].(map[string]any)["floors"])
+
+	tribBoard := rank["tribulation"].([]any)
+	require.Len(t, tribBoard, 2)
+	topTrib := tribBoard[0].(map[string]any)
+	assert.EqualValues(t, alice.user.Id, topTrib["user_id"])
+	assert.EqualValues(t, 2, topTrib["best_tribulation"])
+	assert.EqualValues(t, 18/doufa.FloorSteps, topTrib["best_floors"])
+	assert.EqualValues(t, 4, topTrib["runs"])
+	assert.EqualValues(t, 320, topTrib["earned"])
 }
 
 func TestWendaoBatchActionsAndOutpostUpgradeEndpoints(t *testing.T) {

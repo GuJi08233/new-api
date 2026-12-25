@@ -458,3 +458,81 @@ func TestEquipLockedAffixReforge(t *testing.T) {
 		}
 	}
 }
+
+func TestEquipBatchDismantleAndProtection(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+
+	// Invalid grade bounds.
+	_, err := save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: -1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	_, err = save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: MaxBatchDismantleGrade + 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Empty bag -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: 2}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Populate bag with equipped, preset-protected, and eligible pieces across qualities 0..4.
+	gEquipped := &Gear{Id: 1, Slot: EquipWeaponCharm, Quality: 0, Element: 0, Realm: 0, Base: GearAffix{Stat: "damage", Val: 4}}
+	gPreset := &Gear{Id: 2, Slot: EquipRobe, Quality: 0, Element: 0, Realm: 1, Base: GearAffix{Stat: "vigor", Val: 18}}
+	gQ0 := &Gear{Id: 3, Slot: EquipPendant, Quality: 0, Element: 1, Realm: 0, Base: GearAffix{Stat: "regen", Val: 8}}
+	gQ1 := &Gear{Id: 4, Slot: EquipBoots, Quality: 1, Element: 2, Realm: 1, Enhance: 1, Base: GearAffix{Stat: "speed", Val: 9}}
+	gQ2 := &Gear{Id: 5, Slot: EquipBoots, Quality: 2, Element: 3, Realm: 2, Base: GearAffix{Stat: "speed", Val: 14}}
+	gQ3 := &Gear{Id: 6, Slot: EquipRobe, Quality: 3, Element: 4, Realm: 2, Base: GearAffix{Stat: "vigor", Val: 56}}
+	h.GearBag = []*Gear{gEquipped, gPreset, gQ0, gQ1, gQ2, gQ3}
+	h.NextGear = 6
+	h.Equipped = map[string]int{EquipWeaponCharm: 1}
+	h.BuildPresets = []*BuildPreset{{Name: "保留套", Equip: map[string]int{EquipRobe: 2}}}
+
+	// Grade 0 dismantles only gQ0, protecting gEquipped (id 1) and gPreset (id 2).
+	wantEss0, wantRef0 := DismantleYield(gQ0)
+	stoneBefore, oreBefore := s.Res.Stone, s.Res.Ore
+	evs := heroAct(t, save, HeroAction{Type: "batch_dismantle_gear", Grade: 0})
+	assert.Contains(t, evs, Ev{K: "batch_dismantle", N: 1, V: wantEss0})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: wantEss0})
+	assert.Equal(t, wantEss0, h.Essence)
+	assert.Equal(t, stoneBefore+wantRef0.Stone, s.Res.Stone)
+	assert.Equal(t, oreBefore+wantRef0.Ore, s.Res.Ore)
+	assert.Len(t, h.GearBag, 5)
+	_, foundEq := h.gearByID(1)
+	_, foundPr := h.gearByID(2)
+	_, foundQ0 := h.gearByID(3)
+	assert.NotNil(t, foundEq)
+	assert.NotNil(t, foundPr)
+	assert.Nil(t, foundQ0)
+
+	// Repeating grade 0 now has 0 eligible pieces -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: 0}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Grade 2 on an Iron Vein tide day applies the +20% dismantle essence bonus to gQ1 and gQ2,
+	// while keeping gEquipped (1), gPreset (2), and gQ3 (6) untouched.
+	ironDay := "2026-01-01"
+	for d := 0; d < 10; d++ {
+		cand := "2026-01-0" + string(rune('1'+d))
+		if TideOfDay(cand).Key == TideIronVein {
+			ironDay = cand
+			break
+		}
+	}
+	require.Equal(t, TideIronVein, TideOfDay(ironDay).Key)
+
+	ess1, ref1 := DismantleYieldAt(gQ1, ironDay)
+	ess2, ref2 := DismantleYieldAt(gQ2, ironDay)
+	wantEssTotal := ess1 + ess2
+	wantStoneTotal := ref1.Stone + ref2.Stone
+	wantOreTotal := ref1.Ore + ref2.Ore
+	essBefore := h.Essence
+	stoneBefore, oreBefore = s.Res.Stone, s.Res.Ore
+
+	evs, err = save.HeroApply(HeroAction{Type: "batch_dismantle_gear", Grade: 2}, 0, ironDay, 0)
+	require.NoError(t, err)
+	assert.Contains(t, evs, Ev{K: "batch_dismantle", N: 2, V: wantEssTotal})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: wantEssTotal})
+	assert.Equal(t, essBefore+wantEssTotal, h.Essence)
+	assert.Equal(t, stoneBefore+wantStoneTotal, s.Res.Stone)
+	assert.Equal(t, oreBefore+wantOreTotal, s.Res.Ore)
+	require.Len(t, h.GearBag, 3)
+	assert.Equal(t, []int{1, 2, 6}, []int{h.GearBag[0].Id, h.GearBag[1].Id, h.GearBag[2].Id})
+}

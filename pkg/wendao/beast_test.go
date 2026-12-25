@@ -320,3 +320,160 @@ func TestBeastActiveSetupElementalResonanceAndRiftIsolation(t *testing.T) {
 	require.NotNil(t, run.Room)
 	assert.Nil(t, run.Room.Setup.Beast)
 }
+
+func TestBeastDexSyncBackfillHatchEvolveAndRelease(t *testing.T) {
+	// Existing save without beast_dex automatically backfills hatched beasts on ParseSave, skipping eggs.
+	raw := `{"hero":{"class":"warrior","realm":2,"layer":1,"cave":{"den":10},"beasts":[` +
+		`{"id":1,"kind":"baihu","aptitude":3,"level":10,"stage":1},` +
+		`{"id":2,"kind":"lu","aptitude":2,"level":1,"stage":0},` +
+		`{"id":3,"kind":"hu","aptitude":5,"level":0,"stage":0,"hatch":9999}` +
+		`]}}`
+	save, err := ParseSave(raw)
+	require.NoError(t, err)
+	save.Sect = NewSect(5, 0)
+	save.Sect.Res = Cost{Stone: 100000, Herb: 100000, Ore: 100000}
+	h := save.Hero
+
+	assert.Equal(t, map[string]int{BeastTiger: 2, BeastDeer: 1}, h.BeastDex)
+	assert.Equal(t, map[string]int{BeastTiger: 2, BeastDeer: 1}, h.BeastDexView())
+
+	// Hatching the fox egg records hu=1 in BeastDex.
+	evs := beastAct(t, save, HeroAction{Type: "sync"}, 9999, "d1")
+	assert.True(t, hasEv(evs, "hero_beast_hatch"))
+	assert.Equal(t, 1, h.BeastDex[BeastFox])
+
+	// Evolving baihu from stage 1 -> stage 2 updates BeastDex[baihu] to 3.
+	h.Beasts[0].Level = 20
+	save.Sect.Rare[RareLotus] = 1
+	evs = beastAct(t, save, HeroAction{Type: "evolve", Beast: 1}, 9999, "d1")
+	assert.True(t, hasEv(evs, "hero_beast_evolve"))
+	assert.Equal(t, 3, h.BeastDex[BeastTiger])
+
+	// Releasing a beast keeps its dex progress permanently.
+	beastAct(t, save, HeroAction{Type: "release", Beast: 1}, 9999, "d1")
+	assert.Equal(t, 3, h.BeastDex[BeastTiger])
+	assert.Equal(t, map[string]int{BeastTiger: 3, BeastDeer: 1, BeastFox: 1}, h.BeastDexView())
+}
+
+func TestBeastBondsAdditiveModsPowerAndSetup(t *testing.T) {
+	rules := BeastBondRulesOf()
+	require.Len(t, rules.Bonds, 4)
+	assert.Equal(t, MaxBeastAptitude, rules.MaxAptitude)
+	assert.Equal(t, PillMarrow, rules.RefinePill)
+	assert.Equal(t, BeastRefineEssence, rules.RefineEssence)
+
+	save := newDenSave(t, MaxRoomLevel)
+	h, s := save.Hero, save.Sect
+
+	// Empty dex -> zero mods, zero power bonus.
+	assert.Zero(t, h.BeastBondMods())
+	assert.Zero(t, h.BeastBondPowerPct())
+	emptyView := h.View(s, 0, "d1")
+	assert.Empty(t, emptyView.BeastDex)
+	assert.Empty(t, emptyView.BeastBonds.ActiveIds)
+
+	// 3 elemental species -> element_trio only.
+	h.BeastDex = map[string]int{BeastTiger: 1, BeastDeer: 1, BeastTurtle: 1}
+	assert.Equal(t, doufa.Mods{Vigor: 15}, h.BeastBondMods())
+	assert.Equal(t, 10, h.BeastBondPowerPct())
+
+	// All 5 elemental species -> element_trio + element_full stack additively.
+	h.BeastDex[BeastBird] = 1
+	h.BeastDex[BeastApe] = 1
+	assert.Equal(t, doufa.Mods{Vigor: 15, Damage: 8, Regen: 10}, h.BeastBondMods())
+	assert.Equal(t, 30, h.BeastBondPowerPct())
+
+	// Add fox -> fox_aura adds Focus +6 (法术冷却 -6%) and PowerPct +10%.
+	h.BeastDex[BeastFox] = 1
+	assert.Equal(t, doufa.Mods{Vigor: 15, Damage: 8, Regen: 10, Focus: 6}, h.BeastBondMods())
+	assert.Equal(t, 40, h.BeastBondPowerPct())
+
+	// Two species at sage tier (>= 3) -> sage_chorus adds Damage +10, Vigor +30, PowerPct +15%.
+	h.BeastDex[BeastTiger] = 3
+	h.BeastDex[BeastFox] = 3
+	assert.Equal(t, doufa.Mods{Vigor: 45, Damage: 18, Regen: 10, Focus: 6}, h.BeastBondMods())
+	assert.Equal(t, 55, h.BeastBondPowerPct())
+
+	// ActiveBeastSetup applies BeastBondPowerPct() cleanly alongside MeridianBeastPct() and stays within [1, 200].
+	tiger := &Beast{Id: 1, Kind: BeastTiger, Aptitude: 3, Level: 10, Stage: 0, Bond: 0}
+	h.Beasts = []*Beast{tiger}
+	h.BeastOut = 1
+	basePower := tiger.Power()
+	wantPower := min(max((basePower*(100+55)+50)/100, 1), 200)
+	setup := h.ActiveBeastSetup()
+	require.NotNil(t, setup)
+	assert.Equal(t, wantPower, setup.Power)
+
+	// JourneySetup integrates BeastBondMods and passes doufa.New validation; StatSheet and HeroView expose BeastBonds.
+	jSetup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	assert.GreaterOrEqual(t, jSetup.Mods.Damage, 18)
+	assert.GreaterOrEqual(t, jSetup.Mods.Vigor, 45)
+	assert.GreaterOrEqual(t, jSetup.Mods.Regen, 10)
+	assert.GreaterOrEqual(t, jSetup.Mods.Focus, 6)
+	require.NotNil(t, jSetup.Beast)
+	assert.Equal(t, wantPower, jSetup.Beast.Power)
+	_, err := doufa.New(7, jSetup)
+	require.NoError(t, err)
+
+	view := h.View(s, 0, "d1")
+	assert.Equal(t, 6, view.BeastBonds.OwnedCount)
+	assert.Equal(t, []string{BondElementTrio, BondElementFull, BondFoxAura, BondSageChorus}, view.BeastBonds.ActiveIds)
+	require.NotNil(t, view.Sheet.BeastBond)
+	assert.Equal(t, view.BeastBonds, *view.Sheet.BeastBond)
+}
+
+func TestRefineBeastAptitude(t *testing.T) {
+	save := newDenSave(t, MaxRoomLevel)
+	h, s := save.Hero, save.Sect
+	tiger := &Beast{Id: 1, Kind: BeastTiger, Aptitude: 3, Level: 10}
+	egg := &Beast{Id: 2, Kind: BeastFox, Aptitude: 2, Hatch: 5000}
+	h.Beasts = []*Beast{tiger, egg}
+
+	// Unknown beast -> ErrAction.
+	_, err := save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 99}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+
+	// Unhatched egg -> ErrUnavailable.
+	_, err = save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 2}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Missing marrow pill -> ErrCost, no state mutation.
+	h.Essence = 100
+	s.Pills[PillMarrow] = 0
+	_, err = save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, 3, tiger.Aptitude)
+	assert.Equal(t, 100, h.Essence)
+
+	// Missing essence -> ErrCost, no state mutation.
+	h.Essence = 39
+	s.Pills[PillMarrow] = 2
+	_, err = save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, 3, tiger.Aptitude)
+	assert.Equal(t, 2, s.Pills[PillMarrow])
+
+	// Refine aptitude 3 -> 4 -> 5 succeeds and emits exact event.
+	h.Essence = 100
+	s.Pills[PillMarrow] = 3
+	powerBefore := tiger.Power()
+	evs := beastAct(t, save, HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1")
+	assert.Equal(t, 4, tiger.Aptitude)
+	assert.Equal(t, 60, h.Essence)
+	assert.Equal(t, 2, s.Pills[PillMarrow])
+	assert.Greater(t, tiger.Power(), powerBefore)
+	assert.Contains(t, evs, Ev{K: "pill", S: PillMarrow, N: -1})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: -BeastRefineEssence})
+	assert.Contains(t, evs, Ev{K: "beast_refine", S: BeastTiger, N: 4})
+
+	evs = beastAct(t, save, HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1")
+	assert.Equal(t, 5, tiger.Aptitude)
+	assert.Equal(t, 20, h.Essence)
+	assert.Equal(t, 1, s.Pills[PillMarrow])
+	assert.Contains(t, evs, Ev{K: "beast_refine", S: BeastTiger, N: 5})
+
+	// Already at max aptitude (5) -> ErrUnavailable.
+	h.Essence = 100
+	_, err = save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}

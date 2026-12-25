@@ -42,7 +42,7 @@ import {
 import { formatAmount } from '../sect/parts';
 import { getBeastStageNames } from './cave/text';
 import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
-import { getHeroTitle } from './journey/text';
+import { getCodexTitleNames, getHeroTitle } from './journey/text';
 import DuelRun from './duel/DuelRun';
 import PhoneSheet from './Sheet';
 import { useWendao } from './store';
@@ -51,7 +51,9 @@ const RANKINGS_SHEET_ID = 'rankings';
 
 const RANK_TABS = [
   { key: 'realm', Icon: Sparkles },
+  { key: 'gear', Icon: Gem },
   { key: 'rift', Icon: Castle },
+  { key: 'tribulation', Icon: Flame },
   { key: 'arena', Icon: Swords },
   { key: 'alliance', Icon: Shield },
 ];
@@ -379,13 +381,17 @@ const RankingsPanel = ({ visible, onClose }) => {
 
   const tabLabels = {
     realm: t('修为榜'),
+    gear: t('法器榜'),
     rift: t('九幽秘境榜'),
+    tribulation: t('渡劫榜'),
     arena: t('宗门论剑榜'),
     alliance: t('仙盟榜'),
   };
 
   const classes = getClassText(t);
   const realms = getRealmNames(t);
+  const elements = getElementNames(t);
+  const titleNames = getCodexTitleNames(t);
   const arenaRankNames = getArenaRankText(t);
   const rows = data?.[tab] || [];
   const selfId = data?.self || 0;
@@ -507,6 +513,84 @@ const RankingsPanel = ({ visible, onClose }) => {
       );
     }
 
+    if (tab === 'gear') {
+      const cls = classes[row.class]?.name || '';
+      const realmName = realms[row.realm ?? 0] || '';
+      const titleLabel = row.title ? titleNames[row.title] || row.title : '';
+      const hasSet = row.set_pieces >= 2;
+      return (
+        <li
+          key={`gear-${row.user_id}-${row.rank}`}
+          className={rowClass}
+          data-testid={`rank-gear-row-${row.user_id}`}
+        >
+          <span className='wd-rank-num'>
+            {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
+          </span>
+          <div className='wd-rank-info'>
+            <strong
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <span>{row.name || `#${row.user_id}`}</span>
+              {titleLabel && (
+                <span
+                  data-testid={`rank-gear-title-${row.user_id}`}
+                  style={{
+                    padding: '0 6px',
+                    borderRadius: 999,
+                    border:
+                      '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 35%, transparent)',
+                    background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
+                    color: 'var(--wd-red, var(--semi-color-primary))',
+                    fontSize: 10,
+                    fontWeight: 600,
+                  }}
+                >
+                  {titleLabel}
+                </span>
+              )}
+              {hasSet && (
+                <span
+                  data-testid={`rank-gear-set-${row.user_id}`}
+                  style={{
+                    padding: '0 6px',
+                    borderRadius: 999,
+                    border:
+                      '1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent)',
+                    background: 'var(--wd-gold-soft, rgba(176,122,34,0.12))',
+                    color: 'var(--wd-gold, var(--semi-color-warning))',
+                    fontSize: 10,
+                    fontWeight: 600,
+                  }}
+                >
+                  {t('{{el}}{{n}}件套', {
+                    el: elements[row.set_element] || '',
+                    n: row.set_pieces,
+                  })}
+                </span>
+              )}
+            </strong>
+            <small>
+              {[
+                cls,
+                t('{{realm}} {{layer}} 层', {
+                  realm: realmName,
+                  layer: row.layer || 1,
+                }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          </div>
+          <div className='wd-rank-score'>
+            <strong>{formatAmount(row.score || 0)}</strong>
+            <small>{t('法器评分')}</small>
+          </div>
+          {renderSparButton(row, isMe)}
+        </li>
+      );
+    }
+
     if (tab === 'rift') {
       const cls = classes[row.class]?.name || '';
       return (
@@ -523,6 +607,70 @@ const RankingsPanel = ({ visible, onClose }) => {
             <small>
               {t('评分 {{n}}', { n: formatAmount(row.score || 0) })}
             </small>
+          </div>
+          {renderSparButton(row, isMe)}
+        </li>
+      );
+    }
+
+    if (tab === 'tribulation') {
+      const cls = classes[row.class || row.rift_class]?.name || '';
+      const bestTrib = row.best_tribulation || 0;
+      return (
+        <li
+          key={`tribulation-${row.user_id}-${row.rank}`}
+          className={rowClass}
+          data-testid={`rank-trib-row-${row.user_id}`}
+        >
+          <span className='wd-rank-num'>
+            {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
+          </span>
+          <div className='wd-rank-info'>
+            <strong
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <span>{row.name || `#${row.user_id}`}</span>
+              <span
+                data-testid={`rank-trib-badge-${row.user_id}`}
+                style={{
+                  padding: '0 6px',
+                  borderRadius: 999,
+                  border:
+                    bestTrib > 0
+                      ? '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 42%, transparent)'
+                      : '1px solid var(--wd-line, var(--semi-color-border))',
+                  background:
+                    bestTrib > 0
+                      ? 'var(--wd-red-soft, rgba(178,58,42,0.14))'
+                      : 'var(--wd-paper, var(--semi-color-bg-0))',
+                  color:
+                    bestTrib > 0
+                      ? 'var(--wd-red, var(--semi-color-primary))'
+                      : 'var(--wd-ink-3, var(--semi-color-text-2))',
+                  fontSize: 10,
+                  fontWeight: 600,
+                }}
+              >
+                {bestTrib > 0
+                  ? t('{{n}} 劫通关', { n: bestTrib })
+                  : t('常世试炼')}
+              </span>
+            </strong>
+            <small>
+              {[
+                cls,
+                t('探索 {{n}} 轮', { n: row.runs || 0 }),
+                t('道韵 {{n}}', { n: formatAmount(row.earned || 0) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          </div>
+          <div className='wd-rank-score'>
+            <strong>
+              {bestTrib > 0 ? t('第 {{n}} 劫', { n: bestTrib }) : t('0 劫')}
+            </strong>
+            <small>{t('最高第 {{n}} 重', { n: row.best_floors || 0 })}</small>
           </div>
           {renderSparButton(row, isMe)}
         </li>
@@ -617,6 +765,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               type='button'
               role='tab'
               aria-selected={tab === key}
+              data-testid={`rank-tab-${key}`}
               className={`wd-rank-tab ${tab === key ? 'is-active' : ''}`}
               onClick={() => setTab(key)}
             >

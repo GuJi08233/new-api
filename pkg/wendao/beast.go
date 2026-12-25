@@ -35,6 +35,17 @@ const (
 	denLevelCap   = 3
 	// MaxBeastName 是灵兽名字最多几个字。
 	MaxBeastName = 8
+
+	// 万灵图鉴羁绊标识：永久生效且彼此叠加，仅作用于历练斗法，绝不带入九幽秘境。
+	BondElementTrio = "element_trio" // 五行聚灵：收录 ≥3 种五行灵兽
+	BondElementFull = "element_full" // 五行圆满：收录全部 5 种五行灵兽
+	BondFoxAura     = "fox_aura"     // 九尾灵韵：收录九尾灵狐
+	BondSageChorus  = "sage_chorus"  // 圣兽齐鸣：≥2 种灵兽达到圣兽阶(图鉴值 >= 3)
+
+	// 灵兽洗髓换命规则：资质上限为 5(天品)，每次消耗 1 颗洗髓丹与 40 器魂。
+	MaxBeastAptitude   = 5
+	BeastRefineEssence = 40
+	BeastRefinePill    = PillMarrow
 )
 
 // 灵兽的种类，按五行，九尾灵狐稀有。
@@ -196,7 +207,7 @@ func (h *Hero) beast(id int) *Beast {
 	return nil
 }
 
-// hatchBeasts 孵出到时间的灵兽蛋。
+// hatchBeasts 孵出到时间的灵兽蛋，并将新孵化的灵兽同步写入万灵图鉴。
 func (h *Hero) hatchBeasts(now int64) []Ev {
 	var evs []Ev
 	for _, b := range h.Beasts {
@@ -204,6 +215,9 @@ func (h *Hero) hatchBeasts(now int64) []Ev {
 			b.Hatch, b.Level = 0, 1
 			evs = append(evs, Ev{K: "hero_beast_hatch", S: b.Kind, N: b.Id})
 		}
+	}
+	if len(evs) > 0 {
+		h.syncBeastDex()
 	}
 	return evs
 }
@@ -351,8 +365,31 @@ func (h *Hero) evolveBeast(s *Sect, id int) ([]Ev, error) {
 	}
 	s.Rare[evo.Rare] -= evo.RareN
 	b.Stage++
+	h.syncBeastDex()
 	evs := append(spentEvs(evo.Cost), Ev{K: "rare", S: evo.Rare, N: -evo.RareN})
 	return append(evs, Ev{K: "hero_beast_evolve", S: b.Kind, N: b.Stage, V: b.Id}), nil
+}
+
+// refineBeastAptitude 灵兽洗髓换命：对已孵化且资质低于天品(5)的灵兽消耗 1 颗洗髓丹与 40 器魂，资质 +1。
+func (h *Hero) refineBeastAptitude(s *Sect, id int) ([]Ev, error) {
+	b, err := h.hatched(id)
+	if err != nil {
+		return nil, err
+	}
+	if b.Aptitude >= MaxBeastAptitude {
+		return nil, ErrUnavailable
+	}
+	if s.Pills[BeastRefinePill] < 1 || h.Essence < BeastRefineEssence {
+		return nil, ErrCost
+	}
+	s.Pills[BeastRefinePill]--
+	h.Essence -= BeastRefineEssence
+	b.Aptitude++
+	return []Ev{
+		{K: "pill", S: BeastRefinePill, N: -1},
+		{K: "hero_essence", N: -BeastRefineEssence},
+		{K: "beast_refine", S: b.Kind, N: b.Aptitude},
+	}, nil
 }
 
 // summonBeast 让一只孵出来的灵兽出战(id 为 0 时谁也不带)。
@@ -440,7 +477,7 @@ func (h *Hero) beastHasResonance(b *Beast) bool {
 	return h.hasActiveSet(el)
 }
 
-// ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含五行共鸣标记)；未出战或未孵化时返回 nil。
+// ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含五行共鸣、阳维脉与万灵羁绊力道增幅)；未出战或未孵化时返回 nil。
 // 仅在历练、问心阶与周天试炼的斗法中传入，绝不带入九幽秘境。
 func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if h == nil {
@@ -450,12 +487,173 @@ func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if b == nil || b.Hatch != 0 {
 		return nil
 	}
+	power := max(b.Power(), 1)
+	if pct := h.MeridianBeastPct() + h.BeastBondPowerPct(); pct > 0 {
+		power = (power*(100+pct) + 50) / 100
+	}
 	return &doufa.BeastSetup{
 		Kind:      b.Kind,
-		Power:     h.MeridianBeastPower(b.Power()),
+		Power:     min(max(power, 1), 200),
 		Stage:     min(max(b.Stage, 0), 2),
 		Resonance: h.beastHasResonance(b),
 	}
+}
+
+// BeastBondSpec 是一项万灵图鉴羁绊的静态规则定义。四项羁绊彼此累加、永久生效，仅作用于历练斗法，绝不带入九幽秘境。
+type BeastBondSpec struct {
+	Id       string     `json:"id"`
+	Mods     doufa.Mods `json:"mods"`
+	PowerPct int        `json:"power_pct"`
+}
+
+// BeastBondSpecs 是四项永久万灵羁绊：达成条件后彼此叠加生效。
+var BeastBondSpecs = []BeastBondSpec{
+	{Id: BondElementTrio, Mods: doufa.Mods{Vigor: 15}, PowerPct: 10},
+	{Id: BondElementFull, Mods: doufa.Mods{Damage: 8, Regen: 10}, PowerPct: 20},
+	{Id: BondFoxAura, Mods: doufa.Mods{Focus: 6}, PowerPct: 10},
+	{Id: BondSageChorus, Mods: doufa.Mods{Damage: 10, Vigor: 30}, PowerPct: 15},
+}
+
+// BeastBondState 是一项万灵羁绊的当前激活状态与达成进度。
+type BeastBondState struct {
+	Id       string     `json:"id"`
+	Active   bool       `json:"active"`
+	Progress int        `json:"progress"`
+	Target   int        `json:"target"`
+	Mods     doufa.Mods `json:"mods"`
+	PowerPct int        `json:"power_pct"`
+}
+
+// BeastBondSummary 是主角万灵图鉴与羁绊的汇总加成，供 HeroView 与 StatSheet 展示。
+type BeastBondSummary struct {
+	OwnedCount int              `json:"owned_count"`
+	TotalCount int              `json:"total_count"`
+	ActiveIds  []string         `json:"active_ids"`
+	Bonds      []BeastBondState `json:"bonds"`
+	Mods       doufa.Mods       `json:"mods"`
+	PowerPct   int              `json:"power_pct"`
+}
+
+// BeastBondRules 是万灵羁绊与灵兽洗髓的完整规则，供前端展示。
+type BeastBondRules struct {
+	Bonds         []BeastBondSpec `json:"bonds"`
+	MaxAptitude   int             `json:"max_aptitude"`
+	RefinePill    string          `json:"refine_pill"`
+	RefineEssence int             `json:"refine_essence"`
+}
+
+// BeastBondRulesOf 返回万灵羁绊与灵兽洗髓规则。
+func BeastBondRulesOf() BeastBondRules {
+	return BeastBondRules{
+		Bonds:         slices.Clone(BeastBondSpecs),
+		MaxAptitude:   MaxBeastAptitude,
+		RefinePill:    BeastRefinePill,
+		RefineEssence: BeastRefineEssence,
+	}
+}
+
+// syncBeastDex 将主角当前已孵化的灵兽(含旧存档)回填至万灵图鉴，记录每种灵兽历史最高阶位+1(1=幼兽, 2=成兽, 3=圣兽)。
+// 放生灵兽不会减少图鉴记录。
+func (h *Hero) syncBeastDex() {
+	if h == nil {
+		return
+	}
+	if h.BeastDex == nil {
+		h.BeastDex = map[string]int{}
+	}
+	for k, v := range h.BeastDex {
+		if !slices.Contains(BeastKinds, k) || v <= 0 {
+			delete(h.BeastDex, k)
+		} else if v > len(beastStages) {
+			h.BeastDex[k] = len(beastStages)
+		}
+	}
+	for _, b := range h.Beasts {
+		if b == nil || b.Hatch != 0 || !slices.Contains(BeastKinds, b.Kind) {
+			continue
+		}
+		tier := min(max(b.Stage, 0), len(beastStages)-1) + 1
+		if tier > h.BeastDex[b.Kind] {
+			h.BeastDex[b.Kind] = tier
+		}
+	}
+}
+
+// BeastDexView 返回主角万灵图鉴的副本(种类 -> 最高阶位+1：1=幼兽, 2=成兽, 3=圣兽)。
+func (h *Hero) BeastDexView() map[string]int {
+	out := make(map[string]int, len(BeastKinds))
+	if h == nil {
+		return out
+	}
+	for _, k := range BeastKinds {
+		if v := h.BeastDex[k]; v > 0 {
+			out[k] = min(v, len(beastStages))
+		}
+	}
+	return out
+}
+
+// BeastBondSummary 返回主角万灵图鉴与四项永久羁绊的当前状态与累加加成。
+func (h *Hero) BeastBondSummary() BeastBondSummary {
+	dex := h.BeastDexView()
+	elemCount, sageCount := 0, 0
+	for _, k := range BeastKinds[:Elements] {
+		if dex[k] >= 1 {
+			elemCount++
+		}
+	}
+	for _, k := range BeastKinds {
+		if dex[k] >= len(beastStages) {
+			sageCount++
+		}
+	}
+	hasFox := dex[BeastFox] >= 1
+
+	summary := BeastBondSummary{
+		OwnedCount: len(dex),
+		TotalCount: len(BeastKinds),
+		ActiveIds:  []string{},
+		Bonds:      make([]BeastBondState, 0, len(BeastBondSpecs)),
+	}
+	for _, spec := range BeastBondSpecs {
+		var progress, target int
+		switch spec.Id {
+		case BondElementTrio:
+			progress, target = elemCount, 3
+		case BondElementFull:
+			progress, target = elemCount, Elements
+		case BondFoxAura:
+			progress, target = boolInt(hasFox), 1
+		case BondSageChorus:
+			progress, target = sageCount, 2
+		}
+		active := progress >= target
+		summary.Bonds = append(summary.Bonds, BeastBondState{
+			Id:       spec.Id,
+			Active:   active,
+			Progress: min(progress, target),
+			Target:   target,
+			Mods:     spec.Mods,
+			PowerPct: spec.PowerPct,
+		})
+		if active {
+			summary.ActiveIds = append(summary.ActiveIds, spec.Id)
+			addMods(&summary.Mods, spec.Mods)
+			summary.PowerPct += spec.PowerPct
+		}
+	}
+	clampMods(&summary.Mods)
+	return summary
+}
+
+// BeastBondMods 返回主角当前已激活万灵羁绊累加提供的历练斗法被动加成(钳位至 doufa.Mods 合法上限)。
+func (h *Hero) BeastBondMods() doufa.Mods {
+	return h.BeastBondSummary().Mods
+}
+
+// BeastBondPowerPct 返回主角当前已激活万灵羁绊累加提供的出战灵兽技能威力百分比加成。
+func (h *Hero) BeastBondPowerPct() int {
+	return h.BeastBondSummary().PowerPct
 }
 
 // battleBeast 是这一场出战的灵兽，没有时为 nil。

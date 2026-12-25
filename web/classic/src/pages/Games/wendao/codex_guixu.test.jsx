@@ -170,10 +170,12 @@ function ensureSemiMock() {
 }
 
 let postOnceSpy = mock(async () => ({ data: {} }));
+let gameGetSpy = mock(async () => ({ data: {} }));
 
 let CodexPanel;
 let TopHud;
 let MapPanel;
+let RankingsPanel;
 let MySparProfileCard;
 let WendaoContext;
 let DungeonTextProvider;
@@ -194,7 +196,7 @@ beforeAll(async () => {
   }));
   mock.module('../common/api', () => ({
     formatCoins: (v) => String(v ?? 0),
-    gameGet: async () => ({ data: {} }),
+    gameGet: (...args) => gameGetSpy(...args),
     gamePost: async () => ({ data: {} }),
     gamePostOnce: (...args) => postOnceSpy(...args),
     requestReceiptFor: () => 'req-1',
@@ -223,21 +225,25 @@ beforeAll(async () => {
   CodexPanel = (await import('./CodexPanel')).default;
   TopHud = (await import('./TopHud')).default;
   MapPanel = (await import('./journey/MapPanel')).default;
-  ({ MySparProfileCard } = await import('./RankingsPanel'));
+  const rankingsMod = await import('./RankingsPanel');
+  RankingsPanel = rankingsMod.default;
+  MySparProfileCard = rankingsMod.MySparProfileCard;
   DungeonTextProvider = (await import('../dungeon/parts')).DungeonTextProvider;
   SectTextProvider = (await import('../sect/parts')).SectTextProvider;
 });
 
 beforeEach(() => {
   postOnceSpy = mock(async () => ({ data: {} }));
+  gameGetSpy = mock(async () => ({ data: {} }));
 });
 
 afterEach(() => {
   postOnceSpy.mockReset();
+  gameGetSpy.mockReset();
 });
 
 const makeAchieveOverview = () => ({
-  total: 32,
+  total: 36,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -694,5 +700,164 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     expect(textContent).toContain('五行共鸣');
     expect(textContent).toContain('捆仙索');
     expect(textContent).toContain('踏影连斩');
+  });
+
+  test('RankingsPanel 渲染法器榜与渡劫榜页签、套装/劫数徽章与对手切磋按钮', async () => {
+    gameGetSpy = mock(async () => ({
+      data: {
+        self: 42,
+        my_ranks: {
+          realm: 1,
+          gear: 2,
+          rift: 1,
+          tribulation: 2,
+          arena: 0,
+          alliance_id: 0,
+        },
+        realm: [],
+        gear: [
+          {
+            rank: 1,
+            user_id: 99,
+            name: '玄剑道友',
+            class: 'ranger',
+            realm: 5,
+            layer: 4,
+            score: 1280,
+            set_element: 0,
+            set_pieces: 4,
+            title: 'array_grandmaster',
+          },
+          {
+            rank: 2,
+            user_id: 42,
+            name: '本人',
+            class: 'ranger',
+            realm: 4,
+            layer: 9,
+            score: 860,
+            set_element: 3,
+            set_pieces: 2,
+            title: 'seal_forger',
+          },
+        ],
+        rift: [],
+        tribulation: [
+          {
+            rank: 1,
+            user_id: 88,
+            name: '渡劫老祖',
+            class: 'mage',
+            rift_class: 'mage',
+            best_tribulation: 3,
+            best_floors: 4,
+            runs: 12,
+            earned: 1500,
+          },
+          {
+            rank: 2,
+            user_id: 42,
+            name: '本人',
+            class: 'ranger',
+            rift_class: 'ranger',
+            best_tribulation: 1,
+            best_floors: 2,
+            runs: 5,
+            earned: 420,
+          },
+          {
+            rank: 3,
+            user_id: 77,
+            name: '无主散客',
+            class: '',
+            rift_class: 'warrior',
+            best_tribulation: 0,
+            best_floors: 1,
+            runs: 2,
+            earned: 90,
+          },
+        ],
+        arena: [],
+        alliance: [],
+      },
+    }));
+
+    const ctx = makeContext();
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        wrap(ctx, <RankingsPanel visible onClose={() => {}} />),
+      );
+    });
+
+    // 切换到「法器榜」
+    const gearTab = renderer.root.findByProps({
+      'data-testid': 'rank-tab-gear',
+    });
+    act(() => {
+      gearTab.props.onClick();
+    });
+    const gearRow99 = renderer.root.findByProps({
+      'data-testid': 'rank-gear-row-99',
+    });
+    const gearRow42 = renderer.root.findByProps({
+      'data-testid': 'rank-gear-row-42',
+    });
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-gear-set-99' })
+        .children.join(''),
+    ).toContain('金4件套');
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-gear-title-99' })
+        .children.join(''),
+    ).toBe('阵法宗师');
+    // 对手有「切磋」按钮，本人行没有
+    expect(
+      gearRow99.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      gearRow42.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(0);
+
+    // 切换到「渡劫榜」
+    const tribTab = renderer.root.findByProps({
+      'data-testid': 'rank-tab-tribulation',
+    });
+    act(() => {
+      tribTab.props.onClick();
+    });
+    const tribRow88 = renderer.root.findByProps({
+      'data-testid': 'rank-trib-row-88',
+    });
+    const tribRow77 = renderer.root.findByProps({
+      'data-testid': 'rank-trib-row-77',
+    });
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-trib-badge-88' })
+        .children.join(''),
+    ).toContain('3 劫通关');
+    expect(
+      renderer.root
+        .findByProps({ 'data-testid': 'rank-trib-badge-77' })
+        .children.join(''),
+    ).toContain('常世试炼');
+    // 有主角的对手(88)显示切磋；无主角的纯秘境玩家(77)不显示切磋
+    expect(
+      tribRow88.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      tribRow77.findAll(
+        (n) => n.type === 'button' && n.children.join('').includes('切磋'),
+      ),
+    ).toHaveLength(0);
   });
 });

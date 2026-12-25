@@ -51,18 +51,111 @@ func TestWendaoRankSyncAndOrdering(t *testing.T) {
 	assert.Equal(t, []int{102, 101, 103}, []int{riftTop[0].UserId, riftTop[1].UserId, riftTop[2].UserId})
 	assert.Equal(t, 23/doufa.FloorSteps, riftTop[0].RiftFloors)
 
-	realmRank, riftRank, arenaRank, err := GetWendaoMyRanks(102)
+	myRanks, err := GetWendaoMyRanks(102)
 	require.NoError(t, err)
-	assert.Equal(t, 2, realmRank)
-	assert.Equal(t, 1, riftRank)
-	assert.Zero(t, arenaRank)
+	assert.Equal(t, 2, myRanks.Realm)
+	assert.Equal(t, 1, myRanks.Rift)
+	assert.Zero(t, myRanks.Arena)
 
 	// Lazy backfill rebuilds a user's missing WendaoRank row from GameSave.
 	require.NoError(t, DB.Where("user_id = ?", 101).Delete(&WendaoRank{}).Error)
 	require.NoError(t, SyncWendaoRankForUser(101))
-	r, _, _, err := GetWendaoMyRanks(101)
+	r101, err := GetWendaoMyRanks(101)
 	require.NoError(t, err)
-	assert.Equal(t, 3, r)
+	assert.Equal(t, 3, r101.Realm)
+}
+
+func TestWendaoGearAndTribulationRankings(t *testing.T) {
+	truncateTables(t)
+
+	equipPieces := func(h *wendao.Hero, quality, element, pieces int) {
+		for i := 0; i < pieces; i++ {
+			id := i + 1
+			slot := wendao.EquipSlots[i]
+			h.GearBag = append(h.GearBag, &wendao.Gear{
+				Id:      id,
+				Slot:    slot,
+				Quality: quality,
+				Element: element,
+				Realm:   h.Realm,
+				Base:    wendao.GearAffix{Stat: "damage", Val: 10 + quality*5},
+			})
+			h.Equipped[slot] = id
+		}
+	}
+
+	savePlayer := func(userId int, class string, realm, layer int, title string, quality, element, pieces int, bestTrib, riftBest, runs, earned int) {
+		t.Helper()
+		_, err := UpdateGameSave(userId, wendao.SaveKey, func(data string) (string, error) {
+			return wendao.UpdateSave(data, func(sv *wendao.Save) error {
+				sv.Sect = wendao.NewStorehouse(uint64(userId+1), 100)
+				hero, err := wendao.NewHero(class, 100)
+				if err != nil {
+					return err
+				}
+				hero.Realm, hero.Layer, hero.Title = realm, layer, title
+				if pieces > 0 {
+					equipPieces(hero, quality, element, pieces)
+				}
+				sv.Hero = hero
+				sv.Rift.BestTribulation = bestTrib
+				sv.Rift.Runs = runs
+				sv.Rift.Earned = earned
+				if riftBest > 0 {
+					sv.Rift.Records[class] = &doufa.Record{Runs: max(runs, 1), Best: riftBest}
+				}
+				return nil
+			})
+		})
+		require.NoError(t, err)
+	}
+
+	// 201: 4pc immortal metal set (highest gear), 1 tribulation / 2 floors
+	savePlayer(201, dungeon.ClassRanger, 4, 5, "immortal_smith", 4, 0, 4, 1, 14, 5, 400)
+	// 202: 2pc spirit fire set, 3 tribulation / 2 floors (highest tribulation)
+	savePlayer(202, dungeon.ClassMage, 5, 1, "tribulation_walker", 3, 3, 2, 3, 15, 8, 900)
+	// 203: no gear (excluded from gear board), 1 tribulation / 3 floors (beats 201 on floors)
+	savePlayer(203, dungeon.ClassWarrior, 3, 2, "", 0, 0, 0, 1, 21, 3, 250)
+	// 204: no gear, no rift activity (excluded from both gear and tribulation boards)
+	savePlayer(204, dungeon.ClassWarrior, 1, 1, "", 0, 0, 0, 0, 0, 0, 0)
+
+	gearTop, err := ListWendaoGearTop(10)
+	require.NoError(t, err)
+	require.Len(t, gearTop, 2)
+	assert.Equal(t, []int{201, 202}, []int{gearTop[0].UserId, gearTop[1].UserId})
+	assert.Equal(t, 0, gearTop[0].GearSetElement)
+	assert.Equal(t, 4, gearTop[0].GearSetPieces)
+	assert.Equal(t, "immortal_smith", gearTop[0].HeroTitle)
+	assert.Equal(t, 3, gearTop[1].GearSetElement)
+	assert.Equal(t, 2, gearTop[1].GearSetPieces)
+
+	tribTop, err := ListWendaoTribulationTop(10)
+	require.NoError(t, err)
+	require.Len(t, tribTop, 3)
+	assert.Equal(t, []int{202, 203, 201}, []int{tribTop[0].UserId, tribTop[1].UserId, tribTop[2].UserId})
+	assert.Equal(t, 3, tribTop[0].BestTribulation)
+	assert.Equal(t, 8, tribTop[0].RiftRuns)
+	assert.Equal(t, 900, tribTop[0].RiftEarned)
+
+	r201, err := GetWendaoMyRanks(201)
+	require.NoError(t, err)
+	assert.Equal(t, 1, r201.Gear)
+	assert.Equal(t, 3, r201.Tribulation)
+
+	r203, err := GetWendaoMyRanks(203)
+	require.NoError(t, err)
+	assert.Zero(t, r203.Gear)
+	assert.Equal(t, 2, r203.Tribulation)
+
+	// Lazy backfill restores newly projected fields for an existing pre-R4 row.
+	require.NoError(t, DB.Model(&WendaoRank{}).Where("user_id = ?", 201).Updates(map[string]any{
+		"gear_score": 0, "gear_set_pieces": 0, "hero_title": "", "best_tribulation": 0, "rift_runs": 0, "rift_earned": 0,
+	}).Error)
+	require.NoError(t, SyncWendaoRankForUser(201))
+	r201After, err := GetWendaoMyRanks(201)
+	require.NoError(t, err)
+	assert.Equal(t, 1, r201After.Gear)
+	assert.Equal(t, 3, r201After.Tribulation)
 }
 
 func TestWendaoDiagnosticsRiftTTLAndListingCleanup(t *testing.T) {

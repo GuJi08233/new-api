@@ -311,7 +311,7 @@ func summarizeWendao(ctx *gameContext, summary gin.H, counts gameDayCounts) {
 	}
 }
 
-// getWendaoRankings 返回问道的四张榜单：境界榜、秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
+// getWendaoRankings 返回问道的六张榜单：境界榜、法器评分榜、秘境榜、渡劫秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
 func getWendaoRankings(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
@@ -326,7 +326,17 @@ func getWendaoRankings(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	gearRows, err := model.ListWendaoGearTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	riftRows, err := model.ListWendaoRiftTop(wendaoRankingLimit)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	tribRows, err := model.ListWendaoTribulationTop(wendaoRankingLimit)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -341,7 +351,7 @@ func getWendaoRankings(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	realmRank, riftRank, arenaRank, err := model.GetWendaoMyRanks(userId)
+	myRanks, err := model.GetWendaoMyRanks(userId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -356,11 +366,17 @@ func getWendaoRankings(c *gin.Context) {
 		myAllianceId = myAlliance.Id
 	}
 
-	userIds := make([]int, 0, len(realmRows)+len(riftRows)+len(arenaRows)+len(allianceRows))
+	userIds := make([]int, 0, len(realmRows)+len(gearRows)+len(riftRows)+len(tribRows)+len(arenaRows)+len(allianceRows))
 	for _, r := range realmRows {
 		userIds = append(userIds, r.UserId)
 	}
+	for _, r := range gearRows {
+		userIds = append(userIds, r.UserId)
+	}
 	for _, r := range riftRows {
+		userIds = append(userIds, r.UserId)
+	}
+	for _, r := range tribRows {
 		userIds = append(userIds, r.UserId)
 	}
 	for _, r := range arenaRows {
@@ -389,6 +405,21 @@ func getWendaoRankings(c *gin.Context) {
 			"sect_power": r.SectPower,
 		})
 	}
+	gearList := make([]gin.H, 0, len(gearRows))
+	for i, r := range gearRows {
+		gearList = append(gearList, gin.H{
+			"rank":        i + 1,
+			"user_id":     r.UserId,
+			"name":        names[r.UserId],
+			"class":       r.HeroClass,
+			"realm":       r.Realm,
+			"layer":       r.Layer,
+			"score":       r.GearScore,
+			"set_element": r.GearSetElement,
+			"set_pieces":  r.GearSetPieces,
+			"title":       r.HeroTitle,
+		})
+	}
 	riftList := make([]gin.H, 0, len(riftRows))
 	for i, r := range riftRows {
 		cls := r.RiftClass
@@ -402,6 +433,20 @@ func getWendaoRankings(c *gin.Context) {
 			"class":   cls,
 			"floors":  r.RiftFloors,
 			"score":   r.RiftScore,
+		})
+	}
+	tribList := make([]gin.H, 0, len(tribRows))
+	for i, r := range tribRows {
+		tribList = append(tribList, gin.H{
+			"rank":             i + 1,
+			"user_id":          r.UserId,
+			"name":             names[r.UserId],
+			"class":            r.HeroClass,
+			"rift_class":       r.RiftClass,
+			"best_tribulation": r.BestTribulation,
+			"best_floors":      r.RiftFloors,
+			"runs":             r.RiftRuns,
+			"earned":           r.RiftEarned,
 		})
 	}
 	arenaList := make([]gin.H, 0, len(arenaRows))
@@ -434,14 +479,18 @@ func getWendaoRankings(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
 		"self": userId,
 		"my_ranks": gin.H{
-			"realm":       realmRank,
-			"rift":        riftRank,
-			"arena":       arenaRank,
+			"realm":       myRanks.Realm,
+			"gear":        myRanks.Gear,
+			"rift":        myRanks.Rift,
+			"tribulation": myRanks.Tribulation,
+			"arena":       myRanks.Arena,
 			"alliance_id": myAllianceId,
 		},
-		"realm":    realmList,
-		"rift":     riftList,
-		"arena":    arenaList,
-		"alliance": allianceList,
+		"realm":       realmList,
+		"gear":        gearList,
+		"rift":        riftList,
+		"tribulation": tribList,
+		"arena":       arenaList,
+		"alliance":    allianceList,
 	})
 }

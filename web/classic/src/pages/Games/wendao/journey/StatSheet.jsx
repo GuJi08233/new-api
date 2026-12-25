@@ -46,6 +46,7 @@ const StatSheet = ({
   relicBonuses,
   equipSummary,
   meridianSummary,
+  beastBondSummary,
 }) => {
   const { t } = useTranslation();
   const dungeonText = useDungeonText();
@@ -69,6 +70,11 @@ const StatSheet = ({
     meridianChips.push(
       t('锻造高品福缘 +{{n}}%', { n: meridian.forge_luck_pct }),
     );
+  }
+  const beastBond = beastBondSummary || sheet?.beast_bond || null;
+  const beastBondChips = formatModChips(beastBond?.mods, t);
+  if (beastBond?.power_pct > 0) {
+    beastBondChips.push(t('灵兽灵技威力 +{{n}}%', { n: beastBond.power_pct }));
   }
   const activeRelics = (relicBonuses || []).filter((item) => {
     const modItems = formatModChips(item.mods, t);
@@ -250,6 +256,27 @@ const StatSheet = ({
           </dd>
         </div>
       )}
+      {beastBond &&
+        ((beastBond.active_ids?.length || 0) > 0 ||
+          beastBondChips.length > 0) && (
+          <div className='jn-sheet-row' data-testid='stat-sheet-beast-bond'>
+            <dt>{t('万灵羁绊')}</dt>
+            <dd className='jn-sheet-parts jn-sheet-span'>
+              <div className='jn-sheet-bonuses'>
+                <span className='jn-sheet-bonus-tag'>
+                  <PawPrint size={12} aria-hidden />
+                  {t('已激活 {{n}} / {{max}} 项', {
+                    n: beastBond.active_ids?.length || 0,
+                    max: beastBond.bonds?.length || 4,
+                  })}
+                  {beastBondChips.length > 0
+                    ? `：${beastBondChips.join(' · ')}`
+                    : ''}
+                </span>
+              </div>
+            </dd>
+          </div>
+        )}
       {(beastChips.length > 0 || activeRelics.length > 0) && (
         <div className='jn-sheet-row'>
           <dt>{t('额外被动')}</dt>

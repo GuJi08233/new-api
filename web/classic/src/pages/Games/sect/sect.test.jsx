@@ -143,6 +143,7 @@ function createSemiMock() {
         type='button'
         aria-label={props['aria-label']}
         aria-pressed={props['aria-pressed']}
+        data-testid={props['data-testid']}
         onClick={onClick}
         disabled={disabled}
       >
@@ -1386,6 +1387,176 @@ describe('M4 宗门移动端重构核心契约', () => {
       claimBtn.props.onClick();
     });
     expect(onClaim).toHaveBeenCalledWith(2);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  test('护山大阵罗盘支持开启/升级、五行阵势切换、冷却提示、满级态与大事记展示', async () => {
+    const { value } = makeShell();
+    const actMock = mock(() => Promise.resolve(true));
+
+    // 1. 0 级已解锁且资源充足：展示未开启与一键开启按钮，阵势按钮禁用。
+    const sect0 = makeSect({
+      res: { stone: 2000, herb: 500, ore: 500, rep: 100 },
+      grand_array: {
+        level: 0,
+        max_level: 5,
+        min_hall: 3,
+        unlocked: true,
+        element: 0,
+        switch_at: 0,
+        switch_cooldown: 3600,
+        bonus: {},
+        next_cost: { stone: 800, ore: 200, rep: 60 },
+        next_bonus: { combat_pct: 5, mission_pct: 2 },
+      },
+    });
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Overview sect={sect0} now={BASE_NOW} busy={false} act={actMock} />,
+          value,
+        ),
+      );
+    });
+
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'sect-array-panel' });
+    expect(textOf(panel())).toContain('护山大阵');
+    expect(textOf(panel())).toContain('未开启');
+    expect(
+      panel().findByProps({ 'data-testid': 'sect-array-stance-2' }).props
+        .disabled,
+    ).toBe(true);
+
+    const openBtn = panel().findByProps({
+      'data-testid': 'sect-array-upgrade-btn',
+    });
+    expect(textOf(openBtn)).toContain('开启护山大阵');
+    await act(async () => {
+      openBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('upgrade_array');
+
+    // 2. 3 级离火炼丹阵（无冷却）：展示实时增益、4 级灵药花费，支持切换阵势与升级。
+    const sect3 = makeSect({
+      res: { stone: 10000, herb: 1000, ore: 3000, rep: 800 },
+      rare: { zhuguo: 3, lingzhi: 0, lotus: 0 },
+      grand_array: {
+        level: 3,
+        max_level: 5,
+        min_hall: 3,
+        unlocked: true,
+        element: 3,
+        switch_at: 0,
+        switch_cooldown: 3600,
+        bonus: { double_pill_pct: 9, alchemy_score: 9 },
+        next_cost: {
+          stone: 6800,
+          ore: 1600,
+          rep: 420,
+          rare: 'zhuguo',
+          rare_n: 2,
+        },
+        next_bonus: { double_pill_pct: 12, alchemy_score: 12 },
+      },
+      log: [
+        { k: 'grand_array', n: 3, at: BASE_NOW - 120 },
+        { k: 'grand_array_stance', n: 3, at: BASE_NOW - 60 },
+      ],
+    });
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Overview sect={sect3} now={BASE_NOW} busy={false} act={actMock} />,
+          value,
+        ),
+      );
+    });
+
+    expect(textOf(panel())).toContain('3 / 5 级');
+    expect(textOf(panel())).toContain('离火炼丹阵');
+    expect(textOf(panel())).toContain('宗门双倍出丹 +9% · 洞府丹室品质 +9');
+    expect(textOf(panel())).toContain('朱果 ×2');
+    expect(textOf(tree.root)).toContain('宗门护山大阵升至 3 级');
+    expect(textOf(tree.root)).toContain('护山大阵切换为「离火炼丹阵」');
+
+    const waterBtn = panel().findByProps({
+      'data-testid': 'sect-array-stance-2',
+    });
+    expect(waterBtn.props.disabled).toBe(false);
+    await act(async () => {
+      waterBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('switch_array', { element: 2 });
+
+    const upgradeBtn = panel().findByProps({
+      'data-testid': 'sect-array-upgrade-btn',
+    });
+    expect(textOf(upgradeBtn)).toContain('升级护山大阵');
+    await act(async () => {
+      upgradeBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('upgrade_array');
+
+    // 3. 冷却中：显示冷却倒计时，5 个阵势按钮全部禁用。
+    const sectCooldown = {
+      ...sect3,
+      grand_array: {
+        ...sect3.grand_array,
+        switch_at: BASE_NOW + 1800,
+      },
+    };
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Overview
+            sect={sectCooldown}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+    expect(
+      panel().findByProps({ 'data-testid': 'sect-array-cooldown' }),
+    ).toBeTruthy();
+    expect(
+      panel().findByProps({ 'data-testid': 'sect-array-stance-0' }).props
+        .disabled,
+    ).toBe(true);
+
+    // 4. 5 级满级：展示圆满徽章，无升级按钮。
+    const sectMax = {
+      ...sect3,
+      grand_array: {
+        level: 5,
+        max_level: 5,
+        min_hall: 3,
+        unlocked: true,
+        element: 4,
+        switch_at: 0,
+        switch_cooldown: 3600,
+        bonus: { stone_ore_pct: 30, outpost_pct: 20 },
+      },
+    };
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Overview sect={sectMax} now={BASE_NOW} busy={false} act={actMock} />,
+          value,
+        ),
+      );
+    });
+    expect(textOf(panel())).toContain('护山大阵已臻圆满（5 级）');
+    expect(
+      panel().findAllByProps({ 'data-testid': 'sect-array-upgrade-btn' }),
+    ).toHaveLength(0);
 
     await act(async () => {
       tree.unmount();

@@ -32,6 +32,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import DailyPanel from './DailyPanel';
 import OfficersPanel from './OfficersPanel';
+import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
   CostChips,
@@ -134,6 +135,7 @@ const Overview = ({ sect, now, busy, act }) => {
   return (
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
+      <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
       <DailyPanel sect={sect} busy={busy} act={act} />
@@ -207,7 +209,9 @@ const Overview = ({ sect, now, busy, act }) => {
           {[...sect.log].reverse().map((ev, index) => (
             <li key={`${ev.at}-${index}`}>
               <span className='sc-muted'>{formatAgo(now - ev.at, t)}</span>
-              <span>{eventSentence(ev, text, t)}</span>
+              <span>
+                {grandArrayEventSentence(ev, t) || eventSentence(ev, text, t)}
+              </span>
             </li>
           ))}
         </ul>

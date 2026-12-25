@@ -68,6 +68,16 @@ const formatModsText = (mods, t) => {
   return list;
 };
 
+const calcDismantleEssence = (gear, equipRules, tideBonusPct) => {
+  const base = equipRules?.dismantle_essence?.[gear.quality] ?? 8;
+  const enh = gear.enhance || 0;
+  let ess = base + (gear.realm || 0) * 2 + enh * Math.floor(base / 2);
+  if (tideBonusPct > 0 && ess > 0) {
+    ess = Math.floor((ess * (100 + tideBonusPct) + 50) / 100);
+  }
+  return ess;
+};
+
 // 器室：锻造本命法器、洗练熔炼与旧法宝祭炼三栏切换。
 const Forge = ({ info, hero, res, rare, busy, act }) => {
   const { t } = useTranslation();
@@ -86,7 +96,16 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const gearBag = hero.gear_bag || [];
   const equippedMap = hero.equip || {};
   const equippedIds = new Set(Object.values(equippedMap).filter(Boolean));
+  const presetGearIds = new Set();
+  for (const preset of hero.build_presets || []) {
+    if (!preset?.equip) continue;
+    for (const gid of Object.values(preset.equip)) {
+      if (gid > 0) presetGearIds.add(gid);
+    }
+  }
   const essence = hero.essence || 0;
+  const tideDismantleBonus =
+    hero.tide?.tide?.key === 'iron_vein' ? hero.tide.tide.second_pct || 20 : 0;
 
   const [tab, setTab] = useState(equipRules ? 'forge_gear' : 'refine');
   const [slot, setSlot] = useState('weapon_charm');
@@ -95,6 +114,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const [reforgeFlash, setReforgeFlash] = useState(null);
   const [lockedAffix, setLockedAffix] = useState({});
   const [flash, setFlash] = useState(null);
+  const [bulkGrade, setBulkGrade] = useState(0);
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
 
   const bonus = hero.refine_bonus;
@@ -150,6 +171,30 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
 
   const handleDismantle = async (gearId) => {
     await act('dismantle_gear', { index: gearId });
+  };
+
+  const bulkEligible = gearBag.filter(
+    (g) =>
+      g.quality <= bulkGrade &&
+      !equippedIds.has(g.id) &&
+      !presetGearIds.has(g.id),
+  );
+  const bulkEssencePreview = bulkEligible.reduce(
+    (sum, g) => sum + calcDismantleEssence(g, equipRules, tideDismantleBonus),
+    0,
+  );
+  const bulkGradeOptions = [
+    { grade: 0, label: t('仅凡品') },
+    { grade: 1, label: t('良品及以下') },
+    { grade: 2, label: t('上品及以下') },
+  ];
+
+  const handleBatchDismantle = async () => {
+    if (bulkEligible.length === 0) return;
+    const data = await act('batch_dismantle_gear', { grade: bulkGrade });
+    if (data !== undefined) {
+      setConfirmBulk(false);
+    }
   };
 
   const realmIdx = Math.min(
@@ -386,6 +431,89 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               '注灵强化每次必定成功（最高 +5，每级主副属性 +12%）；2 条及以上副词条可点击词条锁定 1 条再洗练（器魂 +60%、灵石 +50%）。',
             )}
           </p>
+          {sortedBag.length > 0 && (
+            <div
+              className='flex flex-col gap-2 rounded-xl border p-2.5'
+              style={{
+                borderColor: 'var(--wd-line-2, var(--semi-color-border))',
+                background: 'var(--wd-paper-2)',
+              }}
+              data-testid='forge-bulk-dismantle'
+            >
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <strong className='text-xs'>{t('一键批量熔炼')}</strong>
+                <div className='eq-filters'>
+                  {bulkGradeOptions.map((opt) => (
+                    <button
+                      type='button'
+                      key={opt.grade}
+                      data-testid={`forge-bulk-grade-${opt.grade}`}
+                      className={`eq-filter-btn ${bulkGrade === opt.grade ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setBulkGrade(opt.grade);
+                        setConfirmBulk(false);
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <span
+                  className='jn-muted na-tabular-nums'
+                  data-testid='forge-bulk-preview'
+                >
+                  {bulkEligible.length > 0
+                    ? t(
+                        '可熔炼 {{count}} 件（预计 +{{ess}} 器魂；自动跳过穿戴中与方案保护）',
+                        {
+                          count: bulkEligible.length,
+                          ess: bulkEssencePreview,
+                        },
+                      )
+                    : t('暂无符合条件的未穿戴、未受方案保护法器')}
+                </span>
+                {confirmBulk ? (
+                  <div className='eq-btn-group'>
+                    <Button
+                      size='small'
+                      type='danger'
+                      theme='solid'
+                      icon={<Trash2 size={12} />}
+                      data-testid='forge-bulk-confirm'
+                      disabled={busy || bulkEligible.length === 0}
+                      onClick={handleBatchDismantle}
+                    >
+                      {t('确认熔炼（{{count}}件 · +{{ess}}魂）', {
+                        count: bulkEligible.length,
+                        ess: bulkEssencePreview,
+                      })}
+                    </Button>
+                    <Button
+                      size='small'
+                      disabled={busy}
+                      data-testid='forge-bulk-cancel'
+                      onClick={() => setConfirmBulk(false)}
+                    >
+                      {t('取消')}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size='small'
+                    type='danger'
+                    icon={<Trash2 size={12} />}
+                    data-testid='forge-bulk-trigger'
+                    disabled={busy || bulkEligible.length === 0}
+                    onClick={() => setConfirmBulk(true)}
+                  >
+                    {t('一键批量熔炼')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {sortedBag.length === 0 ? (
             <p className='jn-muted'>
               {t('行囊中尚无本命法器，先在器室锻造或挑战强敌、首领获取')}
@@ -394,6 +522,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
             <div className='eq-bag-list'>
               {sortedBag.map((gear) => {
                 const isEquipped = equippedIds.has(gear.id);
+                const isPresetProtected = presetGearIds.has(gear.id);
                 const enh = gear.enhance || 0;
                 const score = computeGearScore(gear);
                 const affixes = gear.affixes || [];
@@ -418,12 +547,11 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                   forge >= 1 &&
                   essence >= (enhCost?.essence || 0) &&
                   canAfford(enhCost?.cost, res);
-                const baseDismantle =
-                  equipRules.dismantle_essence?.[gear.quality] ?? 8;
-                const yieldEss =
-                  baseDismantle +
-                  (gear.realm || 0) * 2 +
-                  enh * Math.floor(baseDismantle / 2);
+                const yieldEss = calcDismantleEssence(
+                  gear,
+                  equipRules,
+                  tideDismantleBonus,
+                );
                 const flashing = reforgeFlash?.id === gear.id;
                 const canReforge =
                   forge >= 1 &&
@@ -457,6 +585,14 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                       >
                         {t('评分 {{n}}', { n: score })}
                       </span>
+                      {isPresetProtected && (
+                        <span
+                          className='eq-score-badge'
+                          data-testid={`reforge-preset-protected-${gear.id}`}
+                        >
+                          {t('方案保护')}
+                        </span>
+                      )}
                       {isEquipped && (
                         <span className='cv-worn'>{t('穿戴中')}</span>
                       )}

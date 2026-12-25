@@ -206,9 +206,9 @@ func (h *Hero) QualityScore(b *Brew) int {
 	return score
 }
 
-// QualityScoreWithSect 是一炉加上宗门丹鼎执事与山门纪事加成后的总品质分(不含随机数)。
+// QualityScoreWithSect 是一炉加上宗门丹鼎执事、山门纪事与离火炼丹阵加成后的总品质分(不含随机数)。
 func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
-	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus()
+	return h.QualityScore(b) + s.OfficerAlchemyBonus(now) + s.ChronicleAlchemyBonus() + s.ArrayAlchemyQuality()
 }
 
 // QualityScoreWithTide 是一炉加上宗门执事、山门纪事与当日天地灵潮(地火丹旺 +12)后的总品质分。

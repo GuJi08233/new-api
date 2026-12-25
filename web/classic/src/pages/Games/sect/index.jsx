@@ -65,6 +65,7 @@ import Alliance from './Alliance';
 import Garden from './Garden';
 import Market from './Market';
 import PathPanel from './PathPanel';
+import { grandArrayEventSentence } from './SectArrayPanel';
 import { dailyPending } from './DailyPanel';
 import {
   SectTextProvider,
@@ -221,6 +222,15 @@ const SectPage = () => {
             fireCelebrate(1);
             float(eventSentence(ev, text, t), 'gold');
             break;
+          case 'grand_array':
+            playSound('win');
+            fireCelebrate(1);
+            float(grandArrayEventSentence(ev, t), 'gold');
+            break;
+          case 'grand_array_stance':
+            playSound('sparkle');
+            float(grandArrayEventSentence(ev, t), 'gain');
+            break;
           case 'mission':
             playSound(ev.n > 0 ? 'coin' : 'lose');
             float(eventSentence(ev, text, t), ev.n > 0 ? 'gold' : 'bad');
@@ -254,7 +264,8 @@ const SectPage = () => {
           default:
         }
         if (!['res', 'pill', 'rare', 'layer'].includes(ev.k)) {
-          const line = eventSentence(ev, text, t);
+          const line =
+            grandArrayEventSentence(ev, t) || eventSentence(ev, text, t);
           if (line) lines.push(line);
         }
       }

@@ -141,6 +141,7 @@ type View struct {
 	PendingStory   *DiscipleStory    `json:"pending_story,omitempty"`
 	Chronicles     []ChronicleEntry  `json:"chronicles"`
 	ChronicleBonus ChronicleBonuses  `json:"chronicle_bonus"`
+	GrandArray     GrandArrayView    `json:"grand_array"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
 }
 
@@ -157,7 +158,7 @@ func (s *Sect) View(now int64) View {
 		NextEventAt: s.NextEventAt, Log: s.Log, Stats: s.Stats, Arena: s.Arena, HallPower: int(math.Round(HallPower(s.Buildings[BuildingHall]))),
 		Garden: s.gardenView(now), Rare: s.Rare, Daily: s.dailyView(),
 		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
-		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), HasOutpost: len(s.Outposts) > 0,
+		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(), HasOutpost: len(s.Outposts) > 0,
 	}
 	hall := s.Buildings[BuildingHall]
 	for _, key := range BuildingOrder {

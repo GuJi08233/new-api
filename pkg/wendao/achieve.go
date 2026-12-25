@@ -6,7 +6,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
 
-// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 32 项服务端核验里程碑。
+// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 36 项服务端核验里程碑。
 // 每项里程碑直接根据 Save 实时状态判定进度与达成状态，领取只发放游戏内修行资源、丹药、灵药或器魂，绝不发游戏币；
 // 关键里程碑在领取后解锁可佩戴称号(Hero.Title)。
 
@@ -71,7 +71,7 @@ type AchieveRules struct {
 	Specs      []AchieveSpec `json:"specs"`
 }
 
-// achieveSpecs 是全部 32 项仙途图鉴里程碑：历练 9、洞府 8、世界 5、宗门 6、秘境 4。
+// achieveSpecs 是全部 36 项仙途图鉴里程碑：历练 9、洞府 11、世界 5、宗门 7、秘境 4。
 var achieveSpecs = []AchieveSpec{
 	// —— 历练 (9) ——
 	{
@@ -166,7 +166,7 @@ var achieveSpecs = []AchieveSpec{
 		},
 	},
 
-	// —— 洞府 (8) ——
+	// —— 洞府 (11) ——
 	{
 		Id: "c_forge_spirit", Category: AchieveCatCave,
 		Reward:  Cost{Stone: 500, Ore: 300},
@@ -310,6 +310,43 @@ var achieveSpecs = []AchieveSpec{
 			return min(sv.Hero.MeridianTotalLevels(), 12), 12
 		},
 	},
+	{
+		Id: "beast_dex_3", Category: AchieveCatCave,
+		Reward: Cost{Stone: 900, Herb: 500},
+		Rare:   map[string]int{RareFruit: 1},
+		Title:  "beast_walker",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 3
+			}
+			return min(len(sv.Hero.BeastDex), 3), 3
+		},
+	},
+	{
+		Id: "beast_dex_all", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 3600, Herb: 1800, Rep: 180},
+		Rare:    map[string]int{RareLotus: 1},
+		Essence: 120,
+		Title:   "beast_sovereign",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 6
+			}
+			return min(len(sv.Hero.BeastDex), 6), 6
+		},
+	},
+	{
+		Id: "build_preset", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 800, Ore: 400},
+		Essence: 80,
+		Title:   "myriad_dao",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			return min(sv.Hero.SavedBuildPresetCount(), 1), 1
+		},
+	},
 
 	// —— 世界 (5) ——
 	{
@@ -390,7 +427,7 @@ var achieveSpecs = []AchieveSpec{
 		},
 	},
 
-	// —— 宗门 (6) ——
+	// —— 宗门 (7) ——
 	{
 		Id: "s_found_sect", Category: AchieveCatSect,
 		Reward: Cost{Stone: 500, Herb: 300, Ore: 200, Rep: 50},
@@ -459,6 +496,15 @@ var achieveSpecs = []AchieveSpec{
 				return 5, 5
 			}
 			return min(sv.Sect.Arena.SeasonWins, 5), 5
+		},
+	},
+	{
+		Id: "grand_array", Category: AchieveCatSect,
+		Reward: Cost{Stone: 1800, Ore: 900, Rep: 120},
+		Pills:  map[string]int{PillQi: 2},
+		Title:  "array_grandmaster",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Sect != nil && sv.Sect.GrandArray != nil && sv.Sect.GrandArray.Level >= 1), 1
 		},
 	},
 
@@ -533,7 +579,7 @@ func bestRiftFloors(sv *Save) int {
 	return best / doufa.FloorSteps
 }
 
-// AchieveRulesOf 返回 32 项图鉴规则供前端读取。
+// AchieveRulesOf 返回 36 项图鉴规则供前端读取。
 func AchieveRulesOf() AchieveRules {
 	specs := make([]AchieveSpec, len(achieveSpecs))
 	copy(specs, achieveSpecs)
@@ -543,7 +589,7 @@ func AchieveRulesOf() AchieveRules {
 	}
 }
 
-// AchieveView 按当前存档状态核验全部 32 项图鉴进度、可领数量与已解锁称号。
+// AchieveView 按当前存档状态核验全部 36 项图鉴进度、可领数量与已解锁称号。
 func AchieveView(sv *Save) *AchieveOverview {
 	if sv == nil {
 		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}
