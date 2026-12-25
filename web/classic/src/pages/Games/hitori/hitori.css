@@ -1,0 +1,576 @@
+.hitori-page {
+  --ink: #153c38;
+  --muted: #52635b;
+  --jade: #116555;
+  --clay: #a93623;
+  --line: #d8d3bf;
+  --paper: #fffcf1;
+  --serif: Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+  --fibers:
+    repeating-linear-gradient(12deg, #b29d7108 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-36deg, #a08d6208 0 1px, transparent 1px 7px);
+  color-scheme: light;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  min-height: 100%;
+  background:
+    var(--fibers), radial-gradient(ellipse at 85% 0, #faf6e6, transparent 65%),
+    linear-gradient(135deg, #d8e5db, #eeecda 60%, #e7e1c9);
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .hitori-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hitori-page *,
+.hitori-page *::before,
+.hitori-page *::after {
+  box-sizing: border-box;
+}
+.hitori-page :is(h1, h2, h3, p, ol) {
+  margin: 0;
+  color: inherit;
+}
+.hitori-page p {
+  color: var(--muted);
+}
+.hitori-page :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hitori-page button {
+  transition:
+    color 140ms,
+    background-color 140ms,
+    box-shadow 140ms,
+    border-color 140ms;
+}
+.hitori-page button:disabled {
+  cursor: default;
+}
+.hitori-page button:disabled:not(.hitori-cell) {
+  opacity: 0.52;
+}
+.hitori-page :is(a, button):focus-visible {
+  outline: 3px solid #1d8078;
+  outline-offset: 2px;
+}
+.hitori-page svg {
+  flex-shrink: 0;
+}
+.hitori-bar,
+.hitori-content {
+  width: min(1060px, 100% - 44px);
+  margin-inline: auto;
+}
+.hitori-bar,
+.hitori-bar span,
+.hitori-brand,
+.hitori-best,
+.hitori-side :is(h2, h3),
+.hitori-stats,
+.hitori-checks span,
+.hitori-result strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hitori-bar {
+  padding: 12px 0;
+  border-bottom: 1px solid #16463b30;
+  font-size: 14px;
+}
+.hitori-bar a {
+  padding-right: 16px;
+}
+.hitori-brand {
+  padding-left: 20px;
+  border-left: 1px solid #16463b38;
+  font: 700 20px var(--serif);
+  margin-right: auto;
+}
+.hitori-bar span {
+  font-weight: 650;
+}
+.hitori-bar span svg {
+  color: #946124;
+}
+.hitori-page > p,
+.hitori-page main > p,
+.hitori-pending {
+  padding: 12px;
+  text-align: center;
+}
+.hitori-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 34%);
+  gap: 26px;
+  align-items: start;
+  padding: 24px 0 40px;
+}
+.hitori-stage,
+.hitori-side {
+  background: var(--fibers), var(--paper);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px #153c381c,
+    0 12px 38px #173d3220,
+    inset 0 0 0 1px #9063182b;
+}
+.hitori-intro {
+  text-align: center;
+  padding: 0 28px 42px;
+  overflow: hidden;
+}
+.hitori-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(175px, 24vh, 226px);
+  margin: 0 -28px;
+  isolation: isolate;
+  background: linear-gradient(#f8eed4, transparent);
+}
+.hitori-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(black 40%, transparent);
+  z-index: -1;
+}
+.hitori-sample {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 139px;
+  padding: 5px;
+  transform: rotate(-7deg);
+  border-radius: 10px;
+  background: #1d5047;
+  box-shadow:
+    0 4px #103832,
+    0 14px 20px #1d504745,
+    inset 0 0 0 2px #ad965f;
+}
+.hitori-sample b,
+.hitori-board .hitori-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font: 600 24px/1 var(--serif);
+  background: var(--fibers), linear-gradient(140deg, #fffdf3, #f6edd6);
+  box-shadow: inset 0 0 0 0.5px #aa9e80;
+  border-radius: 2px;
+  color: #153731;
+}
+.hitori-intro h1 {
+  font: bold clamp(32px, 4vw, 42px)/1.25 var(--serif);
+  letter-spacing: 0.045em;
+}
+.hitori-intro h1::after {
+  content: '';
+  display: block;
+  margin: 13px auto;
+  width: 40px;
+  height: 3px;
+  background: #bc5036;
+  border-radius: 60% 12% 80% 10%;
+  transform: rotate(-2deg);
+}
+.hitori-intro > p {
+  max-width: 420px;
+  margin: 0 auto;
+  line-height: 1.75;
+}
+.hitori-levels,
+.hitori-actions {
+  max-width: 448px;
+  margin-inline: auto;
+  gap: 10px;
+}
+.hitori-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 30px 16px;
+}
+.hitori-levels button,
+.hitori-actions button,
+.hitori-pending button {
+  background: #fffcf3;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px #153c380d;
+  padding: 8px;
+}
+.hitori-levels button {
+  position: relative;
+  flex-direction: column;
+  gap: 4px;
+  padding: 17px 5px;
+  font-size: 14px;
+}
+.hitori-levels strong {
+  font: 600 24px/1.2 var(--serif);
+}
+.hitori-levels button[aria-pressed='true'] {
+  color: #0b5e50;
+  background-color: #e2f0e5;
+  border-color: var(--jade);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.hitori-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hitori-actions button {
+  flex: 1 1 22%;
+}
+.hitori-actions p {
+  flex-basis: 100%;
+}
+.hitori-page button.hitori-primary {
+  background: linear-gradient(125deg, #217061, #0b5047);
+  color: #fffbed;
+  box-shadow:
+    inset 0 1px #ffffff30,
+    0 3px 8px #14584524;
+  border: 1px solid #114c42;
+  flex-grow: 1.5;
+  padding: 10px;
+}
+.hitori-intro .hitori-primary {
+  min-height: 52px;
+  font-size: 17px;
+}
+.hitori-page [role='alert'] {
+  color: var(--clay);
+  margin-top: 12px;
+}
+.hitori-side {
+  padding: 0 24px;
+  background: #fffdf4bc;
+  font-size: 14px;
+}
+.hitori-side section {
+  padding-block: 20px;
+}
+.hitori-side section + section {
+  border-top: 1px solid var(--line);
+}
+.hitori-side h2 {
+  font: 700 19px/1.3 var(--serif);
+  margin-bottom: 12px;
+}
+.hitori-side h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 10px 0 4px;
+}
+.hitori-side ol {
+  list-style: none;
+  padding: 0;
+  counter-reset: rule;
+}
+.hitori-side li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 9px;
+}
+.hitori-side li::before {
+  counter-increment: rule;
+  content: counter(rule);
+  flex: 0 0 22px;
+  line-height: 22px;
+  font-family: var(--serif);
+  color: var(--jade);
+  text-align: center;
+  border: 1px solid #618e82;
+  border-radius: 50%;
+}
+.hitori-tip {
+  background: #e6eddf;
+  border-radius: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+}
+.hitori-tip h3 {
+  margin-top: 0;
+  color: var(--jade);
+}
+.hitori-side strong {
+  display: block;
+  color: #966021;
+  font-size: 21px;
+  margin-bottom: 4px;
+}
+.hitori-side p + p {
+  margin-top: 5px;
+}
+.hitori-best {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.hitori-round {
+  padding: 14px 22px 22px;
+}
+.hitori-play {
+  width: min(100%, clamp(332px, 100dvh - 410px, 478px));
+  margin-inline: auto;
+}
+.hitori-stats {
+  margin-bottom: 15px;
+  font-size: 14px;
+}
+.hitori-stats span {
+  margin-left: auto;
+  font-weight: 600;
+}
+.hitori-stats b {
+  font: 600 17px var(--serif);
+}
+.hitori-board {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(44px, 1fr));
+  user-select: none;
+  border-radius: 3px;
+  background: #a49472;
+  box-shadow:
+    0 0 0 2px #c4ab72,
+    0 0 0 7px #234e45,
+    0 0 0 8px #143a32,
+    0 10px 16px #183e343d;
+  container-type: inline-size;
+}
+.hitori-board .hitori-cell {
+  width: 100%;
+  font-size: clamp(22px, 50cqi / var(--size), 38px);
+  -webkit-tap-highlight-color: transparent;
+}
+.hitori-board .is-duplicate {
+  color: var(--clay);
+  background: var(--fibers), linear-gradient(145deg, #fff6e5, #fbdccc);
+}
+.hitori-board .is-duplicate::after {
+  content: '';
+  position: absolute;
+  bottom: 8%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.hitori-board .is-isolated {
+  background:
+    repeating-linear-gradient(-45deg, #deb3645c 0 3px, transparent 3px 8px),
+    #fff2cc;
+  box-shadow: inset 0 0 0 1.5px #a16b1e;
+}
+.hitori-board .is-black,
+.hitori-sample .is-black {
+  background:
+    radial-gradient(ellipse at 26% -10%, #48736a, transparent 60%),
+    linear-gradient(150deg, #183b36, #081b1d 68%, #254c47);
+  color: #b4c6ba;
+  box-shadow:
+    inset 0 0 0 2px #0d2a27,
+    inset 0 3px 3px #d0f4d47a;
+  border-radius: 9%;
+}
+.hitori-board .is-adjacent {
+  color: #ffdfbc;
+  box-shadow: inset 0 0 0 3px #ff7756;
+}
+.hitori-board .is-adjacent::after {
+  content: '!';
+  position: absolute;
+  right: 11%;
+  top: 9%;
+  font: bold 14px/1 sans-serif;
+  color: #ff9475;
+}
+.hitori-page .is-circle::before {
+  content: '';
+  position: absolute;
+  inset: 12% 13% 12% 11%;
+  border: 2px solid #23796c;
+  border-left-width: 4px;
+  border-radius: 48% 54% 47% 55%;
+  transform: rotate(-20deg);
+}
+.hitori-page .hitori-sample .is-circle::before {
+  border-color: #c94b31;
+}
+.hitori-board .hitori-cell:focus-visible {
+  outline: 3px solid #297bdb;
+  outline-offset: -4px;
+  z-index: 1;
+}
+.hitori-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 25px 0 9px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.hitori-checks span {
+  border-radius: 8px;
+  justify-content: center;
+  padding: 8px 4px;
+  gap: 5px;
+}
+.hitori-checks .is-ok {
+  color: #11574a;
+  background: #e2efdf;
+}
+.hitori-checks .is-warning {
+  color: #982c18;
+  background: #f9e1d3;
+}
+.hitori-guide,
+.hitori-hint,
+.hitori-result {
+  font-size: 14px;
+  text-align: center;
+}
+.hitori-page .hitori-guide {
+  margin-bottom: 12px;
+}
+.hitori-page .hitori-hint {
+  margin-top: 12px;
+}
+.hitori-result strong {
+  justify-content: center;
+  font: bold 22px var(--serif);
+  color: var(--jade);
+  margin: 16px 0 6px;
+}
+.hitori-result button {
+  width: 100%;
+  margin-top: 12px;
+}
+@media (hover: hover) {
+  .hitori-page button:not(.hitori-cell, :disabled):hover,
+  .hitori-bar a:hover {
+    color: var(--jade);
+    border-color: var(--jade);
+    background-color: #e1ecdf;
+  }
+  .hitori-page button.hitori-primary:not(:disabled):hover {
+    color: white;
+    background: #0c483e;
+  }
+  .hitori-board button.hitori-cell:not(:disabled, :focus-visible):hover {
+    outline: 2px solid #568d81;
+    outline-offset: -3px;
+  }
+  .hitori-board button.is-black:not(:disabled):hover {
+    color: white;
+  }
+}
+@media (max-width: 820px) {
+  .hitori-content,
+  .hitori-bar {
+    width: min(596px, 100% - 28px);
+  }
+  .hitori-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-top: 14px;
+  }
+  .hitori-bar {
+    padding: 6px 0;
+  }
+  .hitori-brand {
+    font-size: 17px;
+    padding-left: 10px;
+  }
+  .hitori-bar a {
+    padding-right: 0;
+  }
+  .hitori-play {
+    width: min(100%, 442px);
+  }
+}
+@media (max-width: 500px) {
+  .hitori-brand {
+    display: none;
+  }
+  .hitori-bar a {
+    margin-right: auto;
+  }
+  .hitori-round {
+    padding: 4px 13px 18px;
+  }
+  .hitori-stats {
+    margin-bottom: 12px;
+  }
+  .hitori-intro {
+    padding: 0 14px 28px;
+  }
+  .hitori-levels,
+  .hitori-actions {
+    gap: 6px;
+  }
+  .hitori-levels strong {
+    font-size: 20px;
+  }
+  .hitori-actions button,
+  .hitori-checks span {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    padding: 8px 3px;
+  }
+  .hitori-intro .hitori-actions button {
+    flex-direction: row;
+    font-size: 15px;
+  }
+  .hitori-side {
+    padding: 0 18px;
+  }
+}
+@media (max-width: 365px) {
+  .hitori-content {
+    width: 100%;
+  }
+  .hitori-page .hitori-round {
+    padding-inline: 5px;
+    border-radius: 0;
+  }
+  .hitori-board {
+    box-shadow:
+      0 0 0 1px #c4ab72,
+      0 0 0 4px #234e45;
+  }
+  .hitori-side,
+  .hitori-intro {
+    margin-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hitori-page button {
+    transition: none;
+  }
+}

@@ -54,6 +54,7 @@ export const GAME_PAGES = {
   nurikabe: lazy(() => import('./nurikabe')),
   futoshiki: lazy(() => import('./futoshiki')),
   mosaic: lazy(() => import('./mosaic')),
+  hitori: lazy(() => import('./hitori')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

@@ -1359,6 +1359,55 @@ export const MosaicIcon = createGameIcon('MosaicIcon', (id) => (
   </>
 ));
 
+
+// 数一谜题：宣纸上的墨玉方块和朱砂圈。
+export const HitoriIcon = createGameIcon('HitoriIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}jade`} x2='.7' y2='1'>
+        <stop stopColor='#388375' />
+        <stop offset='1' stopColor='#0b2b30' />
+      </linearGradient>
+      <linearGradient id={`${id}paper`} x2='.35' y2='1'>
+        <stop stopColor='#fffcdf' />
+        <stop offset='1' stopColor='#eacc91' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}jade)`} />
+    <rect
+      x='3.5'
+      y='3.5'
+      width='25'
+      height='25'
+      rx='4.5'
+      fill={`url(#${id}paper)`}
+    />
+    <path d='M16 4v24M4 16h24' stroke='#9d8050' strokeWidth='.8' />
+    <g fill={`url(#${id}jade)`}>
+      <rect x='17' y='4.6' width='10.4' height='10.4' rx='2' />
+      <rect x='4.6' y='17' width='10.4' height='10.4' rx='2' />
+    </g>
+    <path
+      d='M18.5 9V7q0-1 1-1H24M6 22v-2.6q0-1 1-1h4'
+      stroke='#85afa2'
+      strokeLinecap='round'
+    />
+    <path
+      d='M8.2 8.4c.5-2.3 4.7-1.8 3.2.8l-3.2 3.4h3.6M20.5 20h1.9c1.9 0 2 2.4 0 2.4h-1 1c2 0 2 2.6 0 2.6h-2'
+      stroke='#142f32'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+    <path
+      d='M13 6.2C9 2.8 3.9 6.7 5 11c1.6 6.1 11 3.8 9.4-2.1-.3-1.2-1.5-2.4-3.1-2.8'
+      stroke='#cb462c'
+      strokeWidth='1.5'
+      strokeLinecap='round'
+    />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3829,6 +3878,7 @@ export const BESPOKE_GAME_ICONS = {
   nurikabe: NurikabeIcon,
   futoshiki: FutoshikiIcon,
   mosaic: MosaicIcon,
+  hitori: HitoriIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
