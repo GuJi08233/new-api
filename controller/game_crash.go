@@ -57,7 +57,7 @@ func init() {
 		Resumable: gameRoundResumable(gameCrash),
 		Routes: func(group *gin.RouterGroup) {
 			group.GET("/round", middleware.GamePollRateLimit("crash-round"), GetCrashRound)
-			group.POST("/start", middleware.GameSpinRateLimit("crash-start"), StartCrash)
+			group.POST("/start", middleware.GameWagerStartRateLimit("crash-start"), StartCrash)
 			group.POST("/cashout", middleware.GameActionRateLimit("crash-cashout"), CashoutCrash)
 		},
 	})
