@@ -80,6 +80,11 @@ export const getGameLevelNames = (t) => ({
   flood: ['8×8', '10×10', '12×12'],
   pipes: ['5×5', '7×7', '9×9'],
   solitaire: [t('games.solitaire.classic'), t('games.solitaire.challenge')],
+  mahjong: [
+    t('games.mahjong.pagoda'),
+    t('games.mahjong.pyramid'),
+    t('games.mahjong.tortoise'),
+  ],
   wordle: [
     t('games.wordle.classic'),
     t('games.wordle.advanced'),
@@ -127,6 +132,7 @@ export const GAME_ORDER = [
   'klotski',
   'solitaire',
   'spire',
+  'mahjong',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -194,6 +200,7 @@ export const GAME_SECTIONS = [
       'pipes',
       'wordle',
       'klotski',
+      'mahjong',
     ],
   },
   {
@@ -499,6 +506,14 @@ export const getGameMetaMap = (t) => ({
     kind: 'skill',
     name: t('games.solitaire.name'),
     description: t('games.solitaire.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
+  },
+  mahjong: {
+    kind: 'skill',
+    name: t('games.mahjong.name'),
+    description: t('games.mahjong.description'),
     score: 'level',
     scoreName: t('难度'),
     isNew: true,

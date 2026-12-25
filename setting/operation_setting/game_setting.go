@@ -100,6 +100,7 @@ type GameSetting struct {
 	Klotski     SkillRule `json:"klotski"`
 	Solitaire   SkillRule `json:"solitaire"`
 	Spire       SkillRule `json:"spire"`
+	Mahjong     SkillRule `json:"mahjong"`
 	// Wendao 是问道的开关与九幽秘境的领奖规则；WendaoTournament 是问道里宗门大比的开关与领奖规则。
 	Wendao           SkillRule `json:"wendao"`
 	WendaoTournament SkillRule `json:"wendao_tournament"`
@@ -318,6 +319,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
 	"spire":       {Kind: GameKindSkill},
+	"mahjong":     {Kind: GameKindSkill, MaxTierScore: 3},
 	// 问道：九幽秘境的成绩是打通的重数，奖励档位最多填到 30 重；
 	// 宗门大比的成绩是连胜场数，最多五场，与 pkg/wendao.MaxTierScore 一致。
 	"wendao":            {Kind: GameKindSkill, MaxTierScore: 30},
@@ -668,22 +670,22 @@ func DefaultGameSetting() *GameSetting {
 		SubscriptionEnabled:         true,
 		SubscriptionRequireUnlocked: true,
 		WithdrawEnabled:             false,
-		WithdrawDailyLimit: 1000,
-		WithdrawMinAmount:  1,
-		WithdrawMaxAmount:  100,
-		ChainId:            11155111,
-		RpcUrl:             "https://ethereum-sepolia-rpc.publicnode.com",
-		TokenAddress:       "0x64bf89340562AB4fE829a481E6797B012664425B",
-		TokenSymbol:        "✦",
-		TokenDecimals:      0,
-		ExplorerUrl:        "https://sepolia.etherscan.io",
+		WithdrawDailyLimit:          1000,
+		WithdrawMinAmount:           1,
+		WithdrawMaxAmount:           100,
+		ChainId:                     11155111,
+		RpcUrl:                      "https://ethereum-sepolia-rpc.publicnode.com",
+		TokenAddress:                "0x64bf89340562AB4fE829a481E6797B012664425B",
+		TokenSymbol:                 "✦",
+		TokenDecimals:               0,
+		ExplorerUrl:                 "https://sepolia.etherscan.io",
 		// 成功和失败都可能被浅层的区块重组推翻，而失败时的退款一旦发出就收不回来，默认等 3 个区块再下结论。
 		Confirmations: 3,
 
 		// 游戏默认都不开放，由管理员在游戏管理页逐个开启上线。技巧游戏每个每天只发 1 个游戏币，当天在这个游戏里累计玩满
 		// 2 到 5 分钟(按游戏节奏定)才能领；难度类游戏(扫雷、数独、记忆翻牌、数字华容道)的成绩是赢下的难度。
-		Tetris:      dailyCoinRule(5000, 180),
-		Game2048:    dailyCoinRule(6000, 180),
+		Tetris:   dailyCoinRule(5000, 180),
+		Game2048: dailyCoinRule(6000, 180),
 		Suika: SkillRule{
 			DailyRewards:      1,
 			MinSecondsPerCoin: 180,
@@ -721,6 +723,7 @@ func DefaultGameSetting() *GameSetting {
 		Klotski:     dailyCoinRule(2, 180),
 		Solitaire:   dailyCoinRule(1, 180),
 		Spire:       dailyCoinRule(600, 180),
+		Mahjong:     dailyCoinRule(3, 180),
 		// 问道的秘境一轮要玩很久，打败第一重首领就能领，时长按免费游戏的上限 5 分钟。问道本身默认关闭；宗门大比随问道
 		// 一起开放，连胜三场领 1 个游戏币：照着对手亮出的招式应对基本都能做到，乱点很难。
 		Wendao:           dailyCoinRule(1, 300),
@@ -846,6 +849,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Solitaire, true
 	case "spire":
 		return s.Spire, true
+	case "mahjong":
+		return s.Mahjong, true
 	case "wendao":
 		return s.Wendao, true
 	case "wendao_tournament":

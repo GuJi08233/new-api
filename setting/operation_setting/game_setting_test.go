@@ -64,7 +64,7 @@ func TestValidateGameOption(t *testing.T) {
 	// 最多两位小数，难度类游戏(扫雷)的成绩不超过最高难度。
 	for game, cases := range map[string]map[string]bool{
 		"wordle": {
-			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}]}`:  true,
+			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}]}`: true,
 			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}]}`: false,
 		},
 		"tetris": {
@@ -236,7 +236,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 41, checked, "34 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 42, checked, "35 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingBubble(t *testing.T) {
@@ -336,4 +336,21 @@ func TestGameSettingSpire(t *testing.T) {
 	assert.Equal(t, 0.0, rule.Reward(599))
 	assert.Equal(t, 1.0, rule.Reward(600))
 	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+}
+
+func TestGameMahjongRewardTiers(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("mahjong"))
+	setting.Mahjong.Enabled = true
+	assert.True(t, setting.GameEnabled("mahjong"))
+	assert.Equal(t, 3, GameMaxTierScores()["mahjong"])
+	rule, ok := setting.SkillRuleOf("mahjong")
+	require.True(t, ok)
+	assert.Equal(t, setting.Mahjong, rule)
+	assert.Equal(t, 0.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	key := GameSettingPrefix + "mahjong"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1},{"score":3,"coins":2}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
 }

@@ -2358,3 +2358,64 @@ test('Alliance Heartwish has all labels and matching placeholders in seven local
     }
   }
 });
+
+test('Mahjong translations stay aligned and non-Chinese locales have no Chinese source fallback', () => {
+  const keys = [
+    'name',
+    'description',
+    'pagoda',
+    'pyramid',
+    'tortoise',
+    'board',
+    'remaining',
+    'points',
+    'combo',
+    'undo',
+    'shuffle',
+    'hint',
+    'showFree',
+    'hideFree',
+    'quit',
+    'tip',
+    'deadlock',
+    'retry',
+    'how',
+    'freeRule',
+    'shuffleRule',
+    'undoRule',
+    'won',
+    'lost',
+    'layout',
+  ]
+    .map((key) => `games.mahjong.${key}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.mahjong.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /麻将|麻將|叠牌|疊牌|重排|撤回|自由牌|配对|配對|剩余|剩餘|连击|連擊|牌阵|牌陣/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -2673,6 +2673,58 @@ export const SpireIcon = createGameIcon('SpireIcon', (id) => (
   </>
 ));
 
+export const MahjongIcon = createGameIcon('MahjongIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}jade`} x1='0' y1='0' x2='1' y2='1'>
+        <stop stopColor='#fffceb' />
+        <stop offset='.6' stopColor='#d9c99d' />
+        <stop offset='1' stopColor='#8e7b57' />
+      </linearGradient>
+      <linearGradient id={`${id}ink`} x1='0' y1='0' x2='1' y2='1'>
+        <stop stopColor='#d44d3b' />
+        <stop offset='1' stopColor='#8d1f31' />
+      </linearGradient>
+    </defs>
+    <path d='M5 7 27 5l2 4v17l-3 2H7l-3-3V10Z' fill='#806d4c' opacity='.8' />
+    <rect
+      x='5'
+      y='4'
+      width='21'
+      height='23'
+      rx='3'
+      fill={`url(#${id}jade)`}
+      stroke='#fff8d6'
+      strokeWidth='.8'
+    />
+    <text
+      x='15.5'
+      y='19'
+      textAnchor='middle'
+      fontSize='12'
+      fontWeight='700'
+      fontFamily='serif'
+      fill={`url(#${id}ink)`}
+    >
+      万
+    </text>
+    <path
+      d='M7 7h16'
+      stroke='white'
+      strokeOpacity='.55'
+      strokeLinecap='round'
+    />
+    <circle
+      cx='25.5'
+      cy='7'
+      r='2.3'
+      fill='#b98c36'
+      stroke='#ffedaf'
+      strokeWidth='.7'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2729,4 +2781,5 @@ export const BESPOKE_GAME_ICONS = {
   klotski: KlotskiIcon,
   solitaire: SolitaireIcon,
   spire: SpireIcon,
+  mahjong: MahjongIcon,
 };
