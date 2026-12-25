@@ -67,6 +67,7 @@ func journeyInfo() gin.H {
 		"elixir":                wendao.ElixirRulesOf(),
 		"beast":                 wendao.BeastRulesOf(),
 		"beast_bonds":           wendao.BeastBondRulesOf(),
+		"beast_patrol":          wendao.BeastPatrolRulesOf(),
 		"weekly":                wendao.WeeklyRulesOf(),
 		"tower":                 wendao.TowerRulesOf(),
 		"road":                  wendao.RoadRulesOf(),
@@ -205,7 +206,8 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh":
+			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
+				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol":
 				if requestId == "" {
 					return wendao.ErrAction
 				}

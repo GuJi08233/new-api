@@ -1,0 +1,124 @@
+.beast-patrol-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+}
+.beast-patrol-head,
+.beast-patrol-slot-head,
+.beast-patrol-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.beast-patrol-head .cv-room-desc {
+  margin: 2px 0 0;
+}
+.beast-patrol-limit,
+.beast-patrol-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+.beast-patrol-tag {
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-weight: 700;
+}
+.beast-patrol-tag.is-empty {
+  background: var(--wd-paper);
+  color: var(--wd-ink-3);
+}
+.beast-patrol-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+.beast-patrol-slot {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 10px;
+  background: var(--wd-paper);
+}
+.beast-patrol-slot.is-running {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-gold, #b07a22) 55%,
+    var(--wd-line-2, #ccc)
+  );
+}
+.beast-patrol-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+.beast-patrol-field select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+}
+.beast-patrol-countdown {
+  margin: 0;
+  color: var(--wd-gold, #9a6614);
+  font-weight: 700;
+}
+.beast-patrol-frozen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  color: var(--wd-ink-3);
+  font-size: 11px;
+}
+.beast-patrol-preview {
+  color: var(--wd-ink-2);
+}
+.beast-patrol-button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--wd-line-2, #ccc);
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  cursor: pointer;
+  font-size: 12px;
+}
+.beast-patrol-button.is-primary {
+  border-color: var(--wd-red);
+  background: var(--wd-red);
+  color: #fff;
+}
+.beast-patrol-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+[data-motion='lite'] .beast-patrol-panel *,
+.beast-patrol-panel[data-motion='lite'] * {
+  animation: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .beast-patrol-panel * {
+    animation: none;
+    transition: none;
+  }
+}

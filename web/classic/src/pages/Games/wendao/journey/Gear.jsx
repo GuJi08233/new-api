@@ -288,6 +288,9 @@ const Gear = ({
               : '';
             const beastObj =
               preset?.beast > 0 ? beastById.get(preset.beast) : null;
+            const patrolling = hero.beast_patrols?.some(
+              (patrol) => patrol.beast_id === preset?.beast,
+            );
             const beastLabel =
               preset?.beast > 0
                 ? beastObj?.name ||
@@ -323,6 +326,7 @@ const Gear = ({
                     )}
                     <span className='jn-muted'>
                       {t('灵兽：{{name}}', { name: beastLabel })}
+                      {patrolling && ` · ${t('wendao.beastPatrol.patrolling')}`}
                     </span>
                   </div>
                 ) : (
@@ -356,7 +360,7 @@ const Gear = ({
                       <Button
                         size='small'
                         theme='solid'
-                        disabled={busy}
+                        disabled={busy || !!patrolling}
                         data-testid={`build-preset-apply-${idx}`}
                         onClick={() =>
                           act('apply_build_preset', { index: idx })

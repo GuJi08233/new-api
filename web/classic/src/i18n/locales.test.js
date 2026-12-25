@@ -278,6 +278,39 @@ test('Dao Card keys and placeholders match in all seven locales without untransl
   }
 });
 
+describe('Round 10 spirit beast patrol locale invariants', () => {
+  test('all seven locales expose the same translated beast patrol namespace', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    const keys = Object.keys(locales.en).filter((key) =>
+      key.startsWith('wendao.beastPatrol.'),
+    );
+    expect(keys).toHaveLength(23);
+    for (const lang of LOCALES) {
+      const ownKeys = Object.keys(locales[lang]).filter((key) =>
+        key.startsWith('wendao.beastPatrol.'),
+      );
+      expect([...ownKeys].sort()).toEqual([...keys].sort());
+      for (const key of keys) {
+        expect(typeof locales[lang][key]).toBe('string');
+        expect(locales[lang][key].trim().length).toBeGreaterThan(0);
+        expect(interpolationVariables(locales[lang][key])).toEqual(
+          interpolationVariables(locales.en[key]),
+        );
+        // Japanese uses native kanji. Check for untranslated Chinese terms separately.
+        if (lang === 'ja') {
+          expect(locales[lang][key]).not.toMatch(
+            /灵兽|靈獸|灵脉|靈脈|巡游|觉醒|游戏币|遊戲幣|宝藏|寶藏/,
+          );
+        } else if (lang !== 'zh-CN' && lang !== 'zh-TW') {
+          expect(locales[lang][key]).not.toMatch(/[\u4e00-\u9fff]/);
+        }
+      }
+    }
+  });
+});
+
 // Keep the Round 7 key list independent of locale contents and ordering.
 const ROUND7_KEYS = [
   '30秒测伤',

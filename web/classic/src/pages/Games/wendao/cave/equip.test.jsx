@@ -965,7 +965,9 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
         beast: 11,
       },
       null,
+      { name: '巡游中', beast: 12 },
     ];
+    hero.beast_patrols = [{ id: 1, beast_id: 12 }];
 
     await act(async () => {
       rendered = create(
@@ -1010,6 +1012,16 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
         'data-testid': 'bag-preset-protected-1',
       }),
     ).toHaveLength(0);
+
+    // 只有引用巡游灵兽的方案禁用切换。
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'build-preset-apply-2' }).props
+        .disabled,
+    ).toBe(true);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'build-preset-apply-0' }).props
+        .disabled,
+    ).toBe(false);
 
     // 一键切换方案 0
     await act(async () => {

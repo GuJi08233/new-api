@@ -185,6 +185,11 @@ export const Bar = ({ value, max, kind = '' }) => {
 export function eventSentence(ev, text, t) {
   const who = ev.who ? text.name(ev.who) : '';
   switch (ev.k) {
+    case 'hero_beast_patrol_claim':
+      return t('wendao.beastPatrol.claimed', {
+        id: ev.n,
+        site: t(`wendao.beastPatrol.site.${ev.s}`),
+      });
     case 'built':
       return t('{{name}}升到 {{level}} 级', {
         name: text.buildings[ev.s]?.name,

@@ -64,6 +64,9 @@ type Hero struct {
 	BeastDex  map[string]int `json:"beast_dex,omitempty"`
 	// BestBeastAwaken 是任意圣兽历史最高觉醒重数，放生后保留。
 	BestBeastAwaken int `json:"best_beast_awaken,omitempty"`
+	// BeastPatrols 是最多两支灵兽寻宝巡游，旧存档缺失时按空列表处理。
+	BeastPatrols    []BeastPatrol `json:"beast_patrols,omitempty"`
+	NextBeastPatrol int           `json:"next_beast_patrol,omitempty"`
 	// Weekly 是这一周的周天试炼(weekly.go)，打败第一章首领之前为 nil。
 	Weekly *Weekly `json:"weekly,omitempty"`
 	// Tower 是每周轮换双词缀的星渊无尽塔进度(tower.go)。
@@ -146,27 +149,29 @@ type HeroStats struct {
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
-	Type    string   `json:"action"`
-	Class   string   `json:"class"`
-	Node    string   `json:"node"`
-	Team    []int    `json:"team"`
-	Item    string   `json:"item"`
-	Count   int      `json:"count"`
-	Deck    []int    `json:"deck"`
-	Relics  []string `json:"relics"`
-	Card    int      `json:"card"`
-	UsePill bool     `json:"use_pill"`
-	Move    string   `json:"move"`
-	Target  int      `json:"target"`
-	Choice  *int     `json:"choice"`
-	SparkId string   `json:"spark_id,omitempty"`
-	Potion  int      `json:"potion"`
-	Fire    string   `json:"fire"`
-	Index   int      `json:"index"`
-	Grade   int      `json:"grade"`
-	Beast   int      `json:"beast"`
-	Name    string   `json:"name"`
-	Option  string   `json:"option"`
+	Type     string   `json:"action"`
+	Class    string   `json:"class"`
+	Node     string   `json:"node"`
+	Team     []int    `json:"team"`
+	Item     string   `json:"item"`
+	Count    int      `json:"count"`
+	Deck     []int    `json:"deck"`
+	Relics   []string `json:"relics"`
+	Card     int      `json:"card"`
+	UsePill  bool     `json:"use_pill"`
+	Move     string   `json:"move"`
+	Target   int      `json:"target"`
+	Choice   *int     `json:"choice"`
+	SparkId  string   `json:"spark_id,omitempty"`
+	Potion   int      `json:"potion"`
+	Fire     string   `json:"fire"`
+	Index    int      `json:"index"`
+	Grade    int      `json:"grade"`
+	Beast    int      `json:"beast"`
+	Site     string   `json:"site,omitempty"`
+	PatrolId int      `json:"patrol_id,omitempty"`
+	Name     string   `json:"name"`
+	Option   string   `json:"option"`
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
@@ -255,6 +260,12 @@ func (h *Hero) normalize() {
 	}
 	if h.Beasts == nil {
 		h.Beasts = []*Beast{}
+	}
+	if h.BeastPatrols == nil {
+		h.BeastPatrols = []BeastPatrol{}
+	}
+	for _, patrol := range h.BeastPatrols {
+		h.NextBeastPatrol = max(h.NextBeastPatrol, patrol.Id)
 	}
 	// 已放生的灵兽仍可能被旧出战配置或配装方案引用，不能把它的编号分给新蛋。
 	h.NextBeast = max(0, h.NextBeast, h.BeastOut)
@@ -811,6 +822,12 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		err = h.renameBeast(a.Beast, a.Name)
 	case "release":
 		more, err = h.releaseBeast(s, a.Beast)
+	case "start_beast_patrol":
+		more, err = h.startBeastPatrol(a.Beast, a.Site, now)
+	case "claim_beast_patrol":
+		more, err = h.claimBeastPatrol(s, a.PatrolId, now)
+	case "cancel_beast_patrol":
+		more, err = h.cancelBeastPatrol(a.PatrolId, now)
 	case "flee":
 		if h.Battle == nil {
 			return nil, ErrUnavailable
@@ -1193,7 +1210,7 @@ func (h *Hero) journeySetup(kind string, enemies []string, hp, dmg, chapter int,
 	// 天劫道印只计入历练，和其他养成一起截断。
 	addMods(&setup.Mods, h.tribulationMods())
 	// 出战灵兽作为战场伙伴随行出击(含五行共鸣与万灵羁绊加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
-	if b := h.beast(h.BeastOut); b != nil && b.Hatch == 0 {
+	if b, err := h.availableBeast(h.BeastOut); err == nil {
 		setup.Beast = b.fightSetup(stats.meridian.BeastPct+stats.bond.PowerPct, stats.elements)
 	}
 	clampMods(&setup.Mods)
@@ -1513,14 +1530,16 @@ type HeroView struct {
 	TemperCap    int               `json:"temper_cap"`
 	Golden       int               `json:"golden"`
 	// 兽苑：灵兽、出战的那只、下一次能引兽的时间、能养几只与万灵图鉴羁绊。
-	Beasts         []BeastView      `json:"beasts"`
-	BeastOut       int              `json:"beast_out"`
-	BeastMods      *doufa.Mods      `json:"beast_mods,omitempty"`
-	BeastResonance bool             `json:"beast_resonance"`
-	BeastDex       map[string]int   `json:"beast_dex"`
-	BeastBonds     BeastBondSummary `json:"beast_bonds"`
-	LureReady      int64            `json:"lure_ready"`
-	BeastSlots     int              `json:"beast_slots"`
+	Beasts           []BeastView           `json:"beasts"`
+	BeastOut         int                   `json:"beast_out"`
+	BeastMods        *doufa.Mods           `json:"beast_mods,omitempty"`
+	BeastResonance   bool                  `json:"beast_resonance"`
+	BeastDex         map[string]int        `json:"beast_dex"`
+	BeastBonds       BeastBondSummary      `json:"beast_bonds"`
+	BeastPatrols     []BeastPatrolView     `json:"beast_patrols"`
+	BeastPatrolRules []BeastPatrolSiteRule `json:"beast_patrol_rules"`
+	LureReady        int64                 `json:"lure_ready"`
+	BeastSlots       int                   `json:"beast_slots"`
 	// Weekly 是这一周的周天试炼，还没开放时为空。
 	Weekly *WeeklyView `json:"weekly,omitempty"`
 	// Tower 是星渊无尽塔的本周进度、历史纪录与下一层预览。
@@ -1557,14 +1576,15 @@ type HeroView struct {
 // Resonance 与 SkillCD 是战场主动技的五行共鸣状态与冷却帧数(60 帧 = 1 秒)。
 type BeastView struct {
 	Beast
-	Power       int        `json:"power"`
-	Cap         int        `json:"cap"`
-	FedToday    int        `json:"fed_today"`
-	PlayedToday bool       `json:"played_today"`
-	Mods        doufa.Mods `json:"mods"`
-	Element     int        `json:"element"`
-	Resonance   bool       `json:"resonance"`
-	SkillCD     int        `json:"skill_cd"`
+	Power          int        `json:"power"`
+	Cap            int        `json:"cap"`
+	FedToday       int        `json:"fed_today"`
+	PlayedToday    bool       `json:"played_today"`
+	Mods           doufa.Mods `json:"mods"`
+	Element        int        `json:"element"`
+	Resonance      bool       `json:"resonance"`
+	SkillCD        int        `json:"skill_cd"`
+	PatrolBonusPct int        `json:"patrol_bonus_pct"`
 
 	Awaken         int              `json:"awaken"` // 视图显式返回未觉醒的 0，存档可省略。
 	MaxAwaken      int              `json:"max_awaken"`
@@ -1656,7 +1676,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,
-		BeastDex: stats.dex, BeastBonds: stats.bond, LureReady: h.LureReady,
+		BeastDex: stats.dex, BeastBonds: stats.bond, BeastPatrols: h.BeastPatrolViews(now), BeastPatrolRules: BeastPatrolRulesOf(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: make([]BrewView, 0, len(h.Furnaces)), FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),
@@ -1686,7 +1706,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: power, Cap: b.LevelCap(h.Cave[RoomDen]),
 			Awaken: b.Awaken, MaxAwaken: MaxBeastAwaken, NextAwakenCost: b.nextAwakenCost(),
 			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: BeastMods(b.Kind, min(power, dungeon.BattleMaxBeastPower)),
-			Element: BeastElement(b.Kind), Resonance: res, SkillCD: BeastSkillCooldownTicks(b.Stage, res)})
+			Element: BeastElement(b.Kind), Resonance: res, SkillCD: BeastSkillCooldownTicks(b.Stage, res), PatrolBonusPct: BeastPatrolBonusPct(b)})
 	}
 	if beast := h.battleBeast(); beast != nil {
 		m := BeastMods(beast.Kind, beast.Power)

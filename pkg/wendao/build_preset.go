@@ -88,7 +88,7 @@ func (h *Hero) saveBuildPreset(index int, name string) error {
 	loadout := h.Loadout()
 	beast := 0
 	if h.BeastOut > 0 {
-		if _, err := h.hatched(h.BeastOut); err == nil {
+		if _, err := h.availableBeast(h.BeastOut); err == nil {
 			beast = h.BeastOut
 		}
 	}
@@ -120,6 +120,9 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 	if !dungeon.IsClass(h.Class) {
 		return nil, ErrAction
 	}
+	if p.Beast != 0 && h.isBeastPatrolling(p.Beast) {
+		return nil, ErrUnavailable
+	}
 
 	nextEquip := map[string]int{}
 	for _, slot := range EquipSlots {
@@ -139,7 +142,7 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 
 	if p.Beast == 0 {
 		h.BeastOut = 0
-	} else if _, err := h.hatched(p.Beast); err == nil {
+	} else if _, err := h.availableBeast(p.Beast); err == nil {
 		h.BeastOut = p.Beast
 	}
 

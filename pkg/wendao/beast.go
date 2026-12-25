@@ -337,13 +337,13 @@ func (h *Hero) beastGainExp(b *Beast, gain float64) (int, []Ev) {
 	return int(gain), []Ev{{K: "hero_beast_level", S: b.Kind, N: b.Level, V: b.Id}}
 }
 
-// hatched 返回一只已经孵出来的灵兽。
-func (h *Hero) hatched(id int) (*Beast, error) {
+// availableBeast 返回已孵化、未外派的灵兽，供养成和出战操作使用。
+func (h *Hero) availableBeast(id int) (*Beast, error) {
 	b := h.beast(id)
 	if b == nil {
 		return nil, ErrAction
 	}
-	if b.Hatch != 0 {
+	if b.Hatch != 0 || h.isBeastPatrolling(id) {
 		return nil, ErrUnavailable
 	}
 	return b, nil
@@ -364,7 +364,7 @@ func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 		return nil, ErrAction
 	}
 	feed := Feeds[index]
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +406,7 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 		return nil, ErrAction
 	}
 	feed := Feeds[index]
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +477,7 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 
 // playBeast 和灵兽嬉戏，每天一次，涨亲密。
 func (h *Hero) playBeast(id int, day string) ([]Ev, error) {
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +491,7 @@ func (h *Hero) playBeast(id int, day string) ([]Ev, error) {
 
 // evolveBeast 让到了本阶等级上限的灵兽进化到下一阶。
 func (h *Hero) evolveBeast(s *Sect, id int) ([]Ev, error) {
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +521,7 @@ func (b *Beast) nextAwakenCost() *BeastAwakenCost {
 }
 
 func (h *Hero) awakenBeast(s *Sect, id int, expected *int) ([]Ev, error) {
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +552,7 @@ func (h *Hero) awakenBeast(s *Sect, id int, expected *int) ([]Ev, error) {
 
 // refineBeastAptitude 灵兽洗髓换命：对已孵化且资质低于天品(5)的灵兽消耗 1 颗洗髓丹与 40 器魂，资质 +1。
 func (h *Hero) refineBeastAptitude(s *Sect, id int) ([]Ev, error) {
-	b, err := h.hatched(id)
+	b, err := h.availableBeast(id)
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +578,7 @@ func (h *Hero) summonBeast(id int) error {
 		h.BeastOut = 0
 		return nil
 	}
-	if _, err := h.hatched(id); err != nil {
+	if _, err := h.availableBeast(id); err != nil {
 		return err
 	}
 	h.BeastOut = id
@@ -604,6 +604,9 @@ func (h *Hero) releaseBeast(s *Sect, id int) ([]Ev, error) {
 	b := h.beast(id)
 	if b == nil {
 		return nil, ErrAction
+	}
+	if h.isBeastPatrolling(id) {
+		return nil, ErrUnavailable
 	}
 	h.Beasts = slices.DeleteFunc(h.Beasts, func(other *Beast) bool { return other.Id == id })
 	if h.BeastOut == id {
@@ -663,8 +666,8 @@ func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if h == nil {
 		return nil
 	}
-	b := h.beast(h.BeastOut)
-	if b == nil || b.Hatch != 0 {
+	b, err := h.availableBeast(h.BeastOut)
+	if err != nil {
 		return nil
 	}
 	return b.fightSetup(h.MeridianBeastPct()+h.BeastBondPowerPct(), h.equipElementCounts())
@@ -843,8 +846,8 @@ func (h *Hero) BeastBondPowerPct() int {
 
 // battleBeast 是这一场出战的灵兽，没有时为 nil。
 func (h *Hero) battleBeast() *dungeon.BattleBeast {
-	b := h.beast(h.BeastOut)
-	if b == nil || b.Hatch != 0 {
+	b, err := h.availableBeast(h.BeastOut)
+	if err != nil {
 		return nil
 	}
 	return &dungeon.BattleBeast{Kind: b.Kind, Move: beastMoves[b.Kind], Power: min(b.Power(), dungeon.BattleMaxBeastPower)}

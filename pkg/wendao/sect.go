@@ -120,7 +120,7 @@ var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bot
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
 	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true,
 	"grand_array": true, "grand_array_stance": true, "charm": true, "expedition": true,
-	"manual_author": true, "manual_upgrade": true}
+	"manual_author": true, "manual_upgrade": true, "hero_beast_patrol_claim": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {

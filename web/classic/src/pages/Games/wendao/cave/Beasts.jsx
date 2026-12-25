@@ -33,6 +33,7 @@ import {
 import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
+import BeastPatrolPanel from './BeastPatrolPanel';
 import {
   beastMove,
   beastSkillCooldownSec,
@@ -195,7 +196,17 @@ const beastModTags = (mods, t) => {
   return tags;
 };
 
-const BeastAwakening = ({ beast, name, rules, hero, res, rare, busy, act }) => {
+const BeastAwakening = ({
+  beast,
+  name,
+  rules,
+  hero,
+  res,
+  rare,
+  busy,
+  act,
+  patrolling,
+}) => {
   const { t } = useTranslation();
   const { resources, rares } = useSectText();
   const level = beast.awaken ?? 0;
@@ -266,7 +277,7 @@ const BeastAwakening = ({ beast, name, rules, hero, res, rare, busy, act }) => {
             aria-describedby={detailsId}
             title={label}
             data-testid={`beast-awaken-btn-${beast.id}`}
-            disabled={busy || !costs.length || short}
+            disabled={busy || patrolling || !costs.length || short}
             onClick={() =>
               act('awaken_beast', { beast: beast.id, expected_awaken: level })
             }
@@ -305,6 +316,9 @@ const BeastCard = React.memo(function BeastCard({
   const [naming, setNaming] = useState(null);
   const [pickedBatchFeed, setPickedBatchFeed] = useState(null);
   const out = hero.beast_out === beast.id;
+  const patrolling = (hero.beast_patrols || []).some(
+    (patrol) => patrol.beast_id === beast.id,
+  );
   const kindInfo = kinds[beast.kind];
   const skillInfo = skills[beast.kind];
   const activeSets = hero.equip_summary?.sets || [];
@@ -398,7 +412,9 @@ const BeastCard = React.memo(function BeastCard({
   const shortRefinePill = haveRefinePill < 1;
   const shortRefineEssence = haveEssence < refineEssence;
   return (
-    <div className={`cv-beast ${out ? 'is-out' : ''}`}>
+    <div
+      className={`cv-beast ${out ? 'is-out' : ''}${patrolling ? ' is-patrolling' : ''}`}
+    >
       <div className='cv-beast-top'>
         <BeastArt kind={beast.kind} stage={beast.stage} active={out} />
         <div className='cv-beast-body'>
@@ -429,6 +445,11 @@ const BeastCard = React.memo(function BeastCard({
               </span>
             )}
             {out && <span className='cv-worn'>{t('出战中')}</span>}
+            {patrolling && (
+              <span className='cv-worn'>
+                {t('wendao.beastPatrol.patrolling')}
+              </span>
+            )}
           </div>
           {modTags.length > 0 ? (
             <div className='cv-beast-mods'>
@@ -532,6 +553,7 @@ const BeastCard = React.memo(function BeastCard({
             theme='solid'
             disabled={
               busy ||
+              patrolling ||
               (rare?.[evo.rare] || 0) < evo.rare_n ||
               !canAfford(evo.cost, res)
             }
@@ -548,6 +570,7 @@ const BeastCard = React.memo(function BeastCard({
         hero={hero}
         res={res}
         rare={rare}
+        patrolling={patrolling}
         busy={busy}
         act={act}
       />
@@ -573,7 +596,9 @@ const BeastCard = React.memo(function BeastCard({
             size='small'
             theme='solid'
             data-testid={`beast-refine-btn-${beast.id}`}
-            disabled={busy || shortRefinePill || shortRefineEssence}
+            disabled={
+              busy || patrolling || shortRefinePill || shortRefineEssence
+            }
             onClick={() => act('refine_beast_aptitude', { beast: beast.id })}
           >
             {t('灵兽洗髓')}
@@ -585,7 +610,7 @@ const BeastCard = React.memo(function BeastCard({
           size='small'
           theme={out ? 'light' : 'solid'}
           icon={<Swords size={13} />}
-          disabled={busy}
+          disabled={busy || patrolling}
           onClick={() => act('summon', { beast: out ? 0 : beast.id })}
         >
           {out ? t('休息') : t('出战')}
@@ -593,7 +618,12 @@ const BeastCard = React.memo(function BeastCard({
         <Button
           size='small'
           icon={<PawPrint size={13} />}
-          disabled={busy || beast.played_today || beast.bond >= rules.max_bond}
+          disabled={
+            busy ||
+            patrolling ||
+            beast.played_today ||
+            beast.bond >= rules.max_bond
+          }
           onClick={() => act('play', { beast: beast.id })}
         >
           {beast.played_today ? t('今天玩过了') : t('嬉戏')}
@@ -606,7 +636,7 @@ const BeastCard = React.memo(function BeastCard({
             <Button
               key={feed.key}
               size='small'
-              disabled={busy || capped || fedOut || short}
+              disabled={busy || patrolling || capped || fedOut || short}
               onClick={() => act('feed', { beast: beast.id, item: feed.key })}
             >
               {feeds[feed.key]}
@@ -614,7 +644,12 @@ const BeastCard = React.memo(function BeastCard({
             </Button>
           );
         })}
-        <Button size='small' type='tertiary' disabled={busy} onClick={release}>
+        <Button
+          size='small'
+          type='tertiary'
+          disabled={busy || patrolling}
+          onClick={release}
+        >
           {t('放生')}
         </Button>
       </div>
@@ -641,7 +676,9 @@ const BeastCard = React.memo(function BeastCard({
             theme='solid'
             icon={<Sparkles size={12} />}
             data-testid={`beast-feed-batch-${beast.id}`}
-            disabled={busy || capped || fedOut || batchCanCount < 1}
+            disabled={
+              busy || patrolling || capped || fedOut || batchCanCount < 1
+            }
             onClick={() =>
               act('feed_beast_batch', {
                 beast: beast.id,
@@ -882,6 +919,13 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
           </div>
         </>
       )}
+      <BeastPatrolPanel
+        info={info}
+        hero={hero}
+        now={hero.beast_patrols?.length ? nowProp : undefined}
+        busy={busy}
+        act={act}
+      />
     </div>
   );
 };
