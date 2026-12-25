@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -140,6 +141,33 @@ type Beast struct {
 	Played   string  `json:"played,omitempty"`
 }
 
+// validateBeasts 在回填图鉴前校验整份灵兽列表，避免把损坏的阶位记成永久进度。
+func (h *Hero) validateBeasts() error {
+	seen := make(map[int]bool, len(h.Beasts))
+	for i, b := range h.Beasts {
+		if b == nil {
+			return fmt.Errorf("hero: beasts[%d] is null", i)
+		}
+		if b.Id <= 0 {
+			return fmt.Errorf("hero: invalid beasts[%d].id %d", i, b.Id)
+		}
+		if seen[b.Id] {
+			return fmt.Errorf("hero: duplicate beasts[%d].id %d", i, b.Id)
+		}
+		seen[b.Id] = true
+		if !slices.Contains(BeastKinds, b.Kind) {
+			return fmt.Errorf("hero: unknown beasts[%d].kind %q", i, b.Kind)
+		}
+		if b.Stage < 0 || b.Stage >= len(beastStages) {
+			return fmt.Errorf("hero: invalid beasts[%d].stage %d", i, b.Stage)
+		}
+		if b.Aptitude < 1 || b.Aptitude > MaxBeastAptitude {
+			return fmt.Errorf("hero: invalid beasts[%d].aptitude %d", i, b.Aptitude)
+		}
+	}
+	return nil
+}
+
 // BeastExpNeed 是灵兽从 level 级升到下一级要的经验。
 func BeastExpNeed(level int) float64 {
 	return math.Round(40 * float64(level) * (1 + float64(level)/10))
@@ -229,7 +257,7 @@ func (h *Hero) lure(s *Sect, key string, now int64) ([]Ev, error) {
 		return nil, ErrAction
 	}
 	bait := Baits[index]
-	if len(h.Beasts) >= BeastSlots(h.Cave[RoomDen]) || h.LureReady > now {
+	if len(h.Beasts) >= BeastSlots(h.Cave[RoomDen]) || h.LureReady > now || h.NextBeast == math.MaxInt {
 		return nil, ErrUnavailable
 	}
 	if bait.Rare != "" && s.Rare[bait.Rare] < 1 {

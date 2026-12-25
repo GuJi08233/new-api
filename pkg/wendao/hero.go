@@ -50,7 +50,7 @@ type Hero struct {
 	Mastery  map[string]int    `json:"mastery,omitempty"`
 	Tempered int               `json:"tempered,omitempty"`
 	Golden   int               `json:"golden,omitempty"`
-	// Beasts 是兽苑里的灵兽(含还没孵出来的蛋)，BeastOut 是出战的那只(0 为不带)，NextBeast 是上一只的编号，LureReady
+	// Beasts 是兽苑里的灵兽(含还没孵出来的蛋)，BeastOut 是出战的那只(0 为不带)，NextBeast 是已用过的最大编号，LureReady
 	// 是下一次能引兽的时间，BeastDex 记录每种灵兽曾经达到的最高阶位+1(1=幼兽, 2=成兽, 3=圣兽)。见 beast.go。
 	Beasts    []*Beast       `json:"beasts,omitempty"`
 	BeastOut  int            `json:"beast_out,omitempty"`
@@ -171,7 +171,7 @@ type HeroAction struct {
 	Moves *int `json:"moves,omitempty"`
 }
 
-// normalize 补上存档里省略的空表。
+// normalize 补上存档里省略的空表，恢复灵兽和法器已用过的最大编号。
 func (h *Hero) normalize() {
 	if h.Cards == nil {
 		h.Cards = []dungeon.Card{}
@@ -217,6 +217,16 @@ func (h *Hero) normalize() {
 	}
 	if h.Beasts == nil {
 		h.Beasts = []*Beast{}
+	}
+	// 已放生的灵兽仍可能被旧出战配置或配装方案引用，不能把它的编号分给新蛋。
+	h.NextBeast = max(0, h.NextBeast, h.BeastOut)
+	for _, b := range h.Beasts {
+		h.NextBeast = max(h.NextBeast, b.Id)
+	}
+	for _, p := range h.BuildPresets {
+		if p != nil {
+			h.NextBeast = max(h.NextBeast, p.Beast)
+		}
 	}
 	h.syncBeastDex()
 	if h.GearBag == nil {

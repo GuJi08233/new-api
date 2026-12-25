@@ -60,6 +60,54 @@ func TestInvalidSettlementSaveIsNeverEdited(t *testing.T) {
 	}
 }
 
+func TestBeastSaveValidationRejectsCorruptEntries(t *testing.T) {
+	for _, tc := range []struct{ name, beasts, field string }{
+		{"null", `[null]`, "beasts[0]"},
+		{"unknown kind", `[{"id":1,"kind":"unknown","aptitude":3,"level":1}]`, "beasts[0].kind"},
+		{"zero id", `[{"id":0,"kind":"lu","aptitude":3,"level":1}]`, "beasts[0].id"},
+		{"negative id", `[{"id":-1,"kind":"lu","aptitude":3,"level":1}]`, "beasts[0].id"},
+		{"duplicate id", `[{"id":1,"kind":"lu","aptitude":3,"level":1},{"id":1,"kind":"hu","aptitude":5,"hatch":99}]`, "beasts[1].id"},
+		{"negative stage", `[{"id":1,"kind":"lu","aptitude":3,"level":1,"stage":-1}]`, "beasts[0].stage"},
+		{"high stage", `[{"id":1,"kind":"hu","aptitude":5,"level":20,"stage":3}]`, "beasts[0].stage"},
+		{"zero aptitude", `[{"id":1,"kind":"lu","aptitude":0,"level":1}]`, "beasts[0].aptitude"},
+		{"high aptitude", `[{"id":1,"kind":"lu","aptitude":6,"level":1}]`, "beasts[0].aptitude"},
+		{"invalid egg", `[{"id":1,"kind":"hu","aptitude":6,"level":0,"hatch":99}]`, "beasts[0].aptitude"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := `{"sect":{},"hero":{"class":"mage","layer":1,"beasts":` + tc.beasts + `}}`
+			save, err := ParseSave(raw)
+			require.ErrorContains(t, err, tc.field)
+			assert.Nil(t, save)
+
+			data, err := UpdateSave(raw, func(*Save) error {
+				t.Fatal("corrupt beasts reached edit callback")
+				return nil
+			})
+			require.Error(t, err)
+			assert.Empty(t, data)
+		})
+	}
+}
+
+func TestBeastSaveLegacyEggHatchesOnTick(t *testing.T) {
+	save, err := ParseSave(`{"schema":18,"sect":{},"hero":{"class":"mage","layer":1,"beasts":[
+		{"id":1,"kind":"lu","aptitude":5,"level":20,"stage":2},
+		{"id":2,"kind":"hu","aptitude":1,"level":0,"stage":0,"hatch":99}
+	]}}`)
+	require.NoError(t, err)
+	h := save.Hero
+	assert.Equal(t, map[string]int{BeastDeer: 3}, h.BeastDex)
+	view := h.View(save.Sect, 98, "d1")
+	require.Len(t, view.Beasts, 2)
+	assert.Zero(t, view.Beasts[1].Level)
+
+	save.TickHero(99)
+	view = h.View(save.Sect, 99, "d1")
+	require.Len(t, view.Beasts, 2)
+	assert.Equal(t, 1, view.Beasts[1].Level)
+	assert.Equal(t, map[string]int{BeastDeer: 3, BeastFox: 1}, view.BeastDex)
+}
+
 // 更新版本的程序写的存档(退回旧版本时会遇到)读不了也改不了：UpdateSave 不调用 edit，也不返回要写回的内容。
 func TestNewerSaveIsRefused(t *testing.T) {
 	newer := fmt.Sprintf(`{"schema":%d,"sect":{"res":{"stone":5}},"future_field":{"x":1}}`, SaveSchema+1)

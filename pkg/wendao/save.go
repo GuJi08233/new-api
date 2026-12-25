@@ -144,6 +144,9 @@ func ParseSave(data string) (*Save, error) {
 		if save.Hero.Last < 0 {
 			return nil, errors.New("hero: negative settlement time")
 		}
+		if err := save.Hero.validateBeasts(); err != nil {
+			return nil, err
+		}
 		save.Hero.normalize()
 		// 本周的卡牌强度不能直接用于斗法；保留本周的敌人、天象、报酬和已完成记录，只重算强度。
 		if oldSchema < 8 && save.Hero.Weekly != nil {

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -206,6 +207,67 @@ func TestBeastsMissingInOldSave(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, save.Hero.Beasts)
 	assert.Nil(t, save.Hero.battleBeast())
+}
+
+func TestBeastNextIdMonotonicAndOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		name                    string
+		next, out, preset, want int
+	}{
+		{"missing counter", 0, 0, 0, 7},
+		{"low counter", 1, 2, 2, 7},
+		{"missing active beast", 1, 11, 9, 11},
+		{"released beast in preset", 1, 2, 12, 12},
+		{"higher counter", 15, 2, 12, 15},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newDenSave(t, 8)
+			h := save.Hero
+			h.Beasts = []*Beast{
+				{Id: 7, Kind: BeastFox, Aptitude: 5, Hatch: 99},
+				{Id: 2, Kind: BeastDeer, Aptitude: 2, Level: 1},
+			}
+			h.NextBeast, h.BeastOut = tc.next, tc.out
+			h.BuildPresets = []*BuildPreset{nil, {Beast: tc.preset}, {Beast: 2}}
+			raw, err := save.Encode()
+			require.NoError(t, err)
+			loaded, err := ParseSave(raw)
+			require.NoError(t, err)
+			h = loaded.Hero
+			assert.Equal(t, tc.want, h.NextBeast)
+			require.Len(t, h.BuildPresets, 3)
+			require.NotNil(t, h.BuildPresets[1])
+			assert.Equal(t, tc.preset, h.BuildPresets[1].Beast)
+
+			beastAct(t, loaded, HeroAction{Type: "lure", Item: "plain"}, 0, "d1")
+			require.Len(t, h.Beasts, 3)
+			assert.Equal(t, tc.want+1, h.Beasts[2].Id)
+			assert.Equal(t, tc.want+1, h.NextBeast)
+		})
+	}
+
+	t.Run("exhausted after release", func(t *testing.T) {
+		save := newDenSave(t, 1)
+		save.Hero.NextBeast = math.MaxInt - 1
+		beastAct(t, save, HeroAction{Type: "lure", Item: "plain"}, 0, "d1")
+		require.Len(t, save.Hero.Beasts, 1)
+		require.Equal(t, math.MaxInt, save.Hero.Beasts[0].Id)
+		beastAct(t, save, HeroAction{Type: "release", Beast: math.MaxInt}, 0, "d1")
+		raw, err := save.Encode()
+		require.NoError(t, err)
+		save, err = ParseSave(raw)
+		require.NoError(t, err)
+
+		save.Sect.Rare[RareLotus] = 1
+		res := save.Sect.Res
+		_, err = save.HeroApply(HeroAction{Type: "lure", Item: "lotus"}, LureCooldown+1, "d1", 0)
+		require.ErrorIs(t, err, ErrUnavailable)
+		assert.Equal(t, res, save.Sect.Res)
+		assert.Equal(t, 1, save.Sect.Rare[RareLotus])
+		assert.Empty(t, save.Hero.Beasts)
+		assert.Equal(t, math.MaxInt, save.Hero.NextBeast)
+		assert.Equal(t, int64(LureCooldown), save.Hero.LureReady)
+	})
 }
 
 func TestBeastDifferentiatedModsAndHeroView(t *testing.T) {
