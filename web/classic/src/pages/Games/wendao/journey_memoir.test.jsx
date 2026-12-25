@@ -41,7 +41,7 @@ beforeAll(async () => {
     resources: { en, 'zh-CN': zhCN },
     interpolation: { escapeValue: false },
   });
-  mock.module('../../../helpers', () => ({ API: { get } }));
+  mock.module('../../../helpers', () => ({ API: { get }, showError: mock() }));
   ({ default: JourneyMemoirModal } = await import('./JourneyMemoirModal'));
 });
 
