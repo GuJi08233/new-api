@@ -16,9 +16,9 @@ import (
 )
 
 func TestLogicPuzzleRecoveryOwnershipAndVersions(t *testing.T) {
-	for _, key := range []string{"lightsout", "hanoi"} {
+	for _, key := range []string{"nonogram", "hanoi"} {
 		t.Run(key, func(t *testing.T) {
-			env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) { s.Lightsout.Enabled = true; s.Hanoi.Enabled = true }))
+			env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) { s.Nonogram.Enabled = true; s.Hanoi.Enabled = true }))
 			player := env.player(0, gameTestIpA)
 			other := env.player(0, gameTestIpB)
 			path := "/api/game/" + key
@@ -141,7 +141,7 @@ func TestPipesRotateUndoAndRejectsBadMoves(t *testing.T) {
 func TestLogicPuzzleTimeGuardsBoundsAndSessionLookup(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
-		s.Lightsout = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
+		s.Nonogram = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
 		s.Bulls = operation_setting.SkillRule{Enabled: true, DailyRewards: 1, MinSecondsPerCoin: 60, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}}}
 		s.Flood.Enabled = true
 		s.Pipes.Enabled = true
@@ -149,28 +149,28 @@ func TestLogicPuzzleTimeGuardsBoundsAndSessionLookup(t *testing.T) {
 	player := env.player(0, gameTestIpA)
 	longAgo := common.GetTimestamp() - 10*model.GameActionGapSeconds
 
-	// 1. 熄灯：反复 undo/reset 挂机必须计 0 秒；而且多次 move+undo 会累计 TotalActions，不能绕过每秒 8 步速度校验。
-	lo := player.ok(http.MethodPost, "/api/game/lightsout/start", map[string]any{"difficulty": 1})
-	loId := jsonInt(t, lo["session_id"])
-	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "move", "cell": 0})
-	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("played_at", longAgo).Error)
-	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "undo"})
-	stored, err := model.GetUserGameSession(player.user.Id, "lightsout", loId)
+	// 1. 数织：反复 undo/reset 挂机必须计 0 秒。
+	ng := player.ok(http.MethodPost, "/api/game/nonogram/start", map[string]any{"difficulty": 1})
+	ngId := jsonInt(t, ng["session_id"])
+	ng = player.ok(http.MethodPost, "/api/game/nonogram/action", map[string]any{"session_id": ngId, "version": ng["version"], "action": "move", "cell": 0})
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", ngId).Update("played_at", longAgo).Error)
+	ng = player.ok(http.MethodPost, "/api/game/nonogram/action", map[string]any{"session_id": ngId, "version": ng["version"], "action": "undo"})
+	stored, err := model.GetUserGameSession(player.user.Id, "nonogram", ngId)
 	require.NoError(t, err)
 	afterFirstPlay := stored.PlaySeconds
-	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("played_at", longAgo).Error)
-	lo = player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "reset"})
-	stored, err = model.GetUserGameSession(player.user.Id, "lightsout", loId)
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", ngId).Update("played_at", longAgo).Error)
+	ng = player.ok(http.MethodPost, "/api/game/nonogram/action", map[string]any{"session_id": ngId, "version": ng["version"], "action": "reset"})
+	stored, err = model.GetUserGameSession(player.user.Id, "nonogram", ngId)
 	require.NoError(t, err)
 	assert.Equal(t, afterFirstPlay, stored.PlaySeconds, "undo and reset must never add play_seconds")
 
-	// 过关后即使过了 TTL 依然可用 ?session_id= 查看，不存在则返回 MsgGameSessionNotFound。
-	loEnd := player.ok(http.MethodPost, "/api/game/lightsout/action", map[string]any{"session_id": loId, "version": lo["version"], "action": "finish"})
-	assert.Equal(t, model.GameSessionStatusFinished, loEnd["status"])
-	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", loId).Update("created_at", common.GetTimestamp()-skillSessionTTL-100).Error)
-	restoredOld := player.ok(http.MethodGet, fmt.Sprintf("/api/game/lightsout/state?session_id=%d", loId), nil)["session"].(map[string]any)
+	// 结算后即使过了 TTL 依然可用 ?session_id= 查看，不存在则返回 MsgGameSessionNotFound。
+	ngEnd := player.ok(http.MethodPost, "/api/game/nonogram/action", map[string]any{"session_id": ngId, "version": ng["version"], "action": "finish"})
+	assert.Equal(t, model.GameSessionStatusFinished, ngEnd["status"])
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", ngId).Update("created_at", common.GetTimestamp()-skillSessionTTL-100).Error)
+	restoredOld := player.ok(http.MethodGet, fmt.Sprintf("/api/game/nonogram/state?session_id=%d", ngId), nil)["session"].(map[string]any)
 	assert.Equal(t, model.GameSessionStatusFinished, restoredOld["status"])
-	assert.Equal(t, gameMessage(i18n.MsgGameSessionNotFound), player.fails(http.MethodGet, "/api/game/lightsout/state?session_id=999999", nil))
+	assert.Equal(t, gameMessage(i18n.MsgGameSessionNotFound), player.fails(http.MethodGet, "/api/game/nonogram/state?session_id=999999", nil))
 
 	// 2. 猜数字：重复猜测同一组数字不累加 PlaySeconds，最终时长按去重后的猜测数封顶。
 	b := player.ok(http.MethodPost, "/api/game/bulls/start", map[string]any{"difficulty": 1})

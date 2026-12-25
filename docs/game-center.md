@@ -2,9 +2,9 @@
 
 游戏中心默认关闭，管理员可在 root 游戏管理中逐个开放游戏。前端仅在 `web/classic/`。
 
-[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **67 个独立入口**，其中技巧游戏占 45 个（含问道），下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)共 **68 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
+[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **74 个独立入口**，其中技巧游戏占 52 个（含问道），下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)共 **75 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
 
-按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**53 款免费游戏 = 46 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
+按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**60 款免费游戏 = 53 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
 
 ## 首页、大厅与游玩体验
 
@@ -24,8 +24,9 @@
 
 技巧游戏由服务端核验成绩与奖励，并记录有效游玩时长。
 
-- **待结算录像**覆盖 22 款游戏。俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块、[恐龙快跑](../controller/game_dino.go)（`dino`）及下表中的 16 款新游戏共用[待结算录像](../web/classic/src/pages/Games/common/usePendingReplay.js)。录像按账号、游戏、对局隔离保存 2 小时，断网或遇到 503 时保留，确认结算或明确拒绝后清理。浏览器存储不可用时，页面会提示在本页完成结算。
-- **逐步解谜类**：熄灯（`lightsout`）、汉诺塔（`hanoi`）、24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
+- [待结算录像](../web/classic/src/pages/Games/common/usePendingReplay.js)覆盖熄灯谜题、俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块、[恐龙快跑](../controller/game_dino.go)等 29 款游戏。录像按账号、游戏、对局隔离保存 2 小时，断网或遇到 503 时保留，确认结算或明确拒绝后清理。浏览器存储不可用时，页面会提示在本页完成结算。
+- [熄灯谜题](../controller/game_lightsout.go)沿用 `lightsout` 和原有领奖配置。开局与恢复只公开会话编号和初始灯盘（`grid`、`size`、`par`）。浏览器保存点击序列，通关时提交到 `/api/game/lightsout/finish`。服务端从初始灯盘回放，接受所有在步数和用时限制内将灯全部熄灭的解法。旧版按步保存的未完成对局需要重新开局。
+- **逐步解谜类**：汉诺塔（`hanoi`）、24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
 - **弱网连续操作反馈**：记忆翻牌点击后立即进入翻牌等待态并标注目标牌，失败时收起未确认牌面并重新同步；数织通过[逐步解谜队列](../web/classic/src/pages/Games/common/useStepPuzzle.js)支持拖动即时预览与按版本顺序提交，队列未清空前阻止撤销/重置越过待确认步，失败时停止后续队列并回滚到服务端局面。
 - **自然超时与存储降级**：扫雷、数独、数字华容道对浏览器存储异常安全降级；数独撤销同步恢复候选笔记；连连看自然超时由 `timeout` 交服务端核实，`finish` 仅用于主动放弃；色块漫染生成时校验贪心可解性。
 

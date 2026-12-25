@@ -905,98 +905,48 @@ export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   </>
 ));
 
-// 12. 熄灯挑战：十字星芒灯阵
-export const LightsoutIcon = createGameIcon('LightsoutIcon', (id) => (
+// 12. 熄灯谜题：琥珀灯阵与中央闪电
+export const LightsOutIcon = createGameIcon('LightsOutIcon', (id) => (
   <>
     <defs>
-      <radialGradient
-        id={`${id}a`}
-        cx='16'
-        cy='16'
-        r='10'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop stopColor='#FEF08A' />
-        <stop offset='1' stopColor='#F59E0B' />
+      <linearGradient id={`${id}case`} x2='0.25' y2='1'>
+        <stop stopColor='#455068' />
+        <stop offset='1' stopColor='#111521' />
+      </linearGradient>
+      <radialGradient id={`${id}lit`} cy='30%' r='78%'>
+        <stop stopColor='#fffde1' />
+        <stop offset='.58' stopColor='#ffcf67' />
+        <stop offset='1' stopColor='#ff8522' />
       </radialGradient>
     </defs>
     <rect
-      x='4.5'
-      y='4.5'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill='#334155'
-      fillOpacity='.7'
+      x='1.5'
+      y='1.5'
+      width='29'
+      height='29'
+      rx='7'
+      fill={`url(#${id}case)`}
+      stroke='#a3adc5'
     />
-    <rect
-      x='12.75'
-      y='4.5'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill={`url(#${id}a)`}
-    />
-    <rect
-      x='21'
-      y='4.5'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill='#334155'
-      fillOpacity='.7'
-    />
-    <rect
-      x='4.5'
-      y='12.75'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill={`url(#${id}a)`}
-    />
-    <rect
-      x='12.75'
-      y='12.75'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill='#FFFBEB'
-      stroke='#F59E0B'
-      strokeWidth='1.3'
-    />
-    <rect
-      x='21'
-      y='12.75'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill={`url(#${id}a)`}
-    />
-    <rect
-      x='4.5'
-      y='21'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill='#334155'
-      fillOpacity='.7'
-    />
-    <rect
-      x='12.75'
-      y='21'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill={`url(#${id}a)`}
-    />
-    <rect
-      x='21'
-      y='21'
-      width='6.5'
-      height='6.5'
-      rx='1.8'
-      fill='#334155'
-      fillOpacity='.7'
+    {[0, 1, 2, 3, 5, 6, 7, 8].map((i) => (
+      <rect
+        key={i}
+        x={4.8 + (i % 3) * 8}
+        y={4.8 + Math.floor(i / 3) * 8}
+        width='6.4'
+        height='6.4'
+        rx='2.1'
+        fill={i % 2 ? `url(#${id}lit)` : '#181d2c'}
+        stroke={i % 2 ? '#ffe4a7' : '#596176'}
+        strokeWidth='.6'
+      />
+    ))}
+    <path
+      d='M17.8 9.4 11.4 17h4.1l-1.3 5.6 6.4-7.7h-4.1z'
+      fill='#fff3b4'
+      stroke='#fcb039'
+      strokeWidth='1.1'
+      strokeLinejoin='round'
     />
   </>
 ));
@@ -3807,7 +3757,7 @@ export const BESPOKE_GAME_ICONS = {
   survivor: SurvivorIcon,
   bubble: BubbleIcon,
   sokoban: SokobanIcon,
-  lightsout: LightsoutIcon,
+  lightsout: LightsOutIcon,
   hanoi: HanoiIcon,
   twentyfour: TwentyFourIcon,
   bulls: BullsIcon,

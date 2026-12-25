@@ -304,7 +304,7 @@ async function mount(element, options) {
 }
 
 function Puzzle() {
-  latest = useStepPuzzle('lightsout');
+  latest = useStepPuzzle('nonogram');
   return null;
 }
 
@@ -796,7 +796,7 @@ test('queued step failure stops remaining queue, clears preview, and reconciles 
   expect(latest.pendingMoves).toEqual([]);
   expect(latest.round.version).toBe(1);
   expect(latest.error).toBe('version mismatch');
-  expect(reads).toContain('/api/game/lightsout/state?session_id=10');
+  expect(reads).toContain('/api/game/nonogram/state?session_id=10');
 });
 
 test('usePvpRoom tracks offline, syncing, and full-snapshot reconnect recovery', async () => {

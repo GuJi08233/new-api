@@ -1287,8 +1287,8 @@ body[theme-mode='dark'] .games-list-cover {
   color: var(--semi-color-text-0);
 }
 .cover-lightsout {
-  --cover-from: #f59e0b;
-  --cover-to: #b45309;
+  --cover-from: #52413e;
+  --cover-to: #172032;
 }
 .cover-hanoi {
   --cover-from: #43b8a8;

@@ -1,0 +1,18 @@
+{
+  "boards": [
+    {"puzzle":{"difficulty":1,"size":4,"grid":[true,true,true,false,true,false,false,true,true,true,true,false,true,false,true,true],"par":6},"seed":0,"solution":[14,4,6,5,8,9]},
+    {"puzzle":{"difficulty":1,"size":4,"grid":[true,false,false,true,false,true,false,true,false,false,true,false,true,false,true,false],"par":4},"seed":11,"solution":[10,8,7,4]},
+    {"puzzle":{"difficulty":1,"size":4,"grid":[true,true,true,true,true,true,false,false,false,false,true,false,false,false,true,true],"par":4},"seed":42,"solution":[7,15,0,6]},
+    {"puzzle":{"difficulty":1,"size":4,"grid":[false,false,false,true,true,true,true,true,false,true,true,false,false,false,false,true],"par":5},"seed":4294967295,"solution":[15,0,3,10,1]},
+    {"puzzle":{"difficulty":2,"size":5,"grid":[true,true,true,true,false,false,false,false,false,false,true,true,false,true,false,false,false,false,true,true,false,false,true,false,false],"par":7},"seed":0,"solution":[24,4,6,5,8,23,3]},
+    {"puzzle":{"difficulty":2,"size":5,"grid":[false,true,true,true,true,false,false,true,true,true,true,false,false,true,false,true,false,true,false,false,false,true,false,false,false],"par":6},"seed":2,"solution":[16,11,3,7,8,2]},
+    {"puzzle":{"difficulty":2,"size":5,"grid":[false,true,false,false,false,true,false,true,false,false,true,true,false,false,true,true,false,true,true,true,false,false,false,true,true],"par":10},"seed":42,"solution":[7,15,16,21,2,11,23,8,14,10]},
+    {"puzzle":{"difficulty":2,"size":5,"grid":[true,true,true,true,true,true,false,false,true,false,true,false,false,false,false,true,true,false,true,true,true,true,false,false,true],"par":10},"seed":4294967295,"solution":[15,18,3,10,23,17,6,5,12,16]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[false,false,true,true,false,true,false,false,false,false,false,true,false,false,false,true,true,false,false,false,true,true,false,false,false],"par":11},"seed":0,"solution":[24,4,6,5,8,23,3,18,15,22,0]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[false,true,true,true,true,true,true,false,false,true,false,true,false,true,true,true,false,true,true,true,false,true,false,false,true],"par":14},"seed":1,"solution":[8,22,21,24,20,17,9,23,4,3,19,13,18,6]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[true,true,false,true,false,false,false,false,true,false,true,true,false,true,false,false,false,true,true,true,true,false,false,true,false],"par":10},"seed":8,"solution":[9,16,12,19,17,20,4,5,23,6]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[true,true,true,true,true,false,true,true,true,false,false,false,true,false,false,true,false,true,false,true,true,true,true,true,true],"par":15},"seed":9,"solution":[12,15,21,19,2,8,11,0,3,18,16,7,14,6,20]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[false,false,true,false,false,true,false,false,false,true,false,false,false,false,false,true,true,true,true,true,true,true,false,true,true],"par":11},"seed":42,"solution":[4,16,19,17,3,24,10,15,18,23,13]},
+    {"puzzle":{"difficulty":3,"size":5,"grid":[true,true,true,true,false,true,false,true,true,true,true,false,true,true,false,true,true,false,false,false,true,true,false,false,true],"par":14},"seed":4294967295,"solution":[15,18,3,10,23,17,6,5,12,16,4,14,8,13]}
+  ]
+}

@@ -1,0 +1,528 @@
+.lo-page {
+  --lo-ink: #faf7f0;
+  --lo-muted: #b6bdce;
+  --lo-gold: #ffd286;
+  --lo-line: #ffffff20;
+  --lo-lamp: radial-gradient(
+    ellipse at 48% 34%,
+    #fff7cd,
+    #ffd36d 48%,
+    #ffa336 94%
+  );
+  color-scheme: dark;
+  min-height: 100%;
+  color: var(--lo-ink);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background:
+    radial-gradient(ellipse at 27% 0, #633b203b, transparent 55%),
+    radial-gradient(ellipse at 96% 90%, #22345157, transparent 60%), #0d1019;
+}
+.is-game-viewport .lo-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lo-page *,
+.lo-page *::before,
+.lo-page *::after {
+  box-sizing: border-box;
+}
+.lo-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.lo-page p {
+  color: var(--lo-muted);
+  line-height: 1.65;
+}
+.lo-page [role='alert'] {
+  color: #ffb39a;
+}
+.lo-page svg {
+  flex: none;
+}
+.lo-page :where(button, a) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.lo-page button {
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    transform 0.12s,
+    box-shadow 0.18s;
+}
+.lo-page button:disabled {
+  cursor: default;
+}
+.lo-page button:disabled:not(.lo-cell) {
+  opacity: 0.52;
+}
+.lo-page :is(button, a):focus-visible {
+  outline: 2px solid #a5e2ff;
+  outline-offset: 3px;
+  z-index: 1;
+}
+.lo-bar,
+.lo-content,
+.lo-page > p {
+  width: min(1056px, 100% - 40px);
+  margin-inline: auto;
+}
+.lo-bar,
+.lo-brand,
+.lo-balance,
+.lo-best,
+.lo-top,
+.lo-stats b,
+.lo-side h2,
+.lo-award,
+.lo-instruction,
+.lo-result strong,
+.lo-badge {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lo-bar {
+  min-height: 64px;
+  border-bottom: 1px solid var(--lo-line);
+  margin-bottom: 20px;
+  color: var(--lo-muted);
+  font-size: 14px;
+}
+.lo-brand {
+  color: var(--lo-ink);
+  border-left: 1px solid var(--lo-line);
+  padding-left: 18px;
+  margin-left: 10px;
+  font-size: 17px;
+  font-weight: 750;
+  margin-right: auto;
+}
+.lo-balance {
+  color: var(--lo-gold);
+  font-weight: 700;
+}
+.lo-content {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 33%);
+  gap: 20px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+.lo-content :is(main, aside) {
+  min-width: 0;
+}
+.lo-stage,
+.lo-side section,
+.lo-pending {
+  border: 1px solid var(--lo-line);
+  background: #181d2a;
+  border-radius: 20px;
+  box-shadow: 0 14px 46px #06081136;
+}
+.lo-stage {
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 24px 26px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 30%, #aa692527, transparent 58%),
+    radial-gradient(#ffffff0b 0.9px, transparent 1px) 0 0/16px 16px,
+    linear-gradient(155deg, #212332, #131722 80%);
+}
+.lo-pending {
+  padding: 15px;
+  margin-bottom: 16px;
+}
+.lo-pending button {
+  color: var(--lo-gold);
+}
+.lo-content main > p {
+  margin-bottom: 12px;
+}
+.lo-intro {
+  gap: 14px;
+  padding-block: clamp(26px, 5vh, 62px);
+}
+.lo-hero {
+  display: grid;
+  place-items: center;
+  width: min(100%, 360px);
+  min-height: 138px;
+  background: radial-gradient(ellipse, #fda73330, transparent 65%);
+}
+.lo-glyph {
+  display: grid;
+  grid-template-columns: repeat(5, 20px);
+  gap: 4px;
+  padding: 9px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #353846, #121725 75%);
+  border: 1px solid #fff4d755;
+  box-shadow:
+    0 5px 0 #080d18,
+    0 18px 30px #08091466;
+  transform: perspective(400px) rotateX(14deg) rotateZ(-9deg);
+}
+.lo-glyph i,
+.lo-cross i {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: #292f40;
+  box-shadow: inset 0 1px 2px #030911ab;
+}
+.lo-glyph .lit,
+.lo-cross i:nth-child(even),
+.lo-cross i:nth-child(5) {
+  background: var(--lo-lamp);
+  box-shadow:
+    inset 0 1px 2px white,
+    0 0 10px #ffaf4e72;
+}
+.lo-intro h1 {
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: 0.02em;
+  margin-top: 8px;
+}
+.lo-intro p {
+  max-width: 44ch;
+}
+.lo-levels,
+.lo-stats {
+  width: min(100%, 448px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lo-levels,
+.lo-actions {
+  gap: 10px;
+  margin-top: 14px;
+}
+.lo-levels button,
+.lo-actions button,
+.lo-result button {
+  border: 1px solid var(--lo-line);
+  background: #282e3e;
+  padding: 11px 14px;
+}
+.lo-levels button {
+  flex-direction: column;
+  padding: 16px 4px 13px;
+  gap: 3px;
+}
+.lo-levels small,
+.lo-top span {
+  color: var(--lo-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.lo-levels button[aria-pressed='true'] {
+  color: var(--lo-gold);
+  background: #392f28;
+  border-color: #ffc06b;
+  box-shadow: inset 0 0 18px #ffae4512;
+}
+.lo-signal {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.lo-signal i {
+  width: 8px;
+  height: 4px;
+  border-radius: 3px;
+  background: #636675;
+}
+.lo-signal .lit {
+  background: var(--lo-gold);
+}
+.lo-actions {
+  width: min(100%, 448px);
+  display: flex;
+  flex-wrap: wrap;
+}
+.lo-actions p {
+  flex-basis: 100%;
+}
+.lo-actions button {
+  flex: 1 1 110px;
+}
+.lo-page .lo-primary {
+  background: linear-gradient(170deg, #ffde91, #ffaf49);
+  border: 1px solid #ffe1a7;
+  border-bottom-color: #ea9437;
+  color: #39200b;
+  font-weight: 750;
+  box-shadow: 0 5px 22px #ff9d3328;
+}
+.lo-play {
+  width: min(100%, clamp(310px, 52dvh, 438px));
+}
+.lo-top {
+  justify-content: space-between;
+}
+.lo-top button {
+  color: var(--lo-muted);
+  margin-left: -4px;
+}
+.lo-top span {
+  flex: none;
+  letter-spacing: 0.05em;
+}
+.lo-stats {
+  align-items: end;
+  padding-block: 8px 15px;
+}
+.lo-stats div + div {
+  border-left: 1px solid var(--lo-line);
+}
+.lo-stats span {
+  font-size: 13px;
+  color: var(--lo-muted);
+}
+.lo-stats b {
+  justify-content: center;
+  gap: 4px;
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.lo-stats div:first-child b {
+  color: var(--lo-gold);
+}
+.lo-board {
+  display: grid;
+  grid-template-columns: repeat(var(--lo-size), minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 9px);
+  padding: clamp(9px, 1.5vw, 16px);
+  border: 1px solid #515563;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #171a25, #090d15 70%);
+  box-shadow:
+    inset 0 2px 5px #030711,
+    0 1px 0 #ffffff2e,
+    0 12px 30px #05081344;
+  margin-bottom: 20px;
+}
+.lo-cell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: linear-gradient(155deg, #2d3445, #181f31 84%);
+  border: 1px solid #40495e;
+  border-bottom: 3px solid #111627;
+  border-radius: 21%;
+  box-shadow:
+    inset 0 1px 1px #ffffff12,
+    0 2px 3px #0009;
+}
+.lo-cell span {
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0f1422;
+  box-shadow: 0 1px 1px #7787a266;
+}
+.lo-cell[aria-pressed='true'] {
+  background: var(--lo-lamp);
+  border-color: #ffeac3;
+  border-bottom-color: #cf731f;
+  box-shadow:
+    inset 0 2px 3px #fff9cc,
+    0 0 10px #ffac3c73,
+    0 0 26px #ff932d42;
+}
+.lo-cell[aria-pressed='true'] span {
+  width: 32%;
+  background: #fffdf0;
+  box-shadow:
+    0 0 9px 3px #fff9c2,
+    0 0 21px 6px #ffec95;
+}
+.lo-page button:enabled:active {
+  transform: scale(0.96);
+}
+.lo-result {
+  display: grid;
+  gap: 9px;
+  justify-items: center;
+}
+.lo-result strong {
+  font-size: 20px;
+}
+.lo-badge,
+.lo-award {
+  border: 1px solid #ffc47738;
+  background: #ffbf600a;
+  color: var(--lo-gold);
+}
+.lo-badge {
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-weight: 700;
+}
+.lo-result button {
+  width: 100%;
+  margin-top: 4px;
+}
+.lo-side {
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+}
+.lo-side section {
+  padding: 18px 20px;
+}
+.lo-side h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.lo-side h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 12px 0 4px;
+}
+.lo-side strong {
+  font-size: 22px;
+}
+.lo-side h2 svg,
+.lo-side strong {
+  color: var(--lo-gold);
+}
+.lo-award {
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 15px;
+  gap: 12px;
+}
+.lo-award h3 {
+  margin: 0;
+}
+.lo-cross {
+  display: grid;
+  grid-template-columns: repeat(3, 19px);
+  gap: 3px;
+}
+.lo-cross i {
+  display: grid;
+  place-items: center;
+  color: #8f420d;
+}
+.lo-instruction {
+  margin-bottom: 10px;
+  gap: 14px;
+}
+.lo-best {
+  justify-content: space-between;
+  border-top: 1px solid var(--lo-line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+@media (hover: hover) {
+  .lo-page button:enabled:hover {
+    border-color: var(--lo-gold);
+    color: var(--lo-gold);
+  }
+  .lo-page .lo-primary:enabled:hover {
+    color: #181007;
+    box-shadow: 0 4px 24px #ffb34d55;
+  }
+  .lo-cell:enabled:hover {
+    outline: 2px solid #ffe3ad;
+    outline-offset: 1px;
+  }
+}
+@media (max-width: 780px) {
+  .lo-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .lo-bar,
+  .lo-content,
+  .lo-page > p {
+    width: min(100% - 20px, 540px);
+  }
+  .lo-bar {
+    margin-bottom: 12px;
+  }
+  .lo-side section {
+    padding: 16px;
+  }
+}
+@media (max-width: 520px) {
+  .lo-bar {
+    min-height: 54px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .lo-bar a span {
+    display: none;
+  }
+  .lo-brand {
+    border: 0;
+    margin-left: 0;
+    padding: 0;
+    font-size: 15px;
+    gap: 5px;
+  }
+  .lo-stage {
+    padding: 8px 10px 16px;
+    border-radius: 16px;
+  }
+  .lo-intro {
+    padding-block: 24px;
+    gap: 10px;
+  }
+  .lo-intro p {
+    font-size: 14px;
+  }
+  .lo-board {
+    padding: 8px;
+    gap: 5px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+  }
+  .lo-levels {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .lo-stats {
+    padding-block: 0 10px;
+  }
+  .lo-stats b {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lo-page button {
+    transition: none;
+  }
+  .lo-page button:enabled:active {
+    transform: none;
+  }
+}

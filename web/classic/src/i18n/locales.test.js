@@ -5612,3 +5612,68 @@ test('Round 22-BW tower climb advice and combat estimates are localized in all s
     }
   }
 });
+
+test('Lights Out translates every control, badge and lamp announcement in seven locales', () => {
+  const prefix = 'games.lightsout.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/lightsout/index.jsx',
+    'pages/Games/lightsout/LightsOutGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.lightsout\.[^'"]+)['"]/g,
+    ))
+      used.add(match[1]);
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(used.size).toBe(47);
+  expect(new Set(expected)).toEqual(used);
+  expect(english[prefix + 'master']).toBe('Par Master');
+  expect(source[prefix + 'master']).toBe('极简熄灯');
+  const variables = {
+    range: ['max', 'min'],
+    cell: ['col', 'row', 'state'],
+    limit: ['max'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, context).toBeGreaterThan(0);
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-'))
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      if (lang !== 'en') expect(value, context).not.toBe(english[key]);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(text, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, context).not.toMatch(/[a-z]/i);
+      }
+      if (lang === 'zh-TW')
+        expect(text, context).not.toMatch(
+          /[灯谜题轻点转试数灭门经师难标开戏继续进确吗载读请简盘择余关奖励键动击时个临币计复设还后误输换获将边极间过档着]/u,
+        );
+    }
+  }
+});

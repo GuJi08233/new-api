@@ -357,6 +357,24 @@ func TestGameSettingFutoshiki(t *testing.T) {
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"futoshiki", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
+func TestGameSettingLightsOut(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("lightsout"))
+	rule, ok := setting.SkillRuleOf("lightsout")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, []RewardTier{{Score: 2, Coins: 1}}, rule.Tiers)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 3, GameMaxTierScores()["lightsout"])
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"lightsout", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"lightsout", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
 func TestGameSettingPegSolitaire(t *testing.T) {
 	setting := DefaultGameSetting()
 	setting.Enabled = true

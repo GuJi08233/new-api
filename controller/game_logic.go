@@ -12,7 +12,6 @@ import (
 	"github.com/QuantumNous/new-api/pkg/bulls"
 	"github.com/QuantumNous/new-api/pkg/flood"
 	"github.com/QuantumNous/new-api/pkg/hanoi"
-	"github.com/QuantumNous/new-api/pkg/lightsout"
 	"github.com/QuantumNous/new-api/pkg/match3"
 	"github.com/QuantumNous/new-api/pkg/nonogram"
 	"github.com/QuantumNous/new-api/pkg/onestroke"
@@ -24,7 +23,7 @@ import (
 )
 
 // logicPuzzleState 只保存难度与合法操作，局面从会话种子重建；撤销和重置不相信客户端传来的盘面。Inputs 是格子、走法这类
-// 数字操作(熄灯、汉诺塔、数织、倒水排序、一笔画、宝石消除、色块漫染、接水管)，Answers 是文字操作(24 点的算式与跳过、猜数字的每一次猜测)。
+// 数字操作(汉诺塔、数织、倒水排序、一笔画、宝石消除、色块漫染、接水管)，Answers 是文字操作(24 点的算式与跳过、猜数字的每一次猜测)。
 type logicPuzzleState struct {
 	Difficulty   int      `json:"difficulty"`
 	Inputs       []int    `json:"inputs"`
@@ -42,7 +41,6 @@ type logicPuzzle struct {
 }
 
 var logicPuzzles = map[string]logicPuzzle{
-	"lightsout":  {name: "熄灯挑战", undoable: true, secondsPerStep: 5},
 	"hanoi":      {name: "汉诺塔", undoable: true, secondsPerStep: 5},
 	"nonogram":   {name: "数织", undoable: true, secondsPerStep: 5},
 	"twentyfour": {name: "24 点", secondsPerStep: 60},
@@ -61,7 +59,7 @@ const onestrokeMaxBatch = onestroke.MaxSize * onestroke.MaxSize
 const twentyfourSkip = "skip"
 
 func init() {
-	for _, key := range []string{"lightsout", "hanoi", "nonogram", "twentyfour", "bulls", "watersort", "onestroke", "match3", "flood", "pipes"} {
+	for _, key := range []string{"hanoi", "nonogram", "twentyfour", "bulls", "watersort", "onestroke", "match3", "flood", "pipes"} {
 		registerGame(&gameDefinition{Key: key, Kind: operation_setting.GameKindSkill,
 			Info: func(ctx *gameContext) (gin.H, error) {
 				rule, _ := ctx.Setting.SkillRuleOf(key)
@@ -92,17 +90,6 @@ func logicPuzzleView(key string, session *model.GameSession, state logicPuzzleSt
 	view := gin.H{"session_id": session.Id, "version": session.Version, "difficulty": state.Difficulty,
 		"moves": len(state.Inputs) + len(state.Answers), "status": session.Status, "won": false, "over": false}
 	switch key {
-	case "lightsout":
-		game, err := lightsout.New(state.Difficulty, uint64(session.Seed))
-		if err != nil || len(state.Inputs) > lightsout.MaxMoves {
-			return nil, lightsout.ErrMove
-		}
-		for _, cell := range state.Inputs {
-			if err := game.Move(cell); err != nil {
-				return nil, err
-			}
-		}
-		view["board"], view["size"], view["won"], view["max_moves"] = game.Board, game.Size, game.Solved(), lightsout.MaxMoves
 	case "hanoi":
 		game, err := hanoi.New(state.Difficulty)
 		if err != nil || len(state.Inputs) > hanoi.MaxMoves {
@@ -378,7 +365,7 @@ func actLogicPuzzle(c *gin.Context, key string) {
 	switch req.Action {
 	case "move":
 		switch key {
-		case "lightsout", "nonogram":
+		case "nonogram":
 			if req.Cell == nil {
 				common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 				return

@@ -69,7 +69,11 @@ export const getGameLevelNames = (t) => ({
   memory: ['4×4', '4×6', '6×6'],
   puzzle15: ['3×3', '4×4', '5×5'],
   pairlink: ['6×6', '6×8', '8×8'],
-  lightsout: ['3×3', '4×4', '5×5'],
+  lightsout: [
+    t('games.lightsout.easy'),
+    t('games.lightsout.medium'),
+    t('games.lightsout.hard'),
+  ],
   hanoi: [t('3 个圆盘'), t('4 个圆盘'), t('5 个圆盘')],
   twentyfour: [t('简单'), t('普通'), t('困难')],
   bulls: [t('3 位数'), t('4 位数'), t('4 位数 · 6 次')],
@@ -523,10 +527,11 @@ export const getGameMetaMap = (t) => ({
   },
   lightsout: {
     kind: 'skill',
-    name: t('熄灯挑战'),
-    description: t('切换十字相邻的灯光，让整块棋盘归于宁静'),
+    name: t('games.lightsout.name'),
+    description: t('games.lightsout.description'),
     score: 'level',
-    scoreName: t('难度'),
+    scoreName: t('games.lightsout.score'),
+    isNew: true,
   },
   hanoi: {
     kind: 'skill',
