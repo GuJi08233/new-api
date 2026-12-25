@@ -612,9 +612,14 @@ const Dino = () => {
     };
 
     const loop = (now) => {
-      run.elapsed += Math.min(now - last, MAX_FRAME_MS);
-      last = now;
       const { game } = run;
+      // 准备时间不参与回放，首次起跳只消费第 0 帧。
+      if (!game.started) {
+        run.elapsed = run.queuedJump ? TICK_MS : 0;
+      } else {
+        run.elapsed += Math.min(now - last, MAX_FRAME_MS);
+      }
+      last = now;
 
       while (run.elapsed >= TICK_MS && !game.over && game.ticks < MAX_TICKS) {
         run.elapsed -= TICK_MS;
@@ -630,9 +635,6 @@ const Dino = () => {
         if (jumpPressed) mask |= INPUT_JUMP;
         if (duckPressed) mask |= INPUT_DUCK;
 
-        if (!game.started && (mask & INPUT_JUMP) === 0) {
-          break;
-        }
         const wasOnGround = game.onGround;
         const prevJumps = game.jumps;
         run.recorder.record(game.ticks, mask);

@@ -21,6 +21,11 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
+import { UserContext } from '../../../context/User';
+import { previewPieces } from '../klotski/engine';
+import dinoGolden from '../../../../../../pkg/dino/testdata/golden.json';
+import * as skillRules from './skillRules';
+import { listUserPendingReplays } from './gameStorage';
 import {
   afterAll,
   afterEach,
@@ -40,7 +45,7 @@ let fightProps;
 let confirmation;
 const loggedOut = mock();
 const patch = mock();
-const info = { balance: 10, symbol: '币' };
+let info;
 const turnstile = { ready: true, take: () => '' };
 
 mock.module('../../../helpers', () => ({
@@ -131,15 +136,22 @@ mock.module('./GameLayout', () => ({
 mock.module('./SideBox', () => ({
   RuleList: () => null,
   SideBox: () => null,
-  StageMessage: () => null,
+  StageMessage: Stub,
 }));
 mock.module('./skill', () => ({
+  ...skillRules,
   SkillSide: () => null,
   GameClock: () => null,
+  ReplayRunControls: ({ onStart }) => (
+    <button onClick={onStart}>开始游戏</button>
+  ),
   playSkillFeedback: () => {},
   skillResultMessage: () => '',
 }));
-mock.module('./LocalBest', () => ({ localBestNote: () => '' }));
+mock.module('./LocalBest', () => ({
+  LocalBestBox: () => null,
+  localBestNote: () => '',
+}));
 mock.module('./useLocalBest', () => ({
   useLocalBest: () => ({ bests: {}, record: () => null }),
 }));
@@ -159,6 +171,8 @@ let useStepPuzzle;
 let usePvpRoom;
 let Sokoban;
 let DuelRun;
+let Dino;
+let Klotski;
 beforeAll(async () => {
   await i18n.init({ lng: 'zh-CN', resources: {}, fallbackLng: false });
   ({ SectTextProvider } = await import('../sect/parts'));
@@ -166,6 +180,8 @@ beforeAll(async () => {
   ({ usePvpRoom } = await import('./pvp/usePvpRoom'));
   ({ default: Sokoban } = await import('../sokoban'));
   ({ default: DuelRun } = await import('../wendao/duel/DuelRun'));
+  ({ default: Dino } = await import('../dino'));
+  ({ default: Klotski } = await import('../klotski'));
 });
 
 afterAll(async () => {
@@ -200,9 +216,12 @@ const nativeGlobals = {
   window: globalThis.window,
   document: globalThis.document,
   localStorage: globalThis.localStorage,
+  requestAnimationFrame: globalThis.requestAnimationFrame,
+  cancelAnimationFrame: globalThis.cancelAnimationFrame,
 };
 
 beforeEach(() => {
+  info = { balance: 10, symbol: '币' };
   sent.length = 0;
   reads.length = 0;
   patch.mockClear();
@@ -216,6 +235,10 @@ beforeEach(() => {
     );
   const data = new Map();
   globalThis.localStorage = {
+    get length() {
+      return data.size;
+    },
+    key: (index) => [...data.keys()][index],
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
     removeItem: (key) => data.delete(key),
@@ -233,12 +256,13 @@ afterEach(async () => {
   }
 });
 
-async function mount(element) {
+async function mount(element, options) {
   await act(async () => {
     rendered = create(
       <I18nextProvider i18n={i18n}>
         <SectTextProvider>{element}</SectTextProvider>
       </I18nextProvider>,
+      options,
     );
   });
 }
@@ -574,4 +598,262 @@ test('usePvpRoom tracks offline, syncing, and full-snapshot reconnect recovery',
   expect(latest.room.version).toBe(5);
   expect(latest.canAct(latest.room)).toBe(true);
   expect(reads[2]).toBe('/api/game/rooms/9?after=5');
+});
+
+function button(label) {
+  return rendered.root
+    .findAllByType('button')
+    .find((node) => node.children.includes(label));
+}
+
+test.each([30, 60, 120])(
+  'Dino starts on a single jump tick after waiting at %i FPS',
+  async (fps) => {
+    const game = dinoGolden.games.find((item) => item.name === 'early-crash');
+    postReply = (url) =>
+      url.endsWith('/start')
+        ? ok({ session_id: 10, seed: game.seed })
+        : ok({ score: game.score });
+    globalThis.window = new EventTarget();
+    window.matchMedia = () => ({ matches: true });
+    globalThis.document = new EventTarget();
+    let frame;
+    globalThis.requestAnimationFrame = (callback) => {
+      frame = callback;
+      return 1;
+    };
+    globalThis.cancelAnimationFrame = () => {
+      frame = null;
+    };
+    await mount(
+      <UserContext.Provider value={[{ user: { id: 1 } }]}>
+        <Dino />
+      </UserContext.Provider>,
+    );
+    await act(async () => button('开始游戏').props.onClick());
+    const checkpoint = () => {
+      window.dispatchEvent(new Event('pagehide'));
+      return listUserPendingReplays(() => localStorage, 1).value[0]?.payload;
+    };
+    let now = performance.now();
+    const advance = () => {
+      now += 1000 / fps;
+      frame(now);
+    };
+    for (let i = 0; i < 4 * fps; i++) advance();
+    expect(checkpoint()).toBeUndefined();
+    if (fps === 60) {
+      document.hidden = true;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      now += 5000;
+      document.hidden = false;
+    }
+    const board = rendered.root.findByProps({
+      className: 'dino-board is-running',
+    });
+    act(() => {
+      board.props.onPointerDown({ preventDefault() {}, clientY: 0 });
+      board.props.onPointerUp();
+    });
+    await act(async () => advance());
+    expect(sent).toHaveLength(1);
+    expect(checkpoint()).toEqual({ session_id: 10, ticks: 1, events: [0, 1] });
+
+    act(() => button('暂停').props.onClick());
+    expect(frame).toBeNull();
+    act(() => button('继续游戏').props.onClick());
+    now = performance.now();
+    await act(async () => {
+      for (let i = 0; i < 2 * fps && frame; i++) advance();
+    });
+    expect(sent.slice(1)).toEqual([
+      {
+        url: '/api/game/dino/finish',
+        body: { session_id: 10, ticks: game.ticks, events: game.events },
+      },
+    ]);
+  },
+);
+
+const movesKey = 'game-klotski-moves';
+const hengdao = {
+  session_id: 10,
+  difficulty: 3,
+  formation: 'hengdao',
+  par: 116,
+  pieces: previewPieces(3),
+  elapsed: 30,
+};
+const savedSteps = () => JSON.parse(localStorage.getItem(movesKey))?.moves;
+
+function mountKlotski() {
+  return mount(<Klotski />, {
+    createNodeMock: () => ({
+      getBoundingClientRect: () => ({ width: 400, height: 500 }),
+    }),
+  });
+}
+
+function dragPiece(id, positions) {
+  const piece = rendered.root
+    .findAllByType('button')
+    .filter((node) => node.props.onPointerDown)[id];
+  const event = { currentTarget: {}, preventDefault() {}, pointerId: 1 };
+  act(() => piece.props.onPointerDown({ ...event, clientX: 0, clientY: 0 }));
+  const steps = positions.map(([clientX, clientY]) => {
+    act(() => piece.props.onPointerMove({ ...event, clientX, clientY }));
+    return savedSteps();
+  });
+  act(() => piece.props.onPointerUp(event));
+  return steps;
+}
+
+test.each([
+  [[80], ['8R']],
+  [
+    [43, 44, 45, 80],
+    ['', '', '', '8R'],
+  ],
+])(
+  'Klotski records one horizontal step for samples %j',
+  async (xs, expected) => {
+    getReply = () => ok({ session: hengdao });
+    await mountKlotski();
+    const steps = dragPiece(
+      8,
+      xs.map((x) => [x, 0]),
+    );
+    expect(steps).toEqual(expected);
+    expect(savedSteps()).toBe('8R');
+    act(() => button('撤销').props.onClick());
+    expect(savedSteps()).toBe('');
+    expect(button('撤销').props.disabled).toBe(true);
+  },
+);
+
+test('Klotski only counts a deliberate vertical reversal', async () => {
+  getReply = () =>
+    ok({
+      session: {
+        ...hengdao,
+        difficulty: 1,
+        formation: 'jiangyong',
+        par: 90,
+        pieces: previewPieces(1),
+      },
+    });
+  await mountKlotski();
+  expect(
+    dragPiece(2, [
+      [0, -80],
+      [0, -48],
+      [0, -40],
+    ]),
+  ).toEqual(['2U', '2U', '2U2D']);
+  expect(savedSteps()).toBe('2U2D');
+});
+
+test('Klotski ignores blocked steps and stops at the move limit', async () => {
+  info.max_moves = 1;
+  getReply = () => ok({ session: hengdao });
+  await mountKlotski();
+  expect(dragPiece(0, [[0, 80]])).toEqual(['']);
+  expect(
+    dragPiece(8, [
+      [80, 0],
+      [0, 0],
+    ]),
+  ).toEqual(['8R', '8R']);
+  expect(sent).toHaveLength(0);
+});
+
+test('Klotski submits the winning step once even with more pointer moves', async () => {
+  const pieces = previewPieces(3);
+  // 与服务端结算测试相同的残局：底部出口空两格，曹操只需下移一步。
+  pieces[0].y = 2;
+  pieces[1].y = 0;
+  pieces[6].y = 1;
+  pieces[7].y = 1;
+  getReply = () => ok({ session: { ...hengdao, pieces } });
+  const pending = deferred();
+  postReply = () => pending.promise;
+  await mountKlotski();
+  dragPiece(0, [
+    [0, 56],
+    [0, 57],
+    [0, 80],
+  ]);
+  await act(async () => pending.resolve(await ok({ score: 3 })));
+  expect(sent).toEqual([
+    {
+      url: '/api/game/klotski/finish',
+      body: { session_id: 10, moves: '0D' },
+    },
+  ]);
+});
+
+test('Klotski preserves moves through failed reads and resumes the same board', async () => {
+  const overlapping = previewPieces(3);
+  overlapping[9].x = overlapping[8].x;
+  const saved = JSON.stringify({ session_id: 10, moves: '8R' });
+  localStorage.setItem(movesKey, saved);
+  getReply = () => Promise.reject(new Error('offline'));
+  await mountKlotski();
+  for (const next of [
+    () => ok({}),
+    () => ok({ session: { ...hengdao, pieces: [] } }),
+    () => ok({ session: { ...hengdao, pieces: overlapping } }),
+    () => Promise.reject({ response: { status: 429 } }),
+    () => ok({ session: hengdao }),
+  ]) {
+    expect(button('开始游戏')).toBeUndefined();
+    expect(
+      rendered.root.findByProps({ kind: 'error' }).props.children,
+    ).toContain('无法读取上次对局');
+    expect(localStorage.getItem(movesKey)).toBe(saved);
+    getReply = next;
+    await act(async () => button('重试').props.onClick());
+  }
+  expect(reads).toEqual(Array(6).fill('/api/game/klotski/state'));
+  expect(button('重试')).toBeUndefined();
+  expect(button('开始游戏')).toBeUndefined();
+  expect(dragPiece(8, [[-80, 0]])).toEqual(['8R8L']);
+  expect(sent).toHaveLength(0);
+});
+
+test('Klotski ignores a state response arriving after unmount', async () => {
+  const pending = deferred();
+  getReply = () => pending.promise;
+  await mountKlotski();
+  await act(async () => rendered.unmount());
+  const saved = JSON.stringify({ session_id: 11, moves: '2U' });
+  localStorage.setItem(movesKey, saved);
+  await act(async () => pending.resolve(await ok({ session: hengdao })));
+  expect(localStorage.getItem(movesKey)).toBe(saved);
+  expect(sent).toHaveLength(0);
+});
+
+test('Klotski enables start only after a retry confirms an empty session', async () => {
+  localStorage.setItem(
+    movesKey,
+    JSON.stringify({ session_id: 10, moves: '8R' }),
+  );
+  getReply = () => ok({});
+  await mountKlotski();
+  const pending = deferred();
+  getReply = () => pending.promise;
+  await act(async () => button('重试').props.onClick());
+  expect(button('开始游戏')).toBeUndefined();
+  expect(button('重试')).toBeUndefined();
+  await act(async () => pending.resolve(await ok({ session: null })));
+  expect(sent).toHaveLength(0);
+  expect(savedSteps()).toBe('8R');
+  postReply = () => ok({ ...hengdao, session_id: 11 });
+  await act(async () => button('开始游戏').props.onClick());
+  expect(sent).toEqual([
+    { url: '/api/game/klotski/start', body: { difficulty: 1 } },
+  ]);
+  expect(savedSteps()).toBe('');
 });

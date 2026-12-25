@@ -6614,6 +6614,7 @@
     "选择目标塔，再点原塔可取消": "Choose a destination tower, or tap the source again to cancel",
     "选择要移动圆盘的塔": "Choose the tower to move a disk from",
     "逻辑挑战": "Logic challenge",
+    "无法读取上次对局。为避免覆盖进度，请重试。": "Could not load your previous game. Please retry to avoid overwriting your progress.",
     "重新读取对局": "Reload game",
     "重置当前棋盘": "Reset this board",
     "黑子": "Black stone",

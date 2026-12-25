@@ -119,6 +119,25 @@ func TestFinishDinoSettlesReplayedScore(t *testing.T) {
 	assert.Equal(t, 2.0, player.balance())
 }
 
+func TestFinishDinoExcludesReadyTime(t *testing.T) {
+	env := newGameTestEnv(t, dinoSetting(operation_setting.SkillRule{
+		Enabled: true, DailyRewards: 3, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 1}},
+		MinSecondsPerCoin: 5,
+	}))
+	player := env.player(0, gameTestIpA)
+	game := loadDinoGolden(t)["early-crash"]
+	played := game.Ticks / dino.TicksPerSecond
+	session := startDinoSession(t, env, player.user.Id, game.Seed, int64(played)+4)
+	result := player.ok(http.MethodPost, "/api/game/dino/finish", map[string]any{
+		"session_id": session.Id, "ticks": game.Ticks, "events": game.Events,
+	})
+
+	assert.EqualValues(t, game.Score, result["score"])
+	assert.EqualValues(t, played, result["progress"].(map[string]any)["seconds_today"])
+	assert.Equal(t, 0.0, result["reward"], "准备阶段等待不能补足奖励所需的游戏时长")
+	assert.Equal(t, model.GameRewardLimitedByTime, result["limited_by"])
+}
+
 func TestFinishDinoRefusesScriptedInput(t *testing.T) {
 	env := newGameTestEnv(t, dinoSetting(operation_setting.SkillRule{
 		Enabled: true, DailyRewards: 3, Tiers: []operation_setting.RewardTier{{Score: 1, Coins: 3}},

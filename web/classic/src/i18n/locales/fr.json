@@ -6468,6 +6468,7 @@
     "选择目标塔，再点原塔可取消": "Choisissez la destination ou recliquez sur la tour source pour annuler",
     "选择要移动圆盘的塔": "Choisissez la tour de départ",
     "逻辑挑战": "Défi logique",
+    "无法读取上次对局。为避免覆盖进度，请重试。": "Impossible de charger votre partie précédente. Réessayez pour éviter d’écraser votre progression.",
     "重新读取对局": "Recharger la partie",
     "重置当前棋盘": "Réinitialiser ce plateau",
     "黑子": "Pierre noire",
