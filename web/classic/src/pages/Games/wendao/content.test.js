@@ -286,15 +286,15 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(summitLines.length).toBeGreaterThan(baseLines.length);
     expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
 
-    // 28 项仙途图鉴文案与称号名表完整
+    // 32 项仙途图鉴文案与称号名表完整
     const codexText = getCodexText(t);
-    expect(Object.keys(codexText)).toHaveLength(28);
+    expect(Object.keys(codexText)).toHaveLength(32);
     for (const [id, entry] of Object.entries(codexText)) {
       expect(entry.name, `codex ${id} name`).toBeTruthy();
       expect(entry.desc, `codex ${id} desc`).toBeTruthy();
     }
     const titleNames = getCodexTitleNames(t);
-    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(21);
+    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(25);
   });
 
   test('节点与问心阶上的敌人都有名字与画像', () => {

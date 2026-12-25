@@ -749,3 +749,43 @@ func ClaimSectAllianceRewards(userId int, claim func(data string, m *SectAllianc
 		return saveAllianceMember(tx, member)
 	})
 }
+
+// RedeemSectAllianceVault 仙盟藏宝库兑换：严格按 掌门存档 → 仙盟 → 成员 的跨库加锁顺序（lockForUpdate），
+// 在同一个事务里核验幂等收据、仙盟等级与周限购，扣减成员个人贡献并把藏宝库好物写进掌门存档。
+func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel int, contribution int64) (string, int64, error)) (*SectAlliance, *SectAllianceMember, error) {
+	var alliance *SectAlliance
+	var member *SectAllianceMember
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		allianceId, err := allianceOf(tx, userId)
+		if err != nil {
+			return err
+		}
+		save, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		if alliance, err = lockAlliance(tx, allianceId); err != nil {
+			return err
+		}
+		member, err = lockAllianceMember(tx, userId)
+		if err != nil || member.AllianceId != allianceId {
+			return ErrSectAllianceNotMember
+		}
+		updated, cost, err := redeem(save.Data, alliance.Level, member.Contribution)
+		if err != nil {
+			return err
+		}
+		if cost <= 0 || member.Contribution < cost {
+			return ErrSectAllianceFunds
+		}
+		member.Contribution -= cost
+		if err := writeGameSaveTx(tx, save, updated); err != nil {
+			return err
+		}
+		return saveAllianceMember(tx, member)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return alliance, member, nil
+}

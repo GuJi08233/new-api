@@ -274,6 +274,14 @@ func (h *Hero) hatched(id int) (*Beast, error) {
 	return b, nil
 }
 
+// BeastFeedExpAt 按指定日期的天地灵潮(百兽朝宗 +25%)计算灵兽喂养获得的经验。
+func BeastFeedExpAt(baseExp int, day string) int {
+	if bonus := TideBeastFeedPct(day); bonus > 0 && baseExp > 0 {
+		return (baseExp*(100+bonus) + 50) / 100
+	}
+	return baseExp
+}
+
 // feedBeast 喂一只灵兽：灵草花宗门的灵草，丹药用宗门丹房的。每天每只喂 BeastFeeds 次，到了等级上限喂不进去。
 func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 	index := slices.IndexFunc(Feeds, func(f Feed) bool { return f.Key == key })
@@ -306,8 +314,9 @@ func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 	}
 	b.Fed++
 	b.Bond = min(b.Bond+bondFeed, MaxBond)
-	evs = append(evs, Ev{K: "hero_beast_fed", S: b.Kind, N: feed.Exp, V: b.Id})
-	return append(evs, h.beastGainExp(b, float64(feed.Exp))...), nil
+	exp := BeastFeedExpAt(feed.Exp, day)
+	evs = append(evs, Ev{K: "hero_beast_fed", S: b.Kind, N: exp, V: b.Id})
+	return append(evs, h.beastGainExp(b, float64(exp))...), nil
 }
 
 // playBeast 和灵兽嬉戏，每天一次，涨亲密。
@@ -443,7 +452,7 @@ func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	}
 	return &doufa.BeastSetup{
 		Kind:      b.Kind,
-		Power:     min(max(b.Power(), 1), 200),
+		Power:     h.MeridianBeastPower(b.Power()),
 		Stage:     min(max(b.Stage, 0), 2),
 		Resonance: h.beastHasResonance(b),
 	}

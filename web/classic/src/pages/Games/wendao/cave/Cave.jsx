@@ -26,6 +26,7 @@ import CaveArt from '../art/CaveArt';
 import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
+import MeridianPanel from './MeridianPanel';
 import { getRoomText, roomEffect } from './text';
 import './cave.css';
 
@@ -96,9 +97,15 @@ const Rooms = ({ info, hero, res, busy, act }) => {
   );
 };
 
-const VALID_VIEWS = new Set(['rooms', 'furnace', 'forge', 'beasts']);
+const VALID_VIEWS = new Set([
+  'rooms',
+  'furnace',
+  'forge',
+  'beasts',
+  'meridian',
+]);
 
-// 洞府：宗主本人修行的地方。顶上一幅洞府图，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽四栏切换。focus 是从顶上的
+// 洞府：宗主本人修行的地方。顶上一幅洞府图，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽、经脉五栏切换。focus 是从顶上的
 // 待办或落败复盘点过来时要打开的那一块。
 const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
   const { t } = useTranslation();
@@ -129,6 +136,7 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
     { key: 'furnace', label: t('丹室'), badge: furnaceAlertCount },
     { key: 'forge', label: t('器室'), badge: 0 },
     { key: 'beasts', label: t('灵兽'), badge: beastAlertCount },
+    { key: 'meridian', label: t('经脉'), badge: 0 },
   ];
 
   return (
@@ -193,6 +201,16 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
           hero={hero}
           res={res}
           rare={rare}
+          busy={busy}
+          act={act}
+        />
+      )}
+      {view === 'meridian' && (
+        <MeridianPanel
+          info={info}
+          hero={hero}
+          res={res}
+          pills={pills}
           busy={busy}
           act={act}
         />

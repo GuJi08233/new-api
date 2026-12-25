@@ -110,6 +110,7 @@ function ensureSemiMock() {
           type='button'
           aria-label={props['aria-label']}
           aria-pressed={props['aria-pressed']}
+          data-testid={props['data-testid']}
           onClick={onClick}
           disabled={disabled}
         >
@@ -195,6 +196,7 @@ let DungeonTextProvider;
 let SectTextProvider;
 let WendaoConfirmProvider;
 let Cave;
+let StatSheet;
 
 beforeAll(async () => {
   ensureSemiMock();
@@ -208,6 +210,7 @@ beforeAll(async () => {
   ({ SectTextProvider } = await import('../../sect/parts'));
   ({ WendaoConfirmProvider } = await import('../confirm'));
   ({ default: Cave } = await import('./Cave'));
+  ({ default: StatSheet } = await import('../journey/StatSheet'));
 });
 
 function makeCaveInfo() {
@@ -279,11 +282,150 @@ function makeCaveInfo() {
       ],
       baits: [{ key: 'plain', cost: { herb: 20 }, fox_pct: 0 }],
     },
+    meridian: {
+      max_level: 3,
+      reset_stone: 100,
+      reset_pill: 'marrow',
+      specs: [
+        {
+          id: 'ren',
+          tier: 0,
+          min_realm: 0,
+          costs: [
+            { stone: 120, essence: 15 },
+            { stone: 260, essence: 35 },
+            { stone: 480, essence: 65 },
+          ],
+          level_mods: [
+            { vigor: 12, regen: 8 },
+            { vigor: 24, regen: 16 },
+            { vigor: 36, regen: 24 },
+          ],
+        },
+        {
+          id: 'du',
+          tier: 0,
+          min_realm: 0,
+          costs: [
+            { stone: 120, essence: 15 },
+            { stone: 260, essence: 35 },
+            { stone: 480, essence: 65 },
+          ],
+          level_mods: [
+            { damage: 6, reach: 6 },
+            { damage: 12, reach: 12 },
+            { damage: 18, reach: 18 },
+          ],
+        },
+        {
+          id: 'chong',
+          tier: 0,
+          min_realm: 1,
+          costs: [
+            { stone: 180, essence: 20 },
+            { stone: 360, essence: 45 },
+            { stone: 640, essence: 80 },
+          ],
+          level_mods: [
+            { speed: 5, dodge: 6 },
+            { speed: 10, dodge: 12 },
+            { speed: 15, dodge: 18 },
+          ],
+        },
+        {
+          id: 'dai',
+          tier: 0,
+          min_realm: 1,
+          costs: [
+            { stone: 180, essence: 20 },
+            { stone: 360, essence: 45 },
+            { stone: 640, essence: 80 },
+          ],
+          level_mods: [
+            { haste: 5 },
+            { haste: 10, ward: 1 },
+            { haste: 15, ward: 2 },
+          ],
+        },
+        {
+          id: 'yangqiao',
+          tier: 1,
+          min_realm: 2,
+          costs: [
+            { stone: 320, essence: 40 },
+            { stone: 620, essence: 80 },
+            { stone: 1050, essence: 135 },
+          ],
+          level_mods: [
+            { damage: 5, haste: 6 },
+            { damage: 10, haste: 12, pierce: 1 },
+            { damage: 15, haste: 18, pierce: 1 },
+          ],
+        },
+        {
+          id: 'yinqiao',
+          tier: 1,
+          min_realm: 2,
+          costs: [
+            { stone: 320, essence: 40 },
+            { stone: 620, essence: 80 },
+            { stone: 1050, essence: 135 },
+          ],
+          level_mods: [
+            { focus: 7, regen: 12 },
+            { focus: 14, regen: 24 },
+            { focus: 21, regen: 36 },
+          ],
+        },
+        {
+          id: 'yangwei',
+          tier: 1,
+          min_realm: 3,
+          costs: [
+            { stone: 480, essence: 60 },
+            { stone: 900, essence: 115 },
+            { stone: 1500, essence: 190 },
+          ],
+          level_mods: [
+            { vigor: 20, damage: 4 },
+            { vigor: 40, damage: 8 },
+            { vigor: 60, damage: 12 },
+          ],
+          beast_pct: [15, 30, 45],
+        },
+        {
+          id: 'yinwei',
+          tier: 1,
+          min_realm: 3,
+          costs: [
+            { stone: 480, essence: 60 },
+            { stone: 900, essence: 115 },
+            { stone: 1500, essence: 190 },
+          ],
+          level_mods: [{}, {}, {}],
+          cultivate_pct: [10, 20, 30],
+          forge_luck_pct: [4, 8, 12],
+        },
+      ],
+    },
   };
 }
 
 function makeHero() {
   return {
+    realm: 1,
+    essence: 120,
+    meridians: { ren: 1 },
+    meridian_summary: {
+      levels: { ren: 1 },
+      total_levels: 1,
+      max_levels: 24,
+      spent_essence: 15,
+      mods: { vigor: 12, regen: 8 },
+      cultivate_pct: 0,
+      beast_pct: 0,
+      forge_luck_pct: 0,
+    },
     room_cap: 5,
     cave: { quiet: 1, spring: 1, furnace: 2, forge: 1, den: 2 },
     furnace_slots: 1,
@@ -467,5 +609,159 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
         .props.onClick();
     });
     expect(actFn).toHaveBeenCalledWith('release', { beast: 1 });
+  });
+
+  test('经脉星图展示八脉、境界门槛、一键贯通与散功重修确认', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeCaveInfo();
+    const hero = makeHero();
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={hero}
+            res={{ stone: 500, herb: 100, ore: 100 }}
+            pills={{ qi: 1, peiyuan: 0, marrow: 1 }}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={actFn}
+            focus={{ part: 'cave', view: 'meridian', seq: 2 }}
+          />,
+        ),
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'cave-view-meridian' }).props[
+        'aria-selected'
+      ],
+    ).toBe(true);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'meridian-star-chart' }),
+    ).toBeTruthy();
+
+    // 默认选中 ren（1/3 重），点击「贯通此脉」触发 open_meridian
+    const openBtn = rendered.root.findByProps({
+      'data-testid': 'meridian-open-btn',
+    });
+    expect(openBtn.props.disabled).toBe(false);
+    await act(async () => {
+      await openBtn.props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('open_meridian', { item: 'ren' });
+
+    // 切换至高阶经脉 yangwei（需元婴境，当前筑基境被锁）
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'meridian-node-yangwei' })
+        .props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'meridian-locked-note' }),
+    ).toHaveLength(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'meridian-open-btn' }),
+    ).toHaveLength(0);
+
+    // 点击「散功重修（返还全部器魂）」弹出壳内确认并触发 reset_meridians
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'meridian-reset-btn' })
+        .props.onClick();
+    });
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'wendao-confirm-dialog' }),
+    ).toHaveLength(1);
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('reset_meridians', { use_pill: false });
+
+    // 勾选洗髓丹后再次重修，传入 use_pill: true
+    const checkbox = rendered.root
+      .findByProps({ 'data-testid': 'meridian-reset-bar' })
+      .findByType('input');
+    await act(async () => {
+      checkbox.props.onChange({ target: { checked: true } });
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'meridian-reset-btn' })
+        .props.onClick();
+    });
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('reset_meridians', { use_pill: true });
+  });
+
+  test('StatSheet 展示奇经八脉属性分解行与闭关经脉增速', async () => {
+    const sheet = {
+      hp: [{ key: 'class', n: 80 }],
+      hp_cap: 300,
+      strength: [{ key: 'realm', n: 3 }],
+      strength_cap: 20,
+      block: [],
+      block_cap: 100,
+      rate: [
+        { key: 'base', n: 10 },
+        { key: 'realm', n: 8 },
+        { key: 'array', n: 12 },
+        { key: 'quiet', n: 6 },
+        { key: 'meridian', n: 20 },
+      ],
+      meditation_pct: 0,
+      meridian: {
+        levels: { ren: 2, yangwei: 1, yinwei: 2 },
+        total_levels: 5,
+        max_levels: 24,
+        spent_essence: 285,
+        mods: { vigor: 44, damage: 4, regen: 16 },
+        cultivate_pct: 20,
+        beast_pct: 15,
+        forge_luck_pct: 8,
+      },
+    };
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <StatSheet
+            sheet={sheet}
+            rate={110}
+            hp={160}
+            mods={{ damage: 19, ward: 0 }}
+            beastMods={null}
+            relicBonuses={[]}
+          />,
+        ),
+      );
+    });
+
+    const row = rendered.root.findByProps({
+      'data-testid': 'stat-sheet-meridian',
+    });
+    const textOf = (node) => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number')
+        return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join('');
+      return textOf(node.children);
+    };
+    const rowText = textOf(row);
+    expect(rowText).toContain('奇经八脉');
+    expect(rowText).toContain('已贯通 5 / 24 重');
+    expect(rowText).toContain('生命 +44');
+    expect(rowText).toContain('出战灵兽力道 +15%');
+    expect(rowText).toContain('自然闭关 +20%');
+    expect(rowText).toContain('锻造高品福缘 +8%');
+    expect(textOf(rendered.root)).toContain('经脉 20%');
   });
 });

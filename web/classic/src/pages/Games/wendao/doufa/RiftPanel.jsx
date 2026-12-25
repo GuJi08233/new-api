@@ -29,7 +29,10 @@ import {
   Backpack,
   BookOpen,
   Crown,
+  Droplets,
+  Flame,
   Gem,
+  Hammer,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -58,11 +61,13 @@ import Fight from './Fight';
 import {
   activeModsList,
   activeTalentEffects,
+  getAltarText,
   getBlessingText,
   getFloorPoolNames,
   getRoomText,
   getSkillNames,
   getTalentText,
+  getTribulationLevels,
   getWeaponNames,
   getWeaponText,
   restRoomDesc,
@@ -112,8 +117,11 @@ const Result = ({
   const skillNames = getSkillNames(t);
   const blessings = getBlessingText(t);
   const floorPools = getFloorPoolNames(t);
+  const tribulationLevels = getTribulationLevels(t);
   const runClass = run.class || run.cls;
   const runSkill = run.skill || content.classes[runClass]?.skill?.kind;
+  const runTrib =
+    detail.tribulation ?? finished.tribulation ?? run.tribulation ?? 0;
   const clearedPools = (poolsCleared || []).filter((p) => floorPools[p]);
 
   return (
@@ -129,6 +137,11 @@ const Result = ({
         <div className='df-tags'>
           {runClass && classText[runClass]?.name && (
             <span className='df-tag'>{classText[runClass].name}</span>
+          )}
+          {runTrib > 0 && tribulationLevels[runTrib]?.name && (
+            <span className='df-tag is-tribulation'>
+              {tribulationLevels[runTrib].name}
+            </span>
           )}
           <span className='df-tag'>
             {t('第 {{floor}} 重 · 第 {{step}} 步', {
@@ -306,6 +319,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const [state, setState] = useState(null);
   const requestSeq = useRef(0);
   const [cls, setCls] = useState('warrior');
+  const [tribulation, setTribulation] = useState(0);
   const [tab, setTab] = useState('go');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -319,6 +333,14 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const rooms = getRoomText(t);
   const floorPools = getFloorPoolNames(t);
   const blessings = getBlessingText(t);
+  const altarText = getAltarText(t);
+  const maxTribulation = info.catalog?.max_tribulation ?? 3;
+  const tribulationLevels = getTribulationLevels(t).filter(
+    (lv) => lv.level <= maxTribulation,
+  );
+  const selectedTrib =
+    tribulationLevels.find((lv) => lv.level === tribulation) ||
+    tribulationLevels[0];
   const weaponNames = getWeaponNames(t);
   const weaponText = getWeaponText(t);
   const itemTexts = getItemText(t);
@@ -443,7 +465,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     setError('');
     const res = await gamePost(
       withTurnstile(`${API}/start`, turnstile.take()),
-      { class: cls },
+      { class: cls, tribulation },
       t,
     );
     setBusy(false);
@@ -527,9 +549,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 '撤退会消耗 1 次退路（当前还剩 {{n}} 次，用尽后再中断将直接结束本轮），这一间将换新种子重新开始。',
                 { n: run.retreats },
               )
-          : t(
-              '当前已无剩余退路，确认后将直接结束本轮并按已打通的重数结算。',
-            ),
+          : t('当前已无剩余退路，确认后将直接结束本轮并按已打通的重数结算。'),
       okType: run.retreats > 0 ? 'primary' : 'danger',
       onOk: () => act({ action: 'retreat' }),
     });
@@ -632,6 +652,15 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 {t('最多打通 {{n}} 重', { n: state.best })}
               </span>
             )}
+            {meta.best_tribulation > 0 && (
+              <span className='df-tag is-tribulation'>
+                {t('最高渡劫：{{name}}', {
+                  name:
+                    tribulationLevels[meta.best_tribulation]?.name ||
+                    meta.best_tribulation,
+                })}
+              </span>
+            )}
           </div>
           {openSheet && (
             <Button
@@ -651,7 +680,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 <div className='df-title'>{t('九幽秘境')}</div>
                 <p className='df-lead'>
                   {t(
-                    '一重七步，每步从几间房里挑一间：战斗、精英、宝库、静修、祠堂，最后一步是首领。祝福只在这一轮里有效。每间房打完由服务器重放核对，按打通的重数领游戏币。',
+                    '一重七步，每步从几间房里挑一间：战斗、精英、宝库、静修、祠堂或神秘祭坛，最后一步是首领。祝福只在这一轮里有效。每间房打完由服务器重放核对，按打通的重数领游戏币。',
                   )}
                 </p>
                 <p className='df-lead'>
@@ -675,6 +704,63 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                   </div>
                 )}
                 <ClassPicker value={cls} onChange={setCls} />
+                <div
+                  className='df-tribulation'
+                  data-testid='rift-tribulation-picker'
+                >
+                  <div className='df-tribulation-head'>
+                    <span className='df-tribulation-label'>
+                      <Flame size={14} aria-hidden />
+                      {t('劫数挑战')}
+                    </span>
+                    <span className='df-tribulation-badge'>
+                      {selectedTrib.crystalPct > 0
+                        ? t('道韵 +{{n}}%', { n: selectedTrib.crystalPct })
+                        : t('标准难度')}
+                    </span>
+                  </div>
+                  <div
+                    className='df-tribulation-pills'
+                    role='radiogroup'
+                    aria-label={t('劫数挑战')}
+                  >
+                    {tribulationLevels.map((lv) => {
+                      const active = tribulation === lv.level;
+                      return (
+                        <button
+                          key={lv.level}
+                          type='button'
+                          role='radio'
+                          aria-checked={active}
+                          data-testid={`rift-tribulation-${lv.level}`}
+                          className={`df-tribulation-pill ${active ? 'is-active' : ''}`}
+                          disabled={busy}
+                          onClick={() => setTribulation(lv.level)}
+                        >
+                          <span>{lv.name}</span>
+                          {lv.crystalPct > 0 && (
+                            <small>+{lv.crystalPct}%</small>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className='df-tribulation-note'>
+                    {selectedTrib.level === 0
+                      ? t(
+                          '常境：敌人强度不变，按常规结算道韵；游戏币领奖规则不变。',
+                        )
+                      : t(
+                          '{{name}}：敌人生命 +{{hp}}%、伤害 +{{dmg}}%，结算道韵与宗门带回材料 +{{bonus}}%（游戏币领奖规则不变）。',
+                          {
+                            name: selectedTrib.name,
+                            hp: selectedTrib.hpPct,
+                            dmg: selectedTrib.dmgPct,
+                            bonus: selectedTrib.crystalPct,
+                          },
+                        )}
+                  </p>
+                </div>
                 {error && <div className='df-error'>{error}</div>}
                 <div className='df-actions'>
                   <Button
@@ -726,6 +812,33 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const currentStep = Math.min(Math.max(run.step, 0), totalSteps - 1);
   const floorName = floorPools[session.floor_pool];
   const runMods = activeModsList(session.mods, t);
+  const runTrib = session.tribulation ?? run.tribulation ?? 0;
+  const maxHp = session.max_hp || 100;
+  const maxMp =
+    session.max_mp || content.classes[run.cls || run.class]?.mp || 100;
+  const altarBloodCost =
+    session.altar_blood_cost ??
+    Math.max(1, Math.floor(((run.hp || 0) * 20) / 100));
+  const allBlessingsOwned =
+    (run.blessings?.length || 0) >= (content.blessings?.length || 0);
+  const canAltarBloodPact = allBlessingsOwned || (run.hp || 0) > altarBloodCost;
+  const altarFallbackHeal = Math.max(
+    0,
+    Math.min(maxHp, (run.hp || 0) + Math.floor((maxHp * 15) / 100)) -
+      (run.hp || 0),
+  );
+  const altarSpringHpGain = Math.max(
+    0,
+    Math.min(maxHp, (run.hp || 0) + Math.floor((maxHp * 25) / 100)) -
+      (run.hp || 0),
+  );
+  const altarSpringMpGain = Math.max(
+    0,
+    Math.min(maxMp, (run.mp || 0) + Math.floor((maxMp * 50) / 100)) -
+      (run.mp || 0),
+  );
+  const maxRetreats = session.max_retreats ?? (info.catalog?.retreats ?? 2) + 2;
+  const altarRetreatGain = (run.retreats || 0) < maxRetreats ? 1 : 0;
 
   const useBagItem = async (id) => {
     setBagOpen(false);
@@ -800,6 +913,15 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             <Gem size={12} />
             {t('道韵 +{{n}}', { n: session.crystals ?? 0 })}
           </span>
+          {runTrib > 0 && tribulationLevels[runTrib]?.name && (
+            <span
+              className='df-chip is-tribulation'
+              data-testid='rift-run-tribulation'
+            >
+              <Flame size={12} aria-hidden />
+              {tribulationLevels[runTrib].name}
+            </span>
+          )}
         </div>
         <div className='df-steps' aria-label={t('本重进度')}>
           {Array.from({ length: totalSteps }, (_, idx) => {
@@ -861,73 +983,154 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
       </div>
 
       {run.offer ? (
-        <div className='df-card'>
-          <div className='df-title'>
-            {run.offer.kind === 'blessing' ? t('挑一样祝福') : t('挑一件法宝')}
+        run.offer.kind === 'altar' ? (
+          <div className='df-card df-altar-card' data-testid='rift-altar-offer'>
+            <div className='df-title df-altar-title'>
+              <Flame size={15} aria-hidden />
+              {t('神秘祭坛')}
+            </div>
+            <p className='df-muted'>
+              {t('幽暗古坛浮现三道灵印，择一而应，或悄然离去。')}
+            </p>
+            <div className='df-choices df-altar-choices'>
+              {run.offer.items.map((item, i) => {
+                const infoItem = altarText[item];
+                const isBlood = item === 'blood_pact';
+                const isSpring = item === 'spirit_spring';
+                const isForge = item === 'soul_forge';
+                const disabled = busy || (isBlood && !canAltarBloodPact);
+                let preview = '';
+                if (isBlood) {
+                  preview = allBlessingsOwned
+                    ? t('祝福已全：改为回复 +{{hp}} 生命', {
+                        hp: altarFallbackHeal,
+                      })
+                    : !canAltarBloodPact
+                      ? t('当前生命不足（需高于 {{cost}}）', {
+                          cost: altarBloodCost,
+                        })
+                      : t('消耗 {{cost}} 生命 · 随机 +1 祝福', {
+                          cost: altarBloodCost,
+                        });
+                } else if (isSpring) {
+                  preview = t('回复 +{{hp}} 生命 · +{{mp}} 灵力', {
+                    hp: altarSpringHpGain,
+                    mp: altarSpringMpGain,
+                  });
+                } else if (isForge) {
+                  preview =
+                    altarRetreatGain > 0
+                      ? t('退路 +1（{{cur}}→{{next}}）· 灵珠 +15', {
+                          cur: run.retreats,
+                          next: run.retreats + 1,
+                        })
+                      : t('退路已达上限（{{max}}）· 灵珠 +15', {
+                          max: maxRetreats,
+                        });
+                }
+                const Icon = isBlood ? Flame : isSpring ? Droplets : Hammer;
+                return (
+                  <button
+                    key={item}
+                    type='button'
+                    data-testid={`altar-choice-${item}`}
+                    className={`df-choice df-altar-choice is-${item}`}
+                    disabled={disabled}
+                    onClick={() => act({ action: 'pick', choice: i })}
+                  >
+                    <span className='df-choice-name df-altar-head'>
+                      <Icon size={14} aria-hidden />
+                      {infoItem?.name || item}
+                    </span>
+                    <span className='df-choice-desc'>{infoItem?.desc}</span>
+                    {preview && (
+                      <span className='df-altar-preview'>{preview}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className='df-actions'>
+              <Button
+                type='tertiary'
+                disabled={busy}
+                onClick={() => act({ action: 'pick', choice: -1 })}
+              >
+                {t('悄然离去')}
+              </Button>
+            </div>
           </div>
-          <div className='df-choices'>
-            {run.offer.items.map((item, i) =>
-              run.offer.kind === 'blessing' ? (
-                <button
-                  key={item}
-                  type='button'
-                  className='df-choice'
-                  disabled={busy}
-                  onClick={() => act({ action: 'pick', choice: i })}
-                >
-                  <span className='df-choice-name'>
-                    {blessings[item]?.name || item}
-                  </span>
-                  <span className='df-choice-desc'>
-                    {blessings[item]?.desc}
-                  </span>
-                </button>
-              ) : (
-                <div key={item} className='df-choice is-static'>
-                  <span className='df-choice-name'>
-                    {weaponNames[item] || item}
-                  </span>
-                  <span className='df-choice-desc'>{weaponText[item]}</span>
-                  <span className='df-choice-actions'>
-                    {run.weapons.length < 2 ? (
-                      <Button
-                        size='small'
-                        disabled={busy}
-                        onClick={() =>
-                          act({ action: 'pick', choice: i, slot: 0 })
-                        }
-                      >
-                        {t('收下')}
-                      </Button>
-                    ) : (
-                      run.weapons.map((w, slot) => (
+        ) : (
+          <div className='df-card'>
+            <div className='df-title'>
+              {run.offer.kind === 'blessing'
+                ? t('挑一样祝福')
+                : t('挑一件法宝')}
+            </div>
+            <div className='df-choices'>
+              {run.offer.items.map((item, i) =>
+                run.offer.kind === 'blessing' ? (
+                  <button
+                    key={item}
+                    type='button'
+                    className='df-choice'
+                    disabled={busy}
+                    onClick={() => act({ action: 'pick', choice: i })}
+                  >
+                    <span className='df-choice-name'>
+                      {blessings[item]?.name || item}
+                    </span>
+                    <span className='df-choice-desc'>
+                      {blessings[item]?.desc}
+                    </span>
+                  </button>
+                ) : (
+                  <div key={item} className='df-choice is-static'>
+                    <span className='df-choice-name'>
+                      {weaponNames[item] || item}
+                    </span>
+                    <span className='df-choice-desc'>{weaponText[item]}</span>
+                    <span className='df-choice-actions'>
+                      {run.weapons.length < 2 ? (
                         <Button
-                          key={w}
                           size='small'
                           disabled={busy}
                           onClick={() =>
-                            act({ action: 'pick', choice: i, slot })
+                            act({ action: 'pick', choice: i, slot: 0 })
                           }
                         >
-                          {t('换下{{name}}', { name: weaponNames[w] || w })}
+                          {t('收下')}
                         </Button>
-                      ))
-                    )}
-                  </span>
-                </div>
-              ),
-            )}
+                      ) : (
+                        run.weapons.map((w, slot) => (
+                          <Button
+                            key={w}
+                            size='small'
+                            disabled={busy}
+                            onClick={() =>
+                              act({ action: 'pick', choice: i, slot })
+                            }
+                          >
+                            {t('换下{{name}}', { name: weaponNames[w] || w })}
+                          </Button>
+                        ))
+                      )}
+                    </span>
+                  </div>
+                ),
+              )}
+            </div>
+            <div className='df-actions'>
+              <Button
+                type='tertiary'
+                disabled={busy}
+                onClick={() => act({ action: 'pick', choice: -1 })}
+              >
+                {t('都不要')}
+              </Button>
+            </div>
           </div>
-          <div className='df-actions'>
-            <Button
-              type='tertiary'
-              disabled={busy}
-              onClick={() => act({ action: 'pick', choice: -1 })}
-            >
-              {t('都不要')}
-            </Button>
-          </div>
-        </div>
+        )
       ) : run.room ? (
         <div className='df-card'>
           <div className='df-title'>{rooms[run.room.kind]?.name}</div>
@@ -963,6 +1166,9 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 onClick={() => enter(i)}
               >
                 <span className='df-choice-name'>
+                  {kind === 'altar' && (
+                    <Flame size={14} className='df-inline-icon' aria-hidden />
+                  )}
                   {rooms[kind]?.name || kind}
                 </span>
                 <span className='df-choice-desc'>

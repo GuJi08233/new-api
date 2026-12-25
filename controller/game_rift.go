@@ -56,11 +56,12 @@ func riftInfo(ctx *gameContext) (gin.H, error) {
 	wendaoPartGate(ctx, info, riftGame)
 	info["meta"] = riftMetaView(save.Rift)
 	info["catalog"] = gin.H{
-		"talents":        doufa.Talents(),
-		"floor_steps":    doufa.FloorSteps,
-		"retreats":       doufa.BaseRetreats,
-		"items_per_run":  doufa.ItemsPerRun,
-		"max_item_stack": doufa.MaxItemStack,
+		"talents":         doufa.Talents(),
+		"floor_steps":     doufa.FloorSteps,
+		"retreats":        doufa.BaseRetreats,
+		"items_per_run":   doufa.ItemsPerRun,
+		"max_item_stack":  doufa.MaxItemStack,
+		"max_tribulation": doufa.MaxTribulation,
 	}
 	ids, cents := make([]string, 0, len(doufa.ShopItems)), make([]int, 0, len(doufa.ShopItems))
 	for _, item := range doufa.ShopItems {
@@ -75,7 +76,7 @@ func riftInfo(ctx *gameContext) (gin.H, error) {
 // riftMetaView 是局外成长在页面上的样子。
 func riftMetaView(meta *doufa.Meta) gin.H {
 	return gin.H{"crystals": meta.Crystals, "earned": meta.Earned, "runs": meta.Runs, "talents": meta.Talents,
-		"records": meta.Records, "items": meta.Items}
+		"records": meta.Records, "items": meta.Items, "best_tribulation": meta.BestTribulation}
 }
 
 // parseRiftState 读出对局里的一轮。读不出来的(旧版卡牌秘境留下的、或损坏的)当作一轮按旧版规则开始的：只能放弃。
@@ -92,8 +93,9 @@ func parseRiftState(session *model.GameSession) *riftState {
 func riftView(session *model.GameSession, run *doufa.Run, deliver bool) gin.H {
 	view := gin.H{
 		"session_id": session.Id, "version": session.Version, "status": session.Status, "run": run.Public(deliver),
-		"max_hp": run.MaxHP(), "mods": run.Mods(), "score": run.Score(), "floors": run.Floors(),
+		"max_hp": run.MaxHP(), "max_mp": run.MaxMP(), "mods": run.Mods(), "score": run.Score(), "floors": run.Floors(),
 		"floor_pool": run.PoolKey(), "rest_heal_pct": run.RestHealPct(), "rest_heal_hp": run.RestHealHP(), "crystals": run.Crystals(),
+		"tribulation": run.Tribulation, "altar_blood_cost": run.AltarBloodCost(), "max_retreats": run.MaxRetreats(),
 	}
 	if run.V != doufa.RunStateVersion {
 		view["outdated"] = true
@@ -134,13 +136,18 @@ func startRiftRun(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Class string `json:"class"`
+		Class       string `json:"class"`
+		Tribulation int    `json:"tribulation"`
 	}
 	if decodeGameRequest(c, &req) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	if _, err := doufa.NewRun(1, req.Class, nil); err != nil {
+	if req.Tribulation < 0 || req.Tribulation > doufa.MaxTribulation {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if _, err := doufa.NewRunWithTribulation(1, req.Class, nil, req.Tribulation); err != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -173,7 +180,7 @@ func startRiftRun(c *gin.Context) {
 			(save.Duels != nil && save.Duels.Active != nil) {
 			return "", wendao.ErrUnavailable
 		}
-		run, err = doufa.NewRun(seed, req.Class, save.Rift.Talents)
+		run, err = doufa.NewRunWithTribulation(seed, req.Class, save.Rift.Talents, req.Tribulation)
 		if err != nil {
 			return "", err
 		}
@@ -376,7 +383,7 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 		Seconds: seconds,
 		State:   data,
 		Detail: gin.H{"class": run.Class, "floor": run.Floor, "step": run.Step, "cleared": run.Cleared, "kills": run.Kills,
-			"stones": run.Stones, "abandoned": abandoned, "crystals": crystals, "loot": lootDetail},
+			"stones": run.Stones, "tribulation": run.Tribulation, "abandoned": abandoned, "crystals": crystals, "loot": lootDetail},
 		Save: &model.GameSaveUpdate{Game: wendao.SaveKey, Update: func(data string) (string, error) {
 			return wendao.UpdateSave(data, func(sv *wendao.Save) error {
 				record(sv)

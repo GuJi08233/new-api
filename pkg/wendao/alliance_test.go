@@ -167,3 +167,91 @@ func TestAllianceDailySpiritAssist(t *testing.T) {
 	_, err = s.AssistAllianceMember(101, "2026-11-01")
 	require.NoError(t, err)
 }
+
+// 仙盟藏宝库：5 件按仙盟等级解锁的每周限兑好物，只花成员个人贡献、绝不发游戏币，跨周重置，换盟不绕过周上限。
+func TestAllianceVaultRedemption(t *testing.T) {
+	require.Len(t, AllianceVaultGoods, 5)
+	assert.Equal(t, []string{"vault_essence", "vault_qi", "vault_break", "vault_fruit", "vault_lotus"}, []string{
+		AllianceVaultGoods[0].Id,
+		AllianceVaultGoods[1].Id,
+		AllianceVaultGoods[2].Id,
+		AllianceVaultGoods[3].Id,
+		AllianceVaultGoods[4].Id,
+	})
+
+	sv := newHeroSave(t, "warrior")
+	s, h := sv.Sect, sv.Hero
+	week := "2026-W52"
+
+	// 未知商品与空周次返回 ErrAction。
+	_, _, err := sv.RedeemAllianceVault("unknown_good", 3, 999, week)
+	assert.ErrorIs(t, err, ErrAction)
+	_, _, err = sv.RedeemAllianceVault("vault_qi", 3, 999, "")
+	assert.ErrorIs(t, err, ErrAction)
+
+	// 仙盟等级不足时拒绝高级好物。
+	_, _, err = sv.RedeemAllianceVault("vault_break", 1, 999, week)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, _, err = sv.RedeemAllianceVault("vault_lotus", 2, 999, week)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// 个人贡献不足时返回 ErrCost，不消耗周限额、不发放物品。
+	_, _, err = sv.RedeemAllianceVault("vault_essence", 1, 59, week)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Empty(t, s.AllianceVaultBought(week))
+
+	// 兑换器魂（30/次，每周限 3 次）：第 4 次超过周上限拒绝。
+	essBefore := h.Essence
+	for i := 1; i <= 3; i++ {
+		good, evs, redeemErr := sv.RedeemAllianceVault("vault_essence", 1, 60, week)
+		require.NoError(t, redeemErr)
+		assert.Equal(t, int64(60), good.Cost)
+		assert.Contains(t, evs, Ev{K: "hero_essence", N: 30})
+		assert.Equal(t, i, s.AllianceVaultBought(week)["vault_essence"])
+	}
+	assert.Equal(t, essBefore+90, h.Essence)
+	_, _, err = sv.RedeemAllianceVault("vault_essence", 1, 600, week)
+	assert.ErrorIs(t, err, ErrUnavailable, "weekly limit caps at 3 for vault_essence")
+
+	// 兑换丹药与灵药（2 级破境丹、朱果；3 级七彩莲）。
+	qiBefore := s.Pills[PillQi]
+	breakBefore := s.Pills[PillBreak]
+	fruitBefore := s.Rare[RareFruit]
+	lotusBefore := s.Rare[RareLotus]
+
+	_, evsQi, err := sv.RedeemAllianceVault("vault_qi", 1, 50, week)
+	require.NoError(t, err)
+	assert.Contains(t, evsQi, Ev{K: "pill", S: PillQi, N: 2})
+	assert.Equal(t, qiBefore+2, s.Pills[PillQi])
+
+	_, evsBreak, err := sv.RedeemAllianceVault("vault_break", 2, 100, week)
+	require.NoError(t, err)
+	assert.Contains(t, evsBreak, Ev{K: "pill", S: PillBreak, N: 1})
+	assert.Equal(t, breakBefore+1, s.Pills[PillBreak])
+
+	_, evsFruit, err := sv.RedeemAllianceVault("vault_fruit", 2, 90, week)
+	require.NoError(t, err)
+	assert.Contains(t, evsFruit, Ev{K: "rare", S: RareFruit, N: 2})
+	assert.Equal(t, fruitBefore+2, s.Rare[RareFruit])
+
+	_, evsLotus, err := sv.RedeemAllianceVault("vault_lotus", 3, 180, week)
+	require.NoError(t, err)
+	assert.Contains(t, evsLotus, Ev{K: "rare", S: RareLotus, N: 1})
+	assert.Equal(t, lotusBefore+1, s.Rare[RareLotus])
+	_, _, err = sv.RedeemAllianceVault("vault_lotus", 3, 500, week)
+	assert.ErrorIs(t, err, ErrUnavailable, "vault_lotus weekly limit is 1")
+
+	// 跨周自动重置限购。
+	nextWeek := "2027-W01"
+	assert.Empty(t, s.AllianceVaultBought(nextWeek))
+	_, _, err = sv.RedeemAllianceVault("vault_lotus", 3, 180, nextWeek)
+	require.NoError(t, err)
+	assert.Equal(t, 1, s.AllianceVaultBought(nextWeek)["vault_lotus"])
+
+	// 尚未创建主角时拒绝兑换器魂，不影响丹药兑换。
+	noHeroSave := &Save{Sect: NewSect(77, 0)}
+	_, _, err = noHeroSave.RedeemAllianceVault("vault_essence", 1, 100, week)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, _, err = noHeroSave.RedeemAllianceVault("vault_qi", 1, 100, week)
+	require.NoError(t, err)
+}

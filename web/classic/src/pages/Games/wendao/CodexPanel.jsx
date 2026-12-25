@@ -67,7 +67,7 @@ const formatRewardChips = (item, t, resNames, pillText, rareNames) => {
   return chips;
 };
 
-// 仙途图鉴与称号面板：24 项跨板块里程碑、分类筛选、一键领奖与称号佩戴。
+// 仙途图鉴与称号面板：32 项跨板块里程碑、分类筛选、一键领奖与称号佩戴。
 const CodexPanel = () => {
   const { t } = useTranslation();
   const {
@@ -97,7 +97,7 @@ const CodexPanel = () => {
 
   const items = achieves?.items || [];
   const unlockedTitles = achieves?.titles || [];
-  const total = achieves?.total || items.length || 24;
+  const total = achieves?.total || items.length || 32;
   const doneCount = achieves?.done || 0;
   const claimedCount = achieves?.claimed || 0;
   const unclaimedCount = achieves?.unclaimed || 0;

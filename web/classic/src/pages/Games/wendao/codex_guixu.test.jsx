@@ -174,6 +174,7 @@ let postOnceSpy = mock(async () => ({ data: {} }));
 let CodexPanel;
 let TopHud;
 let MapPanel;
+let MySparProfileCard;
 let WendaoContext;
 let DungeonTextProvider;
 let SectTextProvider;
@@ -222,6 +223,7 @@ beforeAll(async () => {
   CodexPanel = (await import('./CodexPanel')).default;
   TopHud = (await import('./TopHud')).default;
   MapPanel = (await import('./journey/MapPanel')).default;
+  ({ MySparProfileCard } = await import('./RankingsPanel'));
   DungeonTextProvider = (await import('../dungeon/parts')).DungeonTextProvider;
   SectTextProvider = (await import('../sect/parts')).SectTextProvider;
 });
@@ -235,7 +237,7 @@ afterEach(() => {
 });
 
 const makeAchieveOverview = () => ({
-  total: 28,
+  total: 32,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -645,5 +647,52 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       wardenLandmark.props.onClick();
     });
     expect(onSelect).toHaveBeenCalledWith('gx_warden');
+  });
+
+  test('MySparProfileCard 展示本人镜影战帖概况（境界、称号、法器评分、出战灵兽共鸣与出战配置）', () => {
+    const t = (key, values = {}) =>
+      key.replace(/{{(\w+)}}/g, (_, name) => String(values[name] ?? ''));
+    const hero = {
+      class: 'ranger',
+      realm: 5,
+      layer: 3,
+      title: 'meridian_master',
+      equip_summary: {
+        score: 860,
+        sets: [{ element: 0, pieces: 4 }],
+      },
+      active_beast: 2,
+      beast_resonance: true,
+      beasts: [
+        {
+          id: 2,
+          kind: 'baihu',
+          name: '霜牙',
+          level: 18,
+          stage: 1,
+          hatch: 0,
+          resonance: true,
+        },
+      ],
+      arms: {
+        loadout: {
+          weapons: ['flying_sword', 'whip'],
+          skill: 'shadow_step',
+        },
+      },
+    };
+    let renderer;
+    act(() => {
+      renderer = create(<MySparProfileCard hero={hero} t={t} />);
+    });
+    const textContent = JSON.stringify(renderer.toJSON());
+    expect(textContent).toContain('我的战帖概况');
+    expect(textContent).toContain('炼虚 3 层');
+    expect(textContent).toContain('周天大成');
+    expect(textContent).toContain('860');
+    expect(textContent).toContain('霜牙');
+    expect(textContent).toContain('五行共鸣');
+    expect(textContent).toContain('捆仙索');
+    expect(textContent).toContain('踏影连斩');
   });
 });

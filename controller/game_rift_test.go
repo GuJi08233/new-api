@@ -349,3 +349,72 @@ func TestRiftZeroPlayAbandonAndItemUseDoNotGrantPlaySeconds(t *testing.T) {
 	assert.EqualValues(t, 0, result["progress"].(map[string]any)["seconds_today"])
 	assert.Equal(t, 4.8, player.balance(), "pending reward stays locked on 0-play abandon")
 }
+
+// 劫数挑战(0..3)与神秘祭坛奇遇：校验参数边界、敌人缩放、祭坛选项与不增加游戏币奖励的安全不变量。
+func TestWendaoRiftTribulationAndAltar(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, riftSettings())
+	player := env.player(0, gameTestIpA)
+	message := func(key string) string { return i18n.Translate(i18n.LangEn, key) }
+
+	abyss := player.ok(http.MethodGet, "/api/game/wendao", nil)["abyss"].(map[string]any)
+	assert.Equal(t, float64(doufa.MaxTribulation), abyss["catalog"].(map[string]any)["max_tribulation"])
+	assert.Equal(t, float64(0), abyss["meta"].(map[string]any)["best_tribulation"])
+
+	assert.Equal(t, message(i18n.MsgInvalidParams), player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior", "tribulation": -1}))
+	assert.Equal(t, message(i18n.MsgInvalidParams), player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior", "tribulation": doufa.MaxTribulation + 1}))
+
+	started := player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior", "tribulation": 2})["session"].(map[string]any)
+	assert.Equal(t, float64(2), started["tribulation"])
+	assert.Equal(t, float64(2), started["run"].(map[string]any)["tribulation"])
+
+	// Enter fight room at Floor 1, Tribulation 2 -> scale is HP 130 (+30%), Dmg 124 (+24%).
+	entered := riftAct(player, started, map[string]any{"action": "enter", "choice": 0})
+	scale := entered["run"].(map[string]any)["room"].(map[string]any)["setup"].(map[string]any)["scale"].(map[string]any)
+	assert.Equal(t, float64(130), scale["hp"])
+	assert.Equal(t, float64(124), scale["dmg"])
+
+	// Exercise Mystery Altar room through /act.
+	entered["version"] = editRift(t, player.user.Id, func(run *doufa.Run) {
+		run.Room = nil
+		run.HP = 1
+		run.MP = 10
+		run.Choices = []string{"altar"}
+	})
+	atAltar := riftAct(player, entered, map[string]any{"action": "enter", "choice": 0})
+	offer := atAltar["run"].(map[string]any)["offer"].(map[string]any)
+	assert.Equal(t, "altar", offer["kind"])
+	assert.Equal(t, []any{doufa.AltarBloodPact, doufa.AltarSpiritSpring, doufa.AltarSoulForge}, offer["items"])
+	// Blood pact must reject at 1 HP so it never kills the player.
+	assert.Equal(t, message(i18n.MsgGameMoveInvalid), riftReject(player, atAltar, map[string]any{"action": "pick", "choice": 0}))
+
+	// Spirit spring heals HP and MP cleanly.
+	afterSpring := riftAct(player, atAltar, map[string]any{"action": "pick", "choice": 1})
+	assert.Nil(t, afterSpring["run"].(map[string]any)["offer"])
+	assert.Greater(t, afterSpring["run"].(map[string]any)["hp"].(float64), float64(1))
+	assert.Greater(t, afterSpring["run"].(map[string]any)["mp"].(float64), float64(10))
+
+	// Soul forge grants +1 retreat and +15 stones.
+	afterSpring["version"] = editRift(t, player.user.Id, func(run *doufa.Run) {
+		run.Choices = []string{"altar"}
+	})
+	atAltar2 := riftAct(player, afterSpring, map[string]any{"action": "enter", "choice": 0})
+	afterForge := riftAct(player, atAltar2, map[string]any{"action": "pick", "choice": 2})
+	assert.Equal(t, float64(doufa.BaseRetreats+1), afterForge["run"].(map[string]any)["retreats"])
+	assert.Equal(t, float64(15), afterForge["run"].(map[string]any)["stones"])
+
+	// Settle with 1 floor cleared at Tribulation 2: bonus crystals (+40%), BestTribulation = 2,
+	// and EXACT same 1.0 GameCoin reward (tribulation never grants extra coins).
+	afterForge["version"] = editRift(t, player.user.Id, func(run *doufa.Run) {
+		run.Floor, run.Step, run.Cleared = 2, 2, 8
+	})
+	finished := riftAct(player, afterForge, map[string]any{"action": "abandon"})
+	assert.Equal(t, model.GameSessionStatusFinished, finished["status"])
+	result := finished["result"].(map[string]any)
+	assert.Equal(t, float64(1), result["score"])
+	assert.Equal(t, 1.0, player.balance(), "tribulation must never grant extra game coins")
+	detail := result["detail"].(map[string]any)
+	assert.Equal(t, float64(2), detail["tribulation"])
+	assert.Equal(t, float64((2*8+12)*140/100), detail["crystals"])
+	assert.Equal(t, float64(2), riftMeta(t, player)["best_tribulation"])
+}

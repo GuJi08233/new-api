@@ -992,4 +992,132 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(radios).toHaveLength(2);
     expect(radios[0].props.disabled).toBe(true);
   });
+
+  test('World renders TideBanner with active Celestial Tide buff, reward previews, and claims daily world encounter', async () => {
+    const sampleTide = {
+      day: '2026-12-25',
+      tide: {
+        key: 'star_surge',
+        index: 0,
+        effect_key: 'cultivate',
+        bonus_pct: 15,
+      },
+      encounter: {
+        key: 'stargaze_terrace',
+        tide: 'star_surge',
+        choices: [
+          { option: 'a', key: 'absorb', exp: 160, essence: 16 },
+          { option: 'b', key: 'inscribe', reward: { stone: 125, rep: 4 } },
+        ],
+      },
+      done: false,
+      count: 2,
+    };
+
+    const postSpy = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          hero: {
+            class: 'warrior',
+            realm: 1,
+            layer: 1,
+            tide: { ...sampleTide, done: true, count: 3 },
+          },
+          res: { stone: 325, herb: 100, ore: 20, rep: 14 },
+          events: [{ k: 'tide_encounter', s: 'star_surge' }],
+        },
+      },
+    });
+    spies.push(postSpy);
+
+    const shell = makeShellValue({
+      heroState: {
+        hero: { class: 'warrior', realm: 1, layer: 1, tide: sampleTide },
+        res: { stone: 200, herb: 100, ore: 20, rep: 10 },
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+    });
+
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <WendaoPanelContext.Provider
+              value={{ panelKey: 'world', isActive: true }}
+            >
+              <World />
+            </WendaoPanelContext.Provider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    const banner = rendered.root.findByProps({
+      'data-testid': 'world-tide-banner',
+    });
+    expect(nodeText(banner)).toContain('星辉灵潮');
+    expect(nodeText(banner)).toContain('闭关与灵脉打坐修为 +15%');
+    expect(nodeText(banner)).toContain('观星台悟道');
+    expect(nodeText(banner)).toContain('修为 +160');
+    expect(nodeText(banner)).toContain('器魂 +16');
+    expect(nodeText(banner)).toContain('灵石 +125');
+
+    const pickA = rendered.root.findByProps({
+      'data-testid': 'world-tide-pick-a',
+    });
+    await act(async () => {
+      await pickA.props.onClick();
+    });
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/hero/action');
+    expect(postSpy.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        action: 'resolve_tide_encounter',
+        option: 'a',
+      }),
+    );
+    expect(shell.patchState).toHaveBeenCalledTimes(1);
+    expect(shell.refreshAgenda).toHaveBeenCalledTimes(1);
+
+    // 更新为已结缘状态后展示完成提示并隐藏抉择按钮
+    const resolvedShell = makeShellValue({
+      heroState: {
+        hero: {
+          class: 'warrior',
+          realm: 1,
+          layer: 1,
+          tide: { ...sampleTide, done: true, count: 3 },
+        },
+        res: { stone: 325, herb: 100, ore: 20, rep: 14 },
+        loaded: true,
+        loading: false,
+        error: '',
+      },
+    });
+
+    await act(async () => {
+      rendered.update(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={resolvedShell}>
+            <WendaoPanelContext.Provider
+              value={{ panelKey: 'world', isActive: true }}
+            >
+              <World />
+            </WendaoPanelContext.Provider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'world-tide-resolved' }),
+    ).toBeDefined();
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'world-tide-pick-a' }),
+    ).toHaveLength(0);
+  });
 });

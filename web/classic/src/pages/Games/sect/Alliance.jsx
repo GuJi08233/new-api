@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Input, InputNumber } from '@douyinfe/semi-ui';
-import { Crown, Flame, Gift, Sparkles, Users } from 'lucide-react';
+import { Crown, Flame, Gem, Gift, Lock, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
 import { gameGet, gamePostOnce } from '../common/api';
@@ -123,6 +123,101 @@ const AllianceList = ({ view, sect, busy, act }) => {
               {alliance.notice && (
                 <p className='sc-muted sc-alliance-notice'>{alliance.notice}</p>
               )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// 仙盟藏宝库货架：只花个人仙盟贡献兑换每周限兑好物（零游戏币），独立导出以便单元测试与仙盟页复用。
+export const AllianceVaultShelf = ({
+  vault = [],
+  contribution = 0,
+  hasHero = true,
+  busy = false,
+  onBuy,
+  pills = {},
+  rares = {},
+  t,
+}) => {
+  const itemName = (entry) => {
+    if (entry.kind === 'essence') return t('器魂');
+    if (entry.kind === 'pill') return pills[entry.item]?.name || entry.item;
+    if (entry.kind === 'rare') return rares[entry.item] || entry.item;
+    return entry.id;
+  };
+
+  return (
+    <div className='sc-vault' data-testid='alliance-vault-shelf'>
+      <div className='sc-vault-strip'>
+        <span className='sc-vault-title'>
+          <Gem size={13} aria-hidden />
+          {t('个人贡献兑换 · 每周限兑（跨盟共享上限）')}
+        </span>
+        <span className='sc-vault-contrib na-tabular-nums'>
+          {t('我的贡献 {{n}}', { n: formatAmount(contribution) })}
+        </span>
+      </div>
+      <div className='sc-vault-grid'>
+        {vault.map((entry) => {
+          const unlocked = Boolean(entry.unlocked);
+          const bought = entry.bought || 0;
+          const limit = entry.weekly_limit || 1;
+          const soldOut = bought >= limit;
+          const needHero = entry.kind === 'essence' && !hasHero;
+          const short = contribution < entry.cost;
+          const disabled = busy || !unlocked || soldOut || needHero || short;
+          const cardClass = [
+            'sc-vault-card',
+            !unlocked ? 'is-locked' : '',
+            soldOut ? 'is-soldout' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <div
+              key={entry.id}
+              className={cardClass}
+              data-testid={`alliance-vault-item-${entry.id}`}
+            >
+              <div className='sc-vault-head'>
+                <strong className='sc-vault-name'>
+                  {itemName(entry)} × {entry.amount}
+                </strong>
+                <span className='sc-vault-quota na-tabular-nums'>
+                  {t('本周 {{bought}} / {{limit}}', { bought, limit })}
+                </span>
+              </div>
+              <div className='sc-vault-foot'>
+                <span
+                  className={`sc-chip na-tabular-nums${short && unlocked && !soldOut ? ' is-short' : ''}`}
+                >
+                  {t('{{n}} 贡献', { n: formatAmount(entry.cost) })}
+                </span>
+                {!unlocked && (
+                  <span className='sc-muted sc-vault-req'>
+                    <Lock size={11} aria-hidden />
+                    {t('{{n}} 级仙盟解锁', { n: entry.min_level })}
+                  </span>
+                )}
+                <span className='sc-spacer' />
+                <Button
+                  size='small'
+                  theme={unlocked && !soldOut ? 'solid' : 'light'}
+                  disabled={disabled}
+                  onClick={() => onBuy?.(entry.id)}
+                >
+                  {!unlocked
+                    ? t('{{n}} 级解锁', { n: entry.min_level })
+                    : soldOut
+                      ? t('本周已兑完')
+                      : needHero
+                        ? t('需先创角')
+                        : t('兑换')}
+                </Button>
+              </div>
             </div>
           );
         })}
@@ -415,6 +510,25 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
         </div>
       </div>
 
+      {Array.isArray(view.vault) && view.vault.length > 0 && (
+        <>
+          <h4 className='sc-heading'>
+            <Gem size={15} />
+            {t('仙盟藏宝库')}
+          </h4>
+          <AllianceVaultShelf
+            vault={view.vault}
+            contribution={member.contribution || 0}
+            hasHero={view.has_hero !== false}
+            busy={busy}
+            onBuy={(itemId) => act('vault/buy', { item: itemId })}
+            pills={text.pills}
+            rares={text.rares}
+            t={t}
+          />
+        </>
+      )}
+
       <h4 className='sc-heading'>
         <Users size={15} />
         {t('成员')}
@@ -466,11 +580,12 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     load();
   }, [load]);
 
-  // 捐献、灵气互助、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
+  // 捐献、灵气互助、藏宝库兑换、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
   const act = async (action, body = {}) => {
     const idempotent =
       action === 'donate' ||
       action === 'assist' ||
+      action === 'vault/buy' ||
       action === 'attack' ||
       action === 'claim';
     const data = await post(
@@ -484,6 +599,14 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     if (data.events?.length) onEvents(data.events);
     if (action === 'assist') {
       playSound('win');
+    } else if (action === 'vault/buy') {
+      playSound('win');
+      if (body.item === 'vault_essence') {
+        shell?.syncTravelHero?.();
+        if (!data.replayed) {
+          shell?.notify?.(t('已从仙盟藏宝库兑换器魂 ×30'), 'success');
+        }
+      }
     } else if (action === 'attack' && data.attack) {
       setLastAttack(data.attack);
       playSound(data.attack.killed ? 'win' : 'hit');

@@ -194,6 +194,7 @@ function ensureLeafMock(specifier, requiredKey, factory) {
 }
 
 let AllianceMemberList;
+let AllianceVaultShelf;
 beforeAll(async () => {
   ensureSemiMock();
   ensureLeafMock('../../../helpers', 'API', () => ({
@@ -210,7 +211,7 @@ beforeAll(async () => {
     playSound: () => {},
     useGameSound: () => [true, () => {}],
   }));
-  ({ AllianceMemberList } = await import('./Alliance'));
+  ({ AllianceMemberList, AllianceVaultShelf } = await import('./Alliance'));
 });
 
 const t = (key, values = {}) =>
@@ -422,5 +423,89 @@ describe('仙盟周首领机制与协作目标', () => {
     expect(html).toContain('玄冥长老');
     expect(html).toContain('已相助');
     expect(html).toContain('灵气相助');
+  });
+
+  test('仙盟藏宝库货架展示 5 件好物、可用贡献、等级解锁与本周已兑完状态', () => {
+    const html = renderToStaticMarkup(
+      <AllianceVaultShelf
+        vault={[
+          {
+            id: 'vault_essence',
+            kind: 'essence',
+            amount: 30,
+            cost: 60,
+            min_level: 1,
+            weekly_limit: 3,
+            bought: 1,
+            remaining: 2,
+            unlocked: true,
+          },
+          {
+            id: 'vault_qi',
+            kind: 'pill',
+            item: 'qi',
+            amount: 2,
+            cost: 50,
+            min_level: 1,
+            weekly_limit: 3,
+            bought: 3,
+            remaining: 0,
+            unlocked: true,
+          },
+          {
+            id: 'vault_break',
+            kind: 'pill',
+            item: 'break',
+            amount: 1,
+            cost: 100,
+            min_level: 2,
+            weekly_limit: 2,
+            bought: 0,
+            remaining: 2,
+            unlocked: true,
+          },
+          {
+            id: 'vault_fruit',
+            kind: 'rare',
+            item: 'zhuguo',
+            amount: 2,
+            cost: 90,
+            min_level: 2,
+            weekly_limit: 2,
+            bought: 0,
+            remaining: 2,
+            unlocked: true,
+          },
+          {
+            id: 'vault_lotus',
+            kind: 'rare',
+            item: 'lotus',
+            amount: 1,
+            cost: 180,
+            min_level: 3,
+            weekly_limit: 1,
+            bought: 0,
+            remaining: 1,
+            unlocked: false,
+          },
+        ]}
+        contribution={120}
+        hasHero={true}
+        busy={false}
+        onBuy={() => {}}
+        pills={{ qi: { name: '聚气丹' }, break: { name: '破境丹' } }}
+        rares={{ zhuguo: '朱果', lotus: '七彩莲' }}
+        t={t}
+      />,
+    );
+    expect(html).toContain('我的贡献 120');
+    expect(html).toContain('器魂 × 30');
+    expect(html).toContain('本周 1 / 3');
+    expect(html).toContain('聚气丹 × 2');
+    expect(html).toContain('本周已兑完');
+    expect(html).toContain('破境丹 × 1');
+    expect(html).toContain('朱果 × 2');
+    expect(html).toContain('七彩莲 × 1');
+    expect(html).toContain('3 级仙盟解锁');
   });
 });

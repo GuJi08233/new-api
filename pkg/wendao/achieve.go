@@ -6,7 +6,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
 
-// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 28 项服务端核验里程碑。
+// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 32 项服务端核验里程碑。
 // 每项里程碑直接根据 Save 实时状态判定进度与达成状态，领取只发放游戏内修行资源、丹药、灵药或器魂，绝不发游戏币；
 // 关键里程碑在领取后解锁可佩戴称号(Hero.Title)。
 
@@ -71,7 +71,7 @@ type AchieveRules struct {
 	Specs      []AchieveSpec `json:"specs"`
 }
 
-// achieveSpecs 是全部 28 项仙途图鉴里程碑：历练 9、洞府 6、世界 4、宗门 6、秘境 3。
+// achieveSpecs 是全部 32 项仙途图鉴里程碑：历练 9、洞府 8、世界 5、宗门 6、秘境 4。
 var achieveSpecs = []AchieveSpec{
 	// —— 历练 (9) ——
 	{
@@ -166,7 +166,7 @@ var achieveSpecs = []AchieveSpec{
 		},
 	},
 
-	// —— 洞府 (6) ——
+	// —— 洞府 (8) ——
 	{
 		Id: "c_forge_spirit", Category: AchieveCatCave,
 		Reward:  Cost{Stone: 500, Ore: 300},
@@ -285,8 +285,33 @@ var achieveSpecs = []AchieveSpec{
 			return min(best, 5), 5
 		},
 	},
+	{
+		Id: "meridian_open", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 800, Ore: 300},
+		Essence: 60,
+		Title:   "meridian_initiate",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 3
+			}
+			return min(sv.Hero.MeridianTotalLevels(), 3), 3
+		},
+	},
+	{
+		Id: "meridian_master", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 3000, Herb: 1000, Ore: 1000},
+		Pills:   map[string]int{PillMarrow: 1},
+		Essence: 180,
+		Title:   "meridian_master",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 12
+			}
+			return min(sv.Hero.MeridianTotalLevels(), 12), 12
+		},
+	},
 
-	// —— 世界 (4) ——
+	// —— 世界 (5) ——
 	{
 		Id: "w_five_regions", Category: AchieveCatWorld,
 		Reward: Cost{Stone: 1200, Rep: 80},
@@ -351,6 +376,17 @@ var achieveSpecs = []AchieveSpec{
 		Pills:  map[string]int{PillMarrow: 1},
 		eval: func(sv *Save) (int, int) {
 			return boolInt(sv.Hero != nil && sv.Hero.Weekly != nil && sv.Hero.Weekly.Weeks >= 1), 1
+		},
+	},
+	{
+		Id: "tide_traveler", Category: AchieveCatWorld,
+		Reward: Cost{Stone: 600, Herb: 300, Rep: 60},
+		Title:  "tide_observer",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			return min(sv.Hero.TideCount, 1), 1
 		},
 	},
 
@@ -426,7 +462,7 @@ var achieveSpecs = []AchieveSpec{
 		},
 	},
 
-	// —— 秘境 (3) ——
+	// —— 秘境 (4) ——
 	{
 		Id: "a_rift_floor1", Category: AchieveCatAbyss,
 		Reward: Cost{Stone: 300, Herb: 150, Ore: 150},
@@ -449,6 +485,19 @@ var achieveSpecs = []AchieveSpec{
 		Title:  "rift_breaker",
 		eval: func(sv *Save) (int, int) {
 			return min(bestRiftFloors(sv), 3), 3
+		},
+	},
+	{
+		Id: "rift_tribulation", Category: AchieveCatAbyss,
+		Reward:  Cost{Stone: 1800, Herb: 600, Ore: 600},
+		Rare:    map[string]int{RareFruit: 1},
+		Essence: 90,
+		Title:   "tribulation_walker",
+		eval: func(sv *Save) (int, int) {
+			if sv.Rift == nil {
+				return 0, 1
+			}
+			return min(sv.Rift.BestTribulation, 1), 1
 		},
 	},
 }
@@ -484,7 +533,7 @@ func bestRiftFloors(sv *Save) int {
 	return best / doufa.FloorSteps
 }
 
-// AchieveRulesOf 返回 28 项图鉴规则供前端读取。
+// AchieveRulesOf 返回 32 项图鉴规则供前端读取。
 func AchieveRulesOf() AchieveRules {
 	specs := make([]AchieveSpec, len(achieveSpecs))
 	copy(specs, achieveSpecs)
@@ -494,7 +543,7 @@ func AchieveRulesOf() AchieveRules {
 	}
 }
 
-// AchieveView 按当前存档状态核验全部 28 项图鉴进度、可领数量与已解锁称号。
+// AchieveView 按当前存档状态核验全部 32 项图鉴进度、可领数量与已解锁称号。
 func AchieveView(sv *Save) *AchieveOverview {
 	if sv == nil {
 		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}

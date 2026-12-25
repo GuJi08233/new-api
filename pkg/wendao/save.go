@@ -35,8 +35,11 @@ const SaveKey = "wendao"
 // (Sect.Officers/PendingStory/Chronicles)、归墟海先行篇(guixu_sea)与仙途图鉴称号(Hero.Achieves/Title)，旧存档读出默认
 // 为空，已有进度零丢失；17 是问道二期：本命法器注灵强化与锁定洗练(Gear.Enhance)、出战灵兽主动技与五行共鸣、炼虚境
 // (MaxRealm=5)与归墟海地域/深海章节(Region 5)、论剑赛季里程碑与镜影切磋、仙盟同门灵气互助；旧存档(0..16)零丢失迁移，
-// 若在二期前已击败守阵古尊(gx_warden)但尚未突破炼虚境，自动补发一枚归墟星核(guixu_core)。
-const SaveSchema = 17
+// 若在二期前已击败守阵古尊(gx_warden)但尚未突破炼虚境，自动补发一枚归墟星核(guixu_core)；18 是问道三期：洞府奇经八脉
+// (Hero.Meridians)、沧澜天地灵潮与每日山河奇遇(Hero.TideDay/TideDone/TideCount)、九幽秘境劫数挑战与神秘祭坛
+// (Rift.BestTribulation)、仙盟藏宝库跨盟周限兑(Sect.AllianceBoss.VaultWeek/VaultBought)与 32 项仙途图鉴；旧存档
+// (0..17)零丢失平滑升级，新字段默认为空。
+const SaveSchema = 18
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")
@@ -71,10 +74,22 @@ type LootDay struct {
 // AbyssLootRuns 是每天前几轮无尽秘境(倒下或放弃都算)会往宗门库房带回材料。
 const AbyssLootRuns = 3
 
-// RiftLootOf 是一轮秘境斗法带回宗门的材料：按打通的房间与重数。秘境给的是宗门资源，不影响秘境自己的游戏币奖励，宗门的
-// 强弱也带不进秘境。
+// RiftLootOf 是一轮秘境斗法带回宗门的材料：按打通的房间与重数，开启劫数挑战时每级额外提高 20% 宗门带回材料（0 劫不变，
+// 不影响秘境自己的游戏币奖励，宗门的强弱也带不进秘境）。
 func RiftLootOf(r *doufa.Run) Cost {
-	return Cost{Stone: 12*r.Cleared + 150*r.Floors(), Herb: 5*r.Cleared + 50*r.Floors(), Ore: 3*r.Cleared + 60*r.Floors()}
+	stone := 12*r.Cleared + 150*r.Floors()
+	herb := 5*r.Cleared + 50*r.Floors()
+	ore := 3*r.Cleared + 60*r.Floors()
+	trib := min(max(r.Tribulation, 0), doufa.MaxTribulation)
+	if trib == 0 {
+		return Cost{Stone: stone, Herb: herb, Ore: ore}
+	}
+	scale := 100 + 20*trib
+	return Cost{
+		Stone: stone * scale / 100,
+		Herb:  herb * scale / 100,
+		Ore:   ore * scale / 100,
+	}
 }
 
 // GrantRiftLoot 把一轮秘境斗法带回的材料放进宗门库房，返回放进去的数量：还没有宗门，或者今天已经带回 AbyssLootRuns 次

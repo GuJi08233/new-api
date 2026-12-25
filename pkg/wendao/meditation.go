@@ -38,24 +38,38 @@ func MeditationBonus(region int) int {
 	return 65 + 5*region
 }
 
-// IdleRate 是主角按时间自然获得的每小时修为；基础闭关速度仍由 CultivateRate 提供，丹药与游历不带灵脉倍率。
-func (h *Hero) IdleRate(s *Sect) float64 {
+func (h *Hero) cultivateWithTide(s *Sect, day string) float64 {
+	rate := h.CultivateRate(s)
+	if pct := TideCultivateBonusPct(day); pct > 0 {
+		rate *= 1 + float64(pct)/100
+	}
+	return rate
+}
+
+// IdleRateAt 按指定日期的天地灵潮(星辉灵潮 +15%)计算主角自然闭关或灵脉打坐每小时修为。
+func (h *Hero) IdleRateAt(s *Sect, day string) float64 {
 	if h.Travel != nil {
 		return 0
 	}
-	rate := h.CultivateRate(s)
+	rate := h.cultivateWithTide(s, day)
 	if h.Meditation != nil {
 		rate *= 1 + float64(MeditationBonus(h.Meditation.Region))/100
 	}
 	return rate
 }
 
+// IdleRate 是主角按时间自然获得的每小时修为；基础闭关速度仍由 CultivateRate 提供，丹药与游历不带灵脉倍率。
+func (h *Hero) IdleRate(s *Sect) float64 {
+	return h.IdleRateAt(s, activeTideDay(h, s))
+}
+
 func (h *Hero) meditationProgress(s *Sect) *MeditationProgress {
 	if h.Meditation == nil {
 		return nil
 	}
+	day := activeTideDay(h, s)
 	return &MeditationProgress{Meditation: *h.Meditation, BonusPct: MeditationBonus(h.Meditation.Region),
-		BaseRate: h.CultivateRate(s), Rate: h.IdleRate(s)}
+		BaseRate: h.cultivateWithTide(s, day), Rate: h.IdleRateAt(s, day)}
 }
 
 // MeditationView 返回可以前往的灵脉与正在打坐的位置；出生地以外要先真正到达对应章节。
@@ -64,12 +78,14 @@ func (sv *Save) MeditationView(now int64) *MeditationView {
 		return nil
 	}
 	h := sv.Hero
+	day := activeTideDay(h, sv.Sect)
+	base := h.cultivateWithTide(sv.Sect, day)
 	v := &MeditationView{Now: now, Available: make([]bool, len(Regions)), Bonuses: make([]int, len(Regions)),
 		Rates: make([]float64, len(Regions)), Active: h.meditationProgress(sv.Sect)}
 	for region := range Regions {
 		v.Available[region] = h.TravelReached(region)
 		v.Bonuses[region] = MeditationBonus(region)
-		v.Rates[region] = h.CultivateRate(sv.Sect) * (1 + float64(v.Bonuses[region])/100)
+		v.Rates[region] = base * (1 + float64(v.Bonuses[region])/100)
 	}
 	return v
 }

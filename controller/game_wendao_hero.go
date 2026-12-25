@@ -51,6 +51,8 @@ func journeyInfo() gin.H {
 		"cave":                 wendao.CaveRulesOf(),
 		"refine":               wendao.RefineRulesOf(),
 		"equip":                wendao.EquipRulesOf(),
+		"meridian":             wendao.MeridianRulesOf(),
+		"tide":                 wendao.TideRulesOf(),
 		"arm_comprehend":       wendao.ArmComprehendRulesOf(),
 		"elixir":               wendao.ElixirRulesOf(),
 		"beast":                wendao.BeastRulesOf(),

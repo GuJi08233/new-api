@@ -220,3 +220,36 @@ func TestTalentTableIsWellFormed(t *testing.T) {
 	}
 	assert.Equal(t, len(content.Talents), len(Talents()))
 }
+
+func TestMetaSettleTracksBestTribulation(t *testing.T) {
+	meta := &Meta{}
+	meta.Normalize()
+
+	// Clearing 0 floors even at max tribulation does not record BestTribulation.
+	zeroFloors, err := NewRunWithTribulation(11, "warrior", nil, 3)
+	require.NoError(t, err)
+	zeroFloors.Cleared = 4
+	assert.Equal(t, (2*4)*160/100, meta.Settle(zeroFloors))
+	assert.Zero(t, meta.BestTribulation)
+
+	// Clearing >= 1 floor records BestTribulation.
+	trib2, err := NewRunWithTribulation(12, "mage", nil, 2)
+	require.NoError(t, err)
+	trib2.Floor, trib2.Cleared = 2, 8
+	assert.Equal(t, (2*8+12)*140/100, meta.Settle(trib2))
+	assert.Equal(t, 2, meta.BestTribulation)
+
+	// A lower tribulation clear never downgrades BestTribulation.
+	trib1, err := NewRunWithTribulation(13, "ranger", nil, 1)
+	require.NoError(t, err)
+	trib1.Floor, trib1.Cleared = 3, 14
+	meta.Settle(trib1)
+	assert.Equal(t, 2, meta.BestTribulation)
+
+	// A higher tribulation clear upgrades BestTribulation.
+	trib3, err := NewRunWithTribulation(14, "warrior", nil, 3)
+	require.NoError(t, err)
+	trib3.Floor, trib3.Cleared = 2, 7
+	meta.Settle(trib3)
+	assert.Equal(t, 3, meta.BestTribulation)
+}

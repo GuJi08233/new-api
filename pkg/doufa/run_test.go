@@ -340,3 +340,160 @@ func TestExhaustedShrineAndTreasureFallback(t *testing.T) {
 	assert.Nil(t, run.Offer)
 	assert.Equal(t, 50+run.MaxHP()*20/100, run.HP)
 }
+
+func TestNewBlessingsInContent(t *testing.T) {
+	want := map[string]Mods{
+		"star_pierce":  {Pierce: 2, Damage: 10},
+		"gale_step":    {Speed: 15, Dodge: 15},
+		"jade_barrier": {Ward: 2, Vigor: 35},
+		"void_focus":   {Focus: 20, Regen: 25},
+	}
+	found := map[string]Mods{}
+	for _, b := range content.Blessings {
+		if _, ok := want[b.Id]; ok {
+			found[b.Id] = b.Mods
+		}
+	}
+	assert.Equal(t, want, found)
+
+	run, err := NewRun(7, "warrior", nil)
+	require.NoError(t, err)
+	run.Blessings = []string{"star_pierce", "gale_step", "jade_barrier", "void_focus"}
+	assert.Equal(t, Mods{Damage: 10, Speed: 15, Pierce: 2, Regen: 25, Vigor: 35, Dodge: 15, Focus: 20, Ward: 2}, run.Mods())
+	assert.Equal(t, content.Classes["warrior"].HP+35, run.MaxHP())
+}
+
+func TestRunAltarEventRoom(t *testing.T) {
+	run, err := NewRun(17, "warrior", map[string]int{"anchor": 1})
+	require.NoError(t, err)
+	assert.Equal(t, BaseRetreats+1+2, run.MaxRetreats())
+
+	// Altar room appears naturally across non-boss steps.
+	sawAltar := false
+	for i := 0; i < 40 && !sawAltar; i++ {
+		run.Step = 1
+		run.next()
+		if indexOf(run.Choices, "altar") >= 0 {
+			sawAltar = true
+		}
+	}
+	assert.True(t, sawAltar, "altar should appear in non-boss room choices")
+
+	// Enter altar -> 3 deterministic choices, no combat room.
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	assert.Nil(t, run.Room)
+	require.NotNil(t, run.Offer)
+	assert.Equal(t, "altar", run.Offer.Kind)
+	assert.Equal(t, []string{AltarBloodPact, AltarSpiritSpring, AltarSoulForge}, run.Offer.Items)
+
+	// blood_pact rejects when HP <= cost (never kills player).
+	run.HP = 1
+	assert.ErrorIs(t, run.Pick(0, 0), ErrRunAction)
+	require.NotNil(t, run.Offer, "failed blood pact leaves altar offer open")
+	assert.Equal(t, 1, run.HP)
+	assert.Empty(t, run.Blessings)
+
+	// blood_pact with HP == 2 pays 1 HP and grants 1 unowned blessing.
+	run.HP = 2
+	require.NoError(t, run.Pick(0, 0))
+	assert.Nil(t, run.Offer)
+	assert.Equal(t, 1, run.HP)
+	assert.Len(t, run.Blessings, 1)
+
+	// blood_pact at normal HP pays 20% current HP.
+	run.HP = 100
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(0, 0))
+	assert.Equal(t, 80, run.HP)
+	assert.Len(t, run.Blessings, 2)
+
+	// spirit_spring restores 25% MaxHP + 50% MaxMP, clamped at max.
+	run.HP = 10
+	run.MP = 5
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(1, 0))
+	assert.Equal(t, 10+run.MaxHP()*25/100, run.HP)
+	assert.Equal(t, 5+run.MaxMP()*50/100, run.MP)
+
+	// soul_forge grants +1 Retreat (up to MaxRetreats) and +15 Stones.
+	run.Retreats = run.MaxRetreats() - 1
+	beforeStones := run.Stones
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(2, 0))
+	assert.Equal(t, run.MaxRetreats(), run.Retreats)
+	assert.Equal(t, beforeStones+15, run.Stones)
+
+	// At retreat cap, soul_forge caps retreats and still grants +15 Stones.
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(2, 0))
+	assert.Equal(t, run.MaxRetreats(), run.Retreats)
+	assert.Equal(t, beforeStones+30, run.Stones)
+
+	// Declining altar (-1) advances without modifying stats.
+	hpBefore, mpBefore, stonesBefore := run.HP, run.MP, run.Stones
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(-1, 0))
+	assert.Nil(t, run.Offer)
+	assert.Equal(t, hpBefore, run.HP)
+	assert.Equal(t, mpBefore, run.MP)
+	assert.Equal(t, stonesBefore, run.Stones)
+
+	// When all blessings are already owned, blood_pact restores 15% MaxHP instead.
+	run.Blessings = nil
+	for _, b := range content.Blessings {
+		run.Blessings = append(run.Blessings, b.Id)
+	}
+	run.HP = 1
+	run.Step = 1
+	run.Choices = []string{"altar"}
+	require.NoError(t, run.Enter(0, 100))
+	require.NoError(t, run.Pick(0, 0))
+	assert.Equal(t, 1+run.MaxHP()*15/100, run.HP)
+	assert.Len(t, run.Blessings, len(content.Blessings))
+}
+
+func TestRunTribulationScalingAndCrystals(t *testing.T) {
+	_, err := NewRunWithTribulation(7, "warrior", nil, -1)
+	assert.ErrorIs(t, err, ErrSetup)
+	_, err = NewRunWithTribulation(7, "warrior", nil, MaxTribulation+1)
+	assert.ErrorIs(t, err, ErrSetup)
+
+	cases := []struct {
+		tribulation int
+		floor       int
+		scale       FoeScale
+		crystals    int // Cleared=8, Floors=floor-1
+	}{
+		{0, 1, FoeScale{HP: 100, Dmg: 100}, 16},
+		{1, 1, FoeScale{HP: 115, Dmg: 112}, 19},
+		{2, 1, FoeScale{HP: 130, Dmg: 124}, 22},
+		{3, 1, FoeScale{HP: 145, Dmg: 136}, 25},
+		{2, 2, FoeScale{HP: 160, Dmg: 136}, 39},
+		{3, 2, FoeScale{HP: 175, Dmg: 148}, 44},
+	}
+	for _, tc := range cases {
+		run, err := NewRunWithTribulation(9, "mage", nil, tc.tribulation)
+		require.NoError(t, err)
+		assert.Equal(t, RunStateVersion, run.V)
+		assert.Equal(t, tc.tribulation, run.Tribulation)
+		run.Floor = tc.floor
+		run.Cleared = 8
+		assert.Equal(t, tc.crystals, run.Crystals())
+		require.NoError(t, run.Enter(0, 100))
+		assert.Equal(t, tc.scale, run.Room.Setup.Scale)
+		_, err = New(run.Room.Seed, run.Room.Setup)
+		require.NoError(t, err, "tribulation room setup opens cleanly in fight rules")
+	}
+}

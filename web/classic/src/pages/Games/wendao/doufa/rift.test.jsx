@@ -297,6 +297,7 @@ const SAMPLE_INFO = {
   meta: {
     crystals: 42,
     earned: 80,
+    best_tribulation: 1,
     talents: {},
     items: { herb: 2 },
   },
@@ -305,6 +306,7 @@ const SAMPLE_INFO = {
     retreats: 2,
     max_item_stack: 5,
     items_per_run: 3,
+    max_tribulation: 3,
     talents: [],
   },
   shop: {
@@ -539,5 +541,253 @@ describe('RiftPanel 移动端手机壳适配契约', () => {
     await act(async () => {
       renderer.unmount();
     });
+  });
+
+  test('营地可选择劫数挑战(0..3)并在入秘境时携带 tribulation 参数', async () => {
+    spies.push(
+      spyOn(API, 'get').mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            session: null,
+            best: 2,
+            travel: { active: null },
+            meditation: { active: null },
+          },
+        },
+      }),
+    );
+
+    const posted = [];
+    spies.push(
+      spyOn(API, 'post').mockImplementation(async (url, body) => {
+        posted.push({ url, body });
+        return {
+          data: {
+            success: true,
+            data: {
+              session: {
+                ...ACTIVE_SESSION,
+                tribulation: body.tribulation,
+                run: { ...ACTIVE_SESSION.run, tribulation: body.tribulation },
+              },
+            },
+          },
+        };
+      }),
+    );
+
+    const shellValue = {
+      inPhoneShell: true,
+      patchState: () => {},
+      openSheet: () => {},
+      setCombatLock: () => {},
+      registerBackHandler: () => () => {},
+      portalContainer: () => null,
+      worldState: { travel: null, meditation: null },
+    };
+
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoConfirmProvider>
+            <WendaoContext.Provider value={shellValue}>
+              <WendaoPanelContext.Provider
+                value={{ panelKey: 'abyss', isActive: true }}
+              >
+                <RiftPanel
+                  info={SAMPLE_INFO}
+                  patch={() => {}}
+                  reload={() => {}}
+                  refreshAgenda={() => {}}
+                />
+              </WendaoPanelContext.Provider>
+            </WendaoContext.Provider>
+          </WendaoConfirmProvider>
+        </I18nextProvider>,
+      );
+    });
+    await flush();
+
+    expect(
+      renderer.root.findAllByProps({ 'data-testid': 'rift-tribulation-picker' })
+        .length,
+    ).toBe(1);
+
+    const trib2Btn = renderer.root.findByProps({
+      'data-testid': 'rift-tribulation-2',
+    });
+    await act(async () => {
+      trib2Btn.props.onClick();
+    });
+    expect(trib2Btn.props['aria-checked']).toBe(true);
+
+    const startBtn = renderer.root
+      .findAllByType('button')
+      .find((b) => b.props.children === '入秘境');
+    expect(startBtn).toBeDefined();
+    await act(async () => {
+      await startBtn.props.onClick();
+    });
+    await flush();
+
+    expect(posted.length).toBe(1);
+    expect(posted[0].url).toContain('/api/game/wendao/rift/start');
+    expect(posted[0].body.tribulation).toBe(2);
+    expect(
+      renderer.root.findAllByProps({ 'data-testid': 'rift-run-tribulation' })
+        .length,
+    ).toBe(1);
+
+    await act(async () => {
+      renderer.unmount();
+    });
+  });
+
+  test('神秘祭坛三选一奇遇展示数值预览、低血量禁用血祭并提交选择', async () => {
+    const altarSession = {
+      ...ACTIVE_SESSION,
+      max_hp: 140,
+      max_mp: 70,
+      altar_blood_cost: 1,
+      max_retreats: 4,
+      tribulation: 1,
+      run: {
+        ...ACTIVE_SESSION.run,
+        cls: 'warrior',
+        hp: 1,
+        mp: 20,
+        retreats: 2,
+        tribulation: 1,
+        choices: null,
+        offer: {
+          kind: 'altar',
+          items: ['blood_pact', 'spirit_spring', 'soul_forge'],
+        },
+      },
+    };
+    spies.push(
+      spyOn(API, 'get').mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            session: altarSession,
+            best: 2,
+          },
+        },
+      }),
+    );
+
+    const posted = [];
+    spies.push(
+      spyOn(API, 'post').mockImplementation(async (url, body) => {
+        posted.push({ url, body });
+        return {
+          data: {
+            success: true,
+            data: {
+              session: {
+                ...altarSession,
+                version: altarSession.version + 1,
+                run: {
+                  ...altarSession.run,
+                  hp: 36,
+                  mp: 55,
+                  offer: null,
+                  choices: ['fight', 'altar'],
+                },
+              },
+            },
+          },
+        };
+      }),
+    );
+
+    const shellValue = {
+      inPhoneShell: true,
+      patchState: () => {},
+      openSheet: () => {},
+      setCombatLock: () => {},
+      registerBackHandler: () => () => {},
+      portalContainer: () => null,
+      worldState: { travel: null, meditation: null },
+    };
+
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoConfirmProvider>
+            <WendaoContext.Provider value={shellValue}>
+              <WendaoPanelContext.Provider
+                value={{ panelKey: 'abyss', isActive: true }}
+              >
+                <RiftPanel
+                  info={SAMPLE_INFO}
+                  patch={() => {}}
+                  reload={() => {}}
+                  refreshAgenda={() => {}}
+                />
+              </WendaoPanelContext.Provider>
+            </WendaoContext.Provider>
+          </WendaoConfirmProvider>
+        </I18nextProvider>,
+      );
+    });
+    await flush();
+
+    expect(
+      renderer.root.findAllByProps({ 'data-testid': 'rift-altar-offer' })
+        .length,
+    ).toBe(1);
+    const bloodBtn = renderer.root.findByProps({
+      'data-testid': 'altar-choice-blood_pact',
+    });
+    const springBtn = renderer.root.findByProps({
+      'data-testid': 'altar-choice-spirit_spring',
+    });
+    const forgeBtn = renderer.root.findByProps({
+      'data-testid': 'altar-choice-soul_forge',
+    });
+    expect(bloodBtn.props.disabled).toBe(true);
+    expect(springBtn.props.disabled).toBe(false);
+    expect(forgeBtn.props.disabled).toBe(false);
+
+    await act(async () => {
+      await springBtn.props.onClick();
+    });
+    await flush();
+
+    expect(posted.length).toBe(1);
+    expect(posted[0].body.action).toBe('pick');
+    expect(posted[0].body.choice).toBe(1);
+
+    await act(async () => {
+      renderer.unmount();
+    });
+  });
+
+  test('四项新祝福与神秘祭坛文案完整映射', async () => {
+    const { getAltarText, getBlessingText, getRoomText, getTribulationLevels } =
+      await import('./text');
+    const t = (s) => s;
+    const blessings = getBlessingText(t);
+    for (const id of [
+      'star_pierce',
+      'gale_step',
+      'jade_barrier',
+      'void_focus',
+    ]) {
+      expect(blessings[id]?.name).toBeTruthy();
+      expect(blessings[id]?.desc).toBeTruthy();
+    }
+    expect(getRoomText(t).altar?.name).toBe('神秘祭坛');
+    expect(Object.keys(getAltarText(t))).toEqual([
+      'blood_pact',
+      'spirit_spring',
+      'soul_forge',
+    ]);
+    expect(getTribulationLevels(t).map((lv) => lv.level)).toEqual([0, 1, 2, 3]);
   });
 });

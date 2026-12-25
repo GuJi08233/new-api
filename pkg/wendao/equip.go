@@ -179,6 +179,18 @@ func ForgeGearCost(realm int) Cost {
 	return forgeGearCosts[min(max(realm, 0), maxIdx)]
 }
 
+// ForgeGearCostAt 按指定日期的天地灵潮(玄铁脉涌 -15%)计算锻造法器所需的灵石与玄铁。
+func ForgeGearCostAt(realm int, day string) Cost {
+	cost := ForgeGearCost(realm)
+	if discount := TideForgeDiscountPct(day); discount > 0 {
+		cost = Cost{
+			Stone: max(1, (cost.Stone*(100-discount)+50)/100),
+			Ore:   max(1, (cost.Ore*(100-discount)+50)/100),
+		}
+	}
+	return cost
+}
+
 // EnhanceGearCost 返回将品质 quality、当前强化等级 currentEnhance(0..4) 的法器注灵强化 +1 所需的器魂、灵石与玄铁。
 func EnhanceGearCost(quality, currentEnhance int) (essence int, cost Cost) {
 	q := min(max(quality, 0), EquipQualities-1)
@@ -219,6 +231,15 @@ func DismantleYield(g *Gear) (essence int, refund Cost) {
 	refund = Cost{
 		Stone: 30 + r*25 + q*15,
 		Ore:   15 + r*12 + q*8,
+	}
+	return essence, refund
+}
+
+// DismantleYieldAt 按指定日期的天地灵潮(玄铁脉涌器魂 +20%)计算熔炼一件法器可得的器魂与资源返还。
+func DismantleYieldAt(g *Gear, day string) (essence int, refund Cost) {
+	essence, refund = DismantleYield(g)
+	if bonus := TideDismantleBonusPct(day); bonus > 0 && essence > 0 {
+		essence = (essence*(100+bonus) + 50) / 100
 	}
 	return essence, refund
 }
@@ -568,7 +589,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	if forge < 1 || len(h.GearBag) >= MaxGearBag {
 		return nil, ErrUnavailable
 	}
-	cost := ForgeGearCost(h.Realm)
+	cost := ForgeGearCostAt(h.Realm, activeTideDay(h, s))
 	if catalyst != "" && s.Rare[catalyst] < 1 {
 		return nil, ErrCost
 	}
@@ -581,6 +602,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: catalyst, N: -1})
 	}
 	odds := ForgeQualityOdds(forge, catalyst)
+	odds = h.ApplyMeridianForgeLuck(odds)
 	quality := pickWeighted(&s.Rng, odds[:])
 	g := rollGear(&s.Rng, slot, h.Realm, quality)
 	h.NextGear++
@@ -704,7 +726,7 @@ func (h *Hero) dismantleGear(s *Sect, id int) ([]Ev, error) {
 	if h.isGearEquipped(id) {
 		return nil, ErrUnavailable
 	}
-	essence, refund := DismantleYield(g)
+	essence, refund := DismantleYieldAt(g, activeTideDay(h, s))
 	h.GearBag = slices.Delete(h.GearBag, idx, idx+1)
 	h.Essence += essence
 	evs := []Ev{

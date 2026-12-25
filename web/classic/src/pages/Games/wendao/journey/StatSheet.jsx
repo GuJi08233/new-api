@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
-import { Gem, Hammer, PawPrint } from 'lucide-react';
+import { Gem, Hammer, PawPrint, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { formatAmount } from '../../sect/parts';
@@ -45,6 +45,7 @@ const StatSheet = ({
   beastMods,
   relicBonuses,
   equipSummary,
+  meridianSummary,
 }) => {
   const { t } = useTranslation();
   const dungeonText = useDungeonText();
@@ -56,6 +57,19 @@ const StatSheet = ({
   const equipChips = formatModChips(eq?.total_mods, t);
   const equippedCount = eq?.equipped ? Object.keys(eq.equipped).length : 0;
   const activeSets = eq?.sets || [];
+  const meridian = meridianSummary || sheet?.meridian || null;
+  const meridianChips = formatModChips(meridian?.mods, t);
+  if (meridian?.beast_pct > 0) {
+    meridianChips.push(t('出战灵兽力道 +{{n}}%', { n: meridian.beast_pct }));
+  }
+  if (meridian?.cultivate_pct > 0) {
+    meridianChips.push(t('自然闭关 +{{n}}%', { n: meridian.cultivate_pct }));
+  }
+  if (meridian?.forge_luck_pct > 0) {
+    meridianChips.push(
+      t('锻造高品福缘 +{{n}}%', { n: meridian.forge_luck_pct }),
+    );
+  }
   const activeRelics = (relicBonuses || []).filter((item) => {
     const modItems = formatModChips(item.mods, t);
     return (
@@ -136,26 +150,49 @@ const StatSheet = ({
         </dd>
         <dd className='jn-sheet-parts'>
           <span className='jn-sheet-part'>
-            {pace.sect > 0
+            {pace.sect > 0 && pace.meridian > 0
               ? t(
-                  '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}% + 门派 {{sect}}%)',
+                  '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}% + 门派 {{sect}}% + 经脉 {{meridian}}%)',
                   {
                     base: pace.base,
                     mult: pace.realm,
                     array: pace.array,
                     quiet: pace.quiet,
                     sect: pace.sect,
+                    meridian: pace.meridian,
                   },
                 )
-              : t(
-                  '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}%)',
-                  {
-                    base: pace.base,
-                    mult: pace.realm,
-                    array: pace.array,
-                    quiet: pace.quiet,
-                  },
-                )}
+              : pace.sect > 0
+                ? t(
+                    '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}% + 门派 {{sect}}%)',
+                    {
+                      base: pace.base,
+                      mult: pace.realm,
+                      array: pace.array,
+                      quiet: pace.quiet,
+                      sect: pace.sect,
+                    },
+                  )
+                : pace.meridian > 0
+                  ? t(
+                      '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}% + 经脉 {{meridian}}%)',
+                      {
+                        base: pace.base,
+                        mult: pace.realm,
+                        array: pace.array,
+                        quiet: pace.quiet,
+                        meridian: pace.meridian,
+                      },
+                    )
+                  : t(
+                      '基数 {{base}} × 境界 {{mult}} 倍 × (1 + 聚灵阵 {{array}}% + 静室 {{quiet}}%)',
+                      {
+                        base: pace.base,
+                        mult: pace.realm,
+                        array: pace.array,
+                        quiet: pace.quiet,
+                      },
+                    )}
           </span>
           {sheet.meditation_pct > 0 && (
             <span className='jn-sheet-part'>
@@ -190,6 +227,25 @@ const StatSheet = ({
                   {formatModChips(setBonus.mods, t).join(' · ')}
                 </span>
               ))}
+            </div>
+          </dd>
+        </div>
+      )}
+      {meridian && meridian.total_levels > 0 && (
+        <div className='jn-sheet-row' data-testid='stat-sheet-meridian'>
+          <dt>{t('奇经八脉')}</dt>
+          <dd className='jn-sheet-parts jn-sheet-span'>
+            <div className='jn-sheet-bonuses'>
+              <span className='jn-sheet-bonus-tag'>
+                <Sparkles size={12} aria-hidden />
+                {t('已贯通 {{n}} / {{max}} 重', {
+                  n: meridian.total_levels,
+                  max: meridian.max_levels || 24,
+                })}
+                {meridianChips.length > 0
+                  ? `：${meridianChips.join(' · ')}`
+                  : ''}
+              </span>
             </div>
           </dd>
         </div>

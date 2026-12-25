@@ -79,6 +79,11 @@ func (h *Hero) TravelReached(region int) bool {
 // 强度百分点为层数增量 + 3×力量 + 生命成长/10，上限 50；修为在闭关速度上加 10% + 每地域 5% + 强度，
 // 材料基数为每地域档 24 灵石、12 灵草、6 玄铁，再乘 1 + 强度%；归墟海(地域 5)另产器魂。
 func (h *Hero) TravelRate(s *Sect, region int) TravelRate {
+	return h.TravelRateAt(s, region, activeTideDay(h, s))
+}
+
+// TravelRateAt 按指定日期的天地灵潮(剑气凌霄 +15%)计算游历每小时收益；day 为空或非日期时不叠加灵潮加成。
+func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 	if region < 0 || region >= len(Regions) {
 		return TravelRate{}
 	}
@@ -88,11 +93,20 @@ func (h *Hero) TravelRate(s *Sect, region int) TravelRate {
 	if region == 5 {
 		essence = 6 * (100 + power) / 100
 	}
-	return TravelRate{
+	rate := TravelRate{
 		Exp:     h.CultivateRate(s) * float64(110+5*region+power) / 100,
 		Res:     Cost{Stone: 24 * size * (100 + power) / 100, Herb: 12 * size * (100 + power) / 100, Ore: 6 * size * (100 + power) / 100},
 		Essence: essence,
 	}
+	if bonus := TideTravelLootPct(day); bonus > 0 {
+		mult := 1 + float64(bonus)/100
+		rate.Exp *= mult
+		rate.Res = rate.Res.scale(mult)
+		if rate.Essence > 0 {
+			rate.Essence = int(math.Round(float64(rate.Essence) * mult))
+		}
+	}
+	return rate
 }
 
 // travelProgress 只计算可领取收获，不改存档；闭关与游历分别结算，二者不重复计时。

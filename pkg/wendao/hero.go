@@ -75,6 +75,12 @@ type Hero struct {
 	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
 	Achieves map[string]int64 `json:"achieves,omitempty"`
 	Title    string           `json:"title,omitempty"`
+	// Meridians 是奇经八脉各脉的贯通重数(0..3)，见 meridian.go。
+	Meridians map[string]int `json:"meridians,omitempty"`
+	// TideDay、TideDone、TideCount 记当日已结缘的山河奇遇日期、完成标记与累计结缘次数，见 tide.go。
+	TideDay   string `json:"tide_day,omitempty"`
+	TideDone  bool   `json:"tide_done,omitempty"`
+	TideCount int    `json:"tide_count,omitempty"`
 }
 
 // NodeRecord 是一个节点的通过记录。Pick 是剧情抉择选了哪一个(JourneyOption.Key)，没有抉择的节点为空。
@@ -197,6 +203,9 @@ func (h *Hero) normalize() {
 	if h.Achieves == nil {
 		h.Achieves = map[string]int64{}
 	}
+	if h.Meridians == nil {
+		h.Meridians = map[string]int{}
+	}
 	for _, g := range h.GearBag {
 		if g != nil && g.Id > h.NextGear {
 			h.NextGear = g.Id
@@ -287,11 +296,14 @@ type StatSheet struct {
 	MeditationPct int `json:"meditation_pct"`
 	// Equip 是当前穿戴本命法器与五行套装的加成明细。
 	Equip *EquipSummary `json:"equip,omitempty"`
+	// Meridian 是奇经八脉的修炼加成明细(仅在历练生效)。
+	Meridian *MeridianSummary `json:"meridian,omitempty"`
 }
 
 // Sheet 返回主角现在的属性与来源，s 是宗门(闭关速度看聚灵阵)。
 func (h *Hero) Sheet(s *Sect) StatSheet {
 	eq := h.EquipSummary()
+	mer := h.MeridianSummary()
 	sheet := StatSheet{
 		HP: h.hpParts(), HPCap: dungeon.BattleMaxHP,
 		Strength: h.strengthParts(), StrengthCap: dungeon.BattleMaxStrength,
@@ -301,10 +313,14 @@ func (h *Hero) Sheet(s *Sect) StatSheet {
 			{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
 			{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
 		},
-		Equip: &eq,
+		Equip:    &eq,
+		Meridian: &mer,
 	}
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
+	}
+	if pct := h.MeridianCultivatePct(); pct > 0 {
+		sheet.Rate = append(sheet.Rate, StatPart{Key: "meridian", N: pct})
 	}
 	if h.Meditation != nil {
 		sheet.MeditationPct = MeditationBonus(h.Meditation.Region)
@@ -332,6 +348,9 @@ func (h *Hero) CultivateRate(s *Sect) float64 {
 	bonus := arrayCultivate*float64(s.Buildings[BuildingArray]) + quietCultivate*float64(h.Cave[RoomQuiet])
 	if h.npcPerk() == PerkInsight {
 		bonus += perkInsight
+	}
+	if pct := h.MeridianCultivatePct(); pct > 0 {
+		bonus += float64(pct) / 100
 	}
 	return heroExpPerHour * float64(int(1)<<h.Realm) * (1 + bonus)
 }
@@ -501,6 +520,12 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.dismantleGear(s, a.Index)
 	case "comprehend_arm":
 		more, err = h.comprehendArm(s, a.Item)
+	case "open_meridian":
+		more, err = h.openMeridian(s, a.Item)
+	case "reset_meridians":
+		more, err = h.resetMeridians(s, a.UsePill)
+	case "resolve_tide_encounter":
+		more, err = h.resolveTideEncounter(s, a.Option, day)
 	case "claim_achieve":
 		more, err = sv.claimAchieve(a.Item, now)
 	case "set_title":
@@ -864,6 +889,8 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 	}
 	// 穿戴的本命法器与五行套装加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
 	addMods(&setup.Mods, h.EquipSummary().TotalMods)
+	// 奇经八脉加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
+	addMods(&setup.Mods, h.MeridianMods())
 	// 出战灵兽作为战场伙伴随行出击(含五行共鸣加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
 	setup.Beast = h.ActiveBeastSetup()
 	clampMods(&setup.Mods)
@@ -1151,6 +1178,11 @@ type HeroView struct {
 	// 仙途图鉴与当前佩戴称号。
 	Achieves *AchieveOverview `json:"achieves,omitempty"`
 	Title    string           `json:"title,omitempty"`
+	// 奇经八脉各脉等级与汇总加成。
+	Meridians       map[string]int  `json:"meridians"`
+	MeridianSummary MeridianSummary `json:"meridian_summary"`
+	// 今日天地灵潮与每日山河奇遇。
+	Tide *TideView `json:"tide,omitempty"`
 }
 
 // BeastView 是一只灵兽：Power 是出手的力道，Cap 是现在的等级上限，FedToday、PlayedToday 是今天喂了几次、嬉戏过没有，
@@ -1209,6 +1241,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		presets = []*DeckPreset{}
 	}
 	eqSummary := h.EquipSummary()
+	merSummary := h.MeridianSummary()
 	gearViews := make([]GearView, 0, len(h.GearBag))
 	for _, g := range h.GearBag {
 		if g != nil {
@@ -1230,8 +1263,11 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
 		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
-		Arms:  h.ArmsView(),
-		Title: h.Title,
+		Arms:            h.ArmsView(),
+		Title:           h.Title,
+		Meridians:       merSummary.Levels,
+		MeridianSummary: merSummary,
+		Tide:            h.TideView(day),
 	}
 	if h.Travel != nil {
 		v.Travel, v.Rate = h.travelProgress(now), 0

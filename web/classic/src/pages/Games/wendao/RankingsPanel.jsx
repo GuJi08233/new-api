@@ -22,6 +22,8 @@ import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   Castle,
   Crown,
+  Flame,
+  Gem,
   RefreshCw,
   Shield,
   Sparkles,
@@ -31,8 +33,16 @@ import {
 import { useTranslation } from 'react-i18next';
 import { gameGet } from '../common/api';
 import { getClassText } from '../dungeon/text';
-import { getArenaRank, getArenaRankText, getRealmNames } from '../sect/text';
+import {
+  getArenaRank,
+  getArenaRankText,
+  getElementNames,
+  getRealmNames,
+} from '../sect/text';
 import { formatAmount } from '../sect/parts';
+import { getBeastStageNames } from './cave/text';
+import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
+import { getHeroTitle } from './journey/text';
 import DuelRun from './duel/DuelRun';
 import PhoneSheet from './Sheet';
 import { useWendao } from './store';
@@ -46,10 +56,303 @@ const RANK_TABS = [
   { key: 'alliance', Icon: Shield },
 ];
 
+// 我的战帖概况卡：预览其他道友在风云榜点击「切磋」时将迎战的本人镜影配置。
+export const MySparProfileCard = ({ hero, t }) => {
+  if (!hero) return null;
+  const classes = getClassText(t);
+  const realms = getRealmNames(t);
+  const elements = getElementNames(t);
+  const beastNames = getBeastNames(t);
+  const beastStages = getBeastStageNames(t);
+  const weaponNames = getWeaponNames(t);
+  const skillNames = getSkillNames(t);
+
+  const className = classes[hero.class]?.name || hero.class || '';
+  const realmName = realms[hero.realm ?? 0] || '';
+  const title = getHeroTitle(t, hero);
+  const equipSummary = hero.equip_summary || {};
+  const gearScore = equipSummary.score || 0;
+  const sets = Array.isArray(equipSummary.sets) ? equipSummary.sets : [];
+  const topSet = sets.length > 0 ? sets[sets.length - 1] : null;
+  const activeBeast =
+    (hero.beasts || []).find(
+      (b) => b && b.id === hero.active_beast && !(b.hatch > 0),
+    ) || null;
+  const beastResonance = Boolean(
+    hero.beast_resonance || activeBeast?.resonance,
+  );
+  const loadout = hero.arms?.loadout || null;
+  const weapons = (loadout?.weapons || []).map((w) => weaponNames[w] || w);
+  const skill = loadout?.skill
+    ? skillNames[loadout.skill] || loadout.skill
+    : '';
+  const loadoutLabel = [weapons.join(' / '), skill].filter(Boolean).join(' · ');
+
+  return (
+    <section
+      data-testid='rankings-my-spar-card'
+      style={{
+        marginBottom: 12,
+        padding: '10px 12px',
+        border:
+          '1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent)',
+        borderLeft: '3px solid var(--wd-gold, #b07a22)',
+        borderRadius: 10,
+        background:
+          'linear-gradient(135deg, var(--wd-gold-soft, rgba(176,122,34,0.1)) 0%, var(--wd-paper-2, var(--semi-color-bg-1)) 65%)',
+        color: 'var(--wd-ink, var(--semi-color-text-0))',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '4px 8px',
+          marginBottom: 6,
+        }}
+      >
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            fontFamily: 'var(--wd-serif, inherit)',
+            fontSize: 13,
+            fontWeight: 700,
+            color: 'var(--wd-ink, var(--semi-color-text-0))',
+          }}
+        >
+          <Swords
+            size={13}
+            style={{ color: 'var(--wd-red, var(--semi-color-primary))' }}
+            aria-hidden
+          />
+          <span>{t('我的战帖概况')}</span>
+        </span>
+        <span
+          style={{
+            fontSize: 11,
+            color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+          }}
+        >
+          {t('道友点击「切磋」将迎战此镜影')}
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '4px 8px',
+          marginBottom: 8,
+          fontSize: 12,
+        }}
+      >
+        <strong
+          style={{
+            fontFamily: 'var(--wd-serif, inherit)',
+            fontSize: 13,
+          }}
+        >
+          {[
+            className,
+            t('{{realm}} {{layer}} 层', {
+              realm: realmName,
+              layer: hero.layer || 1,
+            }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </strong>
+        {title && (
+          <span
+            data-testid='rankings-spar-title'
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              padding: '1px 7px',
+              borderRadius: 999,
+              border:
+                '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 38%, transparent)',
+              background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
+              color: 'var(--wd-red, var(--semi-color-primary))',
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            <Crown size={11} aria-hidden />
+            <span>{title}</span>
+          </span>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+          gap: 6,
+          fontSize: 12,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            padding: '6px 8px',
+            borderRadius: 8,
+            border: '1px solid var(--wd-line, var(--semi-color-border))',
+            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 11,
+              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+            }}
+          >
+            <Gem size={11} aria-hidden />
+            <span>{t('本命法器评分')}</span>
+          </span>
+          <strong className='na-tabular-nums' style={{ fontSize: 12 }}>
+            {formatAmount(gearScore)}
+            {topSet && (
+              <span
+                style={{
+                  marginLeft: 6,
+                  fontWeight: 500,
+                  fontSize: 11,
+                  color: 'var(--wd-gold, var(--semi-color-warning))',
+                }}
+              >
+                {t('{{el}}{{n}}件套', {
+                  el: elements[topSet.element] || '',
+                  n: topSet.pieces,
+                })}
+              </span>
+            )}
+          </strong>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            padding: '6px 8px',
+            borderRadius: 8,
+            border: '1px solid var(--wd-line, var(--semi-color-border))',
+            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 11,
+              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+            }}
+          >
+            <Flame size={11} aria-hidden />
+            <span>{t('出战灵兽')}</span>
+          </span>
+          <strong style={{ fontSize: 12 }}>
+            {activeBeast ? (
+              <>
+                {activeBeast.name ||
+                  beastNames[activeBeast.kind] ||
+                  activeBeast.kind}{' '}
+                <span className='na-tabular-nums'>
+                  Lv.{activeBeast.level || 1}
+                </span>
+                {beastStages[activeBeast.stage] && (
+                  <span
+                    style={{
+                      marginLeft: 4,
+                      fontWeight: 400,
+                      fontSize: 11,
+                      color: 'var(--wd-ink-2, var(--semi-color-text-1))',
+                    }}
+                  >
+                    {beastStages[activeBeast.stage]}
+                  </span>
+                )}
+                {beastResonance && (
+                  <span
+                    data-testid='rankings-spar-resonance'
+                    style={{
+                      marginLeft: 6,
+                      padding: '0 5px',
+                      borderRadius: 999,
+                      background:
+                        'var(--wd-jade-soft, rgba(61, 122, 90, 0.14))',
+                      color: 'var(--wd-jade, var(--semi-color-success))',
+                      fontSize: 10,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t('五行共鸣')}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span
+                style={{
+                  fontWeight: 400,
+                  color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+                }}
+              >
+                {t('未出战')}
+              </span>
+            )}
+          </strong>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            padding: '6px 8px',
+            borderRadius: 8,
+            border: '1px solid var(--wd-line, var(--semi-color-border))',
+            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 11,
+              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+            }}
+          >
+            <Swords size={11} aria-hidden />
+            <span>{t('出战配置')}</span>
+          </span>
+          <strong style={{ fontSize: 12 }}>
+            {loadoutLabel || t('默认配置')}
+          </strong>
+        </div>
+      </div>
+    </section>
+  );
+};
+
 const RankingsPanel = ({ visible, onClose }) => {
   const { t } = useTranslation();
   const shell = useWendao();
-  const hasHero = Boolean(shell?.heroState?.hero);
+  const hero = shell?.heroState?.hero || null;
+  const hasHero = Boolean(hero);
   const [tab, setTab] = useState('realm');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -301,6 +604,8 @@ const RankingsPanel = ({ visible, onClose }) => {
           />
         }
       >
+        <MySparProfileCard hero={hero} t={t} />
+
         <div
           className='wd-rank-tabs'
           role='tablist'

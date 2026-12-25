@@ -223,10 +223,32 @@ func sectAllianceView(userId int) (gin.H, error) {
 		"my_attacks": myAttacks, "stages": stages, "personal": personal,
 	}
 	assistUsed, assistedIds := 0, []int{}
+	vaultBought := map[string]int{}
+	hasHero := false
 	if saveData, saveErr := model.GetGameSave(userId, wendao.SaveKey); saveErr == nil {
-		if s, parseErr := wendao.ParseSect(saveData); parseErr == nil && s != nil {
-			assistUsed, assistedIds = s.AllianceAssistState(day)
+		if save, parseErr := wendao.ParseSave(saveData); parseErr == nil && save != nil {
+			if save.Sect != nil {
+				assistUsed, assistedIds = save.Sect.AllianceAssistState(day)
+				vaultBought = save.Sect.AllianceVaultBought(week)
+			}
+			hasHero = save.Hero != nil
 		}
+	}
+	vault := make([]gin.H, 0, len(wendao.AllianceVaultGoods))
+	for _, g := range wendao.AllianceVaultGoods {
+		bought := vaultBought[g.Id]
+		vault = append(vault, gin.H{
+			"id":           g.Id,
+			"kind":         g.Kind,
+			"item":         g.Item,
+			"amount":       g.Amount,
+			"cost":         g.Cost,
+			"min_level":    g.MinLevel,
+			"weekly_limit": g.WeeklyLimit,
+			"bought":       bought,
+			"remaining":    max(g.WeeklyLimit-bought, 0),
+			"unlocked":     alliance.Level >= g.MinLevel,
+		})
 	}
 	view["alliance"] = alliance
 	view["member"] = member
@@ -239,6 +261,9 @@ func sectAllianceView(userId int) (gin.H, error) {
 	view["assist_used"] = assistUsed
 	view["assist_limit"] = wendao.AllianceAssistDailyLimit
 	view["assisted_ids"] = assistedIds
+	view["vault"] = vault
+	view["vault_bought"] = vaultBought
+	view["has_hero"] = hasHero
 	return view, nil
 }
 
@@ -484,6 +509,79 @@ func assistSectAlliance(c *gin.Context) {
 		evs = []wendao.Ev{}
 	}
 	respondSectAlliance(c, gin.H{"events": evs, "assisted_user_id": req.TargetUserId})
+}
+
+// buySectAllianceVault 仙盟藏宝库兑换：花成员个人仙盟贡献兑换器魂、丹药或灵药（零游戏币），周限购跨盟保留，支持 request_id 幂等。
+func buySectAllianceVault(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		Item      string `json:"item"`
+		RequestId string `json:"request_id,omitempty"`
+	}
+	if decodeGameRequest(c, &req) != nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	good, ok := wendao.AllianceVaultGoodOf(req.Item)
+	if !ok {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_vault_buy", struct {
+		Item string `json:"item"`
+	}{Item: req.Item})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	now := common.GetTimestamp()
+	week := sectAllianceWeek()
+	var evs []wendao.Ev
+	var heroEssence int
+	hasHeroEssence := false
+	_, _, err = model.RedeemSectAllianceVault(c.GetInt("id"), func(data string, allianceLevel int, contribution int64) (string, int64, error) {
+		var cost int64
+		updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(req.RequestId, sum, now); err != nil {
+				return err
+			}
+			if save.Sect == nil || !save.Sect.IsFounded() {
+				return wendao.ErrUnavailable
+			}
+			save.Sect.Tick(now)
+			save.TickHero(now)
+			redeemed, redeemedEvs, redeemErr := save.RedeemAllianceVault(req.Item, allianceLevel, contribution, week)
+			if redeemErr != nil {
+				return redeemErr
+			}
+			cost = redeemed.Cost
+			evs = redeemedEvs
+			if save.Hero != nil {
+				heroEssence = save.Hero.Essence
+				hasHeroEssence = true
+			}
+			return nil
+		})
+		return updated, cost, err
+	})
+	if errors.Is(err, wendao.ErrReplayed) {
+		respondSectAlliance(c, gin.H{"replayed": true, "events": []wendao.Ev{}, "vault_item": good.Id})
+		return
+	}
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	if evs == nil {
+		evs = []wendao.Ev{}
+	}
+	extra := gin.H{"events": evs, "vault_item": good.Id}
+	if hasHeroEssence {
+		extra["hero_essence"] = heroEssence
+	}
+	respondSectAlliance(c, extra)
 }
 
 func upgradeSectAlliance(c *gin.Context) {

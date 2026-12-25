@@ -486,7 +486,8 @@
 }
 .df-beast-chip.is-resonant {
   border-color: color-mix(in srgb, var(--wd-gold, #b8882a) 75%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wd-gold, #b8882a) 28%, transparent);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--wd-gold, #b8882a) 28%, transparent);
 }
 .df-beast-chip.is-resonant svg {
   color: var(--wd-gold, #b8882a);
@@ -496,7 +497,8 @@
 }
 .df-beast-chip.is-casting {
   border-color: var(--wd-gold, #b8882a);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--wd-gold, #b8882a) 45%, transparent);
+  box-shadow: 0 0 8px
+    color-mix(in srgb, var(--wd-gold, #b8882a) 45%, transparent);
 }
 .df-beast-res-tag {
   padding: 0 4px;
@@ -1119,6 +1121,178 @@ button.df-choice:hover:not(:disabled) {
 .df-choice.is-elite,
 .df-choice.is-boss {
   border-left: 3px solid var(--wd-red);
+}
+.df-choice.is-altar {
+  border-left: 3px solid var(--wd-gold, #b8882a);
+  background: color-mix(in srgb, var(--wd-gold, #b8882a) 7%, var(--wd-paper-2));
+}
+.df-inline-icon {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--wd-gold, #b8882a);
+}
+
+/* ---------- 劫数挑战选择器 ---------- */
+.df-tribulation {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2);
+}
+.df-tribulation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.df-tribulation-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wd-ink);
+}
+.df-tribulation-label svg {
+  color: var(--wd-red);
+}
+.df-tribulation-badge {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b8882a) 50%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wd-gold, #b8882a) 12%, transparent);
+  color: var(--wd-gold, #b8882a);
+  font-size: 11px;
+  font-weight: 600;
+}
+.df-tribulation-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.df-tribulation-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  padding: 5px 6px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-family: var(--wd-serif);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.df-tribulation-pill small {
+  color: var(--wd-ink-3);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+.df-tribulation-pill:hover:not(:disabled) {
+  border-color: var(--wd-red);
+  color: var(--wd-ink);
+}
+.df-tribulation-pill.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  box-shadow: inset 0 0 0 1px var(--wd-red);
+}
+.df-tribulation-pill.is-active small {
+  color: var(--wd-red);
+}
+.df-tribulation-pill:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.df-tribulation-note {
+  margin: 8px 0 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.df-chip.is-tribulation {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-family: var(--wd-serif);
+  font-weight: 700;
+}
+.df-tag.is-tribulation {
+  border-color: color-mix(in srgb, var(--wd-red) 55%, transparent);
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-weight: 700;
+}
+
+/* ---------- 神秘祭坛奇遇卡 ---------- */
+.df-altar-card {
+  border-left-color: var(--wd-gold, #b8882a);
+  background: radial-gradient(
+      circle at 92% 10%,
+      color-mix(in srgb, var(--wd-gold, #b8882a) 12%, transparent),
+      transparent 48%
+    ),
+    var(--wd-paper);
+}
+.df-altar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.df-altar-title svg {
+  color: var(--wd-gold, #b8882a);
+}
+.df-altar-choice {
+  background: var(--wd-paper-2);
+}
+.df-altar-choice.is-blood_pact {
+  border-left: 3px solid var(--wd-red);
+}
+.df-altar-choice.is-spirit_spring {
+  border-left: 3px solid var(--wd-jade, #3f7a5a);
+}
+.df-altar-choice.is-soul_forge {
+  border-left: 3px solid var(--wd-gold, #b8882a);
+}
+.df-altar-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.df-altar-choice.is-blood_pact .df-altar-head svg {
+  color: var(--wd-red);
+}
+.df-altar-choice.is-spirit_spring .df-altar-head svg {
+  color: var(--wd-jade, #3f7a5a);
+}
+.df-altar-choice.is-soul_forge .df-altar-head svg {
+  color: var(--wd-gold, #b8882a);
+}
+.df-altar-preview {
+  margin-top: 2px;
+  color: var(--wd-ink);
+  font-size: 11px;
+  font-weight: 600;
 }
 .df-choice-name {
   font-family: var(--wd-serif);

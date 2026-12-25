@@ -24,6 +24,18 @@ const (
 	// elixirHeal、wardHeal 是续命丹回复、护命符复活时的生命(生命上限的百分数)。
 	elixirHeal = 40
 	wardHeal   = 50
+	// MaxTribulation 是秘境最高劫数挑战等级(0..3)：提高敌人生命(+15%/级)与伤害(+12%/级)，按比例增加道韵与宗门带回材料，不改变游戏币奖励规则。
+	MaxTribulation = 3
+	// 神秘祭坛三个奇遇选项：血祭秘法、幽泉涤魂、魂火淬器。
+	AltarBloodPact    = "blood_pact"
+	AltarSpiritSpring = "spirit_spring"
+	AltarSoulForge    = "soul_forge"
+	altarBloodPct     = 20
+	altarFallbackHeal = 15
+	altarSpringHPPct  = 25
+	altarSpringMPPct  = 50
+	altarForgeStones  = 15
+	altarRetreatBonus = 2
 )
 
 // ErrRunAction 表示这一步现在不能做：一轮已经结束、房间没打完、还没挑祝福、选项不存在……
@@ -62,7 +74,7 @@ type RunRoom struct {
 	Hidden bool   `json:"hidden,omitempty"`
 }
 
-// Offer 是等着挑的东西：blessing 三选一的祝福，weapon 二选一的法宝。
+// Offer 是等着挑的东西：blessing 三选一的祝福，weapon 二选一的法宝，altar 神秘祭坛三选一奇遇。
 type Offer struct {
 	Kind  string   `json:"kind"`
 	Items []string `json:"items"`
@@ -70,43 +82,49 @@ type Offer struct {
 
 // Run 是一轮的全部状态。Floor 从 1 起；Step 是这一重第几步(从 0 起)，Choices 是这一步能进的房间。Pools 是开局时有几份
 // 敌人表，一轮里不再变(没有记的按 cyclePools)。Talents 是开局时带进来的天赋等级(这一轮里不再变)；Retreats 是还剩几次
-// 退路；Ward 为真是身上挂着护命符；Used 是用过几件商店道具。
+// 退路；Ward 为真是身上挂着护命符；Used 是用过几件商店道具；Tribulation 是开局选定的劫数挑战等级(0..MaxTribulation)。
 type Run struct {
-	V         int            `json:"v"`
-	Rng       uint32         `json:"rng"`
-	Class     string         `json:"cls"`
-	Floor     int            `json:"floor"`
-	Pools     int            `json:"pools,omitempty"`
-	Step      int            `json:"step"`
-	HP        int            `json:"hp"`
-	MP        int            `json:"mp"`
-	Weapons   []string       `json:"weapons"`
-	Blessings []string       `json:"blessings"`
-	Talents   map[string]int `json:"tal,omitempty"`
-	Retreats  int            `json:"retreats"`
-	Ward      bool           `json:"ward,omitempty"`
-	Used      int            `json:"used,omitempty"`
-	Stones    int            `json:"stones"`
-	Kills     int            `json:"kills"`
-	Cleared   int            `json:"cleared"`
-	Ticks     int            `json:"ticks"`
-	Choices   []string       `json:"choices,omitempty"`
-	Room      *RunRoom       `json:"room,omitempty"`
-	Offer     *Offer         `json:"offer,omitempty"`
-	Over      bool           `json:"over"`
+	V           int            `json:"v"`
+	Rng         uint32         `json:"rng"`
+	Class       string         `json:"cls"`
+	Floor       int            `json:"floor"`
+	Pools       int            `json:"pools,omitempty"`
+	Step        int            `json:"step"`
+	HP          int            `json:"hp"`
+	MP          int            `json:"mp"`
+	Weapons     []string       `json:"weapons"`
+	Blessings   []string       `json:"blessings"`
+	Talents     map[string]int `json:"tal,omitempty"`
+	Retreats    int            `json:"retreats"`
+	Ward        bool           `json:"ward,omitempty"`
+	Used        int            `json:"used,omitempty"`
+	Stones      int            `json:"stones"`
+	Kills       int            `json:"kills"`
+	Cleared     int            `json:"cleared"`
+	Ticks       int            `json:"ticks"`
+	Tribulation int            `json:"tribulation,omitempty"`
+	Choices     []string       `json:"choices,omitempty"`
+	Room        *RunRoom       `json:"room,omitempty"`
+	Offer       *Offer         `json:"offer,omitempty"`
+	Over        bool           `json:"over"`
 }
 
-// NewRun 开一轮：带上道韵天赋(talents 是天赋标识到等级)，满状态、流派起手的两件法宝，第一步只有一间战斗房。
+// NewRun 开一轮常境(劫数 0)：带上道韵天赋(talents 是天赋标识到等级)，满状态、流派起手的两件法宝，第一步只有一间战斗房。
 func NewRun(seed uint32, class string, talents map[string]int) (*Run, error) {
+	return NewRunWithTribulation(seed, class, talents, 0)
+}
+
+// NewRunWithTribulation 按指定劫数等级(0..MaxTribulation)开一轮。
+func NewRunWithTribulation(seed uint32, class string, talents map[string]int, tribulation int) (*Run, error) {
 	spec, ok := content.Classes[class]
-	if !ok {
+	if !ok || tribulation < 0 || tribulation > MaxTribulation {
 		return nil, ErrSetup
 	}
 	if seed == 0 {
 		seed = 1
 	}
 	r := &Run{V: RunStateVersion, Rng: seed, Class: class, Floor: 1, Pools: len(floorPools), Weapons: append([]string(nil), spec.Weapons...),
-		Blessings: []string{}, Choices: []string{"fight"}, Retreats: BaseRetreats}
+		Blessings: []string{}, Choices: []string{"fight"}, Retreats: BaseRetreats, Tribulation: tribulation}
 	for _, t := range content.Talents {
 		if level := min(talents[t.Id], len(t.Costs)); level > 0 {
 			if r.Talents == nil {
@@ -174,6 +192,17 @@ func (r *Run) Mods() Mods {
 // MaxHP 是现在的生命上限：流派的生命加上祝福与天赋。
 func (r *Run) MaxHP() int { return content.Classes[r.Class].HP + r.Mods().Vigor }
 
+// MaxMP 是现在的灵力上限。
+func (r *Run) MaxMP() int { return content.Classes[r.Class].MP }
+
+// MaxRetreats 是本轮退路上限(含天赋与祭坛可获得的上限)。
+func (r *Run) MaxRetreats() int {
+	return BaseRetreats + r.talentTotal(func(t Talent) int { return t.Retreats }) + altarRetreatBonus
+}
+
+// AltarBloodCost 是神秘祭坛「血祭秘法」此刻需献祭的生命点数。
+func (r *Run) AltarBloodCost() int { return max(1, r.HP*altarBloodPct/100) }
+
 // pool 是这一重的敌人表：开局有完整五重表的新局从五重里按重循环，旧局(Pools<=3)沿用旧轮换以免中途改变敌人。
 func (r *Run) pool() floorPool {
 	n := r.Pools
@@ -213,8 +242,12 @@ func (r *Run) Score() int { return max(0, (r.Floor-1)*FloorSteps+max(r.Step, 0))
 // Floors 是打通了几重(打倒了几位首领)，游戏币的奖励按它取档。
 func (r *Run) Floors() int { return max(0, r.Floor-1) }
 
-// Crystals 是这一轮结束时得到的道韵：打通的房间和打通的重数。
-func (r *Run) Crystals() int { return 2*r.Cleared + 12*r.Floors() }
+// Crystals 是这一轮结束时得到的道韵：打通的房间和打通的重数，按劫数加成。
+func (r *Run) Crystals() int {
+	base := 2*r.Cleared + 12*r.Floors()
+	trib := max(0, min(r.Tribulation, MaxTribulation))
+	return base * (100 + 20*trib) / 100
+}
 
 // Public 是给页面看的一轮。deliver 为真(刚进房或刚重新开始)时带着房间的种子与开局，由浏览器去打；其余时候已经发出
 // 的房间只留下种类，种子和开局要用一次退路才能再拿到。
@@ -255,6 +288,8 @@ func (r *Run) Enter(choice int, now int64) error {
 	case "rest":
 		r.HP += r.RestHealHP()
 		r.next()
+	case "altar":
+		r.Offer = &Offer{Kind: "altar", Items: []string{AltarBloodPact, AltarSpiritSpring, AltarSoulForge}}
 	}
 	return nil
 }
@@ -291,8 +326,9 @@ func (r *Run) setup(kind string) Setup {
 			waves = append(waves, wave)
 		}
 	}
+	trib := max(0, min(r.Tribulation, MaxTribulation))
 	return Setup{Class: r.Class, Weapons: append([]string(nil), r.Weapons...), Room: room, Waves: waves, HP: r.HP, MP: r.MP,
-		Mods: r.Mods(), Scale: FoeScale{HP: min(100+30*(r.Floor-1), 1000), Dmg: min(100+12*(r.Floor-1), 1000)}}
+		Mods: r.Mods(), Scale: FoeScale{HP: min(100+30*(r.Floor-1)+15*trib, 1000), Dmg: min(100+12*(r.Floor-1)+12*trib, 1000)}}
 }
 
 // Clear 记下打完的房间(now 是提交的时间)：倒下(或到时)就结束这一轮，身上有护命符的话以半条命复活、同一间房重新打；
@@ -402,7 +438,7 @@ func (r *Run) UseItem(id string) error {
 	return nil
 }
 
-// Pick 挑一样：祝福收下；法宝换掉第 slot 件(只有一件时加在后面)。挑完往下一步走。choice 为 -1 是都不要。
+// Pick 挑一样：祝福收下；法宝换掉第 slot 件(只有一件时加在后面)；祭坛奇遇兑现对应效果。挑完往下一步走。choice 为 -1 是都不要。
 func (r *Run) Pick(choice, slot int) error {
 	if r.Over || r.Offer == nil || choice < -1 || choice >= len(r.Offer.Items) {
 		return ErrRunAction
@@ -412,6 +448,10 @@ func (r *Run) Pick(choice, slot int) error {
 		switch {
 		case r.Offer.Kind == "blessing":
 			r.Blessings = append(r.Blessings, item)
+		case r.Offer.Kind == "altar":
+			if err := r.applyAltar(item); err != nil {
+				return err
+			}
 		case len(r.Weapons) < 2:
 			r.Weapons = append(r.Weapons, item)
 		case slot == 0 || slot == 1:
@@ -423,6 +463,46 @@ func (r *Run) Pick(choice, slot int) error {
 	r.Offer = nil
 	r.next()
 	return nil
+}
+
+// applyAltar 兑现神秘祭坛的一个选项：血祭秘法(献血换祝福，祝福已全则回血)、幽泉涤魂(回血回灵)、魂火淬器(加退路与灵珠)。
+func (r *Run) applyAltar(item string) error {
+	switch item {
+	case AltarBloodPact:
+		missing := r.missingBlessings()
+		if len(missing) == 0 {
+			maxHP := r.MaxHP()
+			if r.HP < maxHP {
+				r.HP = min(maxHP, r.HP+maxHP*altarFallbackHeal/100)
+			}
+			return nil
+		}
+		cost := r.AltarBloodCost()
+		if r.HP <= cost {
+			return ErrRunAction
+		}
+		r.HP -= cost
+		r.Blessings = append(r.Blessings, r.draw(missing, 1)...)
+		return nil
+	case AltarSpiritSpring:
+		maxHP := r.MaxHP()
+		if r.HP < maxHP {
+			r.HP = min(maxHP, r.HP+maxHP*altarSpringHPPct/100)
+		}
+		maxMP := r.MaxMP()
+		if r.MP < maxMP {
+			r.MP = min(maxMP, r.MP+maxMP*altarSpringMPPct/100)
+		}
+		return nil
+	case AltarSoulForge:
+		if capRetreats := r.MaxRetreats(); r.Retreats < capRetreats {
+			r.Retreats++
+		}
+		r.Stones += altarForgeStones
+		return nil
+	default:
+		return ErrRunAction
+	}
 }
 
 // Abandon 放弃这一轮。
@@ -459,6 +539,7 @@ func (r *Run) next() {
 	if r.HP < r.MaxHP() {
 		options = append(options, option{"rest", 14})
 	}
+	options = append(options, option{"altar", 14})
 	want := 2 + r.rand(2)
 	var picked []string
 	for len(picked) < want && len(options) > 0 {

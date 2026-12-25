@@ -1770,6 +1770,100 @@
   gap: 4px;
 }
 
+/* 仙盟藏宝库货架 */
+.sc-vault {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-vault-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 38%, transparent);
+  border-radius: 10px;
+  background: var(--wd-gold-soft, rgba(176, 122, 34, 0.12));
+}
+
+.sc-vault-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wd-gold, var(--semi-color-warning));
+}
+
+.sc-vault-contrib {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-vault-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.sc-vault-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+  transition: border-color 0.15s ease;
+}
+
+.sc-vault-card:hover {
+  border-color: var(--wd-line-2, var(--semi-color-border));
+}
+
+.sc-vault-card.is-locked,
+.sc-vault-card.is-soldout {
+  opacity: 0.72;
+}
+
+.sc-vault-head,
+.sc-vault-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.sc-vault-head {
+  justify-content: space-between;
+}
+
+.sc-vault-name {
+  font-family: var(--wd-serif, inherit);
+  font-size: 13px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-vault-quota {
+  padding: 1px 7px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+  font-size: 11px;
+}
+
+.sc-vault-req {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 /* 仙盟同门灵气互助条 */
 .sc-assist-strip {
   display: flex;
@@ -2954,7 +3048,8 @@
   .sc-recruits,
   .sc-event-choices,
   .sc-officers-grid,
-  .sc-story-choices {
+  .sc-story-choices,
+  .sc-vault-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

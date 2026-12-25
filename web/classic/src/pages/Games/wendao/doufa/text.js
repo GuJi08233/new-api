@@ -127,7 +127,32 @@ export const getRoomText = (t) => ({
   treasure: { name: t('宝库'), desc: t('二选一，换一件法宝') },
   rest: { name: t('静修'), desc: t('回复三成五的生命') },
   shrine: { name: t('祠堂'), desc: t('三选一的祝福，不用打') },
+  altar: { name: t('神秘祭坛'), desc: t('古老祭坛奇遇，三项抉择无需战斗') },
   boss: { name: t('首领'), desc: t('这一重的首领，打倒后回血进下一重') },
+});
+
+// 劫数挑战等级(0..3)：提高敌人血量与伤害，按比例加成道韵与宗门带回材料，不影响游戏币规则。
+export const getTribulationLevels = (t) => [
+  { level: 0, name: t('常境'), hpPct: 0, dmgPct: 0, crystalPct: 0 },
+  { level: 1, name: t('一劫'), hpPct: 15, dmgPct: 12, crystalPct: 20 },
+  { level: 2, name: t('二劫'), hpPct: 30, dmgPct: 24, crystalPct: 40 },
+  { level: 3, name: t('三劫'), hpPct: 45, dmgPct: 36, crystalPct: 60 },
+];
+
+// 神秘祭坛三项奇遇文案。
+export const getAltarText = (t) => ({
+  blood_pact: {
+    name: t('血祭秘法'),
+    desc: t('献祭 20% 当前生命，随机获得 1 项未拥有祝福'),
+  },
+  spirit_spring: {
+    name: t('幽泉涤魂'),
+    desc: t('回复 25% 生命上限与 50% 灵力上限'),
+  },
+  soul_forge: {
+    name: t('魂火淬器'),
+    desc: t('获得 +1 次退路（至多额外 +2）与 +15 灵珠'),
+  },
 });
 
 // 道韵天赋：数值取自 content.json，与服务端算的加成一致。名字沿用旧版秘境的「筑体」「调息」「福缘」。
@@ -315,6 +340,34 @@ export const getBlessingText = (t) => {
         dmg: mods.balance?.damage ?? 10,
         vigor: mods.balance?.vigor ?? 20,
         speed: mods.balance?.speed ?? 6,
+      }),
+    },
+    star_pierce: {
+      name: t('星矢穿云'),
+      desc: t('飞弹穿透 +{{pierce}}，伤害 +{{dmg}}%', {
+        pierce: mods.star_pierce?.pierce ?? 2,
+        dmg: mods.star_pierce?.damage ?? 10,
+      }),
+    },
+    gale_step: {
+      name: t('御风逐影'),
+      desc: t('移速 +{{speed}}%，身法冷却 -{{dodge}}%', {
+        speed: mods.gale_step?.speed ?? 15,
+        dodge: mods.gale_step?.dodge ?? 15,
+      }),
+    },
+    jade_barrier: {
+      name: t('玄玉护体'),
+      desc: t('生命上限 +{{vigor}}，每间房多挡 {{ward}} 次伤害', {
+        vigor: mods.jade_barrier?.vigor ?? 35,
+        ward: mods.jade_barrier?.ward ?? 2,
+      }),
+    },
+    void_focus: {
+      name: t('太虚凝神'),
+      desc: t('法术冷却 -{{focus}}%，灵力回复 +{{regen}}%', {
+        focus: mods.void_focus?.focus ?? 20,
+        regen: mods.void_focus?.regen ?? 25,
       }),
     },
   };

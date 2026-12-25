@@ -57,6 +57,7 @@ import {
 import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
 import MeditationPanel from './MeditationPanel';
+import TideBanner from './TideBanner';
 import TravelPanel from './TravelPanel';
 import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
@@ -117,6 +118,7 @@ const WorldPage = () => {
   const [duel, setDuel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tideError, setTideError] = useState('');
   const [loot, setLoot] = useState(null);
   const busyRef = useRef(false);
   const lastFocusSeqRef = useRef(0);
@@ -215,6 +217,30 @@ const WorldPage = () => {
       patchState?.(res.data);
       refreshAgenda?.();
       return true;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const resolveTide = async (option) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setTideError('');
+    try {
+      const res = await gamePostOnce(
+        '/api/game/wendao/hero/action',
+        { action: 'resolve_tide_encounter', option },
+        t,
+      );
+      if (res.error) {
+        setTideError(res.error);
+        return;
+      }
+      playSound('sparkle');
+      patchState?.(res.data);
+      refreshAgenda?.();
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -418,6 +444,14 @@ const WorldPage = () => {
 
   return (
     <WendaoLayout className='dg-page'>
+      <TideBanner
+        tide={hero.tide}
+        res={heroState?.res}
+        busy={busy}
+        error={tideError}
+        onResolve={resolveTide}
+      />
+
       <div className='wd-world-layout' data-testid='wendao-world-stage'>
         <div className='wd-world-primary'>
           <WorldMapSvg
@@ -499,267 +533,283 @@ const WorldPage = () => {
           )}
 
           <section className='df-card wd-region-card'>
-          <div className='wd-region-head'>
-            <div className='df-title'>{regions[id].name}</div>
-            <div className='wd-region-badges'>
-              {travelRegion === here && (
-                <span className='wd-map-badge is-travel'>{t('游历中')}</span>
-              )}
-              {meditationRegion === here && (
-                <span className='wd-map-badge is-med'>{t('打坐中')}</span>
-              )}
-              {!open && (
-                <span className='wd-map-badge is-locked'>
-                  <Lock size={10} aria-hidden />
-                  {text.realms[here] || (isGuixu ? t('炼虚') : '')}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <p className='df-lead'>{regions[id].desc}</p>
-
-          {!open && (
-            <p className='df-muted'>
-              {isGuixu
-                ? t('通过归墟海「退潮礁滩」或突破炼虚境后开放')
-                : t('要{{need}}，现在{{realm}}', {
-                    need: text.realms[here],
-                    realm: text.realms[standing?.realm ?? hero.realm ?? 0],
-                  })}
-            </p>
-          )}
-
-          {here === 0 && hasQinglanLamp && (
-            <div
-              className={`ql-world-card ${qlCompleted ? 'is-done' : !qlTownDone ? 'is-locked' : ''}`}
-              data-testid='world-qinglan-rumor'
-            >
-              <div className='ql-world-head'>
-                <div className='ql-world-title'>
-                  <span className='ql-world-tag'>{t('奇遇')}</span>
-                  <span>{qlMeta.title}</span>
-                  {qlCompleted && qlMeta.endings[qlPick]?.badge && (
-                    <span className='wd-map-badge'>
-                      {qlMeta.endings[qlPick].badge}
-                    </span>
-                  )}
-                </div>
-                <span className='ql-world-progress na-tabular-nums'>
-                  {qlDoneCount} / {QINGLAN_LAMP_NODES.length}
-                </span>
-              </div>
-              <div className='ql-world-body'>
-                <div className='ql-world-motif'>
-                  <QinglanMotif kind={qlMotifKind} />
-                </div>
-                <div className='ql-world-copy'>
-                  {qlTownDone && !qlCompleted && <p>{qlMeta.rumor}</p>}
-                  <span className='ql-world-clue'>{qlClueText}</span>
-                </div>
-              </div>
-              <div className='ql-world-foot'>
-                <span className='df-muted'>
-                  {!qlTownDone
-                    ? t('抵达落枫镇后开启')
-                    : qlCompleted
-                      ? t('已完成青岚山奇遇')
-                      : t('不耗材料 · 可随时往返第一章')}
-                </span>
-                <Button
-                  size='small'
-                  theme={qlTownDone && !qlCompleted ? 'solid' : 'light'}
-                  data-testid='world-qinglan-enter'
-                  onClick={() =>
-                    go({
-                      part: 'journey',
-                      tab: 'map',
-                      chapter: 0,
-                      node: qlTargetNode,
-                      layer: QINGLAN_LAMP_SIDE,
-                      from: { part: 'world', region: here },
-                    })
-                  }
-                >
-                  {qlButtonLabel}
-                </Button>
+            <div className='wd-region-head'>
+              <div className='df-title'>{regions[id].name}</div>
+              <div className='wd-region-badges'>
+                {travelRegion === here && (
+                  <span className='wd-map-badge is-travel'>{t('游历中')}</span>
+                )}
+                {meditationRegion === here && (
+                  <span className='wd-map-badge is-med'>{t('打坐中')}</span>
+                )}
+                {!open && (
+                  <span className='wd-map-badge is-locked'>
+                    <Lock size={10} aria-hidden />
+                    {text.realms[here] || (isGuixu ? t('炼虚') : '')}
+                  </span>
+                )}
               </div>
             </div>
-          )}
 
-          <div className='wd-world-actions'>
-            <button
-              type='button'
-              className={`wd-world-tile ${book.active || openBountyCount > 0 ? 'is-accent' : ''}`}
-              data-testid='world-action-bounties'
-              onClick={() => openActivity('bounties')}
-            >
-              <div className='wd-world-tile-top'>
-                <Flame size={15} aria-hidden />
-                <strong>{t('悬赏榜')}</strong>
-                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
+            <p className='df-lead'>{regions[id].desc}</p>
+
+            {!open && (
+              <p className='df-muted'>
+                {isGuixu
+                  ? t('通过归墟海「退潮礁滩」或突破炼虚境后开放')
+                  : t('要{{need}}，现在{{realm}}', {
+                      need: text.realms[here],
+                      realm: text.realms[standing?.realm ?? hero.realm ?? 0],
+                    })}
+              </p>
+            )}
+
+            {here === 0 && hasQinglanLamp && (
+              <div
+                className={`ql-world-card ${qlCompleted ? 'is-done' : !qlTownDone ? 'is-locked' : ''}`}
+                data-testid='world-qinglan-rumor'
+              >
+                <div className='ql-world-head'>
+                  <div className='ql-world-title'>
+                    <span className='ql-world-tag'>{t('奇遇')}</span>
+                    <span>{qlMeta.title}</span>
+                    {qlCompleted && qlMeta.endings[qlPick]?.badge && (
+                      <span className='wd-map-badge'>
+                        {qlMeta.endings[qlPick].badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className='ql-world-progress na-tabular-nums'>
+                    {qlDoneCount} / {QINGLAN_LAMP_NODES.length}
+                  </span>
+                </div>
+                <div className='ql-world-body'>
+                  <div className='ql-world-motif'>
+                    <QinglanMotif kind={qlMotifKind} />
+                  </div>
+                  <div className='ql-world-copy'>
+                    {qlTownDone && !qlCompleted && <p>{qlMeta.rumor}</p>}
+                    <span className='ql-world-clue'>{qlClueText}</span>
+                  </div>
+                </div>
+                <div className='ql-world-foot'>
+                  <span className='df-muted'>
+                    {!qlTownDone
+                      ? t('抵达落枫镇后开启')
+                      : qlCompleted
+                        ? t('已完成青岚山奇遇')
+                        : t('不耗材料 · 可随时往返第一章')}
+                  </span>
+                  <Button
+                    size='small'
+                    theme={qlTownDone && !qlCompleted ? 'solid' : 'light'}
+                    data-testid='world-qinglan-enter'
+                    onClick={() =>
+                      go({
+                        part: 'journey',
+                        tab: 'map',
+                        chapter: 0,
+                        node: qlTargetNode,
+                        layer: QINGLAN_LAMP_SIDE,
+                        from: { part: 'world', region: here },
+                      })
+                    }
+                  >
+                    {qlButtonLabel}
+                  </Button>
+                </div>
               </div>
-              <span className='wd-world-tile-meta na-tabular-nums'>
-                {book.active
-                  ? t('进行中')
-                  : open
-                    ? t('{{n}} 张悬赏', { n: openBountyCount })
-                    : text.realms[here]}
-              </span>
-            </button>
+            )}
 
-            <button
-              type='button'
-              className={`wd-world-tile ${travelActive ? 'is-travel' : ''}`}
-              data-testid='world-action-travel'
-              onClick={() => openActivity('travel')}
-            >
-              <div className='wd-world-tile-top'>
-                <Compass size={15} aria-hidden />
-                <strong>{t('游历')}</strong>
-                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
-              </div>
-              <span className='wd-world-tile-meta na-tabular-nums'>
-                {travelActive
-                  ? travelRegion === here
-                    ? travelCapped
-                      ? t('游历中')
-                      : formatLeft(travelElapsed, t)
-                    : regions[regionIds[travelRegion]]?.name
-                  : travel?.available?.[here]
-                    ? travel?.rates?.[here]?.essence > 0
-                      ? t('修为 +{{n}} · 器魂 +{{e}}', {
-                          n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                          e: travel.rates[here].essence,
-                        })
-                      : t('修为 +{{n}}', {
-                          n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                        })
-                    : text.realms[here] || (isGuixu ? t('炼虚') : '')}
-              </span>
-            </button>
-
-            <button
-              type='button'
-              className={`wd-world-tile ${meditationActive ? 'is-med' : ''}`}
-              data-testid='world-action-meditation'
-              onClick={() => openActivity('meditation')}
-            >
-              <div className='wd-world-tile-top'>
-                <Sparkles size={15} aria-hidden />
-                <strong>{isGuixu ? t('归墟星脉打坐') : t('灵脉打坐')}</strong>
-                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
-              </div>
-              <span className='wd-world-tile-meta na-tabular-nums'>
-                {meditationActive
-                  ? meditationRegion === here
-                    ? `${t('打坐中')} +${veinBonus}%`
-                    : regions[regionIds[meditationRegion]]?.name
-                  : veinBonus > 0
-                    ? `+${veinBonus}%`
-                    : text.realms[here] || (isGuixu ? t('炼虚') : '')}
-              </span>
-            </button>
-
-            <button
-              type='button'
-              className='wd-world-tile'
-              data-testid='world-action-arms'
-              onClick={() => openActivity('arms')}
-            >
-              <div className='wd-world-tile-top'>
-                <Swords size={15} aria-hidden />
-                <strong>{t('斗法配置')}</strong>
-                <ChevronRight size={14} className='wd-tile-arrow' aria-hidden />
-              </div>
-              <span className='wd-world-tile-meta'>
-                {activeWeapons.join(' · ')}
-              </span>
-            </button>
-          </div>
-
-          <ul className='dl-features'>
-            {standing?.identity === 'master' && (
-              <li>
-                <span>
-                  {here === 0
-                    ? t('青岚山是本宗山门，下院建在其他地域')
-                    : isGuixu
-                      ? t('归墟海下院（需主殿 5 级并过退潮礁滩）')
-                      : t('{{region}}下院', { region: regions[id].name })}
+            <div className='wd-world-actions'>
+              <button
+                type='button'
+                className={`wd-world-tile ${book.active || openBountyCount > 0 ? 'is-accent' : ''}`}
+                data-testid='world-action-bounties'
+                onClick={() => openActivity('bounties')}
+              >
+                <div className='wd-world-tile-top'>
+                  <Flame size={15} aria-hidden />
+                  <strong>{t('悬赏榜')}</strong>
+                  <ChevronRight
+                    size={14}
+                    className='wd-tile-arrow'
+                    aria-hidden
+                  />
+                </div>
+                <span className='wd-world-tile-meta na-tabular-nums'>
+                  {book.active
+                    ? t('进行中')
+                    : open
+                      ? t('{{n}} 张悬赏', { n: openBountyCount })
+                      : text.realms[here]}
                 </span>
-                <Button
-                  size='small'
-                  onClick={() =>
-                    go({ part: 'sect', tab: 'outposts', region: here })
-                  }
-                >
-                  {t('前往下院')}
-                </Button>
-              </li>
-            )}
-            {isGuixu ? (
-              <li>
-                <span>
-                  {t('{{title}}（{{done}}/{{total}}）', {
-                    title: gxMeta.title,
-                    done: gxClearedCount,
-                    total: GUIXU_SEA_NODES.length,
-                  })}
-                </span>
-                <Button
-                  size='small'
-                  data-testid='world-guixu-enter'
-                  onClick={() =>
-                    go({
-                      part: 'journey',
-                      tab: 'map',
-                      chapter: 4,
-                      layer: GUIXU_SEA_SIDE,
-                      from: { part: 'world', region: 5 },
-                    })
-                  }
-                >
-                  {t('出海历练')}
-                </Button>
-              </li>
-            ) : (
-              <li>
-                <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
-                <Button
-                  size='small'
-                  onClick={() =>
-                    go({ part: 'journey', tab: 'map', chapter: here })
-                  }
-                >
-                  {t('去历练')}
-                </Button>
-              </li>
-            )}
-            {sect && (
-              <li>
-                <span>
-                  {t('山门：{{sect}}', { sect: text.path.sects[sect]?.name })}
-                </span>
-                <Button
-                  size='small'
-                  onClick={() => go({ part: 'sect', tab: 'overview' })}
-                >
-                  {t('去身份页')}
-                </Button>
-              </li>
-            )}
-            {here === 0 && (
-              <li>
-                <span>{t('九幽裂隙：九幽秘境的入口')}</span>
-                <Button size='small' onClick={() => go({ part: 'abyss' })}>
-                  {t('去秘境')}
-                </Button>
-              </li>
-            )}
-          </ul>
+              </button>
 
-          {error && !activeView && <div className='df-error'>{error}</div>}
+              <button
+                type='button'
+                className={`wd-world-tile ${travelActive ? 'is-travel' : ''}`}
+                data-testid='world-action-travel'
+                onClick={() => openActivity('travel')}
+              >
+                <div className='wd-world-tile-top'>
+                  <Compass size={15} aria-hidden />
+                  <strong>{t('游历')}</strong>
+                  <ChevronRight
+                    size={14}
+                    className='wd-tile-arrow'
+                    aria-hidden
+                  />
+                </div>
+                <span className='wd-world-tile-meta na-tabular-nums'>
+                  {travelActive
+                    ? travelRegion === here
+                      ? travelCapped
+                        ? t('游历中')
+                        : formatLeft(travelElapsed, t)
+                      : regions[regionIds[travelRegion]]?.name
+                    : travel?.available?.[here]
+                      ? travel?.rates?.[here]?.essence > 0
+                        ? t('修为 +{{n}} · 器魂 +{{e}}', {
+                            n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                            e: travel.rates[here].essence,
+                          })
+                        : t('修为 +{{n}}', {
+                            n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                          })
+                      : text.realms[here] || (isGuixu ? t('炼虚') : '')}
+                </span>
+              </button>
+
+              <button
+                type='button'
+                className={`wd-world-tile ${meditationActive ? 'is-med' : ''}`}
+                data-testid='world-action-meditation'
+                onClick={() => openActivity('meditation')}
+              >
+                <div className='wd-world-tile-top'>
+                  <Sparkles size={15} aria-hidden />
+                  <strong>{isGuixu ? t('归墟星脉打坐') : t('灵脉打坐')}</strong>
+                  <ChevronRight
+                    size={14}
+                    className='wd-tile-arrow'
+                    aria-hidden
+                  />
+                </div>
+                <span className='wd-world-tile-meta na-tabular-nums'>
+                  {meditationActive
+                    ? meditationRegion === here
+                      ? `${t('打坐中')} +${veinBonus}%`
+                      : regions[regionIds[meditationRegion]]?.name
+                    : veinBonus > 0
+                      ? `+${veinBonus}%`
+                      : text.realms[here] || (isGuixu ? t('炼虚') : '')}
+                </span>
+              </button>
+
+              <button
+                type='button'
+                className='wd-world-tile'
+                data-testid='world-action-arms'
+                onClick={() => openActivity('arms')}
+              >
+                <div className='wd-world-tile-top'>
+                  <Swords size={15} aria-hidden />
+                  <strong>{t('斗法配置')}</strong>
+                  <ChevronRight
+                    size={14}
+                    className='wd-tile-arrow'
+                    aria-hidden
+                  />
+                </div>
+                <span className='wd-world-tile-meta'>
+                  {activeWeapons.join(' · ')}
+                </span>
+              </button>
+            </div>
+
+            <ul className='dl-features'>
+              {standing?.identity === 'master' && (
+                <li>
+                  <span>
+                    {here === 0
+                      ? t('青岚山是本宗山门，下院建在其他地域')
+                      : isGuixu
+                        ? t('归墟海下院（需主殿 5 级并过退潮礁滩）')
+                        : t('{{region}}下院', { region: regions[id].name })}
+                  </span>
+                  <Button
+                    size='small'
+                    onClick={() =>
+                      go({ part: 'sect', tab: 'outposts', region: here })
+                    }
+                  >
+                    {t('前往下院')}
+                  </Button>
+                </li>
+              )}
+              {isGuixu ? (
+                <li>
+                  <span>
+                    {t('{{title}}（{{done}}/{{total}}）', {
+                      title: gxMeta.title,
+                      done: gxClearedCount,
+                      total: GUIXU_SEA_NODES.length,
+                    })}
+                  </span>
+                  <Button
+                    size='small'
+                    data-testid='world-guixu-enter'
+                    onClick={() =>
+                      go({
+                        part: 'journey',
+                        tab: 'map',
+                        chapter: 4,
+                        layer: GUIXU_SEA_SIDE,
+                        from: { part: 'world', region: 5 },
+                      })
+                    }
+                  >
+                    {t('出海历练')}
+                  </Button>
+                </li>
+              ) : (
+                <li>
+                  <span>{t('历练主线：第 {{n}} 章', { n: here + 1 })}</span>
+                  <Button
+                    size='small'
+                    onClick={() =>
+                      go({ part: 'journey', tab: 'map', chapter: here })
+                    }
+                  >
+                    {t('去历练')}
+                  </Button>
+                </li>
+              )}
+              {sect && (
+                <li>
+                  <span>
+                    {t('山门：{{sect}}', { sect: text.path.sects[sect]?.name })}
+                  </span>
+                  <Button
+                    size='small'
+                    onClick={() => go({ part: 'sect', tab: 'overview' })}
+                  >
+                    {t('去身份页')}
+                  </Button>
+                </li>
+              )}
+              {here === 0 && (
+                <li>
+                  <span>{t('九幽裂隙：九幽秘境的入口')}</span>
+                  <Button size='small' onClick={() => go({ part: 'abyss' })}>
+                    {t('去秘境')}
+                  </Button>
+                </li>
+              )}
+            </ul>
+
+            {error && !activeView && <div className='df-error'>{error}</div>}
           </section>
         </div>
       </div>

@@ -278,3 +278,82 @@ func TestSectAllianceDailySpiritAssist(t *testing.T) {
 	fifth.ok(http.MethodPost, path+"/join", map[string]any{"id": allianceId})
 	alice.fails(http.MethodPost, path+"/assist", map[string]any{"target_user_id": fifth.user.Id, "request_id": "assist-4"})
 }
+
+// 仙盟藏宝库端到端契约：GET 返回 5 件目录与本周已兑次数；POST /vault/buy 原子扣减成员个人贡献并发放物品（零游戏币），
+// 校验仙盟等级门槛、周限购与 request_id 幂等，且退盟换盟无法绕过本周限购。
+func TestSectAllianceVaultBuyIdempotencyAndCrossAllianceCap(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	alice := env.player(0, gameTestIpA)
+	bob := env.player(0, gameTestIpB)
+	const path = "/api/game/wendao/sect/alliance"
+
+	for _, p := range []*gamePlayer{alice, bob} {
+		p.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
+		sectView(t, p, map[string]any{"action": "sync"})
+		editSect(t, p, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 2
+			s.Res = wendao.Cost{Stone: 5000, Herb: 500, Ore: 100, Rep: 100}
+		})
+	}
+
+	// 未入盟不能兑换藏宝库。
+	alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_qi", "request_id": "v-no-alliance"})
+
+	createdA := alice.ok(http.MethodPost, path+"/create", map[string]any{"name": "藏宝甲盟"})
+	allianceAId := int(createdA["alliance"].(map[string]any)["id"].(float64))
+	vaultList := createdA["vault"].([]any)
+	require.Len(t, vaultList, 5)
+	assert.Equal(t, "vault_essence", vaultList[0].(map[string]any)["id"])
+	assert.Equal(t, true, vaultList[0].(map[string]any)["unlocked"])
+	assert.Equal(t, false, vaultList[2].(map[string]any)["unlocked"], "vault_break requires alliance level 2")
+
+	// 贡献为 0 时拒绝兑换。
+	msg := alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_qi", "request_id": "v-no-contrib"})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectResources), msg)
+
+	// 捐献获得 500 贡献，先试 1 级仙盟下买 2 级好物被拒。
+	alice.ok(http.MethodPost, path+"/donate", map[string]any{"stone": 500, "request_id": "v-don-1"})
+	msg = alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_break", "request_id": "v-lv-low"})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), msg)
+
+	// 兑换 vault_essence (30 器魂，花 60 贡献)，校验贡献原子扣减、器魂到账与幂等重放。
+	bought1 := alice.ok(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_essence", "request_id": "v-ess-1"})
+	assert.Equal(t, float64(440), bought1["member"].(map[string]any)["contribution"])
+	assert.Equal(t, float64(30), bought1["hero_essence"])
+	assert.Equal(t, float64(1), bought1["vault_bought"].(map[string]any)["vault_essence"])
+	assert.Equal(t, float64(2), bought1["vault"].([]any)[0].(map[string]any)["remaining"])
+
+	replay1 := alice.ok(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_essence", "request_id": "v-ess-1"})
+	assert.Equal(t, true, replay1["replayed"])
+	assert.Equal(t, float64(440), replay1["member"].(map[string]any)["contribution"], "replayed request must not deduct contribution twice")
+
+	// 不同商品复用同一 request_id 被拒绝。
+	alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_qi", "request_id": "v-ess-1"})
+
+	// 升到 3 级仙盟，买满 1 次七彩莲，确认跨盟换盟不能绕过每周限兑。
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", allianceAId).Update("level", 3).Error)
+	lotusRes := alice.ok(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_lotus", "request_id": "v-lotus-1"})
+	assert.Equal(t, float64(440-180), lotusRes["member"].(map[string]any)["contribution"])
+	assert.Equal(t, float64(1), lotusRes["sect"].(map[string]any)["rare"].(map[string]any)[wendao.RareLotus])
+	assert.Equal(t, float64(0), lotusRes["vault"].([]any)[4].(map[string]any)["remaining"])
+
+	// 再次买七彩莲超过周上限 1 次，拒绝。
+	alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_lotus", "request_id": "v-lotus-2"})
+
+	// 退盟加入 Bob 的 3 级仙盟并重新捐献贡献，仍不能再次兑换本周已满额的七彩莲。
+	createdB := bob.ok(http.MethodPost, path+"/create", map[string]any{"name": "藏宝乙盟"})
+	allianceBId := int(createdB["alliance"].(map[string]any)["id"].(float64))
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", allianceBId).Update("level", 3).Error)
+	alice.ok(http.MethodPost, path+"/leave", nil)
+	alice.ok(http.MethodPost, path+"/join", map[string]any{"id": allianceBId})
+	alice.ok(http.MethodPost, path+"/donate", map[string]any{"stone": 300, "request_id": "v-don-2"})
+	alice.fails(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_lotus", "request_id": "v-lotus-cross"})
+
+	// 但本周尚未满额的聚气丹可以正常兑换。
+	qiBefore, _ := sectView(t, alice, map[string]any{"action": "sync"})["pills"].(map[string]any)[wendao.PillQi].(float64)
+	qiRes := alice.ok(http.MethodPost, path+"/vault/buy", map[string]any{"item": "vault_qi", "request_id": "v-qi-1"})
+	assert.Equal(t, float64(250), qiRes["member"].(map[string]any)["contribution"])
+	assert.Equal(t, qiBefore+2, qiRes["sect"].(map[string]any)["pills"].(map[string]any)[wendao.PillQi])
+	assert.Equal(t, 0.0, alice.balance(), "alliance vault never pays game coins")
+}

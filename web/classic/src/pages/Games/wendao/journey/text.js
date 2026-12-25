@@ -1437,7 +1437,9 @@ export const getNodeText = (t) => ({
     intro: [
       line(
         'narrator',
-        t('踏入炼虚境后，归墟深海的星潮不再排斥你的灵压。海沟两侧悬浮着坠落的星辰残片。'),
+        t(
+          '踏入炼虚境后，归墟深海的星潮不再排斥你的灵压。海沟两侧悬浮着坠落的星辰残片。',
+        ),
       ),
       line(
         'linmu',
@@ -1450,11 +1452,15 @@ export const getNodeText = (t) => ({
     y: 80,
     name: t('沧溟古鲲'),
     place: t('沧溟漩涡'),
-    desc: t('盘踞在沉星海沟尽头的太古沧溟巨兽，吞吐星潮，守着通往天外星宫的涡门。'),
+    desc: t(
+      '盘踞在沉星海沟尽头的太古沧溟巨兽，吞吐星潮，守着通往天外星宫的涡门。',
+    ),
     intro: [
       line(
         'narrator',
-        t('整片海沟骤然暗了下来——一头背负星辉的庞然巨影从涡心缓缓浮起，掀动千丈暗流。'),
+        t(
+          '整片海沟骤然暗了下来——一头背负星辉的庞然巨影从涡心缓缓浮起，掀动千丈暗流。',
+        ),
       ),
       line(
         'qinghe',
@@ -1467,11 +1473,15 @@ export const getNodeText = (t) => ({
     y: 28,
     name: t('天外星宫'),
     place: t('天外星宫'),
-    desc: t('矗立在归墟极渊之上的星辰古殿，炼虚阶守阵古尊镇守星门，破之可得界外秘宝。'),
+    desc: t(
+      '矗立在归墟极渊之上的星辰古殿，炼虚阶守阵古尊镇守星门，破之可得界外秘宝。',
+    ),
     intro: [
       line(
         'narrator',
-        t('穿过沧溟漩涡，一座悬浮于无水星渊中的琉璃古殿映入眼帘。星门前，一尊更巍峨的古尊睁开了金碧双瞳。'),
+        t(
+          '穿过沧溟漩涡，一座悬浮于无水星渊中的琉璃古殿映入眼帘。星门前，一尊更巍峨的古尊睁开了金碧双瞳。',
+        ),
       ),
       line(
         'array_warden',
@@ -1606,6 +1616,10 @@ export const getCodexTitleNames = (t) => ({
   sword_champion: t('剑冠群雄'),
   rift_walker: t('幽冥行者'),
   rift_breaker: t('九幽破阵'),
+  meridian_initiate: t('经脉通玄'),
+  meridian_master: t('周天大成'),
+  tribulation_walker: t('渡劫行者'),
+  tide_observer: t('观天问道'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -1626,7 +1640,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 28 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 32 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -1688,6 +1702,14 @@ export const getCodexText = (t) => ({
     name: t('器魂通灵'),
     desc: t('在洞府器室将任意一件本命法器注灵强化至 +5'),
   },
+  meridian_open: {
+    name: t('经脉初通'),
+    desc: t('在洞府打通奇经八脉，累计脉位重数达到 3 重'),
+  },
+  meridian_master: {
+    name: t('奇经贯通'),
+    desc: t('贯通周天奇经八脉，累计脉位重数达到 12 重'),
+  },
   w_five_regions: {
     name: t('游历五地'),
     desc: t('足迹遍及青岚山、赤霞原、北冥寒渊、万妖林与九幽五地'),
@@ -1703,6 +1725,10 @@ export const getCodexText = (t) => ({
   w_weekly_triumph: {
     name: t('周天圆满'),
     desc: t('在周天试炼中至少有一周三关全过，开启周天宝箱'),
+  },
+  tide_traveler: {
+    name: t('天象问道'),
+    desc: t('在世界页顺应沧澜天地灵潮，完成至少一次每日山河奇遇'),
   },
   s_found_sect: {
     name: t('开宗立派'),
@@ -1739,6 +1765,10 @@ export const getCodexText = (t) => ({
   a_rift_floor3: {
     name: t('破境三重'),
     desc: t('在九幽秘境单轮突破第三重，威震九幽裂隙'),
+  },
+  rift_tribulation: {
+    name: t('劫海不屈'),
+    desc: t('在九幽秘境开启至少 1 级天劫并突破第一重首领'),
   },
 });
 

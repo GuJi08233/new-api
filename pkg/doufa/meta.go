@@ -71,6 +71,8 @@ type Meta struct {
 	Records map[string]*Record `json:"records"`
 	// Items 是用游戏币买来、还没用掉的商店道具。
 	Items map[string]int `json:"items"`
+	// BestTribulation 是至少打通一重时的最高劫数挑战等级(0..MaxTribulation)。
+	BestTribulation int `json:"best_tribulation,omitempty"`
 }
 
 // Normalize 补上存档里省略的空表和各流派的战绩，读出存档之后调用。
@@ -123,6 +125,9 @@ func (m *Meta) Settle(r *Run) int {
 	}
 	record.Runs++
 	record.Best = max(record.Best, r.Score())
+	if r.Floors() >= 1 && r.Tribulation > m.BestTribulation {
+		m.BestTribulation = min(r.Tribulation, MaxTribulation)
+	}
 	return gained
 }
 

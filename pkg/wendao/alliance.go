@@ -102,16 +102,130 @@ const (
 var AllianceBossKinds = []string{AllianceBossIronShell, AllianceBossBloodFury, AllianceBossSpiritTide}
 
 // AllianceBossRecord 记在掌门存档里，跨仙盟保留本周已取得的周首领资格与最近讨伐日期，防止退盟换盟重复讨伐或重复领奖；
-// AssistDay/AssistCount/Assisted 记今天「同门灵气互助」的进度。
+// AssistDay/AssistCount/Assisted 记今天「同门灵气互助」的进度；VaultWeek/VaultBought 跨盟记录本周仙盟藏宝库已兑次数。
 type AllianceBossRecord struct {
-	Week         string `json:"week,omitempty"`
-	AttackDay    string `json:"attack_day,omitempty"`
-	Attacks      int    `json:"attacks,omitempty"`
-	StageMask    int    `json:"stage_mask,omitempty"`
-	PersonalMask int    `json:"personal_mask,omitempty"`
-	AssistDay    string `json:"assist_day,omitempty"`
-	AssistCount  int    `json:"assist_count,omitempty"`
-	Assisted     []int  `json:"assisted,omitempty"`
+	Week         string         `json:"week,omitempty"`
+	AttackDay    string         `json:"attack_day,omitempty"`
+	Attacks      int            `json:"attacks,omitempty"`
+	StageMask    int            `json:"stage_mask,omitempty"`
+	PersonalMask int            `json:"personal_mask,omitempty"`
+	AssistDay    string         `json:"assist_day,omitempty"`
+	AssistCount  int            `json:"assist_count,omitempty"`
+	Assisted     []int          `json:"assisted,omitempty"`
+	VaultWeek    string         `json:"vault_week,omitempty"`
+	VaultBought  map[string]int `json:"vault_bought,omitempty"`
+}
+
+const (
+	VaultKindEssence = "essence"
+	VaultKindPill    = "pill"
+	VaultKindRare    = "rare"
+)
+
+// AllianceVaultGood 是仙盟藏宝库的一件每周限兑好物：只花成员个人仙盟贡献，按仙盟等级解锁，绝不发游戏币。
+type AllianceVaultGood struct {
+	Id          string `json:"id"`
+	Kind        string `json:"kind"`
+	Item        string `json:"item,omitempty"`
+	Amount      int    `json:"amount"`
+	Cost        int64  `json:"cost"`
+	MinLevel    int    `json:"min_level"`
+	WeeklyLimit int    `json:"weekly_limit"`
+}
+
+// AllianceVaultGoods 是仙盟藏宝库的 5 件每周限兑好物（只花个人仙盟贡献，零游戏币）。
+var AllianceVaultGoods = []AllianceVaultGood{
+	{Id: "vault_essence", Kind: VaultKindEssence, Amount: 30, Cost: 60, MinLevel: 1, WeeklyLimit: 3},
+	{Id: "vault_qi", Kind: VaultKindPill, Item: PillQi, Amount: 2, Cost: 50, MinLevel: 1, WeeklyLimit: 3},
+	{Id: "vault_break", Kind: VaultKindPill, Item: PillBreak, Amount: 1, Cost: 100, MinLevel: 2, WeeklyLimit: 2},
+	{Id: "vault_fruit", Kind: VaultKindRare, Item: RareFruit, Amount: 2, Cost: 90, MinLevel: 2, WeeklyLimit: 2},
+	{Id: "vault_lotus", Kind: VaultKindRare, Item: RareLotus, Amount: 1, Cost: 180, MinLevel: 3, WeeklyLimit: 1},
+}
+
+// AllianceVaultGoodOf 按编号查仙盟藏宝库好物。
+func AllianceVaultGoodOf(id string) (AllianceVaultGood, bool) {
+	for _, g := range AllianceVaultGoods {
+		if g.Id == id {
+			return g, true
+		}
+	}
+	return AllianceVaultGood{}, false
+}
+
+// AllianceVaultBought 返回掌门在 week 这一周已从仙盟藏宝库兑换的各好物次数（只读拷贝）。
+func (s *Sect) AllianceVaultBought(week string) map[string]int {
+	out := map[string]int{}
+	if s == nil || s.AllianceBoss == nil || week == "" || s.AllianceBoss.VaultWeek != week {
+		return out
+	}
+	for id, count := range s.AllianceBoss.VaultBought {
+		if count > 0 {
+			out[id] = count
+		}
+	}
+	return out
+}
+
+// RedeemAllianceVault 核验仙盟等级、每周跨盟限兑次数与个人贡献，并发放一件仙盟藏宝库好物到掌门存档（绝不发游戏币）。
+// 个人贡献扣减由 model.RedeemSectAllianceVault 在同一数据库事务内完成。
+func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contribution int64, week string) (AllianceVaultGood, []Ev, error) {
+	if sv == nil || sv.Sect == nil || !sv.Sect.IsFounded() {
+		return AllianceVaultGood{}, nil, ErrUnavailable
+	}
+	good, ok := AllianceVaultGoodOf(itemId)
+	if !ok || week == "" {
+		return AllianceVaultGood{}, nil, ErrAction
+	}
+	if allianceLevel < good.MinLevel {
+		return AllianceVaultGood{}, nil, ErrUnavailable
+	}
+	if good.Kind == VaultKindEssence && sv.Hero == nil {
+		return AllianceVaultGood{}, nil, ErrUnavailable
+	}
+	s := sv.Sect
+	bought := 0
+	if s.AllianceBoss != nil && s.AllianceBoss.VaultWeek == week {
+		bought = s.AllianceBoss.VaultBought[good.Id]
+	}
+	if bought >= good.WeeklyLimit {
+		return AllianceVaultGood{}, nil, ErrUnavailable
+	}
+	if contribution < good.Cost {
+		return AllianceVaultGood{}, nil, ErrCost
+	}
+	if s.AllianceBoss == nil {
+		s.AllianceBoss = &AllianceBossRecord{}
+	}
+	rec := s.AllianceBoss
+	if rec.VaultWeek != week {
+		rec.VaultWeek = week
+		rec.VaultBought = map[string]int{}
+	}
+	if rec.VaultBought == nil {
+		rec.VaultBought = map[string]int{}
+	}
+	rec.VaultBought[good.Id]++
+	var evs []Ev
+	switch good.Kind {
+	case VaultKindEssence:
+		sv.Hero.Essence += good.Amount
+		evs = []Ev{{K: "hero_essence", N: good.Amount}}
+	case VaultKindPill:
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
+		s.Pills[good.Item] += good.Amount
+		evs = []Ev{{K: "pill", S: good.Item, N: good.Amount}}
+	case VaultKindRare:
+		if s.Rare == nil {
+			s.Rare = map[string]int{}
+		}
+		s.Rare[good.Item] += good.Amount
+		evs = []Ev{{K: "rare", S: good.Item, N: good.Amount}}
+	default:
+		return AllianceVaultGood{}, nil, ErrAction
+	}
+	return good, evs, nil
 }
 
 // AllianceAssistState 返回今天已经灵气互助了几次，以及已互助过的同门编号列表(只读)。

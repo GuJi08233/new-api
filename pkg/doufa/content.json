@@ -1159,6 +1159,34 @@
         "vigor": 20,
         "speed": 6
       }
+    },
+    {
+      "id": "star_pierce",
+      "mods": {
+        "pierce": 2,
+        "damage": 10
+      }
+    },
+    {
+      "id": "gale_step",
+      "mods": {
+        "speed": 15,
+        "dodge": 15
+      }
+    },
+    {
+      "id": "jade_barrier",
+      "mods": {
+        "ward": 2,
+        "vigor": 35
+      }
+    },
+    {
+      "id": "void_focus",
+      "mods": {
+        "focus": 20,
+        "regen": 25
+      }
     }
   ],
   "talents": [
