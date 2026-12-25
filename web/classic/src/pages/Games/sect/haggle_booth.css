@@ -1,0 +1,223 @@
+.sc-haggle {
+  container-type: inline-size;
+  margin-bottom: 16px;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sc-haggle-row,
+.sc-haggle-quote,
+.sc-haggle-chat,
+.sc-haggle-patience {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-haggle-row,
+.sc-haggle-quote {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.sc-haggle h4,
+.sc-haggle h5 {
+  margin: 0;
+  color: var(--wd-ink, #2b2824);
+  font: 700 15px/1.4 var(--wd-serif, serif);
+}
+
+.sc-haggle h4 {
+  padding-left: 9px;
+  border-left: 3px solid var(--wd-red, #b23a2a);
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+
+.sc-haggle p {
+  margin: 5px 0 10px;
+}
+
+.sc-haggle-stalls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sc-haggle-card {
+  --stall: var(--wd-jade, #3d7a5a);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2, #cfc3ac);
+  border-top: 3px solid var(--stall);
+  border-radius: 10px;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--stall) 9%, transparent),
+      transparent 60px
+    ),
+    var(--wd-paper, #f5f0e5);
+}
+
+.sc-haggle-card:nth-child(2) {
+  --stall: var(--wd-gold, #b07a22);
+}
+
+.sc-haggle-card:nth-child(3) {
+  --stall: var(--wd-red, #b23a2a);
+}
+
+.sc-haggle-card[data-status='walked'] {
+  --stall: var(--wd-ink-3, #8c867b);
+}
+
+.sc-haggle-saving {
+  padding: 1px 7px;
+  border-radius: 12px;
+  color: var(--wd-jade, #3d7a5a);
+  background: var(--wd-jade-soft, #dce9de);
+  font-weight: 700;
+}
+
+.sc-haggle-quote {
+  justify-content: flex-start;
+  gap: 2px 10px;
+}
+
+.sc-haggle-quote strong {
+  color: var(--wd-red, #b23a2a);
+  font-size: 14px;
+}
+
+.sc-haggle-chat {
+  flex: 1;
+}
+
+.sc-haggle-merchant {
+  flex: none;
+  width: 40px;
+  color: var(--stall);
+}
+
+.sc-haggle-chat span {
+  padding: 7px 10px;
+  border-radius: 12px 12px 12px 2px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-haggle-patience {
+  flex: 1;
+  gap: 3px;
+}
+
+.sc-haggle-patience span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--wd-line, #ddd3c2);
+  transition: background-color 180ms ease;
+}
+
+.sc-haggle-patience [data-filled='true'] {
+  background: var(--wd-gold, #b07a22);
+}
+
+.sc-haggle-patience[aria-valuenow='1'] [data-filled='true'] {
+  background: var(--wd-red, #b23a2a);
+}
+
+.sc-haggle-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sc-haggle-actions button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 1px solid var(--wd-line-2, #cfc3ac);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wd-ink, #2b2824);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.sc-haggle-actions small {
+  display: block;
+  font-size: 11px;
+  color: var(--wd-ink-2, #5c5750);
+  font-weight: 400;
+}
+
+.sc-haggle-actions button:enabled:hover {
+  background: var(--wd-gold-soft, #efdfbf);
+}
+
+.sc-haggle-actions button:focus-visible {
+  outline: 2px solid var(--wd-gold, #b07a22);
+  outline-offset: 2px;
+}
+
+.sc-haggle-actions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.sc-haggle-actions .sc-haggle-buy {
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fffaf0);
+}
+
+.sc-haggle-actions .sc-haggle-buy:enabled:hover {
+  background: var(--wd-red-btn-hover, #982f21);
+}
+
+.sc-haggle-card[data-status='bought'] .sc-haggle-buy,
+.sc-haggle-card[data-status='walked'] .sc-haggle-buy {
+  opacity: 1;
+  background: var(--wd-paper-2, #ebe3d1);
+  color: var(--wd-ink-2, #5c5750);
+}
+
+@container (max-width: 645px) {
+  .sc-haggle-stalls {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-haggle-card {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .sc-haggle-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sc-haggle-actions .sc-haggle-buy {
+    grid-column: auto;
+  }
+}
+
+[data-motion='lite'] .sc-haggle-actions button,
+[data-motion='lite'] .sc-haggle-patience span {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-haggle-actions button,
+  .sc-haggle-patience span {
+    transition: none;
+  }
+}

@@ -36,6 +36,7 @@ import {
 } from '../common/api';
 import { playSound } from '../common/sound';
 import { useWendao } from '../wendao/store';
+import HaggleBoothPanel from './HaggleBoothPanel';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
 
 // 货物分类：资源(herb/ore/essence)、丹药(pill_*)、灵药(rare_*)。
@@ -289,6 +290,13 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const loadSeqRef = useRef(0);
   const queryRef = useRef({ goods: '', page: 0 });
   const pendingReceipts = useRef(new Map());
+  const boothDay = sect.haggle_booth?.day;
+  const boothExpired =
+    sect.founded && (!boothDay || now >= Date.parse(boothDay) / 1000 + 86400);
+  const syncSectState = shell?.syncSectState;
+  useEffect(() => {
+    if (boothExpired && !busy) syncSectState?.();
+  }, [boothExpired, busy, syncSectState]);
 
   const load = useCallback(
     async (query = queryRef.current) => {
@@ -341,7 +349,12 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
 
   // 父页的 post 只返回 data，在它处理错误前按玩家、操作和原参数保存未决收据。
   const sendMarketRequest = async (url, body, translate) => {
-    const key = JSON.stringify([view.self, url, body]);
+    // 丢包后若只读同步已确认上一轮降价，同一摊的下一轮试探须换新收据。
+    const patience =
+      body.action === 'haggle_bid'
+        ? sect.haggle_booth.items[body.slot].patience
+        : undefined;
+    const key = JSON.stringify([view.self, url, body, patience]);
     const pending = pendingReceipts.current;
     const receipt = pending.get(key) || { current: null };
     pending.set(key, receipt);
@@ -360,6 +373,21 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
       if (!receipt.current) pending.delete(key);
     }
     return response;
+  };
+
+  const haggle = async (action, fields) => {
+    if (writeDisabled || boothExpired) return;
+    const data = await post(
+      '/api/game/wendao/sect/action',
+      { action, ...fields },
+      sendMarketRequest,
+    );
+    if (!data?.sect) {
+      syncSectState?.();
+      return;
+    }
+    onSect(data.sect);
+    playSound(action === 'haggle_buy' ? 'coin' : 'click');
   };
 
   const act = async (action, body) => {
@@ -466,6 +494,11 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   return (
     <div className='sc-market'>
       {notice}
+      <HaggleBoothPanel
+        sect={sect}
+        busy={writeDisabled || boothExpired}
+        act={haggle}
+      />
       <RuleList
         items={[
           t(

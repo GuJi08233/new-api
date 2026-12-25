@@ -188,8 +188,9 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 旧动作可以省略收据；解锁景致与师徒传功必须随操作一起记下收据。
-	if (req.Type == "unlock_sect_theme" || req.Type == "mentor_teach") && strings.TrimSpace(req.RequestId) == "" {
+	// 旧动作可以省略收据；解锁景致、师徒传功、议价与成交必须随操作一起记下收据。
+	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
+	if (req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle) && strings.TrimSpace(req.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -211,7 +212,8 @@ func actSect(c *gin.Context) {
 		return
 	}
 	now := int64(0)
-	if req.Type != "spring_draw" {
+	dailyAction := req.Type == "spring_draw" || haggle
+	if !dailyAction {
 		now = common.GetTimestamp()
 	}
 	var evs []wendao.Ev
@@ -222,8 +224,8 @@ func actSect(c *gin.Context) {
 	}
 	_, err = model.UpdateGameSaveWithSessions(c.GetInt("id"), wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 每日仪式在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
-			if req.Type == "spring_draw" || req.Type == "mentor_teach" {
+			// 每日仪式与游商在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
+			if dailyAction || req.Type == "mentor_teach" {
 				now = common.GetTimestamp()
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
@@ -258,6 +260,14 @@ func actSect(c *gin.Context) {
 				}
 			}
 			s := save.Sect
+			if haggle || req.Type == "sync" {
+				s.RollHaggleBooth(c.GetInt("id"), now)
+			}
+			if haggle {
+				if err := s.Haggle.Admit(requestId, sum); err != nil {
+					return err
+				}
+			}
 			var err error
 			if evs, err = s.Apply(req, now); err != nil {
 				return err

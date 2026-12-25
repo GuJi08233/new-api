@@ -1847,3 +1847,63 @@ test('师徒传功的七语文案、九句箴言与插值一致，非中文无�
     }
   }
 });
+
+test('Wandering merchants have matching translations after the game block in all seven locales', () => {
+  const keys = [
+    'title',
+    'wallet',
+    'rules',
+    'goods.herb',
+    'goods.ore',
+    'goods.zhuguo',
+    'goods.lingzhi',
+    'current',
+    'list',
+    'floor',
+    'saved',
+    'patience',
+    'gentle',
+    'firm',
+    'buy',
+    'bought',
+    'walked',
+    'short',
+    'hint.welcome',
+    'hint.room',
+    'hint.near',
+    'hint.refused',
+    'hint.walked',
+    'hint.bought',
+  ]
+    .map((suffix) => `wendao.haggle.${suffix}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('wendao.haggle.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /游商|议价|灵石|耐心|砍价|底价|收摊|掌门|拍板成交/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

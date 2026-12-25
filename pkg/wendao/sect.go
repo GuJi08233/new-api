@@ -219,6 +219,7 @@ type Sect struct {
 	SpringLast   *SpringReport `json:"spring_last,omitempty"`
 	// 传功纪要按新到旧排列，首条同时记录最近一次传功的 UTC 日期。
 	MentorRecords []MentorRecord `json:"mentor_records,omitempty"`
+	Haggle       *HaggleBooth  `json:"haggle,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -725,7 +726,9 @@ type Action struct {
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
 	// ExpectedDay 是页面看到的仪式日期。灵泉按游戏中心日期，师徒传功按 UTC 日期。
+	// ExpectedDay 是页面显示的当日日期，游商按 UTC 换日。摊位从 0 开始，不能省略。
 	ExpectedDay string `json:"expected_day,omitempty"`
+	Slot        *int   `json:"slot,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 	// RunId 与 ExpectedStage 防止旧页面推进另一支远征或跳过重数。
@@ -750,6 +753,14 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 	if a.Type == "spring_draw" {
 		if err := s.validateSpiritSpringDay(a.ExpectedDay, spiritSpringDay(now)); err != nil {
 			return nil, err
+		}
+	}
+	if a.Type == "haggle_bid" || a.Type == "haggle_buy" {
+		if !s.IsFounded() {
+			return nil, ErrUnavailable
+		}
+		if a.ExpectedDay != haggleDay(now) || s.Haggle == nil || s.Haggle.Day != a.ExpectedDay {
+			return nil, ErrStaleState
 		}
 	}
 	evs := s.Tick(now)
@@ -836,6 +847,8 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.upgradeManual(a.Id, a.ExpectedLevel)
 	case "spring_draw":
 		more, err = s.drawSpiritSpring(a.ExpectedDay, now)
+	case "haggle_bid", "haggle_buy":
+		more, err = s.applyHaggle(a)
 	case "unlock_sect_theme", "set_sect_theme":
 		// 沿用正常的时间结算，换景本身不触发纪事、功课或战绩。
 		more, err = s.applySectTheme(a)

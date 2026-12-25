@@ -159,6 +159,7 @@ type View struct {
 	SpiritSpring   SpiritSpringView  `json:"spirit_spring"`
 	// 师徒传功每日限次与最近三条师门箴言。
 	MentorTeaching MentorTeachingView `json:"mentor_teaching"`
+	HaggleBooth    *HaggleBoothView  `json:"haggle_booth,omitempty"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView `json:"courtyard_themes"`
 }
@@ -181,6 +182,7 @@ func (s *Sect) View(now int64) View {
 		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 		SpiritSpring:    s.SpiritSpringView(now),
 		MentorTeaching:  s.MentorTeachingView(now),
+		HaggleBooth:     s.haggleBoothView(now),
 		CourtyardThemes: s.SectThemeView(),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)
