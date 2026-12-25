@@ -765,6 +765,7 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `GET /hero`、`POST /hero/action`、`POST /hero/clear` | [主角视图、动作与历练斗法结算](../../controller/game_wendao_hero.go)。演武、灵脉采集、灵兽演阵、古碑、罗盘都走动作接口 |
 | `POST /cave/forge/temper` | [器室控火](../../controller/game_wendao_cave.go)只收 `action`、`expected_day`、`request_id`。当前炉况在 `hero.forge_temper`，本步收据在 `forge_temper_result` |
 | `POST /world/star-observatory` | [观星](../../controller/game_wendao_world.go)将两种坐标写法统一为 `cell` 后计算摘要，拒绝混用。当前星图在 `hero.star_observatory`，本步收据在 `star_observatory_result` |
+| `GET /talisman-seal`、`POST /talisman-seal/settle` | [灵符连印](talisman_seal.go)按 UTC 日免费结算一次。提交 `expected_day`、`request_id` 和 1–9 个格号（0–8）组成的 `moves`。仅已结算的战报含 `reference_moves`，不发游戏币 |
 | `GET /travel`、`POST /travel/action`、`GET /meditation`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave`。全量读取含 `atlas`，游历支持 `?summary=1` |
 | `GET /duel/state`、`POST /duel/start`、`POST /duel/spar`、`POST /duel/clear`、`POST /duel/giveup`、`POST /duel/arms` | [世界斗法](../../controller/game_duel.go)状态、接契约、切磋、结算、放弃、配置法宝与法术 |
 | `GET /rift`、`GET /rift/state`、`POST /rift/start`、`POST /rift/act`、`POST /rift/talent`、`POST /rift/shop/buy` | [九幽秘境](../../controller/game_rift.go)的两个 GET 路径均读取当前轮次，POST 分别用于开局、操作、天赋和商店 |
@@ -781,6 +782,12 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `POST /sect/alliance/wish/publish`、`POST /sect/alliance/wish/boost`、`POST /sect/alliance/wish/claim` | 均传 `request_id`、`expected_day`。发布另传 `kind`，助力另传 `target_user_id`，达标后由许愿者领取 |
 | `POST /sect/alliance/astrolabe/infuse`、`POST /sect/alliance/astrolabe/claim` | 均传 `request_id`、`expected_week`。注灵另传 `expected_day`，单领传 `tier`（0–2），合领传 `tier: -1` 和页面星辉数 `expected_points` |
 | `POST /sect/alliance/gift/send`、`POST /sect/alliance/gift/claim` | 均传 `request_id`、`expected_day`，可用 `expected_alliance_id` 核对当前仙盟 |
+
+### 灵符连印的部署与重放
+
+上线前为所有实例配置相同且持久的 `CRYPTO_SECRET`。未配置时沿用 `SESSION_SECRET`，两者都未配置时进程重启会生成新密钥。服务端分别校验永久进度和收据的 HMAC，密钥不匹配时拒绝读盘与结算。备份存档时需单独保管对应密钥，更换密钥前需用原密钥验签并迁移。不要混用会丢弃灵符字段的旧版写入节点。
+
+同一编号与印序可重放至次日 UTC 结束。`talisman_seal_result` 始终对应原提交日，跨日时另用 `talisman_seal` 返回当前盘。客户端遇到响应丢失或当前盘无法核实时，重新 GET 当日状态。三项奖励全部满仓时不占用编号，部分满仓时战报只显示实收。
 
 ### SaveSchema 23 的向前兼容
 

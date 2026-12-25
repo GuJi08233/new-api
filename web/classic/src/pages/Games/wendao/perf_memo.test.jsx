@@ -64,6 +64,7 @@ import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import GearRatingCard from './journey/GearRatingCard';
 import ForgeTemperCard from './cave/ForgeTemperCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
+import TalismanSealCard from './world/TalismanSealCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
@@ -895,6 +896,73 @@ test('论剑大厅每秒更新，演武破招阵收起和展开均零重绘', as
         expect(node.props).toBe(buttons[i]);
       });
       expect(reads).toBe(Number(open));
+    }
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('灵符连印折叠和试演时均不随一秒心跳重绘', async () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const load = async () => ({
+    data: {
+      day: compass.day,
+      initial_mask: 238,
+      par: 3,
+      done: false,
+      solves: 0,
+      milestones: observatory.milestones,
+    },
+  });
+  function Heartbeat() {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <TalismanSealCard load={load} settle={noOp} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Heartbeat />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'wd-seal-toggle' });
+    for (const open of [false, true]) {
+      if (open) {
+        await act(async () => toggle.props.onClick());
+        act(() => tree.root.findByProps({ 'data-cell': 4 }).props.onClick());
+      }
+      const header = toggle.props;
+      const cells = tree.root.findAll(
+        (node) => node.props['data-cell'] != null,
+      );
+      expect(cells).toHaveLength(open ? 9 : 0);
+      const before = cells.map((node) => node.props);
+      expect(listeners.size).toBe(1);
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(toggle.props).toBe(header);
+      cells.forEach((node, i) => expect(node.props).toBe(before[i]));
     }
   } finally {
     act(() => tree?.unmount());

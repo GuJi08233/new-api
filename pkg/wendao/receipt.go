@@ -54,6 +54,8 @@ type Receipt struct {
 	// 观星收据是当步的私有快照，重放时重新核对线索并生成公开视图。
 	StarObservatory       *StarObservatoryState `json:"star_observatory,omitempty"`
 	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
+	TalismanSeal          *TalismanSealState    `json:"talisman_seal,omitempty"`
+	TalismanSealEvents    []Ev                  `json:"talisman_seal_events,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -128,6 +130,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
 	case r.RelicDig != nil:
 		s.RelicDigArchive = append(s.RelicDigArchive, *r)
+	case r.TalismanSeal != nil:
+		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
 	case r.StarObservatory != nil:
 		s.StarObservatoryArchive = append(s.StarObservatoryArchive, *r)
 	case r.RealmCompass != nil:
@@ -140,7 +144,11 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{s.ArenaDrillArchive, s.RelicDigArchive, s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive, s.MarketAppraiseArchive} {
+	for _, archive := range [][]Receipt{
+		s.ArenaDrillArchive, s.RelicDigArchive, s.TalismanSealArchive, s.SteleCipherArchive,
+		s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive,
+		s.MarketAppraiseArchive,
+	} {
 		for i := range archive {
 			if archive[i].Id == id {
 				return &archive[i]
@@ -196,6 +204,7 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
 	s.RelicDigArchive = slices.DeleteFunc(s.RelicDigArchive, expired)
+	s.TalismanSealArchive = slices.DeleteFunc(s.TalismanSealArchive, expired)
 	s.StarObservatoryArchive = slices.DeleteFunc(s.StarObservatoryArchive, expired)
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)

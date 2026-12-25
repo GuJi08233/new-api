@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -26,7 +27,7 @@ import React, {
 } from 'react';
 import { BookOpen, Check, Lock, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { gamePost } from '../../common/api';
+import { gameGet, gamePost } from '../../common/api';
 import { playSound } from '../../common/sound';
 import { getRealmNames } from '../../sect/text';
 import DoufaButton from '../doufa/DoufaButton';
@@ -38,6 +39,7 @@ import {
 } from '../doufa/text';
 import { useWendaoState } from '../store';
 import TalismanCodexPanel from './TalismanCodexPanel';
+import TalismanSealCard from './TalismanSealCard';
 import {
   isComprehendRule,
   isTalismanId,
@@ -48,6 +50,9 @@ import '../cave/cave.css';
 
 const API = '/api/game/wendao/duel';
 const HERO_ACTION_API = '/api/game/wendao/hero/action';
+
+const SEAL_API = '/api/game/wendao/talisman-seal';
+const loadSeal = (t, config) => gameGet(SEAL_API, t, config);
 
 const EMPTY = Object.freeze([]);
 
@@ -111,10 +116,23 @@ export default function ArmsPanel({
   const [weapons, setWeapons] = useState(initialWeapons);
   const [skill, setSkill] = useState(initialSkill);
   const [saving, setSaving] = useState(false);
+  const [sealing, setSealing] = useState(false);
   const [comprehending, setComprehending] = useState('');
   const [error, setError] = useState('');
   const savingRef = useRef(false);
   const mountedRef = useRef(false);
+
+  const settleSeal = useCallback(async (body, translate) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSealing(true);
+    try {
+      return await gamePost(SEAL_API + '/settle', body, translate);
+    } finally {
+      savingRef.current = false;
+      if (mountedRef.current) setSealing(false);
+    }
+  }, []);
 
   // 保存结果仍需写回 Store，但卸载后不能再关闭后来打开的抽屉。
   useLayoutEffect(() => {
@@ -161,7 +179,11 @@ export default function ArmsPanel({
 
   const changed =
     skill !== loadout.skill || weapons.join() !== loadout.weapons.join();
-  const busy = externalBusy || saving || Boolean(comprehending);
+  const busy = externalBusy || saving || sealing || Boolean(comprehending);
+  const serverTime = new Date((hero?.now ?? shell?.now) * 1000);
+  const serverDay = Number.isFinite(serverTime.getTime())
+    ? serverTime.toISOString().slice(0, 10)
+    : '';
   const codex = talismanView({
     hero,
     arms: baseArms,
@@ -173,16 +195,15 @@ export default function ArmsPanel({
   const { essence, stone, inBattle } = codex;
 
   const handleComprehend = async (rule) => {
-    if (busy || inBattle) return;
-    if (onComprehend) {
-      await onComprehend(rule.id);
-      return;
-    }
-    if (savingRef.current) return;
+    if (busy || inBattle || savingRef.current) return;
     savingRef.current = true;
     setComprehending(rule.id);
     setError('');
     try {
+      if (onComprehend) {
+        await onComprehend(rule.id);
+        return;
+      }
       const response = await gamePost(
         HERO_ACTION_API,
         { action: 'comprehend_arm', item: rule.id },
@@ -199,23 +220,21 @@ export default function ArmsPanel({
       onUpdated?.(response.data);
     } finally {
       savingRef.current = false;
-      setComprehending('');
+      if (mountedRef.current) setComprehending('');
     }
   };
 
   const handleSave = async () => {
-    if (busy || !changed) return;
-    if (onEquip) {
-      setError('');
-      const ok = await onEquip(weapons, skill, setError);
-      if (ok && mountedRef.current) onClose?.();
-      return;
-    }
-    if (savingRef.current) return;
+    if (busy || !changed || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setError('');
     try {
+      if (onEquip) {
+        const ok = await onEquip(weapons, skill, setError);
+        if (ok && mountedRef.current) onClose?.();
+        return;
+      }
       const res = await gamePost(`${API}/arms`, { weapons, skill }, t);
       if (res.error) {
         setError(res.error);
@@ -229,7 +248,7 @@ export default function ArmsPanel({
       if (mountedRef.current) onClose?.();
     } finally {
       savingRef.current = false;
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -257,6 +276,18 @@ export default function ArmsPanel({
           </span>
         )}
       </div>
+
+      {book && (
+        <TalismanSealCard
+          load={loadSeal}
+          settle={settleSeal}
+          busy={busy}
+          inBattle={inBattle}
+          serverDay={serverDay}
+          onUpdate={shell?.patchState}
+          onRecover={shell?.syncTravelHero}
+        />
+      )}
 
       <TalismanCodexPanel
         {...codex}

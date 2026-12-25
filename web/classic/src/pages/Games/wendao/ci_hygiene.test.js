@@ -138,6 +138,8 @@ test('Round 9–25 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/SteleCipherCard.jsx',
     'wendao/world/StarObservatoryCard.jsx',
     'wendao/world/star_observatory.test.jsx',
+    'wendao/world/TalismanSealCard.jsx',
+    'wendao/world/talisman_seal.test.jsx',
     'wendao/cave/BeastPatrolPanel.jsx',
     'wendao/cave/BeastCareCard.jsx',
     'wendao/cave/BeastHuntCard.jsx',
@@ -272,6 +274,7 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 
 test.each([
   ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
+  ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
@@ -295,7 +298,14 @@ test.each([
           /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
         );
       }
-      if (name === 'star_observatory' || name === 'relic_dig') {
+      if (name === 'talisman_seal') {
+        expect(code, file).not.toContain('WendaoClockContext');
+      }
+      if (
+        name === 'star_observatory' ||
+        name === 'relic_dig' ||
+        name === 'talisman_seal'
+      ) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
             '*/',
@@ -316,6 +326,10 @@ test.each([
       }
     }
     const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
+    if (name === 'talisman_seal') {
+      expect(unguardedAnimations(css)).toEqual([]);
+      expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
+    }
     const styles = {};
     css.walkDecls(({ parent, prop, value }) => {
       if (parent.selector === selector && prop === 'contain') {
@@ -375,6 +389,7 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/world/TalismanSealCard.jsx',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',

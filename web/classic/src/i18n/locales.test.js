@@ -7417,3 +7417,75 @@ test('Galaxies localizes all tools, geometry, feedback and replay actions in sev
     }
   }
 });
+
+test('灵符连印的七语试演、品阶、实收与永久符印保留参数及受保护游戏区块', () => {
+  const prefix = 'games.wendao.talismanSeal.';
+  const card = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/world/TalismanSealCard.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set([
+    ...Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.talismanSeal\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...['supreme', 'fine', 'plain'].map((grade) => prefix + 'grade.' + grade),
+  ]);
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  const variables = {
+    cell: ['cell'],
+    order: ['n'],
+    lit: ['n'],
+    steps: ['n'],
+    par: ['n'],
+    moves: ['moves'],
+    reward: ['essence', 'herb', 'stone'],
+    reference: ['moves'],
+    next: ['cell'],
+    progress: ['n'],
+    unlocked: ['n'],
+    locked: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang !== 'ja' && !lang.startsWith('zh-')) {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(text, label).not.toMatch(
+          /[灵连费邻转优确认门径仓实库复试结战报锁计获继续还这]/,
+        );
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).toMatch(/[ぁ-んァ-ン\p{Script=Han}]/u);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵连宫阵费邻转优确认门径仓实库复试结战报锁计获继续还这点数时后仅样开关轻]/,
+        );
+      }
+    }
+  }
+});

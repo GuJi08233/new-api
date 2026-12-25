@@ -77,11 +77,15 @@ type Save struct {
 	// 演武金人仅在首次试招或结算时落盘，旧版 23 存档缺省为空。
 	ArenaDrill *ArenaDrillState `json:"arena_drill,omitempty"`
 	// 通用窗口淘汰的每日玩法收据保留至次日 UTC 结束，每种玩法每天最多四张。
-	ArenaDrillArchive      []Receipt `json:"arena_drill_archive,omitempty"`
+	ArenaDrillArchive []Receipt `json:"arena_drill_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
-	RelicDigArchive        []Receipt `json:"relic_dig_archive,omitempty"`
+	RelicDigArchive []Receipt `json:"relic_dig_archive,omitempty"`
+	// 灵符连印只存最后一次结算及累计天工次数，旧版 23 存档缺省为空。
+	TalismanSeal *TalismanSealState `json:"talisman_seal,omitempty"`
+	// 通用窗口淘汰的每日小游戏收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	TalismanSealArchive    []Receipt `json:"talisman_seal_archive,omitempty"`
 	StarObservatoryArchive []Receipt `json:"star_observatory_archive,omitempty"`
 	ForgeTemperArchive     []Receipt `json:"forge_temper_archive,omitempty"`
 	RealmCompassArchive    []Receipt `json:"realm_compass_archive,omitempty"`
@@ -150,6 +154,7 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "relic_dig") ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
+				strings.Contains(fieldErr.Field, "talisman_seal") ||
 				strings.Contains(fieldErr.Field, "market_appraise")) {
 				return nil, ErrStaleState
 			}

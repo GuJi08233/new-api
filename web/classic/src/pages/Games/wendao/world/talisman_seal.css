@@ -1,0 +1,267 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-seal {
+  --seal-gold: #ffdc94;
+  --seal-line: #dfad695e;
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 6px;
+  border: 1px solid #ae7043;
+  border-radius: 14px;
+  color: #f7e7d4;
+  background:
+    radial-gradient(ellipse at 12% 0%, #ad392654, transparent 60%),
+    repeating-linear-gradient(135deg, transparent 0 5px, #f8ae5f05 5px 6px),
+    linear-gradient(125deg, #481916, #261414 72%);
+  box-shadow:
+    inset 0 0 0 3px #371713,
+    inset 0 0 0 4px #e3b36f35;
+  font: 13px/1.55 var(--wd-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wd-seal,
+.wd-seal * {
+  box-sizing: border-box;
+}
+.wd-seal button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--seal-line);
+  border-radius: 9px;
+  background: #ffd28a0b;
+  color: var(--seal-gold);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-seal button:disabled {
+  cursor: default;
+}
+.wd-seal button:focus-visible {
+  outline: 2px solid #ffefb4;
+  outline-offset: 2px;
+}
+.wd-seal button:enabled:hover {
+  border-color: var(--seal-gold);
+}
+.wd-seal p {
+  margin: 0;
+}
+.wd-seal .wd-seal-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 15px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: transparent;
+  text-align: start;
+}
+.wd-seal-toggle > span:first-child {
+  font-size: 24px;
+}
+.wd-seal-toggle > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.wd-seal-toggle strong,
+.wd-seal-report strong {
+  font: 700 18px/1.4 var(--wd-serif, serif);
+  color: var(--seal-gold);
+}
+.wd-seal-toggle small {
+  display: block;
+  margin-top: 2px;
+  color: #ebc5aa;
+  font-size: 12px;
+}
+.wd-seal-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.wd-seal-body {
+  margin-inline: clamp(10px, 4cqi, 20px);
+  padding-block: 12px 7px;
+  border-top: 1px solid var(--seal-line);
+}
+.wd-seal-stats,
+.wd-seal-marks,
+.wd-seal-footer,
+.wd-seal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wd-seal-stats strong {
+  color: var(--seal-gold);
+}
+.wd-seal-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin-block: 12px;
+}
+.wd-seal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  width: min(100%, 282px);
+  justify-self: center;
+  padding: 7px;
+  border: 1px solid var(--seal-line);
+  outline: 1px solid #ffcf742b;
+  outline-offset: 2px;
+  border-radius: 12px;
+  gap: clamp(4px, 1.8cqi, 8px);
+  background: #1b1010;
+}
+.wd-seal-grid button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  padding: 0;
+  border-color: #815246;
+  color: #c8987e;
+  background: linear-gradient(145deg, #482923, #321c1c);
+  box-shadow:
+    inset 0 0 0 3px #2c1817,
+    inset 0 0 0 4px #ebc19522;
+  transition:
+    background-color 140ms,
+    color 140ms,
+    box-shadow 140ms;
+}
+.wd-seal-grid svg {
+  width: 55%;
+  max-height: 80%;
+  opacity: 0.72;
+}
+.wd-seal-grid button[aria-pressed='true'] {
+  border-color: #ffd278;
+  color: #ffe9a7;
+  background: radial-gradient(circle, #b5331c, #8d2015 76%);
+  box-shadow:
+    inset 0 0 0 3px #842318,
+    inset 0 0 0 4px #ffc557a6,
+    0 0 10px #ef6c1a4a;
+}
+.wd-seal-grid button[aria-pressed='true'] svg {
+  opacity: 1;
+  filter: drop-shadow(0 1px 3px #ffaf4477);
+}
+.wd-seal-grid small,
+.wd-seal-grid b {
+  position: absolute;
+  inset: 5px auto auto 6px;
+  font: 600 11px/1.2 sans-serif;
+}
+.wd-seal-grid b {
+  inset: 2px 2px auto auto;
+  border-radius: 50%;
+  width: 18px;
+  line-height: 18px;
+  color: #5f1910;
+  background: #ffe093;
+}
+.wd-seal-grid .is-reference {
+  outline: 2px solid #ffe093;
+  outline-offset: -2px;
+}
+.wd-seal-notes,
+.wd-seal-report {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.wd-seal-actions button {
+  flex: 1 1 76px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.wd-seal-actions svg,
+.wd-seal-toggle svg {
+  flex-shrink: 0;
+}
+.wd-seal-actions .wd-seal-submit {
+  background: linear-gradient(#ffd489, #e4a553);
+  color: #4c1711;
+  font-weight: 700;
+}
+.wd-seal-actions button:disabled {
+  opacity: 0.55;
+}
+.wd-seal-marks {
+  justify-content: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--seal-line);
+  color: #e6bea1;
+}
+.wd-seal-marks b {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px dashed var(--seal-line);
+  border-radius: 50%;
+}
+.wd-seal-marks .is-lit {
+  color: var(--seal-gold);
+  border: 3px double var(--seal-gold);
+  background: #962b1f;
+}
+.wd-seal-footer,
+.wd-seal-sequence {
+  color: #edc9a9;
+}
+.wd-seal-footer {
+  margin-top: 4px;
+}
+.wd-seal-footer button {
+  background: transparent;
+  border-color: transparent;
+}
+.wd-seal [role='alert'] {
+  color: #ffcbb7;
+  margin-top: 8px;
+}
+@container (min-width: 500px) {
+  .wd-seal-play {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-seal-grid button {
+    transition: none;
+  }
+}

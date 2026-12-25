@@ -1153,6 +1153,8 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     for (const expanded of [false, true]) {
       if (expanded) act(() => byId('toggle').props.onClick());
       const before = byId('panel').props;
+      const seal = rendered.root.findByProps({ className: 'wd-seal-toggle' });
+      const sealProps = seal.props;
       const reads = readCost.mock.calls.length;
       expect(reads > 0).toBe(expanded);
       act(() => {
@@ -1162,6 +1164,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       expect(rendered.root.findByType('time').children).toEqual([String(now)]);
       expect(listeners.size).toBe(1);
       expect(byId('panel').props).toBe(before);
+      expect(seal.props).toBe(sealProps);
       expect(readCost.mock.calls.length).toBe(reads);
     }
     act(() => byId('weapons').props.onClick());
@@ -1191,6 +1194,88 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     const reads = readCost.mock.calls.length;
     act(() => rendered.update(page(2000)));
     expect(readCost.mock.calls.length).toBe(reads);
+  });
+
+  test('ArmsPanel 精简快照按需读盘，结印期间锁定保存，卸载后忽略迟到写响应', async () => {
+    const shell = makeShellValue({ now: 1704067200 });
+    const board = {
+      day: '2024-01-01',
+      initial_mask: 238,
+      par: 3,
+      done: false,
+      solves: 0,
+      milestones: [1, 3, 7, 15].map((at) => ({ at, lit: false })),
+    };
+    const read = spyOn(helpers.API, 'get').mockResolvedValue({
+      data: { success: true, data: board },
+    });
+    const deferred = Promise.withResolvers();
+    const write = spyOn(helpers.API, 'post').mockImplementation(
+      () => deferred.promise,
+    );
+    spies.push(read, write);
+    act(() => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <ArmsPanel book={SAMPLE_BOOK} compact />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(read).not.toHaveBeenCalled();
+    const findButton = (label) =>
+      rendered.root
+        .findAllByType('button')
+        .find((b) => nodeText(b).includes(label));
+    act(() => findButton('长枪').props.onClick());
+    const save = findButton('保存配置');
+    expect(save.props.disabled).toBe(false);
+    const toggle = rendered.root.findByProps({ className: 'wd-seal-toggle' });
+    await act(async () => toggle.props.onClick());
+    expect(read.mock.calls[0][0]).toBe('/api/game/wendao/talisman-seal');
+    expect(read.mock.calls[0][1].signal.aborted).toBe(false);
+    act(() => rendered.root.findByProps({ 'data-cell': 4 }).props.onClick());
+    const submit = () =>
+      rendered.root
+        .findAllByType('button')
+        .find((b) => b.props.className === 'wd-seal-submit')
+        .props.onClick();
+    act(() => submit());
+    let pending;
+    act(() => {
+      pending = submit();
+      save.props.onClick();
+    });
+    expect(save.props.disabled).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0][0]).toBe(
+      '/api/game/wendao/talisman-seal/settle',
+    );
+    expect(write.mock.calls[0][1]).toEqual({
+      expected_day: board.day,
+      moves: [4],
+      request_id: expect.any(String),
+    });
+    act(() => rendered.unmount());
+    deferred.resolve({
+      data: {
+        success: true,
+        data: {
+          talisman_seal_result: {
+            ...board,
+            done: true,
+            grade: 'plain',
+            moves: [4],
+            reference_moves: [0, 4, 8],
+            reward: { stone: 20, herb: 10, essence: 2 },
+          },
+        },
+      },
+    });
+    await pending;
+    expect(shell.patchState).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   test('ArmsPanel supports self-contained { book, onUpdated, compact, onClose } contract and weapon slot ordering', async () => {
