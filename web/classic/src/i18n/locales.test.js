@@ -5168,3 +5168,59 @@ test('Nurikabe labels match in all seven locales and stay free of source-languag
     }
   }
 });
+
+test('Stele cipher localizes all runes, feedback, rewards and seals after the protected game keys', () => {
+  const prefix = 'wendao.steleCipher.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/world/SteleCipherCard.jsx'),
+    'utf8',
+  );
+  const expected = new Set([
+    ...Array.from(
+      card.matchAll(/\bt\(\s*['"](wendao\.steleCipher\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...[0, 1, 2, 3, 4].map((i) => prefix + 'element.' + i),
+  ]);
+  expect(expected.size).toBe(34);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const i of [0, 1, 2, 3, 4]) {
+      expect(translation[prefix + 'element.' + i], lang).toBe(
+        translation['wendao.leylineGather.element.' + i],
+      );
+    }
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja' || lang === 'zh-TW') {
+        const text = value
+          .replace(INTERPOLATION_RE, '')
+          .replace(/\bUTC\b/g, '');
+        expect(value, context).not.toBe(english[key]);
+        expect(text, context).not.toMatch(/[a-z]/i);
+        if (lang === 'ja') expect(text, context).toMatch(/[ぁ-んァ-ン]/);
+      }
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[沧澜铭译选顺试录误两调奖顿仓库满结败腾灵铁锁点据还内与说对础参尽晓请间计仅获]/,
+        );
+      }
+    }
+  }
+});

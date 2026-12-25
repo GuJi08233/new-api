@@ -3,8 +3,11 @@ package controller
 import (
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -14,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 // 历练是问道的主线板块：主角存在问道存档里(wendao.Save.Hero)，所有操作都锁住存档改写，战斗的每一步也一样。历练不发
@@ -112,6 +116,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.LeylineGather = save.LeylineGatherView(userID, now)
 		hv.BeastFormation = save.BeastFormationView(userID, now)
+		hv.SteleCipher = save.SteleCipherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
 		hv.SparBounty = save.SparBountyView(userID, now)
@@ -139,10 +144,43 @@ const heroDuelVersion = 1
 
 func acceptsHeroTypeAlias(name string) bool {
 	switch name {
-	case "tune_array", "beast_sniff", "spar_bounty", "leyline_gather", "beast_formation":
+	case "tune_array", "beast_sniff", "spar_bounty", "leyline_gather", "beast_formation", "stele_cipher":
 		return true
 	}
 	return false
+}
+
+// Go 结构体解码会覆盖重复键，不能让第二个动作名把古碑试译变成其他写操作。
+// 其他历练动作保留各自的参数规则，古碑只接受两个等价的动作名和三个必填参数。
+func validHeroActionFields(data []byte, stele bool) bool {
+	seen := make(map[string]bool, 5)
+	valid := true
+	gjson.ParseBytes(data).ForEach(func(key, value gjson.Result) bool {
+		name := key.String()
+		if !stele {
+			if !strings.EqualFold(name, "action") && !strings.EqualFold(name, "type") {
+				return true
+			}
+			name = strings.ToLower(name)
+		}
+		if seen[name] {
+			valid = false
+			return false
+		}
+		seen[name] = true
+		switch name {
+		case "action", "type":
+			valid = !stele || value.Str == "stele_cipher"
+		case "request_id", "expected_day":
+			valid = value.Type == gjson.String
+		case "guess":
+			valid = value.IsArray()
+		default:
+			valid = false
+		}
+		return valid
+	})
+	return valid && (!stele || (seen["action"] || seen["type"]) && seen["request_id"] && seen["expected_day"] && seen["guess"])
 }
 
 // actHero 执行一次历练操作：锁住存档，先结算闭关修为，再执行操作。创建主角时先创建散修储物处。
@@ -155,12 +193,15 @@ func actHero(c *gin.Context) {
 		ActionType any             `json:"type"`
 		Steps      json.RawMessage `json:"steps"`
 		Picks      json.RawMessage `json:"picks"`
+		Guess      json.RawMessage `json:"guess"`
 		Count      *int            `json:"count"`
 		Grade      *int            `json:"grade"`
 		Index      *int            `json:"index"`
 		Title      *string         `json:"title"`
 	}
-	if decodeGameRequest(c, &input) != nil {
+	// 读取完整的限长请求，拒绝首个 JSON 对象之后的第二个值或残余内容。
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, gameRequestMaxBytes))
+	if err != nil || !utf8.Valid(raw) || common.Unmarshal(raw, &input) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -170,6 +211,18 @@ func actHero(c *gin.Context) {
 	alias, isString := input.ActionType.(string)
 	if action.Type == "" && acceptsHeroTypeAlias(alias) {
 		action.Type = alias
+	}
+	if !validHeroActionFields(raw, action.Type == "stele_cipher") {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if action.Type == "stele_cipher" {
+		_, dayErr := time.Parse(time.DateOnly, action.ExpectedDay)
+		if dayErr != nil || len(action.RequestId) > wendao.RequestIdMaxLen ||
+			common.Unmarshal(input.Guess, &action.Guess) != nil {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
 	}
 	if acceptsHeroTypeAlias(action.Type) || acceptsHeroTypeAlias(alias) {
 		if (input.ActionType != nil && (!isString || (alias != "" && alias != action.Type))) ||
@@ -291,6 +344,12 @@ func actHero(c *gin.Context) {
 			ExpectedDay string              `json:"expected_day"`
 			Picks       wendao.ElementPicks `json:"picks"`
 		}{action.Type, action.ExpectedDay, action.Picks}
+	} else if action.Type == "stele_cipher" {
+		sumPayload = struct {
+			Action      string            `json:"action"`
+			ExpectedDay string            `json:"expected_day"`
+			Guess       wendao.SteleGuess `json:"guess"`
+		}{action.Type, action.ExpectedDay, action.Guess}
 	}
 	sum, err := wendaoRequestSum("hero", sumPayload)
 	if err != nil {
@@ -338,7 +397,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "open_curio_box", "tune_array", "leyline_gather", "beast_formation":
+			case "open_curio_box", "tune_array", "leyline_gather", "beast_formation", "stele_cipher":
 				// 编号不参与请求摘要，规则层仍需校验。
 				action.RequestId = requestId
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
@@ -515,6 +574,12 @@ func actHero(c *gin.Context) {
 		if receipt != nil && receipt.At <= now && receipt.BeastFormation != nil && receipt.BeastFormation.Day == action.ExpectedDay {
 			view["beast_formation_result"] = receipt.BeastFormation
 			view["events"] = receipt.BeastFormationEvents
+		}
+	}
+	if action.Type == "stele_cipher" {
+		if receipt := current.SteleCipherReceipt(requestId, action.ExpectedDay, now); receipt != nil {
+			view["stele_cipher_result"] = receipt.SteleCipher
+			view["events"] = receipt.SteleCipherEvents
 		}
 	}
 	// 世界页会保留各地的收益预览。贯通、散功和重试都要同步更新，已出发的游历仍用原快照。

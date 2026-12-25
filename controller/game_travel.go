@@ -63,6 +63,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"heart_mirror":    h.HeartMirrorView(userID, now),
 				"array_tuning":    h.ArrayTuningView(preview.Sect, userID, now),
 				"leyline_gather":  save.LeylineGatherView(userID, now),
+				"stele_cipher":    save.SteleCipherView(userID, now),
 				"beast_hunt":      hunt,
 				"beast_formation": save.BeastFormationView(userID, now),
 				"curio_box":       h.CurioBoxView(now),

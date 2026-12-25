@@ -692,6 +692,139 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(settled.every((button) => button.props.disabled)).toBe(true);
   });
 
+  test('古碑试译走历练接口，重放旧收据时只展示今天的残卷', async () => {
+    const shell = makeShellValue({ now: 1704153599 });
+    const view = {
+      day: '2024-01-01',
+      attempts: [],
+      done: false,
+      solved: false,
+      solves: 0,
+      milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+    };
+    shell.heroState.hero.stele_cipher = view;
+    const guess = [3, 2, 4, 0];
+    const response = {
+      replayed: true,
+      hero: {
+        ...shell.heroState.hero,
+        stele_cipher: { ...view, day: '2024-01-02', solves: 1 },
+      },
+      stele_cipher_result: {
+        day: view.day,
+        done: true,
+        solved: true,
+        attempts: [{ guess, bulls: 4, cows: 0 }],
+        answer: guess,
+        reward: { bonus_pct: 70, gain: { stone: 68 }, essence: 9 },
+      },
+    };
+    const send = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: { success: true, data: response },
+    });
+    spies.push(send);
+    const world = (state) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={state}>
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    act(() => {
+      rendered = create(
+        world({ ...shell, heroState: { loading: true, loaded: false } }),
+      );
+    });
+    act(() => {
+      rendered.update(world({ ...shell, heroState: { loaded: true } }));
+    });
+    act(() => {
+      rendered.update(world(shell));
+    });
+    const card = rendered.root.findByProps({ className: 'wd-stele' });
+    const buttons = card.findAllByType('button');
+    act(() => {
+      for (const index of guess) buttons[index].props.onClick();
+    });
+    await act(async () => buttons[6].props.onClick());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe('/api/game/wendao/hero/action');
+    expect(send.mock.calls[0][1]).toEqual({
+      action: 'stele_cipher',
+      expected_day: view.day,
+      guess,
+      request_id: expect.stringMatching(/^.{1,64}$/),
+    });
+    expect(shell.patchState).toHaveBeenCalledWith(response);
+    expect(shell.syncTravelHero).toHaveBeenCalled();
+    act(() => {
+      rendered.update(
+        world({
+          ...shell,
+          now: shell.now + 1,
+          heroState: { ...shell.heroState, hero: response.hero },
+        }),
+      );
+    });
+    expect(card.findAllByType('li')).toHaveLength(0);
+    expect(card.findAllByType('button')[6].props.disabled).toBe(true);
+    expect(card.findAllByProps({ className: 'wd-stele-report' })).toHaveLength(
+      0,
+    );
+  });
+
+  test('古碑断网重发沿用原编号，校准后仍可原样提交', async () => {
+    const shell = makeShellValue({ now: 1704067200, notify: mock() });
+    const view = {
+      day: '2024-01-01',
+      attempts: [],
+      done: false,
+      solved: false,
+      solves: 0,
+      milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+    };
+    shell.heroState.hero.stele_cipher = view;
+    const guess = [0, 1, 2, 3];
+    const response = {
+      hero: {
+        ...shell.heroState.hero,
+        stele_cipher: { ...view, attempts: [{ guess, bulls: 2, cows: 2 }] },
+      },
+    };
+    const send = spyOn(helpers.API, 'post')
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+      .mockResolvedValue({ data: { success: true, data: response } });
+    spies.push(send);
+    act(() => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <World />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const card = rendered.root.findByProps({ className: 'wd-stele' });
+    const buttons = card.findAllByType('button');
+    act(() => {
+      for (const index of guess) buttons[index].props.onClick();
+    });
+    await act(async () => {
+      const submit = buttons[6].props.onClick;
+      await Promise.all([submit(), submit()]);
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(shell.notify).toHaveBeenCalledWith('网络异常，请稍后重试', 'error');
+    expect(shell.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(shell.patchState).not.toHaveBeenCalled();
+    await act(async () => buttons[6].props.onClick());
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[1][1]).toEqual(send.mock.calls[0][1]);
+    expect(send.mock.calls[2][1]).toEqual(send.mock.calls[0][1]);
+    expect(shell.patchState).toHaveBeenCalledWith(response);
+  });
+
   test('世界悬赏榜三招共用历练收据与主角视图', async () => {
     const shell = makeShellValue({
       now: 1704067200,

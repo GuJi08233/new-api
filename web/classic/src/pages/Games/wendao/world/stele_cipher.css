@@ -1,0 +1,312 @@
+.wd-stele {
+  --stele-gold: color-mix(in srgb, var(--wd-gold) 58%, var(--wd-ink));
+  --stele-jade: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
+  contain: layout style;
+  container-type: inline-size;
+  padding: 14px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 90% 0%, var(--wd-gold-soft), transparent 65%),
+    linear-gradient(135deg, var(--wd-paper), var(--wd-paper-2));
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wd-stele header,
+.wd-stele-body,
+.wd-stele-seals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wd-stele h3,
+.wd-stele p,
+.wd-stele ol {
+  margin: 0;
+}
+.wd-stele h3 {
+  font: 700 17px/1.4 var(--wd-serif);
+}
+.wd-stele header span {
+  padding: 3px 9px;
+  border-radius: 16px;
+  font-weight: 650;
+  background: var(--wd-jade-soft);
+  color: var(--stele-jade);
+}
+.wd-stele-body {
+  margin-block: 12px;
+  gap: 14px 20px;
+}
+.wd-stele button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-stele button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.wd-stele button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.wd-stele .wd-stele-refresh {
+  width: 100%;
+  color: var(--stele-jade);
+}
+
+/* 碑面与嵌槽 */
+.wd-stele-tablet {
+  flex: 1 1 300px;
+  min-width: 0;
+  padding: 12px 15px 15px;
+  border-radius: 26px 26px 8px 8px;
+  border: 1px solid #87683e;
+  box-shadow:
+    inset 0 0 0 4px #142e33,
+    inset 0 0 0 5px #ba9b6399;
+  color: #ffe7af;
+  text-align: center;
+  background:
+    repeating-radial-gradient(
+      ellipse at 0 100%,
+      transparent 0 12px,
+      #87e4c509 13px 14px
+    ),
+    radial-gradient(ellipse at 50% 0%, #39635e, transparent 70%),
+    linear-gradient(145deg, #153a3e, #0b242c);
+}
+.wd-stele-caption {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+.wd-stele-caption::before,
+.wd-stele-caption::after {
+  content: '';
+  flex: 0 1 44px;
+  height: 5px;
+  border-block: 1px solid #ebd09899;
+  transform: skewX(-38deg);
+}
+.wd-stele-caption::after {
+  transform: skewX(38deg);
+}
+.wd-stele-input,
+.wd-stele-report,
+.wd-stele-log {
+  display: grid;
+  gap: 10px;
+}
+.wd-stele-runes,
+.wd-stele-options,
+.wd-stele-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-stele [data-element='0'] {
+  --rune: #ffe298;
+}
+.wd-stele [data-element='1'] {
+  --rune: #a2f4bd;
+}
+.wd-stele [data-element='2'] {
+  --rune: #a3deff;
+}
+.wd-stele [data-element='3'] {
+  --rune: #ffb394;
+}
+.wd-stele [data-element='4'] {
+  --rune: #ebceff;
+}
+.wd-stele-runes span,
+.wd-stele-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.3;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--rune, #bdc9ba);
+}
+.wd-stele-runes span {
+  min-height: 60px;
+  padding: 4px 1px;
+  background: #0b232b;
+  box-shadow: inset 0 2px 6px #04121499;
+  border-radius: 9px;
+  border: 1px dashed #ae996f;
+}
+.wd-stele-runes span[data-element] {
+  border: 1px solid currentColor;
+  background: linear-gradient(#102d35, #1d4246);
+}
+.wd-stele-runes b {
+  position: relative;
+  font: 16px/32px var(--wd-serif);
+  width: 32px;
+}
+.wd-stele-runes b::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  transform: rotate(45deg);
+  border: 1px solid #ae996f77;
+}
+.wd-stele-options {
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 4px;
+}
+.wd-stele-options button {
+  padding: 7px 1px;
+  border-color: #ffffff40;
+  background: #ffffff0d;
+}
+.wd-stele-options button[aria-pressed='true'] {
+  border-color: var(--rune);
+  background: #07171c;
+}
+.wd-stele-actions {
+  grid-template-columns: 2fr 3fr;
+}
+.wd-stele-actions button:last-child {
+  background: linear-gradient(#ffe9b8, #e4b86b);
+  border-color: #f2d799;
+  color: #192d30;
+  outline-color: #ffe7af;
+}
+.wd-stele-tablet button:enabled:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.wd-stele-report strong {
+  font: 700 17px var(--wd-serif);
+}
+.wd-stele-report p {
+  color: #fff4e3;
+}
+.wd-stele-tablet small {
+  font-size: 12px;
+}
+.wd-stele-tablet .wd-stele-refresh {
+  margin-top: 10px;
+  color: inherit;
+}
+
+/* 拓印记录与徽印 */
+.wd-stele-log {
+  flex: 1 1 275px;
+  min-width: 0;
+  align-content: center;
+}
+.wd-stele-legend,
+.wd-stele-marks {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.wd-stele-gold {
+  color: var(--stele-gold);
+}
+.wd-stele-jade {
+  color: var(--stele-jade);
+}
+.wd-stele ol {
+  padding: 0;
+  list-style: none;
+}
+.wd-stele ol:empty {
+  display: none;
+}
+.wd-stele li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) minmax(56px, 23%);
+  gap: 6px;
+  align-items: center;
+  padding-block: 5px;
+  border-top: 1px solid var(--wd-line);
+}
+.wd-stele li > b,
+.wd-stele-seals,
+.wd-stele-tip {
+  color: var(--wd-ink-2);
+}
+.wd-stele li .wd-stele-runes {
+  gap: 3px;
+}
+.wd-stele li .wd-stele-runes span {
+  border: none;
+  border-radius: 5px;
+  min-height: 38px;
+  font-size: 11px;
+  box-shadow: none;
+}
+.wd-stele li svg {
+  width: 15px;
+  height: 15px;
+}
+.wd-stele-tip {
+  background: var(--wd-jade-soft);
+  border-inline-start: 3px solid var(--wd-jade);
+  padding: 7px 10px;
+}
+.wd-stele-seals {
+  font-size: 12px;
+  border-top: 1px solid var(--wd-line-2);
+  padding-top: 10px;
+}
+.wd-stele-seals span {
+  margin-right: auto;
+}
+.wd-stele-seals b {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--wd-line-2);
+}
+.wd-stele-seals .is-lit {
+  color: var(--stele-gold);
+  background: var(--wd-gold-soft);
+  border-color: var(--wd-gold);
+}
+@container (max-width: 280px) {
+  .wd-stele-tablet {
+    padding-inline: 9px;
+  }
+  .wd-stele-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .wd-stele-options button {
+    flex: 1 0 44px;
+  }
+  .wd-stele li {
+    grid-template-columns: 14px minmax(0, 1fr);
+  }
+  .wd-stele-marks {
+    grid-column: 2;
+    grid-template-columns: 1fr 1fr;
+  }
+}

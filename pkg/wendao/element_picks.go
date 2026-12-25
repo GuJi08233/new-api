@@ -12,27 +12,39 @@ import (
 type ElementPicks []int
 
 func (p *ElementPicks) UnmarshalJSON(data []byte) error {
-	// 不能把 null 当成第零个节点，尤其不能误中已结算的收据。
-	var picks []*int
-	if err := common.Unmarshal(data, &picks); err != nil || len(picks) != 3 {
-		return ErrAction
-	}
-	indices := make(ElementPicks, 3)
-	for i, pick := range picks {
-		if pick == nil {
-			return ErrAction
-		}
-		indices[i] = *pick
-	}
-	if !indices.valid() {
-		return ErrAction
+	indices, err := decodeElementSequence(data, 3)
+	if err != nil {
+		return err
 	}
 	*p = indices
 	return nil
 }
 
+func decodeElementSequence(data []byte, size int) ([]int, error) {
+	// 不能把 null 当成第零个节点，尤其不能误中已结算的收据。
+	var picks []*int
+	if err := common.Unmarshal(data, &picks); err != nil || len(picks) != size {
+		return nil, ErrAction
+	}
+	indices := make([]int, size)
+	for i, pick := range picks {
+		if pick == nil {
+			return nil, ErrAction
+		}
+		indices[i] = *pick
+	}
+	if !validElementSequence(indices, size) {
+		return nil, ErrAction
+	}
+	return indices, nil
+}
+
 func (p ElementPicks) valid() bool {
-	if len(p) != 3 {
+	return validElementSequence(p, 3)
+}
+
+func validElementSequence(p []int, size int) bool {
+	if len(p) != size {
 		return false
 	}
 	var seen [Elements]bool
@@ -50,7 +62,7 @@ func (a *HeroAction) validElementRequest() bool {
 		len(a.RequestId) <= RequestIdMaxLen && a.Picks.valid()
 }
 
-// 两种五行盘都用 UTC 日期，不能让回拨的时钟或截断的领取日期开放新盘。
+// 五行盘都用 UTC 日期，不能让回拨的时钟或截断的领取日期开放新盘。
 func (sv *Save) elementBoardDay(userID int, now int64, lastDay string) string {
 	if userID <= 0 || now < 0 || sv.Sect == nil || sv.ActivityClockAhead(now) || sv.Sect.Created > now {
 		return ""
@@ -67,7 +79,7 @@ func (sv *Save) elementBoardDay(userID int, now int64, lastDay string) string {
 	return day
 }
 
-// 两种五行盘的每档都产出四项资源。任一项能入账即可结算，避免前端大整数丢失精度。
+// 五行盘的每档都产出四项资源。任一项能入账即可结算，避免前端大整数丢失精度。
 func (sv *Save) elementRewardsFull() bool {
 	res := sv.Sect.Res
 	return res.Stone == math.MaxInt && res.Herb == math.MaxInt &&

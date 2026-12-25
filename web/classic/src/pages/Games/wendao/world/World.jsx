@@ -74,6 +74,7 @@ import CurioBoxCard from './CurioBoxCard';
 import DailyDivinationCard from './DivinationCard';
 import FolkloreGazetteCard from './FolkloreGazetteCard';
 import LeylineGatherCard from './LeylineGatherCard';
+import SteleCipherCard from './SteleCipherCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
@@ -274,11 +275,13 @@ const WorldPage = () => {
           t,
         );
         if (res.error) {
-          setActionError(
-            fields.action === 'open_curio_box' && res.network
-              ? t('wendao.curioBox.network')
-              : res.error,
-          );
+          let message = res.error;
+          if (res.network && fields.action === 'open_curio_box') {
+            message = t('wendao.curioBox.network');
+          } else if (res.network && fields.action === 'stele_cipher') {
+            message = t('网络异常，请稍后重试');
+          }
+          setActionError(message);
           await syncTravelHero?.();
           return;
         }
@@ -640,6 +643,12 @@ const WorldPage = () => {
       />
       <LeylineGatherCard
         view={hero.leyline_gather}
+        act={submitWorldHeroAction}
+        busy={busy || Boolean(hero.battle)}
+        onRefresh={isActive ? syncTravelHero : undefined}
+      />
+      <SteleCipherCard
+        view={hero.stele_cipher}
         act={submitWorldHeroAction}
         busy={busy || Boolean(hero.battle)}
         onRefresh={isActive ? syncTravelHero : undefined}

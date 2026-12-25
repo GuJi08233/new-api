@@ -73,6 +73,8 @@ type Save struct {
 	AbyssLoot LootDay `json:"abyss_loot"`
 	// Receipts 是最近做过的几次操作的请求收据，重发同一次请求时不做第二遍，见 Admit。
 	Receipts []Receipt `json:"receipts,omitempty"`
+	// 通用窗口淘汰的古碑收据保留至次日 UTC 结束，最多两天各四张。
+	SteleCipherArchive []Receipt `json:"stele_cipher_archive,omitempty"`
 	// Seen 是最近一次可见页面心跳；Back 是这一次长时间离开后回来的结算说明，见 Resume。
 	Seen int64         `json:"seen,omitempty"`
 	Back *ReturnReport `json:"back,omitempty"`
