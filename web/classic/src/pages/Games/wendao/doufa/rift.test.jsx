@@ -326,14 +326,14 @@ function sessionResponse(session) {
   return { data: { success: true, data: { session, best: 2 } } };
 }
 
-async function mountRift() {
+async function mountRift(info = SAMPLE_INFO) {
   let renderer;
   await act(async () => {
     renderer = create(
       <I18nextProvider i18n={i18n}>
         <WendaoConfirmProvider>
           <RiftPanel
-            info={SAMPLE_INFO}
+            info={info}
             patch={() => {}}
             reload={() => {}}
             refreshAgenda={() => {}}
@@ -354,6 +354,53 @@ describe('RiftPanel 存档恢复', () => {
   afterEach(() => {
     act(() => renderer?.unmount());
     renderer = null;
+  });
+
+  test('精简快照可试算并按原劫数出征，进行中保留选房、背包和放弃入口', async () => {
+    const session = {
+      session_id: 42,
+      version: 1,
+      max_hp: 140,
+      run: {
+        floor: 1,
+        step: 0,
+        hp: 140,
+        weapons: ['sword'],
+        blessings: [],
+        choices: ['fight', 'rest'],
+      },
+    };
+    const post = spyOn(API, 'post').mockResolvedValue(sessionResponse(session));
+    spies.push(
+      post,
+      spyOn(API, 'get').mockResolvedValue(sessionResponse(null)),
+    );
+    renderer = await mountRift({ meta: { crystals: 0 } });
+    const { root } = renderer;
+    const button = (id) => root.findByProps({ 'data-testid': id });
+    act(() => button('rift-tribulation-2').props.onClick());
+    act(() => button('rift-codex-toggle').props.onClick());
+    const preview = root.findByProps({ className: 'wd-rift-codex-controls' });
+    expect(preview.findByType('select').props.value).toBe(2);
+    act(() =>
+      preview
+        .findByType('select')
+        .props.onChange({ currentTarget: { value: '3' } }),
+    );
+    expect(button('rift-tribulation-2').props['aria-checked']).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => {
+      await riftButton(root, '入秘境').props.onClick();
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]).toEqual({ class: 'warrior', tribulation: 2 });
+    expect(button('rift-run')).toBeDefined();
+    expect(button('rift-bag-btn')).toBeDefined();
+    expect(riftButton(root, '放弃这一轮')).toBeDefined();
+    expect(root.findByProps({ className: 'df-choice is-rest' })).toBeDefined();
+    expect(
+      root.findAllByProps({ 'data-testid': 'rift-codex-panel' }),
+    ).toHaveLength(0);
   });
 
   test.each([

@@ -59,6 +59,7 @@ import { WendaoPanelContext, useWendao } from '../store';
 import ClassPicker from './ClassPicker';
 import { content, encodeInputs } from './engine';
 import Fight from './Fight';
+import RiftCodexPanel from './RiftCodexPanel';
 import {
   RiftBlessingBadge,
   RiftBuildReport,
@@ -251,7 +252,7 @@ const Result = ({
 };
 
 // 营地的天赋页：用道韵升级天赋，天赋在开局时带进一轮。
-const Talents = ({ info, busy, onBuy }) => {
+const Talents = ({ info, talents, busy, onBuy }) => {
   const { t } = useTranslation();
   const texts = getTalentText(t);
   const meta = info.meta;
@@ -268,7 +269,7 @@ const Talents = ({ info, busy, onBuy }) => {
           )}
         </p>
         <div className='df-talents'>
-          {info.catalog.talents.map((talent) => {
+          {talents.map((talent) => {
             const level = meta.talents?.[talent.id] || 0;
             const maxed = level >= talent.costs.length;
             const cost = talent.costs[level];
@@ -350,7 +351,16 @@ export default function RiftPanel({
   const floorPools = getFloorPoolNames(t);
   const blessings = getBlessingText(t);
   const altarText = getAltarText(t);
-  const maxTribulation = info.catalog?.max_tribulation ?? 3;
+  // Older camp snapshots may omit the static catalog. Use the doufa
+  // defaults for display without changing the session or the start payload.
+  const catalog = info.catalog;
+  const talents = Array.isArray(catalog?.talents) ? catalog.talents : [];
+  const baseRetreats = catalog?.retreats ?? 2;
+  const itemsPerRun = catalog?.items_per_run ?? 3;
+  const maxTribulation =
+    Number.isInteger(catalog?.max_tribulation) && catalog.max_tribulation >= 0
+      ? catalog.max_tribulation
+      : 3;
   const tribulationLevels = getTribulationLevels(t).filter(
     (lv) => lv.level <= maxTribulation,
   );
@@ -360,11 +370,7 @@ export default function RiftPanel({
   const weaponNames = getWeaponNames(t);
   const weaponText = getWeaponText(t);
   const itemTexts = getItemText(t);
-  const activeTalents = activeTalentEffects(
-    info.catalog?.talents,
-    info.meta?.talents,
-    t,
-  );
+  const activeTalents = activeTalentEffects(talents, info.meta?.talents, t);
 
   const recordFloorPool = useCallback((pool) => {
     if (!pool) return;
@@ -746,7 +752,10 @@ export default function RiftPanel({
     );
   }
 
-  const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
+  const totalSteps =
+    Number.isInteger(catalog?.floor_steps) && catalog.floor_steps > 0
+      ? Math.min(catalog.floor_steps, FLOOR_STEPS)
+      : FLOOR_STEPS;
   const activeTravel = state.travel ?? worldTravel;
   const activeMeditation = state.meditation ?? worldMeditation;
   const hasTravelBlock = Boolean(
@@ -863,6 +872,12 @@ export default function RiftPanel({
           <TabPane itemKey='go' tab={t('出征')}>
             <div className='df-panel'>
               {renderHistory?.(state.history ?? info.history)}
+              <RiftCodexPanel
+                classId={cls}
+                tribulation={tribulation}
+                tiers={info.rule?.tiers}
+                history={state.history ?? info.history}
+              />
               <div className='df-card'>
                 <div className='df-title'>{t('九幽秘境')}</div>
                 <p className='df-lead'>
@@ -873,7 +888,7 @@ export default function RiftPanel({
                 <p className='df-lead'>
                   {t(
                     '一间战斗房发出以后只能打完它。中途退出、刷新页面或换设备再进来，要用掉一次退路，这一间换个种子重新开始；退路用完再退出就算倒下。每轮有 {{n}} 次退路。',
-                    { n: info.catalog.retreats },
+                    { n: baseRetreats },
                   )}
                 </p>
                 <TravelNotice
@@ -964,7 +979,12 @@ export default function RiftPanel({
             </div>
           </TabPane>
           <TabPane itemKey='talents' tab={t('天赋')}>
-            <Talents info={info} busy={busy} onBuy={buyTalent} />
+            <Talents
+              info={info}
+              talents={talents}
+              busy={busy}
+              onBuy={buyTalent}
+            />
             {error && <div className='df-error'>{error}</div>}
           </TabPane>
           <TabPane itemKey='shop' tab={t('道具商店')}>
@@ -973,13 +993,13 @@ export default function RiftPanel({
               texts={itemTexts}
               icons={ITEM_ICONS}
               owned={meta.items}
-              maxStack={info.catalog.max_item_stack}
+              maxStack={catalog?.max_item_stack ?? 99}
               symbol={info.symbol}
               busy={busy}
               note={t(
                 '道具在两间房之间用，用掉一件少一件；每轮最多用 {{n}} 件',
                 {
-                  n: info.catalog.items_per_run,
+                  n: itemsPerRun,
                 },
               )}
               onBuy={buyItem}
@@ -1025,7 +1045,7 @@ export default function RiftPanel({
     Math.min(maxMp, (run.mp || 0) + Math.floor((maxMp * 50) / 100)) -
       (run.mp || 0),
   );
-  const maxRetreats = session.max_retreats ?? (info.catalog?.retreats ?? 2) + 2;
+  const maxRetreats = session.max_retreats ?? baseRetreats + 2;
   const altarRetreatGain = (run.retreats || 0) < maxRetreats ? 1 : 0;
 
   const useBagItem = async (id) => {
@@ -1401,7 +1421,7 @@ export default function RiftPanel({
           <p className='df-muted'>
             {t('本轮已用 {{used}} / {{max}} 件', {
               used: run.used || 0,
-              max: info.catalog.items_per_run,
+              max: itemsPerRun,
             })}
           </p>
           {bag.length === 0 ? (

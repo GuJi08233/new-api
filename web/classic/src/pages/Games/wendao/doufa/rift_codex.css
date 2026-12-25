@@ -1,0 +1,417 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-rift-codex-panel {
+  contain: layout style;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.wd-rift-codex-panel,
+.wd-rift-codex-panel * {
+  box-sizing: border-box;
+}
+
+.wd-rift-codex-panel :is(button, input, select) {
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.wd-rift-codex-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background:
+    linear-gradient(105deg, var(--wd-red-soft), transparent 65%),
+    var(--wd-gold-soft);
+  color: var(--wd-red);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wd-rift-codex-panel button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wd-rift-codex-toggle strong {
+  color: var(--wd-ink);
+  font: 700 15px/1.35 var(--wd-serif);
+}
+
+.wd-rift-codex-toggle > span {
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--wd-ink-2);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.wd-rift-codex-panel svg {
+  flex: none;
+}
+
+.wd-rift-codex-toggle svg:last-child {
+  transition: transform 150ms ease;
+}
+
+.wd-rift-codex-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-rift-codex-panel :is(button, input, select):focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: -3px;
+}
+
+.wd-rift-codex-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  contain: layout style;
+}
+
+.wd-rift-codex-profile {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper);
+  overflow-wrap: anywhere;
+}
+
+.wd-rift-codex-profile span {
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-codex-section {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  background: var(--wd-paper-2);
+}
+
+.wd-rift-codex-section-head,
+.wd-rift-codex-blessing-head,
+.wd-rift-codex-loot-preview,
+.wd-rift-codex-class-grid article,
+.wd-rift-codex-next {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wd-rift-codex-section-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wd-rift-codex-section-head h3 {
+  margin: 0;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-rift-codex-section-head > span,
+.wd-rift-codex-blessing-meta,
+.wd-rift-codex-empty,
+.wd-rift-codex-note,
+.wd-rift-codex-best,
+.wd-rift-codex-next {
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-codex-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.wd-rift-codex-filter-note {
+  margin-inline-end: 2px;
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-codex-filter {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 999px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-rift-codex-filter.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+  color: var(--wd-ink);
+  font-weight: 700;
+}
+
+.wd-rift-codex-recommendation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 8px;
+  margin: 7px 0;
+  padding: 8px 9px;
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--wd-jade) 9%, transparent);
+}
+
+.wd-rift-codex-recommendation.is-caution {
+  border-inline-start-color: var(--wd-red);
+  background: color-mix(in srgb, var(--wd-red) 7%, transparent);
+}
+
+.wd-rift-codex-recommendation p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-codex-blessing-grid,
+.wd-rift-codex-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 7px;
+}
+
+.wd-rift-codex-blessing {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper);
+}
+
+.wd-rift-codex-blessing.is-core {
+  border-color: var(--wd-jade);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--wd-jade) 35%, transparent);
+}
+
+.wd-rift-codex-blessing-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.wd-rift-codex-blessing-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wd-rift-codex-blessing-name strong {
+  overflow-wrap: anywhere;
+}
+
+.wd-rift-codex-score {
+  color: var(--wd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-rift-codex-blessing-meta {
+  display: flex;
+  gap: 7px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.wd-rift-codex-blessing p {
+  display: block;
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-rift-codex-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px;
+  margin: 9px 0;
+}
+
+.wd-rift-codex-controls label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-codex-controls input,
+.wd-rift-codex-controls select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 6px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: inherit;
+}
+
+.wd-rift-codex-loot-preview {
+  flex-wrap: wrap;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--wd-gold-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-rift-codex-loot-preview strong {
+  width: 100%;
+  color: var(--wd-ink);
+}
+
+.wd-rift-codex-loot-preview span {
+  margin-inline-end: 10px;
+}
+
+.wd-rift-codex-loot-table {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-rift-codex-loot-table button {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 6px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wd-rift-codex-loot-table button.is-active {
+  border-color: var(--wd-red);
+  background: var(--wd-red-soft);
+}
+
+.wd-rift-codex-class-grid {
+  margin: 8px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+
+.wd-rift-codex-class-grid article {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper);
+}
+
+.wd-rift-codex-class-grid article strong {
+  font-family: var(--wd-serif);
+}
+
+.wd-rift-codex-class-grid article span {
+  color: var(--wd-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-rift-codex-bottleneck {
+  padding: 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--wd-red) 7%, transparent);
+}
+
+.wd-rift-codex-next {
+  flex-wrap: wrap;
+  margin: 9px 0 0;
+}
+
+.wd-rift-codex-empty,
+.wd-rift-codex-best,
+.wd-rift-codex-note {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 640px) {
+  .wd-rift-codex-loot-table button {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wd-rift-codex-loot-table strong {
+    grid-column: 1 / -1;
+  }
+
+  .wd-rift-codex-controls :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .wd-rift-codex-body {
+    padding: 8px;
+  }
+
+  .wd-rift-codex-controls,
+  .wd-rift-codex-class-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wd-rift-codex-toggle > span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-rift-codex-toggle svg:last-child {
+    transition: none;
+  }
+}

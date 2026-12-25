@@ -51,6 +51,8 @@ const SECT_BRIEF_PREFIX = 'wendao.sectBrief.';
 const SECT_BRIEF_KEY_COUNT = 63;
 const BEAST_ADVISOR_PREFIX = 'wendao.beastAdvisor.';
 const BEAST_ADVISOR_KEY_COUNT = 68;
+const RIFT_CODEX_PREFIX = 'wendao.riftCodex.';
+const RIFT_CODEX_KEY_COUNT = 59;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -679,6 +681,58 @@ describe('Round 12 Combat Build Guide locale invariants', () => {
       }
     }
   });
+});
+
+test('Rift Codex has a complete seven-language read-only translation set', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales.en).filter((key) =>
+    key.startsWith(RIFT_CODEX_PREFIX),
+  );
+  expect(expected).toHaveLength(RIFT_CODEX_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(RIFT_CODEX_PREFIX),
+    );
+    const allKeys = Object.keys(locales[lang]);
+    expect(allKeys.indexOf(keys[0]), lang).toBeGreaterThan(
+      allKeys.indexOf(GAME_END_KEY),
+    );
+    expect(keys, lang).toEqual(expected);
+    for (const key of expected) {
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(
+        /[{}]|RiftLootOf|deriveRiftCodex|simulateRiftLoot|wendao\./i,
+      );
+      if (lang === 'ja') {
+        expect(text, context).not.toMatch(
+          /[a-z]|[图鉴战筛选项评暂读纯层间败胜补护输续灵剑门灾奖励]/i,
+        );
+        expect(text, context).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        // The class names 体修 and 法修 are shared across languages.
+        if (!key.startsWith(RIFT_CODEX_PREFIX + 'class.')) {
+          expect(value, context).not.toBe(locales['zh-CN'][key]);
+          expect(value, context).not.toBe(locales['zh-TW'][key]);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[与两个为于仅从优伤体关兽内冲准备击别剑动历参发变后围图场复宝层属币带应开弃当录总戏战护报拥择挡敌数无时暂术档槛没游灵灾现盘础种筛约级练绊给统续羁胜范荐装计记设评试请读负败赋轮较输达这连选鉴铁长门间韵项预领额齐]/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
 });
 
 describe('Round 22-BU sect economy locale invariants', () => {

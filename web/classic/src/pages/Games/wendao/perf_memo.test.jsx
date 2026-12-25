@@ -21,7 +21,7 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, spyOn, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, useWendaoNow } from './context';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
@@ -55,6 +55,8 @@ import WorldMapSvg from './world/WorldMapSvg';
 import DaoTitlePanel from './DaoTitlePanel';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
+import RiftCodexPanel from './doufa/RiftCodexPanel';
+import * as riftCodex from './doufa/rift_codex';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
@@ -1039,6 +1041,86 @@ test('仙盟战备顾问展开后不订阅时钟，父级逐秒刷新不重绘�
     expect(body().props).not.toBe(bodyProps);
     expect(JSON.stringify(tree.toJSON())).toContain('180–220');
   } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('九幽图鉴折叠时不派生，展开后逐秒心跳不渲染，切换流派才更新', () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const history = Object.freeze([
+    Object.freeze({ class: 'ranger', floor: 3, cleared: 9, won: true }),
+  ]);
+  const tiers = Object.freeze([Object.freeze({ score: 1, coins: 2 })]);
+  const derive = spyOn(riftCodex, 'deriveRiftCodex');
+  function Parent({ classId }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <RiftCodexPanel
+          classId={classId}
+          history={history}
+          tribulation={1}
+          tiers={tiers}
+        />
+      </>
+    );
+  }
+  const page = (classId) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent classId={classId} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page('ranger'));
+    });
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'rift-codex-panel' });
+    const toggle = () =>
+      act(() =>
+        panel()
+          .findByProps({ 'data-testid': 'rift-codex-toggle' })
+          .props.onClick(),
+      );
+    const cards = () => panel().findAllByProps({ 'data-category': 'output' });
+    for (const open of [false, true]) {
+      if (open) toggle();
+      expect(derive).toHaveBeenCalledTimes(open ? 1 : 0);
+      const before = panel().props;
+      const card = cards()[0]?.props;
+      for (let seconds = 1; seconds <= 3; seconds++) {
+        act(() => {
+          now++;
+          for (const listener of listeners) listener();
+        });
+        expect(tree.root.findByType('time').children).toEqual([String(now)]);
+        expect(panel().props).toBe(before);
+        expect(cards()[0]?.props).toBe(card);
+        expect(derive).toHaveBeenCalledTimes(open ? 1 : 0);
+        expect(listeners.size).toBe(1);
+      }
+    }
+    act(() => tree.update(page('mage')));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('Sky Burner');
+    toggle();
+    act(() => tree.update(page('warrior')));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    derive.mockRestore();
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
