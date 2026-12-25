@@ -3,6 +3,7 @@
 .wd-phone-backdrop,
 .wd-rank-modal {
   --wd-paper: #f5f0e5;
+  --wd-paper-dense: rgba(245, 240, 229, 0.97);
   --wd-paper-2: #ebe3d1;
   --wd-paper-3: #e0d6c0;
   --wd-ink: #2b2824;
@@ -47,6 +48,7 @@ html.dark .wd-phone-backdrop,
 body[theme-mode='dark'] .wd-rank-modal,
 html.dark .wd-rank-modal {
   --wd-paper: #1d1c19;
+  --wd-paper-dense: rgba(29, 28, 25, 0.97);
   --wd-paper-2: #24221e;
   --wd-paper-3: #2e2b26;
   --wd-ink: #e9e2d3;
@@ -976,6 +978,28 @@ html.dark .wd-rank-modal {
   background: var(--wd-paper-3);
 }
 
+.wd-hud-motion[aria-pressed='true'] {
+  color: var(--wd-jade);
+  border-color: currentColor;
+  background: var(--wd-jade-soft);
+}
+
+.wd-hud-motion:disabled {
+  cursor: default;
+}
+
+/* 窄屏将快捷键排成两行，给角色和境界留出空间。 */
+@container wendao-phone (max-width: 450px) {
+  .has-chrome .wd-hud-right {
+    display: grid;
+    grid-template-columns: auto repeat(4, 28px);
+  }
+
+  .has-chrome .wd-hud-resources {
+    grid-row: span 2;
+  }
+}
+
 .wd-hud-icon-btn:focus-visible,
 .wd-hud-hero:focus-visible,
 .wd-hud-resources:focus-visible,
@@ -1032,7 +1056,7 @@ html.dark .wd-rank-modal {
 .wd-hud-avatar.is-break-ready {
   border-color: var(--wd-gold);
   box-shadow: 0 0 0 2px var(--wd-gold-soft);
-  animation: wd-gold-pulse 1.8s ease-in-out infinite;
+  animation: var(--wd-loop, wd-gold-pulse 1.8s ease-in-out infinite);
 }
 
 @keyframes wd-gold-pulse {
@@ -1517,8 +1541,8 @@ html.dark .wd-rank-modal {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(15, 13, 11, 0.48);
-  backdrop-filter: blur(2px);
+  background: var(--wd-scrim, rgba(15, 13, 11, 0.48));
+  backdrop-filter: var(--wd-backdrop, blur(2px));
   pointer-events: auto;
 }
 
@@ -1645,8 +1669,8 @@ html.dark .wd-rank-modal {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(15, 13, 11, 0.54);
-  backdrop-filter: blur(2px);
+  background: var(--wd-scrim, rgba(15, 13, 11, 0.54));
+  backdrop-filter: var(--wd-backdrop, blur(2px));
   pointer-events: auto;
 }
 
@@ -2183,7 +2207,27 @@ html.dark .wd-phone .wd-toast-pill.is-success {
   }
 }
 
+/* 只替换循环动效和毛玻璃，保留点击、成功和失败的单次反馈。 */
+.wd-page[data-motion='lite'] {
+  --wd-loop: none;
+  --wd-backdrop: none;
+  --wd-scrim: rgba(15, 13, 11, 0.72);
+  --wd-overlay-bg: var(--wd-paper-dense);
+}
+
+.wd-page[data-motion='lite'] .game-win-rays {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .wd-page {
+    --wd-loop: none;
+    --wd-backdrop: none;
+    --wd-scrim: rgba(15, 13, 11, 0.72);
+    --wd-overlay-bg: var(--wd-paper-dense);
+  }
+
+  .wd-page .game-win-rays,
   .wd-hud-avatar.is-break-ready,
   .wd-sheet-panel,
   .wd-story .wd-scene-art-img {
@@ -2222,7 +2266,10 @@ html.dark .wd-phone .wd-toast-pill.is-success {
 .wd-story .wd-scene-art-img {
   transform-box: fill-box;
   transform-origin: center;
-  animation: wd-scene-breathe 26s ease-in-out infinite alternate;
+  animation: var(
+    --wd-loop,
+    wd-scene-breathe 26s ease-in-out infinite alternate
+  );
 }
 
 @keyframes wd-scene-breathe {

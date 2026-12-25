@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CostChips, canAfford, useSectText } from './parts';
+import { schoolLabel } from './manual';
 
 const MIN_HALL = 4;
 const MAX_MANUALS = 3;
@@ -59,23 +60,6 @@ const DEFAULT_SCHOOLS = [
   { school: 'spirit', icon: Sparkles, accent: '#3e7396', primary_per: 5 },
   { school: 'array', icon: Compass, accent: '#6c5a8e', primary_per: 4 },
 ];
-
-function schoolLabel(key, t) {
-  switch (key) {
-    case 'sword':
-      return t('剑道秘卷');
-    case 'alchemy':
-      return t('丹道秘卷');
-    case 'body':
-      return t('体道秘卷');
-    case 'spirit':
-      return t('灵道秘卷');
-    case 'array':
-      return t('阵道秘卷');
-    default:
-      return key;
-  }
-}
 
 function schoolShortLabel(key, t) {
   switch (key) {
@@ -197,23 +181,6 @@ function aggregateBonusChips(bonuses, t) {
     });
   }
   return chips;
-}
-
-// 宗门大事记和操作结果通知共用的秘卷文案。
-export function manualEventSentence(ev, t) {
-  if (!ev) return '';
-  if (ev.k === 'manual_author') {
-    return t('藏经楼自创镇派{{school}}（1 重）', {
-      school: schoolLabel(ev.s, t),
-    });
-  }
-  if (ev.k === 'manual_upgrade') {
-    return t('镇派{{school}}研习精进至 {{level}} 重', {
-      school: schoolLabel(ev.s, t),
-      level: ev.n,
-    });
-  }
-  return '';
 }
 
 const ManualPanel = ({ sect, manualRules, busy, act }) => {

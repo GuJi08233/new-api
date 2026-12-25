@@ -213,7 +213,7 @@
   margin-left: 2px;
   vertical-align: -2px;
   background: var(--wd-ink-2);
-  animation: wd-blink 0.8s steps(1) infinite;
+  animation: var(--wd-loop, wd-blink 0.8s steps(1) infinite);
 }
 @keyframes wd-blink {
   50% {
@@ -225,7 +225,7 @@
   right: 12px;
   bottom: 6px;
   color: var(--wd-red);
-  animation: wd-bob 1.2s ease-in-out infinite;
+  animation: var(--wd-loop, wd-bob 1.2s ease-in-out infinite);
 }
 @keyframes wd-bob {
   50% {
@@ -576,7 +576,7 @@
   box-shadow:
     0 0 0 2px var(--wd-gold, var(--wd-red)),
     0 0 0 5px var(--wd-red-soft);
-  animation: jn-pulse 2.2s ease-in-out infinite;
+  animation: var(--wd-loop, jn-pulse 2.2s ease-in-out infinite);
 }
 .jn-hero-head {
   display: flex;
@@ -922,7 +922,7 @@
   border-color: var(--wd-red);
   background: var(--wd-red);
   color: var(--wd-on-red, var(--wd-paper));
-  animation: jn-pulse 2s ease-in-out infinite;
+  animation: var(--wd-loop, jn-pulse 2s ease-in-out infinite);
 }
 .jn-node.is-repeat .jn-node-dot,
 .jn-node.is-done .jn-node-dot {

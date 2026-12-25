@@ -32,7 +32,7 @@ import {
   charmEffectLabel,
   charmName,
   expeditionSiteName,
-} from './ExpeditionPanel';
+} from './expedition';
 import {
   Bar,
   CostChips,

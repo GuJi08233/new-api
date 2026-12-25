@@ -31,7 +31,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import DailyPanel from './DailyPanel';
-import ManualPanel, { manualEventSentence } from './ManualPanel';
+import { WendaoSuspense } from '../wendao/shell';
+import { manualEventSentence } from './manual';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
@@ -44,6 +45,12 @@ import {
   useSectText,
 } from './parts';
 import { buildingEffectText } from './text';
+
+// 秘卷卡片在总览首屏内，无 DOM 同步渲染时需要直接提供表单。
+const ManualPanel =
+  typeof document === 'undefined' && typeof require === 'function'
+    ? require('./ManualPanel').default
+    : React.lazy(() => import('./ManualPanel'));
 
 const BUILDING_ICONS = {
   hall: Landmark,
@@ -137,12 +144,14 @@ const Overview = ({ sect, manualRules, now, busy, act }) => {
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
-      <ManualPanel
-        sect={sect}
-        manualRules={manualRules}
-        busy={busy}
-        act={act}
-      />
+      <WendaoSuspense>
+        <ManualPanel
+          sect={sect}
+          manualRules={manualRules}
+          busy={busy}
+          act={act}
+        />
+      </WendaoSuspense>
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
       <DailyPanel sect={sect} now={now} busy={busy} act={act} />

@@ -1052,8 +1052,8 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: var(--wd-mist);
-  backdrop-filter: blur(2px);
+  background: var(--wd-overlay-bg, var(--wd-mist));
+  backdrop-filter: var(--wd-backdrop, blur(2px));
 }
 .df-overlay-card {
   width: 100%;

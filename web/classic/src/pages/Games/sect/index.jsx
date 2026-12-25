@@ -49,25 +49,22 @@ import { playSkillFeedback, SkillSide } from '../common/skill';
 import { Floaters, celebrate, useFloaters } from '../common/effects';
 import { playSound } from '../common/sound';
 import { gameGet, gamePost, gamePostOnce, withTurnstile } from '../common/api';
-import { WendaoLayout, useWendaoPart } from '../wendao/shell';
+import { WendaoLayout, WendaoSuspense, useWendaoPart } from '../wendao/shell';
 import { WendaoPanelContext, useWendao } from '../wendao/store';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import { useVisiblePolling } from '../common/useVisiblePolling';
 import Overview from './Overview';
 import Disciples from './Disciples';
 import Missions from './Missions';
-import Outposts from './Outposts';
 import Alchemy from './Alchemy';
 import Tournament from './Tournament';
 import Shop from './Shop';
 import Arena from './Arena';
-import Alliance from './Alliance';
 import Garden from './Garden';
-import Market from './Market';
 import PathPanel from './PathPanel';
-import { manualEventSentence } from './ManualPanel';
+import { manualEventSentence } from './manual';
 import { grandArrayEventSentence } from './SectArrayPanel';
-import { expeditionEventSentence } from './ExpeditionPanel';
+import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
 import {
   SectTextProvider,
@@ -78,6 +75,10 @@ import {
 } from './parts';
 import { PILLS, RARES } from './text';
 import './sect.css';
+
+const Alliance = React.lazy(() => import('./Alliance'));
+const Market = React.lazy(() => import('./Market'));
+const Outposts = React.lazy(() => import('./Outposts'));
 
 const RESOURCE_BAR = [
   { key: 'stone', Icon: Gem },
@@ -1205,7 +1206,11 @@ const SectPage = () => {
                 })}
               </nav>
             )}
-            {sect && <div role='tabpanel'>{renderActivePanel()}</div>}
+            {sect && (
+              <div role='tabpanel'>
+                <WendaoSuspense>{renderActivePanel()}</WendaoSuspense>
+              </div>
+            )}
             <Floaters items={floaters} />
           </div>
           {error && <StageMessage kind='error'>{error}</StageMessage>}

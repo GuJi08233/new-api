@@ -26,6 +26,7 @@ import {
   Flag,
   Gem,
   HelpCircle,
+  Leaf,
   Trophy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -81,7 +82,12 @@ const ExpProgress = ({ heroState, breakReady }) => {
   );
 };
 
-const TopHud = ({ minimal = false }) => {
+const TopHud = ({
+  minimal = false,
+  motionLite,
+  reducedMotion,
+  onToggleMotion,
+}) => {
   const { t } = useTranslation();
   const {
     heroState,
@@ -275,6 +281,27 @@ const TopHud = ({ minimal = false }) => {
             )}
           </>
         )}
+
+        <button
+          type='button'
+          className='wd-hud-icon-btn wd-hud-motion'
+          data-testid='wendao-motion-toggle'
+          aria-label={
+            reducedMotion ? t('wendao.motion.system') : t('wendao.motion.lite')
+          }
+          aria-pressed={motionLite}
+          title={
+            reducedMotion
+              ? t('wendao.motion.system')
+              : motionLite
+                ? t('wendao.motion.standard')
+                : t('wendao.motion.lite')
+          }
+          disabled={reducedMotion}
+          onClick={onToggleMotion}
+        >
+          <Leaf size={15} aria-hidden />
+        </button>
 
         <span className='wd-hud-sound'>
           <SoundToggle tooltipPosition={SOUND_TOOLTIP_POSITION} />

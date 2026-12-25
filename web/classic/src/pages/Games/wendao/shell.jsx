@@ -48,6 +48,20 @@ export {
 
 const RULES_SHEET_ID = 'rules';
 
+const PanelLoading = () => {
+  const { t } = useTranslation();
+  return (
+    <div className='wd-boot-state' role='status'>
+      {t('加载中...')}
+    </div>
+  );
+};
+
+// 加载时保留导航、滚动容器和已挂载的相邻面板。
+export const WendaoSuspense = ({ children }) => (
+  <React.Suspense fallback={<PanelLoading />}>{children}</React.Suspense>
+);
+
 // useWendaoShell 是外壳给板块页面的兼容接口：返回跳转、待办同步与手机壳弹层原语。
 export function useWendaoShell() {
   const shell = useContext(WendaoContext) || {};

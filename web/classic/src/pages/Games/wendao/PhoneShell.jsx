@@ -74,6 +74,7 @@ import { heroEventLines } from './journey/lines';
 import { getChapterText, getKeyText, getNodeText } from './journey/text';
 import { useWendaoState, useWendaoNow } from './store';
 
+const MOTION_LITE_KEY = 'wendao-motion-lite';
 const HERO_SHEET_ID = 'hero';
 const BAG_SHEET_ID = 'bag';
 const AGENDA_SHEET_ID = 'agenda';
@@ -649,6 +650,40 @@ export const WendaoPhoneShell = ({
 }) => {
   const { t } = useTranslation();
   const outerLocale = useContext(LocaleContext);
+  const [motionQuery] = useState(() =>
+    globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)'),
+  );
+  const [reducedMotion, setReducedMotion] = useState(!!motionQuery?.matches);
+  const [lite, setLite] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem(MOTION_LITE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!motionQuery) return;
+    const sync = () => setReducedMotion(motionQuery.matches);
+    sync();
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', sync);
+      return () => motionQuery.removeEventListener?.('change', sync);
+    }
+    motionQuery.addListener?.(sync);
+    return () => motionQuery.removeListener?.(sync);
+  }, [motionQuery]);
+
+  const motionLite = reducedMotion || lite;
+  const toggleMotion = () => {
+    setLite(!lite);
+    try {
+      globalThis.localStorage?.setItem(MOTION_LITE_KEY, String(!lite));
+    } catch {
+      // 禁用存储时仍保留本次会话的选择。
+    }
+  };
+
   const {
     symbol,
     agenda,
@@ -778,7 +813,9 @@ export const WendaoPhoneShell = ({
             {immersiveNode}
           </div>
         )}
-        <WinBanner symbol={symbol} contained />
+        {typeof document !== 'undefined' && (
+          <WinBanner symbol={symbol} contained />
+        )}
         {toasts.length > 0 && (
           <div
             className='wd-toast-stack'
@@ -799,7 +836,12 @@ export const WendaoPhoneShell = ({
         )}
       </div>
 
-      <TopHud minimal={!showChrome} />
+      <TopHud
+        minimal={!showChrome}
+        motionLite={motionLite}
+        reducedMotion={reducedMotion}
+        onToggleMotion={toggleMotion}
+      />
       {showChrome && <ContextStrip />}
       {children}
       {showChrome && <BottomDock />}
@@ -909,6 +951,7 @@ export const WendaoPhoneShell = ({
       <div
         className={`wd-page wd-phone${showChrome ? ' has-chrome' : ''}`}
         data-testid='wendao-phone-shell'
+        data-motion={motionLite ? 'lite' : 'standard'}
       >
         {ConfigProvider ? (
           <ConfigProvider

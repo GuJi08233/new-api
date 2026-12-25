@@ -22,7 +22,7 @@ import { Button, Checkbox } from '@douyinfe/semi-ui';
 import { Clock, Compass, Flame, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoConfirm } from '../wendao/confirm';
-import ExpeditionPanel from './ExpeditionPanel';
+import { WendaoSuspense } from '../wendao/shell';
 import {
   Bar,
   CostChips,
@@ -32,6 +32,8 @@ import {
   realmLabel,
   useSectText,
 } from './parts';
+
+const ExpeditionPanel = React.lazy(() => import('./ExpeditionPanel'));
 
 const clampMissionChance = (chance) => Math.min(Math.max(chance, 10), 95);
 
@@ -315,13 +317,15 @@ const Missions = ({ sect, now, busy, act, occupied = [] }) => {
       </div>
 
       {mode === 'expedition' ? (
-        <ExpeditionPanel
-          sect={sect}
-          now={now}
-          busy={busy}
-          act={act}
-          occupied={occupied}
-        />
+        <WendaoSuspense>
+          <ExpeditionPanel
+            sect={sect}
+            now={now}
+            busy={busy}
+            act={act}
+            occupied={occupied}
+          />
+        </WendaoSuspense>
       ) : (
         <>
           <h4 className='sc-heading'>

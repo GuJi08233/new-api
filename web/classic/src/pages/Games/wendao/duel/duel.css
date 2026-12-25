@@ -406,7 +406,7 @@
 .wd-map-aura {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation: wd-map-pulse 2.4s ease-in-out infinite;
+  animation: var(--wd-loop, wd-map-pulse 2.4s ease-in-out infinite);
 }
 .wd-map-node.is-traveling .wd-map-aura {
   stroke: var(--wd-gold, var(--wd-acc-fire));

@@ -36,15 +36,10 @@ import { gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../dungeon/parts';
 import { SectTextProvider, useSectText } from '../sect/parts';
-import Sect from '../sect';
-import Cave from './cave/Cave';
-import Abyss from './doufa/Abyss';
-import Journey from './journey';
 import { heroEventLines } from './journey/lines';
-import World from './world/World';
 import { WendaoConfirmProvider, useWendaoConfirm } from './confirm';
 import WendaoPhoneShell from './PhoneShell';
-import { WendaoLayout, useWendaoPart } from './shell';
+import { WendaoLayout, WendaoSuspense, useWendaoPart } from './shell';
 import {
   VALID_PARTS,
   WendaoPanelContext,
@@ -53,6 +48,8 @@ import {
 } from './store';
 import '../sect/sect.css';
 import './journey/journey.css';
+
+const Cave = React.lazy(() => import('./cave/Cave'));
 
 const ILLUSTRATION_SIZE = { width: 120, height: 120 };
 const TOAST_TTL_MS = 2800;
@@ -226,16 +223,18 @@ export const CaveStage = () => {
             </button>
           </div>
         )}
-        <Cave
-          info={info}
-          hero={heroState.hero}
-          res={heroState.res}
-          pills={heroState.pills}
-          rare={heroState.rare}
-          busy={busy}
-          act={act}
-          focus={focus?.part === 'cave' ? focus : null}
-        />
+        <WendaoSuspense>
+          <Cave
+            info={info}
+            hero={heroState.hero}
+            res={heroState.res}
+            pills={heroState.pills}
+            rare={heroState.rare}
+            busy={busy}
+            act={act}
+            focus={focus?.part === 'cave' ? focus : null}
+          />
+        </WendaoSuspense>
         {error && <StageMessage kind={ERROR_KIND}>{error}</StageMessage>}
       </div>
     </WendaoLayout>
@@ -243,11 +242,11 @@ export const CaveStage = () => {
 };
 
 const PART_COMPONENTS = {
-  journey: Journey,
+  journey: React.lazy(() => import('./journey')),
   cave: CaveStage,
-  world: World,
-  sect: Sect,
-  abyss: Abyss,
+  world: React.lazy(() => import('./world/World')),
+  sect: React.lazy(() => import('../sect')),
+  abyss: React.lazy(() => import('./doufa/Abyss')),
 };
 
 const KeepAlivePanel = React.memo(function KeepAlivePanel({
@@ -260,8 +259,9 @@ const KeepAlivePanel = React.memo(function KeepAlivePanel({
   const onRef = useCallback(
     (node) => {
       panelRefs.current[panelKey] = node;
+      if (!node) delete scrollPosRef.current[panelKey];
     },
-    [panelKey, panelRefs],
+    [panelKey, panelRefs, scrollPosRef],
   );
   const onScroll = useCallback(
     (event) => {
@@ -285,7 +285,9 @@ const KeepAlivePanel = React.memo(function KeepAlivePanel({
         aria-hidden={!isActive}
         onScroll={onScroll}
       >
-        <Component />
+        <WendaoSuspense>
+          <Component />
+        </WendaoSuspense>
       </section>
     </WendaoPanelContext.Provider>
   );
@@ -295,25 +297,38 @@ export const KeepAliveStage = ({
   activePanelRef,
   components = PART_COMPONENTS,
 }) => {
-  const { part, mountedParts } = useWendaoState();
+  const { part, combatLock } = useWendaoState();
+  // Store 记录访问历史，舞台只挂载当前板块和一个备用板块。
+  const [{ active, standby }, setPanels] = useState({
+    active: part,
+    standby: null,
+  });
+  if (part !== active) {
+    if (!combatLock) {
+      setPanels({ active: part, standby: active });
+    } else if (part !== standby) {
+      // 外部路由变化时先让目标待命。战斗板块失活会卸载 PhoneOverlay 并提前解锁。
+      setPanels({ active, standby: part });
+    }
+  }
   const panelRefs = useRef({});
   const scrollPosRef = useRef({});
 
   useLayoutEffect(() => {
-    const activeEl = panelRefs.current[part] || null;
+    const activeEl = panelRefs.current[active] || null;
     if (activePanelRef) activePanelRef.current = activeEl;
-    if (activeEl && typeof scrollPosRef.current[part] === 'number') {
-      activeEl.scrollTop = scrollPosRef.current[part];
+    if (activeEl && typeof scrollPosRef.current[active] === 'number') {
+      activeEl.scrollTop = scrollPosRef.current[active];
     }
-  }, [activePanelRef, part, mountedParts, components]);
+  }, [activePanelRef, active, components]);
 
   return (
     <main className='wd-stage' data-testid='wendao-stage'>
       {VALID_PARTS.map((key) => {
-        if (!mountedParts.has(key)) return null;
+        if (key !== active && key !== standby) return null;
         const PartComponent = components[key];
         if (!PartComponent) return null;
-        const isActive = part === key;
+        const isActive = active === key;
         return (
           <KeepAlivePanel
             key={key}
