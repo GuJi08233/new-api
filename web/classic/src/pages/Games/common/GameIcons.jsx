@@ -4556,6 +4556,30 @@ export const ShakashakaIcon = createGameIcon('ShakashakaIcon', () => (
   </>
 ));
 
+export const HeyawakeIcon = createGameIcon('HeyawakeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'plan'} x2='0.85' y2='1'>
+        <stop stopColor='#2d8f97' />
+        <stop offset='1' stopColor='#123652' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}plan)`} />
+    <rect x='5' y='5' width='22' height='22' rx='1' fill='#fff6db' />
+    <path d='M12.5 5v22M20 5v22M5 12.5h22M5 20h22' stroke='#bdccc4' />
+    <path d='M5 20h15V5M12.5 20v7M20 12.5h7' stroke='#15374a' strokeWidth='2' />
+    <path d='M13 13h6v6h-6zM6 21h5.5v5H6zM21 6h5v5.5h-5z' fill='#112838' />
+    <circle cx='16.3' cy='23.4' r='1.35' fill='#1c8c8e' />
+    <path
+      d='m7.5 8 1.8-1v4m-1.5 0h3'
+      stroke='#db5837'
+      strokeWidth='1.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4605,6 +4629,7 @@ export const BESPOKE_GAME_ICONS = {
   slant: SlantIcon,
   shikaku: ShikakuIcon,
   shakashaka: ShakashakaIcon,
+  heyawake: HeyawakeIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

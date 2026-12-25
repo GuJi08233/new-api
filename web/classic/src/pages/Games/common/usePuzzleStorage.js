@@ -28,6 +28,7 @@ import {
   PUZZLE_STORAGE_LIMIT,
   createReplayStore,
   readGameStorage,
+  strictPuzzle,
   removeGameStorage,
   writeGameStorage,
 } from './gameStorage';
@@ -286,7 +287,7 @@ export function usePuzzleStorage(
         // A pending button may have waited for a lock while the same
         // answer was re-saved. Its timestamps belong to that new attempt.
         let replaced = false;
-        if (game === 'galaxies' && recovering && scope.memoryReplay !== id) {
+        if (strictPuzzle(game) && recovering && scope.memoryReplay !== id) {
           const expected =
             scope.active === id
               ? scope.activeReplayRaw

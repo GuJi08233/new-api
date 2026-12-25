@@ -786,6 +786,7 @@ const lightweightGames = [
   'slant',
   'shikaku',
   'shakashaka',
+  'heyawake',
   'yahtzee',
   'pyramid',
 ];
@@ -821,6 +822,7 @@ test.each([
   ['slant', '.slant-page button'],
   ['shikaku', '.shikaku-page button'],
   ['shakashaka', '.shakashaka-page button'],
+  ['heyawake', '.hw-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -837,7 +839,7 @@ test.each([
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       if (
-        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka'].includes(
+        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake'].includes(
           game,
         )
       )
@@ -858,7 +860,7 @@ test.each([
     });
     expect(staticControls).toContain(controls);
     if (
-      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka'].includes(
+      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake'].includes(
         game,
       )
     ) {
@@ -874,6 +876,7 @@ test.each([
         slant: 'slant',
         shikaku: 'shikaku',
         shakashaka: 'shakashaka',
+        heyawake: 'hw',
       }[game];
       const targets = {};
       css.walkRules(`.${prefix}-page :where(a, button)`, (rule) => {
@@ -1011,7 +1014,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心五十一款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心五十二款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -1022,7 +1025,7 @@ test('游戏中心五十一款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(51);
+  expect(new Set(gamesToCheck).size).toBe(52);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

@@ -17,8 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+// Strict puzzles compare the canonical serialized replay across tabs.
+export const strictPuzzle = (game) =>
+  game === 'galaxies' || game === 'heyawake';
+
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|shakashaka|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|shakashaka|shikaku|slant|starbattle):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|shakashaka|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|shakashaka|shikaku|slant|starbattle):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -41,9 +45,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        key.startsWith('galaxies:v1:') ||
-        key.startsWith('slant:v1:') ||
-        /^game-replay:v1:\d+:galaxies:/.test(key)) &&
+        /^(?:galaxies|heyawake|slant):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:galaxies|heyawake):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
@@ -90,7 +93,7 @@ function readReplayRecord(target, key, userId, game, now) {
     game === 'battleship' ||
     game === 'dominosa' ||
     game === 'fillomino' ||
-    game === 'galaxies' ||
+    strictPuzzle(game) ||
     game === 'shakashaka' ||
     game === 'shikaku' ||
     game === 'slant' ||
@@ -102,7 +105,7 @@ function readReplayRecord(target, key, userId, game, now) {
       // As with drafts, reject duplicate keys and noncanonical numbers
       // before a locally edited partition can enter the recovery queue.
       if (
-        (game === 'galaxies' || game === 'slant') &&
+        (strictPuzzle(game) || game === 'slant') &&
         JSON.stringify(record) !== raw
       )
         record = null;
@@ -132,7 +135,7 @@ function readReplayRecord(target, key, userId, game, now) {
         Number.isSafeInteger(record.startedAt) &&
         Number.isSafeInteger(record.savedAt) &&
         record.startedAt <= now &&
-        (game !== 'galaxies' ||
+        (!strictPuzzle(game) ||
           (record.startedAt >= 0 && record.savedAt >= record.startedAt)) &&
         record.savedAt <= now))
   )
@@ -155,7 +158,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const ownedRaw = new Map();
   const removed = new Set();
   const volatile =
-    game === 'dominosa' || game === 'galaxies' || game === 'slant'
+    game === 'dominosa' || strictPuzzle(game) || game === 'slant'
       ? new Set()
       : null;
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
@@ -187,7 +190,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
       try {
         const serialized = JSON.stringify(record);
         if (
-          game === 'galaxies' &&
+          strictPuzzle(game) &&
           (serialized.length > PUZZLE_STORAGE_LIMIT ||
             !Number.isSafeInteger(startedAt) ||
             startedAt < 0 ||
