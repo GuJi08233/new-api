@@ -189,6 +189,10 @@ func actHero(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	if action.Type == "shake_fortune_tree" && (strings.TrimSpace(action.RequestId) == "" || (input.Count != nil && action.Count != 1)) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	hasGrade := input.Grade != nil
 	hasIndex := input.Index != nil
 	if hasGrade {
@@ -214,6 +218,10 @@ func actHero(c *gin.Context) {
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	// 聚宝树还要按 UTC 日保留三次请求编号，编号本身不参与通用收据摘要。
+	if action.Type == "shake_fortune_tree" {
+		action.RequestId = requestId
 	}
 	var seed uint64
 	isFight := requiresDuelVersion || action.Type == "tower"
@@ -287,6 +295,9 @@ func actHero(c *gin.Context) {
 			if action.Type == "shake_spirit_tree" && requestId != "" {
 				save.Receipt(requestId).SpiritTree = evs
 			}
+			if action.Type == "shake_fortune_tree" {
+				save.Receipt(requestId).FortuneTree = evs
+			}
 			if action.Type == "tree_dew" && requestId != "" {
 				save.Receipt(requestId).SpiritTreeDew = evs
 			}
@@ -344,6 +355,9 @@ func actHero(c *gin.Context) {
 		if receipt := save.Receipt(requestId); receipt != nil {
 			if action.Type == "shake_spirit_tree" && receipt.SpiritTree != nil {
 				view["events"] = receipt.SpiritTree
+			}
+			if action.Type == "shake_fortune_tree" && receipt.FortuneTree != nil {
+				view["events"] = receipt.FortuneTree
 			}
 			if action.Type == "tree_dew" && receipt.SpiritTreeDew != nil {
 				view["events"] = receipt.SpiritTreeDew

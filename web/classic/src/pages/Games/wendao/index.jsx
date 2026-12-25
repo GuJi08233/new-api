@@ -32,7 +32,11 @@ import {
 } from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
-import { gamePostOnce } from '../common/api';
+import {
+  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { playSound } from '../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../dungeon/parts';
 import { SectTextProvider, useSectText } from '../sect/parts';
@@ -62,6 +66,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'shake_spirit_tree',
   'forge_temper',
   'heart_mirror_choose',
+  'shake_fortune_tree',
   'claim_spark',
   'open_meridian',
   'reset_meridians',
@@ -93,6 +98,8 @@ export const CaveStage = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
   const busyRef = useRef(false);
+  const fortuneReceipt = useRef(null);
+  const fortuneUsed = heroState.hero?.fortune_tree?.used;
 
   useEffect(() => {
     if (!heroState.loaded && !heroState.loading && !heroState.error) {
@@ -107,11 +114,27 @@ export const CaveStage = () => {
       setBusy(true);
       setError('');
       try {
+        const body = { action, ...fields };
+        // 自动重试和随后读档都断网时，手动重试仍是同一摇。已同步到下一摇或次日才换号。
+        if (action === 'shake_fortune_tree') {
+          body.request_id = requestReceiptFor(
+            fortuneReceipt,
+            `${fields.expected_day}:${fortuneUsed}`,
+          );
+        }
         const response = await gamePostOnce(
           '/api/game/wendao/hero/action',
-          { action, ...fields },
+          body,
           t,
         );
+        if (
+          action === 'shake_fortune_tree' &&
+          !response.auth &&
+          !response.limited &&
+          (response.data || response.error)
+        ) {
+          settleRequestReceipt(fortuneReceipt, response);
+        }
         if (!response.data) {
           playSound('error');
           setNotice(null);
@@ -128,10 +151,13 @@ export const CaveStage = () => {
         }
         refreshAgenda();
         if (data.events?.length) {
-          // 灵树收获和心魔镜评语由各自的卡片呈现。只有附带闭关、孵化等事件时才生成通用提示。
+          // 灵树、聚宝树收获与心魔镜评语由各自的卡片呈现。只有附带闭关、孵化等事件时才生成通用提示。
           if (
             data.events.every(
-              (ev) => ev.k === 'spirit_tree' || ev.k === 'heart_mirror',
+              (ev) =>
+                ev.k === 'spirit_tree' ||
+                ev.k === 'heart_mirror' ||
+                ev.k === 'fortune_tree',
             )
           ) {
             setNotice(null);
@@ -154,6 +180,7 @@ export const CaveStage = () => {
       }
     },
     [
+      fortuneUsed,
       notify,
       patchState,
       refreshAgenda,

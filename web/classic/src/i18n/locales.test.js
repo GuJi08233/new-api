@@ -3160,3 +3160,61 @@ test('仙盟星盘的七语言尾部键一致且非中文译文不残留中文',
     }
   }
 });
+
+test('Fortune Tree keys follow the game block and match in all seven locales', () => {
+  const prefix = 'wendao.fortuneTree.';
+  const fields = [
+    'title',
+    'preview',
+    'next',
+    'golden',
+    'remaining',
+    'shake',
+    'done',
+    'receipt',
+    'drop.stone',
+    'drop.herb',
+    'drop.ore',
+    'drop.exp',
+    'full',
+    'bottleneck',
+    'reset',
+    'syncing',
+    'refresh',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const key of keys) {
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      const field = key.slice(prefix.length);
+      const variables =
+        field === 'remaining'
+          ? ['limit', 'n']
+          : field === 'receipt' || field.startsWith('drop.')
+            ? ['n']
+            : [];
+      expect(interpolationMultiset(value), context).toEqual(variables);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(value, context).not.toMatch(
+          /灵|靈|聚宝|聚寶|摇|搖|双倍|雙倍|金叶|金葉|闭关|閉關|修为|库房|庫房|玄铁|剩余|剩餘/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

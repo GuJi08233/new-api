@@ -14004,6 +14004,23 @@
     "wendao.astrolabe.reward": "灵石 +{{stone}} · 灵草 +{{herb}} · 贡献 +{{contribution}}",
     "wendao.astrolabe.todayDone": "今日星火已入盘，明日再来。",
     "wendao.astrolabe.todayHint": "每个 UTC 日可免费注灵一次。本周注灵后即可领取已达成的星辉礼。",
-    "wendao.astrolabe.refresh": "刷新星盘"
+    "wendao.astrolabe.refresh": "刷新星盘",
+    "wendao.fortuneTree.title": "灵脉聚宝树",
+    "wendao.fortuneTree.preview": "第 3 摇 · 金叶双倍",
+    "wendao.fortuneTree.next": "下一摇 · 金叶双倍",
+    "wendao.fortuneTree.golden": "金叶瑞兆 · 2× 落宝",
+    "wendao.fortuneTree.remaining": "剩余 {{n}} / {{limit}} 次",
+    "wendao.fortuneTree.shake": "摇动灵树",
+    "wendao.fortuneTree.done": "今日已摇完",
+    "wendao.fortuneTree.receipt": "第 {{n}} 摇",
+    "wendao.fortuneTree.drop.stone": "灵石 +{{n}}",
+    "wendao.fortuneTree.drop.herb": "灵草 +{{n}}",
+    "wendao.fortuneTree.drop.ore": "玄铁 +{{n}}",
+    "wendao.fortuneTree.drop.exp": "闭关修为露 · 修为 +{{n}}",
+    "wendao.fortuneTree.full": "库房已满",
+    "wendao.fortuneTree.bottleneck": "修为已至瓶颈",
+    "wendao.fortuneTree.reset": "每日免费 3 摇 · 00:00 UTC 恢复",
+    "wendao.fortuneTree.syncing": "同步中…",
+    "wendao.fortuneTree.refresh": "刷新今日次数"
   }
 }

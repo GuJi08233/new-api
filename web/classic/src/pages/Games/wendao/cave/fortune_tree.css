@@ -1,0 +1,220 @@
+.wd-fortune-tree {
+  --ft-gold-ink: color-mix(in srgb, var(--wd-gold) 60%, var(--wd-ink));
+  display: grid;
+  grid-template-columns: clamp(84px, 32%, 148px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px 10px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 35%, var(--wd-line));
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 12% 55%, var(--wd-jade-soft), transparent 180px),
+    linear-gradient(130deg, var(--wd-paper), var(--wd-paper-2));
+  color: var(--wd-ink);
+  font: 13px/1.4 sans-serif;
+}
+
+.wd-ft-art {
+  position: relative;
+}
+
+.wd-ft-art svg {
+  display: block;
+  width: 100%;
+}
+
+.wd-ft-body {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.wd-ft-body h3 {
+  margin: 0;
+  font: 700 17px/1.3 var(--wd-serif);
+  letter-spacing: 0.04em;
+}
+
+.wd-ft-badge {
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 55%, transparent);
+  border-radius: 12px;
+  color: var(--ft-gold-ink);
+  background: var(--wd-gold-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wd-ft-badge.is-next {
+  border-color: var(--wd-gold);
+  box-shadow: 0 0 0 3px var(--wd-gold-soft);
+}
+
+.wd-ft-progress,
+.wd-ft-beads,
+.wd-ft-footer,
+.wd-ft-receipt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-ft-beads {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.wd-ft-leaf {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--wd-jade);
+  background: var(--wd-jade-soft);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.wd-ft-leaf:last-child {
+  color: var(--wd-gold);
+  background: var(--wd-gold-soft);
+}
+
+.wd-ft-leaf::before,
+.wd-ft-shaking::before,
+.wd-ft-shaking::after {
+  content: '';
+  width: 11px;
+  height: 12px;
+  border-radius: 90% 0 90% 0;
+  background: linear-gradient(
+    135deg,
+    currentColor 45%,
+    var(--wd-paper) 50%,
+    currentColor 55%
+  );
+}
+
+.wd-ft-leaf.is-spent {
+  background: transparent;
+  color: var(--wd-line-2);
+}
+
+.wd-ft-shake {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  cursor: pointer;
+  font: 700 14px/1.4 var(--wd-serif);
+  touch-action: manipulation;
+}
+
+.wd-ft-shake:enabled:hover {
+  background: var(--wd-red-btn-hover);
+}
+
+.wd-ft-shake:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
+.wd-ft-shake:disabled {
+  cursor: default;
+  background: var(--wd-paper-3);
+  color: var(--wd-ink-2);
+}
+
+.wd-ft-footer {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  border-top: 1px solid var(--wd-line);
+  padding-top: 8px;
+}
+
+.wd-ft-receipt:empty {
+  display: none;
+}
+
+.wd-ft-receipt strong {
+  color: var(--ft-gold-ink);
+  font-size: 14px;
+}
+
+.wd-ft-shaking {
+  transform-origin: 50% 86%;
+  animation: wd-ft-rock 460ms ease-in-out 1;
+}
+
+.wd-ft-shaking::before,
+.wd-ft-shaking::after {
+  position: absolute;
+  top: 34%;
+  left: 16%;
+  color: var(--wd-gold);
+  opacity: 0;
+  animation: wd-ft-fall 620ms ease-out 1;
+}
+
+.wd-ft-shaking::after {
+  left: 76%;
+  animation-delay: 85ms;
+}
+
+@keyframes wd-ft-rock {
+  20%,
+  60% {
+    transform: rotate(-6deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes wd-ft-fall {
+  15% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-8px, 30px) rotate(110deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, 52px) rotate(170deg);
+  }
+}
+
+[data-motion='lite'] .wd-ft-shaking,
+[data-motion='lite'] .wd-ft-shaking::before,
+[data-motion='lite'] .wd-ft-shaking::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-ft-shaking,
+  .wd-ft-shaking::before,
+  .wd-ft-shaking::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .wd-fortune-tree {
+    gap: 8px 10px;
+    padding: 10px;
+  }
+}

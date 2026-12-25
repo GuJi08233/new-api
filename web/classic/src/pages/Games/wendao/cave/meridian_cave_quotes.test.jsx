@@ -323,3 +323,39 @@ test('灵树等级过期后刷新快照，下次连摇使用新等级与独立�
   expect(post.mock.calls[1][1].request_id).not.toBe(first.request_id);
   expect(ctx.patchState).toHaveBeenCalledTimes(1);
 });
+
+test.each([0, 1])(
+  '聚宝树断网后同步到已摇 %d 次，手动重试只为下一摇换号',
+  async (used) => {
+    const fortune = { day: '2026-12-25', used: 0, remaining: 3, limit: 3 };
+    const ctx = await mountCave(
+      'rooms',
+      { fortune_tree: fortune },
+      { fortune_tree: { ...fortune, used, remaining: 3 - used } },
+    );
+    post.mockReset();
+    post.mockImplementation(async () => {
+      if (post.mock.calls.length <= 2) throw new Error('Network Error');
+      return { data: { success: true, data: { events: [] } } };
+    });
+    const shake = () => rendered.root.findByProps({ className: 'wd-ft-shake' });
+    await click(shake());
+    expect(post).toHaveBeenCalledTimes(2);
+    const first = post.mock.calls[0][1];
+    expect(first).toEqual({
+      action: 'shake_fortune_tree',
+      expected_day: fortune.day,
+      request_id: expect.any(String),
+    });
+    expect(post.mock.calls[1][1]).toEqual(first);
+    expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(ctx.patchState).not.toHaveBeenCalled();
+
+    await click(shake());
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(post.mock.calls[2][1].request_id === first.request_id).toBe(
+      used === 0,
+    );
+    expect(ctx.patchState).toHaveBeenCalledTimes(1);
+  },
+);

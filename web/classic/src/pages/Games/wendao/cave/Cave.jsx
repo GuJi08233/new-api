@@ -46,6 +46,7 @@ import HeartMirrorCard from './HeartMirrorCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
+import FortuneTreeCard from './FortuneTreeCard';
 import SpiritTreeDewCard from '../world/SpiritTreeDewCard';
 import { furnaceClaims, getRoomText, roomEffect } from './text';
 import './cave.css';
@@ -462,6 +463,14 @@ const CaveHeader = React.memo(function CaveHeader({
         <HeartMirrorCard
           mirror={hero.heart_mirror}
           busy={busy || !!hero.battle}
+          act={act}
+        />
+      )}
+      {hero.fortune_tree && (
+        <FortuneTreeCard
+          key={hero.fortune_tree.day}
+          tree={hero.fortune_tree}
+          busy={busy}
           act={act}
         />
       )}

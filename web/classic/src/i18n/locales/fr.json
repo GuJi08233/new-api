@@ -13945,6 +13945,23 @@
     "wendao.astrolabe.reward": "Pierres spirituelles +{{stone}} · herbes +{{herb}} · contribution +{{contribution}}",
     "wendao.astrolabe.todayDone": "Votre étincelle du jour est inscrite. Revenez demain.",
     "wendao.astrolabe.todayHint": "Une infusion gratuite par jour (UTC). Infusez cette semaine pour recevoir les cadeaux débloqués.",
-    "wendao.astrolabe.refresh": "Actualiser l’astrolabe"
+    "wendao.astrolabe.refresh": "Actualiser l’astrolabe",
+    "wendao.fortuneTree.title": "Arbre aux trésors du filon spirituel",
+    "wendao.fortuneTree.preview": "3ᵉ secousse · Feuille d’or ×2",
+    "wendao.fortuneTree.next": "Au prochain coup · Feuille d’or ×2",
+    "wendao.fortuneTree.golden": "Feuille d’or · Butin doublé",
+    "wendao.fortuneTree.remaining": "Reste {{n}} / {{limit}}",
+    "wendao.fortuneTree.shake": "Secouer l’arbre",
+    "wendao.fortuneTree.done": "Terminé pour aujourd’hui",
+    "wendao.fortuneTree.receipt": "Secousse {{n}}",
+    "wendao.fortuneTree.drop.stone": "Pierres spirituelles +{{n}}",
+    "wendao.fortuneTree.drop.herb": "Herbes spirituelles +{{n}}",
+    "wendao.fortuneTree.drop.ore": "Fer noir +{{n}}",
+    "wendao.fortuneTree.drop.exp": "Rosée de méditation · Cultivation +{{n}}",
+    "wendao.fortuneTree.full": "Réserve pleine",
+    "wendao.fortuneTree.bottleneck": "Plafond de cultivation atteint",
+    "wendao.fortuneTree.reset": "3 essais gratuits par jour · Retour à 00:00 UTC",
+    "wendao.fortuneTree.syncing": "Actualisation…",
+    "wendao.fortuneTree.refresh": "Actualiser les essais du jour"
   }
 }

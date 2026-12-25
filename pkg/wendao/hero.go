@@ -44,6 +44,7 @@ type Hero struct {
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
 	SpiritTreeDew *SpiritTreeDewState `json:"spirit_tree_dew,omitempty"`
+	FortuneTree   *FortuneTreeState   `json:"fortune_tree,omitempty"`
 	Spark         *SparkState         `json:"spark,omitempty"`
 	// 奇闻志按 UTC 日盖章，篇目和赏格的收录进度永久保留。
 	GazetteDay       string `json:"gazette_day,omitempty"`
@@ -712,6 +713,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
+	if a.Type == "shake_fortune_tree" {
+		if err := h.checkFortuneTree(a, now); err != nil {
+			return nil, err
+		}
+	}
 	// 晨露按 UTC 日校验，过期页面不能先推进闭关或每日状态。
 	if a.Type == "tree_dew" {
 		day := spiritTreeDewDay(now)
@@ -871,6 +877,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.openCurioBox(s, curio, now)
 	case "shake_spirit_tree":
 		more, err = h.shakeSpiritTree(s, a, now, day)
+	case "shake_fortune_tree":
+		more = h.shakeFortuneTree(s, a, now)
 	case "tree_dew":
 		more, err = h.waterSpiritTree(s, a, now)
 	case "heart_mirror_choose":
@@ -1690,6 +1698,7 @@ type HeroView struct {
 	SpiritTree    SpiritTreeView    `json:"spirit_tree"`
 	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
 	Gazette       GazetteView       `json:"gazette"`
+	FortuneTree   *FortuneTreeView  `json:"fortune_tree,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`
@@ -1870,6 +1879,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		SpiritTree:    h.SpiritTreeView(now, day),
 		SpiritTreeDew: h.SpiritTreeDewView(now),
 		Gazette:       h.GazetteView(s, now),
+		FortuneTree:   h.FortuneTreeView(now),
 		Spark:         h.sparkView(now, day),
 		TreasureShop:  h.treasureShopView(s, day),
 		CurioBox:      h.CurioBoxView(now),

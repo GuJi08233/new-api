@@ -13965,6 +13965,23 @@
     "wendao.astrolabe.reward": "Духовные камни +{{stone}} · травы +{{herb}} · вклад +{{contribution}}",
     "wendao.astrolabe.todayDone": "Искра дня уже в круге. Возвращайтесь завтра.",
     "wendao.astrolabe.todayHint": "Раз в сутки по UTC можно бесплатно внести сияние. Внесите его на этой неделе, чтобы получить доступные дары.",
-    "wendao.astrolabe.refresh": "Обновить астролябию"
+    "wendao.astrolabe.refresh": "Обновить астролябию",
+    "wendao.fortuneTree.title": "Древо сокровищ духовной жилы",
+    "wendao.fortuneTree.preview": "3-я встряска · Золотой лист ×2",
+    "wendao.fortuneTree.next": "Далее · Золотой лист ×2",
+    "wendao.fortuneTree.golden": "Золотой лист · Двойная добыча",
+    "wendao.fortuneTree.remaining": "Осталось {{n}} из {{limit}}",
+    "wendao.fortuneTree.shake": "Потрясти древо",
+    "wendao.fortuneTree.done": "На сегодня всё",
+    "wendao.fortuneTree.receipt": "Встряска {{n}}",
+    "wendao.fortuneTree.drop.stone": "Духовные камни +{{n}}",
+    "wendao.fortuneTree.drop.herb": "Духовные травы +{{n}}",
+    "wendao.fortuneTree.drop.ore": "Тёмное железо +{{n}}",
+    "wendao.fortuneTree.drop.exp": "Роса медитации · Культивация +{{n}}",
+    "wendao.fortuneTree.full": "Хранилище заполнено",
+    "wendao.fortuneTree.bottleneck": "Достигнут предел культивации",
+    "wendao.fortuneTree.reset": "3 бесплатные попытки в день · Сброс в 00:00 UTC",
+    "wendao.fortuneTree.syncing": "Обновление…",
+    "wendao.fortuneTree.refresh": "Обновить попытки на сегодня"
   }
 }

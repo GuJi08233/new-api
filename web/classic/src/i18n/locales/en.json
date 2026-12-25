@@ -14059,6 +14059,23 @@
     "wendao.astrolabe.reward": "Spirit stones +{{stone}} · herbs +{{herb}} · contribution +{{contribution}}",
     "wendao.astrolabe.todayDone": "Today’s spark is in the chart. Return tomorrow.",
     "wendao.astrolabe.todayHint": "Infuse for free once per UTC day. Infuse this week to claim unlocked gifts.",
-    "wendao.astrolabe.refresh": "Refresh astrolabe"
+    "wendao.astrolabe.refresh": "Refresh astrolabe",
+    "wendao.fortuneTree.title": "Spirit Vein Fortune Tree",
+    "wendao.fortuneTree.preview": "3rd shake · Golden Leaf ×2",
+    "wendao.fortuneTree.next": "Next shake · Golden Leaf ×2",
+    "wendao.fortuneTree.golden": "Golden Leaf · Double drops",
+    "wendao.fortuneTree.remaining": "{{n}} / {{limit}} left",
+    "wendao.fortuneTree.shake": "Shake the Tree",
+    "wendao.fortuneTree.done": "Done for today",
+    "wendao.fortuneTree.receipt": "Shake {{n}}",
+    "wendao.fortuneTree.drop.stone": "Spirit Stones +{{n}}",
+    "wendao.fortuneTree.drop.herb": "Spirit Herbs +{{n}}",
+    "wendao.fortuneTree.drop.ore": "Dark Iron +{{n}}",
+    "wendao.fortuneTree.drop.exp": "Cultivation Dew · Cultivation +{{n}}",
+    "wendao.fortuneTree.full": "Storehouse full",
+    "wendao.fortuneTree.bottleneck": "Cultivation at its limit",
+    "wendao.fortuneTree.reset": "3 free shakes daily · Resets at 00:00 UTC",
+    "wendao.fortuneTree.syncing": "Refreshing…",
+    "wendao.fortuneTree.refresh": "Refresh today’s shakes"
   }
 }

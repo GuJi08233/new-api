@@ -13905,6 +13905,23 @@
     "wendao.astrolabe.reward": "れいせき +{{stone}} · やくそう +{{herb}} · こうけんポイント +{{contribution}}",
     "wendao.astrolabe.todayDone": "きょうのチャージはおわりです。またあした！",
     "wendao.astrolabe.todayHint": "UTCで1にち1かい、ただでチャージできます。こんしゅうチャージすると、アンロックしたギフトをうけとれます。",
-    "wendao.astrolabe.refresh": "アストロラーベをこうしん"
+    "wendao.astrolabe.refresh": "アストロラーベをこうしん",
+    "wendao.fortuneTree.title": "霊脈の宝樹",
+    "wendao.fortuneTree.preview": "3回目は金の葉で2倍",
+    "wendao.fortuneTree.next": "次は金の葉で2倍",
+    "wendao.fortuneTree.golden": "金の葉の吉兆・報酬2倍",
+    "wendao.fortuneTree.remaining": "残り {{n}} / {{limit}} 回",
+    "wendao.fortuneTree.shake": "霊樹を揺らす",
+    "wendao.fortuneTree.done": "本日分は終了",
+    "wendao.fortuneTree.receipt": "{{n}}回目",
+    "wendao.fortuneTree.drop.stone": "霊石 +{{n}}",
+    "wendao.fortuneTree.drop.herb": "霊草 +{{n}}",
+    "wendao.fortuneTree.drop.ore": "玄鉄 +{{n}}",
+    "wendao.fortuneTree.drop.exp": "修練の露・修為 +{{n}}",
+    "wendao.fortuneTree.full": "蔵がいっぱいです",
+    "wendao.fortuneTree.bottleneck": "修為が上限に達しました",
+    "wendao.fortuneTree.reset": "毎日3回無料・UTC 00:00 に回復",
+    "wendao.fortuneTree.syncing": "更新中…",
+    "wendao.fortuneTree.refresh": "本日の回数を更新"
   }
 }

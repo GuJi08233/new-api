@@ -14433,6 +14433,23 @@
     "wendao.astrolabe.reward": "Linh thạch +{{stone}} · linh thảo +{{herb}} · cống hiến +{{contribution}}",
     "wendao.astrolabe.todayDone": "Tia lửa hôm nay đã vào tinh bàn. Hẹn ngày mai.",
     "wendao.astrolabe.todayHint": "Mỗi ngày (UTC) được rót miễn phí một lần. Rót trong tuần này để nhận quà đã mở khóa.",
-    "wendao.astrolabe.refresh": "Làm mới tinh bàn"
+    "wendao.astrolabe.refresh": "Làm mới tinh bàn",
+    "wendao.fortuneTree.title": "Cây Tụ Bảo Linh Mạch",
+    "wendao.fortuneTree.preview": "Lần thứ 3 · Lá vàng ×2",
+    "wendao.fortuneTree.next": "Lần kế tiếp · Lá vàng ×2",
+    "wendao.fortuneTree.golden": "Điềm lành lá vàng · Thưởng gấp đôi",
+    "wendao.fortuneTree.remaining": "Còn {{n}} / {{limit}} lượt",
+    "wendao.fortuneTree.shake": "Rung linh thụ",
+    "wendao.fortuneTree.done": "Hôm nay đã hết lượt",
+    "wendao.fortuneTree.receipt": "Lần rung {{n}}",
+    "wendao.fortuneTree.drop.stone": "Linh thạch +{{n}}",
+    "wendao.fortuneTree.drop.herb": "Linh thảo +{{n}}",
+    "wendao.fortuneTree.drop.ore": "Huyền thiết +{{n}}",
+    "wendao.fortuneTree.drop.exp": "Sương bế quan · Tu vi +{{n}}",
+    "wendao.fortuneTree.full": "Kho đã đầy",
+    "wendao.fortuneTree.bottleneck": "Tu vi đã đạt giới hạn",
+    "wendao.fortuneTree.reset": "3 lượt miễn phí mỗi ngày · Hồi lúc 00:00 UTC",
+    "wendao.fortuneTree.syncing": "Đang cập nhật…",
+    "wendao.fortuneTree.refresh": "Cập nhật lượt hôm nay"
   }
 }
