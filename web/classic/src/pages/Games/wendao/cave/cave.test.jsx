@@ -677,6 +677,9 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(
       rendered.root.findByProps({ 'data-testid': 'meridian-star-chart' }),
     ).toBeTruthy();
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'meridian-resonance-panel' }),
+    ).toBeTruthy();
 
     // 默认选中 ren（1/3 重），点击「贯通此脉」触发 open_meridian
     const openBtn = rendered.root.findByProps({
@@ -791,6 +794,30 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(rowText).toContain('自然闭关 +20%');
     expect(rowText).toContain('锻造高品福缘 +8%');
     expect(textOf(rendered.root)).toContain('经脉 20%');
+
+    const resonating = {
+      ...sheet,
+      rate: [...sheet.rate, { key: 'meridian_resonance', n: 5 }],
+      meridian: {
+        ...sheet.meridian,
+        levels: { ...sheet.meridian.levels, du: 1 },
+        total_levels: 6,
+      },
+    };
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <StatSheet
+            sheet={resonating}
+            rate={114}
+            hp={160}
+            mods={{ damage: 25, ward: 0 }}
+          />,
+        ),
+      );
+    });
+    expect(textOf(rendered.root)).toContain('经脉 25%');
+    expect(textOf(rendered.root)).toContain('自然闭关 +20%');
   });
 
   test('圣兽按视图显示觉醒消耗与规则增幅，首阶提交显式 0，后续提交当前阶数', async () => {
@@ -1709,6 +1736,9 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     const baseHero = makeHero();
     const hero = {
       ...baseHero,
+      tide: { tide: { effect_key: 'beast', bonus_pct: 25 } },
+      beast_bonds: { summary: { feed_exp_pct: 10 } },
+      meridian_resonance: { summary: { feed_exp_pct: 5 } },
       beasts: [
         {
           ...baseHero.beasts[0],
@@ -1737,6 +1767,8 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
       );
     });
 
+    // 灵潮先取整，再叠加羁绊和共鸣。50 × 1.25 → 63，63 × 1.15 → 72。
+    expect(textOf(rendered.root)).toContain('灵草 29、聚气丹 72、培元丹 130');
     // 默认使用灵草一键喂满剩余 4 次
     const batchBtn = rendered.root.findByProps({
       'data-testid': 'beast-feed-batch-1',

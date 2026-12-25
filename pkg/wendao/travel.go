@@ -106,6 +106,10 @@ func (h *Hero) TravelRateAt(s *Sect, region int, day string) TravelRate {
 			rate.Essence = int(math.Round(float64(rate.Essence) * mult))
 		}
 	}
+	if bonus := h.MeridianResonanceBonus().TravelPct; bonus > 0 {
+		mult := 1 + float64(bonus)/100
+		rate.Res.Stone = int(math.Round(float64(rate.Res.Stone) * mult))
+	}
 	if bonus := TideTravelLootPct(day) + h.divinationBonus(day, "travel"); bonus > 0 {
 		mult := 1 + float64(bonus)/100
 		rate.Exp *= mult

@@ -43,6 +43,7 @@ import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
 import MeridianPanel from './MeridianPanel';
+import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
 import { furnaceClaims, getRoomText, roomEffect } from './text';
 import './cave.css';
@@ -597,14 +598,17 @@ const Cave = ({
         />
       )}
       {view === 'meridian' && (
-        <MeridianPanel
-          info={info}
-          hero={hero}
-          res={res}
-          pills={pills}
-          busy={busy}
-          act={act}
-        />
+        <>
+          <MeridianPanel
+            info={info}
+            hero={hero}
+            res={res}
+            pills={pills}
+            busy={busy}
+            act={act}
+          />
+          <MeridianResonancePanel hero={hero} />
+        </>
       )}
     </div>
   );

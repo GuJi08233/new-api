@@ -216,7 +216,8 @@ func (h *Hero) BasinView(now int64) *BasinView {
 	}
 	v.BasinAt = h.BasinAt
 	v.ThemeBonusPct = h.CaveThemeBonusPct()
-	v.Rates = BasinRates(totalLevels, h.Realm, v.ThemeBonusPct)
+	resonanceBonus := h.MeridianResonanceBonus().BasinPct
+	v.Rates = BasinRates(totalLevels, h.Realm, v.ThemeBonusPct+resonanceBonus)
 	var elapsed int64
 	if h.BasinAt > 0 && now > h.BasinAt {
 		elapsed = min(now-h.BasinAt, BasinCapSeconds)

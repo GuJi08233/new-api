@@ -64,6 +64,7 @@ func journeyInfo() gin.H {
 		"refine":                wendao.RefineRulesOf(),
 		"equip":                 wendao.EquipRulesOf(),
 		"meridian":              wendao.MeridianRulesOf(),
+		"meridian_resonance":    wendao.MeridianResonanceRulesOf(),
 		"tide":                  wendao.TideRulesOf(),
 		"arm_comprehend":        wendao.ArmComprehendRulesOf(),
 		"elixir":                wendao.ElixirRulesOf(),
@@ -317,19 +318,22 @@ func actHero(c *gin.Context) {
 				view["events"] = sparkEvents(receipt.Spark)
 			}
 		}
-		common.ApiSuccess(c, view)
-		return
-	}
-	if err != nil {
+	} else if err != nil {
 		respondSectError(c, err)
 		return
+	} else {
+		if evs == nil {
+			evs = []wendao.Ev{}
+		}
+		view["events"] = evs
+		if action.Type == "claim_spark" {
+			view["events"] = sparkEvents(evs)
+		}
 	}
-	if evs == nil {
-		evs = []wendao.Ev{}
-	}
-	view["events"] = evs
-	if action.Type == "claim_spark" {
-		view["events"] = sparkEvents(evs)
+	// 世界页会保留各地的收益预览。贯通、散功和重试都要同步更新，已出发的游历仍用原快照。
+	if action.Type == "open_meridian" || action.Type == "reset_meridians" {
+		view["travel"] = current.TravelView(now)
+		view["meditation"] = current.MeditationView(now)
 	}
 	common.ApiSuccess(c, view)
 }

@@ -219,7 +219,7 @@ func (h *Hero) BeastBondCultivationBonus() BeastBondCultivationBonus {
 
 func (h *Hero) beastFeedExpAt(baseExp int, day string) int {
 	exp := BeastFeedExpAt(baseExp, day)
-	pct := h.BeastBondCultivationBonus().FeedExpPct
+	pct := h.BeastBondCultivationBonus().FeedExpPct + h.MeridianResonanceBonus().FeedExpPct
 	if pct <= 0 || exp <= 0 {
 		return exp
 	}

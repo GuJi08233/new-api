@@ -12,9 +12,10 @@ type Meditation struct {
 // MeditationProgress 是当前打坐地点与速度；灵脉倍率只作用于按时间结算的修为。
 type MeditationProgress struct {
 	Meditation
-	BonusPct int     `json:"bonus_pct"`
-	BaseRate float64 `json:"base_rate"`
-	Rate     float64 `json:"rate"`
+	BonusPct     int     `json:"bonus_pct"`
+	ResonancePct int     `json:"resonance_pct,omitempty"`
+	BaseRate     float64 `json:"base_rate"`
+	Rate         float64 `json:"rate"`
 }
 
 // MeditationView 是世界地图的灵脉状态与当前速度。Rates 按各地域灵脉计算，不改变已经结算的修为。
@@ -67,7 +68,7 @@ func (h *Hero) meditationProgress(s *Sect, day string) *MeditationProgress {
 	if h.Meditation == nil {
 		return nil
 	}
-	return &MeditationProgress{Meditation: *h.Meditation, BonusPct: MeditationBonus(h.Meditation.Region),
+	return &MeditationProgress{Meditation: *h.Meditation, BonusPct: MeditationBonus(h.Meditation.Region), ResonancePct: h.MeridianResonanceCultivatePct(),
 		BaseRate: h.cultivateWithTide(s, day), Rate: h.IdleRateAt(s, day)}
 }
 

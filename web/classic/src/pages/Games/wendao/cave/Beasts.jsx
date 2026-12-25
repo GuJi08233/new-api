@@ -274,9 +274,16 @@ const BeastCard = React.memo(function BeastCard({
     remainingFeeds,
     feedAffordableCount(batchFeed),
   );
-  const feedBondPct = hero.beast_bonds?.summary?.feed_exp_pct || 0;
-  const feedPreviewExp = (exp) =>
-    feedBondPct > 0 ? Math.floor((exp * (100 + feedBondPct) + 50) / 100) : exp;
+  const tide = hero.tide?.tide;
+  const feedTidePct = tide?.effect_key === 'beast' ? (tide.bonus_pct ?? 0) : 0;
+  const feedBonusPct =
+    (hero.beast_bonds?.summary?.feed_exp_pct ?? 0) +
+    (hero.meridian_resonance?.summary?.feed_exp_pct ?? 0);
+  const feedPreviewExp = (exp) => {
+    // 与服务端相同，先结算灵潮，再合并羁绊和共鸣，每步分别取整。
+    const base = Math.round((exp * (100 + feedTidePct)) / 100);
+    return Math.round((base * (100 + feedBonusPct)) / 100);
+  };
   const modTags = beastModTags(beast.mods, t);
   const maxAptitude = info.beast_bonds?.max_aptitude ?? 5;
   const refinePill = info.beast_bonds?.refine_pill || 'marrow';

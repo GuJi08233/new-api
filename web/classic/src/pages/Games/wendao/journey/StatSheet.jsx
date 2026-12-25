@@ -100,6 +100,12 @@ const StatSheet = ({
     },
   ];
   const pace = Object.fromEntries(sheet.rate.map((part) => [part.key, part.n]));
+  if (pace.meridian_resonance > 0) {
+    pace.meridian = (pace.meridian ?? 0) + pace.meridian_resonance;
+    meridianChips.push(
+      `${t('wendao.meridianResonance.title')} · ${t('wendao.meridianResonance.cultivateBonus', { n: pace.meridian_resonance })}`,
+    );
+  }
   return (
     <dl className='jn-sheet'>
       <div className='jn-sheet-row'>

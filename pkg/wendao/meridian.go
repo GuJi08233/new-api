@@ -273,6 +273,11 @@ func (h *Hero) MeridianCultivateBonus() int {
 	return h.MeridianCultivatePct()
 }
 
+// MeridianResonanceCultivatePct 返回周天共鸣对闭关路径的额外提速百分点。
+func (h *Hero) MeridianResonanceCultivatePct() int {
+	return h.MeridianResonanceBonus().CultivatePct
+}
+
 // MeridianBeastPct 返回阳维脉(镇岳)提供的出战灵兽力道增幅百分点(0/15/30/45)。
 func (h *Hero) MeridianBeastPct() int {
 	lv := h.MeridianLevel(MeridianYangwei)

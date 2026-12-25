@@ -397,6 +397,8 @@ type StatSheet struct {
 	Equip *EquipSummary `json:"equip,omitempty"`
 	// Meridian 是奇经八脉的修炼加成明细(仅在历练生效)。
 	Meridian *MeridianSummary `json:"meridian,omitempty"`
+	// MeridianResonance 是由八脉等级即时推导的周天共鸣加成明细。
+	MeridianResonance *MeridianResonance `json:"meridian_resonance,omitempty"`
 	// BeastBond 是万灵图鉴羁绊的实时明细。旧的历练 Mods 字段仍在视图中兼容，
 	// 洞府羁绊的修行加成只作用于闭关、游历和兽苑喂养。
 	BeastBond *BeastBondsView `json:"beast_bond,omitempty"`
@@ -410,6 +412,7 @@ type heroStats struct {
 	equip                  EquipSummary
 	elements               [Elements]int
 	meridian               MeridianSummary
+	meridianResonance      MeridianResonance
 	dex                    map[string]int
 	bond                   BeastBondSummary
 	bonds                  BeastBondsView
@@ -426,7 +429,7 @@ func (h *Hero) stats() heroStats {
 		maxHP:    min(partsSum(hp), dungeon.BattleMaxHP),
 		strength: min(partsSum(strength), dungeon.BattleMaxStrength),
 		block:    min(refine.Block, dungeon.BattleMaxBlock),
-		equip:    equip, elements: elements, meridian: h.MeridianSummary(),
+		equip:    equip, elements: elements, meridian: h.MeridianSummary(), meridianResonance: h.MeridianResonanceView(),
 		dex: dex, bond: bond, bonds: h.beastBondsView(bond),
 	}
 }
@@ -442,10 +445,11 @@ func (h *Hero) sheet(s *Sect, stats *heroStats) StatSheet {
 		HP: stats.hpParts, HPCap: dungeon.BattleMaxHP,
 		Strength: stats.strengthParts, StrengthCap: dungeon.BattleMaxStrength,
 		Block: []StatPart{{Key: "refine", N: stats.refine.Block}}, BlockCap: dungeon.BattleMaxBlock,
-		Rate:      make([]StatPart, 0, 6), // 四项基础来源，另有门派和经脉。
-		Equip:     &stats.equip,
-		Meridian:  &stats.meridian,
-		BeastBond: &stats.bonds,
+		Rate:              make([]StatPart, 0, 6), // 四项基础来源，另有门派和经脉。
+		Equip:             &stats.equip,
+		Meridian:          &stats.meridian,
+		MeridianResonance: &stats.meridianResonance,
+		BeastBond:         &stats.bonds,
 	}
 	sheet.Rate = append(sheet.Rate,
 		StatPart{Key: "base", N: heroExpPerHour}, StatPart{Key: "realm", N: 1 << h.Realm},
@@ -457,6 +461,9 @@ func (h *Hero) sheet(s *Sect, stats *heroStats) StatSheet {
 	}
 	if pct := stats.meridian.CultivatePct; pct > 0 {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "meridian", N: pct})
+	}
+	if pct := stats.meridianResonance.Summary.CultivatePct; pct > 0 {
+		sheet.Rate = append(sheet.Rate, StatPart{Key: "meridian_resonance", N: pct})
 	}
 	if h.Meditation != nil {
 		sheet.MeditationPct = MeditationBonus(h.Meditation.Region)
@@ -486,6 +493,9 @@ func (h *Hero) CultivateRate(s *Sect) float64 {
 		bonus += perkInsight
 	}
 	if pct := h.MeridianCultivatePct(); pct > 0 {
+		bonus += float64(pct) / 100
+	}
+	if pct := h.MeridianResonanceCultivatePct(); pct > 0 {
 		bonus += float64(pct) / 100
 	}
 	rate := heroExpPerHour * float64(int(1)<<h.Realm) * (1 + bonus)
@@ -1620,8 +1630,9 @@ type HeroView struct {
 	DaoTitles DaoTitles        `json:"dao_titles"`
 	Title     string           `json:"title,omitempty"`
 	// 奇经八脉各脉等级与汇总加成。
-	Meridians       map[string]int  `json:"meridians"`
-	MeridianSummary MeridianSummary `json:"meridian_summary"`
+	Meridians         map[string]int    `json:"meridians"`
+	MeridianSummary   MeridianSummary   `json:"meridian_summary"`
+	MeridianResonance MeridianResonance `json:"meridian_resonance"`
 	// 今日天地灵潮、山河奇遇与签文。
 	Tide       *TideView       `json:"tide,omitempty"`
 	Divination *DivinationView `json:"divination,omitempty"`
@@ -1746,18 +1757,19 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
 		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
 		AffixCodex: codex, Transmog: h.transmogView(codex),
-		BuildPresets:    buildPresets,
-		Arms:            h.ArmsView(),
-		DaoTitles:       titles,
-		Title:           titles.displayed(h.Title),
-		Meridians:       stats.meridian.Levels,
-		MeridianSummary: stats.meridian,
-		Tribulation:     h.tribulationView(),
-		Tide:            h.TideView(day),
-		Divination:      h.DivinationView(s, day),
-		MasteryTrials:   h.masteryTrialsView(),
-		ActivityChests:  h.activityChestsView(s, day),
-		Road:            h.RoadView(RoadMonth(day)),
+		BuildPresets:      buildPresets,
+		Arms:              h.ArmsView(),
+		DaoTitles:         titles,
+		Title:             titles.displayed(h.Title),
+		Meridians:         stats.meridian.Levels,
+		MeridianSummary:   stats.meridian,
+		MeridianResonance: stats.meridianResonance,
+		Tribulation:       h.tribulationView(),
+		Tide:              h.TideView(day),
+		Divination:        h.DivinationView(s, day),
+		MasteryTrials:     h.masteryTrialsView(),
+		ActivityChests:    h.activityChestsView(s, day),
+		Road:              h.RoadView(RoadMonth(day)),
 	}
 	if h.Travel != nil {
 		v.Travel, v.Rate = h.travelProgress(s.Res, now), 0

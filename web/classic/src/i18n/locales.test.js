@@ -189,13 +189,19 @@ const findDuplicateKeys = (source) => {
   return duplicates;
 };
 
+// 各命名空间共用同一份只读译文，每种语言只需解析和检查重复键一次。
+const localeFixtures = new Map();
 const readLocale = (lang) => {
+  if (localeFixtures.has(lang)) return localeFixtures.get(lang);
   const filePath = path.join(CLASSIC_ROOT, 'src/i18n/locales', `${lang}.json`);
   const source = fs.readFileSync(filePath, 'utf8');
-  return {
+  const locale = {
     data: JSON.parse(source),
     duplicates: findDuplicateKeys(source),
   };
+  Object.freeze(locale.data.translation);
+  localeFixtures.set(lang, locale);
+  return locale;
 };
 
 const gameKeysFrom = (translation) => {
@@ -2412,6 +2418,73 @@ test('Mahjong translations stay aligned and non-Chinese locales have no Chinese 
         expect(value, context).not.toBe(source[key]);
         expect(value, context).not.toMatch(
           /麻将|麻將|叠牌|疊牌|重排|撤回|自由牌|配对|配對|剩余|剩餘|连击|連擊|牌阵|牌陣/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('Round 15-AG meridian resonance namespace is complete and translated in all seven locales', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const prefix = 'wendao.meridianResonance.';
+  const sets = ['rendu', 'chongdai', 'yinyang', 'grand_cycle'];
+  const nodes = [
+    'du',
+    'ren',
+    'chong',
+    'dai',
+    'yangqiao',
+    'yinqiao',
+    'yangwei',
+    'yinwei',
+  ];
+  const bonuses = ['cultivateBonus', 'travelBonus', 'feedBonus', 'basinBonus'];
+  const fields = [
+    'kicker',
+    'title',
+    'subtitle',
+    'total',
+    'chartLabel',
+    'summary',
+    'noBonus',
+    'masterMark',
+    'masterShort',
+    'coreShort',
+    'progress',
+    'lockedHint',
+    'state.locked',
+    'state.nascent',
+    'state.grand',
+    ...bonuses,
+    ...sets.flatMap((id) => [`set.${id}`, `desc.${id}`]),
+    ...nodes.map((id) => `node.${id}`),
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        bonuses.includes(field) ? ['n'] : [],
+      );
+      if (lang === 'ja') {
+        // Keep Japanese kanji while rejecting untranslated Chinese labels and terms.
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(value, context).not.toMatch(
+          /经脉|經脈|共鸣|共鳴圖|灵兽|靈獸|闭关|閉關|灵石|靈石|冲脉|沖脈/,
         );
       } else if (!lang.startsWith('zh-')) {
         expect(value, context).not.toMatch(/\p{Script=Han}/u);
