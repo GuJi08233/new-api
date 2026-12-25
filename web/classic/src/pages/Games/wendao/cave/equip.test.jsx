@@ -1256,6 +1256,13 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     expect(actFn).toHaveBeenCalledWith('inherit_gear', {
       index: 1,
       target: 2,
+      inherit_preview: {
+        target_enhance: 1,
+        target_enchant: 'edge',
+        donor_enhance: 4,
+        donor_enchant: '',
+        stone_cost: 200,
+      },
     });
 
     // 2. Gear.jsx：纸娃娃与行囊展示灵纹印记，且支持灵纹附魔与灵韵继承
@@ -1321,6 +1328,13 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     expect(actFn).toHaveBeenCalledWith('inherit_gear', {
       index: 1,
       target: 2,
+      inherit_preview: {
+        target_enhance: 1,
+        target_enchant: 'edge',
+        donor_enhance: 4,
+        donor_enchant: '',
+        stone_cost: 200,
+      },
     });
   });
 

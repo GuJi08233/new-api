@@ -100,7 +100,9 @@ export const CaveStage = () => {
         );
         if (!response.data) {
           playSound('error');
-          if (response.network) await syncTravelHero();
+          if (response.network || action === 'inherit_gear') {
+            await syncTravelHero();
+          }
           setError(response.error || '');
           return null;
         }

@@ -358,6 +358,7 @@ const JourneyPage = () => {
             response.network ||
             action === 'clear' ||
             action === 'flee' ||
+            action === 'inherit_gear' ||
             action === 'visit'
           ) {
             await syncTravelHero?.();

@@ -16,6 +16,8 @@ var (
 	ErrUnavailable = errors.New("sect: not available now")
 	// ErrBattleMoved 表示历练的这一场已经在别处往下打了，页面看到的局面是旧的(HeroAction.Moves)。
 	ErrBattleMoved = errors.New("wendao: the battle has moved on")
+	// ErrStaleState 表示操作依据的周次或装备预览已失效，需要刷新后重新确认。
+	ErrStaleState = errors.New("wendao: stale game state")
 )
 
 // Disciple 是一名弟子。Mission 是正在进行的历练编号(0 为在宗门里)，Injured 是伤好的时间。

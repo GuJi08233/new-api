@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -130,11 +131,12 @@ func actHero(c *gin.Context) {
 			return
 		}
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
 	var evs []wendao.Ev
 	var view gin.H
 	update := func(data string) (string, error) {
+		// 存档已加锁，按同一时刻结算并切日，避免排队的旧请求把进度退回上周。
+		at := time.Now()
+		now, day := at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -144,7 +146,7 @@ func actHero(c *gin.Context) {
 					return err
 				}
 			}
-			rollWendaoDaily(save)
+			save.RollSaveDaily(day, model.GameCenterDay(at.AddDate(0, 0, -1)))
 			fled := req.Type == "flee" && save.Hero != nil && save.Hero.Battle != nil
 			var err error
 			if evs, err = save.HeroApply(req, now, day, seed); err != nil {
@@ -163,7 +165,7 @@ func actHero(c *gin.Context) {
 		})
 	}
 	if isFight {
-		_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, update)
+		_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, common.GetTimestamp()-riftRunTTL, update)
 	} else {
 		_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, update)
 	}
@@ -178,8 +180,9 @@ func actHero(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		save.TickHero(now)
-		view = heroView(save, now, day)
+		at := time.Now()
+		save.TickHero(at.Unix())
+		view = heroView(save, at.Unix(), model.GameCenterDay(at))
 		if save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId &&
 			(req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower") {
 			active := save.Hero.Battle.Fight

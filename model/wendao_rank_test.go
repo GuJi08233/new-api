@@ -15,6 +15,7 @@ import (
 
 func TestWendaoRankSyncAndOrdering(t *testing.T) {
 	truncateTables(t)
+	nowWeek := currentWendaoWeek(common.GetTimestamp())
 
 	saveUser := func(userId int, class string, realm, layer, steps, riftBest int) {
 		t.Helper()
@@ -51,7 +52,7 @@ func TestWendaoRankSyncAndOrdering(t *testing.T) {
 	assert.Equal(t, []int{102, 101, 103}, []int{riftTop[0].UserId, riftTop[1].UserId, riftTop[2].UserId})
 	assert.Equal(t, 23/doufa.FloorSteps, riftTop[0].RiftFloors)
 
-	myRanks, err := GetWendaoMyRanks(102)
+	myRanks, err := GetWendaoMyRanks(102, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 2, myRanks.Realm)
 	assert.Equal(t, 1, myRanks.Rift)
@@ -59,14 +60,15 @@ func TestWendaoRankSyncAndOrdering(t *testing.T) {
 
 	// Lazy backfill rebuilds a user's missing WendaoRank row from GameSave.
 	require.NoError(t, DB.Where("user_id = ?", 101).Delete(&WendaoRank{}).Error)
-	require.NoError(t, SyncWendaoRankForUser(101))
-	r101, err := GetWendaoMyRanks(101)
+	require.NoError(t, SyncWendaoRankForUser(101, nowWeek))
+	r101, err := GetWendaoMyRanks(101, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 3, r101.Realm)
 }
 
 func TestWendaoGearAndTribulationRankings(t *testing.T) {
 	truncateTables(t)
+	nowWeek := currentWendaoWeek(common.GetTimestamp())
 
 	equipPieces := func(h *wendao.Hero, quality, element, pieces int) {
 		for i := 0; i < pieces; i++ {
@@ -137,12 +139,12 @@ func TestWendaoGearAndTribulationRankings(t *testing.T) {
 	assert.Equal(t, 8, tribTop[0].RiftRuns)
 	assert.Equal(t, 900, tribTop[0].RiftEarned)
 
-	r201, err := GetWendaoMyRanks(201)
+	r201, err := GetWendaoMyRanks(201, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 1, r201.Gear)
 	assert.Equal(t, 3, r201.Tribulation)
 
-	r203, err := GetWendaoMyRanks(203)
+	r203, err := GetWendaoMyRanks(203, nowWeek)
 	require.NoError(t, err)
 	assert.Zero(t, r203.Gear)
 	assert.Equal(t, 2, r203.Tribulation)
@@ -151,8 +153,8 @@ func TestWendaoGearAndTribulationRankings(t *testing.T) {
 	require.NoError(t, DB.Model(&WendaoRank{}).Where("user_id = ?", 201).Updates(map[string]any{
 		"gear_score": 0, "gear_set_pieces": 0, "hero_title": "", "best_tribulation": 0, "rift_runs": 0, "rift_earned": 0,
 	}).Error)
-	require.NoError(t, SyncWendaoRankForUser(201))
-	r201After, err := GetWendaoMyRanks(201)
+	require.NoError(t, SyncWendaoRankForUser(201, nowWeek))
+	r201After, err := GetWendaoMyRanks(201, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 1, r201After.Gear)
 	assert.Equal(t, 3, r201After.Tribulation)
@@ -191,7 +193,7 @@ func TestWendaoTowerRankSyncOrderingAndBackfill(t *testing.T) {
 	// 305: no tower progress -> excluded
 	saveTower(305, dungeon.ClassWarrior, 5, 9, "", nil)
 
-	top, err := ListWendaoTowerTop(10)
+	top, err := ListWendaoTowerTop(10, nowWeek)
 	require.NoError(t, err)
 	require.Len(t, top, 4)
 	assert.Equal(t, []int{302, 301, 303, 304}, []int{top[0].UserId, top[1].UserId, top[2].UserId, top[3].UserId})
@@ -200,10 +202,10 @@ func TestWendaoTowerRankSyncOrderingAndBackfill(t *testing.T) {
 	assert.Equal(t, nowWeek, top[0].TowerWeek)
 	assert.Equal(t, 0, top[2].TowerWeekFloor, "stale tower week projects 0 for current week floor")
 
-	r301, err := GetWendaoMyRanks(301)
+	r301, err := GetWendaoMyRanks(301, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 2, r301.Tower)
-	r305, err := GetWendaoMyRanks(305)
+	r305, err := GetWendaoMyRanks(305, nowWeek)
 	require.NoError(t, err)
 	assert.Zero(t, r305.Tower)
 
@@ -211,10 +213,68 @@ func TestWendaoTowerRankSyncOrderingAndBackfill(t *testing.T) {
 	require.NoError(t, DB.Model(&WendaoRank{}).Where("user_id = ?", 301).Updates(map[string]any{
 		"tower_best_floor": 0, "tower_week_floor": 0, "tower_week": "",
 	}).Error)
-	require.NoError(t, SyncWendaoRankForUser(301))
-	r301After, err := GetWendaoMyRanks(301)
+	require.NoError(t, SyncWendaoRankForUser(301, nowWeek))
+	r301After, err := GetWendaoMyRanks(301, nowWeek)
 	require.NoError(t, err)
 	assert.Equal(t, 2, r301After.Tower)
+}
+
+func TestWendaoTowerRanksIgnoreStaleProjection(t *testing.T) {
+	truncateTables(t)
+	const week = "2026-W46"
+	// 直接写入离线玩家的上周投影，绕过存档同步时的归零。
+	rows := []WendaoRank{
+		{UserId: 1, HeroClass: dungeon.ClassMage, TowerBestFloor: 15, TowerWeek: "2026-W45", TowerWeekFloor: 15, Realm: 4, UpdatedAt: 100},
+		{UserId: 2, HeroClass: dungeon.ClassMage, TowerBestFloor: 15, TowerWeek: week, TowerWeekFloor: 3, Realm: 4, UpdatedAt: 100},
+	}
+	require.NoError(t, DB.Create(&rows).Error)
+	top, err := ListWendaoTowerTop(20, week)
+	require.NoError(t, err)
+	require.Len(t, top, 2)
+	assert.Equal(t, 2, top[0].UserId)
+	assert.Equal(t, 3, top[0].TowerWeekFloor)
+	assert.Equal(t, 1, top[1].UserId)
+	assert.Zero(t, top[1].TowerWeekFloor)
+	for i, id := range []int{2, 1} {
+		ranks, err := GetWendaoMyRanks(id, week)
+		require.NoError(t, err)
+		assert.Equal(t, i+1, ranks.Tower)
+	}
+
+	var leaders []WendaoRank
+	for id := 3; id <= 21; id++ {
+		leaders = append(leaders, WendaoRank{UserId: id, HeroClass: dungeon.ClassMage, TowerBestFloor: 16})
+	}
+	require.NoError(t, DB.Create(&leaders).Error)
+	top, err = ListWendaoTowerTop(20, week)
+	require.NoError(t, err)
+	require.Len(t, top, 20)
+	assert.Equal(t, 2, top[19].UserId)
+	for _, row := range top {
+		assert.NotEqual(t, 1, row.UserId)
+	}
+	for i, id := range []int{2, 1} {
+		ranks, err := GetWendaoMyRanks(id, week)
+		require.NoError(t, err)
+		assert.Equal(t, 20+i, ranks.Tower)
+	}
+
+	// 本周均为零层时，依次比较境界、更新时间与用户 ID。
+	ties := []WendaoRank{
+		{UserId: 22, HeroClass: dungeon.ClassMage, TowerBestFloor: 15, TowerWeek: week, Realm: 4, UpdatedAt: 100},
+		{UserId: 23, HeroClass: dungeon.ClassMage, TowerBestFloor: 15, TowerWeek: week, Realm: 4, UpdatedAt: 90},
+		{UserId: 24, HeroClass: dungeon.ClassMage, TowerBestFloor: 15, TowerWeek: week, Realm: 5, UpdatedAt: 110},
+	}
+	require.NoError(t, DB.Create(&ties).Error)
+	top, err = ListWendaoTowerTop(24, week)
+	require.NoError(t, err)
+	require.Len(t, top, 24)
+	for i, id := range []int{2, 24, 23, 1, 22} {
+		assert.Equal(t, id, top[19+i].UserId)
+		ranks, err := GetWendaoMyRanks(id, week)
+		require.NoError(t, err)
+		assert.Equal(t, 20+i, ranks.Tower, "user %d", id)
+	}
 }
 
 func TestWendaoDiagnosticsRiftTTLAndListingCleanup(t *testing.T) {
