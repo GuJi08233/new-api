@@ -271,3 +271,124 @@ func TestExpeditionThreeStageClearExtractAndBoldFail(t *testing.T) {
 	}
 	assert.True(t, foundFail, "must hit bold fail branch deterministically across seeds")
 }
+
+func TestExpeditionRunIDAndExpectedStageRejectStaleTabs(t *testing.T) {
+	now := int64(1700000000)
+	s := NewSect(901, now)
+	s.Buildings[BuildingHall] = 3
+	for _, d := range s.Disciples {
+		d.Realm = 1
+	}
+
+	_, err := s.Apply(Action{Type: "start_expedition", Key: ExpeditionSiteEmber, Team: []int{1, 2}}, now)
+	require.NoError(t, err)
+	firstRun := s.Expedition.RunId
+	require.NotEmpty(t, firstRun)
+	stage := 1
+	_, err = s.Apply(Action{Type: "expedition_step", Option: ExpeditionOptSteady, RunId: &firstRun, ExpectedStage: &stage}, now)
+	require.NoError(t, err)
+	require.Equal(t, 2, s.Expedition.Stage)
+
+	before := *s.Expedition
+	oldRng := s.Rng.S
+	_, err = s.Apply(Action{Type: "expedition_step", Option: ExpeditionOptSteady, RunId: &firstRun, ExpectedStage: &stage}, now)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, before.Stage, s.Expedition.Stage)
+	assert.Equal(t, before.Loot, s.Expedition.Loot)
+	assert.Equal(t, oldRng, s.Rng.S)
+
+	currentStage := s.Expedition.Stage
+	_, err = s.Apply(Action{Type: "expedition_step", Option: ExpeditionOptExtract, RunId: &firstRun, ExpectedStage: &currentStage}, now)
+	require.NoError(t, err)
+	_, err = s.Apply(Action{Type: "start_expedition", Key: ExpeditionSiteEmber, Team: []int{1, 2}}, now)
+	require.NoError(t, err)
+	secondRun := s.Expedition.RunId
+	assert.NotEqual(t, firstRun, secondRun)
+	_, err = s.Apply(Action{Type: "expedition_step", Option: ExpeditionOptExtract, RunId: &firstRun, ExpectedStage: &stage}, now)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, secondRun, s.Expedition.RunId)
+}
+
+func TestExpeditionCannotShareDisciplesWithMissions(t *testing.T) {
+	now := int64(1700000000)
+	first := NewSect(902, now)
+	first.Buildings[BuildingHall] = 3
+	for _, d := range first.Disciples {
+		d.Realm = 1
+	}
+	_, err := first.Apply(Action{Type: "dispatch", Mission: "patrol", Team: []int{1}}, now)
+	require.NoError(t, err)
+	_, err = first.Apply(Action{Type: "start_expedition", Key: ExpeditionSiteEmber, Team: []int{1, 2}}, now)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Zero(t, first.ExpeditionRuns)
+
+	second := NewSect(903, now)
+	second.Buildings[BuildingHall] = 3
+	for _, d := range second.Disciples {
+		d.Realm = 1
+	}
+	_, err = second.Apply(Action{Type: "start_expedition", Key: ExpeditionSiteEmber, Team: []int{1, 2}}, now)
+	require.NoError(t, err)
+	_, err = second.Apply(Action{Type: "dispatch", Mission: "patrol", Team: []int{1}}, now)
+	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestExpeditionLegacyRunAndPartialGuards(t *testing.T) {
+	s := NewSect(91, 0)
+	s.Expedition = &Expedition{Site: ExpeditionSiteEmber, Team: []int{1, 2}, Stage: 1, Started: 10}
+	runID := s.View(10).Expedition.Active.RunId
+	require.NotEmpty(t, runID)
+	raw, err := (&Save{Sect: s}).Encode()
+	require.NoError(t, err)
+	save, err := ParseSave(raw)
+	require.NoError(t, err)
+	s = save.Sect
+	require.Equal(t, runID, s.View(20).Expedition.Active.RunId)
+	empty, zero := "", 0
+	for _, step := range []Action{
+		{Type: "expedition_step", Option: ExpeditionOptExtract, RunId: &empty},
+		{Type: "expedition_step", Option: ExpeditionOptExtract, ExpectedStage: &zero},
+	} {
+		_, err = s.Apply(step, 20)
+		require.ErrorIs(t, err, ErrStaleState)
+		require.NotNil(t, s.Expedition)
+	}
+	_, err = s.Apply(Action{Type: "expedition_step", Option: ExpeditionOptSteady, RunId: &runID}, 20)
+	require.NoError(t, err)
+	active := s.View(20).Expedition.Active
+	require.NotNil(t, active)
+	assert.Equal(t, runID, active.RunId)
+	assert.Equal(t, 2, active.Stage)
+	step := Action{Type: "expedition_step", Option: ExpeditionOptExtract, ExpectedStage: &active.Stage}
+	_, err = s.Apply(step, 20)
+	require.NoError(t, err)
+	_, err = s.Apply(step, 20)
+	require.ErrorIs(t, err, ErrStaleState)
+}
+
+func TestExpeditionGuardianPreviewMatchesDeparture(t *testing.T) {
+	s := NewSect(96, 0)
+	s.Buildings[BuildingHall] = 3
+	for _, d := range s.Disciples {
+		d.Realm = 1
+	}
+	s.Officers = map[string]int{OfficerGuardian: 1}
+	s.Disciples[1].Charm = CharmSword
+	s.Chronicles = []ChronicleEntry{{Key: StoryAncientSword, Choice: ChoiceSwordTemperBlade}}
+	before := s.View(0)
+	power := 0
+	for _, d := range before.Disciples {
+		require.Positive(t, d.PowerWithoutGuardian)
+		assert.Greater(t, d.CombatPower, d.PowerWithoutGuardian)
+		assert.Greater(t, d.PowerWithoutGuardian, d.Power)
+		power += d.PowerWithoutGuardian
+	}
+	_, err := s.Apply(Action{Type: "start_expedition", Key: ExpeditionSiteEmber, Team: []int{1, 2}}, 0)
+	require.NoError(t, err)
+	after := s.View(0)
+	require.NotNil(t, after.Expedition.Active)
+	assert.Equal(t, power, after.Expedition.Active.TeamPower)
+	for i, d := range after.Disciples {
+		assert.Equal(t, before.Disciples[i].PowerWithoutGuardian, d.CombatPower)
+	}
+}

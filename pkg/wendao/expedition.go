@@ -93,6 +93,7 @@ func charmCultivatePct(charm int) int {
 
 // Expedition 是一支正在进行中的三阶段苍穹远征队状态。
 type Expedition struct {
+	RunId   string   `json:"run_id,omitempty"`
 	Site    string   `json:"site"`              // "ember_ruin" | "frost_palace" | "star_isle"
 	Team    []int    `json:"team"`              // 2..3 disciples
 	Stage   int      `json:"stage"`             // 1..3
@@ -209,6 +210,7 @@ type ExpeditionActiveView struct {
 
 // ExpeditionView 是页面展示用的远征总览。
 type ExpeditionView struct {
+	Busy       []int                 `json:"busy,omitempty"`
 	Active     *ExpeditionActiveView `json:"active,omitempty"`
 	Clears     int                   `json:"clears"`
 	RunsToday  int                   `json:"runs_today"`
@@ -289,6 +291,16 @@ func (s *Sect) releaseExpeditionTeam() {
 	}
 }
 
+func expeditionRunID(exp *Expedition) string {
+	if exp == nil {
+		return ""
+	}
+	if exp.RunId != "" {
+		return exp.RunId
+	}
+	return fmt.Sprintf("legacy:%d", exp.Started)
+}
+
 // bestowCharm 给在宗未受伤未外出的弟子赐予专属佩印，消耗宗门资源(零游戏币)。调用前已由 Apply 结算 Tick。
 func (s *Sect) bestowCharm(discipleId int, item string, now int64) ([]Ev, error) {
 	spec, ok := CharmSpecOf(item)
@@ -326,23 +338,22 @@ func (s *Sect) startExpedition(siteKey string, team []int, now int64) ([]Ev, err
 	if s.Expedition != nil || s.Buildings[BuildingHall] < spec.MinHall {
 		return nil, ErrUnavailable
 	}
-	today := s.expeditionToday(now)
-	if s.ExpeditionDay != today {
-		s.ExpeditionDay, s.ExpeditionRuns = today, 0
-	}
-	if s.ExpeditionRuns >= ExpeditionDailyLimit {
+	runs := s.expeditionRunsToday(now)
+	if runs >= ExpeditionDailyLimit {
 		return nil, ErrUnavailable
 	}
 	for _, d := range members {
-		if !d.home(now) || s.inExpedition(d.Id) || d.Realm < spec.MinRealm {
+		if !d.home(now) || d.Realm < spec.MinRealm {
 			return nil, ErrUnavailable
 		}
 	}
 	for _, d := range members {
 		d.Mission = ExpeditionMissionMarker
 	}
-	s.ExpeditionRuns++
+	s.ExpeditionDay, s.ExpeditionRuns = s.expeditionToday(now), runs+1
 	s.Expedition = &Expedition{
+		// 当日序号区分同秒出发的两队，不消耗或暴露战斗随机数。
+		RunId:   fmt.Sprintf("run:%s:%d", s.ExpeditionDay, s.ExpeditionRuns),
 		Site:    spec.Key,
 		Team:    slices.Clone(team),
 		Stage:   1,
@@ -500,6 +511,7 @@ func (s *Sect) expeditionView(now int64) ExpeditionView {
 			stagePower := expeditionStagePower(spec, exp.Stage)
 			boldChance, steadyChance := ExpeditionChances(teamPower, stagePower, luckyCount)
 			copyExp := *exp
+			copyExp.RunId = expeditionRunID(exp)
 			copyExp.Team = slices.Clone(exp.Team)
 			copyExp.Log = slices.Clone(exp.Log)
 			v.Active = &ExpeditionActiveView{

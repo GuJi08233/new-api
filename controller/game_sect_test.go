@@ -182,7 +182,11 @@ func TestSectOfficersAndChronicleActions(t *testing.T) {
 		"request_id": "chronicle-req-1",
 	})
 	sectAfter := resolved["sect"].(map[string]any)
-	assert.Nil(t, sectAfter["pending_story"])
+	// 此弟子已达金丹，药典落碑后应在同一份响应中接上古剑问心。
+	nextStory, ok := sectAfter["pending_story"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, wendao.StoryAncientSword, nextStory["key"])
+	assert.Equal(t, firstId, nextStory["disciple_id"])
 	assert.GreaterOrEqual(t, sectAfter["res"].(map[string]any)["herb"].(float64), beforeHerb+200)
 	chronicles := sectAfter["chronicles"].([]any)
 	require.Len(t, chronicles, 1)
@@ -195,7 +199,9 @@ func TestSectOfficersAndChronicleActions(t *testing.T) {
 		"request_id": "chronicle-req-1",
 	})
 	assert.Equal(t, true, replayed["replayed"])
-	assert.Len(t, replayed["sect"].(map[string]any)["chronicles"].([]any), 1)
+	replayedSect := replayed["sect"].(map[string]any)
+	assert.Len(t, replayedSect["chronicles"].([]any), 1)
+	assert.Equal(t, nextStory, replayedSect["pending_story"])
 
 	// 任命与卸任执事支持幂等，并反映在 sect.officers / officer_bonus。
 	appointed := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
@@ -429,6 +435,107 @@ func TestSectCharmAndExpeditionActions(t *testing.T) {
 	assert.Equal(t, 1, saved.Sect.ExpeditionClears)
 	assert.Greater(t, saved.Hero.Essence, 5, "expedition essence must be credited to Hero.Essence")
 	assert.Equal(t, 0.0, player.balance(), "charms and expeditions never pay or consume game coins")
+}
+
+func TestSectExpeditionRejectsStaleRunAndStageRequests(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	foundTestSect(t, player)
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingHall] = 3
+		for _, d := range s.Disciples {
+			d.Realm = 1
+		}
+	})
+	started := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action": "start_expedition", "key": wendao.ExpeditionSiteEmber, "team": []any{1, 2},
+		"request_id": "run-start",
+	})
+	active := started["sect"].(map[string]any)["expedition"].(map[string]any)["active"].(map[string]any)
+	runID := active["run_id"].(string)
+	step := map[string]any{
+		"action": "expedition_step", "option": wendao.ExpeditionOptSteady,
+		"run_id": runID, "expected_stage": 1, "request_id": "tab-a",
+	}
+	for _, bad := range []map[string]any{
+		{"run_id": ""}, {"expected_stage": 0}, {"run_id": nil}, {"expected_stage": nil},
+	} {
+		bad["action"], bad["option"] = "expedition_step", wendao.ExpeditionOptExtract
+		msg := player.fails(http.MethodPost, "/api/game/wendao/sect/action", bad)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), msg)
+	}
+	advanced := player.ok(http.MethodPost, "/api/game/wendao/sect/action", step)
+	assert.Equal(t, float64(2), advanced["sect"].(map[string]any)["expedition"].(map[string]any)["active"].(map[string]any)["stage"])
+	replay := player.ok(http.MethodPost, "/api/game/wendao/sect/action", step)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Empty(t, replay["events"])
+	message := player.fails(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action": "expedition_step", "option": wendao.ExpeditionOptSteady,
+		"run_id": runID, "expected_stage": 1, "request_id": "tab-b",
+	})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), message)
+
+	// 旧队伍的撤离请求不能结束新一轮远征。
+	player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action": "expedition_step", "option": wendao.ExpeditionOptExtract,
+		"run_id": runID, "expected_stage": 2, "request_id": "old-extract",
+	})
+	newRun := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action": "start_expedition", "key": wendao.ExpeditionSiteEmber, "team": []any{1, 2},
+		"request_id": "run-start-2",
+	})["sect"].(map[string]any)["expedition"].(map[string]any)["active"].(map[string]any)
+	assert.NotEqual(t, runID, newRun["run_id"])
+	player.fails(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action": "expedition_step", "option": wendao.ExpeditionOptExtract,
+		"run_id": runID, "expected_stage": 1, "request_id": "old-extract-2",
+	})
+	current := sectView(t, player, map[string]any{"action": "sync"})
+	assert.Equal(t, newRun["run_id"], current["expedition"].(map[string]any)["active"].(map[string]any)["run_id"])
+}
+
+func TestSectExpeditionRespectsActiveBattlesAndArenaShadows(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	const path = "/api/game/wendao/sect"
+	env := newGameTestEnv(t, sectSettings())
+	attacker := env.player(0, gameTestIpA)
+	defender := env.player(0, gameTestIpB)
+	prepareOutpostSect(t, attacker)
+	for _, player := range []*gamePlayer{attacker, defender} {
+		editSect(t, player, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 3
+			for _, d := range s.Disciples {
+				d.Realm = 1
+			}
+		})
+	}
+	start := map[string]any{"action": "start_expedition", "key": wendao.ExpeditionSiteEmber, "team": []int{1, 2}, "request_id": "expedition"}
+	assertBlocked := func(player *gamePlayer, id int) {
+		t.Helper()
+		preview := player.ok(http.MethodGet, outpostPath, nil)["sect"].(map[string]any)
+		assert.Contains(t, preview["expedition"].(map[string]any)["busy"], float64(id))
+		before := wendaoSaveRow(t, player)
+		message := player.fails(http.MethodPost, path+"/action", start)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), message)
+		assert.Equal(t, before, wendaoSaveRow(t, player), "拒绝出征不能扣次数、锁定弟子或保存收据")
+	}
+
+	editWendao(t, attacker, func(save *wendao.Save) {
+		save.Hero.Battle = &wendao.HeroBattle{Team: []int{2}, Fight: &wendao.Duel{Issued: common.GetTimestamp()}}
+	})
+	assertBlocked(attacker, 2)
+	editWendao(t, attacker, func(save *wendao.Save) { save.Hero.Battle = nil })
+
+	// 没有主角与下院的旧档也要展示大比占用，过期会话不再阻止出征。
+	round := defender.ok(http.MethodPost, path+"/tournament/start", map[string]any{"team": []int{1}})
+	assertBlocked(defender, 1)
+	require.NoError(t, env.db.Model(&model.GameSession{}).Where("id = ?", round["session_id"]).Update("created_at", common.GetTimestamp()-skillSessionTTL-1).Error)
+	defender.ok(http.MethodPost, path+"/arena/defense", map[string]any{"team": []int{1}})
+	attacker.ok(http.MethodPost, path+"/arena/start", map[string]any{"opponent": defender.user.Id, "team": []int{2}})
+	assertBlocked(attacker, 2)
+	defender.ok(http.MethodPost, path+"/action", start)
+	assert.Equal(t, 1, sectOf(t, defender).ExpeditionRuns)
+	defender.fails(http.MethodPost, path+"/tournament/start", map[string]any{"team": []int{1}})
 }
 
 // 藏经楼自创秘卷：sectInfo 规则下发、主殿门槛校验、编纂与研习精进、request_id 幂等及零游戏币契约。

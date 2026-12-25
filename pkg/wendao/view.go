@@ -87,6 +87,8 @@ type DiscipleView struct {
 	TeachingPct  int     `json:"teaching_pct"`
 	OfficerPost  string  `json:"officer_post,omitempty"`
 	Charm        int     `json:"charm,omitempty"`
+	// 护法在任且生效时，另给出护法随队出征后的战力。
+	PowerWithoutGuardian int `json:"power_without_guardian,omitempty"`
 	// BreakChance 是现在突破(不服丹)的成功率，没到瓶颈或已是最高境界为 0。
 	BreakChance int `json:"break_chance"`
 }
@@ -190,7 +192,8 @@ func (s *Sect) View(now int64) View {
 		}
 		v.Buildings = append(v.Buildings, b)
 	}
-	combatBonus := officerBonuses.CombatPct + v.ChronicleBonus.CombatPct + v.GrandArray.Bonus.CombatPct + v.ManualBonuses.CombatPct
+	baseCombatBonus := v.ChronicleBonus.CombatPct + v.GrandArray.Bonus.CombatPct + v.ManualBonuses.CombatPct
+	combatBonus := officerBonuses.CombatPct + baseCombatBonus
 	for _, d := range s.Disciples {
 		baseRate := s.cultivateRateWithBonuses(d, d.Job, v.ManualBonuses.CultivatePct, v.GrandArray.Bonus.CultivatePct)
 		rate := baseRate
@@ -214,6 +217,9 @@ func (s *Sect) View(now int64) View {
 			Power: power, CombatPower: d.combatPower(power, combatBonus), Job: d.Job, Mission: d.Mission, Outpost: d.Outpost, OutpostToken: d.OutpostToken, Injured: d.Injured, QiReady: d.QiReady,
 			TeacherId: d.TeacherId, TeacherName: d.TeacherName, Generation: max(d.Generation, 1), TeachingPct: teaching,
 			OfficerPost: s.OfficerPostOf(d.Id), Charm: d.Charm}
+		if officerBonuses.CombatPct > 0 {
+			view.PowerWithoutGuardian = d.combatPower(power, baseCombatBonus)
+		}
 		if bottleneck {
 			view.BreakChance = BreakChance(d, false)
 		}

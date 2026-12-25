@@ -17,8 +17,10 @@ var (
 	ErrUnavailable = errors.New("sect: not available now")
 	// ErrBattleMoved 表示历练的这一场已经在别处往下打了，页面看到的局面是旧的(HeroAction.Moves)。
 	ErrBattleMoved = errors.New("wendao: the battle has moved on")
-	// ErrStaleState 表示操作依据的周次、装备预览、秘卷等级或灵兽觉醒重数已失效，需要刷新后重新确认。
+	// ErrStaleState 表示操作依据的远征进度、周次、装备预览、秘卷等级或灵兽觉醒重数已失效，需要刷新后重新确认。
 	ErrStaleState = errors.New("wendao: stale game state")
+	// ErrPendingStoryDisciple 表示弟子是当前待决山门纪事的主角，必须等故事处理完才能遣散。
+	ErrPendingStoryDisciple = errors.New("sect: pending story disciple")
 )
 
 // Disciple 是一名弟子。Mission 是正在进行的历练编号(0 为在宗门里)，Injured 是伤好的时间。
@@ -126,6 +128,7 @@ type Stats struct {
 	Day           string `json:"day"`
 	DayRuns       int    `json:"day_runs"`
 	Missions      int    `json:"missions"`
+	MissionWins   int    `json:"mission_wins,omitempty"`
 	Breakthroughs int    `json:"breakthroughs"`
 }
 
@@ -688,10 +691,21 @@ type Action struct {
 	ExpectedLevel int `json:"expected_level,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
+	// RunId 与 ExpectedStage 防止旧页面推进另一支远征或跳过重数。
+	RunId         *string `json:"run_id,omitempty"`
+	ExpectedStage *int    `json:"expected_stage,omitempty"`
 }
 
 // Apply 先结算到 now，再执行操作，返回这期间发生的事。出错时存档可能已经改了一部分，调用方不要保存。
 func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
+	// 旧客户端可省略任意一项；显式传入空编号或零阶段也必须校验。
+	if a.Type == "expedition_step" && (a.RunId != nil || a.ExpectedStage != nil) {
+		exp := s.Expedition
+		if exp == nil || (a.RunId != nil && *a.RunId != expeditionRunID(exp)) ||
+			(a.ExpectedStage != nil && *a.ExpectedStage != exp.Stage) {
+			return nil, ErrStaleState
+		}
+	}
 	evs := s.Tick(now)
 	// 还没开宗时只能看看、做每日功课；建筑、弟子、派遣、灵田这些要开宗立派以后才有。
 	if !s.IsFounded() && a.Type != "sync" && a.Type != "daily_claim" && a.Type != "daily_claim_all" && a.Type != "daily_chest" && a.Type != "daily_reroll" {
@@ -780,9 +794,7 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Type != "resolve_chronicle" && s.IsFounded() {
-		s.checkChronicleTriggers(now, nil, false, nil, false, nil)
-	}
+	s.checkChronicleTriggers(now, nil, false, nil, false, nil)
 	s.trackDaily(a.Type, more)
 	s.record(now, more)
 	return append(evs, more...), nil
@@ -1064,6 +1076,9 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "injured", Who: &hurt.Name, N: max(1, int(math.Round(float64(dur)/3600)))})
 	}
 	s.Stats.Missions++
+	if outcome > 0 {
+		s.Stats.MissionWins++
+	}
 	var lead *Disciple
 	if len(team) > 0 {
 		lead = team[0]
@@ -1119,6 +1134,9 @@ func (s *Sect) dismiss(id int) ([]Ev, error) {
 	}
 	if d.Mission != 0 || d.Outpost != 0 || s.inExpedition(id) || len(s.Disciples) <= 1 {
 		return nil, ErrUnavailable
+	}
+	if s.PendingStory != nil && s.PendingStory.DiscipleId == id {
+		return nil, ErrPendingStoryDisciple
 	}
 	s.Disciples = slices.DeleteFunc(s.Disciples, func(other *Disciple) bool { return other.Id == id })
 	s.vacateDiscipleOfficer(id)

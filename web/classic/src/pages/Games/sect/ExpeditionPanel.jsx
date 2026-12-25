@@ -174,9 +174,16 @@ function stageLogLabel(entry, t) {
   }
 }
 
-function previewChances(team, stagePower) {
+function expeditionPower(d, guardianInTeam) {
+  if (guardianInTeam && d.power_without_guardian != null) {
+    return d.power_without_guardian;
+  }
+  return d.combat_power ?? d.power ?? 0;
+}
+
+function previewChances(team, stagePower, guardianInTeam) {
   const power = team.reduce(
-    (sum, d) => sum + (d.combat_power || d.power || 0),
+    (sum, d) => sum + expeditionPower(d, guardianInTeam),
     0,
   );
   const lucky = team.filter((d) => d.trait === 'lucky').length;
@@ -236,7 +243,7 @@ const DEFAULT_SITES = [
   },
 ];
 
-const ExpeditionPanel = ({ sect, now, busy, act }) => {
+const ExpeditionPanel = ({ sect, now, busy, act, occupied = [] }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const hall = sect?.buildings?.find((b) => b.key === 'hall')?.level || 0;
@@ -251,6 +258,7 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
     sites: DEFAULT_SITES.map((s) => ({ ...s, unlocked: hall >= s.min_hall })),
   };
 
+  const unavailable = exp.busy ?? occupied;
   const sites = exp.sites?.length ? exp.sites : DEFAULT_SITES;
   const minTeam = exp.min_team || 2;
   const maxTeam = exp.max_team || 3;
@@ -270,46 +278,41 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
     const minRealm = selectedSite?.min_realm ?? 1;
     return (sect?.disciples || []).filter(
       (d) =>
-        !d.mission && !d.outpost && d.injured <= now && d.realm >= minRealm,
+        !d.mission &&
+        !d.outpost &&
+        !unavailable.includes(d.id) &&
+        d.injured <= now &&
+        d.realm >= minRealm,
     );
-  }, [sect?.disciples, selectedSite?.min_realm, now]);
+  }, [sect?.disciples, selectedSite?.min_realm, now, unavailable]);
 
   const chosen = useMemo(
     () => eligibleDisciples.filter((d) => teamIds.includes(d.id)),
     [eligibleDisciples, teamIds],
   );
 
-  const preview = useMemo(
-    () => previewChances(chosen, selectedSite?.power || 85),
-    [chosen, selectedSite?.power],
+  const guardianInTeam = (sect?.officers || []).some(
+    (slot) =>
+      slot.post === 'guardian' &&
+      slot.active &&
+      chosen.some((d) => d.id === slot.disciple_id),
   );
+  const preview = previewChances(chosen, selectedSite?.power, guardianInTeam);
 
   const handleSelectSite = (key) => {
     setSelectedSiteKey(key);
-    const nextSite = sites.find((s) => s.key === key);
-    const minRealm = nextSite?.min_realm ?? 1;
-    setTeamIds((prev) =>
-      prev.filter((id) => {
-        const d = (sect?.disciples || []).find((x) => x.id === id);
-        return (
-          d &&
-          !d.mission &&
-          !d.outpost &&
-          d.injured <= now &&
-          d.realm >= minRealm
-        );
-      }),
-    );
+    const minRealm = sites.find((s) => s.key === key)?.min_realm ?? 1;
+    setTeamIds(chosen.filter((d) => d.realm >= minRealm).map((d) => d.id));
   };
 
   const toggleMember = (id) => {
-    setTeamIds((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : prev.length < maxTeam
-          ? [...prev, id]
-          : prev,
-    );
+    // 同步后新被占用的弟子不再占用选择名额。
+    const ids = chosen.map((d) => d.id);
+    if (ids.includes(id)) {
+      setTeamIds(ids.filter((x) => x !== id));
+    } else if (ids.length < maxTeam) {
+      setTeamIds([...ids, id]);
+    }
   };
 
   const autoSelectTeam = () => {
@@ -344,6 +347,9 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
         .map((id) => (sect?.disciples || []).find((d) => d.id === id))
         .filter(Boolean)
     : [];
+  const activeStepFields = active?.run_id
+    ? { run_id: active.run_id, expected_stage: active.stage }
+    : {};
 
   return (
     <div className='sc-exp-panel' data-testid='expedition-panel'>
@@ -499,7 +505,12 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
               className='sc-exp-tactic is-bold'
               data-testid='expedition-btn-bold'
               disabled={busy}
-              onClick={() => act('expedition_step', { option: 'bold' })}
+              onClick={() =>
+                act('expedition_step', {
+                  option: 'bold',
+                  ...activeStepFields,
+                })
+              }
             >
               <span className='sc-exp-tactic-top'>
                 <Swords size={15} aria-hidden />
@@ -518,7 +529,12 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
               className='sc-exp-tactic is-steady'
               data-testid='expedition-btn-steady'
               disabled={busy}
-              onClick={() => act('expedition_step', { option: 'steady' })}
+              onClick={() =>
+                act('expedition_step', {
+                  option: 'steady',
+                  ...activeStepFields,
+                })
+              }
             >
               <span className='sc-exp-tactic-top'>
                 <Shield size={15} aria-hidden />
@@ -537,7 +553,12 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
               className='sc-exp-tactic is-extract'
               data-testid='expedition-btn-extract'
               disabled={busy}
-              onClick={() => act('expedition_step', { option: 'extract' })}
+              onClick={() =>
+                act('expedition_step', {
+                  option: 'extract',
+                  ...activeStepFields,
+                })
+              }
             >
               <span className='sc-exp-tactic-top'>
                 <Flag size={15} aria-hidden />
@@ -662,7 +683,7 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
                 <div className='sc-exp-roster'>
                   {eligibleDisciples.map((d) => {
                     const checked = teamIds.includes(d.id);
-                    const full = !checked && teamIds.length >= maxTeam;
+                    const full = !checked && chosen.length >= maxTeam;
                     return (
                       <Checkbox
                         key={d.id}
@@ -681,7 +702,7 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
                           <span className='sc-muted na-tabular-nums'>
                             {realmLabel(text, t, d.realm, d.layer)} ·{' '}
                             {t('战力 {{power}}', {
-                              power: d.combat_power || d.power,
+                              power: expeditionPower(d, guardianInTeam),
                             })}
                           </span>
                         </span>
@@ -729,6 +750,14 @@ const ExpeditionPanel = ({ sect, now, busy, act }) => {
                       })}
                 </Button>
               </div>
+              {guardianInTeam && (
+                <p
+                  className='sc-hint'
+                  data-testid='expedition-guardian-warning'
+                >
+                  {t('护法随队出征期间，全队的护法战力加成暂停。')}
+                </p>
+              )}
             </div>
           )}
         </>

@@ -190,7 +190,7 @@ func (s *Sect) checkChronicleTriggers(now int64, missionDisciple *Disciple, miss
 				return
 			}
 		}
-		if s.Stats.Wins > 0 {
+		if s.Stats.Wins > 0 || s.Stats.MissionWins > 0 {
 			if s.triggerStory(StoryAncientSword, s.pickStoryDisciple(0), now) {
 				return
 			}
@@ -224,13 +224,27 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 			s.Pills[PillQi]++
 			evs = append(evs, Ev{K: "pill", S: PillQi, N: 1})
 		case ChoiceHerbalVisitOutpost:
+			d := s.disciple(story.DiscipleId)
+			if d == nil {
+				// 旧档主角已下山时，优先交给境界高、编号小且尚可修炼的弟子。
+				for _, candidate := range s.Disciples {
+					if candidate.Bottleneck() {
+						continue
+					}
+					if d == nil || candidate.Realm > d.Realm || (candidate.Realm == d.Realm && candidate.Id < d.Id) {
+						d = candidate
+					}
+				}
+				if d == nil {
+					return nil, ErrUnavailable
+				}
+				story.DiscipleId, story.Name = d.Id, d.Name
+			}
 			usedRoad = len(s.Outposts) == 0
 			s.Rare[RareFruit] += 2
 			evs = append(evs, Ev{K: "rare", S: RareFruit, N: 2})
 			evs = append(evs, s.gain(Cost{Rep: 150})...)
-			if d := s.disciple(story.DiscipleId); d != nil {
-				evs = append(evs, s.addExp(d, chronicleHerbalOutpostExp)...)
-			}
+			evs = append(evs, s.addExp(d, chronicleHerbalOutpostExp)...)
 		default:
 			return nil, ErrAction
 		}

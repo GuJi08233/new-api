@@ -166,7 +166,12 @@ func (s *Sect) teamFighters(team []int, now int64) ([]*Fighter, error) {
 }
 
 func (s *Sect) combatPower(d *Disciple, now int64) int {
-	bonus := s.OfficerBonuses(now).CombatPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().CombatPct + s.ManualBonuses().CombatPct
+	return s.combatPowerWithGuardian(d, s.OfficerBonuses(now).CombatPct)
+}
+
+// 护法随队远征时全队暂停护法加成，其余加成仍与实战一样合并后取整。
+func (s *Sect) combatPowerWithGuardian(d *Disciple, guardianPct int) int {
+	bonus := guardianPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().CombatPct + s.ManualBonuses().CombatPct
 	return d.combatPower(s.Power(d), bonus)
 }
 

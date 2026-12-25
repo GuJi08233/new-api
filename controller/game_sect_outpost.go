@@ -47,16 +47,13 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 	view := save.OutpostView(now)
 	lineage := save.LineageView(now)
 	answer := gin.H{"sect": nil, "standing": save.PathView(gameCenterDay()), "outposts": view, "lineage": lineage, "events": events}
-	if save.Sect != nil {
-		answer["sect"] = save.Sect.View(now)
-	}
 	if replayed {
 		answer["replayed"] = true
 	}
 
-	if view != nil || lineage != nil {
+	var busy []int
+	if save.Sect != nil && save.Sect.IsFounded() {
 		sessions, err := model.GetPlayingGameSessions(userId, []string{sectTournamentGame, sectArenaGame}, now-skillSessionTTL)
-		var busy []int
 		if err == nil {
 			busy, err = sectOccupiedDisciples(save, sessions)
 		}
@@ -74,6 +71,12 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		if lineage != nil {
 			lineage.Busy = busy
 		}
+	}
+	if save.Sect != nil {
+		sect := save.Sect.View(now)
+		// 没有主角的旧宗门也能远征，此时没有下院视图可供页面读取占用名单。
+		sect.Expedition.Busy = busy
+		answer["sect"] = sect
 	}
 	common.ApiSuccess(c, answer)
 }

@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -122,7 +124,7 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameOutpostLevelChanged)
 	case errors.Is(err, wendao.ErrFull):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoElixirFull)
-	case errors.Is(err, wendao.ErrUnavailable):
+	case errors.Is(err, wendao.ErrUnavailable), errors.Is(err, wendao.ErrPendingStoryDisciple):
 		common.ApiErrorI18n(c, i18n.MsgGameSectUnavailable)
 	case errors.Is(err, wendao.ErrAction):
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -173,9 +175,25 @@ func actSect(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	var req wendao.Action
-	if decodeGameRequest(c, &req) != nil || req.Type == "" {
+	// 只有缺省字段才兼容旧客户端。直接解码到指针会把显式 null 也当成缺省。
+	var body struct {
+		wendao.Action
+		RunId         json.RawMessage `json:"run_id"`
+		ExpectedStage json.RawMessage `json:"expected_stage"`
+	}
+	if decodeGameRequest(c, &body) != nil || body.Type == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	req := body.Action
+	if (body.RunId != nil && common.Unmarshal(body.RunId, &req.RunId) != nil) ||
+		(body.ExpectedStage != nil && common.Unmarshal(body.ExpectedStage, &req.ExpectedStage) != nil) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if req.Type == "expedition_step" && ((body.RunId != nil && req.RunId == nil) ||
+		(body.ExpectedStage != nil && req.ExpectedStage == nil)) {
+		respondSectError(c, wendao.ErrStaleState)
 		return
 	}
 	requestId := req.RequestId
@@ -188,7 +206,11 @@ func actSect(c *gin.Context) {
 	now := common.GetTimestamp()
 	var evs []wendao.Ev
 	var current *wendao.Save
-	err = model.UpdateWendaoActivity(c.GetInt("id"), "", 0, func(data string, allianceLevel int) (string, error) {
+	var games []string
+	if req.Type == "start_expedition" {
+		games = []string{sectTournamentGame, sectArenaGame}
+	}
+	_, err = model.UpdateGameSaveWithSessions(c.GetInt("id"), wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -205,6 +227,18 @@ func actSect(c *gin.Context) {
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
 			rollWendaoDaily(save)
+			if req.Type == "start_expedition" {
+				// 与大比、主动论剑开局共用同一把存档锁，守擂虚影不占用弟子。
+				busy, err := sectOccupiedDisciples(save, sessions)
+				if err != nil {
+					return err
+				}
+				for _, id := range req.Team {
+					if slices.Contains(busy, id) {
+						return wendao.ErrUnavailable
+					}
+				}
+			}
 			s := save.Sect
 			var err error
 			if evs, err = s.Apply(req, now); err != nil {

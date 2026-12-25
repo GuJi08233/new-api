@@ -385,8 +385,14 @@ const SectPage = () => {
       gamePostOnce,
     );
     if (!data) {
-      // 另一页可能已经研习成功。只刷新重数和花费，等掌门重新确认。
-      if (action === 'upgrade_manual') await sync();
+      // 另一页可能已改变秘卷、弟子占用或远征进度，刷新后由掌门重新确认。
+      if (
+        action === 'upgrade_manual' ||
+        action === 'start_expedition' ||
+        action === 'expedition_step'
+      ) {
+        await sync();
+      }
       return false;
     }
     accept(data);
@@ -870,7 +876,15 @@ const SectPage = () => {
           />
         );
       case 'missions':
-        return <Missions sect={sect} now={now} busy={busy} act={act} />;
+        return (
+          <Missions
+            sect={sect}
+            now={now}
+            busy={busy}
+            act={act}
+            occupied={outposts?.busy || []}
+          />
+        );
       case 'alchemy':
         return <Alchemy sect={sect} busy={busy} act={act} />;
       case 'tournament':

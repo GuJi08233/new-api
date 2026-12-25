@@ -267,7 +267,7 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
   );
 };
 
-const Missions = ({ sect, now, busy, act }) => {
+const Missions = ({ sect, now, busy, act, occupied = [] }) => {
   const { t } = useTranslation();
   const [mode, setMode] = useState('daily');
   const library = sect.buildings.find((b) => b.key === 'library')?.level || 0;
@@ -315,7 +315,13 @@ const Missions = ({ sect, now, busy, act }) => {
       </div>
 
       {mode === 'expedition' ? (
-        <ExpeditionPanel sect={sect} now={now} busy={busy} act={act} />
+        <ExpeditionPanel
+          sect={sect}
+          now={now}
+          busy={busy}
+          act={act}
+          occupied={occupied}
+        />
       ) : (
         <>
           <h4 className='sc-heading'>

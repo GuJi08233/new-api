@@ -23,6 +23,7 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
 import zhCN from '../../../i18n/locales/zh-CN.json';
+import { createSemiMock } from './sectTestMocks';
 
 const i18n = i18next.createInstance();
 const post = mock();
@@ -37,21 +38,7 @@ beforeAll(async () => {
     resources: { 'zh-CN': zhCN },
     interpolation: { escapeValue: false },
   });
-  mock.module('@douyinfe/semi-ui', () => ({
-    Button: 'button',
-    Input: 'input',
-    Tooltip: ({ children }) => children,
-    Checkbox: 'input',
-    InputNumber: 'input',
-    Select: 'select',
-    Tag: 'span',
-    Spin: () => null,
-    Empty: () => null,
-    Banner: () => null,
-    Typography: {},
-    Modal: {},
-    Toast: {},
-  }));
+  mock.module('@douyinfe/semi-ui', createSemiMock);
   mock.module('../../../helpers', () => ({
     API: { get: async () => success({}), post },
     showError: () => {},
@@ -123,7 +110,8 @@ function renderSect({ rules, hall = 4, stone = 8000, manuals = [] } = {}) {
 const manual = (id) =>
   tree.root.findByProps({ 'data-testid': `sect-manual-${id}` });
 const input = () => manual('form').findByType('input');
-const typeName = (name) => act(() => input().props.onChange(name));
+const typeName = (name) =>
+  act(() => input().props.onChange({ target: { value: name } }));
 const submit = () => manual('author-btn').props.onClick();
 
 function textOf(node) {

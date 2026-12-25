@@ -99,6 +99,7 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
   const charms = sect.charms?.length ? sect.charms : DEFAULT_CHARMS;
   const { go } = useWendaoShell();
   const home = !d.mission && !d.outpost && d.injured <= now;
+  const pendingStory = sect.pending_story?.disciple_id === d.id;
   const status = discipleStatus(d, sect, now, text, t);
   // 两次同步之间按修炼速度把修为条往前推，到下一次同步时由服务端校准。
   const exp = Math.min(d.need, d.exp + (d.rate * elapsed) / 3600);
@@ -276,11 +277,16 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
             size='small'
             type='tertiary'
             theme='borderless'
-            disabled={busy || !!d.outpost}
+            disabled={busy || pendingStory}
             onClick={confirmDismiss}
           >
             {t('下山')}
           </Button>
+        )}
+        {pendingStory && (
+          <span className='sc-hint'>
+            {t('请先处理这名弟子的奇遇，再让其下山。')}
+          </span>
         )}
       </div>
       {charmOpen && home && (

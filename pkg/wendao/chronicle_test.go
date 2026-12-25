@@ -152,3 +152,84 @@ func TestChronicleAncientSwordAndSpiritOrphan(t *testing.T) {
 	require.Len(t, loaded.Sect.Chronicles, 3)
 	assert.Equal(t, 5, loaded.Sect.ChronicleGardenYieldPct())
 }
+
+func TestChroniclePendingDiscipleCannotBeDismissed(t *testing.T) {
+	s := NewSect(51, 0)
+	d := s.Disciples[0]
+	s.PendingStory = &DiscipleStory{Key: StoryHerbalCodex, DiscipleId: d.Id, Name: d.Name}
+	_, err := s.Apply(Action{Type: "dismiss", Disciple: d.Id}, 0)
+	require.ErrorIs(t, err, ErrPendingStoryDisciple)
+	require.Len(t, s.Disciples, 2)
+	_, err = s.Apply(Action{Type: "resolve_chronicle", Option: ChoiceHerbalRestore}, 0)
+	require.NoError(t, err)
+	_, err = s.Apply(Action{Type: "dismiss", Disciple: d.Id}, 0)
+	require.NoError(t, err)
+	assert.Nil(t, s.disciple(d.Id))
+}
+
+func TestChronicleMissingProtagonistAwardsCultivationOnce(t *testing.T) {
+	s := NewSect(51, 0)
+	s.PendingStory = &DiscipleStory{Key: StoryHerbalCodex, DiscipleId: 999}
+	for _, d := range s.Disciples {
+		d.Realm, d.Layer, d.Exp = 3, MaxLayer, ExpNeed(3, MaxLayer)
+	}
+	visit := Action{Type: "resolve_chronicle", Option: ChoiceHerbalVisitOutpost}
+	// 暂无可接收修为的弟子时，不消耗故事，也不提前发放物品。
+	_, err := s.Apply(visit, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.NotNil(t, s.PendingStory)
+	assert.Empty(t, s.Chronicles)
+	assert.Zero(t, s.Rare[RareFruit])
+
+	d := s.Disciples[1]
+	d.Layer, d.Exp = 1, 20
+	_, err = s.Apply(visit, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 1820.0, d.Exp)
+	require.Len(t, s.Chronicles, 1)
+	assert.Equal(t, d.Id, s.Chronicles[0].DiscipleId)
+	assert.Equal(t, d.Name, s.Chronicles[0].Name)
+	_, err = s.Apply(visit, 0)
+	require.ErrorIs(t, err, ErrAction)
+	assert.Equal(t, 1820.0, d.Exp)
+	assert.Equal(t, 2, s.Rare[RareFruit])
+}
+
+func TestChronicleMissionWinSurvivesPendingStoryAndReload(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		seed uint64
+		wins int
+	}{
+		{"首胜", 29, 1},
+		{"落败", 13, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSect(52, 0)
+			_, err := s.Apply(Action{Type: "dispatch", Mission: "patrol", Team: []int{1}}, 0)
+			require.NoError(t, err)
+			m := s.Missions[0]
+			m.End = 0
+			s.Rng = Rng{S: tc.seed}
+			_, err = s.Apply(Action{Type: "claim", Id: m.Id}, 0)
+			require.NoError(t, err)
+			raw, err := (&Save{Sect: s}).Encode()
+			require.NoError(t, err)
+			save, err := ParseSave(raw)
+			require.NoError(t, err)
+			s = save.Sect
+			assert.Equal(t, 1, s.Stats.Missions)
+			assert.Equal(t, tc.wins, s.Stats.MissionWins)
+			require.NotNil(t, s.PendingStory)
+			require.Equal(t, StoryHerbalCodex, s.PendingStory.Key)
+			_, err = s.Apply(Action{Type: "resolve_chronicle", Option: ChoiceHerbalRestore}, 0)
+			require.NoError(t, err)
+			if tc.wins == 0 {
+				assert.Nil(t, s.PendingStory)
+				return
+			}
+			require.NotNil(t, s.PendingStory)
+			assert.Equal(t, StoryAncientSword, s.PendingStory.Key)
+		})
+	}
+}
