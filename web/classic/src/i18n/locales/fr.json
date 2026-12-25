@@ -12341,6 +12341,27 @@
     "wendao.allianceBounty.ongoing": "En cours",
     "wendao.allianceBounty.contribution": "Contribution +{{n}}",
     "wendao.allianceBounty.claimed": "Récupérée",
-    "wendao.allianceBounty.claim": "Récupérer"
+    "wendao.allianceBounty.claim": "Récupérer",
+    "wendao.riftSynergy.title": "Synergies",
+    "wendao.riftSynergy.sword": "Lame",
+    "wendao.riftSynergy.thunder": "Foudre",
+    "wendao.riftSynergy.vital": "Vitalité",
+    "wendao.riftSynergy.wind": "Vent",
+    "wendao.riftSynergy.two": "2 pièces · Lien",
+    "wendao.riftSynergy.three": "3 pièces · Résonance",
+    "wendao.riftSynergy.heal": "Récupérez {{n}} % des PV max après chaque victoire",
+    "wendao.riftSynergy.unlock": "Activez le lien de 2 pièces !",
+    "wendao.riftSynergy.resonate": "Activez la résonance de 3 pièces !",
+    "wendao.riftSynergy.report": "Neuf Enfers · Bilan de configuration",
+    "wendao.riftSynergy.cleared": "Victoire",
+    "wendao.riftSynergy.stopped": "Défaite",
+    "wendao.riftSynergy.abandoned": "Expédition abandonnée",
+    "wendao.riftSynergy.floors": "Étages franchis · {{n}}",
+    "wendao.riftSynergy.tribulation": "Épreuve {{n}}",
+    "wendao.riftSynergy.active": "Synergies actives",
+    "wendao.riftSynergy.boons": "Bénédictions clés",
+    "wendao.riftSynergy.copy": "Copier le bilan",
+    "wendao.riftSynergy.copied": "Bilan copié",
+    "wendao.riftSynergy.manual": "Sélectionnez le bilan ci-dessous et copiez-le."
   }
 }

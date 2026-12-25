@@ -12829,6 +12829,27 @@
     "wendao.allianceBounty.ongoing": "Đang thực hiện",
     "wendao.allianceBounty.contribution": "Cống hiến +{{n}}",
     "wendao.allianceBounty.claimed": "Đã nhận",
-    "wendao.allianceBounty.claim": "Nhận"
+    "wendao.allianceBounty.claim": "Nhận",
+    "wendao.riftSynergy.title": "Cộng hưởng trường phái",
+    "wendao.riftSynergy.sword": "Kiếm ý",
+    "wendao.riftSynergy.thunder": "Lôi pháp",
+    "wendao.riftSynergy.vital": "Đan thể",
+    "wendao.riftSynergy.wind": "Thân pháp",
+    "wendao.riftSynergy.two": "2 món · Liên kết",
+    "wendao.riftSynergy.three": "3 món · Cộng hưởng",
+    "wendao.riftSynergy.heal": "Hồi {{n}}% sinh lực tối đa sau mỗi trận thắng",
+    "wendao.riftSynergy.unlock": "Chọn để kích hoạt liên kết 2 món!",
+    "wendao.riftSynergy.resonate": "Chọn để kích hoạt cộng hưởng 3 món!",
+    "wendao.riftSynergy.report": "Cửu U Bí Cảnh · Báo cáo lối chơi",
+    "wendao.riftSynergy.cleared": "Vượt ải",
+    "wendao.riftSynergy.stopped": "Dừng bước",
+    "wendao.riftSynergy.abandoned": "Đã bỏ cuộc",
+    "wendao.riftSynergy.floors": "Đã vượt {{n}} tầng",
+    "wendao.riftSynergy.tribulation": "Kiếp số {{n}}",
+    "wendao.riftSynergy.active": "Cộng hưởng đã kích hoạt",
+    "wendao.riftSynergy.boons": "Phúc lành chủ chốt",
+    "wendao.riftSynergy.copy": "Sao chép báo cáo lối chơi",
+    "wendao.riftSynergy.copied": "Đã sao chép báo cáo",
+    "wendao.riftSynergy.manual": "Hãy chọn và sao chép báo cáo bên dưới theo cách thủ công."
   }
 }

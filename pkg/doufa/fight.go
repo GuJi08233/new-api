@@ -197,20 +197,23 @@ type Mods struct {
 	Ward   int `json:"ward,omitempty"`
 }
 
-// valid 限住加成的范围：百分数不超过三倍，冷却最多减八成，点数也有上限。开局的 Setup 只由服务端给出，这是兜底。
-func (m Mods) valid() bool {
-	for _, v := range []int{m.Damage, m.Speed, m.Regen, m.Reach} {
-		if v < 0 || v > 300 {
-			return false
-		}
+// 秘境合并加成和开局校验共用上限，回放仍拒绝越界的 Setup。
+func (m Mods) clamped() Mods {
+	return Mods{
+		Damage: min(max(m.Damage, 0), 300),
+		Speed:  min(max(m.Speed, 0), 300),
+		Regen:  min(max(m.Regen, 0), 300),
+		Reach:  min(max(m.Reach, 0), 300),
+		Haste:  min(max(m.Haste, 0), 80),
+		Dodge:  min(max(m.Dodge, 0), 80),
+		Focus:  min(max(m.Focus, 0), 80),
+		Pierce: min(max(m.Pierce, 0), 5),
+		Vigor:  min(max(m.Vigor, 0), 500),
+		Ward:   min(max(m.Ward, 0), 5),
 	}
-	for _, v := range []int{m.Haste, m.Dodge, m.Focus} {
-		if v < 0 || v > 80 {
-			return false
-		}
-	}
-	return m.Pierce >= 0 && m.Pierce <= 5 && m.Vigor >= 0 && m.Vigor <= 500 && m.Ward >= 0 && m.Ward <= 5
 }
+
+func (m Mods) valid() bool { return m == m.clamped() }
 
 // FoeScale 是这间房敌人的强度：生命与伤害的百分数，0 按 100 算。
 type FoeScale struct {

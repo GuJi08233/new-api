@@ -328,6 +328,50 @@ const ROUND7_KEYS = [
 const interpolationMultiset = (value) =>
   [...value.matchAll(INTERPOLATION_RE)].map((match) => match[1]).sort();
 
+test('rift synergy labels and build reports are localized in all seven languages', () => {
+  const prefix = 'wendao.riftSynergy.';
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const keys = Object.keys(locales['zh-CN'])
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  for (const field of [
+    'sword',
+    'thunder',
+    'vital',
+    'wind',
+    'two',
+    'three',
+    'copy',
+    'report',
+  ]) {
+    expect(keys).toContain(prefix + field);
+  }
+  for (const [lang, translation] of Object.entries(locales)) {
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(locales['zh-CN'][key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve alliance report, tower jump, and bounty variables', () => {
   const fields = {
     'alliance.report.title': [],

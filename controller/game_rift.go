@@ -111,6 +111,7 @@ func riftView(session *model.GameSession, run *doufa.Run, deliver bool) gin.H {
 	view := gin.H{
 		"session_id": session.Id, "version": session.Version, "status": session.Status, "run": run.Public(deliver),
 		"max_hp": run.MaxHP(), "max_mp": run.MaxMP(), "mods": run.Mods(), "score": run.Score(), "floors": run.Floors(),
+		"synergies":  run.Synergies(),
 		"floor_pool": run.PoolKey(), "rest_heal_pct": run.RestHealPct(), "rest_heal_hp": run.RestHealHP(), "crystals": run.Crystals(),
 		"tribulation": run.Tribulation, "altar_blood_cost": run.AltarBloodCost(), "max_retreats": run.MaxRetreats(),
 	}

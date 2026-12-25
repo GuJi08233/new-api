@@ -1151,66 +1151,77 @@
   "blessings": [
     {
       "id": "edge",
+      "tag": "sword",
       "mods": {
         "damage": 20
       }
     },
     {
       "id": "swift",
+      "tag": "wind",
       "mods": {
         "speed": 12
       }
     },
     {
       "id": "haste",
+      "tag": "thunder",
       "mods": {
         "haste": 18
       }
     },
     {
       "id": "pierce",
+      "tag": "thunder",
       "mods": {
         "pierce": 1
       }
     },
     {
       "id": "spring",
+      "tag": "vital",
       "mods": {
         "regen": 60
       }
     },
     {
       "id": "vigor",
+      "tag": "vital",
       "mods": {
         "vigor": 25
       }
     },
     {
       "id": "dash",
+      "tag": "wind",
       "mods": {
         "dodge": 35
       }
     },
     {
       "id": "focus",
+      "tag": "thunder",
       "mods": {
         "focus": 30
       }
     },
     {
       "id": "reach",
+      "tag": "sword",
       "mods": {
         "reach": 25
       }
     },
     {
       "id": "ward",
+      "tag": "wind",
       "mods": {
         "ward": 1
       }
     },
     {
       "id": "fury",
+      "tag": "sword",
       "mods": {
         "damage": 15,
         "haste": 10
@@ -1218,6 +1229,7 @@
     },
     {
       "id": "gale",
+      "tag": "wind",
       "mods": {
         "speed": 10,
         "dodge": 12
@@ -1225,6 +1237,7 @@
     },
     {
       "id": "aegis",
+      "tag": "vital",
       "mods": {
         "vigor": 30,
         "ward": 1
@@ -1232,6 +1245,7 @@
     },
     {
       "id": "lotus",
+      "tag": "thunder",
       "mods": {
         "regen": 40,
         "focus": 12
@@ -1239,6 +1253,7 @@
     },
     {
       "id": "lance",
+      "tag": "sword",
       "mods": {
         "pierce": 1,
         "reach": 20
@@ -1246,6 +1261,7 @@
     },
     {
       "id": "balance",
+      "tag": "vital",
       "mods": {
         "damage": 10,
         "vigor": 20,
@@ -1254,6 +1270,7 @@
     },
     {
       "id": "star_pierce",
+      "tag": "sword",
       "mods": {
         "pierce": 2,
         "damage": 10
@@ -1261,6 +1278,7 @@
     },
     {
       "id": "gale_step",
+      "tag": "wind",
       "mods": {
         "speed": 15,
         "dodge": 15
@@ -1268,6 +1286,7 @@
     },
     {
       "id": "jade_barrier",
+      "tag": "vital",
       "mods": {
         "ward": 2,
         "vigor": 35
@@ -1275,10 +1294,33 @@
     },
     {
       "id": "void_focus",
+      "tag": "thunder",
       "mods": {
         "focus": 20,
         "regen": 25
       }
+    }
+  ],
+  "rift_synergies": [
+    {
+      "tag": "sword",
+      "two": { "damage": 12 },
+      "three": { "damage": 25, "reach": 20 }
+    },
+    {
+      "tag": "thunder",
+      "two": { "focus": 10, "pierce": 1 },
+      "three": { "focus": 20, "pierce": 2, "regen": 30 }
+    },
+    {
+      "tag": "vital",
+      "two": { "room_heal_pct": 8, "ward": 1 },
+      "three": { "room_heal_pct": 15, "ward": 2 }
+    },
+    {
+      "tag": "wind",
+      "two": { "speed": 10, "dodge": 12 },
+      "three": { "speed": 20, "dodge": 20, "haste": 10 }
     }
   ],
   "talents": [

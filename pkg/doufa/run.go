@@ -158,6 +158,7 @@ type Run struct {
 	MP          int            `json:"mp"`
 	Weapons     []string       `json:"weapons"`
 	Blessings   []string       `json:"blessings"`
+	UseSynergy  bool           `json:"use_synergy,omitempty"`
 	Talents     map[string]int `json:"tal,omitempty"`
 	Retreats    int            `json:"retreats"`
 	Ward        bool           `json:"ward,omitempty"`
@@ -229,7 +230,7 @@ func NewRunWithTribulation(seed uint32, class string, talents map[string]int, tr
 		seed = 1
 	}
 	r := &Run{V: RunStateVersion, Rng: seed, Class: class, Floor: 1, Pools: len(floorPools), Weapons: append([]string(nil), spec.Weapons...),
-		Blessings: []string{}, Choices: []string{"fight"}, Retreats: BaseRetreats, Tribulation: tribulation}
+		Blessings: []string{}, UseSynergy: true, Choices: []string{"fight"}, Retreats: BaseRetreats, Tribulation: tribulation}
 	for _, t := range content.Talents {
 		if level := min(talents[t.Id], len(t.Costs)); level > 0 {
 			if r.Talents == nil {
@@ -278,20 +279,31 @@ func (m *Mods) add(o Mods, times int) {
 	m.Ward += o.Ward * times
 }
 
-// Mods 是已经拿到的祝福与带进来的天赋叠起来的加成。
+// Mods 合并本轮的祝福、天赋与羁绊。
 func (r *Run) Mods() Mods {
 	var m Mods
-	for _, id := range r.Blessings {
-		for _, b := range content.Blessings {
-			if b.Id == id {
-				m.add(b.Mods, 1)
+	for _, b := range content.Blessings {
+		for _, id := range r.Blessings {
+			if id != b.Id {
+				continue
+			}
+			m.add(b.Mods, 1)
+			// 旧局逐条累计，去重可能降低存档的生命上限，导致读档失败。
+			if r.UseSynergy {
+				break
 			}
 		}
 	}
 	for _, t := range content.Talents {
 		m.add(t.Mods, r.Talents[t.Id])
 	}
-	return m
+	if !r.UseSynergy {
+		return m
+	}
+	for _, s := range r.Synergies() {
+		m.add(s.ActiveEffects.Mods, 1)
+	}
+	return m.clamped()
 }
 
 // MaxHP 是现在的生命上限：流派的生命加上祝福与天赋。
@@ -458,6 +470,13 @@ func (r *Run) Clear(f *Fight, now int64) error {
 	r.Cleared++
 	r.HP = f.P.HP
 	r.MP = f.P.MP / 100
+	// 仅在战斗胜利时回一次血，撤退、重发房间和挑选新祝福均不触发。
+	for _, s := range r.Synergies() {
+		if pct := s.ActiveEffects.RoomHealPct; pct > 0 {
+			maxHP := r.MaxHP()
+			r.HP = min(maxHP, r.HP+maxHP*pct/100)
+		}
+	}
 	offer := kind != "fight" || r.rand(100) < fightOffer
 	if kind == "boss" {
 		r.HP = min(r.MaxHP(), r.HP+r.MaxHP()*bossHeal/100)

@@ -125,6 +125,7 @@ export default function Fight({
   onExit,
   exitLabel,
   blessings: activeBlessings,
+  synergyBar,
   durationTicks = 0,
   compact = false,
   phoneMode,
@@ -846,6 +847,7 @@ export default function Fight({
 
         {activeBlessings?.length > 0 && (
           <div className='df-hud-blessings'>
+            {synergyBar}
             <Sparkles size={12} aria-hidden />
             {activeBlessings.map((b) => (
               <Tooltip

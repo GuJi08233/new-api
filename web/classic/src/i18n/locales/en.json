@@ -12455,6 +12455,27 @@
     "wendao.allianceBounty.ongoing": "In progress",
     "wendao.allianceBounty.contribution": "Contribution +{{n}}",
     "wendao.allianceBounty.claimed": "Claimed",
-    "wendao.allianceBounty.claim": "Claim"
+    "wendao.allianceBounty.claim": "Claim",
+    "wendao.riftSynergy.title": "Synergies",
+    "wendao.riftSynergy.sword": "Sword",
+    "wendao.riftSynergy.thunder": "Thunder",
+    "wendao.riftSynergy.vital": "Vitality",
+    "wendao.riftSynergy.wind": "Wind",
+    "wendao.riftSynergy.two": "2 pieces · Bond",
+    "wendao.riftSynergy.three": "3 pieces · Resonance",
+    "wendao.riftSynergy.heal": "Recover {{n}}% of max HP after each combat victory",
+    "wendao.riftSynergy.unlock": "Pick to unlock the 2-piece bond!",
+    "wendao.riftSynergy.resonate": "Pick to unlock 3-piece resonance!",
+    "wendao.riftSynergy.report": "Netherworld · Build report",
+    "wendao.riftSynergy.cleared": "Cleared",
+    "wendao.riftSynergy.stopped": "Defeated",
+    "wendao.riftSynergy.abandoned": "Run abandoned",
+    "wendao.riftSynergy.floors": "Floors cleared · {{n}}",
+    "wendao.riftSynergy.tribulation": "Tribulation {{n}}",
+    "wendao.riftSynergy.active": "Active synergies",
+    "wendao.riftSynergy.boons": "Core blessings",
+    "wendao.riftSynergy.copy": "Copy build report",
+    "wendao.riftSynergy.copied": "Report copied",
+    "wendao.riftSynergy.manual": "Select the report below and copy it manually."
   }
 }

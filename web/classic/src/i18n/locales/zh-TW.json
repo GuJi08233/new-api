@@ -12337,6 +12337,27 @@
     "wendao.allianceBounty.ongoing": "進行中",
     "wendao.allianceBounty.contribution": "貢獻 +{{n}}",
     "wendao.allianceBounty.claimed": "已領取",
-    "wendao.allianceBounty.claim": "領取"
+    "wendao.allianceBounty.claim": "領取",
+    "wendao.riftSynergy.title": "流派羈絆",
+    "wendao.riftSynergy.sword": "劍意",
+    "wendao.riftSynergy.thunder": "雷法",
+    "wendao.riftSynergy.vital": "丹體",
+    "wendao.riftSynergy.wind": "身法",
+    "wendao.riftSynergy.two": "2 件 · 初成羈絆",
+    "wendao.riftSynergy.three": "3 件 · 大成共鳴",
+    "wendao.riftSynergy.heal": "每戰勝一房回復 {{n}}% 最大生命",
+    "wendao.riftSynergy.unlock": "選此可啟動 2 件羈絆！",
+    "wendao.riftSynergy.resonate": "選此可啟動 3 件共鳴！",
+    "wendao.riftSynergy.report": "九幽秘境 · 構築戰報",
+    "wendao.riftSynergy.cleared": "通關",
+    "wendao.riftSynergy.stopped": "止步",
+    "wendao.riftSynergy.abandoned": "止步 · 主動放棄",
+    "wendao.riftSynergy.floors": "打通 {{n}} 重",
+    "wendao.riftSynergy.tribulation": "劫數 {{n}}",
+    "wendao.riftSynergy.active": "啟動羈絆",
+    "wendao.riftSynergy.boons": "核心祝福",
+    "wendao.riftSynergy.copy": "複製構築戰報",
+    "wendao.riftSynergy.copied": "戰報已複製",
+    "wendao.riftSynergy.manual": "請選取下方戰報手動複製"
   }
 }

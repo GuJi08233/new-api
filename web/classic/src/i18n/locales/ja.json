@@ -12301,6 +12301,27 @@
     "wendao.allianceBounty.ongoing": "進行中です",
     "wendao.allianceBounty.contribution": "貢献度 +{{n}}",
     "wendao.allianceBounty.claimed": "受領済み",
-    "wendao.allianceBounty.claim": "受け取る"
+    "wendao.allianceBounty.claim": "受け取る",
+    "wendao.riftSynergy.title": "流派ボーナス",
+    "wendao.riftSynergy.sword": "剣気",
+    "wendao.riftSynergy.thunder": "雷術",
+    "wendao.riftSynergy.vital": "生命力",
+    "wendao.riftSynergy.wind": "風歩",
+    "wendao.riftSynergy.two": "2個・絆の芽生え",
+    "wendao.riftSynergy.three": "3個・完全共鳴",
+    "wendao.riftSynergy.heal": "戦闘に勝つたびに最大HPの{{n}}%を回復",
+    "wendao.riftSynergy.unlock": "選ぶと2個の絆が発動！",
+    "wendao.riftSynergy.resonate": "選ぶと3個の共鳴が発動！",
+    "wendao.riftSynergy.report": "九幽秘境・ビルド戦績",
+    "wendao.riftSynergy.cleared": "突破成功",
+    "wendao.riftSynergy.stopped": "敗退",
+    "wendao.riftSynergy.abandoned": "途中で撤退",
+    "wendao.riftSynergy.floors": "{{n}}層突破",
+    "wendao.riftSynergy.tribulation": "試練レベル {{n}}",
+    "wendao.riftSynergy.active": "発動中のボーナス",
+    "wendao.riftSynergy.boons": "主な祝福",
+    "wendao.riftSynergy.copy": "ビルド戦績をコピー",
+    "wendao.riftSynergy.copied": "戦績をコピーしました",
+    "wendao.riftSynergy.manual": "下の戦績を選択して手動でコピーしてください"
   }
 }

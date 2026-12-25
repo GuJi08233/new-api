@@ -139,6 +139,7 @@ type Group struct {
 // Blessing 是秘境斗法里的一种祝福：这一轮里一直生效的加成，每种只能拿一次。
 type Blessing struct {
 	Id   string `json:"id"`
+	Tag  string `json:"tag"`
 	Mods Mods   `json:"mods"`
 }
 
@@ -174,6 +175,7 @@ type Content struct {
 	Foes       map[string]FoeSpec    `json:"foes"`
 	Rooms      map[string][]string   `json:"rooms"`
 	Blessings  []Blessing            `json:"blessings"`
+	Synergies  []riftSynergyRule     `json:"rift_synergies"`
 	Talents    []Talent              `json:"talents"`
 	WeaponPool []string              `json:"weapon_pool"`
 	Trial      struct {

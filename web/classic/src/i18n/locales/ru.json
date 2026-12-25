@@ -12361,6 +12361,27 @@
     "wendao.allianceBounty.ongoing": "В процессе",
     "wendao.allianceBounty.contribution": "Вклад +{{n}}",
     "wendao.allianceBounty.claimed": "Получено",
-    "wendao.allianceBounty.claim": "Забрать"
+    "wendao.allianceBounty.claim": "Забрать",
+    "wendao.riftSynergy.title": "Синергии",
+    "wendao.riftSynergy.sword": "Меч",
+    "wendao.riftSynergy.thunder": "Гром",
+    "wendao.riftSynergy.vital": "Живучесть",
+    "wendao.riftSynergy.wind": "Ветер",
+    "wendao.riftSynergy.two": "2 предмета · Связь",
+    "wendao.riftSynergy.three": "3 предмета · Резонанс",
+    "wendao.riftSynergy.heal": "После каждой победы восстанавливается {{n}}% от макс. ОЗ",
+    "wendao.riftSynergy.unlock": "Откроет связь 2 предметов!",
+    "wendao.riftSynergy.resonate": "Откроет резонанс 3 предметов!",
+    "wendao.riftSynergy.report": "Девять Преисподних · Отчёт о сборке",
+    "wendao.riftSynergy.cleared": "Пройдено",
+    "wendao.riftSynergy.stopped": "Поражение",
+    "wendao.riftSynergy.abandoned": "Поход прерван",
+    "wendao.riftSynergy.floors": "Пройдено этажей · {{n}}",
+    "wendao.riftSynergy.tribulation": "Испытание {{n}}",
+    "wendao.riftSynergy.active": "Активные синергии",
+    "wendao.riftSynergy.boons": "Ключевые благословения",
+    "wendao.riftSynergy.copy": "Скопировать отчёт о сборке",
+    "wendao.riftSynergy.copied": "Отчёт скопирован",
+    "wendao.riftSynergy.manual": "Выделите текст отчёта ниже и скопируйте его вручную."
   }
 }

@@ -765,3 +765,30 @@ func TestWendaoRiftExcludesAwakenedBeast(t *testing.T) {
 	assert.Nil(t, room.Setup.Beast)
 	assert.Equal(t, doufa.Mods{}, room.Setup.Mods)
 }
+
+func TestWendaoRiftSynergyViewAndSettlement(t *testing.T) {
+	env := newGameTestEnv(t, riftSettings())
+	player := env.player(5, gameTestIpA)
+	started := player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})["session"].(map[string]any)
+	require.Len(t, started["synergies"], 4)
+	started["version"] = editRift(t, player.user.Id, func(run *doufa.Run) {
+		run.Blessings = []string{"edge", "reach"}
+	})
+	entered := riftAct(player, started, map[string]any{"action": "enter", "choice": 0})
+	synergies := entered["synergies"].([]any)
+	require.Len(t, synergies, 4)
+	assert.Equal(t, map[string]any{
+		"tag": "sword", "count": float64(2), "tier": float64(1), "next_need": float64(1),
+		"active_effects": map[string]any{"damage": float64(12)},
+	}, synergies[0])
+	assert.Equal(t, float64(32), entered["mods"].(map[string]any)["damage"])
+	assert.Equal(t, 32, riftRun(t, player.user.Id).Room.Setup.Mods.Damage)
+	assert.Equal(t, 5.0, player.balance(), "activating a synergy costs no coins")
+	finished := riftAct(player, entered, map[string]any{"action": "abandon"})
+	assert.Equal(t, synergies, finished["synergies"])
+	assert.Equal(t, float64(0), finished["crystals"])
+	assert.EqualValues(t, 0, finished["result"].(map[string]any)["reward"])
+	retry := riftAct(player, entered, map[string]any{"action": "abandon"})
+	assert.Equal(t, synergies, retry["synergies"])
+	assert.Equal(t, 5.0, player.balance(), "the build and repeated settlement grant no extra coins")
+}

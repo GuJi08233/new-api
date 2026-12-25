@@ -60,6 +60,11 @@ import ClassPicker from './ClassPicker';
 import { content, encodeInputs } from './engine';
 import Fight from './Fight';
 import {
+  RiftBlessingBadge,
+  RiftBuildReport,
+  RiftSynergyBar,
+} from './RiftSynergyBar';
+import {
   activeModsList,
   activeTalentEffects,
   getAltarText,
@@ -116,7 +121,6 @@ const Result = ({
   const classText = getClassText(t);
   const weaponNames = getWeaponNames(t);
   const skillNames = getSkillNames(t);
-  const blessings = getBlessingText(t);
   const floorPools = getFloorPoolNames(t);
   const tribulationLevels = getTribulationLevels(t);
   const runClass = run.class || run.cls;
@@ -193,16 +197,6 @@ const Result = ({
             )}
           </div>
         )}
-        {run.blessings?.length > 0 && (
-          <div className='df-tags'>
-            <span className='df-tag-label'>{t('祝福')}</span>
-            {run.blessings.map((b) => (
-              <span key={b} className='df-tag' title={blessings[b]?.desc}>
-                {blessings[b]?.name || b}
-              </span>
-            ))}
-          </div>
-        )}
         {clearedPools.length > 0 && (
           <div className='df-tags'>
             <span className='df-tag-label'>{t('历经境域')}</span>
@@ -214,6 +208,8 @@ const Result = ({
           </div>
         )}
       </div>
+
+      <RiftBuildReport finished={finished} />
 
       <div className='df-recap-rewards'>
         {loot && (
@@ -776,6 +772,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             title={roomTitle}
             subtitle={roomSub}
             blessings={run.blessings}
+            synergyBar={<RiftSynergyBar synergies={session.synergies} />}
             onEnd={submitRoom}
             onExit={retreat}
             exitLabel={wardRevive ? t('消耗护命符半血重开') : t('撤退')}
@@ -1151,6 +1148,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             </span>
           )}
         </div>
+        <RiftSynergyBar synergies={session.synergies} />
         {runMods.length > 0 && (
           <div className='df-mods'>
             <span className='df-tag-label'>{t('当前加成')}</span>
@@ -1261,6 +1259,10 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                     <span className='df-choice-name'>
                       {blessings[item]?.name || item}
                     </span>
+                    <RiftBlessingBadge
+                      boon={item}
+                      synergies={session.synergies}
+                    />
                     <span className='df-choice-desc'>
                       {blessings[item]?.desc}
                     </span>
