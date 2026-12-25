@@ -40,7 +40,7 @@ import { useWendaoState } from '../store';
 import TalismanCodexPanel from './TalismanCodexPanel';
 import {
   isComprehendRule,
-  isKnownArm,
+  isTalismanId,
   meetsComprehendGate,
   talismanView,
 } from './talisman_codex';
@@ -51,12 +51,12 @@ const HERO_ACTION_API = '/api/game/wendao/hero/action';
 
 const EMPTY = Object.freeze([]);
 
-function ownedArms(kind, book, hero) {
+function ownedArms(book, hero) {
   const owned = new Set();
   for (const items of [book, hero]) {
     if (!Array.isArray(items)) continue;
     for (const id of items) {
-      if (isKnownArm(kind, id)) owned.add(id);
+      if (isTalismanId(id)) owned.add(id);
     }
   }
   return [...owned];
@@ -88,11 +88,11 @@ export default function ArmsPanel({
   const heroWeapons = hero?.arms?.weapons;
   const heroSkills = hero?.arms?.skills;
   const ownedWeapons = useMemo(
-    () => ownedArms('weapon', bookWeapons, heroWeapons),
+    () => ownedArms(bookWeapons, heroWeapons),
     [bookWeapons, heroWeapons],
   );
   const ownedSkills = useMemo(
-    () => ownedArms('skill', bookSkills, heroSkills),
+    () => ownedArms(bookSkills, heroSkills),
     [bookSkills, heroSkills],
   );
   const loadout = baseArms?.loadout;
