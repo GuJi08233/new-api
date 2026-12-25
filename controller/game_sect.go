@@ -183,21 +183,31 @@ func actSect(c *gin.Context) {
 	// 只有缺省字段才兼容旧客户端。直接解码到指针会把显式 null 也当成缺省。
 	var body struct {
 		wendao.Action
+		ActionType    string          `json:"type"`
 		Choice        *int            `json:"choice"`
 		RunId         json.RawMessage `json:"run_id"`
 		ExpectedStage json.RawMessage `json:"expected_stage"`
 	}
-	if decodeGameRequest(c, &body) != nil || body.Type == "" {
+	if decodeGameRequest(c, &body) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
 	req := body.Action
+	// 功德碑也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
+	meritStipend := req.Type == "merit_stipend" || body.ActionType == "merit_stipend"
+	if meritStipend && req.Type == "" {
+		req.Type = body.ActionType
+	}
+	if req.Type == "" || (meritStipend && body.ActionType != "" && body.ActionType != req.Type) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	// 奇遇仍允许缺省为 0，论道台必须明确选择选项。
 	if body.Choice != nil {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study"
+	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend
 	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -256,7 +266,14 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			rollWendaoDaily(save)
+			if meritStipend {
+				// 已成功的重放由 Admit 处理。新领俸不能早于存档心跳、修炼或宗门结算。
+				if err := advanceWendaoActivityClock(save, now); err != nil {
+					return err
+				}
+			} else {
+				rollWendaoDaily(save)
+			}
 			if len(games) > 0 {
 				// 与大比、主动论剑开局共用同一把存档锁，守擂虚影不占用弟子。
 				busy, err := sectOccupiedDisciples(save, sessions)

@@ -1,0 +1,236 @@
+.sc-merit {
+  container-type: inline-size;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      ellipse at top left,
+      var(--wd-gold-soft, #b07a221f),
+      transparent 56%
+    ),
+    var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sc-merit-head,
+.sc-merit-stipend,
+.sc-merit-reward {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.sc-merit-seal {
+  flex: none;
+  width: 56px;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-merit-head h4,
+.sc-merit-score,
+.sc-merit-stipend small {
+  margin: 0;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sc-merit-head strong {
+  display: block;
+  font: 700 20px/1.3 var(--wd-serif, serif);
+  text-wrap: balance;
+}
+
+.sc-merit-score {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.sc-merit-score strong {
+  font-size: 26px;
+  white-space: nowrap;
+  color: var(--wd-red, #a13528);
+}
+
+.sc-merit-track {
+  height: 4px;
+  margin: 18px 10% 0;
+  background: var(--wd-line-2, #d4c8af);
+}
+
+.sc-merit-track span {
+  display: block;
+  height: 100%;
+  background: var(--wd-jade, #3d7a5a);
+  transform-origin: left;
+  transition: transform 240ms ease-out;
+}
+
+.sc-merit-tiers,
+.sc-merit-details {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+  text-align: center;
+  text-wrap: balance;
+  list-style: none;
+}
+
+.sc-merit-tiers li {
+  position: relative;
+  padding: 10px 3px 0;
+}
+
+.sc-merit-tiers li::before {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  top: -2px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentColor;
+  background: var(--wd-paper, #f5f0e5);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.sc-merit-tiers .is-lit::before {
+  border-color: var(--wd-jade, #3d7a5a);
+  background: var(--wd-jade, #3d7a5a);
+}
+
+.sc-merit-tiers [aria-current='step'] {
+  color: var(--wd-ink, #2b2824);
+  font-weight: 700;
+}
+
+.sc-merit-tiers [aria-current='step']::before {
+  outline: 2px solid var(--wd-gold, #b07a22);
+  outline-offset: 2px;
+}
+
+.sc-merit-tiers b {
+  display: block;
+}
+
+.sc-merit-next {
+  margin: 9px 0 12px;
+  text-align: center;
+  font: 600 14px/1.5 var(--wd-serif, serif);
+}
+
+.sc-merit-details {
+  padding: 9px 0;
+  border-block: 1px solid var(--wd-line, #d4c8af);
+  background: var(--wd-mist, #fffaf0);
+}
+
+.sc-merit-details > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 5px;
+}
+
+.sc-merit-details > div + div {
+  border-inline-start: 1px solid var(--wd-line, #d4c8af);
+}
+
+.sc-merit-details dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--wd-ink, #2b2824);
+}
+
+.sc-merit-stipend,
+.sc-merit-reward {
+  flex-wrap: wrap;
+}
+
+.sc-merit-stipend {
+  margin-top: 12px;
+  row-gap: 10px;
+}
+
+.sc-merit-stipend > div {
+  flex: 1 1 220px;
+}
+
+.sc-merit-stipend button {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fff);
+  font: 700 15px/1.4 var(--wd-serif, serif);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-merit-stipend button:enabled:hover {
+  background: var(--wd-red-btn-hover, #982f21);
+}
+
+.sc-merit-stipend button:focus-visible {
+  outline: 2px solid var(--wd-ink, #2b2824);
+  outline-offset: 3px;
+}
+
+.sc-merit-stipend button:disabled {
+  color: var(--wd-ink-2, #5c5750);
+  background: var(--wd-paper-2, #ebe3d1);
+  cursor: default;
+}
+
+@container (max-width: 470px) {
+  .sc-merit-tiers li {
+    padding-inline: 1px;
+    hyphens: auto;
+  }
+
+  .sc-merit-details {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .sc-merit-details > div {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    text-align: start;
+  }
+
+  .sc-merit-details > div + div {
+    border: 0;
+  }
+
+  .sc-merit-stipend button {
+    width: 100%;
+  }
+}
+
+[data-motion='lite'] .sc-merit-track span {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-merit-track span {
+    transition: none;
+  }
+}

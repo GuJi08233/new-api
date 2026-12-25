@@ -77,6 +77,7 @@ test('Round 9–16 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/TravelAtlasPanel.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
+    'sect/MeritSteleCard.jsx',
   ];
   const leaks = components.filter((file) =>
     importsOf(file).some(({ path }) => isSemi(path)),

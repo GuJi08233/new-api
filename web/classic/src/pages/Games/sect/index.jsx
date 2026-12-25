@@ -66,7 +66,8 @@ import { manualEventSentence } from './manual';
 import { grandArrayEventSentence } from './SectArrayPanel';
 import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
-import { expiredRiddleReset } from './DaoRiddleCard';
+import { expiredRiddleReset as expiredUTCReset } from './DaoRiddleCard';
+import MeritSteleCard from './MeritSteleCard';
 import {
   SectTextProvider,
   eventSentence,
@@ -408,6 +409,7 @@ const SectPage = () => {
           action === 'dao_riddle' ||
           action === 'tome_study' ||
           action === 'tome_milestone_claim' ||
+          action === 'merit_stipend' ||
           action === 'unlock_sect_theme' ||
           action === 'set_sect_theme' ||
           action === 'upgrade_manual' ||
@@ -588,14 +590,16 @@ const SectPage = () => {
   const expiredResetAt = dailyExpired(sect?.daily, now)
     ? sect.daily.reset_at
     : 0;
-  // 传功、温书与论道台按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  // 传功、温书、论道台与功德碑按 UTC 换日，与本地功课同时过期时合并为一次同步。
+  const meritResetAt = expiredUTCReset(sect?.merit_stele?.day, now);
   const syncResetAt = Math.max(
     expiredResetAt,
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
       ? sect.mentor_teaching.reset_at
       : 0,
-    expiredRiddleReset(sect?.dao_riddle?.day, now),
+    expiredUTCReset(sect?.dao_riddle?.day, now),
     dailyExpired(sect?.tome_study, now) ? sect.tome_study.reset_at : 0,
+    meritResetAt,
   );
   useEffect(() => {
     if (!canSyncDaily || syncResetAt <= lastDailySyncRef.current) return;
@@ -984,13 +988,18 @@ const SectPage = () => {
         );
       default:
         return (
-          <Overview
-            sect={sect}
-            manualRules={info?.manuals}
-            now={now}
-            busy={busy}
-            act={act}
-          />
+          <>
+            {!meritResetAt && (
+              <MeritSteleCard sect={sect} busy={busy} act={act} />
+            )}
+            <Overview
+              sect={sect}
+              manualRules={info?.manuals}
+              now={now}
+              busy={busy}
+              act={act}
+            />
+          </>
         );
     }
   };

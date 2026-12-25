@@ -3047,3 +3047,66 @@ test('Folklore Gazette covers all fourteen tales and five seals in seven languag
     }
   }
 });
+
+test('Sect Merit Stele has matching titles, reward variables and translations in all seven locales', () => {
+  const prefix = 'wendao.meritStele.';
+  const fields = [
+    'title',
+    'score',
+    ...Array.from({ length: 5 }, (_, i) => `tier${i}`),
+    'progress',
+    'next',
+    'max',
+    'buildings',
+    'disciples',
+    'grades',
+    'harvests',
+    'manuals',
+    'stipend',
+    'receipt',
+    'stone',
+    'herb',
+    'reset',
+    'claim',
+    'claimed',
+    'full',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const variables = {
+    next: ['n', 'title'],
+    receipt: ['day'],
+    stone: ['n'],
+    herb: ['n'],
+  };
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(value, context).not.toMatch(
+          /宗门|功德|灵石|靈石|灵草|靈草|封号|封號|领俸|領俸|已领|已領|入库|入庫/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -237,6 +237,9 @@ type Sect struct {
 	AlchemyHearth *AlchemyHearth `json:"alchemy_hearth,omitempty"`
 	// 论道台与每日功课分开计日，UTC 零时换签。
 	DaoRiddle *DaoRiddleRecord `json:"dao_riddle,omitempty"`
+	// 功德碑只留最近一次领俸的 UTC 日期与实收，功德分和封号随宗门现状推算。
+	MeritDay  string `json:"merit_day,omitempty"`
+	MeritGain *Cost  `json:"merit_gain,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -750,7 +753,7 @@ type Action struct {
 	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游商、温养、论道与温书按 UTC 换日。
+	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游商、温养、论道、温书与功德碑按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Tier        int    `json:"tier,omitempty"`
 	Slot        *int   `json:"slot,omitempty"`
@@ -785,6 +788,9 @@ func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "dao_riddle" {
 		return s.answerDaoRiddle(a, now)
+	}
+	if a.Type == "merit_stipend" {
+		return s.claimMeritStipend(a.ExpectedDay, now)
 	}
 	// 灵泉请求的日期先于 Tick 校验。过期页面不能因为一次拒绝而推进宗门产出、修炼或招募状态。
 	if a.Type == "spring_draw" {

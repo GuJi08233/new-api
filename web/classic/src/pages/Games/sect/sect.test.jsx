@@ -514,6 +514,71 @@ describe('每日宝箱连签倒计时', () => {
     });
   }
 
+  test('功德碑在 UTC 零点撤下旧回执，空闲后只刷新一次，领俸带新日期和收据', async () => {
+    const { value } = makeShell();
+    const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    const preview = { stone: 20, herb: 10 };
+    const card = { className: 'sc-merit' };
+    const render = (now, day, loading = false) =>
+      wrap(<Sect />, {
+        ...value,
+        now,
+        sectState: {
+          ...value.sectState,
+          loading,
+          sect: makeSect({
+            now,
+            merit_stele: {
+              day,
+              score: 60,
+              tier: 0,
+              thresholds: [0, 100, 300, 600, 1000],
+              breakdown: {
+                buildings: 30,
+                disciples: 20,
+                grades: 10,
+                harvests: 0,
+                manuals: 0,
+              },
+              preview,
+              claimed: day === '2026-12-25',
+              gain: day === '2026-12-25' ? preview : undefined,
+            },
+          }),
+        },
+      });
+    let tree;
+    await act(async () => {
+      tree = create(render(midnight - 1, '2026-12-25'));
+    });
+    const button = () => tree.root.findByProps(card).findByType('button');
+    expect(button().props.disabled).toBe(true);
+    await act(async () => tree.update(render(midnight, '2026-12-25', true)));
+    expect(tree.root.findAllByProps(card)).toHaveLength(0);
+    expect(value.syncSectState).not.toHaveBeenCalled();
+    await act(async () => tree.update(render(midnight + 1, '2026-12-25')));
+    await act(async () => tree.update(render(midnight + 2, '2026-12-25')));
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    expect(postSpy).not.toHaveBeenCalled();
+    await act(async () => tree.update(render(midnight + 3, '2026-12-26')));
+    expect(button().props.disabled).toBe(false);
+    postSpy.mockResolvedValueOnce({
+      data: { success: false, message: '日期已变更' },
+    });
+    await act(async () => button().props.onClick());
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/sect/action');
+    expect(body).toEqual({
+      action: 'merit_stipend',
+      expected_day: '2026-12-26',
+      request_id: expect.any(String),
+    });
+    expect(body.request_id.trim()).not.toBe('');
+    expect(value.syncSectState).toHaveBeenCalledTimes(2);
+    act(() => tree.unmount());
+  });
+
   test('活跃礼盒通过主角接口带收据领取，回写主角与宗门资源', async () => {
     const { value } = makeShell();
     const day = '2026-12-24';
