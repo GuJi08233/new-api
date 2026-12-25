@@ -1,58 +1,28 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { fallbackBeastBonds } from './beast_advisor';
 import './beast_bonds.css';
 
 const KIND_ORDER = ['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'];
-
-const FALLBACK_BONDS = [
-  {
-    id: 'element_trio',
-    target: 3,
-    required_kinds: ['baihu', 'lu', 'gui'],
-    bonus: { cultivate_pct: 2 },
-  },
-  {
-    id: 'element_full',
-    target: 5,
-    required_kinds: ['baihu', 'lu', 'gui', 'que', 'yuan'],
-    bonus: { cultivate_pct: 5 },
-  },
-  {
-    id: 'fox_aura',
-    target: 1,
-    required_kinds: ['hu'],
-    bonus: { travel_pct: 2 },
-  },
-  {
-    id: 'sacred_chorus',
-    target: 2,
-    required_kinds: KIND_ORDER,
-    bonus: { travel_pct: 4 },
-  },
-  {
-    id: 'awakened_echo',
-    target: 1,
-    required_kinds: KIND_ORDER,
-    bonus: { cultivate_pct: 3 },
-  },
-  {
-    id: 'heart_companions',
-    target: 3,
-    required_kinds: KIND_ORDER,
-    bonus: { feed_exp_pct: 10 },
-  },
-];
-
-const LEGACY_BONDS = [
-  { id: 'element_trio', target: 3, required_kinds: ['baihu', 'lu', 'gui'] },
-  {
-    id: 'element_full',
-    target: 5,
-    required_kinds: ['baihu', 'lu', 'gui', 'que', 'yuan'],
-  },
-  { id: 'fox_aura', target: 1, required_kinds: ['hu'] },
-  { id: 'sage_chorus', target: 2, required_kinds: KIND_ORDER },
-];
 
 const legacyNames = {
   element_trio: '五行聚灵',
@@ -63,53 +33,15 @@ const legacyNames = {
   heart_companions: '同心相伴',
 };
 
-const countKinds = (dex, kinds) =>
-  kinds.filter((kind) => (dex?.[kind] || 0) >= 1).length;
-
-const fallbackBonds = (hero, info) => {
-  const dex = hero.beast_dex || {};
-  const specs = info?.beast_bonds?.bonds?.length
-    ? info.beast_bonds.bonds
-    : FALLBACK_BONDS;
-  const useLegacy = specs.length === LEGACY_BONDS.length;
-  const source = useLegacy ? LEGACY_BONDS : specs;
-  return source.map((spec) => {
-    let progress = 0;
-    if (spec.id === 'element_trio') progress = countKinds(dex, ['baihu', 'lu', 'gui']);
-    else if (spec.id === 'element_full') progress = countKinds(dex, KIND_ORDER.slice(0, 5));
-    else if (spec.id === 'fox_aura') progress = (dex.hu || 0) >= 1 ? 1 : 0;
-    else if (spec.id === 'sage_chorus') progress = KIND_ORDER.filter((kind) => (dex[kind] || 0) >= 3).length;
-    return {
-      ...spec,
-      required_kinds: spec.required_kinds || [],
-      bonus: spec.bonus || {},
-      progress: Math.min(progress, spec.target || 1),
-      unlocked: progress >= (spec.target || 1),
-      active: progress >= (spec.target || 1),
-    };
-  });
-};
-
-const resolveBonds = (hero, info) => {
-  if (hero?.beast_bonds?.bonds?.length) return hero.beast_bonds;
-  const bonds = fallbackBonds(hero || {}, info);
-  return {
-    bonds,
-    owned_count: Object.values(hero?.beast_dex || {}).filter((tier) => tier > 0).length,
-    total_count: KIND_ORDER.length,
-    summary: {},
-  };
-};
-
 const litKindsForBond = (bondId, beasts) => {
   const lit = new Set();
   for (const beast of beasts) {
-    if (beast.hatch) continue;
+    if (!beast || beast.hatch) continue;
     if (
       (bondId === 'sacred_chorus' && beast.stage >= 1) ||
       (bondId === 'awakened_echo' && beast.awaken >= 1) ||
       (bondId === 'heart_companions' && beast.bond >= 80) ||
-      (!['sacred_chorus', 'awakened_echo', 'heart_companions'].includes(bondId))
+      !['sacred_chorus', 'awakened_echo', 'heart_companions'].includes(bondId)
     ) {
       lit.add(beast.kind);
     }
@@ -161,10 +93,20 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
   stages,
 }) {
   const { t } = useTranslation();
-  const data = resolveBonds(hero, info);
-  const bonds = data.bonds || [];
+  const snapshot = hero?.beast_bonds?.bonds;
+  const data =
+    Array.isArray(snapshot) &&
+    snapshot.length &&
+    snapshot.every(
+      (bond) =>
+        typeof bond?.id === 'string' &&
+        (!bond.required_kinds || Array.isArray(bond.required_kinds)),
+    )
+      ? hero.beast_bonds
+      : fallbackBeastBonds(hero, info);
+  const bonds = data.bonds;
   const active = bonds.filter((bond) => bond.unlocked ?? bond.active).length;
-  const currentBeasts = hero?.beasts || [];
+  const currentBeasts = Array.isArray(hero?.beasts) ? hero.beasts : [];
   const total = data.total_count || KIND_ORDER.length;
   const owned = data.current_owned_count ?? data.owned_count ?? 0;
   const summary = data.summary || {};
@@ -178,7 +120,8 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
           </h5>
           <span className='beast-bonds-count na-tabular-nums'>
             {t('wendao.beastBonds.codex', {
-              defaultValue: '图鉴 {{have}} / {{total}} · 羁绊 {{active}} / {{bonds}}',
+              defaultValue:
+                '图鉴 {{have}} / {{total}} · 羁绊 {{active}} / {{bonds}}',
               have: owned,
               total,
               active,
@@ -188,12 +131,15 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
         </div>
         <span className='beast-bonds-bonus'>
           {bonusText(t, summary) ||
-            t('wendao.beastBonds.noBonus', { defaultValue: '尚未激活洞府加成' })}
+            t('wendao.beastBonds.noBonus', {
+              defaultValue: '尚未激活洞府加成',
+            })}
         </span>
       </div>
       <p className='cv-room-desc'>
         {t('wendao.beastBonds.subtitle', {
-          defaultValue: '羁绊由当前已孵化灵兽实时派生，放生后会重新计算。加成只作用于洞府修行，不进入九幽秘境。',
+          defaultValue:
+            '羁绊由当前已孵化灵兽实时派生，放生后会重新计算。加成只作用于洞府修行，不进入九幽秘境。',
         })}
       </p>
       <details className='beast-bonds-details'>
@@ -202,10 +148,12 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
         </summary>
         <div className='beast-bonds-codex'>
           {KIND_ORDER.map((kind) => {
-            const tier = hero?.beast_dex?.[kind] || 0;
+            const tier = (data.dex ?? hero?.beast_dex)?.[kind] || 0;
             const kindInfo = kinds?.[kind];
-            const stage = tier > 0 ? stages?.[Math.min(tier - 1, (stages?.length || 1) - 1)] :
-              t('wendao.beastBonds.unrecorded', { defaultValue: '未收录' });
+            const stage =
+              tier > 0
+                ? stages?.[Math.min(tier - 1, (stages?.length || 1) - 1)]
+                : t('wendao.beastBonds.unrecorded', { defaultValue: '未收录' });
             return (
               <div
                 key={kind}
@@ -241,7 +189,9 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
                   <strong>{bondName(t, bond.id)}</strong>
                   <span className='beast-bond-state na-tabular-nums'>
                     {unlocked
-                      ? t('wendao.beastBonds.unlocked', { defaultValue: '已激活' })
+                      ? t('wendao.beastBonds.unlocked', {
+                          defaultValue: '已激活',
+                        })
                       : t('wendao.beastBonds.progress', {
                           defaultValue: '未激活 {{have}} / {{need}}',
                           have: bond.progress || 0,
@@ -262,7 +212,9 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
                     </span>
                   ))}
                 </div>
-                <span className='beast-bond-bonus'>{bonusText(t, bond.bonus || bond.mods)}</span>
+                <span className='beast-bond-bonus'>
+                  {bonusText(t, bond.bonus || bond.mods)}
+                </span>
               </article>
             );
           })}

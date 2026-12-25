@@ -49,6 +49,8 @@ const ALLIANCE_VAULT_GUIDE_PREFIX = 'wendao.allianceVaultGuide.';
 const ALLIANCE_VAULT_GUIDE_KEY_COUNT = 63;
 const SECT_BRIEF_PREFIX = 'wendao.sectBrief.';
 const SECT_BRIEF_KEY_COUNT = 63;
+const BEAST_ADVISOR_PREFIX = 'wendao.beastAdvisor.';
+const BEAST_ADVISOR_KEY_COUNT = 68;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -417,6 +419,51 @@ test('all seven locales expose the 63 alliance vault guide strings', () => {
     expect(locales.ja[key]).not.toBe(locales['zh-CN'][key]);
     expect(locales.ja[key]).not.toBe(locales['zh-TW'][key]);
   }
+});
+
+test('BeastAdvisor has a complete native seven-language translation set', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales.en).filter((key) =>
+    key.startsWith(BEAST_ADVISOR_PREFIX),
+  );
+  expect(expected).toHaveLength(BEAST_ADVISOR_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(BEAST_ADVISOR_PREFIX),
+    );
+    expect(keys, lang).toEqual(expected);
+    const allKeys = Object.keys(locales[lang]);
+    expect(allKeys.indexOf(keys[0]), lang).toBeGreaterThan(
+      allKeys.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const context = `${lang} · ${key}`;
+      const value = locales[lang][key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales.en[key]);
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(text, context).not.toMatch(/[a-z]{2,}|[灵兽羁绊喂养觉阵战顾]/i);
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[个准击动励备奖尝师开当态戏择数无时显条标检横点环盘离竖线组终经绪胜获试说请败跃车轨载过进远连迹选销键间阶隐难灵兽羁绊喂养觉阵战顾级锁还亲历门验获达够]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+  expect(locales['zh-TW']['wendao.beastAdvisor.title']).not.toBe(
+    locales['zh-CN']['wendao.beastAdvisor.title'],
+  );
 });
 
 test('Pyramid Solitaire keeps 63 localized strings after the protected game block', () => {

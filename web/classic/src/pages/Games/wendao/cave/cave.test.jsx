@@ -1532,6 +1532,74 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(actFn).toHaveBeenCalledWith('set_cave_theme', { item: 'beiming' });
   });
 
+  test('兽苑倒计时和操作回调更新不重绘展开的顾问，库存更新能刷新方案', async () => {
+    const info = makeCaveInfo();
+    const hero = makeHero();
+    hero.beasts[0].kind = 'lu';
+    hero.lure_ready = 800;
+    let now = 100;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const latest = mock();
+    const res = { herb: 100 };
+    const focus = { view: 'beasts' };
+    const page = (send, marrow = 0) =>
+      wrap(
+        <WendaoClockContext.Provider value={clock}>
+          <Cave
+            info={info}
+            hero={hero}
+            res={res}
+            pills={{ marrow }}
+            act={send}
+            focus={focus}
+          />
+        </WendaoClockContext.Provider>,
+      );
+    await act(async () => {
+      rendered = create(page(mock()));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    const yard = rendered.root.findByProps({
+      className: 'cv-furnace cv-beast-yard',
+    });
+    const nodes = yard.findAll((node) => typeof node.type === 'string');
+    expect(nodes.indexOf(byId('beast-advisor-panel'))).toBeLessThan(
+      nodes.indexOf(byId('beast-dex-panel')),
+    );
+    await act(async () => byId('beast-advisor-toggle').props.onClick());
+    const panel = byId('beast-advisor-panel').props;
+    const row = byId('beast-advisor-beast-1').props;
+    const patrol = byId('beast-patrol-panel').props;
+    const card = byId('beast-batch-bar-1').props;
+    for (let i = 0; i < 3; i++) {
+      const previous = yard.props;
+      await act(async () => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(yard.props).not.toBe(previous);
+      expect(byId('beast-advisor-panel').props).toBe(panel);
+      expect(byId('beast-advisor-beast-1').props).toBe(row);
+      expect(byId('beast-patrol-panel').props).toBe(patrol);
+      expect(byId('beast-batch-bar-1').props).toBe(card);
+    }
+    await act(async () => rendered.update(page(latest)));
+    expect(byId('beast-advisor-panel').props).toBe(panel);
+    expect(byId('beast-patrol-panel').props).toBe(patrol);
+    await act(async () => rendered.update(page(latest, 1)));
+    expect(byId('beast-advisor-beast-1').props).not.toBe(row);
+    expect(latest).not.toHaveBeenCalled();
+    await act(async () => byId('beast-refine-btn-1').props.onClick());
+    expect(latest).toHaveBeenCalledWith('refine_beast_aptitude', { beast: 1 });
+  });
+
   test('丹室跨过调火窗口时图录保持静止，切换火候能同步开炉区', async () => {
     const info = makeCaveInfo();
     const hero = makeHero();

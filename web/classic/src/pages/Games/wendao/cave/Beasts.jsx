@@ -17,8 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
-import { Button, Input } from '@douyinfe/semi-ui';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Heart, PawPrint, Pencil, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,8 +39,14 @@ import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
 import BeastBondsPanel from './BeastBondsPanel';
+import BeastAdvisorPanel from './BeastAdvisorPanel';
 import BeastCareCard from './BeastCareCard';
 import BeastPatrolPanel from './BeastPatrolPanel';
+import {
+  beastAdvisorView,
+  beastFeedExp,
+  singleFeedBondPct,
+} from './beast_advisor';
 import {
   beastMove,
   beastSkillCooldownSec,
@@ -143,9 +154,9 @@ const BeastAwakening = ({
                 ))}
         </span>
         {!maxed && (
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='cv-beast-btn is-solid'
             aria-label={label}
             aria-describedby={detailsId}
             title={label}
@@ -156,7 +167,7 @@ const BeastAwakening = ({
             }
           >
             {t('觉醒')}
-          </Button>
+          </button>
         )}
       </div>
     </div>
@@ -194,7 +205,9 @@ const BeastCard = React.memo(function BeastCard({
   );
   const kindInfo = kinds[beast.kind];
   const skillInfo = skills[beast.kind];
-  const activeSets = hero.equip_summary?.sets || [];
+  const activeSets = Array.isArray(hero.equip_summary?.sets)
+    ? hero.equip_summary.sets
+    : [];
   const beastElement =
     typeof beast.element === 'number'
       ? beast.element
@@ -205,7 +218,7 @@ const BeastCard = React.memo(function BeastCard({
       : beast.kind === 'hu'
         ? activeSets.length > 0
         : beastElement >= 0 &&
-          activeSets.some((setBonus) => setBonus.element === beastElement);
+          activeSets.some((setBonus) => setBonus?.element === beastElement);
   const cdSec = beastSkillCooldownSec(beast.stage, resonated, beast.skill_cd);
 
   const release = () =>
@@ -231,14 +244,14 @@ const BeastCard = React.memo(function BeastCard({
                   })}
             </p>
             <div className='cv-room-foot'>
-              <Button
-                size='small'
-                type='tertiary'
+              <button
+                type='button'
+                className='cv-beast-btn'
                 disabled={busy}
                 onClick={release}
               >
                 {t('放生')}
-              </Button>
+              </button>
             </div>
           </div>
         </div>
@@ -246,7 +259,10 @@ const BeastCard = React.memo(function BeastCard({
     );
   }
 
-  const name = beast.name || kinds[beast.kind]?.name;
+  const name =
+    beast.name ||
+    kinds[beast.kind]?.name ||
+    t('wendao.beastAdvisor.unknownBeast');
   const capped = beast.level >= beast.cap;
   const stageCap = rules.stage_levels[beast.stage];
   const evo =
@@ -254,7 +270,10 @@ const BeastCard = React.memo(function BeastCard({
       ? rules.evolutions[beast.stage]
       : null;
   const fedOut = beast.fed_today >= rules.feeds_per_day;
-  const remainingFeeds = Math.max(0, rules.feeds_per_day - beast.fed_today);
+  const remainingFeeds = Math.max(
+    0,
+    rules.feeds_per_day - (beast.fed_today ?? 0),
+  );
   const feedAffordableCount = (feed) => {
     if (!feed) return 0;
     if (feed.pill) return pills?.[feed.pill] || 0;
@@ -278,13 +297,9 @@ const BeastCard = React.memo(function BeastCard({
   const tide = hero.tide?.tide;
   const feedTidePct = tide?.effect_key === 'beast' ? (tide.bonus_pct ?? 0) : 0;
   const feedBonusPct =
-    (hero.beast_bonds?.summary?.feed_exp_pct ?? 0) +
+    singleFeedBondPct(hero, beast, info) +
     (hero.meridian_resonance?.summary?.feed_exp_pct ?? 0);
-  const feedPreviewExp = (exp) => {
-    // 与服务端相同，先结算灵潮，再合并羁绊和共鸣，每步分别取整。
-    const base = Math.round((exp * (100 + feedTidePct)) / 100);
-    return Math.round((base * (100 + feedBonusPct)) / 100);
-  };
+  const feedPreviewExp = (exp) => beastFeedExp(exp, feedTidePct, feedBonusPct);
   const modTags = beastModTags(beast.mods, t);
   const maxAptitude = info.beast_bonds?.max_aptitude ?? 5;
   const refinePill = info.beast_bonds?.refine_pill || 'marrow';
@@ -378,16 +393,16 @@ const BeastCard = React.memo(function BeastCard({
       )}
       {naming !== null && (
         <div className='cv-naming'>
-          <Input
-            size='small'
+          <input
             value={naming}
             maxLength={rules.max_name}
             placeholder={kinds[beast.kind]?.name}
-            onChange={setNaming}
+            aria-label={t('起名')}
+            onChange={(event) => setNaming(event.target.value)}
           />
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='cv-beast-btn is-solid'
             disabled={busy}
             onClick={async () => {
               const data = await act('rename', {
@@ -398,10 +413,14 @@ const BeastCard = React.memo(function BeastCard({
             }}
           >
             {t('确定')}
-          </Button>
-          <Button size='small' type='tertiary' onClick={() => setNaming(null)}>
+          </button>
+          <button
+            type='button'
+            className='cv-beast-btn'
+            onClick={() => setNaming(null)}
+          >
             {t('取消')}
-          </Button>
+          </button>
         </div>
       )}
       <div className='cv-beast-stat'>
@@ -431,9 +450,9 @@ const BeastCard = React.memo(function BeastCard({
               {sectText.rares[evo.rare]} × {evo.rare_n}
             </span>
           </span>
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='cv-beast-btn is-solid'
             disabled={
               busy ||
               patrolling ||
@@ -443,7 +462,7 @@ const BeastCard = React.memo(function BeastCard({
             onClick={() => act('evolve', { beast: beast.id })}
           >
             {t('进化为{{stage}}', { stage: stages[beast.stage + 1] })}
-          </Button>
+          </button>
         </div>
       )}
       <BeastAwakening
@@ -475,9 +494,9 @@ const BeastCard = React.memo(function BeastCard({
               {t('器魂 × {{n}}', { n: refineEssence })} ({haveEssence})
             </span>
           </span>
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='cv-beast-btn is-solid'
             data-testid={`beast-refine-btn-${beast.id}`}
             disabled={
               busy || patrolling || shortRefinePill || shortRefineEssence
@@ -485,22 +504,22 @@ const BeastCard = React.memo(function BeastCard({
             onClick={() => act('refine_beast_aptitude', { beast: beast.id })}
           >
             {t('灵兽洗髓')}
-          </Button>
+          </button>
         </div>
       )}
       <div className='cv-beast-actions'>
-        <Button
-          size='small'
-          theme={out ? 'light' : 'solid'}
-          icon={<Swords size={13} />}
+        <button
+          type='button'
+          className={out ? 'cv-beast-btn' : 'cv-beast-btn is-solid'}
           disabled={busy || patrolling}
           onClick={() => act('summon', { beast: out ? 0 : beast.id })}
         >
+          <Swords size={13} aria-hidden />
           {out ? t('休息') : t('出战')}
-        </Button>
-        <Button
-          size='small'
-          icon={<PawPrint size={13} />}
+        </button>
+        <button
+          type='button'
+          className='cv-beast-btn'
           disabled={
             busy ||
             patrolling ||
@@ -509,32 +528,34 @@ const BeastCard = React.memo(function BeastCard({
           }
           onClick={() => act('play', { beast: beast.id })}
         >
+          <PawPrint size={13} aria-hidden />
           {beast.played_today ? t('今天玩过了') : t('嬉戏')}
-        </Button>
+        </button>
         {rules.feeds.map((feed) => {
           const short = feed.pill
             ? (pills?.[feed.pill] || 0) < 1
             : !canAfford(feed.cost, res);
           return (
-            <Button
+            <button
+              type='button'
+              className='cv-beast-btn'
               key={feed.key}
-              size='small'
               disabled={busy || patrolling || capped || fedOut || short}
               onClick={() => act('feed', { beast: beast.id, item: feed.key })}
             >
               {feeds[feed.key]}
               {feed.pill ? ` (${pills?.[feed.pill] || 0})` : ''}
-            </Button>
+            </button>
           );
         })}
-        <Button
-          size='small'
-          type='tertiary'
+        <button
+          type='button'
+          className='cv-beast-btn'
           disabled={busy || patrolling}
           onClick={release}
         >
           {t('放生')}
-        </Button>
+        </button>
       </div>
       {batchFeed && (
         <div
@@ -546,6 +567,7 @@ const BeastCard = React.memo(function BeastCard({
               <button
                 key={feed.key}
                 type='button'
+                aria-pressed={batchFeed.key === feed.key}
                 data-testid={`beast-batch-pick-${beast.id}-${feed.key}`}
                 className={`cv-beast-batch-pick${batchFeed.key === feed.key ? ' is-active' : ''}`}
                 onClick={() => setPickedBatchFeed(feed.key)}
@@ -554,10 +576,9 @@ const BeastCard = React.memo(function BeastCard({
               </button>
             ))}
           </div>
-          <Button
-            size='small'
-            theme='solid'
-            icon={<Sparkles size={12} />}
+          <button
+            type='button'
+            className='cv-beast-btn is-solid'
             data-testid={`beast-feed-batch-${beast.id}`}
             disabled={
               busy || patrolling || capped || fedOut || batchCanCount < 1
@@ -570,15 +591,16 @@ const BeastCard = React.memo(function BeastCard({
               })
             }
           >
+            <Sparkles size={13} aria-hidden />
             {t('一键喂满今日次数')}
-          </Button>
+          </button>
         </div>
       )}
       <p className='cv-room-desc'>
         {t(
           '今天喂了 {{n}} / {{max}} 次；喂一次经验：灵草 {{herb}}、聚气丹 {{qi}}、培元丹 {{py}}',
           {
-            n: beast.fed_today,
+            n: beast.fed_today ?? 0,
             max: rules.feeds_per_day,
             herb: feedPreviewExp(rules.feeds[0].exp),
             qi: feedPreviewExp(rules.feeds[1].exp),
@@ -590,28 +612,144 @@ const BeastCard = React.memo(function BeastCard({
   );
 });
 
+// Partial snapshots can still be inspected, but cannot drive action controls.
+function canRenderBeastControls(info, hero, baits) {
+  const rules = info?.beast;
+  if (
+    !Array.isArray(hero?.beasts) ||
+    !Array.isArray(rules?.stage_levels) ||
+    !Array.isArray(rules.exp_need) ||
+    !Array.isArray(rules.evolutions) ||
+    !Array.isArray(rules.feeds) ||
+    rules.feeds.length < 3 ||
+    !Array.isArray(rules.baits) ||
+    !Number.isSafeInteger(rules.feeds_per_day) ||
+    rules.feeds_per_day < 1 ||
+    rules.feeds_per_day > 6 ||
+    !Number.isSafeInteger(rules.den_level_cap) ||
+    rules.stage_levels.length !== 3 ||
+    rules.stage_levels.some((level) => !Number.isSafeInteger(level)) ||
+    !Number.isFinite(rules.lure_cooldown) ||
+    !Number.isFinite(rules.hatch) ||
+    rules.feeds.some(
+      (f) => !Number.isSafeInteger(f?.exp) || typeof f.key !== 'string',
+    ) ||
+    rules.baits.some(
+      (b) => typeof b?.key !== 'string' || !Object.hasOwn(baits, b.key),
+    )
+  )
+    return false;
+
+  const patrols = hero.beast_patrols ?? [];
+  if (
+    !Array.isArray(patrols) ||
+    patrols.some((p) => !Number.isSafeInteger(p?.beast_id))
+  )
+    return false;
+  for (const sites of [hero.beast_patrol_rules, info.beast_patrol]) {
+    if (
+      sites != null &&
+      (!Array.isArray(sites) ||
+        sites.some(
+          (site) =>
+            typeof site?.site !== 'string' || !Number.isFinite(site.duration),
+        ))
+    )
+      return false;
+  }
+  const seen = new Set();
+  for (const b of hero.beasts) {
+    if (
+      !Number.isSafeInteger(b?.id) ||
+      b.id <= 0 ||
+      seen.has(b.id) ||
+      (b.name != null && typeof b.name !== 'string') ||
+      (b.hatch != null && (!Number.isSafeInteger(b.hatch) || b.hatch < 0))
+    )
+      return false;
+    seen.add(b.id);
+    if (b.hatch) continue;
+    if (
+      typeof b.kind !== 'string' ||
+      Object.hasOwn(Object.prototype, b.kind) ||
+      !Number.isSafeInteger(b.level) ||
+      !Number.isSafeInteger(b.stage) ||
+      !Number.isSafeInteger(b.aptitude) ||
+      !Number.isSafeInteger(b.cap) ||
+      [b.exp, b.bond, b.fed_today, b.awaken, b.power].some(
+        (n) => n != null && !Number.isFinite(n),
+      )
+    )
+      return false;
+  }
+  return true;
+}
+
 // 兽苑：万灵图鉴与羁绊、引兽(三种饵料)与养着的灵兽。
-const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
-  const now = useWendaoNow(
-    (time) => nowProp ?? Math.min(time, hero.lure_ready || 0),
-  );
+const Beasts = ({
+  info,
+  hero,
+  res,
+  pills,
+  rare,
+  now: nowProp,
+  busy: pending,
+  act: onAction,
+}) => {
+  // Keep memoized cards subscribed to the latest action handler without
+  // replacing their callback when a clock-aware parent renders.
+  const action = useRef(onAction);
+  useLayoutEffect(() => {
+    action.current = onAction;
+  }, [onAction]);
+  const act = useCallback((...args) => action.current?.(...args), []);
+  const busy = pending || Boolean(hero?.battle);
+  const lureReady = Number.isSafeInteger(hero?.lure_ready)
+    ? hero.lure_ready
+    : 0;
+  const now = useWendaoNow((time) => nowProp ?? Math.min(time ?? 0, lureReady));
   const { t } = useTranslation();
   const sectText = useSectText();
   const baits = useMemo(() => getBaitText(t), [t]);
   const kinds = useMemo(() => getBeastText(t), [t]);
   const stages = useMemo(() => getBeastStageNames(t), [t]);
-  const rules = info.beast;
-  const den = hero.cave.den || 0;
-  const full = hero.beasts.length >= hero.beast_slots;
-  const cooling = hero.lure_ready > now;
+  const advisor = beastAdvisorView({ info, hero, res, pills, rare });
+  const rules = info?.beast;
+  const valid = useMemo(
+    () => canRenderBeastControls(info, hero, baits),
+    [info, hero, baits],
+  );
+  if (
+    !valid ||
+    [
+      advisor.essence,
+      advisor.stone,
+      advisor.herb,
+      advisor.ore,
+      advisor.rep,
+      advisor.qi,
+      advisor.peiyuan,
+      advisor.marrow,
+      advisor.zhuguo,
+      advisor.lingzhi,
+      advisor.lotus,
+    ].some((n) => n != null && (!Number.isSafeInteger(n) || n < 0))
+  )
+    return <BeastAdvisorPanel {...advisor} />;
+  const den = Number.isSafeInteger(hero.cave?.den) ? hero.cave.den : 0;
+  const slots = Number.isSafeInteger(hero.beast_slots)
+    ? hero.beast_slots
+    : (rules.slots?.[den] ?? 0);
+  const full = hero.beasts.length >= slots;
+  const cooling = lureReady > now;
   return (
-    <div className='cv-furnace'>
+    <div className='cv-furnace cv-beast-yard'>
       <div className='cv-summary'>
         <span>
           {t('兽苑 {{n}} 级 · 灵兽 {{have}} / {{slots}}', {
             n: den,
             have: hero.beasts.length,
-            slots: hero.beast_slots,
+            slots,
           })}
         </span>
         <span>
@@ -627,16 +765,21 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
           '出战灵兽为历练斗法提供整场加成，打赢了也长经验与亲密；等级、资质与亲密提高加成。灵兽带不进九幽秘境',
         )}
       </p>
+      <BeastAdvisorPanel {...advisor} />
       <BeastBondsPanel hero={hero} info={info} kinds={kinds} stages={stages} />
-      <BeastCareCard
-        rules={info.beast_care}
-        care={hero.beast_care}
-        beasts={hero.beasts}
-        patrols={hero.beast_patrols}
-        kinds={kinds}
-        busy={busy}
-        act={act}
-      />
+      {Array.isArray(hero.beast_care?.petted_ids) &&
+        Array.isArray(info.beast_care?.palates) &&
+        info.beast_care.palates.every((p) => typeof p?.kind === 'string') && (
+          <BeastCareCard
+            rules={info.beast_care}
+            care={hero.beast_care}
+            beasts={hero.beasts}
+            patrols={hero.beast_patrols}
+            kinds={kinds}
+            busy={busy}
+            act={act}
+          />
+        )}
       {den === 0 ? (
         <p className='cv-hint'>{t('先在洞府开辟兽苑，才能引来灵兽')}</p>
       ) : (
@@ -645,7 +788,7 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
           <p className='jn-muted'>
             {cooling
               ? t('刚引过一次，{{time}}后才能再引', {
-                  time: formatLeft(hero.lure_ready - now, t),
+                  time: formatLeft(lureReady - now, t),
                 })
               : full
                 ? t('兽苑满了，扩建兽苑或放生一只才能再引')
@@ -681,9 +824,9 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
                         </span>
                       )}
                     </span>
-                    <Button
-                      size='small'
-                      theme='solid'
+                    <button
+                      type='button'
+                      className='cv-beast-btn is-solid'
                       disabled={
                         busy ||
                         full ||
@@ -694,7 +837,7 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
                       onClick={() => act('lure', { item: bait.key })}
                     >
                       {t('引兽')}
-                    </Button>
+                    </button>
                   </div>
                 </div>
               );
@@ -715,7 +858,7 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
                 res={res}
                 pills={pills}
                 rare={rare}
-                now={nowProp}
+                now={beast.hatch ? nowProp : undefined}
                 busy={busy}
                 act={act}
               />

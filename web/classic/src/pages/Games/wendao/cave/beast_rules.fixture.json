@@ -1,0 +1,188 @@
+{
+  "kinds": [
+    "baihu",
+    "lu",
+    "gui",
+    "que",
+    "yuan",
+    "hu"
+  ],
+  "baits": [
+    {
+      "key": "plain",
+      "cost": {
+        "stone": 300,
+        "herb": 200
+      },
+      "fox_pct": 0,
+      "aptitude": [
+        30,
+        35,
+        22,
+        10,
+        3
+      ]
+    },
+    {
+      "key": "fruit",
+      "cost": {
+        "stone": 300,
+        "herb": 200
+      },
+      "rare": "zhuguo",
+      "fox_pct": 5,
+      "aptitude": [
+        10,
+        30,
+        35,
+        20,
+        5
+      ]
+    },
+    {
+      "key": "lotus",
+      "cost": {
+        "stone": 300,
+        "herb": 200
+      },
+      "rare": "lotus",
+      "fox_pct": 25,
+      "aptitude": [
+        0,
+        10,
+        40,
+        35,
+        15
+      ]
+    }
+  ],
+  "feeds": [
+    {
+      "key": "herb",
+      "cost": {
+        "herb": 100
+      },
+      "exp": 60
+    },
+    {
+      "key": "qi",
+      "cost": {},
+      "pill": "qi",
+      "exp": 400
+    },
+    {
+      "key": "peiyuan",
+      "cost": {},
+      "pill": "peiyuan",
+      "exp": 700
+    }
+  ],
+  "evolutions": [
+    {
+      "cost": {
+        "stone": 2000,
+        "herb": 1000
+      },
+      "rare": "zhuguo",
+      "rare_n": 2
+    },
+    {
+      "cost": {
+        "stone": 8000,
+        "herb": 4000,
+        "ore": 2000
+      },
+      "rare": "lotus",
+      "rare_n": 1
+    }
+  ],
+  "stage_levels": [
+    10,
+    20,
+    30
+  ],
+  "exp_need": [
+    0,
+    44,
+    96,
+    156,
+    224,
+    300,
+    384,
+    476,
+    576,
+    684,
+    800,
+    924,
+    1056,
+    1196,
+    1344,
+    1500,
+    1664,
+    1836,
+    2016,
+    2204,
+    2400,
+    2604,
+    2816,
+    3036,
+    3264,
+    3500,
+    3744,
+    3996,
+    4256,
+    4524,
+    4800
+  ],
+  "slots": [
+    0,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+  ],
+  "den_level_cap": 3,
+  "feeds_per_day": 6,
+  "max_bond": 100,
+  "bond_play": 5,
+  "lure_cooldown": 28800,
+  "hatch": 14400,
+  "max_name": 8,
+  "max_awaken": 3,
+  "awaken_costs": [
+    {
+      "stone": 1200,
+      "essence": 80,
+      "rare": "zhuguo",
+      "rare_n": 1
+    },
+    {
+      "stone": 2400,
+      "essence": 160,
+      "rare": "lingzhi",
+      "rare_n": 1
+    },
+    {
+      "stone": 4500,
+      "essence": 280,
+      "rare": "lotus",
+      "rare_n": 2
+    }
+  ],
+  "awaken_power_pct": [
+    0,
+    12,
+    25,
+    40
+  ]
+}

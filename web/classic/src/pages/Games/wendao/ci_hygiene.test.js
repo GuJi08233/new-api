@@ -61,6 +61,7 @@ test.each([
     '.sc-outpost-advisor',
     'button',
   ],
+  ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control) => {
@@ -83,6 +84,10 @@ test.each([
       }
     }
     const css = parse(readFileSync(join(directory, name + '.css'), 'utf8'));
+    if (name === 'beast_advisor') {
+      expect(unguardedAnimations(css)).toEqual([]);
+      expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
+    }
     const panel = {};
     const controls = {};
     css.walkRules((rule) => {
@@ -182,6 +187,10 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'sect/SectThemePanel.jsx',
     'wendao/doufa/RiftHistoryPanel.jsx',
     'wendao/cave/BeastBondsPanel.jsx',
+    'wendao/cave/BeastAdvisorPanel.jsx',
+    'wendao/cave/Beasts.jsx',
+    'wendao/cave/beast_advisor.js',
+    'wendao/cave/beast_advisor.test.jsx',
     'wendao/cave/MeridianResonancePanel.jsx',
     'wendao/cave/HeartMirrorCard.jsx',
     'wendao/WeeklyDigestModal.jsx',

@@ -1,0 +1,205 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-ba-panel {
+  contain: layout style;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 40%, var(--wd-line-2));
+  border-radius: 13px;
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 56%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.wd-ba-panel button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-ba-panel button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.wd-ba-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.wd-ba-toggle svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+.wd-ba-toggle strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 16px var(--wd-serif);
+}
+.wd-ba-toggle-hint {
+  color: var(--wd-ink-2);
+}
+
+.wd-ba-body,
+.wd-ba-grid,
+.wd-ba-card,
+.wd-ba-beast,
+.wd-ba-bond {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+
+.wd-ba-body {
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+.wd-ba-note,
+.wd-ba-stock,
+.wd-ba-card,
+.wd-ba-beast,
+.wd-ba-bond {
+  padding: 9px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+
+.wd-ba-note {
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 3px 9px 9px 3px;
+  font-size: 13px;
+}
+.wd-ba-stock,
+.wd-ba-row,
+.wd-ba-materials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wd-ba-stock,
+.wd-ba-row {
+  justify-content: space-between;
+}
+.wd-ba-card h6 {
+  margin: 0;
+  font: 700 14px var(--wd-serif);
+}
+.wd-ba-card ol {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.wd-ba-card li {
+  padding-block: 3px;
+}
+.wd-ba-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wd-ba-beasts {
+  align-items: start;
+}
+.wd-ba-materials {
+  align-items: stretch;
+}
+.wd-ba-materials span {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--wd-paper-2);
+}
+.wd-ba-number {
+  font-variant-numeric: tabular-nums;
+}
+.wd-ba-gain,
+.wd-ba-short,
+.wd-ba-good,
+.wd-ba-muted {
+  margin: 0;
+}
+.wd-ba-good {
+  color: var(--wd-jade);
+  font-weight: 700;
+}
+.wd-ba-short {
+  color: var(--wd-red);
+  font-weight: 600;
+}
+.wd-ba-muted {
+  color: var(--wd-ink-2);
+}
+.wd-ba-bond.is-active {
+  border-color: color-mix(in srgb, var(--wd-jade) 45%, var(--wd-line));
+}
+.wd-ba-beast.is-egg {
+  opacity: 0.78;
+}
+
+@media (max-width: 520px) {
+  .wd-ba-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wd-ba-toggle-hint {
+    display: none;
+  }
+}
+
+.wd-ba-panel,
+.wd-ba-panel * {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.wd-ba-row > *,
+.wd-ba-materials > *,
+.wd-ba-toggle-hint {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-ba-feed {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-ba-panel,
+  .wd-ba-panel * {
+    transition: none;
+    animation: none;
+  }
+}

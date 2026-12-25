@@ -32,6 +32,8 @@ import DaoTitlePanel from './DaoTitlePanel';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
+import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
+import { beastAdvisorView } from './cave/beast_advisor';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
 import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
@@ -155,6 +157,10 @@ const appraisal = {
 };
 const emptyInfo = {};
 const emptyHistory = [];
+const advisorHero = {
+  cave: { den: 4 },
+  beasts: [{ id: 1, kind: 'baihu', level: 1, stage: 0, aptitude: 3 }],
+};
 
 function StaticPanelsWithClock() {
   const now = useWendaoNow();
@@ -169,6 +175,13 @@ function StaticPanelsWithClock() {
         <CaveArt levels={hero.cave} />
         <MeridianResonancePanel hero={hero} />
         <BeastBondsPanel hero={hero} info={emptyInfo} />
+        <BeastAdvisorPanel
+          {...beastAdvisorView({
+            info: emptyInfo,
+            hero: advisorHero,
+            res: { herb: 100 },
+          })}
+        />
         <WorldMapSvg selected={0} onSelect={noOp} onOpenActivity={noOp} />
         <DailyDivinationCard
           divination={divination}
@@ -197,7 +210,7 @@ function StaticPanelsWithClock() {
   );
 }
 
-test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () => {
+test('共享时钟逐秒刷新父级，十五个静态面板均不重绘', () => {
   // 只替换时钟的数据源，走真实订阅，不修改全局定时器或共享模块。
   let now = 1700000000;
   const listeners = new Set();
@@ -225,6 +238,14 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
       panels.children.map(
         (panel) => panel.find((node) => typeof node.type === 'string').props,
       );
+    const beastToggle = panels.findByProps({
+      'data-testid': 'beast-advisor-toggle',
+    });
+    act(() => beastToggle.props.onClick());
+    const advisorBody = panels.findByProps({
+      'data-testid': 'beast-advisor-beast-1',
+    });
+    const initialBody = advisorBody.props;
     const temperControls = panels.findByProps({
       className: 'wd-temper-controls',
     });
@@ -249,7 +270,7 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
     const initialSpots = spots();
     expect(initialSpots).toHaveLength(9);
     const initial = outputs();
-    expect(initial).toHaveLength(16);
+    expect(initial).toHaveLength(17);
     const time = tree.root.findByType('time');
     expect(time.children).toEqual([String(now)]);
     for (let second = 1; second <= 10; second += 1) {
@@ -266,6 +287,7 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
       expect(temperControls.props).toBe(initialControls);
       const currentSpots = spots();
       initialSpots.forEach((props, i) => expect(currentSpots[i]).toBe(props));
+      expect(advisorBody.props).toBe(initialBody);
     }
   } finally {
     act(() => tree?.unmount());

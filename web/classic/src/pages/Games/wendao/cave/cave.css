@@ -2342,3 +2342,58 @@
     transition: none;
   }
 }
+
+.cv-beast-yard,
+.cv-beast-yard * {
+  overflow-wrap: anywhere;
+}
+
+.cv-beast-yard :is(button, input) {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+}
+
+.cv-beast-yard :is(button, input):focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.cv-beast-yard .cv-icon-btn,
+.cv-beast-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.cv-beast-btn,
+.cv-beast-yard .cv-naming input {
+  padding: 6px 10px;
+  color: var(--wd-ink);
+  border: 1px solid var(--wd-line-2);
+  background: var(--wd-paper);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.cv-beast-btn.is-solid {
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+}
+
+.cv-beast-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cv-beast-yard .cv-naming {
+  flex-wrap: wrap;
+}
+
+.cv-beast-yard .cv-naming input {
+  flex: 1 1 8rem;
+}
