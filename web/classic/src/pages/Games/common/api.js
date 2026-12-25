@@ -17,54 +17,60 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { API, showError } from '../../../helpers';
-
 // 游戏页共用的请求与格式化工具。
 
 // 把请求结果换成 { data } 或 { error }：服务端的拒绝原因原样给玩家看；登录过期交给全局处理(跳转登录页)；
 // 限流与网络错误给出通用提示。network 为真表示请求没有得到答复或服务端暂时出错，结果可能已经结算或者可以原样重交，
 // 页面要保留这一局、重新读取或让玩家重新提交；limited 为真表示被限流、请求没有执行，稍后可以原样重试。
 // auth 为真表示需要重新登录，应保留本地进度；code 是服务端给出的稳定错误标识，不依赖提示语的语言。
-function gameResult(promise, t) {
-  return promise.then(
-    (res) =>
-      res.data.success
-        ? { data: res.data.data }
-        : {
-            error: res.data.message,
-            ...(res.data.code ? { code: res.data.code } : {}),
-            ...(res.data.details !== undefined
-              ? { details: res.data.details }
-              : {}),
-          },
-    (error) => {
-      const status = error?.response?.status;
-      if (status === 401) {
-        showError(error);
-        return { error: t('登录已过期，请重新登录'), auth: true };
-      }
-      if (status === 429) {
-        return { error: t('操作太快了，请稍后再试'), limited: true };
-      }
-      const message = error?.response?.data?.message;
-      if (status && status < 500 && message) {
-        // 服务端给出了拒绝原因，例如 IP 已被风控封禁。
-        return { error: message };
-      }
-      // 5xx 是服务端暂时出错(例如结算时数据库出错，这一局原样重交就能结算)，带着原因时照样给玩家看。
-      return {
-        error:
-          status >= 500 && message
-            ? message
-            : t('网络异常，本次结果以游戏币明细为准'),
-        network: true,
-      };
-    },
-  );
+// The application helpers also initialize UI modules. Load them only when a
+// request is made so importing game rules and pages stays safe without a DOM.
+function gameResult(request, t) {
+  return import('../../../helpers')
+    .then(({ API }) => request(API))
+    .then(
+      (res) =>
+        res.data.success
+          ? { data: res.data.data }
+          : {
+              error: res.data.message,
+              ...(res.data.code ? { code: res.data.code } : {}),
+              ...(res.data.details !== undefined
+                ? { details: res.data.details }
+                : {}),
+            },
+      async (error) => {
+        const status = error?.response?.status;
+        if (status === 401) {
+          const { showError } = await import('../../../helpers');
+          showError(error);
+          return { error: t('登录已过期，请重新登录'), auth: true };
+        }
+        if (status === 429) {
+          return { error: t('操作太快了，请稍后再试'), limited: true };
+        }
+        const message = error?.response?.data?.message;
+        if (status && status < 500 && message) {
+          // 服务端给出了拒绝原因，例如 IP 已被风控封禁。
+          return { error: message };
+        }
+        // 5xx 是服务端暂时出错(例如结算时数据库出错，这一局原样重交就能结算)，带着原因时照样给玩家看。
+        return {
+          error:
+            status >= 500 && message
+              ? message
+              : t('网络异常，本次结果以游戏币明细为准'),
+          network: true,
+        };
+      },
+    );
 }
 
 export function gamePost(url, body, t) {
-  return gameResult(API.post(url, body, { skipErrorHandler: true }), t);
+  return gameResult(
+    (api) => api.post(url, body, { skipErrorHandler: true }),
+    t,
+  );
 }
 
 // 没有得到答复时隔这么久(毫秒)用同一个请求编号重发一次。
@@ -103,7 +109,10 @@ export function settleRequestReceipt(pendingRef, response) {
 }
 
 export function gameGet(url, t, config = {}) {
-  return gameResult(API.get(url, { ...config, skipErrorHandler: true }), t);
+  return gameResult(
+    (api) => api.get(url, { ...config, skipErrorHandler: true }),
+    t,
+  );
 }
 
 // 领免费奖励的请求带上一次性的 Turnstile 令牌(查询参数 turnstile)。

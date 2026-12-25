@@ -27,7 +27,6 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../context/User';
-import { API } from '../../../helpers';
 import { createReplayStore } from './gameStorage';
 import { submitPendingReplay } from './usePendingReplayRequest';
 
@@ -107,7 +106,10 @@ export function usePendingReplay(game, { snapshot, onSettled } = {}) {
         store,
         game,
         payload,
-        API.post.bind(API),
+        async (...args) => {
+          const { API } = await import('../../../helpers');
+          return API.post(...args);
+        },
       );
       if (!response.data && !response.error)
         response.error = t('网络异常，结算没有完成，可以重新提交');

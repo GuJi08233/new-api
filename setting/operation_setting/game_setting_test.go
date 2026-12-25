@@ -200,10 +200,11 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Ballz.Enabled = true
 	setting.TowerDefense.Enabled = true
 	setting.TripleMatch.Enabled = true
+	setting.Spire.Enabled = true
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "triplematch" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -310,4 +311,17 @@ func TestGameSolitaireRewardTiers(t *testing.T) {
 	key := GameSettingPrefix + "solitaire"
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+}
+
+func TestGameSettingSpire(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("spire"))
+	setting.Spire.Enabled = true
+	assert.True(t, setting.GameEnabled("spire"))
+	rule, ok := setting.SkillRuleOf("spire")
+	require.True(t, ok)
+	assert.Equal(t, 0.0, rule.Reward(599))
+	assert.Equal(t, 1.0, rule.Reward(600))
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
 }

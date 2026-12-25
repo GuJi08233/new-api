@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { API } from '../../../helpers';
 import { setGameCalendar } from './gameAchievements';
 
 // 读取游戏页的规则与进度(GET /api/game/<key>)。info 里除了各游戏自己的字段，总有 balance、symbol、enabled 与
@@ -35,6 +34,7 @@ export function useGameInfo(key) {
     async (refresh = false) => {
       try {
         // 重新读取时页面上已经有内容，失败由调用方自己提示，不再弹全局的错误。
+        const { API } = await import('../../../helpers');
         const res = await API.get(`/api/game/${key}`, {
           skipErrorHandler: refresh,
         });

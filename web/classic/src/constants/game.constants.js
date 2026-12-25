@@ -125,6 +125,7 @@ export const GAME_ORDER = [
   'dino',
   'klotski',
   'solitaire',
+  'spire',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -199,7 +200,15 @@ export const GAME_SECTIONS = [
   },
   {
     key: 'cards',
-    games: ['solitaire', 'landlord', 'rps', 'blackjack', 'hilo', 'baccarat'],
+    games: [
+      'solitaire',
+      'spire',
+      'landlord',
+      'rps',
+      'blackjack',
+      'hilo',
+      'baccarat',
+    ],
   },
   {
     key: 'chance',
@@ -466,6 +475,14 @@ export const getGameMetaMap = (t) => ({
     description: t('经典三国 4×5 滑块名阵，巧移五虎将与小卒，助曹操从底部脱困'),
     score: 'level',
     scoreName: t('阵型'),
+    isNew: true,
+  },
+  spire: {
+    kind: 'skill',
+    name: t('games.spire.name'),
+    description: t('games.spire.description'),
+    score: 'points',
+    scoreName: t('games.spire.score'),
     isNew: true,
   },
   solitaire: {

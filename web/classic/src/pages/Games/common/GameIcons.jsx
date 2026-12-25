@@ -2594,6 +2594,31 @@ export const WordleIcon = createGameIcon('WordleIcon', (id) => (
   </>
 ));
 
+export const SpireIcon = createGameIcon('SpireIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id} x2='0' y2='1'>
+        <stop stopColor='#132453' />
+        <stop offset='1' stopColor='#129d98' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='8' fill={`url(#${id})`} />
+    <circle cx='16' cy='15' r='10' fill='#ffcd76' />
+    <path
+      d='M4 25 9 17l1 4 2-8-2-2 4-1 2-9 2 9 4 1-2 2 2 8 1-4 5 8-7 4H11Z'
+      fill='#172c47'
+    />
+    <path d='m16 6 2 6-2 6-2-6Z' fill='#affff1' />
+    <path
+      d='m8 26 8-3-5-2 10-3-5-2'
+      stroke='#58f7d2'
+      strokeWidth='1.6'
+      strokeLinejoin='round'
+    />
+    <path d='m25 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z' fill='#fff7cf' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2648,4 +2673,5 @@ export const BESPOKE_GAME_ICONS = {
   dino: DinoIcon,
   klotski: KlotskiIcon,
   solitaire: SolitaireIcon,
+  spire: SpireIcon,
 };
