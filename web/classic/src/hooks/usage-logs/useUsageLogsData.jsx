@@ -445,16 +445,16 @@ export const useLogsData = () => {
         });
       }
       const cacheSummary = getPromptCacheSummary(other, logs[i].prompt_tokens);
-      if (other?.cache_tokens > 0) {
+      if (cacheSummary?.cacheReadTokens > 0) {
         expandDataLocal.push({
           key: t('缓存 Tokens'),
-          value: other.cache_tokens,
+          value: cacheSummary.cacheReadTokens,
         });
       }
-      if (other?.cache_creation_tokens > 0) {
+      if (cacheSummary?.cacheWriteTokens > 0) {
         expandDataLocal.push({
           key: t('缓存创建 Tokens'),
-          value: other.cache_creation_tokens,
+          value: cacheSummary.cacheWriteTokens,
         });
       }
       if (
