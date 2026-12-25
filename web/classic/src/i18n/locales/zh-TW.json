@@ -13470,6 +13470,25 @@
     "games.spire.guide": "登塔指南",
     "games.spire.how": "每回合獲得 3 靈力，抽 5 張牌。點牌或按 1–9 出牌，左上角是消耗。按 E 結束回合，棄掉手牌，敵人依預告行動。蓄力提高下次攻擊傷害。",
     "games.spire.status": "連擊按本回合已攻擊次數計算。護甲抵擋一回合，反震在受攻擊時反擊。易傷使承傷 +50%，虛弱使攻擊 −25%。毒蝕在各自回合開始時穿甲扣血，然後減 1 層。",
-    "games.spire.scoring": "每通過一層 +100，擊敗菁英 +100、塔主 +300，每件遺物 +25。剩餘生命不超過 20 時登頂再加 100。"
+    "games.spire.scoring": "每通過一層 +100，擊敗菁英 +100、塔主 +300，每件遺物 +25。剩餘生命不超過 20 時登頂再加 100。",
+    "games.bubble.name": "泡泡龍",
+    "games.bubble.description": "連起 3 顆同色泡泡，打掉支點，讓整片泡泡掉落拿雙倍分！",
+    "games.bubble.score": "得分",
+    "games.bubble.round": "回合",
+    "games.bubble.combo": "連消",
+    "games.bubble.board": "泡泡龍發射區，虛線預覽一次反彈",
+    "games.bubble.aim": "拖曳瞄準，放開發射。虛線可預覽一次反彈。",
+    "games.bubble.keys": "← → 瞄準，Enter 發射，空白鍵或 S 換球。",
+    "games.bubble.scoring": "相連 3 顆以上同色泡泡即可消除，每顆 10 分。懸空掉落每顆 20 分，連續消除最高 5 倍。",
+    "games.bubble.pressure": "累計 6 發未消除，頂部壓下一排。泡泡越過紅線即結束。",
+    "games.bubble.bonus": "全清額外獎勵 {{bonus}} 分，直接進入下一回合。每局最多 {{limit}} 發。",
+    "games.bubble.swap": "換球",
+    "games.bubble.misses": "未消除",
+    "games.bubble.final": "得分 {{score}}",
+    "games.bubble.summary": "消除 {{popped}} 顆 · 掉落 {{dropped}} 顆",
+    "games.bubble.again": "再玩一局",
+    "games.bubble.cleared": "全清獎勵 +{{bonus}}",
+    "games.bubble.pushed": "頂部壓下一排！",
+    "games.bubble.avalanche": "掉落 {{fallen}} 顆 ×2 · 本發 +{{points}}"
   }
 }

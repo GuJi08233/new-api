@@ -199,12 +199,13 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.BlockBlast.Enabled = true
 	setting.Ballz.Enabled = true
 	setting.TowerDefense.Enabled = true
+	setting.Bubble.Enabled = true
 	setting.TripleMatch.Enabled = true
 	setting.Spire.Enabled = true
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "bubble" || game == "triplematch" || game == "spire" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -235,7 +236,18 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 39, checked, "32 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 41, checked, "34 个技巧游戏与 7 个人机对战")
+}
+
+func TestGameSettingBubble(t *testing.T) {
+	setting := DefaultGameSetting()
+	rule, ok := setting.SkillRuleOf("bubble")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 0.0, rule.Reward(999))
+	assert.Equal(t, 1.0, rule.Reward(1000))
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"bubble", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":1000,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
 // 快照是只读的：Clone 出来的配置改奖励档位不会写进原来的快照。

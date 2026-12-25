@@ -13588,6 +13588,25 @@
     "games.spire.guide": "How to play",
     "games.spire.how": "Start each turn with 3 energy and draw 5 cards. Tap or press 1–9 to play. Cost is at the top left. E discards your hand and lets the enemy act as shown. Charge boosts its next attack.",
     "games.spire.status": "Combo counts earlier attacks this turn. Block lasts one turn. Thorns strike back when attacked. Vulnerable adds 50% attack damage taken. Weak cuts attack damage dealt by 25%. Poison bypasses block at the start of each affected turn, then drops by 1.",
-    "games.spire.scoring": "Earn 100 per floor cleared, 100 per elite, 300 for the boss and 25 per relic. Win with 20 HP or less for 100 extra."
+    "games.spire.scoring": "Earn 100 per floor cleared, 100 per elite, 300 for the boss and 25 per relic. Win with 20 HP or less for 100 extra.",
+    "games.bubble.name": "Bubble Shooter",
+    "games.bubble.description": "Match 3 of a color. Cut a cluster loose to score double for every bubble that falls!",
+    "games.bubble.score": "Score",
+    "games.bubble.round": "Round",
+    "games.bubble.combo": "Combo",
+    "games.bubble.board": "Bubble shooter with a one-bounce aiming guide",
+    "games.bubble.aim": "Drag to aim, release to shoot. The guide shows one bounce.",
+    "games.bubble.keys": "← → to aim, Enter to shoot, Space or S to swap.",
+    "games.bubble.scoring": "Connect 3 or more of one color for 10 points each. Falling bubbles earn 20 each. Chain matches for up to 5× points.",
+    "games.bubble.pressure": "Every 6 misses add a row at the top. The game ends when a bubble crosses the red line.",
+    "games.bubble.bonus": "Clear the board for {{bonus}} extra points and a new round. Up to {{limit}} shots per game.",
+    "games.bubble.swap": "Swap",
+    "games.bubble.misses": "Misses",
+    "games.bubble.final": "Score {{score}}",
+    "games.bubble.summary": "Popped {{popped}} · Dropped {{dropped}}",
+    "games.bubble.again": "Play again",
+    "games.bubble.cleared": "Clear bonus +{{bonus}}",
+    "games.bubble.pushed": "A new row pushed down!",
+    "games.bubble.avalanche": "Dropped {{fallen}} ×2 · Shot +{{points}}"
   }
 }

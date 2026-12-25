@@ -13434,6 +13434,25 @@
     "games.spire.guide": "遊び方",
     "games.spire.how": "毎ターン霊力3で5枚引きます。タップか1〜9で使用し、左上のコストを消費します。Eで手札を捨てると、敵が予告通りに行動します。力溜めは次の攻撃を強化します。",
     "games.spire.status": "連撃はこのターンの攻撃回数です。防御は1ターン有効で、反撃は攻撃されると発動します。脆弱で被ダメージが50%増加し、脱力で攻撃力が25%低下します。猛毒は対象のターン開始時に防御を無視してダメージを与え、1減少します。",
-    "games.spire.scoring": "階を突破するごとに100点、強敵に100点、ボスに300点、遺物1つに25点。残りHP20以下で制覇するとさらに100点。"
+    "games.spire.scoring": "階を突破するごとに100点、強敵に100点、ボスに300点、遺物1つに25点。残りHP20以下で制覇するとさらに100点。",
+    "games.bubble.name": "バブルシューター",
+    "games.bubble.description": "同じ色を3つつなげよう。支えを消してまとめて落とすと得点が2倍に！",
+    "games.bubble.score": "スコア",
+    "games.bubble.round": "ラウンド",
+    "games.bubble.combo": "コンボ",
+    "games.bubble.board": "バブルの発射エリア。点線は壁で1回反射する軌道を表示",
+    "games.bubble.aim": "ドラッグで狙い、離すと発射。点線は反射1回分を表示。",
+    "games.bubble.keys": "← → で狙い、Enter で発射、スペースか S で入れ替え。",
+    "games.bubble.scoring": "同じ色を3つ以上つなげると1個10点。支えを失って落ちると1個20点。連続で消すと最大5倍。",
+    "games.bubble.pressure": "合計6回消せなかったら上から1段追加。赤い線を越えるとゲーム終了。",
+    "games.bubble.bonus": "すべて消すとボーナス {{bonus}} 点で次のラウンドへ。1ゲーム最大 {{limit}} 発。",
+    "games.bubble.swap": "交換",
+    "games.bubble.misses": "ミス",
+    "games.bubble.final": "スコア {{score}}",
+    "games.bubble.summary": "消した数 {{popped}} 個 · 落とした数 {{dropped}} 個",
+    "games.bubble.again": "もう一度",
+    "games.bubble.cleared": "全消しボーナス +{{bonus}}",
+    "games.bubble.pushed": "1段下がった！",
+    "games.bubble.avalanche": "落下 {{fallen}} 個 ×2 · 今回 +{{points}}"
   }
 }

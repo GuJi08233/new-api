@@ -13474,6 +13474,25 @@
     "games.spire.guide": "Comment jouer",
     "games.spire.how": "À chaque tour, recevez 3 énergies et piochez 5 cartes. Touchez une carte ou tapez 1–9 pour la jouer. Son coût figure en haut à gauche. E défausse votre main et l’ennemi agit comme annoncé. La charge renforce sa prochaine attaque.",
     "games.spire.status": "Le combo compte les attaques du tour. La garde dure un tour. Les épines ripostent aux attaques. Vulnérabilité augmente les dégâts subis de 50 %, faiblesse réduit les dégâts infligés de 25 %. Au début du tour de sa cible, le poison ignore la garde puis diminue de 1.",
-    "games.spire.scoring": "100 points par étage franchi, 100 par élite, 300 pour le boss et 25 par relique. Gagnez avec 20 PV ou moins pour 100 points de plus."
+    "games.spire.scoring": "100 points par étage franchi, 100 par élite, 300 pour le boss et 25 par relique. Gagnez avec 20 PV ou moins pour 100 points de plus.",
+    "games.bubble.name": "Bulles en folie",
+    "games.bubble.description": "Alignez 3 bulles de même couleur. Chaque bulle que vous faites tomber rapporte le double !",
+    "games.bubble.score": "Score",
+    "games.bubble.round": "Manche",
+    "games.bubble.combo": "Combo",
+    "games.bubble.board": "Zone de tir avec aperçu d’un rebond",
+    "games.bubble.aim": "Glissez pour viser, relâchez pour tirer. Le guide montre un rebond.",
+    "games.bubble.keys": "← → pour viser, Entrée pour tirer, Espace ou S pour échanger.",
+    "games.bubble.scoring": "Reliez au moins 3 bulles de même couleur pour gagner 10 points par bulle. Chaque chute vaut 20 points. Les combos vont jusqu’à ×5.",
+    "games.bubble.pressure": "Tous les 6 tirs sans éclatement, une rangée s’ajoute en haut. La partie finit dès qu’une bulle franchit la ligne rouge.",
+    "games.bubble.bonus": "Videz le plateau pour gagner {{bonus}} points et passer à la manche suivante. Limite de {{limit}} tirs par partie.",
+    "games.bubble.swap": "Échanger",
+    "games.bubble.misses": "Ratés",
+    "games.bubble.final": "Score {{score}}",
+    "games.bubble.summary": "Bulles éclatées {{popped}} · Tombées {{dropped}}",
+    "games.bubble.again": "Rejouer",
+    "games.bubble.cleared": "Plateau vidé +{{bonus}}",
+    "games.bubble.pushed": "Une rangée de plus !",
+    "games.bubble.avalanche": "Chutes {{fallen}} ×2 · Tir +{{points}}"
   }
 }

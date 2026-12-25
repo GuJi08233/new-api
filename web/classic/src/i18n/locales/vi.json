@@ -13962,6 +13962,25 @@
     "games.spire.guide": "Cách chơi",
     "games.spire.how": "Mỗi lượt có 3 linh lực và rút 5 lá. Chạm hoặc nhấn 1–9 để đánh, chi phí ở góc trên trái. Nhấn E để bỏ bài trên tay và cho địch hành động như báo trước. Tụ lực tăng sát thương đòn kế.",
     "games.spire.status": "Liên kích tính số đòn đã đánh trong lượt. Giáp tồn tại một lượt. Gai phản đòn khi bị đánh. Dễ tổn thương tăng 50% sát thương nhận từ đòn đánh, suy yếu giảm 25% sát thương gây ra. Độc xuyên giáp đầu lượt của mục tiêu rồi giảm 1 tầng.",
-    "games.spire.scoring": "Mỗi tầng vượt qua được 100 điểm, mỗi tinh anh 100, trùm 300 và mỗi di vật 25. Thắng khi còn tối đa 20 máu được thêm 100."
+    "games.spire.scoring": "Mỗi tầng vượt qua được 100 điểm, mỗi tinh anh 100, trùm 300 và mỗi di vật 25. Thắng khi còn tối đa 20 máu được thêm 100.",
+    "games.bubble.name": "Bắn bong bóng",
+    "games.bubble.description": "Nối 3 bóng cùng màu. Cắt đứt điểm tựa để nhận điểm gấp đôi cho mỗi bóng rơi!",
+    "games.bubble.score": "Điểm",
+    "games.bubble.round": "Vòng",
+    "games.bubble.combo": "Chuỗi",
+    "games.bubble.board": "Khu vực bắn bóng có đường ngắm hiện một lần nảy",
+    "games.bubble.aim": "Kéo để ngắm, thả để bắn. Đường ngắm hiện một lần nảy.",
+    "games.bubble.keys": "← → để ngắm, Enter để bắn, phím cách hoặc S để đổi bóng.",
+    "games.bubble.scoring": "Nối ít nhất 3 bóng cùng màu để được 10 điểm mỗi bóng. Mỗi bóng rơi được 20 điểm. Bắn vỡ liên tiếp nhân tối đa 5 lần.",
+    "games.bubble.pressure": "Cứ 6 lần bắn không làm vỡ bóng, một hàng mới sẽ đẩy xuống. Trò chơi kết thúc khi bóng vượt vạch đỏ.",
+    "games.bubble.bonus": "Dọn sạch bảng để nhận thêm {{bonus}} điểm và sang vòng mới. Tối đa {{limit}} lượt bắn mỗi ván.",
+    "games.bubble.swap": "Đổi",
+    "games.bubble.misses": "Trượt",
+    "games.bubble.final": "Điểm {{score}}",
+    "games.bubble.summary": "Vỡ {{popped}} · Rơi {{dropped}}",
+    "games.bubble.again": "Chơi lại",
+    "games.bubble.cleared": "Sạch bảng +{{bonus}}",
+    "games.bubble.pushed": "Thêm một hàng!",
+    "games.bubble.avalanche": "Rơi {{fallen}} ×2 · Lượt này +{{points}}"
   }
 }

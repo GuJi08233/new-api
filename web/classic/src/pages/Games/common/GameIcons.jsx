@@ -723,6 +723,60 @@ export const TowerDefenseIcon = createGameIcon('TowerDefenseIcon', (id) => (
   </>
 ));
 
+export const BubbleIcon = createGameIcon('BubbleIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={`${id}sea`} cx='.38' cy='.28' r='.76'>
+        <stop stopColor='#c2fffd' />
+        <stop offset='.55' stopColor='#15e3ec' />
+        <stop offset='.88' stopColor='#0275ce' />
+        <stop offset='1' stopColor='#87faff' />
+      </radialGradient>
+      <radialGradient id={`${id}rose`} cx='.35' cy='.29' r='.75'>
+        <stop stopColor='#ffe4f5' />
+        <stop offset='.6' stopColor='#ff689c' />
+        <stop offset='.9' stopColor='#c31670' />
+        <stop offset='1' stopColor='#ffa4cb' />
+      </radialGradient>
+      <radialGradient id={`${id}sun`} cx='.32' cy='.26' r='.8'>
+        <stop stopColor='#fff9b9' />
+        <stop offset='.58' stopColor='#ffcd32' />
+        <stop offset='.92' stopColor='#f07512' />
+        <stop offset='1' stopColor='#ffe881' />
+      </radialGradient>
+    </defs>
+    <g strokeWidth='.65'>
+      <circle
+        cx='9'
+        cy='11'
+        r='7.6'
+        fill={`url(#${id}rose)`}
+        stroke='#ab215c'
+      />
+      <circle cx='23' cy='9' r='6.4' fill={`url(#${id}sun)`} stroke='#e78713' />
+      <circle
+        cx='17.5'
+        cy='21.5'
+        r='9'
+        fill={`url(#${id}sea)`}
+        stroke='#0855aa'
+      />
+    </g>
+    <path
+      d='M5 9q.8-2.2 3.2-2.6M20 7q.8-1.5 2.5-1.7M12 19q1-2.6 4-3.2'
+      stroke='white'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <path d='m17.6 17.6 3.8 4.5-3.8 4.5-3.8-4.5z' fill='#0369a1' opacity='.7' />
+    <path
+      d='m5 20 1.2 3.3L9 24.5l-2.8 1.2L5 29l-1.2-3.3L1 24.5l2.8-1.2z'
+      fill='#fbbf24'
+    />
+    <circle cx='29' cy='17' r='1.55' fill='#67e8f9' />
+  </>
+));
+
 // 11. 推箱子：斜撑木箱与目标光点
 export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   <>
@@ -2634,6 +2688,7 @@ export const BESPOKE_GAME_ICONS = {
   breakout: BreakoutIcon,
   ballz: BallzIcon,
   towerdefense: TowerDefenseIcon,
+  bubble: BubbleIcon,
   sokoban: SokobanIcon,
   lightsout: LightsoutIcon,
   hanoi: HanoiIcon,

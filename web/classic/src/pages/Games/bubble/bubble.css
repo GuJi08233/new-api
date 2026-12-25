@@ -1,0 +1,310 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.bubble-page {
+  --game-main-width: 466px;
+}
+
+.bubble-page .bubble-stage {
+  padding: 10px;
+}
+
+.bubble-field {
+  width: clamp(270px, calc((100dvh - 302px) * 2 / 3), 404px);
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #101938;
+  color: #f4fbff;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 12px 32px -16px #112058c9,
+    0 0 0 1px #82ecff38;
+}
+
+.bubble-hud {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  align-items: end;
+  text-align: center;
+  padding: 10px 0;
+  background: linear-gradient(110deg, #19385b, #1f2150);
+  color: #c6dafc;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  border-bottom: 1px solid #86fbff45;
+}
+.bubble-hud span + span {
+  border-left: 1px solid #99ebff2e;
+}
+.bubble-hud strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.16;
+  font-weight: 850;
+  color: #fff;
+}
+.bubble-hud span:first-child strong {
+  color: #70ffed;
+}
+.bubble-hud span:last-child strong {
+  color: #ffdb72;
+}
+
+.bubble-board {
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  background:
+    radial-gradient(ellipse at 50% 106%, #127aa7a6, transparent 34%),
+    radial-gradient(ellipse at 5% 22%, #048caa82, transparent 53%),
+    radial-gradient(ellipse at 110% 58%, #684bdc66, transparent 58%),
+    linear-gradient(170deg, #11234f, #102252 46%, #081331 84%);
+}
+.bubble-board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 23% 42%, #bcfaff80 1px, transparent 1.5px) 0 0/47%
+      29%,
+    radial-gradient(circle at 76% 64%, #9acaff57 1px, transparent 1.5px) 0 0/33%
+      23%,
+    radial-gradient(
+      circle at 4% 62%,
+      #52e4fe18 0 4%,
+      #84efff38 4.2%,
+      transparent 4.6%
+    ),
+    radial-gradient(
+      circle at 12% 57%,
+      transparent 0 1.3%,
+      #84efff4d 1.5%,
+      transparent 1.9%
+    ),
+    radial-gradient(
+      circle at 92% 73%,
+      #5aefff14 0 2.3%,
+      #8bfaff47 2.5%,
+      transparent 2.8%
+    ),
+    radial-gradient(
+      circle at 97% 68%,
+      transparent 0 1.1%,
+      #c5ffff52 1.2%,
+      transparent 1.5%
+    ),
+    linear-gradient(117deg, transparent 36%, #a4ffff08 36%, transparent 55%);
+  box-shadow:
+    inset 0 4px 28px #0a063772,
+    inset 2px 0 #81faff55,
+    inset -2px 0 #81faff55;
+}
+.bubble-board canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.bubble-field button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  color: inherit;
+  border: 1px solid #96edff44;
+  background: #22416a;
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.bubble-field button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.bubble-field button:enabled:hover {
+  border-color: #6ffff1;
+}
+.bubble-field button:focus-visible,
+.bubble-board canvas:focus-visible {
+  outline: 2px solid #89f7ff;
+  outline-offset: -2px;
+}
+
+.bubble-board .bubble-swap,
+.bubble-meter {
+  position: absolute;
+  bottom: 1.7%;
+  height: 10%;
+  box-sizing: border-box;
+  width: 33%;
+  font-size: 12px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.bubble-board .bubble-swap {
+  left: 2%;
+  width: 35%;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 0.5% 0 13.5%;
+  font-size: clamp(10px, 3.65cqi, 12px);
+  background: #88fbff10;
+  border-radius: 18px;
+  color: #a0fcff;
+}
+.bubble-meter {
+  right: 2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #ccdcff;
+  pointer-events: none;
+}
+.bubble-meter div {
+  display: flex;
+  gap: 3px;
+  width: 83%;
+}
+.bubble-meter i {
+  flex: 1;
+  height: 7px;
+  border-radius: 7px;
+  background: #cadaff36;
+}
+.bubble-meter i.is-lit {
+  background: #ffd566;
+}
+.bubble-meter.is-hot {
+  color: #ff96ad;
+}
+.bubble-meter.is-hot i.is-lit {
+  background: #ff6596;
+  box-shadow: 0 0 8px #ff408f7d;
+}
+
+.bubble-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  background: #0a1231df;
+  padding: 0 7%;
+  text-align: center;
+  text-wrap: balance;
+}
+.bubble-overlay.is-cover {
+  padding-top: 18%;
+  background: linear-gradient(
+    transparent 24%,
+    #0817447a 37%,
+    #0e1a48cf 57%,
+    #0e1a48aa 76%,
+    transparent 99%
+  );
+}
+.bubble-overlay strong {
+  font-size: clamp(25px, 8.6cqi, 35px);
+  line-height: 1.15;
+  font-weight: 950;
+  color: #efffff;
+  text-shadow:
+    0 3px 0 #176da0,
+    0 5px 0 #112960,
+    0 0 26px #78e8ff66;
+}
+.bubble-overlay p {
+  margin: 0;
+  color: #d3e6ff;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.bubble-overlay button {
+  font-size: 16px;
+  min-height: 46px;
+  border-radius: 28px;
+  border: 1px solid #cafff4;
+  padding-inline: 28px;
+  background: linear-gradient(#9effed, #37e8db);
+  box-shadow:
+    0 4px #039aa8,
+    0 8px 24px #00e5fe4d;
+  color: #082549;
+  font-weight: 850;
+}
+.bubble-overlay button:enabled:hover {
+  background: #affff3;
+}
+.bubble-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-top: 1px solid #9feafa30;
+  color: #beedff;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.bubble-actions span {
+  flex: 1;
+}
+.bubble-actions button {
+  padding: 8px;
+  min-height: 36px;
+  max-width: 43%;
+  color: white;
+  border-radius: 10px;
+}
+#bubble-controls {
+  margin-top: 8px;
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+@media (max-width: 480px) {
+  .bubble-page .bubble-stage {
+    padding: 5px;
+  }
+  .bubble-field {
+    width: clamp(272px, calc((100dvh - 270px) * 2 / 3), 388px);
+  }
+  .bubble-hud {
+    padding-block: 7px;
+  }
+}

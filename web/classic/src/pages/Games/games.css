@@ -1634,6 +1634,10 @@ body[theme-mode='dark'] .games-reward-summary:not(.is-done) {
   --cover-from: #2dd4bf;
   --cover-to: #4f46e5;
 }
+.cover-bubble {
+  --cover-from: #22d3ee;
+  --cover-to: #db2777;
+}
 .cover-sokoban {
   --cover-from: #d6a46a;
   --cover-to: #92400e;

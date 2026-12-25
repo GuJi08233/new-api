@@ -2218,3 +2218,58 @@ test('Spire translations cover every card, relic, enemy and action in all seven 
     }
   }
 });
+
+test('Bubble Shooter has a separate, complete translation set in all seven languages', () => {
+  const keys = [
+    'name',
+    'description',
+    'score',
+    'round',
+    'combo',
+    'board',
+    'aim',
+    'keys',
+    'scoring',
+    'pressure',
+    'bonus',
+    'swap',
+    'misses',
+    'final',
+    'summary',
+    'again',
+    'cleared',
+    'pushed',
+    'avalanche',
+  ]
+    .map((key) => 'games.bubble.' + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.bubble.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /泡泡|瞄准|瞄準|发射|换球|換球|掉落|连消|連消|清台|压顶|壓頂/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
