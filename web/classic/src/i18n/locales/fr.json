@@ -12411,6 +12411,23 @@
     "wendao.newbie.craft_or_brew.hint": "Lancez une préparation en utilisant au besoin les herbes de la première victoire du Codex.",
     "wendao.newbie.craft_or_brew.refine": "Raffinez un de vos trésors dans la salle des artefacts.",
     "wendao.newbie.enter_sect.title": "Aux portes de la secte",
-    "wendao.newbie.enter_sect.hint": "Rejoignez une secte ou accomplissez une tâche du jour en solitaire."
+    "wendao.newbie.enter_sect.hint": "Rejoignez une secte ou accomplissez une tâche du jour en solitaire.",
+    "wendao.spark.title": "Illumination",
+    "wendao.spark.theme.array": "Le cercle brisé de la grotte antique",
+    "wendao.spark.theme.immortal": "Un immortel errant sonde votre cœur",
+    "wendao.spark.theme.spring": "Une source spirituelle jaillit",
+    "wendao.spark.theme.coffer": "Un coffret de fer tombe des étoiles",
+    "wendao.spark.remaining": "Encore {{n}}/{{limit}} aujourd’hui · {{minutes}} min restantes",
+    "wendao.spark.safe.title": "Provisions",
+    "wendao.spark.safe.detail": "Pierres, herbes, fer",
+    "wendao.spark.growth.title": "Extraction",
+    "wendao.spark.growth.detail": "Essence et cultivation",
+    "wendao.spark.luck.title": "70 % de gros lot",
+    "wendao.spark.luck.detail": "Pierres et essence ×2 ou pierres seules",
+    "wendao.spark.harvest.safe": "Pierres spirituelles +{{stone}} · Herbes spirituelles +{{herb}} · Fer noir +{{ore}}",
+    "wendao.spark.harvest.growth": "Essence d’artefact +{{essence}} · Cultivation +{{exp}}",
+    "wendao.spark.harvest.capped": "Essence d’artefact +{{essence}} · Cultivation au maximum",
+    "wendao.spark.harvest.critical": "Gros lot ! Pierres spirituelles +{{stone}} · Essence d’artefact +{{essence}}",
+    "wendao.spark.harvest.guarantee": "Gain garanti · Pierres spirituelles +{{stone}}"
   }
 }

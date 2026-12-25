@@ -12407,6 +12407,23 @@
     "wendao.newbie.craft_or_brew.hint": "選丹方開爐即可，缺靈草可領圖鑑首勝獎勵。",
     "wendao.newbie.craft_or_brew.refine": "在器室祭煉一件隨身法寶。",
     "wendao.newbie.enter_sect.title": "廣開山門",
-    "wendao.newbie.enter_sect.hint": "拜入宗門，或以散修身分完成一項每日功課。"
+    "wendao.newbie.enter_sect.hint": "拜入宗門，或以散修身分完成一項每日功課。",
+    "wendao.spark.title": "靈光一閃",
+    "wendao.spark.theme.array": "古修洞天殘陣",
+    "wendao.spark.theme.immortal": "雲遊散仙問心",
+    "wendao.spark.theme.spring": "地脈靈泉噴湧",
+    "wendao.spark.theme.coffer": "星隕鐵匣落塵",
+    "wendao.spark.remaining": "今日剩餘 {{n}}/{{limit}} 次 · 剩 {{minutes}} 分鐘",
+    "wendao.spark.safe.title": "穩取物資",
+    "wendao.spark.safe.detail": "靈石、靈草、玄鐵",
+    "wendao.spark.growth.title": "萃取器魂",
+    "wendao.spark.growth.detail": "器魂與修為",
+    "wendao.spark.luck.title": "70% 暴擊",
+    "wendao.spark.luck.detail": "雙倍靈石器魂，靈石保底",
+    "wendao.spark.harvest.safe": "收穫靈石 +{{stone}} · 靈草 +{{herb}} · 玄鐵 +{{ore}}",
+    "wendao.spark.harvest.growth": "萃取成功 · 器魂 +{{essence}} · 修為 +{{exp}}",
+    "wendao.spark.harvest.capped": "器魂 +{{essence}} · 修為已圓滿",
+    "wendao.spark.harvest.critical": "暴擊！靈石 +{{stone}} · 器魂 +{{essence}}",
+    "wendao.spark.harvest.guarantee": "保底收穫 · 靈石 +{{stone}}"
   }
 }

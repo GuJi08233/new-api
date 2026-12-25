@@ -12525,6 +12525,23 @@
     "wendao.newbie.craft_or_brew.hint": "Start a brew, using herbs from the Codex’s first-win reward if needed.",
     "wendao.newbie.craft_or_brew.refine": "Refine one of your treasures in the Artifact Chamber.",
     "wendao.newbie.enter_sect.title": "At the sect gates",
-    "wendao.newbie.enter_sect.hint": "Join a sect or complete a daily chore as an independent cultivator."
+    "wendao.newbie.enter_sect.hint": "Join a sect or complete a daily chore as an independent cultivator.",
+    "wendao.spark.title": "Sudden Insight",
+    "wendao.spark.theme.array": "A Broken Array in an Ancient Grotto",
+    "wendao.spark.theme.immortal": "A Wandering Immortal Tests Your Heart",
+    "wendao.spark.theme.spring": "A Spirit Spring Bursts Forth",
+    "wendao.spark.theme.coffer": "An Iron Coffer Falls from the Stars",
+    "wendao.spark.remaining": "{{n}}/{{limit}} left today · {{minutes}} min left",
+    "wendao.spark.safe.title": "Supplies",
+    "wendao.spark.safe.detail": "Stones, herbs, iron",
+    "wendao.spark.growth.title": "Extract",
+    "wendao.spark.growth.detail": "Essence + cultivation",
+    "wendao.spark.luck.title": "70% jackpot",
+    "wendao.spark.luck.detail": "2× stones and essence, or stones",
+    "wendao.spark.harvest.safe": "Spirit Stones +{{stone}} · Spirit Herbs +{{herb}} · Dark Iron +{{ore}}",
+    "wendao.spark.harvest.growth": "Artifact Essence +{{essence}} · Cultivation +{{exp}}",
+    "wendao.spark.harvest.capped": "Artifact Essence +{{essence}} · Cultivation at its limit",
+    "wendao.spark.harvest.critical": "Jackpot! Spirit Stones +{{stone}} · Artifact Essence +{{essence}}",
+    "wendao.spark.harvest.guarantee": "Guaranteed reward · Spirit Stones +{{stone}}"
   }
 }

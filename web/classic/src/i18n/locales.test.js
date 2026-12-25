@@ -631,3 +631,42 @@ test('newbie track has all five goals and matching placeholders in all seven loc
     }
   }
 });
+
+test('wendao.spark.* covers all themes, choices and reward variants in seven locales', () => {
+  const keys = [
+    'title',
+    'remaining',
+    ...['array', 'immortal', 'spring', 'coffer'].map((key) => `theme.${key}`),
+    ...['safe', 'growth', 'luck'].flatMap((key) => [
+      `${key}.title`,
+      `${key}.detail`,
+    ]),
+    ...['safe', 'growth', 'capped', 'critical', 'guarantee'].map(
+      (key) => `harvest.${key}`,
+    ),
+  ]
+    .map((key) => `wendao.spark.${key}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const localKeys = Object.keys(translation).filter((key) =>
+      key.startsWith('wendao.spark.'),
+    );
+    expect(localKeys.sort(), lang).toEqual(keys);
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -1137,3 +1137,120 @@ func TestHeroClearAcrossDayMonthAndWeek(t *testing.T) {
 	require.NotNil(t, receipt)
 	assert.Equal(t, monday.Unix(), receipt.At)
 }
+
+func TestWendaoHeroSparkReceiptsAndIsolation(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(19, gameTestIpA)
+	// 初始余额由测试夹具入账，核对整个流程没有新增流水。
+	var initialLogs int64
+	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", player.user.Id).Count(&initialLogs).Error)
+	const path = "/api/game/wendao/hero/action"
+	previous := wendaoNow
+	now := time.Date(2026, 12, 25, 23, 30, 0, 0, time.Local)
+	wendaoNow = func() time.Time { return now }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassMage})
+	editWendao(t, player, func(sv *wendao.Save) {
+		sv.Rift.Crystals, sv.Rift.Runs = 123, 5
+		sv.AbyssLoot = wendao.LootDay{Day: "2026-12-25", Runs: 2}
+	})
+	original, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+	reused := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused)
+	shake := map[string]any{"action": "shake_spirit_tree"}
+	data := player.ok(http.MethodPost, path, shake)
+	spark := data["hero"].(map[string]any)["spark"].(map[string]any)
+	id := spark["id"].(string)
+	require.NotEmpty(t, id)
+	assert.EqualValues(t, now.Unix()+1800, spark["expires_at"])
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	req := map[string]any{"action": "claim_spark", "spark_id": id, "choice": 0}
+	player.fails(http.MethodPost, path, req)
+	req["request_id"] = "spark-0"
+	for _, choice := range []any{nil, -1, 3} {
+		req["choice"] = choice
+		player.fails(http.MethodPost, path, req)
+	}
+	delete(req, "choice")
+	player.fails(http.MethodPost, path, req)
+	req["choice"], req["spark_id"] = 0, "stale"
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, req))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	require.Equal(t, before, after, "无效请求不写入收据或存档")
+
+	req["spark_id"] = id
+	claimed := player.ok(http.MethodPost, path, req)
+	assert.NotContains(t, claimed["hero"], "spark")
+	assert.Equal(t, []any{map[string]any{
+		"k": "hero_spark", "s": spark["kind"], "n": 0.0, "stone": 60.0, "herb": 30.0, "ore": 20.0,
+	}}, claimed["events"])
+	assert.Equal(t, data["res"].(map[string]any)["stone"].(float64)+60, claimed["res"].(map[string]any)["stone"])
+	before, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	replayed := player.ok(http.MethodPost, path, req)
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Equal(t, claimed["events"], replayed["events"])
+	assert.Equal(t, claimed["res"], replayed["res"])
+	req["choice"] = 1
+	assert.Equal(t, reused, player.fails(http.MethodPost, path, req))
+	delete(req, "choice")
+	assert.Equal(t, reused, player.fails(http.MethodPost, path, req))
+	req["choice"], req["spark_id"] = 0, "changed"
+	assert.Equal(t, reused, player.fails(http.MethodPost, path, req))
+	req["request_id"], req["spark_id"] = "other", id
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, req))
+	after, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+
+	for _, choice := range []int{1, 2} {
+		player.ok(http.MethodPost, path, shake)
+		drop := player.ok(http.MethodPost, path, shake)
+		next := drop["hero"].(map[string]any)["spark"].(map[string]any)
+		req["spark_id"], req["choice"], req["request_id"] = next["id"], choice, fmt.Sprintf("spark-%d", choice)
+		result := player.ok(http.MethodPost, path, req)
+		events := result["events"].([]any)
+		require.NotEmpty(t, events)
+		reward := events[len(events)-1].(map[string]any)
+		assert.Equal(t, "hero_spark", reward["k"])
+		assert.EqualValues(t, choice, reward["n"])
+		if choice == 1 {
+			assert.EqualValues(t, 5, reward["essence"])
+			assert.EqualValues(t, 25, reward["exp"])
+		} else {
+			assert.Contains(t, []float64{30, 120}, reward["stone"])
+		}
+		assert.Equal(t, events, player.ok(http.MethodPost, path, req)["events"])
+	}
+	player.ok(http.MethodPost, path, shake)
+	drop := player.ok(http.MethodPost, path, shake)
+	next := drop["hero"].(map[string]any)["spark"].(map[string]any)
+	req["spark_id"], req["request_id"] = next["id"], "expired"
+	before, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	// 发起时卡片还剩 1 秒，排队拿到锁时恰好到期并跨日。
+	crossMidnightOnSaveLock(t, env, now.Add(30*time.Minute-time.Second))
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, req))
+	// 已结算的旧卡重试仍返回原收获，不重领，也不把已过期的新卡展示给玩家。
+	replayed = player.ok(http.MethodPost, path, map[string]any{
+		"action": "claim_spark", "spark_id": id, "choice": 0, "request_id": "spark-0",
+	})
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Equal(t, claimed["events"], replayed["events"])
+	assert.NotContains(t, replayed["hero"], "spark")
+	after, err = model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	saved, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, original.Rift, saved.Rift)
+	assert.Equal(t, original.AbyssLoot, saved.AbyssLoot)
+	assert.Equal(t, 19.0, player.balance())
+	var logs int64
+	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", player.user.Id).Count(&logs).Error)
+	assert.Equal(t, initialLogs, logs)
+}

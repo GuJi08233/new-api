@@ -12899,6 +12899,23 @@
     "wendao.newbie.craft_or_brew.hint": "Chọn đan phương và khai lò, nếu thiếu linh thảo hãy nhận thưởng trận thắng đầu trong Đồ Giám.",
     "wendao.newbie.craft_or_brew.refine": "Tế luyện một pháp bảo đang có trong Khí thất.",
     "wendao.newbie.enter_sect.title": "Trước cổng tông môn",
-    "wendao.newbie.enter_sect.hint": "Gia nhập tông môn hoặc làm một công khóa hằng ngày với tư cách tán tu."
+    "wendao.newbie.enter_sect.hint": "Gia nhập tông môn hoặc làm một công khóa hằng ngày với tư cách tán tu.",
+    "wendao.spark.title": "Linh quang chợt lóe",
+    "wendao.spark.theme.array": "Tàn trận trong động thiên cổ tu",
+    "wendao.spark.theme.immortal": "Tán tiên du phương hỏi lòng",
+    "wendao.spark.theme.spring": "Linh tuyền phun trào từ địa mạch",
+    "wendao.spark.theme.coffer": "Hộp sắt từ sao băng rơi xuống trần",
+    "wendao.spark.remaining": "Hôm nay còn {{n}}/{{limit}} lượt · Còn {{minutes}} phút",
+    "wendao.spark.safe.title": "Nhận vật tư",
+    "wendao.spark.safe.detail": "Đá, cỏ, huyền thiết",
+    "wendao.spark.growth.title": "Chiết xuất",
+    "wendao.spark.growth.detail": "Khí hồn và tu vi",
+    "wendao.spark.luck.title": "70% trúng lớn",
+    "wendao.spark.luck.detail": "Đá và khí hồn ×2 hoặc chỉ nhận đá",
+    "wendao.spark.harvest.safe": "Linh thạch +{{stone}} · Linh thảo +{{herb}} · Huyền thiết +{{ore}}",
+    "wendao.spark.harvest.growth": "Khí hồn +{{essence}} · Tu vi +{{exp}}",
+    "wendao.spark.harvest.capped": "Khí hồn +{{essence}} · Tu vi đã viên mãn",
+    "wendao.spark.harvest.critical": "Trúng lớn! Linh thạch +{{stone}} · Khí hồn +{{essence}}",
+    "wendao.spark.harvest.guarantee": "Thưởng đảm bảo · Linh thạch +{{stone}}"
   }
 }

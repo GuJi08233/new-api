@@ -12431,6 +12431,23 @@
     "wendao.newbie.craft_or_brew.hint": "Начните варку, а если не хватает трав, заберите награду за первую победу в Кодексе.",
     "wendao.newbie.craft_or_brew.refine": "Улучшите одно из своих сокровищ в покое артефактов.",
     "wendao.newbie.enter_sect.title": "У врат секты",
-    "wendao.newbie.enter_sect.hint": "Вступите в секту или выполните одно ежедневное дело в одиночку."
+    "wendao.newbie.enter_sect.hint": "Вступите в секту или выполните одно ежедневное дело в одиночку.",
+    "wendao.spark.title": "Озарение",
+    "wendao.spark.theme.array": "Разбитая формация древнего грота",
+    "wendao.spark.theme.immortal": "Странствующий бессмертный испытывает ваше сердце",
+    "wendao.spark.theme.spring": "Из недр бьёт духовный родник",
+    "wendao.spark.theme.coffer": "Железный ларец упал с небес",
+    "wendao.spark.remaining": "Осталось на сегодня {{n}}/{{limit}} · ещё {{minutes}} мин",
+    "wendao.spark.safe.title": "Припасы",
+    "wendao.spark.safe.detail": "Камни, травы, железо",
+    "wendao.spark.growth.title": "Извлечь",
+    "wendao.spark.growth.detail": "Сущность и опыт",
+    "wendao.spark.luck.title": "70% на куш",
+    "wendao.spark.luck.detail": "Камни и сущность ×2 или камни",
+    "wendao.spark.harvest.safe": "Духовные камни +{{stone}} · Духовные травы +{{herb}} · Тёмное железо +{{ore}}",
+    "wendao.spark.harvest.growth": "Сущность артефакта +{{essence}} · Культивация +{{exp}}",
+    "wendao.spark.harvest.capped": "Сущность артефакта +{{essence}} · Достигнут предел культивации",
+    "wendao.spark.harvest.critical": "Куш! Духовные камни +{{stone}} · Сущность артефакта +{{essence}}",
+    "wendao.spark.harvest.guarantee": "Гарантированная награда · Духовные камни +{{stone}}"
   }
 }

@@ -36,6 +36,7 @@ import { gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../dungeon/parts';
 import { SectTextProvider, useSectText } from '../sect/parts';
+import SparkCard from './SparkCard';
 import { heroEventLines } from './journey/lines';
 import { WendaoConfirmProvider, useWendaoConfirm } from './confirm';
 import WendaoPhoneShell from './PhoneShell';
@@ -59,6 +60,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'room',
   'build_room',
   'shake_spirit_tree',
+  'claim_spark',
   'open_meridian',
   'reset_meridians',
   'awaken_beast',
@@ -202,6 +204,15 @@ export const CaveStage = () => {
 
   return (
     <WendaoLayout className='jn-page' side={side}>
+      {heroState.hero.spark && !heroState.hero.battle && (
+        <SparkCard
+          key={heroState.hero.spark.id}
+          spark={heroState.hero.spark}
+          act={act}
+          busy={busy}
+          notify={notify}
+        />
+      )}
       <div className='games-stage jn-stage'>
         {notice && (
           <div className='sc-notice jn-notice' role='status'>

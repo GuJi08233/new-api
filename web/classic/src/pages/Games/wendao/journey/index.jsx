@@ -58,6 +58,7 @@ import { WendaoLayout, useWendaoPart } from '../shell';
 import { WendaoPanelContext, useWendaoState, useWendaoNow } from '../store';
 import ArmsPanel from '../world/ArmsPanel';
 import TravelNotice from '../world/TravelNotice';
+import SparkCard from '../SparkCard';
 import BattleStage from './BattleStage';
 import Collection from './Collection';
 import CreateHero from './CreateHero';
@@ -386,6 +387,7 @@ const JourneyPage = () => {
             action === 'clear' ||
             action === 'flee' ||
             action === 'tower_jump' ||
+            action === 'claim_spark' ||
             action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
@@ -717,6 +719,15 @@ const JourneyPage = () => {
 
   return (
     <WendaoLayout className='jn-page' side={side}>
+      {hero?.spark && !hasImmersive && (
+        <SparkCard
+          key={hero.spark.id}
+          spark={hero.spark}
+          act={act}
+          busy={busy}
+          notify={notify}
+        />
+      )}
       <div className='games-stage jn-stage'>
         {notice && (
           <div className='sc-notice jn-notice' role='status'>

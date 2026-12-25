@@ -185,11 +185,13 @@ func actHero(c *gin.Context) {
 	var day string
 	var evs []wendao.Ev
 	var view gin.H
+	var current *wendao.Save
 	update := func(data string) (string, error) {
 		// 存档已加锁，按同一时刻结算并切日，避免排队的旧请求把进度退回上周。
 		at := wendaoNow()
 		now, day = at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			current = save
 			// 空快照没有可散功的经脉。omitempty 会使它与旧请求同摘要，须先拒绝，避免误命中旧收据。
 			if action.Type == "reset_meridians" && action.ExpectedMeridians != nil && len(action.ExpectedMeridians) == 0 {
 				return wendao.ErrStaleState
@@ -198,7 +200,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "tribulation_start", "tribulation_strike":
+			case "tribulation_start", "tribulation_strike", "claim_spark":
 				if requestId == "" {
 					return wendao.ErrAction
 				}
@@ -228,6 +230,9 @@ func actHero(c *gin.Context) {
 			if action.Type == "shake_spirit_tree" && requestId != "" {
 				save.Receipt(requestId).SpiritTree = evs
 			}
+			if action.Type == "claim_spark" {
+				save.Receipt(requestId).Spark = evs
+			}
 			view = heroView(save, now, day)
 			if isFight {
 				save.Hero.Battle.RequestId = requestId
@@ -250,23 +255,21 @@ func actHero(c *gin.Context) {
 		return
 	}
 	if errors.Is(err, wendao.ErrReplayed) {
-		// 这一步上次已经做完了，只是页面没收到回应：交回现在的样子，不再做一遍。
-		save, err := loadWendaoSave(c.GetInt("id"))
-		if err != nil {
-			respondSectError(c, err)
-			return
-		}
-		at := wendaoNow()
-		save.TickHero(at.Unix())
-		view = heroView(save, at.Unix(), model.GameCenterDay(at))
+		// 用判重时的锁内快照和时刻预览。解锁后再读可能跨日或已被后续操作挤掉收据。
+		save := current
+		save.TickHero(now)
+		view = heroView(save, now, day)
 		if isFight && save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId {
 			active := save.Hero.Battle.Fight
 			view["fight"] = gin.H{"seed": active.Seed, "setup": active.Setup, "issued": active.Issued, "token": save.Hero.Battle.Token}
 		}
 		view["events"], view["replayed"] = []wendao.Ev{}, true
-		if action.Type == "shake_spirit_tree" {
-			if receipt := save.Receipt(requestId); receipt != nil && receipt.SpiritTree != nil {
+		if receipt := save.Receipt(requestId); receipt != nil {
+			if action.Type == "shake_spirit_tree" && receipt.SpiritTree != nil {
 				view["events"] = receipt.SpiritTree
+			}
+			if action.Type == "claim_spark" {
+				view["events"] = sparkEvents(receipt.Spark)
 			}
 		}
 		common.ApiSuccess(c, view)
@@ -280,7 +283,26 @@ func actHero(c *gin.Context) {
 		evs = []wendao.Ev{}
 	}
 	view["events"] = evs
+	if action.Type == "claim_spark" {
+		view["events"] = sparkEvents(evs)
+	}
 	common.ApiSuccess(c, view)
+}
+
+// 通用事件省略 n=0，灵光的第一个选项须显式回传 0，且不改变其他事件和存档的编码。
+func sparkEvents(evs []wendao.Ev) []any {
+	out := make([]any, len(evs))
+	for i, ev := range evs {
+		if ev.K == "hero_spark" {
+			out[i] = struct {
+				wendao.Ev
+				Choice int `json:"n"`
+			}{ev, ev.N}
+		} else {
+			out[i] = ev
+		}
+	}
+	return out
 }
 
 // clearHeroFight 核对操作记录，只结算发给这个页面的那一场。重放在数据库事务之外执行，锁内再次核对场次，

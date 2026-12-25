@@ -227,6 +227,11 @@ func respondWendaoAgenda(c *gin.Context, save *wendao.Save, now int64) {
 
 // wendaoRequestSum 给收据摘要加上接口类别，防止同一个 request_id 跨接口碰撞。
 func wendaoRequestSum(kind string, body any) (string, error) {
+	// 旧版 HeroAction 对未传的 choice 也按 0 计算摘要。只有灵光必须区分未传与显式 0。
+	if a, ok := body.(wendao.HeroAction); ok && a.Type != "claim_spark" && a.Choice == nil {
+		a.Choice = new(int)
+		body = a
+	}
 	return wendao.RequestSum(struct {
 		Kind string `json:"kind"`
 		Body any    `json:"body"`

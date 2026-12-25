@@ -104,9 +104,12 @@ type Ev struct {
 	At  int64   `json:"at,omitempty"`
 	// V 是附带的数目，sold/bought 是成交的灵石。
 	V int `json:"v,omitempty"`
-	// hero_tower_jump 的 N 是跃至层数，以下为实际入账的扫荡奖励。
-	Stone   int `json:"stone,omitempty"`
-	Essence int `json:"essence,omitempty"`
+	// hero_tower_jump 与 hero_spark 的实际入账。灵光的 S 是主题，N 是选项。
+	Stone   int     `json:"stone,omitempty"`
+	Essence int     `json:"essence,omitempty"`
+	Herb    int     `json:"herb,omitempty"`
+	Ore     int     `json:"ore,omitempty"`
+	Exp     float64 `json:"exp,omitempty"`
 	// spirit_tree：S 是枝条档位，N 是本批序号，Tree 是这一摇的收获。
 	Tree *SpiritTreeReward `json:"tree,omitempty"`
 }

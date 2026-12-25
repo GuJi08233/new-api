@@ -12371,6 +12371,23 @@
     "wendao.newbie.craft_or_brew.hint": "丹方を選んで炉を開き、霊草が足りなければ図鑑の初勝利報酬を受け取りましょう。",
     "wendao.newbie.craft_or_brew.refine": "器室で手持ちの法宝を一つ鍛えましょう。",
     "wendao.newbie.enter_sect.title": "門をたたく",
-    "wendao.newbie.enter_sect.hint": "宗門に入るか、散修のまま日課を一つこなしましょう。"
+    "wendao.newbie.enter_sect.hint": "宗門に入るか、散修のまま日課を一つこなしましょう。",
+    "wendao.spark.title": "ひらめき",
+    "wendao.spark.theme.array": "古の仙窟に残る陣",
+    "wendao.spark.theme.immortal": "旅の仙人が心を問う",
+    "wendao.spark.theme.spring": "地脈から湧き出す霊泉",
+    "wendao.spark.theme.coffer": "星とともに降りた鉄の小箱",
+    "wendao.spark.remaining": "本日あと {{n}}/{{limit}} 回 · 残り {{minutes}} 分",
+    "wendao.spark.safe.title": "確実に入手",
+    "wendao.spark.safe.detail": "霊石・霊草・玄鉄",
+    "wendao.spark.growth.title": "器魂を抽出",
+    "wendao.spark.growth.detail": "器魂と修為",
+    "wendao.spark.luck.title": "70% で大当たり",
+    "wendao.spark.luck.detail": "霊石と器魂が倍、外れても霊石",
+    "wendao.spark.harvest.safe": "霊石 +{{stone}}・霊草 +{{herb}}・玄鉄 +{{ore}}",
+    "wendao.spark.harvest.growth": "抽出成功・器魂 +{{essence}}・修為 +{{exp}}",
+    "wendao.spark.harvest.capped": "器魂 +{{essence}}・修為は上限です",
+    "wendao.spark.harvest.critical": "大当たり！霊石 +{{stone}}・器魂 +{{essence}}",
+    "wendao.spark.harvest.guarantee": "最低保証・霊石 +{{stone}}"
   }
 }

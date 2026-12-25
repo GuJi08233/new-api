@@ -41,6 +41,7 @@ type Hero struct {
 	CaveThemes []string       `json:"cave_themes,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
+	Spark      *SparkState      `json:"spark,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -136,7 +137,7 @@ type HeroStats struct {
 	Breakthroughs int `json:"breakthroughs"`
 }
 
-// HeroAction 是历练里的一次操作。Move、Target、Choice、Potion、Moves 只兼容旧请求形状，旧出牌操作会拒绝；Team 是开战(或登
+// HeroAction 是历练里的一次操作。Choice 为灵光三选一，Move、Target、Potion、Moves 只兼容旧请求形状，旧出牌操作会拒绝；Team 是开战(或登
 // 问心阶)时随行的弟子；Item、Count 是在丹房炼的丹符与份数(洞府的操作里 Item 是屋子、法宝或丹方，摇树时 Count 为 1 或 5)；Fire 是开炉的火候，
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
@@ -153,7 +154,8 @@ type HeroAction struct {
 	UsePill bool     `json:"use_pill"`
 	Move    string   `json:"move"`
 	Target  int      `json:"target"`
-	Choice  int      `json:"choice"`
+	Choice  *int     `json:"choice"`
+	SparkId string   `json:"spark_id,omitempty"`
 	Potion  int      `json:"potion"`
 	Fire    string   `json:"fire"`
 	Index   int      `json:"index"`
@@ -547,6 +549,10 @@ func (h *Hero) GatherReady(n *JourneyNode, now int64) int64 {
 
 // RollDaily 将主角的重复通关奖励和拆解次数切换到当前记账日。
 func (h *Hero) RollDaily(day string) {
+	// 延迟的旧日结算不能重置今天已经用掉的灵光次数。
+	if s := h.Spark; s != nil && s.Day < day {
+		s.Day, s.UsedToday, s.Primed = day, 0, false
+	}
 	if h.Day != day {
 		h.Day, h.DayRepeats, h.Salvaged = day, 0, 0
 		if h.SpiritTree != nil {
@@ -576,6 +582,16 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	h := sv.Hero
 	if h == nil {
 		return nil, ErrUnavailable
+	}
+	// 过期或错号在切日、闭关、孵化之前拒绝，连内存里的存档也不改变。
+	if a.Type == "claim_spark" {
+		p := h.Spark.active(now, day)
+		if p == nil || a.SparkId == "" || a.SparkId != p.Id {
+			return nil, ErrStaleState
+		}
+		if a.Choice == nil || *a.Choice < 0 || *a.Choice > 2 {
+			return nil, ErrAction
+		}
 	}
 	week, _ := WeekOf(day)
 	if h.Tower.aheadOf(week) {
@@ -653,6 +669,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err == nil {
 			h.ensureBasinStarted(now)
 		}
+	case "claim_spark":
+		more = h.claimSpark(s, *a.Choice)
 	case "shake_spirit_tree":
 		more, err = h.shakeSpiritTree(s, a, now, day)
 	case "collect_basin":
@@ -776,6 +794,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	}
 	if err != nil {
 		return nil, err
+	}
+	switch a.Type {
+	case "shake_spirit_tree", "forge_gear", "enhance_gear", "collect", "collect_all", "claim_all_elixirs",
+		"room", "build_room", "open_meridian":
+		h.advanceSpark(now)
 	}
 	return append(evs, more...), nil
 }
@@ -1375,11 +1398,13 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 			evs = append(evs, s.addExp(d, float64(exp)/2)...)
 		}
 	}
+	h.advanceSpark(now)
 	return evs, nil
 }
 
 // HeroView 是主角在页面上的样子。Open 是现在能去的节点；Ready 是采集节点下一次能去的时间。
 type HeroView struct {
+	Spark       *SparkView      `json:"spark,omitempty"`
 	Tribulation TribulationView `json:"tribulation"`
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
 	Identity     string              `json:"identity"`
@@ -1576,6 +1601,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: make([]CompanionView, 0, len(s.Disciples)),
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
 		SpiritTree: h.SpiritTreeView(now, day),
+		Spark:      h.sparkView(now, day),
 		Cave:       h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,

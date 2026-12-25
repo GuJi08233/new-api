@@ -1627,6 +1627,74 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     ).toBe(true);
   });
 
+  test('CaveStage 领取灵光带上请求编号，回写后收起卡片并提示收获', async () => {
+    const ctx = makeContext({ part: 'cave', notify: mock() });
+    ctx.info.journey.cave = { rooms: [] };
+    ctx.info.journey.elixir = { recipes: [], fires: [], max_stack: 99 };
+    const hero = { ...ctx.heroState.hero, cave: {}, furnaces: [] };
+    const spark = {
+      id: '41',
+      kind: 'immortal',
+      expires_at: ctx.now + 1800,
+      remaining: 2,
+      limit: 6,
+    };
+    const stage = (hero) => {
+      const heroState = { ...ctx.heroState, hero, loaded: true };
+      return (
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={{ ...ctx, heroState }}>
+            <DungeonTextProvider>
+              <SectTextProvider>
+                <CaveStage />
+              </SectTextProvider>
+            </DungeonTextProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>
+      );
+    };
+    ctx.patchState = (data) => rendered.update(stage(data.hero));
+    postHandler = mock(() =>
+      ok({
+        hero,
+        events: [
+          {
+            k: 'hero_spark',
+            n: 0,
+            s: spark.kind,
+            stone: 60,
+            herb: 30,
+            ore: 20,
+          },
+        ],
+      }),
+    );
+    await act(async () => {
+      rendered = create(stage({ ...hero, spark }));
+    });
+    const safe = rendered.root.findByProps({ className: 'wd-spark-safe' });
+    await act(async () => {
+      await safe.props.onClick();
+    });
+    expect(postHandler).toHaveBeenCalledTimes(1);
+    const [url, body] = postHandler.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/hero/action');
+    expect(body).toEqual({
+      action: 'claim_spark',
+      spark_id: '41',
+      choice: 0,
+      request_id: expect.any(String),
+    });
+    expect(body.request_id).toBeTruthy();
+    expect(
+      rendered.root.findAllByProps({ className: 'wd-spark' }),
+    ).toHaveLength(0);
+    expect(ctx.notify).toHaveBeenCalledWith(
+      'wendao.spark.harvest.safe',
+      'success',
+    );
+  });
+
   test('CaveStage 觉醒请求携带显式零阶和幂等编号，被拒后同步最新状态', async () => {
     const { WendaoConfirmProvider } = await import('./confirm');
     const ctx = makeContext({ focus: { part: 'cave', view: 'beasts' } });

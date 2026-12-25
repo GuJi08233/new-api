@@ -1,0 +1,133 @@
+.wd-spark {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-bottom: 8px;
+  padding: 9px;
+  border: 1px solid var(--wd-gold);
+  border-radius: 12px;
+  background:
+    linear-gradient(115deg, var(--wd-gold-soft), transparent 65%),
+    var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wd-spark-heading,
+.wd-spark strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wd-spark strong {
+  font-family: var(--wd-serif);
+}
+
+.wd-spark svg {
+  flex: none;
+}
+
+.wd-spark-heading {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-bottom: 7px;
+}
+
+.wd-spark-heading strong {
+  color: var(--wd-red);
+  font-size: 14px;
+}
+
+.wd-spark-heading small {
+  margin-left: auto;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-spark-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wd-spark-choices button {
+  min-height: 48px;
+  padding: 6px 3px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.wd-spark-choices strong {
+  justify-content: center;
+}
+
+.wd-spark-choices span {
+  display: block;
+  margin-top: 2px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-spark-choices .wd-spark-growth {
+  background: var(--wd-jade-soft);
+}
+
+.wd-spark-choices .wd-spark-luck {
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+
+.wd-spark-choices button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 1px;
+}
+
+.wd-spark-choices button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-height: 520px) {
+  .wd-spark {
+    position: relative;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-spark {
+    animation: wd-spark-enter 200ms ease-out;
+  }
+
+  .wd-spark-choices button:enabled:active {
+    transform: scale(0.97);
+  }
+}
+
+[data-motion='lite'] .wd-spark,
+.wd-spark[data-motion='lite'] {
+  animation: none;
+}
+
+[data-motion='lite'] .wd-spark-choices button:enabled:active {
+  transform: none;
+}
+
+@keyframes wd-spark-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
