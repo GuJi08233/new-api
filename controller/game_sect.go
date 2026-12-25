@@ -227,7 +227,12 @@ func actSect(c *gin.Context) {
 	}
 	requestId := req.RequestId
 	req.RequestId = ""
-	sum, err := wendaoRequestSum("sect", req)
+	sumPayload := req
+	if meritStipend {
+		// 功德碑只认动作名与预期日期，忽略其他宗门动作共用结构里的无关字段（如 tier）。
+		sumPayload = wendao.Action{Type: req.Type, ExpectedDay: req.ExpectedDay}
+	}
+	sum, err := wendaoRequestSum("sect", sumPayload)
 	if err != nil {
 		common.ApiError(c, err)
 		return

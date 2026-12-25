@@ -846,6 +846,8 @@ test('祈愿使用独立 UTC 日期和请求号，轻量响应保留仙盟并同
     rendered?.unmount();
     get.mockRestore();
     post.mockRestore();
+  }
+});
 
 test('星盘注灵和领取携带 UTC 周期及请求编号，重放同步贡献，过期请求刷新页面', async () => {
   const { act } = await import('react-test-renderer');
