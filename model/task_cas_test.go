@@ -97,6 +97,8 @@ func TestMain(m *testing.M) {
 		&GameRewardIpDay{},
 		&GameRoom{},
 		&GameRoomSeat{},
+		&GameRoomEntryReceipt{},
+		&GameRoomCredit{},
 		&GameJackpotRound{},
 		&GameJackpotEntry{},
 		&GameSave{},
@@ -175,6 +177,8 @@ func truncateTables(t *testing.T) {
 		DB.Exec("DELETE FROM game_reward_ip_days")
 		DB.Exec("DELETE FROM game_rooms")
 		DB.Exec("DELETE FROM game_room_seats")
+		DB.Exec("DELETE FROM game_room_entry_receipts")
+		DB.Exec("DELETE FROM game_room_credits")
 		DB.Exec("DELETE FROM game_jackpot_rounds")
 		DB.Exec("DELETE FROM game_jackpot_entries")
 		DB.Exec("DELETE FROM game_saves")

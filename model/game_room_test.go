@@ -253,16 +253,21 @@ func TestGameRoomRejectsUnsafeAmountsAndSettlement(t *testing.T) {
 	assert.Equal(t, coin(120), gameBalance(t, 2521))
 }
 
-func TestGameRoomSettlementOverflowRollsBackAllPlayers(t *testing.T) {
+func TestGameRoomPendingCreditWriteFailureRollsBackAllPlayers(t *testing.T) {
 	truncateTables(t)
 	seedGameUser(t, 2531, 20)
 	seedGameUser(t, 2532, 20)
 	room := createTestGameRoom(t, 2531, coin(20), 0)
 	_, err := JoinGameRoom(room, 2532, gameTestOtherIp, startTestGameRoom)
 	require.NoError(t, err)
-	// 房间期间来自其他来源的入账使赢家余额接近上限。即使前一个玩家已经写过账，也必须全部回滚。
+	// 待付记录写入失败时，之前的账变和赛果都必须回滚。
+	require.NoError(t, DB.Exec("CREATE TRIGGER reject_pending BEFORE INSERT ON game_room_credits BEGIN SELECT RAISE(ABORT, 'pending write failed'); END").Error)
+	t.Cleanup(func() { require.NoError(t, DB.Exec("DROP TRIGGER reject_pending").Error) })
 	require.NoError(t, DB.Model(&GameCoinAccount{}).Where("user_id = ?", 2532).Update("balance", common.MaxQuota-20).Error)
-	assert.ErrorIs(t, FinishGameRoom(room, GameRoomResult{Nets: coins(-20, 20), WinnerSeat: 1}, GameRoomEndWin, "{}", "2026-10-10"), ErrGameCoinAmountInvalid)
+	assert.ErrorContains(t, FinishGameRoom(room, GameRoomResult{Nets: coins(-20, 20), WinnerSeat: 1}, GameRoomEndWin, "{}", "2026-10-10"), "pending write failed")
+	var logs []GameCoinLog
+	require.NoError(t, DB.Where("ref_id = ?", gameRoomRef(room.Id)).Find(&logs).Error)
+	assert.Len(t, logs, 2)
 	latest, err := GetGameRoom(room.Id)
 	require.NoError(t, err)
 	assert.Equal(t, GameRoomStatusPlaying, latest.Status)

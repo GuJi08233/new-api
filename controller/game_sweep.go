@@ -17,9 +17,10 @@ type gameCenterSweepHandler struct{}
 
 // gameCenterSweepSummary 是一轮处理的结果，写进系统任务的运行记录。
 type gameCenterSweepSummary struct {
-	Rooms  int `json:"rooms"`
-	Rounds int `json:"rounds"`
-	Errors int `json:"errors"`
+	Credits int `json:"credits"`
+	Rooms   int `json:"rooms"`
+	Rounds  int `json:"rounds"`
+	Errors  int `json:"errors"`
 }
 
 const gameCenterSweepBatch = 100
@@ -29,6 +30,9 @@ func (gameCenterSweepHandler) Type() string { return model.SystemTaskTypeGameCen
 func (gameCenterSweepHandler) Enabled() bool {
 	now := common.GetTimestamp()
 	if model.HasDueGameRooms(now, now-pvpWaitingSeconds) || model.HasDueGameJackpot(now, now-jackpotStaleSeconds) {
+		return true
+	}
+	if ids, err := model.ListDueGameRoomCredits(now, 0, 1); err == nil && len(ids) > 0 {
 		return true
 	}
 	crashRounds, err := model.ListStalePlayingGameSessions(gameCrash, now-crashFlightSeconds, 1)
@@ -42,24 +46,37 @@ func (gameCenterSweepHandler) NewPayload() any { return nil }
 func (gameCenterSweepHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
 	summary := gameCenterSweepSummary{}
 	now := common.GetTimestamp()
-	rooms, err := model.ListDueGameRooms(now, now-pvpWaitingSeconds, gameCenterSweepBatch)
+	paid, failed, err := sweepGameRoomCredits(ctx, now)
+	summary.Credits, summary.Errors = paid, failed
 	if err != nil {
 		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, summary, err)
 		return
 	}
-	for _, room := range rooms {
-		if ctx.Err() != nil {
+	// 以房间 ID 翻页，旧房持续出错时不会挡住下一批。
+	for after := 0; ctx.Err() == nil; {
+		rooms, err := model.ListDueGameRoomsAfter(now, now-pvpWaitingSeconds, after, gameCenterSweepBatch)
+		if err != nil {
+			finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, summary, err)
+			return
+		}
+		for _, room := range rooms {
+			if ctx.Err() != nil {
+				break
+			}
+			changed, err := resolveGameRoom(ctx, room)
+			if err != nil {
+				common.SysError(fmt.Sprintf("game center sweep: failed to resolve room %d: %v", room.Id, err))
+				summary.Errors++
+				continue
+			}
+			if changed {
+				summary.Rooms++
+			}
+		}
+		if len(rooms) < gameCenterSweepBatch {
 			break
 		}
-		changed, err := resolveGameRoom(ctx, room)
-		if err != nil {
-			common.SysError(fmt.Sprintf("game center sweep: failed to resolve room %d: %v", room.Id, err))
-			summary.Errors++
-			continue
-		}
-		if changed {
-			summary.Rooms++
-		}
+		after = rooms[len(rooms)-1].Id
 	}
 	if err := resolveGameJackpot(); err != nil {
 		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, summary, err)
@@ -72,6 +89,32 @@ func (gameCenterSweepHandler) Run(ctx context.Context, task *model.SystemTask, r
 		return
 	}
 	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, summary, nil)
+}
+
+func sweepGameRoomCredits(ctx context.Context, now int64) (paid, failed int, err error) {
+	for after := 0; ctx.Err() == nil; {
+		ids, err := model.ListDueGameRoomCredits(now, after, gameCenterSweepBatch)
+		if err != nil {
+			return paid, failed, err
+		}
+		for _, id := range ids {
+			if ctx.Err() != nil {
+				return paid, failed, ctx.Err()
+			}
+			applied, err := model.ApplyPendingGameRoomCredit(id)
+			if err != nil {
+				common.SysError(fmt.Sprintf("game center sweep: failed to pay seat %d: %v", id, err))
+				failed++
+			} else if applied {
+				paid++
+			}
+		}
+		if len(ids) < gameCenterSweepBatch {
+			break
+		}
+		after = ids[len(ids)-1]
+	}
+	return paid, failed, ctx.Err()
 }
 
 // gameCenterCleanupHandler 每天清理一次过了保留期的游戏记录(见 model.PruneGameRecords)，以及游戏中心自己的系统任务记录。

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -138,12 +137,13 @@ func TestGameRoomRejectsInconsistentTeamResultsWithoutChangingBalances(t *testin
 	}
 }
 
-func TestMultiplayerRoomSettlementOverflowRollsBackWholeTeam(t *testing.T) {
+func TestMultiplayerRoomSettlementLogFailureRollsBackWholeTeam(t *testing.T) {
 	room := createTestMultiplayerRoom(t, 3, coin(5), 10)
-	// 最后一位获胜玩家已经接近余额上限，前面的输家与赢家写账也必须一起回滚。
-	require.NoError(t, DB.Model(&GameCoinAccount{}).Where("user_id = ?", 2603).Update("balance", common.MaxQuota-5).Error)
+	// 最后一位赢家写流水失败，前面的输家与赢家写账也必须一起回滚。
+	require.NoError(t, DB.Exec("CREATE TRIGGER reject_payout BEFORE INSERT ON game_coin_logs WHEN NEW.user_id = 2603 BEGIN SELECT RAISE(ABORT, 'payout log failed'); END").Error)
+	t.Cleanup(func() { require.NoError(t, DB.Exec("DROP TRIGGER reject_payout").Error) })
 	result := GameRoomResult{Nets: coins(-5, 3, 2), WinnerSeat: 1, Winners: []int{1, 2}}
-	assert.ErrorIs(t, FinishGameRoom(room, result, GameRoomEndWin, "finished", "2026-10-10"), ErrGameCoinAmountInvalid)
+	assert.ErrorContains(t, FinishGameRoom(room, result, GameRoomEndWin, "finished", "2026-10-10"), "payout log failed")
 	latest, err := GetGameRoom(room.Id)
 	require.NoError(t, err)
 	assert.Equal(t, GameRoomStatusPlaying, latest.Status)
@@ -151,7 +151,7 @@ func TestMultiplayerRoomSettlementOverflowRollsBackWholeTeam(t *testing.T) {
 	assert.Zero(t, latest.Rake)
 	assert.Equal(t, coin(95), gameBalance(t, 2601))
 	assert.Equal(t, coin(95), gameBalance(t, 2602))
-	assert.Equal(t, GameCoins(common.MaxQuota-5), gameBalance(t, 2603))
+	assert.Equal(t, coin(95), gameBalance(t, 2603))
 	seats, err := GetGameRoomSeats([]int{room.Id})
 	require.NoError(t, err)
 	for _, seat := range seats[room.Id] {
