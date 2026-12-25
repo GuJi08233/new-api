@@ -226,6 +226,66 @@ func TestSanctumClaimAllElixirsAction(t *testing.T) {
 	})
 }
 
+func TestElixirViewUsesCollectionTideAndBrewBonuses(t *testing.T) {
+	save := newBrewSave(t, 10)
+	s, h := save.Sect, save.Hero
+	h.Furnaces = []*Brew{
+		{Recipe: ElixirTemper, Fire: FireSteady, End: hour, ArrayScore: 6, ManualQuality: 6},
+		{Recipe: ElixirTemper, Fire: FireSteady, End: hour},
+	}
+	ordinary := h.View(s, hour, "2024-01-01")
+	require.Len(t, ordinary.Furnaces, 2)
+	assert.Equal(t, 52, ordinary.Furnaces[0].Score)
+	assert.Equal(t, 40, ordinary.Furnaces[1].Score)
+	const day = "2024-01-02"
+	view := h.View(s, hour, day)
+	require.Len(t, view.Furnaces, 2)
+	assert.Equal(t, 52, view.FurnaceBaseScore)
+	assert.Equal(t, 64, view.Furnaces[0].Score)
+	assert.Equal(t, 52, view.Furnaces[1].Score)
+
+	s.Rng = Rng{S: 3} // 随机分 53，计入地火丹旺和开炉加成才到上品。
+	_, err := save.HeroApply(HeroAction{Type: "collect", Index: 0}, hour, day, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 2, h.Elixirs[ElixirTemper][GradeHigh])
+}
+
+func TestBeastFeedReportsOnlyAbsorbedExperience(t *testing.T) {
+	for _, tc := range []struct {
+		action, item, day        string
+		initial, feeds, absorbed int
+	}{
+		{"feed", PillPeiyuan, "2024-01-05", 40, 1, 100},
+		// 百兽朝宗日一颗培元丹投喂 875，或两份灵草投喂 75 + 75，升到 3 级都只吸收 140。
+		{"feed_beast_batch", PillPeiyuan, "2024-01-06", 0, 1, 140},
+		{"feed_beast_batch", "herb", "2024-01-06", 0, 2, 140},
+	} {
+		t.Run(tc.action+"/"+tc.item, func(t *testing.T) {
+			save := newDenSave(t, 1)
+			tiger := &Beast{Id: 1, Kind: BeastTiger, Aptitude: 3, Level: 1, Exp: float64(tc.initial)}
+			save.Hero.Beasts = []*Beast{tiger}
+			save.Sect.Pills[PillPeiyuan] = 6
+			action := HeroAction{Type: tc.action, Beast: 1, Item: tc.item}
+			if tc.action == "feed_beast_batch" {
+				action.Count = 6
+			}
+			evs := beastAct(t, save, action, 0, tc.day)
+			assert.Equal(t, 3, tiger.Level)
+			assert.Zero(t, tiger.Exp)
+			assert.Equal(t, tc.feeds, tiger.Fed)
+			if tc.item == "herb" {
+				assert.Contains(t, evs, Ev{K: "res", S: "herb", N: -200})
+			} else {
+				assert.Equal(t, 5, save.Sect.Pills[PillPeiyuan])
+			}
+			assert.Contains(t, evs, Ev{K: "hero_beast_fed", S: BeastTiger, N: tc.absorbed, V: 1})
+			if tc.action == "feed_beast_batch" {
+				assert.Contains(t, evs, Ev{K: "hero_beast_feed_batch", S: BeastTiger, N: tc.feeds, V: 1})
+			}
+		})
+	}
+}
+
 func TestSanctumFeedBeastBatch(t *testing.T) {
 	save := newDenSave(t, MaxRoomLevel)
 	s, h := save.Sect, save.Hero
@@ -262,7 +322,7 @@ func TestSanctumFeedBeastBatch(t *testing.T) {
 	assert.Equal(t, 2*bondFeed, tiger.Bond)
 	assert.Contains(t, evs, Ev{K: "res", S: "herb", N: -200})
 	assert.Contains(t, evs, Ev{K: "hero_beast_feed_batch", S: BeastTiger, N: 2, V: 1})
-	assert.True(t, hasEv(evs, "hero_beast_fed"))
+	assert.Contains(t, evs, Ev{K: "hero_beast_fed", S: BeastTiger, N: 120, V: 1})
 	assert.True(t, hasEv(evs, "hero_beast_level"))
 
 	// Request 6 pill feeds when 4 daily feeds remain and 5 pills owned -> capped to 4 remaining daily feeds!
@@ -288,6 +348,7 @@ func TestSanctumFeedBeastBatch(t *testing.T) {
 	assert.Zero(t, tiger.Exp)
 	assert.Equal(t, 1, tiger.Fed, "only 1 peiyuan pill needed to reach level 10")
 	assert.Equal(t, 5, s.Pills[PillPeiyuan], "remaining 5 pills preserved")
+	assert.Contains(t, evs, Ev{K: "hero_beast_fed", S: BeastTiger, N: 684, V: 1})
 	assert.Contains(t, evs, Ev{K: "hero_beast_feed_batch", S: BeastTiger, N: 1, V: 1})
 	assert.Contains(t, evs, Ev{K: "hero_beast_level", S: BeastTiger, N: 10, V: 1})
 }

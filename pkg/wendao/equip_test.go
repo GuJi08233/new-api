@@ -11,6 +11,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestEquipForgeViewMatchesDiscountAndMeridianRoll(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	h.Realm, h.Cave[RoomForge] = MaxRealm, 14
+	h.Meridians[MeridianYinwei] = 3
+	const day = "2024-01-04"
+	view := h.View(s, 0, day)
+	assert.Equal(t, Cost{Stone: 2040, Ore: 1020}, view.ForgeCost)
+	assert.Equal(t, map[string][EquipQualities]int{
+		"":          {0, 7, 30, 41, 22},
+		RareFruit:   {0, 1, 32, 45, 22},
+		RareLingzhi: {0, 0, 24, 48, 28},
+		RareLotus:   {0, 0, 12, 46, 42},
+	}, view.ForgeOdds)
+
+	s.Res = view.ForgeCost
+	s.Rng = Rng{S: 2} // 掷出 10，基础概率为良品，阴维三重后为上品。
+	_, err := save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipWeaponCharm}, 0, day, 0)
+	require.NoError(t, err)
+	assert.Equal(t, Cost{}, s.Res)
+	require.Len(t, h.GearBag, 1)
+	assert.Equal(t, 2, h.GearBag[0].Quality)
+
+	delete(h.Meridians, MeridianYinwei)
+	ordinary := h.View(s, 0, "2024-01-05")
+	assert.Equal(t, Cost{Stone: 2400, Ore: 1200}, ordinary.ForgeCost)
+	assert.Equal(t, [EquipQualities]int{4, 16, 32, 32, 16}, ordinary.ForgeOdds[""])
+}
+
 func TestEquipForgeCatalystsAndDeterminism(t *testing.T) {
 	// Validate odds table across all forge levels and catalysts.
 	for _, cat := range []string{"", RareFruit, "zhu_guo", RareLingzhi, RareLotus} {

@@ -1400,6 +1400,9 @@ type HeroView struct {
 	Tower *StarTowerView `json:"tower,omitempty"`
 	// Sheet 是生命、开战力量与护体、闭关速度的来源。
 	Sheet StatSheet `json:"sheet"`
+	// 今日锻造实际消耗与各灵药对应的最终品质概率，空键表示不放灵药。
+	ForgeCost Cost                           `json:"forge_cost"`
+	ForgeOdds map[string][EquipQualities]int `json:"forge_odds"`
 	// 本命法器行囊、四槽位穿戴、器魂、灵宝蜕仙次数、主激活五行套装、汇总加成与 3 套流派配装方案。
 	GearBag          []GearView     `json:"gear_bag"`
 	Equip            map[string]int `json:"equip"`
@@ -1440,7 +1443,7 @@ type BeastView struct {
 	NextAwakenCost *BeastAwakenCost `json:"next_awaken_cost"`
 }
 
-// BrewView 是丹室里正在炼的一炉：StokeFrom、StokeTo 是能调火的时间段。
+// BrewView 的 Score 是此刻收取的品质分，含开炉时的阵法、典籍和当前灵潮，不含出炉随机数。
 type BrewView struct {
 	Brew
 	StokeFrom int64 `json:"stoke_from"`
@@ -1512,6 +1515,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
+		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
 		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
 		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
@@ -1543,9 +1547,11 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			v.BeastResonance = setup.Resonance
 		}
 	}
+	for _, cat := range equipCatalysts {
+		v.ForgeOdds[cat.Key] = h.forgeOdds(cat.Key)
+	}
 	// 新炉按当前阵法与秘卷预览，已开炉沿用各自的快照。
-	preview := &Brew{ArrayScore: s.ArrayAlchemyQuality(), ManualQuality: s.ManualAlchemyQuality()}
-	v.FurnaceBaseScore = h.QualityScoreWithTide(s, preview, now, day)
+	v.FurnaceBaseScore = h.QualityScoreWithTide(s, s.newBrew(), now, day)
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()
 		score := h.QualityScoreWithTide(s, b, now, day)

@@ -195,7 +195,10 @@ export function heroEventLines(events, t, text, sectText) {
         );
         break;
       case 'hero_beast_fed':
-        gains.push(t('灵兽经验 +{{n}}', { n: ev.n }));
+        gains.push(t('灵兽经验 +{{n}}', { n: ev.n ?? 0 }));
+        break;
+      case 'hero_beast_feed_batch':
+        lines.push(`${t('一键喂满今日次数')} × ${ev.n ?? 0}`);
         break;
       case 'hero_beast_play':
         lines.push(

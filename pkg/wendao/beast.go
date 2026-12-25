@@ -315,26 +315,26 @@ func (h *Hero) lure(s *Sect, key string, now int64) ([]Ev, error) {
 	return append(evs, Ev{K: "hero_beast_egg", S: kind, N: b.Aptitude}), nil
 }
 
-// beastGainExp 给灵兽加经验并自动升级，到了等级上限就不再长(多出来的经验不留)。
-func (h *Hero) beastGainExp(b *Beast, gain float64) []Ev {
+// beastGainExp 返回实际吸收的经验和升级事件，满级时扣除未能吸收的溢出部分。
+func (h *Hero) beastGainExp(b *Beast, gain float64) (int, []Ev) {
 	limit := b.LevelCap(h.Cave[RoomDen])
 	if gain <= 0 || b.Hatch != 0 || b.Level >= limit {
-		return nil
+		return 0, nil
 	}
 	b.Exp += gain
-	levels := 0
+	startLevel := b.Level
 	for b.Level < limit && b.Exp >= BeastExpNeed(b.Level) {
 		b.Exp -= BeastExpNeed(b.Level)
 		b.Level++
-		levels++
 	}
 	if b.Level >= limit {
+		gain = max(0, gain-b.Exp)
 		b.Exp = 0
 	}
-	if levels == 0 {
-		return nil
+	if b.Level == startLevel {
+		return int(gain), nil
 	}
-	return []Ev{{K: "hero_beast_level", S: b.Kind, N: b.Level, V: b.Id}}
+	return int(gain), []Ev{{K: "hero_beast_level", S: b.Kind, N: b.Level, V: b.Id}}
 }
 
 // hatched 返回一只已经孵出来的灵兽。
@@ -389,9 +389,10 @@ func (h *Hero) feedBeast(s *Sect, id int, key, day string) ([]Ev, error) {
 	}
 	b.Fed++
 	b.Bond = min(b.Bond+bondFeed, MaxBond)
-	exp := BeastFeedExpAt(feed.Exp, day)
-	evs = append(evs, Ev{K: "hero_beast_fed", S: b.Kind, N: exp, V: b.Id})
-	return append(evs, h.beastGainExp(b, float64(exp))...), nil
+	offered := BeastFeedExpAt(feed.Exp, day)
+	absorbed, levels := h.beastGainExp(b, float64(offered))
+	evs = append(evs, Ev{K: "hero_beast_fed", S: b.Kind, N: absorbed, V: b.Id})
+	return append(evs, levels...), nil
 }
 
 // feedBeastBatch 一键批量喂养灵兽：单次最多喂 count 次(1..BeastFeeds)，自动按今日剩余次数、灵兽等级上限与
@@ -420,7 +421,8 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 	target := min(count, remaining)
 	startLevel := b.Level
 	fedCount := 0
-	totalExp := 0
+	offered := BeastFeedExpAt(feed.Exp, day)
+	totalAbsorbed := 0
 	var totalCost Cost
 
 	for range target {
@@ -449,9 +451,8 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 		}
 		b.Fed++
 		b.Bond = min(b.Bond+bondFeed, MaxBond)
-		exp := BeastFeedExpAt(feed.Exp, day)
-		totalExp += exp
-		h.beastGainExp(b, float64(exp))
+		absorbed, _ := h.beastGainExp(b, float64(offered))
+		totalAbsorbed += absorbed
 		fedCount++
 	}
 	if fedCount == 0 {
@@ -465,7 +466,7 @@ func (h *Hero) feedBeastBatch(s *Sect, id int, key string, count int, day string
 		evs = append(evs, spentEvs(totalCost)...)
 	}
 	evs = append(evs,
-		Ev{K: "hero_beast_fed", S: b.Kind, N: totalExp, V: b.Id},
+		Ev{K: "hero_beast_fed", S: b.Kind, N: totalAbsorbed, V: b.Id},
 		Ev{K: "hero_beast_feed_batch", S: b.Kind, N: fedCount, V: b.Id},
 	)
 	if b.Level > startLevel {
@@ -850,7 +851,8 @@ func (h *Hero) rewardBeast(id int, kind string, chapter int) []Ev {
 	}
 	b.Bond = min(b.Bond+bondBattle, MaxBond)
 	gain := float64(beastBattleExp[kind]) * (1 + 0.5*float64(chapter))
-	return h.beastGainExp(b, gain)
+	_, levels := h.beastGainExp(b, gain)
+	return levels
 }
 
 // BeastRules 是灵兽的规则，页面按它显示饵料、喂养、进化、觉醒与等级。

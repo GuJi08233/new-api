@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -124,6 +125,54 @@ func TestGardenPickingTakesAShareOfRipeCrops(t *testing.T) {
 		want = 156
 	}
 	assert.Equal(t, herb+int(float64(want)*0.8+0.5), s.Res.Herb)
+}
+
+func TestGardenPickUsesVisitDayWithoutRollingOwnerDaily(t *testing.T) {
+	for _, tc := range []struct {
+		ownerDay, visitDay string
+		herb               int
+	}{
+		{"2024-01-02", "2024-01-03", 7}, // 甘霖润田
+		{"2024-01-03", "2024-01-04", 6},
+	} {
+		t.Run(tc.visitDay, func(t *testing.T) {
+			at, err := time.ParseInLocation(time.DateOnly, tc.visitDay, time.Local)
+			require.NoError(t, err)
+			s := NewSect(1, 0)
+			s.Daily.Day, s.Daily.Chest = tc.ownerDay, true
+			before := s.Daily
+			s.Garden.Plots[0] = &Plot{Crop: "qingcao", Ripe: at.Unix() - PickGrace}
+			got, err := s.PickFrom(11, "道友", 0, at.Unix())
+			require.NoError(t, err)
+			assert.Equal(t, Cost{Herb: tc.herb}, got)
+			assert.Equal(t, before, s.Daily)
+			assert.Equal(t, 10, s.Garden.Plots[0].Taken)
+		})
+	}
+}
+
+func TestGardenLateVisitsCannotResetDailyLimits(t *testing.T) {
+	for _, kind := range []string{"water", "pick"} {
+		t.Run(kind, func(t *testing.T) {
+			s := NewSect(1, 0)
+			const today = "2024-01-04"
+			got := Cost{Herb: 6}
+			_, err := s.GardenThanks(kind, got, today)
+			require.NoError(t, err)
+			before := s.Res
+			_, err = s.GardenThanks(kind, got, "2024-01-03")
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, before, s.Res)
+			_, err = s.GardenThanks(kind, got, today)
+			require.NoError(t, err)
+			water, pick := s.GardenDayLeft(today)
+			if kind == "water" {
+				assert.Equal(t, GardenWaterDaily-2, water)
+			} else {
+				assert.Equal(t, GardenPickDaily-2, pick)
+			}
+		})
+	}
 }
 
 // 去道友那里浇灌、摘取每天各有次数上限，换一天重新算；浇灌有谢礼。

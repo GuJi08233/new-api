@@ -3,6 +3,7 @@ package wendao
 import (
 	"math"
 	"slices"
+	"time"
 )
 
 // 宗门灵田：灵田建筑之外，掌门亲手打理的几块灵田。种下灵种，过几个小时收获灵草、玄铁、丹药或灵药；灵药是丹房几张
@@ -287,9 +288,12 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// countDay 把今天的次数记到 day 上：换了一天从零开始。今天已经满 limit 次时返回 false。
+// countDay 只在记账日向前推进时重置次数，拒绝迟到的旧日请求。
 func countDay(d *LootDay, day string, limit int) bool {
-	if d.Day != day {
+	if day < d.Day {
+		return false
+	}
+	if day > d.Day {
 		*d = LootDay{Day: day}
 	}
 	if d.Runs >= limit {
@@ -340,6 +344,11 @@ func (s *Sect) WaterFor(visitor int, name string, index int, now int64) error {
 
 // PickFrom 是道友 visitor 从这座宗门的第 index 块地上摘走收成的 pickShare，返回摘走的数量(放进道友宗门由调用方做)。
 func (s *Sect) PickFrom(visitor int, name string, index int, now int64) (Cost, error) {
+	return s.PickFromAtDay(visitor, name, index, now, time.Unix(now, 0).Format(time.DateOnly))
+}
+
+// PickFromAtDay 按本次拜访的记账日计算灵潮，保留田主的日常进度与种下时的木阵加成。
+func (s *Sect) PickFromAtDay(visitor int, name string, index int, now int64, day string) (Cost, error) {
 	p, err := s.plot(index)
 	if err != nil {
 		return Cost{}, err
@@ -348,7 +357,7 @@ func (s *Sect) PickFrom(visitor int, name string, index int, now int64) (Cost, e
 		return Cost{}, ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
-	taken := s.cropYieldAtDay(spec, now, s.Daily.Day, p.ArrayYieldPct).scale(pickShare)
+	taken := s.cropYieldAtDay(spec, now, day, p.ArrayYieldPct).scale(pickShare)
 	p.Picks = append(p.Picks, visitor)
 	p.Taken += int(pickShare * 100)
 	s.Garden.recordVisit(GardenVisit{Name: name, Kind: "pick", Crop: p.Crop, N: taken.Herb + taken.Ore, At: now})

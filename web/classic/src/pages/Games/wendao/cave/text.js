@@ -180,10 +180,25 @@ export function furnaceClaims(hero, rules, now) {
     const canStoke =
       !brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to;
     const claim = { brew, recipe, canStoke, blocked: [] };
+    // 已开炉的分数含当日灵潮和开炉快照。旧数据缺分时，概率展示和丹囊容量判断共用同一估算。
+    if (recipe?.graded && brew.score == null) {
+      const fire = rules.fires.find((f) => f.key === brew.fire);
+      const mastery = hero.mastery?.[brew.recipe] || 0;
+      const score =
+        rules.furnace_score * (hero.cave?.furnace || 0) +
+        (fire?.score ?? 0) +
+        rules.mastery_score * Math.min(mastery, rules.mastery_max) +
+        (brew.stoked ? rules.stoke_bonus : 0) +
+        (brew.array_score ?? 0) +
+        (brew.manual_quality ?? 0);
+      claim.brew = { ...brew, score };
+    }
     if (now < brew.end || !recipe) return claim;
 
     const stock = hero.elixirs[recipe.id] || [0, 0, 0];
-    const odds = recipe.graded ? gradeOdds(brew.score, rules) : [0, 0, 100];
+    const odds = recipe.graded
+      ? gradeOdds(claim.brew.score, rules)
+      : [0, 0, 100];
     claim.blocked = [0, 1, 2].filter(
       (grade) => odds[grade] > 0 && stock[grade] + recipe.yield > maxStack,
     );

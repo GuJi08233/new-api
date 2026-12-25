@@ -185,12 +185,14 @@ func visitGarden(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
+	var now int64
+	var day string
 	var evs []wendao.Ev
 	var plots []wendao.PlotView
 	var mine *wendao.Sect
 	err = model.UpdateTwoGameSaves(owner, visitor, wendao.SaveKey, func(ownerData string, visitorData string) (string, string, error) {
+		at := wendaoNow()
+		now, day = at.Unix(), model.GameCenterDay(at)
 		ownerSave, err := wendao.ParseSave(ownerData)
 		if err != nil {
 			return "", "", err
@@ -210,7 +212,7 @@ func visitGarden(c *gin.Context) {
 		if req.Kind == "water" {
 			err = ownerSave.Sect.WaterFor(visitor, names[visitor], req.Index, now)
 		} else {
-			got, err = ownerSave.Sect.PickFrom(visitor, names[visitor], req.Index, now)
+			got, err = ownerSave.Sect.PickFromAtDay(visitor, names[visitor], req.Index, now, day)
 		}
 		if err != nil {
 			return "", "", err
@@ -219,7 +221,7 @@ func visitGarden(c *gin.Context) {
 			return "", "", err
 		}
 		if req.Kind == "water" {
-			rollWendaoDaily(visitorSave)
+			visitorSave.RollSaveDaily(day, model.GameCenterDay(at.AddDate(0, 0, -1)))
 			visitorSave.Sect.Progress(wendao.TaskWater, 1)
 		}
 		plots, mine = ownerSave.Sect.VisitView(visitor, now), visitorSave.Sect

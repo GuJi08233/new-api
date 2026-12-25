@@ -39,6 +39,9 @@ const Odds = ({ score, rules }) => {
   const odds = gradeOdds(score, rules);
   return (
     <span className='cv-odds'>
+      <span className='jn-muted'>
+        {t('分数')} {score}
+      </span>
       {[2, 1, 0].map((grade) => (
         <span key={grade} className={`cv-grade is-g${grade}`}>
           {names[grade]} {odds[grade]}%

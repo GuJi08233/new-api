@@ -181,6 +181,13 @@ var equipSetRules = [Elements]EquipSetRule{
 	{Element: 4, Two: doufa.Mods{Vigor: 30, Ward: 1}, Four: doufa.Mods{Vigor: 60, Ward: 1, Dodge: 10}},
 }
 
+var equipCatalysts = []EquipCatalystRule{
+	{Key: ""},
+	{Key: RareFruit, Rare: RareFruit},
+	{Key: RareLingzhi, Rare: RareLingzhi},
+	{Key: RareLotus, Rare: RareLotus},
+}
+
 var (
 	forgeGearCosts     = []Cost{{Stone: 120, Ore: 60}, {Stone: 220, Ore: 110}, {Stone: 380, Ore: 190}, {Stone: 620, Ore: 310}, {Stone: 960, Ore: 480}, {Stone: 1500, Ore: 750}, {Stone: 2400, Ore: 1200}}
 	reforgeEssence     = [EquipQualities]int{10, 20, 35, 60, 100}
@@ -358,6 +365,11 @@ func ForgeQualityOdds(forgeLevel int, catalyst string) [EquipQualities]int {
 		shiftQualityOdds(&odds, 3, 4, 6)
 	}
 	return odds
+}
+
+// forgeOdds 是器室预览和实际锻造共用的最终概率，先计入灵药，再按阴维脉福缘调整。
+func (h *Hero) forgeOdds(catalyst string) [EquipQualities]int {
+	return h.ApplyMeridianForgeLuck(ForgeQualityOdds(h.Cave[RoomForge], catalyst))
 }
 
 func gearBaseAffix(slot string, realm, quality int) GearAffix {
@@ -674,8 +686,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	if !ok {
 		return nil, ErrAction
 	}
-	forge := h.Cave[RoomForge]
-	if forge < 1 || len(h.GearBag) >= MaxGearBag {
+	if h.Cave[RoomForge] < 1 || len(h.GearBag) >= MaxGearBag {
 		return nil, ErrUnavailable
 	}
 	cost := ForgeGearCostAt(h.Realm, activeTideDay(h, s))
@@ -690,8 +701,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 		s.Rare[catalyst]--
 		evs = append(evs, Ev{K: "rare", S: catalyst, N: -1})
 	}
-	odds := ForgeQualityOdds(forge, catalyst)
-	odds = h.ApplyMeridianForgeLuck(odds)
+	odds := h.forgeOdds(catalyst)
 	quality := pickWeighted(&s.Rng, odds[:])
 	g := rollGear(&s.Rng, slot, h.Realm, quality)
 	h.NextGear++
@@ -1141,14 +1151,8 @@ func (h *Hero) RollGearDrop(s *Sect, realm int, tier string) []Ev {
 
 // EquipRulesOf 返回本命法器系统的完整规则。
 func EquipRulesOf() EquipRules {
-	catalysts := []EquipCatalystRule{
-		{Key: ""},
-		{Key: RareFruit, Rare: RareFruit},
-		{Key: RareLingzhi, Rare: RareLingzhi},
-		{Key: RareLotus, Rare: RareLotus},
-	}
-	odds := make(map[string][][EquipQualities]int, len(catalysts))
-	for _, cat := range catalysts {
+	odds := make(map[string][][EquipQualities]int, len(equipCatalysts))
+	for _, cat := range equipCatalysts {
 		levels := make([][EquipQualities]int, 0, MaxRoomLevel)
 		for lv := 1; lv <= MaxRoomLevel; lv++ {
 			levels = append(levels, ForgeQualityOdds(lv, cat.Key))
@@ -1180,7 +1184,7 @@ func EquipRulesOf() EquipRules {
 		ReforgeLockEssPct:    ReforgeLockEssencePct,
 		ReforgeLockStnPct:    ReforgeLockStonePct,
 		DismantleEssence:     slices.Clone(dismantleEssence[:]),
-		Catalysts:            catalysts,
+		Catalysts:            slices.Clone(equipCatalysts),
 		Odds:                 odds,
 		Sets:                 sets,
 		EnchantMinForge:      EnchantMinForge,

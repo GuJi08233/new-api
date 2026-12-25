@@ -157,6 +157,11 @@ func FurnaceSlots(level int) int {
 // TemperCap 是某个境界淬体丹最多加到多少生命。
 func TemperCap(realm int) int { return temperBase + temperRealm*realm }
 
+// newBrew 为丹方预览和开炉锁定相同的阵法与典籍加成，灵潮留到收取时计算。
+func (s *Sect) newBrew() *Brew {
+	return &Brew{ArrayScore: s.ArrayAlchemyQuality(), ManualQuality: s.ManualAlchemyQuality()}
+}
+
 // brew 在一座空丹炉里开炉：花资源与灵药，按火候定出炉时间。
 func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 	recipe, ok := elixirRecipe(id)
@@ -180,10 +185,9 @@ func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: recipe.Rare, N: -recipe.RareN})
 	}
 	seconds := int64(recipe.Hours) * 3600 * int64(spec.TimePct) / 100
-	h.Furnaces = append(h.Furnaces, &Brew{
-		Recipe: id, Fire: fire, Start: now, End: now + seconds,
-		ArrayScore: s.ArrayAlchemyQuality(), ManualQuality: s.ManualAlchemyQuality(),
-	})
+	b := s.newBrew()
+	b.Recipe, b.Fire, b.Start, b.End = id, fire, now, now+seconds
+	h.Furnaces = append(h.Furnaces, b)
 	s.Progress(TaskCraft, 1)
 	return append(evs, Ev{K: "hero_brew", S: id}), nil
 }

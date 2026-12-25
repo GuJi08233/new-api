@@ -717,10 +717,11 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     Math.max(hero.realm || 0, 0),
     (equipRules?.forge_costs?.length || 1) - 1,
   );
-  const forgeCost = equipRules?.forge_costs?.[realmIdx] || {
-    stone: 120,
-    ore: 60,
-  };
+  const forgeCost = hero.forge_cost ??
+    equipRules?.forge_costs?.[realmIdx] ?? {
+      stone: 120,
+      ore: 60,
+    };
   const bagFull = equipRules ? gearBag.length >= equipRules.max_bag : false;
   const shortCatalyst = Boolean(catalyst && (rare?.[catalyst] || 0) < 1);
   const oddsList = equipRules?.odds?.[catalyst] || [];
@@ -728,7 +729,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     0,
     Math.min(forge || 1, oddsList.length || 14) - 1,
   );
-  const currentOdds = oddsList[oddsLevelIdx] || [55, 33, 10, 2, 0];
+  const currentOdds = hero.forge_odds?.[catalyst] ??
+    oddsList[oddsLevelIdx] ?? [55, 33, 10, 2, 0];
 
   const sortedBag = [...gearBag].sort((a, b) => {
     const aEq = equippedIds.has(a.id) ? 1 : 0;
