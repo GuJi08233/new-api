@@ -1,9 +1,11 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -11,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func sectOf(t *testing.T, player *gamePlayer) *wendao.Sect {
@@ -103,6 +106,199 @@ func TestSectMarketThroughTheApi(t *testing.T) {
 	}
 	message = other.fails(http.MethodPost, path+"/list", map[string]any{"goods": "herb", "count": 10, "price": 5})
 	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameMarketTooMany), message)
+}
+
+func TestSectMarketCommittedRefresh(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	seller := env.player(0, gameTestIpA)
+	buyer := env.player(0, gameTestIpB)
+	for _, p := range []*gamePlayer{seller, buyer} {
+		editSect(t, p, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 2
+			s.Pills[wendao.PillHeal] = 5
+			s.Res.Stone = 1000
+		})
+	}
+	// 只破坏提交后的回读。事务内加锁读取的是单行，收据与库存照常保存。
+	const callback = "market-view-fault"
+	fault := "listings"
+	require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		switch rows := tx.Statement.Dest.(type) {
+		case *[]model.WendaoListing:
+			if fault == "listings" {
+				tx.AddError(errors.New("listings unavailable"))
+			}
+		case *[]model.GameSave:
+			if fault == "save" {
+				tx.AddError(errors.New("save unavailable"))
+			} else if fault == "parse" && len(*rows) > 0 {
+				(*rows)[0].Data = "{"
+			}
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+
+	const path = "/api/game/wendao/sect/market"
+	list := map[string]any{"goods": "pill_heal", "count": 2, "price": 100, "request_id": "list-1"}
+	listed := seller.ok(http.MethodPost, path+"/list", list)
+	assert.Equal(t, true, listed["refresh_required"])
+	assert.Equal(t, "list", listed["action"])
+	replayed := seller.ok(http.MethodPost, path+"/list", list)
+	assert.Equal(t, true, replayed["refresh_required"])
+	assert.Equal(t, true, replayed["replayed"])
+	assert.Equal(t, "list-1", replayed["request_id"])
+	// 真正的库存不足仍应返回失败。
+	seller.fails(http.MethodPost, path+"/list", map[string]any{"goods": "pill_heal", "count": 4, "price": 100})
+	fault = ""
+	mine, err := model.ListWendaoOwnListings(seller.user.Id)
+	require.NoError(t, err)
+	require.Len(t, mine, 1)
+	assert.Equal(t, float64(mine[0].Id), listed["listing_id"])
+	assert.Equal(t, 3, sectOf(t, seller).Pills[wendao.PillHeal])
+
+	fault = "save"
+	buy := map[string]any{"id": mine[0].Id, "request_id": "buy-1"}
+	bought := buyer.ok(http.MethodPost, path+"/buy", buy)
+	assert.Equal(t, true, bought["refresh_required"])
+	assert.Equal(t, "buy", bought["action"])
+	assert.Equal(t, true, buyer.ok(http.MethodPost, path+"/buy", buy)["replayed"])
+	buyer.fails(http.MethodPost, path+"/buy", map[string]any{"id": mine[0].Id, "request_id": "buy-new"})
+	seller.fails(http.MethodPost, path+"/buy", buy)
+	fault = ""
+	assert.Equal(t, 7, sectOf(t, buyer).Pills[wendao.PillHeal])
+	assert.Empty(t, seller.ok(http.MethodGet, path, nil)["mine"])
+
+	list["request_id"] = "list-2"
+	next := seller.ok(http.MethodPost, path+"/list", list)
+	require.Len(t, next["mine"], 1)
+	cancel := map[string]any{"id": next["mine"].([]any)[0].(map[string]any)["id"], "request_id": "cancel-1"}
+	fault = "parse"
+	cancelled := seller.ok(http.MethodPost, path+"/cancel", cancel)
+	assert.Equal(t, true, cancelled["refresh_required"])
+	assert.Equal(t, "cancel", cancelled["action"])
+	assert.Equal(t, true, seller.ok(http.MethodPost, path+"/cancel", cancel)["replayed"])
+	seller.fails(http.MethodPost, path+"/cancel", map[string]any{"id": cancel["id"], "request_id": "cancel-new"})
+	buyer.fails(http.MethodPost, path+"/cancel", cancel)
+	fault = ""
+	assert.Equal(t, 3, sectOf(t, seller).Pills[wendao.PillHeal])
+	assert.Empty(t, seller.ok(http.MethodGet, path, nil)["mine"])
+}
+
+func TestSectMarketRollbackDoesNotConfirmOrder(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	seller := env.player(0, gameTestIpA)
+	buyer := env.player(0, gameTestIpB)
+	for _, player := range []*gamePlayer{seller, buyer} {
+		editSect(t, player, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 2
+			s.Pills[wendao.PillHeal] = 5
+			s.Res.Stone = 1000
+		})
+	}
+	const path = "/api/game/wendao/sect/market"
+	list := map[string]any{"goods": "pill_heal", "count": 2, "price": 100, "request_id": "listing"}
+	seller.ok(http.MethodPost, path+"/list", list)
+	mine, err := model.ListWendaoOwnListings(seller.user.Id)
+	require.NoError(t, err)
+	require.Len(t, mine, 1)
+	order := map[string]any{"id": mine[0].Id, "request_id": "close"}
+	beforeSeller, beforeBuyer := saveOf(t, seller), saveOf(t, buyer)
+
+	// 双方存档已写入事务，最后更新挂单时才失败。内存中的终态不能用来证明操作已提交。
+	const callback = "market-close-fault"
+	require.NoError(t, env.db.Callback().Update().After("gorm:update").Register(callback, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*model.WendaoListing); ok {
+			tx.AddError(model.ErrWendaoListingGone)
+		}
+	}))
+	buyer.fails(http.MethodPost, path+"/buy", order)
+	seller.fails(http.MethodPost, path+"/cancel", order)
+	require.NoError(t, env.db.Callback().Update().Remove(callback))
+	assert.Equal(t, beforeSeller, saveOf(t, seller))
+	assert.Equal(t, beforeBuyer, saveOf(t, buyer))
+	open, err := model.ListWendaoOwnListings(seller.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, mine, open)
+
+	// 回滚未占用编号，同号重试可正常成交。已使用的编号不能再买另一单。
+	bought := buyer.ok(http.MethodPost, path+"/buy", order)
+	assert.NotContains(t, bought, "replayed")
+	list["request_id"] = "listing-2"
+	next := seller.ok(http.MethodPost, path+"/list", list)
+	require.Len(t, next["mine"], 1)
+	order["id"] = next["mine"].([]any)[0].(map[string]any)["id"]
+	buyer.fails(http.MethodPost, path+"/buy", order)
+	assert.Equal(t, 7, sectOf(t, buyer).Pills[wendao.PillHeal])
+}
+
+func TestSectMarketTradeAcrossMidnight(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now()
+		midnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.Local)
+		time.Sleep(time.Until(midnight.Add(-3 * time.Second)))
+		day := model.GameCenterDay(time.Now())
+		seller := env.player(0, gameTestIpA)
+		buyer := env.player(0, gameTestIpB)
+		for _, p := range []*gamePlayer{seller, buyer} {
+			editSect(t, p, func(s *wendao.Sect) {
+				s.Buildings[wendao.BuildingHall] = 2
+				s.Pills[wendao.PillHeal] = 5
+				s.Res.Stone = 1000
+				s.Daily.Day = day
+				s.Daily.Tasks = []wendao.DailyTask{{Key: wendao.TaskTrade, Need: 1}}
+			})
+		}
+		// 每拿到一把行锁，虚拟时钟前进一秒。23:59:58 挂出，23:59:59 验期，次日才拿齐存档锁。
+		const callback = "market-lock-clock"
+		require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+			switch tx.Statement.Dest.(type) {
+			case *model.WendaoListing, *model.GameSave:
+				time.Sleep(time.Second)
+			}
+		}))
+		const path = "/api/game/wendao/sect/market"
+		list := map[string]any{"goods": "pill_heal", "count": 1, "price": 100, "request_id": "midnight"}
+		listed := seller.ok(http.MethodPost, path+"/list", list)
+		require.Len(t, listed["mine"], 1)
+		id := listed["mine"].([]any)[0].(map[string]any)["id"]
+		buyer.ok(http.MethodPost, path+"/buy", map[string]any{"id": id, "request_id": "midnight-buy"})
+		require.NoError(t, env.db.Callback().Query().Remove(callback))
+		require.NotEqual(t, day, model.GameCenterDay(time.Now()))
+
+		var trade model.WendaoListing
+		require.NoError(t, env.db.First(&trade, int(id.(float64))).Error)
+		assert.Equal(t, midnight.Unix()-2, trade.CreatedAt)
+		assert.Equal(t, trade.CreatedAt+wendao.MarketListingSeconds, trade.ExpiresAt)
+		assert.Equal(t, midnight.Unix()-1, trade.ClosedAt)
+		sold := saveOf(t, seller)
+		require.NotNil(t, sold.Receipt("midnight"))
+		assert.Equal(t, trade.CreatedAt, sold.Receipt("midnight").At)
+		assert.Equal(t, trade.CreatedAt, sold.Sect.Last)
+		buyerSave := saveOf(t, buyer)
+		require.NotNil(t, buyerSave.Receipt("midnight-buy"))
+		assert.Equal(t, trade.ClosedAt, buyerSave.Receipt("midnight-buy").At)
+		bought := buyerSave.Sect
+		assert.Equal(t, trade.ClosedAt, bought.Last)
+		for _, s := range []*wendao.Sect{sold.Sect, bought} {
+			assert.Equal(t, day, s.Daily.Day)
+			assert.Contains(t, s.Daily.Tasks, wendao.DailyTask{Key: wendao.TaskTrade, Need: 1, Have: 1})
+			require.NotEmpty(t, s.Log)
+			assert.Equal(t, trade.ClosedAt, s.Log[len(s.Log)-1].At)
+		}
+
+		// 锁定时恰好到期，不能再成交。
+		list["request_id"] = "expires"
+		listed = seller.ok(http.MethodPost, path+"/list", list)
+		id = listed["mine"].([]any)[0].(map[string]any)["id"]
+		require.NoError(t, env.db.Model(&model.WendaoListing{}).Where("id = ?", int(id.(float64))).
+			Update("expires_at", common.GetTimestamp()).Error)
+		buyer.fails(http.MethodPost, path+"/buy", map[string]any{"id": id})
+		assert.Equal(t, 6, sectOf(t, buyer).Pills[wendao.PillHeal])
+	})
 }
 
 func TestSectMarketLevelAfterLeave(t *testing.T) {

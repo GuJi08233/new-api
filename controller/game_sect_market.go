@@ -45,7 +45,7 @@ func respondMarketError(c *gin.Context, err error) {
 
 // sectMarketView 是万宝阁页：公开的单(goods 不为空时只列这种货物，page 从 0 起)、指名给自己的单、自己挂着的单与最近的成交，
 // 附上这些单里出现的掌门名字。
-func sectMarketView(userId int, goods string, page int) (gin.H, error) {
+func sectMarketView(userId int, goods string, page int, includeSect bool) (gin.H, error) {
 	listings, err := model.ListWendaoListings(userId, goods, false, page*wendaoMarketPage, wendaoMarketPage+1)
 	if err != nil {
 		return nil, err
@@ -76,13 +76,13 @@ func sectMarketView(userId int, goods string, page int) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
-	hasHero := false
+	save, err := loadWendaoSave(userId)
+	if err != nil {
+		return nil, err
+	}
 	heroEssence := 0
-	if data, err := model.GetGameSave(userId, wendao.SaveKey); err == nil {
-		if save, err := wendao.ParseSave(data); err == nil && save != nil && save.Hero != nil {
-			hasHero = true
-			heroEssence = save.Hero.Essence
-		}
+	if save.Hero != nil {
+		heroEssence = save.Hero.Essence
 	}
 	rules := gin.H{
 		"min_hall":     wendao.MarketMinHall,
@@ -92,9 +92,14 @@ func sectMarketView(userId int, goods string, page int) (gin.H, error) {
 		"max_price":    wendao.MarketMaxPrice,
 		"goods":        wendao.MarketGoods,
 	}
-	return gin.H{"rules": rules, "self": userId, "now": common.GetTimestamp(), "page": page, "more": more,
-		"has_hero": hasHero, "hero_essence": heroEssence,
-		"listings": listings, "offers": offers, "mine": mine, "trades": trades, "names": names}, nil
+	now := common.GetTimestamp()
+	view := gin.H{"rules": rules, "self": userId, "now": now, "page": page, "more": more,
+		"has_hero": save.Hero != nil, "hero_essence": heroEssence,
+		"listings": listings, "offers": offers, "mine": mine, "trades": trades, "names": names}
+	if includeSect && save.Sect != nil {
+		view["sect"] = save.Sect.View(now)
+	}
+	return view, nil
 }
 
 func getSectMarket(c *gin.Context) {
@@ -113,7 +118,7 @@ func getSectMarket(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	view, err := sectMarketView(c.GetInt("id"), query.Goods, query.Page)
+	view, err := sectMarketView(c.GetInt("id"), query.Goods, query.Page, false)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -121,32 +126,25 @@ func getSectMarket(c *gin.Context) {
 	common.ApiSuccess(c, view)
 }
 
-// respondSectMarket 在一次万宝阁操作之后回应第一页的万宝阁与自己最新的宗门。
-func respondSectMarket(c *gin.Context, replayed bool) {
-	userId := c.GetInt("id")
-	view, err := sectMarketView(userId, "", 0)
-	if err != nil {
-		common.ApiError(c, err)
+// respondSectMarket 只对已提交或锁内核实收据的重放回读视图。此时回读失败，页面只需重新查询。
+func respondSectMarket(c *gin.Context, action string, listingId int, requestId string, txErr error) {
+	replayed := errors.Is(txErr, wendao.ErrReplayed)
+	if txErr != nil && !replayed {
+		respondMarketError(c, txErr)
 		return
+	}
+	view, err := sectMarketView(c.GetInt("id"), "", 0, true)
+	if err != nil {
+		view = gin.H{"refresh_required": true, "action": action}
+		if listingId > 0 {
+			view["listing_id"] = listingId
+		}
+		if requestId != "" {
+			view["request_id"] = requestId
+		}
 	}
 	if replayed {
 		view["replayed"] = true
-	}
-	data, err := model.GetGameSave(userId, wendao.SaveKey)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if save, err := wendao.ParseSave(data); err == nil && save != nil {
-		if save.Sect != nil {
-			view["sect"] = save.Sect.View(common.GetTimestamp())
-		}
-		view["has_hero"] = save.Hero != nil
-		if save.Hero != nil {
-			view["hero_essence"] = save.Hero.Essence
-		} else {
-			view["hero_essence"] = 0
-		}
 	}
 	common.ApiSuccess(c, view)
 }
@@ -199,27 +197,34 @@ func listSectMarket(c *gin.Context) {
 			return
 		}
 	}
-	now := common.GetTimestamp()
 	listing := &model.WendaoListing{SellerId: userId, TargetId: req.Target, Goods: req.Goods, Count: req.Count, Price: req.Price,
-		UnitPrice: req.Price * 1000 / int64(req.Count), CreatedAt: now, ExpiresAt: now + wendao.MarketListingSeconds}
+		UnitPrice: req.Price * 1000 / int64(req.Count)}
 	// 收据与挂单在同一个事务里：网络断了重发同一单时不会再押一份货、多挂一单。
-	err = model.CreateWendaoListing(listing, wendao.MarketMaxListings, func(data string, allianceLevel int) (string, error) {
+	err = model.CreateWendaoListing(listing, wendao.MarketMaxListings, func(data string, allianceLevel int, at int64) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			if err := save.Admit(requestId, sum, now); err != nil {
+			if err := save.Admit(requestId, sum, at); err != nil {
 				return err
 			}
-			if _, err := tradingSect(save, now, allianceLevel); err != nil {
+			if _, err := tradingSect(save, at, allianceLevel); err != nil {
 				return err
 			}
 			return save.TakeMarketGoods(req.Goods, req.Count)
 		})
 	})
-	replayed := errors.Is(err, wendao.ErrReplayed)
-	if err != nil && !replayed {
-		respondMarketError(c, err)
-		return
+	respondSectMarket(c, "list", listing.Id, requestId, err)
+}
+
+// 购买和撤单的收据绑定操作和订单号，未带编号的旧客户端仍按订单状态判断。
+func readSectMarketOrder(c *gin.Context, action string) (int, wendao.Receipt, error) {
+	var req struct {
+		Id        int    `json:"id"`
+		RequestId string `json:"request_id,omitempty"`
 	}
-	respondSectMarket(c, replayed)
+	if decodeGameRequest(c, &req) != nil || req.Id <= 0 {
+		return 0, wendao.Receipt{}, wendao.ErrAction
+	}
+	sum, err := wendaoRequestSum("market_"+action, req.Id)
+	return req.Id, wendao.Receipt{Id: req.RequestId, Sum: sum}, err
 }
 
 // cancelSectMarket 撤下自己的一单，过期的单也这样取回；货物放回宗门。
@@ -227,23 +232,20 @@ func cancelSectMarket(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	var req struct {
-		Id int `json:"id"`
-	}
-	if decodeGameRequest(c, &req) != nil || req.Id <= 0 {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
-		return
-	}
-	_, err := model.CancelWendaoListing(req.Id, c.GetInt("id"), func(data string, listing *model.WendaoListing) (string, error) {
-		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			return save.PutMarketGoods(listing.Goods, listing.Count)
-		})
-	})
+	id, receipt, err := readSectMarketOrder(c, "cancel")
 	if err != nil {
 		respondMarketError(c, err)
 		return
 	}
-	respondSectMarket(c, false)
+	_, err = model.CancelWendaoListing(id, c.GetInt("id"), receipt, func(data string, listing *model.WendaoListing, at int64) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(receipt.Id, receipt.Sum, at); err != nil {
+				return err
+			}
+			return save.PutMarketGoods(listing.Goods, listing.Count)
+		})
+	})
+	respondSectMarket(c, "cancel", id, receipt.Id, err)
 }
 
 // buySectMarket 买下一单：买家付灵石拿货，卖家收灵石(扣掉抽成)，两边的大事记都记一笔。
@@ -251,15 +253,12 @@ func buySectMarket(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	var req struct {
-		Id int `json:"id"`
-	}
-	if decodeGameRequest(c, &req) != nil || req.Id <= 0 {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+	id, receipt, err := readSectMarketOrder(c, "buy")
+	if err != nil {
+		respondMarketError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	_, err := model.BuyWendaoListing(req.Id, c.GetInt("id"), func(sellerData string, buyerData string, listing *model.WendaoListing, buyerAllianceLevel int) (string, string, int64, error) {
+	_, err = model.BuyWendaoListing(id, c.GetInt("id"), receipt, func(sellerData string, buyerData string, listing *model.WendaoListing, buyerAllianceLevel int, at int64) (string, string, int64, error) {
 		sellerSave, err := wendao.ParseSave(sellerData)
 		if err != nil {
 			return "", "", 0, err
@@ -268,18 +267,21 @@ func buySectMarket(c *gin.Context) {
 		if err != nil {
 			return "", "", 0, err
 		}
-		if _, err := tradingSect(buyerSave, now, buyerAllianceLevel); err != nil {
+		if err := buyerSave.Admit(receipt.Id, receipt.Sum, at); err != nil {
+			return "", "", 0, err
+		}
+		if _, err := tradingSect(buyerSave, at, buyerAllianceLevel); err != nil {
 			return "", "", 0, err
 		}
 		if sellerSave.Sect == nil {
 			return "", "", 0, wendao.ErrUnavailable
 		}
-		tax, err := wendao.SettleMarketTrade(sellerSave, buyerSave, listing.Goods, listing.Count, listing.Price, now)
+		tax, err := wendao.SettleMarketTrade(sellerSave, buyerSave, listing.Goods, listing.Count, listing.Price, at)
 		if err != nil {
 			return "", "", 0, err
 		}
 		for _, sv := range []*wendao.Save{sellerSave, buyerSave} {
-			rollWendaoDaily(sv)
+			rollWendaoDailyAt(sv, at)
 			sv.Sect.Progress(wendao.TaskTrade, 1)
 		}
 		sellerEncoded, err := sellerSave.Encode()
@@ -289,9 +291,5 @@ func buySectMarket(c *gin.Context) {
 		buyerEncoded, err := buyerSave.Encode()
 		return sellerEncoded, buyerEncoded, tax, err
 	})
-	if err != nil {
-		respondMarketError(c, err)
-		return
-	}
-	respondSectMarket(c, false)
+	respondSectMarket(c, "buy", id, receipt.Id, err)
 }

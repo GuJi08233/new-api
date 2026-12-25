@@ -28,8 +28,14 @@ import { Button, InputNumber, Select, Tag } from '@douyinfe/semi-ui';
 import { ArrowUpDown, Gift, History, Package, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
-import { gameGet, gamePostOnce } from '../common/api';
+import {
+  gameGet,
+  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
+} from '../common/api';
 import { playSound } from '../common/sound';
+import { useWendao } from '../wendao/store';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
 
 // 货物分类：资源(herb/ore/essence)、丹药(pill_*)、灵药(rare_*)。
@@ -134,7 +140,8 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
   const tax = Math.floor((price * rules.tax_pct) / 100);
   const refUnit = referenceUnitPrice(goods, view.listings);
   const refTotal = Math.max(1, Math.round(refUnit * Math.max(count, 1)));
-  const clampPrice = (v) => Math.min(rules.max_price, Math.max(1, Math.round(v)));
+  const clampPrice = (v) =>
+    Math.min(rules.max_price, Math.max(1, Math.round(v)));
   const quickPrices = [
     { key: 'low', label: t('低价 -10%'), value: clampPrice(refTotal * 0.9) },
     { key: 'mid', label: t('参考价'), value: clampPrice(refTotal) },
@@ -203,10 +210,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
           />
         </div>
       </div>
-      <div
-        className='sc-market-quick-prices'
-        data-testid='market-quick-prices'
-      >
+      <div className='sc-market-quick-prices' data-testid='market-quick-prices'>
         <span className='sc-muted'>{t('快捷定价')}</span>
         {quickPrices.map((preset) => (
           <Button
@@ -269,31 +273,58 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
 // 万宝阁页。post 是宗门页的请求(共用忙碌状态与错误提示)，onSect 收下操作之后的最新宗门。
 const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const { t } = useTranslation();
+  const shell = useWendao();
   const text = useSectText();
   const [view, setView] = useState(null);
   const [category, setCategory] = useState('all');
   const [goods, setGoods] = useState('');
   const [sortBy, setSortBy] = useState('unit_asc');
-  const [page, setPage] = useState(0);
   const [friends, setFriends] = useState([]);
+  const [refreshRequired, setRefreshRequired] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const writeDisabled = busy || refreshRequired;
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 0;
   const now = sharedNow ?? view?.now;
   const lastExpiryRefresh = useRef(0);
-  const loadSeq = useRef(0);
+  const loadSeqRef = useRef(0);
+  const queryRef = useRef({ goods: '', page: 0 });
+  const pendingReceipts = useRef(new Map());
 
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    const query = new URLSearchParams({ page: String(page) });
-    if (goods) query.set('goods', goods);
-    const response = await gameGet(`/api/game/wendao/sect/market?${query}`, t);
-    if (response.data && seq === loadSeq.current) setView(response.data);
-  }, [goods, page, t]);
+  const load = useCallback(
+    async (query = queryRef.current) => {
+      // 切换条件时立即作废旧查询。写后即使地址相同也不能复用提交前的 GET。
+      const seq = ++loadSeqRef.current;
+      queryRef.current = query;
+      setGoods(query.goods);
+      setLoadFailed(false);
+      const params = new URLSearchParams({ page: String(query.page) });
+      if (query.goods) params.set('goods', query.goods);
+      const response = await gameGet(
+        `/api/game/wendao/sect/market?${params}`,
+        t,
+        {
+          disableDuplicate: true,
+        },
+      );
+      if (seq !== loadSeqRef.current) return;
+      if (!response.data) {
+        setLoadFailed(true);
+        return;
+      }
+      setView(response.data);
+      setRefreshRequired(false);
+    },
+    [t],
+  );
   useEffect(() => {
     load();
+    return () => {
+      loadSeqRef.current++;
+    };
   }, [load]);
   // 同一秒到期的单合并刷新。过期未取回的单会留在快照里，旧响应也不能触发重复请求。
   useEffect(() => {
-    if (!view || busy) return;
+    if (!view || writeDisabled) return;
     const since = Math.max(view.now, lastExpiryRefresh.current);
     const expired = [view.listings, view.offers, view.mine].some((rows) =>
       rows.some((row) => row.expires_at > since && row.expires_at <= now),
@@ -301,30 +332,63 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
     if (!expired) return;
     lastExpiryRefresh.current = now;
     load();
-  }, [busy, load, now, view]);
+  }, [writeDisabled, load, now, view]);
   useEffect(() => {
     gameGet('/api/game/wendao/sect/garden/neighbors', t).then((response) =>
       setFriends(response.data?.neighbors || []),
     );
   }, [t]);
 
-  // 挂单带请求编号，网络断了重发不会多挂一单；撤单与买单本来就按单子的状态挡住了重复。
+  // 父页的 post 只返回 data，在它处理错误前按玩家、操作和原参数保存未决收据。
+  const sendMarketRequest = async (url, body, translate) => {
+    const key = JSON.stringify([view.self, url, body]);
+    const pending = pendingReceipts.current;
+    const receipt = pending.get(key) || { current: null };
+    pending.set(key, receipt);
+    const requestId = requestReceiptFor(receipt, key);
+    const response = await gamePostOnce(
+      url,
+      { ...body, request_id: requestId },
+      translate,
+    );
+    // 空响应既没有确认状态，也没有明确拒绝，手动重试仍须使用同一张收据。
+    if (!response.data && !response.error) {
+      return { error: translate('网络异常，请稍后重试'), network: true };
+    }
+    if (!response.auth && !response.limited) {
+      settleRequestReceipt(receipt, response);
+      if (!receipt.current) pending.delete(key);
+    }
+    return response;
+  };
+
   const act = async (action, body) => {
+    if (writeDisabled) return;
     const data = await post(
       `/api/game/wendao/sect/market/${action}`,
       body,
-      action === 'list' ? gamePostOnce : undefined,
+      sendMarketRequest,
     );
     if (!data) {
       load();
       return;
     }
     playSound(action === 'buy' ? 'coin' : 'click');
-    // 操作前发出的刷新不能覆盖成交、挂出或取回后的新快照。
-    loadSeq.current++;
-    setView({ ...data, page: 0 });
-    setPage(0);
+    loadSeqRef.current++;
     if (data.sect) onSect(data.sect);
+    if (data.refresh_required) {
+      shell?.notify?.(t('已提交'), 'success');
+      shell?.syncSectState?.();
+    }
+    // POST 的完整视图只对应未筛选的第一页。等待写入时玩家可能已切换条件。
+    const query = queryRef.current;
+    if (data.refresh_required || query.goods || query.page > 0) {
+      setRefreshRequired(true);
+      load();
+      return;
+    }
+    setLoadFailed(false);
+    setView(data);
   };
 
   const categoryTabs = useMemo(
@@ -339,7 +403,9 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
 
   const visibleListings = useMemo(() => {
     const rows = (view?.listings || []).filter(
-      (row) => category === 'all' || goodsCategory(row.goods) === category,
+      (row) =>
+        (!goods || row.goods === goods) &&
+        (category === 'all' || goodsCategory(row.goods) === category),
     );
     return [...rows].sort((a, b) => {
       if (sortBy === 'newest') {
@@ -349,9 +415,19 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
       const ub = b.count > 0 ? b.price / b.count : Infinity;
       return ua - ub || a.id - b.id;
     });
-  }, [category, sortBy, view?.listings]);
+  }, [category, goods, sortBy, view?.listings]);
 
-  if (!view) return null;
+  const notice = (refreshRequired || loadFailed) && (
+    <div className='sc-hint' role='status'>
+      {refreshRequired && t('已提交')}
+      {loadFailed && (
+        <Button size='small' onClick={() => load()}>
+          {t('加载失败，请刷新重试')}
+        </Button>
+      )}
+    </div>
+  );
+  if (!view) return notice;
   const rules = view.rules;
   const canTrade = hall >= rules.min_hall;
   const stone = sect.res?.stone || 0;
@@ -370,7 +446,11 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
           size='small'
           theme='solid'
           disabled={
-            busy || !canTrade || expired || stone < row.price || lockedEssence
+            writeDisabled ||
+            !canTrade ||
+            expired ||
+            stone < row.price ||
+            lockedEssence
           }
           onClick={() => act('buy', { id: row.id })}
         >
@@ -385,6 +465,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   };
   return (
     <div className='sc-market'>
+      {notice}
       <RuleList
         items={[
           t(
@@ -417,10 +498,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
           size='small'
           className='sc-market-filter'
           value={goods}
-          onChange={(value) => {
-            setGoods(value);
-            setPage(0);
-          }}
+          onChange={(value) => load({ goods: value, page: 0 })}
           optionList={[
             { value: '', label: t('全部货物') },
             ...filteredGoodsOptions.map((g) => ({
@@ -431,11 +509,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
         />
       </h4>
       <div className='sc-market-toolbar' data-testid='market-toolbar'>
-        <div
-          className='sc-market-cats'
-          role='group'
-          aria-label={t('货物分类')}
-        >
+        <div className='sc-market-cats' role='group' aria-label={t('货物分类')}>
           {categoryTabs.map((item) => (
             <button
               key={item.key}
@@ -444,10 +518,13 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
               aria-pressed={category === item.key}
               onClick={() => {
                 setCategory(item.key);
-                if (goods && item.key !== 'all' && goodsCategory(goods) !== item.key) {
-                  setGoods('');
+                const clearGoods =
+                  goods &&
+                  item.key !== 'all' &&
+                  goodsCategory(goods) !== item.key;
+                if (clearGoods || queryRef.current.page > 0) {
+                  load({ goods: clearGoods ? '' : goods, page: 0 });
                 }
-                setPage(0);
               }}
             >
               {item.label}
@@ -478,7 +555,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
           <Button
             size='small'
             disabled={view.page === 0}
-            onClick={() => setPage(view.page - 1)}
+            onClick={() => load({ goods, page: view.page - 1 })}
           >
             {t('上一页')}
           </Button>
@@ -488,7 +565,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
           <Button
             size='small'
             disabled={!view.more}
-            onClick={() => setPage(view.page + 1)}
+            onClick={() => load({ goods, page: view.page + 1 })}
           >
             {t('下一页')}
           </Button>
@@ -505,7 +582,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
         <ListingForm
           view={view}
           sect={sect}
-          busy={busy}
+          busy={writeDisabled}
           act={act}
           friends={friends}
         />
@@ -544,7 +621,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
               >
                 <Button
                   size='small'
-                  disabled={busy}
+                  disabled={writeDisabled}
                   onClick={() => act('cancel', { id: row.id })}
                 >
                   {expired ? t('取回') : t('撤下')}
