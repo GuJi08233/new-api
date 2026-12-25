@@ -21,6 +21,15 @@ import { FPS, trialSetup } from './engine';
 
 export const PRACTICE_DURATION_TICKS = 30 * FPS;
 
+// 只数实际受击事件。一次重击只算一次，身法无敌与护体抵挡都不算。
+export function countPracticeHitsTaken(events) {
+  let hits = 0;
+  for (const event of events) {
+    if (event.k === 'hurt') hits++;
+  }
+  return hits;
+}
+
 export const getPracticeTargets = (t) => [
   {
     id: 'training_dummy',

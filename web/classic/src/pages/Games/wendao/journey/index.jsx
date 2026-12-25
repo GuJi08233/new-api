@@ -397,6 +397,7 @@ const JourneyPage = () => {
             action === 'flee' ||
             action === 'tower_jump' ||
             action === 'claim_spark' ||
+            action === 'claim_mastery_trial' ||
             action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
@@ -406,7 +407,12 @@ const JourneyPage = () => {
           }
           const msg = response.error || '';
           setError(msg);
-          if (msg && (subSheetRef.current || nodeSheetOpenRef.current)) {
+          if (
+            msg &&
+            (action === 'claim_mastery_trial' ||
+              subSheetRef.current ||
+              nodeSheetOpenRef.current)
+          ) {
             notify?.(msg, 'error');
           }
           return null;
@@ -1414,6 +1420,8 @@ const JourneyPage = () => {
         {hero && practiceOpen && (
           <DoufaPractice
             hero={hero}
+            act={act}
+            busy={busy}
             initialBuild={
               practiceSource === 'workbench' ? workbenchTrial?.build : null
             }

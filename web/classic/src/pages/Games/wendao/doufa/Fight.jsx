@@ -55,6 +55,7 @@ import {
   step,
   summary,
 } from './engine';
+import { countPracticeHitsTaken } from './practice_targets';
 import { createRenderer } from './render';
 import DamageBreakdown from './DamageBreakdown';
 import DoufaButton from './DoufaButton';
@@ -207,6 +208,7 @@ export default function Fight({
   blessings: activeBlessings,
   synergyBar,
   durationTicks = 0,
+  showHitsTaken = false,
   compact = false,
   phoneMode,
 }) {
@@ -245,6 +247,7 @@ export default function Fight({
     tick: 0,
     dealt: 0,
     hits: 0,
+    hitsTaken: 0,
     maxHit: 0,
     kills: 0,
     weaponDmg: 0,
@@ -329,6 +332,7 @@ export default function Fight({
     let last = 0;
     let acc = 0;
     let frames = 0;
+    let hitsTaken = 0;
     let endTimer = null;
     let shown = {
       hp: -1,
@@ -366,6 +370,7 @@ export default function Fight({
         skillDmg: fight.skillDmg,
         beastDmg: fight.beastDmg,
         hits: fight.hits,
+        ...(showHitsTaken && { hitsTaken }),
         maxHit: fight.maxHit,
         combo: fight.combo,
         peakCombo: fight.peakCombo,
@@ -469,6 +474,8 @@ export default function Fight({
           acc -= STEP_MS;
         }
       }
+      if (showHitsTaken && events.length)
+        hitsTaken += countPracticeHitsTaken(events);
       for (const e of events) if (SOUNDS[e.k]) playSound(SOUNDS[e.k]);
       renderer.draw(fight, events);
       const timedOut = durationTicks > 0 && fight.tick >= durationTicks;
@@ -578,6 +585,7 @@ export default function Fight({
           tick: fight.tick,
           dealt: fight.dealt,
           hits: fight.hits,
+          hitsTaken,
           maxHit: fight.maxHit,
           kills: fight.kills,
           weaponDmg: fight.weaponDmg,
@@ -917,8 +925,16 @@ export default function Fight({
                 )}
               </span>
               <span className='df-dps-pill'>
-                <small>{t('总命中')}</small>
-                <strong>{hud.hits}</strong>
+                {showHitsTaken ? (
+                  <strong>
+                    {t('wendao.masteryTrials.hitsTaken', { n: hud.hitsTaken })}
+                  </strong>
+                ) : (
+                  <>
+                    <small>{t('总命中')}</small>
+                    <strong>{hud.hits}</strong>
+                  </>
+                )}
               </span>
               <span className='df-dps-pill'>
                 <small>{t('wendao.practiceTarget.maxHit')}</small>

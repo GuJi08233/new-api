@@ -1111,3 +1111,59 @@ test('Spirit Spring translations have the same keys and placeholders in all seve
     }
   }
 });
+
+test('Combat mastery trials translate every goal, reward and graduation state in all seven locales', () => {
+  const prefix = 'wendao.masteryTrials.';
+  const keys = [
+    'title',
+    'intro',
+    'practice',
+    'footwork',
+    'combo',
+    'burst',
+    'cleave',
+    'goal.footwork',
+    'goal.combo',
+    'goal.burst',
+    'goal.cleave',
+    'hitsTaken',
+    'reward',
+    'gift',
+    'start',
+    'replay',
+    'passed',
+    'retry',
+    'claim',
+    'claimed',
+    'seal',
+    'locked',
+    'back',
+    'claimGift',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

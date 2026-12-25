@@ -105,6 +105,8 @@ type Hero struct {
 	TideCount int    `json:"tide_count,omitempty"`
 	// Divination 保留最近一次求签结果，旧档未求签时省略。
 	Divination *DivinationState `json:"divination,omitempty"`
+	// 低四位记录剑心试炼首通赏赐，第五位记录结业礼。跨日保留。
+	MasteryMask int `json:"mastery_mask,omitempty"`
 	// 仅保存领过活跃礼盒的日期及 30、60、100 三档位图，分数从当日行为推导。
 	ActivityDay       string `json:"activity_day,omitempty"`
 	ActivityClaimMask int    `json:"activity_claim_mask,omitempty"`
@@ -795,6 +797,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err == nil {
 			h.AddRoadPoints(day, RoadPtsTide)
 		}
+	case "claim_mastery_trial":
+		more, err = h.claimMasteryTrial(s, a.Index)
 	case "claim_activity_chest":
 		more, err = h.claimActivityChest(s, *a.Tier, day)
 	case "claim_road":
@@ -1586,6 +1590,8 @@ type HeroView struct {
 	// 今日天地灵潮、山河奇遇与签文。
 	Tide       *TideView       `json:"tide,omitempty"`
 	Divination *DivinationView `json:"divination,omitempty"`
+	// 剑心试炼首通与结业礼。
+	MasteryTrials MasteryTrialsView `json:"mastery_trials"`
 	// 仙途日课活跃度与当日礼盒。
 	ActivityChests ActivityChestsView `json:"activity_chests"`
 	// 问道路引 10 档免费月度通行证视图。
@@ -1708,9 +1714,10 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Meridians:       stats.meridian.Levels,
 		MeridianSummary: stats.meridian,
 		Tribulation:     h.tribulationView(),
-		Tide:           h.TideView(day),
-		Divination:     h.DivinationView(s, day),
-		ActivityChests: h.activityChestsView(s, day),
+		Tide:            h.TideView(day),
+		Divination:      h.DivinationView(s, day),
+		MasteryTrials:   h.masteryTrialsView(),
+		ActivityChests:  h.activityChestsView(s, day),
 		Road:            h.RoadView(RoadMonth(day)),
 	}
 	if h.Travel != nil {

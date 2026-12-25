@@ -40,6 +40,10 @@ import { useWendaoState } from '../context';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
+import MasteryTrialsPanel, {
+  MASTERY_TRIALS,
+  masteryTrialPassed,
+} from './MasteryTrialsPanel';
 import DamageBreakdown from './DamageBreakdown';
 import DoufaButton from './DoufaButton';
 import {
@@ -281,6 +285,8 @@ const resolveInitialClass = (explicitClass, heroClass) => {
 // trialMode 供创角前试剑复用，只开放所选流派的起手配置并在同一全屏层内切换，不叠层、不发奖励、不写存档。
 export default function DoufaPractice({
   hero,
+  act,
+  busy = false,
   compact = false,
   initialClass,
   initialBuild,
@@ -315,6 +321,10 @@ export default function DoufaPractice({
   const [phase, setPhase] = useState(trialMode ? 'brief' : 'pick');
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
+  const mastery = resolvedHero?.mastery_trials;
+  const [masteryIndex, setMasteryIndex] = useState(null);
+  const [qualifiedMask, setQualifiedMask] = useState(0);
+  const masteryKey = mastery?.rewards?.[masteryIndex]?.key;
   const [records, setRecords] = useState({});
   const [comparisons, dispatchComparison] = useReducer(
     practiceHistoryReducer,
@@ -443,6 +453,9 @@ export default function DoufaPractice({
 
   const handlePracticeFinish = (next) => {
     setResult(next);
+    if (masteryTrialPassed(masteryKey, target, next)) {
+      setQualifiedMask((mask) => mask | (1 << masteryIndex));
+    }
     if (target) {
       const { dealt = 0, tick = 0, peakCombo = 0 } = next;
       const fell = next.hp <= 0;
@@ -710,6 +723,29 @@ export default function DoufaPractice({
   const overlayOpen =
     phase === 'fight' || (phase === 'result' && Boolean(result));
 
+  const backToPick = () => {
+    setMasteryIndex(null);
+    setPhase('pick');
+  };
+
+  const masteryPanel = mastery?.rewards?.length === 5 && act && (
+    <MasteryTrialsPanel
+      view={mastery}
+      qualifiedMask={qualifiedMask}
+      busy={busy}
+      onStart={(index) => {
+        const trial = MASTERY_TRIALS[mastery.rewards[index].key];
+        pickEncounter(targets.find((item) => item.target === trial.target));
+        setMasteryIndex(index);
+        start();
+      }}
+      onClaim={(index) => act('claim_mastery_trial', { index })}
+      result={phase === 'result' ? result : null}
+      index={masteryIndex}
+      target={target}
+    />
+  );
+
   const practiceSetup = buildPracticeSetup({
     encounter: activeEncounter,
     cls,
@@ -915,10 +951,13 @@ export default function DoufaPractice({
             )}
           </div>
         )}
+        {phase === 'pick' && masteryPanel}
         <p className='df-lead'>
-          {t(
-            '自由搭配任意流派、双法宝、法术与场地，既可演练标准四波，也可直面沧溟霸主「沧溟古鲲」、双阶宗师「守阵古尊」或历代经典首领。本场战绩仅作切磋留痕，不消耗道具、不发奖励。',
-          )}
+          {masteryPanel
+            ? t('wendao.masteryTrials.practice')
+            : t(
+                '自由搭配任意流派、双法宝、法术与场地，既可演练标准四波，也可直面沧溟霸主「沧溟古鲲」、双阶宗师「守阵古尊」或历代经典首领。本场战绩仅作切磋留痕，不消耗道具、不发奖励。',
+              )}
         </p>
 
         <div className='dl-heading'>{t('30秒测伤')}</div>
@@ -1215,11 +1254,13 @@ export default function DoufaPractice({
         open={overlayOpen}
         lockCombat={phase === 'fight'}
         zIndex={120}
-        onBack={phase === 'result' ? () => setPhase('pick') : null}
+        onBack={phase === 'result' ? backToPick : null}
         className='df-combat-overlay'
       >
         {phase === 'fight' ? (
-          <div className='df-trial-stage is-fighting'>
+          <div
+            className={`df-trial-stage is-fighting${masteryKey ? ' is-mastery' : ''}`}
+          >
             {notice && (
               <div className='df-trial-banner'>
                 <span className='df-trial-banner-text'>
@@ -1234,10 +1275,22 @@ export default function DoufaPractice({
                 seed={seed}
                 setup={practiceSetup}
                 durationTicks={target ? PRACTICE_DURATION_TICKS : 0}
-                title={activeEncounter.name}
-                subtitle={fightSubtitle}
+                title={
+                  masteryKey
+                    ? t(`wendao.masteryTrials.${masteryKey}`)
+                    : activeEncounter.name
+                }
+                subtitle={
+                  masteryKey
+                    ? t(
+                        `wendao.masteryTrials.goal.${masteryKey}`,
+                        MASTERY_TRIALS[masteryKey].goal,
+                      )
+                    : fightSubtitle
+                }
+                showHitsTaken={masteryKey === 'footwork'}
                 onFinish={handlePracticeFinish}
-                onExit={() => setPhase('pick')}
+                onExit={backToPick}
               />
             </div>
           </div>
@@ -1272,8 +1325,9 @@ export default function DoufaPractice({
                     biome: fightSubtitle,
                   })}
                 </p>
+                {masteryKey && masteryPanel}
                 {renderDamageRecap(result)}
-                {target && renderPracticeHistory()}
+                {target && !masteryKey && renderPracticeHistory()}
                 {!target && (
                   <ul className='df-stats na-tabular-nums'>
                     <li>
@@ -1325,15 +1379,19 @@ export default function DoufaPractice({
                     )}
                   </div>
                 )}
-                <p className='df-muted'>
-                  {notice || t('试剑台只是练手，拾得的灵石不入库。')}
-                </p>
+                {!masteryKey && (
+                  <p className='df-muted'>
+                    {notice || t('试剑台只是练手，拾得的灵石不入库。')}
+                  </p>
+                )}
                 <div className='df-actions'>
                   <DoufaButton theme='solid' onClick={start}>
                     {t('再来一次')}
                   </DoufaButton>
-                  <DoufaButton onClick={() => setPhase('pick')}>
-                    {t('换个搭配')}
+                  <DoufaButton onClick={backToPick}>
+                    {masteryKey
+                      ? t('wendao.masteryTrials.back')
+                      : t('换个搭配')}
                   </DoufaButton>
                   {onBackToStage && (
                     <DoufaButton onClick={onBackToStage}>
