@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Empty, Input, Spin, Tooltip } from '@douyinfe/semi-ui';
 import {
@@ -104,6 +104,14 @@ const GameDrawer = ({
   children,
 }) => {
   const { t } = useTranslation();
+  const panelRef = useRef(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const previous = document.activeElement;
+    panelRef.current?.focus();
+    return () => previous?.focus();
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || typeof window === 'undefined') return undefined;
@@ -128,6 +136,8 @@ const GameDrawer = ({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={`game-drawer-panel is-${placement}`}
         role='dialog'
         aria-modal='true'

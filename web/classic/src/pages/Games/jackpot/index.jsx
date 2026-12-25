@@ -48,11 +48,12 @@ import './jackpot.css';
 
 // 页面每隔这么久刷新一次奖池；开奖由服务端在刷新时完成。
 const POLL_MS = 2000;
+const MIN_BET = 0.01;
 // 开奖时指针转这么久(与 jackpot.css 里 .jackpot-pointer 的过渡时长一致)、至少转这么多圈，停在抽中的奖券上才公布赢家。
 const SPIN_MS = 3600;
 const SPIN_TURNS = 4;
-// 开奖结果从指针停下起至少展示这么久；之后下一轮有人投入了，就换成下一轮的奖池与倒计时。
-const DRAW_SHOW_MS = SPIN_MS + 8000;
+// 指针停下后展示开奖结果，时间到就切回当前奖池（包括空池）。
+const DRAW_SHOW_MS = 8000;
 const RING_RADIUS = 80;
 const RING_WIDTH = 22;
 // 玩家的颜色依次取用，自己永远是主色；这几种颜色都和主色(蓝)分得清。
@@ -130,6 +131,10 @@ const Jackpot = () => {
     (data) => {
       offsetRef.current = data.server_time - Date.now() / 1000;
       const last = lastRoundRef.current;
+      // 空池的轮号为 0。换轮时丢弃旧金额，避免剩余额度放宽后恢复大额投入。
+      if ((last?.id ?? 0) !== (data.round?.id ?? 0)) {
+        setAmount(MIN_BET);
+      }
       if (last && data.round?.id !== last.id) {
         const result = (data.recent || []).find((item) => item.id === last.id);
         if (result) {
@@ -139,19 +144,9 @@ const Jackpot = () => {
             ...result,
             players: result.stakes || last.players,
             exact: !!result.stakes,
-            shownAt: Date.now(),
           });
           setMessage(null);
         }
-      } else if (data.round?.pot > 0) {
-        // 下一轮已经有人投入：上一轮的开奖结果展示够了，就换成这一轮。
-        setDrawn((current) =>
-          current &&
-          current.id !== data.round.id &&
-          Date.now() - current.shownAt >= DRAW_SHOW_MS
-            ? null
-            : current,
-        );
       }
       lastRoundRef.current = data.round?.pot > 0 ? data.round : null;
       setInfo(data);
@@ -198,39 +193,40 @@ const Jackpot = () => {
   const symbol = info?.symbol || '';
   const rule = info?.rule || {};
   const round = info?.round;
+  const roundId = round?.id ?? 0;
+  const shownRoundId = drawn?.id ?? roundId;
+  const revealed = !!drawn && revealedId === drawn.id;
   const pot = round?.pot || 0;
   const players = round?.players || [];
   const mine = round?.mine || 0;
-  const minBet = 0.01;
   // 投入最多两位小数，按分相减免得浮点误差。
   const room = Math.max(toCoinCents(rule.max_bet) - toCoinCents(mine), 0) / 100;
-  const maxStake = Math.max(room, minBet);
-  const stake = Math.min(Math.max(amount, minBet), maxStake);
+  const maxStake = Math.max(room, MIN_BET);
+  const stake = Math.min(Math.max(amount, MIN_BET), maxStake);
   const serverNow = now + offsetRef.current;
   const secondsLeft = round?.deadline
     ? Math.max(Math.ceil(round.deadline - serverNow), 0)
     : null;
   const closing = secondsLeft === 0;
-  const canEnter =
-    !!info &&
-    !entering &&
-    !closing &&
-    stake >= minBet &&
-    stake <= room &&
-    stake <= (info?.balance || 0);
+  const entryDisabled =
+    !info ||
+    info.enabled === false ||
+    entering ||
+    closing ||
+    (drawn && !revealed) ||
+    shownRoundId !== roundId ||
+    room < MIN_BET;
+  const canEnter = !entryDisabled && stake <= room && stake <= info.balance;
 
   const enter = async () => {
     if (enteringRef.current || !canEnter) return;
+    const entry = { amount: stake, round_id: roundId };
     enteringRef.current = true;
     epochRef.current += 1;
     setEntering(true);
     setMessage(null);
     playSound('chip');
-    const response = await gamePost(
-      '/api/game/jackpot/enter',
-      { amount: stake, round_id: round?.id || 0 },
-      t,
-    );
+    const response = await gamePost('/api/game/jackpot/enter', entry, t);
     if (response.error) {
       const refreshed = await gameGet('/api/game/jackpot', t);
       if (aliveRef.current && refreshed.data) apply(refreshed.data);
@@ -242,15 +238,14 @@ const Jackpot = () => {
       setMessage({ kind: 'error', text: response.error });
       return;
     }
-    apply(response.data);
-    setDrawn(null);
     setMessage({
       kind: 'win',
       text: t('已投入 {{amount}} {{symbol}}', {
-        amount: formatCoins(stake),
+        amount: formatCoins(entry.amount),
         symbol,
       }),
     });
+    apply(response.data);
   };
 
   useWagerShortcut(enter, canEnter);
@@ -262,7 +257,6 @@ const Jackpot = () => {
   const pointer =
     drawn?.exact && drawn.pot > 0 ? (drawn.ticket / drawn.pot) * 360 : null;
   const shownArcs = drawn ? drawnArcs : arcs;
-  const revealed = !!drawn && revealedId === drawn.id;
   if (!drawn || revealed) shownInfoRef.current = info;
   const shownInfo = shownInfoRef.current || info;
 
@@ -289,6 +283,12 @@ const Jackpot = () => {
 
   // 指针停稳揭晓时：自己中奖撒彩带并弹出大奖卡，别人中奖一声落定。倒计时最后 5 秒每秒响一下。
   const revealedShown = revealed ? drawn.id : null;
+  useEffect(() => {
+    if (revealedShown === null) return;
+    const timer = setTimeout(() => setDrawn(null), DRAW_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [revealedShown]);
+
   const drawnOwn = !!drawn?.own;
   const drawnPayout = drawn?.payout || 0;
   const drawnWinnerStake = drawn?.winner_stake || 0;
@@ -498,6 +498,7 @@ const Jackpot = () => {
             <span className='jackpot-pot-unit'>{symbol}</span>
             <span className='jackpot-pot-label'>
               {drawn ? t('上一轮奖池') : t('当前奖池')}
+              {shownRoundId > 0 && ` #${shownRoundId}`}
             </span>
           </div>
         </div>
@@ -511,12 +512,13 @@ const Jackpot = () => {
 
         <div className='game-controls'>
           <BetInput
+            key={roundId}
             value={stake}
-            min={minBet}
+            min={MIN_BET}
             max={maxStake}
             balance={info?.balance}
             symbol={symbol}
-            disabled={entering || closing || room < minBet}
+            disabled={entryDisabled}
             onChange={setAmount}
             label={t('投入')}
           />
