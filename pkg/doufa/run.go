@@ -1,6 +1,10 @@
 package doufa
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 // 秘境斗法的一轮：从第一重往下打，每重 FloorSteps 步。每一步从两三间房里挑一间进去：战斗、精英、宝库(换法宝)、
 // 静修(回血)、祠堂(祝福)；每重最后一步是首领。战斗房由浏览器打、服务端按房间的种子与开局重放操作记录核对(Clear)，
@@ -41,8 +45,7 @@ const (
 // ErrRunAction 表示这一步现在不能做：一轮已经结束、房间没打完、还没挑祝福、选项不存在……
 var ErrRunAction = errors.New("doufa: run action not available")
 
-// floorPool 是一重的敌人与房间：前三重各有自己的一份(第一重迷雾林，第二重赤炎窟，第三重幽冥渊)，更深的重数在前两份里
-// 轮流，强度按重数往上加。
+// floorPool 是一重的敌人与房间，轮换方式由开局时记录的表数决定。
 type floorPool struct {
 	Key      string
 	Rooms    []string
@@ -60,9 +63,69 @@ var floorPools = []floorPool{
 	{Key: "jiuyou", Rooms: []string{"altar", "frost"}, Foes: []string{"nether_hound", "hungry_ghost", "abyss_guard", "soul_eater"}, Elite: "judge", Boss: "patriarch", BossRoom: "altar"},
 }
 
-// cyclePools 是更深的重数轮流用的份数：第四重起照旧迷雾林、赤炎窟轮流，与有幽冥渊之前一样。没记下份数的一轮(有幽冥渊
-// 之前开局的)也只有这两份，第三重照旧是迷雾林，打到一半敌人不变。
+// cyclePools 是旧局轮换用的份数。没记下份数的一轮也只有这两份，第三重照旧是迷雾林。
 const cyclePools = 2
+
+// validateFloorPools 在加载时校验静态表，保证读档选池和进房抽取都有可用的候选项。
+func validateFloorPools(pools []floorPool, c *Content) error {
+	if len(pools) < cyclePools {
+		return fmt.Errorf("floorPools: need at least %d pools, got %d", cyclePools, len(pools))
+	}
+	for _, pool := range pools {
+		if len(pool.Rooms) == 0 {
+			return fmt.Errorf("%s: empty Rooms", pool.Key)
+		}
+		if len(pool.Foes) == 0 {
+			return fmt.Errorf("%s: empty Foes", pool.Key)
+		}
+		for _, room := range pool.Rooms {
+			if !validRoomTemplate(c.Rooms[room], false) {
+				return fmt.Errorf("%s: invalid Rooms template %q", pool.Key, room)
+			}
+		}
+		if !validRoomTemplate(c.Rooms[pool.BossRoom], true) {
+			return fmt.Errorf("%s: invalid BossRoom template %q", pool.Key, pool.BossRoom)
+		}
+		for _, foe := range pool.Foes {
+			if _, ok := c.Foes[foe]; !ok {
+				return fmt.Errorf("%s: unknown Foes entry %q", pool.Key, foe)
+			}
+		}
+		if _, ok := c.Foes[pool.Elite]; !ok {
+			return fmt.Errorf("%s: unknown Elite %q", pool.Key, pool.Elite)
+		}
+		boss, ok := c.Foes[pool.Boss]
+		if !ok || boss.AI != "boss" {
+			return fmt.Errorf("%s: invalid Boss %q, expected boss AI", pool.Key, pool.Boss)
+		}
+		if boss.Boss == nil || *boss.Boss == (BossSpec{}) {
+			return fmt.Errorf("%s: Boss %q has no skills", pool.Key, pool.Boss)
+		}
+		summon := boss.Boss.Summon
+		if summon.Count > 0 || summon.Kind != "" {
+			if _, ok := c.Foes[summon.Kind]; !ok {
+				return fmt.Errorf("%s: Boss %q has unknown summon.kind %q", pool.Key, pool.Boss, summon.Kind)
+			}
+		}
+	}
+	return nil
+}
+
+// freeSpot 只抽边框内的格子，New 需要玩家出生点，首领还需要固定出生点。
+func validRoomTemplate(rows []string, boss bool) bool {
+	if len(rows) < 3 || len(rows[0]) < 3 {
+		return false
+	}
+	var hasPlayer, hasBoss bool
+	for _, row := range rows {
+		if len(row) != len(rows[0]) {
+			return false
+		}
+		hasPlayer = hasPlayer || strings.Contains(row, "P")
+		hasBoss = hasBoss || strings.Contains(row, "B")
+	}
+	return hasPlayer && (!boss || hasBoss)
+}
 
 // RunRoom 是正在打的一间战斗房：浏览器按 Seed 与 Setup 开局，打完提交操作记录；Issued 是发出房间的时间(秒)，
 // 提交时不能早于"帧数 ÷ 60"秒的八成。Hidden 的房间是给页面看的样子(见 Public)，不带种子和开局。

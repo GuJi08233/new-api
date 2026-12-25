@@ -1,8 +1,10 @@
 package doufa
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -129,7 +131,7 @@ func TestRunBossLeadsToTheNextFloor(t *testing.T) {
 	assert.Equal(t, run.Mods(), setup.Mods)
 }
 
-// 第三重是幽冥渊自己的敌人；第四重起照旧迷雾林、赤炎窟轮流。有幽冥渊之前开局、没记份数的一轮第三重仍是迷雾林。
+// 新局按五重轮换，旧局保留开局时的敌人表和地图。
 func TestRunFloorEnemies(t *testing.T) {
 	fresh, err := NewRun(5, "mage", nil)
 	require.NoError(t, err)
@@ -157,25 +159,39 @@ func TestRunFloorEnemies(t *testing.T) {
 			require.NoError(t, err)
 			run.Pools, run.Floor, run.Step, run.Choices = tc.pools, tc.floor, FloorSteps-1, []string{"boss"}
 			require.NoError(t, run.Enter(0, 0))
+			require.NotNil(t, run.Room)
 			assert.Equal(t, [][]Group{{{Foe: tc.boss, N: 1}}}, run.Room.Setup.Waves)
 			assert.Equal(t, tc.room, run.Room.Setup.Room)
 			assert.Equal(t, tc.scale, run.Room.Setup.Scale)
+			_, err = New(run.Room.Seed, run.Room.Setup)
+			require.NoError(t, err)
 		})
 	}
 
-	run, err := NewRun(7, "warrior", nil)
-	require.NoError(t, err)
-	run.Floor, run.Step, run.Choices = 3, 4, []string{"elite"}
-	require.NoError(t, run.Enter(0, 0))
-	assert.Contains(t, floorPools[2].Rooms, run.Room.Setup.Room)
-	waves := run.Room.Setup.Waves
-	require.Len(t, waves, 3)
-	for _, wave := range waves {
-		for _, g := range wave {
-			assert.Contains(t, append(floorPools[2].Foes, floorPools[2].Elite), g.Foe)
-		}
+	// 固定开局种子，校验真实地图和波次，防止同图模拟影响线上抽取。
+	waves := [][]Group{
+		{{Foe: "void_walker", N: 1}, {Foe: "soul_eater", N: 1}, {Foe: "nether_hound", N: 3}},
+		{{Foe: "abyss_guard", N: 1}, {Foe: "nether_hound", N: 2}, {Foe: "hungry_ghost", N: 2}},
+		{{Foe: "void_walker", N: 1}, {Foe: "soul_eater", N: 2}, {Foe: "nether_hound", N: 2}, {Foe: "lich", N: 1}},
 	}
-	assert.Contains(t, waves[len(waves)-1], Group{Foe: "lich", N: 1}, "the elite joins the last wave")
+	for _, tc := range []struct {
+		kind  string
+		step  int
+		waves [][]Group
+	}{
+		{"fight", 1, waves[:2]},
+		{"elite", 4, waves},
+	} {
+		run, err := NewRun(3, "warrior", nil)
+		require.NoError(t, err)
+		run.Floor, run.Step, run.Choices = 3, tc.step, []string{tc.kind}
+		require.NoError(t, run.Enter(0, 0))
+		require.NotNil(t, run.Room)
+		assert.Equal(t, "frost", run.Room.Setup.Room, tc.kind)
+		assert.Equal(t, tc.waves, run.Room.Setup.Waves, tc.kind)
+		_, err = New(run.Room.Seed, run.Room.Setup)
+		require.NoError(t, err)
+	}
 
 	// PoolKey follows floorPools and respects legacy Pools snapshot.
 	poolCases := []struct {
@@ -189,7 +205,9 @@ func TestRunFloorEnemies(t *testing.T) {
 		{len(floorPools), 4, "wanyao"},
 		{len(floorPools), 5, "jiuyou"},
 		{len(floorPools), 6, "mist"},
+		{3, 3, "nether"},
 		{3, 4, "flame"},
+		{2, 3, "mist"},
 		{0, 3, "mist"},
 	}
 	for _, tc := range poolCases {
@@ -297,14 +315,53 @@ func TestRunContentIsKnown(t *testing.T) {
 	for _, w := range content.WeaponPool {
 		assert.Contains(t, content.Weapons, w)
 	}
-	for _, pool := range floorPools {
-		for _, room := range append(pool.Rooms, pool.BossRoom) {
-			assert.Contains(t, content.Rooms, room)
-		}
-		for _, foe := range append(pool.Foes, pool.Elite, pool.Boss) {
-			assert.Contains(t, content.Foes, foe)
-		}
-		assert.Equal(t, "boss", content.Foes[pool.Boss].AI)
+	require.NoError(t, validateFloorPools(floorPools, content))
+	require.NoError(t, validateFloorPools(floorPools[:2], content))
+}
+
+func TestValidateFloorPools(t *testing.T) {
+	for _, pools := range [][]floorPool{nil, floorPools[:1]} {
+		err := validateFloorPools(pools, content)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "floorPools")
+	}
+	cases := []struct {
+		name   string
+		change func(*floorPool, *Content)
+		field  string
+		id     string
+	}{
+		{"empty rooms", func(p *floorPool, _ *Content) { p.Rooms = nil }, "Rooms", ""},
+		{"empty foes", func(p *floorPool, _ *Content) { p.Foes = nil }, "Foes", ""},
+		{"unknown room", func(p *floorPool, _ *Content) { p.Rooms = []string{"missing"} }, "Rooms", "missing"},
+		{"empty template", func(_ *floorPool, c *Content) { c.Rooms["frost"] = nil }, "Rooms", "frost"},
+		{"no interior", func(_ *floorPool, c *Content) { c.Rooms["frost"] = []string{"##", "#P", "##"} }, "Rooms", "frost"},
+		{"ragged rows", func(_ *floorPool, c *Content) { c.Rooms["frost"] = []string{"###", "#P#", "##"} }, "Rooms", "frost"},
+		{"no player", func(_ *floorPool, c *Content) { c.Rooms["frost"] = []string{"###", "#.#", "###"} }, "Rooms", "frost"},
+		{"unknown boss room", func(p *floorPool, _ *Content) { p.BossRoom = "missing" }, "BossRoom", "missing"},
+		{"no boss spawn", func(p *floorPool, c *Content) { c.Rooms[p.BossRoom] = []string{"###", "#P#", "###"} }, "BossRoom", "ruins"},
+		{"unknown foe", func(p *floorPool, _ *Content) { p.Foes = []string{"missing"} }, "Foes", "missing"},
+		{"unknown elite", func(p *floorPool, _ *Content) { p.Elite = "missing" }, "Elite", "missing"},
+		{"unknown boss", func(p *floorPool, _ *Content) { p.Boss = "missing" }, "Boss", "missing"},
+		{"wrong boss AI", func(p *floorPool, _ *Content) { p.Boss = "slime" }, "AI", "slime"},
+		{"missing skills", func(p *floorPool, c *Content) { c.Foes[p.Boss] = FoeSpec{AI: "boss"} }, "skills", "abyss_drake"},
+		{"empty skills", func(p *floorPool, c *Content) { *c.Foes[p.Boss].Boss = BossSpec{} }, "skills", "abyss_drake"},
+		{"unknown summon", func(p *floorPool, c *Content) { c.Foes[p.Boss].Boss.Summon.Kind = "missing" }, "summon.kind", "missing"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pools := slices.Clone(floorPools)
+			var c Content
+			require.NoError(t, common.Unmarshal(contentJSON, &c))
+			tc.change(&pools[2], &c)
+			err := validateFloorPools(pools, &c)
+			require.Error(t, err)
+			assert.ErrorContains(t, err, "nether")
+			assert.ErrorContains(t, err, tc.field)
+			if tc.id != "" {
+				assert.ErrorContains(t, err, tc.id)
+			}
+		})
 	}
 }
 

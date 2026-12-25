@@ -188,6 +188,9 @@ func mustLoadContent() *Content {
 	if err := common.Unmarshal(contentJSON, &c); err != nil {
 		panic(fmt.Sprintf("doufa: content.json: %v", err))
 	}
+	if err := validateFloorPools(floorPools, &c); err != nil {
+		panic(fmt.Sprintf("doufa: content.json: %v", err))
+	}
 	return &c
 }
 
