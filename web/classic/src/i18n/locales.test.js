@@ -651,6 +651,62 @@ describe('Round 18-BB sect patrol bounty locale invariants', () => {
   });
 });
 
+describe('Round 24-CB meridian codex locale invariants', () => {
+  test('all seven locales expose the 63 derived meridian planner strings', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    const prefix = 'wendao.meridianCodex.';
+    const sourceKeys = Object.keys(locales['zh-CN']).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(sourceKeys).toHaveLength(63);
+    const sharedJapanese = {
+      [prefix + 'essence']: '器魂',
+      [prefix + 'realm']: '境界',
+    };
+    for (const lang of LOCALES) {
+      const ownKeys = Object.keys(locales[lang]).filter((key) =>
+        key.startsWith(prefix),
+      );
+      expect(ownKeys.sort(), lang).toEqual([...sourceKeys].sort());
+      for (const key of sourceKeys) {
+        const value = locales[lang][key];
+        const context = `${lang} · ${key}`;
+        expect(typeof value, context).toBe('string');
+        expect(value.trim().length, context).toBeGreaterThan(0);
+        expect(interpolationMultiset(value), context).toEqual(
+          interpolationMultiset(locales['zh-CN'][key]),
+        );
+        const text = value.replace(INTERPOLATION_RE, '');
+        expect(text, context).not.toMatch(/[{}]/);
+        expect(text.trim().length, context).toBeGreaterThan(0);
+        if (lang === 'ja') {
+          expect(value, context).not.toBe(locales.en[key]);
+          expect(text, context).toMatch(
+            /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+          expect(text, context).not.toMatch(
+            /[经脉关库阶锁属灵战总规与图冲达锻]/,
+          );
+          if (sharedJapanese[key]) {
+            expect(value, context).toBe(sharedJapanese[key]);
+          } else {
+            expect(value, context).not.toBe(locales['zh-CN'][key]);
+            expect(value, context).not.toBe(locales['zh-TW'][key]);
+          }
+        } else if (lang === 'zh-TW') {
+          expect(text, context).not.toMatch(
+            /[与为价会余关兽冲决划则动单图处备实属币带库异当态总戏战执据数斗无时显暂权条档没游满灵点状独现经绪缘脉装规计议评费资达还进连鉴锁锻闭阶额鸣]/,
+          );
+        } else if (lang !== 'zh-CN') {
+          expect(value, context).not.toMatch(/\p{Script=Han}/u);
+        }
+      }
+    }
+  });
+});
+
 // Keep the Round 7 key list independent of locale contents and ordering.
 const ROUND7_KEYS = [
   '30秒测伤',

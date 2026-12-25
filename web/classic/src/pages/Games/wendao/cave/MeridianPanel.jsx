@@ -17,24 +17,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
-import { Button, Checkbox } from '@douyinfe/semi-ui';
+import React, { useMemo, useState } from 'react';
 import { Lock, RotateCcw, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CostChips, useSectText } from '../../sect/parts';
 import { useWendaoConfirm } from '../confirm';
 import { activeModsList } from '../doufa/text';
+import MeridianCodexPanel from './MeridianCodexPanel';
+import {
+  meridianEffects,
+  meridianLevel,
+  meridianSpecs,
+  meridianView,
+  validMeridianCost,
+} from './meridian_codex';
 
 // 奇经八脉星图节点坐标(360 × 250 画布)与连线：中轴任督，内环冲带，外环四脉。
 const NODE_LAYOUT = {
-  du: { x: 180, y: 40, short: '督' },
-  ren: { x: 180, y: 210, short: '任' },
-  chong: { x: 100, y: 125, short: '冲' },
-  dai: { x: 260, y: 125, short: '带' },
-  yangqiao: { x: 58, y: 60, short: '阳跷' },
-  yinqiao: { x: 302, y: 60, short: '阴跷' },
-  yangwei: { x: 58, y: 190, short: '阳维' },
-  yinwei: { x: 302, y: 190, short: '阴维' },
+  du: { x: 180, y: 40 },
+  ren: { x: 180, y: 210 },
+  chong: { x: 100, y: 125 },
+  dai: { x: 260, y: 125 },
+  yangqiao: { x: 58, y: 60 },
+  yinqiao: { x: 302, y: 60 },
+  yangwei: { x: 58, y: 190 },
+  yinwei: { x: 302, y: 190 },
 };
 
 const CHANNELS = [
@@ -97,35 +104,18 @@ const getMeridianMeta = (t) => ({
   },
 });
 
-function formatMeridianLevelEffects(t, spec, levelIdx) {
+function formatMeridianEffects(t, source, levelIdx) {
+  const { mods, beast_pct, cultivate_pct, forge_luck_pct } = meridianEffects(
+    source,
+    levelIdx,
+  );
   const parts = [];
-  const mods = spec.level_mods?.[levelIdx];
-  if (mods?.vigor) parts.push(t('生命 +{{n}}', { n: mods.vigor }));
+  if (mods.vigor) parts.push(t('生命 +{{n}}', { n: mods.vigor }));
   parts.push(...activeModsList(mods, t));
-  const beastPct = spec.beast_pct?.[levelIdx] || 0;
-  if (beastPct > 0) parts.push(t('出战灵兽力道 +{{n}}%', { n: beastPct }));
-  const cultPct = spec.cultivate_pct?.[levelIdx] || 0;
-  if (cultPct > 0) parts.push(t('自然闭关 +{{n}}%', { n: cultPct }));
-  const luckPct = spec.forge_luck_pct?.[levelIdx] || 0;
-  if (luckPct > 0) parts.push(t('锻造高品福缘 +{{n}}%', { n: luckPct }));
-  return parts;
-}
-
-function formatSummaryEffects(t, summary) {
-  if (!summary) return [];
-  const parts = [];
-  if (summary.mods?.vigor)
-    parts.push(t('生命 +{{n}}', { n: summary.mods.vigor }));
-  parts.push(...activeModsList(summary.mods, t));
-  if (summary.beast_pct > 0) {
-    parts.push(t('出战灵兽力道 +{{n}}%', { n: summary.beast_pct }));
-  }
-  if (summary.cultivate_pct > 0) {
-    parts.push(t('自然闭关 +{{n}}%', { n: summary.cultivate_pct }));
-  }
-  if (summary.forge_luck_pct > 0) {
-    parts.push(t('锻造高品福缘 +{{n}}%', { n: summary.forge_luck_pct }));
-  }
+  if (beast_pct) parts.push(t('出战灵兽力道 +{{n}}%', { n: beast_pct }));
+  if (cultivate_pct) parts.push(t('自然闭关 +{{n}}%', { n: cultivate_pct }));
+  if (forge_luck_pct)
+    parts.push(t('锻造高品福缘 +{{n}}%', { n: forge_luck_pct }));
   return parts;
 }
 
@@ -147,23 +137,26 @@ const MeridianPanel = React.memo(function MeridianPanel({
   const sectText = useSectText();
   const confirm = useWendaoConfirm();
   const rules = info?.meridian;
-  const specs = rules?.specs || [];
-  const maxLevel = rules?.max_level ?? 3;
-  const resetStone = rules?.reset_stone ?? 100;
-  const resetPillKey = rules?.reset_pill || 'marrow';
+  const view = meridianView({ info, hero, res });
+  const { maxLevel, levels, realm, stone, essence } = view;
+  const specs = useMemo(() => meridianSpecs(view.specs), [view.specs]);
+  const resetStone =
+    Number.isSafeInteger(rules?.reset_stone) && rules.reset_stone > 0
+      ? rules.reset_stone
+      : 100;
+  const resetPillKey =
+    typeof rules?.reset_pill === 'string' ? rules.reset_pill : 'marrow';
 
   const meta = getMeridianMeta(t);
-  const levels = hero?.meridians || hero?.meridian_summary?.levels || {};
-  const summary = hero?.meridian_summary || {
-    levels,
-    total_levels: Object.values(levels).reduce((s, n) => s + (n || 0), 0),
-    max_levels: specs.length * maxLevel,
-    spent_essence: 0,
-    mods: {},
-    cultivate_pct: 0,
-    beast_pct: 0,
-    forge_luck_pct: 0,
-  };
+  const summary = hero?.meridian_summary;
+  const total = specs.reduce(
+    (sum, spec) => sum + meridianLevel(levels[spec.id], maxLevel),
+    0,
+  );
+  const capacity = specs.length * maxLevel;
+  const spent = Number.isSafeInteger(summary?.spent_essence)
+    ? Math.max(0, summary.spent_essence)
+    : 0;
 
   const [selectedId, setSelectedId] = useState(() => specs[0]?.id || 'ren');
   const [usePill, setUsePill] = useState(false);
@@ -173,30 +166,27 @@ const MeridianPanel = React.memo(function MeridianPanel({
   }
 
   const selected = specs.find((s) => s.id === selectedId) || specs[0];
-  const selMeta = meta[selected.id] || {
-    name: selected.id,
-    title: '',
-    desc: '',
-  };
-  const selLevel = levels[selected.id] || 0;
-  const realm = hero?.realm ?? 0;
-  const essence = hero?.essence ?? 0;
-  const stone = res?.stone ?? 0;
-  const marrowCount = pills?.[resetPillKey] ?? 0;
+  const selMeta = meta[selected.id];
+  const selLevel = meridianLevel(levels[selected.id], maxLevel);
+  const pillsAvailable = pills?.[resetPillKey];
+  const marrowCount = Number.isSafeInteger(pillsAvailable)
+    ? Math.max(0, pillsAvailable)
+    : 0;
   const effectiveUsePill = usePill && marrowCount > 0;
 
   const selLocked = realm < selected.min_realm;
   const selMaxed = selLevel >= maxLevel;
-  const nextCost = !selMaxed ? selected.costs?.[selLevel] : null;
+  const nextCost = Array.isArray(selected.costs)
+    ? selected.costs[selLevel]
+    : null;
   const canAffordOpen =
-    Boolean(nextCost) &&
-    stone >= (nextCost.stone || 0) &&
-    essence >= (nextCost.essence || 0);
+    validMeridianCost(nextCost) &&
+    stone >= nextCost.stone &&
+    essence >= nextCost.essence;
 
-  const summaryChips = formatSummaryEffects(t, summary);
+  const summaryChips = formatMeridianEffects(t, summary);
   const canReset =
-    summary.total_levels > 0 &&
-    (effectiveUsePill ? marrowCount >= 1 : stone >= resetStone);
+    total > 0 && (effectiveUsePill ? marrowCount >= 1 : stone >= resetStone);
 
   const handleOpen = async () => {
     if (busy || selLocked || selMaxed || !canAffordOpen) return;
@@ -209,7 +199,9 @@ const MeridianPanel = React.memo(function MeridianPanel({
   const handleReset = () => {
     if (busy || !canReset) return;
     const snapshot = Object.fromEntries(
-      Object.entries(levels).filter(([, level]) => level > 0),
+      specs
+        .map(({ id }) => [id, meridianLevel(levels[id], maxLevel)])
+        .filter(([, level]) => level > 0),
     );
     const costLabel = effectiveUsePill
       ? t('1 颗洗髓丹（免灵石）')
@@ -219,9 +211,9 @@ const MeridianPanel = React.memo(function MeridianPanel({
       content: t(
         '将清空当前已贯通的全部 {{levels}} 重经脉，消耗 {{cost}}，并全额返还已投入的 {{essence}} 器魂。是否继续？',
         {
-          levels: summary.total_levels,
+          levels: total,
           cost: costLabel,
-          essence: summary.spent_essence,
+          essence: spent,
         },
       ),
       okText: t('确认散功'),
@@ -234,10 +226,7 @@ const MeridianPanel = React.memo(function MeridianPanel({
     });
   };
 
-  const dantianGlow = Math.min(
-    1,
-    summary.total_levels / Math.max(summary.max_levels || 24, 1),
-  );
+  const dantianGlow = total / capacity;
 
   return (
     <div className='mr-panel' data-testid='meridian-panel'>
@@ -256,14 +245,14 @@ const MeridianPanel = React.memo(function MeridianPanel({
           </strong>
           <span className='mr-summary-count na-tabular-nums'>
             {t('已贯通 {{n}} / {{max}} 重', {
-              n: summary.total_levels,
-              max: summary.max_levels,
+              n: total,
+              max: capacity,
             })}
           </span>
           <span className='mr-summary-ess na-tabular-nums'>
             {t('器魂 {{have}} · 已投 {{spent}}', {
               have: essence,
-              spent: summary.spent_essence,
+              spent,
             })}
           </span>
         </div>
@@ -281,6 +270,8 @@ const MeridianPanel = React.memo(function MeridianPanel({
           </span>
         )}
       </div>
+
+      <MeridianCodexPanel {...view} />
 
       {/* 奇经八脉水墨星图 */}
       <div className='mr-chart-wrap'>
@@ -325,8 +316,8 @@ const MeridianPanel = React.memo(function MeridianPanel({
           {CHANNELS.map(([a, b]) => {
             const pA = NODE_LAYOUT[a];
             const pB = NODE_LAYOUT[b];
-            const lvA = levels[a] || 0;
-            const lvB = levels[b] || 0;
+            const lvA = meridianLevel(levels[a], maxLevel);
+            const lvB = meridianLevel(levels[b], maxLevel);
             const cls =
               lvA > 0 && lvB > 0
                 ? 'mr-channel is-linked'
@@ -362,7 +353,10 @@ const MeridianPanel = React.memo(function MeridianPanel({
           {specs.map((spec) => {
             const pos = NODE_LAYOUT[spec.id];
             if (!pos) return null;
-            const lv = levels[spec.id] || 0;
+            const lv = meridianLevel(levels[spec.id], maxLevel);
+            const short = t(`wendao.meridianResonance.node.${spec.id}`, {
+              defaultValue: meta[spec.id].name,
+            });
             const locked = realm < spec.min_realm;
             const isSelected = spec.id === selected.id;
             const nodeCls = [
@@ -392,12 +386,19 @@ const MeridianPanel = React.memo(function MeridianPanel({
                   }
                 }}
               >
+                <circle r='36' fill='transparent' />
                 {isSelected && (
                   <circle r='24' className='mr-node-halo' fill='none' />
                 )}
                 <circle r='18' className='mr-node-disc' />
-                <text y='4' textAnchor='middle' className='mr-node-label'>
-                  {pos.short}
+                <text
+                  y='4'
+                  textAnchor='middle'
+                  className='mr-node-label'
+                  textLength={short.length > 3 ? 30 : undefined}
+                  lengthAdjust='spacingAndGlyphs'
+                >
+                  {short}
                 </text>
                 <text y='31' textAnchor='middle' className='mr-node-pips'>
                   {locked ? t('锁') : renderPips(lv, maxLevel)}
@@ -436,7 +437,7 @@ const MeridianPanel = React.memo(function MeridianPanel({
             const lvNum = idx + 1;
             const achieved = selLevel >= lvNum;
             const isNext = selLevel === idx;
-            const effs = formatMeridianLevelEffects(t, selected, idx);
+            const effs = formatMeridianEffects(t, selected, idx);
             return (
               <div
                 key={lvNum}
@@ -465,6 +466,10 @@ const MeridianPanel = React.memo(function MeridianPanel({
             <span className='mr-max-note'>
               {t('此脉已修至圆满（{{max}}/{{max}} 重）', { max: maxLevel })}
             </span>
+          ) : !validMeridianCost(nextCost) ? (
+            <span className='mr-lock-note'>
+              {t('wendao.meridianCodex.unavailable')}
+            </span>
           ) : (
             <>
               <div className='mr-cost-preview'>
@@ -478,15 +483,15 @@ const MeridianPanel = React.memo(function MeridianPanel({
                   })}
                 </span>
               </div>
-              <Button
-                size='small'
-                theme='solid'
+              <button
+                type='button'
+                className='mr-action'
                 disabled={busy || !canAffordOpen}
                 data-testid='meridian-open-btn'
                 onClick={handleOpen}
               >
                 {t('贯通此脉')}
-              </Button>
+              </button>
             </>
           )}
         </div>
@@ -495,8 +500,8 @@ const MeridianPanel = React.memo(function MeridianPanel({
       {/* 八脉快捷列表 */}
       <div className='mr-grid'>
         {specs.map((spec) => {
-          const itemMeta = meta[spec.id] || { name: spec.id, title: '' };
-          const lv = levels[spec.id] || 0;
+          const itemMeta = meta[spec.id];
+          const lv = meridianLevel(levels[spec.id], maxLevel);
           const locked = realm < spec.min_realm;
           const isSelected = spec.id === selected.id;
           return (
@@ -522,8 +527,8 @@ const MeridianPanel = React.memo(function MeridianPanel({
                         sectText.realms[spec.min_realm] || `${spec.min_realm}`,
                     })
                   : lv > 0
-                    ? formatMeridianLevelEffects(t, spec, lv - 1).join(' · ')
-                    : formatMeridianLevelEffects(t, spec, 0).join(' · ')}
+                    ? formatMeridianEffects(t, spec, lv - 1).join(' · ')
+                    : formatMeridianEffects(t, spec, 0).join(' · ')}
               </span>
             </button>
           );
@@ -533,34 +538,36 @@ const MeridianPanel = React.memo(function MeridianPanel({
       {/* 散功重修 */}
       <div className='mr-reset-bar' data-testid='meridian-reset-bar'>
         <div className='mr-reset-info'>
-          <Checkbox
-            checked={effectiveUsePill}
-            disabled={busy || marrowCount < 1}
-            onChange={(e) => setUsePill(e.target.checked)}
-          >
+          <label className='mr-pill'>
+            <input
+              type='checkbox'
+              checked={effectiveUsePill}
+              disabled={busy || marrowCount < 1}
+              onChange={(e) => setUsePill(e.target.checked)}
+            />
             {t('使用洗髓丹重修（剩 {{n}}，免灵石）', { n: marrowCount })}
-          </Checkbox>
+          </label>
           <span className='jn-muted na-tabular-nums'>
             {effectiveUsePill
               ? t('本次消耗 1 颗洗髓丹，返还 {{n}} 器魂', {
-                  n: summary.spent_essence,
+                  n: spent,
                 })
               : t('本次消耗 {{stone}} 灵石，返还 {{ess}} 器魂', {
                   stone: resetStone,
-                  ess: summary.spent_essence,
+                  ess: spent,
                 })}
           </span>
         </div>
-        <Button
-          size='small'
-          type='danger'
-          icon={<RotateCcw size={13} />}
+        <button
+          type='button'
+          className='mr-action is-reset'
           disabled={busy || !canReset}
           data-testid='meridian-reset-btn'
           onClick={handleReset}
         >
+          <RotateCcw size={14} aria-hidden />
           {t('散功重修（返还全部器魂）')}
-        </Button>
+        </button>
       </div>
     </div>
   );

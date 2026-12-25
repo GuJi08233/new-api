@@ -1,0 +1,349 @@
+{
+  "meridian": {
+    "max_level": 3,
+    "reset_stone": 100,
+    "reset_pill": "marrow",
+    "specs": [
+      {
+        "id": "ren",
+        "tier": 0,
+        "min_realm": 0,
+        "costs": [
+          {
+            "stone": 120,
+            "essence": 15
+          },
+          {
+            "stone": 260,
+            "essence": 35
+          },
+          {
+            "stone": 480,
+            "essence": 65
+          }
+        ],
+        "level_mods": [
+          {
+            "regen": 8,
+            "vigor": 12
+          },
+          {
+            "regen": 16,
+            "vigor": 24
+          },
+          {
+            "regen": 24,
+            "vigor": 36
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "du",
+        "tier": 0,
+        "min_realm": 0,
+        "costs": [
+          {
+            "stone": 120,
+            "essence": 15
+          },
+          {
+            "stone": 260,
+            "essence": 35
+          },
+          {
+            "stone": 480,
+            "essence": 65
+          }
+        ],
+        "level_mods": [
+          {
+            "damage": 6,
+            "reach": 6
+          },
+          {
+            "damage": 12,
+            "reach": 12
+          },
+          {
+            "damage": 18,
+            "reach": 18
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "chong",
+        "tier": 0,
+        "min_realm": 1,
+        "costs": [
+          {
+            "stone": 180,
+            "essence": 20
+          },
+          {
+            "stone": 360,
+            "essence": 45
+          },
+          {
+            "stone": 640,
+            "essence": 80
+          }
+        ],
+        "level_mods": [
+          {
+            "speed": 5,
+            "dodge": 6
+          },
+          {
+            "speed": 10,
+            "dodge": 12
+          },
+          {
+            "speed": 15,
+            "dodge": 18
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "dai",
+        "tier": 0,
+        "min_realm": 1,
+        "costs": [
+          {
+            "stone": 180,
+            "essence": 20
+          },
+          {
+            "stone": 360,
+            "essence": 45
+          },
+          {
+            "stone": 640,
+            "essence": 80
+          }
+        ],
+        "level_mods": [
+          {
+            "haste": 5
+          },
+          {
+            "haste": 10,
+            "ward": 1
+          },
+          {
+            "haste": 15,
+            "ward": 2
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "yangqiao",
+        "tier": 1,
+        "min_realm": 2,
+        "costs": [
+          {
+            "stone": 320,
+            "essence": 40
+          },
+          {
+            "stone": 620,
+            "essence": 80
+          },
+          {
+            "stone": 1050,
+            "essence": 135
+          }
+        ],
+        "level_mods": [
+          {
+            "damage": 5,
+            "haste": 6
+          },
+          {
+            "damage": 10,
+            "haste": 12,
+            "pierce": 1
+          },
+          {
+            "damage": 15,
+            "haste": 18,
+            "pierce": 1
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "yinqiao",
+        "tier": 1,
+        "min_realm": 2,
+        "costs": [
+          {
+            "stone": 320,
+            "essence": 40
+          },
+          {
+            "stone": 620,
+            "essence": 80
+          },
+          {
+            "stone": 1050,
+            "essence": 135
+          }
+        ],
+        "level_mods": [
+          {
+            "regen": 12,
+            "focus": 7
+          },
+          {
+            "regen": 24,
+            "focus": 14
+          },
+          {
+            "regen": 36,
+            "focus": 21
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "yangwei",
+        "tier": 1,
+        "min_realm": 3,
+        "costs": [
+          {
+            "stone": 480,
+            "essence": 60
+          },
+          {
+            "stone": 900,
+            "essence": 115
+          },
+          {
+            "stone": 1500,
+            "essence": 190
+          }
+        ],
+        "level_mods": [
+          {
+            "damage": 4,
+            "vigor": 20
+          },
+          {
+            "damage": 8,
+            "vigor": 40
+          },
+          {
+            "damage": 12,
+            "vigor": 60
+          }
+        ],
+        "cultivate_pct": [0, 0, 0],
+        "beast_pct": [15, 30, 45],
+        "forge_luck_pct": [0, 0, 0]
+      },
+      {
+        "id": "yinwei",
+        "tier": 1,
+        "min_realm": 3,
+        "costs": [
+          {
+            "stone": 480,
+            "essence": 60
+          },
+          {
+            "stone": 900,
+            "essence": 115
+          },
+          {
+            "stone": 1500,
+            "essence": 190
+          }
+        ],
+        "level_mods": [{}, {}, {}],
+        "cultivate_pct": [10, 20, 30],
+        "beast_pct": [0, 0, 0],
+        "forge_luck_pct": [4, 8, 12]
+      }
+    ]
+  },
+  "meridian_resonance": {
+    "target": 3,
+    "rules": [
+      {
+        "id": "rendu",
+        "required": ["ren", "du"],
+        "target": 3,
+        "nascent": {
+          "cultivate_pct": 5
+        },
+        "grand": {
+          "cultivate_pct": 10
+        },
+        "summary": "任督相接，洞府吐纳更稳"
+      },
+      {
+        "id": "chongdai",
+        "required": ["chong", "dai"],
+        "target": 3,
+        "nascent": {
+          "travel_pct": 5
+        },
+        "grand": {
+          "travel_pct": 10
+        },
+        "summary": "冲带环抱，游历灵石更丰"
+      },
+      {
+        "id": "yinyang",
+        "required": ["yangqiao", "yinqiao"],
+        "target": 3,
+        "nascent": {
+          "feed_exp_pct": 5,
+          "basin_pct": 5
+        },
+        "grand": {
+          "feed_exp_pct": 10,
+          "basin_pct": 10
+        },
+        "summary": "阴阳相济，灵兽与灵韵同养"
+      },
+      {
+        "id": "grand_cycle",
+        "required": [
+          "ren",
+          "du",
+          "chong",
+          "dai",
+          "yangqiao",
+          "yinqiao",
+          "yangwei",
+          "yinwei"
+        ],
+        "target": 3,
+        "nascent": {
+          "cultivate_pct": 5
+        },
+        "grand": {
+          "cultivate_pct": 10
+        },
+        "summary": "奇经俱通，周天宗师印记"
+      }
+    ]
+  }
+}

@@ -53,6 +53,7 @@ test.each([
     ':is(button, summary)',
   ],
   ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
+  ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control) => {
@@ -65,6 +66,13 @@ test.each([
     for (const file of [component + '.jsx', name + '.js', name + '.test.jsx']) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
+      if (file.endsWith('.test.jsx')) {
+        expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+      } else {
+        expect(source, file).not.toMatch(
+          /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
+        );
+      }
     }
     const css = parse(readFileSync(join(directory, name + '.css'), 'utf8'));
     const panel = {};
@@ -87,7 +95,7 @@ test.each([
   },
 );
 
-test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
@@ -118,6 +126,10 @@ test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/gear_set_codex.test.jsx',
+    'wendao/cave/MeridianPanel.jsx',
+    'wendao/cave/MeridianCodexPanel.jsx',
+    'wendao/cave/meridian_codex.js',
+    'wendao/cave/meridian_codex.test.jsx',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',
@@ -295,6 +307,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
+    'wendao/cave/MeridianCodexPanel.jsx',
+    'wendao/cave/meridian_codex.js',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',

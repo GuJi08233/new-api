@@ -1,0 +1,202 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-mc-panel {
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 40%, var(--wd-line-2));
+  border-radius: 13px;
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 56%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.wd-mc-panel button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-mc-panel button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.wd-mc-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.wd-mc-toggle svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+
+.wd-mc-toggle strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 16px var(--wd-serif);
+}
+
+.wd-mc-body,
+.wd-mc-grid,
+.wd-mc-card,
+.wd-mc-resonance-plan,
+.wd-mc-recommendations,
+.wd-mc-plan-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+
+.wd-mc-body {
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.wd-mc-note,
+.wd-mc-stock,
+.wd-mc-card,
+.wd-mc-resonance-plan {
+  padding: 9px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+
+.wd-mc-note {
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 3px 9px 9px 3px;
+  font-size: 13px;
+}
+
+.wd-mc-stock,
+.wd-mc-row,
+.wd-mc-materials,
+.wd-mc-recommendation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-mc-stock,
+.wd-mc-row {
+  justify-content: space-between;
+}
+
+.wd-mc-number {
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+.wd-mc-materials span {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--wd-paper-2);
+}
+
+.wd-mc-good {
+  color: var(--wd-jade);
+  font-weight: 700;
+}
+
+.wd-mc-short {
+  color: var(--wd-red);
+  font-weight: 600;
+}
+
+.wd-mc-muted {
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-mc-card p,
+.wd-mc-resonance-plan p {
+  margin: 0;
+}
+
+.wd-mc-recommendation {
+  align-items: baseline;
+  padding: 5px 0;
+  border-block-end: 1px solid var(--wd-line);
+}
+
+.wd-mc-recommendation:last-child {
+  border-block-end: 0;
+}
+
+.wd-mc-recommendation strong {
+  max-width: 100%;
+  color: var(--wd-gold);
+}
+
+.wd-mc-recommendation span {
+  flex: 1 1 8em;
+}
+
+.wd-mc-plan-steps {
+  padding-block-start: 3px;
+  border-block-start: 1px dashed var(--wd-line-2);
+  color: var(--wd-ink-2);
+}
+
+.wd-mc-chain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-block-start: 4px;
+  border-block-start: 1px dashed var(--wd-line-2);
+}
+
+.wd-mc-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wd-mc-card.is-locked {
+  background: color-mix(in srgb, var(--wd-paper-2) 75%, var(--wd-line));
+}
+
+.wd-mc-card.is-maxed {
+  border-color: color-mix(in srgb, var(--wd-jade) 45%, var(--wd-line));
+}
+
+@container (max-width: 520px) {
+  .wd-mc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

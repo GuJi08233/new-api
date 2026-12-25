@@ -32,6 +32,8 @@ import DaoTitlePanel from './DaoTitlePanel';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
+import MeridianCodexPanel from './cave/MeridianCodexPanel';
+import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import GearRatingCard from './journey/GearRatingCard';
 import RealmCompassCard from './journey/RealmCompassCard';
@@ -257,4 +259,90 @@ test('刷新报价、忙碌状态或操作回调后，珍宝阁只提交最新�
   } finally {
     act(() => tree?.unmount());
   }
+});
+
+test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父级时钟', () => {
+  let reads = 0;
+  const spec = {
+    id: 'ren',
+    min_realm: 0,
+    get costs() {
+      reads++;
+      return [
+        { stone: 120, essence: 15 },
+        { stone: 260, essence: 35 },
+        { stone: 480, essence: 65 },
+      ];
+    },
+    level_mods: [{ vigor: 12 }, { vigor: 24 }, { vigor: 36 }],
+  };
+  const info = { meridian: { max_level: 3, specs: [spec] } };
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  function Parent({ stone }) {
+    const time = useWendaoNow();
+    const view = meridianView({
+      info,
+      hero: { ...hero, realm: 0, essence: 15, now: time },
+      res: { stone, herb: time },
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <MeridianCodexPanel {...view} />
+      </>
+    );
+  }
+  const page = (stone) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(120));
+    });
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'meridian-codex-panel' });
+    const toggle = () =>
+      act(() => panel().findByType('button').props.onClick());
+    for (const expanded of [false, true]) {
+      if (expanded) toggle();
+      expect(panel().findByType('button').props['aria-expanded']).toBe(
+        expanded,
+      );
+      if (expanded) expect(reads).toBeGreaterThan(0);
+      else expect(reads).toBe(0);
+      const props = panel().props;
+      const before = reads;
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(panel().props).toBe(props);
+      expect(reads).toBe(before);
+      expect(listeners.size).toBe(1);
+    }
+    expect(JSON.stringify(tree.toJSON())).toContain('Ready now');
+    act(() => tree.update(page(119)));
+    expect(JSON.stringify(tree.toJSON())).toContain('Missing 1');
+    toggle();
+    const before = reads;
+    act(() => tree.update(page(0)));
+    expect(reads).toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
 });

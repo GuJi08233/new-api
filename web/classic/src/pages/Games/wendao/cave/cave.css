@@ -1858,6 +1858,8 @@
 
 /* ---------- 奇经八脉星图与经脉面板 ---------- */
 .mr-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1965,6 +1967,10 @@
   cursor: pointer;
   outline: none;
 }
+.mr-node:focus-visible .mr-node-disc {
+  stroke: var(--wd-red);
+  stroke-width: 3px;
+}
 .mr-node-halo {
   stroke: var(--wd-red, #b83b2e);
   stroke-width: 1.8;
@@ -2040,6 +2046,7 @@
 }
 .mr-detail-title {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -2155,6 +2162,8 @@
   gap: 6px;
 }
 .mr-card {
+  min-height: 44px;
+  min-width: 44px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -2182,6 +2191,7 @@
 }
 .mr-card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
@@ -2198,6 +2208,44 @@
   color: var(--wd-ink-3);
   font-size: 11px;
   line-height: 1.35;
+}
+.mr-action,
+.mr-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mr-pill {
+  justify-content: flex-start;
+  accent-color: var(--wd-jade);
+}
+.mr-action {
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--wd-jade);
+  color: var(--wd-paper);
+  font-weight: 600;
+  white-space: normal;
+}
+.mr-action.is-reset {
+  border-color: var(--wd-red);
+  color: var(--wd-red);
+  background: var(--wd-paper);
+}
+.mr-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.mr-action svg,
+.mr-pill input {
+  flex: none;
 }
 .mr-reset-bar {
   display: flex;

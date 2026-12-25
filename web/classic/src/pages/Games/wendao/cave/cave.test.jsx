@@ -24,6 +24,7 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 
 import { WendaoClockContext } from '../context';
+import meridianRules from './meridian_rules.fixture.json';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -294,132 +295,7 @@ function makeCaveInfo() {
       ],
       baits: [{ key: 'plain', cost: { herb: 20 }, fox_pct: 0 }],
     },
-    meridian: {
-      max_level: 3,
-      reset_stone: 100,
-      reset_pill: 'marrow',
-      specs: [
-        {
-          id: 'ren',
-          tier: 0,
-          min_realm: 0,
-          costs: [
-            { stone: 120, essence: 15 },
-            { stone: 260, essence: 35 },
-            { stone: 480, essence: 65 },
-          ],
-          level_mods: [
-            { vigor: 12, regen: 8 },
-            { vigor: 24, regen: 16 },
-            { vigor: 36, regen: 24 },
-          ],
-        },
-        {
-          id: 'du',
-          tier: 0,
-          min_realm: 0,
-          costs: [
-            { stone: 120, essence: 15 },
-            { stone: 260, essence: 35 },
-            { stone: 480, essence: 65 },
-          ],
-          level_mods: [
-            { damage: 6, reach: 6 },
-            { damage: 12, reach: 12 },
-            { damage: 18, reach: 18 },
-          ],
-        },
-        {
-          id: 'chong',
-          tier: 0,
-          min_realm: 1,
-          costs: [
-            { stone: 180, essence: 20 },
-            { stone: 360, essence: 45 },
-            { stone: 640, essence: 80 },
-          ],
-          level_mods: [
-            { speed: 5, dodge: 6 },
-            { speed: 10, dodge: 12 },
-            { speed: 15, dodge: 18 },
-          ],
-        },
-        {
-          id: 'dai',
-          tier: 0,
-          min_realm: 1,
-          costs: [
-            { stone: 180, essence: 20 },
-            { stone: 360, essence: 45 },
-            { stone: 640, essence: 80 },
-          ],
-          level_mods: [
-            { haste: 5 },
-            { haste: 10, ward: 1 },
-            { haste: 15, ward: 2 },
-          ],
-        },
-        {
-          id: 'yangqiao',
-          tier: 1,
-          min_realm: 2,
-          costs: [
-            { stone: 320, essence: 40 },
-            { stone: 620, essence: 80 },
-            { stone: 1050, essence: 135 },
-          ],
-          level_mods: [
-            { damage: 5, haste: 6 },
-            { damage: 10, haste: 12, pierce: 1 },
-            { damage: 15, haste: 18, pierce: 1 },
-          ],
-        },
-        {
-          id: 'yinqiao',
-          tier: 1,
-          min_realm: 2,
-          costs: [
-            { stone: 320, essence: 40 },
-            { stone: 620, essence: 80 },
-            { stone: 1050, essence: 135 },
-          ],
-          level_mods: [
-            { focus: 7, regen: 12 },
-            { focus: 14, regen: 24 },
-            { focus: 21, regen: 36 },
-          ],
-        },
-        {
-          id: 'yangwei',
-          tier: 1,
-          min_realm: 3,
-          costs: [
-            { stone: 480, essence: 60 },
-            { stone: 900, essence: 115 },
-            { stone: 1500, essence: 190 },
-          ],
-          level_mods: [
-            { vigor: 20, damage: 4 },
-            { vigor: 40, damage: 8 },
-            { vigor: 60, damage: 12 },
-          ],
-          beast_pct: [15, 30, 45],
-        },
-        {
-          id: 'yinwei',
-          tier: 1,
-          min_realm: 3,
-          costs: [
-            { stone: 480, essence: 60 },
-            { stone: 900, essence: 115 },
-            { stone: 1500, essence: 190 },
-          ],
-          level_mods: [{}, {}, {}],
-          cultivate_pct: [10, 20, 30],
-          forge_luck_pct: [4, 8, 12],
-        },
-      ],
-    },
+    ...meridianRules,
   };
 }
 
@@ -831,6 +707,18 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(
       rendered.root.findByProps({ 'data-testid': 'meridian-resonance-panel' }),
     ).toBeTruthy();
+
+    const planner = rendered.root.findByProps({
+      'data-testid': 'meridian-codex-toggle',
+    });
+    expect(planner.props['aria-expanded']).toBe(false);
+    await act(async () => planner.props.onClick());
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'meridian-codex-channel-yinwei',
+      }),
+    ).toHaveLength(1);
+    expect(actFn).not.toHaveBeenCalled();
 
     // 默认选中 ren（1/3 重），点击「贯通此脉」触发 open_meridian
     const openBtn = rendered.root.findByProps({

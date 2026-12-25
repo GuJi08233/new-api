@@ -19,26 +19,16 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  DEFAULT_RESONANCE_RULES,
+  MAX_MERIDIAN_LEVEL as LEVEL_MAX,
+  meridianLevel,
+  meridianView,
+  resonanceAt,
+  resonanceBonus,
+  totalResonanceBonus,
+} from './meridian_codex';
 import './meridian_resonance.css';
-
-const SET_ORDER = [
-  { id: 'rendu', required: ['ren', 'du'] },
-  { id: 'chongdai', required: ['chong', 'dai'] },
-  { id: 'yinyang', required: ['yangqiao', 'yinqiao'] },
-  {
-    id: 'grand_cycle',
-    required: [
-      'ren',
-      'du',
-      'chong',
-      'dai',
-      'yangqiao',
-      'yinqiao',
-      'yangwei',
-      'yinwei',
-    ],
-  },
-];
 
 const NODE_LAYOUT = {
   du: { x: 210, y: 34, label: 'du' },
@@ -68,77 +58,58 @@ const LINKS = [
   ['yinwei', 'ren'],
 ];
 
-const LEVEL_MAX = 3;
-
-// 仅在旧响应缺少图谱时按已知八脉补全。进度取所需经脉的最低重数。
-const derivedSet = ({ id, required }, levels) => {
-  const progress = Math.min(...required.map((key) => levels[key]));
-  const grand = progress === LEVEL_MAX;
-  const bonus = {};
-  if (progress > 0) {
-    const pct = grand ? 10 : 5;
-    if (id === 'chongdai') {
-      bonus.travel_pct = pct;
-    } else if (id === 'yinyang') {
-      bonus.feed_exp_pct = pct;
-      bonus.basin_pct = pct;
-    } else {
-      bonus.cultivate_pct = pct;
-    }
-  }
-  return {
-    id,
-    required,
-    progress,
-    target: LEVEL_MAX,
-    state: grand ? 'grand' : progress > 0 ? 'nascent' : 'locked',
-    master: id === 'grand_cycle' && grand,
-    bonus,
-  };
-};
-
+// 旧存档或不完整的响应按八脉等级推导，正常响应仍保留服务端下发的阶段和加成。
 const resolveResonance = (hero) => {
-  const raw = hero?.meridians ?? hero?.meridian_summary?.levels ?? {};
+  const raw = meridianView({ hero }).levels;
   const levels = {};
   for (const id of Object.keys(NODE_LAYOUT)) {
-    const value = Number(raw[id]);
-    levels[id] = Number.isFinite(value)
-      ? Math.min(Math.max(Math.trunc(value), 0), LEVEL_MAX)
-      : 0;
+    levels[id] = meridianLevel(raw[id]);
   }
   const current = hero?.meridian_resonance ?? hero?.sheet?.meridian_resonance;
-  const byId = new Map((current?.sets ?? []).map((set) => [set.id, set]));
-  const sets = SET_ORDER.map((definition) => {
-    const set = byId.get(definition.id);
-    if (!set) return derivedSet(definition, levels);
-    return set.required?.length
-      ? set
-      : { ...set, required: definition.required };
+  const supplied = Array.isArray(current?.sets) ? current.sets : [];
+  const sets = DEFAULT_RESONANCE_RULES.map((rule) => {
+    const { id, required, target } = rule;
+    const set = supplied.find((item) => item?.id === id);
+    const progress = Math.min(...required.map((key) => levels[key]));
+    const valid =
+      set?.target === target &&
+      Number.isInteger(set.progress) &&
+      set.progress >= 0 &&
+      set.progress <= target &&
+      ['locked', 'nascent', 'grand'].includes(set.state);
+    if (valid) {
+      return { ...set, required, bonus: resonanceBonus(set.bonus) };
+    }
+    const { state, bonus } = resonanceAt(rule, progress);
+    return {
+      id,
+      required,
+      target,
+      progress,
+      state,
+      bonus,
+      master: id === 'grand_cycle' && state === 'grand',
+    };
   });
-  const summary =
-    current?.summary ||
-    sets.reduce(
-      (result, set) => ({
-        cultivate_pct: result.cultivate_pct + (set.bonus?.cultivate_pct || 0),
-        travel_pct: result.travel_pct + (set.bonus?.travel_pct || 0),
-        feed_exp_pct: result.feed_exp_pct + (set.bonus?.feed_exp_pct || 0),
-        basin_pct: result.basin_pct + (set.bonus?.basin_pct || 0),
-      }),
-      { cultivate_pct: 0, travel_pct: 0, feed_exp_pct: 0, basin_pct: 0 },
-    );
+  const suppliedSummary = resonanceBonus(current?.summary);
+  const summary = Object.keys(suppliedSummary).length
+    ? suppliedSummary
+    : totalResonanceBonus(sets);
+  const max = Object.keys(levels).length * LEVEL_MAX;
+  const total = current?.total_level ?? current?.total_levels;
   return {
     levels,
     sets,
     summary,
     total_level:
-      current?.total_level ??
-      current?.total_levels ??
-      Object.values(levels).reduce((n, level) => n + level, 0),
-    max_level:
-      current?.max_level ??
-      current?.max_levels ??
-      Object.keys(NODE_LAYOUT).length * LEVEL_MAX,
-    master: current?.master ?? sets.some((set) => set.master),
+      Number.isInteger(total) && total >= 0 && total <= max
+        ? total
+        : Object.values(levels).reduce((n, level) => n + level, 0),
+    max_level: max,
+    master:
+      typeof current?.master === 'boolean'
+        ? current.master
+        : sets.some((set) => set.master),
   };
 };
 

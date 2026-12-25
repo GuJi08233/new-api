@@ -213,7 +213,7 @@ test('散功按打开确认时的全部已开经脉提交，过期后关闭弹�
   );
   await act(async () => {
     byId('meridian-reset-bar')
-      .findByType('label')
+      .findByType('input')
       .props.onChange({ target: { checked: true } });
   });
   await click(byId('meridian-reset-btn'));
