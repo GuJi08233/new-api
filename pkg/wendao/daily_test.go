@@ -111,6 +111,116 @@ func TestDailyReroll(t *testing.T) {
 	assert.ErrorIs(t, s.rerollDaily(2), ErrUnavailable, "one reroll a day")
 }
 
+func TestDailyRerollSkipsSpentContracts(t *testing.T) {
+	for _, board := range []struct {
+		kind, key string
+		seed      uint64
+	}{
+		{DuelBounty, TaskBounty, 6},
+		{DuelTask, TaskSect, 11},
+	} {
+		for _, outcome := range []string{"won", "lost", "one_left"} {
+			t.Run(board.kind+"/"+outcome, func(t *testing.T) {
+				sv := looseSave(t)
+				s := NewStorehouse(board.seed, 1000)
+				sv.Sect = s
+				if board.kind == DuelTask {
+					require.NoError(t, sv.JoinSect("jingang", 1000))
+				}
+				sv.RollSaveDaily("d1", "d0")
+				contracts := sv.Duels.Bounties
+				if board.kind == DuelTask {
+					contracts = sv.Duels.Tasks
+				}
+				if outcome == "one_left" {
+					contracts = contracts[:len(contracts)-1]
+				}
+				attempts, fight := 1, duelWon
+				if outcome == "lost" {
+					attempts, fight = ContractTries, duelLost
+				}
+				for _, c := range contracts {
+					for range attempts {
+						_, err := sv.StartDuel(board.kind, c.Id, 1, 1100)
+						require.NoError(t, err)
+						_, err = sv.FinishDuel(fight, 1200)
+						require.NoError(t, err)
+					}
+				}
+				if outcome == "one_left" {
+					require.NoError(t, sv.StartTravel(0, 1300))
+				}
+				sv.RollSaveDaily("d1", "d0")
+				before := s.Daily.Rerolls
+				_, err := s.Apply(Action{Type: "daily_reroll", Index: 0}, 1400)
+				require.NoError(t, err)
+				require.Len(t, s.Daily.Tasks, DailyTaskCount)
+				tasks := s.Daily.Tasks
+				if outcome == "one_left" {
+					assert.Equal(t, DailyTask{Key: board.key, Need: 1}, tasks[0])
+				} else {
+					assert.NotEqual(t, board.key, tasks[0].Key)
+				}
+				assert.Equal(t, before+1, s.Daily.Rerolls)
+				assert.NotEqual(t, tasks[0].Key, tasks[1].Key)
+				assert.NotEqual(t, tasks[0].Key, tasks[2].Key)
+				assert.NotEqual(t, tasks[1].Key, tasks[2].Key)
+
+				// 同一种子在次日重新抽取，应能换到新榜上的功课。
+				s.Rng = Rng{S: board.seed}
+				sv.RollSaveDaily("d2", "d1")
+				_, err = s.Apply(Action{Type: "daily_reroll", Index: 0}, 1500)
+				require.NoError(t, err)
+				assert.Equal(t, board.key, s.Daily.Tasks[0].Key)
+			})
+		}
+	}
+}
+
+func TestDailyContractAvailability(t *testing.T) {
+	for _, fill := range []bool{false, true} {
+		sv := looseSave(t)
+		sv.Sect = NewStorehouse(11, 1000)
+		require.NoError(t, sv.JoinSect("jingang", 1000))
+		sv.RollDuels("d1")
+		sv.Duels.Bounties = []*Contract{nil, {Tries: 1, Region: 1}}
+		sv.Duels.Tasks = []*Contract{{Done: true, Tries: 1}, {Tries: 0}}
+		if fill {
+			sv.Sect.Daily = Daily{Day: "d1", Tasks: []DailyTask{{Key: TaskWater, Need: 2}, {Key: TaskAbyss, Need: 1}}}
+		}
+		sv.RollSaveDaily("d1", "d0")
+		data, err := sv.Encode()
+		require.NoError(t, err)
+		loaded, err := ParseSave(data)
+		require.NoError(t, err)
+		s := loaded.Sect
+		require.Len(t, s.Daily.Tasks, DailyTaskCount)
+		assert.Equal(t, 1, s.View(1400).Daily.RerollsLeft)
+		keys := []string{s.Daily.Tasks[0].Key, s.Daily.Tasks[1].Key, s.Daily.Tasks[2].Key}
+		_, err = s.Apply(Action{Type: "daily_reroll", Index: 0}, 1400)
+		require.NoError(t, err)
+		keys = append(keys, s.Daily.Tasks[0].Key)
+		assert.ElementsMatch(t, []string{TaskWater, TaskJourney, TaskAbyss, TaskTravel}, keys)
+	}
+}
+
+func TestDailyRerollNoCandidates(t *testing.T) {
+	sv := &Save{Sect: NewStorehouse(6, 1000)}
+	s := sv.Sect
+	// 没有主角的储物处只有浇灌与秘境可做，残留的宗门功课没有替代项。
+	s.Daily = Daily{Day: "d1", Tasks: []DailyTask{
+		{Key: TaskWater, Need: 2, Have: 1}, {Key: TaskAbyss, Need: 1}, {Key: TaskSect, Need: 1},
+	}}
+	sv.RollSaveDaily("d1", "d0")
+	require.Equal(t, []DailyTask{{Key: TaskWater, Need: 2, Have: 1}, {Key: TaskAbyss, Need: 1}}, s.Daily.Tasks)
+	before := s.Daily
+	before.Tasks = slices.Clone(before.Tasks)
+	assert.Zero(t, s.View(1000).Daily.RerollsLeft)
+	_, err := s.Apply(Action{Type: "daily_reroll", Index: 0}, 1000)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, s.Daily)
+}
+
 // 悬赏、宗门任务与走满一小时的游历记进每日功课；宗门任务只有宗门弟子才抽得到。
 func TestWorldActivitiesCountForDailyTasks(t *testing.T) {
 	sv := looseSave(t)
