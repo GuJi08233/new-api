@@ -453,3 +453,34 @@ test('Round 8B and all codex entries are translated with matching placeholders',
     }
   }
 });
+
+test('Round 8F tribulation translations cover every seal and strike with matching placeholders', () => {
+  const prefix = 'wendao.tribulation.';
+  const source = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(source).filter((key) => key.startsWith(prefix));
+  for (let i = 1; i <= 6; i++) {
+    expect(keys).toContain(`${prefix}realm.${i}`);
+    if (i <= 3) expect(keys).toContain(`${prefix}strike.${i}`);
+  }
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const localKeys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(localKeys.sort()).toEqual([...keys].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

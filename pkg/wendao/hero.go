@@ -97,6 +97,8 @@ type Hero struct {
 	TideCount int    `json:"tide_count,omitempty"`
 	// Road 是「问道路引」10 档免费月度修仙通行证的进度与领奖位图，见 road.go。
 	Road *DaoRoad `json:"road,omitempty"`
+	// 天劫独立于突破，首次开劫才写入存档。
+	Tribulation *TribulationState `json:"tribulation,omitempty"`
 }
 
 // NodeRecord 是一个节点的通过记录。Pick 是剧情抉择选了哪一个(JourneyOption.Key)，没有抉择的节点为空。
@@ -165,6 +167,9 @@ type HeroAction struct {
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
 	// 星枢跃层必须确认预览周次，目标层数由服务端计算。
 	ExpectedWeek string `json:"expected_week,omitempty"`
+	// 渡劫校验当前大境界与所选天劫的操作序号，首次开劫也必须明确传 0。
+	ExpectedRealm *int `json:"expected_realm,omitempty"`
+	ExpectedStep  *int `json:"expected_step,omitempty"`
 	// ExpectedAwaken 是页面看到的觉醒重数，显式 0 也参与校验。
 	ExpectedAwaken *int `json:"expected_awaken,omitempty"`
 	// 扩建和开脉按页面所见等级报价，显式 0 表示未开辟或未贯通。
@@ -577,6 +582,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.salvage(s, a.Card)
 	case "breakthrough":
 		more, err = h.breakthrough(s, a.UsePill)
+	case "tribulation_start", "tribulation_strike":
+		more, err = h.applyTribulation(s, a, now)
 	case "visit":
 		more, err = h.visit(s, a.Node, a.Option, now)
 	case "fight":
@@ -1072,6 +1079,8 @@ func (h *Hero) JourneySetup(kind string, enemies []string, hp, dmg, chapter int)
 	addMods(&setup.Mods, h.MeridianMods())
 	// 万灵图鉴羁绊加成仅在历练(含问心阶、周天试炼)生效，不影响九幽秘境。
 	addMods(&setup.Mods, h.BeastBondMods())
+	// 天劫道印只计入历练，和其他养成一起截断。
+	addMods(&setup.Mods, h.tribulationMods())
 	// 出战灵兽作为战场伙伴随行出击(含五行共鸣与万灵羁绊加成)，同样仅在历练斗法生效，绝不带入九幽秘境。
 	setup.Beast = h.ActiveBeastSetup()
 	clampMods(&setup.Mods)
@@ -1313,6 +1322,7 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 
 // HeroView 是主角在页面上的样子。Open 是现在能去的节点；Ready 是采集节点下一次能去的时间。
 type HeroView struct {
+	Tribulation TribulationView `json:"tribulation"`
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
 	Identity     string              `json:"identity"`
 	Path         *Path               `json:"path,omitempty"`
@@ -1522,6 +1532,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Title:           h.Title,
 		Meridians:       merSummary.Levels,
 		MeridianSummary: merSummary,
+		Tribulation:     h.tribulationView(),
 		Tide:            h.TideView(day),
 		Road:            h.RoadView(RoadMonth(day)),
 	}

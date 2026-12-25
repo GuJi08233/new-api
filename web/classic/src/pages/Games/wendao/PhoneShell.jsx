@@ -392,7 +392,9 @@ const QuickHeroContent = ({ onClose }) => {
         );
         if (!response.data) {
           playSound('error');
-          if (response.network) await syncTravelHero?.();
+          if (response.network || action.startsWith('tribulation_')) {
+            await syncTravelHero?.();
+          }
           if (response.error) notify?.(response.error, 'error');
           return null;
         }
@@ -411,7 +413,11 @@ const QuickHeroContent = ({ onClose }) => {
             clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => setBreakCeremony(false), 1600);
             triggerCelebrate?.(1);
-          } else if (data.events.some((ev) => ev.k === 'hero_break_fail')) {
+          } else if (
+            data.events.some(
+              (ev) => ev.k === 'hero_break_fail' || ev.k === 'tribulation_fail',
+            )
+          ) {
             playSound('lose');
           } else {
             playSound('sparkle');
@@ -482,6 +488,8 @@ const QuickHeroContent = ({ onClose }) => {
       hero={hero}
       info={info ? { ...info, ...info.journey } : null}
       pills={heroState?.pills ?? sectState?.sect?.pills}
+      stone={heroState?.res?.stone ?? sectState?.sect?.res?.stone}
+      onTribulation={act}
       elapsed={elapsed}
       now={now}
       busy={busy}

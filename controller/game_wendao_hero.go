@@ -183,6 +183,10 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
+			case "tribulation_start", "tribulation_strike":
+				if requestId == "" {
+					return wendao.ErrAction
+				}
 			case "batch_dismantle_gear":
 				if !hasGrade {
 					return wendao.ErrAction

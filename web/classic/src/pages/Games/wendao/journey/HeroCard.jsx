@@ -38,6 +38,7 @@ import {
 } from '../../sect/parts';
 import Portrait from '../art/Portrait';
 import StatSheet from './StatSheet';
+import TribulationPanel from './TribulationPanel';
 import { getHeroTitle, getKeyText } from './text';
 
 // 主角：流派、境界与修为条(两次同步之间按闭关速度往前推)、斗法基础属性(含药力)，点开看各自的来源；第九层
@@ -45,6 +46,8 @@ import { getHeroTitle, getKeyText } from './text';
 const HeroCard = ({
   hero,
   pills,
+  stone,
+  onTribulation,
   elapsed,
   now,
   busy,
@@ -141,6 +144,7 @@ const HeroCard = ({
       {sheetOpen && (
         <StatSheet
           sheet={sheet}
+          tribulation={hero.tribulation}
           rate={hero.rate}
           hp={hero.fight_max_hp}
           mods={mods}
@@ -338,6 +342,18 @@ const HeroCard = ({
             </div>
           )}
         </div>
+      )}
+      {hero.tribulation && (
+        <TribulationPanel
+          key={hero.realm}
+          realm={hero.realm}
+          view={hero.tribulation}
+          pills={pills}
+          stone={stone}
+          now={now}
+          busy={busy || Boolean(hero.battle)}
+          act={onTribulation}
+        />
       )}
     </section>
   );

@@ -37,6 +37,7 @@ import {
   Sparkles,
   Swords,
   User,
+  Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../../common/SideBox';
@@ -614,6 +615,9 @@ const JourneyPage = () => {
     hero?.break_key &&
     (hero?.keys?.[hero.break_key] || 0) > 0,
   );
+  const tribulationReady = hero?.tribulation?.trials.some(
+    (trial, i) => i < hero.realm && !trial.seal && !(trial.ready_at > now),
+  );
   const qiReady = Boolean(
     hero &&
     !hero.bottleneck &&
@@ -828,7 +832,7 @@ const JourneyPage = () => {
             >
               <button
                 type='button'
-                className={`jn-dock-btn${breakReady ? ' is-highlight' : ''}`}
+                className={`jn-dock-btn${breakReady || tribulationReady ? ' is-highlight' : ''}`}
                 data-testid='journey-action-hero'
                 onClick={() => openSheet?.('hero')}
               >
@@ -841,6 +845,16 @@ const JourneyPage = () => {
                   {breakReady ? (
                     <span className='jn-dock-badge is-urgent'>
                       {t('可突破')}
+                    </span>
+                  ) : tribulationReady ? (
+                    <span
+                      className='jn-dock-badge is-urgent'
+                      title={t('wendao.tribulation.title')}
+                    >
+                      <Zap
+                        size={11}
+                        aria-label={t('wendao.tribulation.title')}
+                      />
                     </span>
                   ) : qiReady ? (
                     <span className='jn-dock-dot' aria-hidden />

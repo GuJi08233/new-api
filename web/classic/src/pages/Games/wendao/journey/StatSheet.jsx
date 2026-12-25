@@ -47,6 +47,7 @@ const StatSheet = ({
   equipSummary,
   meridianSummary,
   beastBondSummary,
+  tribulation,
 }) => {
   const { t } = useTranslation();
   const dungeonText = useDungeonText();
@@ -82,6 +83,7 @@ const StatSheet = ({
       modItems.length > 0 || item.hp > 0 || item.block > 0 || item.strength > 0
     );
   });
+  const seals = tribulation?.trials.filter((trial) => trial.seal).length || 0;
   const rows = [
     { key: 'hp', label: t('修行生命'), parts: sheet.hp, cap: sheet.hp_cap },
     {
@@ -234,6 +236,17 @@ const StatSheet = ({
                 </span>
               ))}
             </div>
+          </dd>
+        </div>
+      )}
+      {seals > 0 && (
+        <div className='jn-sheet-row'>
+          <dt>{t('wendao.tribulation.seals', { n: seals })}</dt>
+          <dd className='jn-sheet-parts jn-sheet-span'>
+            {t('wendao.tribulation.bonus', {
+              hp: seals * tribulation.seal_hp,
+              damage: seals * tribulation.seal_damage,
+            })}
           </dd>
         </div>
       )}

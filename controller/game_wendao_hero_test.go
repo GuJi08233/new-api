@@ -900,3 +900,38 @@ func TestWendaoHeroTowerJump(t *testing.T) {
 	assert.Equal(t, 18, top[0].TowerBestFloor)
 	assert.Equal(t, 15, top[0].TowerWeekFloor)
 }
+
+func TestWendaoHeroTribulationReceipts(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(19, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Realm = 1
+		save.Sect.Res.Stone = 40
+	})
+	start := map[string]any{"action": "tribulation_start", "item": "stone", "expected_realm": 1, "expected_step": 0}
+	player.fails(http.MethodPost, path, start)
+	start["request_id"] = "ward"
+	player.ok(http.MethodPost, path, start)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, start)["replayed"])
+	start["expected_step"] = 1
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, path, start))
+	for step := 1; step <= 3; step++ {
+		req := map[string]any{"action": "tribulation_strike", "option": "steady", "expected_realm": 1,
+			"expected_step": step, "request_id": fmt.Sprintf("strike-%d", step)}
+		data := player.ok(http.MethodPost, path, req)
+		replay := player.ok(http.MethodPost, path, req)
+		assert.Equal(t, true, replay["replayed"])
+		assert.Equal(t, data["hero"].(map[string]any)["tribulation"], replay["hero"].(map[string]any)["tribulation"])
+		req["request_id"] = fmt.Sprintf("other-%d", step)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, path, req))
+	}
+	saved, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 100, saved.Sect.Res.Stone)
+	assert.Equal(t, 4, saved.Hero.Essence)
+	assert.Equal(t, 1, saved.Sect.Rare[wendao.RareLingzhi])
+	assert.Equal(t, 19.0, player.balance())
+}

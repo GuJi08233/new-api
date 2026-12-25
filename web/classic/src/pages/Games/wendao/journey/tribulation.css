@@ -1,0 +1,254 @@
+/* 夜空与金印为静态底图，雷光只在应雷、点印时短暂脉冲。 */
+.jn-thunder {
+  --thunder-gold: #ffda94;
+  --thunder-jade: #95f3df;
+  --thunder-line: #95b3dc47;
+  padding: 10px;
+  border: 1px solid #87785e;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 80% 0, #324664, transparent 65%),
+    linear-gradient(145deg, #101e32, #172943 65%, #171e34);
+  color: #dce9fa;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.jn-thunder p {
+  margin: 0;
+  color: #c0d2e8;
+}
+.jn-thunder button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-width: 0;
+  padding: 0;
+}
+.jn-thunder button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.jn-thunder button:disabled {
+  cursor: default;
+}
+.jn-thunder .jn-thunder-heading,
+.jn-thunder-status {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--thunder-gold);
+}
+.jn-thunder-heading strong {
+  font: 700 15px/1.35 var(--wd-serif, serif);
+  text-align: start;
+}
+.jn-thunder-heading svg {
+  flex: none;
+}
+.jn-thunder-heading[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.jn-thunder-heading span,
+.jn-thunder-status span {
+  margin-inline-start: auto;
+  text-align: end;
+  color: #c0d2e8;
+  font-variant-numeric: tabular-nums;
+}
+.jn-thunder-sigils {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 9px 0;
+}
+.jn-thunder-sigils button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  color: #b1d1ff;
+  border-color: var(--thunder-line);
+  background: #111e3466;
+}
+.jn-thunder-sigils button:disabled:not([aria-pressed='true']),
+.jn-thunder-pair button:disabled,
+.jn-thunder-start:disabled {
+  opacity: 0.45;
+}
+.jn-thunder-sigils button.is-lit {
+  background: radial-gradient(circle, #775225, #342e30);
+  color: var(--thunder-gold);
+}
+.jn-thunder-sigils .is-lit svg:last-child {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  stroke-width: 3;
+}
+.jn-thunder button[aria-pressed='true'],
+.jn-thunder button[aria-pressed]:enabled:hover {
+  border-color: currentColor;
+  background-color: #4a6080;
+}
+.jn-thunder-status {
+  flex-wrap: wrap;
+  color: #e7f6ff;
+}
+.jn-thunder-track,
+.jn-thunder-pair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.jn-thunder-track i {
+  background: #506482;
+  height: 4px;
+  border-radius: 4px;
+}
+.jn-thunder-track .is-passed {
+  background: linear-gradient(90deg, #ffb663, #fff0bd);
+  transform-origin: left;
+}
+.jn-thunder-rite {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+.jn-thunder-rite p:last-child {
+  border-top: 1px solid var(--thunder-line);
+  padding-top: 8px;
+  color: var(--thunder-gold);
+}
+.jn-thunder-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.jn-thunder-pair button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 42px;
+  padding: 8px 4px;
+  border-color: var(--thunder-line);
+  background: #111e3466;
+}
+.jn-thunder-pair .is-body {
+  background: linear-gradient(#553433, #352735);
+  color: var(--thunder-gold);
+}
+.jn-thunder-ward {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--thunder-jade);
+}
+.jn-thunder-pair .is-steady {
+  background: linear-gradient(#1a494a, #173442);
+  color: var(--thunder-jade);
+}
+.jn-thunder-pair strong {
+  font-size: 14px;
+}
+.jn-thunder-pair button:enabled:hover {
+  border-color: currentColor;
+}
+.jn-thunder .jn-thunder-start {
+  min-height: 42px;
+  background: linear-gradient(115deg, #ffe6b0, #ffbe77);
+  color: #40291d;
+  font-weight: 700;
+  font-size: 14px;
+}
+.jn-thunder p.jn-thunder-failed {
+  color: #ffbdac;
+}
+.jn-thunder-sky,
+.jn-thunder-victory {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  text-align: center;
+  border-radius: 8px;
+  background: radial-gradient(ellipse, #476493, #13243e 76%);
+  isolation: isolate;
+  overflow: hidden;
+}
+.jn-thunder-sky strong,
+.jn-thunder-victory strong {
+  font: bold 16px/1.5 var(--wd-serif, serif);
+  color: white;
+}
+.jn-thunder-bolt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #aeecff;
+  opacity: 0.55;
+}
+.jn-thunder-bolt svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+.jn-thunder-victory {
+  padding: 12px;
+  gap: 6px;
+  background: radial-gradient(ellipse at top, #704e2e, #272533);
+  border: 1px solid #dbaf7399;
+}
+.jn-thunder-victory strong {
+  color: var(--thunder-gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jn-thunder-bolt {
+    animation: jn-strike 700ms ease-out;
+  }
+  .jn-thunder-track .is-passed {
+    animation: jn-thunder-fill 320ms ease-out;
+  }
+  .jn-thunder-victory,
+  .jn-thunder-sigils .is-lit[aria-pressed='true'] svg:first-child {
+    animation: jn-light-seal 540ms ease-out;
+  }
+}
+@keyframes jn-strike {
+  0% {
+    transform: translate3d(0, -80%, 0) scaleX(0.8);
+    opacity: 0;
+  }
+  24% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  52% {
+    transform: scaleX(1.14);
+    opacity: 0.2;
+  }
+  70% {
+    transform: scaleX(1.06);
+    opacity: 1;
+  }
+}
+@keyframes jn-thunder-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes jn-light-seal {
+  from {
+    transform: scale(0.82);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.03);
+  }
+}
