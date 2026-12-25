@@ -81,10 +81,12 @@ func riftMetaView(meta *doufa.Meta) gin.H {
 		"records": meta.Records, "items": meta.Items, "best_tribulation": meta.BestTribulation}
 }
 
-// parseRiftState 读出对局里的一轮。读不出来的(旧版卡牌秘境留下的、或损坏的)当作一轮按旧版规则开始的：只能放弃。
+// parseRiftState 用空局面替换旧版或损坏的进行中对局，避免用不可信的层数和计数生成视图或结算。
+// 已结束的对局按原记录重放，不能再按进行中的规则校验。
 func parseRiftState(session *model.GameSession) *riftState {
 	state := &riftState{}
-	if err := common.UnmarshalJsonStr(session.State, state); err != nil || state.Run == nil {
+	if err := common.UnmarshalJsonStr(session.State, state); err != nil || state.Run == nil ||
+		(session.Status == model.GameSessionStatusPlaying && state.Run.ValidatePlaying() != nil) {
 		return &riftState{Run: &doufa.Run{}}
 	}
 	return state
@@ -226,14 +228,7 @@ func loadRiftSession(c *gin.Context, rule operation_setting.SkillRule, sessionId
 		return nil
 	}
 	if session.Status != model.GameSessionStatusPlaying {
-		result, err := skillSettledView(c, session, rule)
-		if err != nil {
-			respondGameFinishRetry(c)
-			return nil
-		}
-		view := riftView(session, parseRiftState(session).Run, false)
-		view["result"] = result
-		common.ApiSuccess(c, gin.H{"session": view})
+		respondSettledRift(c, session, rule)
 		return nil
 	}
 	if common.GetTimestamp()-session.CreatedAt > riftRunTTL {
@@ -241,6 +236,17 @@ func loadRiftSession(c *gin.Context, rule operation_setting.SkillRule, sessionId
 		return nil
 	}
 	return session
+}
+
+func respondSettledRift(c *gin.Context, session *model.GameSession, rule operation_setting.SkillRule) {
+	result, err := skillSettledView(c, session, rule)
+	if err != nil {
+		respondGameFinishRetry(c)
+		return
+	}
+	view := riftView(session, parseRiftState(session).Run, false)
+	view["result"] = result
+	common.ApiSuccess(c, gin.H{"session": view})
 }
 
 // actRiftRun 走一步：enter 进第 choice 间房，pick 挑第 choice 样(法宝换第 slot 件)，clear 提交打完的房间(inputs 是
@@ -274,8 +280,25 @@ func actRiftRun(c *gin.Context) {
 	}
 	state := parseRiftState(session)
 	run := state.Run
-	if run.V != doufa.RunStateVersion && req.Action != "abandon" {
-		common.ApiErrorI18n(c, i18n.MsgGameDungeonOutdated)
+	if run.V != doufa.RunStateVersion {
+		if req.Action != "abandon" {
+			common.ApiErrorI18n(c, i18n.MsgGameDungeonOutdated)
+			return
+		}
+		// 普通的零分结算也会累计局数、发放待发游戏币，作废局只写安全终态。
+		finished, err := model.CloseInvalidGameSession(session, `{"run":{"over":true}}`, `{"abandoned":true,"outdated":true}`, common.GetTimestamp()-riftRunTTL)
+		switch {
+		case errors.Is(err, model.ErrGameSessionNotFound):
+			common.ApiErrorI18n(c, i18n.MsgGameSessionNotFound)
+		case errors.Is(err, model.ErrGameRoundChanged) && common.GetTimestamp()-session.CreatedAt > riftRunTTL:
+			common.ApiErrorI18n(c, i18n.MsgGameSessionExpired)
+		case errors.Is(err, model.ErrGameRoundChanged):
+			common.ApiErrorI18n(c, i18n.MsgGameRoundChanged)
+		case err != nil:
+			respondGameFinishRetry(c)
+		default:
+			respondSettledRift(c, finished, rule)
+		}
 		return
 	}
 	if req.Action == "item" {
@@ -357,22 +380,18 @@ func actRiftRun(c *gin.Context) {
 }
 
 // settleRiftRun 结算结束的一轮：按打通的重数算游戏币，并在同一个事务里把道韵、战绩、带回宗门的材料与每日功课记进存档。
-// 记录先按结算前读到的存档算好写进明细，事务里再按锁住的存档重算：同一玩家同时只有一轮，两次结果相同。
+// 先预计算明细，锁住存档后重算。等待期间跨日或奖励发生变化时回滚，让客户端按原版本重试。
 func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *model.GameSession, state *riftState, data string, abandoned bool) {
+	at := wendaoNow()
+	day := model.GameCenterDay(at)
 	run := state.Run
-	saved, err := model.GetGameSave(session.UserId, wendao.SaveKey)
+	preview, err := loadWendaoSave(session.UserId)
 	if err != nil {
 		respondGameFinishRetry(c)
 		return
 	}
-	preview, err := wendao.ParseSave(saved)
-	if err != nil {
-		respondGameFinishRetry(c)
-		return
-	}
-	day := gameCenterDay()
 	record := func(sv *wendao.Save) (int, wendao.Cost) {
-		rollWendaoDaily(sv)
+		rollWendaoDailyAt(sv, at.Unix())
 		// 一间房也没打通的一轮(开了就放弃)不算走完，也不攒道韵与功课。
 		if run.Cleared == 0 {
 			return 0, wendao.Cost{}
@@ -384,9 +403,9 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 	}
 	crystals, loot := record(preview)
 	// 还没有宗门时没有库房可放，明细里不提带回的材料。
-	var lootDetail any
+	var lootDetail *wendao.Cost
 	if preview.Sect != nil {
-		lootDetail = loot
+		lootDetail = &loot
 	}
 	seconds := 0
 	if run.Ticks > 0 || run.Cleared > 0 {
@@ -398,6 +417,7 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 		}
 	}
 	outcome := skillOutcome{
+		day:     day,
 		Score:   run.Floors(),
 		Seconds: seconds,
 		State:   data,
@@ -405,10 +425,18 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 			"stones": run.Stones, "tribulation": run.Tribulation, "abandoned": abandoned, "crystals": crystals, "loot": lootDetail},
 		Save: &model.GameSaveUpdate{Game: wendao.SaveKey, Update: func(data string) (string, error) {
 			return wendao.UpdateSave(data, func(sv *wendao.Save) error {
-				if err := checkRiftSaveWrite(session, sv, common.GetTimestamp()); err != nil {
+				lockedAt := wendaoNow()
+				if model.GameCenterDay(lockedAt) != day {
+					return errors.New("rift settlement crossed midnight")
+				}
+				if err := checkRiftSaveWrite(session, sv, lockedAt.Unix()); err != nil {
 					return err
 				}
-				record(sv)
+				actualCrystals, actualLoot := record(sv)
+				// 没有库房的 null 与有库房但未获材料的 {} 是不同的明细。
+				if actualCrystals != crystals || actualLoot != loot || (sv.Sect == nil) != (lootDetail == nil) {
+					return errors.New("rift settlement rewards changed")
+				}
 				return nil
 			})
 		}},

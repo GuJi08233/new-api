@@ -3,6 +3,7 @@ package doufa
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -170,6 +171,47 @@ type Run struct {
 	Room        *RunRoom       `json:"room,omitempty"`
 	Offer       *Offer         `json:"offer,omitempty"`
 	Over        bool           `json:"over"`
+}
+
+// ValidatePlaying 校验从进行中对局读出的一轮。旧局的 Pools 仍由 pool 回退，空候选仍可用 Pick(-1, ...) 跳过。
+func (r *Run) ValidatePlaying() error {
+	if r == nil || r.Over || r.V != RunStateVersion {
+		return ErrRunAction
+	}
+	if _, ok := content.Classes[r.Class]; !ok || r.Tribulation < 0 || r.Tribulation > MaxTribulation {
+		return ErrSetup
+	}
+	if r.Floor < 1 || r.Step < -1 || r.Step >= FloorSteps {
+		return ErrRunAction
+	}
+	// 首领倒下时已升重，选完祝福才进新一重的第 0 步。
+	if r.Step == -1 && (r.Floor < 2 || r.Room != nil || r.Offer == nil || r.Offer.Kind != "blessing") {
+		return ErrRunAction
+	}
+	// 每过一重至少打过一个首领，第一重还必打首战。先限制计数再算步数、道韵和材料，避免损坏的值溢出。
+	if r.Cleared < r.Floor-1 || (r.Floor > 1 && r.Cleared == r.Floor-1) || r.Cleared > math.MaxInt32 {
+		return ErrRunAction
+	}
+	maxCleared := r.Score()
+	if r.Step >= 0 && r.Offer != nil && r.Offer.Kind == "blessing" {
+		maxCleared++ // 普通战斗和精英房先记通房，选完祝福才走下一步。
+	}
+	if r.Cleared > maxCleared || r.Kills < 0 || r.Kills > math.MaxInt32 || r.Stones < 0 || r.Stones > math.MaxInt32 ||
+		r.Ticks < 0 || r.Ticks > math.MaxInt32 || r.Used < 0 || r.Used > ItemsPerRun {
+		return ErrRunAction
+	}
+	for _, talent := range content.Talents {
+		if level := r.Talents[talent.Id]; level < 0 || level > len(talent.Costs) {
+			return ErrSetup
+		}
+	}
+	if r.Retreats < 0 || r.Retreats > r.MaxRetreats() || r.HP <= 0 || r.HP > r.MaxHP() || r.MP < 0 || r.MP > r.MaxMP() {
+		return ErrRunAction
+	}
+	if r.Room != nil && (r.Offer != nil || !r.Room.Setup.Valid()) {
+		return ErrSetup
+	}
+	return nil
 }
 
 // NewRun 开一轮常境(劫数 0)：带上道韵天赋(talents 是天赋标识到等级)，满状态、流派起手的两件法宝，第一步只有一间战斗房。

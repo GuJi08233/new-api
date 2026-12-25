@@ -14,6 +14,63 @@ func won(hp, mp int) *Fight {
 	return &Fight{Over: true, Won: true, P: Player{HP: hp, MP: mp * 100}, Tick: 900, Kills: 6, Stones: 3}
 }
 
+func TestRunValidatePlaying(t *testing.T) {
+	var missing *Run
+	assert.Error(t, missing.ValidatePlaying())
+	for _, tc := range []struct {
+		name  string
+		edit  func(*Run)
+		valid bool
+	}{
+		{"boss blessing", func(r *Run) {
+			r.Floor, r.Step, r.Cleared = 2, -1, 2
+			r.Choices, r.Offer = nil, &Offer{Kind: "blessing", Items: []string{content.Blessings[0].Id}}
+		}, true},
+		{"empty blessing after first fight", func(r *Run) {
+			r.Cleared, r.Choices, r.Offer = 1, nil, &Offer{Kind: "blessing"}
+		}, true},
+		{"legacy pools", func(r *Run) { r.Pools, r.Floor, r.Cleared = 0, 3, 3 }, true},
+		{"old version", func(r *Run) { r.V-- }, false},
+		{"already over", func(r *Run) { r.Over = true }, false},
+		{"unknown class", func(r *Run) { r.Class = "unknown" }, false},
+		{"negative tribulation", func(r *Run) { r.Tribulation = -1 }, false},
+		{"excess tribulation", func(r *Run) { r.Tribulation = MaxTribulation + 1 }, false},
+		{"no floor", func(r *Run) { r.Floor = 0 }, false},
+		{"no clears", func(r *Run) { r.Floor, r.Cleared = 2, 0 }, false},
+		{"missing first fight", func(r *Run) { r.Floor, r.Cleared = 2, 1 }, false},
+		{"too many clears", func(r *Run) { r.Step, r.Cleared = 1, 3 }, false},
+		{"first floor negative step", func(r *Run) { r.Step, r.Offer = -1, &Offer{Kind: "blessing"} }, false},
+		{"missing boss offer", func(r *Run) { r.Floor, r.Step, r.Cleared = 2, -1, 2 }, false},
+		{"wrong boss offer", func(r *Run) {
+			r.Floor, r.Step, r.Cleared, r.Offer = 2, -1, 2, &Offer{Kind: "weapon"}
+		}, false},
+		{"step beyond boss", func(r *Run) { r.Step = FloorSteps }, false},
+		{"negative kills", func(r *Run) { r.Kills = -1 }, false},
+		{"negative stones", func(r *Run) { r.Stones = -1 }, false},
+		{"negative ticks", func(r *Run) { r.Ticks = -1 }, false},
+		{"excess items", func(r *Run) { r.Used = ItemsPerRun + 1 }, false},
+		{"excess retreats", func(r *Run) { r.Retreats = r.MaxRetreats() + 1 }, false},
+		{"invalid room", func(r *Run) { r.Room = &RunRoom{Kind: "fight"} }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run, err := NewRun(7, "warrior", nil)
+			require.NoError(t, err)
+			tc.edit(run)
+			if !tc.valid {
+				assert.Error(t, run.ValidatePlaying())
+				return
+			}
+			require.NoError(t, run.ValidatePlaying())
+			if run.Offer != nil {
+				require.NoError(t, run.Pick(-1, 0))
+				require.NoError(t, run.ValidatePlaying())
+			} else {
+				assert.Equal(t, "mist", run.PoolKey())
+			}
+		})
+	}
+}
+
 // 一轮从满状态开始，第一步只有一间战斗房；进去以后按这一重的敌人与房间开局，带上生命、灵力、法宝与祝福。
 func TestRunStartsWithAFightRoom(t *testing.T) {
 	run, err := NewRun(7, "ranger", nil)

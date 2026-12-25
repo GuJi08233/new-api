@@ -29,6 +29,8 @@ const skillSessionTTL = 2 * 60 * 60
 // skillOutcome 是一局免费游戏的成绩，由各游戏重放或判定后填好。
 type skillOutcome struct {
 	Score int
+	// day 让同时写入每日存档的游戏指定同一个记账日，留空时按结算当天记账。
+	day string
 	// Seconds 是这局玩了多久(秒)，累加进玩家今天在这个游戏的游戏时长，每个游戏币所需时长按累计的时长计算。
 	// 它必须以服务端核实过的游戏过程为依据，不能只是开局以来过了多久，不然开一局挂着不动就能攒够时长：
 	// 重放的游戏取游戏内时长(不超过开局以来的真实时间)；一步一个请求的游戏按操作累计(GameSession.PlayedSeconds)；
@@ -176,6 +178,9 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 		return nil
 	}
 	ip := c.ClientIP()
+	if outcome.day == "" {
+		outcome.day = gameCenterDay()
+	}
 	result, err := model.FinishGameSession(session, model.GameSettlement{
 		Score:          outcome.Score,
 		Detail:         string(detail),
@@ -186,7 +191,7 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 		SecondsPerCoin: rule.MinSecondsPerCoin,
 		DailyRewards:   rule.DailyRewards,
 		FreeDailyLimit: freeDailyLimit,
-		Day:            gameCenterDay(),
+		Day:            outcome.day,
 		Ip:             gameRewardIpKey(ip),
 		Save:           outcome.Save,
 	})

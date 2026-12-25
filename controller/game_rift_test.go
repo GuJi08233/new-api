@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -12,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const riftBase = "/api/game/wendao/rift"
@@ -383,6 +385,200 @@ func TestWendaoRiftOldSessionCanOnlyBeAbandoned(t *testing.T) {
 			assert.Equal(t, model.GameSessionStatusFinished, over["status"])
 			assert.Equal(t, float64(0), over["result"].(map[string]any)["score"])
 			player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})
+		})
+	}
+}
+
+func TestWendaoRiftInvalidRunClosesWithoutReward(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	for _, tc := range []struct {
+		name string
+		edit func(*doufa.Run)
+	}{
+		{"old version", func(r *doufa.Run) { r.V-- }},
+		{"finished run still playing", func(r *doufa.Run) { r.Over = true }},
+		{"unearned floor", func(r *doufa.Run) { r.Cleared = 0 }},
+		{"broken room", func(r *doufa.Run) { r.Room = &doufa.RunRoom{Kind: "fight", Seed: 42} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setting := riftSettings()
+			setting.Wendao.DailyRewards = 2
+			env := newGameTestEnv(t, setting)
+			player := env.player(0, gameTestIpA)
+			foundTestSect(t, player)
+			userId, ip, day := player.user.Id, gameRewardIpKey(player.ip), gameCenterDay()
+			// 此前按时长限制留下待发奖励。当前规则已不限时长，哪怕零分结算也会把它发出去。
+			coin, err := model.WholeGameCoins(1)
+			require.NoError(t, err)
+			prior, err := model.CreateGameSession(userId, riftGame, 7, "")
+			require.NoError(t, err)
+			pending, err := model.FinishGameSession(prior, model.GameSettlement{
+				Score: 1, Reward: coin, SecondsPerCoin: 60, DailyRewards: 2, Day: day, Ip: ip,
+			})
+			require.NoError(t, err)
+			require.Equal(t, coin, pending.PendingReward)
+
+			run, err := doufa.NewRun(7, "warrior", nil)
+			require.NoError(t, err)
+			run.Floor, run.Step, run.Cleared, run.Ticks = 2, 3, 8, 60*doufa.FPS
+			tc.edit(run)
+			data, err := common.Marshal(riftState{Run: run})
+			require.NoError(t, err)
+			session, err := model.CreateGameSession(userId, riftGame, 7, string(data))
+			require.NoError(t, err)
+			before := wendaoSaveRow(t, player)
+			view := player.ok(http.MethodGet, riftBase+"/state", nil)["session"].(map[string]any)
+			assert.Equal(t, true, view["outdated"])
+			assert.Zero(t, view["floors"])
+			assert.Zero(t, view["crystals"])
+			assert.Empty(t, view["run"].(map[string]any)["cls"])
+			assert.Nil(t, view["run"].(map[string]any)["room"])
+			for _, action := range []string{"enter", "clear", "item", "pick", "retreat"} {
+				assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameDungeonOutdated), riftReject(player, view, map[string]any{"action": action}))
+			}
+
+			closed := riftAct(player, view, map[string]any{"action": "abandon"})
+			assert.Equal(t, model.GameSessionStatusFinished, closed["status"])
+			assert.EqualValues(t, session.Version+1, closed["version"])
+			assert.Equal(t, true, closed["run"].(map[string]any)["over"])
+			result := closed["result"].(map[string]any)
+			assert.Zero(t, result["score"])
+			assert.Zero(t, result["reward"])
+			assert.Equal(t, map[string]any{"abandoned": true, "outdated": true}, result["detail"])
+			assert.Equal(t, closed, riftAct(player, view, map[string]any{"action": "abandon"}))
+			assert.Equal(t, before, wendaoSaveRow(t, player))
+			progress, err := model.GetGameRewardProgress(userId, ip, riftGame, day)
+			require.NoError(t, err)
+			assert.Equal(t, pending.GameRewardProgress, progress)
+			assert.Zero(t, player.balance())
+			var logs int64
+			require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", userId).Count(&logs).Error)
+			assert.Zero(t, logs)
+		})
+	}
+}
+
+// 预读与锁内结算不一致时，只有另一请求独立提交的存档变化能留下。
+func assertRiftSettlementRolledBack(t *testing.T, player *gamePlayer, round wendaoEconomyRound, saved model.GameSave) {
+	t.Helper()
+	session, err := model.GetPlayingGameSession(player.user.Id, riftGame)
+	require.NoError(t, err)
+	require.NotNil(t, session)
+	assert.EqualValues(t, round.request["session_id"], session.Id)
+	assert.Equal(t, round.request["version"], session.Version)
+	assert.Empty(t, session.Detail)
+	assert.Equal(t, saved, wendaoSaveRow(t, player))
+	assert.Zero(t, player.balance())
+	for _, table := range []any{&model.GameRewardDay{}, &model.GameRewardIpDay{}, &model.GameCoinLog{}} {
+		var rows int64
+		require.NoError(t, player.env.db.Model(table).Count(&rows).Error)
+		assert.Zero(t, rows, "%T", table)
+	}
+}
+
+func TestWendaoRiftSettlementCrossesMidnight(t *testing.T) {
+	env := newGameTestEnv(t, riftSettings())
+	player := env.player(0, gameTestIpA)
+	foundTestSect(t, player)
+	before := time.Date(2024, 1, 1, 23, 59, 59, 0, time.Local)
+	editWendao(t, player, func(save *wendao.Save) {
+		rollWendaoDailyAt(save, before.Unix())
+		save.AbyssLoot = wendao.LootDay{Day: "2024-01-01", Runs: wendao.AbyssLootRuns}
+	})
+	round := startWendaoEconomyRound(t, env, player, "rift")
+	saved := wendaoSaveRow(t, player)
+	crossMidnightOnSaveLock(t, env, before)
+	response := player.send(http.MethodPost, round.path, round.request)
+	require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+	assertRiftSettlementRolledBack(t, player, round, saved)
+
+	result := round.settle(player)
+	assert.EqualValues(t, round.crystals, result["detail"].(map[string]any)["crystals"])
+	assert.Equal(t, result["detail"], round.settle(player)["detail"])
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "2024-01-02", save.Sect.Daily.Day)
+	assert.Equal(t, wendao.LootDay{Day: "2024-01-02", Runs: 1}, save.AbyssLoot)
+	assert.Equal(t, round.crystals, save.Rift.Crystals)
+	assert.Equal(t, 1, save.Rift.Runs)
+	assert.Equal(t, 1.0, player.balance())
+	ip := gameRewardIpKey(player.ip)
+	yesterday, err := model.GetGameRewardProgress(player.user.Id, ip, riftGame, "2024-01-01")
+	require.NoError(t, err)
+	assert.Zero(t, yesterday)
+	today, err := model.GetGameRewardProgress(player.user.Id, ip, riftGame, "2024-01-02")
+	require.NoError(t, err)
+	assert.Equal(t, 1, today.Plays)
+	assert.Equal(t, 1, today.Rewards)
+	assert.Equal(t, 1, today.IpRewards)
+	assert.Equal(t, 1.0, coinsOf(t, today.Earned))
+}
+
+func TestWendaoRiftSettlementLootMatchesLockedSave(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		createHero bool
+		capped     bool
+	}{
+		{"new storehouse", true, false},
+		{"null becomes empty loot", true, true},
+		{"daily limit reached", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newGameTestEnv(t, riftSettings())
+			player := env.player(0, gameTestIpA)
+			if !tc.createHero {
+				foundTestSect(t, player)
+			}
+			round := startWendaoEconomyRound(t, env, player, "rift")
+			// 预读已取到旧存档，结算事务尚未开始，此时让另一页面完成创角或用完材料次数。
+			var changed model.GameSave
+			const callback = "rift-concurrent-save"
+			require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+				if _, preview := tx.Statement.Dest.(*[]model.GameSave); !preview || changed.UserId != 0 {
+					return
+				}
+				if tc.createHero {
+					player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
+				}
+				if tc.capped {
+					editWendao(t, player, func(save *wendao.Save) {
+						save.AbyssLoot = wendao.LootDay{Day: gameCenterDay(), Runs: wendao.AbyssLootRuns}
+					})
+				}
+				changed = wendaoSaveRow(t, player)
+			}))
+			t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+			response := player.send(http.MethodPost, round.path, round.request)
+			require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			require.Equal(t, player.user.Id, changed.UserId)
+			assertRiftSettlementRolledBack(t, player, round, changed)
+
+			before, err := wendao.ParseSave(changed.Data)
+			require.NoError(t, err)
+			require.NotNil(t, before.Sect)
+			detail := round.settle(player)["detail"].(map[string]any)
+			loot, ok := detail["loot"].(map[string]any)
+			require.True(t, ok, "有库房时即使没获得材料也要返回对象")
+			want := round.loot
+			if tc.capped {
+				want = wendao.Cost{}
+				assert.Empty(t, loot)
+			} else {
+				assert.Equal(t, map[string]any{"stone": float64(want.Stone), "herb": float64(want.Herb), "ore": float64(want.Ore)}, loot)
+			}
+			assert.EqualValues(t, round.crystals, detail["crystals"])
+			assert.Equal(t, detail, round.settle(player)["detail"])
+			after, err := loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			stock := before.Sect.Res
+			stock.Stone += want.Stone
+			stock.Herb += want.Herb
+			stock.Ore += want.Ore
+			assert.Equal(t, stock, after.Sect.Res)
+			assert.Equal(t, before.Rift.Crystals+round.crystals, after.Rift.Crystals)
+			assert.Equal(t, 1, after.Rift.Runs)
+			assert.Equal(t, 1.0, player.balance())
 		})
 	}
 }

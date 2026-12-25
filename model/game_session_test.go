@@ -136,6 +136,47 @@ func TestUpdateGameSessionStateIfCreatedAfterRejectsExpiredSession(t *testing.T)
 	assert.Zero(t, stored.Version)
 }
 
+func TestCloseInvalidGameSession(t *testing.T) {
+	truncateTables(t)
+	session, err := CreateGameSession(1213, "wendao", 7, "broken")
+	require.NoError(t, err)
+	stale := *session
+	require.NoError(t, UpdateGameSessionStateNoTime(session, "still broken", "old detail"))
+	const state, detail = `{"run":{"over":true}}`, `{"outdated":true}`
+	for _, tc := range []struct {
+		name        string
+		session     GameSession
+		activeSince int64
+		wantErr     error
+	}{
+		{"stale", stale, session.CreatedAt, ErrGameRoundChanged},
+		{"expired", *session, session.CreatedAt + 1, ErrGameRoundChanged},
+		{"other user", GameSession{Id: session.Id, UserId: 1214, Game: session.Game, Version: session.Version}, session.CreatedAt, ErrGameSessionNotFound},
+		{"other game", GameSession{Id: session.Id, UserId: session.UserId, Game: "memory", Version: session.Version}, session.CreatedAt, ErrGameSessionNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := CloseInvalidGameSession(&tc.session, state, detail, tc.activeSince)
+			require.ErrorIs(t, err, tc.wantErr)
+			stored, err := GetUserGameSession(session.UserId, session.Game, session.Id)
+			require.NoError(t, err)
+			assert.Equal(t, session, stored)
+		})
+	}
+
+	closed, err := CloseInvalidGameSession(session, state, detail, session.CreatedAt)
+	require.NoError(t, err)
+	assert.Equal(t, GameSessionStatusFinished, closed.Status)
+	assert.Equal(t, session.Version+1, closed.Version)
+	assert.Positive(t, closed.FinishedAt)
+	assert.Zero(t, closed.Score)
+	assert.Zero(t, closed.Reward)
+	assert.Equal(t, state, closed.State)
+	assert.Equal(t, detail, closed.Detail)
+	replayed, err := CloseInvalidGameSession(session, "other state", "other detail", session.CreatedAt)
+	require.NoError(t, err)
+	assert.Equal(t, closed, replayed)
+}
+
 func TestFinishGameSessionSharesRewardedPlaysPerIp(t *testing.T) {
 	truncateTables(t)
 	const day = "2026-09-28"

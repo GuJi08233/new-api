@@ -453,6 +453,35 @@ func ChargeGameSessionState(session *GameSession, state string, charge GameCoins
 	return balance, nil
 }
 
+// CloseInvalidGameSession 只关闭无法继续的对局，不累计时长、计入领奖次数或发放待发奖励。
+// 并发请求已经结束这局时返回原结果，仍在进行但版本或开局时间不符时拒绝覆盖。
+func CloseInvalidGameSession(session *GameSession, state, detail string, activeSince int64) (*GameSession, error) {
+	finished := *session
+	finished.Status, finished.FinishedAt = GameSessionStatusFinished, common.GetTimestamp()
+	finished.Score, finished.Reward, finished.LimitedBy, finished.Ip = 0, 0, "", ""
+	finished.State, finished.Detail = state, detail
+	finished.Version++
+	update := DB.Model(&GameSession{}).
+		Where("id = ? AND user_id = ? AND game = ?", session.Id, session.UserId, session.Game).
+		Where("status = ? AND version = ? AND created_at >= ?", GameSessionStatusPlaying, session.Version, activeSince).
+		Select("status", "finished_at", "score", "reward", "limited_by", "ip", "state", "detail", "version").
+		Updates(&finished)
+	if update.Error != nil {
+		return nil, update.Error
+	}
+	if update.RowsAffected == 1 {
+		return &finished, nil
+	}
+	current, err := GetUserGameSession(session.UserId, session.Game, session.Id)
+	if err != nil {
+		return nil, err
+	}
+	if current.Status != GameSessionStatusFinished {
+		return nil, ErrGameRoundChanged
+	}
+	return current, nil
+}
+
 // FinishGameSession 结算一局免费游戏：把对局从进行中切换为已结束，同一局只有一次能成功；成绩达标时按账号今天在这个游戏
 // 累计的游戏时长、账号和 IP 今天剩余的领奖次数、技巧游戏与人机对战奖励的合计上限发放奖励。结算和保存每一步一样核对
 // session.Version：同一局的另一步已经保存了新局面时，依据旧局面算出的结算作废，玩家不能同时发几步、挑赢了的那一步结算。
