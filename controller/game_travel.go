@@ -57,6 +57,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"tide": h.TideView(day), "battle": h.BattleView(),
 				"travel": travel.Active, "meditation": meditation.Active,
 				"heart_mirror": h.HeartMirrorView(userID, now),
+				"curio_box":    h.CurioBoxView(now),
 			}
 		}
 	} else {

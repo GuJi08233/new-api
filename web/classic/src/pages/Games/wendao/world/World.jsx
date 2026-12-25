@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   ChevronRight,
@@ -63,6 +69,7 @@ import {
 } from '../journey/text';
 import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
+import CurioBoxCard from './CurioBoxCard';
 import DailyDivinationCard from './DivinationCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
@@ -137,6 +144,7 @@ const WorldPage = () => {
   const [error, setError] = useState('');
   const [tideError, setTideError] = useState('');
   const [divinationError, setDivinationError] = useState('');
+  const [curioError, setCurioError] = useState('');
   const [treasureError, setTreasureError] = useState('');
   const [atlasError, setAtlasError] = useState('');
   const [loot, setLoot] = useState(null);
@@ -248,31 +256,47 @@ const WorldPage = () => {
     }
   };
 
-  const postHeroAction = async (fields, setActionError) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setActionError('');
-    try {
-      const res = await gamePostOnce('/api/game/wendao/hero/action', fields, t);
-      if (res.error) {
-        setActionError(res.error);
-        await syncTravelHero?.();
-        return;
+  const postHeroAction = useCallback(
+    async (fields, setActionError) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setActionError('');
+      try {
+        const res = await gamePostOnce(
+          '/api/game/wendao/hero/action',
+          fields,
+          t,
+        );
+        if (res.error) {
+          setActionError(
+            fields.action === 'open_curio_box' && res.network
+              ? t('wendao.curioBox.network')
+              : res.error,
+          );
+          await syncTravelHero?.();
+          return;
+        }
+        playSound('sparkle');
+        patchState?.(res.data);
+        if (fields.action === 'resolve_tide_encounter') {
+          refreshAgenda?.();
+        } else if (res.data.replayed) {
+          // 收据重放可能已跨日，按当前日期重新取地域预览。
+          syncTravelHero?.();
+        }
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
       }
-      playSound('sparkle');
-      patchState?.(res.data);
-      if (fields.action === 'resolve_tide_encounter') {
-        refreshAgenda?.();
-      } else if (res.data.replayed) {
-        // 收据重放可能已跨日，按当前日期重新取地域预览。
-        syncTravelHero?.();
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
+    },
+    [patchState, refreshAgenda, syncTravelHero, t],
+  );
+
+  const openCurioBox = useCallback(
+    (fields) => postHeroAction(fields, setCurioError),
+    [postHeroAction],
+  );
 
   const idleAction = async (kind, fields) => {
     if (busyRef.current) return;
@@ -568,6 +592,13 @@ const WorldPage = () => {
         busy={busy || Boolean(hero.battle)}
         error={treasureError}
         onAction={(fields) => postHeroAction(fields, setTreasureError)}
+      />
+      <CurioBoxCard
+        box={hero.curio_box}
+        stone={heroState.res?.stone ?? 0}
+        busy={busy || Boolean(hero.battle)}
+        error={curioError}
+        onAction={openCurioBox}
       />
 
       <div className='wd-world-layout' data-testid='wendao-world-stage'>

@@ -248,6 +248,9 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
+			case "open_curio_box":
+				// 编号不参与请求摘要，开匣规则还要用它防止通用收据被挤出后重扣。
+				action.RequestId = requestId
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
 				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol", "claim_activity_chest", "claim_mastery_trial",
 				"transmog_unlock", "transmog_equip", "tree_dew":

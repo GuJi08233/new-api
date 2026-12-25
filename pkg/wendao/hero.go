@@ -47,6 +47,7 @@ type Hero struct {
 	Spark         *SparkState         `json:"spark,omitempty"`
 	// 聚宝奇珍阁按记账日换货，旧档没有货架时可直接预览。
 	TreasureShop *TreasureShopState `json:"treasure_shop,omitempty"`
+	CurioBox     *CurioBoxState     `json:"curio_box,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -203,7 +204,7 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
-	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉与抚灵携带页面所见的 UTC 日期。
+	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉、抚灵与青云奇匣携带页面所见的 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
@@ -761,6 +762,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
+	var curio *CurioBoxState
+	if a.Type == "open_curio_box" {
+		var err error
+		curio, err = sv.prepareCurioBox(a, now, day)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if h.Day > day && TideOfDay(h.Day).Key != "" {
 		return nil, ErrUnavailable
 	}
@@ -848,6 +857,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more = h.claimSpark(s, *a.Choice)
 	case "treasure_buy", "treasure_refresh":
 		more, err = sv.applyTreasureShop(a)
+	case "open_curio_box":
+		more, err = h.openCurioBox(s, curio, now)
 	case "shake_spirit_tree":
 		more, err = h.shakeSpiritTree(s, a, now, day)
 	case "tree_dew":
@@ -1612,6 +1623,7 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 type HeroView struct {
 	Spark        *SparkView        `json:"spark,omitempty"`
 	TreasureShop *TreasureShopView `json:"treasure_shop,omitempty"`
+	CurioBox     *CurioBoxView     `json:"curio_box,omitempty"`
 	Tribulation  TribulationView   `json:"tribulation"`
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
 	Identity     string              `json:"identity"`
@@ -1844,6 +1856,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		SpiritTreeDew: h.SpiritTreeDewView(now),
 		Spark:         h.sparkView(now, day),
 		TreasureShop:  h.treasureShopView(s, day),
+		CurioBox:      h.CurioBoxView(now),
 		Cave:          h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,

@@ -2866,3 +2866,65 @@ test('beast care covers six palates and reactions in all seven locales', () => {
     }
   }
 });
+
+test('Curio Box odds, guarantees and rewards are localized in all seven languages', () => {
+  const prefix = 'wendao.curioBox.';
+  const expected = [
+    'title',
+    'remaining',
+    'balance',
+    'guarantee',
+    'next',
+    'odds',
+    'open',
+    'short',
+    'exhausted',
+    'last',
+    'lot',
+    'reward',
+    'chance',
+    'rules',
+    'tier.herb',
+    'tier.ore',
+    'tier.dew',
+    'tier.fortune',
+    'herb',
+    'ore',
+    'exp',
+    'full',
+    'network',
+  ].map((key) => prefix + key);
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(
+      keys.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    for (const key of expected) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (key === prefix + 'rules')
+        expect(value, context).toContain('00:00 UTC');
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /奇匣|开匣|開匣|灵石|靈石|灵草|靈草|玄铁|玄鐵|上签|上籤|保底|吉签|吉籤|丰礼|豐禮/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
