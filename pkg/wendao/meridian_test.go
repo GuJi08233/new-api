@@ -9,6 +9,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestMeridianOpenExpectedLevel(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Essence, s.Res.Stone = 100, 1000
+	zero := 0
+	quote := HeroAction{Type: "open_meridian", Item: MeridianRen, ExpectedLevel: &zero}
+
+	heroAct(t, save, quote)
+	require.Equal(t, 1, h.MeridianLevel(MeridianRen))
+	_, err := save.HeroApply(quote, 0, "d1", 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, 1, h.MeridianLevel(MeridianRen))
+	assert.Equal(t, 880, s.Res.Stone)
+	assert.Equal(t, 85, h.Essence)
+
+	heroAct(t, save, HeroAction{Type: "open_meridian", Item: MeridianRen})
+	assert.Equal(t, 2, h.MeridianLevel(MeridianRen))
+	assert.Equal(t, 620, s.Res.Stone)
+	assert.Equal(t, 50, h.Essence)
+}
+
 func TestMeridianOpenGatesCostsAndMods(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)
 	h, s := save.Hero, save.Sect
@@ -158,6 +179,42 @@ func TestMeridianAllEightSpecsAndBonuses(t *testing.T) {
 	}
 }
 
+func TestMeridianResetExpectedMeridians(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		expected map[string]int
+		current  map[string]int
+		usePill  bool
+	}{
+		{"empty snapshot", map[string]int{}, map[string]int{MeridianRen: 1}, false},
+		{"new channel", map[string]int{MeridianRen: 1}, map[string]int{MeridianRen: 1, MeridianDu: 1}, false},
+		{"explicit zero changed", map[string]int{MeridianRen: 1, MeridianDu: 0}, map[string]int{MeridianRen: 1, MeridianDu: 1}, true},
+		{"equal cost swap", map[string]int{MeridianRen: 1}, map[string]int{MeridianDu: 1}, true},
+		{"new level", map[string]int{MeridianRen: 1}, map[string]int{MeridianRen: 2}, true},
+		{"already reset", map[string]int{MeridianRen: 1}, map[string]int{}, false},
+		{"unknown channel", map[string]int{MeridianRen: 1, "unknown": 1}, map[string]int{MeridianRen: 1}, false},
+		{"unknown zero", map[string]int{MeridianRen: 1, "unknown": 0}, map[string]int{MeridianRen: 1}, true},
+		{"negative level", map[string]int{MeridianRen: 1, MeridianDu: -1}, map[string]int{MeridianRen: 1}, false},
+		{"above maximum", map[string]int{MeridianRen: 4}, map[string]int{MeridianRen: 3}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h, s := save.Hero, save.Sect
+			h.Meridians = tc.current
+			h.Essence, s.Res.Stone, s.Pills[PillMarrow] = 50, 500, 1
+			before := h.MeridianSummary().Levels
+			_, err := save.HeroApply(HeroAction{
+				Type: "reset_meridians", UsePill: tc.usePill, ExpectedMeridians: tc.expected,
+			}, 0, "d1", 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			assert.Equal(t, before, h.Meridians)
+			assert.Equal(t, 50, h.Essence)
+			assert.Equal(t, 500, s.Res.Stone)
+			assert.Equal(t, 1, s.Pills[PillMarrow])
+		})
+	}
+}
+
 func TestMeridianResetWithStoneAndPill(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassRanger)
 	h, s := save.Hero, save.Sect
@@ -181,7 +238,9 @@ func TestMeridianResetWithStoneAndPill(t *testing.T) {
 
 	// Reset with 100 Stone -> refunds 100% Essence.
 	stoneBefore := s.Res.Stone
-	evs, err := save.HeroApply(HeroAction{Type: "reset_meridians", UsePill: false}, 0, "d1", 0)
+	snapshot := h.MeridianSummary().Levels
+	snapshot[MeridianDu] = 0 // 未开的脉可显式为 0，也可省略。
+	evs, err := save.HeroApply(HeroAction{Type: "reset_meridians", ExpectedMeridians: snapshot}, 0, "d1", 0)
 	require.NoError(t, err)
 	assert.Equal(t, stoneBefore-MeridianResetStone, s.Res.Stone)
 	assert.Equal(t, 1000, h.Essence, "100%% of spent essence must be refunded")

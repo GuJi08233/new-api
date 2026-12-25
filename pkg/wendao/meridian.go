@@ -342,12 +342,15 @@ func (h *Hero) MeridianSummary() MeridianSummary {
 }
 
 // openMeridian 贯通指定经脉一重：校验境界门槛与重数上限，扣除灵石与器魂并递增重数。
-func (h *Hero) openMeridian(s *Sect, id string) ([]Ev, error) {
+func (h *Hero) openMeridian(s *Sect, id string, expectedLevel *int) ([]Ev, error) {
 	spec := MeridianSpecOf(id)
 	if spec == nil {
 		return nil, ErrAction
 	}
 	cur := h.MeridianLevel(id)
+	if expectedLevel != nil && *expectedLevel != cur {
+		return nil, ErrStaleState
+	}
 	if h.Realm < spec.MinRealm || cur >= MaxMeridianLevel {
 		return nil, ErrUnavailable
 	}
@@ -372,7 +375,20 @@ func (h *Hero) openMeridian(s *Sect, id string) ([]Ev, error) {
 }
 
 // resetMeridians 散功重修：需至少贯通 1 重经脉；花 100 灵石(或 1 颗洗髓丹且免灵石)清空经脉并全额返还已投入器魂。
-func (h *Hero) resetMeridians(s *Sect, usePill bool) ([]Ev, error) {
+func (h *Hero) resetMeridians(s *Sect, usePill bool, expected map[string]int) ([]Ev, error) {
+	if expected != nil {
+		// 双向按键比对，缺键视为零。不能接受未知脉名，即使它的重数为零。
+		for id, level := range expected {
+			if MeridianSpecOf(id) == nil || level < 0 || level > MaxMeridianLevel || level != h.Meridians[id] {
+				return nil, ErrStaleState
+			}
+		}
+		for id, level := range h.Meridians {
+			if expected[id] != level {
+				return nil, ErrStaleState
+			}
+		}
+	}
 	if h.MeridianTotalLevels() <= 0 {
 		return nil, ErrUnavailable
 	}

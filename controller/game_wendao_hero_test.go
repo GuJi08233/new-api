@@ -91,6 +91,96 @@ func TestHeroJourneyThroughTheApi(t *testing.T) {
 	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "sync"})
 }
 
+func TestWendaoHeroCaveQuotes(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	journey := player.ok(http.MethodGet, "/api/game/wendao", nil)["journey"].(map[string]any)
+	require.Equal(t, true, journey["cave_quotes"])
+	const path = "/api/game/wendao/hero/action"
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Sect.Res = wendao.Cost{Stone: 5000, Herb: 1000}
+		save.Sect.Pills[wendao.PillMarrow] = 1
+		save.Hero.Essence = 500
+	})
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+	reused := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused)
+	for _, tc := range []struct{ action, item string }{
+		{"build_room", wendao.RoomQuiet},
+		{"open_meridian", wendao.MeridianRen},
+	} {
+		req := map[string]any{
+			"action": tc.action, "item": tc.item, "expected_level": 0, "request_id": tc.action + "-a",
+		}
+		player.ok(http.MethodPost, path, req)
+		before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, true, player.ok(http.MethodPost, path, req)["replayed"])
+		delete(req, "expected_level")
+		assert.Equal(t, reused, player.fails(http.MethodPost, path, req))
+		req["expected_level"], req["request_id"] = 0, tc.action+"-b"
+		assert.Equal(t, stale, player.fails(http.MethodPost, path, req))
+		if tc.action == "build_room" {
+			req["action"] = "room"
+			assert.Equal(t, stale, player.fails(http.MethodPost, path, req))
+		}
+		after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "旧报价不能写存档或收据")
+	}
+
+	reset := map[string]any{
+		"action": "reset_meridians", "request_id": "reset", "use_pill": true,
+		"expected_meridians": map[string]int{wendao.MeridianRen: 1},
+	}
+	player.ok(http.MethodPost, path, map[string]any{"action": "open_meridian", "item": wendao.MeridianDu})
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, reset))
+	reset["expected_meridians"] = map[string]int{}
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, reset))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+
+	reset["expected_meridians"] = map[string]int{wendao.MeridianRen: 1, wendao.MeridianDu: 1}
+	player.ok(http.MethodPost, path, reset)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, reset)["replayed"])
+	reset["expected_meridians"] = map[string]int{wendao.MeridianDu: 1}
+	assert.Equal(t, reused, player.fails(http.MethodPost, path, reset))
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Empty(t, save.Hero.Meridians)
+	assert.Equal(t, 500, save.Hero.Essence)
+	assert.Zero(t, save.Sect.Pills[wendao.PillMarrow])
+	assert.Equal(t, wendao.Cost{Stone: 4560, Herb: 940}, save.Sect.Res)
+
+	// 旧客户端省略快照可以散功，同号改传空快照不能误报为成功重放。
+	player.ok(http.MethodPost, path, map[string]any{"action": "open_meridian", "item": wendao.MeridianRen})
+	legacy := map[string]any{"action": "reset_meridians", "request_id": "legacy-reset"}
+	player.ok(http.MethodPost, path, legacy)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, legacy)["replayed"])
+	legacy["expected_meridians"] = map[string]int{}
+	assert.Equal(t, stale, player.fails(http.MethodPost, path, legacy))
+}
+
+func TestWendaoHeroLegacyCaveReceipts(t *testing.T) {
+	// 升级前已落盘的三种请求摘要，旧客户端重发必须仍能命中原收据。
+	for _, tc := range []struct {
+		action wendao.HeroAction
+		sum    string
+	}{
+		{wendao.HeroAction{Type: "room", Item: wendao.RoomQuiet}, "72b194fe45787c684027d8b93173e7a8"},
+		{wendao.HeroAction{Type: "open_meridian", Item: wendao.MeridianRen}, "1d9d59b0d45139ae557851c825972777"},
+		{wendao.HeroAction{Type: "reset_meridians"}, "a2066decc9a17d1aae9ad44b44122bc8"},
+	} {
+		sum, err := wendaoRequestSum("hero", tc.action)
+		require.NoError(t, err)
+		assert.Equal(t, tc.sum, sum, tc.action.Type)
+	}
+}
+
 func TestHeroElixirOverwriteConflict(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())

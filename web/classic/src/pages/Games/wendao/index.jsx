@@ -57,6 +57,15 @@ import './journey/journey.css';
 const ILLUSTRATION_SIZE = { width: 120, height: 120 };
 const TOAST_TTL_MS = 2800;
 const ERROR_KIND = 'error';
+// 旧规则可能没有 cave_quotes，按操作类型恢复报价，不依赖请求字段或本地化错误文案。
+const CAVE_RESYNC_ON_REJECTION = new Set([
+  'room',
+  'build_room',
+  'open_meridian',
+  'reset_meridians',
+  'elixir',
+  'inherit_gear',
+]);
 
 // 洞府一级板块：共享统一 Store 中的主角与库房状态，操作后回写 Store 并返回服务端 data 供器室闪光与灵兽改名使用。
 export const CaveStage = () => {
@@ -100,11 +109,8 @@ export const CaveStage = () => {
         );
         if (!response.data) {
           playSound('error');
-          if (
-            response.network ||
-            action === 'elixir' ||
-            action === 'inherit_gear'
-          ) {
+          setNotice(null);
+          if (response.network || CAVE_RESYNC_ON_REJECTION.has(action)) {
             await syncTravelHero();
           }
           setError(response.error || '');

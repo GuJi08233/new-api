@@ -99,7 +99,12 @@ const Rooms = ({ info, hero, res, busy, act }) => {
                   size='small'
                   theme='solid'
                   disabled={busy || !canAfford(cost, res)}
-                  onClick={() => act('room', { item: room })}
+                  onClick={() =>
+                    act(info.cave_quotes ? 'build_room' : 'room', {
+                      item: room,
+                      expected_level: level,
+                    })
+                  }
                 >
                   {level ? t('扩建') : t('开辟')}
                 </Button>

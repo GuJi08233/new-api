@@ -8,6 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBuildRoomExpectedLevel(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	save.Sect.Res = Cost{Stone: 1000, Herb: 500}
+	zero := 0
+	quote := HeroAction{Type: "build_room", Item: RoomQuiet, ExpectedLevel: &zero}
+
+	heroAct(t, save, quote)
+	require.Equal(t, 1, save.Hero.Cave[RoomQuiet])
+	require.Equal(t, Cost{Stone: 800, Herb: 440}, save.Sect.Res)
+	_, err := save.HeroApply(quote, 0, "d1", 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, 1, save.Hero.Cave[RoomQuiet])
+	assert.Equal(t, Cost{Stone: 800, Herb: 440}, save.Sect.Res)
+
+	heroAct(t, save, HeroAction{Type: "room", Item: RoomQuiet})
+	assert.Equal(t, 2, save.Hero.Cave[RoomQuiet])
+	assert.Equal(t, Cost{Stone: 440, Herb: 332}, save.Sect.Res)
+}
+
 // 洞府的屋子花宗门的资源一级级扩建，等级受主角境界限制；资源不够时什么都不扣。
 func TestCaveRoomsFollowRealm(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)

@@ -56,11 +56,15 @@ func RoomCost(room string, level int) Cost {
 func RoomCap(realm int) int { return min(2*(realm+1), MaxRoomLevel) }
 
 // buildRoom 花宗门的资源把洞府的一间屋子扩建一级。
-func (h *Hero) buildRoom(s *Sect, room string) ([]Ev, error) {
+func (h *Hero) buildRoom(s *Sect, room string, expectedLevel *int) ([]Ev, error) {
 	if _, ok := roomSpecs[room]; !ok {
 		return nil, ErrAction
 	}
-	next := h.Cave[room] + 1
+	current := h.Cave[room]
+	if expectedLevel != nil && *expectedLevel != current {
+		return nil, ErrStaleState
+	}
+	next := current + 1
 	if next > RoomCap(h.Realm) {
 		return nil, ErrUnavailable
 	}

@@ -193,11 +193,17 @@ const MeridianPanel = ({ info, hero, res, pills, busy, act }) => {
 
   const handleOpen = async () => {
     if (busy || selLocked || selMaxed || !canAffordOpen) return;
-    await act('open_meridian', { item: selected.id });
+    await act('open_meridian', {
+      item: selected.id,
+      ...(info.cave_quotes && { expected_level: selLevel }),
+    });
   };
 
   const handleReset = () => {
     if (busy || !canReset) return;
+    const snapshot = Object.fromEntries(
+      Object.entries(levels).filter(([, level]) => level > 0),
+    );
     const costLabel = effectiveUsePill
       ? t('1 颗洗髓丹（免灵石）')
       : t('{{n}} 灵石', { n: resetStone });
@@ -213,7 +219,11 @@ const MeridianPanel = ({ info, hero, res, pills, busy, act }) => {
       ),
       okText: t('确认散功'),
       okType: 'danger',
-      onOk: () => act('reset_meridians', { use_pill: effectiveUsePill }),
+      onOk: () =>
+        act('reset_meridians', {
+          use_pill: effectiveUsePill,
+          ...(info.cave_quotes && { expected_meridians: snapshot }),
+        }),
     });
   };
 

@@ -55,6 +55,7 @@ func journeyInfo() gin.H {
 		"steps":                 wendao.Steps(),
 		"steps_unlock":          wendao.StepsUnlock,
 		"cave":                  wendao.CaveRulesOf(),
+		"cave_quotes":           true,
 		"cave_themes":           wendao.CaveThemeRulesOf(),
 		"basin":                 wendao.BasinRulesOf(),
 		"refine":                wendao.RefineRulesOf(),
@@ -141,6 +142,7 @@ func actHero(c *gin.Context) {
 	}
 	requestId := action.RequestId
 	action.RequestId = ""
+	// 直接对嵌入的 HeroAction 取摘要，包含显式的零级报价与散功快照，省略时保留旧收据。
 	sum, err := wendaoRequestSum("hero", action)
 	if err != nil {
 		common.ApiError(c, err)
@@ -173,6 +175,10 @@ func actHero(c *gin.Context) {
 		at := wendaoNow()
 		now, day = at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			// 空快照没有可散功的经脉。omitempty 会使它与旧请求同摘要，须先拒绝，避免误命中旧收据。
+			if action.Type == "reset_meridians" && action.ExpectedMeridians != nil && len(action.ExpectedMeridians) == 0 {
+				return wendao.ErrStaleState
+			}
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}

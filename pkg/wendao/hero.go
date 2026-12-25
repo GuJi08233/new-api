@@ -165,6 +165,10 @@ type HeroAction struct {
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
 	// ExpectedAwaken 是页面看到的觉醒重数，显式 0 也参与校验。
 	ExpectedAwaken *int `json:"expected_awaken,omitempty"`
+	// 扩建和开脉按页面所见等级报价，显式 0 表示未开辟或未贯通。
+	ExpectedLevel *int `json:"expected_level,omitempty"`
+	// 只有 nil 兼容旧请求。显式空快照表示确认时没有任何已开经脉。
+	ExpectedMeridians map[string]int `json:"expected_meridians,omitempty"`
 	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
 	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// InheritPreview 仅用于灵韵继承，Index 为目标，Target 为供体。
@@ -575,8 +579,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.craft(s, a.Item, a.Count)
 	case "qi":
 		more, err = h.takeQi(s, a.Item, now)
-	case "room":
-		more, err = h.buildRoom(s, a.Item)
+	case "room", "build_room":
+		more, err = h.buildRoom(s, a.Item, a.ExpectedLevel)
 		if err == nil {
 			h.ensureBasinStarted(now)
 		}
@@ -632,12 +636,12 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "comprehend_arm":
 		more, err = h.comprehendArm(s, a.Item)
 	case "open_meridian":
-		more, err = h.openMeridian(s, a.Item)
+		more, err = h.openMeridian(s, a.Item, a.ExpectedLevel)
 		if err == nil {
 			h.AddRoadPoints(day, RoadPtsCraft)
 		}
 	case "reset_meridians":
-		more, err = h.resetMeridians(s, a.UsePill)
+		more, err = h.resetMeridians(s, a.UsePill, a.ExpectedMeridians)
 	case "resolve_tide_encounter":
 		more, err = h.resolveTideEncounter(s, a, day)
 		if err == nil {
