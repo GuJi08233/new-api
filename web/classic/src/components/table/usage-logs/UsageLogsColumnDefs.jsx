@@ -631,15 +631,14 @@ export function getPromptCacheSummary(other, promptTokens) {
   }
 
   const cacheReadTokens = toTokenNumber(other.cache_tokens);
-  const cacheCreationTokens = toTokenNumber(other.cache_creation_tokens);
-  const cacheCreationTokens5m = toTokenNumber(other.cache_creation_tokens_5m);
-  const cacheCreationTokens1h = toTokenNumber(other.cache_creation_tokens_1h);
-
-  const hasSplitCacheCreation =
-    cacheCreationTokens5m > 0 || cacheCreationTokens1h > 0;
-  const cacheWriteTokens = hasSplitCacheCreation
-    ? cacheCreationTokens5m + cacheCreationTokens1h
-    : cacheCreationTokens;
+  // Older logs may only account for part of the aggregate in the TTL split.
+  const cacheWriteTokens =
+    toTokenNumber(other.cache_write_tokens) ||
+    Math.max(
+      toTokenNumber(other.cache_creation_tokens),
+      toTokenNumber(other.cache_creation_tokens_5m) +
+        toTokenNumber(other.cache_creation_tokens_1h),
+    );
 
   if (cacheReadTokens <= 0 && cacheWriteTokens <= 0) {
     return null;
@@ -648,11 +647,15 @@ export function getPromptCacheSummary(other, promptTokens) {
   const prompt = toTokenNumber(promptTokens);
   const isAnthropicSemantic =
     other.claude === true || other.usage_semantic === 'anthropic';
-  const totalInputTokens = isAnthropicSemantic
-    ? prompt + cacheReadTokens + cacheWriteTokens
-    : Math.max(prompt, cacheReadTokens + cacheWriteTokens);
+  // Only Anthropic's prompt count excludes cache reads and writes.
+  const totalInputTokens = toTokenNumber(
+    other.input_tokens_total ??
+      (isAnthropicSemantic
+        ? prompt + cacheReadTokens + cacheWriteTokens
+        : prompt),
+  );
   const cacheHitRate =
-    cacheReadTokens > 0 && totalInputTokens > 0
+    cacheReadTokens > 0 && totalInputTokens >= cacheReadTokens
       ? Math.min(100, (cacheReadTokens / totalInputTokens) * 100)
       : null;
 
