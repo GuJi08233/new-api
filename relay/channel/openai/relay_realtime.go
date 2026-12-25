@@ -3,6 +3,8 @@ package openai
 import (
 	"fmt"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
@@ -28,8 +30,11 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 
 	clientClosed := make(chan struct{})
 	targetClosed := make(chan struct{})
-	sendChan := make(chan []byte, 100)
-	receiveChan := make(chan []byte, 100)
+	done := c.Request.Context().Done()
+	timeout := helper.StreamingTimeout()
+	idle := time.NewTimer(timeout)
+	defer idle.Stop()
+	var audioStarted atomic.Bool
 	errChan := make(chan error, 2)
 
 	usage := &dto.RealtimeUsage{}
@@ -48,7 +53,7 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 		}()
 		for {
 			select {
-			case <-c.Done():
+			case <-done:
 				return
 			default:
 				_, message, err := clientConn.ReadMessage()
@@ -60,11 +65,24 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 					return
 				}
 
+				idle.Reset(timeout)
 				realtimeEvent := &dto.RealtimeEvent{}
 				err = common.Unmarshal(message, realtimeEvent)
 				if err != nil {
 					errChan <- fmt.Errorf("error unmarshalling message: %v", err)
 					return
+				}
+
+				// Server VAD can start a response without response.create. Check the
+				// first audio packet of each turn, not every packet in the stream.
+				if realtimeEvent.Type == dto.RealtimeEventTypeResponseCreate || realtimeEvent.Type == "input_audio_buffer.commit" ||
+					(realtimeEvent.Type == dto.RealtimeEventInputAudioBufferAppend && !audioStarted.Swap(true)) {
+					allowed, err := service.CheckRealtimeTokenLimit(c, info)
+					if err != nil || !allowed {
+						_ = clientConn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "rate_limit_exceeded"), time.Now().Add(time.Second))
+						close(clientClosed)
+						return
+					}
 				}
 
 				if realtimeEvent.Type == dto.RealtimeEventTypeSessionUpdate {
@@ -93,11 +111,6 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 					errChan <- fmt.Errorf("error writing to target: %v", err)
 					return
 				}
-
-				select {
-				case sendChan <- message:
-				default:
-				}
 			}
 		}
 	})
@@ -111,7 +124,7 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 		}()
 		for {
 			select {
-			case <-c.Done():
+			case <-done:
 				return
 			default:
 				_, message, err := targetConn.ReadMessage()
@@ -124,6 +137,7 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 				}
 				service.CaptureResponseModelName(c, message)
 				info.SetFirstResponseTime()
+				idle.Reset(timeout)
 				realtimeEvent := &dto.RealtimeEvent{}
 				err = common.Unmarshal(message, realtimeEvent)
 				if err != nil {
@@ -173,6 +187,7 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 							return
 						}
 					}
+					audioStarted.Store(false)
 					logger.LogInfo(c, fmt.Sprintf("realtime streaming sumUsage: %v", sumUsage))
 
 				} else if realtimeEvent.Type == dto.RealtimeEventTypeSessionUpdated || realtimeEvent.Type == dto.RealtimeEventTypeSessionCreated {
@@ -202,11 +217,6 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 					errChan <- fmt.Errorf("error writing to client: %v", err)
 					return
 				}
-
-				select {
-				case receiveChan <- message:
-				default:
-				}
 			}
 		}
 	})
@@ -217,7 +227,8 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 	case err := <-errChan:
 		//return service.OpenAIErrorWrapper(err, "realtime_error", http.StatusInternalServerError), nil
 		logger.LogError(c, "realtime error: "+err.Error())
-	case <-c.Done():
+	case <-done:
+	case <-idle.C:
 	}
 	// 先停止读循环，再做最终结算，避免断连时用量仍被并发修改。
 	_ = clientConn.Close()

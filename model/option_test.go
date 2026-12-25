@@ -92,4 +92,70 @@ func TestLoadOptionsUpgradesLegacyModelRequestRateLimitGroup(t *testing.T) {
 	assert.Equal(t, 1000, success)
 	assert.EqualValues(t, 0, tokens)
 	assert.Equal(t, 0, conc)
+
+	// Simulate another instance saving four fields after the replay SELECT.
+	const newer = `{"vip":[20,10,800,3]}`
+	require.NoError(t, db.Model(&Option{}).Where(&Option{Key: saved.Key}).Update("value", `{"vip":[20,10]}`).Error)
+	updated := false
+	require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:concurrent_group_save", func(tx *gorm.DB) {
+		if !updated && tx.Statement.Table == "options" {
+			updated = true
+			require.NoError(t, db.Model(&Option{}).Where(&Option{Key: saved.Key}).Update("value", newer).Error)
+		}
+	}))
+	loadOptionsFromDatabase()
+	require.True(t, updated)
+	value, err := ReadOptionValue(saved.Key)
+	require.NoError(t, err)
+	assert.Equal(t, newer, value)
+	assert.Equal(t, newer, common.OptionMap[saved.Key])
+	_, _, tokens, conc, found = setting.GetGroupRateLimitConfig("vip")
+	require.True(t, found)
+	assert.EqualValues(t, 800, tokens)
+	assert.Equal(t, 3, conc)
+}
+
+func TestModelRateLimitSnapshotDuringPublish(t *testing.T) {
+	old := setting.GetModelRateLimitSnapshot()
+	groups := setting.ModelRequestRateLimitGroup2JSONString()
+	oldOptions := common.OptionMap
+	common.OptionMap = make(map[string]string)
+	t.Cleanup(func() {
+		common.OptionMap = oldOptions
+		setting.ModelRequestRateLimitEnabled = old.Enabled
+		setting.ModelRequestRateLimitDurationMinutes = int(old.DurationSeconds / 60)
+		setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = old.Default.Total, old.Default.Success
+		setting.ModelRequestRateLimitTokenCount, setting.ModelRequestRateLimitConcurrency = old.Default.Tokens, old.Default.Concurrency
+		require.NoError(t, setting.UpdateModelRequestRateLimitGroupByJSONString(groups))
+	})
+	versions := []map[string]string{
+		{"ModelRequestRateLimitEnabled": "true", "ModelRequestRateLimitDurationMinutes": "1", "ModelRequestRateLimitCount": "11", "ModelRequestRateLimitSuccessCount": "12", "ModelRequestRateLimitTokenCount": "13", "ModelRequestRateLimitConcurrency": "14", "ModelRequestRateLimitGroup": `{"A":[15,16,17,18]}`},
+		{"ModelRequestRateLimitEnabled": "false", "ModelRequestRateLimitDurationMinutes": "2", "ModelRequestRateLimitCount": "21", "ModelRequestRateLimitSuccessCount": "22", "ModelRequestRateLimitTokenCount": "23", "ModelRequestRateLimitConcurrency": "24", "ModelRequestRateLimitGroup": `{"A":[25,26,27,28]}`},
+	}
+	require.NoError(t, publishOptions(versions[0]))
+	done := make(chan error, 1)
+	go func() {
+		for i := range 32 {
+			if err := publishOptions(versions[1-i%2]); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for range 32 {
+		s := setting.GetModelRateLimitSnapshot()
+		group, ok := s.LimitsForGroup("A")
+		assert.True(t, ok)
+		if s.Enabled {
+			assert.EqualValues(t, 60, s.DurationSeconds)
+			assert.Equal(t, setting.ModelRequestLimits{Total: 11, Success: 12, Tokens: 13, Concurrency: 14}, s.Default)
+			assert.Equal(t, setting.ModelRequestLimits{Total: 15, Success: 16, Tokens: 17, Concurrency: 18}, group)
+		} else {
+			assert.EqualValues(t, 120, s.DurationSeconds)
+			assert.Equal(t, setting.ModelRequestLimits{Total: 21, Success: 22, Tokens: 23, Concurrency: 24}, s.Default)
+			assert.Equal(t, setting.ModelRequestLimits{Total: 25, Success: 26, Tokens: 27, Concurrency: 28}, group)
+		}
+	}
+	require.NoError(t, <-done)
 }

@@ -899,10 +899,27 @@ func httpURLToWebSocketURL(raw string) string {
 
 type cancelResponseBody struct {
 	io.ReadCloser
-	cancel context.CancelFunc
+	cancel  context.CancelFunc
+	idle    *time.Timer
+	timeout time.Duration
+}
+
+func (body *cancelResponseBody) Read(p []byte) (int, error) {
+	n, err := body.ReadCloser.Read(p)
+	if body.idle != nil {
+		if err != nil {
+			body.idle.Stop()
+		} else if n > 0 {
+			body.idle.Reset(body.timeout)
+		}
+	}
+	return n, err
 }
 
 func (body *cancelResponseBody) Close() error {
+	if body.idle != nil {
+		body.idle.Stop()
+	}
 	defer body.cancel()
 	return body.ReadCloser.Close()
 }
@@ -1015,6 +1032,14 @@ func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *commo
 	relayClient.CheckRedirect = keepUpstreamRedirectResponse
 
 	var cancelUpstream context.CancelFunc
+	// Without a total timeout, bound a stalled non-streaming body after headers.
+	// Cancel the transport so blocked reads exit before admission is released.
+	boundBodyIdle := !info.IsStream && relayClient.Timeout == 0
+	if boundBodyIdle {
+		var upstreamCtx context.Context
+		upstreamCtx, cancelUpstream = context.WithCancel(req.Context())
+		req = req.WithContext(upstreamCtx)
+	}
 	if info.IsStream {
 		helper.SetEventStreamHeaders(c)
 		generalSettings := operation_setting.GetGeneralSetting()
@@ -1068,17 +1093,19 @@ func doRequestWithPreparedHeaders(c *gin.Context, req *http.Request, info *commo
 		captureDraft.UpstreamStatus = resp.StatusCode
 		service.RecordChannelRequestCapture(info.ChannelId, *captureDraft)
 	}
+	if cancelUpstream != nil {
+		body := &cancelResponseBody{ReadCloser: resp.Body, cancel: cancelUpstream}
+		if boundBodyIdle {
+			body.timeout = helper.StreamingTimeout()
+			body.idle = time.AfterFunc(body.timeout, cancelUpstream)
+		}
+		resp.Body = body
+	}
 	if PassesAllClientHeaders(info, c) {
 		if err := decodeUpstreamResponse(resp); err != nil {
 			_ = resp.Body.Close()
-			if cancelUpstream != nil {
-				cancelUpstream()
-			}
-			return nil, fmt.Errorf("decode upstream response failed: %w", err)
+			return nil, err
 		}
-	}
-	if cancelUpstream != nil {
-		resp.Body = &cancelResponseBody{ReadCloser: resp.Body, cancel: cancelUpstream}
 	}
 	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
 		helper.StopStreamKeepAlive(c)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
@@ -84,8 +85,45 @@ func calculateAudioQuota(info QuotaInfo) (int, *common.QuotaClamp) {
 	return common.QuotaFromDecimalChecked(quota)
 }
 
+// Realtime sessions have no prompt reservation. A new turn checks only TPM,
+// without acquiring the connection's concurrency slot or counting another RPM.
+func CheckRealtimeTokenLimit(ctx *gin.Context, info *relaycommon.RelayInfo) (bool, error) {
+	if target, ok := common.GetContextKeyType[common.ModelRateLimitTokenTarget](ctx, constant.ContextKeyModelRateLimitTokenTarget); ok {
+		allowed, err := common.CheckModelTokenRateLimit(target.Subject, target.MaxTokens, target.Duration)
+		if err != nil || !allowed {
+			return false, err
+		}
+	}
+	if info.ChannelMeta == nil || info.ChannelId <= 0 || info.ChannelSetting.RateLimitMaxTokens <= 0 {
+		return true, nil
+	}
+	config := model.ChannelRequestLimitConfig{
+		PeriodMinutes: info.ChannelSetting.RateLimitPeriodMinutes,
+		MaxTokens:     info.ChannelSetting.RateLimitMaxTokens,
+	}
+	return !model.IsChannelRequestLimitReached(info.ChannelId, config), nil
+}
+
+// Usage is cumulative. Record only newly delivered tokens in the current window,
+// including a final partial turn, even when the billing reservation fails.
+func recordRealtimeRateLimitTokens(ctx *gin.Context, info *relaycommon.RelayInfo, usage *dto.RealtimeUsage) {
+	total := max(int64(usage.TotalTokens), int64(max(0, usage.InputTokens))+int64(max(0, usage.OutputTokens)))
+	delta := total - info.RealtimeRateLimitTokens
+	if delta <= 0 {
+		return
+	}
+	info.RealtimeRateLimitTokens = total
+	if target, ok := common.GetContextKeyType[common.ModelRateLimitTokenTarget](ctx, constant.ContextKeyModelRateLimitTokenTarget); ok {
+		common.RecordModelTokenRateLimit(target.Subject, delta, target.Duration)
+	}
+	if info.ChannelMeta != nil && info.ChannelId > 0 {
+		model.IncrChannelTokenCount(info.ChannelId, model.NewChannelRequestLimitConfig(info.ChannelSetting), delta)
+	}
+}
+
 // PreWssConsumeQuota 按连接累计用量补充预扣，最终结算会减去所有已预扣额度。
 func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.RealtimeUsage) error {
+	recordRealtimeRateLimitTokens(ctx, relayInfo, usage)
 	if relayInfo.Billing == nil || relayInfo.PriceData.UsePrice {
 		return nil
 	}
@@ -202,7 +240,7 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 	}
 	attachQuotaSaturation(ctx, relayInfo, other)
-	recordRateLimitTokens(ctx, relayInfo, max(int64(usage.TotalTokens), int64(max(0, usage.InputTokens))+int64(max(0, usage.OutputTokens))))
+	recordRealtimeRateLimitTokens(ctx, relayInfo, usage)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
 		ChannelId:        relayInfo.ChannelId,
 		PromptTokens:     usage.InputTokens,
