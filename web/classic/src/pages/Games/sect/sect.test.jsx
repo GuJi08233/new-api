@@ -3166,3 +3166,111 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 });
+
+test('论剑大厅挂接演武，逐秒心跳不重绘，跨日丢弃旧写回并仅同步本日结算', async () => {
+  const syncTravelHero = mock();
+  const { value } = makeShell({ syncTravelHero });
+  const onSettled = mock();
+  const onClearError = mock();
+  const sect = makeSect();
+  const post = async (url, body, send) => {
+    const response = await send(url, body, i18n.t);
+    return response.data;
+  };
+  const render = (now) =>
+    wrap(
+      <Arena
+        sect={sect}
+        now={now}
+        busy={false}
+        post={post}
+        onSettled={onSettled}
+        onClearError={onClearError}
+      />,
+      value,
+    );
+  const ok = (data) => ({ data: { success: true, data } });
+  const day = '2023-11-14';
+  const tomorrow = '2023-11-15';
+  const fresh = { day, probes: [], done: false };
+  const report = {
+    ...fresh,
+    done: true,
+    enemy: [0, 2, 3],
+    counters: [1, 0, 2],
+    final: { combo: [1, 0, 2], exact: 3, misplaced: 0 },
+    reward: { stone: 68, essence: 9, exp: 50 },
+  };
+  getSpy
+    .mockResolvedValueOnce(ok({ opponents: [], top: [], battles: [] }))
+    .mockResolvedValueOnce(ok(fresh))
+    .mockResolvedValueOnce(ok({ ...fresh, day: tomorrow }))
+    .mockResolvedValueOnce(ok({ ...report, day: tomorrow }));
+  let finish;
+  postSpy
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(ok({ ...report, day: tomorrow }));
+  let tree;
+  const drill = () => tree.root.findByProps({ className: 'sc-drill' });
+  const confirm = () => drill().findByProps({ className: 'sc-drill-primary' });
+  const prepare = async () => {
+    await act(async () =>
+      drill().findByProps({ className: 'sc-drill-toggle' }).props.onClick(),
+    );
+    for (const move of report.final.combo) {
+      act(() => drill().findByProps({ 'data-move': move }).props.onClick());
+    }
+    act(() => confirm().props.onClick());
+  };
+  try {
+    await act(async () => {
+      tree = create(render(BASE_NOW));
+    });
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    await prepare();
+    const props = drill().props;
+    act(() => tree.update(render(BASE_NOW + 1)));
+    expect(drill().props).toBe(props);
+    let posting;
+    act(() => {
+      posting = confirm().props.onClick();
+    });
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/arena-drill/settle');
+    expect(body.expected_day).toBe(day);
+    expect(body.combo).toEqual(report.final.combo);
+    expect(body.request_id.length).toBeGreaterThan(0);
+    act(() => tree.update(render(BASE_NOW + 86400)));
+    await act(async () => {
+      finish(ok(report));
+      await posting;
+    });
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(syncTravelHero).not.toHaveBeenCalled();
+    expect(
+      drill().findByProps({ className: 'sc-drill-toggle' }).props[
+        'aria-expanded'
+      ],
+    ).toBe(false);
+    await prepare();
+    await act(async () => confirm().props.onClick());
+    expect(postSpy.mock.calls[1][1].expected_day).toBe(tomorrow);
+    expect(postSpy.mock.calls[1][1].request_id).not.toBe(body.request_id);
+    expect(
+      drill().findAllByProps({ className: 'sc-drill-review' }),
+    ).toHaveLength(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(getSpy.mock.calls.slice(1).map(([url]) => url)).toEqual(
+      Array(3).fill('/api/game/wendao/arena-drill'),
+    );
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

@@ -7207,3 +7207,67 @@ test('Masyu localizes all board controls and pearl rules in seven languages', ()
     }
   }
 });
+
+test('演武破招阵七语覆盖全部控件和战报，不回退或混用简体字', () => {
+  const prefix = 'games.wendao.arenaDrill.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/ArenaDrillCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.arenaDrill\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(39);
+  expect(new Set(expected)).toEqual(used);
+  expect(
+    ['sword', 'step', 'shield', 'thrust'].map((move) => source[prefix + move]),
+  ).toEqual(['破军剑', '灵犀步', '玄罡盾', '惊鸿刺']);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(
+      keys.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    const moves = ['sword', 'step', 'shield', 'thrust'].map(
+      (move) => translation[prefix + move],
+    );
+    expect(new Set(moves).size, lang).toBe(4);
+    if (lang === 'ja') {
+      expect(translation[prefix + 'rules']).toContain('協定世界時');
+      expect(translation[prefix + 'probe']).toContain('練習');
+      expect(translation[prefix + 'settle']).toContain('本番');
+    }
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      if (lang !== 'en') expect(value, label).not.toBe(english[key]);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z阵剑试气灵惊连确军错击换战]/i);
+        expect(text, label).toMatch(/[ぁ-んァ-ン一-龯]/);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[阵试费两战报对这请后种剑势时选军灵惊鸿击连点换与错发奖为级间准过认绝杀]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

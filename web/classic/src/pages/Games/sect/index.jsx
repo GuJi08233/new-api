@@ -149,6 +149,7 @@ const SectPage = () => {
   const [tournamentRetry, setTournamentRetry] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const clearError = useCallback(() => setError(''), []);
   const [floaters, addFloater] = useFloaters();
   // 最近一次操作的结果写成几行字留在台面上：飘字跟随“减少动态效果”可能不播放，结果要始终看得到。
   const [notice, setNotice] = useState(null);
@@ -1002,7 +1003,7 @@ const SectPage = () => {
             setRound={setArenaRound}
             onSettled={sync}
             error={error}
-            onClearError={() => setError('')}
+            onClearError={clearError}
           />
         );
       case 'alliance':

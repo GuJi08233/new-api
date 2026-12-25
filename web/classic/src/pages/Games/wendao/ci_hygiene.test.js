@@ -52,6 +52,14 @@ test.each([
     '.wd-tc-panel',
     ':is(button, summary)',
   ],
+  [
+    'sect',
+    'ArenaDrillCard',
+    'arena_drill',
+    '.sc-drill',
+    'button',
+    'arena_drill.css',
+  ],
   ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
   ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
   [
@@ -64,7 +72,7 @@ test.each([
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
-  (area, component, name, selector, control) => {
+  (area, component, name, selector, control, companion = name + '.js') => {
     const directory =
       area === 'sect' ? join(games, area) : join(games, 'wendao', area);
     const header =
@@ -72,7 +80,7 @@ test.each([
         '*/',
         1,
       )[0] + '*/';
-    for (const file of [component + '.jsx', name + '.js', name + '.test.jsx']) {
+    for (const file of [component + '.jsx', companion, name + '.test.jsx']) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
       if (file.endsWith('.test.jsx')) {
@@ -175,6 +183,8 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'sect/GardenBrewCard.jsx',
     'sect/MarketAppraiseCard.jsx',
     'sect/market_appraise.test.jsx',
+    'sect/ArenaDrillCard.jsx',
+    'sect/arena_drill.test.jsx',
     'sect/AllianceAstrolabePanel.jsx',
     'sect/Alliance.jsx',
     'sect/AllianceVaultGuide.jsx',
@@ -469,6 +479,22 @@ test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () =>
     '.strong',
     '.partial',
   ]);
+});
+
+test('演武破招阵遵循减弱动效设置', () => {
+  const file = join(games, 'sect/arena_drill.css');
+  const css = parse(readFileSync(file, 'utf8'), { from: file });
+  expect(unguardedAnimations(css)).toEqual([]);
+  const motion = [];
+  css.walkAtRules('media', (rule) => {
+    if (reducedMotion.test(rule.params)) {
+      rule.walkDecls(/^(animation|transition)$/, ({ prop, value }) => {
+        if (value === 'none') motion.push(prop);
+      });
+    }
+  });
+  expect(motion).toContain('transition');
+  expect(motion).toContain('animation');
 });
 
 test('星渊塔复盘限制布局影响，展开按钮至少 44 像素见方', () => {

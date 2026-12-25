@@ -33,7 +33,7 @@ import { RuleList } from '../common/SideBox';
 import { gameGet, gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { PhoneOverlay } from '../wendao/Sheet';
-import { useWendao } from '../wendao/store';
+import { useWendaoState } from '../wendao/store';
 import {
   Bar,
   CostChips,
@@ -42,6 +42,7 @@ import {
   realmLabel,
   useSectText,
 } from './parts';
+import ArenaDrillCard from './ArenaDrillCard';
 import { getArenaRank, getArenaRankText } from './text';
 import {
   DuelBoard,
@@ -251,6 +252,9 @@ const ArenaLobby = ({
   onDefend,
   onChallenge,
   onClaimSeason,
+  loadDrill,
+  submitDrill,
+  onDrillReconciled,
 }) => {
   const { t } = useTranslation();
   const home = useHomeDisciples(sect, now);
@@ -317,6 +321,13 @@ const ArenaLobby = ({
         </span>
       </div>
 
+      <ArenaDrillCard
+        key={Math.floor(now / 86400)}
+        busy={busy}
+        load={loadDrill}
+        submit={submitDrill}
+        onReconciled={onDrillReconciled}
+      />
       <ArenaSeasonTrack
         season={overview.season}
         busy={busy}
@@ -467,7 +478,7 @@ const Arena = ({
   onClearError,
 }) => {
   const { t } = useTranslation();
-  const shell = useWendao();
+  const shell = useWendaoState();
   const [overview, setOverview] = useState(null);
   const [retryAction, setRetryAction] = useState(null);
 
@@ -478,6 +489,32 @@ const Arena = ({
   useEffect(() => {
     load();
   }, [load]);
+
+  const syncTravelHero = shell?.syncTravelHero;
+  const loadDrill = useCallback(
+    async (signal) => {
+      const response = await gameGet('/api/game/wendao/arena-drill', t, {
+        signal,
+      });
+      return response.data;
+    },
+    [t],
+  );
+  const submitDrill = useCallback(
+    (action, body) =>
+      post(`/api/game/wendao/arena-drill/${action}`, body, gamePostOnce),
+    [post],
+  );
+  const onDrillReconciled = useCallback(
+    (settled) => {
+      onClearError?.();
+      if (settled) {
+        onSettled?.();
+        syncTravelHero?.();
+      }
+    },
+    [onClearError, onSettled, syncTravelHero],
+  );
 
   const defend = async (team) => {
     const data = await post('/api/game/wendao/sect/arena/defense', { team });
@@ -591,6 +628,9 @@ const Arena = ({
       onDefend={defend}
       onChallenge={challenge}
       onClaimSeason={claimSeason}
+      loadDrill={loadDrill}
+      submitDrill={submitDrill}
+      onDrillReconciled={onDrillReconciled}
     />
   );
 };

@@ -1,0 +1,325 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-drill {
+  --drill-gold: #ecc780;
+  --drill-ink: #192c2b;
+  --drill-line: var(--wd-line-2, #d1c2a6);
+  contain: layout style;
+  container-type: inline-size;
+  margin-block: 12px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--drill-line);
+  background: var(--wd-paper, #f6f1e6);
+  color: var(--wd-ink, #2b2824);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sc-drill,
+.sc-drill * {
+  box-sizing: border-box;
+}
+
+.sc-drill :where(p, dl, dd) {
+  margin: 0;
+}
+
+.sc-drill button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 9px;
+  color: inherit;
+  background: var(--wd-paper-2, #fbf7ee);
+  border: 1px solid var(--drill-line);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sc-drill button:disabled {
+  cursor: default;
+}
+
+.sc-drill button:enabled:hover {
+  border-color: var(--wd-gold, #af7821);
+}
+
+.sc-drill button:focus-visible {
+  outline: 2px solid #d7992c;
+  outline-offset: 2px;
+}
+
+.sc-drill .sc-drill-toggle,
+.sc-drill-stage {
+  color: #fff6dc;
+  background:
+    radial-gradient(ellipse at 90% 15%, #7696824a, transparent 64%),
+    repeating-linear-gradient(160deg, transparent 0 6px, #fff1b804 7px 8px),
+    var(--drill-ink);
+  box-shadow:
+    inset 0 0 0 4px #182928,
+    inset 0 0 0 5px #b794504d;
+}
+
+.sc-drill .sc-drill-toggle {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 42px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 15px;
+  text-align: start;
+  border-radius: 13px;
+}
+
+.sc-drill-seal {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  background: radial-gradient(circle, #ad82472b 58%, transparent 60%);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--drill-gold);
+}
+
+.sc-drill-toggle strong,
+.sc-drill-review > strong {
+  display: block;
+  font: 700 18px/1.4 var(--wd-serif, serif);
+}
+
+.sc-drill-toggle small,
+.sc-drill-stage p {
+  color: var(--drill-gold);
+  font-size: 13px;
+}
+
+.sc-drill-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.sc-drill-body,
+.sc-drill-log,
+.sc-drill-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-drill-body {
+  padding: 6px 12px 14px;
+}
+
+.sc-drill-body p {
+  font-size: 13px;
+}
+
+.sc-drill-row,
+.sc-drill-marks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.sc-drill-row strong {
+  color: var(--wd-ink-2, #5c5750);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-drill .sc-drill-refresh {
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.sc-drill-forms,
+.sc-drill-actions,
+.sc-drill-trio {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sc-drill-forms button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding-block: 10px;
+}
+
+.sc-drill-forms button > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-drill-forms small {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-drill-forms svg {
+  color: var(--wd-red, #ab402a);
+}
+
+.sc-drill-forms [aria-pressed='true'] {
+  background: var(--wd-gold-soft, #b07a221e);
+  border-color: var(--wd-gold, #ad7a25);
+  box-shadow: inset 0 -3px var(--wd-gold, #ad7a25);
+}
+
+.sc-drill-stage {
+  border-radius: 11px;
+  padding: 12px 10px 8px;
+  text-align: center;
+}
+
+.sc-drill-trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 7px;
+}
+
+.sc-drill-trio button {
+  background: #fff3d510;
+  border: 1px solid #e4c38785;
+  padding: 6px 2px;
+}
+
+.sc-drill-trio small {
+  display: block;
+  color: var(--drill-gold);
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-drill-trio .sc-drill-swap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+  color: var(--drill-gold);
+  border-color: transparent;
+  font-size: 13px;
+}
+
+.sc-drill-report,
+.sc-drill-review {
+  border-radius: 9px;
+  border: 1px solid var(--drill-line);
+  padding: 10px;
+  background: var(--wd-paper-2, #fbf7ee);
+}
+
+.sc-drill-marks {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.sc-drill-marks b:first-child,
+.sc-drill-review .is-exact {
+  color: var(--wd-jade, #316849);
+}
+
+.sc-drill-marks b:last-child,
+.sc-drill [role='alert'] {
+  color: var(--wd-red, #ab402a);
+}
+
+.sc-drill-actions button {
+  font-weight: 700;
+}
+
+.sc-drill .sc-drill-primary {
+  background: #84382a;
+  color: #fff6dd;
+  border: 1px solid #ba8152;
+  box-shadow:
+    inset 0 0 0 3px #84382a,
+    inset 0 0 0 4px #ffdda342;
+}
+
+.sc-drill-actions button:disabled,
+.sc-drill-swap:disabled {
+  opacity: 0.52;
+}
+
+.sc-drill-review {
+  background:
+    radial-gradient(
+      ellipse at 100% 0,
+      var(--wd-gold-soft, #b07a2221),
+      transparent 60%
+    ),
+    var(--wd-paper-2, #fbf7ee);
+}
+
+.sc-drill-review dt {
+  font-size: 12px;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-drill-review dd {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.sc-drill-review dd span {
+  display: inline-block;
+  max-width: 100%;
+  margin-inline-end: 8px;
+}
+
+.sc-drill-review b {
+  border-top: 1px dashed var(--drill-line);
+  padding-top: 8px;
+}
+
+@container (min-width: 470px) {
+  .sc-drill-forms {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-drill-toggle > svg {
+    transition: transform 160ms ease-out;
+  }
+
+  .sc-drill button:enabled:active {
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-drill button,
+  .sc-drill-toggle > svg {
+    animation: none;
+    transition: none;
+  }
+}

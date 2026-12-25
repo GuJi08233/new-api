@@ -74,7 +74,10 @@ type Save struct {
 	AbyssLoot LootDay `json:"abyss_loot"`
 	// Receipts 是最近做过的几次操作的请求收据，重发同一次请求时不做第二遍，见 Admit。
 	Receipts []Receipt `json:"receipts,omitempty"`
-	// 通用窗口淘汰的每日小游戏收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	// 演武金人仅在首次试招或结算时落盘，旧版 23 存档缺省为空。
+	ArenaDrill *ArenaDrillState `json:"arena_drill,omitempty"`
+	// 通用窗口淘汰的每日玩法收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	ArenaDrillArchive      []Receipt `json:"arena_drill_archive,omitempty"`
 	StarObservatoryArchive []Receipt `json:"star_observatory_archive,omitempty"`
 	ForgeTemperArchive     []Receipt `json:"forge_temper_archive,omitempty"`
 	RealmCompassArchive    []Receipt `json:"realm_compass_archive,omitempty"`
@@ -140,6 +143,7 @@ func ParseSave(data string) (*Save, error) {
 			var fieldErr *json.UnmarshalTypeError
 			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
 				strings.Contains(fieldErr.Field, "forge_temper") ||
+				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
 				strings.Contains(fieldErr.Field, "market_appraise")) {
 				return nil, ErrStaleState

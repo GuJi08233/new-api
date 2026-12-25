@@ -41,6 +41,7 @@ import GearRatingCard from './journey/GearRatingCard';
 import ForgeTemperCard from './cave/ForgeTemperCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import RealmCompassCard from './journey/RealmCompassCard';
+import ArenaDrillCard from '../sect/ArenaDrillCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
@@ -516,6 +517,72 @@ test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染�
     const before = reads;
     act(() => tree.update(page([])));
     expect(reads).toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('论剑大厅每秒更新，演武破招阵收起和展开均零重绘', async () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  let reads = 0;
+  const load = async () => {
+    reads++;
+    return { day: '2023-11-14', probes: [], done: false };
+  };
+  function Lobby() {
+    const current = useWendaoNow();
+    return (
+      <>
+        <time>{current}</time>
+        <ArenaDrillCard
+          key={Math.floor(current / 86400)}
+          busy={false}
+          load={load}
+          submit={noOp}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Lobby />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    for (const open of [false, true]) {
+      const toggle = tree.root.findByProps({ className: 'sc-drill-toggle' });
+      if (open) await act(async () => toggle.props.onClick());
+      expect(toggle.props['aria-expanded']).toBe(open);
+      const panel = tree.root.findByType('section');
+      const initial = panel.props;
+      const buttons = panel.findAllByType('button').map((node) => node.props);
+      expect(buttons.length).toBe(open ? 14 : 1);
+      expect(listeners.size).toBe(1);
+      act(() => {
+        now += 1;
+        for (const notify of listeners) notify();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(panel.props).toBe(initial);
+      panel.findAllByType('button').forEach((node, i) => {
+        expect(node.props).toBe(buttons[i]);
+      });
+      expect(reads).toBe(Number(open));
+    }
   } finally {
     act(() => tree?.unmount());
   }
