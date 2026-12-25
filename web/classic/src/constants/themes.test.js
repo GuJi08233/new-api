@@ -22,6 +22,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
+import ts from 'typescript';
+import {
+  checkBuild,
+  checkHead,
+  registersLayerOrder,
+} from '../../scripts/check-css-layers.mjs';
 import {
   DEFAULT_THEME_PRESET,
   THEME_PRESETS,
@@ -176,41 +182,6 @@ describe('theme registry and parity invariants', () => {
     );
   });
 
-  test('CSS cascade layer order is locked in index.html before Semi styles load', () => {
-    const expectedLayerOrder =
-      '@layer tailwind-base, semi, tailwind-components, tailwind-utils;';
-    const indexHtml = fs.readFileSync(
-      path.join(CLASSIC_ROOT, 'index.html'),
-      'utf8',
-    );
-    const indexCss = fs.readFileSync(
-      path.join(CLASSIC_ROOT, 'src/index.css'),
-      'utf8',
-    );
-    const indexJsx = fs.readFileSync(
-      path.join(CLASSIC_ROOT, 'src/index.jsx'),
-      'utf8',
-    );
-
-    const headMatch = indexHtml.match(/<head>([\s\S]*?)<\/head>/i);
-    expect(headMatch).toBeTruthy();
-    const headContent = headMatch[1];
-    const layerOrderPos = headContent.indexOf(expectedLayerOrder);
-    expect(layerOrderPos).toBeGreaterThan(-1);
-    expect(indexCss).toContain(expectedLayerOrder);
-
-    const indexCssImportPos = indexJsx.indexOf("import './index.css';");
-    const pageLayoutImportPos = indexJsx.indexOf(
-      "import PageLayout from './components/layout/PageLayout';",
-    );
-    const semiUiImportPos = indexJsx.indexOf("from '@douyinfe/semi-ui';");
-    const themesCssPos = indexJsx.indexOf("import './styles/themes.css';");
-    expect(indexCssImportPos).toBeGreaterThan(-1);
-    expect(indexCssImportPos).toBeLessThan(pageLayoutImportPos);
-    expect(indexCssImportPos).toBeLessThan(semiUiImportPos);
-    expect(indexCssImportPos).toBeLessThan(themesCssPos);
-  });
-
   test('overlay stylesheets target .semi-popover-wrapper instead of inner .semi-popover-content', () => {
     const stylesDir = path.join(CLASSIC_ROOT, 'src/styles');
     const styleFiles = [
@@ -359,4 +330,168 @@ describe('theme surface backgrounds', () => {
       expect(bar['background-color']).toBe('var(--semi-color-bg-1)');
     }
   });
+});
+
+function importsEntryCssFirst(jsx) {
+  const source = ts.createSourceFile(
+    'index.jsx',
+    jsx,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.JSX,
+  );
+  const imports = source.statements
+    .filter(ts.isImportDeclaration)
+    .map((node) => node.moduleSpecifier.text);
+  const entry = imports.indexOf('./index.css');
+  return (
+    entry >= 0 &&
+    imports.indexOf('./components/layout/PageLayout') > entry &&
+    imports.indexOf('./styles/themes.css') > entry &&
+    imports.findIndex((name) => /^@douyinfe\/semi-ui(\/|$)/.test(name)) > entry
+  );
+}
+
+describe('CSS cascade layer order', () => {
+  const order =
+    '@layer tailwind-base, semi, tailwind-components, tailwind-utils;';
+  const inline = `<style>${order}</style>`;
+
+  test('the head and entry CSS establish the order before the Tailwind directives and Semi imports', async () => {
+    await checkHead(
+      fs.readFileSync(path.join(CLASSIC_ROOT, 'index.html'), 'utf8'),
+    );
+    const css = postcss.parse(
+      fs.readFileSync(path.join(CLASSIC_ROOT, 'src/index.css'), 'utf8'),
+    );
+    expect(registersLayerOrder(css)).toBe(true);
+    const directives = [];
+    css.walkAtRules('tailwind', (rule) => {
+      directives.push([rule.params, rule.parent.name, rule.parent.params]);
+    });
+    expect(directives).toEqual([
+      ['base', 'layer', 'tailwind-base'],
+      ['components', 'layer', 'tailwind-components'],
+      ['utilities', 'layer', 'tailwind-utils'],
+    ]);
+    expect(
+      importsEntryCssFirst(
+        fs.readFileSync(path.join(CLASSIC_ROOT, 'src/index.jsx'), 'utf8'),
+      ),
+    ).toBe(true);
+  });
+
+  test('only the first actual import of Semi or a subpath counts, regardless of quotes and aliases', () => {
+    const jsx = `
+      import "./index.css";
+      import Layout from "./components/layout/PageLayout";
+      import { LocaleProvider as Provider } from "@douyinfe/semi-ui";
+      import "./styles/themes.css";
+    `;
+    expect(importsEntryCssFirst(jsx)).toBe(true);
+    expect(
+      importsEntryCssFirst('import { Button } from "@douyinfe/semi-ui";' + jsx),
+    ).toBe(false);
+    expect(
+      importsEntryCssFirst('import "@douyinfe/semi-ui/lib/es/button";' + jsx),
+    ).toBe(false);
+  });
+
+  test.each([
+    ['early registration', `<style>@layer semi;</style>${inline}`],
+    ['layer block', `<style>@layer semi {}</style>${inline}`],
+    ['HTML comment', `<!-- ${inline} -->`],
+    ['CSS comment', `<style>/* ${order} */</style>`],
+    ['media attribute', `<style media="print">${order}</style>`],
+    [
+      'conditional rule',
+      `<style>@supports (display:grid) { ${order} }</style>`,
+    ],
+    ['stylesheet', `<link rel="alternate STYLESHEET" href="x.css">${inline}`],
+    ['CSS import', `<style>@import "x.css"; ${order}</style>`],
+  ])('rejects an ineffective head order due to %s', async (_, head) => {
+    await expect(checkHead(`<head>${head}</head>`)).rejects.toThrow(/layer/);
+  });
+
+  test('an early sublayer in the entry CSS cannot be reordered later', () => {
+    const css = postcss.parse(`@layer semi.buttons {} ${order}`);
+    expect(() => registersLayerOrder(css)).toThrow(/semi.buttons/);
+  });
+
+  const semi =
+    '.semi-button { padding-left: 12px; padding-right: 12px } .semi-button-primary { background-color: var(--semi-color-primary) }';
+  const preflight =
+    '@layer tailwind-base{button,input{padding:0}button,[type=button]{background:#0000}}';
+  const links =
+    '<link rel="stylesheet" href="/assets/a.css"><link rel="stylesheet" href="./assets/b.css">';
+  const html = `<head><link rel="preload" as="style" href="later.css">${inline}${links}</head>`;
+  const assets = new Map([
+    ['assets/a.css', `@layer semi { ${semi} }`],
+    [
+      'assets/b.css',
+      `${preflight} .semi-button { color: blue; border-radius: 6px }`,
+    ],
+  ]);
+
+  test('accepts Semi first in split CSS or combined with Preflight', async () => {
+    await checkBuild(html, assets);
+    await checkBuild(
+      `<head>${inline}<link rel="stylesheet" href="/all.css"></head>`,
+      new Map([
+        [
+          'all.css',
+          `${preflight}@layer semi{.semi-button{padding:6px 12px}.semi-button-primary{background:var(--semi-color-primary)}}`,
+        ],
+      ]),
+    );
+  });
+
+  test('built HTML still needs the inline order before any stylesheet or Semi layer', async () => {
+    await expect(checkBuild(html.replace(inline, ''), assets)).rejects.toThrow(
+      /stylesheet/,
+    );
+    await expect(
+      checkBuild(
+        html.replace(inline, `<style>@layer semi;</style>${inline}`),
+        assets,
+      ),
+    ).rejects.toThrow(/@layer semi/);
+  });
+
+  test('initial CSS must contain the actual rules, even if a lazy chunk has them', async () => {
+    const lazy = new Map(assets);
+    lazy.set('assets/lazy.css', lazy.get('assets/a.css'));
+    lazy.set('assets/a.css', '@layer semi;');
+    await expect(checkBuild(html, lazy)).rejects.toThrow(
+      /missing button rules/,
+    );
+    lazy.delete('assets/b.css');
+    await expect(checkBuild(html, lazy)).rejects.toThrow(/b.css/);
+  });
+
+  test('rejects Preflight or Semi inside the wrong outer layer', async () => {
+    const misplaced = new Map(assets).set(
+      'assets/b.css',
+      `@layer semi { ${preflight} }`,
+    );
+    await expect(checkBuild(html, misplaced)).rejects.toThrow(
+      /expected @layer tailwind-base, found semi/,
+    );
+    const nested = new Map(assets).set(
+      'assets/a.css',
+      `@layer theme { @layer semi { ${semi} } }`,
+    );
+    await expect(checkBuild(html, nested)).rejects.toThrow(
+      /expected @layer semi, found theme/,
+    );
+  });
+
+  test.each(['assets/a.css', 'assets/async.css'])(
+    'rejects unlayered Semi defaults in %s',
+    async (file) => {
+      await expect(
+        checkBuild(html, new Map(assets).set(file, semi)),
+      ).rejects.toThrow(/unlayered/);
+    },
+  );
 });
