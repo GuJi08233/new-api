@@ -12127,6 +12127,8 @@
     "极速触碰共享奖池：开赛瞬间即封盘，开赛后盘中实时中间价率先触及上轨或下轨即刻提前派彩，全程未触及则「全程未触及」获胜（抽成 {{fee}}%）；双向触及、单边押注或无人猜中 100% 退本；同局仅可押一个方向。": "Cagnotte Touch : fermeture au départ. Règlement anticipé dès que le prix médian touche la borne haute ou basse ; sinon Sans contact gagne (frais {{fee}}%). Double contact, mise unilatérale ou aucun gagnant = remboursement 100%.",
     "T旋转 {{lines}}": "T-Spin {{lines}}",
     "连续全消！": "Back-to-Back !",
-    "T旋转！": "T-Spin !"
+    "T旋转！": "T-Spin !",
+    "对局数据不完整，请重新读取": "Les données de la partie sont incomplètes. Veuillez recharger la partie.",
+    "暂无可选奖励": "Aucune récompense disponible"
   }
 }

@@ -404,7 +404,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
 
   // 一轮结束：记下结果、放音效，并让奖励进度、余额、道韵与待办跟着更新。
   const finish = (next) => {
-    setFinished(next);
+    setFinished(next.run && !next.outdated ? next : null);
     setFightRoom(null);
     setBagOpen(false);
     const nextBest = Math.max(state?.best || 0, next.floors || 0);
@@ -453,7 +453,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     }
     setState((prev) => ({ ...prev, session: next }));
     patchState?.({ session: next, rift_active: true });
-    const room = next.run.room;
+    const room = next.run?.room;
     setFightRoom(room && !room.hidden ? room : null);
     if (next.meta) patch({ meta: next.meta });
     return next;
@@ -524,7 +524,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     setChecking(false);
     // 没核对成功：房间已经发出去了，回到房间卡，要继续得用一次退路。
     if (!next) setFightRoom(null);
-    else if (!next.run.over && !next.run.room) playSound('coin');
+    else if (next.run && !next.run.over && !next.run.room) playSound('coin');
   };
 
   // 撤退或重进已发出的战斗房：都要消耗 1 次退路，用尽后再中断将直接结束本轮并按当前重数结算。
@@ -580,18 +580,58 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     );
   }
 
+  // 旧局可能只有会话标识和版本，放弃不依赖战斗数据。
+  if (
+    session &&
+    (session.outdated ||
+      !run ||
+      !Array.isArray(run.weapons) ||
+      !Array.isArray(run.blessings) ||
+      !Number.isFinite(run.hp) ||
+      !Number.isFinite(session.max_hp) ||
+      session.max_hp <= 0)
+  ) {
+    return (
+      <div className='df-panel'>
+        <div className='df-card'>
+          <div className='df-error'>
+            {session.outdated
+              ? t('这一局是按旧版规则开始的，不能继续，请放弃后结算')
+              : t('对局数据不完整，请重新读取')}
+          </div>
+          {error && <div className='df-error'>{error}</div>}
+          <div className='df-actions'>
+            <Button size='small' disabled={busy} onClick={load}>
+              {t('重新读取对局')}
+            </Button>
+            {session.outdated && (
+              <Button
+                size='small'
+                type='danger'
+                disabled={busy}
+                onClick={abandon}
+              >
+                {t('放弃这一轮')}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const totalSteps = info.catalog?.floor_steps || FLOOR_STEPS;
   const activeTravel = state.travel ?? worldTravel;
   const activeMeditation = state.meditation ?? worldMeditation;
   const hasTravelBlock = Boolean(
     activeTravel?.active ||
-      (activeTravel && !('active' in activeTravel) && activeTravel.started),
+    (activeTravel && !('active' in activeTravel) && activeTravel.started),
   );
   const hasMeditationBlock = Boolean(
     activeMeditation?.active ||
-      (activeMeditation &&
-        !('active' in activeMeditation) &&
-        activeMeditation.started),
+    (activeMeditation &&
+      !('active' in activeMeditation) &&
+      activeMeditation.started),
   );
 
   if (fightRoom && run) {
@@ -809,18 +849,19 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     .map((item) => item.id)
     .filter((id) => meta.items?.[id] > 0);
   const between = !run.room && !run.offer && !run.over;
+  const offerItems = Array.isArray(run.offer?.items) ? run.offer.items : [];
   const currentStep = Math.min(Math.max(run.step, 0), totalSteps - 1);
   const floorName = floorPools[session.floor_pool];
   const runMods = activeModsList(session.mods, t);
   const runTrib = session.tribulation ?? run.tribulation ?? 0;
-  const maxHp = session.max_hp || 100;
+  const maxHp = session.max_hp;
   const maxMp =
     session.max_mp || content.classes[run.cls || run.class]?.mp || 100;
   const altarBloodCost =
     session.altar_blood_cost ??
     Math.max(1, Math.floor(((run.hp || 0) * 20) / 100));
   const allBlessingsOwned =
-    (run.blessings?.length || 0) >= (content.blessings?.length || 0);
+    run.blessings.length >= (content.blessings?.length || 0);
   const canAltarBloodPact = allBlessingsOwned || (run.hp || 0) > altarBloodCost;
   const altarFallbackHeal = Math.max(
     0,
@@ -896,11 +937,11 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             <span
               className='df-bar-fill is-hp'
               style={{
-                width: `${Math.max(0, Math.min(100, (100 * run.hp) / Math.max(1, session.max_hp)))}%`,
+                width: `${Math.max(0, Math.min(100, (100 * run.hp) / maxHp))}%`,
               }}
             />
             <span className='df-bar-text'>
-              {t('生命 {{hp}}/{{max}}', { hp: run.hp, max: session.max_hp })}
+              {t('生命 {{hp}}/{{max}}', { hp: run.hp, max: maxHp })}
             </span>
           </div>
           <span className='df-chip'>{t('灵力 {{n}}', { n: run.mp })}</span>
@@ -975,11 +1016,6 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             <span>{runMods.join(' · ')}</span>
           </div>
         )}
-        {session.outdated && (
-          <div className='df-error'>
-            {t('这一局是按旧版规则开始的，不能继续，请放弃后结算')}
-          </div>
-        )}
       </div>
 
       {run.offer ? (
@@ -990,10 +1026,12 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
               {t('神秘祭坛')}
             </div>
             <p className='df-muted'>
-              {t('幽暗古坛浮现三道灵印，择一而应，或悄然离去。')}
+              {offerItems.length === 0
+                ? t('暂无可选奖励')
+                : t('幽暗古坛浮现三道灵印，择一而应，或悄然离去。')}
             </p>
             <div className='df-choices df-altar-choices'>
-              {run.offer.items.map((item, i) => {
+              {offerItems.map((item, i) => {
                 const infoItem = altarText[item];
                 const isBlood = item === 'blood_pact';
                 const isSpring = item === 'spirit_spring';
@@ -1063,12 +1101,14 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
         ) : (
           <div className='df-card'>
             <div className='df-title'>
-              {run.offer.kind === 'blessing'
-                ? t('挑一样祝福')
-                : t('挑一件法宝')}
+              {offerItems.length === 0
+                ? t('暂无可选奖励')
+                : run.offer.kind === 'blessing'
+                  ? t('挑一样祝福')
+                  : t('挑一件法宝')}
             </div>
             <div className='df-choices'>
-              {run.offer.items.map((item, i) =>
+              {offerItems.map((item, i) =>
                 run.offer.kind === 'blessing' ? (
                   <button
                     key={item}
@@ -1162,7 +1202,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 key={`${kind}-${i}`}
                 type='button'
                 className={`df-choice is-${kind}`}
-                disabled={busy || session.outdated}
+                disabled={busy}
                 onClick={() => enter(i)}
               >
                 <span className='df-choice-name'>

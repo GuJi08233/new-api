@@ -12617,6 +12617,8 @@
     "极速触碰共享奖池：开赛瞬间即封盘，开赛后盘中实时中间价率先触及上轨或下轨即刻提前派彩，全程未触及则「全程未触及」获胜（抽成 {{fee}}%）；双向触及、单边押注或无人猜中 100% 退本；同局仅可押一个方向。": "Quỹ chạm giá nhanh: Chốt sổ khi bắt đầu. Giá giữa chạm biên trên/dưới trước sẽ trả thưởng sớm ngay, không chạm thì «Không chạm» thắng (phí {{fee}}%). Chạm cả hai biên hoặc cược một chiều hoàn 100%.",
     "T旋转 {{lines}}": "T-Spin {{lines}}",
     "连续全消！": "Back-to-Back!",
-    "T旋转！": "T-Spin!"
+    "T旋转！": "T-Spin!",
+    "对局数据不完整，请重新读取": "Dữ liệu lượt chơi chưa đầy đủ. Vui lòng tải lại.",
+    "暂无可选奖励": "Không có phần thưởng để chọn"
   }
 }
