@@ -57,6 +57,7 @@ export const GAME_PAGES = {
   hitori: lazy(() => import('./hitori')),
   queens: lazy(() => import('./queens')),
   aquarium: lazy(() => import('./aquarium')),
+  takuzu: lazy(() => import('./takuzu')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

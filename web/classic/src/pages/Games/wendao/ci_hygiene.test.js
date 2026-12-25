@@ -493,6 +493,7 @@ const lightweightGames = [
   'acesup',
   'queens',
   'aquarium',
+  'takuzu',
   'yahtzee',
   'pyramid',
 ];
@@ -514,6 +515,7 @@ test.each([
   ['acesup', '.acesup-stage button'],
   ['queens', '.queens-page button'],
   ['aquarium', '.aq-page button'],
+  ['takuzu', '.takuzu-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -642,7 +644,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心三十七款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心三十八款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -653,7 +655,7 @@ test('游戏中心三十七款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(37);
+  expect(new Set(gamesToCheck).size).toBe(38);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

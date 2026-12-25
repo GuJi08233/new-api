@@ -1,0 +1,62 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.takuzu-page { min-height: 100%; color: #d8f4f2; background: radial-gradient(circle at 18% 0, #164e63, transparent 42%), linear-gradient(145deg, #071a2b, #102b37 60%, #3d2a14); padding: 18px; }
+.takuzu-bar { max-width: 1120px; margin: 0 auto 18px; display: flex; align-items: center; gap: 18px; min-height: 44px; }
+.takuzu-bar a, .takuzu-bar button { color: #c9f4f1; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
+.takuzu-brand { flex: 1; display: flex; align-items: center; gap: 9px; font-size: 1.16rem; font-weight: 700; }
+.takuzu-content { max-width: 1120px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 22px; }
+.takuzu-stage, .takuzu-side section { border: 1px solid #85d5d055; border-radius: 20px; background: #071c2be8; box-shadow: 0 16px 50px #020b1377; }
+.takuzu-stage { padding: clamp(16px, 3vw, 28px); text-align: center; contain: layout style; }
+.takuzu-intro { min-height: 570px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.takuzu-example { width: min(220px, 64vw); aspect-ratio: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 9px; border-radius: 17px; background: #062232; box-shadow: inset 0 0 0 2px #8ddad655; }
+.takuzu-example span, .takuzu-example i { display: grid; place-items: center; border-radius: 7px; font-style: normal; font-size: clamp(1.3rem, 5vw, 2.2rem); background: #f59e0b; color: #3a1c05; }
+.takuzu-example span:nth-child(3n), .takuzu-example i:nth-child(3n) { background: #a8dbe7; color: #0a3141; }
+.takuzu-example i { background: #16485d; box-shadow: inset 0 0 0 1px #a8dbe744; }
+.takuzu-stage h1 { margin: 18px 0 5px; color: #ffe7a3; }
+.takuzu-stage p { color: #b9d7d8; }
+.takuzu-levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 15px 0 9px; }
+.takuzu-levels button, .takuzu-actions button, .takuzu-round-head button, .takuzu-submit, .takuzu-pending button { min-width: 44px; min-height: 44px; border: 1px solid #7ed3d055; border-radius: 11px; background: #10364a; color: #dff9f6; padding: 8px 13px; cursor: pointer; }
+.takuzu-levels button { min-width: 108px; display: grid; gap: 2px; }
+.takuzu-levels button strong { color: #fbd98b; font-size: 1.1rem; }
+.takuzu-levels button[aria-pressed='true'], .takuzu-primary, .takuzu-submit { background: linear-gradient(135deg, #ce7b16, #e8b44d); color: #201509; border-color: #ffdf91; font-weight: 700; }
+.takuzu-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; }
+.takuzu-round { max-width: 720px; margin: auto; }
+.takuzu-round-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 15px; }
+.takuzu-round-head button { display: inline-flex; align-items: center; gap: 5px; }
+.takuzu-board-viewport { width: min(100%, 630px); margin: auto; overflow-x: auto; overscroll-behavior-inline: contain; }
+.takuzu-board { --gap: clamp(2px, .55vw, 6px); box-sizing: border-box; display: grid; grid-template-columns: repeat(var(--takuzu-size), minmax(44px, 1fr)); gap: var(--gap); width: max(100%, var(--takuzu-min-width)); padding: clamp(5px, 1vw, 10px); border-radius: 18px; background: #041824; box-shadow: inset 0 0 0 1px #6dbbc044, 0 8px 24px #020b1366; }
+.takuzu-cell { min-width: 44px; min-height: 44px; aspect-ratio: 1; border: 1px solid #83ccd055; border-radius: clamp(3px, .6vw, 9px); background: #0d3345; color: #e8fbfb; font-size: clamp(1rem, 4vw, 2.3rem); cursor: pointer; transition: background .12s ease, transform .12s ease, box-shadow .12s ease; }
+.takuzu-cell:hover, .takuzu-cell:focus-visible { outline: 2px solid #f7d277; outline-offset: 1px; transform: translateY(-1px); }
+.takuzu-cell.is-empty { background: #0a293a; box-shadow: inset 0 0 0 1px #a3dce033; }
+.takuzu-cell.is-solar { background: linear-gradient(145deg, #ffe7a1, #d97706); color: #482305; text-shadow: 0 1px #fff6; }
+.takuzu-cell.is-lunar { background: linear-gradient(145deg, #e0f6ff, #4ba9be); color: #0a3042; }
+.takuzu-cell.is-given { box-shadow: inset 0 0 0 2px #fff8; }
+.takuzu-cell.is-bad { background: #a6313f; color: #fff; box-shadow: inset 0 0 0 3px #ff7272; }
+.takuzu-feedback, .takuzu-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; margin: 14px auto 0; color: #c6e4e3; }
+.takuzu-feedback span, .takuzu-counts span { padding: 6px 10px; border-radius: 9px; background: #0d3345; }
+.takuzu-feedback .bad { color: #ff9999; background: #672b37; }
+.takuzu-counts span:first-child { color: #fbd37b; }.takuzu-counts span:nth-child(2) { color: #bdefff; }
+.takuzu-submit { margin-top: 16px; padding: 10px 25px; min-height: 46px; }
+.takuzu-result { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 10px 17px; border-radius: 11px; color: #17230f; background: #c5ef9b; font-weight: 700; }
+.takuzu-rule-note { font-size: .86rem; }
+.takuzu-side { display: grid; align-content: start; gap: 14px; }.takuzu-side section { padding: 17px; }.takuzu-side h2 { margin: 0 0 9px; color: #f5d98b; display: flex; align-items: center; gap: 7px; font-size: 1.05rem; }.takuzu-side p { color: #b9d7d8; line-height: 1.55; }.takuzu-pending { border: 1px solid #f5ba5a88; border-radius: 12px; padding: 12px; margin-bottom: 12px; }.takuzu-pending button { margin: 4px; }
+@media (max-width: 800px) { .takuzu-content { grid-template-columns: 1fr; }.takuzu-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }.takuzu-side section:last-child { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .takuzu-page { padding: 9px; }.takuzu-bar { gap: 9px; }.takuzu-content { gap: 12px; }.takuzu-side { grid-template-columns: 1fr; }.takuzu-side section:last-child { grid-column: auto; }.takuzu-round-head { font-size: .84rem; }.takuzu-cell { border-radius: 3px; }.takuzu-stage { border-radius: 15px; padding: 12px 8px; } }
+@media (prefers-reduced-motion: reduce) { .takuzu-page button { transition: none; } }

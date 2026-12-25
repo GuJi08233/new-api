@@ -4016,6 +4016,33 @@ export const YahtzeeIcon = createGameIcon('YahtzeeIcon', (id) => (
   </>
 ));
 
+
+// 双色数独：琥珀日曜与青银月华组成的二元棋盘
+export const TakuzuIcon = createGameIcon('TakuzuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sun`} x1='4' y1='4' x2='16' y2='16'>
+        <stop stopColor='#fde68a' />
+        <stop offset='1' stopColor='#d97706' />
+      </linearGradient>
+      <linearGradient id={`${id}moon`} x1='17' y1='17' x2='28' y2='28'>
+        <stop stopColor='#dbeafe' />
+        <stop offset='1' stopColor='#0891b2' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='8' fill='#102a3d' stroke='#d7f5f5' strokeOpacity='.45' />
+    <g stroke='#d7f5f5' strokeOpacity='.3' strokeWidth='.7'>
+      <path d='M9.5 4v24M16 4v24M22.5 4v24M4 9.5h24M4 16h24M4 22.5h24' />
+    </g>
+    <circle cx='8' cy='8' r='3.2' fill={`url(#${id}sun)`} />
+    <path d='M8 3.4v1.2M8 11.4v1.2M3.4 8h1.2M11.4 8h1.2' stroke='#fde68a' strokeWidth='1' strokeLinecap='round' />
+    <path d='M23.5 20.8a5 5 0 1 0 0 8 4.1 4.1 0 1 1 0-8Z' fill={`url(#${id}moon)`} />
+    <circle cx='15.8' cy='15.8' r='2.2' fill='#e0f2fe' stroke='#0e7490' />
+    <circle cx='24' cy='8' r='2.2' fill='#e0f2fe' />
+    <circle cx='8' cy='24' r='2.2' fill='#fbbf24' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4051,6 +4078,7 @@ export const BESPOKE_GAME_ICONS = {
   hitori: HitoriIcon,
   queens: QueensIcon,
   aquarium: AquariumIcon,
+  takuzu: TakuzuIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

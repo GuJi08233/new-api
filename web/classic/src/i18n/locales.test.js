@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,16 @@ const GAME_END_KEY = '黄忠';
 const EXPECTED_GAME_KEY_COUNT = 63;
 const PYRAMID_KEY_COUNT = 63;
 const KNIGHTS_TOUR_KEY_COUNT = 63;
+const TAKUZU_KEY_COUNT = 63;
+const PROTECTED_GAME_BLOCK_SHA256 = {
+  en: '400d7a40c2d4b73c03549580ecb1db7c3c097066464d2fa72f1e77117175d596',
+  fr: '9f85918385ecb70b00d271d6aa7c3e98b18f68fa22deb5087d3c94b46717b8d7',
+  ja: '70fbac533f36a2b4d79fd8b5de745e4b3e5ec628090feaf3f28e110da921155c',
+  ru: 'f2b6fb97329da424d7dc167f9d73b4850f2ec621f52a1c11098cd29156aa759c',
+  vi: '6869d52cbf6102b44de73ab4d35de4f933dcd8f344b10014e34f8d7db4f77332',
+  'zh-CN': '39e1082a7dade56a2937c7055a0685b8e3ec0a3699732a9b50240a780b8ed4af',
+  'zh-TW': '55425edb96af2faf0fbe553d046179c2835b8292c3cc1f35507ada59ec28d177',
+};
 const ALLIANCE_VAULT_GUIDE_PREFIX = 'wendao.allianceVaultGuide.';
 const ALLIANCE_VAULT_GUIDE_KEY_COUNT = 63;
 const SECT_BRIEF_PREFIX = 'wendao.sectBrief.';
@@ -295,6 +306,74 @@ describe('game locale parity invariants', () => {
       }
     }
   });
+});
+
+test('the protected 63-key source range remains byte-for-byte unchanged', () => {
+  for (const lang of LOCALES) {
+    const source = fs.readFileSync(
+      path.join(CLASSIC_ROOT, 'src/i18n/locales', `${lang}.json`),
+    );
+    const startMarker = Buffer.from(`"${GAME_START_KEY}"`);
+    const endMarker = Buffer.from('"黄忠"');
+    const start = source.indexOf(startMarker);
+    const endKey = source.indexOf(endMarker, start);
+    expect(start, lang).toBeGreaterThanOrEqual(0);
+    expect(endKey, lang).toBeGreaterThan(start);
+    const begin = source.lastIndexOf(0x0a, start) + 1;
+    const end = source.indexOf(0x0a, endKey) + 1;
+    const digest = createHash('sha256').update(source.subarray(begin, end)).digest('hex');
+    expect(digest, lang).toBe(PROTECTED_GAME_BLOCK_SHA256[lang]);
+  }
+});
+
+test('Takuzu has a complete, native seven-language translation set', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const englishKeys = Object.keys(locales.en).filter((key) =>
+    key.startsWith('games.takuzu.'),
+  );
+  expect(englishKeys).toHaveLength(TAKUZU_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const context = `${lang} · games.takuzu`;
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith('games.takuzu.'),
+    );
+    expect([...keys].sort(), context).toEqual([...englishKeys].sort());
+    for (const key of englishKeys) {
+      const value = locales[lang][key];
+      const keyContext = `${lang} · ${key}`;
+      expect(typeof value, keyContext).toBe('string');
+      expect(value.trim().length, keyContext).toBeGreaterThan(0);
+      expect(interpolationVariables(value), keyContext).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, keyContext).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        const sharedJapaneseKanji = new Set([
+          'games.takuzu.rows',
+          'games.takuzu.columns',
+          'games.takuzu.triples',
+          'games.takuzu.empty',
+          'games.takuzu.best',
+        ]);
+        if (!sharedJapaneseKanji.has(key)) {
+          expect(value, keyContext).not.toBe(locales.en[key]);
+          expect(value, keyContext).not.toBe(locales['zh-CN'][key]);
+          expect(value, keyContext).not.toBe(locales['zh-TW'][key]);
+        }
+        expect(text, keyContext).not.toMatch(/[a-z]{2,}/i);
+        expect(text, keyContext).not.toMatch(/游戏|规则|棋盘/);
+      } else if (lang === 'zh-TW') {
+        expect(text, keyContext).not.toMatch(
+          /[个准击动励备奖尝师开当态戏择数无时显条标检横点环盘离竖线组终经绪胜获试说请败跃车轨载过进远连迹选销键间阶隐难]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, keyContext).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
 });
 
 test('all seven locales expose the 63 alliance vault guide strings', () => {
