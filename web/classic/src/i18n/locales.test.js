@@ -3575,3 +3575,65 @@ test('Disciple Study has matching seven-language keys and no Chinese leftovers',
     }
   }
 });
+
+test('Spelling Bee has a complete seven-locale translation set with no Chinese residue', () => {
+  const prefix = 'games.spellingbee.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = [
+    'title',
+    'description',
+    'score',
+    'center',
+    'shuffle',
+    'delete',
+    'submit',
+    'progress',
+    ...Array.from({ length: 6 }, (_, i) => `rank.${i}`),
+    'how',
+    'scoring',
+    'pangram',
+    'controls',
+    'genius',
+    'start',
+    'again',
+    'points',
+    'settled',
+    'missedPangrams',
+    'found',
+    'pangramBadge',
+    'finish',
+    'hive',
+    'tooShort',
+    'missingCenter',
+    'invalidLetter',
+    'duplicate',
+    'notInWordList',
+    'gameOver',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix)).sort();
+    expect(
+      all.findIndex((key) => key.startsWith(prefix)),
+      lang,
+    ).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(keys, lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(
+          /\p{Script=Han}/u,
+        );
+      }
+    }
+  }
+});

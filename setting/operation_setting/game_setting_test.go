@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/spellingbee"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -66,6 +67,10 @@ func TestValidateGameOption(t *testing.T) {
 		"wordle": {
 			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}]}`: true,
 			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}]}`: false,
+		},
+		"spellingbee": {
+			`{"enabled":false,"daily_rewards":1,"tiers":[{"score":100,"coins":1}],"min_seconds_per_coin":180}`: true,
+			`{"enabled":false,"daily_rewards":1,"tiers":[{"score":0,"coins":1}]}`:                              false,
 		},
 		"tetris": {
 			`{"enabled":true,"daily_rewards":3,"tiers":[{"score":5000,"coins":1},{"score":20000,"coins":2}],"min_seconds_per_coin":60}`: true,
@@ -237,7 +242,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 45, checked, "38 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 46, checked, "39 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingBubble(t *testing.T) {
@@ -398,4 +403,24 @@ func TestGameMahjongRewardTiers(t *testing.T) {
 	key := GameSettingPrefix + "mahjong"
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1},{"score":3,"coins":2}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingSpellingBee(t *testing.T) {
+	setting := DefaultGameSetting()
+	rule, ok := setting.SkillRuleOf("spellingbee")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1.0, float64(rule.DailyRewards)*rule.MaxReward())
+	assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120)
+	assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 0.0, rule.Reward(99))
+	assert.Equal(t, 1.0, rule.Reward(100))
+	// Every hive must allow reaching the reward before automatic settlement.
+	for i := 0; i < spellingbee.PuzzleCount(); i++ {
+		game, err := spellingbee.NewPuzzle(i)
+		require.NoError(t, err)
+		geniusScore := (game.State.MaxScore*spellingbee.GeniusPercent + 99) / 100
+		assert.Equal(t, 1.0, rule.Reward(geniusScore), "puzzle %d", i)
+	}
 }

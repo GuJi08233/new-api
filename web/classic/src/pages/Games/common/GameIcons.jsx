@@ -2715,6 +2715,48 @@ export const WordleIcon = createGameIcon('WordleIcon', (id) => (
   </>
 ));
 
+// 蜂巢组词：金色中心蜂格与六枚花瓣字母格。
+export const SpellingBeeIcon = createGameIcon('SpellingBeeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}gold`} x2='0' y2='1'>
+        <stop stopColor='#FFE59A' />
+        <stop offset='.55' stopColor='#F5B942' />
+        <stop offset='1' stopColor='#C9781E' />
+      </linearGradient>
+      <linearGradient id={`${id}amber`} x2='0' y2='1'>
+        <stop stopColor='#FFF7D6' />
+        <stop offset='1' stopColor='#E3A52C' />
+      </linearGradient>
+    </defs>
+    <g stroke='#FFF8D8' strokeWidth='.85' strokeLinejoin='round'>
+      {[
+        [16, 16],
+        [16, 6.1],
+        [24.57, 11.05],
+        [24.57, 20.95],
+        [16, 25.9],
+        [7.43, 20.95],
+        [7.43, 11.05],
+      ].map(([x, y], index) => (
+        <path
+          key={index}
+          transform={`translate(${x} ${y})`}
+          d='M-5.65 0-2.825-4.9h5.65L5.65 0 2.825 4.9h-5.65Z'
+          fill={`url(#${id}${index ? 'amber' : 'gold'})`}
+        />
+      ))}
+    </g>
+    <path
+      d='M18 13.5h-4v5h4m-4-2.5h3'
+      stroke='#6B3D13'
+      strokeWidth='1.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 export const SpireIcon = createGameIcon('SpireIcon', (id) => (
   <>
     <defs>
@@ -2931,6 +2973,7 @@ export const BESPOKE_GAME_ICONS = {
   flood: FloodIcon,
   pipes: PipesIcon,
   wordle: WordleIcon,
+  spellingbee: SpellingBeeIcon,
   wendao: WendaoIcon,
   gomoku: GomokuIcon,
   connect4: Connect4Icon,

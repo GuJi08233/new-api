@@ -96,6 +96,7 @@ type GameSetting struct {
 	Flood       SkillRule `json:"flood"`
 	Pipes       SkillRule `json:"pipes"`
 	Wordle      SkillRule `json:"wordle"`
+	SpellingBee SkillRule `json:"spellingbee"`
 	Dino        SkillRule `json:"dino"`
 	Klotski     SkillRule `json:"klotski"`
 	Solitaire   SkillRule `json:"solitaire"`
@@ -318,6 +319,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"flood":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"pipes":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"wordle":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"spellingbee": {Kind: GameKindSkill},
 	"dino":        {Kind: GameKindSkill},
 	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
@@ -725,6 +727,7 @@ func DefaultGameSetting() *GameSetting {
 		Flood:       dailyCoinRule(2, 150),
 		Pipes:       dailyCoinRule(2, 150),
 		Wordle:      dailyCoinRule(2, 120),
+		SpellingBee: dailyCoinRule(100, 180),
 		Dino:        dailyCoinRule(400, 120),
 		Klotski:     dailyCoinRule(2, 180),
 		Solitaire:   dailyCoinRule(1, 180),
@@ -852,6 +855,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Pipes, true
 	case "wordle":
 		return s.Wordle, true
+	case "spellingbee":
+		return s.SpellingBee, true
 	case "dino":
 		return s.Dino, true
 	case "klotski":
