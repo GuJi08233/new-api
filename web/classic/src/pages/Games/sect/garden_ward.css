@@ -1,4 +1,5 @@
 .sc-ward {
+  contain: layout style;
   container-type: inline-size;
   display: grid;
   gap: 10px;

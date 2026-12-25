@@ -24,6 +24,30 @@ import { I18nextProvider } from 'react-i18next';
 import { beforeAll, expect, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, useWendaoNow } from './context';
+import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
+import AlchemyCodexPanel from './cave/AlchemyCodexPanel';
+import BeastFormationCard from './cave/BeastFormationCard';
+import ForgeCodexPanel from './cave/ForgeCodexPanel';
+import { forgeView } from './cave/forge_codex';
+import GearSetCodexPanel from './cave/GearSetCodexPanel';
+import { gearSetView } from './cave/gear_set_codex';
+import BeastSynergyGuide from './doufa/BeastSynergyGuide';
+import SparBountyCard from './doufa/SparBountyCard';
+import TowerIntelPanel from './journey/TowerIntelPanel';
+import TowerClimbAdvisor from './journey/TowerClimbAdvisor';
+import TribulationPrepCard from './journey/TribulationPrepCard';
+import LeylineGatherCard from './world/LeylineGatherCard';
+import SteleCipherCard from './world/SteleCipherCard';
+import TalismanCodexPanel from './world/TalismanCodexPanel';
+import { talismanView } from './world/talisman_codex';
+import AllianceMentorPanel from '../sect/AllianceMentorPanel';
+import AllianceVaultGuide from '../sect/AllianceVaultGuide';
+import DiscipleAdvisorPanel from '../sect/DiscipleAdvisorPanel';
+import GardenBrewCard from '../sect/GardenBrewCard';
+import GardenWardCard from '../sect/GardenWardCard';
+import SectEconomyPanel from '../sect/SectEconomyPanel';
+import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
+import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
 import TreasurePavilion from './world/TreasurePavilion';
@@ -53,6 +77,25 @@ const i18n = i18next.createInstance();
 beforeAll(async () => {
   await i18n.init({ lng: 'en', resources: { en } });
 });
+
+function testClock(start = 1700000000) {
+  let now = start;
+  const listeners = new Set();
+  return {
+    listeners,
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    tick(seconds = 1) {
+      act(() => {
+        now += seconds;
+        for (const listener of listeners) listener();
+      });
+    },
+  };
+}
 
 const rating = {
   score: 86,
@@ -163,12 +206,104 @@ const advisorHero = {
   beasts: [{ id: 1, kind: 'baihu', level: 1, stage: 0, aptitude: 3 }],
 };
 
+const { day, milestones } = compass;
+const tower = {
+  unlocked: true,
+  week: '2023-W46',
+  floor: 4,
+  intel: { floor: 5, tags: ['boss', 'charge'], tip: 'burst' },
+};
+const stele = { ...compass, attempts: [] };
+const leyline = {
+  day,
+  claimed: false,
+  nodes: [0, 1, 2, 3, 4].map((element) => ({ element, abundance: 1 })),
+  count: 0,
+  perfect: 0,
+  milestones,
+};
+const formation = {
+  day,
+  enemies: [0, 2, 4],
+  claimed: false,
+  count: 0,
+  perfect: 0,
+  milestones,
+};
+const spar = {
+  day,
+  style: 'sword',
+  omens: ['ember', 'jade', 'star'],
+  claimed: false,
+  wins: 0,
+};
+const prep = { realm: 1, strike: 1, grade: 'A', readiness: 90, tips: [] };
+const mentor = { day, postable: true, posts: [] };
+const garden = {
+  founded: true,
+  garden_brew: {
+    day,
+    ingredients: [0, 2, 4],
+    attempts: [],
+    done: false,
+    count: 0,
+    milestones: [3, 10, 25],
+  },
+  garden_ward: {
+    day,
+    beds: [2, 0, 1],
+    count: 0,
+    milestones: [3, 10, 25],
+    base_gain: { herb: 20, stone: 10 },
+    matched_gain: { herb: 28, stone: 14 },
+  },
+};
+const exam = {
+  week: '2023-W46',
+  reset_at: Date.parse('2023-11-20T00:00:00Z') / 1000,
+  score: 0,
+  sources: ['garden', 'study', 'patrol', 'alchemy', 'affairs'].map((key) => ({
+    key,
+    each: 5,
+    points: 0,
+    max_points: 20,
+  })),
+  tiers: [30, 60, 100].map((threshold, tier) => ({
+    tier,
+    threshold,
+    claimed: false,
+    claimable: false,
+    reward: { stone: 120 },
+  })),
+  perfect_weeks: 0,
+  milestones: [3, 8, 16],
+};
+
 function StaticPanelsWithClock() {
   const now = useWendaoNow();
   return (
     <>
       <time>{now}</time>
       <main>
+        <AlchemyCodexPanel hero={hero} rules={emptyInfo} onSelect={noOp} />
+        <BeastFormationCard view={formation} act={noOp} />
+        <LeylineGatherCard view={leyline} act={noOp} onRefresh={noOp} />
+        <SteleCipherCard view={stele} act={noOp} onRefresh={noOp} />
+        <SparBountyCard view={spar} act={noOp} onRefresh={noOp} />
+        <TowerIntelPanel tower={tower} act={noOp} />
+        <TribulationPrepCard prep={prep} onPrepare={noOp} />
+        <GardenBrewCard sect={garden} now={now} act={noOp} />
+        <GardenWardCard sect={garden} now={now} act={noOp} />
+        <SectWeeklyExamCard exam={exam} act={noOp} />
+        <AllianceMentorPanel
+          mentor={mentor}
+          allianceId={1}
+          utcDay={new Date(now * 1000).toISOString().slice(0, 10)}
+          onAction={noOp}
+          onRefresh={noOp}
+        />
+        <DailyPlannerCard />
+        <DailyPlannerModal open onClose={noOp} />
         <GearRatingCard rating={rating} />
         <ForgeTemperCard view={temper} act={noOp} />
         <StarObservatoryCard view={observatory} act={noOp} onRefresh={noOp} />
@@ -211,17 +346,9 @@ function StaticPanelsWithClock() {
   );
 }
 
-test('共享时钟逐秒刷新父级，十五个静态面板均不重绘', () => {
+test('共享时钟逐秒刷新父级，静态面板、日课与小游戏在有效期内均不重绘', () => {
   // 只替换时钟的数据源，走真实订阅，不修改全局定时器或共享模块。
-  let now = 1700000000;
-  const listeners = new Set();
-  const clock = {
-    getSnapshot: () => now,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
+  const clock = testClock();
   let tree;
   try {
     act(() => {
@@ -260,10 +387,7 @@ test('共享时钟逐秒刷新父级，十五个静态面板均不重绘', () =>
     const table = panels.findByProps({ className: 'sc-appraise-table' }).props;
     expect(panels.findAllByProps({ 'data-cell': 0 })).toHaveLength(1);
     const closed = toggle.props;
-    act(() => {
-      now += 1;
-      for (const listener of listeners) listener();
-    });
+    clock.tick();
     expect(toggle.props).toBe(closed);
     act(() => toggle.props.onClick());
     const chart = panels.findByProps({ className: 'wd-observatory-chart' });
@@ -271,15 +395,12 @@ test('共享时钟逐秒刷新父级，十五个静态面板均不重绘', () =>
     const initialSpots = spots();
     expect(initialSpots).toHaveLength(9);
     const initial = outputs();
-    expect(initial).toHaveLength(17);
+    expect(initial).toHaveLength(30);
     const time = tree.root.findByType('time');
-    expect(time.children).toEqual([String(now)]);
+    expect(time.children).toEqual([String(clock.getSnapshot())]);
     for (let second = 1; second <= 10; second += 1) {
-      act(() => {
-        now += 1;
-        for (const listener of listeners) listener();
-      });
-      expect(time.children).toEqual([String(now)]);
+      clock.tick();
+      expect(time.children).toEqual([String(clock.getSnapshot())]);
       const current = outputs();
       expect(panels.findByProps({ className: 'sc-appraise-table' }).props).toBe(
         table,
@@ -290,10 +411,18 @@ test('共享时钟逐秒刷新父级，十五个静态面板均不重绘', () =>
       initialSpots.forEach((props, i) => expect(currentSpots[i]).toBe(props));
       expect(advisorBody.props).toBe(initialBody);
     }
+    // 时钟隔离不能阻止换日失效。药园隐藏旧盘，世界面板提示刷新。
+    clock.tick(86400);
+    for (const className of ['sc-brew', 'sc-ward', 'df-spar']) {
+      expect(panels.findAllByProps({ className })).toHaveLength(0);
+    }
+    for (const className of ['wd-stele-refresh', 'wd-leyline-refresh']) {
+      expect(panels.findByProps({ className }).props.disabled).toBe(false);
+    }
   } finally {
     act(() => tree?.unmount());
   }
-  expect(listeners.size).toBe(0);
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('刷新报价、忙碌状态或操作回调后，珍宝阁只提交最新报价给最新回调', () => {
@@ -364,15 +493,7 @@ test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父�
     level_mods: [{ vigor: 12 }, { vigor: 24 }, { vigor: 36 }],
   };
   const info = { meridian: { max_level: 3, specs: [spec] } };
-  let now = 1700000000;
-  const listeners = new Set();
-  const clock = {
-    getSnapshot: () => now,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
+  const clock = testClock();
   function Parent({ stone }) {
     const time = useWendaoNow();
     const view = meridianView({
@@ -412,14 +533,13 @@ test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父�
       else expect(reads).toBe(0);
       const props = panel().props;
       const before = reads;
-      act(() => {
-        now++;
-        for (const listener of listeners) listener();
-      });
-      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
       expect(panel().props).toBe(props);
       expect(reads).toBe(before);
-      expect(listeners.size).toBe(1);
+      expect(clock.listeners.size).toBe(1);
     }
     expect(JSON.stringify(tree.toJSON())).toContain('Ready now');
     act(() => tree.update(page(119)));
@@ -431,7 +551,7 @@ test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父�
   } finally {
     act(() => tree?.unmount());
   }
-  expect(listeners.size).toBe(0);
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染也不订阅', () => {
@@ -442,15 +562,7 @@ test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染�
       built: true,
     },
   ];
-  let now = 4600;
-  const listeners = new Set();
-  const clock = {
-    getSnapshot: () => now,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
+  const clock = testClock(4600);
   const disciples = [
     {
       id: 1,
@@ -501,14 +613,13 @@ test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染�
       else expect(reads).toBe(0);
       const props = panel().props;
       const before = reads;
-      act(() => {
-        now++;
-        for (const listener of listeners) listener();
-      });
-      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
       expect(panel().props).toBe(props);
       expect(reads).toBe(before);
-      expect(listeners.size).toBe(1);
+      expect(clock.listeners.size).toBe(1);
     }
     expect(panel().findAllByType('li')).toHaveLength(1);
     act(() => tree.update(page([1])));
@@ -520,7 +631,156 @@ test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染�
   } finally {
     act(() => tree?.unmount());
   }
-  expect(listeners.size).toBe(0);
+  expect(clock.listeners.size).toBe(0);
+});
+
+// 通过快照中的真实字段观察派生工作，同时验证展开后确实使用了这些数据。
+test.each([
+  [
+    '法器套装',
+    GearSetCodexPanel,
+    (watch) => gearSetView({ hero, rules: watch({ sets: [] }, 'sets') }),
+  ],
+  [
+    '法宝图鉴',
+    TalismanCodexPanel,
+    (watch) => {
+      const step = watch(
+        { level: 1, chance: 100, cost: { stone: 30 } },
+        'cost',
+      );
+      return talismanView({ hero, rules: { refine: { steps: [step] } } });
+    },
+  ],
+  [
+    '炼器图鉴',
+    ForgeCodexPanel,
+    (watch) => forgeView({ hero, rules: watch({ max_bag: 40 }, 'max_bag') }),
+  ],
+  [
+    '灵兽协战',
+    BeastSynergyGuide,
+    (watch) => ({
+      hero: watch(hero, 'beasts'),
+    }),
+  ],
+  [
+    '星渊登塔',
+    TowerClimbAdvisor,
+    (watch) => ({
+      tower: watch({ ...tower, next_floor: { floor: 5 } }, 'next_floor'),
+      info: emptyInfo,
+      team: emptyHistory,
+    }),
+  ],
+  [
+    '宗门晨报',
+    SectStewardBriefPanel,
+    (watch) => ({
+      sect: watch(
+        { founded: true, now: 1700000000, disciples: [] },
+        'disciples',
+      ),
+      onOpenTab: noOp,
+    }),
+  ],
+  [
+    '弟子顾问',
+    DiscipleAdvisorPanel,
+    (watch) => ({
+      disciples: [watch({ id: 1, realm: 1 }, 'id')],
+    }),
+  ],
+  [
+    '藏宝库',
+    AllianceVaultGuide,
+    (watch) => ({
+      allianceLevel: 1,
+      vault: [watch({ id: 'vault_essence' }, 'id')],
+    }),
+  ],
+  [
+    '宗门经济',
+    SectEconomyPanel,
+    (watch) => ({
+      sect: watch(
+        {
+          founded: true,
+          rates: { stone: 120, herb: 60, ore: 0 },
+          disciples: [],
+          buildings: [],
+        },
+        'disciples',
+      ),
+    }),
+  ],
+])('%s折叠时跳过明细，展开后不随父级秒刷', (_, Panel, makeProps) => {
+  const clock = testClock();
+  let reads = 0;
+  const watch = (snapshot, field) => ({
+    ...snapshot,
+    get [field]() {
+      reads++;
+      return snapshot[field];
+    },
+  });
+  function Parent({ input }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <main>
+          <Panel {...input} />
+        </main>
+      </>
+    );
+  }
+  const page = () => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent input={makeProps(watch)} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page());
+    });
+    const panel = tree.root
+      .findByType('main')
+      .find((node) => node.type === 'details' || node.type === 'section');
+    const toggle = (open) =>
+      act(() => {
+        if (panel.type === 'details')
+          panel.props.onToggle({ currentTarget: { open } });
+        else panel.findByProps({ 'aria-expanded': !open }).props.onClick();
+      });
+    for (const expanded of [false, true]) {
+      if (expanded) {
+        toggle(true);
+        expect(reads).toBeGreaterThan(0);
+      } else {
+        expect(reads).toBe(0);
+      }
+      const before = reads;
+      const props = panel.props;
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(panel.props).toBe(props);
+      expect(reads).toBe(before);
+    }
+    toggle(false);
+    const before = reads;
+    act(() => tree.update(page()));
+    expect(reads).toBe(before);
+    expect(clock.listeners.size).toBe(1);
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('论剑大厅每秒更新，演武破招阵收起和展开均零重绘', async () => {

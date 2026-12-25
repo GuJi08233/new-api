@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -152,6 +153,26 @@ func TowerAffixByKey(key string) (TowerAffixSpec, bool) {
 }
 
 func towerWeekSeed(week string) int {
+	// ISOWeekKey 的常规输出可直接解析，避免为词缀和楼层预览反复创建扫描器。
+	// 其他格式仍沿用原解析和回退规则，保持旧周次的轮换结果。
+	standard := len(week) == 8 && week[4:6] == "-W"
+	for index := 0; standard && index < 4; index++ {
+		if week[index] < '0' || week[index] > '9' {
+			standard = false
+		}
+	}
+	for index := 6; standard && index < 8; index++ {
+		if week[index] < '0' || week[index] > '9' {
+			standard = false
+		}
+	}
+	if standard {
+		year, yearErr := strconv.Atoi(week[:4])
+		wk, weekErr := strconv.Atoi(week[6:])
+		if yearErr == nil && weekErr == nil {
+			return year*53 + wk
+		}
+	}
 	var year, wk int
 	if n, err := fmt.Sscanf(week, "%d-W%d", &year, &wk); err == nil && n == 2 {
 		return year*53 + wk

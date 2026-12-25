@@ -1,4 +1,5 @@
 .jn-prep {
+  contain: layout style;
   --prep-accent: var(--thunder-jade, #95f3df);
   --prep-track: #445979;
   display: grid;

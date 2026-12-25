@@ -272,3 +272,10 @@
     max-width: 42%;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-alliance-vault-guide summary::after,
+  .sc-alliance-vault-guide-progress span {
+    transition: none;
+  }
+}

@@ -1,4 +1,5 @@
 .jn-tower-intel {
+  contain: layout style;
   color: var(--wd-ink);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

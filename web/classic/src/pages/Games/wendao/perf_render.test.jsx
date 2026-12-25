@@ -114,6 +114,20 @@ test('无 DOM 静态渲染支持共享时钟、旧版 Context 与顶栏音效订
 });
 
 test('共享时钟只刷新可见倒计时，保活面板回来时立即追平', async () => {
+  // 星图依赖宗门控件和确认框，在本文件完成无 DOM 环境初始化后再加载。
+  const { default: MeridianPanel } = await import('./cave/MeridianPanel');
+  const { SectTextProvider } = await import('../sect/parts');
+  const { default: info } = await import('./cave/meridian_rules.fixture.json');
+  const hero = { realm: 1, essence: 15, meridians: {} };
+  const res = { stone: 120 };
+  function MeridianClockParent() {
+    const now = useWendaoNow();
+    return (
+      <div data-second={now}>
+        <MeridianPanel hero={hero} info={info} res={res} />
+      </div>
+    );
+  }
   replaceGlobal('document', new EventTarget());
   replaceGlobal('window', new EventTarget());
   let ms = 1700000000000;
@@ -174,6 +188,9 @@ test('共享时钟只刷新可见倒计时，保活面板回来时立即追平',
     tree(
       <>
         <Static />
+        <SectTextProvider>
+          <MeridianClockParent />
+        </SectTextProvider>
         <OptionalTime enabled={enabled} />
         <Cooldown />
         <Countdown values={times} />
@@ -184,6 +201,8 @@ test('共享时钟只刷新可见倒计时，保活面板回来时立即追平',
       </>,
     );
   act(() => rendered.update(probes(false)));
+  const chart = rendered.root.findByProps({ className: 'mr-chart' });
+  const chartProps = chart.props;
   const start = ms / 1000;
   for (let i = 1; i <= 10; i++) {
     ms += 1000;
@@ -194,6 +213,10 @@ test('共享时钟只刷新可见倒计时，保活面板回来时立即追平',
     }
   }
   expect(renders).toBe(1);
+  expect(
+    rendered.root.findByProps({ 'data-second': start + 10 }),
+  ).toBeDefined();
+  expect(chart.props).toBe(chartProps);
   expect(times).toEqual(Array.from({ length: 11 }, (_, i) => start + i));
   expect(hiddenTimes).toEqual([start]);
   expect(readiness).toEqual([false, true]);

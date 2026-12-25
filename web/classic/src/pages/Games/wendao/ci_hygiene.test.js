@@ -497,6 +497,69 @@ test('演武破招阵遵循减弱动效设置', () => {
   expect(motion).toContain('animation');
 });
 
+test.each([
+  ['wendao/journey/tribulation_prep', '.jn-prep'],
+  ['wendao/journey/tower_intel', '.jn-tower-intel'],
+  [
+    'wendao/cave/cave',
+    '.mr-panel',
+    ['.mr-channel', '.mr-node-disc', '.mr-card'],
+  ],
+  ['wendao/doufa/spar_bounty', '.df-spar'],
+  ['wendao/doufa/build_guide', '.wd-build-guide'],
+  ['wendao/doufa/beast_synergy', '.df-synergy'],
+  ['wendao/cave/alchemy_codex', '.ac-panel'],
+  ['wendao/cave/forge_codex', '.wd-fc-panel'],
+  ['wendao/cave/beast_formation', '.cv-formation'],
+  ['wendao/world/leyline_gather', '.wd-leyline'],
+  ['wendao/daily_planner', '.wd-planner-card'],
+  ['wendao/daily_planner', '.wd-planner-modal'],
+  ['sect/garden_ward', '.sc-ward'],
+  ['sect/garden_brew', '.sc-brew'],
+  ['sect/sect_weekly_exam', '.sc-exam'],
+  ['sect/disciple_advisor', '.sc-disciple-advisor'],
+  ['sect/alliance_mentor', '.sc-alliance-mentor'],
+  ['sect/sect_economy', '.sc-economy-panel', ['.sc-economy-chevron']],
+  [
+    'sect/alliance_vault_guide',
+    '.sc-alliance-vault-guide',
+    [
+      '.sc-alliance-vault-guide summary::after',
+      '.sc-alliance-vault-guide-progress span',
+    ],
+  ],
+])(
+  '%s 的 %s 隔离布局并尊重减弱动效设置',
+  (file, selector, transitions = []) => {
+    const css = parse(readFileSync(join(games, file + '.css'), 'utf8'));
+    let containment;
+    const moving = new Set();
+    css.walkRules((rule) => {
+      if (rule.selectors.includes(selector)) {
+        rule.walkDecls('contain', ({ value }) => {
+          containment = value;
+        });
+      }
+      if (!transitions.length) return;
+      const media = rule.parent;
+      if (
+        media.type === 'atrule' &&
+        (media.name !== 'media' || !reducedMotion.test(media.params))
+      )
+        return;
+      rule.walkDecls('transition', ({ value }) => {
+        for (const target of transitions) {
+          if (!rule.selectors.includes(target)) continue;
+          if (value === 'none') moving.delete(target);
+          else moving.add(target);
+        }
+      });
+    });
+    expect(containment).toBe('layout style');
+    expect([...moving]).toEqual([]);
+  },
+);
+
 test('星渊塔复盘限制布局影响，展开按钮至少 44 像素见方', () => {
   const file = join(games, 'wendao/journey/tower_advisor.css');
   const css = parse(readFileSync(file, 'utf8'), { from: file });

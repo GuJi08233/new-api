@@ -1858,6 +1858,7 @@
 
 /* ---------- 奇经八脉星图与经脉面板 ---------- */
 .mr-panel {
+  contain: layout style;
   min-width: 0;
   overflow-wrap: anywhere;
   display: flex;
@@ -2338,6 +2339,9 @@
   .cv-relic.is-flash-fail::after {
     animation: none;
   }
+  .mr-channel,
+  .mr-node-disc,
+  .mr-card,
   .cv-basin-fill {
     transition: none;
   }

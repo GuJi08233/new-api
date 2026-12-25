@@ -258,8 +258,8 @@ const ForgeCodexPanel = React.memo(function ForgeCodexPanel(props) {
     () => (expanded ? deriveForgeCodex(props, props.catalyst, quality) : null),
     [expanded, props, quality],
   );
-  const catalysts = getEquipCatalystText(t);
-  const labels = {
+  const catalysts = expanded && getEquipCatalystText(t);
+  const labels = expanded && {
     '': t('wendao.forgeCodex.normal'),
     stone: t('灵石'),
     ore: t('玄铁'),
@@ -268,8 +268,8 @@ const ForgeCodexPanel = React.memo(function ForgeCodexPanel(props) {
     lingzhi: catalysts.lingzhi.name,
     lotus: catalysts.lotus.name,
   };
-  const qualities = getEquipQualityText(t);
-  const pages = {
+  const qualities = expanded && getEquipQualityText(t);
+  const pages = expanded && {
     odds: t('wendao.forgeCodex.odds'),
     sets: t('wendao.forgeCodex.sets'),
     upgrade: t('wendao.forgeCodex.upgrade'),

@@ -40,7 +40,6 @@ import SpiritSpringCard from './SpiritSpringCard';
 import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
 import SectEconomyPanel from './SectEconomyPanel';
-import { deriveSectEconomy } from './sect_economy';
 import SectStewardBriefPanel from './SectStewardBriefPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
@@ -156,10 +155,6 @@ const Overview = ({
   onOpenTab,
 }) => {
   const { t } = useTranslation();
-  const economy = React.useMemo(
-    () => deriveSectEconomy(sect, outposts),
-    [sect, outposts],
-  );
   const text = useSectText();
   if (!sect) return null;
   const brief = (
@@ -188,7 +183,7 @@ const Overview = ({
       {brief}
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
-      <SectEconomyPanel economy={economy} />
+      <SectEconomyPanel sect={sect} outposts={outposts} />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <PatrolBountyCard

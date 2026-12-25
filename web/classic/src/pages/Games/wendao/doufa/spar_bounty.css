@@ -1,4 +1,5 @@
 .df-spar {
+  contain: layout style;
   container-type: inline-size;
   margin-bottom: 10px;
   padding: 12px;

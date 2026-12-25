@@ -65,6 +65,46 @@ func TestTowerAffixesDeterministicAndUnique(t *testing.T) {
 	}, rules.Bosses)
 }
 
+func TestTowerWeeklyRotationCompatibility(t *testing.T) {
+	// 同一周的词缀和普通层敌人必须与已有存档中的轮换一致。
+	for _, tc := range []struct {
+		week    string
+		affixes []string
+		enemies []string
+	}{
+		{"2026-W01", []string{"star_grace", "mirror_echo"}, []string{"treant", "fox_guard"}},
+		{"2026-W53", []string{"iron_bastion", "star_grace"}, []string{"hungry_ghost", "crystal_golem"}},
+		{"2027-W01", []string{"ember_storm", "swift_tide"}, []string{"abyss_guard", "void_walker"}},
+		{"2026-W1", []string{"star_grace", "mirror_echo"}, []string{"treant", "fox_guard"}},
+	} {
+		floor := TowerFloorSpec(tc.week, 1)
+		assert.Equal(t, tc.affixes, floor.Affixes, tc.week)
+		assert.Equal(t, tc.enemies, floor.Enemies, tc.week)
+	}
+}
+
+func legacyTowerWeekSeed(week string) int {
+	var year, wk int
+	if n, err := fmt.Sscanf(week, "%d-W%d", &year, &wk); err == nil && n == 2 {
+		return year*53 + wk
+	}
+	hash := 0
+	for i := 0; i < len(week); i++ {
+		hash = hash*31 + int(week[i])
+	}
+	return hash
+}
+
+func TestTowerWeekSeedPreservesSscanfFallback(t *testing.T) {
+	for _, week := range []string{
+		"2026-W01", "0001-W01", "9999-W99", "2026-W1", "2026-W001",
+		"2026-W01x", "2026-W01 ", "2026-W 1", " 2026-W01", "+026-W01",
+		"2026-W+1", "2026-W-1", "2026-W０１", "2026-01", "", "W01",
+	} {
+		assert.Equal(t, legacyTowerWeekSeed(week), towerWeekSeed(week), week)
+	}
+}
+
 func TestTowerFloorSpecScalingAndBossCycle(t *testing.T) {
 	week := "2026-W52"
 	f1 := TowerFloorSpec(week, 1)

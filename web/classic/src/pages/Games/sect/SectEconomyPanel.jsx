@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   ChevronDown,
   CircleAlert,
@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatAmount } from './format';
-import { RESOURCE_CAP, RESOURCE_KEYS } from './sect_economy';
+import { deriveSectEconomy, RESOURCE_CAP, RESOURCE_KEYS } from './sect_economy';
 
 const RESOURCE_ICONS = { stone: Gem, herb: Leaf, ore: Hammer, rep: Star };
 const RESOURCE_NAMES = {
@@ -326,19 +326,25 @@ const Recommendation = ({ candidate, label, t }) => {
   );
 };
 
-const SectEconomyPanel = ({ economy }) => {
+const SectEconomyPanel = ({ sect, outposts, economy: snapshot }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const economy = useMemo(
+    () => snapshot ?? deriveSectEconomy(sect, outposts, { summaryOnly: !open }),
+    [snapshot, sect, outposts, open],
+  );
   if (!economy?.founded) return null;
-  const resources = Array.isArray(economy.resources)
-    ? economy.resources.map(normalizeResource)
-    : [];
-  const upgrades = Array.isArray(economy.upgrades)
-    ? economy.upgrades.filter(
-        (candidate) => candidate && typeof candidate === 'object',
-      )
-    : [];
+  const resources =
+    open && Array.isArray(economy.resources)
+      ? economy.resources.map(normalizeResource)
+      : [];
+  const upgrades =
+    open && Array.isArray(economy.upgrades)
+      ? economy.upgrades.filter(
+          (candidate) => candidate && typeof candidate === 'object',
+        )
+      : [];
   const bottlenecks = Array.isArray(economy.bottlenecks)
     ? economy.bottlenecks.filter((item) => item && typeof item === 'object')
     : [];

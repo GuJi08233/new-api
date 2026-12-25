@@ -710,56 +710,115 @@
 - **19BF [渡劫预演](tribulation_prep.go)**随主角视图下发。`GET /api/game/wendao/hero` 返回的 `hero.tribulation_prep` 预览最早缺少道印的境界，六境圆满时显示 S 级。其余情况下按本雷硬抗成功率评级，达到 95%、90%、85% 分别为 S、A、B，低于 85% 为 C。气血与护心余量仅供参考，面板另列避雷阵加成和备战建议。预演不写档、不消耗资源、不占日限，实际渡劫仍用 `tribulation_start` 和 `tribulation_strike`。
 - **19BG [药园护园驱虫](garden_ward.go)**每天限一次。掌门用宗门动作 `garden_ward` 选择一块畦田 `bed` 和一种驱虫手段 `ward`（均为 0–2）。三种灵虫按 UTC 日轮换，不占作物地块。选对克制手段可获加成，否则按基础奖励结算。库存已满且无奖励可入账时整笔回滚。`sect.garden_ward.last_report` 记录选择与实收。
 - **19BH [每日演武三招悬赏](spar_bounty.go)**在世界页先显示 `hero.spar_bounty.omens` 中的三个征兆，真招由服务端按玩家和 UTC 日确定。主角动作 `spar_bounty` 一次提交恰好三项 `moves`（0 强攻、1 守御、2 破招），每天结算一次。结算后才揭晓真招、逐回合胜负和实收。累计全胜 3、10、25 次只点亮里程碑，无额外奖励。
+- **19BI** 将本地秒钟与存档状态分开发布。面板只在倒计时或期限判断需要时订阅，详见[前端性能与 CI 卫生守卫](#前端性能与-ci-卫生守卫)。
+
+## 每日玩法与周考
+
+Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进度。每日玩法按 UTC 日开放，每次提交带上快照中的 `expected_day` 和新的 `request_id`，网络重试沿用原编号与参数。周考领取改传 `expected_week`。主角动作走 `POST /api/game/wendao/hero/action`，宗门动作走 `POST /api/game/wendao/sect/action`，其余专用接口见[接口速查](#接口速查)。
+
+| 轮次与入口 | 提交内容 | 判定与结算 |
+| --- | --- | --- |
+| 20BK 世界 · [沧澜灵脉共鸣采集](leyline_gather.go) | 主角 `leyline_gather`，`picks` 按顺序选 3 个不同的节点下标（0–4） | 五个节点各有五行和 1–3 点丰度。按丰度之和计奖，相邻相生 0/1/2 段加成 0%/35%/65%。每日一次 |
+| 20BL 宗门 · [山门周度考核碑](sect_weekly_exam.go) | 宗门 `weekly_exam_claim`，`tier` 为 0/1/2，对应 30/60/100 分 | UTC ISO 周累计药园、研习、巡行、丹道、宗务五项，每项每次计分 5 分，最多 20 分。每档独立领取，五项全满即累计满考周数，3/8/16 周点亮印记 |
+| 21BO 仙盟 · [同门传功演武台](alliance_mentor.go) | `POST /alliance/action`，`action` 为 `mentor_post` 或 `mentor_learn`。必传 `expected_alliance_id`、`element`（0–4），参悟另传其他成员的 `target_user_id` | 每日各可发帖、参悟一次。发帖五行生参悟五行时加成 35%，师者获得反馈。个人记录随存档保留，换盟不能重置次数。[跨成员事务](../../model/sect_alliance_mentor.go)按用户 ID 升序锁存档，再锁仙盟和成员 |
+| 21BQ 洞府兽苑 · [灵兽三路五行演阵](beast_formation.go) | 主角 `beast_formation`，`picks` 是三路互不重复的五行编号（0–4） | 每路与公开的敌阵比克制，破 0/1/2/3 路分别加成 0%/20%/45%/80%。每日一次，不改变出战灵兽 |
+| 22BS 世界 · [沧澜古碑铭文破译](stele_cipher.go) | 主角 `stele_cipher`，`guess` 从五行中选 4 个不同编号并排序 | 每日最多猜 4 次。`bulls` 为位置正确数，`cows` 为元素正确但位置错误数。全中或第四次后揭晓答案 |
+| 23BX 历练 · [探幽罗盘](realm_compass.go) | 主角 `realm_compass`，`row`、`col` 各为 0–3，不可重复探格 | 4×4 盘有一件主秘宝和两处副灵泉。每步反馈方向、曼哈顿距离和是否命中灵泉。找到主秘宝或用完 4 次时结算，每命中一处灵泉另加基础奖的 15% |
+| 24CA 宗门药园 · [五行灵酿「五行灵丹调和」](garden_brew.go) | 宗门 `garden_brew`，按三味材料顺序传 `ratios`，每份为 1–8 的整数，合计 10 | 每次返回 `heat`（偏少 −1、恰好 0、偏多 1）与契合度 `fit`。调对或第 4 次后公开目标比例，调对累计 3/10/25 次点亮印记 |
+| 24CC 洞府器室 · [控火淬炼「灵火淬锋试炼」](forge_temper.go) | `POST /cave/forge/temper`，每步的 `action` 选 `gentle`、`fierce`、`quench` 或 `steady` | 每日一炉，共 3 步。温度、杂质、纯度初值为 50、30、40。终局按纯度减杂质再减两倍温差评分，`spirit` 或 `masterwork` 累计印记。原主角动作 `forge_temper` 仍用于[温炉共鸣](forge_pity.go) |
+| 24CD 世界 · [观星阁星象拼图「天机观星台」](star_observatory.go) | `POST /world/star-observatory`，仅传 `cell`（0–8）或 `row`、`col`（各 0–2）之一及日期、请求编号 | 3×3 盘藏 3 颗主星。公开行列星数，未命中时给出距未发现主星的最短曼哈顿距离和同行同列未发现的星数。不可重复探格，找齐或第 4 步按命中数结算灵石和修为 |
+
+古碑、罗盘和灵酿在第 1/2/3/4 次解开时，分别按各自基础奖的 170%/170%/135%/100% 计算，未解开按 50% 计算。罗盘另计灵泉加成。古碑和罗盘逐项四舍五入，灵酿按整数除法取值。奖励能否入账还受[容量检查](#零泄密视图与均匀容量检查)约束。
+
+## 图鉴与策略顾问
+
+下列面板复用规则和当前快照。筛选、配装试算、查看建议不写档，也不需要专用的顾问接口。丹方与催化材料可同步到操作区，实际开炉、锻造、调防和兑换仍需玩家另行提交。
+
+| 轮次 | 所在面板 | 用途与边界 |
+| --- | --- | --- |
+| 20BJ | 洞府丹室 · [丹方图录与炼丹火候](../../web/classic/src/pages/Games/wendao/cave/alchemy_codex.js) | 结合[炼丹规则](elixir.go)、炉级、熟练度和温养预览品质概率、材料缺口、可炼批数与火候差异 |
+| 20BM | 试剑台 · [灵兽协同战技顾问](../../web/classic/src/pages/Games/wendao/doufa/beast_synergy.js) | 按登塔、爆发、续航三种场景比较可出战灵兽，展示五行共鸣、战技和羁绊。与[剑诀秘录](../../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)的流派体检分开 |
+| 21BN | 洞府器室 · [淬灵图录](../../web/classic/src/pages/Games/wendao/cave/forge_codex.js) | 预览五品阶锻造概率、催化、保底、五行套装、强化及蜕仙所需材料 |
+| 21BP | 顶栏与历练 · [仙途日程罗盘](../../web/classic/src/pages/Games/wendao/daily_planner.js) | 归集 18 项日课和 2 项周课（周考、星渊塔）。只把可参与和已完成项计入分母，未加载或未解锁项单列。仙盟待办提供跳转，不计入完成率 |
+| 21BR | 弟子堂 · [弟子养成与传承顾问](../../web/classic/src/pages/Games/sect/disciple_advisor.js) | 按可用弟子给出执事、巡山、游学、远征、下院、佩印和师承建议，各项独立评估 |
+| 22BT | 世界 · [法宝图鉴与神兵升阶规划](../../web/classic/src/pages/Games/wendao/world/talisman_codex.js) | 按[法宝祭炼](forge.go)各阶报价和神兵、绝学参悟条件比较增益、获取途径和库存缺口 |
+| 22BU | 宗门 · [宗门经济总览「山门百业产率总览」](../../web/classic/src/pages/Games/sect/sect_economy.js) | 以快照每小时产率为准，拆分建筑、弟子、阵法、秘卷、仙盟与下院贡献。展示库存瓶颈，比较升级所需等待时间和产出效率 |
+| 22BV | 仙盟 · [藏宝库周限兑顾问](../../web/classic/src/pages/Games/sect/alliance_vault_guide.js) | 按盟级、库存、个人贡献和本周余量预估兑换覆盖率、缺口与贡献来源 |
+| 22BW | 星渊无尽塔 · [冲层复盘与配装对照](../../web/classic/src/pages/Games/wendao/journey/tower_advisor.js) | 根据[本周塔层快照](tower.go)、下一层敌人与随行阵容评估输出、生存、装备和周箱进度 |
+| 23BY | 洞府器室 · [法器五行套装图鉴](../../web/classic/src/pages/Games/wendao/cave/gear_set_codex.js) | 核对[法器](equip.go)穿戴与背包中的套件，预览两件、四件效果和锁定不同词条后的重铸区间 |
+| 23BZ | 宗门 · [大总管晨报「宗门执事巡检」](../../web/classic/src/pages/Games/sect/SectStewardBriefPanel.jsx) | 将待办分为即时、今日、长期，可跳到相应页签。展开时按需读取仙盟快照，派遣到期、作物成熟等期限到达时更新 |
+| 24CB | 洞府经脉 · [奇经八脉星图](../../web/classic/src/pages/Games/wendao/cave/MeridianPanel.jsx)与[共鸣顾问](../../web/classic/src/pages/Games/wendao/cave/meridian_codex.js) | 分别估算每条经脉的下一重增益、境界门槛和资源缺口。按所需经脉中的最低重数计算[共鸣](meridian_resonance.go)，大成替代初成，列出下一套共鸣的补齐成本 |
+| 24CE | 宗门 · [异地下院调度顾问](../../web/classic/src/pages/Games/sect/outpost_advisor.js) | 展开时估计自上次快照起的产出，考虑受伤恢复、派驻空位、主宗减产和满仓。每座下院最多选一个方案，同一弟子不重复，合计推荐至多三项净增益为正的调防。[下院](outpost.go)随宗门结算，无独立收取按钮 |
 
 ## 接口与性能
 
 ### 接口速查
 
-下表省略子路径前缀 `/api/game/wendao`。具体注册见[问道控制器](../../controller/game_wendao.go)、[主角接口](../../controller/game_wendao_hero.go)和[宗门接口](../../controller/game_sect.go)。
+[API 路由](../../router/api-router.go)将 `/api/game` 交给[游戏注册表](../../controller/game_registry.go)的 `RegisterGameRoutes`，由[问道控制器](../../controller/game_wendao.go)注册各组子路由。以下路径除根接口外均省略 `/api/game/wendao`。主角和宗门的共用动作接口按请求体中的 `action` 分派，具体选择与次数见[每日玩法与周考](#每日玩法与周考)。
 
 | 方法与路径 | 用途 |
 | --- | --- |
-| `GET /api/game/wendao` | 静态规则一次预编码，`journey` 包含羁绊、经脉共鸣、灵兽照护、星渊与路引规则，`sect` 包含游学、巡山与远征规则。`If-None-Match` 命中 ETag 时返回 304，跳过读档与账户查询 |
-| `GET /hero`、`POST /hero/action`、`POST /hero/clear` | 分别读取主角视图、执行主角动作和结算历练斗法。演武三招走主角动作，不提交即时斗法录像 |
-| `POST /sect/action` | 用 `action: "sync"` 同步宗门视图，其他动作按上文填写。收亲传另用 `GET /sect/lineage` 查看候选、`POST /sect/lineage` 招募 |
-| `GET /travel`、`GET /meditation` | 两者均返回世界活动，全量视图包含 `atlas` |
-| `POST /travel/action`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave` |
-| `GET /rankings?board=…` | 只读指定榜单及本人概况。可选 `realm`、`gear`、`tower`、`rift`、`tribulation`、`arena`（兼容 `sect`）、`alliance`，省略参数返回全榜 |
-| `GET /dao-card`、`GET /digest`、`GET /memoir` | 依次查看道牒、本周仙报和仙途手札。仅道牒支持用 `user_id` 查看他人榜单投影 |
-
-[仙盟接口](../../controller/game_sect_alliance.go)用 `GET /api/game/wendao/sect/alliance` 读取快照。以下 POST 路径接在 `/api/game/wendao/sect/alliance` 后，均需 `request_id`。
-
-| POST 路径 | 参数与用途 |
-| --- | --- |
-| `/wish/publish`、`/wish/boost`、`/wish/claim` | 均传 `expected_day`。发布另传 `kind`，助力另传 `target_user_id`，达标后由许愿者领取 |
-| `/astrolabe/infuse`、`/astrolabe/claim` | 注灵传 `expected_day` 和 `expected_week`。领奖传 `expected_week`，单领传 `tier`（0–2），合领传 `tier: -1` 和页面星辉数 `expected_points` |
-| `/gift/send`、`/gift/claim` | 均传 `expected_day`，可用 `expected_alliance_id` 核对当前仙盟 |
+| `GET /api/game/wendao` | 静态规则一次预编码，含 `journey`、`sect`、`world`、`abyss`。若 `If-None-Match` 命中 ETag 则返回 304 |
+| `GET /agenda`、`POST /agenda/sync`、`POST /agenda/ack` | 预览待办、心跳同步、按 `id` 确认回流报告 |
+| `GET /rankings?board=…` | 查看指定榜单及本人概况。可选 `realm`、`gear`、`tower`、`rift`、`tribulation`、`arena`（兼容 `sect`）、`alliance`，省略参数返回全榜 |
+| `GET /dao-card`、`GET /digest`、`GET /memoir` | 道牒、本周仙报、仙途手札。道牒支持用 `user_id` 查看他人榜单投影 |
+| `GET /hero`、`POST /hero/action`、`POST /hero/clear` | [主角视图、动作与历练斗法结算](../../controller/game_wendao_hero.go)。演武、灵脉采集、灵兽演阵、古碑、罗盘都走动作接口 |
+| `POST /cave/forge/temper` | [器室控火](../../controller/game_wendao_cave.go)只收 `action`、`expected_day`、`request_id`。当前炉况在 `hero.forge_temper`，本步收据在 `forge_temper_result` |
+| `POST /world/star-observatory` | [观星](../../controller/game_wendao_world.go)将两种坐标写法统一为 `cell` 后计算摘要，拒绝混用。当前星图在 `hero.star_observatory`，本步收据在 `star_observatory_result` |
+| `GET /travel`、`POST /travel/action`、`GET /meditation`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave`。全量读取含 `atlas`，游历支持 `?summary=1` |
+| `GET /duel/state`、`POST /duel/start`、`POST /duel/spar`、`POST /duel/clear`、`POST /duel/giveup`、`POST /duel/arms` | [世界斗法](../../controller/game_duel.go)状态、接契约、切磋、结算、放弃、配置法宝与法术 |
+| `GET /rift`、`GET /rift/state`、`POST /rift/start`、`POST /rift/act`、`POST /rift/talent`、`POST /rift/shop/buy` | [九幽秘境](../../controller/game_rift.go)的两个 GET 路径均读取当前轮次，POST 分别用于开局、操作、天赋和商店 |
+| `POST /sect/action`、`POST /sect/path`、`POST /sect/shop/buy` | [宗门动作](../../controller/game_sect.go)（含 `sync`、护园、灵酿、周考领奖）、身份路线和商店。灵酿返回 `garden_brew_result`，周考返回 `weekly_exam_receipt` |
+| `GET /sect/outpost`、`POST /sect/outpost`、`GET /sect/lineage`、`POST /sect/lineage` | [下院](../../controller/game_sect_outpost.go)与[师承](../../controller/game_sect_lineage.go)快照和操作 |
+| `GET /sect/garden/neighbors`、`GET /sect/garden/visit`、`POST /sect/garden/visit` | [药园邻居与拜访](../../controller/game_sect_garden.go) |
+| `GET /sect/market`、`POST /sect/market/list`、`POST /sect/market/cancel`、`POST /sect/market/buy` | [万宝阁](../../controller/game_sect_market.go)浏览、上架、撤单、购买 |
+| `GET /sect/tournament`、`POST /sect/tournament/start`、`POST /sect/tournament/action` | 宗门大比状态、开局、回合操作 |
+| `GET /sect/arena`、`GET /sect/arena/battle`、`POST /sect/arena/defense`、`POST /sect/arena/start`、`POST /sect/arena/action`、`POST /sect/arena/season/claim` | 宗门论剑、对局、守擂阵容与赛季领奖 |
+| `GET /sect/alliance`、`POST /alliance/action` | [仙盟快照](../../controller/game_sect_alliance.go)内含 `mentor`。同门传功的写入路径直接接在问道根路径后 |
+| `POST /sect/alliance/create`、`POST /sect/alliance/join`、`POST /sect/alliance/leave`、`POST /sect/alliance/upgrade`、`POST /sect/alliance/notice` | 创建、加入、退出、升级、公告 |
+| `POST /sect/alliance/donate`、`POST /sect/alliance/assist`、`POST /sect/alliance/vault/buy`、`POST /sect/alliance/banquet/toast` | 捐献、相助、藏宝库兑换、论道宴举杯 |
+| `POST /sect/alliance/attack`、`POST /sect/alliance/claim`、`POST /sect/alliance/bounty/claim` | 讨伐首领、领取阶段奖、领取周悬赏 |
+| `POST /sect/alliance/wish/publish`、`POST /sect/alliance/wish/boost`、`POST /sect/alliance/wish/claim` | 均传 `request_id`、`expected_day`。发布另传 `kind`，助力另传 `target_user_id`，达标后由许愿者领取 |
+| `POST /sect/alliance/astrolabe/infuse`、`POST /sect/alliance/astrolabe/claim` | 均传 `request_id`、`expected_week`。注灵另传 `expected_day`，单领传 `tier`（0–2），合领传 `tier: -1` 和页面星辉数 `expected_points` |
+| `POST /sect/alliance/gift/send`、`POST /sect/alliance/gift/claim` | 均传 `request_id`、`expected_day`，可用 `expected_alliance_id` 核对当前仙盟 |
 
 ### SaveSchema 23 的向前兼容
 
 - [`ParseSave`](save.go) 将空字符串视为新档，缺少 `schema` 的旧档按 0 版处理。合法的 0–23 版存档读入后在内存中归一化为 23，后续成功保存时写回。遇到 `schema > 23` 直接返回 `ErrNewerSave`，拒绝改写，防止旧程序丢弃未知进度。
 - 旧档按原版本迁移。8 版切换斗法时保留周天试炼进度，重算旧试炼的敌方生命和伤害。17 版前已通过 `gx_warden`、22 版前已通过 `gx_throne` 的存档，如果尚未突破对应境界且缺少机缘，分别补发归墟星核、天外星玉。
 - 23 版增加灵兽觉醒、两项觉醒里程碑和[秘卷快照](#round-8b-藏经楼秘卷快照)。旧灵兽默认 0 阶。迁移低于 23 版的存档时，按当时已解锁的秘卷为在途派遣和未收取的丹炉补齐快照。升级后即使快照值为 0，也不会随新研习的秘卷重算。
-- Round 13–19 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
+- Round 13–24 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
 
 ### `request_id`、`expected_day` 与时钟回拨
 
 - **请求收据**以操作为单位。每次操作使用一个 `request_id`（最多 64 字节），断网重试保持编号与参数不变。控制器对操作类别和有效参数计算摘要，编号本身不参与摘要。[`Save.Admit`](receipt.go) 在事务内登记编号、摘要和时间，操作失败时随存档一起回滚。通用窗口保留最近 32 张收据，满 24 小时过期。允许省略编号的旧动作传空值时跳过通用收据。
 - **幂等重放**要求请求编号与摘要均一致。窗口内匹配时返回 `ErrReplayed`，不重复扣费、推进或发奖。主角与宗门接口可返回当前视图和 `replayed: true`，保存了结算明细的动作还可重放原结果。同号换接口、换动作或修改参与摘要的参数会触发 `ErrRequestReused`。游商议价、巡山、嗅探、仙盟礼盒等另有当日记录，通用收据被挤出也不会恢复已用次数。
-- **周期校验**使用客户端回传的 `expected_day`（`YYYY-MM-DD`）或 `expected_week`。每日功课与星渊周箱使用游戏中心日及其 ISO 周，Round 13–19 的每日玩法（含护园、演武、仙盟祈愿与礼盒）按 UTC 日，仙盟星盘按 UTC 日及其 ISO 周。必填字段缺失或格式错误会被拒绝，日期、周次或步骤过期时通常返回 `ErrStaleState`，需刷新页面。未通过校验的请求不会提交资源变动。
+- **周期校验**使用客户端回传的 `expected_day`（`YYYY-MM-DD`）或 `expected_week`。每日功课与星渊周箱使用游戏中心日及其 ISO 周，护园、演武、仙盟祈愿与礼盒以及上表的每日玩法按 UTC 日，仙盟星盘按 UTC 日及其 ISO 周，宗门周考按 UTC ISO 周。必填字段缺失或格式错误会被拒绝，日期、周次或步骤过期时通常返回 `ErrStaleState`，需刷新页面。未通过校验的请求不会提交资源变动。
 - **防时钟回拨**由日期与时间戳两层校验共同完成。[`dailyAheadOf`](daily.go) 检查宗门功课日与契约日，阻止日期倒退时清空任务和契约。待办心跳及护园等操作还核对 `Save.Seen`、`Hero.Last` 与 `Sect.Last`，同日回拨也会触发 `ErrStaleState`。护园和功德碑可返回 `clock_stale`，演武在时钟落后时隐藏挑战，仙盟礼盒不提前展示未来礼池。
 - **19BG 与 19BH** 首次提交和重试都必须传 `request_id` 和 `expected_day`。护园将 `bed`、`ward` 纳入摘要，重试可从宗门视图核对当日实收。演武将三项 `moves` 一并校验，命中有效收据时按原战报返回 `spar_bounty_result`，跨日重试也不按新对手或当前库存重新结算。
+- **逐步收据**与当前视图分开。古碑、罗盘、灵酿、淬锋、观星的逐步收据因通用窗口满或超过 24 小时而移出时，[归档逻辑](receipt.go)保留当日和前一 UTC 日的记录，直到操作次日结束仍检查编号与摘要。重放旧步时用原步骤的反馈和实收，不能用当前终局补写旧步骤，也不能拿旧步覆盖当前盘面。
 
-### Round 19BI 前端性能与 CI 卫生守卫
+### 零泄密视图与均匀容量检查
+
+- [主角视图](../../controller/game_wendao_hero.go)、[游历摘要](../../controller/game_travel.go)、宗门视图和逐步收据只公开该步可见的线索。种子与内部请求历史留在服务端。古碑的 `answer`、罗盘的 `treasure` 和 `veins`、灵酿与淬锋的 `target`、观星的 `stars` 只在各自终局公开，奖励同样在终局结算。
+- [淬锋提示](forge_temper.go)将 35–85 的目标温度每三度分为一组，同组共用反馈。[观星开局测试](star_observatory_test.go)枚举 42 种布局，验证相同行列线索下每颗初始主星都能在另一布局中移走。服务端从已提交步骤还原反馈，校验失败的炉况或星图不会重开为新局。
+- **均匀检查**要求对同一快照的候选选择使用相同的前置容量门槛，避免玩家靠满仓错误探测答案。[灵脉采集、演阵、古碑和罗盘](element_picks.go)在灵石、灵草、玄铁和器魂全部满时拒绝操作。淬锋检查灵石、玄铁和器魂三项。观星在探格前和离线结算后都要求至少还能放入 1 枚灵石。这些玩法在发奖时按各项剩余容量截断，`capped` 标记发生截断的结果。
+- [灵酿](garden_brew.go)在宗门离线结算前后均要求能容纳完整基础奖（40 灵石、20 灵草、5 声望）。终局另核对实际奖励，加成后放不下时整步回滚。周考同样要求整档能入账。界面应使用服务端的 `full`、`claimable` 和实收字段判断，避免用浏览器大整数近似值决定能否发奖。
+
+### 前端性能与 CI 卫生守卫
 
 - [五个主板块](../../web/classic/src/pages/Games/wendao/index.jsx)按路由懒加载，`210d7bd` 记录拆包后入口 JS 体积减少 60.5%。KeepAlive 按 LRU(2) 保留当前板块与一个待命板块。战斗锁 `combatLock` 生效时，外部路由只更新待命目标，解锁后再切换。
 - **1 秒本地心跳**由[时钟](../../web/classic/src/pages/Games/wendao/store.jsx)通过 `WendaoClockContext` 发布秒数，不逐秒更新整个 Store。页面隐藏时停止计时，恢复可见时校时，首次对齐服务端后不发布更小的秒数。[订阅钩子](../../web/classic/src/pages/Games/wendao/context.js)用 `useSyncExternalStore` 订阅，`useWendaoNow` 可选取所需时间值，`useWendao` 只在读取 `now` 时订阅。待命板块暂停订阅。`React.memo` 让属性和上下文未变的顶栏内容、KeepAlive 面板及轻量卡片跳过父级重绘。
-- **60 秒服务端心跳**使用[可见页轮询](../../web/classic/src/pages/Games/common/polling.js)，等待本次回调结束后再安排下一次，发生异常后将间隔逐次加倍，最多延长至 4 倍，成功后恢复。`loadAgenda` 复用进行中的 `POST /api/game/wendao/agenda/sync` 请求，常规操作后合并 800 毫秒内的刷新。`GET /api/game/wendao/travel?summary=1` 只取动态字段，包括心魔镜、校阵、嗅探、奇匣、论道、演武与焚香状态。游历和打坐结束时返回 `null` 清除旧状态。
+- **60 秒服务端心跳**使用[可见页轮询](../../web/classic/src/pages/Games/common/polling.js)，等待本次回调结束后再安排下一次，发生异常后将间隔逐次加倍，最多延长至 4 倍，成功后恢复。`loadAgenda` 复用进行中的 `POST /api/game/wendao/agenda/sync` 请求，常规操作后合并 800 毫秒内的刷新。`GET /api/game/wendao/travel?summary=1` 只取动态字段，包括心魔镜、校阵、嗅探、奇匣、论道、演武、焚香、灵脉采集、演阵、古碑、罗盘、淬锋和观星状态。游历和打坐结束时返回 `null` 清除旧状态。
+- **折叠态惰性派生**由[面板回归测试](../../web/classic/src/pages/Games/wendao/perf_memo.test.jsx)跟踪快照字段的实际读取与渲染结果。法器套装、法宝、淬灵、经脉、冲层和弟子等顾问展开后才计算明细。山门百业折叠时保留瓶颈提示，有完整产率时跳过弟子、建筑和下院分析。执事巡检只订阅到期边界，下院顾问只在展开时读取当前秒数。日课与小游戏保留换日失效逻辑，普通秒刷复用稳定的快照、回调和 JSX 输出。
+- **回归验证**还包括[时钟与渲染](../../web/classic/src/pages/Games/wendao/perf_render.test.jsx)和[懒加载与轻量动效](../../web/classic/src/pages/Games/wendao/lazy_motion.test.jsx)。在 `web/classic/` 对每个文件单独运行 `bun test`。
 - **布局与动效**按组件优化。局部卡片使用 `contain: layout style`，部分长列表配合 `content-visibility: auto` 与 `contain-intrinsic-size` 为屏外内容预留空间。轻量动效偏好保存在本机，系统 `prefers-reduced-motion: reduce` 优先。`data-motion="lite"` 关闭循环动画与毛玻璃，保留单次反馈。斗法 Canvas 复用特效池，轻量档粒子上限从 192 降至 64，拖尾从 16 降至 8。
-- **[CI 卫生守卫](../../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)**只读本地源码，禁止 Round 9–19 指定的轻量组件直接引入 Semi UI，并追踪无 DOM 测试和仙途手札的静态导入与再导出链，避免提前加载 `lottie-web`。问道与宗门的无限动画逐项检查减弱动效覆盖或轻量档开关。
-- **[21 款新增小游戏](../../docs/game-center.md#新增的-21-款小游戏)**均须有测试和 CSS 文件，无 DOM 测试的静态依赖链不得引入 Semi UI，无限动画须响应系统减弱动效设置。其中 15 款轻量游戏还检查非测试 JS/JSX 不直接引入 Semi UI。
+- **[CI 卫生守卫](../../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)**只读本地源码，禁止 Round 9–24 指定的轻量组件直接引入 Semi UI，并追踪无 DOM 测试和仙途手札的静态导入与再导出链，避免提前加载 `lottie-web`。问道与宗门的无限动画逐项检查减弱动效覆盖或轻量档开关，经脉星图、经济总览和藏宝库顾问的交互动效另检查减弱动效下的过渡。
+- **[42 款小游戏](../../docs/game-center.md#小游戏卫生守卫)**均须有测试和 CSS 文件，无 DOM 测试的静态依赖链不得引入 Semi UI，无限动画须响应系统减弱动效设置。其中 36 款还检查非测试 JS/JSX 不直接引入 Semi UI。
 
 ### 服务端性能
+
+从仓库根目录运行 `GIN_MODE=release go test -run '^$' -bench . -benchmem ./pkg/wendao`，对照存档编解码、主角视图、宗门视图、待办、道牒榜单投影、大比视图和满窗口收据的耗时与分配。[星渊塔](tower.go)对标准 ISO 周键直接解析年和周数，其他格式保留原解析路径。[轮换兼容测试](tower_test.go)核对跨年及第 53 周的词缀和普通层敌人。
 
 - 服务端斗法重放减少了临时内存分配（`e7746f7` 记录分配量下降 69.7%），同轮优化还覆盖主角与宗门视图、请求收据历史和数据库索引。可用[斗法基准](../doufa/bench_test.go)和[问道基准](bench_test.go)复测。
 - [仙盟 Boss 阶段奖](../../model/sect_alliance.go)按成员 O(1) 惰性结算。达标时按周记录阶段位图、首领等级和奖励快照，无需批量改写成员行。查看时在副本上补算，个人讨伐或领奖时按参战周和已得位图补齐，跨周沿用当时的奖励。

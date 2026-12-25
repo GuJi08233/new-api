@@ -86,6 +86,20 @@ const renderPanel = (economy) =>
   );
 
 describe('deriveSectEconomy', () => {
+  test('the collapsed warning matches the full report even with missing rates', () => {
+    for (const snapshot of [
+      sect,
+      { ...sect, rates: { ...sect.rates, ore: 0 } },
+      { ...sect, resource_caps: { stone: 9000, herb: 100 } },
+      { ...sect, rates: undefined },
+    ]) {
+      const summary = deriveSectEconomy(snapshot, null, { summaryOnly: true });
+      expect(summary.bottlenecks).toEqual(
+        deriveSectEconomy(snapshot).bottlenecks,
+      );
+    }
+  });
+
   test('keeps server totals authoritative and exposes four safe resource rows', () => {
     const economy = deriveSectEconomy(sect);
     expect(economy.founded).toBe(true);

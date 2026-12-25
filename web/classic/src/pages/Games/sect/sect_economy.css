@@ -284,3 +284,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-economy-chevron {
+    transition: none;
+  }
+}

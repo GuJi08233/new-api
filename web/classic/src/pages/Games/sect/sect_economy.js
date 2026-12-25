@@ -638,10 +638,15 @@ const recommendation = (candidates) => {
  * Derive the economy panel from the latest sect and optional outpost snapshots.
  * The return object contains only finite, non-negative numeric values.
  */
-export function deriveSectEconomy(sect, outposts) {
+export function deriveSectEconomy(
+  sect,
+  outposts,
+  { summaryOnly = false } = {},
+) {
   const founded =
     sect?.founded === true || sect?.founded === 1 || sect?.founded === 'true';
   if (!founded) {
+    if (summaryOnly) return { founded, bottlenecks: [] };
     const rates = { stone: 0, herb: 0, ore: 0, rep: 0 };
     const resources = RESOURCE_KEYS.map((key) => ({
       ...inventoryState(sect, key, 0),
@@ -663,16 +668,20 @@ export function deriveSectEconomy(sect, outposts) {
     };
   }
   const safeOutposts = outposts || sect?.outposts || null;
-  const now = finite(sect?.now);
-  const workers = activeWorkers(sect, now);
-  const rawMain = rawMainProduction(sect, workers);
-  const outpostsRate = outpostTotal(safeOutposts);
+  // A complete SectView already includes the three hourly totals. Only a
+  // partial snapshot needs production estimates for the collapsed warning.
+  const estimate =
+    !summaryOnly ||
+    !PRODUCED_RESOURCE_KEYS.every((key) => Number.isFinite(sect?.rates?.[key]));
+  const workers = estimate ? activeWorkers(sect, finite(sect?.now)) : null;
+  const rawMain = estimate ? rawMainProduction(sect, workers) : null;
+  const outpostsRate = estimate ? outpostTotal(safeOutposts) : null;
   const grand = sect?.grand_array?.bonus || {};
   const manual = sect?.manual_bonuses || {};
   const rates = {};
   for (const key of RESOURCE_KEYS) {
     const predicted =
-      key === 'rep'
+      !estimate || key === 'rep'
         ? 0
         : safeSum(
             safeProduct(rawMain[key], productionMultiplier(sect, key)),
@@ -681,7 +690,20 @@ export function deriveSectEconomy(sect, outposts) {
     rates[key] = key === 'rep' ? 0 : actualRate(sect, key, predicted);
   }
 
-  const resources = RESOURCE_KEYS.map((key) => {
+  const inventory = RESOURCE_KEYS.map((key) =>
+    inventoryState(sect, key, rates[key]),
+  );
+  const bottlenecks = inventory
+    .filter(
+      (resource) =>
+        resource.key !== 'rep' &&
+        (resource.full || resource.nearFull || resource.status === 'zero_rate'),
+    )
+    .map((resource) => ({ key: resource.key, status: resource.status }));
+  if (summaryOnly) return { founded, bottlenecks };
+
+  const resources = inventory.map((resource) => {
+    const { key } = resource;
     const outpostAmount =
       key === 'rep' ? 0 : Math.min(outpostsRate[key], rates[key]);
     const mainActual = Math.max(0, safeSum(rates[key], -outpostAmount));
@@ -696,9 +718,8 @@ export function deriveSectEconomy(sect, outposts) {
       manualPct: nonNegative(manual.prod_pct),
       explicitAlliance: sect?.alliance_level !== undefined,
     });
-    const inventory = inventoryState(sect, key, rates[key]);
     return {
-      ...inventory,
+      ...resource,
       breakdown: rows,
       sources: rows,
     };
@@ -750,13 +771,6 @@ export function deriveSectEconomy(sect, outposts) {
     }),
   );
   const recommendations = recommendation(candidates);
-  const bottlenecks = resources
-    .filter(
-      (resource) =>
-        resource.key !== 'rep' &&
-        (resource.full || resource.nearFull || resource.status === 'zero_rate'),
-    )
-    .map((resource) => ({ key: resource.key, status: resource.status }));
 
   return {
     founded,

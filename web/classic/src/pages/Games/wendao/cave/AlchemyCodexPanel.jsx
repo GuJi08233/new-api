@@ -120,12 +120,10 @@ const AlchemyCodexPanel = React.memo(function AlchemyCodexPanel({
     ? activeFire
     : currentRecipe?.recommendedFire;
   const currentStats = currentRecipe?.fireStats?.[currentFire];
-  const qualitySources = codex.sources.filter(
-    (source) => source.kind === 'quality',
-  );
-  const doubleSources = codex.sources.filter(
-    (source) => source.kind === 'double',
-  );
+  const qualitySources =
+    expanded && codex.sources.filter((source) => source.kind === 'quality');
+  const doubleSources =
+    expanded && codex.sources.filter((source) => source.kind === 'double');
 
   return (
     <section className='ac-panel' data-testid='alchemy-codex-panel'>

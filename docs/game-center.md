@@ -2,9 +2,9 @@
 
 游戏中心默认关闭，管理员可在 root 游戏管理中逐个开放游戏。前端仅在 `web/classic/`。
 
-[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **74 个独立入口**，其中技巧游戏占 52 个（含问道），下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)共 **75 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
+[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **86 个独立入口**，其中技巧游戏占 64 个（含问道），下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)共 **87 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
 
-按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**60 款免费游戏 = 53 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
+按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**72 款免费游戏 = 65 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
 
 ## 首页、大厅与游玩体验
 
@@ -24,22 +24,47 @@
 
 技巧游戏由服务端核验成绩与奖励，并记录有效游玩时长。
 
-- **待结算录像**覆盖 30 款游戏。俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块、[恐龙快跑](../controller/game_dino.go)（`dino`）、[汉诺塔](../controller/game_hanoi.go)、[熄灯谜题](../controller/game_lightsout.go)、孔明棋、数和、海岛谜题、不等号数独、金字塔纸牌、三峰纸牌及下表中的 16 款新游戏共用[待结算录像](../web/classic/src/pages/Games/common/usePendingReplay.js)。录像按账号、游戏、对局隔离保存 2 小时，断网或遇到 503 时保留，确认结算或明确拒绝后清理。浏览器存储不可用时，页面会提示在本页完成结算。
+- **待结算录像与答案**覆盖 42 款游戏。除[卫生守卫清单](#小游戏卫生守卫)中支持恢复的 36 款外，还包括俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块和[恐龙快跑](../controller/game_dino.go)。[本机存储](../web/classic/src/pages/Games/common/gameStorage.js)按账号、游戏、对局隔离，记录有效期为 2 小时。多数游戏使用 [usePendingReplay](../web/classic/src/pages/Games/common/usePendingReplay.js)，部分游戏直接管理提交记录。断网或遇到 503 时保留待提交内容，确认结算或明确拒绝后清理。
 - **[熄灯谜题](../controller/game_lightsout.go)**（`lightsout`）沿用原有键名与领奖配置。开局与恢复只公开会话编号和初始灯盘（`grid`、`size`、`par`）。浏览器保存点击序列，通关时提交到 `/api/game/lightsout/finish`。服务端从初始灯盘回放，接受所有在步数和用时限制内将灯全部熄灭的解法。旧版按步保存的未完成对局需要重新开局。
 - **[汉诺塔](../controller/game_hanoi.go)**（`hanoi`）有 4、5、6 层，最少需要 15、31、63 步。默认关闭，启用后从 5 层起奖，每日累计有效时长达到 180 秒可领 1 币。最优解另得「最简步数大师」徽章。浏览器按账号保存步序，刷新后由 `GET /state` 核对对局。通关时 `POST /finish` 提交 `session_id`、`difficulty` 和最多 512 对从 0 开始编号的 `moves`（每对为 `[起点, 终点]`）。服务端回放整局，要求总耗时至少为步数乘以 250 毫秒，计奖时长最多为最优步数乘以 6 秒。重试须提交首次结算的相同步序。旧版 `/action` 已停用，升级前按步提交的旧对局需重新开局。
 - **逐步解谜类**：24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
 - **弱网连续操作反馈**：记忆翻牌点击后立即进入翻牌等待态并标注目标牌，失败时收起未确认牌面并重新同步；数织通过[逐步解谜队列](../web/classic/src/pages/Games/common/useStepPuzzle.js)支持拖动即时预览与按版本顺序提交，队列未清空前阻止撤销/重置越过待确认步，失败时停止后续队列并回滚到服务端局面。
 - **自然超时与存储降级**：扫雷、数独、数字华容道对浏览器存储异常安全降级；数独撤销同步恢复候选笔记；连连看自然超时由 `timeout` 交服务端核实，`finish` 仅用于主动放弃；色块漫染生成时校验贪心可解性。
 
-### 新增的 21 款小游戏
+### 逻辑谜题与多解判定
 
-以下游戏均按需加载，已计入技巧游戏总数。
+下表九款游戏都在 `/api/game/{游戏标识}` 下提供 `POST /start`、`GET /state` 和 `POST /finish`。开局和恢复只给出公开题面与对局信息，生成种子、示例解留在服务端。验收时按原题逐条验证约束，**任何满足条件的解都可通关**，无需与生成器的解相同。首次结算还要核对所属对局、难度或关卡、有效期和实际用时。下表中的边长按三档难度排列，用时下限与计入免费奖励进度的时长上限分别计算。
 
-| 首页分区 | 支持恢复待结算录像 | 同分区其他新增游戏 |
+| 游戏与校验器 | 核心玩法 | 首次结算的最低用时 |
+| --- | --- | --- |
+| [数字涂色](../pkg/mosaic/mosaic.go) `mosaic` · 5/7/9 | 每个数字等于以自身为中心的 3×3 范围内黑格数，边角只数盘内格，0 也是线索 | 全盘格数除以 4，向上取整到秒 |
+| [数一谜题](../pkg/hitori/hitori.go) `hitori` · 5/6/7 | 涂黑后行列内白格数字不重复，黑格不能共边，白格须上下左右连成一片 | 全盘格数除以 4，向上取整到秒 |
+| [彩区皇后](../pkg/queens/queens.go) `queens` · 6/7/8 | 每行、列、彩区各一枚皇冠，八邻域内不得相邻，允许相隔多格的皇冠处在同一对角线 | 每枚皇冠 1 秒 |
+| [蓄水池谜题](../pkg/aquarium/aquarium.go) `aquarium` · 5/6/7 | 满足行列水格数，同一水箱由下往上填水，同一高度被隔开的部分也要同步 | 每格 0.25 秒 |
+| [双色数独](../pkg/takuzu/takuzu.go) `takuzu` · 6/8/10 | 保留给定格，每行每列两色等量、无同色三连，任意两行或两列都不能完全相同 | 每个待填格 0.5 秒 |
+| [帐篷与树](../pkg/tents/tents.go) `tents` · 6/7/8 | 满足行列数量，帐篷不能共边或碰角。用二分图匹配确认每棵树都能独占一顶正交相邻的帐篷 | 10 秒与树数乘以 2 秒取较大值 |
+| [星战谜题](../pkg/starbattle/starbattle.go) `starbattle` · 6/7/9 | 每行、列和彩区各放 1/1/2 颗星，星与星不能共边或碰角 | 每颗星 1 秒 |
+| [摩天楼数独](../pkg/skyscrapers/skyscrapers.go) `skyscrapers` · 4/5/6 | 每行列楼高 1 至 N 各一次，保留给定楼高，从四边复算非零视野线索，高楼遮住后方矮楼 | 待填格数除以 2，向上取整到秒 |
+| [美术馆照明](../pkg/akari/akari.go) `akari` · 7/8/9 | 灯泡只能放在白格，光沿行列传播至墙，白格须全亮，灯泡不能互照，数字墙四邻灯数要吻合 | 全局 1 秒，计时最多 9 分钟 |
+
+[彩区皇后](../controller/game_queens.go)、[蓄水池](../controller/game_aquarium.go)、[帐篷与树](../controller/game_tents.go)、[星战](../controller/game_starbattle.go)、[美术馆照明](../controller/game_akari.go)也接受 `POST /submit`。例如彩区皇后与星战可提交二值矩阵或从 0 起算的坐标对，服务端检查数量、范围与重复坐标。重交同一对局不会再次发奖。
+
+### 纸牌、棋盘与骰子
+
+- **[四A消牌](../controller/game_acesup.go)（`acesup`）**按[三档牌局](../pkg/acesup/acesup.go)分 8、11、13 轮发牌。四列顶牌有同花色时可消掉较小牌，也可移牌到空列。发完后每列只留一张 A 才算获胜。服务端从原始牌局回放发牌、消牌和移牌，限制动作数与速度。收据绑定解码后的动作摘要，重试不能换成另一条通关路线。
+- **[高尔夫纸牌](../pkg/golf/golf.go)（`golf`）**从七列顶牌中取与废牌相差一点的牌，或翻底牌。前两档允许 K 与 A 相接，第三档禁用首尾相接。[金字塔纸牌](../pkg/pyramid/pyramid.go)消去点数和为 13 的组合，K 可单消。[三峰纸牌](../pkg/tripeaks/tripeaks.go)从露出的牌中连续接相邻点数。三者都回放实际操作核验清台。
+- **[骑士周游](../controller/game_knightstour.go)（`knightstour`）**从指定起点用马步走遍 5×5、6×6 或 8×8 棋盘，每格恰好一次。末格与起点相隔一步马步时另记闭合周游。服务端重建起点并回放路径，每整秒最多两步。[孔明棋](../pkg/pegsolitaire/pegsolitaire.go)逐跳吃子，剩一子即可，中心收官另作区分。
+- **[快艇骰子](../controller/game_yahtzee.go)（`yahtzee`）**共 13 个记分栏，每回合首掷后可锁骰并再掷至多两次。服务端生成骰面、计算候选分与 Joker 规则，按会话版本推进 `/roll` 和 `/score`，只累计有效操作间隔。
+
+### 小游戏卫生守卫
+
+[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)覆盖 **42 款小游戏**，要求每款都有测试与样式文件，无 DOM 测试的静态依赖链不能引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 **36 款**还禁止非测试 JS/JSX 直接引入 Semi UI。另六款为 `suika`、`blockblast`、`ballz`、`triplematch`、`solitaire`、`wordle`。下表按首页分区列出全部检查对象，能否恢复待结算内容单独标注。
+
+| 分区 | 支持恢复待结算内容 | 其他检查对象 |
 | --- | --- | --- |
 | 街机挑战（6 款） | 合成大西瓜（`suika`）、弹珠消块（`ballz`）、星轨弹珠台（`pegball`）、灵阵塔防（`towerdefense`）、星海割草（`survivor`）、泡泡龙（`bubble`） | — |
-| 益智解谜（11 款） | 六边形 2048（`hex2048`）、方块大作战（`blockblast`）、五子连珠（`colorlines`）、数回（`slitherlink`）、三消叠叠乐（`triplematch`）、数桥（`bridges`）、四川省麻将连连看（`shisen`） | 算独（`kenken`）、猜词达人（`wordle`）、蜂巢组词（`spellingbee`）、上海麻将叠牌（`mahjong`） |
-| 卡牌与手势（4 款） | 空当接龙（`freecell`）、蜘蛛纸牌（`spider`）、秘境尖塔（`spire`） | 纸牌接龙（`solitaire`） |
+| 益智解谜（28 款） | [九款逻辑谜题](#逻辑谜题与多解判定)、六边形 2048（`hex2048`）、方块大作战（`blockblast`）、五子连珠（`colorlines`）、熄灯谜题、汉诺塔、数回（`slitherlink`）、数和（`kakuro`）、海岛谜题（`nurikabe`）、不等号数独（`futoshiki`）、三消叠叠乐（`triplematch`）、数桥（`bridges`）、四川省麻将连连看（`shisen`）、孔明棋（`pegsolitaire`）、骑士周游 | 算独（`kenken`）、猜词达人（`wordle`）、蜂巢组词（`spellingbee`）、上海麻将叠牌（`mahjong`）、快艇骰子 |
+| 卡牌与手势（8 款） | 空当接龙（`freecell`）、蜘蛛纸牌（`spider`）、秘境尖塔（`spire`）、金字塔纸牌（`pyramid`）、三峰纸牌（`tripeaks`）、高尔夫纸牌、四A消牌 | 纸牌接龙（`solitaire`） |
 
 ## 下注游戏、奖池与幂等重放
 
@@ -101,10 +126,28 @@
 - **Round 15–16** 将药园节气与灵植图鉴、仙盟同心祈愿、周天经脉共鸣、灵树晨露和器魂共鸣纳入日常修行。心魔镜、仙途手札、藏经楼焚香温书、星渊塔锦囊与周箱、灵兽抚灵、青云奇匣和仙盟周天星盘分别提供挑战、回顾和周期奖励。
 - **Round 17–18** 在世界与洞府新增九州奇闻志、灵脉聚宝树、论道名局拆解、静心香炉、五行校阵和灵兽嗅踪寻宝。宗门新增功德碑、弟子结伴游学、每日巡山悬赏令和仙盟互赠礼盒。法器构筑评分、同槽装备对比与五行共鸣预览、问道博物总览均可直接查看。
 - **Round 19BF 渡劫预演**按硬抗成功率给出评级与备战建议，只读且不消耗资源。**19BG 药园护园**每天选一块畦田驱虫，选对克制手段可多得资源。**19BH 演武三招悬赏**先展示征兆，玩家一次提交三招后揭晓战报。护园与演武每个 UTC 日各限一次，以 `expected_day` 核对日期，按 `request_id` 防止重复结算。
-- **Round 19BI** 通过 `WendaoClockContext` 独立发布 1 秒本地心跳，`React.memo` 让未订阅时钟且属性不变的面板跳过重绘。CSS `contain` 限制局部重排。[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)检查上述 21 款小游戏的无 DOM 测试是否经静态导入链加载 Semi UI，并检查无限动画是否响应系统减弱动效设置。
+- **Round 19BI** 通过 `WendaoClockContext` 独立发布 1 秒本地心跳，`React.memo` 让未订阅时钟且属性不变的面板跳过重绘。卡片用 `contain: layout style` 隔离布局。[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)检查问道与宗门的轻量组件、无 DOM 测试和减弱动效，并覆盖[42 款小游戏](#小游戏卫生守卫)。
+
+### 问道近期玩法与顾问
+
+以下系统沿用 23 版存档。每日挑战和周考只发修仙资源，图鉴和顾问可免费预览。各动作的请求字段、次数、结算与重试规则见[每日玩法与周考](../pkg/wendao/world.md#每日玩法与周考)，各面板的计算依据见[图鉴与策略顾问](../pkg/wendao/world.md#图鉴与策略顾问)。
+
+| 轮次 | 每日与每周玩法 | 图鉴、策略与导航 |
+| --- | --- | --- |
+| Round 20 | 世界「灵脉共鸣采集」从五个节点依次选三个，兼顾丰度和相生连段。宗门周考按五项事务计分，30/60/100 分分档领奖 | 丹室预览丹方、火候、品质概率和材料缺口。试剑台的灵兽协同战技顾问按登塔、爆发、续航推荐出战灵兽 |
+| Round 21 | 洞府「灵兽三路五行演阵」逐路克制。仙盟同门传功每日可发帖、参悟各一次，五行相生时加成 35% | 顶栏和历练的仙途日程罗盘汇总日课、周课并支持跳转。器室淬灵图录预览催化和保底，弟子堂顾问比较执事、派遣和师承人选 |
+| Round 22 | 世界古碑铭文破译从五行中选四个排序，最多四次，根据元素与位置命中数缩小范围 | 世界法宝图鉴比较祭炼、神兵与绝学参悟条件。宗门经济总览拆解产率和升级瓶颈，仙盟藏宝库规划周限兑，星渊塔顾问对照下一层敌人与配装 |
+| Round 23 | 历练「探幽罗盘」在 4×4 盘上根据方向和距离找主秘宝，途中可发现两处灵泉 | 洞府法器套装图鉴预览五行两件、四件效果与锁词条重铸区间。宗门大总管晨报「宗门执事巡检」按即时、今日、长期整理待办 |
+| Round 24 | 药园五行灵酿按三味合计十份试配，器室控火淬炼用三步调节温度、杂质和纯度，世界观星阁星象拼图在 3×3 盘面找三颗主星 | 奇经八脉星图与共鸣顾问列出冲关增益和下一套共鸣的成本。异地下院调度顾问结合主宗减产与驻守收益，最多推荐三项调防 |
+
+[控火淬炼](../controller/game_wendao_cave.go)和[观星](../controller/game_wendao_world.go)分别使用 `POST /api/game/wendao/cave/forge/temper` 与 `POST /api/game/wendao/world/star-observatory`。灵酿走宗门动作 `garden_brew`，同门传功走 `POST /api/game/wendao/alliance/action`。未完成的谜题只返回当前步骤的公开线索，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+
+### 问道恢复与性能
+
 - **恢复与退出边界**：九幽秘境在两间房之间保存进度，已发出的战斗房刷新或离开后重进需消耗 1 次退路（界面明确提示剩余退路与用尽后果并在消耗前确认）；世界斗法契约接下即消耗次数，放弃前二次确认且不退次数，若本页已保留完成录像则优先提供原样重交。
 - 五个板块按**路由懒加载**，拆包提交记录的入口 JS 体积减少 60.5%。KeepAlive 按 LRU(2) 保留当前与待命板块，战斗锁保护进行中的斗法。低端机可手动开启轻量动效，系统要求减少动效时自动启用。
 - 可见页面使用**单飞轮询**，静态规则预编码并支持 ETag/304。风云榜通过 `GET /api/game/wendao/rankings?board=…` 取单榜，可见页每 60 秒通过 `POST /api/game/wendao/agenda/sync` 同步待办，配合 `GET /api/game/wendao/travel?summary=1` 更新概况。仙盟 Boss 阶段奖按成员 O(1) 惰性结算，存档写入统计耗时与大小，超过 64 KiB 告警。详见[问道接口与性能](../pkg/wendao/world.md#接口与性能)。
+- **[面板性能回归](../web/classic/src/pages/Games/wendao/perf_memo.test.jsx)** 用共享时钟检查静态面板、顾问和每日小游戏的重绘，覆盖折叠时跳过明细计算、展开后复用结果与跨日失效。
 - **数值与升级工具**：见 [斗法数值模拟](../scripts/wendao-balance/README.md)、[存档表升级演练](../scripts/wendao-upgrade/README.md) 与 [整站升级演练](../scripts/wendao-site-upgrade/README.md)。
 
 ## 稳定性、安全与管理诊断
