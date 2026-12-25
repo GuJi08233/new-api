@@ -755,32 +755,30 @@ const SectPage = () => {
     key === 'rep'
       ? res.rep || 0
       : (res[key] || 0) + ((rates[key] || 0) * elapsed) / 3600;
-  const disciples = sect?.disciples || [];
-  const missions = sect?.missions || [];
+  const disciples = Array.isArray(sect?.disciples) ? sect.disciples : [];
+  const missions = Array.isArray(sect?.missions) ? sect.missions : [];
   const gardenPlots = sect?.garden?.plots || [];
-  const readyMissions = missions.filter((m) => m.end <= now).length;
+  const readyMissions = missions.filter((m) => m?.end <= now).length;
   const pills = sect?.pills || {};
   const rares = sect?.rare || {};
   const ripePlots = gardenPlots.filter(
     (plot) => plot.crop && plot.ripe <= now,
   ).length;
   const breakthroughReady = disciples.some(
-    (d) => d.break_chance > 0 && !d.mission && !d.outpost && d.injured <= now,
+    (d) => d?.break_chance > 0 && !d.mission && !d.outpost && d.injured <= now,
   );
 
   const launcherItems = useMemo(() => {
     if (!sect || !founded) return [];
-    const listDisciples = sect.disciples || [];
-    const listMissions = sect.missions || [];
     const listPlots = sect.garden?.plots || [];
     return [
       {
         key: 'disciples',
         label: t('弟子'),
         Icon: Users,
-        count: listDisciples.length,
+        count: disciples.length,
         dot: breakthroughReady,
-        headerMeta: `${listDisciples.length}/${sect.cap}`,
+        headerMeta: `${disciples.length}/${sect.cap}`,
       },
       {
         key: 'outposts',
@@ -793,7 +791,7 @@ const SectPage = () => {
         Icon: Compass,
         dot: readyMissions > 0 || Boolean(sect.expedition?.active),
         badge: readyMissions > 0 ? readyMissions : 0,
-        headerMeta: `${listMissions.length}/${sect.mission_slots}`,
+        headerMeta: `${missions.length}/${sect.mission_slots}`,
       },
       {
         key: 'garden',
@@ -839,7 +837,9 @@ const SectPage = () => {
   }, [
     arenaRound?.status,
     breakthroughReady,
+    disciples.length,
     founded,
+    missions.length,
     readyMissions,
     ripePlots,
     round?.status,
@@ -920,6 +920,7 @@ const SectPage = () => {
           <Disciples
             sect={sect}
             lineage={lineage}
+            outposts={outposts}
             now={now}
             elapsed={elapsed}
             busy={busy}

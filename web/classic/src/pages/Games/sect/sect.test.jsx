@@ -1308,6 +1308,109 @@ describe('M4 宗门移动端重构核心契约', () => {
     await act(async () => tree.unmount());
   });
 
+  test('弟子顾问跳过无关心跳，伤愈、远征占用和下院满员时更新建议', async () => {
+    const { value } = makeShell({
+      focus: { part: 'sect', tab: 'disciples', seq: 1 },
+    });
+    const { sect } = value.sectState;
+    sect.disciples[0].injured = BASE_NOW + 2;
+    const region = { region: 2, built: true, slots: 2, members: [] };
+    const outposts = { min_realm: 1, regions: [region] };
+    const render = (now, expedition, posts = outposts) =>
+      wrap(<Sect />, {
+        ...value,
+        now,
+        sectState: {
+          ...value.sectState,
+          sect: { ...sect, expedition },
+          outposts: posts,
+        },
+      });
+    let tree;
+    await act(async () => {
+      tree = create(render(BASE_NOW));
+    });
+    try {
+      const advisor = tree.root.findByProps({
+        'data-testid': 'disciple-advisor-panel',
+      });
+      const toggle = advisor.findByType('button');
+      act(() => toggle.props.onClick());
+      const props = toggle.props;
+      const suggestion = 'wendao.discipleAdvisor.outpostNeed';
+      expect(textOf(advisor)).not.toContain(suggestion);
+      await act(async () => tree.update(render(BASE_NOW + 1)));
+      expect(toggle.props).toBe(props);
+      await act(async () => tree.update(render(BASE_NOW + 2)));
+      expect(textOf(advisor)).toContain(suggestion);
+      await act(async () => tree.update(render(BASE_NOW + 3, { busy: [1] })));
+      expect(textOf(advisor)).not.toContain(suggestion);
+      await act(async () =>
+        tree.update(
+          render(BASE_NOW + 4, undefined, {
+            ...outposts,
+            regions: [{ ...region, members: [3, 4] }],
+          }),
+        ),
+      );
+      expect(textOf(advisor)).toContain('wendao.discipleAdvisor.noOutpostNeed');
+      expect(postSpy).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => tree.unmount());
+    }
+  });
+
+  test('弟子页遇到残缺名单仍可展开顾问，切换空名单不残留推荐', async () => {
+    const { value } = makeShell({
+      focus: { part: 'sect', tab: 'disciples', seq: 1 },
+    });
+    const sect = value.sectState.sect;
+    const render = (disciples) =>
+      wrap(<Sect />, {
+        ...value,
+        sectState: {
+          ...value.sectState,
+          lineage: { teachers: [null, {}], busy: {}, slots: 2 },
+          sect: {
+            ...sect,
+            disciples,
+            expedition: { busy: true, active: { team: {} } },
+            officers: [null, { post: 'alchemy' }],
+            recruits: [
+              null,
+              {
+                name: [0, 0, -1],
+                talent: 2,
+                layer: 1,
+                power: 10,
+                sum: 'slot-1',
+              },
+            ],
+          },
+        },
+      });
+    let tree;
+    await act(async () => {
+      tree = create(
+        render([null, {}, { ...sect.disciples[0], exp: NaN, rate: Infinity }]),
+      );
+    });
+    try {
+      const panel = tree.root.findByProps({
+        'data-testid': 'disciple-advisor-panel',
+      });
+      act(() => panel.findByType('button').props.onClick());
+      expect(textOf(panel)).toContain('wendao.discipleAdvisor.appointment');
+      expect(textOf(tree.root)).not.toMatch(/NaN|Infinity|\[object Object\]/);
+      await act(async () => tree.update(render(null)));
+      expect(textOf(panel)).toContain('wendao.discipleAdvisor.empty');
+      expect(textOf(panel)).not.toContain('wendao.discipleAdvisor.appointment');
+      expect(postSpy).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => tree.unmount());
+    }
+  });
+
   test('游学经宗门接口带收据派遣，跨 UTC 零点只同步一次且不自动重发', async () => {
     const { value } = makeShell({
       focus: { part: 'sect', tab: 'disciples', seq: 1 },

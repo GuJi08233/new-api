@@ -111,6 +111,8 @@ test('Round 9–21 轻量组件不直接引入 Semi UI', () => {
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
     'sect/DiscipleStudyCard.jsx',
+    'sect/DiscipleAdvisorPanel.jsx',
+    'sect/disciple_advisor.js',
     'sect/PatrolBountyCard.jsx',
   ];
   expect(components.filter(importsSemi)).toEqual([]);

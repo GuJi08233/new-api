@@ -3797,6 +3797,118 @@ test('Disciple Study has matching seven-language keys and no Chinese leftovers',
   }
 });
 
+test('Round 21-BR disciple advisor has 63 complete seven-language keys', () => {
+  const prefix = 'wendao.discipleAdvisor.';
+  const fields = [
+    'title',
+    'subtitle',
+    'empty',
+    'unknown',
+    'discipleMeta',
+    'summary',
+    'officerTitle',
+    'officerNoCandidate',
+    'current',
+    'appointment',
+    'officerPost.teaching',
+    'officerPost.alchemy',
+    'officerPost.garden',
+    'officerPost.guardian',
+    'roleTitle',
+    'expedition',
+    'main',
+    'patrol',
+    'counterBonus',
+    'patrolFallback',
+    'noPatrol',
+    'outpost',
+    'outpostNeed',
+    'noOutpostNeed',
+    'studyTitle',
+    'studyPair',
+    'studyGain',
+    'studyDone',
+    'studyNeedTwo',
+    'charmTitle',
+    'allAssigned',
+    'charm.sword',
+    'charm.armor',
+    'charm.jade',
+    'lineageTitle',
+    'lineageRecommend',
+    'lineageNoTeacher',
+    'noLineageCandidate',
+    'noAdvice',
+    'kicker',
+    'open',
+    'close',
+    'overview',
+    'advice',
+    'available',
+    'assigned',
+    'away',
+    'injured',
+    'mission',
+    'realm',
+    'talent',
+    'power',
+    'element',
+    'trait',
+    'unarmed',
+    'highPotential',
+    'homeOnly',
+    'alreadyEquipped',
+    'allSlotsFilled',
+    'none',
+    'today',
+    'bestPair',
+    'recommend',
+  ];
+  const placeholders = {
+    discipleMeta: ['name', 'realm', 'talent'],
+    summary: ['available', 'total'],
+    outpostNeed: ['region'],
+    studyPair: ['fit'],
+    studyGain: ['route'],
+    lineageRecommend: ['teacher'],
+  };
+  const simplified = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const expected = fields.map((field) => prefix + field).sort();
+  expect(fields).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        placeholders[field] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(simplified[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /筑基|自由弟子|潜質|潜质|资质|执事|结伴|結伴|遊學|亲传|親傳|顧問|推荐|推薦青鋒|师长|师徒|闲置/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[传养与顾问资质执长灵统领筑战伤历练门闲暂无满师亲剑铁护选荐为仅潜开关]|[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('Spelling Bee has a complete seven-locale translation set with no Chinese residue', () => {
   const prefix = 'games.spellingbee.';
   const source = readLocale('zh-CN').data.translation;

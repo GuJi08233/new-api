@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Select } from '@douyinfe/semi-ui';
 import { RefreshCw, Sparkles, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,8 @@ import LineageDetails from './LineageDetails';
 import MentorTeachingPanel from './MentorTeachingPanel';
 import DiscipleStudyCard from './DiscipleStudyCard';
 import OfficersPanel from './OfficersPanel';
+import DiscipleAdvisorPanel from './DiscipleAdvisorPanel';
+import { advisorTime } from './disciple_advisor';
 import {
   DEFAULT_CHARMS,
   charmEffectLabel,
@@ -67,7 +69,7 @@ function discipleStatus(d, sect, now, text, t) {
     };
   }
   if (d.mission) {
-    const mission = sect.missions.find((m) => m.id === d.mission);
+    const mission = sect.missions.find((m) => m?.id === d.mission);
     const name = text.missions[mission?.key]?.name;
     if (mission && mission.end <= now)
       return { kind: 'ready', label: t('{{name}}归来，待结算', { name }) };
@@ -104,7 +106,11 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
   const pendingStory = sect.pending_story?.disciple_id === d.id;
   const status = discipleStatus(d, sect, now, text, t);
   // 两次同步之间按修炼速度把修为条往前推，到下一次同步时由服务端校准。
-  const exp = Math.min(d.need, d.exp + (d.rate * elapsed) / 3600);
+  const need = Number.isFinite(d.need) ? d.need : 0;
+  const rate = Number.isFinite(d.rate) ? d.rate : 0;
+  const exp = Number.isFinite(d.exp)
+    ? Math.min(need, d.exp + (rate * elapsed) / 3600)
+    : 0;
   const qiWait = d.qi_ready > now ? d.qi_ready - now : 0;
 
   const handleBestow = async (key) => {
@@ -135,7 +141,7 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
         {d.morale_until > now && (
           <span className='sc-mentor-trait'>{t('wendao.mentor.morale')}</span>
         )}
-        {d.officer_post && (
+        {typeof d.officer_post === 'string' && d.officer_post && (
           <span className='sc-officer-badge'>
             {text.officers?.[d.officer_post]?.name || d.officer_post}
           </span>
@@ -155,10 +161,10 @@ const DiscipleCard = ({ d, sect, now, elapsed, busy, act }) => {
       </div>
       <div className='sc-disciple-realm'>
         <span>{realmLabel(text, t, d.realm, d.layer)}</span>
-        <Bar value={exp} max={d.need} kind={d.break_chance > 0 ? 'peak' : ''} />
+        <Bar value={exp} max={need} kind={d.break_chance > 0 ? 'peak' : ''} />
         <span className='sc-muted na-tabular-nums'>
-          {Math.floor(exp)} / {d.need}
-          {d.rate > 0 && ` · +${d.rate}/${t('时')}`}
+          {Math.floor(exp)} / {need}
+          {rate > 0 && ` · +${rate}/${t('时')}`}
         </span>
       </div>
       <div className={`sc-status is-${status.kind || 'idle'}`}>
@@ -353,8 +359,12 @@ const CandidateCard = ({
   const text = useSectText();
   const [teacherId, setTeacherId] = useState(null);
   const disciples = sect.disciples || [];
-  const teachers = (lineage?.teachers || [])
-    .filter((teacher) => teacher.students.length < lineage.slots)
+  const teachers = (Array.isArray(lineage?.teachers) ? lineage.teachers : [])
+    .filter(
+      (teacher) =>
+        Array.isArray(teacher?.students) &&
+        teacher.students.length < lineage.slots,
+    )
     .map((teacher) => disciples.find((d) => d.id === teacher.id))
     .filter(
       (d) =>
@@ -430,10 +440,52 @@ const CandidateCard = ({
   );
 };
 
-const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
+const Disciples = ({
+  sect: snapshot,
+  lineage: lineageView,
+  outposts,
+  now,
+  elapsed = 0,
+  busy,
+  act,
+  actLineage,
+}) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const disciples = sect.disciples || [];
+  // Guard the existing cards against partial roster data. Keep the original
+  // snapshot slices for the memoized advisor, including null recruit slots.
+  const sect = useMemo(() => {
+    const expedition = snapshot.expedition;
+    return {
+      ...snapshot,
+      missions: Array.isArray(snapshot.missions) ? snapshot.missions : [],
+      disciples: Array.isArray(snapshot.disciples)
+        ? snapshot.disciples.filter(
+            (d) =>
+              Number.isSafeInteger(d?.id) &&
+              d.id > 0 &&
+              Array.isArray(d.name) &&
+              (!d.teacher_name || Array.isArray(d.teacher_name)),
+          )
+        : [],
+      officers: Array.isArray(snapshot.officers)
+        ? snapshot.officers.filter(Boolean)
+        : [],
+      expedition: expedition && {
+        ...expedition,
+        busy: Array.isArray(expedition.busy) ? expedition.busy : [],
+        active: Array.isArray(expedition.active?.team)
+          ? expedition.active
+          : null,
+      },
+    };
+  }, [snapshot]);
+  const lineage =
+    lineageView?.busy != null && !Array.isArray(lineageView.busy)
+      ? { ...lineageView, busy: [] }
+      : lineageView;
+  const { disciples } = sect;
+  const recruits = Array.isArray(snapshot.recruits) ? snapshot.recruits : null;
   const full = disciples.length >= sect.cap;
   return (
     <div className='sc-disciples'>
@@ -452,6 +504,19 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
         act={act}
       />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
+      <DiscipleAdvisorPanel
+        disciples={snapshot.disciples}
+        cap={snapshot.cap}
+        officers={snapshot.officers}
+        expedition={snapshot.expedition}
+        outposts={outposts}
+        patrolBounty={snapshot.patrol_bounty}
+        discipleStudy={snapshot.disciple_study}
+        recruits={recruits}
+        lineage={lineageView}
+        recruitAt={snapshot.recruit_at}
+        now={advisorTime(snapshot, now)}
+      />
       <h4 className='sc-heading'>
         <Users size={16} />
         {t('弟子 {{n}} / {{cap}}', { n: disciples.length, cap: sect.cap })}
@@ -477,7 +542,10 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
         {t('招收弟子')}
         <span className='sc-muted'>
           {t('{{time}} 后换一批', {
-            time: formatLeft(sect.recruit_at - now, t),
+            time: formatLeft(
+              Number.isFinite(sect.recruit_at) ? sect.recruit_at - now : 0,
+              t,
+            ),
           })}
         </span>
         <span className='sc-spacer' />
@@ -508,8 +576,8 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
         </p>
       )}
       <div className='sc-recruits'>
-        {(sect.recruits || []).map((c, index) =>
-          c ? (
+        {recruits?.map((c, index) =>
+          Array.isArray(c?.name) ? (
             <CandidateCard
               key={c.sum || index}
               candidate={c}
