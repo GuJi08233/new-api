@@ -367,6 +367,17 @@ const WendaoBody = ({ portalRef, activePanelRef, toasts, onDismissToast }) => {
     exitToGames,
   } = useWendaoState();
 
+  const stage = useMemo(
+    () => (
+      <DungeonTextProvider>
+        <SectTextProvider>
+          <KeepAliveStage activePanelRef={activePanelRef} />
+        </SectTextProvider>
+      </DungeonTextProvider>
+    ),
+    [activePanelRef],
+  );
+
   // 先检查游戏启用/封禁状态，避免禁用或被拦时卡在待办同步重试页。
   if (loading || unavailable || !info) {
     return (
@@ -432,11 +443,7 @@ const WendaoBody = ({ portalRef, activePanelRef, toasts, onDismissToast }) => {
       onDismissToast={onDismissToast}
       showChrome
     >
-      <DungeonTextProvider>
-        <SectTextProvider>
-          <KeepAliveStage activePanelRef={activePanelRef} />
-        </SectTextProvider>
-      </DungeonTextProvider>
+      {stage}
     </WendaoPhoneShell>
   );
 };

@@ -319,6 +319,7 @@ const AllianceHome = ({
   const text = useSectText();
   const confirm = useWendaoConfirm();
   const { alliance, member, boss } = view;
+  const toast = useCallback((body) => act('banquet/toast', body), [act]);
   const leader = alliance.leader_id === view.self;
   const [notice, setNotice] = useState(alliance.notice || '');
   const [gift, setGift] = useState({ stone: 0, herb: 0, ore: 0 });
@@ -425,7 +426,7 @@ const AllianceHome = ({
       <AllianceBanquetPanel
         banquet={view.banquet}
         busy={busy}
-        onToast={(body) => act('banquet/toast', body)}
+        onToast={toast}
         onRefresh={onRefresh}
       />
 
@@ -611,7 +612,8 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const { t } = useTranslation();
   const { refreshAgenda } = useWendaoShell();
   const shell = useWendao();
-  const triggerCelebrate = shell?.triggerCelebrate;
+  const { triggerCelebrate, syncSectState, syncTravelHero, notify } =
+    shell || {};
   const [view, setView] = useState(null);
   const [lastAttack, setLastAttack] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -635,7 +637,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   }, [load]);
 
   // 响应丢失时，手动重试同一商品也要沿用原编号。
-  const buyVault = async (url, body, translate) => {
+  const buyVault = useCallback(async (url, body, translate) => {
     const pending = pendingVault.current;
     const id = pending.get(body.item) || newRequestId();
     pending.set(body.item, id);
@@ -648,82 +650,106 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       pending.delete(body.item);
     }
     return result;
-  };
+  }, []);
 
   // 消耗和领奖操作带请求编号，网络断了重发不会重复扣发。
-  const act = async (action, body = {}) => {
-    const banquet = action === 'banquet/toast';
-    const idempotent =
-      banquet ||
-      action === 'donate' ||
-      action === 'assist' ||
-      action === 'attack' ||
-      action === 'claim' ||
-      action === 'bounty/claim';
-    const data = await post(
-      `/api/game/wendao/sect/alliance/${action}`,
-      body,
-      action === 'vault/buy' ? buyVault : idempotent ? gamePostOnce : undefined,
-    );
-    if (!data) {
-      // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
-      if (
+  const act = useCallback(
+    async (action, body = {}) => {
+      const banquet = action === 'banquet/toast';
+      const idempotent =
         banquet ||
-        action === 'leave' ||
-        action === 'upgrade' ||
-        action === 'bounty/claim'
-      ) {
-        await load();
-      }
-      return false;
-    }
-    if (banquet) {
-      // 举杯只返回本次宴席快照，保留同页的盟务和周首领。跨日重放或换盟后重新取页。
-      if (
-        data.alliance_id !== view.alliance.id ||
-        data.banquet.day !== view.day
-      ) {
-        await load();
-      } else {
-        setView((current) => ({ ...current, banquet: data.banquet }));
-      }
-    } else if (data.refresh_required) {
-      // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
-      setRefreshRequired(true);
-      load();
-      shell?.syncSectState?.();
-    } else {
-      setView(data);
-      setRefreshRequired(false);
-    }
-    if (data.sect) onSect(data.sect);
-    if (data.events?.length) onEvents(data.events);
-    if (
-      action === 'assist' ||
-      ((banquet || action === 'bounty/claim') && !data.replayed)
-    ) {
-      playSound('win');
-    } else if (action === 'vault/buy') {
-      playSound('win');
-      if (body.item === 'vault_essence') {
-        shell?.syncTravelHero?.();
-        if (!data.replayed) {
-          shell?.notify?.(t('已从仙盟藏宝库兑换器魂 ×30'), 'success');
+        action === 'donate' ||
+        action === 'assist' ||
+        action === 'attack' ||
+        action === 'claim' ||
+        action === 'bounty/claim';
+      const data = await post(
+        `/api/game/wendao/sect/alliance/${action}`,
+        body,
+        action === 'vault/buy'
+          ? buyVault
+          : idempotent
+            ? gamePostOnce
+            : undefined,
+      );
+      if (!data) {
+        // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
+        if (
+          banquet ||
+          action === 'leave' ||
+          action === 'upgrade' ||
+          action === 'bounty/claim'
+        ) {
+          await load();
         }
+        return false;
       }
-    } else if (action === 'attack' && data.attack) {
-      setLastAttack(data.attack);
-      playSound(data.attack.killed ? 'win' : 'hit');
-      if (data.attack.killed) {
-        if (triggerCelebrate) triggerCelebrate(1);
-        else celebrate(1);
+      if (banquet) {
+        // 举杯只返回本次宴席快照，保留同页的盟务和周首领。跨日重放或换盟后重新取页。
+        if (
+          data.alliance_id !== view.alliance.id ||
+          data.banquet.day !== view.day
+        ) {
+          await load();
+        } else {
+          setView((current) => ({ ...current, banquet: data.banquet }));
+        }
+      } else if (data.refresh_required) {
+        // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
+        setRefreshRequired(true);
+        load();
+        syncSectState?.();
+      } else {
+        setView(data);
+        setRefreshRequired(false);
       }
-    } else if (action === 'leave' || action === 'join' || action === 'create') {
-      setLastAttack(null);
-    }
-    if (action !== 'notice' && action !== 'upgrade') refreshAgenda();
-    return true;
-  };
+      if (data.sect) onSect(data.sect);
+      if (data.events?.length) onEvents(data.events);
+      if (
+        action === 'assist' ||
+        ((banquet || action === 'bounty/claim') && !data.replayed)
+      ) {
+        playSound('win');
+      } else if (action === 'vault/buy') {
+        playSound('win');
+        if (body.item === 'vault_essence') {
+          syncTravelHero?.();
+          if (!data.replayed) {
+            notify?.(t('已从仙盟藏宝库兑换器魂 ×30'), 'success');
+          }
+        }
+      } else if (action === 'attack' && data.attack) {
+        setLastAttack(data.attack);
+        playSound(data.attack.killed ? 'win' : 'hit');
+        if (data.attack.killed) {
+          if (triggerCelebrate) triggerCelebrate(1);
+          else celebrate(1);
+        }
+      } else if (
+        action === 'leave' ||
+        action === 'join' ||
+        action === 'create'
+      ) {
+        setLastAttack(null);
+      }
+      if (action !== 'notice' && action !== 'upgrade') refreshAgenda();
+      return true;
+    },
+    [
+      buyVault,
+      load,
+      notify,
+      onEvents,
+      onSect,
+      post,
+      refreshAgenda,
+      syncSectState,
+      syncTravelHero,
+      t,
+      triggerCelebrate,
+      view,
+    ],
+  );
 
   if (!view) return null;
   if (!view.alliance) {

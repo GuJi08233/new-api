@@ -168,7 +168,9 @@ test('仙盟页举杯、刷新后补领和已尽兴三态，轻量响应保留�
         </I18nextProvider>,
       );
     });
-    const panel = rendered.root.findByType(AllianceBanquetPanel);
+    const panel = rendered.root.findByProps({
+      'aria-label': i18n.t('wendao.banquet.title'),
+    });
     const button = () => panel.findByProps({ className: 'sc-banquet-action' });
     expect(button().children).toEqual(['举杯论道（领今日茶礼）']);
     const content = JSON.stringify(rendered.toJSON());

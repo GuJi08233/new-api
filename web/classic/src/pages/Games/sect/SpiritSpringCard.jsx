@@ -144,4 +144,4 @@ const SpiritSpringCard = ({ sect, busy, act }) => {
   );
 };
 
-export default SpiritSpringCard;
+export default React.memo(SpiritSpringCard);

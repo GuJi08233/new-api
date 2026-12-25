@@ -65,7 +65,14 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 		HeroClass: h.Class, HeroTitle: h.DaoTitleViews(save.Sect).displayed(h.Title), Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
 		HeroWins: h.Stats.Wins, GearScore: equip.Score,
 		TowerBestFloor: h.TowerBestFloor(), TowerWeekFloor: h.TowerWeekFloor(week), TowerWeek: week,
-		CodexDone: AchieveView(save).Done, SpiritTreeLevel: h.SpiritTreeView(h.Last, h.Day).Level,
+		SpiritTreeLevel: h.SpiritTreeView(h.Last, h.Day).Level,
+	}
+	// 榜单只需完成数，无需分配整份图鉴明细和称号列表。
+	for i := range achieveSpecs {
+		progress, target, _ := achieveSpecs[i].progress(save)
+		if progress == target {
+			rank.CodexDone++
+		}
 	}
 	for _, set := range equip.Sets {
 		if set.Pieces > rank.GearSetPieces || (set.Pieces == rank.GearSetPieces && set.Element < rank.GearSetElement) {

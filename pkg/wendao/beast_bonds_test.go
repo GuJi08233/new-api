@@ -31,6 +31,7 @@ func TestBeastBondCatalogDerivesOnlyFromCurrentHatchedBeasts(t *testing.T) {
 	}
 	view := h.BeastBondsView()
 	require.Len(t, view.Bonds, 6)
+	assert.Equal(t, view.Summary, h.BeastBondCultivationBonus())
 	assert.Equal(t, 4, view.CurrentOwnedCount)
 	assert.Equal(t, 5, view.Summary.CultivatePct)
 	assert.Equal(t, 6, view.Summary.TravelPct)
@@ -45,6 +46,7 @@ func TestBeastBondCatalogDerivesOnlyFromCurrentHatchedBeasts(t *testing.T) {
 	// releasing the fox immediately removes its travel and awakening effects.
 	h.Beasts = h.Beasts[:3]
 	view = h.BeastBondsView()
+	assert.Equal(t, view.Summary, h.BeastBondCultivationBonus())
 	assert.Equal(t, 4, view.Summary.TravelPct, "the two second-stage beasts remain")
 	assert.False(t, bondByID(view, "fox_aura").Unlocked)
 	assert.False(t, bondByID(view, "awakened_echo").Unlocked)

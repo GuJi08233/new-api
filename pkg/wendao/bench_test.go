@@ -91,6 +91,37 @@ func BenchmarkSectView(b *testing.B) {
 	}
 }
 
+func BenchmarkAgenda(b *testing.B) {
+	save := benchmarkSave(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		save.Agenda(benchNow, benchDay)
+	}
+}
+
+func BenchmarkDaoCardRankFromSave(b *testing.B) {
+	save := benchmarkSave(b)
+	week, _ := WeekOf(benchDay)
+	b.ReportAllocs()
+	for b.Loop() {
+		DaoCardRankFromSave(save, week)
+	}
+}
+
+func BenchmarkTournamentView(b *testing.B) {
+	s := benchmarkSave(b).Sect
+	team := make([]int, TeamSize)
+	for i := range team {
+		team[i] = s.Disciples[i].Id
+	}
+	tournament, err := NewTournament(42, s, team, benchNow)
+	require.NoError(b, err)
+	b.ReportAllocs()
+	for b.Loop() {
+		tournament.View()
+	}
+}
+
 func BenchmarkAdmitFullHistory(b *testing.B) {
 	save := benchmarkSave(b)
 	next := "next"

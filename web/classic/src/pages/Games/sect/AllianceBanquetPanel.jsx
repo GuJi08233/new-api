@@ -22,12 +22,7 @@ import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './alliance_banquet.css';
 
-export default function AllianceBanquetPanel({
-  banquet,
-  busy = false,
-  onToast,
-  onRefresh,
-}) {
+function AllianceBanquetPanel({ banquet, busy = false, onToast, onRefresh }) {
   const { t } = useTranslation();
   if (!banquet) return null;
 
@@ -139,3 +134,5 @@ export default function AllianceBanquetPanel({
     </section>
   );
 }
+
+export default React.memo(AllianceBanquetPanel);

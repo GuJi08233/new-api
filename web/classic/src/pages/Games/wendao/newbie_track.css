@@ -69,13 +69,15 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: 40px;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
 }
 
 .wd-newbie-go {
+  max-width: 36%;
+  overflow-wrap: anywhere;
   padding: 6px 12px;
   background: var(--wd-red-btn);
   color: var(--wd-on-red);
@@ -88,7 +90,8 @@
 }
 
 .wd-newbie-collapse {
-  width: 32px;
+  flex: none;
+  width: 40px;
   background: transparent;
   color: var(--wd-ink-2);
 }

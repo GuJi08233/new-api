@@ -36,7 +36,7 @@ const chestIcon = (
   </svg>
 );
 
-export default function ActivityChestsBar({ view, busy, act }) {
+function ActivityChestsBar({ view, busy, act }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   if (!view?.day || !view.tiers?.length) return null;
@@ -156,3 +156,5 @@ export default function ActivityChestsBar({ view, busy, act }) {
     </section>
   );
 }
+
+export default React.memo(ActivityChestsBar);

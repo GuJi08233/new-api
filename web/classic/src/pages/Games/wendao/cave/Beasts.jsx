@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Input } from '@douyinfe/semi-ui';
 import { Heart, PawPrint, Pencil, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -180,10 +180,10 @@ const BeastCard = React.memo(function BeastCard({
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
-  const kinds = getBeastText(t);
-  const skills = getBeastSkillText(t);
-  const stages = getBeastStageNames(t);
-  const feeds = getFeedText(t);
+  const kinds = useMemo(() => getBeastText(t), [t]);
+  const skills = useMemo(() => getBeastSkillText(t), [t]);
+  const stages = useMemo(() => getBeastStageNames(t), [t]);
+  const feeds = useMemo(() => getFeedText(t), [t]);
   const rules = info.beast;
   const [naming, setNaming] = useState(null);
   const [pickedBatchFeed, setPickedBatchFeed] = useState(null);
@@ -589,9 +589,9 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
   );
   const { t } = useTranslation();
   const sectText = useSectText();
-  const baits = getBaitText(t);
-  const kinds = getBeastText(t);
-  const stages = getBeastStageNames(t);
+  const baits = useMemo(() => getBaitText(t), [t]);
+  const kinds = useMemo(() => getBeastText(t), [t]);
+  const stages = useMemo(() => getBeastStageNames(t), [t]);
   const rules = info.beast;
   const den = hero.cave.den || 0;
   const full = hero.beasts.length >= hero.beast_slots;

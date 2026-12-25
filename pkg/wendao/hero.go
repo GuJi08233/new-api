@@ -419,6 +419,7 @@ func (h *Hero) stats() heroStats {
 	refine := h.refineBonus()
 	equip, elements := h.equipSummary()
 	dex := h.BeastDexView()
+	bond := beastBondSummary(dex)
 	hp, strength := h.hpParts(refine), h.strengthParts(refine)
 	return heroStats{
 		refine: refine, hpParts: hp, strengthParts: strength,
@@ -426,7 +427,7 @@ func (h *Hero) stats() heroStats {
 		strength: min(partsSum(strength), dungeon.BattleMaxStrength),
 		block:    min(refine.Block, dungeon.BattleMaxBlock),
 		equip:    equip, elements: elements, meridian: h.MeridianSummary(),
-		dex: dex, bond: beastBondSummary(dex), bonds: h.BeastBondsView(),
+		dex: dex, bond: bond, bonds: h.beastBondsView(bond),
 	}
 }
 
@@ -441,15 +442,16 @@ func (h *Hero) sheet(s *Sect, stats *heroStats) StatSheet {
 		HP: stats.hpParts, HPCap: dungeon.BattleMaxHP,
 		Strength: stats.strengthParts, StrengthCap: dungeon.BattleMaxStrength,
 		Block: []StatPart{{Key: "refine", N: stats.refine.Block}}, BlockCap: dungeon.BattleMaxBlock,
-		Rate: []StatPart{
-			{Key: "base", N: heroExpPerHour}, {Key: "realm", N: 1 << h.Realm},
-			{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
-			{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
-		},
+		Rate:      make([]StatPart, 0, 6), // 四项基础来源，另有门派和经脉。
 		Equip:     &stats.equip,
 		Meridian:  &stats.meridian,
 		BeastBond: &stats.bonds,
 	}
+	sheet.Rate = append(sheet.Rate,
+		StatPart{Key: "base", N: heroExpPerHour}, StatPart{Key: "realm", N: 1 << h.Realm},
+		StatPart{Key: "array", N: int(math.Round(arrayCultivate * 100 * float64(s.Buildings[BuildingArray])))},
+		StatPart{Key: "quiet", N: int(math.Round(quietCultivate * 100 * float64(h.Cave[RoomQuiet])))},
+	)
 	if h.npcPerk() == PerkInsight {
 		sheet.Rate = append(sheet.Rate, StatPart{Key: "sect", N: int(math.Round(perkInsight * 100))})
 	}
@@ -1826,8 +1828,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		}
 	}
 	v.Battle = h.BattleView()
-	week, _ := WeekOf(day)
-	if w := h.weeklyAt(day); w != nil {
+	week, index := WeekOf(day)
+	if w := h.weeklyFor(week, index); w != nil {
 		v.Weekly = &WeeklyView{Weekly: w}
 		if w.Week == week {
 			v.Weekly.Ends = WeekEnd(day)

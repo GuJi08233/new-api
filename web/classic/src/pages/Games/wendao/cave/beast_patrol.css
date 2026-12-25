@@ -68,7 +68,7 @@
 .beast-patrol-field select {
   min-width: 0;
   max-width: 100%;
-  min-height: 30px;
+  min-height: 40px;
   padding: 4px 6px;
   border: 1px solid var(--wd-line-2, #ccc);
   border-radius: 6px;
@@ -92,7 +92,7 @@
   color: var(--wd-ink-2);
 }
 .beast-patrol-button {
-  min-height: 30px;
+  min-height: 40px;
   padding: 4px 10px;
   border: 1px solid var(--wd-line-2, #ccc);
   border-radius: 6px;

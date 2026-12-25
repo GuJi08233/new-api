@@ -25,12 +25,7 @@ import { useTranslation } from 'react-i18next';
 import './newbie_track.css';
 
 // 仅在本次进入问道期间记住收起状态。首次加载已毕业的存档时不弹完成提示。
-export default function NewbieTrack({
-  track,
-  go,
-  paused = false,
-  children = null,
-}) {
+function NewbieTrack({ track, go, paused = false, children = null }) {
   const { t } = useTranslation();
   const active = Boolean(track && !track.completed);
   const [phase, setPhase] = useState(active && !paused ? 'started' : 'idle');
@@ -117,3 +112,5 @@ export default function NewbieTrack({
     </section>
   );
 }
+
+export default React.memo(NewbieTrack);

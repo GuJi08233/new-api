@@ -759,14 +759,23 @@ func AchieveRulesOf() AchieveRules {
 	}
 }
 
+// progress 统一图鉴与榜单的达成判定。领取后即使当前条件不再满足，仍计为完成。
+func (spec *AchieveSpec) progress(sv *Save) (progress, target int, claimedAt int64) {
+	progress, target = spec.eval(sv)
+	target = max(target, 1)
+	if sv.Hero != nil {
+		claimedAt = sv.Hero.Achieves[spec.Id]
+	}
+	if claimedAt > 0 {
+		return target, target, claimedAt
+	}
+	return min(max(progress, 0), target), target, claimedAt
+}
+
 // AchieveView 按当前存档状态核验全部 50 项图鉴进度、可领数量与已解锁称号。
 func AchieveView(sv *Save) *AchieveOverview {
 	if sv == nil {
 		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}
-	}
-	var claimedMap map[string]int64
-	if sv.Hero != nil {
-		claimedMap = sv.Hero.Achieves
 	}
 	overview := &AchieveOverview{
 		Total:  len(achieveSpecs),
@@ -775,21 +784,10 @@ func AchieveView(sv *Save) *AchieveOverview {
 	}
 	for i := range achieveSpecs {
 		spec := &achieveSpecs[i]
-		prog, target := spec.eval(sv)
-		if target < 1 {
-			target = 1
-		}
-		if prog < 0 {
-			prog = 0
-		}
-		if prog > target {
-			prog = target
-		}
-		claimedAt := claimedMap[spec.Id]
+		prog, target, claimedAt := spec.progress(sv)
 		claimed := claimedAt > 0
-		done := claimed || prog >= target
+		done := prog == target
 		if done {
-			prog = target
 			overview.Done++
 		}
 		if claimed {

@@ -517,6 +517,9 @@ func (s *Sect) rates(at int64, arrBonus GrandArrayBonuses, manual ManualBonuses)
 		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + field) * alliance * herbMult,
 		Ore:   mineOrePerLevel * level(BuildingMine) * (1 + mine) * alliance * stoneOreMult,
 	}
+	if len(s.Outposts) == 0 {
+		return rate
+	}
 	for region := 1; region < len(Regions); region++ {
 		outpost := s.outpostRate(region, at)
 		rate.Stone += outpost.Stone

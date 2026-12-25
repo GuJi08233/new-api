@@ -97,8 +97,8 @@
   place-items: center;
   margin-left: auto;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  min-height: 40px;
   background: #163934ad;
   border: 1px solid #f4da9e80;
   color: inherit;
@@ -127,6 +127,7 @@
 }
 
 .sc-banquet-action {
+  min-height: 40px;
   padding: 10px 18px;
   background: var(--wd-red-btn, #b23a2a);
   color: var(--wd-on-red, #fdfaf3);

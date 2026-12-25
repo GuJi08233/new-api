@@ -244,18 +244,22 @@ func (sv *Save) heroGoal() Goal {
 // todos 是五个板块现在能处理的事，按急迫程度排：有时限或在等着的在前，空着的丹炉、田地在后(付得起最便宜的丹方、灵种时
 // 才提)。主角在打仗时只能打完再说，历练的待办先不提。
 func (sv *Save) todos(now int64, day string) []Todo {
+	s := sv.Sect
+	if s == nil {
+		return []Todo{}
+	}
 	todos := []Todo{}
 	add := func(n int, todo Todo) {
 		if n > 0 {
+			if len(todos) == 0 {
+				todos = make([]Todo, 0, 4)
+			}
 			todo.N = n
 			todos = append(todos, todo)
 		}
 	}
-	s := sv.Sect
-	if s == nil {
-		return todos
-	}
 	h := sv.Hero
+	identity := sv.Identity()
 	combatReady := h != nil && h.Battle == nil && h.Travel == nil && h.Meditation == nil &&
 		(sv.Duels == nil || sv.Duels.Active == nil)
 	if h != nil && h.Travel != nil && h.travelProgress(s.Res, now).Capped {
@@ -274,10 +278,10 @@ func (sv *Save) todos(now int64, day string) []Todo {
 		add(boolInt(h.canBreak()), Todo{Key: "hero_break", Part: PartJourney})
 	}
 	add(s.dailyClaimable(), Todo{Key: "daily", Part: PartSect, Tab: "overview"})
-	if sv.Identity() == "disciple" {
+	if identity == "disciple" {
 		add(boolInt(sv.Hero.Path.Stipend != day), Todo{Key: "stipend", Part: PartSect})
 	}
-	if sv.Identity() == "loose" && h != nil && h.Realm >= FoundRealm && s.Res.Stone >= FoundCost {
+	if identity == "loose" && h != nil && h.Realm >= FoundRealm && s.Res.Stone >= FoundCost {
 		add(1, Todo{Key: "can_found", Part: PartSect, Tab: "overview"})
 	}
 	if h != nil {
@@ -303,8 +307,10 @@ func (sv *Save) todos(now int64, day string) []Todo {
 	}
 	if h != nil {
 		add(h.gatherReady(now), Todo{Key: "gather", Part: PartJourney, Tab: "map"})
-		if w := h.weeklyAt(day); w != nil && combatReady {
-			add(w.left(), Todo{Key: "trial", Part: PartJourney, Tab: "trial"})
+		if combatReady {
+			if w := h.weeklyAt(day); w != nil {
+				add(w.left(), Todo{Key: "trial", Part: PartJourney, Tab: "trial"})
+			}
 		}
 		stories, first := h.openSideStories()
 		add(stories, Todo{Key: "side", Part: PartJourney, Tab: "map", S: first})
@@ -321,7 +327,7 @@ func (sv *Save) todos(now int64, day string) []Todo {
 			bounties++
 		}
 		add(bounties, Todo{Key: "bounties", Part: PartWorld, View: "bounties", Region: firstRegion})
-		if sv.Identity() == "disciple" {
+		if identity == "disciple" {
 			tasks := 0
 			for _, contract := range sv.Duels.Tasks {
 				if h.contractAvailable(contract) {

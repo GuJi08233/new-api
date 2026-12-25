@@ -75,8 +75,14 @@
 }
 
 .df-history-runs {
+  contain: layout style;
   list-style: none;
   font-variant-numeric: tabular-nums;
+}
+
+.df-history-runs > li {
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 64px;
 }
 
 .df-history-empty,

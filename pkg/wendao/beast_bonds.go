@@ -160,12 +160,18 @@ func countBeasts(beasts []*Beast, matches func(*Beast) bool) int {
 // BeastBondsView 返回当前已孵化灵兽的六项羁绊。六项 Bonds 与 Summary 不读取
 // BeastDex，因此历史图鉴或手工构造的旧字段不会让当前羁绊虚假解锁。
 func (h *Hero) BeastBondsView() BeastBondsView {
+	return h.beastBondsView(h.BeastBondSummary())
+}
+
+func (h *Hero) beastBondsView(battle BeastBondSummary) BeastBondsView {
 	beasts := hatchedBeasts(h.Beasts)
 	view := BeastBondsView{
-		OwnedCount:        len(h.BeastDexView()),
+		OwnedCount:        battle.OwnedCount,
 		CurrentOwnedCount: len(uniqueBeastKinds(beasts)),
-		TotalCount:        len(BeastKinds),
-		ActiveIds:         h.BeastBondSummary().ActiveIds,
+		TotalCount:        battle.TotalCount,
+		ActiveIds:         battle.ActiveIds,
+		Mods:              battle.Mods,
+		PowerPct:          battle.PowerPct,
 		CurrentActiveIds:  []string{},
 		Bonds:             make([]BeastCultivationBond, 0, len(beastCultivationBondRules)),
 	}
@@ -179,14 +185,9 @@ func (h *Hero) BeastBondsView() BeastBondsView {
 		view.Bonds = append(view.Bonds, bond)
 		if unlocked {
 			view.CurrentActiveIds = append(view.CurrentActiveIds, rule.id)
-			view.Summary.CultivatePct += rule.bonus.CultivatePct
-			view.Summary.TravelPct += rule.bonus.TravelPct
-			view.Summary.FeedExpPct += rule.bonus.FeedExpPct
+			view.Summary.add(rule.bonus)
 		}
 	}
-	// Keep the existing battle-only fields available to old journey/build clients.
-	battle := h.BeastBondSummary()
-	view.Mods, view.PowerPct = battle.Mods, battle.PowerPct
 	return view
 }
 
@@ -198,9 +199,22 @@ func uniqueBeastKinds(beasts []*Beast) map[string]bool {
 	return seen
 }
 
-// BeastBondCultivationBonus 返回只影响洞府修行的实时加成。
+func (bonus *BeastBondCultivationBonus) add(other BeastBondCultivationBonus) {
+	bonus.CultivatePct += other.CultivatePct
+	bonus.TravelPct += other.TravelPct
+	bonus.FeedExpPct += other.FeedExpPct
+}
+
+// BeastBondCultivationBonus 只汇总修行加成，避免为结算构造历史图鉴和展示明细。
 func (h *Hero) BeastBondCultivationBonus() BeastBondCultivationBonus {
-	return h.BeastBondsView().Summary
+	beasts := hatchedBeasts(h.Beasts)
+	var bonus BeastBondCultivationBonus
+	for _, rule := range beastCultivationBondRules {
+		if rule.progress(beasts) >= rule.target {
+			bonus.add(rule.bonus)
+		}
+	}
+	return bonus
 }
 
 func (h *Hero) beastFeedExpAt(baseExp int, day string) int {

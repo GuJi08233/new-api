@@ -120,27 +120,31 @@ func (s *Sect) allBuildingsMaxed() bool {
 	return true
 }
 
+// dailyTaskAvailable 同时用于抽取功课和判断页面能否换一件。
+func (s *Sect) dailyTaskAvailable(key string, hasHero bool, exclude []DailyTask) bool {
+	if (!hasHero && slices.Contains(heroTasks, key)) || (key == TaskTrade && s.CanTrade() != nil) {
+		return false
+	}
+	if (key == TaskBounty && s.bountySpent) || (key == TaskSect && (!s.inSect || s.sectTasksSpent)) {
+		return false
+	}
+	// 没开宗时只抽不用宗门的：历练、秘境、浇灌、悬赏、游历与宗门任务。
+	if !s.IsFounded() && !slices.Contains(soloTasks, key) {
+		return false
+	}
+	if key == TaskBuild && s.allBuildingsMaxed() {
+		return false
+	}
+	return !slices.ContainsFunc(exclude, func(t DailyTask) bool { return t.Key == key })
+}
+
 // dailyPool 是今天能抽的功课，排除已抽过的功课和当天没有可接契约的榜单。
 func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
 	pool := make([]DailyTaskSpec, 0, len(DailyTasks))
 	for _, spec := range DailyTasks {
-		if (!hasHero && slices.Contains(heroTasks, spec.Key)) || (spec.Key == TaskTrade && s.CanTrade() != nil) {
-			continue
+		if s.dailyTaskAvailable(spec.Key, hasHero, exclude) {
+			pool = append(pool, spec)
 		}
-		if (spec.Key == TaskBounty && s.bountySpent) || (spec.Key == TaskSect && (!s.inSect || s.sectTasksSpent)) {
-			continue
-		}
-		// 没开宗时只抽不用宗门的：历练、秘境、浇灌、悬赏、游历与宗门任务。
-		if !s.IsFounded() && !slices.Contains(soloTasks, spec.Key) {
-			continue
-		}
-		if spec.Key == TaskBuild && s.allBuildingsMaxed() {
-			continue
-		}
-		if slices.ContainsFunc(exclude, func(t DailyTask) bool { return t.Key == spec.Key }) {
-			continue
-		}
-		pool = append(pool, spec)
 	}
 	return pool
 }
@@ -344,7 +348,9 @@ func (s *Sect) dailyView() DailyView {
 	d.Tasks = tasks
 	left := max(DailyRerolls-s.Daily.Rerolls, 0)
 	// 没有别的功课可换时不给换。
-	if len(s.dailyPool(s.hasHero, tasks)) == 0 {
+	if left > 0 && !slices.ContainsFunc(DailyTasks, func(spec DailyTaskSpec) bool {
+		return s.dailyTaskAvailable(spec.Key, s.hasHero, tasks)
+	}) {
 		left = 0
 	}
 	view := DailyView{Daily: d, Reward: DailyTaskReward(s.Buildings[BuildingHall]), StreakBonus: DailyStreakBonus,

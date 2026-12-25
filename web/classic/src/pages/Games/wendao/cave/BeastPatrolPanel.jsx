@@ -23,6 +23,7 @@ import { formatLeft } from '../../sect/format';
 import { useWendaoNow } from '../context';
 import './beast_patrol.css';
 
+const EMPTY_PATROLS = [];
 const FALLBACK_RULES = [
   {
     site: 'mist_valley',
@@ -131,20 +132,21 @@ const BeastPatrolPanel = React.memo(function BeastPatrolPanel({
 }) {
   const { t } = useTranslation();
   const [drafts, setDrafts] = useState({});
-  const patrols = hero.beast_patrols || [];
+  const patrols = hero.beast_patrols || EMPTY_PATROLS;
   const rules = hero.beast_patrol_rules?.length
     ? hero.beast_patrol_rules
     : info?.beast_patrol?.length
       ? info.beast_patrol
       : FALLBACK_RULES;
-  const busyBeasts = useMemo(
-    () => new Set(patrols.map((patrol) => patrol.beast_id)),
-    [patrols],
-  );
-  const idleBeasts = (hero.beasts || []).filter(
-    (beast) =>
-      !beast.hatch && beast.id !== hero.beast_out && !busyBeasts.has(beast.id),
-  );
+  const idleBeasts = useMemo(() => {
+    const busyBeasts = new Set(patrols.map((patrol) => patrol.beast_id));
+    return (hero.beasts || []).filter(
+      (beast) =>
+        !beast.hatch &&
+        beast.id !== hero.beast_out &&
+        !busyBeasts.has(beast.id),
+    );
+  }, [hero.beasts, hero.beast_out, patrols]);
   const siteMap = useMemo(
     () => Object.fromEntries(rules.map((rule) => [rule.site, rule])),
     [rules],

@@ -62,7 +62,10 @@ const RANK_TABS = [
 ];
 
 // 我的战帖概况卡：预览其他道友在风云榜点击「切磋」时将迎战的本人镜影配置。
-export const MySparProfileCard = ({ hero, t }) => {
+export const MySparProfileCard = React.memo(function MySparProfileCard({
+  hero,
+  t,
+}) {
   if (!hero) return null;
   const classes = getClassText(t);
   const realms = getRealmNames(t);
@@ -360,7 +363,7 @@ export const MySparProfileCard = ({ hero, t }) => {
       </div>
     </section>
   );
-};
+});
 
 const RankingsPanel = ({ visible, onClose }) => {
   const { t } = useTranslation();
@@ -435,6 +438,9 @@ const RankingsPanel = ({ visible, onClose }) => {
     }
     if (!data && !loading && !error) load();
   }, [visible, data, loading, error, load]);
+
+  // 抽屉关闭时保留榜单缓存和在途请求，但不投影隐藏的行。切磋有独立的生命周期。
+  if (!visible && !sparTarget) return null;
 
   const tabLabels = {
     realm: t('修为榜'),

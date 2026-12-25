@@ -20,14 +20,15 @@ For commercial licensing, please contact support@quantumnous.com
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { list, parse } from 'postcss';
 
 const games = join(import.meta.dir, '..');
 const parser = new Bun.Transpiler({ loader: 'jsx' });
 const imports = new Map();
 const isSemi = (path) => /^@douyinfe\/semi-ui(?:\/|$)/.test(path);
 
-function gameFiles(pattern) {
-  return new Bun.Glob(`{wendao,sect}/**/${pattern}`).scanSync({ cwd: games });
+function gameFiles(pattern, scope = '{wendao,sect}') {
+  return new Bun.Glob(`${scope}/**/${pattern}`).scanSync({ cwd: games });
 }
 
 // 只解析导入声明，避免执行组件、测试或它们的依赖。
@@ -71,28 +72,8 @@ test('Round 9–15 轻量组件不直接引入 Semi UI', () => {
   expect(leaks).toEqual([]);
 });
 
-test('声明无限循环动画的样式文件提供减少动效或轻量档保护', () => {
-  // infinite 必须是独立的循环次数，不能把 infinite-pulse 等动画名算进去。
-  const infinite =
-    /(?:^|[;{])\s*(?:-\w+-)?animation(?:-iteration-count)?\s*:[^;{}]*?(?<![\w-])infinite(?![\w-])/i;
-  const reduced = /@media\b[^{]*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i;
-  const lite = /\[\s*data-motion\s*=\s*(['"]?)lite\1\s*\]/i;
-  const styles = [...gameFiles('*.css')];
-  expect(styles.length).toBeGreaterThan(0);
-  const missing = [];
-  for (const file of styles) {
-    const css = readFileSync(join(games, file), 'utf8').replace(
-      /\/\*[\s\S]*?\*\//g,
-      '',
-    );
-    if (infinite.test(css) && !reduced.test(css) && !lite.test(css)) {
-      missing.push(file);
-    }
-  }
-  expect(missing).toEqual([]);
-});
-
-const sources = new Set(gameFiles('*.{js,jsx}'));
+// 静态依赖可能跨游戏目录或经过 Games/common。
+const sources = new Set(new Bun.Glob('**/*.{js,jsx}').scanSync({ cwd: games }));
 
 // 静态导入和再导出会先于 mock.module 执行。沿本地依赖追到 Semi，遇到动态 import() 即停。
 function semiImportChain(file, seen = new Set()) {
@@ -101,13 +82,19 @@ function semiImportChain(file, seen = new Set()) {
   for (const { kind, path } of importsOf(file)) {
     if (kind !== 'import-statement') continue;
     if (isSemi(path)) return [file, path];
-    if (!path.startsWith('.') && !path.startsWith('@/pages/Games/')) continue;
-    const base = path.startsWith('.')
-      ? join(dirname(file), path)
-      : path.slice('@/pages/Games/'.length);
-    const dependency = ['', '.js', '.jsx', '/index.js', '/index.jsx']
-      .map((suffix) => base + suffix)
-      .find((candidate) => sources.has(candidate));
+    let base;
+    if (path.startsWith('.')) base = join(dirname(file), path);
+    else if (path === '@/pages/Games') base = '.';
+    else if (path.startsWith('@/pages/Games/'))
+      base = path.slice('@/pages/Games/'.length);
+    else continue;
+    const dependency = [
+      base,
+      base + '.js',
+      base + '.jsx',
+      join(base, 'index.js'),
+      join(base, 'index.jsx'),
+    ].find((candidate) => sources.has(candidate));
     if (!dependency) continue;
     const chain = semiImportChain(dependency, seen);
     if (chain) return [file, ...chain];
@@ -115,12 +102,143 @@ function semiImportChain(file, seen = new Set()) {
 }
 
 test('无 DOM 测试不通过静态导入链加载 Semi UI', () => {
-  const tests = [...sources].filter((file) => /\.test\.jsx?$/.test(file));
+  const tests = [...gameFiles('*.test.{js,jsx}')];
   expect(tests.length).toBeGreaterThan(0);
   const leaks = [];
   for (const file of tests) {
     const chain = semiImportChain(file);
     if (chain) leaks.push(chain.join(' → '));
+  }
+  expect(leaks).toEqual([]);
+});
+
+const infiniteCount = /(?<![\w-])infinite(?![\w-])/i;
+const reducedMotion = /\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i;
+const motionAllowed = /\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/i;
+
+// 按选择器核对，不能用另一个组件的 reduce 规则掩盖无限动画。
+function unguardedAnimations(css, shell = false) {
+  const loops = [];
+  const overrides = [];
+  css.walkDecls(/^(?:-\w+-)?animation(?:-iteration-count|-name)?$/i, (decl) => {
+    const rule = decl.parent;
+    if (rule.type !== 'rule') return;
+    let reduced = false;
+    for (let node = rule.parent; node; node = node.parent) {
+      if (node.type !== 'atrule' || node.name !== 'media') continue;
+      if (list.comma(node.params).every((query) => motionAllowed.test(query)))
+        return;
+      if (reducedMotion.test(node.params)) reduced = true;
+    }
+    const prop = decl.prop.toLowerCase();
+    if (!prop.endsWith('-name') && infiniteCount.test(decl.value)) {
+      if (
+        shell &&
+        list
+          .comma(decl.value)
+          .every(
+            (part) =>
+              !infiniteCount.test(part) || /^var\(\s*--wd-loop\s*,/.test(part),
+          )
+      )
+        return;
+      loops.push(decl);
+    } else if (
+      reduced &&
+      (/^none$/i.test(decl.value) ||
+        (prop.endsWith('-iteration-count') &&
+          /^\d+(?:\.\d+)?$/.test(decl.value)))
+    ) {
+      overrides.push(decl);
+    }
+  });
+  const leaks = [];
+  for (const loop of loops) {
+    for (const selector of loop.parent.selectors) {
+      const guarded = overrides.some((stop) => {
+        const stronger = stop.important && !loop.important;
+        if (stronger && stop.parent.selectors.includes('*')) return true;
+        if (!stop.parent.selectors.includes(selector)) return false;
+        if (loop.important && !stop.important) return false;
+        return stronger || stop.source.start.offset > loop.source.start.offset;
+      });
+      if (!guarded) leaks.push(selector);
+    }
+  }
+  return leaks;
+}
+
+test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () => {
+  const css = parse(`
+    @media (prefers-reduced-motion: reduce) {
+      .early { animation: none }
+    }
+    .early, .missing, .safe { animation: pulse 1s infinite }
+    .strong { animation-iteration-count: infinite !important }
+    .once { animation: infinite-pulse 1s }
+    @media (prefers-reduced-motion: no-preference) {
+      .opt-in { animation: pulse 1s infinite }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none }
+      .safe, .strong { animation-iteration-count: 1 }
+    }
+  `);
+  expect(unguardedAnimations(css)).toEqual(['.early', '.missing', '.strong']);
+});
+
+test('问道与宗门的无限动画逐项响应减弱动效或使用手机壳开关', () => {
+  const leaks = [];
+  const guards = new Set();
+  for (const file of gameFiles('*.css')) {
+    const css = parse(readFileSync(join(games, file), 'utf8'), { from: file });
+    if (file === 'wendao/wendao.css') {
+      css.walkDecls('--wd-loop', ({ parent, value }) => {
+        if (value !== 'none' || parent.type !== 'rule') return;
+        if (parent.selectors.includes(".wd-page[data-motion='lite']"))
+          guards.add('lite');
+        if (
+          parent.selectors.includes('.wd-page') &&
+          parent.parent.name === 'media' &&
+          reducedMotion.test(parent.parent.params)
+        )
+          guards.add('reduce');
+      });
+    }
+    for (const selector of unguardedAnimations(css, true)) {
+      leaks.push(`${file} → ${selector}`);
+    }
+  }
+  expect(guards).toEqual(new Set(['lite', 'reduce']));
+  expect(leaks).toEqual([]);
+});
+
+test('游戏中心六款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+  const leaks = [];
+  for (const game of [
+    'suika',
+    'blockblast',
+    'ballz',
+    'triplematch',
+    'solitaire',
+    'wordle',
+  ]) {
+    const tests = [...gameFiles('*.test.{js,jsx}', game)];
+    const styles = [...gameFiles('*.css', game)];
+    expect(tests.length).toBeGreaterThan(0);
+    expect(styles.length).toBeGreaterThan(0);
+    for (const file of tests) {
+      const chain = semiImportChain(file);
+      if (chain) leaks.push(chain.join(' → '));
+    }
+    for (const file of styles) {
+      const css = parse(readFileSync(join(games, file), 'utf8'), {
+        from: file,
+      });
+      for (const selector of unguardedAnimations(css)) {
+        leaks.push(`${file} → ${selector}`);
+      }
+    }
   }
   expect(leaks).toEqual([]);
 });

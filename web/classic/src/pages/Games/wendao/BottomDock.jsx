@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { URGENT_KEYS, todoDockPart } from './Agenda';
-import { useWendao } from './store';
+import { useWendaoState } from './store';
 
 const DOCK_TABS = [
   { key: 'journey', Icon: Footprints },
@@ -38,8 +38,24 @@ const DOCK_TABS = [
 ];
 
 const BottomDock = () => {
+  const { part, setPart, agenda, combatLock } = useWendaoState();
+  return (
+    <DockTabs
+      part={part}
+      setPart={setPart}
+      todos={agenda?.todos}
+      combatLock={combatLock}
+    />
+  );
+};
+
+const DockTabs = React.memo(function DockTabs({
+  part,
+  setPart,
+  todos,
+  combatLock,
+}) {
   const { t } = useTranslation();
-  const { part, setPart, agenda, combatLock } = useWendao();
 
   const labels = useMemo(
     () => ({
@@ -55,13 +71,13 @@ const BottomDock = () => {
   const badgeByPart = useMemo(() => {
     const counts = {};
     const urgent = {};
-    for (const todo of agenda?.todos || []) {
+    for (const todo of todos || []) {
       const targetPart = todoDockPart(todo);
       counts[targetPart] = (counts[targetPart] || 0) + 1;
       if (URGENT_KEYS.has(todo.key)) urgent[targetPart] = true;
     }
     return { counts, urgent };
-  }, [agenda?.todos]);
+  }, [todos]);
 
   return (
     <nav
@@ -100,6 +116,6 @@ const BottomDock = () => {
       })}
     </nav>
   );
-};
+});
 
 export default BottomDock;

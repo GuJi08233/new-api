@@ -306,6 +306,7 @@ func (t *Tournament) View() TournamentView {
 	if t.Phase != PhaseOver {
 		v.Intent = t.Intent
 	}
+	v.Edges = slices.Grow(v.Edges, len(t.Fighters))
 	for _, f := range t.Fighters {
 		v.Edges = append(v.Edges, ElementEdge(f.Element, t.Opponent.Element))
 	}

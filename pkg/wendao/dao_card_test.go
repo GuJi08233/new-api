@@ -55,6 +55,23 @@ func TestDaoCardViewFromSaveIncludesLongTermProgress(t *testing.T) {
 	assert.Less(t, len(encoded), 1536)
 }
 
+func TestDaoCardRankCountsClaimedAndUnclaimedAchievementsOnce(t *testing.T) {
+	save := &Save{Hero: &Hero{
+		Realm: 2,
+		Achieves: map[string]int64{
+			"j_first_win": 1, // 已领取，旧存档缺少对应节点记录。
+			"j_steps_10":  0, // 未领取且当前进度不足。
+		},
+	}}
+	// 金丹里程碑已经达成，领取前后都应只计一次。
+	for _, claimedAt := range []int64{0, 2} {
+		save.Hero.Achieves["j_golden_core"] = claimedAt
+		overview := AchieveView(save)
+		require.Equal(t, 2, overview.Done)
+		assert.Equal(t, overview.Done, DaoCardRankFromSave(save, "2026-W01").CodexDone)
+	}
+}
+
 func TestDaoCardViewFromRankIsProjectionOnly(t *testing.T) {
 	card := DaoCardViewFromRank(DaoCardRankProjection{
 		HeroClass: "mage", HeroTitle: "star_walker", Realm: 4, Layer: 9, DaoSeals: 99,

@@ -21,7 +21,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create } from 'react-test-renderer';
-import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
+import { afterEach, beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { createFight, trialSetup } from './doufa/engine';
@@ -222,6 +222,216 @@ test('共享时钟只刷新可见倒计时，保活面板回来时立即追平',
   act(() => tick());
   expect(panelTimes.at(-1)).toBe(start + 72);
   expect(hiddenTimes.at(-1)).toBe(start + 72);
+});
+
+test('父状态连刷不重绘十个轻量面板，忙碌状态仍能更新操作按钮', async () => {
+  const { WendaoContext } = await import('./context');
+  const { default: SparkCard } = await import('./SparkCard');
+  const { default: NewbieTrack } = await import('./NewbieTrack');
+  const { default: ActivityChestsBar } =
+    await import('./journey/ActivityChestsBar');
+  const { default: BeastBondsPanel } = await import('./cave/BeastBondsPanel');
+  const { default: BeastPatrolPanel } = await import('./cave/BeastPatrolPanel');
+  const { default: RiftHistoryPanel } =
+    await import('./doufa/RiftHistoryPanel');
+  const { default: MasteryTrialsPanel } =
+    await import('./doufa/MasteryTrialsPanel');
+  const { default: AllianceBanquetPanel } =
+    await import('../sect/AllianceBanquetPanel');
+  const { default: SpiritSpringCard } =
+    await import('../sect/SpiritSpringCard');
+  const { default: SectThemePanel } = await import('../sect/SectThemePanel');
+  const state = { now: 100 };
+  const spark = { id: 'spark', expires_at: 200 };
+  const track = {
+    step: 1,
+    total: 1,
+    current_key: 'create_hero',
+    steps: [{ key: 'create_hero' }],
+  };
+  const chests = {
+    day: 'today',
+    points: 10,
+    max_points: 100,
+    tiers: [{ tier: 1, threshold: 20 }],
+  };
+  const hero = { beasts: [] };
+  const history = [];
+  const trials = {
+    mask: 0,
+    rewards: ['footwork', 'combo', 'burst', 'cleave', 'gift'].map((key) => ({
+      key,
+    })),
+  };
+  const banquet = { day: 'today', count: 0, guests: [], tiers: [] };
+  const sect = {
+    spirit_spring: { day: 'today' },
+    courtyard_themes: { catalog: [{ key: 'bamboo' }] },
+  };
+  const submit = mock(() => {});
+  const titles = [
+    'spark.remaining',
+    'newbie.progress',
+    'activityChests.title',
+    'beastBonds.title',
+    'beastPatrol.title',
+    'riftHistory.title',
+    'masteryTrials.title',
+    'banquet.count',
+    'spiritSpring.title',
+    'sectTheme.title',
+  ];
+  // 每个面板选一处文案在一次渲染中只翻译一次。先核验首屏，防止空视图让守卫误通过。
+  const translate = spyOn(i18n, 't');
+  const counts = () =>
+    titles.map(
+      (title) =>
+        translate.mock.calls.filter(([key]) => key === 'wendao.' + title)
+          .length,
+    );
+  function Parent({ busy }) {
+    const [revision, setRevision] = React.useState(0);
+    return (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={state}>
+          <button id='refresh' onClick={() => setRevision(revision + 1)}>
+            {revision}
+          </button>
+          <SparkCard spark={spark} busy={busy} act={submit} />
+          <NewbieTrack track={track} go={submit} />
+          <ActivityChestsBar view={chests} busy={busy} act={submit} />
+          <BeastBondsPanel hero={hero} />
+          <BeastPatrolPanel hero={hero} busy={busy} act={submit} />
+          <RiftHistoryPanel history={history} />
+          <MasteryTrialsPanel
+            view={trials}
+            busy={busy}
+            onStart={submit}
+            onClaim={submit}
+          />
+          <AllianceBanquetPanel
+            banquet={banquet}
+            busy={busy}
+            onToast={submit}
+          />
+          <SpiritSpringCard sect={sect} busy={busy} act={submit} />
+          <SectThemePanel sect={sect} busy={busy} act={submit} />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+  }
+  try {
+    act(() => {
+      rendered = create(<Parent busy={false} />);
+    });
+    expect(counts()).toEqual(titles.map(() => 1));
+    translate.mockClear();
+    const refresh = rendered.root.findByProps({ id: 'refresh' });
+    for (let i = 0; i < 5; i++) act(() => refresh.props.onClick());
+    expect(refresh.children).toEqual(['5']);
+    expect(counts()).toEqual(titles.map(() => 0));
+    const draw = rendered.root.findByProps({
+      className: 'sc-spirit-spring-draw',
+    });
+    expect(draw.props.disabled).toBe(false);
+    act(() => rendered.update(<Parent busy />));
+    expect(draw.props.disabled).toBe(true);
+    expect(counts()).toEqual([1, 0, 1, 0, 1, 0, 1, 1, 1, 1]);
+  } finally {
+    translate.mockRestore();
+  }
+});
+
+test('抽屉变化不重绘顶栏和底栏，切换板块会更新导航', async () => {
+  const { WendaoContext } = await import('./context');
+  const { default: TopHud } = await import('./TopHud');
+  const { default: BottomDock } = await import('./BottomDock');
+  const state = {
+    part: 'journey',
+    agenda: { todos: [] },
+    heroState: { hero: null },
+  };
+  const tree = (changes) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={{ ...state, ...changes }}>
+        <TopHud />
+        <BottomDock />
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+  act(() => {
+    rendered = create(tree());
+  });
+  const hud = rendered.root.findByProps({ 'data-testid': 'wendao-top-hud' });
+  const dock = rendered.root.findByProps({
+    'data-testid': 'wendao-bottom-dock',
+  });
+  const headerProps = hud.props;
+  const navProps = dock.props;
+  act(() => rendered.update(tree({ activeSheet: { id: 'bag' } })));
+  expect(hud.props).toBe(headerProps);
+  expect(dock.props).toBe(navProps);
+  act(() => rendered.update(tree({ part: 'sect', balance: 42 })));
+  expect(
+    rendered.root.findByProps({ 'data-testid': 'wendao-tab-sect' }).props[
+      'aria-current'
+    ],
+  ).toBe('page');
+  expect(
+    rendered.root
+      .findByProps({ 'data-testid': 'wendao-hud-resources' })
+      .findAllByType('span')
+      .some((node) => node.children.includes('42')),
+  ).toBe(true);
+});
+
+test('待办与战斗锁独立更新，九幽入口和快捷键使用最新回调', async () => {
+  const { WendaoContext } = await import('./context');
+  const { default: TopHud } = await import('./TopHud');
+  const { ContextStrip } = await import('./PhoneShell');
+  const { default: BottomDock } = await import('./BottomDock');
+  const state = {
+    part: 'journey',
+    worldState: { riftActive: true },
+    agenda: { todos: [] },
+  };
+  const tree = () => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={{ ...state }}>
+        <TopHud />
+        <ContextStrip />
+        <BottomDock />
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+  act(() => {
+    rendered = create(tree());
+  });
+  const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+  const cave = byId('wendao-tab-cave');
+  expect(cave.props['aria-disabled']).toBeUndefined();
+  state.combatLock = true;
+  act(() => rendered.update(tree()));
+  expect(cave.props['aria-disabled']).toBe('true');
+
+  state.agenda = { todos: [{ key: 'furnace_done', part: 'journey' }] };
+  act(() => rendered.update(tree()));
+  for (const button of [cave, byId('wendao-hud-agenda')]) {
+    expect(button.findByProps({ 'aria-label': '1 件待办' }).children).toEqual([
+      '1',
+    ]);
+  }
+
+  state.openSheet = mock(() => {});
+  state.go = mock(() => {});
+  state.setPart = mock(() => {});
+  act(() => rendered.update(tree()));
+  byId('wendao-hud-agenda').props.onClick();
+  rendered.root.findByProps({ className: 'wd-context-action' }).props.onClick();
+  byId('wendao-tab-journey').props.onClick();
+  expect(state.openSheet).toHaveBeenCalledWith('agenda');
+  expect(state.go).toHaveBeenCalledWith({ part: 'abyss' });
+  expect(state.setPart).toHaveBeenCalledWith('journey');
 });
 
 function installCanvas() {

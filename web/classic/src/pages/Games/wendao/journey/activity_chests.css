@@ -48,7 +48,7 @@
 
 .jn-activity-head button {
   margin-inline-start: auto;
-  min-height: 32px;
+  min-height: 40px;
   color: #f3cfac;
 }
 
@@ -163,6 +163,7 @@
 }
 
 .jn-activity-reward button {
+  min-height: 40px;
   padding: 5px 10px;
   color: #432316;
   background: #ffda82;

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { memo, useId, useState } from 'react';
+import React, { memo, useId, useMemo, useState } from 'react';
 import { ChevronDown, Gem, ScrollText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getClassText } from '../../dungeon/text';
@@ -32,17 +32,17 @@ const schools = content.rift_synergies.map((rule) => ({
 
 function RiftHistoryEntries({ history }) {
   const { t, i18n } = useTranslation();
-  if (!history?.length) {
-    return <p className='df-history-empty'>{t('wendao.riftHistory.empty')}</p>;
-  }
-
-  const classes = getClassText(t);
-  const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const classes = useMemo(() => getClassText(t), [t]);
+  const date = useMemo(
+    () =>
+      new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [i18n.resolvedLanguage],
+  );
 
   return (
     <ol className='df-history-runs'>
@@ -149,7 +149,13 @@ function RiftHistoryPanel({ history }) {
       <div id={id} hidden={!open}>
         {open && (
           <>
-            <RiftHistoryEntries history={history} />
+            {history?.length ? (
+              <RiftHistoryEntries history={history} />
+            ) : (
+              <p className='df-history-empty'>
+                {t('wendao.riftHistory.empty')}
+              </p>
+            )}
             <RiftGuide />
           </>
         )}

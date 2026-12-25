@@ -118,6 +118,7 @@ const SectPage = () => {
   const refreshAgenda = shell?.refreshAgenda;
   const patchState = shell?.patchState;
   const syncSectState = shell?.syncSectState;
+  const syncTravelHero = shell?.syncTravelHero;
   const registerBackHandler = shell?.registerBackHandler;
   const notify = shell?.notify;
   const triggerCelebrate = shell?.triggerCelebrate;
@@ -343,6 +344,8 @@ const SectPage = () => {
     [patchState],
   );
 
+  const acceptSect = useCallback((next) => accept({ sect: next }), [accept]);
+
   // 响应站内跳转 focus({ part: 'sect', tab, region, seq })。
   useEffect(() => {
     if (!focused) return;
@@ -359,61 +362,69 @@ const SectPage = () => {
     await syncSectState?.();
   }, [syncSectState]);
 
-  const post = async (url, body, send = gamePost) => {
-    if (busyRef.current) return null;
-    busyRef.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const response = await send(url, body, t);
-      if (response.data) {
-        refreshAgenda?.();
-        if (response.data.replayed) {
-          const msg = t('网络刚才断了一下，这一步上次已经做完了');
-          if (notify) notify(msg, 'info');
-          else Toast.info(msg);
+  const post = useCallback(
+    async (url, body, send = gamePost) => {
+      if (busyRef.current) return null;
+      busyRef.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const response = await send(url, body, t);
+        if (response.data) {
+          refreshAgenda?.();
+          if (response.data.replayed) {
+            const msg = t('网络刚才断了一下，这一步上次已经做完了');
+            if (notify) notify(msg, 'info');
+            else Toast.info(msg);
+          }
+          return response.data;
         }
-        return response.data;
+        playSound('error');
+        setError(response.error);
+        return null;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
       }
-      playSound('error');
-      setError(response.error);
-      return null;
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
+    },
+    [notify, refreshAgenda, t],
+  );
 
-  const act = async (action, fields = {}) => {
-    setNotice(null);
-    const isChest = action === 'claim_activity_chest';
-    const data = await post(
-      isChest ? '/api/game/wendao/hero/action' : '/api/game/wendao/sect/action',
-      { action, ...fields },
-      gamePostOnce,
-    );
-    if (!data) {
-      // 另一页可能已改变进度，丹炉也可能已跨 UTC 日，刷新后由掌门重新确认。
-      if (
-        action === 'hearth_tune' ||
-        action === 'dao_riddle' ||
-        action === 'unlock_sect_theme' ||
-        action === 'set_sect_theme' ||
-        action === 'upgrade_manual' ||
-        action === 'mentor_teach' ||
-        action === 'start_expedition' ||
-        action === 'expedition_step'
-      ) {
-        await sync();
+  const act = useCallback(
+    async (action, fields = {}) => {
+      setNotice(null);
+      const isChest = action === 'claim_activity_chest';
+      const data = await post(
+        isChest
+          ? '/api/game/wendao/hero/action'
+          : '/api/game/wendao/sect/action',
+        { action, ...fields },
+        gamePostOnce,
+      );
+      if (!data) {
+        // 另一页可能已改变进度，仪式或丹炉也可能已跨 UTC 日，刷新后由掌门重新确认。
+        if (
+          action === 'hearth_tune' ||
+          action === 'dao_riddle' ||
+          action === 'unlock_sect_theme' ||
+          action === 'set_sect_theme' ||
+          action === 'upgrade_manual' ||
+          action === 'mentor_teach' ||
+          action === 'start_expedition' ||
+          action === 'expedition_step'
+        ) {
+          await sync();
+        }
+        if (isChest) await syncTravelHero?.();
+        return false;
       }
-      if (isChest) await shell?.syncTravelHero?.();
-      return false;
-    }
-    if (isChest) patchState?.(data);
-    else accept(data);
-    showEvents(data.events || []);
-    return true;
-  };
+      if (isChest) patchState?.(data);
+      else accept(data);
+      showEvents(data.events || []);
+      return true;
+    },
+    [accept, patchState, post, showEvents, sync, syncTravelHero],
+  );
 
   const actOutpost = async (action, fields = {}) => {
     setNotice(null);
@@ -954,7 +965,7 @@ const SectPage = () => {
             now={now}
             busy={busy}
             post={post}
-            onSect={(next) => accept({ sect: next })}
+            onSect={acceptSect}
             onEvents={showEvents}
           />
         );
@@ -965,7 +976,7 @@ const SectPage = () => {
             now={now}
             busy={busy}
             post={post}
-            onSect={(next) => accept({ sect: next })}
+            onSect={acceptSect}
           />
         );
       default:

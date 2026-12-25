@@ -172,7 +172,10 @@ func mod(a, n int) int { return ((a % n) + n) % n }
 // weeklyAt 是 day 这一周该看到的周天试炼，不改存档：存档里已经是这一周的、或者有一场试炼没打完(跨周的仗照旧算开战
 // 那一周)时就是存档里的；否则按现在打到的章节新定三关(下一次操作时 rollWeekly 写进存档)。还没开放时为 nil。
 func (h *Hero) weeklyAt(day string) *Weekly {
-	week, index := WeekOf(day)
+	return h.weeklyFor(WeekOf(day))
+}
+
+func (h *Hero) weeklyFor(week string, index int) *Weekly {
 	if week == "" {
 		return nil
 	}

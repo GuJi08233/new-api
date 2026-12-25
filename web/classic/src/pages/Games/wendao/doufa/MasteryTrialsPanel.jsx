@@ -72,7 +72,7 @@ export function masteryTrialPassed(key, target, run) {
   );
 }
 
-export default function MasteryTrialsPanel({
+function MasteryTrialsPanel({
   view,
   qualifiedMask,
   onStart,
@@ -226,3 +226,5 @@ export default function MasteryTrialsPanel({
     </section>
   );
 }
+
+export default React.memo(MasteryTrialsPanel);

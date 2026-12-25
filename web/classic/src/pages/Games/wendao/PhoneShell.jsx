@@ -224,8 +224,24 @@ const TravelElapsed = ({ travel }) => {
 
 // 顶部紧贴 HUD 的可折叠单行动态条：优先展示未完战斗、游历、灵脉打坐，否则展示当前主目标，一键直达。
 export const ContextStrip = () => {
-  const { t } = useTranslation();
   const { heroState, worldState, agenda, go } = useWendaoState();
+  return (
+    <ActivityStrip
+      hero={heroState?.hero}
+      worldState={worldState}
+      agenda={agenda}
+      go={go}
+    />
+  );
+};
+
+const ActivityStrip = React.memo(function ActivityStrip({
+  hero,
+  worldState,
+  agenda,
+  go,
+}) {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
 
   const agendaText = useMemo(
@@ -241,7 +257,6 @@ export const ContextStrip = () => {
     [t],
   );
 
-  const hero = heroState?.hero || null;
   const activeDuel = worldState?.duelBook?.active || null;
   const travel = resolveActiveTravel(hero, worldState);
   const meditation = resolveActiveMeditation(hero, worldState);
@@ -373,7 +388,7 @@ export const ContextStrip = () => {
       {strip}
     </NewbieTrack>
   );
-};
+});
 
 // 顶栏头像点开的快速角色抽屉：复用完整 HeroCard，支持实时修为、服丹与突破，并立即回写统一 Store。
 const QuickHeroContent = ({ onClose }) => {
@@ -648,13 +663,13 @@ const QuickBagContent = ({ onClose }) => {
   );
 };
 
-export const WendaoPhoneShell = ({
+export const WendaoPhoneShell = React.memo(function WendaoPhoneShell({
   portalRef,
   toasts = [],
   onDismissToast,
   showChrome = true,
   children,
-}) => {
+}) {
   const { t } = useTranslation();
   const outerLocale = useContext(LocaleContext);
   const [motionQuery] = useState(() =>
@@ -682,14 +697,14 @@ export const WendaoPhoneShell = ({
   }, [motionQuery]);
 
   const motionLite = reducedMotion || lite;
-  const toggleMotion = () => {
+  const toggleMotion = useCallback(() => {
     setLite(!lite);
     try {
       globalThis.localStorage?.setItem(MOTION_LITE_KEY, String(!lite));
     } catch {
       // 禁用存储时仍保留本次会话的选择。
     }
-  };
+  }, [lite]);
 
   const {
     symbol,
@@ -797,13 +812,6 @@ export const WendaoPhoneShell = ({
     [portalRef],
   );
 
-  const handleAgendaGo = useCallback(
-    (target) => {
-      go(target);
-    },
-    [go],
-  );
-
   // .wd-phone-portals 采用绝对定位(z-index: 60)并置于 DOM 最前，确保其 ref 先于 {children} 内首帧 <PhoneSheet open> 挂接。
   const shellInterior = (
     <>
@@ -898,7 +906,7 @@ export const WendaoPhoneShell = ({
               )}
               <Agenda
                 agenda={agenda}
-                onGo={handleAgendaGo}
+                onGo={go}
                 hideReturnReport
                 defaultExpanded
               />
@@ -973,6 +981,6 @@ export const WendaoPhoneShell = ({
       </div>
     </div>
   );
-};
+});
 
 export default WendaoPhoneShell;

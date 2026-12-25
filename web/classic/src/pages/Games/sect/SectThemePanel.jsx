@@ -157,4 +157,4 @@ const SectThemePanel = ({ sect, hall, busy, act }) => {
   );
 };
 
-export default SectThemePanel;
+export default React.memo(SectThemePanel);

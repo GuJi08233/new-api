@@ -38,8 +38,9 @@
   --wd-acc-violet: #6c5a8e;
   --wd-acc-stone: #6f716c;
   --wd-tint: #6e8f78;
-  --wd-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong',
-    'SimSun', serif;
+  --wd-serif:
+    'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun',
+    serif;
 }
 body[theme-mode='dark'] .wd-page,
 html.dark .wd-page,
@@ -127,11 +128,8 @@ html.dark .wd-rank-modal {
   transform: rotate(-4deg);
 }
 .wd-page .games-stage {
-  background: radial-gradient(
-      circle at 12% 18%,
-      var(--wd-red-soft),
-      transparent 40%
-    ),
+  background:
+    radial-gradient(circle at 12% 18%, var(--wd-red-soft), transparent 40%),
     radial-gradient(
       circle at 88% 82%,
       rgba(110, 143, 120, 0.08),
@@ -749,6 +747,7 @@ html.dark .wd-rank-modal {
   font-size: 13px;
 }
 .wd-rank-list {
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -757,6 +756,8 @@ html.dark .wd-rank-modal {
   list-style: none;
 }
 .wd-rank-row {
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 68px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -835,10 +836,13 @@ html.dark .wd-rank-modal {
   white-space: nowrap;
 }
 .wd-rank-info small {
+  overflow-wrap: anywhere;
   color: var(--wd-ink-2);
   font-size: 12px;
 }
 .wd-rank-score {
+  max-width: 40%;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -878,7 +882,8 @@ html.dark .wd-rank-modal {
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+    env(safe-area-inset-left, 0px);
   overflow: hidden;
   background: var(--wd-paper);
 }
@@ -895,11 +900,8 @@ html.dark .wd-rank-modal {
   isolation: isolate;
   container-type: inline-size;
   container-name: wendao-phone;
-  background: radial-gradient(
-      circle at 12% 14%,
-      var(--wd-red-soft),
-      transparent 40%
-    ),
+  background:
+    radial-gradient(circle at 12% 14%, var(--wd-red-soft), transparent 40%),
     radial-gradient(
       circle at 88% 82%,
       rgba(110, 143, 120, 0.08),
@@ -986,18 +988,6 @@ html.dark .wd-rank-modal {
 
 .wd-hud-motion:disabled {
   cursor: default;
-}
-
-/* 窄屏将快捷键排成两行，给角色和境界留出空间。 */
-@container wendao-phone (max-width: 450px) {
-  .has-chrome .wd-hud-right {
-    display: grid;
-    grid-template-columns: auto repeat(4, 28px);
-  }
-
-  .has-chrome .wd-hud-resources {
-    grid-row: span 2;
-  }
 }
 
 .wd-hud-icon-btn:focus-visible,
@@ -1130,6 +1120,7 @@ html.dark .wd-rank-modal {
 }
 
 .wd-hud-res-row {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -1149,11 +1140,13 @@ html.dark .wd-rank-modal {
 }
 
 .wd-hud-res-row span {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .wd-hud-badge {
+  pointer-events: none;
   position: absolute;
   top: -5px;
   right: -5px;
@@ -1283,6 +1276,7 @@ html.dark .wd-rank-modal {
 
 /* ---------- 中央保活舞台 ---------- */
 .wd-stage {
+  min-width: 0;
   position: relative;
   z-index: 5;
   display: flex;
@@ -1310,6 +1304,7 @@ html.dark .wd-rank-modal {
 }
 
 .wd-tab-panel {
+  min-width: 0;
   box-sizing: border-box;
   flex: 1 1 0;
   height: 100%;
@@ -1549,7 +1544,9 @@ html.dark .wd-rank-modal {
 .wd-sheet-panel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   width: 100%;
+  overflow-wrap: anywhere;
   max-height: 84%;
   overflow: hidden;
   border-top: 1px solid var(--wd-line-2);
@@ -1595,6 +1592,7 @@ html.dark .wd-rank-modal {
 }
 
 .wd-sheet-title {
+  overflow-wrap: anywhere;
   flex: 1 1 auto;
   min-width: 0;
   color: var(--wd-ink);
@@ -1605,8 +1603,10 @@ html.dark .wd-rank-modal {
 }
 
 .wd-sheet-extra {
+  max-width: 60%;
+  flex-wrap: wrap;
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
 }
 
@@ -1631,6 +1631,7 @@ html.dark .wd-rank-modal {
 }
 
 .wd-sheet-body {
+  min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
   padding: 12px 14px 16px;
@@ -1668,13 +1669,18 @@ html.dark .wd-rank-modal {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--wd-scrim, rgba(15, 13, 11, 0.54));
   backdrop-filter: var(--wd-backdrop, blur(2px));
   pointer-events: auto;
 }
 
 .wd-confirm-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 320px;
   padding: 18px 16px 14px;
@@ -1703,6 +1709,7 @@ html.dark .wd-rank-modal {
 }
 
 .wd-confirm-actions {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1938,6 +1945,101 @@ html.dark .wd-phone .wd-toast-pill.is-success {
   color: var(--wd-acc-fire);
 }
 
+/* 手机壳的触控尺寸以实际可用宽度为准，避免影响斗法画布和沉浸式操作区。 */
+@container wendao-phone (max-width: 1023px) {
+  .wd-phone .wd-hud-icon-btn,
+  .wd-phone .game-sound-toggle,
+  .wd-phone .wd-context-toggle,
+  .wd-phone .wd-sheet-close {
+    width: 40px;
+    min-height: 40px;
+  }
+
+  .wd-hud-hero,
+  .wd-hud-resources,
+  .wd-context-action,
+  .wd-confirm-btn,
+  .wd-phone button[role='tab'],
+  .wd-phone .semi-tabs-tab,
+  .wd-phone .wd-rank-tab,
+  .wd-phone .wd-codex-tab,
+  .wd-phone .wd-codex-title-chip,
+  .wd-phone .wd-sheet-panel .semi-button,
+  .wd-phone .wd-dao-card-player {
+    min-height: 40px;
+  }
+
+  .wd-top-hud {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+
+  .wd-hud-right {
+    gap: 3px;
+  }
+}
+
+/* 角色和资源占第一行，最多八个快捷键均分第二行，320px 也不挤压头像。 */
+@container wendao-phone (max-width: 479px) {
+  .has-chrome .wd-top-hud {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px 3px;
+  }
+
+  .has-chrome .wd-hud-left {
+    grid-column: 1 / 7;
+  }
+
+  .has-chrome .wd-hud-hero {
+    max-width: none;
+  }
+
+  .has-chrome .wd-hud-right {
+    display: contents;
+  }
+
+  .has-chrome .wd-hud-resources {
+    grid-column: 7 / -1;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .wd-phone .wd-hud-right .wd-hud-icon-btn,
+  .wd-phone .wd-hud-sound .game-sound-toggle {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* 短横屏收紧图标间距和宽度，保留境界、进度条和资源入口。 */
+@container wendao-phone (min-width: 480px) and (max-width: 599px) {
+  .wd-hud-right,
+  .wd-hud-left {
+    gap: 1px;
+  }
+
+  .wd-hud-resources {
+    max-width: 54px;
+  }
+
+  .wd-phone .wd-hud-right .wd-hud-icon-btn,
+  .wd-phone .wd-hud-sound .game-sound-toggle {
+    width: 34px;
+    min-width: 0;
+  }
+
+  .wd-hud-hero {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
+/* 没有操作栏的抽屉由正文避让手势区，避免有操作栏时重复留白。 */
+.wd-sheet-body:last-child {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
 /* ---------- 手机壳窄容器下榜单紧凑间距 ---------- */
 @container wendao-phone (max-width: 520px) {
   .wd-rank-row {
@@ -1991,60 +2093,6 @@ html.dark .wd-phone .wd-toast-pill.is-success {
     padding: 12px 16px;
   }
 
-  .wd-top-hud {
-    min-height: 56px;
-    padding: 8px 18px;
-    gap: 12px;
-  }
-
-  .wd-hud-left {
-    gap: 10px;
-  }
-
-  .wd-hud-right {
-    gap: 8px;
-  }
-
-  .wd-hud-hero {
-    max-width: 260px;
-    padding: 4px 10px 4px 4px;
-    gap: 9px;
-  }
-
-  .wd-hud-avatar {
-    width: 34px;
-    height: 34px;
-  }
-
-  .wd-hud-realm {
-    font-size: 13px;
-  }
-
-  .wd-hud-resources {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    max-width: none;
-    height: 34px;
-    padding: 0 12px;
-  }
-
-  .wd-hud-res-row {
-    gap: 5px;
-    font-size: 12px;
-  }
-
-  .wd-hud-icon-btn {
-    min-width: 34px;
-    height: 34px;
-  }
-
-  .wd-phone .game-sound-toggle {
-    width: 34px;
-    min-width: 34px;
-    height: 34px;
-  }
-
   .wd-context-strip {
     min-height: 34px;
     padding: 4px 18px;
@@ -2086,6 +2134,10 @@ html.dark .wd-phone .wd-toast-pill.is-success {
 
   .wd-sheet-body {
     padding: 16px 20px 20px;
+  }
+
+  .wd-sheet-body:last-child {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   }
 
   .wd-sheet-footer {
@@ -2185,13 +2237,76 @@ html.dark .wd-phone .wd-toast-pill.is-success {
     font-size: 14px;
     letter-spacing: 1.5px;
   }
+}
 
+/* 横屏安全区会缩窄手机壳，按剩余宽度逐步展开顶栏。 */
+@container wendao-phone (min-width: 768px) {
+  .wd-top-hud {
+    min-height: 56px;
+    padding: 8px 18px;
+    gap: 12px;
+  }
+
+  .wd-hud-left {
+    gap: 10px;
+  }
+
+  .wd-hud-right {
+    gap: 8px;
+  }
+
+  .wd-hud-hero {
+    max-width: 260px;
+    padding: 4px 10px 4px 4px;
+    gap: 9px;
+  }
+
+  .wd-hud-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .wd-hud-realm {
+    font-size: 13px;
+  }
+
+  .wd-hud-res-row {
+    gap: 5px;
+    font-size: 12px;
+  }
+}
+
+@container wendao-phone (min-width: 900px) {
+  .wd-hud-resources {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    max-width: 220px;
+    height: 34px;
+    padding: 0 12px;
+  }
+}
+
+@container wendao-phone (min-width: 1024px) {
   .wd-hud-brand-desktop {
     display: inline-flex;
     align-items: center;
     margin-right: 4px;
   }
 
+  .wd-hud-icon-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  .wd-phone .game-sound-toggle {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+  }
+}
+
+@container wendao-phone (min-width: 1280px) {
   .wd-hud-icon-btn {
     width: auto;
     padding: 0 10px;
@@ -2204,6 +2319,42 @@ html.dark .wd-phone .wd-toast-pill.is-success {
     font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .wd-top-hud,
+  .wd-context-strip {
+    padding-block: 2px;
+    min-height: 0;
+  }
+
+  .wd-dock-label {
+    min-width: 0;
+  }
+
+  .wd-phone .wd-newbie-track {
+    max-height: 25dvh;
+    overflow-y: auto;
+  }
+
+  .wd-sheet-layer {
+    padding: 0;
+  }
+
+  .wd-sheet-panel,
+  .wd-sheet-panel.is-full {
+    max-height: 100%;
+  }
+
+  .wd-sheet-header {
+    padding-block: 4px;
+  }
+
+  .wd-dock-tab {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
   }
 }
 
@@ -2302,14 +2453,15 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 /* ---------- 顶栏称号印记 ---------- */
 .wd-hud-realm-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 2px 5px;
   min-width: 0;
 }
 
 .wd-hud-title-seal {
   flex: 0 1 auto;
-  max-width: 72px;
+  max-width: min(72px, 100%);
   overflow: hidden;
   padding: 0 5px;
   border: 1px solid color-mix(in srgb, var(--wd-red) 45%, transparent);
@@ -2339,7 +2491,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   border: 1px solid color-mix(in srgb, var(--wd-gold) 42%, var(--wd-line-2));
   border-left: 3px solid var(--wd-red);
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--wd-gold-soft) 0%, transparent 55%),
+  background:
+    linear-gradient(135deg, var(--wd-gold-soft) 0%, transparent 55%),
     var(--wd-paper-2);
 }
 
@@ -2553,6 +2706,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-list {
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2562,6 +2716,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-card {
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 112px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2755,7 +2911,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
     color-mix(in srgb, var(--wd-tide-accent) 34%, var(--wd-line-2));
   border-left: 3px solid var(--wd-tide-accent);
   border-radius: 12px;
-  background: linear-gradient(125deg, var(--wd-tide-soft) 0%, transparent 56%),
+  background:
+    linear-gradient(125deg, var(--wd-tide-soft) 0%, transparent 56%),
     var(--wd-paper-2);
   color: var(--wd-ink);
 }

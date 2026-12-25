@@ -21,17 +21,31 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { parse } from 'postcss';
 
+const stylesheets = new Map();
+
+// 只读取目标层级的样式，避免其他断点或嵌套媒体查询让守卫误判。
 function breakpointStyles(file, type, query) {
-  const css = parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  if (!stylesheets.has(file)) {
+    const url = new URL(file, import.meta.url);
+    stylesheets.set(file, parse(readFileSync(url, 'utf8')));
+  }
+  const css = stylesheets.get(file);
   const styles = {};
-  css.walkAtRules(type, (block) => {
-    if (block.params !== query) return;
-    block.walkRules((rule) => {
-      const declarations = (styles[rule.selector] ??= {});
-      rule.walkDecls(({ prop, value }) => {
-        declarations[prop] = value.replace(/\s+/g, ' ');
-      });
-    });
+  css.walkRules((rule) => {
+    const block = rule.parent;
+    if (
+      type
+        ? block.parent !== css || block.name !== type || block.params !== query
+        : block !== css
+    )
+      return;
+    for (const selector of rule.selectors) {
+      const declarations = (styles[selector] ??= {});
+      for (const node of rule.nodes) {
+        if (node.type === 'decl')
+          declarations[node.prop] = node.value.replace(/\s+/g, ' ');
+      }
+    }
   });
   return styles;
 }
@@ -86,4 +100,182 @@ test('900px 起侧栏和舞台并排，各自避开底部手势区', () => {
   expect(desktop['.wd-phone.has-chrome > .wd-stage']['padding-bottom']).toBe(
     'env(safe-area-inset-bottom, 0px)',
   );
+});
+
+test('320–430px 的顶栏为角色、资源和八个快捷键留出独立空间', () => {
+  const small = breakpointStyles(
+    './wendao.css',
+    'container',
+    'wendao-phone (max-width: 479px)',
+  );
+  expect(small['.has-chrome .wd-top-hud']).toMatchObject({
+    display: 'grid',
+    'grid-template-columns': 'repeat(8, minmax(0, 1fr))',
+  });
+  expect(small['.has-chrome .wd-hud-left']['grid-column']).toBe('1 / 7');
+  expect(small['.has-chrome .wd-hud-resources']).toMatchObject({
+    'grid-column': '7 / -1',
+    'min-width': '0',
+  });
+  expect(small['.has-chrome .wd-hud-right'].display).toBe('contents');
+  expect(small['.wd-phone .wd-hud-sound .game-sound-toggle'].width).toBe(
+    '100%',
+  );
+});
+
+test('横屏按扣除安全区后的宽度展开资源和快捷键，长称号可换行', () => {
+  const base = breakpointStyles('./wendao.css');
+  expect(base['.wd-hud-realm-row']['flex-wrap']).toBe('wrap');
+  const tablet = breakpointStyles(
+    './wendao.css',
+    'media',
+    '(min-width: 768px)',
+  );
+  expect(tablet['.wd-hud-resources']).toBeUndefined();
+  const wide = breakpointStyles(
+    './wendao.css',
+    'container',
+    'wendao-phone (min-width: 900px)',
+  );
+  expect(wide['.wd-hud-resources']['flex-direction']).toBe('row');
+  expect(wide['.wd-hud-resources']['max-width']).toMatch(/^\d+px$/);
+  const desktop = breakpointStyles(
+    './wendao.css',
+    'container',
+    'wendao-phone (min-width: 1280px)',
+  );
+  expect(desktop['.wd-hud-btn-label'].display).toBe('inline');
+});
+
+test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', () => {
+  const mobile = breakpointStyles(
+    './wendao.css',
+    'container',
+    'wendao-phone (max-width: 1023px)',
+  );
+  for (const selector of [
+    '.wd-phone .wd-hud-icon-btn',
+    '.wd-phone .game-sound-toggle',
+    '.wd-hud-hero',
+    '.wd-hud-resources',
+    '.wd-context-action',
+    '.wd-phone .wd-context-toggle',
+    '.wd-phone .wd-sheet-close',
+    '.wd-confirm-btn',
+    ".wd-phone button[role='tab']",
+    '.wd-phone .wd-rank-tab',
+    '.wd-phone .wd-codex-tab',
+    '.wd-phone .wd-sheet-panel .semi-button',
+  ]) {
+    expect(mobile[selector]['min-height']).toBe('40px');
+  }
+  for (const [file, ...selectors] of [
+    ['./wendao.css', '.wd-dock-tab'],
+    ['./newbie_track.css', '.wd-newbie-go', '.wd-newbie-collapse'],
+    ['./spark.css', '.wd-spark-choices button'],
+    [
+      './journey/activity_chests.css',
+      '.jn-activity-head button',
+      '.jn-activity-reward button',
+    ],
+    [
+      './cave/beast_patrol.css',
+      '.beast-patrol-button',
+      '.beast-patrol-field select',
+    ],
+    ['./cave/beast_bonds.css', '.beast-bonds-details > summary'],
+    ['./doufa/mastery_trials.css', '.df-mastery-btn'],
+    ['./doufa/rift_history.css', '.df-history-toggle'],
+    ['../sect/sect_theme.css', '.sc-theme-panel .sc-theme-action'],
+    ['../sect/spirit_spring.css', '.sc-spirit-spring-draw'],
+    [
+      '../sect/alliance_banquet.css',
+      '.sc-banquet-action',
+      '.sc-banquet-head button',
+    ],
+    ['./dao_card.css', '.wd-dao-card-close', '.wd-dao-card-copy'],
+    [
+      './weekly_digest.css',
+      '.wd-weekly-digest-close',
+      '.wd-weekly-digest-copy',
+    ],
+  ]) {
+    const base = breakpointStyles(file);
+    for (const selector of selectors) {
+      expect(base[selector]['min-height']).toMatch(/^(4[0-9]|[5-9]\d)px$/);
+    }
+  }
+  const banquet = breakpointStyles('../sect/alliance_banquet.css');
+  expect(banquet['.sc-banquet strong']?.['min-height']).toBeUndefined();
+  const digest = breakpointStyles('./weekly_digest.css');
+  expect(digest['.wd-weekly-digest-kicker']['padding-inline']).toBe(
+    digest['.wd-weekly-digest-close'].width,
+  );
+});
+
+test('Dock 和弹窗避开手势区，横屏短视口仍能滚动到最后一个操作', () => {
+  const base = breakpointStyles('./wendao.css');
+  const bottom = 'env(safe-area-inset-bottom, 0px)';
+  expect(base['.wd-phone-backdrop'].padding).toContain(
+    'env(safe-area-inset-left, 0px)',
+  );
+  expect(base['.wd-phone-backdrop'].padding).toContain(
+    'env(safe-area-inset-right, 0px)',
+  );
+  expect(base['.wd-bottom-dock']['grid-template-columns']).toBe(
+    'repeat(5, minmax(0, 1fr))',
+  );
+  for (const selector of [
+    '.wd-bottom-dock',
+    '.wd-sheet-footer',
+    '.wd-confirm-backdrop',
+  ]) {
+    expect(base[selector].padding).toContain(bottom);
+  }
+  expect(base['.wd-sheet-body:last-child']['padding-bottom']).toContain(bottom);
+  expect(base['.wd-sheet-body']).toMatchObject({
+    'min-height': '0',
+    'overflow-y': 'auto',
+  });
+  expect(base['.wd-confirm-card']).toMatchObject({
+    'max-height': '100%',
+    overflow: 'auto',
+  });
+  for (const [file, selector, width] of [
+    ['./dao_card.css', '.wd-dao-card-layer', 430],
+    ['./weekly_digest.css', '.wd-weekly-digest-layer', 480],
+  ]) {
+    expect(breakpointStyles(file)[selector].padding).toContain(bottom);
+    expect(
+      breakpointStyles(file, 'media', `(max-width: ${width}px)`)[selector]
+        .padding,
+    ).toContain(bottom);
+  }
+  const landscape = breakpointStyles(
+    './wendao.css',
+    'media',
+    '(orientation: landscape) and (max-height: 480px)',
+  );
+  expect(landscape['.wd-dock-tab']['min-height']).toBe('44px');
+  expect(landscape['.wd-sheet-panel.is-full']['max-height']).toBe('100%');
+  expect(landscape['.wd-phone .wd-newbie-track']['overflow-y']).toBe('auto');
+});
+
+test('长列表隔离布局，离屏逐行跳过并记住实际高度', () => {
+  const shell = breakpointStyles('./wendao.css');
+  const sect = breakpointStyles('../sect/sect.css');
+  const history = breakpointStyles('./doufa/rift_history.css');
+  for (const [styles, list, row] of [
+    [shell, '.wd-rank-list', '.wd-rank-row'],
+    [shell, '.wd-codex-list', '.wd-codex-card'],
+    [history, '.df-history-runs', '.df-history-runs > li'],
+    [sect, '.sc-disciple-list', '.sc-disciple-list > .sc-disciple'],
+    [sect, '.sc-outposts', '.sc-outpost'],
+  ]) {
+    expect(styles[list].contain).toBe('layout style');
+    expect(styles[row]['content-visibility']).toBe('auto');
+    expect(styles[row]['contain-intrinsic-size']).toMatch(
+      /^none auto [1-9]\d*px$/,
+    );
+  }
 });

@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   ArrowLeft,
   Award,
@@ -415,13 +422,16 @@ export default function DoufaPractice({
     }
   };
 
-  const pickEncounter = (next) => {
-    setEncounterId(next.id);
-    if (next.target && !target) setRoom('altar');
-    if (next.room && content.rooms[next.room]) {
-      setRoom(next.room);
-    }
-  };
+  const pickEncounter = useCallback(
+    (next) => {
+      setEncounterId(next.id);
+      if (next.target && !target) setRoom('altar');
+      if (next.room && content.rooms[next.room]) {
+        setRoom(next.room);
+      }
+    },
+    [target],
+  );
 
   const toggleWeapon = (id) =>
     setWeapons((current) => {
@@ -442,14 +452,28 @@ export default function DoufaPractice({
     }
   };
 
-  const start = () => {
+  const start = useCallback(() => {
     setSeed(newSeed());
     setResult(null);
     setLastRecordMeta(null);
     setLegendOpen(false);
     setPhase('fight');
     playSound('start');
-  };
+  }, []);
+
+  const startMastery = useCallback(
+    (index) => {
+      const trial = MASTERY_TRIALS[mastery.rewards[index].key];
+      pickEncounter(targets.find((item) => item.target === trial.target));
+      setMasteryIndex(index);
+      start();
+    },
+    [mastery, pickEncounter, start, targets],
+  );
+  const claimMastery = useCallback(
+    (index) => act('claim_mastery_trial', { index }),
+    [act],
+  );
 
   const handlePracticeFinish = (next) => {
     setResult(next);
@@ -733,13 +757,8 @@ export default function DoufaPractice({
       view={mastery}
       qualifiedMask={qualifiedMask}
       busy={busy}
-      onStart={(index) => {
-        const trial = MASTERY_TRIALS[mastery.rewards[index].key];
-        pickEncounter(targets.find((item) => item.target === trial.target));
-        setMasteryIndex(index);
-        start();
-      }}
-      onClaim={(index) => act('claim_mastery_trial', { index })}
+      onStart={startMastery}
+      onClaim={claimMastery}
       result={phase === 'result' ? result : null}
       index={masteryIndex}
       target={target}

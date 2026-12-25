@@ -301,12 +301,17 @@
 /* ---------- 下院与升级 (Lv1 -> Lv3) ---------- */
 
 .sc-outposts {
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .sc-outpost {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 174px;
   padding: 12px;
   border: 1px solid var(--wd-line, var(--semi-color-border));
   border-radius: 12px;
@@ -918,9 +923,17 @@
 
 .sc-disciple-list,
 .sc-mission-list {
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.sc-disciple-list > .sc-disciple {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  content-visibility: auto;
+  contain-intrinsic-size: none auto 220px;
 }
 
 .sc-disciple.is-away {
@@ -2563,6 +2576,16 @@
 }
 
 /* ---------- 手机壳容器查询（零视口断点，桌面手机框与真机窄屏一致） ---------- */
+
+@container wendao-phone (max-width: 767px) {
+  .sc-page .sc-subview-back,
+  .sc-page .sc-disciple .semi-button,
+  .sc-page .sc-disciple .semi-select,
+  .sc-page .sc-outpost .semi-button,
+  .sc-page .sc-recruit .semi-button {
+    min-height: 40px;
+  }
+}
 
 @container wendao-phone (max-width: 375px) {
   .sc-launcher {

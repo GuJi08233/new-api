@@ -70,6 +70,8 @@ const formatRewardChips = (item, t, resNames, pillText, rareNames) => {
 };
 
 // 仙途图鉴与称号面板：跨板块里程碑、分类筛选、一键领奖与称号佩戴。
+const EMPTY_ITEMS = [];
+
 const CodexPanel = () => {
   const { t } = useTranslation();
   const {
@@ -93,12 +95,12 @@ const CodexPanel = () => {
   const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
   const codexText = useMemo(() => getCodexText(t), [t]);
   const titleNames = useMemo(() => getTitleNames(t), [t]);
-  const titleDescriptions = getCodexTitleDescriptions(t);
+  const titleDescriptions = useMemo(() => getCodexTitleDescriptions(t), [t]);
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
   const rareNames = useMemo(() => getRareText(t), [t]);
 
-  const items = achieves?.items || [];
+  const items = achieves?.items || EMPTY_ITEMS;
   const unlockedTitles = achieves?.titles || [];
   const total =
     achieves?.total ?? (items.length || Object.keys(codexText).length);
@@ -122,11 +124,11 @@ const CodexPanel = () => {
   const visibleItems = useMemo(() => {
     const filtered =
       category === 'all'
-        ? items
+        ? items.slice()
         : items.filter((item) => item.category === category);
     // 可领取排最前，未完成次之，已领取排在最后。
     const rank = (it) => (it.done && !it.claimed ? 0 : !it.done ? 1 : 2);
-    return filtered.slice().sort((a, b) => rank(a) - rank(b));
+    return filtered.sort((a, b) => rank(a) - rank(b));
   }, [items, category]);
 
   const claimAchieve = useCallback(
