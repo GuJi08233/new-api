@@ -922,6 +922,7 @@ const SectPage = () => {
         return (
           <Market
             sect={sect}
+            now={now}
             busy={busy}
             post={post}
             onSect={(next) => accept({ sect: next })}

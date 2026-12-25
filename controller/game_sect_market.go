@@ -152,13 +152,15 @@ func respondSectMarket(c *gin.Context, replayed bool) {
 }
 
 // tradingSect 读出存档里的宗门，先把产出与主角修为结算到 now(卖的、付的都是现在库房里的)，主殿不够时不能买卖。
-func tradingSect(save *wendao.Save, now int64) (*wendao.Sect, error) {
-	if save.Sect == nil {
+func tradingSect(save *wendao.Save, now int64, allianceLevel int) (*wendao.Sect, error) {
+	s := save.Sect
+	if s == nil {
 		return nil, wendao.ErrUnavailable
 	}
+	s.AllianceLevel = allianceLevel
 	save.TickHero(now)
-	save.Sect.Tick(now)
-	return save.Sect, save.Sect.CanTrade()
+	s.Tick(now)
+	return s, s.CanTrade()
 }
 
 // listSectMarket 挂一单：货物从宗门里取出来押在万宝阁。target 不为 0 时只卖给这位掌门，可以标 0 灵石赠送。
@@ -201,12 +203,12 @@ func listSectMarket(c *gin.Context) {
 	listing := &model.WendaoListing{SellerId: userId, TargetId: req.Target, Goods: req.Goods, Count: req.Count, Price: req.Price,
 		UnitPrice: req.Price * 1000 / int64(req.Count), CreatedAt: now, ExpiresAt: now + wendao.MarketListingSeconds}
 	// 收据与挂单在同一个事务里：网络断了重发同一单时不会再押一份货、多挂一单。
-	err = model.CreateWendaoListing(listing, wendao.MarketMaxListings, func(data string) (string, error) {
+	err = model.CreateWendaoListing(listing, wendao.MarketMaxListings, func(data string, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}
-			if _, err := tradingSect(save, now); err != nil {
+			if _, err := tradingSect(save, now, allianceLevel); err != nil {
 				return err
 			}
 			return save.TakeMarketGoods(req.Goods, req.Count)
@@ -257,7 +259,7 @@ func buySectMarket(c *gin.Context) {
 		return
 	}
 	now := common.GetTimestamp()
-	_, err := model.BuyWendaoListing(req.Id, c.GetInt("id"), func(sellerData string, buyerData string, listing *model.WendaoListing) (string, string, int64, error) {
+	_, err := model.BuyWendaoListing(req.Id, c.GetInt("id"), func(sellerData string, buyerData string, listing *model.WendaoListing, buyerAllianceLevel int) (string, string, int64, error) {
 		sellerSave, err := wendao.ParseSave(sellerData)
 		if err != nil {
 			return "", "", 0, err
@@ -266,7 +268,7 @@ func buySectMarket(c *gin.Context) {
 		if err != nil {
 			return "", "", 0, err
 		}
-		if _, err := tradingSect(buyerSave, now); err != nil {
+		if _, err := tradingSect(buyerSave, now, buyerAllianceLevel); err != nil {
 			return "", "", 0, err
 		}
 		if sellerSave.Sect == nil {

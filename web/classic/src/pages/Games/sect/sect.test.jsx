@@ -517,6 +517,7 @@ let getSpy;
 let postSpy;
 let modalConfirmSpy;
 let prevDocument;
+let marketView;
 
 beforeEach(() => {
   prevDocument = globalThis.document;
@@ -524,6 +525,28 @@ beforeEach(() => {
     hidden: false,
     addEventListener: () => {},
     removeEventListener: () => {},
+  };
+  marketView = {
+    self: 1,
+    now: BASE_NOW,
+    page: 0,
+    more: false,
+    names: {},
+    offers: [],
+    listings: [],
+    mine: [],
+    trades: [],
+    rules: {
+      min_hall: 2,
+      ttl: 259200,
+      tax_pct: 5,
+      max_listings: 6,
+      max_price: 10_000_000,
+      goods: [
+        { key: 'herb', min: 10, max: 100000 },
+        { key: 'ore', min: 10, max: 100000 },
+      ],
+    },
   };
   getSpy = spyOn(API, 'get').mockImplementation((url) => {
     if (url.includes('/sect/garden/neighbors')) {
@@ -562,28 +585,7 @@ beforeEach(() => {
     }
     if (url.includes('/sect/market')) {
       return Promise.resolve({
-        data: {
-          success: true,
-          data: {
-            self: 1,
-            now: BASE_NOW,
-            page: 0,
-            more: false,
-            names: {},
-            offers: [],
-            listings: [],
-            mine: [],
-            trades: [],
-            rules: {
-              min_hall: 2,
-              ttl: 259200,
-              tax_pct: 5,
-              max_listings: 5,
-              max_price: 999999,
-              goods: [{ key: 'herb', min: 10, max: 1000 }],
-            },
-          },
-        },
+        data: { success: true, data: { ...marketView } },
       });
     }
     return Promise.resolve({ data: { success: true, data: {} } });
@@ -1534,6 +1536,155 @@ describe('M4 宗门移动端重构核心契约', () => {
     await act(async () => {
       tree.unmount();
     });
+  });
+
+  test('万宝阁完整显示挂单总价、快捷定价、实收、抽成与成交金额', async () => {
+    const prices = [99_999, 1_000_000, 1_049_999, 10_000_000];
+    marketView.listings = prices.map((price, index) => ({
+      id: index + 1,
+      seller_id: 2,
+      goods: price === 10_000_000 ? 'herb' : 'ore',
+      count: 10,
+      price,
+      expires_at: BASE_NOW + 60,
+    }));
+    marketView.trades = [
+      {
+        id: 5,
+        seller_id: 2,
+        buyer_id: 1,
+        goods: 'ore',
+        count: 10,
+        price: 1_000_000,
+      },
+      {
+        id: 6,
+        seller_id: 1,
+        buyer_id: 2,
+        goods: 'ore',
+        count: 10,
+        price: 1_049_999,
+        tax: 52_499,
+      },
+    ];
+    const { value } = makeShell();
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Market sect={makeSect()} busy={false} />, value));
+    });
+    const listings = tree.root.findByProps({
+      'data-testid': 'market-listings',
+    });
+    for (const price of prices) {
+      expect(textOf(listings)).toContain(`${price.toLocaleString()} 灵石`);
+    }
+    const quick = tree.root.findByProps({
+      'data-testid': 'market-quick-prices',
+    });
+    const reference = quick
+      .findAllByType('button')
+      .find((b) => textOf(b).includes('参考价'));
+    expect(textOf(reference)).toBe(
+      `参考价（${(10_000_000).toLocaleString()}）`,
+    );
+    await act(async () => reference.props.onClick());
+    const text = textOf(tree.root);
+    expect(text).toContain(
+      `成交后得灵石 ${(9_500_000).toLocaleString()}（抽成 ${(500_000).toLocaleString()}）`,
+    );
+    expect(text).toContain(`花灵石 ${(1_000_000).toLocaleString()}`);
+    expect(text).toContain(`得灵石 ${(997_500).toLocaleString()}`);
+    await act(async () => tree.unmount());
+  });
+
+  test('万宝阁随宗门共享时钟倒计时，同秒到期的公开单、指名赠送和自己的挂单只刷新一次', async () => {
+    const row = {
+      seller_id: 2,
+      goods: 'herb',
+      count: 10,
+      price: 100,
+      expires_at: BASE_NOW + 2,
+    };
+    marketView.listings = [{ ...row, id: 1 }];
+    marketView.offers = [{ ...row, id: 2, target_id: 1, price: 0 }];
+    marketView.mine = [{ ...row, id: 3, seller_id: 1 }];
+    const { value } = makeShell({
+      focus: { part: 'sect', tab: 'market', seq: 1 },
+    });
+    const render = (now) => wrap(<Sect />, { ...value, now });
+    let tree;
+    await act(async () => {
+      tree = create(render(BASE_NOW));
+    });
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    const requests = () =>
+      getSpy.mock.calls.filter(([url]) => url.includes('/sect/market'));
+    const listings = tree.root.findByProps({
+      'data-testid': 'market-listings',
+    });
+    expect(textOf(listings)).toContain('2 秒');
+    await act(async () => tree.update(render(BASE_NOW + 1)));
+    expect(textOf(listings)).toContain('1 秒');
+    expect(button('买下').props.disabled).toBe(false);
+    expect(button('收下').props.disabled).toBe(false);
+    expect(button('撤下')).toBeTruthy();
+    expect(requests()).toHaveLength(1);
+
+    await act(async () => tree.update(render(BASE_NOW + 2)));
+    expect(button('买下').props.disabled).toBe(true);
+    expect(button('收下').props.disabled).toBe(true);
+    expect(button('取回').props.disabled).toBe(false);
+    expect(button('撤下')).toBeUndefined();
+    expect(requests()).toHaveLength(2);
+    // 刷新仍返回旧快照，后续秒钟不能重复拉取。
+    await act(async () => tree.update(render(BASE_NOW + 3)));
+    expect(requests()).toHaveLength(2);
+    await act(async () => tree.unmount());
+  });
+
+  test('万宝阁 6/6 时禁挂，取回过期单后恢复挂出，晚到的刷新不能占回名额', async () => {
+    marketView.mine = Array.from({ length: 6 }, (_, index) => ({
+      id: index + 1,
+      seller_id: 1,
+      goods: 'herb',
+      count: 10,
+      price: 100,
+      expires_at: BASE_NOW + 1 + index * 60,
+    }));
+    const { value } = makeShell();
+    const post = mock(async () => ({
+      ...marketView,
+      mine: marketView.mine.slice(1),
+    }));
+    const render = (now) =>
+      wrap(
+        <Market sect={makeSect()} now={now} busy={false} post={post} />,
+        value,
+      );
+    let tree;
+    await act(async () => {
+      tree = create(render());
+    });
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    expect(textOf(tree.root)).toContain('1 秒后过期');
+    expect(button('挂出').props.disabled).toBe(true);
+
+    const refresh = Promise.withResolvers();
+    getSpy.mockReturnValueOnce(refresh.promise);
+    await act(async () => tree.update(render(BASE_NOW + 1)));
+    expect(
+      getSpy.mock.calls.filter(([url]) => url.includes('/sect/market')),
+    ).toHaveLength(2);
+    expect(button('挂出').props.disabled).toBe(true);
+    await act(async () => button('取回').props.onClick());
+    expect(button('挂出').props.disabled).toBe(false);
+    await act(async () =>
+      refresh.resolve({ data: { success: true, data: marketView } }),
+    );
+    expect(button('挂出').props.disabled).toBe(false);
+    await act(async () => tree.unmount());
   });
 
   test('万宝阁支持分类筛选、单价/最新排序切换与快捷定价按钮', async () => {

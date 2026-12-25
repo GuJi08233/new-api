@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"testing/synctest"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -102,6 +103,49 @@ func TestSectMarketThroughTheApi(t *testing.T) {
 	}
 	message = other.fails(http.MethodPost, path+"/list", map[string]any{"goods": "herb", "count": 10, "price": 5})
 	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameMarketTooMany), message)
+}
+
+func TestSectMarketLevelAfterLeave(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	synctest.Test(t, func(t *testing.T) {
+		buyer := env.player(0, gameTestIpA)
+		seller := env.player(0, gameTestIpB)
+		alliance := &model.SectAlliance{Name: "青云盟", LeaderId: buyer.user.Id, Level: 5, Members: 2}
+		require.NoError(t, env.db.Create(alliance).Error)
+		require.NoError(t, env.db.Create(&[]model.SectAllianceMember{
+			{UserId: buyer.user.Id, AllianceId: alliance.Id, Role: model.SectAllianceRoleLeader},
+			{UserId: seller.user.Id, AllianceId: alliance.Id, Role: model.SectAllianceRoleMember},
+		}).Error)
+		for _, p := range []*gamePlayer{seller, buyer} {
+			editSect(t, p, func(s *wendao.Sect) {
+				s.Buildings[wendao.BuildingHall] = 2
+				s.Disciples = nil
+				s.Res.Stone = 0
+				s.Last = common.GetTimestamp() - 7200
+				s.AllianceLevel = alliance.Level
+			})
+		}
+
+		// 二级主殿和一级聚灵阵两小时产出 140 灵石，沿用存档里的五级加成会多发 21。
+		const path = "/api/game/wendao/sect/market"
+		require.NoError(t, model.LeaveSectAlliance(seller.user.Id, seller.user.Id, syncSectAllianceBossSave))
+		require.Equal(t, 5, sectOf(t, seller).AllianceLevel)
+		listed := seller.ok(http.MethodPost, path+"/list", map[string]any{"goods": "pill_heal", "count": 1, "price": 100})
+		require.Len(t, listed["mine"], 1)
+		listedSect := sectOf(t, seller)
+		assert.Zero(t, listedSect.AllianceLevel)
+		assert.Equal(t, 140, listedSect.Res.Stone)
+
+		require.NoError(t, model.LeaveSectAlliance(buyer.user.Id, buyer.user.Id, syncSectAllianceBossSave))
+		require.Equal(t, 5, sectOf(t, buyer).AllianceLevel)
+		id := listed["mine"].([]any)[0].(map[string]any)["id"]
+		buyer.ok(http.MethodPost, path+"/buy", map[string]any{"id": id})
+		boughtSect := sectOf(t, buyer)
+		assert.Zero(t, boughtSect.AllianceLevel)
+		assert.Equal(t, 140-100, boughtSect.Res.Stone)
+		assert.Equal(t, 140+95, sectOf(t, seller).Res.Stone)
+	})
 }
 
 // 万宝阁器魂交易：要求买卖双方均已创建主角；支持挂单押出 Hero.Essence、5% 灵石抽成原子结算、以及撤单/过期返还 Hero.Essence。

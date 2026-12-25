@@ -46,9 +46,16 @@ type WendaoListing struct {
 }
 
 // CreateWendaoListing 挂一单：take 从卖家存档里取出货物(与挂单在同一个事务里)，卖家同时挂着的单(含过期没取回的)不能超过 maxOpen。
-func CreateWendaoListing(listing *WendaoListing, maxOpen int, take func(data string) (string, error)) error {
+func CreateWendaoListing(listing *WendaoListing, maxOpen int, take func(data string, allianceLevel int) (string, error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := updateGameSaveTx(tx, listing.SellerId, sectGameKey, take); err != nil {
+		if _, err := updateGameSaveTx(tx, listing.SellerId, sectGameKey, func(data string) (string, error) {
+			// 退盟也锁存档，拿到锁后再读取结算产出所用的等级。
+			level, err := getSectAllianceLevelTx(tx, listing.SellerId)
+			if err != nil {
+				return "", err
+			}
+			return take(data, level)
+		}); err != nil {
 			return err
 		}
 		// 卖家存档已经锁住：同一位卖家的几次挂单在这里依次进行，数到的单数是准的。
@@ -99,7 +106,7 @@ func CancelWendaoListing(id int, sellerId int, put func(data string, listing *We
 
 // BuyWendaoListing 买下一单：trade 拿到卖家与买家的存档，扣买家的灵石、给买家货物、给卖家灵石，返回两份新存档与抽走的灵石。
 // 已经卖掉、撤下、过期或者指名给别人的单返回 ErrWendaoListingGone，自己的单返回 ErrWendaoListingOwn。
-func BuyWendaoListing(id int, buyerId int, trade func(sellerData string, buyerData string, listing *WendaoListing) (string, string, int64, error)) (*WendaoListing, error) {
+func BuyWendaoListing(id int, buyerId int, trade func(sellerData string, buyerData string, listing *WendaoListing, buyerAllianceLevel int) (string, string, int64, error)) (*WendaoListing, error) {
 	var listing *WendaoListing
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var err error
@@ -115,9 +122,13 @@ func BuyWendaoListing(id int, buyerId int, trade func(sellerData string, buyerDa
 		}
 		var tax int64
 		err = updateTwoGameSavesTx(tx, listing.SellerId, buyerId, sectGameKey, func(sellerData string, buyerData string) (string, string, error) {
+			// 双方存档已按玩家编号锁齐，只有买家需要结算产出。
+			level, err := getSectAllianceLevelTx(tx, buyerId)
+			if err != nil {
+				return "", "", err
+			}
 			var seller, buyer string
-			var err error
-			seller, buyer, tax, err = trade(sellerData, buyerData, listing)
+			seller, buyer, tax, err = trade(sellerData, buyerData, listing, level)
 			return seller, buyer, err
 		})
 		if err != nil {

@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button, InputNumber, Select, Tag } from '@douyinfe/semi-ui';
 import { ArrowUpDown, Gift, History, Package, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +75,11 @@ function referenceUnitPrice(goods, listings = []) {
   return BASE_UNIT_PRICE[goods] || 10;
 }
 
+// 交易金额保留每一颗灵石，库存和货物数量仍可简写。
+function formatPrice(value) {
+  return Number(value).toLocaleString();
+}
+
 // 一单：货物与数量、单价与总价、谁挂的、还剩多久；action 是右边的按钮。
 const ListingRow = ({ row, view, children, note }) => {
   const { t } = useTranslation();
@@ -82,7 +93,7 @@ const ListingRow = ({ row, view, children, note }) => {
         </strong>
         <span className='sc-chip is-stone'>
           {row.price > 0
-            ? t('{{price}} 灵石', { price: formatAmount(row.price) })
+            ? t('{{price}} 灵石', { price: formatPrice(row.price) })
             : t('赠送')}
         </span>
         {row.price > 0 && row.count > 1 && (
@@ -130,6 +141,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
     { key: 'high', label: t('偏高 +15%'), value: clampPrice(refTotal * 1.15) },
   ];
   const valid =
+    view.mine.length < rules.max_listings &&
     !needsHero &&
     count >= good.min &&
     count <= Math.min(good.max, have) &&
@@ -204,7 +216,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
             disabled={busy}
             onClick={() => setPrice(preset.value)}
           >
-            {preset.label}（{formatAmount(preset.value)}）
+            {preset.label}（{formatPrice(preset.value)}）
           </Button>
         ))}
         {target > 0 && (
@@ -222,8 +234,8 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
         <span className='sc-muted'>
           {price > 0
             ? t('成交后得灵石 {{n}}（抽成 {{tax}}）', {
-                n: formatAmount(price - tax),
-                tax: formatAmount(tax),
+                n: formatPrice(price - tax),
+                tax: formatPrice(tax),
               })
             : target > 0
               ? t('0 灵石就是赠送')
@@ -255,7 +267,7 @@ const ListingForm = ({ view, sect, busy, act, friends }) => {
 };
 
 // 万宝阁页。post 是宗门页的请求(共用忙碌状态与错误提示)，onSect 收下操作之后的最新宗门。
-const Market = ({ sect, busy, post, onSect }) => {
+const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const [view, setView] = useState(null);
@@ -265,16 +277,31 @@ const Market = ({ sect, busy, post, onSect }) => {
   const [page, setPage] = useState(0);
   const [friends, setFriends] = useState([]);
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 0;
+  const now = sharedNow ?? view?.now;
+  const lastExpiryRefresh = useRef(0);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     const query = new URLSearchParams({ page: String(page) });
     if (goods) query.set('goods', goods);
     const response = await gameGet(`/api/game/wendao/sect/market?${query}`, t);
-    if (response.data) setView(response.data);
+    if (response.data && seq === loadSeq.current) setView(response.data);
   }, [goods, page, t]);
   useEffect(() => {
     load();
   }, [load]);
+  // 同一秒到期的单合并刷新。过期未取回的单会留在快照里，旧响应也不能触发重复请求。
+  useEffect(() => {
+    if (!view || busy) return;
+    const since = Math.max(view.now, lastExpiryRefresh.current);
+    const expired = [view.listings, view.offers, view.mine].some((rows) =>
+      rows.some((row) => row.expires_at > since && row.expires_at <= now),
+    );
+    if (!expired) return;
+    lastExpiryRefresh.current = now;
+    load();
+  }, [busy, load, now, view]);
   useEffect(() => {
     gameGet('/api/game/wendao/sect/garden/neighbors', t).then((response) =>
       setFriends(response.data?.neighbors || []),
@@ -293,6 +320,8 @@ const Market = ({ sect, busy, post, onSect }) => {
       return;
     }
     playSound(action === 'buy' ? 'coin' : 'click');
+    // 操作前发出的刷新不能覆盖成交、挂出或取回后的新快照。
+    loadSeq.current++;
     setView({ ...data, page: 0 });
     setPage(0);
     if (data.sect) onSect(data.sect);
@@ -324,12 +353,36 @@ const Market = ({ sect, busy, post, onSect }) => {
 
   if (!view) return null;
   const rules = view.rules;
-  const now = view.now;
   const canTrade = hall >= rules.min_hall;
   const stone = sect.res?.stone || 0;
   const filteredGoodsOptions = rules.goods.filter(
     (g) => category === 'all' || goodsCategory(g.key) === category,
   );
+  const renderBuyRow = (row) => {
+    const expired = row.expires_at <= now;
+    const lockedEssence = row.goods === 'essence' && view.has_hero === false;
+    return (
+      <ListingRow key={row.id} row={row} view={view}>
+        <span className='sc-muted'>
+          {expired ? t('已过期') : formatLeft(row.expires_at - now, t)}
+        </span>
+        <Button
+          size='small'
+          theme='solid'
+          disabled={
+            busy || !canTrade || expired || stone < row.price || lockedEssence
+          }
+          onClick={() => act('buy', { id: row.id })}
+        >
+          {lockedEssence
+            ? t('需创主角')
+            : row.price > 0
+              ? t('买下')
+              : t('收下')}
+        </Button>
+      </ListingRow>
+    );
+  };
   return (
     <div className='sc-market'>
       <RuleList
@@ -353,30 +406,7 @@ const Market = ({ sect, busy, post, onSect }) => {
             <Gift size={16} />
             {t('道友指名给你')}
           </h4>
-          <div className='sc-listings'>
-            {view.offers.map((row) => {
-              const lockedEssence =
-                row.goods === 'essence' && view.has_hero === false;
-              return (
-                <ListingRow key={row.id} row={row} view={view}>
-                  <Button
-                    size='small'
-                    theme='solid'
-                    disabled={
-                      busy || !canTrade || stone < row.price || lockedEssence
-                    }
-                    onClick={() => act('buy', { id: row.id })}
-                  >
-                    {lockedEssence
-                      ? t('需创主角')
-                      : row.price > 0
-                        ? t('买下')
-                        : t('收下')}
-                  </Button>
-                </ListingRow>
-              );
-            })}
-          </div>
+          <div className='sc-listings'>{view.offers.map(renderBuyRow)}</div>
         </>
       )}
       <h4 className='sc-heading'>
@@ -440,27 +470,7 @@ const Market = ({ sect, busy, post, onSect }) => {
         <p className='sc-muted'>{t('现在没有人在卖')}</p>
       ) : (
         <div className='sc-listings' data-testid='market-listings'>
-          {visibleListings.map((row) => {
-            const lockedEssence =
-              row.goods === 'essence' && view.has_hero === false;
-            return (
-              <ListingRow key={row.id} row={row} view={view}>
-                <span className='sc-muted'>
-                  {formatLeft(row.expires_at - now, t)}
-                </span>
-                <Button
-                  size='small'
-                  theme='solid'
-                  disabled={
-                    busy || !canTrade || stone < row.price || lockedEssence
-                  }
-                  onClick={() => act('buy', { id: row.id })}
-                >
-                  {lockedEssence ? t('需创主角') : t('买下')}
-                </Button>
-              </ListingRow>
-            );
-          })}
+          {visibleListings.map(renderBuyRow)}
         </div>
       )}
       {(view.page > 0 || view.more) && (
@@ -574,13 +584,13 @@ const Market = ({ sect, busy, post, onSect }) => {
                           who: view.names[row.buyer_id] || row.buyer_id,
                           goods: name,
                           n: formatAmount(row.count),
-                          stone: formatAmount(row.price - row.tax),
+                          stone: formatPrice(row.price - row.tax),
                         })
                       : t('从{{who}}买到：{{goods}} ×{{n}}，花灵石 {{stone}}', {
                           who: view.names[row.seller_id] || row.seller_id,
                           goods: name,
                           n: formatAmount(row.count),
-                          stone: formatAmount(row.price),
+                          stone: formatPrice(row.price),
                         })}
                 </li>
               );
