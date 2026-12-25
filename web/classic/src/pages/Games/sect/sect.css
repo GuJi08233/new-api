@@ -1926,8 +1926,61 @@
   margin-top: 10px;
 }
 
-.sc-alliance-name-input {
+.sc-alliance-name-input,
+.sc-alliance-notice-input,
+.sc-alliance-donation input,
+.sc-alliance-btn {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+  font: inherit;
+}
+
+.sc-alliance-name-input,
+.sc-alliance-notice-input,
+.sc-alliance-donation input {
   width: 100%;
+}
+
+.sc-alliance-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sc-alliance-btn.is-danger {
+  color: var(--wd-red, #b23a2a);
+  border-color: currentColor;
+}
+
+.sc-alliance-btn.is-solid {
+  color: #fff;
+  background: var(--wd-red, #b23a2a);
+  border-color: transparent;
+}
+
+.sc-alliance-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.sc-alliance-btn:enabled:hover {
+  filter: brightness(1.1);
+}
+
+.sc-alliance :is(button, input):focus-visible {
+  outline: 2px solid var(--wd-gold, #b07a22);
+  outline-offset: 2px;
 }
 
 .sc-alliance-notice {
@@ -2145,6 +2198,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 6px;
+}
+
+.sc-alliance-donation {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .sc-donate-input {

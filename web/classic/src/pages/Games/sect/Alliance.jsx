@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Input, InputNumber } from '@douyinfe/semi-ui';
 import { Crown, Flame, Gem, Gift, Lock, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
@@ -34,6 +33,7 @@ import AllianceBossPanel from './AllianceBossPanel';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
+import AllianceAstrolabePanel from './AllianceAstrolabePanel';
 
 // 没有入盟时：建一个仙盟，或者加入现有的仙盟。
 const AllianceList = ({ view, sect, busy, act }) => {
@@ -66,24 +66,25 @@ const AllianceList = ({ view, sect, busy, act }) => {
       />
       <h4 className='sc-heading'>{t('建立仙盟')}</h4>
       <div className='sc-alliance-create'>
-        <Input
+        <input
+          type='text'
           className='sc-alliance-name-input'
           value={name}
           maxLength={rules.name_max}
           placeholder={t('盟名，最多 {{n}} 个字', { n: rules.name_max })}
-          onChange={setName}
+          onChange={(event) => setName(event.target.value)}
         />
         <div className='sc-building-foot'>
           <CostChips cost={rules.create_cost} have={sect.res} />
           <span className='sc-spacer' />
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='sc-alliance-btn is-solid'
             disabled={busy || !name.trim() || hall < rules.min_hall}
             onClick={() => act('create', { name })}
           >
             {t('建立仙盟')}
-          </Button>
+          </button>
         </div>
       </div>
       {hall < rules.min_hall && (
@@ -114,14 +115,14 @@ const AllianceList = ({ view, sect, busy, act }) => {
                   )}
                 </span>
                 <span className='sc-spacer' />
-                <Button
-                  size='small'
-                  theme='solid'
+                <button
+                  type='button'
+                  className='sc-alliance-btn is-solid'
                   disabled={busy || full}
                   onClick={() => act('join', { id: alliance.id })}
                 >
                   {full ? t('已满员') : t('加入')}
-                </Button>
+                </button>
               </div>
               {alliance.notice && (
                 <p className='sc-muted sc-alliance-notice'>{alliance.notice}</p>
@@ -206,9 +207,13 @@ export const AllianceVaultShelf = ({
                   </span>
                 )}
                 <span className='sc-spacer' />
-                <Button
-                  size='small'
-                  theme={unlocked && !soldOut ? 'solid' : 'light'}
+                <button
+                  type='button'
+                  className={
+                    unlocked && !soldOut
+                      ? 'sc-alliance-btn is-solid'
+                      : 'sc-alliance-btn'
+                  }
                   disabled={disabled}
                   onClick={() => onBuy?.(entry.id)}
                 >
@@ -219,7 +224,7 @@ export const AllianceVaultShelf = ({
                       : needHero
                         ? t('需先创角')
                         : t('兑换')}
-                </Button>
+                </button>
               </div>
             </div>
           );
@@ -276,26 +281,24 @@ export const AllianceMemberList = ({
               </span>
               {!isMe && (
                 <span className='sc-ladder-actions'>
-                  <Button
-                    size='small'
-                    theme={assisted ? 'light' : 'solid'}
-                    className='sc-assist-btn'
-                    icon={<Sparkles size={12} />}
+                  <button
+                    type='button'
+                    className='sc-alliance-btn sc-assist-btn is-solid'
                     disabled={busy || assisted || assistExhausted}
                     onClick={() => onAssist?.(row.user_id)}
                   >
+                    <Sparkles size={12} aria-hidden />
                     {assisted ? t('已相助') : t('灵气相助')}
-                  </Button>
+                  </button>
                   {leader && (
-                    <Button
-                      size='small'
-                      type='danger'
-                      theme='borderless'
+                    <button
+                      type='button'
+                      className='sc-alliance-btn is-danger'
                       disabled={busy}
                       onClick={() => onKick?.(row.user_id)}
                     >
                       {t('请出')}
-                    </Button>
+                    </button>
                   )}
                 </span>
               )}
@@ -321,6 +324,8 @@ const AllianceHome = ({
   const confirm = useWendaoConfirm();
   const { alliance, member, boss } = view;
   const toast = useCallback((body) => act('banquet/toast', body), [act]);
+  const infuse = useCallback((body) => act('astrolabe/infuse', body), [act]);
+  const claimStar = useCallback((body) => act('astrolabe/claim', body), [act]);
   const leader = alliance.leader_id === view.self;
   const [notice, setNotice] = useState(alliance.notice || '');
   const [gift, setGift] = useState({ stone: 0, herb: 0, ore: 0 });
@@ -381,23 +386,26 @@ const AllianceHome = ({
       </div>
       {leader ? (
         <div className='sc-alliance-manage'>
-          <Input
+          <input
+            type='text'
+            className='sc-alliance-notice-input'
             value={notice}
             maxLength={view.rules.notice_max}
             placeholder={t('仙盟公告')}
-            onChange={setNotice}
+            onChange={(event) => setNotice(event.target.value)}
           />
           <div className='sc-building-foot'>
-            <Button
-              size='small'
+            <button
+              type='button'
+              className='sc-alliance-btn'
               disabled={busy || notice === (alliance.notice || '')}
               onClick={() => act('notice', { notice })}
             >
               {t('保存公告')}
-            </Button>
-            <Button
-              size='small'
-              theme='solid'
+            </button>
+            <button
+              type='button'
+              className='sc-alliance-btn is-solid'
               disabled={
                 busy ||
                 view.upgrade_cost <= 0 ||
@@ -415,7 +423,7 @@ const AllianceHome = ({
                     n: formatAmount(view.upgrade_cost),
                   })
                 : t('已满级')}
-            </Button>
+            </button>
           </div>
         </div>
       ) : (
@@ -438,6 +446,14 @@ const AllianceHome = ({
         onPublish={(body) => act('wish/publish', body)}
         onBoost={(body) => act('wish/boost', body)}
         onClaim={(body) => act('wish/claim', body)}
+        onRefresh={onRefresh}
+      />
+
+      <AllianceAstrolabePanel
+        astrolabe={view.astrolabe}
+        busy={busy}
+        onInfuse={infuse}
+        onClaim={claimStar}
         onRefresh={onRefresh}
       />
 
@@ -482,15 +498,14 @@ const AllianceHome = ({
           })}
         </span>
         <span className='sc-spacer' />
-        <Button
-          size='small'
-          theme='solid'
-          type='danger'
+        <button
+          type='button'
+          className='sc-alliance-btn is-danger is-solid'
           disabled={busy || attacked || boss.hp <= 0 || team.length === 0}
           onClick={() => act('attack', { team })}
         >
           {attacked ? t('今天已讨伐') : t('讨伐妖王')}
-        </Button>
+        </button>
       </div>
       {pending && (
         <div className='sc-building-foot sc-alliance-pending'>
@@ -506,14 +521,14 @@ const AllianceHome = ({
             </span>
           )}
           <span className='sc-spacer' />
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='sc-alliance-btn is-solid'
             disabled={busy}
             onClick={() => act('claim')}
           >
             {t('领取')}
-          </Button>
+          </button>
         </div>
       )}
 
@@ -521,21 +536,25 @@ const AllianceHome = ({
       <div className='sc-donate-card'>
         <div className='sc-donate-grid'>
           {['stone', 'herb', 'ore'].map((key) => (
-            <InputNumber
-              key={key}
-              className='sc-donate-input'
-              min={0}
-              max={sect.res[key] || 0}
-              precision={0}
-              value={gift[key]}
-              prefix={text.resources[key]}
-              onChange={(value) =>
-                setGift((previous) => ({
-                  ...previous,
-                  [key]: Number(value) || 0,
-                }))
-              }
-            />
+            <label key={key} className='sc-alliance-donation'>
+              {text.resources[key]}
+              <input
+                type='number'
+                inputMode='numeric'
+                min={0}
+                max={sect.res[key] || 0}
+                step={1}
+                value={gift[key]}
+                onChange={(event) => {
+                  const value = event.target.valueAsNumber;
+                  const amount = Math.min(
+                    sect.res[key] || 0,
+                    Math.max(0, Math.trunc(value || 0)),
+                  );
+                  setGift((previous) => ({ ...previous, [key]: amount }));
+                }}
+              />
+            </label>
           ))}
         </div>
         <div className='sc-building-foot'>
@@ -543,9 +562,9 @@ const AllianceHome = ({
             {t('折合 {{n}} 盟资（玄铁一份折 3 点）', { n: giftFunds })}
           </span>
           <span className='sc-spacer' />
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='sc-alliance-btn is-solid'
             disabled={busy || giftFunds <= 0}
             onClick={async () => {
               if (await act('donate', gift))
@@ -553,7 +572,7 @@ const AllianceHome = ({
             }}
           >
             {t('捐献')}
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -566,9 +585,13 @@ const AllianceHome = ({
           {refreshVault && (
             <div role='status'>
               {t('已兑换')}
-              <Button size='small' onClick={refreshVault}>
+              <button
+                type='button'
+                className='sc-alliance-btn'
+                onClick={refreshVault}
+              >
                 {t('刷新')}
-              </Button>
+              </button>
             </div>
           )}
           <AllianceVaultShelf
@@ -605,14 +628,14 @@ const AllianceHome = ({
       />
       <div className='sc-building-foot'>
         <span className='sc-spacer' />
-        <Button
-          size='small'
-          type='danger'
+        <button
+          type='button'
+          className='sc-alliance-btn is-danger'
           disabled={busy}
           onClick={() => confirmLeave(0)}
         >
           {t('退出仙盟')}
-        </Button>
+        </button>
       </div>
     </div>
   );
@@ -668,9 +691,12 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     async (action, body = {}) => {
       const banquet = action === 'banquet/toast';
       const wishAction = action.startsWith('wish/');
+      const astrolabe =
+        action === 'astrolabe/infuse' || action === 'astrolabe/claim';
       const idempotent =
         banquet ||
         wishAction ||
+        astrolabe ||
         action === 'donate' ||
         action === 'assist' ||
         action === 'attack' ||
@@ -690,6 +716,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         if (
           banquet ||
           wishAction ||
+          astrolabe ||
           action === 'leave' ||
           action === 'upgrade' ||
           action === 'bounty/claim'
@@ -733,6 +760,35 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
             return next;
           });
         }
+      } else if (astrolabe) {
+        if (
+          data.alliance_id !== view.alliance.id ||
+          data.astrolabe?.week !== view.astrolabe?.week ||
+          data.astrolabe?.day !== view.astrolabe?.day
+        ) {
+          await load();
+        } else {
+          // 重放也使用服务器返回的贡献余额，避免重复累加或藏宝库仍显示旧余额。
+          setView((current) => {
+            if (current.alliance?.id !== data.alliance_id) return current;
+            const contribution =
+              data.member_contribution ?? current.member.contribution;
+            const members = current.members
+              .map((row) =>
+                row.user_id === current.self ? { ...row, contribution } : row,
+              )
+              .sort(
+                (a, b) =>
+                  b.contribution - a.contribution || a.joined_at - b.joined_at,
+              );
+            return {
+              ...current,
+              astrolabe: data.astrolabe,
+              member: { ...current.member, contribution },
+              members,
+            };
+          });
+        }
       } else if (data.refresh_required) {
         // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
         setRefreshRequired(true);
@@ -746,7 +802,8 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       if (data.events?.length) onEvents(data.events);
       if (
         action === 'assist' ||
-        ((banquet || wishAction || action === 'bounty/claim') && !data.replayed)
+        ((banquet || wishAction || astrolabe || action === 'bounty/claim') &&
+          !data.replayed)
       ) {
         playSound('win');
       } else if (action === 'vault/buy') {

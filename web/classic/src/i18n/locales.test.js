@@ -3110,3 +3110,53 @@ test('Sect Merit Stele has matching titles, reward variables and translations in
     }
   }
 });
+
+test('仙盟星盘的七语言尾部键一致且非中文译文不残留中文', () => {
+  const keys = [
+    'title',
+    'subtitle',
+    'week',
+    'progress',
+    'points',
+    'infuse',
+    'infused',
+    'dailyReward',
+    'tier',
+    'reached',
+    'claimed',
+    'claim',
+    'reward',
+    'todayDone',
+    'todayHint',
+    'refresh',
+  ].map((key) => `wendao.astrolabe.${key}`);
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const context = `${lang} · wendao.astrolabe`;
+    expect(
+      all.filter((key) => key.startsWith('wendao.astrolabe.')).sort(),
+      context,
+    ).toEqual([...keys].sort());
+    expect(
+      keys.every((key) => all.indexOf(key) > all.indexOf(GAME_END_KEY)),
+      context,
+    ).toBe(true);
+    for (const key of keys) {
+      const value = translation[key];
+      expect(typeof value, `${lang} · ${key}`).toBe('string');
+      expect(value.trim().length, `${lang} · ${key}`).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), `${lang} · ${key}`).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(
+        value.replace(INTERPOLATION_RE, ''),
+        `${lang} · ${key}`,
+      ).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, `${lang} · ${key}`).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

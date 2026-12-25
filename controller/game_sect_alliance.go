@@ -97,6 +97,12 @@ func sectAllianceWishNow() model.SectAllianceTime {
 	return model.SectAllianceTime{Now: at.Unix(), Day: at.UTC().Format(time.DateOnly), Week: sectAllianceWeekAt(at)}
 }
 
+// sectAllianceAstrolabeNow 使用 UTC 日与 ISO 周，星盘不随服务器本地时区切换。
+func sectAllianceAstrolabeNow() model.SectAllianceTime {
+	at := wendaoNow().UTC()
+	return model.SectAllianceTime{Now: at.Unix(), Day: wendao.AllianceAstrolabeDay(at), Week: wendao.AllianceAstrolabeWeek(at)}
+}
+
 // respondAllianceError 把仙盟与宗门规则的错误写成响应。
 func respondAllianceError(c *gin.Context, err error) {
 	switch {
@@ -221,6 +227,11 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	alliance, member, save := snapshot.alliance, snapshot.member, snapshot.save
 	day := model.GameCenterDay(snapshot.at)
 	view["banquet"] = wendao.ReadAllianceBanquet(alliance.BanquetState, day).View(save.Sect, alliance.Level)
+	astrolabeAt := snapshot.at.UTC()
+	astrolabeWeek := wendao.AllianceAstrolabeWeek(astrolabeAt)
+	view["astrolabe"] = save.Sect.AllianceAstrolabeView(wendao.AllianceAstrolabeState{
+		Week: alliance.AstrolabeWeek, Points: alliance.AstrolabePoints,
+	}, astrolabeWeek, wendao.AllianceAstrolabeDay(astrolabeAt))
 	// 页面上按本周显示：还没换周的仙盟，周 Boss 视同已经换过(满血、等级按上周是否击杀、轮换新机制)，成员的本周伤害与目标视同清零。
 	// 时钟回拨时重放仍展示已经保存的进度。藏宝库独立按服务器周次读取。
 	serverWeek := sectAllianceWeekAt(snapshot.at)
@@ -984,4 +995,89 @@ func claimSectAllianceWish(c *gin.Context) {
 	}
 	result, err := model.ClaimSectAllianceWish(c.GetInt("id"), req.ExpectedDay, req.RequestId, sum, sectAllianceWishNow)
 	respondSectAllianceWish(c, result, err)
+}
+
+// infuseSectAllianceAstrolabe 每个 UTC 日注灵一次，奖励宗门灵石与仙盟贡献。
+func infuseSectAllianceAstrolabe(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedDay  string `json:"expected_day"`
+		ExpectedWeek string `json:"expected_week"`
+		RequestId    string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedDay == "" || req.ExpectedWeek == "" || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	sum, err := wendaoRequestSum("alliance_astrolabe_infuse", struct {
+		ExpectedDay  string `json:"expected_day"`
+		ExpectedWeek string `json:"expected_week"`
+	}{req.ExpectedDay, req.ExpectedWeek})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.InfuseSectAllianceAstrolabe(c.GetInt("id"), req.ExpectedDay, req.ExpectedWeek, req.RequestId, sum, sectAllianceAstrolabeNow)
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	respondSectAllianceAstrolabe(c, result)
+}
+
+// claimSectAllianceAstrolabe 单领绑定档位，合领绑定页面星辉数。
+// 通用收据过期或被挤出后，旧合领请求也不能领走后来才解锁的档位。
+func claimSectAllianceAstrolabe(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		ExpectedWeek   string `json:"expected_week"`
+		Tier           *int   `json:"tier"`
+		ExpectedPoints *int   `json:"expected_points"`
+		RequestId      string `json:"request_id"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.ExpectedWeek == "" || strings.TrimSpace(req.RequestId) == "" ||
+		(req.Tier != nil && (*req.Tier < -1 || *req.Tier >= wendao.AllianceAstrolabeTierCount)) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	tier := -1
+	if req.Tier != nil {
+		tier = *req.Tier
+	}
+	if (tier == -1) != (req.ExpectedPoints != nil) || (req.ExpectedPoints != nil && *req.ExpectedPoints < 0) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	claim := model.SectAllianceAstrolabeClaim{Tier: tier, ExpectedPoints: req.ExpectedPoints}
+	sum, err := wendaoRequestSum("alliance_astrolabe_claim", struct {
+		ExpectedWeek string `json:"expected_week"`
+		model.SectAllianceAstrolabeClaim
+	}{req.ExpectedWeek, claim})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.ClaimSectAllianceAstrolabe(c.GetInt("id"), req.ExpectedWeek, claim, req.RequestId, sum, sectAllianceAstrolabeNow)
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	respondSectAllianceAstrolabe(c, result)
+}
+
+func respondSectAllianceAstrolabe(c *gin.Context, result *model.SectAllianceAstrolabeResult) {
+	// 与仙盟宴席一致，离线产出只在已提交的快照上预览。
+	result.Sect.AllianceLevel = result.AllianceLevel
+	result.Sect.Tick(result.Now)
+	common.ApiSuccess(c, gin.H{
+		"alliance_id": result.AllianceId, "astrolabe": result.Astrolabe,
+		"member_contribution": result.MemberContribution,
+		"sect":                result.Sect.ViewForUser(c.GetInt("id"), result.Now),
+		"replayed":            result.Replayed, "events": result.Events,
+		"astrolabe_contribution": result.Contribution,
+	})
 }

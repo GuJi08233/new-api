@@ -13889,6 +13889,22 @@
     "wendao.meritStele.reset": "毎日 00:00 UTC に更新",
     "wendao.meritStele.claim": "俸禄を受け取る",
     "wendao.meritStele.claimed": "本日受取済み",
-    "wendao.meritStele.full": "霊石か霊草の保管枠を空けてください。"
+    "wendao.meritStele.full": "霊石か霊草の保管枠を空けてください。",
+    "wendao.astrolabe.title": "ギルドのアストロラーベ",
+    "wendao.astrolabe.subtitle": "みんなでほしのひかりをあつめて、こんしゅうのひせきをてらそう",
+    "wendao.astrolabe.week": "ウィーク {{week}}",
+    "wendao.astrolabe.progress": "ほしのひかりのゲージ",
+    "wendao.astrolabe.points": "ギルドのほしのひかり",
+    "wendao.astrolabe.infuse": "ひかりをチャージ",
+    "wendao.astrolabe.infused": "きょうはチャージずみ",
+    "wendao.astrolabe.dailyReward": "れいせき +{{stone}} · めいせい +{{rep}} · こうけんポイント +{{contribution}}",
+    "wendao.astrolabe.tier": "{{n}} ポイントのギフト",
+    "wendao.astrolabe.reached": "クリア",
+    "wendao.astrolabe.claimed": "うけとりずみ",
+    "wendao.astrolabe.claim": "うけとる",
+    "wendao.astrolabe.reward": "れいせき +{{stone}} · やくそう +{{herb}} · こうけんポイント +{{contribution}}",
+    "wendao.astrolabe.todayDone": "きょうのチャージはおわりです。またあした！",
+    "wendao.astrolabe.todayHint": "UTCで1にち1かい、ただでチャージできます。こんしゅうチャージすると、アンロックしたギフトをうけとれます。",
+    "wendao.astrolabe.refresh": "アストロラーベをこうしん"
   }
 }

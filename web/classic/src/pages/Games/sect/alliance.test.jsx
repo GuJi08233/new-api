@@ -598,7 +598,7 @@ describe('仙盟周首领机制与协作目标', () => {
   });
 });
 
-async function renderAlliance(confirm) {
+async function renderAlliance(confirm, sect = { res: {}, disciples: [] }) {
   const { act, create } = await import('react-test-renderer');
   const { default: Alliance } = await import('./Alliance');
   const { gamePost } = await import('../common/api');
@@ -617,7 +617,7 @@ async function renderAlliance(confirm) {
           <WendaoConfirmContext.Provider value={confirm}>
             <SectTextProvider>
               <Alliance
-                sect={{ res: {}, disciples: [] }}
+                sect={sect}
                 post={async (url, body, send = gamePost) =>
                   (await send(url, body, t)).data
                 }
@@ -846,5 +846,210 @@ test('祈愿使用独立 UTC 日期和请求号，轻量响应保留仙盟并同
     rendered?.unmount();
     get.mockRestore();
     post.mockRestore();
+
+test('星盘注灵和领取携带 UTC 周期及请求编号，重放同步贡献，过期请求刷新页面', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const path = '/api/game/wendao/sect/alliance/astrolabe';
+  const chart = {
+    week: '2027-W01',
+    day: '2027-01-04',
+    points: 2,
+    target: 15,
+    tiers: [{ target: 3, reached: false, claimed: false }],
+  };
+  const view = {
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    day: '2027-01-03',
+    week: '2026-W53',
+    member: { contribution: 5 },
+    members: [
+      { user_id: 2, contribution: 15 },
+      { user_id: 1, contribution: 5 },
+    ],
+    names: { 1: '松风', 2: '云岫' },
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 0, max_hp: 100 },
+    vault: [
+      {
+        id: 'vault_qi',
+        kind: 'pill',
+        item: 'qi',
+        amount: 1,
+        cost: 20,
+        weekly_limit: 1,
+        unlocked: true,
+      },
+    ],
+    astrolabe: chart,
+  };
+  const infused = {
+    ...chart,
+    points: 3,
+    infused: true,
+    participated: true,
+    tiers: [{ target: 3, reached: true, claimable: true, claimed: false }],
+  };
+  const claimed = {
+    ...infused,
+    tiers: [{ target: 3, reached: true, claimable: false, claimed: true }],
+  };
+  const response = (data) => ({ data: { success: true, data } });
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce(response(view))
+    .mockResolvedValueOnce(
+      response({
+        ...view,
+        astrolabe: { ...chart, day: '2027-01-11', week: '2027-W02' },
+      }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        ...view,
+        astrolabe: {
+          ...chart,
+          day: '2027-01-12',
+          week: '2027-W02',
+          infused: true,
+        },
+      }),
+    );
+  const post = spyOn(API, 'post')
+    .mockResolvedValueOnce(
+      response({ alliance_id: 7, astrolabe: infused, member_contribution: 11 }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        alliance_id: 7,
+        astrolabe: claimed,
+        member_contribution: 21,
+        astrolabe_contribution: 0,
+        replayed: true,
+      }),
+    )
+    .mockResolvedValueOnce({ data: { success: false, message: '状态已变化' } });
+  let rendered;
+  try {
+    rendered = await renderAlliance();
+    const button = (name) =>
+      rendered.root.findByProps({ className: 'sc-astrolabe-' + name });
+    const shelf = () => rendered.root.findByType(AllianceVaultShelf);
+    await act(async () => {
+      await button('action').props.onClick();
+    });
+    expect(post.mock.calls[0].slice(0, 2)).toEqual([
+      path + '/infuse',
+      {
+        expected_day: chart.day,
+        expected_week: chart.week,
+        request_id: expect.any(String),
+      },
+    ]);
+    expect(shelf().props.contribution).toBe(11);
+    expect(button('claim').props.disabled).toBe(false);
+    await act(async () => {
+      await button('claim').props.onClick();
+    });
+    expect(post.mock.calls[1].slice(0, 2)).toEqual([
+      path + '/claim',
+      {
+        expected_week: chart.week,
+        tier: 0,
+        request_id: expect.any(String),
+      },
+    ]);
+    expect(post.mock.calls[0][1].request_id).not.toBe(
+      post.mock.calls[1][1].request_id,
+    );
+    expect(button('claim').props.disabled).toBe(true);
+    expect(shelf().props.contribution).toBe(21);
+    expect(
+      rendered.root.findByType(AllianceMemberList).props.members[0],
+    ).toEqual({ user_id: 1, contribution: 21 });
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await button('refresh').props.onClick();
+    });
+    await act(async () => {
+      await button('action').props.onClick();
+    });
+    expect(post.mock.calls[2][1].expected_week).toBe('2027-W02');
+    expect(button('action').props.disabled).toBe(true);
+    expect(get).toHaveBeenCalledTimes(3);
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});
+
+test('原生盟名和捐献控件保留建盟与整数库存限制', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const rules = {
+    min_hall: 2,
+    name_max: 12,
+    create_cost: {},
+    bonus_per_level: 0.03,
+  };
+  const view = {
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 1 },
+    member: { contribution: 0 },
+    members: [],
+    rules,
+    boss: { level: 1, hp: 0, max_hp: 100 },
+  };
+  const get = spyOn(API, 'get').mockResolvedValueOnce({
+    data: { success: true, data: { list: [], rules } },
+  });
+  const post = spyOn(API, 'post').mockResolvedValue({
+    data: { success: true, data: view },
+  });
+  let rendered;
+  try {
+    rendered = await renderAlliance(mock(), {
+      res: { stone: 11, herb: 5, ore: 3 },
+      disciples: [],
+      buildings: [{ key: 'hall', level: 2 }],
+    });
+    const button = (label) =>
+      rendered.root
+        .findAllByType('button')
+        .find((node) => node.children.join('') === label);
+    expect(button('建立仙盟').props.disabled).toBe(true);
+    act(() =>
+      rendered.root
+        .findByProps({ className: 'sc-alliance-name-input' })
+        .props.onChange({ target: { value: '星河盟' } }),
+    );
+    await act(async () => {
+      await button('建立仙盟').props.onClick();
+    });
+    expect(post.mock.calls[0][1]).toEqual({ name: '星河盟' });
+    const fields = rendered.root.findAllByProps({ type: 'number' });
+    expect(fields).toHaveLength(3);
+    act(() => {
+      [90, -2, 2.5].forEach((valueAsNumber, index) =>
+        fields[index].props.onChange({ target: { valueAsNumber } }),
+      );
+    });
+    await act(async () => {
+      await button('捐献').props.onClick();
+    });
+    expect(post.mock.calls[1][1]).toMatchObject({
+      stone: 11,
+      herb: 0,
+      ore: 2,
+      request_id: expect.any(String),
+    });
+    expect(button('捐献').props.disabled).toBe(true);
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
   }
 });

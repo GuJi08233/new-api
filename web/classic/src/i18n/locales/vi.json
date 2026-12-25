@@ -14417,6 +14417,22 @@
     "wendao.meritStele.reset": "Làm mới mỗi ngày lúc 00:00 UTC",
     "wendao.meritStele.claim": "Nhận bổng lộc",
     "wendao.meritStele.claimed": "Hôm nay đã nhận",
-    "wendao.meritStele.full": "Hãy chừa chỗ cho linh thạch hoặc linh thảo trước khi nhận."
+    "wendao.meritStele.full": "Hãy chừa chỗ cho linh thạch hoặc linh thảo trước khi nhận.",
+    "wendao.astrolabe.title": "Tinh bàn tiên minh",
+    "wendao.astrolabe.subtitle": "Đồng lòng thắp bia tinh huy tuần này",
+    "wendao.astrolabe.week": "Tuần {{week}}",
+    "wendao.astrolabe.progress": "Tiến độ tinh huy",
+    "wendao.astrolabe.points": "Tinh huy toàn minh",
+    "wendao.astrolabe.infuse": "Rót tinh huy",
+    "wendao.astrolabe.infused": "Đã rót hôm nay",
+    "wendao.astrolabe.dailyReward": "Linh thạch +{{stone}} · danh vọng +{{rep}} · cống hiến +{{contribution}}",
+    "wendao.astrolabe.tier": "Quà tinh huy {{n}} điểm",
+    "wendao.astrolabe.reached": "Đã đạt",
+    "wendao.astrolabe.claimed": "Đã nhận",
+    "wendao.astrolabe.claim": "Nhận",
+    "wendao.astrolabe.reward": "Linh thạch +{{stone}} · linh thảo +{{herb}} · cống hiến +{{contribution}}",
+    "wendao.astrolabe.todayDone": "Tia lửa hôm nay đã vào tinh bàn. Hẹn ngày mai.",
+    "wendao.astrolabe.todayHint": "Mỗi ngày (UTC) được rót miễn phí một lần. Rót trong tuần này để nhận quà đã mở khóa.",
+    "wendao.astrolabe.refresh": "Làm mới tinh bàn"
   }
 }

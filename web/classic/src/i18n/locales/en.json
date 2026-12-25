@@ -14043,6 +14043,22 @@
     "wendao.meritStele.reset": "Resets daily at 00:00 UTC",
     "wendao.meritStele.claim": "Claim stipend",
     "wendao.meritStele.claimed": "Claimed today",
-    "wendao.meritStele.full": "Make room for stones or herbs before claiming."
+    "wendao.meritStele.full": "Make room for stones or herbs before claiming.",
+    "wendao.astrolabe.title": "Alliance Astrolabe",
+    "wendao.astrolabe.subtitle": "Gather starlight together to illuminate this week’s stele",
+    "wendao.astrolabe.week": "Week {{week}}",
+    "wendao.astrolabe.progress": "Starlight progress",
+    "wendao.astrolabe.points": "Alliance starlight",
+    "wendao.astrolabe.infuse": "Infuse starlight",
+    "wendao.astrolabe.infused": "Infused today",
+    "wendao.astrolabe.dailyReward": "Spirit stones +{{stone}} · reputation +{{rep}} · contribution +{{contribution}}",
+    "wendao.astrolabe.tier": "Gift at {{n}} starlight",
+    "wendao.astrolabe.reached": "Reached",
+    "wendao.astrolabe.claimed": "Claimed",
+    "wendao.astrolabe.claim": "Claim",
+    "wendao.astrolabe.reward": "Spirit stones +{{stone}} · herbs +{{herb}} · contribution +{{contribution}}",
+    "wendao.astrolabe.todayDone": "Today’s spark is in the chart. Return tomorrow.",
+    "wendao.astrolabe.todayHint": "Infuse for free once per UTC day. Infuse this week to claim unlocked gifts.",
+    "wendao.astrolabe.refresh": "Refresh astrolabe"
   }
 }

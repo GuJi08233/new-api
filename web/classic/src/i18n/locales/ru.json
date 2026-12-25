@@ -13949,6 +13949,22 @@
     "wendao.meritStele.reset": "Обновление ежедневно в 00:00 UTC",
     "wendao.meritStele.claim": "Забрать жалованье",
     "wendao.meritStele.claimed": "Уже получено",
-    "wendao.meritStele.full": "Освободите место для камней или трав."
+    "wendao.meritStele.full": "Освободите место для камней или трав.",
+    "wendao.astrolabe.title": "Астролябия союза",
+    "wendao.astrolabe.subtitle": "Вместе зажжём стелу звёздного сияния этой недели",
+    "wendao.astrolabe.week": "Неделя {{week}}",
+    "wendao.astrolabe.progress": "Прогресс сияния",
+    "wendao.astrolabe.points": "Сияние союза",
+    "wendao.astrolabe.infuse": "Внести сияние",
+    "wendao.astrolabe.infused": "Сегодня уже внесено",
+    "wendao.astrolabe.dailyReward": "Духовные камни +{{stone}} · репутация +{{rep}} · вклад +{{contribution}}",
+    "wendao.astrolabe.tier": "Дар за {{n}} сияния",
+    "wendao.astrolabe.reached": "Достигнуто",
+    "wendao.astrolabe.claimed": "Получено",
+    "wendao.astrolabe.claim": "Получить",
+    "wendao.astrolabe.reward": "Духовные камни +{{stone}} · травы +{{herb}} · вклад +{{contribution}}",
+    "wendao.astrolabe.todayDone": "Искра дня уже в круге. Возвращайтесь завтра.",
+    "wendao.astrolabe.todayHint": "Раз в сутки по UTC можно бесплатно внести сияние. Внесите его на этой неделе, чтобы получить доступные дары.",
+    "wendao.astrolabe.refresh": "Обновить астролябию"
   }
 }

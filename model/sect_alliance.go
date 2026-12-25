@@ -48,26 +48,28 @@ var (
 // SectAlliance 是一个仙盟。Week 是周 Boss 所在的周(例如 2026-W44)，换周时按上周是否击杀决定新 Boss 的等级、回满血、重置
 // 阶段位图并快照本周轮换的首领机制(BossKind)。
 type SectAlliance struct {
-	Id            int    `json:"id" gorm:"index:idx_sect_alliance_rank,priority:3"`
-	Name          string `json:"name" gorm:"type:varchar(64);uniqueIndex"`
-	LeaderId      int    `json:"leader_id" gorm:"index"`
-	Level         int    `json:"level" gorm:"index;index:idx_sect_alliance_rank,priority:1,sort:desc;not null;default:1"`
-	Funds         int64  `json:"funds" gorm:"type:bigint;not null;default:0"`
-	Members       int    `json:"members" gorm:"index:idx_sect_alliance_rank,priority:2,sort:desc;not null;default:0"`
-	Notice        string `json:"notice" gorm:"type:varchar(255)"`
-	Week          string `json:"week" gorm:"type:varchar(10)"`
-	BossKind      string `json:"boss_kind" gorm:"type:varchar(32)"`
-	BossLevel     int    `json:"boss_level" gorm:"not null;default:1"`
-	BossHp        int64  `json:"boss_hp" gorm:"type:bigint;not null;default:0"`
-	BossMaxHp     int64  `json:"boss_max_hp" gorm:"type:bigint;not null;default:0"`
-	BossStageMask int    `json:"boss_stage_mask" gorm:"not null;default:0"`
-	BossLog       string `json:"-" gorm:"type:text"`
-	BountyState   string `json:"-" gorm:"type:text"`
-	BanquetState  string `json:"-" gorm:"type:text"`
-	WishState     string `json:"-" gorm:"type:text"`
-	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
-	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
-	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
+	Id              int    `json:"id" gorm:"index:idx_sect_alliance_rank,priority:3"`
+	Name            string `json:"name" gorm:"type:varchar(64);uniqueIndex"`
+	LeaderId        int    `json:"leader_id" gorm:"index"`
+	Level           int    `json:"level" gorm:"index;index:idx_sect_alliance_rank,priority:1,sort:desc;not null;default:1"`
+	Funds           int64  `json:"funds" gorm:"type:bigint;not null;default:0"`
+	Members         int    `json:"members" gorm:"index:idx_sect_alliance_rank,priority:2,sort:desc;not null;default:0"`
+	Notice          string `json:"notice" gorm:"type:varchar(255)"`
+	Week            string `json:"week" gorm:"type:varchar(10)"`
+	BossKind        string `json:"boss_kind" gorm:"type:varchar(32)"`
+	BossLevel       int    `json:"boss_level" gorm:"not null;default:1"`
+	BossHp          int64  `json:"boss_hp" gorm:"type:bigint;not null;default:0"`
+	BossMaxHp       int64  `json:"boss_max_hp" gorm:"type:bigint;not null;default:0"`
+	BossStageMask   int    `json:"boss_stage_mask" gorm:"not null;default:0"`
+	BossLog         string `json:"-" gorm:"type:text"`
+	BountyState     string `json:"-" gorm:"type:text"`
+	BanquetState    string `json:"-" gorm:"type:text"`
+	WishState       string `json:"-" gorm:"type:text"`
+	AstrolabeWeek   string `json:"-" gorm:"type:varchar(10)"`
+	AstrolabePoints int    `json:"-" gorm:"not null;default:0"`
+	BossKills       int    `json:"boss_kills" gorm:"not null;default:0"`
+	CreatedAt       int64  `json:"created_at" gorm:"bigint"`
+	UpdatedAt       int64  `json:"updated_at" gorm:"bigint"`
 
 	// BossStages 按周保存达成每一档时的首领等级与奖励，不对外暴露内部结算数据。
 	BossStages allianceStageWeeks `json:"-" gorm:"type:text"`
@@ -672,7 +674,10 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 			return ErrSectAllianceNotLeader
 		}
 		member, err := lockAllianceMember(tx, target)
-		if err != nil || member.AllianceId != allianceId {
+		if err != nil {
+			return err
+		}
+		if member.AllianceId != allianceId {
 			return ErrSectAllianceNotMember
 		}
 		if alliance.Members > 1 && member.Week == alliance.Week && member.WeekDamage > 0 {
@@ -1475,6 +1480,140 @@ func updateSectAllianceWish(userId int, expectedDay, requestID, sum string, cloc
 			return err
 		}
 		result.Wish = state.View(userId, save.Sect, nil)
+		return writeGameSaveRowTx(tx, row, updated, at.Now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// SectAllianceAstrolabeResult 使用事务内快照响应，避免重新读取成员列表。贡献余额以锁内值为准，重放也不重复累加。
+type SectAllianceAstrolabeResult struct {
+	AllianceLevel      int
+	AllianceId         int
+	Now                int64
+	Sect               *wendao.Sect
+	Astrolabe          wendao.AllianceAstrolabeView
+	Events             []wendao.Ev
+	Contribution       int64
+	MemberContribution int64
+	Replayed           bool
+}
+
+// InfuseSectAllianceAstrolabe 每个 UTC 日注灵一次。
+func InfuseSectAllianceAstrolabe(userId int, expectedDay, expectedWeek, requestId, sum string,
+	clock func() SectAllianceTime) (*SectAllianceAstrolabeResult, error) {
+	return updateSectAllianceAstrolabe(userId, expectedDay, expectedWeek, nil, requestId, sum, clock)
+}
+
+// SectAllianceAstrolabeClaim 选择单档，或以页面上的星辉快照合领已达成的档位。
+type SectAllianceAstrolabeClaim struct {
+	Tier           int  `json:"tier"`
+	ExpectedPoints *int `json:"expected_points,omitempty"`
+}
+
+// ClaimSectAllianceAstrolabe 领取指定档位，-1 合并领取已经达标的未领档位。
+func ClaimSectAllianceAstrolabe(userId int, expectedWeek string, claim SectAllianceAstrolabeClaim, requestId, sum string,
+	clock func() SectAllianceTime) (*SectAllianceAstrolabeResult, error) {
+	return updateSectAllianceAstrolabe(userId, "", expectedWeek, &claim, requestId, sum, clock)
+}
+
+// claim 为空表示注灵。只锁本人存档、仙盟和本人成员行。星盘与周首领独立换周，领奖不改写仙盟。
+func updateSectAllianceAstrolabe(userId int, expectedDay, expectedWeek string, claim *SectAllianceAstrolabeClaim, requestId, sum string,
+	clock func() SectAllianceTime) (*SectAllianceAstrolabeResult, error) {
+	var result SectAllianceAstrolabeResult
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		row, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
+			return err
+		}
+		id, err := allianceOf(tx, userId)
+		if err != nil {
+			return err
+		}
+		save, err := wendao.ParseSave(row.Data)
+		if err != nil {
+			return err
+		}
+		if save.Sect == nil || !save.Sect.IsFounded() {
+			return wendao.ErrUnavailable
+		}
+		alliance, err := lockAlliance(tx.Select("id", "level", "astrolabe_week", "astrolabe_points"), id)
+		if err != nil {
+			return err
+		}
+		member, err := lockAllianceMember(tx.Select("user_id", "alliance_id", "contribution"), userId)
+		if err != nil {
+			return err
+		}
+		if member.AllianceId != id {
+			return ErrSectAllianceNotMember
+		}
+		at := clock()
+		state := wendao.AllianceAstrolabeState{Week: alliance.AstrolabeWeek, Points: alliance.AstrolabePoints}
+		result.AllianceId, result.AllianceLevel = id, alliance.Level
+		result.Now, result.Sect = at.Now, save.Sect
+		err = save.Admit(requestId, sum, at.Now)
+		if errors.Is(err, wendao.ErrReplayed) {
+			result.Replayed = true
+			result.Events = []wendao.Ev{}
+			result.MemberContribution = member.Contribution
+			result.Astrolabe = save.Sect.AllianceAstrolabeView(state, at.Week, at.Day)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if expectedWeek != at.Week || state.Week > at.Week || (claim == nil && expectedDay != at.Day) {
+			return wendao.ErrStaleState
+		}
+		if state.Week != at.Week {
+			state = wendao.AllianceAstrolabeState{Week: at.Week}
+		}
+		if claim == nil {
+			if state.Points >= math.MaxInt {
+				return ErrSectAllianceFunds
+			}
+			result.Events, err = save.Sect.InfuseAllianceAstrolabe(at.Week, at.Day)
+			if err != nil {
+				return err
+			}
+			state.Points = max(state.Points, 0) + 1
+			result.Contribution = wendao.AllianceAstrolabeDailyContribution
+			if err := tx.Model(alliance).Updates(map[string]any{
+				"astrolabe_week": state.Week, "astrolabe_points": state.Points,
+			}).Error; err != nil {
+				return err
+			}
+		} else {
+			if claim.Tier == -1 && (claim.ExpectedPoints == nil || *claim.ExpectedPoints != state.Points) {
+				return wendao.ErrStaleState
+			}
+			before := save.Sect.AstrolabeTierMask
+			result.Events, err = save.Sect.ClaimAllianceAstrolabe(at.Week, state.Points, claim.Tier)
+			if err != nil {
+				return err
+			}
+			claimed := save.Sect.AstrolabeTierMask &^ before
+			for i, rule := range wendao.AllianceAstrolabeTiers {
+				if claimed&(1<<i) != 0 {
+					result.Contribution += rule.Contribution
+				}
+			}
+		}
+		if result.Contribution <= 0 || member.Contribution >= common.MaxQuota-result.Contribution {
+			return ErrSectAllianceFunds
+		}
+		result.MemberContribution = member.Contribution + result.Contribution
+		if err := tx.Model(member).Update("contribution", result.MemberContribution).Error; err != nil {
+			return err
+		}
+		result.Astrolabe = save.Sect.AllianceAstrolabeView(state, at.Week, at.Day)
+		updated, err := save.Encode()
+		if err != nil {
+			return err
+		}
 		return writeGameSaveRowTx(tx, row, updated, at.Now)
 	})
 	if err != nil {

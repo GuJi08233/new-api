@@ -1,0 +1,278 @@
+.sc-astrolabe {
+  --astrolabe-ink: #d8c79b;
+  --astrolabe-muted: rgba(238, 228, 196, 0.66);
+  --astrolabe-line: rgba(215, 177, 93, 0.28);
+  --astrolabe-glow: #e6b95e;
+  margin: 14px 0 18px;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  color: var(--astrolabe-ink);
+  border: 1px solid var(--astrolabe-line);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      circle at 16% 8%,
+      rgba(113, 89, 156, 0.26),
+      transparent 40%
+    ),
+    linear-gradient(135deg, rgba(29, 27, 52, 0.96), rgba(17, 29, 48, 0.92));
+  box-shadow: inset 0 0 30px rgba(59, 54, 107, 0.26);
+}
+
+.sc-astrolabe-head,
+.sc-astrolabe-summary,
+.sc-astrolabe-tier-head,
+.sc-astrolabe-tier-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sc-astrolabe-head {
+  min-height: 62px;
+}
+
+.sc-astrolabe-orbit {
+  flex: 0 0 62px;
+  width: 62px;
+  height: 62px;
+  overflow: visible;
+}
+
+.sc-astrolabe-ring-bg,
+.sc-astrolabe-ring-value {
+  fill: none;
+  stroke-width: 5;
+}
+
+.sc-astrolabe-ring-bg {
+  stroke: rgba(220, 201, 149, 0.16);
+}
+
+.sc-astrolabe-ring-value {
+  stroke: var(--astrolabe-glow);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 260ms ease;
+}
+
+.sc-astrolabe-star {
+  fill: rgba(244, 211, 128, 0.86);
+}
+
+.sc-astrolabe-spark {
+  fill: rgba(215, 198, 255, 0.82);
+}
+
+.sc-astrolabe-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-astrolabe-heading h4 {
+  margin: 0;
+  font-size: 15px;
+  color: #f4dfad;
+}
+
+.sc-astrolabe-heading p,
+.sc-astrolabe-week,
+.sc-astrolabe-note,
+.sc-astrolabe-summary-copy span,
+.sc-astrolabe-tier-foot span {
+  color: var(--astrolabe-muted);
+  font-size: 12px;
+}
+
+.sc-astrolabe-heading p {
+  margin: 3px 0;
+}
+
+.sc-astrolabe-week {
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-astrolabe-refresh,
+.sc-astrolabe-action,
+.sc-astrolabe-claim {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(230, 185, 94, 0.45);
+  border-radius: 9px;
+  color: #211b18;
+  background: #e6b95e;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sc-astrolabe-refresh {
+  flex: 0 0 44px;
+  padding: 0;
+  color: var(--astrolabe-ink);
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.sc-astrolabe button:focus-visible {
+  outline: 2px solid #f4dfad;
+  outline-offset: 3px;
+}
+
+.sc-astrolabe-refresh:disabled,
+.sc-astrolabe-action:disabled,
+.sc-astrolabe-claim:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.sc-astrolabe-summary {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid rgba(215, 177, 93, 0.2);
+  border-radius: 10px;
+  background: rgba(7, 15, 29, 0.32);
+}
+
+.sc-astrolabe-progress {
+  display: grid;
+  place-items: baseline center;
+  min-width: 72px;
+  padding: 5px 8px;
+  border-right: 1px solid rgba(215, 177, 93, 0.22);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-astrolabe-progress strong {
+  font-size: 23px;
+  line-height: 1;
+  color: #f6d98b;
+}
+
+.sc-astrolabe-progress span {
+  color: var(--astrolabe-muted);
+  font-size: 11px;
+}
+
+.sc-astrolabe-summary-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-astrolabe-summary-copy strong {
+  color: #f4dfad;
+}
+
+.sc-astrolabe-action {
+  max-width: 100%;
+}
+
+.sc-astrolabe-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+
+.sc-astrolabe-tier {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(215, 177, 93, 0.2);
+  border-radius: 10px;
+  background: rgba(7, 15, 29, 0.25);
+}
+
+.sc-astrolabe-tier.is-reached {
+  border-color: rgba(230, 185, 94, 0.52);
+}
+
+.sc-astrolabe-tier.is-claimed {
+  border-color: rgba(139, 206, 172, 0.4);
+}
+
+.sc-astrolabe-tier-head {
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.sc-astrolabe-tier-head span {
+  color: var(--astrolabe-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-astrolabe-track {
+  height: 5px;
+  margin: 9px 0 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(220, 201, 149, 0.15);
+}
+
+.sc-astrolabe-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9d77d0, var(--astrolabe-glow));
+  transition: width 260ms ease;
+}
+
+.sc-astrolabe-tier-foot {
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.sc-astrolabe-tier-foot span {
+  flex: 1 1 95px;
+  line-height: 1.4;
+}
+
+.sc-astrolabe-claim {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 5px 9px;
+  color: var(--astrolabe-ink);
+  background: transparent;
+}
+
+.sc-astrolabe-tier.is-reached .sc-astrolabe-claim:enabled {
+  color: #211b18;
+  background: #e6b95e;
+}
+
+.sc-astrolabe-note {
+  margin: 11px 2px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-astrolabe-ring-value,
+  .sc-astrolabe-track span {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-astrolabe-ring-value,
+[data-motion='lite'] .sc-astrolabe-track span {
+  transition: none;
+}
+
+@media (max-width: 620px) {
+  .sc-astrolabe-summary {
+    flex-wrap: wrap;
+  }
+
+  .sc-astrolabe-progress {
+    border-right: 0;
+  }
+
+  .sc-astrolabe-action {
+    width: 100%;
+  }
+
+  .sc-astrolabe-tiers {
+    grid-template-columns: 1fr;
+  }
+}

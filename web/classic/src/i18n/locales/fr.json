@@ -13929,6 +13929,22 @@
     "wendao.meritStele.reset": "Renouvellement quotidien à 00:00 UTC",
     "wendao.meritStele.claim": "Recevoir la solde",
     "wendao.meritStele.claimed": "Solde reçue",
-    "wendao.meritStele.full": "Libérez de la place pour les pierres ou les herbes."
+    "wendao.meritStele.full": "Libérez de la place pour les pierres ou les herbes.",
+    "wendao.astrolabe.title": "Astrolabe de l’alliance",
+    "wendao.astrolabe.subtitle": "Unissez vos forces pour éclairer la stèle de la semaine",
+    "wendao.astrolabe.week": "Semaine {{week}}",
+    "wendao.astrolabe.progress": "Progression des étoiles",
+    "wendao.astrolabe.points": "Éclat de l’alliance",
+    "wendao.astrolabe.infuse": "Infuser l’éclat",
+    "wendao.astrolabe.infused": "Infusion faite aujourd’hui",
+    "wendao.astrolabe.dailyReward": "Pierres spirituelles +{{stone}} · réputation +{{rep}} · contribution +{{contribution}}",
+    "wendao.astrolabe.tier": "Cadeau de {{n}} éclats",
+    "wendao.astrolabe.reached": "Atteint",
+    "wendao.astrolabe.claimed": "Reçu",
+    "wendao.astrolabe.claim": "Recevoir",
+    "wendao.astrolabe.reward": "Pierres spirituelles +{{stone}} · herbes +{{herb}} · contribution +{{contribution}}",
+    "wendao.astrolabe.todayDone": "Votre étincelle du jour est inscrite. Revenez demain.",
+    "wendao.astrolabe.todayHint": "Une infusion gratuite par jour (UTC). Infusez cette semaine pour recevoir les cadeaux débloqués.",
+    "wendao.astrolabe.refresh": "Actualiser l’astrolabe"
   }
 }

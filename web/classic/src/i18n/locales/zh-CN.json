@@ -13988,6 +13988,22 @@
     "wendao.meritStele.reset": "每日 00:00 UTC 刷新",
     "wendao.meritStele.claim": "每日领俸",
     "wendao.meritStele.claimed": "今日已领",
-    "wendao.meritStele.full": "灵石与灵草已满，请腾出空间后再领"
+    "wendao.meritStele.full": "灵石与灵草已满，请腾出空间后再领",
+    "wendao.astrolabe.title": "仙盟周天星盘",
+    "wendao.astrolabe.subtitle": "同心注灵，点亮本周星辉贡碑",
+    "wendao.astrolabe.week": "本周 {{week}}",
+    "wendao.astrolabe.progress": "星辉进度",
+    "wendao.astrolabe.points": "全盟星辉",
+    "wendao.astrolabe.infuse": "注灵观星",
+    "wendao.astrolabe.infused": "今日已注灵",
+    "wendao.astrolabe.dailyReward": "注灵得灵石 +{{stone}} · 声望 +{{rep}} · 贡献 +{{contribution}}",
+    "wendao.astrolabe.tier": "{{n}} 点星辉礼",
+    "wendao.astrolabe.reached": "已达成",
+    "wendao.astrolabe.claimed": "已领取",
+    "wendao.astrolabe.claim": "领取",
+    "wendao.astrolabe.reward": "灵石 +{{stone}} · 灵草 +{{herb}} · 贡献 +{{contribution}}",
+    "wendao.astrolabe.todayDone": "今日星火已入盘，明日再来。",
+    "wendao.astrolabe.todayHint": "每个 UTC 日可免费注灵一次。本周注灵后即可领取已达成的星辉礼。",
+    "wendao.astrolabe.refresh": "刷新星盘"
   }
 }
