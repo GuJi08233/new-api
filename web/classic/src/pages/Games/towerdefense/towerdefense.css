@@ -1,0 +1,338 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.td-page {
+  --game-main-width: 766px;
+}
+.td-page .td-stage {
+  padding: 9px;
+}
+.td-field {
+  width: min(100%, clamp(480px, calc((100dvh - 372px) * 1.5), 724px));
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #e4f6f6;
+  background: radial-gradient(ellipse at 50% 0, #1b4651, #0c1d2c 78%);
+  border: 1px solid #355463;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -12px #050e25aa;
+  container-type: inline-size;
+}
+.td-header,
+.td-hud,
+.td-tools,
+.td-controls,
+.td-waves,
+.td-header strong,
+.td-hud span,
+.td-field button,
+.td-deck small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.td-field svg {
+  flex-shrink: 0;
+}
+.td-header {
+  padding: 12px 15px 8px;
+  color: #ffdf93;
+  gap: 15px;
+}
+.td-header strong {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+.td-waves {
+  flex: 1;
+  gap: 4px;
+}
+.td-waves i {
+  height: 5px;
+  flex: 1;
+  background: #47707a;
+  border-radius: 4px;
+}
+.td-waves i:nth-child(5n) {
+  height: 10px;
+  transform: skew(-16deg);
+  border: 1px solid #ffc66e;
+}
+.td-waves .is-current {
+  background: #ffe6a2;
+  box-shadow: 0 0 6px #ffd27088;
+}
+.td-waves .is-clear {
+  background: #5cfed7;
+}
+.td-header .td-boss {
+  color: #ff9178;
+}
+.td-hud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid #447b81;
+  padding: 0 0 10px;
+}
+.td-hud span {
+  color: #bcd6db;
+  font-size: 13px;
+}
+.td-hud b {
+  font-size: 19px;
+  color: #f2fffd;
+}
+.td-hud span + span {
+  border-left: 1px solid #95dfdf36;
+}
+.td-hud svg {
+  color: #ff8697;
+  fill: #fc537567;
+}
+.td-hud span:nth-child(2) svg {
+  color: #79ffe0;
+  fill: #24f2ba4a;
+}
+.td-hud span:last-child svg {
+  color: #ffdf81;
+  fill: #ffcc6d5c;
+}
+.td-board {
+  position: relative;
+  aspect-ratio: 3 / 2;
+}
+.td-board canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: crosshair;
+}
+.td-board canvas:focus-visible {
+  outline: 2px solid #fff5b6;
+  outline-offset: -2px;
+}
+.td-field button {
+  padding: 6px 12px;
+  min-width: 42px;
+  min-height: 40px;
+  background: #203746;
+  color: #d9edf5;
+  border: 1px solid #385263;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+.td-field button:focus-visible {
+  outline: 2px solid #ffe397;
+  outline-offset: 1px;
+}
+.td-field button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.td-field button[aria-pressed='true'] {
+  border-color: var(--td-accent, #79ffe0);
+  background: #184147;
+  color: var(--td-accent, #79ffe0);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.td-field .td-primary {
+  color: #102c32;
+  background: linear-gradient(165deg, #a5ffe2, #4ae3be);
+  border-color: #a3ffe5;
+  box-shadow: inset 0 -3px 0 #20756142;
+}
+.td-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #06132442;
+}
+.td-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  max-width: 84%;
+  padding: 16px 26px;
+  gap: 8px;
+  background: linear-gradient(150deg, #143d47fa, #101e32fa);
+  border-radius: 16px;
+  border: 1px solid #d1b676;
+  box-shadow:
+    0 10px 40px #040d24aa,
+    inset 0 0 0 4px #061e2b;
+  color: #ffdf96;
+  text-align: center;
+}
+.td-banner strong {
+  font-size: clamp(19px, 4.5cqw, 30px);
+  text-wrap: balance;
+  font-weight: 800;
+}
+.td-banner span {
+  max-width: 33em;
+  font-size: 14px;
+  color: #d2e6e7;
+  text-wrap: balance;
+}
+.td-banner button {
+  margin-top: 5px;
+  padding-inline: 26px;
+  font-size: 16px;
+}
+.td-controls {
+  padding: 9px 10px 7px;
+  border-top: 1px solid #417076;
+}
+.td-controls > :last-child {
+  flex: 1;
+}
+.td-progress {
+  text-align: center;
+  font-weight: 600;
+  color: #ffdf93;
+}
+.td-deck {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 10px;
+}
+.td-deck .td-sword {
+  --td-accent: #68ffca;
+}
+.td-deck .td-frost {
+  --td-accent: #8ae8ff;
+}
+.td-deck .td-thunder {
+  --td-accent: #d2a4ff;
+}
+.td-deck .td-cannon {
+  --td-accent: #ffb460;
+}
+.td-deck button {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--td-accent);
+  padding: 8px 3px;
+  background: linear-gradient(165deg, #243b50, #112435);
+}
+.td-deck b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.td-deck small {
+  flex-basis: 100%;
+  gap: 3px;
+  font-size: 13px;
+  color: #f3f6ef;
+}
+.td-tools {
+  padding: 7px 10px 0;
+  min-height: 47px;
+  flex-wrap: wrap;
+}
+.td-tools span {
+  font-weight: 600;
+  color: #e5f7fa;
+  text-align: center;
+}
+.td-tools .td-sell {
+  color: #ffd597;
+}
+.td-tip {
+  padding: 6px 12px 12px;
+  color: #a4c8d2;
+  font-size: 13px;
+  text-align: center;
+}
+@media (hover: hover) {
+  .td-field button:enabled:hover {
+    filter: brightness(1.14);
+  }
+}
+@container (max-width: 455px) {
+  .td-field .td-header,
+  .td-field .td-controls,
+  .td-field .td-tools {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .td-header strong,
+  .td-controls,
+  .td-tools,
+  .td-tip,
+  .td-deck b,
+  .td-banner span {
+    font-size: 12px;
+  }
+  .td-hud span {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    font-size: 11px;
+  }
+  .td-hud b {
+    font-size: 16px;
+  }
+  .td-waves {
+    gap: 2px;
+  }
+  .td-banner {
+    padding: 11px;
+    gap: 5px;
+    max-width: 92%;
+  }
+  .td-banner > svg {
+    display: none;
+  }
+  .td-banner button {
+    margin: 1px 0;
+    font-size: 14px;
+  }
+  .td-deck {
+    gap: 4px;
+    margin: 0 6px;
+  }
+  .td-deck button {
+    flex-direction: column;
+    padding: 6px 2px;
+  }
+  .td-deck small {
+    flex-basis: auto;
+  }
+  .td-tools button,
+  .td-controls button {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .td-controls button:first-child svg,
+  .td-tools button svg:first-child:not(:only-child) {
+    display: none;
+  }
+}

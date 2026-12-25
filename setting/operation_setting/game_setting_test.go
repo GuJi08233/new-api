@@ -198,11 +198,12 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Suika.Enabled = true
 	setting.BlockBlast.Enabled = true
 	setting.Ballz.Enabled = true
+	setting.TowerDefense.Enabled = true
 	setting.TripleMatch.Enabled = true
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "triplematch" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "towerdefense" || game == "triplematch" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))
@@ -233,7 +234,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 38, checked, "31 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 39, checked, "32 个技巧游戏与 7 个人机对战")
 }
 
 // 快照是只读的：Clone 出来的配置改奖励档位不会写进原来的快照。
@@ -243,6 +244,11 @@ func TestGameSettingCloneIsDeep(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(`{"tetris":{"tiers":[{"score":1,"coins":5}]}}`, clone))
 	assert.Equal(t, 5000, original.Tetris.Tiers[0].Score)
 	assert.Equal(t, 1, clone.Tetris.Tiers[0].Score)
+	require.NoError(t, common.UnmarshalJsonStr(`{"towerdefense":{"enabled":true,"tiers":[{"score":8000,"coins":1}]}}`, clone))
+	assert.False(t, original.TowerDefense.Enabled)
+	assert.Equal(t, 6000, original.TowerDefense.Tiers[0].Score)
+	assert.True(t, clone.TowerDefense.Enabled)
+	assert.Equal(t, 8000, clone.TowerDefense.Tiers[0].Score)
 }
 
 func TestGameTurnstileExemptionsValidateAndNormalize(t *testing.T) {

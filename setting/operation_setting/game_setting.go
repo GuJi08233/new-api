@@ -101,6 +101,7 @@ type GameSetting struct {
 	// Wendao 是问道的开关与九幽秘境的领奖规则；WendaoTournament 是问道里宗门大比的开关与领奖规则。
 	Wendao           SkillRule `json:"wendao"`
 	WendaoTournament SkillRule `json:"wendao_tournament"`
+	TowerDefense     SkillRule `json:"towerdefense"`
 
 	Slots     WagerRule `json:"slots"`
 	Wheel     WheelRule `json:"wheel"`
@@ -317,6 +318,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	// 宗门大比的成绩是连胜场数，最多五场，与 pkg/wendao.MaxTierScore 一致。
 	"wendao":            {Kind: GameKindSkill, MaxTierScore: 30},
 	"wendao_tournament": {Kind: GameKindSkill, MaxTierScore: 5},
+	"towerdefense":      {Kind: GameKindSkill},
 
 	"slots":     {Kind: GameKindWager, MinBet: 1, MaxBet: 1000},
 	"wheel":     {Kind: GameKindWager},
@@ -717,6 +719,7 @@ func DefaultGameSetting() *GameSetting {
 		// 一起开放，连胜三场领 1 个游戏币：照着对手亮出的招式应对基本都能做到，乱点很难。
 		Wendao:           dailyCoinRule(1, 300),
 		WendaoTournament: wendaoTournamentRule(),
+		TowerDefense:     dailyCoinRule(6000, 150),
 
 		Slots:     WagerRule{MaxBet: 10},
 		Wheel:     WheelRule{FreeSpins: 1, SpinCost: 1},
@@ -799,6 +802,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Breakout, true
 	case "ballz":
 		return s.Ballz, true
+	case "towerdefense":
+		return s.TowerDefense, true
 	case "sokoban":
 		return s.Sokoban, true
 	case "lightsout":

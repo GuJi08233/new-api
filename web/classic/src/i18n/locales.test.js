@@ -2097,3 +2097,81 @@ test('问道签谜注疏仅随服务端答卷下发，公开语言包只保留�
     expect(publicLocale.translation, lang).toEqual(translation);
   }
 });
+
+test('Tower Defense has a complete translated namespace outside the legacy game block', () => {
+  const prefix = 'games.towerdefense.';
+  const fields = [
+    'name',
+    'description',
+    'score',
+    'lives',
+    'gold',
+    'wave',
+    'boss',
+    'cloud',
+    'ice',
+    'lava',
+    'sword',
+    'frost',
+    'thunder',
+    'cannon',
+    'swordTip',
+    'frostTip',
+    'thunderTip',
+    'cannonTip',
+    'board',
+    'choose',
+    'blocked',
+    'poor',
+    'build',
+    'upgrade',
+    'sell',
+    'max',
+    'level',
+    'cancel',
+    'call',
+    'early',
+    'progress',
+    'speed',
+    'pause',
+    'resume',
+    'won',
+    'lost',
+    'ended',
+    'final',
+    'again',
+    'how',
+    'economy',
+    'timing',
+    'enemies',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /灵阵|靈陣|阵心|陣心|灵石|靈石|寒霜塔|惊雷|驚雷|拆售|召波|升级|升級/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -108,6 +108,7 @@ export const GAME_ORDER = [
   'pairlink',
   'breakout',
   'ballz',
+  'towerdefense',
   'sokoban',
   'lightsout',
   'hanoi',
@@ -154,7 +155,16 @@ export const GAME_ORDER = [
 export const GAME_SECTIONS = [
   {
     key: 'arcade',
-    games: ['tetris', 'suika', 'snake', 'flappy', 'breakout', 'ballz', 'dino'],
+    games: [
+      'tetris',
+      'suika',
+      'snake',
+      'flappy',
+      'breakout',
+      'ballz',
+      'towerdefense',
+      'dino',
+    ],
   },
   { key: 'adventure', games: ['wendao'] },
   {
@@ -329,6 +339,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.ballz.description'),
     score: 'points',
     scoreName: t('games.ballz.score'),
+    isNew: true,
+  },
+  towerdefense: {
+    kind: 'skill',
+    name: t('games.towerdefense.name'),
+    description: t('games.towerdefense.description'),
+    score: 'points',
+    scoreName: t('games.towerdefense.score'),
     isNew: true,
   },
   sokoban: {

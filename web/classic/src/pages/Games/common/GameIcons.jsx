@@ -680,6 +680,49 @@ export const BallzIcon = createGameIcon('BallzIcon', (id) => (
   </>
 ));
 
+// 灵阵塔防：鎏金重檐、阵石和环绕的星轨
+export const TowerDefenseIcon = createGameIcon('TowerDefenseIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}jade`} x2='.35' y2='1'>
+        <stop stopColor='#6dffdc' />
+        <stop offset='1' stopColor='#078995' />
+      </linearGradient>
+      <linearGradient id={`${id}gold`} x2='0' y2='1'>
+        <stop stopColor='#fff7bd' />
+        <stop offset='1' stopColor='#ffa547' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='13' fill='#16345a' />
+    <ellipse
+      cx='16'
+      cy='18'
+      rx='15'
+      ry='7'
+      transform='rotate(-27 16 18)'
+      stroke='#53d9fa'
+      strokeWidth='1.4'
+    />
+    <path d='M8 28l3-17h10l3 17z' fill='#0e5066' stroke='#062539' />
+    <path d='M10 27l2-16h3v16zm12 0-2-16h-3v16z' fill={`url(#${id}jade)`} />
+    <g
+      fill={`url(#${id}gold)`}
+      stroke='#783912'
+      strokeWidth='.7'
+      strokeLinejoin='round'
+    >
+      <path d='m16 1 2 4-2 3-2-3zM4 10q5 2 12-5 7 7 12 5l-4 4H8z' />
+      <path d='M3 16q6 2 13-5 7 7 13 5l-4 4H7zM7 26h18l2 3H5z' />
+    </g>
+    <path d='m16 15 4 5-4 6-4-6z' fill='#0a758a' stroke='#173355' />
+    <path d='m16 16 2.8 4L16 24l-2.8-4z' fill='#b5fffd' />
+    <path
+      d='m5 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm22 18 1 3 3 1-3 1-1 3-1-3-3-1 3-1z'
+      fill='#ffe48c'
+    />
+  </>
+));
+
 // 11. 推箱子：斜撑木箱与目标光点
 export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   <>
@@ -2565,6 +2608,7 @@ export const BESPOKE_GAME_ICONS = {
   pairlink: PairlinkIcon,
   breakout: BreakoutIcon,
   ballz: BallzIcon,
+  towerdefense: TowerDefenseIcon,
   sokoban: SokobanIcon,
   lightsout: LightsoutIcon,
   hanoi: HanoiIcon,
