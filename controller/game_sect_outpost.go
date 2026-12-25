@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/QuantumNous/new-api/common"
@@ -33,18 +34,33 @@ func sectOccupiedDisciples(save *wendao.Save, sessions []*model.GameSession) ([]
 
 // respondSectManagement 让同步与下院操作使用同一视图，出战占用只是提示，写操作仍在存档锁内重新判断。
 func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool) {
-	sessions, err := model.GetPlayingGameSessions(c.GetInt("id"), []string{sectTournamentGame, sectArenaGame}, now-skillSessionTTL)
-	if err != nil {
-		common.ApiError(c, err)
-		return
+	if events == nil {
+		events = []wendao.Ev{}
 	}
 	view := save.OutpostView(now)
 	lineage := save.LineageView(now)
+	answer := gin.H{"sect": nil, "standing": save.PathView(gameCenterDay()), "outposts": view, "lineage": lineage, "events": events}
+	if save.Sect != nil {
+		answer["sect"] = save.Sect.View(now)
+	}
+	if replayed {
+		answer["replayed"] = true
+	}
+
 	if view != nil || lineage != nil {
-		busy, busyErr := sectOccupiedDisciples(save, sessions)
-		if busyErr != nil {
-			common.ApiError(c, busyErr)
-			return
+		userId := c.GetInt("id")
+		sessions, err := model.GetPlayingGameSessions(userId, []string{sectTournamentGame, sectArenaGame}, now-skillSessionTTL)
+		var busy []int
+		if err == nil {
+			busy, err = sectOccupiedDisciples(save, sessions)
+		}
+		if err != nil {
+			// 操作可能已提交，名单不可用时仅在本次响应中把所有弟子标为忙碌。
+			common.SysError(fmt.Sprintf("failed to load sect disciple occupancy for user %d: %v", userId, err))
+			busy = make([]int, 0, len(save.Sect.Disciples))
+			for _, d := range save.Sect.Disciples {
+				busy = append(busy, d.Id)
+			}
 		}
 		if view != nil {
 			view.Busy = busy
@@ -52,16 +68,6 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		if lineage != nil {
 			lineage.Busy = busy
 		}
-	}
-	if events == nil {
-		events = []wendao.Ev{}
-	}
-	answer := gin.H{"sect": nil, "standing": save.PathView(gameCenterDay()), "outposts": view, "lineage": lineage, "events": events}
-	if save.Sect != nil {
-		answer["sect"] = save.Sect.View(now)
-	}
-	if replayed {
-		answer["replayed"] = true
 	}
 	common.ApiSuccess(c, answer)
 }
