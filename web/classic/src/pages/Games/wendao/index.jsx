@@ -65,6 +65,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'build_room',
   'shake_spirit_tree',
   'forge_temper',
+  'forge_temper_trial',
   'heart_mirror_choose',
   'tune_array',
   'shake_fortune_tree',
@@ -102,9 +103,17 @@ export const CaveStage = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
   const busyRef = useRef(false);
+  const latestHero = useRef(null);
   const fortuneReceipt = useRef(null);
   const tuningReceipt = useRef(null);
   const fortuneUsed = heroState.hero?.fortune_tree?.used;
+
+  useLayoutEffect(() => {
+    latestHero.current = heroState.hero;
+    return () => {
+      latestHero.current = null;
+    };
+  }, [heroState.hero]);
 
   useEffect(() => {
     if (!heroState.loaded && !heroState.loading && !heroState.error) {
@@ -118,8 +127,9 @@ export const CaveStage = () => {
       busyRef.current = true;
       setBusy(true);
       setError('');
+      const temperTrial = action === 'forge_temper_trial';
       try {
-        const body = { action, ...fields };
+        const body = temperTrial ? fields : { action, ...fields };
         // 同日同一解法在断网后手动重试也复用原编号。
         if (action === 'tune_array') {
           body.request_id = requestReceiptFor(
@@ -135,10 +145,33 @@ export const CaveStage = () => {
           );
         }
         const response = await gamePostOnce(
-          '/api/game/wendao/hero/action',
+          temperTrial
+            ? '/api/game/wendao/cave/forge/temper'
+            : '/api/game/wendao/hero/action',
           body,
           t,
         );
+        if (temperTrial) {
+          // 请求在途时心跳可能已经换日，或读到了另一页面推进后的炉况。
+          const current = latestHero.current;
+          const board = current?.forge_temper;
+          if (!board || board.day !== fields.expected_day) return null;
+          const next = response.data?.hero;
+          const updated = next?.forge_temper;
+          if (
+            response.data &&
+            (!response.data.forge_temper_result ||
+              !updated?.day ||
+              !Array.isArray(updated.steps) ||
+              next.now < current.now ||
+              updated.day < board.day ||
+              (updated.day === board.day &&
+                updated.steps.length < board.steps.length))
+          ) {
+            await syncTravelHero();
+            return null;
+          }
+        }
         // 首次响应丢失后，自动重发遇到限流或登录过期仍无法确认首次是否入账。
         if (
           (action === 'tune_array' || action === 'shake_fortune_tree') &&
@@ -157,6 +190,11 @@ export const CaveStage = () => {
           if (response.network || CAVE_RESYNC_ON_REJECTION.has(action)) {
             await syncTravelHero();
           }
+          // 淬锋错误随当步控件显示，换日、推进或离开后不在页面底部留下旧提示。
+          if (temperTrial)
+            return response.network || !response.error
+              ? null
+              : { error: response.error };
           setError(response.error || '');
           return null;
         }
@@ -179,6 +217,8 @@ export const CaveStage = () => {
                   ['res', 'hero_essence', 'hero_beast_formation'].includes(
                     ev.k,
                   )) ||
+                (temperTrial &&
+                  ['res', 'hero_essence', 'hero_forge_trial'].includes(ev.k)) ||
                 ev.k === 'fortune_tree',
             )
           ) {
@@ -198,7 +238,7 @@ export const CaveStage = () => {
         return data;
       } finally {
         busyRef.current = false;
-        setBusy(false);
+        if (!temperTrial || latestHero.current) setBusy(false);
       }
     },
     [

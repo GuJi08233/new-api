@@ -255,25 +255,7 @@ func (r *RealmCompassResult) validEvents(events []Ev) bool {
 		}
 		events = events[:len(events)-len(gains)]
 	}
-	for _, ev := range events {
-		switch ev.K {
-		case "hero_layer":
-			if ev.N < 1 || ev.N > MaxLayer || ev != (Ev{K: ev.K, N: ev.N}) {
-				return false
-			}
-		case "hero_bottleneck":
-			if ev != (Ev{K: ev.K}) {
-				return false
-			}
-		case "hero_beast_hatch":
-			if ev.N < 1 || !slices.Contains(BeastKinds, ev.S) || ev != (Ev{K: ev.K, S: ev.S, N: ev.N}) {
-				return false
-			}
-		default:
-			return false
-		}
-	}
-	return true
+	return validHeroSettlement(events)
 }
 
 // RealmCompassReceipt 只在 Admit 匹配摘要后读取。当前盘的收据还须与落盘进度逐步吻合。

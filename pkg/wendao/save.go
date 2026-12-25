@@ -74,7 +74,8 @@ type Save struct {
 	AbyssLoot LootDay `json:"abyss_loot"`
 	// Receipts 是最近做过的几次操作的请求收据，重发同一次请求时不做第二遍，见 Admit。
 	Receipts []Receipt `json:"receipts,omitempty"`
-	// 通用窗口淘汰的古碑与罗盘收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	// 通用窗口淘汰的古碑、罗盘与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	ForgeTemperArchive  []Receipt `json:"forge_temper_archive,omitempty"`
 	RealmCompassArchive []Receipt `json:"realm_compass_archive,omitempty"`
 	SteleCipherArchive  []Receipt `json:"stele_cipher_archive,omitempty"`
 	GardenBrewArchive   []Receipt `json:"garden_brew_archive,omitempty"`
@@ -135,7 +136,8 @@ func ParseSave(data string) (*Save, error) {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
 			var fieldErr *json.UnmarshalTypeError
-			if errors.As(err, &fieldErr) && strings.Contains(fieldErr.Field, "realm_compass") {
+			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
+				strings.Contains(fieldErr.Field, "forge_temper")) {
 				return nil, ErrStaleState
 			}
 			return nil, err

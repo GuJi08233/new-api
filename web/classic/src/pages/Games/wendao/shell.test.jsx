@@ -1697,6 +1697,117 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     );
   });
 
+  test('CaveStage 淬锋走器室接口，错误就地显示，迟到的昨日响应不能覆盖今日炉况', async () => {
+    const ctx = makeContext({
+      part: 'cave',
+      focus: { part: 'cave', view: 'forge' },
+    });
+    ctx.info.journey.elixir = { recipes: [], fires: [], max_stack: 99 };
+    const board = {
+      day: '2023-11-14',
+      steps: [],
+      temperature: 50,
+      purity: 40,
+      impurity: 30,
+      hint: 'cold',
+      done: false,
+      solves: 0,
+      milestones: [1, 3, 10, 25].map((at) => ({ at, lit: false })),
+    };
+    const hero = {
+      ...ctx.heroState.hero,
+      cave: {},
+      furnaces: [],
+      forge_temper: board,
+    };
+    const stage = (hero) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider
+          value={{ ...ctx, heroState: { ...ctx.heroState, hero } }}
+        >
+          <DungeonTextProvider>
+            <SectTextProvider>
+              <CaveStage />
+            </SectTextProvider>
+          </DungeonTextProvider>
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    const delayed = Promise.withResolvers();
+    postHandler = mock()
+      .mockResolvedValueOnce({
+        data: { success: false, message: '炉况已变化' },
+      })
+      .mockReturnValueOnce(delayed.promise);
+    await act(async () => {
+      rendered = create(stage(hero));
+    });
+    const move = () =>
+      rendered.root.findByProps({ 'data-technique': 'gentle' });
+    await act(async () => {
+      await Promise.all([move().props.onClick(), move().props.onClick()]);
+    });
+    expect(postHandler).toHaveBeenCalledTimes(1);
+    expect(postHandler.mock.calls[0].slice(0, 2)).toEqual([
+      '/api/game/wendao/cave/forge/temper',
+      {
+        action: 'gentle',
+        expected_day: board.day,
+        request_id: 'forge-temper:2023-11-14:1',
+      },
+    ]);
+    expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(textOf(rendered.root.findByProps({ role: 'alert' }))).toBe(
+      '炉况已变化',
+    );
+    let pending;
+    act(() => {
+      pending = move().props.onClick();
+    });
+    expect(move().props.disabled).toBe(true);
+    act(() => {
+      rendered.update(
+        stage({
+          ...hero,
+          now: hero.now + 86400,
+          forge_temper: { ...board, day: '2023-11-15' },
+        }),
+      );
+    });
+    await act(async () => {
+      delayed.resolve(ok({ hero, forge_temper_result: board }));
+      await pending;
+    });
+    expect(ctx.patchState).not.toHaveBeenCalled();
+    expect(ctx.refreshAgenda).not.toHaveBeenCalled();
+    expect(move().props.disabled).toBe(false);
+    expect(textOf(rendered.root)).not.toContain('炉况已变化');
+    const next = {
+      ...board,
+      day: '2023-11-15',
+      steps: ['gentle'],
+      temperature: 56,
+      impurity: 28,
+      purity: 56,
+    };
+    const reply = {
+      hero: { ...hero, now: hero.now + 86401, forge_temper: next },
+      forge_temper_result: next,
+      events: [{ k: 'hero_forge_trial', n: 1, s: next.hint }],
+    };
+    postHandler.mockReturnValueOnce(ok(reply));
+    await act(async () => {
+      await move().props.onClick();
+    });
+    expect(postHandler.mock.calls.at(-1)[1]).toEqual({
+      action: 'gentle',
+      expected_day: next.day,
+      request_id: 'forge-temper:2023-11-15:1',
+    });
+    expect(ctx.patchState).toHaveBeenCalledWith(reply);
+    expect(ctx.refreshAgenda).toHaveBeenCalledTimes(1);
+  });
+
   test('CaveStage 觉醒请求携带显式零阶和幂等编号，被拒后同步最新状态', async () => {
     const { WendaoConfirmProvider } = await import('./confirm');
     const ctx = makeContext({ focus: { part: 'cave', view: 'beasts' } });

@@ -121,6 +121,8 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/CaveIncenseCard.jsx',
     'wendao/cave/AlchemyCodexPanel.jsx',
     'wendao/cave/alchemy_codex.js',
+    'wendao/cave/ForgeTemperCard.jsx',
+    'wendao/cave/forge_temper.test.jsx',
     'wendao/cave/ForgeCodexPanel.jsx',
     'wendao/cave/forge_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',
@@ -234,6 +236,7 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 
 test.each([
   ['world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
+  ['cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
@@ -243,6 +246,12 @@ test.each([
       const code = readFileSync(join(folder, file), 'utf8');
       expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
       expect(code).toContain('GNU Affero General Public License');
+      if (name === 'forge_temper') {
+        expect(code).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+        expect(code).not.toMatch(
+          /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
+        );
+      }
     }
     const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
     const styles = {};

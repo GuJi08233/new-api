@@ -260,6 +260,7 @@ func init() {
 			group.POST("/agenda/sync", middleware.GameActionRateLimit("wendao-resume"), syncWendaoAgenda)
 			group.POST("/agenda/ack", middleware.GameActionRateLimit("wendao-return-ack"), acknowledgeWendaoReturn)
 			registerHeroRoutes(group.Group("/hero"))
+			group.POST("/cave/forge/temper", middleware.GameActionRateLimit("wendao-forge-temper"), actForgeTemper)
 			registerRiftRoutes(group.Group("/rift"))
 			registerDuelRoutes(group.Group("/duel"))
 			registerTravelRoutes(group.Group("/travel"))

@@ -39,6 +39,7 @@ import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford, useSectText } from '../../sect/parts';
 import { activeModsList } from '../doufa/text';
 import ForgePityBar from '../journey/ForgePityBar';
+import ForgeTemperCard from './ForgeTemperCard';
 import ForgeCodexPanel from './ForgeCodexPanel';
 import { forgeQualityOdds, forgeView } from './forge_codex';
 import {
@@ -784,6 +785,11 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
 
   return (
     <div className='cv-forge'>
+      <ForgeTemperCard
+        view={hero.forge_temper}
+        busy={busy || Boolean(hero.battle)}
+        act={act}
+      />
       {subTabs.length > 1 && (
         <div className='cv-subtabs' role='tablist' aria-label={t('器室功能')}>
           {subTabs.map((item) => (

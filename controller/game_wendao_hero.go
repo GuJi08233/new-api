@@ -116,6 +116,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.LeylineGather = save.LeylineGatherView(userID, now)
 		hv.BeastFormation = save.BeastFormationView(userID, now)
+		hv.ForgeTemper = save.ForgeTemperView(userID, now)
 		hv.RealmCompass = save.RealmCompassView(userID, now)
 		hv.SteleCipher = save.SteleCipherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)

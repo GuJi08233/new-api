@@ -12,7 +12,7 @@ import (
 // 请求收据：页面每次操作带一个请求编号(request_id)，改写存档时把编号和请求内容的摘要一起记进这份存档，和这次操作的
 // 改动在同一个事务里保存。网络断了、页面没收到回应，拿同一个编号重发时，认出是做过的那一次，不再做第二遍(不重复扣料、
 // 祭炼、购买或领奖)，交回现在的样子；编号相同而内容不同说明页面出了错，拒绝。操作本身失败时整次改写不保存，收据也就
-// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑和罗盘另保留至次日结束。
+// 没记下，重发会照常再试。通用窗口只记最近 ReceiptKeep 张、ReceiptTTL 秒以内的，古碑、罗盘和淬锋另保留至次日结束。
 // 没带编号的请求(旧页面)照常执行，不记。
 const (
 	ReceiptKeep = 32
@@ -36,6 +36,8 @@ type Receipt struct {
 	BeastFormationEvents []Ev                  `json:"beast_formation_events,omitempty"`
 	SteleCipher          *SteleCipherResult    `json:"stele_cipher,omitempty"`
 	SteleCipherEvents    []Ev                  `json:"stele_cipher_events,omitempty"`
+	ForgeTemper          *ForgeTemperResult    `json:"forge_temper,omitempty"`
+	ForgeTemperEvents    []Ev                  `json:"forge_temper_events,omitempty"`
 	RealmCompass         *RealmCompassResult   `json:"realm_compass,omitempty"`
 	RealmCompassEvents   []Ev                  `json:"realm_compass_events,omitempty"`
 	GardenBrew           *GardenBrewResult     `json:"garden_brew,omitempty"`
@@ -109,6 +111,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 	switch {
 	case r.SteleCipher != nil:
 		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
+	case r.ForgeTemper != nil:
+		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
 	case r.RealmCompass != nil:
 		s.RealmCompassArchive = append(s.RealmCompassArchive, *r)
 	case r.GardenBrew != nil:
@@ -117,7 +121,7 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive} {
+	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive} {
 		for i := range archive {
 			if archive[i].Id == id {
 				return &archive[i]
@@ -155,6 +159,7 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	// 这些编号仍参与所有接口的摘要校验，不能被其他动作占用。
 	yesterday := now/86400 - 1
 	expired := func(r Receipt) bool { return r.At/86400 < yesterday }
+	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
@@ -202,4 +207,27 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	}
 	s.Receipts = append(s.Receipts, Receipt{Id: id, Sum: sum, At: now})
 	return nil
+}
+
+// 每日玩法在行动前只会结算闭关和孵化，拒绝夹带其他事件的损坏收据。
+func validHeroSettlement(events []Ev) bool {
+	for _, ev := range events {
+		switch ev.K {
+		case "hero_layer":
+			if ev.N < 1 || ev.N > MaxLayer || ev != (Ev{K: ev.K, N: ev.N}) {
+				return false
+			}
+		case "hero_bottleneck":
+			if ev != (Ev{K: ev.K}) {
+				return false
+			}
+		case "hero_beast_hatch":
+			if ev.N < 1 || !slices.Contains(BeastKinds, ev.S) || ev != (Ev{K: ev.K, S: ev.S, N: ev.N}) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }

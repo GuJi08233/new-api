@@ -359,12 +359,19 @@ func TestWendaoSteleCipherFullStockRetryAndEviction(t *testing.T) {
 // 使用两个独立的数据库连接竞争存档锁，等请求协程退出后再核对响应。
 func concurrentSteleRequests(t *testing.T, p *gamePlayer, bodies ...map[string]any) []map[string]any {
 	t.Helper()
+	return concurrentWendaoRequests(t, p, steleActionPath, 2, bodies...)
+}
+
+func concurrentWendaoRequests(t *testing.T, p *gamePlayer, path string, connections int, bodies ...map[string]any) []map[string]any {
+	t.Helper()
 	pool, err := p.env.db.DB()
 	require.NoError(t, err)
-	pool.SetMaxOpenConns(2)
+	pool.SetMaxOpenConns(connections)
 	if p.env.db.Dialector.Name() == "sqlite" {
+		// 保留每一条已经设置好 busy_timeout 的连接。
+		pool.SetMaxIdleConns(connections)
 		var conns []*sql.Conn
-		for range 2 {
+		for range connections {
 			conn, err := pool.Conn(t.Context())
 			require.NoError(t, err)
 			_, err = conn.ExecContext(t.Context(), "PRAGMA busy_timeout = 5000")
@@ -381,7 +388,7 @@ func concurrentSteleRequests(t *testing.T, p *gamePlayer, bodies ...map[string]a
 	for i, body := range bodies {
 		wg.Go(func() {
 			<-start
-			recorders[i] = p.send(http.MethodPost, steleActionPath, body)
+			recorders[i] = p.send(http.MethodPost, path, body)
 		})
 	}
 	close(start)

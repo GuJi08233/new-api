@@ -61,6 +61,8 @@ type Hero struct {
 	SteleCipherSeed     uint64              `json:"stele_cipher_seed,omitempty"`
 	SteleCipherAttempts []steleCipherRecord `json:"stele_cipher_attempts,omitempty"`
 	SteleCipherReward   *SteleCipherReward  `json:"stele_cipher_reward,omitempty"`
+	// 淬锋试炼只保留最近一炉与永久印记，独立于温炉共鸣。
+	ForgeTemper *ForgeTemperState `json:"forge_temper,omitempty"`
 	// 秘境探幽只保留最近一次开盘，UTC 日与结案标记独立于收据窗口。
 	RealmCompassDay      string               `json:"realm_compass_day,omitempty"`
 	RealmCompassDone     bool                 `json:"realm_compass_done,omitempty"`
@@ -1891,6 +1893,7 @@ type HeroView struct {
 	SpiritTreeDew  SpiritTreeDewView   `json:"spirit_tree_dew"`
 	Gazette        GazetteView         `json:"gazette"`
 	BeastFormation *BeastFormationView `json:"beast_formation,omitempty"`
+	ForgeTemper    *ForgeTemperView    `json:"forge_temper,omitempty"`
 	RealmCompass   *RealmCompassView   `json:"realm_compass,omitempty"`
 	SteleCipher    *SteleCipherView    `json:"stele_cipher,omitempty"`
 	BeastHunt      *BeastHuntView      `json:"beast_hunt,omitempty"`
