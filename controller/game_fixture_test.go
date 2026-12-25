@@ -67,7 +67,8 @@ func newGameTestEnv(t *testing.T, setting *operation_setting.GameSetting) *gameT
 	})
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.SecurityFlow{}, &model.TwoFA{}, &model.TwoFABackupCode{}, &model.Log{}, &model.RiskEvent{},
 		&model.GameCoinAccount{}, &model.GameCoinLog{}, &model.GameCoinConvertDay{}, &model.GameCoinWithdrawDay{}, &model.GameSession{},
-		&model.GameRewardDay{}, &model.GameRewardIpDay{}, &model.GameRoom{}, &model.GameRoomSeat{}, &model.GameJackpotRound{}, &model.GameJackpotEntry{},
+		&model.GameRewardDay{}, &model.GameRewardIpDay{}, &model.GameRoom{}, &model.GameRoomSeat{},
+		&model.GameRoomEntryReceipt{}, &model.GameRoomCredit{}, &model.GameJackpotRound{}, &model.GameJackpotEntry{},
 		&model.GameSave{}, &model.SectArena{}, &model.SectArenaBattle{},
 		&model.SectAlliance{}, &model.SectAllianceMember{}, &model.WendaoListing{}, &model.WendaoRank{}))
 

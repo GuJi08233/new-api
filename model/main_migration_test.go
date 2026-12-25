@@ -51,6 +51,8 @@ func TestMigrateDBCreatesUpstreamSupportTables(t *testing.T) {
 		&GameRewardIpDay{},
 		&GameRoom{},
 		&GameRoomSeat{},
+		&GameRoomEntryReceipt{},
+		&GameRoomCredit{},
 		&GameJackpotRound{},
 		&GameJackpotEntry{},
 	} {

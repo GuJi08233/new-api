@@ -330,6 +330,15 @@ func resetGameCoinLockedWagerIfEmptyTx(tx *gorm.DB, userId int) error {
 	if accounts[0].Balance > 0 || accounts[0].LockedWager <= 0 {
 		return nil
 	}
+	if tx.Migrator().HasTable(&GameRoomCredit{}) {
+		var pending int64
+		if err := tx.Model(&GameRoomCredit{}).Where("user_id = ? AND status = ?", userId, GameRoomCreditPending).Count(&pending).Error; err != nil {
+			return err
+		}
+		if pending > 0 {
+			return nil
+		}
+	}
 	if tx.Migrator().HasTable(&TradeAccount{}) {
 		var coinPrincipal GameCoins
 		if err := tx.Model(&TradeAccount{}).Where("user_id = ?", userId).Select("COALESCE(coin_principal, 0)").Scan(&coinPrincipal).Error; err != nil {

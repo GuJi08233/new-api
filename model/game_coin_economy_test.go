@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -390,6 +391,8 @@ func TestLandlordMultiplayerRoomWithdrawableAndLockedWagerReflectRisk(t *testing
 		_, _, err := DepositQuotaToGameCoins(uid, coin(20))
 		require.NoError(t, err)
 	}
+	// 两个农民分别使用全不可提和全可提本金。
+	require.NoError(t, DB.Model(&GameCoinAccount{}).Where("user_id = ?", 6623).Update("withdrawable_balance", coin(20)).Error)
 	room := &GameRoom{Game: "landlord", HostId: 6621, Stake: coin(10), Escrow: coin(20), Seats: 3, RakePercent: 10}
 	_, err := CreateGameRoom(room, "192.0.2.1")
 	require.NoError(t, err)
@@ -410,11 +413,67 @@ func TestLandlordMultiplayerRoomWithdrawableAndLockedWagerReflectRisk(t *testing
 	assert.Zero(t, landlordAcc.WithdrawableBalance)
 	assert.Zero(t, landlordAcc.LockedWager)
 
-	for _, farmerId := range []int{6622, 6623} {
+	for farmerId, want := range map[int]GameCoins{6622: coin(19), 6623: coin(29)} {
 		farmerAcc, err := GetGameCoinAccount(farmerId)
 		require.NoError(t, err)
 		assert.Equal(t, coin(29), farmerAcc.Balance)
-		assert.Equal(t, coin(19), farmerAcc.WithdrawableBalance, "unrisked 1x escrow refund must stay non-withdrawable")
+		assert.Equal(t, want, farmerAcc.WithdrawableBalance)
 		assert.Equal(t, coin(10), farmerAcc.LockedWager, "only risked 1x stake counts toward turnover")
+	}
+}
+
+func TestGameRoomEscrowRestoresWithdrawablePrincipal(t *testing.T) {
+	for _, w := range []int{100, 90, 0} {
+		for _, action := range []string{"cancel", "expired", "leave", "draw"} {
+			t.Run(fmt.Sprintf("%s/W=%d", action, w), func(t *testing.T) {
+				truncateTables(t)
+				seedGameUser(t, 6801, 100)
+				seedGameUser(t, 6802, 100)
+				require.NoError(t, DB.Model(&GameCoinAccount{}).Where("user_id = ?", 6801).Update("withdrawable_balance", coin(w)).Error)
+				room := &GameRoom{Game: "cards", HostId: 6801, Seats: 2, Stake: coin(25), Escrow: coin(25)}
+				if action == "leave" {
+					room.HostId, room.Seats = 6802, 3
+				}
+				_, err := CreateGameRoom(room, gameTestIp)
+				require.NoError(t, err)
+				if action == "leave" || action == "draw" {
+					guest := 6802
+					if action == "leave" {
+						guest = 6801
+					}
+					_, err = JoinGameRoom(room, guest, gameTestOtherIp, startTestGameRoom)
+					require.NoError(t, err)
+				}
+				escrowed, err := GetGameCoinAccount(6801)
+				require.NoError(t, err)
+				assert.Equal(t, coin(75), escrowed.Balance)
+				assert.Equal(t, coin(min(w, 75)), escrowed.WithdrawableBalance)
+				// 期间其他收入不能被旧快照覆盖。
+				_, err = AdjustGameCoins(6801, coin(3), "income")
+				require.NoError(t, err)
+				wagered := GameCoins(0)
+				switch action {
+				case "draw":
+					require.NoError(t, FinishGameRoom(room, GameRoomResult{Nets: coins(0, 0), WinnerSeat: -1}, GameRoomEndDraw, "{}", tradeTestDay))
+					wagered = coin(25)
+				case "leave":
+					require.NoError(t, LeaveGameRoom(room, 6801))
+					assert.ErrorIs(t, LeaveGameRoom(room, 6801), ErrGameRoomNotFound)
+				default:
+					require.NoError(t, CancelGameRoom(room, action))
+					assert.ErrorIs(t, CancelGameRoom(room, action), ErrGameRoomChanged)
+				}
+				after, err := GetGameCoinAccount(6801)
+				require.NoError(t, err)
+				assert.Equal(t, coin(103), after.Balance)
+				assert.Equal(t, coin(w+3), after.WithdrawableBalance)
+				assert.Equal(t, wagered, after.TotalWagered)
+				var logs []GameCoinLog
+				require.NoError(t, DB.Where("user_id = ? AND ref_id = ?", 6801, gameRoomRef(room.Id)).Order("id").Find(&logs).Error)
+				require.Len(t, logs, 2)
+				assert.Equal(t, -coin(25), logs[0].Amount)
+				assert.Equal(t, coin(25), logs[1].Amount)
+			})
+		}
 	}
 }

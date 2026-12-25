@@ -432,7 +432,7 @@ func TestPvpEscrowAndNetOverflowSafety(t *testing.T) {
 	c.Set("id", host.user.Id)
 	room, _ := createPvpRoom(c, gameRoomCreateRequest{
 		Game: gameLandlord, Stake: model.GameCoins(common.MaxQuota/2 + 1),
-	}, operation_setting.PvpRule{Enabled: true, MoveSeconds: 30})
+	}, operation_setting.PvpRule{Enabled: true, MoveSeconds: 30}, model.GameRoomEntryReceipt{})
 	assert.Nil(t, room)
 	assert.Contains(t, w.Body.String(), `"success":false`)
 
@@ -468,6 +468,13 @@ func TestPvpCancelReturnsRefundedBalanceAndInviteTrimsSpace(t *testing.T) {
 	cancelled := host.ok(http.MethodPost, gameRoomPath(id, "cancel"), nil)
 	assert.Equal(t, 100.0, cancelled["balance"])
 	assert.Equal(t, 100.0, host.balance())
+	want, err := model.WholeGameCoins(100)
+	require.NoError(t, err)
+	account, err := model.GetGameCoinAccount(host.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, want, account.Balance)
+	assert.Equal(t, want, account.WithdrawableBalance)
+	assert.Zero(t, account.TotalWagered)
 }
 
 func TestPvpGomokuFriendlyReadyWindowStartsIdempotently(t *testing.T) {
@@ -639,8 +646,142 @@ func TestPvpRematchStakedRequiresPerPlayerEscrowConfirmation(t *testing.T) {
 	assert.Equal(t, guestAfter, guest.balance())
 
 	// 客座确认预扣入座：扣客座并正式开局。
-	room2Guest := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch/join"), map[string]any{"expected": terms})
+	request := map[string]any{"expected": terms, "request_id": "rematch-guest"}
+	room2Guest := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch/join"), request)
+	replay := guest.ok(http.MethodPost, gameRoomPath(id1, "rematch/join"), request)
+	assert.EqualValues(t, id2, replay["id"])
+	assert.EqualValues(t, id1, replay["rematch_from"])
 	assert.EqualValues(t, id2, room2Guest["id"])
 	assert.Equal(t, model.GameRoomStatusPlaying, room2Guest["status"])
 	assert.Equal(t, guestAfter-10, guest.balance())
+}
+
+func TestPvpMatchReplayAfterTimeout(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 20}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameRps, "stake": 20})
+	const path = "/api/game/rooms/match"
+	request := map[string]any{"game": gameRps, "stake": 20, "request_id": "match-1"}
+	guest.send(http.MethodPost, path, request) // 丢失首次响应，从已提交的房间恢复。
+	rooms, err := model.GetUserActiveGameRooms(guest.user.Id)
+	require.NoError(t, err)
+	require.Len(t, rooms, 1)
+	room := rooms[0]
+	require.Equal(t, model.GameRoomStatusPlaying, room.Status)
+	replay := guest.ok(http.MethodPost, path, request)
+	assert.EqualValues(t, room.Id, replay["id"])
+	assert.Equal(t, 80.0, replay["balance"])
+	host.ok(http.MethodPost, gameRoomPath(room.Id, "move"), rpsMoveBody(room.Version, 1, "rock"))
+	require.NoError(t, env.db.Model(&model.GameRoom{}).Where("id = ?", room.Id).Update("deadline", common.GetTimestamp()-1).Error)
+	room, err = model.GetGameRoom(room.Id)
+	require.NoError(t, err)
+	changed, err := resolveGameRoom(t.Context(), room)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.Equal(t, model.GameRoomEndTimeout, room.EndReason)
+	afterTimeout, err := model.GetGameCoinAccount(guest.user.Id)
+	require.NoError(t, err)
+	replay = guest.ok(http.MethodPost, path, request)
+	assert.EqualValues(t, room.Id, replay["id"])
+	assert.Equal(t, model.GameRoomStatusFinished, replay["status"])
+	assert.Equal(t, coinsOf(t, afterTimeout.Balance), replay["balance"])
+	guest.fails(http.MethodPost, path, map[string]any{"game": gameRps, "stake": 10, "request_id": "match-1"})
+	afterReplay, err := model.GetGameCoinAccount(guest.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, afterTimeout.Balance, afterReplay.Balance)
+	assert.Equal(t, afterTimeout.WithdrawableBalance, afterReplay.WithdrawableBalance)
+	var logs []model.GameCoinLog
+	require.NoError(t, env.db.Where("user_id = ? AND type = ? AND amount < 0", guest.user.Id, model.GameCoinLogTypeGamePvp).Find(&logs).Error)
+	require.Len(t, logs, 1)
+	assert.Equal(t, fmt.Sprintf("room:%d", room.Id), logs[0].RefId)
+	assert.Equal(t, gameRps+":stake", logs[0].Remark)
+	rooms, err = model.GetUserActiveGameRooms(guest.user.Id)
+	require.NoError(t, err)
+	assert.Empty(t, rooms)
+	request["request_id"] = "match-2"
+	next := guest.ok(http.MethodPost, path, request)
+	assert.NotEqual(t, room.Id, jsonInt(t, next["id"]))
+	assert.Equal(t, coinsOf(t, afterTimeout.Balance)-20, next["balance"])
+	assert.Equal(t, next["id"], guest.ok(http.MethodPost, path, request)["id"])
+}
+
+func TestPvpEntryReplayAfterCancelAndInviteExpiry(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 20}
+	}))
+	host, guest := env.player(100, gameTestIpA), env.player(100, gameTestIpB)
+	const path = "/api/game/rooms"
+	request := map[string]any{"game": gameRps, "stake": 10, "private": true, "request_id": "create-1"}
+	created := host.ok(http.MethodPost, path, request)
+	id := jsonInt(t, created["id"])
+	host.ok(http.MethodPost, gameRoomPath(id, "cancel"), nil)
+	replay := host.ok(http.MethodPost, path, request)
+	assert.EqualValues(t, id, replay["id"])
+	assert.Equal(t, model.GameRoomStatusCancelled, replay["status"])
+	assert.Equal(t, 100.0, replay["balance"])
+	request["request_id"] = "create-2"
+	next := host.ok(http.MethodPost, path, request)
+	join := map[string]any{"code": " " + next["code"].(string) + " ", "request_id": "invite-1"}
+	guest.ok(http.MethodPost, path+"/join", join)
+	host.ok(http.MethodPost, gameRoomPath(jsonInt(t, next["id"]), "resign"), nil)
+	join["code"] = next["code"]
+	replay = guest.ok(http.MethodPost, path+"/join", join)
+	assert.Equal(t, next["id"], replay["id"])
+	assert.Equal(t, model.GameRoomStatusFinished, replay["status"])
+	assert.Equal(t, 110.0, replay["balance"])
+	require.NoError(t, env.db.Delete(&model.GameRoom{}, id).Error)
+	request["request_id"] = "create-1"
+	host.fails(http.MethodPost, path, request)
+	assert.Equal(t, 90.0, host.balance())
+}
+
+func TestPvpCancelReportsPendingCredit(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(func(s *operation_setting.GameSetting) {
+		s.Rps = operation_setting.PvpRule{Enabled: true, MaxStake: 100, MoveSeconds: 20}
+	}))
+	host := env.player(100, gameTestIpA)
+	created := host.ok(http.MethodPost, "/api/game/rooms", map[string]any{"game": gameRps, "stake": 25})
+	id := jsonInt(t, created["id"])
+	require.NoError(t, env.db.Model(&model.GameCoinAccount{}).Where("user_id = ?", host.user.Id).Update("balance", common.MaxQuota-1).Error)
+	result := host.ok(http.MethodPost, gameRoomPath(id, "cancel"), nil)
+	assert.Equal(t, model.GameRoomStatusCancelled, result["status"])
+	credits := result["pending_room_credits"].([]any)
+	require.Len(t, credits, 1)
+	credit := credits[0].(map[string]any)
+	assert.Equal(t, "refund", credit["event"])
+	assert.Equal(t, model.GameRoomCreditPending, credit["status"])
+	assert.Equal(t, "balance_limit", credit["reason"])
+	assert.Equal(t, 25.0, credit["amount"])
+	assert.Equal(t, 25.0, credit["withdrawable"])
+}
+
+func TestGameRoomCreditSweepPassesBlockedPage(t *testing.T) {
+	env := newGameTestEnv(t, gameSetting(nil))
+	blocked, free := env.player(1, gameTestIpA), env.player(1, gameTestIpB)
+	require.NoError(t, env.db.Model(&model.GameCoinAccount{}).Where("user_id = ?", blocked.user.Id).Update("balance", common.MaxQuota-1).Error)
+	amount, err := model.WholeGameCoins(1)
+	require.NoError(t, err)
+	credits := make([]model.GameRoomCredit, gameCenterSweepBatch+1)
+	for i := range credits {
+		credits[i] = model.GameRoomCredit{SeatId: i + 1, RoomId: i + 1, Game: gameRps, UserId: blocked.user.Id, Event: "refund", Amount: amount, Status: model.GameRoomCreditPending, Attempts: 1}
+	}
+	credits[gameCenterSweepBatch].UserId = free.user.Id
+	require.NoError(t, env.db.Create(&credits).Error)
+	assert.True(t, gameCenterSweepHandler{}.Enabled())
+	now := common.GetTimestamp()
+	paid, failed, err := sweepGameRoomCredits(t.Context(), now)
+	require.NoError(t, err)
+	assert.Equal(t, 1, paid)
+	assert.Zero(t, failed)
+	assert.Equal(t, 2.0, free.balance())
+	due, err := model.ListDueGameRoomCredits(now, 0, 1)
+	require.NoError(t, err)
+	assert.Empty(t, due)
+	pending, err := model.PendingGameRoomCredits(blocked.user.Id, 0)
+	require.NoError(t, err)
+	assert.Len(t, pending, gameCenterSweepBatch)
 }

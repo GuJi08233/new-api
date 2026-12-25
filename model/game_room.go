@@ -18,7 +18,7 @@ const (
 	GameRoomStatusWaiting   = "waiting"   // 等待玩家入座
 	GameRoomStatusPlaying   = "playing"   // 对局中
 	GameRoomStatusFinished  = "finished"  // 已分出结果并结算
-	GameRoomStatusCancelled = "cancelled" // 没有开局就关闭，押注已退回
+	GameRoomStatusCancelled = "cancelled" // 没有开局就关闭，退款已入账或转为待付
 )
 
 // 对局结束或房间关闭的原因。
@@ -111,6 +111,8 @@ type GameRoomSeat struct {
 	Seat   int    `json:"seat" gorm:"uniqueIndex:idx_game_room_seat,priority:2"`
 	UserId int    `json:"user_id" gorm:"uniqueIndex:idx_game_room_seat_user,priority:2;index"`
 	Ip     string `json:"-" gorm:"type:varchar(64)"`
+	// EscrowWithdrawable 为本次预扣实际减少的可提现本金，历史席位来源未知时为 NULL。
+	EscrowWithdrawable *GameCoins `json:"-" gorm:"type:bigint"`
 	// Net 是结算之后这位玩家的净输赢(已扣抽成)，结算之前为 0。
 	Net GameCoins `json:"net" gorm:"type:bigint;not null;default:0"`
 	// Result 保留规则上的胜负，友谊赛、零收益队友以及抽成后亏损的赢家也有明确结果。
@@ -169,6 +171,10 @@ func loadGameRoomSeatsTx(tx *gorm.DB, roomId int) ([]GameRoomSeat, error) {
 // 邀请码、密码与房主，状态与时间在这里生成。玩家在这个游戏里已有等待中或对局中的房间时返回 ErrGameRoomActive，余额不够时返回
 // ErrGameCoinInsufficient，都什么都不会改变。
 func CreateGameRoom(room *GameRoom, hostIp string) (GameCoins, error) {
+	return GameRoomEntryReceipt{}.CreateGameRoom(room, hostIp)
+}
+
+func (entry GameRoomEntryReceipt) CreateGameRoom(room *GameRoom, hostIp string) (GameCoins, error) {
 	if room.Seats < 2 || room.Seats > GameRoomMaxSeats {
 		return 0, errors.New("invalid game room seats")
 	}
@@ -182,8 +188,10 @@ func CreateGameRoom(room *GameRoom, hostIp string) (GameCoins, error) {
 	now := common.GetTimestamp()
 	room.Status, room.CreatedAt, room.Version, room.Players = GameRoomStatusWaiting, now, 0, 1
 	var balance GameCoins
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockGameCoinAccountTx(tx, room.HostId); err != nil {
+	var seat GameRoomSeat
+	replay, replayBalance, err := entry.transact(room.HostId, &seat, func(tx *gorm.DB) error {
+		account, err := lockGameCoinAccountTx(tx, room.HostId)
+		if err != nil {
 			return err
 		}
 		active, err := countActiveGameRooms(tx, room.HostId, room.Game)
@@ -196,14 +204,16 @@ func CreateGameRoom(room *GameRoom, hostIp string) (GameCoins, error) {
 		if err := tx.Create(room).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&GameRoomSeat{RoomId: room.Id, Seat: 0, UserId: room.HostId, Ip: hostIp, CreatedAt: now}).Error; err != nil {
-			return err
-		}
-		balance, err = escrowGameRoomTx(tx, room, room.HostId)
+		seat = GameRoomSeat{RoomId: room.Id, UserId: room.HostId, Ip: hostIp, CreatedAt: now}
+		balance, err = escrowGameRoomTx(tx, room, &seat, account)
 		return err
 	})
 	if err != nil {
 		return 0, err
+	}
+	if replay != nil {
+		*room = *replay
+		return replayBalance, nil
 	}
 	return balance, nil
 }
@@ -218,9 +228,14 @@ func JoinGameRoom(room *GameRoom, userId int, ip string, start func(seats []Game
 // JoinGameRoomReady 与 JoinGameRoom 相同；readySeconds 大于 0 时，满员后先进入准备确认窗口(保持 waiting 状态并记下截止时间)，
 // 等全员确认准备后再开局。
 func JoinGameRoomReady(room *GameRoom, userId int, ip string, readySeconds int, start func(seats []GameRoomSeat) (GameRoomStart, error)) (GameCoins, error) {
+	return GameRoomEntryReceipt{}.JoinGameRoomReady(room, userId, ip, readySeconds, start)
+}
+
+func (entry GameRoomEntryReceipt) JoinGameRoomReady(room *GameRoom, userId int, ip string, readySeconds int, start func(seats []GameRoomSeat) (GameRoomStart, error)) (GameCoins, error) {
 	now := common.GetTimestamp()
 	var balance GameCoins
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	var seat GameRoomSeat
+	replay, replayBalance, err := entry.transact(userId, &seat, func(tx *gorm.DB) error {
 		current, err := lockGameRoomTx(tx, room.Id)
 		if err != nil {
 			return err
@@ -232,7 +247,8 @@ func JoinGameRoomReady(room *GameRoom, userId int, ip string, readySeconds int, 
 			return ErrGameRoomFull
 		}
 		// MySQL 默认的可重复读事务要在锁账户后才进行普通读取，避免建立旧快照而漏掉刚加入的另一间房。
-		if _, err := lockGameCoinAccountTx(tx, userId); err != nil {
+		account, err := lockGameCoinAccountTx(tx, userId)
+		if err != nil {
 			return err
 		}
 		seats, err := loadGameRoomSeatsTx(tx, current.Id)
@@ -260,11 +276,8 @@ func JoinGameRoomReady(room *GameRoom, userId int, ip string, readySeconds int, 
 		for taken[free] {
 			free++
 		}
-		seat := GameRoomSeat{RoomId: current.Id, Seat: free, UserId: userId, Ip: ip, CreatedAt: now}
-		if err := tx.Create(&seat).Error; err != nil {
-			return err
-		}
-		if balance, err = escrowGameRoomTx(tx, current, userId); err != nil {
+		seat = GameRoomSeat{RoomId: current.Id, Seat: free, UserId: userId, Ip: ip, CreatedAt: now}
+		if balance, err = escrowGameRoomTx(tx, current, &seat, account); err != nil {
 			return err
 		}
 		updates := map[string]interface{}{"players": current.Players + 1, "version": current.Version + 1}
@@ -293,6 +306,10 @@ func JoinGameRoomReady(room *GameRoom, userId int, ip string, readySeconds int, 
 	})
 	if err != nil {
 		return 0, err
+	}
+	if replay != nil {
+		*room = *replay
+		return replayBalance, nil
 	}
 	return balance, reloadGameRoom(room)
 }
@@ -396,7 +413,7 @@ func LeaveGameRoom(room *GameRoom, userId int) error {
 		if err := tx.Where("id = ?", seats[index].Id).Delete(&GameRoomSeat{}).Error; err != nil {
 			return err
 		}
-		if err := refundGameRoomEscrowTx(tx, current, userId, now); err != nil {
+		if err := refundGameRoomEscrowTx(tx, current, seats[index], now); err != nil {
 			return err
 		}
 		return casGameRoomTx(tx, current, GameRoomStatusWaiting, map[string]interface{}{
@@ -492,7 +509,7 @@ func FinishGameRoom(room *GameRoom, result GameRoomResult, reason string, state 
 		if current.Seats < 2 || current.Seats > GameRoomMaxSeats || len(result.Nets) != current.Seats || result.WinnerSeat < -1 || result.WinnerSeat >= current.Seats {
 			return errors.New("game room result does not match its seats")
 		}
-		if current.Escrow < 0 || current.Escrow >= common.MaxQuota || current.RakePercent < 0 || current.RakePercent > 100 {
+		if current.Escrow < 0 || current.Escrow > GameCoins((common.MaxQuota-1)/current.Seats) || current.RakePercent < 0 || current.RakePercent > 100 {
 			return ErrGameCoinAmountInvalid
 		}
 		winners := make([]bool, current.Seats)
@@ -601,7 +618,7 @@ func FinishGameRoom(room *GameRoom, result GameRoomResult, reason string, state 
 				case len(winnerSeats) == 0:
 					event = "draw"
 				}
-				risked := current.Escrow
+				risked := GameCoins(0)
 				if len(winnerSeats) > 0 {
 					absNet := result.Nets[i]
 					if absNet < 0 {
@@ -614,10 +631,10 @@ func FinishGameRoom(room *GameRoom, result GameRoomResult, reason string, state 
 				if event == "win" {
 					withdrawable = max(min(credit, risked+settled[i]), 0)
 				}
-				if err := settleGameRoomPlayerTx(tx, current, seat.UserId, settled[i], credit, withdrawable, event, now); err != nil {
+				if err := bookGameRoomCreditTx(tx, current, seat, event, credit, withdrawable, risked, now); err != nil {
 					return err
 				}
-				if len(winnerSeats) > 0 && risked > 0 {
+				if risked > 0 {
 					if err := consumeGameCoinLockedWagerTx(tx, seat.UserId, risked); err != nil {
 						return err
 					}
@@ -676,7 +693,7 @@ func cancelGameRoomTx(tx *gorm.DB, room *GameRoom, reason string, now int64) err
 	}
 	sort.Slice(seats, func(i, j int) bool { return seats[i].UserId < seats[j].UserId })
 	for _, seat := range seats {
-		if err := refundGameRoomEscrowTx(tx, room, seat.UserId, now); err != nil {
+		if err := refundGameRoomEscrowTx(tx, room, seat, now); err != nil {
 			return err
 		}
 	}
@@ -705,74 +722,39 @@ func reloadGameRoom(room *GameRoom) error {
 	return nil
 }
 
-// escrowGameRoomTx 扣下一位入座玩家的押注并记流水，返回扣完的余额；友谊赛不扣，只读出余额。
-func escrowGameRoomTx(tx *gorm.DB, room *GameRoom, userId int) (GameCoins, error) {
-	if room.Escrow == 0 {
-		return readGameCoinBalanceTx(tx, userId)
+// escrowGameRoomTx 在账户锁内保存预扣前后可提现余额的实际差额，席位与流水一并提交。
+func escrowGameRoomTx(tx *gorm.DB, room *GameRoom, seat *GameRoomSeat, account *GameCoinAccount) (GameCoins, error) {
+	if account.Balance < room.Escrow {
+		return 0, ErrGameCoinInsufficient
 	}
-	balance, err := debitGameCoinsTx(tx, userId, room.Escrow, map[string]interface{}{
+	principal := max(0, account.WithdrawableBalance-(account.Balance-room.Escrow))
+	if principal > room.Escrow || account.WithdrawableBalance < 0 {
+		return 0, ErrGameCoinAmountInvalid
+	}
+	seat.EscrowWithdrawable = &principal
+	if err := tx.Create(seat).Error; err != nil {
+		return 0, err
+	}
+	if room.Escrow == 0 {
+		return account.Balance, nil
+	}
+	balance, err := debitGameCoinsTx(tx, seat.UserId, room.Escrow, map[string]interface{}{
 		"total_wagered": gorm.Expr("total_wagered + ?", room.Escrow),
 	})
 	if err != nil {
 		return 0, err
 	}
 	return balance, tx.Create(&GameCoinLog{
-		UserId:    userId,
-		Type:      GameCoinLogTypeGamePvp,
-		Amount:    -room.Escrow,
-		Balance:   balance,
-		RefId:     gameRoomRef(room.Id),
-		Remark:    gameRoomRemark(room, "stake"),
-		CreatedAt: common.GetTimestamp(),
+		UserId: seat.UserId, Type: GameCoinLogTypeGamePvp, Amount: -room.Escrow,
+		Balance: balance, RefId: gameRoomRef(room.Id), Remark: gameRoomRemark(room, "stake"), CreatedAt: seat.CreatedAt,
 	}).Error
 }
 
-// refundGameRoomEscrowTx 退回一位没开局就离开(或房间关闭)的玩家的押注并记流水，这笔押注不算下注过。
-func refundGameRoomEscrowTx(tx *gorm.DB, room *GameRoom, userId int, now int64) error {
+func refundGameRoomEscrowTx(tx *gorm.DB, room *GameRoom, seat GameRoomSeat, now int64) error {
 	if room.Escrow == 0 {
 		return nil
 	}
-	balance, err := creditGameCoinsTx(tx, userId, room.Escrow, map[string]interface{}{
-		"total_wagered": gorm.Expr("total_wagered - ?", room.Escrow),
-	})
-	if err != nil {
-		return err
-	}
-	return tx.Create(&GameCoinLog{
-		UserId:    userId,
-		Type:      GameCoinLogTypeGamePvp,
-		Amount:    room.Escrow,
-		Balance:   balance,
-		RefId:     gameRoomRef(room.Id),
-		Remark:    gameRoomRemark(room, "refund"),
-		CreatedAt: now,
-	}).Error
-}
-
-// settleGameRoomPlayerTx 给一位玩家结算：净输赢计入累计输赢，有拿回的游戏币(押注加上净输赢)时入账并记流水，event 见
-// gameRoomRemark；withdrawable 是其中属于对局产出、可增加链上可提现额度的部分(排除未冒险的预扣退款)。
-func settleGameRoomPlayerTx(tx *gorm.DB, room *GameRoom, userId int, net GameCoins, credit GameCoins, withdrawable GameCoins, event string, now int64) error {
-	fields := map[string]interface{}{"total_wager_net": gorm.Expr("total_wager_net + ?", net)}
-	if credit == 0 {
-		fields["updated_at"] = now
-		return tx.Model(&GameCoinAccount{}).Where("user_id = ?", userId).Updates(fields).Error
-	}
-	if withdrawable > 0 {
-		fields["withdrawable_balance"] = gorm.Expr("withdrawable_balance + ?", withdrawable)
-	}
-	balance, err := creditGameCoinsTx(tx, userId, credit, fields)
-	if err != nil {
-		return err
-	}
-	return tx.Create(&GameCoinLog{
-		UserId:    userId,
-		Type:      GameCoinLogTypeGamePvp,
-		Amount:    credit,
-		Balance:   balance,
-		RefId:     gameRoomRef(room.Id),
-		Remark:    gameRoomRemark(room, event),
-		CreatedAt: now,
-	}).Error
+	return bookGameRoomCreditTx(tx, room, seat, "refund", room.Escrow, 0, 0, now)
 }
 
 // gameRoomRemark 是对战流水的备注：游戏标识与事件(stake 押注、win 获胜、draw 平局退回、settle 结算退回没输掉的押注、
@@ -1022,7 +1004,7 @@ func VoteRematchGameRoom(room *GameRoom, userId int, accept bool, nextTemplate *
 		}
 		for _, seat := range seats {
 			if err := tx.Create(&GameRoomSeat{
-				RoomId: nextRoom.Id, Seat: seat.Seat, UserId: seat.UserId, Ip: seat.Ip, CreatedAt: now,
+				RoomId: nextRoom.Id, Seat: seat.Seat, UserId: seat.UserId, Ip: seat.Ip, CreatedAt: now, EscrowWithdrawable: new(GameCoins),
 			}).Error; err != nil {
 				return err
 			}
@@ -1049,10 +1031,15 @@ func VoteRematchGameRoom(room *GameRoom, userId int, accept bool, nextTemplate *
 // JoinRematchGameRoom 让押注同桌续局中的一位玩家在确认预扣后入座新房间：首位确认者创建私密等待房并记到旧房间的
 // RematchRoomId，其余同桌确认后依次入座并扣预扣，坐满即开局。verifyRoom 在扣币前核对预期条件，返回非空错误时中止且不扣币。
 func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemplate *GameRoom, verifyRoom func(target *GameRoom) error, start func(target *GameRoom, seats []GameRoomSeat) (GameRoomStart, error)) (*GameRoom, GameCoins, error) {
+	return GameRoomEntryReceipt{}.JoinRematchGameRoom(finishedRoom, userId, ip, nextTemplate, verifyRoom, start)
+}
+
+func (entry GameRoomEntryReceipt) JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemplate *GameRoom, verifyRoom func(target *GameRoom) error, start func(target *GameRoom, seats []GameRoomSeat) (GameRoomStart, error)) (*GameRoom, GameCoins, error) {
 	now := common.GetTimestamp()
 	var targetId int
 	var balance GameCoins
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	var seat GameRoomSeat
+	replay, replayBalance, err := entry.transact(userId, &seat, func(tx *gorm.DB) error {
 		current, err := lockGameRoomTx(tx, finishedRoom.Id)
 		if err != nil {
 			return err
@@ -1064,7 +1051,7 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 		if current.RematchSeats != allSeats {
 			return ErrGameRoomChanged
 		}
-		origSeats, err := loadGameRoomSeatsTx(tx, current.Id)
+		origSeats, err := loadGameRoomSeatsTx(lockForUpdate(tx), current.Id)
 		if err != nil {
 			return err
 		}
@@ -1105,7 +1092,8 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 					return err
 				}
 			}
-			if _, err := lockGameCoinAccountTx(tx, userId); err != nil {
+			account, err := lockGameCoinAccountTx(tx, userId)
+			if err != nil {
 				return err
 			}
 			active, err := countActiveGameRooms(tx, userId, newRoom.Game)
@@ -1118,12 +1106,8 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 			if err := tx.Create(newRoom).Error; err != nil {
 				return err
 			}
-			if err := tx.Create(&GameRoomSeat{
-				RoomId: newRoom.Id, Seat: 0, UserId: userId, Ip: ip, CreatedAt: now,
-			}).Error; err != nil {
-				return err
-			}
-			if balance, err = escrowGameRoomTx(tx, newRoom, userId); err != nil {
+			seat = GameRoomSeat{RoomId: newRoom.Id, UserId: userId, Ip: ip, CreatedAt: now}
+			if balance, err = escrowGameRoomTx(tx, newRoom, &seat, account); err != nil {
 				return err
 			}
 			if err := casGameRoomTx(tx, current, GameRoomStatusFinished, map[string]interface{}{
@@ -1150,7 +1134,8 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 				return err
 			}
 		}
-		if _, err := lockGameCoinAccountTx(tx, userId); err != nil {
+		account, err := lockGameCoinAccountTx(tx, userId)
+		if err != nil {
 			return err
 		}
 		seats, err := loadGameRoomSeatsTx(tx, nextRoom.Id)
@@ -1178,11 +1163,8 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 		for taken[free] {
 			free++
 		}
-		seat := GameRoomSeat{RoomId: nextRoom.Id, Seat: free, UserId: userId, Ip: ip, CreatedAt: now}
-		if err := tx.Create(&seat).Error; err != nil {
-			return err
-		}
-		if balance, err = escrowGameRoomTx(tx, nextRoom, userId); err != nil {
+		seat = GameRoomSeat{RoomId: nextRoom.Id, Seat: free, UserId: userId, Ip: ip, CreatedAt: now}
+		if balance, err = escrowGameRoomTx(tx, nextRoom, &seat, account); err != nil {
 			return err
 		}
 		updates := map[string]interface{}{"players": nextRoom.Players + 1, "version": nextRoom.Version + 1}
@@ -1211,6 +1193,9 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 	if err != nil {
 		return nil, 0, err
 	}
+	if replay != nil {
+		return replay, replayBalance, nil
+	}
 	if err := reloadGameRoom(finishedRoom); err != nil {
 		return nil, 0, err
 	}
@@ -1223,8 +1208,12 @@ func JoinRematchGameRoom(finishedRoom *GameRoom, userId int, ip string, nextTemp
 
 // ListDueGameRooms 返回需要系统处理的房间：对局中已超过这一步截止时间的，满员准备已超时的，以及在 waitingBefore 之前开、还没坐满的。
 func ListDueGameRooms(now int64, waitingBefore int64, limit int) ([]*GameRoom, error) {
+	return ListDueGameRoomsAfter(now, waitingBefore, 0, limit)
+}
+
+func ListDueGameRoomsAfter(now, waitingBefore int64, after, limit int) ([]*GameRoom, error) {
 	var rooms []*GameRoom
-	err := DB.Where("(status = ? AND deadline < ?) OR (status = ? AND ((deadline > 0 AND deadline < ?) OR created_at < ?))",
+	err := DB.Where("id > ?", after).Where("(status = ? AND deadline < ?) OR (status = ? AND ((deadline > 0 AND deadline < ?) OR created_at < ?))",
 		GameRoomStatusPlaying, now, GameRoomStatusWaiting, now, waitingBefore).
 		Order("id asc").Limit(limit).Find(&rooms).Error
 	return rooms, err

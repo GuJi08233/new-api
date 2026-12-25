@@ -191,6 +191,14 @@ func GetGameCenterSelf(c *gin.Context) {
 			break
 		}
 	}
+	pending, err := model.PendingGameRoomCredits(ctx.UserId, 0)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if len(pending) > 0 {
+		payload["pending_room_credits"] = pending
+	}
 	common.ApiSuccess(c, payload)
 }
 
