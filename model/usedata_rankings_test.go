@@ -77,3 +77,22 @@ func TestGetUserRankingsOrdersByMetricAndDropsZeroRows(t *testing.T) {
 	_, err = GetUserRankings(900, 2000, UserRankingMetric("total_quota; DROP TABLE quota_data"), 10)
 	assert.Error(t, err)
 }
+
+func TestGetUserRankingsBreaksQuotaTiesBeforeLimit(t *testing.T) {
+	truncateTables(t)
+	seedQuotaData(t, 7003, "first", 1000, 0, 1, 200)
+	seedQuotaData(t, 7002, "alice", 1000, 0, 1, 100)
+	seedQuotaData(t, 7001, "zoe", 1000, 0, 1, 60)
+	seedQuotaData(t, 7001, "zoe", 1100, 0, 1, 40)
+
+	rows, err := GetUserRankings(900, 2000, UserRankingByQuota, 3)
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	assert.Equal(t, 7003, rows[0].UserID)
+	assert.Equal(t, 7001, rows[1].UserID)
+	assert.Equal(t, 7002, rows[2].UserID)
+
+	limited, err := GetUserRankings(900, 2000, UserRankingByQuota, 2)
+	require.NoError(t, err)
+	assert.Equal(t, rows[:2], limited)
+}

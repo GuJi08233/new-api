@@ -243,7 +243,7 @@ func tradeSelfView(userId int) (gin.H, error) {
 			"entry_fee_usd": setting.SprintEntryFeeUsd,
 			"fee_bps":       setting.SprintFeeBps,
 		},
-		"spot":                 tradeSpotSettings(setting),
+		"spot": tradeSpotSettings(setting),
 		"futures": gin.H{
 			"enabled":          setting.Enabled && setting.FuturesEnabled,
 			"taker_fee_bps":    setting.FuturesTakerFeeBps,
@@ -998,23 +998,7 @@ func ForfeitTradeBonus(c *gin.Context) {
 	common.ApiSuccess(c, view)
 }
 
-func resolveTradeRankingBonusContext(userId int, setting *operation_setting.TradeSetting, now time.Time) (gin.H, string, int, int, error) {
-	periodMode := setting.RankingBonusPeriod
-	if periodMode != operation_setting.TradeBonusPeriodDaily {
-		periodMode = operation_setting.TradeBonusPeriodWeekly
-	}
-	rankingArg := "week"
-	if periodMode == operation_setting.TradeBonusPeriodDaily {
-		rankingArg = "today"
-	}
-	window, err := service.ResolveRankingPeriod(rankingArg, now)
-	if err != nil {
-		return nil, "", 0, 0, err
-	}
-	prevStart := time.Unix(window.PreviousStart, 0).In(now.Location())
-	periodKey := model.TradeBonusPeriodKey(prevStart, periodMode)
-
-	enabled := setting.Enabled && setting.RankingBonusEnabled && setting.RankingBonusTopN > 0 && setting.RankingBonusAmountUsd > 0
+func resolveTradeRankingBonusContext(userId int, setting *operation_setting.TradeSetting, bonus *model.TradeRankingBonus) (gin.H, error) {
 	topN := setting.RankingBonusTopN
 	baseUsd := setting.RankingBonusAmountUsd
 
@@ -1029,75 +1013,69 @@ func resolveTradeRankingBonusContext(userId int, setting *operation_setting.Trad
 		tiers = append(tiers, gin.H{"from": 4, "to": topN, "amount_usd": operation_setting.TradeRankingBonusUsd(4, topN, baseUsd)})
 	}
 
-	myRank := 0
-	rewardUsd := 0
 	claimed := false
 	activeBonus := 0
 	poolRemaining := 0
 	perUsd := 1
-	if enabled {
-		rows, err := model.GetUserRankings(window.PreviousStart, window.PreviousEnd, model.UserRankingByQuota, topN)
-		if err != nil {
-			return nil, "", 0, 0, err
-		}
-		for i, row := range rows {
-			if row.UserID == userId {
-				myRank = i + 1
-				break
-			}
-		}
-		rewardUsd = operation_setting.TradeRankingBonusUsd(myRank, topN, baseUsd)
-		if claimed, err = model.HasTradeBonusClaimed(userId, model.TradeBonusModeRanking, periodKey); err != nil {
-			return nil, "", 0, 0, err
+	if bonus.Enabled {
+		var err error
+		if claimed, err = model.HasTradeBonusClaimed(userId, model.TradeBonusModeRanking, bonus.PeriodKey); err != nil {
+			return nil, err
 		}
 		account, err := model.GetTradeAccount(userId)
 		if err != nil {
-			return nil, "", 0, 0, err
+			return nil, err
 		}
 		activeBonus = account.BonusPrincipal
 		if perUsd, err = model.TradeQuotaPerUsd(); err != nil {
-			return nil, "", 0, 0, err
+			return nil, err
 		}
 		if setting.BonusPoolDailyUsd > 0 {
-			poolUsed, err := model.GetTradeBonusPoolDayUsed(tradeDay(now))
+			poolUsed, err := model.GetTradeBonusPoolDayUsed(bonus.PoolDay)
 			if err != nil {
-				return nil, "", 0, 0, err
+				return nil, err
 			}
 			poolCap, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(setting.BonusPoolDailyUsd)).Mul(decimal.NewFromInt(int64(perUsd))))
 			if err != nil {
-				return nil, "", 0, 0, err
+				return nil, err
 			}
 			poolRemaining = max(poolCap-poolUsed, 0)
 		}
 	}
 
 	data := gin.H{
-		"enabled":            enabled,
-		"period":             periodMode,
-		"period_key":         periodKey,
-		"window_start":       window.PreviousStart,
-		"window_end":         window.PreviousEnd,
+		"enabled":            bonus.Enabled,
+		"period":             bonus.Period,
+		"period_key":         bonus.PeriodKey,
+		"window_start":       bonus.WindowStart,
+		"window_end":         bonus.WindowEnd,
 		"top_n":              topN,
 		"base_amount_usd":    baseUsd,
 		"tiers":              tiers,
-		"my_rank":            myRank,
-		"reward_usd":         rewardUsd,
+		"my_rank":            bonus.Rank,
+		"reward_usd":         bonus.AmountUsd,
 		"claimed":            claimed,
 		"active_bonus":       activeBonus,
 		"quota_per_unit":     perUsd,
 		"pool_daily_usd":     setting.BonusPoolDailyUsd,
 		"pool_remaining":     poolRemaining,
-		"can_claim":          enabled && rewardUsd > 0 && !claimed && activeBonus == 0,
+		"can_claim":          bonus.Enabled && bonus.AmountUsd > 0 && !claimed && activeBonus == 0,
 		"turnstile_required": setting.BonusTurnstileEnabled && common.TurnstileCheckEnabled,
 		"site_key":           common.TurnstileSiteKey,
 	}
-	return data, periodKey, myRank, rewardUsd, nil
+	return data, nil
 }
 
 // GetTradeRankingBonus 返回上一已结束周期修士榜(消费额度)对应的模拟盘体验金奖励状态与当前用户资格。
 func GetTradeRankingBonus(c *gin.Context) {
 	setting := operation_setting.GetTradeSetting()
-	data, _, _, _, err := resolveTradeRankingBonusContext(c.GetInt("id"), setting, time.Now())
+	userId := c.GetInt("id")
+	bonus, err := model.ResolveTradeRankingBonus(userId, setting, time.Now())
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	data, err := resolveTradeRankingBonusContext(userId, setting, bonus)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1118,25 +1096,15 @@ func ClaimTradeRankingBonus(c *gin.Context) {
 	if !passTradeBonusTurnstile(c, setting, req.Turnstile, userId) {
 		return
 	}
-	now := time.Now()
-	_, periodKey, myRank, rewardUsd, err := resolveTradeRankingBonusContext(userId, setting, now)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if myRank == 0 || rewardUsd <= 0 {
-		common.ApiErrorI18n(c, i18n.MsgTradeBonusNotRanked)
-		return
-	}
-	_, bonusQuota, err := model.ClaimTradeRankingBonus(userId, periodKey, rewardUsd, gameRewardIpKey(c.ClientIP()), tradeDay(now))
+	bonus, bonusQuota, err := model.ClaimTradeRankingBonus(userId, gameRewardIpKey(c.ClientIP()))
 	if err != nil {
 		respondTradeTransferError(c, setting, userId, err)
 		return
 	}
 	model.RecordAuditLog(model.ClientLogSource(c), userId, "", model.LogTypeSystem,
-		fmt.Sprintf("领取上期排行榜(#%d)模拟盘体验金 %s", myRank, logger.LogQuota(bonusQuota)),
-		map[string]interface{}{"bonus_granted": bonusQuota, "bonus_mode": model.TradeBonusModeRanking, "rank": myRank, "period": periodKey})
-	data, _, _, _, err := resolveTradeRankingBonusContext(userId, setting, now)
+		fmt.Sprintf("领取上期排行榜(#%d)模拟盘体验金 %s", bonus.Rank, logger.LogQuota(bonusQuota)),
+		map[string]interface{}{"bonus_granted": bonusQuota, "bonus_mode": model.TradeBonusModeRanking, "rank": bonus.Rank, "period": bonus.PeriodKey})
+	data, err := resolveTradeRankingBonusContext(userId, setting, bonus)
 	if err != nil {
 		common.ApiError(c, err)
 		return
