@@ -244,7 +244,22 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 55, checked, "48 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 56, checked, "49 个技巧游戏与 7 个人机对战")
+}
+
+func TestGameSettingPyramid(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("pyramid")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 0.0, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["pyramid"])
+	key := GameSettingPrefix + "pyramid"
+	require.NoError(t, ValidateGameOption(key, `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
 }
 
 func TestGameSettingHex2048(t *testing.T) {

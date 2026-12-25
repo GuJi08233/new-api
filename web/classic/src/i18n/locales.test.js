@@ -32,6 +32,7 @@ const LOCALES = ['en', 'fr', 'ja', 'ru', 'vi', 'zh-CN', 'zh-TW'];
 const GAME_START_KEY = '+1 · {{count}}连吃';
 const GAME_END_KEY = '黄忠';
 const EXPECTED_GAME_KEY_COUNT = 63;
+const PYRAMID_KEY_COUNT = 63;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -289,6 +290,45 @@ describe('game locale parity invariants', () => {
       }
     }
   });
+});
+
+test('Pyramid Solitaire keeps 63 localized strings after the protected game block', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const expected = Object.keys(source).filter((key) =>
+    key.startsWith('games.pyramid.'),
+  );
+  expect(expected).toHaveLength(PYRAMID_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith('games.pyramid.'));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(/金字塔|配对|配對|牌库|牌庫|重翻/);
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[纸简标难开余库废销规两张点击对数按钮选盘挡过还请顶获经时奖]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
 });
 
 test('Dao Card keys and placeholders match in all seven locales without untranslated Chinese', () => {

@@ -1,0 +1,283 @@
+.py-page {
+  --py-felt: #0c3b3b;
+  --py-felt-deep: #082b31;
+  --py-gold: #f5ca68;
+  --py-cyan: #66e5ee;
+}
+.py-stage button,
+.py-guide summary {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.py-stage :is(button, summary):focus-visible {
+  outline: 3px solid var(--py-cyan);
+  outline-offset: 2px;
+  z-index: 5;
+}
+.py-stage {
+  color: #f4f8f5;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  width: min(100%, 820px);
+  margin: 0 auto;
+  padding: 14px clamp(8px, 2vw, 24px) 28px;
+  border: 1px solid rgb(133 225 206 / 25%);
+  border-radius: 24px;
+  background: radial-gradient(
+    circle at 50% 10%,
+    #17625d,
+    var(--py-felt) 55%,
+    var(--py-felt-deep)
+  );
+  box-shadow:
+    0 24px 70px rgb(3 17 28 / 35%),
+    inset 0 1px rgb(255 255 255 / 12%);
+}
+.py-toolbar,
+.py-stats,
+.py-stock-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.py-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.py-tools {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.py-tools button,
+.py-levels button,
+.py-start button,
+.py-stage .py-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: #f8fafc;
+  background: rgb(5 26 35 / 55%);
+  cursor: pointer;
+  font: inherit;
+}
+.py-tools button.is-target,
+.py-tools button:hover:not(:disabled),
+.py-levels button:hover:not(:disabled) {
+  border-color: var(--py-cyan);
+}
+.py-tools button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.py-stage button.py-primary {
+  color: #172033;
+  background: var(--py-gold);
+  border-color: #ffe6a0;
+  font-weight: 700;
+}
+.py-stats {
+  justify-content: center;
+  flex-wrap: wrap;
+  color: #d9f9f0;
+  font-size: 0.92rem;
+}
+.py-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.py-stats strong {
+  color: var(--py-gold);
+}
+.py-stock-row {
+  justify-content: center;
+  margin: 10px 0 18px;
+}
+.py-stock-row .py-tools {
+  min-width: 0;
+  flex-direction: column;
+}
+.py-stock-row button.is-target {
+  box-shadow: 0 0 0 2px var(--py-cyan);
+}
+.py-stock-slot {
+  display: grid;
+  justify-items: center;
+  align-self: flex-start;
+  flex: 0 0 82px;
+  gap: 5px;
+}
+.py-stock-slot > button,
+.py-stock-slot > .py-empty-card {
+  display: block;
+  width: 62px;
+  aspect-ratio: 70 / 96;
+  height: auto;
+  padding: 0;
+  border-radius: 8px;
+}
+.py-stock-slot button {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.py-stock-label {
+  color: #bde5dc;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.py-pyramid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr)) 20%;
+  place-items: start center;
+  width: min(100%, 530px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+.py-slot {
+  position: relative;
+  width: min(94%, 70px);
+  aspect-ratio: 70 / 96;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    filter 0.16s ease;
+}
+.py-slot:hover:not(:disabled) {
+  transform: translateY(-3px);
+  filter: brightness(1.08);
+}
+.py-slot:disabled {
+  cursor: default;
+}
+.py-slot.is-selected {
+  z-index: 4;
+  transform: translateY(-5px);
+}
+.py-slot.is-target {
+  z-index: 3;
+}
+.py-card-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.py-card-face.is-target {
+  filter: drop-shadow(0 0 8px rgb(102 229 238 / 85%));
+}
+.py-card-back {
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 28%));
+}
+.py-empty-card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed rgb(255 255 255 / 14%);
+  border-radius: 8px;
+}
+.py-note {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  text-align: center;
+  color: #d8f4ed;
+}
+.py-levels {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.py-levels button[aria-pressed='true'] {
+  color: #172033;
+  background: var(--py-gold);
+  border-color: #ffe6a0;
+  font-weight: 700;
+}
+.py-start {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.py-guide {
+  max-width: 760px;
+  margin: 0 auto 14px;
+}
+.py-guide summary {
+  cursor: pointer;
+  padding-block: 11px;
+  color: #d8f4ed;
+}
+.py-alert {
+  margin: 8px auto;
+  max-width: 760px;
+  color: #ffd7d7;
+}
+.py-pending {
+  display: grid;
+  gap: 6px;
+  margin: 8px auto;
+  max-width: 760px;
+}
+.py-pending button {
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: #fff;
+  background: rgb(0 0 0 / 18%);
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .py-stage {
+    border-radius: 16px;
+    padding: 10px 4px 12px;
+  }
+  .py-tools button,
+  .py-levels button {
+    padding-inline: 9px;
+    font-size: 0.875rem;
+  }
+  .py-toolbar,
+  .py-tools {
+    justify-content: center;
+  }
+  .py-toolbar,
+  .py-guide {
+    margin-bottom: 2px;
+  }
+  .py-stock-row {
+    gap: 6px;
+    margin: 4px 0 10px;
+  }
+  .py-stock-slot {
+    flex-basis: 72px;
+  }
+  .py-stock-slot > button,
+  .py-stock-slot > .py-empty-card {
+    width: 55px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .py-slot,
+  .py-card-face {
+    transition: none;
+  }
+}

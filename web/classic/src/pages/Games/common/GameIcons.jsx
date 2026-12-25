@@ -3175,6 +3175,87 @@ export const FreeCellIcon = createGameIcon('FreeCellIcon', (id) => (
   </>
 ));
 
+// 金字塔纸牌：金色牌墙与一张露出红心的王牌
+export const PyramidIcon = createGameIcon('PyramidIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient
+        id={`${id}felt`}
+        x1='3'
+        y1='3'
+        x2='29'
+        y2='30'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#1a756d' />
+        <stop offset='1' stopColor='#082c3a' />
+      </linearGradient>
+      <linearGradient
+        id={`${id}gold`}
+        x1='8'
+        y1='7'
+        x2='25'
+        y2='27'
+        gradientUnits='userSpaceOnUse'
+      >
+        <stop stopColor='#fff2a8' />
+        <stop offset='.45' stopColor='#e7b851' />
+        <stop offset='1' stopColor='#a66621' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1.5'
+      y='1.5'
+      width='29'
+      height='29'
+      rx='8'
+      fill={`url(#${id}felt)`}
+      stroke='#8ce6d4'
+      strokeOpacity='.55'
+    />
+    <path
+      d='M5 25 16 7l11 18Z'
+      fill='none'
+      stroke={`url(#${id}gold)`}
+      strokeWidth='1.5'
+      strokeLinejoin='round'
+    />
+    <path
+      d='M8 24h16M10.4 20h11.2M12.8 16h6.4M15 12h2'
+      stroke='#ffe99b'
+      strokeOpacity='.62'
+      strokeWidth='1.1'
+      strokeLinecap='round'
+    />
+    <g transform='rotate(-12 21 19)'>
+      <rect
+        x='15'
+        y='10'
+        width='11'
+        height='16'
+        rx='2.2'
+        fill='#fffdf5'
+        stroke='#f6d878'
+        strokeWidth='1'
+      />
+      <text
+        x='17.3'
+        y='15.8'
+        fill='#bd3150'
+        fontSize='5.2'
+        fontWeight='800'
+        fontFamily='system-ui'
+      >
+        A
+      </text>
+      <path
+        d='M20.5 22c-2.6-2-3.6-3.6-3.6-5a1.8 1.8 0 0 1 3.6-.5 1.8 1.8 0 0 1 3.6.5c0 1.4-1 3-3.6 5Z'
+        fill='#bd3150'
+      />
+    </g>
+  </>
+));
+
 export const SurvivorIcon = createGameIcon('SurvivorIcon', (id) => (
   <>
     <defs>
@@ -3428,6 +3509,7 @@ export const BESPOKE_GAME_ICONS = {
   klotski: KlotskiIcon,
   solitaire: SolitaireIcon,
   freecell: FreeCellIcon,
+  pyramid: PyramidIcon,
   spider: SpiderIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,

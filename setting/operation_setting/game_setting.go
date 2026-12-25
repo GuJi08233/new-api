@@ -110,6 +110,7 @@ type GameSetting struct {
 	Solitaire   SkillRule `json:"solitaire"`
 	FreeCell    SkillRule `json:"freecell"`
 	Spider      SkillRule `json:"spider"`
+	Pyramid     SkillRule `json:"pyramid"`
 	Spire       SkillRule `json:"spire"`
 	Mahjong     SkillRule `json:"mahjong"`
 	Shisen      SkillRule `json:"shisen"`
@@ -342,6 +343,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
 	"freecell":    {Kind: GameKindSkill, MaxTierScore: 2},
 	"spider":      {Kind: GameKindSkill, MaxTierScore: 2},
+	"pyramid":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"spire":       {Kind: GameKindSkill},
 	"mahjong":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"shisen":      {Kind: GameKindSkill, MaxTierScore: 3},
@@ -759,6 +761,7 @@ func DefaultGameSetting() *GameSetting {
 		Solitaire:   dailyCoinRule(1, 180),
 		FreeCell:    dailyCoinRule(1, 180),
 		Spider:      dailyCoinRule(1, 180),
+		Pyramid:     dailyCoinRule(2, 180),
 		Spire:       dailyCoinRule(600, 180),
 		Mahjong:     dailyCoinRule(3, 180),
 		Shisen:      dailyCoinRule(3, 180),
@@ -909,6 +912,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.FreeCell, true
 	case "spider":
 		return s.Spider, true
+	case "pyramid":
+		return s.Pyramid, true
 	case "spire":
 		return s.Spire, true
 	case "mahjong":

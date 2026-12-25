@@ -68,6 +68,7 @@ export const GAME_PAGES = {
   shisen: lazy(() => import('./shisen')),
   pegsolitaire: lazy(() => import('./pegsolitaire')),
   freecell: lazy(() => import('./freecell')),
+  pyramid: lazy(() => import('./pyramid')),
   klotski: lazy(() => import('./klotski')),
   wendao: lazy(() => import('./wendao')),
   gomoku: lazy(() => import('./gomoku')),
