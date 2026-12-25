@@ -164,6 +164,7 @@ type View struct {
 	HaggleBooth    *HaggleBoothView   `json:"haggle_booth,omitempty"`
 	DaoRiddle      *DaoRiddleView     `json:"dao_riddle,omitempty"`
 	MeritStele     *MeritSteleView    `json:"merit_stele,omitempty"`
+	DiscipleStudy  DiscipleStudyView  `json:"disciple_study"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView      `json:"courtyard_themes"`
 	AlchemyHearth   *AlchemyHearthView `json:"alchemy_hearth,omitempty"`
@@ -200,6 +201,7 @@ func (s *Sect) View(now int64) View {
 		HaggleBooth:     s.haggleBoothView(now),
 		DaoRiddle:       s.DaoRiddleView(now),
 		MeritStele:      s.MeritSteleView(now),
+		DiscipleStudy:   s.DiscipleStudyView(now),
 		CourtyardThemes: s.SectThemeView(),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)

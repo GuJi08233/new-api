@@ -1103,6 +1103,45 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('游学经宗门接口带收据派遣，跨 UTC 零点只同步一次且不自动重发', async () => {
+    const { value } = makeShell({
+      focus: { part: 'sect', tab: 'disciples', seq: 1 },
+    });
+    const reset = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    value.sectState.sect.disciple_study = {
+      day: '2026-12-25',
+      reset_at: reset,
+      drawn_today: false,
+    };
+    const render = (now) => wrap(<Sect />, { ...value, now });
+    let tree;
+    await act(async () => {
+      tree = create(render(reset - 1));
+    });
+    await act(async () => {
+      tree.root.findByProps({ className: 'sc-study-depart' }).props.onClick();
+    });
+    const [url, body] = postSpy.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/sect/action');
+    expect(body).toEqual({
+      action: 'disciple_study',
+      team: [1, 2],
+      route: 0,
+      expected_day: '2026-12-25',
+      request_id: expect.any(String),
+    });
+    expect(body.request_id).not.toBe('');
+    expect(value.syncSectState).not.toHaveBeenCalled();
+    await act(async () => tree.update(render(reset)));
+    expect(
+      tree.root.findAllByProps({ className: 'sc-study-depart' }),
+    ).toHaveLength(0);
+    await act(async () => tree.update(render(reset + 1)));
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
   test('PathPanel、Disciples、Missions 全部走手机壳 useWendaoConfirm，不调用静态 Modal.confirm', async () => {
     const confirmMock = mock(() => Promise.resolve(false));
     const { value } = makeShell();

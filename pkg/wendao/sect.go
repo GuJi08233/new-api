@@ -245,6 +245,9 @@ type Sect struct {
 	// 功德碑只留最近一次领俸的 UTC 日期与实收，功德分和封号随宗门现状推算。
 	MeritDay  string `json:"merit_day,omitempty"`
 	MeritGain *Cost  `json:"merit_gain,omitempty"`
+	// DiscipleStudy 是每日一次的两名弟子结伴游学。字段按日覆盖，旧存档缺省为空。
+	DiscipleStudyDay  string               `json:"disciple_study_day,omitempty"`
+	DiscipleStudyLast *DiscipleStudyReport `json:"disciple_study_last,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -758,11 +761,15 @@ type Action struct {
 	Milestone any `json:"milestone,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游商、温养、论道、温书与功德碑按 UTC 换日。
+	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书与功德碑按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Tier        int    `json:"tier,omitempty"`
-	Slot        *int   `json:"slot,omitempty"`
-	Flame       string `json:"flame,omitempty"`
+	// 结伴游学可用 disciples 传入两名弟子编号。胜地编号从 0 起，接口另行校验是否提供。
+	// 省略零值以保持旧宗门操作的收据摘要不变。
+	Disciples []int  `json:"disciples,omitempty"`
+	Route     int    `json:"route,omitempty"`
+	Slot      *int   `json:"slot,omitempty"`
+	Flame     string `json:"flame,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 	// RunId 与 ExpectedStage 防止旧页面推进另一支远征或跳过重数。
@@ -782,6 +789,9 @@ func (s *Sect) ApplyWithHero(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "mentor_teach" {
 		return s.mentorTeach(a, now)
+	}
+	if a.Type == "disciple_study" {
+		return s.discipleStudy(a, now)
 	}
 	// 旧客户端可省略任意一项；显式传入空编号或零阶段也必须校验。
 	if a.Type == "expedition_step" && (a.RunId != nil || a.ExpectedStage != nil) {

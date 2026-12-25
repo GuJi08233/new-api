@@ -27,6 +27,7 @@ import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
 import LineageDetails from './LineageDetails';
 import MentorTeachingPanel from './MentorTeachingPanel';
+import DiscipleStudyCard from './DiscipleStudyCard';
 import OfficersPanel from './OfficersPanel';
 import {
   DEFAULT_CHARMS,
@@ -351,9 +352,10 @@ const CandidateCard = ({
   const { t } = useTranslation();
   const text = useSectText();
   const [teacherId, setTeacherId] = useState(null);
+  const disciples = sect.disciples || [];
   const teachers = (lineage?.teachers || [])
     .filter((teacher) => teacher.students.length < lineage.slots)
-    .map((teacher) => sect.disciples.find((d) => d.id === teacher.id))
+    .map((teacher) => disciples.find((d) => d.id === teacher.id))
     .filter(
       (d) =>
         d &&
@@ -364,7 +366,7 @@ const CandidateCard = ({
         !lineage.busy?.includes(d.id),
     );
   const teacher = teachers.find((d) => d.id === teacherId);
-  const full = sect.disciples.length >= sect.cap;
+  const full = disciples.length >= sect.cap;
   const affordable = canAfford(candidate.cost, sect.res);
   return (
     <div className='sc-recruit'>
@@ -431,7 +433,8 @@ const CandidateCard = ({
 const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const full = sect.disciples.length >= sect.cap;
+  const disciples = sect.disciples || [];
+  const full = disciples.length >= sect.cap;
   return (
     <div className='sc-disciples'>
       <MentorTeachingPanel
@@ -441,16 +444,23 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
         busy={busy}
         act={act}
       />
+      <DiscipleStudyCard
+        sect={sect}
+        lineage={lineage}
+        now={now}
+        busy={busy}
+        act={act}
+      />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <h4 className='sc-heading'>
         <Users size={16} />
-        {t('弟子 {{n}} / {{cap}}', { n: sect.disciples.length, cap: sect.cap })}
+        {t('弟子 {{n}} / {{cap}}', { n: disciples.length, cap: sect.cap })}
         <span className='sc-muted'>
           {t('总战力 {{power}}', { power: sect.power })}
         </span>
       </h4>
       <div className='sc-disciple-list'>
-        {sect.disciples.map((d) => (
+        {disciples.map((d) => (
           <DiscipleCard
             key={d.id}
             d={d}
@@ -498,7 +508,7 @@ const Disciples = ({ sect, lineage, now, elapsed, busy, act, actLineage }) => {
         </p>
       )}
       <div className='sc-recruits'>
-        {sect.recruits.map((c, index) =>
+        {(sect.recruits || []).map((c, index) =>
           c ? (
             <CandidateCard
               key={c.sum || index}

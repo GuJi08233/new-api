@@ -56,6 +56,7 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	info["manuals"] = wendao.ManualRulesOf()
 	info["charms"] = wendao.CharmRulesOf()
 	info["expedition"] = wendao.ExpeditionRulesOf()
+	info["disciple_study"] = gin.H{"routes": wendao.DiscipleStudyRouteCount, "daily": true}
 	info["path"] = gin.H{
 		"sects": wendao.NpcSects, "rank_merit": wendao.RankMerit, "rank_realm": wendao.RankRealm,
 		"rank_stipend": wendao.RankStipend, "found_realm": wendao.FoundRealm, "found_cost": wendao.FoundCost,
@@ -186,6 +187,7 @@ func actSect(c *gin.Context) {
 	var body struct {
 		wendao.Action
 		ActionType    string          `json:"type"`
+		Route         *int            `json:"route"`
 		Choice        *int            `json:"choice"`
 		RunId         json.RawMessage `json:"run_id"`
 		ExpectedStage json.RawMessage `json:"expected_stage"`
@@ -195,14 +197,25 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 功德碑也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
+	// 功德碑与结伴游学也接受 type 字段，与宗门页通用的 action 在计算收据摘要前统一。
 	meritStipend := req.Type == "merit_stipend" || body.ActionType == "merit_stipend"
-	if meritStipend && req.Type == "" {
+	study := req.Type == "disciple_study" || body.ActionType == "disciple_study"
+	if (meritStipend || study) && req.Type == "" {
 		req.Type = body.ActionType
 	}
-	if req.Type == "" || (meritStipend && body.ActionType != "" && body.ActionType != req.Type) {
+	if req.Type == "" || ((meritStipend || study) && body.ActionType != "" && body.ActionType != req.Type) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
+	}
+	team := req.Team
+	if study {
+		// 接口只接受稳定的弟子编号，不能按可能已换序的名单下标派遣。
+		team = req.DiscipleStudyPair()
+		if body.Route == nil || len(team) != 2 || team[0] <= 0 || team[1] <= 0 {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		req.Route = *body.Route
 	}
 	// 奇遇仍允许缺省为 0，论道台必须明确选择选项。
 	if body.Choice != nil {
@@ -210,7 +223,7 @@ func actSect(c *gin.Context) {
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
 	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend
-	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
+	needReceipt := dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -250,13 +263,16 @@ func actSect(c *gin.Context) {
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
-	if req.Type == "start_expedition" || req.Type == "mentor_teach" {
+	if req.Type == "start_expedition" || req.Type == "mentor_teach" || study {
 		games = []string{sectTournamentGame, sectArenaGame}
+	}
+	if req.Type == "mentor_teach" {
+		team = []int{req.Disciple}
 	}
 	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 每日行动在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
-			if dailyAction || req.Type == "mentor_teach" {
+			// 游学和传功在锁外的时间只用于筛选出战对局。每日行动的日限与收据统一使用存档锁内的时间。
+			if dailyAction || req.Type == "mentor_teach" || study {
 				now = wendaoNow().Unix()
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
@@ -273,8 +289,8 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			if meritStipend {
-				// 已成功的重放由 Admit 处理。新领俸不能早于存档心跳、修炼或宗门结算。
+			if meritStipend || study {
+				// 已成功的重放由 Admit 处理。新领俸与结伴游学不能早于存档心跳、修炼或宗门结算。
 				if err := advanceWendaoActivityClock(save, now); err != nil {
 					return err
 				}
@@ -286,10 +302,6 @@ func actSect(c *gin.Context) {
 				busy, err := sectOccupiedDisciples(save, sessions)
 				if err != nil {
 					return err
-				}
-				team := req.Team
-				if req.Type == "mentor_teach" {
-					team = []int{req.Disciple}
 				}
 				for _, id := range team {
 					if slices.Contains(busy, id) {

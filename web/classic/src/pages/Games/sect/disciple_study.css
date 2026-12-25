@@ -1,0 +1,200 @@
+.sc-disciple-study {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  border-radius: 12px;
+  background: var(--wd-paper, #fffcf4);
+  color: var(--wd-ink, #312e26);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.sc-disciple-study :is(h4, h5, p) {
+  margin: 0;
+}
+
+.sc-study-head,
+.sc-study-pair {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.sc-study-head {
+  justify-content: space-between;
+}
+.sc-study-kicker,
+.sc-study-note {
+  color: var(--wd-ink-2, #625e51);
+  font-size: 12px;
+}
+.sc-study-kicker {
+  letter-spacing: 0.08em;
+}
+.sc-disciple-study h4,
+.sc-disciple-study h5 {
+  font: 700 17px/1.5 var(--wd-serif, serif);
+}
+.sc-study-head [role='status'] {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--wd-paper-2, #f3efe2);
+  color: var(--wd-jade, #22614c);
+  font-weight: 600;
+}
+.sc-study-head .is-done {
+  color: var(--wd-red, #a13326);
+  border: 1px solid currentColor;
+}
+.sc-study-empty {
+  padding: 10px;
+  border: 1px dashed var(--wd-line, #ded6c1);
+  border-radius: 8px;
+}
+.sc-study-pair {
+  align-items: stretch;
+}
+.sc-study-pair label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--wd-ink-2, #625e51);
+}
+.sc-study-pair select,
+.sc-study-routes button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  font: inherit;
+  touch-action: manipulation;
+}
+.sc-study-pair select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  background: var(--wd-paper-2, #f3efe2);
+  color: inherit;
+  font-size: 16px;
+}
+.sc-study-fit {
+  color: var(--wd-jade, #22614c);
+  font-weight: 700;
+}
+.sc-study-routes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-study-routes button {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  background: var(--wd-paper-2, #f3efe2);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.sc-study-routes button:hover:not(:disabled),
+.sc-study-routes button:focus-visible {
+  border-color: var(--wd-jade, #22614c);
+  background: var(--wd-paper, #fffcf4);
+}
+.sc-study-routes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.sc-study-routes button[aria-pressed='true'] {
+  border-color: var(--wd-jade, #22614c);
+  box-shadow: inset 0 0 0 1px var(--wd-jade, #22614c);
+}
+.sc-study-routes strong {
+  color: var(--wd-jade, #22614c);
+  font-size: 15px;
+}
+.sc-study-routes button > span {
+  color: var(--wd-ink-2, #625e51);
+  font-size: 12px;
+}
+.sc-study-gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.sc-study-gain {
+  color: color-mix(in srgb, var(--study-accent), var(--wd-ink, #312e26) 45%);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sc-study-gain.is-stone {
+  --study-accent: var(--wd-gold, #8b651f);
+}
+.sc-study-gain.is-herb {
+  --study-accent: var(--wd-jade, #277453);
+}
+.sc-study-gain.is-ore {
+  --study-accent: var(--wd-acc-ice, #596b78);
+}
+.sc-study-gain.is-rep {
+  --study-accent: var(--wd-acc-violet, #8a4a91);
+}
+.sc-study-depart {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wd-jade, #22614c);
+  color: var(--wd-paper, #fffdf5);
+  font: 700 15px/1.4 var(--wd-sans, sans-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sc-study-depart:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.sc-study-scroll {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-inline: 5px solid #bc945b;
+  background: var(--wd-paper-2, #f5eddb);
+}
+.sc-study-scroll h5 {
+  color: var(--wd-red, #a13326);
+  text-align: center;
+  font-size: 15px;
+}
+.sc-study-scroll p {
+  font: 500 15px/1.6 var(--wd-serif, serif);
+}
+.sc-disciple-study :is(button, select):focus-visible {
+  outline: 2px solid var(--wd-jade, #22614c);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .sc-study-routes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-study-routes button {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-study-routes button {
+  transition: none;
+}

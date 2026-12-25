@@ -3514,3 +3514,64 @@ test('Gear Rating has matching seven-language keys and no Chinese leftovers', ()
     }
   }
 });
+
+test('Disciple Study has matching seven-language keys and no Chinese leftovers', () => {
+  const prefix = 'wendao.discipleStudy.';
+  const fields = [
+    'kicker',
+    'title',
+    'ready',
+    'done',
+    'reset',
+    'needTwo',
+    'disciple1',
+    'disciple2',
+    'choose',
+    'fit',
+    'fitEmpty',
+    'routeLabel',
+    'depart',
+    'scroll',
+    ...[0, 1, 2].flatMap((id) => [`route.${id}`, `routeHint.${id}`]),
+    ...['stone', 'herb', 'ore', 'rep'].map((key) => `resource.${key}`),
+    ...[0, 1, 2, 3, 4, 5].map((id) => `anecdote.${id}`),
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      let variables = [];
+      if (field === 'fit') variables = ['n'];
+      if (field.startsWith('anecdote.')) {
+        variables = ['first', 'second'];
+        if (field === 'anecdote.0' || field === 'anecdote.2') {
+          variables = ['first', 'route', 'second'];
+        }
+      }
+      expect(interpolationMultiset(value), context).toEqual(variables);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(
+          readLocale('zh-CN').data.translation[key],
+        );
+        expect(value, context).not.toBe(
+          readLocale('zh-TW').data.translation[key],
+        );
+        expect(value, context).not.toMatch(
+          /游学|遊學|结伴|結伴|契合度|声望|聲望|灵石|靈石|灵草|靈草|玄铁|玄鐵/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
