@@ -4106,6 +4106,26 @@
     gap: 14px;
   }
 
+  .sc-arena > .sc-fighter.is-them {
+    grid-area: 1 / 1;
+  }
+
+  .sc-arena > .sc-versus {
+    grid-area: 1 / 2;
+  }
+
+  .sc-arena > .sc-fighter.is-me {
+    grid-area: 1 / 3;
+  }
+
+  .sc-arena > .sc-intent {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .sc-arena > .sc-turn-log {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
   .sc-moves {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;

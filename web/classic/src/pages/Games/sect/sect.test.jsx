@@ -874,6 +874,14 @@ describe('M4 宗门移动端重构核心契约', () => {
       intent: 'charge',
       pills: 2,
       edges: [1],
+      last: {
+        mine: 'guard',
+        theirs: 'strike',
+        dealt: 0,
+        taken: 0,
+        counter: 0,
+        struck: 0,
+      },
       fighters: [
         {
           id: 1,
@@ -924,15 +932,19 @@ describe('M4 宗门移动端重构核心契约', () => {
     ).toBeTruthy();
     expect(value.setCombatLock).toHaveBeenCalledWith(true);
 
-    // 竖屏顺序：对手卡片在上方、我方卡片在下方
-    const fighters = tree.root.findAll(
-      (n) =>
-        n.type === 'div' &&
-        typeof n.props.className === 'string' &&
-        n.props.className.includes('sc-fighter '),
+    // 五项直接参与桌面网格，DOM 保留竖屏阅读顺序。
+    const arena = tree.root.findByProps({ className: 'sc-arena' });
+    const items = arena.findAll(
+      (node) => typeof node.type === 'string' && node !== arena,
+      { deep: false },
     );
-    expect(fighters[0].props.className).toContain('is-them');
-    expect(fighters[1].props.className).toContain('is-me');
+    expect(items.map((node) => node.props.className)).toEqual([
+      expect.stringContaining('sc-fighter is-them'),
+      'sc-versus',
+      expect.stringContaining('sc-intent'),
+      'sc-turn-log',
+      expect.stringContaining('sc-fighter is-me'),
+    ]);
 
     // 503 错误提示与重试按钮在浮层内可见可点
     const retryBtn = tree.root
