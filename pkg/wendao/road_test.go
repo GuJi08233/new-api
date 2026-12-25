@@ -47,6 +47,30 @@ func TestRoadRulesAndPointsProgression(t *testing.T) {
 	assert.Equal(t, 2, view.Claimable)
 }
 
+func TestSectRoadActivity(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		action string
+		events []Ev
+		want   bool
+	}{
+		{"claim", "daily_claim", []Ev{{K: "daily"}}, true},
+		{"batch", "daily_claim_all", []Ev{{K: "daily"}, {K: "daily"}}, true},
+		{"empty batch", "daily_claim_all", nil, false},
+		{"chest", "daily_chest", []Ev{{K: "daily_chest"}, {K: "pill"}}, true},
+		{"reroll", "daily_reroll", []Ev{{K: "daily"}}, false},
+		{"start", "start_expedition", []Ev{{K: "expedition_start"}}, false},
+		{"steady", "expedition_step", []Ev{{K: "expedition_step", S: "steady_rough"}}, true},
+		{"extract", "expedition_step", []Ev{{K: "expedition", N: 2}}, true},
+		{"bold fail", "expedition_step", []Ev{{K: "expedition_step", S: "bold_fail"}, {K: "expedition", N: 0}}, true},
+		{"no progress", "expedition_step", []Ev{{K: "rare"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, IsSectRoadActivity(tc.action, tc.events))
+		})
+	}
+}
+
 func TestRoadClaimSingleBatchMonthRolloverAndTier10Gear(t *testing.T) {
 	sv := newHeroSave(t, dungeon.ClassWarrior)
 	h, s := sv.Hero, sv.Sect
