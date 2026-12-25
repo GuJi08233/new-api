@@ -1607,6 +1607,21 @@ type HeroBattleView struct {
 	Carried    []string `json:"carried"`
 }
 
+// BattleView 只返回活动状态，完整视图和世界页摘要都不下发战斗种子与开局。
+func (h *Hero) BattleView() *HeroBattleView {
+	b := h.Battle
+	if b == nil {
+		return nil
+	}
+	view := &HeroBattleView{Node: b.Node, Step: b.Step, Trial: b.Trial,
+		TowerFloor: b.TowerFloor, Week: b.Week,
+		Token: b.Token, Team: b.Team, Beast: b.Beast, Carried: b.Carried}
+	if b.Fight != nil {
+		view.Issued = b.Fight.Issued
+	}
+	return view
+}
+
 // View 返回主角在 now 时刻的样子，s 是宗门(闭关速度看聚灵阵)。
 func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	presets := h.Presets
@@ -1725,14 +1740,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			v.Ready[n.Id] = ready
 		}
 	}
-	if h.Battle != nil {
-		v.Battle = &HeroBattleView{Node: h.Battle.Node, Step: h.Battle.Step, Trial: h.Battle.Trial,
-			TowerFloor: h.Battle.TowerFloor, Week: h.Battle.Week,
-			Token: h.Battle.Token, Team: h.Battle.Team, Beast: h.Battle.Beast, Carried: h.Battle.Carried}
-		if h.Battle.Fight != nil {
-			v.Battle.Issued = h.Battle.Fight.Issued
-		}
-	}
+	v.Battle = h.BattleView()
 	week, _ := WeekOf(day)
 	if w := h.weeklyAt(day); w != nil {
 		v.Weekly = &WeeklyView{Weekly: w}

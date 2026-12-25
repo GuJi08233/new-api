@@ -672,6 +672,55 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
     ]);
   });
 
+  test('启动取完整主角，后续待办同步只合并世界摘要并清除结束的活动', async () => {
+    const travel = '/api/game/wendao/travel';
+    const gets = [];
+    const active = { token: 'trip', region: 0 };
+    const nodes = { start: { clears: 1 } };
+    getHandler = (url) => {
+      if (url === '/api/game/wendao') return ok(DEFAULT_INFO);
+      gets.push(url);
+      if (url === travel) {
+        return ok({
+          hero: { nodes, cards: [1], travel: active, exp: 5 },
+          travel: { active },
+        });
+      }
+      return ok({
+        summary: true,
+        hero: { exp: 42, travel: null, tide: { day: '2026-12-01' } },
+        res: { stone: 120 },
+        travel: { available: [true] },
+      });
+    };
+    postHandler = () => ok(DEFAULT_AGENDA);
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoStoreProvider>
+              <CaptureStore />
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+    expect(latest.heroState.hero.travel).toEqual(active);
+    await act(async () => {
+      await latest.loadAgenda({ syncHud: true });
+    });
+    expect(gets).toEqual([travel, travel + '?summary=1']);
+    expect(latest.heroState.hero).toEqual({
+      nodes,
+      cards: [1],
+      exp: 42,
+      travel: null,
+      tide: { day: '2026-12-01' },
+    });
+    expect(latest.heroState.res.stone).toBe(120);
+    expect(latest.worldState.travel.active).toBeUndefined();
+  });
+
   test('patchState 保留真实 TravelView/MeditationView 信封并仅同步 .active，且不破坏空信封', async () => {
     const travelEnvelope = {
       now: 1700000100,

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   Castle,
@@ -367,28 +367,51 @@ const RankingsPanel = ({ visible, onClose }) => {
   const hero = shell?.heroState?.hero || null;
   const hasHero = Boolean(hero);
   const [tab, setTab] = useState('realm');
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [boards, setBoards] = useState({});
+  const sequence = useRef(0);
+  const requests = useRef({});
+  const { data, loading = false, error } = boards[tab] || {};
   const [sparTarget, setSparTarget] = useState(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const response = await gameGet('/api/game/wendao/rankings', t);
-    setLoading(false);
-    if (response.data) {
-      setData(response.data);
-    } else {
-      setError(response.error || t('加载榜单失败'));
+    const latest = requests.current;
+    if (latest[tab]?.pending) return;
+    const id = ++sequence.current;
+    latest[tab] = { id, pending: true };
+    setBoards((prev) => ({
+      ...prev,
+      [tab]: { data: prev[tab]?.data, loading: true },
+    }));
+
+    const { data, error } = await gameGet(
+      `/api/game/wendao/rankings?board=${tab}`,
+      t,
+    );
+    if (latest[tab].id !== id) return;
+    latest[tab] = { id };
+    if (!Array.isArray(data?.[tab]) || (data.board && data.board !== tab)) {
+      setBoards((prev) => ({
+        ...prev,
+        [tab]: { error: error || t('加载榜单失败') },
+      }));
+      return;
     }
-  }, [t]);
+
+    // 旧服一次返回全榜。按每张榜的请求顺序合并，较新的全榜也能取代仍在途的旧请求。
+    const updates = { [tab]: { data } };
+    if (!data.board) {
+      for (const { key } of RANK_TABS) {
+        if (!Array.isArray(data[key]) || latest[key]?.id > id) continue;
+        latest[key] = { id };
+        updates[key] = { data };
+      }
+    }
+    setBoards((prev) => ({ ...prev, ...updates }));
+  }, [tab, t]);
 
   useEffect(() => {
-    if (visible) {
-      load();
-    }
-  }, [visible, load]);
+    if (visible && !data && !loading && !error) load();
+  }, [visible, data, loading, error, load]);
 
   const tabLabels = {
     realm: t('修为榜'),
@@ -406,8 +429,9 @@ const RankingsPanel = ({ visible, onClose }) => {
   const titleNames = getCodexTitleNames(t);
   const arenaRankNames = getArenaRankText(t);
   const rows = data?.[tab] || [];
-  const selfId = data?.self || 0;
-  const myRanks = data?.my_ranks || {};
+  const selfId = data?.me?.user_id ?? data?.self ?? 0;
+  const myRank = data?.me?.rank ?? data?.my_ranks?.[tab] ?? 0;
+  const allianceId = data?.me?.alliance_id ?? data?.my_ranks?.alliance_id ?? 0;
 
   const renderSparButton = (row, isMe) => {
     if (isMe || !hasHero || !row.user_id || !row.class) return null;
@@ -434,7 +458,6 @@ const RankingsPanel = ({ visible, onClose }) => {
   const renderMyRank = () => {
     if (!data) return null;
     if (tab === 'alliance') {
-      const allianceId = myRanks.alliance_id || 0;
       const myAllianceRow =
         allianceId > 0 ? rows.find((row) => row.id === allianceId) : null;
       return (
@@ -455,7 +478,6 @@ const RankingsPanel = ({ visible, onClose }) => {
         </div>
       );
     }
-    const myRank = myRanks[tab] || 0;
     return (
       <div className='wd-rank-me'>
         <span>
@@ -473,7 +495,7 @@ const RankingsPanel = ({ visible, onClose }) => {
   const renderRow = (row) => {
     const isMe =
       tab === 'alliance'
-        ? row.id > 0 && row.id === myRanks.alliance_id
+        ? row.id > 0 && row.id === allianceId
         : row.user_id > 0 && row.user_id === selfId;
     const topClass =
       row.rank === 1
@@ -922,10 +944,7 @@ const RankingsPanel = ({ visible, onClose }) => {
           kind='spar'
           id={sparTarget.user_id}
           title={t('切磋 · {{name}}', { name: sparTarget.name })}
-          onDone={() => {
-            setSparTarget(null);
-            load();
-          }}
+          onDone={() => setSparTarget(null)}
           onCancel={() => setSparTarget(null)}
         />
       )}

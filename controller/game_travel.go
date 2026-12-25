@@ -19,6 +19,10 @@ func registerTravelRoutes(group *gin.RouterGroup) {
 
 // worldActivityAnswer 与历练共用主角和储物处概况，游历只预览收益，结束时才真正入账。
 func worldActivityAnswer(save *wendao.Save, now int64, riftActive bool) gin.H {
+	return worldActivityView(save, now, riftActive, false)
+}
+
+func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool) gin.H {
 	day := model.GameCenterDay(time.Unix(now, 0))
 	// 灵潮取功课和主角日键中较新的一天。只调整视图副本的日键，避免预览时重抽功课或刷新契约。
 	preview := *save
@@ -32,9 +36,26 @@ func worldActivityAnswer(save *wendao.Save, now int64, riftActive bool) gin.H {
 		hero.RollDaily(day)
 		preview.Hero = &hero
 	}
-	answer := heroView(&preview, now, day)
-	answer["travel"], answer["rift_active"] = preview.TravelView(now), riftActive
-	answer["meditation"] = preview.MeditationView(now)
+	travel, meditation := preview.TravelView(now), preview.MeditationView(now)
+	var answer gin.H
+	if summary {
+		// 心跳只计算可直接合入主角的动态字段。活动结束时显式发 null，清掉客户端上一次的活动。
+		answer = heroResources(&preview)
+		answer["summary"] = true
+		if h := preview.Hero; h != nil && preview.Sect != nil {
+			answer["hero"] = gin.H{
+				"now": now, "identity": preview.Identity(), "class": h.Class,
+				"realm": h.Realm, "layer": h.Layer, "steps": h.Steps,
+				"exp": h.Exp, "need": wendao.ExpNeed(h.Realm, h.Layer), "rate": h.IdleRate(preview.Sect),
+				"bottleneck": h.Bottleneck(), "qi_ready": h.QiReady, "essence": h.Essence,
+				"tide": h.TideView(day), "battle": h.BattleView(),
+				"travel": travel.Active, "meditation": meditation.Active,
+			}
+		}
+	} else {
+		answer = heroView(&preview, now, day)
+	}
+	answer["travel"], answer["meditation"], answer["rift_active"] = travel, meditation, riftActive
 	return answer
 }
 
@@ -54,7 +75,8 @@ func getWorldActivities(c *gin.Context) {
 	}
 	now := wendaoNow().Unix()
 	save.TickHero(now)
-	common.ApiSuccess(c, worldActivityAnswer(save, now, playing != nil && now-playing.CreatedAt <= riftRunTTL))
+	summary := c.Query("summary") == "1" || c.Query("view") == "summary"
+	common.ApiSuccess(c, worldActivityView(save, now, playing != nil && now-playing.CreatedAt <= riftRunTTL, summary))
 }
 
 // actTravel 的奖励、行程 token 与请求收据在同一个事务里改写；开始游历与九幽开局还锁住同一份存档，堵住双页面同时出发。

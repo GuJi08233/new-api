@@ -5,6 +5,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -511,65 +515,69 @@ func summarizeWendao(ctx *gameContext, summary gin.H, counts gameDayCounts) {
 	}
 }
 
-// getWendaoRankings 返回问道的七张榜单：境界榜、法器评分榜、星渊榜、秘境榜、渡劫秘境榜、论剑榜与仙盟榜，以及当前玩家的名次。
+// 不指定 board 时保留全榜、个人名次和旧存档的懒补建。单榜只读已有投影。
 func getWendaoRankings(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
+	boards := []string{"realm", "gear", "tower", "rift", "tribulation", "arena", "alliance"}
+	// URL.Query 会静默丢弃转义错误的值。只校验 board，继续忽略旧客户端的无关参数。
+	var requested, board string
+	for param := range strings.SplitSeq(c.Request.URL.RawQuery, "&") {
+		rawKey, rawValue, _ := strings.Cut(param, "=")
+		key, _ := url.QueryUnescape(rawKey)
+		if key != "board" {
+			continue
+		}
+		value, err := url.QueryUnescape(rawValue)
+		if err != nil || requested != "" || (value != "sect" && !slices.Contains(boards, value)) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": common.TranslateMessage(c, i18n.MsgInvalidParams)})
+			return
+		}
+		requested, board = value, value
+		if board == "sect" {
+			board = "arena"
+		}
+	}
+	if board != "" {
+		boards = []string{board}
+	}
+
 	userId := c.GetInt("id")
-	currentWeek, _ := wendao.WeekOf(gameCenterDay())
-	if err := model.SyncWendaoRankForUser(userId, currentWeek); err != nil {
-		common.ApiError(c, err)
-		return
+	week, _ := wendao.WeekOf(gameCenterDay())
+	if board == "" {
+		if err := model.SyncWendaoRankForUser(userId, week); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
-	realmRows, err := model.ListWendaoRealmTop(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	gearRows, err := model.ListWendaoGearTop(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	towerRows, err := model.ListWendaoTowerTop(wendaoRankingLimit, currentWeek)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	riftRows, err := model.ListWendaoRiftTop(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	tribRows, err := model.ListWendaoTribulationTop(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	arenaRows, err := model.ListSectArenaTop(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	allianceRows, err := model.ListSectAlliances(wendaoRankingLimit)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	myRanks, err := model.GetWendaoMyRanks(userId, currentWeek)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	myAlliance, _, err := model.GetSectAllianceOf(userId)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	myAllianceId := 0
-	if myAlliance != nil {
-		myAllianceId = myAlliance.Id
+
+	// 全榜与单榜共用各榜的排序及行格式，最后一次批量取玩家（仙盟榜取盟主）的展示名。
+	var realmRows, gearRows, towerRows, riftRows, tribRows []model.WendaoRank
+	var arenaRows []model.SectArena
+	var allianceRows []model.SectAlliance
+	for _, key := range boards {
+		var err error
+		switch key {
+		case "realm":
+			realmRows, err = model.ListWendaoRealmTop(wendaoRankingLimit)
+		case "gear":
+			gearRows, err = model.ListWendaoGearTop(wendaoRankingLimit)
+		case "tower":
+			towerRows, err = model.ListWendaoTowerTop(wendaoRankingLimit, week)
+		case "rift":
+			riftRows, err = model.ListWendaoRiftTop(wendaoRankingLimit)
+		case "tribulation":
+			tribRows, err = model.ListWendaoTribulationTop(wendaoRankingLimit)
+		case "arena":
+			arenaRows, err = model.ListSectArenaTop(wendaoRankingLimit)
+		case "alliance":
+			allianceRows, err = model.ListSectAlliances(wendaoRankingLimit)
+		}
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 
 	userIds := make([]int, 0, len(realmRows)+len(gearRows)+len(towerRows)+len(riftRows)+len(tribRows)+len(arenaRows)+len(allianceRows))
@@ -594,7 +602,14 @@ func getWendaoRankings(c *gin.Context) {
 	for _, r := range allianceRows {
 		userIds = append(userIds, r.LeaderId)
 	}
-	names, err := model.GetGameDisplayNames(userIds)
+	var names map[int]string
+	var me model.WendaoBoardMe
+	var err error
+	if board == "" {
+		names, err = model.GetGameDisplayNames(userIds)
+	} else {
+		names, me, err = model.GetWendaoBoardPlayers(board, week, userId, userIds, wendaoRankingLimit)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -687,6 +702,9 @@ func getWendaoRankings(c *gin.Context) {
 	}
 	allianceList := make([]gin.H, 0, len(allianceRows))
 	for i, r := range allianceRows {
+		if me.AllianceId == r.Id {
+			me.Rank = i + 1
+		}
 		allianceList = append(allianceList, gin.H{
 			"rank":        i + 1,
 			"id":          r.Id,
@@ -700,23 +718,35 @@ func getWendaoRankings(c *gin.Context) {
 			"boss_kills":  r.BossKills,
 		})
 	}
-	common.ApiSuccess(c, gin.H{
-		"self": userId,
-		"my_ranks": gin.H{
-			"realm":       myRanks.Realm,
-			"gear":        myRanks.Gear,
-			"tower":       myRanks.Tower,
-			"rift":        myRanks.Rift,
-			"tribulation": myRanks.Tribulation,
-			"arena":       myRanks.Arena,
-			"alliance_id": myAllianceId,
-		},
-		"realm":       realmList,
-		"gear":        gearList,
-		"tower":       towerList,
-		"rift":        riftList,
-		"tribulation": tribList,
-		"arena":       arenaList,
-		"alliance":    allianceList,
-	})
+	lists := gin.H{
+		"realm": realmList, "gear": gearList, "tower": towerList, "rift": riftList,
+		"tribulation": tribList, "arena": arenaList, "alliance": allianceList,
+	}
+	if board != "" {
+		common.ApiSuccess(c, gin.H{"board": requested, requested: lists[board], "me": me})
+		return
+	}
+
+	myRanks, err := model.GetWendaoMyRanks(userId, week)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	myAlliance, _, err := model.GetSectAllianceOf(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	myAllianceId := 0
+	if myAlliance != nil {
+		myAllianceId = myAlliance.Id
+	}
+
+	lists["self"] = userId
+	lists["my_ranks"] = gin.H{
+		"realm": myRanks.Realm, "gear": myRanks.Gear, "tower": myRanks.Tower,
+		"rift": myRanks.Rift, "tribulation": myRanks.Tribulation, "arena": myRanks.Arena,
+		"alliance_id": myAllianceId,
+	}
+	common.ApiSuccess(c, lists)
 }

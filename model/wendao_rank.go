@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -190,24 +191,6 @@ func SyncWendaoRankForUser(userId int, week string) error {
 	return DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
 }
 
-// ListWendaoRealmTop 返回境界榜前 limit 名(境界、层数、问心阶依次降序)。
-func ListWendaoRealmTop(limit int) ([]WendaoRank, error) {
-	var rows []WendaoRank
-	err := DB.Where("hero_class <> ''").
-		Order("realm desc").Order("layer desc").Order("steps desc").Order("updated_at asc").Order("user_id asc").
-		Limit(limit).Find(&rows).Error
-	return rows, err
-}
-
-// ListWendaoGearTop 返回法器评分榜前 limit 名(评分、境界、层数依次降序)。
-func ListWendaoGearTop(limit int) ([]WendaoRank, error) {
-	var rows []WendaoRank
-	err := DB.Where("hero_class <> '' AND gear_score > 0").
-		Order("gear_score desc").Order("realm desc").Order("layer desc").Order("updated_at asc").Order("user_id asc").
-		Limit(limit).Find(&rows).Error
-	return rows, err
-}
-
 // wendaoTowerStandings 在排序、截榜和计算个人名次之前统一将旧周层数归零。
 func wendaoTowerStandings(week string) *gorm.DB {
 	rows := DB.Model(&WendaoRank{}).
@@ -217,31 +200,150 @@ func wendaoTowerStandings(week string) *gorm.DB {
 	return DB.Table("(?) AS tower_standings", rows)
 }
 
+// 每张个人榜的入榜条件、成绩降序列与同分升序列。榜外名次与截榜共用同一套规则。
+type wendaoStandings struct {
+	rows   *gorm.DB
+	scores []string
+	ties   []string
+}
+
+func wendaoPersonalBoard(board, week string) wendaoStandings {
+	ranks := DB.Model(&WendaoRank{})
+	ties := []string{"updated_at", "user_id"}
+	switch board {
+	case "realm":
+		return wendaoStandings{ranks.Where("hero_class <> ''"), []string{"realm", "layer", "steps"}, ties}
+	case "gear":
+		return wendaoStandings{ranks.Where("hero_class <> '' AND gear_score > 0"), []string{"gear_score", "realm", "layer"}, ties}
+	case "tower":
+		return wendaoStandings{wendaoTowerStandings(week), []string{"tower_best_floor", "tower_week_floor", "realm"}, ties}
+	case "rift":
+		return wendaoStandings{ranks.Where("rift_score > 0"), []string{"rift_score", "rift_floors"}, ties}
+	case "tribulation":
+		return wendaoStandings{ranks.Where("rift_runs > 0 OR best_tribulation > 0 OR rift_floors > 0"),
+			[]string{"best_tribulation", "rift_floors", "rift_earned"}, ties}
+	case "arena":
+		return wendaoStandings{DB.Model(&SectArena{}), []string{"rating"}, []string{"user_id"}}
+	default:
+		return wendaoStandings{}
+	}
+}
+
+func (b wendaoStandings) top(limit int) *gorm.DB {
+	q := b.rows
+	for _, col := range b.scores {
+		q = q.Order(col + " desc")
+	}
+	for _, col := range b.ties {
+		q = q.Order(col + " asc")
+	}
+	return q.Limit(limit)
+}
+
+// ListWendaoRealmTop 返回境界榜前 limit 名(境界、层数、问心阶依次降序)。
+func ListWendaoRealmTop(limit int) ([]WendaoRank, error) {
+	var rows []WendaoRank
+	err := wendaoPersonalBoard("realm", "").top(limit).Find(&rows).Error
+	return rows, err
+}
+
+// ListWendaoGearTop 返回法器评分榜前 limit 名(评分、境界、层数依次降序)。
+func ListWendaoGearTop(limit int) ([]WendaoRank, error) {
+	var rows []WendaoRank
+	err := wendaoPersonalBoard("gear", "").top(limit).Find(&rows).Error
+	return rows, err
+}
+
 // ListWendaoTowerTop 返回星渊榜前 limit 名(历史最高层、本周层数、境界依次降序)。
 func ListWendaoTowerTop(limit int, week string) ([]WendaoRank, error) {
 	var rows []WendaoRank
-	err := wendaoTowerStandings(week).
-		Order("tower_best_floor desc").Order("tower_week_floor desc").Order("realm desc").Order("updated_at asc").Order("user_id asc").
-		Limit(limit).Find(&rows).Error
+	err := wendaoPersonalBoard("tower", week).top(limit).Find(&rows).Error
 	return rows, err
 }
 
 // ListWendaoRiftTop 返回秘境榜前 limit 名(最深步数与重数降序)。
 func ListWendaoRiftTop(limit int) ([]WendaoRank, error) {
 	var rows []WendaoRank
-	err := DB.Where("rift_score > 0").
-		Order("rift_score desc").Order("rift_floors desc").Order("updated_at asc").Order("user_id asc").
-		Limit(limit).Find(&rows).Error
+	err := wendaoPersonalBoard("rift", "").top(limit).Find(&rows).Error
 	return rows, err
 }
 
 // ListWendaoTribulationTop 返回渡劫秘境榜前 limit 名(最高劫数、最高重数、累计道韵依次降序)。
 func ListWendaoTribulationTop(limit int) ([]WendaoRank, error) {
 	var rows []WendaoRank
-	err := DB.Where("rift_runs > 0 OR best_tribulation > 0 OR rift_floors > 0").
-		Order("best_tribulation desc").Order("rift_floors desc").Order("rift_earned desc").Order("updated_at asc").Order("user_id asc").
-		Limit(limit).Find(&rows).Error
+	err := wendaoPersonalBoard("tribulation", "").top(limit).Find(&rows).Error
 	return rows, err
+}
+
+// WendaoBoardMe 是单榜的当前玩家摘要。个人名次包含前二十以外的玩家。
+type WendaoBoardMe struct {
+	UserId     int `json:"user_id"`
+	Rank       int `json:"rank"`
+	AllianceId int `json:"alliance_id,omitempty"`
+}
+
+// GetWendaoBoardPlayers 批量读取展示名。仅在截榜看不到本人时随展示名带回本榜名次或仙盟 ID。
+func GetWendaoBoardPlayers(board, week string, userId int, ids []int, limit int) (map[int]string, WendaoBoardMe, error) {
+	me := WendaoBoardMe{UserId: userId}
+	if board != "alliance" {
+		me.Rank = slices.Index(ids, userId) + 1
+		if me.Rank > 0 || len(ids) < limit {
+			names, err := GetGameDisplayNames(ids)
+			return names, me, err
+		}
+	}
+
+	var mine *gorm.DB
+	if board == "alliance" {
+		mine = DB.Model(&SectAllianceMember{}).Select("alliance_id").Where("user_id = ?", userId)
+	} else {
+		b := wendaoPersonalBoard(board, week)
+		if b.rows == nil {
+			return nil, me, gorm.ErrInvalidData
+		}
+		// 只拼接上面定义的固定列名。先比成绩，再比达成时间和用户 ID；未入榜时子查询为空。
+		score := "(r." + strings.Join(b.scores, ", r.") + ")"
+		myScore := "(m." + strings.Join(b.scores, ", m.") + ")"
+		tie := "(r." + strings.Join(b.ties, ", r.") + ")"
+		myTie := "(m." + strings.Join(b.ties, ", m.") + ")"
+		ahead := DB.Table("(?) AS r", b.rows).Select("COUNT(*)").
+			Where(score + " > " + myScore + " OR (" + score + " = " + myScore + " AND " + tie + " < " + myTie + ")")
+		mine = DB.Table("(?) AS m", b.rows).Select("(?) + 1", ahead).Where("m.user_id = ?", userId)
+	}
+
+	// 非关联标量子查询与用户名一起查询，空榜也只需返回当前玩家的摘要。
+	var players []struct {
+		Id          int
+		Username    string
+		DisplayName string
+		Standing    int
+	}
+	users := DB.Unscoped().Model(&User{}).Select("id, username, display_name").Where("id IN ?", ids)
+	err := DB.Table("(SELECT COALESCE((?), 0) AS standing) AS viewer", mine).
+		Select("viewer.standing, players.id, players.username, players.display_name").
+		Joins("LEFT JOIN (?) AS players ON 1 = 1", users).Find(&players).Error
+	if err != nil {
+		return nil, me, err
+	}
+	names := make(map[int]string, len(ids))
+	if len(players) > 0 {
+		if board == "alliance" {
+			me.AllianceId = players[0].Standing
+		} else {
+			me.Rank = players[0].Standing
+		}
+	}
+	for _, player := range players {
+		if player.Id == 0 {
+			continue
+		}
+		name := player.DisplayName
+		if name == "" {
+			name = player.Username
+		}
+		names[player.Id] = name
+	}
+	return names, me, nil
 }
 
 // GetWendaoMyRanks 返回当前用户在境界、法器、星渊、秘境、渡劫、论剑六个个人榜中的名次(未上榜为 0)。

@@ -540,145 +540,164 @@ export const WendaoStoreProvider = ({
   }, []);
 
   // 域切片只读同步函数
-  const syncTravelHero = useCallback(() => {
-    if (inFlightRef.current.travel) return inFlightRef.current.travel;
-    const heroSeq = heroWriteSeqRef.current;
-    const resSeq = { ...resWriteSeqRef.current };
-    const travelSeq = travelWriteSeqRef.current;
-    const sectSeq = sectWriteSeqRef.current;
-    const riftSeq = riftWriteSeqRef.current;
-    setHeroState((prev) =>
-      prev.loading && !prev.error
-        ? prev
-        : { ...prev, loading: true, error: '' },
-    );
-    setWorldState((prev) =>
-      prev.loading && !prev.error
-        ? prev
-        : { ...prev, loading: true, error: '' },
-    );
+  const syncTravelHero = useCallback(
+    (options) => {
+      // 首次加载和操作失败后的校准需要完整主角，后续心跳只刷新动态字段。
+      const summary = options?.summary && latestHeroRef.current != null;
+      const pending = inFlightRef.current.travel;
+      if (pending) {
+        if (!summary && pending.summary) {
+          return pending.promise.then(() => syncTravelHero());
+        }
+        return pending.promise;
+      }
+      const heroSeq = heroWriteSeqRef.current;
+      const resSeq = { ...resWriteSeqRef.current };
+      const travelSeq = travelWriteSeqRef.current;
+      const sectSeq = sectWriteSeqRef.current;
+      const riftSeq = riftWriteSeqRef.current;
+      setHeroState((prev) =>
+        prev.loading && !prev.error
+          ? prev
+          : { ...prev, loading: true, error: '' },
+      );
+      setWorldState((prev) =>
+        prev.loading && !prev.error
+          ? prev
+          : { ...prev, loading: true, error: '' },
+      );
 
-    const promise = gameGet('/api/game/wendao/travel', t)
-      .then((response) => {
-        if (response.data) {
-          const data = response.data;
-          const heroFresh = heroWriteSeqRef.current === heroSeq;
-          const travelFresh = travelWriteSeqRef.current === travelSeq;
-          const riftFresh = riftWriteSeqRef.current === riftSeq;
-          const resFresh = resWriteSeqRef.current.res === resSeq.res;
-          const pillsFresh = resWriteSeqRef.current.pills === resSeq.pills;
-          const rareFresh = resWriteSeqRef.current.rare === resSeq.rare;
+      const url = '/api/game/wendao/travel' + (summary ? '?summary=1' : '');
+      const promise = gameGet(url, t)
+        .then((response) => {
+          if (response.data) {
+            const data = response.data;
+            const heroFresh = heroWriteSeqRef.current === heroSeq;
+            const travelFresh = travelWriteSeqRef.current === travelSeq;
+            const riftFresh = riftWriteSeqRef.current === riftSeq;
+            const resFresh = resWriteSeqRef.current.res === resSeq.res;
+            const pillsFresh = resWriteSeqRef.current.pills === resSeq.pills;
+            const rareFresh = resWriteSeqRef.current.rare === resSeq.rare;
 
-          if (heroFresh && data.hero?.now) anchorClock(data.hero.now);
-          else if (travelFresh && data.travel?.now) {
-            anchorClock(data.travel.now);
-          }
+            if (heroFresh && data.hero?.now) anchorClock(data.hero.now);
+            else if (travelFresh && data.travel?.now) {
+              anchorClock(data.travel.now);
+            }
 
-          if (heroFresh) latestHeroRef.current = data.hero ?? null;
-          if (resFresh) latestResRef.current.res = data.res ?? null;
-          if (pillsFresh) latestResRef.current.pills = data.pills ?? null;
-          if (rareFresh) latestResRef.current.rare = data.rare ?? null;
+            // 老服务端忽略 summary 并返回全量，此时仍要整体替换，避免保留已删除的可选字段。
+            const nextHero =
+              data.summary && data.hero
+                ? { ...latestHeroRef.current, ...data.hero }
+                : (data.hero ?? null);
+            if (heroFresh) latestHeroRef.current = nextHero;
+            if (resFresh) latestResRef.current.res = data.res ?? null;
+            if (pillsFresh) latestResRef.current.pills = data.pills ?? null;
+            if (rareFresh) latestResRef.current.rare = data.rare ?? null;
 
-          setHeroState((prev) => ({
-            ...prev,
-            hero: heroFresh ? (data.hero ?? null) : prev.hero,
-            res: resFresh ? (data.res ?? null) : prev.res,
-            pills: pillsFresh ? (data.pills ?? null) : prev.pills,
-            rare: rareFresh ? (data.rare ?? null) : prev.rare,
-            syncedAt: heroFresh
-              ? data.hero?.now ||
-                Math.floor((Date.now() + clockOffsetRef.current) / 1000)
-              : prev.syncedAt,
-            loaded: prev.loaded || heroFresh,
-            loading: false,
-            error: heroFresh ? '' : prev.error,
-          }));
-
-          setWorldState((prev) => {
-            const nextTravel = travelFresh
-              ? !heroFresh
-                ? syncActivityEnvelope(
-                    data.travel ?? null,
-                    undefined,
-                    true,
-                    latestHeroRef.current?.travel,
-                  )
-                : (data.travel ?? null)
-              : prev.travel;
-            const nextMeditation = travelFresh
-              ? !heroFresh
-                ? syncActivityEnvelope(
-                    data.meditation ?? null,
-                    undefined,
-                    true,
-                    latestHeroRef.current?.meditation,
-                  )
-                : (data.meditation ?? null)
-              : prev.meditation;
-            return {
+            setHeroState((prev) => ({
               ...prev,
-              travel: nextTravel,
-              meditation: nextMeditation,
-              riftActive: riftFresh
-                ? Boolean(data.rift_active)
-                : prev.riftActive,
-              loaded: prev.loaded || travelFresh,
+              hero: heroFresh ? nextHero : prev.hero,
+              res: resFresh ? (data.res ?? null) : prev.res,
+              pills: pillsFresh ? (data.pills ?? null) : prev.pills,
+              rare: rareFresh ? (data.rare ?? null) : prev.rare,
+              syncedAt: heroFresh
+                ? data.hero?.now ||
+                  Math.floor((Date.now() + clockOffsetRef.current) / 1000)
+                : prev.syncedAt,
+              loaded: prev.loaded || heroFresh,
               loading: false,
-              error: travelFresh ? '' : prev.error,
-            };
-          });
+              error: heroFresh ? '' : prev.error,
+            }));
 
-          if (
-            sectWriteSeqRef.current === sectSeq &&
-            (resFresh || pillsFresh || rareFresh)
-          ) {
-            setSectState((prev) => {
-              if (!prev.sect) return prev;
-              const nextRes =
-                resFresh && data.res != null ? data.res : prev.sect.res;
-              const nextPills =
-                pillsFresh && data.pills != null ? data.pills : prev.sect.pills;
-              const nextRare =
-                rareFresh && data.rare != null ? data.rare : prev.sect.rare;
-              if (
-                nextRes === prev.sect.res &&
-                nextPills === prev.sect.pills &&
-                nextRare === prev.sect.rare
-              ) {
-                return prev;
-              }
+            setWorldState((prev) => {
+              const nextTravel = travelFresh
+                ? !heroFresh
+                  ? syncActivityEnvelope(
+                      data.travel ?? null,
+                      undefined,
+                      true,
+                      latestHeroRef.current?.travel,
+                    )
+                  : (data.travel ?? null)
+                : prev.travel;
+              const nextMeditation = travelFresh
+                ? !heroFresh
+                  ? syncActivityEnvelope(
+                      data.meditation ?? null,
+                      undefined,
+                      true,
+                      latestHeroRef.current?.meditation,
+                    )
+                  : (data.meditation ?? null)
+                : prev.meditation;
               return {
                 ...prev,
-                sect: {
-                  ...prev.sect,
-                  res: nextRes,
-                  pills: nextPills,
-                  rare: nextRare,
-                },
+                travel: nextTravel,
+                meditation: nextMeditation,
+                riftActive: riftFresh
+                  ? Boolean(data.rift_active)
+                  : prev.riftActive,
+                loaded: prev.loaded || travelFresh,
+                loading: false,
+                error: travelFresh ? '' : prev.error,
               };
             });
-          }
-        } else {
-          const err = response.error || t('加载失败，请刷新重试');
-          setHeroState((prev) => ({
-            ...prev,
-            loading: false,
-            error: prev.loaded ? prev.error : err,
-          }));
-          setWorldState((prev) => ({
-            ...prev,
-            loading: false,
-            error: prev.loaded ? prev.error : err,
-          }));
-        }
-      })
-      .finally(() => {
-        inFlightRef.current.travel = null;
-      });
 
-    inFlightRef.current.travel = promise;
-    return promise;
-  }, [anchorClock, t]);
+            if (
+              sectWriteSeqRef.current === sectSeq &&
+              (resFresh || pillsFresh || rareFresh)
+            ) {
+              setSectState((prev) => {
+                if (!prev.sect) return prev;
+                const nextRes =
+                  resFresh && data.res != null ? data.res : prev.sect.res;
+                const nextPills =
+                  pillsFresh && data.pills != null
+                    ? data.pills
+                    : prev.sect.pills;
+                const nextRare =
+                  rareFresh && data.rare != null ? data.rare : prev.sect.rare;
+                if (
+                  nextRes === prev.sect.res &&
+                  nextPills === prev.sect.pills &&
+                  nextRare === prev.sect.rare
+                ) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  sect: {
+                    ...prev.sect,
+                    res: nextRes,
+                    pills: nextPills,
+                    rare: nextRare,
+                  },
+                };
+              });
+            }
+          } else {
+            const err = response.error || t('加载失败，请刷新重试');
+            setHeroState((prev) => ({
+              ...prev,
+              loading: false,
+              error: prev.loaded ? prev.error : err,
+            }));
+            setWorldState((prev) => ({
+              ...prev,
+              loading: false,
+              error: prev.loaded ? prev.error : err,
+            }));
+          }
+        })
+        .finally(() => {
+          inFlightRef.current.travel = null;
+        });
+
+      inFlightRef.current.travel = { promise, summary };
+      return promise;
+    },
+    [anchorClock, t],
+  );
 
   const syncDuelState = useCallback(() => {
     if (inFlightRef.current.duel) return inFlightRef.current.duel;
@@ -1201,7 +1220,7 @@ export const WendaoStoreProvider = ({
             setAgendaReady(true);
             setAgendaError('');
             if (syncHud && !unavailableRef.current && !isCombatLocked()) {
-              syncTravelHero();
+              syncTravelHero({ summary: true });
             }
             return response.data;
           }

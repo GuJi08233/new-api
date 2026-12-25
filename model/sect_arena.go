@@ -115,7 +115,7 @@ func ListSectArenaOpponents(userId int, rating int, limit int) ([]SectArena, err
 // ListSectArenaTop 返回积分最高的 limit 个宗门，同分先上榜的在前。
 func ListSectArenaTop(limit int) ([]SectArena, error) {
 	var rows []SectArena
-	err := DB.Order("rating desc").Order("user_id asc").Limit(limit).Find(&rows).Error
+	err := wendaoPersonalBoard("arena", "").top(limit).Find(&rows).Error
 	return rows, err
 }
 

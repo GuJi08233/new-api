@@ -81,12 +81,17 @@ func registerHeroRoutes(group *gin.RouterGroup) {
 	group.POST("/clear", middleware.GameActionRateLimit("wendao-hero-clear"), clearHeroFight)
 }
 
-// heroView 只给主角与储物处的概况，斗法的种子和开局只在开战的回应里发出。
-func heroView(save *wendao.Save, now int64, day string) gin.H {
+func heroResources(save *wendao.Save) gin.H {
 	view := gin.H{"hero": nil, "res": nil, "pills": nil, "rare": nil}
 	if save.Sect != nil {
 		view["res"], view["pills"], view["rare"] = save.Sect.Res, save.Sect.Pills, save.Sect.Rare
 	}
+	return view
+}
+
+// heroView 只给主角与储物处的概况，斗法的种子和开局只在开战的回应里发出。
+func heroView(save *wendao.Save, now int64, day string) gin.H {
+	view := heroResources(save)
 	if save.Hero != nil && save.Sect != nil {
 		hv := save.Hero.View(save.Sect, now, day)
 		hv.Achieves = wendao.AchieveView(save)
