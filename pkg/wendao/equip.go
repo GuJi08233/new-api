@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"slices"
 	"strconv"
 
@@ -1011,9 +1012,9 @@ func (h *Hero) ascendGear(s *Sect, id int) ([]Ev, error) {
 		}
 	} else {
 		minIdx := 0
-		minScore := affixScore(g.Affixes[0], 0)
+		minScore := affixScore(g.Affixes[0], g.Enhance)
 		for i := 1; i < len(g.Affixes); i++ {
-			if sc := affixScore(g.Affixes[i], 0); sc < minScore {
+			if sc := affixScore(g.Affixes[i], g.Enhance); sc < minScore {
 				minScore = sc
 				minIdx = i
 			}
@@ -1036,7 +1037,7 @@ func (h *Hero) ascendGear(s *Sect, id int) ([]Ev, error) {
 		}
 	}
 
-	h.AscendedGears++
+	h.AscendedGears = min(max(h.AscendedGears, 0), math.MaxInt-1) + 1
 	return []Ev{
 		{K: "res", S: "stone", N: -AscendStoneCost},
 		{K: "hero_essence", N: -AscendEssenceCost},
