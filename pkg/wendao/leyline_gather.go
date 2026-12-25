@@ -3,49 +3,9 @@ package wendao
 import (
 	"crypto/sha256"
 	"fmt"
-	"math"
-	"strings"
-	"time"
-
-	"github.com/QuantumNous/new-api/common"
 )
 
-// 请求用切片保留原始长度，固定长度数组会截掉多余的选择。
-type LeylinePicks []int
-
-func (p *LeylinePicks) UnmarshalJSON(data []byte) error {
-	// 不能把 null 当成第零个节点，尤其不能误中已结算的收据。
-	var picks []*int
-	if err := common.Unmarshal(data, &picks); err != nil || len(picks) != 3 {
-		return ErrAction
-	}
-	indices := make(LeylinePicks, 3)
-	for i, pick := range picks {
-		if pick == nil {
-			return ErrAction
-		}
-		indices[i] = *pick
-	}
-	if !indices.valid() {
-		return ErrAction
-	}
-	*p = indices
-	return nil
-}
-
-func (p LeylinePicks) valid() bool {
-	if len(p) != 3 {
-		return false
-	}
-	var seen [Elements]bool
-	for _, i := range p {
-		if i < 0 || i >= Elements || seen[i] {
-			return false
-		}
-		seen[i] = true
-	}
-	return true
-}
+type LeylinePicks = ElementPicks
 
 type LeylineGatherNode struct {
 	Element   int `json:"element"`
@@ -79,31 +39,19 @@ type LeylineGatherView struct {
 
 // 五行无放回洗牌，保证每日都有三才贯通的路线。丰度独立于五行，不消耗宗门随机数。
 func (sv *Save) LeylineGatherView(userID int, now int64) *LeylineGatherView {
-	if sv == nil || sv.Hero == nil || sv.Sect == nil || userID <= 0 || now < 0 ||
-		sv.ActivityClockAhead(now) || sv.Sect.Created > now {
+	if sv == nil || sv.Hero == nil {
 		return nil
 	}
 	h := sv.Hero
-	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
-	if len(day) != len(time.DateOnly) || h.LeylineDay > day {
-		return nil
-	}
-	if h.LeylineDay != "" {
-		if _, err := time.Parse(time.DateOnly, h.LeylineDay); err != nil {
-			return nil
-		}
-	}
-	if h.LeylineResult != nil && h.LeylineResult.Day != h.LeylineDay {
+	day := sv.elementBoardDay(userID, now, h.LeylineDay)
+	if day == "" || (h.LeylineResult != nil && h.LeylineResult.Day != h.LeylineDay) {
 		return nil
 	}
 	v := &LeylineGatherView{
 		Day: day, Claimed: h.LeylineDay == day,
 		Count: max(0, h.LeylineCount), Perfect: max(0, h.LeylinePerfect),
 	}
-	// 每条路线都产出这四项，任一项能入账即可采集。由服务端判断，避免前端大整数丢失精度。
-	res := sv.Sect.Res
-	v.Full = !v.Claimed && res.Stone == math.MaxInt && res.Herb == math.MaxInt &&
-		res.Ore == math.MaxInt && h.Essence == math.MaxInt
+	v.Full = !v.Claimed && sv.elementRewardsFull()
 	seed := sha256.Sum256([]byte(fmt.Sprintf("wendao:leyline-gather:%d:%s", userID, day)))
 	for i := range v.Nodes {
 		j := int(seed[i]) % (i + 1)
@@ -122,8 +70,7 @@ func (sv *Save) LeylineGatherView(userID int, now int64) *LeylineGatherView {
 
 // UTC 灵脉日期和本地功课日分别检查，过期请求不能先切日或结算闭关。
 func (sv *Save) checkLeylineGather(a HeroAction, now int64, day string) (*LeylineGatherView, error) {
-	if a.UserID <= 0 || a.ExpectedDay == "" || strings.TrimSpace(a.RequestId) == "" ||
-		len(a.RequestId) > RequestIdMaxLen || !a.Picks.valid() {
+	if !a.validElementRequest() {
 		return nil, ErrAction
 	}
 	v := sv.LeylineGatherView(a.UserID, now)

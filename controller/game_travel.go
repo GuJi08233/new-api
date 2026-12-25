@@ -60,14 +60,15 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"bottleneck": h.Bottleneck(), "qi_ready": h.QiReady, "essence": h.Essence,
 				"tide": h.TideView(day), "battle": h.BattleView(),
 				"travel": travel.Active, "meditation": meditation.Active,
-				"heart_mirror":   h.HeartMirrorView(userID, now),
-				"array_tuning":   h.ArrayTuningView(preview.Sect, userID, now),
-				"leyline_gather": save.LeylineGatherView(userID, now),
-				"beast_hunt":     hunt,
-				"curio_box":      h.CurioBoxView(now),
-				"duel_insight":   h.DuelInsightView(userID, now),
-				"spar_bounty":    save.SparBountyView(userID, now),
-				"incense":        h.CaveIncenseView(preview.Sect, now),
+				"heart_mirror":    h.HeartMirrorView(userID, now),
+				"array_tuning":    h.ArrayTuningView(preview.Sect, userID, now),
+				"leyline_gather":  save.LeylineGatherView(userID, now),
+				"beast_hunt":      hunt,
+				"beast_formation": save.BeastFormationView(userID, now),
+				"curio_box":       h.CurioBoxView(now),
+				"duel_insight":    h.DuelInsightView(userID, now),
+				"spar_bounty":     save.SparBountyView(userID, now),
+				"incense":         h.CaveIncenseView(preview.Sect, now),
 			}
 		}
 	} else {

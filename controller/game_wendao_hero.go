@@ -111,6 +111,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.LeylineGather = save.LeylineGatherView(userID, now)
+		hv.BeastFormation = save.BeastFormationView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
 		hv.SparBounty = save.SparBountyView(userID, now)
@@ -138,7 +139,7 @@ const heroDuelVersion = 1
 
 func acceptsHeroTypeAlias(name string) bool {
 	switch name {
-	case "tune_array", "beast_sniff", "spar_bounty", "leyline_gather":
+	case "tune_array", "beast_sniff", "spar_bounty", "leyline_gather", "beast_formation":
 		return true
 	}
 	return false
@@ -177,11 +178,12 @@ func actHero(c *gin.Context) {
 			return
 		}
 	}
+	usesPicks := action.Type == "leyline_gather" || action.Type == "beast_formation"
 	if action.Type == "" ||
-		(action.Type != "spar_bounty" && action.Type != "leyline_gather" && len(action.Moves) > 1) ||
+		(action.Type != "spar_bounty" && !usesPicks && len(action.Moves) > 1) ||
 		(action.Type == "beast_sniff" && action.Cell == nil) ||
 		(action.Type == "spar_bounty" && len(action.Moves) != 3) ||
-		(action.Type == "leyline_gather" && common.Unmarshal(input.Picks, &action.Picks) != nil) {
+		(usesPicks && common.Unmarshal(input.Picks, &action.Picks) != nil) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -282,12 +284,12 @@ func actHero(c *gin.Context) {
 	action.RequestId = ""
 	// 嵌入的 HeroAction 直接接收零级报价、散功快照与批量熔炼预览，省略时保留旧收据摘要。
 	var sumPayload any = action
-	if action.Type == "leyline_gather" {
-		// 采集只认动作名、UTC 日期和有序节点，其他历练字段不能让同号重试冲突。
+	if usesPicks {
+		// 采集和演阵只认动作名、UTC 日期和有序选择，其他历练字段不能让同号重试冲突。
 		sumPayload = struct {
 			Action      string              `json:"action"`
 			ExpectedDay string              `json:"expected_day"`
-			Picks       wendao.LeylinePicks `json:"picks"`
+			Picks       wendao.ElementPicks `json:"picks"`
 		}{action.Type, action.ExpectedDay, action.Picks}
 	}
 	sum, err := wendaoRequestSum("hero", sumPayload)
@@ -336,7 +338,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "open_curio_box", "tune_array", "leyline_gather":
+			case "open_curio_box", "tune_array", "leyline_gather", "beast_formation":
 				// 编号不参与请求摘要，规则层仍需校验。
 				action.RequestId = requestId
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
@@ -390,6 +392,11 @@ func actHero(c *gin.Context) {
 				receipt := save.Receipt(requestId)
 				receipt.LeylineGather = save.Hero.LeylineResult
 				receipt.LeylineGatherEvents = evs
+			}
+			if action.Type == "beast_formation" {
+				receipt := save.Receipt(requestId)
+				receipt.BeastFormation = save.Hero.BeastFormationResult
+				receipt.BeastFormationEvents = evs
 			}
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
@@ -501,6 +508,13 @@ func actHero(c *gin.Context) {
 		if receipt != nil && receipt.At <= now && receipt.LeylineGather != nil && receipt.LeylineGather.Day == action.ExpectedDay {
 			view["leyline_gather_result"] = receipt.LeylineGather
 			view["events"] = receipt.LeylineGatherEvents
+		}
+	}
+	if action.Type == "beast_formation" {
+		receipt := current.Receipt(requestId)
+		if receipt != nil && receipt.At <= now && receipt.BeastFormation != nil && receipt.BeastFormation.Day == action.ExpectedDay {
+			view["beast_formation_result"] = receipt.BeastFormation
+			view["events"] = receipt.BeastFormationEvents
 		}
 	}
 	// 世界页会保留各地的收益预览。贯通、散功和重试都要同步更新，已出发的游历仍用原快照。

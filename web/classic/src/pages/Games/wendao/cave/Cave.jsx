@@ -40,6 +40,7 @@ import {
 import CaveArt from '../art/CaveArt';
 import { useWendaoNow, useWendaoDeadline } from '../context';
 import ArrayTuningCard from './ArrayTuningCard';
+import BeastFormationCard from './BeastFormationCard';
 import BeastHuntCard from './BeastHuntCard';
 import Beasts from './Beasts';
 import CaveIncenseCard from './CaveIncenseCard';
@@ -619,6 +620,14 @@ const Cave = ({
           rare={rare}
           now={nowProp}
           busy={busy}
+          act={act}
+        />
+      )}
+      {view === 'beasts' && hero.beast_formation && (
+        <BeastFormationCard
+          view={hero.beast_formation}
+          now={nowProp}
+          busy={busy || Boolean(hero.battle)}
           act={act}
         />
       )}

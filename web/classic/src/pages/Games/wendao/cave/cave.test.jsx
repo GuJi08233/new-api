@@ -565,6 +565,50 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     ).toBe(2);
   });
 
+  test('演阵只在兽苑开放，斗法期间锁定三路阵眼', () => {
+    const hero = {
+      ...makeHero(),
+      beast_formation: {
+        day: '1970-01-01',
+        enemies: [3, 1, 4],
+        claimed: false,
+        count: 0,
+        perfect: 0,
+        milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+      },
+    };
+    const props = {
+      info: makeCaveInfo(),
+      res: {},
+      pills: {},
+      rare: {},
+      now: 250,
+      busy: false,
+      act: mock(),
+    };
+    const title = { 'aria-label': 'wendao.beastFormation.title' };
+    act(() => {
+      rendered = create(wrap(<Cave {...props} hero={hero} />));
+    });
+    expect(rendered.root.findAllByProps(title)).toHaveLength(0);
+    act(() => {
+      rendered.root
+        .findByProps({ 'data-testid': 'cave-view-beasts' })
+        .props.onClick();
+    });
+    const card = rendered.root.findByProps(title);
+    expect(card.findAllByProps({ role: 'group' })).toHaveLength(3);
+    expect(
+      card.findAllByProps({ 'aria-pressed': false, disabled: false }),
+    ).toHaveLength(15);
+    act(() => {
+      rendered.update(wrap(<Cave {...props} hero={{ ...hero, battle: {} }} />));
+    });
+    expect(card.findAllByType('button').every((b) => b.props.disabled)).toBe(
+      true,
+    );
+  });
+
   test('丹室服丹覆盖与灵兽放生均走壳内 useWendaoConfirm 弹窗', async () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();

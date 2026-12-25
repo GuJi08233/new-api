@@ -74,6 +74,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'awaken_beast',
   'beast_pet',
   'beast_sniff',
+  'beast_formation',
   'elixir',
   'inherit_gear',
   'batch_dismantle_gear',
@@ -174,6 +175,10 @@ export const CaveStage = () => {
                 ev.k === 'heart_mirror' ||
                 (action === 'tune_array' && ev.k === 'res') ||
                 ev.k === 'beast_sniff' ||
+                (action === 'beast_formation' &&
+                  ['res', 'hero_essence', 'hero_beast_formation'].includes(
+                    ev.k,
+                  )) ||
                 ev.k === 'fortune_tree',
             )
           ) {

@@ -4822,3 +4822,59 @@ test('Round 21-BP daily planner covers every activity and state in seven locales
     }
   }
 });
+
+test('Beast formation covers the three lanes, five elements, reports and seals in seven locales', () => {
+  const prefix = 'wendao.beastFormation.';
+  const component = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/BeastFormationCard.jsx',
+    ),
+    'utf8',
+  );
+  const elements = ['metal', 'wood', 'water', 'fire', 'earth'];
+  const expected = new Set([
+    ...Array.from(
+      component.matchAll(/\bt\(\s*['"](wendao\.beastFormation\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...elements.map((_, i) => prefix + 'element.' + i),
+  ]);
+  expect(expected.size).toBe(31);
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const [i, element] of elements.entries()) {
+      expect(translation[prefix + 'element.' + i], lang).toBe(
+        translation['wendao.arrayTuning.element.' + element],
+      );
+    }
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵兽|靈獸|演阵|演陣|徽印|灵石|靈石/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(/[灵兽阵敌选后预计铁仓满库锁奖]/);
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
