@@ -70,6 +70,9 @@ type Hero struct {
 	// BeastPatrols 是最多两支灵兽寻宝巡游，旧存档缺失时按空列表处理。
 	BeastPatrols    []BeastPatrol `json:"beast_patrols,omitempty"`
 	NextBeastPatrol int           `json:"next_beast_patrol,omitempty"`
+	// 抚灵仅记 UTC 日期与当日已抚灵的编号，反应与食谱按种类派生。
+	BeastPetDay string `json:"beast_pet_day,omitempty"`
+	BeastPetIDs []int  `json:"beast_pet_ids,omitempty"`
 	// Weekly 是这一周的周天试炼(weekly.go)，打败第一章首领之前为 nil。
 	Weekly *Weekly `json:"weekly,omitempty"`
 	// Tower 是每周轮换双词缀的星渊无尽塔进度(tower.go)。
@@ -188,6 +191,7 @@ type HeroAction struct {
 	Index    int      `json:"index"`
 	Grade    int      `json:"grade"`
 	Beast    int      `json:"beast"`
+	BeastId  int      `json:"beast_id,omitempty"`
 	Site     string   `json:"site,omitempty"`
 	PatrolId int      `json:"patrol_id,omitempty"`
 	Name     string   `json:"name"`
@@ -199,7 +203,7 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
-	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉携带页面所见的 UTC 日期。
+	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉与抚灵携带页面所见的 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
@@ -297,10 +301,13 @@ func (h *Hero) normalize() {
 	for _, patrol := range h.BeastPatrols {
 		h.NextBeastPatrol = max(h.NextBeastPatrol, patrol.Id)
 	}
-	// 已放生的灵兽仍可能被旧出战配置或配装方案引用，不能把它的编号分给新蛋。
+	// 已放生的灵兽仍可能被出战配置、配装方案或当日抚灵记录引用，不能把它的编号分给新蛋。
 	h.NextBeast = max(0, h.NextBeast, h.BeastOut)
 	for _, b := range h.Beasts {
 		h.NextBeast = max(h.NextBeast, b.Id)
+	}
+	for _, id := range h.BeastPetIDs {
+		h.NextBeast = max(h.NextBeast, id)
 	}
 	for _, p := range h.BuildPresets {
 		if p != nil {
@@ -738,6 +745,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrUnavailable
 		}
 	}
+	if a.Type == "beast_pet" {
+		if a.BeastId <= 0 || a.ExpectedDay == "" {
+			return nil, ErrAction
+		}
+		if a.ExpectedDay != beastCareDay(now) || h.beastCareAheadOf(now, a.ExpectedDay) || sv.dailyAheadOf(day) {
+			return nil, ErrStaleState
+		}
+	}
 	if a.Type == "claim_activity_chest" {
 		if a.Tier == nil || a.ExpectedDay == "" {
 			return nil, ErrAction
@@ -758,6 +773,9 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if sv.dailyAheadOf(day) || a.ExpectedDay != day || shop == nil || shop.Day != day || *a.ExpectedVersion != shop.Version {
 			return nil, ErrStaleState
 		}
+	}
+	if h.BeastPetDay != "" && h.BeastPetDay < beastCareDay(now) {
+		h.BeastPetDay, h.BeastPetIDs = "", nil
 	}
 	h.RollDaily(day)
 	// 在突破前固定当天报价。无法换版时保留原货架，不能退回第 1 版。
@@ -944,6 +962,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.feedBeastBatch(s, a.Beast, a.Item, a.Count, day)
 	case "play":
 		more, err = h.playBeast(a.Beast, day)
+	case "beast_pet":
+		more, err = h.petBeast(s, a.BeastId, a.ExpectedDay)
 	case "evolve":
 		more, err = h.evolveBeast(s, a.Beast)
 	case "awaken_beast":
@@ -1675,6 +1695,7 @@ type HeroView struct {
 	BeastResonance   bool                  `json:"beast_resonance"`
 	BeastDex         map[string]int        `json:"beast_dex"`
 	BeastBonds       BeastBondsView        `json:"beast_bonds"`
+	BeastCare        BeastCareView         `json:"beast_care"`
 	BeastPatrols     []BeastPatrolView     `json:"beast_patrols"`
 	BeastPatrolRules []BeastPatrolSiteRule `json:"beast_patrol_rules"`
 	LureReady        int64                 `json:"lure_ready"`
@@ -1827,7 +1848,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,
-		BeastDex: stats.dex, BeastBonds: stats.bonds, BeastPatrols: h.BeastPatrolViews(now), BeastPatrolRules: BeastPatrolRulesOf(), LureReady: h.LureReady,
+		BeastDex: stats.dex, BeastBonds: stats.bonds, BeastCare: h.BeastCareView(now),
+		BeastPatrols: h.BeastPatrolViews(now), BeastPatrolRules: BeastPatrolRulesOf(), LureReady: h.LureReady,
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: make([]BrewView, 0, len(h.Furnaces)), FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),

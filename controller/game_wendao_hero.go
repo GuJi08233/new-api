@@ -69,6 +69,7 @@ func journeyInfo() gin.H {
 		"arm_comprehend":        wendao.ArmComprehendRulesOf(),
 		"elixir":                wendao.ElixirRulesOf(),
 		"beast":                 wendao.BeastRulesOf(),
+		"beast_care":            wendao.BeastCareRulesOf(),
 		"beast_bonds": gin.H{
 			"bonds":          wendao.BeastBondRulesOfCultivation(),
 			"max_aptitude":   beastBondRules.MaxAptitude,
@@ -156,6 +157,10 @@ func actHero(c *gin.Context) {
 		return
 	}
 	if action.Type == "tower_milestone_claim" && strings.TrimSpace(action.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if action.Type == "beast_pet" && strings.TrimSpace(action.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}

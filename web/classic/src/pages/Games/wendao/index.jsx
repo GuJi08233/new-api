@@ -66,6 +66,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'open_meridian',
   'reset_meridians',
   'awaken_beast',
+  'beast_pet',
   'elixir',
   'inherit_gear',
   'batch_dismantle_gear',
@@ -138,6 +139,7 @@ export const CaveStage = () => {
             const summary = heroEventLines(data.events, t, text, sectText);
             if (summary.lines.length || summary.gains.length)
               setNotice(summary);
+            else if (action === 'beast_pet') setNotice(null);
           }
           if (data.events.some((ev) => ev.k === 'hero_realm')) {
             triggerCelebrate?.(1);

@@ -47,9 +47,15 @@ export function heroEventLines(events, t, text, sectText) {
   let hasEssenceEvent = false;
   for (const ev of events || []) {
     switch (ev.k) {
-      case 'hero_exp':
-        gains.push(t('修为 +{{n}}', { n: formatAmount(ev.n) }));
+      case 'hero_exp': {
+        // 抚灵临近瓶颈时实收可能不到一点，整数 n 会截掉小数。
+        const amount = ev.exp ?? ev.n ?? 0;
+        const n = Number.isInteger(amount)
+          ? formatAmount(amount)
+          : amount.toLocaleString(undefined, { maximumSignificantDigits: 4 });
+        gains.push(t('修为 +{{n}}', { n }));
         break;
+      }
       case 'hero_tower':
         lines.push(
           (ev.v ?? 0) > 0
@@ -213,6 +219,10 @@ export function heroEventLines(events, t, text, sectText) {
         lines.push(
           t('{{name}}长到了 {{n}} 级', { name: beasts[ev.s]?.name, n: ev.n }),
         );
+        break;
+      case 'hero_beast_pet':
+        if (ev.n > 0) gains.push(t('亲密 {{n}}', { n: `+${ev.n}` }));
+        if (ev.exp > 0) gains.push(t('灵兽经验 +{{n}}', { n: ev.exp }));
         break;
       case 'hero_beast_fed':
         gains.push(t('灵兽经验 +{{n}}', { n: ev.n ?? 0 }));

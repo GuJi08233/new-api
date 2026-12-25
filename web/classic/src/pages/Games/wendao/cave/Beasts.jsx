@@ -34,6 +34,7 @@ import BeastArt from '../art/BeastArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
 import BeastBondsPanel from './BeastBondsPanel';
+import BeastCareCard from './BeastCareCard';
 import BeastPatrolPanel from './BeastPatrolPanel';
 import {
   beastMove,
@@ -627,6 +628,15 @@ const Beasts = ({ info, hero, res, pills, rare, now: nowProp, busy, act }) => {
         )}
       </p>
       <BeastBondsPanel hero={hero} info={info} kinds={kinds} stages={stages} />
+      <BeastCareCard
+        rules={info.beast_care}
+        care={hero.beast_care}
+        beasts={hero.beasts}
+        patrols={hero.beast_patrols}
+        kinds={kinds}
+        busy={busy}
+        act={act}
+      />
       {den === 0 ? (
         <p className='cv-hint'>{t('先在洞府开辟兽苑，才能引来灵兽')}</p>
       ) : (

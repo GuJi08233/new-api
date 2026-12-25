@@ -1,0 +1,179 @@
+.beast-care {
+  --wd-loop: none;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 12px 4px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at top left, var(--wd-jade-soft), transparent 70%),
+    var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.beast-care :where(p),
+.beast-care .cv-title {
+  margin: 0;
+}
+
+.beast-care-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.beast-care-left {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--wd-paper);
+  font-weight: 700;
+}
+
+.beast-care-gains {
+  font-size: 11px;
+}
+
+.beast-care-row,
+.beast-care-palate {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) fit-content(42%);
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line);
+  border-radius: 10px;
+  background: var(--wd-paper);
+}
+
+.beast-care .wd-beast-art {
+  width: 100%;
+  height: auto;
+}
+
+.beast-care strong {
+  display: block;
+  color: var(--wd-ink);
+  font-size: 13px;
+}
+
+.beast-care-left,
+.beast-care-name span,
+.beast-care-palate span {
+  color: var(--wd-ink-2);
+  color: color-mix(in srgb, var(--wd-jade) 84%, var(--wd-ink));
+}
+
+.beast-care-name span,
+.beast-care-palate span {
+  font-weight: 600;
+}
+
+.beast-care-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--wd-red-btn);
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+
+.beast-care-button:hover:enabled {
+  background: color-mix(in srgb, var(--wd-red-btn) 90%, black);
+}
+
+.beast-care-button:disabled {
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  cursor: not-allowed;
+}
+
+.beast-care-button:focus-visible,
+.beast-care-guide summary:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.beast-care-response {
+  grid-column: 1 / -1;
+}
+
+.beast-care-bubble {
+  position: relative;
+  margin-top: 9px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: var(--wd-ink);
+  background: var(--wd-jade-soft);
+  animation: beast-care-reply 180ms ease-out;
+}
+
+.beast-care-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 17px;
+  border-inline: 6px solid transparent;
+  border-bottom: 6px solid var(--wd-jade-soft);
+}
+
+.beast-care-guide {
+  border-top: 1px solid var(--wd-line);
+}
+
+.beast-care-guide summary {
+  min-height: 44px;
+  padding: 12px 2px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--wd-ink);
+}
+
+.beast-care-palates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.beast-care-palate {
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-content: start;
+  row-gap: 4px;
+}
+
+.beast-care-palate p {
+  grid-column: 1 / -1;
+}
+
+@keyframes beast-care-reply {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+[data-motion='lite'] .beast-care *,
+.beast-care[data-motion='lite'] * {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beast-care * {
+    animation: none;
+    transition: none;
+  }
+}

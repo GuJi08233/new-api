@@ -191,7 +191,7 @@ func (h *Hero) validateBeasts() error {
 			return fmt.Errorf("hero: invalid beasts[%d].aptitude %d", i, b.Aptitude)
 		}
 	}
-	return nil
+	return h.validateBeastCare()
 }
 
 // BeastExpNeed 是灵兽从 level 级升到下一级要的经验。

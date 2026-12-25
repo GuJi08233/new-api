@@ -2807,3 +2807,62 @@ test('星渊塔锦囊和每周冲层箱的七种语言键、插值一致且无�
     }
   }
 });
+
+test('beast care covers six palates and reactions in all seven locales', () => {
+  const prefix = 'wendao.beastCare.';
+  const keys = [
+    'title',
+    'remaining',
+    'refresh',
+    'daily',
+    'rewards',
+    'empty',
+    'done',
+    'away',
+    'exhausted',
+    'pet',
+    'favorite',
+    'guide',
+    ...['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'].flatMap((kind) =>
+      ['fruit', 'habit', 'reaction'].map((field) => kind + '.' + field),
+    ),
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      keys,
+    );
+    for (const field of ['fruit', 'habit', 'reaction']) {
+      const values = keys
+        .filter((key) => key.endsWith('.' + field))
+        .map((key) => translation[key].trim());
+      expect(new Set(values).size, lang + ' · ' + field).toBe(6);
+    }
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /抚灵|撫靈|灵兽|靈獸|巡游|巡遊|亲密|靈草|灵草|闭关|閉關|食谱|食譜/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

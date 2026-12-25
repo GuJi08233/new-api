@@ -956,7 +956,8 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
         .findByProps({ className: 'df-actions' })
         .findByType('button');
       let saving;
-      act(() => {
+      // gamePost 异步加载请求模块，先等请求发出，保留未完成的响应以验证切页行为。
+      await act(async () => {
         saving = save.props.onClick();
       });
       expect(post.mock.calls[0][1]).toEqual(loadout);
@@ -1321,6 +1322,26 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       rendered.root.findByProps({ 'data-testid': 'tower-challenge-btn' }).props
         .children,
     ).toBe('挑战第 5 层');
+  });
+
+  test('抚灵只列实收亲密、成长与瓶颈前的零星修为，旧修为事件仍按整数显示', () => {
+    const summary = heroEventLines(
+      [
+        { k: 'hero_beast_pet', s: 'gui', v: 1, n: 1, exp: 3 },
+        { k: 'hero_exp', exp: 0.5 },
+        { k: 'hero_beast_pet', s: 'hu', v: 2 },
+        { k: 'hero_exp', n: 10 },
+      ],
+      i18n.t,
+      {},
+      {},
+    );
+    expect(summary.gains).toEqual([
+      '亲密 +1',
+      '灵兽经验 +3',
+      `修为 +${(0.5).toLocaleString()}`,
+      '修为 +10',
+    ]);
   });
 
   test('灵兽觉醒流水显示种类、编号与新阶数，未知事件和种类不泄露标识', () => {
