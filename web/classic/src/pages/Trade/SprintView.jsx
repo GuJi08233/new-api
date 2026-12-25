@@ -36,6 +36,7 @@ import {
   tradePost,
   trendClass,
 } from './api';
+import { poolFeePercent } from './strategies';
 
 const { Text, Title } = Typography;
 
@@ -164,8 +165,7 @@ const SprintView = ({ active = true, self, perUnit, onAccountChanged, t }) => {
                 '当前账户持有未结清体验金，暂不可报名闪电冲榜赛，请先提盈回收或放弃体验金后再参赛。',
               )
             : t(
-                '报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池（抽成 {{fee}}%），不足 2 人自动全额退费。',
-                { fee: ((data?.fee_bps || 500) / 100).toFixed(0) },
+                '报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。',
               )
         }
       />
@@ -202,6 +202,9 @@ const SprintView = ({ active = true, self, perUnit, onAccountChanged, t }) => {
                   <Tag size='small' color={isDaily ? 'amber' : 'blue'}>
                     {sprint.period_key}
                   </Tag>
+                  <Text type='tertiary' size='small'>
+                    {t('平台抽成')} {poolFeePercent(sprint, data, 500)}%
+                  </Text>
                 </div>
                 <Button
                   size='small'

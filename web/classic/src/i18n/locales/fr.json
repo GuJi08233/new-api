@@ -9600,7 +9600,7 @@
     "个未激活": "inactif(s)",
     "全局限购": "Limite globale",
     "名额刷新": "Renouvellement des places",
-    "已禁用余额扣费": "Le solde de votre portefeuille ne sera pas utilisé pour les requêtes couvertes par ce forfait.",
+    "已禁用余额扣费": "Paiement par solde désactivé",
     "管理员未开启 Waffo Pancake 充值！": "L'administrateur n'a pas activé la recharge Waffo Pancake !",
     "管理员未开启 Waffo 充值！": "L'administrateur n'a pas activé la recharge Waffo !",
     "管理员未开启 Ethereum 充值！": "L'administrateur n'a pas activé la recharge Ethereum !",
@@ -12106,6 +12106,14 @@
     "默认洞天": "Grotte par défaut",
     "荒古火脉遗迹，赤炎器魂与朱果秘藏隐于断壁之间。": "Ruines antiques de veines de feu où l’Essence d’artefact ardente et des Fruits vermillons se cachent parmi les murs brisés.",
     "万载玄冰仙殿，霜华阵禁深处蕴藏大量器魂与九叶灵芝。": "Palais immortel de glace dix fois millénaire recelant une abondante Essence d’artefact et du Lingzhi à neuf feuilles au cœur des sceaux de givre.",
-    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "Îlot antique d’immortels suspendu au sommet de la mer d’étoiles, où Essence d’artefact stellaire et Lotus aux sept couleurs attendent les plus forts."
+    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "Îlot antique d’immortels suspendu au sommet de la mer d’étoiles, où Essence d’artefact stellaire et Lotus aux sept couleurs attendent les plus forts.",
+    "极速触碰奖池 (首触结算)": "Cagnotte Touch (premier contact)",
+    "多人奖池擂台：开赛瞬间即封盘（零盘中偷跑），到期比较两强涨跌幅高低，胜方按本金占比瓜分总奖池；仅一边押注或打平 100% 退本；持有体验金暂不可参与奖池。": "Cagnotte PK : les mises ferment dès le début (zéro sniping). Les gagnants partagent la cagnotte au prorata. Remboursement à 100% en cas d’égalité ou de mise unilatérale. Comptes bonus exclus.",
+    "4 档区间共享奖池：开赛瞬间即封盘（零盘中偷跑），到期按同源价格涨跌幅落入对应区间，胜方瓜分总奖池；价格持平、单边押注或无人猜中 100% 退本；同局仅可押一个档位。": "Cagnotte 4 plages : fermeture au départ (zéro sniping). Les gagnants se partagent la cagnotte. Variation nulle (0%), mise unilatérale ou aucun gagnant = remboursement 100%. Une seule plage par manche.",
+    "极速触碰奖池开赛即封盘，每分钟收盘后按同源行情确认首触并提前派彩。全程未触及则「全程未触及」获胜。同一分钟双触且无法判定先后、单边押注或无人猜中时全额退本。同局仅可押一个方向。": "Les mises ferment au départ. À la clôture de chaque minute, le même flux de marché sert à confirmer le premier contact et à payer les gagnants. Sans contact gagne si aucune borne n’est atteinte. Remboursement intégral si les deux bornes sont atteintes dans la même minute sans ordre identifiable, si les mises sont unilatérales ou si personne ne gagne. Un seul choix par manche.",
+    "现货成交 {{spot}}，合约成交 {{futures}}，净多 {{netLong}} {{ticker}}": "Comptant exécuté {{spot}}, contrats exécutés {{futures}}, position longue nette {{netLong}} {{ticker}}",
+    "请核对订单成交记录": "Vérifiez les exécutions dans votre historique",
+    "预计总投入（含手续费）": "Total estimé, frais compris",
+    "报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。": "Verrouille votre capital initial au prix réel à l’inscription. Les gains spot, contrats et événements comptent (bonus et dépôts en cours exclus). Frais d’entrée versés à 100% dans la cagnotte ; remboursés si moins de 2 participants."
   }
 }

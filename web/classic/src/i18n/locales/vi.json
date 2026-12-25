@@ -10095,7 +10095,7 @@
     "个未激活": "chưa kích hoạt",
     "全局限购": "Giới hạn toàn hệ thống",
     "名额刷新": "Làm mới suất",
-    "已禁用余额扣费": "Ví của bạn sẽ không bị trừ tiền cho các yêu cầu thuộc gói này.",
+    "已禁用余额扣费": "Đã tắt thanh toán bằng số dư",
     "管理员未开启 Waffo Pancake 充值！": "Quản trị viên chưa bật nạp tiền qua Waffo Pancake!",
     "管理员未开启 Waffo 充值！": "Quản trị viên chưa bật nạp tiền qua Waffo!",
     "管理员未开启 Ethereum 充值！": "Quản trị viên chưa bật nạp tiền qua Ethereum!",
@@ -12596,6 +12596,14 @@
     "默认洞天": "Động thiên mặc định",
     "荒古火脉遗迹，赤炎器魂与朱果秘藏隐于断壁之间。": "Di tích hỏa mạch hoang cổ, nơi Xích Viêm Khí hồn và bí tàng Chu Quả ẩn mình giữa tường đổ.",
     "万载玄冰仙殿，霜华阵禁深处蕴藏大量器魂与九叶灵芝。": "Tiên điện huyền băng vạn năm, sâu trong trận cấm sương hoa ẩn chứa lượng lớn Khí hồn và Cửu Diệp Linh Chi.",
-    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "Tàn đảo cổ tiên lơ lửng trên đỉnh tinh hải, nơi Tinh Thần Khí hồn và Thất Thải Liên chờ kẻ mạnh hái về."
+    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "Tàn đảo cổ tiên lơ lửng trên đỉnh tinh hải, nơi Tinh Thần Khí hồn và Thất Thải Liên chờ kẻ mạnh hái về.",
+    "极速触碰奖池 (首触结算)": "Quỹ chạm giá (lần chạm đầu tiên)",
+    "多人奖池擂台：开赛瞬间即封盘（零盘中偷跑），到期比较两强涨跌幅高低，胜方按本金占比瓜分总奖池；仅一边押注或打平 100% 退本；持有体验金暂不可参与奖池。": "Quỹ PK chung: Chốt sổ ngay khi bắt đầu (chống đánh lén). Bên thắng chia thưởng theo tỷ lệ vốn. Một chiều hoặc hòa hoàn 100%. Tài khoản đang giữ thưởng không thể tham gia.",
+    "4 档区间共享奖池：开赛瞬间即封盘（零盘中偷跑），到期按同源价格涨跌幅落入对应区间，胜方瓜分总奖池；价格持平、单边押注或无人猜中 100% 退本；同局仅可押一个档位。": "Quỹ 4 khoảng giá: Chốt sổ ngay khi bắt đầu. Người đoán trúng chia quỹ. Giá đứng yên (0%), cược một chiều hoặc không ai trúng hoàn 100%. Mỗi vòng chỉ chọn một khoảng.",
+    "极速触碰奖池开赛即封盘，每分钟收盘后按同源行情确认首触并提前派彩。全程未触及则「全程未触及」获胜。同一分钟双触且无法判定先后、单边押注或无人猜中时全额退本。同局仅可押一个方向。": "Chốt cược khi bắt đầu. Sau mỗi phút, dữ liệu từ cùng một thị trường xác định lần chạm đầu tiên để trả thưởng sớm. Nếu không chạm biên nào, «Không chạm» thắng. Hoàn tiền toàn bộ nếu chạm cả hai biên trong cùng phút mà không rõ thứ tự, chỉ có cược một phía hoặc không ai thắng. Mỗi vòng chỉ chọn một hướng.",
+    "现货成交 {{spot}}，合约成交 {{futures}}，净多 {{netLong}} {{ticker}}": "Giao ngay đã khớp {{spot}}, hợp đồng đã khớp {{futures}}, long ròng {{netLong}} {{ticker}}",
+    "请核对订单成交记录": "Kiểm tra lịch sử khớp lệnh",
+    "预计总投入（含手续费）": "Tổng vốn dự kiến gồm phí",
+    "报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。": "Chốt giá trị tài sản khởi điểm theo giá thị trường thực khi đăng ký. Lãi/lỗ giao ngay, hợp đồng và ngắn hạn đều tính vào tỷ suất (tự loại trừ tiền thưởng và tiền nạp giữa chừng). Phí tham gia vào 100% quỹ; hoàn 100% nếu dưới 2 người."
   }
 }

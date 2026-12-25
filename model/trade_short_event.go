@@ -79,7 +79,7 @@ type TradeShortRound struct {
 	EndPriceA     string `json:"end_price_a" gorm:"type:varchar(40)"`
 	EndPriceB     string `json:"end_price_b" gorm:"type:varchar(40)"`
 	TotalPool     int    `json:"total_pool" gorm:"type:bigint;not null;default:0"`
-	FeeBps        int    `json:"fee_bps" gorm:"type:int;not null;default:300"`
+	FeeBps        int    `json:"fee_bps" gorm:"type:int;not null"`
 	Outcome       string `json:"outcome" gorm:"type:varchar(24)"`
 	Status        string `json:"status" gorm:"type:varchar(16);index;not null"`
 	SettledAt     int64  `json:"settled_at" gorm:"type:bigint"`

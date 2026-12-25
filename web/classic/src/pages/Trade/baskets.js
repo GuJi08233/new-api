@@ -17,6 +17,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { orderFullyFilled } from './strategies';
+
+export function basketLegFilled(item, order) {
+  if (!orderFullyFilled(order, item.payload.qty)) return false;
+  if (item.payload.amount == null) return true;
+  // 按金额买入时服务端 qty 等于实际成交量。余款仍能按成交均价再买一步时，不能算足额。
+  const spent = Number(order.filled_amount) + Number(order.fee);
+  const remaining = Number(order.budget) - spent;
+  return (
+    spent > 0 &&
+    remaining >= 0 &&
+    (remaining === 0 ||
+      remaining * Number(order.filled_qty) < spent * item.step)
+  );
+}
+
 function calcChangePercent(price, open) {
   const p = Number(price);
   const o = Number(open);
@@ -289,6 +305,7 @@ export function buildBasketOrderPlan({
         symbol: item?.symbol || '',
         allocUsd,
         price,
+        step: Number(item?.rules?.step_size || 0),
         minNotional,
         error,
         endpoint: '/api/trade/orders',

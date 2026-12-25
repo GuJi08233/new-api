@@ -9805,7 +9805,7 @@
     "交易确认！额度将在几秒内到账": "Transaction confirmed! Quota will be credited within seconds",
     "全局限购": "Global Limit",
     "名额刷新": "Slot Refresh",
-    "已禁用余额扣费": "Your wallet won’t be charged for usage covered by this plan.",
+    "已禁用余额扣费": "Balance payment disabled",
     "管理员未开启 Waffo Pancake 充值！": "The administrator has not enabled Waffo Pancake recharge!",
     "管理员未开启 Waffo 充值！": "The administrator has not enabled Waffo recharge!",
     "管理员未开启 Ethereum 充值！": "The administrator has not enabled Ethereum recharge!",
@@ -12220,6 +12220,14 @@
     "默认洞天": "Default Sanctum",
     "荒古火脉遗迹，赤炎器魂与朱果秘藏隐于断壁之间。": "Ancient fire-vein ruins where Crimson Artifact Essence and hidden Vermilion Fruits lie among shattered walls.",
     "万载玄冰仙殿，霜华阵禁深处蕴藏大量器魂与九叶灵芝。": "A ten-thousand-year frost immortal hall holding rich Artifact Essence and Nine-Leaf Lingzhi deep within its frost-ward arrays.",
-    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "An ancient immortal remnant isle suspended atop the star sea, where Astral Artifact Essence and Seven-Hued Lotuses await the strong."
+    "悬于星海之巅的古仙残岛，星辰器魂与七彩莲静待强者采撷。": "An ancient immortal remnant isle suspended atop the star sea, where Astral Artifact Essence and Seven-Hued Lotuses await the strong.",
+    "极速触碰奖池 (首触结算)": "Flash Touch Pool (First Touch)",
+    "多人奖池擂台：开赛瞬间即封盘（零盘中偷跑），到期比较两强涨跌幅高低，胜方按本金占比瓜分总奖池；仅一边押注或打平 100% 退本；持有体验金暂不可参与奖池。": "Shared PK Pool: Betting locks right at start time (zero in-play sniping). Winners split the pool by stake share. Single-sided bets or ties refund 100%. Bonus accounts excluded.",
+    "4 档区间共享奖池：开赛瞬间即封盘（零盘中偷跑），到期按同源价格涨跌幅落入对应区间，胜方瓜分总奖池；价格持平、单边押注或无人猜中 100% 退本；同局仅可押一个档位。": "4-Bucket Range Pool: Locks right at start time (zero in-play sniping). Winners split the pool by stake. Exact flat price (0%), single-sided bets, or zero winners refund 100%. One bucket per round.",
+    "极速触碰奖池开赛即封盘，每分钟收盘后按同源行情确认首触并提前派彩。全程未触及则「全程未触及」获胜。同一分钟双触且无法判定先后、单边押注或无人猜中时全额退本。同局仅可押一个方向。": "Betting closes at the start. Each minute closes with a check for the first touch using the same market feed. The first side hit wins early. No Touch wins if neither side is hit by expiry. All stakes are refunded if both sides are hit in the same minute and the order is unclear, bets are one-sided, or nobody wins. One choice per round.",
+    "现货成交 {{spot}}，合约成交 {{futures}}，净多 {{netLong}} {{ticker}}": "Spot filled {{spot}}, futures filled {{futures}}, net long {{netLong}} {{ticker}}",
+    "请核对订单成交记录": "Check your order history for fills",
+    "预计总投入（含手续费）": "Estimated total including fees",
+    "报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。": "Locks your fresh live-market starting equity on entry. Spot, futures, and short-event PnL all count toward return (bonus principal and mid-sprint deposits are excluded). Entry fees go 100% to the pool; refunded if fewer than 2 entries."
   }
 }
