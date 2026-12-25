@@ -326,7 +326,7 @@ test('Sokoban keeps moves after 401 and submits them after reloading', async () 
     rendered.root.findByProps({ 'aria-label': '右' }).props.onClick();
   });
   expect(loggedOut).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(localStorage.getItem('game-sokoban-v1'))).toEqual({
+  expect(JSON.parse(localStorage.getItem('game-sokoban-v1:7'))).toEqual({
     session_id: 7,
     moves: 'R',
   });
@@ -340,7 +340,53 @@ test('Sokoban keeps moves after 401 and submits them after reloading', async () 
   expect(submit).toBeDefined();
   await act(async () => submit.props.onClick());
   expect(sent[1].body).toEqual(sent[0].body);
+  expect(localStorage.getItem('game-sokoban-v1:7')).toBeNull();
+});
+
+test('Sokoban keeps another session when the submitted session is cleared', async () => {
+  const session7 = {
+    session_id: 7,
+    elapsed: 30,
+    puzzle: {
+      width: 5,
+      height: 3,
+      walls: [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
+      player: 6,
+      boxes: [7],
+      goals: [8],
+    },
+  };
+  const session8 = { ...session7, session_id: 8 };
+  localStorage.setItem(
+    'game-sokoban-v1',
+    JSON.stringify({ session_id: 7, moves: 'R' }),
+  );
+  localStorage.setItem(
+    'game-sokoban-v1:8',
+    JSON.stringify({ session_id: 8, moves: 'R' }),
+  );
+  getReply = () => ok({ session: session7 });
+  postReply = () => ok({ balance: 11, progress: {}, best_score: 1 });
+  await mount(<Sokoban />);
+  const submit = rendered.root
+    .findAllByType('button')
+    .find((node) => node.props.children === '提交成绩');
+  await act(async () => submit.props.onClick());
+  expect(localStorage.getItem('game-sokoban-v1:7')).toBeNull();
   expect(localStorage.getItem('game-sokoban-v1')).toBeNull();
+  expect(JSON.parse(localStorage.getItem('game-sokoban-v1:8'))).toEqual({
+    session_id: 8,
+    moves: 'R',
+  });
+
+  await act(async () => rendered.unmount());
+  getReply = () => ok({ session: session8 });
+  await mount(<Sokoban />);
+  const retry = rendered.root
+    .findAllByType('button')
+    .find((node) => node.props.children === '提交成绩');
+  await act(async () => retry.props.onClick());
+  expect(sent.at(-1).body).toMatchObject({ session_id: 8, moves: 'R' });
 });
 
 function Room({ onUnavailable }) {
@@ -416,6 +462,33 @@ test('manual duel settlement retries preserve the battle and request id', async 
   expect(html).toContain('凯旋');
   expect(html).toContain('0:42');
   expect(html).not.toContain('NaN');
+});
+
+test('duel start retry preserves its request id and original target', async () => {
+  let attempts = 0;
+  postReply = (url) => {
+    if (!url.endsWith('/start')) return ok({});
+    attempts += 1;
+    if (attempts <= 2) return Promise.reject(new Error('lost answer'));
+    return ok({ duel: { seed: 1, token: 'fight-1' }, replayed: true });
+  };
+  await mount(<DuelRun kind='trial' id='tianjian' onDone={() => {}} />);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  });
+  const first = sent.filter(({ url }) => url.endsWith('/start'));
+  expect(first).toHaveLength(2);
+  expect(first[1].body).toEqual(first[0].body);
+  const retry = rendered.root
+    .findAllByType('button')
+    .find((node) => node.props.children === '重试');
+  expect(retry).toBeDefined();
+  await act(async () => retry.props.onClick());
+  const requests = sent.filter(({ url }) => url.endsWith('/start'));
+  expect(requests).toHaveLength(3);
+  expect(requests[2].body).toEqual(requests[0].body);
+  expect(requests[0].body.request_id).toBeTruthy();
+  expect(fightProps.seed).toBe(1);
 });
 
 test('duel give-up identifies the visible fight and reports a stale rejection', async () => {

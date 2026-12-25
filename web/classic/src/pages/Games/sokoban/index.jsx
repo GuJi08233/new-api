@@ -47,6 +47,7 @@ import { movePuzzle, replayPuzzle, solved } from './engine';
 import '../common/puzzles.css';
 
 const STORAGE = 'game-sokoban-v1';
+const storageKey = (sessionId) => `${STORAGE}:${sessionId}`;
 const SWIPE_PX = 24;
 // 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 const KEYS = {
@@ -58,6 +59,39 @@ const KEYS = {
   KeyS: 'D',
   KeyA: 'L',
   KeyD: 'R',
+};
+
+const readSavedMoves = (sessionId) => {
+  for (const key of [storageKey(sessionId), STORAGE]) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || 'null');
+      if (
+        stored?.session_id === sessionId &&
+        typeof stored.moves === 'string' &&
+        stored.moves.length <= 4096
+      ) {
+        if (key === STORAGE) {
+          localStorage.setItem(
+            storageKey(sessionId),
+            JSON.stringify({ session_id: sessionId, moves: stored.moves }),
+          );
+          localStorage.removeItem(STORAGE);
+        }
+        return stored.moves;
+      }
+    } catch {
+      /* 单条旧记录损坏时仍尝试读取带编号的记录。 */
+    }
+  }
+  return '';
+};
+
+const removeSavedMoves = (sessionId) => {
+  try {
+    localStorage.removeItem(storageKey(sessionId));
+  } catch {
+    /* 存储失败不打断对局。 */
+  }
 };
 
 const Sokoban = () => {
@@ -83,18 +117,7 @@ const Sokoban = () => {
   const won = puzzle && solved(puzzle);
 
   const restore = useCallback((view) => {
-    let saved = '';
-    try {
-      const stored = JSON.parse(localStorage.getItem(STORAGE) || 'null');
-      if (
-        stored?.session_id === view.session_id &&
-        typeof stored.moves === 'string' &&
-        stored.moves.length <= 4096
-      )
-        saved = stored.moves;
-    } catch {
-      /* 本地存储不可用时仍可正常游戏。 */
-    }
+    const saved = readSavedMoves(view.session_id);
     const replayed = replayPuzzle(view.puzzle, saved);
     setSession({ ...view, since: Date.now() - view.elapsed * 1000 });
     setPuzzle(replayed.puzzle);
@@ -120,7 +143,7 @@ const Sokoban = () => {
     if (!session || result) return;
     try {
       localStorage.setItem(
-        STORAGE,
+        storageKey(session.session_id),
         JSON.stringify({ session_id: session.session_id, moves }),
       );
     } catch {
@@ -130,6 +153,7 @@ const Sokoban = () => {
 
   const submit = async (allMoves, abandon = false) => {
     if (busyRef.current || !session) return;
+    const sessionId = session.session_id;
     busyRef.current = true;
     setBusy(true);
     setError('');
@@ -146,11 +170,7 @@ const Sokoban = () => {
       // 登录过期、没有得到答复、服务端暂时出错或被限流时留着，可以重新提交。
       if (!response.auth && !response.network && !response.limited) {
         setSession(null);
-        try {
-          localStorage.removeItem(STORAGE);
-        } catch {
-          /* 本地存储不可用时无需清理。 */
-        }
+        removeSavedMoves(sessionId);
       }
       return;
     }
@@ -171,11 +191,7 @@ const Sokoban = () => {
       progress: response.data.progress,
       best_score: response.data.best_score,
     });
-    try {
-      localStorage.removeItem(STORAGE);
-    } catch {
-      /* 成绩以服务端为准。 */
-    }
+    removeSavedMoves(sessionId);
   };
 
   const start = async () => {
@@ -195,11 +211,6 @@ const Sokoban = () => {
       return;
     }
     setImproved(null);
-    try {
-      localStorage.removeItem(STORAGE);
-    } catch {
-      /* 本地存储不可用时无需清理。 */
-    }
     restore(response.data);
     playSound('start');
   };
