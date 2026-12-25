@@ -21,6 +21,7 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
+import { trialSetup } from './engine';
 import {
   afterEach,
   beforeAll,
@@ -541,6 +542,99 @@ describe('RiftPanel 移动端手机壳适配契约', () => {
     await act(async () => {
       renderer.unmount();
     });
+  });
+
+  test('核对中禁止撤退、重复提交及旧确认，旧房核对失败不清掉新房', async () => {
+    const check = Promise.withResolvers();
+    const reply = (session) => ({ data: { success: true, data: { session } } });
+    const get = spyOn(API, 'get').mockResolvedValue(reply(ACTIVE_SESSION));
+    let seed = 0;
+    const post = spyOn(API, 'post').mockImplementation(async (_, body) => {
+      if (body.action === 'clear') return check.promise;
+      seed += 11;
+      const room = { kind: 'battle', seed, setup: trialSetup('warrior') };
+      return reply({
+        ...ACTIVE_SESSION,
+        run: { ...ACTIVE_SESSION.run, room },
+      });
+    });
+    spies.push(get, post);
+    const shell = {
+      inPhoneShell: true,
+      patchState: () => {},
+      setCombatLock: () => {},
+      registerBackHandler: () => () => {},
+      portalContainer: () => null,
+    };
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoConfirmProvider>
+            <WendaoContext.Provider value={shell}>
+              <RiftPanel info={SAMPLE_INFO} />
+            </WendaoContext.Provider>
+          </WendaoConfirmProvider>
+        </I18nextProvider>,
+      );
+    });
+    const enter = renderer.root.findByProps({
+      className: 'df-choice is-battle',
+    }).props.onClick;
+    const fight = () =>
+      renderer.root.find((node) => typeof node.props.onEnd === 'function')
+        .props;
+    const dialogs = () =>
+      renderer.root.findAllByProps({ 'data-testid': 'wendao-confirm-dialog' });
+    await act(async () => enter());
+    const first = fight();
+    act(() => first.onExit());
+    let pending;
+    act(() => {
+      pending = first.onEnd({ inputs: [0] });
+      first.onEnd({ inputs: [0] });
+    });
+    await act(async () => {
+      await renderer.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    act(() => first.onExit());
+    expect(dialogs()).toHaveLength(0);
+    expect(post.mock.calls.map(([, body]) => body.action)).toEqual([
+      'enter',
+      'clear',
+    ]);
+
+    // 模拟另一条进房响应先建立 B 局，然后才收到 A 局的核对失败。
+    await act(async () => enter());
+    expect(fight().seed).toBe(22);
+    await act(async () => {
+      check.resolve({ data: { success: false, message: '旧房核对失败' } });
+      await pending;
+    });
+    expect(fight().seed).toBe(22);
+    expect(get).toHaveBeenCalledTimes(1);
+    act(() => first.onExit());
+    expect(dialogs()).toHaveLength(0);
+    const second = fight();
+    act(() => second.onExit());
+    expect(dialogs()).toHaveLength(1);
+    await act(async () => {
+      const retreat = renderer.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+      await second.onEnd({ inputs: [0] });
+      await retreat;
+    });
+    expect(post.mock.calls.map(([, body]) => body.action)).toEqual([
+      'enter',
+      'clear',
+      'enter',
+      'retreat',
+    ]);
+    expect(fight().seed).toBe(33);
+    await act(async () => renderer.unmount());
   });
 
   test('营地可选择劫数挑战(0..3)并在入秘境时携带 tribulation 参数', async () => {

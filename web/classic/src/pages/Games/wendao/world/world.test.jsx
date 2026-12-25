@@ -356,20 +356,20 @@ const nativeGlobals = {
   getComputedStyle: globalThis.getComputedStyle,
   requestAnimationFrame: globalThis.requestAnimationFrame,
   cancelAnimationFrame: globalThis.cancelAnimationFrame,
+  setTimeout: globalThis.setTimeout,
+  clearTimeout: globalThis.clearTimeout,
 };
 
 let rendered = null;
 const spies = [];
 
 function createMockWindow(width = 1280) {
-  return {
+  return Object.assign(new EventTarget(), {
     innerWidth: width,
     innerHeight: 860,
     devicePixelRatio: 1,
     matchMedia: () => ({ matches: false }),
-    addEventListener() {},
-    removeEventListener() {},
-  };
+  });
 }
 
 function createMockDocument() {
@@ -488,6 +488,67 @@ function makeShellValue(overrides = {}) {
       error: '',
     },
     ...overrides,
+  };
+}
+
+// 手动推进真实战斗的动画帧和结算计时器，避免依赖机器速度或实际等待。
+function mountFight(props) {
+  const timers = new Map();
+  let now = 0;
+  let frame;
+  globalThis.requestAnimationFrame = (fn) => {
+    frame = fn;
+    return 1;
+  };
+  globalThis.setTimeout = (fn, delay) => {
+    timers.set(fn, now + delay);
+    return fn;
+  };
+  globalThis.clearTimeout = (fn) => timers.delete(fn);
+  const setup = { ...trialSetup('warrior'), hp: 1 };
+  const battle = (seed) => (
+    <I18nextProvider i18n={i18n}>
+      <Fight seed={seed} setup={setup} {...props} />
+    </I18nextProvider>
+  );
+  act(() => {
+    rendered = create(battle(11), {
+      createNodeMock: () => makeFakeCanvas(),
+    });
+  });
+  return {
+    byId: (id) => rendered.root.findByProps({ 'data-testid': 'doufa-' + id }),
+    changeSeed: (seed) => act(() => rendered.update(battle(seed))),
+    finish() {
+      let time = performance.now();
+      act(() => {
+        for (let i = 0; !timers.size && i < 100; i++) {
+          time += 250;
+          frame(time);
+        }
+        frame(time + 250);
+      });
+      expect(timers.size).toBe(1);
+    },
+    advance(ms) {
+      now += ms;
+      for (const [fn, due] of timers) {
+        if (due <= now) {
+          timers.delete(fn);
+          fn();
+        }
+      }
+    },
+  };
+}
+
+function pointer(pointerId, clientX) {
+  return {
+    pointerId,
+    clientX,
+    clientY: 10,
+    preventDefault() {},
+    currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
   };
 }
 
@@ -821,6 +882,57 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  test('DuelRun 核对时忽略迟到的放弃确认和重复结算，失败仍可原样重试', async () => {
+    const check = Promise.withResolvers();
+    const post = spyOn(helpers.API, 'post')
+      .mockReturnValueOnce(check.promise)
+      .mockResolvedValue({ data: { success: true, data: {} } });
+    spies.push(post);
+    const room = { seed: 11, setup: trialSetup('warrior'), token: true };
+    const onDone = mock(() => {});
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoConfirmProvider>
+            <WendaoContext.Provider value={makeShellValue()}>
+              <SectTextProvider>
+                <DuelRun active={room} onDone={onDone} />
+              </SectTextProvider>
+            </WendaoContext.Provider>
+          </WendaoConfirmProvider>
+        </I18nextProvider>,
+      );
+    });
+    const { onExit, onEnd } = rendered.root.find(
+      (node) => typeof node.props.onExit === 'function',
+    ).props;
+    act(() => onExit());
+    act(() => {
+      onEnd({ inputs: [0] });
+      onEnd({ inputs: [0] });
+    });
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(post.mock.calls.map(([url]) => url)).toEqual([
+      '/api/game/wendao/duel/clear',
+    ]);
+    await act(async () => {
+      check.resolve({ data: { success: false, message: '核对失败' } });
+    });
+    const retry = rendered.root
+      .findAllByType('button')
+      .find((b) => nodeText(b) === '重新提交');
+    await act(async () => retry.props.onClick());
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(
+      post.mock.calls[1][1].request_id === post.mock.calls[0][1].request_id,
+    ).toBe(true);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   test('Fight renders portrait top HUD, single non-overlapping boss bar, desktop touch-pad toggle, and phone-scoped pause without fullscreen escape', async () => {
     const setup = trialSetup('warrior');
     const shell = makeShellValue();
@@ -887,6 +999,113 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(
       rendered.root.findByProps({ 'data-testid': 'doufa-pause-overlay' }),
     ).toBeDefined();
+  });
+
+  test.each([
+    ['onFinish', 'onRetreat'],
+    ['onEnd', 'onExit'],
+  ])(
+    'Fight 终局后拦截撤退、暂停和旧退出回调，900ms 只触发一次 %s',
+    (end, exit) => {
+      const onEnd = mock(() => {});
+      const onExit = mock(() => {});
+      const game = mountFight({ [end]: onEnd, [exit]: onExit });
+      act(() => game.byId('pause-btn').props.onClick());
+      const [resume, leave] = game
+        .byId('pause-overlay')
+        .findAllByType('button');
+      const lateExit = leave.props.onClick;
+      act(() => resume.props.onClick());
+      game.finish();
+      game.advance(899);
+      act(() => game.byId('retreat-btn').props.onClick());
+      expect(
+        rendered.root.findAllByProps({ 'data-testid': 'doufa-pause-overlay' }),
+      ).toHaveLength(0);
+      for (const code of ['Escape', 'KeyP']) {
+        act(() => {
+          window.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+        });
+        expect(
+          rendered.root.findAllByProps({
+            'data-testid': 'doufa-pause-overlay',
+          }),
+        ).toHaveLength(0);
+      }
+      act(() => game.byId('pause-btn').props.onClick());
+      act(() => lateExit());
+      expect(
+        rendered.root.findAllByProps({ 'data-testid': 'doufa-pause-overlay' }),
+      ).toHaveLength(0);
+      expect(onExit).not.toHaveBeenCalled();
+      expect(onEnd).not.toHaveBeenCalled();
+      game.advance(1);
+      expect(onEnd).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('Fight 换局清除暂停和摇杆占用，旧指针不影响新指针', () => {
+    const game = mountFight({});
+    act(() => game.byId('touchpad-toggle').props.onClick());
+    const stick = () => game.byId('joystick').props;
+    act(() => stick().onPointerDown(pointer(1, 15)));
+    game.changeSeed(22);
+    act(() => stick().onPointerDown(pointer(2, 45)));
+    act(() => {
+      stick().onPointerMove(pointer(1, 90));
+      stick().onPointerUp(pointer(1, 90));
+      stick().onPointerCancel(pointer(3, 90));
+    });
+    expect(
+      rendered.root.findByProps({ className: 'df-stick' }).props.style.left,
+    ).toBe(45);
+    expect(
+      rendered.root.findByProps({ className: 'df-knob' }).props.style.transform,
+    ).toBe('translate(0px, 0px)');
+    act(() => game.byId('pause-btn').props.onClick());
+    game.changeSeed(33);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'doufa-pause-overlay' }),
+    ).toHaveLength(0);
+    game.finish();
+  });
+
+  test('Fight 隐藏触控面板直接取消移动和攻击，重开后可接管摇杆', () => {
+    const onEnd = mock(() => {});
+    const game = mountFight({ onEnd });
+    const toggle = () =>
+      act(() => game.byId('touchpad-toggle').props.onClick());
+    toggle();
+    const stick = game.byId('joystick').props;
+    act(() => {
+      stick.onPointerDown(pointer(1, 15));
+      stick.onPointerMove(pointer(1, 55));
+      rendered.root
+        .findByProps({ className: 'df-btn df-btn-attack' })
+        .props.onPointerDown(pointer(2, 20));
+    });
+    toggle();
+    toggle();
+    act(() => game.byId('joystick').props.onPointerDown(pointer(3, 45)));
+    expect(
+      rendered.root.findByProps({ className: 'df-stick' }).props.style.left,
+    ).toBe(45);
+    game.finish();
+    game.advance(900);
+    expect(onEnd.mock.calls[0][0].inputs[0]).toBe(0);
+  });
+
+  test('Fight 换局和卸载均取消尚未触发的结算', () => {
+    const onFinish = mock(() => {});
+    const game = mountFight({ onFinish });
+    game.finish();
+    game.changeSeed(22);
+    game.advance(900);
+    expect(onFinish).not.toHaveBeenCalled();
+    game.finish();
+    act(() => rendered.unmount());
+    game.advance(900);
+    expect(onFinish).not.toHaveBeenCalled();
   });
 
   test('Fight adapts to desktop viewports by enabling fullscreen button when phoneMode is not forced', async () => {
