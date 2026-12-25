@@ -1007,7 +1007,7 @@ const Tetris = () => {
   if (loading || unavailable) {
     return (
       <div className='games-page'>
-        <div className='games-container tetris-page'>
+        <div className='games-container game-page tetris-page'>
           {loading ? (
             <Spin spinning size='large' />
           ) : (
@@ -1184,7 +1184,7 @@ const Tetris = () => {
   return (
     <div className='games-page'>
       <div className='games-glow' aria-hidden />
-      <div className='games-container tetris-page'>
+      <div className='games-container game-page tetris-page'>
         <div className='tetris-topbar'>
           <Button
             theme='borderless'

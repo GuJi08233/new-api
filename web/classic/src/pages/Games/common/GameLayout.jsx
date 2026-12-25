@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Empty, Input, Spin, Tooltip } from '@douyinfe/semi-ui';
 import {
@@ -104,17 +111,41 @@ const GameDrawer = ({
   children,
 }) => {
   const { t } = useTranslation();
+  const panelRef = useRef(null);
 
-  useEffect(() => {
-    if (!visible || typeof window === 'undefined') return undefined;
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const panel = panelRef.current;
+    const trigger = document.activeElement;
+    const initialFocus =
+      panel.querySelector('.game-switcher-body input') ||
+      panel.querySelector('.game-drawer-header button');
+    initialFocus?.focus();
+    return () => trigger?.focus();
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
     const onKeyDown = (event) => {
+      // 在冒泡到 window 的游戏快捷键前拦截，保留抽屉内输入和按钮的默认行为。
+      event.stopPropagation();
       if (event.key === 'Escape') {
-        event.stopPropagation();
         onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = panelRef.current.querySelectorAll(
+        'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]',
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [visible, onClose]);
 
   if (!visible) return null;
@@ -128,6 +159,7 @@ const GameDrawer = ({
       }}
     >
       <div
+        ref={panelRef}
         className={`game-drawer-panel is-${placement}`}
         role='dialog'
         aria-modal='true'
@@ -450,6 +482,7 @@ const GameLayout = ({
     >
       <div className='games-glow' aria-hidden />
       <div
+        inert={switcherOpen || (useSideDrawer && sideOpen) ? '' : undefined}
         className={`games-container game-page ${isSingleScreen ? 'is-shell' : ''} ${className}`.trim()}
       >
         <header className='game-topbar'>
