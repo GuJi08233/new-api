@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 	"unicode"
@@ -90,7 +91,7 @@ func sectAllianceNow() model.SectAllianceTime {
 	return model.SectAllianceTime{Now: at.Unix(), Day: model.GameCenterDay(at), Week: sectAllianceWeekAt(at)}
 }
 
-// 仙盟同心祈愿和同门灵礼按 UTC 自然日结算，与宗门页面本地时区的其他日常操作隔离。
+// 仙盟同心祈愿、同门灵礼和传功按 UTC 自然日结算，与宗门页面本地时区的其他日常操作隔离。
 func sectAllianceUTCNow() model.SectAllianceTime {
 	at := wendaoNow()
 	return model.SectAllianceTime{Now: at.Unix(), Day: at.UTC().Format(time.DateOnly), Week: sectAllianceWeekAt(at)}
@@ -341,6 +342,7 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	wishState := wendao.ReadAllianceWish(alliance.WishState, utcDay)
 	view["wish"] = wishState.View(member.UserId, save.Sect, names)
 	view["gift"] = wendao.ReadAllianceGift(alliance.GiftState, utcDay).View(member.UserId, save.Sect)
+	view["mentor"] = wendao.ReadAllianceMentor(alliance.MentorState, utcDay).View(member.UserId, save, snapshot.at.Unix())
 }
 
 func getSectAlliance(c *gin.Context) {
@@ -1115,4 +1117,43 @@ func sectAllianceGift(action string) gin.HandlerFunc {
 			"replayed":            result.Replayed, "events": result.Events,
 		})
 	}
+}
+
+func actSectAllianceMentor(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	userID := c.GetInt("id")
+	var req wendao.AllianceMentorRequest
+	if decodeGameRequest(c, &req) != nil || !req.Valid(userID) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	body := req
+	body.RequestID = ""
+	sum, err := wendaoRequestSum("alliance_mentor", body)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	result, err := model.UpdateSectAllianceMentor(userID, req, sum, sectAllianceUTCNow)
+	if errors.Is(err, wendao.ErrItemLimit) {
+		// 双方任一仓库已满时，客户端可按错误码提示参悟次数仍保留。
+		const code = i18n.MsgGameShopItemLimit
+		c.JSON(http.StatusOK, gin.H{"success": false, "code": code, "message": common.TranslateMessage(c, code)})
+		return
+	}
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	// 只在已提交的本人快照上预览离线产出，授业回礼不推进对方的修炼时钟。
+	result.Sect.AllianceLevel = result.AllianceLevel
+	result.Sect.Tick(result.Now)
+	common.ApiSuccess(c, gin.H{
+		"alliance_id": result.AllianceId, "mentor": result.Mentor,
+		"member_contribution": result.MemberContribution,
+		"sect":                result.Sect.ViewForUser(userID, result.Now),
+		"replayed":            result.Replayed, "events": result.Events,
+	})
 }

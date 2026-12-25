@@ -4878,3 +4878,66 @@ test('Beast formation covers the three lanes, five elements, reports and seals i
     }
   }
 });
+
+test('Alliance mentor lessons have matching elements, rewards and placeholders in all seven locales', () => {
+  const prefix = 'wendao.allianceMentor.';
+  const fields = {
+    title: [],
+    rule: [],
+    refresh: [],
+    locked: [],
+    taught: ['today', 'total'],
+    feedback: ['herb', 'stone'],
+    choose: [],
+    post: ['element'],
+    posted: [],
+    wall: [],
+    mine: [],
+    learners: ['n'],
+    empty: [],
+    full: [],
+    noRoom: [],
+    retry: [],
+    bonus: ['pct'],
+    reward: ['contribution', 'essence', 'herb', 'ore', 'stone'],
+    learned: [],
+    learn: ['element'],
+    select: [],
+  };
+  for (let id = 0; id < 5; id++) fields[`element.${id}`] = [];
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const rule = translation[prefix + 'rule'];
+    expect(rule, lang).toContain('UTC');
+    expect(rule, lang).toMatch(/35\s*%/);
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys.sort(), lang).toEqual(
+      Object.keys(fields)
+        .map((field) => prefix + field)
+        .sort(),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        fields[key.slice(prefix.length)],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(/[门传发墙选灵铁仓奖参计]/);
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    for (let id = 0; id < 5; id++) {
+      expect(translation[prefix + 'element.' + id], lang).toBe(
+        translation['wendao.leylineGather.element.' + id],
+      );
+    }
+  }
+});

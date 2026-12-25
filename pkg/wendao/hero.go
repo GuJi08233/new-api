@@ -738,6 +738,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if err != nil {
 			return nil, err
 		}
+		// 兼容先开宗后创角的旧档。传功时已到账的器魂只转入一次。
+		if r := s.AllianceMentor; r != nil && r.PendingEssence > 0 {
+			hero.Essence += stockGain(hero.Essence, r.PendingEssence)
+			r.PendingEssence = 0
+		}
 		sv.Hero = hero
 		return []Ev{}, nil
 	}

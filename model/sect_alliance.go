@@ -65,6 +65,7 @@ type SectAlliance struct {
 	BanquetState    string `json:"-" gorm:"type:text"`
 	WishState       string `json:"-" gorm:"type:text"`
 	GiftState       string `json:"-" gorm:"type:text"`
+	MentorState     string `json:"-" gorm:"type:text"`
 	AstrolabeWeek   string `json:"-" gorm:"type:varchar(10)"`
 	AstrolabePoints int    `json:"-" gorm:"not null;default:0"`
 	BossKills       int    `json:"boss_kills" gorm:"not null;default:0"`
@@ -728,6 +729,17 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 				if state.Find(target) != nil {
 					state.Wishes = slices.DeleteFunc(state.Wishes, func(w wendao.AllianceWish) bool { return w.UserId == target })
 					if err := alliance.saveWishes(tx, state); err != nil {
+						return err
+					}
+				}
+			}
+			// 撤下离盟者的心法帖，重返同盟也不会恢复；已入账回礼和个人限次保留。
+			if alliance.MentorState != "" {
+				state := wendao.ReadAllianceMentor(alliance.MentorState, "")
+				before := len(state.Posts)
+				state.Posts = slices.DeleteFunc(state.Posts, func(p wendao.AllianceMentorEntry) bool { return p.UserID == target })
+				if len(state.Posts) != before {
+					if err := alliance.saveMentorWall(tx, state); err != nil {
 						return err
 					}
 				}

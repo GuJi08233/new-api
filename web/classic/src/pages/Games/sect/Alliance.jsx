@@ -39,6 +39,7 @@ import AllianceBossPanel from './AllianceBossPanel';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
 import AllianceGiftPanel from './AllianceGiftPanel';
+import AllianceMentorPanel from './AllianceMentorPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 import AllianceAstrolabePanel from './AllianceAstrolabePanel';
 
@@ -335,6 +336,9 @@ const AllianceHome = ({
   const claimGift = useCallback((body) => act('gift/claim', body), [act]);
   const infuse = useCallback((body) => act('astrolabe/infuse', body), [act]);
   const claimStar = useCallback((body) => act('astrolabe/claim', body), [act]);
+  const utcDay = now
+    ? new Date(now * 1000).toISOString().slice(0, 10)
+    : undefined;
   const leader = alliance.leader_id === view.self;
   const [notice, setNotice] = useState(alliance.notice || '');
   const [gift, setGift] = useState({ stone: 0, herb: 0, ore: 0 });
@@ -462,12 +466,22 @@ const AllianceHome = ({
         gift={view.gift}
         names={view.names}
         self={view.self}
-        utcDay={
-          now ? new Date(now * 1000).toISOString().slice(0, 10) : undefined
-        }
+        utcDay={utcDay}
         busy={busy}
         onSend={sendGift}
         onClaim={claimGift}
+        onRefresh={onRefresh}
+      />
+
+      <AllianceMentorPanel
+        key={view.mentor?.day}
+        mentor={view.mentor}
+        allianceId={alliance.id}
+        names={view.names}
+        self={view.self}
+        utcDay={utcDay}
+        busy={busy}
+        onAction={act}
         onRefresh={onRefresh}
       />
 
@@ -676,8 +690,14 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const [refreshRequired, setRefreshRequired] = useState(false);
   const pendingVault = useRef(new Map());
   const pendingGiftClaim = useRef(null);
+  const pendingMentorPost = useRef(null);
+  const pendingMentorLearn = useRef(null);
+  const loading = useRef(false);
 
   const load = useCallback(async () => {
+    // 灵礼和传功同时跨 UTC 零点时只请求一次仙盟页。
+    if (loading.current) return;
+    loading.current = true;
     setRefreshing(true);
     try {
       const response = await gameGet('/api/game/wendao/sect/alliance', t);
@@ -686,6 +706,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         setRefreshRequired(false);
       }
     } finally {
+      loading.current = false;
       setRefreshing(false);
     }
   }, [t]);
@@ -730,12 +751,37 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     [allianceId, claimed],
   );
 
+  const mentorOnce = useCallback(async (url, body, translate) => {
+    // 发帖和参悟各有一次额度。交替重试时不能挤掉另一笔待确认的收据。
+    const pending =
+      body.action === 'mentor_post' ? pendingMentorPost : pendingMentorLearn;
+    const key = [
+      body.expected_alliance_id,
+      body.expected_day,
+      body.action,
+      body.target_user_id,
+      body.element,
+    ].join('/');
+    const request_id = requestReceiptFor(pending, key);
+    const result = await gamePostOnce(url, { ...body, request_id }, translate);
+    if (!result.auth && !result.limited) {
+      settleRequestReceipt(pending, result);
+    }
+    if (result.network)
+      return { ...result, error: translate('wendao.allianceMentor.retry') };
+    if (result.code === 'game.shop_item_limit')
+      return { ...result, error: translate('wendao.allianceMentor.noRoom') };
+    return result;
+  }, []);
+
   // 消耗和领奖操作带请求编号，网络断了重发不会重复扣发。
   const act = useCallback(
     async (action, body = {}) => {
       const banquet = action === 'banquet/toast';
       const wishAction = action.startsWith('wish/');
       const giftAction = action === 'gift/send' || action === 'gift/claim';
+      const mentorAction =
+        action === 'mentor_post' || action === 'mentor_learn';
       const astrolabe =
         action === 'astrolabe/infuse' || action === 'astrolabe/claim';
       const idempotent =
@@ -751,17 +797,26 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       let send = idempotent ? gamePostOnce : undefined;
       if (action === 'vault/buy') send = buyVault;
       if (action === 'gift/claim') send = claimGiftOnce;
-      const data = await post(
-        `/api/game/wendao/sect/alliance/${action}`,
-        giftAction ? { ...body, expected_alliance_id: view.alliance.id } : body,
-        send,
-      );
+      const data = mentorAction
+        ? await post(
+            '/api/game/wendao/alliance/action',
+            { ...body, action },
+            mentorOnce,
+          )
+        : await post(
+            `/api/game/wendao/sect/alliance/${action}`,
+            giftAction
+              ? { ...body, expected_alliance_id: view.alliance.id }
+              : body,
+            send,
+          );
       if (!data) {
         // 换盟、升级或日期变化后，只刷新旧页面，等掌门重新确认。
         if (
           banquet ||
           wishAction ||
           giftAction ||
+          mentorAction ||
           astrolabe ||
           action === 'leave' ||
           action === 'upgrade' ||
@@ -809,8 +864,12 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
             return next;
           });
         }
-      } else if (astrolabe || giftAction) {
-        const section = giftAction ? 'gift' : 'astrolabe';
+      } else if (astrolabe || giftAction || mentorAction) {
+        const section = mentorAction
+          ? 'mentor'
+          : giftAction
+            ? 'gift'
+            : 'astrolabe';
         const snapshot = data[section];
         if (
           data.alliance_id !== view.alliance.id ||
@@ -854,6 +913,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         setView(data);
         setRefreshRequired(false);
       }
+      if (action === 'mentor_learn') syncTravelHero?.();
       if (data.sect) onSect(data.sect);
       if (data.events?.length) onEvents(data.events);
       if (
@@ -861,6 +921,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         ((banquet ||
           wishAction ||
           giftAction ||
+          mentorAction ||
           astrolabe ||
           action === 'bounty/claim') &&
           !data.replayed)
@@ -894,6 +955,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     [
       buyVault,
       claimGiftOnce,
+      mentorOnce,
       load,
       notify,
       onEvents,

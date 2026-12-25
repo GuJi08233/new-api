@@ -87,14 +87,12 @@ func (sv *Save) checkLeylineGather(a HeroAction, now int64, day string) (*Leylin
 }
 
 func (h *Hero) applyLeylineGather(s *Sect, v *LeylineGatherView, picks LeylinePicks) []Ev {
-	// 元素编号为金木水火土，相生顺序为金→水→木→火→土→金。
-	next := [Elements]int{2, 3, 1, 4, 0}
 	r := &LeylineGatherResult{Day: v.Day, Picks: [3]int(picks)}
 	for i, pick := range picks {
 		node := v.Nodes[pick]
 		r.Elements[i] = node.Element
 		r.Abundance += node.Abundance
-		if i > 0 && next[r.Elements[i-1]] == node.Element {
+		if i > 0 && generatingElement[r.Elements[i-1]] == node.Element {
 			r.Links++
 		}
 	}

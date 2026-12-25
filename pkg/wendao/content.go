@@ -33,6 +33,9 @@ const (
 	OpponentSects = 12
 )
 
+// 五行按金木水火土编号，相生顺序为金→水→木→火→土→金。
+var generatingElement = [Elements]int{2, 3, 1, 4, 0}
+
 // 弟子的性格。
 const (
 	TraitDiligent = "diligent" // 勤奋：修炼更快

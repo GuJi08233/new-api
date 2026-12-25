@@ -85,6 +85,7 @@ test('Round 9–21 轻量组件不直接引入 Semi UI', () => {
     'sect/AllianceBanquetPanel.jsx',
     'sect/AllianceWishPanel.jsx',
     'sect/AllianceGiftPanel.jsx',
+    'sect/AllianceMentorPanel.jsx',
     'sect/GardenAlmanacPanel.jsx',
     'sect/GardenWardCard.jsx',
     'sect/AllianceAstrolabePanel.jsx',

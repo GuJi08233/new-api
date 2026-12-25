@@ -598,7 +598,11 @@ describe('仙盟周首领机制与协作目标', () => {
   });
 });
 
-async function renderAlliance(confirm, sect = { res: {}, disciples: [] }) {
+async function renderAlliance(
+  confirm,
+  sect = { res: {}, disciples: [] },
+  { now, onResult } = {},
+) {
   const { act, create } = await import('react-test-renderer');
   const { default: Alliance } = await import('./Alliance');
   const { gamePost } = await import('../common/api');
@@ -609,25 +613,28 @@ async function renderAlliance(confirm, sect = { res: {}, disciples: [] }) {
   const { createInstance } = await import('i18next');
   const i18n = createInstance();
   await i18n.init({ lng: 'zh-CN', resources: {} });
+  const shell = { refreshAgenda: () => {} };
+  const post = async (url, body, send = gamePost) => {
+    const result = await send(url, body, t);
+    onResult?.(result);
+    return result.data;
+  };
+  const page = (at) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={shell}>
+        <WendaoConfirmContext.Provider value={confirm}>
+          <SectTextProvider>
+            <Alliance sect={sect} now={at} post={post} />
+          </SectTextProvider>
+        </WendaoConfirmContext.Provider>
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
   let rendered;
   await act(async () => {
-    rendered = create(
-      <I18nextProvider i18n={i18n}>
-        <WendaoContext.Provider value={{ refreshAgenda: () => {} }}>
-          <WendaoConfirmContext.Provider value={confirm}>
-            <SectTextProvider>
-              <Alliance
-                sect={sect}
-                post={async (url, body, send = gamePost) =>
-                  (await send(url, body, t)).data
-                }
-              />
-            </SectTextProvider>
-          </WendaoConfirmContext.Provider>
-        </WendaoContext.Provider>
-      </I18nextProvider>,
-    );
+    rendered = create(page(now));
   });
+  rendered.tick = (at) => rendered.update(page(at));
   return rendered;
 }
 
@@ -1160,6 +1167,188 @@ test('灵礼投赠和领取各带独立收据，局部响应更新礼池与贡�
     );
     expect(get).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(rendered.toJSON())).toContain('紫霄盟');
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});
+
+test('传功和参悟绑定盟号与 UTC 日，局部更新贡献，重放不重复结算', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const response = (data) => ({ data: { success: true, data } });
+  const readPosts = mock(() => [{ user_id: 1, element: 4, learners: 0 }]);
+  const mentor = {
+    day: '2027-01-05',
+    postable: true,
+    learnable: true,
+    get posts() {
+      return readPosts();
+    },
+    generates: [2, 3, 1, 4, 0],
+    taught_today: 0,
+    total_taught: 0,
+  };
+  const page = {
+    self: 2,
+    day: '2027-01-04',
+    alliance: { id: 7, name: '云海盟', level: 1, leader_id: 1 },
+    member: { contribution: 1 },
+    members: [{ user_id: 2, contribution: 1, week_damage: 11 }],
+    names: { 1: '云岫', 2: '青蘅' },
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 50, max_hp: 100 },
+    mentor,
+  };
+  const posted = { ...mentor, posted: true, postable: false };
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(response({ ...page, mentor: posted }));
+  const post = spyOn(API, 'post')
+    .mockImplementationOnce(() => Promise.reject({ response: { status: 429 } }))
+    .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+    .mockImplementationOnce(() => Promise.reject(new Error('offline')))
+    .mockResolvedValueOnce(
+      response({ alliance_id: 7, mentor: posted, member_contribution: 1 }),
+    )
+    .mockImplementationOnce(() => Promise.reject({ response: { status: 429 } }))
+    .mockResolvedValueOnce(
+      response({
+        alliance_id: 7,
+        mentor: { ...posted, learned: true, learnable: false },
+        member_contribution: 9,
+        replayed: true,
+      }),
+    );
+  let rendered;
+  try {
+    const now = Date.parse('2027-01-05T12:00:00Z') / 1000;
+    const onResult = mock();
+    rendered = await renderAlliance(mock(), undefined, { now, onResult });
+    readPosts.mockClear();
+    act(() => rendered.tick(now + 1));
+    expect(readPosts).not.toHaveBeenCalled();
+    const actions = () =>
+      rendered.root.findAllByProps({ className: 'sc-mentor-action' });
+    await act(async () => {
+      await actions()[0].props.onClick();
+    });
+    expect(actions()[0].props.disabled).toBe(false);
+    act(() =>
+      rendered.root
+        .findByProps({ className: 'sc-mentor-wall' })
+        .findByType('button')
+        .props.onClick(),
+    );
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    expect(onResult.mock.calls[1][0].error).toBe('wendao.allianceMentor.retry');
+    await act(async () => {
+      await actions()[0].props.onClick();
+    });
+    expect(actions()[0].props.disabled).toBe(true);
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    await act(async () => {
+      await actions()[1].props.onClick();
+    });
+    expect(post.mock.calls).toHaveLength(6);
+    expect(get).toHaveBeenCalledTimes(4);
+    const base = {
+      element: 0,
+      expected_alliance_id: 7,
+      expected_day: mentor.day,
+      request_id: expect.any(String),
+    };
+    expect(post.mock.calls[0][1]).toEqual({ ...base, action: 'mentor_post' });
+    expect(post.mock.calls[1][1]).toEqual({
+      ...base,
+      action: 'mentor_learn',
+      target_user_id: 1,
+    });
+    expect(post.mock.calls[0][1].request_id).not.toBe(
+      post.mock.calls[1][1].request_id,
+    );
+    for (const [url, body] of post.mock.calls) {
+      expect(url).toBe('/api/game/wendao/alliance/action');
+      const first = body.action === 'mentor_learn' ? 1 : 0;
+      expect(body).toEqual(post.mock.calls[first][1]);
+    }
+    expect(actions()[1].props.disabled).toBe(true);
+    expect(rendered.root.findByType(AllianceMemberList).props.members).toEqual([
+      { user_id: 2, contribution: 9, week_damage: 11 },
+    ]);
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});
+
+test('回礼满仓保留参悟机会，灵礼和传功跨 UTC 零点共用一次刷新', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const response = (day) => ({
+    data: {
+      success: true,
+      data: {
+        self: 2,
+        day,
+        alliance: { id: 7, level: 1, leader_id: 1 },
+        member: { contribution: 1 },
+        members: [],
+        names: { 1: '云岫' },
+        rules: { bonus_per_level: 0.03 },
+        boss: { level: 1, hp: 50, max_hp: 100 },
+        gift: { day },
+        mentor: {
+          day,
+          learnable: true,
+          posts: [{ user_id: 1, element: 4, learners: 0 }],
+          generates: [2, 3, 1, 4, 0],
+        },
+      },
+    },
+  });
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce(response('2027-01-05'))
+    .mockResolvedValueOnce(response('2027-01-05'))
+    .mockResolvedValueOnce(response('2027-01-06'));
+  const post = spyOn(API, 'post').mockResolvedValueOnce({
+    data: { success: false, code: 'game.shop_item_limit', message: 'full' },
+  });
+  let rendered;
+  try {
+    const now = Date.parse('2027-01-05T23:59:59Z') / 1000;
+    const onResult = mock();
+    rendered = await renderAlliance(mock(), undefined, { now, onResult });
+    const learn = () =>
+      rendered.root.findAllByProps({ className: 'sc-mentor-action' })[1];
+    act(() =>
+      rendered.root
+        .findByProps({ className: 'sc-mentor-wall' })
+        .findByType('button')
+        .props.onClick(),
+    );
+    await act(async () => {
+      await learn().props.onClick();
+    });
+    expect(onResult.mock.calls[0][0].error).toBe(
+      'wendao.allianceMentor.noRoom',
+    );
+    expect(learn().props.disabled).toBe(false);
+    expect(get).toHaveBeenCalledTimes(2);
+    await act(async () => rendered.tick(now + 1));
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(learn().props.disabled).toBe(true);
+    expect(post).toHaveBeenCalledTimes(1);
   } finally {
     rendered?.unmount();
     post.mockRestore();

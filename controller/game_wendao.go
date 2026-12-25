@@ -265,6 +265,7 @@ func init() {
 			registerTravelRoutes(group.Group("/travel"))
 			registerMeditationRoutes(group.Group("/meditation"))
 			registerSectRoutes(group.Group("/sect"))
+			group.POST("/alliance/action", middleware.GameActionRateLimit("sect-alliance-mentor"), actSectAllianceMentor)
 		},
 	})
 }
