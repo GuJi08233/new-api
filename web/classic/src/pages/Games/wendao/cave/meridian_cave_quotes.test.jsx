@@ -359,3 +359,59 @@ test.each([0, 1])(
     expect(ctx.patchState).toHaveBeenCalledTimes(1);
   },
 );
+
+test.each([503, 429, 401])(
+  '校阵断网且自动重试返回 %d，手动重试沿用原收据',
+  async (status) => {
+    const tuning = {
+      day: '2026-12-24',
+      target: 2,
+      nodes: [0, 1, 0, 4, 3],
+      solved: false,
+      solves: 0,
+      stone: 18,
+      milestones: [],
+    };
+    const hero = { array_tuning: tuning };
+    const ctx = await mountCave('rooms', hero, hero);
+    post.mockReset();
+    const result = {
+      hero: { array_tuning: { ...tuning, solved: true, solves: 1 } },
+      events: [{ k: 'res', s: 'stone', n: 18 }],
+      replayed: true,
+    };
+    post.mockImplementation(async () => {
+      if (post.mock.calls.length === 1) throw new Error('Network Error');
+      if (post.mock.calls.length === 2) {
+        throw Object.assign(new Error('Retry failed'), {
+          response: { status },
+        });
+      }
+      return { data: { success: true, data: result } };
+    });
+    const controls = () =>
+      rendered.root
+        .findByProps({ className: 'cv-array' })
+        .findAllByType('button');
+    const steps = [0, 3, 3, 4];
+    for (const i of steps) await click(controls()[i]);
+    expect(post).not.toHaveBeenCalled();
+    await click(controls()[6]);
+    expect(post).toHaveBeenCalledTimes(2);
+    const [url, request] = post.mock.calls[0];
+    expect(url).toBe('/api/game/wendao/hero/action');
+    expect(request).toEqual({
+      action: 'tune_array',
+      steps,
+      expected_day: tuning.day,
+      request_id: expect.any(String),
+    });
+    expect(request.request_id.length).toBeGreaterThan(0);
+    expect(post.mock.calls[1][1]).toEqual(request);
+    expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(ctx.patchState).not.toHaveBeenCalled();
+    await click(controls()[6]);
+    expect(post.mock.calls[2][1]).toEqual(request);
+    expect(ctx.patchState).toHaveBeenCalledWith(result);
+  },
+);

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -105,6 +106,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 	if save.Hero != nil && save.Sect != nil {
 		hv := save.Hero.View(save.Sect, now, day)
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
+		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
 		view["hero"] = hv
@@ -136,17 +138,45 @@ func actHero(c *gin.Context) {
 	}
 	var input struct {
 		wendao.HeroAction
-		Count *int    `json:"count"`
-		Grade *int    `json:"grade"`
-		Index *int    `json:"index"`
-		Title *string `json:"title"`
+		ActionType any             `json:"type"`
+		Steps      json.RawMessage `json:"steps"`
+		Count      *int            `json:"count"`
+		Grade      *int            `json:"grade"`
+		Index      *int            `json:"index"`
+		Title      *string         `json:"title"`
 	}
-	if decodeGameRequest(c, &input) != nil || input.Type == "" {
+	if decodeGameRequest(c, &input) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
 	action := input.HeroAction
 	action.UserID = c.GetInt("id")
+	// 只有校阵使用 type 别名和步骤数组。其他动作继续忽略额外的分类和问心阶层数，保留旧摘要。
+	isTuning := action.Type == "tune_array" || input.ActionType == "tune_array"
+	if isTuning && action.Type == "" {
+		action.Type = "tune_array"
+	}
+	if action.Type == "" || (isTuning && input.ActionType != nil && input.ActionType != action.Type) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if isTuning {
+		var steps []*int
+		if strings.TrimSpace(action.RequestId) == "" || action.ExpectedDay == "" ||
+			common.Unmarshal(input.Steps, &steps) != nil || len(steps) == 0 || len(steps) > wendao.ArrayMaxSteps {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		// null 不能被解成合法的第零个阵眼，尤其不能误中已成功的收据。
+		action.Steps = make([]int, len(steps))
+		for i, step := range steps {
+			if step == nil || *step < 0 || *step >= wendao.Elements {
+				common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+				return
+			}
+			action.Steps[i] = *step
+		}
+	}
 	if action.Type == "forge_temper" && strings.TrimSpace(action.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -273,8 +303,8 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "open_curio_box":
-				// 编号不参与请求摘要，开匣规则还要用它防止通用收据被挤出后重扣。
+			case "open_curio_box", "tune_array":
+				// 编号不参与请求摘要，规则层仍需校验。
 				action.RequestId = requestId
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
 				"start_beast_patrol", "claim_beast_patrol", "cancel_beast_patrol", "claim_activity_chest", "claim_mastery_trial",
@@ -316,6 +346,9 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "light_incense" {
 				save.Receipt(requestId).Incense = evs
+			}
+			if action.Type == "tune_array" {
+				save.Receipt(requestId).ArrayTuning = evs
 			}
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
@@ -380,6 +413,9 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "light_incense" && receipt.Incense != nil {
 				view["events"] = receipt.Incense
+			}
+			if action.Type == "tune_array" && receipt.ArrayTuning != nil {
+				view["events"] = receipt.ArrayTuning
 			}
 			if action.Type == "claim_spark" {
 				view["events"] = sparkEvents(receipt.Spark)

@@ -66,6 +66,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'shake_spirit_tree',
   'forge_temper',
   'heart_mirror_choose',
+  'tune_array',
   'shake_fortune_tree',
   'claim_spark',
   'open_meridian',
@@ -100,6 +101,7 @@ export const CaveStage = () => {
   const [notice, setNotice] = useState(null);
   const busyRef = useRef(false);
   const fortuneReceipt = useRef(null);
+  const tuningReceipt = useRef(null);
   const fortuneUsed = heroState.hero?.fortune_tree?.used;
 
   useEffect(() => {
@@ -116,6 +118,13 @@ export const CaveStage = () => {
       setError('');
       try {
         const body = { action, ...fields };
+        // 同日同一解法在断网后手动重试也复用原编号。
+        if (action === 'tune_array') {
+          body.request_id = requestReceiptFor(
+            tuningReceipt,
+            `${fields.expected_day}:${fields.steps.join(',')}`,
+          );
+        }
         // 自动重试和随后读档都断网时，手动重试仍是同一摇。已同步到下一摇或次日才换号。
         if (action === 'shake_fortune_tree') {
           body.request_id = requestReceiptFor(
@@ -128,13 +137,17 @@ export const CaveStage = () => {
           body,
           t,
         );
+        // 首次响应丢失后，自动重发遇到限流或登录过期仍无法确认首次是否入账。
         if (
-          action === 'shake_fortune_tree' &&
+          (action === 'tune_array' || action === 'shake_fortune_tree') &&
           !response.auth &&
           !response.limited &&
           (response.data || response.error)
         ) {
-          settleRequestReceipt(fortuneReceipt, response);
+          settleRequestReceipt(
+            action === 'tune_array' ? tuningReceipt : fortuneReceipt,
+            response,
+          );
         }
         if (!response.data) {
           playSound('error');
@@ -158,6 +171,7 @@ export const CaveStage = () => {
               (ev) =>
                 ev.k === 'spirit_tree' ||
                 ev.k === 'heart_mirror' ||
+                (action === 'tune_array' && ev.k === 'res') ||
                 ev.k === 'fortune_tree',
             )
           ) {

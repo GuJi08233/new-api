@@ -39,6 +39,7 @@ import {
 } from '../../sect/parts';
 import CaveArt from '../art/CaveArt';
 import { useWendaoNow, useWendaoDeadline } from '../context';
+import ArrayTuningCard from './ArrayTuningCard';
 import Beasts from './Beasts';
 import CaveIncenseCard from './CaveIncenseCard';
 import Forge from './Forge';
@@ -460,6 +461,13 @@ const CaveHeader = React.memo(function CaveHeader({
       >
         <CaveArt levels={hero.cave} theme={activeTheme} />
       </div>
+      {hero.array_tuning && (
+        <ArrayTuningCard
+          tuning={hero.array_tuning}
+          busy={busy || !!hero.battle}
+          act={act}
+        />
+      )}
       {hero.heart_mirror && (
         <HeartMirrorCard
           mirror={hero.heart_mirror}

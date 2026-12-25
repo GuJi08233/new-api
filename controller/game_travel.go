@@ -57,6 +57,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"tide": h.TideView(day), "battle": h.BattleView(),
 				"travel": travel.Active, "meditation": meditation.Active,
 				"heart_mirror": h.HeartMirrorView(userID, now),
+				"array_tuning": h.ArrayTuningView(preview.Sect, userID, now),
 				"curio_box":    h.CurioBoxView(now),
 				"duel_insight": h.DuelInsightView(userID, now),
 				"incense":      h.CaveIncenseView(preview.Sect, now),

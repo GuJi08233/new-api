@@ -33,6 +33,7 @@ type Receipt struct {
 	SpiritTreeDew []Ev `json:"spirit_tree_dew,omitempty"`
 	FortuneTree   []Ev `json:"fortune_tree,omitempty"`
 	Incense       []Ev `json:"incense,omitempty"`
+	ArrayTuning   []Ev `json:"array_tuning,omitempty"`
 	Spark         []Ev `json:"spark,omitempty"`
 }
 

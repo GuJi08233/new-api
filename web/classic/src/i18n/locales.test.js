@@ -3669,3 +3669,53 @@ test('Color Lines translations stay aligned in all seven locales', () => {
     }
   }
 });
+
+test('Round 18-AZ array tuning preserves seven complete translations after the protected game keys', () => {
+  const prefix = 'wendao.arrayTuning.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = [
+    'title',
+    'reward',
+    'rule',
+    'element.metal',
+    'element.wood',
+    'element.water',
+    'element.fire',
+    'element.earth',
+    'target',
+    'node',
+    'steps',
+    'aligned',
+    'reset',
+    'submit',
+    'limit',
+    'full',
+    'done',
+    'total',
+    'lit',
+    'locked',
+    'daily',
+    'refresh',
+  ].map((field) => prefix + field);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
