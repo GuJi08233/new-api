@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|starbattle):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|slant|starbattle):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -90,6 +90,7 @@ function readReplayRecord(target, key, userId, game, now) {
     game === 'dominosa' ||
     game === 'fillomino' ||
     game === 'galaxies' ||
+    game === 'slant' ||
     game === 'starbattle';
   let record;
   if (!puzzle || raw.length <= PUZZLE_STORAGE_LIMIT) {

@@ -1755,6 +1755,25 @@ export const FillominoIcon = createGameIcon('FillominoIcon', (id) => (
   </>
 ));
 
+// 斜线网格：蓝图纸上的两条几何斜线与交汇点圆标。
+export const SlantIcon = createGameIcon('SlantIcon', (id) => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#10253c' stroke='#7dd3fc' />
+    <g stroke='#315572' strokeWidth='.6' opacity='.75'>
+      <path d='M6 2v28M11 2v28M16 2v28M21 2v28M26 2v28M2 6h28M2 11h28M2 16h28M2 21h28M2 26h28' />
+    </g>
+    <path d='M5 27 27 5M5 5l22 22' stroke={`url(#${id}ink)`} strokeWidth='2.4' strokeLinecap='round' />
+    <defs>
+      <linearGradient id={`${id}ink`} x1='4' y1='28' x2='28' y2='4'>
+        <stop stopColor='#22d3ee' />
+        <stop offset='1' stopColor='#f0abfc' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='4' fill='#10253c' stroke='#f8fafc' strokeWidth='1.2' />
+    <circle cx='16' cy='16' r='1.5' fill='#f8fafc' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4493,6 +4512,7 @@ export const BESPOKE_GAME_ICONS = {
   masyu: MasyuIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
+  slant: SlantIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

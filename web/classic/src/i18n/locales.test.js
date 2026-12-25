@@ -7605,3 +7605,66 @@ test('Fillomino translations follow the protected game block in all seven locale
     }
   }
 });
+
+test('Slant uses all 52 localized labels after the protected game block', () => {
+  const prefix = 'games.slant.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/slant/index.jsx',
+    'pages/Games/slant/SlantGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.slant\.[^'"]+)['"]/g,
+    ))
+      used.add(match[1]);
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(52);
+  expect(new Set(expected)).toEqual(used);
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    clue: ['col', 'row', 'value'],
+    range: ['first', 'last', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    const end = all.indexOf(GAME_END_KEY);
+    expect(end).toBeGreaterThan(0);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(all.indexOf(key), label).toBeGreaterThan(end);
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        for (const other of [source, traditional, english])
+          expect(value, label).not.toBe(other[key]);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[线网个画条对满汇数闭环轻松标准战游戏币余额难盘签页请从继续顶确认开说绿红达调点击换键顺过这时经载动选择发现题会吗奖规则验证输浏览离储复关启谜侧显总栏无仅与误边级区护师删响后听风够为图简预档坏丢获么没让结连并车励异据销须]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

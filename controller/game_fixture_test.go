@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -181,4 +182,28 @@ func coinsOf(t *testing.T, amount model.GameCoins) float64 {
 	unit, err := model.GameCoinUnit()
 	require.NoError(t, err)
 	return float64(amount) / float64(unit)
+}
+
+func gameTestWAL(t *testing.T, env *gameTestEnv) {
+	t.Helper()
+	// Give every request an independent WAL connection. Configure the
+	// busy timeout on each connection before releasing it to the pool.
+	db, err := env.db.DB()
+	require.NoError(t, err)
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(8)
+	var mode string
+	require.NoError(t, db.QueryRow("PRAGMA journal_mode = WAL").Scan(&mode))
+	require.Equal(t, "wal", mode)
+	var conns []*sql.Conn
+	for range 8 {
+		conn, err := db.Conn(t.Context())
+		require.NoError(t, err)
+		_, err = conn.ExecContext(t.Context(), "PRAGMA busy_timeout = 5000")
+		require.NoError(t, err)
+		conns = append(conns, conn)
+	}
+	for _, conn := range conns {
+		require.NoError(t, conn.Close())
+	}
 }

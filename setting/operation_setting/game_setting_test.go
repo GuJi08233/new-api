@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 78, checked, "71 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 79, checked, "72 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -983,4 +983,22 @@ func TestGameSettingFillomino(t *testing.T) {
 	assert.True(t, setting.GameEnabled("fillomino"))
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"fillomino", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"fillomino", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingSlant(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("slant"))
+	rule, ok := setting.SkillRuleOf("slant")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["slant"])
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"slant", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"slant", `{"tiers":[{"score":4,"coins":1}]}`))
 }

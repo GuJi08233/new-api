@@ -68,6 +68,7 @@ export const GAME_PAGES = {
   masyu: lazy(() => import('./masyu')),
   galaxies: lazy(() => import('./galaxies')),
   fillomino: lazy(() => import('./fillomino')),
+  slant: lazy(() => import('./slant')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),
