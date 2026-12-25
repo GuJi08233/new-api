@@ -195,6 +195,11 @@ func (sv *Save) newContract(kind, id string) *Contract {
 	return c
 }
 
+// contractAvailable 只看契约本身和地域，游历、战斗等临时占用不影响当天的功课。
+func (h *Hero) contractAvailable(c *Contract) bool {
+	return c != nil && !c.Done && c.Tries > 0 && h.RegionOpen(c.Region)
+}
+
 // contract 找 kind 这一类里编号为 id 的契约。
 func (b *DuelBook) contract(kind, id string) *Contract {
 	list := b.Bounties
@@ -202,7 +207,7 @@ func (b *DuelBook) contract(kind, id string) *Contract {
 		list = b.Tasks
 	}
 	for _, c := range list {
-		if c.Id == id {
+		if c != nil && c.Id == id {
 			return c
 		}
 	}
@@ -232,7 +237,7 @@ func (sv *Save) StartDuel(kind, id string, seed uint32, now int64) (*Duel, error
 		if contract = b.contract(kind, id); contract == nil {
 			return nil, ErrAction
 		}
-		if contract.Done || contract.Tries <= 0 || !sv.Hero.RegionOpen(contract.Region) || (kind == DuelTask && sv.Identity() != "disciple") {
+		if !sv.Hero.contractAvailable(contract) || (kind == DuelTask && sv.Identity() != "disciple") {
 			return nil, ErrUnavailable
 		}
 		setup = sv.Hero.duelSetup(b.contractSetup(contract))
@@ -241,6 +246,7 @@ func (sv *Save) StartDuel(kind, id string, seed uint32, now int64) (*Duel, error
 	}
 	if contract != nil {
 		contract.Tries--
+		sv.refreshDailyEligibility()
 	} else {
 		if b.Trials == nil {
 			b.Trials = map[string]int{}
@@ -407,6 +413,7 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	c.Done = true
+	sv.refreshDailyEligibility()
 	if duel.Kind == DuelBounty {
 		sv.Sect.Progress(TaskBounty, 1)
 	} else {

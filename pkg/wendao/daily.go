@@ -87,12 +87,27 @@ func DailyTaskReward(hall int) Cost {
 // chestRares 是宝箱里那份灵药的权重：朱果、九叶灵芝、七彩莲。
 var chestRares = []int{60, 30, 10}
 
-// dailyPool 是今天能抽的功课：还没有主角时不抽历练、悬赏、游历，主殿不够时不抽万宝阁，不是宗门弟子时不抽宗门任务。
+// refreshDailyEligibility 恢复换功课与页面共用的抽取条件，不抽取功课或消耗随机数。
+func (sv *Save) refreshDailyEligibility() {
+	s := sv.Sect
+	if s == nil {
+		return
+	}
+	s.hasHero = sv.Hero != nil
+	s.inSect = sv.Identity() == "disciple"
+	b := sv.Duels
+	s.bountySpent = s.hasHero && (b == nil || !slices.ContainsFunc(b.Bounties, sv.Hero.contractAvailable))
+	s.sectTasksSpent = s.inSect && (b == nil || !slices.ContainsFunc(b.Tasks, sv.Hero.contractAvailable))
+}
+
+// dailyPool 是今天能抽的功课，排除已抽过的功课和当天没有可接契约的榜单。
 func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
 	var pool []DailyTaskSpec
 	for _, spec := range DailyTasks {
-		if (!hasHero && slices.Contains(heroTasks, spec.Key)) || (spec.Key == TaskTrade && s.CanTrade() != nil) ||
-			(spec.Key == TaskSect && !s.inSect) {
+		if (!hasHero && slices.Contains(heroTasks, spec.Key)) || (spec.Key == TaskTrade && s.CanTrade() != nil) {
+			continue
+		}
+		if (spec.Key == TaskBounty && s.bountySpent) || (spec.Key == TaskSect && (!s.inSect || s.sectTasksSpent)) {
 			continue
 		}
 		// 没开宗时只抽不用宗门的：历练、秘境、浇灌、悬赏、游历与宗门任务。
@@ -107,8 +122,16 @@ func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
 	return pool
 }
 
-// RollDaily 换到 day 这一天的功课。昨天没开宝箱(或者上一次开宝箱不是昨天)时连续天数清零。已经是这一天时只在功课不够
-// 三件、宝箱还没开时补上：散修的功课只有历练、秘境、浇灌三种，还没有主角时抽不到历练，有了主角再补一件。
+func (s *Sect) drawDailyTask() (DailyTask, bool) {
+	pool := s.dailyPool(s.hasHero, s.Daily.Tasks)
+	if len(pool) == 0 {
+		return DailyTask{}, false
+	}
+	spec := pool[s.Rng.Intn(len(pool))]
+	return DailyTask{Key: spec.Key, Need: spec.Need}, true
+}
+
+// RollDaily 换到 day 这一天的功课。昨天没开宝箱时连续天数清零。同一天只在功课不够三件、宝箱还没开时补上。
 func (s *Sect) RollDaily(day string, yesterday string, hasHero bool) {
 	s.hasHero = hasHero
 	d := &s.Daily
@@ -119,22 +142,43 @@ func (s *Sect) RollDaily(day string, yesterday string, hasHero bool) {
 		d.Day, d.Chest, d.Rerolls, d.Tasks = day, false, 0, nil
 	}
 	for len(d.Tasks) < DailyTaskCount && !d.Chest {
-		pool := s.dailyPool(hasHero, d.Tasks)
-		if len(pool) == 0 {
+		task, ok := s.drawDailyTask()
+		if !ok {
 			break
 		}
-		spec := pool[s.Rng.Intn(len(pool))]
-		d.Tasks = append(d.Tasks, DailyTask{Key: spec.Key, Need: spec.Need})
+		d.Tasks = append(d.Tasks, task)
 	}
 }
 
-// RollSaveDaily 按存档里有没有主角、是不是宗门弟子换到 day 这一天的功课，还没有宗门时什么都不做。
+// RollSaveDaily 先刷新当日契约，再按当前身份抽取功课，并修复旧存档中退宗后残留的功课。
 func (sv *Save) RollSaveDaily(day string, yesterday string) {
-	if sv.Sect != nil {
-		sv.Sect.inSect = sv.Identity() == "disciple"
-		sv.Sect.RollDaily(day, yesterday, sv.Hero != nil)
-	}
 	sv.RollDuels(day)
+	if sv.Sect == nil {
+		return
+	}
+	sv.refreshDailyEligibility()
+	sv.Sect.RollDaily(day, yesterday, sv.Hero != nil)
+	sv.reconcileSectDaily()
+}
+
+// reconcileSectDaily 免费替换退宗后做不完的宗门功课，已完成的仍可领取。
+func (sv *Save) reconcileSectDaily() {
+	s := sv.Sect
+	if s.inSect || s.Daily.Chest {
+		return
+	}
+	for i, task := range s.Daily.Tasks {
+		if task.Key != TaskSect || task.Claimed || task.Have >= task.Need {
+			continue
+		}
+		if replacement, ok := s.drawDailyTask(); ok {
+			s.Daily.Tasks[i] = replacement
+		} else {
+			// 没有替代项时免去这一件，仍可领完其余功课开箱。
+			s.Daily.Tasks = slices.Delete(s.Daily.Tasks, i, i+1)
+		}
+		return
+	}
 }
 
 // Progress 给今天的功课 task 记上 n 次，做满为止。今天没有这件功课时什么都不做。
@@ -234,12 +278,11 @@ func (s *Sect) rerollDaily(index int) error {
 	if d.Rerolls >= DailyRerolls || t.Claimed || t.Have >= t.Need {
 		return ErrUnavailable
 	}
-	pool := s.dailyPool(s.hasHero, d.Tasks)
-	if len(pool) == 0 {
+	task, ok := s.drawDailyTask()
+	if !ok {
 		return ErrUnavailable
 	}
-	spec := pool[s.Rng.Intn(len(pool))]
-	d.Tasks[index] = DailyTask{Key: spec.Key, Need: spec.Need}
+	d.Tasks[index] = task
 	d.Rerolls++
 	return nil
 }
@@ -260,7 +303,7 @@ func (s *Sect) dailyView() DailyView {
 	d := s.Daily
 	d.Tasks = tasks
 	left := max(DailyRerolls-s.Daily.Rerolls, 0)
-	// 没有别的功课可换时(散修的三种都抽到了)不给换。
+	// 没有别的功课可换时不给换。
 	if len(s.dailyPool(s.hasHero, tasks)) == 0 {
 		left = 0
 	}

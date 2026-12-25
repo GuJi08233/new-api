@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -116,6 +117,79 @@ func TestLeaveSectWaitsAWeek(t *testing.T) {
 	assert.ErrorIs(t, sv.JoinSect("wanhua", 5000+PathRejoinWait-1), ErrUnavailable)
 	require.NoError(t, sv.JoinSect("wanhua", 5000+PathRejoinWait))
 	assert.Equal(t, int64(5000), sv.Hero.Path.Left)
+}
+
+func TestLeaveSectReconcilesDaily(t *testing.T) {
+	for _, state := range []string{"unfinished", "ready", "claimed"} {
+		t.Run(state, func(t *testing.T) {
+			sv := looseSave(t)
+			s := NewStorehouse(11, 1000)
+			sv.Sect = s
+			require.NoError(t, sv.JoinSect("jingang", 1000))
+			sv.RollSaveDaily("d1", "d0")
+			_, err := s.Apply(Action{Type: "daily_reroll", Index: 0}, 1100)
+			require.NoError(t, err)
+			require.Equal(t, TaskSect, s.Daily.Tasks[0].Key)
+			s.Daily.Streak = 3
+			s.Progress(TaskWater, 1)
+			if state != "unfinished" {
+				s.Progress(TaskSect, 1)
+			}
+			if state == "claimed" {
+				_, err = s.claimDaily(0)
+				require.NoError(t, err)
+			}
+			want := s.Daily
+			want.Tasks = slices.Clone(s.Daily.Tasks)
+			require.NoError(t, sv.LeaveSect(1200))
+			require.Len(t, s.Daily.Tasks, DailyTaskCount)
+			if state == "unfinished" {
+				assert.Contains(t, []DailyTask{
+					{Key: TaskJourney, Need: 2}, {Key: TaskTravel, Need: 1}, {Key: TaskBounty, Need: 1},
+				}, s.Daily.Tasks[0])
+				want.Tasks[0] = s.Daily.Tasks[0]
+			}
+			assert.Equal(t, want, s.Daily)
+			for _, task := range s.Daily.Tasks {
+				s.Progress(task.Key, task.Need)
+			}
+			_, err = s.claimAllDaily()
+			require.NoError(t, err)
+			_, err = s.openDailyChest()
+			require.NoError(t, err)
+			_, err = s.openDailyChest()
+			assert.ErrorIs(t, err, ErrUnavailable)
+		})
+	}
+}
+
+func TestRollSaveDailyRepairsFormerDisciple(t *testing.T) {
+	sv := looseSave(t)
+	sv.Hero.Path = &Path{Left: 1100}
+	sv.RollDuels("d1")
+	sv.Duels.Bounties = nil
+	sv.Sect.Daily = Daily{Day: "d1", Tasks: []DailyTask{
+		{Key: TaskWater, Need: 2, Have: 1}, {Key: TaskSect, Need: 1}, {Key: TaskAbyss, Need: 1},
+	}}
+	sv.RollSaveDaily("d1", "d0")
+	s := sv.Sect
+	require.Contains(t, []string{TaskJourney, TaskTravel}, s.Daily.Tasks[1].Key)
+	assert.Zero(t, s.Daily.Rerolls)
+	tasks, rng := slices.Clone(s.Daily.Tasks), s.Rng
+	data, err := sv.Encode()
+	require.NoError(t, err)
+	sv, err = ParseSave(data)
+	require.NoError(t, err)
+	s = sv.Sect
+	sv.RollSaveDaily("d1", "d0")
+	assert.Equal(t, tasks, s.Daily.Tasks)
+	assert.Equal(t, rng, s.Rng)
+	sv.Hero.Realm = FoundRealm
+	s.Res.Stone = FoundCost
+	_, err = sv.FoundSect(1300)
+	require.NoError(t, err)
+	sv.RollSaveDaily("d1", "d0")
+	assert.Equal(t, tasks, s.Daily.Tasks)
 }
 
 // 开宗立派：要散修、金丹、灵石够；开宗以后有主殿、灵田、聚灵阵与两名弟子，宗门经营都能做了，身份是掌门。

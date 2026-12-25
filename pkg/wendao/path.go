@@ -196,6 +196,7 @@ func (sv *Save) JoinSect(id string, now int64) error {
 	// 先结清原身份的修为，不能用刚得到的门派加成追溯此前的闭关或打坐。
 	sv.TickHero(now)
 	h.Path = &Path{Sect: id, Joined: now, Left: left}
+	sv.refreshDailyEligibility()
 	return nil
 }
 
@@ -206,6 +207,8 @@ func (sv *Save) LeaveSect(now int64) error {
 	}
 	sv.TickHero(now)
 	sv.Hero.Path = &Path{Left: now}
+	sv.refreshDailyEligibility()
+	sv.reconcileSectDaily()
 	return nil
 }
 
