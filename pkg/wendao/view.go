@@ -144,6 +144,8 @@ type View struct {
 	Chronicles     []ChronicleEntry  `json:"chronicles"`
 	ChronicleBonus ChronicleBonuses  `json:"chronicle_bonus"`
 	GrandArray     GrandArrayView    `json:"grand_array"`
+	Manuals        []ManualView      `json:"manuals"`
+	ManualBonuses  ManualBonuses     `json:"manual_bonuses"`
 	Charms         []CharmSpec       `json:"charms,omitempty"`
 	Expedition     ExpeditionView    `json:"expedition"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
@@ -163,6 +165,7 @@ func (s *Sect) View(now int64) View {
 		Garden: s.gardenView(now), Rare: s.Rare, Daily: s.dailyView(),
 		Officers: s.officersView(now), OfficerBonus: officerBonuses, PendingStory: s.PendingStory,
 		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(),
+		Manuals: s.manualsView(), ManualBonuses: s.ManualBonuses(),
 		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
 	}
 	hall := s.Buildings[BuildingHall]

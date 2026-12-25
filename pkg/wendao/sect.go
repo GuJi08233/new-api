@@ -96,7 +96,8 @@ var logKinds = map[string]bool{"built": true, "joined": true, "left": true, "bot
 	"break_fail": true, "talent": true, "mission": true, "event": true, "tournament": true, "arena": true,
 	"sold": true, "bought": true, "path_found": true, "outpost_build": true, "outpost_upgrade": true, "outpost_station": true, "outpost_recall": true,
 	"lineage_recruit": true, "officer_appoint": true, "officer_vacate": true, "chronicle": true,
-	"grand_array": true, "grand_array_stance": true, "charm": true, "expedition": true}
+	"grand_array": true, "grand_array_stance": true, "charm": true, "expedition": true,
+	"manual_author": true, "manual_upgrade": true}
 
 // Stats 是宗门的战绩。Day 与 DayRuns 记今天参加了几次大比：每天前几次大比才有声望与灵石。
 type Stats struct {
@@ -166,6 +167,8 @@ type Sect struct {
 	ExpeditionClears int         `json:"expedition_clears,omitempty"`
 	ExpeditionDay    string      `json:"expedition_day,omitempty"`
 	ExpeditionRuns   int         `json:"expedition_runs,omitempty"`
+	// Manuals 是藏经楼自创镇派秘卷(主殿 4 级解锁，最多 3 部，每部 1..5 级)。
+	Manuals []*SectManual `json:"manuals,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -248,6 +251,7 @@ func (s *Sect) normalize() {
 			s.GrandArray.Element = GrandArrayMetal
 		}
 	}
+	s.normalizeManuals()
 	s.normalizeGarden()
 }
 
@@ -288,6 +292,9 @@ func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
 		rate *= workExp
 	}
 	if pct := s.GrandArrayBonuses().CultivatePct; pct > 0 {
+		rate *= 1 + float64(pct)/100
+	}
+	if pct := s.ManualBonuses().CultivatePct; pct > 0 {
 		rate *= 1 + float64(pct)/100
 	}
 	if pct := charmCultivatePct(d.Charm); pct > 0 {
@@ -363,8 +370,9 @@ func (s *Sect) Rates(at int64) Rates {
 	level := func(b string) float64 { return float64(s.Buildings[b]) }
 	alliance := 1 + AllianceBonusPerLevel*float64(s.AllianceLevel)
 	arrBonus := s.GrandArrayBonuses()
-	stoneOreMult := 1 + float64(arrBonus.StoneOrePct)/100
-	herbMult := 1 + float64(arrBonus.HerbProdPct)/100
+	manualProdMult := 1 + float64(s.ManualBonuses().ProdPct)/100
+	stoneOreMult := (1 + float64(arrBonus.StoneOrePct)/100) * manualProdMult
+	herbMult := (1 + float64(arrBonus.HerbProdPct)/100) * manualProdMult
 	rate := Rates{
 		Stone: (hallStonePerLevel*level(BuildingHall) + arrayStonePerLevel*level(BuildingArray)*(1+bonus[JobArray])) * alliance * stoneOreMult,
 		Herb:  fieldHerbPerLevel * level(BuildingField) * (1 + bonus[JobField]) * alliance * herbMult,
@@ -573,6 +581,7 @@ type Action struct {
 	Option   string `json:"option,omitempty"`
 	Element  int    `json:"element,omitempty"`
 	Key      string `json:"key,omitempty"`
+	Name     string `json:"name,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 }
@@ -657,6 +666,10 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.startExpedition(a.Key, a.Team, now)
 	case "expedition_step":
 		more, err = s.expeditionStep(a.Option, now)
+	case "author_manual":
+		more, err = s.authorManual(a.Name, a.Item)
+	case "upgrade_manual":
+		more, err = s.upgradeManual(a.Id)
 	default:
 		err = ErrAction
 	}
@@ -740,7 +753,7 @@ func (s *Sect) craft(id string, count int) ([]Ev, error) {
 		evs = append(evs, Ev{K: "rare", S: spec.Rare, N: -spec.RareN * count})
 	}
 	made := count
-	doublePct := alchemy*alchemyDouble + s.GrandArrayBonuses().DoublePillPct
+	doublePct := alchemy*alchemyDouble + s.GrandArrayBonuses().DoublePillPct + s.ManualBonuses().DoublePillPct
 	for range count {
 		if s.Rng.Chance(doublePct) {
 			made++
@@ -812,8 +825,9 @@ func (s *Sect) breakthrough(id int, pill bool, now int64) ([]Ev, error) {
 		return append(evs, Ev{K: "realm", Who: &d.Name, N: d.Realm}), nil
 	}
 	d.Exp -= ExpNeed(d.Realm, d.Layer) * breakFailExp
-	d.Injured = now + breakInjury
-	return append(evs, Ev{K: "break_fail", Who: &d.Name}, Ev{K: "injured", Who: &d.Name, N: breakInjury / 3600}), nil
+	dur := s.injuryDuration(breakInjury)
+	d.Injured = now + dur
+	return append(evs, Ev{K: "break_fail", Who: &d.Name}, Ev{K: "injured", Who: &d.Name, N: max(1, int(math.Round(float64(dur)/3600)))}), nil
 }
 
 func (s *Sect) dispatch(key string, team []int, now int64) error {
@@ -906,7 +920,7 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		}
 	}
 	chance := MissionChance(spec, powers, elements, s.Buildings[BuildingLibrary])
-	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().MissionPct; bonusPct > 0 {
+	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().MissionPct + s.ManualBonuses().MissionPct; bonusPct > 0 {
 		chance = min(max(chance+bonusPct, missionMin), missionMax)
 	}
 	roll := s.Rng.Intn(100)
@@ -939,8 +953,9 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 	}
 	if outcome == 0 && len(team) > 0 {
 		hurt := team[s.Rng.Intn(len(team))]
-		hurt.Injured = max(hurt.Injured, now) + missionInjury
-		evs = append(evs, Ev{K: "injured", Who: &hurt.Name, N: missionInjury / 3600})
+		dur := s.injuryDuration(missionInjury)
+		hurt.Injured = max(hurt.Injured, now) + dur
+		evs = append(evs, Ev{K: "injured", Who: &hurt.Name, N: max(1, int(math.Round(float64(dur)/3600)))})
 	}
 	s.Stats.Missions++
 	var lead *Disciple

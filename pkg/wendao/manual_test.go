@@ -1,0 +1,363 @@
+package wendao
+
+import (
+	"math"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestManualAuthorAndValidation(t *testing.T) {
+	// 未开宗储物处不可编纂秘卷。
+	storehouse := NewStorehouse(301, 0)
+	_, err := storehouse.Apply(Action{Type: "author_manual", Name: "青莲剑诀", Item: ManualSchoolSword}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+
+	// 主殿不足 4 级不可编纂。
+	s := NewSect(302, 0)
+	s.Buildings[BuildingHall] = ManualMinHall - 1
+	s.Res = Cost{Stone: 99999, Herb: 99999, Ore: 99999, Rep: 99999}
+	_, err = s.Apply(Action{Type: "author_manual", Name: "青莲剑诀", Item: ManualSchoolSword}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+
+	// 主殿 4 级时校验流派与名称规则。
+	s.Buildings[BuildingHall] = ManualMinHall
+	invalidCases := []struct {
+		desc   string
+		name   string
+		school string
+	}{
+		{desc: "invalid school", name: "青莲剑诀", school: "thunder"},
+		{desc: "empty name", name: "", school: ManualSchoolSword},
+		{desc: "spaces only", name: "   ", school: ManualSchoolSword},
+		{desc: "over 10 runes", name: "太上玄清九霄青莲剑诀录", school: ManualSchoolSword},
+		{desc: "control char", name: "青莲\n剑诀", school: ManualSchoolSword},
+	}
+	for _, tc := range invalidCases {
+		_, err = s.Apply(Action{Type: "author_manual", Name: tc.name, Item: tc.school}, 0)
+		require.ErrorIs(t, err, ErrAction, tc.desc)
+	}
+
+	// 资源不足时报错且不扣除任何资源。
+	s.Res = Cost{Stone: 500, Ore: 200, Rep: 80}
+	_, err = s.Apply(Action{Type: "author_manual", Name: "青莲剑诀", Item: ManualSchoolSword}, 0)
+	require.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, Cost{Stone: 500, Ore: 200, Rep: 80}, s.Res)
+	assert.Equal(t, 0, s.ManualCount())
+
+	// 资源充足：成功编纂 10 字满长秘卷，验证扣费、事件与大事记。
+	s.Res = Cost{Stone: 5000, Ore: 2000, Rep: 1000}
+	authorCost := ManualAuthorCost()
+	before := s.Res
+	evs, err := s.Apply(Action{Type: "author_manual", Name: "  太上玄清九霄青莲剑诀  ", Item: ManualSchoolSword}, 0)
+	require.NoError(t, err)
+	require.Equal(t, 1, s.ManualCount())
+	assert.Equal(t, "太上玄清九霄青莲剑诀", s.Manuals[0].Name)
+	assert.Equal(t, ManualSchoolSword, s.Manuals[0].School)
+	assert.Equal(t, 1, s.Manuals[0].Level)
+	assert.Equal(t, before.Stone-authorCost.Stone, s.Res.Stone)
+	assert.Equal(t, before.Ore-authorCost.Ore, s.Res.Ore)
+	assert.Equal(t, before.Rep-authorCost.Rep, s.Res.Rep)
+	assert.Contains(t, evs, Ev{K: "manual_author", S: ManualSchoolSword, N: 1})
+	require.NotEmpty(t, s.Log)
+	assert.Equal(t, "manual_author", s.Log[len(s.Log)-1].K)
+
+	// 同流派不可重复编纂。
+	_, err = s.Apply(Action{Type: "author_manual", Name: "紫霞剑经", Item: ManualSchoolSword}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+
+	// 编纂第 2、第 3 部不同流派秘卷成功，第 4 部触发上限拦截。
+	_, err = s.Apply(Action{Type: "author_manual", Name: "九转丹经", Item: ManualSchoolAlchemy}, 0)
+	require.NoError(t, err)
+	_, err = s.Apply(Action{Type: "author_manual", Name: "玄冥灵诀", Item: ManualSchoolSpirit}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, MaxSectManuals, s.ManualCount())
+
+	_, err = s.Apply(Action{Type: "author_manual", Name: "金刚宝体", Item: ManualSchoolBody}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, MaxSectManuals, s.ManualCount())
+}
+
+func TestManualUpgradeAndRareCosts(t *testing.T) {
+	s := NewSect(303, 0)
+	s.Buildings[BuildingHall] = ManualMinHall
+	s.Res = Cost{Stone: 50000, Ore: 20000, Rep: 5000}
+
+	_, err := s.Apply(Action{Type: "author_manual", Name: "天罡阵图", Item: ManualSchoolArray}, 0)
+	require.NoError(t, err)
+	id := s.Manuals[0].Id
+
+	// 非法/不存在编号返回 ErrAction。
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: 0}, 0)
+	require.ErrorIs(t, err, ErrAction)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id + 99}, 0)
+	require.ErrorIs(t, err, ErrAction)
+
+	// 升至 2、3 级仅消耗灵石/玄铁/声望且花费递增。
+	prevStone := ManualAuthorCost().Stone
+	for target := 2; target <= 3; target++ {
+		cost := ManualUpgradeCost(target)
+		assert.Greater(t, cost.Stone, prevStone)
+		prevStone = cost.Stone
+		before := s.Res
+		evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+		require.NoError(t, err)
+		assert.Equal(t, target, s.Manuals[0].Level)
+		assert.Equal(t, before.Stone-cost.Stone, s.Res.Stone)
+		assert.Equal(t, before.Ore-cost.Ore, s.Res.Ore)
+		assert.Equal(t, before.Rep-cost.Rep, s.Res.Rep)
+		assert.Contains(t, evs, Ev{K: "manual_upgrade", S: ManualSchoolArray, N: target})
+	}
+
+	// 4 级需朱果，缺少灵药时不扣资源。
+	cost4 := ManualUpgradeCost(4)
+	require.Equal(t, RareFruit, cost4.Rare)
+	require.Positive(t, cost4.RareN)
+	before4 := s.Res
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	require.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, before4, s.Res)
+	assert.Equal(t, 3, s.Manuals[0].Level)
+
+	s.Rare[RareFruit] = cost4.RareN
+	evs, err := s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 4, s.Manuals[0].Level)
+	assert.Equal(t, 0, s.Rare[RareFruit])
+	assert.Contains(t, evs, Ev{K: "manual_upgrade", S: ManualSchoolArray, N: 4})
+
+	// 5 级需九叶灵芝。
+	cost5 := ManualUpgradeCost(5)
+	require.Equal(t, RareLingzhi, cost5.Rare)
+	require.Positive(t, cost5.RareN)
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	require.ErrorIs(t, err, ErrCost)
+
+	s.Rare[RareLingzhi] = cost5.RareN
+	evs, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, MaxManualLevel, s.Manuals[0].Level)
+	assert.Equal(t, 0, s.Rare[RareLingzhi])
+	assert.Contains(t, evs, Ev{K: "manual_upgrade", S: ManualSchoolArray, N: 5})
+
+	// 满级后再升返回 ErrUnavailable；越界查询返回空花费。
+	_, err = s.Apply(Action{Type: "upgrade_manual", Id: id}, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, ManualCost{}, ManualUpgradeCost(1))
+	assert.Equal(t, ManualCost{}, ManualUpgradeCost(MaxManualLevel+1))
+}
+
+func TestManualNoRetroactiveTick(t *testing.T) {
+	s := NewSect(304, 0)
+	s.Buildings[BuildingHall] = ManualMinHall
+	s.Buildings[BuildingMine] = 2
+	s.Res = Cost{Stone: 50000, Ore: 20000, Rep: 5000}
+	d := s.Disciples[0]
+	d.Realm, d.Layer, d.Exp = 2, 1, 0
+
+	baseCult := s.cultivateRate(d, JobCultivate)
+	baseRates := s.Rates(0)
+
+	// 2 小时后才编纂 1 级灵道秘卷：前 2 小时按基础速度结算，绝不倒推。
+	_, err := s.Apply(Action{Type: "author_manual", Name: "太清吐纳录", Item: ManualSchoolSpirit}, 2*hour)
+	require.NoError(t, err)
+	assert.InDelta(t, baseCult*2, d.Exp, 1e-6)
+
+	// 再过 2 小时后编纂 1 级阵道秘卷：这两小时修炼享受 +5%，产出仍是基础速率。
+	stoneBefore, herbBefore, oreBefore := s.Res.Stone, s.Res.Herb, s.Res.Ore
+	cStone, cHerb, cOre := s.Carry.Stone, s.Carry.Herb, s.Carry.Ore
+	_, err = s.Apply(Action{Type: "author_manual", Name: "周天聚灵阵", Item: ManualSchoolArray}, 4*hour)
+	require.NoError(t, err)
+	assert.InDelta(t, baseCult*2+baseCult*1.05*2, d.Exp, 1e-6)
+	authorCost := ManualAuthorCost()
+	gotStone := float64(s.Res.Stone+authorCost.Stone-stoneBefore) + (s.Carry.Stone - cStone)
+	gotHerb := float64(s.Res.Herb-herbBefore) + (s.Carry.Herb - cHerb)
+	gotOre := float64(s.Res.Ore+authorCost.Ore-oreBefore) + (s.Carry.Ore - cOre)
+	assert.InDelta(t, baseRates.Stone*2, gotStone, 1e-6)
+	assert.InDelta(t, baseRates.Herb*2, gotHerb, 1e-6)
+	assert.InDelta(t, baseRates.Ore*2, gotOre, 1e-6)
+
+	// 编纂阵道秘卷后再过 2 小时：灵石/灵草/玄铁全建筑产出享受 +4%。
+	stoneBefore, herbBefore, oreBefore = s.Res.Stone, s.Res.Herb, s.Res.Ore
+	cStone, cHerb, cOre = s.Carry.Stone, s.Carry.Herb, s.Carry.Ore
+	s.Tick(6 * hour)
+	gotStone = float64(s.Res.Stone-stoneBefore) + (s.Carry.Stone - cStone)
+	gotHerb = float64(s.Res.Herb-herbBefore) + (s.Carry.Herb - cHerb)
+	gotOre = float64(s.Res.Ore-oreBefore) + (s.Carry.Ore - cOre)
+	assert.InDelta(t, baseRates.Stone*1.04*2, gotStone, 1e-6)
+	assert.InDelta(t, baseRates.Herb*1.04*2, gotHerb, 1e-6)
+	assert.InDelta(t, baseRates.Ore*1.04*2, gotOre, 1e-6)
+}
+
+func TestManualSchoolBonuses(t *testing.T) {
+	// 1. 剑道秘卷 Lv5：大比/论剑/远征弟子战力 +20%。
+	sSword := NewSect(305, 0)
+	sSword.Buildings[BuildingHall] = ManualMinHall
+	d := sSword.Disciples[0]
+	d.Realm, d.Layer, d.Talent = 2, 5, 4
+	basePower := sSword.Power(d)
+	sSword.Manuals = []*SectManual{{Id: 1, Name: "青莲剑诀", School: ManualSchoolSword, Level: 5}}
+	assert.Equal(t, 20, sSword.ManualBonuses().CombatPct)
+	expectedPower := int(math.Round(float64(basePower) * 1.20))
+	assert.Equal(t, expectedPower, sSword.combatPower(d, 0))
+
+	tour, err := NewTournament(11, sSword, []int{d.Id}, 0)
+	require.NoError(t, err)
+	assert.Equal(t, expectedPower, tour.Fighters[0].Power)
+	defenders := sSword.ArenaDefenders([]int{d.Id})
+	require.Len(t, defenders, 1)
+	assert.Equal(t, expectedPower, defenders[0].Power)
+	expPower, _, _ := sSword.expeditionTeamStats([]int{d.Id}, 0)
+	assert.Equal(t, expectedPower, expPower)
+
+	// 2. 丹道秘卷 Lv5：双倍出丹 +15%，洞府丹室品质 +10。
+	noAlch := NewSect(2026, 0)
+	withAlch := NewSect(2026, 0)
+	withAlch.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
+	assert.Equal(t, 15, withAlch.ManualBonuses().DoublePillPct)
+	assert.Equal(t, 10, withAlch.ManualAlchemyQuality())
+	for _, sec := range []*Sect{noAlch, withAlch} {
+		sec.Buildings[BuildingHall] = ManualMinHall
+		sec.Buildings[BuildingAlchemy] = 1
+		sec.Res = Cost{Stone: 100000, Herb: 100000}
+		for range 30 {
+			_, err := sec.Apply(Action{Type: "craft", Pill: PillHeal, Count: MaxCraft}, 0)
+			require.NoError(t, err)
+		}
+	}
+	assert.Greater(t, withAlch.Pills[PillHeal], noAlch.Pills[PillHeal])
+
+	// 3. 体道秘卷 Lv5：历练成功率 +15%，受伤时长 -40%（突破失败与历练失败均生效）。
+	sBody := NewSect(306, 0)
+	sBody.Buildings[BuildingHall] = ManualMinHall
+	sBody.Manuals = []*SectManual{{Id: 1, Name: "金刚宝体", School: ManualSchoolBody, Level: 5}}
+	assert.Equal(t, 15, sBody.ManualBonuses().MissionPct)
+	assert.Equal(t, 40, sBody.ManualBonuses().InjuryReducePct)
+	assert.Equal(t, int64(breakInjury)*60/100, sBody.injuryDuration(breakInjury))
+	assert.Equal(t, int64(missionInjury)*60/100, sBody.injuryDuration(missionInjury))
+
+	// 突破失败扣伤验证：找一个必定失败的种子，确认 Injured 缩短 40%。
+	sBreak := NewSect(307, 0)
+	sBreak.Buildings[BuildingHall] = ManualMinHall
+	sBreak.Manuals = []*SectManual{{Id: 1, Name: "金刚宝体", School: ManualSchoolBody, Level: 5}}
+	bd := sBreak.Disciples[0]
+	bd.Realm, bd.Layer, bd.Talent = 4, MaxLayer, 1 // 低成功率，便于命中失败
+	bd.Exp = ExpNeed(bd.Realm, bd.Layer)
+	var failNow int64 = 1000
+	failed := false
+	for seed := uint64(1); seed <= 200; seed++ {
+		sBreak.Rng = Rng{S: seed}
+		bd.Realm, bd.Layer, bd.Injured = 4, MaxLayer, 0
+		bd.Exp = ExpNeed(bd.Realm, bd.Layer)
+		evs, err := sBreak.breakthrough(bd.Id, false, failNow)
+		require.NoError(t, err)
+		if countEvs(evs, "break_fail") > 0 {
+			assert.Equal(t, failNow+int64(breakInjury)*60/100, bd.Injured)
+			failed = true
+			break
+		}
+	}
+	require.True(t, failed, "expected at least one breakthrough failure seed")
+
+	// 历练成功率提升验证：同种子大量历练结算，体道秘卷 Lv5 (+15%) 胜率明显更高。
+	winsNoBody, winsWithBody := 0, 0
+	for i := range 80 {
+		for idx, withBody := range []bool{false, true} {
+			sec := NewSect(uint64(5000+i), 0)
+			sec.Buildings[BuildingHall] = 4
+			if withBody {
+				sec.Manuals = []*SectManual{{Id: 1, Name: "金刚宝体", School: ManualSchoolBody, Level: 5}}
+			}
+			sec.Disciples[0].Realm, sec.Disciples[0].Layer, sec.Disciples[0].Talent = 1, 1, 2
+			sec.Missions = []*Mission{{Id: 1, Key: "beasts", Team: []int{sec.Disciples[0].Id}, Start: 0, End: 10}}
+			sec.Disciples[0].Mission = 1
+			evs, err := sec.claim(1, 20)
+			require.NoError(t, err)
+			for _, ev := range evs {
+				if ev.K == "mission" && ev.N > 0 {
+					if idx == 0 {
+						winsNoBody++
+					} else {
+						winsWithBody++
+					}
+				}
+			}
+		}
+	}
+	assert.Greater(t, winsWithBody, winsNoBody, "body manual must boost mission success rate")
+
+	// 4. 灵道秘卷 Lv5：全宗弟子修炼速度 +25%。
+	sSpirit := NewSect(308, 0)
+	sSpirit.Buildings[BuildingHall] = ManualMinHall
+	baseCult := sSpirit.cultivateRate(sSpirit.Disciples[0], JobCultivate)
+	sSpirit.Manuals = []*SectManual{{Id: 1, Name: "星辰灵诀", School: ManualSchoolSpirit, Level: 5}}
+	assert.InDelta(t, baseCult*1.25, sSpirit.cultivateRate(sSpirit.Disciples[0], JobCultivate), 1e-6)
+
+	// 5. 阵道秘卷 Lv5：全建筑灵石/灵草/玄铁产出 +20%（不叠加到下院产出）。
+	sArr := NewSect(309, 0)
+	sArr.Buildings[BuildingHall] = ManualMinHall
+	sArr.Buildings[BuildingField] = 3
+	sArr.Buildings[BuildingMine] = 2
+	sArr.Outposts = []Outpost{{Region: 1, Level: 1, Created: 0}}
+	sArr.Disciples[0].Realm = 2
+	sArr.Disciples[0].Outpost = 1
+	outpost := sArr.outpostRate(1, 0)
+	baseAll := sArr.Rates(0)
+	baseBuildStone := baseAll.Stone - outpost.Stone
+	baseBuildHerb := baseAll.Herb - outpost.Herb
+	baseBuildOre := baseAll.Ore - outpost.Ore
+
+	sArr.Manuals = []*SectManual{{Id: 1, Name: "混元大阵录", School: ManualSchoolArray, Level: 5}}
+	arrAll := sArr.Rates(0)
+	assert.InDelta(t, baseBuildStone*1.20+outpost.Stone, arrAll.Stone, 1e-6)
+	assert.InDelta(t, baseBuildHerb*1.20+outpost.Herb, arrAll.Herb, 1e-6)
+	assert.InDelta(t, baseBuildOre*1.20+outpost.Ore, arrAll.Ore, 1e-6)
+}
+
+func TestManualViewRulesAndNormalize(t *testing.T) {
+	s := NewSect(310, 0)
+	s.Buildings[BuildingHall] = ManualMinHall
+	v0 := s.View(0)
+	assert.NotNil(t, v0.Manuals)
+	assert.Empty(t, v0.Manuals)
+	assert.Equal(t, ManualBonuses{}, v0.ManualBonuses)
+
+	// normalize 过滤非法/重复流派、截断超过上限的条数、修正越界等级。
+	s.Manuals = []*SectManual{
+		{Id: 10, Name: "剑经", School: ManualSchoolSword, Level: 99, Author: "宗主"},
+		{Id: 11, Name: "重复剑经", School: ManualSchoolSword, Level: 2},
+		{Id: 12, Name: "非法流派", School: "bad", Level: 2},
+		{Id: 0, Name: "丹经", School: ManualSchoolAlchemy, Level: 0},
+		{Id: 14, Name: "灵诀", School: ManualSchoolSpirit, Level: 3},
+		{Id: 15, Name: "超出上限", School: ManualSchoolArray, Level: 2},
+	}
+	s.normalize()
+	require.Len(t, s.Manuals, MaxSectManuals)
+	assert.Equal(t, MaxManualLevel, s.Manuals[0].Level)
+	assert.Equal(t, 1, s.Manuals[1].Level)
+	assert.Positive(t, s.Manuals[1].Id)
+	assert.Equal(t, ManualSchoolSpirit, s.Manuals[2].School)
+
+	v := s.View(0)
+	require.Len(t, v.Manuals, MaxSectManuals)
+	assert.Nil(t, v.Manuals[0].NextCost, "max level manual has no next cost")
+	assert.Equal(t, "宗主", v.Manuals[0].Author)
+	require.NotNil(t, v.Manuals[1].NextCost)
+	assert.Equal(t, ManualUpgradeCost(2), *v.Manuals[1].NextCost)
+	assert.Equal(t, ManualBonuses{
+		CombatPct:     20,
+		DoublePillPct: 3,
+		AlchemyScore:  2,
+		CultivatePct:  15,
+	}, v.ManualBonuses)
+
+	rules := ManualRulesOf()
+	assert.Equal(t, ManualMinHall, rules.MinHall)
+	assert.Equal(t, MaxSectManuals, rules.MaxManuals)
+	assert.Equal(t, MaxManualLevel, rules.MaxLevel)
+	assert.Equal(t, MaxManualNameRunes, rules.MaxNameRunes)
+	assert.Equal(t, ManualAuthorCost(), rules.AuthorCost)
+	assert.Len(t, rules.UpgradeCosts, MaxManualLevel-1)
+	assert.Len(t, rules.Schools, len(ManualSchools))
+}

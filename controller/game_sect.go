@@ -51,6 +51,7 @@ func sectInfo(ctx *gameContext) (gin.H, error) {
 	info["max_item_stack"] = wendao.MaxItemStack
 	info["officers"] = wendao.OfficerRulesOf()
 	info["grand_array"] = wendao.GrandArrayRulesOf()
+	info["manuals"] = wendao.ManualRulesOf()
 	info["charms"] = wendao.CharmRulesOf()
 	info["expedition"] = wendao.ExpeditionRulesOf()
 	info["path"] = gin.H{
@@ -207,6 +208,15 @@ func actSect(c *gin.Context) {
 			var err error
 			if evs, err = s.Apply(req, now); err != nil {
 				return err
+			}
+			// 编纂新秘卷时记下掌门名号(若有)，不改变请求摘要以确保幂等。
+			if req.Type == "author_manual" && len(s.Manuals) > 0 {
+				if author := c.GetString("username"); author != "" {
+					last := s.Manuals[len(s.Manuals)-1]
+					if last != nil && last.Author == "" {
+						last.Author = author
+					}
+				}
 			}
 			// 苍穹远征结算的器魂记入主角器魂库存(若有主角)。
 			if req.Type == "expedition_step" {

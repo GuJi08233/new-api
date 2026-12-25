@@ -388,3 +388,85 @@ func TestSectCharmAndExpeditionActions(t *testing.T) {
 	assert.Greater(t, saved.Hero.Essence, 5, "expedition essence must be credited to Hero.Essence")
 	assert.Equal(t, 0.0, player.balance(), "charms and expeditions never pay or consume game coins")
 }
+
+// 藏经楼自创秘卷：sectInfo 规则下发、主殿门槛校验、编纂与研习精进、request_id 幂等及零游戏币契约。
+func TestSectManualActionsAndIdempotency(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	sectView(t, player, map[string]any{"action": "sync"})
+
+	// 1. 校验 sectInfo 规则下发。
+	info := player.ok(http.MethodGet, "/api/game/wendao", nil)
+	sectRules := info["sect"].(map[string]any)
+	manualRules := sectRules["manuals"].(map[string]any)
+	assert.Equal(t, float64(wendao.ManualMinHall), manualRules["min_hall"])
+	assert.Equal(t, float64(wendao.MaxSectManuals), manualRules["max_manuals"])
+	assert.Equal(t, float64(wendao.MaxManualLevel), manualRules["max_level"])
+	assert.Equal(t, float64(wendao.MaxManualNameRunes), manualRules["max_name_runes"])
+	assert.Len(t, manualRules["upgrade_costs"].([]any), wendao.MaxManualLevel-1)
+	assert.Len(t, manualRules["schools"].([]any), len(wendao.ManualSchools))
+
+	// 2. 主殿不足 4 级时编纂被拒。
+	msg := player.fails(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "author_manual",
+		"name":       "青莲剑诀",
+		"item":       wendao.ManualSchoolSword,
+		"request_id": "manual-locked-1",
+	})
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), msg)
+
+	// 3. 升至主殿 4 级并备齐资源，编纂剑道秘卷 + 幂等重放校验。
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingHall] = wendao.ManualMinHall
+		s.Res = wendao.Cost{Stone: 10000, Ore: 4000, Rep: 1000}
+	})
+	authored := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "author_manual",
+		"name":       "青莲剑诀",
+		"item":       wendao.ManualSchoolSword,
+		"request_id": "manual-author-1",
+	})
+	sectAfter := authored["sect"].(map[string]any)
+	manuals := sectAfter["manuals"].([]any)
+	require.Len(t, manuals, 1)
+	m0 := manuals[0].(map[string]any)
+	assert.Equal(t, "青莲剑诀", m0["name"])
+	assert.Equal(t, wendao.ManualSchoolSword, m0["school"])
+	assert.Equal(t, float64(1), m0["level"])
+	assert.Equal(t, float64(4), sectAfter["manual_bonuses"].(map[string]any)["combat_pct"])
+	stoneAfterAuthor := sectAfter["res"].(map[string]any)["stone"].(float64)
+
+	replayedAuthor := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "author_manual",
+		"name":       "青莲剑诀",
+		"item":       wendao.ManualSchoolSword,
+		"request_id": "manual-author-1",
+	})
+	assert.Equal(t, true, replayedAuthor["replayed"])
+	assert.Len(t, replayedAuthor["sect"].(map[string]any)["manuals"].([]any), 1)
+	assert.Equal(t, stoneAfterAuthor, replayedAuthor["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64))
+
+	// 4. 研习精进至 2 级 + 幂等重放校验。
+	manualId := m0["id"]
+	upgraded := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "upgrade_manual",
+		"id":         manualId,
+		"request_id": "manual-up-1",
+	})
+	upSect := upgraded["sect"].(map[string]any)
+	upManual := upSect["manuals"].([]any)[0].(map[string]any)
+	assert.Equal(t, float64(2), upManual["level"])
+	assert.Equal(t, float64(8), upSect["manual_bonuses"].(map[string]any)["combat_pct"])
+	stoneAfterUp := upSect["res"].(map[string]any)["stone"].(float64)
+
+	replayedUp := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		"action":     "upgrade_manual",
+		"id":         manualId,
+		"request_id": "manual-up-1",
+	})
+	assert.Equal(t, true, replayedUp["replayed"])
+	assert.Equal(t, float64(2), replayedUp["sect"].(map[string]any)["manuals"].([]any)[0].(map[string]any)["level"])
+	assert.Equal(t, stoneAfterUp, replayedUp["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64))
+	assert.Equal(t, 0.0, player.balance(), "custom manuals never pay or consume game coins")
+}
