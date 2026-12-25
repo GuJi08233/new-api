@@ -31,6 +31,8 @@ func (f *Fight) stepFoe(e *Foe) {
 		f.turret(e, spec)
 	case "boss":
 		f.boss(e, spec)
+	case "dummy":
+		// 心魔木桩原地静立受招，不移动不出手。
 	}
 	f.touch(e, spec)
 }

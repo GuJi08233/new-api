@@ -91,6 +91,7 @@ export const getDoufaEnemyNames = (t) => ({
   array_node: t('阵眼'),
   mirror_cultivator: t('道友虚影'),
   leviathan: t('沧溟古鲲'),
+  training_dummy: t('心魔木桩'),
 });
 
 // 出战灵兽名称与本命主动技文案（标识与 pkg/doufa BeastSetup.Kind 一致）。

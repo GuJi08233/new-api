@@ -21,6 +21,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Crown,
+  Flame,
   Gamepad2,
   LogOut,
   Maximize2,
@@ -28,6 +29,8 @@ import {
   Pause,
   Shield,
   Sparkles,
+  Square,
+  Timer,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { playSound } from '../../common/sound';
@@ -122,6 +125,7 @@ export default function Fight({
   onExit,
   exitLabel,
   blessings: activeBlessings,
+  durationTicks = 0,
   compact = false,
   phoneMode,
 }) {
@@ -134,6 +138,7 @@ export default function Fight({
   const controlsRef = useRef(null);
   const pausedRef = useRef(false);
   const stickRef = useRef(null);
+  const stopEarlyRef = useRef(null);
 
   const classSpec = content.classes[setup.cls];
   const initMaxHp = setup.max_hp || setup.hp || classSpec?.hp || 100;
@@ -155,6 +160,10 @@ export default function Fight({
     dodgePct: 100,
     slot: 0,
     ward: setup.mods?.ward || 0,
+    tick: 0,
+    dealt: 0,
+    combo: 0,
+    peakCombo: 0,
     beast: setup.beast
       ? {
           kind: setup.beast.kind,
@@ -243,8 +252,35 @@ export default function Fight({
       dodgePct: -1,
       slot: -1,
       ward: -1,
+      tick: -1,
+      dealt: -1,
+      combo: -1,
+      peakCombo: -1,
       beastKey: '',
       bossKey: '',
+    };
+
+    const emitFinish = (timedOut = false, stoppedEarly = false) => {
+      finishRef.current?.({
+        ...summary(fight),
+        weaponDmg: fight.weaponDmg,
+        skillDmg: fight.skillDmg,
+        beastDmg: fight.beastDmg,
+        hits: fight.hits,
+        combo: fight.combo,
+        peakCombo: fight.peakCombo,
+        timedOut,
+        stoppedEarly,
+        inputs,
+      });
+    };
+
+    stopEarlyRef.current = () => {
+      if (done) return;
+      done = true;
+      pausedRef.current = true;
+      playSound('win');
+      emitFinish(false, true);
     };
 
     const size = () => {
@@ -292,7 +328,11 @@ export default function Fight({
       const events = [];
       if (!done) {
         acc += Math.min(dt, 250);
-        while (acc >= STEP_MS && !fight.over) {
+        while (
+          acc >= STEP_MS &&
+          !fight.over &&
+          !(durationTicks > 0 && fight.tick >= durationTicks)
+        ) {
           const input = controls.sample(fight, renderer.view);
           inputs.push(input);
           step(fight, input);
@@ -403,6 +443,10 @@ export default function Fight({
           dodgePct,
           slot: fight.p.slot,
           ward: fight.p.ward,
+          tick: fight.tick,
+          dealt: fight.dealt,
+          combo: fight.combo,
+          peakCombo: fight.peakCombo,
           beast,
           boss,
         };
@@ -420,6 +464,10 @@ export default function Fight({
           next.dodgePct !== shown.dodgePct ||
           next.slot !== shown.slot ||
           next.ward !== shown.ward ||
+          (durationTicks > 0 && next.tick !== shown.tick) ||
+          next.dealt !== shown.dealt ||
+          next.combo !== shown.combo ||
+          next.peakCombo !== shown.peakCombo ||
           beastKey !== shown.beastKey ||
           bossKey !== shown.bossKey
         ) {
@@ -427,12 +475,13 @@ export default function Fight({
           setHud(next);
         }
       }
-      if (fight.over && !done) {
+      const timedOut = durationTicks > 0 && fight.tick >= durationTicks;
+      if ((fight.over || timedOut) && !done) {
         done = true;
-        playSound(fight.won ? 'win' : 'lose');
+        playSound(fight.won || timedOut ? 'win' : 'lose');
         endTimer = setTimeout(
-          () => finishRef.current?.({ ...summary(fight), inputs }),
-          900,
+          () => emitFinish(timedOut, false),
+          timedOut ? 350 : 900,
         );
       }
     };
@@ -446,6 +495,7 @@ export default function Fight({
       window.removeEventListener('blur', onBlur);
       controls.dispose();
       controlsRef.current = null;
+      stopEarlyRef.current = null;
     };
     // 一局只在种子变了时重开；setup 与文案在一局里不变。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -536,6 +586,13 @@ export default function Fight({
   const bossPct = hud.boss
     ? Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))
     : 0;
+  const timedMode = durationTicks > 0;
+  const remainSec = timedMode
+    ? Math.max(0, (durationTicks - hud.tick) / FPS)
+    : 0;
+  const liveDps = hud.tick > 0 ? hud.dealt / (hud.tick / FPS) : 0;
+  const liveDpsText =
+    liveDps >= 100 ? String(Math.round(liveDps)) : liveDps.toFixed(1);
   const waveText =
     hud.foesLeft > 0
       ? t('第 {{n}}/{{total}} 波 · 余 {{left}} 敌', {
@@ -564,10 +621,19 @@ export default function Fight({
         <div className='df-combat-bar'>
           <div className='df-combat-meta'>
             {title && <strong className='df-combat-title'>{title}</strong>}
-            {!hud.boss && (
+            {!hud.boss && !timedMode && (
               <span className='df-wave-chip na-tabular-nums'>{waveText}</span>
             )}
             {subtitle && <span className='df-combat-sub'>{subtitle}</span>}
+            {!timedMode && hud.combo >= 3 && (
+              <span
+                className='df-combo-chip na-tabular-nums'
+                data-testid='doufa-combo-chip'
+              >
+                <Flame size={11} aria-hidden />
+                {t('{{n}} 连击', { n: hud.combo })}
+              </span>
+            )}
             {hud.ward > 0 && (
               <span className='df-ward-chip na-tabular-nums'>
                 <Shield size={11} aria-hidden />
@@ -689,6 +755,46 @@ export default function Fight({
             </span>
           </div>
         </div>
+
+        {timedMode && (
+          <div className='df-dps-bar' data-testid='doufa-dps-hud'>
+            <div className='df-dps-metrics na-tabular-nums'>
+              <span className='df-dps-pill is-timer'>
+                <Timer size={12} aria-hidden />
+                <strong>
+                  {t('剩余 {{sec}}s', { sec: remainSec.toFixed(1) })}
+                </strong>
+              </span>
+              <span className='df-dps-pill'>
+                <small>{t('总伤')}</small>
+                <strong>{hud.dealt}</strong>
+              </span>
+              <span className='df-dps-pill is-dps'>
+                <small>{t('秒伤')}</small>
+                <strong>{liveDpsText}</strong>
+              </span>
+              <span
+                className={`df-dps-pill ${hud.combo >= 5 ? 'is-combo-hot' : ''}`}
+              >
+                <Flame size={11} aria-hidden />
+                <strong>{t('{{n}} 连击', { n: hud.combo })}</strong>
+                {hud.peakCombo > 0 && (
+                  <small>{t('最高 {{n}}', { n: hud.peakCombo })}</small>
+                )}
+              </span>
+            </div>
+            <button
+              type='button'
+              className='df-dps-stop'
+              data-testid='doufa-dummy-stop'
+              tabIndex={paused ? -1 : undefined}
+              onClick={() => stopEarlyRef.current?.()}
+            >
+              <Square size={11} aria-hidden />
+              <span>{t('结束测伤')}</span>
+            </button>
+          </div>
+        )}
 
         {hud.boss && (
           <div className='df-boss-bar' data-testid='doufa-boss-bar'>
@@ -902,6 +1008,11 @@ export default function Fight({
               <Button theme='solid' onClick={() => setPause(false)}>
                 {t('继续')}
               </Button>
+              {timedMode && (
+                <Button onClick={() => stopEarlyRef.current?.()}>
+                  {t('结束测伤')}
+                </Button>
+              )}
               {exitHandler && (
                 <Button onClick={exitHandler}>{resolvedExitLabel}</Button>
               )}

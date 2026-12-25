@@ -39,6 +39,10 @@ const MARK_TICKS = 50;
 const AUTO_AIM_RANGE = 420;
 const TOUCH_COOL = 30;
 const BEAST_ORBIT_PX = 36;
+const COMBO_WINDOW = 120;
+const DMG_WEAPON = 0;
+const DMG_SKILL = 1;
+const DMG_BEAST = 2;
 const HASH_START = 2166136261;
 const HASH_PRIME = 16777619;
 const SHOT_LIFE = 400;
@@ -229,6 +233,13 @@ export function createFight(seed, setup) {
     stones: 0,
     taken: 0,
     dealt: 0,
+    weaponDmg: 0,
+    skillDmg: 0,
+    beastDmg: 0,
+    hits: 0,
+    combo: 0,
+    peakCombo: 0,
+    comboTick: 0,
     prev: 0,
     over: false,
     won: false,
@@ -366,7 +377,10 @@ function markWave(f) {
   f.marks = [];
   for (const g of f.waves[f.wave]) {
     for (let n = 0; n < g.n; n++) {
-      if (content.foes[g.foe].ai === 'boss') {
+      if (
+        content.foes[g.foe].ai === 'boss' ||
+        (content.foes[g.foe].ai === 'dummy' && n === 0)
+      ) {
         f.marks.push({ kind: g.foe, x: f.bossX, y: f.bossY });
         continue;
       }
@@ -466,6 +480,7 @@ export function step(f, input) {
     }
   }
   if (f.p.hp <= 0 || f.tick >= MAX_TICKS) f.over = true;
+  if (f.combo > 0 && f.tick - f.comboTick >= COMBO_WINDOW) f.combo = 0;
   mixHash(f);
 }
 
@@ -543,7 +558,7 @@ function stepBeast(f) {
     for (const e of f.foes) {
       if (e.hp <= 0 || !near(e.x, e.y, f.p.x, f.p.y, reach + e.r)) continue;
       const spec = content.foes[e.kind];
-      if (spec.ai !== 'boss' && spec.ai !== 'turret') {
+      if (spec.ai !== 'boss' && spec.ai !== 'turret' && spec.ai !== 'dummy') {
         const a = angleOf(e.x - f.p.x, e.y - f.p.y);
         e.kx = div(pxs(knock) * cosOf(a), TRIG);
         e.ky = div(pxs(knock) * sinOf(a), TRIG);
@@ -579,7 +594,7 @@ function stepBeast(f) {
     const knock = potency(700);
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, cx, cy, reach + e.r)) {
-        hitFoe(f, e, dmg, angleOf(e.x - cx, e.y - cy), knock);
+        hitFoe(f, e, dmg, angleOf(e.x - cx, e.y - cy), knock, DMG_BEAST);
       }
     }
     ev(f, 'beast_slam', cx, cy, 80);
@@ -800,7 +815,7 @@ function cast(f, s) {
     const reach = px(s.radius);
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
-        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock);
+        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock, DMG_SKILL);
       }
     }
     f.shots = f.shots.filter(
@@ -830,7 +845,7 @@ function cast(f, s) {
     const reach = px(s.radius);
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
-        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock);
+        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock, DMG_SKILL);
         if (e.hp > 0 && s.ticks > e.slow) e.slow = s.ticks;
       }
     }
@@ -856,12 +871,19 @@ function cast(f, s) {
     for (let i = 0; i < limit; i++) {
       const e = targets[i];
       if (e.hp <= 0) continue;
-      hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), 0);
+      hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), 0, DMG_SKILL);
       ev(f, 'strike', e.x, e.y, dmg);
       if (splash > 0) {
         for (const o of f.foes) {
           if (o !== e && o.hp > 0 && near(e.x, e.y, o.x, o.y, splash + o.r)) {
-            hitFoe(f, o, div(dmg, 2), angleOf(o.x - e.x, o.y - e.y), 0);
+            hitFoe(
+              f,
+              o,
+              div(dmg, 2),
+              angleOf(o.x - e.x, o.y - e.y),
+              0,
+              DMG_SKILL,
+            );
           }
         }
       }
@@ -874,7 +896,12 @@ function cast(f, s) {
     for (const e of f.foes) {
       if (e.hp <= 0 || !near(e.x, e.y, p.x, p.y, reach + e.r)) continue;
       const spec = content.foes[e.kind];
-      if (s.knock > 0 && spec.ai !== 'boss' && spec.ai !== 'turret') {
+      if (
+        s.knock > 0 &&
+        spec.ai !== 'boss' &&
+        spec.ai !== 'turret' &&
+        spec.ai !== 'dummy'
+      ) {
         const a = angleOf(e.x - p.x, e.y - p.y);
         e.kx = div(pxs(s.knock) * cosOf(a), TRIG);
         e.ky = div(pxs(s.knock) * sinOf(a), TRIG);
@@ -1019,7 +1046,7 @@ function cast(f, s) {
     const reach = px(s.radius);
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
-        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock);
+        hitFoe(f, e, dmg, angleOf(e.x - p.x, e.y - p.y), s.knock, DMG_SKILL);
         if (e.hp > 0 && s.ticks > e.slow) e.slow = s.ticks;
       }
     }
@@ -1054,7 +1081,7 @@ function stepShadow(f, s) {
     const reach = px(s.radius);
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, p.x, p.y, reach + e.r)) {
-        hitFoe(f, e, dmg, p.shadowDir, s.knock || 0);
+        hitFoe(f, e, dmg, p.shadowDir, s.knock || 0, DMG_SKILL);
       }
     }
     const kept = [];
@@ -1082,7 +1109,14 @@ function stepStrikes(f) {
     }
     for (const e of f.foes) {
       if (e.hp > 0 && near(e.x, e.y, st.x, st.y, st.r + e.r)) {
-        hitFoe(f, e, st.dmg, angleOf(e.x - st.x, e.y - st.y), st.knock);
+        hitFoe(
+          f,
+          e,
+          st.dmg,
+          angleOf(e.x - st.x, e.y - st.y),
+          st.knock,
+          DMG_SKILL,
+        );
       }
     }
     ev(f, 'meteor', st.x, st.y, div(st.r, SCALE));
@@ -1120,7 +1154,7 @@ function stepBlades(f, s) {
     const by = p.y + div(orbit * sinOf(a), TRIG);
     for (const e of f.foes) {
       if (e.hp > 0 && e.bladeHit === 0 && near(bx, by, e.x, e.y, br + e.r)) {
-        hitFoe(f, e, dmg, a, 0);
+        hitFoe(f, e, dmg, a, 0, DMG_SKILL);
         e.bladeHit = s.rehit;
       }
     }
@@ -1130,7 +1164,13 @@ function stepBlades(f, s) {
   }
 }
 
-function hitFoe(f, e, dmg, a, knock) {
+function shotDamageSource(kind) {
+  if (kind === 'fire' || kind === 'sword_rain') return DMG_SKILL;
+  if (kind && kind.startsWith('beast_')) return DMG_BEAST;
+  return DMG_WEAPON;
+}
+
+function hitFoe(f, e, dmg, a, knock, src = DMG_WEAPON) {
   if (e.hp <= 0) return;
   const spec = content.foes[e.kind];
   if (spec.ai === 'boss' && spec.boss && spec.boss.summon.shield_pct > 0) {
@@ -1145,9 +1185,25 @@ function hitFoe(f, e, dmg, a, knock) {
   }
   e.hp -= dmg;
   f.dealt += dmg;
+  if (src === DMG_SKILL) f.skillDmg += dmg;
+  else if (src === DMG_BEAST) f.beastDmg += dmg;
+  else f.weaponDmg += dmg;
+  f.hits++;
+  if (f.combo > 0 && f.tick - f.comboTick >= COMBO_WINDOW) {
+    f.combo = 1;
+  } else {
+    f.combo++;
+  }
+  f.comboTick = f.tick;
+  if (f.combo > f.peakCombo) f.peakCombo = f.combo;
   e.flash = 6;
   ev(f, 'hit', e.x, e.y, dmg);
-  if (knock > 0 && spec.ai !== 'boss' && spec.ai !== 'turret') {
+  if (
+    knock > 0 &&
+    spec.ai !== 'boss' &&
+    spec.ai !== 'turret' &&
+    spec.ai !== 'dummy'
+  ) {
     e.kx = div(pxs(knock) * cosOf(a), TRIG);
     e.ky = div(pxs(knock) * sinOf(a), TRIG);
   }
@@ -1164,6 +1220,8 @@ function hurt(f, dmg) {
   }
   p.hp = Math.max(p.hp - dmg, 0);
   f.taken += dmg;
+  f.combo = 0;
+  f.comboTick = 0;
   p.hurt = content.player.iframes;
   ev(f, 'hurt', p.x, p.y, dmg);
   return true;
@@ -1195,12 +1253,13 @@ function stepShots(f) {
       ) {
         continue;
       }
-      hitFoe(f, e, s.dmg, s.a, s.knock);
+      const src = shotDamageSource(s.kind);
+      hitFoe(f, e, s.dmg, s.a, s.knock, src);
       if (s.slow > 0 && e.hp > 0 && s.slow > e.slow) e.slow = s.slow;
       if (s.splash > 0) {
         for (const o of f.foes) {
           if (o !== e && o.hp > 0 && near(s.x, s.y, o.x, o.y, s.splash + o.r)) {
-            hitFoe(f, o, div(s.dmg, 2), s.a, 0);
+            hitFoe(f, o, div(s.dmg, 2), s.a, 0, src);
           }
         }
         ev(f, 'blast', s.x, s.y, 0);
@@ -1303,6 +1362,8 @@ function stepFoe(f, e) {
     turret(f, e, spec);
   } else if (spec.ai === 'boss') {
     boss(f, e, spec);
+  } else if (spec.ai === 'dummy') {
+    // 心魔木桩原地静立受招，不移动不出手。
   }
   touch(f, e, spec);
 }

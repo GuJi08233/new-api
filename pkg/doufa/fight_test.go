@@ -77,7 +77,7 @@ func TestContentIsWellFormed(t *testing.T) {
 		assert.Equal(t, skill, spec, kind)
 	}
 	for name, foe := range content.Foes {
-		assert.Contains(t, []string{"chase", "shoot", "charge", "turret", "boss"}, foe.AI, name)
+		assert.Contains(t, []string{"chase", "shoot", "charge", "turret", "boss", "dummy"}, foe.AI, name)
 		if foe.AI == "boss" {
 			require.NotNil(t, foe.Boss, name)
 			if foe.Boss.Summon.Count > 0 {
@@ -1083,4 +1083,177 @@ func TestRound6CombatMatchesBrowserPerTick(t *testing.T) {
 		Waves:   [][]Group{{{Foe: "leviathan", N: 1}}},
 		Mods:    Mods{Damage: 120, Vigor: 350, Regen: 100},
 	}))
+}
+
+func TestTrainingDummyAndComboTelemetry(t *testing.T) {
+	spec, ok := content.Foes["training_dummy"]
+	require.True(t, ok)
+	assert.Equal(t, "dummy", spec.AI)
+	assert.Equal(t, 50000, spec.HP)
+	assert.Equal(t, 22, spec.Radius)
+	assert.Zero(t, spec.Speed)
+	assert.Zero(t, spec.Touch)
+	assert.Equal(t, 99999, spec.Cooldown)
+
+	// Training dummy spawns at BossX/BossY, never attacks or hurts player, and ignores knockback.
+	setup := Setup{
+		Class:   "warrior",
+		Skill:   "quake",
+		Weapons: []string{"staff", "talisman"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "training_dummy", N: 1}}},
+		Beast:   &BeastSetup{Kind: "yuan", Power: 80, Stage: 2, Resonance: true},
+	}
+	f, err := New(701, setup)
+	require.NoError(t, err)
+	for i := 0; i < markTicks; i++ {
+		f.Step(Pack(-1, -1, 0))
+	}
+	require.Len(t, f.Foes, 1)
+	dummy := f.Foes[0]
+	assert.Equal(t, "training_dummy", dummy.Kind)
+	assert.Equal(t, f.BossX, dummy.X)
+	assert.Equal(t, f.BossY, dummy.Y)
+	assert.Equal(t, 50000, dummy.HP)
+
+	// Stand directly on top of dummy, hit with staff + quake + yuan beast slam: zero damage taken, zero knockback.
+	f.P.X, f.P.Y = dummy.X, dummy.Y+px(10)
+	f.P.Face = 48
+	f.Beast.CD = 1
+	f.Step(Pack(-1, 48, BtnAttack|BtnSkill))
+	assert.Zero(t, f.Taken, "training dummy never hurts player")
+	assert.Equal(t, f.P.MaxHP, f.P.HP)
+	assert.Equal(t, f.BossX, dummy.X, "training dummy ignores knockback")
+	assert.Equal(t, f.BossY, dummy.Y)
+	assert.Zero(t, dummy.KX)
+	assert.Zero(t, dummy.KY)
+	assert.Positive(t, f.WeaponDmg)
+	assert.Positive(t, f.SkillDmg)
+	assert.Positive(t, f.BeastDmg)
+	assert.Equal(t, f.Dealt, f.WeaponDmg+f.SkillDmg+f.BeastDmg)
+	assert.Equal(t, 3, f.Hits)
+	assert.Equal(t, 3, f.Combo)
+	assert.Equal(t, 3, f.PeakCombo)
+
+	// Idle 119 ticks: combo stays active; on 120th idle tick: combo resets to 0 while PeakCombo remains.
+	for i := 0; i < comboWindow-1; i++ {
+		f.Beast.CD = 999
+		f.Step(Pack(-1, -1, 0))
+	}
+	assert.Equal(t, 3, f.Combo, "combo stays alive for 119 idle ticks")
+	f.Beast.CD = 999
+	f.Step(Pack(-1, -1, 0))
+	assert.Zero(t, f.Combo, "combo resets after 120 ticks without dealing damage")
+	assert.Equal(t, 3, f.PeakCombo)
+
+	// Ward absorbs hit without resetting combo; actual HP hit resets combo to 0.
+	f.P.Ward = 1
+	f.P.Cool = 0
+	f.Step(Pack(-1, 48, BtnAttack))
+	assert.Equal(t, 1, f.Combo)
+	assert.True(t, f.hurt(10), "ward absorbs hit")
+	assert.Equal(t, 1, f.Combo, "warded hit does not reset combo")
+	f.P.Hurt = 0
+	assert.True(t, f.hurt(10), "unwarded hit deals HP damage")
+	assert.Zero(t, f.Combo, "taking HP damage resets combo")
+	assert.Equal(t, 3, f.PeakCombo)
+}
+
+func TestTelemetryAndDummyMatchesBrowserPerTick(t *testing.T) {
+	type telemetry struct {
+		Summary   Summary
+		WeaponDmg int
+		SkillDmg  int
+		BeastDmg  int
+		Hits      int
+		Combo     int
+		PeakCombo int
+	}
+
+	run := func(seed uint32, setup Setup, ticks int) telemetry {
+		f, err := New(seed, setup)
+		require.NoError(t, err)
+		for tick := 0; tick < ticks && !f.Over; tick++ {
+			move := 48
+			if tick >= 70 {
+				switch {
+				case tick%90 < 30:
+					move = 0
+				case tick%90 < 60:
+					move = 32
+				default:
+					move = 48
+				}
+			}
+			buttons := 0
+			if tick >= 52 && tick%2 == 0 {
+				buttons |= BtnAttack
+			}
+			if tick >= 60 && tick%120 == 0 {
+				buttons |= BtnSkill
+			}
+			if tick >= 180 && tick%180 == 0 {
+				buttons |= BtnSwap
+			}
+			f.Step(Pack(move, -1, buttons))
+		}
+		assert.Equal(t, f.Dealt, f.WeaponDmg+f.SkillDmg+f.BeastDmg)
+		return telemetry{
+			Summary:   f.Summary(),
+			WeaponDmg: f.WeaponDmg,
+			SkillDmg:  f.SkillDmg,
+			BeastDmg:  f.BeastDmg,
+			Hits:      f.Hits,
+			Combo:     f.Combo,
+			PeakCombo: f.PeakCombo,
+		}
+	}
+
+	// 1) Full 30-second (1800 ticks) training_dummy DPS rotation with weapons + skill + beast.
+	dummyRun := run(20260701, Setup{
+		Class:   "ranger",
+		Skill:   "sword_rain",
+		Weapons: []string{"chakram", "staff"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "training_dummy", N: 1}}},
+		Mods:    Mods{Damage: 60, Haste: 20, Regen: 80},
+		Beast:   &BeastSetup{Kind: "baihu", Power: 80, Stage: 2, Resonance: true},
+	}, 30*FPS)
+	assert.Equal(t, telemetry{
+		Summary: Summary{
+			Tick: 1800, HP: 110, MP: 9614, X: 40000, Y: 4200,
+			Kills: 0, Stones: 0, Taken: 0, Dealt: 1224,
+			Wave: 1, Foes: 1, Over: false, Won: false, Hash: 3927406084,
+		},
+		WeaponDmg: 136,
+		SkillDmg:  640,
+		BeastDmg:  448,
+		Hits:      47,
+		Combo:     1,
+		PeakCombo: 17,
+	}, dummyRun)
+
+	// 2) Live boss combat with yuan beast slam + meteor_fall + whip (combo builds and resets on hit).
+	bossRun := run(20260702, Setup{
+		Class:   "mage",
+		Skill:   "meteor_fall",
+		Weapons: []string{"whip", "talisman"},
+		Room:    "altar",
+		Waves:   [][]Group{{{Foe: "mirror_cultivator", N: 1}}},
+		Mods:    Mods{Damage: 80, Vigor: 200, Regen: 60},
+		Beast:   &BeastSetup{Kind: "yuan", Power: 70, Stage: 1, Resonance: true},
+	}, 720)
+	assert.Equal(t, telemetry{
+		Summary: Summary{
+			Tick: 161, HP: 284, MP: 9640, X: 40000, Y: 4296,
+			Kills: 1, Stones: 10, Taken: 21, Dealt: 438,
+			Wave: 1, Foes: 0, Over: true, Won: true, Hash: 2190886173,
+		},
+		WeaponDmg: 210,
+		SkillDmg:  172,
+		BeastDmg:  56,
+		Hits:      10,
+		Combo:     5,
+		PeakCombo: 5,
+	}, bossRun)
 }

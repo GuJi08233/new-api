@@ -721,6 +721,173 @@ describe('doufa engine', () => {
     });
   });
 
+  test('tracks weapon/skill/beast damage breakdown, combo decay/reset, and training_dummy with exact Go parity', () => {
+    expect(content.foes.training_dummy).toEqual({
+      ai: 'dummy',
+      hp: 50000,
+      radius: 22,
+      speed: 0,
+      touch: 0,
+      cooldown: 99999,
+    });
+
+    // training_dummy spawns at BossX/BossY, ignores knockback, never hurts player, and tracks combo decay.
+    const f = createFight(701, {
+      cls: 'warrior',
+      skill: 'quake',
+      weapons: ['staff', 'talisman'],
+      room: 'altar',
+      waves: [[{ foe: 'training_dummy', n: 1 }]],
+      beast: { kind: 'yuan', power: 80, stage: 2, resonance: true },
+    });
+    expect(f).not.toBeNull();
+    for (let i = 0; i < 50; i++) step(f, 0);
+    expect(f.foes).toHaveLength(1);
+    const dummy = f.foes[0];
+    expect(dummy.kind).toBe('training_dummy');
+    expect(dummy.x).toBe(f.bossX);
+    expect(dummy.y).toBe(f.bossY);
+    expect(dummy.hp).toBe(50000);
+
+    f.p.x = dummy.x;
+    f.p.y = dummy.y + 1000;
+    f.p.face = 48;
+    f.beast.cd = 1;
+    step(f, pack(-1, 48, BTN_ATTACK | BTN_SKILL));
+    expect(f.taken).toBe(0);
+    expect(dummy.x).toBe(f.bossX);
+    expect(dummy.y).toBe(f.bossY);
+    expect(dummy.kx).toBe(0);
+    expect(dummy.ky).toBe(0);
+    expect(f.weaponDmg).toBeGreaterThan(0);
+    expect(f.skillDmg).toBeGreaterThan(0);
+    expect(f.beastDmg).toBeGreaterThan(0);
+    expect(f.weaponDmg + f.skillDmg + f.beastDmg).toBe(f.dealt);
+    expect(f.hits).toBe(3);
+    expect(f.combo).toBe(3);
+    expect(f.peakCombo).toBe(3);
+
+    // 119 idle ticks keeps combo alive; 120th idle tick resets combo to 0.
+    for (let i = 0; i < 119; i++) {
+      f.beast.cd = 999;
+      step(f, 0);
+    }
+    expect(f.combo).toBe(3);
+    f.beast.cd = 999;
+    step(f, 0);
+    expect(f.combo).toBe(0);
+    expect(f.peakCombo).toBe(3);
+
+    // Go <-> JS bit-identical telemetry parity on 30-second training_dummy rotation & live boss combat.
+    const run = (seed, setup, ticks) => {
+      const fight = createFight(seed, setup);
+      expect(fight).not.toBeNull();
+      for (let t = 0; t < ticks && !fight.over; t++) {
+        let move = 48;
+        if (t >= 70) {
+          if (t % 90 < 30) move = 0;
+          else if (t % 90 < 60) move = 32;
+          else move = 48;
+        }
+        let buttons = 0;
+        if (t >= 52 && t % 2 === 0) buttons |= BTN_ATTACK;
+        if (t >= 60 && t % 120 === 0) buttons |= BTN_SKILL;
+        if (t >= 180 && t % 180 === 0) buttons |= BTN_SWAP;
+        step(fight, pack(move, -1, buttons));
+      }
+      expect(fight.weaponDmg + fight.skillDmg + fight.beastDmg).toBe(
+        fight.dealt,
+      );
+      return {
+        summary: summary(fight),
+        weaponDmg: fight.weaponDmg,
+        skillDmg: fight.skillDmg,
+        beastDmg: fight.beastDmg,
+        hits: fight.hits,
+        combo: fight.combo,
+        peakCombo: fight.peakCombo,
+      };
+    };
+
+    expect(
+      run(
+        20260701,
+        {
+          cls: 'ranger',
+          skill: 'sword_rain',
+          weapons: ['chakram', 'staff'],
+          room: 'altar',
+          waves: [[{ foe: 'training_dummy', n: 1 }]],
+          mods: { damage: 60, haste: 20, regen: 80 },
+          beast: { kind: 'baihu', power: 80, stage: 2, resonance: true },
+        },
+        30 * 60,
+      ),
+    ).toEqual({
+      summary: {
+        tick: 1800,
+        hp: 110,
+        mp: 9614,
+        x: 40000,
+        y: 4200,
+        kills: 0,
+        stones: 0,
+        taken: 0,
+        dealt: 1224,
+        wave: 1,
+        foes: 1,
+        over: false,
+        won: false,
+        hash: 3927406084,
+      },
+      weaponDmg: 136,
+      skillDmg: 640,
+      beastDmg: 448,
+      hits: 47,
+      combo: 1,
+      peakCombo: 17,
+    });
+
+    expect(
+      run(
+        20260702,
+        {
+          cls: 'mage',
+          skill: 'meteor_fall',
+          weapons: ['whip', 'talisman'],
+          room: 'altar',
+          waves: [[{ foe: 'mirror_cultivator', n: 1 }]],
+          mods: { damage: 80, vigor: 200, regen: 60 },
+          beast: { kind: 'yuan', power: 70, stage: 1, resonance: true },
+        },
+        720,
+      ),
+    ).toEqual({
+      summary: {
+        tick: 161,
+        hp: 284,
+        mp: 9640,
+        x: 40000,
+        y: 4296,
+        kills: 1,
+        stones: 10,
+        taken: 21,
+        dealt: 438,
+        wave: 1,
+        foes: 0,
+        over: true,
+        won: true,
+        hash: 2190886173,
+      },
+      weaponDmg: 210,
+      skillDmg: 172,
+      beastDmg: 56,
+      hits: 10,
+      combo: 5,
+      peakCombo: 5,
+    });
+  });
+
   test('rejects an unknown class or room', () => {
     expect(
       createFight(1, { ...trialSetup('warrior'), cls: 'monk' }),
