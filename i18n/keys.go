@@ -276,6 +276,7 @@ const (
 	MsgGameWendaoRequestReused       = "game.wendao_request_reused"
 	MsgGameRequestReused             = "game.request_reused"
 	MsgGameWendaoTideChanged         = "game.wendao_tide_changed"
+	MsgGameWendaoElixirFull          = "game.wendao_elixir_full"
 	MsgGameWendaoStaleState          = "game.wendao_stale_state"
 	MsgGameWendaoBattleMoved         = "game.wendao_battle_moved"
 	MsgGameWendaoBoardChanged        = "game.wendao_board_changed"

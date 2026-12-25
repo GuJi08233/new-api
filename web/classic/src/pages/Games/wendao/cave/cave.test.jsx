@@ -232,6 +232,7 @@ function makeCaveInfo() {
     },
     elixir: {
       slots: [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3],
+      max_stack: 99,
       golden_max: 5,
       furnace_score: 5,
       stoke_bonus: 15,
@@ -1377,6 +1378,109 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
           row.findByProps({ className: 'cv-grade is-g2' }).children.join(''),
         ),
       ).toEqual([brewed, preview]);
+    },
+  );
+
+  test('丹囊只差一颗也要保留整炉，只有可能命中的品级才会阻止收丹', async () => {
+    const info = makeCaveInfo();
+    info.elixir.grade_high = 110;
+    info.elixir.recipes[0].yield = 2;
+    const hero = makeHero();
+    hero.furnace_slots = 2;
+    hero.furnaces = [
+      { ...hero.furnaces[0], score: 11 },
+      { ...hero.furnaces[0], start: 80, score: 10 },
+    ];
+    const actFn = mock();
+    const view = (stock) =>
+      wrap(
+        <Cave
+          info={info}
+          hero={{ ...hero, elixirs: { jingang: stock } }}
+          res={{ herb: 100 }}
+          now={250}
+          busy={false}
+          act={actFn}
+          focus={{ view: 'furnace' }}
+        />,
+      );
+    await act(async () => {
+      rendered = create(view([0, 0, 98]));
+    });
+    const [blocked, ready] = rendered.root.findAllByProps({
+      className: 'cv-brew is-done',
+    });
+    expect(blocked.findByType('button').props.disabled).toBe(true);
+    expect(blocked.findByType('button').children.join('')).toBe('已达上限');
+    expect(
+      blocked.findByProps({ className: 'cv-room-desc' }).children.join(''),
+    ).toContain('上品 98 + 2 > 99');
+    expect(ready.findByType('button').props.disabled).toBe(false);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'furnace-claim-all-btn' }),
+    ).toHaveLength(0);
+    const tab = rendered.root.findByProps({
+      'data-testid': 'cave-view-furnace',
+    });
+    expect(
+      tab.findByProps({ className: 'cv-view-badge na-tabular-nums' }).props
+        .children,
+    ).toBe(1);
+    await act(async () => {
+      ready.findByType('button').props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('collect', { index: 1 });
+
+    // 两炉单收都能放下，第一炉出中品时第二炉会保留。
+    await act(async () => {
+      rendered.update(view([0, 97, 0]));
+    });
+    const batch = rendered.root.findByProps({
+      'data-testid': 'furnace-claim-all-btn',
+    });
+    expect(batch.props.children).toBe('一键收丹（≤2）');
+  });
+
+  test.each([98, 99])(
+    '两炉九转金丹共享上品库存 %i，不能提示可收两炉',
+    async (have) => {
+      const info = makeCaveInfo();
+      info.elixir.recipes = [
+        { ...info.elixir.recipes[0], id: 'jiuzhuan', graded: false },
+      ];
+      const hero = makeHero();
+      hero.furnace_slots = 2;
+      hero.furnaces = [80, 100].map((start) => ({
+        ...hero.furnaces[0],
+        recipe: 'jiuzhuan',
+        start,
+      }));
+      hero.elixirs = { jiuzhuan: [99, 99, have] };
+      await act(async () => {
+        rendered = create(
+          wrap(
+            <Cave
+              info={info}
+              hero={hero}
+              res={{ herb: 100 }}
+              now={250}
+              busy={false}
+              focus={{ view: 'furnace' }}
+            />,
+          ),
+        );
+      });
+      const cards = rendered.root.findAllByProps({
+        className: 'cv-brew is-done',
+      });
+      expect(
+        cards.map((card) => card.findByType('button').props.disabled),
+      ).toEqual([have === 99, have === 99]);
+      expect(
+        rendered.root.findAllByProps({
+          'data-testid': 'furnace-claim-all-btn',
+        }),
+      ).toHaveLength(0);
     },
   );
 

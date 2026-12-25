@@ -119,6 +119,8 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameSectResources)
 	case errors.Is(err, wendao.ErrOutpostLevelChanged):
 		common.ApiErrorI18n(c, i18n.MsgGameOutpostLevelChanged)
+	case errors.Is(err, wendao.ErrFull):
+		common.ApiErrorI18n(c, i18n.MsgGameWendaoElixirFull)
 	case errors.Is(err, wendao.ErrUnavailable):
 		common.ApiErrorI18n(c, i18n.MsgGameSectUnavailable)
 	case errors.Is(err, wendao.ErrAction):

@@ -166,6 +166,42 @@ export function gradeOdds(score, rules) {
   return [100 - high - mid, mid, high];
 }
 
+// 单收只看当前库存。批收时同一丹方共用余量，随机品级可能让后面的炉子放不下。
+export function furnaceClaims(hero, rules, now) {
+  const maxStack = rules.max_stack ?? 99;
+  const planned = new Map();
+  let readyCount = 0;
+  let uncertain = false;
+  const brews = (hero.furnaces || []).map((brew) => {
+    const recipe = rules.recipes.find((r) => r.id === brew.recipe);
+    const canStoke =
+      !brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to;
+    const claim = { brew, recipe, canStoke, blocked: [] };
+    if (now < brew.end || !recipe) return claim;
+
+    const stock = hero.elixirs[recipe.id] || [0, 0, 0];
+    const odds = recipe.graded ? gradeOdds(brew.score, rules) : [0, 0, 100];
+    claim.blocked = [0, 1, 2].filter(
+      (grade) => odds[grade] > 0 && stock[grade] + recipe.yield > maxStack,
+    );
+    if (claim.blocked.length) return { ...claim, stock, maxStack };
+
+    const total = (planned.get(recipe.id) || 0) + recipe.yield;
+    if (!recipe.graded && stock[2] + total > maxStack) return claim;
+    if (
+      recipe.graded &&
+      total > recipe.yield &&
+      stock.some((n) => n + total > maxStack)
+    ) {
+      uncertain = true;
+    }
+    planned.set(recipe.id, total);
+    readyCount++;
+    return claim;
+  });
+  return { brews, readyCount, uncertain };
+}
+
 // 灵兽：种类的名字与招式说明(n 是这只灵兽现在的效果)，阶数，饵料与喂养。标识与 pkg/wendao/beast.go 一致。
 export const getBeastText = (t) => ({
   baihu: { name: t('白虎'), element: 0 },

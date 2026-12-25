@@ -190,6 +190,40 @@ func TestSanctumClaimAllElixirsAction(t *testing.T) {
 	// Calling again when only unfinished furnace remains -> ErrUnavailable.
 	_, err = save.HeroApply(HeroAction{Type: "claim_all_elixirs"}, 250, "2026-12-25", 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
+
+	t.Run("skip full and unfinished furnaces in place", func(t *testing.T) {
+		save := newBrewSave(t, 9)
+		h, s := save.Hero, save.Sect
+		h.Last = 200
+		h.Furnaces = []*Brew{
+			{Recipe: ElixirGolden, Fire: FireFierce, End: 100, Stoked: true},
+			{Recipe: ElixirGuard, Fire: FireGentle, End: 300},
+			{Recipe: ElixirTemper, Fire: FireSteady, End: 150},
+		}
+		blocked, pending := *h.Furnaces[0], *h.Furnaces[1]
+		h.Elixirs[ElixirGolden] = [3]int{0, 0, 99}
+		claim := HeroAction{Type: "claim_all_elixirs"}
+		rng := s.Rng
+		rng.Intn(100) // 只有淬体丹需要判定品质。
+
+		evs, err := save.HeroApply(claim, 200, "2026-12-25", 0)
+		require.NoError(t, err)
+		require.Len(t, evs, 1)
+		assert.Equal(t, "hero_elixir", evs[0].K)
+		assert.Equal(t, ElixirTemper, evs[0].S)
+		assert.Equal(t, 2, evs[0].N)
+		assert.Equal(t, []*Brew{&blocked, &pending}, h.Furnaces)
+		assert.Equal(t, rng, s.Rng)
+		assert.Equal(t, 1, h.Mastery[ElixirTemper])
+		assert.Zero(t, h.Mastery[ElixirGolden])
+
+		evs, err = save.HeroApply(claim, 200, "2026-12-25", 0)
+		require.ErrorIs(t, err, ErrFull)
+		assert.Empty(t, evs)
+		assert.Equal(t, []*Brew{&blocked, &pending}, h.Furnaces)
+		assert.Equal(t, rng, s.Rng)
+		assert.Zero(t, h.Mastery[ElixirGolden])
+	})
 }
 
 func TestSanctumFeedBeastBatch(t *testing.T) {

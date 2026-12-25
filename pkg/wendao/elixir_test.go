@@ -64,6 +64,100 @@ func TestBrewNeedsFurnaceAndTime(t *testing.T) {
 
 func sumGrades(stock [3]int) int { return stock[0] + stock[1] + stock[2] }
 
+func TestElixirCollectFullKeepsPaidBrew(t *testing.T) {
+	save := newBrewSave(t, 8)
+	h, s := save.Hero, save.Sect
+	s.Rare[RareLotus] = 2
+	brewAct(t, save, HeroAction{Type: "brew", Item: ElixirGolden, Fire: FireFierce}, 100)
+	require.Len(t, h.Furnaces, 1)
+	paid := *h.Furnaces[0]
+	stock := [3]int{0, 0, ElixirRulesOf().MaxStack}
+	require.Equal(t, 99, stock[GradeHigh])
+	h.Elixirs[ElixirGolden] = stock
+	h.Mastery[ElixirGolden] = 2
+	rng := s.Rng
+
+	evs, err := save.HeroApply(HeroAction{Type: "collect"}, paid.End, "d1", 0)
+	require.ErrorIs(t, err, ErrFull)
+	assert.Empty(t, evs)
+	assert.Equal(t, []*Brew{&paid}, h.Furnaces)
+	assert.Equal(t, stock, h.Elixirs[ElixirGolden])
+	assert.Equal(t, rng, s.Rng, "capacity must be checked before rolling for an explosion")
+	assert.Equal(t, 2, h.Mastery[ElixirGolden])
+}
+
+func TestElixirCollectRequiresWholeYieldForEveryPossibleGrade(t *testing.T) {
+	save := newBrewSave(t, 1)
+	h, s := save.Hero, save.Sect
+	// 品质分 10 时最高 109，离火阵再加 1 分就有 1% 的机会出上品。
+	h.Mastery[ElixirTemper] = 3
+	h.Furnaces = []*Brew{{Recipe: ElixirTemper, Fire: FireSteady, End: 100, ArrayScore: 1}}
+	brew := *h.Furnaces[0]
+	s.Rng = Rng{S: 28} // 下一次实际掷出 96，命中中品。
+	rng := s.Rng
+	collect := HeroAction{Type: "collect"}
+
+	for _, stock := range [][3]int{{0, 0, 98}, {0, 98, 0}} {
+		h.Elixirs[ElixirTemper] = stock
+		evs, err := save.HeroApply(collect, 100, "d1", 0)
+		require.ErrorIs(t, err, ErrFull)
+		assert.Empty(t, evs)
+		assert.Equal(t, []*Brew{&brew}, h.Furnaces)
+		assert.Equal(t, stock, h.Elixirs[ElixirTemper])
+		assert.Equal(t, rng, s.Rng)
+		assert.Equal(t, 3, h.Mastery[ElixirTemper])
+	}
+
+	// 腾出一颗的位置后，两颗都能入袋，不能重复领取。
+	brewAct(t, save, HeroAction{Type: "elixir", Item: ElixirTemper, Grade: GradeMid}, 100)
+	evs := brewAct(t, save, collect, 100)
+	assert.Equal(t, []Ev{{K: "hero_elixir", S: ElixirTemper, V: GradeMid, N: 2}}, evs)
+	assert.Equal(t, [3]int{0, 99, 0}, h.Elixirs[ElixirTemper])
+	assert.Equal(t, 4, h.Mastery[ElixirTemper])
+	assert.Empty(t, h.Furnaces)
+	_, err := save.HeroApply(collect, 100, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+}
+
+func TestElixirCollectIgnoresUnreachableGrade(t *testing.T) {
+	save := newBrewSave(t, 1)
+	h := save.Hero
+	h.Mastery[ElixirTemper] = 3
+	h.Furnaces = []*Brew{{Recipe: ElixirTemper, Fire: FireSteady, End: 100}}
+	h.Elixirs[ElixirTemper] = [3]int{0, 0, 99}
+	evs := brewAct(t, save, HeroAction{Type: "collect"}, 100)
+	assert.True(t, hasEv(evs, "hero_elixir"))
+	assert.Equal(t, 101, sumGrades(h.Elixirs[ElixirTemper]))
+	assert.Equal(t, 99, h.Elixirs[ElixirTemper][GradeHigh])
+}
+
+func TestElixirCollectAllRechecksCapacity(t *testing.T) {
+	save := newBrewSave(t, 9)
+	h := save.Hero
+	h.Last = 200
+	h.Furnaces = []*Brew{
+		{Recipe: ElixirGolden, Fire: FireSteady, End: 100},
+		{Recipe: ElixirGolden, Fire: FireGentle, Start: 10, End: 200, Stoked: true, ArrayScore: 5},
+	}
+	second := *h.Furnaces[1]
+	h.Elixirs[ElixirGolden] = [3]int{0, 0, 98}
+	claim := HeroAction{Type: "collect_all"}
+	want := []Ev{{K: "hero_elixir", S: ElixirGolden, N: 1, V: GradeHigh}}
+
+	assert.Equal(t, want, brewAct(t, save, claim, 200))
+	assert.Equal(t, [3]int{0, 0, 99}, h.Elixirs[ElixirGolden])
+	assert.Equal(t, 1, h.Mastery[ElixirGolden])
+	assert.Equal(t, []*Brew{&second}, h.Furnaces)
+
+	brewAct(t, save, HeroAction{Type: "elixir", Item: ElixirGolden, Grade: GradeHigh}, 200)
+	assert.Equal(t, want, brewAct(t, save, claim, 200))
+	assert.Empty(t, h.Furnaces)
+	assert.Equal(t, [3]int{0, 0, 99}, h.Elixirs[ElixirGolden])
+	assert.Equal(t, 2, h.Mastery[ElixirGolden])
+	_, err := save.HeroApply(claim, 200, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
 // 调火只能在炼到三分之一到三分之二之间调一次，品质分多 stokeBonus。
 func TestStokeWindow(t *testing.T) {
 	save := newBrewSave(t, 1)

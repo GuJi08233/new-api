@@ -42,7 +42,7 @@ import Beasts from './Beasts';
 import Forge from './Forge';
 import Furnace from './Furnace';
 import MeridianPanel from './MeridianPanel';
-import { getRoomText, roomEffect } from './text';
+import { furnaceClaims, getRoomText, roomEffect } from './text';
 import './cave.css';
 
 const ROOM_ICONS = {
@@ -437,11 +437,9 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
     if (VALID_VIEWS.has(focus?.view)) setView(focus.view);
   }, [focus?.view, focus?.seq]);
 
-  const furnaceAlertCount = (hero.furnaces || []).filter(
-    (brew) =>
-      now >= brew.end ||
-      (!brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to),
-  ).length;
+  const claims = furnaceClaims(hero, info.elixir, now);
+  const furnaceAlertCount =
+    claims.readyCount + claims.brews.filter(({ canStoke }) => canStoke).length;
   const maxBond = info?.beast?.max_bond ?? 100;
   const playableBeasts = (hero.beasts || []).filter(
     (beast) => !beast.hatch && !beast.played_today && beast.bond < maxBond,
@@ -504,6 +502,7 @@ const Cave = ({ info, hero, res, pills, rare, now, busy, act, focus }) => {
         <Furnace
           info={info}
           hero={hero}
+          claims={claims}
           res={res}
           rare={rare}
           now={now}

@@ -242,6 +242,7 @@ game.wendao_newer_save: "问道存档是更新版本的站点写的，这个版�
 game.wendao_request_reused: "这个请求编号已经用在另一次操作上了，请刷新页面再试"
 game.request_reused: "这个请求编号已经用在另一次操作上了，请刷新页面再试"
 game.wendao_tide_changed: "山河奇遇已过期或不匹配，请刷新后重新选择"
+game.wendao_elixir_full: "丹囊放不下整炉丹药，丹药已留在炉中，请腾出空间后再领取"
 game.wendao_stale_state: "操作已过期，请刷新页面后重新确认"
 game.wendao_battle_moved: "这一场已经在别的页面里往下打了，已换成最新的局面"
 game.outpost_level_changed: "下院升级目标缺失或已过期，请刷新后再试"

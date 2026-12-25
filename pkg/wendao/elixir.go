@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"errors"
 	"math"
 	"slices"
 )
@@ -10,6 +11,9 @@ import (
 //   - 调火：炼到三分之一到三分之二之间回来调一次火，品质更好；错过了也能照常出丹。
 //   - 品质按丹室等级、火候、调火与这张丹方炼成过几次(熟练)加一个随机数定，出炉时才揭晓。
 // 丹室每到 5 级、9 级多一座丹炉。丹的效果见 ElixirRecipes；只在历练(含问心阶)里生效，带不进九幽秘境，不发游戏币。
+
+// ErrFull 表示丹囊放不下整炉丹药，丹药仍留在炉中。
+var ErrFull = errors.New("wendao: not enough room for a full batch of elixirs")
 
 // 丹室的丹。
 const (
@@ -220,7 +224,18 @@ func (h *Hero) QualityScoreWithTide(s *Sect, b *Brew, now int64, day string) int
 	return h.QualityScoreWithSect(s, b, now) + TideAlchemyBonus(day)
 }
 
-// collect 收一炉炼好的丹：武火先看炸没炸炉，再按品质分加一个 0-99 的随机数定品级。
+func elixirGrade(score int) int {
+	switch {
+	case score >= gradeHigh:
+		return GradeHigh
+	case score >= gradeMid:
+		return GradeMid
+	default:
+		return GradeLow
+	}
+}
+
+// collect 收一炉炼好的丹：先确保整炉能入袋，再判定炸炉与品级。
 func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	if index < 0 || index >= len(h.Furnaces) {
 		return nil, ErrAction
@@ -229,7 +244,24 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	if now < b.End {
 		return nil, ErrUnavailable
 	}
-	recipe, _ := elixirRecipe(b.Recipe)
+	recipe, ok := elixirRecipe(b.Recipe)
+	if !ok || recipe.Yield <= 0 {
+		return nil, ErrAction
+	}
+	stock := h.Elixirs[b.Recipe]
+	score := 0
+	lowest, highest := GradeHigh, GradeHigh
+	if recipe.Graded {
+		score = h.QualityScoreWithTide(s, b, now, activeTideDay(h, s))
+		// 品级随总分递增，随机数 0 到 99 能命中两个端点之间的所有品级。
+		lowest, highest = elixirGrade(score), elixirGrade(score+99)
+	}
+	for grade := lowest; grade <= highest; grade++ {
+		if MaxElixirStack-stock[grade] < recipe.Yield {
+			return nil, ErrFull
+		}
+	}
+
 	spec, _ := fireSpec(b.Fire)
 	h.Furnaces = slices.Delete(h.Furnaces, index, index+1)
 	if spec.Explode > 0 && s.Rng.Chance(spec.Explode) {
@@ -237,41 +269,36 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	}
 	grade := GradeHigh
 	if recipe.Graded {
-		score := h.QualityScoreWithTide(s, b, now, activeTideDay(h, s)) + s.Rng.Intn(100)
-		switch {
-		case score >= gradeHigh:
-			grade = GradeHigh
-		case score >= gradeMid:
-			grade = GradeMid
-		default:
-			grade = GradeLow
-		}
+		grade = elixirGrade(score + s.Rng.Intn(100))
 	}
-	stock := h.Elixirs[b.Recipe]
-	made := min(recipe.Yield, MaxElixirStack-stock[grade])
-	stock[grade] += made
+	stock[grade] += recipe.Yield
 	h.Elixirs[b.Recipe] = stock
 	h.Mastery[b.Recipe] = min(h.Mastery[b.Recipe]+1, masteryMax)
-	return []Ev{{K: "hero_elixir", S: b.Recipe, N: made, V: grade}}, nil
+	return []Ev{{K: "hero_elixir", S: b.Recipe, N: recipe.Yield, V: grade}}, nil
 }
 
-// collectAll 一次收完所有已到出炉时间的丹炉（供 collect_all / claim_all_elixirs 共用）；
-// 保留与单炉收取完全一致的炸炉、品质、熟练度与事件逻辑；没有可收的炉子时返回 ErrUnavailable。
+// collectAll 逐炉按最新库存收丹，跳过未熟和放不下的炉子。只有全部已熟炉都放不下时才返回 ErrFull。
 func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
 	var evs []Ev
+	emptyErr := ErrUnavailable
 	for i := 0; i < len(h.Furnaces); {
 		if now < h.Furnaces[i].End {
 			i++
 			continue
 		}
 		got, err := h.collect(s, i, now)
+		if err == ErrFull {
+			emptyErr = ErrFull
+			i++
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
 		evs = append(evs, got...)
 	}
 	if len(evs) == 0 {
-		return nil, ErrUnavailable
+		return nil, emptyErr
 	}
 	return evs, nil
 }
@@ -364,13 +391,15 @@ type ElixirRules struct {
 	GradeMid     int            `json:"grade_mid"`
 	GradeHigh    int            `json:"grade_high"`
 	GoldenMax    int            `json:"golden_max"`
+	MaxStack     int            `json:"max_stack"`
 	Slots        []int          `json:"slots"`
 }
 
 // ElixirRulesOf 返回炼丹的规则；Slots[L] 是丹室 L 级有几座丹炉。
 func ElixirRulesOf() ElixirRules {
 	rules := ElixirRules{Recipes: ElixirRecipes, Fires: Fires, StokeBonus: stokeBonus, FurnaceScore: furnaceScore,
-		MasteryScore: masteryScore, MasteryMax: masteryMax, GradeMid: gradeMid, GradeHigh: gradeHigh, GoldenMax: GoldenMax}
+		MasteryScore: masteryScore, MasteryMax: masteryMax, GradeMid: gradeMid, GradeHigh: gradeHigh,
+		GoldenMax: GoldenMax, MaxStack: MaxElixirStack}
 	for level := 0; level <= MaxRoomLevel; level++ {
 		rules.Slots = append(rules.Slots, FurnaceSlots(level))
 	}

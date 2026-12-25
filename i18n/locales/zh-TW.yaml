@@ -242,6 +242,7 @@ game.wendao_newer_save: "問道存檔是更新版本的站點寫的，這個版�
 game.wendao_request_reused: "這個請求編號已經用在另一次操作上了，請重新整理頁面再試"
 game.request_reused: "這個請求編號已經用在另一次操作上了，請重新整理頁面再試"
 game.wendao_tide_changed: "山河奇遇已過期或不相符，請重新整理後再選擇"
+game.wendao_elixir_full: "丹囊放不下整爐丹藥，丹藥已留在爐中，請騰出空間後再領取"
 game.wendao_stale_state: "操作已過期，請重新整理頁面後再次確認"
 game.wendao_battle_moved: "這一場已經在別的頁面裡往下打了，已換成最新的局面"
 game.outpost_level_changed: "下院升級目標缺失或已過期，請重新整理後再試"

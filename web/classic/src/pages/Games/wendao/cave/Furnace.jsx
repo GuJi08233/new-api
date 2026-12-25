@@ -49,14 +49,13 @@ const Odds = ({ score, rules }) => {
 };
 
 // 一座正在炼的丹炉：进度、调火时机、出炉。
-const BrewCard = ({ brew, index, now, rules, text, busy, act }) => {
+const BrewCard = ({ claim, index, now, rules, text, busy, act }) => {
   const { t } = useTranslation();
   const fires = getFireText(t);
-  const recipe = rules.recipes.find((r) => r.id === brew.recipe);
+  const { brew, recipe, canStoke, stock, blocked, maxStack } = claim;
+  const grades = getGradeNames(t);
   const done = now >= brew.end;
   const progress = (now - brew.start) / Math.max(brew.end - brew.start, 1);
-  const canStoke =
-    !brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to;
   let stokeLine;
   if (brew.stoked)
     stokeLine = t('已调火，品质 +{{n}}', { n: rules.stoke_bonus });
@@ -79,7 +78,17 @@ const BrewCard = ({ brew, index, now, rules, text, busy, act }) => {
             {fires[brew.fire]?.name}
           </span>
         </div>
-        {done ? (
+        {done && blocked.length > 0 ? (
+          <p className='cv-room-desc'>
+            {t('丹囊')} ·{' '}
+            {blocked
+              .map(
+                (grade) =>
+                  `${grades[grade]} ${stock[grade]} + ${recipe.yield} > ${maxStack}`,
+              )
+              .join(' · ')}
+          </p>
+        ) : done ? (
           <p className='cv-room-effect'>{t('丹已炼成，开炉看品质')}</p>
         ) : (
           <>
@@ -96,10 +105,10 @@ const BrewCard = ({ brew, index, now, rules, text, busy, act }) => {
             <Button
               size='small'
               theme='solid'
-              disabled={busy}
+              disabled={busy || blocked.length > 0}
               onClick={() => act('collect', { index })}
             >
-              {t('开炉取丹')}
+              {blocked.length ? t('已达上限') : t('开炉取丹')}
             </Button>
           ) : (
             <Button
@@ -117,7 +126,7 @@ const BrewCard = ({ brew, index, now, rules, text, busy, act }) => {
 };
 
 // 丹室：正在炼的几炉、丹方(选火候开炉)与炼好的丹(服用)。
-const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
+const Furnace = ({ info, hero, claims, res, rare, now, busy, act }) => {
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
@@ -136,7 +145,7 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   );
   const buffs = Object.entries(hero.buffs);
   const qiCooling = hero.qi_ready > now;
-  const readyCount = hero.furnaces.filter((brew) => now >= brew.end).length;
+  const { brews, readyCount, uncertain } = claims;
 
   // 服下带持续场次的丹药时若已有同类药力，先确认覆盖，避免误把上品盖成下品。
   const takeElixir = (recipe, grade) => {
@@ -234,15 +243,17 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
                 disabled={busy}
                 onClick={() => act('claim_all_elixirs')}
               >
-                {t('一键收取全部丹炉 ({{n}})', { n: readyCount })}
+                {uncertain
+                  ? t('一键收丹（{{n}}）', { n: `≤${readyCount}` })
+                  : t('一键收取全部丹炉 ({{n}})', { n: readyCount })}
               </Button>
             </div>
           )}
           <div className='cv-brews'>
-            {hero.furnaces.map((brew, index) => (
+            {brews.map((claim, index) => (
               <BrewCard
-                key={`${brew.recipe}-${brew.start}`}
-                brew={brew}
+                key={`${claim.brew.recipe}-${claim.brew.start}`}
+                claim={claim}
                 index={index}
                 now={now}
                 rules={rules}
