@@ -73,6 +73,7 @@ const DAO_CARD_KEYS = [
   'wendao.daoCard.contribution',
   'wendao.daoCard.shareAffiliation',
 ];
+const BUILD_GUIDE_PREFIX = 'wendao.buildGuide.';
 
 const skipWhitespace = (source, index) => {
   while (/\s/.test(source[index] ?? '')) {
@@ -306,6 +307,31 @@ describe('Round 10 spirit beast patrol locale invariants', () => {
         } else if (lang !== 'zh-CN' && lang !== 'zh-TW') {
           expect(locales[lang][key]).not.toMatch(/[\u4e00-\u9fff]/);
         }
+      }
+    }
+  });
+});
+
+describe('Round 12 Combat Build Guide locale invariants', () => {
+  test('all seven locales expose the same non-empty build guide keys', () => {
+    const locales = Object.fromEntries(
+      LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+    );
+    const keys = Object.keys(locales.en).filter((key) =>
+      key.startsWith(BUILD_GUIDE_PREFIX),
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    for (const lang of LOCALES) {
+      const localeKeys = Object.keys(locales[lang]).filter((key) =>
+        key.startsWith(BUILD_GUIDE_PREFIX),
+      );
+      expect([...localeKeys].sort()).toEqual([...keys].sort());
+      for (const key of keys) {
+        expect(typeof locales[lang][key]).toBe('string');
+        expect(locales[lang][key].trim().length).toBeGreaterThan(0);
+        expect(interpolationVariables(locales[lang][key])).toEqual(
+          interpolationVariables(locales.en[key]),
+        );
       }
     }
   });

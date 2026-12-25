@@ -33,6 +33,7 @@ import {
   Gem,
   Lock,
   Mountain,
+  ScrollText,
   Shield,
   Sparkles,
   Swords,
@@ -51,6 +52,7 @@ import { playSound } from '../../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../../dungeon/parts';
 import { SectTextProvider, useSectText } from '../../sect/parts';
 import PhoneSheet, { PhoneOverlay } from '../Sheet';
+import BuildGuidePanel from '../doufa/BuildGuidePanel';
 import DoufaPractice from '../doufa';
 import { encodeInputs } from '../doufa/engine';
 import { getSkillNames, getWeaponNames } from '../doufa/text';
@@ -146,6 +148,7 @@ const JourneyPage = () => {
   const [nodeSheetOpen, setNodeSheetOpen] = useState(false);
   const [subSheet, setSubSheet] = useState(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [buildGuideOpen, setBuildGuideOpen] = useState(false);
   const [practiceSource, setPracticeSource] = useState(null);
   const [workbenchTrial, setWorkbenchTrial] = useState(null);
   // The gear sheet unmounts during practice. Restore only local selections on return.
@@ -180,6 +183,7 @@ const JourneyPage = () => {
     setNodeSheetOpen(false);
     setPracticeOpen(false);
     setPracticeSource(null);
+    setBuildGuideOpen(false);
   }, [isActive]);
 
   // 若统一 Store 尚未完成首次主角/游历同步则主动触发一次，避免重复轮询或请求 /hero。
@@ -1014,6 +1018,20 @@ const JourneyPage = () => {
 
               <button
                 type='button'
+                className='jn-dock-btn'
+                data-testid='journey-action-build-guide'
+                onClick={() => setBuildGuideOpen(true)}
+              >
+                <span className='jn-dock-icon'>
+                  <ScrollText size={16} aria-hidden />
+                </span>
+                <span className='jn-dock-label'>
+                  {t('wendao.buildGuide.shortTitle')}
+                </span>
+              </button>
+
+              <button
+                type='button'
                 className='jn-dock-btn jn-dock-arms'
                 data-testid='journey-action-arms'
                 onClick={() => {
@@ -1187,6 +1205,26 @@ const JourneyPage = () => {
                 <Spin spinning />
               </div>
             )}
+          </PhoneSheet>
+          <PhoneSheet
+            open={buildGuideOpen && !hasImmersive}
+            title={t('wendao.buildGuide.heading')}
+            sheetId='journey-build-guide'
+            fullHeight
+            onClose={() => setBuildGuideOpen(false)}
+          >
+            <BuildGuidePanel
+              hero={hero}
+              onGoCave={() => {
+                setBuildGuideOpen(false);
+                go?.({ part: 'cave', view: 'forge' });
+              }}
+              onGoPractice={() => {
+                setBuildGuideOpen(false);
+                setPracticeSource('build-guide');
+                setPracticeOpen(true);
+              }}
+            />
           </PhoneSheet>
           <PhoneSheet
             open={Boolean(pendingFirstFight) && !hasImmersive}
