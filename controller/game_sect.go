@@ -225,6 +225,124 @@ func decodeGardenBrewAction(raw []byte) (wendao.Action, bool) {
 	return wendao.Action{Type: "garden_brew", ExpectedDay: expectedDay, RequestId: requestID, Ratios: ratios}, true
 }
 
+// 鉴宝独立于旧版经营动作。先校验完整 JSON，再逐个核对原始键，拒绝大小写别名、
+// 转义后同名的键、显式 null 和落刀时夹带的探查手法。
+func decodeMarketAppraiseAction(raw []byte) (wendao.MarketAppraiseAction, bool) {
+	var a wendao.MarketAppraiseAction
+	if common.Unmarshal(raw, &a) != nil || !a.Valid() {
+		return a, false
+	}
+	if id, ok := normalizeGameRequestId(a.RequestID); !ok || id != a.RequestID {
+		return a, false
+	}
+	seen := make(map[string]bool, 5)
+	valid := true
+	gjson.ParseBytes(raw).ForEach(func(k, v gjson.Result) bool {
+		switch k.Str {
+		case "action", "slot", "expected_day", "request_id":
+		case "method":
+			valid = a.Action == "probe"
+		default:
+			valid = false
+		}
+		valid = valid && !seen[k.Str] && v.Type != gjson.Null
+		seen[k.Str] = true
+		return valid
+	})
+	return a, valid
+}
+
+func actSectMarketAppraise(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, gameRequestMaxBytes))
+	req, ok := decodeMarketAppraiseAction(raw)
+	userID := c.GetInt("id")
+	if err != nil || !ok || userID <= 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	payload := req
+	payload.RequestID = ""
+	sum, err := wendaoRequestSum("sect/market/appraise", payload)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	var now int64
+	var current *wendao.Save
+	var receipt *wendao.Receipt
+	_, err = model.UpdateGameSaveWithSessions(userID, wendao.SaveKey, nil, 0, func(data string, _ []*model.GameSession, level int) (string, error) {
+		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			now = wendaoNow().Unix()
+			if save.Sect == nil || !save.Sect.IsFounded() {
+				return wendao.ErrUnavailable
+			}
+			current = save
+			save.Sect.AllianceLevel = level
+			if err := save.Admit(req.RequestID, sum, now); err != nil {
+				if errors.Is(err, wendao.ErrReplayed) {
+					receipt = save.MarketAppraiseReceipt(req, now)
+					if receipt == nil {
+						return wendao.ErrStaleState
+					}
+				}
+				return err
+			}
+			if err := advanceWendaoActivityClock(save, now); err != nil {
+				return err
+			}
+			save.TickHero(now)
+			result, events, err := save.ApplyMarketAppraise(userID, req, now)
+			if err != nil {
+				return err
+			}
+			receipt = save.Receipt(req.RequestID)
+			receipt.MarketAppraise, receipt.MarketAppraiseEvents = result, events
+			return nil
+		})
+	})
+	replayed := errors.Is(err, wendao.ErrReplayed)
+	if err != nil && !replayed {
+		respondSectError(c, err)
+		return
+	}
+	if replayed && (current == nil || current.Sect == nil || receipt == nil || receipt.MarketAppraise == nil) {
+		respondSectError(c, wendao.ErrStaleState)
+		return
+	}
+	if replayed {
+		// 只预览当前宗门，不写回。昨日收据与今日新盘分开返回。
+		rollWendaoDailyAt(current, now)
+		current.Sect.Tick(now)
+		current.TickHero(now)
+	}
+	current.Sect.RollHaggleBooth(userID, now)
+	sect := current.Sect.ViewForUser(userID, now)
+	if req.Action == "probe" && receipt.MarketAppraise != nil && sect.MarketAppraise != nil &&
+		sect.MarketAppraise.Day == receipt.MarketAppraise.Day {
+		// A probe replay can arrive after the opening request has settled. Do
+		// not let the current completed view turn that probe response into a
+		// grade disclosure. The stored prefix is the complete public snapshot
+		// for the probed step, while the permanent count and seals stay current.
+		public := *sect.MarketAppraise
+		public.MarketAppraiseResult = *receipt.MarketAppraise
+		public.MarketAppraiseResult.Probes = slices.Clone(receipt.MarketAppraise.Probes)
+		public.Full = false
+		sect.MarketAppraise = &public
+	}
+	events := receipt.MarketAppraiseEvents
+	if events == nil {
+		events = []wendao.Ev{}
+	}
+	common.ApiSuccess(c, gin.H{
+		"sect": sect, "market_appraise_result": receipt.MarketAppraise,
+		"events": events, "replayed": replayed,
+	})
+}
+
 // ensureStorehouse 在还没有储物处时给主角一个(散修的储物处：没有主殿与弟子)。开宗立派另走 path 接口。
 func ensureStorehouse(save *wendao.Save, now int64) error {
 	if save.Sect != nil {

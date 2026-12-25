@@ -162,11 +162,12 @@ type View struct {
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
 	SpiritSpring   SpiritSpringView  `json:"spirit_spring"`
 	// 师徒传功每日限次与最近三条师门箴言。
-	MentorTeaching MentorTeachingView `json:"mentor_teaching"`
-	HaggleBooth    *HaggleBoothView   `json:"haggle_booth,omitempty"`
-	DaoRiddle      *DaoRiddleView     `json:"dao_riddle,omitempty"`
-	MeritStele     *MeritSteleView    `json:"merit_stele,omitempty"`
-	DiscipleStudy  DiscipleStudyView  `json:"disciple_study"`
+	MentorTeaching MentorTeachingView  `json:"mentor_teaching"`
+	HaggleBooth    *HaggleBoothView    `json:"haggle_booth,omitempty"`
+	MarketAppraise *MarketAppraiseView `json:"market_appraise,omitempty"`
+	DaoRiddle      *DaoRiddleView      `json:"dao_riddle,omitempty"`
+	MeritStele     *MeritSteleView     `json:"merit_stele,omitempty"`
+	DiscipleStudy  DiscipleStudyView   `json:"disciple_study"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
 	CourtyardThemes SectThemeView      `json:"courtyard_themes"`
 	AlchemyHearth   *AlchemyHearthView `json:"alchemy_hearth,omitempty"`
@@ -180,6 +181,9 @@ func (s *Sect) ViewForUser(userId int, now int64) View {
 	if v.Founded {
 		v.AlchemyHearth = s.AlchemyHearthView(userId, now)
 		v.GardenBrew = s.GardenBrewView(userId, now)
+		if userId > 0 {
+			v.MarketAppraise = s.MarketAppraiseView(now)
+		}
 	}
 	return v
 }

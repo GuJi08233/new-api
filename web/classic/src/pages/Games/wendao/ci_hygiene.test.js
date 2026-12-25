@@ -168,6 +168,8 @@ test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
     'sect/GardenAlmanacPanel.jsx',
     'sect/GardenWardCard.jsx',
     'sect/GardenBrewCard.jsx',
+    'sect/MarketAppraiseCard.jsx',
+    'sect/market_appraise.test.jsx',
     'sect/AllianceAstrolabePanel.jsx',
     'sect/Alliance.jsx',
     'sect/AllianceVaultGuide.jsx',
@@ -248,14 +250,15 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 });
 
 test.each([
-  ['world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
-  ['world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
-  ['cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
-  ['journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
+  ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
+  ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
+  ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
+  ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
+  ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
   (dir, component, name, selector) => {
-    const folder = join(games, 'wendao', dir);
+    const folder = join(games, dir);
     for (const file of [`${component}.jsx`, `${name}.test.jsx`]) {
       const code = readFileSync(join(folder, file), 'utf8');
       expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
@@ -273,6 +276,13 @@ test.each([
             1,
           )[0] + '*/';
         expect(code, file).toStartWith(header);
+        expect(code, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+        expect(code, file).not.toMatch(
+          /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\b/,
+        );
+      }
+      if (component === 'MarketAppraiseCard') {
+        expect(code, file).toContain('support@quantumnous.com');
         expect(code, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
         expect(code, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\b/,

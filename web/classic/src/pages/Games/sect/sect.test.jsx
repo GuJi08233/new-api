@@ -1906,6 +1906,83 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('鉴宝沿用坊市收据，心跳不重绘，跨日撤下旧盘且只同步一次', async () => {
+    const day = '2026-12-25';
+    const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    const sect = makeSect({
+      haggle_booth: { day, items: [] },
+      market_appraise: {
+        day,
+        probes: [],
+        done: false,
+        count: 0,
+        milestones: [1, 3, 7, 21].map((at) => ({ at, lit: false })),
+      },
+    });
+    const { value } = makeShell();
+    const onSect = mock();
+    const post = async (url, body, send) =>
+      (await send(url, body, i18n.t.bind(i18n))).data;
+    const page = (now) =>
+      wrap(
+        <Market
+          sect={sect}
+          now={now}
+          busy={false}
+          post={post}
+          onSect={onSect}
+        />,
+        value,
+      );
+    let tree;
+    try {
+      await act(async () => {
+        tree = create(page(midnight - 2));
+      });
+      act(() =>
+        tree.root
+          .findByProps({ className: 'sc-appraise-toggle' })
+          .props.onClick(),
+      );
+      const table = () =>
+        tree.root.findByProps({ className: 'sc-appraise-table' });
+      const initial = table().props;
+      act(() => tree.update(page(midnight - 1)));
+      expect(table().props).toBe(initial);
+      const probe = () =>
+        table()
+          .findByProps({ className: 'sc-appraise-actions' })
+          .findAllByType('button')[0];
+      postSpy.mockRejectedValueOnce({ response: { status: 429 } });
+      await act(async () => probe().props.onClick());
+      expect(onSect).not.toHaveBeenCalled();
+      await act(async () => probe().props.onClick());
+      expect(postSpy).toHaveBeenCalledTimes(2);
+      const [url, body] = postSpy.mock.calls[0];
+      expect(url).toBe('/api/game/wendao/sect/market/appraise');
+      expect(body).toEqual({
+        action: 'probe',
+        method: 'weigh',
+        expected_day: day,
+        slot: 0,
+        request_id: expect.any(String),
+      });
+      expect(body.request_id.length).toBeGreaterThan(0);
+      expect(postSpy.mock.calls[1][1]).toEqual(body);
+      expect(onSect).toHaveBeenCalledTimes(1);
+      value.syncSectState.mockClear();
+      act(() => tree.update(page(midnight)));
+      act(() => tree.update(page(midnight + 1)));
+      expect(
+        tree.root.findAllByProps({ className: 'sc-appraise' }),
+      ).toHaveLength(0);
+      expect(value.syncSectState).toHaveBeenCalledTimes(1);
+      expect(postSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('万宝阁完整显示挂单总价、快捷定价、实收、抽成与成交金额', async () => {
     const prices = [99_999, 1_000_000, 1_049_999, 10_000_000];
     marketView.listings = prices.map((price, index) => ({

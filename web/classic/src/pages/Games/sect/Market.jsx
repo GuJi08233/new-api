@@ -37,6 +37,7 @@ import {
 import { playSound } from '../common/sound';
 import { useWendao } from '../wendao/store';
 import HaggleBoothPanel from './HaggleBoothPanel';
+import MarketAppraiseCard from './MarketAppraiseCard';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
 
 // 货物分类：资源(herb/ore/essence)、丹药(pill_*)、灵药(rare_*)。
@@ -290,13 +291,22 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const loadSeqRef = useRef(0);
   const queryRef = useRef({ goods: '', page: 0 });
   const pendingReceipts = useRef(new Map());
-  const boothDay = sect.haggle_booth?.day;
+  const nowRef = useRef(sharedNow ?? view?.now);
+  const mountedRef = useRef(true);
+  nowRef.current = sharedNow ?? view?.now;
+  const booth = sect.haggle_booth;
+  const boothDay = booth?.day;
+  const appraisal = sect.founded && sect.market_appraise;
+  const dayStart = appraisal && Date.parse(appraisal.day) / 1000;
+  const appraisalExpired = Boolean(
+    appraisal && (now < dayStart || now >= dayStart + 86400),
+  );
   const boothExpired =
     sect.founded && (!boothDay || now >= Date.parse(boothDay) / 1000 + 86400);
   const syncSectState = shell?.syncSectState;
   useEffect(() => {
-    if (boothExpired && !busy) syncSectState?.();
-  }, [boothExpired, busy, syncSectState]);
+    if ((boothExpired || appraisalExpired) && !busy) syncSectState?.();
+  }, [boothExpired, appraisalExpired, busy, syncSectState]);
 
   const load = useCallback(
     async (query = queryRef.current) => {
@@ -325,6 +335,12 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
     [t],
   );
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
     load();
     return () => {
       loadSeqRef.current++;
@@ -342,38 +358,73 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
     load();
   }, [writeDisabled, load, now, view]);
   useEffect(() => {
-    gameGet('/api/game/wendao/sect/garden/neighbors', t).then((response) =>
-      setFriends(response.data?.neighbors || []),
-    );
+    let active = true;
+    gameGet('/api/game/wendao/sect/garden/neighbors', t).then((response) => {
+      if (active) setFriends(response.data?.neighbors || []);
+    });
+    return () => {
+      active = false;
+    };
   }, [t]);
 
   // 父页的 post 只返回 data，在它处理错误前按玩家、操作和原参数保存未决收据。
-  const sendMarketRequest = async (url, body, translate) => {
-    // 丢包后若只读同步已确认上一轮降价，同一摊的下一轮试探须换新收据。
-    const patience =
-      body.action === 'haggle_bid'
-        ? sect.haggle_booth.items[body.slot].patience
-        : undefined;
-    const key = JSON.stringify([view.self, url, body, patience]);
-    const pending = pendingReceipts.current;
-    const receipt = pending.get(key) || { current: null };
-    pending.set(key, receipt);
-    const requestId = requestReceiptFor(receipt, key);
-    const response = await gamePostOnce(
-      url,
-      { ...body, request_id: requestId },
-      translate,
-    );
-    // 空响应既没有确认状态，也没有明确拒绝，手动重试仍须使用同一张收据。
-    if (!response.data && !response.error) {
-      return { error: translate('网络异常，请稍后重试'), network: true };
-    }
-    if (!response.auth && !response.limited) {
-      settleRequestReceipt(receipt, response);
-      if (!receipt.current) pending.delete(key);
-    }
-    return response;
-  };
+  const self = view?.self;
+  const sendMarketRequest = useCallback(
+    async (url, body, translate) => {
+      // 丢包后若只读同步已确认上一轮降价，同一摊的下一轮试探须换新收据。
+      const patience =
+        body.action === 'haggle_bid'
+          ? booth.items[body.slot].patience
+          : undefined;
+      const key = JSON.stringify([self, url, body, patience]);
+      const pending = pendingReceipts.current;
+      const receipt = pending.get(key) || { current: null };
+      pending.set(key, receipt);
+      const requestId = requestReceiptFor(receipt, key);
+      const response = await gamePostOnce(
+        url,
+        { ...body, request_id: requestId },
+        translate,
+      );
+      // 空响应既没有确认状态，也没有明确拒绝，手动重试仍须使用同一张收据。
+      if (!response.data && !response.error) {
+        return { error: translate('网络异常，请稍后重试'), network: true };
+      }
+      if (!response.auth && !response.limited) {
+        settleRequestReceipt(receipt, response);
+        if (!receipt.current) pending.delete(key);
+      }
+      return response;
+    },
+    [booth, self],
+  );
+
+  const appraise = useCallback(
+    async (body) => {
+      const data = await post(
+        '/api/game/wendao/sect/market/appraise',
+        body,
+        sendMarketRequest,
+      );
+      if (!mountedRef.current) return;
+      if (!data?.sect) {
+        syncSectState?.();
+        return;
+      }
+      const responseDay = data.sect.market_appraise?.day;
+      const liveNow = nowRef.current;
+      const liveDay =
+        Number.isFinite(liveNow) && liveNow > 0
+          ? new Date(liveNow * 1000).toISOString().slice(0, 10)
+          : null;
+      if (responseDay && liveDay && responseDay !== liveDay) {
+        syncSectState?.();
+        return;
+      }
+      onSect(data.sect);
+    },
+    [post, sendMarketRequest, syncSectState, onSect],
+  );
 
   const haggle = async (action, fields) => {
     if (writeDisabled || boothExpired) return;
@@ -494,6 +545,14 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   return (
     <div className='sc-market'>
       {notice}
+      {appraisal && !appraisalExpired && (
+        <MarketAppraiseCard
+          key={appraisal.day}
+          view={appraisal}
+          busy={writeDisabled}
+          onAction={appraise}
+        />
+      )}
       <HaggleBoothPanel
         sect={sect}
         busy={writeDisabled || boothExpired}

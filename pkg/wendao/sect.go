@@ -217,11 +217,12 @@ type Sect struct {
 	GardenWardCount int               `json:"garden_ward_count,omitempty"`
 	// GardenBrew keeps only the public daily prefix. The target is derived from
 	// the player id and UTC date and is never persisted before the puzzle ends.
-	GardenBrewDay      string             `json:"garden_brew_day,omitempty"`
-	GardenBrewDone     bool               `json:"garden_brew_done,omitempty"`
-	GardenBrewAttempts []GardenBrewRecord `json:"garden_brew_attempts,omitempty"`
-	GardenBrewReward   *GardenBrewReward  `json:"garden_brew_reward,omitempty"`
-	GardenBrewCount    int                `json:"garden_brew_count,omitempty"`
+	GardenBrewDay      string               `json:"garden_brew_day,omitempty"`
+	GardenBrewDone     bool                 `json:"garden_brew_done,omitempty"`
+	GardenBrewAttempts []GardenBrewRecord   `json:"garden_brew_attempts,omitempty"`
+	GardenBrewReward   *GardenBrewReward    `json:"garden_brew_reward,omitempty"`
+	GardenBrewCount    int                  `json:"garden_brew_count,omitempty"`
+	MarketAppraise     *MarketAppraiseState `json:"market_appraise,omitempty"`
 	// Daily 是今天的功课。主角身份、洞府和当日契约决定的抽取条件不存档。
 	Daily          Daily `json:"daily"`
 	hasHero        bool
@@ -440,6 +441,7 @@ func (s *Sect) normalize() error {
 	}
 	s.normalizeGarden()
 	s.normalizeGardenBrew()
+	s.normalizeMarketAppraise()
 	return nil
 }
 

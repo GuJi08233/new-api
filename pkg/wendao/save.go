@@ -74,12 +74,13 @@ type Save struct {
 	AbyssLoot LootDay `json:"abyss_loot"`
 	// Receipts 是最近做过的几次操作的请求收据，重发同一次请求时不做第二遍，见 Admit。
 	Receipts []Receipt `json:"receipts,omitempty"`
-	// 通用窗口淘汰的古碑、观星、罗盘与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	// 通用窗口淘汰的每日小游戏收据保留至次日 UTC 结束，每种玩法每天最多四张。
 	StarObservatoryArchive []Receipt `json:"star_observatory_archive,omitempty"`
 	ForgeTemperArchive     []Receipt `json:"forge_temper_archive,omitempty"`
 	RealmCompassArchive    []Receipt `json:"realm_compass_archive,omitempty"`
 	SteleCipherArchive     []Receipt `json:"stele_cipher_archive,omitempty"`
 	GardenBrewArchive      []Receipt `json:"garden_brew_archive,omitempty"`
+	MarketAppraiseArchive  []Receipt `json:"market_appraise_archive,omitempty"`
 	// Seen 是最近一次可见页面心跳；Back 是这一次长时间离开后回来的结算说明，见 Resume。
 	Seen int64         `json:"seen,omitempty"`
 	Back *ReturnReport `json:"back,omitempty"`
@@ -139,7 +140,8 @@ func ParseSave(data string) (*Save, error) {
 			var fieldErr *json.UnmarshalTypeError
 			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
 				strings.Contains(fieldErr.Field, "forge_temper") ||
-				strings.Contains(fieldErr.Field, "star_observatory")) {
+				strings.Contains(fieldErr.Field, "star_observatory") ||
+				strings.Contains(fieldErr.Field, "market_appraise")) {
 				return nil, ErrStaleState
 			}
 			return nil, err
@@ -156,6 +158,7 @@ func ParseSave(data string) (*Save, error) {
 		if err := save.Sect.normalize(); err != nil {
 			return nil, err
 		}
+		save.normalizeMarketAppraiseReceipt()
 	}
 	if save.Hero != nil {
 		if save.Hero.Last < 0 {

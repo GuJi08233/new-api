@@ -23,6 +23,7 @@ const (
 
 func registerSectMarketRoutes(group *gin.RouterGroup) {
 	group.GET("", middleware.GamePollRateLimit("sect-market"), getSectMarket)
+	group.POST("/appraise", middleware.GameActionRateLimit("sect-market-appraise"), actSectMarketAppraise)
 	group.POST("/list", middleware.GamePlayRateLimit("sect-market"), listSectMarket)
 	group.POST("/cancel", middleware.GamePlayRateLimit("sect-market"), cancelSectMarket)
 	group.POST("/buy", middleware.GamePlayRateLimit("sect-market"), buySectMarket)

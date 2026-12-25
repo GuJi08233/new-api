@@ -6820,3 +6820,67 @@ test('Round 24-CE localizes every outpost advisor label beyond the protected gam
     }
   }
 });
+
+test('Market appraisal covers every tool, clue, grade and permanent seal in seven languages', () => {
+  const prefix = 'wendao.marketAppraise.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/MarketAppraiseCard.jsx'),
+    'utf8',
+  );
+  const expected = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](wendao\.marketAppraise\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const tools = ['weigh', 'sense', 'tap'];
+  for (const [kind, names] of Object.entries({
+    method: tools,
+    hint: tools,
+    clue: ['heavier', 'lighter', 'brighter', 'dimmer', 'clear', 'dull'],
+    grade: ['supreme', 'fine', 'common'],
+    seal: [1, 3, 7, 21],
+  })) {
+    for (const name of names) expected.add(prefix + kind + '.' + name);
+  }
+  expect(expected.size).toBe(46);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const ordered = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(ordered)).toEqual(expected);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(ordered);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').replace(/\bUTC\b/g, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]|wendao\./);
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(/[ぁ-んァ-ン]/);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵鉴宝费开余级择铁两号听纹声轻闷于这选请确后结满间库门还实数计获换记腾尽过颗领]/u,
+        );
+      }
+    }
+  }
+});

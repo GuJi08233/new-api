@@ -82,6 +82,9 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		// 首次打开宗门走只读下院快照，旧档也要能预览当天的游商与丹炉温养。
 		save.Sect.RollHaggleBooth(userId, now)
 		sect := save.Sect.ViewForUser(userId, now)
+		if save.ActivityClockAhead(now) {
+			sect.MarketAppraise = nil
+		}
 		// 宗门视图只知道宗门结算时间。存档心跳或主角修炼领先时也要收起护园入口。
 		if sect.GardenWard != nil && (now < save.Seen || (save.Hero != nil && now < save.Hero.Last)) {
 			sect.GardenWard.ClockStale = true

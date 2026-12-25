@@ -42,6 +42,7 @@ import RealmCompassCard from './journey/RealmCompassCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
+import MarketAppraiseCard from '../sect/MarketAppraiseCard';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 
 const i18n = i18next.createInstance();
@@ -145,6 +146,13 @@ const observatory = {
   solves: 0,
   milestones: [1, 3, 7, 15].map((at) => ({ at, lit: false })),
 };
+const appraisal = {
+  day: compass.day,
+  count: 1,
+  done: false,
+  probes: [{ slot: 1, method: 'tap', clue: 'clear' }],
+  milestones: [1, 3, 7, 21].map((at) => ({ at, lit: at === 1 })),
+};
 const emptyInfo = {};
 const emptyHistory = [];
 
@@ -175,6 +183,7 @@ function StaticPanelsWithClock() {
           onAction={noOp}
         />
         <GardenAlmanacPanel almanac={almanac} busy={false} act={noOp} />
+        <MarketAppraiseCard view={appraisal} busy={false} onAction={noOp} />
         <DaoTitlePanel
           titles={hero.dao_titles}
           activeTitle=''
@@ -223,6 +232,10 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
     expect(temperControls.findAllByType('button')).toHaveLength(4);
     const toggle = panels.findByProps({ className: 'wd-observatory-toggle' });
     expect(toggle.props['aria-expanded']).toBe(false);
+    act(() =>
+      panels.findByProps({ className: 'sc-appraise-toggle' }).props.onClick(),
+    );
+    const table = panels.findByProps({ className: 'sc-appraise-table' }).props;
     expect(panels.findAllByProps({ 'data-cell': 0 })).toHaveLength(1);
     const closed = toggle.props;
     act(() => {
@@ -236,7 +249,7 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
     const initialSpots = spots();
     expect(initialSpots).toHaveLength(9);
     const initial = outputs();
-    expect(initial).toHaveLength(15);
+    expect(initial).toHaveLength(16);
     const time = tree.root.findByType('time');
     expect(time.children).toEqual([String(now)]);
     for (let second = 1; second <= 10; second += 1) {
@@ -246,6 +259,9 @@ test('共享时钟逐秒刷新父级，十四个静态面板均不重绘', () =>
       });
       expect(time.children).toEqual([String(now)]);
       const current = outputs();
+      expect(panels.findByProps({ className: 'sc-appraise-table' }).props).toBe(
+        table,
+      );
       initial.forEach((props, i) => expect(current[i]).toBe(props));
       expect(temperControls.props).toBe(initialControls);
       const currentSpots = spots();
