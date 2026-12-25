@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Bell,
   BookMarked,
+  BookOpen,
   Coins,
   Flag,
   Gem,
@@ -40,6 +41,7 @@ import { URGENT_KEYS } from './Agenda';
 import { getHeroTitle } from './journey/text';
 import { useWendaoState, useWendaoNow } from './store';
 import WeeklyDigestModal from './WeeklyDigestModal';
+import CodexHubModal from './CodexHubModal';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
 
@@ -124,6 +126,7 @@ const HudContent = React.memo(function HudContent({
 }) {
   const { t } = useTranslation();
   const [digestOpen, setDigestOpen] = useState(false);
+  const [codexHubOpen, setCodexHubOpen] = useState(false);
   const realms = useMemo(() => getRealmNames(t), [t]);
   const hero = heroState?.hero || null;
 
@@ -287,6 +290,19 @@ const HudContent = React.memo(function HudContent({
 
               <button
                 type='button'
+                className='wd-hud-icon-btn wd-hud-codex-hub'
+                data-testid='wendao-hud-codex-hub'
+                aria-label={t('wendao.codexHub.entry')}
+                onClick={() => setCodexHubOpen(true)}
+              >
+                <BookOpen size={15} aria-hidden />
+                <span className='wd-hud-btn-label'>
+                  {t('wendao.codexHub.entry')}
+                </span>
+              </button>
+
+              <button
+                type='button'
                 className='wd-hud-icon-btn'
                 data-testid='wendao-hud-digest'
                 aria-label={t('wendao.digest.entry')}
@@ -355,6 +371,10 @@ const HudContent = React.memo(function HudContent({
       <WeeklyDigestModal
         open={digestOpen}
         onClose={() => setDigestOpen(false)}
+      />
+      <CodexHubModal
+        open={codexHubOpen}
+        onClose={() => setCodexHubOpen(false)}
       />
     </>
   );

@@ -1820,6 +1820,7 @@ type HeroView struct {
 	EquipSummary     EquipSummary   `json:"equip_summary"`
 	GearRating       GearRating     `json:"gear_rating"`
 	AffixCodex       AffixCodexView `json:"affix_codex"`
+	CodexHub         CodexHubView   `json:"codex_hub"`
 	Transmog         TransmogView   `json:"transmog"`
 	BuildPresets     []*BuildPreset `json:"build_presets"`
 	// 已解锁的斗法法宝、法术与当前出战配置。
@@ -1964,7 +1965,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
 		ForgePity: h.forgePityView(s, now),
 		GearBag:   gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip, GearRating: h.GearRatingView(),
-		AffixCodex: codex, Transmog: h.transmogView(codex),
+		AffixCodex: codex, CodexHub: h.CodexHubView(s, now), Transmog: h.transmogView(codex),
 		BuildPresets:      buildPresets,
 		Arms:              h.ArmsView(),
 		DaoTitles:         titles,

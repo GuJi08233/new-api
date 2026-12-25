@@ -83,6 +83,7 @@ test('Round 9–18 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/HeartMirrorCard.jsx',
     'wendao/WeeklyDigestModal.jsx',
     'wendao/JourneyMemoirModal.jsx',
+    'wendao/CodexHubModal.jsx',
     'wendao/world/TravelAtlasPanel.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
@@ -128,7 +129,11 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const tests = [...gameFiles('*.test.{js,jsx}')];
   expect(tests.length).toBeGreaterThan(0);
   const leaks = [];
-  for (const file of [...tests, 'wendao/JourneyMemoirModal.jsx']) {
+  for (const file of [
+    ...tests,
+    'wendao/JourneyMemoirModal.jsx',
+    'wendao/CodexHubModal.jsx',
+  ]) {
     const chain = semiImportChain(file);
     if (chain) leaks.push(chain.join(' → '));
   }
