@@ -2928,3 +2928,40 @@ test('Curio Box odds, guarantees and rewards are localized in all seven language
     }
   }
 });
+
+test('FreeCell has complete translations outside the protected game block in all seven languages', () => {
+  const prefix = 'games.freecell.';
+  const expected =
+    'name description casual classic deal moves cells foundations column empty undo hint auto new replace retry won rules supermove safe controls keys target suggested blocked stuck limit'
+      .split(' ')
+      .map((field) => prefix + field)
+      .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const key of expected) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /空当|接龙|接龍|收牌|暂存格|暫存格|撤回|休闲|经典|牌局|发牌|發牌|牌列/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -236,7 +236,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 42, checked, "35 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 43, checked, "36 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingBubble(t *testing.T) {
@@ -321,6 +321,22 @@ func TestGameSolitaireRewardTiers(t *testing.T) {
 	assert.True(t, setting.GameEnabled("solitaire"))
 	assert.Equal(t, 2, GameMaxTierScores()["solitaire"])
 	key := GameSettingPrefix + "solitaire"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+}
+
+func TestGameSettingFreeCell(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("freecell"))
+	setting.FreeCell.Enabled = true
+	assert.True(t, setting.GameEnabled("freecell"))
+	rule, ok := setting.SkillRuleOf("freecell")
+	require.True(t, ok)
+	assert.Equal(t, 1.0, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 2, GameMaxTierScores()["freecell"])
+	key := GameSettingPrefix + "freecell"
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
 }

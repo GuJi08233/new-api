@@ -99,6 +99,7 @@ type GameSetting struct {
 	Dino        SkillRule `json:"dino"`
 	Klotski     SkillRule `json:"klotski"`
 	Solitaire   SkillRule `json:"solitaire"`
+	FreeCell    SkillRule `json:"freecell"`
 	Spire       SkillRule `json:"spire"`
 	Mahjong     SkillRule `json:"mahjong"`
 	// Wendao 是问道的开关与九幽秘境的领奖规则；WendaoTournament 是问道里宗门大比的开关与领奖规则。
@@ -318,6 +319,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"dino":        {Kind: GameKindSkill},
 	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
+	"freecell":    {Kind: GameKindSkill, MaxTierScore: 2},
 	"spire":       {Kind: GameKindSkill},
 	"mahjong":     {Kind: GameKindSkill, MaxTierScore: 3},
 	// 问道：九幽秘境的成绩是打通的重数，奖励档位最多填到 30 重；
@@ -722,6 +724,7 @@ func DefaultGameSetting() *GameSetting {
 		Dino:        dailyCoinRule(400, 120),
 		Klotski:     dailyCoinRule(2, 180),
 		Solitaire:   dailyCoinRule(1, 180),
+		FreeCell:    dailyCoinRule(1, 180),
 		Spire:       dailyCoinRule(600, 180),
 		Mahjong:     dailyCoinRule(3, 180),
 		// 问道的秘境一轮要玩很久，打败第一重首领就能领，时长按免费游戏的上限 5 分钟。问道本身默认关闭；宗门大比随问道
@@ -847,6 +850,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Klotski, true
 	case "solitaire":
 		return s.Solitaire, true
+	case "freecell":
+		return s.FreeCell, true
 	case "spire":
 		return s.Spire, true
 	case "mahjong":

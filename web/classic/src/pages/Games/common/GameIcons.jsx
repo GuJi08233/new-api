@@ -2725,6 +2725,76 @@ export const MahjongIcon = createGameIcon('MahjongIcon', (id) => (
   </>
 ));
 
+// 空当接龙：四个金色空当与交叠的黑桃、红心牌
+export const FreeCellIcon = createGameIcon('FreeCellIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}table`} x2='.8' y2='1'>
+        <stop stopColor='#19aa9a' />
+        <stop offset='1' stopColor='#07344e' />
+      </linearGradient>
+      <linearGradient id={`${id}paper`} x2='.5' y2='1'>
+        <stop stopColor='#fff' />
+        <stop offset='1' stopColor='#ffedc6' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}table)`} />
+    {[5, 11, 17, 23].map((x) => (
+      <rect
+        key={x}
+        x={x}
+        y='4'
+        width='4'
+        height='5'
+        rx='1.2'
+        fill='#053c4b'
+        stroke='#ffdb82'
+        strokeWidth='1.1'
+      />
+    ))}
+    <g transform='rotate(-13 11 20)'>
+      <rect
+        x='5'
+        y='11'
+        width='13'
+        height='17'
+        rx='2'
+        fill='#edf5ff'
+        stroke='#9bddfc'
+      />
+      <path
+        d='M11.5 14C10 16 7 17.5 7 20a2.5 2.5 0 0 0 4 2l-1.4 2.5h4L12 22a2.5 2.5 0 0 0 4-2c0-2.5-3-4-4.5-6Z'
+        fill='#12294c'
+      />
+    </g>
+    <g transform='rotate(12 21 20)'>
+      <rect
+        x='13'
+        y='10.5'
+        width='14'
+        height='18.5'
+        rx='2.4'
+        fill='#052a3c'
+        opacity='.45'
+      />
+      <rect
+        x='14'
+        y='10.5'
+        width='13'
+        height='17'
+        rx='2'
+        fill={`url(#${id}paper)`}
+        stroke='#ffcb63'
+      />
+      <path
+        d='M20.5 23C18 21 16 19 16 17.3a2.4 2.4 0 0 1 4.5-1.1A2.4 2.4 0 0 1 25 17.3C25 19 23 21 20.5 23Z'
+        fill='#e03656'
+      />
+      <path d='M16 12.5h2m5 13h2' stroke='#e03656' strokeLinecap='round' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2780,6 +2850,7 @@ export const BESPOKE_GAME_ICONS = {
   dino: DinoIcon,
   klotski: KlotskiIcon,
   solitaire: SolitaireIcon,
+  freecell: FreeCellIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
 };

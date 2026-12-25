@@ -1,0 +1,362 @@
+.fc-page {
+  --game-main-width: 820px;
+}
+
+.fc-stage {
+  --fc-gold: #ffdf96;
+  --fc-ink: #12283f;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 22px) clamp(7px, 1.65vw, 20px);
+  border: 1px solid #0a474b;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 49% 25%, #26aa844f, transparent 75%),
+    repeating-linear-gradient(45deg, transparent 0 2px, #042d4014 2px 3px),
+    linear-gradient(155deg, #075f5c, #064749 66%, #052f40);
+  box-shadow:
+    inset 0 0 0 4px #07383c,
+    inset 0 0 0 5px #dab9706b,
+    inset 0 0 36px #001a2670,
+    0 8px 28px -18px #071d29;
+  color: #f2fff9;
+  font:
+    500 14px/1.4 system-ui,
+    sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.fc-stage,
+.fc-stage * {
+  box-sizing: border-box;
+}
+
+.fc-stage p,
+.fc-stage h2 {
+  margin: 0 0 12px;
+  color: var(--fc-gold);
+}
+
+.fc-stats,
+.fc-tools,
+.fc-levels,
+.fc-stats span,
+.fc-stage button:not(.fc-card) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.fc-stats {
+  gap: 5px clamp(10px, 4cqi, 30px);
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-stats strong,
+.fc-stats svg {
+  color: var(--fc-gold);
+}
+
+.fc-stage svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+.fc-stage button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fc-stage button:not(.fc-card) {
+  min-height: 38px;
+  padding: 6px clamp(9px, 2.3cqi, 18px);
+  border: 1px solid #affae449;
+  border-radius: 10px;
+  background: #00263166;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.fc-tools {
+  gap: 8px;
+  margin-bottom: clamp(14px, 3cqi, 24px);
+}
+
+.fc-levels {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #00233270;
+}
+
+.fc-levels button:not(.fc-card) {
+  flex: 1 1 auto;
+  min-height: 34px;
+  background: none;
+  border-color: transparent;
+}
+
+.fc-levels button[aria-pressed='true']:not(.fc-card) {
+  border-color: #8ce9cf85;
+  background: #16766b;
+  color: #fff;
+}
+
+.fc-stage button.fc-gold:not(.fc-card) {
+  border-color: #ffe7ae;
+  background: linear-gradient(#ffe8b6, #efbe64);
+  color: #342815;
+  box-shadow: 0 2px 5px #001e3047;
+}
+
+.fc-stage button:disabled {
+  cursor: default;
+}
+
+.fc-stage button:not(.fc-card):disabled {
+  opacity: 0.53;
+}
+
+.fc-table {
+  --gap: clamp(3px, 1.1cqi, 10px);
+  --step: clamp(22px, 4.5cqi, 35px);
+  outline: none;
+}
+
+.fc-labels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: calc(var(--gap) * 1.8);
+  margin: 0 1px 7px;
+  font-size: clamp(11px, 2.5cqi, 14px);
+  font-weight: 650;
+  letter-spacing: 0.015em;
+  color: #c5f1e5;
+}
+
+.fc-labels span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  text-align: left;
+}
+
+.fc-labels b {
+  color: var(--fc-gold);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--gap);
+}
+
+.fc-top {
+  position: relative;
+  padding-bottom: clamp(12px, 2.5cqi, 20px);
+  border-bottom: 1px solid #ddc88c5e;
+  margin-bottom: clamp(12px, 2.5cqi, 20px);
+}
+
+.fc-top::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4%;
+  height: 77%;
+  width: 1px;
+  pointer-events: none;
+  background: #ffe2a391;
+}
+
+.fc-columns {
+  min-height: calc(16cqi + 6 * var(--step));
+}
+
+.fc-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fc-stage .fc-card {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  aspect-ratio: 5 / 7;
+  border-radius: clamp(4px, 1cqi, 9px);
+  color: var(--fc-ink);
+  background: linear-gradient(135deg, #fff 35%, #f4f4ef);
+  box-shadow:
+    inset 0 0 0 1px #132f482e,
+    0 1px 3px #00213075;
+  font:
+    800 clamp(12px, 3.3cqi, 25px)/1 Arial,
+    sans-serif;
+  text-align: left;
+  font-variant-numeric: lining-nums;
+}
+
+.fc-card[data-red='true'] {
+  color: #bf163a;
+}
+
+.fc-card[data-empty='true'] {
+  display: grid;
+  place-items: center;
+  border: 1px dashed #c1ffee7a;
+  background: #00233252;
+  box-shadow: inset 0 2px 5px #0022353b;
+  color: #b8eadbbf;
+  font-size: clamp(14px, 4.5cqi, 34px);
+}
+
+.fc-top .fc-card[data-empty='true']:nth-child(n + 5) {
+  border: 1px solid #eac88094;
+  color: #f7d699cc;
+  font:
+    600 clamp(17px, 5cqi, 42px)/1 Georgia,
+    serif;
+}
+
+.fc-column .fc-card:not(:last-child) {
+  height: calc(var(--step) + 9px);
+  margin-bottom: -9px;
+}
+
+.fc-column .fc-card:not(:last-child) :is(.fc-mirror, .fc-pip) {
+  display: none;
+}
+
+.fc-index,
+.fc-pip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.fc-index {
+  left: 7%;
+  top: calc((var(--step) - 1em) / 2);
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.fc-index span {
+  margin-left: 0.08em;
+  font-family: Georgia, serif;
+}
+
+.fc-mirror {
+  inset: auto 7% 5% auto;
+  transform: rotate(180deg);
+  font-size: 0.74em;
+}
+
+.fc-pip {
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font:
+    600 1.7em/1 Georgia,
+    serif;
+}
+
+.fc-card[aria-pressed='true'] {
+  background: #fff2bf;
+  box-shadow: inset 0 0 0 2px #ffb62f;
+}
+
+.fc-stage .fc-card[data-target='true'] {
+  outline: 2px solid #65ffda;
+  outline-offset: -2px;
+  box-shadow: 0 0 8px #32ffbe80;
+}
+
+.fc-stage .fc-card[data-hint='true'] {
+  outline: 3px solid #ffb62f;
+  box-shadow: 0 0 10px #ffdb76;
+}
+
+.fc-stage button:focus-visible {
+  outline: 3px solid #73ceff;
+  outline-offset: -2px;
+}
+
+/* A focused, overlapped card must leave the next rank visible and clickable. */
+.fc-column .fc-card:not(:last-child):focus-visible {
+  height: var(--step);
+  margin-bottom: 0;
+}
+
+.fc-stage .fc-note {
+  margin: 12px 4px 0;
+  font-size: 13px;
+  color: #defbef;
+}
+
+@container (max-width: 430px) {
+  .fc-tools,
+  .fc-stats {
+    font-size: 12px;
+  }
+  .fc-tools {
+    gap: 5px;
+  }
+  .fc-tools button:not(.fc-card) {
+    padding-inline: 8px;
+  }
+  .fc-pip {
+    top: 65%;
+    font-size: 1.35em;
+  }
+  .fc-mirror {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .fc-stage button:enabled:hover {
+    filter: brightness(1.08);
+    outline: 2px solid #ffda8b;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fc-stage button {
+    transition:
+      box-shadow 0.14s ease,
+      filter 0.14s ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-stage *,
+  .fc-stage *::before,
+  .fc-stage *::after {
+    animation: none;
+    transition: none;
+  }
+}

@@ -85,6 +85,7 @@ export const getGameLevelNames = (t) => ({
     t('games.mahjong.pyramid'),
     t('games.mahjong.tortoise'),
   ],
+  freecell: [t('games.freecell.casual'), t('games.freecell.classic')],
   wordle: [
     t('games.wordle.classic'),
     t('games.wordle.advanced'),
@@ -131,6 +132,7 @@ export const GAME_ORDER = [
   'dino',
   'klotski',
   'solitaire',
+  'freecell',
   'spire',
   'mahjong',
   'wendao',
@@ -211,6 +213,7 @@ export const GAME_SECTIONS = [
     key: 'cards',
     games: [
       'solitaire',
+      'freecell',
       'spire',
       'landlord',
       'rps',
@@ -514,6 +517,14 @@ export const getGameMetaMap = (t) => ({
     kind: 'skill',
     name: t('games.mahjong.name'),
     description: t('games.mahjong.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
+  },
+  freecell: {
+    kind: 'skill',
+    name: t('games.freecell.name'),
+    description: t('games.freecell.description'),
     score: 'level',
     scoreName: t('难度'),
     isNew: true,
