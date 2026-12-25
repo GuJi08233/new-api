@@ -144,7 +144,7 @@ func actHero(c *gin.Context) {
 	}
 	if hasIndex {
 		action.Index = *input.Index
-	} else if action.Type == "claim_road" {
+	} else if action.Type == "claim_road" || action.Type == "treasure_buy" {
 		// 缺失或 null 不能按第 1 档计算摘要，否则会误命中显式 index=0 的收据。
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
@@ -200,7 +200,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "tribulation_start", "tribulation_strike", "claim_spark":
+			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh":
 				if requestId == "" {
 					return wendao.ErrAction
 				}

@@ -42,6 +42,8 @@ type Hero struct {
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	Spark      *SparkState      `json:"spark,omitempty"`
+	// 聚宝奇珍阁按记账日换货，旧档没有货架时可直接预览。
+	TreasureShop *TreasureShopState `json:"treasure_shop,omitempty"`
 	// Refine 是每件法宝祭炼到几级，Bless 是祭炼失败攒下的祝福(下一次成功率多几个百分点)，见 forge.go。
 	Refine map[string]int `json:"refine,omitempty"`
 	Bless  map[string]int `json:"bless,omitempty"`
@@ -177,6 +179,9 @@ type HeroAction struct {
 	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
 	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
+	// 聚宝奇珍阁的格子编号只在同一天、同一版货架内有效。
+	ExpectedDay     string `json:"expected_day,omitempty"`
+	ExpectedVersion *int   `json:"expected_version,omitempty"`
 	// 渡劫校验当前大境界与所选天劫的操作序号，首次开劫也必须明确传 0。
 	ExpectedRealm *int `json:"expected_realm,omitempty"`
 	ExpectedStep  *int `json:"expected_step,omitempty"`
@@ -618,7 +623,21 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h.Day > day && TideOfDay(h.Day).Key != "" {
 		return nil, ErrUnavailable
 	}
+	// 只读预览当天货架。过期请求在切日、闭关结算和孵化前拒绝。
+	shop := h.treasureShopAt(s, day)
+	if a.Type == "treasure_buy" || a.Type == "treasure_refresh" {
+		if a.ExpectedDay == "" || a.ExpectedVersion == nil {
+			return nil, ErrAction
+		}
+		if sv.dailyAheadOf(day) || a.ExpectedDay != day || shop == nil || shop.Day != day || *a.ExpectedVersion != shop.Version {
+			return nil, ErrStaleState
+		}
+	}
 	h.RollDaily(day)
+	// 在突破前固定当天报价。无法换版时保留原货架，不能退回第 1 版。
+	if shop != nil {
+		h.TreasureShop = shop
+	}
 	evs := append(h.tick(s, now), h.hatchBeasts(now)...)
 	h.rollWeekly(day)
 	h.rollTower(week)
@@ -681,6 +700,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		}
 	case "claim_spark":
 		more = h.claimSpark(s, *a.Choice)
+	case "treasure_buy", "treasure_refresh":
+		more, err = sv.applyTreasureShop(a)
 	case "shake_spirit_tree":
 		more, err = h.shakeSpiritTree(s, a, now, day)
 	case "collect_basin":
@@ -1416,8 +1437,9 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 
 // HeroView 是主角在页面上的样子。Open 是现在能去的节点；Ready 是采集节点下一次能去的时间。
 type HeroView struct {
-	Spark       *SparkView      `json:"spark,omitempty"`
-	Tribulation TribulationView `json:"tribulation"`
+	Spark        *SparkView        `json:"spark,omitempty"`
+	TreasureShop *TreasureShopView `json:"treasure_shop,omitempty"`
+	Tribulation  TribulationView   `json:"tribulation"`
 	// Identity 是身份：master 掌门、disciple 宗门弟子、loose 散修；Path 是宗门身份的细节。
 	Identity     string              `json:"identity"`
 	Path         *Path               `json:"path,omitempty"`
@@ -1613,9 +1635,10 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Nodes: h.Nodes, Open: make([]string, 0, min(len(h.Nodes)+1, len(JourneyNodes))), Ready: map[string]int64{}, Stats: h.Stats, Now: now,
 		RepeatsLeft: DailyRepeatRewards, QiReady: h.QiReady, Companions: make([]CompanionView, 0, len(s.Disciples)),
 		Alchemy: h.alchemyLevel(s), StepsOpen: h.StepsOpen(), Steps: h.Steps,
-		SpiritTree: h.SpiritTreeView(now, day),
-		Spark:      h.sparkView(now, day),
-		Cave:       h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
+		SpiritTree:   h.SpiritTreeView(now, day),
+		Spark:        h.sparkView(now, day),
+		TreasureShop: h.treasureShopView(s, day),
+		Cave:         h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,

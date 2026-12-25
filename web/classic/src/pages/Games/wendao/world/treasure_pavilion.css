@@ -1,0 +1,190 @@
+.wd-treasure {
+  margin-bottom: 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 42%, var(--wd-line));
+  border-radius: 12px;
+  color: var(--wd-ink);
+  background:
+    linear-gradient(115deg, var(--wd-gold-soft), transparent 60%),
+    var(--wd-paper-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-treasure summary,
+.wd-treasure-tools,
+.wd-treasure-lot,
+.wd-treasure-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-treasure summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 12px;
+  color: var(--wd-red);
+}
+
+.wd-treasure summary::-webkit-details-marker {
+  display: none;
+}
+
+.wd-treasure summary svg {
+  flex: none;
+}
+
+.wd-treasure strong {
+  color: var(--wd-ink);
+  font: 700 15px/1.35 var(--wd-serif);
+}
+
+.wd-treasure summary span {
+  margin-left: auto;
+  text-align: right;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-treasure summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.wd-treasure[open] summary::after {
+  transform: rotate(225deg);
+}
+
+.wd-treasure-tools {
+  justify-content: space-between;
+  padding: 0 10px 10px;
+  color: var(--wd-jade);
+  font-weight: 600;
+}
+
+.wd-treasure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+@container wendao-phone (min-width: 680px) {
+  .wd-treasure-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.wd-treasure article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 4px 12px;
+  background:
+    radial-gradient(circle at top left, var(--wd-red-soft), transparent 60%),
+    var(--wd-paper);
+  box-shadow:
+    inset 0 0 0 3px var(--wd-paper),
+    inset 0 0 0 4px var(--wd-gold-soft);
+}
+
+.wd-treasure-lot {
+  justify-content: space-between;
+  color: var(--wd-ink-2);
+  font-weight: 700;
+}
+
+.wd-treasure-seal {
+  transform: rotate(-6deg);
+  padding: 3px 7px;
+  color: var(--wd-on-red);
+  background: var(--wd-red-btn);
+  border: 3px double var(--wd-on-red);
+  outline: 1px solid var(--wd-red-btn);
+  border-radius: 5px 3px 6px 4px;
+  font: 700 15px/1.2 var(--wd-serif);
+}
+
+.wd-treasure-price {
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  margin-top: auto;
+}
+
+.wd-treasure-price,
+.wd-treasure small {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-treasure-price b,
+.wd-treasure [role='alert'] {
+  color: var(--wd-red);
+}
+
+.wd-treasure [role='alert'] {
+  margin: 0 10px 8px;
+}
+
+.wd-treasure button {
+  cursor: pointer;
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--wd-on-red);
+  background: var(--wd-red-btn);
+  font-weight: 700;
+}
+
+.wd-treasure-tools button {
+  color: var(--wd-red);
+  border: 1px solid currentColor;
+  background: var(--wd-paper);
+}
+
+.wd-treasure button:enabled:hover {
+  background: var(--wd-red-btn-hover);
+  color: var(--wd-on-red);
+}
+
+.wd-treasure button:disabled {
+  cursor: default;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-3);
+}
+
+.wd-treasure .is-sold .wd-treasure-seal {
+  background: var(--wd-ink-2);
+  color: var(--wd-paper);
+  border-color: var(--wd-paper);
+  outline-color: var(--wd-ink-2);
+}
+
+.wd-treasure :focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+/* 防止通用按钮样式给低动效模式下的抢购、刷新和展开操作附加过渡。 */
+[data-motion='lite'] .wd-treasure button,
+[data-motion='lite'] .wd-treasure summary::after {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-treasure button,
+  .wd-treasure summary::after {
+    animation: none;
+    transition: none;
+  }
+}

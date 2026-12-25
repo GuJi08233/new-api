@@ -798,3 +798,51 @@ test('Round 10 practice targets have complete translations and matching placehol
     }
   }
 });
+
+test('Treasure Pavilion covers all goods and discounts in seven locales with matching placeholders', () => {
+  const prefix = 'wendao.treasureShop.';
+  const source = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(source)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  for (const item of [
+    'herb',
+    'ore',
+    'essence',
+    'rare_zhuguo',
+    'rare_lingzhi',
+    'rare_lotus',
+    'pill_qi',
+    'pill_peiyuan',
+    'pill_marrow',
+    'break_chest',
+  ]) {
+    expect(keys).toContain(`${prefix}item.${item}`);
+  }
+  for (const pct of [50, 60, 70, 80]) {
+    expect(keys).toContain(`${prefix}discount.${pct}`);
+  }
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

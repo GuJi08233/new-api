@@ -67,6 +67,7 @@ import DailyDivinationCard from './DivinationCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
 import TravelPanel from './TravelPanel';
+import TreasurePavilion from './TreasurePavilion';
 import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
 import '../doufa/doufa.css';
@@ -135,6 +136,7 @@ const WorldPage = () => {
   const [error, setError] = useState('');
   const [tideError, setTideError] = useState('');
   const [divinationError, setDivinationError] = useState('');
+  const [treasureError, setTreasureError] = useState('');
   const [loot, setLoot] = useState(null);
   const busyRef = useRef(false);
   const lastFocusSeqRef = useRef(0);
@@ -239,7 +241,7 @@ const WorldPage = () => {
     }
   };
 
-  const resolveDaily = async (fields, setActionError) => {
+  const postHeroAction = async (fields, setActionError) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -523,7 +525,7 @@ const WorldPage = () => {
         busy={busy}
         error={tideError}
         onResolve={(option) =>
-          resolveDaily(
+          postHeroAction(
             {
               action: 'resolve_tide_encounter',
               option,
@@ -539,7 +541,14 @@ const WorldPage = () => {
         stone={heroState.res?.stone ?? 0}
         busy={busy || Boolean(hero.battle)}
         error={divinationError}
-        onAction={(fields) => resolveDaily(fields, setDivinationError)}
+        onAction={(fields) => postHeroAction(fields, setDivinationError)}
+      />
+      <TreasurePavilion
+        shop={hero.treasure_shop}
+        stone={heroState.res?.stone ?? 0}
+        busy={busy || Boolean(hero.battle)}
+        error={treasureError}
+        onAction={(fields) => postHeroAction(fields, setTreasureError)}
       />
 
       <div className='wd-world-layout' data-testid='wendao-world-stage'>
