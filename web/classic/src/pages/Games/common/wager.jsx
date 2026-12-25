@@ -29,6 +29,7 @@ import {
   triggerScreenShake,
 } from './effects';
 import { recordGameResult } from './gameAchievements';
+import { isGameOverlayOpen } from './gameKeys';
 import { playSound } from './sound';
 
 // 下注游戏共用的部分。info 是 GET /api/game/<key> 返回的 wagerInfo 部分：max_bet、net_today、plays_today、best_win。
@@ -48,6 +49,8 @@ export function useWagerShortcut(action, enabled = true) {
     const onKeyDown = (event) => {
       if (
         event.code !== 'Space' ||
+        event.defaultPrevented ||
+        event.isComposing ||
         event.repeat ||
         event.ctrlKey ||
         event.metaKey ||
@@ -67,7 +70,8 @@ export function useWagerShortcut(action, enabled = true) {
       ) {
         return;
       }
-      if (document.querySelector('.semi-modal-wrap, .semi-sidesheet')) return;
+      if (isGameOverlayOpen() || document.querySelector('.semi-sidesheet'))
+        return;
       event.preventDefault();
       if (target instanceof HTMLElement && target !== document.body) {
         target.blur();

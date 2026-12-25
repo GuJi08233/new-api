@@ -22,6 +22,7 @@ import { Button, Modal, Spin } from '@douyinfe/semi-ui';
 import { Flag, Trophy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { usePendingReplay } from '../common/usePendingReplay';
 import PendingReplay from '../common/PendingReplay';
@@ -309,13 +310,9 @@ const G2048 = () => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const direction = KEY_MOVES[event.code];
       if (direction === undefined && event.code !== 'Space') return;
+      if (shouldIgnoreGameKey(event)) return;
       if (!playing) {
         if (event.target === document.body) event.preventDefault();
-        return;
-      }
-      if (
-        event.target.closest?.('input, textarea, select, [contenteditable]')
-      ) {
         return;
       }
       event.preventDefault();

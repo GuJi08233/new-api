@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import PvpGame from '../common/pvp/PvpGame';
 import { playSound } from '../common/sound';
 import './rps.css';
@@ -142,9 +143,7 @@ const RpsBoard = ({ state, seat, canMove, over, onMove }) => {
     const onKeyDown = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat)
         return;
-      if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
-        return;
-      }
+      if (shouldIgnoreGameKey(event)) return;
       const choice = CHOICE_KEYS[event.code];
       if (!choice) return;
       event.preventDefault();

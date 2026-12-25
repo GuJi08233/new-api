@@ -108,7 +108,12 @@ const GameDrawer = ({
   useEffect(() => {
     if (!visible || typeof window === 'undefined') return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
+        event.preventDefault();
         event.stopPropagation();
         onClose();
       }

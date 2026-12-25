@@ -22,6 +22,7 @@ import { Modal } from '@douyinfe/semi-ui';
 import { Play, RotateCcw, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameLevelNames, getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -40,14 +41,13 @@ import { PlayTurnstile, usePlayTurnstile } from '../common/usePlayTurnstile';
 import { writeGameStorage, removeGameStorage } from '../common/gameStorage';
 import { LocalBestBox, localBestNote } from '../common/LocalBest';
 import { useLocalBest } from '../common/useLocalBest';
-import { beginSwipe, finishSwipe } from '../common/pointer';
+import { useBoardSwipe } from '../common/useBoardSwipe';
 import { playSound } from '../common/sound';
 import './puzzle15.css';
 
 const STATE_URL = '/api/game/puzzle15/state';
 // 走过的步骤只在浏览器里：按对局存进 localStorage，刷新页面后从开局盘面重放回来。
 const MOVES_KEY = 'game-puzzle15-moves';
-const SWIPE_PX = 24;
 // 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 // 按方向键时方块往箭头的方向滑，也就是空格往反方向走(U 上、D 下、L 左、R 右是空格的走法)。
 const KEY_MOVES = {
@@ -136,7 +136,6 @@ const Puzzle15 = () => {
   const [checked, setChecked] = useState(false);
   const busyRef = useRef(false);
   const keyRef = useRef(null);
-  const swipeRef = useRef(null);
   const { bests, record } = useLocalBest('puzzle15');
 
   const restore = useCallback((view) => {
@@ -290,13 +289,7 @@ const Puzzle15 = () => {
 
   const onKey = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (
-      event.target.closest?.(
-        'input, textarea, select, [contenteditable], .semi-modal',
-      )
-    ) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     if (event.code === 'Space') {
       event.preventDefault();
       return;
@@ -312,26 +305,13 @@ const Puzzle15 = () => {
     move(direction);
   };
 
-  const onPointerDown = (event) => {
-    if (!playing) return;
-    const previous = swipeRef.current;
-    swipeRef.current = beginSwipe(previous, event);
-    if (swipeRef.current !== previous) {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
-  };
-
-  const onPointerUp = (event) => {
-    const swipe = finishSwipe(swipeRef.current, event, SWIPE_PX);
-    swipeRef.current = swipe.current;
-    if (!playing || !swipe.delta) return;
-    const { x, y } = swipe.delta;
+  const boardSwipe = useBoardSwipe(playing ? sessionId : null, ({ x, y }) => {
     if (Math.abs(x) > Math.abs(y)) {
       move(x > 0 ? 'L' : 'R');
     } else {
       move(y > 0 ? 'U' : 'D');
     }
-  };
+  });
   useEffect(() => {
     keyRef.current = onKey;
   });
@@ -462,13 +442,7 @@ const Puzzle15 = () => {
             playing ? 'puzzle15-board is-playing' : 'puzzle15-board is-idle'
           }
           style={{ '--puzzle15-size': size }}
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={(event) => {
-            if (swipeRef.current?.id === event.pointerId) {
-              swipeRef.current = null;
-            }
-          }}
+          {...boardSwipe}
         >
           {positions.slice(1).map((index, offset) => {
             const tile = offset + 1;

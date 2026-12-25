@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameLevelNames, getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -409,13 +410,7 @@ const Sudoku = () => {
 
   // 键盘：按 event.code 匹配，不受输入法影响；1-9 填数，退格/Delete/0 擦掉，方向键或 WASD 移动，N 切换笔记模式。
   const onKey = (event) => {
-    if (
-      event.target.closest?.(
-        'input, textarea, select, [contenteditable], .semi-modal',
-      )
-    ) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     if (
       (event.ctrlKey || event.metaKey) &&
       event.code === 'KeyZ' &&

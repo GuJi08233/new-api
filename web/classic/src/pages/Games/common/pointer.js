@@ -23,13 +23,14 @@ export function beginSwipe(current, event) {
   return { id: event.pointerId, x: event.clientX, y: event.clientY };
 }
 
+export function swipeDelta(current, event, threshold) {
+  const x = event.clientX - current.x;
+  const y = event.clientY - current.y;
+  return Math.max(Math.abs(x), Math.abs(y)) >= threshold ? { x, y } : null;
+}
+
 export function finishSwipe(current, event, threshold) {
   if (!current || current.id !== event.pointerId)
     return { current, delta: null };
-  const x = event.clientX - current.x;
-  const y = event.clientY - current.y;
-  return {
-    current: null,
-    delta: Math.max(Math.abs(x), Math.abs(y)) >= threshold ? { x, y } : null,
-  };
+  return { current: null, delta: swipeDelta(current, event, threshold) };
 }

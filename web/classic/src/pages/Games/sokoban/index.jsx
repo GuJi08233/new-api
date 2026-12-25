@@ -28,6 +28,7 @@ import {
   Undo2,
   RotateCcw,
 } from 'lucide-react';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import { gameGet, gamePost, withTurnstile } from '../common/api';
@@ -40,14 +41,13 @@ import {
 import { localBestNote } from '../common/LocalBest';
 import { useLocalBest } from '../common/useLocalBest';
 import { playSound } from '../common/sound';
-import { beginSwipe, finishSwipe } from '../common/pointer';
+import { useBoardSwipe } from '../common/useBoardSwipe';
 import { useGameInfo } from '../common/useGameInfo';
 import { PlayTurnstile, usePlayTurnstile } from '../common/usePlayTurnstile';
 import { movePuzzle, replayPuzzle, solved } from './engine';
 import '../common/puzzles.css';
 
 const STORAGE = 'game-sokoban-v1';
-const SWIPE_PX = 24;
 // 按 KeyboardEvent.code 匹配，不受输入法和键盘布局影响。
 const KEYS = {
   ArrowUp: 'U',
@@ -75,7 +75,6 @@ const Sokoban = () => {
   const busyRef = useRef(false);
   const moveRef = useRef(null);
   const rewindRef = useRef(null);
-  const swipeRef = useRef(null);
   // 每天一张图，本机最佳按日期记。
   const { bests, record } = useLocalBest('sokoban');
   const [improved, setImproved] = useState(null);
@@ -250,9 +249,7 @@ const Sokoban = () => {
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        event.target.closest?.(
-          'input, textarea, select, [contenteditable], .semi-modal',
-        )
+        shouldIgnoreGameKey(event)
       )
         return;
       if (event.code === 'Space') {
@@ -278,26 +275,16 @@ const Sokoban = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [playing]);
 
-  const onPointerDown = (event) => {
-    if (!playing || won) return;
-    const previous = swipeRef.current;
-    swipeRef.current = beginSwipe(previous, event);
-    if (swipeRef.current !== previous) {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
-  };
-
-  const onPointerUp = (event) => {
-    const swipe = finishSwipe(swipeRef.current, event, SWIPE_PX);
-    swipeRef.current = swipe.current;
-    if (!playing || won || !swipe.delta) return;
-    const { x, y } = swipe.delta;
-    if (Math.abs(x) > Math.abs(y)) {
-      move(x > 0 ? 'R' : 'L');
-    } else {
-      move(y > 0 ? 'D' : 'U');
-    }
-  };
+  const boardSwipe = useBoardSwipe(
+    playing && !won ? session.session_id : null,
+    ({ x, y }) => {
+      if (Math.abs(x) > Math.abs(y)) {
+        move(x > 0 ? 'R' : 'L');
+      } else {
+        move(y > 0 ? 'D' : 'U');
+      }
+    },
+  );
 
   const confirmFinish = () => {
     if (won) {
@@ -397,13 +384,7 @@ const Sokoban = () => {
             <div
               className='sokoban-grid'
               style={{ '--cols': puzzle.width }}
-              onPointerDown={onPointerDown}
-              onPointerUp={onPointerUp}
-              onPointerCancel={(event) => {
-                if (swipeRef.current?.id === event.pointerId) {
-                  swipeRef.current = null;
-                }
-              }}
+              {...boardSwipe}
             >
               {Array.from(
                 { length: puzzle.width * puzzle.height },

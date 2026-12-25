@@ -22,6 +22,7 @@ import { Switch } from '@douyinfe/semi-ui';
 import { ChevronsUp, Hand, Lightbulb, Plus, Split } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getGameMetaMap } from '../../../constants';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import BetInput from '../common/BetInput';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
@@ -275,9 +276,7 @@ const Blackjack = () => {
   const keyRef = useRef(null);
   keyRef.current = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (event.target.closest?.('input, textarea, [contenteditable="true"]')) {
-      return;
-    }
+    if (shouldIgnoreGameKey(event)) return;
     const action = ACTION_KEYS[event.code];
     if (!action || !playing || busy || !actions.includes(action)) return;
     if ((action === 'double' || action === 'split') && !canRaise) return;

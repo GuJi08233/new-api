@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { shouldIgnoreGameKey } from '../common/gameKeys';
 import GameLayout from '../common/GameLayout';
 import { usePendingReplay } from '../common/usePendingReplay';
 import PendingReplay from '../common/PendingReplay';
@@ -401,7 +402,7 @@ const Breakout = () => {
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        event.target.closest?.('input,textarea,select,[contenteditable="true"]')
+        shouldIgnoreGameKey(event)
       )
         return;
       const isPlayingOrPaused = phase === 'playing' || phase === 'paused';
