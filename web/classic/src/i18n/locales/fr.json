@@ -12485,6 +12485,20 @@
     "wendao.divination.blessing.cultivate": "Cultivation en retraite et en méditation aujourd’hui +{{n}} %",
     "wendao.divination.blessing.travel": "Gains des voyages entamés aujourd’hui +{{n}} %",
     "wendao.divination.blessing.forge": "Essence d’artefact obtenue par fonte aujourd’hui +{{n}} %",
-    "wendao.divination.blessing.alchemy": "Qualité des élixirs recueillis aujourd’hui +{{n}} points"
+    "wendao.divination.blessing.alchemy": "Qualité des élixirs recueillis aujourd’hui +{{n}} points",
+    "wendao.practiceTarget.title": "Terrain d’entraînement · Trois cibles et épreuves de grand maître",
+    "wendao.practiceTarget.dummy": "Mannequin en bois de fer",
+    "wendao.practiceTarget.dummyDesc": "50 000 PV. Le mannequin reste immobile et ne riposte pas. Enchaînez les attaques pour mesurer votre DPS maximal sur une cible.",
+    "wendao.practiceTarget.armored": "Général démon en armure",
+    "wendao.practiceTarget.armoredDesc": "60 000 PV. Il alterne anneaux spirituels et charges. Toutes les 6 s, son bouclier réduit les dégâts de moitié pendant 2 s. Esquivez sa charge et frappez fort dès que le bouclier tombe.",
+    "wendao.practiceTarget.swarm": "Horde de démons",
+    "wendao.practiceTarget.swarmDesc": "Les démons arrivent par huit. Les renforts se préparent quand il en reste trois. Regroupez-les et comparez le nombre de victoires en 30 s avec des attaques perforantes et des sorts de zone.",
+    "wendao.practiceTarget.guard": "Bouclier −{{pct}} %",
+    "wendao.practiceTarget.open": "Sans bouclier",
+    "wendao.practiceTarget.recap": "{{name}} · Bilan des dégâts",
+    "wendao.practiceTarget.defeated": "Cible vaincue",
+    "wendao.practiceTarget.maxHit": "Coup le plus fort",
+    "wendao.practiceTarget.kills": "Ennemis vaincus",
+    "wendao.practiceTarget.taken": "Dégâts subis"
   }
 }

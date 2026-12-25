@@ -24,7 +24,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Crown,
   Flame,
@@ -57,6 +56,8 @@ import {
   summary,
 } from './engine';
 import { createRenderer } from './render';
+import DamageBreakdown from './DamageBreakdown';
+import DoufaButton from './DoufaButton';
 import {
   getBeastNames,
   getBeastSkillNames,
@@ -92,10 +93,6 @@ const SOUNDS = {
   beast_slam: 'bomb',
 };
 const STICK_RADIUS = 40;
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
 const coarsePointer = () =>
   typeof window !== 'undefined' &&
@@ -247,6 +244,12 @@ export default function Fight({
     ward: setup.mods?.ward || 0,
     tick: 0,
     dealt: 0,
+    hits: 0,
+    maxHit: 0,
+    kills: 0,
+    weaponDmg: 0,
+    skillDmg: 0,
+    beastDmg: 0,
     combo: 0,
     peakCombo: 0,
     beast: setup.beast
@@ -293,6 +296,9 @@ export default function Fight({
       1,
       div(content.player.dodge.cooldown * (100 - fight.mods.dodge), 100),
     );
+    const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const reducedMotion = () =>
+      Boolean(motionQuery?.matches || canvas.closest?.('[data-motion="lite"]'));
     const renderer = createRenderer(canvas, {
       reduced: reducedMotion(),
       portrait: inPhone,
@@ -360,6 +366,7 @@ export default function Fight({
         skillDmg: fight.skillDmg,
         beastDmg: fight.beastDmg,
         hits: fight.hits,
+        maxHit: fight.maxHit,
         combo: fight.combo,
         peakCombo: fight.peakCombo,
         timedOut,
@@ -398,9 +405,18 @@ export default function Fight({
         measure();
     };
     window.addEventListener('resize', onWindowResize);
+    // 只在偏好变化时读取 DOM，切换动效不重开战斗。
+    const updateMotion = () => renderer.setReducedMotion(reducedMotion());
+    motionQuery?.addEventListener?.('change', updateMotion);
+    let motionObserver = null;
     let themeObserver = null;
     let paletteDirty = false;
     if (typeof MutationObserver !== 'undefined') {
+      motionObserver = new MutationObserver(updateMotion);
+      const motionOptions = { attributeFilter: ['data-motion'] };
+      for (let node = canvas; node; node = node.parentElement) {
+        motionObserver.observe(node, motionOptions);
+      }
       themeObserver = new MutationObserver(() => {
         if (document.hidden) {
           paletteDirty = true;
@@ -482,7 +498,7 @@ export default function Fight({
               phase: activeBoss.phase,
               state: activeBoss.state,
               nodes: shieldNodes,
-              shieldPct,
+              shieldPct: fight.armorPct || shieldPct,
             }
           : null;
         const bossKey = boss
@@ -561,6 +577,12 @@ export default function Fight({
           ward: fight.p.ward,
           tick: fight.tick,
           dealt: fight.dealt,
+          hits: fight.hits,
+          maxHit: fight.maxHit,
+          kills: fight.kills,
+          weaponDmg: fight.weaponDmg,
+          skillDmg: fight.skillDmg,
+          beastDmg: fight.beastDmg,
           combo: fight.combo,
           peakCombo: fight.peakCombo,
           beast,
@@ -627,6 +649,8 @@ export default function Fight({
       clearTimeout(endTimer);
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
+      motionObserver?.disconnect();
+      motionQuery?.removeEventListener?.('change', updateMotion);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('blur', onBlur);
       controls.dispose();
@@ -638,7 +662,7 @@ export default function Fight({
   }, [seed]);
 
   useEffect(() => {
-    if (inPhone) return undefined;
+    if (inPhone || typeof document === 'undefined') return undefined;
     const onChange = () =>
       setFull(document.fullscreenElement === stageRef.current);
     document.addEventListener('fullscreenchange', onChange);
@@ -726,7 +750,7 @@ export default function Fight({
   return (
     <div
       ref={stageRef}
-      className={`df-combat-shell ${inPhone ? 'is-phone' : ''} ${compact ? 'is-compact' : ''} ${full ? 'is-full' : ''}`.trim()}
+      className={`df-combat-shell ${timedMode ? 'is-timed' : ''} ${inPhone ? 'is-phone' : ''} ${compact ? 'is-compact' : ''} ${full ? 'is-full' : ''}`.trim()}
       data-testid='doufa-fight'
     >
       <div
@@ -757,8 +781,8 @@ export default function Fight({
               </span>
             )}
             {hud.beast && (
-              <Tooltip
-                content={
+              <span
+                title={
                   hud.beast.resonance
                     ? t(
                         '{{name}} · {{skill}}（五行共鸣：冷却缩短、威力 +20%）',
@@ -772,29 +796,23 @@ export default function Fight({
                         skill: beastSkills[hud.beast.kind] || '',
                       })
                 }
-                position='bottom'
+                className={`df-beast-chip na-tabular-nums ${hud.beast.resonance ? 'is-resonant' : ''} ${hud.beast.flash ? 'is-casting' : ''}`.trim()}
+                data-testid='doufa-beast-pill'
               >
                 <span
-                  className={`df-beast-chip na-tabular-nums ${hud.beast.resonance ? 'is-resonant' : ''} ${hud.beast.flash ? 'is-casting' : ''}`.trim()}
-                  data-testid='doufa-beast-pill'
-                >
-                  <span
-                    className='df-beast-chip-fill'
-                    style={{ width: `${hud.beast.pct}%` }}
-                    aria-hidden='true'
-                  />
-                  <Sparkles size={11} aria-hidden />
-                  <strong>
-                    {beastNames[hud.beast.kind] || hud.beast.kind}
-                  </strong>
-                  {hud.beast.resonance && (
-                    <span className='df-beast-res-tag'>{t('共鸣')}</span>
-                  )}
-                  <small>
-                    {hud.beast.cd > 0 ? `${hud.beast.cd}s` : t('就绪')}
-                  </small>
-                </span>
-              </Tooltip>
+                  className='df-beast-chip-fill'
+                  style={{ width: `${hud.beast.pct}%` }}
+                  aria-hidden='true'
+                />
+                <Sparkles size={11} aria-hidden />
+                <strong>{beastNames[hud.beast.kind] || hud.beast.kind}</strong>
+                {hud.beast.resonance && (
+                  <span className='df-beast-res-tag'>{t('共鸣')}</span>
+                )}
+                <small>
+                  {hud.beast.cd > 0 ? `${hud.beast.cd}s` : t('就绪')}
+                </small>
+              </span>
             )}
           </div>
           <div className='df-combat-tools'>
@@ -898,6 +916,17 @@ export default function Fight({
                   <small>{t('最高 {{n}}', { n: hud.peakCombo })}</small>
                 )}
               </span>
+              <span className='df-dps-pill'>
+                <small>{t('总命中')}</small>
+                <strong>{hud.hits}</strong>
+              </span>
+              <span className='df-dps-pill'>
+                <small>{t('wendao.practiceTarget.maxHit')}</small>
+                <strong>{hud.maxHit}</strong>
+              </span>
+              {setup.practiceTarget === 'swarm' && (
+                <strong>{t('击败 {{n}}', { n: hud.kills })}</strong>
+              )}
             </div>
             <button
               type='button'
@@ -909,19 +938,37 @@ export default function Fight({
               <Square size={11} aria-hidden />
               <span>{t('结束测伤')}</span>
             </button>
+            <DamageBreakdown
+              compact
+              weaponDmg={hud.weaponDmg}
+              skillDmg={hud.skillDmg}
+              beastDmg={hud.beastDmg}
+            />
           </div>
         )}
 
         {hud.boss && (
           <div className='df-boss-bar' data-testid='doufa-boss-bar'>
             <div className='df-boss-head'>
-              <span className='df-boss-name'>
-                <Crown size={13} aria-hidden />
-                <strong>{enemyNames[hud.boss.kind] || hud.boss.kind}</strong>
-              </span>
+              {setup.practiceTarget !== 'armored' && (
+                <span className='df-boss-name'>
+                  <Crown size={13} aria-hidden />
+                  <strong>{enemyNames[hud.boss.kind] || hud.boss.kind}</strong>
+                </span>
+              )}
               <span className='df-boss-intent'>
                 {bossIntentLabel(hud.boss, t)}
               </span>
+              {setup.practiceTarget === 'armored' && (
+                <span className='df-boss-shield na-tabular-nums'>
+                  <Shield size={11} aria-hidden />
+                  {hud.boss.shieldPct > 0
+                    ? t('wendao.practiceTarget.guard', {
+                        pct: hud.boss.shieldPct,
+                      })
+                    : t('wendao.practiceTarget.open')}
+                </span>
+              )}
               {hud.boss.nodes > 0 && (
                 <span
                   className='df-boss-shield na-tabular-nums'
@@ -952,15 +999,13 @@ export default function Fight({
             {synergyBar}
             <Sparkles size={12} aria-hidden />
             {activeBlessings.map((b) => (
-              <Tooltip
+              <span
                 key={b}
-                content={blessingText[b]?.desc || b}
-                position='bottom'
+                className='df-hud-blessing'
+                title={blessingText[b]?.desc || b}
               >
-                <span className='df-hud-blessing'>
-                  {blessingText[b]?.name || b}
-                </span>
-              </Tooltip>
+                {blessingText[b]?.name || b}
+              </span>
             ))}
           </div>
         )}
@@ -1099,16 +1144,18 @@ export default function Fight({
                   )}
             </p>
             <div className='df-overlay-actions'>
-              <Button theme='solid' onClick={() => setPause(false)}>
+              <DoufaButton theme='solid' onClick={() => setPause(false)}>
                 {t('继续')}
-              </Button>
+              </DoufaButton>
               {timedMode && (
-                <Button onClick={() => stopEarlyRef.current?.()}>
+                <DoufaButton onClick={() => stopEarlyRef.current?.()}>
                   {t('结束测伤')}
-                </Button>
+                </DoufaButton>
               )}
               {exitHandler && (
-                <Button onClick={handleExitClick}>{resolvedExitLabel}</Button>
+                <DoufaButton onClick={handleExitClick}>
+                  {resolvedExitLabel}
+                </DoufaButton>
               )}
             </div>
           </div>

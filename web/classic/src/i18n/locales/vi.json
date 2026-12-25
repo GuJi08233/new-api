@@ -12973,6 +12973,20 @@
     "wendao.divination.blessing.cultivate": "Tu vi bế quan và tọa thiền hôm nay +{{n}}%",
     "wendao.divination.blessing.travel": "Thu hoạch từ chuyến du lịch khởi hành hôm nay +{{n}}%",
     "wendao.divination.blessing.forge": "Khí hồn nhận khi dung luyện hôm nay +{{n}}%",
-    "wendao.divination.blessing.alchemy": "Điểm phẩm chất đan thu hôm nay +{{n}}"
+    "wendao.divination.blessing.alchemy": "Điểm phẩm chất đan thu hôm nay +{{n}}",
+    "wendao.practiceTarget.title": "Đài thử kiếm · Ba mục tiêu và thử thách tông sư",
+    "wendao.practiceTarget.dummy": "Mộc nhân huyền thiết",
+    "wendao.practiceTarget.dummyDesc": "50.000 HP. Mộc nhân đứng yên và không đánh trả. Liên tục ra đòn để đo DPS tối đa lên một mục tiêu.",
+    "wendao.practiceTarget.armored": "Ma tướng huyền giáp",
+    "wendao.practiceTarget.armoredDesc": "60.000 HP. Luân phiên tung vòng linh lực và lao tới. Cứ 6 giây, khiên giảm một nửa sát thương trong 2 giây. Né cú lao rồi dồn sát thương khi khiên tan.",
+    "wendao.practiceTarget.swarm": "Trận quần yêu",
+    "wendao.practiceTarget.swarmDesc": "Mỗi đợt có 8 yêu quái. Khi còn 3 con, đợt tiếp theo bắt đầu xuất hiện. Gom quái rồi dùng đòn xuyên mục tiêu và phép diện rộng để so số quái hạ được trong 30 giây.",
+    "wendao.practiceTarget.guard": "Khiên −{{pct}}%",
+    "wendao.practiceTarget.open": "Không có khiên",
+    "wendao.practiceTarget.recap": "{{name}} · Tổng kết sát thương",
+    "wendao.practiceTarget.defeated": "Đã hạ mục tiêu",
+    "wendao.practiceTarget.maxHit": "Đòn mạnh nhất",
+    "wendao.practiceTarget.kills": "Số địch đã hạ",
+    "wendao.practiceTarget.taken": "Sát thương nhận"
   }
 }

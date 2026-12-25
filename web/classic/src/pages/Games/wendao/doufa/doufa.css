@@ -49,6 +49,36 @@
 .df-actions-sticky {
   margin-top: 14px;
 }
+.df-action {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.df-action.is-block {
+  width: 100%;
+}
+.df-action.is-solid {
+  border-color: var(--wd-red-btn);
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+}
+.df-action:hover {
+  border-color: var(--wd-red-btn-hover);
+}
+.df-action.is-solid:hover {
+  background: var(--wd-red-btn-hover);
+}
+.df-action:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
 
 /* ---------- 流派选择 (移动端默认单列紧凑卡) ---------- */
 .df-classes {
@@ -133,6 +163,22 @@
 }
 .df-result-head .df-title {
   margin-bottom: 0;
+}
+.dl-picks.df-target-picks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.df-target-picks .df-target {
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.df-target svg {
+  color: var(--wd-gold, #b8882a);
+}
+.df-target.is-on svg {
+  color: var(--wd-red);
 }
 .df-encounter-card.is-featured {
   border-left: 3px solid var(--wd-gold, #b8882a);
@@ -304,7 +350,7 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 0;
   padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
@@ -313,7 +359,7 @@
 .df-overlay-stage > .df-card {
   width: 100%;
   max-width: 640px;
-  margin: 0 auto;
+  margin: auto;
 }
 
 /* ---------- 创角前试剑与败后练手条 ---------- */
@@ -1079,6 +1125,7 @@
 }
 .df-overlay-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
 }
@@ -1830,7 +1877,7 @@ button.df-choice:hover:not(:disabled) {
   }
 }
 
-/* ---------- 心魔木桩实时测伤条、连击徽章、试炼词缀与伤害复盘面板 ---------- */
+/* ---------- 试剑台实时测伤条、连击徽章、试炼词缀与伤害复盘面板 ---------- */
 .df-combo-chip {
   display: inline-flex;
   align-items: center;
@@ -1846,11 +1893,10 @@ button.df-choice:hover:not(:disabled) {
   white-space: nowrap;
 }
 .df-dps-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 4px 6px;
   padding: 5px 8px;
   border: 1px solid color-mix(in srgb, var(--wd-jade, #3f7a5a) 45%, transparent);
   border-left: 3px solid var(--wd-jade, #3f7a5a);
@@ -1861,13 +1907,14 @@ button.df-choice:hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
+  font-size: 11px;
 }
 .df-dps-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
+  gap: 3px;
+  padding: 1px 4px;
   border: 1px solid var(--wd-line, var(--semi-color-border));
   border-radius: 999px;
   background: var(--wd-paper-2);
@@ -1907,6 +1954,47 @@ button.df-choice:hover:not(:disabled) {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+}
+.df-combat-shell.is-timed .df-stage {
+  min-height: 0;
+}
+.is-timed .df-boss-head {
+  flex-wrap: wrap;
+}
+.is-timed .df-combat-hud {
+  gap: 3px;
+  padding: 4px 8px;
+}
+.is-timed .df-dps-bar,
+.is-timed .df-boss-bar {
+  padding: 3px 5px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .is-timed .df-combat-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .is-timed .df-combat-sub {
+    display: none;
+  }
+  .is-timed .df-dps-bar,
+  .is-timed .df-boss-bar {
+    grid-column: 1 / -1;
+  }
+  .is-timed .df-boss-bar,
+  .df-dps-bar .df-dmg-breakdown.is-compact {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+  .is-timed .df-boss-hp,
+  .df-dps-bar .df-dmg-bar {
+    flex: 1;
+  }
 }
 .df-dps-stop:hover {
   border-color: var(--wd-jade, #3f7a5a);
@@ -2080,6 +2168,9 @@ button.df-choice:hover:not(:disabled) {
   border-radius: 8px;
   background: var(--wd-paper);
 }
+.df-dmg-kpi:last-child:nth-child(5) {
+  grid-column: span 2;
+}
 .df-dmg-kpi small {
   color: var(--wd-ink-3);
   font-size: 11px;
@@ -2096,6 +2187,23 @@ button.df-choice:hover:not(:disabled) {
 .df-dmg-kpi.is-accent strong {
   color: var(--wd-red);
 }
+.df-dmg-breakdown {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 6px;
+  min-width: 0;
+}
+.df-dmg-breakdown.is-compact {
+  gap: 2px;
+  margin-top: 2px;
+}
+.df-dmg-breakdown.is-compact .df-dmg-bar {
+  height: 5px;
+}
+.df-dmg-breakdown.is-compact .df-dmg-legend-item,
+.df-dmg-breakdown.is-compact small {
+  font-size: 10px;
+}
 .df-dmg-bar {
   display: flex;
   width: 100%;
@@ -2106,8 +2214,8 @@ button.df-choice:hover:not(:disabled) {
   background: var(--wd-paper-3);
 }
 .df-dmg-seg {
+  flex-basis: 0;
   height: 100%;
-  transition: width 0.18s ease;
 }
 .df-dmg-seg.is-weapon,
 .df-dmg-dot.is-weapon {
@@ -2121,14 +2229,11 @@ button.df-choice:hover:not(:disabled) {
 .df-dmg-dot.is-beast {
   background: var(--wd-gold, #b8882a);
 }
-.df-dmg-seg.is-empty {
-  background: var(--wd-line-2, var(--semi-color-border));
-  opacity: 0.4;
-}
 .df-dmg-legend {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
 }
 .df-dmg-legend-item {
   display: flex;
@@ -2158,17 +2263,24 @@ button.df-choice:hover:not(:disabled) {
 
 @container wendao-phone (min-width: 560px) {
   .df-dmg-kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
+[data-motion='lite']
+  :is(.df-panel, .df-trial-stage, .df-combat-shell, .df-combat-overlay)
+  * {
+  transition: none;
+  animation: none;
+}
+[data-motion='lite'] .df-beast-chip.is-casting {
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .df-vital-fill,
-  .df-boss-hp-fill,
-  .df-cd-fill,
-  .df-beast-chip-fill,
-  .df-dmg-seg {
-    transition: none;
+  :is(.df-panel, .df-trial-stage, .df-combat-shell, .df-combat-overlay) * {
+    transition: none !important;
+    animation: none !important;
   }
   .df-beast-chip.is-casting {
     box-shadow: none;

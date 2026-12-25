@@ -12544,6 +12544,20 @@
     "wendao.divination.blessing.cultivate": "今日闭关与打坐修为 +{{n}}%",
     "wendao.divination.blessing.travel": "今日出发的游历收益 +{{n}}%",
     "wendao.divination.blessing.forge": "今日熔炼器魂 +{{n}}%",
-    "wendao.divination.blessing.alchemy": "今日成丹品质分 +{{n}}"
+    "wendao.divination.blessing.alchemy": "今日成丹品质分 +{{n}}",
+    "wendao.practiceTarget.title": "试剑台 · 三靶测伤与宗师试炼",
+    "wendao.practiceTarget.dummy": "玄铁木桩",
+    "wendao.practiceTarget.dummyDesc": "50000 气血，静止不还手。连续出招，测单体秒伤上限。",
+    "wendao.practiceTarget.armored": "玄甲魔将",
+    "wendao.practiceTarget.armoredDesc": "60000 气血，交替施放灵环与冲锋。每 6 秒护体 2 秒，减伤 50%。躲开冲锋，趁护体消退时爆发。",
+    "wendao.practiceTarget.swarm": "群妖试阵",
+    "wendao.practiceTarget.swarmDesc": "每批 8 只，剩余 3 只时开始补阵。聚怪后用穿透和范围法术，比一比 30 秒内的击败数。",
+    "wendao.practiceTarget.guard": "护体 −{{pct}}%",
+    "wendao.practiceTarget.open": "护体消退",
+    "wendao.practiceTarget.recap": "{{name}} · 测伤复盘",
+    "wendao.practiceTarget.defeated": "靶标击破",
+    "wendao.practiceTarget.maxHit": "最高单发",
+    "wendao.practiceTarget.kills": "击败数",
+    "wendao.practiceTarget.taken": "承受伤害"
   }
 }

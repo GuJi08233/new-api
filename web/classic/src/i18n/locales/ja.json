@@ -12445,6 +12445,20 @@
     "wendao.divination.blessing.cultivate": "今日の閉関・座禅で得る修為 +{{n}}%",
     "wendao.divination.blessing.travel": "今日出発する遊歴の報酬 +{{n}}%",
     "wendao.divination.blessing.forge": "今日の溶錬で得る器魂 +{{n}}%",
-    "wendao.divination.blessing.alchemy": "今日取り出す丹薬の品質点 +{{n}}"
+    "wendao.divination.blessing.alchemy": "今日取り出す丹薬の品質点 +{{n}}",
+    "wendao.practiceTarget.title": "試剣台・三つの標的と宗師試練",
+    "wendao.practiceTarget.dummy": "黒鉄の木人",
+    "wendao.practiceTarget.dummyDesc": "HP 50,000。動かず、反撃もしません。連続攻撃で単体への最大 DPS を測りましょう。",
+    "wendao.practiceTarget.armored": "黒鎧の魔将",
+    "wendao.practiceTarget.armoredDesc": "HP 60,000。霊輪と突進を交互に繰り出します。6 秒ごとに 2 秒間、結界でダメージを半減します。突進をかわし、結界が解けたら大技を放ちましょう。",
+    "wendao.practiceTarget.swarm": "妖魔の群れ",
+    "wendao.practiceTarget.swarmDesc": "一度に 8 体が出現し、残り 3 体で増援の準備が始まります。敵を集めて貫通攻撃や範囲術を使い、30 秒間の撃破数を比べましょう。",
+    "wendao.practiceTarget.guard": "結界で −{{pct}}%",
+    "wendao.practiceTarget.open": "結界なし",
+    "wendao.practiceTarget.recap": "{{name}}・ダメージ分析",
+    "wendao.practiceTarget.defeated": "標的を撃破",
+    "wendao.practiceTarget.maxHit": "一撃の最大ダメージ",
+    "wendao.practiceTarget.kills": "倒した敵の数",
+    "wendao.practiceTarget.taken": "被ダメージ"
   }
 }

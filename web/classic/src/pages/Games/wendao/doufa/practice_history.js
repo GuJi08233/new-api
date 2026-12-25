@@ -50,3 +50,45 @@ export const calcPracticeDpsDelta = (dps, baselineDps) => {
   }
   return ((value - baseline) / baseline) * 100;
 };
+
+// 手选基准只在本靶最近五轮内有效。淘汰后恢复自动择优，不把自动基准锁成手选。
+export function practiceHistoryReducer(state, { type, target, record, id }) {
+  const current = state[target];
+  if (type === 'clear') {
+    return { ...state, [target]: { records: clearPracticeHistory() } };
+  }
+  if (type === 'pin') {
+    if (!current?.records.some((item) => item.id === id)) return state;
+    return { ...state, [target]: { ...current, pinnedId: id } };
+  }
+  if (type !== 'append') return state;
+  const records = appendPracticeRecord(current?.records, record);
+  const pinnedId = current?.pinnedId;
+  const keepPin =
+    pinnedId != null && records.some((item) => item.id === pinnedId);
+  return {
+    ...state,
+    [target]: { records, pinnedId: keepPin ? pinnedId : null },
+  };
+}
+
+// 只在展示时换算。舍入两条分界线，避免三段各自四舍五入后合计为 99% 或 101%。
+export function practiceDamageShares(weapon = 0, skill = 0, beast = 0) {
+  const total = weapon + skill + beast;
+  if (
+    !Number.isSafeInteger(total) ||
+    total <= 0 ||
+    weapon < 0 ||
+    skill < 0 ||
+    beast < 0
+  ) {
+    return { weaponPct: 0, skillPct: 0, beastPct: 0 };
+  }
+  const weaponPct = Math.round((weapon * 100) / total);
+  const throughSkill = Math.round(((weapon + skill) * 100) / total);
+  return {
+    weaponPct,
+    skillPct: throughSkill - weaponPct,
+    beastPct: 100 - throughSkill,
+  };
+}

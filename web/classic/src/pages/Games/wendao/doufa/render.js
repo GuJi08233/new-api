@@ -190,7 +190,7 @@ export function createRenderer(canvas, options) {
   const ctx = canvas.getContext('2d');
   let pal = readPalette(canvas);
   let labels = options.labels;
-  const reduced = options.reduced;
+  let reduced;
   const portraitMode = Boolean(options.portrait);
   const dockedControls = Boolean(options.dockedControls);
   const externalHud = Boolean(options.externalHud);
@@ -198,14 +198,27 @@ export function createRenderer(canvas, options) {
   const view = { w: 1, h: 1, dpr: 1, zoom: 1, camX: 0, camY: 0, follow: false };
   let room = null;
   let roomZoom = 0;
-  const bits = new EffectPool(reduced ? 64 : 192);
+  const bits = new EffectPool(0);
   const floats = new EffectPool(32);
-  const trail = new EffectPool(reduced ? 8 : 16);
+  const trail = new EffectPool(0);
   const batch = [];
   const hits = new Map();
   let shake = 0;
   let hurtFlash = 0;
   let clock = 0;
+
+  function setReducedMotion(value) {
+    if (reduced === Boolean(value)) return;
+    reduced = Boolean(value);
+    bits.limit = reduced ? 64 : 192;
+    trail.limit = reduced ? 8 : 16;
+    if (reduced) {
+      shake = 0;
+      bits.length = 0;
+      trail.length = 0;
+    }
+  }
+  setReducedMotion(options.reduced);
 
   function resize(w, h) {
     const width = Math.max(1, w);
@@ -1435,6 +1448,18 @@ export function createRenderer(canvas, options) {
           ctx.arc(0, 0, r + 9, rot, rot + Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
+        }
+        if (f.armorPct > 0) {
+          ctx.strokeStyle = pal.ice;
+          ctx.globalAlpha = 0.9;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * k) / 4;
+            ctx.moveTo((r + 12) * Math.cos(a), (r + 12) * Math.sin(a));
+            ctx.arc(0, 0, r + 12, a, a + Math.PI / 4 - 0.12);
+          }
+          ctx.stroke();
         }
         let liveNodes = 0;
         for (const node of f.foes) {
@@ -2693,6 +2718,7 @@ export function createRenderer(canvas, options) {
     view,
     resize,
     draw,
+    setReducedMotion,
     setLabels(next) {
       labels = next;
     },

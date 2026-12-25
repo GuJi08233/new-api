@@ -12505,6 +12505,20 @@
     "wendao.divination.blessing.cultivate": "Сегодня развитие в затворничестве и медитации +{{n}}%",
     "wendao.divination.blessing.travel": "Награды за начатые сегодня странствия +{{n}}%",
     "wendao.divination.blessing.forge": "Сущность артефакта от переплавки сегодня +{{n}}%",
-    "wendao.divination.blessing.alchemy": "Качество собранных сегодня эликсиров +{{n}} очк."
+    "wendao.divination.blessing.alchemy": "Качество собранных сегодня эликсиров +{{n}} очк.",
+    "wendao.practiceTarget.title": "Тренировочная площадка · Три цели и испытания гроссмейстера",
+    "wendao.practiceTarget.dummy": "Манекен из железного дерева",
+    "wendao.practiceTarget.dummyDesc": "50 000 ОЗ. Манекен неподвижен и не даёт сдачи. Наносите удары подряд, чтобы измерить урон в секунду по одной цели.",
+    "wendao.practiceTarget.armored": "Демон-полководец в латах",
+    "wendao.practiceTarget.armoredDesc": "60 000 ОЗ. Чередует духовные кольца и рывки. Каждые 6 с щит на 2 с снижает урон вдвое. Уклоняйтесь от рывков и бейте в полную силу, когда щит спадёт.",
+    "wendao.practiceTarget.swarm": "Орда демонов",
+    "wendao.practiceTarget.swarmDesc": "Демоны прибывают по восемь. Когда остаётся трое, готовится подкрепление. Соберите врагов вместе и сравните, сколько вы победите за 30 с сквозными атаками и заклинаниями по области.",
+    "wendao.practiceTarget.guard": "Щит −{{pct}}%",
+    "wendao.practiceTarget.open": "Без щита",
+    "wendao.practiceTarget.recap": "{{name}} · Разбор урона",
+    "wendao.practiceTarget.defeated": "Цель повержена",
+    "wendao.practiceTarget.maxHit": "Макс. удар",
+    "wendao.practiceTarget.kills": "Врагов побеждено",
+    "wendao.practiceTarget.taken": "Получено урона"
   }
 }

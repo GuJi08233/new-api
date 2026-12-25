@@ -750,3 +750,51 @@ test('Daily Divination covers all lots, verses and blessings in seven languages'
     }
   }
 });
+
+test('Round 10 practice targets have complete translations and matching placeholders', () => {
+  const prefix = 'wendao.practiceTarget.';
+  const fields = [
+    'title',
+    'dummy',
+    'dummyDesc',
+    'armored',
+    'armoredDesc',
+    'swarm',
+    'swarmDesc',
+    'guard',
+    'open',
+    'recap',
+    'defeated',
+    'maxHit',
+    'kills',
+    'taken',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const variables = { guard: ['pct'], recap: ['name'] };
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const [lang, translation] of Object.entries(locales)) {
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+    ).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] || [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

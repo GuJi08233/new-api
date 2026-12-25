@@ -17,8 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -31,15 +30,23 @@ import {
   Sparkles,
   Target,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getClassText, getEnemyNames } from '../../dungeon/text';
 import { playSound } from '../../common/sound';
 import { PhoneOverlay } from '../Sheet';
-import { useWendaoState } from '../store';
+import { useWendaoState } from '../context';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
+import DamageBreakdown from './DamageBreakdown';
+import DoufaButton from './DoufaButton';
+import {
+  buildPracticeSetup,
+  getPracticeTargets,
+  PRACTICE_DURATION_TICKS,
+} from './practice_targets';
 import {
   activeModsList,
   getBeastNames,
@@ -53,11 +60,9 @@ import {
 import './doufa.css';
 import '../duel/duel.css';
 import {
-  appendPracticeRecord,
   calcPracticeDpsDelta,
   choosePracticeBaseline,
-  clearPracticeHistory,
-  selectPracticeBaseline,
+  practiceHistoryReducer,
 } from './practice_history';
 
 export {
@@ -88,7 +93,15 @@ const formatDps = (dps) =>
 const newSeed = () =>
   (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0 || 1;
 
-const DUMMY_DURATION_TICKS = 30 * FPS;
+const TARGET_ICONS = { dummy: Target, armored: Shield, swarm: Users };
+
+function practiceOutcome(t, result) {
+  if (result.stoppedEarly) return t('手动收招');
+  if (result.hp <= 0) return t('力竭倒下');
+  if (result.won) return t('wendao.practiceTarget.defeated');
+  return t('30秒测伤完成');
+}
+
 const SCALE_OPTIONS = [100, 150, 200];
 const VALID_BEAST_KINDS = new Set(['baihu', 'lu', 'gui', 'que', 'yuan', 'hu']);
 
@@ -179,19 +192,6 @@ function buildHeroPracticeProfile(hero) {
 }
 
 const getPracticeEncounters = (t, enemyNames) => [
-  {
-    id: 'training_dummy',
-    name: enemyNames.training_dummy || t('心魔木桩'),
-    tag: t('30秒测伤'),
-    featured: true,
-    isDummy: true,
-    durationTicks: DUMMY_DURATION_TICKS,
-    desc: t(
-      '50000 气血玄木玉傀，静立不还手；30 秒自动收招，实时统计秒伤 DPS、连击与武器/法术/灵兽伤害占比',
-    ),
-    room: 'altar',
-    waves: [[{ foe: 'training_dummy', n: 1 }]],
-  },
   {
     id: 'standard',
     name: t('标准四波试剑'),
@@ -304,10 +304,10 @@ export default function DoufaPractice({
     () => initialBuild?.skill || content.classes[startingClass].skill.kind,
   );
   const [room, setRoom] = useState(() =>
-    initialBuild ? 'altar' : content.trial.room,
+    trialMode && !initialBuild ? content.trial.room : 'altar',
   );
   const [encounterId, setEncounterId] = useState(
-    initialBuild ? 'training_dummy' : 'standard',
+    trialMode && !initialBuild ? 'standard' : 'training_dummy',
   );
   const [useHeroBuild, setUseHeroBuild] = useState(Boolean(initialBuild));
   const [selectedHpScale, setHpScale] = useState(100);
@@ -316,22 +316,23 @@ export default function DoufaPractice({
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
   const [records, setRecords] = useState({});
-  const [practiceHistory, setPracticeHistory] = useState([]);
-  const [practiceBaselineId, setPracticeBaselineId] = useState(null);
-  const [practiceBaselineManual, setPracticeBaselineManual] = useState(false);
+  const [comparisons, dispatchComparison] = useReducer(
+    practiceHistoryReducer,
+    {},
+  );
   const practiceRunId = useRef(0);
   const [lastRecordMeta, setLastRecordMeta] = useState(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [touch] = useState(coarsePointer);
   const {
     classText,
-    enemyNames,
     weaponNames,
     weaponText,
     skillNames,
     skillText,
     biomeNames,
     beastNames,
+    targets,
     encounters,
   } = useMemo(() => {
     const classText = getClassText(t);
@@ -344,13 +345,13 @@ export default function DoufaPractice({
     const beastNames = getBeastNames(t);
     return {
       classText,
-      enemyNames,
       weaponNames,
       weaponText,
       skillNames,
       skillText,
       biomeNames,
       beastNames,
+      targets: getPracticeTargets(t),
       encounters: getPracticeEncounters(t, enemyNames),
     };
   }, [t]);
@@ -367,9 +368,12 @@ export default function DoufaPractice({
       ]
     : [];
   const activeEncounter =
-    encounters.find((item) => item.id === encounterId) || encounters[0];
-  const hpScale = activeEncounter.isDummy ? 100 : selectedHpScale;
-  const dmgScale = activeEncounter.isDummy ? 100 : selectedDmgScale;
+    targets.find((item) => item.id === encounterId) ||
+    encounters.find((item) => item.id === encounterId) ||
+    targets[0];
+  const { target } = activeEncounter;
+  const hpScale = target ? 100 : selectedHpScale;
+  const dmgScale = target ? 100 : selectedDmgScale;
   const hasScale = hpScale !== 100 || dmgScale !== 100;
   const sessionRecord = records[activeEncounter.id] || null;
 
@@ -403,6 +407,7 @@ export default function DoufaPractice({
 
   const pickEncounter = (next) => {
     setEncounterId(next.id);
+    if (next.target && !target) setRoom('altar');
     if (next.room && content.rooms[next.room]) {
       setRoom(next.room);
     }
@@ -438,17 +443,13 @@ export default function DoufaPractice({
 
   const handlePracticeFinish = (next) => {
     setResult(next);
-    if (activeEncounter.isDummy) {
-      const dealt = next?.dealt || 0;
-      const tick = next?.tick || 0;
+    if (target) {
+      const { dealt = 0, tick = 0, peakCombo = 0 } = next;
+      const fell = next.hp <= 0;
       const completed =
-        !next?.stoppedEarly &&
-        (next?.won || (next?.timedOut && next.tick === DUMMY_DURATION_TICKS));
-      const weaponDmg = next?.weaponDmg || 0;
-      const skillDmg = next?.skillDmg || 0;
-      const beastDmg = next?.beastDmg || 0;
-      const pctOf = (value) =>
-        dealt > 0 ? Math.round((value / dealt) * 100) : 0;
+        !next.stoppedEarly &&
+        !fell &&
+        (next.won || (next.timedOut && tick === PRACTICE_DURATION_TICKS));
       const historyRecord = {
         id: ++practiceRunId.current,
         cls,
@@ -457,36 +458,32 @@ export default function DoufaPractice({
         useHeroBuild,
         beastKind: useHeroBuild ? heroProfile?.beast?.kind || null : null,
         complete: Boolean(completed),
-        stoppedEarly: Boolean(next?.stoppedEarly),
+        stoppedEarly: Boolean(next.stoppedEarly),
         dps: calcDps(dealt, tick),
         dealt,
-        peakCombo: next?.peakCombo || 0,
+        peakCombo,
         tick,
-        weaponPct: pctOf(weaponDmg),
-        skillPct: pctOf(skillDmg),
-        beastPct: pctOf(beastDmg),
+        hp: next.hp,
+        won: next.won,
+        hits: next.hits || 0,
+        maxHit: next.maxHit || 0,
+        kills: next.kills || 0,
+        taken: next.taken || 0,
+        weaponDmg: next.weaponDmg || 0,
+        skillDmg: next.skillDmg || 0,
+        beastDmg: next.beastDmg || 0,
       };
-      const nextHistory = appendPracticeRecord(practiceHistory, historyRecord);
-      setPracticeHistory(nextHistory);
-      setPracticeBaselineId((current) =>
-        practiceBaselineManual &&
-        current &&
-        nextHistory.some((record) => record.id === current)
-          ? current
-          : selectPracticeBaseline(nextHistory),
-      );
+      dispatchComparison({ type: 'append', target, record: historyRecord });
       if (completed && dealt > 0) {
-        const dps = calcDps(dealt, tick);
-        const peakCombo = next.peakCombo || 0;
+        const { dps } = historyRecord;
         const prev = records[activeEncounter.id];
         const newBestDps = !prev || dps > prev.bestDps;
-        setLastRecordMeta({ isDummy: true, newBestDps });
+        setLastRecordMeta({ newBestDps });
         setRecords((current) => {
           const old = current[activeEncounter.id];
           return {
             ...current,
             [activeEncounter.id]: {
-              isDummy: true,
               bestDps: old ? Math.max(old.bestDps, dps) : dps,
               bestDealt: old ? Math.max(old.bestDealt, dealt) : dealt,
               bestCombo: old ? Math.max(old.bestCombo, peakCombo) : peakCombo,
@@ -495,7 +492,7 @@ export default function DoufaPractice({
           };
         });
       } else {
-        setLastRecordMeta({ isDummy: true, newBestDps: false });
+        setLastRecordMeta({ newBestDps: false });
       }
     } else if (next?.won) {
       const prev = records[activeEncounter.id];
@@ -525,14 +522,14 @@ export default function DoufaPractice({
   const isCustom =
     skill !== defaultSpec.skill.kind ||
     weapons.join() !== defaultSpec.weapons.join() ||
-    room !== content.trial.room ||
-    encounterId !== 'standard' ||
+    room !== 'altar' ||
+    target !== 'dummy' ||
     useHeroBuild ||
     hasScale;
 
   const resultTitle = result
-    ? activeEncounter.isDummy
-      ? t('心魔木桩 · 测伤复盘')
+    ? target
+      ? t('wendao.practiceTarget.recap', { name: activeEncounter.name })
       : result.won
         ? t('试剑告捷')
         : result.hp <= 0
@@ -635,14 +632,14 @@ export default function DoufaPractice({
               </ul>
               <p className='df-muted'>{t('试剑中 · 不消耗道具，不发奖励')}</p>
               <div className='df-actions'>
-                <Button
+                <DoufaButton
                   theme='solid'
                   data-testid='doufa-trial-back-pick'
                   onClick={() => onBackToPick?.()}
                 >
                   {t('回去选道途')}
-                </Button>
-                <Button onClick={start}>{t('再来一次')}</Button>
+                </DoufaButton>
+                <DoufaButton onClick={start}>{t('再来一次')}</DoufaButton>
               </div>
             </div>
           </div>
@@ -692,22 +689,17 @@ export default function DoufaPractice({
               <p>{controlHint}</p>
             </div>
             <div className='df-actions'>
-              <Button
+              <DoufaButton
                 theme='solid'
                 block
                 data-testid='doufa-trial-start'
                 onClick={start}
               >
                 {t('开始试剑')}
-              </Button>
-              <Button
-                type='tertiary'
-                block
-                data-testid='doufa-trial-skip'
-                onClick={start}
-              >
+              </DoufaButton>
+              <DoufaButton block data-testid='doufa-trial-skip' onClick={start}>
                 {t('跳过提示，直接开打')}
-              </Button>
+              </DoufaButton>
             </div>
           </div>
         </div>
@@ -718,16 +710,16 @@ export default function DoufaPractice({
   const overlayOpen =
     phase === 'fight' || (phase === 'result' && Boolean(result));
 
-  const practiceSetup = {
-    ...trialSetup(cls, weapons, skill, room, activeEncounter.waves),
-    ...(useHeroBuild && heroProfile
-      ? {
-          mods: heroProfile.mods,
-          ...(heroProfile.beast ? { beast: heroProfile.beast } : {}),
-        }
-      : {}),
-    ...(hasScale ? { scale: { hp: hpScale, dmg: dmgScale } } : {}),
-  };
+  const practiceSetup = buildPracticeSetup({
+    encounter: activeEncounter,
+    cls,
+    weapons,
+    skill,
+    room,
+    heroProfile: useHeroBuild ? heroProfile : null,
+    hpScale,
+    dmgScale,
+  });
 
   const affixSummaryParts = [];
   if (useHeroBuild && heroProfile) affixSummaryParts.push(t('主角构筑'));
@@ -743,37 +735,9 @@ export default function DoufaPractice({
   const renderDamageRecap = (res) => {
     if (!res) return null;
     const dealt = res.dealt || 0;
-    const weaponDmg = res.weaponDmg || 0;
-    const skillDmg = res.skillDmg || 0;
-    const beastDmg = res.beastDmg || 0;
     const hits = res.hits || 0;
     const peakCombo = res.peakCombo || 0;
     const dps = calcDps(dealt, res.tick || 0);
-    const pctOf = (v) => (dealt > 0 ? Math.round((v / dealt) * 100) : 0);
-    const widthOf = (v) => (dealt > 0 ? (v / dealt) * 100 : 0);
-    const sources = [
-      {
-        key: 'weapon',
-        label: t('法宝'),
-        dmg: weaponDmg,
-        pct: pctOf(weaponDmg),
-        width: widthOf(weaponDmg),
-      },
-      {
-        key: 'skill',
-        label: t('法术'),
-        dmg: skillDmg,
-        pct: pctOf(skillDmg),
-        width: widthOf(skillDmg),
-      },
-      {
-        key: 'beast',
-        label: t('灵兽'),
-        dmg: beastDmg,
-        pct: pctOf(beastDmg),
-        width: widthOf(beastDmg),
-      },
-    ];
     return (
       <div className='df-dmg-recap' data-testid='doufa-damage-recap'>
         <div className='df-dmg-recap-head'>
@@ -802,71 +766,56 @@ export default function DoufaPractice({
             <small>{t('总命中')}</small>
             <strong>{hits}</strong>
           </div>
-        </div>
-        <div
-          className='df-dmg-bar'
-          role='img'
-          aria-label={t('伤害占比：法宝 {{w}}%，法术 {{s}}%，灵兽 {{b}}%', {
-            w: sources[0].pct,
-            s: sources[1].pct,
-            b: sources[2].pct,
-          })}
-        >
-          {dealt > 0 ? (
-            sources.map(
-              (item) =>
-                item.dmg > 0 && (
-                  <span
-                    key={item.key}
-                    className={`df-dmg-seg is-${item.key}`}
-                    style={{ width: `${item.width}%` }}
-                  />
-                ),
-            )
-          ) : (
-            <span className='df-dmg-seg is-empty' style={{ width: '100%' }} />
+          <div className='df-dmg-kpi'>
+            <small>{t('wendao.practiceTarget.maxHit')}</small>
+            <strong>{res.maxHit || 0}</strong>
+          </div>
+          {target === 'swarm' && (
+            <div className='df-dmg-kpi'>
+              <small>{t('wendao.practiceTarget.kills')}</small>
+              <strong>{res.kills || 0}</strong>
+            </div>
+          )}
+          {target === 'armored' && (
+            <div className='df-dmg-kpi'>
+              <small>{t('wendao.practiceTarget.taken')}</small>
+              <strong>{res.taken || 0}</strong>
+            </div>
           )}
         </div>
-        <div className='df-dmg-legend na-tabular-nums'>
-          {sources.map((item) => (
-            <div key={item.key} className='df-dmg-legend-item'>
-              <span
-                className={`df-dmg-dot is-${item.key}`}
-                aria-hidden='true'
-              />
-              <span className='df-dmg-legend-label'>{item.label}</span>
-              <strong>{item.dmg}</strong>
-              <small>{item.pct}%</small>
-            </div>
-          ))}
-        </div>
+        <DamageBreakdown
+          weaponDmg={res.weaponDmg}
+          skillDmg={res.skillDmg}
+          beastDmg={res.beastDmg}
+        />
       </div>
     );
   };
 
   const renderPracticeHistory = () => {
-    if (!activeEncounter.isDummy && practiceHistory.length === 0) return null;
-    const baseline =
-      practiceHistory.find((record) => record.id === practiceBaselineId) ||
-      practiceHistory[0] ||
-      null;
+    if (!target) return null;
+    const comparison = comparisons[target];
+    const practiceHistory = comparison?.records || [];
+    const baselineId = choosePracticeBaseline(
+      practiceHistory,
+      comparison?.pinnedId,
+    );
+    const baseline = practiceHistory.find((record) => record.id === baselineId);
     return (
       <section
         className='df-practice-history'
         data-testid='doufa-practice-history'
       >
         <div className='df-practice-history-head'>
-          <span>{t('近期测伤对比')}</span>
+          <span>
+            {activeEncounter.name} · {t('近期测伤对比')}
+          </span>
           {practiceHistory.length > 0 && (
             <button
               type='button'
               className='df-practice-history-clear'
               data-testid='doufa-clear-history'
-              onClick={() => {
-                setPracticeHistory(clearPracticeHistory());
-                setPracticeBaselineId(null);
-                setPracticeBaselineManual(false);
-              }}
+              onClick={() => dispatchComparison({ type: 'clear', target })}
             >
               {t('清空记录')}
             </button>
@@ -896,12 +845,9 @@ export default function DoufaPractice({
                   className={`df-practice-history-row ${record.id === baseline?.id ? 'is-baseline' : ''}`}
                   data-testid={`doufa-history-${record.id}`}
                   aria-pressed={record.id === baseline?.id}
-                  onClick={() => {
-                    setPracticeBaselineManual(true);
-                    setPracticeBaselineId(
-                      choosePracticeBaseline(practiceHistory, record.id),
-                    );
-                  }}
+                  onClick={() =>
+                    dispatchComparison({ type: 'pin', target, id: record.id })
+                  }
                 >
                   <span className='df-practice-history-main'>
                     <strong>{t('编号 {{id}}', { id: record.id })}</strong>
@@ -916,22 +862,26 @@ export default function DoufaPractice({
                     {deltaText}
                   </strong>
                   <small className='df-practice-history-meta na-tabular-nums'>
-                    {record.complete ? t('完整 30 秒') : t('手动收招')} ·{' '}
+                    {practiceOutcome(t, record)} ·{' '}
                     {t('DPS {{dps}}', { dps: formatDps(record.dps) })} ·{' '}
                     {t('总伤 {{dealt}}', { dealt: record.dealt })} ·{' '}
                     {t('连击 {{combo}}', { combo: record.peakCombo })} ·{' '}
                     {t('耗时 {{sec}}', { sec: formatSeconds(record.tick) })}
                   </small>
-                  <small className='df-practice-history-meta'>
-                    {t(
-                      '占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%',
-                      {
-                        weapon: record.weaponPct,
-                        skill: record.skillPct,
-                        beast: record.beastPct,
-                      },
-                    )}
+                  <small className='df-practice-history-meta na-tabular-nums'>
+                    {t('总命中')} {record.hits} ·{' '}
+                    {t('wendao.practiceTarget.maxHit')} {record.maxHit}
+                    {target === 'swarm' &&
+                      ` · ${t('击败 {{n}}', { n: record.kills })}`}
+                    {target === 'armored' &&
+                      ` · ${t('受伤 {{n}}', { n: record.taken })}`}
                   </small>
+                  <DamageBreakdown
+                    compact
+                    weaponDmg={record.weaponDmg}
+                    skillDmg={record.skillDmg}
+                    beastDmg={record.beastDmg}
+                  />
                 </button>
               );
             })}
@@ -945,7 +895,7 @@ export default function DoufaPractice({
     <div className={`df-panel ${compact ? 'is-compact' : ''}`.trim()}>
       <div className={compact ? 'df-sheet-section' : 'df-card'}>
         {!compact && (
-          <div className='df-title'>{t('试剑台 · 心魔木桩与宗师试炼')}</div>
+          <div className='df-title'>{t('wendao.practiceTarget.title')}</div>
         )}
         {notice && (
           <div className='df-trial-banner' data-testid='doufa-practice-notice'>
@@ -971,6 +921,38 @@ export default function DoufaPractice({
           )}
         </p>
 
+        <div className='dl-heading'>{t('30秒测伤')}</div>
+        <div
+          className='dl-picks df-target-picks'
+          data-testid='doufa-target-picks'
+        >
+          {targets.map((item) => {
+            const Icon = TARGET_ICONS[item.target];
+            const active = item.target === target;
+            const best = records[item.id];
+            return (
+              <button
+                key={item.id}
+                type='button'
+                aria-pressed={active}
+                data-testid={`doufa-encounter-${item.id}`}
+                className={`dl-pick df-target ${active ? 'is-on' : ''}`}
+                onClick={() => pickEncounter(item)}
+              >
+                <Icon size={16} aria-hidden />
+                <strong>{item.name}</strong>
+                {best && (
+                  <em className='df-encounter-rec na-tabular-nums'>
+                    {t('DPS {{dps}}', { dps: formatDps(best.bestDps) })}
+                  </em>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {target && <p className='df-muted'>{activeEncounter.desc}</p>}
+        {phase === 'pick' && renderPracticeHistory()}
+
         <div className='dl-heading'>{t('演武目标')}</div>
         <div
           className='dl-picks df-encounter-picks'
@@ -990,11 +972,7 @@ export default function DoufaPractice({
               >
                 <strong>
                   <span className='df-encounter-name'>
-                    {enc.isDummy ? (
-                      <Target size={13} aria-hidden />
-                    ) : (
-                      enc.featured && <Crown size={13} aria-hidden />
-                    )}
+                    {enc.featured && <Crown size={13} aria-hidden />}
                     {enc.name}
                   </span>
                   <small className='df-encounter-tag'>{enc.tag}</small>
@@ -1002,15 +980,10 @@ export default function DoufaPractice({
                 <span>{enc.desc}</span>
                 {rec && (
                   <em className='df-encounter-rec na-tabular-nums'>
-                    {rec.isDummy
-                      ? t('最佳秒伤 {{dps}} · 最高连击 {{combo}}', {
-                          dps: formatDps(rec.bestDps),
-                          combo: rec.bestCombo,
-                        })
-                      : `${t('最佳 {{time}} · 最低受伤 {{dmg}}', {
-                          time: formatTime(rec.bestTick),
-                          dmg: rec.bestTaken,
-                        })}${rec.hitless ? ` · ${t('无伤')}` : ''}`}
+                    {`${t('最佳 {{time}} · 最低受伤 {{dmg}}', {
+                      time: formatTime(rec.bestTick),
+                      dmg: rec.bestTaken,
+                    })}${rec.hitless ? ` · ${t('无伤')}` : ''}`}
                   </em>
                 )}
               </button>
@@ -1022,7 +995,7 @@ export default function DoufaPractice({
           <div className='df-session-best' data-testid='doufa-session-best'>
             <Award size={14} aria-hidden />
             <span className='na-tabular-nums'>
-              {sessionRecord.isDummy
+              {target
                 ? t(
                     '本次会话最佳（{{name}}）：秒伤 {{dps}} · 总伤 {{dealt}} · 最高连击 {{combo}}',
                     {
@@ -1038,7 +1011,7 @@ export default function DoufaPractice({
                     dmg: sessionRecord.bestTaken,
                   })}
             </span>
-            {!sessionRecord.isDummy && sessionRecord.hitless && (
+            {!target && sessionRecord.hitless && (
               <span className='df-hitless-badge'>
                 <Sparkles size={11} aria-hidden />
                 {t('无伤破阵')}
@@ -1046,8 +1019,6 @@ export default function DoufaPractice({
             )}
           </div>
         )}
-
-        {renderPracticeHistory()}
 
         <div className='dl-heading'>{t('自定义试炼词缀与构筑')}</div>
         <div className='df-affix-panel' data-testid='doufa-affixes'>
@@ -1121,7 +1092,7 @@ export default function DoufaPractice({
                   <button
                     key={`hp-${pct}`}
                     type='button'
-                    disabled={activeEncounter.isDummy}
+                    disabled={Boolean(target)}
                     aria-pressed={hpScale === pct}
                     data-testid={`doufa-scale-hp-${pct}`}
                     className={`df-scale-btn na-tabular-nums ${hpScale === pct ? 'is-on' : ''}`}
@@ -1142,7 +1113,7 @@ export default function DoufaPractice({
                   <button
                     key={`dmg-${pct}`}
                     type='button'
-                    disabled={activeEncounter.isDummy}
+                    disabled={Boolean(target)}
                     aria-pressed={dmgScale === pct}
                     data-testid={`doufa-scale-dmg-${pct}`}
                     className={`df-scale-btn na-tabular-nums ${dmgScale === pct ? 'is-on' : ''}`}
@@ -1214,29 +1185,28 @@ export default function DoufaPractice({
         </div>
         <p className='df-muted'>{controlHint}</p>
         <div className='df-actions df-actions-sticky'>
-          <Button theme='solid' block onClick={start}>
+          <DoufaButton theme='solid' block onClick={start}>
             {t('开始试剑 · {{target}}', { target: activeEncounter.name })}
-          </Button>
+          </DoufaButton>
           {onBackToStage && (
-            <Button block onClick={onBackToStage}>
+            <DoufaButton block onClick={onBackToStage}>
               {t('回到本关')}
-            </Button>
+            </DoufaButton>
           )}
           {isCustom && (
-            <Button
-              type='tertiary'
+            <DoufaButton
               block
               onClick={() => {
                 pickClass(cls);
-                setEncounterId('standard');
-                setRoom(content.trial.room);
+                setEncounterId('training_dummy');
+                setRoom('altar');
                 setUseHeroBuild(false);
                 setHpScale(100);
                 setDmgScale(100);
               }}
             >
               {t('还原流派默认')}
-            </Button>
+            </DoufaButton>
           )}
         </div>
       </div>
@@ -1263,7 +1233,7 @@ export default function DoufaPractice({
                 key={seed}
                 seed={seed}
                 setup={practiceSetup}
-                durationTicks={activeEncounter.durationTicks || 0}
+                durationTicks={target ? PRACTICE_DURATION_TICKS : 0}
                 title={activeEncounter.name}
                 subtitle={fightSubtitle}
                 onFinish={handlePracticeFinish}
@@ -1275,17 +1245,13 @@ export default function DoufaPractice({
           result && (
             <div className='df-overlay-stage'>
               <div
-                className={`df-card df-result ${result.won || activeEncounter.isDummy ? 'is-won' : ''}`}
+                className={`df-card df-result ${result.won || (target && result.hp > 0) ? 'is-won' : ''}`}
               >
                 <div className='df-result-head'>
                   <div className='df-title'>{resultTitle}</div>
-                  {activeEncounter.isDummy ? (
+                  {target ? (
                     <span className='df-record-new'>
-                      {result.stoppedEarly
-                        ? t('手动收招')
-                        : result.won
-                          ? t('木桩击破')
-                          : t('30秒测伤完成')}
+                      {practiceOutcome(t, result)}
                     </span>
                   ) : (
                     result.won &&
@@ -1307,8 +1273,8 @@ export default function DoufaPractice({
                   })}
                 </p>
                 {renderDamageRecap(result)}
-                {activeEncounter.isDummy && renderPracticeHistory()}
-                {!activeEncounter.isDummy && (
+                {target && renderPracticeHistory()}
+                {!target && (
                   <ul className='df-stats na-tabular-nums'>
                     <li>
                       {t('用时 {{time}}', { time: formatTime(result.tick) })}
@@ -1318,7 +1284,7 @@ export default function DoufaPractice({
                     <li>{t('拾得灵石 {{n}}', { n: result.stones })}</li>
                   </ul>
                 )}
-                {activeEncounter.isDummy && sessionRecord && (
+                {target && sessionRecord && (
                   <div
                     className='df-session-best is-result'
                     data-testid='doufa-result-record'
@@ -1339,7 +1305,7 @@ export default function DoufaPractice({
                     )}
                   </div>
                 )}
-                {!activeEncounter.isDummy && result.won && sessionRecord && (
+                {!target && result.won && sessionRecord && (
                   <div
                     className='df-session-best is-result'
                     data-testid='doufa-result-record'
@@ -1363,14 +1329,16 @@ export default function DoufaPractice({
                   {notice || t('试剑台只是练手，拾得的灵石不入库。')}
                 </p>
                 <div className='df-actions'>
-                  <Button theme='solid' onClick={start}>
+                  <DoufaButton theme='solid' onClick={start}>
                     {t('再来一次')}
-                  </Button>
-                  <Button onClick={() => setPhase('pick')}>
+                  </DoufaButton>
+                  <DoufaButton onClick={() => setPhase('pick')}>
                     {t('换个搭配')}
-                  </Button>
+                  </DoufaButton>
                   {onBackToStage && (
-                    <Button onClick={onBackToStage}>{t('回到本关')}</Button>
+                    <DoufaButton onClick={onBackToStage}>
+                      {t('回到本关')}
+                    </DoufaButton>
                   )}
                 </div>
               </div>

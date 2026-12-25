@@ -12599,6 +12599,20 @@
     "wendao.divination.blessing.cultivate": "Cultivation from retreat and meditation today +{{n}}%",
     "wendao.divination.blessing.travel": "Rewards for trips started today +{{n}}%",
     "wendao.divination.blessing.forge": "Artifact Essence from smelting today +{{n}}%",
-    "wendao.divination.blessing.alchemy": "Quality of elixirs collected today +{{n}} points"
+    "wendao.divination.blessing.alchemy": "Quality of elixirs collected today +{{n}} points",
+    "wendao.practiceTarget.title": "Sparring Ground · Three Targets and Grandmaster Trials",
+    "wendao.practiceTarget.dummy": "Ironwood Dummy",
+    "wendao.practiceTarget.dummyDesc": "50,000 HP. The dummy stands still and never fights back. Chain attacks to test your peak single-target DPS.",
+    "wendao.practiceTarget.armored": "Armored Demon General",
+    "wendao.practiceTarget.armoredDesc": "60,000 HP. Alternates between spirit rings and charges. Every 6 seconds, a shield halves damage for 2 seconds. Dodge the charge and time your burst for when the shield drops.",
+    "wendao.practiceTarget.swarm": "Demon Swarm",
+    "wendao.practiceTarget.swarmDesc": "Eight demons arrive at a time. Reinforcements come when three remain. Group them up and compare how many you can defeat in 30 seconds with piercing attacks and area spells.",
+    "wendao.practiceTarget.guard": "Shield −{{pct}}%",
+    "wendao.practiceTarget.open": "Shield down",
+    "wendao.practiceTarget.recap": "{{name}} · Damage recap",
+    "wendao.practiceTarget.defeated": "Target defeated",
+    "wendao.practiceTarget.maxHit": "Biggest hit",
+    "wendao.practiceTarget.kills": "Enemies defeated",
+    "wendao.practiceTarget.taken": "Damage taken"
   }
 }

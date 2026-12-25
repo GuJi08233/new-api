@@ -28,7 +28,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { WendaoPanelContext, useWendaoState } from './store';
+import { WendaoPanelContext, useWendaoState } from './context';
 import { useModalFocus } from './useModalFocus';
 
 // 维护已打开的抽屉栈，保证 Escape 总是只关闭最顶层抽屉。

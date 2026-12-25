@@ -237,6 +237,9 @@ export function createFight(seed, setup) {
     skillDmg: 0,
     beastDmg: 0,
     hits: 0,
+    maxHit: 0, // 前端复盘统计，不参与哈希或回放摘要。
+    practiceTarget: setup.practiceTarget,
+    armorPct: 0,
     combo: 0,
     peakCombo: 0,
     comboTick: 0,
@@ -415,7 +418,11 @@ function freeSpot(f) {
 
 function spawn(f, kind, x, y) {
   const spec = content.foes[kind];
-  const hp = Math.max(1, div(spec.hp * f.foeHp, 100));
+  // 仅本地试剑台复用古尊的灵环与冲锋，固定为单体，不进入召唤阵眼的二阶。
+  const hp =
+    f.practiceTarget === 'armored'
+      ? 60000
+      : Math.max(1, div(spec.hp * f.foeHp, 100));
   const e = {
     id: f.nextId,
     kind,
@@ -451,6 +458,9 @@ export function step(f, input) {
   if (f.over) return;
   f.events = [];
   f.tick++;
+  if (f.practiceTarget === 'armored') {
+    f.armorPct = f.tick % (6 * FPS) >= 4 * FPS ? 50 : 0;
+  }
   stepPlayer(f, input);
   stepBeast(f);
   const n = f.foes.length;
@@ -469,6 +479,10 @@ export function step(f, input) {
       f.marks = [];
       f.wave++;
     }
+  } else if (f.practiceTarget === 'swarm' && f.foes.length <= 3) {
+    // 残敌不阻塞下一阵。复用同一波配置与出生预警，场上至多 3 + 8 只。
+    f.wave = 0;
+    markWave(f);
   } else if (f.foes.length === 0) {
     if (f.wave < f.waves.length) {
       markWave(f);
@@ -1183,7 +1197,9 @@ function hitFoe(f, e, dmg, a, knock, src = DMG_WEAPON) {
       dmg = Math.max(1, div(dmg * (100 - red), 100));
     }
   }
+  if (f.armorPct > 0) dmg = Math.max(1, div(dmg * (100 - f.armorPct), 100));
   e.hp -= dmg;
+  if (dmg > f.maxHit) f.maxHit = dmg;
   f.dealt += dmg;
   if (src === DMG_SKILL) f.skillDmg += dmg;
   else if (src === DMG_BEAST) f.beastDmg += dmg;
@@ -1537,7 +1553,7 @@ function turret(f, e, spec) {
 function boss(f, e, spec) {
   const b = spec.boss;
   const p = f.p;
-  if (e.phase === 0 && e.hp * 2 <= e.maxHp) {
+  if (e.phase === 0 && e.hp * 2 <= e.maxHp && f.practiceTarget !== 'armored') {
     e.phase = 1;
     ev(f, 'phase', e.x, e.y, 1);
     if (b.summon.phase2_only) summon(f, e, b);
