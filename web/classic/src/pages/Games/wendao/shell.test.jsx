@@ -23,6 +23,7 @@ import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -321,6 +322,11 @@ beforeAll(async () => {
   ({ KeepAliveStage, CaveStage } = await import('./index'));
   ({ DungeonTextProvider } = await import('../dungeon/parts'));
   ({ SectTextProvider } = await import('../sect/parts'));
+});
+
+afterAll(async () => {
+  const realGameLayout = await import('../common/GameLayout?real');
+  mock.module('../common/GameLayout', () => realGameLayout);
 });
 
 let rendered;

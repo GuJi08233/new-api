@@ -18,11 +18,18 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import React from 'react';
 import { mock } from 'bun:test';
+import * as realReactI18next from 'react-i18next';
 
 // Bun shares module mocks across test files. Keep the UI exports consistent
 // when rendering routes, the channel drawer and the risk dialog together.
-const t = (key) => key;
+const t = (key, vars) =>
+  typeof key === 'string' && vars && typeof vars === 'object'
+    ? key.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+        String(vars[name] ?? `{{${name}}}`),
+      )
+    : key;
 mock.module('react-i18next', () => ({
+  ...realReactI18next,
   useTranslation: () => ({ t }),
   withTranslation: () => (Component) => (props) => (
     <Component {...props} t={t} />
@@ -57,6 +64,9 @@ Object.assign(Form, {
 });
 const Collapse = ({ children }) => children;
 Collapse.Panel = 'div';
+globalThis[
+  Symbol.for(`wendao.test.mockSuperset:${require.resolve('@douyinfe/semi-ui')}`)
+] = false;
 mock.module('@douyinfe/semi-ui', () => ({
   SideSheet: 'sheet',
   Space: 'div',

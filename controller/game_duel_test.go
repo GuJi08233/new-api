@@ -50,6 +50,7 @@ func rigDuel(t *testing.T, player *gamePlayer, win bool) string {
 			active.Setup.Waves = [][]doufa.Group{{{Foe: "slime", N: 4}}}
 		}
 		active.Setup.Scale = doufa.FoeScale{HP: 100, Dmg: 100}
+		active.Seed = 1
 		active.Issued -= 3600
 	})
 	save, err := loadWendaoSave(player.user.Id)

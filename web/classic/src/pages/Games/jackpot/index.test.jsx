@@ -21,7 +21,15 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  mock,
+  test,
+} from 'bun:test';
 
 const i18n = i18next.createInstance();
 const get = mock();
@@ -82,11 +90,67 @@ beforeAll(async () => {
       <div data-balance={balance}>{children}</div>
     ),
   }));
+  const Stub = ({ children }) => <>{children}</>;
+  const Select = ({ children }) => <select>{children}</select>;
+  Select.Option = ({ children, value }) => (
+    <option value={value}>{children}</option>
+  );
+  const Tabs = ({ children }) => <div>{children}</div>;
+  Tabs.TabPane = ({ children }) => <div>{children}</div>;
+  const Collapse = ({ children }) => <div>{children}</div>;
+  Collapse.Panel = ({ children }) => <div>{children}</div>;
+  const Radio = ({ children }) => <label>{children}</label>;
+  Radio.Group = ({ children }) => <div>{children}</div>;
+  const Dropdown = ({ children }) => <>{children}</>;
+  Dropdown.Menu = Stub;
+  Dropdown.Item = Stub;
+  const Modal = ({ visible, children }) =>
+    visible ? <div>{children}</div> : null;
+  Modal.confirm = () => {};
+  const semiPath = require.resolve('@douyinfe/semi-ui');
+  globalThis[Symbol.for(`wendao.test.mockSuperset:${semiPath}`)] = false;
   mock.module('@douyinfe/semi-ui', () => ({
+    Avatar: Stub,
+    Badge: Stub,
+    Banner: Stub,
     Button: 'button',
+    Card: Stub,
+    Checkbox: ({ children }) => <label>{children}</label>,
+    Collapse,
+    ConfigProvider: Stub,
+    Divider: () => <hr />,
+    Dropdown,
+    Empty: Stub,
+    Input: (props) => <input {...props} />,
+    InputNumber: (props) => <input {...props} />,
+    Modal,
+    Pagination: Stub,
+    Popover: Stub,
+    Progress: Stub,
+    Radio,
+    RadioGroup: Radio.Group,
+    Select,
+    Spin: Stub,
+    Switch: (props) => <input type='checkbox' {...props} />,
+    TabPane: Tabs.TabPane,
+    Table: Stub,
+    Tabs,
+    Tag: Stub,
+    Toast: {
+      info: () => {},
+      success: () => {},
+      error: () => {},
+      warning: () => {},
+    },
     Tooltip: 'div',
+    Typography: { Text: Stub, Title: Stub, Paragraph: Stub },
   }));
   ({ default: Jackpot } = await import('./index'));
+});
+
+afterAll(async () => {
+  const realGameLayout = await import('../common/GameLayout?real');
+  mock.module('../common/GameLayout', () => realGameLayout);
 });
 
 beforeEach(async () => {

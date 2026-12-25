@@ -66,6 +66,8 @@ beforeAll(async () => {
     resources: { 'zh-CN': { translation: {} } },
   });
   const Stub = ({ children }) => <>{children}</>;
+  const semiPath = require.resolve('@douyinfe/semi-ui');
+  globalThis[Symbol.for(`wendao.test.mockSuperset:${semiPath}`)] = false;
   mock.module('@douyinfe/semi-ui', () => ({
     Button: 'button',
     Input: 'input',
@@ -80,7 +82,11 @@ beforeAll(async () => {
     IllustrationConstruction: Stub,
     IllustrationConstructionDark: Stub,
   }));
-  mock.module('../../../constants', () => gameConstants);
+  mock.module('../../../constants', () => ({
+    CHANNEL_OPTIONS: [],
+    MODEL_FETCHABLE_CHANNEL_TYPES: new Set(),
+    ...gameConstants,
+  }));
   mock.module('../../../context/User', () => ({
     UserContext: React.createContext([{}]),
   }));
@@ -114,6 +120,22 @@ beforeAll(async () => {
       post,
     },
   }));
+  const realGameLayout = await import('./GameLayout?real');
+  mock.module('./GameLayout', () => realGameLayout);
+  const realUseGameInfo = await import('./useGameInfo?real');
+  mock.module('./useGameInfo', () => ({
+    useGameInfo: realUseGameInfo.useGameInfo,
+  }));
+  const realSideBox = await import('./SideBox?real');
+  mock.module('./SideBox', () => realSideBox);
+  const realSkill = await import('./skill?real');
+  mock.module('./skill', () => realSkill);
+  const realLocalBest = await import('./LocalBest?real');
+  mock.module('./LocalBest', () => realLocalBest);
+  const realUseLocalBest = await import('./useLocalBest?real');
+  mock.module('./useLocalBest', () => realUseLocalBest);
+  const realSound = await import('./sound?real');
+  mock.module('./sound', () => realSound);
   Blackjack = (await import('../blackjack')).default;
   Tetris = (await import('../tetris')).default;
   G2048 = (await import('../g2048')).default;

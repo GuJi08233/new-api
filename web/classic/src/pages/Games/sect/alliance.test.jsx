@@ -20,10 +20,6 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, mock, test } from 'bun:test';
-import AllianceBossPanel, {
-  AllianceArrayMural,
-  previewBossBonus,
-} from './AllianceBossPanel';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -60,9 +56,12 @@ const SEMI_KEYS = [
 function ensureSemiMock() {
   const resolved = require.resolve('@douyinfe/semi-ui');
   const flag = Symbol.for(`wendao.test.mockSuperset:${resolved}`);
-  if (globalThis[flag]) return;
   const cached = require.cache[resolved];
-  if (cached?.exports && SEMI_KEYS.some((key) => !(key in cached.exports))) {
+  if (
+    !globalThis[flag] &&
+    cached?.exports &&
+    SEMI_KEYS.some((key) => !(key in cached.exports))
+  ) {
     delete require.cache[resolved];
   }
   const Select = ({ children, value, onChange }) => (
@@ -193,6 +192,9 @@ function ensureLeafMock(specifier, requiredKey, factory) {
   mock.module(specifier, factory);
 }
 
+let AllianceBossPanel;
+let AllianceArrayMural;
+let previewBossBonus;
 let AllianceMemberList;
 let AllianceVaultShelf;
 beforeAll(async () => {
@@ -211,6 +213,11 @@ beforeAll(async () => {
     playSound: () => {},
     useGameSound: () => [true, () => {}],
   }));
+  ({
+    default: AllianceBossPanel,
+    AllianceArrayMural,
+    previewBossBonus,
+  } = await import('./AllianceBossPanel'));
   ({ AllianceMemberList, AllianceVaultShelf } = await import('./Alliance'));
 });
 

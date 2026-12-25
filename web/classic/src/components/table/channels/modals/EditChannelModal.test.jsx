@@ -21,11 +21,13 @@ import { act, create } from 'react-test-renderer';
 import { afterEach, expect, mock, test } from 'bun:test';
 
 import { formApi } from '../../../../test/lazyModuleMocks';
+import * as realConstants from '../../../../constants';
 
 mock.module('../../../../hooks/common/useIsMobile', () => ({
   useIsMobile: () => true,
 }));
 mock.module('../../../../constants', () => ({
+  ...realConstants,
   CHANNEL_OPTIONS: [],
   MODEL_FETCHABLE_CHANNEL_TYPES: new Set(),
 }));

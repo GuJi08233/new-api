@@ -48,126 +48,6 @@ const patch = mock();
 let info;
 const turnstile = { ready: true, take: () => '' };
 
-mock.module('../../../helpers', () => ({
-  timestamp2string: () => '',
-  showError: loggedOut,
-  API: {
-    get: (url, config) => {
-      reads.push(url);
-      return getReply(url, config);
-    },
-    post: (url, body) => {
-      sent.push({ url, body });
-      return postReply(url, body);
-    },
-  },
-}));
-mock.module('./useGameInfo', () => ({
-  useGameInfo: () => ({ info, patch, loading: false, unavailable: '' }),
-}));
-mock.module('./usePlayTurnstile', () => ({
-  usePlayTurnstile: () => turnstile,
-  PlayTurnstile: () => null,
-}));
-const Stub = ({ children }) => <>{children}</>;
-const Select = ({ children, value, onChange }) => (
-  <select value={value} onChange={(e) => onChange?.(e.target.value)}>
-    {children}
-  </select>
-);
-Select.Option = ({ children, value }) => (
-  <option value={value}>{children}</option>
-);
-const Tabs = ({ children }) => <div>{children}</div>;
-Tabs.TabPane = ({ children }) => <div>{children}</div>;
-const Collapse = ({ children }) => <div>{children}</div>;
-Collapse.Panel = ({ children }) => <div>{children}</div>;
-const Radio = ({ children }) => <label>{children}</label>;
-Radio.Group = ({ children }) => <div>{children}</div>;
-const Typography = { Text: Stub, Title: Stub, Paragraph: Stub };
-const Modal = ({ visible, children }) => (visible ? <div>{children}</div> : null);
-Modal.confirm = (options) => (confirmation = options);
-const Toast = { info: () => {}, success: () => {}, error: () => {}, warning: () => {} };
-const Dropdown = ({ children }) => <>{children}</>;
-Dropdown.Menu = Stub;
-Dropdown.Item = Stub;
-
-mock.module('@douyinfe/semi-ui', () => ({
-  Avatar: Stub,
-  Badge: Stub,
-  Banner: Stub,
-  Button: ({ children, onClick, disabled, ...props }) => (
-    <button
-      aria-label={props['aria-label']}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  ),
-  Card: Stub,
-  Checkbox: ({ children }) => <label>{children}</label>,
-  Collapse,
-  ConfigProvider: Stub,
-  Divider: () => <hr />,
-  Dropdown,
-  Empty: Stub,
-  Input: (props) => <input {...props} />,
-  InputNumber: (props) => <input {...props} />,
-  Modal,
-  Pagination: Stub,
-  Popover: Stub,
-  Progress: Stub,
-  Radio,
-  RadioGroup: Radio.Group,
-  Select,
-  Spin: Stub,
-  Switch: (props) => <input type='checkbox' {...props} />,
-  TabPane: Tabs.TabPane,
-  Table: Stub,
-  Tabs,
-  Tag: Stub,
-  Toast,
-  Tooltip: Stub,
-  Typography,
-}));
-mock.module('./GameLayout', () => ({
-  default: ({ children }) => <div>{children}</div>,
-}));
-mock.module('./SideBox', () => ({
-  RuleList: () => null,
-  SideBox: () => null,
-  StageMessage: Stub,
-}));
-mock.module('./skill', () => ({
-  ...skillRules,
-  SkillSide: () => null,
-  formatClock: () => '',
-  GameClock: () => null,
-  ReplayRunControls: ({ onStart }) => (
-    <button onClick={onStart}>开始游戏</button>
-  ),
-  playSkillFeedback: () => {},
-  skillResultMessage: () => '',
-}));
-mock.module('./LocalBest', () => ({
-  LocalBestBox: () => null,
-  localBestNote: () => '',
-}));
-mock.module('./useLocalBest', () => ({
-  useLocalBest: () => ({ bests: {}, record: () => null }),
-}));
-mock.module('./sound', () => ({
-  playSound: () => {},
-  useGameSound: () => ({ muted: false, toggle: () => {} }),
-}));
-mock.module('../wendao/doufa/Fight', () => ({
-  default: (props) => {
-    fightProps = props;
-    return <div />;
-  },
-}));
-
 let SectTextProvider;
 let useStepPuzzle;
 let usePvpRoom;
@@ -180,6 +60,134 @@ let Dino;
 let Klotski;
 beforeAll(async () => {
   await i18n.init({ lng: 'zh-CN', resources: {}, fallbackLng: false });
+  mock.module('../../../helpers', () => ({
+    timestamp2string: () => '',
+    showError: loggedOut,
+    API: {
+      get: (url, config) => {
+        reads.push(url);
+        return getReply(url, config);
+      },
+      post: (url, body) => {
+        sent.push({ url, body });
+        return postReply(url, body);
+      },
+    },
+  }));
+  mock.module('./useGameInfo', () => ({
+    useGameInfo: () => ({ info, patch, loading: false, unavailable: '' }),
+  }));
+  mock.module('./usePlayTurnstile', () => ({
+    usePlayTurnstile: () => turnstile,
+    PlayTurnstile: () => null,
+  }));
+  const Stub = ({ children }) => <>{children}</>;
+  const Select = ({ children, value, onChange }) => (
+    <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+      {children}
+    </select>
+  );
+  Select.Option = ({ children, value }) => (
+    <option value={value}>{children}</option>
+  );
+  const Tabs = ({ children }) => <div>{children}</div>;
+  Tabs.TabPane = ({ children }) => <div>{children}</div>;
+  const Collapse = ({ children }) => <div>{children}</div>;
+  Collapse.Panel = ({ children }) => <div>{children}</div>;
+  const Radio = ({ children }) => <label>{children}</label>;
+  Radio.Group = ({ children }) => <div>{children}</div>;
+  const Typography = { Text: Stub, Title: Stub, Paragraph: Stub };
+  const Modal = ({ visible, children }) =>
+    visible ? <div>{children}</div> : null;
+  Modal.confirm = (options) => (confirmation = options);
+  const Toast = {
+    info: () => {},
+    success: () => {},
+    error: () => {},
+    warning: () => {},
+  };
+  const Dropdown = ({ children }) => <>{children}</>;
+  Dropdown.Menu = Stub;
+  Dropdown.Item = Stub;
+
+  mock.module('@douyinfe/semi-ui', () => ({
+    Avatar: Stub,
+    Badge: Stub,
+    Banner: Stub,
+    Button: ({ children, onClick, disabled, ...props }) => (
+      <button
+        aria-label={props['aria-label']}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        {children}
+      </button>
+    ),
+    Card: Stub,
+    Checkbox: ({ children }) => <label>{children}</label>,
+    Collapse,
+    ConfigProvider: Stub,
+    Divider: () => <hr />,
+    Dropdown,
+    Empty: Stub,
+    Input: (props) => <input {...props} />,
+    InputNumber: (props) => <input {...props} />,
+    Modal,
+    Pagination: Stub,
+    Popover: Stub,
+    Progress: Stub,
+    Radio,
+    RadioGroup: Radio.Group,
+    Select,
+    Spin: Stub,
+    Switch: (props) => <input type='checkbox' {...props} />,
+    TabPane: Tabs.TabPane,
+    Table: Stub,
+    Tabs,
+    Tag: Stub,
+    Toast,
+    Tooltip: Stub,
+    Typography,
+  }));
+  mock.module('./GameLayout', () => ({
+    default: ({ children }) => <div>{children}</div>,
+  }));
+  mock.module('./SideBox', () => ({
+    RuleList: () => null,
+    SideBox: () => null,
+    StageMessage: Stub,
+  }));
+  mock.module('./skill', () => ({
+    ...skillRules,
+    SkillSide: () => null,
+    GameClock: () => null,
+    ReplayRunControls: ({ onStart }) => (
+      <button onClick={onStart}>开始游戏</button>
+    ),
+    playSkillFeedback: () => {},
+  }));
+  mock.module('./LocalBest', () => ({
+    LocalBestBox: () => null,
+    localBestNote: () => '',
+  }));
+  mock.module('./useLocalBest', () => ({
+    useLocalBest: () => ({ bests: {}, record: () => null }),
+  }));
+  mock.module('./sound', () => ({
+    playSound: () => {},
+    useGameSound: () => ({ muted: false, toggle: () => {} }),
+  }));
+  mock.module('../wendao/doufa/Fight', () => ({
+    default: (props) => {
+      fightProps = props;
+      return <div />;
+    },
+  }));
+  mock.module('../wendao/duel/shellBridge', () => ({
+    getDuelShell: () => null,
+    loadDuelShell: () => Promise.resolve(null),
+    registerDuelShell: () => {},
+  }));
   ({ SectTextProvider } = await import('../sect/parts'));
   ({ useStepPuzzle } = await import('./useStepPuzzle'));
   ({ usePvpRoom } = await import('./pvp/usePvpRoom'));
@@ -187,7 +195,7 @@ beforeAll(async () => {
   ({ default: Bulls } = await import('../bulls'));
   ({ default: Twentyfour } = await import('../twentyfour'));
   ({ default: Pairlink } = await import('../pairlink'));
-  ({ default: DuelRun } = await import('../wendao/duel/DuelRun'));
+  ({ default: DuelRun } = await import('../wendao/duel/DuelRun?recovery'));
   ({ default: Dino } = await import('../dino'));
   ({ default: Klotski } = await import('../klotski'));
 });
@@ -197,10 +205,24 @@ afterAll(async () => {
   postReply = () => ok({});
   const realFight = await import('../wendao/doufa/Fight?real');
   mock.module('../wendao/doufa/Fight', () => realFight);
+  const realShellBridge = await import('../wendao/duel/shellBridge?real');
+  mock.module('../wendao/duel/shellBridge', () => realShellBridge);
   const realUseGameInfo = await import('./useGameInfo?real');
   mock.module('./useGameInfo', () => ({
     useGameInfo: realUseGameInfo.useGameInfo,
   }));
+  const realGameLayout = await import('./GameLayout?real');
+  mock.module('./GameLayout', () => realGameLayout);
+  const realSideBox = await import('./SideBox?real');
+  mock.module('./SideBox', () => realSideBox);
+  const realSkill = await import('./skill?real');
+  mock.module('./skill', () => realSkill);
+  const realLocalBest = await import('./LocalBest?real');
+  mock.module('./LocalBest', () => realLocalBest);
+  const realUseLocalBest = await import('./useLocalBest?real');
+  mock.module('./useLocalBest', () => realUseLocalBest);
+  const realSound = await import('./sound?real');
+  mock.module('./sound', () => realSound);
 });
 
 function deferred() {
@@ -705,7 +727,8 @@ test('usePvpRoom tracks offline, syncing, and full-snapshot reconnect recovery',
   const snapshotPoll = deferred();
   const nextLongPoll = deferred();
   let pollStep = 0;
-  getReply = () => (++pollStep === 1 ? snapshotPoll.promise : nextLongPoll.promise);
+  getReply = () =>
+    ++pollStep === 1 ? snapshotPoll.promise : nextLongPoll.promise;
   await act(async () => listeners.online());
   expect(latest.connection).toBe('syncing');
   expect(latest.canAct(latest.room)).toBe(false);
