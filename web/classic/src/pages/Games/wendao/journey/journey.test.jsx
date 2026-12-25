@@ -1253,6 +1253,31 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     ).toBe('挑战第 5 层');
   });
 
+  test('灵兽觉醒流水显示种类、编号与新阶数，未知事件和种类不泄露标识', () => {
+    const summary = heroEventLines(
+      [
+        { k: 'res', s: 'stone', n: -1200 },
+        { k: 'hero_essence', n: -80 },
+        { k: 'rare', s: 'zhuguo', n: -1 },
+        { k: 'hero_beast_awaken', s: 'baihu', n: 1, v: 17 },
+        { k: 'hero_beast_awaken', s: 'future_kind', n: 3, v: 8 },
+        { k: 'hero_future_event', s: 'future_kind' },
+      ],
+      i18n.t,
+      {},
+      { resources: { stone: '灵石' }, rares: { zhuguo: '朱果' } },
+    );
+    expect(summary.lines).toEqual([
+      '白虎（#17）觉醒至 1 阶',
+      '未知灵兽（#8）觉醒至 3 阶',
+    ]);
+    expect(summary.gains).toEqual([
+      `灵石 -${(1200).toLocaleString()}`,
+      '朱果 -1',
+      '器魂 -80',
+    ]);
+  });
+
   test('heroEventLines 汇总星渊塔、满包熔炼、聚宝盆、批量熔炼与散功事件且器魂不重复', () => {
     const summary = heroEventLines(
       [

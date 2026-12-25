@@ -81,6 +81,18 @@ const ActiveMission = ({ mission, sect, now, busy, act }) => {
         max={mission.end - mission.start}
         kind={ready ? 'peak' : ''}
       />
+      {mission.manual_cult_pct != null && (
+        <span className='sc-muted'>
+          {t(
+            '出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%',
+            {
+              cult: mission.manual_cult_pct,
+              mission: mission.manual_mission_pct,
+              injury: mission.manual_injury_pct,
+            },
+          )}
+        </span>
+      )}
       <div className='sc-building-foot'>
         <span className='sc-muted'>
           {ready

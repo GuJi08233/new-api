@@ -37,6 +37,7 @@ import {
   CODEX_CATEGORIES,
   getCodexCategoryNames,
   getCodexText,
+  getCodexTitleDescriptions,
   getCodexTitleNames,
 } from './journey/text';
 import { useWendao } from './store';
@@ -67,7 +68,7 @@ const formatRewardChips = (item, t, resNames, pillText, rareNames) => {
   return chips;
 };
 
-// 仙途图鉴与称号面板：32 项跨板块里程碑、分类筛选、一键领奖与称号佩戴。
+// 仙途图鉴与称号面板：跨板块里程碑、分类筛选、一键领奖与称号佩戴。
 const CodexPanel = () => {
   const { t } = useTranslation();
   const {
@@ -91,13 +92,15 @@ const CodexPanel = () => {
   const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
   const codexText = useMemo(() => getCodexText(t), [t]);
   const titleNames = useMemo(() => getCodexTitleNames(t), [t]);
+  const titleDescriptions = getCodexTitleDescriptions(t);
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
   const rareNames = useMemo(() => getRareText(t), [t]);
 
   const items = achieves?.items || [];
   const unlockedTitles = achieves?.titles || [];
-  const total = achieves?.total || items.length || 32;
+  const total =
+    achieves?.total ?? (items.length || Object.keys(codexText).length);
   const doneCount = achieves?.done || 0;
   const claimedCount = achieves?.claimed || 0;
   const unclaimedCount = achieves?.unclaimed || 0;
@@ -276,6 +279,9 @@ const CodexPanel = () => {
           </span>
         </div>
 
+        {titleDescriptions[activeTitle] && (
+          <p className='wd-codex-hint'>{titleDescriptions[activeTitle]}</p>
+        )}
         {unlockedTitles.length > 0 ? (
           <div className='wd-codex-title-list'>
             <button
@@ -294,6 +300,7 @@ const CodexPanel = () => {
                 className={`wd-codex-title-chip${activeTitle === tid ? ' is-active' : ''}`}
                 disabled={titleBusy}
                 data-testid={`codex-title-${tid}`}
+                title={titleDescriptions[tid]}
                 onClick={() => selectTitle(tid)}
               >
                 <Award size={11} aria-hidden />

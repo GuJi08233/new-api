@@ -272,7 +272,14 @@ function makeCaveInfo() {
       max_bond: 100,
       max_name: 8,
       den_level_cap: 5,
-      stage_levels: [10, 20],
+      stage_levels: [10, 20, 30],
+      max_awaken: 3,
+      awaken_power_pct: [0, 12, 25, 40],
+      awaken_costs: [
+        { stone: 1200, essence: 80, rare: 'zhuguo', rare_n: 1 },
+        { stone: 2400, essence: 160, rare: 'lingzhi', rare_n: 1 },
+        { stone: 4500, essence: 280, rare: 'lotus', rare_n: 2 },
+      ],
       feeds_per_day: 6,
       lure_cooldown: 28800,
       hatch: 14400,
@@ -478,6 +485,13 @@ function makeHero() {
       },
     ],
   };
+}
+
+function textOf(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return textOf(node.children);
 }
 
 function wrap(node) {
@@ -769,13 +783,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     const row = rendered.root.findByProps({
       'data-testid': 'stat-sheet-meridian',
     });
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
-    };
     const rowText = textOf(row);
     expect(rowText).toContain('奇经八脉');
     expect(rowText).toContain('已贯通 5 / 24 重');
@@ -784,6 +791,161 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(rowText).toContain('自然闭关 +20%');
     expect(rowText).toContain('锻造高品福缘 +8%');
     expect(textOf(rendered.root)).toContain('经脉 20%');
+  });
+
+  test('圣兽按视图显示觉醒消耗与规则增幅，首阶提交显式 0，后续提交当前阶数', async () => {
+    const actFn = mock();
+    const info = makeCaveInfo();
+    const hero = makeHero();
+    const beast = { ...hero.beasts[0], kind: 'lu', stage: 2 };
+    const props = {
+      info,
+      act: actFn,
+      res: { stone: 1200 },
+      rare: { zhuguo: 1 },
+      pills: {},
+      busy: false,
+      now: 250,
+      focus: { part: 'cave', view: 'beasts', seq: 1 },
+      hero: {
+        ...hero,
+        essence: 80,
+        beasts: [{ ...beast, next_awaken_cost: info.beast.awaken_costs[0] }],
+      },
+    };
+    await act(async () => {
+      rendered = create(wrap(<Cave {...props} />));
+    });
+    const panel = rendered.root.findByProps({
+      'data-testid': 'beast-awaken-1',
+    });
+    const button = panel.findByProps({ 'data-testid': 'beast-awaken-btn-1' });
+    expect(textOf(panel)).toContain('觉醒 0 阶');
+    expect(textOf(panel)).toContain('力道 +0%');
+    expect(textOf(panel)).toContain('下一阶力道 +12%');
+    expect(textOf(panel)).toContain('灵石 × 1200');
+    expect(textOf(panel)).toContain('器魂 × 80');
+    expect(textOf(panel)).toContain('朱果 × 1');
+    expect(button.props['aria-label']).toBe('觉醒青鹿至 1 阶');
+    expect(button.props.disabled).toBe(false);
+    await act(async () => button.props.onClick());
+    expect(actFn).toHaveBeenCalledWith('awaken_beast', {
+      beast: 1,
+      expected_awaken: 0,
+    });
+
+    // 视图给出的实际消耗优先于规则表，增幅预览也必须随服务器规则变化。
+    const next = { ...info.beast.awaken_costs[1], stone: 2100 };
+    await act(async () => {
+      rendered.update(
+        wrap(
+          <Cave
+            {...props}
+            info={{
+              ...info,
+              beast: { ...info.beast, awaken_power_pct: [0, 12, 27, 40] },
+            }}
+            hero={{
+              ...hero,
+              essence: 160,
+              beasts: [{ ...beast, awaken: 1, next_awaken_cost: next }],
+            }}
+            res={{ stone: 2100 }}
+            rare={{ lingzhi: 1 }}
+          />,
+        ),
+      );
+    });
+    expect(textOf(panel)).toContain('觉醒 1 阶');
+    expect(textOf(panel)).toContain('力道 +12%');
+    expect(textOf(panel)).toContain('下一阶力道 +27%');
+    expect(textOf(panel)).toContain('灵石 × 2100');
+    expect(textOf(panel)).toContain('九叶灵芝 × 1');
+    expect(button.props.disabled).toBe(false);
+    await act(async () => button.props.onClick());
+    expect(actFn).toHaveBeenLastCalledWith('awaken_beast', {
+      beast: 1,
+      expected_awaken: 1,
+    });
+  });
+
+  test.each([
+    [4490, 280, 2, '灵石 × 4500还缺 10'],
+    [4500, 200, 2, '器魂 × 280还缺 80'],
+    [4500, 280, 1, '七彩莲 × 2还缺 1'],
+  ])(
+    '觉醒按规则表检查灵石 %i、器魂 %i、七彩莲 %i 的缺口',
+    async (stone, essence, lotus, shortage) => {
+      const hero = makeHero();
+      hero.essence = essence;
+      hero.beasts[0] = { ...hero.beasts[0], kind: 'lu', stage: 2, awaken: 2 };
+      await act(async () => {
+        rendered = create(
+          wrap(
+            <Cave
+              info={makeCaveInfo()}
+              hero={hero}
+              res={{ stone }}
+              rare={{ lotus }}
+              pills={{}}
+              now={250}
+              busy={false}
+              act={mock()}
+              focus={{ part: 'cave', view: 'beasts', seq: 1 }}
+            />,
+          ),
+        );
+      });
+      const panel = rendered.root.findByProps({
+        'data-testid': 'beast-awaken-1',
+      });
+      expect(textOf(panel)).toContain('下一阶力道 +40%');
+      expect(textOf(panel)).toContain(shortage);
+      expect(panel.findByType('button').props.disabled).toBe(true);
+    },
+  );
+
+  test('未进化至圣兽时禁用觉醒，满阶不再预览或扣费，孵化中不显示觉醒', async () => {
+    const hero = makeHero();
+    const beast = { ...hero.beasts[0], kind: 'lu', next_awaken_cost: null };
+    hero.beasts = [
+      { ...beast, stage: 1, awaken: 0 },
+      { ...beast, id: 2, stage: 2, awaken: 3, max_awaken: 3 },
+      { id: 3, hatch: 500 },
+    ];
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={makeCaveInfo()}
+            hero={hero}
+            res={{ stone: 5000 }}
+            rare={{ zhuguo: 2 }}
+            pills={{}}
+            now={250}
+            busy={false}
+            act={mock()}
+            focus={{ part: 'cave', view: 'beasts', seq: 1 }}
+          />,
+        ),
+      );
+    });
+    const young = rendered.root.findByProps({
+      'data-testid': 'beast-awaken-1',
+    });
+    expect(textOf(young)).toContain('进化至圣兽（2 阶）后可觉醒');
+    expect(young.findByType('button').props.disabled).toBe(true);
+    const maxed = rendered.root.findByProps({
+      'data-testid': 'beast-awaken-2',
+    });
+    expect(textOf(maxed)).toContain('觉醒 3 阶');
+    expect(textOf(maxed)).toContain('力道 +40%');
+    expect(textOf(maxed)).toContain('觉醒已满阶');
+    expect(textOf(maxed)).not.toContain('下一阶');
+    expect(maxed.findAllByType('button')).toHaveLength(0);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'beast-awaken-3' }),
+    ).toHaveLength(0);
   });
 
   test('兽苑展示万灵图鉴与羁绊、灵兽洗髓按钮及资源不足禁用态', async () => {
@@ -883,14 +1045,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
           mods: { damage: 17, focus: 25, regen: 26 },
         },
       ],
-    };
-
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
     };
 
     await act(async () => {
@@ -1021,13 +1175,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     const row = rendered.root.findByProps({
       'data-testid': 'stat-sheet-beast-bond',
     });
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
-    };
     const rowText = textOf(row);
     expect(rowText).toContain('万灵羁绊');
     expect(rowText).toContain('已激活 4 / 4 项');
@@ -1042,13 +1189,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();
     const baseHero = makeHero();
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
-    };
 
     // 1. 洞府总等级不足 4 级：显示锁定门槛提示，无收取按钮
     await act(async () => {
@@ -1198,13 +1338,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
       },
     };
     const baseHero = makeHero();
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
-    };
 
     // 1. 默认青岚幽谷（筑基境，可解锁赤霞丹峰；金丹门槛的北冥雪阁按钮禁用）
     await act(async () => {
@@ -1488,13 +1621,6 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();
     const baseHero = makeHero();
-    const textOf = (node) => {
-      if (node == null || typeof node === 'boolean') return '';
-      if (typeof node === 'string' || typeof node === 'number')
-        return String(node);
-      if (Array.isArray(node)) return node.map(textOf).join('');
-      return textOf(node.children);
-    };
 
     // 仅 1 炉完成时不显示一键收取按钮
     await act(async () => {
@@ -1538,6 +1664,7 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
                   stoke_to: 140,
                   stoked: true,
                   score: 35,
+                  manual_quality: 4,
                 },
                 {
                   recipe: 'jingang',
@@ -1548,6 +1675,7 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
                   stoke_to: 400,
                   stoked: false,
                   score: 20,
+                  manual_quality: 0,
                 },
               ],
             }}
@@ -1563,6 +1691,8 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
       );
     });
 
+    expect(textOf(rendered.root)).toContain('开炉时的秘卷加成：品质 +4');
+    expect(textOf(rendered.root)).toContain('开炉时的秘卷加成：品质 +0');
     const claimAllBtn = rendered.root.findByProps({
       'data-testid': 'furnace-claim-all-btn',
     });

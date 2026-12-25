@@ -202,6 +202,15 @@ export function heroEventLines(events, t, text, sectText) {
           }),
         );
         break;
+      case 'hero_beast_awaken':
+        lines.push(
+          t('{{name}}（#{{id}}）觉醒至 {{n}} 阶', {
+            name: beasts[ev.s]?.name || t('未知灵兽'),
+            id: ev.v,
+            n: ev.n,
+          }),
+        );
+        break;
       case 'hero_beast_release':
         lines.push(t('{{name}}回到了山林', { name: beasts[ev.s]?.name }));
         break;

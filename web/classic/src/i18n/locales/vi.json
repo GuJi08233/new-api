@@ -12744,6 +12744,28 @@
     "连击 {{combo}}": "Liên kích {{combo}}",
     "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Tỷ lệ: pháp bảo {{weapon}}% · pháp thuật {{skill}}% · linh thú {{beast}}%",
 
-    "默认构筑": "Cấu hình mặc định"
+    "默认构筑": "Cấu hình mặc định",
+
+    "觉醒": "Thức tỉnh",
+    "觉醒 {{n}} 阶": "Thức tỉnh bậc {{n}}",
+    "力道 +{{pct}}%": "Uy lực +{{pct}}%",
+    "下一阶力道 +{{pct}}%": "Bậc kế tiếp: uy lực +{{pct}}%",
+    "进化至圣兽（{{stage}} 阶）后可觉醒": "Tiến hóa thành Thánh thú (bậc {{stage}}) để mở thức tỉnh.",
+    "觉醒已满阶": "Đã thức tỉnh tối đa",
+    "{{name}} × {{n}}": "{{name}} × {{n}}",
+    "还缺 {{n}}": "Còn thiếu {{n}}",
+    "觉醒{{name}}至 {{n}} 阶": "Thức tỉnh {{name}} lên bậc {{n}}",
+    "{{name}}（#{{id}}）觉醒至 {{n}} 阶": "{{name}} (#{{id}}) đã thức tỉnh lên bậc {{n}}.",
+    "未知灵兽": "Linh thú chưa rõ loài",
+    "圣兽初醒": "Thánh thú sơ tỉnh",
+    "首次在兽苑觉醒一只圣兽": "Lần đầu thức tỉnh một Thánh thú trong Thú uyển.",
+    "觉醒圆满": "Thức tỉnh viên mãn",
+    "将任意一只圣兽觉醒至满阶": "Thức tỉnh một Thánh thú bất kỳ đến bậc tối đa.",
+    "化形师": "Hóa Hình Sư",
+    "万兽天尊": "Vạn Thú Thiên Tôn",
+    "唤醒圣兽沉睡的灵性，助其显露真形。": "Bạn đã đánh thức linh tính ngủ say của Thánh thú, giúp nó hiện nguyên hình.",
+    "与圣兽同修，令其觉醒之力臻于圆满。": "Bạn cùng Thánh thú tu luyện, đưa sức mạnh thức tỉnh đến cảnh giới viên mãn.",
+    "开炉时的秘卷加成：品质 +{{score}}": "Thưởng bí quyển khi khai lò: phẩm chất +{{score}}",
+    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Thưởng bí quyển khi xuất phát: tu vi +{{cult}}% · tỷ lệ thành công +{{mission}}% · thời gian bị thương -{{injury}}%"
   }
 }

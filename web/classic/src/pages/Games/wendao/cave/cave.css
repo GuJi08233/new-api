@@ -1049,6 +1049,40 @@
   border-radius: 10px;
   background: var(--wd-red-soft);
 }
+.cv-awaken {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cv-awaken-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.cv-awaken-head strong {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+}
+.cv-awaken .cv-cost-line {
+  flex: 1 1 12rem;
+}
+.cv-awaken .sc-chip {
+  flex-wrap: wrap;
+}
+.cv-awaken .semi-button {
+  min-height: 32px;
+  margin-inline-start: auto;
+}
 .cv-refine-aptitude {
   padding: 8px 10px;
   border: 1px dashed

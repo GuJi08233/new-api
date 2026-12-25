@@ -2,9 +2,9 @@
 Copyright (C) 2025 QuantumNous
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -21,6 +21,10 @@ import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  getCodexText,
+  getCodexTitleNames,
+} from '../pages/Games/wendao/journey/text';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLASSIC_ROOT = path.resolve(__dirname, '../..');
@@ -342,6 +346,68 @@ test('all seven locales preserve the 109 Round 7 keys and their interpolations',
       );
       if (lang === 'zh-CN') {
         expect(value, context).toBe(key);
+      }
+    }
+  }
+});
+
+// Keep the new UI and event keys independent of the locale files.
+const ROUND8B_KEYS = [
+  '觉醒',
+  '觉醒 {{n}} 阶',
+  '力道 +{{pct}}%',
+  '下一阶力道 +{{pct}}%',
+  '进化至圣兽（{{stage}} 阶）后可觉醒',
+  '觉醒已满阶',
+  '{{name}} × {{n}}',
+  '还缺 {{n}}',
+  '觉醒{{name}}至 {{n}} 阶',
+  '{{name}}（#{{id}}）觉醒至 {{n}} 阶',
+  '未知灵兽',
+  '圣兽初醒',
+  '首次在兽苑觉醒一只圣兽',
+  '觉醒圆满',
+  '将任意一只圣兽觉醒至满阶',
+  '化形师',
+  '万兽天尊',
+  '唤醒圣兽沉睡的灵性，助其显露真形。',
+  '与圣兽同修，令其觉醒之力臻于圆满。',
+  '开炉时的秘卷加成：品质 +{{score}}',
+  '出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%',
+];
+
+test('Round 8B and all codex entries are translated with matching placeholders', () => {
+  const source = (key) => key;
+  const keys = new Set([
+    ...ROUND8B_KEYS,
+    ...Object.values(getCodexText(source)).flatMap(({ name, desc }) => [
+      name,
+      desc,
+    ]),
+    ...Object.values(getCodexTitleNames(source)),
+  ]);
+
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(key),
+      );
+      if (lang === 'zh-CN') expect(value, context).toBe(key);
+      if (['en', 'fr', 'ru', 'vi'].includes(lang)) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (
+        lang === 'ja' &&
+        ROUND8B_KEYS.includes(key) &&
+        /\p{Script=Han}/u.test(key)
+      ) {
+        expect(value, context).not.toBe(key);
       }
     }
   }

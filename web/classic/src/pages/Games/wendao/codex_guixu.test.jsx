@@ -206,6 +206,7 @@ beforeAll(async () => {
     playSound: () => {},
   }));
   mock.module('../common/effects', () => ({
+    useStageTheme: () => 'light',
     AnimatedBalance: ({ value }) => <span>{value}</span>,
     SoundToggle: () => <button type='button' aria-label='sound' />,
     WinBanner: () => null,
@@ -244,7 +245,7 @@ afterEach(() => {
 });
 
 const makeAchieveOverview = () => ({
-  total: 48,
+  total: 50,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -446,6 +447,110 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       index: -1,
     });
     expect(ctx.triggerCelebrate).toHaveBeenCalled();
+  });
+
+  test('仙途图鉴解析全部 50 项里程碑和 43 个称号，展示圣兽觉醒称号说明', () => {
+    // SaveSchema 23 的图鉴视图标识，独立于前端文案表。
+    const specs = [
+      ['j_first_win', 'journey', ''],
+      ['j_qinglan_lamp', 'journey', 'lamp_keeper'],
+      ['j_golden_core', 'journey', 'golden_core'],
+      ['j_reseal', 'journey', 'seal_forger'],
+      ['j_steps_10', 'journey', 'steadfast_heart'],
+      ['j_steps_50', 'journey', 'clear_conscience'],
+      ['j_guixu_stele', 'journey', 'guixu_pioneer'],
+      ['void_ascend', 'journey', 'void_ascender'],
+      ['gx_throne', 'journey', 'star_walker'],
+      ['tower_floor_5', 'journey', 'spire_scout'],
+      ['tower_floor_15', 'journey', 'spire_warden'],
+      ['road_tier_5', 'journey', 'dao_devotee'],
+      ['leviathan_slayer', 'journey', 'tide_vanquisher'],
+      ['body_merge', 'journey', 'body_sovereign'],
+      ['star_emperor', 'journey', 'primordial_dao'],
+      ['c_forge_spirit', 'cave', ''],
+      ['c_forge_immortal', 'cave', 'immortal_smith'],
+      ['c_element_set', 'cave', 'element_master'],
+      ['c_elixir_high', 'cave', 'pill_sage'],
+      ['c_beast_evolve', 'cave', 'beast_tamer'],
+      ['gear_enhance5', 'cave', 'divine_smith'],
+      ['meridian_open', 'cave', 'meridian_initiate'],
+      ['meridian_master', 'cave', 'meridian_master'],
+      ['beast_dex_3', 'cave', 'beast_walker'],
+      ['beast_dex_all', 'cave', 'beast_sovereign'],
+      ['beast_awaken', 'cave', 'beast_shaper'],
+      ['beast_awaken_max', 'cave', 'beast_ascendant'],
+      ['build_preset', 'cave', 'myriad_dao'],
+      ['gear_enchant', 'cave', 'rune_artisan'],
+      ['cave_themes', 'cave', 'sanctum_lord'],
+      ['gear_ascend', 'cave', 'immortal_forger'],
+      ['cave_realm_cap', 'cave', 'sanctum_apex'],
+      ['w_five_regions', 'world', 'realm_walker'],
+      ['w_contract_done', 'world', ''],
+      ['w_arms_collector', 'world', 'armory_sage'],
+      ['w_weekly_triumph', 'world', ''],
+      ['tide_traveler', 'world', 'tide_observer'],
+      ['world_explorer', 'world', 'realm_wanderer'],
+      ['s_found_sect', 'sect', 'sect_founder'],
+      ['s_appoint_officer', 'sect', ''],
+      ['s_chronicle', 'sect', 'chronicler'],
+      ['s_alliance_raid', 'sect', ''],
+      ['s_outpost_lineage', 'sect', 'lineage_keeper'],
+      ['arena_season', 'sect', 'sword_champion'],
+      ['grand_array', 'sect', 'array_grandmaster'],
+      ['expedition_clear', 'sect', 'expedition_marshal'],
+      ['a_rift_floor1', 'abyss', ''],
+      ['a_rift_floor2', 'abyss', 'rift_walker'],
+      ['a_rift_floor3', 'abyss', 'rift_breaker'],
+      ['rift_tribulation', 'abyss', 'tribulation_walker'],
+    ];
+    const items = specs.map(([id, category, title]) => ({
+      id,
+      category,
+      title,
+      done: true,
+      claimed: true,
+    }));
+    const titles = items.map((item) => item.title).filter(Boolean);
+    const ctx = makeContext();
+    ctx.heroState.hero.achieves = { items, titles, total: items.length };
+    ctx.heroState.hero.title = 'beast_ascendant';
+    let renderer;
+    act(() => {
+      renderer = create(wrap(ctx, <CodexPanel />));
+    });
+
+    const root = renderer.root;
+    const cards = root.findAllByType('li');
+    expect(cards).toHaveLength(50);
+    for (const card of cards) {
+      const name = card.findByType('strong').children.join('');
+      const desc = card.findByType('p').children.join('');
+      expect(name).toMatch(/\p{Script=Han}/u);
+      expect(desc).toMatch(/\p{Script=Han}/u);
+    }
+    expect(titles).toHaveLength(43);
+    for (const title of titles) {
+      const chip = root.findByProps({ 'data-testid': `codex-title-${title}` });
+      expect(chip.findByType('span').children.join('')).toMatch(
+        /\p{Script=Han}/u,
+      );
+    }
+    for (const [id, name, title] of [
+      ['beast_awaken', '圣兽初醒', '化形师'],
+      ['beast_awaken_max', '觉醒圆满', '万兽天尊'],
+    ]) {
+      const card = root.findByProps({ 'data-testid': `codex-item-${id}` });
+      expect(card.findByType('strong').children.join('')).toBe(name);
+      expect(
+        card
+          .findByProps({ className: 'wd-codex-title-badge' })
+          .children.join(''),
+      ).toBe(`称号 · ${title}`);
+    }
+    expect(
+      root.findByProps({ className: 'wd-codex-hint' }).children.join(''),
+    ).toBe('与圣兽同修，令其觉醒之力臻于圆满。');
+    act(() => renderer.unmount());
   });
 
   test('CodexPanel 支持分类筛选、一键领取奖励并切换佩戴称号', async () => {

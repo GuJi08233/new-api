@@ -194,7 +194,91 @@ const beastModTags = (mods, t) => {
   return tags;
 };
 
-// 一只灵兽(或一颗蛋)：画像、名字、资质、等级与经验、亲密、招式，以及喂养、嬉戏、出战、进化、起名与放生。
+const BeastAwakening = ({ beast, name, rules, hero, res, rare, busy, act }) => {
+  const { t } = useTranslation();
+  const { resources, rares } = useSectText();
+  const level = beast.awaken ?? 0;
+  const maxLevel = beast.max_awaken ?? rules.max_awaken;
+  if (!maxLevel) return null;
+
+  const sacredStage = rules.stage_levels.length - 1;
+  const growing = beast.stage < sacredStage;
+  const maxed = level >= maxLevel;
+  const power = rules.awaken_power_pct?.[level];
+  const nextPower = rules.awaken_power_pct?.[level + 1];
+  // 视图明确返回 null 时不可觉醒。仅在缺少该字段时按当前阶查规则表。
+  const cost =
+    beast.next_awaken_cost === undefined
+      ? rules.awaken_costs?.[level]
+      : beast.next_awaken_cost;
+  const costs =
+    !growing && !maxed && cost
+      ? [
+          { name: resources.stone, need: cost.stone, have: res?.stone ?? 0 },
+          {
+            name: resources.essence,
+            need: cost.essence,
+            have: hero.essence ?? 0,
+          },
+          {
+            name: rares[cost.rare],
+            need: cost.rare_n,
+            have: rare?.[cost.rare] ?? 0,
+          },
+        ]
+      : [];
+  const short = costs.some(({ need, have }) => have < need);
+  const detailsId = `beast-awaken-details-${beast.id}`;
+  const label = t('觉醒{{name}}至 {{n}} 阶', { name, n: level + 1 });
+  return (
+    <div className='cv-awaken' data-testid={`beast-awaken-${beast.id}`}>
+      <div className='cv-awaken-head na-tabular-nums'>
+        <strong>{t('觉醒 {{n}} 阶', { n: level })}</strong>
+        {power != null && <span>{t('力道 +{{pct}}%', { pct: power })}</span>}
+        {costs.length > 0 && nextPower != null && (
+          <span>{t('下一阶力道 +{{pct}}%', { pct: nextPower })}</span>
+        )}
+      </div>
+      <div className='cv-room-foot'>
+        <span id={detailsId} className='cv-cost-line'>
+          {growing
+            ? t('进化至圣兽（{{stage}} 阶）后可觉醒', { stage: sacredStage })
+            : maxed
+              ? t('觉醒已满阶')
+              : costs.map(({ name, need, have }) => (
+                  <span
+                    key={name}
+                    className={`sc-chip${have < need ? ' is-short' : ''}`}
+                  >
+                    {t('{{name}} × {{n}}', { name, n: need })}
+                    {have < need && (
+                      <strong>{t('还缺 {{n}}', { n: need - have })}</strong>
+                    )}
+                  </span>
+                ))}
+        </span>
+        {!maxed && (
+          <Button
+            size='small'
+            theme='solid'
+            aria-label={label}
+            aria-describedby={detailsId}
+            title={label}
+            data-testid={`beast-awaken-btn-${beast.id}`}
+            disabled={busy || !costs.length || short}
+            onClick={() =>
+              act('awaken_beast', { beast: beast.id, expected_awaken: level })
+            }
+          >
+            {t('觉醒')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// 一只灵兽(或一颗蛋)：画像、名字、资质、等级与经验、亲密、招式，以及喂养、嬉戏、出战、进化、觉醒、起名与放生。
 const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
@@ -443,6 +527,16 @@ const BeastCard = ({ info, beast, hero, res, pills, rare, now, busy, act }) => {
           </Button>
         </div>
       )}
+      <BeastAwakening
+        beast={beast}
+        name={name || t('灵兽')}
+        rules={rules}
+        hero={hero}
+        res={res}
+        rare={rare}
+        busy={busy}
+        act={act}
+      />
       {canRefineAptitude && (
         <div
           className='cv-room-foot cv-refine-aptitude'

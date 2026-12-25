@@ -1543,6 +1543,99 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     ).toBe(true);
   });
 
+  test('CaveStage 觉醒请求携带显式零阶和幂等编号，被拒后同步最新状态', async () => {
+    const { WendaoConfirmProvider } = await import('./confirm');
+    const ctx = makeContext({ focus: { part: 'cave', view: 'beasts' } });
+    ctx.info.journey.elixir = { max_stack: 99, recipes: [] };
+    ctx.info.journey.beast = {
+      baits: [],
+      feeds: [
+        { key: 'herb', exp: 20 },
+        { key: 'qi', exp: 50 },
+        { key: 'peiyuan', exp: 90 },
+      ],
+      stage_levels: [10, 20, 30],
+      evolutions: [],
+      feeds_per_day: 6,
+      exp_need: [],
+      max_bond: 100,
+      max_awaken: 3,
+      awaken_power_pct: [0, 12, 25, 40],
+    };
+    ctx.heroState = {
+      loaded: true,
+      res: { stone: 1200 },
+      rare: { zhuguo: 1 },
+      hero: {
+        cave: { den: 4 },
+        furnaces: [],
+        essence: 80,
+        beast_slots: 1,
+        beasts: [
+          {
+            id: 17,
+            kind: 'lu',
+            stage: 2,
+            level: 20,
+            cap: 20,
+            bond: 80,
+            aptitude: 5,
+            fed_today: 0,
+            awaken: 0,
+            next_awaken_cost: {
+              stone: 1200,
+              essence: 80,
+              rare: 'zhuguo',
+              rare_n: 1,
+            },
+          },
+        ],
+      },
+    };
+    ctx.syncTravelHero = mock(async () => {});
+    const sent = [];
+    postHandler = async (url, body) => {
+      sent.push({ url, body });
+      return { data: { success: false, message: '觉醒阶数已变化' } };
+    };
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={ctx}>
+            <WendaoConfirmProvider>
+              <DungeonTextProvider>
+                <SectTextProvider>
+                  <CaveStage />
+                </SectTextProvider>
+              </DungeonTextProvider>
+            </WendaoConfirmProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const button = rendered.root.findByProps({
+      'data-testid': 'beast-awaken-btn-17',
+    });
+    expect(button.props.disabled).toBe(false);
+    await act(async () => {
+      await Promise.all([button.props.onClick(), button.props.onClick()]);
+    });
+    expect(sent).toEqual([
+      {
+        url: '/api/game/wendao/hero/action',
+        body: {
+          action: 'awaken_beast',
+          beast: 17,
+          expected_awaken: 0,
+          request_id: expect.any(String),
+        },
+      },
+    ]);
+    expect(sent[0].body.request_id).toBeTruthy();
+    expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(textOf(rendered.root)).toContain('觉醒阶数已变化');
+  });
+
   test('CaveStage 服丹被拒后只同步一次，再次点击才按最新药力确认覆盖', async () => {
     const { WendaoConfirmProvider } = await import('./confirm');
     const ctx = makeContext({ focus: { part: 'cave', view: 'furnace' } });

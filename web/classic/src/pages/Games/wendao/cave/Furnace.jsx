@@ -99,6 +99,13 @@ const BrewCard = ({ claim, index, now, rules, text, busy, act }) => {
           </>
         )}
         {recipe?.graded && <Odds score={brew.score} rules={rules} />}
+        {recipe?.graded && brew.manual_quality != null && (
+          <p className='cv-room-desc'>
+            {t('开炉时的秘卷加成：品质 +{{score}}', {
+              score: brew.manual_quality,
+            })}
+          </p>
+        )}
         {!done && <p className='cv-room-desc'>{stokeLine}</p>}
         <div className='cv-room-foot'>
           {done ? (

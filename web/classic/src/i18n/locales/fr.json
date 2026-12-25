@@ -12256,6 +12256,28 @@
     "连击 {{combo}}": "Combo {{combo}}",
     "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Part : artefact {{weapon}}% · sort {{skill}}% · bête spirituelle {{beast}}%",
 
-    "默认构筑": "Build par défaut"
+    "默认构筑": "Build par défaut",
+
+    "觉醒": "Éveiller",
+    "觉醒 {{n}} 阶": "Éveil · rang {{n}}",
+    "力道 +{{pct}}%": "Puissance +{{pct}} %",
+    "下一阶力道 +{{pct}}%": "Rang suivant : puissance +{{pct}} %",
+    "进化至圣兽（{{stage}} 阶）后可觉醒": "Évoluez en bête sacrée (stade {{stage}}) pour débloquer l’éveil.",
+    "觉醒已满阶": "Éveil maximal",
+    "{{name}} × {{n}}": "{{name}} × {{n}}",
+    "还缺 {{n}}": "Il manque {{n}}",
+    "觉醒{{name}}至 {{n}} 阶": "Éveiller {{name}} au rang {{n}}",
+    "{{name}}（#{{id}}）觉醒至 {{n}} 阶": "{{name}} (nº {{id}}) a atteint le rang d’éveil {{n}}.",
+    "未知灵兽": "Bête spirituelle inconnue",
+    "圣兽初醒": "Premier éveil",
+    "首次在兽苑觉醒一只圣兽": "Éveillez une bête sacrée pour la première fois dans le Jardin des bêtes.",
+    "觉醒圆满": "Éveil parfait",
+    "将任意一只圣兽觉醒至满阶": "Atteignez le rang d’éveil maximal avec une bête sacrée.",
+    "化形师": "Maître des métamorphoses",
+    "万兽天尊": "Seigneur des bêtes célestes",
+    "唤醒圣兽沉睡的灵性，助其显露真形。": "Vous avez éveillé l’esprit d’une bête sacrée et révélé sa vraie forme.",
+    "与圣兽同修，令其觉醒之力臻于圆满。": "En vous entraînant aux côtés d’une bête sacrée, vous avez éveillé toute sa puissance.",
+    "开炉时的秘卷加成：品质 +{{score}}": "Bonus du manuel au début de la préparation : qualité +{{score}}",
+    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Bonus des manuels au départ : cultivation +{{cult}} % · chances de réussite +{{mission}} % · durée des blessures -{{injury}} %"
   }
 }

@@ -2357,6 +2357,8 @@ export const getCodexTitleNames = (t) => ({
   tide_observer: t('观天问道'),
   beast_walker: t('御兽行者'),
   beast_sovereign: t('万灵之主'),
+  beast_shaper: t('化形师'),
+  beast_ascendant: t('万兽天尊'),
   myriad_dao: t('千变道君'),
   array_grandmaster: t('阵法宗师'),
   spire_scout: t('星渊探路'),
@@ -2371,6 +2373,11 @@ export const getCodexTitleNames = (t) => ({
   immortal_forger: t('仙器铸师'),
   primordial_dao: t('太初道尊'),
   sanctum_apex: t('洞天极尊'),
+});
+
+export const getCodexTitleDescriptions = (t) => ({
+  beast_shaper: t('唤醒圣兽沉睡的灵性，助其显露真形。'),
+  beast_ascendant: t('与圣兽同修，令其觉醒之力臻于圆满。'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -2391,7 +2398,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 48 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 仙途图鉴文案与 pkg/wendao/achieve.go 的里程碑标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -2468,6 +2475,14 @@ export const getCodexText = (t) => ({
   beast_dex_all: {
     name: t('万灵归心'),
     desc: t('将全部 6 种灵兽收录入万灵图鉴，集齐沧澜百兽'),
+  },
+  beast_awaken: {
+    name: t('圣兽初醒'),
+    desc: t('首次在兽苑觉醒一只圣兽'),
+  },
+  beast_awaken_max: {
+    name: t('觉醒圆满'),
+    desc: t('将任意一只圣兽觉醒至满阶'),
   },
   build_preset: {
     name: t('万法随心'),

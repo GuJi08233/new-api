@@ -255,7 +255,7 @@ describe('问道的内容在前端都有文案与画像', () => {
     }
   });
 
-  test('归墟海先行篇、深海篇与星宫第二幕节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 48 项仙途图鉴文案完整', () => {
+  test('归墟海先行篇、深海篇与星宫第二幕节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 50 项仙途图鉴文案完整', () => {
     const gxMeta = getGuixuSeaMeta(t);
     expect(gxMeta.title).toBeTruthy();
     expect(GUIXU_SEA_NODES).toHaveLength(10);
@@ -290,47 +290,17 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(summitLines.length).toBeGreaterThan(baseLines.length);
     expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
 
-    // 48 项仙途图鉴文案与 41+ 称号名表完整
+    // 50 项仙途图鉴文案与 43 项称号名表完整
     const codexText = getCodexText(t);
-    expect(Object.keys(codexText)).toHaveLength(48);
+    expect(Object.keys(codexText)).toHaveLength(50);
     for (const [id, entry] of Object.entries(codexText)) {
       expect(entry.name, `codex ${id} name`).toBeTruthy();
       expect(entry.desc, `codex ${id} desc`).toBeTruthy();
     }
     const titleNames = getCodexTitleNames(t);
-    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(41);
-    for (const key of [
-      'tower_floor_5',
-      'tower_floor_15',
-      'gear_enchant',
-      'world_explorer',
-      'expedition_clear',
-      'cave_themes',
-      'road_tier_5',
-      'leviathan_slayer',
-      'body_merge',
-      'gear_ascend',
-      'star_emperor',
-      'cave_realm_cap',
-    ]) {
-      expect(codexText[key]?.name).toBeTruthy();
-      expect(codexText[key]?.desc).toBeTruthy();
-    }
-    for (const titleKey of [
-      'spire_scout',
-      'spire_warden',
-      'rune_artisan',
-      'realm_wanderer',
-      'expedition_marshal',
-      'sanctum_lord',
-      'dao_devotee',
-      'tide_vanquisher',
-      'body_sovereign',
-      'immortal_forger',
-      'primordial_dao',
-      'sanctum_apex',
-    ]) {
-      expect(titleNames[titleKey]).toBeTruthy();
+    expect(Object.keys(titleNames)).toHaveLength(43);
+    for (const [id, name] of Object.entries(titleNames)) {
+      expect(name, `codex title ${id}`).toBeTruthy();
     }
   });
 

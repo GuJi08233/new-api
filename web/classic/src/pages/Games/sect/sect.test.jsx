@@ -1214,6 +1214,9 @@ describe('M4 宗门移动端重构核心契约', () => {
           id: 99,
           key: 'patrol',
           team: [1],
+          manual_cult_pct: 5,
+          manual_mission_pct: 3,
+          manual_injury_pct: 8,
           start: BASE_NOW - 100,
           end: BASE_NOW + 600,
         },
@@ -1233,6 +1236,9 @@ describe('M4 宗门移动端重构核心契约', () => {
         ),
       );
     });
+    expect(textOf(tree.root)).toContain(
+      '出发时的秘卷加成：修为 +5% · 成功率 +3% · 受伤时长 -8%',
+    );
     const recallBtn = tree.root
       .findAllByType('button')
       .find((b) => textOf(b) === '召回');

@@ -63,6 +63,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'build_room',
   'open_meridian',
   'reset_meridians',
+  'awaken_beast',
   'elixir',
   'inherit_gear',
 ]);
