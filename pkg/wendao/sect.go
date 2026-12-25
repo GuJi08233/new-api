@@ -214,6 +214,9 @@ type Sect struct {
 	SpringDay    string        `json:"spring_day,omitempty"`
 	SpringStreak int           `json:"spring_streak,omitempty"`
 	SpringLast   *SpringReport `json:"spring_last,omitempty"`
+	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
+	Theme  string   `json:"theme,omitempty"`
+	Themes []string `json:"themes,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -822,6 +825,13 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.upgradeManual(a.Id, a.ExpectedLevel)
 	case "spring_draw":
 		more, err = s.drawSpiritSpring(a.ExpectedDay, now)
+	case "unlock_sect_theme", "set_sect_theme":
+		// 沿用正常的时间结算，换景本身不触发纪事、功课或战绩。
+		more, err = s.applySectTheme(a)
+		if err != nil {
+			return nil, err
+		}
+		return append(evs, more...), nil
 	default:
 		err = ErrAction
 	}

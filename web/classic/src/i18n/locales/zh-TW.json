@@ -12748,6 +12748,23 @@
     "wendao.masteryTrials.seal": "劍心初成",
     "wendao.masteryTrials.locked": "領齊四項首通獎勵，點亮結業印記。",
     "wendao.masteryTrials.back": "返回試煉",
-    "wendao.masteryTrials.claimGift": "領取結業禮"
+    "wendao.masteryTrials.claimGift": "領取結業禮",
+    "wendao.sectTheme.title": "山門景致",
+    "wendao.sectTheme.hint": "景致只改變山門外觀。解鎖後可隨時免費切換。",
+    "wendao.sectTheme.name.bamboo": "青雲竹苑",
+    "wendao.sectTheme.name.crimson": "丹霞赤峰",
+    "wendao.sectTheme.name.frost": "寒潭冰雪",
+    "wendao.sectTheme.name.starlight": "紫霄星殿",
+    "wendao.sectTheme.scene.bamboo": "竹影落宣紙，青雲繞山門。",
+    "wendao.sectTheme.scene.crimson": "丹崖映夕照，簷角鍍金。",
+    "wendao.sectTheme.scene.frost": "寒潭浮雪，冰藍如玉。",
+    "wendao.sectTheme.scene.starlight": "紫微照殿，星河垂簷。",
+    "wendao.sectTheme.hall": "主殿 {{level}} 級",
+    "wendao.sectTheme.current": "使用中",
+    "wendao.sectTheme.apply": "切換",
+    "wendao.sectTheme.unlock": "解鎖",
+    "wendao.sectTheme.short": "資源不足",
+    "wendao.sectTheme.unlocked": "已解鎖「{{name}}」",
+    "wendao.sectTheme.applied": "山門已換上「{{name}}」"
   }
 }

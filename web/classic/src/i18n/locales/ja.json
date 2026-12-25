@@ -12712,6 +12712,23 @@
     "wendao.masteryTrials.seal": "剣心の芽生え",
     "wendao.masteryTrials.locked": "初回報酬を4つとも受け取ると、修了の印が輝きます。",
     "wendao.masteryTrials.back": "試練に戻る",
-    "wendao.masteryTrials.claimGift": "修了祝いを受け取る"
+    "wendao.masteryTrials.claimGift": "修了祝いを受け取る",
+    "wendao.sectTheme.title": "山門の景色",
+    "wendao.sectTheme.hint": "変わるのは見た目だけです。解放後はいつでも無料で切り替えられます。",
+    "wendao.sectTheme.name.bamboo": "青雲の竹庭",
+    "wendao.sectTheme.name.crimson": "夕映えの赤峰",
+    "wendao.sectTheme.name.frost": "雪と氷の淵",
+    "wendao.sectTheme.name.starlight": "紫天の星殿",
+    "wendao.sectTheme.scene.bamboo": "和紙に竹の影が淡い緑を落とす。",
+    "wendao.sectTheme.scene.crimson": "赤い崖に夕日が映り、軒先が金色に輝く。",
+    "wendao.sectTheme.scene.frost": "青い玉のような水面に雪が舞う。",
+    "wendao.sectTheme.scene.starlight": "紫の御殿の軒先に天の川がかかる。",
+    "wendao.sectTheme.hall": "本殿レベル {{level}}",
+    "wendao.sectTheme.current": "適用中",
+    "wendao.sectTheme.apply": "切り替える",
+    "wendao.sectTheme.unlock": "解放する",
+    "wendao.sectTheme.short": "資源が足りません",
+    "wendao.sectTheme.unlocked": "「{{name}}」を解放しました",
+    "wendao.sectTheme.applied": "「{{name}}」に切り替えました"
   }
 }

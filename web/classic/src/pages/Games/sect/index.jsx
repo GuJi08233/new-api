@@ -75,6 +75,7 @@ import {
 } from './parts';
 import { PILLS, RARES } from './text';
 import './sect.css';
+import './sect_theme.css';
 
 const Alliance = React.lazy(() => import('./Alliance'));
 const Market = React.lazy(() => import('./Market'));
@@ -391,8 +392,10 @@ const SectPage = () => {
       gamePostOnce,
     );
     if (!data) {
-      // 另一页可能已改变秘卷、弟子占用或远征进度，刷新后由掌门重新确认。
+      // 另一页可能已改变景致、秘卷、弟子占用或远征进度，刷新后由掌门重新确认。
       if (
+        action === 'unlock_sect_theme' ||
+        action === 'set_sect_theme' ||
         action === 'upgrade_manual' ||
         action === 'start_expedition' ||
         action === 'expedition_step'
@@ -671,6 +674,9 @@ const SectPage = () => {
   };
 
   const founded = Boolean(sect?.founded);
+  const active = founded
+    ? sect.courtyard_themes?.active || 'bamboo'
+    : undefined;
   const activeTab = founded
     ? VALID_TABS.has(tab)
       ? tab
@@ -1062,7 +1068,7 @@ const SectPage = () => {
           <Button onClick={retryLoad}>{t('重试')}</Button>
         </div>
       ) : (
-        <div className='games-stage sc-stage'>
+        <div className='games-stage sc-stage' data-sect-theme={active}>
           {sect && (
             <div
               className='sc-resources is-sticky'

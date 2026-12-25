@@ -13240,6 +13240,23 @@
     "wendao.masteryTrials.seal": "Kiếm tâm sơ thành",
     "wendao.masteryTrials.locked": "Nhận đủ bốn phần thưởng lần đầu để thắp sáng ấn tốt nghiệp.",
     "wendao.masteryTrials.back": "Về mục thử thách",
-    "wendao.masteryTrials.claimGift": "Nhận quà tốt nghiệp"
+    "wendao.masteryTrials.claimGift": "Nhận quà tốt nghiệp",
+    "wendao.sectTheme.title": "Cảnh sắc sơn môn",
+    "wendao.sectTheme.hint": "Chỉ thay đổi diện mạo sơn môn. Sau khi mở khóa, bạn có thể đổi cảnh miễn phí bất cứ lúc nào.",
+    "wendao.sectTheme.name.bamboo": "Trúc Uyển Thanh Vân",
+    "wendao.sectTheme.name.crimson": "Xích Phong Đan Hà",
+    "wendao.sectTheme.name.frost": "Băng Tuyết Hàn Đàm",
+    "wendao.sectTheme.name.starlight": "Tinh Điện Tử Tiêu",
+    "wendao.sectTheme.scene.bamboo": "Bóng trúc in trên giấy tuyên, mây xanh vờn sơn môn.",
+    "wendao.sectTheme.scene.crimson": "Nắng chiều dát vàng mái hiên dưới vách đá đỏ.",
+    "wendao.sectTheme.scene.frost": "Tuyết bay trên mặt đầm xanh trong như ngọc.",
+    "wendao.sectTheme.scene.starlight": "Ngân hà buông xuống mái điện tím.",
+    "wendao.sectTheme.hall": "Chính điện cấp {{level}}",
+    "wendao.sectTheme.current": "Đang dùng",
+    "wendao.sectTheme.apply": "Áp dụng",
+    "wendao.sectTheme.unlock": "Mở khóa",
+    "wendao.sectTheme.short": "Thiếu tài nguyên",
+    "wendao.sectTheme.unlocked": "Đã mở khóa «{{name}}»",
+    "wendao.sectTheme.applied": "Đã đổi sang «{{name}}»"
   }
 }

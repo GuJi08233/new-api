@@ -1167,3 +1167,49 @@ test('Combat mastery trials translate every goal, reward and graduation state in
     }
   }
 });
+
+test('Sect courtyard themes cover all four scenes, actions and placeholders in seven languages', () => {
+  const prefix = 'wendao.sectTheme.';
+  const fields = [
+    'title',
+    'hint',
+    ...['bamboo', 'crimson', 'frost', 'starlight'].flatMap((key) => [
+      `name.${key}`,
+      `scene.${key}`,
+    ]),
+    'hall',
+    'current',
+    'apply',
+    'unlock',
+    'short',
+    'unlocked',
+    'applied',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const variables = { hall: ['level'], unlocked: ['name'], applied: ['name'] };
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] || [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

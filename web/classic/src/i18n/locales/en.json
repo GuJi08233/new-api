@@ -12866,6 +12866,23 @@
     "wendao.masteryTrials.seal": "Sword Heart Awakened",
     "wendao.masteryTrials.locked": "Claim all four first-clear rewards to light the graduation seal.",
     "wendao.masteryTrials.back": "Back to trials",
-    "wendao.masteryTrials.claimGift": "Claim graduation gift"
+    "wendao.masteryTrials.claimGift": "Claim graduation gift",
+    "wendao.sectTheme.title": "Courtyard themes",
+    "wendao.sectTheme.hint": "Themes are purely cosmetic. Once unlocked, you can switch freely.",
+    "wendao.sectTheme.name.bamboo": "Cloudmist Bamboo Court",
+    "wendao.sectTheme.name.crimson": "Crimson Sunset Peaks",
+    "wendao.sectTheme.name.frost": "Frostbound Pool",
+    "wendao.sectTheme.name.starlight": "Violet Star Hall",
+    "wendao.sectTheme.scene.bamboo": "Bamboo shadows brush the paper like green ink.",
+    "wendao.sectTheme.scene.crimson": "Sunset gilds the eaves beneath red cliffs.",
+    "wendao.sectTheme.scene.frost": "Snow drifts over water as blue as jade.",
+    "wendao.sectTheme.scene.starlight": "A river of stars hangs above the violet hall.",
+    "wendao.sectTheme.hall": "Main Hall Lv. {{level}}",
+    "wendao.sectTheme.current": "In use",
+    "wendao.sectTheme.apply": "Apply",
+    "wendao.sectTheme.unlock": "Unlock",
+    "wendao.sectTheme.short": "Not enough resources",
+    "wendao.sectTheme.unlocked": "Unlocked {{name}}",
+    "wendao.sectTheme.applied": "Now using {{name}}"
   }
 }

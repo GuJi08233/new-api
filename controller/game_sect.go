@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -187,6 +188,11 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
+	// 旧动作可以省略收据；解锁景致必须随扣费一起记下收据。
+	if req.Type == "unlock_sect_theme" && strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if (body.RunId != nil && common.Unmarshal(body.RunId, &req.RunId) != nil) ||
 		(body.ExpectedStage != nil && common.Unmarshal(body.ExpectedStage, &req.ExpectedStage) != nil) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)

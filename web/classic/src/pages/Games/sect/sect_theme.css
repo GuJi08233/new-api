@@ -1,0 +1,362 @@
+/* 庭院与色卡共用同一套颜料，色卡只在自身范围内预览。 */
+/* 预览卡不继承已启用的紫霄星空。 */
+.sc-theme-option {
+  --sc-zenith: initial;
+  --sc-stars: initial;
+}
+
+.sc-stage[data-sect-theme='bamboo'],
+.sc-theme-option[data-swatch='bamboo'] {
+  --sc-deep: #24624e;
+  --sc-wash: #95c6a6;
+  --sc-sky: #d8e9d8;
+  --sc-sun: #fff5c4;
+}
+
+.sc-stage[data-sect-theme='crimson'],
+.sc-theme-option[data-swatch='crimson'] {
+  --sc-deep: #963f2a;
+  --sc-wash: #efad74;
+  --sc-sky: #f9d7b8;
+  --sc-sun: #fff1a6;
+}
+
+.sc-stage[data-sect-theme='frost'],
+.sc-theme-option[data-swatch='frost'] {
+  --sc-deep: #285b83;
+  --sc-wash: #99cee8;
+  --sc-sky: #d6ebf7;
+  --sc-sun: #fff;
+}
+
+.sc-stage[data-sect-theme='starlight'],
+.sc-theme-option[data-swatch='starlight'] {
+  --sc-deep: #523777;
+  --sc-wash: #bcaae8;
+  --sc-sky: #e4def6;
+  --sc-sun: #ffedc0;
+  --sc-zenith: #433269;
+  --sc-stars:
+    radial-gradient(circle at 12% 33%, #fff 0.8px, transparent 1.3px),
+    radial-gradient(circle at 58% 18%, #fff 0.9px, transparent 1.4px),
+    radial-gradient(circle at 90% 46%, #fff 0.7px, transparent 1.3px);
+}
+
+/* 只在已开宗的容器内染纸，保留警示、战斗和资源各自的语义色。 */
+.sc-stage[data-sect-theme] {
+  --sc-fade: 260ms;
+  --sc-accent: var(--sc-deep);
+  --wd-paper: color-mix(in srgb, var(--sc-sky) 34%, #fffcf4);
+  --wd-paper-2: color-mix(in srgb, var(--sc-sky) 66%, #faf6ea);
+  --wd-paper-3: color-mix(in srgb, var(--sc-wash) 45%, #f4ecda);
+  --wd-line: color-mix(in srgb, var(--sc-deep) 20%, transparent);
+  --wd-ink-3: color-mix(in srgb, var(--sc-deep) 34%, #655f58);
+}
+
+:is(html.dark, body[theme-mode='dark']) .sc-stage[data-sect-theme] {
+  --sc-accent: var(--sc-wash);
+  --wd-paper: color-mix(in srgb, var(--sc-deep) 18%, #191918);
+  --wd-paper-2: color-mix(in srgb, var(--sc-deep) 29%, #22211f);
+  --wd-paper-3: color-mix(in srgb, var(--sc-deep) 40%, #2b2926);
+  --wd-line: color-mix(in srgb, var(--sc-wash) 24%, transparent);
+  --wd-ink-3: color-mix(in srgb, var(--sc-sky) 36%, #bcb4a6);
+}
+
+.sc-stage[data-sect-theme] :is(.sc-heading, .sc-launcher, .sc-subview-head) {
+  border-color: var(--sc-accent);
+}
+
+.sc-stage[data-sect-theme] :is(.sc-launcher-icon, .sc-subview-title svg) {
+  color: var(--sc-accent);
+}
+
+.sc-stage[data-sect-theme]
+  :is(.sc-launcher-tile:hover, .sc-subview-back:hover) {
+  border-color: var(--sc-accent);
+  background-color: var(--wd-paper-3);
+}
+
+.sc-stage[data-sect-theme]
+  :is(
+    .sc-resources,
+    .sc-res,
+    .sc-launcher,
+    .sc-launcher-icon,
+    .sc-subview-head,
+    .sc-heading,
+    .sc-building,
+    .sc-theme-panel,
+    .sc-theme-seal,
+    .sc-theme-toggle
+  ) {
+  transition:
+    color var(--sc-fade) ease,
+    background-color var(--sc-fade) ease,
+    border-color var(--sc-fade) ease;
+}
+
+.sc-stage[data-sect-theme] :is(.sc-launcher-tile, .sc-subview-back) {
+  transition-duration: min(var(--sc-fade), 150ms);
+}
+
+.sc-theme-panel {
+  container-type: inline-size;
+  margin-bottom: 12px;
+  border: 1px solid var(--wd-line);
+  border-radius: 12px;
+  background-color: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sc-theme-panel button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.sc-theme-panel button:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: 2px;
+}
+
+.sc-theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--sc-accent);
+  text-align: start;
+}
+
+.sc-theme-toggle:hover {
+  background-color: var(--wd-paper-2);
+}
+
+.sc-theme-seal {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  transform: rotate(-5deg);
+  border: 3px double var(--wd-paper);
+  border-radius: 7px 4px 6px 4px;
+  background-color: var(--sc-deep);
+  color: #fffbef;
+}
+
+.sc-theme-title {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.sc-theme-title strong,
+.sc-theme-option strong {
+  color: var(--wd-ink);
+  font: 700 14px/1.4 var(--wd-serif, serif);
+  letter-spacing: 0.04em;
+}
+
+.sc-theme-chevron {
+  flex: none;
+  transition: transform var(--sc-fade) ease;
+}
+
+.sc-theme-toggle[aria-expanded='true'] .sc-theme-chevron {
+  transform: rotate(180deg);
+}
+
+/* 远山、日月和重檐亭皆由色阶与剪影绘制。 */
+.sc-theme-landscape {
+  position: relative;
+  display: block;
+  height: 48px;
+  background:
+    var(--sc-stars, linear-gradient(transparent, transparent)),
+    radial-gradient(circle at 72% 38%, var(--sc-sun) 7px, transparent 8px),
+    linear-gradient(165deg, var(--sc-zenith, var(--sc-wash)), var(--sc-sky) 76%);
+}
+
+.sc-theme-landscape::before,
+.sc-theme-landscape::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.sc-theme-landscape::before {
+  height: 74%;
+  background: linear-gradient(170deg, var(--sc-wash), var(--sc-deep));
+  clip-path: polygon(
+    0 36%,
+    10% 20%,
+    16% 37%,
+    21% 33%,
+    29% 60%,
+    38% 55%,
+    52% 76%,
+    65% 43%,
+    72% 55%,
+    88% 9%,
+    94% 24%,
+    100% 16%,
+    100% 100%,
+    0 100%
+  );
+}
+
+.sc-theme-landscape::after {
+  left: 24%;
+  bottom: 15%;
+  height: 67%;
+  width: 30px;
+  background-color: var(--sc-deep);
+  clip-path: polygon(
+    50% 0,
+    54% 20%,
+    78% 32%,
+    86% 30%,
+    80% 39%,
+    64% 39%,
+    64% 51%,
+    91% 62%,
+    100% 58%,
+    92% 70%,
+    76% 70%,
+    76% 100%,
+    68% 100%,
+    68% 74%,
+    32% 74%,
+    32% 100%,
+    24% 100%,
+    24% 70%,
+    8% 70%,
+    0 58%,
+    9% 62%,
+    36% 51%,
+    36% 39%,
+    20% 39%,
+    14% 30%,
+    22% 32%,
+    46% 20%
+  );
+}
+
+.sc-theme-toggle .sc-theme-landscape {
+  width: min(30%, 124px);
+  height: 36px;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 25%,
+    black 80%,
+    transparent
+  );
+}
+
+.sc-theme-hint {
+  margin: 0;
+  padding: 6px 12px 10px;
+  color: var(--wd-ink-2);
+}
+
+.sc-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+@container (min-width: 570px) {
+  .sc-theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sc-theme-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+}
+
+.sc-theme-option[aria-current='true'] {
+  border-color: var(--sc-accent);
+  background-color: var(--wd-paper-2);
+}
+
+.sc-theme-option .sc-theme-landscape {
+  margin: -8px -8px 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.sc-theme-details {
+  display: grid;
+  gap: 4px;
+  margin-bottom: auto;
+  color: var(--wd-ink-2);
+  line-height: 1.45;
+}
+
+.sc-theme-cost,
+.sc-theme-cost > span,
+.sc-theme-panel .sc-theme-action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sc-theme-cost {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.sc-theme-details .is-short {
+  color: var(--wd-red);
+  font-weight: 700;
+}
+
+.sc-theme-panel .sc-theme-action {
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--sc-deep);
+  color: #fffbef;
+  font-weight: 600;
+}
+
+.sc-theme-action:enabled:hover {
+  background: color-mix(in srgb, var(--sc-deep) 85%, black);
+}
+
+.sc-theme-action:disabled {
+  cursor: default;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+}
+
+.sc-theme-option[aria-current='true'] .sc-theme-action {
+  color: var(--sc-accent);
+  background: transparent;
+}
+
+[data-motion='lite'] .sc-stage[data-sect-theme],
+.sc-stage[data-sect-theme][data-motion='lite'] {
+  --sc-fade: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-stage[data-sect-theme] {
+    --sc-fade: 0s;
+  }
+}

@@ -12752,6 +12752,23 @@
     "wendao.masteryTrials.seal": "Éveil du cœur de la lame",
     "wendao.masteryTrials.locked": "Réclamez les quatre récompenses pour illuminer le sceau de maîtrise.",
     "wendao.masteryTrials.back": "Retour aux épreuves",
-    "wendao.masteryTrials.claimGift": "Réclamer le cadeau final"
+    "wendao.masteryTrials.claimGift": "Réclamer le cadeau final",
+    "wendao.sectTheme.title": "Décors de la cour",
+    "wendao.sectTheme.hint": "Seule l’apparence change. Une fois le décor débloqué, vous pouvez en changer gratuitement.",
+    "wendao.sectTheme.name.bamboo": "Bambouseraie des brumes",
+    "wendao.sectTheme.name.crimson": "Pics du couchant",
+    "wendao.sectTheme.name.frost": "Bassin des neiges",
+    "wendao.sectTheme.name.starlight": "Palais des étoiles mauves",
+    "wendao.sectTheme.scene.bamboo": "L’ombre des bambous dessine des traits d’encre verte sur le papier.",
+    "wendao.sectTheme.scene.crimson": "Le couchant dore les toits au pied des falaises rouges.",
+    "wendao.sectTheme.scene.frost": "La neige flotte sur une eau couleur de jade bleu.",
+    "wendao.sectTheme.scene.starlight": "Une rivière d’étoiles surplombe le palais mauve.",
+    "wendao.sectTheme.hall": "Salle principale niv. {{level}}",
+    "wendao.sectTheme.current": "Actif",
+    "wendao.sectTheme.apply": "Appliquer",
+    "wendao.sectTheme.unlock": "Débloquer",
+    "wendao.sectTheme.short": "Ressources insuffisantes",
+    "wendao.sectTheme.unlocked": "Décor débloqué « {{name}} »",
+    "wendao.sectTheme.applied": "Décor actuel « {{name}} »"
   }
 }

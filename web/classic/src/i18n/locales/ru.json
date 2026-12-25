@@ -12772,6 +12772,23 @@
     "wendao.masteryTrials.seal": "Пробуждение сердца меча",
     "wendao.masteryTrials.locked": "Заберите все четыре награды, чтобы зажечь печать мастерства.",
     "wendao.masteryTrials.back": "К испытаниям",
-    "wendao.masteryTrials.claimGift": "Забрать итоговый дар"
+    "wendao.masteryTrials.claimGift": "Забрать итоговый дар",
+    "wendao.sectTheme.title": "Облик двора",
+    "wendao.sectTheme.hint": "Меняется только внешний вид двора. Открытые темы можно менять бесплатно.",
+    "wendao.sectTheme.name.bamboo": "Бамбуковый двор в облаках",
+    "wendao.sectTheme.name.crimson": "Багряные пики заката",
+    "wendao.sectTheme.name.frost": "Ледяной пруд",
+    "wendao.sectTheme.name.starlight": "Чертог лиловых звёзд",
+    "wendao.sectTheme.scene.bamboo": "Тени бамбука ложатся на бумагу зелёной тушью.",
+    "wendao.sectTheme.scene.crimson": "Закат золотит крыши у подножия алых скал.",
+    "wendao.sectTheme.scene.frost": "Снежинки кружат над водой цвета голубого нефрита.",
+    "wendao.sectTheme.scene.starlight": "Над лиловым чертогом струится река звёзд.",
+    "wendao.sectTheme.hall": "Главный зал ур. {{level}}",
+    "wendao.sectTheme.current": "Выбрано",
+    "wendao.sectTheme.apply": "Применить",
+    "wendao.sectTheme.unlock": "Открыть",
+    "wendao.sectTheme.short": "Не хватает ресурсов",
+    "wendao.sectTheme.unlocked": "Открыта тема «{{name}}»",
+    "wendao.sectTheme.applied": "Выбрана тема «{{name}}»"
   }
 }

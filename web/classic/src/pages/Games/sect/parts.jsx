@@ -185,6 +185,14 @@ export const Bar = ({ value, max, kind = '' }) => {
 export function eventSentence(ev, text, t) {
   const who = ev.who ? text.name(ev.who) : '';
   switch (ev.k) {
+    case 'sect_theme_unlock':
+      return t('wendao.sectTheme.unlocked', {
+        name: t(`wendao.sectTheme.name.${ev.s}`),
+      });
+    case 'sect_theme_set':
+      return t('wendao.sectTheme.applied', {
+        name: t(`wendao.sectTheme.name.${ev.s}`),
+      });
     case 'hero_beast_patrol_claim':
       return t('wendao.beastPatrol.claimed', {
         id: ev.n,
