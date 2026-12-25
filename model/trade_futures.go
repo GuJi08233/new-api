@@ -333,7 +333,7 @@ func TradeCrossStateOf(positions []TradeFuturesPosition, market TradeFuturesMark
 			return state, ErrTradeMarkUnavailable
 		}
 		mark, ok := market.MarkPrice(position.Symbol)
-		if !ok {
+		if !ok || !mark.IsPositive() {
 			return state, ErrTradeMarkUnavailable
 		}
 		entryValue, err := parseTradeValue(position.EntryValue)
@@ -415,7 +415,7 @@ type TradeDeficitCover struct {
 
 // settleTradeDeficitTx 在资金是负的、又没有全仓仓位撑着时(价格跳空越过强平价，全仓或逐仓亏损超过了保证金)，按用户选的抵扣顺序
 // 从游戏币与站内额度补回这笔亏空，资金回到 0，每个来源记一笔账单。返回两边各补了多少，调用方在事务提交之后刷新用户的额度缓存。
-// 要在仓位写回之后调用。
+// 要在仓位和委托状态写回之后调用，避免已结束的平仓单被计入剩余敞口。
 func settleTradeDeficitTx(tx *gorm.DB, account *TradeAccount) (TradeDeficitCover, error) {
 	return coverTradeDeficitTx(tx, account, TradeLedgerFuturesCover, TradeLedgerFuturesCoinCover, TradeNoticeFutures)
 }
@@ -1090,13 +1090,13 @@ func PlaceTradeFuturesOrder(in TradeFuturesOrderInput) (*TradeFuturesOrder, erro
 		if err = saveTradeFuturesPositionTx(tx, position); err != nil {
 			return err
 		}
+		if err = saveTradeFuturesOrderTx(tx, order); err != nil {
+			return err
+		}
 		if covered, err = settleTradeDeficitTx(tx, account); err != nil {
 			return err
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
-			return err
-		}
-		return saveTradeFuturesOrderTx(tx, order)
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err
@@ -1189,13 +1189,13 @@ func FillTradeFuturesOrder(orderId int, fill TradeFuturesFill, market TradeFutur
 		if err = saveTradeFuturesPositionTx(tx, position); err != nil {
 			return err
 		}
+		if err = saveTradeFuturesOrderTx(tx, order); err != nil {
+			return err
+		}
 		if covered, err = settleTradeDeficitTx(tx, account); err != nil {
 			return err
 		}
-		if err = saveTradeAccountTx(tx, account); err != nil {
-			return err
-		}
-		return saveTradeFuturesOrderTx(tx, order)
+		return saveTradeAccountTx(tx, account)
 	})
 	if err != nil {
 		return nil, err

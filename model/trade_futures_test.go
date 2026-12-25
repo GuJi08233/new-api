@@ -569,3 +569,78 @@ func TestTradeFuturesAdjustLeverage(t *testing.T) {
 	_, err = AdjustTradeFuturesLeverage(4014, tradeFuturesOther, 3, market)
 	require.ErrorIs(t, err, ErrTradeFuturesOpenOrders)
 }
+
+type tradeFuturesSettlement struct {
+	account   TradeAccount
+	quota     int
+	positions []TradeFuturesPosition
+	orders    []TradeFuturesOrder
+	history   []TradeFuturesHistory
+	ledgers   []TradeLedger
+	notices   []TradeNotice
+}
+
+func readTradeFuturesSettlement(t *testing.T, userId int) tradeFuturesSettlement {
+	t.Helper()
+	quota, err := GetUserQuota(userId, true)
+	require.NoError(t, err)
+	state := tradeFuturesSettlement{account: tradeTestAccount(t, userId), quota: quota}
+	require.NoError(t, DB.Where("user_id = ?", userId).Order("symbol, side").Find(&state.positions).Error)
+	for _, rows := range []any{&state.orders, &state.history, &state.ledgers, &state.notices} {
+		require.NoError(t, DB.Where("user_id = ?", userId).Order("id").Find(rows).Error)
+	}
+	return state
+}
+
+type tradeInterruptedMarket struct {
+	tradeTestMarket
+	badRead int
+	mark    int64
+	ok      bool
+}
+
+func (m *tradeInterruptedMarket) MarkPrice(symbol string) (decimal.Decimal, bool) {
+	m.badRead--
+	if m.badRead == 0 {
+		return decimal.NewFromInt(m.mark), m.ok
+	}
+	return m.tradeTestMarket.MarkPrice(symbol)
+}
+
+func TestTradeFuturesCrossLiquidationRejectsInvalidMarks(t *testing.T) {
+	// 风险检查先取两个报价，第四次读取对应第二个待清算仓位，首个仓位的平仓和撤单也必须回滚。
+	for _, tc := range []struct {
+		name string
+		read int
+		mark int64
+		ok   bool
+	}{
+		{"zero during risk check", 1, 0, true},
+		{"quote lost", 4, 0, false},
+		{"stale positive quote", 4, 80, false},
+		{"zero on reread", 4, 0, true},
+		{"negative on reread", 4, -1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			const userId = 4015
+			seedTradeFuturesAccount(t, userId, 20)
+			market := tradeTestMarket{tradeFuturesSymbol: "100", tradeFuturesOther: "100"}
+			for _, symbol := range []string{tradeFuturesSymbol, tradeFuturesOther} {
+				openTradeFutures(t, userId, symbol, TradeFuturesCross, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, market)
+				_, err := PlaceTradeFuturesOrder(TradeFuturesOrderInput{UserId: userId, Symbol: symbol, Side: TradeFuturesLong,
+					Action: TradeFuturesClose, Type: TradeOrderTypeLimit, Price: "110", Qty: tradeFuturesCoin, Rest: true})
+				require.NoError(t, err)
+			}
+			before := readTradeFuturesSettlement(t, userId)
+			quotes := &tradeInterruptedMarket{
+				tradeTestMarket: tradeTestMarket{tradeFuturesSymbol: "80", tradeFuturesOther: "80"},
+				badRead:         tc.read, mark: tc.mark, ok: tc.ok,
+			}
+			liquidated, err := LiquidateTradeFuturesCross(userId, quotes, 0)
+			require.ErrorIs(t, err, ErrTradeMarkUnavailable)
+			assert.False(t, liquidated)
+			assert.Equal(t, before, readTradeFuturesSettlement(t, userId))
+		})
+	}
+}

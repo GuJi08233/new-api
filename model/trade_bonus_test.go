@@ -241,3 +241,77 @@ func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
 	assert.Equal(t, tradeUsd(50), userQuota, "bonus deficit shield must not debit main quota")
 }
 
+func TestTradeBonusDeficitUsesFinalFuturesOrderStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		resting    bool
+		otherOrder bool
+	}{
+		{name: "immediate close"},
+		{name: "final limit fill", resting: true},
+		{name: "independent open order", otherOrder: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			const userId = 6740
+			seedTradeUser(t, userId, 30)
+			require.NoError(t, DB.Create(&TradeAccount{
+				UserId: userId, Cash: tradeUsd(15), TotalIn: tradeUsd(10),
+				QuotaPrincipal: tradeUsd(10), CoinPrincipal: coin(4),
+				BonusPrincipal: tradeUsd(5), BonusMode: TradeBonusModeRanking,
+			}).Error)
+			openTradeFutures(t, userId, tradeFuturesSymbol, TradeFuturesIsolated, TradeFuturesLong, tradeFuturesCoin, "100", 10, 0, nil)
+			if tc.otherOrder {
+				_, err := PlaceTradeFuturesOrder(TradeFuturesOrderInput{UserId: userId, Symbol: tradeFuturesOther,
+					Side: TradeFuturesLong, Action: TradeFuturesOpen, Type: TradeOrderTypeLimit, MarginMode: TradeFuturesIsolated,
+					Leverage: 10, Price: "10", Qty: tradeFuturesCoin, Rest: true, Freeze: tradeUsd(1), Reserve: tradeUsd(10),
+					RefPrice: decimal.NewFromInt(10), Market: tradeTestMarket{}})
+				require.NoError(t, err)
+			}
+
+			if tc.resting {
+				fill := TradeFuturesFill{Qty: tradeFuturesCoin / 2, Value: decimal.NewFromInt(40), Price: "80"}
+				order, err := PlaceTradeFuturesOrder(TradeFuturesOrderInput{UserId: userId, Symbol: tradeFuturesSymbol,
+					Side: TradeFuturesLong, Action: TradeFuturesClose, Type: TradeOrderTypeLimit, Price: "80",
+					Qty: tradeFuturesCoin, Rest: true, Fill: fill})
+				require.NoError(t, err)
+				require.Equal(t, TradeOrderStatusOpen, order.Status)
+
+				// 使账户版本无法递增，验证最后写账户失败时，委托、仓位和补亏分录一起回滚。
+				version := tradeTestAccount(t, userId).AssetVersion
+				require.NoError(t, DB.Model(&TradeAccount{}).Where("user_id = ?", userId).Update("asset_version", common.MaxQuota-1).Error)
+				before := readTradeFuturesSettlement(t, userId)
+				_, err = FillTradeFuturesOrder(order.Id, fill, nil)
+				require.ErrorIs(t, err, ErrTradeAmountInvalid)
+				require.Equal(t, before, readTradeFuturesSettlement(t, userId))
+				require.NoError(t, DB.Model(&TradeAccount{}).Where("user_id = ?", userId).Update("asset_version", version).Error)
+
+				_, err = FillTradeFuturesOrder(order.Id, fill, nil)
+				require.NoError(t, err)
+			} else {
+				_, err := closeTradeFutures(userId, tradeFuturesSymbol, TradeFuturesLong, tradeFuturesCoin, "80", 0)
+				require.NoError(t, err)
+			}
+
+			after := readTradeFuturesSettlement(t, userId)
+			assert.Zero(t, after.account.Cash)
+			assert.Zero(t, after.account.BonusPrincipal)
+			assert.Empty(t, after.account.BonusMode)
+			assert.Equal(t, tradeUsd(30), after.quota)
+			assert.Len(t, after.history, 1)
+			entries, _, err := GetTradeLedgers(userId, TradeLedgerBonusZero, 0, 10)
+			require.NoError(t, err)
+			assert.Len(t, entries, 1)
+			exposed, err := hasTradeOpenExposureTx(DB, userId)
+			require.NoError(t, err)
+			assert.Equal(t, tc.otherOrder, exposed)
+			if tc.otherOrder {
+				assert.Equal(t, tradeUsd(10), after.account.QuotaPrincipal)
+				assert.Equal(t, coin(4), after.account.CoinPrincipal)
+			} else {
+				assert.Zero(t, after.account.QuotaPrincipal)
+				assert.Zero(t, after.account.CoinPrincipal)
+			}
+		})
+	}
+}
