@@ -141,6 +141,13 @@ type channelWindowCounter struct {
 	window   string
 	count    int64
 	syncedAt time.Time // 上次与 Redis 同步的时间，仅 Redis 模式使用
+	windows  map[string]channelWindowBucket
+}
+
+type channelWindowBucket struct {
+	count     int64
+	expiresAt time.Time
+	syncedAt  time.Time
 }
 
 // rollover 在窗口变更时清零计数；调用方必须持有 mu。
@@ -191,6 +198,23 @@ func incrChannelWindowCountBy(prefix string, channelId int, window string, expir
 	counter := getChannelWindowCounter(prefix, channelId)
 	if !channelCountRedisAvailable() {
 		counter.mu.Lock()
+		if prefix == channelPeriodTokenKeyPrefix {
+			if counter.windows == nil {
+				counter.windows = make(map[string]channelWindowBucket)
+			}
+			now := time.Now()
+			for bucketWindow, bucket := range counter.windows {
+				if !bucket.expiresAt.IsZero() && !now.Before(bucket.expiresAt) {
+					delete(counter.windows, bucketWindow)
+				}
+			}
+			bucket := counter.windows[window]
+			bucket.count += delta
+			bucket.expiresAt = now.Add(expiration)
+			counter.windows[window] = bucket
+			counter.mu.Unlock()
+			return
+		}
 		counter.rollover(window)
 		counter.count += delta
 		counter.mu.Unlock()
@@ -205,12 +229,36 @@ func incrChannelWindowCountBy(prefix string, channelId int, window string, expir
 		common.SysError(fmt.Sprintf("failed to incr channel request count: key=%s, error=%v", key, err))
 		// Redis 故障时退化为本地计数，保证上限仍近似生效
 		counter.mu.Lock()
+		if prefix == channelPeriodTokenKeyPrefix {
+			if counter.windows == nil {
+				counter.windows = make(map[string]channelWindowBucket)
+			}
+			bucket := counter.windows[window]
+			bucket.count += delta
+			bucket.expiresAt = time.Now().Add(expiration)
+			counter.windows[window] = bucket
+			counter.mu.Unlock()
+			return
+		}
 		counter.rollover(window)
 		counter.count += delta
 		counter.mu.Unlock()
 		return
 	}
 	counter.mu.Lock()
+	if prefix == channelPeriodTokenKeyPrefix {
+		if counter.windows == nil {
+			counter.windows = make(map[string]channelWindowBucket)
+		}
+		bucket := counter.windows[window]
+		if val > bucket.count {
+			bucket.count = val
+		}
+		bucket.syncedAt = time.Now()
+		counter.windows[window] = bucket
+		counter.mu.Unlock()
+		return
+	}
 	counter.rollover(window)
 	// 并发下 INCRBY 返回可能乱序到达，取最大值保证计数单调
 	if val > counter.count {
@@ -226,7 +274,16 @@ func getChannelWindowCount(prefix string, channelId int, window string) int64 {
 	counter.mu.Lock()
 	var count int64
 	var syncedAt time.Time
-	if counter.window == window {
+	if prefix == channelPeriodTokenKeyPrefix {
+		if bucket, ok := counter.windows[window]; ok {
+			if !bucket.expiresAt.IsZero() && !time.Now().Before(bucket.expiresAt) {
+				delete(counter.windows, window)
+			} else {
+				count = bucket.count
+				syncedAt = bucket.syncedAt
+			}
+		}
+	} else if counter.window == window {
 		count = counter.count
 		syncedAt = counter.syncedAt
 	}
@@ -248,6 +305,20 @@ func getChannelWindowCount(prefix string, channelId int, window string) int64 {
 		val = 0
 	}
 	counter.mu.Lock()
+	if prefix == channelPeriodTokenKeyPrefix {
+		if counter.windows == nil {
+			counter.windows = make(map[string]channelWindowBucket)
+		}
+		bucket := counter.windows[window]
+		if val > bucket.count {
+			bucket.count = val
+		}
+		bucket.syncedAt = time.Now()
+		counter.windows[window] = bucket
+		count = bucket.count
+		counter.mu.Unlock()
+		return count
+	}
 	counter.rollover(window)
 	if val > counter.count {
 		counter.count = val
@@ -267,6 +338,19 @@ func syncChannelWindowCountCache(prefix string, channelId int, window string, va
 	}
 	counter := getChannelWindowCounter(prefix, channelId)
 	counter.mu.Lock()
+	if prefix == channelPeriodTokenKeyPrefix {
+		if counter.windows == nil {
+			counter.windows = make(map[string]channelWindowBucket)
+		}
+		bucket := counter.windows[window]
+		if val > bucket.count {
+			bucket.count = val
+		}
+		bucket.syncedAt = time.Now()
+		counter.windows[window] = bucket
+		counter.mu.Unlock()
+		return
+	}
 	counter.rollover(window)
 	if val > counter.count {
 		counter.count = val

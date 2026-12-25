@@ -203,6 +203,50 @@ func TestRedisTokenRateLimitSlidingWindow(t *testing.T) {
 	assert.False(t, allowed)
 }
 
+func TestRedisModelTokenSettlementReplayIsIdempotent(t *testing.T) {
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() { require.NoError(t, client.Close()) })
+
+	for _, tc := range []struct {
+		name        string
+		member      string
+		withPending bool
+		expired     bool
+	}{
+		{name: "reserved", member: "attempt:50", withPending: true},
+		{name: "zero estimate", withPending: false},
+		{name: "expired reservation", member: "attempt:50", withPending: true, expired: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			curKey := "model-settle:" + tc.name + ":current"
+			pendingKey := "model-settle:" + tc.name + ":pending"
+			settledKey := "model-settle:" + tc.name + ":done"
+			if tc.withPending {
+				score := float64(time.Now().Add(time.Minute).UnixMilli())
+				if tc.expired {
+					score = float64(time.Now().Add(-time.Minute).UnixMilli())
+				}
+				require.NoError(t, client.ZAdd(context.Background(), pendingKey, &redis.Z{Score: score, Member: tc.member}).Err())
+			}
+
+			first, err := settleRedisTokenScript.Run(context.Background(), client,
+				[]string{curKey, pendingKey, settledKey}, tc.member, 40, 120).Int64()
+			require.NoError(t, err)
+			replay, err := settleRedisTokenScript.Run(context.Background(), client,
+				[]string{curKey, pendingKey, settledKey}, tc.member, 40, 120).Int64()
+			require.NoError(t, err)
+			assert.Equal(t, first, replay)
+			assert.EqualValues(t, 40, first)
+			used, err := client.Get(context.Background(), curKey).Int64()
+			require.NoError(t, err)
+			assert.EqualValues(t, 40, used)
+			assert.Zero(t, client.ZCard(context.Background(), pendingKey).Val())
+			assert.Positive(t, client.TTL(context.Background(), settledKey).Val())
+		})
+	}
+}
+
 func TestAcquireModelConcurrencyMemoryAndRedis(t *testing.T) {
 	for _, useRedis := range []bool{false, true} {
 		name := "memory"
@@ -360,4 +404,3 @@ func TestAcquireModelConcurrencyCleansUpIdleMemorySubjects(t *testing.T) {
 	inMemoryModelConcurrencyMu.Unlock()
 	assert.False(t, exists, "released idle concurrency subject must be removed from memory map")
 }
-

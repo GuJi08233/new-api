@@ -250,17 +250,27 @@ return 1
 
 var settleChannelTokensScript = redis.NewScript(`
 local member, actual, ttl = ARGV[1], tonumber(ARGV[2]), tonumber(ARGV[3])
-if KEYS[2] ~= '' then
-  redis.call('ZREM', KEYS[2], member)
+local settledKey = KEYS[3] or ''
+if settledKey ~= '' then
+  local previous = redis.call('GET', settledKey)
+  if previous then
+    return tonumber(previous) or -1
+  end
 end
+local result = -1
 if actual > 0 and KEYS[1] ~= '' then
-  local val = redis.call('INCRBY', KEYS[1], actual)
+	result = redis.call('INCRBY', KEYS[1], actual)
   if redis.call('TTL', KEYS[1]) < 0 then
     redis.call('EXPIRE', KEYS[1], ttl)
   end
-  return val
 end
-return -1
+if KEYS[2] ~= '' then
+	redis.call('ZREM', KEYS[2], member)
+end
+if settledKey ~= '' then
+	redis.call('SET', settledKey, result, 'EX', ttl)
+end
+return result
 `)
 
 func beginRedisChannelAttempt(ctx context.Context, rdb *redis.Client, id int, config ChannelRequestLimitConfig, estimatedTokens int64, now time.Time) (func(bool), func(int64), error) {
@@ -290,7 +300,9 @@ func beginRedisChannelAttempt(ctx context.Context, rdb *redis.Client, id int, co
 		dailySuccessKey, pendingKey, concurrencyKey,
 		periodTokenKey, tokenPendingKey,
 	}
-	member := fmt.Sprintf("%s:%d", common.GetUUID(), estimatedTokens)
+	attemptID := common.GetUUID()
+	member := fmt.Sprintf("%s:%d", attemptID, estimatedTokens)
+	settledKey := fmt.Sprintf("%s:settled:%s", periodTokenKey, attemptID)
 	periodTTLSeconds := max(int64(2*config.Period()/time.Second), 1)
 	acquireCtx, cancel := context.WithTimeout(ctx, channelAttemptRedisTimeout)
 	allowed, err := acquireChannelAttemptScript.Run(acquireCtx, rdb, keys, member, channelAttemptLease.Milliseconds(),
@@ -330,7 +342,7 @@ func beginRedisChannelAttempt(ctx context.Context, rdb *redis.Client, id int, co
 	var tokenOnce sync.Once
 	settleTokens := func(actualTokens int64) {
 		tokenOnce.Do(func() {
-			if config.MaxTokens <= 0 || (estimatedTokens <= 0 && actualTokens <= 0) {
+			if config.MaxTokens <= 0 {
 				return
 			}
 			pendingArgKey := ""
@@ -338,7 +350,7 @@ func beginRedisChannelAttempt(ctx context.Context, rdb *redis.Client, id int, co
 				pendingArgKey = tokenPendingKey
 			}
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), channelAttemptRedisTimeout)
-			val, err := settleChannelTokensScript.Run(cleanupCtx, rdb, []string{periodTokenKey, pendingArgKey},
+			val, err := settleChannelTokensScript.Run(cleanupCtx, rdb, []string{periodTokenKey, pendingArgKey, settledKey},
 				member, actualTokens, periodTTLSeconds).Int64()
 			cancel()
 			if err != nil {
