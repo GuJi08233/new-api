@@ -175,10 +175,16 @@ beforeEach(async () => {
     },
     clearInterval() {},
     setTimeout(fn, ms) {
+      if (ms === 2000) {
+        poll = fn;
+        return 2000;
+      }
       timers.set(ms, fn);
       return ms;
     },
-    clearTimeout: (ms) => timers.delete(ms),
+    clearTimeout: (ms) => {
+      if (ms !== 2000) timers.delete(ms);
+    },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame() {},
   };

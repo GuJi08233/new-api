@@ -325,6 +325,8 @@ beforeAll(async () => {
   ({ default: Overview } = await import('./Overview'));
   ({ default: Disciples } = await import('./Disciples'));
   ({ default: Missions } = await import('./Missions'));
+  await import('./ExpeditionPanel');
+  await import('./ManualPanel');
   ({ default: Alchemy } = await import('./Alchemy'));
   ({ default: Garden } = await import('./Garden'));
   ({ default: Market } = await import('./Market'));
@@ -2211,6 +2213,7 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
     await act(async () => {
       expTab.props.onClick();
+      await new Promise((r) => setTimeout(r, 0));
     });
 
     const panel = tree.root.findByProps({ 'data-testid': 'expedition-panel' });

@@ -1087,6 +1087,8 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       String(result.dealt),
       (result.dealt / 30).toFixed(1),
       i18n.t('{{n}} 连击', { n: result.combo }),
+      String(result.hits),
+      String(result.maxHit),
     ]);
   });
 

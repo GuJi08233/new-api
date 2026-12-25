@@ -179,9 +179,8 @@ type HeroAction struct {
 	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
 	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
-	// 聚宝奇珍阁的格子编号只在同一天、同一版货架内有效。
-	ExpectedDay     string `json:"expected_day,omitempty"`
-	ExpectedVersion *int   `json:"expected_version,omitempty"`
+	// 聚宝奇珍阁的格子编号只在同一天、同一版货架内有效（复用 ExpectedDay）。
+	ExpectedVersion *int `json:"expected_version,omitempty"`
 	// 渡劫校验当前大境界与所选天劫的操作序号，首次开劫也必须明确传 0。
 	ExpectedRealm *int `json:"expected_realm,omitempty"`
 	ExpectedStep  *int `json:"expected_step,omitempty"`

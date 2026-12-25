@@ -78,6 +78,7 @@ beforeAll(async () => {
   ({ DungeonTextProvider } = await import('../../dungeon/parts'));
   ({ SectTextProvider } = await import('../../sect/parts'));
   ({ CaveStage } = await import('../index'));
+  await import('./Cave');
 });
 
 afterEach(() => {
@@ -147,6 +148,7 @@ async function mountCave(view, hero, latest, journey = rules) {
   post.mockResolvedValue({ data: { success: true, data: { events: [] } } });
   await act(async () => {
     rendered = create(stage(hero));
+    await new Promise((r) => setTimeout(r, 0));
   });
   return ctx;
 }

@@ -41,7 +41,7 @@ export function useVisiblePolling(poll, intervalMs, enabled) {
       if (stopped || isHidden() || inFlight || timer !== null) return;
       timer = setTimeout(() => {
         timer = null;
-        runPoll();
+        return runPoll();
       }, currentInterval);
     };
 

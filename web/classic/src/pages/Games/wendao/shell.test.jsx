@@ -320,6 +320,7 @@ beforeAll(async () => {
   ({ WendaoContext, WendaoPanelContext, WendaoStoreProvider, useWendao } =
     await import('./store'));
   ({ KeepAliveStage, CaveStage } = await import('./index'));
+  await import('./cave/Cave');
   ({ DungeonTextProvider } = await import('../dungeon/parts'));
   ({ SectTextProvider } = await import('../sect/parts'));
 });
@@ -1671,6 +1672,7 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     );
     await act(async () => {
       rendered = create(stage({ ...hero, spark }));
+      await new Promise((r) => setTimeout(r, 0));
     });
     const safe = rendered.root.findByProps({ className: 'wd-spark-safe' });
     await act(async () => {
@@ -1764,6 +1766,7 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
           </WendaoContext.Provider>
         </I18nextProvider>,
       );
+      await new Promise((r) => setTimeout(r, 0));
     });
     const button = rendered.root.findByProps({
       'data-testid': 'beast-awaken-btn-17',
@@ -1840,6 +1843,7 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     };
     await act(async () => {
       rendered = create(stage({}));
+      await new Promise((r) => setTimeout(r, 0));
     });
     const take = () =>
       rendered.root

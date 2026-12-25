@@ -78,6 +78,7 @@ beforeAll(async () => {
   ({ DungeonTextProvider } = await import('../../dungeon/parts'));
   ({ SectTextProvider } = await import('../../sect/parts'));
   ({ CaveStage } = await import('../index'));
+  await import('./Cave');
   ({ default: Journey } = await import('../journey'));
 });
 
@@ -170,6 +171,7 @@ async function mount(entry, latest = hero) {
   }
   await act(async () => {
     rendered = create(stage(hero));
+    await new Promise((r) => setTimeout(r, 0));
   });
   if (forge) await click(byId('forge-tab-reforge'));
   return { ctx, update: (state) => act(() => rendered.update(stage(state))) };
