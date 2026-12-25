@@ -172,6 +172,11 @@ export const getGameLevelNames = (t) => ({
     t('games.galaxies.medium'),
     t('games.galaxies.hard'),
   ],
+  fillomino: [
+    t('games.fillomino.easy'),
+    t('games.fillomino.medium'),
+    t('games.fillomino.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -281,6 +286,7 @@ export const GAME_ORDER = [
   'magnets',
   'masyu',
   'galaxies',
+  'fillomino',
   'watersort',
   'onestroke',
   'triplematch',
@@ -387,6 +393,7 @@ export const GAME_SECTIONS = [
       'magnets',
       'masyu',
       'galaxies',
+      'fillomino',
       'watersort',
       'onestroke',
       'triplematch',
@@ -813,6 +820,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.galaxies.description'),
     score: 'level',
     scoreName: t('games.galaxies.score'),
+    isNew: true,
+  },
+  fillomino: {
+    kind: 'skill',
+    name: t('games.fillomino.name'),
+    description: t('games.fillomino.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   watersort: {

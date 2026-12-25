@@ -1688,6 +1688,73 @@ export const GalaxiesIcon = createGameIcon('GalaxiesIcon', (id) => (
   </>
 ));
 
+// 连块数字：手绘彩陶拼块与醒目的数字笔触。
+export const FillominoIcon = createGameIcon('FillominoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}bg`} x2='1' y2='1'>
+        <stop stopColor='#fff1d6' />
+        <stop offset='1' stopColor='#f4bfa7' />
+      </linearGradient>
+      <filter id={`${id}glow`} x='-30%' y='-30%' width='160%' height='160%'>
+        <feGaussianBlur stdDeviation='1.2' result='blur' />
+        <feMerge>
+          <feMergeNode in='blur' />
+          <feMergeNode in='SourceGraphic' />
+        </feMerge>
+      </filter>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}bg)`} />
+    <g stroke='#8d5a62' strokeWidth='1.1' strokeLinejoin='round'>
+      <path d='M4 4h8v8H4zM12 4h8v8h-8zM20 4h8v8h-8z' fill='#ffc9b9' />
+      <path d='M4 12h8v8H4zM12 12h8v8h-8zM20 12h8v8h-8z' fill='#bce8d1' />
+      <path d='M4 20h8v8H4zM12 20h8v8h-8zM20 20h8v8h-8z' fill='#bcd5fa' />
+    </g>
+    <g
+      fill='#694a55'
+      fontFamily='ui-rounded, sans-serif'
+      fontWeight='800'
+      textAnchor='middle'
+      dominantBaseline='central'
+    >
+      <text x='8' y='8' fontSize='6'>
+        3
+      </text>
+      <text x='16' y='8' fontSize='6'>
+        2
+      </text>
+      <text x='24' y='8' fontSize='6'>
+        5
+      </text>
+      <text x='8' y='16' fontSize='6'>
+        1
+      </text>
+      <text x='16' y='16' fontSize='6'>
+        4
+      </text>
+      <text x='24' y='16' fontSize='6'>
+        2
+      </text>
+      <text x='8' y='24' fontSize='6'>
+        2
+      </text>
+      <text x='16' y='24' fontSize='6'>
+        3
+      </text>
+      <text x='24' y='24' fontSize='6'>
+        1
+      </text>
+    </g>
+    <path
+      d='M4 12h8M12 20h8M20 12h8'
+      stroke='#fff5df'
+      strokeWidth='1.5'
+      opacity='.8'
+      filter={`url(#${id}glow)`}
+    />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4425,6 +4492,7 @@ export const BESPOKE_GAME_ICONS = {
   magnets: MagnetsIcon,
   masyu: MasyuIcon,
   galaxies: GalaxiesIcon,
+  fillomino: FillominoIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

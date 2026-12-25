@@ -7542,3 +7542,66 @@ test('R25-CL covers every alliance advisor label in seven languages beyond the p
     }
   }
 });
+
+test('Fillomino translations follow the protected game block in all seven locales', () => {
+  const prefix = 'games.fillomino.';
+  const used = new Set();
+  const folder = path.join(__dirname, '../pages/Games/fillomino');
+  for (const file of [
+    path.join(__dirname, '../constants/game.constants.js'),
+    ...fs
+      .readdirSync(folder)
+      .filter((name) => /\.jsx?$/.test(name) && !name.includes('.test.'))
+      .map((name) => path.join(folder, name)),
+  ]) {
+    const code = fs.readFileSync(file, 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.fillomino\.[^'"]+)['"]/g,
+    ))
+      used.add(match[1]);
+  }
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(46);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    number: ['value'],
+    range: ['first', 'last', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    const end = all.indexOf(GAME_END_KEY);
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      expect(all.indexOf(key), label).toBeGreaterThan(end);
+      const value = translation[key];
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), label).not.toMatch(/[{}]/);
+      if (lang === 'zh-TW') {
+        expect(value, label).not.toMatch(
+          /[数题难门进标盘轻松载开关请时选奖规则额验应写动游戏区键试块战换无当点连横过编辑组满须误对层击内边个让览简浏后续继离复确认转币带画笔这页启闭剩侧会吗总签输声显为齐谜绿红递准于两]/u,
+        );
+      } else if (lang === 'ja') {
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
