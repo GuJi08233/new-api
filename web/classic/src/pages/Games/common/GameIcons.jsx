@@ -1507,6 +1507,28 @@ export const AquariumIcon = createGameIcon('AquariumIcon', (id) => (
   </>
 ));
 
+
+// 帐篷与树：松林里的暖灯帐篷。
+export const TentsIcon = createGameIcon('TentsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}forest`} x2='.8' y2='1'>
+        <stop stopColor='#5b9a67' />
+        <stop offset='1' stopColor='#12382c' />
+      </linearGradient>
+      <linearGradient id={`${id}tent`} x2='1' y2='1'>
+        <stop stopColor='#ffd98f' />
+        <stop offset='1' stopColor='#e78a58' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}forest)`} />
+    <path d='M4 27 10 10l6 17M10 10l6 17 6-13 6 13' fill='none' stroke='#b7efad' strokeLinecap='round' strokeLinejoin='round' strokeWidth='2' />
+    <path d='m7 27 8-11 9 11Z' fill={`url(#${id}tent)`} stroke='#fff0bd' strokeLinejoin='round' strokeWidth='1.3' />
+    <path d='m15 27 2-6 2 6' fill='#70452e' />
+    <circle cx='23.5' cy='9' r='2' fill='#ffedaa' />
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -4079,6 +4101,7 @@ export const BESPOKE_GAME_ICONS = {
   queens: QueensIcon,
   aquarium: AquariumIcon,
   takuzu: TakuzuIcon,
+  tents: TentsIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

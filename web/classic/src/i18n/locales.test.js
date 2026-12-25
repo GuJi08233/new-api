@@ -6201,6 +6201,40 @@ test('Hitori covers all controls and accessible cells in seven locales', () => {
   }
 });
 
+test('Tents covers all camping controls in seven locales', () => {
+  const prefix = 'games.tents.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  const english = readLocale('en').data.translation;
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      expect(value.trim().length, `${lang} · ${key}`).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), `${lang} · ${key}`).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(value, `${lang} · ${key}`).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(value, `${lang} · ${key}`).not.toBe(english[key]);
+        const prose = value
+          .replace(INTERPOLATION_RE, '')
+          .replace(/\b(?:Ctrl|Cmd|X|Z)\b/g, '');
+        expect(prose, `${lang} · ${key}`).not.toMatch(/[A-Za-z]/);
+        expect(value, `${lang} · ${key}`).toMatch(/[ぁ-んァ-ン]/);
+      }
+      if (lang === 'zh-TW') {
+        expect(value, `${lang} · ${key}`).not.toMatch(/[灵连邻奖满储轻标开关载这过时请对总围边计]/u);
+      }
+    }
+  }
+});
+
 test('Aces Up has all 63 labels and matching placeholders beyond the protected keys', () => {
   const prefix = 'games.acesup.';
   const source = readLocale('zh-CN').data.translation;
