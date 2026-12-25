@@ -420,7 +420,8 @@ func leaveSectAlliance(c *gin.Context) {
 		return
 	}
 	var req struct {
-		UserId int `json:"user_id"`
+		UserId             int  `json:"user_id"`
+		ExpectedAllianceID uint `json:"expected_alliance_id"`
 	}
 	if decodeGameRequest(c, &req) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -431,7 +432,7 @@ func leaveSectAlliance(c *gin.Context) {
 	if target == 0 {
 		target = userId
 	}
-	if err := model.LeaveSectAlliance(userId, target, syncSectAllianceBossSave); err != nil {
+	if err := model.LeaveSectAlliance(userId, target, req.ExpectedAllianceID, syncSectAllianceBossSave); err != nil {
 		respondAllianceError(c, err)
 		return
 	}
@@ -627,7 +628,15 @@ func upgradeSectAlliance(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	if _, err := model.UpgradeSectAlliance(c.GetInt("id"), wendao.AllianceUpgradeFunds); err != nil {
+	var req struct {
+		ExpectedAllianceID *int `json:"expected_alliance_id"`
+		ExpectedLevel      *int `json:"expected_level"`
+	}
+	if c.Request.ContentLength != 0 && decodeGameRequest(c, &req) != nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if _, err := model.UpgradeSectAlliance(c.GetInt("id"), req.ExpectedAllianceID, req.ExpectedLevel, wendao.AllianceUpgradeFunds); err != nil {
 		respondAllianceError(c, err)
 		return
 	}

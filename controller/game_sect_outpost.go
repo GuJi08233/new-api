@@ -117,15 +117,10 @@ func actSectOutpost(c *gin.Context) {
 		return
 	}
 	now, userId := common.GetTimestamp(), c.GetInt("id")
-	allianceLevel, err := model.GetSectAllianceLevel(userId)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
 	var current *wendao.Save
 	var events []wendao.Ev
 	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, []string{sectTournamentGame, sectArenaGame}, now-skillSessionTTL,
-		func(data string, sessions []*model.GameSession) (string, error) {
+		func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 			return wendao.UpdateSave(data, func(save *wendao.Save) error {
 				if err := save.Admit(req.RequestId, sum, now); err != nil {
 					return err

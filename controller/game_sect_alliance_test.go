@@ -227,6 +227,55 @@ func newSectAlliancePair(t *testing.T) (*gameTestEnv, *gamePlayer, *gamePlayer) 
 	return env, leader, member
 }
 
+func TestSectAllianceStaleLeaveAndUpgradeExpectedLevel(t *testing.T) {
+	env, leader, member := newSectAlliancePair(t)
+	const path = "/api/game/wendao/sect/alliance"
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+
+	first := leader.ok(http.MethodPost, path+"/create", map[string]any{"name": "青云盟"})
+	oldID := first["alliance"].(map[string]any)["id"]
+	member.ok(http.MethodPost, path+"/join", map[string]any{"id": oldID})
+	leave := map[string]any{"expected_alliance_id": oldID}
+	member.ok(http.MethodPost, path+"/leave", leave)
+	leader.ok(http.MethodPost, path+"/leave", leave)
+
+	// 盟主与成员一起换盟，旧确认框中的身份和目标仍然有效，只有盟号过期。
+	second := leader.ok(http.MethodPost, path+"/create", map[string]any{"name": "赤霞盟"})
+	id := int(second["alliance"].(map[string]any)["id"].(float64))
+	require.NotEqualValues(t, oldID, id)
+	member.ok(http.MethodPost, path+"/join", map[string]any{"id": id})
+	before := wendaoSaveRow(t, member)
+	assert.Equal(t, stale, member.fails(http.MethodPost, path+"/leave", leave))
+	assert.Equal(t, stale, leader.fails(http.MethodPost, path+"/leave", map[string]any{
+		"user_id": member.user.Id, "expected_alliance_id": oldID,
+	}))
+	assert.Equal(t, before, wendaoSaveRow(t, member))
+	alliance, row, err := model.GetSectAllianceOf(member.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, row)
+	require.NotNil(t, alliance)
+	assert.Equal(t, id, row.AllianceId)
+	assert.Equal(t, 2, alliance.Members)
+
+	// 盟资刚好能连升两级，旧页面不能按第二级的价格继续扣款。
+	require.NoError(t, env.db.Model(alliance).Update("funds", 13000).Error)
+	for _, body := range []map[string]any{
+		{"expected_alliance_id": oldID, "expected_level": 1},
+		{"expected_alliance_id": 0},
+		{"expected_level": 0},
+	} {
+		assert.Equal(t, stale, leader.fails(http.MethodPost, path+"/upgrade", body))
+	}
+	upgrade := map[string]any{"expected_alliance_id": id, "expected_level": 1}
+	leader.ok(http.MethodPost, path+"/upgrade", upgrade)
+	assert.Equal(t, stale, leader.fails(http.MethodPost, path+"/upgrade", upgrade))
+	current, _, err := model.GetSectAllianceOf(leader.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, current)
+	assert.Equal(t, 2, current.Level)
+	assert.Equal(t, int64(10000), current.Funds)
+}
+
 func TestSectAllianceWeekAfterLockAndReplay(t *testing.T) {
 	env, leader, member := newSectAlliancePair(t)
 	const path = "/api/game/wendao/sect/alliance"

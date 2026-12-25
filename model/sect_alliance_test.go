@@ -55,9 +55,9 @@ func TestSectAllianceTransactions(t *testing.T) {
 
 	_, err = DonateSectAlliance(member, func(string) (string, int64, error) { return "donated", 50, nil })
 	require.NoError(t, err)
-	_, err = UpgradeSectAlliance(member, func(int) int64 { return 10 })
+	_, err = UpgradeSectAlliance(member, nil, nil, func(int) int64 { return 10 })
 	assert.ErrorIs(t, err, ErrSectAllianceNotLeader)
-	upgraded, err := UpgradeSectAlliance(leader, func(int) int64 { return 40 })
+	upgraded, err := UpgradeSectAlliance(leader, nil, nil, func(int) int64 { return 40 })
 	require.NoError(t, err)
 	assert.Equal(t, 2, upgraded.Level)
 	assert.Equal(t, int64(10), upgraded.Funds)
@@ -105,14 +105,14 @@ func TestSectAllianceTransactions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "claimed", save)
 
-	assert.ErrorIs(t, LeaveSectAlliance(member, leader, nil), ErrSectAllianceNotLeader)
-	require.NoError(t, LeaveSectAlliance(leader, leader, nil))
+	assert.ErrorIs(t, LeaveSectAlliance(member, leader, 0, nil), ErrSectAllianceNotLeader)
+	require.NoError(t, LeaveSectAlliance(leader, leader, 0, nil))
 	current, row, err := GetSectAllianceOf(member)
 	require.NoError(t, err)
 	assert.Equal(t, member, current.LeaderId, "the top contributor takes over")
 	assert.Equal(t, SectAllianceRoleLeader, row.Role)
 	assert.Equal(t, 1, current.Members)
-	require.NoError(t, LeaveSectAlliance(member, member, nil))
+	require.NoError(t, LeaveSectAlliance(member, member, 0, nil))
 	require.NoError(t, DB.Model(&SectAlliance{}).Count(&count).Error)
 	assert.Zero(t, count, "the last member leaving dissolves the alliance")
 }
@@ -141,7 +141,7 @@ func TestSectAllianceSuccessorSelection(t *testing.T) {
 				Where("user_id = ?", successor).Update("alliance_id", other.Id).Error)
 		}
 	}))
-	err := LeaveSectAlliance(leader, leader, nil)
+	err := LeaveSectAlliance(leader, leader, 0, nil)
 	require.NoError(t, DB.Callback().Query().Remove(callback))
 	require.ErrorIs(t, err, ErrSectAllianceNotMember)
 	current, member, err := GetSectAllianceOf(leader)
@@ -151,7 +151,7 @@ func TestSectAllianceSuccessorSelection(t *testing.T) {
 	assert.Equal(t, 5, current.Members)
 	assert.Equal(t, SectAllianceRoleLeader, member.Role)
 
-	require.NoError(t, LeaveSectAlliance(leader, leader, nil))
+	require.NoError(t, LeaveSectAlliance(leader, leader, 0, nil))
 	current, member, err = GetSectAllianceOf(successor)
 	require.NoError(t, err)
 	require.NotNil(t, member)
@@ -324,7 +324,7 @@ func TestSectAllianceMilestonesPersonalAndCrossAllianceGuard(t *testing.T) {
 
 	// Alice 带着本周已获得的资格（day + attacks=1 + stageMask=0b11 + personalMask=0b1）退盟并转投另一个仙盟 B。
 	var carried SectAllianceCarry
-	require.NoError(t, LeaveSectAlliance(alice, alice, func(data string, m *SectAllianceMember) (string, error) {
+	require.NoError(t, LeaveSectAlliance(alice, alice, 0, func(data string, m *SectAllianceMember) (string, error) {
 		carried = SectAllianceCarry{AttackDay: m.AttackDay, Attacks: m.WeekAttacks, StageMask: m.WeekStageMask, PersonalMask: m.WeekPersonalMask}
 		return data, nil
 	}))

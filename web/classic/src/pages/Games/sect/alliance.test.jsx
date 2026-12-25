@@ -517,17 +517,122 @@ describe('仙盟周首领机制与协作目标', () => {
   });
 });
 
-test('藏宝库已确认兑换但页面读取失败时保留货架，只重试读取', async () => {
+async function renderAlliance(confirm) {
   const { act, create } = await import('react-test-renderer');
-  const { spyOn } = await import('bun:test');
-  const { API } = await import('../../../helpers');
   const { default: Alliance } = await import('./Alliance');
+  const { gamePost } = await import('../common/api');
+  const { WendaoConfirmContext } = await import('../wendao/confirm');
   const { WendaoContext } = await import('../wendao/store');
   const { SectTextProvider } = await import('./parts');
   const { I18nextProvider } = await import('react-i18next');
   const { createInstance } = await import('i18next');
   const i18n = createInstance();
   await i18n.init({ lng: 'zh-CN', resources: {} });
+  let rendered;
+  await act(async () => {
+    rendered = create(
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={{ refreshAgenda: () => {} }}>
+          <WendaoConfirmContext.Provider value={confirm}>
+            <SectTextProvider>
+              <Alliance
+                sect={{ res: {}, disciples: [] }}
+                post={async (url, body, send = gamePost) =>
+                  (await send(url, body, t)).data
+                }
+              />
+            </SectTextProvider>
+          </WendaoConfirmContext.Provider>
+        </WendaoContext.Provider>
+      </I18nextProvider>,
+    );
+  });
+  return rendered;
+}
+
+test('退盟和请出按确认时的盟号提交，升级按展示等级提交，失败只刷新视图', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
+  const path = '/api/game/wendao/sect/alliance';
+  const confirm = mock();
+  const view = (id, level) => ({
+    data: {
+      success: true,
+      data: {
+        self: 1,
+        alliance: { id, level, leader_id: 1, funds: 13000 },
+        upgrade_cost: level === 1 ? 3000 : 10000,
+        member: {},
+        members: [{ user_id: 2 }],
+        names: { 2: '青云掌门' },
+        rules: { bonus_per_level: 0.03, max_level: 5 },
+        boss: { level: 1, hp: 0, max_hp: 100 },
+      },
+    },
+  });
+  const initial = view(17, 1);
+  const get = spyOn(API, 'get')
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce(view(23, 1))
+    .mockResolvedValueOnce(view(23, 1))
+    .mockResolvedValueOnce(view(23, 2));
+  const post = spyOn(API, 'post').mockResolvedValue({
+    data: { success: false, message: '状态已变化' },
+  });
+  let rendered;
+  try {
+    rendered = await renderAlliance(confirm);
+    const button = (label) =>
+      rendered.root
+        .findAllByType('button')
+        .find((node) => node.children.join('').startsWith(label));
+    button('退出仙盟').props.onClick();
+    expect(post).not.toHaveBeenCalled();
+    // 弹窗还没确认时，即使当前视图的盟号变化，也只能提交打开时的盟号。
+    initial.data.data.alliance.id = 23;
+    await act(async () => {
+      await confirm.mock.calls[0][0].onOk();
+    });
+    expect(post.mock.calls[0].slice(0, 2)).toEqual([
+      path + '/leave',
+      { expected_alliance_id: 17 },
+    ]);
+
+    button('请出').props.onClick();
+    await act(async () => {
+      await confirm.mock.calls[1][0].onOk();
+    });
+    expect(post.mock.calls[1].slice(0, 2)).toEqual([
+      path + '/leave',
+      { user_id: 2, expected_alliance_id: 23 },
+    ]);
+    await act(async () => {
+      await button('升级').props.onClick();
+    });
+    expect(post.mock.calls[2].slice(0, 2)).toEqual([
+      path + '/upgrade',
+      { expected_alliance_id: 23, expected_level: 1 },
+    ]);
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(get).toHaveBeenCalledTimes(4);
+    for (const [url] of get.mock.calls) expect(url).toBe(path);
+    expect(
+      rendered.root
+        .findAllByType('strong')
+        .some((node) => node.children.join('') === '2 / 5'),
+    ).toBe(true);
+  } finally {
+    rendered?.unmount();
+    post.mockRestore();
+    get.mockRestore();
+  }
+});
+
+test('藏宝库已确认兑换但页面读取失败时保留货架，只重试读取', async () => {
+  const { act } = await import('react-test-renderer');
+  const { spyOn } = await import('bun:test');
+  const { API } = await import('../../../helpers');
   const view = {
     self: 1,
     alliance: { id: 1, level: 1, leader_id: 2 },
@@ -569,22 +674,7 @@ test('藏宝库已确认兑换但页面读取失败时保留货架，只重试�
   });
   let rendered;
   try {
-    await act(async () => {
-      rendered = create(
-        <I18nextProvider i18n={i18n}>
-          <WendaoContext.Provider value={{ refreshAgenda: () => {} }}>
-            <SectTextProvider>
-              <Alliance
-                sect={{ res: {}, disciples: [] }}
-                post={async (url, body, send) =>
-                  (await send(url, body, t)).data
-                }
-              />
-            </SectTextProvider>
-          </WendaoContext.Provider>
-        </I18nextProvider>,
-      );
-    });
+    rendered = await renderAlliance();
     const shelf = () => rendered.root.findByType(AllianceVaultShelf);
     await act(async () => {
       await shelf().props.onBuy('vault_qi');

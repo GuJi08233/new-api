@@ -129,7 +129,7 @@ func TestSectMarketLevelAfterLeave(t *testing.T) {
 
 		// 二级主殿和一级聚灵阵两小时产出 140 灵石，沿用存档里的五级加成会多发 21。
 		const path = "/api/game/wendao/sect/market"
-		require.NoError(t, model.LeaveSectAlliance(seller.user.Id, seller.user.Id, syncSectAllianceBossSave))
+		require.NoError(t, model.LeaveSectAlliance(seller.user.Id, seller.user.Id, 0, syncSectAllianceBossSave))
 		require.Equal(t, 5, sectOf(t, seller).AllianceLevel)
 		listed := seller.ok(http.MethodPost, path+"/list", map[string]any{"goods": "pill_heal", "count": 1, "price": 100})
 		require.Len(t, listed["mine"], 1)
@@ -137,7 +137,7 @@ func TestSectMarketLevelAfterLeave(t *testing.T) {
 		assert.Zero(t, listedSect.AllianceLevel)
 		assert.Equal(t, 140, listedSect.Res.Stone)
 
-		require.NoError(t, model.LeaveSectAlliance(buyer.user.Id, buyer.user.Id, syncSectAllianceBossSave))
+		require.NoError(t, model.LeaveSectAlliance(buyer.user.Id, buyer.user.Id, 0, syncSectAllianceBossSave))
 		require.Equal(t, 5, sectOf(t, buyer).AllianceLevel)
 		id := listed["mine"].([]any)[0].(map[string]any)["id"]
 		buyer.ok(http.MethodPost, path+"/buy", map[string]any{"id": id})

@@ -185,15 +185,9 @@ func actSect(c *gin.Context) {
 		return
 	}
 	now := common.GetTimestamp()
-	// 仙盟等级给产出加成：每次操作前按仙盟表刷新，结算这段时间的产出时用上。
-	allianceLevel, err := model.GetSectAllianceLevel(c.GetInt("id"))
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
 	var evs []wendao.Ev
 	var current *wendao.Save
-	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
+	err = model.UpdateWendaoActivity(c.GetInt("id"), "", 0, func(data string, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -203,15 +197,14 @@ func actSect(c *gin.Context) {
 			}
 			// 恢复可见时宗门页和顶部会同时心跳：先拿到锁的一方保存同一份真实回流结算。
 			// 在 Resume 前刷新仙盟等级，沿用宗门同步按当前仙盟加成结算的规则。
+			save.Sect.AllianceLevel = allianceLevel
 			if req.Type == "sync" {
-				save.Sect.AllianceLevel = allianceLevel
 				save.Resume(now)
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
 			rollWendaoDaily(save)
 			s := save.Sect
-			s.AllianceLevel = allianceLevel
 			var err error
 			if evs, err = s.Apply(req, now); err != nil {
 				return err

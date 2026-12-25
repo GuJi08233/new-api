@@ -74,8 +74,9 @@ func GetPlayingGameSessions(userId int, games []string, activeSince int64) ([]*G
 }
 
 // UpdateGameSaveWithSessions 锁住存档后，在同一事务里读出有效对局再交给 update 计算新存档；调用方据此检查弟子是否正出战。
+// 问道存档还要在同一把锁内读取仙盟等级，避免退盟后沿用旧加成。
 // 与 CreateGameSessionAndSave 共用存档锁，检查和派驻不会穿插在开局中间。对局不另加行锁，避免与结算的 session→save 顺序相反。
-func UpdateGameSaveWithSessions(userId int, saveKey string, games []string, activeSince int64, update func(data string, sessions []*GameSession) (string, error)) (string, error) {
+func UpdateGameSaveWithSessions(userId int, saveKey string, games []string, activeSince int64, update func(data string, sessions []*GameSession, allianceLevel int) (string, error)) (string, error) {
 	var data string
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		save, err := lockGameSaveTx(tx, userId, saveKey)
@@ -86,7 +87,14 @@ func UpdateGameSaveWithSessions(userId int, saveKey string, games []string, acti
 		if err != nil {
 			return err
 		}
-		data, err = update(save.Data, sessions)
+		var allianceLevel int
+		if saveKey == sectGameKey {
+			allianceLevel, err = getSectAllianceLevelTx(tx, userId)
+			if err != nil {
+				return err
+			}
+		}
+		data, err = update(save.Data, sessions, allianceLevel)
 		if err != nil {
 			return err
 		}

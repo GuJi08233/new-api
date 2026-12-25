@@ -415,21 +415,22 @@ func JoinSectAllianceWithClock(userId int, allianceId int, clock func() SectAlli
 
 // LeaveSectAlliance 让 target 离开仙盟：userId 等于 target 时是自己退盟，否则是盟主把 target 请出仙盟。盟主自己退盟时盟主之位交给
 // 贡献最高的成员；最后一人离开时仙盟解散。没领的奖励随成员行一起作废；syncSave 把本周已用资格写回 target 的存档。
-func LeaveSectAlliance(userId int, target int, syncSave func(data string, m *SectAllianceMember) (string, error)) error {
+func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave func(data string, m *SectAllianceMember) (string, error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
+		save, err := lockGameSaveTx(tx, target, sectGameKey)
+		if err != nil {
+			return err
+		}
 		allianceId, err := allianceOf(tx, target)
 		if err != nil {
 			return err
 		}
-		var save *GameSave
-		if syncSave != nil {
-			if save, err = lockGameSaveTx(tx, target, sectGameKey); err != nil {
-				return err
-			}
-		}
 		alliance, err := lockAlliance(tx, allianceId)
 		if err != nil {
 			return err
+		}
+		if expectedAllianceID > 0 && expectedAllianceID != uint(alliance.Id) {
+			return wendao.ErrStaleState
 		}
 		if userId != target && alliance.LeaderId != userId {
 			return ErrSectAllianceNotLeader
@@ -468,7 +469,7 @@ func LeaveSectAlliance(userId int, target int, syncSave func(data string, m *Sec
 				return err
 			}
 		}
-		if syncSave != nil && save != nil {
+		if syncSave != nil {
 			updated, err := syncSave(save.Data, member)
 			if err != nil {
 				return err
@@ -569,7 +570,7 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 }
 
 // UpgradeSectAlliance 由盟主花盟资把仙盟升一级。costOf 返回 level 级升一级要的盟资，0 表示已经满级。
-func UpgradeSectAlliance(userId int, costOf func(level int) int64) (*SectAlliance, error) {
+func UpgradeSectAlliance(userId int, expectedAllianceID, expectedLevel *int, costOf func(level int) int64) (*SectAlliance, error) {
 	var alliance *SectAlliance
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		allianceId, err := allianceOf(tx, userId)
@@ -581,6 +582,12 @@ func UpgradeSectAlliance(userId int, costOf func(level int) int64) (*SectAllianc
 		}
 		if alliance.LeaderId != userId {
 			return ErrSectAllianceNotLeader
+		}
+		if expectedAllianceID != nil && *expectedAllianceID != alliance.Id {
+			return wendao.ErrStaleState
+		}
+		if expectedLevel != nil && *expectedLevel != alliance.Level {
+			return wendao.ErrStaleState
 		}
 		cost := costOf(alliance.Level)
 		if cost <= 0 || alliance.Funds < cost {

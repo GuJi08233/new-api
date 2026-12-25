@@ -328,8 +328,10 @@ const AllianceHome = ({
     member.pending_stone > 0 ||
     member.pending_rep > 0 ||
     member.pending_pills > 0;
-  const confirmLeave = (target) =>
-    confirm({
+  const confirmLeave = (target) => {
+    const body = { expected_alliance_id: alliance.id };
+    if (target) body.user_id = target;
+    return confirm({
       title: target ? t('请出仙盟') : t('退出仙盟'),
       content: target
         ? t('确定把 {{name}} 请出仙盟？没领的奖励会作废。', {
@@ -339,8 +341,9 @@ const AllianceHome = ({
             '退出后贡献清零，没领的奖励作废，本周已取得的阶段与个人目标不会在换盟后重发；盟主退出时由贡献最高的成员接任。',
           ),
       okType: 'danger',
-      onOk: () => act('leave', target ? { user_id: target } : {}),
+      onOk: () => act('leave', body),
     });
+  };
   return (
     <div className='sc-alliance'>
       <div className='sc-arena-me sc-alliance-stats'>
@@ -395,7 +398,12 @@ const AllianceHome = ({
                 view.upgrade_cost <= 0 ||
                 alliance.funds < view.upgrade_cost
               }
-              onClick={() => act('upgrade')}
+              onClick={() =>
+                act('upgrade', {
+                  expected_alliance_id: alliance.id,
+                  expected_level: alliance.level,
+                })
+              }
             >
               {view.upgrade_cost > 0
                 ? t('升级（{{n}} 盟资）', {
@@ -629,7 +637,11 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       body,
       action === 'vault/buy' ? buyVault : idempotent ? gamePostOnce : undefined,
     );
-    if (!data) return false;
+    if (!data) {
+      // 换盟或升级后，旧页面的操作只刷新视图，等掌门重新确认。
+      if (action === 'leave' || action === 'upgrade') await load();
+      return false;
+    }
     if (data.refresh_required) {
       // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
       setRefreshRequired(true);

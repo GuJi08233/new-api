@@ -212,7 +212,7 @@ func TestCreateGameSessionAndSaveIsAtomicAndExposesLiveSessions(t *testing.T) {
 	assert.Equal(t, "during", data)
 
 	seen := false
-	_, err = UpdateGameSaveWithSessions(userId, "journey", []string{"wendao_tournament", "wendao_arena"}, activeSince, func(current string, sessions []*GameSession) (string, error) {
+	_, err = UpdateGameSaveWithSessions(userId, "journey", []string{"wendao_tournament", "wendao_arena"}, activeSince, func(current string, sessions []*GameSession, _ int) (string, error) {
 		assert.Equal(t, "during", current)
 		require.Len(t, sessions, 1)
 		assert.Equal(t, session.Id, sessions[0].Id)
@@ -254,7 +254,7 @@ func TestGetPlayingGameSessionsFiltersByGameUserAndBoundary(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, "wendao_tournament", got[0].Game)
 
-	_, err = UpdateGameSaveWithSessions(userId, "journey", []string{"wendao_tournament"}, activeSince, func(data string, sessions []*GameSession) (string, error) {
+	_, err = UpdateGameSaveWithSessions(userId, "journey", []string{"wendao_tournament"}, activeSince, func(data string, sessions []*GameSession, _ int) (string, error) {
 		assert.Len(t, sessions, 1)
 		return data, nil
 	})
