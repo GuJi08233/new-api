@@ -128,7 +128,7 @@ func TestWendaoMeditationExcludesTravelAndEveryDuel(t *testing.T) {
 	player.ok(http.MethodPost, hero, map[string]any{"action": "visit", "node": "c1_oath"})
 	started := player.ok(http.MethodPost, meditationBase+"/action", map[string]any{"action": "start", "region": 0})
 	for _, action := range []string{"fight", "climb", "trial"} {
-		player.fails(http.MethodPost, hero, map[string]any{"action": action, "node": "c1_backhill"})
+		player.fails(http.MethodPost, hero, map[string]any{"action": action, "node": "c1_backhill", "duel_version": heroDuelVersion})
 	}
 	player.fails(http.MethodPost, "/api/game/wendao/duel/start", map[string]any{"kind": "trial", "id": "tianjian"})
 	player.fails(http.MethodPost, riftBase+"/start", map[string]any{"class": dungeon.ClassWarrior})

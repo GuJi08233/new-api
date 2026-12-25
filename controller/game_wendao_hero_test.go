@@ -48,7 +48,7 @@ func TestHeroJourneyThroughTheApi(t *testing.T) {
 	assert.Equal(t, stone+50, visited["res"].(map[string]any)["stone"])
 	assert.NotEmpty(t, visited["events"])
 
-	fight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+	fight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 	battle := fight["hero"].(map[string]any)["battle"].(map[string]any)
 	assert.Equal(t, "c1_backhill", battle["node"])
 	assert.NotContains(t, battle, "run")
@@ -65,7 +65,7 @@ func TestHeroJourneyThroughTheApi(t *testing.T) {
 	assert.Nil(t, fled["hero"].(map[string]any)["battle"])
 	assert.Equal(t, true, fled["ended"].(map[string]any)["fled"])
 	assert.Equal(t, false, fled["hero"].(map[string]any)["steps_open"])
-	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "climb"})
+	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "climb", "duel_version": heroDuelVersion})
 
 	setting := sectSettings()
 	setting.Wendao.Enabled = false
@@ -144,6 +144,102 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	return map[string]any{"inputs": doufa.EncodeInputs(inputs), "seed": active.Seed, "issued": active.Issued, "battle_token": save.Hero.Battle.Token}, fight
 }
 
+func TestHeroClearAcrossDay(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	const path = "/api/game/wendao/hero"
+	for _, repeats := range []int{9, 10} {
+		t.Run(fmt.Sprintf("yesterday_%d", repeats), func(t *testing.T) {
+			player := newGameTestEnv(t, sectSettings()).player(0, gameTestIpA)
+			player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+			player.ok(http.MethodPost, path+"/action", map[string]any{"action": "visit", "node": "c1_oath"})
+			player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
+			now := time.Now()
+			editWendao(t, player, func(save *wendao.Save) {
+				h := save.Hero
+				h.Nodes["c1_backhill"] = &wendao.NodeRecord{Clears: 1}
+				h.Day = model.GameCenterDay(now.AddDate(0, 0, -1))
+				h.DayRepeats, h.Salvaged = repeats, 2
+				save.Sect.Res.Stone = 100
+			})
+			req, _ := journeyReplay(t, player, true)
+			req["request_id"] = "overnight-clear"
+			checkReward := func(view map[string]any) {
+				t.Helper()
+				assert.EqualValues(t, 9, view["hero"].(map[string]any)["repeats_left"])
+				save, err := loadWendaoSave(player.user.Id)
+				require.NoError(t, err)
+				assert.EqualValues(t, 110, save.Sect.Res.Stone)
+				assert.Equal(t, model.GameCenterDay(now), save.Hero.Day)
+				assert.Equal(t, 1, save.Hero.DayRepeats)
+				assert.Zero(t, save.Hero.Salvaged)
+			}
+			won := player.ok(http.MethodPost, path+"/clear", req)
+			require.Equal(t, true, won["ended"].(map[string]any)["won"])
+			checkReward(won)
+			retry := player.ok(http.MethodPost, path+"/clear", req)
+			assert.Equal(t, true, retry["replayed"])
+			checkReward(retry)
+			checkReward(player.ok(http.MethodPost, path+"/action", map[string]any{"action": "sync"}))
+		})
+	}
+}
+
+func TestHeroStartRequiresDuelVersion(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	const path = "/api/game/wendao/hero/action"
+	for _, action := range []string{"fight", "climb", "trial"} {
+		t.Run(action, func(t *testing.T) {
+			player := newGameTestEnv(t, sectSettings()).player(0, gameTestIpA)
+			player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+			stats := wendao.HeroStats{Wins: 3, Losses: 1}
+			editWendao(t, player, func(save *wendao.Save) {
+				h := save.Hero
+				for _, id := range []string{"c1_oath", "c1_boss", wendao.StepsUnlock} {
+					h.Nodes[id] = &wendao.NodeRecord{Clears: 1}
+				}
+				h.Potions[dungeon.PotionHeal] = 4
+				h.Buffs[wendao.ElixirGuard] = &wendao.Buff{Power: 8, Left: 3}
+				h.Stats = stats
+			})
+			req := map[string]any{"action": action, "request_id": "versioned-start"}
+			switch action {
+			case "fight":
+				req["node"] = "c1_backhill"
+			case "trial":
+				player.ok(http.MethodPost, path, map[string]any{"action": "sync"})
+				editWendao(t, player, func(save *wendao.Save) {
+					// 固定非空明天象，确保本关会消耗丹符。
+					save.Hero.Weekly.Trials[0].Sign = wendao.SignIron
+				})
+				req["index"] = 1
+			}
+			refresh := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoDuelVersion)
+			assert.Equal(t, refresh, player.fails(http.MethodPost, path, req))
+			req["duel_version"] = 2
+			assert.Equal(t, refresh, player.fails(http.MethodPost, path, req))
+			save, err := loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			assert.Nil(t, save.Hero.Battle)
+			assert.Equal(t, 4, save.Hero.Potions[dungeon.PotionHeal])
+			assert.Equal(t, 3, save.Hero.Buffs[wendao.ElixirGuard].Left)
+			assert.Equal(t, stats, save.Hero.Stats)
+
+			req["duel_version"] = 1
+			start := player.ok(http.MethodPost, path, req)
+			require.NotEmpty(t, start["fight"])
+			retry := player.ok(http.MethodPost, path, req)
+			assert.Equal(t, true, retry["replayed"])
+			assert.Equal(t, start["fight"], retry["fight"])
+			save, err = loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			require.NotNil(t, save.Hero.Battle)
+			assert.Equal(t, 1, save.Hero.Potions[dungeon.PotionHeal])
+			assert.Equal(t, 2, save.Hero.Buffs[wendao.ElixirGuard].Left)
+			assert.Equal(t, stats, save.Hero.Stats)
+		})
+	}
+}
+
 // 历练必须交服务端能重放到结束的操作，且不能提前交；结算只认重放的输赢，断网重交不再发奖励，也不改变后来新开的战斗。
 func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	require.NoError(t, i18n.Init())
@@ -152,7 +248,7 @@ func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	path := "/api/game/wendao/hero"
 	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
 	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "visit", "node": "c1_oath"})
-	start := map[string]any{"action": "fight", "node": "c1_backhill", "request_id": "journey-start-1"}
+	start := map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill", "request_id": "journey-start-1"}
 	issued := player.ok(http.MethodPost, path+"/action", start)
 	again := player.ok(http.MethodPost, path+"/action", start)
 	assert.Equal(t, true, again["replayed"])
@@ -185,7 +281,7 @@ func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	assert.Equal(t, true, retried["replayed"])
 	assert.Equal(t, won["res"], retried["res"])
 
-	newFight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "node": "c1_backhill", "request_id": "journey-start-2"})
+	newFight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill", "request_id": "journey-start-2"})
 	oldStart := player.ok(http.MethodPost, path+"/action", start)
 	assert.NotContains(t, oldStart, "fight", "an old start receipt cannot disclose a later opening")
 	oldClear := player.ok(http.MethodPost, path+"/clear", request)
@@ -195,7 +291,7 @@ func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	player.fails(http.MethodPost, path+"/clear", request)
 	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "flee", "battle_token": request["battle_token"]})
 	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "flee", "battle_token": newFight["hero"].(map[string]any)["battle"].(map[string]any)["token"]})
-	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "node": "c1_backhill"})
+	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "fight", "duel_version": heroDuelVersion, "node": "c1_backhill"})
 	lostReplay, _ := journeyReplay(t, player, false)
 	lost := player.ok(http.MethodPost, path+"/clear", lostReplay)
 	assert.Equal(t, false, lost["ended"].(map[string]any)["won"])
@@ -275,7 +371,7 @@ func TestWendaoTrialThroughTheApi(t *testing.T) {
 
 	created := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
 	assert.Nil(t, created["hero"].(map[string]any)["weekly"])
-	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "trial", "index": 1})
+	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "trial", "duel_version": heroDuelVersion, "index": 1})
 
 	_, err := model.UpdateGameSave(player.user.Id, wendao.SaveKey, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
@@ -293,7 +389,7 @@ func TestWendaoTrialThroughTheApi(t *testing.T) {
 	assert.Equal(t, float64(0), weekly["chapter"])
 	assert.Greater(t, weekly["ends"], float64(0))
 
-	fight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "trial", "index": 2})
+	fight := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "trial", "duel_version": heroDuelVersion, "index": 2})
 	battle := fight["hero"].(map[string]any)["battle"].(map[string]any)
 	assert.Equal(t, float64(2), battle["trial"])
 	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "flee", "battle_token": battle["token"]})

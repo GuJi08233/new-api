@@ -74,6 +74,8 @@ import '../duel/duel.css';
 import '../doufa/doufa.css';
 import './journey.css';
 
+const HERO_DUEL_VERSION = 1;
+
 const coarsePointer = () =>
   typeof window !== 'undefined' &&
   (window.matchMedia?.('(hover: none), (pointer: coarse)').matches ?? false);
@@ -353,11 +355,15 @@ const JourneyPage = () => {
       setBusy(true);
       setError('');
       try {
+        const payload = action === 'clear' ? fields : { action, ...fields };
+        if (action === 'fight' || action === 'climb' || action === 'trial') {
+          payload.duel_version = HERO_DUEL_VERSION;
+        }
         const response = await gamePostOnce(
           action === 'clear'
             ? '/api/game/wendao/hero/clear'
             : '/api/game/wendao/hero/action',
-          action === 'clear' ? fields : { action, ...fields },
+          payload,
           t,
         );
         if (!response.data) {
