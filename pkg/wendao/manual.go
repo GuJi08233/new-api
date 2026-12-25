@@ -268,10 +268,14 @@ func (s *Sect) ManualAlchemyQuality() int {
 
 // injuryDuration 按体道秘卷的伤势恢复加成(-8%*Level)折算弟子受伤时长(秒)。
 func (s *Sect) injuryDuration(base int64) int64 {
+	return reducedInjuryDuration(base, s.ManualBonuses().InjuryReducePct)
+}
+
+func reducedInjuryDuration(base int64, reducePct int) int64 {
 	if base <= 0 {
 		return 0
 	}
-	reduce := min(max(s.ManualBonuses().InjuryReducePct, 0), 80)
+	reduce := min(max(reducePct, 0), 80)
 	if reduce <= 0 {
 		return base
 	}

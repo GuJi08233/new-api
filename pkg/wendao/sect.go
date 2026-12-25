@@ -17,7 +17,7 @@ var (
 	ErrUnavailable = errors.New("sect: not available now")
 	// ErrBattleMoved 表示历练的这一场已经在别处往下打了，页面看到的局面是旧的(HeroAction.Moves)。
 	ErrBattleMoved = errors.New("wendao: the battle has moved on")
-	// ErrStaleState 表示操作依据的周次、装备预览或秘卷等级已失效，需要刷新后重新确认。
+	// ErrStaleState 表示操作依据的周次、装备预览、秘卷等级或灵兽觉醒重数已失效，需要刷新后重新确认。
 	ErrStaleState = errors.New("wendao: stale game state")
 )
 
@@ -57,13 +57,23 @@ type Candidate struct {
 	Layer   int    `json:"layer"`
 }
 
-// Mission 是一支出发了的历练队伍。
+// Mission 是一支出发了的历练队伍，修为、成功率与受伤减免的秘卷加成按出发时锁定。
 type Mission struct {
 	Id    int    `json:"id"`
 	Key   string `json:"key"`
 	Team  []int  `json:"team"`
 	Start int64  `json:"start"`
 	End   int64  `json:"end"`
+
+	ManualCultPct    int `json:"manual_cult_pct"`
+	ManualMissionPct int `json:"manual_mission_pct"`
+	ManualInjuryPct  int `json:"manual_injury_pct"`
+}
+
+func (m *Mission) snapshotManuals(b ManualBonuses) {
+	m.ManualCultPct = b.CultivatePct
+	m.ManualMissionPct = b.MissionPct
+	m.ManualInjuryPct = b.InjuryReducePct
 }
 
 // Event 是一件等着掌门拿主意的奇遇，Target 是相关弟子(没有为 0)。
@@ -340,6 +350,10 @@ func (s *Sect) Power(d *Disciple) int {
 
 // cultivateRate 是弟子没有受伤时每小时的修为：资质、勤奋、聚灵阵、护山大阵(癸水)与差事(帮工只有一半)。
 func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
+	return s.cultivateRateWithManual(d, job, s.ManualBonuses().CultivatePct)
+}
+
+func (s *Sect) cultivateRateWithManual(d *Disciple, job string, manualPct int) float64 {
 	rate := baseExpPerHour * talentMult[d.Talent] * (1 + arrayCultivate*float64(s.Buildings[BuildingArray]))
 	if d.Trait == TraitDiligent {
 		rate *= diligentExp
@@ -350,8 +364,8 @@ func (s *Sect) cultivateRate(d *Disciple, job string) float64 {
 	if pct := s.GrandArrayBonuses().CultivatePct; pct > 0 {
 		rate *= 1 + float64(pct)/100
 	}
-	if pct := s.ManualBonuses().CultivatePct; pct > 0 {
-		rate *= 1 + float64(pct)/100
+	if manualPct > 0 {
+		rate *= 1 + float64(manualPct)/100
 	}
 	if pct := charmCultivatePct(d.Charm); pct > 0 {
 		rate *= 1 + float64(pct)/100
@@ -925,6 +939,7 @@ func (s *Sect) dispatch(key string, team []int, now int64) error {
 		members = append(members, d)
 	}
 	m := &Mission{Id: s.NextId, Key: key, Team: slices.Clone(team), Start: now, End: now + int64(spec.Seconds)}
+	m.snapshotManuals(s.ManualBonuses())
 	s.NextId++
 	for _, d := range members {
 		d.Mission = m.Id
@@ -990,7 +1005,7 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 		}
 	}
 	chance := MissionChance(spec, powers, elements, s.Buildings[BuildingLibrary])
-	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().MissionPct + s.ManualBonuses().MissionPct; bonusPct > 0 {
+	if bonusPct := s.OfficerBonuses(now).MissionPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().MissionPct + mission.ManualMissionPct; bonusPct > 0 {
 		chance = min(max(chance+bonusPct, missionMin), missionMax)
 	}
 	roll := s.Rng.Intn(100)
@@ -1019,11 +1034,12 @@ func (s *Sect) claim(id int, now int64) ([]Ev, error) {
 	}
 	hours := float64(spec.Seconds) / 3600
 	for _, d := range team {
-		evs = append(evs, s.addExp(d, s.cultivateRate(d, JobCultivate)*hours*missionExp)...)
+		rate := s.cultivateRateWithManual(d, JobCultivate, mission.ManualCultPct)
+		evs = append(evs, s.addExp(d, rate*hours*missionExp)...)
 	}
 	if outcome == 0 && len(team) > 0 {
 		hurt := team[s.Rng.Intn(len(team))]
-		dur := s.injuryDuration(missionInjury)
+		dur := reducedInjuryDuration(missionInjury, mission.ManualInjuryPct)
 		hurt.Injured = max(hurt.Injured, now) + dur
 		evs = append(evs, Ev{K: "injured", Who: &hurt.Name, N: max(1, int(math.Round(float64(dur)/3600)))})
 	}

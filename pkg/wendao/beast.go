@@ -91,6 +91,25 @@ var Evolutions = []Evolution{
 	{Cost: Cost{Stone: 8000, Herb: 4000, Ore: 2000}, Rare: RareLotus, RareN: 1},
 }
 
+// BeastAwakenCost 是圣兽化形觉醒一重的消耗，不涉及游戏币。
+type BeastAwakenCost struct {
+	Stone   int    `json:"stone"`
+	Essence int    `json:"essence"`
+	Rare    string `json:"rare"`
+	RareN   int    `json:"rare_n"`
+}
+
+// 按当前重数索引，消耗用于升至下一重，力道加成是当前重数的总加成。
+var beastAwakenCosts = [...]BeastAwakenCost{
+	{Stone: 1200, Essence: 80, Rare: RareFruit, RareN: 1},
+	{Stone: 2400, Essence: 160, Rare: RareLingzhi, RareN: 1},
+	{Stone: 4500, Essence: 280, Rare: RareLotus, RareN: 2},
+}
+
+const MaxBeastAwaken = len(beastAwakenCosts)
+
+var beastAwakenPowerPct = [MaxBeastAwaken + 1]int{0, 12, 25, 40}
+
 // Bait 是一种引兽的饵料：花多少、要不要一份灵药，引来九尾灵狐的几率(%)与资质(1-5)的权重。
 type Bait struct {
 	Key      string `json:"key"`
@@ -134,6 +153,7 @@ type Beast struct {
 	Level    int     `json:"level"`
 	Exp      float64 `json:"exp"`
 	Stage    int     `json:"stage"`
+	Awaken   int     `json:"awaken,omitempty"`
 	Bond     int     `json:"bond"`
 	Hatch    int64   `json:"hatch,omitempty"`
 	FedDay   string  `json:"fed_day,omitempty"`
@@ -143,6 +163,9 @@ type Beast struct {
 
 // validateBeasts 在回填图鉴前校验整份灵兽列表，避免把损坏的阶位记成永久进度。
 func (h *Hero) validateBeasts() error {
+	if h.BestBeastAwaken < 0 || h.BestBeastAwaken > MaxBeastAwaken {
+		return fmt.Errorf("hero: invalid best_beast_awaken %d", h.BestBeastAwaken)
+	}
 	seen := make(map[int]bool, len(h.Beasts))
 	for i, b := range h.Beasts {
 		if b == nil {
@@ -160,6 +183,9 @@ func (h *Hero) validateBeasts() error {
 		}
 		if b.Stage < 0 || b.Stage >= len(beastStages) {
 			return fmt.Errorf("hero: invalid beasts[%d].stage %d", i, b.Stage)
+		}
+		if b.Awaken < 0 || b.Awaken > MaxBeastAwaken || (b.Awaken > 0 && (b.Stage < 2 || b.Hatch != 0)) {
+			return fmt.Errorf("hero: invalid beasts[%d].awaken %d", i, b.Awaken)
 		}
 		if b.Aptitude < 1 || b.Aptitude > MaxBeastAptitude {
 			return fmt.Errorf("hero: invalid beasts[%d].aptitude %d", i, b.Aptitude)
@@ -186,13 +212,20 @@ func (b *Beast) LevelCap(den int) int {
 	return min(beastStageLevels[b.Stage], denLevelCap*den)
 }
 
-// Power 是灵兽出手的力道：种类之外，等级、资质、进化与亲密都让它更强。
+// Power 是灵兽自身的力道，包含化形觉醒，用于历练被动与兽苑展示。
 func (b *Beast) Power() int {
+	return b.powerWithBonus(0)
+}
+
+// 历练主动技将觉醒、阳维脉和万灵羁绊的百分比相加后，只对基础力道加成一次。
+func (b *Beast) powerWithBonus(extraPct int) int {
 	if b.Hatch != 0 {
 		return 0
 	}
 	p := (1 + 0.3*float64(b.Level)) * talentMult[b.Aptitude] * beastStages[b.Stage] * (1 + float64(b.Bond)/500)
-	return max(int(math.Round(p)), 1)
+	base := max(int(math.Round(p)), 1)
+	pct := beastAwakenPowerPct[b.Awaken] + extraPct
+	return (base*(100+pct) + 50) / 100
 }
 
 // BeastMods 返回某种灵兽按力道在历练斗法里提供的差异化被动加成(不带进九幽秘境)。
@@ -478,6 +511,44 @@ func (h *Hero) evolveBeast(s *Sect, id int) ([]Ev, error) {
 	return append(evs, Ev{K: "hero_beast_evolve", S: b.Kind, N: b.Stage, V: b.Id}), nil
 }
 
+func (b *Beast) nextAwakenCost() *BeastAwakenCost {
+	if b.Hatch != 0 || b.Stage < 2 || b.Awaken < 0 || b.Awaken >= MaxBeastAwaken {
+		return nil
+	}
+	cost := beastAwakenCosts[b.Awaken]
+	return &cost
+}
+
+func (h *Hero) awakenBeast(s *Sect, id int, expected *int) ([]Ev, error) {
+	b, err := h.hatched(id)
+	if err != nil {
+		return nil, err
+	}
+	if expected != nil && *expected != b.Awaken {
+		return nil, ErrStaleState
+	}
+	cost := b.nextAwakenCost()
+	if cost == nil {
+		return nil, ErrUnavailable
+	}
+	if h.Essence < cost.Essence || s.Rare[cost.Rare] < cost.RareN {
+		return nil, ErrCost
+	}
+	if err := s.pay(Cost{Stone: cost.Stone}); err != nil {
+		return nil, err
+	}
+	h.Essence -= cost.Essence
+	s.Rare[cost.Rare] -= cost.RareN
+	b.Awaken++
+	h.syncBeastDex()
+	return []Ev{
+		{K: "res", S: "stone", N: -cost.Stone},
+		{K: "hero_essence", N: -cost.Essence},
+		{K: "rare", S: cost.Rare, N: -cost.RareN},
+		{K: "hero_beast_awaken", S: b.Kind, N: b.Awaken, V: b.Id},
+	}, nil
+}
+
 // refineBeastAptitude 灵兽洗髓换命：对已孵化且资质低于天品(5)的灵兽消耗 1 颗洗髓丹与 40 器魂，资质 +1。
 func (h *Hero) refineBeastAptitude(s *Sect, id int) ([]Ev, error) {
 	b, err := h.hatched(id)
@@ -585,7 +656,7 @@ func (h *Hero) beastHasResonance(b *Beast) bool {
 	return h.hasActiveSet(el)
 }
 
-// ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含五行共鸣、阳维脉与万灵羁绊力道增幅)；未出战或未孵化时返回 nil。
+// ActiveBeastSetup 返回当前出战灵兽用于斗法的伙伴配置(含觉醒、五行共鸣、阳维脉与万灵羁绊力道增幅)；未出战或未孵化时返回 nil。
 // 仅在历练、问心阶与周天试炼的斗法中传入，绝不带入九幽秘境。
 func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if h == nil {
@@ -595,10 +666,7 @@ func (h *Hero) ActiveBeastSetup() *doufa.BeastSetup {
 	if b == nil || b.Hatch != 0 {
 		return nil
 	}
-	power := max(b.Power(), 1)
-	if pct := h.MeridianBeastPct() + h.BeastBondPowerPct(); pct > 0 {
-		power = (power*(100+pct) + 50) / 100
-	}
+	power := b.powerWithBonus(h.MeridianBeastPct() + h.BeastBondPowerPct())
 	return &doufa.BeastSetup{
 		Kind:      b.Kind,
 		Power:     min(max(power, 1), 200),
@@ -661,7 +729,7 @@ func BeastBondRulesOf() BeastBondRules {
 }
 
 // syncBeastDex 将主角当前已孵化的灵兽(含旧存档)回填至万灵图鉴，记录每种灵兽历史最高阶位+1(1=幼兽, 2=成兽, 3=圣兽)。
-// 放生灵兽不会减少图鉴记录。
+// 同步记录曾经达到的最高觉醒重数，放生灵兽不会减少图鉴记录。
 func (h *Hero) syncBeastDex() {
 	if h == nil {
 		return
@@ -681,6 +749,7 @@ func (h *Hero) syncBeastDex() {
 			continue
 		}
 		tier := min(max(b.Stage, 0), len(beastStages)-1) + 1
+		h.BestBeastAwaken = max(h.BestBeastAwaken, b.Awaken)
 		if tier > h.BeastDex[b.Kind] {
 			h.BeastDex[b.Kind] = tier
 		}
@@ -784,7 +853,7 @@ func (h *Hero) rewardBeast(id int, kind string, chapter int) []Ev {
 	return h.beastGainExp(b, gain)
 }
 
-// BeastRules 是灵兽的规则，页面按它显示饵料、喂养、进化与等级。
+// BeastRules 是灵兽的规则，页面按它显示饵料、喂养、进化、觉醒与等级。
 type BeastRules struct {
 	Kinds        []string    `json:"kinds"`
 	Baits        []Bait      `json:"baits"`
@@ -800,11 +869,16 @@ type BeastRules struct {
 	LureCooldown int         `json:"lure_cooldown"`
 	Hatch        int         `json:"hatch"`
 	MaxName      int         `json:"max_name"`
+
+	MaxAwaken      int                             `json:"max_awaken"`
+	AwakenCosts    [MaxBeastAwaken]BeastAwakenCost `json:"awaken_costs"`
+	AwakenPowerPct [MaxBeastAwaken + 1]int         `json:"awaken_power_pct"`
 }
 
 // BeastRulesOf 返回灵兽的规则：ExpNeed[L] 是从 L 级升一级要的经验，Slots[L] 是兽苑 L 级能养几只。
 func BeastRulesOf() BeastRules {
 	rules := BeastRules{Kinds: BeastKinds, Baits: Baits, Feeds: Feeds, Evolutions: Evolutions,
+		MaxAwaken: MaxBeastAwaken, AwakenCosts: beastAwakenCosts, AwakenPowerPct: beastAwakenPowerPct,
 		StageLevels: beastStageLevels[:], DenLevelCap: denLevelCap, FeedsPerDay: BeastFeeds, MaxBond: MaxBond,
 		BondPlay: bondPlay, LureCooldown: LureCooldown, Hatch: BeastHatch, MaxName: MaxBeastName}
 	for level := 0; level <= MaxBeastLevel; level++ {

@@ -57,6 +57,8 @@ type Hero struct {
 	NextBeast int            `json:"next_beast,omitempty"`
 	LureReady int64          `json:"lure_ready,omitempty"`
 	BeastDex  map[string]int `json:"beast_dex,omitempty"`
+	// BestBeastAwaken 是任意圣兽历史最高觉醒重数，放生后保留。
+	BestBeastAwaken int `json:"best_beast_awaken,omitempty"`
 	// Weekly 是这一周的周天试炼(weekly.go)，打败第一章首领之前为 nil。
 	Weekly *Weekly `json:"weekly,omitempty"`
 	// Tower 是每周轮换双词缀的星渊无尽塔进度(tower.go)。
@@ -161,6 +163,8 @@ type HeroAction struct {
 	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
 	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
+	// ExpectedAwaken 是页面看到的觉醒重数，显式 0 也参与校验。
+	ExpectedAwaken *int `json:"expected_awaken,omitempty"`
 	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
 	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// InheritPreview 仅用于灵韵继承，Index 为目标，Target 为供体。
@@ -669,6 +673,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.playBeast(a.Beast, day)
 	case "evolve":
 		more, err = h.evolveBeast(s, a.Beast)
+	case "awaken_beast":
+		more, err = h.awakenBeast(s, a.Beast, a.ExpectedAwaken)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "refine_beast_aptitude":
 		more, err = h.refineBeastAptitude(s, a.Beast)
 	case "summon":
@@ -1404,6 +1413,10 @@ type BeastView struct {
 	Element     int        `json:"element"`
 	Resonance   bool       `json:"resonance"`
 	SkillCD     int        `json:"skill_cd"`
+
+	Awaken         int              `json:"awaken"` // 视图显式返回未觉醒的 0，存档可省略。
+	MaxAwaken      int              `json:"max_awaken"`
+	NextAwakenCost *BeastAwakenCost `json:"next_awaken_cost"`
 }
 
 // BrewView 是丹室里正在炼的一炉：StokeFrom、StokeTo 是能调火的时间段。
@@ -1498,6 +1511,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	for _, b := range h.Beasts {
 		res := h.beastHasResonance(b)
 		v.Beasts = append(v.Beasts, BeastView{Beast: *b, Power: b.Power(), Cap: b.LevelCap(h.Cave[RoomDen]),
+			Awaken: b.Awaken, MaxAwaken: MaxBeastAwaken, NextAwakenCost: b.nextAwakenCost(),
 			FedToday: b.Fed * boolInt(b.FedDay == day), PlayedToday: b.Played == day, Mods: b.Mods(),
 			Element: BeastElement(b.Kind), Resonance: res, SkillCD: BeastSkillCooldownTicks(b.Stage, res)})
 	}
@@ -1508,8 +1522,9 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			v.BeastResonance = setup.Resonance
 		}
 	}
-	// 新炉按当前阵法预览，已开炉沿用开炉时记录的 ArrayScore。
-	v.FurnaceBaseScore = h.QualityScoreWithTide(s, &Brew{ArrayScore: s.ArrayAlchemyQuality()}, now, day)
+	// 新炉按当前阵法与秘卷预览，已开炉沿用各自的快照。
+	preview := &Brew{ArrayScore: s.ArrayAlchemyQuality(), ManualQuality: s.ManualAlchemyQuality()}
+	v.FurnaceBaseScore = h.QualityScoreWithTide(s, preview, now, day)
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()
 		score := h.QualityScoreWithTide(s, b, now, day)

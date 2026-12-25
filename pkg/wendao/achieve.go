@@ -6,7 +6,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
 
-// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 48 项服务端核验里程碑。
+// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 50 项服务端核验里程碑。
 // 每项里程碑直接根据 Save 实时状态判定进度与达成状态，领取只发放游戏内修行资源、丹药、灵药或器魂，绝不发游戏币；
 // 关键里程碑在领取后解锁可佩戴称号(Hero.Title)。
 
@@ -71,7 +71,7 @@ type AchieveRules struct {
 	Specs      []AchieveSpec `json:"specs"`
 }
 
-// achieveSpecs 是全部 48 项仙途图鉴里程碑：历练 15、洞府 15、世界 6、宗门 8、秘境 4。
+// achieveSpecs 是全部 50 项仙途图鉴里程碑：历练 15、洞府 17、世界 6、宗门 8、秘境 4。
 var achieveSpecs = []AchieveSpec{
 	// —— 历练 (15) ——
 	{
@@ -237,7 +237,7 @@ var achieveSpecs = []AchieveSpec{
 		},
 	},
 
-	// —— 洞府 (15) ——
+	// —— 洞府 (17) ——
 	{
 		Id: "c_forge_spirit", Category: AchieveCatCave,
 		Reward:  Cost{Stone: 500, Ore: 300},
@@ -404,6 +404,27 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 6
 			}
 			return min(len(sv.Hero.BeastDex), 6), 6
+		},
+	},
+	{
+		Id: "beast_awaken", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 600},
+		Essence: 40,
+		Title:   "beast_shaper",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.BestBeastAwaken >= 1), 1
+		},
+	},
+	{
+		Id: "beast_awaken_max", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 1800},
+		Essence: 120,
+		Title:   "beast_ascendant",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, MaxBeastAwaken
+			}
+			return sv.Hero.BestBeastAwaken, MaxBeastAwaken
 		},
 	},
 	{
@@ -728,7 +749,7 @@ func bestRiftFloors(sv *Save) int {
 	return best / doufa.FloorSteps
 }
 
-// AchieveRulesOf 返回 48 项图鉴规则供前端读取。
+// AchieveRulesOf 返回 50 项图鉴规则供前端读取。
 func AchieveRulesOf() AchieveRules {
 	specs := make([]AchieveSpec, len(achieveSpecs))
 	copy(specs, achieveSpecs)
@@ -738,7 +759,7 @@ func AchieveRulesOf() AchieveRules {
 	}
 }
 
-// AchieveView 按当前存档状态核验全部 48 项图鉴进度、可领数量与已解锁称号。
+// AchieveView 按当前存档状态核验全部 50 项图鉴进度、可领数量与已解锁称号。
 func AchieveView(sv *Save) *AchieveOverview {
 	if sv == nil {
 		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}

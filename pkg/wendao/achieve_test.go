@@ -11,7 +11,7 @@ import (
 
 func TestAchieveRulesIntegrity(t *testing.T) {
 	rules := AchieveRulesOf()
-	assert.Len(t, rules.Specs, 48, "must define exactly 48 milestones")
+	assert.Len(t, rules.Specs, 50, "must define exactly 50 milestones")
 	assert.Equal(t, []string{AchieveCatJourney, AchieveCatCave, AchieveCatWorld, AchieveCatSect, AchieveCatAbyss}, rules.Categories)
 
 	seenID := map[string]bool{}
@@ -40,7 +40,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 
 	// 刚建档时：开宗立派已经达成（newHeroSave 创建了完整宗门），但首战告捷与井底回灯尚未达成。
 	ov := AchieveView(save)
-	assert.Equal(t, 48, ov.Total)
+	assert.Equal(t, 50, ov.Total)
 	assert.Equal(t, 1, ov.Done)
 	assert.Equal(t, 1, ov.Unclaimed)
 
@@ -84,7 +84,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 	assert.Empty(t, save.Hero.Title)
 }
 
-func TestAchieveAll48MilestonesUnlockDeterministically(t *testing.T) {
+func TestAchieveAll50MilestonesUnlockDeterministically(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassMage)
 	h, s := save.Hero, save.Sect
 	now := int64(1700001000)
@@ -116,11 +116,12 @@ func TestAchieveAll48MilestonesUnlockDeterministically(t *testing.T) {
 		h.Equipped[slot] = id
 	}
 	h.Elixirs[ElixirTemper] = [3]int{0, 0, 1}
-	h.Beasts = append(h.Beasts, &Beast{Id: 1, Kind: BeastFox, Stage: 1, Level: 12})
+	h.Beasts = append(h.Beasts, &Beast{Id: 1, Kind: BeastFox, Stage: 2, Level: 30, Aptitude: 5, Awaken: 3})
 	h.BeastDex = map[string]int{}
 	for _, kind := range BeastKinds {
 		h.BeastDex[kind] = 2
 	}
+	h.syncBeastDex()
 	h.BuildPresets = []*BuildPreset{
 		{Name: "烈火法阵", Equip: map[string]int{EquipWeaponCharm: 1}, Weapons: []string{"talisman"}, Skill: "meteor"},
 	}
@@ -150,31 +151,33 @@ func TestAchieveAll48MilestonesUnlockDeterministically(t *testing.T) {
 	save.Rift.BestTribulation = 1
 
 	ov := AchieveView(save)
-	assert.Equal(t, 48, ov.Total)
-	assert.Equal(t, 48, ov.Done, "all 48 milestones should be verified as done")
-	assert.Equal(t, 48, ov.Unclaimed)
+	assert.Equal(t, 50, ov.Total)
+	assert.Equal(t, 50, ov.Done, "all 50 milestones should be verified as done")
+	assert.Equal(t, 50, ov.Unclaimed)
 	assert.Empty(t, ov.Titles, "titles unlock once claimed")
 
-	// 逐一领取全部 48 项，确认器魂、灵药、丹药、称号全部入账
+	// 逐一领取全部 50 项，确认器魂、灵药、丹药、称号全部入账
 	essenceBefore := h.Essence
 	for _, item := range ov.Items {
 		_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: item.Id}, now, "2026-12-25", 0)
 		require.NoError(t, err, "claim %s", item.Id)
 	}
-	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80+80+180+90+100+100+150+100+100+200+240+180+160, h.Essence)
+	assert.Equal(t, essenceBefore+3160, h.Essence)
 	assert.GreaterOrEqual(t, s.Rare[RareLotus], 10)
 	assert.GreaterOrEqual(t, s.Rare[RareLingzhi], 1)
 
 	after := AchieveView(save)
-	assert.Equal(t, 48, after.Claimed)
+	assert.Equal(t, 50, after.Claimed)
 	assert.Zero(t, after.Unclaimed)
-	assert.Equal(t, 41, len(after.Titles))
+	assert.Equal(t, 43, len(after.Titles))
 	assert.Contains(t, after.Titles, "meridian_initiate")
 	assert.Contains(t, after.Titles, "meridian_master")
 	assert.Contains(t, after.Titles, "tribulation_walker")
 	assert.Contains(t, after.Titles, "tide_observer")
 	assert.Contains(t, after.Titles, "beast_walker")
 	assert.Contains(t, after.Titles, "beast_sovereign")
+	assert.Contains(t, after.Titles, "beast_shaper")
+	assert.Contains(t, after.Titles, "beast_ascendant")
 	assert.Contains(t, after.Titles, "myriad_dao")
 	assert.Contains(t, after.Titles, "array_grandmaster")
 	assert.Contains(t, after.Titles, "spire_scout")
@@ -391,4 +394,40 @@ func TestStarEmperorFirstClearOneSlotAndFullBag(t *testing.T) {
 		assert.True(t, hasEv(second, "hero_gear_overflow"))
 		assert.Equal(t, 1, countFirstEssence(append(first, second...)))
 	})
+}
+
+func TestAchieveBeastAwakenSurvivesRelease(t *testing.T) {
+	const day = "2026-12-25"
+	save := newDenSave(t, MaxRoomLevel)
+	h, s := save.Hero, save.Sect
+	h.Beasts = []*Beast{{Id: 1, Kind: BeastTiger, Stage: 2, Level: 20, Aptitude: 3}}
+	s.Res.Stone, h.Essence = 8100, 520
+	s.Rare = map[string]int{RareFruit: 1, RareLingzhi: 1, RareLotus: 2}
+	_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: "beast_awaken"}, 1, day, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	awaken := HeroAction{Type: "awaken_beast", Beast: 1}
+	beastAct(t, save, awaken, 1, day)
+	beastAct(t, save, HeroAction{Type: "claim_achieve", Item: "beast_awaken"}, 1, day)
+	beastAct(t, save, HeroAction{Type: "set_title", Item: "beast_shaper"}, 1, day)
+	assert.Equal(t, "beast_shaper", h.Title)
+	_, err = save.HeroApply(HeroAction{Type: "claim_achieve", Item: "beast_awaken_max"}, 1, day, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	beastAct(t, save, awaken, 2, day)
+	beastAct(t, save, awaken, 3, day)
+	beastAct(t, save, HeroAction{Type: "release", Beast: 1}, 4, day)
+
+	raw, err := save.Encode()
+	require.NoError(t, err)
+	loaded, err := ParseSave(raw)
+	require.NoError(t, err)
+	assert.Empty(t, loaded.Hero.Beasts)
+	assert.Equal(t, "beast_shaper", loaded.Hero.Title)
+	claim := HeroAction{Type: "claim_achieve", Item: "beast_awaken_max"}
+	beastAct(t, loaded, claim, 5, day)
+	beastAct(t, loaded, HeroAction{Type: "set_title", Item: "beast_ascendant"}, 5, day)
+	assert.Equal(t, "beast_ascendant", loaded.Hero.Title)
+	_, err = loaded.HeroApply(claim, 6, day, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, 160, loaded.Hero.Essence)
+	assert.Equal(t, 2400, loaded.Sect.Res.Stone)
 }

@@ -539,3 +539,103 @@ func TestRefineBeastAptitude(t *testing.T) {
 	_, err = save.HeroApply(HeroAction{Type: "refine_beast_aptitude", Beast: 1}, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
 }
+
+func TestBeastAwakenCostsPowerAndRoad(t *testing.T) {
+	const day = "2026-12-25"
+	save := newDenSave(t, MaxRoomLevel)
+	h, s := save.Hero, save.Sect
+	b := &Beast{Id: 7, Kind: BeastDeer, Aptitude: 3, Stage: 2, Level: 30}
+	h.Beasts, h.BeastOut = []*Beast{b}, b.Id
+	s.Res.Stone, h.Essence = 8100, 520
+	s.Rare = map[string]int{RareFruit: 1, RareLingzhi: 1, RareLotus: 2}
+
+	rules := BeastRulesOf()
+	assert.Equal(t, 3, rules.MaxAwaken)
+	assert.Equal(t, [4]int{0, 12, 25, 40}, rules.AwakenPowerPct)
+	require.Len(t, rules.AwakenCosts, 3)
+	assert.Equal(t, 16, b.Power())
+	for level, tc := range []struct {
+		cost  BeastAwakenCost
+		power int
+	}{
+		{BeastAwakenCost{Stone: 1200, Essence: 80, Rare: RareFruit, RareN: 1}, 18},
+		{BeastAwakenCost{Stone: 2400, Essence: 160, Rare: RareLingzhi, RareN: 1}, 20},
+		{BeastAwakenCost{Stone: 4500, Essence: 280, Rare: RareLotus, RareN: 2}, 22},
+	} {
+		view := h.View(s, 0, day).Beasts[0]
+		assert.Equal(t, level, view.Awaken)
+		assert.Equal(t, 3, view.MaxAwaken)
+		assert.Equal(t, &tc.cost, view.NextAwakenCost)
+		assert.Equal(t, tc.cost, rules.AwakenCosts[level])
+
+		stone, essence := s.Res.Stone, h.Essence
+		evs := beastAct(t, save, HeroAction{Type: "awaken_beast", Beast: b.Id, ExpectedAwaken: &level}, 0, day)
+		assert.Contains(t, evs, Ev{K: "hero_beast_awaken", S: BeastDeer, N: level + 1, V: b.Id})
+		assert.Equal(t, stone-tc.cost.Stone, s.Res.Stone)
+		assert.Equal(t, essence-tc.cost.Essence, h.Essence)
+		assert.Zero(t, s.Rare[tc.cost.Rare])
+		assert.Equal(t, level+1, b.Awaken)
+		assert.Equal(t, (level+1)*20, h.RoadView("2026-12").Points)
+		assert.Equal(t, tc.power, b.Power())
+		assert.Equal(t, tc.power, b.Mods().Vigor)
+		setup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+		require.NotNil(t, setup.Beast)
+		assert.Equal(t, tc.power, setup.Beast.Power)
+	}
+	view := h.View(s, 0, day)
+	assert.Nil(t, view.Beasts[0].NextAwakenCost)
+	assert.Equal(t, 22, view.Beasts[0].Power)
+	require.NotNil(t, view.BeastMods)
+	assert.Equal(t, 22, view.BeastMods.Vigor)
+
+	// 觉醒 40%、阳维脉 15%、五行聚灵 10%，基础力道 16 只加成一次。
+	h.Meridians = map[string]int{MeridianYangwei: 1}
+	h.BeastDex[BeastTiger], h.BeastDex[BeastBird] = 1, 1
+	assert.Equal(t, 26, h.ActiveBeastSetup().Power)
+	require.NoError(t, h.startBattle(s, &HeroBattle{Node: "c1_backhill"}, NodeCombat, []string{"slime"}, 100, 100, nil, battleRules{}, 42, 0))
+	assert.Equal(t, 26, h.Battle.Fight.Setup.Beast.Power)
+}
+
+func TestBeastAwakenRejectionKeepsResourcesAndRoad(t *testing.T) {
+	type stock struct{ stone, essence, lotus int }
+	full := stock{4500, 280, 2}
+	third := Beast{Id: 1, Stage: 2, Awaken: 2}
+	zero := 0
+	for _, tc := range []struct {
+		name     string
+		beast    Beast
+		expected *int
+		stock    stock
+		want     error
+	}{
+		{"missing", Beast{Id: 2, Stage: 2}, nil, full, ErrAction},
+		{"egg", Beast{Id: 1, Hatch: 99}, nil, full, ErrUnavailable},
+		{"not_sage", Beast{Id: 1, Stage: 1}, nil, full, ErrUnavailable},
+		{"max", Beast{Id: 1, Stage: 2, Awaken: 3}, nil, full, ErrUnavailable},
+		{"stale_zero", Beast{Id: 1, Stage: 2, Awaken: 1}, &zero, full, ErrStaleState},
+		{"stone", third, nil, stock{4499, 280, 2}, ErrCost},
+		{"essence", third, nil, stock{4500, 279, 2}, ErrCost},
+		{"lotus", third, nil, stock{4500, 280, 1}, ErrCost},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newDenSave(t, MaxRoomLevel)
+			h, s := save.Hero, save.Sect
+			b := tc.beast
+			b.Kind, b.Aptitude, b.Level = BeastDeer, 3, 20
+			h.Beasts = []*Beast{&b}
+			h.syncBeastDex()
+			s.Res.Stone, h.Essence = tc.stock.stone, tc.stock.essence
+			s.Rare = map[string]int{RareFruit: 1, RareLingzhi: 1, RareLotus: tc.stock.lotus}
+			h.Road = &DaoRoad{Month: "2026-12", Points: 10}
+			evs, err := save.HeroApply(HeroAction{Type: "awaken_beast", Beast: 1, ExpectedAwaken: tc.expected}, 0, "2026-12-25", 0)
+			require.ErrorIs(t, err, tc.want)
+			assert.Empty(t, evs)
+			assert.Equal(t, tc.beast.Awaken, b.Awaken)
+			assert.Equal(t, tc.beast.Awaken, h.BestBeastAwaken)
+			assert.Equal(t, tc.stock.stone, s.Res.Stone)
+			assert.Equal(t, tc.stock.essence, h.Essence)
+			assert.Equal(t, map[string]int{RareFruit: 1, RareLingzhi: 1, RareLotus: tc.stock.lotus}, s.Rare)
+			assert.Equal(t, 10, h.Road.Points)
+		})
+	}
+}

@@ -48,8 +48,8 @@ const SaveKey = "wendao"
 // (Hero.Road)与 44 项仙途图鉴；22 是问道七期：合体新境(MaxRealm=6)与洞府 14 级上限、本命法器灵宝蜕仙
 // (Hero.AscendedGears)、归墟星宫第二幕(界外星门/太初星君)与天外星玉(star_jade)、宗门藏经楼自创秘卷
 // (Sect.Manuals)与 48 项仙途图鉴；旧存档(0..21)零丢失平滑升级，若在七期前已通关天外星宫(gx_throne)但尚未突破合体境，
-// 自动补发一枚天外星玉(star_jade)，23 及以上拒绝读取。
-const SaveSchema = 22
+// 自动补发一枚天外星玉(star_jade)；23 是问道八期：灵兽化形觉醒(Beast.Awaken)、50 项仙途图鉴与派遣/丹炉秘卷快照。
+const SaveSchema = 23
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")
@@ -176,6 +176,20 @@ func ParseSave(data string) (*Save, error) {
 				}
 			}
 			save.Hero.Battle = nil
+		}
+	}
+	// 旧版结算时才读取秘卷。迁移时按已解锁的秘卷回填一次，之后即使快照为零也不再重算。
+	if oldSchema < 23 && save.Sect != nil {
+		bonuses := save.Sect.ManualBonuses()
+		for _, m := range save.Sect.Missions {
+			m.snapshotManuals(bonuses)
+		}
+		if save.Hero != nil {
+			for _, b := range save.Hero.Furnaces {
+				if b != nil {
+					b.ManualQuality = bonuses.AlchemyScore
+				}
+			}
 		}
 	}
 	if save.Rift == nil {

@@ -686,3 +686,47 @@ func TestWendaoRiftTribulationAndAltar(t *testing.T) {
 	assert.Equal(t, float64((2*8+12)*140/100), detail["crystals"])
 	assert.Equal(t, float64(2), riftMeta(t, player)["best_tribulation"])
 }
+
+func TestWendaoRiftExcludesAwakenedBeast(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	player := newGameTestEnv(t, riftSettings()).player(7, gameTestIpA)
+	const heroPath = "/api/game/wendao/hero"
+	const action = heroPath + "/action"
+	player.ok(http.MethodPost, action, map[string]any{"action": "create", "class": "warrior"})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Sect.Res.Stone = 8100
+		save.Sect.Rare = map[string]int{wendao.RareFruit: 1, wendao.RareLingzhi: 1, wendao.RareLotus: 2}
+		save.Hero.Essence = 520
+		save.Hero.Beasts = []*wendao.Beast{{Id: 1, Kind: wendao.BeastDeer, Level: 30, Stage: 2, Aptitude: 3}}
+		save.Hero.BeastOut = 1
+	})
+	hero := player.ok(http.MethodGet, heroPath, nil)["hero"].(map[string]any)
+	beast := hero["beasts"].([]any)[0].(map[string]any)
+	assert.Equal(t, 0.0, beast["awaken"])
+	assert.Equal(t, 3.0, beast["max_awaken"])
+	assert.Equal(t, map[string]any{"stone": 1200.0, "essence": 80.0, "rare": wendao.RareFruit, "rare_n": 1.0}, beast["next_awaken_cost"])
+
+	// 两页同时看到 0 重，第二页的请求不能再扣一次材料。
+	first := map[string]any{"action": "awaken_beast", "beast": 1, "expected_awaken": 0, "request_id": "awaken-a"}
+	player.ok(http.MethodPost, action, first)
+	assert.Equal(t, true, player.ok(http.MethodPost, action, first)["replayed"])
+	player.fails(http.MethodPost, action, map[string]any{"action": "awaken_beast", "beast": 1, "expected_awaken": 0, "request_id": "awaken-b"})
+	for _, level := range []int{1, 2} {
+		player.ok(http.MethodPost, action, map[string]any{"action": "awaken_beast", "beast": 1, "expected_awaken": level})
+	}
+	for _, id := range []string{"beast_awaken", "beast_awaken_max"} {
+		player.ok(http.MethodPost, action, map[string]any{"action": "claim_achieve", "item": id})
+	}
+	assert.Equal(t, 7.0, player.balance())
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, save.Hero.ActiveBeastSetup())
+	assert.Equal(t, 22, save.Hero.ActiveBeastSetup().Power)
+
+	started := player.ok(http.MethodPost, riftBase+"/start", map[string]any{"class": "warrior"})["session"].(map[string]any)
+	riftAct(player, started, map[string]any{"action": "enter", "choice": 0})
+	room := riftRun(t, player.user.Id).Room
+	require.NotNil(t, room)
+	assert.Nil(t, room.Setup.Beast)
+	assert.Equal(t, doufa.Mods{}, room.Setup.Mods)
+}

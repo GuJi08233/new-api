@@ -69,6 +69,10 @@ func TestBeastSaveValidationRejectsCorruptEntries(t *testing.T) {
 		{"duplicate id", `[{"id":1,"kind":"lu","aptitude":3,"level":1},{"id":1,"kind":"hu","aptitude":5,"hatch":99}]`, "beasts[1].id"},
 		{"negative stage", `[{"id":1,"kind":"lu","aptitude":3,"level":1,"stage":-1}]`, "beasts[0].stage"},
 		{"high stage", `[{"id":1,"kind":"hu","aptitude":5,"level":20,"stage":3}]`, "beasts[0].stage"},
+		{"negative awaken", `[{"id":1,"kind":"lu","aptitude":3,"stage":2,"awaken":-1}]`, "beasts[0].awaken"},
+		{"high awaken", `[{"id":1,"kind":"lu","aptitude":3,"stage":2,"awaken":4}]`, "beasts[0].awaken"},
+		{"awaken before sage", `[{"id":1,"kind":"lu","aptitude":3,"stage":1,"awaken":1}]`, "beasts[0].awaken"},
+		{"awaken egg", `[{"id":1,"kind":"lu","aptitude":3,"stage":2,"awaken":1,"hatch":99}]`, "beasts[0].awaken"},
 		{"zero aptitude", `[{"id":1,"kind":"lu","aptitude":0,"level":1}]`, "beasts[0].aptitude"},
 		{"high aptitude", `[{"id":1,"kind":"lu","aptitude":6,"level":1}]`, "beasts[0].aptitude"},
 		{"invalid egg", `[{"id":1,"kind":"hu","aptitude":6,"level":0,"hatch":99}]`, "beasts[0].aptitude"},
@@ -171,7 +175,6 @@ func TestSaveSchema15To16Migration(t *testing.T) {
 	save, err := ParseSave(v15)
 	require.NoError(t, err)
 	assert.Equal(t, SaveSchema, save.Schema)
-	assert.Equal(t, 22, SaveSchema)
 	require.NotNil(t, save.Sect)
 	require.NotNil(t, save.Hero)
 	require.NotNil(t, save.Rift)
@@ -239,7 +242,7 @@ func TestSaveSchema16To17MigrationAndGuixuCoreGrant(t *testing.T) {
 }
 
 // schema 17 的存档升级到 schema 18 零数据丢失，Round 3 新字段（奇经八脉、天地灵潮奇遇、天劫记录、仙盟藏宝库周限兑）
-// 读写无损，schema 19+ 拒绝读取，且秘境带回宗门材料按天劫等级平滑加成（0 劫不变）。
+// 读写无损，且秘境带回宗门材料按天劫等级平滑加成（0 劫不变）。
 func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 	v17 := `{"schema":17,` +
 		`"sect":{"version":1,"buildings":{"hall":6},"res":{"stone":22000,"herb":5000,"ore":3600,"rep":900},"disciples":[],"alliance_boss":{"week":"2026-W52","attacks":2}},` +
@@ -297,7 +300,7 @@ func TestSaveSchema17To18MigrationAndTribulationLoot(t *testing.T) {
 }
 
 // schema 18 的存档升级到 schema 19 零数据丢失，已有灵兽自动回填万灵图鉴，Round 4 新字段（万灵图鉴、战斗配装方案、
-// 护山大阵）编码与重读无损，schema 20+ 拒绝读取并返回 ErrNewerSave。
+// 护山大阵）编码与重读无损。
 func TestSaveSchema18To19Migration(t *testing.T) {
 	v18 := `{"schema":18,` +
 		`"sect":{"version":1,"buildings":{"hall":5,"array":4},"res":{"stone":18000,"herb":4200,"ore":2800,"rep":700},"disciples":[]},` +
@@ -346,7 +349,7 @@ func TestSaveSchema18To19Migration(t *testing.T) {
 }
 
 // schema 19 的存档升级到 schema 20 零数据丢失，Round 5 新字段（星渊无尽塔、本命法器灵纹附魔、洞府灵脉聚宝盆、
-// 三大地域奇遇节点）编码与重读无损，schema 21+ 拒绝读取并返回 ErrNewerSave。
+// 三大地域奇遇节点）编码与重读无损。
 func TestSaveSchema19To20Migration(t *testing.T) {
 	v19 := `{"schema":19,` +
 		`"sect":{"version":1,"buildings":{"hall":6,"array":5},"res":{"stone":24000,"herb":6000,"ore":4500,"rep":1100},` +
@@ -388,7 +391,7 @@ func TestSaveSchema19To20Migration(t *testing.T) {
 }
 
 // schema 20 的存档升级到 schema 21 零数据丢失，Round 6 新字段（洞天主题、问道路引、苍穹远征与弟子佩印）
-// 编码与重读无损，schema 22+ 拒绝读取并返回 ErrNewerSave。
+// 编码与重读无损。
 func TestSaveSchema20To21Migration(t *testing.T) {
 	v20 := `{"schema":20,` +
 		`"sect":{"version":1,"buildings":{"hall":6,"array":5},"res":{"stone":30000,"herb":8000,"ore":6000,"rep":1500},` +
@@ -447,7 +450,7 @@ func TestSaveSchema20To21Migration(t *testing.T) {
 }
 
 // schema 21 的存档升级到 schema 22 零数据丢失；若在七期前已通关天外星宫(gx_throne)但尚未突破合体境，自动补发一枚天外星玉，
-// Round 7 新字段(Hero.AscendedGears、合体境)读写无损，schema 23+ 拒绝读取并返回 ErrNewerSave。
+// Round 7 新字段(Hero.AscendedGears、合体境)读写无损。
 func TestSaveSchema21To22MigrationAndStarJadeGrant(t *testing.T) {
 	v21 := `{"schema":21,` +
 		`"sect":{"version":1,"buildings":{"hall":8,"array":7},"res":{"stone":50000,"herb":12000,"ore":9000,"rep":2400},"disciples":[]},` +
@@ -459,7 +462,7 @@ func TestSaveSchema21To22MigrationAndStarJadeGrant(t *testing.T) {
 
 	save, err := ParseSave(v21)
 	require.NoError(t, err)
-	assert.Equal(t, 22, save.Schema)
+	assert.Equal(t, SaveSchema, save.Schema)
 	assert.Equal(t, 50000, save.Sect.Res.Stone)
 	assert.Equal(t, 5, save.Hero.Realm)
 	assert.Equal(t, 1, save.Hero.Keys[BreakKeys[5]], "pre-R7 save that cleared gx_throne at realm < 6 receives star_jade")
@@ -476,13 +479,55 @@ func TestSaveSchema21To22MigrationAndStarJadeGrant(t *testing.T) {
 	require.NoError(t, err)
 	reloaded, err := ParseSave(encoded)
 	require.NoError(t, err)
-	assert.Equal(t, 22, reloaded.Schema)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
 	assert.Equal(t, MaxRealm, reloaded.Hero.Realm)
 	assert.Zero(t, reloaded.Hero.Keys[BreakKeys[5]])
 	assert.Equal(t, 2, reloaded.Hero.AscendedGears)
 	assert.Equal(t, MaxRoomLevel, reloaded.Hero.Cave[RoomQuiet])
+}
 
-	// schema 23+ 必须拒绝读取。
-	_, err = ParseSave(`{"schema":23,"sect":{"res":{"stone":10}}}`)
-	assert.ErrorIs(t, err, ErrNewerSave)
+func TestSaveSchema22To23ManualSnapshots(t *testing.T) {
+	const v22 = `{"schema":22,"sect":{"buildings":{"hall":%d},
+		"manuals":[{"id":1,"school":"spirit","level":2},{"id":2,"school":"body","level":3},{"id":3,"school":"alchemy","level":4}],
+		"missions":[{"id":4,"key":"patrol","end":1800},{"id":5,"key":"herbs","end":3600}]},
+		"hero":{"class":"warrior","layer":1,"beasts":[{"id":1,"kind":"lu","stage":2,"aptitude":3,"level":20}],
+		"furnaces":[{"recipe":"cuiti","fire":"steady","end":3600,"array_score":6},{"recipe":"jingang","fire":"steady","end":7200}]}}`
+	for _, tc := range []struct {
+		name                                string
+		hall, cult, chance, injury, quality int
+	}{
+		{"active", 4, 10, 9, 24, 8},
+		{"locked", 3, 0, 0, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save, err := ParseSave(fmt.Sprintf(v22, tc.hall))
+			require.NoError(t, err)
+			assert.Equal(t, 23, save.Schema)
+			require.Len(t, save.Hero.Beasts, 1)
+			assert.Zero(t, save.Hero.Beasts[0].Awaken)
+
+			// 在首次写回之前解锁或升级秘卷，重读时也必须保留迁移时的快照。
+			save.Sect.Buildings[BuildingHall] = 4
+			for _, m := range save.Sect.Manuals {
+				m.Level = 5
+			}
+			raw, err := save.Encode()
+			require.NoError(t, err)
+			loaded, err := ParseSave(raw)
+			require.NoError(t, err)
+			assert.Equal(t, 23, loaded.Schema)
+			assert.Equal(t, 10, loaded.Sect.ManualAlchemyQuality())
+			require.Len(t, loaded.Sect.Missions, 2)
+			for _, m := range loaded.Sect.Missions {
+				assert.Equal(t, tc.cult, m.ManualCultPct)
+				assert.Equal(t, tc.chance, m.ManualMissionPct)
+				assert.Equal(t, tc.injury, m.ManualInjuryPct)
+			}
+			require.Len(t, loaded.Hero.Furnaces, 2)
+			assert.Equal(t, 6, loaded.Hero.Furnaces[0].ArrayScore)
+			for _, b := range loaded.Hero.Furnaces {
+				assert.Equal(t, tc.quality, b.ManualQuality)
+			}
+		})
+	}
 }

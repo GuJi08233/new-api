@@ -283,33 +283,6 @@ func TestManualSchoolBonuses(t *testing.T) {
 	}
 	require.True(t, failed, "expected at least one breakthrough failure seed")
 
-	// 历练成功率提升验证：同种子大量历练结算，体道秘卷 Lv5 (+15%) 胜率明显更高。
-	winsNoBody, winsWithBody := 0, 0
-	for i := range 80 {
-		for idx, withBody := range []bool{false, true} {
-			sec := NewSect(uint64(5000+i), 0)
-			sec.Buildings[BuildingHall] = 4
-			if withBody {
-				sec.Manuals = []*SectManual{{Id: 1, Name: "金刚宝体", School: ManualSchoolBody, Level: 5}}
-			}
-			sec.Disciples[0].Realm, sec.Disciples[0].Layer, sec.Disciples[0].Talent = 1, 1, 2
-			sec.Missions = []*Mission{{Id: 1, Key: "beasts", Team: []int{sec.Disciples[0].Id}, Start: 0, End: 10}}
-			sec.Disciples[0].Mission = 1
-			evs, err := sec.claim(1, 20)
-			require.NoError(t, err)
-			for _, ev := range evs {
-				if ev.K == "mission" && ev.N > 0 {
-					if idx == 0 {
-						winsNoBody++
-					} else {
-						winsWithBody++
-					}
-				}
-			}
-		}
-	}
-	assert.Greater(t, winsWithBody, winsNoBody, "body manual must boost mission success rate")
-
 	// 4. 灵道秘卷 Lv5：全宗弟子修炼速度 +25%。
 	sSpirit := NewSect(308, 0)
 	sSpirit.Buildings[BuildingHall] = ManualMinHall
@@ -336,6 +309,58 @@ func TestManualSchoolBonuses(t *testing.T) {
 	assert.InDelta(t, baseBuildStone*1.20+outpost.Stone, arrAll.Stone, 1e-6)
 	assert.InDelta(t, baseBuildHerb*1.20+outpost.Herb, arrAll.Herb, 1e-6)
 	assert.InDelta(t, baseBuildOre*1.20+outpost.Ore, arrAll.Ore, 1e-6)
+}
+
+func TestManualMissionBonusesLockedAtDispatch(t *testing.T) {
+	// 巡山基础成功率 70%，体道每重加 3%。用相同的 71 点判定区分出发时有无秘卷，
+	// 再用 74 点验证归来后研习至二重不会改变失败结果与受伤时长。
+	for _, tc := range []struct {
+		name    string
+		learned bool
+		seed    uint64
+		claim   string
+		outcome int
+		exp     float64
+		injury  int64
+	}{
+		{"author_after_return", false, 36, "claim", 0, 26.5, 7200},
+		{"learned_before_dispatch", true, 36, "claim", 1, 27.825, 0},
+		{"upgrade_after_return", true, 27, "claim_all", 0, 27.825, 6624},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSect(305, 0)
+			s.Buildings[BuildingHall] = 4
+			s.Res = Cost{Stone: 10000, Ore: 5000, Rep: 1000}
+			d := s.Disciples[0]
+			d.Trait, d.Realm, d.Layer, d.Talent = TraitSteady, 0, 1, 3
+			if tc.learned {
+				s.Manuals = []*SectManual{{Id: 3, School: ManualSchoolSpirit, Level: 1}, {Id: 4, School: ManualSchoolBody, Level: 1}}
+				s.NextId = 5
+			}
+			_, err := s.Apply(Action{Type: "dispatch", Mission: "patrol", Team: []int{d.Id}}, 0)
+			require.NoError(t, err)
+			require.Len(t, s.Missions, 1)
+			m := s.Missions[0]
+			now := m.End + 1
+			if tc.learned {
+				for _, manual := range s.Manuals {
+					_, err = s.Apply(Action{Type: "upgrade_manual", Id: manual.Id, ExpectedLevel: 1}, now)
+					require.NoError(t, err)
+				}
+			} else {
+				for _, school := range []string{ManualSchoolSpirit, ManualSchoolBody} {
+					_, err = s.Apply(Action{Type: "author_manual", Name: school, Item: school}, now)
+					require.NoError(t, err)
+				}
+			}
+			s.Rng = Rng{S: tc.seed}
+			evs, err := s.Apply(Action{Type: tc.claim, Id: m.Id}, now)
+			require.NoError(t, err)
+			assert.Contains(t, evs, Ev{K: "mission", S: "patrol", N: tc.outcome})
+			assert.InDelta(t, tc.exp, d.Exp, 1e-9)
+			assert.Equal(t, tc.injury, max(d.Injured-now, 0))
+		})
+	}
 }
 
 func TestManualDoublePillThresholds(t *testing.T) {
@@ -409,6 +434,48 @@ func TestManualElixirQualityPreview(t *testing.T) {
 	}
 }
 
+func TestManualElixirBonusesLockedAtBrew(t *testing.T) {
+	const day = "2024-01-01"
+	// 中品门槛是 70。两炉按开炉时的秘卷均得 69 分，若回读实时秘卷就会变成中品。
+	for _, tc := range []struct {
+		action  string
+		learned bool
+		score   int
+		seed    uint64
+	}{
+		{"collect", false, 4, 1},     // 随机分 65
+		{"collect_all", true, 6, 73}, // 随机分 63
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			save := newBrewSave(t, 1)
+			s, h := save.Sect, save.Hero
+			s.Buildings[BuildingHall], s.Res.Rep = 4, 1000
+			author := Action{Type: "author_manual", Name: "太清丹经", Item: ManualSchoolAlchemy}
+			if tc.learned {
+				_, err := s.Apply(author, 0)
+				require.NoError(t, err)
+			}
+			_, err := save.HeroApply(HeroAction{Type: "brew", Item: ElixirTemper, Fire: FireSteady}, 0, day, 0)
+			require.NoError(t, err)
+			now := h.Furnaces[0].End + 1
+			if tc.learned {
+				_, err = s.Apply(Action{Type: "upgrade_manual", Id: s.Manuals[0].Id, ExpectedLevel: 1}, now)
+			} else {
+				_, err = s.Apply(author, now)
+			}
+			require.NoError(t, err)
+			view := h.View(s, now, day)
+			require.Len(t, view.Furnaces, 1)
+			assert.Equal(t, tc.score, view.Furnaces[0].Score)
+			assert.Equal(t, tc.score+2, view.FurnaceBaseScore)
+			s.Rng = Rng{S: tc.seed}
+			_, err = save.HeroApply(HeroAction{Type: tc.action}, now, day, 0)
+			require.NoError(t, err)
+			assert.Equal(t, [3]int{2, 0, 0}, h.Elixirs[ElixirTemper])
+		})
+	}
+}
+
 func TestElixirPreviewKeepsArrayAtBrewTime(t *testing.T) {
 	save := newBrewSave(t, 1)
 	s, h := save.Sect, save.Hero
@@ -416,11 +483,11 @@ func TestElixirPreviewKeepsArrayAtBrewTime(t *testing.T) {
 	s.GrandArray = &GrandArray{Level: 2, Element: GrandArrayFire}
 	_, err := h.brew(s, ElixirTemper, FireSteady, 0)
 	require.NoError(t, err)
-	// 开炉后研习丹道，离火阵仍只算一次。
+	// 开炉后研习丹道，只有新炉预览增加 10 分。
 	s.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
 	v := h.View(s, hour, "2024-01-01")
 	require.Len(t, v.Furnaces, 1)
-	assert.Equal(t, 20, v.Furnaces[0].Score)
+	assert.Equal(t, 10, v.Furnaces[0].Score)
 	assert.Equal(t, 20, v.FurnaceBaseScore)
 
 	// 切阵只影响新炉，次日地火丹旺的 12 分则两者都生效。
@@ -428,7 +495,7 @@ func TestElixirPreviewKeepsArrayAtBrewTime(t *testing.T) {
 	require.NoError(t, err)
 	v = h.View(s, hour, "2024-01-02")
 	require.Len(t, v.Furnaces, 1)
-	assert.Equal(t, 32, v.Furnaces[0].Score)
+	assert.Equal(t, 22, v.Furnaces[0].Score)
 	assert.Equal(t, 26, v.FurnaceBaseScore)
 }
 
