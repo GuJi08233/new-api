@@ -5677,3 +5677,81 @@ test('Lights Out translates every control, badge and lamp announcement in seven 
     }
   }
 });
+
+test('Hanoi controls, board descriptions and badge are translated in every locale', () => {
+  const prefix = 'games.hanoi.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/hanoi/index.jsx',
+    'pages/Games/hanoi/HanoiGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.hanoi\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBe(48);
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  expect(english[prefix + 'optimalMaster']).toBe('Optimal Master');
+  expect(source[prefix + 'optimalMaster']).toBe('最简步数大师');
+  const variables = {
+    peg: ['disks', 'peg'],
+    drop: ['disk'],
+    won: ['moves'],
+    limit: ['limit'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    for (const oldKey of [
+      '汉诺塔',
+      '小盘在上，大盘在下，把圆盘有序搬到目标塔',
+      '汉诺塔棋盘',
+      '3 个圆盘',
+      '4 个圆盘',
+      '5 个圆盘',
+    ]) {
+      expect(translation[oldKey]?.trim(), lang + ' · ' + oldKey).toBeTruthy();
+    }
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-'))
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(/[a-z]/i);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[汉诺层级难游戏币额数盘圆顶从试关说选击压键简奖标这继续载择开当还销确进过头号换获离时间达请优验规动误结复点认个叠后为发闭启储览浏]/u,
+        );
+      }
+    }
+  }
+});

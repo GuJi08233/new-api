@@ -74,7 +74,11 @@ export const getGameLevelNames = (t) => ({
     t('games.lightsout.medium'),
     t('games.lightsout.hard'),
   ],
-  hanoi: [t('3 个圆盘'), t('4 个圆盘'), t('5 个圆盘')],
+  hanoi: [
+    t('games.hanoi.easy'),
+    t('games.hanoi.medium'),
+    t('games.hanoi.hard'),
+  ],
   twentyfour: [t('简单'), t('普通'), t('困难')],
   bulls: [t('3 位数'), t('4 位数'), t('4 位数 · 6 次')],
   nonogram: ['5×5', '8×8', '10×10'],
@@ -535,10 +539,11 @@ export const getGameMetaMap = (t) => ({
   },
   hanoi: {
     kind: 'skill',
-    name: t('汉诺塔'),
-    description: t('小盘在上，大盘在下，把圆盘有序搬到目标塔'),
+    name: t('games.hanoi.name'),
+    description: t('games.hanoi.description'),
+    isNew: true,
     score: 'level',
-    scoreName: t('难度'),
+    scoreName: t('games.hanoi.score'),
   },
   twentyfour: {
     kind: 'skill',

@@ -40,6 +40,8 @@ type skillOutcome struct {
 	Detail any
 	// State 是结束后要保存的完整状态，为空时保留对局原有的状态。
 	State string
+	// RequireSameState 要求并发重试与已结算请求生成相同的规范化存档，避免另一份录像拿到本局回执。
+	RequireSameState bool
 	// Cheat 不为空时判定为脚本：不发奖励、记一条风控告警，内容是告警原因。
 	Cheat string
 	// Save 不为空时在结算的同一个事务里改写玩家的局外存档。
@@ -200,6 +202,10 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 		// 同一局的另一次提交刚结算完、另一步刚保存了新局面，或者这局已被新开的一局作废：重新读取对局再回应。
 		current, readErr := model.GetUserGameSession(userId, session.Game, session.Id)
 		if readErr == nil && current.Status == model.GameSessionStatusFinished {
+			if outcome.RequireSameState && current.State != outcome.State {
+				common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
+				return nil
+			}
 			view, viewErr := skillSettledView(c, current, rule)
 			if viewErr == nil {
 				return view

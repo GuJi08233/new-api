@@ -951,35 +951,50 @@ export const LightsOutIcon = createGameIcon('LightsOutIcon', (id) => (
   </>
 ));
 
-// 13. 汉诺塔：底座立柱与三层渐宽彩盘
+// 13. 汉诺塔：金顶漆柱上的四层玉盘
 export const HanoiIcon = createGameIcon('HanoiIcon', (id) => (
   <>
     <defs>
-      <linearGradient
-        id={`${id}a`}
-        x1='6'
-        y1='10'
-        x2='26'
-        y2='24'
-        gradientUnits='userSpaceOnUse'
-      >
-        <stop stopColor='#67E8F9' />
-        <stop offset='.5' stopColor='#34D399' />
-        <stop offset='1' stopColor='#FBBF24' />
+      <linearGradient id={`${id}ink`} x2='.4' y2='1'>
+        <stop stopColor='#206358' />
+        <stop offset='1' stopColor='#072725' />
+      </linearGradient>
+      <linearGradient id={`${id}jade`} x2='0' y2='1'>
+        <stop stopColor='#d5fff0' />
+        <stop offset='.42' stopColor='#65e0b5' />
+        <stop offset='1' stopColor='#119982' />
+      </linearGradient>
+      <linearGradient id={`${id}gold`} x2='.1' y2='1'>
+        <stop stopColor='#fff3b3' />
+        <stop offset='.55' stopColor='#ffc666' />
+        <stop offset='1' stopColor='#c87528' />
       </linearGradient>
     </defs>
-    <rect x='14.6' y='5' width='2.8' height='20' rx='1.4' fill='#CBD5E1' />
-    <rect x='10.5' y='9.5' width='11' height='4' rx='2' fill='#67E8F9' />
-    <rect x='7.5' y='14.8' width='17' height='4.2' rx='2.1' fill='#34D399' />
-    <rect
-      x='5'
-      y='20.2'
-      width='22'
-      height='4.4'
-      rx='2.2'
-      fill={`url(#${id}a)`}
-    />
-    <rect x='3.5' y='25.5' width='25' height='2.6' rx='1.3' fill='#94A3B8' />
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}ink)`} />
+    <circle cx='16' cy='15.5' r='11.8' stroke='#ffdf92' strokeOpacity='.24' />
+    <g fill={`url(#${id}gold)`}>
+      <rect x='14.6' y='4' width='2.8' height='21' rx='1.4' />
+      <rect x='3.4' y='25' width='25.2' height='2.2' rx='1.1' />
+      <path d='M24 4.8 25 7l2.2 1L25 9l-1 2.2L23 9l-2.2-1L23 7z' />
+    </g>
+    {[0, 1, 2, 3].map((row) => (
+      <g key={row} transform={`translate(16 ${9.3 + row * 4.35})`}>
+        <rect
+          x={-5 - row * 2}
+          y='-1.9'
+          width={10 + row * 4}
+          height='3.9'
+          rx='1.9'
+          fill={`url(#${id}${row === 0 ? 'gold' : 'jade'})`}
+        />
+        <path
+          d={`M${-3 - row * 2} -1h${3 + row}`}
+          stroke='#fff'
+          strokeOpacity='.72'
+          strokeLinecap='round'
+        />
+      </g>
+    ))}
   </>
 ));
 

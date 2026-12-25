@@ -23,7 +23,7 @@ import { gameGet, gamePost, withTurnstile } from './api';
 import { useGameInfo } from './useGameInfo';
 import { usePlayTurnstile } from './usePlayTurnstile';
 
-// 按步保存的解谜游戏(汉诺塔、数织、24 点、猜数字)共用的对局状态。每一步都由服务端保存并带着版本号，刷新页面与
+// 按步保存的解谜游戏(数织、24 点、猜数字)共用的对局状态。每一步都由服务端保存并带着版本号，刷新页面与
 // 响应丢失后从同一局恢复；同一局更旧的响应不覆盖新的局面。
 //
 // onStep(previous, next) 在换上新的局面之前调用：页面据此配音效、在同一局刚结束时评价与庆祝。previous 是上一个局面，

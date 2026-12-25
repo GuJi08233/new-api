@@ -24,9 +24,10 @@
 
 技巧游戏由服务端核验成绩与奖励，并记录有效游玩时长。
 
-- [待结算录像](../web/classic/src/pages/Games/common/usePendingReplay.js)覆盖熄灯谜题、俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块、[恐龙快跑](../controller/game_dino.go)等 29 款游戏。录像按账号、游戏、对局隔离保存 2 小时，断网或遇到 503 时保留，确认结算或明确拒绝后清理。浏览器存储不可用时，页面会提示在本页完成结算。
-- [熄灯谜题](../controller/game_lightsout.go)沿用 `lightsout` 和原有领奖配置。开局与恢复只公开会话编号和初始灯盘（`grid`、`size`、`par`）。浏览器保存点击序列，通关时提交到 `/api/game/lightsout/finish`。服务端从初始灯盘回放，接受所有在步数和用时限制内将灯全部熄灭的解法。旧版按步保存的未完成对局需要重新开局。
-- **逐步解谜类**：汉诺塔（`hanoi`）、24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
+- **待结算录像**覆盖 30 款游戏。俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块、[恐龙快跑](../controller/game_dino.go)（`dino`）、[汉诺塔](../controller/game_hanoi.go)、[熄灯谜题](../controller/game_lightsout.go)、孔明棋、数和、海岛谜题、不等号数独、金字塔纸牌、三峰纸牌及下表中的 16 款新游戏共用[待结算录像](../web/classic/src/pages/Games/common/usePendingReplay.js)。录像按账号、游戏、对局隔离保存 2 小时，断网或遇到 503 时保留，确认结算或明确拒绝后清理。浏览器存储不可用时，页面会提示在本页完成结算。
+- **[熄灯谜题](../controller/game_lightsout.go)**（`lightsout`）沿用原有键名与领奖配置。开局与恢复只公开会话编号和初始灯盘（`grid`、`size`、`par`）。浏览器保存点击序列，通关时提交到 `/api/game/lightsout/finish`。服务端从初始灯盘回放，接受所有在步数和用时限制内将灯全部熄灭的解法。旧版按步保存的未完成对局需要重新开局。
+- **[汉诺塔](../controller/game_hanoi.go)**（`hanoi`）有 4、5、6 层，最少需要 15、31、63 步。默认关闭，启用后从 5 层起奖，每日累计有效时长达到 180 秒可领 1 币。最优解另得「最简步数大师」徽章。浏览器按账号保存步序，刷新后由 `GET /state` 核对对局。通关时 `POST /finish` 提交 `session_id`、`difficulty` 和最多 512 对从 0 开始编号的 `moves`（每对为 `[起点, 终点]`）。服务端回放整局，要求总耗时至少为步数乘以 250 毫秒，计奖时长最多为最优步数乘以 6 秒。重试须提交首次结算的相同步序。旧版 `/action` 已停用，升级前按步提交的旧对局需重新开局。
+- **逐步解谜类**：24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
 - **弱网连续操作反馈**：记忆翻牌点击后立即进入翻牌等待态并标注目标牌，失败时收起未确认牌面并重新同步；数织通过[逐步解谜队列](../web/classic/src/pages/Games/common/useStepPuzzle.js)支持拖动即时预览与按版本顺序提交，队列未清空前阻止撤销/重置越过待确认步，失败时停止后续队列并回滚到服务端局面。
 - **自然超时与存储降级**：扫雷、数独、数字华容道对浏览器存储异常安全降级；数独撤销同步恢复候选笔记；连连看自然超时由 `timeout` 交服务端核实，`finish` 仅用于主动放弃；色块漫染生成时校验贪心可解性。
 

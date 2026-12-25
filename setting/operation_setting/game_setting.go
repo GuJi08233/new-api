@@ -753,7 +753,7 @@ func DefaultGameSetting() *GameSetting {
 		Bubble:      dailyCoinRule(1000, 180),
 		Sokoban:     dailyCoinRule(1, 180),
 		Lightsout:   dailyCoinRule(2, 180),
-		Hanoi:       dailyCoinRule(2, 180),
+		Hanoi:       dailyCoinRule(2, 180), // 中级（5 层）起奖，最简步数徽章不影响奖励。
 		Twentyfour:  dailyCoinRule(2, 180),
 		Bulls:       dailyCoinRule(2, 120),
 		Nonogram:    dailyCoinRule(2, 240),

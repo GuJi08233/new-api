@@ -402,6 +402,7 @@ const lightweightGames = [
   'nurikabe',
   'futoshiki',
   'lightsout',
+  'hanoi',
   'yahtzee',
   'pyramid',
 ];
@@ -417,6 +418,7 @@ test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) 
 test.each([
   ['futoshiki', '.futo-page button'],
   ['lightsout', '.lo-page button'],
+  ['hanoi', '.hanoi-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -444,7 +446,41 @@ test.each([
   },
 );
 
-test('游戏中心三十一款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('汉诺塔入口和共用文件遵守项目版权、轻量依赖与触控约束', () => {
+  const header =
+    readFileSync(join(games, 'common/api.js'), 'utf8').split('*/', 1)[0] + '*/';
+  for (const file of [
+    ...gameFiles('*.{js,jsx}', 'hanoi'),
+    'registry.js',
+    'common/GameIcons.jsx',
+    'common/LogicPuzzle.jsx',
+    'common/useStepPuzzle.js',
+    '../../constants/game.constants.js',
+    '../../i18n/locales.test.js',
+    'wendao/ci_hygiene.test.js',
+  ]) {
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source, file).toStartWith(header);
+    expect(importsSemi(file), file).toBe(false);
+    if (file.startsWith('hanoi/'))
+      expect(source, file).not.toMatch(
+        /\b(?:requestAnimationFrame|setInterval)\s*\(/,
+      );
+  }
+  const css = parse(readFileSync(join(games, 'hanoi/hanoi.css'), 'utf8'));
+  const controls = {};
+  css.walkRules('.hanoi-page :is(button, a)', (rule) => {
+    rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+      controls[prop] = value;
+    });
+  });
+  for (const prop of ['min-width', 'min-height']) {
+    expect(controls[prop]).toMatch(/^\d+px$/);
+    expect(parseInt(controls[prop], 10)).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('游戏中心三十二款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -455,7 +491,7 @@ test('游戏中心三十一款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(31);
+  expect(new Set(gamesToCheck).size).toBe(32);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

@@ -375,6 +375,35 @@ func TestGameSettingLightsOut(t *testing.T) {
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"lightsout", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
+func TestGameSettingHanoi(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("hanoi"))
+	rule, ok := setting.SkillRuleOf("hanoi")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	// Existing operator settings keep the same key and override the defaults.
+	const configured = `{"enabled":true,"daily_rewards":2,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":240}`
+	require.NoError(t, common.UnmarshalJsonStr(`{"hanoi":`+configured+`}`, setting))
+	assert.True(t, setting.GameEnabled("hanoi"))
+	rule, ok = setting.SkillRuleOf("hanoi")
+	require.True(t, ok)
+	data, err := common.Marshal(rule)
+	require.NoError(t, err)
+	assert.JSONEq(t, configured, string(data))
+	assert.Equal(t, 3, GameMaxTierScores()["hanoi"])
+	key := GameSettingPrefix + "hanoi"
+	require.NoError(t, ValidateGameOption(key, configured))
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
 func TestGameSettingPegSolitaire(t *testing.T) {
 	setting := DefaultGameSetting()
 	setting.Enabled = true
