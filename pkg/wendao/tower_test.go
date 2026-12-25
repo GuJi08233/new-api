@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -110,6 +111,183 @@ func TestTowerFloorSpecScalingAndBossCycle(t *testing.T) {
 	assert.LessOrEqual(t, extreme.HP, 1000)
 	assert.LessOrEqual(t, extreme.Dmg, 1000)
 	assert.GreaterOrEqual(t, extreme.HP, 900)
+}
+
+func TestTowerInvalidProgress(t *testing.T) {
+	const week = "2026-W45"
+	const last = (math.MaxInt - 80) / 25
+	for _, floor := range []int{math.MinInt, -1, last, last + 1, math.MaxInt} {
+		t.Run(fmt.Sprint(floor), func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h := save.Hero
+			h.Steps = TowerUnlockSteps
+			h.Tower = &StarTower{Week: week, Floor: floor}
+			h.Potions[dungeon.PotionHeal] = 1
+			if floor != last {
+				assert.Empty(t, TowerFloorSpec(week, floor))
+			}
+			view := h.TowerView(week)
+			require.NotNil(t, view)
+			assert.Nil(t, view.NextFloor)
+			assert.Empty(t, view.Ladder)
+			_, err := save.HeroApply(HeroAction{Type: "tower"}, 0, weekMonday, 7)
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.Nil(t, h.Battle)
+			assert.Equal(t, floor, h.Tower.Floor)
+			assert.Equal(t, 1, h.Potions[dungeon.PotionHeal])
+		})
+	}
+
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: week, Floor: last - 1}
+	view := h.TowerView(week)
+	require.NotNil(t, view.NextFloor)
+	assert.Equal(t, last, view.NextFloor.Floor)
+	assert.Equal(t, 80+25*last, view.NextFloor.Reward.Stone)
+	assert.Equal(t, 12+4*last, view.NextFloor.Essence)
+	require.NotEmpty(t, view.Ladder)
+	assert.Equal(t, *view.NextFloor, view.Ladder[len(view.Ladder)-1])
+	stone := save.Sect.Res.Stone
+	h.Essence = math.MaxInt - 10
+	_, err := save.HeroApply(HeroAction{Type: "tower"}, 0, weekMonday, 7)
+	require.NoError(t, err)
+	evs := winHeroBattle(t, save, 0)
+	assert.Equal(t, last, h.Tower.Floor)
+	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: math.MaxInt - stone})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: 10})
+
+	save = newHeroSave(t, dungeon.ClassWarrior)
+	h = save.Hero
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: week, TotalClear: math.MaxInt}
+	view = h.TowerView(week)
+	require.NotNil(t, view.NextFloor)
+	assert.Equal(t, 1, view.NextFloor.Floor)
+	_, err = save.HeroApply(HeroAction{Type: "tower"}, 0, weekMonday, 7)
+	require.NoError(t, err)
+	winHeroBattle(t, save, 0)
+	assert.Equal(t, 1, h.Tower.Floor)
+	assert.Equal(t, math.MaxInt, h.Tower.TotalClear)
+}
+
+func TestTowerRejectsMismatchedBattleAtomically(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Hero)
+	}{
+		{"no target", func(h *Hero) { h.Battle.TowerFloor = 0 }},
+		{"unknown node", func(h *Hero) { h.Battle.TowerFloor, h.Battle.Node = 0, "missing" }},
+		{"negative target", func(h *Hero) { h.Battle.TowerFloor = -1 }},
+		{"missing tower", func(h *Hero) { h.Tower = nil }},
+		{"empty week", func(h *Hero) { h.Tower.Week, h.Battle.Week = "", "" }},
+		{"wrong week", func(h *Hero) { h.Battle.Week = "2026-W44" }},
+		{"skipped floor", func(h *Hero) { h.Tower.Floor = 3 }},
+		{"already cleared", func(h *Hero) { h.Tower.Floor = 5 }},
+		{"negative progress", func(h *Hero) { h.Tower.Floor = -1 }},
+		{"overflowing reward", func(h *Hero) {
+			h.Tower.Floor = (math.MaxInt - 80) / 25
+			h.Battle.TowerFloor = h.Tower.Floor + 1
+		}},
+		{"also node", func(h *Hero) { h.Battle.Node = "c1_backhill" }},
+		{"also step", func(h *Hero) { h.Battle.Step = h.Steps + 1 }},
+		{"also trial", func(h *Hero) { h.Battle.Trial = 1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h, s := save.Hero, save.Sect
+			h.Steps = TowerUnlockSteps
+			h.Tower = &StarTower{Week: "2026-W45", Floor: 4}
+			h.Road = &DaoRoad{Month: "2026-11", Points: 7}
+			s.Daily = Daily{Day: weekMonday, Tasks: []DailyTask{{Key: TaskJourney, Need: 2}}}
+			h.Cave[RoomDen] = 2
+			h.Beasts = []*Beast{{Id: 1, Kind: BeastTiger, Level: 1, Aptitude: 2, Bond: 5}}
+			h.BeastOut = 1
+			d := s.Disciples[0]
+			_, err := save.HeroApply(HeroAction{Type: "tower", Team: []int{d.Id}}, 0, weekMonday, 7)
+			require.NoError(t, err)
+			require.Equal(t, 1, h.Battle.Beast)
+			require.Equal(t, []int{d.Id}, h.Battle.Team)
+			tc.change(h)
+			battle, beast, disciple, res := h.Battle, *h.Beasts[0], *d, s.Res
+			before, err := save.Encode()
+			require.NoError(t, err)
+
+			evs, err := save.FinishHeroFight(&doufa.Fight{Over: true, Won: true}, 10)
+			require.ErrorIs(t, err, ErrBattleMoved)
+			assert.Empty(t, evs)
+			assert.Same(t, battle, h.Battle)
+			assert.Zero(t, h.Stats.Wins)
+			assert.Zero(t, s.Daily.Tasks[0].Have)
+			assert.Equal(t, 7, h.Road.Points)
+			assert.Equal(t, beast, *h.Beasts[0])
+			assert.Equal(t, disciple, *d)
+			assert.Equal(t, res, s.Res)
+			assert.Zero(t, s.Pills[PillBreak])
+			assert.Empty(t, s.Rare)
+			assert.Zero(t, h.Exp)
+			assert.Zero(t, h.Essence)
+			assert.Empty(t, h.GearBag)
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after)
+		})
+	}
+}
+
+func TestTowerExpectedTargetGuard(t *testing.T) {
+	oldWeek, week := "2026-W45", "2026-W46"
+	negative, zero, first, fourth, fifth := -1, 0, 1, 4, 5
+	for _, tc := range []struct {
+		name    string
+		day     string
+		week    *string
+		floor   *int
+		wantErr error
+	}{
+		{"legacy", nextMonday, nil, nil, nil},
+		{"matching next floor", weekSunday, &oldWeek, &fifth, nil},
+		{"matching after rollover", nextMonday, &week, &first, nil},
+		{"missing week", nextMonday, nil, &first, ErrAction},
+		{"missing floor", nextMonday, &week, nil, ErrAction},
+		{"zero floor", nextMonday, &week, &zero, ErrAction},
+		{"negative floor", nextMonday, &week, &negative, ErrAction},
+		{"stale week", nextMonday, &oldWeek, &first, ErrStaleState},
+		{"stale floor", weekSunday, &oldWeek, &fourth, ErrStaleState},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassWarrior)
+			h := save.Hero
+			h.Steps = TowerUnlockSteps
+			h.Tower = &StarTower{Week: oldWeek, Floor: 4}
+			h.Potions[dungeon.PotionHeal] = 1
+			h.Buffs[ElixirGuard] = &Buff{Power: 8, Left: 3}
+			action := HeroAction{Type: "tower", ExpectedTowerWeek: tc.week, ExpectedTowerFloor: tc.floor}
+			evs, err := save.HeroApply(action, 0, tc.day, 7)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				assert.Empty(t, evs)
+				assert.Nil(t, h.Battle)
+				assert.Equal(t, 1, h.Potions[dungeon.PotionHeal])
+				assert.Equal(t, 3, h.Buffs[ElixirGuard].Left)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, h.Battle)
+			if tc.day == weekSunday {
+				assert.Equal(t, oldWeek, h.Battle.Week)
+				assert.Equal(t, fifth, h.Battle.TowerFloor)
+			} else {
+				assert.Equal(t, week, h.Battle.Week)
+				assert.Equal(t, first, h.Battle.TowerFloor)
+			}
+			assert.Zero(t, h.Potions[dungeon.PotionHeal])
+			assert.Equal(t, 2, h.Buffs[ElixirGuard].Left)
+		})
+	}
 }
 
 func TestTowerBattleAffixModsAndSettlement(t *testing.T) {

@@ -104,7 +104,7 @@ type NodeRecord struct {
 	Pick   string `json:"pick,omitempty"`
 }
 
-// HeroBattle 记下历练斗法所在节点、问心阶级数或周天试炼的周与关卡，以及服务端发出的开局快照。
+// HeroBattle 记下历练斗法的节点、问心阶、周天试炼或星渊塔层，以及服务端发出的开局快照。
 // Carried 是已经生效并消耗的丹符，Team 与 Beast 用于结算经验和落败受伤。
 type HeroBattle struct {
 	Node       string `json:"node"`
@@ -158,6 +158,9 @@ type HeroAction struct {
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
+	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
+	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
+	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
 	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
 	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// InheritPreview 仅用于灵韵继承，Index 为目标，Target 为供体。
@@ -563,7 +566,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "trial":
 		err = h.trial(s, a.Index, a.Team, seed, now)
 	case "tower":
-		err = h.challengeTower(s, a.Team, seed, now)
+		err = h.challengeTower(s, a, seed, now)
 	case "craft":
 		more, err = h.craft(s, a.Item, a.Count)
 	case "qi":
@@ -1203,6 +1206,27 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	battle := h.Battle
+	// 先确认唯一的战斗目标，避免无效战斗结束或领取共用奖励。
+	targets := boolInt(battle.Node != "") + boolInt(battle.Step != 0) +
+		boolInt(battle.Trial != 0) + boolInt(battle.TowerFloor != 0)
+	if targets != 1 || battle.Step < 0 || battle.Step > MaxSteps || battle.Trial < 0 || battle.Trial > WeeklyTrials {
+		return nil, ErrBattleMoved
+	}
+	n := JourneyNodeOf(battle.Node)
+	if battle.Node != "" && n == nil {
+		return nil, ErrBattleMoved
+	}
+	var tower *TowerFloor
+	if battle.TowerFloor != 0 {
+		// 跨周仍按开战时保留的塔档结算。
+		if battle.TowerFloor < 1 || h.Tower == nil || battle.Week == "" || battle.Week != h.Tower.Week {
+			return nil, ErrBattleMoved
+		}
+		tower = h.Tower.nextFloor()
+		if tower == nil || battle.TowerFloor != tower.Floor {
+			return nil, ErrBattleMoved
+		}
+	}
 	if !f.Won {
 		lostN := battle.Step
 		if battle.TowerFloor > 0 {
@@ -1230,12 +1254,10 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		evs, kind, chapter = h.clearTrial(s, battle)
 		evs = append(evs, h.rewardBeast(battle.Beast, kind, chapter)...)
 		evs = append(evs, h.RollGearDrop(s, chapter, kind)...)
-	} else if battle.TowerFloor > 0 {
-		var kind string
-		evs, exp, kind = h.clearTowerFloor(s, battle)
-		evs = append(evs, h.rewardBeast(battle.Beast, kind, MaxRealm)...)
+	} else if tower != nil {
+		evs, exp = h.clearTowerFloor(s, tower), tower.Exp
+		evs = append(evs, h.rewardBeast(battle.Beast, tower.Kind, MaxRealm)...)
 	} else {
-		n := JourneyNodeOf(battle.Node)
 		firstClear := h.cleared(n.Id) == 0
 		evs, exp = h.clear(s, n, now), n.Exp
 		evs = append(evs, h.rewardBeast(battle.Beast, n.Kind, n.Chapter)...)

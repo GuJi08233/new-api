@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -20,6 +21,8 @@ const (
 	TowerBossEvery = 5
 	// towerLadderSize 是界面预览阶梯展示的层数窗口。
 	towerLadderSize = 10
+	// 灵石和器魂奖励都必须能用 int 表示，此上限也覆盖敌人强度的线性缩放。
+	maxTowerFloor = min((math.MaxInt-80)/25, (math.MaxInt-12)/4)
 
 	TowerAffixSwiftTide   = "swift_tide"   // 疾风魔潮：敌伤 +15%，主角移速 +12%、身法冷却 -10%
 	TowerAffixIronBastion = "iron_bastion" // 铁壁镇渊：敌血 +25%，主角护心 +1、生命上限 +25
@@ -177,8 +180,8 @@ func towerAffixBonuses(affixes []string) (hpBonus, dmgBonus int, heroMods doufa.
 }
 
 func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor {
-	if floor < 1 {
-		floor = 1
+	if floor < 1 || floor > maxTowerFloor {
+		return TowerFloor{}
 	}
 	if len(affixes) != 2 {
 		affixes = TowerAffixesForWeek(week)
@@ -232,9 +235,18 @@ func towerFloorWithAffixes(week string, floor int, affixes []string) TowerFloor 
 	}
 }
 
-// TowerFloorSpec 返回指定 ISO 周与层数的星渊关卡规格（确定性生成）。
+// TowerFloorSpec 返回指定 ISO 周与层数的星渊关卡规格，非法层数返回零值。
 func TowerFloorSpec(week string, floor int) TowerFloor {
-	return towerFloorWithAffixes(week, floor, TowerAffixesForWeek(week))
+	return towerFloorWithAffixes(week, floor, nil)
+}
+
+// nextFloor 供预览、开战和结算共用。进度 0 对应第一层，越界进度没有下一层。
+func (t *StarTower) nextFloor() *TowerFloor {
+	if t == nil || t.Week == "" || t.Floor < 0 || t.Floor >= maxTowerFloor {
+		return nil
+	}
+	next := towerFloorWithAffixes(t.Week, t.Floor+1, t.Affixes)
+	return &next
 }
 
 // TowerUnlocked 表示星渊无尽塔是否已对主角开放：通关第五章尾声或问心阶达到 10 级。
@@ -333,13 +345,7 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 	if snap == nil {
 		return &StarTowerView{Unlocked: true}
 	}
-	next := towerFloorWithAffixes(snap.Week, snap.Floor+1, snap.Affixes)
-	start := max(1, snap.Floor-2)
-	ladder := make([]TowerFloor, 0, towerLadderSize)
-	for f := start; f < start+towerLadderSize; f++ {
-		ladder = append(ladder, towerFloorWithAffixes(snap.Week, f, snap.Affixes))
-	}
-	return &StarTowerView{
+	view := &StarTowerView{
 		Unlocked:   true,
 		Week:       snap.Week,
 		Floor:      snap.Floor,
@@ -347,46 +353,57 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 		BestWeek:   snap.BestWeek,
 		TotalClear: snap.TotalClear,
 		Affixes:    slices.Clone(snap.Affixes),
-		NextFloor:  &next,
-		Ladder:     ladder,
+		NextFloor:  snap.nextFloor(),
 	}
+	if view.NextFloor == nil {
+		return view
+	}
+	view.Ladder = make([]TowerFloor, 0, towerLadderSize)
+	for f := max(1, snap.Floor-2); f <= maxTowerFloor && len(view.Ladder) < towerLadderSize; f++ {
+		view.Ladder = append(view.Ladder, towerFloorWithAffixes(snap.Week, f, snap.Affixes))
+	}
+	return view
 }
 
 // challengeTower 发起星渊无尽塔下一层的斗法挑战。
-func (h *Hero) challengeTower(s *Sect, team []int, seed uint64, now int64) error {
-	if !h.TowerUnlocked() || h.Tower == nil || h.Tower.Week == "" {
+func (h *Hero) challengeTower(s *Sect, a HeroAction, seed uint64, now int64) error {
+	week, floor := a.ExpectedTowerWeek, a.ExpectedTowerFloor
+	if (week == nil) != (floor == nil) || (floor != nil && *floor <= 0) {
+		return ErrAction
+	}
+	if !h.TowerUnlocked() {
 		return ErrUnavailable
 	}
-	if len(h.Tower.Affixes) != 2 {
-		h.Tower.Affixes = TowerAffixesForWeek(h.Tower.Week)
+	spec := h.Tower.nextFloor()
+	if spec == nil {
+		return ErrUnavailable
 	}
-	nextFloor := h.Tower.Floor + 1
-	spec := towerFloorWithAffixes(h.Tower.Week, nextFloor, h.Tower.Affixes)
+	if week != nil && (*week != h.Tower.Week || *floor != spec.Floor) {
+		return ErrStaleState
+	}
 	_, _, heroMods := towerAffixBonuses(spec.Affixes)
 	rules := battleRules{ExtraMods: heroMods}
 	return h.startBattle(
 		s,
-		&HeroBattle{TowerFloor: nextFloor, Week: h.Tower.Week},
+		&HeroBattle{TowerFloor: spec.Floor, Week: h.Tower.Week},
 		spec.Kind,
 		spec.Enemies,
 		spec.HP,
 		spec.Dmg,
-		team,
+		a.Team,
 		rules,
 		seed,
 		now,
 	)
 }
 
-// clearTowerFloor 结算星渊无尽塔某层的胜利奖励与层数记录。只认开战当周的下一层，防止重复或错周结算。
-func (h *Hero) clearTowerFloor(s *Sect, battle *HeroBattle) ([]Ev, int, string) {
+// clearTowerFloor 按 FinishHeroFight 已核对的开战周下一层发奖并记录进度。
+func (h *Hero) clearTowerFloor(s *Sect, spec *TowerFloor) []Ev {
 	t := h.Tower
-	if t == nil || t.Week != battle.Week || battle.TowerFloor != t.Floor+1 {
-		return nil, 0, NodeCombat
+	t.Floor = spec.Floor
+	if t.TotalClear < math.MaxInt {
+		t.TotalClear++
 	}
-	spec := towerFloorWithAffixes(t.Week, battle.TowerFloor, t.Affixes)
-	t.Floor = battle.TowerFloor
-	t.TotalClear++
 	if t.Floor > t.BestFloor {
 		t.BestFloor = t.Floor
 		t.BestWeek = t.Week
@@ -396,10 +413,13 @@ func (h *Hero) clearTowerFloor(s *Sect, battle *HeroBattle) ([]Ev, int, string) 
 		{K: "hero_exp", N: spec.Exp},
 	}
 	evs = append(evs, h.addExp(float64(spec.Exp))...)
-	evs = append(evs, s.gain(spec.Reward)...)
-	if spec.Essence > 0 {
-		h.Essence += spec.Essence
-		evs = append(evs, Ev{K: "hero_essence", N: spec.Essence})
+	// 最高层的单次奖励可接近 int 上限，按库存剩余容量入账并报告实际增量。
+	reward := spec.Reward
+	reward.Stone = min(reward.Stone, math.MaxInt-max(s.Res.Stone, 0))
+	evs = append(evs, s.gain(reward)...)
+	if essence := min(spec.Essence, math.MaxInt-max(h.Essence, 0)); essence > 0 {
+		h.Essence += essence
+		evs = append(evs, Ev{K: "hero_essence", N: essence})
 	}
 	if spec.Boss {
 		if spec.Pill != "" {
@@ -414,5 +434,5 @@ func (h *Hero) clearTowerFloor(s *Sect, battle *HeroBattle) ([]Ev, int, string) 
 			evs = append(evs, h.RollGearDrop(s, MaxRealm, NodeBoss)...)
 		}
 	}
-	return evs, spec.Exp, spec.Kind
+	return evs
 }

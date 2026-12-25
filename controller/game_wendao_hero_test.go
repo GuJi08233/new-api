@@ -162,6 +162,116 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	return map[string]any{"inputs": doufa.EncodeInputs(inputs), "seed": active.Seed, "issued": active.Issued, "battle_token": save.Hero.Battle.Token}, fight
 }
 
+func TestHeroTowerRejectedClearKeepsSave(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	player := newGameTestEnv(t, sectSettings()).player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Steps = wendao.TowerUnlockSteps
+	})
+	// 旧客户端省略预览字段，仍能正常开战。
+	start := player.ok(http.MethodPost, path+"/action", map[string]any{"action": "tower"})
+	require.NotEmpty(t, start["fight"])
+	week := start["hero"].(map[string]any)["battle"].(map[string]any)["week"].(string)
+	req, _ := journeyReplay(t, player, true)
+	req["request_id"] = "tower-clear"
+	for _, tc := range []struct {
+		week  string
+		floor int
+	}{
+		{"2000-W01", 1},
+		{week, 5},
+		{week, 0},
+	} {
+		editWendao(t, player, func(save *wendao.Save) {
+			battle := save.Hero.Battle
+			battle.Week, battle.TowerFloor = tc.week, tc.floor
+		})
+		before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		message := player.fails(http.MethodPost, path+"/clear", req)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoBattleMoved), message)
+		after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, before, after, "rejected clear must preserve the battle, rewards and receipts")
+	}
+
+	// 恢复原目标后同一收据号能正常结算，重交只重放一次结果。
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Battle.Week, save.Hero.Battle.TowerFloor = week, 1
+	})
+	won := player.ok(http.MethodPost, path+"/clear", req)
+	assert.Nil(t, won["replayed"])
+	assert.Equal(t, true, won["ended"].(map[string]any)["won"])
+	assert.Equal(t, true, player.ok(http.MethodPost, path+"/clear", req)["replayed"])
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Nil(t, save.Hero.Battle)
+	assert.Equal(t, 1, save.Hero.Stats.Wins)
+	assert.Equal(t, 1, save.Hero.Tower.TotalClear)
+	assert.Equal(t, 1, save.Hero.Tower.Floor)
+}
+
+func TestHeroTowerExpectedTarget(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	const action = path + "/action"
+	sunday := time.Date(2026, 11, 8, 23, 59, 59, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return sunday }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, action, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		h := save.Hero
+		h.Steps = wendao.TowerUnlockSteps
+		h.Potions[dungeon.PotionHeal] = 1
+		h.Buffs[wendao.ElixirGuard] = &wendao.Buff{Power: 8, Left: 3}
+	})
+	hero := player.ok(http.MethodGet, path, nil)["hero"].(map[string]any)
+	preview := hero["tower"].(map[string]any)
+	req := map[string]any{
+		"action": "tower", "request_id": "tower-preview",
+		"expected_tower_week":  preview["week"],
+		"expected_tower_floor": preview["next_floor"].(map[string]any)["floor"],
+	}
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+
+	// 预览的层数仍是 1，但请求拿到锁时已经是下一周。
+	crossMidnightOnSaveLock(t, env, sunday)
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+	invalid := i18n.Translate(i18n.LangEn, i18n.MsgInvalidParams)
+	assert.Equal(t, stale, player.fails(http.MethodPost, action, req))
+	req["expected_tower_week"], req["expected_tower_floor"] = "2026-W46", 2
+	assert.Equal(t, stale, player.fails(http.MethodPost, action, req))
+	req["expected_tower_floor"] = 0
+	assert.Equal(t, invalid, player.fails(http.MethodPost, action, req))
+	delete(req, "expected_tower_floor")
+	assert.Equal(t, invalid, player.fails(http.MethodPost, action, req))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "rejecting a preview must not spend potions, buffs or the request ID")
+
+	req["expected_tower_floor"] = 1
+	start := player.ok(http.MethodPost, action, req)
+	require.NotEmpty(t, start["fight"])
+	retry := player.ok(http.MethodPost, action, req)
+	assert.Equal(t, true, retry["replayed"])
+	assert.Equal(t, start["fight"], retry["fight"])
+	req["expected_tower_floor"] = 2
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, action, req))
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, save.Hero.Battle)
+	assert.Equal(t, "2026-W46", save.Hero.Battle.Week)
+	assert.Equal(t, 1, save.Hero.Battle.TowerFloor)
+	assert.Zero(t, save.Hero.Potions[dungeon.PotionHeal])
+	assert.Equal(t, 2, save.Hero.Buffs[wendao.ElixirGuard].Left)
+}
+
 func TestHeroClearAcrossDay(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	const path = "/api/game/wendao/hero"
