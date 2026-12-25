@@ -742,6 +742,57 @@ test('Round 20-BJ alchemy codex is complete in all seven locales', () => {
   }
 });
 
+test('Round 21-BN forge codex covers every grade, guide and material count in seven locales', () => {
+  const prefix = 'wendao.forgeCodex.';
+  const component = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/ForgeCodexPanel.jsx'),
+    'utf8',
+  );
+  const keys = new Set(component.match(/wendao\.forgeCodex\.\w+\b(?!\.)/g));
+  for (let q = 0; q < 5; q++) keys.add(prefix + 'grade.' + q);
+  const variables = {
+    level: ['n'],
+    high: ['n'],
+    pity: ['left', 'n'],
+    limit: ['n'],
+    available: ['free', 'n'],
+    missing: ['n'],
+    base: ['quality'],
+    pieces: ['n'],
+    enhance: ['pct', 'quality'],
+    eligible: ['count', 'n'],
+  };
+  const zh = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const own = all.filter((key) => key.startsWith(prefix));
+    expect(own.slice().sort(), lang).toEqual([...keys].sort());
+    expect(all.indexOf(own[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of own) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(zh[key]);
+        expect(value, context).not.toBe(tw[key]);
+        expect(value, context).not.toMatch(/灵|靈|锻|图录|圖錄|蜕|级|阶/);
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(/[灵锻图录蜕级阶药宝装计]/);
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve the 109 Round 7 keys and their interpolations', () => {
   expect(ROUND7_KEYS).toHaveLength(109);
   expect(new Set(ROUND7_KEYS).size).toBe(109);

@@ -1,0 +1,241 @@
+.wd-fc-panel {
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 42%, var(--wd-line-2));
+  border-radius: 13px;
+  background:
+    linear-gradient(115deg, var(--wd-gold-soft), transparent 50%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.wd-fc-panel button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  color: inherit;
+  background: var(--wd-paper);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wd-fc-panel button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.wd-fc-panel .wd-fc-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.wd-fc-toggle svg {
+  color: var(--wd-gold);
+  flex: none;
+}
+
+.wd-fc-toggle strong {
+  flex: 1;
+  font: 700 16px var(--wd-serif);
+}
+
+.wd-fc-toggle span {
+  max-width: 36%;
+  color: var(--wd-ink-2);
+}
+
+.wd-fc-body,
+.wd-fc-plans,
+.wd-fc-sets,
+.wd-fc-slots,
+.wd-fc-card,
+.wd-fc-plan,
+.wd-fc-note {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wd-fc-body {
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.wd-fc-panel p {
+  margin: 0;
+}
+
+.wd-fc-row,
+.wd-fc-materials,
+.wd-fc-picks,
+.wd-fc-odds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.wd-fc-picks {
+  align-items: stretch;
+}
+
+.wd-fc-picks button {
+  flex: 1 1 auto;
+}
+
+.wd-fc-panel button[aria-pressed='true'] {
+  border-color: var(--wd-red);
+  background:
+    linear-gradient(var(--wd-red-soft), var(--wd-red-soft)), var(--wd-paper);
+  box-shadow: inset 0 0 0 1px var(--wd-red);
+}
+
+.wd-fc-picks button[aria-pressed='true'],
+.wd-fc-plan[aria-pressed='true'] strong {
+  color: var(--wd-red);
+  font-weight: 700;
+}
+
+.wd-fc-note {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--wd-gold);
+  background: var(--wd-paper);
+  border-radius: 3px 9px 9px 3px;
+}
+
+.wd-fc-row,
+.wd-fc-odds {
+  justify-content: space-between;
+}
+
+.wd-fc-panel .wd-fc-plan {
+  padding: 9px;
+  text-align: start;
+}
+
+.wd-fc-strip {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 6px;
+}
+
+.wd-fc-q0 {
+  --quality: #918579;
+}
+.wd-fc-q1 {
+  --quality: var(--wd-jade);
+}
+.wd-fc-q2 {
+  --quality: #4384bc;
+}
+.wd-fc-q3 {
+  --quality: #9961bd;
+}
+.wd-fc-q4 {
+  --quality: var(--wd-gold);
+}
+
+.wd-fc-strip span,
+.wd-fc-odds span::before {
+  background: var(--quality);
+}
+
+.wd-fc-odds span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+}
+
+.wd-fc-materials span {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--wd-paper-2);
+}
+
+.wd-fc-muted {
+  color: var(--wd-ink-2);
+}
+
+.wd-fc-short {
+  color: var(--wd-red);
+  font-weight: 600;
+}
+
+.wd-fc-lit {
+  color: var(--wd-jade);
+  font-weight: 700;
+}
+
+.wd-fc-lit svg {
+  display: inline;
+  vertical-align: text-bottom;
+  margin-inline-end: 3px;
+}
+
+.wd-fc-slots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wd-fc-card {
+  border: 1px solid var(--wd-line);
+  background: var(--wd-paper);
+  border-radius: 9px;
+  padding: 8px;
+}
+
+.wd-fc-costs {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--wd-paper);
+  text-align: center;
+}
+
+.wd-fc-costs :is(th, td) {
+  padding: 6px 3px;
+  border-bottom: 1px solid var(--wd-line);
+}
+
+.wd-fc-costs small {
+  display: block;
+  font-size: 11px;
+}
+
+.wd-fc-costs tbody tr:first-child {
+  color: var(--wd-jade);
+  background: var(--wd-jade-soft);
+}
+
+.wd-fc-costs tbody tr:last-child {
+  background: var(--wd-gold-soft);
+  font-weight: 700;
+}
+
+@container (min-width: 600px) {
+  .wd-fc-plans,
+  .wd-fc-sets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wd-fc-slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
