@@ -34,6 +34,7 @@ import CropArt from '../wendao/art/CropArt';
 import { WendaoPanelContext, useWendao } from '../wendao/store';
 import GardenAlmanacPanel from './GardenAlmanacPanel';
 import GardenWardCard from './GardenWardCard';
+import GardenBrewCard from './GardenBrewCard';
 import {
   Bar,
   CostChips,
@@ -457,6 +458,7 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
         </Button>
       </h4>
       <GardenWardCard sect={sect} now={now} busy={busy} act={act} />
+      <GardenBrewCard sect={sect} now={now} busy={busy} act={act} />
       <GardenAlmanacPanel sect={sect} busy={busy} act={act} />
       <div className='sc-plots'>
         {garden.plots.map((plot, index) => (

@@ -145,6 +145,7 @@ type View struct {
 	Garden         GardenView        `json:"garden"`
 	GardenAlmanac  GardenAlmanacView `json:"garden_almanac"`
 	GardenWard     *GardenWardView   `json:"garden_ward,omitempty"`
+	GardenBrew     *GardenBrewView   `json:"garden_brew,omitempty"`
 	Rare           map[string]int    `json:"rare"`
 	Daily          DailyView         `json:"daily"`
 	Officers       []OfficerSlotView `json:"officers"`
@@ -178,6 +179,7 @@ func (s *Sect) ViewForUser(userId int, now int64) View {
 	v := s.View(now)
 	if v.Founded {
 		v.AlchemyHearth = s.AlchemyHearthView(userId, now)
+		v.GardenBrew = s.GardenBrewView(userId, now)
 	}
 	return v
 }

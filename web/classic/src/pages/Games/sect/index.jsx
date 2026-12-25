@@ -418,6 +418,7 @@ const SectPage = () => {
           action === 'weekly_exam_claim' ||
           action === 'patrol_bounty' ||
           action === 'garden_ward' ||
+          action === 'garden_brew' ||
           action === 'unlock_sect_theme' ||
           action === 'set_sect_theme' ||
           action === 'upgrade_manual' ||
@@ -612,6 +613,7 @@ const SectPage = () => {
   const syncResetAt = Math.max(
     expiredResetAt,
     expiredUTCReset(sect?.garden_ward?.day, now),
+    expiredUTCReset(sect?.garden_brew?.day, now),
     tab === 'disciples' && dailyExpired(sect?.mentor_teaching, now)
       ? sect.mentor_teaching.reset_at
       : 0,

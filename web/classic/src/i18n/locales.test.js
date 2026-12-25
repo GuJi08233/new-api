@@ -6299,3 +6299,29 @@ test('Aquarium covers all seven locales, including water tools and spoken clues'
     }
   }
 });
+
+test('Garden Brew has 63 localized strings with no source-language leakage', () => {
+  const prefix = 'wendao.gardenBrew.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      expect(value.trim().length, `${lang} · ${key}`).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), `${lang} · ${key}`).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').replace(/\bUTC\b/g, '');
+      if (!lang.startsWith('zh-')) {
+        expect(text, `${lang} · ${key}`).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(text, `${lang} · ${key}`).toMatch(/[ぁ-んァ-ン]/);
+      }
+    }
+  }
+});

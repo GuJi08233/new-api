@@ -215,6 +215,13 @@ type Sect struct {
 	// 最近一次驱护的 UTC 日期独立于短期请求收据。徽章从永久次数推算。
 	GardenWardLast  *GardenWardReport `json:"garden_ward_last,omitempty"`
 	GardenWardCount int               `json:"garden_ward_count,omitempty"`
+	// GardenBrew keeps only the public daily prefix. The target is derived from
+	// the player id and UTC date and is never persisted before the puzzle ends.
+	GardenBrewDay      string             `json:"garden_brew_day,omitempty"`
+	GardenBrewDone     bool               `json:"garden_brew_done,omitempty"`
+	GardenBrewAttempts []GardenBrewRecord `json:"garden_brew_attempts,omitempty"`
+	GardenBrewReward   *GardenBrewReward  `json:"garden_brew_reward,omitempty"`
+	GardenBrewCount    int                `json:"garden_brew_count,omitempty"`
 	// Daily 是今天的功课。主角身份、洞府和当日契约决定的抽取条件不存档。
 	Daily          Daily `json:"daily"`
 	hasHero        bool
@@ -432,6 +439,7 @@ func (s *Sect) normalize() error {
 		}
 	}
 	s.normalizeGarden()
+	s.normalizeGardenBrew()
 	return nil
 }
 
@@ -804,8 +812,12 @@ type Action struct {
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
 	// 畦田和药剂都从 0 编号，缺省或 null 表示尚未选择。
-	Bed  *int `json:"bed,omitempty"`
-	Ward *int `json:"ward,omitempty"`
+	Bed    *int   `json:"bed,omitempty"`
+	Ward   *int   `json:"ward,omitempty"`
+	Ratios []*int `json:"ratios,omitempty"`
+	// UserID is supplied by the controller and deliberately excluded from saves
+	// and receipt payloads. It is part of the daily deterministic puzzle key.
+	UserID int `json:"-"`
 	// ExpectedDay 沿用对应视图的日期。灵泉按游戏中心日期，传功、游学、游商、温养、论道、温书、护园与功德碑按 UTC 换日。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Tier        int    `json:"tier,omitempty"`
@@ -857,6 +869,9 @@ func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "garden_ward" {
 		return s.gardenWard(a, now)
+	}
+	if a.Type == "garden_brew" {
+		return s.gardenBrew(a, now)
 	}
 	// 旧客户端可省略任意一项；显式传入空编号或零阶段也必须校验。
 	if a.Type == "expedition_step" && (a.RunId != nil || a.ExpectedStage != nil) {

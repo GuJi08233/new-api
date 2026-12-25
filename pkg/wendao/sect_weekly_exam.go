@@ -87,7 +87,7 @@ func (sv *Save) recordWeeklyExam(action string, events []Ev, now int64) {
 	switch action {
 	case "harvest", "harvest_all":
 		subject, count = examGarden, countEvs(events, "harvest")
-	case "garden_ward":
+	case "garden_ward", "garden_brew":
 		subject = examGarden
 	case "tome_study", "disciple_study":
 		subject = examStudy

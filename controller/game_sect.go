@@ -3,6 +3,8 @@ package controller
 import (
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 // 宗门是问道的经营板块：宗门存在玩家的局外存档(model.GameSave)里，产出与修炼由服务端按时间结算，所有经营
@@ -167,6 +170,61 @@ func loadWendaoSave(userId int) (*wendao.Save, error) {
 	return wendao.ParseSave(data)
 }
 
+// decodeGardenBrewAction is deliberately stricter than the legacy shared
+// sect decoder. The brew puzzle has a small, closed input surface, so aliases,
+// duplicate keys and trailing documents must all be rejected before a receipt
+// is admitted.
+func decodeGardenBrewAction(raw []byte) (wendao.Action, bool) {
+	var fields map[string]json.RawMessage
+	if common.Unmarshal(raw, &fields) != nil || len(fields) == 0 {
+		return wendao.Action{}, false
+	}
+	count := 0
+	gjson.ParseBytes(raw).ForEach(func(_, _ gjson.Result) bool {
+		count++
+		return count <= len(fields)
+	})
+	if count != len(fields) {
+		return wendao.Action{}, false
+	}
+	allowed := map[string]bool{"action": true, "type": true, "expected_day": true, "request_id": true, "ratios": true}
+	for key := range fields {
+		if !allowed[key] {
+			return wendao.Action{}, false
+		}
+	}
+	var action, typ string
+	if value, ok := fields["action"]; ok {
+		if common.GetJsonType(value) != "string" || common.Unmarshal(value, &action) != nil || action != "garden_brew" {
+			return wendao.Action{}, false
+		}
+	}
+	if value, ok := fields["type"]; ok {
+		if common.GetJsonType(value) != "string" || common.Unmarshal(value, &typ) != nil || typ != "garden_brew" {
+			return wendao.Action{}, false
+		}
+	}
+	if action == "" && typ == "" || action != "" && typ != "" && action != typ {
+		return wendao.Action{}, false
+	}
+	var expectedDay, requestID string
+	var ratios []*int
+	if common.GetJsonType(fields["expected_day"]) != "string" || common.Unmarshal(fields["expected_day"], &expectedDay) != nil || expectedDay == "" ||
+		common.GetJsonType(fields["request_id"]) != "string" || common.Unmarshal(fields["request_id"], &requestID) != nil || strings.TrimSpace(requestID) == "" ||
+		common.Unmarshal(fields["ratios"], &ratios) != nil || len(ratios) != 3 {
+		return wendao.Action{}, false
+	}
+	for _, ratio := range ratios {
+		if ratio == nil || *ratio < 1 || *ratio > 8 {
+			return wendao.Action{}, false
+		}
+	}
+	if ratios[0] == nil || ratios[1] == nil || ratios[2] == nil || *ratios[0]+*ratios[1]+*ratios[2] != 10 {
+		return wendao.Action{}, false
+	}
+	return wendao.Action{Type: "garden_brew", ExpectedDay: expectedDay, RequestId: requestID, Ratios: ratios}, true
+}
+
 // ensureStorehouse 在还没有储物处时给主角一个(散修的储物处：没有主殿与弟子)。开宗立派另走 path 接口。
 func ensureStorehouse(save *wendao.Save, now int64) error {
 	if save.Sect != nil {
@@ -191,7 +249,8 @@ func actSect(c *gin.Context) {
 		Action string `json:"action"`
 		Type   string `json:"type"`
 	}
-	if decodeGameRequest(c, &raw) != nil || common.Unmarshal(raw, &selector) != nil {
+	bodyBytes, readErr := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, gameRequestMaxBytes))
+	if readErr != nil || common.Unmarshal(bodyBytes, &raw) != nil || common.Unmarshal(raw, &selector) != nil {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -211,6 +270,7 @@ func actSect(c *gin.Context) {
 		Ward          json.RawMessage `json:"ward"`
 		RunId         json.RawMessage `json:"run_id"`
 		ExpectedStage json.RawMessage `json:"expected_stage"`
+		Ratios        json.RawMessage `json:"ratios"`
 	}
 	if weeklyExam {
 		if common.Unmarshal(raw, &claim) != nil || claim.Tier == nil || *claim.Tier < 0 ||
@@ -229,7 +289,8 @@ func actSect(c *gin.Context) {
 	study := req.Type == "disciple_study" || selector.Type == "disciple_study"
 	patrolBounty := req.Type == "patrol_bounty" || selector.Type == "patrol_bounty"
 	gardenWard := req.Type == "garden_ward" || selector.Type == "garden_ward"
-	typedAction := meritStipend || study || patrolBounty || gardenWard || weeklyExam
+	gardenBrew := req.Type == "garden_brew" || selector.Type == "garden_brew"
+	typedAction := meritStipend || study || patrolBounty || gardenWard || gardenBrew || weeklyExam
 	if typedAction && req.Type == "" {
 		req.Type = selector.Type
 	}
@@ -243,6 +304,14 @@ func actSect(c *gin.Context) {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
 		}
+	}
+	if gardenBrew {
+		strict, ok := decodeGardenBrewAction(raw)
+		if !ok {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		req = strict
 	}
 	team := req.Team
 	if study {
@@ -259,7 +328,7 @@ func actSect(c *gin.Context) {
 		req.Choice = *body.Choice
 	}
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty || gardenWard
+	dailyWithReceipt := haggle || req.Type == "hearth_tune" || req.Type == "dao_riddle" || req.Type == "tome_study" || meritStipend || patrolBounty || gardenWard || gardenBrew
 	needReceipt := weeklyExam || dailyWithReceipt || req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || study || req.Type == "almanac_claim" || req.Type == "tome_milestone_claim"
 	if (req.Type == "dao_riddle" && body.Choice == nil) || (needReceipt && strings.TrimSpace(req.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -304,6 +373,12 @@ func actSect(c *gin.Context) {
 			Ward        *int   `json:"ward"`
 			ExpectedDay string `json:"expected_day"`
 		}{req.Type, req.Bed, req.Ward, req.ExpectedDay}
+	} else if gardenBrew {
+		sumPayload = struct {
+			Action      string `json:"action"`
+			ExpectedDay string `json:"expected_day"`
+			Ratios      []*int `json:"ratios"`
+		}{req.Type, req.ExpectedDay, req.Ratios}
 	}
 	sum, err := wendaoRequestSum("sect", sumPayload)
 	if err != nil {
@@ -311,12 +386,16 @@ func actSect(c *gin.Context) {
 		return
 	}
 	// 藏经阁与巡山令的独立收据也需要原始编号，编号本身不参与请求摘要。
-	if req.Type == "tome_study" || req.Type == "tome_milestone_claim" || patrolBounty {
+	if req.Type == "tome_study" || req.Type == "tome_milestone_claim" || patrolBounty || gardenBrew {
 		req.RequestId = requestId
 	}
 	userId := c.GetInt("id")
+	if gardenBrew {
+		req.UserID = userId
+	}
 	var now int64
 	var examReceipt *wendao.WeeklyExamReceipt
+	var brewReceipt *wendao.GardenBrewResult
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
@@ -345,6 +424,12 @@ func actSect(c *gin.Context) {
 					current = save
 					examReceipt = save.Receipt(requestId).WeeklyExam
 				}
+				if gardenBrew && errors.Is(err, wendao.ErrReplayed) {
+					current = save
+					if receipt := save.GardenBrewReceipt(requestId); receipt != nil {
+						brewReceipt = receipt.GardenBrew
+					}
+				}
 				return err
 			}
 			if err := ensureStorehouse(save, now); err != nil {
@@ -358,7 +443,7 @@ func actSect(c *gin.Context) {
 			}
 			// 主角的闭关修为跟宗门一起结算，只经营宗门不会让主角的离线修为超过上限白白浪费。
 			save.TickHero(now)
-			if weeklyExam || meritStipend || study || patrolBounty || gardenWard {
+			if weeklyExam || meritStipend || study || patrolBounty || gardenWard || gardenBrew {
 				// 已成功的重放由上面处理。新请求不能早于存档心跳、修炼或宗门结算。
 				if err := advanceWendaoActivityClock(save, now); err != nil {
 					return err
@@ -408,6 +493,19 @@ func actSect(c *gin.Context) {
 			if err != nil {
 				return err
 			}
+			if gardenBrew {
+				result := save.Sect.GardenBrewResultForReceipt(userId, now)
+				if result == nil {
+					return wendao.ErrStaleState
+				}
+				receipt := save.Receipt(requestId)
+				if receipt == nil {
+					return wendao.ErrStaleState
+				}
+				receipt.GardenBrew = result
+				receipt.GardenBrewEvents = slices.Clone(evs)
+				brewReceipt = result
+			}
 			if patrolBounty {
 				s.PatrolRequestSum = sum
 			}
@@ -442,6 +540,11 @@ func actSect(c *gin.Context) {
 				}
 			}
 			current = save
+			if gardenBrew {
+				if receipt := save.GardenBrewReceipt(requestId); receipt != nil {
+					brewReceipt = receipt.GardenBrew
+				}
+			}
 			return nil
 		})
 	})
@@ -459,14 +562,14 @@ func actSect(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		respondSectManagement(c, save, now, nil, true, examReceipt)
+		respondSectManagement(c, save, now, nil, true, examReceipt, brewReceipt)
 		return
 	}
 	if err != nil {
 		respondSectError(c, err)
 		return
 	}
-	respondSectManagement(c, current, now, evs, false, examReceipt)
+	respondSectManagement(c, current, now, evs, false, examReceipt, brewReceipt)
 }
 
 func sectTournamentView(session *model.GameSession, state *sectTournamentState) gin.H {

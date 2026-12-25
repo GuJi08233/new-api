@@ -33,7 +33,7 @@ func sectOccupiedDisciples(save *wendao.Save, sessions []*model.GameSession) ([]
 }
 
 // respondSectManagement 让同步与下院操作使用同一视图，出战占用只是提示，写操作仍在存档锁内重新判断。
-func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool, exam *wendao.WeeklyExamReceipt) {
+func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events []wendao.Ev, replayed bool, exam *wendao.WeeklyExamReceipt, brew ...*wendao.GardenBrewResult) {
 	userId := c.GetInt("id")
 	if replayed {
 		if err := previewSectManagement(userId, save, now); err != nil {
@@ -49,6 +49,9 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 	answer := gin.H{"sect": nil, "standing": save.PathView(gameCenterDay()), "outposts": view, "lineage": lineage, "events": events}
 	if exam != nil {
 		answer["weekly_exam_receipt"] = exam
+	}
+	if len(brew) > 0 && brew[0] != nil {
+		answer["garden_brew_result"] = brew[0]
 	}
 	if replayed {
 		answer["replayed"] = true
@@ -82,6 +85,9 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		// 宗门视图只知道宗门结算时间。存档心跳或主角修炼领先时也要收起护园入口。
 		if sect.GardenWard != nil && (now < save.Seen || (save.Hero != nil && now < save.Hero.Last)) {
 			sect.GardenWard.ClockStale = true
+		}
+		if sect.GardenBrew != nil && (now < save.Seen || (save.Hero != nil && now < save.Hero.Last)) {
+			sect.GardenBrew.ClockStale = true
 		}
 		// 没有主角的旧宗门也能远征，此时没有下院视图可供页面读取占用名单。
 		sect.Expedition.Busy = busy

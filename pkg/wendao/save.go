@@ -77,6 +77,7 @@ type Save struct {
 	// 通用窗口淘汰的古碑与罗盘收据保留至次日 UTC 结束，每种玩法每天最多四张。
 	RealmCompassArchive []Receipt `json:"realm_compass_archive,omitempty"`
 	SteleCipherArchive  []Receipt `json:"stele_cipher_archive,omitempty"`
+	GardenBrewArchive   []Receipt `json:"garden_brew_archive,omitempty"`
 	// Seen 是最近一次可见页面心跳；Back 是这一次长时间离开后回来的结算说明，见 Resume。
 	Seen int64         `json:"seen,omitempty"`
 	Back *ReturnReport `json:"back,omitempty"`

@@ -38,6 +38,8 @@ type Receipt struct {
 	SteleCipherEvents    []Ev                  `json:"stele_cipher_events,omitempty"`
 	RealmCompass         *RealmCompassResult   `json:"realm_compass,omitempty"`
 	RealmCompassEvents   []Ev                  `json:"realm_compass_events,omitempty"`
+	GardenBrew           *GardenBrewResult     `json:"garden_brew,omitempty"`
+	GardenBrewEvents     []Ev                  `json:"garden_brew_events,omitempty"`
 	TravelLoot           *TravelLoot           `json:"travel_loot,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
@@ -109,15 +111,32 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
 	case r.RealmCompass != nil:
 		s.RealmCompassArchive = append(s.RealmCompassArchive, *r)
+	case r.GardenBrew != nil:
+		s.GardenBrewArchive = append(s.GardenBrewArchive, *r)
 	}
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive} {
+	for _, archive := range [][]Receipt{s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive} {
 		for i := range archive {
 			if archive[i].Id == id {
 				return &archive[i]
 			}
+		}
+	}
+	return nil
+}
+
+// GardenBrewReceipt returns a daily puzzle receipt even after the common LRU
+// window has evicted it. The daily archive is retained through the following
+// UTC day so an offline response can be replayed without spending a new trial.
+func (s *Save) GardenBrewReceipt(id string) *Receipt {
+	if r := s.Receipt(id); r != nil && r.GardenBrew != nil {
+		return r
+	}
+	for i := range s.GardenBrewArchive {
+		if s.GardenBrewArchive[i].Id == id {
+			return &s.GardenBrewArchive[i]
 		}
 	}
 	return nil
@@ -138,6 +157,7 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	expired := func(r Receipt) bool { return r.At/86400 < yesterday }
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
+	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
 	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。
 	kept := 0
 	var conflict error

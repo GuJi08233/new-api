@@ -1,0 +1,275 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+.sc-brew {
+  container-type: inline-size;
+  contain: layout style;
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0 0, var(--wd-gold-soft, #b07a2221), transparent 65%),
+    var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sc-brew-head,
+.sc-brew-summary,
+.sc-brew-result,
+.sc-brew-history li,
+.sc-brew-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sc-brew-head,
+.sc-brew-summary,
+.sc-brew-result {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.sc-brew h4,
+.sc-brew h5,
+.sc-brew p {
+  margin: 0;
+}
+
+.sc-brew h4 {
+  font: 700 19px/1.35 var(--wd-serif, serif);
+}
+
+.sc-brew h5 {
+  font-size: 15px;
+}
+
+.sc-brew-head p,
+.sc-brew-summary span,
+.sc-brew-history p,
+.sc-brew-history-ratios {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 13px;
+}
+
+.sc-brew-head strong,
+.sc-brew .is-valid,
+.sc-brew .is-matched,
+.sc-brew .is-heat-0 {
+  color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-brew .is-invalid,
+.sc-brew .is-heat--1 {
+  color: var(--wd-red, #b23a2a);
+}
+
+.sc-brew-ingredients {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-brew-ingredient {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--wd-paper, #f5f0e5) 82%, var(--wd-jade-soft, #3d7a5a1f));
+}
+
+.sc-brew-element {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--wd-jade-soft, #3d7a5a1f);
+  font-weight: 700;
+}
+
+.sc-brew-element.is-element-0 { color: #a37731; }
+.sc-brew-element.is-element-1 { color: #4d8751; }
+.sc-brew-element.is-element-2 { color: #4b78a3; }
+.sc-brew-element.is-element-3 { color: #bb5834; }
+.sc-brew-element.is-element-4 { color: #81735c; }
+
+.sc-brew-ingredient label {
+  font-weight: 600;
+}
+
+.sc-brew-ingredient input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-brew-adjust {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sc-brew button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 10px;
+  background: var(--wd-paper, #f5f0e5);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sc-brew button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.sc-brew button:focus-visible {
+  outline: 2px solid var(--wd-ink, #2b2824);
+  outline-offset: 2px;
+}
+
+.sc-brew .sc-brew-submit {
+  border-color: transparent;
+  background: var(--wd-red-btn, #b23a2a);
+  color: var(--wd-on-red, #fdfaf3);
+  font-weight: 600;
+}
+
+.sc-brew-history {
+  border-top: 1px solid var(--wd-line, #d4c8af);
+  padding-top: 10px;
+}
+
+.sc-brew-history ol {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+
+.sc-brew-history li {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.sc-brew-heat-list {
+  display: flex;
+  flex: 1 1 190px;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+
+.sc-brew-heat-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.sc-brew-history em {
+  color: var(--wd-gold, #a96e1c);
+  font-size: 12px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.sc-brew-badges {
+  flex-wrap: wrap;
+  justify-content: space-around;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--wd-line, #d4c8af);
+  list-style: none;
+}
+
+.sc-brew-badges li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-brew-badges li.is-earned {
+  background: var(--wd-gold-soft, #b07a2221);
+  color: var(--wd-ink, #2b2824);
+  font-weight: 600;
+}
+
+.sc-brew-badges li.is-earned svg {
+  color: var(--wd-gold, #b07a22);
+}
+
+@media (hover: hover) {
+  .sc-brew button:enabled:hover {
+    border-color: var(--wd-jade, #3d7a5a);
+  }
+}
+
+@container (max-width: 420px) {
+  .sc-brew-ingredients {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-brew-ingredient {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    justify-items: start;
+    column-gap: 9px;
+  }
+
+  .sc-brew-element {
+    grid-row: span 2;
+  }
+
+  .sc-brew-ingredient input,
+  .sc-brew-adjust {
+    grid-column: 2 / -1;
+  }
+
+  .sc-brew-ingredient input {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-brew * {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .sc-brew * {
+  transition: none;
+}
