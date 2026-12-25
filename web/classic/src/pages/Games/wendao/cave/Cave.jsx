@@ -46,6 +46,8 @@ import Beasts from './Beasts';
 import CaveIncenseCard from './CaveIncenseCard';
 import Forge from './Forge';
 import Furnace from './Furnace';
+import GearSetCodexPanel from './GearSetCodexPanel';
+import { gearSetView } from './gear_set_codex';
 import HeartMirrorCard from './HeartMirrorCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
@@ -72,7 +74,8 @@ const Rooms = React.memo(function Rooms({ info, hero, res, busy, act }) {
     <div className='cv-rooms'>
       {cave.rooms.map((room) => {
         const Icon = ROOM_ICONS[room];
-        const level = hero.cave[room] || 0;
+        const rawLevel = hero.cave?.[room];
+        const level = Number.isInteger(rawLevel) && rawLevel > 0 ? rawLevel : 0;
         const next = level + 1;
         const maxed = level >= cave.max_level;
         const capped = !maxed && next > hero.room_cap;
@@ -467,7 +470,7 @@ const CaveHeader = React.memo(function CaveHeader({
         className={`cv-hero-art is-theme-${activeTheme}`}
         data-cave-theme={activeTheme}
       >
-        <CaveArt levels={hero.cave} theme={activeTheme} />
+        <CaveArt levels={hero.cave ?? undefined} theme={activeTheme} />
       </div>
       {hero.array_tuning && (
         <ArrayTuningCard
@@ -650,6 +653,9 @@ const Cave = ({
           busy={busy}
           act={act}
         />
+      )}
+      {view === 'forge' && info.equip && (
+        <GearSetCodexPanel {...gearSetView({ hero, rules: info.equip, res })} />
       )}
       {view === 'forge' && (
         <Forge

@@ -23,47 +23,23 @@ For commercial licensing, please contact support@quantumnous.com
  */
 
 import {
+  EQUIP_SET_RULES as SET_RULES,
+  EQUIP_SLOTS as ARTIFACT_COMPARE_SLOTS,
+  GEAR_AFFIX_COUNTS as AFFIX_COUNTS,
+  GEAR_MOD_CAPS as CAPS,
+  computeGearScore as artifactGearScore,
   gearAffixWeight,
+  gearInteger as safeInt,
+  gearModsMap,
+  indexGearBag,
   MAX_GEAR_ENHANCE as MAX_ENHANCE,
   scaleGearVal,
 } from '../cave/text';
 
-export const ARTIFACT_COMPARE_SLOTS = [
-  'weapon_charm',
-  'robe',
-  'pendant',
-  'boots',
-];
+export { ARTIFACT_COMPARE_SLOTS, artifactGearScore };
 
 const MAX_QUALITY = 4;
 const ELEMENTS = 5;
-const CAPS = {
-  damage: 300,
-  speed: 300,
-  haste: 80,
-  pierce: 5,
-  regen: 300,
-  vigor: 500,
-  dodge: 80,
-  focus: 80,
-  reach: 300,
-  ward: 5,
-};
-const ENCHANTS = {
-  edge: { damage: 6 },
-  swift: { speed: 6 },
-  spirit: { regen: 10 },
-  guard: { vigor: 18 },
-  haste: { haste: 5 },
-  focus: { focus: 5 },
-};
-const SET_RULES = [
-  { two: { damage: 8, pierce: 1 }, four: { damage: 16, pierce: 1, reach: 15 } },
-  { two: { vigor: 25, regen: 20 }, four: { vigor: 50, regen: 40, ward: 1 } },
-  { two: { focus: 8, regen: 25 }, four: { focus: 14, regen: 45, dodge: 8 } },
-  { two: { damage: 10, haste: 8 }, four: { damage: 18, haste: 14, speed: 8 } },
-  { two: { vigor: 30, ward: 1 }, four: { vigor: 60, ward: 1, dodge: 10 } },
-];
 const BUILD_RULES = [
   {
     key: 'burst',
@@ -81,7 +57,6 @@ const BUILD_RULES = [
     target: { regen: 100, focus: 32, haste: 20, speed: 24 },
   },
 ];
-const AFFIX_COUNTS = [1, 2, 2, 3, 3];
 const AFFIX_MIN_QUALITY = {
   damage: 0,
   vigor: 0,
@@ -95,23 +70,10 @@ const AFFIX_MIN_QUALITY = {
   ward: 2,
 };
 
-const safeInt = (value, fallback = 0) => {
-  const number = Number(value);
-  return Number.isSafeInteger(number) ? number : fallback;
-};
-
 const clamp = (value, cap) => Math.min(cap, Math.max(0, safeInt(value)));
 
 export function scaleArtifactValue(value, enhance = 0) {
   return scaleGearVal(value, safeInt(enhance));
-}
-
-function enchantMods(gear, rules) {
-  const key = gear.enchant;
-  if (!Object.hasOwn(ENCHANTS, key)) return null;
-  return (
-    rules?.enchants?.find((item) => item.key === key)?.mods ?? ENCHANTS[key]
-  );
 }
 
 function addCappedMods(target, source) {
@@ -124,16 +86,7 @@ function addCappedMods(target, source) {
 export function artifactGearMods(gear, rules) {
   const result = {};
   if (!gear) return result;
-  const enhance = safeInt(gear.enhance);
-  addCappedMods(result, {
-    [gear.base?.stat]: scaleArtifactValue(gear.base?.val, enhance),
-  });
-  for (const affix of Array.isArray(gear.affixes) ? gear.affixes : []) {
-    addCappedMods(result, {
-      [affix?.stat]: scaleArtifactValue(affix?.val, enhance),
-    });
-  }
-  addCappedMods(result, enchantMods(gear, rules));
+  addCappedMods(result, gearModsMap(gear, rules));
   return result;
 }
 
@@ -142,26 +95,6 @@ function modsScore(mods) {
     (score, [stat, value]) => score + safeInt(value) * gearAffixWeight(stat),
     0,
   );
-}
-
-export function artifactGearScore(gear, rules) {
-  if (!gear) return 0;
-  const supplied = safeInt(gear.score);
-  if (supplied > 0) return supplied;
-  const quality = Math.min(MAX_QUALITY, Math.max(0, safeInt(gear.quality)));
-  const enhance = Math.min(MAX_ENHANCE, Math.max(0, safeInt(gear.enhance)));
-  let score = (quality + 1) * 20 + enhance * (15 + quality * 5);
-  score +=
-    scaleArtifactValue(gear.base?.val, enhance) *
-    gearAffixWeight(gear.base?.stat);
-  for (const affix of Array.isArray(gear.affixes) ? gear.affixes : []) {
-    score +=
-      scaleArtifactValue(affix?.val, enhance) * gearAffixWeight(affix?.stat);
-  }
-  if (Object.hasOwn(ENCHANTS, gear.enchant)) {
-    score += safeInt(rules?.enchant_score, 18);
-  }
-  return score;
 }
 
 function summaryFor(byId, equippedIds, rules) {
@@ -186,7 +119,9 @@ function summaryFor(byId, equippedIds, rules) {
   const setMods = {};
   counts.forEach((count, element) => {
     if (count < 2) return;
-    const rule = rules?.sets?.find((item) => item.element === element);
+    const rule = Array.isArray(rules?.sets)
+      ? rules.sets.find((item) => item?.element === element)
+      : null;
     for (const pieces of [2, 4]) {
       if (count < pieces) continue;
       const key = pieces === 2 ? 'two' : 'four';
@@ -205,7 +140,8 @@ function validAffixCount(gear) {
   return (Array.isArray(gear?.affixes) ? gear.affixes : []).filter(
     (affix) =>
       safeInt(affix?.val) > 0 &&
-      Object.hasOwn(AFFIX_MIN_QUALITY, affix?.stat) &&
+      typeof affix?.stat === 'string' &&
+      Object.hasOwn(AFFIX_MIN_QUALITY, affix.stat) &&
       quality >= AFFIX_MIN_QUALITY[affix.stat],
   ).length;
 }
@@ -318,14 +254,7 @@ function delta(a, b) {
 }
 
 export function compareArtifact(hero, candidateId, info) {
-  const bag = Array.isArray(hero?.gear_bag) ? hero.gear_bag : [];
-  const byId = new Map();
-  for (const gear of bag) {
-    // gearByID returns the first matching item. Zero is an empty slot.
-    if (Number.isSafeInteger(gear?.id) && gear.id > 0 && !byId.has(gear.id)) {
-      byId.set(gear.id, gear);
-    }
-  }
+  const byId = indexGearBag(hero?.gear_bag);
   const item = byId.get(candidateId);
   const candidate = ARTIFACT_COMPARE_SLOTS.includes(item?.slot) ? item : null;
   const currentSummary = summaryFor(byId, hero?.equip, info?.equip);

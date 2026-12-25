@@ -17,39 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { computeGearScore, gearAffixWeight, gearModsMap } from '../cave/text';
+import {
+  EQUIP_SET_RULES as SETS,
+  EQUIP_SLOTS as BUILD_SLOTS,
+  GEAR_MOD_CAPS as CAPS,
+  computeGearScore as workbenchGearScore,
+  gearAffixWeight,
+  gearModsMap,
+  indexGearBag,
+} from '../cave/text';
 
-export const BUILD_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
+export { BUILD_SLOTS, workbenchGearScore };
 export const PRESET_SLOTS = [0, 1, 2];
 
-// Hero-only previews use the same defaults as EquipRulesOf. The page supplies info.equip.
-const SETS = [
-  { two: { damage: 8, pierce: 1 }, four: { damage: 16, pierce: 1, reach: 15 } },
-  { two: { vigor: 25, regen: 20 }, four: { vigor: 50, regen: 40, ward: 1 } },
-  { two: { focus: 8, regen: 25 }, four: { focus: 14, regen: 45, dodge: 8 } },
-  { two: { damage: 10, haste: 8 }, four: { damage: 18, haste: 14, speed: 8 } },
-  { two: { vigor: 30, ward: 1 }, four: { vigor: 60, ward: 1, dodge: 10 } },
-];
-const ENCHANTS = {
-  edge: { damage: 6 },
-  swift: { speed: 6 },
-  spirit: { regen: 10 },
-  guard: { vigor: 18 },
-  haste: { haste: 5 },
-  focus: { focus: 5 },
-};
-const CAPS = {
-  damage: 300,
-  speed: 300,
-  haste: 80,
-  pierce: 5,
-  regen: 300,
-  vigor: 500,
-  dodge: 80,
-  focus: 80,
-  reach: 300,
-  ward: 5,
-};
 const ELEMENTS = { baihu: 0, lu: 1, gui: 2, que: 3, yuan: 4 };
 
 const AWAKEN_PCT = [0, 12, 25, 40];
@@ -145,16 +125,6 @@ function buildStyle(mods, resonance) {
   return 'balanced';
 }
 
-// GearView.score already includes the enchant. Use the same fallback for the
-// bag selector and the total when a gear entry only has its raw affixes.
-export function workbenchGearScore(gear, rules) {
-  if (Number.isSafeInteger(gear.score) && gear.score > 0) return gear.score;
-  const bonus = ENCHANTS[gear.enchant]
-    ? statValue(rules?.enchant_score, 18)
-    : 0;
-  return computeGearScore(gear) + bonus;
-}
-
 // equip is a complete slot -> ID replacement. A missing field in a saved
 // preset means an empty slot, including beast 0 (Go omitempty).
 export function evaluateBuild(hero, candidate = {}, info = {}) {
@@ -163,9 +133,7 @@ export function evaluateBuild(hero, candidate = {}, info = {}) {
     : null;
   const choice = preset ?? candidate;
   const ids = choice.equip ?? (preset ? {} : hero.equip);
-  const gearById = new Map(
-    (hero.gear_bag || []).map((gear) => [gear.id, gear]),
-  );
+  const gearById = indexGearBag(hero.gear_bag);
   const equip = {};
   const mods = {};
   const counts = SETS.map(() => 0);
@@ -175,26 +143,28 @@ export function evaluateBuild(hero, candidate = {}, info = {}) {
     const gear = gearById.get(ids?.[slot]);
     if (!gear || gear.slot !== slot) continue;
     equip[slot] = gear.id;
-    if (counts[gear.element] !== undefined) counts[gear.element]++;
-    addMods(mods, gearModsMap(gear));
-    score += workbenchGearScore(gear, rules);
-    if (gear.enchant) {
-      const enchant =
-        rules?.enchants?.find((rule) => rule.key === gear.enchant)?.mods ??
-        ENCHANTS[gear.enchant];
-      addMods(mods, enchant);
+    if (
+      Number.isInteger(gear.element) &&
+      gear.element >= 0 &&
+      gear.element < counts.length
+    ) {
+      counts[gear.element]++;
     }
+    addMods(mods, gearModsMap(gear, rules));
+    score += workbenchGearScore(gear, rules);
   }
   const sets = [];
   const setMods = {};
   for (const [element, count] of counts.entries()) {
     if (count < 2) continue;
-    const rule =
-      rules?.sets?.find((item) => item.element === element) ?? SETS[element];
+    const rule = Array.isArray(rules?.sets)
+      ? rules.sets.find((item) => item?.element === element)
+      : null;
     for (const pieces of [2, 4]) {
       if (count < pieces) continue;
       sets.push({ element, pieces });
-      addMods(setMods, pieces === 2 ? rule.two : rule.four);
+      const key = pieces === 2 ? 'two' : 'four';
+      addMods(setMods, rule?.[key] ?? SETS[element][key]);
     }
   }
   for (const [key, value] of Object.entries(setMods)) {

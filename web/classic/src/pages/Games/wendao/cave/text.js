@@ -76,6 +76,12 @@ export function roomEffect(t, info, room, level) {
   }
 }
 
+// forge.go refineEdgeStep 规定锋路每 5 级提升一次，旧规则缺值时沿用。
+const refineEdgeStep = (rules) =>
+  Number.isSafeInteger(rules.edge_step) && rules.edge_step > 0
+    ? rules.edge_step
+    : 5;
+
 // 法宝的祭炼路数：命加生命，御加开战护体，锋每几级加一点力量。
 export const getRefineKindText = (t, rules) => ({
   vital: { name: t('命'), desc: t('每级最大生命 +{{n}}', { n: rules.hp }) },
@@ -85,7 +91,7 @@ export const getRefineKindText = (t, rules) => ({
   },
   edge: {
     name: t('锋'),
-    desc: t('每 {{n}} 级开战力量 +1', { n: rules.edge_step }),
+    desc: t('每 {{n}} 级开战力量 +1', { n: refineEdgeStep(rules) }),
   },
 });
 
@@ -96,9 +102,11 @@ export function refineEffect(t, rules, kind, level) {
     case 'guard':
       return t('开战护体 +{{n}}', { n: rules.block * level });
     case 'edge': {
-      const n = Math.floor(level / rules.edge_step);
-      const left = rules.edge_step - (level % rules.edge_step);
-      if (level >= rules.steps.length) return t('开战力量 +{{n}}', { n });
+      const step = refineEdgeStep(rules);
+      const n = Math.floor(level / step);
+      const left = step - (level % step);
+      if (level >= (rules.steps?.length ?? 10))
+        return t('开战力量 +{{n}}', { n });
       return t('开战力量 +{{n}}（再祭炼 {{left}} 级 +1）', { n, left });
     }
     default:
@@ -174,12 +182,12 @@ export function gradeOdds(score, rules) {
 
 // 单收只看当前库存。批收时同一丹方共用余量，随机品级可能让后面的炉子放不下。
 export function furnaceClaims(hero, rules, now) {
-  const maxStack = rules.max_stack ?? 99;
+  const maxStack = rules?.max_stack ?? 99;
   const planned = new Map();
   let readyCount = 0;
   let uncertain = false;
   const brews = (hero.furnaces || []).map((brew) => {
-    const recipe = rules.recipes.find((r) => r.id === brew.recipe);
+    const recipe = rules?.recipes?.find((r) => r.id === brew.recipe);
     const canStoke =
       !brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to;
     const claim = { brew, recipe, canStoke, blocked: [] };
@@ -340,33 +348,88 @@ export const getEquipCatalystText = (t) => ({
   lotus: { name: t('七彩莲'), desc: t('大幅提升灵宝与仙器概率') },
 });
 
+export const EQUIP_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
+export const EQUIP_SET_RULES = [
+  { two: { damage: 8, pierce: 1 }, four: { damage: 16, pierce: 1, reach: 15 } },
+  { two: { vigor: 25, regen: 20 }, four: { vigor: 50, regen: 40, ward: 1 } },
+  { two: { focus: 8, regen: 25 }, four: { focus: 14, regen: 45, dodge: 8 } },
+  { two: { damage: 10, haste: 8 }, four: { damage: 18, haste: 14, speed: 8 } },
+  { two: { vigor: 30, ward: 1 }, four: { vigor: 60, ward: 1, dodge: 10 } },
+];
+export const GEAR_AFFIX_COUNTS = [1, 2, 2, 3, 3];
 export const MAX_GEAR_ENHANCE = 5;
 
+// forge.go clampMods 与 equip.go GearEnchants。灵纹固定加成不参与注灵。
+export const GEAR_MOD_CAPS = {
+  damage: 300,
+  speed: 300,
+  haste: 80,
+  pierce: 5,
+  regen: 300,
+  vigor: 500,
+  dodge: 80,
+  focus: 80,
+  reach: 300,
+  ward: 5,
+};
+const ENCHANTS = {
+  edge: { damage: 6 },
+  swift: { speed: 6 },
+  spirit: { regen: 10 },
+  guard: { vigor: 18 },
+  haste: { haste: 5 },
+  focus: { focus: 5 },
+};
+
+const REFORGE_ESSENCE = [10, 20, 35, 60, 100];
+const REFORGE_STONE = [60, 120, 220, 380, 600];
 const ENHANCE_BASE_ESSENCE = [12, 22, 36, 55, 85];
 const ENHANCE_BASE_STONE = [80, 140, 240, 380, 560];
 const ENHANCE_BASE_ORE = [40, 70, 120, 190, 280];
 const ENHANCE_STEP_PCT = [100, 140, 190, 250, 320];
 
+// 对齐 Hero.gearByID。行囊包含穿戴中的法器，重复编号只认第一件。
+export function indexGearBag(bag) {
+  const byId = new Map();
+  if (!Array.isArray(bag)) return byId;
+  for (const gear of bag) {
+    if (Number.isSafeInteger(gear?.id) && gear.id > 0 && !byId.has(gear.id)) {
+      byId.set(gear.id, gear);
+    }
+  }
+  return byId;
+}
+
+// 比较器与旧存档兼容整数字符串。对象、非整数和越界数值不参与计算。
+export function gearInteger(value, fallback = 0) {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return Number.isSafeInteger(n) ? n : fallback;
+}
+
 export function scaleGearVal(val, enhance = 0) {
-  const value = Number(val);
-  if (!Number.isSafeInteger(value) || value <= 0) return 0;
-  const e = Math.min(Math.max(Number(enhance) || 0, 0), MAX_GEAR_ENHANCE);
+  const value = gearInteger(val);
+  if (value <= 0) return 0;
+  const e = Math.min(Math.max(gearInteger(enhance), 0), MAX_GEAR_ENHANCE);
   if (e === 0) return value;
   return Math.floor((value * (100 + 12 * e) + 50) / 100);
 }
 
+const positiveAmount = (value) => Number.isSafeInteger(value) && value > 0;
+
 export function enhanceGearCost(equipRules, quality, currentEnhance = 0) {
-  const q = Math.min(Math.max(Number(quality) || 0, 0), 4);
+  const q = Math.min(Math.max(gearInteger(quality), 0), 4);
   const step = Math.min(
-    Math.max(Number(currentEnhance) || 0, 0),
+    Math.max(gearInteger(currentEnhance), 0),
     MAX_GEAR_ENHANCE - 1,
   );
-  const fromRules = equipRules?.enhance_costs?.[q]?.[step];
-  if (fromRules) {
-    return {
-      essence: fromRules.essence || 0,
-      cost: fromRules.cost || { stone: 0, ore: 0 },
-    };
+  const quote = equipRules?.enhance_costs?.[q]?.[step];
+  // 一条报价必须同时含有三种耗材，否则整条退回后端公式。
+  if (
+    positiveAmount(quote?.essence) &&
+    positiveAmount(quote.cost?.stone) &&
+    positiveAmount(quote.cost?.ore)
+  ) {
+    return { essence: quote.essence, cost: quote.cost };
   }
   const pct = ENHANCE_STEP_PCT[step];
   return {
@@ -378,16 +441,34 @@ export function enhanceGearCost(equipRules, quality, currentEnhance = 0) {
   };
 }
 
+function reforgeAmount(value, fallback, surcharge, pct, locked) {
+  const base = positiveAmount(value) ? value : fallback;
+  if (!locked) return base;
+  const scaled =
+    base * (100 + (positiveAmount(surcharge) ? surcharge : pct)) + 50;
+  if (!Number.isSafeInteger(scaled)) {
+    return Math.floor((fallback * (100 + pct) + 50) / 100);
+  }
+  return Math.floor(scaled / 100);
+}
+
 export function reforgeGearCost(equipRules, quality, locked = false) {
-  const q = Math.min(Math.max(Number(quality) || 0, 0), 4);
-  const baseEss = equipRules?.reforge_essence?.[q] ?? 10;
-  const baseStone = equipRules?.reforge_stone?.[q] ?? 60;
-  if (!locked) return { essence: baseEss, stone: baseStone };
-  const essPct = equipRules?.reforge_lock_ess_pct ?? 60;
-  const stnPct = equipRules?.reforge_lock_stone_pct ?? 50;
+  const q = Math.min(Math.max(gearInteger(quality), 0), 4);
   return {
-    essence: Math.floor((baseEss * (100 + essPct) + 50) / 100),
-    stone: Math.floor((baseStone * (100 + stnPct) + 50) / 100),
+    essence: reforgeAmount(
+      equipRules?.reforge_essence?.[q],
+      REFORGE_ESSENCE[q],
+      equipRules?.reforge_lock_ess_pct,
+      60,
+      locked,
+    ),
+    stone: reforgeAmount(
+      equipRules?.reforge_stone?.[q],
+      REFORGE_STONE[q],
+      equipRules?.reforge_lock_stone_pct,
+      50,
+      locked,
+    ),
   };
 }
 
@@ -414,19 +495,25 @@ export function gearAffixWeight(stat) {
   }
 }
 
-export function computeGearScore(gear) {
+// GearView.score 已经含有灵纹。没有服务端评分时，按 Gear.Score 逐条取整，
+// 不对评分套用斗法属性上限。
+export function computeGearScore(gear, rules) {
   if (!gear) return 0;
-  if (Number.isSafeInteger(gear.score) && gear.score > 0) return gear.score;
-  const q = Math.min(Math.max(Number(gear.quality) || 0, 0), 4);
-  const e = Math.min(Math.max(Number(gear.enhance) || 0, 0), MAX_GEAR_ENHANCE);
+  const supplied = gearInteger(gear.score);
+  if (supplied > 0) return supplied;
+  const q = Math.min(Math.max(gearInteger(gear.quality), 0), 4);
+  const e = Math.min(Math.max(gearInteger(gear.enhance), 0), MAX_GEAR_ENHANCE);
   let score = (q + 1) * 20 + e * (15 + q * 5);
-  if (gear.base?.stat && gear.base?.val) {
-    score += scaleGearVal(gear.base.val, e) * gearAffixWeight(gear.base.stat);
+  score += scaleGearVal(gear.base?.val, e) * gearAffixWeight(gear.base?.stat);
+  for (const af of Array.isArray(gear.affixes) ? gear.affixes : []) {
+    score += scaleGearVal(af?.val, e) * gearAffixWeight(af?.stat);
   }
-  for (const af of gear.affixes || []) {
-    if (af?.stat && af?.val) {
-      score += scaleGearVal(af.val, e) * gearAffixWeight(af.stat);
-    }
+  if (
+    typeof gear.enchant === 'string' &&
+    Object.hasOwn(ENCHANTS, gear.enchant)
+  ) {
+    const bonus = gearInteger(rules?.enchant_score, 18);
+    score += bonus >= 0 ? bonus : 18;
   }
   return score;
 }
@@ -511,18 +598,31 @@ export function gearDisplayName(t, gear) {
   });
 }
 
-export function gearModsMap(gear) {
+// Gear.Mods 先分别缩放主副词条，再加未缩放的灵纹，最后限制斗法属性。
+export function gearModsMap(gear, rules) {
   const mods = {};
   if (!gear) return mods;
-  const enh = gear.enhance || 0;
-  if (gear.base?.stat && gear.base?.val) {
-    mods[gear.base.stat] =
-      (mods[gear.base.stat] || 0) + scaleGearVal(gear.base.val, enh);
+  const affixes = Array.isArray(gear.affixes) ? gear.affixes : [];
+  for (const affix of [gear.base, ...affixes]) {
+    const stat = affix?.stat;
+    if (typeof stat !== 'string' || !Object.hasOwn(GEAR_MOD_CAPS, stat))
+      continue;
+    mods[stat] = Math.min(
+      GEAR_MOD_CAPS[stat],
+      (mods[stat] ?? 0) + scaleGearVal(affix.val, gear.enhance),
+    );
   }
-  for (const affix of gear.affixes || []) {
-    if (affix?.stat && affix?.val) {
-      mods[affix.stat] = (mods[affix.stat] || 0) + scaleGearVal(affix.val, enh);
-    }
+  const key = gear.enchant;
+  if (typeof key !== 'string' || !Object.hasOwn(ENCHANTS, key)) return mods;
+  const enchant = Array.isArray(rules?.enchants)
+    ? rules.enchants.find((item) => item?.key === key)?.mods
+    : null;
+  for (const [stat, value] of Object.entries(enchant ?? ENCHANTS[key])) {
+    if (!Object.hasOwn(GEAR_MOD_CAPS, stat)) continue;
+    mods[stat] = Math.min(
+      GEAR_MOD_CAPS[stat],
+      (mods[stat] ?? 0) + Math.max(0, gearInteger(value)),
+    );
   }
   return mods;
 }

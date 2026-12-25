@@ -979,6 +979,67 @@ test('Round 22-BT talisman planner covers all seven locales and its material and
   }
 });
 
+test('Round 23-BY gear set progress, infusion and reforge estimates are localized in seven languages', () => {
+  const prefix = 'wendao.gearSetCodex.';
+  const component = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/GearSetCodexPanel.jsx',
+    ),
+    'utf8',
+  );
+  const keys = [
+    ...new Set(component.match(/wendao\.gearSetCodex\.\w+/g)),
+  ].sort();
+  expect(keys).toHaveLength(26);
+  const variables = {
+    best: ['n', 'slot'],
+    spares: ['n'],
+    gap: ['n', 'target'],
+    canFill: ['slots'],
+    missingSlots: ['slots'],
+    gain: ['n'],
+    enhance: ['n'],
+    keep: ['affix'],
+    range: ['high', 'low'],
+  };
+  const zh = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  const en = readLocale('en').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const own = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(own[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(own.sort(), lang).toEqual(keys);
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, context).toBeGreaterThan(0);
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang !== 'en') expect(value, context).not.toBe(en[key]);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(zh[key]);
+        expect(value, context).not.toBe(tw[key]);
+        expect(text, context).toMatch(/[ぁ-ゖァ-ヺ]/);
+        expect(text, context).not.toMatch(/[a-zA-Z灵靈练煉图圖锁鎖]/);
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[装图鉴进灵练开后结较优评备还两档动据暂预词会随机锁变]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve the 109 Round 7 keys and their interpolations', () => {
   expect(ROUND7_KEYS).toHaveLength(109);
   expect(new Set(ROUND7_KEYS).size).toBe(109);

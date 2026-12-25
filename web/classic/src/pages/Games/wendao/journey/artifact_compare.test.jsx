@@ -24,7 +24,13 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import zh from '../../../../i18n/locales/zh-CN.json';
 import vectors from '../../../../../../../pkg/wendao/testdata/artifact_compare.json';
-import { compareArtifact } from './artifact_compare';
+import {
+  ARTIFACT_COMPARE_SLOTS,
+  artifactGearMods,
+  artifactGearScore,
+  compareArtifact,
+  scaleArtifactValue,
+} from './artifact_compare';
 import ArtifactComparePanel from './ArtifactComparePanel';
 
 const i18n = i18next.createInstance();
@@ -104,6 +110,43 @@ describe('artifact compare projection', () => {
     expect(result.scoreDelta).toBe(163);
     expect(result.ratingScoreDelta).toBe(14);
     expect(result.recommendedUpgrade).toBe(true);
+  });
+
+  test('legacy numeric gear, partial rule tables and raw enchants retain the comparison contract', () => {
+    expect(ARTIFACT_COMPARE_SLOTS).toEqual([
+      'weapon_charm',
+      'robe',
+      'pendant',
+      'boots',
+    ]);
+    const weapon = {
+      ...hero.gear_bag[0],
+      quality: '2',
+      enhance: '1',
+      base: { stat: 'damage', val: '10' },
+    };
+    const rules = {
+      sets: [null],
+      enchants: [null, { key: 'edge', mods: { damage: 7 } }],
+      enchant_score: 19,
+    };
+    expect(scaleArtifactValue('10', '1')).toBe(11);
+    expect(artifactGearScore(weapon, rules)).toBe(60 + 25 + 44 + 8 + 19);
+    expect(artifactGearScore({ ...weapon, score: '155' }, rules)).toBe(155);
+    expect(artifactGearMods(weapon, rules)).toMatchObject({
+      damage: 18,
+      haste: 2,
+      ward: 0,
+    });
+    const result = compareArtifact(
+      { ...hero, gear_bag: [weapon, ...hero.gear_bag.slice(1)] },
+      5,
+      { equip: { sets: {}, enchants: 'invalid' } },
+    );
+    expect(result.currentScore).toBe(vectors[0].current.score);
+    expect(result.previewScore).toBe(vectors[0].preview.score);
+    expect(result.currentRating).toEqual(vectors[0].current.rating);
+    expect(result.previewRating).toEqual(vectors[0].preview.rating);
   });
 
   test('invalid IDs and slots preserve current equipment and ratings', () => {

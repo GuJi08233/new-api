@@ -44,33 +44,48 @@ function importsSemi(file) {
   return importsOf(file).some(({ path }) => isSemi(path));
 }
 
-test('升阶规划器保留版权声明、布局隔离和 44px 触控区域', () => {
-  for (const file of ['TalismanCodexPanel.jsx', 'talisman_codex.js']) {
-    const source = readFileSync(join(games, 'wendao/world', file), 'utf8');
-    expect(source, file).toStartWith('/*\nCopyright (C) 2025 QuantumNous');
-    expect(source, file).toContain('GNU Affero General Public License');
-  }
-  const css = parse(
-    readFileSync(join(games, 'wendao/world/talisman_codex.css'), 'utf8'),
-  );
-  const panel = {};
-  const controls = {};
-  css.walkRules((rule) => {
-    if (rule.selector === '.wd-tc-panel')
-      rule.walkDecls('contain', ({ value }) => {
-        panel.contain = value;
-      });
-    if (rule.selector === '.wd-tc-panel :is(button, summary)')
-      rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
-        controls[prop] = value;
-      });
-  });
-  expect(panel.contain).toBe('layout style');
-  for (const property of ['min-width', 'min-height']) {
-    expect(controls[property]).toMatch(/^\d+px$/);
-    expect(parseInt(controls[property], 10)).toBeGreaterThanOrEqual(44);
-  }
-});
+test.each([
+  [
+    'world',
+    'TalismanCodexPanel',
+    'talisman_codex',
+    '.wd-tc-panel',
+    ':is(button, summary)',
+  ],
+  ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
+])(
+  '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
+  (area, component, name, selector, control) => {
+    const directory = join(games, 'wendao', area);
+    const header =
+      readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+        '*/',
+        1,
+      )[0] + '*/';
+    for (const file of [component + '.jsx', name + '.js', name + '.test.jsx']) {
+      const source = readFileSync(join(directory, file), 'utf8');
+      expect(source, file).toStartWith(header);
+    }
+    const css = parse(readFileSync(join(directory, name + '.css'), 'utf8'));
+    const panel = {};
+    const controls = {};
+    css.walkRules((rule) => {
+      if (rule.selector === selector)
+        rule.walkDecls('contain', ({ value }) => {
+          panel.contain = value;
+        });
+      if (rule.selector === selector + ' ' + control)
+        rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+          controls[prop] = value;
+        });
+    });
+    expect(panel.contain).toBe('layout style');
+    for (const property of ['min-width', 'min-height']) {
+      expect(controls[property]).toMatch(/^\d+px$/);
+      expect(parseInt(controls[property], 10)).toBeGreaterThanOrEqual(44);
+    }
+  },
+);
 
 test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
   const components = [
@@ -100,6 +115,9 @@ test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/alchemy_codex.js',
     'wendao/cave/ForgeCodexPanel.jsx',
     'wendao/cave/forge_codex.js',
+    'wendao/cave/GearSetCodexPanel.jsx',
+    'wendao/cave/gear_set_codex.js',
+    'wendao/cave/gear_set_codex.test.jsx',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',
@@ -233,6 +251,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     ...tests,
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
+    'wendao/cave/GearSetCodexPanel.jsx',
+    'wendao/cave/gear_set_codex.js',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',

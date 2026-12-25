@@ -42,6 +42,7 @@ import ForgePityBar from '../journey/ForgePityBar';
 import ForgeCodexPanel from './ForgeCodexPanel';
 import { forgeQualityOdds, forgeView } from './forge_codex';
 import {
+  EQUIP_SLOTS,
   MAX_GEAR_ENHANCE,
   computeGearScore,
   enhanceGearCost,
@@ -53,6 +54,7 @@ import {
   getEquipSetNames,
   getEquipSlotText,
   getRefineKindText,
+  indexGearBag,
   refineEffect,
   reforgeGearCost,
 } from './text';
@@ -603,7 +605,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
   const sectText = useSectText();
-  const rules = info.refine;
+  const rules = info.refine ?? {};
+  const steps = Array.isArray(rules.steps) ? rules.steps : [];
   const equipRules = info.equip;
   const kinds = getRefineKindText(t, rules);
   const slotText = getEquipSlotText(t);
@@ -612,18 +615,27 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const setNames = getEquipSetNames(t);
   const catalystText = getEquipCatalystText(t);
 
-  const forge = hero.cave?.forge || 0;
-  const gearBag = hero.gear_bag || [];
-  const equippedMap = hero.equip || {};
+  const view = forgeView({ hero, rules: equipRules, res, rare });
+  const { level: forge, essence, gearBag, equip: equippedMap } = view;
+  const slots = Array.isArray(equipRules?.slots)
+    ? equipRules.slots.filter((key) => EQUIP_SLOTS.includes(key))
+    : EQUIP_SLOTS;
+  const catalysts = Array.isArray(equipRules?.catalysts)
+    ? equipRules.catalysts
+    : [];
+  const sets = Array.isArray(equipRules?.sets)
+    ? equipRules.sets.filter((rule) => Number.isInteger(rule?.element))
+    : [];
   const equippedIds = new Set(Object.values(equippedMap).filter(Boolean));
   const presetGearIds = new Set();
-  for (const preset of hero.build_presets || []) {
+  for (const preset of Array.isArray(hero.build_presets)
+    ? hero.build_presets
+    : []) {
     if (!preset?.equip) continue;
     for (const gid of Object.values(preset.equip)) {
       if (gid > 0) presetGearIds.add(gid);
     }
   }
-  const essence = hero.essence || 0;
   const dismantleBonus = dismantleBonusPct(hero);
 
   const [tab, setTab] = useState(equipRules ? 'forge_gear' : 'refine');
@@ -636,13 +648,16 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const [bulkGrade, setBulkGrade] = useState(0);
   const [enchantOpenId, setEnchantOpenId] = useState(null);
   const maxEnhance = equipRules?.max_enhance ?? MAX_GEAR_ENHANCE;
-  const maxRefine = info?.refine?.steps?.length ?? 10;
+  const maxRefine = steps.length || 10;
   const forgeRefineCap = Math.min(forge, maxRefine);
 
-  const bonus = hero.refine_bonus;
+  const bonus = hero.refine_bonus ?? {};
+  const wornRelics = Array.isArray(hero.worn) ? hero.worn : [];
   const relics = [
-    ...hero.worn,
-    ...hero.relics.filter((id) => !hero.worn.includes(id)),
+    ...wornRelics,
+    ...(Array.isArray(hero.relics) ? hero.relics : []).filter(
+      (id) => !wornRelics.includes(id),
+    ),
   ];
 
   const refine = async (relic) => {
@@ -720,13 +735,32 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     await act('dismantle_gear', { index: gearId });
   };
 
-  const view = forgeView({ hero, rules: equipRules, res, rare });
   const forgeCost = { stone: view.stoneCost, ore: view.oreCost };
   const bagFull = gearBag.length >= (equipRules?.max_bag ?? 40);
   const shortCatalyst = Boolean(catalyst && (rare?.[catalyst] || 0) < 1);
   const currentOdds = forgeQualityOdds(view, catalyst);
 
-  const sortedBag = [...gearBag].sort((a, b) => {
+  // 只在洗练页处理行囊明细。损坏的条目仍占用格子，不能参与熔炼和继承。
+  const items =
+    tab === 'reforge'
+      ? [...indexGearBag(gearBag).values()].filter(
+          ({ slot, quality, enhance = 0, realm = 0, affixes }) =>
+            EQUIP_SLOTS.includes(slot) &&
+            Number.isInteger(quality) &&
+            quality >= 0 &&
+            quality <= 4 &&
+            Number.isInteger(enhance) &&
+            enhance >= 0 &&
+            enhance <= MAX_GEAR_ENHANCE &&
+            Number.isInteger(realm) &&
+            realm >= 0 &&
+            realm <= 6 &&
+            (affixes == null ||
+              (Array.isArray(affixes) &&
+                affixes.every((af) => typeof af?.stat === 'string'))),
+        )
+      : [];
+  const sortedBag = [...items].sort((a, b) => {
     const aEq = equippedIds.has(a.id) ? 1 : 0;
     const bEq = equippedIds.has(b.id) ? 1 : 0;
     if (aEq !== bEq) return bEq - aEq;
@@ -791,7 +825,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           )}
           <ForgePityBar view={hero.forge_pity} busy={busy} act={act} />
           <div className='eq-slots-pick'>
-            {equipRules.slots.map((slotKey) => {
+            {slots.map((slotKey) => {
               const Icon = SLOT_ICONS[slotKey] || Hammer;
               return (
                 <button
@@ -812,7 +846,8 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           </div>
 
           <div className='eq-catalysts'>
-            {(equipRules.catalysts || []).map((cat) => {
+            {catalysts.map((cat) => {
+              if (!cat || typeof cat.key !== 'string') return null;
               const key = cat.key || '';
               const owned = key ? rare?.[key] || 0 : 1;
               const short = Boolean(key && owned < 1);
@@ -953,7 +988,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               '注灵强化每次必定成功（最高 +5，每级主副属性 +12%）；2 条及以上副词条可点击词条锁定 1 条再洗练（器魂 +60%、灵石 +50%）。',
             )}
           </p>
-          {sortedBag.length > 0 && (
+          {items.length > 0 && items.length === gearBag.length && (
             <BatchDismantlePanel
               key={[...equippedIds].sort((a, b) => a - b).join(',')}
               gearBag={gearBag}
@@ -970,7 +1005,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           )}
           {sortedBag.length > 0 && (
             <GearInheritPanel
-              gearBag={gearBag}
+              gearBag={items}
               equippedIds={equippedIds}
               presetGearIds={presetGearIds}
               equipRules={equipRules}
@@ -1265,7 +1300,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
 
           <h5 className='cv-title'>{t('五行套装一览')}</h5>
           <div className='eq-sets-ref'>
-            {(equipRules.sets || []).map((rule) => (
+            {sets.map((rule) => (
               <div key={rule.element} className='eq-set-ref-item'>
                 <strong>
                   <span className={`eq-el-badge is-el${rule.element}`}>
@@ -1318,13 +1353,13 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           )}
           <div className='cv-relics'>
             {relics.map((id) => {
-              const kind = rules.kinds[id] || 'vital';
-              const level = hero.refine[id] || 0;
+              const kind = rules.kinds?.[id] || 'vital';
+              const level = hero.refine?.[id] || 0;
               const next = level + 1;
-              const step = rules.steps[level];
-              const bless = hero.bless[id] || 0;
-              const worn = hero.worn.includes(id);
-              const maxed = level >= rules.steps.length;
+              const step = steps[level];
+              const bless = hero.bless?.[id] || 0;
+              const worn = wornRelics.includes(id);
+              const maxed = level >= steps.length;
               const locked = !maxed && next > forge;
               const shortRare = step?.rare && (rare?.[step.rare] || 0) < 1;
               const flashing = flash?.relic === id;

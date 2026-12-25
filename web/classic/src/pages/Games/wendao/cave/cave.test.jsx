@@ -520,6 +520,111 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     }
   });
 
+  test('器室使用当前穿戴与宗门库存预演注灵和洗练，不提交游戏操作', async () => {
+    const actFn = mock(() => {});
+    const info = makeCaveInfo();
+    info.equip = {
+      slots: ['weapon_charm', 'robe', 'pendant', 'boots'],
+      max_bag: 40,
+    };
+    const hero = {
+      ...makeHero(),
+      equip: { robe: 7 },
+      essence: 22,
+      gear_bag: [
+        {
+          id: 7,
+          slot: 'robe',
+          element: 2,
+          quality: 1,
+          realm: 0,
+          base: { stat: 'vigor', val: 20 },
+          affixes: [
+            { stat: 'speed', val: 3 },
+            { stat: 'damage', val: 4 },
+          ],
+        },
+      ],
+    };
+    const page = (now, ore = 70) =>
+      wrap(
+        <Cave
+          info={{ ...info }}
+          hero={{ ...hero, now }}
+          res={{ stone: 140, ore, herb: now }}
+          rare={{}}
+          pills={{}}
+          now={now}
+          busy={false}
+          act={actFn}
+          focus={{ view: 'forge' }}
+        />,
+      );
+    await act(async () => {
+      rendered = create(page(250));
+    });
+    const find = (key) =>
+      rendered.root.findByProps({ 'data-testid': 'gear-set-codex-' + key });
+    expect(find('toggle').props['aria-expanded']).toBe(false);
+    const folded = find('panel').props;
+    act(() => rendered.update(page(251)));
+    expect(find('panel').props).toBe(folded);
+    act(() => find('toggle').props.onClick());
+    expect(textOf(find('set-2'))).toContain('1 / 4');
+    act(() => find('plan').props.onClick());
+    expect(find('slot-robe').props['aria-pressed']).toBe(true);
+    expect(textOf(find('panel'))).toContain('玄铁 70 / 70');
+    act(() => find('reforge-1').props.onClick());
+    expect(textOf(find('panel'))).toContain('器魂 22 / 32');
+    const expanded = find('panel').props;
+    act(() => rendered.update(page(252)));
+    expect(find('panel').props).toBe(expanded);
+    act(() => rendered.update(page(253, 69)));
+    expect(textOf(find('panel'))).toContain('玄铁 69 / 70');
+    expect(find('reforge-1').props['aria-pressed']).toBe(true);
+    expect(actFn).not.toHaveBeenCalled();
+  });
+
+  test('未开辟器室且装备字段缺失时仍可打开图鉴', () => {
+    const info = { ...makeCaveInfo(), equip: { sets: [null], catalysts: {} } };
+    const hero = {
+      ...makeHero(),
+      cave: null,
+      gear_bag: [null, { id: 1, slot: 'boots', affixes: 'bad' }],
+      equip: { boots: 1 },
+    };
+    const page = (gear_bag) =>
+      wrap(
+        <Cave
+          info={info}
+          hero={{ ...hero, gear_bag }}
+          res={{}}
+          rare={{}}
+          pills={{}}
+          now={250}
+          focus={{ view: 'forge' }}
+        />,
+      );
+    act(() => {
+      rendered = create(page(hero.gear_bag));
+    });
+    const find = (key) =>
+      rendered.root.findByProps({ 'data-testid': 'gear-set-codex-' + key });
+    act(() => find('toggle').props.onClick());
+    act(() => find('plan').props.onClick());
+    expect(textOf(find('recommendation'))).toBe('wendao.gearSetCodex.locked');
+    expect(find('slot-boots').props.disabled).toBe(true);
+    const reforge = rendered.root.findByProps({
+      'data-testid': 'forge-tab-reforge',
+    });
+    act(() => reforge.props.onClick());
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'reforge-gear-1' }),
+    ).toHaveLength(0);
+    act(() => rendered.update(page({})));
+    expect(textOf(find('panel'))).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
   test('四栏分段控制显示丹室/灵兽角标并正确响应 focus.view 切换', async () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();
