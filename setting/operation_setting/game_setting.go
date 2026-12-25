@@ -96,6 +96,7 @@ type GameSetting struct {
 	Match3      SkillRule `json:"match3"`
 	Flood       SkillRule `json:"flood"`
 	Pipes       SkillRule `json:"pipes"`
+	Bridges     SkillRule `json:"bridges"`
 	Wordle      SkillRule `json:"wordle"`
 	SpellingBee SkillRule `json:"spellingbee"`
 	Dino        SkillRule `json:"dino"`
@@ -320,6 +321,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"match3":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"flood":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"pipes":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"bridges":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"wordle":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"spellingbee": {Kind: GameKindSkill},
 	"dino":        {Kind: GameKindSkill},
@@ -729,6 +731,7 @@ func DefaultGameSetting() *GameSetting {
 		Match3:      dailyCoinRule(2, 180),
 		Flood:       dailyCoinRule(2, 150),
 		Pipes:       dailyCoinRule(2, 150),
+		Bridges:     dailyCoinRule(1, 180),
 		Wordle:      dailyCoinRule(2, 120),
 		SpellingBee: dailyCoinRule(100, 180),
 		Dino:        dailyCoinRule(400, 120),
@@ -858,6 +861,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Flood, true
 	case "pipes":
 		return s.Pipes, true
+	case "bridges":
+		return s.Bridges, true
 	case "wordle":
 		return s.Wordle, true
 	case "spellingbee":

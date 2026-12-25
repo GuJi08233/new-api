@@ -1320,6 +1320,47 @@ export const PipesIcon = createGameIcon('PipesIcon', (id) => (
   </>
 ));
 
+export const BridgesIcon = createGameIcon('BridgesIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}lagoon`} x2='0' y2='1'>
+        <stop stopColor='#5EEAD4' />
+        <stop offset='1' stopColor='#036BA3' />
+      </linearGradient>
+    </defs>
+    <path
+      d='M2 14Q3 8 8 9T18 5Q28 3 30 12T24 26Q20 30 10 27T2 14Z'
+      fill={`url(#${id}lagoon)`}
+    />
+    <path
+      d='M5 14q3 2 6 0m9 4q3 2 6 0'
+      stroke='#CFFAFE'
+      strokeLinecap='round'
+    />
+    <g transform='rotate(-35 16 16)'>
+      <path d='M6 13h20M6 19h20' stroke='#8B4826' strokeWidth='4.5' />
+      <path
+        d='M6 12.5h20M6 18.5h20'
+        stroke='#FEC66D'
+        strokeWidth='3'
+        strokeDasharray='2.1 .5'
+      />
+      {[6, 26].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy='16' r='5.5' fill='#FFF0BC' stroke='#C88B44' />
+          <circle cx={x} cy='16' r='4.1' fill='#13A779' />
+          <path
+            d={`M${x - 1.5} 15q.1-1.8 1.9-1.4c2.7 1-1 3.3-1.9 4.6h3.3`}
+            stroke='white'
+            strokeLinecap='round'
+            strokeWidth='1.3'
+          />
+        </g>
+      ))}
+    </g>
+  </>
+));
+
 // 22. 问道：水墨群山、朱砂红日与云岚
 export const WendaoIcon = createGameIcon('WendaoIcon', (id) => (
   <>
@@ -3030,6 +3071,7 @@ export const BESPOKE_GAME_ICONS = {
   match3: Match3Icon,
   flood: FloodIcon,
   pipes: PipesIcon,
+  bridges: BridgesIcon,
   wordle: WordleIcon,
   spellingbee: SpellingBeeIcon,
   wendao: WendaoIcon,

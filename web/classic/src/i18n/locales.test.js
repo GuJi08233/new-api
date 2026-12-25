@@ -3719,3 +3719,69 @@ test('Round 18-AZ array tuning preserves seven complete translations after the p
     }
   }
 });
+
+test('Bridges strings follow the protected range and match all seven locales', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const prefix = 'games.bridges.';
+  const keys = [
+    'name',
+    'description',
+    'easy',
+    'medium',
+    'hard',
+    'start',
+    'preview',
+    'rules',
+    'controls',
+    'colors',
+    'keys',
+    'matched',
+    'groups',
+    'connected',
+    'selected',
+    'split',
+    'excess',
+    'crossing',
+    'won',
+    'lane',
+    'island',
+    'undo',
+    'reset',
+    'new',
+    'replace',
+    'zoom',
+    'fit',
+    'retry',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      keys,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /数桥|數橋|岛屿|島嶼|单桥|雙橋|达标|連通|撤销|重置/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

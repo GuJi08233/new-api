@@ -1,0 +1,286 @@
+.hashi-page {
+  --game-main-width: 650px;
+}
+
+.hashi-stage {
+  --sand: #ffdf9a;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  color: #e4fffd;
+  background:
+    radial-gradient(ellipse at top, #14556a, transparent 70%),
+    linear-gradient(158deg, #073850, #062134);
+  border: 1px solid #316078;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 4px #022d4199,
+    0 10px 32px -22px #001a30;
+  padding: 16px clamp(8px, 1.5vw, 18px);
+  font:
+    500 14px/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hashi-stage,
+.hashi-stage * {
+  box-sizing: border-box;
+}
+.hashi-stage p {
+  margin: 0;
+  color: var(--sand);
+}
+.hashi-tools,
+.hashi-levels,
+.hashi-stats,
+.hashi-stats span,
+.hashi-stage button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.hashi-stage button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #83d8df52;
+  border-radius: 12px;
+  padding: 6px clamp(9px, 2.5cqi, 18px);
+  background: #00253c9c;
+  appearance: none;
+  font: inherit;
+  line-height: 1.25;
+  font-weight: 650;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.hashi-stage button:focus-visible {
+  outline: 3px solid #ffe87c;
+  outline-offset: 2px;
+}
+.hashi-stage button:disabled {
+  cursor: default;
+}
+.hashi-tools button:disabled {
+  opacity: 0.55;
+}
+
+.hashi-levels {
+  padding: 3px;
+  border-radius: 14px;
+  background: #001e3396;
+  gap: 2px;
+}
+
+.hashi-levels button {
+  flex: 1 1 auto;
+  border-color: transparent;
+  background: transparent;
+  font-size: clamp(12px, 2.45cqi, 14px);
+}
+
+.hashi-levels button[aria-pressed='true'] {
+  background: linear-gradient(#1a817f, #126564);
+  border-color: #67ffdc86;
+  color: white;
+}
+
+.hashi-stage .hashi-primary {
+  color: #452814;
+  background: linear-gradient(#ffecb6, #ffbe62);
+  border-color: #ffebae;
+  box-shadow: 0 3px #b56931;
+}
+
+.hashi-stats {
+  width: 100%;
+  gap: 6px clamp(12px, 4cqi, 28px);
+  font-size: clamp(12px, 2.6cqi, 14px);
+}
+.hashi-stats svg,
+.hashi-stats span:last-child {
+  color: var(--sand);
+}
+.hashi-stats [data-connected='true'],
+.hashi-stats [data-connected='true'] svg {
+  color: #85ffce;
+}
+
+.hashi-viewport {
+  width: min(100%, clamp(504px, 65dvh, 620px));
+  aspect-ratio: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 17px;
+  border: 2px solid #72d8ce;
+  background:
+    radial-gradient(ellipse at 10% 2%, #5edbb49c, transparent 48%),
+    radial-gradient(ellipse at 96% 100%, #5de4b075, transparent 50%),
+    radial-gradient(ellipse at 47% 58%, #0d547d, transparent 74%),
+    linear-gradient(132deg, #139ba2, #107394 65%, #0a969d);
+  box-shadow:
+    inset 0 0 30px #00395280,
+    0 4px 12px #001b35aa;
+  padding: 8px;
+}
+
+.hashi-chart {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+
+/* Reserve one 44px square for each island and intervening deck. */
+.hashi-chart[data-fit='false'] {
+  min-width: calc(var(--size) * 44px);
+}
+.hashi-chart[data-fit='true'] {
+  width: calc(100% - 12px);
+  margin: 6px;
+}
+@container (min-width: 328px) {
+  .hashi-stage .hashi-fit[data-size='7'] {
+    display: none;
+  }
+}
+@container (min-width: 416px) {
+  .hashi-stage .hashi-fit[data-size='9'] {
+    display: none;
+  }
+}
+@container (min-width: 504px) {
+  .hashi-stage .hashi-fit[data-size='11'] {
+    display: none;
+  }
+}
+.hashi-lagoon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hashi-chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: 44px;
+  height: 44px;
+}
+/* A compact overview has one full-board zoom target. Editing resumes
+   only on the full-size grid, where adjacent controls cannot overlap. */
+.hashi-chart .hashi-resume {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  cursor: zoom-in;
+}
+.hashi-lane:disabled {
+  pointer-events: none;
+}
+.hashi-chart .hashi-island {
+  width: min(76px, calc(100% / var(--size)));
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #523317;
+}
+.hashi-island svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hashi-island text {
+  fill: currentColor;
+}
+.hashi-face {
+  fill: #fff2c8;
+}
+.hashi-island[data-state='full'] .hashi-face {
+  fill: #058961;
+}
+.hashi-island[data-state='over'] .hashi-face {
+  fill: #ce2e43;
+}
+.hashi-chart .hashi-island:not([data-state='open']) {
+  color: white;
+}
+.hashi-island[data-target='true'] {
+  box-shadow:
+    0 0 0 2px #abfffe,
+    0 0 14px 4px #99fff3ac;
+}
+.hashi-island[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px #ffdb6c,
+    0 0 14px 5px #ffca53b0;
+}
+.hashi-note {
+  min-height: 1.5em;
+  text-wrap: balance;
+}
+
+@media (hover: hover) {
+  .hashi-stage button:enabled:hover {
+    filter: brightness(1.12);
+  }
+  .hashi-lane:enabled:hover {
+    background: #a4f4f728;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hashi-stage button {
+    transition:
+      filter 0.15s,
+      box-shadow 0.15s;
+  }
+  .hashi-face {
+    transition: fill 0.18s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hashi-stage * {
+    transition: none;
+    animation: none;
+  }
+}
+@container (max-width: 460px) {
+  .hashi-stage .hashi-levels {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .hashi-levels button {
+    padding: 4px;
+    flex-basis: 0;
+  }
+  .hashi-tools button {
+    font-size: 13px;
+  }
+  .hashi-tools .hashi-primary {
+    flex: 1;
+  }
+  .hashi-viewport {
+    padding: 7px;
+  }
+  .hashi-note {
+    font-size: 13px;
+  }
+}
