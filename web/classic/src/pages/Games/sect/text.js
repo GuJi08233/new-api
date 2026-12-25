@@ -37,6 +37,7 @@ export const getRealmNames = (t) => [
   t('元婴'),
   t('化神'),
   t('炼虚'),
+  t('合体'),
 ];
 
 export const ARENA_RANKS = [

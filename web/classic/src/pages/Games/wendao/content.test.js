@@ -255,10 +255,10 @@ describe('问道的内容在前端都有文案与画像', () => {
     }
   });
 
-  test('归墟海先行篇与深海篇节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 44 项仙途图鉴文案完整', () => {
+  test('归墟海先行篇、深海篇与星宫第二幕节点、阵眼/古鲲/镜影修士画像、问心登顶彩蛋与 48 项仙途图鉴文案完整', () => {
     const gxMeta = getGuixuSeaMeta(t);
     expect(gxMeta.title).toBeTruthy();
-    expect(GUIXU_SEA_NODES).toHaveLength(8);
+    expect(GUIXU_SEA_NODES).toHaveLength(10);
     for (const id of GUIXU_SEA_NODES) {
       expect(nodes[id]?.name).toBeTruthy();
       expect(nodes[id]?.place).toBeTruthy();
@@ -290,15 +290,15 @@ describe('问道的内容在前端都有文案与画像', () => {
     expect(summitLines.length).toBeGreaterThan(baseLines.length);
     expect(summitLines.some((l) => l.text.includes('问心无愧'))).toBe(true);
 
-    // 44 项仙途图鉴文案与 37+ 称号名表完整
+    // 48 项仙途图鉴文案与 41+ 称号名表完整
     const codexText = getCodexText(t);
-    expect(Object.keys(codexText)).toHaveLength(44);
+    expect(Object.keys(codexText)).toHaveLength(48);
     for (const [id, entry] of Object.entries(codexText)) {
       expect(entry.name, `codex ${id} name`).toBeTruthy();
       expect(entry.desc, `codex ${id} desc`).toBeTruthy();
     }
     const titleNames = getCodexTitleNames(t);
-    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(37);
+    expect(Object.keys(titleNames).length).toBeGreaterThanOrEqual(41);
     for (const key of [
       'tower_floor_5',
       'tower_floor_15',
@@ -308,6 +308,10 @@ describe('问道的内容在前端都有文案与画像', () => {
       'cave_themes',
       'road_tier_5',
       'leviathan_slayer',
+      'body_merge',
+      'gear_ascend',
+      'star_emperor',
+      'cave_realm_cap',
     ]) {
       expect(codexText[key]?.name).toBeTruthy();
       expect(codexText[key]?.desc).toBeTruthy();
@@ -321,6 +325,10 @@ describe('问道的内容在前端都有文案与画像', () => {
       'sanctum_lord',
       'dao_devotee',
       'tide_vanquisher',
+      'body_sovereign',
+      'immortal_forger',
+      'primordial_dao',
+      'sanctum_apex',
     ]) {
       expect(titleNames[titleKey]).toBeTruthy();
     }
@@ -348,10 +356,14 @@ describe('问道的内容在前端都有文案与画像', () => {
       }
 
       // 缺少前置抉择时，试炼与终章不静默回退到第一支。
-      const missingPuzzle = storyLines(meta.puzzleNode, nodes[meta.puzzleNode], {
-        [meta.startNode]: { clears: 1, pick: '' },
-        [meta.puzzleNode]: { clears: 1, pick: '' },
-      });
+      const missingPuzzle = storyLines(
+        meta.puzzleNode,
+        nodes[meta.puzzleNode],
+        {
+          [meta.startNode]: { clears: 1, pick: '' },
+          [meta.puzzleNode]: { clears: 1, pick: '' },
+        },
+      );
       expect(missingPuzzle.some((l) => l.text.includes('无法读取'))).toBe(true);
 
       const missingEnd = storyLines(meta.endNode, nodes[meta.endNode], {

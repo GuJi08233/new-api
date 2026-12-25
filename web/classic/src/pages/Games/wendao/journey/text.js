@@ -91,6 +91,10 @@ export const getKeyText = (t) => ({
     name: t('归墟星核'),
     desc: t('归墟海守阵古尊留下的星核，破境炼虚要用'),
   },
+  star_jade: {
+    name: t('天外星玉'),
+    desc: t('天外星宫炼虚古尊遗落的界外灵玉，破境合体要用'),
+  },
 });
 
 // 节点：name 名字；剧情节点的 lines 是一段对话；其他节点的 desc 是一句说明，intro 是第一次开战前的几句话。
@@ -1285,9 +1289,7 @@ export const getNodeText = (t) => ({
       ),
       line(
         'linmu',
-        t(
-          '地火还在底下窜动。你要顺着风眼重燃丹火，还是借赤原铁砂淬火封炉？',
-        ),
+        t('地火还在底下窜动。你要顺着风眼重燃丹火，还是借赤原铁砂淬火封炉？'),
       ),
     ],
     options: {
@@ -1437,7 +1439,9 @@ export const getNodeText = (t) => ({
       missing: [
         line(
           'narrator',
-          t('无法读取残炉旧址的抉择记录，焚天遗台结局暂时无法还原，请重新核对进度。'),
+          t(
+            '无法读取残炉旧址的抉择记录，焚天遗台结局暂时无法还原，请重新核对进度。',
+          ),
         ),
       ],
     },
@@ -1611,7 +1615,9 @@ export const getNodeText = (t) => ({
       missing: [
         line(
           'narrator',
-          t('无法读取寒渊冰碑的抉择记录，冰原留铭结局暂时无法还原，请重新核对进度。'),
+          t(
+            '无法读取寒渊冰碑的抉择记录，冰原留铭结局暂时无法还原，请重新核对进度。',
+          ),
         ),
       ],
     },
@@ -1689,7 +1695,9 @@ export const getNodeText = (t) => ({
       ),
       line(
         'qinghe',
-        t('万妖林的雾最会惑人耳目——顺着我们在古狐荒祠结下的缘法走，才不会迷路。'),
+        t(
+          '万妖林的雾最会惑人耳目——顺着我们在古狐荒祠结下的缘法走，才不会迷路。',
+        ),
       ),
     ],
     options: {
@@ -1785,7 +1793,9 @@ export const getNodeText = (t) => ({
       missing: [
         line(
           'narrator',
-          t('无法读取古狐荒祠的抉择记录，妖林旧约结局暂时无法还原，请重新核对进度。'),
+          t(
+            '无法读取古狐荒祠的抉择记录，妖林旧约结局暂时无法还原，请重新核对进度。',
+          ),
         ),
       ],
     },
@@ -2001,7 +2011,7 @@ export const getNodeText = (t) => ({
     name: t('天外星宫'),
     place: t('天外星宫'),
     desc: t(
-      '矗立在归墟极渊之上的星辰古殿，炼虚阶守阵古尊镇守星门，破之可得界外秘宝。',
+      '矗立在归墟极渊之上的星辰古殿，炼虚阶守阵古尊镇守星门，击败可得突破合体所需的「天外星玉」。',
     ),
     intro: [
       line(
@@ -2013,6 +2023,52 @@ export const getNodeText = (t) => ({
       line(
         'array_warden',
         t('炼虚既成，方有资格叩响星宫。今日便以天外星阵，验你问道之心。'),
+      ),
+    ],
+  },
+  gx_void_gate: {
+    x: 72,
+    y: 12,
+    name: t('界外星门'),
+    place: t('星宫内殿'),
+    desc: t(
+      '天外星宫第二幕入口，星河倒卷、罡压如山，非合体境道躯不可立足，三大海渊魔将齐阵相拦。',
+    ),
+    intro: [
+      line(
+        'narrator',
+        t(
+          '合体道成，天外星玉引动星宫穹顶轰然洞开。内殿星门之前，无数坠落星屑化作杀伐大阵。',
+        ),
+      ),
+      line(
+        'linmu',
+        t(
+          '这门后透出来的灵压简直像一整片天幕压下来——三头魔将结阵守门，绝不可掉以轻心！',
+        ),
+      ),
+    ],
+  },
+  gx_star_emperor: {
+    x: 92,
+    y: 10,
+    name: t('太初星君'),
+    place: t('太初星坛'),
+    desc: t(
+      '归墟星宫最深处的合体阶太初星君（守阵古尊极境形态），首通必得丰厚器魂与灵宝/仙器级本命法器。',
+    ),
+    intro: [
+      line(
+        'narrator',
+        t(
+          '星门尽头是一座悬浮于混沌星海中的玉阶星坛。万千星宿光丝垂落，凝成一尊威严无比的太初星君虚影。',
+        ),
+      ),
+      line(
+        'array_warden',
+        t(
+          '炼虚合道，方见太初。你既凭一己道心走到此处，便接下本君这最后一局星阵！',
+        ),
       ),
     ],
   },
@@ -2092,7 +2148,7 @@ export const getQinglanLampMeta = (t) => ({
   },
 });
 
-// 归墟海「天外来书 · 先行篇与深海篇」(第五章子图层)常量与元数据。
+// 归墟海「天外来书 · 先行篇、深海篇与星宫第二幕」(第五章子图层)常量与元数据。
 export const GUIXU_SEA_SIDE = 'guixu_sea';
 export const GUIXU_SEA_NODES = [
   'gx_letter',
@@ -2103,6 +2159,8 @@ export const GUIXU_SEA_NODES = [
   'gx_trench',
   'gx_leviathan',
   'gx_throne',
+  'gx_void_gate',
+  'gx_star_emperor',
 ];
 
 // 三大地域山河奇遇常量与元数据：赤霞原「残炉寻火」、北冥寒渊「冰碑听剑」、万妖林「青狐问铃」。
@@ -2255,7 +2313,9 @@ export const getGuixuSeaMeta = (t) => ({
   lockedHint: t(
     '重铸封印（完成第五章尾声）后开放，散修、宗门弟子与掌门皆可前往',
   ),
-  deepHint: t('突破炼虚境后可潜入归墟深海，挑战沉星海沟、沧溟古鲲与天外星宫'),
+  deepHint: t(
+    '突破炼虚境可潜入归墟深海挑战天外星宫，突破合体境可再闯界外星门与太初星君',
+  ),
   summitBadge: t('问心登顶共鸣'),
 });
 
@@ -2307,6 +2367,10 @@ export const getCodexTitleNames = (t) => ({
   sanctum_lord: t('洞天之主'),
   dao_devotee: t('问道笃行'),
   tide_vanquisher: t('镇海剑尊'),
+  body_sovereign: t('合体至尊'),
+  immortal_forger: t('仙器铸师'),
+  primordial_dao: t('太初道尊'),
+  sanctum_apex: t('洞天极尊'),
 });
 
 export const CODEX_CATEGORIES = [
@@ -2327,7 +2391,7 @@ export const getCodexCategoryNames = (t) => ({
   abyss: t('秘境'),
 });
 
-// 44 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
+// 48 项仙途图鉴文案：与 pkg/wendao/achieve.go 的标识一一对应。
 export const getCodexText = (t) => ({
   j_first_win: {
     name: t('首战告捷'),
@@ -2504,6 +2568,22 @@ export const getCodexText = (t) => ({
   leviathan_slayer: {
     name: t('镇海伏鲲'),
     desc: t('潜入归墟深海，击败镇守沧溟漩涡的太古首领沧溟古鲲'),
+  },
+  body_merge: {
+    name: t('破境合体'),
+    desc: t('以天外星玉破除炼虚桎梏，踏入合体新境'),
+  },
+  gear_ascend: {
+    name: t('灵宝蜕仙'),
+    desc: t('在洞府器室将任意一件 +5 灵宝蜕变为仙器'),
+  },
+  star_emperor: {
+    name: t('太初问道'),
+    desc: t('踏入归墟星宫第二幕，击败合体阶太初星君'),
+  },
+  cave_realm_cap: {
+    name: t('洞天极境'),
+    desc: t('洞府五间屋子累计总等级达到 50 级，洞天灵韵登峰造极'),
   },
 });
 

@@ -47,14 +47,22 @@ const (
 	chapterScaleDmg = 5
 )
 
-// EnemyScale 返回一个战斗节点敌人的生命与伤害百分比。
+// EnemyScale 返回一个战斗节点敌人的生命与伤害百分比，安全支持至 MaxRealm(含合体境第 6 阶)。
 func EnemyScale(n *JourneyNode) (hp, dmg int) {
-	scale := nodeScale[n.Kind]
-	return scale[0] + chapterScaleHP*n.Chapter, scale[1] + chapterScaleDmg*n.Chapter
+	if n == nil {
+		return 100, 100
+	}
+	scale, ok := nodeScale[n.Kind]
+	if !ok {
+		scale = [2]int{100, 100}
+	}
+	ch := min(max(n.Chapter, 0), MaxRealm)
+	return min(scale[0]+chapterScaleHP*ch, 1000), min(scale[1]+chapterScaleDmg*ch, 1000)
 }
 
-// BreakKeys 是主角从境界 r 突破到 r+1 要用掉的机缘，前四枚由第 r+1 章首领掉落，第五枚(归墟星核)由归墟海守阵古尊掉落。
-var BreakKeys = [...]string{"foundation_dew", "core_fire", "nascent_lotus", "fox_heart", "guixu_core"}
+// BreakKeys 是主角从境界 r 突破到 r+1 要用掉的机缘：前四枚由第 r+1 章首领掉落，第五枚(归墟星核)由归墟海守阵古尊掉落，
+// 第六枚(天外星玉)由天外星宫(gx_throne)掉落，用于炼虚突破合体。
+var BreakKeys = [...]string{"foundation_dew", "core_fire", "nascent_lotus", "fox_heart", "guixu_core", "star_jade"}
 
 // 宗门与历练互通：随行弟子、丹房炼丹符、聚气丹。
 const (
@@ -281,9 +289,9 @@ var JourneyNodes = []JourneyNode{
 	onSide("wanyao_bell", withOptions(node("wy_mist", 3, NodeStory, req("wy_shrine"), nil, Cost{}, Cost{}),
 		JourneyOption{Key: "follow_chime"}, JourneyOption{Key: "follow_scent"})),
 	onSide("wanyao_bell", node("wy_pact", 3, NodeStory, req("wy_mist", "c4_boss"), nil, Cost{Stone: 150, Herb: 60}, Cost{})),
-	// 终局先行篇与深海篇 · 归墟海「天外来书」(第五章子图层，重铸封印后三身份通用开放；深海三节点需突破炼虚境)：
+	// 终局先行篇、深海篇与星宫第二幕 · 归墟海「天外来书」(第五章子图层，重铸封印后三身份通用开放；深海三节点需炼虚境，星宫二幕两节点需合体境)：
 	// 老寒来信、退潮礁滩(遭遇)、倒悬灯塔(强敌)、守阵古尊(双阶段首领 array_warden，掉落归墟星核)、第一块界碑(铭刻问道 / 留待后人)、
-	// 沉星海沟(炼虚遭遇)、沧溟古鲲(炼虚强敌)、天外星宫(炼虚首领 array_warden)。
+	// 沉星海沟(炼虚遭遇)、沧溟古鲲(炼虚强敌)、天外星宫(炼虚首领 array_warden，掉落天外星玉)、界外星门(合体强敌)、太初星君(合体首领)。
 	onSide("guixu_sea", node("gx_letter", 4, NodeStory, req("c5_epilogue"), nil, Cost{Stone: 800, Rep: 40}, Cost{})),
 	onSide("guixu_sea", node("gx_tide", 4, NodeCombat, req("gx_letter"), []string{"abyss_guard", "void_walker"}, Cost{Stone: 3200, Herb: 1200, Ore: 1200}, Cost{Stone: 700, Herb: 260, Ore: 260})),
 	onSide("guixu_sea", node("gx_beacon", 4, NodeElite, req("gx_tide"), []string{"soul_lord"}, Cost{Stone: 7500, Herb: 2000, Ore: 2200, Rep: 100}, Cost{Stone: 1600, Herb: 450, Ore: 480})),
@@ -293,7 +301,9 @@ var JourneyNodes = []JourneyNode{
 		JourneyOption{Key: "preserve", Reward: Cost{Herb: 2500, Ore: 2500, Rep: 120}, Pills: map[string]int{PillMarrow: 1, PillPeiyuan: 2}, Rare: map[string]int{RareLingzhi: 2}})),
 	onSide("guixu_sea", node("gx_trench", 5, NodeCombat, req("gx_stele"), []string{"abyss_guard", "soul_eater"}, Cost{Stone: 4800, Herb: 1800, Ore: 1800}, Cost{Stone: 1000, Herb: 380, Ore: 380})),
 	onSide("guixu_sea", node("gx_leviathan", 5, NodeElite, req("gx_trench"), []string{"leviathan"}, Cost{Stone: 10500, Herb: 3200, Ore: 3400, Rep: 160}, Cost{Stone: 2200, Herb: 650, Ore: 700})),
-	onSide("guixu_sea", node("gx_throne", 5, NodeBoss, req("gx_leviathan"), []string{"array_warden"}, Cost{Stone: 26000, Herb: 9000, Ore: 8000, Rep: 500}, Cost{Stone: 4800, Herb: 1600, Ore: 1400})),
+	onSide("guixu_sea", withKey(node("gx_throne", 5, NodeBoss, req("gx_leviathan"), []string{"array_warden"}, Cost{Stone: 26000, Herb: 9000, Ore: 8000, Rep: 500}, Cost{Stone: 4800, Herb: 1600, Ore: 1400}), BreakKeys[5])),
+	onSide("guixu_sea", node("gx_void_gate", 6, NodeElite, req("gx_throne"), []string{"abyss_guard", "void_walker", "soul_lord"}, Cost{Stone: 18000, Herb: 6000, Ore: 6200, Rep: 260}, Cost{Stone: 3600, Herb: 1200, Ore: 1250})),
+	onSide("guixu_sea", node("gx_star_emperor", 6, NodeBoss, req("gx_void_gate"), []string{"array_warden"}, Cost{Stone: 42000, Herb: 15000, Ore: 13000, Rep: 800}, Cost{Stone: 7200, Herb: 2600, Ore: 2200})),
 }
 
 var journeyNodeIndex = func() map[string]*JourneyNode {

@@ -90,7 +90,7 @@ func TestQualityScoreAndSlots(t *testing.T) {
 	assert.Equal(t, 6*furnaceScore+20+stokeBonus+masteryMax*masteryScore, h.QualityScore(b))
 	b = &Brew{Recipe: ElixirGuard, Fire: FireFierce}
 	assert.Equal(t, 6*furnaceScore-10, h.QualityScore(b))
-	assert.Equal(t, []int{0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3}, ElixirRulesOf().Slots)
+	assert.Equal(t, []int{0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}, ElixirRulesOf().Slots)
 }
 
 // 武火有几率炸炉：材料没了、不出丹、不长熟练；没炸的照常出丹。九转金丹不分品级，出炉都是上品。

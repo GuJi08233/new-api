@@ -360,17 +360,27 @@ func TestHeroReachesTheTopRealm(t *testing.T) {
 	assert.True(t, h.Unlocked(JourneyNodeOf("c5_arrive")))
 	assert.Equal(t, BreakKeys[4], h.View(save.Sect, 0, "d1").BreakKey)
 
-	// 化神九层圆满 + 归墟星核 -> 突破炼虚(MaxRealm = 5)
+	// 化神九层圆满 + 归墟星核 -> 突破炼虚(Realm = 5)
 	h.Keys[BreakKeys[4]] = 1
 	for h.Realm == 4 {
 		h.Layer, h.Exp = MaxLayer, ExpNeed(4, MaxLayer)
+		heroAct(t, save, HeroAction{Type: "breakthrough"})
+	}
+	assert.Equal(t, 5, h.Realm)
+	assert.Empty(t, h.Keys)
+	assert.Equal(t, BreakKeys[5], h.View(save.Sect, 0, "d1").BreakKey)
+
+	// 炼虚九层圆满 + 天外星玉 -> 突破合体(MaxRealm = 6)
+	h.Keys[BreakKeys[5]] = 1
+	for h.Realm == 5 {
+		h.Layer, h.Exp = MaxLayer, ExpNeed(5, MaxLayer)
 		heroAct(t, save, HeroAction{Type: "breakthrough"})
 	}
 	assert.Equal(t, MaxRealm, h.Realm)
 	assert.Empty(t, h.Keys)
 
 	h.Layer, h.Exp = MaxLayer, ExpNeed(MaxRealm, MaxLayer)
-	h.Keys["guixu_core"] = 1
+	h.Keys["star_jade"] = 1
 	_, err := save.HeroApply(HeroAction{Type: "breakthrough"}, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable, "nothing lies beyond the top realm")
 	assert.Empty(t, save.Hero.View(save.Sect, 0, "d1").BreakKey)

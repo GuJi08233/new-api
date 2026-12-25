@@ -194,7 +194,11 @@ const MapPanel = ({
     if (!selected) return;
     const target = byId[selected];
     if (!target) return;
-    if (target.side && ALL_SUBMAP_SIDES.has(target.side) && hasSubmapSide(target.side)) {
+    if (
+      target.side &&
+      ALL_SUBMAP_SIDES.has(target.side) &&
+      hasSubmapSide(target.side)
+    ) {
       setChapter(submapChapterFor(target.side));
       setLayer(target.side);
       return;
@@ -212,9 +216,7 @@ const MapPanel = ({
     if (!focus?.seq || focus.seq === lastFocusSeq.current) return;
     const focusNode = focus.node ? byId[focus.node] : null;
     const targetSide =
-      (focus.layer && ALL_SUBMAP_SIDES.has(focus.layer)
-        ? focus.layer
-        : null) ||
+      (focus.layer && ALL_SUBMAP_SIDES.has(focus.layer) ? focus.layer : null) ||
       (focusNode?.side && ALL_SUBMAP_SIDES.has(focusNode.side)
         ? focusNode.side
         : null);
@@ -230,7 +232,14 @@ const MapPanel = ({
       setLayer('main');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, reached, hasQinglanLamp, hasGuixuSea, availableRegionalSides.length, byId]);
+  }, [
+    focus,
+    reached,
+    hasQinglanLamp,
+    hasGuixuSea,
+    availableRegionalSides.length,
+    byId,
+  ]);
 
   const inQinglanLayer = hasQinglanLamp && layer === QINGLAN_LAMP_SIDE;
   const inRegionalLayer = availableRegionalSides.includes(layer);
@@ -284,7 +293,9 @@ const MapPanel = ({
     }
     if (st === 'open') return t('当前可前往');
     if (node.id === 'gx_letter') return t('需先完成第五章尾声「问道于心」');
-    if (node.chapter > hero.realm) return t('需突破炼虚境');
+    if (node.chapter > hero.realm) {
+      return node.chapter >= 6 ? t('需突破合体境') : t('需突破炼虚境');
+    }
     const missing = (node.requires || []).filter(
       (id) => !(hero.nodes[id]?.clears > 0),
     );
@@ -1054,7 +1065,11 @@ const MapPanel = ({
                   </span>
                   <span className='jn-node-name'>{own.name}</span>
                   {st === 'locked' && node.chapter > hero.realm ? (
-                    <span className='ql-submap-place'>{t('需突破炼虚境')}</span>
+                    <span className='ql-submap-place'>
+                      {node.chapter >= 6
+                        ? t('需突破合体境')
+                        : t('需突破炼虚境')}
+                    </span>
                   ) : (
                     own.place &&
                     own.place !== own.name && (
@@ -1318,7 +1333,9 @@ const NodeDetailSheet = ({
     if (node.chapter > hero.realm) {
       lock =
         node.side === GUIXU_SEA_SIDE
-          ? t('需突破炼虚境方可潜入此深海节点')
+          ? node.chapter >= 6
+            ? t('需突破合体境方可踏入星宫深处')
+            : t('需突破炼虚境方可潜入此深海节点')
           : t('要先突破到{{realm}}才能进入{{chapter}}', {
               realm: sectText.realms[node.chapter],
               chapter: chapters[node.chapter]?.place,
@@ -1488,63 +1505,64 @@ const NodeDetailSheet = ({
         state === 'open' &&
         !isQlCave &&
         !isRegionalPuzzle && (
-        <Button
-          theme='solid'
-          disabled={busy}
-          onClick={() => {
-            onClose?.();
-            onStory({
-              lines,
-              chapter: node.chapter,
-              title: own.name,
-              doneLabel: t('继续'),
-              // 有抉择的剧情播到最后一句时换成几个选项，选了才算走过，再接着播所选那一支的后话。
-              choices: node.options?.map((option) => ({
-                key: option.key,
-                label: own.options?.[option.key]?.label,
-                hint: [
-                  ...Object.entries(option.reward || {})
-                    .filter(([, n]) => n > 0)
-                    .map(
-                      ([res, n]) =>
-                        `${sectText.resources[res]} +${formatAmount(n)}`,
+          <Button
+            theme='solid'
+            disabled={busy}
+            onClick={() => {
+              onClose?.();
+              onStory({
+                lines,
+                chapter: node.chapter,
+                title: own.name,
+                doneLabel: t('继续'),
+                // 有抉择的剧情播到最后一句时换成几个选项，选了才算走过，再接着播所选那一支的后话。
+                choices: node.options?.map((option) => ({
+                  key: option.key,
+                  label: own.options?.[option.key]?.label,
+                  hint: [
+                    ...Object.entries(option.reward || {})
+                      .filter(([, n]) => n > 0)
+                      .map(
+                        ([res, n]) =>
+                          `${sectText.resources[res]} +${formatAmount(n)}`,
+                      ),
+                    ...Object.entries(option.pills || {}).map(
+                      ([pill, n]) => `${sectText.pills[pill]?.name} ×${n}`,
                     ),
-                  ...Object.entries(option.pills || {}).map(
-                    ([pill, n]) => `${sectText.pills[pill]?.name} ×${n}`,
-                  ),
-                  ...Object.entries(option.rare || {}).map(
-                    ([rare, n]) => `${sectText.rares[rare]} ×${n}`,
-                  ),
-                ].join(' · '),
-              })),
-              onDone: async (choice) => {
-                const data = await onVisit(node.id, choice);
-                if (data && choice) {
-                  const resolved = data.hero?.nodes?.[node.id]?.pick || choice;
-                  const after = own.options?.[resolved]?.after;
-                  const summitExtra =
-                    node.id === 'gx_stele' &&
-                    hero?.steps >= 50 &&
-                    own.summitBonus?.length
-                      ? own.summitBonus
-                      : [];
-                  const combined = [...(after || []), ...summitExtra];
-                  if (combined.length) {
-                    onStory({
-                      lines: combined,
-                      chapter: node.chapter,
-                      title: own.name,
-                      doneLabel: t('继续'),
-                    });
+                    ...Object.entries(option.rare || {}).map(
+                      ([rare, n]) => `${sectText.rares[rare]} ×${n}`,
+                    ),
+                  ].join(' · '),
+                })),
+                onDone: async (choice) => {
+                  const data = await onVisit(node.id, choice);
+                  if (data && choice) {
+                    const resolved =
+                      data.hero?.nodes?.[node.id]?.pick || choice;
+                    const after = own.options?.[resolved]?.after;
+                    const summitExtra =
+                      node.id === 'gx_stele' &&
+                      hero?.steps >= 50 &&
+                      own.summitBonus?.length
+                        ? own.summitBonus
+                        : [];
+                    const combined = [...(after || []), ...summitExtra];
+                    if (combined.length) {
+                      onStory({
+                        lines: combined,
+                        chapter: node.chapter,
+                        title: own.name,
+                        doneLabel: t('继续'),
+                      });
+                    }
                   }
-                }
-              },
-            });
-          }}
-        >
-          {t('前往')}
-        </Button>
-      )}
+                },
+              });
+            }}
+          >
+            {t('前往')}
+          </Button>
+        )}
       {node.kind === 'story' && state === 'done' && (
         <Button
           disabled={busy}

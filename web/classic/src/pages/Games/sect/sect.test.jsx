@@ -881,8 +881,9 @@ describe('M4 宗门移动端重构核心契约', () => {
     expect(RESOURCES).toEqual(['stone', 'herb', 'ore', 'rep']);
     expect(PILLS).toEqual(['heal', 'qi', 'peiyuan', 'break', 'marrow']);
     expect(RARES).toEqual(['zhuguo', 'lingzhi', 'lotus']);
-    expect(getRealmNames(t).length).toBe(6);
+    expect(getRealmNames(t).length).toBe(7);
     expect(getRealmNames(t)[5]).toBe('炼虚');
+    expect(getRealmNames(t)[6]).toBe('合体');
     expect(getArenaRank(1000).key).toBe('bronze');
     expect(getArenaRank(1150).key).toBe('gold');
     expect(getArenaRank(1750).key).toBe('apex');

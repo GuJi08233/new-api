@@ -75,11 +75,13 @@ type Hero struct {
 	Travel *Travel `json:"travel,omitempty"`
 	// Meditation 是正在打坐的灵脉，自然闭关获得独立倍率，见 meditation.go。
 	Meditation *Meditation `json:"meditation,omitempty"`
-	// GearBag 是行囊里的本命法器，Equipped 是四槽位当前穿戴的法器编号，NextGear 是自增编号，Essence 是熔炼所得器魂。见 equip.go。
-	GearBag  []*Gear        `json:"gear_bag,omitempty"`
-	Equipped map[string]int `json:"equip,omitempty"`
-	NextGear int            `json:"next_gear,omitempty"`
-	Essence  int            `json:"essence,omitempty"`
+	// GearBag 是行囊里的本命法器，Equipped 是四槽位当前穿戴的法器编号，NextGear 是自增编号，Essence 是熔炼所得器魂，
+	// AscendedGears 记下灵宝蜕仙(+5 灵宝升为仙器)的累计次数。见 equip.go。
+	GearBag       []*Gear        `json:"gear_bag,omitempty"`
+	Equipped      map[string]int `json:"equip,omitempty"`
+	NextGear      int            `json:"next_gear,omitempty"`
+	Essence       int            `json:"essence,omitempty"`
+	AscendedGears int            `json:"ascended_gears,omitempty"`
 	// BuildPresets 是最多 3 套流派战斗配装方案(法器/武器/法术/灵兽)，没存过的格子为 nil，见 build_preset.go。
 	BuildPresets []*BuildPreset `json:"build_presets,omitempty"`
 	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
@@ -599,6 +601,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		}
 	case "inherit_gear":
 		more, err = h.inheritGear(s, a.Index, a.Target, a.InheritPreview)
+	case "ascend_gear":
+		more, err = h.ascendGear(s, a.Index)
+		if err == nil {
+			h.AddRoadPoints(day, RoadPtsCraft)
+		}
 	case "save_build_preset":
 		err = h.saveBuildPreset(a.Index, a.Name)
 	case "apply_build_preset":
@@ -1219,9 +1226,18 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		evs = append(evs, h.rewardBeast(battle.Beast, kind, MaxRealm)...)
 	} else {
 		n := JourneyNodeOf(battle.Node)
+		firstClear := h.cleared(n.Id) == 0
 		evs, exp = h.clear(s, n, now), n.Exp
 		evs = append(evs, h.rewardBeast(battle.Beast, n.Kind, n.Chapter)...)
-		if n.Kind == NodeElite || n.Kind == NodeBoss {
+		if n.Id == "gx_star_emperor" {
+			if firstClear {
+				h.Essence += 200
+				evs = append(evs, Ev{K: "hero_essence", N: 200})
+				evs = append(evs, h.RollGuaranteedGearDrop(s, n.Chapter, 3)...)
+			} else {
+				evs = append(evs, h.RollGearDrop(s, n.Chapter, n.Kind)...)
+			}
+		} else if n.Kind == NodeElite || n.Kind == NodeBoss {
 			evs = append(evs, h.RollGearDrop(s, n.Chapter, n.Kind)...)
 		}
 	}
@@ -1320,10 +1336,11 @@ type HeroView struct {
 	Tower *StarTowerView `json:"tower,omitempty"`
 	// Sheet 是生命、开战力量与护体、闭关速度的来源。
 	Sheet StatSheet `json:"sheet"`
-	// 本命法器行囊、四槽位穿戴、器魂、主激活五行套装、汇总加成与 3 套流派配装方案。
+	// 本命法器行囊、四槽位穿戴、器魂、灵宝蜕仙次数、主激活五行套装、汇总加成与 3 套流派配装方案。
 	GearBag          []GearView     `json:"gear_bag"`
 	Equip            map[string]int `json:"equip"`
 	Essence          int            `json:"essence"`
+	AscendedGears    int            `json:"ascended_gears,omitempty"`
 	ActiveSetElement int            `json:"active_set_element"`
 	EquipSummary     EquipSummary   `json:"equip_summary"`
 	BuildPresets     []*BuildPreset `json:"build_presets"`
@@ -1427,7 +1444,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		BeastSlots: BeastSlots(h.Cave[RoomDen]), Furnaces: []BrewView{}, FurnaceSlots: FurnaceSlots(h.Cave[RoomFurnace]),
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.Sheet(s),
-		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
+		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: eqSummary.ActiveElement, EquipSummary: eqSummary,
 		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
 		Title:           h.Title,

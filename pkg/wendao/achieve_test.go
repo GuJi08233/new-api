@@ -11,7 +11,7 @@ import (
 
 func TestAchieveRulesIntegrity(t *testing.T) {
 	rules := AchieveRulesOf()
-	assert.Len(t, rules.Specs, 44, "must define exactly 44 milestones")
+	assert.Len(t, rules.Specs, 48, "must define exactly 48 milestones")
 	assert.Equal(t, []string{AchieveCatJourney, AchieveCatCave, AchieveCatWorld, AchieveCatSect, AchieveCatAbyss}, rules.Categories)
 
 	seenID := map[string]bool{}
@@ -40,7 +40,7 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 
 	// 刚建档时：开宗立派已经达成（newHeroSave 创建了完整宗门），但首战告捷与井底回灯尚未达成。
 	ov := AchieveView(save)
-	assert.Equal(t, 44, ov.Total)
+	assert.Equal(t, 48, ov.Total)
 	assert.Equal(t, 1, ov.Done)
 	assert.Equal(t, 1, ov.Unclaimed)
 
@@ -84,22 +84,26 @@ func TestAchieveClaimTitleAndIdempotency(t *testing.T) {
 	assert.Empty(t, save.Hero.Title)
 }
 
-func TestAchieveAll44MilestonesUnlockDeterministically(t *testing.T) {
+func TestAchieveAll48MilestonesUnlockDeterministically(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassMage)
 	h, s := save.Hero, save.Sect
 	now := int64(1700001000)
 
-	// 历练进度：5 章通关 + 四地山河奇遇 + 归墟界碑 + 炼虚境 + 沧溟古鲲 + 天外星宫 + 问心登顶 + 星渊无尽塔 15 层 + 问道路引 5 档
+	// 历练进度：5 章通关 + 四地山河奇遇 + 归墟界碑 + 合体境 + 沧溟古鲲 + 天外星宫 + 太初星君 + 问心登顶 + 星渊无尽塔 15 层 + 问道路引 5 档
 	h.Realm = MaxRealm
 	h.Steps = MaxSteps
 	h.Tower = &StarTower{Week: "2026-W52", Floor: 15, BestFloor: 15}
 	h.Road = &DaoRoad{Month: "2026-12", Points: 520, BestTier: 5}
-	for _, id := range []string{"c1_backhill", "ql_return", "cx_legacy", "bm_oath", "wy_pact", "c2_arrive", "c3_arrive", "c4_arrive", "c5_epilogue", "gx_stele", "gx_leviathan", "gx_throne"} {
+	for _, id := range []string{"c1_backhill", "ql_return", "cx_legacy", "bm_oath", "wy_pact", "c2_arrive", "c3_arrive", "c4_arrive", "c5_epilogue", "gx_stele", "gx_leviathan", "gx_throne", "gx_void_gate", "gx_star_emperor"} {
 		h.Nodes[id] = &NodeRecord{Clears: 1, Last: now}
 	}
 
-	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化与灵纹附魔) + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重 + 全 6 种万灵图鉴 + 1 套配装方案 + 3 座洞天主题
+	// 洞府进度：4 件同五行仙器套装(含 +5 注灵强化与灵纹附魔) + 灵宝蜕仙 1 次 + 洞府总等级 50 + 上品丹 + 进化灵兽 + 奇经八脉累计 12 重 + 全 6 种万灵图鉴 + 1 套配装方案 + 3 座洞天主题
 	h.CaveThemes = []string{"chixia", "beiming"}
+	h.AscendedGears = 1
+	for _, room := range RoomOrder {
+		h.Cave[room] = 10
+	}
 	for i, slot := range EquipSlots {
 		id := i + 1
 		enh := 0
@@ -146,25 +150,25 @@ func TestAchieveAll44MilestonesUnlockDeterministically(t *testing.T) {
 	save.Rift.BestTribulation = 1
 
 	ov := AchieveView(save)
-	assert.Equal(t, 44, ov.Total)
-	assert.Equal(t, 44, ov.Done, "all 44 milestones should be verified as done")
-	assert.Equal(t, 44, ov.Unclaimed)
+	assert.Equal(t, 48, ov.Total)
+	assert.Equal(t, 48, ov.Done, "all 48 milestones should be verified as done")
+	assert.Equal(t, 48, ov.Unclaimed)
 	assert.Empty(t, ov.Titles, "titles unlock once claimed")
 
-	// 逐一领取全部 44 项，确认器魂、灵药、丹药、称号全部入账
+	// 逐一领取全部 48 项，确认器魂、灵药、丹药、称号全部入账
 	essenceBefore := h.Essence
 	for _, item := range ov.Items {
 		_, err := save.HeroApply(HeroAction{Type: "claim_achieve", Item: item.Id}, now, "2026-12-25", 0)
 		require.NoError(t, err, "claim %s", item.Id)
 	}
-	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80+80+180+90+100+100+150+100+100, h.Essence)
-	assert.GreaterOrEqual(t, s.Rare[RareLotus], 7)
+	assert.Equal(t, essenceBefore+60+150+120+120+180+160+60+180+90+120+80+80+180+90+100+100+150+100+100+200+240+180+160, h.Essence)
+	assert.GreaterOrEqual(t, s.Rare[RareLotus], 10)
 	assert.GreaterOrEqual(t, s.Rare[RareLingzhi], 1)
 
 	after := AchieveView(save)
-	assert.Equal(t, 44, after.Claimed)
+	assert.Equal(t, 48, after.Claimed)
 	assert.Zero(t, after.Unclaimed)
-	assert.Equal(t, 37, len(after.Titles))
+	assert.Equal(t, 41, len(after.Titles))
 	assert.Contains(t, after.Titles, "meridian_initiate")
 	assert.Contains(t, after.Titles, "meridian_master")
 	assert.Contains(t, after.Titles, "tribulation_walker")
@@ -181,6 +185,10 @@ func TestAchieveAll44MilestonesUnlockDeterministically(t *testing.T) {
 	assert.Contains(t, after.Titles, "sanctum_lord")
 	assert.Contains(t, after.Titles, "dao_devotee")
 	assert.Contains(t, after.Titles, "tide_vanquisher")
+	assert.Contains(t, after.Titles, "body_sovereign")
+	assert.Contains(t, after.Titles, "immortal_forger")
+	assert.Contains(t, after.Titles, "primordial_dao")
+	assert.Contains(t, after.Titles, "sanctum_apex")
 }
 
 func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {
@@ -273,16 +281,42 @@ func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {
 			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_throne"}, 180, "2026-12-25", 37)
 			require.NoError(t, err)
 			winHeroBattle(t, save, 0)
+			assert.Equal(t, 1, h.Keys[BreakKeys[5]], "gx_throne drops star_jade")
 
-			// 归墟界碑与天外星宫里程碑均随之可领
+			// 9-10. 星宫第二幕需合体境(Realm >= 6)；炼虚境下被拒，合体境下依次通关界外星门与太初星君
+			h.Realm = 5
+			assert.False(t, h.Unlocked(JourneyNodeOf("gx_void_gate")))
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_void_gate"}, 185, "2026-12-25", 41)
+			assert.ErrorIs(t, err, ErrUnavailable)
+
+			h.Realm = MaxRealm
+			assert.True(t, h.Unlocked(JourneyNodeOf("gx_void_gate")))
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_void_gate"}, 190, "2026-12-25", 43)
+			require.NoError(t, err)
+			winHeroBattle(t, save, 0)
+
+			essBeforeEmperor := h.Essence
+			bagBeforeEmperor := len(h.GearBag)
+			_, err = save.HeroApply(HeroAction{Type: "fight", Node: "gx_star_emperor"}, 200, "2026-12-25", 47)
+			require.NoError(t, err)
+			evsEmperor := winHeroBattle(t, save, 0)
+			assert.GreaterOrEqual(t, h.Essence, essBeforeEmperor+200, "gx_star_emperor first clear grants bonus essence")
+			assert.True(t, hasEv(evsEmperor, "hero_gear_drop"), "gx_star_emperor first clear guarantees high-grade gear drop")
+			require.Equal(t, bagBeforeEmperor+1, len(h.GearBag))
+			assert.GreaterOrEqual(t, h.GearBag[len(h.GearBag)-1].Quality, 3, "guaranteed Spirit or Immortal gear")
+
+			// 归墟界碑、天外星宫与太初星君里程碑均随之可领
 			ov := AchieveView(save)
-			var steleItem, throneItem *AchieveItemView
+			var steleItem, throneItem, emperorItem *AchieveItemView
 			for i := range ov.Items {
 				if ov.Items[i].Id == "j_guixu_stele" {
 					steleItem = &ov.Items[i]
 				}
 				if ov.Items[i].Id == "gx_throne" {
 					throneItem = &ov.Items[i]
+				}
+				if ov.Items[i].Id == "star_emperor" {
+					emperorItem = &ov.Items[i]
 				}
 			}
 			require.NotNil(t, steleItem)
@@ -291,6 +325,9 @@ func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {
 			require.NotNil(t, throneItem)
 			assert.True(t, throneItem.Done)
 			assert.False(t, throneItem.Claimed)
+			require.NotNil(t, emperorItem)
+			assert.True(t, emperorItem.Done)
+			assert.False(t, emperorItem.Claimed)
 		})
 	}
 }

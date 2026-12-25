@@ -9,8 +9,8 @@ const (
 	StateVersion = 1
 	// OfflineCap 是两次上线之间最多结算多久的产出与修炼(秒)：一天上线两次就不会浪费。
 	OfflineCap = 12 * 60 * 60
-	// MaxRealm 是最高境界(炼虚：0 炼气、1 筑基、2 金丹、3 元婴、4 化神、5 炼虚)，MaxLayer 是每个境界的层数，第九层修满就要突破。
-	MaxRealm = 5
+	// MaxRealm 是最高境界(合体：0 炼气、1 筑基、2 金丹、3 元婴、4 化神、5 炼虚、6 合体)，MaxLayer 是每个境界的层数，第九层修满就要突破。
+	MaxRealm = 6
 	MaxLayer = 9
 	// MaxBuildingLevel 是建筑的最高等级；主殿之外的建筑不能高过主殿。
 	MaxBuildingLevel = 10
@@ -137,10 +137,10 @@ const (
 var talentMult = [...]float64{0, 0.6, 0.8, 1.0, 1.3, 1.7}
 
 // realmPower 是各境界第一层的基础战力，每多一层多 10%。
-var realmPower = [...]float64{10, 28, 80, 230, 660, 1850}
+var realmPower = [...]float64{10, 28, 80, 230, 660, 1850, 5200}
 
 // breakBase 是从各境界突破到下一境界的基础成功率(%)。
-var breakBase = [...]int{80, 60, 45, 30, 22}
+var breakBase = [...]int{80, 60, 45, 30, 22, 16}
 
 const (
 	breakTalent  = 5  // 资质每比上品高一档加几个百分点(低一档减)
@@ -154,8 +154,8 @@ const (
 	cleverReward = 0.15
 )
 
-// realmExp 是各境界每层所需修为的倍数：越往上越慢，元婴要修几周，化神与炼虚是长期目标。
-var realmExp = [...]float64{1, 4, 16, 70, 300, 1200}
+// realmExp 是各境界每层所需修为的倍数：越往上越慢，元婴要修几周，化神、炼虚与合体是长期目标。
+var realmExp = [...]float64{1, 4, 16, 70, 300, 1200, 4500}
 
 // ExpNeed 是从某境界某层修满所需的修为。
 func ExpNeed(realm, layer int) float64 {

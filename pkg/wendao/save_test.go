@@ -123,7 +123,7 @@ func TestSaveSchema15To16Migration(t *testing.T) {
 	save, err := ParseSave(v15)
 	require.NoError(t, err)
 	assert.Equal(t, SaveSchema, save.Schema)
-	assert.Equal(t, 21, SaveSchema)
+	assert.Equal(t, 22, SaveSchema)
 	require.NotNil(t, save.Sect)
 	require.NotNil(t, save.Hero)
 	require.NotNil(t, save.Rift)
@@ -352,7 +352,7 @@ func TestSaveSchema20To21Migration(t *testing.T) {
 
 	save, err := ParseSave(v20)
 	require.NoError(t, err)
-	assert.Equal(t, 21, save.Schema)
+	assert.Equal(t, SaveSchema, save.Schema)
 	assert.Equal(t, 30000, save.Sect.Res.Stone)
 	assert.Equal(t, 480, save.Hero.Essence)
 	assert.Equal(t, "spire_warden", save.Hero.Title)
@@ -383,7 +383,7 @@ func TestSaveSchema20To21Migration(t *testing.T) {
 	require.NoError(t, err)
 	reloaded, err := ParseSave(encoded)
 	require.NoError(t, err)
-	assert.Equal(t, 21, reloaded.Schema)
+	assert.Equal(t, SaveSchema, reloaded.Schema)
 	assert.Equal(t, "beiming", reloaded.Hero.CaveTheme)
 	assert.Equal(t, 3, reloaded.Hero.UnlockedCaveThemeCount())
 	require.NotNil(t, reloaded.Hero.Road)
@@ -396,8 +396,45 @@ func TestSaveSchema20To21Migration(t *testing.T) {
 	require.NotNil(t, reloaded.Sect.Expedition)
 	assert.Equal(t, "ember_ruin", reloaded.Sect.Expedition.Site)
 	assert.Equal(t, 2, reloaded.Sect.Expedition.Stage)
+}
 
-	// schema 22+ 必须拒绝读取。
-	_, err = ParseSave(`{"schema":22,"sect":{"res":{"stone":10}}}`)
+// schema 21 的存档升级到 schema 22 零数据丢失；若在七期前已通关天外星宫(gx_throne)但尚未突破合体境，自动补发一枚天外星玉，
+// Round 7 新字段(Hero.AscendedGears、合体境)读写无损，schema 23+ 拒绝读取并返回 ErrNewerSave。
+func TestSaveSchema21To22MigrationAndStarJadeGrant(t *testing.T) {
+	v21 := `{"schema":21,` +
+		`"sect":{"version":1,"buildings":{"hall":8,"array":7},"res":{"stone":50000,"herb":12000,"ore":9000,"rep":2400},"disciples":[]},` +
+		`"hero":{"class":"ranger","realm":5,"layer":9,"exp":120000,"essence":640,"keys":{},` +
+		`"nodes":{"c5_epilogue":{"clears":1,"last":1700000000},"gx_throne":{"clears":1,"last":1700008000}},` +
+		`"cave":{"quiet":12,"spring":12,"furnace":10,"forge":10,"den":6},` +
+		`"achieves":{"gx_throne":1700008100},"title":"star_walker"},` +
+		`"rift":{"crystals":260,"earned":1200,"runs":18,"best_tribulation":3}}`
+
+	save, err := ParseSave(v21)
+	require.NoError(t, err)
+	assert.Equal(t, 22, save.Schema)
+	assert.Equal(t, 50000, save.Sect.Res.Stone)
+	assert.Equal(t, 5, save.Hero.Realm)
+	assert.Equal(t, 1, save.Hero.Keys[BreakKeys[5]], "pre-R7 save that cleared gx_throne at realm < 6 receives star_jade")
+	assert.Zero(t, save.Hero.AscendedGears)
+	assert.Equal(t, "star_walker", save.Hero.Title)
+
+	// 写入 Round 7 字段并验证编码/重读无损，且突破至合体境消耗天外星玉后不会重复补发。
+	save.Hero.Realm = MaxRealm
+	delete(save.Hero.Keys, BreakKeys[5])
+	save.Hero.AscendedGears = 2
+	save.Hero.Cave[RoomQuiet] = MaxRoomLevel
+
+	encoded, err := save.Encode()
+	require.NoError(t, err)
+	reloaded, err := ParseSave(encoded)
+	require.NoError(t, err)
+	assert.Equal(t, 22, reloaded.Schema)
+	assert.Equal(t, MaxRealm, reloaded.Hero.Realm)
+	assert.Zero(t, reloaded.Hero.Keys[BreakKeys[5]])
+	assert.Equal(t, 2, reloaded.Hero.AscendedGears)
+	assert.Equal(t, MaxRoomLevel, reloaded.Hero.Cave[RoomQuiet])
+
+	// schema 23+ 必须拒绝读取。
+	_, err = ParseSave(`{"schema":23,"sect":{"res":{"stone":10}}}`)
 	assert.ErrorIs(t, err, ErrNewerSave)
 }
