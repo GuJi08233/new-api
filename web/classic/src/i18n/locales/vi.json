@@ -12604,6 +12604,11 @@
     "现货成交 {{spot}}，合约成交 {{futures}}，净多 {{netLong}} {{ticker}}": "Giao ngay đã khớp {{spot}}, hợp đồng đã khớp {{futures}}, long ròng {{netLong}} {{ticker}}",
     "请核对订单成交记录": "Kiểm tra lịch sử khớp lệnh",
     "预计总投入（含手续费）": "Tổng vốn dự kiến gồm phí",
-    "报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。": "Chốt giá trị tài sản khởi điểm theo giá thị trường thực khi đăng ký. Lãi/lỗ giao ngay, hợp đồng và ngắn hạn đều tính vào tỷ suất (tự loại trừ tiền thưởng và tiền nạp giữa chừng). Phí tham gia vào 100% quỹ; hoàn 100% nếu dưới 2 người."
+    "报名后按实时盘口净值锁定起始基数，赛段内现货、合约、短线交易盈亏均计入收益率（自动剔除体验金与盘中转入资金，无法靠加金或体验金刷榜）。报名费 100% 进入奖池，不足 2 人自动全额退费。": "Chốt giá trị tài sản khởi điểm theo giá thị trường thực khi đăng ký. Lãi/lỗ giao ngay, hợp đồng và ngắn hạn đều tính vào tỷ suất (tự loại trừ tiền thưởng và tiền nạp giữa chừng). Phí tham gia vào 100% quỹ; hoàn 100% nếu dưới 2 người.",
+    "极速触碰奖池 (触及即刻派彩)": "Quỹ chạm giá nhanh (trả thưởng tức thì)",
+    "极速触碰共享奖池：开赛瞬间即封盘，开赛后盘中实时中间价率先触及上轨或下轨即刻提前派彩，全程未触及则「全程未触及」获胜（抽成 {{fee}}%）；双向触及、单边押注或无人猜中 100% 退本；同局仅可押一个方向。": "Quỹ chạm giá nhanh: Chốt sổ khi bắt đầu. Giá giữa chạm biên trên/dưới trước sẽ trả thưởng sớm ngay, không chạm thì «Không chạm» thắng (phí {{fee}}%). Chạm cả hai biên hoặc cược một chiều hoàn 100%.",
+    "T旋转 {{lines}}": "T-Spin {{lines}}",
+    "连续全消！": "Back-to-Back!",
+    "T旋转！": "T-Spin!"
   }
 }

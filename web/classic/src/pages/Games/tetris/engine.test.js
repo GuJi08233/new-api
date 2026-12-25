@@ -21,6 +21,24 @@ import { describe, expect, test } from 'bun:test';
 import { ACTION, LOCK_DELAY, MAX_LOCK_RESETS, TetrisGame } from './engine';
 
 describe('TetrisGame lock delay and move reset', () => {
+  test('records the final rotated placement when rotation and hard drop share a tick', () => {
+    const game = new TetrisGame(42);
+    game.piece = 2;
+    game.rotation = 0;
+    game.x = 3;
+    game.y = 0;
+
+    game.tick([ACTION.ROTATE_CW, ACTION.HARD_DROP]);
+
+    const lock = game.lastLock;
+    expect(lock).not.toBeNull();
+    expect(lock).toEqual(
+      expect.objectContaining({ piece: 2, rotation: 1, x: 3, rotated: true }),
+    );
+    expect(lock.y).toBe(lock.ghostY);
+    expect(game.pieces).toBe(1);
+  });
+
   test('locks after exactly LOCK_DELAY grounded ticks without input', () => {
     const game = new TetrisGame(42);
     while (game.fits(game.x, game.y + 1, game.rotation)) {
