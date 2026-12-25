@@ -77,6 +77,9 @@ beforeAll(async () => {
     Spin: Stub,
     Modal: Stub,
     Banner: Stub,
+    // Bun retains the first mock's export names when recovery.test.jsx runs next.
+    Select: Stub,
+    Tag: Stub,
   }));
   mock.module('@douyinfe/semi-illustrations', () => ({
     IllustrationConstruction: Stub,
@@ -89,17 +92,6 @@ beforeAll(async () => {
   }));
   mock.module('../../../context/User', () => ({
     UserContext: React.createContext([{}]),
-  }));
-  mock.module('../registry', () => ({
-    GAME_PAGES: { blackjack: true, 2048: true },
-    GAME_ICONS: {},
-  }));
-  mock.module('./usePendingReplay', () => ({
-    usePendingReplay: () => ({
-      pending: [],
-      hasPending: () => false,
-      beginSession: () => {},
-    }),
   }));
   mock.module('./usePlayTurnstile', () => ({
     usePlayTurnstile: () => ({ ready: true, take: () => '' }),

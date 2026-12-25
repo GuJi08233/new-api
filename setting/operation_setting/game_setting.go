@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/yahtzee"
 	"github.com/QuantumNous/new-api/setting/config"
 
 	"github.com/shopspring/decimal"
@@ -103,6 +104,7 @@ type GameSetting struct {
 	Bridges     SkillRule `json:"bridges"`
 	Wordle      SkillRule `json:"wordle"`
 	SpellingBee SkillRule `json:"spellingbee"`
+	Yahtzee     SkillRule `json:"yahtzee"`
 	Dino        SkillRule `json:"dino"`
 	Klotski     SkillRule `json:"klotski"`
 	Solitaire   SkillRule `json:"solitaire"`
@@ -333,6 +335,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"bridges":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"wordle":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"spellingbee": {Kind: GameKindSkill},
+	"yahtzee":     {Kind: GameKindSkill, MaxTierScore: yahtzee.MaxScore},
 	"dino":        {Kind: GameKindSkill},
 	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
@@ -748,6 +751,7 @@ func DefaultGameSetting() *GameSetting {
 		Bridges:     dailyCoinRule(1, 180),
 		Wordle:      dailyCoinRule(2, 120),
 		SpellingBee: dailyCoinRule(100, 180),
+		Yahtzee:     dailyCoinRule(200, 180),
 		Dino:        dailyCoinRule(400, 120),
 		Klotski:     dailyCoinRule(2, 180),
 		Solitaire:   dailyCoinRule(1, 180),
@@ -890,6 +894,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Wordle, true
 	case "spellingbee":
 		return s.SpellingBee, true
+	case "yahtzee":
+		return s.Yahtzee, true
 	case "dino":
 		return s.Dino, true
 	case "klotski":

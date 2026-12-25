@@ -4602,3 +4602,30 @@ test('Sect Weekly Exam has all labels, seal targets and numeric placeholders in 
     }
   }
 });
+
+test('Yacht Dice labels, scoring choices and placeholders match in all seven locales', () => {
+  const prefix = 'games.yahtzee.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(47);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const context = `${lang} · ${key}`;
+      const text = translation[key];
+      expect(text.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(text), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (!lang.startsWith('zh-')) {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

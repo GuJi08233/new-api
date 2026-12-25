@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 53, checked, "46 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 54, checked, "47 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingHex2048(t *testing.T) {
@@ -519,4 +519,22 @@ func TestGameSettingPegball(t *testing.T) {
 	assert.Equal(t, 0.0, rule.Reward(19999))
 	assert.Equal(t, 1.0, rule.Reward(20000))
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"pegball", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":20000,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingYahtzee(t *testing.T) {
+	setting := DefaultGameSetting()
+	rule, ok := setting.SkillRuleOf("yahtzee")
+	require.True(t, ok)
+	assert.Equal(t, setting.Yahtzee, rule)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 0.0, rule.Reward(199))
+	assert.Equal(t, 1.0, rule.Reward(200))
+	assert.Equal(t, 1.0, rule.MaxReward())
+	assert.Equal(t, 1575, GameMaxTierScores()["yahtzee"])
+	key := GameSettingPrefix + "yahtzee"
+	require.NoError(t, ValidateGameOption(key, `{"enabled":true,"daily_rewards":1,"tiers":[{"score":200,"coins":1}],"min_seconds_per_coin":180}`))
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1575,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":1576,"coins":1}]}`))
 }

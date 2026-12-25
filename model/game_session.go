@@ -352,19 +352,49 @@ func ListStalePlayingGameSessions(game string, before int64, limit int) ([]*Game
 // UpdateGameSessionState 保存进行中对局的新状态，这一步同时计入按操作累计的游戏时长。只有 session.Version 仍是库里的版本时
 // 才会成功，否则返回 ErrGameRoundChanged；成功后 session 的状态、版本与游戏时长随之更新。
 func UpdateGameSessionState(session *GameSession, state string, detail string) error {
-	return updateGameSessionState(session, state, detail, 0)
+	return updateGameSessionState(DB, session, state, detail, 0)
 }
 
 // UpdateGameSessionStateIfCreatedAfter 保存进行中对局的新状态，并要求对局开局时间不早于 activeSince。
 // 这是有期限的对局在读后写入时的最后一道边界检查，避免请求跨过截止秒仍推进局面。
 func UpdateGameSessionStateIfCreatedAfter(session *GameSession, state string, detail string, activeSince int64) error {
-	return updateGameSessionState(session, state, detail, activeSince)
+	return updateGameSessionState(DB, session, state, detail, activeSince)
 }
 
-func updateGameSessionState(session *GameSession, state string, detail string, activeSince int64) error {
+// AdvanceGameSessionState reads and advances a private session in a single
+// transaction. The version check on the write also protects SQLite, where
+// locking reads are unavailable. Callers must only publish a committed step.
+func AdvanceGameSessionState(userId int, game string, id, version int, maxAgeSeconds int64, advance func(*GameSession) (string, error)) (*GameSession, error) {
+	var session GameSession
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		err := lockForUpdate(tx).Where("id = ? AND user_id = ? AND game = ?", id, userId, game).Take(&session).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrGameSessionNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// Waiting for a connection or the row lock can cross the expiry boundary.
+		activeSince := common.GetTimestamp() - maxAgeSeconds
+		if session.Status != GameSessionStatusPlaying || session.Version != version || session.CreatedAt < activeSince {
+			return ErrGameRoundChanged
+		}
+		state, err := advance(&session)
+		if err != nil {
+			return err
+		}
+		return updateGameSessionState(tx, &session, state, session.Detail, activeSince)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &session, nil
+}
+
+func updateGameSessionState(tx *gorm.DB, session *GameSession, state string, detail string, activeSince int64) error {
 	now := common.GetTimestamp()
 	played := session.PlayedSeconds(now)
-	query := DB.Model(&GameSession{}).
+	query := tx.Model(&GameSession{}).
 		Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version)
 	if activeSince > 0 {
 		query = query.Where("created_at >= ?", activeSince)

@@ -3251,6 +3251,49 @@ export const PegballIcon = createGameIcon('PegballIcon', (id) => (
   </>
 ));
 
+export const YahtzeeIcon = createGameIcon('YahtzeeIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sea`} x2='.25' y2='1'>
+        <stop stopColor='#147994' />
+        <stop offset='1' stopColor='#0b2149' />
+      </linearGradient>
+      <linearGradient id={`${id}ivory`} x2='.4' y2='1'>
+        <stop stopColor='#fff' />
+        <stop offset='1' stopColor='#ffe8bc' />
+      </linearGradient>
+      <linearGradient id={`${id}sail`} x2='1' y2='.7'>
+        <stop stopColor='#ffd866' />
+        <stop offset='1' stopColor='#ff6446' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='9' fill={`url(#${id}sea)`} />
+    <path d='M21 3q1 8-1 14l-9-1Z' fill={`url(#${id}sail)`} />
+    <path d='M22 5q5 5 6 13l-6-1q2-6 0-12Z' fill='#fff7da' />
+    <path d='m13 18 16 2-4 3H14Z' fill='#ffad4c' />
+    <g transform='rotate(-14 12 17)'>
+      <rect x='4' y='10' width='16' height='16' rx='4' fill='#d18c53' />
+      <rect
+        x='4'
+        y='8.5'
+        width='16'
+        height='15.5'
+        rx='4'
+        fill={`url(#${id}ivory)`}
+      />
+      <g fill='#132f51'>
+        <circle cx='8.5' cy='12.5' r='1.4' />
+        <circle cx='15.5' cy='12.5' r='1.4' />
+        <circle cx='12' cy='16.2' r='1.4' />
+        <circle cx='8.5' cy='20' r='1.4' />
+        <circle cx='15.5' cy='20' r='1.4' />
+      </g>
+    </g>
+    <path d='M4 26q5-4 12-1t13-2q-4 8-13 5T4 26' fill='#52e3e9' />
+    <path d='m7 3 .8 2.1L10 6l-2.2.7L7 9l-.8-2.3L4 6l2.2-.9Z' fill='#ffdb78' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -3288,6 +3331,7 @@ export const BESPOKE_GAME_ICONS = {
   bridges: BridgesIcon,
   wordle: WordleIcon,
   spellingbee: SpellingBeeIcon,
+  yahtzee: YahtzeeIcon,
   wendao: WendaoIcon,
   gomoku: GomokuIcon,
   connect4: Connect4Icon,
