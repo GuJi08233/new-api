@@ -43,7 +43,7 @@ import {
 import { formatAmount } from '../sect/parts';
 import { getBeastStageNames } from './cave/text';
 import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
-import { getCodexTitleNames, getHeroTitle } from './journey/text';
+import { getHeroTitle, getTitleNames } from './journey/text';
 import DaoCardModal from './DaoCardModal';
 import DuelRun from './duel/DuelRun';
 import PhoneSheet from './Sheet';
@@ -449,7 +449,7 @@ const RankingsPanel = ({ visible, onClose }) => {
   const classes = getClassText(t);
   const realms = getRealmNames(t);
   const elements = getElementNames(t);
-  const titleNames = getCodexTitleNames(t);
+  const titleNames = getTitleNames(t);
   const arenaRankNames = getArenaRankText(t);
   const rows = data?.[tab] || [];
   const selfId = data?.me?.user_id ?? data?.self ?? 0;

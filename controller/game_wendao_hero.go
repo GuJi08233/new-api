@@ -132,9 +132,10 @@ func actHero(c *gin.Context) {
 	}
 	var input struct {
 		wendao.HeroAction
-		Count *int `json:"count"`
-		Grade *int `json:"grade"`
-		Index *int `json:"index"`
+		Count *int    `json:"count"`
+		Grade *int    `json:"grade"`
+		Index *int    `json:"index"`
+		Title *string `json:"title"`
 	}
 	if decodeGameRequest(c, &input) != nil || input.Type == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -144,6 +145,14 @@ func actHero(c *gin.Context) {
 	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
+	}
+	if action.Type == "equip_title" {
+		// 只有显式空串才能卸下。道号标识须参与收据摘要，防止同一编号换戴另一枚。
+		if input.Title == nil || action.RequestId == "" {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		action.Title = *input.Title
 	}
 	if input.Count != nil {
 		action.Count = *input.Count

@@ -1947,3 +1947,55 @@ test('Alchemy hearth copy follows the game block in all seven languages', () => 
     }
   }
 });
+
+test('Dao Titles have eight translated seals, matching hints and placeholders in all seven locales', () => {
+  const ids = [
+    'dao_initiate',
+    'dao_smith',
+    'dao_alchemist',
+    'dao_tamer',
+    'dao_starwalker',
+    'dao_pillar',
+    'dao_roamer',
+    'dao_evergreen',
+  ];
+  const keys = [
+    'heading',
+    'unlocked',
+    'honor',
+    'equip',
+    'remove',
+    'equipNamed',
+    'removeNamed',
+    ...ids.flatMap((id) => [`${id}.name`, `${id}.hint`]),
+  ].map((suffix) => `wendao.titles.${suffix}`);
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('wendao.titles.')),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /佩戴|卸下|解锁|图鉴|炼器|灵兽|问道|奖励/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

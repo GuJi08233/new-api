@@ -618,6 +618,59 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     });
   });
 
+  test('CodexPanel 佩戴或卸下成就碑道号均发送 equip_title，并回写主角', async () => {
+    const ctx = makeContext();
+    const id = 'dao_initiate';
+    ctx.heroState.hero.dao_titles = [
+      { id, progress: 1, target: 1, unlocked: true },
+    ];
+    postOnceSpy = mock(async (_url, { title }) => ({
+      data: { hero: { ...ctx.heroState.hero, title } },
+    }));
+    const renderer = create(wrap(ctx, <CodexPanel />));
+    for (const title of [id, '']) {
+      const button = renderer.root.findByProps({ 'aria-pressed': !title });
+      await act(async () => {
+        await button.props.onClick();
+      });
+      expect(postOnceSpy).toHaveBeenLastCalledWith(
+        '/api/game/wendao/hero/action',
+        { action: 'equip_title', title },
+      );
+      const [data] = ctx.patchState.mock.calls.at(-1);
+      expect(data.hero.title).toBe(title);
+      ctx.heroState = { ...ctx.heroState, ...data };
+      act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+    }
+    renderer.unmount();
+  });
+
+  test('重放旧佩戴请求时同步最新称号，不提示已佩戴过期道号', async () => {
+    const ctx = makeContext();
+    ctx.heroState.hero.dao_titles = [
+      { id: 'dao_initiate', progress: 1, target: 1, unlocked: true },
+    ];
+    const current = {
+      replayed: true,
+      hero: {
+        ...ctx.heroState.hero,
+        title: 'dao_roamer',
+        dao_titles: [
+          ...ctx.heroState.hero.dao_titles,
+          { id: 'dao_roamer', progress: 9, target: 9, unlocked: true },
+        ],
+      },
+    };
+    postOnceSpy = mock(async () => ({ data: current }));
+    const renderer = create(wrap(ctx, <CodexPanel />));
+    await act(async () => {
+      await renderer.root.findByProps({ 'aria-pressed': false }).props.onClick();
+    });
+    expect(ctx.patchState).toHaveBeenCalledWith(current);
+    expect(ctx.notify).not.toHaveBeenCalled();
+    renderer.unmount();
+  });
+
   test('MapPanel 在第五章后独立渲染归墟海先行篇子图层，不污染第五章主线分母，且展示问心登顶共鸣徽记', () => {
     const info = {
       chapters: 5,

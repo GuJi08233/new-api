@@ -1,0 +1,210 @@
+.wd-titles {
+  padding: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  color: var(--wd-ink);
+  background:
+    radial-gradient(ellipse at top right, var(--wd-gold-soft), transparent 60%),
+    var(--wd-paper-2);
+  overflow-wrap: anywhere;
+}
+
+.wd-titles summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: var(--wd-serif);
+  font-size: 15px;
+  list-style: none;
+}
+
+.wd-titles summary::-webkit-details-marker {
+  display: none;
+}
+
+.wd-titles summary span {
+  margin-inline-start: auto;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-titles summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-right: 2px solid var(--wd-red);
+  border-bottom: 2px solid var(--wd-red);
+  transform: rotate(-45deg);
+}
+
+.wd-titles[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.wd-titles-note,
+.wd-title-tile p {
+  margin: 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wd-titles-note {
+  margin: 5px 0 12px;
+}
+
+.wd-titles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 8px;
+}
+
+.wd-title-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--wd-line);
+  border-radius: 4px 10px;
+  background: var(--wd-paper);
+}
+
+.wd-title-legend {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  font: 14px/1.35 var(--wd-serif);
+}
+
+.wd-title-seal {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--wd-ink-2);
+  transform: rotate(-4deg);
+}
+
+.wd-title-tile[data-state='ready'] {
+  color: #ffe3a3;
+  border-color: #b28c4c;
+  background: linear-gradient(140deg, #403529, #232320);
+}
+
+.wd-title-tile[data-state='ready'] .wd-title-seal {
+  color: #edc673;
+}
+
+.wd-title-tile[data-state='worn'] {
+  color: #fff1ce;
+  border-color: #993528;
+  background: linear-gradient(140deg, #b43928, #792220);
+  box-shadow:
+    inset 0 0 0 3px #87271e,
+    inset 0 0 0 4px #e1ae65;
+}
+
+.wd-title-tile[data-state='worn'] .wd-title-seal {
+  color: #ffdf9b;
+}
+
+.wd-title-meter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-title-meter progress {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 5px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--wd-paper-3);
+  color: var(--wd-gold);
+}
+
+.wd-title-meter progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.wd-title-meter progress::-webkit-progress-value {
+  background: var(--wd-gold);
+}
+
+.wd-title-meter progress::-moz-progress-bar {
+  background: var(--wd-gold);
+}
+
+.wd-title-tile button {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: 600 13px/1.4 var(--wd-serif);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.wd-title-tile button:hover:enabled {
+  background: rgba(255, 233, 180, 0.14);
+}
+
+.wd-title-tile button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.wd-titles :is(summary, button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.wd-dao-card-identity.wd-title-banner {
+  padding: 10px 12px;
+  border-block: 1px solid #ac4837;
+  background: linear-gradient(90deg, transparent, #b433251a, transparent);
+}
+
+.wd-title-banner .wd-title-seal {
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  border-radius: 5px;
+  color: #fff1ce;
+  background: #a03223;
+  box-shadow: 0 0 0 1px #a03223;
+}
+
+@media (max-width: 360px) {
+  .wd-titles,
+  .wd-title-tile {
+    padding: 9px 8px;
+  }
+
+  .wd-title-legend .wd-title-seal {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-title-tile button {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .wd-title-tile button {
+  transition: none;
+}

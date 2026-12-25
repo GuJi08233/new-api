@@ -38,8 +38,9 @@ import {
   getCodexCategoryNames,
   getCodexText,
   getCodexTitleDescriptions,
-  getCodexTitleNames,
+  getTitleNames,
 } from './journey/text';
+import DaoTitlePanel, { isDaoTitle } from './DaoTitlePanel';
 import { useWendao } from './store';
 
 export { CODEX_CATEGORIES, getCodexCategoryNames, getCodexText };
@@ -91,7 +92,7 @@ const CodexPanel = () => {
 
   const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
   const codexText = useMemo(() => getCodexText(t), [t]);
-  const titleNames = useMemo(() => getCodexTitleNames(t), [t]);
+  const titleNames = useMemo(() => getTitleNames(t), [t]);
   const titleDescriptions = getCodexTitleDescriptions(t);
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
@@ -182,7 +183,9 @@ const CodexPanel = () => {
       try {
         const res = await gamePostOnce(
           '/api/game/wendao/hero/action',
-          { action: 'set_title', item: titleId },
+          isDaoTitle(titleId || activeTitle)
+            ? { action: 'equip_title', title: titleId }
+            : { action: 'set_title', item: titleId },
           t,
         );
         if (!res.data) {
@@ -192,6 +195,10 @@ const CodexPanel = () => {
           return;
         }
         patchState?.(res.data);
+        // 重发命中收据时，其他页面可能已换戴。同步当前状态，跳过过期操作的提示。
+        if (res.data.replayed && (res.data.hero?.title ?? '') !== titleId) {
+          return;
+        }
         playSound('sparkle');
         notify?.(
           titleId
@@ -262,6 +269,13 @@ const CodexPanel = () => {
           />
         </div>
       </div>
+
+      <DaoTitlePanel
+        titles={hero.dao_titles}
+        activeTitle={activeTitle}
+        busy={titleBusy || Boolean(busyId)}
+        onEquip={selectTitle}
+      />
 
       <section className='wd-codex-titles' data-testid='codex-title-wardrobe'>
         <div className='wd-codex-section-head'>

@@ -62,7 +62,7 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 	h := save.Hero
 	equip, counts := h.equipSummary()
 	rank := DaoCardRankProjection{
-		HeroClass: h.Class, HeroTitle: h.Title, Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
+		HeroClass: h.Class, HeroTitle: h.DaoTitleViews(save.Sect).displayed(h.Title), Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
 		HeroWins: h.Stats.Wins, GearScore: equip.Score,
 		TowerBestFloor: h.TowerBestFloor(), TowerWeekFloor: h.TowerWeekFloor(week), TowerWeek: week,
 		CodexDone: AchieveView(save).Done, SpiritTreeLevel: h.SpiritTreeView(h.Last, h.Day).Level,

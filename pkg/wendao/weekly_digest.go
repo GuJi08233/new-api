@@ -70,9 +70,7 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 		h := save.Hero
 		digest.Realm = min(max(h.Realm, 0), MaxRealm)
 		digest.Layer = max(h.Layer, 0)
-		if _, ok := titleToAchieve[h.Title]; ok {
-			digest.Title = h.Title
-		}
+		digest.Title = h.DaoTitleViews(save.Sect).displayed(h.Title)
 		if h.Tribulation != nil {
 			for _, trial := range h.Tribulation.Trials {
 				if trial.Seal != nil {

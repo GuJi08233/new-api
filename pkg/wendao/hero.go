@@ -97,7 +97,7 @@ type Hero struct {
 	Transmog      *TransmogState `json:"transmog,omitempty"`
 	// BuildPresets 是最多 3 套流派战斗配装方案(法器/武器/法术/灵兽)，没存过的格子为 nil，见 build_preset.go。
 	BuildPresets []*BuildPreset `json:"build_presets,omitempty"`
-	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
+	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，图鉴称号与成就碑道号共用 Title。
 	Achieves map[string]int64 `json:"achieves,omitempty"`
 	Title    string           `json:"title,omitempty"`
 	// Meridians 是奇经八脉各脉的贯通重数(0..3)，见 meridian.go。
@@ -162,6 +162,7 @@ type HeroAction struct {
 	Node     string   `json:"node"`
 	Team     []int    `json:"team"`
 	Item     string   `json:"item"`
+	Title    string   `json:"title,omitempty"`
 	Count    int      `json:"count"`
 	Deck     []int    `json:"deck"`
 	Relics   []string `json:"relics"`
@@ -835,6 +836,11 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more = h.claimTravelAtlas(s, *a.Region)
 	case "set_title":
 		err = sv.setTitle(a.Item)
+	case "equip_title":
+		if err := h.DaoTitleViews(s).check(a.Title); err != nil {
+			return nil, err
+		}
+		h.Title = a.Title
 	case "brew":
 		more, err = h.brew(s, a.Item, a.Fire, now)
 	case "stoke":
@@ -1607,9 +1613,10 @@ type HeroView struct {
 	BuildPresets     []*BuildPreset `json:"build_presets"`
 	// 已解锁的斗法法宝、法术与当前出战配置。
 	Arms ArmsView `json:"arms"`
-	// 仙途图鉴与当前佩戴称号。
-	Achieves *AchieveOverview `json:"achieves,omitempty"`
-	Title    string           `json:"title,omitempty"`
+	// 仙途图鉴、成就碑与当前佩戴称号。
+	Achieves  *AchieveOverview `json:"achieves,omitempty"`
+	DaoTitles DaoTitles        `json:"dao_titles"`
+	Title     string           `json:"title,omitempty"`
 	// 奇经八脉各脉等级与汇总加成。
 	Meridians       map[string]int  `json:"meridians"`
 	MeridianSummary MeridianSummary `json:"meridian_summary"`
@@ -1713,6 +1720,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 	}
 	codex := h.AffixCodexView()
 	sanctum := h.CaveThemeView()
+	titles := h.DaoTitleViews(s)
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
 		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRateAt(s, day),
 		Bottleneck: h.Bottleneck(), BreakChance: [2]int{h.BreakChance(false), h.BreakChance(true)},
@@ -1738,7 +1746,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		AffixCodex: codex, Transmog: h.transmogView(codex),
 		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
-		Title:           h.Title,
+		DaoTitles:       titles,
+		Title:           titles.displayed(h.Title),
 		Meridians:       stats.meridian.Levels,
 		MeridianSummary: stats.meridian,
 		Tribulation:     h.tribulationView(),

@@ -26,6 +26,7 @@ import { getBeastStageNames } from './cave/text';
 import { getBeastNames } from './doufa/text';
 import { getHeroTitle } from './journey/text';
 import { TransmogBadge, transmogName } from './journey/TransmogCodexPanel';
+import { DaoTitleSeal, isDaoTitle } from './DaoTitlePanel';
 import { PhoneOverlay } from './Sheet';
 import './dao_card.css';
 
@@ -118,6 +119,7 @@ export const DaoCardModal = ({
 
   const value = { ...EMPTY_CARD, ...card };
   const labels = daoCardLabels(value, t);
+  const hasSeal = isDaoTitle(value.title);
   const text = buildDaoCardText(value, t, labels);
   const elements = getElementNames(t);
 
@@ -179,10 +181,16 @@ export const DaoCardModal = ({
             </p>
           ) : (
             <>
-              <div className='wd-dao-card-identity'>
-                <span className='wd-dao-card-seal' aria-hidden>
-                  <Stamp size={26} />
-                </span>
+              <div
+                className={`wd-dao-card-identity${hasSeal ? ' wd-title-banner' : ''}`}
+              >
+                {hasSeal ? (
+                  <DaoTitleSeal id={value.title} />
+                ) : (
+                  <span className='wd-dao-card-seal' aria-hidden>
+                    <Stamp size={26} />
+                  </span>
+                )}
                 <div>
                   <strong>{labels.title}</strong>
                   <span>

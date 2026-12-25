@@ -2375,6 +2375,19 @@ export const getCodexTitleNames = (t) => ({
   sanctum_apex: t('洞天极尊'),
 });
 
+// 道号和原有图鉴称号共用一个佩戴位，顶栏、道牒和榜单也共用这份名称表。
+export const getTitleNames = (t) => ({
+  ...getCodexTitleNames(t),
+  dao_initiate: t('wendao.titles.dao_initiate.name'),
+  dao_smith: t('wendao.titles.dao_smith.name'),
+  dao_alchemist: t('wendao.titles.dao_alchemist.name'),
+  dao_tamer: t('wendao.titles.dao_tamer.name'),
+  dao_starwalker: t('wendao.titles.dao_starwalker.name'),
+  dao_pillar: t('wendao.titles.dao_pillar.name'),
+  dao_roamer: t('wendao.titles.dao_roamer.name'),
+  dao_evergreen: t('wendao.titles.dao_evergreen.name'),
+});
+
 export const getCodexTitleDescriptions = (t) => ({
   beast_shaper: t('唤醒圣兽沉睡的灵性，助其显露真形。'),
   beast_ascendant: t('与圣兽同修，令其觉醒之力臻于圆满。'),
@@ -2634,7 +2647,7 @@ export function storyLines(id, text, nodes = {}, hero = null) {
 export const getHeroTitle = (t, hero) => {
   if (!hero) return '';
   if (hero.title) {
-    const titles = getCodexTitleNames(t);
+    const titles = getTitleNames(t);
     return titles[hero.title] || hero.title;
   }
   if (!hero.steps_open) return '';
