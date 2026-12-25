@@ -175,6 +175,8 @@ export class TetrisGame {
     this.pieces = 0;
     this.ticks = 0;
     this.over = false;
+    this.lastActionWasRotate = false;
+    this.lastLock = null;
     this.spawn(this.takeNext());
   }
 
@@ -225,9 +227,20 @@ export class TetrisGame {
   // 推进一帧：先依次执行这一帧的操作，再结算重力与落地锁定。
   tick(actions) {
     if (this.over) return;
+    this.lastLock = null;
     this.ticks++;
     for (const action of actions) {
+      const rotationBefore = this.rotation;
       this.apply(action);
+      if (action === ACTION.ROTATE_CW || action === ACTION.ROTATE_CCW) {
+        this.lastActionWasRotate ||= this.rotation !== rotationBefore;
+      } else if (
+        action !== ACTION.HARD_DROP &&
+        action !== ACTION.HOLD &&
+        action !== ACTION.SOFT_DROP
+      ) {
+        this.lastActionWasRotate = false;
+      }
       if (this.over) return;
     }
     this.gravityTimer++;
@@ -345,6 +358,15 @@ export class TetrisGame {
   }
 
   lock() {
+    const snapshot = {
+      piece: this.piece,
+      rotation: this.rotation,
+      x: this.x,
+      y: this.y,
+      ghostY: this.y,
+      rotated: this.lastActionWasRotate,
+    };
+    this.lastLock = snapshot;
     for (const [cellX, cellY] of PIECE_CELLS[this.piece][this.rotation]) {
       this.board[this.y + cellY][this.x + cellX] = this.piece + 1;
     }
@@ -354,6 +376,7 @@ export class TetrisGame {
     this.level = 1 + Math.floor(this.lines / LINES_PER_LEVEL);
     this.pieces++;
     this.holdUsed = false;
+    this.lastActionWasRotate = false;
     this.spawn(this.takeNext());
   }
 

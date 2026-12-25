@@ -438,6 +438,7 @@ const Breakout = () => {
     };
     const pause = () => {
       keysRef.current.clear();
+      pointerRef.current = null;
       setPhase((previous) => (previous === 'playing' ? 'paused' : previous));
     };
     const hidden = () => {
@@ -464,6 +465,7 @@ const Breakout = () => {
       window.removeEventListener('blur', pause);
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('visibilitychange', hidden);
+      pointerRef.current = null;
     };
   }, [phase]);
 
@@ -494,6 +496,7 @@ const Breakout = () => {
     inputsRef.current = [];
     targetRef.current = WIDTH / 2;
     keysRef.current.clear();
+    pointerRef.current = null;
     effectsRef.current = { shards: [], trails: [], combo: 0 };
     playSound('start');
     setSession(response.data);
@@ -617,9 +620,10 @@ const Breakout = () => {
           {active && (
             <>
               <Button
-                onClick={() =>
-                  setPhase(phase === 'playing' ? 'paused' : 'playing')
-                }
+                onClick={() => {
+                  if (phase === 'playing') pointerRef.current = null;
+                  setPhase(phase === 'playing' ? 'paused' : 'playing');
+                }}
               >
                 {phase === 'playing' ? t('暂停') : t('继续')}
               </Button>

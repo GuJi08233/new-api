@@ -508,7 +508,7 @@ const Snake = () => {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [phase, submit, float]);
+  }, [phase, submit, float, t]);
 
   // 不在推进时画一次当前的盘面，窗口大小或主题变了再画一次。
   useEffect(() => {

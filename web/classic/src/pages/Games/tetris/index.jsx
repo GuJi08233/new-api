@@ -184,12 +184,13 @@ function releaseControl(run, control, sourceId = control) {
   run.pending.push(-dir < 0 ? ACTION.LEFT : ACTION.RIGHT);
 }
 
-function releaseAllControls(run) {
+function releaseAllControls(run, touchPointers = null) {
   run.pending = [];
   run.held = { left: false, right: false };
   run.heldSources = { left: new Set(), right: new Set(), down: new Set() };
   run.shift = { dir: 0, ticks: 0 };
   run.softDrop = { held: false, ticks: 0 };
+  touchPointers?.clear();
 }
 
 // 推进一帧：先执行这一帧新按下的操作，再加上按住键的自动重复，全部写进上传给服务端的操作记录。
@@ -545,22 +546,23 @@ function isTSpinPlacement(board, piece, x, y, lastActionWasRotate) {
 function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
   if (game.pieces !== previous.pieces) {
     const cleared = game.lines - previous.lines;
+    const lock = game.lastLock || previous;
     const isTSpin =
       preBoard &&
       isTSpinPlacement(
         preBoard,
-        previous.piece,
-        previous.x,
-        previous.y,
-        fx.lastActionWasRotate,
+        lock.piece,
+        lock.x,
+        lock.y,
+        lock.rotated ?? fx.lastActionWasRotate,
       );
 
     if (hadHardDrop) {
       fx.shakeY = 3.5;
-      const dropCells = PIECE_CELLS[previous.piece][previous.rotation].map(
-        ([cx, cy]) => [previous.x + cx, previous.ghostY + cy],
+      const dropCells = PIECE_CELLS[lock.piece][lock.rotation].map(
+        ([cx, cy]) => [lock.x + cx, lock.ghostY + cy],
       );
-      spawnDropSparks(fx, dropCells, PIECE_COLORS[previous.piece]);
+      spawnDropSparks(fx, dropCells, PIECE_COLORS[lock.piece]);
     }
 
     if (cleared > 0) {
@@ -572,12 +574,12 @@ function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
       // 找出刚刚消除的行号用于精准闪烁与粒子碎裂
       if (preBoard) {
         const merged = preBoard.map((row) => row.slice());
-        const lockY = hadHardDrop ? previous.ghostY : previous.y;
-        for (const [cx, cy] of PIECE_CELLS[previous.piece][previous.rotation]) {
+        const lockY = lock.ghostY;
+        for (const [cx, cy] of PIECE_CELLS[lock.piece][lock.rotation]) {
           const r = lockY + cy;
-          const c = previous.x + cx;
+          const c = lock.x + cx;
           if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) {
-            merged[r][c] = previous.piece + 1;
+            merged[r][c] = lock.piece + 1;
           }
         }
         const clearedRows = [];
@@ -589,7 +591,7 @@ function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
 
       const names = [t('单消'), t('双消'), t('三消'), t('四消！')];
       const label = isTSpin
-        ? `T-Spin ${names[cleared - 1]}`
+        ? t('T旋转 {{lines}}', { lines: names[cleared - 1] })
         : names[cleared - 1];
       const pitch = Math.min(1.5, 1 + (fx.combo - 1) * 0.08);
       playSound(difficult || fx.combo >= 2 ? 'combo' : 'clear', { pitch });
@@ -605,7 +607,7 @@ function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
         kind: difficult ? 'gold' : 'gain',
       });
       if (b2b) {
-        float('Back-to-Back!', { y: 36, kind: 'gold' });
+        float(t('连续全消！'), { y: 36, kind: 'gold' });
       }
       if (fx.combo >= 2) {
         float(t('{{count}} 连击!', { count: fx.combo }), {
@@ -617,7 +619,7 @@ function tickFeedback(previous, game, fx, float, t, hadHardDrop, preBoard) {
       fx.combo = 0;
       if (isTSpin) {
         playSound('sparkle');
-        float('T-Spin!', { y: 45, kind: 'gold' });
+        float(t('T旋转！'), { y: 45, kind: 'gold' });
       } else {
         playSound(hadHardDrop ? 'drop' : 'place');
       }
@@ -678,6 +680,7 @@ const Tetris = () => {
   // 结束、离开的确认框打开期间忽略游戏按键，免得在确认框后面按 P 继续玩。
   const confirmingRef = useRef(false);
   const touchPointersRef = useRef(new Map());
+  useEffect(() => () => touchPointersRef.current.clear(), []);
   const [floaters, float] = useFloaters();
   const replay = usePendingReplay('tetris', {
     snapshot: () => {
@@ -732,7 +735,7 @@ const Tetris = () => {
     const run = runRef.current;
     if (!run || run.submitting || run.submitted) return;
     run.submitting = true;
-    releaseAllControls(run);
+    releaseAllControls(run, touchPointersRef.current);
     setPhase('submitting');
     setSubmitError('');
     const response = await sendReplay({
@@ -811,7 +814,9 @@ const Tetris = () => {
   };
 
   const pauseGame = useCallback(() => {
-    if (runRef.current) releaseAllControls(runRef.current);
+    if (runRef.current)
+      releaseAllControls(runRef.current, touchPointersRef.current);
+    else touchPointersRef.current.clear();
     setPhase((current) => (current === 'playing' ? 'paused' : current));
   }, []);
 
@@ -952,7 +957,7 @@ const Tetris = () => {
       if ((event.code === 'KeyP' || event.code === 'Escape') && !event.repeat) {
         event.preventDefault();
         setPhase((current) => (current === 'playing' ? 'paused' : 'playing'));
-        releaseAllControls(runRef.current);
+        releaseAllControls(runRef.current, touchPointersRef.current);
         return;
       }
       const control = KEY_BINDINGS[event.code];
