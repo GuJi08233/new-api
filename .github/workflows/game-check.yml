@@ -87,4 +87,4 @@ jobs:
         working-directory: web/classic
         run: |
           bun install --frozen-lockfile
-          bun test
+          bun test --isolate

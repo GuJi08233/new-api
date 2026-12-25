@@ -437,25 +437,6 @@ function textOf(node) {
   return '';
 }
 
-function ensureLeafMock(specifier, requiredKey, factory) {
-  const resolved = require.resolve(specifier);
-  const cached = require.cache[resolved];
-  if (cached?.exports && requiredKey in cached.exports) {
-    if (requiredKey === 'API' && cached.exports.API) {
-      if (typeof cached.exports.API.get !== 'function') {
-        cached.exports.API.get = () =>
-          Promise.resolve({ data: { success: true, data: {} } });
-      }
-      if (typeof cached.exports.API.post !== 'function') {
-        cached.exports.API.post = () =>
-          Promise.resolve({ data: { success: true, data: {} } });
-      }
-    }
-    return;
-  }
-  mock.module(specifier, factory);
-}
-
 beforeAll(async () => {
   await i18n.init({
     lng: 'zh-CN',
@@ -464,17 +445,17 @@ beforeAll(async () => {
     interpolation: { escapeValue: false },
   });
   ensureModuleMock('@douyinfe/semi-ui', SEMI_KEYS, createSemiMock);
-  ensureLeafMock('../../../helpers', 'API', () => ({
+  mock.module('../../../helpers', () => ({
     showError: () => {},
     API: {
       get: () => Promise.resolve({ data: { success: true, data: {} } }),
       post: () => Promise.resolve({ data: { success: true, data: {} } }),
     },
   }));
-  ensureLeafMock('../../../helpers/utils', 'getUserIdFromLocalStorage', () => ({
+  mock.module('../../../helpers/utils', () => ({
     getUserIdFromLocalStorage: () => 42,
   }));
-  ensureLeafMock('../common/sound', 'playSound', () => ({
+  mock.module('../common/sound', () => ({
     playSound: () => {},
     useGameSound: () => [true, () => {}],
   }));

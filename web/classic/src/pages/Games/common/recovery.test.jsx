@@ -21,15 +21,7 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  mock,
-  test,
-} from 'bun:test';
+import { afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
 
 const i18n = i18next.createInstance();
 const sent = [];
@@ -145,7 +137,7 @@ mock.module('./useLocalBest', () => ({
 }));
 mock.module('./sound', () => ({
   playSound: () => {},
-  useGameSound: () => ({ muted: false, toggle: () => {} }),
+  useGameSound: () => [true, () => {}],
 }));
 mock.module('../wendao/doufa/Fight', () => ({
   default: (props) => {
@@ -166,17 +158,6 @@ beforeAll(async () => {
   ({ usePvpRoom } = await import('./pvp/usePvpRoom'));
   ({ default: Sokoban } = await import('../sokoban'));
   ({ default: DuelRun } = await import('../wendao/duel/DuelRun'));
-});
-
-afterAll(async () => {
-  getReply = () => ok({});
-  postReply = () => ok({});
-  const realFight = await import('../wendao/doufa/Fight?real');
-  mock.module('../wendao/doufa/Fight', () => realFight);
-  const realUseGameInfo = await import('./useGameInfo?real');
-  mock.module('./useGameInfo', () => ({
-    useGameInfo: realUseGameInfo.useGameInfo,
-  }));
 });
 
 function deferred() {
@@ -205,6 +186,8 @@ const nativeGlobals = {
 beforeEach(() => {
   sent.length = 0;
   reads.length = 0;
+  fightProps = null;
+  confirmation = null;
   patch.mockClear();
   loggedOut.mockClear();
   getReply = () => ok({ session: oldRound });
@@ -225,11 +208,16 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => rendered?.unmount());
-  rendered = null;
-  for (const [key, value] of Object.entries(nativeGlobals)) {
-    if (value === undefined) delete globalThis[key];
-    else globalThis[key] = value;
+  try {
+    await act(async () => rendered?.unmount());
+  } finally {
+    rendered = null;
+    fightProps = null;
+    confirmation = null;
+    for (const [key, value] of Object.entries(nativeGlobals)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
   }
 });
 
