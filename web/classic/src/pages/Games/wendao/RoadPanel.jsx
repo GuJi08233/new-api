@@ -25,9 +25,11 @@ import { gamePostOnce } from '../common/api';
 import { playSound } from '../common/sound';
 import { formatAmount } from '../sect/format';
 import { getPillText, getRareText, getResourceNames } from '../sect/text';
+import { getEquipQualityText, getEquipSlotText } from './cave/text';
+import { useWendaoConfirm } from './confirm';
 import { useWendao } from './store';
 
-const formatTierRewards = (tier, t, resNames, pillText, rareNames) => {
+const formatTierRewards = (tier, t, resNames, pillText, rareNames, bagFull) => {
   const chips = [];
   const reward = tier.reward || {};
   for (const key of ['stone', 'herb', 'ore', 'rep']) {
@@ -58,7 +60,10 @@ const formatTierRewards = (tier, t, resNames, pillText, rareNames) => {
   }
   if (tier.gear_drop) {
     chips.push({
-      label: t('必得灵宝/仙器法器'),
+      label:
+        bagFull && !tier.claimed
+          ? `${t('灵宝')}/${t('仙器')} · ${t('行囊已满')}`
+          : t('必得灵宝/仙器法器'),
       featured: true,
     });
   }
@@ -78,11 +83,14 @@ const RoadPanel = () => {
     triggerCelebrate,
   } = useWendao();
 
+  const confirm = useWendaoConfirm();
   const [busyKey, setBusyKey] = useState('');
   const busyRef = useRef(false);
 
   const hero = heroState?.hero || null;
   const road = hero?.road || null;
+  const bagFull =
+    (hero?.gear_bag?.length || 0) >= (info?.journey?.equip?.max_bag || 40);
   const roadRules = info?.journey?.road || null;
 
   const resNames = useMemo(() => getResourceNames(t), [t]);
@@ -101,9 +109,13 @@ const RoadPanel = () => {
     return (roadRules?.tiers || []).map((spec) => ({
       ...spec,
       unlocked: points >= spec.points,
-      claimed: false,
+      claimed: Boolean((road?.claimed || 0) & (1 << spec.tier)),
     }));
-  }, [points, road?.tiers, roadRules?.tiers]);
+  }, [points, road?.claimed, road?.tiers, roadRules?.tiers]);
+
+  const needsOverflowConfirmation =
+    bagFull &&
+    tiers.some((tier) => tier.tier === 9 && tier.unlocked && !tier.claimed);
 
   const pct =
     maxPoints > 0 ? Math.min(100, Math.round((points / maxPoints) * 100)) : 0;
@@ -123,33 +135,58 @@ const RoadPanel = () => {
     async (index) => {
       if (busyRef.current) return;
       busyRef.current = true;
-      const key = index === -1 ? 'all' : String(index);
-      setBusyKey(key);
       try {
+        const payload = { action: 'claim_road', index, expected_month: month };
+        if (needsOverflowConfirmation && (index === -1 || index === 9)) {
+          const accepted = await confirm({
+            title: t('行囊已满'),
+            content: t('wendao.roadGuard.overflowPrompt'),
+            okText: t('熔炼'),
+            okType: 'danger',
+          });
+          if (!accepted) return;
+          payload.confirm_overflow = true;
+        }
+        setBusyKey(index === -1 ? 'all' : String(index));
         const res = await gamePostOnce(
           '/api/game/wendao/hero/action',
-          { action: 'claim_road', index },
+          payload,
           t,
         );
         if (!res.data) {
           playSound('error');
-          if (res.network) await syncTravelHero?.();
+          await syncTravelHero?.();
           if (res.error) notify?.(res.error, 'error');
           return;
         }
         patchState?.(res.data);
         refreshAgenda?.();
+        const events = res.data.events || [];
+        const claim = events.find((ev) => ev.k === 'road_claim');
+        if (res.data.replayed || !claim?.n) {
+          notify?.(t('wendao.roadGuard.synced'), 'info');
+          return;
+        }
         playSound('win');
-        const claimEv = (res.data.events || []).find(
-          (ev) => ev.k === 'road_claim',
-        );
-        const claimedCount = claimEv?.n || 1;
-        notify?.(
+        const summary = [
           index === -1
-            ? t('已一键领取 {{n}} 档问道路引奖励', { n: claimedCount })
+            ? t('已一键领取 {{n}} 档问道路引奖励', { n: claim.n })
             : t('已领取问道路引第 {{n}} 档奖励', { n: index + 1 }),
-          'success',
+        ];
+        const gear = events.find(
+          (ev) => ev.k === 'hero_gear_drop' || ev.k === 'hero_gear_overflow',
         );
+        if (gear) {
+          const quality = getEquipQualityText(t)[gear.v];
+          const slot = getEquipSlotText(t)[gear.s]?.name;
+          const name = [quality, slot].filter(Boolean).join(' ');
+          summary.push(
+            gear.k === 'hero_gear_overflow'
+              ? `${name} → ${t('器魂 +{{n}}', { n: gear.n })}`
+              : name,
+          );
+        }
+        notify?.(summary.join(' · '), 'success');
         if (index === -1 || index === 9) {
           triggerCelebrate?.(1);
         }
@@ -158,7 +195,17 @@ const RoadPanel = () => {
         setBusyKey('');
       }
     },
-    [notify, patchState, refreshAgenda, syncTravelHero, t, triggerCelebrate],
+    [
+      confirm,
+      month,
+      needsOverflowConfirmation,
+      notify,
+      patchState,
+      refreshAgenda,
+      syncTravelHero,
+      t,
+      triggerCelebrate,
+    ],
   );
 
   if (!heroState?.loaded && !heroState?.error) {
@@ -266,6 +313,7 @@ const RoadPanel = () => {
             resNames,
             pillText,
             rareNames,
+            bagFull,
           );
           const remain = Math.max(0, (tier.points || 0) - points);
 

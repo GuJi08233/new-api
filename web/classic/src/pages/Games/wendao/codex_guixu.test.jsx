@@ -431,6 +431,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     });
     expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
       action: 'claim_road',
+      expected_month: '2026-12',
       index: 1,
     });
     expect(ctx.patchState).toHaveBeenCalled();
@@ -444,6 +445,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     });
     expect(postOnceSpy).toHaveBeenCalledWith('/api/game/wendao/hero/action', {
       action: 'claim_road',
+      expected_month: '2026-12',
       index: -1,
     });
     expect(ctx.triggerCelebrate).toHaveBeenCalled();

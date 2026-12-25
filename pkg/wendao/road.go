@@ -241,7 +241,7 @@ func (h *Hero) RoadView(month string) *DaoRoadView {
 }
 
 // claimRoad 领取问道路引奖励：index 为 0..9 领取单档，index 为 -1 一键领取全部已达且未领档位。
-func (h *Hero) claimRoad(s *Sect, index int, month string) ([]Ev, error) {
+func (h *Hero) claimRoad(s *Sect, a HeroAction, month string) ([]Ev, error) {
 	if h == nil || s == nil {
 		return nil, ErrUnavailable
 	}
@@ -249,29 +249,28 @@ func (h *Hero) claimRoad(s *Sect, index int, month string) ([]Ev, error) {
 	if m == "" {
 		return nil, ErrUnavailable
 	}
-	r := h.rollRoadMonth(m)
-	reached := roadTierForPoints(r.Points)
-
-	var targets []int
-	switch {
-	case index == -1:
-		for t := range reached {
-			if r.Claimed&(1<<t) == 0 {
-				targets = append(targets, t)
-			}
-		}
-		if len(targets) == 0 {
-			return nil, ErrUnavailable
-		}
-	case index >= 0 && index < RoadTiers:
-		if index >= reached || r.Claimed&(1<<index) != 0 {
-			return nil, ErrUnavailable
-		}
-		targets = []int{index}
-	default:
+	if a.ExpectedMonth != nil && *a.ExpectedMonth != m {
+		return nil, ErrStaleState
+	}
+	if a.Index < -1 || a.Index >= RoadTiers {
 		return nil, ErrAction
 	}
 
+	var targets []int
+	for t := range h.RoadTier(m) {
+		if (a.Index == -1 || a.Index == t) && h.Road.Claimed&(1<<t) == 0 {
+			targets = append(targets, t)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, ErrUnavailable
+	}
+	// 全领也必须在发放第一档前核对终赏，不能先发部分奖励再等待确认。
+	if slices.Contains(targets, RoadTiers-1) && len(h.GearBag) >= MaxGearBag && !a.ConfirmOverflow {
+		return nil, ErrStaleState
+	}
+
+	r := h.rollRoadMonth(m)
 	evs := []Ev{{K: "road_claim", N: len(targets)}}
 	for _, t := range targets {
 		r.Claimed |= 1 << t
@@ -294,32 +293,8 @@ func (h *Hero) claimRoad(s *Sect, index int, month string) ([]Ev, error) {
 			}
 		}
 		if spec.GearDrop {
-			dropEvs := h.RollGearDrop(s, max(h.Realm, 4), NodeBoss)
-			for i := range dropEvs {
-				if dropEvs[i].K == "hero_gear_drop" && dropEvs[i].V < 3 {
-					if _, g := h.gearByID(dropEvs[i].N); g != nil {
-						upgraded := rollGear(&s.Rng, g.Slot, min(max(h.Realm, 0), MaxRealm), 3)
-						upgraded.Id = g.Id
-						*g = *upgraded
-						dropEvs[i].V = g.Quality
-					}
-				} else if dropEvs[i].K == "hero_gear_overflow" && dropEvs[i].V < 3 {
-					// 保证行囊溢出熔炼也按至少灵宝(3)品质折算器魂。
-					minEss, _ := DismantleYield(&Gear{Quality: 3, Realm: min(max(h.Realm, 0), MaxRealm)})
-					if delta := minEss - dropEvs[i].N; delta > 0 {
-						h.Essence += delta
-						dropEvs[i].N = minEss
-						for j := i + 1; j < len(dropEvs); j++ {
-							if dropEvs[j].K == "hero_essence" {
-								dropEvs[j].N += delta
-								break
-							}
-						}
-					}
-					dropEvs[i].V = 3
-				}
-			}
-			evs = append(evs, dropEvs...)
+			realm := min(max(h.Realm, 4), MaxRealm)
+			evs = append(evs, h.rollGearDrop(s, realm, NodeBoss, 3)...)
 		}
 	}
 	return evs, nil

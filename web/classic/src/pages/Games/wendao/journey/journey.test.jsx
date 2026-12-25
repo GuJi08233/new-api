@@ -718,7 +718,12 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       });
       for (const [tab, panel, callback, args] of [
         ['steps', StepsPanel, 'onClimb', [[]]],
-        ['trials', TrialsPanel, 'onTrial', [1, []]],
+        [
+          'trials',
+          TrialsPanel,
+          'onTrial',
+          [{ index: 1, team: [], expected_week: hero.weekly.week }],
+        ],
         ['tower', TowerPanel, 'onChallenge', [[]]],
       ]) {
         await act(async () => {
@@ -734,7 +739,13 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       expect(bodies).toEqual([
         { action: 'fight', node: 'c1_backhill', team: [], duel_version: 1 },
         { action: 'climb', team: [], duel_version: 1 },
-        { action: 'trial', index: 1, team: [], duel_version: 1 },
+        {
+          action: 'trial',
+          index: 1,
+          team: [],
+          expected_week: '2026-W50',
+          duel_version: 1,
+        },
         {
           action: 'tower',
           team: [],

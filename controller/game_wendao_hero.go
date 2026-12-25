@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -143,6 +144,10 @@ func actHero(c *gin.Context) {
 	}
 	if hasIndex {
 		action.Index = *input.Index
+	} else if action.Type == "claim_road" {
+		// 缺失或 null 不能按第 1 档计算摘要，否则会误命中显式 index=0 的收据。
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
 	}
 	// 旧卡牌页面也会发这三种开局请求，但无法接手实时斗法。无尽塔没有旧版入口。
 	requiresDuelVersion := action.Type == "fight" || action.Type == "climb" || action.Type == "trial"
@@ -302,20 +307,20 @@ func clearHeroFight(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	userId, now, day := c.GetInt("id"), common.GetTimestamp(), gameCenterDay()
+	userId, receivedAt := c.GetInt("id"), wendaoNow()
 	save, err := loadWendaoSave(userId)
 	if err != nil {
 		respondSectError(c, err)
 		return
 	}
 	// 在这份只读副本上先认收据：上次已经结算的请求即便新开了一场，也不拿旧记录去重放新的一场。
-	if err := save.Admit(requestId, sum, now); err != nil {
+	if err := save.Admit(requestId, sum, receivedAt.Unix()); err != nil {
 		if !errors.Is(err, wendao.ErrReplayed) {
 			respondSectError(c, err)
 			return
 		}
-		save.TickHero(now)
-		view := heroView(save, now, day)
+		save.TickHero(receivedAt.Unix())
+		view := heroView(save, receivedAt.Unix(), model.GameCenterDay(receivedAt))
 		view["events"], view["replayed"] = []wendao.Ev{}, true
 		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {
 			res := receipt.HeroFight
@@ -344,7 +349,7 @@ func clearHeroFight(c *gin.Context) {
 		return
 	}
 	fight, err := doufa.Replay(active.Seed, active.Setup, inputs)
-	if err != nil || !fight.Over || (now-active.Issued+riftGraceSeconds)*5*doufa.FPS < int64(fight.Tick)*4 {
+	if err != nil || !fight.Over || (receivedAt.Unix()-active.Issued+riftGraceSeconds)*5*doufa.FPS < int64(fight.Tick)*4 {
 		common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 		return
 	}
@@ -357,9 +362,13 @@ func clearHeroFight(c *gin.Context) {
 		}
 	}
 	var evs []wendao.Ev
+	var settledAt time.Time
 	_, err = model.UpdateGameSave(userId, wendao.SaveKey, func(data string) (string, error) {
+		// 排队和重放可能跨日；收包时刻只用于锁外预检，结算统一按拿到锁的时刻。
+		settledAt = wendaoNow()
 		return wendao.UpdateSave(data, func(sv *wendao.Save) error {
-			if err := sv.Admit(requestId, sum, now); err != nil {
+			save = sv
+			if err := sv.Admit(requestId, sum, settledAt.Unix()); err != nil {
 				return err
 			}
 			if sv.Hero == nil || sv.Sect == nil || sv.Hero.Battle == nil || sv.Hero.Battle.Fight == nil {
@@ -369,13 +378,14 @@ func clearHeroFight(c *gin.Context) {
 			if current.Seed != active.Seed || current.Issued != active.Issued || sv.Hero.Battle.Token != token {
 				return wendao.ErrBattleMoved
 			}
-			rollWendaoDaily(sv)
+			day := model.GameCenterDay(settledAt)
+			sv.RollSaveDaily(day, model.GameCenterDay(settledAt.AddDate(0, 0, -1)))
 			sv.Hero.RollDaily(day)
 			if !fight.Won {
 				sv.Sect.AllianceLevel = allianceLevel
 			}
 			var err error
-			evs, err = sv.FinishHeroFight(fight, now)
+			evs, err = sv.FinishHeroFight(fight, settledAt.Unix())
 			if err != nil {
 				return err
 			}
@@ -393,12 +403,7 @@ func clearHeroFight(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	save, err = loadWendaoSave(userId)
-	if err != nil {
-		respondSectError(c, err)
-		return
-	}
-	view := heroView(save, now, day)
+	view := heroView(save, settledAt.Unix(), model.GameCenterDay(settledAt))
 	if replayed {
 		view["events"], view["replayed"] = []wendao.Ev{}, true
 		if receipt := save.Receipt(requestId); receipt != nil && receipt.HeroFight != nil {

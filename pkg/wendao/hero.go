@@ -164,11 +164,13 @@ type HeroAction struct {
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
+	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
+	ExpectedMonth   *string `json:"expected_month,omitempty"`
+	ConfirmOverflow bool    `json:"confirm_overflow,omitempty"`
+	ExpectedWeek    *string `json:"expected_week,omitempty"`
 	// 星渊挑战可带上预览时的周次与目标层数，旧客户端同时省略两项。
 	ExpectedTowerWeek  *string `json:"expected_tower_week,omitempty"`
 	ExpectedTowerFloor *int    `json:"expected_tower_floor,omitempty"`
-	// 星枢跃层必须确认预览周次，目标层数由服务端计算。
-	ExpectedWeek string `json:"expected_week,omitempty"`
 	// 渡劫校验当前大境界与所选天劫的操作序号，首次开劫也必须明确传 0。
 	ExpectedRealm *int `json:"expected_realm,omitempty"`
 	ExpectedStep  *int `json:"expected_step,omitempty"`
@@ -546,10 +548,10 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		return nil, ErrStaleState
 	}
 	if a.Type == "tower_jump" {
-		if a.ExpectedWeek == "" {
+		if a.ExpectedWeek == nil || *a.ExpectedWeek == "" {
 			return nil, ErrAction
 		}
-		if a.ExpectedWeek != week {
+		if *a.ExpectedWeek != week {
 			return nil, ErrStaleState
 		}
 	}
@@ -600,7 +602,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "climb":
 		err = h.climb(s, a.Team, seed, now)
 	case "trial":
-		err = h.trial(s, a.Index, a.Team, seed, now)
+		err = h.trial(s, a, seed, now)
 	case "tower":
 		err = h.challengeTower(s, a, seed, now)
 	case "tower_jump":
@@ -687,7 +689,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		if roadMonth == "" {
 			roadMonth = roadMonthFor(h, s, now)
 		}
-		more, err = h.claimRoad(s, a.Index, roadMonth)
+		more, err = h.claimRoad(s, a, roadMonth)
 	case "claim_achieve":
 		more, err = sv.claimAchieve(a.Item, now)
 	case "set_title":
@@ -1624,10 +1626,13 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			v.Battle.Issued = h.Battle.Fight.Issued
 		}
 	}
-	if w := h.weeklyAt(day); w != nil {
-		v.Weekly = &WeeklyView{Weekly: w, Ends: WeekEnd(day)}
-	}
 	week, _ := WeekOf(day)
+	if w := h.weeklyAt(day); w != nil {
+		v.Weekly = &WeeklyView{Weekly: w}
+		if w.Week == week {
+			v.Weekly.Ends = WeekEnd(day)
+		}
+	}
 	if tv := h.TowerView(week); tv != nil {
 		if tv.Unlocked {
 			tv.Ends = WeekEnd(day)

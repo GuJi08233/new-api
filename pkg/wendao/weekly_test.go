@@ -136,7 +136,10 @@ func TestWeeklyTrialAcrossTheWeekBoundary(t *testing.T) {
 	trialAct(t, save, HeroAction{Type: "trial", Index: 3}, weekSunday)
 	trialAct(t, save, HeroAction{Type: "sync"}, nextMonday)
 	assert.Equal(t, "2026-W45", h.Weekly.Week, "no rollover while the trial is being fought")
-	assert.Equal(t, "2026-W45", h.View(save.Sect, 0, nextMonday).Weekly.Week)
+	view := h.View(save.Sect, 0, nextMonday).Weekly
+	require.NotNil(t, view)
+	assert.Equal(t, "2026-W45", view.Week)
+	assert.Zero(t, view.Ends, "a pending trial must not show the new week's deadline")
 	evs := winTrial(t, save, nextMonday)
 	assert.True(t, hasEv(evs, "hero_trial_week"), "the win counts for the week it started in")
 	assert.Equal(t, 1, h.Weekly.Weeks)
@@ -178,4 +181,31 @@ func TestWeeklySignsChangeTheHeroSide(t *testing.T) {
 	assert.Equal(t, 5*(h.Strength()+2)+10, h.Battle.Fight.Setup.Mods.Damage)
 	assert.Equal(t, h.Block()+12, h.Battle.Fight.Setup.Mods.Vigor)
 	assert.Equal(t, []string{dungeon.PotionFire}, h.Battle.Carried, "other signs carry potions as usual")
+}
+
+func TestWeeklyStaleTrialDoesNotSpendPotions(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	clearChapters(h, 1)
+	h.Potions[dungeon.PotionFire] = 1
+	h.Buffs[ElixirGuard] = &Buff{Power: 8, Left: 3}
+	trialAct(t, save, HeroAction{Type: "sync"}, weekSunday)
+	old := h.Weekly
+	require.Equal(t, SignBare, old.Trials[0].Sign)
+	action := HeroAction{Type: "trial", Index: 1, ExpectedWeek: &old.Week}
+	_, err := save.HeroApply(action, 0, nextMonday, 7)
+	assert.ErrorIs(t, err, ErrStaleState)
+	assert.Nil(t, h.Battle)
+	assert.Equal(t, 1, h.Potions[dungeon.PotionFire])
+	assert.Equal(t, 3, h.Buffs[ElixirGuard].Left)
+
+	current := h.View(save.Sect, 0, nextMonday).Weekly
+	require.Equal(t, SignBlessed, current.Trials[0].Sign)
+	action.ExpectedWeek = &current.Week
+	trialAct(t, save, action, nextMonday)
+	require.NotNil(t, h.Battle)
+	assert.Equal(t, "2026-W46", h.Battle.Week)
+	assert.Equal(t, []string{dungeon.PotionFire}, h.Battle.Carried)
+	assert.Zero(t, h.Potions[dungeon.PotionFire])
+	assert.Equal(t, 2, h.Buffs[ElixirGuard].Left)
 }

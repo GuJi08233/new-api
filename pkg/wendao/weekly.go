@@ -207,11 +207,15 @@ func (h *Hero) rollWeekly(day string) {
 }
 
 // trial 挑战这一周的第 index 关(从 1 起)：打赢过的关不能再打；空明天象不带随行弟子。
-func (h *Hero) trial(s *Sect, index int, team []int, seed uint64, now int64) error {
+func (h *Hero) trial(s *Sect, a HeroAction, seed uint64, now int64) error {
 	w := h.Weekly
 	if w == nil {
 		return ErrUnavailable
 	}
+	if a.ExpectedWeek != nil && *a.ExpectedWeek != w.Week {
+		return ErrStaleState
+	}
+	index, team := a.Index, a.Team
 	if index < 1 || index > len(w.Trials) {
 		return ErrAction
 	}
@@ -251,7 +255,7 @@ func (h *Hero) clearTrial(s *Sect, battle *HeroBattle) ([]Ev, string, int) {
 	return evs, t.Kind, w.Chapter
 }
 
-// WeeklyView 是页面上的周天试炼：Ends 是这一周什么时候结束。
+// WeeklyView 是页面上的周天试炼：Ends 是这一周什么时候结束，跨周未结算的试炼为 0。
 type WeeklyView struct {
 	*Weekly
 	Ends int64 `json:"ends"`

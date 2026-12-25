@@ -510,7 +510,8 @@ func TestTowerJumpAnchors(t *testing.T) {
 			assert.Equal(t, tc.essence, view.JumpEssence)
 
 			stone, essence := save.Sect.Res.Stone, h.Essence
-			evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: view.Week}, 0, nextMonday, 0)
+			w := view.Week
+			evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: &w}, 0, nextMonday, 0)
 			if tc.to == 0 {
 				require.ErrorIs(t, err, ErrUnavailable)
 				assert.Empty(t, evs)
@@ -541,7 +542,8 @@ func TestTowerJumpWeeklySettlement(t *testing.T) {
 	require.True(t, h.TowerView("2026-W46").CanJump)
 	before, err := save.Encode()
 	require.NoError(t, err)
-	action := HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W46"}
+	w46 := "2026-W46"
+	action := HeroAction{Type: "tower_jump", ExpectedWeek: &w46}
 	_, err = save.HeroApply(action, 0, nextMonday, 0)
 	require.NoError(t, err)
 
@@ -571,7 +573,8 @@ func TestTowerJumpGuards(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassWarrior)
 	h := save.Hero
 	h.Tower = &StarTower{Week: "2026-W45", Floor: 18, BestFloor: 18}
-	action := HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W46"}
+	w46, w45 := "2026-W46", "2026-W45"
+	action := HeroAction{Type: "tower_jump", ExpectedWeek: &w46}
 	_, err := save.HeroApply(action, 0, nextMonday, 0)
 	require.ErrorIs(t, err, ErrUnavailable)
 	h.Steps = TowerUnlockSteps
@@ -579,7 +582,7 @@ func TestTowerJumpGuards(t *testing.T) {
 	require.ErrorIs(t, err, ErrAction)
 	before, err := save.Encode()
 	require.NoError(t, err)
-	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: "2026-W45"}, 3600, nextMonday, 0)
+	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: &w45}, 3600, nextMonday, 0)
 	require.ErrorIs(t, err, ErrStaleState)
 	assert.Empty(t, evs)
 	after, err := save.Encode()
@@ -588,12 +591,12 @@ func TestTowerJumpGuards(t *testing.T) {
 
 	_, err = save.HeroApply(HeroAction{Type: "tower"}, 0, nextMonday, 7)
 	require.NoError(t, err)
-	assert.False(t, h.TowerView(action.ExpectedWeek).CanJump)
+	assert.False(t, h.TowerView(w46).CanJump)
 	_, err = save.HeroApply(action, 0, nextMonday, 0)
 	require.ErrorIs(t, err, ErrUnavailable)
 	winHeroBattle(t, save, 0)
 	require.Equal(t, 1, h.Tower.Floor)
-	assert.False(t, h.TowerView(action.ExpectedWeek).CanJump)
+	assert.False(t, h.TowerView(w46).CanJump)
 	_, err = save.HeroApply(action, 0, nextMonday, 0)
 	require.ErrorIs(t, err, ErrUnavailable)
 	assert.Equal(t, 1, h.Tower.Floor)
@@ -608,7 +611,8 @@ func TestTowerJumpInventoryLimit(t *testing.T) {
 	view := h.View(save.Sect, 0, weekMonday).Tower
 	assert.Equal(t, 10, view.JumpStone)
 	assert.Equal(t, 2, view.JumpEssence)
-	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: view.Week}, 0, weekMonday, 0)
+	w := view.Week
+	evs, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: &w}, 0, weekMonday, 0)
 	require.NoError(t, err)
 	assert.Equal(t, []Ev{{K: "hero_tower_jump", N: 15, Stone: 10, Essence: 2}}, evs)
 	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)

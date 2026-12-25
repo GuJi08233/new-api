@@ -347,7 +347,7 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 		require.NotNil(t, active)
 		active.Setup.Room, active.Setup.Waves = "glade", [][]doufa.Group{{{Foe: "slime", N: 1}}}
 		active.Setup.Scale = doufa.FoeScale{HP: 100, Dmg: 100}
-		active.Issued = common.GetTimestamp() - 3600
+		active.Issued = wendaoNow().Unix() - 3600
 	})
 	save, err := loadWendaoSave(player.user.Id)
 	require.NoError(t, err)
@@ -976,4 +976,164 @@ func TestWendaoHeroSpiritTreeReceiptAndZeroCoins(t *testing.T) {
 	var logs int64
 	require.NoError(t, env.db.Model(&model.GameCoinLog{}).Where("user_id = ?", player.user.Id).Count(&logs).Error)
 	assert.Zero(t, logs)
+}
+
+func TestWendaoHeroRoadGuards(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	december := time.Date(2026, 12, 31, 23, 59, 59, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return december }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	// 请求排队期间，另一页已在新月解锁全部档位并填满最后一格。
+	editWendao(t, player, func(save *wendao.Save) {
+		h := save.Hero
+		h.AddRoadPoints("2027-01", wendao.RoadMaxPoints)
+		for id := 1; id <= wendao.MaxGearBag; id++ {
+			h.GearBag = append(h.GearBag, &wendao.Gear{Id: id, Slot: wendao.EquipPendant})
+		}
+		h.NextGear = wendao.MaxGearBag
+	})
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	crossMidnightOnSaveLock(t, env, december)
+	stale := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)
+	invalid := i18n.Translate(i18n.LangEn, i18n.MsgInvalidParams)
+	for _, tc := range []struct {
+		name    string
+		fields  map[string]any
+		message string
+	}{
+		{"missing index", map[string]any{}, invalid},
+		{"null index", map[string]any{"index": nil}, invalid},
+		{"previous month", map[string]any{"index": -1, "expected_month": "2026-12", "confirm_overflow": true}, stale},
+		{"empty month", map[string]any{"index": 0, "expected_month": ""}, stale},
+		{"single without confirmation", map[string]any{"index": 9}, stale},
+		{"all without confirmation", map[string]any{"index": -1, "expected_month": "2027-01"}, stale},
+		{"explicit refusal", map[string]any{"index": -1, "confirm_overflow": false}, stale},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.fields["action"], tc.fields["request_id"] = "claim_road", "road-claim"
+			assert.Equal(t, tc.message, player.fails(http.MethodPost, path, tc.fields))
+			after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+			require.NoError(t, err)
+			assert.Equal(t, before, after, "rejection must roll back daily resets, RNG, resources, claim bits and receipt")
+		})
+	}
+
+	// 老页面仍可以显式领取第 1 档；满包不应挡住其他档。
+	first := map[string]any{"action": "claim_road", "index": 0, "request_id": "road-first"}
+	player.ok(http.MethodPost, path, first)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, first)["replayed"])
+	delete(first, "index")
+	assert.Equal(t, invalid, player.fails(http.MethodPost, path, first))
+	first["index"] = nil
+	assert.Equal(t, invalid, player.fails(http.MethodPost, path, first))
+
+	req := map[string]any{
+		"action": "claim_road", "index": -1, "request_id": "road-claim",
+		"expected_month": "2027-01", "confirm_overflow": true,
+	}
+	result := player.ok(http.MethodPost, path, req)
+	hero := result["hero"].(map[string]any)
+	assert.EqualValues(t, 1023, hero["road"].(map[string]any)["claimed"])
+	assert.Len(t, hero["gear_bag"], wendao.MaxGearBag)
+	var converted int
+	for _, raw := range result["events"].([]any) {
+		event := raw.(map[string]any)
+		if event["k"] == "hero_gear_overflow" {
+			converted++
+			assert.EqualValues(t, 790+event["n"].(float64), hero["essence"])
+		}
+	}
+	assert.Equal(t, 1, converted)
+	replay := player.ok(http.MethodPost, path, req)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Empty(t, replay["events"])
+	assert.Equal(t, hero["essence"], replay["hero"].(map[string]any)["essence"])
+	req["confirm_overflow"] = false
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, path, req))
+}
+
+func TestWendaoHeroTrialExpectedWeek(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	sunday := time.Date(2026, 11, 8, 23, 59, 59, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return sunday }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Nodes["c1_boss"] = &wendao.NodeRecord{Clears: 1}
+		save.Hero.Potions[dungeon.PotionFire] = 1
+	})
+	hero := player.ok(http.MethodGet, path, nil)["hero"].(map[string]any)
+	req := map[string]any{
+		"action": "trial", "index": 1, "duel_version": heroDuelVersion,
+		"request_id": "trial-1", "expected_week": hero["weekly"].(map[string]any)["week"],
+	}
+	before, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	crossMidnightOnSaveLock(t, env, sunday)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), player.fails(http.MethodPost, path+"/action", req))
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "no potion, battle or receipt should change")
+	req["expected_week"] = "2026-W46"
+	start := player.ok(http.MethodPost, path+"/action", req)
+	battle := start["hero"].(map[string]any)["battle"].(map[string]any)
+	assert.Equal(t, "2026-W46", battle["week"])
+	assert.Equal(t, []any{dungeon.PotionFire}, battle["carried"])
+}
+
+func TestHeroClearAcrossDayMonthAndWeek(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	sunday := time.Date(2023, 12, 31, 23, 59, 59, 0, time.Local)
+	monday := sunday.Add(time.Second)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return sunday }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Nodes["c1_boss"] = &wendao.NodeRecord{Clears: 1}
+		save.Hero.AddRoadPoints("2023-12", 900)
+	})
+	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "trial", "index": 1, "duel_version": heroDuelVersion})
+	req, _ := journeyReplay(t, player, true)
+	req["request_id"] = "year-end-clear"
+	// 收包时开战还不到一秒，即使整份操作能重放获胜，也不应进入结算或消费收据。
+	issued := time.Unix(req["issued"].(int64), 0)
+	wendaoNow = func() time.Time { return issued }
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameReplayInvalid), player.fails(http.MethodPost, path+"/clear", req))
+
+	crossMidnightOnSaveLock(t, env, sunday)
+	result := player.ok(http.MethodPost, path+"/clear", req)
+	require.Equal(t, true, result["ended"].(map[string]any)["won"])
+	hero := result["hero"].(map[string]any)
+	assert.EqualValues(t, monday.Unix(), hero["now"])
+	assert.Equal(t, "2024-01-01", hero["tide"].(map[string]any)["day"])
+	assert.Equal(t, "2024-01", hero["road"].(map[string]any)["month"])
+	assert.EqualValues(t, wendao.RoadPtsBattle, hero["road"].(map[string]any)["points"])
+	assert.Equal(t, "2024-W01", hero["weekly"].(map[string]any)["week"])
+	assert.Equal(t, []any{false, false, false}, hero["weekly"].(map[string]any)["cleared"])
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "2024-01-01", save.Sect.Daily.Day)
+	assert.Equal(t, save.Sect.Daily.Day, save.Hero.Day)
+	assert.Equal(t, save.Hero.Day, save.Duels.Day)
+	assert.Equal(t, "2024-01", save.Hero.Road.Month)
+	assert.Equal(t, wendao.RoadPtsBattle, save.Hero.Road.Points)
+	assert.Equal(t, "2023-W52", save.Hero.Weekly.Week)
+	assert.Equal(t, []bool{true, false, false}, save.Hero.Weekly.Cleared)
+	receipt := save.Receipt("year-end-clear")
+	require.NotNil(t, receipt)
+	assert.Equal(t, monday.Unix(), receipt.At)
 }

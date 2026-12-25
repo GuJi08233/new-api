@@ -220,3 +220,101 @@ func TestRoadAutomaticPointsFromGameplayHooks(t *testing.T) {
 	assert.Equal(t, h.RoadView(day).Points, hv.Road.Points)
 	assert.Equal(t, "2026-12", hv.Road.Month)
 }
+
+func roadRewardSave(t *testing.T, day string, bagSize int) *Save {
+	t.Helper()
+	sv := newHeroSave(t, dungeon.ClassWarrior)
+	sv.Hero.AddRoadPoints(day, RoadMaxPoints)
+	for id := 1; id <= bagSize; id++ {
+		sv.Hero.GearBag = append(sv.Hero.GearBag, &Gear{Id: id, Slot: EquipPendant})
+	}
+	sv.Hero.NextGear = bagSize
+	return sv
+}
+
+func TestRoadGrandRewardBagAndRealm(t *testing.T) {
+	month := "2026-12"
+	const day = "2026-12-25"
+	// 同一颗种子分别用于入包与溢出。1 触发保底，3 和 24 天然抽中灵宝，14 抽中仙器。
+	for _, tc := range []struct {
+		name                      string
+		seed                      uint64
+		index, realm              int
+		gearRealm, quality, yield int
+	}{
+		{"single guaranteed", 1, 9, 0, 4, 3, 78},
+		{"single natural", 3, 9, 0, 4, 3, 78},
+		{"all guaranteed", 1, -1, 0, 4, 3, 78},
+		{"all natural", 24, -1, 0, 4, 3, 78},
+		{"higher realm", 1, 9, 5, 5, 3, 80},
+		{"immortal", 14, -1, MaxRealm, MaxRealm, 4, 152},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sv := roadRewardSave(t, day, 39)
+			full := roadRewardSave(t, day, 40)
+			for _, save := range []*Save{sv, full} {
+				save.Hero.Realm = tc.realm
+				save.Sect.Rng.S = tc.seed
+			}
+			base, count := 200, 1
+			if tc.index == -1 {
+				base, count = 790, 10
+			}
+			h, s := sv.Hero, sv.Sect
+
+			action := HeroAction{Type: "claim_road", Index: tc.index, ExpectedMonth: &month}
+			evs, err := sv.HeroApply(action, 0, day, 0)
+			require.NoError(t, err)
+			require.Len(t, h.GearBag, MaxGearBag)
+			gear := h.GearBag[MaxGearBag-1]
+			assert.Equal(t, tc.gearRealm, gear.Realm)
+			assert.Equal(t, tc.quality, gear.Quality)
+			assert.Equal(t, base, h.Essence)
+			assert.Contains(t, evs, Ev{K: "road_claim", N: count})
+			assert.Contains(t, evs, Ev{K: "hero_gear_drop", N: MaxGearBag, S: gear.Slot, V: tc.quality})
+			assert.False(t, hasEv(evs, "hero_gear_overflow"))
+
+			before, err := full.Encode()
+			require.NoError(t, err)
+			evs, err = full.Hero.claimRoad(full.Sect, action, month)
+			assert.ErrorIs(t, err, ErrStaleState)
+			assert.Empty(t, evs)
+			after, err := full.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after, "all targets and RNG must be untouched before confirmation")
+
+			action.ConfirmOverflow = true
+			evs, err = full.HeroApply(action, 0, day, 0)
+			require.NoError(t, err)
+			assert.Equal(t, s.Rng, full.Sect.Rng)
+			assert.Equal(t, h.Road, full.Hero.Road)
+			assert.Equal(t, s.Res, full.Sect.Res)
+			assert.Equal(t, s.Pills, full.Sect.Pills)
+			assert.Equal(t, s.Rare, full.Sect.Rare)
+			assert.Len(t, full.Hero.GearBag, MaxGearBag)
+			assert.Equal(t, base+tc.yield, full.Hero.Essence)
+			assert.Contains(t, evs, Ev{K: "hero_gear_overflow", S: gear.Slot, N: tc.yield, V: tc.quality})
+			assert.Contains(t, evs, Ev{K: "hero_essence", N: tc.yield})
+			assert.False(t, hasEv(evs, "hero_gear_drop"))
+		})
+	}
+}
+
+func TestRoadClaimAllSkipsClaimedGrandReward(t *testing.T) {
+	const day = "2027-01-01"
+	sv := roadRewardSave(t, day, 40)
+	lastMonth := "2026-12"
+	action := HeroAction{Type: "claim_road", Index: -1, ExpectedMonth: &lastMonth, ConfirmOverflow: true}
+	_, err := sv.HeroApply(action, 0, day, 0)
+	assert.ErrorIs(t, err, ErrStaleState)
+	assert.Zero(t, sv.Hero.Road.Claimed)
+	_, err = sv.HeroApply(HeroAction{Type: "claim_road", Index: 9, ConfirmOverflow: true}, 0, day, 0)
+	require.NoError(t, err)
+	rng := sv.Sect.Rng
+	evs, err := sv.HeroApply(HeroAction{Type: "claim_road", Index: -1}, 0, day, 0)
+	require.NoError(t, err)
+	assert.Contains(t, evs, Ev{K: "road_claim", N: 9})
+	assert.False(t, hasEv(evs, "hero_gear_overflow"))
+	assert.Equal(t, rng, sv.Sect.Rng)
+	assert.Zero(t, sv.Hero.RoadView(day).Claimable)
+}

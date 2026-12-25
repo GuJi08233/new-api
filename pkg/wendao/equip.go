@@ -1108,6 +1108,11 @@ func (h *Hero) RollGuaranteedGearDrop(s *Sect, realm, minQuality int) []Ev {
 
 // RollGearDrop 在战胜强敌、首领、周天试炼或问心阶后按档位抽取法器掉落；行囊满时自动熔炼为器魂，绝不报错。
 func (h *Hero) RollGearDrop(s *Sect, realm int, tier string) []Ev {
+	return h.rollGearDrop(s, realm, tier, 0)
+}
+
+// 路引终赏沿用首领的灵芝权重，生成法器前才对抽中的品质保底。
+func (h *Hero) rollGearDrop(s *Sect, realm int, tier string, minQuality int) []Ev {
 	if h == nil || s == nil {
 		return nil
 	}
@@ -1131,7 +1136,7 @@ func (h *Hero) RollGearDrop(s *Sect, realm int, tier string) []Ev {
 	r := min(max(realm, 0), MaxRealm)
 	level := min(max(r*2+2, 1), MaxRoomLevel)
 	odds := ForgeQualityOdds(level, catalyst)
-	quality := pickWeighted(&s.Rng, odds[:])
+	quality := max(pickWeighted(&s.Rng, odds[:]), minQuality)
 	slot := EquipSlots[s.Rng.Intn(len(EquipSlots))]
 	g := rollGear(&s.Rng, slot, r, quality)
 

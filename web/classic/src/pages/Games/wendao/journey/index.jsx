@@ -131,6 +131,11 @@ const JourneyPage = () => {
   const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
   const arms = worldState?.duelBook?.arms || null;
+  // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
+  const pendingWeek = Boolean(hero?.battle?.trial && hero.weekly?.ends <= now);
+  useEffect(() => {
+    if (pendingWeek) notify?.(t('wendao.roadGuard.weekPending'), 'info');
+  }, [pendingWeek, notify, t]);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -380,6 +385,7 @@ const JourneyPage = () => {
             action === 'clear' ||
             action === 'flee' ||
             action === 'tower_jump' ||
+            action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
             action === 'visit'
@@ -1043,9 +1049,10 @@ const JourneyPage = () => {
               hero={hero}
               now={now}
               busy={busy}
-              onTrial={async (index, team) => {
+              onRefresh={syncTravelHero}
+              onTrial={async (fields) => {
                 setSubSheet(null);
-                const data = await act('trial', { index, team });
+                const data = await act('trial', fields);
                 if (data) playSound('start');
               }}
             />

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   CalendarDays,
@@ -48,6 +48,7 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
   const [team, setTeam] = useState([]);
   const Icon = KIND_ICONS[trial.kind];
   const number = index + 1;
+  const disabled = busy || !!hero.travel || !!hero.meditation;
   return (
     <section
       className={`jn-detail jn-trial is-${trial.kind}${cleared ? ' is-cleared' : ''}`}
@@ -106,10 +107,15 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
           <Button
             theme='solid'
             type={trial.kind === 'boss' ? 'danger' : 'primary'}
-            disabled={busy || !!hero.travel || !!hero.meditation}
-            onClick={() =>
-              onTrial(number, sign.bare ? [] : readyTeam(team, hero.companions))
-            }
+            disabled={disabled}
+            onClick={() => {
+              if (disabled) return;
+              return onTrial({
+                index: number,
+                team: sign.bare ? [] : readyTeam(team, hero.companions),
+                expected_week: hero.weekly.week,
+              });
+            }}
           >
             {t('挑战')}
           </Button>
@@ -120,11 +126,16 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
 };
 
 // 周天试炼：每周三关，敌人取自打败了首领的最后一章，每关一种天象。过了的关这一周不能再打；三关全过另有宝箱。
-const TrialsPanel = ({ info, hero, now, busy, onTrial }) => {
+const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const chapters = getChapterText(t);
   const weekly = hero.weekly;
+  const expired = Boolean(weekly && weekly.ends <= now);
+  const pendingTrial = Boolean(hero.battle?.trial);
+  useEffect(() => {
+    if (expired && !pendingTrial) onRefresh?.();
+  }, [expired, pendingTrial, onRefresh]);
 
   if (!weekly) {
     return (
@@ -158,9 +169,16 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial }) => {
           </p>
           <p className='jn-muted jn-trial-ends'>
             <CalendarDays size={13} aria-hidden />
-            {left > 0
+            {!expired
               ? t('{{time}}后换下一周的三关', { time: formatLeft(left, t) })
-              : t('下一次操作时换到新的一周')}
+              : pendingTrial
+                ? t('wendao.roadGuard.weekPending')
+                : t('已过期')}
+            {expired && !pendingTrial && (
+              <Button size='small' onClick={onRefresh} disabled={busy}>
+                {t('刷新')}
+              </Button>
+            )}
           </p>
         </div>
         <span className='jn-steps-count'>
@@ -176,7 +194,7 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial }) => {
             trial={trial}
             index={index}
             cleared={weekly.cleared[index]}
-            busy={busy}
+            busy={busy || expired || !!hero.battle}
             onTrial={onTrial}
           />
         ))}
