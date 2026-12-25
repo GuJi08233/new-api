@@ -237,10 +237,13 @@ let DailyPanel;
 let Overview;
 let Disciples;
 let Missions;
+let Alchemy;
 let Garden;
 let Market;
+let Tournament;
 let DuelBoard;
 let PathPanel;
+let Arena;
 let ArenaRankBadge;
 let ArenaSeasonTrack;
 
@@ -490,11 +493,16 @@ beforeAll(async () => {
   ({ default: Overview } = await import('./Overview'));
   ({ default: Disciples } = await import('./Disciples'));
   ({ default: Missions } = await import('./Missions'));
+  ({ default: Alchemy } = await import('./Alchemy'));
   ({ default: Garden } = await import('./Garden'));
   ({ default: Market } = await import('./Market'));
-  ({ DuelBoard } = await import('./Tournament'));
+  ({ default: Tournament, DuelBoard } = await import('./Tournament'));
   ({ default: PathPanel } = await import('./PathPanel'));
-  ({ ArenaRankBadge, ArenaSeasonTrack } = await import('./Arena'));
+  ({
+    default: Arena,
+    ArenaRankBadge,
+    ArenaSeasonTrack,
+  } = await import('./Arena'));
 });
 
 afterAll(() => {
@@ -873,6 +881,119 @@ describe('PathPanel 藏经阁兑换', () => {
     expect(postSpy).toHaveBeenCalledTimes(2);
     expect(readBook).toHaveBeenCalledTimes(1);
     await act(async () => tree.unmount());
+  });
+});
+
+describe('宗门战力与概率预览', () => {
+  test('大比、论剑攻守按加成后战力选人，缺少战斗战力时回退基础战力', async () => {
+    const { value } = makeShell();
+    const sect = makeSect();
+    const [first, second] = sect.disciples;
+    sect.disciples = [
+      { ...first, power: 90 },
+      { ...second, power: 80, combat_power: 96 },
+      { ...first, id: 3, power: 85, combat_power: 102, outpost: 1 },
+    ];
+    const onStart = mock();
+    getSpy.mockResolvedValueOnce({
+      data: { success: true, data: { opponents: [], top: [], battles: [] } },
+    });
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <>
+            <Tournament
+              info={{ tournament: { team_size: 1 } }}
+              sect={sect}
+              now={BASE_NOW}
+              turnstile={{ ready: true }}
+              onStart={onStart}
+            />
+            <Arena sect={sect} now={BASE_NOW} />
+          </>,
+          value,
+        ),
+      );
+    });
+    const pickers = tree.root.findAllByProps({ className: 'sc-picker' });
+    expect(pickers.map((picker) => textOf(picker).match(/战力 \d+/g))).toEqual([
+      ['战力 96', '战力 90'],
+      ['战力 102', '战力 96', '战力 90'],
+      ['战力 96', '战力 90'],
+    ]);
+    tree.root
+      .findAllByType('button')
+      .find((b) => textOf(b) === '报名大比')
+      .props.onClick();
+    expect(onStart).toHaveBeenCalledWith([second.id]);
+    act(() => tree.unmount());
+  });
+
+  test.each([
+    [80, 0, 70, {}],
+    [80, 15, 85, {}],
+    [4, 0, 10, {}],
+    [4, 15, 25, {}],
+    [
+      4,
+      15,
+      40,
+      {
+        officer_bonus: { mission_pct: 8 },
+        chronicle_bonus: { combat_pct: 5 },
+        grand_array: { bonus: { mission_pct: 2 } },
+      },
+    ],
+    [100, 15, 95, {}],
+  ])(
+    '日常派遣用基础战力 %i、体道 %i%%，两次限幅后得 %i%%',
+    (power, bonus, expected, extra) => {
+      const { value } = makeShell();
+      const sect = makeSect({ buildings: [], missions: [], ...extra });
+      sect.disciples = [{ ...sect.disciples[0], power, combat_power: 96 }];
+      sect.manual_bonuses = { mission_pct: bonus };
+      sect.catalog = [
+        {
+          key: 'patrol',
+          unlocked: true,
+          size: 1,
+          power: 80,
+          element: 1,
+          seconds: 3600,
+        },
+      ];
+      const tree = create(wrap(<Missions sect={sect} now={BASE_NOW} />, value));
+      const dispatch = tree.root
+        .findAllByType('button')
+        .find((b) => textOf(b) === '派遣');
+      act(() => dispatch.props.onClick());
+      const picker = tree.root.findByProps({ className: 'sc-picker' });
+      expect(textOf(picker)).toContain(`战力 ${power}`);
+      expect(textOf(picker)).toContain(`成功率 ${expected}%`);
+      act(() => tree.unmount());
+    },
+  );
+
+  test('丹房在建筑基准上叠加丹道与离火阵，旧数据回退每级 4%', () => {
+    const { value } = makeShell();
+    const building = { key: 'alchemy', level: 1 };
+    const sect = makeSect({ buildings: [building] });
+    const tree = create(wrap(<Alchemy sect={sect} />, value));
+    expect(textOf(tree.root)).toContain('每炉 4% 几率多出一颗');
+
+    const withManual = { ...sect, manual_bonuses: { double_pill_pct: 15 } };
+    tree.update(wrap(<Alchemy sect={withManual} />, value));
+    expect(textOf(tree.root)).toContain('每炉 19% 几率多出一颗');
+
+    const withArray = {
+      ...withManual,
+      buildings: [{ ...building, current: { double_pct: 7 } }],
+      grand_array: { bonus: { double_pill_pct: 6 } },
+    };
+    tree.update(wrap(<Alchemy sect={withArray} />, value));
+    expect(textOf(tree.root)).toContain('每炉 28% 几率多出一颗');
+    act(() => tree.unmount());
   });
 });
 

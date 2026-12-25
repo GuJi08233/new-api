@@ -33,15 +33,16 @@ import {
   useSectText,
 } from './parts';
 
-// 历练成功率，与 pkg/sect.MissionChance 一致：队伍总战力等于推荐战力时七成，按比例增减，五行相合每人 +10%，
-// 藏经阁每级 +2%，另加护法统领与山门纪事加成，夹在 10%~95%。
+const clampMissionChance = (chance) => Math.min(Math.max(chance, 10), 95);
+
+// 与 MissionChance 和 Sect.claim 一致：基础战力、五行和藏经阁先限幅，叠加宗门加成后再限幅。
 function missionChance(spec, team, library, bonusPct = 0) {
   const total = team.reduce((sum, d) => sum + d.power, 0);
   let chance = Math.round((70 * total) / spec.power);
   chance += team.filter((d) => d.element === spec.element).length * 10;
   chance += library * 2;
-  chance += bonusPct;
-  return Math.min(Math.max(chance, 10), 95);
+  const base = clampMissionChance(chance);
+  return bonusPct > 0 ? clampMissionChance(base + bonusPct) : base;
 }
 
 function formatHours(seconds, t) {
@@ -123,7 +124,9 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
   const chosen = home.filter((d) => team.includes(d.id));
   const missionBonus =
     (sect.officer_bonus?.mission_pct || 0) +
-    (sect.chronicle_bonus?.combat_pct || 0);
+    (sect.chronicle_bonus?.combat_pct || 0) +
+    (sect.grand_array?.bonus?.mission_pct || 0) +
+    (sect.manual_bonuses?.mission_pct || 0);
   const info = text.missions[spec.key];
 
   const open = () => {
@@ -210,8 +213,8 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
               })}
               {missionBonus > 0 && (
                 <span className='sc-muted'>
-                  {' '}
-                  {t('（含执事/纪事 +{{pct}}%）', { pct: missionBonus })}
+                  {' · '}
+                  {t('当前加成')} +{missionBonus}%
                 </span>
               )}
             </span>

@@ -279,6 +279,9 @@ const EndScreen = ({ round, symbol, onBack }) => {
   );
 };
 
+const combatPower = (d) => d.combat_power ?? d.power;
+export const byCombatPower = (a, b) => combatPower(b) - combatPower(a);
+
 // 选出战弟子：candidates 是能选的弟子(按战力从高到低)，最多选 size 名。返回 [选中的编号, 勾选列表]。
 export function useTeamPicker(candidates, size, initial) {
   const { t } = useTranslation();
@@ -308,7 +311,7 @@ export function useTeamPicker(candidates, size, initial) {
             <ElementTag element={d.element} />
             <span className='sc-muted'>
               {realmLabel(text, t, d.realm, d.layer)} ·{' '}
-              {t('战力 {{power}}', { power: d.power })}
+              {t('战力 {{power}}', { power: combatPower(d) })}
             </span>
           </span>
         </Checkbox>
@@ -324,7 +327,7 @@ export function useHomeDisciples(sect, now) {
     () =>
       sect.disciples
         .filter((d) => !d.mission && !d.outpost && d.injured <= now)
-        .sort((a, b) => b.power - a.power),
+        .sort(byCombatPower),
     // 只在弟子名单变了时重新排序，倒计时每秒刷新不影响勾选。
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sect.disciples],

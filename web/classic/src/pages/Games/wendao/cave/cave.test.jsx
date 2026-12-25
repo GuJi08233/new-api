@@ -1332,6 +1332,54 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(actFn).toHaveBeenCalledWith('set_cave_theme', { item: 'beiming' });
   });
 
+  test.each([
+    [4, 4, 0, '上品 0%', '上品 0%'],
+    [14, 14, 0, '上品 4%', '上品 4%'],
+    [20, 14, 6, '上品 10%', '上品 4%'],
+    [14, 20, 0, '上品 4%', '上品 10%'],
+  ])(
+    '丹室已开炉品质 %i、待开炉基准 %i，丹道与离火阵只计一次',
+    async (score, base, arrayScore, brewed, preview) => {
+      const info = makeCaveInfo();
+      info.elixir = {
+        ...info.elixir,
+        furnace_score: 4,
+        grade_high: 110,
+        grade_mid: 70,
+        fires: [{ key: 'steady', score: 0, time_pct: 100, explode: 0 }],
+      };
+      const hero = makeHero();
+      hero.cave.furnace = 1;
+      hero.furnace_base_score = base;
+      hero.furnaces = [{ ...hero.furnaces[0], score, array_score: arrayScore }];
+      await act(async () => {
+        rendered = create(
+          wrap(
+            <Cave
+              info={info}
+              hero={hero}
+              res={{ herb: 100 }}
+              now={150}
+              focus={{ view: 'furnace' }}
+            />,
+          ),
+        );
+      });
+      if (base > 4) {
+        const bonus = `丹室品质 +${base - 4}`;
+        expect(
+          rendered.root.findAll((node) => node.children.includes(bonus)),
+        ).toHaveLength(1);
+      }
+      const odds = rendered.root.findAllByProps({ className: 'cv-odds' });
+      expect(
+        odds.map((row) =>
+          row.findByProps({ className: 'cv-grade is-g2' }).children.join(''),
+        ),
+      ).toEqual([brewed, preview]);
+    },
+  );
+
   test('丹室满 2 炉成丹显示「一键收取全部丹炉」并触发 claim_all_elixirs', async () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();

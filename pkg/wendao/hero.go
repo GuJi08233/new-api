@@ -1312,6 +1312,8 @@ type HeroView struct {
 	Bless        map[string]int   `json:"bless"`
 	RefineBonus  RefineBonus      `json:"refine_bonus"`
 	RelicBonuses []RelicBonusView `json:"relic_bonuses"`
+	// 新炉的品质基准，尚未计入所选火候、丹方熟练度与调火。
+	FurnaceBaseScore int `json:"furnace_base_score"`
 	// 丹室：正在炼的几炉(Score 是不含随机数的品质分)、丹炉数、炼好的丹、身上的药力、熟练、淬体与九转金丹。
 	Furnaces     []BrewView        `json:"furnaces"`
 	FurnaceSlots int               `json:"furnace_slots"`
@@ -1474,9 +1476,12 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			v.BeastResonance = setup.Resonance
 		}
 	}
+	// 新炉按当前阵法预览，已开炉沿用开炉时记录的 ArrayScore。
+	v.FurnaceBaseScore = h.QualityScoreWithTide(s, &Brew{ArrayScore: s.ArrayAlchemyQuality()}, now, day)
 	for _, b := range h.Furnaces {
 		from, to := b.StokeWindow()
-		v.Furnaces = append(v.Furnaces, BrewView{Brew: *b, StokeFrom: from, StokeTo: to, Score: h.QualityScore(b)})
+		score := h.QualityScoreWithTide(s, b, now, day)
+		v.Furnaces = append(v.Furnaces, BrewView{Brew: *b, StokeFrom: from, StokeTo: to, Score: score})
 	}
 	for _, d := range s.Disciples {
 		dmgBonus, hpBonus := companionBonus(d.Realm)

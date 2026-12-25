@@ -107,7 +107,12 @@ const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
 
 const Alchemy = ({ sect, busy, act }) => {
   const { t } = useTranslation();
-  const alchemy = sect.buildings.find((b) => b.key === 'alchemy')?.level || 0;
+  const building = sect.buildings.find((b) => b.key === 'alchemy');
+  const alchemy = building?.level ?? 0;
+  const doublePct =
+    (building?.current?.double_pct ?? alchemy * 4) +
+    (sect.grand_array?.bonus?.double_pill_pct ?? 0) +
+    (sect.manual_bonuses?.double_pill_pct ?? 0);
   const discPct = sect.officer_bonus?.alchemy_disc || 0;
   return (
     <div className='sc-alchemy'>
@@ -116,7 +121,7 @@ const Alchemy = ({ sect, busy, act }) => {
         {alchemy > 0
           ? t('丹房 {{level}} 级 · 每炉 {{pct}}% 几率多出一颗', {
               level: alchemy,
-              pct: alchemy * 4,
+              pct: doublePct,
             })
           : t('还没有建丹房，先在宗门里建造')}
         {discPct > 0 && (

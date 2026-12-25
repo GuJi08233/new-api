@@ -127,6 +127,8 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   const fires = getFireText(t);
   const [fire, setFire] = useState('steady');
   const level = hero.cave.furnace || 0;
+  const levelScore = rules.furnace_score * level;
+  const baseScore = hero.furnace_base_score ?? levelScore;
   const free = hero.furnace_slots - hero.furnaces.length;
   const fireSpec = rules.fires.find((f) => f.key === fire);
   const owned = rules.recipes.filter((r) =>
@@ -261,7 +263,15 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
         </>
       )}
 
-      <h5 className='cv-title'>{t('丹方')}</h5>
+      <h5 className='cv-title'>
+        {t('丹方')}
+        {level > 0 && baseScore > levelScore && (
+          <span className='jn-muted'>
+            {' · '}
+            {t('丹室品质 +{{score}}', { score: baseScore - levelScore })}
+          </span>
+        )}
+      </h5>
       <div className='cv-fires' role='radiogroup' aria-label={t('火候')}>
         <span className='cv-fires-label'>{t('火候')}</span>
         {rules.fires.map((f) => (
@@ -301,7 +311,7 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
           const locked = level < recipe.furnace;
           const mastery = hero.mastery[recipe.id] || 0;
           const score =
-            rules.furnace_score * level +
+            baseScore +
             fireSpec.score +
             rules.mastery_score * Math.min(mastery, rules.mastery_max);
           const shortRare =

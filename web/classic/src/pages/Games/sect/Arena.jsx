@@ -43,7 +43,12 @@ import {
   useSectText,
 } from './parts';
 import { getArenaRank, getArenaRankText } from './text';
-import { DuelBoard, useHomeDisciples, useTeamPicker } from './Tournament';
+import {
+  DuelBoard,
+  byCombatPower,
+  useHomeDisciples,
+  useTeamPicker,
+} from './Tournament';
 
 // 论剑六档段位徽章：按积分映射青铜剑徒至问道绝巅，支持完整卡与紧凑徽标两种模式。
 export const ArenaRankBadge = ({ rating, rank, compact = false }) => {
@@ -250,7 +255,7 @@ const ArenaLobby = ({
   const { t } = useTranslation();
   const home = useHomeDisciples(sect, now);
   const all = useMemo(
-    () => [...sect.disciples].sort((a, b) => b.power - a.power),
+    () => [...sect.disciples].sort(byCombatPower),
     [sect.disciples],
   );
   const lineup = overview.me?.lineup;

@@ -245,21 +245,11 @@ func TestManualSchoolBonuses(t *testing.T) {
 	assert.Equal(t, expectedPower, expPower)
 
 	// 2. 丹道秘卷 Lv5：双倍出丹 +15%，洞府丹室品质 +10。
-	noAlch := NewSect(2026, 0)
 	withAlch := NewSect(2026, 0)
+	withAlch.Buildings[BuildingHall] = ManualMinHall
 	withAlch.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
-	for _, sec := range []*Sect{noAlch, withAlch} {
-		sec.Buildings[BuildingHall] = ManualMinHall
-		sec.Buildings[BuildingAlchemy] = 1
-		sec.Res = Cost{Stone: 100000, Herb: 100000}
-		for range 30 {
-			_, err := sec.Apply(Action{Type: "craft", Pill: PillHeal, Count: MaxCraft}, 0)
-			require.NoError(t, err)
-		}
-	}
 	assert.Equal(t, 15, withAlch.ManualBonuses().DoublePillPct)
 	assert.Equal(t, 10, withAlch.ManualAlchemyQuality())
-	assert.Greater(t, withAlch.Pills[PillHeal], noAlch.Pills[PillHeal])
 
 	// 3. 体道秘卷 Lv5：历练成功率 +15%，受伤时长 -40%（突破失败与历练失败均生效）。
 	sBody := NewSect(306, 0)
@@ -346,6 +336,100 @@ func TestManualSchoolBonuses(t *testing.T) {
 	assert.InDelta(t, baseBuildStone*1.20+outpost.Stone, arrAll.Stone, 1e-6)
 	assert.InDelta(t, baseBuildHerb*1.20+outpost.Herb, arrAll.Herb, 1e-6)
 	assert.InDelta(t, baseBuildOre*1.20+outpost.Ore, arrAll.Ore, 1e-6)
+}
+
+func TestManualDoublePillThresholds(t *testing.T) {
+	// 一级丹房 4%，五重丹道再加 15%，二级离火阵再加 6%。随机数须严格小于阈值。
+	for _, tc := range []struct {
+		name          string
+		manual, array bool
+		seed          uint64
+		roll, made    int
+	}{
+		{"base_last_double", false, false, 56, 3, 2},
+		{"base_first_single", false, false, 277, 4, 1},
+		{"manual_last_double", true, false, 5, 18, 2},
+		{"manual_first_single", true, false, 119, 19, 1},
+		{"stacked_last_double", true, true, 100, 24, 2},
+		{"stacked_first_single", true, true, 136, 25, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSect(2026, 0)
+			s.Buildings[BuildingHall] = ManualMinHall
+			s.Buildings[BuildingAlchemy] = 1
+			s.Res = Cost{Stone: 1000, Herb: 1000}
+			if tc.manual {
+				s.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
+			}
+			if tc.array {
+				s.GrandArray = &GrandArray{Level: 2, Element: GrandArrayFire}
+			}
+			s.Rng = Rng{S: tc.seed}
+			probe := s.Rng
+			require.Equal(t, tc.roll, probe.Intn(100))
+			before := s.Pills[PillHeal]
+			_, err := s.Apply(Action{Type: "craft", Pill: PillHeal, Count: 1}, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tc.made, s.Pills[PillHeal]-before)
+		})
+	}
+}
+
+func TestManualElixirQualityPreview(t *testing.T) {
+	const day = "2024-01-01"
+	for _, tc := range []struct {
+		name   string
+		manual bool
+		score  int
+		seed   uint64
+		grade  int
+	}{
+		{"base_roll_96", false, 4, 28, GradeMid},
+		{"manual_roll_95", true, 14, 13, GradeMid},
+		{"manual_roll_96", true, 14, 28, GradeHigh},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newBrewSave(t, 1)
+			s, h := save.Sect, save.Hero
+			s.Buildings[BuildingHall] = ManualMinHall
+			if tc.manual {
+				s.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
+			}
+			assert.Equal(t, tc.score, h.View(s, 0, day).FurnaceBaseScore)
+			_, err := save.HeroApply(HeroAction{Type: "brew", Item: ElixirTemper, Fire: FireSteady}, 0, day, 0)
+			require.NoError(t, err)
+			view := h.View(s, hour, day)
+			require.Len(t, view.Furnaces, 1)
+			assert.Equal(t, tc.score, view.Furnaces[0].Score)
+			s.Rng = Rng{S: tc.seed}
+			_, err = save.HeroApply(HeroAction{Type: "collect", Index: 0}, hour, day, 0)
+			require.NoError(t, err)
+			assert.Equal(t, 2, h.Elixirs[ElixirTemper][tc.grade])
+		})
+	}
+}
+
+func TestElixirPreviewKeepsArrayAtBrewTime(t *testing.T) {
+	save := newBrewSave(t, 1)
+	s, h := save.Sect, save.Hero
+	s.Buildings[BuildingHall] = ManualMinHall
+	s.GrandArray = &GrandArray{Level: 2, Element: GrandArrayFire}
+	_, err := h.brew(s, ElixirTemper, FireSteady, 0)
+	require.NoError(t, err)
+	// 开炉后研习丹道，离火阵仍只算一次。
+	s.Manuals = []*SectManual{{Id: 1, Name: "太清丹经", School: ManualSchoolAlchemy, Level: 5}}
+	v := h.View(s, hour, "2024-01-01")
+	require.Len(t, v.Furnaces, 1)
+	assert.Equal(t, 20, v.Furnaces[0].Score)
+	assert.Equal(t, 20, v.FurnaceBaseScore)
+
+	// 切阵只影响新炉，次日地火丹旺的 12 分则两者都生效。
+	_, err = s.switchArray(GrandArrayWood, hour)
+	require.NoError(t, err)
+	v = h.View(s, hour, "2024-01-02")
+	require.Len(t, v.Furnaces, 1)
+	assert.Equal(t, 32, v.Furnaces[0].Score)
+	assert.Equal(t, 26, v.FurnaceBaseScore)
 }
 
 func TestManualHallGateAndSharedIDOverflow(t *testing.T) {
