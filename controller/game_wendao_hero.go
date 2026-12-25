@@ -155,6 +155,10 @@ func actHero(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	if action.Type == "tower_milestone_claim" && strings.TrimSpace(action.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return

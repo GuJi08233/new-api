@@ -57,6 +57,18 @@ export function heroEventLines(events, t, text, sectText) {
             : t('星渊塔 · 第 {{n}} 层通关', { n: ev.n ?? 0 }),
         );
         break;
+      case 'hero_tower_milestone':
+        lines.push(t('wendao.towerIntel.event', { floor: ev.n }));
+        gains.push(
+          t('wendao.towerIntel.reward', {
+            stone: ev.stone ?? 0,
+            herb: ev.herb ?? 0,
+            exp: (ev.exp ?? 0).toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            }),
+          }),
+        );
+        break;
       case 'hero_tower_jump':
         lines.push(
           t('wendao.towerJump.event', {

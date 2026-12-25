@@ -13817,6 +13817,26 @@
     "wendao.tomeStudy.gift": "灵石 +{{stone}} · 灵草 +{{herb}}",
     "wendao.tomeStudy.claim": "领印与贺礼",
     "wendao.tomeStudy.claimed": "已领印",
-    "wendao.tomeStudy.locked": "未达成"
+    "wendao.tomeStudy.locked": "未达成",
+    "wendao.towerIntel.title": "第 {{floor}} 层锦囊",
+    "wendao.towerIntel.tag.waves": "两波守卫",
+    "wendao.towerIntel.tag.boss": "首领镇守",
+    "wendao.towerIntel.tag.charge": "蓄力冲锋",
+    "wendao.towerIntel.tag.shield": "阵眼护盾",
+    "wendao.towerIntel.tag.barrage": "环形弹幕",
+    "wendao.towerIntel.tag.ranged": "远程齐射",
+    "wendao.towerIntel.tip.dodge": "看准蓄力方向，侧身闪避，趁敌人停顿时反击。",
+    "wendao.towerIntel.tip.burst": "留好爆发招式，闪过首领冲锋后再集中出手。",
+    "wendao.towerIntel.tip.breakShield": "首领半血后，优先击碎阵眼破盾，再集火首领。",
+    "wendao.towerIntel.tip.weave": "与玄晶傀儡拉开距离，从环形弹幕的空隙穿过。",
+    "wendao.towerIntel.tip.focus": "横向走位避开齐射，先解决远程敌人。",
+    "wendao.towerIntel.weekly": "每周冲层里程碑箱",
+    "wendao.towerIntel.floor": "第 {{floor}} 层",
+    "wendao.towerIntel.progress": "已过 {{current}} / {{floor}} 层",
+    "wendao.towerIntel.claim": "领取",
+    "wendao.towerIntel.claimed": "已领取",
+    "wendao.towerIntel.reward": "灵石 +{{stone}} · 灵草 +{{herb}} · 闭关灵气 +{{exp}}",
+    "wendao.towerIntel.event": "已开启第 {{floor}} 层里程碑箱",
+    "wendao.towerIntel.refresh": "本周已结束，刷新塔层"
   }
 }

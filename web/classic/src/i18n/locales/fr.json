@@ -13758,6 +13758,26 @@
     "wendao.tomeStudy.gift": "Pierres spirituelles +{{stone}} · Herbes spirituelles +{{herb}}",
     "wendao.tomeStudy.claim": "Recevoir le sceau et le don",
     "wendao.tomeStudy.claimed": "Sceau obtenu",
-    "wendao.tomeStudy.locked": "Verrouillé"
+    "wendao.tomeStudy.locked": "Verrouillé",
+    "wendao.towerIntel.title": "Conseils pour l’étage {{floor}}",
+    "wendao.towerIntel.tag.waves": "Deux vagues",
+    "wendao.towerIntel.tag.boss": "Boss",
+    "wendao.towerIntel.tag.charge": "Charge préparée",
+    "wendao.towerIntel.tag.shield": "Bouclier des noyaux",
+    "wendao.towerIntel.tag.barrage": "Tirs en anneau",
+    "wendao.towerIntel.tag.ranged": "Salve à distance",
+    "wendao.towerIntel.tip.dodge": "Repérez la direction de la charge, esquivez de côté et ripostez pendant la pause.",
+    "wendao.towerIntel.tip.burst": "Gardez vos attaques les plus puissantes pour le moment où vous aurez esquivé la charge du boss.",
+    "wendao.towerIntel.tip.breakShield": "À mi-vie, brisez les noyaux pour dissiper le bouclier, puis concentrez vos attaques sur le boss.",
+    "wendao.towerIntel.tip.weave": "Restez à distance du pantin de cristal noir et passez entre les projectiles de ses anneaux.",
+    "wendao.towerIntel.tip.focus": "Déplacez-vous de côté pour esquiver les salves et éliminez les tireurs en priorité.",
+    "wendao.towerIntel.weekly": "Coffres de palier hebdomadaires",
+    "wendao.towerIntel.floor": "Étage {{floor}}",
+    "wendao.towerIntel.progress": "{{current}} / {{floor}} étages",
+    "wendao.towerIntel.claim": "Ouvrir",
+    "wendao.towerIntel.claimed": "Ouvert",
+    "wendao.towerIntel.reward": "Pierres spirituelles +{{stone}} · Herbes spirituelles +{{herb}} · Qi de méditation +{{exp}}",
+    "wendao.towerIntel.event": "Coffre de l’étage {{floor}} ouvert",
+    "wendao.towerIntel.refresh": "La semaine est terminée. Actualiser la progression dans la tour"
   }
 }

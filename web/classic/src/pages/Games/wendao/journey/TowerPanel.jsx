@@ -45,6 +45,7 @@ import {
 } from '../../sect/parts';
 import { getDoufaEnemyNames } from '../doufa/text';
 import TeamPicker, { readyTeam } from './TeamPicker';
+import TowerIntelPanel from './TowerIntelPanel';
 import { getNodeKindNames } from './text';
 
 const getTowerAffixMeta = (t) => ({
@@ -88,13 +89,26 @@ const WeekCountdown = ({ ends, now }) => {
 };
 
 // 星渊无尽塔：每周轮换双词缀的终局爬塔挑战。普通层为两波高阶敌众，每 5 层为首领层，必掉本命法器与灵药破境丹。
-const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
+const TowerPanel = ({
+  info,
+  hero,
+  now,
+  busy,
+  onChallenge,
+  onJump,
+  act,
+  onRefresh,
+}) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const kinds = getNodeKindNames(t);
   const enemyNames = { ...getEnemyNames(t), ...getDoufaEnemyNames(t) };
   const affixMeta = getTowerAffixMeta(t);
   const tower = hero?.tower;
+  const expired = useWendaoNow(
+    (time) => tower?.ends > 0 && (now ?? time) >= tower.ends,
+  );
+  const pending = busy || Boolean(hero?.battle);
   const nextNumber = (tower?.floor || 0) + 1;
   const [selectedFloor, setSelectedFloor] = useState(nextNumber);
   const [team, setTeam] = useState([]);
@@ -102,6 +116,11 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
   useEffect(() => {
     setSelectedFloor(nextNumber);
   }, [nextNumber, tower?.week]);
+
+  // 只在周界刷新服务端快照，不用本地时钟推算领奖资格。
+  useEffect(() => {
+    if (expired && !pending) onRefresh?.();
+  }, [expired, pending, onRefresh]);
 
   if (!tower?.unlocked) {
     return (
@@ -142,7 +161,7 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
     (hero?.gear_bag?.length ?? 0) >= maxBag,
   );
 
-  const disabled = busy || Boolean(hero.travel || hero.meditation);
+  const disabled = busy || expired || Boolean(hero.travel || hero.meditation);
 
   return (
     <div className='jn-map-wrap jn-tower-wrap' data-testid='tower-panel'>
@@ -162,7 +181,7 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
               '每周重置层数并轮换两条星渊词缀，历史最高层永久保留。每 5 层为首领层，必掉灵药、破境丹与本命法器。',
             )}
           </p>
-          {tower.ends > 0 && (
+          {tower.ends > 0 && !expired && (
             <p className='jn-muted jn-trial-ends'>
               <CalendarDays size={13} aria-hidden />
               <WeekCountdown ends={tower.ends} now={now} />
@@ -188,7 +207,18 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
         </div>
       </section>
 
-      {tower.can_jump && (
+      {expired && onRefresh && (
+        <button
+          type='button'
+          className='jn-intel-refresh'
+          disabled={pending}
+          onClick={() => onRefresh()}
+        >
+          {t('wendao.towerIntel.refresh')}
+        </button>
+      )}
+
+      {!expired && tower.can_jump && (
         <section
           className='jn-detail jn-tower-jump na-tabular-nums'
           data-testid='tower-jump'
@@ -260,6 +290,8 @@ const TowerPanel = ({ info, hero, now, busy, onChallenge, onJump }) => {
           </div>
         </section>
       )}
+
+      {!expired && <TowerIntelPanel tower={tower} busy={pending} act={act} />}
 
       {ladder.length > 0 && (
         <div

@@ -14246,6 +14246,26 @@
     "wendao.tomeStudy.gift": "Linh thạch +{{stone}} · Linh thảo +{{herb}}",
     "wendao.tomeStudy.claim": "Nhận ấn và quà",
     "wendao.tomeStudy.claimed": "Đã nhận ấn",
-    "wendao.tomeStudy.locked": "Chưa đạt"
+    "wendao.tomeStudy.locked": "Chưa đạt",
+    "wendao.towerIntel.title": "Bí kíp tầng {{floor}}",
+    "wendao.towerIntel.tag.waves": "Hai đợt địch",
+    "wendao.towerIntel.tag.boss": "Thủ lĩnh",
+    "wendao.towerIntel.tag.charge": "Tụ lực lao tới",
+    "wendao.towerIntel.tag.shield": "Khiên trận nhãn",
+    "wendao.towerIntel.tag.barrage": "Đạn vòng",
+    "wendao.towerIntel.tag.ranged": "Bắn loạt tầm xa",
+    "wendao.towerIntel.tip.dodge": "Quan sát hướng tụ lực, né sang bên rồi phản công khi địch dừng lại.",
+    "wendao.towerIntel.tip.burst": "Để dành chiêu mạnh, dồn sát thương ngay sau khi né cú lao của thủ lĩnh.",
+    "wendao.towerIntel.tip.breakShield": "Khi thủ lĩnh còn nửa máu, hãy phá trận nhãn để gỡ khiên rồi tập trung đánh thủ lĩnh.",
+    "wendao.towerIntel.tip.weave": "Giữ khoảng cách với Huyền tinh khôi lỗi và lách qua khe hở giữa các viên đạn trong vòng.",
+    "wendao.towerIntel.tip.focus": "Di chuyển ngang để né loạt đạn và hạ kẻ địch tầm xa trước.",
+    "wendao.towerIntel.weekly": "Rương mốc leo tháp hằng tuần",
+    "wendao.towerIntel.floor": "Tầng {{floor}}",
+    "wendao.towerIntel.progress": "Đã qua {{current}} / {{floor}}",
+    "wendao.towerIntel.claim": "Nhận",
+    "wendao.towerIntel.claimed": "Đã nhận",
+    "wendao.towerIntel.reward": "Linh thạch +{{stone}} · Linh thảo +{{herb}} · Linh khí bế quan +{{exp}}",
+    "wendao.towerIntel.event": "Đã mở rương mốc tầng {{floor}}",
+    "wendao.towerIntel.refresh": "Tuần đã kết thúc. Cập nhật tiến độ leo tháp"
   }
 }

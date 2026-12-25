@@ -151,7 +151,8 @@ test('星枢跃层展示历史纪录、锚点和扫荡所得，携带预览周�
   const pending = Promise.withResolvers();
   post.mockReturnValueOnce(pending.promise);
   let action;
-  act(() => {
+  // gamePost 按需加载请求模块，等请求发出再核对连点次数。
+  await act(async () => {
     action = byId('tower-jump-btn').props.onClick();
     byId('tower-jump-btn').props.onClick();
   });
@@ -188,6 +189,127 @@ test('星枢跃层展示历史纪录、锚点和扫荡所得，携带预览周�
   ).toHaveLength(0);
   expect(textOf(byId('tower-current-floor'))).toBe('第 15 层');
   expect(textOf(byId('tower-challenge-btn'))).toBe('挑战第 16 层');
+});
+
+test('跃层后的里程碑按本周档位提交一次，成功更新礼箱，跨周冲突只刷新', async () => {
+  const box = {
+    tier: 2,
+    floor: 3,
+    claimable: true,
+    reward: { stone: 80, herb: 20 },
+    exp: 50,
+  };
+  const progress = {
+    ...tower,
+    floor: tower.jump_to,
+    can_jump: false,
+    milestones: [
+      {
+        tier: 1,
+        floor: 1,
+        claimable: true,
+        reward: { stone: 40, herb: 10 },
+        exp: 25,
+      },
+      box,
+      { tier: 3, floor: 5, claimed: true, claimable: false },
+    ],
+  };
+  const store = await mount(progress);
+  const pending = Promise.withResolvers();
+  post.mockReturnValueOnce(pending.promise);
+  let action;
+  await act(async () => {
+    action = byId('tower-milestone-2').props.onClick();
+    byId('tower-milestone-2').props.onClick();
+  });
+  expect(byId('tower-milestone-1').props.disabled).toBe(true);
+  expect(post).toHaveBeenCalledTimes(1);
+  const [url, body] = post.mock.calls[0];
+  expect(url).toBe('/api/game/wendao/hero/action');
+  expect(body).toEqual({
+    action: 'tower_milestone_claim',
+    tier: 2,
+    expected_week: tower.week,
+    request_id: expect.any(String),
+  });
+  expect(body.request_id.length).toBeGreaterThan(0);
+  const milestones = [
+    progress.milestones[0],
+    { ...box, claimed: true, claimable: false },
+    progress.milestones[2],
+  ];
+  const data = {
+    hero: { ...store.heroState.hero, tower: { ...progress, milestones } },
+    events: [{ k: 'hero_tower_milestone', n: 3, stone: 80, herb: 20, exp: 50 }],
+  };
+  await act(async () => {
+    pending.resolve({ data: { success: true, data } });
+    await action;
+  });
+  expect(textOf(byId('tower-milestone-2'))).toContain('已领取');
+  expect(store.notify).toHaveBeenCalledWith(
+    '已开启第 3 层里程碑箱 · 灵石 +80 · 灵草 +20 · 闭关灵气 +50',
+    'success',
+  );
+  post.mockResolvedValueOnce({
+    data: { success: false, message: '周次已变化' },
+  });
+  await act(async () => {
+    await byId('tower-milestone-1').props.onClick();
+  });
+  expect(store.syncTravelHero).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+test('塔页停留到周界时撤下旧箱，刷新后只展示新周进度', async () => {
+  const box = {
+    tier: 1,
+    floor: 1,
+    claimable: true,
+    reward: { stone: 40, herb: 10 },
+    exp: 25,
+  };
+  const progress = {
+    ...tower,
+    floor: 1,
+    ends: 100,
+    can_jump: false,
+    intel: { floor: 2, tags: ['waves', 'ranged'], tip: 'focus' },
+    milestones: [box],
+  };
+  const store = await mount(progress);
+  const hero = store.heroState.hero;
+  store.now = 99;
+  await act(async () => store.patchState({ hero }));
+  expect(byId('tower-milestone-1').props.disabled).toBe(false);
+  expect(store.syncTravelHero).not.toHaveBeenCalled();
+  store.now = 100;
+  await act(async () => store.patchState({ hero }));
+  expect(store.syncTravelHero).toHaveBeenCalledTimes(1);
+  expect(
+    rendered.root.findAllByProps({ 'data-testid': 'tower-intel' }),
+  ).toHaveLength(0);
+  const refresh = rendered.root.findByProps({ className: 'jn-intel-refresh' });
+  expect(textOf(refresh)).toContain('刷新塔层');
+  await act(async () => refresh.props.onClick());
+  expect(store.syncTravelHero).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    store.patchState({
+      hero: {
+        ...hero,
+        tower: {
+          ...tower,
+          week: '2026-W47',
+          ends: 200,
+          milestones: [{ ...box, claimable: false }],
+        },
+      },
+    });
+  });
+  expect(textOf(byId('tower-milestone-1'))).toContain('已过 0 / 1 层');
+  expect(byId('tower-milestone-1').props.disabled).toBe(true);
+  expect(post).not.toHaveBeenCalled();
 });
 
 test('跨周冲突刷新主角状态，不自动领取下一周的扫荡奖励', async () => {

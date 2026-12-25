@@ -2750,3 +2750,60 @@ test('Tome study covers every seal and daily note in all seven languages', () =>
     expect(notes.size, lang).toBe(7);
   }
 });
+
+test('星渊塔锦囊和每周冲层箱的七种语言键、插值一致且无中文残留', () => {
+  const prefix = 'wendao.towerIntel.';
+  const fields = {
+    title: ['floor'],
+    'tag.waves': [],
+    'tag.boss': [],
+    'tag.charge': [],
+    'tag.shield': [],
+    'tag.barrage': [],
+    'tag.ranged': [],
+    'tip.dodge': [],
+    'tip.burst': [],
+    'tip.breakShield': [],
+    'tip.weave': [],
+    'tip.focus': [],
+    weekly: [],
+    floor: ['floor'],
+    progress: ['current', 'floor'],
+    claim: [],
+    claimed: [],
+    reward: ['exp', 'herb', 'stone'],
+    event: ['floor'],
+    refresh: [],
+  };
+  const keys = Object.keys(fields).map((field) => prefix + field);
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    for (const [field, variables] of Object.entries(fields)) {
+      const key = prefix + field;
+      const value = locales[lang][key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(variables);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(value, context).not.toMatch(
+          /锦囊|錦囊|守卫|首领|蓄力|阵眼|护盾|冲锋|弹幕|闪避|齐射|远程|集火|冲层|里程碑|灵气|领取|領取/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

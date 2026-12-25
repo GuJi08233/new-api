@@ -13718,6 +13718,26 @@
     "wendao.tomeStudy.gift": "霊石 +{{stone}}・霊草 +{{herb}}",
     "wendao.tomeStudy.claim": "印と褒美を受け取る",
     "wendao.tomeStudy.claimed": "印を取得済み",
-    "wendao.tomeStudy.locked": "まだ受け取れません"
+    "wendao.tomeStudy.locked": "まだ受け取れません",
+    "wendao.towerIntel.title": "第{{floor}}階の攻略のコツ",
+    "wendao.towerIntel.tag.waves": "守衛は二波",
+    "wendao.towerIntel.tag.boss": "ボス戦",
+    "wendao.towerIntel.tag.charge": "溜め突進",
+    "wendao.towerIntel.tag.shield": "陣眼の障壁",
+    "wendao.towerIntel.tag.barrage": "リング弾幕",
+    "wendao.towerIntel.tag.ranged": "遠距離の一斉射撃",
+    "wendao.towerIntel.tip.dodge": "敵が狙う方向を見て横にかわし、動きが止まった瞬間に反撃しよう。",
+    "wendao.towerIntel.tip.burst": "大技は温存し、ボスの突進をかわした直後に一気に攻めよう。",
+    "wendao.towerIntel.tip.breakShield": "ボスの体力が半分になったら、まず陣眼を壊して障壁を解き、ボスに攻撃を集中しよう。",
+    "wendao.towerIntel.tip.weave": "玄晶傀儡から離れ、弾の輪の隙間をすり抜けよう。",
+    "wendao.towerIntel.tip.focus": "横移動で一斉射撃をかわし、遠くから撃つ敵を先に倒そう。",
+    "wendao.towerIntel.weekly": "今週の踏破報酬箱",
+    "wendao.towerIntel.floor": "第{{floor}}階",
+    "wendao.towerIntel.progress": "{{current}} / {{floor}} 階突破",
+    "wendao.towerIntel.claim": "受け取る",
+    "wendao.towerIntel.claimed": "受取済み",
+    "wendao.towerIntel.reward": "霊石 +{{stone}}・霊草 +{{herb}}・閉関の霊気 +{{exp}}",
+    "wendao.towerIntel.event": "第{{floor}}階の報酬箱を開けました",
+    "wendao.towerIntel.refresh": "今週は終了しました。塔の進み具合を更新"
   }
 }

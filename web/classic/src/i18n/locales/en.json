@@ -13872,6 +13872,26 @@
     "wendao.tomeStudy.gift": "Spirit Stones +{{stone}} · Spirit Herbs +{{herb}}",
     "wendao.tomeStudy.claim": "Claim seal and gift",
     "wendao.tomeStudy.claimed": "Seal claimed",
-    "wendao.tomeStudy.locked": "Locked"
+    "wendao.tomeStudy.locked": "Locked",
+    "wendao.towerIntel.title": "Floor {{floor}} tactics",
+    "wendao.towerIntel.tag.waves": "Two waves",
+    "wendao.towerIntel.tag.boss": "Boss",
+    "wendao.towerIntel.tag.charge": "Charged dash",
+    "wendao.towerIntel.tag.shield": "Core shield",
+    "wendao.towerIntel.tag.barrage": "Ring barrage",
+    "wendao.towerIntel.tag.ranged": "Ranged volley",
+    "wendao.towerIntel.tip.dodge": "Watch where the foe aims, dodge sideways, then counter while it recovers.",
+    "wendao.towerIntel.tip.burst": "Save your burst for the opening after you dodge the boss’s charge.",
+    "wendao.towerIntel.tip.breakShield": "At half health, shatter the Array Cores to strip the shield, then focus on the boss.",
+    "wendao.towerIntel.tip.weave": "Keep your distance from the Black Crystal Puppet and slip through gaps in the rings.",
+    "wendao.towerIntel.tip.focus": "Strafe to dodge volleys and take down ranged foes first.",
+    "wendao.towerIntel.weekly": "Weekly milestone chests",
+    "wendao.towerIntel.floor": "Floor {{floor}}",
+    "wendao.towerIntel.progress": "{{current}} / {{floor}} cleared",
+    "wendao.towerIntel.claim": "Claim",
+    "wendao.towerIntel.claimed": "Claimed",
+    "wendao.towerIntel.reward": "Spirit Stones +{{stone}} · Spirit Herbs +{{herb}} · Cultivation Qi +{{exp}}",
+    "wendao.towerIntel.event": "Opened the floor {{floor}} milestone chest",
+    "wendao.towerIntel.refresh": "The week has ended. Refresh tower progress"
   }
 }

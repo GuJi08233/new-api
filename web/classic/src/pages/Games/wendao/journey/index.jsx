@@ -397,6 +397,7 @@ const JourneyPage = () => {
             action === 'flee' ||
             action === 'tower_jump' ||
             action === 'forge_temper' ||
+            action === 'tower_milestone_claim' ||
             action === 'claim_spark' ||
             action === 'claim_mastery_trial' ||
             action === 'trial' ||
@@ -1131,6 +1132,8 @@ const JourneyPage = () => {
               info={info}
               hero={hero}
               busy={busy}
+              act={act}
+              onRefresh={syncTravelHero}
               onJump={() =>
                 act('tower_jump', { expected_week: hero.tower.week })
               }

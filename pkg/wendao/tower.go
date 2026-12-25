@@ -115,6 +115,9 @@ type StarTowerView struct {
 	Affixes     []string     `json:"affixes,omitempty"`
 	NextFloor   *TowerFloor  `json:"next_floor,omitempty"`
 	Ladder      []TowerFloor `json:"ladder,omitempty"`
+
+	Intel      *TowerFloorIntel `json:"intel,omitempty"`
+	Milestones []TowerMilestone `json:"milestones,omitempty"`
 }
 
 // TowerRules 是页面所需的星渊无尽塔静态规则。
@@ -382,6 +385,13 @@ func (h *Hero) TowerView(week string) *StarTowerView {
 		TotalClear: snap.TotalClear,
 		Affixes:    snap.Affixes,
 		NextFloor:  snap.nextFloor(),
+	}
+	// 跨周未结束的战斗仍展示开战快照，不能拿旧周进度预览新周奖励。
+	if week != "" && snap.Week == week {
+		view.Milestones = h.towerMilestones(week)
+		if view.NextFloor != nil {
+			view.Intel = view.NextFloor.intel()
+		}
 	}
 	if h.Battle == nil && snap.Week == week {
 		view.JumpTo, view.JumpStone, view.JumpEssence = snap.jumpReward()

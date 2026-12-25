@@ -13778,6 +13778,26 @@
     "wendao.tomeStudy.gift": "Духовные камни +{{stone}} · Духовные травы +{{herb}}",
     "wendao.tomeStudy.claim": "Получить печать и дар",
     "wendao.tomeStudy.claimed": "Печать получена",
-    "wendao.tomeStudy.locked": "Пока недоступно"
+    "wendao.tomeStudy.locked": "Пока недоступно",
+    "wendao.towerIntel.title": "Тактика на этаже {{floor}}",
+    "wendao.towerIntel.tag.waves": "Две волны",
+    "wendao.towerIntel.tag.boss": "Босс",
+    "wendao.towerIntel.tag.charge": "Рывок с разгона",
+    "wendao.towerIntel.tag.shield": "Щит ядер",
+    "wendao.towerIntel.tag.barrage": "Кольца снарядов",
+    "wendao.towerIntel.tag.ranged": "Дальний залп",
+    "wendao.towerIntel.tip.dodge": "Следите за направлением рывка. Уклонитесь вбок и нанесите ответный удар, пока враг приходит в себя.",
+    "wendao.towerIntel.tip.burst": "Приберегите мощные приёмы и примените их сразу после уклонения от рывка босса.",
+    "wendao.towerIntel.tip.breakShield": "Когда у босса останется половина здоровья, разбейте ядра, чтобы снять щит, и атакуйте босса.",
+    "wendao.towerIntel.tip.weave": "Держитесь подальше от марионетки из чёрного кристалла и проходите в просветы между снарядами.",
+    "wendao.towerIntel.tip.focus": "Уходите от залпов в сторону и в первую очередь уничтожайте стрелков.",
+    "wendao.towerIntel.weekly": "Еженедельные сундуки за подъём",
+    "wendao.towerIntel.floor": "Этаж {{floor}}",
+    "wendao.towerIntel.progress": "{{current}} / {{floor}} эт.",
+    "wendao.towerIntel.claim": "Забрать",
+    "wendao.towerIntel.claimed": "Получено",
+    "wendao.towerIntel.reward": "Духовные камни +{{stone}} · Духовные травы +{{herb}} · Ци затвора +{{exp}}",
+    "wendao.towerIntel.event": "Открыт сундук за этаж {{floor}}",
+    "wendao.towerIntel.refresh": "Неделя завершилась. Обновить прогресс в башне"
   }
 }

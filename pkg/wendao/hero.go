@@ -74,6 +74,9 @@ type Hero struct {
 	Weekly *Weekly `json:"weekly,omitempty"`
 	// Tower 是每周轮换双词缀的星渊无尽塔进度(tower.go)。
 	Tower *StarTower `json:"tower,omitempty"`
+	// 星渊里程碑只保存最近领箱的周号和三档领取位，旧档缺省均为未领。
+	TowerMilestoneWeek string `json:"tower_milestone_week,omitempty"`
+	TowerMilestoneMask uint8  `json:"tower_milestone_mask,omitempty"`
 	// Day 与 DayRepeats、Salvaged 记今天重复通过节点拿了几次资源、拆解了几张功法。
 	Day        string      `json:"day"`
 	DayRepeats int         `json:"day_repeats"`
@@ -699,7 +702,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
-	if a.Type == "tower_jump" {
+	if a.Type == "tower_jump" || a.Type == "tower_milestone_claim" {
 		if a.ExpectedWeek == nil || *a.ExpectedWeek == "" {
 			return nil, ErrAction
 		}
@@ -717,6 +720,21 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 		if temper.Tempered {
+			return nil, ErrUnavailable
+		}
+	}
+	var milestone TowerMilestone
+	if a.Type == "tower_milestone_claim" {
+		// 宗门或契约可能已先切日，迟到的请求不能按旧周进度开箱。
+		if sv.dailyAheadOf(day) || h.TowerMilestoneWeek > week {
+			return nil, ErrStaleState
+		}
+		boxes := h.towerMilestones(week)
+		if a.Tier == nil || *a.Tier < 1 || *a.Tier > len(boxes) {
+			return nil, ErrAction
+		}
+		milestone = boxes[*a.Tier-1]
+		if !milestone.Claimable {
 			return nil, ErrUnavailable
 		}
 	}
@@ -792,6 +810,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		err = h.trial(s, a, seed, now)
 	case "tower":
 		err = h.challengeTower(s, a, seed, now)
+	case "tower_milestone_claim":
+		more = h.claimTowerMilestone(s, week, milestone)
 	case "tower_jump":
 		more, err = h.jumpTower(s)
 		if err == nil {
@@ -1911,6 +1931,11 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		}
 		if tv.CanJump && s != nil {
 			tv.JumpStone = stockGain(s.Res.Stone, tv.JumpStone)
+		}
+		if s != nil {
+			for i := range tv.Milestones {
+				tv.Milestones[i].capReward(h, s)
+			}
 		}
 		v.Tower = tv
 	}
