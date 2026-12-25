@@ -31,13 +31,18 @@ func GameRequestBodyLimit(limit int64) gin.HandlerFunc {
 	}
 }
 
-// GamePlayRateLimit 按用户限制开局与结算的频率。一局最快几秒就能结束，关键操作的限流对游戏太紧；
+// GamePlayRateLimit 按用户限制普通开局与结算的频率。一局最快几秒就能结束，关键操作的限流对游戏太紧；
 // 但每次开局都要写一条对局记录、每次结算都要重放整局，仍要挡住脚本连续请求。
 func GamePlayRateLimit(scope string) gin.HandlerFunc {
 	return userRateLimitFactory(20, 60, "GP:"+scope)
 }
 
-// GameSpinRateLimit 按用户限制老虎机旋转、Plinko 投球这类下注的频率。
+// GameWagerStartRateLimit 按用户限制多步下注游戏的开局频率，包括 21 点发牌。
+func GameWagerStartRateLimit(scope string) gin.HandlerFunc {
+	return userRateLimitFactory(60, 60, "GP:"+scope)
+}
+
+// GameSpinRateLimit 按用户限制老虎机旋转、Plinko 投球这类单次下注的频率。
 // 每分钟 120 次给自动连玩的连续下注留出余量，同时限制每次都要扣注、派彩、写流水的事务频率。
 func GameSpinRateLimit(scope string) gin.HandlerFunc {
 	return userRateLimitFactory(120, 60, "GP:"+scope)
