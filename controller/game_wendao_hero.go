@@ -112,6 +112,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
+		hv.SparBounty = save.SparBountyView(userID, now)
 		view["hero"] = hv
 	}
 	return view
@@ -154,20 +155,38 @@ func actHero(c *gin.Context) {
 	}
 	action := input.HeroAction
 	action.UserID = c.GetInt("id")
-	// 校阵与嗅探同时接受 action 和 type 别名。先归一再计算摘要，冲突的动作名不能代选；其他动作保留旧摘要。
+	// 校阵、嗅探与演武同时接受 action 和 type 别名。先归一再计算摘要，冲突的动作名不能代选；其他动作保留旧摘要。
 	actionTypeStr, actionTypeIsStr := input.ActionType.(string)
 	isTuning := action.Type == "tune_array" || (actionTypeIsStr && actionTypeStr == "tune_array")
 	isSniff := action.Type == "beast_sniff" || (actionTypeIsStr && actionTypeStr == "beast_sniff")
-	if isTuning && isSniff {
+	isSpar := action.Type == "spar_bounty" || (actionTypeIsStr && actionTypeStr == "spar_bounty")
+	aliasCount := 0
+	if isTuning {
+		aliasCount++
+	}
+	if isSniff {
+		aliasCount++
+	}
+	if isSpar {
+		aliasCount++
+	}
+	if aliasCount > 1 {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	if action.Type == "" && isTuning {
-		action.Type = "tune_array"
-	} else if action.Type == "" && isSniff {
-		action.Type = "beast_sniff"
+	if action.Type == "" {
+		switch {
+		case isTuning:
+			action.Type = "tune_array"
+		case isSniff:
+			action.Type = "beast_sniff"
+		case isSpar:
+			action.Type = "spar_bounty"
+		}
 	}
-	if action.Type == "" || ((isTuning || isSniff) && input.ActionType != nil && (!actionTypeIsStr || (actionTypeStr != "" && actionTypeStr != action.Type))) {
+	if action.Type == "" ||
+		((isTuning || isSniff || isSpar) && input.ActionType != nil && (!actionTypeIsStr || (actionTypeStr != "" && actionTypeStr != action.Type))) ||
+		(action.Type != "spar_bounty" && len(action.Moves) > 1) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -189,6 +208,10 @@ func actHero(c *gin.Context) {
 		}
 	}
 	if isSniff && (action.Cell == nil || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if isSpar && (len(action.Moves) != 3 || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -371,6 +394,11 @@ func actHero(c *gin.Context) {
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
 			}
+			if action.Type == "spar_bounty" {
+				receipt := save.Receipt(requestId)
+				receipt.SparBounty = save.Hero.SparBountyResult
+				receipt.SparBountyEvents = evs
+			}
 			view = heroView(save, now, day, action.UserID)
 			if action.Type == "atlas_claim" {
 				view["atlas"] = save.TravelAtlasView()
@@ -457,6 +485,14 @@ func actHero(c *gin.Context) {
 		view["events"] = evs
 		if action.Type == "claim_spark" {
 			view["events"] = sparkEvents(evs)
+		}
+	}
+	if action.Type == "spar_bounty" {
+		// 当前主角视图始终属于今天。跨日重试从原收据单独返回当时的战报和实收。
+		receipt := current.Receipt(requestId)
+		if receipt != nil && receipt.At <= now && receipt.SparBounty.ValidForDay(action.ExpectedDay) {
+			view["spar_bounty_result"] = receipt.SparBounty
+			view["events"] = receipt.SparBountyEvents
 		}
 	}
 	// 世界页会保留各地的收益预览。贯通、散功和重试都要同步更新，已出发的游历仍用原快照。

@@ -65,6 +65,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"beast_hunt":   hunt,
 				"curio_box":    h.CurioBoxView(now),
 				"duel_insight": h.DuelInsightView(userID, now),
+				"spar_bounty":  save.SparBountyView(userID, now),
 				"incense":      h.CaveIncenseView(preview.Sect, now),
 			}
 		}

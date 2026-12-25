@@ -53,6 +53,7 @@ import MasteryTrialsPanel, {
 } from './MasteryTrialsPanel';
 import DamageBreakdown from './DamageBreakdown';
 import DuelInsightCard from './DuelInsightCard';
+import SparBountyCard from './SparBountyCard';
 import DoufaButton from './DoufaButton';
 import {
   buildPracticeSetup,
@@ -971,9 +972,20 @@ export default function DoufaPractice({
             )}
           </div>
         )}
-        {!trialMode && phase === 'pick' && resolvedHero?.duel_insight && act && (
-          <DuelInsightCard
-            view={resolvedHero.duel_insight}
+        {!trialMode &&
+          phase === 'pick' &&
+          resolvedHero?.duel_insight &&
+          act && (
+            <DuelInsightCard
+              view={resolvedHero.duel_insight}
+              act={act}
+              busy={busy}
+              onRefresh={shell?.syncTravelHero}
+            />
+          )}
+        {!trialMode && phase === 'pick' && resolvedHero?.spar_bounty && act && (
+          <SparBountyCard
+            view={resolvedHero.spar_bounty}
             act={act}
             busy={busy}
             onRefresh={shell?.syncTravelHero}

@@ -612,6 +612,53 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('世界悬赏榜三招共用历练收据与主角视图', async () => {
+    const shell = makeShellValue({
+      now: 1704067200,
+      focus: { part: 'world', view: 'bounties', seq: 8 },
+    });
+    shell.heroState.hero.spar_bounty = {
+      day: '2024-01-01',
+      style: 'wind',
+      omens: ['star', 'ember', 'jade'],
+      claimed: false,
+      wins: 0,
+    };
+    const answer = { hero: { ...shell.heroState.hero }, events: [] };
+    const send = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: { success: true, data: answer },
+    });
+    spies.push(send);
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <World />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const sheet = rendered.root.findByProps({
+      'data-sheet-id': 'world-bounties',
+    });
+    const buttons = sheet
+      .findByProps({ className: 'df-spar' })
+      .findAllByType('button');
+    act(() => {
+      for (const i of [1, 5, 6]) buttons[i].props.onClick();
+    });
+    await act(async () => buttons[9].props.onClick());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe('/api/game/wendao/hero/action');
+    expect(send.mock.calls[0][1]).toEqual({
+      action: 'spar_bounty',
+      moves: [1, 2, 0],
+      expected_day: '2024-01-01',
+      request_id: expect.stringMatching(/.+/),
+    });
+    expect(shell.patchState).toHaveBeenCalledWith(answer);
+  });
+
   test('TravelNotice supports both { travel, meditation, onGoWorld } envelopes and legacy { active } props', async () => {
     const onGoWorld = mock(() => {});
     const shell = makeShellValue();

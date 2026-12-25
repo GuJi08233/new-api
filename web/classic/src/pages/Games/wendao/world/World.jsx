@@ -45,6 +45,7 @@ import {
 } from '../../sect/parts';
 import PhoneSheet, { PhoneOverlay } from '../Sheet';
 import { useWendaoConfirm } from '../confirm';
+import SparBountyCard from '../doufa/SparBountyCard';
 import { getWeaponNames } from '../doufa/text';
 import { ActiveDuelNotice, ContractList } from '../duel/Contracts';
 import DuelRun from '../duel/DuelRun';
@@ -127,6 +128,7 @@ const WorldPage = () => {
     focus,
     clearFocus,
     go,
+    notify,
     patchState,
     syncTravelHero,
     syncDuelState,
@@ -298,6 +300,14 @@ const WorldPage = () => {
   const openCurioBox = useCallback(
     (fields) => postHeroAction(fields, setCurioError),
     [postHeroAction],
+  );
+
+  const submitSparBounty = useCallback(
+    (action, fields) =>
+      postHeroAction({ action, ...fields }, (message) => {
+        if (message) notify?.(message, 'error');
+      }),
+    [notify, postHeroAction],
   );
 
   // 午夜前发出的请求可能在换笺后才失败，旧错误只属于提交时的那一期。
@@ -1072,6 +1082,14 @@ const WorldPage = () => {
         onClose={() => setActiveView(null)}
       >
         <div className='dl-sheet-panel' id='wd-world-bounties'>
+          {activeView === 'bounties' && hero.spar_bounty && (
+            <SparBountyCard
+              view={hero.spar_bounty}
+              act={submitSparBounty}
+              busy={busy || Boolean(hero.battle)}
+              onRefresh={isActive ? syncTravelHero : undefined}
+            />
+          )}
           <p className='df-muted'>
             {t(
               '悬赏榜每天换一批，每张最多挑战 {{n}} 次；打赢给宗门资源，敌人随地域与难度变强。',

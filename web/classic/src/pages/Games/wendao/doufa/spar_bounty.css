@@ -1,0 +1,230 @@
+.df-spar {
+  container-type: inline-size;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-gold-soft), transparent 52%),
+    var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.df-spar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.df-spar-head h4,
+.df-spar-head p {
+  margin: 0;
+}
+
+.df-spar-head h4 {
+  font: 700 16px/1.4 var(--wd-serif);
+}
+
+.df-spar-head p {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.df-spar-portrait {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 50%;
+  background: var(--wd-paper-2);
+  color: var(--wd-jade);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.df-spar-wins {
+  margin-inline-start: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 20px;
+  background: var(--wd-gold-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+.df-spar-lead {
+  margin: 10px 0 8px;
+  color: var(--wd-ink-2);
+}
+
+.df-spar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 7px 9px;
+  border-inline-start: 2px solid var(--wd-jade);
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.df-spar-legend strong {
+  color: var(--wd-ink);
+}
+
+.df-spar-rounds {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.df-spar-round {
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  background: var(--wd-paper);
+}
+
+.df-spar-omen {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.df-spar-omen small {
+  color: var(--wd-ink-2);
+}
+
+.df-spar-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.df-spar-options button,
+.df-spar-submit {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 9px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  background: var(--wd-paper-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.df-spar-options button:focus-visible,
+.df-spar-submit:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.df-spar-options button:enabled:hover,
+.df-spar-options button.is-selected,
+.df-spar-submit {
+  border-color: var(--wd-jade);
+  background: var(--wd-jade-soft);
+}
+
+.df-spar-submit {
+  width: 100%;
+  margin-top: 9px;
+  font-weight: 700;
+}
+
+.df-spar-options button:disabled,
+.df-spar-submit:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.df-spar-result {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.df-spar-result > strong,
+.df-spar-result > span {
+  display: block;
+}
+
+.df-spar-result > strong {
+  color: var(--wd-jade);
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.df-spar-replay {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.df-spar-replay-row {
+  display: grid;
+  grid-template-columns: 42px 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--wd-paper-2);
+  font-size: 12px;
+}
+
+.df-spar-replay-row b.is-win {
+  color: var(--wd-jade);
+}
+
+.df-spar-replay-row b.is-loss {
+  color: var(--wd-red);
+}
+
+.df-spar-replay-row b.is-draw {
+  color: var(--wd-ink-2);
+}
+
+.df-spar-result p {
+  margin: 8px 0 0;
+  color: var(--wd-ink-2);
+}
+
+[data-motion='lite'] .df-spar-options button,
+[data-motion='lite'] .df-spar-submit {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-spar-options button,
+  .df-spar-submit {
+    transition: none;
+    animation: none;
+  }
+}
+
+@container (max-width: 165px) {
+  .df-spar-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (min-width: 510px) {
+  .df-spar-rounds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

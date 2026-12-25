@@ -406,6 +406,7 @@ const JourneyPage = () => {
             action === 'claim_spark' ||
             action === 'claim_mastery_trial' ||
             action === 'duel_insight_answer' ||
+            action === 'spar_bounty' ||
             action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
@@ -421,6 +422,7 @@ const JourneyPage = () => {
             msg &&
             (action === 'claim_mastery_trial' ||
               action === 'duel_insight_answer' ||
+              action === 'spar_bounty' ||
               subSheetRef.current ||
               nodeSheetOpenRef.current)
           ) {
@@ -503,6 +505,7 @@ const JourneyPage = () => {
           if (summary.lines.length || summary.gains.length) {
             if (
               action === 'duel_insight_answer' ||
+              action === 'spar_bounty' ||
               subSheetRef.current ||
               nodeSheetOpenRef.current
             ) {
