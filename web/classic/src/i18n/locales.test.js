@@ -7008,3 +7008,74 @@ test('Solitaire Battleships localizes all board, viewport and replay controls af
     }
   }
 });
+
+test('Dominosa translates every clue, gesture, checklist state and recovery action in all seven locales', () => {
+  const prefix = 'games.dominosa.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/dominosa/index.jsx',
+    'pages/Games/dominosa/DominosaGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.dominosa\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(60);
+  expect(new Set(expected)).toEqual(used);
+  expect(source[prefix + 'name']).toBe('多米诺骨牌谜题');
+  expect(english[prefix + 'name']).toBe('Dominosa');
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    joined: ['col', 'row'],
+    tile: ['a', 'b', 'uses'],
+    placed: ['placed', 'total'],
+    range: ['from', 'to'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(translation[prefix + 'unique'], lang).toContain('0-2');
+    expect(translation[prefix + 'unique'], lang).toContain('2-0');
+    for (const key of keys) {
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      const label = lang + ' · ' + key;
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-') && lang !== 'ja')
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).not.toBe(english[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
+        );
+        if (key !== prefix + 'keyboard')
+          expect(text, label).not.toMatch(/[a-z]/i);
+      }
+      if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(
+          /[诺谜题轻松标盘这战连点侧选对个数张邻复现请游戏额动键择边线难储丢结奖规则图载开继续还启笔红绿销页记显认换为发币过组与]/u,
+        );
+    }
+  }
+});

@@ -63,6 +63,7 @@ export const GAME_PAGES = {
   skyscrapers: lazy(() => import('./skyscrapers')),
   akari: lazy(() => import('./akari')),
   battleship: lazy(() => import('./battleship')),
+  dominosa: lazy(() => import('./dominosa')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

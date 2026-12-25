@@ -17,16 +17,34 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+const boundedPuzzleKey =
+  /^(?:battleship|dominosa|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|starbattle):/;
+
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
   key,
   maxLength = Infinity,
   storage = () => localStorage,
 ) {
+  if (typeof maxLength === 'function') {
+    storage = maxLength;
+    maxLength = Infinity;
+  }
+  const limit =
+    maxLength === Infinity && boundedPuzzleKey.test(key)
+      ? PUZZLE_STORAGE_LIMIT
+      : maxLength;
   try {
     const raw = storage().getItem(key);
-    if (raw?.length > maxLength) throw new SyntaxError('Oversized game data');
+    if (raw?.length > limit) throw new SyntaxError('Oversized game data');
     const value = raw === null ? null : JSON.parse(raw);
+    if (
+      raw !== null &&
+      key.startsWith('dominosa:v1:') &&
+      (!value || JSON.stringify(value) !== raw)
+    ) {
+      throw new SyntaxError('Invalid puzzle record');
+    }
     // Only the bounded puzzle reads need the original bytes to recognize
     // a replacement while a request is in flight.
     return maxLength === Infinity
@@ -65,7 +83,8 @@ function readReplayRecord(target, key, userId, game, now) {
   // A storage access error is not evidence of a corrupt record.
   const raw = target.getItem(key);
   if (raw === null) return null;
-  const puzzle = game === 'battleship' || game === 'starbattle';
+  const puzzle =
+    game === 'battleship' || game === 'dominosa' || game === 'starbattle';
   let record;
   if (!puzzle || raw.length <= PUZZLE_STORAGE_LIMIT) {
     try {
@@ -87,7 +106,12 @@ function readReplayRecord(target, key, userId, game, now) {
     Number.isFinite(record.startedAt) &&
     record.expiresAt === record.startedAt + REPLAY_TTL_MS &&
     record.expiresAt > now &&
-    (!puzzle || (record.startedAt <= now && record.savedAt <= now))
+    (!puzzle ||
+      (Object.keys(record).length === 8 &&
+        Number.isSafeInteger(record.startedAt) &&
+        Number.isSafeInteger(record.savedAt) &&
+        record.startedAt <= now &&
+        record.savedAt <= now))
   )
     return record;
   if (target.getItem(key) === raw) target.removeItem(key);
@@ -99,6 +123,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const prefix = `game-replay:v1:${userId}:${game}:`;
   const memory = new Map();
   const removed = new Set();
+  const volatile = game === 'dominosa' ? new Set() : null;
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
   return {
     save(payload, startedAt, memoryOnly = false) {
@@ -124,8 +149,10 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         const serialized = JSON.stringify(record);
         memory.set(record.sessionId, JSON.parse(serialized));
         removed.delete(record.sessionId);
+        volatile?.add(record.sessionId);
         if (memoryOnly) return { ok: false };
         storage().setItem(prefix + record.sessionId, serialized);
+        volatile?.delete(record.sessionId);
         return { ok: true };
       } catch (error) {
         return { ok: false, error };
@@ -139,22 +166,32 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         const keys = Array.from({ length: target.length }, (_, index) =>
           target.key(index),
         );
+        const missing = volatile && new Set(memory.keys());
         for (const key of keys) {
           if (!key?.startsWith(prefix)) continue;
           const record = readReplayRecord(target, key, userId, game, now());
           if (!record) continue;
-          if (
-            !removed.has(record.sessionId) &&
-            (!memory.has(record.sessionId) ||
-              memory.get(record.sessionId).savedAt < record.savedAt)
-          )
+          missing?.delete(record.sessionId);
+          const previous = memory.get(record.sessionId);
+          const useDisk = volatile
+            ? !volatile.has(record.sessionId)
+            : !previous || previous.savedAt < record.savedAt;
+          if (!removed.has(record.sessionId) && useDisk)
             memory.set(record.sessionId, record);
+        }
+        if (missing) {
+          for (const id of missing) {
+            if (!volatile.has(id)) memory.delete(id);
+          }
         }
       } catch {
         ok = false;
       }
       for (const [id, record] of memory) {
-        if (record.expiresAt <= now()) memory.delete(id);
+        if (record.expiresAt <= now()) {
+          memory.delete(id);
+          volatile?.delete(id);
+        }
       }
       return {
         ok,
@@ -165,13 +202,16 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
     // memory-only replays, including saves made while storage was full.
     forget(sessionId) {
       memory.delete(sessionId);
+      volatile?.delete(sessionId);
       removed.delete(sessionId);
     },
     remove(sessionId) {
       memory.delete(sessionId);
+      volatile?.delete(sessionId);
       removed.add(sessionId);
       try {
         storage().removeItem(prefix + sessionId);
+        if (volatile) removed.delete(sessionId);
         return { ok: true };
       } catch (error) {
         return { ok: false, error };

@@ -108,6 +108,7 @@ type GameSetting struct {
 	Skyscrapers SkillRule `json:"skyscrapers"`
 	Akari       SkillRule `json:"akari"`
 	Battleship  SkillRule `json:"battleship"`
+	Dominosa    SkillRule `json:"dominosa"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
 	TripleMatch SkillRule `json:"triplematch"`
@@ -358,6 +359,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"skyscrapers": {Kind: GameKindSkill, MaxTierScore: 3},
 	"akari":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"battleship":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"dominosa":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -793,6 +795,7 @@ func DefaultGameSetting() *GameSetting {
 		Skyscrapers: dailyCoinRule(2, 180),
 		Akari:       dailyCoinRule(2, 180),
 		Battleship:  dailyCoinRule(2, 180),
+		Dominosa:    dailyCoinRule(2, 180),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
 		TripleMatch: dailyCoinRule(2, 180),
@@ -959,6 +962,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Akari, true
 	case "battleship":
 		return s.Battleship, true
+	case "dominosa":
+		return s.Dominosa, true
 	case "watersort":
 		return s.Watersort, true
 	case "onestroke":

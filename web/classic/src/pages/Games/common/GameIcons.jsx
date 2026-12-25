@@ -1481,7 +1481,49 @@ export const QueensIcon = createGameIcon('QueensIcon', (id) => (
   </>
 ));
 
-
+// 多米诺骨牌谜题：金边象牙牌和黄铜中钉。
+export const DominosaIcon = createGameIcon('DominosaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}ivory`} x2='.85' y2='1'>
+        <stop stopColor='#fffef7' />
+        <stop offset='.55' stopColor='#fff3cd' />
+        <stop offset='1' stopColor='#ecc38a' />
+      </linearGradient>
+      <linearGradient id={`${id}brass`} x2='.4' y2='1'>
+        <stop stopColor='#ad6017' />
+        <stop offset='.4' stopColor='#ffe18c' />
+        <stop offset='1' stopColor='#c27b23' />
+      </linearGradient>
+    </defs>
+    <g transform='rotate(-21 15 16)'>
+      <rect x='5' y='3' width='14' height='26' rx='3.2' fill='#55331c' />
+      <rect x='5' y='2' width='14' height='25' rx='3' fill='#16605a' stroke='#efbc60' />
+      <path d='M6.5 14.5H18' stroke='#ffc974' />
+      <g fill='#fff1ca'>
+        <circle cx='9' cy='6' r='1.5' />
+        <circle cx='12' cy='9' r='1.5' />
+        <circle cx='15' cy='12' r='1.5' />
+        <circle cx='9' cy='18' r='1.5' />
+        <circle cx='9' cy='23' r='1.5' />
+      </g>
+    </g>
+    <g transform='rotate(17 20 16)'>
+      <rect x='13' y='4' width='15' height='27' rx='3.5' fill='#754320' />
+      <rect x='13' y='2' width='15' height='27' rx='3.5' fill={`url(#${id}ivory)`} stroke={`url(#${id}brass)`} strokeWidth='1.6' />
+      <path d='M15 15.5H26' stroke='#b77833' />
+      <circle cx='20.5' cy='15.5' r='1.25' fill='#e8a43c' stroke='#9b601e' strokeWidth='.45' />
+      <g fill='#392819'>
+        <circle cx='17.5' cy='6' r='1.5' />
+        <circle cx='23.5' cy='6' r='1.5' />
+        <circle cx='17.5' cy='12' r='1.5' />
+        <circle cx='23.5' cy='12' r='1.5' />
+        <circle cx='20.5' cy='9' r='1.5' />
+      </g>
+      <circle cx='20.5' cy='22' r='2.25' fill='#b4442a' />
+    </g>
+  </>
+));
 
 // 海战舰队谜题：雷达扫过海面上的战列舰。
 export const BattleshipIcon = createGameIcon('BattleshipIcon', (id) => (
@@ -4250,6 +4292,7 @@ export const BESPOKE_GAME_ICONS = {
   skyscrapers: SkyscrapersIcon,
   akari: AkariIcon,
   battleship: BattleshipIcon,
+  dominosa: DominosaIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
