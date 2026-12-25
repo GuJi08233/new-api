@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -15,6 +16,82 @@ import (
 )
 
 const agendaBase = "/api/game/wendao/agenda"
+
+func TestWendaoActivityBeforeHeartbeatPreservesReturn(t *testing.T) {
+	for _, path := range []string{travelBase, meditationBase} {
+		t.Run(path, func(t *testing.T) {
+			require.NoError(t, i18n.Init())
+			env := newGameTestEnv(t, sectSettings())
+			player := env.player(0, gameTestIpA)
+			player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+			foundTestSect(t, player)
+			editWendao(t, player, func(save *wendao.Save) {
+				save.Seen = common.GetTimestamp() - 7200
+				save.Hero.Last, save.Sect.Last = save.Seen, save.Seen
+			})
+			player.ok(http.MethodPost, path+"/action", map[string]any{"action": "start", "region": 0})
+			player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
+			save, err := loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			require.NotNil(t, save.Back)
+			require.NotNil(t, save.Back.Sect)
+			assert.Equal(t, save.Back.At-save.Back.Since, save.Back.Sect.Seconds)
+			assert.Nil(t, save.Back.Travel)
+			require.NotNil(t, save.Back.Cultivation)
+			assert.Equal(t, "cave", save.Back.Cultivation.Kind)
+			assert.Positive(t, save.Back.Cultivation.Exp)
+			if path == travelBase {
+				assert.NotNil(t, save.Hero.Travel)
+			} else {
+				assert.NotNil(t, save.Hero.Meditation)
+			}
+		})
+	}
+}
+
+func TestWendaoAckPreviewsNewWeekWithoutSettling(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
+	foundTestSect(t, player)
+	lastWeek := time.Now().AddDate(0, 0, -7)
+	editWendao(t, player, func(save *wendao.Save) {
+		for _, node := range wendao.JourneyNodes {
+			if node.Chapter == 0 {
+				save.Hero.Nodes[node.Id] = &wendao.NodeRecord{Clears: 1}
+			}
+		}
+		save.RollSaveDaily(model.GameCenterDay(lastWeek), model.GameCenterDay(lastWeek.AddDate(0, 0, -1)))
+		save.Seen = lastWeek.Unix() - 3600
+		save.Hero.Last, save.Sect.Last = save.Seen, save.Seen
+		save.Resume(lastWeek.Unix())
+		_, err := save.StartDuel(wendao.DuelBounty, "b1", 7, lastWeek.Unix())
+		require.NoError(t, err)
+	})
+	before, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, before.Back)
+	ack := player.ok(http.MethodPost, agendaBase+"/ack", map[string]any{"id": before.Back.Id})
+	preview := player.ok(http.MethodGet, agendaBase, nil)
+	assert.Equal(t, preview["goal"], ack["goal"])
+	var keys []string
+	for _, raw := range ack["todos"].([]any) {
+		keys = append(keys, raw.(map[string]any)["key"].(string))
+	}
+	assert.Contains(t, keys, "trial")
+	assert.Contains(t, keys, "bounties")
+
+	after, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, after.Back)
+	assert.True(t, after.Back.Seen)
+	assert.Equal(t, before.Seen, after.Seen)
+	assert.Equal(t, before.Hero.Last, after.Hero.Last)
+	assert.Equal(t, before.Sect.Res, after.Sect.Res)
+	assert.Equal(t, before.Duels.Day, after.Duels.Day)
+	assert.NotNil(t, after.Duels.Active)
+}
 
 // 进入心跳持久化一次真实结算与固定的报告；只读预览不能重复入账、刷新报告时间，旧确认也不能隐藏新报告。
 func TestWendaoAgendaPersistsReturnSettlementAndAcknowledgment(t *testing.T) {

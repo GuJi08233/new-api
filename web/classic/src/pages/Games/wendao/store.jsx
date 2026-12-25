@@ -1232,7 +1232,9 @@ export const WendaoStoreProvider = ({
       ackInFlightRef.current.delete(id);
       if (response.data) {
         ackedRef.current.add(id);
-        setAgenda(response.data);
+        setAgenda((current) =>
+          current?.back?.id === id ? { ...current, back: undefined } : current,
+        );
       }
     },
     [t, uid],
