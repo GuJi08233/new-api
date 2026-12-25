@@ -793,6 +793,66 @@ test('Round 21-BN forge codex covers every grade, guide and material count in se
   }
 });
 
+test('Round 22-BT talisman planner covers all seven locales and its material and comparison variables', () => {
+  const prefix = 'wendao.talismanCodex.';
+  const component = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/world/TalismanCodexPanel.jsx',
+    ),
+    'utf8',
+  );
+  const keys = [
+    ...new Set(component.match(/wendao\.talismanCodex\.\w+/g)),
+  ].sort();
+  expect(keys).toHaveLength(46);
+  const variables = {
+    missing: ['n'],
+    refineHint: ['n'],
+    edge: ['max', 'step'],
+    firstClear: ['node'],
+    available: ['n'],
+    chance: ['attempts', 'bless', 'n'],
+    splash: ['damage'],
+    ward: ['heal', 'ward'],
+    forgeGate: ['cap', 'current', 'n'],
+    stats: ['cooldown', 'cost', 'damage'],
+    compare: ['name'],
+    orClear: ['node'],
+  };
+  const english = readLocale('en').data.translation;
+  const zh = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const own = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(own[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(own.sort(), lang).toEqual(keys);
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang !== 'en') expect(value, context).not.toBe(english[key]);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(zh[key]);
+        expect(value, context).not.toBe(tw[key]);
+        expect(value, context).not.toMatch(/[灵靈阶级炼]/);
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(/[灵阶级炼宝锁计装术]/);
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve the 109 Round 7 keys and their interpolations', () => {
   expect(ROUND7_KEYS).toHaveLength(109);
   expect(new Set(ROUND7_KEYS).size).toBe(109);

@@ -1,0 +1,221 @@
+.wd-arms :is(.df-action, .dl-pick) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.wd-arms .df-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.wd-arms .df-action:disabled {
+  cursor: not-allowed;
+  background: var(--wd-paper-2);
+  border-color: var(--wd-line-2);
+  color: var(--wd-ink-2);
+}
+
+.wd-tc-panel {
+  --wd-tc-accent: color-mix(in srgb, var(--wd-red) 65%, var(--wd-ink));
+  --wd-tc-positive: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  color: var(--wd-ink);
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 18rem),
+    var(--wd-paper-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.wd-tc-panel :is(button, summary) {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wd-tc-panel :is(button, summary):focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.wd-tc-panel .wd-tc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: start;
+  padding: 11px 12px;
+}
+
+.wd-tc-toggle strong {
+  flex: 1;
+  font: 700 16px var(--wd-serif);
+}
+
+.wd-tc-toggle svg {
+  color: var(--wd-jade);
+}
+
+.wd-tc-body,
+.wd-tc-detail,
+.wd-tc-cost,
+.wd-tc-hints {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wd-tc-body {
+  gap: 9px;
+  padding: 0 10px 10px;
+}
+
+.wd-tc-panel p {
+  margin: 0;
+}
+
+.wd-tc-tabs,
+.wd-tc-line,
+.wd-tc-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wd-tc-tabs button {
+  flex: 1 1 5em;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+}
+
+.wd-tc-tabs button[aria-pressed='true'] {
+  color: var(--wd-tc-accent);
+  font-weight: 700;
+  border-color: currentColor;
+  background: var(--wd-red-soft);
+}
+
+.wd-tc-hints {
+  color: var(--wd-ink-2);
+  border-inline-start: 3px solid var(--wd-gold);
+  padding-inline: 9px;
+  font-size: 12px;
+}
+
+.wd-tc-card {
+  min-width: 0;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line);
+  border-radius: 10px;
+}
+
+.wd-tc-panel .wd-tc-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 5px 9px;
+  padding: 10px;
+  text-align: start;
+}
+
+.wd-tc-line {
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.wd-tc-row .wd-tc-line:nth-child(2) {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-tc-row strong {
+  font: 700 15px var(--wd-serif);
+}
+
+.wd-tc-row em {
+  display: inline-block;
+  background: var(--wd-tc-positive);
+  color: var(--wd-paper);
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-inline-end: 6px;
+  font: 600 12px sans-serif;
+}
+
+.wd-tc-row svg {
+  grid-area: 1 / 2 / 4 / 3;
+}
+
+.wd-tc-track {
+  background: var(--wd-line);
+  height: 4px;
+  border-radius: 4px;
+}
+
+.wd-tc-track span {
+  display: block;
+  height: 100%;
+  background: var(--wd-jade);
+  border-radius: inherit;
+}
+
+.wd-tc-detail {
+  padding: 0 10px 10px;
+}
+
+.wd-tc-cost {
+  background: var(--wd-paper-2);
+  padding: 8px;
+  border-radius: 7px;
+}
+
+.wd-tc-materials span {
+  background: var(--wd-paper);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
+.wd-tc-short {
+  font-weight: 600;
+  color: var(--wd-tc-accent);
+}
+
+.wd-tc-gain {
+  font-weight: 600;
+  color: var(--wd-tc-positive);
+}
+
+.wd-tc-detail summary {
+  padding-block: 12px;
+  color: var(--wd-tc-positive);
+}
+
+.wd-tc-detail details .wd-tc-cost + .wd-tc-cost {
+  margin-top: 5px;
+}
+
+@container (min-width: 580px) {
+  .wd-tc-detail details .wd-tc-cost {
+    grid-template-columns: 1fr 2fr;
+    align-items: center;
+  }
+}

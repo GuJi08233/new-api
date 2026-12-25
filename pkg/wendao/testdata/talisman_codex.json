@@ -1,0 +1,219 @@
+{
+  "hero": {
+    "realm": 2,
+    "identity": "disciple",
+    "path": {"earned": 300, "merit": 300, "rank": 1, "sect": "wanhua"},
+    "relics": ["warrior_heart", "whetstone", "iron_plate", "jade"],
+    "worn": ["warrior_heart", "whetstone", "iron_plate"],
+    "refine": {"iron_plate": 5, "jade": 3, "whetstone": 4},
+    "bless": {"iron_plate": 20},
+    "refine_bonus": {"block": 10, "hp": 0, "strength": 0},
+    "relic_bonuses": [
+      {"id": "warrior_heart", "level": 0, "mods": {"reach": 8}, "refine_kind": "edge"},
+      {"id": "whetstone", "level": 4, "mods": {"haste": 6}, "refine_kind": "edge"},
+      {"block": 10, "id": "iron_plate", "level": 5, "mods": {"dodge": 6}, "refine_kind": "guard"}
+    ],
+    "cave": {"forge": 6},
+    "room_cap": 6,
+    "buffs": {"jingang": {"left": 1, "power": 2}},
+    "strength": 2,
+    "block": 10,
+    "max_hp": 144,
+    "fight_mods": {"damage": 10, "dodge": 6, "haste": 6, "reach": 8, "vigor": 72, "ward": 1},
+    "arms": {
+      "loadout": {"skill": "quake", "weapons": ["sword", "talisman"]},
+      "skills": ["quake"],
+      "weapons": ["sword", "talisman"]
+    },
+    "nodes": {"c1_boss": {"clears": 1, "last": 1751328000}},
+    "essence": 110,
+    "sheet": {"block_cap": 99, "hp_cap": 999, "strength_cap": 10}
+  },
+  "rare": {"lingzhi": 2, "lotus": 0},
+  "res": {"stone": 3000, "herb": 500, "ore": 1300},
+  "rules": {
+    "arm_comprehend": [
+      {"id": "arm_whip", "kind": "weapon", "target": "whip", "min_realm": 2, "essence": 80, "stone": 600},
+      {"id": "arm_chakram", "kind": "weapon", "target": "chakram", "min_realm": 3, "essence": 70, "stone": 500},
+      {"id": "arm_staff", "kind": "weapon", "target": "staff", "min_realm": 3, "essence": 70, "stone": 500},
+      {
+        "id": "skill_shadow_step",
+        "kind": "skill",
+        "target": "shadow_step",
+        "min_realm": 3,
+        "alt_node": "gx_warden",
+        "essence": 140,
+        "stone": 1200
+      },
+      {
+        "id": "skill_meteor_fall",
+        "kind": "skill",
+        "target": "meteor_fall",
+        "min_realm": 3,
+        "alt_node": "gx_warden",
+        "essence": 140,
+        "stone": 1200
+      },
+      {
+        "id": "skill_sword_rain",
+        "kind": "skill",
+        "target": "sword_rain",
+        "min_realm": 4,
+        "alt_node": "gx_warden",
+        "essence": 100,
+        "stone": 800
+      },
+      {
+        "id": "skill_void_nova",
+        "kind": "skill",
+        "target": "void_nova",
+        "min_realm": 5,
+        "alt_node": "gx_throne",
+        "essence": 120,
+        "stone": 1000
+      }
+    ],
+    "cave": {
+      "costs": {
+        "forge": [
+          {"stone": 180, "ore": 120},
+          {"stone": 324, "ore": 216},
+          {"stone": 583, "ore": 389},
+          {"stone": 1050, "ore": 700},
+          {"stone": 1890, "ore": 1260},
+          {"stone": 3401, "ore": 2267},
+          {"stone": 6122, "ore": 4081},
+          {"stone": 11020, "ore": 7347},
+          {"stone": 19836, "ore": 13224},
+          {"stone": 35705, "ore": 23803},
+          {"stone": 64268, "ore": 42846},
+          {"stone": 115683, "ore": 77122},
+          {"stone": 208230, "ore": 138820},
+          {"stone": 374813, "ore": 249876}
+        ]
+      }
+    },
+    "nodes": [
+      {"id": "c1_chief", "relic": "whetstone"},
+      {"id": "c1_gargoyle", "relic": "iron_plate"},
+      {"id": "c1_boss", "relic": "jade"},
+      {"id": "c2_troll", "relic": "hawk_eye"},
+      {"id": "c2_knight", "relic": "guard_rune"},
+      {"id": "c2_boss", "relic": "vampire_fang"},
+      {"id": "c3_lich", "relic": "metronome"},
+      {"id": "c3_drake", "relic": "crystal"},
+      {"id": "c4_bear", "relic": "spiked_mail"},
+      {"id": "c4_spider", "relic": "scroll"},
+      {"id": "c4_boss", "relic": "eternal_flame"},
+      {"id": "c5_judge", "relic": "potion_belt"},
+      {"id": "c5_lord", "relic": "phoenix"},
+      {"id": "c5_taixu", "relic": "sage_tome"},
+      {"id": "c5_boss", "relic": "crown"}
+    ],
+    "refine": {
+      "steps": [
+        {"level": 1, "cost": {"stone": 100, "ore": 50}, "chance": 100},
+        {"level": 2, "cost": {"stone": 155, "ore": 78}, "chance": 100},
+        {"level": 3, "cost": {"stone": 240, "ore": 120}, "chance": 100},
+        {"level": 4, "cost": {"stone": 372, "ore": 186}, "chance": 90},
+        {"level": 5, "cost": {"stone": 577, "ore": 289}, "chance": 80},
+        {"level": 6, "cost": {"stone": 895, "ore": 447}, "rare": "lingzhi", "chance": 70},
+        {"level": 7, "cost": {"stone": 1387, "ore": 693}, "rare": "lingzhi", "chance": 60},
+        {"level": 8, "cost": {"stone": 2149, "ore": 1075}, "rare": "lingzhi", "chance": 50},
+        {"level": 9, "cost": {"stone": 3332, "ore": 1666}, "rare": "lotus", "chance": 40},
+        {"level": 10, "cost": {"stone": 5164, "ore": 2582}, "rare": "lotus", "chance": 30}
+      ],
+      "kinds": {
+        "crown": "edge",
+        "crystal": "guard",
+        "ember_staff": "edge",
+        "eternal_flame": "edge",
+        "guard_rune": "guard",
+        "hawk_eye": "edge",
+        "iron_plate": "guard",
+        "metronome": "guard",
+        "quiver": "edge",
+        "spiked_mail": "guard",
+        "warrior_heart": "edge",
+        "whetstone": "edge"
+      },
+      "hp": 3,
+      "block": 2,
+      "edge_step": 5,
+      "strength_max": 3,
+      "bless": 10
+    }
+  },
+  "sects": [
+    {
+      "id": "tianjian",
+      "style": "ranger",
+      "perk": "strength",
+      "goods": [
+        {"id": "pill_heal", "merit": 20, "rank": 0},
+        {"id": "pill_qi", "merit": 60, "rank": 0},
+        {"id": "pill_break", "merit": 150, "rank": 1},
+        {"id": "rare_zhuguo", "merit": 120, "rank": 1},
+        {"id": "rare_lingzhi", "merit": 300, "rank": 2},
+        {"id": "arm_flying_sword", "merit": 180, "rank": 0},
+        {"id": "arm_spear", "merit": 260, "rank": 1},
+        {"id": "arm_halberd", "merit": 320, "rank": 1},
+        {"id": "skill_blades", "merit": 480, "rank": 2},
+        {"id": "skill_frost_ring", "merit": 520, "rank": 2},
+        {"id": "skill_shadow_step", "merit": 520, "rank": 2}
+      ]
+    },
+    {
+      "id": "jingang",
+      "style": "warrior",
+      "perk": "vitality",
+      "goods": [
+        {"id": "pill_heal", "merit": 20, "rank": 0},
+        {"id": "pill_qi", "merit": 60, "rank": 0},
+        {"id": "pill_break", "merit": 150, "rank": 1},
+        {"id": "rare_zhuguo", "merit": 120, "rank": 1},
+        {"id": "pill_marrow", "merit": 400, "rank": 2},
+        {"id": "arm_spear", "merit": 180, "rank": 0},
+        {"id": "arm_thunder", "merit": 260, "rank": 1},
+        {"id": "arm_bell", "merit": 320, "rank": 1},
+        {"id": "skill_quake", "merit": 480, "rank": 2}
+      ]
+    },
+    {
+      "id": "taixu",
+      "style": "mage",
+      "perk": "insight",
+      "goods": [
+        {"id": "pill_heal", "merit": 20, "rank": 0},
+        {"id": "pill_qi", "merit": 60, "rank": 0},
+        {"id": "pill_break", "merit": 150, "rank": 1},
+        {"id": "rare_zhuguo", "merit": 120, "rank": 1},
+        {"id": "pill_peiyuan", "merit": 120, "rank": 1},
+        {"id": "arm_thunder", "merit": 180, "rank": 0},
+        {"id": "arm_talisman", "merit": 260, "rank": 1},
+        {"id": "arm_fan", "merit": 320, "rank": 1},
+        {"id": "skill_nova", "merit": 480, "rank": 2},
+        {"id": "skill_thunder_seal", "merit": 520, "rank": 2},
+        {"id": "skill_meteor_fall", "merit": 520, "rank": 2}
+      ]
+    },
+    {
+      "id": "wanhua",
+      "style": "",
+      "perk": "alchemy",
+      "goods": [
+        {"id": "pill_heal", "merit": 20, "rank": 0},
+        {"id": "pill_qi", "merit": 60, "rank": 0},
+        {"id": "pill_break", "merit": 150, "rank": 1},
+        {"id": "rare_zhuguo", "merit": 120, "rank": 1},
+        {"id": "rare_lingzhi", "merit": 260, "rank": 1},
+        {"id": "rare_lotus", "merit": 600, "rank": 3},
+        {"id": "arm_talisman", "merit": 180, "rank": 0},
+        {"id": "arm_flying_sword", "merit": 260, "rank": 1},
+        {"id": "arm_whip", "merit": 260, "rank": 1},
+        {"id": "arm_fan", "merit": 320, "rank": 1},
+        {"id": "skill_lotus_ward", "merit": 520, "rank": 2}
+      ]
+    }
+  ]
+}

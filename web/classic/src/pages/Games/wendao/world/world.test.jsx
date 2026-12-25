@@ -18,6 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import { WendaoClockContext, useWendaoNow } from '../context';
+import zhCN from '../../../../i18n/locales/zh-CN.json';
+import codexSnapshot from '../../../../../../../pkg/wendao/testdata/talisman_codex.json';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -929,6 +932,111 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       view: 'meditation',
       region: 2,
     });
+  });
+
+  test('ArmsPanel keeps the planner idle on one-second heartbeats and never calculates collapsed quotes', async () => {
+    const tr = i18next.createInstance();
+    await tr.init({
+      lng: 'zh-CN',
+      resources: { 'zh-CN': zhCN },
+      fallbackLng: false,
+    });
+    let now = 1000;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const { hero, rules, sects, res, rare } = codexSnapshot;
+    const readCost = mock(() => rules.refine.steps[0].cost);
+    const steps = rules.refine.steps.slice();
+    steps[0] = {
+      ...steps[0],
+      get cost() {
+        return readCost();
+      },
+    };
+    const info = {
+      journey: { ...rules, refine: { ...rules.refine, steps } },
+      sect: { path: { sects } },
+    };
+    const saved = { weapons: ['talisman', 'sword'], skill: 'quake' };
+    function Heartbeat({ stone }) {
+      const time = useWendaoNow();
+      const state = {
+        info,
+        now: time,
+        heroState: {
+          hero: { ...hero, now: time, arms: { ...hero.arms } },
+          res: { ...res, stone },
+          rare: { ...rare },
+        },
+      };
+      return (
+        <WendaoContext.Provider value={state}>
+          <time>{time}</time>
+          <ArmsPanel book={{ arms: { ...hero.arms, loadout: { ...saved } } }} />
+        </WendaoContext.Provider>
+      );
+    }
+    const page = (stone) => (
+      <I18nextProvider i18n={tr}>
+        <WendaoClockContext.Provider value={clock}>
+          <Heartbeat stone={stone} />
+        </WendaoClockContext.Provider>
+      </I18nextProvider>
+    );
+    const byId = (id) =>
+      rendered.root.findByProps({ 'data-testid': 'talisman-codex-' + id });
+    act(() => {
+      rendered = create(page(0));
+    });
+    act(() => rendered.update(page(3000)));
+    expect(readCost).not.toHaveBeenCalled();
+    for (const expanded of [false, true]) {
+      if (expanded) act(() => byId('toggle').props.onClick());
+      const before = byId('panel').props;
+      const reads = readCost.mock.calls.length;
+      expect(reads > 0).toBe(expanded);
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(rendered.root.findByType('time').children).toEqual([String(now)]);
+      expect(listeners.size).toBe(1);
+      expect(byId('panel').props).toBe(before);
+      expect(readCost.mock.calls.length).toBe(reads);
+    }
+    act(() => byId('weapons').props.onClick());
+    expect(byId('item-sword').props['aria-expanded']).toBe(false);
+    act(() => byId('item-sword').props.onClick());
+    expect(
+      nodeText(rendered.root.findByProps({ className: 'wd-tc-detail' })),
+    ).toContain('相比符箓');
+    const whip = () =>
+      rendered.root.findByProps({ 'data-testid': 'comprehend-arm_whip' });
+    expect(whip().props.disabled).toBe(false);
+    expect(nodeText(byId('item-staff'))).toContain('尚未解锁');
+    const before = byId('panel').props;
+    act(() => rendered.update(page(0)));
+    expect(byId('panel').props).not.toBe(before);
+    expect(whip().props.disabled).toBe(true);
+    // The same weapon is still available for merit through Wanhua.
+    expect(nodeText(byId('item-whip'))).toContain('材料齐备');
+    act(() => byId('item-whip').props.onClick());
+    const detail = nodeText(
+      rendered.root.findByProps({ className: 'wd-tc-detail' }),
+    );
+    expect(detail).toContain('缺 600');
+    expect(detail).toContain('贡献 300 / 260');
+    expect(detail).not.toMatch(/wendao[.]|NaN|Infinity|[{][{]/);
+    act(() => byId('toggle').props.onClick());
+    const reads = readCost.mock.calls.length;
+    act(() => rendered.update(page(2000)));
+    expect(readCost.mock.calls.length).toBe(reads);
   });
 
   test('ArmsPanel supports self-contained { book, onUpdated, compact, onClose } contract and weapon slot ordering', async () => {

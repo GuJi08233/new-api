@@ -17,98 +17,53 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { BookOpen, Check, Lock, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { gamePost } from '../../common/api';
 import { playSound } from '../../common/sound';
+import { getRealmNames } from '../../sect/text';
+import DoufaButton from '../doufa/DoufaButton';
 import {
   getSkillNames,
   getSkillText,
   getWeaponNames,
   getWeaponText,
 } from '../doufa/text';
-import { useWendao } from '../store';
+import { useWendaoState } from '../store';
+import TalismanCodexPanel from './TalismanCodexPanel';
+import {
+  isComprehendRule,
+  isKnownArm,
+  meetsComprehendGate,
+  talismanView,
+} from './talisman_codex';
 import '../cave/cave.css';
 
 const API = '/api/game/wendao/duel';
 const HERO_ACTION_API = '/api/game/wendao/hero/action';
 
-const DEFAULT_COMPREHEND_RULES = [
-  {
-    id: 'arm_whip',
-    kind: 'weapon',
-    target: 'whip',
-    min_realm: 2,
-    essence: 80,
-    stone: 600,
-  },
-  {
-    id: 'arm_chakram',
-    kind: 'weapon',
-    target: 'chakram',
-    min_realm: 3,
-    essence: 70,
-    stone: 500,
-  },
-  {
-    id: 'arm_staff',
-    kind: 'weapon',
-    target: 'staff',
-    min_realm: 3,
-    essence: 70,
-    stone: 500,
-  },
-  {
-    id: 'skill_shadow_step',
-    kind: 'skill',
-    target: 'shadow_step',
-    min_realm: 3,
-    alt_node: 'gx_warden',
-    essence: 140,
-    stone: 1200,
-  },
-  {
-    id: 'skill_meteor_fall',
-    kind: 'skill',
-    target: 'meteor_fall',
-    min_realm: 3,
-    alt_node: 'gx_warden',
-    essence: 140,
-    stone: 1200,
-  },
-  {
-    id: 'skill_sword_rain',
-    kind: 'skill',
-    target: 'sword_rain',
-    min_realm: 4,
-    alt_node: 'gx_warden',
-    essence: 100,
-    stone: 800,
-  },
-  {
-    id: 'skill_void_nova',
-    kind: 'skill',
-    target: 'void_nova',
-    min_realm: 5,
-    alt_node: 'gx_throne',
-    essence: 120,
-    stone: 1000,
-  },
-];
+const EMPTY = Object.freeze([]);
 
-const REALM_GATE_LABELS = (t) => [
-  t('炼气'),
-  t('筑基'),
-  t('金丹'),
-  t('元婴'),
-  t('化神'),
-  t('炼虚'),
-];
+function ownedArms(kind, book, hero) {
+  const owned = new Set();
+  for (const items of [book, hero]) {
+    if (!Array.isArray(items)) continue;
+    for (const id of items) {
+      if (isKnownArm(kind, id)) owned.add(id);
+    }
+  }
+  return [...owned];
+}
 
 // ArmsPanel 配置出战：从手上有的法宝里挑一到两件(先挑的先拿在手上)，从手上有的法术里挑一个；
-// 另附「参悟绝学」条带，让散修、掌门及跨宗修士消耗器魂与灵石直接参悟捆仙索、踏影连斩、陨星坠。
+// 直接参悟和规划器共用服务端的参悟门槛与价格。
 // 兼容传入 { arms, busy, onEquip } 与 { book, onUpdated, compact, onClose } 两种调用方式，历练与世界共用。
 export default function ArmsPanel({
   arms: armsProp,
@@ -121,30 +76,37 @@ export default function ArmsPanel({
   onClose,
 }) {
   const { t } = useTranslation();
-  const shell = useWendao();
+  const shell = useWendaoState();
   const hero = shell?.heroState?.hero || null;
   const res = shell?.heroState?.res || null;
   const baseArms =
-    armsProp ||
-    book?.arms ||
-    shell?.worldState?.duelBook?.arms ||
-    hero?.arms;
-  const arms = baseArms
-    ? {
-        ...baseArms,
-        weapons: Array.from(
-          new Set([
-            ...(baseArms.weapons || []),
-            ...(hero?.arms?.weapons || []),
-          ]),
-        ),
-        skills: Array.from(
-          new Set([...(baseArms.skills || []), ...(hero?.arms?.skills || [])]),
-        ),
-      }
-    : null;
-  const initialWeapons = arms?.loadout?.weapons || [];
-  const initialSkill = arms?.loadout?.skill || '';
+    armsProp || book?.arms || shell?.worldState?.duelBook?.arms || hero?.arms;
+  // The book may carry a newer saved loadout. Keep newly learned items from
+  // HeroView as well, without rebuilding the lists for a new book wrapper.
+  const bookWeapons = baseArms?.weapons;
+  const bookSkills = baseArms?.skills;
+  const heroWeapons = hero?.arms?.weapons;
+  const heroSkills = hero?.arms?.skills;
+  const ownedWeapons = useMemo(
+    () => ownedArms('weapon', bookWeapons, heroWeapons),
+    [bookWeapons, heroWeapons],
+  );
+  const ownedSkills = useMemo(
+    () => ownedArms('skill', bookSkills, heroSkills),
+    [bookSkills, heroSkills],
+  );
+  const loadout = baseArms?.loadout;
+  const saved = loadout?.weapons;
+  const valid =
+    Array.isArray(saved) &&
+    saved.length >= 1 &&
+    saved.length <= 2 &&
+    ownedWeapons.includes(saved[0]) &&
+    (saved.length === 1 ||
+      (saved[0] !== saved[1] && ownedWeapons.includes(saved[1]))) &&
+    ownedSkills.includes(loadout.skill);
+  const initialWeapons = valid ? saved : EMPTY;
+  const initialSkill = valid ? loadout.skill : '';
 
   const [weapons, setWeapons] = useState(initialWeapons);
   const [skill, setSkill] = useState(initialSkill);
@@ -166,19 +128,27 @@ export default function ArmsPanel({
   const weaponText = getWeaponText(t);
   const skillNames = getSkillNames(t);
   const skillText = getSkillText(t);
-  const realmNames = REALM_GATE_LABELS(t);
-  const comprehendRules =
-    shell?.info?.journey?.arm_comprehend || DEFAULT_COMPREHEND_RULES;
+  const realmNames = getRealmNames(t);
+  const rules = shell?.info?.journey;
+  const comprehendRules = useMemo(() => {
+    const published = rules?.arm_comprehend;
+    if (!Array.isArray(published)) return EMPTY;
+    const unique = new Map();
+    for (const rule of published) {
+      if (isComprehendRule(rule)) unique.set(rule.id, rule);
+    }
+    return [...unique.values()];
+  }, [rules?.arm_comprehend]);
 
   const loadoutKey = `${initialWeapons.join(',')}|${initialSkill}`;
   useEffect(() => {
-    setWeapons(arms?.loadout?.weapons || []);
-    setSkill(arms?.loadout?.skill || '');
+    setWeapons(initialWeapons);
+    setSkill(initialSkill);
     setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadoutKey]);
 
-  if (!arms?.loadout) return null;
+  if (!valid) return null;
 
   // 点一件法宝：在里面就拿掉(至少留一件)，不在就加上；已经两件了，换掉后一件。
   const toggle = (id) =>
@@ -190,16 +160,20 @@ export default function ArmsPanel({
     });
 
   const changed =
-    skill !== arms.loadout.skill ||
-    weapons.join() !== arms.loadout.weapons.join();
+    skill !== loadout.skill || weapons.join() !== loadout.weapons.join();
   const busy = externalBusy || saving || Boolean(comprehending);
-  const essence = hero?.essence || 0;
-  const stone = res?.stone || 0;
-  const heroRealm = hero?.realm || 0;
-  const heroNodes = hero?.nodes || {};
+  const codex = talismanView({
+    hero,
+    arms: baseArms,
+    res,
+    rare: shell?.heroState?.rare,
+    rules,
+    sects: shell?.info?.sect?.path?.sects,
+  });
+  const { essence, stone, inBattle } = codex;
 
   const handleComprehend = async (rule) => {
-    if (busy) return;
+    if (busy || inBattle) return;
     if (onComprehend) {
       await onComprehend(rule.id);
       return;
@@ -260,7 +234,7 @@ export default function ArmsPanel({
   };
 
   return (
-    <div className={compact ? 'dl-sheet-panel' : 'df-card'}>
+    <div className={compact ? 'dl-sheet-panel wd-arms' : 'df-card wd-arms'}>
       {!compact && <div className='df-title'>{t('斗法配置')}</div>}
       <p className='df-lead'>
         {t(
@@ -284,10 +258,17 @@ export default function ArmsPanel({
         )}
       </div>
 
+      <TalismanCodexPanel
+        {...codex}
+        weapons={ownedWeapons}
+        skills={ownedSkills}
+        armRules={comprehendRules}
+      />
+
       <div className='dl-heading'>{t('法宝')}</div>
       <p className='df-muted'>{t('选一到两件，先选的先拿在手上。')}</p>
       <div className='dl-picks'>
-        {arms.weapons.map((id) => {
+        {ownedWeapons.map((id) => {
           const slot = weapons.indexOf(id);
           return (
             <button
@@ -309,7 +290,7 @@ export default function ArmsPanel({
 
       <div className='dl-heading'>{t('法术')}</div>
       <div className='dl-picks'>
-        {arms.skills.map((id) => (
+        {ownedSkills.map((id) => (
           <button
             key={id}
             type='button'
@@ -325,110 +306,111 @@ export default function ArmsPanel({
         ))}
       </div>
 
-      <div className='dl-comprehend' data-testid='arms-comprehend-strip'>
-        <div className='dl-comprehend-head'>
-          <strong>
-            <BookOpen size={14} aria-hidden />
-            {t('参悟绝学')}
-          </strong>
-          <span className='df-muted na-tabular-nums'>
-            {t('器魂 {{ess}} · 灵石 {{stone}}', { ess: essence, stone })}
-          </span>
-        </div>
-        <p className='df-muted'>
-          {t(
-            '散修、掌门与各宗修士皆可消耗器魂与灵石直接参悟绝学，参悟后永久可用并立即装配。',
-          )}
-        </p>
-        <div className='dl-comprehend-list'>
-          {comprehendRules.map((rule) => {
-            const isWeapon = rule.kind === 'weapon';
-            const owned = isWeapon
-              ? arms.weapons.includes(rule.target)
-              : arms.skills.includes(rule.target);
-            const eligible =
-              heroRealm >= rule.min_realm ||
-              Boolean(rule.alt_node && (heroNodes[rule.alt_node]?.clears || 0) > 0);
-            const affordable =
-              essence >= rule.essence && stone >= rule.stone;
-            const name = isWeapon
-              ? weaponNames[rule.target] || rule.target
-              : skillNames[rule.target] || rule.target;
-            const desc = isWeapon
-              ? weaponText[rule.target] || ''
-              : skillText[rule.target] || '';
-            const reqLabel =
-              rule.alt_node === 'gx_throne'
-                ? t('需{{realm}}境或通关天外星宫', {
-                    realm: realmNames[rule.min_realm] || realmNames[5],
-                  })
-                : rule.alt_node
-                  ? t('需{{realm}}境或击败守阵古尊', {
-                      realm: realmNames[rule.min_realm] || realmNames[3],
-                    })
-                  : t('需{{realm}}境', {
-                      realm: realmNames[rule.min_realm] || realmNames[2],
-                    });
-            return (
-              <div
-                key={rule.id}
-                className={`dl-comprehend-item${owned ? ' is-owned' : ''}`}
-                data-testid={`comprehend-card-${rule.id}`}
-              >
-                <div className='dl-comprehend-top'>
-                  <strong>{name}</strong>
-                  <span className='dl-comprehend-kind'>
-                    {isWeapon ? t('法宝') : t('法术')}
-                  </span>
-                  {owned && (
-                    <span className='dl-comprehend-owned'>
-                      <Check size={11} aria-hidden />
-                      {t('已参悟')}
+      {comprehendRules.length > 0 && (
+        <div className='dl-comprehend' data-testid='arms-comprehend-strip'>
+          <div className='dl-comprehend-head'>
+            <strong>
+              <BookOpen size={14} aria-hidden />
+              {t('参悟绝学')}
+            </strong>
+            <span className='df-muted na-tabular-nums'>
+              {t('器魂 {{ess}} · 灵石 {{stone}}', { ess: essence, stone })}
+            </span>
+          </div>
+          <p className='df-muted'>
+            {t(
+              '散修、掌门和各宗弟子都可消耗器魂和灵石参悟。解锁后永久拥有，选中并保存配置即可出战。',
+            )}
+          </p>
+          <div className='dl-comprehend-list'>
+            {comprehendRules.map((rule) => {
+              const isWeapon = rule.kind === 'weapon';
+              const owned = isWeapon
+                ? ownedWeapons.includes(rule.target)
+                : ownedSkills.includes(rule.target);
+              const eligible = meetsComprehendGate(codex, rule);
+              const affordable = essence >= rule.essence && stone >= rule.stone;
+              const name = isWeapon
+                ? weaponNames[rule.target] || rule.target
+                : skillNames[rule.target] || rule.target;
+              const desc = isWeapon
+                ? weaponText[rule.target] || ''
+                : skillText[rule.target] || '';
+              const realm = realmNames[rule.min_realm] ?? rule.min_realm;
+              const reqLabel =
+                rule.alt_node === 'gx_throne'
+                  ? t('需{{realm}}境或通关天外星宫', { realm })
+                  : rule.alt_node === 'gx_warden'
+                    ? t('需{{realm}}境或击败守阵古尊', { realm })
+                    : t('需{{realm}}境', { realm });
+              return (
+                <div
+                  key={rule.id}
+                  className={`dl-comprehend-item${owned ? ' is-owned' : ''}`}
+                  data-testid={`comprehend-card-${rule.id}`}
+                >
+                  <div className='dl-comprehend-top'>
+                    <strong>{name}</strong>
+                    <span className='dl-comprehend-kind'>
+                      {isWeapon ? t('法宝') : t('法术')}
                     </span>
+                    {owned && (
+                      <span className='dl-comprehend-owned'>
+                        <Check size={11} aria-hidden />
+                        {t('已参悟')}
+                      </span>
+                    )}
+                  </div>
+                  <p className='dl-comprehend-desc'>{desc}</p>
+                  {!owned && (
+                    <div className='dl-comprehend-foot'>
+                      <span className='df-muted na-tabular-nums'>
+                        {eligible
+                          ? t('器魂 {{ess}} · 灵石 {{stone}}', {
+                              ess: rule.essence,
+                              stone: rule.stone,
+                            })
+                          : reqLabel}
+                      </span>
+                      <DoufaButton
+                        theme={eligible && !inBattle ? 'solid' : 'light'}
+                        aria-busy={comprehending === rule.id}
+                        data-testid={`comprehend-${rule.id}`}
+                        disabled={busy || inBattle || !eligible || !affordable}
+                        onClick={() => handleComprehend(rule)}
+                      >
+                        {eligible && !inBattle ? (
+                          <Sparkles size={14} aria-hidden />
+                        ) : (
+                          <Lock size={14} aria-hidden />
+                        )}
+                        {inBattle
+                          ? t('历练斗法进行中')
+                          : eligible
+                            ? t('参悟绝学')
+                            : t('境界未至')}
+                      </DoufaButton>
+                    </div>
                   )}
                 </div>
-                <p className='dl-comprehend-desc'>{desc}</p>
-                {!owned && (
-                  <div className='dl-comprehend-foot'>
-                    <span className='df-muted na-tabular-nums'>
-                      {eligible
-                        ? t('器魂 {{ess}} · 灵石 {{stone}}', {
-                            ess: rule.essence,
-                            stone: rule.stone,
-                          })
-                        : reqLabel}
-                    </span>
-                    <Button
-                      size='small'
-                      theme={eligible ? 'solid' : 'light'}
-                      loading={comprehending === rule.id}
-                      icon={eligible ? <Sparkles size={12} /> : <Lock size={12} />}
-                      data-testid={`comprehend-${rule.id}`}
-                      disabled={busy || !eligible || !affordable}
-                      onClick={() => handleComprehend(rule)}
-                    >
-                      {eligible ? t('参悟绝学') : t('境界未至')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {error && <div className='df-error'>{error}</div>}
 
       <div className='df-actions'>
-        <Button
+        <DoufaButton
           theme='solid'
           block={compact}
-          loading={saving}
+          aria-busy={saving}
           disabled={busy || !changed}
           onClick={handleSave}
         >
           {t('保存配置')}
-        </Button>
+        </DoufaButton>
       </div>
     </div>
   );

@@ -44,12 +44,43 @@ function importsSemi(file) {
   return importsOf(file).some(({ path }) => isSemi(path));
 }
 
+test('升阶规划器保留版权声明、布局隔离和 44px 触控区域', () => {
+  for (const file of ['TalismanCodexPanel.jsx', 'talisman_codex.js']) {
+    const source = readFileSync(join(games, 'wendao/world', file), 'utf8');
+    expect(source, file).toStartWith('/*\nCopyright (C) 2025 QuantumNous');
+    expect(source, file).toContain('GNU Affero General Public License');
+  }
+  const css = parse(
+    readFileSync(join(games, 'wendao/world/talisman_codex.css'), 'utf8'),
+  );
+  const panel = {};
+  const controls = {};
+  css.walkRules((rule) => {
+    if (rule.selector === '.wd-tc-panel')
+      rule.walkDecls('contain', ({ value }) => {
+        panel.contain = value;
+      });
+    if (rule.selector === '.wd-tc-panel :is(button, summary)')
+      rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+        controls[prop] = value;
+      });
+  });
+  expect(panel.contain).toBe('layout style');
+  for (const property of ['min-width', 'min-height']) {
+    expect(controls[property]).toMatch(/^\d+px$/);
+    expect(parseInt(controls[property], 10)).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('Round 9–22 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
     'wendao/journey/BuildWorkbench.jsx',
     'wendao/journey/TransmogCodexPanel.jsx',
+    'wendao/world/ArmsPanel.jsx',
+    'wendao/world/TalismanCodexPanel.jsx',
+    'wendao/world/talisman_codex.js',
     'wendao/world/DivinationCard.jsx',
     'wendao/world/FolkloreGazetteCard.jsx',
     'wendao/world/TreasurePavilion.jsx',
@@ -185,6 +216,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/world/TalismanCodexPanel.jsx',
+    'wendao/world/talisman_codex.js',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
