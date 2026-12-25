@@ -237,6 +237,16 @@ func TestHeroEnchantAndInheritIdempotencyThroughTheApi(t *testing.T) {
 		"target":     2,
 		"request_id": "req-inherit-1-2",
 	}
+	// 旧页面只提交 ID，或漏传空灵纹时，都不能消耗供体。
+	stoneBefore := sv.Sect.Res.Stone
+	player.fails(http.MethodPost, actionPath, inheritBody)
+	preview := map[string]any{
+		"target_enhance": 1, "target_enchant": "edge",
+		"donor_enhance": 4, "stone_cost": 200,
+	}
+	inheritBody["inherit_preview"] = preview
+	player.fails(http.MethodPost, actionPath, inheritBody)
+	preview["donor_enchant"] = ""
 	res2 := player.ok(http.MethodPost, actionPath, inheritBody)
 	assert.Nil(t, res2["replayed"])
 	sv = saveOf(t, player)
@@ -244,6 +254,7 @@ func TestHeroEnchantAndInheritIdempotencyThroughTheApi(t *testing.T) {
 	assert.Equal(t, 4, sv.Hero.GearBag[0].Enhance)
 	assert.Equal(t, "edge", sv.Hero.GearBag[0].Enchant)
 	stoneAfter := sv.Sect.Res.Stone
+	assert.Equal(t, stoneBefore-200, stoneAfter)
 
 	res2Replay := player.ok(http.MethodPost, actionPath, inheritBody)
 	assert.Equal(t, true, res2Replay["replayed"])

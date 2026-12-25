@@ -316,6 +316,13 @@ export const GearInheritPanel = ({
     await act('inherit_gear', {
       index: activeTarget.id,
       target: activeDonor.id,
+      inherit_preview: {
+        target_enhance: activeTarget.enhance ?? 0,
+        target_enchant: activeTarget.enchant ?? '',
+        donor_enhance: activeDonor.enhance,
+        donor_enchant: activeDonor.enchant ?? '',
+        stone_cost: stoneCost,
+      },
     });
   };
 

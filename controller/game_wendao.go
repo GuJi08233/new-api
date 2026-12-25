@@ -320,7 +320,8 @@ func getWendaoRankings(c *gin.Context) {
 		return
 	}
 	userId := c.GetInt("id")
-	if err := model.SyncWendaoRankForUser(userId); err != nil {
+	currentWeek, _ := wendao.WeekOf(gameCenterDay())
+	if err := model.SyncWendaoRankForUser(userId, currentWeek); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -334,7 +335,7 @@ func getWendaoRankings(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	towerRows, err := model.ListWendaoTowerTop(wendaoRankingLimit)
+	towerRows, err := model.ListWendaoTowerTop(wendaoRankingLimit, currentWeek)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -359,7 +360,7 @@ func getWendaoRankings(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	myRanks, err := model.GetWendaoMyRanks(userId)
+	myRanks, err := model.GetWendaoMyRanks(userId, currentWeek)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -431,13 +432,8 @@ func getWendaoRankings(c *gin.Context) {
 			"title":       r.HeroTitle,
 		})
 	}
-	currentWeek, _ := wendao.WeekOf(gameCenterDay())
 	towerList := make([]gin.H, 0, len(towerRows))
 	for i, r := range towerRows {
-		weekFloor := r.TowerWeekFloor
-		if r.TowerWeek != currentWeek {
-			weekFloor = 0
-		}
 		towerList = append(towerList, gin.H{
 			"rank":       i + 1,
 			"user_id":    r.UserId,
@@ -447,7 +443,7 @@ func getWendaoRankings(c *gin.Context) {
 			"layer":      r.Layer,
 			"title":      r.HeroTitle,
 			"best_floor": r.TowerBestFloor,
-			"week_floor": weekFloor,
+			"week_floor": r.TowerWeekFloor,
 			"week":       r.TowerWeek,
 		})
 	}

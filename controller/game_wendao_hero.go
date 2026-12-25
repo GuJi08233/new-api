@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -135,6 +136,7 @@ func actHero(c *gin.Context) {
 	var evs []wendao.Ev
 	var view gin.H
 	update := func(data string) (string, error) {
+		// 存档已加锁，按同一时刻结算并切日，避免排队的旧请求把进度退回上周。
 		at := wendaoNow()
 		now, day = at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
@@ -180,8 +182,9 @@ func actHero(c *gin.Context) {
 			respondSectError(c, err)
 			return
 		}
-		save.TickHero(now)
-		view = heroView(save, now, day)
+		at := wendaoNow()
+		save.TickHero(at.Unix())
+		view = heroView(save, at.Unix(), model.GameCenterDay(at))
 		if save.Hero != nil && save.Hero.Battle != nil && save.Hero.Battle.RequestId == requestId &&
 			(req.Type == "fight" || req.Type == "climb" || req.Type == "trial" || req.Type == "tower") {
 			active := save.Hero.Battle.Fight

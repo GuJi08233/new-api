@@ -157,6 +157,8 @@ type HeroAction struct {
 	EncounterKey string `json:"encounter_key,omitempty"`
 	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
 	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
+	// InheritPreview 仅用于灵韵继承，Index 为目标，Target 为供体。
+	InheritPreview *GearInheritPreview `json:"inherit_preview,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId   string `json:"request_id,omitempty"`
 	BattleToken string `json:"battle_token,omitempty"`
@@ -477,6 +479,10 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	if h == nil {
 		return nil, ErrUnavailable
 	}
+	week, _ := WeekOf(day)
+	if h.Tower.aheadOf(week) {
+		return nil, ErrStaleState
+	}
 	if h.Day > day && TideOfDay(h.Day).Key != "" {
 		return nil, ErrUnavailable
 	}
@@ -485,7 +491,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	}
 	evs := append(h.tick(s, now), h.hatchBeasts(now)...)
 	h.rollWeekly(day)
-	h.rollTower(day)
+	h.rollTower(week)
 	if h.Battle != nil && a.Type != "sync" && a.Type != "flee" {
 		return nil, ErrUnavailable
 	}
@@ -573,7 +579,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			h.AddRoadPoints(day, RoadPtsCraft)
 		}
 	case "inherit_gear":
-		more, err = h.inheritGear(s, a.Index, a.Target)
+		more, err = h.inheritGear(s, a.Index, a.Target, a.InheritPreview)
 	case "save_build_preset":
 		err = h.saveBuildPreset(a.Index, a.Name)
 	case "apply_build_preset":

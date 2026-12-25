@@ -699,8 +699,12 @@ func TestEquipInheritGearAndProtection(t *testing.T) {
 	// Insufficient stone fails with ErrCost without mutating bag or target.
 	needStone := InheritGearCost(donorOK.Enhance)
 	assert.Equal(t, 200, needStone)
+	action := HeroAction{Type: "inherit_gear", Index: 1, Target: 2, InheritPreview: &GearInheritPreview{
+		TargetEnhance: new(1), TargetEnchant: new("focus"),
+		DonorEnhance: new(4), DonorEnchant: new(""), StoneCost: new(200),
+	}}
 	s.Res.Stone = needStone - 1
-	_, err = save.HeroApply(HeroAction{Type: "inherit_gear", Index: 1, Target: 2}, 0, "d1", 0)
+	_, err = save.HeroApply(action, 0, "d1", 0)
 	assert.ErrorIs(t, err, ErrCost)
 	assert.Equal(t, 1, target.Enhance)
 	assert.Len(t, h.GearBag, 5)
@@ -710,7 +714,7 @@ func TestEquipInheritGearAndProtection(t *testing.T) {
 	wantRefund := InheritRefundEssence(donorOK)
 	assert.Equal(t, (dismantleEssence[2]+1*2)/2, wantRefund)
 	essBefore := h.Essence
-	evs := heroAct(t, save, HeroAction{Type: "inherit_gear", Index: 1, Target: 2})
+	evs := heroAct(t, save, action)
 	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: -needStone})
 	assert.Contains(t, evs, Ev{K: "gear_inherit", N: 4, V: 1})
 	assert.Contains(t, evs, Ev{K: "hero_essence", N: wantRefund})
@@ -723,8 +727,86 @@ func TestEquipInheritGearAndProtection(t *testing.T) {
 	assert.Nil(t, stillThere)
 
 	// Idempotent replay via Save.Admit prevents re-executing inherit_gear or enchant_gear.
-	sum, err := RequestSum(HeroAction{Type: "inherit_gear", Index: 1, Target: 2})
+	sum, err := RequestSum(action)
 	require.NoError(t, err)
 	require.NoError(t, save.Admit("req-inherit-1", sum, 100))
 	assert.ErrorIs(t, save.Admit("req-inherit-1", sum, 101), ErrReplayed)
+}
+
+func TestInheritGearRejectsStalePreview(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		donorLevel int
+		changes    []HeroAction
+		wantErr    error
+	}{
+		{"donor enhanced", 1, []HeroAction{{Type: "enhance_gear", Index: 2}}, ErrStaleState},
+		{"donor rune replaced", 1, []HeroAction{{Type: "enchant_gear", Index: 2, Option: "guard"}}, ErrStaleState},
+		{"target enhanced", 2, []HeroAction{{Type: "enhance_gear", Index: 1}}, ErrStaleState},
+		{"target enchanted", 1, []HeroAction{{Type: "enchant_gear", Index: 1, Option: "focus"}}, ErrStaleState},
+		{"donor in preset", 1, []HeroAction{
+			{Type: "equip_gear", Index: 2},
+			{Type: "save_build_preset", Index: 0, Name: "保留"},
+			{Type: "unequip_gear", Item: EquipWeaponCharm},
+		}, ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassMage)
+			save.Sect.Res = Cost{Stone: 1000, Ore: 500}
+			save.Sect.Rare[EnchantRareKey] = 2
+			h := save.Hero
+			h.Cave[RoomForge], h.Essence, h.NextGear = EnchantMinForge, 500, 2
+			h.GearBag = []*Gear{
+				{Id: 1, Slot: EquipWeaponCharm, Quality: 3, Base: GearAffix{Stat: "damage", Val: 19}},
+				{Id: 2, Slot: EquipWeaponCharm, Quality: 2, Base: GearAffix{Stat: "damage", Val: 15}, Enhance: tc.donorLevel, Enchant: "edge"},
+			}
+			data, err := save.Encode()
+			require.NoError(t, err)
+			preview := &GearInheritPreview{
+				TargetEnhance: new(0), TargetEnchant: new(""),
+				DonorEnhance: new(tc.donorLevel), DonorEnchant: new("edge"), StoneCost: new(50 * tc.donorLevel),
+			}
+			inherit := HeroAction{Type: "inherit_gear", Index: 1, Target: 2, InheritPreview: preview}
+			// 另一页面先提交变更，原页面仍携带旧预览。
+			for _, change := range tc.changes {
+				data, err = UpdateSave(data, func(sv *Save) error {
+					_, err := sv.HeroApply(change, 100, weekMonday, 0)
+					return err
+				})
+				require.NoError(t, err)
+			}
+			before, err := ParseSave(data)
+			require.NoError(t, err)
+			rejected, err := UpdateSave(data, func(sv *Save) error {
+				_, err := sv.HeroApply(inherit, 101, weekMonday, 0)
+				assert.Equal(t, before.Hero.GearBag, sv.Hero.GearBag)
+				assert.Equal(t, before.Hero.Essence, sv.Hero.Essence)
+				assert.Equal(t, before.Sect.Res, sv.Sect.Res)
+				assert.Equal(t, before.Sect.Rare, sv.Sect.Rare)
+				return err
+			})
+			require.ErrorIs(t, err, tc.wantErr)
+			assert.Empty(t, rejected)
+			if before.Hero.GearBag[1].Enhance == tc.donorLevel {
+				return
+			}
+
+			// 供体升到 +2 后，旧报价或缺失的 +0 均须拒绝，完整刷新后才可继承。
+			stone := before.Sect.Res.Stone
+			preview.DonorEnhance = new(2)
+			_, err = before.HeroApply(inherit, 102, weekMonday, 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			preview.StoneCost = new(100)
+			preview.TargetEnhance = nil
+			_, err = before.HeroApply(inherit, 103, weekMonday, 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			preview.TargetEnhance = new(0)
+			_, err = before.HeroApply(inherit, 104, weekMonday, 0)
+			require.NoError(t, err)
+			require.Len(t, before.Hero.GearBag, 1)
+			assert.Equal(t, 1, before.Hero.GearBag[0].Id)
+			assert.Equal(t, 2, before.Hero.GearBag[0].Enhance)
+			assert.Equal(t, stone-100, before.Sect.Res.Stone)
+		})
+	}
 }

@@ -183,6 +183,46 @@ func TestTowerBattleAffixModsAndSettlement(t *testing.T) {
 	assert.Equal(t, MaxRealm, h.GearBag[len(h.GearBag)-1].Realm)
 }
 
+func TestTowerRejectsStaleWeekAfterRollover(t *testing.T) {
+	for _, tc := range []struct {
+		sunday, monday, oldWeek, newWeek string
+	}{
+		{weekSunday, nextMonday, "2026-W45", "2026-W46"},
+		{"2025-12-28", "2025-12-29", "2025-W52", "2026-W01"},
+		{"2027-01-03", "2027-01-04", "2026-W53", "2027-W01"},
+	} {
+		t.Run(tc.oldWeek, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassRanger)
+			save.Hero.Realm, save.Hero.Steps = MaxRealm, 12
+			save.Hero.Tower = &StarTower{Week: tc.oldWeek, Floor: 5, BestFloor: 5, BestWeek: tc.oldWeek, TotalClear: 9}
+			data, err := save.Encode()
+			require.NoError(t, err)
+			data, err = UpdateSave(data, func(sv *Save) error {
+				_, err := sv.HeroApply(HeroAction{Type: "sync"}, 200, tc.monday, 0)
+				return err
+			})
+			require.NoError(t, err)
+			sv, err := ParseSave(data)
+			require.NoError(t, err)
+			h := sv.Hero
+			require.Equal(t, tc.newWeek, h.Tower.Week)
+			stone, essence := sv.Sect.Res.Stone, h.Essence
+
+			_, err = sv.HeroApply(HeroAction{Type: "tower"}, 100, tc.sunday, 11)
+			require.ErrorIs(t, err, ErrStaleState)
+			assert.Nil(t, h.Battle)
+			assert.Equal(t, tc.monday, h.Day)
+			assert.Equal(t, tc.newWeek, h.Tower.Week)
+			assert.Equal(t, tc.newWeek, h.TowerView(tc.oldWeek).Week)
+			assert.Zero(t, h.Tower.Floor)
+			assert.Equal(t, 5, h.Tower.BestFloor)
+			assert.Equal(t, 9, h.Tower.TotalClear)
+			assert.Equal(t, stone, sv.Sect.Res.Stone)
+			assert.Equal(t, essence, h.Essence)
+		})
+	}
+}
+
 func TestTowerWeekRolloverAndActiveBattleProtection(t *testing.T) {
 	save := newHeroSave(t, dungeon.ClassRanger)
 	h := save.Hero
@@ -204,8 +244,14 @@ func TestTowerWeekRolloverAndActiveBattleProtection(t *testing.T) {
 	assert.Equal(t, "2026-W45", h.View(save.Sect, 200, nextMonday).Tower.Week)
 
 	// 战斗胜利计入开战的 2026-W45
-	_, err = save.FinishHeroFight(&doufa.Fight{Over: true, Won: true, Tick: 500}, 210)
+	stone, essence := save.Sect.Res.Stone, h.Essence
+	win := &doufa.Fight{Over: true, Won: true, Tick: 500}
+	_, err = save.FinishHeroFight(win, 210)
 	require.NoError(t, err)
+	_, err = save.FinishHeroFight(win, 211)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, stone+105, save.Sect.Res.Stone)
+	assert.Equal(t, essence+16, h.Essence)
 	assert.Equal(t, 1, h.TowerWeekFloor("2026-W45"))
 	assert.Equal(t, 0, h.TowerWeekFloor("2026-W46"))
 	assert.Equal(t, 1, h.TowerBestFloor())

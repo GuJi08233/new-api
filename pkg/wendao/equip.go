@@ -840,9 +840,18 @@ func (h *Hero) enchantGear(s *Sect, id int, enchantKey string) ([]Ev, error) {
 	}, nil
 }
 
+// GearInheritPreview 是玩家确认时看到的强化、灵纹与灵石费用。零级和空灵纹也必须显式提交。
+type GearInheritPreview struct {
+	TargetEnhance *int    `json:"target_enhance"`
+	TargetEnchant *string `json:"target_enchant"`
+	DonorEnhance  *int    `json:"donor_enhance"`
+	DonorEnchant  *string `json:"donor_enchant"`
+	StoneCost     *int    `json:"stone_cost"`
+}
+
 // inheritGear 将同槽位、强化等级更高、未穿戴且未受配装方案保护的供体法器的强化等级转移给目标法器；
 // 消耗 50 × 供体强化等级 灵石与供体法器，并返还供体 50% 基础熔炼器魂。
-func (h *Hero) inheritGear(s *Sect, targetID, donorID int) ([]Ev, error) {
+func (h *Hero) inheritGear(s *Sect, targetID, donorID int, preview *GearInheritPreview) ([]Ev, error) {
 	if targetID <= 0 || donorID <= 0 || targetID == donorID {
 		return nil, ErrAction
 	}
@@ -859,6 +868,14 @@ func (h *Hero) inheritGear(s *Sect, targetID, donorID int) ([]Ev, error) {
 	}
 	donorEnh := min(donor.Enhance, MaxGearEnhance)
 	stoneCost := InheritGearCost(donorEnh)
+	if preview == nil ||
+		preview.TargetEnhance == nil || *preview.TargetEnhance != target.Enhance ||
+		preview.TargetEnchant == nil || *preview.TargetEnchant != target.Enchant ||
+		preview.DonorEnhance == nil || *preview.DonorEnhance != donor.Enhance ||
+		preview.DonorEnchant == nil || *preview.DonorEnchant != donor.Enchant ||
+		preview.StoneCost == nil || *preview.StoneCost != stoneCost {
+		return nil, ErrStaleState
+	}
 	if err := s.pay(Cost{Stone: stoneCost}); err != nil {
 		return nil, err
 	}

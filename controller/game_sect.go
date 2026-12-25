@@ -131,6 +131,8 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoRequestReused)
 	case errors.Is(err, wendao.ErrTideChanged):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoTideChanged)
+	case errors.Is(err, wendao.ErrStaleState):
+		common.ApiErrorI18n(c, i18n.MsgGameWendaoStaleState)
 	case errors.Is(err, wendao.ErrBattleMoved):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoBattleMoved)
 	default:

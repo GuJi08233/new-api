@@ -3,6 +3,7 @@ package wendao
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
@@ -263,35 +264,31 @@ func (h *Hero) TowerWeekFloor(week string) int {
 	return h.Tower.Floor
 }
 
-// towerSnapshot 返回 week 这一周的星渊状态快照，不修改存档。有进行中的星渊战斗时保持开战当周状态。
+// aheadOf 只比较规范的 ISO 周，避免损坏的旧存档阻止后续切周。
+func (t *StarTower) aheadOf(week string) bool {
+	if t == nil || week == "" || t.Week <= week {
+		return false
+	}
+	var year, n int
+	if _, err := fmt.Sscanf(t.Week, "%d-W%d", &year, &n); err != nil || year < 1000 || year > 9999 {
+		return false
+	}
+	// 12 月 28 日必在当年最后一个 ISO 周。
+	_, last := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC).ISOWeek()
+	return n >= 1 && n <= last && t.Week == fmt.Sprintf("%d-W%02d", year, n)
+}
+
+// towerSnapshot 返回星渊状态快照，不回退已记录的周次，进行中的战斗保留开战当周状态。
 func (h *Hero) towerSnapshot(week string) *StarTower {
-	if h == nil || !h.TowerUnlocked() {
+	if h == nil || !h.TowerUnlocked() || (week == "" && h.Tower == nil) {
 		return nil
 	}
-	if h.Tower != nil && h.Battle != nil && h.Battle.TowerFloor > 0 {
+	inBattle := h.Battle != nil && h.Battle.TowerFloor > 0
+	if h.Tower != nil && (inBattle || week == "" || h.Tower.Week == week || h.Tower.aheadOf(week)) {
 		cp := *h.Tower
 		cp.Affixes = slices.Clone(h.Tower.Affixes)
 		if len(cp.Affixes) != 2 {
 			cp.Affixes = TowerAffixesForWeek(cp.Week)
-		}
-		return &cp
-	}
-	if week == "" {
-		if h.Tower == nil {
-			return nil
-		}
-		cp := *h.Tower
-		cp.Affixes = slices.Clone(h.Tower.Affixes)
-		if len(cp.Affixes) != 2 {
-			cp.Affixes = TowerAffixesForWeek(cp.Week)
-		}
-		return &cp
-	}
-	if h.Tower != nil && h.Tower.Week == week {
-		cp := *h.Tower
-		cp.Affixes = slices.Clone(h.Tower.Affixes)
-		if len(cp.Affixes) != 2 {
-			cp.Affixes = TowerAffixesForWeek(week)
 		}
 		return &cp
 	}
@@ -308,15 +305,14 @@ func (h *Hero) towerSnapshot(week string) *StarTower {
 	return next
 }
 
-// rollTower 将存档里的星渊无尽塔状态切换到 day 所在的 ISO 周；有进行中的星渊战斗时不切换。
-func (h *Hero) rollTower(day string) {
+// rollTower 将存档里的星渊无尽塔状态切换到指定 ISO 周；有进行中的星渊战斗时不切换。
+func (h *Hero) rollTower(week string) {
 	if h == nil || !h.TowerUnlocked() {
 		return
 	}
 	if h.Battle != nil && h.Battle.TowerFloor > 0 {
 		return
 	}
-	week, _ := WeekOf(day)
 	if week == "" {
 		return
 	}

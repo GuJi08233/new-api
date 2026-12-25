@@ -54,7 +54,7 @@ func currentWendaoWeek(ts int64) string {
 	return week
 }
 
-func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
+func buildWendaoRank(userId int, data string, now int64, week string) (WendaoRank, bool) {
 	trimmed := strings.TrimSpace(data)
 	if !strings.HasPrefix(trimmed, "{") {
 		return WendaoRank{}, false
@@ -64,7 +64,6 @@ func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
 		return WendaoRank{}, false
 	}
 	row := WendaoRank{UserId: userId, UpdatedAt: now}
-	week := currentWendaoWeek(now)
 	if save.Hero != nil {
 		row.HeroClass = save.Hero.Class
 		row.Identity = save.Identity()
@@ -116,7 +115,7 @@ func buildWendaoRank(userId int, data string, now int64) (WendaoRank, bool) {
 
 // syncWendaoRankTx 在写回问道存档的同一事务里更新该玩家的榜单投影行。
 func syncWendaoRankTx(tx *gorm.DB, userId int, data string, now int64) error {
-	row, ok := buildWendaoRank(userId, data, now)
+	row, ok := buildWendaoRank(userId, data, now, currentWendaoWeek(now))
 	if !ok {
 		return nil
 	}
@@ -127,9 +126,8 @@ func syncWendaoRankTx(tx *gorm.DB, userId int, data string, now int64) error {
 }
 
 // SyncWendaoRankForUser 在当前玩家尚未有榜单行或缺少新增投影列时按其已有问道存档懒补建一行，不做全表扫描。
-func SyncWendaoRankForUser(userId int) error {
+func SyncWendaoRankForUser(userId int, week string) error {
 	now := common.GetTimestamp()
-	week := currentWendaoWeek(now)
 	var existing []WendaoRank
 	if err := DB.Where("user_id = ?", userId).Limit(1).Find(&existing).Error; err != nil {
 		return err
@@ -144,7 +142,7 @@ func SyncWendaoRankForUser(userId int) error {
 		if err != nil || data == "" {
 			return err
 		}
-		row, ok := buildWendaoRank(userId, data, now)
+		row, ok := buildWendaoRank(userId, data, now, week)
 		if !ok {
 			return nil
 		}
@@ -164,7 +162,7 @@ func SyncWendaoRankForUser(userId int) error {
 	if err != nil || data == "" {
 		return err
 	}
-	row, ok := buildWendaoRank(userId, data, now)
+	row, ok := buildWendaoRank(userId, data, now, week)
 	if !ok {
 		return nil
 	}
@@ -189,10 +187,19 @@ func ListWendaoGearTop(limit int) ([]WendaoRank, error) {
 	return rows, err
 }
 
+// wendaoTowerStandings 在排序、截榜和计算个人名次之前统一将旧周层数归零。
+func wendaoTowerStandings(week string) *gorm.DB {
+	rows := DB.Model(&WendaoRank{}).
+		Select("user_id, hero_class, realm, layer, hero_title, tower_best_floor, tower_week, updated_at, "+
+			"CASE WHEN tower_week = ? THEN tower_week_floor ELSE 0 END AS tower_week_floor", week).
+		Where("hero_class <> '' AND tower_best_floor > 0")
+	return DB.Table("(?) AS tower_standings", rows)
+}
+
 // ListWendaoTowerTop 返回星渊榜前 limit 名(历史最高层、本周层数、境界依次降序)。
-func ListWendaoTowerTop(limit int) ([]WendaoRank, error) {
+func ListWendaoTowerTop(limit int, week string) ([]WendaoRank, error) {
 	var rows []WendaoRank
-	err := DB.Where("hero_class <> '' AND tower_best_floor > 0").
+	err := wendaoTowerStandings(week).
 		Order("tower_best_floor desc").Order("tower_week_floor desc").Order("realm desc").Order("updated_at asc").Order("user_id asc").
 		Limit(limit).Find(&rows).Error
 	return rows, err
@@ -217,7 +224,7 @@ func ListWendaoTribulationTop(limit int) ([]WendaoRank, error) {
 }
 
 // GetWendaoMyRanks 返回当前用户在境界、法器、星渊、秘境、渡劫、论剑六个个人榜中的名次(未上榜为 0)。
-func GetWendaoMyRanks(userId int) (WendaoMyRanks, error) {
+func GetWendaoMyRanks(userId int, week string) (WendaoMyRanks, error) {
 	var res WendaoMyRanks
 	var rows []WendaoRank
 	if err := DB.Where("user_id = ?", userId).Limit(1).Find(&rows).Error; err != nil {
@@ -248,9 +255,14 @@ func GetWendaoMyRanks(userId int) (WendaoMyRanks, error) {
 			res.Gear = int(ahead) + 1
 		}
 		if me.HeroClass != "" && me.TowerBestFloor > 0 {
+			if me.TowerWeek != week {
+				me.TowerWeekFloor = 0
+			}
 			var ahead int64
-			if err := DB.Model(&WendaoRank{}).Where(
-				"hero_class <> '' AND tower_best_floor > 0 AND (tower_best_floor > ? OR (tower_best_floor = ? AND tower_week_floor > ?) OR (tower_best_floor = ? AND tower_week_floor = ? AND realm > ?) OR (tower_best_floor = ? AND tower_week_floor = ? AND realm = ? AND (updated_at < ? OR (updated_at = ? AND user_id < ?))))",
+			if err := wendaoTowerStandings(week).Where(
+				"tower_best_floor > ? OR (tower_best_floor = ? AND tower_week_floor > ?) OR "+
+					"(tower_best_floor = ? AND tower_week_floor = ? AND realm > ?) OR "+
+					"(tower_best_floor = ? AND tower_week_floor = ? AND realm = ? AND (updated_at < ? OR (updated_at = ? AND user_id < ?)))",
 				me.TowerBestFloor, me.TowerBestFloor, me.TowerWeekFloor,
 				me.TowerBestFloor, me.TowerWeekFloor, me.Realm,
 				me.TowerBestFloor, me.TowerWeekFloor, me.Realm,
