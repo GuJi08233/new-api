@@ -295,6 +295,39 @@ func TestSectGrandArrayActionsAndIdempotency(t *testing.T) {
 	assert.Equal(t, 0.0, player.balance(), "grand array never pays or consumes game coins")
 }
 
+func TestSectDailyRoadPoints(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero = &wendao.Hero{Realm: 1, Layer: 1}
+		save.Sect = wendao.NewSect(401, common.GetTimestamp())
+		rollWendaoDaily(save)
+		for i := range save.Sect.Daily.Tasks {
+			task := &save.Sect.Daily.Tasks[i]
+			task.Have = task.Need
+		}
+	})
+
+	const path = "/api/game/wendao/sect/action"
+	day := gameCenterDay()
+	player.ok(http.MethodPost, path, map[string]any{"action": "daily_claim", "index": 0})
+	assert.Equal(t, wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+	player.fails(http.MethodPost, path, map[string]any{"action": "daily_chest"})
+	assert.Equal(t, wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+
+	// 剩余两件功课一次领完，整批只计一次，重放和空领都不再计分。
+	batch := map[string]any{"action": "daily_claim_all", "request_id": "daily-batch"}
+	player.ok(http.MethodPost, path, batch)
+	assert.Equal(t, 2*wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+	assert.Equal(t, true, player.ok(http.MethodPost, path, batch)["replayed"])
+	player.fails(http.MethodPost, path, map[string]any{"action": "daily_claim_all"})
+	assert.Equal(t, 2*wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+
+	player.ok(http.MethodPost, path, map[string]any{"action": "daily_chest"})
+	assert.Equal(t, 3*wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+}
+
 // 弟子佩印赐予与三阶段苍穹远征：规则下发、request_id 幂等、器魂入账主角与零游戏币契约。
 func TestSectCharmAndExpeditionActions(t *testing.T) {
 	require.NoError(t, i18n.Init())
@@ -368,15 +401,24 @@ func TestSectCharmAndExpeditionActions(t *testing.T) {
 	})
 	assert.Equal(t, true, replayedStart["replayed"])
 	assert.Equal(t, float64(1), replayedStart["sect"].(map[string]any)["expedition"].(map[string]any)["runs_today"])
+	day := gameCenterDay()
+	assert.Zero(t, saveOf(t, player).Hero.RoadView(day).Points)
 
 	// 5. 连走三步稳健探查完成远征：校验通关计数递增、器魂入账主角、零游戏币。
 	var lastResp map[string]any
 	for stage := 1; stage <= 3; stage++ {
-		lastResp = player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{
+		step := map[string]any{
 			"action":     "expedition_step",
 			"option":     wendao.ExpeditionOptSteady,
 			"request_id": "exp-step-" + string(rune('0'+stage)),
-		})
+		}
+		lastResp = player.ok(http.MethodPost, "/api/game/wendao/sect/action", step)
+		assert.Equal(t, stage*wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+		if stage == 1 {
+			replayed := player.ok(http.MethodPost, "/api/game/wendao/sect/action", step)
+			assert.Equal(t, true, replayed["replayed"])
+			assert.Equal(t, wendao.RoadPtsActivity, saveOf(t, player).Hero.RoadView(day).Points)
+		}
 	}
 	finalExp := lastResp["sect"].(map[string]any)["expedition"].(map[string]any)
 	assert.Nil(t, finalExp["active"])

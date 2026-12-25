@@ -148,6 +148,20 @@ func (h *Hero) rollRoadMonth(month string) *DaoRoad {
 	return h.Road
 }
 
+// IsSectRoadActivity 判断本次宗门操作是否计入问道路引。批量领奖、同一步推进并结算都只计一次。
+func IsSectRoadActivity(action string, evs []Ev) bool {
+	switch action {
+	case "daily_claim", "daily_claim_all":
+		return countEvs(evs, "daily") > 0
+	case "daily_chest":
+		return countEvs(evs, "daily_chest") > 0
+	case "expedition_step":
+		return countEvs(evs, "expedition_step") > 0 || countEvs(evs, "expedition") > 0
+	default:
+		return false
+	}
+}
+
 // AddRoadPoints 为主角本月问道路引累计道行点；跨月时自动清零当月点数与领奖位图并保留历史最高档位。
 func (h *Hero) AddRoadPoints(month string, pts int) {
 	if h == nil || pts <= 0 {

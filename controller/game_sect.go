@@ -208,6 +208,9 @@ func actSect(c *gin.Context) {
 			if evs, err = s.Apply(req, now); err != nil {
 				return err
 			}
+			if save.Hero != nil && wendao.IsSectRoadActivity(req.Type, evs) {
+				save.Hero.AddRoadPoints(s.Daily.Day, wendao.RoadPtsActivity)
+			}
 			// 苍穹远征结算的器魂记入主角器魂库存(若有主角)。
 			if req.Type == "expedition_step" {
 				save.CreditExpeditionEssence(evs)
