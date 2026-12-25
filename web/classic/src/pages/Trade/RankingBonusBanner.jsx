@@ -44,7 +44,9 @@ export default function RankingBonusBanner({
 
   const load = useCallback(async () => {
     try {
-      const res = await API.get('/api/trade/bonus/ranking');
+      const res = await API.get('/api/trade/bonus/ranking', {
+        skipErrorHandler: true,
+      });
       if (res.data?.success && res.data.data?.enabled) {
         setInfo(res.data.data);
       } else {

@@ -130,7 +130,7 @@ func GetUserRankings(startTime int64, endTime int64, metric UserRankingMetric, l
 		Where("username <> ''").
 		Group("user_id, username").
 		Having(having).
-		Order(string(metric) + " DESC").
+		Order(string(metric) + " DESC, user_id ASC").
 		Limit(limit)
 	query = applyRankingQuotaTimeRange(query, startTime, endTime)
 	err := query.Find(&rows).Error

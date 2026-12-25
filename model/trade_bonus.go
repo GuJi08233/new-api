@@ -493,18 +493,74 @@ func creditGameCoinWagerFromTradeTx(tx *gorm.DB, account *TradeAccount, notional
 	return consumeGameCoinLockedWagerTx(tx, account.UserId, GameCoins(creditQuota))
 }
 
-// ClaimTradeRankingBonus 领取上一已结束周期排行榜达标的模拟盘体验金。
-// 通过 (user_id, "ranking", periodKey) 唯一约束防重领，并受全站每日体验金池与不可叠加活跃体验金约束。
-func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip string, day string) (*TradeAccount, int, error) {
+// TradeRankingBonus 是上一完整周期的消费榜资格，展示和入账共用同一套名次与档位。
+type TradeRankingBonus struct {
+	Enabled     bool
+	Period      string
+	PeriodKey   string
+	PoolDay     string
+	WindowStart int64
+	WindowEnd   int64
+	Rank        int
+	AmountUsd   int
+}
+
+func ResolveTradeRankingBonus(userId int, setting *operation_setting.TradeSetting, now time.Time) (*TradeRankingBonus, error) {
+	period := setting.RankingBonusPeriod
+	if period != operation_setting.TradeBonusPeriodDaily {
+		period = operation_setting.TradeBonusPeriodWeekly
+	}
+	// 本期开始前一秒必属上期，按本地日历取起点以兼容夏令时。
+	end := TradeBonusPeriodStart(now, period) - 1
+	previous := time.Unix(end, 0).In(now.Location())
+	topN, baseUsd := setting.RankingBonusTopN, setting.RankingBonusAmountUsd
+	bonus := &TradeRankingBonus{
+		Enabled:     setting.Enabled && setting.RankingBonusEnabled && topN > 0 && baseUsd > 0,
+		Period:      period,
+		PeriodKey:   TradeBonusPeriodKey(previous, period),
+		PoolDay:     now.Format(time.DateOnly),
+		WindowStart: TradeBonusPeriodStart(previous, period),
+		WindowEnd:   end,
+	}
+	if !bonus.Enabled {
+		return bonus, nil
+	}
+	rows, err := GetUserRankings(bonus.WindowStart, bonus.WindowEnd, UserRankingByQuota, topN)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		if row.UserID == userId {
+			bonus.Rank = i + 1
+			bonus.AmountUsd = operation_setting.TradeRankingBonusUsd(bonus.Rank, topN, baseUsd)
+			break
+		}
+	}
+	return bonus, nil
+}
+
+// ClaimTradeRankingBonus 只接受用户与 IP，周期、金额和奖池日期均在入账前由服务端确定。
+func ClaimTradeRankingBonus(userId int, ip string) (*TradeRankingBonus, int, error) {
 	setting := operation_setting.GetTradeSetting()
-	if !setting.Enabled || !setting.RankingBonusEnabled || amountUsd <= 0 || periodKey == "" {
+	now := time.Now()
+	bonus, err := ResolveTradeRankingBonus(userId, setting, now)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !bonus.Enabled {
 		return nil, 0, ErrTradeBonusDisabled
+	}
+	if bonus.Rank == 0 {
+		return nil, 0, ErrTradeBonusNotRanked
+	}
+	if bonus.AmountUsd <= 0 || bonus.AmountUsd > setting.RankingBonusAmountUsd {
+		return nil, 0, ErrTradeAmountInvalid
 	}
 	perUsd, err := TradeQuotaPerUsd()
 	if err != nil {
 		return nil, 0, err
 	}
-	bonusQuota, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(amountUsd)).Mul(decimal.NewFromInt(int64(perUsd))))
+	bonusQuota, err := common.QuotaFromDecimalStrict(decimal.NewFromInt(int64(bonus.AmountUsd)).Mul(decimal.NewFromInt(int64(perUsd))))
 	if err != nil || bonusQuota < 1 {
 		return nil, 0, ErrTradeAmountInvalid
 	}
@@ -515,11 +571,9 @@ func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip stri
 			return nil, 0, ErrTradeAmountInvalid
 		}
 	}
-	var account *TradeAccount
-	now := common.GetTimestamp()
 	err = DB.Transaction(func(tx *gorm.DB) error {
-		var txErr error
-		if account, txErr = lockTradeAccountTx(tx, userId); txErr != nil {
+		account, txErr := lockTradeAccountTx(tx, userId)
+		if txErr != nil {
 			return txErr
 		}
 		if account.BonusPrincipal > 0 {
@@ -528,10 +582,10 @@ func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip stri
 		claim := TradeBonusClaim{
 			UserId:    userId,
 			Kind:      TradeBonusModeRanking,
-			Period:    periodKey,
+			Period:    bonus.PeriodKey,
 			Amount:    bonusQuota,
 			Ip:        ip,
-			CreatedAt: now,
+			CreatedAt: now.Unix(),
 		}
 		res := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&claim)
 		if res.Error != nil {
@@ -540,7 +594,7 @@ func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip stri
 		if res.RowsAffected != 1 {
 			return ErrTradeBonusAlreadyClaimed
 		}
-		if txErr = consumeTradeBonusPoolTx(tx, day, bonusQuota, poolCap); txErr != nil {
+		if txErr = consumeTradeBonusPoolTx(tx, bonus.PoolDay, bonusQuota, poolCap); txErr != nil {
 			return txErr
 		}
 		account.Cash += bonusQuota
@@ -554,6 +608,5 @@ func ClaimTradeRankingBonus(userId int, periodKey string, amountUsd int, ip stri
 	if err != nil {
 		return nil, 0, err
 	}
-	return account, bonusQuota, nil
+	return bonus, bonusQuota, nil
 }
-

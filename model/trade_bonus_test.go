@@ -2,6 +2,7 @@ package model
 
 import (
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -27,7 +28,12 @@ func enableTradeBonusForTest(t *testing.T, mutate func(*operation_setting.TradeS
 		mutate(setting)
 	}
 	operation_setting.SetTradeSettingForTest(setting)
-	t.Cleanup(func() { operation_setting.SetTradeSettingForTest(prev) })
+	t.Cleanup(func() {
+		operation_setting.SetTradeSettingForTest(prev)
+		require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusPoolDay{}).Error)
+		require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusClaim{}).Error)
+		require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusIpClaim{}).Error)
+	})
 }
 
 func TestTradeFirstBonusClaimProfitCapAndReclaim(t *testing.T) {
@@ -149,8 +155,6 @@ func TestTradeMatchBonusTaskLockLossOrderReclaimAndZeroDeficit(t *testing.T) {
 
 func TestTradeRankingBonusClaimDedupePoolAndReclaim(t *testing.T) {
 	truncateTables(t)
-	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusPoolDay{}).Error)
-	require.NoError(t, DB.Where("1 = 1").Delete(&TradeBonusClaim{}).Error)
 	enableTradeBonusForTest(t, func(s *operation_setting.TradeSetting) {
 		s.RankingBonusEnabled = true
 		s.RankingBonusPeriod = operation_setting.TradeBonusPeriodWeekly
@@ -162,14 +166,23 @@ func TestTradeRankingBonusClaimDedupePoolAndReclaim(t *testing.T) {
 	const userId = 6720
 	const userId2 = 6721
 	seedTradeUser(t, userId, 50)
+	const fourth = 6723
 	seedTradeUser(t, userId2, 0)
+	seedTradeUser(t, fourth, 0)
+	lastWeek := time.Now().AddDate(0, 0, -7).Unix()
+	seedQuotaData(t, userId, "first", lastWeek, 0, 1, 400)
+	seedQuotaData(t, userId2, "second", lastWeek, 0, 1, 300)
+	seedQuotaData(t, 6722, "third", lastWeek, 0, 1, 200)
+	seedQuotaData(t, fourth, "fourth", lastWeek, 0, 1, 100)
 
 	// 允许已有自有资金的用户领取上期榜单体验金。
 	_, err := TransferQuotaToTrade(userId, tradeUsd(10), tradeCashEquity(t, userId))
 	require.NoError(t, err)
 
-	account, granted, err := ClaimTradeRankingBonus(userId, "2026-W46", 20, "10.0.0.20", tradeTestDay)
+	bonus, granted, err := ClaimTradeRankingBonus(userId, "10.0.0.20")
 	require.NoError(t, err)
+	assert.Equal(t, TradeBonusPeriodKey(time.Unix(lastWeek, 0), operation_setting.TradeBonusPeriodWeekly), bonus.PeriodKey)
+	account := tradeTestAccount(t, userId)
 	assert.Equal(t, tradeUsd(20), granted)
 	assert.Equal(t, tradeUsd(30), account.Cash)
 	assert.Equal(t, tradeUsd(10), account.QuotaPrincipal)
@@ -177,25 +190,28 @@ func TestTradeRankingBonusClaimDedupePoolAndReclaim(t *testing.T) {
 	assert.Equal(t, TradeBonusModeRanking, account.BonusMode)
 
 	// 持有活跃体验金期间不可重复领取或叠加其他期。
-	_, _, err = ClaimTradeRankingBonus(userId, "2026-W46", 20, "10.0.0.20", tradeTestDay)
+	_, _, err = ClaimTradeRankingBonus(userId, "10.0.0.20")
 	require.ErrorIs(t, err, ErrTradeBonusActiveExists)
 
 	// 放弃体验金只回收体验金本金，保留用户自有资金；同一期仍不能重复领取。
-	account, err = ForfeitTradeBonus(userId)
+	reclaimed, err := ForfeitTradeBonus(userId)
 	require.NoError(t, err)
-	assert.Equal(t, tradeUsd(10), account.Cash)
-	assert.Zero(t, account.BonusPrincipal)
+	assert.Equal(t, tradeUsd(10), reclaimed.Cash)
+	assert.Zero(t, reclaimed.BonusPrincipal)
 
-	_, _, err = ClaimTradeRankingBonus(userId, "2026-W46", 20, "10.0.0.20", tradeTestDay)
+	_, _, err = ClaimTradeRankingBonus(userId, "10.0.0.20")
 	require.ErrorIs(t, err, ErrTradeBonusAlreadyClaimed)
 
-	// 全站每日体验金池仅剩 10U 时，第 2 位用户领 14U 被拒，领 8U 成功。
-	_, _, err = ClaimTradeRankingBonus(userId2, "2026-W46", 14, "10.0.0.21", tradeTestDay)
+	// 全站每日体验金池仅剩 10U 时，第 2 名领 14U 被拒，第 4 名领 8U 成功。
+	_, _, err = ClaimTradeRankingBonus(userId2, "10.0.0.21")
 	require.ErrorIs(t, err, ErrTradeBonusPoolExhausted)
-	account2, granted2, err := ClaimTradeRankingBonus(userId2, "2026-W46", 8, "10.0.0.21", tradeTestDay)
+	claimed, err := HasTradeBonusClaimed(userId2, TradeBonusModeRanking, bonus.PeriodKey)
+	require.NoError(t, err)
+	assert.False(t, claimed)
+	_, granted2, err := ClaimTradeRankingBonus(fourth, "10.0.0.23")
 	require.NoError(t, err)
 	assert.Equal(t, tradeUsd(8), granted2)
-	assert.Equal(t, tradeUsd(8), account2.Cash)
+	assert.Equal(t, tradeUsd(8), tradeTestAccount(t, fourth).Cash)
 }
 
 func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
@@ -214,7 +230,8 @@ func TestTradeBonusDeficitPreservesPrincipalWhenExposureSurvives(t *testing.T) {
 	// 转入 30 游戏币本金并领取 20U 榜单体验金。
 	_, err := TransferGameCoinsToTrade(userId, coin(30), tradeCashEquity(t, userId))
 	require.NoError(t, err)
-	_, _, err = ClaimTradeRankingBonus(userId, "2026-W47", 20, "10.0.0.30", tradeTestDay)
+	seedQuotaData(t, userId, "first", time.Now().AddDate(0, 0, -7).Unix(), 0, 1, 100)
+	_, _, err = ClaimTradeRankingBonus(userId, "10.0.0.30")
 	require.NoError(t, err)
 
 	// 买入 20U 现货持仓保留敞口，并用剩余资金开逐仓合约模拟强平跳空穿仓。
@@ -314,4 +331,76 @@ func TestTradeBonusDeficitUsesFinalFuturesOrderStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTradeRankingBonusOnlyPreviousPeriodQualifies(t *testing.T) {
+	truncateTables(t)
+	enableTradeBonusForTest(t, func(s *operation_setting.TradeSetting) {
+		s.RankingBonusEnabled = true
+		s.RankingBonusPeriod = operation_setting.TradeBonusPeriodDaily
+		s.RankingBonusTopN = 1
+		s.RankingBonusAmountUsd = 20
+	})
+	const userId = 6740
+	seedTradeUser(t, userId, 0)
+	now := time.Now()
+	for _, days := range []int{-2, 0, 1} {
+		seedQuotaData(t, userId, "outside", now.AddDate(0, 0, days).Unix(), 0, 1, 1000)
+	}
+	_, _, err := ClaimTradeRankingBonus(userId, "10.0.0.40")
+	require.ErrorIs(t, err, ErrTradeBonusNotRanked)
+	for _, table := range []any{&TradeAccount{}, &TradeBonusClaim{}, &TradeLedger{}, &TradeBonusPoolDay{}} {
+		var count int64
+		require.NoError(t, DB.Model(table).Count(&count).Error)
+		assert.Zero(t, count, "%T", table)
+	}
+}
+
+func TestTradeRankingBonusConcurrentClaimCreditsOnce(t *testing.T) {
+	truncateTables(t)
+	enableTradeBonusForTest(t, func(s *operation_setting.TradeSetting) {
+		s.RankingBonusEnabled = true
+		s.RankingBonusPeriod = operation_setting.TradeBonusPeriodDaily
+		s.RankingBonusTopN = 2
+		s.RankingBonusAmountUsd = 20
+	})
+	const userId = 6741
+	seedTradeUser(t, userId, 0)
+	now := time.Now()
+	yesterday := now.AddDate(0, 0, -1)
+	seedQuotaData(t, 6742, "first", yesterday.Unix(), 0, 1, 200)
+	seedQuotaData(t, userId, "second", yesterday.Unix(), 0, 1, 100)
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			_, _, err := ClaimTradeRankingBonus(userId, "10.0.0.41")
+			results <- err
+		}()
+	}
+	close(start)
+	assert.ElementsMatch(t, []error{nil, ErrTradeBonusActiveExists}, []error{<-results, <-results})
+
+	want := tradeUsd(14)
+	account := tradeTestAccount(t, userId)
+	assert.Equal(t, want, account.Cash)
+	assert.Equal(t, want, account.BonusPrincipal)
+	var claims []TradeBonusClaim
+	require.NoError(t, DB.Find(&claims).Error)
+	require.Len(t, claims, 1)
+	assert.Equal(t, userId, claims[0].UserId)
+	assert.Equal(t, TradeBonusModeRanking, claims[0].Kind)
+	assert.Equal(t, yesterday.Format(time.DateOnly), claims[0].Period)
+	assert.Equal(t, want, claims[0].Amount)
+	var entries []TradeLedger
+	require.NoError(t, DB.Find(&entries).Error)
+	require.Len(t, entries, 1)
+	assert.Equal(t, userId, entries[0].UserId)
+	assert.Equal(t, TradeLedgerBonusIn, entries[0].Type)
+	assert.Equal(t, want, entries[0].Amount)
+	var pools []TradeBonusPoolDay
+	require.NoError(t, DB.Find(&pools).Error)
+	assert.Equal(t, []TradeBonusPoolDay{{Day: now.Format(time.DateOnly), Used: want}}, pools)
 }
