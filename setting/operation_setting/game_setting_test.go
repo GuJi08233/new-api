@@ -63,6 +63,10 @@ func TestValidateGameOption(t *testing.T) {
 	// 免费游戏的规则：每日领奖次数 0 到 GameMaxDailyRewards，至少一档奖励，成绩严格递增、奖励不减，奖励最少 0.01 个币、
 	// 最多两位小数，难度类游戏(扫雷)的成绩不超过最高难度。
 	for game, cases := range map[string]map[string]bool{
+		"wordle": {
+			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}]}`:  true,
+			`{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}]}`: false,
+		},
 		"tetris": {
 			`{"enabled":true,"daily_rewards":3,"tiers":[{"score":5000,"coins":1},{"score":20000,"coins":2}],"min_seconds_per_coin":60}`: true,
 			`{"enabled":true,"daily_rewards":0,"tiers":[{"score":1,"coins":1}]}`:                                                        true,
@@ -229,7 +233,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 37, checked, "30 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 38, checked, "31 个技巧游戏与 7 个人机对战")
 }
 
 // 快照是只读的：Clone 出来的配置改奖励档位不会写进原来的快照。

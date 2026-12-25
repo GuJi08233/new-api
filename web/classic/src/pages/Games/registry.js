@@ -48,6 +48,7 @@ export const GAME_PAGES = {
   match3: lazy(() => import('./match3')),
   flood: lazy(() => import('./flood')),
   pipes: lazy(() => import('./pipes')),
+  wordle: lazy(() => import('./wordle')),
   dino: lazy(() => import('./dino')),
   solitaire: lazy(() => import('./solitaire')),
   klotski: lazy(() => import('./klotski')),

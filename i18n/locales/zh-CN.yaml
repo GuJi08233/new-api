@@ -500,3 +500,6 @@ trade.futures_levels_invalid: "止盈、止损最多各 {{.Max}} 档，每档都
 relay.request_rejected: "请求被策略拒绝"
 relay.response_rejected: "响应被策略拦截"
 relay.request_plugin_failed: "请求处理插件执行失败"
+games.wordle.invalid: "请输入词库中的五字母英文单词。"
+games.wordle.greenRequired: "困难模式下，绿格字母必须留在原位。"
+games.wordle.lettersRequired: "困难模式下，必须保留所有绿格和黄格字母，包括重复出现的字母。"

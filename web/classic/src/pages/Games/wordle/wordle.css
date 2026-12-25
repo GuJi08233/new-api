@@ -1,0 +1,291 @@
+.games-stage.wordle-stage {
+  --jade: #047653;
+  --ink: var(--semi-color-text-0);
+  --muted: var(--semi-color-text-1);
+  --gap: clamp(4px, 1vw, 7px);
+  gap: 13px;
+  margin: auto;
+  padding: clamp(12px, 2.2vh, 24px) clamp(6px, 2vw, 22px);
+  text-align: center;
+  color: var(--ink);
+}
+.wordle-stage::before {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, #10b98124, transparent),
+    radial-gradient(var(--semi-color-fill-1) 1px, transparent 1px) center/16px
+      16px;
+}
+.wordle-stage .is-correct {
+  background: #047653;
+  color: white;
+}
+.wordle-stage .is-present {
+  background: #f6c547;
+  color: #392400;
+}
+.wordle-stage .is-absent {
+  background: #475569;
+  color: white;
+}
+.wordle-stage button {
+  touch-action: manipulation;
+}
+.wordle-stage button:focus-visible {
+  outline: 3px solid var(--semi-color-primary);
+  outline-offset: 2px;
+}
+.wordle-stage button:disabled {
+  cursor: default;
+}
+.wordle-stage p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.wordle-intro,
+.wordle-start,
+.wordle-finish {
+  width: min(100%, 428px);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.wordle-intro {
+  margin: clamp(12px, 6vh, 58px) 0 14px;
+}
+.wordle-intro h2 {
+  font-size: clamp(22px, 4vw, 31px);
+  font-weight: 850;
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+.wordle-fan {
+  display: flex;
+  gap: var(--gap);
+  width: min(86%, 330px);
+  margin-bottom: 22px;
+}
+.wordle-fan span {
+  flex: 1;
+  aspect-ratio: 0.87;
+  display: grid;
+  place-items: center;
+  transform: translateY(var(--lift)) rotate(var(--tilt));
+  border-radius: 10px;
+  font-size: clamp(22px, 5vw, 32px);
+  font-weight: 900;
+  box-shadow:
+    inset 0 -5px #0002,
+    inset 0 2px #fff4,
+    0 7px 9px -5px #0f172a50;
+}
+.wordle-start {
+  margin-bottom: 18px;
+}
+.wordle-levels {
+  background: var(--semi-color-fill-0);
+  border: 1px solid var(--semi-color-border);
+  border-radius: 14px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  gap: 3px;
+}
+.wordle-levels button,
+.wordle-play {
+  border: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 7px 4px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.wordle-levels button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--semi-color-bg-2);
+  box-shadow:
+    0 1px 5px #0f172a27,
+    inset 0 -3px #10b981;
+}
+.wordle-play {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  background: var(--jade);
+  font-size: 16px;
+  padding: 13px 30px;
+  box-shadow: 0 3px #06513e;
+  min-width: 54%;
+}
+.wordle-play:disabled {
+  opacity: 0.55;
+}
+.wordle-status,
+.wordle-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.wordle-status {
+  width: min(100%, 408px);
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.wordle-status strong {
+  color: var(--ink);
+  border-left: 4px solid #10b981;
+  padding-inline-start: 9px;
+}
+.wordle-legend {
+  justify-content: center;
+  gap: 5px 14px;
+  font-size: 12px;
+  min-height: 20px;
+}
+.wordle-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wordle-legend i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.wordle-board {
+  display: grid;
+  width: min(95%, 335px, clamp(212px, 39dvh, 335px));
+  gap: var(--gap);
+  user-select: none;
+}
+.wordle-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--gap);
+}
+.wordle-cell {
+  aspect-ratio: 1;
+  perspective: 480px;
+}
+.wordle-card {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+}
+.wordle-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--semi-color-bg-1);
+  border: 2px solid var(--semi-color-border);
+  border-radius: clamp(5px, 1vw, 9px);
+  font-size: clamp(19px, 4dvh, 31px);
+  font-weight: 850;
+  line-height: 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.wordle-cell.is-active .wordle-face:not(.wordle-back) {
+  border-color: #10b9818c;
+}
+.wordle-face.is-filled {
+  box-shadow: inset 0 -3px #10b9813d;
+}
+.wordle-back {
+  transform: rotateX(180deg);
+  border-color: transparent;
+  box-shadow: inset 0 -3px #0002;
+}
+.wordle-cell.is-revealed .wordle-card {
+  transform: rotateX(180deg);
+}
+.wordle-cell.is-flipping .wordle-card {
+  transition: transform 420ms cubic-bezier(0.33, 0.04, 0.3, 1) var(--delay);
+}
+.wordle-keyboard {
+  display: grid;
+  width: min(100%, 500px);
+  gap: 6px;
+  user-select: none;
+}
+.wordle-keys {
+  display: flex;
+  gap: clamp(2px, 1vw, 5px);
+  justify-content: center;
+}
+.wordle-keys:nth-child(2) {
+  padding: 0 5%;
+}
+.wordle-key {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  padding: 0;
+  height: clamp(39px, 6.2dvh, 52px);
+  font: inherit;
+  font-size: clamp(12px, 3vw, 16px);
+  font-weight: 750;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--semi-color-fill-2);
+  box-shadow: inset 0 -2px #0002;
+}
+.wordle-key.is-wide {
+  flex: 1.6;
+}
+.wordle-key:active:not(:disabled),
+.wordle-play:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .wordle-key:hover:not(:disabled),
+  .wordle-play:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+.wordle-error {
+  font-weight: 550;
+  color: var(--semi-color-danger);
+  font-size: 14px;
+}
+.wordle-finish {
+  gap: 6px;
+}
+.wordle-finish h3 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+.wordle-finish textarea {
+  font: inherit;
+  min-height: 12em;
+  text-align: center;
+  color: var(--ink);
+  background: var(--semi-color-bg-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordle-cell.is-flipping .wordle-card {
+    transition: none;
+  }
+  .wordle-stage button {
+    transition: none;
+  }
+}

@@ -1609,3 +1609,70 @@ test('Weekly Cultivation Digest has complete seven-locale translations and match
     }
   }
 });
+
+test('Wordle has a complete, separate translation set in all seven languages', () => {
+  const keys = [
+    'title',
+    'description',
+    'classic',
+    'advanced',
+    'hard',
+    'classicHint',
+    'advancedHint',
+    'hardHint',
+    'correct',
+    'present',
+    'absent',
+    'how',
+    'duplicates',
+    'controls',
+    'start',
+    'again',
+    'attempts',
+    'board',
+    'keyboard',
+    'enter',
+    'backspace',
+    'short',
+    'invalid',
+    'greenRequired',
+    'lettersRequired',
+    'sync',
+    'won',
+    'lost',
+    'answer',
+    'share',
+    'copied',
+  ]
+    .map((suffix) => `games.wordle.${suffix}`)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.wordle.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /猜词|猜詞|字母|键盘|鍵盤|困难|困難|战绩|戰績/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

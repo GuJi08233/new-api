@@ -500,3 +500,6 @@ trade.futures_levels_invalid: "停利、停損最多各 {{.Max}} 檔，每檔都
 relay.request_rejected: "請求被策略拒絕"
 relay.response_rejected: "回應被策略攔截"
 relay.request_plugin_failed: "請求處理插件執行失敗"
+games.wordle.invalid: "請輸入詞庫中的五字母英文單字。"
+games.wordle.greenRequired: "困難模式下，綠格字母必須留在原位。"
+games.wordle.lettersRequired: "困難模式下，必須保留所有綠格和黃格字母，包括重複出現的字母。"

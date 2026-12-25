@@ -2500,6 +2500,57 @@ export const TripleMatchIcon = createGameIcon('TripleMatchIcon', (id) => (
   </>
 ));
 
+// 猜词达人：微微翘起的 W 字母牌和三枚线索。
+export const WordleIcon = createGameIcon('WordleIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}jade`} x2='0.8' y2='1'>
+        <stop stopColor='#5EEAD4' />
+        <stop offset='.6' stopColor='#059669' />
+        <stop offset='1' stopColor='#047857' />
+      </linearGradient>
+    </defs>
+    <g transform='rotate(-9 15 13)'>
+      <rect x='4' y='4' width='22' height='19' rx='5' fill='#064E3B' />
+      <rect
+        x='4'
+        y='2'
+        width='22'
+        height='19'
+        rx='5'
+        fill={`url(#${id}jade)`}
+      />
+      <path d='M8 7h14' stroke='#ECFDF5' opacity='.25' strokeLinecap='round' />
+      <path
+        d='M8.5 7.5 12 16l3-6 3 6 3.5-8.5'
+        stroke='white'
+        strokeWidth='2.6'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </g>
+    <path
+      d='M26 1l1.4 3.6L31 6l-3.6 1.4L26 11l-1.4-3.6L21 6l3.6-1.4Z'
+      fill='#FBBF24'
+      stroke='#FFFBEB'
+      strokeWidth='.8'
+    />
+    {['#64748B', '#FBBF24', '#10B981'].map((fill, i) => (
+      <rect
+        key={fill}
+        x={4 + i * 8.5}
+        y='24'
+        width='7'
+        height='6'
+        rx='1.8'
+        fill={fill}
+        stroke='#FFF'
+        strokeOpacity='.45'
+      />
+    ))}
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2526,6 +2577,7 @@ export const BESPOKE_GAME_ICONS = {
   match3: Match3Icon,
   flood: FloodIcon,
   pipes: PipesIcon,
+  wordle: WordleIcon,
   wendao: WendaoIcon,
   gomoku: GomokuIcon,
   connect4: Connect4Icon,

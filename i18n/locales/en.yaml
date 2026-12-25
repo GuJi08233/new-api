@@ -499,3 +499,6 @@ trade.futures_levels_invalid: "At most {{.Max}} take profit and {{.Max}} stop lo
 relay.request_rejected: "Request rejected by policy"
 relay.response_rejected: "Response rejected by policy"
 relay.request_plugin_failed: "A request plugin failed"
+games.wordle.invalid: "Enter a five-letter English word from the dictionary."
+games.wordle.greenRequired: "Hard mode requires every green letter to stay in its position."
+games.wordle.lettersRequired: "Hard mode requires all green and yellow letters, including repeats."

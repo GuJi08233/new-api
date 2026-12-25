@@ -80,6 +80,11 @@ export const getGameLevelNames = (t) => ({
   flood: ['8×8', '10×10', '12×12'],
   pipes: ['5×5', '7×7', '9×9'],
   solitaire: [t('games.solitaire.classic'), t('games.solitaire.challenge')],
+  wordle: [
+    t('games.wordle.classic'),
+    t('games.wordle.advanced'),
+    t('games.wordle.hard'),
+  ],
   klotski: [t('将拥曹营'), t('指挥若定'), t('横刀立马')],
   // 问道的成绩是九幽秘境打通的重数，读作「打通第 3 重」。
   wendao: Array.from({ length: 30 }, (_, i) =>
@@ -115,6 +120,7 @@ export const GAME_ORDER = [
   'match3',
   'flood',
   'pipes',
+  'wordle',
   'dino',
   'klotski',
   'solitaire',
@@ -173,6 +179,7 @@ export const GAME_SECTIONS = [
       'match3',
       'flood',
       'pipes',
+      'wordle',
       'klotski',
     ],
   },
@@ -425,6 +432,14 @@ export const getGameMetaMap = (t) => ({
     description: t('跨越沙漠仙人掌、低头躲避翼龙，越跑越快，挑战极限里程'),
     score: 'points',
     scoreName: t('距离'),
+    isNew: true,
+  },
+  wordle: {
+    kind: 'skill',
+    name: t('games.wordle.title'),
+    description: t('games.wordle.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   klotski: {

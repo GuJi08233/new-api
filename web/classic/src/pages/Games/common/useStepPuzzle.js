@@ -28,7 +28,11 @@ import { usePlayTurnstile } from './usePlayTurnstile';
 //
 // onStep(previous, next) 在换上新的局面之前调用：页面据此配音效、在同一局刚结束时评价与庆祝。previous 是上一个局面，
 // 换了一局或刚打开页面时与 next 不是同一局。
-export function useStepPuzzle(gameKey, { onStep, actionPath = 'action' } = {}) {
+export function useStepPuzzle(
+  gameKey,
+  { onStep, actionPath, stepEndpoint = 'action', moveErrors } = {},
+) {
+  const endpoint = actionPath ?? stepEndpoint;
   const { t } = useTranslation();
   const { info, loading, unavailable, patch } = useGameInfo(gameKey);
   const turnstile = usePlayTurnstile(info?.play_turnstile);
@@ -131,12 +135,12 @@ export function useStepPuzzle(gameKey, { onStep, actionPath = 'action' } = {}) {
       const response = await gamePost(
         starting
           ? withTurnstile(`/api/game/${gameKey}/start`, turnstile.take())
-          : `/api/game/${gameKey}/${actionPath}`,
+          : `/api/game/${gameKey}/${endpoint}`,
         starting
           ? { difficulty }
           : {
               ...fields,
-              action,
+              ...(actionPath || stepEndpoint === 'action' ? { action } : {}),
               session_id: current.session_id,
               version: current.version,
             },
@@ -152,6 +156,11 @@ export function useStepPuzzle(gameKey, { onStep, actionPath = 'action' } = {}) {
           accept({ ...current, status: 'finished', result: response.data });
         else accept(response.data);
         return true;
+      }
+      // 确定没有改变局面的输入错误，保留当前草稿供玩家修改。
+      if (response.code && Object.hasOwn(moveErrors || {}, response.code)) {
+        setError(moveErrors[response.code]);
+        return false;
       }
       if (queueRef.current) {
         queueRef.current = null;
