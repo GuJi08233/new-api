@@ -7618,6 +7618,8 @@
     "已通过 {{n}} 次": "Réussi {{n}} fois",
     "生命 ×{{hp}}% · 伤害 ×{{dmg}}%": "PV ×{{hp}} % · Dégâts ×{{dmg}} %",
     "首次奖励": "Récompense de première fois",
+    "保底{{quality}}或以上": "{{quality}} ou mieux garanti",
+    "行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。": "Votre sac d’artefacts est plein. L’artefact de première victoire sera automatiquement fondu en essence. Vous pouvez ranger votre sac avant le combat.",
     "再次奖励": "Récompense répétée",
     "修为 +{{n}}": "Cultivation +{{n}}",
     "功法三选一": "1 technique sur 3",

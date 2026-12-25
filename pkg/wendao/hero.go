@@ -1229,11 +1229,11 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 		firstClear := h.cleared(n.Id) == 0
 		evs, exp = h.clear(s, n, now), n.Exp
 		evs = append(evs, h.rewardBeast(battle.Beast, n.Kind, n.Chapter)...)
-		if n.Id == "gx_star_emperor" {
+		if n.Id == StarEmperorID {
 			if firstClear {
-				h.Essence += 200
-				evs = append(evs, Ev{K: "hero_essence", N: 200})
-				evs = append(evs, h.RollGuaranteedGearDrop(s, n.Chapter, 3)...)
+				h.Essence += StarEmperorFirstEssence
+				evs = append(evs, Ev{K: "hero_essence", N: StarEmperorFirstEssence})
+				evs = append(evs, h.RollGuaranteedGearDrop(s, n.Chapter, StarEmperorFirstMinQuality)...)
 			} else {
 				evs = append(evs, h.RollGearDrop(s, n.Chapter, n.Kind)...)
 			}

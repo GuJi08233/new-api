@@ -8119,6 +8119,8 @@
     "已通过 {{n}} 次": "Đã vượt {{n}} lần",
     "生命 ×{{hp}}% · 伤害 ×{{dmg}}%": "Máu ×{{hp}}% · Sát thương ×{{dmg}}%",
     "首次奖励": "Thưởng lần đầu",
+    "保底{{quality}}或以上": "Đảm bảo {{quality}} trở lên",
+    "行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。": "Túi pháp khí đã đầy. Pháp khí nhận ở lần vượt đầu sẽ tự động luyện thành khí hồn. Bạn có thể dọn túi trước khi khai chiến.",
     "再次奖励": "Thưởng lặp lại",
     "修为 +{{n}}": "Tu vi +{{n}}",
     "功法三选一": "Chọn 1 trong 3 công pháp",

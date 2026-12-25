@@ -37,6 +37,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { RelicChip, useDungeonText } from '../../dungeon/parts';
 import { getEnemyNames } from '../../dungeon/text';
+import { getEquipQualityText } from '../cave/text';
 import {
   CostChips,
   formatAmount,
@@ -1313,6 +1314,21 @@ const NodeDetailSheet = ({
   const own = texts[node.id];
   const clears = hero.nodes[node.id]?.clears || 0;
   const first = clears === 0;
+  const equipQualities = getEquipQualityText(t);
+  const firstEssence = first ? Number(node.first_essence || 0) : 0;
+  const minQuality = node.first_gear_min_quality;
+  const firstGearGuarantee =
+    first &&
+    Number.isInteger(minQuality) &&
+    minQuality >= 0 &&
+    minQuality < equipQualities.length;
+  const maxBag = info.equip?.max_bag || 0;
+  const showBagWarning =
+    first &&
+    Number.isInteger(minQuality) &&
+    state === 'open' &&
+    maxBag > 0 &&
+    (hero.gear_bag?.length ?? 0) >= maxBag;
   const picked = own.options?.[hero.nodes[node.id]?.pick];
   const lines = storyLines(node.id, own, hero.nodes, hero);
   const fights = ['combat', 'elite', 'boss'].includes(node.kind);
@@ -1376,7 +1392,9 @@ const NodeDetailSheet = ({
       (node.relic ||
         node.potions?.length ||
         node.key ||
-        regionalEssenceBonus > 0));
+        regionalEssenceBonus > 0 ||
+        firstEssence > 0 ||
+        firstGearGuarantee));
   const repeatsLeft = hero.repeats_left;
 
   const openWellReview = (targetId) => {
@@ -1414,6 +1432,16 @@ const NodeDetailSheet = ({
           {t('{{left}}后可以再来', {
             left: formatLeft(hero.ready[node.id] - now, t),
           })}
+        </span>
+      )}
+      {showBagWarning && (
+        <span
+          className='jn-first-clear-warning'
+          data-testid='journey-first-clear-bag-warning'
+        >
+          {t(
+            '行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。',
+          )}
         </span>
       )}
       {node.kind === 'story' && state === 'open' && isQlCave && (
@@ -1794,6 +1822,19 @@ const NodeDetailSheet = ({
               <span className='jn-reward na-tabular-nums'>
                 <Sparkles size={13} aria-hidden />
                 {t('器魂 +{{n}}', { n: regionalEssenceBonus })}
+              </span>
+            )}
+            {firstEssence > 0 && (
+              <span className='jn-reward na-tabular-nums'>
+                <Sparkles size={13} aria-hidden />
+                {t('器魂 +{{n}}', { n: formatAmount(firstEssence) })}
+              </span>
+            )}
+            {firstGearGuarantee && (
+              <span className='jn-reward'>
+                {t('保底{{quality}}或以上', {
+                  quality: equipQualities[minQuality],
+                })}
               </span>
             )}
             {first && node.relic && <RelicChip id={node.relic} />}

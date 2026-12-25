@@ -24,6 +24,10 @@ func journeyInfo() gin.H {
 		view := gin.H{"id": n.Id, "chapter": n.Chapter, "kind": n.Kind, "requires": n.Requires, "enemies": n.Enemies,
 			"exp": n.Exp, "first": n.First, "repeat": n.Repeat, "relic": n.Relic, "potions": n.Potions, "key": n.Key,
 			"cooldown": n.Cooldown, "side": n.Side, "options": n.Options}
+		if n.Id == wendao.StarEmperorID {
+			view["first_essence"] = wendao.StarEmperorFirstEssence
+			view["first_gear_min_quality"] = wendao.StarEmperorFirstMinQuality
+		}
 		if len(n.Enemies) > 0 {
 			hp, dmg := wendao.EnemyScale(n)
 			view["scale"] = []int{hp, dmg}

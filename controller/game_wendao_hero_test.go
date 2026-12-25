@@ -14,10 +14,27 @@ import (
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func TestJourneyInfoEmperorFirstReward(t *testing.T) {
+	nodes, ok := journeyInfo()["nodes"].([]gin.H)
+	require.True(t, ok)
+
+	byID := make(map[string]gin.H, len(nodes))
+	for _, node := range nodes {
+		byID[node["id"].(string)] = node
+	}
+	emperor, ok := byID[wendao.StarEmperorID]
+	require.True(t, ok)
+	assert.Equal(t, wendao.StarEmperorFirstEssence, emperor["first_essence"])
+	assert.Equal(t, wendao.StarEmperorFirstMinQuality, emperor["first_gear_min_quality"])
+	assert.NotContains(t, byID["gx_void_gate"], "first_essence")
+	assert.NotContains(t, byID["gx_void_gate"], "first_gear_min_quality")
+}
 
 // 创建主角时得到一个储物处(散修，还没开宗)；历练的奖励进储物处；开战后存档里有这一场，退走后结束；通关之前不能登问心阶；
 // 问道关闭时不能操作。

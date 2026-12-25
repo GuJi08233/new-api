@@ -12,6 +12,10 @@ const (
 	NodeElite  = dungeon.NodeElite
 	NodeBoss   = dungeon.NodeBoss
 	NodeGather = "gather"
+
+	StarEmperorID              = "gx_star_emperor"
+	StarEmperorFirstEssence    = 200
+	StarEmperorFirstMinQuality = 3
 )
 
 // 历练的上限与节奏。
@@ -303,7 +307,7 @@ var JourneyNodes = []JourneyNode{
 	onSide("guixu_sea", node("gx_leviathan", 5, NodeElite, req("gx_trench"), []string{"leviathan"}, Cost{Stone: 10500, Herb: 3200, Ore: 3400, Rep: 160}, Cost{Stone: 2200, Herb: 650, Ore: 700})),
 	onSide("guixu_sea", withKey(node("gx_throne", 5, NodeBoss, req("gx_leviathan"), []string{"array_warden"}, Cost{Stone: 26000, Herb: 9000, Ore: 8000, Rep: 500}, Cost{Stone: 4800, Herb: 1600, Ore: 1400}), BreakKeys[5])),
 	onSide("guixu_sea", node("gx_void_gate", 6, NodeElite, req("gx_throne"), []string{"abyss_guard", "void_walker", "soul_lord"}, Cost{Stone: 18000, Herb: 6000, Ore: 6200, Rep: 260}, Cost{Stone: 3600, Herb: 1200, Ore: 1250})),
-	onSide("guixu_sea", node("gx_star_emperor", 6, NodeBoss, req("gx_void_gate"), []string{"array_warden"}, Cost{Stone: 42000, Herb: 15000, Ore: 13000, Rep: 800}, Cost{Stone: 7200, Herb: 2600, Ore: 2200})),
+	onSide("guixu_sea", node(StarEmperorID, 6, NodeBoss, req("gx_void_gate"), []string{"array_warden"}, Cost{Stone: 42000, Herb: 15000, Ore: 13000, Rep: 800}, Cost{Stone: 7200, Herb: 2600, Ore: 2200})),
 }
 
 var journeyNodeIndex = func() map[string]*JourneyNode {

@@ -767,6 +767,99 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     expect(onSelect).toHaveBeenCalledWith('gx_warden');
   });
 
+  test('MapPanel 太初星君首通奖励与满包提示', () => {
+    const info = {
+      chapters: 5,
+      companion_max: 2,
+      equip: { max_bag: 40 },
+      nodes: [
+        {
+          id: 'gx_star_emperor',
+          chapter: 6,
+          kind: 'boss',
+          side: 'guixu_sea',
+          requires: ['gx_void_gate'],
+          enemies: ['array_warden'],
+          scale: [138, 115],
+          exp: 1125000,
+          first: { stone: 42000 },
+          repeat: { stone: 7200 },
+          first_essence: 200,
+          first_gear_min_quality: 3,
+        },
+      ],
+    };
+    const renderDetail = (clears, gearCount, maxBag = 40) => {
+      const hero = {
+        identity: 'loose',
+        realm: 6,
+        layer: 9,
+        steps: 50,
+        steps_open: true,
+        nodes: {
+          c5_epilogue: { clears: 1 },
+          gx_star_emperor: clears > 0 ? { clears } : undefined,
+        },
+        open: clears > 0 ? [] : ['gx_star_emperor'],
+        ready: {},
+        companions: [],
+        gear_bag: Array.from({ length: gearCount }, (_, index) => ({
+          id: index + 1,
+        })),
+        repeats_left: 10,
+      };
+      const panelInfo = { ...info, equip: { max_bag: maxBag } };
+      let renderer;
+      act(() => {
+        renderer = create(
+          wrap(
+            makeContext(),
+            <DungeonTextProvider>
+              <SectTextProvider>
+                <MapPanel
+                  info={panelInfo}
+                  hero={hero}
+                  now={1700000000}
+                  busy={false}
+                  selected='gx_star_emperor'
+                  nodeSheetOpen={true}
+                  onSelect={() => {}}
+                  onCloseNode={() => {}}
+                  onVisit={() => {}}
+                  onFight={() => {}}
+                  onStory={() => {}}
+                />
+              </SectTextProvider>
+            </DungeonTextProvider>,
+          ),
+        );
+      });
+      return renderer;
+    };
+
+    const oneSlot = renderDetail(0, 39);
+    const oneSlotText = JSON.stringify(oneSlot.toJSON());
+    expect(oneSlotText).toContain('器魂 +200');
+    expect(oneSlotText).toContain('保底灵宝或以上');
+    expect(oneSlotText).not.toContain('行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。');
+
+    const fullBag = renderDetail(0, 40);
+    expect(fullBag.root.findByProps({ 'data-testid': 'journey-first-clear-bag-warning' })).toBeTruthy();
+    expect(JSON.stringify(fullBag.toJSON())).toContain('行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。');
+    expect(fullBag.root.findByProps({ 'data-testid': 'wendao-sheet-close' })).toBeTruthy();
+
+    const customCapacity = renderDetail(0, 5, 5);
+    expect(customCapacity.root.findByProps({ 'data-testid': 'journey-first-clear-bag-warning' })).toBeTruthy();
+
+    const cleared = renderDetail(1, 40);
+    expect(() =>
+      cleared.root.findByProps({ 'data-testid': 'journey-first-clear-bag-warning' }),
+    ).toThrow();
+    const clearedText = JSON.stringify(cleared.toJSON());
+    expect(clearedText).not.toContain('保底灵宝或以上');
+    expect(clearedText).not.toContain('器魂 +200');
+  });
+
   test('MySparProfileCard 展示本人镜影战帖概况（境界、称号、法器评分、出战灵兽共鸣与出战配置）', () => {
     const t = (key, values = {}) =>
       key.replace(/{{(\w+)}}/g, (_, name) => String(values[name] ?? ''));

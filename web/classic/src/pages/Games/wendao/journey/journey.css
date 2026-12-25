@@ -1335,6 +1335,17 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.jn-first-clear-warning {
+  flex: 1 1 100%;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-red) 42%, transparent);
+  border-radius: 8px;
+  background: var(--wd-red-soft);
+  color: var(--wd-red);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+}
 .jn-lock {
   margin-right: auto;
   font-size: 12px;

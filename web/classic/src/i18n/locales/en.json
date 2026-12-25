@@ -7764,6 +7764,8 @@
     "已通过 {{n}} 次": "Cleared {{n}} times",
     "生命 ×{{hp}}% · 伤害 ×{{dmg}}%": "HP ×{{hp}}% · Damage ×{{dmg}}%",
     "首次奖励": "First-clear reward",
+    "保底{{quality}}或以上": "Guaranteed {{quality}} or higher",
+    "行囊已满，首通法器将自动熔炼为器魂。可先整理行囊再开战。": "Your gear bag is full. The first-clear gear will be automatically salvaged into essence. You can organize your bag before fighting.",
     "再次奖励": "Repeat reward",
     "修为 +{{n}}": "Cultivation +{{n}}",
     "功法三选一": "Pick 1 of 3 techniques",

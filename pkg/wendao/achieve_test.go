@@ -331,3 +331,64 @@ func TestGuixuSeaPrologueFlowAndIsolation(t *testing.T) {
 		})
 	}
 }
+
+func TestStarEmperorFirstClearOneSlotAndFullBag(t *testing.T) {
+	countFirstEssence := func(evs []Ev) int {
+		count := 0
+		for _, ev := range evs {
+			if ev.K == "hero_essence" && ev.N == StarEmperorFirstEssence {
+				count++
+			}
+		}
+		return count
+	}
+	prepare := func(t *testing.T, bagSize int) *Save {
+		t.Helper()
+		save := newHeroSave(t, dungeon.ClassWarrior)
+		h := save.Hero
+		h.Realm = MaxRealm
+		h.Nodes["gx_void_gate"] = &NodeRecord{Clears: 1}
+		h.GearBag = nil
+		h.Equipped = map[string]int{}
+		h.NextGear = 0
+		for i := 0; i < bagSize; i++ {
+			h.NextGear++
+			h.GearBag = append(h.GearBag, &Gear{
+				Id: h.NextGear, Slot: EquipRobe, Quality: 0, Realm: 0,
+				Base: GearAffix{Stat: "vigor", Val: 1},
+			})
+		}
+		return save
+	}
+
+	t.Run("one slot remains", func(t *testing.T) {
+		save := prepare(t, MaxGearBag-1)
+		h := save.Hero
+		essenceBefore := h.Essence
+		heroAct(t, save, HeroAction{Type: "fight", Node: StarEmperorID})
+		evs := winHeroBattle(t, save, 0)
+
+		require.Len(t, h.GearBag, MaxGearBag)
+		assert.Equal(t, essenceBefore+StarEmperorFirstEssence, h.Essence)
+		assert.True(t, hasEv(evs, "hero_gear_drop"))
+		assert.False(t, hasEv(evs, "hero_gear_overflow"))
+	})
+
+	t.Run("full bag salvages once", func(t *testing.T) {
+		save := prepare(t, MaxGearBag)
+		h := save.Hero
+		essenceBefore := h.Essence
+
+		heroAct(t, save, HeroAction{Type: "fight", Node: StarEmperorID})
+		first := winHeroBattle(t, save, 0)
+		require.Len(t, h.GearBag, MaxGearBag)
+		assert.Greater(t, h.Essence, essenceBefore+StarEmperorFirstEssence)
+		assert.True(t, hasEv(first, "hero_gear_overflow"))
+
+		heroAct(t, save, HeroAction{Type: "fight", Node: StarEmperorID})
+		second := winHeroBattle(t, save, 0)
+		assert.Len(t, h.GearBag, MaxGearBag)
+		assert.True(t, hasEv(second, "hero_gear_overflow"))
+		assert.Equal(t, 1, countFirstEssence(append(first, second...)))
+	})
+}
