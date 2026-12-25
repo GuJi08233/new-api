@@ -143,6 +143,10 @@ func actHero(c *gin.Context) {
 		return
 	}
 	action := input.HeroAction
+	if action.Type == "forge_temper" && strings.TrimSpace(action.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
 	if action.Type == "atlas_claim" && (action.Region == nil || strings.TrimSpace(action.RequestId) == "") {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return

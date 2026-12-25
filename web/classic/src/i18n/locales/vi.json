@@ -14122,6 +14122,17 @@
     "wendao.treeDew.fortune.jade_leaves": "Lá ngọc đón bình minh, gom về điềm lành tĩnh lặng.",
     "wendao.treeDew.fortune.clear_sky": "Sương trong rửa cành xưa, mở lối dưới trời xanh.",
     "wendao.treeDew.fortune.green_cloud": "Mây xanh che rễ, từng bước chăm nom đều kết trái.",
-    "wendao.treeDew.fortune.quiet_spring": "Suối lặng ngân dưới cây, đưa bình yên về với rễ."
+    "wendao.treeDew.fortune.quiet_spring": "Suối lặng ngân dưới cây, đưa bình yên về với rễ.",
+    "wendao.forgePity.title": "Cộng hưởng khí hồn",
+    "wendao.forgePity.rule": "Rèn được trang bị dưới bậc linh bảo thì cộng 1 điểm. Từ linh bảo trở lên, điểm trở về 0.",
+    "wendao.forgePity.ready": "Lần rèn tới chắc chắn cộng hưởng thiên hỏa",
+    "wendao.forgePity.guarantee": "Lần rèn tới chắc chắn nhận linh bảo hoặc tiên khí, sau đó điểm cộng hưởng về 0.",
+    "wendao.forgePity.free": "Làm nóng lò miễn phí mỗi ngày · Cộng hưởng +1",
+    "wendao.forgePity.capped": "Cộng hưởng đã đầy · Chỉ nhận nguyên liệu miễn phí",
+    "wendao.forgePity.reward": "Linh thạch +{{stone}} · Huyền thiết +{{ore}}",
+    "wendao.forgePity.temper": "Nhóm lửa làm nóng lò",
+    "wendao.forgePity.tempered": "Hôm nay đã làm nóng lò",
+    "wendao.forgePity.reset": "Đặt lại lúc 00:00 UTC mỗi ngày",
+    "wendao.forgePity.triggered": "Thiên hỏa cộng hưởng! Đã rèn được {{quality}}"
   }
 }

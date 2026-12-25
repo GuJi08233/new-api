@@ -13630,6 +13630,17 @@
     "wendao.treeDew.fortune.jade_leaves": "玉葉承曉光，靜聚一脈吉意。",
     "wendao.treeDew.fortune.clear_sky": "清露洗古枝，雲下自開一條路。",
     "wendao.treeDew.fortune.green_cloud": "青雲護根脈，勤潤一回便有回響。",
-    "wendao.treeDew.fortune.quiet_spring": "幽泉在樹下輕吟，根脈得此安寧。"
+    "wendao.treeDew.fortune.quiet_spring": "幽泉在樹下輕吟，根脈得此安寧。",
+    "wendao.forgePity.title": "器魂共鳴",
+    "wendao.forgePity.rule": "未鍛出靈寶或仙器時共鳴 +1，鍛出即歸零。",
+    "wendao.forgePity.ready": "下次必觸天火共鳴",
+    "wendao.forgePity.guarantee": "下一鍛必得靈寶或仙器，隨後共鳴歸零。",
+    "wendao.forgePity.free": "免費溫爐 · 共鳴 +1",
+    "wendao.forgePity.capped": "共鳴已滿 · 免費領材料",
+    "wendao.forgePity.reward": "靈石 +{{stone}} · 玄鐵 +{{ore}}",
+    "wendao.forgePity.temper": "每日引火溫爐",
+    "wendao.forgePity.tempered": "今日已溫爐",
+    "wendao.forgePity.reset": "每日 00:00 UTC 重置",
+    "wendao.forgePity.triggered": "天火共鳴！鍛出了{{quality}}"
   }
 }

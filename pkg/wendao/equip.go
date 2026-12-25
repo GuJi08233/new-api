@@ -390,11 +390,6 @@ func ForgeQualityOdds(forgeLevel int, catalyst string) [EquipQualities]int {
 	return odds
 }
 
-// forgeOdds 是器室预览和实际锻造共用的最终概率，先计入灵药，再按阴维脉福缘调整。
-func (h *Hero) forgeOdds(catalyst string) [EquipQualities]int {
-	return h.ApplyMeridianForgeLuck(ForgeQualityOdds(h.Cave[RoomForge], catalyst))
-}
-
 func gearBaseAffix(slot string, realm, quality int) GearAffix {
 	r := min(max(realm, 0), MaxRealm)
 	q := min(max(quality, 0), EquipQualities-1)
@@ -728,6 +723,9 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	h.NextGear++
 	g.Id = h.NextGear
 	h.GearBag = append(h.GearBag, g)
+	if h.settleForgePity(g.Quality) {
+		evs = append(evs, Ev{K: "hero_forge_resonance", N: g.Id, V: g.Quality})
+	}
 	return append(evs, Ev{K: "hero_gear_forge", S: g.Slot, N: g.Id, V: g.Quality}), nil
 }
 

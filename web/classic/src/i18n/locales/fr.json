@@ -13634,6 +13634,17 @@
     "wendao.treeDew.fortune.jade_leaves": "Les feuilles de jade captent l’aube et une douce chance.",
     "wendao.treeDew.fortune.clear_sky": "La rosée claire lave les branches anciennes et ouvre la voie.",
     "wendao.treeDew.fortune.green_cloud": "Les nuages verts veillent sur les racines, chaque soin porte ses fruits.",
-    "wendao.treeDew.fortune.quiet_spring": "Une source paisible chante sous l’arbre et apaise ses racines."
+    "wendao.treeDew.fortune.quiet_spring": "Une source paisible chante sous l’arbre et apaise ses racines.",
+    "wendao.forgePity.title": "Résonance de l’artefact",
+    "wendao.forgePity.rule": "Gagnez 1 point si la pièce est de rang inférieur à un trésor spirituel. Sinon, la jauge se vide.",
+    "wendao.forgePity.ready": "Feu céleste garanti à la prochaine forge",
+    "wendao.forgePity.guarantee": "La prochaine forge donne un trésor spirituel ou un artefact immortel et vide la jauge.",
+    "wendao.forgePity.free": "Préchauffage quotidien gratuit · Résonance +1",
+    "wendao.forgePity.capped": "Jauge pleine · Matériaux gratuits uniquement",
+    "wendao.forgePity.reward": "Pierres spirituelles +{{stone}} · Fer noir +{{ore}}",
+    "wendao.forgePity.temper": "Préchauffer la forge",
+    "wendao.forgePity.tempered": "Forge déjà chauffée",
+    "wendao.forgePity.reset": "Réinitialisation à 00:00 UTC chaque jour",
+    "wendao.forgePity.triggered": "Feu céleste ! Objet forgé · {{quality}}"
   }
 }

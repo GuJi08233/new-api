@@ -2523,3 +2523,51 @@ test('Spirit Tree Dew has matching seven-language keys and no Chinese leftovers'
     }
   }
 });
+
+test('器魂共鸣七语键完整、占位符一致，译文不残留中文', () => {
+  const prefix = 'wendao.forgePity.';
+  const keys = [
+    'title',
+    'rule',
+    'ready',
+    'guarantee',
+    'free',
+    'capped',
+    'reward',
+    'temper',
+    'tempered',
+    'reset',
+    'triggered',
+  ].map((name) => prefix + name);
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, context).not.toMatch(
+          /共鸣|灵宝|锻造|引火温炉|灵石|玄铁|鍛出|引火溫爐|歸零/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

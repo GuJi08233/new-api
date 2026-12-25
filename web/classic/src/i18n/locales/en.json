@@ -13748,6 +13748,17 @@
     "wendao.treeDew.fortune.clear_sky": "Clear dew washes the old branches, opening a road beneath the clouds.",
     "wendao.treeDew.fortune.green_cloud": "Green clouds shelter the roots, and every careful step bears fruit.",
     "wendao.treeDew.fortune.quiet_spring": "A quiet spring sings below the tree, bringing peace to the growing roots.",
-    "wendao.treeDew.title": "Spirit Tree Morning Dew"
+    "wendao.treeDew.title": "Spirit Tree Morning Dew",
+    "wendao.forgePity.title": "Artifact Resonance",
+    "wendao.forgePity.rule": "Forging below Spirit Treasure adds 1 point. Spirit Treasures and Immortal Artifacts reset the meter.",
+    "wendao.forgePity.ready": "Heavenly Fire guaranteed next",
+    "wendao.forgePity.guarantee": "Your next forge yields a Spirit Treasure or Immortal Artifact and resets the meter.",
+    "wendao.forgePity.free": "Free daily warm-up · +1 resonance",
+    "wendao.forgePity.capped": "Meter full · Free materials only",
+    "wendao.forgePity.reward": "Spirit Stones +{{stone}} · Dark Iron +{{ore}}",
+    "wendao.forgePity.temper": "Warm the forge",
+    "wendao.forgePity.tempered": "Warmed today",
+    "wendao.forgePity.reset": "Resets daily at 00:00 UTC",
+    "wendao.forgePity.triggered": "Heavenly Fire! Forged {{quality}}"
   }
 }

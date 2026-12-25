@@ -38,6 +38,7 @@ import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford, useSectText } from '../../sect/parts';
 import { activeModsList } from '../doufa/text';
+import ForgePityBar from '../journey/ForgePityBar';
 import {
   MAX_GEAR_ENHANCE,
   computeGearScore,
@@ -799,6 +800,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           {forge === 0 && (
             <p className='cv-hint'>{t('先在洞府开辟器室，才能锻造本命法器')}</p>
           )}
+          <ForgePityBar view={hero.forge_pity} busy={busy} act={act} />
           <div className='eq-slots-pick'>
             {equipRules.slots.map((slotKey) => {
               const Icon = SLOT_ICONS[slotKey] || Hammer;

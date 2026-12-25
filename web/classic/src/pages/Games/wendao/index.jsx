@@ -60,6 +60,7 @@ const CAVE_RESYNC_ON_REJECTION = new Set([
   'room',
   'build_room',
   'shake_spirit_tree',
+  'forge_temper',
   'claim_spark',
   'open_meridian',
   'reset_meridians',

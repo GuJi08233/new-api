@@ -8,6 +8,21 @@ import (
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
+// forgeOdds 是器室预览和实际锻造共用的最终概率，掉落仍独立使用 ForgeQualityOdds。
+func (h *Hero) forgeOdds(catalyst string) [EquipQualities]int {
+	odds := h.ApplyMeridianForgeLuck(ForgeQualityOdds(h.Cave[RoomForge], catalyst))
+	if h.ForgePity < ForgePityMax {
+		return odds
+	}
+	// 天火共鸣：将原灵宝概率的四分之一升为仙器，其余低阶概率全部升为灵宝。
+	// 先算灵药和经脉，再移权重，仍只掷一次。
+	shiftQualityOdds(&odds, forgeHighQuality, forgeHighQuality+1, odds[forgeHighQuality]/4)
+	for q := 0; q < forgeHighQuality; q++ {
+		shiftQualityOdds(&odds, q, forgeHighQuality, odds[q])
+	}
+	return odds
+}
+
 // 炼器：在洞府的器室里祭炼主角的法宝。法宝本身的效果不变，祭炼的每一级按法宝的路数另给一点加成，只有戴在身上的法宝
 // 才算：
 //   - 命(生命)：每级最大生命 +RefineHP。

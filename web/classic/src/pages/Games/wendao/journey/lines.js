@@ -68,6 +68,14 @@ export function heroEventLines(events, t, text, sectText) {
           }),
         );
         break;
+      case 'hero_forge_temper':
+        lines.push(t('wendao.forgePity.tempered'));
+        break;
+      case 'hero_forge_resonance':
+        lines.push(
+          t('wendao.forgePity.triggered', { quality: gearQualities[ev.v] }),
+        );
+        break;
       case 'hero_gear_drop':
         lines.push(
           t('获得{{quality}}{{slot}}', {

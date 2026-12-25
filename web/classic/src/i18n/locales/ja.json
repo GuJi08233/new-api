@@ -13594,6 +13594,17 @@
     "wendao.treeDew.fortune.jade_leaves": "翡翠の葉が暁を受け、静かな吉兆を集める。",
     "wendao.treeDew.fortune.clear_sky": "澄んだ露が古枝を洗い、雲の下に道を開く。",
     "wendao.treeDew.fortune.green_cloud": "青々しい雲が根を守り、手入れの一歩が実を結ぶ。",
-    "wendao.treeDew.fortune.quiet_spring": "静かな泉の歌が樹下に響き、根に安らぎを運ぶ。"
+    "wendao.treeDew.fortune.quiet_spring": "静かな泉の歌が樹下に響き、根に安らぎを運ぶ。",
+    "wendao.forgePity.title": "器魂の共鳴",
+    "wendao.forgePity.rule": "霊宝未満なら共鳴が1増え、霊宝か仙器が出るとゼロに戻ります。",
+    "wendao.forgePity.ready": "次の鍛造で天火共鳴が確定",
+    "wendao.forgePity.guarantee": "次の鍛造では必ず霊宝か仙器が出て、共鳴はゼロに戻ります。",
+    "wendao.forgePity.free": "無料で予熱 · 共鳴 +1",
+    "wendao.forgePity.capped": "共鳴は最大 · 素材のみ無料で獲得",
+    "wendao.forgePity.reward": "霊石を{{stone}}個・玄鉄を{{ore}}個",
+    "wendao.forgePity.temper": "今日の炉を温める",
+    "wendao.forgePity.tempered": "本日は予熱済み",
+    "wendao.forgePity.reset": "毎日 00:00 UTC にリセット",
+    "wendao.forgePity.triggered": "天火共鳴！{{quality}}を鍛造しました"
   }
 }

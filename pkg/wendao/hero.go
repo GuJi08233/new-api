@@ -97,6 +97,9 @@ type Hero struct {
 	Essence       int            `json:"essence,omitempty"`
 	AscendedGears int            `json:"ascended_gears,omitempty"`
 	Transmog      *TransmogState `json:"transmog,omitempty"`
+	// 只保存共鸣点数和最近一次免费温炉的 UTC 日期，旧档默认零点、未温炉。
+	ForgePity      int    `json:"fp,omitempty"`
+	ForgeTemperDay string `json:"ft,omitempty"`
 	// BuildPresets 是最多 3 套流派战斗配装方案(法器/武器/法术/灵兽)，没存过的格子为 nil，见 build_preset.go。
 	BuildPresets []*BuildPreset `json:"build_presets,omitempty"`
 	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，图鉴称号与成就碑道号共用 Title。
@@ -190,7 +193,7 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
-	// 求签、焚香、奇珍阁与活跃礼盒均须携带页面所见的记账日。
+	// 求签、焚香、奇珍阁与活跃礼盒须携带页面所见的记账日，温炉携带页面所见的 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	// 路引和试炼按页面所见周期校验；旧请求可省略周期，但满包熔炼必须明确确认。
 	ExpectedMonth   *string `json:"expected_month,omitempty"`
@@ -302,6 +305,7 @@ func (h *Hero) normalize() {
 	if h.GearBag == nil {
 		h.GearBag = []*Gear{}
 	}
+	h.ForgePity = min(max(h.ForgePity, 0), ForgePityMax)
 	if h.Equipped == nil {
 		h.Equipped = map[string]int{}
 	}
@@ -689,6 +693,19 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
+	var temper ForgePityView
+	if a.Type == "forge_temper" {
+		if _, err := time.Parse(time.DateOnly, a.ExpectedDay); err != nil {
+			return nil, ErrAction
+		}
+		temper = h.forgePityView(s, now)
+		if a.ExpectedDay != temper.Day || h.ForgeTemperDay > temper.Day || sv.dailyAheadOf(day) {
+			return nil, ErrStaleState
+		}
+		if temper.Tempered {
+			return nil, ErrUnavailable
+		}
+	}
 	if a.Type == "claim_activity_chest" {
 		if a.Tier == nil || a.ExpectedDay == "" {
 			return nil, ErrAction
@@ -796,6 +813,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.refine(s, a.Item)
 	case "transmog_unlock", "transmog_equip":
 		more, err = h.applyTransmog(s, a)
+	case "forge_temper":
+		more = h.temperForge(s, temper)
 	case "forge_gear":
 		more, err = h.forgeGear(s, a.Item, a.Option)
 		if err == nil {
@@ -1632,6 +1651,7 @@ type HeroView struct {
 	// 今日锻造实际消耗与各灵药对应的最终品质概率，空键表示不放灵药。
 	ForgeCost Cost                           `json:"forge_cost"`
 	ForgeOdds map[string][EquipQualities]int `json:"forge_odds"`
+	ForgePity ForgePityView                  `json:"forge_pity"`
 	// 本命法器行囊、四槽位穿戴、器魂、灵宝蜕仙次数、主激活五行套装、汇总加成与 3 套流派配装方案。
 	GearBag          []GearView     `json:"gear_bag"`
 	Equip            map[string]int `json:"equip"`
@@ -1775,7 +1795,8 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Elixirs: h.Elixirs, Buffs: h.Buffs, Mastery: h.Mastery, Tempered: h.Tempered, TemperCap: TemperCap(h.Realm),
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
-		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
+		ForgePity: h.forgePityView(s, now),
+		GearBag:   gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
 		AffixCodex: codex, Transmog: h.transmogView(codex),
 		BuildPresets:      buildPresets,
 		Arms:              h.ArmsView(),

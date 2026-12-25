@@ -71,6 +71,7 @@ import {
   getWeaponNames,
 } from '../doufa/text';
 import BuildWorkbench from './BuildWorkbench';
+import ForgePityBar from './ForgePityBar';
 import TransmogCodexPanel from './TransmogCodexPanel';
 import { getKeyText } from './text';
 
@@ -442,6 +443,7 @@ const Gear = ({
           )}
         </p>
 
+        <ForgePityBar view={hero.forge_pity} busy={busy} act={act} />
         <div className='eq-paperdoll' data-testid='gear-paperdoll'>
           {EQUIP_SLOTS.map((slotKey) => {
             const Icon = SLOT_ICONS[slotKey] || Gem;

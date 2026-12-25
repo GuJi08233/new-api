@@ -13654,6 +13654,17 @@
     "wendao.treeDew.fortune.jade_leaves": "Нефритовые листья ловят рассвет и тихую удачу.",
     "wendao.treeDew.fortune.clear_sky": "Чистая роса омывает старые ветви и открывает путь под небом.",
     "wendao.treeDew.fortune.green_cloud": "Зелёные облака укрывают корни, и забота приносит плоды.",
-    "wendao.treeDew.fortune.quiet_spring": "Тихий источник поёт под деревом и дарит корням покой."
+    "wendao.treeDew.fortune.quiet_spring": "Тихий источник поёт под деревом и дарит корням покой.",
+    "wendao.forgePity.title": "Резонанс артефакта",
+    "wendao.forgePity.rule": "Ковка ниже ранга духовного сокровища даёт 1 очко. Иначе шкала обнуляется.",
+    "wendao.forgePity.ready": "Небесный огонь при следующей ковке",
+    "wendao.forgePity.guarantee": "Следующая ковка даст духовное сокровище или бессмертный артефакт и обнулит шкалу.",
+    "wendao.forgePity.free": "Бесплатный ежедневный прогрев · Резонанс +1",
+    "wendao.forgePity.capped": "Шкала полна · Бесплатно только материалы",
+    "wendao.forgePity.reward": "Духовные камни +{{stone}} · Тёмное железо +{{ore}}",
+    "wendao.forgePity.temper": "Разогреть горн",
+    "wendao.forgePity.tempered": "Горн уже прогрет",
+    "wendao.forgePity.reset": "Сброс ежедневно в 00:00 UTC",
+    "wendao.forgePity.triggered": "Небесный огонь! Результат ковки · {{quality}}"
   }
 }

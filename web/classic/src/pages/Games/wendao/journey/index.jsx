@@ -396,6 +396,7 @@ const JourneyPage = () => {
             action === 'clear' ||
             action === 'flee' ||
             action === 'tower_jump' ||
+            action === 'forge_temper' ||
             action === 'claim_spark' ||
             action === 'claim_mastery_trial' ||
             action === 'trial' ||
