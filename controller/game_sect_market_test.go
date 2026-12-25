@@ -124,16 +124,19 @@ func TestSectMarketCommittedRefresh(t *testing.T) {
 	const callback = "market-view-fault"
 	fault := "listings"
 	require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
-		switch rows := tx.Statement.Dest.(type) {
+		if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); inTx {
+			return
+		}
+		switch row := tx.Statement.Dest.(type) {
 		case *[]model.WendaoListing:
 			if fault == "listings" {
 				tx.AddError(errors.New("listings unavailable"))
 			}
-		case *[]model.GameSave:
+		case *model.GameSave:
 			if fault == "save" {
 				tx.AddError(errors.New("save unavailable"))
-			} else if fault == "parse" && len(*rows) > 0 {
-				(*rows)[0].Data = "{"
+			} else if fault == "parse" && tx.RowsAffected > 0 {
+				row.Data = "{"
 			}
 		}
 	}))

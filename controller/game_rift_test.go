@@ -570,7 +570,10 @@ func TestWendaoRiftSettlementLootMatchesLockedSave(t *testing.T) {
 			var changed model.GameSave
 			const callback = "rift-concurrent-save"
 			require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
-				if _, preview := tx.Statement.Dest.(*[]model.GameSave); !preview || changed.UserId != 0 {
+				if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); inTx || changed.UserId != 0 {
+					return
+				}
+				if _, preview := tx.Statement.Dest.(*model.GameSave); !preview {
 					return
 				}
 				if tc.createHero {
