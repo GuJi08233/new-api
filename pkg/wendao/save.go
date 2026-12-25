@@ -45,8 +45,11 @@ const SaveKey = "wendao"
 // (Hero.BasinAt)、星渊榜与 40 项仙途图鉴；21 是问道六期：双神兵(日月双轮/降魔禅杖)与双绝学(万剑归宗/归墟星爆)
 // 参悟、归墟深海专属首领沧溟古鲲(leviathan)、洞府仙府洞天 5 主题(Hero.CaveTheme/CaveThemes)与批处理收丹喂兽、
 // 宗门苍穹远征(Sect.Expedition/ExpeditionClears)与弟子佩印(Disciple.Charm)、10 档免费月度通行证「问道路引」
-// (Hero.Road)与 44 项仙途图鉴；旧存档(0..20)零丢失平滑升级，新字段默认为空，22 及以上拒绝读取。
-const SaveSchema = 21
+// (Hero.Road)与 44 项仙途图鉴；22 是问道七期：合体新境(MaxRealm=6)与洞府 14 级上限、本命法器灵宝蜕仙
+// (Hero.AscendedGears)、归墟星宫第二幕(界外星门/太初星君)与天外星玉(star_jade)、宗门藏经楼自创秘卷
+// (Sect.Manuals)与 48 项仙途图鉴；旧存档(0..21)零丢失平滑升级，若在七期前已通关天外星宫(gx_throne)但尚未突破合体境，
+// 自动补发一枚天外星玉(star_jade)，23 及以上拒绝读取。
+const SaveSchema = 22
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")
@@ -150,8 +153,12 @@ func ParseSave(data string) (*Save, error) {
 			}
 		}
 		// 第 17 版为守阵古尊补发归墟星核：老存档在二期前已通关 gx_warden 且尚未突破至炼虚境时，自动补发一枚。
-		if oldSchema < 17 && save.Hero.Realm < MaxRealm && save.Hero.cleared("gx_warden") > 0 && save.Hero.Keys[BreakKeys[4]] == 0 {
+		if oldSchema < 17 && save.Hero.Realm < 5 && save.Hero.cleared("gx_warden") > 0 && save.Hero.Keys[BreakKeys[4]] == 0 {
 			save.Hero.Keys[BreakKeys[4]] = 1
+		}
+		// 第 22 版为天外星宫补发天外星玉：老存档在七期前已通关 gx_throne 且尚未突破至合体境时，自动补发一枚。
+		if oldSchema < 22 && save.Hero.Realm < MaxRealm && save.Hero.cleared("gx_throne") > 0 && save.Hero.Keys[BreakKeys[5]] == 0 {
+			save.Hero.Keys[BreakKeys[5]] = 1
 		}
 		// 第八版把历练换成斗法：旧战斗不能接着出牌，退还尚未使用的丹符，保留全部已取得的进度与养成。
 		if battle := save.Hero.Battle; battle != nil && battle.Fight == nil {

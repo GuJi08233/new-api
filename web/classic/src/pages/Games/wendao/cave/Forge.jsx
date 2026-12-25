@@ -226,12 +226,15 @@ export const GearEnchantSelector = ({
           data-testid={`${testIdPrefix}-enchant-cost-${gear.id}`}
         >
           {hasRareMap
-            ? t('消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×1（现有 {{have}}）', {
-                ess: needEss,
-                stone: needStone,
-                rare: rareName,
-                have: ownedRare,
-              })
+            ? t(
+                '消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×1（现有 {{have}}）',
+                {
+                  ess: needEss,
+                  stone: needStone,
+                  rare: rareName,
+                  have: ownedRare,
+                },
+              )
             : t('消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×1', {
                 ess: needEss,
                 stone: needStone,
@@ -275,7 +278,9 @@ export const GearInheritPanel = ({
   const stonePerLevel = equipRules?.inherit_stone_per_level ?? 50;
   const eligibleDonors = gearBag.filter(
     (g) =>
-      (g.enhance || 0) > 0 && !equippedIds.has(g.id) && !presetGearIds.has(g.id),
+      (g.enhance || 0) > 0 &&
+      !equippedIds.has(g.id) &&
+      !presetGearIds.has(g.id),
   );
   const eligibleTargets = gearBag.filter((tgt) =>
     eligibleDonors.some(
@@ -351,7 +356,9 @@ export const GearInheritPanel = ({
       ) : (
         <>
           <div className='flex flex-col gap-1'>
-            <span className='jn-muted text-xs'>{t('选择目标法器（接收强化）：')}</span>
+            <span className='jn-muted text-xs'>
+              {t('选择目标法器（接收强化）：')}
+            </span>
             <div className='eq-filters'>
               {eligibleTargets.map((g) => (
                 <button
@@ -522,6 +529,12 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
     setEnchantOpenId(null);
   };
 
+  const handleAscend = async (gearId) => {
+    const data = await act('ascend_gear', { index: gearId });
+    if (!data) return;
+    setReforgeFlash({ id: gearId, key: Date.now() });
+  };
+
   const handleDismantle = async (gearId) => {
     await act('dismantle_gear', { index: gearId });
   };
@@ -563,7 +576,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const oddsList = equipRules?.odds?.[catalyst] || [];
   const oddsLevelIdx = Math.max(
     0,
-    Math.min(forge || 1, oddsList.length || 10) - 1,
+    Math.min(forge || 1, oddsList.length || 14) - 1,
   );
   const currentOdds = oddsList[oddsLevelIdx] || [55, 33, 10, 2, 0];
 
@@ -916,6 +929,18 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                   forge >= 1 &&
                   essence >= (enhCost?.essence || 0) &&
                   canAfford(enhCost?.cost, res);
+                const canShowAscend = gear.quality === 3 && enh === maxEnhance;
+                const ascendEss = equipRules?.ascend_essence ?? 180;
+                const ascendStone = equipRules?.ascend_stone ?? 1200;
+                const ascendRare = equipRules?.ascend_rare || 'lotus';
+                const ascendRareCount = equipRules?.ascend_rare_count ?? 2;
+                const ownedAscendRare = rare?.[ascendRare] || 0;
+                const canAscend =
+                  canShowAscend &&
+                  forge >= 1 &&
+                  essence >= ascendEss &&
+                  (res?.stone || 0) >= ascendStone &&
+                  ownedAscendRare >= ascendRareCount;
                 const yieldEss = calcDismantleEssence(
                   gear,
                   equipRules,
@@ -1086,6 +1111,55 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                         {gear.enchant ? t('更换灵纹') : t('灵纹附魔')}
                       </Button>
                     </div>
+                    {canShowAscend && (
+                      <div
+                        className='mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2'
+                        style={{
+                          borderColor: 'rgba(217, 119, 6, 0.45)',
+                          background:
+                            'linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(234, 88, 12, 0.08))',
+                        }}
+                        data-testid={`ascend-gear-bar-${gear.id}`}
+                      >
+                        <div className='flex flex-col gap-0.5 text-xs'>
+                          <strong className='inline-flex items-center gap-1'>
+                            <Flame size={12} aria-hidden />
+                            {t(
+                              '灵宝蜕仙 → 仙器（保留 +5 强化、灵纹与词条，主属性升至仙器阶并{{bonus}}）',
+                              {
+                                bonus:
+                                  affixes.length < 3
+                                    ? t('新增 1 条仙器词条')
+                                    : t('最低词条进阶 +1 档'),
+                              },
+                            )}
+                          </strong>
+                          <span className='jn-muted na-tabular-nums'>
+                            {t(
+                              '消耗：器魂 {{ess}} · 灵石 {{stone}} · {{rare}} ×{{cnt}}（现有 {{have}}）',
+                              {
+                                ess: ascendEss,
+                                stone: ascendStone,
+                                rare: sectText.rares[ascendRare] || t('七彩莲'),
+                                cnt: ascendRareCount,
+                                have: ownedAscendRare,
+                              },
+                            )}
+                          </span>
+                        </div>
+                        <Button
+                          size='small'
+                          theme='solid'
+                          type='warning'
+                          icon={<Sparkles size={12} />}
+                          data-testid={`ascend-gear-${gear.id}`}
+                          disabled={busy || !canAscend}
+                          onClick={() => handleAscend(gear.id)}
+                        >
+                          {t('灵宝蜕仙')}
+                        </Button>
+                      </div>
+                    )}
                     {enchantOpenId === gear.id && (
                       <GearEnchantSelector
                         gear={gear}

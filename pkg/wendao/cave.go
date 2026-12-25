@@ -15,8 +15,8 @@ const (
 	RoomSpring  = "spring"
 	RoomFurnace = "furnace"
 	RoomForge   = "forge"
-	// MaxRoomLevel 是洞府每间屋子的最高等级(炼虚境解锁 11-12 级)。
-	MaxRoomLevel = 12
+	// MaxRoomLevel 是洞府每间屋子的最高等级(合体境解锁 13-14 级)。
+	MaxRoomLevel = 14
 	// quietCultivate 是静室每级让主角闭关快多少，springHP 是灵泉每级多几点最大生命。
 	quietCultivate = 0.06
 	springHP       = 3
@@ -52,7 +52,7 @@ func RoomCost(room string, level int) Cost {
 	return spec.Base.scale(math.Pow(spec.Growth, float64(level-1)))
 }
 
-// RoomCap 是主角在某个境界能把洞府的屋子建到几级：炼气 2 级，每高一个境界多两级，炼虚到顶(12 级)。
+// RoomCap 是主角在某个境界能把洞府的屋子建到几级：炼气 2 级，每高一个境界多两级，合体到顶(14 级)。
 func RoomCap(realm int) int { return min(2*(realm+1), MaxRoomLevel) }
 
 // buildRoom 花宗门的资源把洞府的一间屋子扩建一级。

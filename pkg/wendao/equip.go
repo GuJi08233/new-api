@@ -38,6 +38,11 @@ const (
 	EnchantScoreBonus = 18
 	// InheritStonePerLevel 是灵韵继承按供体强化等级收取的灵石单价(50 × 供体强化等级)。
 	InheritStonePerLevel = 50
+	// AscendEssenceCost、AscendStoneCost、AscendRareKey、AscendRareCount 是灵宝蜕仙(+5 灵宝升为仙器)的固定花费(零游戏币)。
+	AscendEssenceCost = 180
+	AscendStoneCost   = 1200
+	AscendRareKey     = RareLotus
+	AscendRareCount   = 2
 )
 
 // EquipSlots 是四处法器槽位，按页面展示顺序。
@@ -79,7 +84,7 @@ type GearAffix struct {
 	Val  int    `json:"val"`
 }
 
-// Gear 是一件本命法器：Slot 槽位、Quality 品质(0-4)、Element 五行套装(0-4)、Realm 锻造或掉落时的境界阶(0-5)、Enhance 注灵强化等级(0-5)、Enchant 灵纹附魔标识。
+// Gear 是一件本命法器：Slot 槽位、Quality 品质(0-4)、Element 五行套装(0-4)、Realm 锻造或掉落时的境界阶(0-6)、Enhance 注灵强化等级(0-5)、Enchant 灵纹附魔标识。
 type Gear struct {
 	Id      int         `json:"id"`
 	Slot    string      `json:"slot"`
@@ -160,6 +165,10 @@ type EquipRules struct {
 	EnchantScore         int                              `json:"enchant_score"`
 	Enchants             []GearEnchantRule                `json:"enchants"`
 	InheritStonePerLevel int                              `json:"inherit_stone_per_level"`
+	AscendEssence        int                              `json:"ascend_essence"`
+	AscendStone          int                              `json:"ascend_stone"`
+	AscendRare           string                           `json:"ascend_rare"`
+	AscendRareCount      int                              `json:"ascend_rare_count"`
 }
 
 // equipSetRules 是五行套装(0 金、1 木、2 水、3 火、4 土)的 2 件与 4 件加成。
@@ -172,7 +181,7 @@ var equipSetRules = [Elements]EquipSetRule{
 }
 
 var (
-	forgeGearCosts     = []Cost{{Stone: 120, Ore: 60}, {Stone: 220, Ore: 110}, {Stone: 380, Ore: 190}, {Stone: 620, Ore: 310}, {Stone: 960, Ore: 480}, {Stone: 1500, Ore: 750}}
+	forgeGearCosts     = []Cost{{Stone: 120, Ore: 60}, {Stone: 220, Ore: 110}, {Stone: 380, Ore: 190}, {Stone: 620, Ore: 310}, {Stone: 960, Ore: 480}, {Stone: 1500, Ore: 750}, {Stone: 2400, Ore: 1200}}
 	reforgeEssence     = [EquipQualities]int{10, 20, 35, 60, 100}
 	reforgeStone       = [EquipQualities]int{60, 120, 220, 380, 600}
 	dismantleEssence   = [EquipQualities]int{8, 18, 35, 70, 140}
@@ -367,7 +376,7 @@ func gearBaseAffix(slot string, realm, quality int) GearAffix {
 	}
 }
 
-func rollGearAffixesExcluding(rng *Rng, realm, quality, count int, excludeStat string) []GearAffix {
+func rollGearAffixesExcludingStats(rng *Rng, realm, quality, count int, excludeStats []string) []GearAffix {
 	r := min(max(realm, 0), MaxRealm)
 	q := min(max(quality, 0), EquipQualities-1)
 	if count <= 0 {
@@ -377,7 +386,7 @@ func rollGearAffixesExcluding(rng *Rng, realm, quality, count int, excludeStat s
 	candidates := make([]affixSpec, 0, len(gearAffixPool))
 	weights := make([]int, 0, len(gearAffixPool))
 	for _, spec := range gearAffixPool {
-		if q < spec.minQual || (excludeStat != "" && spec.stat == excludeStat) {
+		if q < spec.minQual || slices.Contains(excludeStats, spec.stat) {
 			continue
 		}
 		candidates = append(candidates, spec)
@@ -394,6 +403,13 @@ func rollGearAffixesExcluding(rng *Rng, realm, quality, count int, excludeStat s
 		weights = slices.Delete(weights, idx, idx+1)
 	}
 	return affixes
+}
+
+func rollGearAffixesExcluding(rng *Rng, realm, quality, count int, excludeStat string) []GearAffix {
+	if excludeStat == "" {
+		return rollGearAffixesExcludingStats(rng, realm, quality, count, nil)
+	}
+	return rollGearAffixesExcludingStats(rng, realm, quality, count, []string{excludeStat})
 }
 
 func rollGearAffixes(rng *Rng, realm, quality int) []GearAffix {
@@ -933,6 +949,112 @@ func (h *Hero) batchDismantleGear(s *Sect, maxGrade int) ([]Ev, error) {
 	return append(evs, s.gain(totalRefund)...), nil
 }
 
+// ascendGear 在器室将一件 +5 灵宝(Quality == 3 && Enhance == 5)蜕变为真正的仙器(Quality = 4)；
+// 消耗 180 器魂、1200 灵石与 2 份七彩莲(零游戏币)，保留槽位、五行、+5 强化、灵纹附魔与既有词条，主属性升至仙器阶，
+// 副词条不足 3 条时额外掷出 1 条不重复仙器副词条，已有 3 条时将评分最低的一条词条进阶 +1 档。
+func (h *Hero) ascendGear(s *Sect, id int) ([]Ev, error) {
+	if h.Cave[RoomForge] < 1 {
+		return nil, ErrUnavailable
+	}
+	_, g := h.gearByID(id)
+	if g == nil {
+		return nil, ErrAction
+	}
+	if g.Quality != 3 || g.Enhance != MaxGearEnhance {
+		return nil, ErrUnavailable
+	}
+	if h.Essence < AscendEssenceCost || s.Res.Stone < AscendStoneCost || s.Rare[AscendRareKey] < AscendRareCount {
+		return nil, ErrCost
+	}
+	if err := s.pay(Cost{Stone: AscendStoneCost}); err != nil {
+		return nil, err
+	}
+	h.Essence -= AscendEssenceCost
+	s.Rare[AscendRareKey] -= AscendRareCount
+	if s.Rare[AscendRareKey] == 0 {
+		delete(s.Rare, AscendRareKey)
+	}
+
+	g.Quality = 4
+	immortalBase := gearBaseAffix(g.Slot, g.Realm, 4)
+	if g.Base.Stat == "" || g.Base.Stat == immortalBase.Stat {
+		g.Base = GearAffix{Stat: immortalBase.Stat, Val: max(g.Base.Val, immortalBase.Val)}
+	} else {
+		g.Base.Val = max(g.Base.Val, immortalBase.Val)
+	}
+
+	if len(g.Affixes) < 3 {
+		existing := make([]string, 0, len(g.Affixes))
+		for _, af := range g.Affixes {
+			existing = append(existing, af.Stat)
+		}
+		bonus := rollGearAffixesExcludingStats(&s.Rng, g.Realm, 4, 1, existing)
+		if len(bonus) > 0 {
+			g.Affixes = append(g.Affixes, bonus[0])
+		}
+	} else {
+		minIdx := 0
+		minScore := affixScore(g.Affixes[0], 0)
+		for i := 1; i < len(g.Affixes); i++ {
+			if sc := affixScore(g.Affixes[i], 0); sc < minScore {
+				minScore = sc
+				minIdx = i
+			}
+		}
+		target := &g.Affixes[minIdx]
+		r := min(max(g.Realm, 0), MaxRealm)
+		upgraded := false
+		for _, spec := range gearAffixPool {
+			if spec.stat == target.Stat {
+				_, hi3 := spec.roll(r, 3)
+				lo4, hi4 := spec.roll(r, 4)
+				step := max(hi4-hi3, 1)
+				target.Val = max(target.Val+step, lo4)
+				upgraded = true
+				break
+			}
+		}
+		if !upgraded {
+			target.Val++
+		}
+	}
+
+	h.AscendedGears++
+	return []Ev{
+		{K: "res", S: "stone", N: -AscendStoneCost},
+		{K: "hero_essence", N: -AscendEssenceCost},
+		{K: "rare", S: AscendRareKey, N: -AscendRareCount},
+		{K: "gear_ascend", S: g.Slot, N: g.Id, V: g.Quality},
+	}, nil
+}
+
+// RollGuaranteedGearDrop 必定掉落一件不低于 minQuality 品质的本命法器(如太初星君首通必掉灵宝/仙器)；行囊满时自动熔炼为器魂。
+func (h *Hero) RollGuaranteedGearDrop(s *Sect, realm, minQuality int) []Ev {
+	if h == nil || s == nil {
+		return nil
+	}
+	r := min(max(realm, 0), MaxRealm)
+	minQ := min(max(minQuality, 0), EquipQualities-1)
+	level := min(max(r*2+2, 1), MaxRoomLevel)
+	odds := ForgeQualityOdds(level, RareLotus)
+	quality := max(pickWeighted(&s.Rng, odds[:]), minQ)
+	slot := EquipSlots[s.Rng.Intn(len(EquipSlots))]
+	g := rollGear(&s.Rng, slot, r, quality)
+
+	if len(h.GearBag) >= MaxGearBag {
+		essence, _ := DismantleYield(g)
+		h.Essence += essence
+		return []Ev{
+			{K: "hero_gear_overflow", S: g.Slot, N: essence, V: g.Quality},
+			{K: "hero_essence", N: essence},
+		}
+	}
+	h.NextGear++
+	g.Id = h.NextGear
+	h.GearBag = append(h.GearBag, g)
+	return []Ev{{K: "hero_gear_drop", S: g.Slot, N: g.Id, V: g.Quality}}
+}
+
 // RollGearDrop 在战胜强敌、首领、周天试炼或问心阶后按档位抽取法器掉落；行囊满时自动熔炼为器魂，绝不报错。
 func (h *Hero) RollGearDrop(s *Sect, realm int, tier string) []Ev {
 	if h == nil || s == nil {
@@ -1027,5 +1149,9 @@ func EquipRulesOf() EquipRules {
 		EnchantScore:         EnchantScoreBonus,
 		Enchants:             slices.Clone(GearEnchants),
 		InheritStonePerLevel: InheritStonePerLevel,
+		AscendEssence:        AscendEssenceCost,
+		AscendStone:          AscendStoneCost,
+		AscendRare:           AscendRareKey,
+		AscendRareCount:      AscendRareCount,
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
 
-// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 44 项服务端核验里程碑。
+// 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 48 项服务端核验里程碑。
 // 每项里程碑直接根据 Save 实时状态判定进度与达成状态，领取只发放游戏内修行资源、丹药、灵药或器魂，绝不发游戏币；
 // 关键里程碑在领取后解锁可佩戴称号(Hero.Title)。
 
@@ -71,9 +71,9 @@ type AchieveRules struct {
 	Specs      []AchieveSpec `json:"specs"`
 }
 
-// achieveSpecs 是全部 44 项仙途图鉴里程碑：历练 13、洞府 13、世界 6、宗门 8、秘境 4。
+// achieveSpecs 是全部 48 项仙途图鉴里程碑：历练 15、洞府 15、世界 6、宗门 8、秘境 4。
 var achieveSpecs = []AchieveSpec{
-	// —— 历练 (13) ——
+	// —— 历练 (15) ——
 	{
 		Id: "j_first_win", Category: AchieveCatJourney,
 		Reward: Cost{Stone: 120, Herb: 60},
@@ -150,9 +150,9 @@ var achieveSpecs = []AchieveSpec{
 		Title:   "void_ascender",
 		eval: func(sv *Save) (int, int) {
 			if sv.Hero == nil {
-				return 0, MaxRealm
+				return 0, 5
 			}
-			return min(sv.Hero.Realm, MaxRealm), MaxRealm
+			return min(sv.Hero.Realm, 5), 5
 		},
 	},
 	{
@@ -213,8 +213,31 @@ var achieveSpecs = []AchieveSpec{
 			return boolInt(sv.Hero != nil && sv.Hero.cleared("gx_leviathan") > 0), 1
 		},
 	},
+	{
+		Id: "body_merge", Category: AchieveCatJourney,
+		Reward:  Cost{Stone: 10000, Herb: 4000, Ore: 4000, Rep: 500},
+		Pills:   map[string]int{PillMarrow: 2},
+		Essence: 200,
+		Title:   "body_sovereign",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, MaxRealm
+			}
+			return min(sv.Hero.Realm, MaxRealm), MaxRealm
+		},
+	},
+	{
+		Id: "star_emperor", Category: AchieveCatJourney,
+		Reward:  Cost{Stone: 12000, Herb: 4500, Ore: 4500, Rep: 600},
+		Rare:    map[string]int{RareLotus: 2},
+		Essence: 240,
+		Title:   "primordial_dao",
+		eval: func(sv *Save) (int, int) {
+			return boolInt(sv.Hero != nil && sv.Hero.cleared("gx_star_emperor") > 0), 1
+		},
+	},
 
-	// —— 洞府 (13) ——
+	// —— 洞府 (15) ——
 	{
 		Id: "c_forge_spirit", Category: AchieveCatCave,
 		Reward:  Cost{Stone: 500, Ore: 300},
@@ -414,6 +437,31 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 3
 			}
 			return min(sv.Hero.UnlockedCaveThemeCount(), 3), 3
+		},
+	},
+	{
+		Id: "gear_ascend", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 3600, Ore: 1800},
+		Rare:    map[string]int{RareLotus: 1},
+		Essence: 180,
+		Title:   "immortal_forger",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 1
+			}
+			return min(sv.Hero.AscendedGears, 1), 1
+		},
+	},
+	{
+		Id: "cave_realm_cap", Category: AchieveCatCave,
+		Reward:  Cost{Stone: 5000, Herb: 2000, Ore: 2000, Rep: 250},
+		Essence: 160,
+		Title:   "sanctum_apex",
+		eval: func(sv *Save) (int, int) {
+			if sv.Hero == nil {
+				return 0, 50
+			}
+			return min(sv.Hero.CaveTotalLevels(), 50), 50
 		},
 	},
 
@@ -680,7 +728,7 @@ func bestRiftFloors(sv *Save) int {
 	return best / doufa.FloorSteps
 }
 
-// AchieveRulesOf 返回 44 项图鉴规则供前端读取。
+// AchieveRulesOf 返回 48 项图鉴规则供前端读取。
 func AchieveRulesOf() AchieveRules {
 	specs := make([]AchieveSpec, len(achieveSpecs))
 	copy(specs, achieveSpecs)
@@ -690,7 +738,7 @@ func AchieveRulesOf() AchieveRules {
 	}
 }
 
-// AchieveView 按当前存档状态核验全部 44 项图鉴进度、可领数量与已解锁称号。
+// AchieveView 按当前存档状态核验全部 48 项图鉴进度、可领数量与已解锁称号。
 func AchieveView(sv *Save) *AchieveOverview {
 	if sv == nil {
 		return &AchieveOverview{Total: len(achieveSpecs), Titles: []string{}, Items: []AchieveItemView{}}

@@ -728,3 +728,125 @@ func TestEquipInheritGearAndProtection(t *testing.T) {
 	require.NoError(t, save.Admit("req-inherit-1", sum, 100))
 	assert.ErrorIs(t, save.Admit("req-inherit-1", sum, 101), ErrReplayed)
 }
+
+func TestEquipAscendGearSpiritToImmortal(t *testing.T) {
+	rules := EquipRulesOf()
+	assert.Equal(t, AscendEssenceCost, rules.AscendEssence)
+	assert.Equal(t, AscendStoneCost, rules.AscendStone)
+	assert.Equal(t, AscendRareKey, rules.AscendRare)
+	assert.Equal(t, AscendRareCount, rules.AscendRareCount)
+	assert.Equal(t, Cost{Stone: 2400, Ore: 1200}, ForgeGearCost(MaxRealm))
+	require.Len(t, rules.ForgeCosts, MaxRealm+1)
+
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	s, h := save.Sect, save.Hero
+	s.Res = Cost{Stone: 10000, Herb: 1000, Ore: 5000}
+	s.Rare[RareLotus] = 6
+	h.Essence = 1000
+
+	// Eligible +5 Spirit gear with 2 affixes -> adds 1 bonus unique affix on ascension.
+	g2Affix := &Gear{
+		Id: 1, Slot: EquipWeaponCharm, Quality: 3, Element: 2, Realm: 5, Enhance: MaxGearEnhance, Enchant: "edge",
+		Base:    gearBaseAffix(EquipWeaponCharm, 5, 3),
+		Affixes: []GearAffix{{Stat: "haste", Val: 10}, {Stat: "pierce", Val: 1}},
+	}
+	// Eligible +5 Spirit gear with 3 affixes -> upgrades lowest affix by +1 tier.
+	g3Affix := &Gear{
+		Id: 2, Slot: EquipRobe, Quality: 3, Element: 4, Realm: 6, Enhance: MaxGearEnhance, Enchant: "guard",
+		Base: gearBaseAffix(EquipRobe, 6, 3),
+		Affixes: []GearAffix{
+			{Stat: "vigor", Val: 30},
+			{Stat: "speed", Val: 8},
+			{Stat: "pierce", Val: 1},
+		},
+	}
+	// Ineligible: Spirit +4, Immortal +5, Rare +5.
+	gNotMax := &Gear{Id: 3, Slot: EquipBoots, Quality: 3, Element: 0, Realm: 5, Enhance: 4, Base: gearBaseAffix(EquipBoots, 5, 3)}
+	gImmortal := &Gear{Id: 4, Slot: EquipBoots, Quality: 4, Element: 0, Realm: 5, Enhance: 5, Base: gearBaseAffix(EquipBoots, 5, 4)}
+	gRare := &Gear{Id: 5, Slot: EquipPendant, Quality: 2, Element: 1, Realm: 5, Enhance: 5, Base: gearBaseAffix(EquipPendant, 5, 2)}
+	h.GearBag = []*Gear{g2Affix, g3Affix, gNotMax, gImmortal, gRare}
+	h.NextGear = 5
+	h.Equipped[EquipWeaponCharm] = 1
+
+	// Forge level 0 -> ErrUnavailable.
+	_, err := save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	h.Cave[RoomForge] = 1
+	// Unknown ID -> ErrAction.
+	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 999}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrAction)
+	// Ineligible pieces -> ErrUnavailable.
+	for _, badID := range []int{3, 4, 5} {
+		_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: badID}, 0, "d1", 0)
+		assert.ErrorIs(t, err, ErrUnavailable, "gear id=%d should not be ascendable", badID)
+	}
+
+	// Missing Essence / Stone / Lotus -> ErrCost without mutating state.
+	h.Essence = AscendEssenceCost - 1
+	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	h.Essence = 1000
+	s.Res.Stone = AscendStoneCost - 1
+	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	s.Res.Stone = 10000
+	s.Rare[RareLotus] = AscendRareCount - 1
+	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, 3, g2Affix.Quality)
+	assert.Zero(t, h.AscendedGears)
+
+	// Ascend g2Affix (2 affixes -> 3 affixes, Quality 3 -> 4, base scaled, slot/element/enhance/enchant preserved).
+	s.Rare[RareLotus] = 5
+	scoreBefore1 := g2Affix.Score()
+	baseBefore1 := g2Affix.Base.Val
+	evs := heroAct(t, save, HeroAction{Type: "ascend_gear", Index: 1})
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: -AscendStoneCost})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: -AscendEssenceCost})
+	assert.Contains(t, evs, Ev{K: "rare", S: AscendRareKey, N: -AscendRareCount})
+	assert.Contains(t, evs, Ev{K: "gear_ascend", S: EquipWeaponCharm, N: 1, V: 4})
+	assert.Equal(t, 4, g2Affix.Quality)
+	assert.Equal(t, EquipWeaponCharm, g2Affix.Slot)
+	assert.Equal(t, 2, g2Affix.Element)
+	assert.Equal(t, MaxGearEnhance, g2Affix.Enhance)
+	assert.Equal(t, "edge", g2Affix.Enchant)
+	assert.Equal(t, gearBaseAffix(EquipWeaponCharm, 5, 4), g2Affix.Base)
+	assert.Greater(t, g2Affix.Base.Val, baseBefore1)
+	require.Len(t, g2Affix.Affixes, 3)
+	assert.Equal(t, GearAffix{Stat: "haste", Val: 10}, g2Affix.Affixes[0])
+	assert.Equal(t, GearAffix{Stat: "pierce", Val: 1}, g2Affix.Affixes[1])
+	assert.NotEqual(t, "haste", g2Affix.Affixes[2].Stat)
+	assert.NotEqual(t, "pierce", g2Affix.Affixes[2].Stat)
+	assert.Greater(t, g2Affix.Score(), scoreBefore1)
+	assert.Equal(t, 1, h.AscendedGears)
+	assert.Equal(t, 1000-AscendEssenceCost, h.Essence)
+	assert.Equal(t, 10000-AscendStoneCost, s.Res.Stone)
+	assert.Equal(t, 3, s.Rare[RareLotus])
+
+	// Cannot ascend the same piece twice (it is now Quality 4).
+	_, err = save.HeroApply(HeroAction{Type: "ascend_gear", Index: 1}, 0, "d1", 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+
+	// Ascend g3Affix (already 3 affixes -> lowest affix speed=8 (score 24 < pierce 25 < vigor 30) upgraded by +1 tier).
+	scoreBefore2 := g3Affix.Score()
+	speedBefore := g3Affix.Affixes[1].Val
+	evs = heroAct(t, save, HeroAction{Type: "ascend_gear", Index: 2})
+	assert.Contains(t, evs, Ev{K: "gear_ascend", S: EquipRobe, N: 2, V: 4})
+	assert.Equal(t, 4, g3Affix.Quality)
+	assert.Equal(t, gearBaseAffix(EquipRobe, 6, 4), g3Affix.Base)
+	assert.Equal(t, "guard", g3Affix.Enchant)
+	require.Len(t, g3Affix.Affixes, 3)
+	assert.Greater(t, g3Affix.Affixes[1].Val, speedBefore, "lowest affix upgraded by +1 tier")
+	assert.Greater(t, g3Affix.Score(), scoreBefore2)
+	assert.Equal(t, 2, h.AscendedGears)
+	assert.Equal(t, 2, h.View(s, 0, "d1").AscendedGears)
+
+	// Ascended gear stays valid inside doufa.New and never leaks into Nine-Abyss Rift.
+	setup := h.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, MaxRealm)
+	_, err = doufa.New(1, setup)
+	require.NoError(t, err)
+	run, err := doufa.NewRun(1, dungeon.ClassWarrior, nil)
+	require.NoError(t, err)
+	assert.Equal(t, doufa.Mods{}, run.Mods())
+}

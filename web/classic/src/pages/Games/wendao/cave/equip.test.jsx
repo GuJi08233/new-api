@@ -1324,6 +1324,104 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     });
   });
 
+  test('Forge 洗练熔炼栏为 +5 灵宝展示「灵宝蜕仙」预览与按钮，支持触发 ascend_gear', async () => {
+    const actFn = mock(() => Promise.resolve({ events: [] }));
+    const info = makeEquipInfo();
+    info.equip.ascend_essence = 180;
+    info.equip.ascend_stone = 1200;
+    info.equip.ascend_rare = 'lotus';
+    info.equip.ascend_rare_count = 2;
+
+    const spiritMax = {
+      id: 11,
+      slot: 'weapon_charm',
+      quality: 3,
+      element: 0,
+      realm: 5,
+      enhance: 5,
+      enchant: 'edge',
+      score: 420,
+      base: { stat: 'damage', val: 31 },
+      affixes: [
+        { stat: 'haste', val: 8 },
+        { stat: 'pierce', val: 1 },
+      ],
+    };
+    const spiritLow = {
+      id: 12,
+      slot: 'robe',
+      quality: 3,
+      element: 1,
+      realm: 5,
+      enhance: 4,
+      score: 300,
+      base: { stat: 'vigor', val: 80 },
+      affixes: [{ stat: 'ward', val: 1 }],
+    };
+    const immortalMax = {
+      id: 13,
+      slot: 'boots',
+      quality: 4,
+      element: 2,
+      realm: 6,
+      enhance: 5,
+      score: 520,
+      base: { stat: 'speed', val: 28 },
+      affixes: [{ stat: 'dodge', val: 10 }],
+    };
+    const hero = {
+      ...makeGearHero(),
+      realm: 6,
+      cave: { forge: 14 },
+      essence: 300,
+      gear_bag: [spiritMax, spiritLow, immortalMax],
+      equip: { weapon_charm: 11 },
+    };
+
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Forge
+            info={info}
+            hero={hero}
+            res={{ stone: 2000, ore: 1000, herb: 500 }}
+            rare={{ lotus: 3 }}
+            busy={false}
+            act={actFn}
+          />,
+        ),
+      );
+    });
+
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'forge-tab-reforge' })
+        .props.onClick();
+    });
+
+    // 仅 +5 灵宝显示灵宝蜕仙条，+4 灵宝与仙器均不显示
+    const ascendBar = rendered.root.findByProps({
+      'data-testid': 'ascend-gear-bar-11',
+    });
+    expect(textOf(ascendBar)).toContain('灵宝蜕仙');
+    expect(textOf(ascendBar)).toContain('180');
+    expect(textOf(ascendBar)).toContain('1200');
+    expect(textOf(ascendBar)).toContain('七彩莲');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'ascend-gear-bar-12' }),
+    ).toHaveLength(0);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'ascend-gear-bar-13' }),
+    ).toHaveLength(0);
+
+    await act(async () => {
+      await rendered.root
+        .findByProps({ 'data-testid': 'ascend-gear-11' })
+        .props.onClick();
+    });
+    expect(actFn).toHaveBeenCalledWith('ascend_gear', { index: 11 });
+  });
+
   test('万宝阁器魂(essence)归入资源分类并展示正确中文名', async () => {
     const { goodsCategory } = await import('../../sect/Market');
     const { goodsName } = await import('../../sect/parts');

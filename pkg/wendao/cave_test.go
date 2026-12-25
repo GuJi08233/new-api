@@ -24,8 +24,8 @@ func TestCaveRoomsFollowRealm(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable, "炼气只能建到 2 级")
 
 	h.Realm = MaxRealm
-	assert.Equal(t, 12, MaxRoomLevel)
-	assert.Equal(t, 12, RoomCap(MaxRealm))
+	assert.Equal(t, 14, MaxRoomLevel)
+	assert.Equal(t, 14, RoomCap(MaxRealm))
 	for range MaxRoomLevel - 2 {
 		heroAct(t, save, HeroAction{Type: "room", Item: RoomQuiet})
 	}

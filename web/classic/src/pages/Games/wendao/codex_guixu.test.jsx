@@ -244,7 +244,7 @@ afterEach(() => {
 });
 
 const makeAchieveOverview = () => ({
-  total: 44,
+  total: 48,
   done: 3,
   claimed: 1,
   unclaimed: 2,
@@ -632,6 +632,30 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
           first: { stone: 26000 },
           repeat: {},
         },
+        {
+          id: 'gx_void_gate',
+          chapter: 6,
+          kind: 'elite',
+          side: 'guixu_sea',
+          requires: ['gx_throne'],
+          enemies: ['abyss_guard', 'void_walker', 'soul_lord'],
+          scale: [148, 130],
+          exp: 450000,
+          first: { stone: 18000 },
+          repeat: {},
+        },
+        {
+          id: 'gx_star_emperor',
+          chapter: 6,
+          kind: 'boss',
+          side: 'guixu_sea',
+          requires: ['gx_void_gate'],
+          enemies: ['array_warden'],
+          scale: [138, 115],
+          exp: 1125000,
+          first: { stone: 42000 },
+          repeat: {},
+        },
       ],
     };
     const hero = {
@@ -692,7 +716,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       guixuTab.props.onClick();
     });
 
-    // 验证子图层画布、问心登顶共鸣徽记和全部 8 个节点渲染完整（含炼虚深海三节点）
+    // 验证子图层画布、问心登顶共鸣徽记和全部 10 个节点渲染完整（含炼虚深海三节点与合体星宫二幕两节点）
     expect(
       renderer.root.findByProps({ 'data-testid': 'guixu-submap-canvas' }),
     ).toBeTruthy();
@@ -708,13 +732,15 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       'gx_trench',
       'gx_leviathan',
       'gx_throne',
+      'gx_void_gate',
+      'gx_star_emperor',
     ]) {
       expect(
         renderer.root.findByProps({ 'data-testid': `gx-landmark-${id}` }),
       ).toBeTruthy();
     }
 
-    // 化神境(realm=4)下，炼虚深海节点明确展示「需突破炼虚境」门槛
+    // 化神境(realm=4)下，炼虚深海节点明确展示「需突破炼虚境」门槛，星宫二幕展示「需突破合体境」门槛
     const trenchStep = renderer.root.findByProps({
       'data-testid': 'gx-step-gx_trench',
     });
@@ -722,6 +748,14 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       className: 'ql-step-status',
     });
     expect(trenchStatus.children.join('')).toContain('需突破炼虚境');
+
+    const voidGateStep = renderer.root.findByProps({
+      'data-testid': 'gx-step-gx_void_gate',
+    });
+    const voidGateStatus = voidGateStep.findByProps({
+      className: 'ql-step-status',
+    });
+    expect(voidGateStatus.children.join('')).toContain('需突破合体境');
 
     // 点选守阵古尊触发 onSelect('gx_warden')
     const wardenLandmark = renderer.root.findByProps({
