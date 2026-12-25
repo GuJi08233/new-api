@@ -79,6 +79,7 @@ type GameSetting struct {
 	Flappy      SkillRule `json:"flappy"`
 	Minesweeper SkillRule `json:"minesweeper"`
 	Sudoku      SkillRule `json:"sudoku"`
+	KenKen      SkillRule `json:"kenken"`
 	Memory      SkillRule `json:"memory"`
 	Puzzle15    SkillRule `json:"puzzle15"`
 	Pairlink    SkillRule `json:"pairlink"`
@@ -305,6 +306,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"flappy":      {Kind: GameKindSkill},
 	"minesweeper": {Kind: GameKindSkill, MaxTierScore: 3},
 	"sudoku":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"kenken":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"memory":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"puzzle15":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"pairlink":    {Kind: GameKindSkill, MaxTierScore: 3},
@@ -716,6 +718,7 @@ func DefaultGameSetting() *GameSetting {
 		Flappy:      dailyCoinRule(15, 120),
 		Minesweeper: dailyCoinRule(2, 180),
 		Sudoku:      dailyCoinRule(1, 300),
+		KenKen:      dailyCoinRule(1, 180),
 		Memory:      dailyCoinRule(2, 120),
 		Puzzle15:    dailyCoinRule(2, 180),
 		Pairlink:    dailyCoinRule(2, 120),
@@ -826,6 +829,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Minesweeper, true
 	case "sudoku":
 		return s.Sudoku, true
+	case "kenken":
+		return s.KenKen, true
 	case "memory":
 		return s.Memory, true
 	case "puzzle15":

@@ -14270,6 +14270,23 @@
     "games.hex2048.merge": "每格每步只能合併一次，得分為合併出的數字總和",
     "games.hex2048.spawn": "每次有效移動後，空位會出現 2（90%）或 4（10%）",
     "games.hex2048.blocked": "這個方向無法移動，試試其他方向",
-    "games.hex2048.over": "無路可走"
+    "games.hex2048.over": "無路可走",
+    "games.kenken.name": "算獨",
+    "games.kenken.description": "讓每列每欄的數字各不重複，並算出每個粗框內的目標數。",
+    "games.kenken.easy": "入門",
+    "games.kenken.medium": "標準",
+    "games.kenken.hard": "挑戰",
+    "games.kenken.preview": "範例棋盤",
+    "games.kenken.board": "算獨棋盤",
+    "games.kenken.cell": "第 {{row}} 列第 {{col}} 欄，算籠 {{clue}}",
+    "games.kenken.latin": "每列、每欄都要填入 1 到 {{size}}，每個數字只用一次。",
+    "games.kenken.cages": "依粗框左上角的符號運算，結果要等於目標數。單格直接填入目標數。",
+    "games.kenken.order": "減法用大數減小數，除法用大數除以小數，必須整除。",
+    "games.kenken.keys": "方向鍵移動，數字鍵填數，退格鍵清除。",
+    "games.kenken.pencil": "按 N 切換筆記模式，在空格內標記候選數。再按一次數字即可取消標記。",
+    "games.kenken.progress": "已完成 {{done}} / {{total}} 個算籠",
+    "games.kenken.duplicate": "同列或同欄有重複數字",
+    "games.kenken.mismatch": "標紅的算籠無法得到目標數",
+    "games.kenken.ready": "全部正確，可以交卷"
   }
 }

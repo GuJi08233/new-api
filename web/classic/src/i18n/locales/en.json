@@ -14388,6 +14388,23 @@
     "games.hex2048.merge": "Each tile merges once per move at most. Add the values of all merged tiles to your score.",
     "games.hex2048.spawn": "After each valid move, an empty cell gets a 2 (90%) or a 4 (10%).",
     "games.hex2048.blocked": "No move that way. Try another direction.",
-    "games.hex2048.over": "No moves left"
+    "games.hex2048.over": "No moves left",
+    "games.kenken.name": "KenKen",
+    "games.kenken.description": "Fill each row and column without repeats and reach the target in every cage.",
+    "games.kenken.easy": "Beginner",
+    "games.kenken.medium": "Standard",
+    "games.kenken.hard": "Challenge",
+    "games.kenken.preview": "Sample puzzle",
+    "games.kenken.board": "KenKen grid",
+    "games.kenken.cell": "Row {{row}}, column {{col}}, cage {{clue}}",
+    "games.kenken.latin": "Use each number from 1 to {{size}} once per row and column.",
+    "games.kenken.cages": "Use the sign in each cage to reach its target. In a single cell, enter the target itself.",
+    "games.kenken.order": "For − and ÷, start with the larger number. Division must leave no remainder.",
+    "games.kenken.keys": "Move with the arrow keys, type a number and use Backspace to erase.",
+    "games.kenken.pencil": "Press N for pencil marks. Tap a number in an empty cell to add or remove a candidate.",
+    "games.kenken.progress": "Cages solved {{done}} / {{total}}",
+    "games.kenken.duplicate": "A row or column has a repeated number",
+    "games.kenken.mismatch": "The red cages cannot reach their targets",
+    "games.kenken.ready": "All checks passed. Ready to submit!"
   }
 }

@@ -14274,6 +14274,23 @@
     "games.hex2048.merge": "Une tuile ne peut fusionner qu’une fois par coup. Chaque fusion rapporte la valeur de la nouvelle tuile.",
     "games.hex2048.spawn": "Après chaque coup valide, un 2 (90 %) ou un 4 (10 %) apparaît sur une case libre.",
     "games.hex2048.blocked": "Déplacement impossible. Essayez une autre direction.",
-    "games.hex2048.over": "Aucun coup possible"
+    "games.hex2048.over": "Aucun coup possible",
+    "games.kenken.name": "KenKen",
+    "games.kenken.description": "Atteignez la cible de chaque bloc sans répéter de chiffre sur une ligne ou une colonne.",
+    "games.kenken.easy": "Débutant",
+    "games.kenken.medium": "Standard",
+    "games.kenken.hard": "Défi",
+    "games.kenken.preview": "Exemple de grille",
+    "games.kenken.board": "Grille de KenKen",
+    "games.kenken.cell": "Ligne {{row}}, colonne {{col}}, bloc {{clue}}",
+    "games.kenken.latin": "Placez les chiffres de 1 à {{size}} une seule fois par ligne et par colonne.",
+    "games.kenken.cages": "Appliquez le signe du bloc pour obtenir sa cible. Dans une case isolée, inscrivez la cible.",
+    "games.kenken.order": "Pour − et ÷, commencez par le plus grand nombre. La division doit être exacte.",
+    "games.kenken.keys": "Déplacez-vous avec les flèches, tapez un chiffre et effacez avec Retour arrière.",
+    "games.kenken.pencil": "Appuyez sur N pour les notes. Touchez un chiffre pour l’ajouter ou le retirer des candidats d’une case vide.",
+    "games.kenken.progress": "Blocs résolus {{done}} / {{total}}",
+    "games.kenken.duplicate": "Chiffre répété sur une ligne ou une colonne",
+    "games.kenken.mismatch": "Cible impossible dans les blocs rouges",
+    "games.kenken.ready": "Grille correcte, prête à envoyer !"
   }
 }

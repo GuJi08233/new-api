@@ -14234,6 +14234,23 @@
     "games.hex2048.merge": "タイルがくっつくのは1ターンにいちどまで。できたタイルのぶんだけスコアがアップします。",
     "games.hex2048.spawn": "タイルがうごくと、あいたマスに 2（90%）か 4（10%）があらわれます。",
     "games.hex2048.blocked": "そちらにはうごかせません。ほかのボタンをためそう。",
-    "games.hex2048.over": "もううごかせません"
+    "games.hex2048.over": "もううごかせません",
+    "games.kenken.name": "ケンケン",
+    "games.kenken.description": "縦横で数字が重ならないように、太枠ごとの計算を完成させよう。",
+    "games.kenken.easy": "かんたん",
+    "games.kenken.medium": "ふつう",
+    "games.kenken.hard": "むずかしい",
+    "games.kenken.preview": "サンプル盤面",
+    "games.kenken.board": "ケンケンの盤面",
+    "games.kenken.cell": "{{row}} 行 {{col}} 列、太枠のヒント {{clue}}",
+    "games.kenken.latin": "各行と各列に 1 から {{size}} までの数字を 1 回ずつ入れます。",
+    "games.kenken.cages": "太枠内の数字を左上の記号で計算し、指定の値に合わせます。1 マスの枠はそのまま入力します。",
+    "games.kenken.order": "引き算と割り算では大きい数を先にします。割り切れる組み合わせを選びます。",
+    "games.kenken.keys": "矢印キーで移動し、数字キーで入力します。Backspace で消せます。",
+    "games.kenken.pencil": "N キーでメモを切り替えます。空きマスで数字を押すたびに候補を追加・削除できます。",
+    "games.kenken.progress": "完成した枠 {{done}} / {{total}}",
+    "games.kenken.duplicate": "縦または横に同じ数字があります",
+    "games.kenken.mismatch": "赤い枠の計算が合いません",
+    "games.kenken.ready": "正解です。送信できます！"
   }
 }

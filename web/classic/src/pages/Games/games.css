@@ -493,6 +493,10 @@ body[theme-mode='dark'] .games-list-cover {
   --cover-from: #60a5fa;
   --cover-to: #4f46e5;
 }
+.cover-kenken {
+  --cover-from: #2dd4bf;
+  --cover-to: #0f5966;
+}
 .cover-memory {
   --cover-from: #f472b6;
   --cover-to: #8b5cf6;

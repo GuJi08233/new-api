@@ -436,6 +436,51 @@ export const SudokuIcon = createGameIcon('SudokuIcon', (id) => (
   </>
 ));
 
+// 算独：折角算笼和高亮的乘法格。
+export const KenKenIcon = createGameIcon('KenKenIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}cage`} x2='0.8' y2='1'>
+        <stop stopColor='#5EEAD4' />
+        <stop offset='1' stopColor='#0D9488' />
+      </linearGradient>
+      <linearGradient id={`${id}cell`} x2='0.4' y2='1'>
+        <stop stopColor='#FEF3A1' />
+        <stop offset='1' stopColor='#F59E0B' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='6' fill='#10384B' />
+    <path
+      d='M8 4h16a4 4 0 0 1 4 4v7H17a2 2 0 0 0-2 2v11H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z'
+      fill={`url(#${id}cage)`}
+      stroke='#CCFBF1'
+    />
+    <path d='M16 5v9M5 16h9' stroke='#115E59' strokeDasharray='2 1.4' />
+    <rect
+      x='17'
+      y='17'
+      width='11'
+      height='11'
+      rx='2.6'
+      fill={`url(#${id}cell)`}
+    />
+    <path
+      d='M7 10h6m-3-3v6m9-3h6M7 22h6'
+      stroke='#F0FDFA'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <path
+      d='M20 20l5 5m0-5-5 5'
+      stroke='#78350F'
+      strokeWidth='2'
+      strokeLinecap='round'
+    />
+    <circle cx='10' cy='19.2' r='1' fill='white' />
+    <circle cx='10' cy='24.8' r='1' fill='white' />
+  </>
+));
+
 // 7. 记忆翻牌：双卡翻转与星芒徽章
 export const MemoryIcon = createGameIcon('MemoryIcon', (id) => (
   <>
@@ -3090,6 +3135,7 @@ export const BESPOKE_GAME_ICONS = {
   flappy: FlappyIcon,
   minesweeper: MinesweeperIcon,
   sudoku: SudokuIcon,
+  kenken: KenKenIcon,
   memory: MemoryIcon,
   puzzle15: Puzzle15Icon,
   pairlink: PairlinkIcon,

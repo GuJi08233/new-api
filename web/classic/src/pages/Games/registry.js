@@ -33,6 +33,7 @@ export const GAME_PAGES = {
   flappy: lazy(() => import('./flappy')),
   minesweeper: lazy(() => import('./minesweeper')),
   sudoku: lazy(() => import('./sudoku')),
+  kenken: lazy(() => import('./kenken')),
   memory: lazy(() => import('./memory')),
   puzzle15: lazy(() => import('./puzzle15')),
   pairlink: lazy(() => import('./pairlink')),

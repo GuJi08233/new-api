@@ -14762,6 +14762,23 @@
     "games.hex2048.merge": "Mỗi ô chỉ ghép tối đa một lần mỗi lượt. Điểm cộng bằng tổng giá trị các ô vừa ghép.",
     "games.hex2048.spawn": "Sau mỗi lượt hợp lệ, một ô trống sẽ nhận số 2 (90%) hoặc 4 (10%).",
     "games.hex2048.blocked": "Không thể đi theo hướng này. Hãy thử hướng khác.",
-    "games.hex2048.over": "Không còn nước đi"
+    "games.hex2048.over": "Không còn nước đi",
+    "games.kenken.name": "KenKen",
+    "games.kenken.description": "Đạt số mục tiêu trong từng vùng mà không lặp số trên mỗi hàng và cột.",
+    "games.kenken.easy": "Nhập môn",
+    "games.kenken.medium": "Tiêu chuẩn",
+    "games.kenken.hard": "Thử thách",
+    "games.kenken.preview": "Bảng mẫu",
+    "games.kenken.board": "Bảng KenKen",
+    "games.kenken.cell": "Hàng {{row}}, cột {{col}}, vùng {{clue}}",
+    "games.kenken.latin": "Điền các số từ 1 đến {{size}} đúng một lần trên mỗi hàng và mỗi cột.",
+    "games.kenken.cages": "Dùng phép tính ở góc mỗi vùng để được số mục tiêu. Với vùng chỉ có một ô, điền ngay số đó.",
+    "games.kenken.order": "Với − và ÷, đặt số lớn trước. Phép chia phải chia hết.",
+    "games.kenken.keys": "Dùng phím mũi tên để di chuyển, phím số để điền và Backspace để xóa.",
+    "games.kenken.pencil": "Nhấn N để bật hoặc tắt ghi chú. Chạm vào số để thêm hoặc bỏ số dự kiến trong ô trống.",
+    "games.kenken.progress": "Đã giải {{done}} / {{total}} vùng",
+    "games.kenken.duplicate": "Có số trùng trên hàng hoặc cột",
+    "games.kenken.mismatch": "Vùng màu đỏ không thể đạt số mục tiêu",
+    "games.kenken.ready": "Tất cả đều đúng. Bạn có thể nộp bài!"
   }
 }

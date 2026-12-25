@@ -61,6 +61,11 @@ export const getGameKindMap = (t) => ({
 export const getGameLevelNames = (t) => ({
   minesweeper: [t('初级'), t('中级'), t('高级难度')],
   sudoku: [t('简单'), t('普通'), t('困难')],
+  kenken: [
+    t('games.kenken.easy'),
+    t('games.kenken.medium'),
+    t('games.kenken.hard'),
+  ],
   memory: ['4×4', '4×6', '6×6'],
   puzzle15: ['3×3', '4×4', '5×5'],
   pairlink: ['6×6', '6×8', '8×8'],
@@ -117,6 +122,7 @@ export const GAME_ORDER = [
   'flappy',
   'minesweeper',
   'sudoku',
+  'kenken',
   'memory',
   'puzzle15',
   'pairlink',
@@ -200,6 +206,7 @@ export const GAME_SECTIONS = [
       'colorlines',
       'minesweeper',
       'sudoku',
+      'kenken',
       'memory',
       'puzzle15',
       'pairlink',
@@ -359,6 +366,14 @@ export const getGameMetaMap = (t) => ({
     description: t('填满九宫格，每行每列每宫 1 到 9 各出现一次'),
     score: 'level',
     scoreName: t('难度'),
+  },
+  kenken: {
+    kind: 'skill',
+    name: t('games.kenken.name'),
+    description: t('games.kenken.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
   },
   memory: {
     kind: 'skill',

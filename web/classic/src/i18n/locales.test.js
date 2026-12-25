@@ -3832,3 +3832,50 @@ test('Hex 2048 has all controls and matching placeholders after the protected ga
     }
   }
 });
+
+test('KenKen uses the same translated clues and placeholders in seven locales', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/kenken/Board.jsx',
+    'pages/Games/kenken/Game.jsx',
+    'pages/Games/kenken/index.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.kenken\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBeGreaterThan(0);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith('games.kenken.'));
+    expect(keys.sort(), lang).toEqual([...used].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /算独|算獨|算笼|算籠|退格键|退格鍵|交卷|标红|標紅|目标数|目標數/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

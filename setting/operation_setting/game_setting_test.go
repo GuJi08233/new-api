@@ -243,7 +243,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 49, checked, "42 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 50, checked, "43 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingHex2048(t *testing.T) {
@@ -254,6 +254,19 @@ func TestGameSettingHex2048(t *testing.T) {
 	assert.Equal(t, 1.0, rule.Reward(3000))
 	assert.Equal(t, 180, rule.MinSecondsPerCoin)
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"hex2048", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3000,"coins":1}],"min_seconds_per_coin":180}`))
+}
+
+func TestGameSettingKenKen(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("kenken")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 0.0, rule.Reward(0))
+	assert.Equal(t, 1.0, rule.Reward(1))
+	assert.Equal(t, 3, GameMaxTierScores()["kenken"])
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"kenken", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":3,"coins":1}],"min_seconds_per_coin":180}`))
+	require.Error(t, ValidateGameOption(GameSettingPrefix+"kenken", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }
 
 func TestGameSettingBubble(t *testing.T) {
