@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -57,6 +58,7 @@ type SectAlliance struct {
 	BossHp        int64  `json:"boss_hp" gorm:"type:bigint;not null;default:0"`
 	BossMaxHp     int64  `json:"boss_max_hp" gorm:"type:bigint;not null;default:0"`
 	BossStageMask int    `json:"boss_stage_mask" gorm:"not null;default:0"`
+	BossLog       string `json:"-" gorm:"type:text"`
 	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
 	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
 	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
@@ -177,6 +179,64 @@ func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) error {
 	a.BossMaxHp = boss.Hp(a.BossLevel, a.Members)
 	a.BossHp = a.BossMaxHp
 	a.BossStageMask = 0
+	a.BossLog = ""
+	return nil
+}
+
+// WeeklyBossLog 旧表或损坏的战报回退到本周在籍成员汇总。解析错误仅用于告警，
+// 不使用反序列化失败时可能已部分填入的字段。
+func (a *SectAlliance) WeeklyBossLog(week string, members []SectAllianceMember) (wendao.AllianceBossLog, error) {
+	if week != a.Week {
+		return wendao.AllianceBossLog{}, nil
+	}
+	if a.BossLog != "" {
+		var log wendao.AllianceBossLog
+		if err := common.UnmarshalJsonStr(a.BossLog, &log); err != nil {
+			return a.legacyBossLog(members), err
+		}
+		if log.Valid() {
+			log.TrimEntries()
+			return log, nil
+		}
+	}
+	return a.legacyBossLog(members), nil
+}
+
+// 换盟带来的 WeekAttacks 不伴随 WeekDamage，不能算作新盟的笔画。
+func (a *SectAlliance) legacyBossLog(members []SectAllianceMember) wendao.AllianceBossLog {
+	var log wendao.AllianceBossLog
+	for _, m := range members {
+		if m.AllianceId == a.Id && m.Week == a.Week && m.WeekDamage > 0 && m.WeekAttacks > 0 {
+			log.Strokes += m.WeekAttacks
+			log.ContributorIDs = append(log.ContributorIDs, m.UserId)
+		}
+	}
+	return log
+}
+
+// 首次写入或修复战报时，在仙盟锁内读取旧数据，必须早于成员删除或本次讨伐加一。
+func (a *SectAlliance) bossLogForUpdate(tx *gorm.DB) (wendao.AllianceBossLog, error) {
+	log, err := a.WeeklyBossLog(a.Week, nil)
+	if err != nil {
+		common.SysError(fmt.Sprintf("alliance %d weekly boss log: %v", a.Id, err))
+	}
+	if log.Strokes > 0 {
+		return log, nil
+	}
+	var members []SectAllianceMember
+	if err := lockForUpdate(tx).Where("alliance_id = ? AND week = ? AND week_damage > 0", a.Id, a.Week).
+		Order("user_id asc").Find(&members).Error; err != nil {
+		return wendao.AllianceBossLog{}, err
+	}
+	return a.legacyBossLog(members), nil
+}
+
+func (a *SectAlliance) setBossLog(log wendao.AllianceBossLog) error {
+	data, err := common.Marshal(log)
+	if err != nil {
+		return err
+	}
+	a.BossLog = string(data)
 	return nil
 }
 
@@ -197,7 +257,7 @@ func saveAlliance(tx *gorm.DB, a *SectAlliance) error {
 		"leader_id": a.LeaderId, "level": a.Level, "funds": a.Funds, "members": a.Members, "notice": a.Notice,
 		"week": a.Week, "boss_kind": a.BossKind, "boss_level": a.BossLevel, "boss_hp": a.BossHp,
 		"boss_max_hp": a.BossMaxHp, "boss_stage_mask": a.BossStageMask, "boss_kills": a.BossKills,
-		"updated_at": a.UpdatedAt,
+		"boss_log": a.BossLog, "updated_at": a.UpdatedAt,
 	}).Error
 }
 
@@ -438,6 +498,15 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 		member, err := lockAllianceMember(tx, target)
 		if err != nil || member.AllianceId != allianceId {
 			return ErrSectAllianceNotMember
+		}
+		if alliance.Members > 1 && member.Week == alliance.Week && member.WeekDamage > 0 {
+			log, err := alliance.bossLogForUpdate(tx)
+			if err != nil {
+				return err
+			}
+			if err := alliance.setBossLog(log); err != nil {
+				return err
+			}
 		}
 		if err := tx.Where("user_id = ?", target).Delete(&SectAllianceMember{}).Error; err != nil {
 			return err
@@ -718,6 +787,14 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		if already {
 			return ErrSectAllianceAttacked
 		}
+		log, err := alliance.bossLogForUpdate(tx)
+		if err != nil {
+			return err
+		}
+		names, err := getGameDisplayNamesTx(tx, []int{userId})
+		if err != nil {
+			return err
+		}
 		result.BaseDamage = plan.BaseDamage
 		result.BonusPct = plan.BonusPct
 		result.Damage = min(max(plan.Damage, 1), alliance.BossHp)
@@ -798,6 +875,10 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		if alliance.BossHp <= 0 {
 			result.Killed = true
 			alliance.BossKills++
+		}
+		log.RecordAttack(userId, names[userId], result.Damage, at.Now, result.Killed)
+		if err := alliance.setBossLog(log); err != nil {
+			return err
 		}
 		finalData := plan.SaveData
 		if finish != nil {

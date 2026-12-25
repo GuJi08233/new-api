@@ -169,6 +169,45 @@ func TestAllianceBossRotationAcrossISOYears(t *testing.T) {
 	}
 }
 
+func TestAllianceWeeklyReportKeepsArrayAndKillingBlow(t *testing.T) {
+	var log AllianceBossLog
+	empty := log.WeeklyReport()
+	assert.Equal(t, []AllianceBossEntry{}, empty.Entries)
+	assert.Nil(t, empty.FirstStriker)
+	assert.Nil(t, empty.Killer)
+
+	log.RecordAttack(1, "青云", 80, 101, false)
+	for stroke := 2; stroke <= 12; stroke++ {
+		log.RecordAttack(stroke, "同门", 10, int64(100+stroke), false)
+	}
+	log.RecordAttack(13, "离盟道友", 25, 113, false)
+	for stroke := 14; stroke <= 25; stroke++ {
+		log.RecordAttack(stroke-13, "同门", 12, int64(100+stroke), false)
+	}
+	log.RecordAttack(1, "青云", 3, 126, true)
+
+	report := log.WeeklyReport()
+	assert.Equal(t, 26, report.Strokes)
+	assert.Equal(t, 13, report.Contributors)
+	require.Len(t, report.Entries, 24)
+	for i, entry := range report.Entries {
+		want := i + 1
+		if i >= 12 {
+			want += 2
+		}
+		assert.Equal(t, want, entry.Stroke)
+		assert.Equal(t, i == 0, entry.FirstStrike)
+		assert.Equal(t, i == 23, entry.KillingBlow)
+	}
+	assert.Equal(t, &AllianceBossEntry{Stroke: 1, UserId: 1, Name: "青云", Damage: 80, At: 101, FirstStrike: true}, report.FirstStriker)
+	assert.Equal(t, &AllianceBossEntry{Stroke: 26, UserId: 1, Name: "青云", Damage: 3, At: 126, KillingBlow: true}, report.Killer)
+	array := report.Array(3)
+	assert.Equal(t, 12, array.Strokes)
+	assert.Equal(t, 26, array.RawStrokes)
+	assert.Equal(t, 13, array.Contributors)
+	assert.Equal(t, 2, array.SealsLit)
+}
+
 func TestAllianceGrandArraySummary(t *testing.T) {
 	empty := ComputeAllianceArray(nil, 0)
 	assert.Equal(t, AllianceArrayTotal, empty.Total)

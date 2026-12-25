@@ -226,7 +226,88 @@ const t = (key, values = {}) =>
 
 const resources = { stone: '灵石', herb: '灵草', ore: '玄铁', rep: '声望' };
 
+async function renderWeeklyReport(weeklyReport) {
+  const { create } = await import('react-test-renderer');
+  const { I18nextProvider } = await import('react-i18next');
+  const { createInstance } = await import('i18next');
+  const { default: zhCN } = await import('../../../i18n/locales/zh-CN.json');
+  const i18n = createInstance();
+  await i18n.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const rendered = create(
+    <I18nextProvider i18n={i18n}>
+      <AllianceBossPanel
+        boss={{ weekly_report: weeklyReport }}
+        resources={resources}
+        t={i18n.t}
+      />
+    </I18nextProvider>,
+  );
+  const text = (node) =>
+    typeof node === 'string' ? node : node.children.map(text).join(' ');
+  try {
+    const report = rendered.root.findByType('details');
+    return {
+      content: text(report),
+      rows: report.findAllByType('li').map(text),
+      times: report.findAllByType('time').map((node) => node.props.dateTime),
+    };
+  } finally {
+    rendered.unmount();
+  }
+}
+
 describe('仙盟周首领机制与协作目标', () => {
+  test('周战报区分本周未落墨和旧存档仅有汇总的情况', async () => {
+    const empty = await renderWeeklyReport({
+      entries: [],
+      strokes: 0,
+      contributors: 0,
+    });
+    expect(empty.content).toContain('本周合力战报 · 12 笔星阵');
+    expect(empty.content).toContain('本周尚未落墨');
+    expect(empty.rows).toHaveLength(0);
+
+    const legacy = await renderWeeklyReport({
+      entries: [],
+      strokes: 3,
+      contributors: 1,
+    });
+    expect(legacy.content).toContain('1 人出战 · 共 3 笔');
+    expect(legacy.content).toContain('总笔数包含本周全部讨伐');
+    expect(legacy.content).not.toContain('本周尚未落墨');
+  });
+
+  test('周战报按笔序展示道友、实际伤害、时间与首击和斩杀徽章', async () => {
+    const firstAt = Date.UTC(2027, 0, 4, 8, 30);
+    const { content, rows, times } = await renderWeeklyReport({
+      strokes: 13,
+      contributors: 2,
+      entries: Array.from({ length: 13 }, (_, index) => ({
+        stroke: index + 1,
+        user_id: (index % 2) + 1,
+        name: index % 2 ? '紫霞' : '青云',
+        damage: 123 - index,
+        at: firstAt / 1000 + Math.floor(index / 2) * 86400 + index,
+        first_strike: index === 0,
+        killing_blow: index === 12,
+      })),
+    });
+    expect(content).toContain('2 人出战 · 共 13 笔');
+    expect(rows).toHaveLength(13);
+    expect(rows[0]).toContain('第 1 笔');
+    expect(rows[0]).toContain('青云');
+    expect(rows[0]).toContain('首击');
+    expect(rows[0]).toContain('123 伤害');
+    expect(times[0]).toBe('2027-01-04T08:30:00.000Z');
+    expect(rows[1]).toContain('紫霞');
+    expect(rows[11]).toContain('第 12 笔');
+    expect(rows[12]).toContain('第 13 笔');
+    expect(rows[12]).toContain('111 伤害');
+    expect(rows[12]).toContain('斩杀');
+    expect(content.match(/首击|斩杀/g)).toEqual(['首击', '斩杀']);
+    expect(content).toContain('道友离盟后，本周笔迹仍留在本盟');
+  });
+
   test('三套轮换机制按阵容、血量与同盟人数计算预览增伤', () => {
     expect(
       previewBossBonus({ kind: 'iron_shell', hp: 1000, max_hp: 1000 }, [

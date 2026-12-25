@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/wendao"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -83,8 +84,20 @@ func TestSectAllianceTransactions(t *testing.T) {
 	assert.Equal(t, int64(40), hit.Damage, "damage is capped at the remaining HP")
 	assert.True(t, hit.Killed)
 
-	_, row, err := GetSectAllianceOf(member)
+	current, row, err := GetSectAllianceOf(member)
 	require.NoError(t, err)
+	log, err := current.WeeklyBossLog(week, nil)
+	require.NoError(t, err)
+	report := log.WeeklyReport()
+	require.Len(t, report.Entries, 2, "the rejected duplicate must not add a stroke")
+	assert.Equal(t, 2, report.Strokes)
+	assert.Equal(t, 2, report.Contributors)
+	assert.Equal(t, member, report.Entries[0].UserId)
+	assert.Equal(t, int64(60), report.Entries[0].Damage)
+	assert.Equal(t, &report.Entries[0], report.FirstStriker)
+	assert.Equal(t, leader, report.Entries[1].UserId)
+	assert.Equal(t, int64(40), report.Entries[1].Damage)
+	assert.Equal(t, &report.Entries[1], report.Killer)
 	assert.Equal(t, []int{60 + 10, 1 + 1, 1}, []int{row.PendingStone, row.PendingRep, row.PendingPills})
 	var claimed []int
 	require.NoError(t, ClaimSectAllianceRewards(member, func(data string, m *SectAllianceMember) (string, error) {
@@ -107,14 +120,103 @@ func TestSectAllianceTransactions(t *testing.T) {
 
 	assert.ErrorIs(t, LeaveSectAlliance(member, leader, 0, nil), ErrSectAllianceNotLeader)
 	require.NoError(t, LeaveSectAlliance(leader, leader, 0, nil))
-	current, row, err := GetSectAllianceOf(member)
+	current, row, err = GetSectAllianceOf(member)
 	require.NoError(t, err)
+	afterLeave, err := current.WeeklyBossLog(week, nil)
+	require.NoError(t, err)
+	assert.Equal(t, report, afterLeave.WeeklyReport(), "the departing leader's killing blow stays with the alliance")
 	assert.Equal(t, member, current.LeaderId, "the top contributor takes over")
 	assert.Equal(t, SectAllianceRoleLeader, row.Role)
 	assert.Equal(t, 1, current.Members)
 	require.NoError(t, LeaveSectAlliance(member, member, 0, nil))
 	require.NoError(t, DB.Model(&SectAlliance{}).Count(&count).Error)
 	assert.Zero(t, count, "the last member leaving dissolves the alliance")
+}
+
+func TestSectAllianceBossLogMigration(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	conn, err := db.DB()
+	require.NoError(t, err)
+	conn.SetMaxOpenConns(1)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
+
+	// 在独立内存库中还原无 boss_log 的旧表，验证加列和再次启动均保留原行。
+	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
+	before := SectAlliance{Name: "旧盟", Week: "2026-W44", LeaderId: 12, Members: 2, BossHp: 40, BossMaxHp: 100, BossStageMask: 3}
+	require.NoError(t, db.Create(&before).Error)
+	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BossLog"))
+	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BossLog"))
+	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
+	var after SectAlliance
+	require.NoError(t, db.First(&after, before.Id).Error)
+	assert.Equal(t, before, after)
+	var log wendao.AllianceBossLog
+	log.RecordAttack(12, "青云", 60, 1793000000, false)
+	require.NoError(t, after.setBossLog(log))
+	require.NoError(t, saveAlliance(db, &after))
+	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
+	var restarted SectAlliance
+	require.NoError(t, db.First(&restarted, before.Id).Error)
+	loaded, err := restarted.WeeklyBossLog(before.Week, nil)
+	require.NoError(t, err)
+	assert.Equal(t, log, loaded)
+}
+
+func TestSectAllianceLegacyWeeklyReport(t *testing.T) {
+	truncateTables(t)
+	const leader, member, week = 3130, 3131, "2026-W44"
+	seedGameUser(t, leader, 0)
+	seedGameUser(t, member, 0)
+	// 模拟旧表加列后本周尚未写过战报。盟主只带入了个人次数，成员在本盟打过三次。
+	a := SectAlliance{Name: "墨云盟", LeaderId: leader, Members: 2, Week: week, BossHp: 40, BossMaxHp: 100}
+	require.NoError(t, DB.Create(&a).Error)
+	require.NoError(t, DB.Model(&a).Update("boss_log", nil).Error)
+	require.NoError(t, DB.Create(&[]SectAllianceMember{
+		{UserId: leader, AllianceId: a.Id, Role: SectAllianceRoleLeader, Week: week, WeekAttacks: 2},
+		{UserId: member, AllianceId: a.Id, Role: SectAllianceRoleMember, Week: week, WeekAttacks: 3, WeekDamage: 60},
+	}).Error)
+	current, _, err := GetSectAllianceOf(leader)
+	require.NoError(t, err)
+	members, err := ListSectAllianceMembers(a.Id)
+	require.NoError(t, err)
+	for _, raw := range []string{current.BossLog, "null", "{}", `{"strokes":-1,"contributor_ids":[3131]}`, `{"strokes":3,"contributor_ids":[3131],"entries":[null]}`} {
+		current.BossLog = raw
+		log, err := current.WeeklyBossLog(week, members)
+		require.NoError(t, err)
+		assert.Equal(t, 3, log.Strokes, raw)
+		assert.Equal(t, 1, log.WeeklyReport().Contributors, raw)
+		assert.Empty(t, log.Entries, raw)
+	}
+	// 损坏的战报也必须在删除出战成员之前，先把本盟可恢复的笔数固化。
+	require.NoError(t, DB.Model(&a).Update("boss_log", "{").Error)
+	require.NoError(t, LeaveSectAlliance(leader, member, 0, nil))
+
+	plan := func(string, SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+		return SectAllianceAttackPlan{SaveData: "hit", Damage: 50}, nil
+	}
+	reward := func(int64) (int, int) { return 0, 0 }
+	_, err = AttackSectAllianceBoss(leader, "2026-10-30", week, testAllianceBoss, plan, reward, nil)
+	require.NoError(t, err)
+	current, _, err = GetSectAllianceOf(leader)
+	require.NoError(t, err)
+	log, err := current.WeeklyBossLog(week, nil)
+	require.NoError(t, err)
+	report := log.WeeklyReport()
+	assert.Equal(t, 4, report.Strokes)
+	assert.Equal(t, 2, report.Contributors)
+	assert.Nil(t, report.FirstStriker, "old aggregate data cannot identify the first striker")
+	require.Len(t, report.Entries, 1)
+	require.NotNil(t, report.Killer)
+	assert.Equal(t, 4, report.Killer.Stroke)
+	assert.Equal(t, int64(40), report.Killer.Damage)
+
+	// 入盟触发换周，即使还无人出手也要持久化清空的周战报。
+	require.NoError(t, JoinSectAlliance(member, a.Id, "2026-W45", testAllianceBoss, wendao.AllianceCap, nil))
+	current, _, err = GetSectAllianceOf(leader)
+	require.NoError(t, err)
+	assert.Equal(t, "2026-W45", current.Week)
+	assert.Empty(t, current.BossLog)
 }
 
 func TestSectAllianceSuccessorSelection(t *testing.T) {

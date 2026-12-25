@@ -227,6 +227,125 @@ func newSectAlliancePair(t *testing.T) (*gameTestEnv, *gamePlayer, *gamePlayer) 
 	return env, leader, member
 }
 
+func TestSectAllianceWeeklyReportStaysWithAlliance(t *testing.T) {
+	env, leaderA, leaderB := newSectAlliancePair(t)
+	member := env.player(0, "192.0.2.3")
+	foundTestSect(t, member)
+	require.NoError(t, env.db.Model(&member.user).Update("display_name", "青云").Error)
+	monday := time.Date(2027, 1, 4, 12, 0, 0, 0, time.Local)
+	now := monday
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return now }
+	t.Cleanup(func() { wendaoNow = previous })
+
+	const path = "/api/game/wendao/sect/alliance"
+	a := leaderA.ok(http.MethodPost, path+"/create", map[string]any{"name": "甲盟"})["alliance"].(map[string]any)
+	b := leaderB.ok(http.MethodPost, path+"/create", map[string]any{"name": "乙盟"})["alliance"].(map[string]any)
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", a["id"]).
+		Updates(map[string]any{"boss_hp": 10000, "boss_max_hp": 10000}).Error)
+	joined := member.ok(http.MethodPost, path+"/join", map[string]any{"id": a["id"]})
+	disciples := joined["sect"].(map[string]any)["disciples"].([]any)
+	team := []any{disciples[0].(map[string]any)["id"]}
+	empty := map[string]any{"entries": []any{}, "strokes": 0.0, "first_striker": nil, "killer": nil, "contributors": 0.0}
+	assert.Equal(t, empty, joined["boss"].(map[string]any)["weekly_report"])
+
+	var report map[string]any
+	for day, requestID := range []string{"first", "second", "kill"} {
+		now = monday.AddDate(0, 0, day)
+		if day == 2 {
+			require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", a["id"]).Update("boss_hp", 1).Error)
+		}
+		body := map[string]any{"team": team, "request_id": requestID}
+		hit := member.ok(http.MethodPost, path+"/attack", body)
+		report = hit["boss"].(map[string]any)["weekly_report"].(map[string]any)
+		entries := report["entries"].([]any)
+		require.Len(t, entries, day+1)
+		assert.Equal(t, float64(day+1), report["strokes"])
+		assert.Equal(t, 1.0, report["contributors"])
+		assert.Equal(t, entries[0], report["first_striker"])
+		assert.Equal(t, map[string]any{
+			"stroke": float64(day + 1), "user_id": float64(member.user.Id), "name": "青云",
+			"damage": hit["attack"].(map[string]any)["damage"], "at": float64(now.Unix()),
+			"first_strike": day == 0, "killing_blow": day == 2,
+		}, entries[day])
+		if day == 2 {
+			assert.Equal(t, entries[2], report["killer"])
+			replay := member.ok(http.MethodPost, path+"/attack", body)
+			assert.Equal(t, report, replay["boss"].(map[string]any)["weekly_report"])
+		} else {
+			assert.Nil(t, report["killer"])
+		}
+	}
+
+	member.ok(http.MethodPost, path+"/claim", nil)
+	member.ok(http.MethodPost, path+"/leave", nil)
+	require.NoError(t, env.db.Model(&member.user).Update("display_name", "新名").Error)
+	switched := member.ok(http.MethodPost, path+"/join", map[string]any{"id": b["id"]})
+	retained := leaderA.ok(http.MethodGet, path, nil)
+	assert.Equal(t, report, retained["boss"].(map[string]any)["weekly_report"])
+	assert.Equal(t, 0.0, retained["boss"].(map[string]any)["other_attackers"], "a departed contributor does not grant a combat bonus")
+	assert.Equal(t, 3.0, retained["array"].(map[string]any)["strokes"])
+	assert.Equal(t, 1.0, retained["array"].(map[string]any)["contributors"])
+	assert.NotContains(t, retained["alliance"], "boss_log")
+	assert.Equal(t, empty, switched["boss"].(map[string]any)["weekly_report"])
+	array := switched["array"].(map[string]any)
+	assert.Equal(t, 0.0, array["strokes"])
+	assert.Equal(t, 0.0, array["contributors"])
+	assert.Equal(t, 3.0, array["my_strokes"])
+	assert.Equal(t, 2.0, array["seals_lit"])
+
+	now = monday.AddDate(0, 0, 3)
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", b["id"]).Update("boss_hp", 1).Error)
+	hit := member.ok(http.MethodPost, path+"/attack", map[string]any{"team": team})
+	assert.NotContains(t, hit["attack"], "stages_gained")
+	assert.NotContains(t, hit["attack"], "personal_gained")
+	assert.Equal(t, float64(wendao.AllianceAttackReward(1).Stone), hit["member"].(map[string]any)["pending_stone"])
+	assert.Equal(t, 0.0, hit["member"].(map[string]any)["pending_pills"])
+	assert.Equal(t, 1.0, hit["array"].(map[string]any)["strokes"])
+	assert.Equal(t, 4.0, hit["array"].(map[string]any)["my_strokes"])
+	next := hit["boss"].(map[string]any)["weekly_report"].(map[string]any)
+	assert.Equal(t, next["first_striker"], next["killer"])
+	assert.Equal(t, "新名", next["killer"].(map[string]any)["name"])
+	assert.Zero(t, member.balance())
+
+	now = monday.AddDate(0, 0, 7)
+	view := member.ok(http.MethodGet, path, nil)
+	assert.Equal(t, empty, view["boss"].(map[string]any)["weekly_report"])
+	assert.Equal(t, 0.0, view["array"].(map[string]any)["my_strokes"])
+	fresh := member.ok(http.MethodPost, path+"/attack", map[string]any{"team": team})
+	newReport := fresh["boss"].(map[string]any)["weekly_report"].(map[string]any)
+	assert.Equal(t, 1.0, newReport["strokes"])
+	assert.Nil(t, newReport["killer"])
+	assert.Equal(t, float64(now.Unix()), newReport["first_striker"].(map[string]any)["at"])
+}
+
+func TestSectAllianceCorruptWeeklyReportDoesNotBlockAttack(t *testing.T) {
+	env, leader, member := newSectAlliancePair(t)
+	const path = "/api/game/wendao/sect/alliance"
+	created := leader.ok(http.MethodPost, path+"/create", map[string]any{"name": "修复盟"})
+	id := created["alliance"].(map[string]any)["id"]
+	joined := member.ok(http.MethodPost, path+"/join", map[string]any{"id": id})
+	first := created["sect"].(map[string]any)["disciples"].([]any)[0].(map[string]any)
+	leader.ok(http.MethodPost, path+"/attack", map[string]any{"team": []any{first["id"]}})
+	// 类型错误会让 JSON 解码器填入部分字段，不能把这 99 笔带入下一次结算。
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", id).
+		Updates(map[string]any{"boss_hp": 1, "boss_log": `{"strokes":99,"contributor_ids":[42],"entries":"bad"}`}).Error)
+	view := member.ok(http.MethodGet, path, nil)
+	assert.Equal(t, 1.0, view["array"].(map[string]any)["raw_strokes"])
+	assert.Empty(t, view["boss"].(map[string]any)["weekly_report"].(map[string]any)["entries"])
+
+	second := joined["sect"].(map[string]any)["disciples"].([]any)[0].(map[string]any)
+	hit := member.ok(http.MethodPost, path+"/attack", map[string]any{"team": []any{second["id"]}})
+	report := hit["boss"].(map[string]any)["weekly_report"].(map[string]any)
+	assert.Equal(t, 2.0, report["strokes"])
+	assert.Equal(t, 2.0, report["contributors"])
+	assert.Nil(t, report["first_striker"])
+	require.Len(t, report["entries"], 1)
+	assert.Equal(t, 2.0, report["killer"].(map[string]any)["stroke"])
+	assert.Equal(t, report, leader.ok(http.MethodGet, path, nil)["boss"].(map[string]any)["weekly_report"])
+	assert.Zero(t, member.balance())
+}
+
 func TestSectAllianceStaleLeaveAndUpgradeExpectedLevel(t *testing.T) {
 	env, leader, member := newSectAlliancePair(t)
 	const path = "/api/game/wendao/sect/alliance"

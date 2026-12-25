@@ -26,6 +26,8 @@ const (
 	allianceBossGrowth = 1.6
 	// AllianceArrayTotal 是仙盟「合力绘阵」八卦星阵的总笔画数。
 	AllianceArrayTotal = 12
+	// 成阵后保留最初十二笔和最近十二笔，最后一击始终可见。
+	allianceBossLogLimit = 2 * AllianceArrayTotal
 	// AllianceAssistDailyLimit 是每天最多「同门灵气互助」几次(每人每天只能互助同一位同门一次)。
 	AllianceAssistDailyLimit = 3
 	// AllianceAssistFunds 与 AllianceAssistContrib 是每次灵气互助增加的盟资与个人贡献。
@@ -36,7 +38,86 @@ const (
 // AllianceAssistReward 是每次同门灵气互助发给自己的宗门资源(不发游戏币)。
 var AllianceAssistReward = Cost{Stone: 80, Rep: 10}
 
-// AllianceArraySummary 是仙盟「合力绘阵」八卦星阵的本周进度快照，完全由成员本周讨伐次数实时汇总，无需额外库表字段。
+// AllianceBossEntry 快照落墨时的道友名与实际扣血量。退盟、改名不改变笔迹。
+type AllianceBossEntry struct {
+	Stroke      int    `json:"stroke"`
+	UserId      int    `json:"user_id"`
+	Name        string `json:"name"`
+	Damage      int64  `json:"damage"`
+	At          int64  `json:"at"`
+	FirstStrike bool   `json:"first_strike"`
+	KillingBlow bool   `json:"killing_blow"`
+}
+
+// AllianceBossLog 随仙盟周首领一起保存，明细截断后仍按整周累计笔数和去重人数。
+type AllianceBossLog struct {
+	Strokes        int                 `json:"strokes"`
+	ContributorIDs []int               `json:"contributor_ids"`
+	Entries        []AllianceBossEntry `json:"entries"`
+}
+
+// Valid 允许旧数据只有本盟汇总，或从周中才开始保存明细。
+func (log AllianceBossLog) Valid() bool {
+	if log.Strokes <= 0 || log.Strokes == math.MaxInt || len(log.ContributorIDs) == 0 || len(log.ContributorIDs) > log.Strokes {
+		return false
+	}
+	previous := 0
+	for _, entry := range log.Entries {
+		if entry.Stroke <= previous || entry.UserId <= 0 || entry.Damage <= 0 ||
+			entry.At < 0 || time.Unix(entry.At, 0).Year() > 9999 ||
+			entry.FirstStrike != (entry.Stroke == 1) || (entry.KillingBlow && entry.Stroke != log.Strokes) {
+			return false
+		}
+		previous = entry.Stroke
+	}
+	return len(log.Entries) == 0 || previous == log.Strokes
+}
+
+func (log *AllianceBossLog) RecordAttack(userId int, name string, damage, at int64, killed bool) {
+	log.Strokes++
+	if !slices.Contains(log.ContributorIDs, userId) {
+		log.ContributorIDs = append(log.ContributorIDs, userId)
+	}
+	log.Entries = append(log.Entries, AllianceBossEntry{
+		Stroke: log.Strokes, UserId: userId, Name: name, Damage: damage, At: at,
+		FirstStrike: log.Strokes == 1, KillingBlow: killed,
+	})
+	log.TrimEntries()
+}
+
+// TrimEntries 只移除中间的明细，整周总笔数和出战人数不受影响。
+func (log *AllianceBossLog) TrimEntries() {
+	if len(log.Entries) > allianceBossLogLimit {
+		log.Entries = slices.Delete(log.Entries, AllianceArrayTotal, len(log.Entries)-AllianceArrayTotal)
+	}
+}
+
+type AllianceWeeklyReport struct {
+	Entries      []AllianceBossEntry `json:"entries"`
+	Strokes      int                 `json:"strokes"`
+	FirstStriker *AllianceBossEntry  `json:"first_striker"`
+	Killer       *AllianceBossEntry  `json:"killer"`
+	Contributors int                 `json:"contributors"`
+}
+
+func (log AllianceBossLog) WeeklyReport() AllianceWeeklyReport {
+	report := AllianceWeeklyReport{
+		Entries: log.Entries, Strokes: log.Strokes, Contributors: len(log.ContributorIDs),
+	}
+	if len(report.Entries) == 0 {
+		report.Entries = []AllianceBossEntry{}
+		return report
+	}
+	if first := &report.Entries[0]; first.FirstStrike {
+		report.FirstStriker = first
+	}
+	if last := &report.Entries[len(report.Entries)-1]; last.KillingBlow {
+		report.Killer = last
+	}
+	return report
+}
+
+// AllianceArraySummary 是仙盟「合力绘阵」八卦星阵的本周进度快照。个人落印跨盟延续。
 type AllianceArraySummary struct {
 	Total        int   `json:"total"`
 	Strokes      int   `json:"strokes"`
@@ -49,17 +130,21 @@ type AllianceArraySummary struct {
 	SealsLit     int   `json:"seals_lit"`
 }
 
-// ComputeAllianceArray 根据仙盟各成员本周的讨伐次数与查看者本人本周讨伐次数，汇总八卦星阵进度。
+// ComputeAllianceArray 兼容只有成员讨伐次数的旧数据。
 func ComputeAllianceArray(memberWeekAttacks []int, myWeekAttacks int) AllianceArraySummary {
-	raw := 0
-	contributors := 0
+	var report AllianceWeeklyReport
 	for _, n := range memberWeekAttacks {
 		if n > 0 {
-			raw += n
-			contributors++
+			report.Strokes += n
+			report.Contributors++
 		}
 	}
-	strokes := min(raw, AllianceArrayTotal)
+	return report.Array(myWeekAttacks)
+}
+
+// Array 只以本盟周战报绘阵，查看者的跨盟讨伐次数只点亮个人印记。
+func (report AllianceWeeklyReport) Array(myWeekAttacks int) AllianceArraySummary {
+	strokes := min(report.Strokes, AllianceArrayTotal)
 	mine := max(myWeekAttacks, 0)
 	seals := make([]int, 0, len(AlliancePersonalGoals))
 	sealsLit := 0
@@ -72,10 +157,10 @@ func ComputeAllianceArray(memberWeekAttacks []int, myWeekAttacks int) AllianceAr
 	return AllianceArraySummary{
 		Total:        AllianceArrayTotal,
 		Strokes:      strokes,
-		RawStrokes:   raw,
+		RawStrokes:   report.Strokes,
 		MyStrokes:    mine,
 		Nodes:        strokes,
-		Contributors: contributors,
+		Contributors: report.Contributors,
 		Completed:    strokes >= AllianceArrayTotal,
 		SoloSeals:    seals,
 		SealsLit:     sealsLit,

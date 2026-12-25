@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { formatAmount } from './format';
 
 // 八卦星阵 12 处星位坐标与连笔：前 8 笔沿外圈八卦成阵，后 4 笔汇四象入中宫。
@@ -236,7 +237,11 @@ export function AllianceArrayMural({ array, t }) {
                   }
                 }}
               >
-                <circle cx={node.x} cy={node.y} r={node.ring === 'outer' ? 14 : 12} />
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.ring === 'outer' ? 14 : 12}
+                />
                 <text x={node.x} y={node.y + 4} textAnchor='middle'>
                   {label.rune}
                 </text>
@@ -283,6 +288,70 @@ export function AllianceArrayMural({ array, t }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function AllianceWeeklyReport({ report }) {
+  const { t, i18n } = useTranslation();
+  const { entries = [], strokes, contributors } = report;
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const time = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <details className='sc-weekly-report' open>
+      <summary>
+        <strong>{t('wendao.alliance.report.title')}</strong>
+        <span className='sc-muted na-tabular-nums'>
+          {strokes
+            ? t('wendao.alliance.report.summary', { strokes, contributors })
+            : t('wendao.alliance.report.empty')}
+        </span>
+      </summary>
+      {entries.length > 0 && (
+        <ol className='na-tabular-nums'>
+          {entries.map((entry) => {
+            const at = new Date(entry.at * 1000);
+            return (
+              <li key={entry.stroke} value={entry.stroke}>
+                <span className='sc-report-stroke'>
+                  {t('wendao.alliance.report.stroke', { n: entry.stroke })}
+                </span>
+                <div className='sc-report-author'>
+                  <bdi>{entry.name || `#${entry.user_id}`}</bdi>
+                  {entry.first_strike && (
+                    <span className='sc-chip is-pick'>
+                      {t('wendao.alliance.report.firstStrike')}
+                    </span>
+                  )}
+                  {entry.killing_blow && (
+                    <span className='sc-chip is-short'>
+                      {t('wendao.alliance.report.killingBlow')}
+                    </span>
+                  )}
+                </div>
+                <span>
+                  {t('wendao.alliance.report.damage', {
+                    damage: entry.damage.toLocaleString(locale),
+                  })}
+                </span>
+                <time className='sc-muted' dateTime={at.toISOString()}>
+                  {time.format(at)}
+                </time>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {strokes > entries.length && (
+        <p className='sc-muted'>{t('wendao.alliance.report.partial')}</p>
+      )}
+      <p className='sc-muted'>{t('wendao.alliance.report.history')}</p>
+    </details>
   );
 }
 
@@ -358,6 +427,7 @@ export default function AllianceBossPanel({
   if (!boss) return null;
   const meta = bossMechanicMeta(boss.kind, t);
   const bonusPct = previewBossBonus(boss, selectedDisciples);
+  const contributors = boss.weekly_report?.contributors ?? boss.attackers;
   const stages = boss.stages || [];
   const personal = boss.personal || [];
   const pillLabel = breakPillName || t('破境丹');
@@ -365,14 +435,17 @@ export default function AllianceBossPanel({
   return (
     <div className='sc-boss-details'>
       {array && <AllianceArrayMural array={array} t={t} />}
+      {boss.weekly_report && (
+        <AllianceWeeklyReport report={boss.weekly_report} />
+      )}
 
       <div className='sc-boss-mechanic'>
         <div className='sc-boss-mechanic-head'>
           <strong>{meta.name}</strong>
           <span className='sc-chip'>{meta.trait}</span>
-          {boss.attackers > 0 && (
+          {contributors > 0 && (
             <span className='sc-muted'>
-              {t('本周已有 {{n}} 人出战', { n: boss.attackers })}
+              {t('本周已有 {{n}} 人出战', { n: contributors })}
             </span>
           )}
         </div>

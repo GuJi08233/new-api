@@ -1181,12 +1181,16 @@ func GetGameCoinAccounts(userId int, offset int, limit int) ([]*GameCoinAccountA
 
 // GetGameDisplayNames 返回用户在游戏里显示的名字，键是用户 ID：填了显示名用显示名，否则用用户名。已删除的用户同样能查到。
 func GetGameDisplayNames(userIds []int) (map[int]string, error) {
+	return getGameDisplayNamesTx(DB, userIds)
+}
+
+func getGameDisplayNamesTx(tx *gorm.DB, userIds []int) (map[int]string, error) {
 	names := make(map[int]string, len(userIds))
 	if len(userIds) == 0 {
 		return names, nil
 	}
 	var users []User
-	if err := DB.Unscoped().Select("id", "username", "display_name").Where("id IN ?", userIds).Find(&users).Error; err != nil {
+	if err := tx.Unscoped().Select("id", "username", "display_name").Where("id IN ?", userIds).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	for _, user := range users {

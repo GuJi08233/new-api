@@ -231,13 +231,17 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 			stageMask = wendao.AllianceStageReachedMask(hp, maxHp)
 		}
 	}
+	log, err := alliance.WeeklyBossLog(week, members)
+	if err != nil {
+		common.SysError(fmt.Sprintf("alliance %d weekly boss log: %v", alliance.Id, err))
+	}
+	report := log.WeeklyReport()
+	// 灵潮共鸣仍与结算一致，只计当前在籍且在本盟出过手的成员。
 	attackers, otherAttackers := 0, 0
-	memberAttacks := make([]int, 0, len(members))
 	for i := range members {
 		if members[i].Week != week {
 			members[i].WeekDamage, members[i].WeekAttacks, members[i].WeekStageMask, members[i].WeekPersonalMask = 0, 0, 0, 0
 		}
-		memberAttacks = append(memberAttacks, members[i].WeekAttacks)
 		if members[i].WeekDamage > 0 {
 			attackers++
 			if members[i].UserId != member.UserId {
@@ -271,7 +275,8 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 		"level": level, "hp": hp, "max_hp": maxHp, "kills": alliance.BossKills,
 		"kind": kind, "stage_mask": stageMask,
 		"attackers": attackers, "other_attackers": otherAttackers,
-		"my_attacks": myAttacks, "stages": stages, "personal": personal,
+		"weekly_report": report,
+		"my_attacks":    myAttacks, "stages": stages, "personal": personal,
 	}
 	if rec := save.Sect.AllianceBoss; rec != nil {
 		day = max(day, rec.AssistDay)
@@ -299,7 +304,7 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	view["members"] = members
 	view["names"] = names
 	view["boss"] = boss
-	view["array"] = wendao.ComputeAllianceArray(memberAttacks, myAttacks)
+	view["array"] = report.Array(myAttacks)
 	view["cap"] = wendao.AllianceCap(alliance.Level)
 	view["upgrade_cost"] = wendao.AllianceUpgradeFunds(alliance.Level)
 	view["assist_used"] = assistUsed

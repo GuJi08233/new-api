@@ -328,6 +328,41 @@ const ROUND7_KEYS = [
 const interpolationMultiset = (value) =>
   [...value.matchAll(INTERPOLATION_RE)].map((match) => match[1]).sort();
 
+test('all seven alliance reports preserve the same interpolation variables', () => {
+  const fields = {
+    title: [],
+    summary: ['contributors', 'strokes'],
+    empty: [],
+    stroke: ['n'],
+    firstStrike: [],
+    killingBlow: [],
+    damage: ['damage'],
+    partial: [],
+    history: [],
+  };
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  for (const lang of LOCALES) {
+    for (const [field, variables] of Object.entries(fields)) {
+      const key = `wendao.alliance.report.${field}`;
+      const value = locales[lang][key];
+      const context = `${lang} · ${key}`;
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(variables);
+      if (lang === 'ja') {
+        // Japanese uses kanji, so check for untranslated Chinese strings.
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('all seven locales preserve the 109 Round 7 keys and their interpolations', () => {
   expect(ROUND7_KEYS).toHaveLength(109);
   expect(new Set(ROUND7_KEYS).size).toBe(109);
