@@ -42,6 +42,7 @@ export function readGameStorage(
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
         key.startsWith('galaxies:v1:') ||
+        key.startsWith('slant:v1:') ||
         /^game-replay:v1:\d+:galaxies:/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
@@ -98,7 +99,11 @@ function readReplayRecord(target, key, userId, game, now) {
       record = JSON.parse(raw);
       // As with drafts, reject duplicate keys and noncanonical numbers
       // before a locally edited partition can enter the recovery queue.
-      if (game === 'galaxies' && JSON.stringify(record) !== raw) record = null;
+      if (
+        (game === 'galaxies' || game === 'slant') &&
+        JSON.stringify(record) !== raw
+      )
+        record = null;
     } catch {
       record = null;
     }
@@ -136,7 +141,9 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const memory = new Map();
   const removed = new Set();
   const volatile =
-    game === 'dominosa' || game === 'galaxies' ? new Set() : null;
+    game === 'dominosa' || game === 'galaxies' || game === 'slant'
+      ? new Set()
+      : null;
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
   return {
     save(payload, startedAt, memoryOnly = false, includeRaw = false) {

@@ -332,7 +332,7 @@ func TestFillominoOlderPlayingSessionNeverResumes(t *testing.T) {
 func TestFillominoConcurrentWALSettlement(t *testing.T) {
 	env := fillominoEnv(t)
 	// Reuse the eight-connection SQLite fixture, including a per-connection busy timeout.
-	dominosaWAL(t, env)
+	gameTestWAL(t, env)
 	synctest.Test(t, func(t *testing.T) {
 		p := env.player(0, gameTestIpA)
 		_, body := startFillominoTest(t, p, 3)
@@ -394,7 +394,7 @@ func TestFillominoAcceptsAnotherSolutionAndBindsReceipt(t *testing.T) {
 
 func TestFillominoConcurrentStarts(t *testing.T) {
 	env := fillominoEnv(t)
-	dominosaWAL(t, env)
+	gameTestWAL(t, env)
 	synctest.Test(t, func(t *testing.T) {
 		p := env.player(0, gameTestIpA)
 		var replies [8]map[string]any

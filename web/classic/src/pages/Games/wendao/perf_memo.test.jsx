@@ -59,6 +59,7 @@ import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
+import { caveAdvisorView } from './cave/cave_advisor';
 import CaveAdvisorPanel from './cave/CaveAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
