@@ -3,9 +3,11 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -89,6 +91,52 @@ func bountyAt(t *testing.T, player *gamePlayer, i int) string {
 	return id
 }
 
+func TestDuelStartRejectsStaleBoard(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	for _, tc := range []struct{ kind, id, list string }{
+		{wendao.DuelBounty, "b1", "bounties"},
+		{wendao.DuelTask, "t1", "tasks"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			player := env.player(0, gameTestIpA)
+			duelHero(t, player)
+			if tc.kind == wendao.DuelTask {
+				joinThroughTrial(t, player, "tianjian")
+			}
+			yesterday := model.GameCenterDay(time.Now().AddDate(0, 0, -1))
+			editWendao(t, player, func(save *wendao.Save) {
+				save.Duels.Day = yesterday
+			})
+
+			const requestID = "board-start"
+			start := map[string]any{"kind": tc.kind, "id": tc.id, "day": yesterday, "request_id": requestID}
+			refresh := i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoBoardChanged)
+			assert.Equal(t, refresh, player.fails(http.MethodPost, duelBase+"/start", start))
+			delete(start, "day")
+			assert.Equal(t, refresh, player.fails(http.MethodPost, duelBase+"/start", start))
+			save, err := loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			assert.Nil(t, save.Receipt(requestID))
+			book := player.ok(http.MethodGet, duelBase+"/state", nil)["book"].(map[string]any)
+			require.Equal(t, gameCenterDay(), book["day"])
+			assert.Nil(t, book["active"])
+			assert.Equal(t, float64(2), book[tc.list].([]any)[0].(map[string]any)["tries"])
+
+			start["day"] = book["day"]
+			for _, replay := range []bool{false, true} {
+				res := player.ok(http.MethodPost, duelBase+"/start", start)
+				assert.Equal(t, replay, res["replayed"] == true)
+				assert.NotNil(t, res["duel"])
+				book := res["book"].(map[string]any)
+				assert.Equal(t, float64(1), book[tc.list].([]any)[0].(map[string]any)["tries"])
+			}
+			start["day"] = yesterday
+			assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, duelBase+"/start", start))
+		})
+	}
+}
+
 // 入门试炼：接下的回应里有种子与开局，读取状态拿不到；打赢才拜入宗门；记录对不上或交得太快拒绝；没打完的一场只能放弃，
 // 放弃不退次数；每个宗门每天五次。
 func TestWendaoDuelEntryTrialDecidesJoining(t *testing.T) {
@@ -166,7 +214,7 @@ func TestWendaoDuelBountyPaysOnce(t *testing.T) {
 	assert.Equal(t, []any{true, false, false, false, false, false}, book["open"])
 	stone := player.ok(http.MethodPost, "/api/game/wendao/sect/action", map[string]any{"action": "sync"})["sect"].(map[string]any)["res"].(map[string]any)["stone"].(float64)
 
-	start := map[string]any{"kind": wendao.DuelBounty, "id": id, "request_id": "start-1"}
+	start := map[string]any{"kind": wendao.DuelBounty, "id": id, "day": book["day"], "request_id": "start-1"}
 	player.ok(http.MethodPost, duelBase+"/start", start)
 	again := player.ok(http.MethodPost, duelBase+"/start", start)
 	assert.Equal(t, true, again["replayed"])
@@ -175,7 +223,7 @@ func TestWendaoDuelBountyPaysOnce(t *testing.T) {
 
 	lost := player.ok(http.MethodPost, duelBase+"/clear", duelClearBody(t, player, rigDuel(t, player, false)))
 	assert.Equal(t, false, lost["won"])
-	player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id})
+	player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id, "day": book["day"]})
 	clear := duelClearBody(t, player, rigDuel(t, player, true))
 	clear["request_id"] = "clear-1"
 	won := player.ok(http.MethodPost, duelBase+"/clear", clear)
@@ -189,9 +237,9 @@ func TestWendaoDuelBountyPaysOnce(t *testing.T) {
 		assert.Equal(t, won[key], retried[key], "retry preserves %s", key)
 	}
 	assert.Equal(t, stone+reward, retried["sect"].(map[string]any)["res"].(map[string]any)["stone"], "a retried submission pays once")
-	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id})
-	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": "b9"})
-	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelTask, "id": "t1"})
+	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id, "day": book["day"]})
+	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": "b9", "day": book["day"]})
+	player.fails(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelTask, "id": "t1", "day": book["day"]})
 }
 
 // 宗门任务：宗门弟子才有，打赢记贡献并给一点灵石；贡献够了自动晋升。
@@ -209,7 +257,7 @@ func TestWendaoDuelTaskGivesMerit(t *testing.T) {
 	})
 	book := player.ok(http.MethodGet, duelBase+"/state", nil)["book"].(map[string]any)
 	require.Len(t, book["tasks"], wendao.TaskSlots)
-	player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelTask, "id": "t1"})
+	player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelTask, "id": "t1", "day": book["day"]})
 	won := player.ok(http.MethodPost, duelBase+"/clear", duelClearBody(t, player, rigDuel(t, player, true)))
 	assert.Equal(t, float64(merit), won["standing"].(map[string]any)["path"].(map[string]any)["merit"])
 	assert.Contains(t, won["events"], map[string]any{"k": "path_merit", "n": float64(merit)})
@@ -242,12 +290,8 @@ func TestWendaoDuelUsesTheLoadoutBoughtInTheLibrary(t *testing.T) {
 	equipped := player.ok(http.MethodPost, duelBase+"/arms", map[string]any{"weapons": []string{"thunder", "sword"}, "skill": "nova"})
 	assert.Equal(t, map[string]any{"weapons": []any{"thunder", "sword"}, "skill": "nova"}, equipped["book"].(map[string]any)["arms"].(map[string]any)["loadout"])
 
-	var id string
-	editWendao(t, player, func(save *wendao.Save) {
-		save.Duels.Bounties[0].Region = 0
-		id = save.Duels.Bounties[0].Id
-	})
-	started := player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id})
+	id := bountyAt(t, player, 0)
+	started := player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": id, "day": gameCenterDay()})
 	setup := started["duel"].(map[string]any)["setup"].(map[string]any)
 	assert.Equal(t, []any{"thunder", "sword"}, setup["weapons"])
 	assert.Equal(t, "nova", setup["skill"])
@@ -289,14 +333,14 @@ func TestWendaoDuelClearRetryKeepsResultAfterNextFight(t *testing.T) {
 			player := env.player(0, gameTestIpA)
 			duelHero(t, player)
 			firstId, nextId := bountyAt(t, player, 0), bountyAt(t, player, 1)
-			player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": firstId})
+			player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": firstId, "day": gameCenterDay()})
 			request := duelClearBody(t, player, rigDuel(t, player, win))
 			request["request_id"] = "lost-clear-answer"
 			settled := player.ok(http.MethodPost, duelBase+"/clear", request)
 			require.Equal(t, win, settled["won"])
 			require.NotZero(t, settled["ticks"])
 
-			next := player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": nextId})
+			next := player.ok(http.MethodPost, duelBase+"/start", map[string]any{"kind": wendao.DuelBounty, "id": nextId, "day": gameCenterDay()})
 			retry := player.ok(http.MethodPost, duelBase+"/clear", request)
 			assert.Equal(t, true, retry["replayed"])
 			for _, key := range []string{"won", "ticks", "kills", "events"} {

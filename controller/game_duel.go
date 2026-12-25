@@ -63,6 +63,8 @@ func getDuelState(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"book": save.DuelView(), "standing": save.PathView(gameCenterDay()), "travel": save.TravelView(now), "meditation": save.MeditationView(now)})
 }
 
+var errDuelBoardChanged = errors.New("duel board changed")
+
 // startDuel 接下一张契约：kind 是 trial、task 或 bounty，id 是宗门(入门试炼)或契约编号。回应里带着刚发出的房间(种子与开局)，
 // 这是唯一一次拿到它的机会；带 request_id 重发同一次请求时(上一次的回应丢了)再给一遍，不再多用一次挑战。
 func startDuel(c *gin.Context) {
@@ -72,6 +74,7 @@ func startDuel(c *gin.Context) {
 	var req struct {
 		Kind      string `json:"kind"`
 		Id        string `json:"id"`
+		Day       string `json:"day,omitempty"`
 		RequestId string `json:"request_id,omitempty"`
 	}
 	if decodeGameRequest(c, &req) != nil || req.Kind == "" || req.Id == "" {
@@ -104,6 +107,10 @@ func startDuel(c *gin.Context) {
 				return err
 			}
 			rollWendaoDaily(save)
+			// 任务和悬赏每天复用槽号，扣次前核对玩家选中契约时看到的榜单日期。
+			if (req.Kind == wendao.DuelTask || req.Kind == wendao.DuelBounty) && (req.Day == "" || req.Day != save.Duels.Day) {
+				return errDuelBoardChanged
+			}
 			var err error
 			duel, err = save.StartDuel(req.Kind, req.Id, seed, now)
 			if err == nil {
@@ -112,6 +119,10 @@ func startDuel(c *gin.Context) {
 			return err
 		})
 	})
+	if errors.Is(err, errDuelBoardChanged) {
+		common.ApiErrorI18n(c, i18n.MsgGameWendaoBoardChanged)
+		return
+	}
 	if errors.Is(err, model.ErrGameRoundOpen) {
 		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
 		return

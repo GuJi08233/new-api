@@ -130,6 +130,10 @@ func (sv *Save) book() *DuelBook {
 	return sv.Duels
 }
 
+func (b *DuelBook) hasActive(kind string) bool {
+	return b != nil && b.Active != nil && b.Active.Kind == kind
+}
+
 // RegionOpen 表示主角的境界够得着第 i 个地域；归墟海(地域 5)在突破炼虚或走过退潮礁滩(gx_tide)后开放。
 func (h *Hero) RegionOpen(i int) bool {
 	if i < 0 || i >= len(Regions) {
@@ -372,6 +376,10 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 	b := sv.book()
 	duel := b.Active
 	if duel == nil || !f.Over {
+		return nil, ErrUnavailable
+	}
+	// 旧档可能在任务中途退宗，保留场次供放弃，避免只发灵石却漏掉贡献。
+	if f.Won && duel.Kind == DuelTask && sv.Identity() != "disciple" {
 		return nil, ErrUnavailable
 	}
 	b.Active = nil

@@ -68,7 +68,15 @@ const ConnectedOverlay = ({
 
 // DuelRun 打一场斗法契约(入门试炼、宗门任务、悬赏)：在手机壳沉浸式浮层中完成开局、60 FPS 实时战斗、幂等重放结算与放弃确认。
 // onDone 在回到原页时调用，参数是最新回应(契约、身份、宗门的新状态)，放弃或出错时可能为空。
-export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
+export default function DuelRun({
+  active,
+  kind,
+  id,
+  day,
+  title,
+  onDone,
+  onCancel,
+}) {
   const { t } = useTranslation();
   const text = useSectText();
   const [shellMod, setShellMod] = useState(getDuelShell);
@@ -102,7 +110,7 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
       const res =
         kind === 'spar'
           ? await gamePostOnce(`${API}/spar`, { target_user_id: Number(id) }, t)
-          : await gamePostOnce(`${API}/start`, { kind, id }, t);
+          : await gamePostOnce(`${API}/start`, { kind, id, day }, t);
       if (res.error || !res.data.duel) {
         setError(res.error || t('这一场已经开始过了，只能放弃'));
         setPhase('error');
@@ -113,7 +121,7 @@ export default function DuelRun({ active, kind, id, title, onDone, onCancel }) {
       setPhase('fight');
       playSound('start');
     })();
-  }, [active, kind, id, t]);
+  }, [active, kind, id, day, t]);
 
   if (active === false) return null;
 

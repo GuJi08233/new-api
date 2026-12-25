@@ -178,6 +178,62 @@ func TestFinishingADuelPaysTheContract(t *testing.T) {
 	assert.Equal(t, task.Reward.Stone, sv.Sect.Res.Stone-stone-bounty.Reward.Stone)
 }
 
+func startSectTask(t *testing.T) (*Save, *Contract) {
+	t.Helper()
+	sv := looseSave(t)
+	require.NoError(t, sv.JoinSect("jingang", 1000))
+	sv.RollDuels("d1")
+	sv.Sect.Daily.Tasks = []DailyTask{{Key: TaskSect, Need: 1}}
+	task := sv.Duels.Tasks[0]
+	_, err := sv.StartDuel(DuelTask, task.Id, 8, 1100)
+	require.NoError(t, err)
+	return sv, task
+}
+
+func TestTaskRequiresMembershipUntilSettlement(t *testing.T) {
+	t.Run("leave blocked until victory", func(t *testing.T) {
+		sv, task := startSectTask(t)
+		active, path := sv.Duels.Active, *sv.Hero.Path
+		stone := sv.Sect.Res.Stone
+		require.ErrorIs(t, sv.LeaveSect(1150), ErrUnavailable)
+		assert.Equal(t, path, *sv.Hero.Path)
+		assert.Same(t, active, sv.Duels.Active)
+
+		_, err := sv.FinishDuel(duelWon, 1200)
+		require.NoError(t, err)
+		_, err = sv.FinishDuel(duelWon, 1201)
+		assert.ErrorIs(t, err, ErrUnavailable)
+		assert.True(t, task.Done)
+		assert.Equal(t, 1, sv.Sect.Daily.Tasks[0].Have)
+		assert.Equal(t, stone+task.Reward.Stone, sv.Sect.Res.Stone)
+		assert.Equal(t, task.Merit, sv.Hero.Path.Merit)
+		assert.Equal(t, task.Merit, sv.Hero.Path.Earned)
+	})
+
+	t.Run("legacy task after leaving", func(t *testing.T) {
+		sv, task := startSectTask(t)
+		sv.Hero.Path = &Path{Left: 1150}
+		active, resources := sv.Duels.Active, sv.Sect.Res
+		_, err := sv.FinishDuel(duelWon, 1200)
+		assert.ErrorIs(t, err, ErrUnavailable)
+		assert.Same(t, active, sv.Duels.Active)
+		assert.False(t, task.Done)
+		assert.Zero(t, sv.Sect.Daily.Tasks[0].Have)
+		assert.Equal(t, resources, sv.Sect.Res)
+		require.NoError(t, sv.GiveUpDuel())
+	})
+
+	t.Run("only active tasks block leaving", func(t *testing.T) {
+		sv, _ := startSectTask(t)
+		require.NoError(t, sv.GiveUpDuel())
+		bounty, err := sv.StartDuel(DuelBounty, sv.Duels.Bounties[0].Id, 9, 1200)
+		require.NoError(t, err)
+		require.NoError(t, sv.LeaveSect(1250))
+		assert.Equal(t, "loose", sv.Identity())
+		assert.Same(t, bounty, sv.Duels.Active)
+	})
+}
+
 // 入门试炼：散修才能打，打赢就拜入那个宗门(退出宗门不满七天还不能)；每个宗门每天最多 TrialTries 次，输了也用掉一次。
 func TestEntryTrialGatesJoiningASect(t *testing.T) {
 	sv := looseSave(t)

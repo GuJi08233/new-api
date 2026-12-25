@@ -201,7 +201,7 @@ func (sv *Save) JoinSect(id string, now int64) error {
 
 // LeaveSect 退出宗门：身份与贡献清零，记下退出的时间。
 func (sv *Save) LeaveSect(now int64) error {
-	if sv.Identity() != "disciple" {
+	if sv.Identity() != "disciple" || sv.Duels.hasActive(DuelTask) {
 		return ErrUnavailable
 	}
 	sv.TickHero(now)
@@ -212,7 +212,7 @@ func (sv *Save) LeaveSect(now int64) error {
 // FoundSect 开宗立派：散修(不在任何宗门里)、主角到金丹、储物处里灵石够，花掉 FoundCost 灵石，建起主殿、灵田、聚灵阵，
 // 收下两名弟子；之后就是自己的宗门。
 func (sv *Save) FoundSect(now int64) ([]Ev, error) {
-	if sv.Identity() != "loose" || sv.Hero.Realm < FoundRealm {
+	if sv.Identity() != "loose" || sv.Hero.Realm < FoundRealm || sv.Duels.hasActive(DuelTrial) {
 		return nil, ErrUnavailable
 	}
 	s := sv.Sect

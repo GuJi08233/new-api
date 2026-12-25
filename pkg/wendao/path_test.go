@@ -148,6 +148,30 @@ func TestFoundSect(t *testing.T) {
 	assert.ErrorIs(t, sv.JoinSect("taixu", 3200+PathRejoinWait), ErrUnavailable, "a master does not join another sect")
 }
 
+func TestFoundSectDuringEntryTrial(t *testing.T) {
+	sv := looseSave(t)
+	sv.Hero.Realm = FoundRealm
+	sv.Sect.Res.Stone = FoundCost + 50
+	sv.RollDuels("d1")
+	trial, err := sv.StartDuel(DuelTrial, "tianjian", 5, 1100)
+	require.NoError(t, err)
+
+	_, err = sv.FoundSect(1200)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, FoundCost+50, sv.Sect.Res.Stone)
+	assert.False(t, sv.Sect.IsFounded())
+	assert.Equal(t, "loose", sv.Identity())
+	assert.Same(t, trial, sv.Duels.Active)
+
+	require.NoError(t, sv.GiveUpDuel())
+	_, err = sv.FoundSect(1300)
+	require.NoError(t, err)
+	assert.Equal(t, 50, sv.Sect.Res.Stone)
+	assert.Equal(t, "master", sv.Identity())
+	_, err = sv.StartDuel(DuelBounty, sv.Duels.Bounties[0].Id, 6, 1400)
+	require.NoError(t, err)
+}
+
 // 散修没有宗门丹房，洞府的丹室也能炼战斗用的丹符：丹室没开辟时炼不了，开辟以后按丹室的等级解锁丹方。
 func TestLooseCultivatorCraftsPotionsInTheCave(t *testing.T) {
 	sv := looseSave(t)
