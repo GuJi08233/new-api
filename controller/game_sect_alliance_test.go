@@ -1,14 +1,17 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // 仙盟的一整轮：建盟扣宗门资源、盟名唯一；入盟、捐献记盟资与贡献；盟主花盟资升级，成员产出随之加成；每人每天讨伐一次周 Boss，
@@ -356,4 +359,100 @@ func TestSectAllianceVaultBuyIdempotencyAndCrossAllianceCap(t *testing.T) {
 	assert.Equal(t, float64(250), qiRes["member"].(map[string]any)["contribution"])
 	assert.Equal(t, qiBefore+2, qiRes["sect"].(map[string]any)["pills"].(map[string]any)[wendao.PillQi])
 	assert.Equal(t, 0.0, alice.balance(), "alliance vault never pays game coins")
+}
+
+const vaultAlliancePath = "/api/game/wendao/sect/alliance"
+
+func newVaultBuyer(t *testing.T) (*gameTestEnv, *gamePlayer) {
+	t.Helper()
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingHall] = 2
+		s.Res = wendao.Cost{Stone: 5000, Herb: 500, Ore: 100, Rep: 100}
+	})
+	player.ok(http.MethodPost, vaultAlliancePath+"/create", map[string]any{"name": "藏宝盟"})
+	player.ok(http.MethodPost, vaultAlliancePath+"/donate", map[string]any{"stone": 500})
+	return env, player
+}
+
+func TestVaultCommittedWhenViewReadFails(t *testing.T) {
+	for _, failure := range []string{"alliance", "save", "parse"} {
+		t.Run(failure, func(t *testing.T) {
+			env, player := newVaultBuyer(t)
+			const callback = "vault-view-fault"
+			// 仅让写事务之后的列表查询失败，锁内读取的是单行。
+			require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+				switch rows := tx.Statement.Dest.(type) {
+				case *[]model.SectAlliance:
+					if failure == "alliance" {
+						tx.AddError(errors.New("alliance unavailable"))
+					}
+				case *[]model.GameSave:
+					if failure == "save" {
+						tx.AddError(errors.New("save unavailable"))
+					} else if failure == "parse" && len(*rows) > 0 {
+						(*rows)[0].Data = "{"
+					}
+				}
+			}))
+			const path = vaultAlliancePath + "/vault/buy"
+			body := map[string]any{"item": "vault_essence", "request_id": "buy", "supports_refresh": true}
+			bought := player.ok(http.MethodPost, path, body)
+			assert.Equal(t, true, bought["refresh_required"])
+			assert.Equal(t, "vault_essence", bought["vault_item"])
+			assert.Equal(t, 60.0, bought["vault_cost"])
+			assert.Equal(t, 30.0, bought["hero_essence"])
+			assert.Equal(t, 440.0, bought["member"].(map[string]any)["contribution"])
+			assert.Equal(t, map[string]any{"vault_essence": 1.0}, bought["vault_bought"])
+
+			// 丢失第一次响应，重放时刷新仍失败。能力标记不参与商品摘要。
+			replay := player.ok(http.MethodPost, path, body)
+			assert.Equal(t, true, replay["replayed"])
+			assert.Equal(t, true, replay["refresh_required"])
+			assert.Empty(t, replay["events"])
+			assert.NotContains(t, replay, "member")
+			assert.NotContains(t, replay, "vault_bought")
+			delete(body, "supports_refresh")
+			legacy := player.ok(http.MethodPost, path, body)
+			assert.Equal(t, true, legacy["replayed"])
+			assert.Len(t, legacy["vault"], 5)
+			assert.Equal(t, 440.0, legacy["member"].(map[string]any)["contribution"])
+			assert.NotNil(t, legacy["alliance"])
+			assert.NotNil(t, legacy["sect"])
+
+			require.NoError(t, env.db.Callback().Query().Remove(callback))
+			view := player.ok(http.MethodGet, vaultAlliancePath, nil)
+			assert.Equal(t, 440.0, view["member"].(map[string]any)["contribution"])
+			assert.Equal(t, map[string]any{"vault_essence": 1.0}, view["vault_bought"])
+			save, err := loadWendaoSave(player.user.Id)
+			require.NoError(t, err)
+			assert.Equal(t, 30, save.Hero.Essence)
+			assert.Equal(t, map[string]int{"vault_essence": 1}, save.Sect.AllianceBoss.VaultBought)
+		})
+	}
+}
+
+func TestVaultUsesISOWeekAfterSaveLock(t *testing.T) {
+	env, player := newVaultBuyer(t)
+	// 2027 年第一个周日仍属 2026-W53，周一才进入 2027-W01。
+	before := time.Date(2027, 1, 3, 23, 59, 59, 0, time.Local)
+	crossMidnightOnSaveLock(t, env, before)
+	body := map[string]any{"item": "vault_qi", "request_id": "new-week"}
+	const path = vaultAlliancePath + "/vault/buy"
+	bought := player.ok(http.MethodPost, path, body)
+	assert.Equal(t, "2027-W01", bought["week"])
+	assert.Equal(t, map[string]any{"vault_qi": 1.0}, bought["vault_bought"])
+	replay := player.ok(http.MethodPost, path, body)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Empty(t, replay["events"])
+	assert.Equal(t, 450.0, replay["member"].(map[string]any)["contribution"])
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "2027-W01", save.Sect.AllianceBoss.VaultWeek)
+	assert.Equal(t, 2, save.Sect.Pills[wendao.PillQi])
+	require.NotNil(t, save.Receipt("new-week"))
+	assert.Equal(t, before.Unix()+1, save.Receipt("new-week").At)
 }

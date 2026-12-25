@@ -99,9 +99,9 @@ func getHero(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	save.TickHero(now)
-	common.ApiSuccess(c, heroView(save, now, gameCenterDay()))
+	at := wendaoNow()
+	save.TickHero(at.Unix())
+	common.ApiSuccess(c, heroView(save, at.Unix(), model.GameCenterDay(at)))
 }
 
 // actHero 执行一次历练操作：锁住存档，先结算闭关修为，再执行操作。创建主角时先创建散修储物处。
@@ -130,11 +130,13 @@ func actHero(c *gin.Context) {
 			return
 		}
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
+	var now int64
+	var day string
 	var evs []wendao.Ev
 	var view gin.H
 	update := func(data string) (string, error) {
+		at := wendaoNow()
+		now, day = at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -144,7 +146,7 @@ func actHero(c *gin.Context) {
 					return err
 				}
 			}
-			rollWendaoDaily(save)
+			save.RollSaveDaily(day, model.GameCenterDay(at.AddDate(0, 0, -1)))
 			fled := req.Type == "flee" && save.Hero != nil && save.Hero.Battle != nil
 			var err error
 			if evs, err = save.HeroApply(req, now, day, seed); err != nil {
@@ -163,7 +165,7 @@ func actHero(c *gin.Context) {
 		})
 	}
 	if isFight {
-		_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, now-riftRunTTL, update)
+		_, err = model.UpdateGameSaveWithoutSession(c.GetInt("id"), wendao.SaveKey, riftGame, common.GetTimestamp()-riftRunTTL, update)
 	} else {
 		_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, update)
 	}

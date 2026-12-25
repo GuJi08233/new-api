@@ -233,11 +233,17 @@ const WorldPage = () => {
     try {
       const res = await gamePostOnce(
         '/api/game/wendao/hero/action',
-        { action: 'resolve_tide_encounter', option },
+        {
+          action: 'resolve_tide_encounter',
+          option,
+          day: hero.tide.day,
+          encounter_key: hero.tide.encounter.key,
+        },
         t,
       );
       if (res.error) {
         setTideError(res.error);
+        await syncTravelHero?.();
         return;
       }
       playSound('sparkle');

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -14,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // 创建主角时得到一个储物处(散修，还没开宗)；历练的奖励进储物处；开战后存档里有这一场，退走后结束；通关之前不能登问心阶；
@@ -255,4 +257,65 @@ func TestWendaoTrialThroughTheApi(t *testing.T) {
 
 	journey := player.ok(http.MethodGet, "/api/game/wendao", nil)["journey"].(map[string]any)
 	assert.Len(t, journey["weekly"].(map[string]any)["signs"], len(wendao.WeeklySigns))
+}
+
+// 模拟请求在存档锁前等待，锁内读出存档时刚好跨过午夜。
+func crossMidnightOnSaveLock(t *testing.T, env *gameTestEnv, before time.Time) {
+	t.Helper()
+	previous := wendaoNow
+	now := before
+	wendaoNow = func() time.Time { return now }
+	t.Cleanup(func() { wendaoNow = previous })
+	const callback = "wendao-midnight"
+	require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if _, locked := tx.Statement.Dest.(*model.GameSave); locked {
+			now = before.Add(time.Second)
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+}
+
+func TestTideDelayedDeliveryAndReplayAcrossMidnight(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero/action"
+	before := time.Date(2024, 1, 1, 23, 59, 59, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return before }
+	t.Cleanup(func() { wendaoNow = previous })
+	player.ok(http.MethodPost, path, map[string]any{"action": "create", "class": "warrior"})
+	editSect(t, player, func(s *wendao.Sect) { s.Res.Herb = 40 })
+	body := map[string]any{"action": "resolve_tide_encounter", "day": "2024-01-01", "encounter_key": "stargaze_terrace", "option": "a", "request_id": "original"}
+	player.ok(http.MethodPost, path, body)
+	saved, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+
+	crossMidnightOnSaveLock(t, env, before)
+	body["request_id"] = "late"
+	message := player.fails(http.MethodPost, path, body)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoTideChanged), message)
+	body["request_id"] = "original"
+	replay := player.ok(http.MethodPost, path, body)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Empty(t, replay["events"])
+	assert.Equal(t, "2024-01-02", replay["hero"].(map[string]any)["tide"].(map[string]any)["day"])
+	for field, changed := range map[string]string{"day": "2024-01-02", "encounter_key": "wandering_alchemist"} {
+		original := body[field]
+		body[field] = changed
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), player.fails(http.MethodPost, path, body))
+		body[field] = original
+	}
+	after, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, saved, after, "late delivery and receipt replay must both be read-only")
+
+	body["request_id"], body["day"], body["encounter_key"] = "late", "2024-01-02", "wandering_alchemist"
+	player.ok(http.MethodPost, path, body)
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, save.Sect.Res.Herb)
+	assert.Equal(t, 1, save.Sect.Pills[wendao.PillQi])
+	assert.Equal(t, 12, save.Hero.Essence)
+	assert.Equal(t, 2, save.Hero.TideCount)
 }

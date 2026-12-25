@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Input, InputNumber } from '@douyinfe/semi-ui';
 import { Crown, Flame, Gem, Gift, Lock, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
-import { gameGet, gamePostOnce } from '../common/api';
+import { gameGet, gamePostOnce, newRequestId } from '../common/api';
 import { playSound } from '../common/sound';
 import { celebrate } from '../common/effects';
 import { useWendaoConfirm } from '../wendao/confirm';
@@ -303,7 +303,15 @@ export const AllianceMemberList = ({
     </div>
   );
 };
-const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
+const AllianceHome = ({
+  view,
+  sect,
+  now,
+  busy,
+  lastAttack,
+  act,
+  refreshVault,
+}) => {
   const { t } = useTranslation();
   const text = useSectText();
   const confirm = useWendaoConfirm();
@@ -516,11 +524,19 @@ const AllianceHome = ({ view, sect, now, busy, lastAttack, act }) => {
             <Gem size={15} />
             {t('仙盟藏宝库')}
           </h4>
+          {refreshVault && (
+            <div role='status'>
+              {t('已兑换')}
+              <Button size='small' onClick={refreshVault}>
+                {t('刷新')}
+              </Button>
+            </div>
+          )}
           <AllianceVaultShelf
             vault={view.vault}
             contribution={member.contribution || 0}
             hasHero={view.has_hero !== false}
-            busy={busy}
+            busy={busy || Boolean(refreshVault)}
             onBuy={(itemId) => act('vault/buy', { item: itemId })}
             pills={text.pills}
             rares={text.rares}
@@ -571,30 +587,58 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const triggerCelebrate = shell?.triggerCelebrate;
   const [view, setView] = useState(null);
   const [lastAttack, setLastAttack] = useState(null);
+  const [refreshRequired, setRefreshRequired] = useState(false);
+  const pendingVault = useRef(new Map());
 
   const load = useCallback(async () => {
     const response = await gameGet('/api/game/wendao/sect/alliance', t);
-    if (response.data) setView(response.data);
+    if (response.data) {
+      setView(response.data);
+      setRefreshRequired(false);
+    }
   }, [t]);
   useEffect(() => {
     load();
   }, [load]);
+
+  // 响应丢失时，手动重试同一商品也要沿用原编号。
+  const buyVault = async (url, body, translate) => {
+    const pending = pendingVault.current;
+    const id = pending.get(body.item) || newRequestId();
+    pending.set(body.item, id);
+    const result = await gamePostOnce(
+      url,
+      { ...body, request_id: id, supports_refresh: true },
+      translate,
+    );
+    if (!result.network && !result.auth && !result.limited) {
+      pending.delete(body.item);
+    }
+    return result;
+  };
 
   // 捐献、灵气互助、藏宝库兑换、讨伐与领奖带请求编号，网络断了重发不会重复扣发。
   const act = async (action, body = {}) => {
     const idempotent =
       action === 'donate' ||
       action === 'assist' ||
-      action === 'vault/buy' ||
       action === 'attack' ||
       action === 'claim';
     const data = await post(
       `/api/game/wendao/sect/alliance/${action}`,
       body,
-      idempotent ? gamePostOnce : undefined,
+      action === 'vault/buy' ? buyVault : idempotent ? gamePostOnce : undefined,
     );
     if (!data) return false;
-    setView(data);
+    if (data.refresh_required) {
+      // 兑换已确认。保留货架，只重新读取页面，刷新成功前不再提交购买。
+      setRefreshRequired(true);
+      load();
+      shell?.syncSectState?.();
+    } else {
+      setView(data);
+      setRefreshRequired(false);
+    }
     if (data.sect) onSect(data.sect);
     if (data.events?.length) onEvents(data.events);
     if (action === 'assist') {
@@ -634,6 +678,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       busy={busy}
       lastAttack={lastAttack}
       act={act}
+      refreshVault={refreshRequired ? load : null}
     />
   );
 };

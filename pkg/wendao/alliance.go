@@ -184,8 +184,14 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 	}
 	s := sv.Sect
 	bought := 0
-	if s.AllianceBoss != nil && s.AllianceBoss.VaultWeek == week {
-		bought = s.AllianceBoss.VaultBought[good.Id]
+	if rec := s.AllianceBoss; rec != nil {
+		// 服务器按 YYYY-Www 生成 ISO 周，跨年也按字典序递增。
+		if week < rec.VaultWeek {
+			return AllianceVaultGood{}, nil, ErrUnavailable
+		}
+		if week == rec.VaultWeek {
+			bought = rec.VaultBought[good.Id]
+		}
 	}
 	if bought >= good.WeeklyLimit {
 		return AllianceVaultGood{}, nil, ErrUnavailable
@@ -197,11 +203,8 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 		s.AllianceBoss = &AllianceBossRecord{}
 	}
 	rec := s.AllianceBoss
-	if rec.VaultWeek != week {
+	if week > rec.VaultWeek || rec.VaultBought == nil {
 		rec.VaultWeek = week
-		rec.VaultBought = map[string]int{}
-	}
-	if rec.VaultBought == nil {
 		rec.VaultBought = map[string]int{}
 	}
 	rec.VaultBought[good.Id]++

@@ -176,7 +176,9 @@ func TestRoadAutomaticPointsFromGameplayHooks(t *testing.T) {
 	assert.Equal(t, RoadPtsBasin+4*RoadPtsCraft, h.RoadView(day).Points)
 
 	// 6. Resolve daily Celestial Tide Encounter (+40)
-	_, err = sv.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a"}, now+5, day, 0)
+	enc := WorldEncounterOfDay(day, h)
+	require.NotNil(t, enc)
+	_, err = sv.HeroApply(HeroAction{Type: "resolve_tide_encounter", Option: "a", Day: day, EncounterKey: enc.Key}, now+5, day, 0)
 	require.NoError(t, err)
 	assert.Equal(t, RoadPtsBasin+4*RoadPtsCraft+RoadPtsTide, h.RoadView(day).Points)
 

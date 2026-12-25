@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/wendao"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -784,6 +785,10 @@ func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel 
 		}
 		return saveAllianceMember(tx, member)
 	})
+	// 重放未写库，锁内读到的仙盟与成员仍可供旧页面恢复视图。
+	if errors.Is(err, wendao.ErrReplayed) {
+		return alliance, member, err
+	}
 	if err != nil {
 		return nil, nil, err
 	}
