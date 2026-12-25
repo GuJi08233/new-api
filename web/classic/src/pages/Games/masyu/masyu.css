@@ -1,0 +1,508 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.masyu-page {
+  --gold: #f8d48b;
+  --jade: #76edc8;
+  --ink: #fff7e6;
+  --haze: #bcc7df;
+  --border: #93abc533;
+  --rose: #ff9586;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #29416488, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #15515360, transparent 48%), #0e1024;
+  line-height: 1.55;
+  color: var(--ink);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.is-game-viewport .masyu-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.masyu-page *,
+.masyu-page *::before,
+.masyu-page *::after {
+  box-sizing: border-box;
+}
+.masyu-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.masyu-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.masyu-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.masyu-page button {
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.masyu-page button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.masyu-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: #28676455;
+  border-color: #77dcbcbb;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.masyu-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.masyu-page button.masyu-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #f1bd71, #ffe2a0 54%, #e9bd75);
+  color: #251d28;
+  border-color: #ffdf9c;
+  box-shadow: 0 5px 20px #ffbe4e20;
+  font-weight: 750;
+  font-size: 16px;
+}
+.masyu-page svg {
+  flex-shrink: 0;
+}
+.masyu-page [role='alert'] {
+  color: var(--rose);
+}
+.masyu-page > p,
+.masyu-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.masyu-bar,
+.masyu-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.masyu-bar,
+.masyu-brand,
+.masyu-bar span,
+.masyu-page h2,
+.masyu-tools,
+.masyu-actions,
+.masyu-nav > div,
+.masyu-round,
+.masyu-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.masyu-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.masyu-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.masyu-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.masyu-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.masyu-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.masyu-side {
+  display: grid;
+  gap: 14px;
+}
+.masyu-content :is(main, aside) {
+  min-width: 0;
+}
+.masyu-stage,
+.masyu-side section,
+.masyu-pending {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #242b49ed, #15192fec);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.masyu-side section,
+.masyu-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.masyu-side h2,
+.masyu-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.masyu-side h3 {
+  font-size: 15px;
+}
+.masyu-rule {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.masyu-rule svg {
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.masyu-rule circle {
+  stroke-width: 1;
+  fill-opacity: 1;
+}
+.masyu-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #25545888, transparent 66%),
+    linear-gradient(145deg, #222846, #171933);
+}
+.masyu-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #266269a3, transparent 45%),
+    radial-gradient(ellipse at top left, #4347746b, transparent 50%),
+    linear-gradient(155deg, #152642, #191933 75%);
+}
+.masyu-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #efd1955c;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #ffd69321,
+    0 0 60px #7cd9d820;
+  margin: 10px auto;
+}
+.masyu-intro-art::before,
+.masyu-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 9px;
+  height: 9px;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 8px #f7ca71;
+}
+.masyu-intro-art::before {
+  top: 0;
+}
+.masyu-intro-art::after {
+  top: 100%;
+}
+.masyu-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.masyu-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.masyu-levels {
+  width: min(100%, 430px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.masyu-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.masyu-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.masyu-actions,
+.masyu-tools,
+.masyu-nav > div,
+.masyu-win h2 {
+  justify-content: center;
+}
+.masyu-actions p {
+  width: 100%;
+}
+.masyu-round,
+.masyu-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.masyu-round strong {
+  color: var(--gold);
+}
+.masyu-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.masyu-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.masyu-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.masyu-status[data-state='good'],
+.masyu-win {
+  color: var(--jade);
+}
+.masyu-status[data-state='bad'] {
+  color: var(--rose);
+}
+.masyu-win {
+  margin-bottom: 18px;
+}
+.masyu-win h2 {
+  font-size: 21px;
+}
+.masyu-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.masyu-nav button {
+  padding: 0;
+}
+.masyu-board {
+  contain: layout style;
+  position: relative;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 18px;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #25475355, transparent 76%),
+    linear-gradient(140deg, #132339, #0c1129 85%);
+  box-shadow:
+    0 0 0 1px #d1b87c88,
+    0 0 0 5px #142434,
+    0 0 0 6px #e8bf8044,
+    inset 0 0 32px #04061988;
+}
+.masyu-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.masyu-board button.masyu-edge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+}
+.masyu-board button.masyu-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7226;
+}
+.masyu-guide,
+.masyu-thread,
+.masyu-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.masyu-guide {
+  stroke: #8fb8cd50;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.masyu-thread {
+  stroke: var(--gold);
+  stroke-width: 6;
+  filter: drop-shadow(0 0 4px #f3c46566);
+}
+.masyu-cross {
+  stroke: #c7cee4;
+  stroke-width: 3;
+}
+.masyu-bad,
+.masyu-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.masyu-bad {
+  color: #ff715f;
+}
+.masyu-good {
+  color: var(--jade);
+}
+.masyu-tools {
+  margin: 19px auto 10px;
+}
+.masyu-stage > .masyu-primary {
+  margin-top: 8px;
+}
+@media (hover: hover) {
+  .masyu-page button:enabled:hover,
+  .masyu-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .masyu-page button.masyu-primary:enabled:hover {
+    box-shadow: 0 0 22px #e5b46460;
+    color: #181626;
+    border-color: #ffdf9c;
+  }
+  .masyu-board button.masyu-edge:enabled:hover {
+    background: #ade6ff1c;
+  }
+}
+@media (max-width: 980px) {
+  .masyu-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .masyu-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .masyu-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .masyu-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .masyu-brand {
+    display: none;
+  }
+  .masyu-content,
+  .masyu-bar {
+    padding-inline: 10px;
+  }
+  .masyu-bar {
+    min-height: 56px;
+  }
+  .masyu-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .masyu-stage {
+    padding: 10px 12px 16px;
+  }
+  .masyu-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .masyu-tools,
+  .masyu-nav > div,
+  .masyu-levels {
+    gap: 6px;
+  }
+  .masyu-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .masyu-levels strong {
+    font-size: 19px;
+  }
+  .masyu-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .masyu-page button {
+    transition: none;
+  }
+}

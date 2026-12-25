@@ -877,6 +877,53 @@ export const AkariIcon = createGameIcon('AkariIcon', (id) => (
   </>
 ));
 
+// 珍珠项链：鎏金细线在黑珠处转弯，沿白珠直穿。
+export const MasyuIcon = createGameIcon('MasyuIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={`${id}jade`} cx='.25' cy='.15' r='1'>
+        <stop stopColor='#427b86' />
+        <stop offset='1' stopColor='#211b47' />
+      </radialGradient>
+      <radialGradient id={`${id}light`} cx='.3' cy='.22' r='.8'>
+        <stop stopColor='white' />
+        <stop offset='.55' stopColor='#fff7db' />
+        <stop offset='1' stopColor='#adbbd6' />
+      </radialGradient>
+      <radialGradient id={`${id}dark`} cx='.34' cy='.22' r='.8'>
+        <stop stopColor='#969bb9' />
+        <stop offset='.4' stopColor='#3e395a' />
+        <stop offset='1' stopColor='#02051b' />
+      </radialGradient>
+      <linearGradient id={`${id}gold`} x2='.35' y2='1'>
+        <stop stopColor='#fff0a4' />
+        <stop offset='1' stopColor='#e6a248' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='15' fill={`url(#${id}jade)`} />
+    <path
+      d='M8 8h15q1 0 1 1v15H9q-1 0-1-1z'
+      stroke={`url(#${id}gold)`}
+      strokeWidth='2.25'
+    />
+    {[[8, 8], [24, 24], [17, 8], [15, 24]].map(([x, y], i) => (
+      <g key={x} transform={`translate(${x} ${y})`}>
+        <circle
+          r={i < 2 ? 4.7 : 3.6}
+          fill={`url(#${id}${i < 2 ? 'dark' : 'light'})`}
+          stroke='#ffe4a8'
+          strokeWidth='.75'
+        />
+        <ellipse cx='-1.3' cy='-1.7' rx='1.1' ry='.7' fill='#fff' />
+      </g>
+    ))}
+    <path
+      d='m16 12 1.1 3.1L20 16l-2.9 1.1L16 20l-1-2.9-3-1.1 3-1z'
+      fill='#ffdf8c'
+    />
+  </>
+));
+
 // 11. 推箱子：斜撑木箱与目标光点
 export const SokobanIcon = createGameIcon('SokobanIcon', (id) => (
   <>
@@ -4340,6 +4387,7 @@ export const BESPOKE_GAME_ICONS = {
   battleship: BattleshipIcon,
   dominosa: DominosaIcon,
   magnets: MagnetsIcon,
+  masyu: MasyuIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

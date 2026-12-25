@@ -29,6 +29,8 @@ const skillSessionTTL = 2 * 60 * 60
 // skillOutcome 是一局免费游戏的成绩，由各游戏重放或判定后填好。
 type skillOutcome struct {
 	Score int
+	// Expired 让有精确时限的游戏在事务取得对局行锁后复查是否已过期。
+	Expired func() bool
 	// day 让同时写入每日存档的游戏指定同一个记账日，留空时按结算当天记账。
 	day string
 	// Seconds 是这局玩了多久(秒)，累加进玩家今天在这个游戏的游戏时长，每个游戏币所需时长按累计的时长计算。
@@ -185,6 +187,7 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 	}
 	result, err := model.FinishGameSession(session, model.GameSettlement{
 		Score:          outcome.Score,
+		Expired:        outcome.Expired,
 		Detail:         string(detail),
 		State:          outcome.State,
 		Reward:         reward,
@@ -220,7 +223,7 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 	case errors.Is(err, model.ErrGameSessionSuperseded):
 		common.ApiErrorI18n(c, i18n.MsgGameSessionNotFound)
 		return nil
-	case errors.Is(err, errRiftSessionExpired):
+	case errors.Is(err, errRiftSessionExpired), errors.Is(err, model.ErrGameSessionExpired):
 		common.ApiErrorI18n(c, i18n.MsgGameSessionExpired)
 		return nil
 	case errors.Is(err, wendao.ErrUnavailable):

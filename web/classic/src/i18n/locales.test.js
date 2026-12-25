@@ -7143,3 +7143,67 @@ test('Magnets covers all seven locales, including polarity counts and column nav
     }
   }
 });
+
+test('Masyu localizes all board controls and pearl rules in seven languages', () => {
+  const prefix = 'games.masyu.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/masyu/index.jsx',
+    'pages/Games/masyu/MasyuGame.jsx',
+    'pages/Games/masyu/Board.jsx',
+    'pages/Games/masyu/useMasyuSessions.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.masyu\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const en = readLocale('en').data.translation;
+  expect(used.size).toBe(59);
+  const variables = {
+    recover: ['id'],
+    board: ['size', 'size'],
+    horizontal: ['col', 'row', 'state'],
+    vertical: ['col', 'row', 'state'],
+    range: ['cols', 'rows'],
+    progress: ['satisfied', 'total'],
+  };
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(new Set(keys), lang).toEqual(used);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(text.length, label).toBeGreaterThan(0);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(en[key]);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[项链线两轻松标准选择难关游戏币余额开请继续将进确吗盘数该过标签页检连邻条闭环转弯规则侧边竖区预览读复设奖领级]/u,
+        );
+      }
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

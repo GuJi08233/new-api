@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 75, checked, "68 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 76, checked, "69 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -930,4 +930,19 @@ func TestGameSettingMagnets(t *testing.T) {
 	assert.Equal(t, 3, GameMaxTierScores()["magnets"])
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"magnets", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"magnets", `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingMasyu(t *testing.T) {
+	rule, ok := DefaultGameSetting().SkillRuleOf("masyu")
+	require.True(t, ok)
+	assert.False(t, rule.Enabled)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, []RewardTier{{Score: 2, Coins: 1}}, rule.Tiers)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 3, GameMaxTierScores()["masyu"])
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"masyu", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"masyu", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":4,"coins":1}],"min_seconds_per_coin":180}`))
 }

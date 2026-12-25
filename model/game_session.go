@@ -51,6 +51,7 @@ var (
 	ErrGameSessionClosed = errors.New("game session is no longer playing")
 	// ErrGameSessionSuperseded 表示同一用户在这局之后又开了一局，这局不能再结算。
 	ErrGameSessionSuperseded = errors.New("a newer game session has been started")
+	ErrGameSessionExpired    = errors.New("game session expired before settlement")
 	// ErrGameFreePlayUsed 与 ErrGameIpFreePlayUsed 表示账号、同一 IP 下的账号今天在这个游戏里的免费次数已经用完。
 	ErrGameFreePlayUsed   = errors.New("free plays of this game are used up today")
 	ErrGameIpFreePlayUsed = errors.New("free plays of this game are used up today for this ip")
@@ -168,6 +169,8 @@ type gameCounterDelta struct {
 type GameSettlement struct {
 	Score  int
 	Detail string
+	// Expired 可选。在对局状态更新取得行锁后复查时限，不能在回调内访问数据库。
+	Expired func() bool
 	// State 不为空时替换对局里保存的状态，例如结束后记下整张雷区，供事后核查。
 	State string
 	// Reward 是按成绩与游戏规则应得的游戏币，还没有按累计时长、领奖次数与合计上限扣减。
@@ -594,6 +597,9 @@ func FinishGameSession(session *GameSession, settlement GameSettlement) (*GameSe
 		}
 		if update.RowsAffected != 1 {
 			return ErrGameSessionClosed
+		}
+		if settlement.Expired != nil && settlement.Expired() {
+			return ErrGameSessionExpired
 		}
 		// 开局时会作废之前的对局，但两次开局同时到达时可能都留了下来：只有最后开的那一局能结算。
 		var newer int64
