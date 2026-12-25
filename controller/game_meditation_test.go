@@ -16,7 +16,7 @@ import (
 
 const meditationBase = "/api/game/wendao/meditation"
 
-// 已退盟但存档还记着五级仙盟。心跳前切换活动不能提前结算宗门产出，连不足一颗的零头也要按退盟后计算。
+// 已退盟但存档还记着五级仙盟。心跳前切换活动也必须按退盟后的当前仙盟等级结算宗门产出，连不足一颗的零头也不能多算。
 func TestWendaoWorldActivityDefersSectIncomeUntilSync(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())
@@ -56,7 +56,10 @@ func TestWendaoWorldActivityDefersSectIncomeUntilSync(t *testing.T) {
 			direct.Sect.AllianceLevel = 0
 			direct.Resume(now)
 			player.ok(http.MethodPost, tc.base+"/action", body)
-			assert.Equal(t, now-tc.seconds, sectOf(t, player).Last, "%+v", tc)
+			settled := sectOf(t, player)
+			assert.Equal(t, 0, settled.AllianceLevel, "%+v", tc)
+			assert.Equal(t, direct.Sect.Res, settled.Res, "%+v", tc)
+			assert.Equal(t, direct.Sect.Carry, settled.Carry, "%+v", tc)
 			for range 2 {
 				player.ok(http.MethodPost, agendaBase+"/sync", map[string]any{})
 				got := sectOf(t, player)

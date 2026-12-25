@@ -161,7 +161,7 @@ func SyncWendaoRankForUser(userId int, week string) error {
 			if err != nil {
 				return err
 			}
-			latest, ok := buildWendaoRank(userId, save.Data, common.GetTimestamp())
+			latest, ok := buildWendaoRank(userId, save.Data, common.GetTimestamp(), week)
 			if !ok {
 				return nil
 			}

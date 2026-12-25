@@ -23,7 +23,7 @@ import { act, create } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, expect, mock, test } from 'bun:test';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { getLogOther } from '../../../helpers/log';
+import * as logHelpers from '../../../helpers/log';
 
 const i18n = i18next.createInstance();
 beforeAll(() => i18n.init({ lng: 'zh-CN', resources: {}, fallbackLng: false }));
@@ -53,8 +53,8 @@ mock.module('../../../hooks/common/useTableCompactMode', () => ({
   useTableCompactMode: () => [false],
 }));
 mock.module('../../../helpers', () => ({
+  ...logHelpers,
   API: { get },
-  getLogOther,
   getTodayStartTimestamp: () => 0,
   timestamp2string: () => '2026-01-01',
   isAdmin: () => false,

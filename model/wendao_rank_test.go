@@ -373,7 +373,7 @@ func TestWendaoRankBackfillPreservesConcurrentScores(t *testing.T) {
 				tx.AddError(saveScore(4, 31, 9))
 			}))
 			t.Cleanup(func() { require.NoError(t, DB.Callback().Query().Remove(hook)) })
-			require.NoError(t, SyncWendaoRankForUser(userID))
+			require.NoError(t, SyncWendaoRankForUser(userID, week))
 			require.True(t, written)
 			var row WendaoRank
 			require.NoError(t, DB.First(&row, userID).Error)

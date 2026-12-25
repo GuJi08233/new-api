@@ -392,7 +392,9 @@ test('Sokoban keeps its saved move while a drawer or confirmation is open', asyn
   };
   getReply = () => ok({ session: { ...oldRound, elapsed: 0, puzzle } });
   await mount(<Sokoban />);
-  const moves = () => JSON.parse(localStorage.getItem('game-sokoban-v1')).moves;
+  const moves = () =>
+    JSON.parse(localStorage.getItem(`game-sokoban-v1:${oldRound.session_id}`))
+      .moves;
   await pressKey('ArrowRight', 'ArrowRight');
   expect(moves()).toBe('R');
   for (const layer of ['.game-drawer-panel', '.semi-modal-wrap']) {
