@@ -273,7 +273,7 @@ func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
 }
 
 // takeElixir 服一颗丹室炼的丹。
-func (h *Hero) takeElixir(s *Sect, id string, grade int, now int64) ([]Ev, error) {
+func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int64) ([]Ev, error) {
 	recipe, ok := elixirRecipe(id)
 	if !ok || grade < 0 || grade >= Grades {
 		return nil, ErrAction
@@ -294,6 +294,14 @@ func (h *Hero) takeElixir(s *Sect, id string, grade int, now int64) ([]Ev, error
 		h.Tempered += gain
 		evs = append(evs, Ev{K: "hero_temper", N: gain})
 	case ElixirGuard, ElixirTiger:
+		// 只覆盖玩家确认过的药力，确认后场次变化或药力耗尽也要重新操作。
+		if current := h.Buffs[id]; current != nil && current.Left > 0 {
+			if expected == nil || *current != *expected {
+				return nil, ErrUnavailable
+			}
+		} else if expected != nil {
+			return nil, ErrUnavailable
+		}
 		h.Buffs[id] = &Buff{Power: power, Left: recipe.Battles[grade]}
 		evs = append(evs, Ev{K: "hero_buff", S: id, N: recipe.Battles[grade]})
 	case ElixirInsight:

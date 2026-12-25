@@ -100,7 +100,7 @@ export const CaveStage = () => {
         );
         if (!response.data) {
           playSound('error');
-          if (response.network) await syncTravelHero();
+          if (response.network || action === 'elixir') await syncTravelHero();
           setError(response.error || '');
           return null;
         }

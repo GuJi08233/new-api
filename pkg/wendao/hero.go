@@ -155,6 +155,8 @@ type HeroAction struct {
 	// 奇遇选项只在页面所见的日期与奇遇内有效。旧请求省略这两项时保持原收据摘要。
 	Day          string `json:"day,omitempty"`
 	EncounterKey string `json:"encounter_key,omitempty"`
+	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
+	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId   string `json:"request_id,omitempty"`
 	BattleToken string `json:"battle_token,omitempty"`
@@ -611,7 +613,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "collect_all", "claim_all_elixirs":
 		more, err = h.collectAll(s, now)
 	case "elixir":
-		more, err = h.takeElixir(s, a.Item, a.Grade, now)
+		more, err = h.takeElixir(s, a.Item, a.Grade, a.ExpectedBuff, now)
 	case "lure":
 		more, err = h.lure(s, a.Item, now)
 	case "feed":
