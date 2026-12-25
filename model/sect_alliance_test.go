@@ -117,6 +117,88 @@ func TestSectAllianceTransactions(t *testing.T) {
 	assert.Zero(t, count, "the last member leaving dissolves the alliance")
 }
 
+func TestSectAllianceSuccessorSelection(t *testing.T) {
+	truncateTables(t)
+	const leader, successor = 3110, 3113
+	alliance := SectAlliance{Name: "青云盟", LeaderId: leader, Members: 5}
+	other := SectAlliance{Name: "赤霞盟", LeaderId: 3115, Members: 1}
+	require.NoError(t, DB.Create(&alliance).Error)
+	require.NoError(t, DB.Create(&other).Error)
+	require.NoError(t, DB.Create(&[]SectAllianceMember{
+		{AllianceId: alliance.Id, UserId: leader, Role: SectAllianceRoleLeader, Contribution: 500},
+		{AllianceId: alliance.Id, UserId: 3111, Role: SectAllianceRoleMember, Contribution: 10, JoinedAt: 1},
+		{AllianceId: alliance.Id, UserId: 3112, Role: SectAllianceRoleMember, Contribution: 20, JoinedAt: 3},
+		{AllianceId: alliance.Id, UserId: 3114, Role: SectAllianceRoleMember, Contribution: 20, JoinedAt: 2},
+		{AllianceId: alliance.Id, UserId: successor, Role: SectAllianceRoleMember, Contribution: 20, JoinedAt: 2},
+		{AllianceId: other.Id, UserId: other.LeaderId, Role: SectAllianceRoleLeader, Contribution: 1000},
+	}).Error)
+
+	// 在选出继任者和更新角色之间模拟候选人已换盟，原盟主的删除也必须回滚。
+	const callback = "alliance-successor-moved"
+	require.NoError(t, DB.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if row, ok := tx.Statement.Dest.(*SectAllianceMember); ok && row.UserId == successor {
+			tx.AddError(tx.Session(&gorm.Session{NewDB: true}).Model(&SectAllianceMember{}).
+				Where("user_id = ?", successor).Update("alliance_id", other.Id).Error)
+		}
+	}))
+	err := LeaveSectAlliance(leader, leader, nil)
+	require.NoError(t, DB.Callback().Query().Remove(callback))
+	require.ErrorIs(t, err, ErrSectAllianceNotMember)
+	current, member, err := GetSectAllianceOf(leader)
+	require.NoError(t, err)
+	require.NotNil(t, member)
+	assert.Equal(t, leader, current.LeaderId)
+	assert.Equal(t, 5, current.Members)
+	assert.Equal(t, SectAllianceRoleLeader, member.Role)
+
+	require.NoError(t, LeaveSectAlliance(leader, leader, nil))
+	current, member, err = GetSectAllianceOf(successor)
+	require.NoError(t, err)
+	require.NotNil(t, member)
+	assert.Equal(t, alliance.Id, current.Id)
+	assert.Equal(t, successor, current.LeaderId)
+	assert.Equal(t, 4, current.Members)
+	assert.Equal(t, SectAllianceRoleLeader, member.Role)
+}
+
+func TestSectAllianceJoinPreservesNewerWeek(t *testing.T) {
+	truncateTables(t)
+	const leader, newcomer = 3120, 3121
+	const oldWeek, week = "2026-W53", "2027-W01"
+	seedGameUser(t, leader, 0)
+	seedGameUser(t, newcomer, 0)
+	alliance := SectAlliance{Name: "凌霄盟", LeaderId: leader, Members: 1, Week: week,
+		BossKind: "spirit_tide", BossHp: 30, BossMaxHp: 100, BossStageMask: 3}
+	require.NoError(t, DB.Create(&alliance).Error)
+	member := SectAllianceMember{UserId: leader, AllianceId: alliance.Id, Role: SectAllianceRoleLeader,
+		Week: oldWeek, WeekAttacks: 2, WeekStageMask: 1, WeekPersonalMask: 1, WeekDamage: 80}
+	require.NoError(t, DB.Create(&member).Error)
+
+	err := JoinSectAlliance(newcomer, alliance.Id, oldWeek, testAllianceBoss, wendao.AllianceCap, nil)
+	require.ErrorIs(t, err, wendao.ErrStaleState)
+	_, joined, err := GetSectAllianceOf(newcomer)
+	require.NoError(t, err)
+	assert.Nil(t, joined)
+
+	// 仙盟或成员任一方已经进入新周，就不能再写旧周的伤害和奖励。
+	for _, newer := range []string{"alliance", "member"} {
+		if newer == "member" {
+			alliance.Week, member.Week = oldWeek, week
+			require.NoError(t, DB.Model(&alliance).Update("week", oldWeek).Error)
+			require.NoError(t, DB.Model(&member).Update("week", week).Error)
+		}
+		_, err = AttackSectAllianceBoss(leader, "2027-01-03", oldWeek, testAllianceBoss,
+			func(string, SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+				return SectAllianceAttackPlan{SaveData: "hit", Damage: 5}, nil
+			}, func(int64) (int, int) { return 1, 1 }, nil)
+		require.ErrorIs(t, err, wendao.ErrStaleState, newer)
+		after, row, err := GetSectAllianceOf(leader)
+		require.NoError(t, err)
+		assert.Equal(t, &alliance, after)
+		assert.Equal(t, &member, row)
+	}
+}
+
 // 换周时周 Boss 回满血，上周击杀了就升一级，并重置全盟阶段位图与快照新一周机制。
 func TestSectAllianceBossRollsOverWeekly(t *testing.T) {
 	alliance := &SectAlliance{Members: 3, BossLevel: 1}

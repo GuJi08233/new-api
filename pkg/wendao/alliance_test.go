@@ -109,6 +109,66 @@ func TestAllianceBossMechanicsAndGoals(t *testing.T) {
 	assert.Zero(t, personalMask)
 }
 
+func TestAllianceSyncWeekMonotonic(t *testing.T) {
+	s := NewSect(42, 0)
+	s.AllianceBoss = &AllianceBossRecord{
+		VaultWeek: "2026-W53", VaultBought: map[string]int{"vault_qi": 2},
+		AssistDay: "2027-01-05", AssistCount: 1, Assisted: []int{101},
+	}
+	s.SyncAllianceBoss("2027-W01", "2027-01-05", 2, 1, 1)
+	s.SyncAllianceBoss("2026-W53", "2027-01-03", 5, 7, 7)
+	rec := s.AllianceBoss
+	assert.Equal(t, "2027-W01", rec.Week)
+	assert.Equal(t, "2027-01-05", rec.AttackDay)
+	assert.Equal(t, 2, rec.Attacks)
+	assert.Equal(t, 1, rec.StageMask)
+	assert.Equal(t, 1, rec.PersonalMask)
+
+	s.SyncAllianceBoss("2027-W01", "2027-01-04", 1, 2, 2)
+	assert.Equal(t, 2, rec.Attacks)
+	assert.Equal(t, 3, rec.StageMask)
+	assert.Equal(t, 3, rec.PersonalMask)
+	s.SyncAllianceBoss("2027-W02", "", 0, 0, 0)
+	assert.Equal(t, &AllianceBossRecord{
+		Week: "2027-W02", AttackDay: "2027-01-05",
+		VaultWeek: "2026-W53", VaultBought: map[string]int{"vault_qi": 2},
+		AssistDay: "2027-01-05", AssistCount: 1, Assisted: []int{101},
+	}, s.AllianceBoss)
+}
+
+func TestAllianceAssistDayMonotonic(t *testing.T) {
+	s := NewSect(55, 0)
+	_, err := s.AssistAllianceMember(101, "2027-01-01")
+	require.NoError(t, err)
+	before := s.Res
+	_, err = s.AssistAllianceMember(102, "2026-12-31")
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, s.Res)
+	used, ids := s.AllianceAssistState("2027-01-01")
+	assert.Equal(t, 1, used)
+	assert.Equal(t, []int{101}, ids)
+	_, err = s.AssistAllianceMember(101, "2027-01-01")
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = s.AssistAllianceMember(102, "2027-01-02")
+	require.NoError(t, err)
+	used, ids = s.AllianceAssistState("2027-01-02")
+	assert.Equal(t, 1, used)
+	assert.Equal(t, []int{102}, ids)
+}
+
+func TestAllianceBossRotationAcrossISOYears(t *testing.T) {
+	for _, tc := range []struct{ week, kind string }{
+		{"2025-W51", AllianceBossBloodFury},
+		{"2025-W52", AllianceBossSpiritTide},
+		{"2026-W01", AllianceBossIronShell},
+		{"2026-W52", AllianceBossIronShell},
+		{"2026-W53", AllianceBossBloodFury},
+		{"2027-W01", AllianceBossSpiritTide},
+	} {
+		assert.Equal(t, tc.kind, AllianceBossKindForWeek(tc.week), tc.week)
+	}
+}
+
 func TestAllianceGrandArraySummary(t *testing.T) {
 	empty := ComputeAllianceArray(nil, 0)
 	assert.Equal(t, AllianceArrayTotal, empty.Total)

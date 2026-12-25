@@ -50,10 +50,17 @@ func readSectAllianceCarry(data string, week string) (model.SectAllianceCarry, e
 	if err != nil {
 		return model.SectAllianceCarry{}, err
 	}
-	if save.Sect == nil || !save.Sect.IsFounded() {
+	return sectAllianceCarry(save.Sect, week)
+}
+
+func sectAllianceCarry(s *wendao.Sect, week string) (model.SectAllianceCarry, error) {
+	if s == nil || !s.IsFounded() {
 		return model.SectAllianceCarry{}, wendao.ErrUnavailable
 	}
-	attackDay, attacks, stageMask, personalMask := save.Sect.AllianceBossState(week)
+	if s.AllianceBoss != nil && week < s.AllianceBoss.Week {
+		return model.SectAllianceCarry{}, wendao.ErrStaleState
+	}
+	attackDay, attacks, stageMask, personalMask := s.AllianceBossState(week)
 	return model.SectAllianceCarry{
 		AttackDay: attackDay, Attacks: attacks, StageMask: stageMask, PersonalMask: personalMask,
 	}, nil
@@ -77,6 +84,11 @@ func sectAllianceWeek() string {
 func sectAllianceWeekAt(at time.Time) string {
 	year, week := at.ISOWeek()
 	return fmt.Sprintf("%d-W%02d", year, week)
+}
+
+func sectAllianceNow() model.SectAllianceTime {
+	at := wendaoNow()
+	return model.SectAllianceTime{Now: at.Unix(), Day: model.GameCenterDay(at), Week: sectAllianceWeekAt(at)}
 }
 
 // respondAllianceError 把仙盟与宗门规则的错误写成响应。
@@ -199,9 +211,11 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	alliance, member, save := snapshot.alliance, snapshot.member, snapshot.save
 	day := model.GameCenterDay(snapshot.at)
 	// 页面上按本周显示：还没换周的仙盟，周 Boss 视同已经换过(满血、等级按上周是否击杀、轮换新机制)，成员的本周伤害与目标视同清零。
-	week := sectAllianceWeekAt(snapshot.at)
+	// 时钟回拨时重放仍展示已经保存的进度。藏宝库独立按服务器周次读取。
+	serverWeek := sectAllianceWeekAt(snapshot.at)
+	week := max(serverWeek, alliance.Week)
 	level, hp, maxHp, kind, stageMask := alliance.BossLevel, alliance.BossHp, alliance.BossMaxHp, alliance.BossKind, alliance.BossStageMask
-	if alliance.Week != week {
+	if week > alliance.Week {
 		if alliance.Week != "" && alliance.BossHp <= 0 {
 			level++
 		}
@@ -259,8 +273,11 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 		"attackers": attackers, "other_attackers": otherAttackers,
 		"my_attacks": myAttacks, "stages": stages, "personal": personal,
 	}
+	if rec := save.Sect.AllianceBoss; rec != nil {
+		day = max(day, rec.AssistDay)
+	}
 	assistUsed, assistedIds := save.Sect.AllianceAssistState(day)
-	vaultBought := save.Sect.AllianceVaultBought(week)
+	vaultBought := save.Sect.AllianceVaultBought(serverWeek)
 	vault := make([]gin.H, 0, len(wendao.AllianceVaultGoods))
 	for _, g := range wendao.AllianceVaultGoods {
 		bought := vaultBought[g.Id]
@@ -358,20 +375,16 @@ func createSectAlliance(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgGameAllianceJoined)
 		return
 	}
-	now := common.GetTimestamp()
-	week := sectAllianceWeek()
-	_, err := model.CreateSectAlliance(userId, name, week, sectAllianceBoss, func(data string) (string, model.SectAllianceCarry, error) {
+	_, err := model.CreateSectAllianceWithClock(userId, name, sectAllianceNow, sectAllianceBoss, func(data string, at model.SectAllianceTime) (string, model.SectAllianceCarry, error) {
 		var carry model.SectAllianceCarry
 		updated, err := updateSectSave(data, func(s *wendao.Sect) error {
-			s.Tick(now)
-			if err := s.FoundAlliance(); err != nil {
+			var err error
+			carry, err = sectAllianceCarry(s, at.Week)
+			if err != nil {
 				return err
 			}
-			attackDay, attacks, stageMask, personalMask := s.AllianceBossState(week)
-			carry = model.SectAllianceCarry{
-				AttackDay: attackDay, Attacks: attacks, StageMask: stageMask, PersonalMask: personalMask,
-			}
-			return nil
+			s.Tick(at.Now)
+			return s.FoundAlliance()
 		})
 		return updated, carry, err
 	})
@@ -394,10 +407,7 @@ func joinSectAlliance(c *gin.Context) {
 		return
 	}
 	userId := c.GetInt("id")
-	week := sectAllianceWeek()
-	if err := model.JoinSectAlliance(userId, req.Id, week, sectAllianceBoss, wendao.AllianceCap, func(data string) (model.SectAllianceCarry, error) {
-		return readSectAllianceCarry(data, week)
-	}); err != nil {
+	if err := model.JoinSectAllianceWithClock(userId, req.Id, sectAllianceNow, sectAllianceBoss, wendao.AllianceCap, readSectAllianceCarry); err != nil {
 		respondAllianceError(c, err)
 		return
 	}
@@ -497,10 +507,10 @@ func assistSectAlliance(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
 	var evs []wendao.Ev
 	_, err = model.AssistSectAlliance(userId, req.TargetUserId, wendao.AllianceAssistFunds, wendao.AllianceAssistContrib, func(data string) (string, error) {
+		at := wendaoNow()
+		now, day := at.Unix(), model.GameCenterDay(at)
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(req.RequestId, sum, now); err != nil {
 				return err
@@ -668,22 +678,22 @@ func attackSectAlliance(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
-	result, err := model.AttackSectAllianceBoss(c.GetInt("id"), day, sectAllianceWeek(), sectAllianceBoss,
+	result, err := model.AttackSectAllianceBossWithClock(c.GetInt("id"), sectAllianceNow, sectAllianceBoss,
 		func(data string, ctx model.SectAllianceAttackCtx) (model.SectAllianceAttackPlan, error) {
+			now := ctx.At.Now
 			var calc wendao.AllianceAttackCalc
 			updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
 				if err := save.Admit(req.RequestId, sum, now); err != nil {
 					return err
 				}
-				if ctx.AlreadyAttacked {
-					return model.ErrSectAllianceAttacked
-				}
 				if save.Sect == nil || !save.Sect.IsFounded() {
 					return wendao.ErrUnavailable
 				}
-				if save.Sect.AllianceBoss != nil && save.Sect.AllianceBoss.AttackDay == day {
+				rec := save.Sect.AllianceBoss
+				if ctx.StaleWeek || (rec != nil && ctx.At.Week < rec.Week) {
+					return wendao.ErrStaleState
+				}
+				if ctx.AlreadyAttacked || (rec != nil && ctx.At.Day <= rec.AttackDay) {
 					return model.ErrSectAllianceAttacked
 				}
 				save.Sect.Tick(now)

@@ -213,6 +213,123 @@ func TestSectAllianceBossIdempotencyCrossAllianceAndAgenda(t *testing.T) {
 	assert.Equal(t, 0.0, alice.balance(), "alliances never pay game coins")
 }
 
+func newSectAlliancePair(t *testing.T) (*gameTestEnv, *gamePlayer, *gamePlayer) {
+	t.Helper()
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	leader, member := env.player(0, gameTestIpA), env.player(0, gameTestIpB)
+	for _, player := range []*gamePlayer{leader, member} {
+		editSect(t, player, func(s *wendao.Sect) {
+			s.Buildings[wendao.BuildingHall] = 2
+			s.Res = wendao.Cost{Stone: 5000, Rep: 100}
+		})
+	}
+	return env, leader, member
+}
+
+func TestSectAllianceWeekAfterLockAndReplay(t *testing.T) {
+	env, leader, member := newSectAlliancePair(t)
+	const path = "/api/game/wendao/sect/alliance"
+	before := time.Date(2027, 1, 3, 23, 59, 59, 0, time.Local)
+	after := before.Add(time.Second)
+	now := before
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return now }
+	t.Cleanup(func() { wendaoNow = previous })
+
+	// 三种操作分别等到最后一把锁才跨入新周。
+	const callback = "alliance-week-boundary"
+	action := "create"
+	require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		_, save := tx.Statement.Dest.(*model.GameSave)
+		_, alliance := tx.Statement.Dest.(*model.SectAlliance)
+		_, row := tx.Statement.Dest.(*model.SectAllianceMember)
+		if (action == "create" && save) || (action == "join" && alliance) || (action == "attack" && row) {
+			now = after
+		}
+	}))
+	t.Cleanup(func() { require.NoError(t, env.db.Callback().Query().Remove(callback)) })
+	created := leader.ok(http.MethodPost, path+"/create", map[string]any{"name": "跨年盟"})
+	alliance := created["alliance"].(map[string]any)
+	assert.Equal(t, "2027-W01", alliance["week"])
+	assert.Equal(t, float64(after.Unix()), alliance["created_at"])
+
+	now, action = before, "join"
+	joined := member.ok(http.MethodPost, path+"/join", map[string]any{"id": alliance["id"]})
+	row := joined["member"].(map[string]any)
+	assert.Equal(t, "2027-W01", row["week"])
+	assert.Equal(t, float64(after.Unix()), row["joined_at"])
+
+	now, action = before, "attack"
+	disciples := joined["sect"].(map[string]any)["disciples"].([]any)
+	body := map[string]any{"team": []any{disciples[0].(map[string]any)["id"]}, "request_id": "monday"}
+	hit := member.ok(http.MethodPost, path+"/attack", body)
+	assert.Equal(t, "2027-01-04", hit["member"].(map[string]any)["attack_day"])
+	save, err := loadWendaoSave(member.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, save.Receipt("monday"))
+	assert.Equal(t, after.Unix(), save.Receipt("monday").At)
+	assert.Equal(t, "2027-W01", save.Sect.AllianceBoss.Week)
+
+	now, action = before, ""
+	replay := member.ok(http.MethodPost, path+"/attack", body)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Equal(t, hit["boss"], replay["boss"])
+	assert.Equal(t, hit["array"], replay["array"])
+	body["request_id"] = "sunday"
+	message := member.fails(http.MethodPost, path+"/attack", body)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), message)
+	current, attacker, err := model.GetSectAllianceOf(member.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "2027-W01", current.Week)
+	assert.Equal(t, hit["alliance"].(map[string]any)["boss_hp"], float64(current.BossHp))
+	assert.Equal(t, 1, attacker.WeekAttacks)
+	unchanged, err := loadWendaoSave(member.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, save, unchanged)
+
+	member.ok(http.MethodPost, path+"/leave", nil)
+	member.fails(http.MethodPost, path+"/create", map[string]any{"name": "旧周盟"})
+	member.fails(http.MethodPost, path+"/join", map[string]any{"id": alliance["id"]})
+	now = after
+	rejoined := member.ok(http.MethodPost, path+"/join", map[string]any{"id": alliance["id"]})
+	assert.Equal(t, 1.0, rejoined["member"].(map[string]any)["week_attacks"])
+}
+
+func TestSectAllianceAssistRejectsOlderDay(t *testing.T) {
+	env, leader, member := newSectAlliancePair(t)
+	const path = "/api/game/wendao/sect/alliance"
+	created := leader.ok(http.MethodPost, path+"/create", map[string]any{"name": "互助盟"})
+	member.ok(http.MethodPost, path+"/join", map[string]any{"id": created["alliance"].(map[string]any)["id"]})
+
+	before := time.Date(2027, 1, 3, 23, 59, 59, 0, time.Local)
+	crossMidnightOnSaveLock(t, env, before)
+	body := map[string]any{"target_user_id": member.user.Id, "request_id": "today"}
+	leader.ok(http.MethodPost, path+"/assist", body)
+	saved, err := loadWendaoSave(leader.user.Id)
+	require.NoError(t, err)
+	require.NotNil(t, saved.Receipt("today"))
+	assert.Equal(t, before.Unix()+1, saved.Receipt("today").At)
+	assert.Equal(t, "2027-01-04", saved.Sect.AllianceBoss.AssistDay)
+	assert.Equal(t, []int{member.user.Id}, saved.Sect.AllianceBoss.Assisted)
+
+	wendaoNow = func() time.Time { return before }
+	replay := leader.ok(http.MethodPost, path+"/assist", body)
+	assert.Equal(t, true, replay["replayed"])
+	assert.Equal(t, 1.0, replay["assist_used"])
+	assert.Equal(t, []any{float64(member.user.Id)}, replay["assisted_ids"])
+	body["request_id"] = "yesterday"
+	message := leader.fails(http.MethodPost, path+"/assist", body)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), message)
+	unchanged, err := loadWendaoSave(leader.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, saved, unchanged)
+	alliance, sender, err := model.GetSectAllianceOf(leader.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, int64(wendao.AllianceAssistFunds), alliance.Funds)
+	assert.Equal(t, int64(wendao.AllianceAssistContrib), sender.Contribution)
+}
+
 // 仙盟「同门灵气互助」：每日最多 3 次、同盟不同成员每人 1 次，不能互助自己或盟外之人；给发起者灵石 80 + 声望 10，
 // 事务内同时增加盟资 +20 与贡献 +20，支持 request_id 幂等且绝不发游戏币。
 func TestSectAllianceDailySpiritAssist(t *testing.T) {

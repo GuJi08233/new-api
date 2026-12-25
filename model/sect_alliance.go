@@ -145,13 +145,29 @@ type SectAllianceCarry struct {
 	PersonalMask int
 }
 
+// SectAllianceTime 是取得本次操作所需的锁后，从同一时刻得到的时间戳、记账日和 ISO 周。
+type SectAllianceTime struct {
+	Now  int64
+	Day  string
+	Week string
+}
+
+func fixedSectAlliancePeriod(day, week string) func() SectAllianceTime {
+	return func() SectAllianceTime {
+		return SectAllianceTime{Now: common.GetTimestamp(), Day: day, Week: week}
+	}
+}
+
 // rollWeek 在换周时重置周 Boss：上周击杀了就升一级，血量按现在的人数回满，重置阶段位图并快照本周机制。
-func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) {
+func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) error {
+	if week < a.Week {
+		return wendao.ErrStaleState
+	}
 	if a.Week == week {
 		if a.BossKind == "" {
 			a.BossKind = boss.kindFor(week)
 		}
-		return
+		return nil
 	}
 	if a.Week != "" && a.BossHp <= 0 {
 		a.BossLevel++
@@ -161,12 +177,17 @@ func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) {
 	a.BossMaxHp = boss.Hp(a.BossLevel, a.Members)
 	a.BossHp = a.BossMaxHp
 	a.BossStageMask = 0
+	return nil
 }
 
-func (m *SectAllianceMember) rollWeek(week string) {
-	if m.Week != week {
+func (m *SectAllianceMember) rollWeek(week string) error {
+	if week < m.Week {
+		return wendao.ErrStaleState
+	}
+	if week > m.Week {
 		m.Week, m.WeekDamage, m.WeekAttacks, m.WeekStageMask, m.WeekPersonalMask = week, 0, 0, 0, 0
 	}
+	return nil
 }
 
 // saveAlliance 写回仙盟的可变字段。
@@ -275,16 +296,27 @@ func ListSectAllianceMembers(allianceId int) ([]SectAllianceMember, error) {
 
 // CreateSectAlliance 建一个仙盟，建盟的掌门当盟主。pay 从宗门存档里扣掉建盟的花费并返回掌门的本周周首领延续资格(与建盟在同一个事务里)。
 func CreateSectAlliance(userId int, name string, week string, boss SectAllianceBoss, pay func(data string) (string, SectAllianceCarry, error)) (*SectAlliance, error) {
-	now := common.GetTimestamp()
-	alliance := &SectAlliance{Name: name, LeaderId: userId, Level: 1, Members: 1, BossLevel: 1, CreatedAt: now, UpdatedAt: now}
-	alliance.rollWeek(week, boss)
+	return CreateSectAllianceWithClock(userId, name, fixedSectAlliancePeriod("", week), boss,
+		func(data string, _ SectAllianceTime) (string, SectAllianceCarry, error) { return pay(data) })
+}
+
+// CreateSectAllianceWithClock 锁住存档后确定建盟时间，扣费与首领资格使用同一周次。
+func CreateSectAllianceWithClock(userId int, name string, clock func() SectAllianceTime, boss SectAllianceBoss,
+	pay func(data string, at SectAllianceTime) (string, SectAllianceCarry, error)) (*SectAlliance, error) {
+	alliance := &SectAlliance{Name: name, LeaderId: userId, Level: 1, Members: 1, BossLevel: 1}
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		var at SectAllianceTime
 		var carry SectAllianceCarry
 		if _, err := updateGameSaveTx(tx, userId, sectGameKey, func(data string) (string, error) {
-			updated, c, err := pay(data)
+			at = clock()
+			updated, c, err := pay(data, at)
 			carry = c
 			return updated, err
 		}); err != nil {
+			return err
+		}
+		alliance.CreatedAt, alliance.UpdatedAt = at.Now, at.Now
+		if err := alliance.rollWeek(at.Week, boss); err != nil {
 			return err
 		}
 		var taken int64
@@ -298,9 +330,9 @@ func CreateSectAlliance(userId int, name string, week string, boss SectAllianceB
 			return err
 		}
 		member := &SectAllianceMember{
-			UserId: userId, AllianceId: alliance.Id, Role: SectAllianceRoleLeader, Week: week,
+			UserId: userId, AllianceId: alliance.Id, Role: SectAllianceRoleLeader, Week: at.Week,
 			AttackDay: carry.AttackDay, WeekAttacks: carry.Attacks, WeekStageMask: carry.StageMask,
-			WeekPersonalMask: carry.PersonalMask, JoinedAt: now,
+			WeekPersonalMask: carry.PersonalMask, JoinedAt: at.Now,
 		}
 		created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(member)
 		if created.Error != nil {
@@ -327,14 +359,21 @@ func CreateSectAlliance(userId int, name string, week string, boss SectAllianceB
 // 延续资格(保持 存档 → 仙盟 → 成员 的加锁顺序)，防止换盟重复讨伐或重复领奖。
 func JoinSectAlliance(userId int, allianceId int, week string, boss SectAllianceBoss, capOf func(level int) int,
 	readCarry func(data string) (SectAllianceCarry, error)) error {
+	var readWeek func(string, string) (SectAllianceCarry, error)
+	if readCarry != nil {
+		readWeek = func(data string, _ string) (SectAllianceCarry, error) { return readCarry(data) }
+	}
+	return JoinSectAllianceWithClock(userId, allianceId, fixedSectAlliancePeriod("", week), boss, capOf, readWeek)
+}
+
+// JoinSectAllianceWithClock 按存档、仙盟的顺序加锁，等两把锁都拿到后再读取本周资格。
+func JoinSectAllianceWithClock(userId int, allianceId int, clock func() SectAllianceTime, boss SectAllianceBoss, capOf func(level int) int,
+	readCarry func(data string, week string) (SectAllianceCarry, error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		var carry SectAllianceCarry
+		var save *GameSave
 		if readCarry != nil {
-			save, err := lockGameSaveTx(tx, userId, sectGameKey)
-			if err != nil {
-				return err
-			}
-			carry, err = readCarry(save.Data)
+			var err error
+			save, err = lockGameSaveTx(tx, userId, sectGameKey)
 			if err != nil {
 				return err
 			}
@@ -343,14 +382,24 @@ func JoinSectAlliance(userId int, allianceId int, week string, boss SectAlliance
 		if err != nil {
 			return err
 		}
-		alliance.rollWeek(week, boss)
+		at := clock()
+		if err := alliance.rollWeek(at.Week, boss); err != nil {
+			return err
+		}
+		var carry SectAllianceCarry
+		if readCarry != nil {
+			carry, err = readCarry(save.Data, at.Week)
+			if err != nil {
+				return err
+			}
+		}
 		if alliance.Members >= capOf(alliance.Level) {
 			return ErrSectAllianceFull
 		}
 		member := &SectAllianceMember{
-			UserId: userId, AllianceId: allianceId, Role: SectAllianceRoleMember, Week: week,
+			UserId: userId, AllianceId: allianceId, Role: SectAllianceRoleMember, Week: at.Week,
 			AttackDay: carry.AttackDay, WeekAttacks: carry.Attacks, WeekStageMask: carry.StageMask,
-			WeekPersonalMask: carry.PersonalMask, JoinedAt: common.GetTimestamp(),
+			WeekPersonalMask: carry.PersonalMask, JoinedAt: at.Now,
 		}
 		created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(member)
 		if created.Error != nil {
@@ -400,13 +449,20 @@ func LeaveSectAlliance(userId int, target int, syncSave func(data string, m *Sec
 		} else {
 			if alliance.LeaderId == target {
 				var next SectAllianceMember
-				if err := tx.Where("alliance_id = ?", allianceId).Order("contribution desc").Order("joined_at asc").First(&next).Error; err != nil {
+				if err := lockForUpdate(tx).Where("alliance_id = ?", allianceId).
+					Order("contribution DESC, joined_at ASC, user_id ASC").Take(&next).Error; err != nil {
 					return err
+				}
+				promoted := tx.Model(&SectAllianceMember{}).
+					Where("alliance_id = ? AND user_id = ?", allianceId, next.UserId).
+					Update("role", SectAllianceRoleLeader)
+				if promoted.Error != nil {
+					return promoted.Error
+				}
+				if promoted.RowsAffected != 1 {
+					return ErrSectAllianceNotMember
 				}
 				alliance.LeaderId = next.UserId
-				if err := tx.Model(&SectAllianceMember{}).Where("user_id = ?", next.UserId).Update("role", SectAllianceRoleLeader).Error; err != nil {
-					return err
-				}
 			}
 			if err := saveAlliance(tx, alliance); err != nil {
 				return err
@@ -558,6 +614,8 @@ func SetSectAllianceNotice(userId int, notice string) error {
 
 // SectAllianceAttackCtx 是锁住仙盟后交给规则层计算本次伤害的局面，含周机制、当前血量与本周已先出手的同盟人数。
 type SectAllianceAttackCtx struct {
+	At              SectAllianceTime
+	StaleWeek       bool
 	BossKind        string
 	BossLevel       int
 	BossHp          int64
@@ -594,6 +652,14 @@ func AttackSectAllianceBoss(userId int, day string, week string, boss SectAllian
 	prepare func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error),
 	reward func(damage int64) (stone int, rep int),
 	finish func(data string, m *SectAllianceMember) (string, error)) (*SectAllianceAttack, error) {
+	return AttackSectAllianceBossWithClock(userId, fixedSectAlliancePeriod(day, week), boss, prepare, reward, finish)
+}
+
+// AttackSectAllianceBossWithClock 在存档、仙盟和成员都锁定后确定讨伐时间。
+func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, boss SectAllianceBoss,
+	prepare func(data string, ctx SectAllianceAttackCtx) (SectAllianceAttackPlan, error),
+	reward func(damage int64) (stone int, rep int),
+	finish func(data string, m *SectAllianceMember) (string, error)) (*SectAllianceAttack, error) {
 	result := &SectAllianceAttack{}
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		allianceId, err := allianceOf(tx, userId)
@@ -608,20 +674,27 @@ func AttackSectAllianceBoss(userId int, day string, week string, boss SectAllian
 		if err != nil {
 			return err
 		}
-		alliance.rollWeek(week, boss)
 		member, err := lockAllianceMember(tx, userId)
 		if err != nil || member.AllianceId != allianceId {
 			return ErrSectAllianceNotMember
 		}
-		member.rollWeek(week)
+		at := clock()
+		day, week := at.Day, at.Week
+		// 旧周也要先让 prepare 核对收据，已完成的同号请求仍然可以重放。
+		weekErr := alliance.rollWeek(week, boss)
+		if weekErr == nil {
+			weekErr = member.rollWeek(week)
+		}
 		var prior int64
 		if err := tx.Model(&SectAllianceMember{}).
 			Where("alliance_id = ? AND week = ? AND week_damage > 0 AND user_id <> ?", allianceId, week, userId).
 			Count(&prior).Error; err != nil {
 			return err
 		}
-		already := member.AttackDay == day || alliance.BossHp <= 0
+		already := member.AttackDay >= day || alliance.BossHp <= 0
 		plan, err := prepare(save.Data, SectAllianceAttackCtx{
+			At:              at,
+			StaleWeek:       weekErr != nil,
 			BossKind:        alliance.BossKind,
 			BossLevel:       alliance.BossLevel,
 			BossHp:          alliance.BossHp,
@@ -631,6 +704,9 @@ func AttackSectAllianceBoss(userId int, day string, week string, boss SectAllian
 		})
 		if err != nil {
 			return err
+		}
+		if weekErr != nil {
+			return weekErr
 		}
 		if already {
 			return ErrSectAllianceAttacked

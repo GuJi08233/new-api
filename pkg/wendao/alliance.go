@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // 仙盟：几位掌门结成的同盟。盟里的数据(等级、盟资、周 Boss)存在数据库的仙盟表里，这里只放规则：建盟花费、人数上限、升级要的
@@ -90,12 +91,12 @@ const (
 	AllianceBossBloodFury  = "blood_fury"
 	AllianceBossSpiritTide = "spirit_tide"
 
-	allianceIronShellBonus   = 20
-	allianceBloodFuryBonus   = 25
-	allianceSpiritPeerBonus  = 10
-	allianceSpiritPeerCap    = 3
-	allianceSpiritElemBonus  = 10
-	allianceStageKillBit     = 1 << 2
+	allianceIronShellBonus  = 20
+	allianceBloodFuryBonus  = 25
+	allianceSpiritPeerBonus = 10
+	allianceSpiritPeerCap   = 3
+	allianceSpiritElemBonus = 10
+	allianceStageKillBit    = 1 << 2
 )
 
 // AllianceBossKinds 是按周轮换的三套周首领机制顺序。
@@ -255,7 +256,10 @@ func (s *Sect) AssistAllianceMember(targetUserId int, day string) ([]Ev, error) 
 		s.AllianceBoss = &AllianceBossRecord{}
 	}
 	rec := s.AllianceBoss
-	if rec.AssistDay != day {
+	if day < rec.AssistDay {
+		return nil, ErrUnavailable
+	}
+	if day > rec.AssistDay {
 		rec.AssistDay = day
 		rec.AssistCount = 0
 		rec.Assisted = nil
@@ -281,7 +285,7 @@ func (s *Sect) AllianceBossState(week string) (attackDay string, attacks int, st
 	return rec.AttackDay, 0, 0, 0
 }
 
-// SyncAllianceBoss 把仙盟成员行上的周期资格合并进掌门存档。同一周内只增不减，跨周切换为新周记录。
+// SyncAllianceBoss 合并成员行上的资格。退盟或领奖时成员行可能滞后，周资格和最近讨伐日期各自只向前推进。
 func (s *Sect) SyncAllianceBoss(week string, attackDay string, attacks int, stageMask int, personalMask int) {
 	if s == nil || (week == "" && attackDay == "") {
 		return
@@ -293,10 +297,10 @@ func (s *Sect) SyncAllianceBoss(week string, attackDay string, attacks int, stag
 	if attackDay != "" && attackDay > rec.AttackDay {
 		rec.AttackDay = attackDay
 	}
-	if week == "" {
+	if week == "" || week < rec.Week {
 		return
 	}
-	if rec.Week != week {
+	if week > rec.Week {
 		rec.Week = week
 		rec.Attacks = max(attacks, 0)
 		rec.StageMask = stageMask
@@ -318,14 +322,18 @@ func AllianceBossKindForWeek(week string) string {
 	}
 	year, errY := strconv.Atoi(yearStr)
 	num, errW := strconv.Atoi(weekStr)
-	if errY != nil || errW != nil || num <= 0 {
+	if errY != nil || errW != nil || year < 1 || year > 9999 || num < 1 || num > 53 {
 		return AllianceBossIronShell
 	}
-	idx := (year*53 + num) % len(AllianceBossKinds)
-	if idx < 0 {
-		idx += len(AllianceBossKinds)
+	// 1 月 4 日必在 ISO 第 1 周。按周一之间的实际周数轮换，以 2026-W01 的玄甲妖王为起点。
+	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
+	monday := jan4.AddDate(0, 0, (num-1)*7-(int(jan4.Weekday())+6)%7)
+	if isoYear, _ := monday.ISOWeek(); isoYear != year {
+		return AllianceBossIronShell
 	}
-	return AllianceBossKinds[idx]
+	epoch := time.Date(2025, time.December, 29, 0, 0, 0, 0, time.UTC)
+	index := int((monday.Unix() - epoch.Unix()) / (7 * 24 * 60 * 60))
+	return AllianceBossKinds[mod(index, len(AllianceBossKinds))]
 }
 
 // AllianceStageGoal 是全盟协作阶段目标：削血达到 DamagePct%（100% 为击杀）时，本周出过力的成员均记一份阶段奖励。
