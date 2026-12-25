@@ -318,10 +318,22 @@ func TestArenaDrillArchiveIntegrity(t *testing.T) {
 func TestArenaDrillSingleStepReplayAfterRollover(t *testing.T) {
 	originalSecret := common.CryptoSecret
 	t.Cleanup(func() { common.CryptoSecret = originalSecret })
-	s := drillSave(t)
 	a := ArenaDrillAction{RequestID: "only", ExpectedDay: drillDay, Combo: ArenaDrillCombo{0, 1, 2}, Settle: true}
-	done, err := s.ApplyArenaDrill(a, 7, drillStart, drillDay, "2023-12-31")
-	require.NoError(t, err)
+	var (
+		s    *Save
+		done *ArenaDrillView
+		err  error
+	)
+	// 满分档在 24 种排列里只有唯一一组敌招，重抽直到出现存在同档异招的样本，避免 1/24 偶发失败。
+	for range 64 {
+		s = drillSave(t)
+		done, err = s.ApplyArenaDrill(a, 7, drillStart, drillDay, "2023-12-31")
+		require.NoError(t, err)
+		if a.Combo.probe(done.Enemy.counters()).Exact < 3 {
+			break
+		}
+	}
+	require.Less(t, a.Combo.probe(done.Enemy.counters()).Exact, 3)
 	common.CryptoSecret = "drill-rotated"
 	assert.Equal(t, done, s.ArenaDrillView(7, drillStart))
 	assert.Nil(t, s.ArenaDrillView(8, drillStart))
