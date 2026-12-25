@@ -342,11 +342,15 @@ func TestHeroElixirOverwriteConflict(t *testing.T) {
 // journeyReplay 为接口核对固定一场可验证的胜负：敌人安排与发出时间存在临时测试存档里，操作记录由同一规则走到结束。
 func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, *doufa.Fight) {
 	t.Helper()
+	scale := doufa.FoeScale{HP: 100, Dmg: 500}
+	if win {
+		scale = doufa.FoeScale{HP: 100, Dmg: 10}
+	}
 	editWendao(t, player, func(save *wendao.Save) {
 		active := save.Hero.Battle.Fight
 		require.NotNil(t, active)
 		active.Setup.Room, active.Setup.Waves = "glade", [][]doufa.Group{{{Foe: "slime", N: 1}}}
-		active.Setup.Scale = doufa.FoeScale{HP: 100, Dmg: 100}
+		active.Setup.Scale = scale
 		active.Issued = wendaoNow().Unix() - 3600
 	})
 	save, err := loadWendaoSave(player.user.Id)
@@ -354,12 +358,34 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	active := save.Hero.Battle.Fight
 	fight, err := doufa.New(active.Seed, active.Setup)
 	require.NoError(t, err)
-	input := doufa.Pack(-1, -1, 0)
-	if win {
-		input = doufa.Pack(-1, -1, doufa.BtnAttack)
-	}
 	var inputs []int
 	for !fight.Over {
+		dx, dy := -1, -1
+		for _, foe := range fight.Foes {
+			if foe.HP > 0 {
+				dx, dy = 0, 0
+				if foe.X > fight.P.X {
+					dx = 1
+				} else if foe.X < fight.P.X {
+					dx = -1
+				}
+				if foe.Y > fight.P.Y {
+					dy = 1
+				} else if foe.Y < fight.P.Y {
+					dy = -1
+				}
+				break
+			}
+		}
+		input := doufa.Pack(dx, dy, 0)
+		if win {
+			// 先拉扯过最短对局校验阈值，再贴脸普攻，保证任意随机种子都能稳赢且触发过快拦截测试。
+			if len(inputs) < 200 {
+				input = doufa.Pack(-dx, -dy, 0)
+			} else {
+				input = doufa.Pack(dx, dy, doufa.BtnAttack)
+			}
+		}
 		inputs = append(inputs, input)
 		fight.Step(input)
 	}
