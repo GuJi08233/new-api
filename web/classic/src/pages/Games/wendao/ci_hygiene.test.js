@@ -116,11 +116,13 @@ test.each([
   },
 );
 
-test('Round 9–24 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–25 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
     'wendao/journey/BuildWorkbench.jsx',
+    'wendao/journey/RelicDigCard.jsx',
+    'wendao/journey/relic_dig.test.jsx',
     'wendao/journey/RealmCompassCard.jsx',
     'wendao/journey/realm_compass.test.jsx',
     'wendao/journey/TransmogCodexPanel.jsx',
@@ -273,13 +275,18 @@ test.each([
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
+  ['wendao/journey', 'RelicDigCard', 'relic_dig', '.wd-relic'],
   ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
   (dir, component, name, selector) => {
     const folder = join(games, dir);
-    for (const file of [`${component}.jsx`, `${name}.test.jsx`]) {
+    const files = [`${component}.jsx`, `${name}.test.jsx`];
+    if (name === 'relic_dig') files.push('relic_dig.css');
+    for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
+      if (name === 'relic_dig')
+        expect(code).not.toContain('WendaoClockContext');
       expect(code.startsWith('/*\nCopyright (C) 2025 QuantumNous')).toBe(true);
       expect(code).toContain('GNU Affero General Public License');
       if (name === 'forge_temper') {
@@ -288,7 +295,7 @@ test.each([
           /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
         );
       }
-      if (name === 'star_observatory') {
+      if (name === 'star_observatory' || name === 'relic_dig') {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
             '*/',
@@ -451,6 +458,18 @@ function unguardedAnimations(css, shell = false) {
   }
   return [...leaks];
 }
+
+test('遗府的过渡和动画只在允许动效时运行', () => {
+  const file = join(games, 'wendao/journey/relic_dig.css');
+  const css = parse(readFileSync(file, 'utf8'), { from: file });
+  expect(unguardedAnimations(css)).toEqual([]);
+  css.walkDecls(/^(animation|transition)(-|$)/, (decl) => {
+    if (decl.value === 'none') return;
+    const media = decl.parent.parent;
+    expect(media.name).toBe('media');
+    expect(media.params).toMatch(motionAllowed);
+  });
+});
 
 test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () => {
   const css = parse(`

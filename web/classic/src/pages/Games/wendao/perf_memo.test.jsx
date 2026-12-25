@@ -66,6 +66,7 @@ import ForgeTemperCard from './cave/ForgeTemperCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
+import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
@@ -423,6 +424,58 @@ test('共享时钟逐秒刷新父级，静态面板、日课与小游戏在有�
     act(() => tree?.unmount());
   }
   expect(clock.listeners.size).toBe(0);
+});
+
+test('九宫遗府选中石室后不订阅时钟，父级每秒刷新不重绘棋盘', () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const view = { day: compass.day, probes: [], traps_hit: 0, done: false };
+  function Host() {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <RelicDigCard view={view} act={noOp} onRefresh={noOp} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Host />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(listeners.size).toBe(1);
+    const board = tree.root.findByProps({ className: 'wd-relic-grid' });
+    const tiles = () => board.findAllByType('button').map((node) => node.props);
+    act(() => tiles()[0].onClick());
+    const initial = tiles();
+    const section = tree.root.findByType('section').props;
+    expect(initial).toHaveLength(9);
+    expect(initial[0]['aria-pressed']).toBe(true);
+    act(() => {
+      now += 1;
+      for (const listener of listeners) listener();
+    });
+    expect(tree.root.findByType('time').children).toEqual([String(now)]);
+    expect(tree.root.findByType('section').props).toBe(section);
+    tiles().forEach((props, i) => expect(props).toBe(initial[i]));
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
 });
 
 test('刷新报价、忙碌状态或操作回调后，珍宝阁只提交最新报价给最新回调', () => {

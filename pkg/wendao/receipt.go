@@ -48,6 +48,9 @@ type Receipt struct {
 	ArenaDrill           *ArenaDrillState      `json:"arena_drill,omitempty"`
 	ArenaDrillEvents     []Ev                  `json:"arena_drill_events,omitempty"`
 	ArenaDrillDigest     string                `json:"arena_drill_digest,omitempty"`
+	RelicDig             *RelicDigState        `json:"relic_dig,omitempty"`
+	RelicDigEvents       []Ev                  `json:"relic_dig_events,omitempty"`
+	RelicDigMAC          string                `json:"relic_dig_mac,omitempty"`
 	// 观星收据是当步的私有快照，重放时重新核对线索并生成公开视图。
 	StarObservatory       *StarObservatoryState `json:"star_observatory,omitempty"`
 	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
@@ -123,6 +126,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
 	case r.ForgeTemper != nil:
 		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
+	case r.RelicDig != nil:
+		s.RelicDigArchive = append(s.RelicDigArchive, *r)
 	case r.StarObservatory != nil:
 		s.StarObservatoryArchive = append(s.StarObservatoryArchive, *r)
 	case r.RealmCompass != nil:
@@ -135,7 +140,7 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{s.ArenaDrillArchive, s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive, s.MarketAppraiseArchive} {
+	for _, archive := range [][]Receipt{s.ArenaDrillArchive, s.RelicDigArchive, s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive, s.ForgeTemperArchive, s.StarObservatoryArchive, s.MarketAppraiseArchive} {
 		for i := range archive {
 			if archive[i].Id == id {
 				return &archive[i]
@@ -173,6 +178,11 @@ func (s *Save) Admit(id, sum string, now int64) error {
 	return nil
 }
 
+// 清理过期项并识别重放。需要先验证库存的玩法可在同一存档锁内延迟到成功时才记新收据。
+func (s *Save) pruneAndCheckReceipt(id, sum string, now int64) error {
+	return s.checkReplay(id, sum, now)
+}
+
 // checkReplay 只清理过期记录并检查非空编号。需要先校验盘面的玩法可以在通过校验后再占用编号。
 func (s *Save) checkReplay(id, sum string, now int64) error {
 	if len(id) > RequestIdMaxLen {
@@ -185,6 +195,7 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	s.ArenaDrillArchive = slices.DeleteFunc(s.ArenaDrillArchive, expired)
 	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
 	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
+	s.RelicDigArchive = slices.DeleteFunc(s.RelicDigArchive, expired)
 	s.StarObservatoryArchive = slices.DeleteFunc(s.StarObservatoryArchive, expired)
 	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
 	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
@@ -225,7 +236,7 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	return nil
 }
 
-func (s *Save) recordRequest(id, sum string, now int64) *Receipt {
+func (s *Save) recordReceipt(receipt Receipt) *Receipt {
 	// 先腾出新收据的位置，满窗口不需要扩容。
 	if kept := len(s.Receipts); kept >= ReceiptKeep {
 		for i := range kept - ReceiptKeep + 1 {
@@ -235,8 +246,12 @@ func (s *Save) recordRequest(id, sum string, now int64) *Receipt {
 		clear(s.Receipts[n:])
 		s.Receipts = s.Receipts[:n]
 	}
-	s.Receipts = append(s.Receipts, Receipt{Id: id, Sum: sum, At: now})
+	s.Receipts = append(s.Receipts, receipt)
 	return &s.Receipts[len(s.Receipts)-1]
+}
+
+func (s *Save) recordRequest(id, sum string, now int64) *Receipt {
+	return s.recordReceipt(Receipt{Id: id, Sum: sum, At: now})
 }
 
 // 每日玩法在行动前只会结算闭关和孵化，拒绝夹带其他事件的损坏收据。

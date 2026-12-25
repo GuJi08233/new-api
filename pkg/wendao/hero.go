@@ -1906,6 +1906,7 @@ type HeroView struct {
 	Gazette        GazetteView         `json:"gazette"`
 	BeastFormation *BeastFormationView `json:"beast_formation,omitempty"`
 	ForgeTemper    *ForgeTemperView    `json:"forge_temper,omitempty"`
+	RelicDig       *RelicDigView       `json:"relic_dig,omitempty"`
 	RealmCompass   *RealmCompassView   `json:"realm_compass,omitempty"`
 	SteleCipher    *SteleCipherView    `json:"stele_cipher,omitempty"`
 	BeastHunt      *BeastHuntView      `json:"beast_hunt,omitempty"`

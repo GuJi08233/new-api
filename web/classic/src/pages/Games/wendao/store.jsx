@@ -545,8 +545,14 @@ export const WendaoStoreProvider = ({
     (options) => {
       // 首次加载和操作失败后的校准需要完整主角，后续心跳只刷新动态字段。
       const summary = options?.summary && latestHeroRef.current != null;
+      const signal = options?.signal;
+      if (signal?.aborted) return Promise.resolve(false);
       const pending = inFlightRef.current.travel;
       if (pending) {
+        // 带取消信号的读盘必须晚于写请求，不能复用写入前的心跳，也不能让取消影响其他面板。
+        if (signal || pending.signal) {
+          return pending.promise.then(() => syncTravelHero(options));
+        }
         if (!summary && pending.summary) {
           return pending.promise.then(() => syncTravelHero());
         }
@@ -569,8 +575,13 @@ export const WendaoStoreProvider = ({
       );
 
       const url = '/api/game/wendao/travel' + (summary ? '?summary=1' : '');
-      const promise = gameGet(url, t)
+      const promise = gameGet(url, t, signal ? { signal } : undefined)
         .then((response) => {
+          if (signal?.aborted) {
+            setHeroState((prev) => ({ ...prev, loading: false }));
+            setWorldState((prev) => ({ ...prev, loading: false }));
+            return false;
+          }
           if (response.data) {
             const data = response.data;
             const heroFresh = heroWriteSeqRef.current === heroSeq;
@@ -681,6 +692,7 @@ export const WendaoStoreProvider = ({
                 };
               });
             }
+            if (signal) return heroFresh;
           } else {
             const err = response.error || t('加载失败，请刷新重试');
             setHeroState((prev) => ({
@@ -693,13 +705,14 @@ export const WendaoStoreProvider = ({
               loading: false,
               error: prev.loaded ? prev.error : err,
             }));
+            if (signal) return false;
           }
         })
         .finally(() => {
           inFlightRef.current.travel = null;
         });
 
-      inFlightRef.current.travel = { promise, summary };
+      inFlightRef.current.travel = { promise, summary, signal };
       return promise;
     },
     [anchorClock, t],

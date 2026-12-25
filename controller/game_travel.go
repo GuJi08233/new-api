@@ -64,6 +64,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"array_tuning":    h.ArrayTuningView(preview.Sect, userID, now),
 				"leyline_gather":  save.LeylineGatherView(userID, now),
 				"forge_temper":    save.ForgeTemperView(userID, now),
+				"relic_dig":       save.RelicDigView(userID, now),
 				"realm_compass":   save.RealmCompassView(userID, now),
 				"stele_cipher":    save.SteleCipherView(userID, now),
 				"beast_hunt":      hunt,
@@ -86,6 +87,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 }
 
 func getWorldActivities(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}

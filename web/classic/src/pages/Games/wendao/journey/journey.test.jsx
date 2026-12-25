@@ -830,6 +830,178 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     }
   });
 
+  test('遗府按操作选择专用路由，重放收据只触发当天战报同步', async () => {
+    const { API } = await import('../../../../helpers');
+    const view = { day: '2023-11-14', done: false, probes: [], traps_hit: 0 };
+    const store = makeStore({ hero: makeHero({ relic_dig: view }) });
+    const next = {
+      ...view,
+      probes: [{ cell: 0, type: 'core', dist_to_core: 0, adj_traps: 1 }],
+    };
+    const data = { hero: makeHero({ relic_dig: next }) };
+    const post = spyOn(API, 'post')
+      .mockResolvedValueOnce({ data: { success: true, data } })
+      .mockResolvedValueOnce({
+        data: { success: true, data: { replayed: true } },
+      });
+    try {
+      await act(async () => {
+        rendered = create(wrap(store, <Journey />));
+      });
+      const submit = () =>
+        rendered.root
+          .findByProps({ className: 'wd-relic-submit' })
+          .props.onClick();
+      act(() => rendered.root.findByProps({ 'data-cell': 0 }).props.onClick());
+      await act(async () => {
+        await submit();
+      });
+      expect(post.mock.calls[0].slice(0, 2)).toEqual([
+        '/api/game/wendao/relic-dig/probe',
+        { cell: 0, expected_day: view.day, request_id: expect.any(String) },
+      ]);
+      expect(store.patchState).toHaveBeenCalledWith(data);
+      const updated = {
+        ...store,
+        heroState: { ...store.heroState, hero: data.hero },
+      };
+      await act(async () => rendered.update(wrap(updated, <Journey />)));
+      await act(async () => {
+        await submit();
+      });
+      expect(post.mock.calls[1].slice(0, 2)).toEqual([
+        '/api/game/wendao/relic-dig/settle',
+        { target: 0, expected_day: view.day, request_id: expect.any(String) },
+      ]);
+      expect(store.patchState).toHaveBeenCalledTimes(1);
+      expect(store.syncTravelHero).toHaveBeenCalledWith({
+        summary: true,
+        signal: expect.any(AbortSignal),
+      });
+    } finally {
+      post.mockRestore();
+    }
+  });
+
+  test.each(['utc', 'summary', 'unmount', 'before-render'])(
+    '遗府迟到结算在 %s 后不得回写昨日战报',
+    async (change) => {
+      const { API } = await import('../../../../helpers');
+      let now = Date.parse('2023-11-14T23:59:58Z') / 1000;
+      const listeners = new Set();
+      const clock = {
+        getSnapshot: () => now,
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      };
+      const view = { day: '2023-11-14', done: false, probes: [], traps_hit: 0 };
+      const store = makeStore({ hero: makeHero({ now, relic_dig: view }) });
+      const report = {
+        ...view,
+        done: true,
+        target: 0,
+        tier: 'supreme',
+        board: [
+          'core',
+          'trap',
+          'trap',
+          'stone',
+          'stone',
+          'stone',
+          'stone',
+          'vein',
+          'vein',
+        ],
+        reward: { gain: { stone: 68, herb: 34, ore: 20 }, essence: 8 },
+      };
+      const data = {
+        hero: makeHero({ now, relic_dig: report }),
+        relic_dig_result: report,
+      };
+      let finish;
+      const post = spyOn(API, 'post').mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const page = (state) => (
+        <WendaoClockContext.Provider value={clock}>
+          {wrap(state, <Journey />)}
+        </WendaoClockContext.Provider>
+      );
+      try {
+        await act(async () => {
+          rendered = create(page(store));
+        });
+        act(() =>
+          rendered.root.findByProps({ 'data-cell': 0 }).props.onClick(),
+        );
+        act(() =>
+          rendered.root
+            .findByProps({ className: 'wd-relic-modes' })
+            .findAllByType('button')[1]
+            .props.onClick(),
+        );
+        const grid = () =>
+          rendered.root.findByProps({ className: 'wd-relic-grid' }).props;
+        const selected = grid();
+        act(() => {
+          now += 1;
+          for (const listener of listeners) listener();
+        });
+        expect(grid()).toBe(selected);
+        let pending;
+        const open = rendered.root.findByProps({ className: 'wd-relic-submit' })
+          .props.onClick;
+        act(() => {
+          pending = open();
+          open();
+        });
+        expect(post).toHaveBeenCalledTimes(1);
+        if (change === 'unmount') {
+          act(() => rendered.unmount());
+          rendered = null;
+        } else {
+          now += 1;
+          act(() => {
+            if (change === 'before-render') return;
+            if (change === 'summary') {
+              const hero = makeHero({
+                now,
+                relic_dig: { ...view, day: '2023-11-15' },
+              });
+              rendered.update(
+                page({ ...store, heroState: { ...store.heroState, hero } }),
+              );
+            }
+            for (const listener of listeners) listener();
+          });
+        }
+        await act(async () => {
+          finish({ data: { success: true, data } });
+          await pending;
+        });
+        expect(store.patchState).not.toHaveBeenCalled();
+        expect(store.syncTravelHero).toHaveBeenCalledTimes(
+          change === 'utc' || change === 'before-render' ? 1 : 0,
+        );
+        if (rendered) {
+          expect(
+            rendered.root.findAllByProps({ className: 'wd-relic-report' }),
+          ).toHaveLength(0);
+          expect(
+            rendered.root.findAllByProps({ 'data-kind': 'sealed' }),
+          ).toHaveLength(change === 'summary' ? 9 : 0);
+        }
+      } finally {
+        post.mockRestore();
+      }
+    },
+  );
+
   test('斗法协议版本只随节点、问心阶和试炼开局发送', async () => {
     const { API } = await import('../../../../helpers');
     const { default: MapPanel } = await import('./MapPanel');

@@ -118,6 +118,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.BeastFormation = save.BeastFormationView(userID, now)
 		hv.ForgeTemper = save.ForgeTemperView(userID, now)
 		hv.StarObservatory = save.StarObservatoryView(userID, now)
+		hv.RelicDig = save.RelicDigView(userID, now)
 		hv.RealmCompass = save.RealmCompassView(userID, now)
 		hv.SteleCipher = save.SteleCipherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
@@ -130,6 +131,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 
 // getHero 读出主角，只读不写：闭关修为按现在算给页面看，下一次操作时再记进存档。
 func getHero(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}

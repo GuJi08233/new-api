@@ -21,6 +21,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -57,6 +58,7 @@ import BuildGuidePanel from '../doufa/BuildGuidePanel';
 import DoufaPractice from '../doufa';
 import { encodeInputs } from '../doufa/engine';
 import { getSkillNames, getWeaponNames } from '../doufa/text';
+import { WendaoClockContext } from '../context';
 import { WendaoLayout, useWendaoPart } from '../shell';
 import { WendaoPanelContext, useWendaoState, useWendaoNow } from '../store';
 import ArmsPanel from '../world/ArmsPanel';
@@ -69,6 +71,7 @@ import CreateHero from './CreateHero';
 import Gear from './Gear';
 import MapPanel from './MapPanel';
 import RealmCompassCard from './RealmCompassCard';
+import RelicDigCard, { validRelicView } from './RelicDigCard';
 import StepsPanel from './StepsPanel';
 import StoryDialog from './StoryDialog';
 import TowerPanel from './TowerPanel';
@@ -377,6 +380,85 @@ const JourneyPage = () => {
       }
     },
     [armsBusy, notify, patchState, t],
+  );
+
+  // UTC 日界只更新一次，棋盘不订阅逐秒心跳。新摘要到达前也要隐藏昨日战报。
+  const clock = useContext(WendaoClockContext);
+  const relicStart = Date.parse(hero?.relic_dig?.day) / 1000;
+  const relicExpired = useWendaoNow(
+    (now) => now < relicStart || now >= relicStart + 86400,
+  );
+  const digPage = useRef(null);
+  useLayoutEffect(() => {
+    digPage.current = {
+      hero,
+      enabled: isActive && !hasImmersive && !combatLock && !relicExpired,
+    };
+    return () => {
+      digPage.current = null;
+    };
+  }, [hero, isActive, hasImmersive, combatLock, relicExpired]);
+
+  const dig = useCallback(
+    async (mode, fields) => {
+      // 提交与回包都即时读快照，时钟可能已过零点而 React 尚未提交新一帧。
+      const end = Date.parse(fields.expected_day) / 1000 + 86400;
+      if (
+        busyRef.current ||
+        !digPage.current?.enabled ||
+        digPage.current.hero?.relic_dig?.day !== fields.expected_day ||
+        clock?.getSnapshot() >= end
+      )
+        return null;
+      busyRef.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const response = await gamePostOnce(
+          mode === 'probe'
+            ? '/api/game/wendao/relic-dig/probe'
+            : '/api/game/wendao/relic-dig/settle',
+          fields,
+          t,
+        );
+        const current = digPage.current?.hero;
+        const board = current?.relic_dig;
+        if (
+          !digPage.current?.enabled ||
+          clock?.getSnapshot() >= end ||
+          board?.day !== fields.expected_day ||
+          board.done
+        )
+          return null;
+        const data = response.data;
+        if (!data) {
+          if (!response.network) setError(response.error || '');
+          return null;
+        }
+        if (data.replayed) return data;
+        // 心跳或其他标签页可能已先取得更新的盘面。只接受对应当前操作的同日进度。
+        const next = data.hero?.relic_dig;
+        if (
+          !validRelicView(next) ||
+          next.day !== board.day ||
+          !Number.isSafeInteger(data.hero.now) ||
+          current.now > data.hero.now ||
+          data.hero.now < end - 86400 ||
+          data.hero.now >= end ||
+          board.probes.some((p, i) => p.cell !== next.probes[i]?.cell) ||
+          (mode === 'probe'
+            ? next.done || next.probes.at(-1)?.cell !== fields.cell
+            : !next.done || next.target !== fields.target)
+        )
+          return null;
+        patchState?.(data);
+        return data;
+      } finally {
+        busyRef.current = false;
+        if (digPage.current) setBusy(false);
+      }
+    },
+    [clock, patchState, t],
   );
 
   const act = useCallback(
@@ -1143,6 +1225,15 @@ const JourneyPage = () => {
               </button>
             </div>
 
+            {!hasImmersive && hero.relic_dig && (
+              <RelicDigCard
+                view={hero.relic_dig}
+                act={dig}
+                expired={relicExpired}
+                busy={!isActive || busy || combatLock}
+                onRefresh={isActive ? syncTravelHero : undefined}
+              />
+            )}
             {!hasImmersive && (
               <RealmCompassCard
                 view={hero.realm_compass}

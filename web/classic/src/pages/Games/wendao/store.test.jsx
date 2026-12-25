@@ -672,6 +672,69 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
     ]);
   });
 
+  test('遗府回拉排在旧心跳之后，取消读盘不会写回过期战报或取消其他面板的同步', async () => {
+    const travel = '/api/game/wendao/travel';
+    const old = deferred();
+    const read = deferred();
+    const signals = [];
+    const hero = { now: 1700000000, relic_dig: { done: false } };
+    getHandler = (url, config) => {
+      if (url === '/api/game/wendao') return ok(DEFAULT_INFO);
+      if (url === travel) return ok({ hero });
+      signals.push(config.signal);
+      if (signals.length === 1) return old.promise;
+      if (signals.length === 2) return read.promise;
+      return ok({ summary: true, hero: { exp: 12 } });
+    };
+    postHandler = () => ok(DEFAULT_AGENDA);
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoStoreProvider>
+              <CaptureStore />
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+    const controller = new AbortController();
+    let heartbeat, recovery, other;
+    act(() => {
+      heartbeat = latest.syncTravelHero({ summary: true });
+      recovery = latest.syncTravelHero({
+        summary: true,
+        signal: controller.signal,
+      });
+    });
+    expect(signals).toEqual([undefined]);
+    await act(async () => {
+      old.resolve(await ok({ summary: true, hero }));
+      await heartbeat;
+    });
+    expect(signals).toHaveLength(2);
+    expect(signals[1]).toBe(controller.signal);
+    await act(async () => {
+      other = latest.syncTravelHero({ summary: true });
+      controller.abort();
+      read.resolve(
+        await ok({
+          summary: true,
+          hero: { relic_dig: { done: true } },
+          res: { stone: 99 },
+        }),
+      );
+      expect(await recovery).toBe(false);
+      await other;
+    });
+    expect(signals).toHaveLength(3);
+    expect(signals[2]).toBeUndefined();
+    expect(latest.heroState.hero).toEqual({ ...hero, exp: 12 });
+    expect(latest.heroState.res).toBeNull();
+    expect(latest.heroState.loading).toBe(false);
+    expect(latest.worldState.loading).toBe(false);
+  });
+
   test('启动取完整主角，后续待办同步只合并世界摘要并清除结束的活动', async () => {
     const travel = '/api/game/wendao/travel';
     const gets = [];

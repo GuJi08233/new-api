@@ -1,0 +1,280 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-relic {
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 16px;
+  color: var(--wd-ink);
+  background:
+    radial-gradient(ellipse at 4% 2%, var(--wd-jade-soft), transparent 55%),
+    linear-gradient(140deg, var(--wd-paper), var(--wd-paper-2));
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wd-relic :is(p, h3) {
+  margin: 0;
+}
+.wd-relic header,
+.wd-relic h3,
+.wd-relic button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wd-relic header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.wd-relic h3 {
+  font: 700 17px/1.4 var(--wd-serif);
+}
+.wd-relic header span {
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: var(--wd-jade-soft);
+  font-weight: 600;
+}
+.wd-relic svg {
+  flex: none;
+}
+.wd-relic button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  justify-content: center;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-relic button:disabled {
+  cursor: default;
+}
+.wd-relic button:focus-visible {
+  outline: 3px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.wd-relic-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+/* 青铜包边与回纹封印。格号保留在封印中央，窄屏上的长译名可以换行。 */
+.wd-relic-grid {
+  box-sizing: border-box;
+  width: min(100%, 324px);
+  justify-self: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #845f33;
+  box-shadow:
+    inset 0 0 0 3px #233430,
+    inset 0 0 0 4px #c09b63,
+    0 3px 8px #1c2c2429;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 5px, #d2a96026 5px 6px),
+    linear-gradient(130deg, #48665a, #182b25 48%, #405145);
+}
+.wd-relic-grid button {
+  position: relative;
+  flex-direction: column;
+  min-height: clamp(72px, 28cqi, 94px);
+  padding: 5px 2px;
+  gap: 3px;
+  border-color: #a19979;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px #1b2824,
+    0 2px 2px #0008;
+  background: linear-gradient(155deg, #455551, #1d2826);
+  color: #f6efda;
+  font-size: 12px;
+}
+.wd-relic-grid button[data-kind='sealed'] {
+  color: #eed09a;
+  background:
+    linear-gradient(118deg, transparent 25%, #bfe0c912 26%, transparent 40%),
+    repeating-linear-gradient(-28deg, #1e2d2a17 0 1px, transparent 1px 6px),
+    radial-gradient(ellipse at 25% 12%, #476b5f, #2c4840 60%, #1e332f);
+}
+.wd-relic-seal {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: clamp(25px, 11cqi, 36px);
+  aspect-ratio: 1;
+  border: 1px solid #e3bd79b0;
+  outline: 1px solid #e3bd794f;
+  outline-offset: 3px;
+  transform: rotate(45deg);
+}
+.wd-relic-seal::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 3px double #ecd29899;
+  border-radius: 50%;
+}
+.wd-relic-seal b {
+  transform: rotate(-45deg);
+  font: 600 15px/1 var(--wd-serif);
+}
+.wd-relic-grid [data-kind='core'] {
+  color: #ffeda9;
+  border-color: #f2c766;
+  background: radial-gradient(ellipse at top, #846331, #40290e);
+}
+.wd-relic-grid [data-kind='vein'] {
+  color: #b7f9ea;
+  background: linear-gradient(140deg, #276059, #143d3c);
+}
+.wd-relic-grid [data-kind='trap'] {
+  color: #ffd2bf;
+  background: linear-gradient(140deg, #823d32, #451e19);
+}
+.wd-relic-grid button[aria-pressed='true'] {
+  border-color: #fff0ab;
+  box-shadow:
+    inset 0 0 0 2px #efc574,
+    0 0 0 1px #f7cf84;
+}
+.wd-relic-grid button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 6px solid transparent;
+  border-right-color: #f9d58d;
+  border-top-color: #f9d58d;
+}
+.wd-relic-grid button:focus-visible {
+  outline-color: #fff1bf;
+}
+.wd-relic-number {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 11px;
+}
+.wd-relic-reading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px 4px;
+  color: #fff;
+  font-weight: 600;
+}
+.wd-relic-reading span:last-child {
+  color: #ffdc88;
+}
+.wd-relic-notes,
+.wd-relic-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.wd-relic-hint,
+.wd-relic-rule {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+.wd-relic-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd-relic-modes button {
+  flex-wrap: wrap;
+  gap: 3px;
+  font-weight: 600;
+}
+.wd-relic-modes [aria-pressed='true'] {
+  background: #285347;
+  border-color: #285347;
+  color: #fff6df;
+}
+.wd-relic-notes button:disabled {
+  opacity: 0.65;
+}
+.wd-relic .wd-relic-submit {
+  background: var(--wd-red-btn);
+  border-color: transparent;
+  color: var(--wd-on-red);
+  font-weight: 700;
+}
+.wd-relic-status strong,
+.wd-relic-status span {
+  display: block;
+  font-weight: 700;
+  color: var(--wd-red);
+}
+.wd-relic-report {
+  border-left: 3px solid var(--wd-gold);
+  padding: 10px 12px;
+  background: var(--wd-gold-soft);
+}
+.wd-relic-report strong {
+  font: 700 19px/1.4 var(--wd-serif);
+  color: color-mix(in srgb, var(--wd-gold) 55%, var(--wd-ink));
+}
+@container (min-width: 530px) {
+  .wd-relic-body {
+    grid-template-columns: minmax(235px, 45%) minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-relic button {
+    transition:
+      box-shadow 140ms ease,
+      filter 140ms ease;
+  }
+  .wd-relic button:enabled:hover {
+    filter: brightness(1.1);
+  }
+  .wd-relic button:enabled:active {
+    filter: brightness(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-relic button {
+    transition: none;
+  }
+}
