@@ -2140,7 +2140,7 @@ body[theme-mode='dark'] .games-wendao-link-btn.is-primary:hover {
   overflow: hidden;
 }
 
-/* 未使用 GameLayout 的独立游戏页（如俄罗斯方块、老虎机、大转盘、Plinko）在单屏视口内平滑滚动，不裁切且无双滚动条。 */
+/* 未使用 GameLayout 的独立游戏页（如俄罗斯方块）在单屏视口内平滑滚动，不裁切且无双滚动条。 */
 .is-game-viewport .games-page > .games-container.game-page:not(.is-shell) {
   flex: 1 1 0;
   min-height: 0;
@@ -2163,6 +2163,7 @@ body[theme-mode='dark'] .games-wendao-link-btn.is-primary:hover {
 
 .game-page.is-shell .game-topbar {
   flex: 0 0 auto;
+  flex-wrap: wrap;
   width: 100%;
   justify-content: space-between;
   gap: 8px 12px;
@@ -2189,6 +2190,15 @@ body[theme-mode='dark'] .games-wendao-link-btn.is-primary:hover {
 
 .game-topbar-right {
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.game-topbar-left > button,
+.game-topbar-right > button {
+  flex-shrink: 0;
 }
 
 .game-topbar-identity {
@@ -2244,8 +2254,15 @@ body[theme-mode='dark'] .game-topbar-icon {
 }
 
 .game-topbar-right .game-topbar-balance {
+  max-width: 100%;
   margin-left: 0;
   padding: 4px 10px;
+  overflow-wrap: anywhere;
+}
+
+.game-topbar-balance > span,
+.game-balance-value strong {
+  min-width: 0;
 }
 
 .game-topbar-right .game-sound-toggle {
@@ -2537,6 +2554,19 @@ body[theme-mode='dark'] .game-switcher-icon {
     padding: 5px 8px;
     margin-bottom: 8px;
     gap: 6px;
+  }
+
+  .game-page.is-shell .game-topbar-left,
+  .game-page.is-shell .game-topbar-right {
+    flex: 0 0 100%;
+  }
+
+  .game-page.is-shell .game-topbar-right {
+    gap: 4px;
+  }
+
+  .game-topbar-right .game-topbar-balance {
+    padding-inline: 6px;
   }
 
   .game-topbar-back-text,
