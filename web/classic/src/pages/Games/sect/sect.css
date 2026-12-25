@@ -3986,14 +3986,396 @@
   line-height: 1.4;
 }
 
+/* ---------- 藏经楼 · 自创镇派秘卷 ---------- */
+
+.sc-man-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 12px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+}
+
+.sc-man-panel.is-unlocked {
+  border-color: color-mix(
+    in srgb,
+    var(--wd-gold, #b07a22) 38%,
+    var(--wd-line, #d8d0c0)
+  );
+}
+
+.sc-man-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.sc-man-heading {
+  margin: 0;
+}
+
+.sc-man-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--wd-line-2, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-man-count.is-lit {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 48%, transparent);
+  background: var(--wd-gold-soft, rgba(176, 122, 34, 0.14));
+  color: var(--wd-gold, #9a6b16);
+}
+
+.sc-man-locked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  font-size: 12px;
+  color: var(--wd-ink-2, var(--semi-color-text-1));
+}
+
+.sc-man-locked-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+.sc-man-locked-top svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--wd-gold, #b07a22);
+}
+
+.sc-man-preview-chips,
+.sc-man-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sc-man-preview-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 999px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+  font-size: 11px;
+}
+
+.sc-man-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 35%, transparent);
+  border-radius: 10px;
+  background: var(--wd-gold-soft, rgba(176, 122, 34, 0.1));
+}
+
+.sc-man-summary-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wd-gold, #9a6b16);
+}
+
+.sc-man-bonus-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 38%, transparent);
+  background: var(--wd-paper, var(--semi-color-bg-0));
+  color: var(--wd-ink, var(--semi-color-text-0));
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-man-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.sc-man-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid
+    color-mix(in srgb, var(--man-accent, #b07a22) 32%, var(--wd-line, #d8d0c0));
+  border-left: 3px solid var(--man-accent, var(--wd-gold, #b07a22));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-man-scroll.is-max {
+  border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
+}
+
+.sc-man-scroll-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-man-seal {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid
+    color-mix(in srgb, var(--man-accent, #b07a22) 40%, transparent);
+  background: color-mix(in srgb, var(--man-accent, #b07a22) 12%, transparent);
+  color: var(--man-accent, var(--wd-red, #b23a2a));
+}
+
+.sc-man-scroll-title {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sc-man-scroll-title strong {
+  font-family: var(--wd-serif, inherit);
+  font-size: 14px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-man-school-tag {
+  font-size: 11px;
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+}
+
+.sc-man-lv-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--man-accent, #b07a22) 14%, transparent);
+  color: var(--man-accent, var(--wd-gold, #9a6b16));
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-man-pips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sc-man-pip {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--wd-paper-3, var(--semi-color-fill-1));
+}
+
+.sc-man-pip.is-lit {
+  background: var(--man-accent, var(--wd-gold, #b07a22));
+}
+
+.sc-man-effect {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-man-next {
+  margin: 0;
+  font-size: 11px;
+}
+
+.sc-man-scroll-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px dashed var(--wd-line, var(--semi-color-border));
+}
+
+.sc-man-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.sc-man-max-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-gold, #9a6b16);
+}
+
+.sc-man-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--wd-line-2, var(--semi-color-border));
+  border-radius: 10px;
+  background: var(--wd-paper, var(--semi-color-bg-0));
+}
+
+.sc-man-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.sc-man-form-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 13px;
+  color: var(--wd-ink, var(--semi-color-text-0));
+}
+
+.sc-man-schools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sc-man-school-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--wd-line, var(--semi-color-border));
+  border-radius: 8px;
+  background: var(--wd-paper-2, var(--semi-color-bg-1));
+  color: var(--wd-ink, var(--semi-color-text-0));
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.sc-man-school-btn.is-active {
+  border-color: var(--man-accent, var(--wd-red, #b23a2a));
+  background: color-mix(
+    in srgb,
+    var(--man-accent, #b23a2a) 12%,
+    var(--wd-paper, #fff)
+  );
+}
+
+.sc-man-school-btn.is-taken {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sc-man-school-btn-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font-family: var(--wd-serif, inherit);
+  font-size: 12px;
+}
+
+.sc-man-school-btn-top svg {
+  color: var(--man-accent, var(--wd-red, #b23a2a));
+}
+
+.sc-man-taken-tag {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--wd-paper-3, var(--semi-color-fill-0));
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+  font-size: 10px;
+}
+
+.sc-man-school-btn-eff {
+  font-size: 11px;
+  color: var(--wd-ink-3, var(--semi-color-text-2));
+  line-height: 1.3;
+}
+
+.sc-man-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-man-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-man-input-wrap > *:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-man-char-count {
+  flex: none;
+  font-size: 11px;
+}
+
+.sc-man-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
 @container wendao-phone (min-width: 520px) {
   .sc-buildings,
   .sc-recruits,
   .sc-event-choices,
   .sc-officers-grid,
   .sc-story-choices,
-  .sc-vault-grid {
+  .sc-vault-grid,
+  .sc-man-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sc-man-schools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .sc-array-stage {
@@ -4135,8 +4517,13 @@
 @container wendao-phone (min-width: 1080px) {
   .sc-buildings,
   .sc-recruits,
-  .sc-disciple-list {
+  .sc-disciple-list,
+  .sc-man-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sc-man-schools {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .sc-plots {

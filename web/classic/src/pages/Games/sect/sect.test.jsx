@@ -2202,4 +2202,197 @@ describe('M4 宗门移动端重构核心契约', () => {
       tree.unmount();
     });
   });
+
+  test('Overview 渲染藏经楼自创秘卷卡片：主殿门槛、编纂新秘卷、研习精进、满重与大事记', async () => {
+    const { value } = makeShell();
+    const actMock = mock(() => Promise.resolve(true));
+
+    // 1. 主殿 3 级：展示未解锁提示与 5 大流派预览，不渲染编纂表单。
+    const lockedSect = makeSect({
+      buildings: [
+        { key: 'hall', level: 3, cost: { stone: 300 }, blocked: false },
+      ],
+      manuals: [],
+      manual_bonuses: {},
+    });
+    let tree;
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Overview
+            sect={lockedSect}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'sect-manual-panel' });
+    expect(textOf(panel())).toContain('藏经楼 · 自创镇派秘卷');
+    expect(
+      panel().findByProps({ 'data-testid': 'sect-manual-locked' }),
+    ).toBeTruthy();
+    expect(
+      panel().findAllByProps({ 'data-testid': 'sect-manual-form' }),
+    ).toHaveLength(0);
+
+    // 2. 主殿 4 级 + 已有 1 部剑道秘卷(3 重，待升 4 重需朱果×2)：展示总加成、研习精进与编纂新秘卷表单。
+    const activeSect = makeSect({
+      res: { stone: 8000, herb: 1000, ore: 3000, rep: 800 },
+      rare: { zhuguo: 2, lingzhi: 0, lotus: 0 },
+      buildings: [
+        { key: 'hall', level: 4, cost: { stone: 600 }, blocked: false },
+      ],
+      manuals: [
+        {
+          id: 7,
+          name: '青莲剑诀',
+          school: 'sword',
+          level: 3,
+          author: '清风掌门',
+          bonus: { combat_pct: 12 },
+          next_cost: {
+            stone: 4500,
+            ore: 1400,
+            rep: 380,
+            rare: 'zhuguo',
+            rare_n: 2,
+          },
+        },
+      ],
+      manual_bonuses: { combat_pct: 12 },
+      log: [
+        { k: 'manual_author', s: 'sword', n: 1, at: BASE_NOW - 120 },
+        { k: 'manual_upgrade', s: 'sword', n: 3, at: BASE_NOW - 60 },
+      ],
+    });
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Overview
+            sect={activeSect}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+
+    expect(
+      textOf(panel().findByProps({ 'data-testid': 'sect-manual-count' })),
+    ).toContain('1 / 3 部');
+    expect(
+      textOf(panel().findByProps({ 'data-testid': 'sect-manual-summary' })),
+    ).toContain('斗法战力 +12%');
+    const card7 = panel().findByProps({ 'data-testid': 'sect-manual-card-7' });
+    expect(textOf(card7)).toContain('青莲剑诀');
+    expect(textOf(card7)).toContain('清风掌门 撰');
+    expect(textOf(card7)).toContain('3 / 5 重');
+    expect(textOf(card7)).toContain('朱果 ×2');
+
+    // 大事记文案渲染校验
+    expect(textOf(tree.root)).toContain('藏经楼自创镇派剑道秘卷（1 重）');
+    expect(textOf(tree.root)).toContain('镇派剑道秘卷研习精进至 3 重');
+
+    // 点击「研习精进」调用 upgrade_manual
+    const upBtn = card7.findByProps({ 'data-testid': 'sect-manual-upgrade-7' });
+    expect(upBtn.props.disabled).toBe(false);
+    await act(async () => {
+      upBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('upgrade_manual', { id: 7 });
+
+    // 已创的剑道按钮禁用；选择灵道并输入秘卷名号，点击「编纂新秘卷」调用 author_manual
+    expect(
+      panel().findByProps({ 'data-testid': 'sect-manual-school-sword' }).props
+        .disabled,
+    ).toBe(true);
+    await act(async () => {
+      panel()
+        .findByProps({ 'data-testid': 'sect-manual-school-spirit' })
+        .props.onClick();
+    });
+    const nameInput = panel().findByType('input');
+    await act(async () => {
+      nameInput.props.onChange({ target: { value: '星辰吐纳录' } });
+    });
+    const authorBtn = panel().findByProps({
+      'data-testid': 'sect-manual-author-btn',
+    });
+    expect(authorBtn.props.disabled).toBe(false);
+    await act(async () => {
+      await authorBtn.props.onClick();
+    });
+    expect(actMock).toHaveBeenCalledWith('author_manual', {
+      name: '星辰吐纳录',
+      item: 'spirit',
+    });
+
+    // 3. 已有 3 部且含 5 重满级秘卷：隐藏编纂表单，5 重展示「已臻化境（5 重）」。
+    const fullSect = {
+      ...activeSect,
+      manuals: [
+        {
+          id: 7,
+          name: '青莲剑诀',
+          school: 'sword',
+          level: 5,
+          bonus: { combat_pct: 20 },
+        },
+        {
+          id: 8,
+          name: '九转丹经',
+          school: 'alchemy',
+          level: 2,
+          bonus: { double_pill_pct: 6, alchemy_score: 4 },
+          next_cost: { stone: 2400, ore: 800, rep: 240 },
+        },
+        {
+          id: 9,
+          name: '玄冥灵诀',
+          school: 'spirit',
+          level: 1,
+          bonus: { cultivate_pct: 5 },
+          next_cost: { stone: 1200, ore: 400, rep: 140 },
+        },
+      ],
+      manual_bonuses: {
+        combat_pct: 20,
+        double_pill_pct: 6,
+        alchemy_score: 4,
+        cultivate_pct: 5,
+      },
+    };
+    await act(async () => {
+      tree.update(
+        wrap(
+          <Overview
+            sect={fullSect}
+            now={BASE_NOW}
+            busy={false}
+            act={actMock}
+          />,
+          value,
+        ),
+      );
+    });
+    expect(
+      panel().findAllByProps({ 'data-testid': 'sect-manual-form' }),
+    ).toHaveLength(0);
+    expect(
+      textOf(panel().findByProps({ 'data-testid': 'sect-manual-card-7' })),
+    ).toContain('已臻化境（5 重）');
+    expect(
+      panel().findAllByProps({ 'data-testid': 'sect-manual-upgrade-7' }),
+    ).toHaveLength(0);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
 });
