@@ -143,6 +143,7 @@ const SectPage = () => {
   const [tab, setTab] = useState(() =>
     focused?.tab && VALID_TABS.has(focused.tab) ? focused.tab : 'overview',
   );
+  const [missionMode, setMissionMode] = useState('daily');
   const [round, setRound] = useState(null);
   const [arenaRound, setArenaRound] = useState(null);
   const [tournamentRetry, setTournamentRetry] = useState(null);
@@ -356,6 +357,7 @@ const SectPage = () => {
     if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
     if (focused.seq) lastFocusSeqRef.current = focused.seq;
     if (focused.tab && VALID_TABS.has(focused.tab)) {
+      setMissionMode('daily');
       setTab(focused.tab);
     }
   }, [focused]);
@@ -724,7 +726,7 @@ const SectPage = () => {
     setError('');
   };
 
-  const founded = Boolean(sect?.founded);
+  const founded = sect?.founded === true;
   const active = founded
     ? sect.courtyard_themes?.active || 'bamboo'
     : undefined;
@@ -758,12 +760,14 @@ const SectPage = () => {
       : (res[key] || 0) + ((rates[key] || 0) * elapsed) / 3600;
   const disciples = Array.isArray(sect?.disciples) ? sect.disciples : [];
   const missions = Array.isArray(sect?.missions) ? sect.missions : [];
-  const gardenPlots = sect?.garden?.plots || [];
+  const gardenPlots = Array.isArray(sect?.garden?.plots)
+    ? sect.garden.plots
+    : [];
   const readyMissions = missions.filter((m) => m?.end <= now).length;
   const pills = sect?.pills || {};
   const rares = sect?.rare || {};
   const ripePlots = gardenPlots.filter(
-    (plot) => plot.crop && plot.ripe <= now,
+    (plot) => plot?.crop && plot.ripe <= now,
   ).length;
   const breakthroughReady = disciples.some(
     (d) => d?.break_chance > 0 && !d.mission && !d.outpost && d.injured <= now,
@@ -771,7 +775,6 @@ const SectPage = () => {
 
   const launcherItems = useMemo(() => {
     if (!sect || !founded) return [];
-    const listPlots = sect.garden?.plots || [];
     return [
       {
         key: 'disciples',
@@ -800,7 +803,7 @@ const SectPage = () => {
         Icon: Sprout,
         dot: ripePlots > 0,
         badge: ripePlots > 0 ? ripePlots : 0,
-        headerMeta: `${listPlots.length}`,
+        headerMeta: `${gardenPlots.length}`,
       },
       {
         key: 'alchemy',
@@ -840,6 +843,7 @@ const SectPage = () => {
     breakthroughReady,
     disciples.length,
     founded,
+    gardenPlots.length,
     missions.length,
     readyMissions,
     ripePlots,
@@ -858,7 +862,9 @@ const SectPage = () => {
         label: t('身份'),
         dot: Boolean(
           standing?.stipend_ready ||
-          (!expiredResetAt && dailyPending(sect.daily)),
+          (!expiredResetAt &&
+            Array.isArray(sect.daily?.tasks) &&
+            dailyPending(sect.daily)),
         ),
       },
       { key: 'garden', label: t('灵田'), dot: ripePlots > 0 },
@@ -866,10 +872,18 @@ const SectPage = () => {
     ];
   }, [expiredResetAt, founded, ripePlots, sect, standing?.stipend_ready, t]);
 
-  const openModule = (key) => {
+  // Only an expanded brief needs the details omitted from the sect and agenda.
+  const loadAlliance = useCallback(async () => {
+    const { data } = await gameGet('/api/game/wendao/sect/alliance', t);
+    return data;
+  }, [t]);
+
+  const openModule = useCallback((key, mode = 'daily') => {
+    if (!VALID_TABS.has(key)) return;
+    setMissionMode(mode);
     setError('');
     setTab(key);
-  };
+  }, []);
 
   const retryLoad = () => {
     setError('');
@@ -944,6 +958,7 @@ const SectPage = () => {
       case 'missions':
         return (
           <Missions
+            initialMode={missionMode}
             sect={sect}
             now={now}
             busy={busy}
@@ -1023,12 +1038,15 @@ const SectPage = () => {
             )}
             <Overview
               sect={sect}
-              outposts={outposts}
-              occupied={outposts?.busy || lineage?.busy}
+              occupied={lineage?.busy ?? outposts?.busy}
               manualRules={info?.manuals}
               now={now}
               busy={busy}
               act={act}
+              outposts={outposts}
+              agendaTodos={shell?.agenda?.todos}
+              loadAlliance={isActive ? loadAlliance : undefined}
+              onOpenTab={openModule}
             />
           </>
         );
@@ -1054,7 +1072,7 @@ const SectPage = () => {
             scoreName={t('大比连胜')}
             extra={
               <>
-                {founded && (
+                {founded && sect.stats && (
                   <SideBox
                     label={t('宗门战绩')}
                     value={sect.stats.best_rounds}

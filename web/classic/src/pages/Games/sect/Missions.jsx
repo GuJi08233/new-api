@@ -269,9 +269,16 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
   );
 };
 
-const Missions = ({ sect, now, busy, act, occupied = [] }) => {
+const Missions = ({
+  sect,
+  now,
+  busy,
+  act,
+  occupied = [],
+  initialMode = 'daily',
+}) => {
   const { t } = useTranslation();
-  const [mode, setMode] = useState('daily');
+  const [mode, setMode] = useState(initialMode);
   const library = sect.buildings.find((b) => b.key === 'library')?.level || 0;
   // 有两支以上回来了，标题旁多一个一键结算，结果与一支支结算一样。
   const ready = sect.missions.filter((m) => m.end <= now).length;

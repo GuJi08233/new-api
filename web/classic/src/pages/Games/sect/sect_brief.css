@@ -1,0 +1,180 @@
+.sc-sect-brief {
+  contain: layout style;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  margin: 0 0 12px;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+}
+
+.sc-sect-brief summary {
+  display: flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+
+.sc-sect-brief summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-sect-brief-title,
+.sc-sect-brief-title > span,
+.sc-sect-brief-summary,
+.sc-sect-brief-jump,
+.sc-sect-brief-item-icon,
+.sc-sect-brief-all-clear {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sc-sect-brief-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 8px;
+}
+
+.sc-sect-brief-title > span {
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.sc-sect-brief-title small,
+.sc-sect-brief-summary,
+.sc-sect-brief-empty,
+.sc-sect-brief-item-copy small {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-sect-brief-summary {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 42%;
+  text-align: right;
+}
+
+.sc-sect-brief-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px 14px;
+}
+
+.sc-sect-brief-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.sc-sect-brief-group h5 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sc-sect-brief-group ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-sect-brief-item {
+  min-width: 0;
+}
+
+.sc-sect-brief-jump {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--wd-line, #ded6c1);
+  border-radius: 8px;
+  background: var(--wd-paper-2, #ebe3d1);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.sc-sect-brief-jump:hover,
+.sc-sect-brief-jump:focus-visible {
+  border-color: var(--wd-red, #a13528);
+  background: var(--wd-red-soft, #f1dcd5);
+}
+
+.sc-sect-brief-jump:focus-visible,
+.sc-sect-brief summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.sc-sect-brief-item-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-red, #a13528);
+}
+
+.sc-sect-brief-item-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+
+.sc-sect-brief-item-copy strong {
+  white-space: normal;
+  font-size: 13px;
+}
+
+.sc-sect-brief-item-copy small {
+  white-space: normal;
+}
+
+.sc-sect-brief-item-arrow {
+  flex: 0 0 auto;
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 18px;
+}
+
+.sc-sect-brief-empty,
+.sc-sect-brief-all-clear {
+  min-height: 32px;
+  margin: 0;
+}
+
+.sc-sect-brief-all-clear {
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-jade-soft, #e0eae2);
+  color: var(--wd-ink-2, #5c5750);
+}
+
+@media (max-width: 480px) {
+  .sc-sect-brief-summary {
+    max-width: 34%;
+  }
+}

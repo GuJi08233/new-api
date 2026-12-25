@@ -41,6 +41,7 @@ import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
 import SectEconomyPanel from './SectEconomyPanel';
 import { deriveSectEconomy } from './sect_economy';
+import SectStewardBriefPanel from './SectStewardBriefPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
   CostChips,
@@ -88,8 +89,8 @@ const EventCard = ({ sect, now, busy, act }) => {
     );
   }
   const info = text.events[event.key];
-  const target = sect.disciples.find((d) => d.id === event.target);
-  const fighter = sect.disciples.find((d) => d.id === event.fighter);
+  const target = sect.disciples?.find((d) => d.id === event.target);
+  const fighter = sect.disciples?.find((d) => d.id === event.fighter);
   return (
     <div className='sc-event'>
       <div className='sc-event-head'>
@@ -150,6 +151,9 @@ const Overview = ({
   now,
   busy,
   act,
+  agendaTodos,
+  loadAlliance,
+  onOpenTab,
 }) => {
   const { t } = useTranslation();
   const economy = React.useMemo(
@@ -157,12 +161,31 @@ const Overview = ({
     [sect, outposts],
   );
   const text = useSectText();
-  const hall =
-    (Array.isArray(sect?.buildings)
-      ? sect.buildings.find((b) => b?.key === 'hall')?.level
-      : 0) || 1;
+  if (!sect) return null;
+  const brief = (
+    <SectStewardBriefPanel
+      sect={sect}
+      outposts={outposts}
+      occupied={occupied}
+      agendaTodos={agendaTodos}
+      loadAlliance={loadAlliance}
+      onOpenTab={onOpenTab}
+    />
+  );
+  // The read-only brief tolerates partial snapshots. The management forms
+  // below need complete building and roster entries to render their actions.
+  if (
+    !Array.isArray(sect.buildings) ||
+    !sect.buildings.every((b) => b && Object.hasOwn(BUILDING_ICONS, b.key)) ||
+    (sect.disciples != null &&
+      (!Array.isArray(sect.disciples) || sect.disciples.some((d) => !d)))
+  )
+    return brief;
+  const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
+  const log = Array.isArray(sect.log) ? sect.log : [];
   return (
     <div className='sc-overview'>
+      {brief}
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
       <SectEconomyPanel economy={economy} />
@@ -187,7 +210,9 @@ const Overview = ({
       </WendaoSuspense>
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
-      <DailyPanel sect={sect} now={now} busy={busy} act={act} />
+      {(!sect.daily || Array.isArray(sect.daily.tasks)) && (
+        <DailyPanel sect={sect} now={now} busy={busy} act={act} />
+      )}
       <h4 className='sc-heading'>
         <Building2 size={16} />
         {t('宗门建筑')}
@@ -251,11 +276,11 @@ const Overview = ({
       </div>
       <ChroniclesStele sect={sect} now={now} />
       <h4 className='sc-heading'>{t('宗门大事记')}</h4>
-      {sect.log.length === 0 ? (
+      {log.length === 0 ? (
         <p className='sc-muted'>{t('宗门初立，还没有大事')}</p>
       ) : (
         <ul className='sc-log'>
-          {[...sect.log].reverse().map((ev, index) => (
+          {[...log].reverse().map((ev, index) => (
             <li key={`${ev.at}-${index}`}>
               <span className='sc-muted'>{formatAgo(now - ev.at, t)}</span>
               <span>

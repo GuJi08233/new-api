@@ -1235,6 +1235,63 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('执事快报只在展开时读取仙盟，跳转远征后普通派遣仍默认日常', async () => {
+    const { value, backHandlers } = makeShell();
+    const { sect } = value.sectState;
+    sect.disciples[1].realm = 1;
+    sect.expedition = {
+      min_team: 2,
+      daily_limit: 2,
+      runs_today: 0,
+      sites: [{ key: 'ember_ruin', unlocked: true, min_realm: 1, power: 85 }],
+    };
+    let tree;
+    await act(async () => {
+      tree = create(wrap(<Sect />, value));
+    });
+    const find = (id) => tree.root.findByProps({ 'data-testid': id });
+    const loads = () =>
+      getSpy.mock.calls.filter(([url]) => url.endsWith('/sect/alliance'));
+    try {
+      const panel = find('sect-steward-brief');
+      const initial = panel.props;
+      await act(async () =>
+        tree.update(wrap(<Sect />, { ...value, now: BASE_NOW + 1 })),
+      );
+      expect(panel.props).toBe(initial);
+      expect(loads()).toHaveLength(0);
+      getSpy.mockResolvedValueOnce({
+        data: {
+          success: true,
+          data: {
+            alliance: { id: 3 },
+            day: '2023-11-14',
+            banquet: { day: '2023-11-14', toasted: false, claimable: false },
+          },
+        },
+      });
+      await act(async () =>
+        panel.props.onToggle({ currentTarget: { open: true } }),
+      );
+      expect(find('sect-brief-item-banquet')).toBeTruthy();
+      const expanded = panel.props;
+      await act(async () =>
+        tree.update(wrap(<Sect />, { ...value, now: BASE_NOW + 2 })),
+      );
+      expect(panel.props).toBe(expanded);
+      expect(loads()).toHaveLength(1);
+      await act(async () => find('sect-brief-item-expedition').props.onClick());
+      expect(find('missions-tab-expedition').props['aria-selected']).toBe(true);
+      expect(find('expedition-panel')).toBeTruthy();
+      await act(async () => backHandlers[0].fn());
+      await act(async () => find('sect-nav-missions').props.onClick());
+      expect(find('missions-tab-daily').props['aria-selected']).toBe(true);
+      expect(postSpy).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => tree.unmount());
+    }
+  });
+
   test('响应外部 focus 目标直达对应子视图，且非活跃保活面板不抢占返回栈', async () => {
     const { value, backHandlers } = makeShell({
       focus: { part: 'sect', tab: 'alchemy', seq: 7 },

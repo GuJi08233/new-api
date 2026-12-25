@@ -173,8 +173,50 @@ test('Round 9–23 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
     'sect/PatrolBountyCard.jsx',
+    'sect/SectStewardBriefPanel.jsx',
+    'sect/sect_brief.js',
+    'sect/sect_brief.test.jsx',
   ];
   expect(components.filter(importsSemi)).toEqual([]);
+});
+
+test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', () => {
+  for (const file of [
+    'SectStewardBriefPanel.jsx',
+    'sect_brief.js',
+    'sect_brief.test.jsx',
+  ]) {
+    const source = readFileSync(join(games, 'sect', file), 'utf8');
+    expect(source, file).toStartWith('/*\nCopyright (C) 2025 QuantumNous');
+    expect(source, file).toContain('GNU Affero General Public License');
+    expect(source, file).toContain('support@quantumnous.com');
+  }
+  const css = parse(
+    readFileSync(join(games, 'sect', 'sect_brief.css'), 'utf8'),
+  );
+  let contain = '';
+  const controls = {
+    '.sc-sect-brief summary': {},
+    '.sc-sect-brief-jump': {},
+  };
+  css.walkDecls(({ parent, prop, value }) => {
+    if (parent.selector === '.sc-sect-brief' && prop === 'contain')
+      contain = value;
+    if (controls[parent.selector] && /^min-(width|height)$/.test(prop))
+      controls[parent.selector][prop] = value;
+  });
+  expect(contain).toBe('layout style');
+  for (const [selector, sizes] of Object.entries(controls)) {
+    for (const property of ['min-width', 'min-height']) {
+      expect(sizes[property], selector).toMatch(/^\d+px$/);
+      expect(parseInt(sizes[property], 10), selector).toBeGreaterThanOrEqual(
+        44,
+      );
+    }
+  }
+  expect(
+    readFileSync(join(games, 'sect', 'sect_brief.css'), 'utf8'),
+  ).not.toMatch(/animation\s*:[^;]*infinite/i);
 });
 
 test.each([

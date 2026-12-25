@@ -36,6 +36,8 @@ const PYRAMID_KEY_COUNT = 63;
 const KNIGHTS_TOUR_KEY_COUNT = 63;
 const ALLIANCE_VAULT_GUIDE_PREFIX = 'wendao.allianceVaultGuide.';
 const ALLIANCE_VAULT_GUIDE_KEY_COUNT = 63;
+const SECT_BRIEF_PREFIX = 'wendao.sectBrief.';
+const SECT_BRIEF_KEY_COUNT = 63;
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -369,6 +371,51 @@ test('Pyramid Solitaire keeps 63 localized strings after the protected game bloc
       } else if (lang === 'zh-TW') {
         expect(value, context).not.toMatch(
           /[纸简标难开余库废销规两张点击对数按钮选盘挡过还请顶获经时奖]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('Sect steward brief has 63 complete translations after the protected block', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales['zh-CN']).filter((key) =>
+    key.startsWith(SECT_BRIEF_PREFIX),
+  );
+  expect(expected).toHaveLength(SECT_BRIEF_KEY_COUNT);
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    const keys = all.filter((key) => key.startsWith(SECT_BRIEF_PREFIX));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const context = lang + ' · ' + key;
+      const value = locales[lang][key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(locales['zh-CN'][key]),
+      );
+      if (lang === 'ja') {
+        expect(text, context).not.toMatch(
+          /[a-zA-Z]|[门执务领项办暂灵园奖赏两结归处阵调筑开导传协]/,
+        );
+        // 弟子、下院、仙盟等短名词在中日文中可以完全同形。
+        if (!key.includes('.tab.') && !key.includes('.section.')) {
+          expect(value, context).not.toBe(locales['zh-CN'][key]);
+          expect(value, context).not.toBe(locales['zh-TW'][key]);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[门执检务领项办暂灵园奖赏两结归处参阵调筑开导传协据当对总览级该势学问获种炼护虫谜课诀远历练图鉴驻义决过气与]/,
         );
       } else if (lang !== 'zh-CN') {
         expect(value, context).not.toMatch(/\p{Script=Han}/u);
