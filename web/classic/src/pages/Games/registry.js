@@ -44,6 +44,7 @@ export const GAME_PAGES = {
   nonogram: lazy(() => import('./nonogram')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
+  triplematch: lazy(() => import('./triplematch')),
   match3: lazy(() => import('./match3')),
   flood: lazy(() => import('./flood')),
   pipes: lazy(() => import('./pipes')),

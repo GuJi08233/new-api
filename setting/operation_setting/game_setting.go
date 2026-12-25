@@ -90,6 +90,7 @@ type GameSetting struct {
 	Nonogram    SkillRule `json:"nonogram"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
+	TripleMatch SkillRule `json:"triplematch"`
 	Match3      SkillRule `json:"match3"`
 	Flood       SkillRule `json:"flood"`
 	Pipes       SkillRule `json:"pipes"`
@@ -302,6 +303,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"nonogram":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
 	"match3":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"flood":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"pipes":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -699,6 +701,7 @@ func DefaultGameSetting() *GameSetting {
 		Nonogram:    dailyCoinRule(2, 240),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
+		TripleMatch: dailyCoinRule(2, 180),
 		Match3:      dailyCoinRule(2, 180),
 		Flood:       dailyCoinRule(2, 150),
 		Pipes:       dailyCoinRule(2, 150),
@@ -806,6 +809,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Watersort, true
 	case "onestroke":
 		return s.Onestroke, true
+	case "triplematch":
+		return s.TripleMatch, true
 	case "match3":
 		return s.Match3, true
 	case "flood":

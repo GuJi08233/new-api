@@ -193,10 +193,12 @@ func TestGameRulesAreRegisteredByKey(t *testing.T) {
 	setting.Game2048.Enabled = true
 	setting.Suika.Enabled = true
 	setting.BlockBlast.Enabled = true
+	setting.Ballz.Enabled = true
+	setting.TripleMatch.Enabled = true
 	setting.Mines.Enabled = true
 	setting.Xiangqi.Enabled = true
 	for game := range gameRuleSpecs {
-		want := game == "2048" || game == "suika" || game == "blockblast" || game == "mines" || game == "xiangqi"
+		want := game == "2048" || game == "suika" || game == "blockblast" || game == "ballz" || game == "triplematch" || game == "mines" || game == "xiangqi"
 		assert.Equal(t, want, setting.GameEnabled(game), game)
 	}
 	assert.False(t, setting.GameEnabled("unknown"))

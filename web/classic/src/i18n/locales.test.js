@@ -1416,3 +1416,75 @@ test('Ballz has a separate, fully translated namespace in all seven languages', 
     }
   }
 });
+
+test('Triple Match has all game, tool and tile labels in seven locales', () => {
+  const prefix = 'games.triplematch.';
+  const fields = [
+    'name',
+    'description',
+    'easy',
+    'medium',
+    'hard',
+    'layout',
+    'how',
+    'tip',
+    'comboRule',
+    'remaining',
+    'points',
+    'combo',
+    'reserve',
+    'take',
+    'undo',
+    'stash',
+    'shuffle',
+    'undoHint',
+    'stashHint',
+    'shuffleHint',
+    'warning',
+    'won',
+    'lost',
+    'quit',
+    'bell',
+    'cloud',
+    'lotus',
+    'jade',
+    'koi',
+    'bamboo',
+    'lingzhi',
+    'stars',
+    'moon',
+    'fruit',
+    'fan',
+    'lantern',
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const variables = { layout: ['layers', 'tiles'], take: ['name'] };
+  const simplified = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] || [],
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(simplified[key]);
+        expect(value, context).not.toBe(traditional[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

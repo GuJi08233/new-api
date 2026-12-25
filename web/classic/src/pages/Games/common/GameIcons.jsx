@@ -2381,6 +2381,81 @@ export const BlockBlastIcon = createGameIcon('BlockBlastIcon', (id) => (
   </>
 ));
 
+// 三消叠叠乐 · 玉牌与小羊
+export const TripleMatchIcon = createGameIcon('TripleMatchIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'jade'} x2='0' y2='1'>
+        <stop stopColor='#8cf4d5' />
+        <stop offset='1' stopColor='#059987' />
+      </linearGradient>
+      <linearGradient id={id + 'ivory'} x2='0' y2='1'>
+        <stop stopColor='#fffef1' />
+        <stop offset='1' stopColor='#ffdc91' />
+      </linearGradient>
+    </defs>
+    <g strokeWidth='1.1'>
+      <rect
+        x='4'
+        y='6'
+        width='15'
+        height='20'
+        rx='3.5'
+        transform='rotate(-16 11 16)'
+        fill='#fb7763'
+        stroke='#b6403a'
+      />
+      <rect
+        x='13'
+        y='6'
+        width='15'
+        height='20'
+        rx='3.5'
+        transform='rotate(16 21 16)'
+        fill='#fbb741'
+        stroke='#cf772c'
+      />
+      <rect
+        x='6'
+        y='3'
+        width='20'
+        height='26'
+        rx='4.5'
+        fill={`url(#${id}jade)`}
+        stroke='#066358'
+      />
+      <rect
+        x='6.5'
+        y='3'
+        width='19'
+        height='22'
+        rx='4'
+        fill={`url(#${id}ivory)`}
+        stroke='#fff9d6'
+      />
+    </g>
+    <path
+      d='M9 14C6 9 13 8 13 13M23 14c3-5-4-6-4-1'
+      stroke='#b4682b'
+      strokeWidth='2.4'
+      strokeLinecap='round'
+    />
+    <path
+      d='M11 18c-4-1-3-6 0-6-1-3 2-4 3-3 2-4 6-1 5 1 3-1 4 2 3 3 4 3 0 6-2 6-2 4-8 3-9-1Z'
+      fill='#fff'
+      stroke='#deb078'
+    />
+    <rect x='11' y='12' width='10' height='8' rx='4' fill='#694231' />
+    <path
+      d='M14 15v1m4-1v1m-3 1.5q1 1 2 0'
+      stroke='#fff8da'
+      strokeLinecap='round'
+      strokeWidth='1.2'
+    />
+    <path d='m16 20 2 2-2 2-2-2Z' fill='#e65c32' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2403,6 +2478,7 @@ export const BESPOKE_GAME_ICONS = {
   nonogram: NonogramIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
+  triplematch: TripleMatchIcon,
   match3: Match3Icon,
   flood: FloodIcon,
   pipes: PipesIcon,
