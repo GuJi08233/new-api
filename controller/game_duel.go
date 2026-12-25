@@ -39,11 +39,11 @@ func duelWorldInfo() gin.H {
 }
 
 // duelAnswer 是每个契约接口回应里共有的部分：契约、身份，以及(有储物处时)宗门，页面据此更新。
-func duelAnswer(save *wendao.Save, now int64) gin.H {
+func duelAnswer(userId int, save *wendao.Save, now int64) gin.H {
 	answer := gin.H{"book": save.DuelView(), "standing": save.PathView(gameCenterDay()), "travel": save.TravelView(now)}
 	answer["meditation"] = save.MeditationView(now)
 	if save.Sect != nil {
-		answer["sect"] = save.Sect.View(now)
+		answer["sect"] = save.Sect.ViewForUser(userId, now)
 	}
 	return answer
 }
@@ -151,7 +151,7 @@ func startDuel(c *gin.Context) {
 			duel = active
 		}
 	}
-	answer := duelAnswer(save, now)
+	answer := duelAnswer(c.GetInt("id"), save, now)
 	if duel != nil {
 		answer["duel"] = duel
 	}
@@ -260,7 +260,7 @@ func startDuelSpar(c *gin.Context) {
 			duel = active
 		}
 	}
-	answer := duelAnswer(save, now)
+	answer := duelAnswer(c.GetInt("id"), save, now)
 	if duel != nil {
 		answer["duel"] = duel
 	}
@@ -309,7 +309,7 @@ func clearDuel(c *gin.Context) {
 		if receipt := save.Receipt(requestId); receipt != nil {
 			result = receipt.Duel
 		}
-		common.ApiSuccess(c, duelClearAnswer(save, result, now, true))
+		common.ApiSuccess(c, duelClearAnswer(userId, save, result, now, true))
 		return
 	}
 	active := save.Duels.Active
@@ -370,12 +370,12 @@ func clearDuel(c *gin.Context) {
 			result = receipt.Duel
 		}
 	}
-	common.ApiSuccess(c, duelClearAnswer(save, result, now, replayed))
+	common.ApiSuccess(c, duelClearAnswer(userId, save, result, now, replayed))
 }
 
 // duelClearAnswer 总是带原场次的结算结果；契约与宗门概况则返回当前存档。
-func duelClearAnswer(save *wendao.Save, result *wendao.DuelResult, now int64, replayed bool) gin.H {
-	answer := duelAnswer(save, now)
+func duelClearAnswer(userId int, save *wendao.Save, result *wendao.DuelResult, now int64, replayed bool) gin.H {
+	answer := duelAnswer(userId, save, now)
 	if result != nil {
 		answer["won"], answer["kills"], answer["ticks"], answer["events"] = result.Won, result.Kills, result.Ticks, result.Events
 	}
@@ -432,7 +432,7 @@ func giveUpDuel(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	answer := duelAnswer(save, now)
+	answer := duelAnswer(c.GetInt("id"), save, now)
 	if replayed {
 		answer["replayed"] = true
 	}
@@ -472,5 +472,5 @@ func equipArms(c *gin.Context) {
 		return
 	}
 	rollWendaoDaily(save)
-	common.ApiSuccess(c, duelAnswer(save, now))
+	common.ApiSuccess(c, duelAnswer(c.GetInt("id"), save, now))
 }

@@ -97,7 +97,7 @@ func sectMarketView(userId int, goods string, page int, includeSect bool) (gin.H
 		"has_hero": save.Hero != nil, "hero_essence": heroEssence,
 		"listings": listings, "offers": offers, "mine": mine, "trades": trades, "names": names}
 	if includeSect && save.Sect != nil {
-		view["sect"] = save.Sect.View(now)
+		view["sect"] = save.Sect.ViewForUser(userId, now)
 	}
 	return view, nil
 }

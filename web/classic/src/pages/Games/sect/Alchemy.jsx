@@ -21,6 +21,7 @@ import React, { useState } from 'react';
 import { Button, InputNumber } from '@douyinfe/semi-ui';
 import { FlaskConical, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import AlchemyHearthCard from './AlchemyHearthCard';
 import { CostChips, canAfford, useSectText } from './parts';
 
 const MAX_CRAFT = 10;
@@ -116,6 +117,7 @@ const Alchemy = ({ sect, busy, act }) => {
   const discPct = sect.officer_bonus?.alchemy_disc || 0;
   return (
     <div className='sc-alchemy'>
+      <AlchemyHearthCard hearth={sect.alchemy_hearth} busy={busy} act={act} />
       <h4 className='sc-heading'>
         <FlaskConical size={16} />
         {alchemy > 0

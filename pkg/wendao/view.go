@@ -161,7 +161,17 @@ type View struct {
 	MentorTeaching MentorTeachingView `json:"mentor_teaching"`
 	HaggleBooth    *HaggleBoothView  `json:"haggle_booth,omitempty"`
 	// CourtyardThemes 是山门景致图录及当前选择，仅供宗门页面展示。
-	CourtyardThemes SectThemeView `json:"courtyard_themes"`
+	CourtyardThemes SectThemeView      `json:"courtyard_themes"`
+	AlchemyHearth   *AlchemyHearthView `json:"alchemy_hearth,omitempty"`
+}
+
+// ViewForUser 供各个会刷新宗门整页的接口使用。用户编号只参与当天灵候的计算，不写入宗门。
+func (s *Sect) ViewForUser(userId int, now int64) View {
+	v := s.View(now)
+	if v.Founded {
+		v.AlchemyHearth = s.AlchemyHearthView(userId, now)
+	}
+	return v
 }
 
 // View 返回 now 时刻(已经 Tick 过)的宗门。

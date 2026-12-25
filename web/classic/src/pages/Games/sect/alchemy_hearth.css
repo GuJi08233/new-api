@@ -1,0 +1,212 @@
+.sc-hearth {
+  --heat: var(--wd-gold);
+  margin: 2px 0 16px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 45%, transparent);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      circle at 48px 48px,
+      var(--wd-gold-soft),
+      transparent 150px
+    ),
+    var(--wd-paper);
+  color: var(--wd-ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.sc-hearth[data-flame='gentle'],
+.sc-hearth button[data-flame='gentle'] {
+  --heat: var(--wd-jade);
+  --position: 16.667%;
+}
+
+.sc-hearth[data-flame='steady'],
+.sc-hearth button[data-flame='steady'] {
+  --heat: var(--wd-gold);
+  --position: 50%;
+}
+
+.sc-hearth[data-flame='fierce'],
+.sc-hearth button[data-flame='fierce'] {
+  --heat: var(--wd-red);
+  --position: 83.333%;
+}
+
+.sc-hearth-head {
+  display: grid;
+  grid-template-columns: clamp(54px, 14vw, 76px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.sc-hearth-vessel {
+  width: 100%;
+}
+
+.sc-hearth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sc-hearth h4,
+.sc-hearth p {
+  margin: 0;
+}
+
+.sc-hearth h4,
+.sc-hearth strong {
+  color: var(--wd-ink);
+  font-family: var(--wd-serif);
+  font-weight: 700;
+}
+
+.sc-hearth h4 {
+  font-size: 16px;
+}
+
+.sc-hearth-turns {
+  margin-inline-start: auto;
+  padding: 2px 9px;
+  border-radius: 20px;
+  background: var(--wd-gold-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-hearth .sc-hearth-clue {
+  margin: 4px 0;
+  color: var(--wd-ink);
+  font: 600 14px / 1.5 var(--wd-serif);
+}
+
+.sc-hearth-temperature {
+  position: relative;
+  height: 5px;
+  margin: 16px 0 10px;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--wd-jade) 12%,
+    var(--wd-gold),
+    var(--wd-red) 88%
+  );
+}
+
+.sc-hearth-temperature i {
+  position: absolute;
+  top: 50%;
+  left: var(--position);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--wd-paper);
+  border-radius: 50%;
+  background: var(--heat);
+  box-shadow: 0 0 0 1px var(--heat);
+  transform: translate(-50%, -50%);
+  transition: left 200ms ease-out;
+}
+
+.sc-hearth-flames,
+.sc-hearth-track {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.sc-hearth-flames button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 46px;
+  padding: 6px 4px;
+  border: 1px solid color-mix(in srgb, var(--heat) 50%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--heat) 7%, var(--wd-paper));
+  color: var(--wd-ink);
+  font: 700 14px / 1.35 var(--wd-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms ease;
+}
+
+.sc-hearth-flames button:is(.is-last, :hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--heat) 16%, var(--wd-paper));
+  box-shadow: inset 0 0 0 1px var(--heat);
+}
+
+.sc-hearth-flames button:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
+.sc-hearth-flames button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.sc-hearth-feedback {
+  padding: 10px 0;
+}
+
+.sc-hearth-progress {
+  padding: 10px 0;
+  border-top: 1px dashed var(--wd-line-2);
+}
+
+.sc-hearth-track {
+  flex: 1 1 100px;
+  gap: 4px;
+}
+
+.sc-hearth-track i {
+  height: 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-3);
+}
+
+.sc-hearth-track .is-lit {
+  background: linear-gradient(90deg, var(--wd-gold), #dba44a);
+}
+
+.sc-hearth-gift {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wd-gold-soft);
+}
+
+.sc-hearth-gift.is-claimed {
+  background: var(--wd-jade-soft);
+  box-shadow: inset 3px 0 var(--wd-jade);
+}
+
+[data-motion='lite'] .sc-hearth *,
+.sc-hearth[data-motion='lite'] * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-hearth * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .sc-hearth {
+    padding: 10px;
+  }
+
+  .sc-hearth-turns {
+    margin-inline-start: 0;
+  }
+}

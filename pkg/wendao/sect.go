@@ -219,7 +219,9 @@ type Sect struct {
 	SpringLast   *SpringReport `json:"spring_last,omitempty"`
 	// 传功纪要按新到旧排列，首条同时记录最近一次传功的 UTC 日期。
 	MentorRecords []MentorRecord `json:"mentor_records,omitempty"`
-	Haggle       *HaggleBooth  `json:"haggle,omitempty"`
+	Haggle        *HaggleBooth   `json:"haggle,omitempty"`
+	// 首次温养时才创建，按 UTC 日覆盖，旧档无需迁移。
+	AlchemyHearth *AlchemyHearth `json:"alchemy_hearth,omitempty"`
 	// 山门景致仅改变外观。旧档缺省为青云竹苑，Themes 只保存额外解锁的景致。
 	Theme  string   `json:"theme,omitempty"`
 	Themes []string `json:"themes,omitempty"`
@@ -725,10 +727,10 @@ type Action struct {
 	Name     string `json:"name,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
-	// ExpectedDay 是页面看到的仪式日期。灵泉按游戏中心日期，师徒传功按 UTC 日期。
-	// ExpectedDay 是页面显示的当日日期，游商按 UTC 换日。摊位从 0 开始，不能省略。
+	// ExpectedDay 是页面看到的当日日期。灵泉按游戏中心日期，师徒传功、游商与丹炉温养按 UTC 日期。
 	ExpectedDay string `json:"expected_day,omitempty"`
 	Slot        *int   `json:"slot,omitempty"`
+	Flame       string `json:"flame,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 	// RunId 与 ExpectedStage 防止旧页面推进另一支远征或跳过重数。

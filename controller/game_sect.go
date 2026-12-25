@@ -188,9 +188,9 @@ func actSect(c *gin.Context) {
 		return
 	}
 	req := body.Action
-	// 旧动作可以省略收据；解锁景致、师徒传功、议价与成交必须随操作一起记下收据。
+	// 旧动作可以省略收据；解锁景致、师徒传功、议价成交与丹炉温养必须随操作一起记下收据。
 	haggle := req.Type == "haggle_bid" || req.Type == "haggle_buy"
-	if (req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle) && strings.TrimSpace(req.RequestId) == "" {
+	if (req.Type == "unlock_sect_theme" || req.Type == "mentor_teach" || haggle || req.Type == "hearth_tune") && strings.TrimSpace(req.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
@@ -211,10 +211,11 @@ func actSect(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	userId := c.GetInt("id")
 	now := int64(0)
-	dailyAction := req.Type == "spring_draw" || haggle
+	dailyAction := req.Type == "spring_draw" || haggle || req.Type == "hearth_tune"
 	if !dailyAction {
-		now = common.GetTimestamp()
+		now = wendaoNow().Unix()
 	}
 	var evs []wendao.Ev
 	var current *wendao.Save
@@ -222,11 +223,11 @@ func actSect(c *gin.Context) {
 	if req.Type == "start_expedition" || req.Type == "mentor_teach" {
 		games = []string{sectTournamentGame, sectArenaGame}
 	}
-	_, err = model.UpdateGameSaveWithSessions(c.GetInt("id"), wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
+	_, err = model.UpdateGameSaveWithSessions(userId, wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			// 每日仪式与游商在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
+			// 每日仪式、游商与丹炉温养在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
 			if dailyAction || req.Type == "mentor_teach" {
-				now = common.GetTimestamp()
+				now = wendaoNow().Unix()
 			}
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
@@ -269,7 +270,12 @@ func actSect(c *gin.Context) {
 				}
 			}
 			var err error
-			if evs, err = s.Apply(req, now); err != nil {
+			if req.Type == "hearth_tune" {
+				evs, err = save.TuneAlchemyHearth(userId, body.Action, now)
+			} else {
+				evs, err = s.Apply(req, now)
+			}
+			if err != nil {
 				return err
 			}
 			if save.Hero != nil && wendao.IsSectRoadActivity(req.Type, evs) {
@@ -308,7 +314,7 @@ func actSect(c *gin.Context) {
 	})
 	if errors.Is(err, wendao.ErrReplayed) {
 		// 这一步上次已经做完了，只是页面没收到回应：交回现在的样子，不再做一遍。
-		save, err := loadWendaoSave(c.GetInt("id"))
+		save, err := loadWendaoSave(userId)
 		if err == nil && save.Sect == nil {
 			err = wendao.ErrUnavailable
 		}
@@ -631,5 +637,5 @@ func buySectItem(c *gin.Context) {
 		respondSectError(c, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"sect": s.View(now), "events": []wendao.Ev{}, "balance": balance, "replayed": replayed})
+	common.ApiSuccess(c, gin.H{"sect": s.ViewForUser(c.GetInt("id"), now), "events": []wendao.Ev{}, "balance": balance, "replayed": replayed})
 }

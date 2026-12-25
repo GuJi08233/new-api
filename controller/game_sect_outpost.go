@@ -73,9 +73,9 @@ func respondSectManagement(c *gin.Context, save *wendao.Save, now int64, events 
 		}
 	}
 	if save.Sect != nil {
-		// 首次打开宗门走只读下院快照，旧档也要能预览当天的游商。
+		// 首次打开宗门走只读下院快照，旧档也要能预览当天的游商与丹炉温养。
 		save.Sect.RollHaggleBooth(userId, now)
-		sect := save.Sect.View(now)
+		sect := save.Sect.ViewForUser(userId, now)
 		// 没有主角的旧宗门也能远征，此时没有下院视图可供页面读取占用名单。
 		sect.Expedition.Busy = busy
 		answer["sect"] = sect

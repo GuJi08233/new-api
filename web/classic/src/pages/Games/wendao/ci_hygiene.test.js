@@ -55,6 +55,7 @@ test('Round 9–14 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/DoufaButton.jsx',
     'sect/AllianceBanquetPanel.jsx',
     'sect/SpiritSpringCard.jsx',
+    'sect/AlchemyHearthCard.jsx',
     'wendao/doufa/MasteryTrialsPanel.jsx',
     'sect/SectThemePanel.jsx',
     'wendao/doufa/RiftHistoryPanel.jsx',

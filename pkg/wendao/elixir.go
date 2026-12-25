@@ -66,15 +66,19 @@ type FireSpec struct {
 	Explode int    `json:"explode"`
 }
 
-// Fires 是全部火候，按页面上的顺序。
+// Fires 按火力由弱到强排列，宗门温养也按这个顺序判断偏寒、过燥。
 var Fires = []FireSpec{
 	{Key: FireGentle, TimePct: 150, Score: 20},
 	{Key: FireSteady, TimePct: 100},
 	{Key: FireFierce, TimePct: 50, Score: -10, Explode: 15},
 }
 
+func fireIndex(key string) int {
+	return slices.IndexFunc(Fires, func(f FireSpec) bool { return f.Key == key })
+}
+
 func fireSpec(key string) (FireSpec, bool) {
-	index := slices.IndexFunc(Fires, func(f FireSpec) bool { return f.Key == key })
+	index := fireIndex(key)
 	if index < 0 {
 		return FireSpec{}, false
 	}

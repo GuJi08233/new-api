@@ -392,8 +392,9 @@ const SectPage = () => {
       gamePostOnce,
     );
     if (!data) {
-      // 另一页可能已改变景致、秘卷、弟子占用或远征进度，刷新后由掌门重新确认。
+      // 另一页可能已改变进度，丹炉也可能已跨 UTC 日，刷新后由掌门重新确认。
       if (
+        action === 'hearth_tune' ||
         action === 'unlock_sect_theme' ||
         action === 'set_sect_theme' ||
         action === 'upgrade_manual' ||

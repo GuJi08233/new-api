@@ -242,7 +242,7 @@ func claimSectArenaSeason(c *gin.Context) {
 			"events":   []wendao.Ev{},
 		}
 		if s != nil {
-			resp["sect"] = s.View(now)
+			resp["sect"] = s.ViewForUser(userId, now)
 		}
 		common.ApiSuccess(c, resp)
 		return
@@ -256,7 +256,7 @@ func claimSectArenaSeason(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"season": currentSect.ArenaSeasonSummary(season, currentRating),
-		"sect":   currentSect.View(now),
+		"sect":   currentSect.ViewForUser(userId, now),
 		"events": evs,
 	})
 }

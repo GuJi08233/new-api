@@ -171,7 +171,7 @@ func sectAllianceView(userId int, includeSect bool) (gin.H, error) {
 			return nil, wendao.ErrUnavailable
 		}
 		if includeSect && save.Sect != nil {
-			view["sect"] = save.Sect.View(at.Unix())
+			view["sect"] = save.Sect.ViewForUser(userId, at.Unix())
 		}
 	}
 	if alliance == nil {
@@ -617,7 +617,7 @@ func buySectAllianceVault(c *gin.Context) {
 			view = sectAllianceBaseView(userId, snapshot.at)
 			snapshot.populate(view, []model.SectAllianceMember{*snapshot.member}, map[int]string{})
 			if snapshot.save.Sect != nil {
-				view["sect"] = snapshot.save.Sect.View(snapshot.at.Unix())
+				view["sect"] = snapshot.save.Sect.ViewForUser(userId, snapshot.at.Unix())
 			}
 		} else if !replayed {
 			week := sectAllianceWeekAt(snapshot.at)
@@ -883,7 +883,7 @@ func toastSectAllianceBanquet(c *gin.Context) {
 	result.Sect.AllianceLevel = result.AllianceLevel
 	result.Sect.Tick(result.Now)
 	common.ApiSuccess(c, gin.H{
-		"alliance_id": result.AllianceId, "banquet": result.Banquet, "sect": result.Sect.View(result.Now),
+		"alliance_id": result.AllianceId, "banquet": result.Banquet, "sect": result.Sect.ViewForUser(c.GetInt("id"), result.Now),
 		"replayed": result.Replayed, "events": result.Events,
 	})
 }

@@ -1907,3 +1907,43 @@ test('Wandering merchants have matching translations after the game block in all
     }
   }
 });
+
+test('Alchemy hearth copy follows the game block in all seven languages', () => {
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const component = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/AlchemyHearthCard.jsx'),
+    'utf8',
+  );
+  const keys = [...new Set(component.match(/wendao\.hearth\.[\w.]+/g))].sort();
+  expect(keys).toContain('wendao.hearth.title');
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('wendao.hearth.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵|靈|温养|溫養|收火礼|收火禮|闭关|閉關/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

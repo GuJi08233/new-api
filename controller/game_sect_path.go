@@ -90,7 +90,7 @@ func actSectPath(c *gin.Context) {
 	if evs == nil {
 		evs = []wendao.Ev{}
 	}
-	view := gin.H{"sect": save.Sect.View(now), "standing": save.PathView(day), "events": evs}
+	view := gin.H{"sect": save.Sect.ViewForUser(c.GetInt("id"), now), "standing": save.PathView(day), "events": evs}
 	if replayed {
 		view["replayed"] = true
 	}
