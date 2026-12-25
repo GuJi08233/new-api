@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -383,4 +384,70 @@ func TestWendaoRankBackfillPreservesConcurrentScores(t *testing.T) {
 			assert.Equal(t, 9, row.TowerWeekFloor)
 		})
 	}
+}
+
+func saveWendaoTowerFloor(t *testing.T, userID int, week string, floor int) {
+	t.Helper()
+	hero, err := wendao.NewHero(dungeon.ClassMage, 100)
+	require.NoError(t, err)
+	hero.Tower = &wendao.StarTower{Week: week, Floor: floor, BestFloor: floor}
+	_, err = UpdateGameSave(userID, wendao.SaveKey, func(string) (string, error) {
+		return (&wendao.Save{Hero: hero}).Encode()
+	})
+	require.NoError(t, err)
+}
+
+func TestWendaoRankBackfillAcrossWeek(t *testing.T) {
+	truncateTables(t)
+	synctest.Test(t, func(t *testing.T) {
+		const userID = 482
+		oldWeek := currentWendaoWeek(common.GetTimestamp())
+		rollover := wendao.WeekEnd(GameCenterDay(time.Now()))
+		newWeek := currentWendaoWeek(rollover)
+		saveWendaoTowerFloor(t, userID, oldWeek, 2)
+		require.NoError(t, DB.Model(&WendaoRank{UserId: userID}).UpdateColumn("tower_week", "").Error)
+
+		// 锁外读档后将虚拟时钟推进到下周一，正常写档先于旧请求拿到存档锁。
+		written := false
+		const hook = "test:wendao_week_rollover"
+		require.NoError(t, DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
+			if written || tx.Statement.Schema == nil || tx.Statement.Schema.Name != "GameSave" {
+				return
+			}
+			written = true
+			time.Sleep(time.Until(time.Unix(rollover, 0)))
+			saveWendaoTowerFloor(t, userID, newWeek, 9)
+			time.Sleep(time.Second) // 让补写时间与新成绩的达成时间不同。
+		}))
+		t.Cleanup(func() { require.NoError(t, DB.Callback().Query().Remove(hook)) })
+
+		require.NoError(t, SyncWendaoRankForUser(userID, oldWeek))
+		require.True(t, written)
+		var row WendaoRank
+		require.NoError(t, DB.First(&row, userID).Error)
+		assert.Equal(t, newWeek, row.TowerWeek)
+		assert.Equal(t, 9, row.TowerWeekFloor)
+		assert.Equal(t, rollover, row.UpdatedAt)
+	})
+}
+
+func TestWendaoExpiredWeekDoesNotFillMissingRow(t *testing.T) {
+	truncateTables(t)
+	const userID = 483
+	now := time.Now()
+	week := currentWendaoWeek(now.Unix())
+	oldWeek := currentWendaoWeek(now.AddDate(0, 0, -7).Unix())
+	saveWendaoTowerFloor(t, userID, week, 9)
+	require.NoError(t, DB.Delete(&WendaoRank{UserId: userID}).Error)
+
+	require.NoError(t, SyncWendaoRankForUser(userID, oldWeek))
+	var count int64
+	require.NoError(t, DB.Model(&WendaoRank{}).Where("user_id = ?", userID).Count(&count).Error)
+	assert.Zero(t, count)
+
+	require.NoError(t, SyncWendaoRankForUser(userID, week))
+	var row WendaoRank
+	require.NoError(t, DB.First(&row, userID).Error)
+	assert.Equal(t, week, row.TowerWeek)
+	assert.Equal(t, 9, row.TowerWeekFloor)
 }
