@@ -612,6 +612,86 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('世界灵脉采集按顺序提交当天节点，并合入主角和库存', async () => {
+    const shell = makeShellValue({ now: 1704067200 });
+    const view = {
+      day: '2024-01-01',
+      nodes: [0, 1, 2, 3, 4].map((element) => ({ element, abundance: 2 })),
+      count: 0,
+      perfect: 0,
+      claimed: false,
+      milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+    };
+    shell.heroState.hero.leyline_gather = view;
+    const gain = { stone: 79, herb: 50, ore: 30 };
+    const result = {
+      day: view.day,
+      picks: [0, 2, 1],
+      elements: [0, 2, 1],
+      abundance: 6,
+      links: 2,
+      bonus_pct: 65,
+      perfect: true,
+      gain,
+      essence: 10,
+    };
+    const answer = {
+      hero: {
+        ...shell.heroState.hero,
+        essence: 10,
+        leyline_gather: {
+          ...view,
+          claimed: true,
+          count: 1,
+          perfect: 1,
+          result,
+        },
+      },
+      res: gain,
+      leyline_gather_result: result,
+    };
+    const send = spyOn(helpers.API, 'post').mockResolvedValue({
+      data: { success: true, data: answer },
+    });
+    spies.push(send);
+    const world = (state) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={state}>
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(world(shell));
+    });
+    const card = rendered.root.findByProps({ className: 'wd-leyline' });
+    const buttons = card.findAllByType('button');
+    const select = buttons[0].props.onClick;
+    act(() => rendered.update(world({ ...shell, now: shell.now + 1 })));
+    expect(buttons[0].props.onClick).toBe(select);
+    act(() => {
+      for (const index of [0, 2, 1]) buttons[index].props.onClick();
+    });
+    await act(async () => buttons[6].props.onClick());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe('/api/game/wendao/hero/action');
+    expect(send.mock.calls[0][1]).toEqual({
+      action: 'leyline_gather',
+      expected_day: view.day,
+      picks: [0, 2, 1],
+      request_id: expect.stringMatching(/.+/),
+    });
+    expect(shell.patchState).toHaveBeenCalledWith(answer);
+    act(() => {
+      rendered.update(
+        world({ ...shell, heroState: { ...shell.heroState, ...answer } }),
+      );
+    });
+    const settled = card.findAllByType('button');
+    expect(settled).toHaveLength(5);
+    expect(settled.every((button) => button.props.disabled)).toBe(true);
+  });
+
   test('世界悬赏榜三招共用历练收据与主角视图', async () => {
     const shell = makeShellValue({
       now: 1704067200,

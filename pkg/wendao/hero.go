@@ -44,6 +44,11 @@ type Hero struct {
 	// 校阵按 UTC 日封账，独立于通用收据窗口与本地记账日。
 	ArrayDay    string `json:"array_day,omitempty"`
 	ArraySolves int    `json:"array_solves,omitempty"`
+	// UTC 日期独立于通用收据窗口。最近一次采集和永久次数兼容 23 版旧档。
+	LeylineDay     string               `json:"leyline_day,omitempty"`
+	LeylineResult  *LeylineGatherResult `json:"leyline_result,omitempty"`
+	LeylineCount   int                  `json:"leyline_count,omitempty"`
+	LeylinePerfect int                  `json:"leyline_perfect,omitempty"`
 	// SpiritTree 首次摇树时落盘，旧档首次查看即有满额灵露。
 	SpiritTree *SpiritTreeState `json:"spirit_tree,omitempty"`
 	// SpiritTreeDew 是每日 UTC 晨露润根的紧凑进度。旧档缺失时按未领取处理。
@@ -190,7 +195,7 @@ type HeroStats struct {
 // Index 是第几座丹炉(牌组预设的操作里是第几格)，Grade 是服哪个品质的丹；Beast 是灵兽的编号，Name 是给灵兽或牌组预设
 // 起的名字；Option 是走剧情节点时选的抉择。
 type HeroAction struct {
-	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵、灵兽寻宝与每日拆招选题。
+	// UserID 只由控制器从登录上下文注入，用于心魔镜、校阵、灵兽寻宝、灵脉采集与每日拆招选题。
 	UserID   int      `json:"-"`
 	Type     string   `json:"action"`
 	Class    string   `json:"class"`
@@ -226,6 +231,8 @@ type HeroAction struct {
 	Tier *int `json:"tier,omitempty"`
 	// 青岚山的地域编号为 0，省略或 null 均不能领印。
 	Region *int `json:"region,omitempty"`
+	// 灵脉采集按点击顺序参与收据摘要。
+	Picks LeylinePicks `json:"picks,omitempty"`
 	// 灵兽寻宝左上角为 0，缺失或 null 不能代选。
 	Cell *int `json:"cell,omitempty"`
 	// 安神檀香为 0，不能把省略或 null 当作选择了免费香。
@@ -739,6 +746,14 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, err
 		}
 	}
+	var leylineView *LeylineGatherView
+	if a.Type == "leyline_gather" {
+		var err error
+		leylineView, err = sv.checkLeylineGather(a, now, day)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if a.Type == "read_gazette" || a.Type == "claim_gazette_milestone" {
 		if err := sv.validateGazetteAction(a, now, day); err != nil {
 			return nil, err
@@ -995,6 +1010,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "tune_array":
 		h.ArrayDay, h.ArraySolves = a.ExpectedDay, max(0, h.ArraySolves)+1
 		more = s.gain(Cost{Stone: arrayStone})
+	case "leyline_gather":
+		more = h.applyLeylineGather(s, leylineView, a.Picks)
 	case "read_gazette":
 		more = h.readGazette(s, now)
 	case "claim_gazette_milestone":
@@ -1810,15 +1827,16 @@ type HeroView struct {
 	// Alchemy 是宗门丹房的等级，决定能炼哪些丹符。
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
-	Companions    []CompanionView   `json:"companions"`
-	HeartMirror   *HeartMirrorView  `json:"heart_mirror,omitempty"`
-	ArrayTuning   *ArrayTuningView  `json:"array_tuning,omitempty"`
-	SpiritTree    SpiritTreeView    `json:"spirit_tree"`
-	SpiritTreeDew SpiritTreeDewView `json:"spirit_tree_dew"`
-	Gazette       GazetteView       `json:"gazette"`
-	BeastHunt     *BeastHuntView    `json:"beast_hunt,omitempty"`
-	FortuneTree   *FortuneTreeView  `json:"fortune_tree,omitempty"`
-	Incense       *CaveIncenseView  `json:"incense,omitempty"`
+	Companions    []CompanionView    `json:"companions"`
+	HeartMirror   *HeartMirrorView   `json:"heart_mirror,omitempty"`
+	ArrayTuning   *ArrayTuningView   `json:"array_tuning,omitempty"`
+	LeylineGather *LeylineGatherView `json:"leyline_gather,omitempty"`
+	SpiritTree    SpiritTreeView     `json:"spirit_tree"`
+	SpiritTreeDew SpiritTreeDewView  `json:"spirit_tree_dew"`
+	Gazette       GazetteView        `json:"gazette"`
+	BeastHunt     *BeastHuntView     `json:"beast_hunt,omitempty"`
+	FortuneTree   *FortuneTreeView   `json:"fortune_tree,omitempty"`
+	Incense       *CaveIncenseView   `json:"incense,omitempty"`
 	// Cave 是洞府每间屋子的等级，RoomCap 是现在的境界能建到几级，Basin 是灵脉聚宝盆当前凝聚状态，
 	// CaveTheme / CaveThemes / CaveSanctum 是仙府洞天主题与灵韵加成视图。
 	Cave        map[string]int `json:"cave"`

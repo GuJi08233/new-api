@@ -21,14 +21,16 @@ const (
 
 // Receipt 是一次做过的操作：请求编号、请求内容的摘要与时间。
 type Receipt struct {
-	Id               string            `json:"id"`
-	Sum              string            `json:"sum"`
-	At               int64             `json:"at"`
-	Duel             *DuelResult       `json:"duel,omitempty"`
-	HeroFight        *HeroFightResult  `json:"hero_fight,omitempty"`
-	SparBounty       *SparBountyResult `json:"spar_bounty,omitempty"`
-	SparBountyEvents []Ev              `json:"spar_bounty_events,omitempty"`
-	TravelLoot       *TravelLoot       `json:"travel_loot,omitempty"`
+	Id                  string               `json:"id"`
+	Sum                 string               `json:"sum"`
+	At                  int64                `json:"at"`
+	Duel                *DuelResult          `json:"duel,omitempty"`
+	HeroFight           *HeroFightResult     `json:"hero_fight,omitempty"`
+	SparBounty          *SparBountyResult    `json:"spar_bounty,omitempty"`
+	SparBountyEvents    []Ev                 `json:"spar_bounty_events,omitempty"`
+	LeylineGather       *LeylineGatherResult `json:"leyline_gather,omitempty"`
+	LeylineGatherEvents []Ev                 `json:"leyline_gather_events,omitempty"`
+	TravelLoot          *TravelLoot          `json:"travel_loot,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。

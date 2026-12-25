@@ -110,6 +110,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		}
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
+		hv.LeylineGather = save.LeylineGatherView(userID, now)
 		hv.Achieves = wendao.AchieveView(save)
 		hv.DuelInsight = save.Hero.DuelInsightView(userID, now)
 		hv.SparBounty = save.SparBountyView(userID, now)
@@ -135,6 +136,14 @@ func getHero(c *gin.Context) {
 
 const heroDuelVersion = 1
 
+func acceptsHeroTypeAlias(name string) bool {
+	switch name {
+	case "tune_array", "beast_sniff", "spar_bounty", "leyline_gather":
+		return true
+	}
+	return false
+}
+
 // actHero 执行一次历练操作：锁住存档，先结算闭关修为，再执行操作。创建主角时先创建散修储物处。
 func actHero(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
@@ -144,6 +153,7 @@ func actHero(c *gin.Context) {
 		wendao.HeroAction
 		ActionType any             `json:"type"`
 		Steps      json.RawMessage `json:"steps"`
+		Picks      json.RawMessage `json:"picks"`
 		Count      *int            `json:"count"`
 		Grade      *int            `json:"grade"`
 		Index      *int            `json:"index"`
@@ -155,45 +165,29 @@ func actHero(c *gin.Context) {
 	}
 	action := input.HeroAction
 	action.UserID = c.GetInt("id")
-	// 校阵、嗅探与演武同时接受 action 和 type 别名。先归一再计算摘要，冲突的动作名不能代选；其他动作保留旧摘要。
-	actionTypeStr, actionTypeIsStr := input.ActionType.(string)
-	isTuning := action.Type == "tune_array" || (actionTypeIsStr && actionTypeStr == "tune_array")
-	isSniff := action.Type == "beast_sniff" || (actionTypeIsStr && actionTypeStr == "beast_sniff")
-	isSpar := action.Type == "spar_bounty" || (actionTypeIsStr && actionTypeStr == "spar_bounty")
-	aliasCount := 0
-	if isTuning {
-		aliasCount++
+	// 别名在计算摘要前归一。其他动作的 type 仍是旧客户端的额外分类。
+	alias, isString := input.ActionType.(string)
+	if action.Type == "" && acceptsHeroTypeAlias(alias) {
+		action.Type = alias
 	}
-	if isSniff {
-		aliasCount++
-	}
-	if isSpar {
-		aliasCount++
-	}
-	if aliasCount > 1 {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
-		return
-	}
-	if action.Type == "" {
-		switch {
-		case isTuning:
-			action.Type = "tune_array"
-		case isSniff:
-			action.Type = "beast_sniff"
-		case isSpar:
-			action.Type = "spar_bounty"
+	if acceptsHeroTypeAlias(action.Type) || acceptsHeroTypeAlias(alias) {
+		if (input.ActionType != nil && (!isString || (alias != "" && alias != action.Type))) ||
+			strings.TrimSpace(action.RequestId) == "" || action.ExpectedDay == "" {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
 		}
 	}
 	if action.Type == "" ||
-		((isTuning || isSniff || isSpar) && input.ActionType != nil && (!actionTypeIsStr || (actionTypeStr != "" && actionTypeStr != action.Type))) ||
-		(action.Type != "spar_bounty" && len(action.Moves) > 1) {
+		(action.Type != "spar_bounty" && action.Type != "leyline_gather" && len(action.Moves) > 1) ||
+		(action.Type == "beast_sniff" && action.Cell == nil) ||
+		(action.Type == "spar_bounty" && len(action.Moves) != 3) ||
+		(action.Type == "leyline_gather" && common.Unmarshal(input.Picks, &action.Picks) != nil) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	if isTuning {
+	if action.Type == "tune_array" {
 		var steps []*int
-		if strings.TrimSpace(action.RequestId) == "" || action.ExpectedDay == "" ||
-			common.Unmarshal(input.Steps, &steps) != nil || len(steps) == 0 || len(steps) > wendao.ArrayMaxSteps {
+		if common.Unmarshal(input.Steps, &steps) != nil || len(steps) == 0 || len(steps) > wendao.ArrayMaxSteps {
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 			return
 		}
@@ -206,14 +200,6 @@ func actHero(c *gin.Context) {
 			}
 			action.Steps[i] = *step
 		}
-	}
-	if isSniff && (action.Cell == nil || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
-		return
-	}
-	if isSpar && (len(action.Moves) != 3 || action.ExpectedDay == "" || strings.TrimSpace(action.RequestId) == "") {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
-		return
 	}
 	if action.Type == "forge_temper" && strings.TrimSpace(action.RequestId) == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -295,7 +281,16 @@ func actHero(c *gin.Context) {
 	requestId := action.RequestId
 	action.RequestId = ""
 	// 嵌入的 HeroAction 直接接收零级报价、散功快照与批量熔炼预览，省略时保留旧收据摘要。
-	sum, err := wendaoRequestSum("hero", action)
+	var sumPayload any = action
+	if action.Type == "leyline_gather" {
+		// 采集只认动作名、UTC 日期和有序节点，其他历练字段不能让同号重试冲突。
+		sumPayload = struct {
+			Action      string              `json:"action"`
+			ExpectedDay string              `json:"expected_day"`
+			Picks       wendao.LeylinePicks `json:"picks"`
+		}{action.Type, action.ExpectedDay, action.Picks}
+	}
+	sum, err := wendaoRequestSum("hero", sumPayload)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -341,7 +336,7 @@ func actHero(c *gin.Context) {
 				return err
 			}
 			switch action.Type {
-			case "open_curio_box", "tune_array":
+			case "open_curio_box", "tune_array", "leyline_gather":
 				// 编号不参与请求摘要，规则层仍需校验。
 				action.RequestId = requestId
 			case "tribulation_start", "tribulation_strike", "claim_spark", "treasure_buy", "treasure_refresh",
@@ -390,6 +385,11 @@ func actHero(c *gin.Context) {
 			}
 			if action.Type == "tune_array" {
 				save.Receipt(requestId).ArrayTuning = evs
+			}
+			if action.Type == "leyline_gather" {
+				receipt := save.Receipt(requestId)
+				receipt.LeylineGather = save.Hero.LeylineResult
+				receipt.LeylineGatherEvents = evs
 			}
 			if action.Type == "claim_spark" {
 				save.Receipt(requestId).Spark = evs
@@ -493,6 +493,14 @@ func actHero(c *gin.Context) {
 		if receipt != nil && receipt.At <= now && receipt.SparBounty.ValidForDay(action.ExpectedDay) {
 			view["spar_bounty_result"] = receipt.SparBounty
 			view["events"] = receipt.SparBountyEvents
+		}
+	}
+	if action.Type == "leyline_gather" {
+		// 旧收据单独返回，不能覆盖今日盘面，也不能在回拨时提前展示未来的结算。
+		receipt := current.Receipt(requestId)
+		if receipt != nil && receipt.At <= now && receipt.LeylineGather != nil && receipt.LeylineGather.Day == action.ExpectedDay {
+			view["leyline_gather_result"] = receipt.LeylineGather
+			view["events"] = receipt.LeylineGatherEvents
 		}
 	}
 	// 世界页会保留各地的收益预览。贯通、散功和重试都要同步更新，已出发的游历仍用原快照。

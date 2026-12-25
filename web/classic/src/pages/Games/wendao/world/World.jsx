@@ -73,6 +73,7 @@ import ArmsPanel from './ArmsPanel';
 import CurioBoxCard from './CurioBoxCard';
 import DailyDivinationCard from './DivinationCard';
 import FolkloreGazetteCard from './FolkloreGazetteCard';
+import LeylineGatherCard from './LeylineGatherCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
@@ -302,7 +303,7 @@ const WorldPage = () => {
     [postHeroAction],
   );
 
-  const submitSparBounty = useCallback(
+  const submitWorldHeroAction = useCallback(
     (action, fields) =>
       postHeroAction({ action, ...fields }, (message) => {
         if (message) notify?.(message, 'error');
@@ -635,6 +636,12 @@ const WorldPage = () => {
         busy={busy || Boolean(hero.battle)}
         error={gazetteError?.day === gazetteDay ? gazetteError?.message : ''}
         onAction={onGazetteAction}
+        onRefresh={isActive ? syncTravelHero : undefined}
+      />
+      <LeylineGatherCard
+        view={hero.leyline_gather}
+        act={submitWorldHeroAction}
+        busy={busy || Boolean(hero.battle)}
         onRefresh={isActive ? syncTravelHero : undefined}
       />
       <TreasurePavilion
@@ -1085,7 +1092,7 @@ const WorldPage = () => {
           {activeView === 'bounties' && hero.spar_bounty && (
             <SparBountyCard
               view={hero.spar_bounty}
-              act={submitSparBounty}
+              act={submitWorldHeroAction}
               busy={busy || Boolean(hero.battle)}
               onRefresh={isActive ? syncTravelHero : undefined}
             />

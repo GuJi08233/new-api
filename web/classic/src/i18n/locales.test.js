@@ -4461,3 +4461,74 @@ test('Beast synergy scenes, bond goals and score details are localized in seven 
     }
   }
 });
+
+test('Leyline harvest covers five elements, three tiers, rewards and seals in seven locales', () => {
+  const prefix = 'wendao.leylineGather.';
+  const elements = ['metal', 'wood', 'water', 'fire', 'earth'];
+  const expected = [
+    'title',
+    'daily',
+    'done',
+    'rule',
+    'board',
+    'node',
+    'element.0',
+    'element.1',
+    'element.2',
+    'element.3',
+    'element.4',
+    'tier.0',
+    'tier.1',
+    'tier.2',
+    'abundance',
+    'preview',
+    'received',
+    'reward',
+    'capped',
+    'full',
+    'reset',
+    'submit',
+    'progress',
+    'lit',
+    'locked',
+    'refresh',
+  ].map((suffix) => prefix + suffix);
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    for (const [i, element] of elements.entries()) {
+      expect(translation[prefix + 'element.' + i], lang).toBe(
+        translation['wendao.arrayTuning.element.' + element],
+      );
+    }
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toBe(traditional[key]);
+        expect(value, context).not.toMatch(
+          /灵脉|靈脈|灵石|靈石|采收|採收|节点|節點|徽印/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(value, context).not.toMatch(
+          /[沧澜灵脉采选节丰矿铁贯计总实仓库锁]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
