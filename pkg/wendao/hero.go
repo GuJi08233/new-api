@@ -140,6 +140,8 @@ type HeroAction struct {
 	Beast   int      `json:"beast"`
 	Name    string   `json:"name"`
 	Option  string   `json:"option"`
+	// ExpectedBuff 是确认覆盖时看到的同类药力，未确认时留空。
+	ExpectedBuff *Buff `json:"expected_buff,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId   string `json:"request_id,omitempty"`
 	BattleToken string `json:"battle_token,omitempty"`
@@ -539,7 +541,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	case "collect_all":
 		more, err = h.collectAll(s, now)
 	case "elixir":
-		more, err = h.takeElixir(s, a.Item, a.Grade, now)
+		more, err = h.takeElixir(s, a.Item, a.Grade, a.ExpectedBuff, now)
 	case "lure":
 		more, err = h.lure(s, a.Item, now)
 	case "feed":

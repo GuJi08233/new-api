@@ -158,7 +158,56 @@ func TestTakeElixirs(t *testing.T) {
 	assert.NotContains(t, h.Elixirs, ElixirInsight, "an empty stock is removed")
 }
 
-// 金刚丹、龙虎丹的药力管几场：开战时加护体与力量并扣一场，用完就没了；新服的盖过旧的。
+func TestTakeElixirBuffConfirmation(t *testing.T) {
+	guard := Buff{Power: 16, Left: 3}
+	tiger := Buff{Power: 1, Left: 5}
+	for _, tc := range []struct {
+		name     string
+		item     string
+		current  *Buff
+		expected *Buff
+		wantErr  bool
+	}{
+		{name: "first dose", item: ElixirGuard},
+		{name: "exhausted", item: ElixirGuard, current: &Buff{Power: 16}},
+		{name: "unconfirmed", item: ElixirGuard, current: &guard, wantErr: true},
+		{name: "power changed", item: ElixirGuard, current: &guard, expected: &Buff{Power: 12, Left: 3}, wantErr: true},
+		{name: "duration changed", item: ElixirTiger, current: &tiger, expected: &Buff{Power: 1, Left: 4}, wantErr: true},
+		{name: "expired after prompt", item: ElixirGuard, expected: &guard, wantErr: true},
+		{name: "confirmed", item: ElixirGuard, current: &guard, expected: &Buff{Power: 16, Left: 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newBrewSave(t, 4)
+			h := save.Hero
+			stock := [3]int{2, 1, 1}
+			h.Elixirs[tc.item] = stock
+			if tc.current != nil {
+				current := *tc.current
+				h.Buffs[tc.item] = &current
+			}
+			if tc.item == ElixirGuard {
+				h.Buffs[ElixirTiger] = &Buff{Power: 1, Left: 5}
+			}
+			action := HeroAction{Type: "elixir", Item: tc.item, Grade: GradeLow, ExpectedBuff: tc.expected}
+			evs, err := save.HeroApply(action, 0, "d1", 0)
+			if tc.wantErr {
+				require.ErrorIs(t, err, ErrUnavailable)
+				assert.Empty(t, evs)
+				assert.Equal(t, stock, h.Elixirs[tc.item])
+				assert.Equal(t, tc.current, h.Buffs[tc.item])
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, [3]int{1, 1, 1}, h.Elixirs[tc.item])
+				assert.Equal(t, &Buff{Power: 8, Left: 3}, h.Buffs[tc.item])
+			}
+			if tc.item == ElixirGuard {
+				assert.Equal(t, &tiger, h.Buffs[ElixirTiger])
+			}
+		})
+	}
+}
+
+// 金刚丹、龙虎丹的药力管几场：开战时加护体与力量并扣一场，用完的去掉。
 func TestBattleBuffsFromElixirs(t *testing.T) {
 	save := newBrewSave(t, 1)
 	h := save.Hero

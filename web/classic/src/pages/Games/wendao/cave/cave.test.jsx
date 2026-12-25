@@ -577,15 +577,33 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     await act(async () => {
       takeBtn.props.onClick();
     });
+    expect(actFn).not.toHaveBeenCalled();
+    await act(async () => {
+      rendered.root
+        .findByProps({ 'data-testid': 'wendao-confirm-cancel' })
+        .props.onClick();
+    });
+    expect(actFn).not.toHaveBeenCalled();
+    await act(async () => {
+      takeBtn.props.onClick();
+    });
     expect(
-      rendered.root.findAllByProps({ 'data-testid': 'wendao-confirm-dialog' }),
-    ).toHaveLength(1);
+      rendered.root.findByProps({ className: 'wd-confirm-body' }).props
+        .children,
+    ).toContain('+15，还剩 2 场');
+    // 弹窗打开后药力更新，确认的仍是弹窗里看到的值。
+    hero.buffs.jingang.left = 1;
     await act(async () => {
       rendered.root
         .findByProps({ 'data-testid': 'wendao-confirm-ok' })
         .props.onClick();
     });
-    expect(actFn).toHaveBeenCalledWith('elixir', { item: 'jingang', grade: 0 });
+    expect(actFn).toHaveBeenCalledTimes(1);
+    expect(actFn).toHaveBeenCalledWith('elixir', {
+      item: 'jingang',
+      grade: 0,
+      expected_buff: { power: 15, left: 2 },
+    });
 
     // 切到灵兽栏点击放生触发壳内确认
     await act(async () => {

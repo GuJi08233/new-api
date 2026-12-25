@@ -71,6 +71,49 @@ func TestHeroJourneyThroughTheApi(t *testing.T) {
 	player.fails(http.MethodPost, path+"/action", map[string]any{"action": "sync"})
 }
 
+func TestHeroElixirOverwriteConflict(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	const path = "/api/game/wendao/hero"
+	const action = path + "/action"
+	const item = wendao.ElixirGuard
+	player.ok(http.MethodPost, action, map[string]any{"action": "create", "class": dungeon.ClassRanger})
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Hero.Elixirs[item] = [3]int{2, 0, 1}
+	})
+
+	// 两页都没看到药力，A 先服上品，B 旧页面上的下品不能直接覆盖。
+	for range 2 {
+		hero := player.ok(http.MethodGet, path, nil)["hero"].(map[string]any)
+		require.Empty(t, hero["buffs"])
+	}
+	player.ok(http.MethodPost, action, map[string]any{
+		"action": "elixir", "item": item, "grade": wendao.GradeHigh, "request_id": "page-a",
+	})
+	low := map[string]any{"action": "elixir", "item": item, "grade": wendao.GradeLow, "request_id": "page-b"}
+	message := player.fails(http.MethodPost, action, low)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectUnavailable), message)
+
+	refreshed := player.ok(http.MethodGet, path, nil)["hero"].(map[string]any)
+	buff := refreshed["buffs"].(map[string]any)[item]
+	require.Equal(t, map[string]any{"power": 16.0, "left": 3.0}, buff)
+	assert.Equal(t, []any{2.0, 0.0, 0.0}, refreshed["elixirs"].(map[string]any)[item])
+	low["request_id"], low["expected_buff"] = "page-b-confirm", buff
+	confirmed := player.ok(http.MethodPost, action, low)
+	assert.Nil(t, confirmed["replayed"])
+	retried := player.ok(http.MethodPost, action, low)
+	assert.Equal(t, true, retried["replayed"])
+
+	low["expected_buff"] = wendao.Buff{Power: 8, Left: 3}
+	message = player.fails(http.MethodPost, action, low)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoRequestReused), message)
+	save, err := loadWendaoSave(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, &wendao.Buff{Power: 8, Left: 3}, save.Hero.Buffs[item])
+	assert.Equal(t, [3]int{1, 0, 0}, save.Hero.Elixirs[item])
+}
+
 // journeyReplay 为接口核对固定一场可验证的胜负：敌人安排与发出时间存在临时测试存档里，操作记录由同一规则走到结束。
 func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, *doufa.Fight) {
 	t.Helper()

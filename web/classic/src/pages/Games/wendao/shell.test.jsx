@@ -1536,6 +1536,94 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     ).toBe(true);
   });
 
+  test('CaveStage 服丹被拒后只同步一次，再次点击才按最新药力确认覆盖', async () => {
+    const { WendaoConfirmProvider } = await import('./confirm');
+    const ctx = makeContext({ focus: { part: 'cave', view: 'furnace' } });
+    ctx.info.journey.elixir = {
+      fires: [{ key: 'steady', score: 10, time_pct: 100 }],
+      recipes: [
+        {
+          id: 'jingang',
+          furnace: 2,
+          effect: [8, 12, 16],
+          battles: [3, 3, 3],
+          cost: {},
+        },
+      ],
+    };
+    const hero = {
+      cave: { furnace: 2 },
+      furnaces: [],
+      furnace_slots: 1,
+      mastery: {},
+      elixirs: { jingang: [1, 0, 0] },
+    };
+    const stage = (buffs) => {
+      const heroState = { ...ctx.heroState, hero: { ...hero, buffs } };
+      return (
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={{ ...ctx, heroState }}>
+            <WendaoConfirmProvider>
+              <DungeonTextProvider>
+                <SectTextProvider>
+                  <CaveStage />
+                </SectTextProvider>
+              </DungeonTextProvider>
+            </WendaoConfirmProvider>
+          </WendaoContext.Provider>
+        </I18nextProvider>
+      );
+    };
+    const latest = { power: 16, left: 3 };
+    ctx.syncTravelHero = mock(async () => {
+      rendered.update(stage({ jingang: latest }));
+    });
+    const sent = [];
+    postHandler = async (url, body) => {
+      sent.push(body);
+      if (sent.length === 1) {
+        return { data: { success: false, message: '药力已变化' } };
+      }
+      return ok({ events: [] });
+    };
+    await act(async () => {
+      rendered = create(stage({}));
+    });
+    const take = () =>
+      rendered.root
+        .findAllByType('button')
+        .find((btn) => textOf(btn) === '服下')
+        .props.onClick();
+    await act(async () => {
+      take();
+    });
+    expect(ctx.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(textOf(rendered.root)).toContain('药力已变化');
+    expect(rendered.root.findAllByProps({ role: 'alertdialog' })).toHaveLength(
+      0,
+    );
+    const dose = { action: 'elixir', item: 'jingang', grade: 0 };
+    expect(sent).toEqual([{ ...dose, request_id: expect.any(String) }]);
+    await act(async () => {
+      take();
+    });
+    const dialog = rendered.root.findByProps({ role: 'alertdialog' });
+    expect(textOf(dialog)).toContain('+16，还剩 3 场');
+    expect(sent).toHaveLength(1);
+    await act(async () => {
+      await dialog
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick();
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual({
+      ...dose,
+      expected_buff: latest,
+      request_id: expect.any(String),
+    });
+    expect(sent[1].request_id).not.toBe(sent[0].request_id);
+  });
+
   test('CaveStage 在 React 18 并发模式下 /travel 失败后停止重试并展示可手动点击的重试按钮（D2）', async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     let travelCalls = 0;

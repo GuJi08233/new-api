@@ -140,20 +140,26 @@ const Furnace = ({ info, hero, res, rare, now, busy, act }) => {
   const takeElixir = (recipe, grade) => {
     const existing = hero.buffs?.[recipe.id];
     if (existing?.left > 0 && recipe.battles?.length) {
+      const { power, left } = existing;
       confirm({
         title: t('覆盖现有药力？'),
         content: t(
           '当前已有{{name}}药力（+{{oldPower}}，还剩 {{oldLeft}} 场），服下{{grade}}{{name}}（+{{newPower}}，管 {{newLeft}} 场）会直接覆盖原药力。',
           {
             name: text[recipe.id].name,
-            oldPower: existing.power,
-            oldLeft: existing.left,
+            oldPower: power,
+            oldLeft: left,
             grade: grades[grade],
             newPower: recipe.effect[grade],
             newLeft: recipe.battles[grade],
           },
         ),
-        onOk: () => act('elixir', { item: recipe.id, grade }),
+        onOk: () =>
+          act('elixir', {
+            item: recipe.id,
+            grade,
+            expected_buff: { power, left },
+          }),
       });
       return;
     }
