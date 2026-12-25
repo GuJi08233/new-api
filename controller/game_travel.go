@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -18,9 +19,22 @@ func registerTravelRoutes(group *gin.RouterGroup) {
 
 // worldActivityAnswer 与历练共用主角和储物处概况，游历只预览收益，结束时才真正入账。
 func worldActivityAnswer(save *wendao.Save, now int64, riftActive bool) gin.H {
-	answer := heroView(save, now, gameCenterDay())
-	answer["travel"], answer["rift_active"] = save.TravelView(now), riftActive
-	answer["meditation"] = save.MeditationView(now)
+	day := model.GameCenterDay(time.Unix(now, 0))
+	// 灵潮取功课和主角日键中较新的一天。只调整视图副本的日键，避免预览时重抽功课或刷新契约。
+	preview := *save
+	if save.Sect != nil && save.Sect.Daily.Day != day {
+		sect := *save.Sect
+		sect.Daily.Day = day
+		preview.Sect = &sect
+	}
+	if save.Hero != nil && save.Hero.Day > day {
+		hero := *save.Hero
+		hero.RollDaily(day)
+		preview.Hero = &hero
+	}
+	answer := heroView(&preview, now, day)
+	answer["travel"], answer["rift_active"] = preview.TravelView(now), riftActive
+	answer["meditation"] = preview.MeditationView(now)
 	return answer
 }
 
@@ -38,7 +52,7 @@ func getWorldActivities(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
+	now := wendaoNow().Unix()
 	save.TickHero(now)
 	common.ApiSuccess(c, worldActivityAnswer(save, now, playing != nil && now-playing.CreatedAt <= riftRunTTL))
 }
@@ -66,62 +80,73 @@ func actTravel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now, userId := common.GetTimestamp(), c.GetInt("id")
+	var loot *wendao.TravelLoot
+	answer := updateWorldActivity(c, req.Action, requestId, sum, func(save *wendao.Save, now int64) error {
+		if req.Action == "start" {
+			return save.StartTravel(*req.Region, now)
+		}
+		var err error
+		loot, err = save.FinishTravel(req.Token, now)
+		if err != nil {
+			return err
+		}
+		if receipt := save.Receipt(requestId); receipt != nil {
+			receipt.TravelLoot = loot
+		}
+		return nil
+	})
+	if answer == nil {
+		return
+	}
+	if loot != nil {
+		answer["loot"] = loot
+	}
+	common.ApiSuccess(c, answer)
+}
+
+// updateWorldActivity 在同一存档锁内判重、换日、结清旧活动并切换活动。重放只预览锁内读出的存档。
+func updateWorldActivity(c *gin.Context, action, requestId, sum string, apply func(*wendao.Save, int64) error) gin.H {
+	userId := c.GetInt("id")
 	sessionGame := ""
-	if req.Action == "start" {
+	if action == "start" {
 		sessionGame = riftGame
 	}
+	var now int64
 	var current *wendao.Save
-	var loot *wendao.TravelLoot
-	err = model.UpdateWendaoActivity(userId, sessionGame, now-riftRunTTL, func(data string, allianceLevel int) (string, error) {
-		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+	err := model.UpdateWendaoActivityWithCutoff(userId, sessionGame, func(data string, allianceLevel int) (string, int64, error) {
+		now = wendaoNow().Unix()
+		next, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+			current = save
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}
 			if save.Hero == nil || save.Sect == nil {
 				return wendao.ErrUnavailable
 			}
-			rollWendaoDailyAt(save, now)
-			save.SettleBeforeActivity(now, allianceLevel)
-			if req.Action == "start" {
-				if err := save.StartTravel(*req.Region, now); err != nil {
-					return err
-				}
-			} else {
-				var err error
-				loot, err = save.FinishTravel(req.Token, now)
-				if err != nil {
-					return err
-				}
-				if receipt := save.Receipt(requestId); receipt != nil {
-					receipt.TravelLoot = loot
-				}
+			if err := advanceWendaoActivityClock(save, now); err != nil {
+				return err
 			}
-			current = save
-			return nil
+			save.SettleBeforeActivity(now, allianceLevel)
+			return apply(save, now)
 		})
+		return next, now - riftRunTTL, err
 	})
 	replayed := errors.Is(err, wendao.ErrReplayed)
 	if errors.Is(err, model.ErrGameRoundOpen) {
 		common.ApiErrorI18n(c, i18n.MsgGameRoundOpen)
-		return
+		return nil
 	}
 	if err != nil && !replayed {
 		respondSectError(c, err)
-		return
+		return nil
 	}
 	if replayed {
-		current, err = loadWendaoSave(userId)
-		if err != nil {
-			respondSectError(c, err)
-			return
-		}
 		current.TickHero(now)
 	}
 	playing, err := model.GetPlayingGameSession(userId, riftGame)
 	if err != nil {
 		common.ApiError(c, err)
-		return
+		return nil
 	}
 	answer := worldActivityAnswer(current, now, playing != nil && now-playing.CreatedAt <= riftRunTTL)
 	if replayed {
@@ -129,8 +154,6 @@ func actTravel(c *gin.Context) {
 		if receipt := current.Receipt(requestId); receipt != nil && receipt.TravelLoot != nil {
 			answer["loot"] = receipt.TravelLoot
 		}
-	} else if loot != nil {
-		answer["loot"] = loot
 	}
-	common.ApiSuccess(c, answer)
+	return answer
 }

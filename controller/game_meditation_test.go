@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
@@ -16,6 +18,161 @@ import (
 )
 
 const meditationBase = "/api/game/wendao/meditation"
+
+func TestWendaoWorldPreviewWithClockBehindSave(t *testing.T) {
+	now := time.Date(2024, 1, 7, 23, 59, 59, 0, time.Local)
+	save, err := wendao.ParseSave("")
+	require.NoError(t, err)
+	save.Sect = wendao.NewSect(1, now.Unix())
+	save.Hero, err = wendao.NewHero(dungeon.ClassWarrior, now.Unix())
+	require.NoError(t, err)
+	require.True(t, save.RollSaveDaily("2024-01-08", "2024-01-07"))
+	save.Hero.Day, save.Hero.DayRepeats = "2024-01-08", 1
+	before, err := save.Encode()
+	require.NoError(t, err)
+
+	view := worldActivityAnswer(save, now.Unix(), false)
+	hero := view["hero"].(wendao.HeroView)
+	assert.Equal(t, "2024-01-07", hero.Tide.Day)
+	assert.InDelta(t, save.Hero.IdleRateAt(save.Sect, "2024-01-07"), hero.Rate, 1e-9)
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "预览只能调整副本上的日期和计数")
+}
+
+func TestWendaoWorldActivityPreviewAndReplayAcrossMidnight(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	for _, tc := range []struct {
+		base string
+		day  int
+	}{
+		{travelBase, 5},     // 剑气凌霄
+		{meditationBase, 7}, // 星辉灵潮
+	} {
+		t.Run(tc.base, func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			player := env.player(0, gameTestIpA)
+			now := time.Date(2024, 1, tc.day-1, 23, 59, 59, 0, time.Local)
+			previous := wendaoNow
+			wendaoNow = func() time.Time { return now }
+			t.Cleanup(func() { wendaoNow = previous })
+			body := prepareWorldActivity(t, player, "start", now.Unix(), now.Unix(), now.Unix())
+			body["request_id"] = "before-midnight"
+			started := player.ok(http.MethodPost, tc.base+"/action", body)
+			var original, after model.GameSave
+			require.NoError(t, env.db.First(&original, "user_id = ? AND game = ?", player.user.Id, wendao.SaveKey).Error)
+			before, err := wendao.ParseSave(original.Data)
+			require.NoError(t, err)
+			require.Equal(t, model.GameCenterDay(now), before.Sect.Daily.Day)
+
+			now = now.Add(time.Second)
+			day := model.GameCenterDay(now)
+			preview := player.ok(http.MethodGet, tc.base, nil)
+			replay := player.ok(http.MethodPost, tc.base+"/action", body)
+			assert.Equal(t, true, replay["replayed"])
+			for _, answer := range []map[string]any{preview, replay} {
+				hero := answer["hero"].(map[string]any)
+				assert.Equal(t, day, hero["tide"].(map[string]any)["day"])
+				assert.EqualValues(t, now.Unix(), hero["now"])
+				if tc.base == travelBase {
+					travel := answer["travel"].(map[string]any)
+					frozen := started["travel"].(map[string]any)["active"].(map[string]any)["rate"]
+					assert.Equal(t, frozen, travel["active"].(map[string]any)["rate"])
+					rate := travel["rates"].([]any)[0].(map[string]any)
+					assert.NotEqual(t, frozen, rate)
+					want := before.Hero.TravelRateAt(before.Sect, 0, day)
+					assert.InDelta(t, want.Exp, rate["exp"], 1e-9)
+					assert.EqualValues(t, want.Res.Stone, rate["res"].(map[string]any)["stone"])
+				} else {
+					meditation := answer["meditation"].(map[string]any)
+					want := before.Hero.IdleRateAt(before.Sect, day)
+					assert.InDelta(t, want, hero["rate"], 1e-9)
+					assert.InDelta(t, want, meditation["rates"].([]any)[0], 1e-9)
+					assert.InDelta(t, want, meditation["active"].(map[string]any)["rate"], 1e-9)
+				}
+			}
+			require.NoError(t, env.db.First(&after, "user_id = ? AND game = ?", player.user.Id, wendao.SaveKey).Error)
+			assert.Equal(t, original, after, "预览和收据重放均不能改变存档内容或版本")
+		})
+	}
+}
+
+func TestWendaoWorldClockAfterSaveLock(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	before := time.Date(2026, 12, 31, 23, 59, 59, 0, time.Local)
+	midnight := before.Add(time.Second)
+	for _, path := range []string{agendaBase + "/sync", travelBase + "/action", meditationBase + "/action"} {
+		t.Run(path, func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			player := env.player(0, gameTestIpA)
+			last := before.Unix() - wendao.ReturnAfter
+			body := prepareWorldActivity(t, player, "start", last, last, last)
+			editWendao(t, player, func(save *wendao.Save) {
+				save.RollSaveDaily("2026-12-31", "2026-12-30")
+				save.Sect.Daily.Chest, save.Sect.Daily.Streak = true, 7
+			})
+			if path == agendaBase+"/sync" {
+				body = map[string]any{}
+			} else {
+				body["request_id"] = "after-lock"
+				// 拿锁时刚过互斥期，若用锁前时间判断就会误拦。
+				require.NoError(t, env.db.Create(&model.GameSession{UserId: player.user.Id, Game: riftGame,
+					Status: model.GameSessionStatusPlaying, CreatedAt: before.Unix() - riftRunTTL}).Error)
+			}
+			crossMidnightOnSaveLock(t, env, before)
+			answer := player.ok(http.MethodPost, path, body)
+			save := saveOf(t, player)
+			assert.Equal(t, "2027-01-01", save.Sect.Daily.Day)
+			assert.Equal(t, "2027-01-01", save.Duels.Day)
+			assert.Equal(t, 7, save.Sect.Daily.Streak)
+			assert.False(t, save.Sect.Daily.Chest)
+			assert.Equal(t, midnight.Unix(), save.Seen)
+			assert.Equal(t, midnight.Unix(), save.Sect.Last)
+			assert.Equal(t, midnight.Unix(), save.Hero.Last)
+			if path == agendaBase+"/sync" {
+				require.Contains(t, answer, "back")
+				assert.EqualValues(t, midnight.Unix(), answer["back"].(map[string]any)["at"])
+			} else {
+				require.NotNil(t, save.Receipt("after-lock"))
+				assert.Equal(t, midnight.Unix(), save.Receipt("after-lock").At)
+				hero := answer["hero"].(map[string]any)
+				assert.EqualValues(t, midnight.Unix(), hero["now"])
+				assert.Equal(t, "2027-01-01", hero["tide"].(map[string]any)["day"])
+				assert.Equal(t, false, answer["rift_active"])
+			}
+		})
+	}
+}
+
+func TestWendaoWorldClockRejectsStaleWrites(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return now }
+	t.Cleanup(func() { wendaoNow = previous })
+	last := now.Unix() - 60
+	body := prepareWorldActivity(t, player, "start", last, last, last)
+	body["request_id"] = "late"
+	editWendao(t, player, func(save *wendao.Save) {
+		save.RollSaveDaily("2027-01-01", "2026-12-31")
+		save.Sect.Daily.Chest, save.Sect.Daily.Streak = true, 7
+	})
+	// 仅日键领先时也须拒绝。随后模拟同一天已有更新的心跳。
+	now = now.Add(-time.Second)
+	for _, offset := range []time.Duration{0, time.Minute} {
+		if offset > 0 {
+			now = now.Add(offset)
+			editWendao(t, player, func(save *wendao.Save) { save.Resume(now.Unix() + 1) })
+		}
+		before := saveOf(t, player)
+		player.fails(http.MethodPost, agendaBase+"/sync", map[string]any{})
+		player.fails(http.MethodPost, travelBase+"/action", body)
+		player.fails(http.MethodPost, meditationBase+"/action", body)
+		assert.Equal(t, before, saveOf(t, player), "过期时钟不能回退连签、结算进度或写入收据")
+	}
+}
 
 // 玩家已退盟，存档仍记着五级仙盟。离座和结束游历使用原活动的真实 token。
 func prepareWorldActivity(t *testing.T, player *gamePlayer, action string, seen, heroLast, sectLast int64) map[string]any {

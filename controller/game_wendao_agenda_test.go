@@ -53,20 +53,22 @@ func TestWendaoAckPreviewsNewWeekWithoutSettling(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())
 	player := env.player(0, gameTestIpA)
-	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
-	foundTestSect(t, player)
 	lastWeek := time.Now().AddDate(0, 0, -7)
 	editWendao(t, player, func(save *wendao.Save) {
+		// 从上周的存档开始，已换到今天的功课不能再退回上周。
+		save.Seen = lastWeek.Unix() - 3600
+		save.Sect = wendao.NewSect(1, save.Seen)
+		var err error
+		save.Hero, err = wendao.NewHero(dungeon.ClassWarrior, save.Seen)
+		require.NoError(t, err)
 		for _, node := range wendao.JourneyNodes {
 			if node.Chapter == 0 {
 				save.Hero.Nodes[node.Id] = &wendao.NodeRecord{Clears: 1}
 			}
 		}
-		save.RollSaveDaily(model.GameCenterDay(lastWeek), model.GameCenterDay(lastWeek.AddDate(0, 0, -1)))
-		save.Seen = lastWeek.Unix() - 3600
-		save.Hero.Last, save.Sect.Last = save.Seen, save.Seen
+		require.True(t, save.RollSaveDaily(model.GameCenterDay(lastWeek), model.GameCenterDay(lastWeek.AddDate(0, 0, -1))))
 		save.Resume(lastWeek.Unix())
-		_, err := save.StartDuel(wendao.DuelBounty, "b1", 7, lastWeek.Unix())
+		_, err = save.StartDuel(wendao.DuelBounty, "b1", 7, lastWeek.Unix())
 		require.NoError(t, err)
 	})
 	before, err := loadWendaoSave(player.user.Id)

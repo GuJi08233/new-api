@@ -156,6 +156,9 @@ func (b *DuelBook) rollSparDay(day string) {
 // RollDuels 把契约换到 day 这一天：整个榜单换一批，入门试炼与镜像切磋的当日计数清零，昨天没打完的一场作废。没有主角、已经是今天时什么都不做。
 // 榜单由存档里的随机数决定，没写回存档时再算一遍结果相同，所以只读的接口可以在一份副本上先算。
 func (sv *Save) RollDuels(day string) {
+	if sv.dailyAheadOf(day) {
+		return
+	}
 	b := sv.book()
 	if sv.Hero == nil || b.Day == day {
 		return

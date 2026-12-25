@@ -98,9 +98,26 @@ func (sv *Save) refreshDailyEligibility() {
 	}
 	s.hasHero = sv.Hero != nil
 	s.inSect = sv.Identity() == "disciple"
+	// 低境界的洞府仍可在突破后升级，只有最高境界五室全满才算永久封顶。
+	s.caveMaxed = sv.Hero != nil && sv.Hero.Realm == MaxRealm && !slices.ContainsFunc(RoomOrder, func(room string) bool {
+		return sv.Hero.Cave[room] < RoomCap(MaxRealm)
+	})
 	b := sv.Duels
 	s.bountySpent = s.hasHero && (b == nil || !slices.ContainsFunc(b.Bounties, sv.Hero.contractAvailable))
 	s.sectTasksSpent = s.inSect && (b == nil || !slices.ContainsFunc(b.Tasks, sv.Hero.contractAvailable))
+}
+
+// allBuildingsMaxed 只看本宗与洞府的永久上限，缺料不影响功课资格。
+func (s *Sect) allBuildingsMaxed() bool {
+	if !s.caveMaxed {
+		return false
+	}
+	for _, key := range BuildingOrder {
+		if s.Buildings[key] < MaxBuildingLevel {
+			return false
+		}
+	}
+	return true
 }
 
 // dailyPool 是今天能抽的功课，排除已抽过的功课和当天没有可接契约的榜单。
@@ -115,6 +132,9 @@ func (s *Sect) dailyPool(hasHero bool, exclude []DailyTask) []DailyTaskSpec {
 		}
 		// 没开宗时只抽不用宗门的：历练、秘境、浇灌、悬赏、游历与宗门任务。
 		if !s.IsFounded() && !slices.Contains(soloTasks, spec.Key) {
+			continue
+		}
+		if spec.Key == TaskBuild && s.allBuildingsMaxed() {
 			continue
 		}
 		if slices.ContainsFunc(exclude, func(t DailyTask) bool { return t.Key == spec.Key }) {
@@ -136,6 +156,9 @@ func (s *Sect) drawDailyTask() (DailyTask, bool) {
 
 // RollDaily 换到 day 这一天的功课。昨天没开宝箱时连续天数清零。同一天只在功课不够三件、宝箱还没开时补上。
 func (s *Sect) RollDaily(day string, yesterday string, hasHero bool) {
+	if day < s.Daily.Day {
+		return
+	}
 	s.hasHero = hasHero
 	d := &s.Daily
 	if d.Day != day {
@@ -153,25 +176,39 @@ func (s *Sect) RollDaily(day string, yesterday string, hasHero bool) {
 	}
 }
 
-// RollSaveDaily 先刷新当日契约，再按当前身份抽取功课，并修复旧存档中退宗后残留的功课。
-func (sv *Save) RollSaveDaily(day string, yesterday string) {
+func (sv *Save) dailyAheadOf(day string) bool {
+	return (sv.Sect != nil && day < sv.Sect.Daily.Day) || (sv.Duels != nil && day < sv.Duels.Day)
+}
+
+// RollSaveDaily 先刷新契约，再抽取功课。迟到的日期返回 false，不能先换榜清掉正在进行的契约。
+func (sv *Save) RollSaveDaily(day string, yesterday string) bool {
+	if sv.dailyAheadOf(day) {
+		return false
+	}
 	sv.RollDuels(day)
 	if sv.Sect == nil {
-		return
+		return true
 	}
 	sv.refreshDailyEligibility()
 	sv.Sect.RollDaily(day, yesterday, sv.Hero != nil)
 	sv.reconcileSectDaily()
+	return true
 }
 
-// reconcileSectDaily 免费替换退宗后做不完的宗门功课，已完成的仍可领取。
+// reconcileSectDaily 免费替换退宗或永久封顶后做不完的功课，已完成的仍可领取。
 func (sv *Save) reconcileSectDaily() {
 	s := sv.Sect
-	if s.inSect || s.Daily.Chest {
+	if s.Daily.Chest {
 		return
 	}
-	for i, task := range s.Daily.Tasks {
-		if task.Key != TaskSect || task.Claimed || task.Have >= task.Need {
+	for i := len(s.Daily.Tasks) - 1; i >= 0; i-- {
+		task := s.Daily.Tasks[i]
+		if task.Claimed || task.Have >= task.Need {
+			continue
+		}
+		leftSect := task.Key == TaskSect && !s.inSect
+		maxed := task.Key == TaskBuild && s.allBuildingsMaxed()
+		if !leftSect && !maxed {
 			continue
 		}
 		if replacement, ok := s.drawDailyTask(); ok {
@@ -180,7 +217,6 @@ func (sv *Save) reconcileSectDaily() {
 			// 没有替代项时免去这一件，仍可领完其余功课开箱。
 			s.Daily.Tasks = slices.Delete(s.Daily.Tasks, i, i+1)
 		}
-		return
 	}
 }
 

@@ -23,7 +23,7 @@ import (
 
 const wendaoGame = "wendao"
 
-// 历练与藏宝库在存档锁内取一次时间，按同一时刻结算、记收据和判断日周限额。
+// 问道在存档锁内取一次时间，按同一时刻结算、记收据和判断日周限额。
 var wendaoNow = time.Now
 
 // rollWendaoDaily 把存档里宗门的每日功课换到今天(还没有宗门时什么都不做)。改写问道存档、可能记功课的地方都先调用它。
@@ -31,9 +31,20 @@ func rollWendaoDaily(save *wendao.Save) {
 	rollWendaoDailyAt(save, common.GetTimestamp())
 }
 
-func rollWendaoDailyAt(save *wendao.Save, timestamp int64) {
+func rollWendaoDailyAt(save *wendao.Save, timestamp int64) bool {
 	now := time.Unix(timestamp, 0)
-	save.RollSaveDaily(model.GameCenterDay(now), model.GameCenterDay(now.AddDate(0, 0, -1)))
+	return save.RollSaveDaily(model.GameCenterDay(now), model.GameCenterDay(now.AddDate(0, 0, -1)))
+}
+
+// 心跳、宗门与主角的结算时间可能不同。即使同日也不能用较早的时刻切换活动或结算。
+func advanceWendaoActivityClock(save *wendao.Save, now int64) error {
+	if now < save.Seen || (save.Sect != nil && now < save.Sect.Last) || (save.Hero != nil && now < save.Hero.Last) {
+		return wendao.ErrStaleState
+	}
+	if !rollWendaoDailyAt(save, now) {
+		return wendao.ErrStaleState
+	}
+	return nil
 }
 
 // wendaoPartGate 是问道里一个发游戏币的玩法(九幽秘境、宗门大比)自己的开关与开局人机验证，页面按它显示开局按钮。
@@ -107,7 +118,7 @@ func getWendaoAgenda(c *gin.Context) {
 
 // GET 和已读提交后的响应只在内存里换日、预览收益，不推进存档中的心跳和结算时间。
 func previewWendaoAgenda(c *gin.Context, save *wendao.Save) {
-	now := common.GetTimestamp()
+	now := wendaoNow().Unix()
 	rollWendaoDailyAt(save, now)
 	if save.Sect != nil {
 		save.Sect.Tick(now)
@@ -121,11 +132,14 @@ func syncWendaoAgenda(c *gin.Context) {
 	if !requireGameEnabled(c, wendaoGame) {
 		return
 	}
-	now := common.GetTimestamp()
+	var now int64
 	var current *wendao.Save
 	err := model.UpdateWendaoActivity(c.GetInt("id"), "", 0, func(data string, allianceLevel int) (string, error) {
+		now = wendaoNow().Unix()
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			rollWendaoDailyAt(save, now)
+			if err := advanceWendaoActivityClock(save, now); err != nil {
+				return err
+			}
 			if save.Sect != nil {
 				save.Sect.AllianceLevel = allianceLevel
 			}

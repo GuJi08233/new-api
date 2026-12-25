@@ -75,6 +75,89 @@ func TestDailyResetAt(t *testing.T) {
 	assert.Equal(t, time.Date(2026, 11, 2, 0, 0, 0, 0, time.Local).Unix(), s.dailyView().ResetAt)
 }
 
+func TestDailyRejectsLateRolloverBeforeRefreshingContracts(t *testing.T) {
+	sv := looseSave(t)
+	sv.RollSaveDaily("2027-01-01", "2026-12-31")
+	sv.Sect.Daily.Streak, sv.Sect.Daily.Chest = 7, true
+	_, err := sv.StartDuel(DuelBounty, "b1", 7, 1100)
+	require.NoError(t, err)
+	require.NotNil(t, sv.Duels.Active)
+	before, err := sv.Encode()
+	require.NoError(t, err)
+
+	assert.False(t, sv.RollSaveDaily("2026-12-31", "2026-12-30"))
+	sv.Sect.RollDaily("2026-12-31", "2026-12-30", true)
+	sv.RollDuels("2026-12-31")
+	after, err := sv.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.True(t, sv.RollSaveDaily("2027-01-01", "2026-12-31"))
+	assert.Equal(t, "2027-01-01", sv.Sect.Daily.Day)
+	assert.Equal(t, 7, sv.Sect.Daily.Streak)
+	assert.True(t, sv.Sect.Daily.Chest)
+	assert.NotNil(t, sv.Duels.Active)
+}
+
+func TestDailyBuildRequiresAnUpgradeTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		realm          int
+		building, room string
+		wantBuild      bool
+	}{
+		{name: "maxed", realm: MaxRealm},
+		{name: "current realm cap", realm: MaxRealm - 1, wantBuild: true},
+		{name: "building", realm: MaxRealm, building: BuildingLibrary, wantBuild: true},
+		{name: "room", realm: MaxRealm, room: RoomDen, wantBuild: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sv := looseSave(t)
+			sv.Sect = NewSect(1, 1000)
+			sv.Sect.Res = Cost{}
+			sv.Hero.Realm = tc.realm
+			for _, key := range BuildingOrder {
+				sv.Sect.Buildings[key] = MaxBuildingLevel
+			}
+			for _, key := range RoomOrder {
+				sv.Hero.Cave[key] = RoomCap(tc.realm)
+			}
+			if tc.building != "" {
+				sv.Sect.Buildings[tc.building]--
+			}
+			if tc.room != "" {
+				sv.Hero.Cave[tc.room]--
+			}
+
+			// 两个固定种子分别在初抽和换题时命中可选的升级功课，缺料不影响资格。
+			sv.Sect.Rng = Rng{S: 40}
+			sv.RollSaveDaily("2027-01-01", "2026-12-31")
+			require.Len(t, sv.Sect.Daily.Tasks, DailyTaskCount)
+			assert.Equal(t, tc.wantBuild, slices.ContainsFunc(sv.Sect.Daily.Tasks, func(task DailyTask) bool {
+				return task.Key == TaskBuild
+			}))
+			sv.Sect.Daily.Tasks = []DailyTask{{Key: TaskHarvest, Need: 3}, {Key: TaskWater, Need: 2}, {Key: TaskCraft, Need: 2}}
+			sv.Sect.Rng = Rng{S: 4}
+			data, err := sv.Encode()
+			require.NoError(t, err)
+			loaded, err := ParseSave(data)
+			require.NoError(t, err)
+			require.NoError(t, loaded.Sect.rerollDaily(0))
+			assert.Equal(t, tc.wantBuild, loaded.Sect.Daily.Tasks[0].Key == TaskBuild)
+
+			if !tc.wantBuild {
+				sv.Sect.Daily.Tasks[0] = DailyTask{Key: TaskBuild, Need: 1}
+				sv.RollSaveDaily("2027-01-01", "2026-12-31")
+				assert.NotEqual(t, TaskBuild, sv.Sect.Daily.Tasks[0].Key)
+				assert.Zero(t, sv.Sect.Daily.Rerolls)
+				done := DailyTask{Key: TaskBuild, Need: 1, Have: 1}
+				sv.Sect.Daily.Tasks[0] = done
+				sv.RollSaveDaily("2027-01-01", "2026-12-31")
+				assert.Equal(t, done, sv.Sect.Daily.Tasks[0])
+			}
+		})
+	}
+}
+
 // 连续天数：昨天开了宝箱就接着算，断一天清零；每满七天的宝箱多一颗洗髓丹。
 func TestDailyStreak(t *testing.T) {
 	s := NewSect(1, 0)

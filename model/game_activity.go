@@ -137,6 +137,14 @@ func UpdateGameSaveWithoutSession(userId int, saveKey, sessionGame string, activ
 // UpdateWendaoActivity 与退盟共用玩家存档锁，拿到锁后再读仙盟等级，不另锁成员或仙盟行。
 // 开始活动时传入互斥的 sessionGame，先让 update 识别重放，再检查对局。
 func UpdateWendaoActivity(userId int, sessionGame string, activeSince int64, update func(data string, allianceLevel int) (string, error)) error {
+	return UpdateWendaoActivityWithCutoff(userId, sessionGame, func(data string, level int) (string, int64, error) {
+		next, err := update(data, level)
+		return next, activeSince, err
+	})
+}
+
+// UpdateWendaoActivityWithCutoff 让回调用锁内的结算时间计算互斥对局的有效期下界。
+func UpdateWendaoActivityWithCutoff(userId int, sessionGame string, update func(data string, allianceLevel int) (next string, activeSince int64, err error)) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
 		save, err := lockGameSaveTx(tx, userId, sectGameKey)
 		if err != nil {
@@ -146,7 +154,7 @@ func UpdateWendaoActivity(userId int, sessionGame string, activeSince int64, upd
 		if err != nil {
 			return err
 		}
-		data, err := update(save.Data, level)
+		data, activeSince, err := update(save.Data, level)
 		if err != nil {
 			return err
 		}
