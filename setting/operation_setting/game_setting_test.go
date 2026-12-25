@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 51, checked, "44 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 52, checked, "45 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingHex2048(t *testing.T) {
@@ -443,6 +443,25 @@ func TestGameMahjongRewardTiers(t *testing.T) {
 	assert.Equal(t, 1.0, rule.Reward(3))
 	key := GameSettingPrefix + "mahjong"
 	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1},{"score":3,"coins":2}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameShisenRewardTiers(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("shisen"))
+	setting.Shisen.Enabled = true
+	assert.True(t, setting.GameEnabled("shisen"))
+	rule, ok := setting.SkillRuleOf("shisen")
+	require.True(t, ok)
+	assert.Equal(t, setting.Shisen, rule)
+	assert.Equal(t, 180, rule.MinSecondsPerCoin)
+	assert.Equal(t, 1, rule.DailyRewards)
+	assert.Equal(t, 0.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["shisen"])
+	key := GameSettingPrefix + "shisen"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
 	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":4,"coins":1}]}`))
 }
 

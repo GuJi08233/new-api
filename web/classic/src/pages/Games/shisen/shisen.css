@@ -1,0 +1,403 @@
+.shisen-page {
+  --game-main-width: 920px;
+}
+
+.shisen-stage {
+  --gold: #ffdc92;
+  --mist: #c7e5db;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  color: #fffcf0;
+  text-align: center;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 20%, #18837083, transparent 65%),
+    repeating-linear-gradient(45deg, #fff1 0, transparent 1px 5px),
+    linear-gradient(145deg, #10584d, #063a38 55%, #092c32);
+  box-shadow:
+    inset 0 0 36px #001c2366,
+    0 12px 30px -15px #021e29aa;
+}
+
+.shisen-stage::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 17px;
+  border: 1px solid #ffda8355;
+}
+
+.shisen-stage button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shisen-stage button:disabled {
+  cursor: default;
+}
+.shisen-stage button:focus-visible {
+  outline: 3px solid #ffd677;
+  outline-offset: 2px;
+}
+
+.shisen-welcome {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: min(100%, 560px);
+  padding: clamp(32px, 8cqw, 74px) 20px;
+  margin: auto;
+  box-sizing: border-box;
+}
+
+.shisen-fan {
+  display: flex;
+  justify-content: center;
+  width: min(84%, 364px);
+  margin: 0 0 clamp(36px, 7cqw, 58px);
+  filter: drop-shadow(0 14px 10px #001c25a6);
+}
+
+.shisen-fan > div {
+  width: 24%;
+  margin: 0 -2%;
+  aspect-ratio: 0.77;
+  transform: translateY(var(--offset)) rotate(var(--tilt));
+}
+
+.shisen-welcome h2 {
+  margin: 0 0 12px;
+  color: #fff6dc;
+  font-size: clamp(23px, 5cqw, 34px);
+  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-shadow: 0 3px 10px #001b20a1;
+  text-wrap: balance;
+}
+
+.shisen-welcome p,
+.shisen-status {
+  color: var(--mist);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.shisen-welcome [role='alert'] {
+  margin: 0 0 14px;
+  color: #ffcfb7;
+}
+
+.shisen-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.5cqw, 12px);
+  width: 100%;
+  margin: 28px 0 22px;
+}
+
+.shisen-levels button,
+.shisen-actions button {
+  border-radius: 13px;
+  border: 1px solid #a0e1ce60;
+  background: #0024276e;
+  font-size: 15px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.shisen-levels button {
+  padding: 14px 4px;
+}
+.shisen-levels span {
+  display: block;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.shisen-levels [aria-pressed='true'] {
+  background: linear-gradient(150deg, #42887477, #b8984733);
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 0 0 1px #ffdb8655,
+    0 4px 14px #001e233d;
+  color: var(--gold);
+}
+
+.shisen-welcome .shisen-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 50px;
+  min-width: min(100%, 235px);
+  border-radius: 99px;
+  border: 1px solid #ffebb7;
+  padding: 8px 20px;
+  font-weight: 700;
+  font-size: 17px;
+  color: #153c37;
+  background: linear-gradient(#ffe6aa, #f1bd66);
+  box-shadow:
+    0 3px #ac7536,
+    0 10px 24px #001c2566;
+}
+
+.shisen-stage button:disabled:not(.shisen-tile) {
+  opacity: 0.55;
+}
+.shisen-table {
+  padding: 17px 4px 12px;
+}
+.shisen-stats,
+.shisen-actions,
+.shisen-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shisen-stats {
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 0 5%;
+}
+
+.shisen-stats b {
+  display: inline-block;
+  margin-inline-start: 5px;
+  color: var(--gold);
+  font:
+    700 22px/1.25 ui-monospace,
+    monospace;
+  vertical-align: middle;
+}
+
+.shisen-progress {
+  width: 90%;
+  height: 3px;
+  margin: 9px auto 0;
+  background: #00251f66;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.shisen-progress div {
+  height: 100%;
+  background: linear-gradient(90deg, #4cd6b6, var(--gold));
+}
+
+.shisen-board {
+  --across: var(--cols);
+  --down: var(--rows);
+  --ratio: 1.22;
+  position: relative;
+  width: min(
+    100%,
+    max(
+      540px,
+      calc(
+        (100svh - 275px) * (var(--across) + 1) / (var(--down) + 1) /
+          var(--ratio)
+      )
+    )
+  );
+  aspect-ratio: calc(var(--across) + 1) / calc((var(--down) + 1) * var(--ratio));
+  margin: 0 auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Reserve half a cell around the grid, putting the outer path on its rim. */
+.shisen-slots {
+  position: absolute;
+  inset: calc(50% / (var(--down) + 1)) calc(50% / (var(--across) + 1));
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--down), minmax(0, 1fr));
+}
+
+.shisen-empty {
+  margin: 5%;
+  border-radius: 12%;
+  background: #001d1c26;
+  box-shadow: inset 0 1px 3px #001b1926;
+}
+
+.shisen-tile {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 12%;
+  background: transparent;
+  padding: 2px 2px 5px;
+}
+
+.shisen-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 13%;
+  background: linear-gradient(140deg, #ffffff 2%, #fffdf0 41%, #e3eddb 98%);
+  box-shadow:
+    inset 1px 1px 1px #fff,
+    inset -2px -2px 3px #afc3ae88,
+    0 2px #aabfae,
+    0 4px #388e76,
+    0 5px 4px #001c20a6;
+}
+.shisen-face svg {
+  width: 84%;
+  height: 86%;
+  min-width: 0;
+  min-height: 0;
+}
+.shisen-tile[data-hint] .shisen-face {
+  background: #c5ffec;
+  box-shadow:
+    inset 0 0 0 3px #28dbb6,
+    0 3px #198b7c,
+    0 0 14px #80ffe9;
+}
+.shisen-tile[aria-pressed='true'] .shisen-face {
+  background: #fff1bc;
+  box-shadow:
+    inset 0 0 0 3px #ecaa27,
+    0 3px #af761e,
+    0 0 16px #ffce66;
+}
+
+.shisen-trail {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px #ffb22d);
+}
+.shisen-trail.is-hint {
+  opacity: 0.8;
+  filter: none;
+}
+.shisen-trail.is-hint polyline:first-child {
+  stroke: #008570;
+}
+.shisen-trail.is-hint polyline:last-child {
+  stroke: #defff8;
+  stroke-dasharray: 4 6;
+}
+
+.shisen-actions {
+  padding: 0 10px;
+}
+.shisen-actions button {
+  padding: 8px 16px;
+}
+.shisen-actions svg {
+  color: var(--gold);
+}
+.shisen-status {
+  font-size: 13px;
+  margin: 10px 12px 2px;
+}
+
+@container (max-width: 555px) {
+  .shisen-board {
+    --across: var(--rows);
+    --down: var(--cols);
+    --ratio: 1.04;
+    width: min(
+      100%,
+      max(
+        365px,
+        calc(
+          (100svh - 240px) * (var(--across) + 1) / (var(--down) + 1) /
+            var(--ratio)
+        )
+      )
+    );
+  }
+  .shisen-slots {
+    grid-auto-flow: column;
+  }
+  .shisen-trail g {
+    transform: matrix(0, 1, 1, 0, 0, 0);
+  }
+  .shisen-actions {
+    gap: 5px;
+  }
+  .shisen-actions button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 7px;
+    flex: 1;
+  }
+  .shisen-tile {
+    padding: 1px 1px 4px;
+  }
+  .shisen-levels button {
+    font-size: 14px;
+  }
+  .shisen-status {
+    font-size: 12px;
+  }
+}
+
+@media (hover: hover) {
+  .shisen-stage button:enabled:hover {
+    filter: brightness(1.09);
+  }
+  .shisen-tile:enabled:hover:not([data-hint]):not([aria-pressed='true'])
+    .shisen-face {
+    background: #e0fff0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shisen-tile .shisen-face {
+    transition: transform 0.13s ease;
+  }
+  .shisen-tile[aria-pressed='true'] .shisen-face {
+    transform: translateY(-3px);
+  }
+  .shisen-progress div {
+    transition: width 0.25s ease;
+  }
+  .shisen-trail:not(.is-hint) {
+    animation: shisen-flash 0.52s ease-out both;
+  }
+}
+@keyframes shisen-flash {
+  0% {
+    opacity: 0.65;
+  }
+  18%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shisen-trail {
+    animation: none;
+    filter: none;
+  }
+}

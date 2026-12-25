@@ -63,6 +63,7 @@ export const GAME_PAGES = {
   solitaire: lazy(() => import('./solitaire')),
   spider: lazy(() => import('./spider')),
   mahjong: lazy(() => import('./mahjong')),
+  shisen: lazy(() => import('./shisen')),
   freecell: lazy(() => import('./freecell')),
   klotski: lazy(() => import('./klotski')),
   wendao: lazy(() => import('./wendao')),

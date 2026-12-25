@@ -4254,3 +4254,65 @@ test('Garden Ward has all seven translations, numeric placeholders and no Chines
     }
   }
 });
+
+test('Shisen-Sho translations follow the protected game block in all seven locales', () => {
+  const prefix = 'games.shisen.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = [
+    'name',
+    'description',
+    'easy',
+    'medium',
+    'hard',
+    'how',
+    'border',
+    'tools',
+    'board',
+    'remaining',
+    'available',
+    'hint',
+    'undo',
+    'quit',
+    'confirm',
+    'hinted',
+    'blocked',
+    'different',
+    'deadlock',
+    'submitting',
+    'retry',
+    'won',
+    'characters',
+    'bamboo',
+    'dots',
+    'east',
+    'south',
+    'west',
+    'north',
+    'red',
+    'green',
+    'white',
+  ]
+    .map((key) => prefix + key)
+    .sort();
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

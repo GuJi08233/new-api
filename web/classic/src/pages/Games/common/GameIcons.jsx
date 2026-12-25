@@ -2958,6 +2958,47 @@ export const MahjongIcon = createGameIcon('MahjongIcon', (id) => (
   </>
 ));
 
+export const ShisenIcon = createGameIcon('ShisenIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}felt`} x2='0.7' y2='1'>
+        <stop stopColor='#108976' />
+        <stop offset='1' stopColor='#063742' />
+      </linearGradient>
+      <linearGradient id={`${id}ivory`} x2='0.4' y2='1'>
+        <stop stopColor='#fffff5' />
+        <stop offset='1' stopColor='#dfead4' />
+      </linearGradient>
+    </defs>
+    <rect width='32' height='32' rx='8' fill={`url(#${id}felt)`} />
+    <path
+      d='M9 10V4h14v18'
+      stroke='#ffdc73'
+      strokeWidth='2.1'
+      strokeLinejoin='round'
+    />
+    {[
+      [3, 8],
+      [17, 13],
+    ].map(([x, y]) => (
+      <g key={x} transform={`translate(${x} ${y})`}>
+        <rect y='2' width='12' height='15' rx='2.5' fill='#57b79a' />
+        <rect width='12' height='15' rx='2.5' fill={`url(#${id}ivory)`} />
+        <path
+          d='M2.7 5h6.6v5H2.7zM6 2v11'
+          stroke='#bf3030'
+          strokeWidth='1.6'
+          strokeLinejoin='round'
+        />
+      </g>
+    ))}
+    <path
+      d='m23 0 1.3 2.8L27 4l-2.7 1.2L23 8l-1.2-2.8L19 4l2.8-1.2Z'
+      fill='#fff5bc'
+    />
+  </>
+));
+
 // 空当接龙：四个金色空当与交叠的黑桃、红心牌
 export const FreeCellIcon = createGameIcon('FreeCellIcon', (id) => (
   <>
@@ -3239,4 +3280,5 @@ export const BESPOKE_GAME_ICONS = {
   spider: SpiderIcon,
   spire: SpireIcon,
   mahjong: MahjongIcon,
+  shisen: ShisenIcon,
 };
