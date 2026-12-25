@@ -1,6 +1,9 @@
 package wendao
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // 每日功课：每天从功课表里抽 DailyTaskCount 件小事(收获灵田、炼丹、领派遣、历练获胜……)，做到了领一份资源；三件都领了再开一个
 // 宝箱。连续 DailyStreakBonus 天开了宝箱，那一天的宝箱里多一颗洗髓丹。每天可以换掉一件还没做完的功课(有的功课一时做不成，例如
@@ -247,9 +250,10 @@ func (s *Sect) rerollDaily(index int) error {
 // DailyView 是页面上的功课：今天的三件、每件的奖励、宝箱开了没有与连续天数。
 type DailyView struct {
 	Daily
-	Reward      Cost `json:"reward"`
-	StreakBonus int  `json:"streak_bonus"`
-	RerollsLeft int  `json:"rerolls_left"`
+	ResetAt     int64 `json:"reset_at"`
+	Reward      Cost  `json:"reward"`
+	StreakBonus int   `json:"streak_bonus"`
+	RerollsLeft int   `json:"rerolls_left"`
 }
 
 func (s *Sect) dailyView() DailyView {
@@ -264,6 +268,11 @@ func (s *Sect) dailyView() DailyView {
 	if len(s.dailyPool(s.hasHero, tasks)) == 0 {
 		left = 0
 	}
-	return DailyView{Daily: d, Reward: DailyTaskReward(s.Buildings[BuildingHall]), StreakBonus: DailyStreakBonus,
+	view := DailyView{Daily: d, Reward: DailyTaskReward(s.Buildings[BuildingHall]), StreakBonus: DailyStreakBonus,
 		RerollsLeft: left}
+	// 按功课所属日取次日本地零点，迟到的旧快照仍会按时失效。
+	if date, err := time.ParseInLocation(time.DateOnly, d.Day, time.Local); err == nil {
+		view.ResetAt = date.AddDate(0, 0, 1).Unix()
+	}
+	return view
 }

@@ -3,6 +3,7 @@ package wendao
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,10 +68,19 @@ func TestDailyClaimAndChest(t *testing.T) {
 	assert.ErrorIs(t, err, ErrUnavailable)
 }
 
-// 连续天数：昨天开了宝箱就接着算，断一天清零；连续第七天的宝箱多一颗洗髓丹。
+func TestDailyResetAt(t *testing.T) {
+	s := NewSect(1, 0)
+	assert.Zero(t, s.dailyView().ResetAt)
+	s.RollDaily("2026-11-01", "2026-10-31", true)
+	assert.Equal(t, time.Date(2026, 11, 2, 0, 0, 0, 0, time.Local).Unix(), s.dailyView().ResetAt)
+}
+
+// 连续天数：昨天开了宝箱就接着算，断一天清零；每满七天的宝箱多一颗洗髓丹。
 func TestDailyStreak(t *testing.T) {
 	s := NewSect(1, 0)
-	finish := func() {
+	for day := 1; day <= 14; day++ {
+		date := time.Date(2026, 11, day, 0, 0, 0, 0, time.Local)
+		s.RollDaily(date.Format(time.DateOnly), date.AddDate(0, 0, -1).Format(time.DateOnly), true)
 		for i := range s.Daily.Tasks {
 			s.Daily.Tasks[i].Have = s.Daily.Tasks[i].Need
 			_, err := s.claimDaily(i)
@@ -78,23 +88,15 @@ func TestDailyStreak(t *testing.T) {
 		}
 		_, err := s.openDailyChest()
 		require.NoError(t, err)
+		assert.Equal(t, day, s.Daily.Streak)
+		assert.Equal(t, day/7, s.Pills[PillMarrow], "day %d", day)
 	}
-	days := []string{"2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"}
-	for i, day := range days {
-		yesterday := "2026-10-31"
-		if i > 0 {
-			yesterday = days[i-1]
-		}
-		s.RollDaily(day, yesterday, true)
-		finish()
-	}
-	assert.Equal(t, 7, s.Daily.Streak)
-	assert.Equal(t, 1, s.Pills[PillMarrow])
 
-	s.RollDaily("2026-11-09", "2026-11-08", true)
-	assert.Equal(t, 0, s.Daily.Streak, "missed 2026-11-08")
-	s.RollDaily("2026-11-10", "2026-11-09", true)
-	assert.Equal(t, 0, s.Daily.Streak, "the chest of 2026-11-09 was never opened")
+	s.RollDaily("2026-11-16", "2026-11-15", true)
+	assert.Equal(t, 0, s.Daily.Streak, "missed 2026-11-15")
+	s.Daily.Streak = 6
+	s.RollDaily("2026-11-17", "2026-11-16", true)
+	assert.Equal(t, 0, s.Daily.Streak, "the chest of 2026-11-16 was never opened")
 }
 
 // 每天能换掉一件没做完的功课，换来的不和别的重复；做完了的不能换。

@@ -38,6 +38,10 @@ const DAILY_GO = {
   travel: { part: 'world', view: 'travel' },
 };
 
+export function dailyExpired(daily, now) {
+  return daily?.reset_at > 0 && now >= daily.reset_at;
+}
+
 // 三件功课都领了奖励、宝箱还没开。
 export function dailyChestReady(daily) {
   return (
@@ -58,11 +62,13 @@ export function dailyPending(daily) {
 }
 
 // 每日功课：今天的三件小事、做到几次、领奖与换一件；三件都领了开宝箱。
-const DailyPanel = ({ sect, busy, act }) => {
+const DailyPanel = ({ sect, now, busy, act }) => {
   const { t } = useTranslation();
   const { go, agenda } = useWendaoShell();
   const daily = sect.daily;
-  if (!daily || daily.tasks.length === 0) return null;
+  if (!daily || daily.tasks.length === 0 || dailyExpired(daily, now)) {
+    return null;
+  }
   const names = getDailyTaskText(t);
   const chestReady = dailyChestReady(daily);
   const claimableCount = daily.tasks.filter(
@@ -88,7 +94,10 @@ const DailyPanel = ({ sect, busy, act }) => {
           <span className='sc-muted'>
             {bonusLeft === 1 && !daily.chest
               ? t('今天开宝箱另得一颗洗髓丹')
-              : t('再开 {{n}} 天宝箱得洗髓丹', { n: bonusLeft })}
+              : t('再开 {{n}} 天宝箱得洗髓丹', {
+                  n: bonusLeft,
+                  count: bonusLeft,
+                })}
           </span>
         </h4>
         {claimableCount >= 2 && (

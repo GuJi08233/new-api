@@ -22,6 +22,12 @@ func TestWendaoDailyTasksThroughTheApi(t *testing.T) {
 	synced := sectView(t, player, map[string]any{"action": "sync"})
 	daily := synced["daily"].(map[string]any)
 	assert.Equal(t, model.GameCenterDay(time.Now()), daily["day"])
+	day, err := time.ParseInLocation(time.DateOnly, daily["day"].(string), time.Local)
+	require.NoError(t, err)
+	assert.Equal(t, float64(day.AddDate(0, 0, 1).Unix()), daily["reset_at"])
+	assert.Equal(t, float64(wendao.DailyStreakBonus), daily["streak_bonus"])
+	assert.Equal(t, float64(0), daily["streak"])
+	assert.Equal(t, false, daily["chest"])
 	assert.Len(t, daily["tasks"], wendao.DailyTaskCount)
 	sectView(t, friend, map[string]any{"action": "sync"})
 
@@ -50,8 +56,11 @@ func TestWendaoDailyTasksThroughTheApi(t *testing.T) {
 		sectView(t, player, map[string]any{"action": "daily_claim", "index": i})
 	}
 	opened := sectView(t, player, map[string]any{"action": "daily_chest"})
-	assert.Equal(t, true, opened["daily"].(map[string]any)["chest"])
-	assert.Equal(t, float64(1), opened["daily"].(map[string]any)["streak"])
+	openedDaily := opened["daily"].(map[string]any)
+	assert.Equal(t, true, openedDaily["chest"])
+	assert.Equal(t, float64(1), openedDaily["streak"])
+	assert.Equal(t, daily["streak_bonus"], openedDaily["streak_bonus"])
+	assert.Equal(t, daily["reset_at"], openedDaily["reset_at"])
 
 	tasks := sectOf(t, friend).Daily.Tasks
 	assert.Equal(t, 1, tasks[2].Have, "the seller's trade counts too")

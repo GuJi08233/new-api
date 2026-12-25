@@ -8019,6 +8019,8 @@
     "完成宗门任务 {{n}} 件": "Accomplir {{n}} tâches de secte",
     "今天开宝箱另得一颗洗髓丹": "Ouvrez le coffre aujourd'hui pour une Pilule de purification de la moelle en prime",
     "再开 {{n}} 天宝箱得洗髓丹": "Ouvrez le coffre encore {{n}} jours pour une Pilule de purification de la moelle",
+    "再开 {{n}} 天宝箱得洗髓丹_one": "Ouvrez le coffre encore {{n}} jour pour une Pilule de purification de la moelle",
+    "再开 {{n}} 天宝箱得洗髓丹_other": "Ouvrez le coffre encore {{n}} jours pour une Pilule de purification de la moelle",
     "{{n}} 级": "Niv. {{n}}",
     "未开辟": "Non aménagée",
     "已到最高等级": "Niveau maximum",

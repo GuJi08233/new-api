@@ -21,6 +21,9 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
+import en from '../../../i18n/locales/en.json';
+import fr from '../../../i18n/locales/fr.json';
+import zhCN from '../../../i18n/locales/zh-CN.json';
 import {
   afterAll,
   afterEach,
@@ -229,6 +232,7 @@ let WendaoPanelContext;
 let WendaoConfirmContext;
 let SectTextProvider;
 let Sect;
+let DailyPanel;
 let Overview;
 let Disciples;
 let Missions;
@@ -500,6 +504,7 @@ beforeAll(async () => {
   ({ WendaoContext, WendaoPanelContext } = await import('../wendao/store'));
   ({ WendaoConfirmContext } = await import('../wendao/confirm'));
   ({ default: Sect } = await import('./index'));
+  ({ default: DailyPanel } = await import('./DailyPanel'));
   ({ default: Overview } = await import('./Overview'));
   ({ default: Disciples } = await import('./Disciples'));
   ({ default: Missions } = await import('./Missions'));
@@ -629,6 +634,151 @@ function wrap(
     </I18nextProvider>
   );
 }
+
+describe('每日宝箱连签倒计时', () => {
+  const resources = { 'zh-CN': zhCN, en, fr };
+  for (const [lng, streak, chest, expected] of [
+    ['zh-CN', 0, false, '再开 7 天宝箱得洗髓丹'],
+    ['zh-CN', 6, true, '再开 1 天宝箱得洗髓丹'],
+    ['zh-CN', 6, false, '今天开宝箱另得一颗洗髓丹'],
+    ['zh-CN', 7, true, '再开 7 天宝箱得洗髓丹'],
+    ['zh-CN', 8, true, '再开 6 天宝箱得洗髓丹'],
+    ['zh-CN', 13, true, '再开 1 天宝箱得洗髓丹'],
+    ['zh-CN', 13, false, '今天开宝箱另得一颗洗髓丹'],
+    ['zh-CN', 14, true, '再开 7 天宝箱得洗髓丹'],
+    ['en', 6, true, 'Open the chest 1 more day for a Marrow Cleansing Pill'],
+    ['en', 5, true, 'Open the chest 2 more days for a Marrow Cleansing Pill'],
+    ['en', 6, false, "Open today's chest for a bonus Marrow Cleansing Pill"],
+    [
+      'fr',
+      6,
+      true,
+      'Ouvrez le coffre encore 1 jour pour une Pilule de purification de la moelle',
+    ],
+    [
+      'fr',
+      5,
+      true,
+      'Ouvrez le coffre encore 2 jours pour une Pilule de purification de la moelle',
+    ],
+    [
+      'fr',
+      6,
+      false,
+      "Ouvrez le coffre aujourd'hui pour une Pilule de purification de la moelle en prime",
+    ],
+  ]) {
+    test(`${lng} 连签 ${streak} 天，今天${chest ? '已开' : '未开'}`, async () => {
+      const locale = i18next.createInstance();
+      await locale.init({ lng, resources, fallbackLng: false });
+      const daily = {
+        tasks: [{ key: 'harvest', have: 1, need: 1, claimed: true }],
+        streak_bonus: 7,
+        streak,
+        chest,
+      };
+      const tree = create(
+        <I18nextProvider i18n={locale}>
+          <DailyPanel sect={{ daily }} now={BASE_NOW} />
+        </I18nextProvider>,
+      );
+      const head = tree.root.findByProps({ className: 'sc-daily-head' });
+      expect(textOf(head.findByType('h4').children.at(-1))).toBe(expected);
+      tree.unmount();
+    });
+  }
+
+  test('没有功课或任务为空时不展示面板', () => {
+    for (const daily of [undefined, { tasks: [] }]) {
+      const tree = create(wrap(<DailyPanel sect={{ daily }} />, {}));
+      expect(tree.toJSON()).toBeNull();
+      tree.unmount();
+    }
+  });
+
+  for (const { name, founded, chest, inFlight, error, before, after } of [
+    {
+      name: '已开宗漏开宝箱，刷新失败后等到新功课才显示重置的天数',
+      founded: true,
+      chest: false,
+      inFlight: false,
+      error: '加载失败',
+      before: '今天开宝箱另得一颗洗髓丹',
+      after: '再开 7 天宝箱得洗髓丹',
+    },
+    {
+      name: '散修昨天已开宝箱，等在途同步返回旧功课后刷新续签提示',
+      founded: false,
+      chest: true,
+      inFlight: true,
+      error: '',
+      before: '再开 1 天宝箱得洗髓丹',
+      after: '今天开宝箱另得一颗洗髓丹',
+    },
+  ]) {
+    test(name, async () => {
+      const { value } = makeShell();
+      const resetAt = BASE_NOW + 1;
+      const daily = {
+        ...value.sectState.sect.daily,
+        tasks: [{ key: 'harvest', have: 1, need: 1, claimed: true }],
+        streak: 6,
+        chest,
+        reset_at: resetAt,
+      };
+      const render = (now, snapshot = daily, status = {}) =>
+        wrap(<Sect />, {
+          ...value,
+          now,
+          sectState: {
+            ...value.sectState,
+            standing: founded
+              ? value.sectState.standing
+              : { identity: 'loose', realm: 1, path: {} },
+            sect: { ...value.sectState.sect, founded, daily: snapshot },
+            ...status,
+          },
+        });
+      let tree;
+      const head = { className: 'sc-daily-head' };
+      await act(async () => {
+        tree = create(render(resetAt - 1));
+      });
+      expect(textOf(tree.root.findByProps(head))).toContain(before);
+      expect(value.syncSectState).not.toHaveBeenCalled();
+
+      if (inFlight) {
+        await act(async () =>
+          tree.update(render(resetAt, daily, { loading: true })),
+        );
+        expect(tree.root.findAllByProps(head)).toHaveLength(0);
+        expect(value.syncSectState).not.toHaveBeenCalled();
+      }
+      await act(async () => tree.update(render(resetAt)));
+      expect(tree.root.findAllByProps({ className: 'sc-daily' })).toHaveLength(
+        0,
+      );
+      expect(value.syncSectState).toHaveBeenCalledTimes(1);
+      for (const now of [resetAt + 1, resetAt + 2]) {
+        await act(async () =>
+          tree.update(render(now, { ...daily }, { error })),
+        );
+        expect(tree.root.findAllByProps(head)).toHaveLength(0);
+      }
+      expect(value.syncSectState).toHaveBeenCalledTimes(1);
+
+      const fresh = {
+        ...daily,
+        streak: chest ? 6 : 0,
+        chest: false,
+        reset_at: resetAt + 86400,
+      };
+      await act(async () => tree.update(render(resetAt + 3, fresh)));
+      expect(textOf(tree.root.findByProps(head))).toContain(after);
+      await act(async () => tree.unmount());
+    });
+  }
+});
 
 describe('M4 宗门移动端重构核心契约', () => {
   test('text.js 保留全部受保护跨页导出', () => {

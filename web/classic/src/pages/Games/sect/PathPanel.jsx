@@ -582,7 +582,7 @@ const PathPanel = ({
           {t('先在「历练」里选定道途，再决定做散修、拜入宗门还是开宗立派')}
         </p>
       )}
-      <DailyPanel sect={sect} busy={busy} act={act} />
+      <DailyPanel sect={sect} now={now} busy={busy} act={act} />
     </div>
   );
 };
