@@ -1314,6 +1314,39 @@ export const NurikabeIcon = createGameIcon('NurikabeIcon', (id) => (
   </>
 ));
 
+// 不等号数独：四枚数字方块，金色尖角指向较小的数字。
+export const FutoshikiIcon = createGameIcon('FutoshikiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}ink`} x2='1' y2='1'>
+        <stop stopColor='#22465a' />
+        <stop offset='1' stopColor='#0a192c' />
+      </linearGradient>
+      <linearGradient id={`${id}mint`} x2='.35' y2='1'>
+        <stop stopColor='#c2fff0' />
+        <stop offset='1' stopColor='#41dab4' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}ink)`} />
+    <g fill={`url(#${id}mint)`}>
+      <rect x='4' y='4' width='9' height='9' rx='2.5' />
+      <rect x='19' y='19' width='9' height='9' rx='2.5' />
+    </g>
+    <rect x='19' y='4' width='9' height='9' rx='2.5' fill='#ffda91' />
+    <rect x='4.5' y='19.5' width='8' height='8' rx='2' stroke='#72a2b7' />
+    <g strokeLinecap='round' strokeLinejoin='round' strokeWidth='1.6'>
+      <path
+        d='M17 6.5 15 8.5 17 10.5M6.5 17 8.5 15 10.5 17M21.5 15 23.5 17 25.5 15'
+        stroke='#ffda91'
+      />
+      <path
+        d='M7 7.4 8.7 6v5M21.8 6.2h2a1.2 1.2 0 0 1 0 2.4H23h1a1.2 1.2 0 0 1 0 2.4h-2.2M22 22.3c.5-2.3 4.4-1.3 2.8.8L22 26h3.2'
+        stroke='#123143'
+      />
+    </g>
+  </>
+));
+
 // 17. 倒水排序：分层彩液双试管
 export const WatersortIcon = createGameIcon('WatersortIcon', (id) => (
   <>
@@ -3646,6 +3679,7 @@ export const BESPOKE_GAME_ICONS = {
   slitherlink: SlitherlinkIcon,
   kakuro: KakuroIcon,
   nurikabe: NurikabeIcon,
+  futoshiki: FutoshikiIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

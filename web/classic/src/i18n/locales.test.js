@@ -5284,3 +5284,67 @@ test('Stele cipher localizes all runes, feedback, rewards and seals after the pr
     }
   }
 });
+
+test('Futoshiki covers all controls and accessible clues in seven locales', () => {
+  const prefix = 'games.futoshiki.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/futoshiki/index.jsx',
+    'pages/Games/futoshiki/FutoshikiGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.futoshiki\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  expect(used.size).toBe(63);
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  const variables = {
+    rules: ['size'],
+    cell: ['col', 'row'],
+    smaller: ['cell'],
+    larger: ['cell'],
+    recover: ['id'],
+  };
+  const english = readLocale('en').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-')) {
+        expect(value, label).not.toMatch(/\p{Script=Han}/u);
+        if (lang === 'ja') {
+          expect(value, label).not.toBe(english[key]);
+          expect(value, label).not.toBe(source[key]);
+          expect(value, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+      } else if (lang === 'zh-TW') {
+        expect(value, label).not.toMatch(
+          /[数号独门进阶师开说须线横冲铅笔记销设键盘谜试择请题动选载输检标奖励离确点击时间较预个会余关则后吗启复对币总戏换无浏现红继续绿规览认误边过这递里闭难额]/u,
+        );
+      }
+    }
+  }
+});

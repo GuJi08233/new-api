@@ -52,6 +52,7 @@ export const GAME_PAGES = {
   slitherlink: lazy(() => import('./slitherlink')),
   kakuro: lazy(() => import('./kakuro')),
   nurikabe: lazy(() => import('./nurikabe')),
+  futoshiki: lazy(() => import('./futoshiki')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

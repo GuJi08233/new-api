@@ -369,6 +369,7 @@ const lightweightGames = [
   'slitherlink',
   'kakuro',
   'nurikabe',
+  'futoshiki',
   'yahtzee',
   'pyramid',
 ];
@@ -381,7 +382,31 @@ test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) 
   expect(files.filter(importsSemi)).toEqual([]);
 });
 
-test('游戏中心二十七款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('不等号数独保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡', () => {
+  const header = readFileSync(
+    join(games, 'common/GameIcons.jsx'),
+    'utf8',
+  ).split('*/', 1)[0];
+  for (const file of gameFiles('*.{js,jsx}', 'futoshiki')) {
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source.startsWith(header + '*/'), file).toBe(true);
+    expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+  }
+  const css = parse(
+    readFileSync(join(games, 'futoshiki/futoshiki.css'), 'utf8'),
+    { from: undefined },
+  );
+  const staticControls = [];
+  css.walkAtRules('media', (rule) => {
+    if (!reducedMotion.test(rule.params)) return;
+    rule.walkDecls('transition', (decl) => {
+      if (decl.value === 'none') staticControls.push(...decl.parent.selectors);
+    });
+  });
+  expect(staticControls).toContain('.futo-page button');
+});
+
+test('游戏中心二十八款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -392,7 +417,7 @@ test('游戏中心二十七款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(27);
+  expect(new Set(gamesToCheck).size).toBe(28);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];
