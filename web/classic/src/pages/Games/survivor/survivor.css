@@ -1,0 +1,227 @@
+.survivor-page .survivor-stage {
+  align-items: stretch;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.survivor-board {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #465285;
+  border-radius: 18px;
+  background: #090d25;
+  box-shadow: 0 18px 60px #050718aa;
+}
+
+.survivor-board canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  touch-action: none;
+}
+
+.survivor-board canvas:focus-visible {
+  outline: 3px solid #67e8f9;
+  outline-offset: -3px;
+}
+
+.survivor-hud {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px 12px 0 0;
+  color: #dbeafe;
+  background: #11183a;
+  font-size: 13px;
+}
+
+.survivor-hud span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.survivor-xp {
+  height: 5px;
+  background: #1e293b;
+}
+
+.survivor-xp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #67e8f9, #a78bfa);
+  transition: width 120ms linear;
+}
+
+.survivor-cover,
+.survivor-upgrade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: clamp(10px, 3vw, 24px);
+  background: #080b20b8;
+  backdrop-filter: blur(5px);
+}
+
+.survivor-banner {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  text-align: center;
+  color: #e0e7ff;
+}
+
+.survivor-banner strong {
+  color: #fff;
+  font-size: 22px;
+}
+.survivor-banner span {
+  color: #c7d2fe;
+}
+
+.survivor-primary,
+.survivor-card,
+.survivor-end {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 15px;
+  color: #f8fafc;
+  background: #6d5ce7;
+  font: inherit;
+  cursor: pointer;
+}
+
+.survivor-primary:hover,
+.survivor-card:hover,
+.survivor-end:hover {
+  background: #816ff3;
+}
+.survivor-primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.survivor-upgrade {
+  align-content: safe center;
+}
+
+.survivor-upgrade h3 {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+}
+
+.survivor-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 620px);
+}
+
+.survivor-card {
+  min-height: 84px;
+  background: #172554;
+  border: 1px solid #818cf8;
+}
+
+.survivor-card b,
+.survivor-card small {
+  display: block;
+}
+.survivor-card small {
+  margin-top: 5px;
+  color: #c4b5fd;
+}
+
+.survivor-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.survivor-joystick {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 38px);
+  gap: 3px;
+}
+
+.survivor-joystick button {
+  border: 1px solid #475569;
+  border-radius: 7px;
+  color: #c4b5fd;
+  background: #111827;
+  touch-action: none;
+}
+
+.survivor-end {
+  background: #273252;
+}
+.survivor-joystick button:disabled,
+.survivor-end:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.survivor-end,
+.survivor-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .survivor-xp i {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .survivor-page .survivor-stage {
+    padding: 8px;
+  }
+  .survivor-hud {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .survivor-hud span {
+    gap: 3px;
+  }
+  .survivor-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .survivor-joystick {
+    grid-row: span 2;
+  }
+  .survivor-end {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .survivor-banner {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .survivor-banner strong,
+  .survivor-upgrade h3 {
+    font-size: 16px;
+  }
+  .survivor-cards {
+    gap: 5px;
+  }
+  .survivor-card {
+    padding: 6px;
+    font-size: 12px;
+  }
+}

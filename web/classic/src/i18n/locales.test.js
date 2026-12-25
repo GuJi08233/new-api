@@ -3304,3 +3304,75 @@ test('论道名局拆解七语题面与私有评注齐全，公开词表不含�
     }
   }
 });
+
+test('Starfall Survivor has a complete seven-language translation set appended after the game block', () => {
+  const keys = [
+    'name',
+    'description',
+    'score',
+    'board',
+    'guide',
+    'how',
+    'weapons',
+    'enemies',
+    'scoring',
+    'choose',
+    'levelUp',
+    'paused',
+    'resume',
+    'pause',
+    'joystick',
+    'nw',
+    'n',
+    'ne',
+    'w',
+    'stop',
+    'e',
+    'sw',
+    's',
+    'se',
+    'final',
+    'won',
+    'ended',
+    'again',
+    'card.blades',
+    'card.bolts',
+    'card.boomerang',
+    'card.nova',
+    'card.haste',
+    'card.magnet',
+    'card.fury',
+    'card.vital',
+  ]
+    .map((key) => 'games.survivor.' + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith('games.survivor.')).sort(),
+      lang,
+    ).toEqual(keys);
+    for (const key of keys) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(all.indexOf(key), context).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /割草|竞技场|競技場中|经验满|經驗滿|升级|升級|击杀|擊殺|飞剑|弯月刃|彎月刃|虚空领主|虛空領主|再来一局/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

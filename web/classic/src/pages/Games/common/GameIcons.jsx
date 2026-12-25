@@ -2795,6 +2795,45 @@ export const FreeCellIcon = createGameIcon('FreeCellIcon', (id) => (
   </>
 ));
 
+export const SurvivorIcon = createGameIcon('SurvivorIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={`${id}a`} cx='50%' cy='42%' r='62%'>
+        <stop stopColor='#213a76' />
+        <stop offset='1' stopColor='#090d2a' />
+      </radialGradient>
+      <linearGradient
+        gradientUnits='userSpaceOnUse'
+        id={`${id}b`}
+        x1='4'
+        y1='27'
+        x2='28'
+        y2='5'
+      >
+        <stop stopColor='#f472b6' />
+        <stop offset='.5' stopColor='#a78bfa' />
+        <stop offset='1' stopColor='#67e8f9' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='8' fill={`url(#${id}a)`} />
+    <circle
+      cx='16'
+      cy='16'
+      r='6.2'
+      fill='#f8fafc'
+      stroke='#c4b5fd'
+      strokeWidth='1.2'
+    />
+    <path
+      d='m16 3 1.7 7.2L24 6l-3.2 6.7L29 14l-7.8 2.8L27 22l-8.3-3.1L20 28l-4-7-4 7 1.3-9.1L5 22l5.8-5.2L3 14l8.2-1.3L8 6l6.3 4.2Z'
+      fill={`url(#${id}b)`}
+      opacity='.9'
+    />
+    <circle cx='16' cy='16' r='2.2' fill='#fff7ed' />
+    <path d='m7 8 2 1-1 2-2-1Zm18 13 2 1-1 2-2-1Z' fill='#fef08a' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -2810,6 +2849,7 @@ export const BESPOKE_GAME_ICONS = {
   breakout: BreakoutIcon,
   ballz: BallzIcon,
   towerdefense: TowerDefenseIcon,
+  survivor: SurvivorIcon,
   bubble: BubbleIcon,
   sokoban: SokobanIcon,
   lightsout: LightsoutIcon,

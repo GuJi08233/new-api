@@ -37,6 +37,7 @@ export const GAME_PAGES = {
   breakout: lazy(() => import('./breakout')),
   ballz: lazy(() => import('./ballz')),
   towerdefense: lazy(() => import('./towerdefense')),
+  survivor: lazy(() => import('./survivor')),
   bubble: lazy(() => import('./bubble')),
   sokoban: lazy(() => import('./sokoban')),
   lightsout: lazy(() => import('./lightsout')),
