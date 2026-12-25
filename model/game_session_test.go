@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -114,6 +115,25 @@ func TestFinishGameSessionRejectsStaleVersion(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, coin(1), result.Session.Reward)
 	assert.Equal(t, coin(1), gameBalance(t, 1211))
+}
+
+// A rift action that crossed its seven-day deadline must not advance the saved
+// state even when the request was holding an otherwise current session version.
+func TestUpdateGameSessionStateIfCreatedAfterRejectsExpiredSession(t *testing.T) {
+	truncateTables(t)
+	seedGameUser(t, 1212, 0)
+	session, err := CreateGameSession(1212, "wendao", 0, `{"step":0}`)
+	require.NoError(t, err)
+	createdAt := common.GetTimestamp() - 100
+	require.NoError(t, DB.Model(&GameSession{}).Where("id = ?", session.Id).Update("created_at", createdAt).Error)
+	session.CreatedAt = createdAt
+
+	err = UpdateGameSessionStateIfCreatedAfter(session, `{"step":1}`, "", createdAt+1)
+	require.ErrorIs(t, err, ErrGameRoundChanged)
+	var stored GameSession
+	require.NoError(t, DB.First(&stored, session.Id).Error)
+	assert.Equal(t, `{"step":0}`, stored.State)
+	assert.Zero(t, stored.Version)
 }
 
 func TestFinishGameSessionSharesRewardedPlaysPerIp(t *testing.T) {

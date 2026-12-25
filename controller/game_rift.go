@@ -26,6 +26,8 @@ const riftRunTTL = 7 * 24 * 60 * 60
 // riftGraceSeconds 是核对打一间房用时的余量：提交时间不能早于"帧数 ÷ 60"的八成减去这几秒(网络与页面切换的误差)。
 const riftGraceSeconds = 2
 
+var errRiftSessionExpired = errors.New("rift game session expired")
+
 type riftState struct {
 	Run *doufa.Run `json:"run"`
 }
@@ -86,6 +88,19 @@ func parseRiftState(session *model.GameSession) *riftState {
 		return &riftState{Run: &doufa.Run{}}
 	}
 	return state
+}
+
+// checkRiftSaveWrite repeats the expiry and activity checks after the session and save
+// locks are acquired. A request may pass the initial read and cross the deadline or
+// another page may start travel or meditation before this callback runs.
+func checkRiftSaveWrite(session *model.GameSession, save *wendao.Save, now int64) error {
+	if now-session.CreatedAt > riftRunTTL {
+		return errRiftSessionExpired
+	}
+	if save.Hero != nil && (save.Hero.Travel != nil || save.Hero.Meditation != nil) {
+		return wendao.ErrUnavailable
+	}
+	return nil
 }
 
 // riftView 是一轮在页面上的样子。deliver 为真时带着刚发出的房间(种子与开局)，页面据此开打；读取状态时已经发出的房间
@@ -327,7 +342,11 @@ func actRiftRun(c *gin.Context) {
 	// 这一步发出了房间(进房、退路重来、护命符复活)时，把种子与开局随回应带给页面。
 	deliver := run.Room != nil && req.Action != "pick" && req.Action != "abandon"
 	if !run.Over {
-		if err := model.UpdateGameSessionState(session, string(data), ""); err != nil {
+		if err := model.UpdateGameSessionStateIfCreatedAfter(session, string(data), "", common.GetTimestamp()-riftRunTTL); err != nil {
+			if common.GetTimestamp()-session.CreatedAt > riftRunTTL {
+				common.ApiErrorI18n(c, i18n.MsgGameSessionExpired)
+				return
+			}
 			respondGameError(c, riftGame, err)
 			return
 		}
@@ -386,6 +405,9 @@ func settleRiftRun(c *gin.Context, rule operation_setting.SkillRule, session *mo
 			"stones": run.Stones, "tribulation": run.Tribulation, "abandoned": abandoned, "crystals": crystals, "loot": lootDetail},
 		Save: &model.GameSaveUpdate{Game: wendao.SaveKey, Update: func(data string) (string, error) {
 			return wendao.UpdateSave(data, func(sv *wendao.Save) error {
+				if err := checkRiftSaveWrite(session, sv, common.GetTimestamp()); err != nil {
+					return err
+				}
 				record(sv)
 				return nil
 			})
@@ -433,12 +455,19 @@ func useRiftItem(c *gin.Context, session *model.GameSession, state *riftState, i
 	var meta *doufa.Meta
 	err = model.UpdateGameSessionAndSave(session, string(encoded), "", wendao.SaveKey, func(current string) (string, error) {
 		return wendao.UpdateSave(current, func(sv *wendao.Save) error {
+			if err := checkRiftSaveWrite(session, sv, common.GetTimestamp()); err != nil {
+				return err
+			}
 			meta = sv.Rift
 			return sv.Rift.TakeItem(item)
 		})
 	})
 	if errors.Is(err, doufa.ErrNoItem) {
 		common.ApiErrorI18n(c, i18n.MsgGameShopNoItem)
+		return
+	}
+	if errors.Is(err, errRiftSessionExpired) {
+		common.ApiErrorI18n(c, i18n.MsgGameSessionExpired)
 		return
 	}
 	if err != nil {

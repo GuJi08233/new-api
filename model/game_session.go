@@ -352,17 +352,30 @@ func ListStalePlayingGameSessions(game string, before int64, limit int) ([]*Game
 // UpdateGameSessionState 保存进行中对局的新状态，这一步同时计入按操作累计的游戏时长。只有 session.Version 仍是库里的版本时
 // 才会成功，否则返回 ErrGameRoundChanged；成功后 session 的状态、版本与游戏时长随之更新。
 func UpdateGameSessionState(session *GameSession, state string, detail string) error {
+	return updateGameSessionState(session, state, detail, 0)
+}
+
+// UpdateGameSessionStateIfCreatedAfter 保存进行中对局的新状态，并要求对局开局时间不早于 activeSince。
+// 这是有期限的对局在读后写入时的最后一道边界检查，避免请求跨过截止秒仍推进局面。
+func UpdateGameSessionStateIfCreatedAfter(session *GameSession, state string, detail string, activeSince int64) error {
+	return updateGameSessionState(session, state, detail, activeSince)
+}
+
+func updateGameSessionState(session *GameSession, state string, detail string, activeSince int64) error {
 	now := common.GetTimestamp()
 	played := session.PlayedSeconds(now)
-	result := DB.Model(&GameSession{}).
-		Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version).
-		Updates(map[string]interface{}{
-			"state":        state,
-			"detail":       detail,
-			"version":      session.Version + 1,
-			"play_seconds": played,
-			"played_at":    now,
-		})
+	query := DB.Model(&GameSession{}).
+		Where("id = ? AND status = ? AND version = ?", session.Id, GameSessionStatusPlaying, session.Version)
+	if activeSince > 0 {
+		query = query.Where("created_at >= ?", activeSince)
+	}
+	result := query.Updates(map[string]interface{}{
+		"state":        state,
+		"detail":       detail,
+		"version":      session.Version + 1,
+		"play_seconds": played,
+		"played_at":    now,
+	})
 	if result.Error != nil {
 		return result.Error
 	}

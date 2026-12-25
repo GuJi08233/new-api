@@ -88,6 +88,57 @@ func TestWendaoTravelPaysOnceAfterAnOfflineTrip(t *testing.T) {
 	player.fails(http.MethodPost, travelBase+"/action", map[string]any{"action": "finish", "token": newToken})
 }
 
+// A trip started before an alliance upgrade must settle the sect's offline
+// production with the current alliance level, while the trip's own rate stays
+// frozen at the level used when it started.
+func TestWendaoTravelRefreshesAllianceLevelBeforeSettlement(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, sectSettings())
+	player := env.player(0, gameTestIpA)
+	foundTestSect(t, player)
+	editSect(t, player, func(s *wendao.Sect) {
+		s.Buildings[wendao.BuildingHall] = 2
+		s.Res = wendao.Cost{}
+	})
+	player.ok(http.MethodPost, "/api/game/wendao/hero/action", map[string]any{"action": "create", "class": "warrior"})
+
+	now := common.GetTimestamp()
+	alliance := &model.SectAlliance{Name: "游历仙盟", LeaderId: player.user.Id, Level: 1, Members: 1, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, env.db.Create(alliance).Error)
+	require.NoError(t, env.db.Create(&model.SectAllianceMember{UserId: player.user.Id, AllianceId: alliance.Id,
+		Role: model.SectAllianceRoleLeader, JoinedAt: now}).Error)
+	started := player.ok(http.MethodPost, travelBase+"/action", map[string]any{"action": "start", "region": 0})
+	token := started["travel"].(map[string]any)["active"].(map[string]any)["token"].(string)
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("id = ?", alliance.Id).Update("level", 3).Error)
+
+	since := now - 3600
+	editWendao(t, player, func(save *wendao.Save) {
+		save.Sect.Last = since
+		save.Sect.AllianceLevel = 1
+		save.Hero.Travel.Started = since
+		save.Hero.Last = since
+	})
+	beforeData, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	expected, err := wendao.ParseSave(beforeData)
+	require.NoError(t, err)
+	expected.Sect.AllianceLevel = 3
+	expected.Sect.Tick(now)
+	expectedStoneGain := expected.Sect.Res.Stone
+	before, err := wendao.ParseSave(beforeData)
+	require.NoError(t, err)
+	expectedStoneGain -= before.Sect.Res.Stone
+
+	finished := player.ok(http.MethodPost, travelBase+"/action", map[string]any{"action": "finish", "token": token})
+	loot := finished["loot"].(map[string]any)["res"].(map[string]any)["stone"].(float64)
+	afterData, err := model.GetGameSave(player.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	after, err := wendao.ParseSave(afterData)
+	require.NoError(t, err)
+	assert.Equal(t, 3, after.Sect.AllianceLevel)
+	assert.Equal(t, before.Sect.Res.Stone+expectedStoneGain+int(loot), after.Sect.Res.Stone)
+}
+
 // 原子开局入口继续遵守九幽的人机验证策略，验证失败时不留对局；按游戏豁免后才允许创建。
 func TestWendaoRiftActivityStartPreservesTurnstile(t *testing.T) {
 	setting := sectSettings()

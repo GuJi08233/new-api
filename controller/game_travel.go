@@ -67,6 +67,13 @@ func actTravel(c *gin.Context) {
 		return
 	}
 	now, userId := common.GetTimestamp(), c.GetInt("id")
+	// Offline sect production must use the alliance level at the moment it is settled,
+	// including when the level changed while the player was away.
+	allianceLevel, err := model.GetSectAllianceLevel(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	var current *wendao.Save
 	var loot *wendao.TravelLoot
 	update := func(data string) (string, error) {
@@ -78,6 +85,7 @@ func actTravel(c *gin.Context) {
 				return wendao.ErrUnavailable
 			}
 			rollWendaoDaily(save)
+			save.Sect.AllianceLevel = allianceLevel
 			save.Sect.Tick(now)
 			if req.Action == "start" {
 				if err := save.StartTravel(*req.Region, now); err != nil {
