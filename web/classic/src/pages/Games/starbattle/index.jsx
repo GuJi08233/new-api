@@ -284,8 +284,9 @@ function GamePanel({ userId, draft, patch, symbol, turnstile }) {
     setNotice('');
     const id = payload.session_id;
     try {
-      const resolve = draft.beginReplay(payload, recovering);
-      if (!resolve) return { error: t('games.starbattle.changed') };
+      const resolve = await draft.beginReplay(payload, recovering);
+      if (!mounted.current || !resolve)
+        return { error: t('games.starbattle.changed') };
       const response = await gamePost(
         '/api/game/starbattle/finish',
         payload,
@@ -300,7 +301,8 @@ function GamePanel({ userId, draft, patch, symbol, turnstile }) {
         !response.limited &&
         !response.auth
       ) {
-        if (!resolve()) return { error: t('games.starbattle.changed') };
+        if (!(await resolve()) || !mounted.current)
+          return { error: t('games.starbattle.changed') };
         if (recovering) setNotice(response.error);
         return response;
       }
@@ -316,7 +318,8 @@ function GamePanel({ userId, draft, patch, symbol, turnstile }) {
         if (recovering) setNotice(error);
         return { network: true, error };
       }
-      if (!resolve()) return { error: t('games.starbattle.changed') };
+      if (!(await resolve()) || !mounted.current)
+        return { error: t('games.starbattle.changed') };
       draft.clear(id);
       setResumeId((old) => (old === id ? null : old));
       patch({

@@ -554,6 +554,7 @@ const lightweightGames = [
   'starbattle',
   'skyscrapers',
   'akari',
+  'battleship',
   'yahtzee',
   'pyramid',
 ];
@@ -580,6 +581,7 @@ test.each([
   ['starbattle', '.sb-page button'],
   ['skyscrapers', '.sky-page button'],
   ['akari', '.akari-page button'],
+  ['battleship', '.bs-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -587,11 +589,14 @@ test.each([
       join(games, 'common/GameIcons.jsx'),
       'utf8',
     ).split('*/', 1)[0];
-    for (const file of gameFiles('*.{js,jsx}', game)) {
+    const files = [...gameFiles('*.{js,jsx}', game)];
+    if (game === 'battleship') files.push('common/usePuzzleStorage.js');
+    for (const file of files) {
+      if (game === 'battleship') expect(importsSemi(file), file).toBe(false);
       const source = readFileSync(join(games, file), 'utf8');
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
-      if (game === 'aquarium' || game === 'starbattle')
+      if (['aquarium', 'starbattle', 'battleship'].includes(game))
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval)\s*\(/,
         );
@@ -608,8 +613,10 @@ test.each([
       });
     });
     expect(staticControls).toContain(controls);
-    if (game === 'aquarium' || game === 'starbattle') {
-      const prefix = game === 'aquarium' ? 'aq' : 'sb';
+    if (['aquarium', 'starbattle', 'battleship'].includes(game)) {
+      const prefix = { aquarium: 'aq', starbattle: 'sb', battleship: 'bs' }[
+        game
+      ];
       const targets = {};
       css.walkRules(`.${prefix}-page :where(a, button)`, (rule) => {
         rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
@@ -744,7 +751,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心四十二款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心四十三款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -755,7 +762,7 @@ test('游戏中心四十二款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(42);
+  expect(new Set(gamesToCheck).size).toBe(43);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

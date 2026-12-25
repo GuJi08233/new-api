@@ -18,10 +18,20 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
-export function readGameStorage(key) {
+export function readGameStorage(
+  key,
+  maxLength = Infinity,
+  storage = () => localStorage,
+) {
   try {
-    const raw = localStorage.getItem(key);
-    return { ok: true, value: raw === null ? null : JSON.parse(raw) };
+    const raw = storage().getItem(key);
+    if (raw?.length > maxLength) throw new SyntaxError('Oversized game data');
+    const value = raw === null ? null : JSON.parse(raw);
+    // Only the bounded puzzle reads need the original bytes to recognize
+    // a replacement while a request is in flight.
+    return maxLength === Infinity
+      ? { ok: true, value }
+      : { ok: true, value, raw };
   } catch (error) {
     return { ok: false, value: null, error };
   }
@@ -45,7 +55,44 @@ export function removeGameStorage(key) {
   }
 }
 
+// The largest 10×10 draft and replay each fit in 512 characters.
+export const PUZZLE_STORAGE_LIMIT = 2048;
 export const REPLAY_TTL_MS = 2 * 60 * 60 * 1000;
+
+// Both the lobby and the game page read these records. Validate before
+// sorting or comparing timestamps, which can otherwise coerce arbitrary JSON.
+function readReplayRecord(target, key, userId, game, now) {
+  // A storage access error is not evidence of a corrupt record.
+  const raw = target.getItem(key);
+  if (raw === null) return null;
+  const puzzle = game === 'battleship' || game === 'starbattle';
+  let record;
+  if (!puzzle || raw.length <= PUZZLE_STORAGE_LIMIT) {
+    try {
+      record = JSON.parse(raw);
+    } catch {
+      record = null;
+    }
+  }
+  if (
+    record?.version === 1 &&
+    record.userId === userId &&
+    game &&
+    record.game === game &&
+    Number.isSafeInteger(record.sessionId) &&
+    record.sessionId > 0 &&
+    key === `game-replay:v1:${userId}:${game}:${record.sessionId}` &&
+    record.payload?.session_id === record.sessionId &&
+    Number.isFinite(record.savedAt) &&
+    Number.isFinite(record.startedAt) &&
+    record.expiresAt === record.startedAt + REPLAY_TTL_MS &&
+    record.expiresAt > now &&
+    (!puzzle || (record.startedAt <= now && record.savedAt <= now))
+  )
+    return record;
+  if (target.getItem(key) === raw) target.removeItem(key);
+  return null;
+}
 
 // 每个账户、游戏、会话单独保存。storage 可注入，验证不会接触玩家数据。
 export function createReplayStore(storage, userId, game, now = Date.now) {
@@ -54,7 +101,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
   const removed = new Set();
   const validOwner = Number.isSafeInteger(userId) && userId > 0;
   return {
-    save(payload, startedAt) {
+    save(payload, startedAt, memoryOnly = false) {
       if (
         !validOwner ||
         !Number.isSafeInteger(payload?.session_id) ||
@@ -77,6 +124,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         const serialized = JSON.stringify(record);
         memory.set(record.sessionId, JSON.parse(serialized));
         removed.delete(record.sessionId);
+        if (memoryOnly) return { ok: false };
         storage().setItem(prefix + record.sessionId, serialized);
         return { ok: true };
       } catch (error) {
@@ -93,27 +141,8 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         );
         for (const key of keys) {
           if (!key?.startsWith(prefix)) continue;
-          let record;
-          try {
-            record = JSON.parse(target.getItem(key));
-          } catch {
-            record = null;
-          }
-          if (
-            !record ||
-            record.version !== 1 ||
-            record.userId !== userId ||
-            record.game !== game ||
-            !Number.isSafeInteger(record.sessionId) ||
-            key !== prefix + record.sessionId ||
-            record.payload?.session_id !== record.sessionId ||
-            !Number.isFinite(record.startedAt) ||
-            record.expiresAt !== record.startedAt + REPLAY_TTL_MS ||
-            record.expiresAt <= now()
-          ) {
-            target.removeItem(key);
-            continue;
-          }
+          const record = readReplayRecord(target, key, userId, game, now());
+          if (!record) continue;
           if (
             !removed.has(record.sessionId) &&
             (!memory.has(record.sessionId) ||
@@ -131,6 +160,12 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         ok,
         value: [...memory.values()].sort((a, b) => a.savedAt - b.savedAt),
       };
+    },
+    // A different tab replaced or removed one record. Keep unrelated
+    // memory-only replays, including saves made while storage was full.
+    forget(sessionId) {
+      memory.delete(sessionId);
+      removed.delete(sessionId);
     },
     remove(sessionId) {
       memory.delete(sessionId);
@@ -160,32 +195,9 @@ export function listUserPendingReplays(storage, userId, now = Date.now) {
     );
     for (const key of keys) {
       if (!key?.startsWith(userPrefix)) continue;
-      let record;
-      try {
-        record = JSON.parse(target.getItem(key));
-      } catch {
-        record = null;
-      }
-      const expectedKey =
-        record && typeof record.game === 'string' && record.game
-          ? `${userPrefix}${record.game}:${record.sessionId}`
-          : '';
-      if (
-        !record ||
-        record.version !== 1 ||
-        record.userId !== userId ||
-        !expectedKey ||
-        key !== expectedKey ||
-        !Number.isSafeInteger(record.sessionId) ||
-        record.payload?.session_id !== record.sessionId ||
-        !Number.isFinite(record.startedAt) ||
-        record.expiresAt !== record.startedAt + REPLAY_TTL_MS ||
-        record.expiresAt <= now()
-      ) {
-        target.removeItem(key);
-        continue;
-      }
-      records.push(record);
+      const game = key.slice(userPrefix.length, key.lastIndexOf(':'));
+      const record = readReplayRecord(target, key, userId, game, now());
+      if (record) records.push(record);
     }
   } catch {
     ok = false;

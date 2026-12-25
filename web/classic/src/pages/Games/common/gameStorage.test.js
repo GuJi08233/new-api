@@ -160,24 +160,56 @@ describe('待结算录像的账户隔离与生命周期', () => {
       () => now,
     ).save({ session_id: 3, steps: 8 }, 1000);
     storage.setItem('game-replay:v1:10:dino:99', '{corrupt');
+    const malformed = {
+      version: 1,
+      userId: 10,
+      game: 'battleship',
+      sessionId: 7,
+      savedAt: { toString: null, valueOf: null },
+      startedAt: 1000,
+      expiresAt: 1000 + REPLAY_TTL_MS,
+      payload: { session_id: 7 },
+    };
+    storage.setItem(
+      'game-replay:v1:10:battleship:7',
+      JSON.stringify(malformed),
+    );
+    storage.setItem(
+      'game-replay:v1:10:starbattle:8',
+      JSON.stringify({
+        ...malformed,
+        game: 'starbattle',
+        sessionId: { toString: null },
+      }),
+    );
 
-    const user10 = listUserPendingReplays(() => storage, 10, () => now);
+    const user10 = listUserPendingReplays(
+      () => storage,
+      10,
+      () => now,
+    );
     expect(user10.ok).toBe(true);
+    expect(storage.getItem('game-replay:v1:10:battleship:7')).toBeNull();
+    expect(storage.getItem('game-replay:v1:10:starbattle:8')).toBeNull();
     expect(user10.value.map((r) => `${r.game}:${r.sessionId}`)).toEqual([
       'snake:1',
       'tetris:2',
     ]);
     expect(
-      listUserPendingReplays(() => storage, 20, () => now).value.map(
-        (r) => `${r.game}:${r.sessionId}`,
-      ),
+      listUserPendingReplays(
+        () => storage,
+        20,
+        () => now,
+      ).value.map((r) => `${r.game}:${r.sessionId}`),
     ).toEqual(['snake:3']);
     // 过期后只清理过期项，其他未过期项仍保留。
     now = 1000 + REPLAY_TTL_MS + 1;
     expect(
-      listUserPendingReplays(() => storage, 10, () => now).value.map(
-        (r) => `${r.game}:${r.sessionId}`,
-      ),
+      listUserPendingReplays(
+        () => storage,
+        10,
+        () => now,
+      ).value.map((r) => `${r.game}:${r.sessionId}`),
     ).toEqual(['tetris:2']);
   });
 });

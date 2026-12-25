@@ -62,6 +62,7 @@ export const GAME_PAGES = {
   starbattle: lazy(() => import('./starbattle')),
   skyscrapers: lazy(() => import('./skyscrapers')),
   akari: lazy(() => import('./akari')),
+  battleship: lazy(() => import('./battleship')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

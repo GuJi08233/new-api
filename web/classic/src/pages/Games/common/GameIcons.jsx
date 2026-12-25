@@ -1483,6 +1483,42 @@ export const QueensIcon = createGameIcon('QueensIcon', (id) => (
 
 
 
+// 海战舰队谜题：雷达扫过海面上的战列舰。
+export const BattleshipIcon = createGameIcon('BattleshipIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}sea`} x1='0' y1='0' x2='.45' y2='1'>
+        <stop stopColor='#126683' />
+        <stop offset='1' stopColor='#081937' />
+      </linearGradient>
+      <linearGradient id={`${id}steel`} x1='.1' y1='0' x2='.8' y2='1'>
+        <stop stopColor='#efffff' />
+        <stop offset='1' stopColor='#76b4dc' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='15' fill={`url(#${id}sea)`} stroke='#18cbbc' />
+    <g stroke='#49f7cf' strokeWidth='.7' opacity='.7'>
+      <circle cx='16' cy='16' r='12' strokeDasharray='1 2' />
+      <circle cx='16' cy='16' r='9' />
+      <path d='M16 2v25M3 16h26M16 16l10-9' />
+    </g>
+    <path d='M16 16 20 3q4 1 7 4Z' fill='#4bffb4' opacity='.4' />
+    <circle cx='23.5' cy='9' r='1.5' fill='#ffdb67' />
+    <path d='M14 13V5m-3 4h6m3 8 6-4' stroke='#d9ffff' strokeWidth='1.4' />
+    <path d='M14 4v4l5-2Z' fill='#ff9661' />
+    <path d='M7 20v-5h4v-4h6v4h2v1h4l1.5 3Z' fill={`url(#${id}steel)`} />
+    <path d='M12 13h4' stroke='#0b5374' strokeWidth='1.4' />
+    <path d='m3 18 26-2-5 8H7Z' fill={`url(#${id}steel)`} />
+    <path d='M5 21.5 27 20l-3 4H7Z' fill='#3671a8' />
+    <path
+      d='M4 24q3-2 6 0t6 0 6 0 6-1M9 27q3-1 6 0t7 0'
+      stroke='#53fce6'
+      strokeWidth='1.6'
+      strokeLinecap='round'
+    />
+  </>
+));
+
 // 星战谜题：双色星云、星轨和两颗相隔的金星。
 export const StarBattleIcon = createGameIcon('StarBattleIcon', (id) => (
   <>
@@ -4213,6 +4249,7 @@ export const BESPOKE_GAME_ICONS = {
   starbattle: StarBattleIcon,
   skyscrapers: SkyscrapersIcon,
   akari: AkariIcon,
+  battleship: BattleshipIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

@@ -41,6 +41,7 @@ import {
   validReplay,
   verify,
 } from './engine';
+import { readGameStorage } from '../common/gameStorage';
 import { useStarBattleStorage } from './useStarBattleStorage';
 
 for (const { seed, puzzle, solution } of golden.boards) {
@@ -528,13 +529,9 @@ function storageHarness({ initial, locks } = {}) {
     storage: () => storage,
     events,
     locks,
-    read: (key) => {
+    read: (key, limit) => {
       if (!readable) return { ok: false, value: null };
-      try {
-        return { ok: true, value: JSON.parse(storage.getItem(key)) };
-      } catch (error) {
-        return { ok: false, value: null, error };
-      }
+      return readGameStorage(key, limit, () => storage);
     },
     write: (key, value) => {
       if (fail) return { ok: false };

@@ -6931,3 +6931,80 @@ test('Market appraisal covers every tool, clue, grade and permanent seal in seve
     }
   }
 });
+
+test('Solitaire Battleships localizes all board, viewport and replay controls after the protected games block', () => {
+  const prefix = 'games.battleship.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/battleship/index.jsx',
+    'pages/Games/battleship/BattleshipGame.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.battleship\.[^'"]+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(69);
+  expect(new Set(expected)).toEqual(used);
+  expect(source[prefix + 'name']).toBe('海战舰队谜题');
+  expect(english[prefix + 'name']).toBe('Solitaire Battleships');
+  const variables = {
+    cell: ['col', 'mark', 'row'],
+    row: ['index', 'target', 'value'],
+    column: ['index', 'target', 'value'],
+    range: ['from', 'to'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(translation[prefix + 'tip'], lang).toContain('0');
+    if (lang === 'ja') {
+      expect(translation[prefix + 'name']).toBe('戦艦パズル');
+      expect(translation[prefix + 'keyboard']).toMatch(/Enter.*X.*Z/);
+    }
+    const fleet = ['sub', 'destroyer', 'cruiser', 'battleship'];
+    expect(
+      new Set(fleet.map((key) => translation[prefix + key])).size,
+      lang,
+    ).toBe(4);
+    for (const key of keys) {
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      const label = lang + ' · ' + key;
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-') && lang !== 'ja')
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).not.toBe(english[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[舰队潜驱编组头边长从雾图体显战谜题轻松标师区门进阶难游戏币额关启声载开继续盘这将数过请复储页丢还结奖规则线邻触动键换点击记个销级认试为发侧传较笔颗红绿显换择险与对涂]/u,
+        );
+      }
+    }
+  }
+});
