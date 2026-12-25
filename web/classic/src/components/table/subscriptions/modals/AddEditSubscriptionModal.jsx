@@ -63,6 +63,7 @@ import {
 } from '../../../../helpers/subscriptionQuota';
 import {
   formatSubscriptionPeriodDuration,
+  MAX_SUBSCRIPTION_CUSTOM_SECONDS,
   parseSubscriptionPeriodDuration,
 } from '../../../../helpers/subscriptionDuration';
 import SubscriptionPeriodDurationInput from '../../../common/ui/SubscriptionPeriodDurationInput';
@@ -404,11 +405,27 @@ const AddEditSubscriptionModal = ({
         if (
           quotaMode === 'periodic' &&
           values.quota_reset_period === 'custom' &&
-          parseSubscriptionPeriodDuration(legacyResetDuration) === null
+          parseSubscriptionPeriodDuration(
+            legacyResetDuration,
+            MAX_SUBSCRIPTION_CUSTOM_SECONDS,
+          ) === null
         ) {
           showError(t('请输入有效时长，例如 5h、1d 或 1h30m'));
           return;
         }
+      }
+      if (
+        values.duration_unit === 'custom' &&
+        (!Number.isSafeInteger(Number(values.custom_seconds)) ||
+          Number(values.custom_seconds) <= 0 ||
+          Number(values.custom_seconds) > MAX_SUBSCRIPTION_CUSTOM_SECONDS)
+      ) {
+        showError(
+          t('自定义秒数必须在1到{{max}}之间', {
+            max: MAX_SUBSCRIPTION_CUSTOM_SECONDS,
+          }),
+        );
+        return;
       }
       // 支付方式：全选时存空串表示不限制，以后新接的支付渠道自动可用；
       // 选项没拉到时整块跳过，避免把套餐现有的支付配置清成不可买
@@ -447,7 +464,10 @@ const AddEditSubscriptionModal = ({
               totalAmount: displayAmountToQuota(values.total_amount),
               resetPeriod: values.quota_reset_period,
               customSeconds:
-                parseSubscriptionPeriodDuration(legacyResetDuration),
+                parseSubscriptionPeriodDuration(
+                  legacyResetDuration,
+                  MAX_SUBSCRIPTION_CUSTOM_SECONDS,
+                ),
               tiers: effectiveTiers,
               legacyPlan: preserveLegacyQuota ? editingPlan.plan : null,
             }),
@@ -819,6 +839,7 @@ const AddEditSubscriptionModal = ({
                           label={t('自定义秒数')}
                           required
                           min={1}
+                          max={MAX_SUBSCRIPTION_CUSTOM_SECONDS}
                           precision={0}
                           rules={[{ required: true, message: t('请输入秒数') }]}
                           style={{ width: '100%' }}
@@ -1104,6 +1125,7 @@ const AddEditSubscriptionModal = ({
                             <SubscriptionPeriodDurationInput
                               value={legacyResetDuration}
                               onChange={setLegacyResetDuration}
+                              maxSeconds={MAX_SUBSCRIPTION_CUSTOM_SECONDS}
                             />
                           </div>
                         ) : null}

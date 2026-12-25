@@ -22,9 +22,14 @@ import { Button, Input, Space } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { parseSubscriptionPeriodDuration } from '../../../helpers/subscriptionDuration';
 
-const SubscriptionPeriodDurationInput = ({ value, onChange, disabled }) => {
+const SubscriptionPeriodDurationInput = ({
+  value,
+  onChange,
+  disabled,
+  maxSeconds,
+}) => {
   const { t } = useTranslation();
-  const seconds = parseSubscriptionPeriodDuration(value);
+  const seconds = parseSubscriptionPeriodDuration(value, maxSeconds);
   const invalid = Boolean(value?.trim()) && seconds === null;
 
   return (

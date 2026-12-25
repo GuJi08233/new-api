@@ -175,6 +175,13 @@ func validateSubscriptionPlanQuota(plan, existing *model.SubscriptionPlan) strin
 	return ""
 }
 
+func validateSubscriptionPlanTimeBounds(plan *model.SubscriptionPlan) string {
+	if err := model.ValidateSubscriptionPlanTimeBounds(plan); err != nil {
+		return fmt.Sprintf("自定义秒数必须在1到%d之间", model.MaxSubscriptionCustomSeconds)
+	}
+	return ""
+}
+
 // ---- User APIs ----
 
 func GetSubscriptionPlans(c *gin.Context) {
@@ -475,6 +482,10 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorMsg(c, errMsg)
 		return
 	}
+	if errMsg := validateSubscriptionPlanTimeBounds(&req.Plan); errMsg != "" {
+		common.ApiErrorMsg(c, errMsg)
+		return
+	}
 	req.Plan.AllowedPaymentMethods = model.NormalizeSubscriptionPayMethods(req.Plan.AllowedPaymentMethods)
 	err := model.DB.Create(&req.Plan).Error
 	if err != nil {
@@ -576,11 +587,17 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 
 	err := model.DB.Transaction(func(tx *gorm.DB) error {
 		var existing model.SubscriptionPlan
-		if err := tx.First(&existing, id).Error; err != nil {
+		if err := model.LockSubscriptionPlanForUpdate(tx, id, &existing); err != nil {
 			return err
 		}
 		if errMsg := validateSubscriptionPlanQuota(&req.Plan, &existing); errMsg != "" {
 			return errors.New(errMsg)
+		}
+		if errMsg := validateSubscriptionPlanTimeBounds(&req.Plan); errMsg != "" {
+			return errors.New(errMsg)
+		}
+		if err := model.ValidateSubscriptionPlanUpdateTx(tx, &existing, &req.Plan, model.GetDBTimestamp()); err != nil {
+			return err
 		}
 		// update plan (allow zero values updates with map)
 		updateMap := map[string]interface{}{

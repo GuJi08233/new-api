@@ -44,6 +44,19 @@ func TestSubscriptionPlanQuotaConfiguration(t *testing.T) {
 	}
 }
 
+func TestSubscriptionPlanCustomResetSecondsUseTimeDurationBoundary(t *testing.T) {
+	plan := model.SubscriptionPlan{
+		TotalAmount:             100,
+		QuotaResetPeriod:        model.SubscriptionResetCustom,
+		QuotaResetCustomSeconds: model.MaxSubscriptionCustomSeconds,
+	}
+	assert.Empty(t, validateSubscriptionPlanQuota(&plan, nil))
+	assert.Empty(t, validateSubscriptionPlanTimeBounds(&plan))
+
+	plan.QuotaResetCustomSeconds = model.MaxSubscriptionCustomSeconds + 1
+	assert.Contains(t, validateSubscriptionPlanTimeBounds(&plan), "自定义秒数")
+}
+
 func TestSubscriptionPlanCustomWindowsCanCoexistAndSortByDuration(t *testing.T) {
 	plan := model.SubscriptionPlan{QuotaTiers: `[{"period":"custom","custom_seconds":7200,"limit":200},{"period":"none","limit":1000},{"period":"custom","custom_seconds":1800,"limit":50},{"period":"hourly","limit":100}]`}
 	require.Empty(t, validateSubscriptionPlanQuota(&plan, nil))
