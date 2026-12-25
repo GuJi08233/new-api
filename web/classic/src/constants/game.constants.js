@@ -79,6 +79,7 @@ export const getGameLevelNames = (t) => ({
   match3: [t('简单'), t('普通'), t('困难')],
   flood: ['8×8', '10×10', '12×12'],
   pipes: ['5×5', '7×7', '9×9'],
+  solitaire: [t('games.solitaire.classic'), t('games.solitaire.challenge')],
   klotski: [t('将拥曹营'), t('指挥若定'), t('横刀立马')],
   // 问道的成绩是九幽秘境打通的重数，读作「打通第 3 重」。
   wendao: Array.from({ length: 30 }, (_, i) =>
@@ -116,6 +117,7 @@ export const GAME_ORDER = [
   'pipes',
   'dino',
   'klotski',
+  'solitaire',
   'wendao',
   'wendao_tournament',
   'gomoku',
@@ -178,7 +180,10 @@ export const GAME_SECTIONS = [
     key: 'board',
     games: ['gomoku', 'connect4', 'reversi', 'xiangqi', 'dots', 'mancala'],
   },
-  { key: 'cards', games: ['landlord', 'rps', 'blackjack', 'hilo', 'baccarat'] },
+  {
+    key: 'cards',
+    games: ['solitaire', 'landlord', 'rps', 'blackjack', 'hilo', 'baccarat'],
+  },
   {
     key: 'chance',
     games: [
@@ -428,6 +433,14 @@ export const getGameMetaMap = (t) => ({
     description: t('经典三国 4×5 滑块名阵，巧移五虎将与小卒，助曹操从底部脱困'),
     score: 'level',
     scoreName: t('阵型'),
+    isNew: true,
+  },
+  solitaire: {
+    kind: 'skill',
+    name: t('games.solitaire.name'),
+    description: t('games.solitaire.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   // 问道的领奖规则是九幽秘境的，成绩是打通的重数；宗门大比另有一条领奖规则，只在管理端出现。

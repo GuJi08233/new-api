@@ -1488,3 +1488,60 @@ test('Triple Match has all game, tool and tile labels in seven locales', () => {
     }
   }
 });
+
+test('Klondike has complete localized copy outside the fixed game block', () => {
+  const expected = [
+    'name',
+    'description',
+    'classic',
+    'challenge',
+    'deal',
+    'new',
+    'replace',
+    'undo',
+    'moves',
+    'auto',
+    'draw',
+    'recycle',
+    'waste',
+    'foundation',
+    'column',
+    'hint',
+    'target',
+    'noTarget',
+    'blocked',
+    'won',
+    'rules.build',
+    'rules.draw',
+    'rules.collect',
+    'rules.auto',
+  ]
+    .map((key) => 'games.solitaire.' + key)
+    .sort();
+  const source = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(
+      keys.filter((k) => k.startsWith('games.solitaire.')).sort(),
+      lang,
+    ).toEqual(expected);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = lang + ' · ' + key;
+      expect(keys.indexOf(key), context).toBeGreaterThan(
+        keys.indexOf(GAME_END_KEY),
+      );
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

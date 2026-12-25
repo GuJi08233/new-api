@@ -289,3 +289,15 @@ func TestGameTurnstileRequirementUsesTheActualFreeGame(t *testing.T) {
 	common.TurnstileCheckEnabled = false
 	assert.False(t, setting.PlayTurnstileRequired("2048"))
 }
+
+func TestGameSolitaireRewardTiers(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("solitaire"))
+	setting.Solitaire.Enabled = true
+	assert.True(t, setting.GameEnabled("solitaire"))
+	assert.Equal(t, 2, GameMaxTierScores()["solitaire"])
+	key := GameSettingPrefix + "solitaire"
+	require.NoError(t, ValidateGameOption(key, `{"tiers":[{"score":1,"coins":0.5},{"score":2,"coins":1}]}`))
+	assert.Error(t, ValidateGameOption(key, `{"tiers":[{"score":3,"coins":1}]}`))
+}

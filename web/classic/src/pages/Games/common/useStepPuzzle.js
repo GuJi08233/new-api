@@ -28,7 +28,7 @@ import { usePlayTurnstile } from './usePlayTurnstile';
 //
 // onStep(previous, next) 在换上新的局面之前调用：页面据此配音效、在同一局刚结束时评价与庆祝。previous 是上一个局面，
 // 换了一局或刚打开页面时与 next 不是同一局。
-export function useStepPuzzle(gameKey, { onStep } = {}) {
+export function useStepPuzzle(gameKey, { onStep, actionPath = 'action' } = {}) {
   const { t } = useTranslation();
   const { info, loading, unavailable, patch } = useGameInfo(gameKey);
   const turnstile = usePlayTurnstile(info?.play_turnstile);
@@ -131,7 +131,7 @@ export function useStepPuzzle(gameKey, { onStep } = {}) {
       const response = await gamePost(
         starting
           ? withTurnstile(`/api/game/${gameKey}/start`, turnstile.take())
-          : `/api/game/${gameKey}/action`,
+          : `/api/game/${gameKey}/${actionPath}`,
         starting
           ? { difficulty }
           : {

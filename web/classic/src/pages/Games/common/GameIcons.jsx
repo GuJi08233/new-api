@@ -2334,6 +2334,50 @@ export const SuikaIcon = createGameIcon('SuikaIcon', (id) => (
   </>
 ));
 
+// 47. 纸牌接龙：绿绒牌桌与金边扇形牌组
+export const SolitaireIcon = createGameIcon('SolitaireIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}felt`} x2='0.6' y2='1'>
+        <stop stopColor='#23ba87' />
+        <stop offset='1' stopColor='#035343' />
+      </linearGradient>
+      <linearGradient id={`${id}rim`} x2='0.45' y2='1'>
+        <stop stopColor='#fff6bc' />
+        <stop offset='1' stopColor='#df9c32' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}felt)`} />
+    <g stroke={`url(#${id}rim)`} strokeWidth='1.15'>
+      <g transform='rotate(-20 15 24)'>
+        <rect x='6' y='7' width='12.5' height='18' rx='2' fill='#193964' />
+        <path d='m12 10-4 6 4 6 4-6z' />
+      </g>
+      <rect x='10' y='5' width='13' height='20' rx='2' fill='#fffdf2' />
+    </g>
+    <path d='m14 7-2.3 3.2 2.3 3.2 2.3-3.2Z' fill='#de2545' />
+    <g transform='rotate(17 18 21)'>
+      <rect
+        x='14'
+        y='8'
+        width='13.5'
+        height='19'
+        rx='2'
+        fill='white'
+        stroke={`url(#${id}rim)`}
+      />
+      <path
+        d='M20.8 12.7c-1.6 2.3-4.7 4.1-4.7 6.1 0 2.4 2.6 3.2 4.2 1.4l-1.3 2.7h3.6l-1.3-2.7c1.6 1.8 4.2 1 4.2-1.4 0-2-3.1-3.8-4.7-6.1Z'
+        fill='#152a44'
+      />
+    </g>
+    <path
+      d='m6 3 .85 2.35L9 6.2l-2.15.8L6 9.3 5.2 7 3 6.2l2.2-.85Z'
+      fill='#fff7bc'
+    />
+  </>
+));
+
 // 47. 方块大作战：薄荷绿与紫晶积木，金色消行光带
 export const BlockBlastIcon = createGameIcon('BlockBlastIcon', (id) => (
   <>
@@ -2507,4 +2551,5 @@ export const BESPOKE_GAME_ICONS = {
   jackpot: JackpotIcon,
   dino: DinoIcon,
   klotski: KlotskiIcon,
+  solitaire: SolitaireIcon,
 };
