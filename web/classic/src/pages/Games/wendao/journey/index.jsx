@@ -21,6 +21,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -133,6 +134,10 @@ const JourneyPage = () => {
   const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
   const arms = worldState?.duelBook?.arms ?? hero?.arms ?? null;
+  const gearHero = useMemo(
+    () => (arms && arms !== hero?.arms ? { ...hero, arms } : hero),
+    [arms, hero],
+  );
   // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
   const pendingWeek = useWendaoNow((now) =>
     Boolean(hero?.battle?.trial && hero.weekly?.ends <= now),
@@ -535,6 +540,31 @@ const JourneyPage = () => {
       triggerCelebrate,
     ],
   );
+
+  const handleGearPractice = useCallback((build, selection) => {
+    setWorkbenchTrial({ build, selection });
+    setPracticeSource('workbench');
+    setPracticeOpen(true);
+  }, []);
+
+  const handleGearGo = useCallback(
+    (target) => {
+      setSubSheet(null);
+      go?.({ part: 'journey', ...target });
+    },
+    [go],
+  );
+
+  const handleBuildGuideCave = useCallback(() => {
+    setBuildGuideOpen(false);
+    go?.({ part: 'cave', view: 'forge' });
+  }, [go]);
+
+  const handleBuildGuidePractice = useCallback(() => {
+    setBuildGuideOpen(false);
+    setPracticeSource('build-guide');
+    setPracticeOpen(true);
+  }, []);
 
   const clear = useCallback(
     (run) =>
@@ -1180,21 +1210,14 @@ const JourneyPage = () => {
           >
             <Gear
               info={info}
-              hero={arms && arms !== hero.arms ? { ...hero, arms } : hero}
+              hero={gearHero}
               res={heroState.res}
               busy={busy || armsBusy}
               act={act}
               onEquip={equipArms}
               initialSelection={workbenchTrial?.selection}
-              onPractice={(build, selection) => {
-                setWorkbenchTrial({ build, selection });
-                setPracticeSource('workbench');
-                setPracticeOpen(true);
-              }}
-              onGo={(target) => {
-                setSubSheet(null);
-                go?.({ part: 'journey', ...target });
-              }}
+              onPractice={handleGearPractice}
+              onGo={handleGearGo}
             />
           </PhoneSheet>
 
@@ -1233,15 +1256,8 @@ const JourneyPage = () => {
           >
             <BuildGuidePanel
               hero={hero}
-              onGoCave={() => {
-                setBuildGuideOpen(false);
-                go?.({ part: 'cave', view: 'forge' });
-              }}
-              onGoPractice={() => {
-                setBuildGuideOpen(false);
-                setPracticeSource('build-guide');
-                setPracticeOpen(true);
-              }}
+              onGoCave={handleBuildGuideCave}
+              onGoPractice={handleBuildGuidePractice}
             />
           </PhoneSheet>
           <PhoneSheet

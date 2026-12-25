@@ -1,4 +1,5 @@
 .wendao-almanac {
+  contain: layout style;
   display: grid;
   gap: 12px;
   margin: 16px 0;

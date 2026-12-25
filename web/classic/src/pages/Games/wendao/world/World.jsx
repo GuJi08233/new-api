@@ -310,6 +310,51 @@ const WorldPage = () => {
     [postHeroAction, gazetteDay],
   );
 
+  const onAtlasAction = useCallback(
+    (fields) => postHeroAction(fields, setAtlasError),
+    [postHeroAction],
+  );
+
+  const onDivinationAction = useCallback(
+    (fields) => postHeroAction(fields, setDivinationError),
+    [postHeroAction],
+  );
+
+  const onTreasureAction = useCallback(
+    (fields) => postHeroAction(fields, setTreasureError),
+    [postHeroAction],
+  );
+
+  const onTideResolve = useCallback(
+    (option) =>
+      postHeroAction(
+        {
+          action: 'resolve_tide_encounter',
+          option,
+          day: hero?.tide?.day,
+          encounter_key: hero?.tide?.encounter?.key,
+        },
+        setTideError,
+      ),
+    [hero?.tide?.day, hero?.tide?.encounter?.key, postHeroAction],
+  );
+
+  const regionIds = REGION_IDS.includes('guixu')
+    ? REGION_IDS
+    : [...REGION_IDS, 'guixu'];
+  const openActivity = useCallback(
+    (view, targetRegion) => {
+      if (targetRegion != null) {
+        setRegion(
+          Math.max(0, Math.min(regionIds.length - 1, Number(targetRegion))),
+        );
+      }
+      setError('');
+      setActiveView(view);
+    },
+    [regionIds.length],
+  );
+
   const idleAction = async (kind, fields) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -412,9 +457,6 @@ const WorldPage = () => {
     );
   }
 
-  const regionIds = REGION_IDS.includes('guixu')
-    ? REGION_IDS
-    : [...REGION_IDS, 'guixu'];
   const regions = {
     guixu: {
       name: t('归墟海'),
@@ -562,16 +604,6 @@ const WorldPage = () => {
     (nid) => (heroNodes[nid]?.clears || 0) > 0,
   ).length;
 
-  const openActivity = (view, targetRegion) => {
-    if (targetRegion != null) {
-      setRegion(
-        Math.max(0, Math.min(regionIds.length - 1, Number(targetRegion))),
-      );
-    }
-    setError('');
-    setActiveView(view);
-  };
-
   return (
     <WendaoLayout className='dg-page'>
       <TideBanner
@@ -579,24 +611,14 @@ const WorldPage = () => {
         res={heroState?.res}
         busy={busy}
         error={tideError}
-        onResolve={(option) =>
-          postHeroAction(
-            {
-              action: 'resolve_tide_encounter',
-              option,
-              day: hero.tide.day,
-              encounter_key: hero.tide.encounter.key,
-            },
-            setTideError,
-          )
-        }
+        onResolve={onTideResolve}
       />
       <DailyDivinationCard
         divination={hero.divination}
         stone={heroState.res?.stone ?? 0}
         busy={busy || Boolean(hero.battle)}
         error={divinationError}
-        onAction={(fields) => postHeroAction(fields, setDivinationError)}
+        onAction={onDivinationAction}
       />
       <FolkloreGazetteCard
         gazette={hero.gazette}
@@ -610,7 +632,7 @@ const WorldPage = () => {
         stone={heroState.res?.stone ?? 0}
         busy={busy || Boolean(hero.battle)}
         error={treasureError}
-        onAction={(fields) => postHeroAction(fields, setTreasureError)}
+        onAction={onTreasureAction}
       />
       <CurioBoxCard
         box={hero.curio_box}
@@ -1116,7 +1138,7 @@ const WorldPage = () => {
             region={travelRegion ?? loot?.region ?? here}
             busy={busy || Boolean(hero.battle)}
             error={atlasError}
-            onAction={(fields) => postHeroAction(fields, setAtlasError)}
+            onAction={onAtlasAction}
           />
           {error && <div className='df-error'>{error}</div>}
         </div>

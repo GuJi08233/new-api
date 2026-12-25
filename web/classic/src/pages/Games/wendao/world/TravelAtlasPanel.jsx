@@ -114,7 +114,7 @@ function AtlasPage({ page, name, busy, onAction }) {
   );
 }
 
-export default function TravelAtlasPanel({
+const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
   atlas,
   region,
   busy,
@@ -179,4 +179,6 @@ export default function TravelAtlasPanel({
       </div>
     </section>
   );
-}
+});
+
+export default TravelAtlasPanel;

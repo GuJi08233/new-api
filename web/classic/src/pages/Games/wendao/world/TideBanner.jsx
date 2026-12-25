@@ -249,7 +249,13 @@ function formatCostChips(cost, text, t) {
   return chips;
 }
 
-const TideBanner = ({ tide, res, busy = false, error = '', onResolve }) => {
+const TideBanner = React.memo(function TideBanner({
+  tide,
+  res,
+  busy = false,
+  error = '',
+  onResolve,
+}) {
   const { t } = useTranslation();
   const text = useSectText();
   const [expanded, setExpanded] = useState(() => !tide?.done);
@@ -397,6 +403,6 @@ const TideBanner = ({ tide, res, busy = false, error = '', onResolve }) => {
       )}
     </section>
   );
-};
+});
 
 export default TideBanner;

@@ -97,7 +97,7 @@ const formatModTags = (mods, t) => {
 };
 
 // 本命法器(四槽位 + 五行套装 + 行囊) + 旧法宝祭炼与丹符；出战武器另在世界配置。
-const Gear = ({
+const Gear = React.memo(function Gear({
   info,
   hero,
   res,
@@ -108,7 +108,7 @@ const Gear = ({
   onEquip,
   onPractice,
   initialSelection,
-}) => {
+}) {
   const { t } = useTranslation();
   const text = useDungeonText();
   const shell = useContext(WendaoContext);
@@ -971,6 +971,6 @@ const Gear = ({
       )}
     </div>
   );
-};
+});
 
 export default Gear;

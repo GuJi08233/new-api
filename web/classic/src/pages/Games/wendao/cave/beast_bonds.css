@@ -1,4 +1,5 @@
 .beast-bonds-panel {
+  contain: layout style;
   display: flex;
   flex-direction: column;
   gap: 8px;

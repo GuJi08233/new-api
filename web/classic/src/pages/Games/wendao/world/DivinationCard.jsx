@@ -64,7 +64,7 @@ const lotCup = (
   </svg>
 );
 
-export default function DailyDivinationCard({
+const DailyDivinationCard = React.memo(function DailyDivinationCard({
   divination,
   stone,
   busy = false,
@@ -145,4 +145,6 @@ export default function DailyDivinationCard({
       </div>
     </section>
   );
-}
+});
+
+export default DailyDivinationCard;

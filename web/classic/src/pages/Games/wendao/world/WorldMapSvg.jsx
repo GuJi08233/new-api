@@ -51,7 +51,7 @@ const ROUTE_PAIRS = [
 const SNOW_DOTS = scatter(24, 17, 240, 108);
 const RIFT_DOTS = scatter(16, 91, 160, 96);
 
-const WorldMapSvg = ({
+const WorldMapSvg = React.memo(function WorldMapSvg({
   selected,
   open = [],
   bounties = [],
@@ -62,7 +62,7 @@ const WorldMapSvg = ({
   sects = {},
   onSelect,
   onOpenActivity,
-}) => {
+}) {
   const { t } = useTranslation();
   const regionIds = REGION_IDS.includes('guixu')
     ? REGION_IDS
@@ -527,6 +527,6 @@ const WorldMapSvg = ({
       </div>
     </div>
   );
-};
+});
 
 export default WorldMapSvg;

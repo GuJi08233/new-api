@@ -63,7 +63,7 @@ const ROOM_ICONS = {
 };
 
 // 洞府的屋子：等级、现在的效果、下一级的效果与花费。等级受主角境界限制(room_cap)，到顶或境界不够时提示原因。
-const Rooms = ({ info, hero, res, busy, act }) => {
+const Rooms = React.memo(function Rooms({ info, hero, res, busy, act }) {
   const { t } = useTranslation();
   const rooms = getRoomText(t);
   const cave = info.cave;
@@ -124,7 +124,7 @@ const Rooms = ({ info, hero, res, busy, act }) => {
       })}
     </div>
   );
-};
+});
 
 const VALID_VIEWS = new Set([
   'rooms',
@@ -151,7 +151,13 @@ const getCaveThemeMeta = (t) => ({
 });
 
 // 洞天画境：5 套水墨洞府主题切换条。每解锁 1 套非默认主题，灵脉聚宝盆产率永久 +3%（最高 +12%），零游戏币。
-const CaveSanctumBar = ({ info, hero, res, busy, act }) => {
+const CaveSanctumBar = React.memo(function CaveSanctumBar({
+  info,
+  hero,
+  res,
+  busy,
+  act,
+}) {
   const { t } = useTranslation();
   const sectText = useSectText();
   const themeMeta = getCaveThemeMeta(t);
@@ -282,7 +288,7 @@ const CaveSanctumBar = ({ info, hero, res, busy, act }) => {
       </div>
     </section>
   );
-};
+});
 
 // 灵脉聚宝盆：洞府屋子总等级达到 4 级后自动凝聚灵石、灵草、玄铁与器魂（上限 24 小时），不发游戏币。
 const SpiritBasinCard = ({ basin, now: nowProp, busy, act }) => {

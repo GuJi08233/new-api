@@ -2,9 +2,9 @@
 Copyright (C) 2025 QuantumNous
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -64,7 +64,13 @@ const milestoneLabel = (key, t) =>
     defaultValue: key,
   });
 
-const GardenAlmanacPanel = ({ sect, almanac, busy = false, act, onClaim }) => {
+const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
+  sect,
+  almanac,
+  busy = false,
+  act,
+  onClaim,
+}) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const data = almanac || sect?.garden_almanac || sect?.garden?.almanac || {};
@@ -194,6 +200,6 @@ const GardenAlmanacPanel = ({ sect, almanac, busy = false, act, onClaim }) => {
       )}
     </section>
   );
-};
+});
 
 export default GardenAlmanacPanel;

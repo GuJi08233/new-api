@@ -2900,6 +2900,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 
 /* ---------- 今日天象 · 天地灵潮与山河奇遇 ---------- */
 .wd-tide-banner {
+  contain: layout style;
   --wd-tide-accent: var(--wd-acc-violet);
   --wd-tide-soft: color-mix(in srgb, var(--wd-acc-violet) 12%, transparent);
   display: flex;

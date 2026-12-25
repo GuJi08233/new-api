@@ -21,7 +21,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import './treasure_pavilion.css';
 
-export default function TreasurePavilion({
+const TreasurePavilion = React.memo(function TreasurePavilion({
   shop,
   stone = 0,
   busy = false,
@@ -119,4 +119,6 @@ export default function TreasurePavilion({
       </div>
     </details>
   );
-}
+});
+
+export default TreasurePavilion;

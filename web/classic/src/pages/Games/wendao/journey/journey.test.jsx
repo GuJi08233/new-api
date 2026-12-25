@@ -1047,6 +1047,45 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     ).toHaveLength(0);
   });
 
+  test('法宝抽屉保活期间分别更新出战配置、主角评分和器室跳转', async () => {
+    const store = makeStore();
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    act(() => byId('journey-action-gear').props.onClick());
+    act(() => byId('workbench-toggle').props.onClick());
+    expect(byId('workbench-weapon-0').props.value).toBe('sword');
+
+    const arms = {
+      weapons: ['sword', 'fan'],
+      skills: ['nova'],
+      loadout: { weapons: ['fan'], skill: 'nova' },
+    };
+    const equipped = {
+      ...store,
+      worldState: { ...store.worldState, duelBook: { arms } },
+    };
+    act(() => rendered.update(wrap(equipped, <Journey />)));
+    expect(byId('workbench-weapon-0').props.value).toBe('fan');
+    expect(byId('workbench-skill').props.value).toBe('nova');
+
+    const hero = { ...store.heroState.hero, gear_rating: { score: 86 } };
+    const updated = { ...equipped, heroState: { ...store.heroState, hero } };
+    act(() => rendered.update(wrap(updated, <Journey />)));
+    expect(byId('gear-rating-score').children).toEqual(['86']);
+    expect(byId('workbench-weapon-0').props.value).toBe('fan');
+
+    const go = mock(() => {});
+    act(() => rendered.update(wrap({ ...updated, go }, <Journey />)));
+    const forge = rendered.root
+      .findAllByType('button')
+      .find((button) => button.props.children === '去器室锻造');
+    act(() => forge.props.onClick());
+    expect(go).toHaveBeenCalledWith({ part: 'cave', view: 'forge' });
+    expect(store.go).not.toHaveBeenCalled();
+  });
+
   test('Collection 使用壳内 useWendaoConfirm 拆解/丢掉功法，Gear 跳往洞府器室主标签', async () => {
     const store = makeStore();
     const actFn = mock(() => Promise.resolve({ ok: true }));

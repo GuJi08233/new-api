@@ -135,7 +135,14 @@ const renderPips = (level, maxLevel) =>
   );
 
 // 奇经八脉星图面板：水墨星盘交互、单脉贯通与散功重修(返还全部器魂)。
-const MeridianPanel = ({ info, hero, res, pills, busy, act }) => {
+const MeridianPanel = React.memo(function MeridianPanel({
+  info,
+  hero,
+  res,
+  pills,
+  busy,
+  act,
+}) {
   const { t } = useTranslation();
   const sectText = useSectText();
   const confirm = useWendaoConfirm();
@@ -557,6 +564,6 @@ const MeridianPanel = ({ info, hero, res, pills, busy, act }) => {
       </div>
     </div>
   );
-};
+});
 
 export default MeridianPanel;

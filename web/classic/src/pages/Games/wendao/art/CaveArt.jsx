@@ -410,7 +410,10 @@ const ThemeAtmosphere = ({ theme, palette }) => {
   );
 };
 
-const CaveArt = ({ levels = {}, theme = 'qinglan' }) => {
+const CaveArt = React.memo(function CaveArt({
+  levels = {},
+  theme = 'qinglan',
+}) {
   const activeTheme = THEME_PALETTES[theme] ? theme : 'qinglan';
   const palette = THEME_PALETTES[activeTheme];
   const total = Object.values(levels).reduce((sum, n) => sum + (n || 0), 0);
@@ -487,6 +490,6 @@ const CaveArt = ({ levels = {}, theme = 'qinglan' }) => {
       ))}
     </svg>
   );
-};
+});
 
 export default CaveArt;

@@ -1,4 +1,5 @@
 .gear-rating-card {
+  contain: layout style;
   display: grid;
   gap: 0.7rem;
   padding: 1rem;

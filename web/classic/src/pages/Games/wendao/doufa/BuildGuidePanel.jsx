@@ -23,7 +23,11 @@ import { useTranslation } from 'react-i18next';
 import { evaluateBuildArchetypes } from './build_guide';
 import './build_guide.css';
 
-const BuildGuidePanel = ({ hero, onGoCave, onGoPractice }) => {
+const BuildGuidePanel = React.memo(function BuildGuidePanel({
+  hero,
+  onGoCave,
+  onGoPractice,
+}) {
   const { t } = useTranslation();
   const evaluations = useMemo(() => evaluateBuildArchetypes(hero), [hero]);
   const recommended =
@@ -149,6 +153,6 @@ const BuildGuidePanel = ({ hero, onGoCave, onGoPractice }) => {
       </section>
     </div>
   );
-};
+});
 
 export default BuildGuidePanel;

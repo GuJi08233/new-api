@@ -1,4 +1,5 @@
 .wd-treasure {
+  contain: layout style;
   margin-bottom: 10px;
   border: 1px solid color-mix(in srgb, var(--wd-gold) 42%, var(--wd-line));
   border-radius: 12px;

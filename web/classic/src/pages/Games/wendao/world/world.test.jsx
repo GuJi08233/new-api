@@ -1360,19 +1360,43 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       },
     });
 
-    await act(async () => {
-      rendered = create(
-        <I18nextProvider i18n={i18n}>
-          <WendaoContext.Provider value={shell}>
-            <WendaoPanelContext.Provider
-              value={{ panelKey: 'world', isActive: true }}
-            >
-              <World />
-            </WendaoPanelContext.Provider>
-          </WendaoContext.Provider>
-        </I18nextProvider>,
+    const page = (state) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={state}>
+          <WendaoPanelContext.Provider
+            value={{ panelKey: 'world', isActive: true }}
+          >
+            <World />
+          </WendaoPanelContext.Provider>
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+
+    // 保活同一页，经历首次加载和跨日换签，提交时必须使用当前奇遇。
+    act(() => {
+      rendered = create(page({ ...shell, heroState: { loading: true } }));
+    });
+    expect(
+      rendered.root.findByProps({ className: 'wd-part-loading' }),
+    ).toBeDefined();
+    const previousTide = {
+      day: '2026-12-24',
+      tide: { key: 'alchemy_flame' },
+      encounter: { key: 'wandering_alchemist', choices: [] },
+    };
+    act(() => {
+      rendered.update(
+        page({
+          ...shell,
+          heroState: {
+            ...shell.heroState,
+            hero: { ...shell.heroState.hero, tide: previousTide },
+          },
+        }),
       );
     });
+    expect(nodeText(rendered.root)).toContain('游方丹师换火');
+    act(() => rendered.update(page(shell)));
 
     const banner = rendered.root.findByProps({
       'data-testid': 'world-tide-banner',
@@ -1420,19 +1444,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       },
     });
 
-    await act(async () => {
-      rendered.update(
-        <I18nextProvider i18n={i18n}>
-          <WendaoContext.Provider value={resolvedShell}>
-            <WendaoPanelContext.Provider
-              value={{ panelKey: 'world', isActive: true }}
-            >
-              <World />
-            </WendaoPanelContext.Provider>
-          </WendaoContext.Provider>
-        </I18nextProvider>,
-      );
-    });
+    act(() => rendered.update(page(resolvedShell)));
 
     expect(
       rendered.root.findByProps({ 'data-testid': 'world-tide-resolved' }),

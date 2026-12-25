@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { list, parse } from 'postcss';
 
 const games = join(import.meta.dir, '..');
@@ -38,6 +38,10 @@ function importsOf(file) {
     imports.set(file, parser.scanImports(code));
   }
   return imports.get(file);
+}
+
+function importsSemi(file) {
+  return importsOf(file).some(({ path }) => isSemi(path));
 }
 
 test('Round 9–19 轻量组件不直接引入 Semi UI', () => {
@@ -96,14 +100,17 @@ test('Round 9–19 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/PatrolBountyCard.jsx',
   ];
-  const leaks = components.filter((file) =>
-    importsOf(file).some(({ path }) => isSemi(path)),
-  );
-  expect(leaks).toEqual([]);
+  expect(components.filter(importsSemi)).toEqual([]);
 });
 
-// 静态依赖可能跨游戏目录或经过 Games/common。
-const sources = new Set(new Bun.Glob('**/*.{js,jsx}').scanSync({ cwd: games }));
+// 测试可能通过 Games/common/api → src/helpers 或 @/ 别名间接加载 Semi。
+const src = join(games, '../..');
+const sources = new Set(
+  Array.from(
+    new Bun.Glob('**/*.{js,jsx}').scanSync({ cwd: src, absolute: true }),
+    (file) => relative(games, file),
+  ),
+);
 
 // 静态导入和再导出会先于 mock.module 执行。沿本地依赖追到 Semi，遇到动态 import() 即停。
 function semiImportChain(file, seen = new Set()) {
@@ -114,9 +121,7 @@ function semiImportChain(file, seen = new Set()) {
     if (isSemi(path)) return [file, path];
     let base;
     if (path.startsWith('.')) base = join(dirname(file), path);
-    else if (path === '@/pages/Games') base = '.';
-    else if (path.startsWith('@/pages/Games/'))
-      base = path.slice('@/pages/Games/'.length);
+    else if (path.startsWith('@/')) base = join('../..', path.slice(2));
     else continue;
     const dependency = [
       base,
@@ -135,18 +140,20 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const tests = [...gameFiles('*.test.{js,jsx}')];
   expect(tests.length).toBeGreaterThan(0);
   const leaks = [];
-  for (const file of [
-    ...tests,
-    'wendao/JourneyMemoirModal.jsx',
-    'wendao/CodexHubModal.jsx',
-  ]) {
+  for (const file of [...tests, 'wendao/CodexHubModal.jsx']) {
     const chain = semiImportChain(file);
     if (chain) leaks.push(chain.join(' → '));
   }
+  // journey_memoir.test.jsx 在动态加载弹窗之前已替换 helpers，静态测试入口不享有此例外。
+  const memoir = semiImportChain(
+    'wendao/JourneyMemoirModal.jsx',
+    new Set([join('../..', 'helpers/index.js')]),
+  );
+  if (memoir) leaks.push(memoir.join(' → '));
   expect(leaks).toEqual([]);
 });
 
-const infiniteCount = /(?<![\w-])infinite(?![\w-])/i;
+const infiniteCount = /(?<![\w'"-])infinite(?![\w'"-])/i;
 const reducedMotion = /\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i;
 const motionAllowed = /\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/i;
 
@@ -179,14 +186,18 @@ function unguardedAnimations(css, shell = false) {
       loops.push(decl);
     } else if (
       reduced &&
-      (/^none$/i.test(decl.value) ||
-        (prop.endsWith('-iteration-count') &&
-          /^\d+(?:\.\d+)?$/.test(decl.value)))
+      list
+        .comma(decl.value)
+        .every((part) =>
+          prop.endsWith('-iteration-count')
+            ? /^(?:\d+|\d*\.\d+)$/.test(part)
+            : /^none$/i.test(part),
+        )
     ) {
       overrides.push(decl);
     }
   });
-  const leaks = [];
+  const leaks = new Set();
   for (const loop of loops) {
     for (const selector of loop.parent.selectors) {
       const guarded = overrides.some((stop) => {
@@ -196,10 +207,10 @@ function unguardedAnimations(css, shell = false) {
         if (loop.important && !stop.important) return false;
         return stronger || stop.source.start.offset > loop.source.start.offset;
       });
-      if (!guarded) leaks.push(selector);
+      if (!guarded) leaks.add(selector);
     }
   }
-  return leaks;
+  return [...leaks];
 }
 
 test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () => {
@@ -210,15 +221,25 @@ test('减弱动效覆盖必须匹配循环选择器并在层叠中生效', () =>
     .early, .missing, .safe { animation: pulse 1s infinite }
     .strong { animation-iteration-count: infinite !important }
     .once { animation: infinite-pulse 1s }
+    .quoted { animation: "infinite" 1s }
+    .multiple { animation: pulse 1s infinite, blink 2s infinite }
+    .partial { animation: pulse 1s infinite, blink 2s infinite }
     @media (prefers-reduced-motion: no-preference) {
       .opt-in { animation: pulse 1s infinite }
     }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none }
       .safe, .strong { animation-iteration-count: 1 }
+      .multiple { animation-iteration-count: 1, 0 }
+      .partial { animation-iteration-count: 1, infinite }
     }
   `);
-  expect(unguardedAnimations(css)).toEqual(['.early', '.missing', '.strong']);
+  expect(unguardedAnimations(css)).toEqual([
+    '.early',
+    '.missing',
+    '.strong',
+    '.partial',
+  ]);
 });
 
 test('问道与宗门的无限动画逐项响应减弱动效或使用手机壳开关', () => {
@@ -247,7 +268,33 @@ test('问道与宗门的无限动画逐项响应减弱动效或使用手机壳�
   expect(leaks).toEqual([]);
 });
 
-test('游戏中心六款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+const lightweightGames = [
+  'towerdefense',
+  'spire',
+  'bubble',
+  'mahjong',
+  'freecell',
+  'survivor',
+  'spider',
+  'spellingbee',
+  'colorlines',
+  'bridges',
+  'hex2048',
+  'kenken',
+  'pegball',
+  'shisen',
+  'slitherlink',
+];
+
+test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) => {
+  const files = [...gameFiles('*.{js,jsx}', game)].filter(
+    (file) => !file.endsWith('.test.js') && !file.endsWith('.test.jsx'),
+  );
+  expect(files.length).toBeGreaterThan(0);
+  expect(files.filter(importsSemi)).toEqual([]);
+});
+
+test('游戏中心二十一款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   for (const game of [
     'suika',
@@ -256,6 +303,7 @@ test('游戏中心六款小游戏的无 DOM 测试隔离 Semi UI，无限动画�
     'triplematch',
     'solitaire',
     'wordle',
+    ...lightweightGames,
   ]) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

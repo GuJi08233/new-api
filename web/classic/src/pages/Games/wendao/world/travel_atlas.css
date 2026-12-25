@@ -1,4 +1,5 @@
 .wd-atlas {
+  contain: layout style;
   margin-top: 10px;
   border: 1px solid var(--wd-line-2);
   border-radius: 10px;

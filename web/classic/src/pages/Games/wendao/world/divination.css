@@ -1,4 +1,5 @@
 .wd-divination {
+  contain: layout style;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;

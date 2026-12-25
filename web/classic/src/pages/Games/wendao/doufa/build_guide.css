@@ -1,4 +1,5 @@
 .wd-build-guide {
+  contain: layout style;
   --build-red: var(--wd-red, #a94738);
   --build-ink: var(--wd-ink, #2c2723);
   --build-muted: var(--wd-ink-2, #766b62);

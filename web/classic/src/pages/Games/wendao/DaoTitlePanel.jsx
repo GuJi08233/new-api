@@ -62,7 +62,12 @@ export const DaoTitleSeal = ({ id }) => (
   </svg>
 );
 
-const DaoTitlePanel = ({ titles, activeTitle, onEquip, busy = false }) => {
+const DaoTitlePanel = React.memo(function DaoTitlePanel({
+  titles,
+  activeTitle,
+  onEquip,
+  busy = false,
+}) {
   const { t } = useTranslation();
   const seals = titles?.filter(({ id }) => isDaoTitle(id));
   if (!seals?.length) return null;
@@ -120,6 +125,6 @@ const DaoTitlePanel = ({ titles, activeTitle, onEquip, busy = false }) => {
       </div>
     </details>
   );
-};
+});
 
 export default DaoTitlePanel;
