@@ -146,7 +146,11 @@ func sectAllianceBaseView(userId int, at time.Time) gin.H {
 		"assist_reward":   wendao.AllianceAssistReward,
 		"assist_funds":    wendao.AllianceAssistFunds,
 	}
-	return gin.H{"rules": rules, "self": userId, "day": model.GameCenterDay(at), "week": sectAllianceWeekAt(at)}
+	week := sectAllianceWeekAt(at)
+	return gin.H{
+		"rules": rules, "self": userId, "day": model.GameCenterDay(at), "week": week,
+		"bounty_week": week, "bounties": []wendao.AllianceBounty{}, "bounty_active": false,
+	}
 }
 
 // sectAllianceView 是仙盟页：自己所在的仙盟(成员、周 Boss、升级要的盟资)，没有入盟时列出现有的仙盟。
@@ -305,6 +309,9 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	view["names"] = names
 	view["boss"] = boss
 	view["array"] = report.Array(myAttacks)
+	bounties := alliance.WeeklyBounties(serverWeek)
+	view["bounties"] = save.Sect.AllianceBounties(serverWeek, bounties, member.UserId)
+	view["bounty_active"] = bounties.Active(member.UserId)
 	view["cap"] = wendao.AllianceCap(alliance.Level)
 	view["upgrade_cost"] = wendao.AllianceUpgradeFunds(alliance.Level)
 	view["assist_used"] = assistUsed
@@ -462,24 +469,25 @@ func donateSectAlliance(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
 	// 收据与捐献在同一个事务里：网络断了重发同一次捐献时不会再捐一份。
-	_, err = model.DonateSectAlliance(c.GetInt("id"), func(data string) (string, int64, error) {
-		var funds int64
-		updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
-			if err := save.Admit(req.RequestId, sum, now); err != nil {
+	_, err = model.DonateSectAlliance(c.GetInt("id"), sectAllianceNow, sectAllianceBoss,
+		func(data string, at model.SectAllianceTime) (string, int64, error) {
+			now := at.Now
+			var funds int64
+			updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+				if err := save.Admit(req.RequestId, sum, now); err != nil {
+					return err
+				}
+				if save.Sect == nil {
+					return wendao.ErrUnavailable
+				}
+				save.Sect.Tick(now)
+				var err error
+				funds, err = save.Sect.Donate(req.Cost)
 				return err
-			}
-			if save.Sect == nil {
-				return wendao.ErrUnavailable
-			}
-			save.Sect.Tick(now)
-			var err error
-			funds, err = save.Sect.Donate(req.Cost)
-			return err
+			})
+			return updated, funds, err
 		})
-		return updated, funds, err
-	})
 	if errors.Is(err, wendao.ErrReplayed) {
 		respondSectAlliance(c, gin.H{"replayed": true})
 		return
@@ -514,22 +522,23 @@ func assistSectAlliance(c *gin.Context) {
 		return
 	}
 	var evs []wendao.Ev
-	_, err = model.AssistSectAlliance(userId, req.TargetUserId, wendao.AllianceAssistFunds, wendao.AllianceAssistContrib, func(data string) (string, error) {
-		at := wendaoNow()
-		now, day := at.Unix(), model.GameCenterDay(at)
-		return wendao.UpdateSave(data, func(save *wendao.Save) error {
-			if err := save.Admit(req.RequestId, sum, now); err != nil {
-				return err
-			}
-			if save.Sect == nil || !save.Sect.IsFounded() {
-				return wendao.ErrUnavailable
-			}
-			save.Sect.Tick(now)
-			var assistErr error
-			evs, assistErr = save.Sect.AssistAllianceMember(req.TargetUserId, day)
-			return assistErr
+	_, err = model.AssistSectAlliance(userId, req.TargetUserId,
+		wendao.AllianceAssistFunds, wendao.AllianceAssistContrib, sectAllianceNow, sectAllianceBoss,
+		func(data string, at model.SectAllianceTime) (string, error) {
+			now, day := at.Now, at.Day
+			return wendao.UpdateSave(data, func(save *wendao.Save) error {
+				if err := save.Admit(req.RequestId, sum, now); err != nil {
+					return err
+				}
+				if save.Sect == nil || !save.Sect.IsFounded() {
+					return wendao.ErrUnavailable
+				}
+				save.Sect.Tick(now)
+				var assistErr error
+				evs, assistErr = save.Sect.AssistAllianceMember(req.TargetUserId, day)
+				return assistErr
+			})
 		})
-	})
 	if errors.Is(err, wendao.ErrReplayed) {
 		respondSectAlliance(c, gin.H{"replayed": true, "events": []wendao.Ev{}, "assisted_user_id": req.TargetUserId})
 		return
@@ -788,4 +797,60 @@ func claimSectAlliance(c *gin.Context) {
 		evs = []wendao.Ev{}
 	}
 	respondSectAlliance(c, gin.H{"events": evs})
+}
+
+// claimSectAllianceBounty 领取一档或全部已达标的周悬赏。请求收据先于周次校验，跨周重试也不会误领新一周的奖励。
+func claimSectAllianceBounty(c *gin.Context) {
+	if !requireGameEnabled(c, wendaoGame) {
+		return
+	}
+	var req struct {
+		BountyIndex  *int   `json:"bounty_index"`
+		ExpectedWeek string `json:"expected_week"`
+		RequestId    string `json:"request_id,omitempty"`
+	}
+	if decodeGameRequest(c, &req) != nil || req.BountyIndex == nil || *req.BountyIndex < -1 ||
+		*req.BountyIndex >= wendao.AllianceBountyCount || req.ExpectedWeek == "" || strings.TrimSpace(req.RequestId) == "" {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	requestId := req.RequestId
+	req.RequestId = ""
+	sum, err := wendaoRequestSum("alliance_bounty_claim", req)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	userId := c.GetInt("id")
+	var evs []wendao.Ev
+	var contribution int64
+	err = model.ClaimSectAllianceBounty(userId, func(data string, alliance *model.SectAlliance) (string, int64, error) {
+		at := sectAllianceNow()
+		updated, err := wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(requestId, sum, at.Now); err != nil {
+				return err
+			}
+			if at.Week != req.ExpectedWeek || at.Week < alliance.Week {
+				return wendao.ErrStaleState
+			}
+			if save.Sect == nil || !save.Sect.IsFounded() {
+				return wendao.ErrUnavailable
+			}
+			save.Sect.Tick(at.Now)
+			var claimErr error
+			contribution, evs, claimErr = save.Sect.ClaimAllianceBounty(
+				at.Week, alliance.WeeklyBounties(at.Week), userId, *req.BountyIndex, requestId)
+			return claimErr
+		})
+		return updated, contribution, err
+	})
+	if errors.Is(err, wendao.ErrReplayed) {
+		respondSectAlliance(c, gin.H{"replayed": true, "events": []wendao.Ev{}})
+		return
+	}
+	if err != nil {
+		respondAllianceError(c, err)
+		return
+	}
+	respondSectAlliance(c, gin.H{"events": evs, "bounty_contribution": contribution})
 }

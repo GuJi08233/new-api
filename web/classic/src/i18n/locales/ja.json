@@ -12284,6 +12284,23 @@
     "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "出発時の秘伝書効果：修為 +{{cult}}% · 成功率 +{{mission}}% · 負傷時間 -{{injury}}%",
     "消耗护命符半血重开": "護命符を使って半分の体力で再開",
     "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "退路がありません。護命符を消費してこの部屋を体力半分で再開するか、今回を放棄して現在の階数で精算できます。",
-    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "この戦闘部屋は発行済みで退路もありませんが、護命符を持っています。体力半分で再開するか、今回を放棄して現在の階数で精算できます。"
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "この戦闘部屋は発行済みで退路もありませんが、護命符を持っています。体力半分で再開するか、今回を放棄して現在の階数で精算できます。",
+    "wendao.allianceBounty.title": "仙盟の週間協力依頼",
+    "wendao.allianceBounty.donate": "奉納の盛り",
+    "wendao.allianceBounty.assist": "仲間の支え合い",
+    "wendao.allianceBounty.attack": "力を合わせて退魔",
+    "wendao.allianceBounty.donations": "仙盟全体の寄付回数",
+    "wendao.allianceBounty.assists": "霊気加勢の合計回数",
+    "wendao.allianceBounty.attacks": "妖王への攻撃回数",
+    "wendao.allianceBounty.refresh": "依頼の進捗を更新",
+    "wendao.allianceBounty.claimAll": "まとめて受け取る",
+    "wendao.allianceBounty.empty": "今週の依頼はありません",
+    "wendao.allianceBounty.weeklyLimit": "各依頼の報酬は、仙盟を移っても週に一度だけ受け取れます。",
+    "wendao.allianceBounty.participate": "今週この仙盟で寄付、仲間への霊気加勢、妖王への攻撃のいずれかを一度行うと、達成した依頼の報酬を受け取れます。",
+    "wendao.allianceBounty.completed": "達成済み",
+    "wendao.allianceBounty.ongoing": "進行中です",
+    "wendao.allianceBounty.contribution": "貢献度 +{{n}}",
+    "wendao.allianceBounty.claimed": "受領済み",
+    "wendao.allianceBounty.claim": "受け取る"
   }
 }

@@ -12324,6 +12324,23 @@
     "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Bonus des manuels au départ : cultivation +{{cult}} % · chances de réussite +{{mission}} % · durée des blessures -{{injury}} %",
     "消耗护命符半血重开": "Utiliser le talisman pour recommencer à mi-vie",
     "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "Il ne reste plus de retraite. Confirmez pour consommer le talisman et recommencer cette salle à mi-vie, ou abandonnez la partie et réglez au niveau actuel.",
-    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Cette salle de combat est ouverte et il ne reste aucune retraite, mais vous avez un talisman. Consommez-le pour recommencer à mi-vie, ou abandonnez la partie et réglez au niveau actuel."
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Cette salle de combat est ouverte et il ne reste aucune retraite, mais vous avez un talisman. Consommez-le pour recommencer à mi-vie, ou abandonnez la partie et réglez au niveau actuel.",
+    "wendao.allianceBounty.title": "Primes hebdomadaires de l’alliance",
+    "wendao.allianceBounty.donate": "Offrandes généreuses",
+    "wendao.allianceBounty.assist": "Entraide",
+    "wendao.allianceBounty.attack": "Unis contre le mal",
+    "wendao.allianceBounty.donations": "Dons de l’alliance",
+    "wendao.allianceBounty.assists": "Soutiens de Qi",
+    "wendao.allianceBounty.attacks": "Attaques contre le boss",
+    "wendao.allianceBounty.refresh": "Actualiser la progression des primes",
+    "wendao.allianceBounty.claimAll": "Tout récupérer",
+    "wendao.allianceBounty.empty": "Aucune prime cette semaine",
+    "wendao.allianceBounty.weeklyLimit": "Chaque prime peut être récupérée une fois par semaine, même si vous changez d’alliance.",
+    "wendao.allianceBounty.participate": "Cette semaine, faites un don, aidez un membre ou attaquez le boss dans cette alliance pour récupérer les primes atteintes.",
+    "wendao.allianceBounty.completed": "Objectif atteint",
+    "wendao.allianceBounty.ongoing": "En cours",
+    "wendao.allianceBounty.contribution": "Contribution +{{n}}",
+    "wendao.allianceBounty.claimed": "Récupérée",
+    "wendao.allianceBounty.claim": "Récupérer"
   }
 }

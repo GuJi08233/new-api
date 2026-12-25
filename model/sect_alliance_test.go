@@ -54,7 +54,7 @@ func TestSectAllianceTransactions(t *testing.T) {
 	assert.ErrorIs(t, JoinSectAlliance(late, alliance.Id, week, testAllianceBoss, func(int) int { return 2 }, nil), ErrSectAllianceFull)
 	assert.ErrorIs(t, JoinSectAlliance(member, alliance.Id, week, testAllianceBoss, func(int) int { return 9 }, nil), ErrSectAllianceJoined)
 
-	_, err = DonateSectAlliance(member, func(string) (string, int64, error) { return "donated", 50, nil })
+	_, err = DonateSectAlliance(member, fixedSectAlliancePeriod(day, week), testAllianceBoss, func(string, SectAllianceTime) (string, int64, error) { return "donated", 50, nil })
 	require.NoError(t, err)
 	_, err = UpgradeSectAlliance(member, nil, nil, func(int) int64 { return 10 })
 	assert.ErrorIs(t, err, ErrSectAllianceNotLeader)
@@ -141,12 +141,14 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	conn.SetMaxOpenConns(1)
 	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 
-	// 在独立内存库中还原无 boss_log 的旧表，验证加列和再次启动均保留原行。
+	// 在独立内存库中还原无周战报和悬赏的旧表，验证加列和再次启动均保留原行。
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	before := SectAlliance{Name: "旧盟", Week: "2026-W44", LeaderId: 12, Members: 2, BossHp: 40, BossMaxHp: 100, BossStageMask: 3}
 	require.NoError(t, db.Create(&before).Error)
 	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BossLog"))
 	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BossLog"))
+	require.NoError(t, db.Migrator().DropColumn(&SectAlliance{}, "BountyState"))
+	require.False(t, db.Migrator().HasColumn(&SectAlliance{}, "BountyState"))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var after SectAlliance
 	require.NoError(t, db.First(&after, before.Id).Error)
@@ -154,6 +156,7 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	var log wendao.AllianceBossLog
 	log.RecordAttack(12, "青云", 60, 1793000000, false)
 	require.NoError(t, after.setBossLog(log))
+	require.NoError(t, after.recordBounty(wendao.AllianceBountyAttack, 12))
 	require.NoError(t, saveAlliance(db, &after))
 	require.NoError(t, db.AutoMigrate(&SectAlliance{}))
 	var restarted SectAlliance
@@ -161,6 +164,9 @@ func TestSectAllianceBossLogMigration(t *testing.T) {
 	loaded, err := restarted.WeeklyBossLog(before.Week, nil)
 	require.NoError(t, err)
 	assert.Equal(t, log, loaded)
+	bounties := restarted.WeeklyBounties(before.Week)
+	assert.Equal(t, 1, bounties.Progress[wendao.AllianceBountyAttack])
+	assert.True(t, bounties.Active(12))
 }
 
 func TestSectAllianceLegacyWeeklyReport(t *testing.T) {
@@ -581,5 +587,30 @@ func TestVaultConcurrentLastPurchase(t *testing.T) {
 			assert.Equal(t, int64(320-50*want["vault_qi"]), member.Contribution)
 			assert.Len(t, save.Receipts, len(want))
 		})
+	}
+}
+
+func TestSectAllianceBountyInvalidState(t *testing.T) {
+	// 语法错误、缺档、计数越界或虚假的参与名单均不能让旧进度变成可领奖励。
+	for _, raw := range []string{
+		"", "null", "{}", `{"progress":[6,0,0],`,
+		`{"progress":[6,"bad",0],"contributors":[12]}`,
+		`{"progress":[6],"contributors":[12]}`,
+		`{"progress":[6,0,0,0],"contributors":[12]}`,
+		`{"progress":[6,null,0],"contributors":[12]}`,
+		`{"progress":[6,-1,0],"contributors":[12]}`,
+		`{"progress":[9223372036854775807,0,0],"contributors":[12]}`,
+		`{"progress":[6,0,0],"contributors":[]}`,
+		`{"progress":[6,0,0],"contributors":[12,0]}`,
+		`{"progress":[6,0,0],"contributors":[12,12]}`,
+		`{"progress":[1,0,0],"contributors":[12,13]}`,
+	} {
+		alliance := SectAlliance{Week: "2027-W01", BountyState: raw}
+		assert.Zero(t, alliance.WeeklyBounties(alliance.Week), "raw=%s", raw)
+		require.NoError(t, alliance.recordBounty(wendao.AllianceBountyDonate, 13))
+		recovered := alliance.WeeklyBounties(alliance.Week)
+		assert.Equal(t, [3]int{1, 0, 0}, recovered.Progress, "raw=%s", raw)
+		assert.False(t, recovered.Active(12), "raw=%s", raw)
+		assert.True(t, recovered.Active(13), "raw=%s", raw)
 	}
 }

@@ -31,6 +31,7 @@ import { useWendao } from '../wendao/store';
 import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
+import AllianceBountyPanel from './AllianceBountyPanel';
 
 // 没有入盟时：建一个仙盟，或者加入现有的仙盟。
 const AllianceList = ({ view, sect, busy, act }) => {
@@ -311,6 +312,7 @@ const AllianceHome = ({
   lastAttack,
   act,
   refreshVault,
+  onRefresh,
 }) => {
   const { t } = useTranslation();
   const text = useSectText();
@@ -418,6 +420,15 @@ const AllianceHome = ({
           <p className='sc-alliance-notice'>{alliance.notice}</p>
         )
       )}
+
+      <AllianceBountyPanel
+        bounties={view.bounties}
+        week={view.bounty_week}
+        active={view.bounty_active}
+        busy={busy}
+        onClaim={(body) => act('bounty/claim', body)}
+        onRefresh={onRefresh}
+      />
 
       <h4 className='sc-heading'>
         <Flame size={15} />
@@ -595,14 +606,20 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
   const triggerCelebrate = shell?.triggerCelebrate;
   const [view, setView] = useState(null);
   const [lastAttack, setLastAttack] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [refreshRequired, setRefreshRequired] = useState(false);
   const pendingVault = useRef(new Map());
 
   const load = useCallback(async () => {
-    const response = await gameGet('/api/game/wendao/sect/alliance', t);
-    if (response.data) {
-      setView(response.data);
-      setRefreshRequired(false);
+    setRefreshing(true);
+    try {
+      const response = await gameGet('/api/game/wendao/sect/alliance', t);
+      if (response.data) {
+        setView(response.data);
+        setRefreshRequired(false);
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, [t]);
   useEffect(() => {
@@ -631,15 +648,22 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       action === 'donate' ||
       action === 'assist' ||
       action === 'attack' ||
-      action === 'claim';
+      action === 'claim' ||
+      action === 'bounty/claim';
     const data = await post(
       `/api/game/wendao/sect/alliance/${action}`,
       body,
       action === 'vault/buy' ? buyVault : idempotent ? gamePostOnce : undefined,
     );
     if (!data) {
-      // 换盟或升级后，旧页面的操作只刷新视图，等掌门重新确认。
-      if (action === 'leave' || action === 'upgrade') await load();
+      // 换盟、升级或换周后，只刷新旧页面，等掌门重新确认。
+      if (
+        action === 'leave' ||
+        action === 'upgrade' ||
+        action === 'bounty/claim'
+      ) {
+        await load();
+      }
       return false;
     }
     if (data.refresh_required) {
@@ -653,7 +677,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
     }
     if (data.sect) onSect(data.sect);
     if (data.events?.length) onEvents(data.events);
-    if (action === 'assist') {
+    if (action === 'assist' || (action === 'bounty/claim' && !data.replayed)) {
       playSound('win');
     } else if (action === 'vault/buy') {
       playSound('win');
@@ -687,7 +711,8 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
       view={view}
       sect={sect}
       now={now}
-      busy={busy}
+      busy={busy || refreshing}
+      onRefresh={load}
       lastAttack={lastAttack}
       act={act}
       refreshVault={refreshRequired ? load : null}

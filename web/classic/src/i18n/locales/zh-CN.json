@@ -12383,6 +12383,23 @@
     "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%",
     "消耗护命符半血重开": "消耗护命符半血重开",
     "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。",
-    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。"
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。",
+    "wendao.allianceBounty.title": "全盟周协作悬赏",
+    "wendao.allianceBounty.donate": "香火鼎盛",
+    "wendao.allianceBounty.assist": "同门相助",
+    "wendao.allianceBounty.attack": "共克妖邪",
+    "wendao.allianceBounty.donations": "全盟捐献次数",
+    "wendao.allianceBounty.assists": "全盟灵气互助次数",
+    "wendao.allianceBounty.attacks": "全盟讨伐出手次数",
+    "wendao.allianceBounty.refresh": "刷新悬赏进度",
+    "wendao.allianceBounty.claimAll": "一键全领",
+    "wendao.allianceBounty.empty": "本周暂无悬赏",
+    "wendao.allianceBounty.weeklyLimit": "每项悬赏每周可领一次，换盟后已领记录保留。",
+    "wendao.allianceBounty.participate": "本周在本盟捐献、相助同门或讨伐妖王一次，即可领取已达成的悬赏。",
+    "wendao.allianceBounty.completed": "已达成",
+    "wendao.allianceBounty.ongoing": "进行中",
+    "wendao.allianceBounty.contribution": "贡献 +{{n}}",
+    "wendao.allianceBounty.claimed": "已领取",
+    "wendao.allianceBounty.claim": "领取"
   }
 }

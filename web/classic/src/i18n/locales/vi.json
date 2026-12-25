@@ -12812,6 +12812,23 @@
     "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Thưởng bí quyển khi xuất phát: tu vi +{{cult}}% · tỷ lệ thành công +{{mission}}% · thời gian bị thương -{{injury}}%",
     "消耗护命符半血重开": "Dùng bùa hộ mệnh để chơi lại với nửa máu",
     "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "Không còn đường lui. Xác nhận để dùng bùa hộ mệnh và chơi lại phòng này với nửa máu, hoặc bỏ lượt và tính thưởng theo tầng hiện tại.",
-    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Phòng chiến đấu đã được phát và không còn đường lui, nhưng bạn có bùa hộ mệnh. Dùng bùa để chơi lại với nửa máu, hoặc bỏ lượt và tính thưởng theo tầng hiện tại."
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Phòng chiến đấu đã được phát và không còn đường lui, nhưng bạn có bùa hộ mệnh. Dùng bùa để chơi lại với nửa máu, hoặc bỏ lượt và tính thưởng theo tầng hiện tại.",
+    "wendao.allianceBounty.title": "Nhiệm vụ hợp sức hằng tuần của tiên minh",
+    "wendao.allianceBounty.donate": "Hương khói hưng thịnh",
+    "wendao.allianceBounty.assist": "Đồng môn tương trợ",
+    "wendao.allianceBounty.attack": "Chung sức trừ yêu",
+    "wendao.allianceBounty.donations": "Lượt quyên góp của toàn minh",
+    "wendao.allianceBounty.assists": "Lượt tương trợ linh khí",
+    "wendao.allianceBounty.attacks": "Lượt tấn công yêu vương",
+    "wendao.allianceBounty.refresh": "Cập nhật tiến độ nhiệm vụ",
+    "wendao.allianceBounty.claimAll": "Nhận tất cả",
+    "wendao.allianceBounty.empty": "Tuần này chưa có nhiệm vụ",
+    "wendao.allianceBounty.weeklyLimit": "Mỗi nhiệm vụ chỉ được nhận thưởng một lần mỗi tuần, kể cả khi đổi tiên minh.",
+    "wendao.allianceBounty.participate": "Tuần này, hãy quyên góp, giúp đồng môn hoặc tấn công yêu vương một lần trong tiên minh này để nhận thưởng cho các nhiệm vụ đã hoàn thành.",
+    "wendao.allianceBounty.completed": "Hoàn thành",
+    "wendao.allianceBounty.ongoing": "Đang thực hiện",
+    "wendao.allianceBounty.contribution": "Cống hiến +{{n}}",
+    "wendao.allianceBounty.claimed": "Đã nhận",
+    "wendao.allianceBounty.claim": "Nhận"
   }
 }

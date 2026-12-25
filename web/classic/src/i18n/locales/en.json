@@ -12438,6 +12438,23 @@
     "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Manual bonuses at departure: cultivation +{{cult}}% · success chance +{{mission}}% · injury duration -{{injury}}%",
     "消耗护命符半血重开": "Use ward to restart at half health",
     "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "You have no retreats left. Confirm to consume the ward and restart this room at half health, or abandon this run and settle at the current floor.",
-    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "This battle room has been issued and no retreats remain, but you have a ward. Consume it to restart at half health, or abandon this run and settle at the current floor."
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "This battle room has been issued and no retreats remain, but you have a ward. Consume it to restart at half health, or abandon this run and settle at the current floor.",
+    "wendao.allianceBounty.title": "Weekly alliance bounties",
+    "wendao.allianceBounty.donate": "Abundant Offerings",
+    "wendao.allianceBounty.assist": "Helping Hands",
+    "wendao.allianceBounty.attack": "United Against Evil",
+    "wendao.allianceBounty.donations": "Alliance donations",
+    "wendao.allianceBounty.assists": "Spirit Qi assists",
+    "wendao.allianceBounty.attacks": "Boss attacks",
+    "wendao.allianceBounty.refresh": "Refresh bounty progress",
+    "wendao.allianceBounty.claimAll": "Claim all",
+    "wendao.allianceBounty.empty": "No bounties this week",
+    "wendao.allianceBounty.weeklyLimit": "You can claim each bounty once a week, even if you change alliances.",
+    "wendao.allianceBounty.participate": "Donate, help a member or attack the boss once in this alliance this week to claim completed bounties.",
+    "wendao.allianceBounty.completed": "Completed",
+    "wendao.allianceBounty.ongoing": "In progress",
+    "wendao.allianceBounty.contribution": "Contribution +{{n}}",
+    "wendao.allianceBounty.claimed": "Claimed",
+    "wendao.allianceBounty.claim": "Claim"
   }
 }

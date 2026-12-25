@@ -97,6 +97,7 @@ func registerSectRoutes(group *gin.RouterGroup) {
 	group.POST("/alliance/upgrade", middleware.GamePlayRateLimit("sect-alliance"), upgradeSectAlliance)
 	group.POST("/alliance/notice", middleware.GamePlayRateLimit("sect-alliance"), setSectAllianceNotice)
 	group.POST("/alliance/attack", middleware.GamePlayRateLimit("sect-alliance-attack"), attackSectAlliance)
+	group.POST("/alliance/bounty/claim", middleware.GameActionRateLimit("sect-alliance-bounty"), claimSectAllianceBounty)
 	group.POST("/alliance/claim", middleware.GamePlayRateLimit("sect-alliance"), claimSectAlliance)
 	registerSectGardenRoutes(group.Group("/garden"))
 	registerSectMarketRoutes(group.Group("/market"))

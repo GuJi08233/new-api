@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -59,6 +60,7 @@ type SectAlliance struct {
 	BossMaxHp     int64  `json:"boss_max_hp" gorm:"type:bigint;not null;default:0"`
 	BossStageMask int    `json:"boss_stage_mask" gorm:"not null;default:0"`
 	BossLog       string `json:"-" gorm:"type:text"`
+	BountyState   string `json:"-" gorm:"type:text"`
 	BossKills     int    `json:"boss_kills" gorm:"not null;default:0"`
 	CreatedAt     int64  `json:"created_at" gorm:"bigint"`
 	UpdatedAt     int64  `json:"updated_at" gorm:"bigint"`
@@ -180,6 +182,59 @@ func (a *SectAlliance) rollWeek(week string, boss SectAllianceBoss) error {
 	a.BossHp = a.BossMaxHp
 	a.BossStageMask = 0
 	a.BossLog = ""
+	a.BountyState = ""
+	return nil
+}
+
+// WeeklyBounties 读取旧行或尚未换周的仙盟时展示空进度。损坏的数据不能用于发奖。
+func (a *SectAlliance) WeeklyBounties(week string) wendao.AllianceBountyState {
+	if a.Week != week || a.BountyState == "" {
+		return wendao.AllianceBountyState{}
+	}
+	// 直接解到定长数组会静默补零或截断。先检查三档是否齐全，拒绝 null 和溢出计数。
+	var raw struct {
+		Progress     []*int `json:"progress"`
+		Contributors []int  `json:"contributors"`
+	}
+	if err := common.UnmarshalJsonStr(a.BountyState, &raw); err != nil {
+		common.SysError(fmt.Sprintf("alliance %d weekly bounties: %v", a.Id, err))
+		return wendao.AllianceBountyState{}
+	}
+	if len(raw.Progress) != wendao.AllianceBountyCount || len(raw.Contributors) == 0 {
+		return wendao.AllianceBountyState{}
+	}
+	var state wendao.AllianceBountyState
+	total := 0
+	for i, count := range raw.Progress {
+		if count == nil || *count < 0 || *count >= math.MaxInt-total {
+			return wendao.AllianceBountyState{}
+		}
+		state.Progress[i] = *count
+		total += *count
+	}
+	if len(raw.Contributors) > total {
+		return wendao.AllianceBountyState{}
+	}
+	seen := make(map[int]bool, len(raw.Contributors))
+	for _, id := range raw.Contributors {
+		if id <= 0 || seen[id] {
+			return wendao.AllianceBountyState{}
+		}
+		seen[id] = true
+	}
+	state.Contributors = raw.Contributors
+	return state
+}
+
+// 已持有仙盟锁，进度随原有 saveAlliance 写回。
+func (a *SectAlliance) recordBounty(index, userID int) error {
+	state := a.WeeklyBounties(a.Week)
+	state.Record(index, userID)
+	data, err := common.Marshal(state)
+	if err != nil {
+		return err
+	}
+	a.BountyState = string(data)
 	return nil
 }
 
@@ -257,7 +312,7 @@ func saveAlliance(tx *gorm.DB, a *SectAlliance) error {
 		"leader_id": a.LeaderId, "level": a.Level, "funds": a.Funds, "members": a.Members, "notice": a.Notice,
 		"week": a.Week, "boss_kind": a.BossKind, "boss_level": a.BossLevel, "boss_hp": a.BossHp,
 		"boss_max_hp": a.BossMaxHp, "boss_stage_mask": a.BossStageMask, "boss_kills": a.BossKills,
-		"boss_log": a.BossLog, "updated_at": a.UpdatedAt,
+		"boss_log": a.BossLog, "bounty_state": a.BountyState, "updated_at": a.UpdatedAt,
 	}).Error
 }
 
@@ -551,34 +606,61 @@ func LeaveSectAlliance(userId, target int, expectedAllianceID uint, syncSave fun
 	})
 }
 
+// lockAllianceAction 统一按掌门存档、仙盟、成员的顺序加锁，锁定后再次确认归属。
+func lockAllianceAction(tx *gorm.DB, userId int) (*GameSave, *SectAlliance, *SectAllianceMember, error) {
+	allianceId, err := allianceOf(tx, userId)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	save, err := lockGameSaveTx(tx, userId, sectGameKey)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	alliance, err := lockAlliance(tx, allianceId)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	member, err := lockAllianceMember(tx, userId)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if member.AllianceId != allianceId {
+		return nil, nil, nil, ErrSectAllianceNotMember
+	}
+	return save, alliance, member, nil
+}
+
 // DonateSectAlliance 把宗门的资源捐给仙盟：pay 从宗门存档里扣掉资源并返回折成的盟资，盟资与成员的贡献在同一个事务里增加。
-func DonateSectAlliance(userId int, pay func(data string) (string, int64, error)) (*SectAlliance, error) {
+func DonateSectAlliance(userId int, clock func() SectAllianceTime, boss SectAllianceBoss,
+	pay func(data string, at SectAllianceTime) (string, int64, error)) (*SectAlliance, error) {
 	var alliance *SectAlliance
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		allianceId, err := allianceOf(tx, userId)
+		var save *GameSave
+		var member *SectAllianceMember
+		var err error
+		save, alliance, member, err = lockAllianceAction(tx, userId)
 		if err != nil {
 			return err
 		}
-		var funds int64
-		if _, err := updateGameSaveTx(tx, userId, sectGameKey, func(data string) (string, error) {
-			updated, amount, err := pay(data)
-			funds = amount
-			return updated, err
-		}); err != nil {
+		at := clock()
+		updated, funds, err := pay(save.Data, at)
+		if err != nil {
 			return err
 		}
-		if alliance, err = lockAlliance(tx, allianceId); err != nil {
+		if err := alliance.rollWeek(at.Week, boss); err != nil {
 			return err
-		}
-		member, err := lockAllianceMember(tx, userId)
-		if err != nil || member.AllianceId != allianceId {
-			return ErrSectAllianceNotMember
 		}
 		if funds <= 0 || funds >= common.MaxQuota-alliance.Funds || funds >= common.MaxQuota-member.Contribution {
 			return ErrSectAllianceFunds
 		}
 		alliance.Funds += funds
 		member.Contribution += funds
+		if err := alliance.recordBounty(wendao.AllianceBountyDonate, userId); err != nil {
+			return err
+		}
+		if err := writeGameSaveTx(tx, save, updated); err != nil {
+			return err
+		}
 		if err := saveAllianceMember(tx, member); err != nil {
 			return err
 		}
@@ -587,9 +669,9 @@ func DonateSectAlliance(userId int, pay func(data string) (string, int64, error)
 	return alliance, err
 }
 
-// AssistSectAlliance 同门灵气互助：先在锁住掌门存档时校验当日额度/幂等收据并发宗门资源，再按 仙盟 → 成员(按编号升序) 加锁，
-// 核对双方同属该仙盟后在同一事务里增加盟资与发起者贡献。
-func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64, updateSave func(data string) (string, error)) (*SectAlliance, error) {
+// AssistSectAlliance 同门灵气互助：锁住掌门存档、仙盟和双方成员后，同一时刻结算每日额度和每周悬赏。
+func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64, clock func() SectAllianceTime, boss SectAllianceBoss,
+	updateSave func(data string, at SectAllianceTime) (string, error)) (*SectAlliance, error) {
 	if targetUserId <= 0 || targetUserId == userId {
 		return nil, ErrSectAllianceNotMember
 	}
@@ -599,7 +681,8 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 		if err != nil {
 			return err
 		}
-		if _, err := updateGameSaveTx(tx, userId, sectGameKey, updateSave); err != nil {
+		save, err := lockGameSaveTx(tx, userId, sectGameKey)
+		if err != nil {
 			return err
 		}
 		if alliance, err = lockAlliance(tx, allianceId); err != nil {
@@ -622,14 +705,29 @@ func AssistSectAlliance(userId int, targetUserId int, funds int64, contrib int64
 				targetOk = true
 			}
 		}
+		// 受助人事后离盟也应认出原收据。新请求在核实双方归属前不写回存档。
+		at := clock()
+		updated, err := updateSave(save.Data, at)
+		if err != nil {
+			return err
+		}
 		if sender == nil || !targetOk {
 			return ErrSectAllianceNotMember
+		}
+		if err := alliance.rollWeek(at.Week, boss); err != nil {
+			return err
 		}
 		if funds < 0 || contrib < 0 || funds >= common.MaxQuota-alliance.Funds || contrib >= common.MaxQuota-sender.Contribution {
 			return ErrSectAllianceFunds
 		}
 		alliance.Funds += funds
 		sender.Contribution += contrib
+		if err := alliance.recordBounty(wendao.AllianceBountyAssist, userId); err != nil {
+			return err
+		}
+		if err := writeGameSaveTx(tx, save, updated); err != nil {
+			return err
+		}
 		if err := saveAllianceMember(tx, sender); err != nil {
 			return err
 		}
@@ -738,22 +836,11 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 	finish func(data string, m *SectAllianceMember) (string, error)) (*SectAllianceAttack, error) {
 	result := &SectAllianceAttack{}
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		allianceId, err := allianceOf(tx, userId)
+		save, alliance, member, err := lockAllianceAction(tx, userId)
 		if err != nil {
 			return err
 		}
-		save, err := lockGameSaveTx(tx, userId, sectGameKey)
-		if err != nil {
-			return err
-		}
-		alliance, err := lockAlliance(tx, allianceId)
-		if err != nil {
-			return err
-		}
-		member, err := lockAllianceMember(tx, userId)
-		if err != nil || member.AllianceId != allianceId {
-			return ErrSectAllianceNotMember
-		}
+		allianceId := alliance.Id
 		at := clock()
 		day, week := at.Day, at.Week
 		// 旧周也要先让 prepare 核对收据，已完成的同号请求仍然可以重放。
@@ -802,6 +889,9 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 		member.AttackDay = day
 		member.WeekDamage += result.Damage
 		member.WeekAttacks++
+		if err := alliance.recordBounty(wendao.AllianceBountyAttack, userId); err != nil {
+			return err
+		}
 		stone, rep := reward(result.Damage)
 		member.PendingStone += stone
 		member.PendingRep += rep
@@ -900,6 +990,28 @@ func AttackSectAllianceBossWithClock(userId int, clock func() SectAllianceTime, 
 	return result, nil
 }
 
+// ClaimSectAllianceBounty 在同一事务中保存领取收据、跨盟位图、宗门资源与个人贡献。
+func ClaimSectAllianceBounty(userId int, claim func(data string, alliance *SectAlliance) (string, int64, error)) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		save, alliance, member, err := lockAllianceAction(tx, userId)
+		if err != nil {
+			return err
+		}
+		updated, contribution, err := claim(save.Data, alliance)
+		if err != nil {
+			return err
+		}
+		if contribution <= 0 || contribution >= common.MaxQuota-member.Contribution {
+			return ErrSectAllianceFunds
+		}
+		member.Contribution += contribution
+		if err := writeGameSaveTx(tx, save, updated); err != nil {
+			return err
+		}
+		return saveAllianceMember(tx, member)
+	})
+}
+
 // ClaimSectAllianceRewards 把攒下的讨伐、阶段、个人目标与击杀奖励领进宗门：claim 在校验幂等收据与待领数额后写进宗门存档，
 // 成员的待领奖励在同一个事务里清零。
 func ClaimSectAllianceRewards(userId int, claim func(data string, m *SectAllianceMember) (string, error)) error {
@@ -929,20 +1041,11 @@ func RedeemSectAllianceVault(userId int, redeem func(data string, allianceLevel 
 	var alliance *SectAlliance
 	var member *SectAllianceMember
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		allianceId, err := allianceOf(tx, userId)
+		var save *GameSave
+		var err error
+		save, alliance, member, err = lockAllianceAction(tx, userId)
 		if err != nil {
 			return err
-		}
-		save, err := lockGameSaveTx(tx, userId, sectGameKey)
-		if err != nil {
-			return err
-		}
-		if alliance, err = lockAlliance(tx, allianceId); err != nil {
-			return err
-		}
-		member, err = lockAllianceMember(tx, userId)
-		if err != nil || member.AllianceId != allianceId {
-			return ErrSectAllianceNotMember
 		}
 		updated, cost, err := redeem(save.Data, alliance.Level, member.Contribution)
 		if err != nil {

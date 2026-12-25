@@ -200,6 +200,11 @@ type AllianceBossRecord struct {
 	Assisted     []int          `json:"assisted,omitempty"`
 	VaultWeek    string         `json:"vault_week,omitempty"`
 	VaultBought  map[string]int `json:"vault_bought,omitempty"`
+	// 周悬赏的领取资格只随掌门走，退盟、换盟和首领资格同步均不清除。
+	BountyWeek string `json:"bounty_week,omitempty"`
+	BountyMask int    `json:"bounty_mask,omitempty"`
+	// 每周至多三张成功收据。通用收据过期或被挤出后，旧的全领请求也不能领取新达标的档位。
+	BountyReceipts map[string]int `json:"bounty_receipts,omitempty"`
 }
 
 const (
@@ -401,24 +406,28 @@ func (s *Sect) SyncAllianceBoss(week string, attackDay string, attacks int, stag
 
 // AllianceBossKindForWeek 按 ISO 周字符串(如 "2026-W44")确定本周轮换的首领机制。
 func AllianceBossKindForWeek(week string) string {
+	return AllianceBossKinds[mod(allianceWeekOffset(week), len(AllianceBossKinds))]
+}
+
+// 首领和悬赏沿用同一个周序，跨年（含第 53 周）也连续轮换。
+func allianceWeekOffset(week string) int {
 	yearStr, weekStr, ok := strings.Cut(week, "-W")
 	if !ok {
-		return AllianceBossIronShell
+		return 0
 	}
 	year, errY := strconv.Atoi(yearStr)
 	num, errW := strconv.Atoi(weekStr)
 	if errY != nil || errW != nil || year < 1 || year > 9999 || num < 1 || num > 53 {
-		return AllianceBossIronShell
+		return 0
 	}
 	// 1 月 4 日必在 ISO 第 1 周。按周一之间的实际周数轮换，以 2026-W01 的玄甲妖王为起点。
 	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
 	monday := jan4.AddDate(0, 0, (num-1)*7-(int(jan4.Weekday())+6)%7)
 	if isoYear, _ := monday.ISOWeek(); isoYear != year {
-		return AllianceBossIronShell
+		return 0
 	}
 	epoch := time.Date(2025, time.December, 29, 0, 0, 0, 0, time.UTC)
-	index := int((monday.Unix() - epoch.Unix()) / (7 * 24 * 60 * 60))
-	return AllianceBossKinds[mod(index, len(AllianceBossKinds))]
+	return int((monday.Unix() - epoch.Unix()) / (7 * 24 * 60 * 60))
 }
 
 // AllianceStageGoal 是全盟协作阶段目标：削血达到 DamagePct%（100% 为击杀）时，本周出过力的成员均记一份阶段奖励。
