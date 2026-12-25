@@ -20,6 +20,9 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatAmount } from './format';
+import { previewBossBonus } from './alliance_advisor';
+
+export { previewBossBonus };
 
 // 八卦星阵 12 处星位坐标与连笔：前 8 笔沿外圈八卦成阵，后 4 笔汇四象入中宫。
 const ARRAY_CENTER = 140;
@@ -82,10 +85,24 @@ function getArrayNodeLabels(t) {
 export function AllianceArrayMural({ array, t }) {
   const [selected, setSelected] = useState(null);
   if (!array) return null;
-  const total = array.total || 12;
-  const strokes = Math.min(Math.max(array.strokes || 0, 0), total);
-  const myStrokes = Math.max(array.my_strokes || 0, 0);
-  const seals = array.solo_seals?.length ? array.solo_seals : [1, 3, 5];
+  const total =
+    Number.isSafeInteger(array.total) && array.total > 0
+      ? Math.min(array.total, 12)
+      : 12;
+  const strokes =
+    Number.isSafeInteger(array.strokes) && array.strokes > 0
+      ? Math.min(array.strokes, total)
+      : 0;
+  const myStrokes =
+    Number.isSafeInteger(array.my_strokes) && array.my_strokes > 0
+      ? array.my_strokes
+      : 0;
+  const seals =
+    Array.isArray(array.solo_seals) && array.solo_seals.length
+      ? array.solo_seals.filter(
+          (need) => Number.isSafeInteger(need) && need > 0,
+        )
+      : [1, 3, 5];
   const completed = Boolean(array.completed || strokes >= total);
   const labels = getArrayNodeLabels(t);
   const activeIdx =
@@ -293,7 +310,11 @@ export function AllianceArrayMural({ array, t }) {
 
 function AllianceWeeklyReport({ report }) {
   const { t, i18n } = useTranslation();
-  const { entries = [], strokes, contributors } = report;
+  const entries = Array.isArray(report?.entries) ? report.entries : [];
+  const strokes = Number.isSafeInteger(report?.strokes) ? report.strokes : 0;
+  const contributors = Number.isSafeInteger(report?.contributors)
+    ? report.contributors
+    : 0;
   const locale = i18n.resolvedLanguage || i18n.language;
   const time = new Intl.DateTimeFormat(locale, {
     month: 'short',
@@ -314,21 +335,33 @@ function AllianceWeeklyReport({ report }) {
       </summary>
       {entries.length > 0 && (
         <ol className='na-tabular-nums'>
-          {entries.map((entry) => {
-            const at = new Date(entry.at * 1000);
+          {entries.map((entry, index) => {
+            const seconds = Number.isSafeInteger(entry?.at) ? entry.at : 0;
+            const at = new Date(
+              Math.min(
+                Math.max(seconds * 1000, -8640000000000000),
+                8640000000000000,
+              ),
+            );
+            const stroke = Number.isSafeInteger(entry?.stroke)
+              ? entry.stroke
+              : index + 1;
+            const damage = Number.isSafeInteger(entry?.damage)
+              ? entry.damage
+              : 0;
             return (
-              <li key={entry.stroke} value={entry.stroke}>
+              <li key={stroke} value={stroke}>
                 <span className='sc-report-stroke'>
-                  {t('wendao.alliance.report.stroke', { n: entry.stroke })}
+                  {t('wendao.alliance.report.stroke', { n: stroke })}
                 </span>
                 <div className='sc-report-author'>
-                  <bdi>{entry.name || `#${entry.user_id}`}</bdi>
-                  {entry.first_strike && (
+                  <bdi>{entry?.name || `#${entry?.user_id || '?'}`}</bdi>
+                  {entry?.first_strike && (
                     <span className='sc-chip is-pick'>
                       {t('wendao.alliance.report.firstStrike')}
                     </span>
                   )}
-                  {entry.killing_blow && (
+                  {entry?.killing_blow && (
                     <span className='sc-chip is-short'>
                       {t('wendao.alliance.report.killingBlow')}
                     </span>
@@ -336,7 +369,7 @@ function AllianceWeeklyReport({ report }) {
                 </div>
                 <span>
                   {t('wendao.alliance.report.damage', {
-                    damage: entry.damage.toLocaleString(locale),
+                    damage: damage.toLocaleString(locale),
                   })}
                 </span>
                 <time className='sc-muted' dateTime={at.toISOString()}>
@@ -382,34 +415,15 @@ export function bossMechanicMeta(kind, t) {
   }
 }
 
-// 预览当前所选阵容可触发的周机制增伤百分数（仅作界面提示，实际伤害由服务端按锁内状态裁定）。
-export function previewBossBonus(boss, selectedDisciples = []) {
-  if (!boss) return 0;
-  const count = selectedDisciples.length;
-  switch (boss.kind) {
-    case 'iron_shell':
-      return count >= 3 ? 20 : 0;
-    case 'blood_fury':
-      return boss.max_hp > 0 && boss.hp * 2 < boss.max_hp ? 25 : 0;
-    case 'spirit_tide': {
-      const peers = Math.min(Math.max(boss.other_attackers || 0, 0), 3);
-      const elements = new Set(
-        selectedDisciples
-          .map((d) => d?.element)
-          .filter((e) => e !== undefined && e !== null),
-      );
-      return peers * 10 + (elements.size >= 2 ? 10 : 0);
-    }
-    default:
-      return 0;
-  }
-}
-
 const rewardSummary = (item, resources, pillName, t) => {
+  item = item || {};
+  resources = resources || {};
+  pillName = pillName || t('破境丹');
   const parts = [];
   if (item.stone > 0)
-    parts.push(`${resources.stone} +${formatAmount(item.stone)}`);
-  if (item.rep > 0) parts.push(`${resources.rep} +${formatAmount(item.rep)}`);
+    parts.push(`${resources.stone || t('灵石')} +${formatAmount(item.stone)}`);
+  if (item.rep > 0)
+    parts.push(`${resources.rep || t('声望')} +${formatAmount(item.rep)}`);
   if (item.pills > 0) parts.push(`${pillName} ×${item.pills}`);
   return parts.join(' · ') || t('无');
 };
@@ -428,8 +442,12 @@ export default function AllianceBossPanel({
   const meta = bossMechanicMeta(boss.kind, t);
   const bonusPct = previewBossBonus(boss, selectedDisciples);
   const contributors = boss.weekly_report?.contributors ?? boss.attackers;
-  const stages = boss.stages || [];
-  const personal = boss.personal || [];
+  const stages = Array.isArray(boss.stages)
+    ? boss.stages.filter((stage) => stage && typeof stage === 'object')
+    : [];
+  const personal = Array.isArray(boss.personal)
+    ? boss.personal.filter((goal) => goal && typeof goal === 'object')
+    : [];
   const pillLabel = breakPillName || t('破境丹');
 
   return (

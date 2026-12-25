@@ -69,6 +69,8 @@ import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
+import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -964,6 +966,78 @@ test('灵符连印折叠和试演时均不随一秒心跳重绘', async () => {
       expect(toggle.props).toBe(header);
       cells.forEach((node, i) => expect(node.props).toBe(before[i]));
     }
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
+});
+
+test('仙盟战备顾问展开后不订阅时钟，父级逐秒刷新不重绘，战况改变才更新', () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const disciples = [{ id: 1, element: 0, power: 20, mission: 0, injured: 0 }];
+  function Parent({ boss }) {
+    const time = useWendaoNow();
+    const props = allianceAdvisorView({
+      view: {
+        alliance: { id: 3, level: 2 },
+        self: 42,
+        member: { attack_day: '', contribution: 60 },
+        day: '2026-12-25',
+        boss,
+      },
+      sect: { now: 1700000000, disciples },
+      utcDay: new Date(time * 1000).toISOString().slice(0, 10),
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <AllianceAdvisorPanel {...props} />
+      </>
+    );
+  }
+  const page = (boss) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent boss={boss} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  const boss = { kind: 'blood_fury', hp: 500, max_hp: 1000 };
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(boss));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'alliance-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const body = () =>
+      panel.findByProps({ 'data-testid': 'alliance-advisor-report' });
+    const rootProps = panel.props;
+    const bodyProps = body().props;
+    expect(JSON.stringify(tree.toJSON())).toContain('144–176');
+    for (let second = 0; second < 3; second++) {
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(listeners.size).toBe(1);
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(panel.props).toBe(rootProps);
+      expect(body().props).toBe(bodyProps);
+    }
+    act(() => tree.update(page({ ...boss, hp: 499 })));
+    expect(body().props).not.toBe(bodyProps);
+    expect(JSON.stringify(tree.toJSON())).toContain('180–220');
   } finally {
     act(() => tree?.unmount());
   }

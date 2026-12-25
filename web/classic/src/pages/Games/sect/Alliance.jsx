@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Crown, Flame, Gem, Gift, Lock, Sparkles, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { RuleList } from '../common/SideBox';
@@ -36,6 +42,8 @@ import { useWendao } from '../wendao/store';
 import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
+import AllianceAdvisorPanel from './AllianceAdvisorPanel';
+import { allianceAdvisorView } from './alliance_advisor';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
 import AllianceGiftPanel from './AllianceGiftPanel';
@@ -347,6 +355,17 @@ const AllianceHome = ({
   const home = useHomeDisciples(sect, now);
   const [team, picker] = useTeamPicker(home, 3);
   const selectedDisciples = home.filter((d) => team.includes(d.id));
+  const advisorProps = useMemo(
+    () =>
+      allianceAdvisorView({
+        view,
+        sect,
+        heroEssence,
+        utcDay,
+        refreshRequired: Boolean(refreshVault),
+      }),
+    [heroEssence, refreshVault, sect, utcDay, view],
+  );
   const attacked = member.attack_day === view.day;
   const giftFunds = (gift.stone || 0) + (gift.herb || 0) + 3 * (gift.ore || 0);
   const pending =
@@ -399,6 +418,7 @@ const AllianceHome = ({
           </strong>
         </span>
       </div>
+      <AllianceAdvisorPanel {...advisorProps} />
       {leader ? (
         <div className='sc-alliance-manage'>
           <input

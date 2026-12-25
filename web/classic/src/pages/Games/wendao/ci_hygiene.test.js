@@ -69,6 +69,13 @@ test.each([
     '.sc-outpost-advisor',
     'button',
   ],
+  [
+    'sect',
+    'AllianceAdvisorPanel',
+    'alliance_advisor',
+    '.sc-alliance-advisor',
+    'button',
+  ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
@@ -86,13 +93,18 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
+        if (name === 'alliance_advisor') {
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
+          );
+        }
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
         );
       }
     }
     const css = parse(readFileSync(join(directory, name + '.css'), 'utf8'));
-    if (name === 'beast_advisor') {
+    if (name === 'beast_advisor' || name === 'alliance_advisor') {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
     }
@@ -222,9 +234,12 @@ test('Round 9–25 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
+    'sect/AllianceAdvisorPanel.jsx',
+    'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/outpost_advisor.test.jsx',
+    'sect/alliance_advisor.test.jsx',
     'sect/PatrolBountyCard.jsx',
     'sect/SectStewardBriefPanel.jsx',
     'sect/sect_brief.js',
@@ -396,6 +411,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'sect/AllianceAdvisorPanel.jsx',
+    'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'wendao/CodexHubModal.jsx',
