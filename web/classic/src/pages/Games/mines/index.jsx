@@ -97,10 +97,7 @@ const Mines = () => {
           playSound('bomb');
           triggerScreenShake(null, 'heavy');
         } else {
-          playWagerFeedback(
-            { bet: round.bet, win: round.win },
-            { cashout: true },
-          );
+          playWagerFeedback(round, { cashout: true });
         }
       }
     }

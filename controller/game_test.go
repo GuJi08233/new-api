@@ -20,6 +20,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestGameAccountingDayOverHTTP(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, gameSetting(blackjackSetting))
+	player := env.player(100, gameTestIpA)
+	for _, path := range []string{"/api/game/self", "/api/game/blackjack"} {
+		info := player.ok(http.MethodGet, path, nil)
+		require.IsType(t, float64(0), info["server_time"])
+		require.IsType(t, float64(0), info["day_ends_at"])
+		now := time.Unix(int64(info["server_time"].(float64)), 0)
+		end := time.Unix(int64(info["day_ends_at"].(float64)), 0)
+		assert.Equal(t, model.GameCenterDay(now), info["game_day"], path)
+		assert.Equal(t, info["game_day"], model.GameCenterDay(end.Add(-time.Second)), path)
+		assert.NotEqual(t, info["game_day"], model.GameCenterDay(end), path)
+	}
+}
+
 // 关掉整个游戏中心之后不能再开新局，也不能兑换，但押着游戏币的一局还能回来下完：21 点照常停牌结算，对战房间里双方照常出拳，
 // 不会眼看着后台按超时判负。游戏中心列表这时只列出这几个游戏，都结束以后整个游戏中心就打不开了。
 func TestGameCenterClosedLetsPlayersFinishStakedRounds(t *testing.T) {

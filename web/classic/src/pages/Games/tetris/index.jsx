@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, showError } from '../../../helpers';
+import { UserContext } from '../../../context/User';
 import {
   ACTION,
   HEIGHT,
@@ -73,7 +74,11 @@ import {
   triggerScreenShake,
   useFloaters,
 } from '../common/effects';
-import { recordGameVisit } from '../common/gameAchievements';
+import {
+  recordGameVisit,
+  setActiveGameUserId,
+  setGameCalendar,
+} from '../common/gameAchievements';
 import { playSound } from '../common/sound';
 import { withTurnstile } from '../common/api';
 import { usePendingReplay } from '../common/usePendingReplay';
@@ -660,6 +665,8 @@ const Tetris = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { navigator } = useContext(UNSAFE_NavigationContext);
+  const [userState] = useContext(UserContext);
+  const userId = userState?.user?.id || 0;
   const boardRef = useRef(null);
   const holdRef = useRef(null);
   const nextRef = useRef(null);
@@ -695,11 +702,13 @@ const Tetris = () => {
   const sendReplay = replay.send;
 
   useEffect(() => {
+    setActiveGameUserId(userId);
     const load = async () => {
       try {
         const res = await API.get('/api/game/tetris');
         if (res.data.success) {
-          recordGameVisit('tetris');
+          setGameCalendar(res.data.data);
+          recordGameVisit('tetris', userId);
         }
         if (!res.data.success) {
           setUnavailable(res.data.message);
@@ -718,7 +727,7 @@ const Tetris = () => {
       }
     };
     load();
-  }, [t]);
+  }, [t, userId]);
 
   // 还没开局或放弃本局后，画出空盘面。
   useEffect(() => {

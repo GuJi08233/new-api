@@ -52,6 +52,7 @@ import {
   getGameSectionMap,
 } from '../../constants';
 import { formatCoins, gameGet } from './common/api';
+import { setGameCalendar } from './common/gameAchievements';
 import { listUserPendingReplays } from './common/gameStorage';
 import { useGameLibrary } from './common/useGameLibrary';
 import { getClassText } from './dungeon/text';
@@ -101,6 +102,7 @@ const Games = () => {
     try {
       const res = await API.get('/api/game/self');
       if (res.data.success) {
+        setGameCalendar(res.data.data);
         setInfo(res.data.data);
         const dailyLimit = res.data.data.convert?.daily_limit || 0;
         const maxConv =
@@ -129,6 +131,14 @@ const Games = () => {
   useEffect(() => {
     loadInfo();
   }, [loadInfo]);
+
+  // 与挑战一起刷新游戏中心的今日奖励、限额，日切由服务器决定。
+  useEffect(() => {
+    const remaining = info?.day_ends_at - info?.server_time;
+    if (!(remaining > 0)) return;
+    const timer = setTimeout(loadInfo, remaining * 1000);
+    return () => clearTimeout(timer);
+  }, [info, loadInfo]);
 
   const hasPvpGames = Boolean(
     info?.closed || info?.games?.some((game) => game.kind === 'pvp'),

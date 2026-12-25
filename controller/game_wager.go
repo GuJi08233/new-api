@@ -201,6 +201,7 @@ func auditGameWin(c *gin.Context, game string, name string, session *model.GameS
 // wagerResultView 是一局下注游戏的结算结果里各游戏共用的部分。
 func wagerResultView(result *model.GameWagerResult) gin.H {
 	return gin.H{
+		"session_id":  result.Session.Id,
 		"bet":         result.Session.Bet,
 		"win":         result.Session.Reward,
 		"net":         result.Session.Reward - result.Session.Bet,

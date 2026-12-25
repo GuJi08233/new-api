@@ -141,7 +141,7 @@ const Hilo = () => {
       round.status === 'finished' &&
       round.win > 0
     ) {
-      playWagerFeedback({ bet: round.bet, win: round.win }, { cashout: true });
+      playWagerFeedback(round, { cashout: true });
     }
     seenRef.current = {
       session: round.session_id,

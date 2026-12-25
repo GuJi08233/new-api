@@ -185,6 +185,7 @@ func GetGameCenterSelf(c *gin.Context) {
 			"rebind_lock_seconds":  model.GameWithdrawRebindLockSeconds,
 		},
 	}
+	ctx.addGameCalendar(payload)
 	for _, g := range games {
 		if g["key"] == wendaoGame && g["wendao"] != nil {
 			payload["wendao"] = g["wendao"]

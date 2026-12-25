@@ -177,6 +177,97 @@ beforeAll(async () => {
   ({ useWagerShortcut } = await import('./wager'));
 });
 
+describe('achievement feedback', () => {
+  let previousWindow;
+  let previousStorage;
+
+  beforeEach(() => {
+    previousWindow = globalThis.window;
+    previousStorage = globalThis.localStorage;
+    globalThis.window = new EventTarget();
+    window.matchMedia = () => ({ matches: true });
+    const data = new Map();
+    globalThis.localStorage = {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => data.set(key, value),
+    };
+  });
+
+  afterEach(() => {
+    globalThis.window = previousWindow;
+    globalThis.localStorage = previousStorage;
+  });
+
+  test('outcome and wager callbacks for one session enqueue a single unlock', async () => {
+    const { useOutcomeFeedback } = await import('./effects');
+    const { playWagerFeedback } = await import('./wager');
+    const { ACHIEVEMENT_UNLOCK_EVENT, readGameProgress } =
+      await import('./gameAchievements');
+    const unlocked = [];
+    window.addEventListener(ACHIEVEMENT_UNLOCK_EVENT, ({ detail }) =>
+      unlocked.push(detail.id),
+    );
+    const Outcome = ({ outcome }) => {
+      useOutcomeFeedback(43, outcome);
+      return null;
+    };
+    let renderer;
+    act(() => {
+      renderer = create(<Outcome />);
+    });
+    act(() => renderer.update(<Outcome outcome='win' />));
+    playWagerFeedback({ session_id: 43, bet: 1, win: 2 });
+    expect(readGameProgress().wins).toBe(1);
+    expect(unlocked).toEqual(['first_win']);
+    act(() => renderer.unmount());
+  });
+
+  test('skill settlement retries reuse the session even with a fresh response object', async () => {
+    const { playSkillFeedback } = await import('./skill?real');
+    const { readGameProgress } = await import('./gameAchievements');
+    playSkillFeedback({ session_id: 71 }, true);
+    playSkillFeedback({ session_id: 71 }, true);
+    expect(readGameProgress().wins).toBe(1);
+  });
+
+  test('hub displays one storage warning until progress is saved', async () => {
+    const { default: GameHubAchievements } =
+      await import('../GameHubAchievements');
+    const { UserContext } = await import('../../../context/User');
+    const { recordGameVisit, setActiveGameUserId } =
+      await import('./gameAchievements');
+    const save = localStorage.setItem;
+    localStorage.setItem = () => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+    let renderer;
+    act(() => {
+      renderer = create(
+        <I18nextProvider i18n={i18n}>
+          <UserContext.Provider value={[{ user: { id: 9 } }]}>
+            <GameHubAchievements
+              games={[{ key: 'slots', enabled: true }]}
+              gameMetaMap={{}}
+            />
+          </UserContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const warnings = () => renderer.root.findAllByProps({ role: 'status' });
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0].children).toEqual([
+      '本设备无法保存成就与每日挑战进度。',
+    ]);
+    localStorage.setItem = save;
+    act(() => {
+      recordGameVisit('slots', 9);
+    });
+    expect(warnings()).toHaveLength(0);
+    act(() => renderer.unmount());
+    setActiveGameUserId(0);
+  });
+});
+
 describe('BetInput quick-bet controls', () => {
   test('最小、½、×2、最大按钮按上下限与余额正确调整下注', () => {
     const changes = [];

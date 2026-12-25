@@ -32,7 +32,7 @@ import { GAME_ICONS } from './registry';
 import { HUB_ART } from './common/gameArt';
 import {
   getAchievementCatalog,
-  localDayKey,
+  getGameDay,
   pickDailyChallenges,
   syncDailyChallengeTargets,
   useGameAchievements,
@@ -40,7 +40,7 @@ import {
 
 const GameHubAchievements = ({ games, gameMetaMap, onNavigateGame }) => {
   const { t } = useTranslation();
-  const { progress, userId } = useGameAchievements();
+  const { progress, userId, storageError } = useGameAchievements();
   const [modalOpen, setModalOpen] = useState(false);
 
   const enabledKeys = useMemo(
@@ -48,7 +48,7 @@ const GameHubAchievements = ({ games, gameMetaMap, onNavigateGame }) => {
     [games],
   );
   const enabledSignature = enabledKeys.join(',');
-  const today = localDayKey();
+  const { day: today } = getGameDay();
 
   const dailyTargets = useMemo(
     () => pickDailyChallenges(enabledKeys, today),
@@ -85,6 +85,11 @@ const GameHubAchievements = ({ games, gameMetaMap, onNavigateGame }) => {
 
   return (
     <>
+      {storageError && (
+        <p role='status' className='games-trophy-summary-note'>
+          {t('本设备无法保存成就与每日挑战进度。')}
+        </p>
+      )}
       <section
         className='games-hub-daily-bar'
         aria-label={t('今日推荐挑战与成就')}
@@ -215,9 +220,11 @@ const GameHubAchievements = ({ games, gameMetaMap, onNavigateGame }) => {
               </span>
             </div>
             <p className='games-trophy-summary-note'>
-              {t(
-                '成就与每日挑战进度保存在当前浏览器中，作为游玩乐趣记录，不影响奖励规则。',
-              )}
+              {storageError
+                ? t('本设备无法保存成就与每日挑战进度。')
+                : t(
+                    '成就与每日挑战进度保存在当前浏览器中，作为游玩乐趣记录，不影响奖励规则。',
+                  )}
             </p>
           </div>
         </div>

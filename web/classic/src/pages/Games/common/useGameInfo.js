@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API } from '../../../helpers';
+import { setGameCalendar } from './gameAchievements';
 
 // 读取游戏页的规则与进度(GET /api/game/<key>)。info 里除了各游戏自己的字段，总有 balance、symbol、enabled 与
 // play_turnstile。游戏关闭、IP 被封禁时 unavailable 是原因，页面只显示它。
@@ -41,6 +42,7 @@ export function useGameInfo(key) {
           if (!refresh) setUnavailable(res.data.message);
           return null;
         }
+        setGameCalendar(res.data.data);
         setInfo(res.data.data);
         setUnavailable('');
         return res.data.data;

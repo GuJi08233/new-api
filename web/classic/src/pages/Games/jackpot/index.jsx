@@ -300,7 +300,12 @@ const Jackpot = () => {
       spawnBurst({ count: 36 });
       triggerScreenShake(null, 'heavy');
       announceWin({ win: drawnPayout, bet: drawnWinnerStake, big: true });
-      recordGameResult({ won: true, bigWin: true, jackpot: true });
+      recordGameResult({
+        eventId: `jackpot:${revealedShown}`,
+        won: true,
+        bigWin: true,
+        jackpot: true,
+      });
     } else {
       playSound('drop');
     }

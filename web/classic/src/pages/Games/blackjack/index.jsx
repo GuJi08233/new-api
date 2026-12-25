@@ -202,14 +202,14 @@ const Blackjack = () => {
     const same = previous.session === round.session_id;
     if (!same || cards > previous.cards) playSound('deal');
     if (same && previous.status === 'playing' && round.status === 'finished') {
-      playWagerFeedback({ bet: round.bet, win: round.win });
+      playWagerFeedback(round);
     } else if (
       !same &&
       round.status === 'finished' &&
       (previous.session || dealtRef.current)
     ) {
       // 发牌就结束(黑杰克)的一局：同样揭晓(含首局即黑杰克)。
-      playWagerFeedback({ bet: round.bet, win: round.win });
+      playWagerFeedback(round);
     }
     dealtRef.current = false;
     seenRef.current = {

@@ -164,11 +164,13 @@ func TestWagerOneShotEndpointsIdempotencyAndConflict(t *testing.T) {
 
 			first := player.ok(http.MethodPost, tc.path, tc.body)
 			assert.Equal(t, false, first["replayed"])
+			assert.NotEmpty(t, first["session_id"])
 			balanceAfterFirst := player.balance()
 
 			// 修改服务端随机源后再按同一 request_id 重放，确认直接返回首次结果而不重掷、不重复扣款或加款。
 			replay := player.ok(http.MethodPost, tc.path, tc.body)
 			assert.Equal(t, true, replay["replayed"])
+			assert.Equal(t, first["session_id"], replay["session_id"])
 			assert.Equal(t, first["balance"], replay["balance"])
 			assert.Equal(t, balanceAfterFirst, player.balance())
 			assert.Equal(t, first["net_today"], replay["net_today"])
