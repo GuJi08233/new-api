@@ -2706,12 +2706,17 @@ export const getSignText = (t, sign = {}) => ({
   },
 });
 
+// 精简快照可能缺少境界或层数。同档时优先展示信息完整的弟子。
+export const companionPriority = (a, b) =>
+  (b.realm ?? -1) - (a.realm ?? -1) ||
+  (b.layer ?? 0) - (a.layer ?? 0) ||
+  a.id - b.id;
+
 // bestCompanions 按境界、层数挑出最多 max 名空闲弟子，供「选最强」快捷填充。
 export const bestCompanions = (companions, max) =>
   (companions || [])
     .filter((d) => d.ready)
-    .slice()
-    .sort((a, b) => b.realm - a.realm || b.layer - a.layer || a.id - b.id)
+    .sort(companionPriority)
     .slice(0, max)
     .map((d) => d.id);
 
@@ -2722,6 +2727,7 @@ export const companionBonusSummary = (team, companions) => {
   for (const id of team || []) {
     const d = (companions || []).find((m) => m.id === id && m.ready);
     if (!d) continue;
+    if (d.realm == null && (d.damage_pct == null || d.hp == null)) return null;
     damage += d.damage_pct ?? 3 + d.realm;
     hp += d.hp ?? 5 + 2 * d.realm;
   }

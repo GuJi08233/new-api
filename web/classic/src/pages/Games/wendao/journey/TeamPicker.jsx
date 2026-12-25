@@ -61,7 +61,7 @@ const TeamPicker = ({ companions, max, team, onChange }) => {
           {isBestPicked ? t('清空') : t('选最强')}
         </Button>
       )}
-      {active.length > 0 && (
+      {active.length > 0 && bonus && (
         <span className='jn-team-bonus'>
           {t('随行加成：伤害 +{{damage}}% · 生命 +{{hp}}', bonus)}
         </span>
@@ -71,6 +71,8 @@ const TeamPicker = ({ companions, max, team, onChange }) => {
       )}
       {companions.map((d) => {
         const picked = team.includes(d.id);
+        const outpost =
+          d.outpost && sectText.regions[REGION_IDS[d.outpost]]?.name;
         return (
           <button
             type='button'
@@ -80,15 +82,15 @@ const TeamPicker = ({ companions, max, team, onChange }) => {
             aria-pressed={picked}
             onClick={() => toggle(d.id)}
           >
-            <ElementTag element={d.element} />
-            <strong>{sectText.name(d.name)}</strong>
+            {d.element != null && <ElementTag element={d.element} />}
+            <strong>{sectText.name(d.name).trim() || `#${d.id}`}</strong>
             <span>
               {d.ready
-                ? realmLabel(sectText, t, d.realm, d.layer)
-                : d.outpost
-                  ? t('驻守{{region}}下院', {
-                      region: sectText.regions[REGION_IDS[d.outpost]]?.name,
-                    })
+                ? d.realm == null
+                  ? '—'
+                  : realmLabel(sectText, t, d.realm, d.layer ?? '—')
+                : outpost
+                  ? t('驻守{{region}}下院', { region: outpost })
                   : t('外出或受伤')}
             </span>
           </button>

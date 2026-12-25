@@ -1558,6 +1558,151 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     ).toHaveLength(1);
   });
 
+  test('周天精简快照保留倒计时、选人和原始关号，心跳只刷新倒计时', async () => {
+    const { default: TrialsPanel } = await import('./TrialsPanel');
+    const store = makeStore();
+    const onTrial = mock();
+    const listeners = new Set();
+    let now = 98;
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const weekly = {
+      week: '2026-W45',
+      ends: 100,
+      cleared: [false, false, false],
+      trials: [null, { sign: 'iron' }, { kind: 'boss', sign: 'bare' }],
+    };
+    const companions = [
+      { id: 3, ready: true, realm: 2 },
+      { id: 4, ready: true },
+    ];
+    const page = (roster = companions, max = 2) =>
+      wrap(
+        store,
+        <WendaoClockContext.Provider value={clock}>
+          <TrialsPanel
+            info={{ companion_max: max }}
+            hero={{ weekly, companions: roster, now }}
+            onTrial={onTrial}
+            onRefresh={store.syncTravelHero}
+          />
+        </WendaoClockContext.Provider>,
+      );
+    act(() => {
+      rendered = create(page());
+    });
+    const byClass = (className) => rendered.root.findByProps({ className });
+    const click = (label) =>
+      act(() => {
+        rendered.root
+          .findAllByType('button')
+          .find((b) => b.children.includes(label))
+          .props.onClick();
+      });
+    const countdown = () => byClass('jn-muted jn-trial-ends').children.at(-1);
+    const report = () =>
+      rendered.root.findByProps({ 'data-testid': 'trials-advisor-report' });
+    expect(rendered.root.findAllByProps({ className: 'jn-team' })).toHaveLength(
+      1,
+    );
+    expect(countdown().children).toEqual(['2 秒后换下一周的三关']);
+    click('选最强');
+    act(() =>
+      rendered.root
+        .findByProps({ 'data-testid': 'trials-advisor-toggle' })
+        .props.onClick(),
+    );
+    const expanded = report().props;
+    expect(onTrial).not.toHaveBeenCalled();
+    act(() => {
+      now++;
+      for (const listener of listeners) listener();
+      rendered.update(page());
+    });
+    expect(countdown().children).toEqual(['1 秒后换下一周的三关']);
+    expect(report().props).toBe(expanded);
+    click('挑战');
+    expect(onTrial).toHaveBeenLastCalledWith({
+      index: 2,
+      team: [3, 4],
+      expected_week: weekly.week,
+    });
+    act(() => rendered.update(page(companions, 1)));
+    click('挑战');
+    expect(onTrial).toHaveBeenLastCalledWith({
+      index: 2,
+      team: [3],
+      expected_week: weekly.week,
+    });
+    act(() =>
+      rendered.update(
+        page([{ ...companions[0], ready: false }, companions[1]], 1),
+      ),
+    );
+    click('挑战');
+    expect(onTrial).toHaveBeenLastCalledWith({
+      index: 2,
+      team: [4],
+      expected_week: weekly.week,
+    });
+    act(() => {
+      byClass('jn-detail jn-trial is-boss')
+        .findByType('button')
+        .props.onClick();
+    });
+    expect(onTrial).toHaveBeenLastCalledWith({
+      index: 3,
+      team: [],
+      expected_week: weekly.week,
+    });
+    act(() => {
+      now++;
+      for (const listener of listeners) listener();
+    });
+    expect(store.syncTravelHero).toHaveBeenCalledTimes(1);
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'trials-advisor-panel' }),
+    ).toHaveLength(0);
+    click('挑战');
+    expect(onTrial).toHaveBeenCalledTimes(4);
+  });
+
+  test('历练入口能打开周天进度缺失的旧快照，未知通关状态不提交挑战', async () => {
+    const store = makeStore({
+      hero: makeHero({
+        weekly: {
+          week: '2026-W45',
+          trials: [{ kind: 'combat', sign: 'future' }],
+        },
+      }),
+    });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    const dock = rendered.root.findByProps({
+      'data-testid': 'journey-action-trials',
+    });
+    expect(
+      dock.findAllByProps({
+        className: 'jn-dock-badge is-urgent na-tabular-nums',
+      }),
+    ).toHaveLength(0);
+    act(() => dock.props.onClick());
+    const card = rendered.root.findByProps({
+      className: 'jn-detail jn-trial is-combat',
+    });
+    expect(card.findByProps({ className: 'jn-team' })).toBeDefined();
+    expect(
+      card.findAllByType('button').find((b) => b.children.includes('挑战'))
+        .props.disabled,
+    ).toBe(true);
+  });
+
   test('星渊塔复盘在倒计时和历练心跳时保持静止，跨周隐藏旧快照', () => {
     const store = makeStore();
     const hero = store.heroState.hero;

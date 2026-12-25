@@ -1,0 +1,175 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-phone
+  .wd-sheet-panel[data-sheet-id='journey-trials']
+  :is(.jn-trial button, .jn-trial-ends button, .wd-sheet-close) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.jn-trials-advisor {
+  contain: layout style;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 55%),
+    var(--wd-paper-2);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.jn-trials-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jn-trials-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: -3px;
+}
+
+.jn-trials-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-trials-advisor svg {
+  flex: none;
+  color: var(--wd-jade);
+  vertical-align: text-bottom;
+}
+
+.jn-trials-advisor button svg:last-child {
+  color: var(--wd-ink-2);
+  transition: transform 150ms ease;
+}
+
+.jn-trials-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-ta-report,
+.jn-ta-stages,
+.jn-ta-stages li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.jn-ta-report {
+  padding: 0 12px 12px;
+}
+
+.jn-ta-report p,
+.jn-ta-stages {
+  margin: 0;
+}
+
+.jn-ta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.jn-ta-row > * {
+  min-width: 0;
+}
+
+.jn-ta-rewards {
+  padding-block: 7px;
+  border-block: 1px solid var(--wd-line);
+}
+
+.jn-ta-muted,
+.jn-ta-done {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.jn-ta-stages {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.jn-ta-stages li {
+  gap: 4px;
+  align-content: start;
+  padding: 9px;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+}
+
+.jn-ta-risk {
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.jn-ta-order,
+.jn-ta-team strong,
+.jn-ta-risk.is-low {
+  color: var(--wd-jade);
+  color: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
+}
+
+.jn-ta-risk.is-high,
+.jn-ta-alert {
+  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 85%, var(--wd-ink));
+}
+
+.jn-ta-team {
+  border-top: 1px dashed var(--wd-line-2);
+  padding-top: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-trials-advisor button svg:last-child {
+    transition: none;
+  }
+}

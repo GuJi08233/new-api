@@ -35,6 +35,8 @@ import BeastSynergyGuide from './doufa/BeastSynergyGuide';
 import SparBountyCard from './doufa/SparBountyCard';
 import TowerIntelPanel from './journey/TowerIntelPanel';
 import TowerClimbAdvisor from './journey/TowerClimbAdvisor';
+import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
+import { trialsAdvisorView } from './journey/trials_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
 import LeylineGatherCard from './world/LeylineGatherCard';
 import SteleCipherCard from './world/SteleCipherCard';
@@ -651,6 +653,79 @@ test('经脉顾问折叠时不读取报价，展开后逐秒刷新只更新父�
     const before = reads;
     act(() => tree.update(page(0)));
     expect(reads).toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('周天顾问展开后每秒心跳不重绘，周天进度或阻塞变更仍即时更新', () => {
+  const clock = testClock();
+  let reads = 0;
+  const trials = [
+    {
+      kind: 'combat',
+      sign: 'iron',
+      hp: 140,
+      dmg: 76,
+      get reward() {
+        reads++;
+        return { stone: 60 };
+      },
+    },
+  ];
+  const signs = [{ key: 'iron', hp: 140, dmg: 80 }];
+  const companions = [];
+  const initial = [false, false, false];
+  function Parent({ cleared, travel }) {
+    const now = useWendaoNow();
+    const view = trialsAdvisorView({
+      info: { weekly: { signs, chest: 'marrow' }, companion_max: 2 },
+      hero: { now, weekly: { trials, cleared }, companions, travel },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <TrialsAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (cleared, travel) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent cleared={cleared} travel={travel} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    const byId = (part) =>
+      tree.root.findByProps({ 'data-testid': 'trials-advisor-' + part });
+    clock.tick();
+    expect(reads).toBe(0);
+    act(() => byId('toggle').props.onClick());
+    const panel = byId('panel').props;
+    const row = byId('stage-1').props;
+    const expandedReads = reads;
+    expect(expandedReads).toBeGreaterThan(0);
+    clock.tick();
+    clock.tick();
+    expect(reads).toBe(expandedReads);
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    expect(clock.listeners.size).toBe(1);
+    expect(byId('panel').props).toBe(panel);
+    expect(byId('stage-1').props).toBe(row);
+    act(() => tree.update(page(initial, { region: 0 })));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.trialsAdvisor.travel'),
+    );
+    act(() => tree.update(page([true, false, false])));
+    expect(byId('report').findAllByType('li')).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
   }

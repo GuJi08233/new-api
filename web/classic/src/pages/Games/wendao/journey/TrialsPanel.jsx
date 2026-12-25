@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   CalendarDays,
@@ -34,22 +34,43 @@ import { useWendaoNow } from '../context';
 import EnemyArt from '../art/EnemyArt';
 import { getEnemyNames } from '../../dungeon/text';
 import { CostChips, formatLeft, pillName, useSectText } from '../../sect/parts';
+import TrialsAdvisorPanel from './TrialsAdvisorPanel';
+import {
+  WEEKLY_TRIALS,
+  trialCardData,
+  trialCompanions,
+  trialsAdvisorView,
+  weeklyTimeLeft,
+} from './trials_advisor';
 import TeamPicker, { readyTeam } from './TeamPicker';
 import { getChapterText, getNodeKindNames, getSignText } from './text';
 
 const KIND_ICONS = { combat: Swords, elite: Skull, boss: Crown };
 
-const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
+const TrialCard = React.memo(function TrialCard({
+  companions,
+  max,
+  week,
+  trial,
+  index,
+  cleared,
+  busy,
+  onTrial,
+}) {
   const { t } = useTranslation();
   const sectText = useSectText();
   const kinds = getNodeKindNames(t);
   const enemyNames = getEnemyNames(t);
-  const sign = info.weekly.signs.find((s) => s.key === trial.sign) || {};
-  const signText = getSignText(t, sign)[trial.sign];
-  const [team, setTeam] = useState([]);
+  const { sign } = trial;
+  const signText = getSignText(t, {
+    strength: sign.strength ?? '—',
+    block: sign.block ?? '—',
+  })[sign.key];
+  const [selected, setTeam] = useState([]);
+  const team = sign.bare ? [] : readyTeam(selected, companions).slice(0, max);
   const Icon = KIND_ICONS[trial.kind];
   const number = index + 1;
-  const disabled = busy || !!hero.travel || !!hero.meditation;
+  const disabled = busy || !week || !onTrial;
   return (
     <section
       className={`jn-detail jn-trial is-${trial.kind}${cleared ? ' is-cleared' : ''}`}
@@ -58,8 +79,8 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
         <Icon size={18} />
         <h4>{t('第 {{n}} 关', { n: number })}</h4>
         <span className='jn-kind'>{kinds[trial.kind]}</span>
-        <span className={`jn-trial-sign is-${trial.sign}`}>
-          {signText?.name}
+        <span className={`jn-trial-sign is-${sign.key}`}>
+          {signText?.name ?? t('games.wendao.trialsAdvisor.unknown')}
         </span>
         {cleared && (
           <span className='jn-trial-done'>
@@ -70,18 +91,20 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
       </header>
       <p className='jn-desc'>{signText?.desc}</p>
       <div className='jn-enemies'>
-        {trial.enemies.map((id, slot) => (
-          <span key={slot} className='jn-enemy'>
-            <span className='jn-enemy-art'>
-              <EnemyArt id={id} />
+        {trial.enemies
+          .filter((id) => Object.hasOwn(enemyNames, id))
+          .map((id, slot) => (
+            <span key={slot} className='jn-enemy'>
+              <span className='jn-enemy-art'>
+                <EnemyArt id={id} />
+              </span>
+              {enemyNames[id]}
             </span>
-            {enemyNames[id]}
-          </span>
-        ))}
+          ))}
         <span className='jn-muted'>
           {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', {
-            hp: trial.hp,
-            dmg: trial.dmg,
+            hp: trial.hp ?? '—',
+            dmg: trial.dmg ?? '—',
           })}
         </span>
       </div>
@@ -95,10 +118,10 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
           </span>
         )}
       </div>
-      {!cleared && !sign.bare && (
+      {!cleared && !sign.bare && max > 0 && (
         <TeamPicker
-          companions={hero.companions}
-          max={info.companion_max}
+          companions={companions}
+          max={max}
           team={team}
           onChange={setTeam}
         />
@@ -113,8 +136,8 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
               if (disabled) return;
               return onTrial({
                 index: number,
-                team: sign.bare ? [] : readyTeam(team, hero.companions),
-                expected_week: hero.weekly.week,
+                team,
+                expected_week: week,
               });
             }}
           >
@@ -124,12 +147,12 @@ const TrialCard = ({ info, hero, trial, index, cleared, busy, onTrial }) => {
       )}
     </section>
   );
-};
+});
 
-const WeekCountdown = ({ ends, now }) => {
+const WeekCountdown = ({ ends, now, snapshotNow }) => {
   const { t } = useTranslation();
   const left = useWendaoNow((time) =>
-    ends ? Math.max(0, ends - (now ?? time)) : 0,
+    weeklyTimeLeft(ends, now ?? time, snapshotNow),
   );
   return left > 0
     ? t('{{time}}后换下一周的三关', { time: formatLeft(left, t) })
@@ -141,16 +164,36 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
   const { t } = useTranslation();
   const sectText = useSectText();
   const chapters = getChapterText(t);
-  const weekly = hero.weekly;
-  const expired = useWendaoNow((time) =>
-    Boolean(weekly && weekly.ends <= (now ?? time)),
+  const weekly = hero?.weekly;
+  const view = trialsAdvisorView({ info, hero });
+  const companions = useMemo(
+    () =>
+      view.unlocked && view.companionMax
+        ? trialCompanions(view.companions)
+        : [],
+    [view.unlocked, view.companionMax, view.companions],
   );
-  const pendingTrial = Boolean(hero.battle?.trial);
+  const cards = useMemo(
+    () =>
+      view.unlocked
+        ? view.trials
+            .slice(0, WEEKLY_TRIALS)
+            .map((trial, index) => trialCardData(trial, view.signs, index))
+        : [],
+    [view.unlocked, view.trials, view.signs],
+  );
+  const ends = weekly?.ends;
+  const current = Number.isSafeInteger(now) && now >= 0 ? now : null;
+  const expired = useWendaoNow(
+    (time) =>
+      view.unlocked && weeklyTimeLeft(ends, current ?? time, hero?.now) === 0,
+  );
+  const pendingTrial = Boolean(hero?.battle?.trial);
   useEffect(() => {
     if (expired && !pendingTrial) onRefresh?.();
   }, [expired, pendingTrial, onRefresh]);
 
-  if (!weekly) {
+  if (!view.unlocked) {
     return (
       <section className='jn-detail jn-steps-locked'>
         <header>
@@ -167,7 +210,13 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
     );
   }
 
-  const done = weekly.cleared.filter(Boolean).length;
+  const cleared = view.cleared.slice(0, WEEKLY_TRIALS);
+  const done = cleared.filter((value) => value === true).length;
+  const week = typeof weekly.week === 'string' ? weekly.week.trim() : '';
+  const blocked =
+    busy || expired || !!hero.battle || view.traveling || view.meditating;
+  const chapter =
+    Number.isInteger(weekly.chapter) && chapters[weekly.chapter]?.name;
 
   return (
     <div className='jn-map-wrap'>
@@ -177,13 +226,13 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
           <p className='jn-desc'>
             {t(
               '每周三关，敌人取自{{chapter}}，每关有一种天象。可以一直重试，每关第一次打赢有奖励，过了的关这一周不能再打。',
-              { chapter: chapters[weekly.chapter]?.name },
+              { chapter: chapter || '—' },
             )}
           </p>
           <p className='jn-muted jn-trial-ends'>
             <CalendarDays size={13} aria-hidden />
             {!expired ? (
-              <WeekCountdown ends={weekly.ends} now={now} />
+              <WeekCountdown ends={ends} now={current} snapshotNow={hero.now} />
             ) : pendingTrial ? (
               t('wendao.roadGuard.weekPending')
             ) : (
@@ -197,40 +246,47 @@ const TrialsPanel = ({ info, hero, now, busy, onTrial, onRefresh }) => {
           </p>
         </div>
         <span className='jn-steps-count'>
-          <strong>{done}</strong> / {weekly.trials.length}
+          <strong>{done}</strong> / {WEEKLY_TRIALS}
         </span>
       </section>
+      {!expired && <TrialsAdvisorPanel key={week} {...view} />}
       <div className='jn-trials-grid'>
-        {weekly.trials.map((trial, index) => (
-          <TrialCard
-            key={`${weekly.week}-${index}`}
-            info={info}
-            hero={hero}
-            trial={trial}
-            index={index}
-            cleared={weekly.cleared[index]}
-            busy={busy || expired || !!hero.battle}
-            onTrial={onTrial}
-          />
-        ))}
+        {cards.map((trial, index) => {
+          if (!trial) return null;
+          return (
+            <TrialCard
+              key={`${week}-${index}`}
+              week={week}
+              max={view.companionMax}
+              companions={companions}
+              trial={trial}
+              index={index}
+              cleared={cleared[index] === true}
+              busy={blocked || typeof cleared[index] !== 'boolean'}
+              onTrial={onTrial}
+            />
+          );
+        })}
       </div>
       <section className='jn-detail jn-trial-chest'>
         <header>
           <Gift size={18} />
           <h4>{t('三关全过')}</h4>
-          {done === weekly.trials.length && (
+          {done === WEEKLY_TRIALS && (
             <span className='jn-trial-done'>
               <Check size={14} />
               {t('已领')}
             </span>
           )}
         </header>
-        <p className='jn-desc'>
-          {t('另得{{pill}}一颗、灵药一份。', {
-            pill: pillName(sectText, info.weekly.chest),
-          })}
-        </p>
-        {weekly.weeks > 0 && (
+        {view.chest && (
+          <p className='jn-desc'>
+            {t('另得{{pill}}一颗、灵药一份。', {
+              pill: pillName(sectText, view.chest),
+            })}
+          </p>
+        )}
+        {Number.isSafeInteger(weekly.weeks) && weekly.weeks > 0 && (
           <p className='jn-muted'>
             {t('已有 {{n}} 周三关全过', { n: weekly.weeks })}
           </p>

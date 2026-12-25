@@ -77,6 +77,11 @@ import StoryDialog from './StoryDialog';
 import TowerPanel from './TowerPanel';
 import { towerProgress } from './tower_advisor';
 import TrialsPanel from './TrialsPanel';
+import {
+  WEEKLY_TRIALS,
+  weeklyTimeLeft,
+  weeklyUnlocked,
+} from './trials_advisor';
 import { heroEventLines } from './lines';
 import '../../common/logic-puzzles.css';
 import '../../dungeon/dungeon.css';
@@ -152,7 +157,10 @@ const JourneyPage = () => {
   );
   // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
   const pendingWeek = useWendaoNow((now) =>
-    Boolean(hero?.battle?.trial && hero.weekly?.ends <= now),
+    Boolean(
+      hero?.battle?.trial &&
+      weeklyTimeLeft(hero.weekly?.ends, now, hero.now) === 0,
+    ),
   );
   useEffect(() => {
     if (pendingWeek) notify?.(t('wendao.roadGuard.weekPending'), 'info');
@@ -815,9 +823,13 @@ const JourneyPage = () => {
       (heroState?.pills?.qi || 0) + (heroState?.pills?.peiyuan || 0) > 0,
     ),
   );
-  const weeklyLeft = hero?.weekly
-    ? hero.weekly.cleared.filter((cleared) => !cleared).length
-    : 0;
+  const trialsOpen = weeklyUnlocked(hero?.weekly);
+  const weeklyLeft =
+    trialsOpen && Array.isArray(hero.weekly.cleared)
+      ? hero.weekly.cleared
+          .slice(0, WEEKLY_TRIALS)
+          .filter((flag) => flag === false).length
+      : 0;
 
   const side = (
     <>
@@ -1086,13 +1098,13 @@ const JourneyPage = () => {
 
               <button
                 type='button'
-                className={`jn-dock-btn${!hero.weekly ? ' is-locked' : ''}`}
+                className={`jn-dock-btn${!trialsOpen ? ' is-locked' : ''}`}
                 data-testid='journey-action-trials'
                 onClick={() => setSubSheet('trials')}
               >
                 <span className='jn-dock-icon'>
                   <CalendarDays size={16} aria-hidden />
-                  {hero.weekly ? (
+                  {trialsOpen ? (
                     weeklyLeft > 0 && (
                       <span className='jn-dock-badge is-urgent na-tabular-nums'>
                         {weeklyLeft}
