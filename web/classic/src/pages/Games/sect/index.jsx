@@ -65,6 +65,7 @@ import Alliance from './Alliance';
 import Garden from './Garden';
 import Market from './Market';
 import PathPanel from './PathPanel';
+import { manualEventSentence } from './ManualPanel';
 import { grandArrayEventSentence } from './SectArrayPanel';
 import { expeditionEventSentence } from './ExpeditionPanel';
 import { dailyExpired, dailyPending } from './DailyPanel';
@@ -291,6 +292,7 @@ const SectPage = () => {
         }
         if (!['res', 'pill', 'rare', 'layer'].includes(ev.k)) {
           const line =
+            manualEventSentence(ev, t) ||
             grandArrayEventSentence(ev, t) ||
             expeditionEventSentence(ev, text, t) ||
             eventSentence(ev, text, t);
@@ -926,7 +928,15 @@ const SectPage = () => {
           />
         );
       default:
-        return <Overview sect={sect} now={now} busy={busy} act={act} />;
+        return (
+          <Overview
+            sect={sect}
+            manualRules={info?.manuals}
+            now={now}
+            busy={busy}
+            act={act}
+          />
+        );
     }
   };
 

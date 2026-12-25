@@ -129,7 +129,7 @@ const EventCard = ({ sect, now, busy, act }) => {
   );
 };
 
-const Overview = ({ sect, now, busy, act }) => {
+const Overview = ({ sect, manualRules, now, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
@@ -137,7 +137,12 @@ const Overview = ({ sect, now, busy, act }) => {
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
-      <ManualPanel sect={sect} busy={busy} act={act} />
+      <ManualPanel
+        sect={sect}
+        manualRules={manualRules}
+        busy={busy}
+        act={act}
+      />
       <OfficersPanel sect={sect} now={now} busy={busy} act={act} />
       <EventCard sect={sect} now={now} busy={busy} act={act} />
       <DailyPanel sect={sect} now={now} busy={busy} act={act} />

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Button, Input } from '@douyinfe/semi-ui';
 import {
   BookOpen,
@@ -40,12 +40,24 @@ const MAX_NAME_RUNES = 10;
 
 const AUTHOR_COST = { stone: 600, ore: 200, rep: 80 };
 
-const SCHOOLS = [
-  { key: 'sword', icon: Swords, emblem: '剑', accent: '#b23a2a' },
-  { key: 'alchemy', icon: FlaskConical, emblem: '丹', accent: '#b07a22' },
-  { key: 'body', icon: Shield, emblem: '体', accent: '#3d7a5a' },
-  { key: 'spirit', icon: Sparkles, emblem: '灵', accent: '#3e7396' },
-  { key: 'array', icon: Compass, emblem: '阵', accent: '#6c5a8e' },
+const DEFAULT_SCHOOLS = [
+  { school: 'sword', icon: Swords, accent: '#b23a2a', primary_per: 4 },
+  {
+    school: 'alchemy',
+    icon: FlaskConical,
+    accent: '#b07a22',
+    primary_per: 3,
+    secondary_per: 2,
+  },
+  {
+    school: 'body',
+    icon: Shield,
+    accent: '#3d7a5a',
+    primary_per: 3,
+    secondary_per: 8,
+  },
+  { school: 'spirit', icon: Sparkles, accent: '#3e7396', primary_per: 5 },
+  { school: 'array', icon: Compass, accent: '#6c5a8e', primary_per: 4 },
 ];
 
 function schoolLabel(key, t) {
@@ -82,42 +94,58 @@ function schoolShortLabel(key, t) {
   }
 }
 
-function schoolPerLevelHint(key, t) {
-  switch (key) {
+function schoolPerLevelHint(rule, t) {
+  // 旧译文的数值是固定的，只替换带正负号的加成，保留各语言的单位和间距。
+  const values = [rule.primary_per, rule.secondary_per];
+  let hint;
+  switch (rule.school) {
     case 'sword':
-      return t('每重斗法战力 +4%');
+      hint = t('每重斗法战力 +4%');
+      break;
     case 'alchemy':
-      return t('每重双倍出丹概率 +3% · 丹室品质 +2');
+      hint = t('每重双倍出丹概率 +3% · 丹室品质 +2');
+      break;
     case 'body':
-      return t('每重历练 +3% · 伤势 -8%');
+      hint = t('每重历练 +3% · 伤势 -8%');
+      break;
     case 'spirit':
-      return t('每重全宗修炼 +5%');
+      hint = t('每重全宗修炼 +5%');
+      break;
     case 'array':
-      return t('每重全建筑产出 +4%');
+      hint = t('每重全建筑产出 +4%');
+      break;
     default:
       return '';
   }
+  return hint.replace(/([+-])\d+/g, (_, sign) => sign + values.shift());
 }
 
-function manualEffectSummary(school, level, t) {
-  const lv = Math.max(1, level || 1);
-  switch (school) {
+function manualEffectSummary(rule, level, t, bonus) {
+  const primary = rule.primary_per * level;
+  const secondary = (rule.secondary_per ?? 0) * level;
+  switch (rule.school) {
     case 'sword':
-      return t('大比/论剑/远征战力 +{{pct}}%', { pct: 4 * lv });
+      return t('大比/论剑/远征战力 +{{pct}}%', {
+        pct: bonus?.combat_pct ?? primary,
+      });
     case 'alchemy':
       return t('宗门双倍出丹 +{{double}}% · 洞府丹室品质 +{{quality}}', {
-        double: 3 * lv,
-        quality: 2 * lv,
+        double: bonus?.double_pill_pct ?? primary,
+        quality: bonus?.alchemy_score ?? secondary,
       });
     case 'body':
       return t('历练成功率 +{{mission}}% · 受伤时长 -{{injury}}%', {
-        mission: 3 * lv,
-        injury: 8 * lv,
+        mission: bonus?.mission_pct ?? primary,
+        injury: bonus?.injury_reduce_pct ?? secondary,
       });
     case 'spirit':
-      return t('全宗弟子修炼速度 +{{pct}}%', { pct: 5 * lv });
+      return t('全宗弟子修炼速度 +{{pct}}%', {
+        pct: bonus?.cultivate_pct ?? primary,
+      });
     case 'array':
-      return t('全建筑灵石/灵草/玄铁产出 +{{pct}}%', { pct: 4 * lv });
+      return t('全建筑灵石/灵草/玄铁产出 +{{pct}}%', {
+        pct: bonus?.prod_pct ?? primary,
+      });
     default:
       return '';
   }
@@ -171,7 +199,7 @@ function aggregateBonusChips(bonuses, t) {
   return chips;
 }
 
-// 藏经楼自创秘卷事件语句，供宗门大事记复用（不改动 parts.jsx）。
+// 宗门大事记和操作结果通知共用的秘卷文案。
 export function manualEventSentence(ev, t) {
   if (!ev) return '';
   if (ev.k === 'manual_author') {
@@ -188,43 +216,41 @@ export function manualEventSentence(ev, t) {
   return '';
 }
 
-const ManualPanel = ({ sect, busy, act }) => {
+const ManualPanel = ({ sect, manualRules, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const minHall = manualRules?.min_hall ?? MIN_HALL;
+  const maxManuals = manualRules?.max_manuals ?? MAX_MANUALS;
+  const maxLevel = manualRules?.max_level ?? MAX_LEVEL;
+  const maxNameRunes = manualRules?.max_name_runes ?? MAX_NAME_RUNES;
+  const authorCost = manualRules?.author_cost ?? AUTHOR_COST;
+  const schools =
+    manualRules?.schools?.map((rule) => ({
+      ...DEFAULT_SCHOOLS.find((s) => s.school === rule.school),
+      ...rule,
+    })) ?? DEFAULT_SCHOOLS;
   const hall = sect?.buildings?.find((b) => b.key === 'hall')?.level || 0;
-  const unlocked = hall >= MIN_HALL;
+  const unlocked = hall >= minHall;
   const manuals = sect?.manuals || [];
   const bonuses = sect?.manual_bonuses || {};
 
-  const usedSchools = useMemo(
-    () => new Set(manuals.map((m) => m.school)),
-    [manuals],
-  );
-  const firstAvailableSchool = useMemo(
-    () => SCHOOLS.find((s) => !usedSchools.has(s.key))?.key || '',
-    [usedSchools],
-  );
-
-  const [school, setSchool] = useState(firstAvailableSchool || 'sword');
-  const [name, setName] = useState('');
-
-  useEffect(() => {
-    if (!school || usedSchools.has(school)) {
-      setSchool(firstAvailableSchool);
-    }
-  }, [school, usedSchools, firstAvailableSchool]);
-
-  const trimmedName = name.trim();
+  const [draft, setDraft] = useState({ name: '', school: '' });
+  const trimmedName = draft.name.trim();
   const nameRunes = Array.from(trimmedName).length;
-  const canAuthorMore = unlocked && manuals.length < MAX_MANUALS;
-  const affordableAuthor = canAfford(AUTHOR_COST, sect?.res);
+  const usedSchools = new Set(manuals.map((m) => m.school));
+  const available = schools.filter((s) => !usedSchools.has(s.school));
+  // 输入名号时记住当时选中的流派。刷新后若已被占用，须由掌门重新选定。
+  const defaultSchool = trimmedName ? '' : available[0]?.school;
+  const school = available.some((s) => s.school === draft.school)
+    ? draft.school
+    : defaultSchool;
+  const canAuthorMore = unlocked && manuals.length < maxManuals;
   const canSubmitAuthor =
     canAuthorMore &&
     Boolean(school) &&
-    !usedSchools.has(school) &&
     nameRunes >= 1 &&
-    nameRunes <= MAX_NAME_RUNES &&
-    affordableAuthor &&
+    nameRunes <= maxNameRunes &&
+    canAfford(authorCost, sect?.res) &&
     !busy;
 
   const bonusChips = aggregateBonusChips(bonuses, t);
@@ -236,7 +262,9 @@ const ManualPanel = ({ sect, busy, act }) => {
       item: school,
     });
     if (ok !== false) {
-      setName('');
+      setDraft((current) =>
+        current === draft ? { name: '', school: '' } : current,
+      );
     }
   };
 
@@ -256,15 +284,15 @@ const ManualPanel = ({ sect, busy, act }) => {
             {unlocked
               ? t('{{count}} / {{max}} 部', {
                   count: manuals.length,
-                  max: MAX_MANUALS,
+                  max: maxManuals,
                 })
-              : t('主殿 {{hall}} 级解锁', { hall: MIN_HALL })}
+              : t('主殿 {{hall}} 级解锁', { hall: minHall })}
           </span>
         </h4>
         <span className='sc-muted sc-man-sub'>
           {unlocked
             ? t('掌门自创镇派绝学，全宗永久共享')
-            : t('主殿升至 {{hall}} 级可开楼编纂镇派秘卷', { hall: MIN_HALL })}
+            : t('主殿升至 {{hall}} 级可开楼编纂镇派秘卷', { hall: minHall })}
         </span>
       </div>
 
@@ -275,14 +303,14 @@ const ManualPanel = ({ sect, busy, act }) => {
             <span>
               {t(
                 '主殿 {{hall}} 级解锁藏经楼编纂：最多自创 {{max}} 部不同流派镇派秘卷，每部可研习至 {{lv}} 重。',
-                { hall: MIN_HALL, max: MAX_MANUALS, lv: MAX_LEVEL },
+                { hall: minHall, max: maxManuals, lv: maxLevel },
               )}
             </span>
           </div>
           <div className='sc-man-preview-chips'>
-            {SCHOOLS.map((s) => (
-              <span key={s.key} className='sc-man-preview-chip'>
-                {schoolShortLabel(s.key, t)} · {schoolPerLevelHint(s.key, t)}
+            {schools.map((s) => (
+              <span key={s.school} className='sc-man-preview-chip'>
+                {schoolShortLabel(s.school, t)} · {schoolPerLevelHint(s, t)}
               </span>
             ))}
           </div>
@@ -309,10 +337,15 @@ const ManualPanel = ({ sect, busy, act }) => {
             <div className='sc-man-grid'>
               {manuals.map((m) => {
                 const meta =
-                  SCHOOLS.find((s) => s.key === m.school) || SCHOOLS[0];
-                const Icon = meta.icon;
+                  schools.find((s) => s.school === m.school) ??
+                  DEFAULT_SCHOOLS.find((s) => s.school === m.school) ??
+                  {};
+                const Icon = meta.icon ?? BookOpen;
                 const level = m.level || 1;
-                const nextCost = m.next_cost || null;
+                const atMaxLevel = level >= maxLevel;
+                // 规则表从升至第 2 重开始，优先使用当前秘卷的费用快照。
+                const nextCost =
+                  m.next_cost ?? manualRules?.upgrade_costs?.[level - 1];
                 const needRare = Boolean(
                   nextCost?.rare && nextCost?.rare_n > 0,
                 );
@@ -329,7 +362,7 @@ const ManualPanel = ({ sect, busy, act }) => {
                 return (
                   <article
                     key={m.id}
-                    className={`sc-man-scroll is-${m.school}${level >= MAX_LEVEL ? ' is-max' : ''}`}
+                    className={`sc-man-scroll is-${m.school}${atMaxLevel ? ' is-max' : ''}`}
                     data-testid={`sect-manual-card-${m.id}`}
                     style={{ '--man-accent': meta.accent }}
                   >
@@ -352,13 +385,13 @@ const ManualPanel = ({ sect, busy, act }) => {
                       >
                         {t('{{level}} / {{max}} 重', {
                           level,
-                          max: MAX_LEVEL,
+                          max: maxLevel,
                         })}
                       </span>
                     </div>
 
                     <div className='sc-man-pips' aria-hidden='true'>
-                      {Array.from({ length: MAX_LEVEL }, (_, idx) => (
+                      {Array.from({ length: maxLevel }, (_, idx) => (
                         <span
                           key={idx}
                           className={`sc-man-pip${idx < level ? ' is-lit' : ''}`}
@@ -367,19 +400,19 @@ const ManualPanel = ({ sect, busy, act }) => {
                     </div>
 
                     <p className='sc-man-effect'>
-                      {manualEffectSummary(m.school, level, t)}
+                      {manualEffectSummary(meta, level, t, m.bonus)}
                     </p>
-                    {level < MAX_LEVEL && (
+                    {!atMaxLevel && (
                       <p className='sc-muted sc-man-next'>
                         {t('精进至 {{next}} 重：{{effect}}', {
                           next: level + 1,
-                          effect: manualEffectSummary(m.school, level + 1, t),
+                          effect: manualEffectSummary(meta, level + 1, t),
                         })}
                       </p>
                     )}
 
                     <div className='sc-man-scroll-foot'>
-                      {nextCost ? (
+                      {!atMaxLevel ? (
                         <>
                           <div className='sc-man-cost-row'>
                             <CostChips cost={nextCost} have={sect?.res} />
@@ -410,7 +443,7 @@ const ManualPanel = ({ sect, busy, act }) => {
                       ) : (
                         <span className='sc-man-max-tag'>
                           <Sparkles size={12} aria-hidden />
-                          {t('已臻化境（{{max}} 重）', { max: MAX_LEVEL })}
+                          {t('已臻化境（{{max}} 重）', { max: maxLevel })}
                         </span>
                       )}
                     </div>
@@ -429,7 +462,7 @@ const ManualPanel = ({ sect, busy, act }) => {
                 </span>
                 <span className='sc-muted'>
                   {t('还可编纂 {{left}} 部 · 流派不可重复', {
-                    left: MAX_MANUALS - manuals.length,
+                    left: maxManuals - manuals.length,
                   })}
                 </span>
               </div>
@@ -439,30 +472,30 @@ const ManualPanel = ({ sect, busy, act }) => {
                 role='group'
                 aria-label={t('选择秘卷流派')}
               >
-                {SCHOOLS.map((s) => {
-                  const taken = usedSchools.has(s.key);
-                  const selected = school === s.key && !taken;
-                  const Icon = s.icon;
+                {schools.map((s) => {
+                  const taken = usedSchools.has(s.school);
+                  const selected = school === s.school && !taken;
+                  const Icon = s.icon ?? BookOpen;
                   return (
                     <button
-                      key={s.key}
+                      key={s.school}
                       type='button'
-                      className={`sc-man-school-btn is-${s.key}${selected ? ' is-active' : ''}${taken ? ' is-taken' : ''}`}
-                      data-testid={`sect-manual-school-${s.key}`}
+                      className={`sc-man-school-btn is-${s.school}${selected ? ' is-active' : ''}${taken ? ' is-taken' : ''}`}
+                      data-testid={`sect-manual-school-${s.school}`}
                       aria-pressed={selected}
                       disabled={busy || taken}
                       style={{ '--man-accent': s.accent }}
-                      onClick={() => setSchool(s.key)}
+                      onClick={() => setDraft({ ...draft, school: s.school })}
                     >
                       <span className='sc-man-school-btn-top'>
                         <Icon size={13} aria-hidden />
-                        <strong>{schoolShortLabel(s.key, t)}</strong>
+                        <strong>{schoolShortLabel(s.school, t)}</strong>
                         {taken && (
                           <span className='sc-man-taken-tag'>{t('已创')}</span>
                         )}
                       </span>
                       <span className='sc-man-school-btn-eff'>
-                        {schoolPerLevelHint(s.key, t)}
+                        {schoolPerLevelHint(s, t)}
                       </span>
                     </button>
                   );
@@ -473,16 +506,19 @@ const ManualPanel = ({ sect, busy, act }) => {
                 <div className='sc-man-input-wrap'>
                   <Input
                     size='small'
-                    value={name}
-                    placeholder={t('输入秘卷名号（最多 10 字）')}
-                    onChange={(val) => setName(val)}
+                    value={draft.name}
+                    placeholder={t('输入秘卷名号（最多 10 字）').replace(
+                      '10',
+                      String(maxNameRunes),
+                    )}
+                    onChange={(name) => setDraft({ name, school })}
                   />
                   <span className='sc-muted sc-man-char-count na-tabular-nums'>
-                    {nameRunes}/{MAX_NAME_RUNES}
+                    {nameRunes}/{maxNameRunes}
                   </span>
                 </div>
                 <div className='sc-man-form-foot'>
-                  <CostChips cost={AUTHOR_COST} have={sect?.res} />
+                  <CostChips cost={authorCost} have={sect?.res} />
                   <Button
                     size='small'
                     theme='solid'
