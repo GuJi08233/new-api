@@ -79,12 +79,13 @@ func CropOf(key string) (CropSpec, bool) {
 // Plot 是一块灵田。Crop 为空表示空着；Ripe 是熟的时间(被浇灌会提前)；Waters 与 Picks 是浇灌过、摘过这一茬的掌门；
 // Taken 是被摘走了几成(百分点)。
 type Plot struct {
-	Crop    string `json:"crop,omitempty"`
-	Planted int64  `json:"planted,omitempty"`
-	Ripe    int64  `json:"ripe,omitempty"`
-	Waters  []int  `json:"waters,omitempty"`
-	Picks   []int  `json:"picks,omitempty"`
-	Taken   int    `json:"taken,omitempty"`
+	Crop          string `json:"crop,omitempty"`
+	Planted       int64  `json:"planted,omitempty"`
+	Ripe          int64  `json:"ripe,omitempty"`
+	ArrayYieldPct int    `json:"array_yield_pct,omitempty"` // 种下时的木阵收成加成，旧存档为 0。
+	Waters        []int  `json:"waters,omitempty"`
+	Picks         []int  `json:"picks,omitempty"`
+	Taken         int    `json:"taken,omitempty"`
 }
 
 // GardenVisit 是一条来访记录：谁(名字记在当时)、浇灌还是摘取、哪种作物、摘走多少。
@@ -135,13 +136,14 @@ func (s *Sect) cropYield(spec CropSpec) Cost {
 	return s.cropYieldAt(spec, s.Last)
 }
 
+// cropYieldAt 预览现在种下的作物，收获与摘取则用地块记录的木阵加成。
 func (s *Sect) cropYieldAt(spec CropSpec, now int64) Cost {
-	return s.cropYieldAtDay(spec, now, s.Daily.Day)
+	return s.cropYieldAtDay(spec, now, s.Daily.Day, s.GrandArrayBonuses().GardenYield)
 }
 
-func (s *Sect) cropYieldAtDay(spec CropSpec, now int64, day string) Cost {
+func (s *Sect) cropYieldAtDay(spec CropSpec, now int64, day string, arrayYieldPct int) Cost {
 	mult := 1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1)
-	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day) + s.GrandArrayBonuses().GardenYield; bonusPct > 0 {
+	if bonusPct := s.OfficerBonuses(now).GardenYield + s.ChronicleGardenYieldPct() + TideGardenYieldPct(day) + arrayYieldPct; bonusPct > 0 {
 		mult *= 1 + float64(bonusPct)/100
 	}
 	return spec.Yield.scale(mult)
@@ -180,7 +182,10 @@ func (s *Sect) plant(index int, crop string, now int64) ([]Ev, error) {
 	if err := s.pay(spec.Seed); err != nil {
 		return nil, err
 	}
-	*p = Plot{Crop: crop, Planted: now, Ripe: now + s.cropSeconds(spec, now)}
+	*p = Plot{
+		Crop: crop, Planted: now, Ripe: now + s.cropSeconds(spec, now),
+		ArrayYieldPct: s.GrandArrayBonuses().GardenYield,
+	}
 	return s.spent(spec.Seed), nil
 }
 
@@ -221,7 +226,7 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 	spec, _ := CropOf(p.Crop)
 	bumper := s.Rng.Chance(bumperBase + waterBumper*len(p.Waters))
 	n := spec.N
-	yield := s.cropYieldAt(spec, now)
+	yield := s.cropYieldAtDay(spec, now, s.Daily.Day, p.ArrayYieldPct)
 	if bumper {
 		yield = yield.scale(2)
 		n++
@@ -343,7 +348,7 @@ func (s *Sect) PickFrom(visitor int, name string, index int, now int64) (Cost, e
 		return Cost{}, ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
-	taken := s.cropYieldAt(spec, now).scale(pickShare)
+	taken := s.cropYieldAtDay(spec, now, s.Daily.Day, p.ArrayYieldPct).scale(pickShare)
 	p.Picks = append(p.Picks, visitor)
 	p.Taken += int(pickShare * 100)
 	s.Garden.recordVisit(GardenVisit{Name: name, Kind: "pick", Crop: p.Crop, N: taken.Herb + taken.Ore, At: now})

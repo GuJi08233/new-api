@@ -117,6 +117,39 @@ func TestBuildPresetSaveApplyDeleteAndHelpers(t *testing.T) {
 	assert.False(t, h.IsGearInPreset(1))
 }
 
+func TestApplyBuildPresetInvalidLoadoutIsAtomic(t *testing.T) {
+	for _, tc := range []struct {
+		name, class, weapon, skill string
+	}{
+		{"invalid_weapon", dungeon.ClassWarrior, "missing", "shadow_step"},
+		{"invalid_skill", dungeon.ClassWarrior, "whip", "missing"},
+		{"invalid_class", "missing", "whip", "shadow_step"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHeroSave(t, dungeon.ClassWarrior).Hero
+			h.GearBag = []*Gear{{Id: 1, Slot: EquipRobe}, {Id: 2, Slot: EquipRobe}}
+			h.Equipped = map[string]int{EquipRobe: 1}
+			h.Arms = &Arms{Weapons: []string{"whip", "halberd"}, Skills: []string{"meteor_fall", "shadow_step"}}
+			require.NoError(t, h.Equip([]string{"halberd"}, "meteor_fall"))
+			h.Beasts = []*Beast{{Id: 11, Kind: BeastTiger}}
+			h.BeastOut = 11
+			h.Class = tc.class
+			h.BuildPresets = []*BuildPreset{{
+				Equip:   map[string]int{EquipRobe: 2},
+				Weapons: []string{tc.weapon},
+				Skill:   tc.skill,
+			}}
+
+			evs, err := h.applyBuildPreset(0)
+			require.ErrorIs(t, err, ErrAction)
+			assert.Empty(t, evs)
+			assert.Equal(t, map[string]int{EquipRobe: 1}, h.Equipped)
+			assert.Equal(t, &Loadout{Weapons: []string{"halberd"}, Skill: "meteor_fall"}, h.Arms.Loadout)
+			assert.Equal(t, 11, h.BeastOut)
+		})
+	}
+}
+
 func TestBuildPresetOldSaveCompatibility(t *testing.T) {
 	save, err := ParseSave(`{"sect":{"name":"青云"},"hero":{"class":"mage","realm":1,"layer":2}}`)
 	require.NoError(t, err)

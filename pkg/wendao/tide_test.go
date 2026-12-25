@@ -101,11 +101,11 @@ func TestTideSystemHooksApplyOnlyOnMatchingDay(t *testing.T) {
 	// 3. jade_rain: 宗门灵田收成 +15%
 	spec, ok := CropOf("qingcao")
 	require.True(t, ok)
-	baseYield := s.cropYieldAtDay(spec, 0, "")
-	rainYield := s.cropYieldAtDay(spec, 0, dayRain)
+	baseYield := s.cropYieldAtDay(spec, 0, "", 0)
+	rainYield := s.cropYieldAtDay(spec, 0, dayRain, 0)
 	assert.Equal(t, 60, baseYield.Herb)
 	assert.Equal(t, 69, rainYield.Herb)
-	assert.Equal(t, baseYield, s.cropYieldAtDay(spec, 0, dayStar))
+	assert.Equal(t, baseYield, s.cropYieldAtDay(spec, 0, dayStar, 0))
 
 	// 4. iron_vein: 锻器花费 -15%，熔炼器魂 +20%
 	baseForge := ForgeGearCost(0)
