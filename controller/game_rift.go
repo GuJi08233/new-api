@@ -513,19 +513,45 @@ func buyRiftTalent(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Id string `json:"id"`
+		Id            string `json:"id"`
+		RequestId     string `json:"request_id,omitempty"`
+		ExpectedLevel *int   `json:"expected_level,omitempty"`
 	}
 	if decodeGameRequest(c, &req) != nil || req.Id == "" {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	sum, err := wendao.RequestSum(struct {
+		Id            string `json:"id"`
+		ExpectedLevel *int   `json:"expected_level,omitempty"`
+	}{Id: req.Id, ExpectedLevel: req.ExpectedLevel})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	now := common.GetTimestamp()
 	var meta *doufa.Meta
-	_, err := model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
+	_, err = model.UpdateGameSave(c.GetInt("id"), wendao.SaveKey, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			if err := save.Admit(req.RequestId, sum, now); err != nil {
+				return err
+			}
 			meta = save.Rift
+			if req.ExpectedLevel != nil && save.Rift.Talents[req.Id] != *req.ExpectedLevel {
+				return wendao.ErrStaleState
+			}
 			return save.Rift.Buy(req.Id)
 		})
 	})
+	if errors.Is(err, wendao.ErrReplayed) {
+		save, loadErr := loadWendaoSave(c.GetInt("id"))
+		if loadErr != nil {
+			respondSectError(c, loadErr)
+			return
+		}
+		meta = save.Rift
+		err = nil
+	}
 	switch {
 	case errors.Is(err, doufa.ErrCrystals):
 		common.ApiErrorI18n(c, i18n.MsgGameDungeonCrystals)

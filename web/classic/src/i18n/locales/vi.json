@@ -12731,7 +12731,6 @@
     "阵道秘卷": "Bí quyển Trận đạo",
     "需突破合体境": "Cần đột phá cảnh giới Hợp Thể",
     "需突破合体境方可踏入星宫深处": "Cần đột phá cảnh giới Hợp Thể mới có thể bước vào sâu trong Tinh Cung",
-
     "近期测伤对比": "So sánh các lần thử sát thương gần đây",
     "清空记录": "Xóa bản ghi",
     "暂无测伤记录": "Chưa có lần thử sát thương",
@@ -12743,9 +12742,7 @@
     "总伤 {{dealt}}": "Tổng {{dealt}}",
     "连击 {{combo}}": "Liên kích {{combo}}",
     "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Tỷ lệ: pháp bảo {{weapon}}% · pháp thuật {{skill}}% · linh thú {{beast}}%",
-
     "默认构筑": "Cấu hình mặc định",
-
     "觉醒": "Thức tỉnh",
     "觉醒 {{n}} 阶": "Thức tỉnh bậc {{n}}",
     "力道 +{{pct}}%": "Uy lực +{{pct}}%",
@@ -12766,6 +12763,9 @@
     "唤醒圣兽沉睡的灵性，助其显露真形。": "Bạn đã đánh thức linh tính ngủ say của Thánh thú, giúp nó hiện nguyên hình.",
     "与圣兽同修，令其觉醒之力臻于圆满。": "Bạn cùng Thánh thú tu luyện, đưa sức mạnh thức tỉnh đến cảnh giới viên mãn.",
     "开炉时的秘卷加成：品质 +{{score}}": "Thưởng bí quyển khi khai lò: phẩm chất +{{score}}",
-    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Thưởng bí quyển khi xuất phát: tu vi +{{cult}}% · tỷ lệ thành công +{{mission}}% · thời gian bị thương -{{injury}}%"
+    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Thưởng bí quyển khi xuất phát: tu vi +{{cult}}% · tỷ lệ thành công +{{mission}}% · thời gian bị thương -{{injury}}%",
+    "消耗护命符半血重开": "Dùng bùa hộ mệnh để chơi lại với nửa máu",
+    "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "Không còn đường lui. Xác nhận để dùng bùa hộ mệnh và chơi lại phòng này với nửa máu, hoặc bỏ lượt và tính thưởng theo tầng hiện tại.",
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Phòng chiến đấu đã được phát và không còn đường lui, nhưng bạn có bùa hộ mệnh. Dùng bùa để chơi lại với nửa máu, hoặc bỏ lượt và tính thưởng theo tầng hiện tại."
   }
 }

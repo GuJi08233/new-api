@@ -12357,7 +12357,6 @@
     "阵道秘卷": "Array Dao Secret Manual",
     "需突破合体境": "Requires Body Integration",
     "需突破合体境方可踏入星宫深处": "Must break through to the Body Integration realm to enter the depths of the Astral Palace",
-
     "近期测伤对比": "Recent Damage Tests",
     "清空记录": "Clear Records",
     "暂无测伤记录": "No damage tests yet",
@@ -12369,9 +12368,7 @@
     "总伤 {{dealt}}": "Total {{dealt}}",
     "连击 {{combo}}": "Combo {{combo}}",
     "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Share: artifact {{weapon}}% · spell {{skill}}% · spirit beast {{beast}}%",
-
     "默认构筑": "Default build",
-
     "觉醒": "Awaken",
     "觉醒 {{n}} 阶": "Awakening {{n}}",
     "力道 +{{pct}}%": "Power +{{pct}}%",
@@ -12392,6 +12389,9 @@
     "唤醒圣兽沉睡的灵性，助其显露真形。": "You stirred a sacred beast’s sleeping spirit and revealed its true form.",
     "与圣兽同修，令其觉醒之力臻于圆满。": "Training alongside a sacred beast, you awakened its full power.",
     "开炉时的秘卷加成：品质 +{{score}}": "Manual bonus at brew start: quality +{{score}}",
-    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Manual bonuses at departure: cultivation +{{cult}}% · success chance +{{mission}}% · injury duration -{{injury}}%"
+    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Manual bonuses at departure: cultivation +{{cult}}% · success chance +{{mission}}% · injury duration -{{injury}}%",
+    "消耗护命符半血重开": "Use ward to restart at half health",
+    "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "You have no retreats left. Confirm to consume the ward and restart this room at half health, or abandon this run and settle at the current floor.",
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "This battle room has been issued and no retreats remain, but you have a ward. Consume it to restart at half health, or abandon this run and settle at the current floor."
   }
 }

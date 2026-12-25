@@ -1067,4 +1067,230 @@ describe('RiftPanel 移动端手机壳适配契约', () => {
     ]);
     expect(getTribulationLevels(t).map((lv) => lv.level)).toEqual([0, 1, 2, 3]);
   });
+
+  test('429 后同一 session_id + version 保留已打完输入并允许原样重交', async () => {
+    const reply = (session) => ({
+      data: { success: true, data: { session, best: 2 } },
+    });
+    const room = {
+      kind: 'battle',
+      seed: 91,
+      setup: trialSetup('warrior'),
+    };
+    const roomSession = {
+      ...ACTIVE_SESSION,
+      version: 3,
+      run: { ...ACTIVE_SESSION.run, room },
+    };
+    const cleared = {
+      ...ACTIVE_SESSION,
+      version: 4,
+      run: { ...ACTIVE_SESSION.run, step: 2, choices: ['battle'] },
+    };
+    const get = spyOn(API, 'get')
+      .mockResolvedValueOnce(reply(ACTIVE_SESSION))
+      .mockResolvedValue(reply(roomSession));
+    let clearCount = 0;
+    const post = spyOn(API, 'post').mockImplementation(async (_, body) => {
+      if (body.action === 'enter') return reply(roomSession);
+      if (body.action === 'clear' && clearCount++ === 0) {
+        const error = new Error('rate limited');
+        error.response = { status: 429 };
+        throw error;
+      }
+      return reply(cleared);
+    });
+    spies.push(get, post);
+    const renderer = await mountRift();
+    const enter = renderer.root.findByProps({
+      className: 'df-choice is-battle',
+    });
+    await act(async () => enter.props.onClick());
+    const fight = () =>
+      renderer.root.find((node) => typeof node.props.onEnd === 'function')
+        .props;
+    const inputs = [0, 1, 0, 1];
+    await act(async () => fight().onEnd({ inputs }));
+    expect(fight().seed).toBe(91);
+    expect(
+      renderer.root
+        .findAllByProps({ className: 'df-error' })
+        .some((node) => node.children.join('').includes('操作太快了')),
+    ).toBe(true);
+
+    await act(async () => fight().onEnd({ inputs }));
+    const clears = post.mock.calls.filter(
+      ([, body]) => body.action === 'clear',
+    );
+    expect(clears).toHaveLength(2);
+    expect(clears[0][1].session_id).toBe(clears[1][1].session_id);
+    expect(clears[0][1].version).toBe(clears[1][1].version);
+    expect(clears[0][1].inputs).toBe(clears[1][1].inputs);
+    await act(async () => renderer.unmount());
+  });
+
+  test('撤退丢响应后服务端版本推进会立即淘汰旧房与旧输入', async () => {
+    const reply = (session) => ({
+      data: { success: true, data: { session, best: 2 } },
+    });
+    const room = {
+      kind: 'battle',
+      seed: 101,
+      setup: trialSetup('warrior'),
+    };
+    const issued = {
+      ...ACTIVE_SESSION,
+      version: 3,
+      run: { ...ACTIVE_SESSION.run, room },
+    };
+    const advanced = {
+      ...ACTIVE_SESSION,
+      version: 4,
+      run: {
+        ...ACTIVE_SESSION.run,
+        retreats: 1,
+        room: { kind: 'battle', hidden: true },
+      },
+    };
+    const get = spyOn(API, 'get')
+      .mockResolvedValueOnce(reply(ACTIVE_SESSION))
+      .mockResolvedValue(reply(advanced));
+    const lost = () => {
+      throw new Error('connection lost after commit');
+    };
+    const post = spyOn(API, 'post').mockImplementation(async (_, body) => {
+      if (body.action === 'enter') return reply(issued);
+      if (body.action === 'retreat') return lost();
+      return reply(advanced);
+    });
+    spies.push(get, post);
+    const renderer = await mountRift();
+    await act(async () => {
+      await renderer.root
+        .findByProps({ className: 'df-choice is-battle' })
+        .props.onClick();
+    });
+    const fight = () =>
+      renderer.root.find((node) => typeof node.props.onExit === 'function')
+        .props;
+    act(() => {
+      fight().onExit();
+    });
+    await act(async () =>
+      renderer.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick(),
+    );
+    expect(
+      post.mock.calls.filter(([, body]) => body.action === 'retreat'),
+    ).toHaveLength(2);
+    expect(
+      renderer.root.findAll((node) => typeof node.props.onEnd === 'function'),
+    ).toHaveLength(0);
+    await act(async () => renderer.unmount());
+  });
+
+  test('buyItem 双丢包后手动重试复用同一 request_id', async () => {
+    const get = spyOn(API, 'get').mockResolvedValue({
+      data: {
+        success: true,
+        data: { session: null, best: 2, travel: null, meditation: null },
+      },
+    });
+    let attempts = 0;
+    const post = spyOn(API, 'post').mockImplementation(async () => {
+      attempts += 1;
+      if (attempts < 3) throw new Error('connection lost');
+      return {
+        data: {
+          success: true,
+          data: {
+            meta: SAMPLE_INFO.meta,
+            balance: 98,
+          },
+        },
+      };
+    });
+    spies.push(get, post);
+    const renderer = await mountRift();
+    const buy = () =>
+      renderer.root
+        .findAllByType('button')
+        .find((button) => button.props.children === '购买');
+    const confirmBuy = async () => {
+      act(() => {
+        buy().props.onClick();
+      });
+      await act(async () =>
+        renderer.root
+          .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+          .props.onClick(),
+      );
+    };
+    await confirmBuy();
+    await confirmBuy();
+    await confirmBuy();
+    const requests = post.mock.calls.map(([, body]) => body);
+    expect(requests).toHaveLength(3);
+    expect(requests[0].request_id).toBeTruthy();
+    expect(requests.map((body) => body.request_id)).toEqual([
+      requests[0].request_id,
+      requests[0].request_id,
+      requests[0].request_id,
+    ]);
+    expect(
+      requests.every((body) => body.item === 'herb' && body.count === 1),
+    ).toBe(true);
+    await act(async () => renderer.unmount());
+  });
+
+  test('零退路有护命符时点放弃走 abandon，不调用 retreat', async () => {
+    const wardSession = {
+      ...ACTIVE_SESSION,
+      version: 6,
+      run: {
+        ...ACTIVE_SESSION.run,
+        retreats: 0,
+        ward: true,
+        room: { kind: 'battle', hidden: true },
+      },
+    };
+    const finished = {
+      ...wardSession,
+      status: 'finished',
+      floors: 0,
+      result: {
+        balance: 100,
+        progress: {},
+        best_score: 2,
+        detail: { abandoned: true },
+      },
+    };
+    const get = spyOn(API, 'get').mockResolvedValue(
+      sessionResponse(wardSession),
+    );
+    const posted = [];
+    const post = spyOn(API, 'post').mockImplementation(async (_, body) => {
+      posted.push(body);
+      return sessionResponse(finished);
+    });
+    spies.push(get, post);
+    const renderer = await mountRift();
+    const abandon = renderer.root
+      .findAllByType('button')
+      .find((button) => button.props.children === '放弃本轮');
+    expect(abandon).toBeDefined();
+    act(() => {
+      abandon.props.onClick();
+    });
+    await act(async () =>
+      renderer.root
+        .findByProps({ 'data-testid': 'wendao-confirm-ok' })
+        .props.onClick(),
+    );
+    expect(posted).toHaveLength(1);
+    expect(posted[0].action).toBe('abandon');
+    expect(posted[0].action).not.toBe('retreat');
+    await act(async () => renderer.unmount());
+  });
 });

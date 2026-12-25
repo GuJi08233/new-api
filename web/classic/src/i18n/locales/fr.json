@@ -12243,7 +12243,6 @@
     "阵道秘卷": "Manuel secret de la Voie des Réseaux",
     "需突破合体境": "Intégration corporelle requise",
     "需突破合体境方可踏入星宫深处": "Vous devez percer vers l’Intégration corporelle pour pénétrer au cœur du Palais stellaire",
-
     "近期测伤对比": "Comparaison des tests récents",
     "清空记录": "Effacer les tests",
     "暂无测伤记录": "Aucun test de dégâts",
@@ -12255,9 +12254,7 @@
     "总伤 {{dealt}}": "Total {{dealt}}",
     "连击 {{combo}}": "Combo {{combo}}",
     "占比 法宝 {{weapon}}% · 法术 {{skill}}% · 灵兽 {{beast}}%": "Part : artefact {{weapon}}% · sort {{skill}}% · bête spirituelle {{beast}}%",
-
     "默认构筑": "Build par défaut",
-
     "觉醒": "Éveiller",
     "觉醒 {{n}} 阶": "Éveil · rang {{n}}",
     "力道 +{{pct}}%": "Puissance +{{pct}} %",
@@ -12278,6 +12275,9 @@
     "唤醒圣兽沉睡的灵性，助其显露真形。": "Vous avez éveillé l’esprit d’une bête sacrée et révélé sa vraie forme.",
     "与圣兽同修，令其觉醒之力臻于圆满。": "En vous entraînant aux côtés d’une bête sacrée, vous avez éveillé toute sa puissance.",
     "开炉时的秘卷加成：品质 +{{score}}": "Bonus du manuel au début de la préparation : qualité +{{score}}",
-    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Bonus des manuels au départ : cultivation +{{cult}} % · chances de réussite +{{mission}} % · durée des blessures -{{injury}} %"
+    "出发时的秘卷加成：修为 +{{cult}}% · 成功率 +{{mission}}% · 受伤时长 -{{injury}}%": "Bonus des manuels au départ : cultivation +{{cult}} % · chances de réussite +{{mission}} % · durée des blessures -{{injury}} %",
+    "消耗护命符半血重开": "Utiliser le talisman pour recommencer à mi-vie",
+    "已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。": "Il ne reste plus de retraite. Confirmez pour consommer le talisman et recommencer cette salle à mi-vie, ou abandonnez la partie et réglez au niveau actuel.",
+    "这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。": "Cette salle de combat est ouverte et il ne reste aucune retraite, mais vous avez un talisman. Consommez-le pour recommencer à mi-vie, ou abandonnez la partie et réglez au niveau actuel."
   }
 }

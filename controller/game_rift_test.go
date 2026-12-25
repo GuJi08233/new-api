@@ -358,6 +358,41 @@ func TestWendaoRiftTalentsAndItems(t *testing.T) {
 	assert.Equal(t, used["version"], player.ok(http.MethodGet, riftBase+"/state", nil)["session"].(map[string]any)["version"], "the item and the new state were saved together")
 }
 
+func TestWendaoRiftTalentIdempotencyAndExpectedLevel(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	env := newGameTestEnv(t, riftSettings())
+	player := env.player(0, gameTestIpA)
+	editRiftMeta(t, player, func(meta *doufa.Meta) { meta.Crystals = 200 })
+
+	request := map[string]any{
+		"id":             "vitality",
+		"request_id":     "talent-page-a",
+		"expected_level": 0,
+	}
+	first := player.ok(http.MethodPost, riftBase+"/talent", request)["meta"].(map[string]any)
+	assert.Equal(t, float64(1), first["talents"].(map[string]any)["vitality"])
+	assert.Equal(t, float64(180), first["crystals"])
+
+	replayed := player.ok(http.MethodPost, riftBase+"/talent", request)["meta"].(map[string]any)
+	assert.Equal(t, first, replayed, "replaying a request receipt must not spend crystals twice")
+
+	stale := map[string]any{
+		"id":             "vitality",
+		"request_id":     "talent-page-b",
+		"expected_level": 0,
+	}
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState),
+		player.fails(http.MethodPost, riftBase+"/talent", stale),
+	)
+	afterStale := riftMeta(t, player)
+	assert.Equal(t, float64(1), afterStale["talents"].(map[string]any)["vitality"])
+	assert.Equal(t, float64(180), afterStale["crystals"])
+
+	legacy := player.ok(http.MethodPost, riftBase+"/talent", map[string]any{"id": "vitality"})["meta"].(map[string]any)
+	assert.Equal(t, float64(2), legacy["talents"].(map[string]any)["vitality"], "old clients without expected_level remain supported")
+	assert.Equal(t, float64(140), legacy["crystals"])
+}
+
 // 旧版卡牌秘境留在对局里的一局(或坏掉的状态)读不成斗法的一轮：当作按旧版规则开始的，只能放弃，放弃以后能开新的一轮。
 func TestWendaoRiftOldSessionCanOnlyBeAbandoned(t *testing.T) {
 	require.NoError(t, i18n.Init())

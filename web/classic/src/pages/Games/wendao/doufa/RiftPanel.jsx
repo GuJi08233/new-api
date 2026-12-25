@@ -44,7 +44,8 @@ import { StageMessage } from '../../common/SideBox';
 import {
   gameGet,
   gamePost,
-  gamePostOnce,
+  requestReceiptFor,
+  settleRequestReceipt,
   withTurnstile,
 } from '../../common/api';
 import { playSkillFeedback, skillResultMessage } from '../../common/skill';
@@ -327,7 +328,18 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const [error, setError] = useState('');
   const [bagOpen, setBagOpen] = useState(false);
   // 刚发出的房间(带种子与开局)：只有进房、用退路重来的回应里有，读取状态时拿不到。
-  const [fightRoom, setFightRoom] = useState(null);
+  const [fightRoom, setFightRoomState] = useState(null);
+  const fightRoomRef = useRef(null);
+  const setFightRoom = useCallback((next) => {
+    const value =
+      typeof next === 'function' ? next(fightRoomRef.current) : next;
+    fightRoomRef.current = value;
+    setFightRoomState(value);
+  }, []);
+  const pendingRoomRef = useRef(null);
+  const [roomRetry, setRoomRetry] = useState(0);
+  const talentReceiptRef = useRef(null);
+  const shopReceiptRef = useRef(null);
   const roomAction = useRef(null);
   const [finished, setFinished] = useState(null);
   const [poolsSeen, setPoolsSeen] = useState([]);
@@ -359,29 +371,49 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     );
   }, []);
 
-  const load = useCallback(async () => {
-    const mine = ++requestSeq.current;
-    const res = await gameGet(`${API}/state`, t);
-    if (mine !== requestSeq.current) return;
-    if (res.error) {
-      setError(res.error);
-      return;
-    }
-    setError('');
-    setState(res.data);
-    patchState?.({
-      session: res.data?.session ?? null,
-      best: res.data?.best ?? 0,
-      travel: res.data?.travel,
-      meditation: res.data?.meditation,
-      rift_active: Boolean(
-        res.data?.session && res.data.session.status === 'playing',
-      ),
-    });
-    if (res.data?.session?.floor_pool) {
-      recordFloorPool(res.data.session.floor_pool);
-    }
-  }, [patchState, recordFloorPool, t]);
+  const load = useCallback(
+    async (options = {}) => {
+      const mine = ++requestSeq.current;
+      const res = await gameGet(`${API}/state`, t);
+      if (mine !== requestSeq.current) return;
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      const delivered = fightRoomRef.current;
+      const serverSession = res.data?.session;
+      const sameRoomVersion =
+        delivered &&
+        serverSession &&
+        delivered.session_id === serverSession.session_id &&
+        delivered.version === serverSession.version;
+      if (delivered && !sameRoomVersion) {
+        setFightRoom(null);
+        pendingRoomRef.current = null;
+        setRoomRetry(0);
+      }
+      if (
+        !options.preserveError &&
+        !(sameRoomVersion && pendingRoomRef.current)
+      ) {
+        setError('');
+      }
+      setState(res.data);
+      patchState?.({
+        session: res.data?.session ?? null,
+        best: res.data?.best ?? 0,
+        travel: res.data?.travel,
+        meditation: res.data?.meditation,
+        rift_active: Boolean(
+          res.data?.session && res.data.session.status === 'playing',
+        ),
+      });
+      if (res.data?.session?.floor_pool) {
+        recordFloorPool(res.data.session.floor_pool);
+      }
+    },
+    [patchState, recordFloorPool, setFightRoom, t],
+  );
 
   useEffect(() => {
     load();
@@ -407,11 +439,20 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   // 确认框可能跨越换房，打开时和确认时都要核对房间；实际提交才占用本房。
   const room = fightRoom || run?.room;
   useEffect(() => {
-    roomAction.current = { room, pending: false };
+    roomAction.current = {
+      room,
+      binding: room
+        ? {
+            session_id: fightRoom?.session_id ?? session?.session_id,
+            version: fightRoom?.version ?? session?.version,
+          }
+        : null,
+      pending: false,
+    };
     return () => {
       roomAction.current = null;
     };
-  }, [room]);
+  }, [fightRoom, room, session]);
   const canActOnRoom = () =>
     room && roomAction.current?.room === room && !roomAction.current.pending;
   const meta = info.meta;
@@ -421,6 +462,8 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const finish = (next) => {
     setFinished(next.run && !next.outdated ? next : null);
     setFightRoom(null);
+    pendingRoomRef.current = null;
+    setRoomRetry(0);
     setBagOpen(false);
     const nextBest = Math.max(state?.best || 0, next.floors || 0);
     setState((prev) => ({
@@ -444,22 +487,30 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     refreshAgenda();
   };
 
-  const act = async (body) => {
+  const act = async (body, binding) => {
     const mine = ++requestSeq.current;
     setPendingAction(body);
     setError('');
+    const requestSession = binding || session;
     const res = await postRetrying(
       `${API}/act`,
-      { session_id: session.session_id, version: session.version, ...body },
+      {
+        session_id: requestSession.session_id,
+        version: requestSession.version,
+        ...body,
+      },
       t,
     );
     setPendingAction((prev) => (prev === body ? null : prev));
     if (mine !== requestSeq.current) return null;
     if (res.error) {
       setError(res.error);
-      await load();
+      await load({ preserveError: true });
+      if (body.action === 'item') reload?.(true);
       return null;
     }
+    pendingRoomRef.current = null;
+    setRoomRetry(0);
     const next = res.data.session;
     if (next.floor_pool) recordFloorPool(next.floor_pool);
     if (next.status === 'finished') {
@@ -469,7 +520,11 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     setState((prev) => ({ ...prev, session: next }));
     patchState?.({ session: next, rift_active: true });
     const room = next.run?.room;
-    setFightRoom(room && !room.hidden ? room : null);
+    setFightRoom(
+      room && !room.hidden
+        ? { ...room, session_id: next.session_id, version: next.version }
+        : null,
+    );
     if (next.meta) patch({ meta: next.meta });
     return next;
   };
@@ -492,6 +547,8 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     requestSeq.current += 1;
     setFinished(null);
     setFightRoom(null);
+    pendingRoomRef.current = null;
+    setRoomRetry(0);
     setBagOpen(false);
     setPoolsSeen(
       res.data.session?.floor_pool ? [res.data.session.floor_pool] : [],
@@ -504,7 +561,21 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const buyTalent = async (id) => {
     setSaving(true);
     setError('');
-    const res = await gamePost(`${API}/talent`, { id }, t);
+    const expectedLevel = meta.talents?.[id] || 0;
+    const requestId = requestReceiptFor(
+      talentReceiptRef,
+      `${id}:${expectedLevel}`,
+    );
+    const res = await gamePost(
+      `${API}/talent`,
+      {
+        id,
+        request_id: requestId,
+        expected_level: expectedLevel,
+      },
+      t,
+    );
+    settleRequestReceipt(talentReceiptRef, res);
     setSaving(false);
     if (res.error) {
       setError(res.error);
@@ -517,7 +588,13 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
   const buyItem = async (item, count) => {
     setSaving(true);
     setError('');
-    const res = await gamePostOnce(`${API}/shop/buy`, { item, count }, t);
+    const requestId = requestReceiptFor(shopReceiptRef, `${item}:${count}`);
+    const res = await gamePost(
+      `${API}/shop/buy`,
+      { item, count, request_id: requestId },
+      t,
+    );
+    settleRequestReceipt(shopReceiptRef, res);
     setSaving(false);
     if (res.error) {
       setError(res.error);
@@ -535,7 +612,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     const action = roomAction.current;
     action.pending = true;
     try {
-      return await act(body);
+      return await act(body, action.binding);
     } finally {
       action.pending = false;
     }
@@ -543,13 +620,25 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
 
   const submitRoom = async (result) => {
     if (!fightRoom || !canActOnRoom()) return;
+    const inputs = encodeInputs(result.inputs);
+    pendingRoomRef.current = {
+      session_id: fightRoom.session_id,
+      version: fightRoom.version,
+      inputs,
+    };
     const next = await actOnRoom({
       action: 'clear',
-      inputs: encodeInputs(result.inputs),
+      inputs,
     });
-    // 没核对成功：房间已经发出去了，回到房间卡，要继续得用一次退路。
-    if (!next) setFightRoom((prev) => (prev === fightRoom ? null : prev));
-    else if (next.run && !next.run.over && !next.run.room) playSound('coin');
+    if (!next && fightRoomRef.current) setRoomRetry((value) => value + 1);
+    else if (next && next.run && !next.run.over && !next.run.room)
+      playSound('coin');
+  };
+
+  const retryPendingRoom = () => {
+    const pending = pendingRoomRef.current;
+    if (!pending || !fightRoomRef.current || !canActOnRoom()) return;
+    actOnRoom({ action: 'clear', inputs: pending.inputs });
   };
 
   // 撤退或重进已发出的战斗房：都要消耗 1 次退路，用尽后再中断将直接结束本轮并按当前重数结算。
@@ -557,13 +646,16 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
     if (!canActOnRoom()) return;
     if (document.fullscreenElement) document.exitFullscreen?.();
     const reentering = !fightRoom && !!run?.room;
+    const wardRevive = run.retreats === 0 && run.ward;
     confirm({
       title:
         run.retreats > 0
           ? reentering
             ? t('重新进入本房')
             : t('撤退')
-          : t('结束本轮'),
+          : wardRevive
+            ? t('消耗护命符半血重开')
+            : t('结束本轮'),
       content:
         run.retreats > 0
           ? reentering
@@ -575,8 +667,12 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                 '撤退会消耗 1 次退路（当前还剩 {{n}} 次，用尽后再中断将直接结束本轮），这一间将换新种子重新开始。',
                 { n: run.retreats },
               )
-          : t('当前已无剩余退路，确认后将直接结束本轮并按已打通的重数结算。'),
-      okType: run.retreats > 0 ? 'primary' : 'danger',
+          : wardRevive
+            ? t(
+                '已无退路，确认后将消耗护命符，以半条生命在本房重开；也可以选择放弃本轮按当前重数结算。',
+              )
+            : t('当前已无剩余退路，确认后将直接结束本轮并按已打通的重数结算。'),
+      okType: run.retreats > 0 || wardRevive ? 'primary' : 'danger',
       onOk: () => actOnRoom({ action: 'retreat' }),
     });
   };
@@ -662,6 +758,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
 
   if (fightRoom && run) {
     const checking = pendingAction?.action === 'clear';
+    const wardRevive = run.retreats === 0 && run.ward;
     const stepNum = Math.min(Math.max(run.step, 0), totalSteps - 1) + 1;
     const roomTitle = rooms[fightRoom.kind]?.name || t('九幽秘境');
     const roomSub = t('第 {{floor}} 重 · 第 {{step}}/{{total}} 步', {
@@ -673,7 +770,7 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
       <PhoneOverlay open lockCombat zIndex={120}>
         <div className='df-rift-fight-shell'>
           <Fight
-            key={fightRoom.seed}
+            key={`${fightRoom.seed}:${fightRoom.session_id}:${fightRoom.version}:${roomRetry}`}
             seed={fightRoom.seed}
             setup={fightRoom.setup}
             title={roomTitle}
@@ -681,12 +778,29 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
             blessings={run.blessings}
             onEnd={submitRoom}
             onExit={retreat}
-            exitLabel={t('撤退')}
+            exitLabel={wardRevive ? t('消耗护命符半血重开') : t('撤退')}
           />
           {(checking || error) && (
             <div className='df-rift-fight-banner' role='status'>
               {checking && <span>{t('正在核对这一间房…')}</span>}
               {error && <span className='df-error'>{error}</span>}
+              {error && pendingRoomRef.current && (
+                <Button size='small' onClick={retryPendingRoom}>
+                  {t('重试')}
+                </Button>
+              )}
+            </div>
+          )}
+          {wardRevive && (
+            <div className='df-actions'>
+              <Button
+                size='small'
+                type='danger'
+                disabled={busy}
+                onClick={abandon}
+              >
+                {t('放弃本轮')}
+              </Button>
             </div>
           )}
         </div>
@@ -1207,16 +1321,27 @@ export default function RiftPanel({ info, patch, reload, refreshAgenda }) {
                   '这间战斗房已发出，刷新或离开后重进需消耗 1 次退路（当前还剩 {{n}} 次，退路用尽后再中断将直接结束本轮）。',
                   { n: run.retreats },
                 )
-              : t(
-                  '这间战斗房已发出且已无剩余退路，现在只能结束本轮，按已打通的重数结算。',
-                )}
+              : run.ward
+                ? t(
+                    '这间战斗房已发出且已无退路，但持有护命符。可以消耗护命符以半条生命重开，也可以放弃本轮按当前重数结算。',
+                  )
+                : t(
+                    '这间战斗房已发出且已无剩余退路，现在只能结束本轮，按已打通的重数结算。',
+                  )}
           </p>
           <div className='df-actions'>
             <Button theme='solid' disabled={busy} onClick={retreat}>
               {run.retreats > 0
                 ? t('消耗 1 次退路重新进入')
-                : t('结束并按当前重数结算')}
+                : run.ward
+                  ? t('消耗护命符半血重开')
+                  : t('结束并按当前重数结算')}
             </Button>
+            {run.retreats === 0 && run.ward && (
+              <Button type='danger' disabled={busy} onClick={abandon}>
+                {t('放弃本轮')}
+              </Button>
+            )}
           </div>
         </div>
       ) : (
