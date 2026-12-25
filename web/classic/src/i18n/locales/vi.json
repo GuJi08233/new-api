@@ -13199,6 +13199,23 @@
     "wendao.buildGuide.gap.beastBond": "Build {{missing}} more bond with the active beast.",
     "wendao.buildGuide.gap.beastMeridian": "Raise a beast meridian by {{missing}} rank(s).",
     "wendao.buildGuide.gap.beastCultivation": "Understand {{missing}} more technique level(s).",
-    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring."
+    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring.",
+    "wendao.spiritSpring.title": "Linh tuyền tông môn",
+    "wendao.spiritSpring.subtitle": "Mỗi ngày múc một lần, nuôi dưỡng tông môn và giúp đệ tử ngộ đạo.",
+    "wendao.spiritSpring.day": "Hôm nay {{day}}",
+    "wendao.spiritSpring.streak": "Chuỗi múc bảy ngày",
+    "wendao.spiritSpring.purple": "Tử khí",
+    "wendao.spiritSpring.preview": "Phần thưởng dự kiến · ngày {{day}}",
+    "wendao.spiritSpring.draw": "Múc linh tuyền",
+    "wendao.spiritSpring.drawn": "Đã múc hôm nay",
+    "wendao.spiritSpring.resourceGain": "{{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "Tin vui đệ tử ngộ đạo",
+    "wendao.spiritSpring.report": "{{name}} ngộ đạo bên linh tuyền, tu vi tiến bộ vượt bậc! ({{event}})",
+    "wendao.spiritSpring.exp": "Kinh nghiệm ngộ đạo +{{n}}",
+    "wendao.spiritSpring.noDisciple": "Linh tuyền đã nuôi dưỡng tông môn, nhưng chưa có đệ tử đăng ký để ngộ đạo.",
+    "wendao.spiritSpring.event.watchSword": "Ngắm suối ngộ kiếm",
+    "wendao.spiritSpring.event.hearPine": "Nghe thông tỏ tâm",
+    "wendao.spiritSpring.event.gatherQi": "Nạp khí quy nguyên",
+    "wendao.spiritSpring.event.flashInsight": "Chợt ngộ đạo"
   }
 }

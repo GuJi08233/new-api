@@ -12711,6 +12711,23 @@
     "wendao.buildGuide.gap.beastBond": "Gagnez encore {{missing}} de lien avec la bête active.",
     "wendao.buildGuide.gap.beastMeridian": "Montez un méridien des bêtes de {{missing}} rang(s).",
     "wendao.buildGuide.gap.beastCultivation": "Comprenez encore {{missing}} niveau(x) de technique.",
-    "wendao.buildGuide.gap.beastLoadout": "Essayez protection du lotus, lames ou anneau de givre."
+    "wendao.buildGuide.gap.beastLoadout": "Essayez protection du lotus, lames ou anneau de givre.",
+    "wendao.spiritSpring.title": "Source spirituelle de la secte",
+    "wendao.spiritSpring.subtitle": "Une collecte par jour pour la secte et l’éveil d’un disciple.",
+    "wendao.spiritSpring.day": "Aujourd’hui {{day}}",
+    "wendao.spiritSpring.streak": "Série de sept collectes",
+    "wendao.spiritSpring.purple": "Qi violet",
+    "wendao.spiritSpring.preview": "Gains prévus · jour {{day}}",
+    "wendao.spiritSpring.draw": "Puiser la source",
+    "wendao.spiritSpring.drawn": "Déjà puisée",
+    "wendao.spiritSpring.resourceGain": "{{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "Rapport d’illumination",
+    "wendao.spiritSpring.report": "{{name}} a compris le Dao près de la source et a beaucoup progressé. ({{event}})",
+    "wendao.spiritSpring.exp": "Expérience de compréhension +{{n}}",
+    "wendao.spiritSpring.noDisciple": "La source nourrit la secte, sans disciple inscrit à éveiller.",
+    "wendao.spiritSpring.event.watchSword": "Contempler la source, comprendre l’épée",
+    "wendao.spiritSpring.event.hearPine": "Écouter les pins, apaiser l’esprit",
+    "wendao.spiritSpring.event.gatherQi": "Rassembler le qi, revenir à l’origine",
+    "wendao.spiritSpring.event.flashInsight": "Éclair de compréhension"
   }
 }

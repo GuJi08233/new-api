@@ -12731,6 +12731,23 @@
     "wendao.buildGuide.gap.beastBond": "Build {{missing}} more bond with the active beast.",
     "wendao.buildGuide.gap.beastMeridian": "Raise a beast meridian by {{missing}} rank(s).",
     "wendao.buildGuide.gap.beastCultivation": "Understand {{missing}} more technique level(s).",
-    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring."
+    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring.",
+    "wendao.spiritSpring.title": "Духовный источник секты",
+    "wendao.spiritSpring.subtitle": "Раз в день питает секту и пробуждает ученика.",
+    "wendao.spiritSpring.day": "Сегодня {{day}}",
+    "wendao.spiritSpring.streak": "Серия из семи наборов",
+    "wendao.spiritSpring.purple": "Фиолетовая ци",
+    "wendao.spiritSpring.preview": "Ожидаемая награда · день {{day}}",
+    "wendao.spiritSpring.draw": "Зачерпнуть источник",
+    "wendao.spiritSpring.drawn": "Сегодня уже набрано",
+    "wendao.spiritSpring.resourceGain": "{{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "Весть о прозрении ученика",
+    "wendao.spiritSpring.report": "{{name}} постиг Дао у источника и значительно продвинулся. ({{event}})",
+    "wendao.spiritSpring.exp": "Опыт прозрения +{{n}}",
+    "wendao.spiritSpring.noDisciple": "Источник питает секту, но зарегистрированных учеников для прозрения нет.",
+    "wendao.spiritSpring.event.watchSword": "Увидеть меч в источнике",
+    "wendao.spiritSpring.event.hearPine": "Услышать сосны и прояснить ум",
+    "wendao.spiritSpring.event.gatherQi": "Собрать ци и вернуться к истоку",
+    "wendao.spiritSpring.event.flashInsight": "Вспышка прозрения"
   }
 }

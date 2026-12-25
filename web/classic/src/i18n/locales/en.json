@@ -12825,6 +12825,23 @@
     "wendao.buildGuide.gap.beastBond": "Build {{missing}} more bond with the active beast.",
     "wendao.buildGuide.gap.beastMeridian": "Raise a beast meridian by {{missing}} rank(s).",
     "wendao.buildGuide.gap.beastCultivation": "Understand {{missing}} more technique level(s).",
-    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring."
+    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring.",
+    "wendao.spiritSpring.title": "Sect Spirit Spring",
+    "wendao.spiritSpring.subtitle": "Draw once a day. Nourish the sect and awaken a disciple.",
+    "wendao.spiritSpring.day": "Today {{day}}",
+    "wendao.spiritSpring.streak": "Seven-day draw streak",
+    "wendao.spiritSpring.purple": "Purple Qi",
+    "wendao.spiritSpring.preview": "Day {{day}} expected gains",
+    "wendao.spiritSpring.draw": "Draw spirit spring",
+    "wendao.spiritSpring.drawn": "Drawn today",
+    "wendao.spiritSpring.resourceGain": "{{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "Disciple insight report",
+    "wendao.spiritSpring.report": "{{name}} found insight beside the spring and advanced greatly. ({{event}})",
+    "wendao.spiritSpring.exp": "Insight experience +{{n}}",
+    "wendao.spiritSpring.noDisciple": "The spring nourishes the sect, with no registered disciple to awaken.",
+    "wendao.spiritSpring.event.watchSword": "Watching the spring, grasping the sword",
+    "wendao.spiritSpring.event.hearPine": "Hearing the pines, clearing the mind",
+    "wendao.spiritSpring.event.gatherQi": "Gathering qi, returning to origin",
+    "wendao.spiritSpring.event.flashInsight": "A flash of insight"
   }
 }

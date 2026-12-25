@@ -204,7 +204,10 @@ func actSect(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
+	now := int64(0)
+	if req.Type != "spring_draw" {
+		now = common.GetTimestamp()
+	}
 	var evs []wendao.Ev
 	var current *wendao.Save
 	var games []string
@@ -213,6 +216,10 @@ func actSect(c *gin.Context) {
 	}
 	_, err = model.UpdateGameSaveWithSessions(c.GetInt("id"), wendao.SaveKey, games, now-skillSessionTTL, func(data string, sessions []*model.GameSession, allianceLevel int) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
+			// 灵泉必须在宗门存档锁内取当前时钟，避免日切边界使用锁外的旧日期。
+			if req.Type == "spring_draw" {
+				now = common.GetTimestamp()
+			}
 			if err := save.Admit(requestId, sum, now); err != nil {
 				return err
 			}

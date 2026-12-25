@@ -135,6 +135,16 @@ type Stats struct {
 	Breakthroughs int    `json:"breakthroughs"`
 }
 
+// SpringReport 是最近一次灵泉汲气的轻量战报。弟子姓名用存档里的字表下标保存，前端可按当前语言重建姓名。
+type SpringReport struct {
+	Day          string  `json:"day"`
+	DiscipleId   int     `json:"disciple_id,omitempty"`
+	DiscipleName *[3]int `json:"disciple_name,omitempty"`
+	Event        string  `json:"event,omitempty"`
+	Exp          int     `json:"exp,omitempty"`
+	Gain         Cost    `json:"gain"`
+}
+
 type carry struct {
 	Stone float64 `json:"stone"`
 	Herb  float64 `json:"herb"`
@@ -200,6 +210,10 @@ type Sect struct {
 	ExpeditionRuns   int         `json:"expedition_runs,omitempty"`
 	// Manuals 是藏经楼自创镇派秘卷(主殿 4 级解锁，最多 3 部，每部 1..5 级)。
 	Manuals []*SectManual `json:"manuals,omitempty"`
+	// Spirit Spring 是每日一次的宗门福地仪式。字段可缺省，兼容 SaveSchema 23 旧档。
+	SpringDay    string        `json:"spring_day,omitempty"`
+	SpringStreak int           `json:"spring_streak,omitempty"`
+	SpringLast   *SpringReport `json:"spring_last,omitempty"`
 }
 
 // Comeback 是离开很久以后回来的一次结算：Since 是离开前最后一次结算的时间，At 是回来结算的时间；离线最多补算
@@ -316,6 +330,9 @@ func (s *Sect) normalize() error {
 	}
 	if s.Rare == nil {
 		s.Rare = map[string]int{}
+	}
+	if s.SpringStreak < 0 || s.SpringStreak > 7 {
+		s.SpringStreak = 0
 	}
 	for _, d := range s.Disciples {
 		if d.Generation < 1 {
@@ -696,6 +713,8 @@ type Action struct {
 	Name     string `json:"name,omitempty"`
 	// ExpectedLevel 是研习秘卷时页面展示的当前重数。
 	ExpectedLevel int `json:"expected_level,omitempty"`
+	// ExpectedDay 是每日灵泉汲气时页面看到的游戏中心日期。
+	ExpectedDay string `json:"expected_day,omitempty"`
 	// RequestId 是页面给这次操作的编号，见 Save.Admit。
 	RequestId string `json:"request_id,omitempty"`
 	// RunId 与 ExpectedStage 防止旧页面推进另一支远征或跳过重数。
@@ -711,6 +730,12 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		if exp == nil || (a.RunId != nil && *a.RunId != expeditionRunID(exp)) ||
 			(a.ExpectedStage != nil && *a.ExpectedStage != exp.Stage) {
 			return nil, ErrStaleState
+		}
+	}
+	// 灵泉请求的日期先于 Tick 校验。过期页面不能因为一次拒绝而推进宗门产出、修炼或招募状态。
+	if a.Type == "spring_draw" {
+		if err := s.validateSpiritSpringDay(a.ExpectedDay, spiritSpringDay(now)); err != nil {
+			return nil, err
 		}
 	}
 	evs := s.Tick(now)
@@ -795,6 +820,8 @@ func (s *Sect) Apply(a Action, now int64) ([]Ev, error) {
 		more, err = s.authorManual(a.Name, a.Item)
 	case "upgrade_manual":
 		more, err = s.upgradeManual(a.Id, a.ExpectedLevel)
+	case "spring_draw":
+		more, err = s.drawSpiritSpring(a.ExpectedDay, now)
 	default:
 		err = ErrAction
 	}

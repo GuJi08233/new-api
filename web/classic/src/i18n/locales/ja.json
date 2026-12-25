@@ -12671,6 +12671,23 @@
     "wendao.buildGuide.gap.beastBond": "Build {{missing}} more bond with the active beast.",
     "wendao.buildGuide.gap.beastMeridian": "Raise a beast meridian by {{missing}} rank(s).",
     "wendao.buildGuide.gap.beastCultivation": "Understand {{missing}} more technique level(s).",
-    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring."
+    "wendao.buildGuide.gap.beastLoadout": "Try Lotus Ward, Blades or Frost Ring.",
+    "wendao.spiritSpring.title": "宗門の霊泉",
+    "wendao.spiritSpring.subtitle": "一日一度の汲み上げで宗門を潤し、弟子を悟らせます。",
+    "wendao.spiritSpring.day": "本日 {{day}}",
+    "wendao.spiritSpring.streak": "七日連続の印",
+    "wendao.spiritSpring.purple": "紫気",
+    "wendao.spiritSpring.preview": "{{day}}日目の予想報酬",
+    "wendao.spiritSpring.draw": "霊泉を汲む",
+    "wendao.spiritSpring.drawn": "本日は汲み取り済み",
+    "wendao.spiritSpring.resourceGain": "{{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "弟子の悟り便り",
+    "wendao.spiritSpring.report": "{{name}}は霊泉のほとりで悟り、大きく修行が進みました。（{{event}}）",
+    "wendao.spiritSpring.exp": "悟りの経験 +{{n}}",
+    "wendao.spiritSpring.noDisciple": "霊泉は宗門を潤しましたが、悟る在籍弟子はいません。",
+    "wendao.spiritSpring.event.watchSword": "泉を観て剣を悟る",
+    "wendao.spiritSpring.event.hearPine": "松籟を聴き心を明かす",
+    "wendao.spiritSpring.event.gatherQi": "気を納め元へ帰す",
+    "wendao.spiritSpring.event.flashInsight": "ひらめきの悟り"
   }
 }

@@ -154,6 +154,7 @@ type View struct {
 	Charms         []CharmSpec       `json:"charms,omitempty"`
 	Expedition     ExpeditionView    `json:"expedition"`
 	HasOutpost     bool              `json:"has_outpost,omitempty"`
+	SpiritSpring   SpiritSpringView  `json:"spirit_spring"`
 }
 
 // View 返回 now 时刻(已经 Tick 过)的宗门。
@@ -172,6 +173,7 @@ func (s *Sect) View(now int64) View {
 		Chronicles: chronicles, ChronicleBonus: s.ChronicleBonuses(), GrandArray: s.grandArrayView(),
 		Manuals: s.manualsView(), ManualBonuses: s.ManualBonuses(),
 		Charms: CharmRulesOf(), Expedition: s.expeditionView(now), HasOutpost: len(s.Outposts) > 0,
+		SpiritSpring: s.SpiritSpringView(now),
 	}
 	v.Rates = s.rates(now, v.GrandArray.Bonus, v.ManualBonuses)
 	v.Garden = s.gardenView(officerBonuses, v.ChronicleBonus.GardenYield, v.GrandArray.Bonus.GardenYield)

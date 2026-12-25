@@ -35,6 +35,7 @@ import { WendaoSuspense } from '../wendao/shell';
 import { manualEventSentence } from './manual';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
+import SpiritSpringCard from './SpiritSpringCard';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
   CostChips,
@@ -143,6 +144,7 @@ const Overview = ({ sect, manualRules, now, busy, act }) => {
   return (
     <div className='sc-overview'>
       <PendingStoryCard sect={sect} busy={busy} act={act} />
+      <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
       <WendaoSuspense>
         <ManualPanel

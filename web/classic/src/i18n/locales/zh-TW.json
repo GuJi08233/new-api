@@ -12707,6 +12707,23 @@
     "wendao.buildGuide.gap.beastBond": "再培养 {{missing}} 点出战灵兽亲密。",
     "wendao.buildGuide.gap.beastMeridian": "把御灵经脉再贯通 {{missing}} 重。",
     "wendao.buildGuide.gap.beastCultivation": "再参悟 {{missing}} 重功法。",
-    "wendao.buildGuide.gap.beastLoadout": "试试青莲护体、剑阵或玄冰环。"
+    "wendao.buildGuide.gap.beastLoadout": "试试青莲护体、剑阵或玄冰环。",
+    "wendao.spiritSpring.title": "宗門福地 · 靈泉汲氣",
+    "wendao.spiritSpring.subtitle": "每日一汲，靈泉潤宗門，弟子得頓悟",
+    "wendao.spiritSpring.day": "今日 {{day}}",
+    "wendao.spiritSpring.streak": "七日連汲印記",
+    "wendao.spiritSpring.purple": "紫氣",
+    "wendao.spiritSpring.preview": "第 {{day}} 日預計收穫",
+    "wendao.spiritSpring.draw": "汲取靈泉",
+    "wendao.spiritSpring.drawn": "今日已汲",
+    "wendao.spiritSpring.resourceGain": "收穫 {{name}} +{{n}}",
+    "wendao.spiritSpring.reportTitle": "弟子頓悟喜報",
+    "wendao.spiritSpring.report": "{{name}} 於靈泉畔悟道，修為大進！（{{event}}）",
+    "wendao.spiritSpring.exp": "悟道經驗 +{{n}}",
+    "wendao.spiritSpring.noDisciple": "靈泉潤澤宗門，暫無在冊弟子頓悟。",
+    "wendao.spiritSpring.event.watchSword": "觀泉悟劍",
+    "wendao.spiritSpring.event.hearPine": "聽松明心",
+    "wendao.spiritSpring.event.gatherQi": "納氣歸元",
+    "wendao.spiritSpring.event.flashInsight": "靈光乍現"
   }
 }
