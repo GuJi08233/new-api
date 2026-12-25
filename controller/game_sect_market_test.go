@@ -258,6 +258,9 @@ func TestSectMarketTradeAcrossMidnight(t *testing.T) {
 		// 每拿到一把行锁，虚拟时钟前进一秒。23:59:58 挂出，23:59:59 验期，次日才拿齐存档锁。
 		const callback = "market-lock-clock"
 		require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+			if _, inTx := tx.Statement.ConnPool.(gorm.TxCommitter); !inTx {
+				return
+			}
 			switch tx.Statement.Dest.(type) {
 			case *model.WendaoListing, *model.GameSave:
 				time.Sleep(time.Second)

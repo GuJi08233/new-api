@@ -70,7 +70,9 @@ async function runNextTimer() {
   const [id, timer] = timers.entries().next().value || [];
   if (!timer) return null;
   timers.delete(id);
-  await act(async () => timer.callback());
+  await act(async () => {
+    timer.callback();
+  });
   await flush();
   return timer;
 }
