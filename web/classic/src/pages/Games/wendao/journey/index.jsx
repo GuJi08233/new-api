@@ -401,6 +401,8 @@ const JourneyPage = () => {
             action === 'trial' ||
             action === 'inherit_gear' ||
             action === 'batch_dismantle_gear' ||
+            action === 'transmog_unlock' ||
+            action === 'transmog_equip' ||
             action === 'visit'
           ) {
             await syncTravelHero?.();

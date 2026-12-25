@@ -71,6 +71,7 @@ import {
   getWeaponNames,
 } from '../doufa/text';
 import BuildWorkbench from './BuildWorkbench';
+import TransmogCodexPanel from './TransmogCodexPanel';
 import { getKeyText } from './text';
 
 const SLOT_ICONS = {
@@ -247,6 +248,13 @@ const Gear = ({
           initialSelection={initialSelection}
         />
       )}
+      <TransmogCodexPanel
+        view={hero.transmog}
+        codex={hero.affix_codex}
+        stone={res?.stone}
+        busy={busy || !!hero.battle}
+        act={act}
+      />
       <div className='eq-section' data-testid='build-presets-section'>
         <div className='jn-gear-head'>
           <h5 className='inline-flex items-center gap-1.5'>

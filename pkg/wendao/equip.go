@@ -220,6 +220,19 @@ var gearAffixPool = []affixSpec{
 	{stat: "ward", weight: 4, minQual: 2, roll: func(_, _ int) (int, int) { return 1, 1 }},
 }
 
+// hasRolledAffix 只认在该品质可洗出的副词条，主属性与附魔不计入。
+func (g *Gear) hasRolledAffix(spec affixSpec) bool {
+	if g.Quality < spec.minQual {
+		return false
+	}
+	for _, affix := range g.Affixes {
+		if affix.Stat == spec.stat && affix.Val > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func isValidEquipSlot(slot string) bool {
 	return slices.Contains(EquipSlots, slot)
 }

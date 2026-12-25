@@ -31,7 +31,7 @@ func readDaoCard(t *testing.T, player *gamePlayer, path string, self bool) map[s
 	card, ok := response["data"].(map[string]any)
 	require.True(t, ok)
 	fields := []string{
-		"realm", "layer", "class", "title", "seals", "gear_score", "active_set",
+		"realm", "layer", "class", "title", "seals", "gear_score", "active_set", "transmog",
 		"beast_kind", "beast_stage", "beast_awaken", "beast_resonance", "tower_best",
 		"tower_week", "codex_done", "codex_total", "spirit_tree_level", "wins", "sect_name",
 	}
@@ -74,6 +74,7 @@ func TestWendaoDaoCardSelfProjection(t *testing.T) {
 	assert.EqualValues(t, 7, card["layer"])
 	assert.Equal(t, dungeon.ClassMage, card["class"])
 	assert.Equal(t, "star_walker", card["title"])
+	assert.Equal(t, "azure_frost", card["transmog"])
 	assert.EqualValues(t, 6, card["seals"])
 	assert.EqualValues(t, 23, card["tower_best"])
 	assert.EqualValues(t, 11, card["tower_week"])

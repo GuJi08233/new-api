@@ -24,6 +24,7 @@ type WendaoRank struct {
 	GearScore       int    `json:"gear_score" gorm:"not null;default:0;index:idx_wendao_rank_gear,priority:1"`
 	GearSetElement  int    `json:"gear_set_element" gorm:"not null;default:0"`
 	GearSetPieces   int    `json:"gear_set_pieces" gorm:"not null;default:0"`
+	Transmog        string `json:"-" gorm:"type:varchar(24);not null;default:''"`
 	HeroTitle       string `json:"hero_title" gorm:"type:varchar(48);not null;default:''"`
 	DaoSeals        int    `json:"dao_seals" gorm:"not null;default:0"`
 	BeastKind       string `json:"beast_kind" gorm:"type:varchar(24);not null;default:''"`
@@ -77,7 +78,7 @@ func buildWendaoRank(userId int, data string, now int64, week string) (WendaoRan
 	if save.Hero != nil {
 		card := wendao.DaoCardRankFromSave(save, week)
 		row.Identity, row.Steps = save.Identity(), save.Hero.Steps
-		row.HeroClass, row.HeroTitle = card.HeroClass, card.HeroTitle
+		row.HeroClass, row.HeroTitle, row.Transmog = card.HeroClass, card.HeroTitle, card.Transmog
 		row.Realm, row.Layer, row.DaoSeals = card.Realm, card.Layer, card.DaoSeals
 		row.HeroWins, row.SectName = card.HeroWins, card.SectName
 		row.CodexDone, row.SpiritTreeLevel = card.CodexDone, card.SpiritTreeLevel

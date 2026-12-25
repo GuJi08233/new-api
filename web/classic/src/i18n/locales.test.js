@@ -1676,3 +1676,46 @@ test('Wordle has a complete, separate translation set in all seven languages', (
     }
   }
 });
+
+test('Transmog wardrobe and affix codex match across seven locales outside the game key block', () => {
+  const prefix = 'wendao.transmog.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  expect(
+    expected.filter((key) => key.startsWith(prefix + 'skin.')),
+  ).toHaveLength(6);
+  expect(
+    expected.filter((key) => key.startsWith(prefix + 'goal.')),
+  ).toHaveLength(5);
+  expect(
+    expected.filter((key) => key.startsWith(prefix + 'affix.')),
+  ).toHaveLength(10);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      expected,
+    );
+    const end = keys.indexOf(GAME_END_KEY);
+    for (const key of expected) {
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(keys.indexOf(key), context).toBeGreaterThan(end);
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(source[key]);
+        expect(value, context).not.toMatch(
+          /幻化衣橱|词条|詞條|法器品质|解锁|解鎖|穿戴|灵石|剑影|劍影/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

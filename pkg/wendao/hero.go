@@ -92,6 +92,7 @@ type Hero struct {
 	NextGear      int            `json:"next_gear,omitempty"`
 	Essence       int            `json:"essence,omitempty"`
 	AscendedGears int            `json:"ascended_gears,omitempty"`
+	Transmog      *TransmogState `json:"transmog,omitempty"`
 	// BuildPresets 是最多 3 套流派战斗配装方案(法器/武器/法术/灵兽)，没存过的格子为 nil，见 build_preset.go。
 	BuildPresets []*BuildPreset `json:"build_presets,omitempty"`
 	// Achieves 是已领取的仙途图鉴里程碑(标识 -> 领取时间戳)，Title 是当前佩戴的称号标识。见 achieve.go。
@@ -749,6 +750,8 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		more, err = h.setCaveTheme(a.Item)
 	case "refine":
 		more, err = h.refine(s, a.Item)
+	case "transmog_unlock", "transmog_equip":
+		more, err = h.applyTransmog(s, a)
 	case "forge_gear":
 		more, err = h.forgeGear(s, a.Item, a.Option)
 		if err == nil {
@@ -1584,6 +1587,8 @@ type HeroView struct {
 	AscendedGears    int            `json:"ascended_gears,omitempty"`
 	ActiveSetElement int            `json:"active_set_element"`
 	EquipSummary     EquipSummary   `json:"equip_summary"`
+	AffixCodex       AffixCodexView `json:"affix_codex"`
+	Transmog         TransmogView   `json:"transmog"`
 	BuildPresets     []*BuildPreset `json:"build_presets"`
 	// 已解锁的斗法法宝、法术与当前出战配置。
 	Arms ArmsView `json:"arms"`
@@ -1691,6 +1696,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 			gearViews = append(gearViews, g.View())
 		}
 	}
+	codex := h.AffixCodexView()
 	sanctum := h.CaveThemeView()
 	v := HeroView{Identity: heroIdentity(h, s), Path: h.Path,
 		Class: h.Class, Realm: h.Realm, Layer: h.Layer, Exp: h.Exp, Need: ExpNeed(h.Realm, h.Layer), Rate: h.IdleRateAt(s, day),
@@ -1714,6 +1720,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Golden: h.Golden, Sheet: h.sheet(s, &stats),
 		ForgeCost: ForgeGearCostAt(h.Realm, day), ForgeOdds: make(map[string][EquipQualities]int, len(equipCatalysts)),
 		GearBag: gearViews, Equip: h.Equipped, Essence: h.Essence, AscendedGears: h.AscendedGears, ActiveSetElement: stats.equip.ActiveElement, EquipSummary: stats.equip,
+		AffixCodex: codex, Transmog: h.transmogView(codex),
 		BuildPresets:    buildPresets,
 		Arms:            h.ArmsView(),
 		Title:           h.Title,

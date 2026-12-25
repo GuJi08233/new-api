@@ -14,6 +14,7 @@ type DaoCardView struct {
 	Seals                int    `json:"seals"`
 	GearScore            int    `json:"gear_score"`
 	ActiveSet            int    `json:"active_set"`
+	Transmog             string `json:"transmog"`
 	BeastKind            string `json:"beast_kind"`
 	BeastStage           int    `json:"beast_stage"`
 	BeastAwaken          int    `json:"beast_awaken"`
@@ -33,6 +34,7 @@ type DaoCardView struct {
 type DaoCardRankProjection struct {
 	HeroClass       string
 	HeroTitle       string
+	Transmog        string
 	Realm           int
 	Layer           int
 	DaoSeals        int
@@ -60,7 +62,7 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 	h := save.Hero
 	equip, counts := h.equipSummary()
 	rank := DaoCardRankProjection{
-		HeroClass: h.Class, HeroTitle: h.Title, Realm: h.Realm, Layer: h.Layer,
+		HeroClass: h.Class, HeroTitle: h.Title, Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
 		HeroWins: h.Stats.Wins, GearScore: equip.Score,
 		TowerBestFloor: h.TowerBestFloor(), TowerWeekFloor: h.TowerWeekFloor(week), TowerWeek: week,
 		CodexDone: AchieveView(save).Done, SpiritTreeLevel: h.SpiritTreeView(h.Last, h.Day).Level,
@@ -108,6 +110,9 @@ func daoCardID(id string, maxBytes int) string {
 
 // DaoCardViewFromRank 从公开榜单投影构造道牒，绝不会触碰玩家完整存档。
 func DaoCardViewFromRank(rank DaoCardRankProjection, week string) DaoCardView {
+	if transmogByID(rank.Transmog) == nil {
+		rank.Transmog = defaultTransmog
+	}
 	activeSet := -1
 	if rank.GearSetPieces >= 2 {
 		activeSet = rank.GearSetElement
@@ -118,7 +123,7 @@ func DaoCardViewFromRank(rank DaoCardRankProjection, week string) DaoCardView {
 	}
 	return DaoCardView{
 		Realm: rank.Realm, Layer: rank.Layer, Class: daoCardID(rank.HeroClass, 24), Title: daoCardID(rank.HeroTitle, 48),
-		Seals: min(max(rank.DaoSeals, 0), tribulationRealms), GearScore: max(rank.GearScore, 0), ActiveSet: activeSet,
+		Seals: min(max(rank.DaoSeals, 0), tribulationRealms), GearScore: max(rank.GearScore, 0), ActiveSet: activeSet, Transmog: rank.Transmog,
 		BeastKind: daoCardID(rank.BeastKind, 24), BeastStage: max(rank.BeastStage, 0), BeastAwaken: min(max(rank.BeastAwaken, 0), MaxBeastAwaken),
 		BeastResonance: rank.BeastResonance, TowerBest: max(rank.TowerBestFloor, 0), TowerWeek: max(towerWeek, 0),
 		CodexDone: min(max(rank.CodexDone, 0), DaoCardCodexTotal), CodexTotal: DaoCardCodexTotal,

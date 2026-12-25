@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React, { useRef, useState } from 'react';
 import { Stamp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +25,7 @@ import { getElementNames, getPathText, getRealmNames } from '../sect/text';
 import { getBeastStageNames } from './cave/text';
 import { getBeastNames } from './doufa/text';
 import { getHeroTitle } from './journey/text';
+import { TransmogBadge, transmogName } from './journey/TransmogCodexPanel';
 import { PhoneOverlay } from './Sheet';
 import './dao_card.css';
 
@@ -36,6 +56,7 @@ const daoCardLabels = (value, t) => ({
   realm: getRealmNames(t)[value.realm] || t('wendao.daoCard.unknown'),
   title: getHeroTitle(t, value) || t('wendao.daoCard.noTitle'),
   sect: getPathText(t).sects[value.sect_name]?.name || '',
+  skin: transmogName(t, value.transmog),
   beast: getBeastNames(t)[value.beast_kind] || t('wendao.daoCard.none'),
   stage:
     getBeastStageNames(t)[value.beast_stage] ||
@@ -72,6 +93,8 @@ export const buildDaoCardText = (
     }),
     t('wendao.daoCard.shareWins', { n: value.wins }),
   ];
+  if (labels.skin)
+    lines.push(t('wendao.transmog.share', { skin: labels.skin }));
   const affiliation = [labels.sect, value.alliance_name]
     .filter(Boolean)
     .join(' · ');
@@ -185,6 +208,12 @@ export const DaoCardModal = ({
                   />
                 ))}
               </div>
+              {labels.skin && (
+                <div className='wd-tm-card'>
+                  <TransmogBadge id={value.transmog} />
+                  {t('wendao.transmog.share', { skin: labels.skin })}
+                </div>
+              )}
               <div className='wd-dao-card-grid'>
                 <div>
                   <small>{t('wendao.daoCard.gear')}</small>
