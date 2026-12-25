@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -48,7 +54,7 @@ import DoufaPractice from '../doufa';
 import { encodeInputs } from '../doufa/engine';
 import { getSkillNames, getWeaponNames } from '../doufa/text';
 import { WendaoLayout, useWendaoPart } from '../shell';
-import { useWendao } from '../store';
+import { WendaoPanelContext, useWendao } from '../store';
 import ArmsPanel from '../world/ArmsPanel';
 import TravelNotice from '../world/TravelNotice';
 import BattleStage from './BattleStage';
@@ -118,7 +124,8 @@ const JourneyPage = () => {
     exitToGames,
   } = useWendao();
 
-  const focused = focus?.part === 'journey' ? focus : null;
+  const { isActive } = useContext(WendaoPanelContext);
+  const focused = isActive && focus?.part === 'journey' ? focus : null;
   const hero = heroState?.hero || null;
   const arms = worldState?.duelBook?.arms || null;
 
@@ -151,6 +158,14 @@ const JourneyPage = () => {
   subSheetRef.current = subSheet;
   const nodeSheetOpenRef = useRef(false);
   nodeSheetOpenRef.current = nodeSheetOpen;
+
+  useEffect(() => {
+    if (isActive) return;
+    setSubSheet(null);
+    setNodeSheetOpen(false);
+    setPracticeOpen(false);
+    setPracticeSource(null);
+  }, [isActive]);
 
   // 若统一 Store 尚未完成首次主角/游历同步则主动触发一次，避免重复轮询或请求 /hero。
   useEffect(() => {
@@ -306,8 +321,8 @@ const JourneyPage = () => {
   ]);
 
   const equipArms = useCallback(
-    async (weapons, skill) => {
-      if (armsBusy) return;
+    async (weapons, skill, onError) => {
+      if (armsBusy) return false;
       setArmsBusy(true);
       setError('');
       try {
@@ -320,11 +335,10 @@ const JourneyPage = () => {
           patchState?.({ book: response.data.book });
           playSound('sparkle');
           notify?.(t('斗法配置已保存'), 'success');
-          setSubSheet(null);
-        } else if (response.error) {
-          setError(response.error);
-          notify?.(response.error, 'error');
+          return true;
         }
+        if (response.error) onError(response.error);
+        return false;
       } finally {
         setArmsBusy(false);
       }
@@ -1084,6 +1098,7 @@ const JourneyPage = () => {
                 busy={armsBusy}
                 compact
                 onEquip={equipArms}
+                onClose={() => setSubSheet(null)}
               />
             ) : worldState?.error ? (
               <div className='wd-quick-empty'>

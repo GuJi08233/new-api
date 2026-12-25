@@ -21,7 +21,15 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test';
 
 const SEMI_KEYS = [
   'Avatar',
@@ -520,13 +528,13 @@ function makeStore(overrides = {}) {
   };
 }
 
-function wrap(store, node) {
+function wrap(store, node, isActive = true) {
   return (
     <I18nextProvider i18n={i18n}>
       <WendaoConfirmProvider>
         <WendaoContext.Provider value={store}>
           <WendaoPanelContext.Provider
-            value={{ panelKey: 'journey', isActive: true }}
+            value={{ panelKey: 'journey', isActive }}
           >
             <DungeonTextProvider>
               <SectTextProvider>{node}</SectTextProvider>
@@ -631,6 +639,86 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
         'data-sheet-id': 'journey-trials',
       }),
     ).toHaveLength(0);
+  });
+
+  test('保活切页清掉节点、功法和试剑台抽屉，保留地图选中项', async () => {
+    const store = makeStore();
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    const node = () => rendered.root.findByProps({ 'data-node-id': 'c1_oath' });
+    for (const view of ['node', 'cards', 'practice']) {
+      const trigger =
+        view === 'node'
+          ? node()
+          : rendered.root.findByProps({
+              'data-testid': `journey-action-${view}`,
+            });
+      await act(async () => trigger.props.onClick());
+      expect(
+        rendered.root.findAllByProps({ 'data-sheet-id': `journey-${view}` }),
+      ).toHaveLength(1);
+      await act(async () => rendered.update(wrap(store, <Journey />, false)));
+      await act(async () => rendered.update(wrap(store, <Journey />)));
+      expect(
+        rendered.root.findAllByProps({ 'data-testid': 'wendao-sheet' }),
+      ).toHaveLength(0);
+      expect(node().props.className).toContain('is-selected');
+    }
+  });
+
+  test.each([
+    ['功法', 'cards'],
+    ['重开配置', 'arms'],
+    ['原配置', null],
+  ])('历练保存成功只关闭原配置 · %s', async (_, next) => {
+    const { API } = await import('../../../../helpers');
+    const request = Promise.withResolvers();
+    const post = spyOn(API, 'post').mockReturnValue(request.promise);
+    const store = makeStore();
+    const loadout = { weapons: ['sword', 'blade'], skill: 'slash' };
+    const book = { arms: { ...store.worldState.duelBook.arms, loadout } };
+    try {
+      await act(async () => {
+        rendered = create(wrap(store, <Journey />));
+      });
+      const click = (id) =>
+        act(async () =>
+          rendered.root.findByProps({ 'data-testid': id }).props.onClick(),
+        );
+      await click('journey-action-arms');
+      const panel = rendered.root.findByProps({
+        'data-sheet-id': 'journey-arms',
+      });
+      await act(async () =>
+        panel.findByProps({ 'aria-pressed': false }).props.onClick(),
+      );
+      const save = panel
+        .findByProps({ className: 'df-actions' })
+        .findByType('button');
+      let saving;
+      act(() => {
+        saving = save.props.onClick();
+      });
+      expect(post.mock.calls[0][1]).toEqual(loadout);
+      if (next) {
+        await click('wendao-sheet-close');
+        await click(`journey-action-${next}`);
+      }
+      await act(async () => {
+        request.resolve({ data: { success: true, data: { book } } });
+        await saving;
+      });
+      expect(store.patchState).toHaveBeenCalledWith({ book });
+      const sheets = rendered.root.findAllByProps({
+        'data-testid': 'wendao-sheet',
+      });
+      expect(sheets.map((s) => s.props['data-sheet-id'])).toEqual(
+        next ? [`journey-${next}`] : [],
+      );
+    } finally {
+      post.mockRestore();
+    }
   });
 
   test('focus 跳转兼容旧 cave 重定向、trial/trials、节点抽屉与突破机缘打开角色抽屉', async () => {

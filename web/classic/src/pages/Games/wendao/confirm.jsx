@@ -29,6 +29,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { Modal } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
+import { useModalFocus } from './useModalFocus';
 
 // 问道手机壳内使用的确认弹窗上下文：壳内挂载在 .wd-phone-portals 中，壳外自动回退到 Semi Modal.confirm。
 // 作为无壳内依赖的叶子模块，可安全被 common/GameShop.jsx 与各子模块直接引用。
@@ -46,10 +47,8 @@ export const WendaoConfirmProvider = ({
   const [submitting, setSubmitting] = useState(false);
   const pendingRef = useRef(null);
   const submittingRef = useRef(false);
-  const dialogRef = useRef(null);
-  const lastFocusRef = useRef(null);
-
   const isOpen = Boolean(pending);
+  const dialogRef = useModalFocus(isOpen, 1200);
   useEffect(() => {
     onOpenChange?.(isOpen);
   }, [isOpen, onOpenChange]);
@@ -66,9 +65,6 @@ export const WendaoConfirmProvider = ({
           console.error(error);
         }
         stale.resolve(false);
-      }
-      if (typeof document !== 'undefined') {
-        lastFocusRef.current = document.activeElement || null;
       }
       submittingRef.current = false;
       setSubmitting(false);
@@ -127,7 +123,6 @@ export const WendaoConfirmProvider = ({
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    dialogRef.current?.focus?.();
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -140,11 +135,6 @@ export const WendaoConfirmProvider = ({
     return () => {
       if (typeof window !== 'undefined' && window.removeEventListener) {
         window.removeEventListener('keydown', onKeyDown, true);
-      }
-      const prev = lastFocusRef.current;
-      lastFocusRef.current = null;
-      if (prev && typeof prev.focus === 'function') {
-        prev.focus();
       }
     };
   }, [isOpen, handleCancel]);

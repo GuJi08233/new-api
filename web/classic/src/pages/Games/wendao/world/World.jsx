@@ -203,7 +203,7 @@ const WorldPage = () => {
     }
   };
 
-  const equip = async (weapons, skill) => {
+  const equip = async (weapons, skill, onError) => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(true);
@@ -212,7 +212,7 @@ const WorldPage = () => {
       const res = await gamePost(`${API}/arms`, { weapons, skill }, t);
       if (res.error) {
         await syncDuelState?.();
-        setError(res.error);
+        onError(res.error);
         return false;
       }
       playSound('sparkle');

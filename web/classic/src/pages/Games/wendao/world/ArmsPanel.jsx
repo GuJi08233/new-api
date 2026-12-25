@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { BookOpen, Check, Lock, Sparkles, Swords } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -152,6 +152,15 @@ export default function ArmsPanel({
   const [comprehending, setComprehending] = useState('');
   const [error, setError] = useState('');
   const savingRef = useRef(false);
+  const mountedRef = useRef(false);
+
+  // 保存结果仍需写回 Store，但卸载后不能再关闭后来打开的抽屉。
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const weaponNames = getWeaponNames(t);
   const weaponText = getWeaponText(t);
@@ -223,8 +232,9 @@ export default function ArmsPanel({
   const handleSave = async () => {
     if (busy || !changed) return;
     if (onEquip) {
-      const ok = await onEquip(weapons, skill);
-      if (ok !== false) onClose?.();
+      setError('');
+      const ok = await onEquip(weapons, skill, setError);
+      if (ok && mountedRef.current) onClose?.();
       return;
     }
     if (savingRef.current) return;
@@ -242,7 +252,7 @@ export default function ArmsPanel({
       shell?.patchState?.(res.data);
       shell?.refreshAgenda?.();
       onUpdated?.(res.data);
-      onClose?.();
+      if (mountedRef.current) onClose?.();
     } finally {
       savingRef.current = false;
       setSaving(false);
