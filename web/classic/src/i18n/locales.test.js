@@ -2965,3 +2965,85 @@ test('FreeCell has complete translations outside the protected game block in all
     }
   }
 });
+
+test('Folklore Gazette covers all fourteen tales and five seals in seven languages without Chinese leftovers', () => {
+  const prefix = 'wendao.gazette.';
+  const articles = [
+    'cloud_tea',
+    'sunset_kiln',
+    'ice_bells',
+    'fox_market',
+    'tide_letters',
+    'crane_post',
+    'singing_sand',
+    'whale_lamps',
+    'deer_path',
+    'shell_clock',
+    'rain_bridge',
+    'ember_seeds',
+    'snow_ink',
+    'mushroom_stage',
+  ];
+  const fields = [
+    'title',
+    'date',
+    'read',
+    'readToday',
+    'refresh',
+    'milestones',
+    'progress',
+    'need',
+    'claim',
+    'claimed',
+    'locked',
+    'stone',
+    'herb',
+    'ore',
+    'exp',
+    ...['qingyun', 'chixia', 'beiming', 'wanyao', 'guixu'].map(
+      (id) => `region.${id}`,
+    ),
+    ...articles.flatMap((id) => [`article.${id}.title`, `article.${id}.body`]),
+  ];
+  const expected = fields.map((field) => prefix + field).sort();
+  const variables = {
+    date: ['day'],
+    progress: ['n', 'total'],
+    need: ['n'],
+    stone: ['n'],
+    herb: ['n'],
+    ore: ['n'],
+    exp: ['n'],
+  };
+  const cn = readLocale('zh-CN').data.translation;
+  const tw = readLocale('zh-TW').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = translation[key];
+      const context = `${lang} · ${key}`;
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] ?? [],
+      );
+      expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(cn[key]);
+        expect(value, context).not.toBe(tw[key]);
+        if (field.endsWith('.body')) {
+          expect(value, context).toMatch(/[ぁ-ゖァ-ヺ]/u);
+        }
+        expect(value, context).not.toMatch(
+          /奇闻志|奇聞誌|风物笺|風物箋|盖章|蓋章|赏格|賞格|灵石|靈石|闭关|閉關/,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

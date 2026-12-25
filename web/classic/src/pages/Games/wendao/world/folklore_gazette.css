@@ -1,0 +1,215 @@
+.wd-gazette {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 10px;
+  border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, var(--wd-line));
+  border-radius: 4px 12px 5px 10px;
+  color: var(--wd-ink);
+  font: 14px/1.6 var(--wd-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background:
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 4px,
+      var(--wd-gold-soft) 5px,
+      transparent 6px 13px
+    ),
+    var(--wd-paper);
+  box-shadow:
+    inset 0 0 0 3px var(--wd-paper),
+    inset 0 0 0 4px var(--wd-gold-soft);
+}
+
+.wd-gazette article,
+.wd-gazette-refresh,
+.wd-gazette-collection {
+  padding: 14px 16px;
+}
+
+.wd-gazette article {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  gap: 10px;
+  background: linear-gradient(125deg, var(--wd-gold-soft), transparent 70%);
+}
+
+.wd-gazette-hills {
+  position: absolute;
+  z-index: -1;
+  bottom: 1px;
+  right: 1px;
+  width: min(70%, 230px);
+  opacity: 0.19;
+  pointer-events: none;
+}
+
+.wd-gazette header,
+.wd-gazette-read,
+.wd-gazette-tier {
+  display: flex;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+.wd-gazette header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-gazette-refresh {
+  grid-column: 1 / -1;
+}
+
+.wd-gazette header strong {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--wd-ink);
+}
+
+.wd-gazette h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font: 700 19px/1.4 var(--wd-serif);
+}
+
+.wd-gazette-seal {
+  padding: 2px 6px;
+  border: 3px double currentColor;
+  border-radius: 5px 3px 6px;
+  color: var(--wd-red);
+  background: var(--wd-red-soft);
+  transform: rotate(-4deg);
+  font-size: 13px;
+}
+
+.wd-gazette .is-stamped .wd-gazette-seal {
+  color: var(--wd-on-red);
+  background: var(--wd-red-btn);
+  outline: 1px solid var(--wd-red-btn);
+}
+
+.wd-gazette p {
+  margin: 0;
+  line-height: 1.9;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.9em - 1px),
+    var(--wd-line) calc(1.9em - 1px) 1.9em
+  );
+}
+
+.wd-gazette-read {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+
+.wd-gazette small {
+  display: block;
+  color: var(--wd-ink-2);
+  font: 12px/1.5 sans-serif;
+}
+
+.wd-gazette-collection {
+  border-top: 1px dashed var(--wd-line-2);
+  background: linear-gradient(to bottom, var(--wd-line), transparent 12px);
+}
+
+.wd-gazette-track {
+  display: flex;
+  gap: 3px;
+  margin: 7px 0;
+}
+
+.wd-gazette-track span {
+  flex: 1;
+  height: 8px;
+  background: var(--wd-line);
+  border-radius: 3px 1px;
+}
+
+.wd-gazette-track .is-lit {
+  background: var(--wd-red);
+}
+
+.wd-gazette-tier {
+  justify-content: space-between;
+  padding: 5px 0;
+}
+
+.wd-gazette-tier + .wd-gazette-tier {
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-gazette button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--wd-red-btn);
+  border-radius: 5px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  box-shadow:
+    inset 0 0 0 2px var(--wd-red-btn),
+    inset 0 0 0 3px #ffda9359;
+  font: 700 14px/1.4 var(--wd-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms ease;
+}
+
+.wd-gazette-tier button {
+  flex: none;
+  max-width: 45%;
+}
+
+.wd-gazette button:disabled {
+  background: var(--wd-paper-2);
+  border-color: var(--wd-line-2);
+  color: var(--wd-ink-2);
+  box-shadow: none;
+  cursor: default;
+}
+
+.wd-gazette button:enabled:hover {
+  background: var(--wd-red-btn-hover);
+}
+
+.wd-gazette button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.wd-gazette [role='alert'] {
+  grid-column: 1 / -1;
+  padding: 0 16px 12px;
+  color: var(--wd-red);
+}
+
+@container wendao-phone (min-width: 680px) {
+  .wd-gazette {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .wd-gazette-collection {
+    border-top: none;
+    border-left: 1px dashed var(--wd-line-2);
+    background: linear-gradient(to right, var(--wd-line), transparent 12px);
+  }
+}
+
+[data-motion='lite'] .wd-gazette button {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-gazette button {
+    transition: none;
+  }
+}

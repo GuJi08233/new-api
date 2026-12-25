@@ -71,6 +71,7 @@ import { QinglanMotif } from '../journey/QinglanArt';
 import ArmsPanel from './ArmsPanel';
 import CurioBoxCard from './CurioBoxCard';
 import DailyDivinationCard from './DivinationCard';
+import FolkloreGazetteCard from './FolkloreGazetteCard';
 import MeditationPanel from './MeditationPanel';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
@@ -145,6 +146,7 @@ const WorldPage = () => {
   const [tideError, setTideError] = useState('');
   const [divinationError, setDivinationError] = useState('');
   const [curioError, setCurioError] = useState('');
+  const [gazetteError, setGazetteError] = useState(null);
   const [treasureError, setTreasureError] = useState('');
   const [atlasError, setAtlasError] = useState('');
   const [loot, setLoot] = useState(null);
@@ -296,6 +298,16 @@ const WorldPage = () => {
   const openCurioBox = useCallback(
     (fields) => postHeroAction(fields, setCurioError),
     [postHeroAction],
+  );
+
+  // 午夜前发出的请求可能在换笺后才失败，旧错误只属于提交时的那一期。
+  const gazetteDay = hero?.gazette?.day;
+  const onGazetteAction = useCallback(
+    (fields) =>
+      postHeroAction(fields, (message) =>
+        setGazetteError(message ? { day: gazetteDay, message } : null),
+      ),
+    [postHeroAction, gazetteDay],
   );
 
   const idleAction = async (kind, fields) => {
@@ -585,6 +597,13 @@ const WorldPage = () => {
         busy={busy || Boolean(hero.battle)}
         error={divinationError}
         onAction={(fields) => postHeroAction(fields, setDivinationError)}
+      />
+      <FolkloreGazetteCard
+        gazette={hero.gazette}
+        busy={busy || Boolean(hero.battle)}
+        error={gazetteError?.day === gazetteDay ? gazetteError?.message : ''}
+        onAction={onGazetteAction}
+        onRefresh={isActive ? syncTravelHero : undefined}
       />
       <TreasurePavilion
         shop={hero.treasure_shop}
