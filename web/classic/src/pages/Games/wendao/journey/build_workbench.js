@@ -279,14 +279,14 @@ function bonus(source, fallback) {
 // Index the bag and rebuild permanent stats once, even when comparing
 // every single-slot swap. The current equipment is the only subtraction
 // from HeroView.fight_mods, regardless of which candidate is previewed.
-export function buildBaseline(hero, info) {
+export function buildBaseline(hero, info, { strict = true } = {}) {
   const summary = hero.equip_summary ?? hero.sheet?.equip;
   const bag = bounded(hero.gear_bag, 40);
   const byId = indexGearBag(bag);
   let partial = bag !== hero.gear_bag || byId.size !== bag.length;
   for (const [id, gear] of byId) {
     if (readableGear(gear)) continue;
-    byId.delete(id);
+    if (strict) byId.delete(id);
     partial = true;
   }
   const worn = {};
@@ -298,7 +298,7 @@ export function buildBaseline(hero, info) {
       !byId.has(id) &&
       item?.id === id &&
       item.slot === slot &&
-      readableGear(item)
+      (!strict || readableGear(item))
     ) {
       byId.set(id, item);
       partial = true;
@@ -339,7 +339,10 @@ export function buildBaseline(hero, info) {
 }
 
 export function evaluateBuild(hero, candidate = {}, info = {}) {
-  return previewBuild(buildBaseline(hero ?? {}, info), candidate);
+  return previewBuild(
+    buildBaseline(hero ?? {}, info, { strict: false }),
+    candidate,
+  );
 }
 
 // equip is a complete slot -> ID replacement. A missing field in a saved
