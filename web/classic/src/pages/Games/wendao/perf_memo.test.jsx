@@ -106,6 +106,8 @@ import { missionAdvisorView } from '../sect/mission_advisor';
 import SectArrayAdvisorPanel from '../sect/SectArrayAdvisorPanel';
 import SectArrayPanel from '../sect/SectArrayPanel';
 import * as arrayAdvisor from '../sect/array_advisor';
+import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
+import * as manualAdvisor from '../sect/sect_manual_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -1833,6 +1835,81 @@ test('大阵罗盘每秒更新冷却，折叠零派生，展开后心跳零重�
     expect(byId('array-advisor-report').props).not.toBe(report);
     act(toggle);
     act(() => tree.update(page(1700)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('藏经研习顾问展开后不订阅时钟，心跳零重绘', () => {
+  const clock = testClock();
+  const render = spyOn(SectManualAdvisorPanel, 'type');
+  const derive = spyOn(manualAdvisor, 'deriveManualAdvisor');
+  const manuals = [
+    { id: 7, name: 'Sword', school: 'sword', level: 2 },
+    { id: 8, name: 'Alchemy', school: 'alchemy', level: 1 },
+  ];
+  const base = {
+    founded: true,
+    buildings: [{ key: 'hall', level: 4 }],
+    manuals,
+    manual_bonuses: { combat_pct: 8, double_pill_pct: 3, alchemy_score: 2 },
+    res: { stone: 8000, ore: 2400, rep: 600 },
+    rare: { zhuguo: 2 },
+  };
+  function Parent({ sect }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <SectManualAdvisorPanel
+          {...manualAdvisor.manualAdvisorView({ ...sect, now })}
+        />
+      </>
+    );
+  }
+  const page = (sect) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent sect={sect} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(base));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-manual-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-manual-advisor-report',
+    }).props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-manual-advisor-report' })
+        .props,
+    ).toBe(report);
+    expect(clock.listeners.size).toBe(1);
+    act(() => tree.update(page({ ...base, res: {} })));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value.recommendation.affordable).toBe(false);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(base)));
     expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());

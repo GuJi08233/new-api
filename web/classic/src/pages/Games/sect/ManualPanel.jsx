@@ -31,36 +31,28 @@ import {
   Swords,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CostChips, canAfford, useSectText } from './parts';
+import { CostChips, useSectText } from './parts';
 import { schoolLabel } from './manual';
 import TomeStudyPanel from './TomeStudyPanel';
+import SectManualAdvisorPanel from './SectManualAdvisorPanel';
+import {
+  canPayManualCost,
+  manualAdvisorView,
+  manualEffects,
+  manualRecords,
+  manualRulesFor,
+  manualSchoolRule,
+  manualSnapshotBonuses,
+  manualStock,
+} from './sect_manual_advisor';
 
-const MIN_HALL = 4;
-const MAX_MANUALS = 3;
-const MAX_LEVEL = 5;
-const MAX_NAME_RUNES = 10;
-
-const AUTHOR_COST = { stone: 600, ore: 200, rep: 80 };
-
-const DEFAULT_SCHOOLS = [
-  { school: 'sword', icon: Swords, accent: '#b23a2a', primary_per: 4 },
-  {
-    school: 'alchemy',
-    icon: FlaskConical,
-    accent: '#b07a22',
-    primary_per: 3,
-    secondary_per: 2,
-  },
-  {
-    school: 'body',
-    icon: Shield,
-    accent: '#3d7a5a',
-    primary_per: 3,
-    secondary_per: 8,
-  },
-  { school: 'spirit', icon: Sparkles, accent: '#3e7396', primary_per: 5 },
-  { school: 'array', icon: Compass, accent: '#6c5a8e', primary_per: 4 },
-];
+const SCHOOL_STYLES = {
+  sword: { icon: Swords, accent: '#b23a2a' },
+  alchemy: { icon: FlaskConical, accent: '#b07a22' },
+  body: { icon: Shield, accent: '#3d7a5a' },
+  spirit: { icon: Sparkles, accent: '#3e7396' },
+  array: { icon: Compass, accent: '#6c5a8e' },
+};
 
 function schoolShortLabel(key, t) {
   switch (key) {
@@ -106,30 +98,29 @@ function schoolPerLevelHint(rule, t) {
 }
 
 function manualEffectSummary(rule, level, t, bonus) {
-  const primary = rule.primary_per * level;
-  const secondary = (rule.secondary_per ?? 0) * level;
+  const values = bonus ?? manualEffects(rule, level);
   switch (rule.school) {
     case 'sword':
       return t('大比/论剑/远征战力 +{{pct}}%', {
-        pct: bonus?.combat_pct ?? primary,
+        pct: values.combat_pct,
       });
     case 'alchemy':
       return t('宗门双倍出丹 +{{double}}% · 洞府丹室品质 +{{quality}}', {
-        double: bonus?.double_pill_pct ?? primary,
-        quality: bonus?.alchemy_score ?? secondary,
+        double: values.double_pill_pct,
+        quality: values.alchemy_score,
       });
     case 'body':
       return t('历练成功率 +{{mission}}% · 受伤时长 -{{injury}}%', {
-        mission: bonus?.mission_pct ?? primary,
-        injury: bonus?.injury_reduce_pct ?? secondary,
+        mission: values.mission_pct,
+        injury: values.injury_reduce_pct,
       });
     case 'spirit':
       return t('全宗弟子修炼速度 +{{pct}}%', {
-        pct: bonus?.cultivate_pct ?? primary,
+        pct: values.cultivate_pct,
       });
     case 'array':
       return t('全建筑灵石/灵草/玄铁产出 +{{pct}}%', {
-        pct: bonus?.prod_pct ?? primary,
+        pct: values.prod_pct,
       });
     default:
       return '';
@@ -187,20 +178,13 @@ function aggregateBonusChips(bonuses, t) {
 const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const minHall = manualRules?.min_hall ?? MIN_HALL;
-  const maxManuals = manualRules?.max_manuals ?? MAX_MANUALS;
-  const maxLevel = manualRules?.max_level ?? MAX_LEVEL;
-  const maxNameRunes = manualRules?.max_name_runes ?? MAX_NAME_RUNES;
-  const authorCost = manualRules?.author_cost ?? AUTHOR_COST;
-  const schools =
-    manualRules?.schools?.map((rule) => ({
-      ...DEFAULT_SCHOOLS.find((s) => s.school === rule.school),
-      ...rule,
-    })) ?? DEFAULT_SCHOOLS;
-  const hall = sect?.buildings?.find((b) => b.key === 'hall')?.level || 0;
-  const unlocked = hall >= minHall;
-  const manuals = sect?.manuals || [];
-  const bonuses = sect?.manual_bonuses || {};
+  const view = manualAdvisorView(sect, manualRules);
+  const rules = manualRulesFor(manualRules);
+  const { minHall, maxManuals, maxLevel, maxNameRunes, authorCost, schools } =
+    rules;
+  const unlocked = view.founded && view.hall >= minHall;
+  const manuals = unlocked ? manualRecords(view.manuals, rules) : [];
+  const bonuses = manualSnapshotBonuses(view.manual_bonuses);
 
   const [draft, setDraft] = useState({ name: '', school: '' });
   const trimmedName = draft.name.trim();
@@ -212,13 +196,16 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
   const school = available.some((s) => s.school === draft.school)
     ? draft.school
     : defaultSchool;
-  const canAuthorMore = unlocked && manuals.length < maxManuals;
+  const canAuthorMore =
+    unlocked &&
+    manuals.length === (view.manuals?.length ?? 0) &&
+    manuals.length < maxManuals;
   const canSubmitAuthor =
     canAuthorMore &&
     Boolean(school) &&
     nameRunes >= 1 &&
     nameRunes <= maxNameRunes &&
-    canAfford(authorCost, sect?.res) &&
+    canPayManualCost(authorCost, view) &&
     !busy;
 
   const bonusChips = aggregateBonusChips(bonuses, t);
@@ -263,6 +250,8 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
             : t('主殿升至 {{hall}} 级可开楼编纂镇派秘卷', { hall: minHall })}
         </span>
       </div>
+
+      <SectManualAdvisorPanel {...view} />
 
       {!unlocked ? (
         <div className='sc-man-locked' data-testid='sect-manual-locked'>
@@ -310,35 +299,24 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
           {manuals.length > 0 && (
             <div className='sc-man-grid'>
               {manuals.map((m) => {
-                const meta =
-                  schools.find((s) => s.school === m.school) ??
-                  DEFAULT_SCHOOLS.find((s) => s.school === m.school) ??
-                  {};
-                const Icon = meta.icon ?? BookOpen;
-                const level = m.level || 1;
+                const meta = manualSchoolRule(m.school, rules);
+                const { icon: Icon, accent } = SCHOOL_STYLES[m.school];
+                const level = m.level;
                 const atMaxLevel = level >= maxLevel;
-                // 规则表从升至第 2 重开始，优先使用当前秘卷的费用快照。
-                const nextCost =
-                  m.next_cost ?? manualRules?.upgrade_costs?.[level - 1];
-                const needRare = Boolean(
-                  nextCost?.rare && nextCost?.rare_n > 0,
-                );
-                const haveRare = needRare
-                  ? sect?.rare?.[nextCost.rare] || 0
-                  : 0;
-                const rareShort = needRare && haveRare < nextCost.rare_n;
-                const canUpgrade =
-                  Boolean(nextCost) &&
-                  canAfford(nextCost, sect?.res) &&
-                  !rareShort &&
-                  !busy;
+                const nextCost = m.next_cost;
+                const needRare = Boolean(nextCost?.rare);
+                const rareShort =
+                  needRare &&
+                  (manualStock(view.rare, nextCost.rare) ?? 0) <
+                    nextCost.rare_n;
+                const canUpgrade = canPayManualCost(nextCost, view) && !busy;
 
                 return (
                   <article
                     key={m.id}
                     className={`sc-man-scroll is-${m.school}${atMaxLevel ? ' is-max' : ''}`}
                     data-testid={`sect-manual-card-${m.id}`}
-                    style={{ '--man-accent': meta.accent }}
+                    style={{ '--man-accent': accent }}
                   >
                     <div className='sc-man-scroll-top'>
                       <span className='sc-man-seal' aria-hidden>
@@ -449,7 +427,7 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
                 {schools.map((s) => {
                   const taken = usedSchools.has(s.school);
                   const selected = school === s.school && !taken;
-                  const Icon = s.icon ?? BookOpen;
+                  const { icon: Icon, accent } = SCHOOL_STYLES[s.school];
                   return (
                     <button
                       key={s.school}
@@ -458,7 +436,7 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
                       data-testid={`sect-manual-school-${s.school}`}
                       aria-pressed={selected}
                       disabled={busy || taken}
-                      style={{ '--man-accent': s.accent }}
+                      style={{ '--man-accent': accent }}
                       onClick={() => setDraft({ ...draft, school: s.school })}
                     >
                       <span className='sc-man-school-btn-top'>
@@ -513,4 +491,4 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
   );
 };
 
-export default ManualPanel;
+export default React.memo(ManualPanel);

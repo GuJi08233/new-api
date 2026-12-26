@@ -108,6 +108,13 @@ test.each([
   ],
   [
     'sect',
+    'SectManualAdvisorPanel',
+    'sect_manual_advisor',
+    '.sc-manual-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'MissionAdvisorPanel',
     'mission_advisor',
     '.sc-mission-advisor',
@@ -184,7 +191,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (name === 'collection_advisor' || name === 'gear_advisor')
+        if (name === 'collection_advisor' || name === 'gear_advisor' || name === 'sect_manual_advisor')
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -234,7 +241,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor' || name === 'gear_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor' || name === 'gear_advisor' || name === 'sect_manual_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -415,6 +422,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/TravelAtlasPanel.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
+    'sect/SectManualAdvisorPanel.jsx',
+    'sect/sect_manual_advisor.js',
+    'sect/sect_manual_advisor.test.jsx',
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
     'sect/SectEconomyPanel.jsx',
@@ -652,6 +662,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
+    'sect/SectManualAdvisorPanel.jsx',
+    'sect/sect_manual_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',

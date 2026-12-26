@@ -1,0 +1,241 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-manual-advisor {
+  --sc-sma-accent: color-mix(
+    in srgb,
+    var(--wd-jade, #296353) 65%,
+    var(--wd-ink, #2b2824)
+  );
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 10px;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f7f2e8);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-manual-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.sc-manual-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-manual-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-manual-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-manual-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-manual-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-manual-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-sma-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 0 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-sma-body :is(h5, p, ol, ul) {
+  margin: 0;
+}
+
+.sc-sma-summary,
+.sc-sma-progress article,
+.sc-sma-recommendations > li {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-sma-summary {
+  background: var(--wd-jade-soft, #e0eae2);
+}
+
+.sc-sma-summary strong,
+.sc-sma-section h5 {
+  color: var(--sc-sma-accent);
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.sc-sma-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.sc-sma-chips span {
+  padding: 2px 6px;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 999px;
+  background: var(--wd-paper, #f7f2e8);
+}
+
+.sc-sma-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.sc-sma-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+
+.sc-sma-line strong {
+  min-width: 0;
+}
+
+.sc-sma-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 6px 0 4px;
+  accent-color: var(--wd-jade, #296353);
+}
+
+.sc-sma-progress p,
+.sc-sma-progress small,
+.sc-sma-recommendations p,
+.sc-sma-note,
+.sc-sma-locked {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-sma-note,
+.sc-sma-locked {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.sc-sma-progress p,
+.sc-sma-recommendations p {
+  font-size: 12px;
+}
+
+.sc-sma-recommendations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 7px;
+  padding: 0;
+  margin-top: 7px;
+  list-style: none;
+}
+
+.sc-sma-costs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 5px 0 0;
+  margin: 5px 0 0;
+  border-top: 1px dashed var(--wd-line, #d4c8af);
+  list-style: none;
+  font-size: 12px;
+}
+
+.sc-sma-costs li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+
+.sc-sma-recommendations .is-enough {
+  color: var(--sc-sma-accent);
+}
+
+.sc-sma-recommendations .is-short {
+  color: var(--wd-red, #a43f27);
+}
+
+.sc-sma-locked {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-sma-note {
+  font-size: 12px;
+}
+
+@media (max-width: 375px) {
+  .sc-manual-advisor button {
+    padding-inline: 8px;
+  }
+
+  .sc-sma-body {
+    padding-inline: 8px;
+  }
+
+  .sc-sma-progress {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4199,6 +4199,11 @@
   );
 }
 
+.sc-man-panel button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .sc-man-head {
   display: flex;
   flex-wrap: wrap;
@@ -4500,6 +4505,8 @@
 
 .sc-man-school-btn-top {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 4px;
   width: 100%;

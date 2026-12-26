@@ -9888,3 +9888,56 @@ test('Ripple covers the board, input and recovery in seven languages', () => {
     }
   }
 });
+
+test('Sect manual advisor has a complete native seven-language translation set', () => {
+  const prefix = 'games.wendao.sectManualAdvisor.';
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales.en).filter((key) =>
+    key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(39);
+  for (const lang of LOCALES) {
+    const keys = Object.keys(locales[lang]).filter((key) =>
+      key.startsWith(prefix),
+    );
+    const context = `${lang} · sect manual advisor`;
+    expect(keys, context).toEqual(expected);
+    for (const key of expected) {
+      const value = locales[lang][key];
+      const label = `${lang} · ${key}`;
+      expect(typeof value, label).toBe('string');
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(locales['zh-CN'][key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        if (key !== prefix + 'level') {
+          expect(value, label).not.toBe(locales.en[key]);
+          expect(value, label).not.toBe(locales['zh-CN'][key]);
+          expect(value, label).not.toBe(locales['zh-TW'][key]);
+        }
+        if (
+          ['title', 'ready', 'readOnly', 'remaining', 'allMaxed'].includes(
+            key.slice(prefix.length),
+          )
+        ) {
+          expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        }
+        expect(text, label).not.toMatch(/[灵练炼级简剑阵编习]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵练炼级简复现优为满进习剑阵编书门动术产伤双药阶]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
