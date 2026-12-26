@@ -714,7 +714,7 @@
 
 ## 每日玩法与周考
 
-Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进度。每日玩法按 UTC 日开放，每次提交带上快照中的 `expected_day` 和新的 `request_id`，网络重试沿用原编号与参数。周考领取改传 `expected_week`。主角动作走 `POST /api/game/wendao/hero/action`，宗门动作走 `POST /api/game/wendao/sect/action`，其余专用接口见[接口速查](#接口速查)。
+Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进度，**零游戏币、零九幽秘境改动**。每日玩法按 UTC 日开放，每次提交带上快照中的 `expected_day` 和新的 `request_id`，网络重试沿用原编号与参数。周考领取改传 `expected_week`。主角动作走 `POST /api/game/wendao/hero/action`，宗门动作走 `POST /api/game/wendao/sect/action`，其余专用接口见[接口速查](#接口速查)。
 
 | 轮次与入口 | 提交内容 | 判定与结算 |
 | --- | --- | --- |
@@ -727,12 +727,16 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | 24CA 宗门药园 · [五行灵酿「五行灵丹调和」](garden_brew.go) | 宗门 `garden_brew`，按三味材料顺序传 `ratios`，每份为 1–8 的整数，合计 10 | 每次返回 `heat`（偏少 −1、恰好 0、偏多 1）与契合度 `fit`。调对或第 4 次后公开目标比例，调对累计 3/10/25 次点亮印记 |
 | 24CC 洞府器室 · [控火淬炼「灵火淬锋试炼」](forge_temper.go) | `POST /cave/forge/temper`，每步的 `action` 选 `gentle`、`fierce`、`quench` 或 `steady` | 每日一炉，共 3 步。温度、杂质、纯度初值为 50、30、40。终局按纯度减杂质再减两倍温差评分，`spirit` 或 `masterwork` 累计印记。原主角动作 `forge_temper` 仍用于[温炉共鸣](forge_pity.go) |
 | 24CD 世界 · [观星阁星象拼图「天机观星台」](star_observatory.go) | `POST /world/star-observatory`，仅传 `cell`（0–8）或 `row`、`col`（各 0–2）之一及日期、请求编号 | 3×3 盘藏 3 颗主星。公开行列星数，未命中时给出距未发现主星的最短曼哈顿距离和同行同列未发现的星数。不可重复探格，找齐或第 4 步按命中数结算灵石和修为 |
+| R25-CJ 洞府丹室 · [丹炉控火「九转丹诀」](pill_refine.go) | `GET /pill-refine`，`POST /pill-refine/probe`、`POST /pill-refine/settle`。选择三味不同灵药，最多试丹两次，再选文火或武火开炉 | 每个 UTC 日一炉。服务端按灵药命中数、阴阳火候和真传配方判定丹品，结算灵石、灵草、修为与丹韵，不发游戏币 |
+| R25-CK 世界 · [灵符连印](talisman_seal.go) | `GET /talisman-seal`、`POST /talisman-seal/settle`。在九宫盘提交 1–9 个格号（0–8）组成的 `moves` | 点按一符会翻转自身和上下左右相邻符。每日一次，按点亮九符及步数判定常品、良品或天工神符，奖励灵石、灵草与器魂，不发游戏币 |
+| R26-CO 世界 · [周天引气](vein_breath.go) | `GET /vein-breath`、`POST /vein-breath/settle`。提交 1–10 步五行窍位（0–4） | 五窍成环，点一窍使本窍和顺时针下一窍各升一档、再下一窍降一档，目标均为衡。每日一次，按最短解外的步数判定品阶，奖励修为、灵石与聚气丹，不发游戏币 |
+| R27-CT 洞府经脉 · [周天贯脉](meridian_flow.go) | `GET /meridian-flow`、`POST /meridian-flow/settle`。从服务端给出的起点提交经过八脉的 `path` | 亮线组成八脉图，八脉各经过一次才可结算，经过灵潮通道增加灵韵。每日一次，按灵韵判定品阶并发放灵石、玄铁与器魂，不发游戏币 |
 
 古碑、罗盘和灵酿在第 1/2/3/4 次解开时，分别按各自基础奖的 170%/170%/135%/100% 计算，未解开按 50% 计算。罗盘另计灵泉加成。古碑和罗盘逐项四舍五入，灵酿按整数除法取值。奖励能否入账还受[容量检查](#零泄密视图与均匀容量检查)约束。
 
 ## 图鉴与策略顾问
 
-下列面板复用规则和当前快照。筛选、配装试算、查看建议不写档，也不需要专用的顾问接口。丹方与催化材料可同步到操作区，实际开炉、锻造、调防和兑换仍需玩家另行提交。
+下列面板复用规则和当前快照。R25–R27 的顾问全部是**只读策略顾问**，筛选、配装试算、查看建议不写档，也不需要专用的顾问接口。丹方与催化材料可同步到操作区，实际开炉、锻造、调防和兑换仍需玩家另行提交。顾问只展示建议，不会改变游戏币、九幽秘境或任何存档进度。
 
 | 轮次 | 所在面板 | 用途与边界 |
 | --- | --- | --- |
@@ -749,6 +753,13 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | 23BZ | 宗门 · [大总管晨报「宗门执事巡检」](../../web/classic/src/pages/Games/sect/SectStewardBriefPanel.jsx) | 将待办分为即时、今日、长期，可跳到相应页签。展开时按需读取仙盟快照，派遣到期、作物成熟等期限到达时更新 |
 | 24CB | 洞府经脉 · [奇经八脉星图](../../web/classic/src/pages/Games/wendao/cave/MeridianPanel.jsx)与[共鸣顾问](../../web/classic/src/pages/Games/wendao/cave/meridian_codex.js) | 分别估算每条经脉的下一重增益、境界门槛和资源缺口。按所需经脉中的最低重数计算[共鸣](meridian_resonance.go)，大成替代初成，列出下一套共鸣的补齐成本 |
 | 24CE | 宗门 · [异地下院调度顾问](../../web/classic/src/pages/Games/sect/outpost_advisor.js) | 展开时估计自上次快照起的产出，考虑受伤恢复、派驻空位、主宗减产和满仓。每座下院最多选一个方案，同一弟子不重复，合计推荐至多三项净增益为正的调防。[下院](outpost.go)随宗门结算，无独立收取按钮 |
+| R25-CL | 仙盟 · [仙盟战备顾问](../../web/classic/src/pages/Games/sect/alliance_advisor.js) | 汇总仙盟星阵、周首领机制、个人讨伐次数与阶段奖，按现有弟子和首领血量试算推荐阵容、预计伤害区间和藏宝库兑换缺口，只读，不直接出击或领奖 |
+| R25-CM | 九幽秘境 · [九幽法典顾问](../../web/classic/src/pages/Games/wendao/doufa/rift_codex.js) | 按流派给祝福分类与评分，试算 0–3 劫的敌方强度、宗门资源与历史战报瓶颈，只读，不改变出征配置、游戏币档位或正在进行的秘境 |
+| R25-CN | 洞府 · [洞府扩张顾问](../../web/classic/src/pages/Games/wendao/cave/cave_advisor.js) | 比较五室下一等级的解锁、材料缺口、境界上限和灵脉聚宝盆产率，给出扩建顺序与待办，只读，不扣资源、不收取聚宝盆 |
+| R26-CP | 历练 · [周天试炼顾问](../../web/classic/src/pages/Games/wendao/journey/trials_advisor.js) | 根据三关天象、敌方生命与伤害倍率、敌群规模和可用弟子，排列风险与挑战顺序并提示套装与助战，只读，不改变本周试炼快照 |
+| R26-CQ | 历练 · [问心阶顾问](../../web/classic/src/pages/Games/wendao/journey/steps_advisor.js) | 汇总当前阶位到首领或登顶的首通修为与宗门资源，展示下一阶和随行弟子建议，只读，不登阶、不预领奖励 |
+| R26-CR | 宗门 · [宗门大比顾问](../../web/classic/src/pages/Games/sect/tournament_advisor.js) | 依据弟子战力、生命和五行克制推演推荐阵序、对手应对和回合动作，展示回春丹可用量，只读，不修改勾选、阵容或大比状态 |
+| R26-CS | 宗门 · [宗门悬赏顾问](../../web/classic/src/pages/Games/sect/mission_advisor.js) | 按空闲弟子、五行相合、成功率和每小时期望收益比较派遣组合与单项排名，只读，不自动派遣，不改变悬赏槽位 |
 
 ## 接口与性能
 
@@ -766,6 +777,9 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `POST /cave/forge/temper` | [器室控火](../../controller/game_wendao_cave.go)只收 `action`、`expected_day`、`request_id`。当前炉况在 `hero.forge_temper`，本步收据在 `forge_temper_result` |
 | `POST /world/star-observatory` | [观星](../../controller/game_wendao_world.go)将两种坐标写法统一为 `cell` 后计算摘要，拒绝混用。当前星图在 `hero.star_observatory`，本步收据在 `star_observatory_result` |
 | `GET /talisman-seal`、`POST /talisman-seal/settle` | [灵符连印](talisman_seal.go)按 UTC 日免费结算一次。提交 `expected_day`、`request_id` 和 1–9 个格号（0–8）组成的 `moves`。仅已结算的战报含 `reference_moves`，不发游戏币 |
+| `GET /pill-refine`、`POST /pill-refine/probe`、`POST /pill-refine/settle` | [丹炉控火](pill_refine.go)按 UTC 日读取、试丹和开炉，每日一炉，结算修仙资源，不发游戏币 |
+| `GET /vein-breath`、`POST /vein-breath/settle` | [周天引气](vein_breath.go)按 UTC 日读取五行灵脉盘并结算一次，不发游戏币 |
+| `GET /meridian-flow`、`POST /meridian-flow/settle` | [周天贯脉](meridian_flow.go)按 UTC 日读取八脉路径并结算一次，不发游戏币 |
 | `GET /travel`、`POST /travel/action`、`GET /meditation`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave`。全量读取含 `atlas`，游历支持 `?summary=1` |
 | `GET /duel/state`、`POST /duel/start`、`POST /duel/spar`、`POST /duel/clear`、`POST /duel/giveup`、`POST /duel/arms` | [世界斗法](../../controller/game_duel.go)状态、接契约、切磋、结算、放弃、配置法宝与法术 |
 | `GET /rift`、`GET /rift/state`、`POST /rift/start`、`POST /rift/act`、`POST /rift/talent`、`POST /rift/shop/buy` | [九幽秘境](../../controller/game_rift.go)的两个 GET 路径均读取当前轮次，POST 分别用于开局、操作、天赋和商店 |
@@ -794,7 +808,7 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - [`ParseSave`](save.go) 将空字符串视为新档，缺少 `schema` 的旧档按 0 版处理。合法的 0–23 版存档读入后在内存中归一化为 23，后续成功保存时写回。遇到 `schema > 23` 直接返回 `ErrNewerSave`，拒绝改写，防止旧程序丢弃未知进度。
 - 旧档按原版本迁移。8 版切换斗法时保留周天试炼进度，重算旧试炼的敌方生命和伤害。17 版前已通过 `gx_warden`、22 版前已通过 `gx_throne` 的存档，如果尚未突破对应境界且缺少机缘，分别补发归墟星核、天外星玉。
 - 23 版增加灵兽觉醒、两项觉醒里程碑和[秘卷快照](#round-8b-藏经楼秘卷快照)。旧灵兽默认 0 阶。迁移低于 23 版的存档时，按当时已解锁的秘卷为在途派遣和未收取的丹炉补齐快照。升级后即使快照值为 0，也不会随新研习的秘卷重算。
-- Round 13–24 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
+- Round 13–27 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
 
 ### `request_id`、`expected_day` 与时钟回拨
 
@@ -825,7 +839,7 @@ Round 20–24 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 
 ### 服务端性能
 
-从仓库根目录运行 `GIN_MODE=release go test -run '^$' -bench . -benchmem ./pkg/wendao`，对照存档编解码、主角视图、宗门视图、待办、道牒榜单投影、大比视图和满窗口收据的耗时与分配。[星渊塔](tower.go)对标准 ISO 周键直接解析年和周数，其他格式保留原解析路径。[轮换兼容测试](tower_test.go)核对跨年及第 53 周的词缀和普通层敌人。
+从仓库根目录运行 `GIN_MODE=release go test -run '^$' -bench . -benchmem ./pkg/wendao`，对照存档编解码、主角视图、宗门视图、待办、道牒榜单投影、大比视图和满窗口收据的耗时与分配。[星渊塔](tower.go)对标准 ISO 周键直接解析年和周数，其他格式保留原解析路径。[轮换兼容测试](tower_test.go)核对跨年及第 53 周的词缀和普通层敌人。本次 R25–R27 视图热点和八个新生成器的 P50/P95 数据见[微审报告](../../docs/perf-sync-w18.md)。
 
 - 服务端斗法重放减少了临时内存分配（`e7746f7` 记录分配量下降 69.7%），同轮优化还覆盖主角与宗门视图、请求收据历史和数据库索引。可用[斗法基准](../doufa/bench_test.go)和[问道基准](bench_test.go)复测。
 - [仙盟 Boss 阶段奖](../../model/sect_alliance.go)按成员 O(1) 惰性结算。达标时按周记录阶段位图、首领等级和奖励快照，无需批量改写成员行。查看时在副本上补算，个人讨伐或领奖时按参战周和已得位图补齐，跨周沿用当时的奖励。

@@ -2,9 +2,11 @@
 
 游戏中心默认关闭，管理员可在 root 游戏管理中逐个开放游戏。前端仅在 `web/classic/`。
 
-[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **86 个独立入口**，其中技巧游戏占 64 个（含问道），下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)共 **87 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
+[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **99 个独立入口**，其中技巧游戏占 77 个，下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)也维护 **99 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
 
-按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**72 款免费游戏 = 65 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
+按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**84 款免费游戏 = 77 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
+
+本次文档同步与热点性能实测见[微审报告](perf-sync-w18.md)。
 
 ## 首页、大厅与游玩体验
 
@@ -46,6 +48,21 @@
 | [星战谜题](../pkg/starbattle/starbattle.go) `starbattle` · 6/7/9 | 每行、列和彩区各放 1/1/2 颗星，星与星不能共边或碰角 | 每颗星 1 秒 |
 | [摩天楼数独](../pkg/skyscrapers/skyscrapers.go) `skyscrapers` · 4/5/6 | 每行列楼高 1 至 N 各一次，保留给定楼高，从四边复算非零视野线索，高楼遮住后方矮楼 | 待填格数除以 2，向上取整到秒 |
 | [美术馆照明](../pkg/akari/akari.go) `akari` · 7/8/9 | 灯泡只能放在白格，光沿行列传播至墙，白格须全亮，灯泡不能互照，数字墙四邻灯数要吻合 | 全局 1 秒，计时最多 9 分钟 |
+
+### #77–#84 新增逻辑益智游戏
+
+以下八款均是免费技巧游戏，三档难度由服务端生成题面并在结算时按公开规则核验，任何满足约束的解都可以通关。生成器把题面与见证解分开返回，重交同一对局不会再次发奖。
+
+| 编号 | 游戏与标识 | 核心玩法与服务端校验 |
+| --- | --- | --- |
+| #77 | [对称星系](../pkg/galaxies/galaxies.go) `galaxies` | 沿格边分隔棋盘，每个连通区域恰好包含一颗星，并且绕星心旋转 180° 后完全重合。 |
+| #78 | [分区填数](../pkg/fillomino/fillomino.go) `fillomino` | 上下左右相连的同数格组成区域，区域格数必须等于其中数字，同数区域不能共边。 |
+| #79 | [斜线网格](../pkg/slant/slant.go) `slant` | 每格放一条对角线，交汇点的斜线数量必须匹配线索，所有斜线还必须保持无闭环的森林。 |
+| #80 | [矩形划分](../pkg/shikaku/shikaku.go) `shikaku` | 用不重叠矩形铺满棋盘，每个矩形恰好包含一个数字，矩形面积必须等于该数字。 |
+| #81 | [折纸三角](../pkg/shakashaka/shakashaka.go) `shakashaka` | 在白格放置三角形，黑格数字匹配上下左右相邻三角形数量，每个白色区域都要成为正放或 45° 倾斜的矩形。 |
+| #82 | [房间分格](../pkg/heyawake/heyawake.go) `heyawake` | 房间数字匹配涂黑格数，黑格不能上下左右相邻，每行或每列不能连续穿过三个房间，白格必须连成一片。 |
+| #83 | [黑点视界](../pkg/kurodoko/kurodoko.go) `kurodoko` | 涂黑格不能共边，数字格沿四个方向看到的白格总数必须准确，所有白格必须连通。 |
+| #84 | [箭林回路](../pkg/yajilin/yajilin.go) `yajilin` | 箭头射线上的黑格数量匹配线索，黑格不能共边，剩余白格由一条不分叉的正交回路贯通。 |
 
 [彩区皇后](../controller/game_queens.go)、[蓄水池](../controller/game_aquarium.go)、[帐篷与树](../controller/game_tents.go)、[星战](../controller/game_starbattle.go)、[美术馆照明](../controller/game_akari.go)也接受 `POST /submit`。例如彩区皇后与星战可提交二值矩阵或从 0 起算的坐标对，服务端检查数量、范围与重复坐标。重交同一对局不会再次发奖。
 
