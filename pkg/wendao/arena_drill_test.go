@@ -323,25 +323,28 @@ func TestArenaDrillSingleStepReplayAfterRollover(t *testing.T) {
 		s    *Save
 		done *ArenaDrillView
 		err  error
+		user int
 	)
-	// 满分档在 24 种排列里只有唯一一组敌招，重抽直到出现存在同档异招的样本，避免 1/24 偶发失败。
-	for range 64 {
+	// 满分档在 24 种排列里只有唯一一组敌招，换用户 ID 重抽直到出现存在同档异招的样本，避免 1/24 偶发失败。
+	for u := 7; u < 7+64; u++ {
 		s = drillSave(t)
-		done, err = s.ApplyArenaDrill(a, 7, drillStart, drillDay, "2023-12-31")
+		done, err = s.ApplyArenaDrill(a, u, drillStart, drillDay, "2023-12-31")
 		require.NoError(t, err)
 		if a.Combo.probe(done.Enemy.counters()).Exact < 3 {
+			user = u
 			break
 		}
 	}
+	require.NotZero(t, user)
 	require.Less(t, a.Combo.probe(done.Enemy.counters()).Exact, 3)
 	common.CryptoSecret = "drill-rotated"
-	assert.Equal(t, done, s.ArenaDrillView(7, drillStart))
-	assert.Nil(t, s.ArenaDrillView(8, drillStart))
+	assert.Equal(t, done, s.ArenaDrillView(user, drillStart))
+	assert.Nil(t, s.ArenaDrillView(user+1, drillStart))
 	const tomorrow = "2024-01-02"
 	now := drillStart + 2*86400 - 1
-	today, err := s.ApplyArenaDrill(ArenaDrillAction{RequestID: "today", ExpectedDay: tomorrow, Combo: a.Combo}, 7, now, tomorrow, drillDay)
+	today, err := s.ApplyArenaDrill(ArenaDrillAction{RequestID: "today", ExpectedDay: tomorrow, Combo: a.Combo}, user, now, tomorrow, drillDay)
 	require.NoError(t, err)
-	got, err := s.ApplyArenaDrill(a, 7, now, tomorrow, drillDay)
+	got, err := s.ApplyArenaDrill(a, user, now, tomorrow, drillDay)
 	require.ErrorIs(t, err, ErrReplayed)
 	assert.Equal(t, done, got)
 	// 仅有一张旧收据时，换成同档次的另一组金人招式也不能改写昨日战报。
@@ -356,10 +359,10 @@ func TestArenaDrillSingleStepReplayAfterRollover(t *testing.T) {
 		}
 	}
 	require.NotEqual(t, *done.Enemy, arenaDrillEnemy(r.ArenaDrill.Seed))
-	got, err = s.ApplyArenaDrill(a, 7, now, tomorrow, drillDay)
+	got, err = s.ApplyArenaDrill(a, user, now, tomorrow, drillDay)
 	assert.ErrorIs(t, err, ErrStaleState)
 	assert.Nil(t, got)
-	assert.Equal(t, today, s.ArenaDrillView(7, now))
+	assert.Equal(t, today, s.ArenaDrillView(user, now))
 }
 
 func TestArenaDrillCapacityAfterProbe(t *testing.T) {
