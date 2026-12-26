@@ -1,0 +1,565 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.yinyang-page {
+  --ink: #142f32;
+  --bronze: #8a541c;
+  --jade: #155853;
+  --faded: #536a60;
+  --line: #284e4029;
+  --paper: #fffcf3;
+  --red: #ad2b23;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 5% 90%, #92b8ac82, transparent 58%),
+    radial-gradient(ellipse at 100% 0, #93b1aa8f, transparent 50%), #f0ebdc;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.yinyang-page *,
+.yinyang-page *::before,
+.yinyang-page *::after {
+  box-sizing: border-box;
+}
+.yinyang-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.yinyang-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.yinyang-page button,
+.yinyang-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffdf6;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.yinyang-page svg {
+  flex-shrink: 0;
+}
+.yinyang-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.yinyang-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.yinyang-page [role='alert'] {
+  color: var(--red);
+}
+.yinyang-page > p,
+.yinyang-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.yinyang-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: #fffdf5c9;
+  border-bottom: 1px solid var(--line);
+}
+.yinyang-bar a,
+.yinyang-bar button,
+.yinyang-page .yinyang-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.yinyang-brand,
+.yinyang-bar > span,
+.yinyang-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.yinyang-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.yinyang-bar > span,
+.yinyang-side strong {
+  color: var(--bronze);
+  font-variant-numeric: tabular-nums;
+}
+.yinyang-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.yinyang-content main {
+  min-width: 0;
+}
+.yinyang-stage,
+.yinyang-side section,
+.yinyang-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #1d322810,
+    0 2px 2px #1d322807;
+}
+.yinyang-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.yinyang-stage > * {
+  max-width: 100%;
+}
+.yinyang-intro {
+  min-height: 620px;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, #fffef6, transparent 62%),
+    linear-gradient(#dfece3, transparent 49%), var(--paper);
+  outline: 1px solid #bd96544f;
+  outline-offset: -8px;
+}
+.yinyang-art {
+  width: calc(100% + 4rem);
+  max-width: none;
+  margin-top: -1.5rem;
+  pointer-events: none;
+}
+.yinyang-art .game-emblem-svg {
+  filter: drop-shadow(0 6px 6px #1a3d3833);
+}
+.yinyang-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.yinyang-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.yinyang-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.yinyang-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.yinyang-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.yinyang-levels [aria-pressed='true'],
+.yinyang-brushes [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: #e3eee6;
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.yinyang-actions,
+.yinyang-toolbar,
+.yinyang-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.yinyang-actions p {
+  width: 100%;
+}
+.yinyang-page .yinyang-primary {
+  background: var(--jade);
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #183f3526;
+}
+.yinyang-actions .yinyang-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.yinyang-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.yinyang-side section,
+.yinyang-pending {
+  padding: 1.15rem 1.2rem;
+}
+.yinyang-pending {
+  margin-bottom: 1rem;
+}
+.yinyang-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.yinyang-side svg {
+  color: var(--jade);
+}
+.yinyang-side p + p {
+  margin-top: 0.5rem;
+}
+.yinyang-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.yinyang-tip {
+  margin-top: 0.9rem;
+  background: #e8eee453;
+  border-left: 2px solid #659380;
+  padding: 0 0.65rem;
+}
+.yinyang-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.yinyang-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.yinyang-round-head,
+.yinyang-nav {
+  display: flex;
+  width: min(100%, 540px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.yinyang-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.yinyang-round-head b {
+  font: bold 1.15rem var(--book);
+}
+.yinyang-round-head span,
+.yinyang-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.yinyang-message {
+  color: var(--jade);
+}
+.yinyang-map {
+  flex: none;
+  width: 54px;
+  height: 54px;
+}
+.yinyang-brushes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+}
+.yinyang-brushes button {
+  padding: 6px 10px;
+  font-size: 0.9rem;
+}
+.yinyang-brushes i {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.yinyang-nav button {
+  padding: 0;
+}
+.yinyang-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.yinyang-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background:
+    radial-gradient(ellipse at 35% 10%, #e7efdf, transparent 88%),
+    repeating-linear-gradient(117deg, #fff5dd19 0 1px, transparent 1px 5px),
+    #bfd2c6;
+  outline: 2px solid #315451;
+  box-shadow:
+    0 0 0 3px #f2cf8f,
+    0 0 0 6px #193f3e,
+    0 8px 18px #10292338;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.yinyang-page .yinyang-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #71807994;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--book);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.yinyang-cell[data-value='0']::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  background: #597d735c;
+  border-radius: 50%;
+}
+.yinyang-pearl {
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    inset 1px 1px 2px #ffffffe0,
+    inset -2px -3px 4px #33504655,
+    0 2px 3px #203f3947,
+    0 0 0 1px #60857788;
+  background:
+    radial-gradient(ellipse at 31% 23%, #fff 2%, transparent 25%),
+    radial-gradient(
+      ellipse at 41% 37%,
+      #fffef7 20%,
+      #f6fbf0 47%,
+      #c9dfd4 75%,
+      #92b1a2
+    );
+}
+.yinyang-cell .yinyang-pearl {
+  position: absolute;
+  inset: 13%;
+}
+.yinyang-cell[data-value='2'] .yinyang-pearl,
+.yinyang-brushes [data-value='2'] {
+  background:
+    radial-gradient(ellipse at 31% 22%, #ffffff48, transparent 22%),
+    radial-gradient(
+      ellipse at 40% 30%,
+      #385054,
+      #11252b 47%,
+      #06141c 78%,
+      #304548
+    );
+  box-shadow:
+    inset 1px 1px 2px #7486819e,
+    inset -2px -3px 4px #02090e,
+    0 2px 3px #10211d60;
+}
+.yinyang-cell[data-fixed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    #97531c 4%,
+    #fff1b8 29%,
+    #bc7731 56%,
+    #f5d382 78%,
+    #94511b
+  );
+  box-shadow:
+    0 0 0 1px #946233,
+    0 2px 3px #76421e55;
+}
+.yinyang-cell[data-fixed='true'] i {
+  outline: 1px solid #996a34;
+}
+.yinyang-lock {
+  pointer-events: none;
+  position: absolute;
+  width: 34%;
+  height: 34%;
+  right: 1%;
+  bottom: 1%;
+  border: 1px solid #90511e;
+  border-radius: 50%;
+  padding: 3%;
+  background: #ffdf9a;
+  color: #552c0a;
+}
+.yinyang-page .yinyang-cell[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px #b72819;
+  background-color: #ffc4b1;
+}
+.yinyang-cell[data-island='true']::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 2px dashed #b12012;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.yinyang-page .yinyang-cell:focus-visible {
+  outline-offset: -3px;
+  outline: 2px dashed #006c6e;
+}
+.yinyang-page .yinyang-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.yinyang-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.yinyang-play {
+  gap: 0.8rem;
+}
+.yinyang-play .yinyang-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .yinyang-page button:enabled:hover,
+  .yinyang-bar a:hover {
+    border-color: #478375;
+  }
+  .yinyang-page .yinyang-primary:enabled:hover {
+    background: #124f46;
+  }
+  .yinyang-page
+    .yinyang-cell[aria-disabled='false'][aria-invalid='false']:hover {
+    background-color: #cde1d3;
+  }
+}
+@media (max-width: 815px) {
+  .yinyang-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .yinyang-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .yinyang-intro {
+    min-height: min(540px, 80vh);
+    padding: 1.8rem 14px;
+  }
+  .yinyang-art {
+    width: calc(100% + 2rem);
+    margin-top: 0;
+  }
+  .yinyang-side {
+    margin-top: 1rem;
+  }
+  .yinyang-toolbar {
+    gap: 0.4rem;
+  }
+  .yinyang-toolbar button {
+    padding: 6px 9px;
+  }
+  .yinyang-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .yinyang-brand {
+    display: none;
+  }
+  .yinyang-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .yinyang-bar > span {
+    margin-left: auto;
+  }
+  .yinyang-levels {
+    gap: 0.35rem;
+  }
+  .yinyang-levels strong {
+    font-size: 1.1rem;
+  }
+  .yinyang-art {
+    width: 125%;
+  }
+  .yinyang-toolbar button,
+  .yinyang-brushes button {
+    padding: 4px 6px;
+    gap: 4px;
+    font-size: 0.84rem;
+  }
+  .yinyang-brushes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .yinyang-brushes button {
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .yinyang-nav {
+    font-size: 0.82rem;
+  }
+  .yinyang-round-head b {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yinyang-page button,
+  .yinyang-bar a {
+    transition: none;
+  }
+}

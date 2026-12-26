@@ -119,6 +119,7 @@ type GameSetting struct {
 	Shakashaka   SkillRule `json:"shakashaka"`
 	Heyawake     SkillRule `json:"heyawake"`
 	Kurodoko     SkillRule `json:"kurodoko"`
+	Yinyang      SkillRule `json:"yinyang"`
 	Thermometers SkillRule `json:"thermometers"`
 	Numberlink   SkillRule `json:"numberlink"`
 	Tapa         SkillRule `json:"tapa"`
@@ -391,6 +392,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"shakashaka":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"heyawake":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"kurodoko":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"yinyang":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"thermometers": {Kind: GameKindSkill, MaxTierScore: 3},
 	"numberlink":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"tapa":         {Kind: GameKindSkill, MaxTierScore: 3},
@@ -848,6 +850,7 @@ func DefaultGameSetting() *GameSetting {
 		Shakashaka:   dailyCoinRule(2, 180),
 		Heyawake:     dailyCoinRule(2, 180),
 		Kurodoko:     dailyCoinRule(2, 180),
+		Yinyang:      dailyCoinRule(2, 180),
 		Thermometers: dailyCoinRule(2, 180),
 		Numberlink:   dailyCoinRule(2, 180),
 		Tapa:         dailyCoinRule(2, 180),
@@ -1047,6 +1050,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Heyawake, true
 	case "kurodoko":
 		return s.Kurodoko, true
+	case "yinyang":
+		return s.Yinyang, true
 	case "thermometers":
 		return s.Thermometers, true
 	case "numberlink":

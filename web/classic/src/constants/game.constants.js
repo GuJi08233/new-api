@@ -207,6 +207,11 @@ export const getGameLevelNames = (t) => ({
     t('games.kurodoko.medium'),
     t('games.kurodoko.hard'),
   ],
+  yinyang: [
+    t('games.yinyang.easy'),
+    t('games.yinyang.medium'),
+    t('games.yinyang.hard'),
+  ],
   thermometers: [
     t('games.thermometers.easy'),
     t('games.thermometers.medium'),
@@ -378,6 +383,7 @@ export const GAME_ORDER = [
   'shakashaka',
   'heyawake',
   'kurodoko',
+  'yinyang',
   'thermometers',
   'numberlink',
   'tapa',
@@ -502,6 +508,7 @@ export const GAME_SECTIONS = [
       'shakashaka',
       'heyawake',
       'kurodoko',
+      'yinyang',
       'thermometers',
       'numberlink',
       'tapa',
@@ -995,6 +1002,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.kurodoko.description'),
     score: 'level',
     scoreName: t('难度'),
+    isNew: true,
+  },
+  yinyang: {
+    kind: 'skill',
+    name: t('games.yinyang.name'),
+    description: t('games.yinyang.description'),
+    score: 'level',
+    scoreName: t('games.yinyang.score'),
     isNew: true,
   },
   thermometers: {

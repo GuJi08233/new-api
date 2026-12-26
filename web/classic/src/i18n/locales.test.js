@@ -10040,3 +10040,80 @@ test('R28-DE 宗門坊市顧問七語鍵、占位符與日文繁體用字', () =
     }
   }
 });
+
+test('Yinyang covers the board, controls and recovery in all seven locales', () => {
+  const prefix = 'games.yinyang.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/yinyang/index.jsx',
+    'pages/Games/yinyang/YinyangGame.jsx',
+    'pages/Games/yinyang/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(
+      /\bt\(\s*['"](games\.yinyang\.\w+)['"]/g,
+    ))
+      used.add(key);
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(65);
+  expect(new Set(expected)).toEqual(used);
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    clue: ['value'],
+    progress: ['filled', 'total'],
+    range: ['first', 'last', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        // Short labels such as 初級 and 難易度 are naturally all kanji.
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        if (text.length > 4)
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        expect(text, label).not.toMatch(
+          /[阳阴视线盘标邻连键认奖领简难页过读销请师级锁笔块颜]/u,
+        );
+        if (['description', 'pearls', 'connection', 'squares', 'tip'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/\p{Script=Hiragana}/u);
+        }
+        expect(value, label).not.toBe(english[key]);
+        expect(value, label).not.toBe(source[key]);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[阳阴锁笔块颜颗视点线个画条对满数闭环轻松标准战游戏币余额难盘签页请从继续顶确认开说绿红达调击换键顺过这时经载动选择发现题会吗奖规则验证输浏览离储复关启谜侧显总栏无仅与误边级区护师删响后听风够为图简预档坏丢获么没让结连并车励异据销须邻断门进]/u,
+        );
+      }
+    }
+  }
+});

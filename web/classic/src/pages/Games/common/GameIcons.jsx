@@ -4821,6 +4821,36 @@ export const HeyawakeIcon = createGameIcon('HeyawakeIcon', (id) => (
   </>
 ));
 
+// 阴阳太极：白玉、玄墨与铜环。
+export const YinyangIcon = createGameIcon('YinyangIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={id + 'jade'} cx='.33' cy='.24' r='.85'>
+        <stop stopColor='#fffef7' />
+        <stop offset='.7' stopColor='#e3f0e7' />
+        <stop offset='1' stopColor='#a8c6b9' />
+      </radialGradient>
+      <linearGradient id={id + 'ink'} x2='.4' y2='1'>
+        <stop stopColor='#395656' />
+        <stop offset='1' stopColor='#091c24' />
+      </linearGradient>
+      <linearGradient id={id + 'rim'} x2='.7' y2='1'>
+        <stop stopColor='#965821' />
+        <stop offset='.42' stopColor='#ffe09e' />
+        <stop offset='1' stopColor='#9a6030' />
+      </linearGradient>
+    </defs>
+    <circle cx='16' cy='16' r='15' fill={`url(#${id}rim)`} />
+    <circle cx='16' cy='16' r='13.5' fill={`url(#${id}jade)`} />
+    <path
+      d='M16 2.5a13.5 13.5 0 0 1 0 27a6.75 6.75 0 0 1 0-13.5a6.75 6.75 0 0 0 0-13.5Z'
+      fill={`url(#${id}ink)`}
+    />
+    <circle cx='16' cy='9.25' r='2.35' fill={`url(#${id}ink)`} />
+    <circle cx='16' cy='22.75' r='2.35' fill={`url(#${id}jade)`} />
+  </>
+));
+
 // 黑点视界：白格「5」的四向视线止于墨点。
 export const KurodokoIcon = createGameIcon('KurodokoIcon', (id) => (
   <>
@@ -4952,6 +4982,7 @@ export const BESPOKE_GAME_ICONS = {
   shakashaka: ShakashakaIcon,
   heyawake: HeyawakeIcon,
   kurodoko: KurodokoIcon,
+  yinyang: YinyangIcon,
   thermometers: ThermometersIcon,
   numberlink: NumberlinkIcon,
   tapa: TapaIcon,
