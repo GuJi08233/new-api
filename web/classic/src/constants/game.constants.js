@@ -267,6 +267,11 @@ export const getGameLevelNames = (t) => ({
     t('games.ripple.medium'),
     t('games.ripple.hard'),
   ],
+  shingoki: [
+    t('games.shingoki.easy'),
+    t('games.shingoki.medium'),
+    t('games.shingoki.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -395,6 +400,7 @@ export const GAME_ORDER = [
   'kropki',
   'creek',
   'ripple',
+  'shingoki',
   'watersort',
   'onestroke',
   'triplematch',
@@ -520,6 +526,7 @@ export const GAME_SECTIONS = [
       'kropki',
       'creek',
       'ripple',
+      'shingoki',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1098,6 +1105,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.ripple.description'),
     score: 'level',
     scoreName: t('games.ripple.score'),
+    isNew: true,
+  },
+  shingoki: {
+    kind: 'skill',
+    name: t('games.shingoki.name'),
+    description: t('games.shingoki.description'),
+    score: 'level',
+    scoreName: t('games.shingoki.score'),
     isNew: true,
   },
   watersort: {

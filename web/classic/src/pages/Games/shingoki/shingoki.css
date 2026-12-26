@@ -1,0 +1,558 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.shingoki-page {
+  --gold: #ffcc7b;
+  --jade: #63e8b9;
+  --ink: #fff7e6;
+  --haze: #b3cecc;
+  --border: #8ac2bd44;
+  --rose: #ff9586;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #205c5a88, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #1244516b, transparent 48%), #081a20;
+  line-height: 1.55;
+  color: var(--ink);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.is-game-viewport .shingoki-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shingoki-page *,
+.shingoki-page *::before,
+.shingoki-page *::after {
+  box-sizing: border-box;
+}
+.shingoki-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.shingoki-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.shingoki-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.shingoki-page button {
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.shingoki-page button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.shingoki-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: #28676455;
+  border-color: #77dcbcbb;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.shingoki-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.shingoki-page button.shingoki-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #f1bd71, #ffe2a0 54%, #e9bd75);
+  color: #251d28;
+  border-color: #ffdf9c;
+  box-shadow: 0 5px 20px #ffbe4e20;
+  font-weight: 750;
+  font-size: 16px;
+}
+.shingoki-page svg {
+  flex-shrink: 0;
+}
+.shingoki-page [role='alert'] {
+  color: var(--rose);
+}
+.shingoki-page > p,
+.shingoki-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.shingoki-bar,
+.shingoki-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.shingoki-bar,
+.shingoki-brand,
+.shingoki-bar span,
+.shingoki-page h2,
+.shingoki-tools,
+.shingoki-actions,
+.shingoki-nav > div,
+.shingoki-round,
+.shingoki-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.shingoki-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.shingoki-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.shingoki-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.shingoki-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.shingoki-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.shingoki-side {
+  display: grid;
+  gap: 14px;
+}
+.shingoki-content :is(main, aside) {
+  min-width: 0;
+}
+.shingoki-stage,
+.shingoki-side section,
+.shingoki-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #17393eed, #10252cec);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.shingoki-side section,
+.shingoki-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.shingoki-side h2,
+.shingoki-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.shingoki-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.shingoki-best b {
+  color: var(--jade);
+}
+.shingoki-side h3 {
+  font-size: 15px;
+}
+.shingoki-rule {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.shingoki-rule svg {
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.shingoki-rule circle {
+  stroke-width: 1;
+}
+.shingoki-rule text,
+.shingoki-digit {
+  stroke: none;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font:
+    750 18px/1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.shingoki-rule text {
+  font-size: 14px;
+}
+.shingoki-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.shingoki-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.shingoki-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #25595588, transparent 66%),
+    linear-gradient(145deg, #153438, #0e242e);
+}
+.shingoki-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #176965a3, transparent 45%),
+    repeating-linear-gradient(90deg, #a4ddd107 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(0deg, #a4ddd107 0 1px, transparent 1px 40px),
+    radial-gradient(ellipse at top left, #2250596b, transparent 50%),
+    linear-gradient(155deg, #123940, #0c202a 75%);
+}
+.shingoki-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #efd1955c;
+  border-radius: 28%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #ffd69321,
+    0 0 60px #7cd9d820;
+  margin: 10px auto;
+}
+.shingoki-intro-art::before,
+.shingoki-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -16px 0 #f07764,
+    16px 0 var(--jade);
+}
+.shingoki-intro-art::before {
+  top: 0;
+}
+.shingoki-intro-art::after {
+  top: 100%;
+}
+.shingoki-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.shingoki-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.shingoki-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.shingoki-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.shingoki-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.shingoki-actions,
+.shingoki-tools,
+.shingoki-nav > div,
+.shingoki-win h2 {
+  justify-content: center;
+}
+.shingoki-actions p {
+  width: 100%;
+}
+.shingoki-round,
+.shingoki-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.shingoki-round strong {
+  color: var(--gold);
+}
+.shingoki-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.shingoki-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.shingoki-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.shingoki-status[data-state='good'],
+.shingoki-win {
+  color: var(--jade);
+}
+.shingoki-status[data-state='bad'] {
+  color: var(--rose);
+}
+.shingoki-win {
+  margin-bottom: 18px;
+}
+.shingoki-win h2 {
+  font-size: 21px;
+}
+.shingoki-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.shingoki-nav button {
+  padding: 0;
+}
+.shingoki-frame {
+  min-width: 0;
+}
+.shingoki-board {
+  contain: layout style;
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 18px;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #28505855, transparent 76%),
+    linear-gradient(140deg, #143337, #081d29 85%);
+  box-shadow:
+    0 0 0 1px #d1b87c88,
+    0 0 0 5px #102731,
+    0 0 0 6px #e8bf8044,
+    inset 0 0 32px #04061988;
+}
+.shingoki-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.shingoki-board button.shingoki-edge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+}
+.shingoki-board button.shingoki-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7226;
+}
+.shingoki-guide,
+.shingoki-rails,
+.shingoki-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.shingoki-guide {
+  stroke: #92c8c85c;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.shingoki-rails {
+  stroke: var(--gold);
+  stroke-width: 7;
+}
+.shingoki-ties {
+  fill: none;
+  stroke: #aa651c;
+  stroke-width: 2;
+  stroke-dasharray: 6 2;
+  stroke-dashoffset: -1;
+}
+.shingoki-cross {
+  stroke: #d5dedd;
+  stroke-width: 3;
+}
+.shingoki-bad,
+.shingoki-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+}
+.shingoki-bad {
+  color: #ff715f;
+}
+.shingoki-good {
+  color: var(--jade);
+}
+.shingoki-tools {
+  margin: 19px auto 10px;
+}
+.shingoki-stage > .shingoki-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .shingoki-page button:enabled:hover,
+  .shingoki-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .shingoki-page button.shingoki-primary:enabled:hover {
+    box-shadow: 0 0 22px #e5b46460;
+    color: #181626;
+    border-color: #ffdf9c;
+  }
+  .shingoki-board button.shingoki-edge:enabled:hover {
+    background: #ade6ff1c;
+  }
+}
+@media (max-width: 980px) {
+  .shingoki-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .shingoki-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shingoki-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .shingoki-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shingoki-brand {
+    display: none;
+  }
+  .shingoki-content,
+  .shingoki-bar {
+    padding-inline: 10px;
+  }
+  .shingoki-bar {
+    min-height: 56px;
+  }
+  .shingoki-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .shingoki-stage {
+    padding: 10px 12px 16px;
+  }
+  .shingoki-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .shingoki-tools,
+  .shingoki-nav > div,
+  .shingoki-levels {
+    gap: 6px;
+  }
+  .shingoki-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .shingoki-levels strong {
+    font-size: 19px;
+  }
+  .shingoki-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shingoki-page button {
+    transition: none;
+  }
+}

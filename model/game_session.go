@@ -284,6 +284,16 @@ type GameRound struct {
 // 开几局来压缩所需的游戏时长，中途离开的对局也不会一直留在库里。state 是服务端保存的对局状态，不需要时为空。
 // 下注游戏的对局押着游戏币，不能这样作废，见 OpenGameRound。
 func CreateGameSession(userId int, game string, seed uint32, state string) (*GameSession, error) {
+	return createGameSession(userId, game, seed, state, nil)
+}
+
+// CreateTimedGameSession 在作废旧局并插入新局后才开始计时，避免把开局等锁时间当成游戏时长。
+// stateAt 只序列化已准备好的题目和起始时间，失败时整个开局事务回滚。
+func CreateTimedGameSession(userId int, game string, seed uint32, stateAt func(time.Time) (string, error)) (*GameSession, error) {
+	return createGameSession(userId, game, seed, "", stateAt)
+}
+
+func createGameSession(userId int, game string, seed uint32, state string, stateAt func(time.Time) (string, error)) (*GameSession, error) {
 	now := common.GetTimestamp()
 	session := &GameSession{
 		UserId:    userId,
@@ -298,7 +308,16 @@ func CreateGameSession(userId int, game string, seed uint32, state string) (*Gam
 		if err := tx.Where("user_id = ? AND game = ? AND status = ?", userId, game, GameSessionStatusPlaying).Delete(&GameSession{}).Error; err != nil {
 			return err
 		}
-		return tx.Create(session).Error
+		if err := tx.Create(session).Error; err != nil || stateAt == nil {
+			return err
+		}
+		start := time.Now()
+		data, err := stateAt(start)
+		if err != nil {
+			return err
+		}
+		session.State, session.CreatedAt, session.PlayedAt = data, start.Unix(), start.Unix()
+		return tx.Model(session).Select("State", "CreatedAt", "PlayedAt").Updates(session).Error
 	})
 	if err != nil {
 		return nil, err

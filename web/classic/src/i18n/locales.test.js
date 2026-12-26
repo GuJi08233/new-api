@@ -10117,3 +10117,71 @@ test('Yinyang covers the board, controls and recovery in all seven locales', () 
     }
   }
 });
+
+test('Shingoki translates the rulebook, controls, conflicts and receipts across all seven locales', () => {
+  const prefix = 'games.shingoki.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/shingoki/index.jsx',
+    'pages/Games/shingoki/ShingokiGame.jsx',
+    'pages/Games/shingoki/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.shingoki\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(67);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('信号环路');
+  expect(readLocale('zh-TW').data.translation[prefix + 'name']).toBe('信號迴路');
+  expect(readLocale('ja').data.translation[prefix + 'name']).toBe('信号機');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Shingoki');
+  const variables = {
+    board: ['size', 'size'],
+    whiteAt: ['col', 'row', 'value'],
+    blackAt: ['col', 'row', 'value'],
+    horizontal: ['col', 'row', 'state'],
+    vertical: ['col', 'row', 'state'],
+    range: ['cols', 'rows'],
+    progress: ['satisfied', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (lang === 'ja') {
+      const corpus = expected.map((key) => translation[key]).join('');
+      expect(corpus).toMatch(/\p{Script=Han}/u);
+      expect(corpus).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[邻红绿标达难盘线侧续选关连边页储奖额币规则这过认请题码键进简头复开闭环颗弯转处长两总从图实显记联]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[号画点个颗弯转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

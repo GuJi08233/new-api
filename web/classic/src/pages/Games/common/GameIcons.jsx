@@ -2070,6 +2070,32 @@ export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   </>
 ));
 
+// 信号环路：双轨上的数字圆与翠绿信号灯。
+export const ShingokiIcon = createGameIcon('ShingokiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'signal'} x2='0' y2='1'>
+        <stop stopColor='#245c60' />
+        <stop offset='1' stopColor='#081a29' />
+      </linearGradient>
+      <radialGradient id={id + 'lamp'} cx='.35' cy='.27' r='.75'>
+        <stop stopColor='#faffed' />
+        <stop offset='.4' stopColor='#82ffcb' />
+        <stop offset='1' stopColor='#0ab68b' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}signal)`} />
+    <path d='M7 7H25V16H16V25H7Z' stroke='#ffc268' strokeWidth='2.8' strokeLinejoin='round' />
+    <path d='M7 7H25V16H16V25H7Z' stroke='#74512c' strokeWidth='.7' />
+    <circle cx='16' cy='7' r='4.4' fill='#fffbea' stroke='#ffe0a5' strokeWidth='.7' />
+    <path d='M15 5.4Q16 4 17.1 5.3Q18 6.5 16 7Q18 7.4 17 8.7Q16 10 14.8 8.6' stroke='#182d3b' strokeWidth='1.2' strokeLinecap='round' />
+    <circle cx='7' cy='25' r='4.5' fill='#101d2c' stroke='#8beccc' />
+    <path d='M7.7 27.3V22.7L5.3 26H9' stroke='#fffcf2' strokeWidth='1.1' strokeLinejoin='round' strokeLinecap='round' />
+    <circle cx='25' cy='16' r='3.6' fill={`url(#${id}lamp)`} stroke='#abffdf' strokeWidth='.6' />
+    <path d='M23 23H27M23 26H27' stroke='#ffc268' strokeWidth='1.6' strokeLinecap='round' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4994,6 +5020,7 @@ export const BESPOKE_GAME_ICONS = {
   kropki: KropkiIcon,
   creek: CreekIcon,
   ripple: RippleIcon,
+  shingoki: ShingokiIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
