@@ -172,6 +172,11 @@ export const getGameLevelNames = (t) => ({
     t('games.yajilin.medium'),
     t('games.yajilin.hard'),
   ],
+  yajikazu: [
+    t('games.yajikazu.easy'),
+    t('games.yajikazu.medium'),
+    t('games.yajikazu.hard'),
+  ],
   galaxies: [
     t('games.galaxies.easy'),
     t('games.galaxies.medium'),
@@ -411,6 +416,7 @@ export const GAME_ORDER = [
   'magnets',
   'masyu',
   'yajilin',
+  'yajikazu',
   'galaxies',
   'fillomino',
   'slant',
@@ -543,6 +549,7 @@ export const GAME_SECTIONS = [
       'magnets',
       'masyu',
       'yajilin',
+      'yajikazu',
       'galaxies',
       'fillomino',
       'slant',
@@ -995,6 +1002,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.yajilin.description'),
     score: 'level',
     scoreName: t('games.yajilin.score'),
+    isNew: true,
+  },
+  yajikazu: {
+    kind: 'skill',
+    name: t('games.yajikazu.name'),
+    description: t('games.yajikazu.description'),
+    score: 'level',
+    scoreName: t('games.yajikazu.score'),
     isNew: true,
   },
   galaxies: {

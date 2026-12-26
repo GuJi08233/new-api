@@ -1112,6 +1112,7 @@ const lightweightGames = [
   'easyasabc',
   'castlewall',
   'aquapelago',
+  'yajikazu',
   'yahtzee',
   'pyramid',
 ];
@@ -1169,6 +1170,7 @@ test.each([
   ['easyasabc', '.easyasabc-page button'],
   ['castlewall', '.castlewall-page button'],
   ['aquapelago', '.aquapelago-page button'],
+  ['yajikazu', '.yajikazu-page button'],
 ])(
   '%s 保留项目版权头，测试不替换共享模块，减弱动效时关闭过渡',
   (game, controls) => {
@@ -1177,15 +1179,15 @@ test.each([
       'utf8',
     ).split('*/', 1)[0];
     const files = [...gameFiles('*.{js,jsx}', game)];
-    if (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago'].includes(game)) files.push(`${game}/${game}.css`);
+    if (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu'].includes(game)) files.push(`${game}/${game}.css`);
     if (game === 'battleship') files.push('common/usePuzzleStorage.js');
     for (const file of files) {
-      if (game === 'battleship' || (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago'].includes(game) && !file.endsWith('.css'))) expect(importsSemi(file), file).toBe(false);
+      if (game === 'battleship' || (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu'].includes(game) && !file.endsWith('.css'))) expect(importsSemi(file), file).toBe(false);
       const source = readFileSync(join(games, file), 'utf8');
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       if (
-        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago'].includes(
+        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu'].includes(
           game,
         )
       )
@@ -1218,7 +1220,7 @@ test.each([
       expect(viewport['overflow-y']).toBe('auto');
     }
     if (
-      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago'].includes(
+      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu'].includes(
         game,
       )
     ) {
@@ -1256,6 +1258,7 @@ test.each([
         easyasabc: 'easyasabc',
         castlewall: 'castlewall',
         aquapelago: 'aquapelago',
+        yajikazu: 'yajikazu',
       }[game];
       const targets = {};
       css.walkRules(`.${prefix}-page :where(a, button)`, (rule) => {
@@ -1393,7 +1396,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心七十三款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心七十四款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -1404,7 +1407,7 @@ test('游戏中心七十三款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(73);
+  expect(new Set(gamesToCheck).size).toBe(74);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

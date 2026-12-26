@@ -1,0 +1,550 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.yajikazu-page {
+  --ink: #203832;
+  --jade: #1b6458;
+  --faded: #536a60;
+  --line: #284e4029;
+  --paper: #fffcf3;
+  --red: #a23928;
+  --gold: #92571a;
+  --bar: #fffdf5c9;
+  --control: #fffdf6;
+  --selected: #e3eee6;
+  --wash: #fbefd4;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #dcaf6380, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #9cb79b70, transparent 55%), #f1ede1;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .yajikazu-page {
+  --ink: #fff3d9;
+  --jade: #8de3c8;
+  --faded: #bfd3ca;
+  --line: #b4cfc43d;
+  --paper: #192f2c;
+  --red: #ffa898;
+  --gold: #fac47b;
+  --bar: #132824df;
+  --control: #233f39;
+  --selected: #204e43;
+  --wash: #6b5037;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 0 80%, #74512942, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #39544b70, transparent 55%), #0e201f;
+}
+.is-game-viewport .yajikazu-page {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.yajikazu-page *,
+.yajikazu-page *::before,
+.yajikazu-page *::after {
+  box-sizing: border-box;
+}
+.yajikazu-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.yajikazu-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.yajikazu-page button,
+.yajikazu-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--control);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.yajikazu-page svg {
+  flex-shrink: 0;
+}
+.yajikazu-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.yajikazu-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.yajikazu-page [role='alert'] {
+  color: var(--red);
+}
+.yajikazu-page > p,
+.yajikazu-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.yajikazu-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.yajikazu-bar a,
+.yajikazu-bar button,
+.yajikazu-page .yajikazu-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.yajikazu-brand,
+.yajikazu-bar > span,
+.yajikazu-side :is(h2, h3),
+.yajikazu-sight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.yajikazu-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.yajikazu-bar > span,
+.yajikazu-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.yajikazu-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.yajikazu-content main {
+  min-width: 0;
+}
+.yajikazu-stage,
+.yajikazu-side section,
+.yajikazu-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #1d322810,
+    0 2px 2px #1d322807;
+}
+.yajikazu-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.yajikazu-stage > * {
+  max-width: 100%;
+}
+.yajikazu-intro {
+  min-height: 620px;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(var(--wash), transparent 46%), var(--paper);
+}
+.yajikazu-art {
+  width: calc(100% + 4rem);
+  max-width: none;
+  margin-top: -1.5rem;
+  pointer-events: none;
+}
+.yajikazu-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.045em;
+}
+.yajikazu-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.yajikazu-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.yajikazu-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.yajikazu-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.yajikazu-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.yajikazu-actions,
+.yajikazu-toolbar,
+.yajikazu-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.yajikazu-actions p {
+  width: 100%;
+}
+.yajikazu-page .yajikazu-primary {
+  background: #1b6458;
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #183f3526;
+}
+.yajikazu-actions .yajikazu-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.yajikazu-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.yajikazu-side section,
+.yajikazu-pending {
+  padding: 1.15rem 1.2rem;
+}
+.yajikazu-pending {
+  margin-bottom: 1rem;
+}
+.yajikazu-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.yajikazu-side svg {
+  color: var(--jade);
+}
+.yajikazu-side p + p {
+  margin-top: 0.5rem;
+}
+.yajikazu-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.yajikazu-tip {
+  margin-top: 0.9rem;
+  background: var(--control);
+  border-left: 2px solid #659380;
+  padding: 0 0.65rem;
+}
+.yajikazu-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.yajikazu-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.yajikazu-round-head,
+.yajikazu-nav {
+  display: flex;
+  width: min(100%, 540px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.yajikazu-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.yajikazu-round-head b {
+  font: bold 1.15rem var(--book);
+}
+.yajikazu-round-head span,
+.yajikazu-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.yajikazu-sight {
+  color: var(--faded);
+  line-height: 1.2;
+}
+.yajikazu-message {
+  color: var(--jade);
+}
+.yajikazu-overview {
+  width: min(26%, 82px);
+  aspect-ratio: 1;
+}
+.yajikazu-nav span {
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+.yajikazu-nav button {
+  flex-shrink: 0;
+  padding: 0;
+}
+.yajikazu-frame {
+  width: 100%;
+  margin-block: 4px 9px;
+}
+.yajikazu-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 58px));
+  margin: 0 auto;
+  outline: 1px solid #976d36;
+  background: #f9e3ad;
+  border-radius: 4px;
+  box-shadow:
+    0 4px 0 2px #b58147,
+    0 10px 17px #824f2130;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.yajikazu-page .yajikazu-cell {
+  position: relative;
+  gap: 0;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #253e34;
+  background:
+    linear-gradient(
+      90deg,
+      #b484463b,
+      #fffff880 22%,
+      transparent 65%,
+      #97501b14
+    ),
+    repeating-linear-gradient(91deg, transparent 0 5px, #c9985217 5px 6px),
+    #fbe9bb;
+  box-shadow:
+    inset 0 0 0 0.6px #977548,
+    inset 2px 1px 0 #ffffee;
+  font: bold clamp(1.16rem, 2.4vw, 1.48rem)/1 var(--book);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.yajikazu-cell svg {
+  color: #9c492c;
+  width: 41%;
+  max-width: 23px;
+}
+.yajikazu-cell b {
+  min-width: 0.62em;
+  font-variant-numeric: tabular-nums;
+}
+.yajikazu-cell > * {
+  pointer-events: none;
+}
+.yajikazu-page .yajikazu-cell[data-ray] {
+  background: linear-gradient(100deg, #a5d8bf, #ddf5d0);
+}
+.yajikazu-page .yajikazu-cell[data-value='1']::after {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border: 2px solid #167660;
+  border-radius: 50%;
+}
+.yajikazu-page .yajikazu-cell[data-value='2'] {
+  background: radial-gradient(ellipse at 35% 15%, #32453e, #132924 77%);
+  box-shadow:
+    inset 0 0 0 2px #16231e,
+    inset 0 0 0 3px #53756c;
+  color: #a3b5af;
+}
+.yajikazu-cell[data-value='2'] svg {
+  color: inherit;
+}
+.yajikazu-cell[data-value='2'] b {
+  text-decoration: line-through;
+}
+.yajikazu-page .yajikazu-cell[data-value='2'][data-ray] {
+  background: #255a50;
+  box-shadow: inset 0 0 0 3px #66c9a5;
+}
+.yajikazu-page .yajikazu-cell[aria-invalid='true'] {
+  background: #ffdbca;
+  color: #9d251d;
+  box-shadow: inset 0 0 0 2px #c4432d;
+}
+.yajikazu-page .yajikazu-cell[aria-invalid='true']::after {
+  border-color: #b52820;
+}
+.yajikazu-page .yajikazu-cell[data-value='2'][aria-invalid='true'] {
+  color: #ffcec0;
+  background: #682623;
+  box-shadow: inset 0 0 0 3px #ed533b;
+}
+.yajikazu-page .yajikazu-cell[data-selected='true'],
+.yajikazu-page .yajikazu-cell:focus-visible {
+  z-index: 1;
+  outline: 3px solid #176954;
+  outline-offset: -2px;
+}
+.yajikazu-page .yajikazu-cell[data-selected='true'][data-value='2'] {
+  outline-color: #edb55b;
+}
+.yajikazu-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.yajikazu-tools {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.yajikazu-tools button {
+  padding: 5px 10px;
+  font-size: 0.9rem;
+}
+.yajikazu-tools button[aria-pressed='true'] {
+  background: #1f5c4e;
+  color: #fff5de;
+}
+.yajikazu-notes {
+  color: var(--faded);
+  font-size: 0.9rem;
+}
+.yajikazu-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.yajikazu-play {
+  gap: 0.8rem;
+}
+.yajikazu-play .yajikazu-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .yajikazu-page button:enabled:hover,
+  .yajikazu-bar a:hover {
+    border-color: #478375;
+  }
+  .yajikazu-page .yajikazu-primary:enabled:hover {
+    background: #124f46;
+  }
+  .yajikazu-page .yajikazu-cell[aria-disabled='false']:hover {
+    filter: brightness(1.07);
+  }
+}
+@media (max-width: 815px) {
+  .yajikazu-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .yajikazu-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .yajikazu-intro {
+    min-height: min(540px, 80vh);
+    padding: 1.8rem 14px;
+  }
+  .yajikazu-art {
+    width: calc(100% + 2rem);
+    margin-top: 0;
+  }
+  .yajikazu-side {
+    margin-top: 1rem;
+  }
+  .yajikazu-toolbar {
+    gap: 0.4rem;
+  }
+  .yajikazu-toolbar button {
+    padding: 6px 9px;
+  }
+  .yajikazu-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .yajikazu-brand {
+    display: none;
+  }
+  .yajikazu-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .yajikazu-bar > span {
+    margin-left: auto;
+  }
+  .yajikazu-levels {
+    gap: 0.35rem;
+  }
+  .yajikazu-levels strong {
+    font-size: 1.1rem;
+  }
+  .yajikazu-art {
+    width: 125%;
+  }
+  .yajikazu-tools button,
+  .yajikazu-toolbar button {
+    padding-inline: 6px;
+    gap: 3px;
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yajikazu-page button,
+  .yajikazu-bar a {
+    transition: none;
+  }
+}

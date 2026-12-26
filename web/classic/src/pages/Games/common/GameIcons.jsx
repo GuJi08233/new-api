@@ -5101,6 +5101,29 @@ export const NumberlinkIcon = createGameIcon('NumberlinkIcon', (id) => (
   </>
 ));
 
+export const YajikazuIcon = createGameIcon('YajikazuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'bamboo'} x2='.3' y2='1'>
+        <stop stopColor='#fff3b5' />
+        <stop offset='1' stopColor='#e7ab53' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#174e45' />
+    <rect x='4' y='4' width='24' height='24' rx='4' fill={`url(#${id}bamboo)`} />
+    <path d='M16 4v24M4 16h24' stroke='#a8672c' strokeOpacity='.6' />
+    <rect x='17' y='5' width='10' height='10' rx='2' fill='#162e30' />
+    <circle cx='10' cy='22' r='4' stroke='#126455' strokeWidth='1.6' />
+    <path
+      d='M6 10h8m-3-3 3 3-3 3M20 20l2-1v6m-2 0h4'
+      stroke='#983723'
+      strokeWidth='2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5146,6 +5169,7 @@ export const BESPOKE_GAME_ICONS = {
   magnets: MagnetsIcon,
   masyu: MasyuIcon,
   yajilin: YajilinIcon,
+  yajikazu: YajikazuIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,

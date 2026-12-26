@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 103, checked, "96 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 104, checked, "97 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -1422,4 +1422,22 @@ func TestGameSettingAquapelago(t *testing.T) {
 	assert.Equal(t, 3, GameMaxTierScores()["aquapelago"])
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"aquapelago", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"aquapelago", `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingYajikazu(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("yajikazu"))
+	rule, ok := setting.SkillRuleOf("yajikazu")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["yajikazu"])
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"yajikazu", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"yajikazu", `{"tiers":[{"score":4,"coins":1}]}`))
 }
