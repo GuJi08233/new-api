@@ -217,6 +217,11 @@ export const getGameLevelNames = (t) => ({
     t('games.numberlink.medium'),
     t('games.numberlink.hard'),
   ],
+  tapa: [
+    t('games.tapa.easy'),
+    t('games.tapa.medium'),
+    t('games.tapa.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -335,6 +340,7 @@ export const GAME_ORDER = [
   'kurodoko',
   'thermometers',
   'numberlink',
+  'tapa',
   'watersort',
   'onestroke',
   'triplematch',
@@ -450,6 +456,7 @@ export const GAME_SECTIONS = [
       'kurodoko',
       'thermometers',
       'numberlink',
+      'tapa',
       'watersort',
       'onestroke',
       'triplematch',
@@ -948,6 +955,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.numberlink.description'),
     score: 'level',
     scoreName: t('games.numberlink.score'),
+    isNew: true,
+  },
+  tapa: {
+    kind: 'skill',
+    name: t('games.tapa.name'),
+    description: t('games.tapa.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   watersort: {

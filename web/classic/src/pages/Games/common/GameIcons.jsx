@@ -1847,6 +1847,28 @@ export const ShikakuIcon = createGameIcon('ShikakuIcon', (id) => (
   </>
 ));
 
+// 黑壁线索：石壁方格、白色线索石与一块深色墙砖。
+export const TapaIcon = createGameIcon('TapaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}stone`} x1='0' y1='0' x2='1' y2='1'>
+        <stop stopColor='#64748b' />
+        <stop offset='1' stopColor='#1e293b' />
+      </linearGradient>
+    </defs>
+    <rect x='1.5' y='1.5' width='29' height='29' rx='7' fill={`url(#${id}stone)`} stroke='#cbd5e1' strokeOpacity='.65' />
+    <g fill='none' stroke='#cbd5e1' strokeOpacity='.25' strokeWidth='.7'>
+      <path d='M6 3v26M11 3v26M16 3v26M21 3v26M26 3v26M3 6h26M3 11h26M3 16h26M3 21h26M3 26h26' />
+    </g>
+    <rect x='17' y='17' width='9' height='9' rx='1.5' fill='#0f172a' stroke='#020617' strokeWidth='1.2' />
+    <rect x='6' y='6' width='9' height='9' rx='2' fill='#f8fafc' stroke='#facc15' strokeWidth='1' />
+    <text x='10.5' y='11.2' fill='#334155' fontSize='5.5' fontWeight='800' textAnchor='middle'>
+      1·2
+    </text>
+    <circle cx='21.5' cy='21.5' r='1.4' fill='#334155' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4731,6 +4753,7 @@ export const BESPOKE_GAME_ICONS = {
   kurodoko: KurodokoIcon,
   thermometers: ThermometersIcon,
   numberlink: NumberlinkIcon,
+  tapa: TapaIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

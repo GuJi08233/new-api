@@ -7786,6 +7786,62 @@ test('Slant uses all 52 localized labels after the protected game block', () => 
   }
 });
 
+test('Tapa uses all 63 localized labels at the end of the game locale block', () => {
+  const prefix = 'games.tapa.';
+  const source = readLocale('zh-CN').data.translation;
+  const traditional = readLocale('zh-TW').data.translation;
+  const english = readLocale('en').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    const end = all.indexOf(GAME_END_KEY);
+    expect(keys, lang).toEqual(expected);
+    expect(end, lang).toBeGreaterThan(0);
+    if (['fr', 'ru', 'vi'].includes(lang)) {
+      for (const suffix of ['name', 'description', 'help', 'ruleClue', 'ruleConnected', 'ruleBlock']) {
+        const key = prefix + suffix;
+        expect(translation[key], lang + ' · ' + key).not.toBe(english[key]);
+      }
+    }
+    let japaneseHan = false;
+    let japaneseKana = false;
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(all.indexOf(key), label).toBeGreaterThan(end);
+      expect(typeof value, label).toBe('string');
+      expect(value.trim().length, label).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        japaneseHan ||= /\p{Script=Han}/u.test(text);
+        japaneseKana ||= /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+        expect(text, label).not.toMatch(/[a-z]{2,}/i);
+        expect(text, label).not.toMatch(/游戏|规则|棋盘|线索|继续|确认|退出|状态/);
+        expect(value, label).not.toBe(source[key]);
+        expect(value, label).not.toBe(traditional[key]);
+        expect(value, label).not.toBe(english[key]);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[个准击动励备奖尝师开当态戏择数无时显条标检横点环盘离竖线组终经绪胜获试说请败跃车轨载过进远连迹选销键间阶隐难]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    if (lang === 'ja') {
+      expect(japaneseHan, lang).toBe(true);
+      expect(japaneseKana, lang).toBe(true);
+    }
+  }
+});
+
 test('R25-CN cave advisor uses complete, localized labels outside the protected block', () => {
   const code = fs.readFileSync(
     path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/CaveAdvisorPanel.jsx'),

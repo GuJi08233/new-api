@@ -1,0 +1,385 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.tapa-page {
+  --tapa-ink: #f8f2df;
+  --tapa-muted: #b9b19e;
+  --tapa-gold: #f5c96b;
+  --tapa-wall: #171923;
+  --tapa-border: #c5a96d55;
+  contain: layout style;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 100%;
+  color: var(--tapa-ink);
+  background:
+    radial-gradient(circle at 10% 0%, #50432b66, transparent 45%), #111218;
+  color-scheme: dark;
+}
+.tapa-page *,
+.tapa-page *::before,
+.tapa-page *::after {
+  box-sizing: border-box;
+}
+.tapa-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+}
+.tapa-page button {
+  border: 1px solid var(--tapa-border);
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: #ffffff0c;
+  cursor: pointer;
+}
+.tapa-page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tapa-page button:focus-visible {
+  outline: 2px solid var(--tapa-gold);
+  outline-offset: 2px;
+}
+.tapa-page p {
+  color: var(--tapa-muted);
+  line-height: 1.65;
+}
+.tapa-bar,
+.tapa-content {
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+.tapa-bar {
+  min-height: 70px;
+  display: flex;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  align-items: center;
+  gap: 12px;
+  color: var(--tapa-muted);
+}
+.tapa-bar a {
+  text-decoration: none;
+}
+.tapa-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 18px;
+  border-left: 1px solid var(--tapa-border);
+  font-weight: 750;
+  color: var(--tapa-ink);
+}
+.tapa-bar > span {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tapa-gold);
+}
+.tapa-bar > button {
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.tapa-content {
+  padding-block: 10px 36px;
+}
+.tapa-stage {
+  border: 1px solid var(--tapa-border);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #2a2930f2, #19191f);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 16px 48px #0005;
+}
+.tapa-intro {
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 40px 20px;
+  text-align: center;
+}
+.tapa-intro > svg {
+  padding: 13px;
+  border: 1px solid var(--tapa-border);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 8px #e2b65b0d,
+    0 0 40px #d7a44733;
+}
+.tapa-intro h1 {
+  margin: 0;
+  font-size: clamp(26px, 5vw, 40px);
+}
+.tapa-intro p {
+  max-width: 560px;
+  margin: 0;
+}
+.tapa-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(500px, 100%);
+}
+.tapa-levels button {
+  flex-direction: column;
+  min-height: 72px;
+  color: var(--tapa-muted);
+}
+.tapa-levels button[aria-pressed='true'] {
+  color: #171923;
+  background: var(--tapa-gold);
+  border-color: #ffe6a7;
+}
+.tapa-levels strong {
+  font-size: 18px;
+}
+.tapa-actions,
+.tapa-round-head,
+.tapa-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.tapa-actions {
+  min-height: 58px;
+}
+.tapa-page .tapa-primary {
+  color: #171923;
+  background: linear-gradient(120deg, #f0bd5b, #ffe4a1);
+  border-color: #ffe5a4;
+  font-weight: 750;
+}
+.tapa-play {
+  container-type: inline-size;
+  padding: clamp(12px, 3vw, 26px);
+  text-align: center;
+}
+.tapa-round-head {
+  justify-content: space-between;
+  color: var(--tapa-muted);
+  margin-bottom: 12px;
+}
+.tapa-round-head strong {
+  color: var(--tapa-gold);
+}
+.tapa-toolbar {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.tapa-toolbar button {
+  padding-inline: 10px;
+}
+.tapa-rules summary {
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--tapa-gold);
+  cursor: pointer;
+}
+.tapa-rules p {
+  text-align: start;
+}
+.tapa-pending {
+  margin-bottom: 12px;
+  text-align: center;
+}
+.tapa-board-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  width: min(680px, 100%);
+  margin-inline: auto;
+  padding: 4px;
+  background: #090a0f;
+  border: 8px solid #514632;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 1px #e5c98555,
+    0 12px 28px #0008;
+}
+.tapa-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--tapa-size), minmax(44px, 1fr));
+  grid-template-rows: repeat(var(--tapa-size), minmax(44px, 1fr));
+  min-width: calc(var(--tapa-size) * 45px - 1px);
+  aspect-ratio: 1;
+  background: #494439;
+  gap: 1px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tapa-board [role='row'] {
+  display: contents;
+}
+.tapa-page .tapa-cell {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #c1b9a6;
+  color: #342f29;
+  font-weight: 800;
+  line-height: 1;
+  touch-action: none;
+  transition:
+    background-color 0.12s,
+    box-shadow 0.12s;
+}
+.tapa-cell.tapa-clue {
+  background: #f6eccf;
+  touch-action: manipulation;
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
+.tapa-digits {
+  display: grid;
+  grid-template-columns: repeat(2, 1em);
+  gap: 1px;
+  font-size: clamp(15px, 2vw, 17px);
+  pointer-events: none;
+}
+.tapa-digits[data-count='1'] {
+  display: block;
+  font-size: 23px;
+}
+.tapa-digits[data-count='3'] > :first-child {
+  grid-column: span 2;
+}
+.tapa-cell.tapa-black {
+  background: var(--tapa-wall);
+  box-shadow:
+    inset 0 0 0 2px #625c51,
+    inset 0 0 16px #000;
+}
+.tapa-cell.tapa-white {
+  background: #cfc8b8;
+}
+.tapa-cell.tapa-conflict {
+  color: #a01f29;
+  box-shadow:
+    inset 0 0 0 3px #e75b5b,
+    inset 0 0 14px #e75b5b44;
+}
+.tapa-page .tapa-cell:focus-visible {
+  outline: 2px solid #3483dc;
+  outline-offset: -5px;
+}
+.tapa-dot {
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #60594d;
+  box-shadow: 0 1px 2px #fff7;
+}
+.tapa-pan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--tapa-muted);
+}
+.tapa-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 13px auto 6px;
+  color: var(--tapa-muted);
+}
+.tapa-status span {
+  color: #ff9797;
+}
+.tapa-submit {
+  min-width: 170px;
+}
+.tapa-receipt {
+  display: grid;
+  gap: 4px;
+  margin: 14px auto;
+  color: var(--tapa-gold);
+}
+.tapa-help {
+  margin: 14px auto 0;
+  font-size: 13px;
+}
+/* The compact frame adds 16px to the board's minimum width. */
+@container (min-width: 285px) {
+  .tapa-pan[data-size='6'] {
+    display: none;
+  }
+}
+@container (min-width: 375px) {
+  .tapa-pan[data-size='8'] {
+    display: none;
+  }
+}
+@container (min-width: 465px) {
+  .tapa-pan {
+    display: none;
+  }
+}
+@media (max-width: 570px) {
+  .tapa-bar {
+    gap: 8px;
+  }
+  .tapa-brand {
+    padding-left: 8px;
+  }
+  .tapa-levels button {
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+  .tapa-intro {
+    padding-inline: 12px;
+  }
+  .tapa-bar,
+  .tapa-content {
+    padding-inline: 10px;
+  }
+  .tapa-board-wrap {
+    border-width: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tapa-page button {
+    transition: none;
+  }
+  .tapa-page .tapa-cell {
+    transition: none;
+  }
+}
