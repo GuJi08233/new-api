@@ -117,6 +117,7 @@ export function meridianView(input) {
         ? list(info.meridian_resonance?.rules)
         : source.resonanceRules,
     levels: isRecord(levels) ? levels : EMPTY_RECORD,
+    inBattle: Boolean(hero?.battle ?? source.inBattle),
     realm: amount(hero?.realm ?? source.realm),
     stone: amount(res?.stone ?? source.stone),
     essence: amount(hero?.essence ?? source.essence),
@@ -203,16 +204,27 @@ export function meridianEffects(source, index) {
 
 // LevelMods and the three percentage arrays are cumulative at index level-1.
 // E.g. Yangqiao grants one pierce on level 2 and no further pierce on level 3.
-function makeGain(cumulative, previous) {
+function makeGain(spec, index) {
+  const cumulative = meridianEffects(spec, index);
   const gain = { mods: {}, score: 0, cumulative };
+  // Go omits zero-valued mods (e.g. pierce before Yangqiao 2). A corrupt
+  // value or an absent row, however, cannot serve as a zero baseline.
+  const previous = index ? list(spec.level_mods)[index - 1] : EMPTY_RECORD;
   for (const [key, current] of Object.entries(cumulative.mods)) {
-    const delta = current - (previous?.mods[key] ?? 0);
+    if (!isRecord(previous)) continue;
+    const base = Object.hasOwn(previous, key) ? previous[key] : 0;
+    if (!Number.isSafeInteger(base) || base < 0) continue;
+    const delta = current - base;
     if (delta <= 0) continue;
     gain.mods[key] = delta;
     gain.score += delta * gearAffixWeight(key);
   }
   for (const key of PERCENTAGES) {
-    gain[key] = Math.max(0, cumulative[key] - (previous?.[key] ?? 0));
+    const base = index ? list(spec[key])[index - 1] : 0;
+    gain[key] =
+      Number.isSafeInteger(base) && base >= 0
+        ? Math.max(0, cumulative[key] - base)
+        : 0;
   }
   return gain;
 }
@@ -225,13 +237,11 @@ function meridianPlan(view, spec) {
   const costs = list(spec.costs);
   let cumulative = zeroCost();
   let affordableLevels = 0;
-  let previous = level > 0 ? meridianEffects(spec, level - 1) : null;
   for (let i = level; i < max; i++) {
-    const effects = meridianEffects(spec, i);
     const cost = validMeridianCost(costs[i]) ? costs[i] : null;
     cumulative = addCost(cumulative, cost);
     const budget = materials(view, cumulative);
-    const ready = !locked && budget.ready;
+    const ready = !view.inBattle && !locked && budget.ready;
     if (ready) affordableLevels++;
     steps.push({
       from: i,
@@ -243,9 +253,8 @@ function meridianPlan(view, spec) {
       missing: budget.missing,
       valid: budget.valid,
       ready,
-      gain: makeGain(effects, previous),
+      gain: makeGain(spec, i),
     });
-    previous = effects;
   }
   const next = steps[0] ?? null;
   const spent = steps[affordableLevels - 1]?.cumulative_cost ?? zeroCost();
@@ -303,7 +312,22 @@ export function resonanceAt(rule, progress) {
   return { stage: 0, state: 'locked', bonus: {} };
 }
 
-function resonancePlans(view, channels) {
+// Each channel supplies its steps in level order. Only compare the next
+// step of each channel, even if a later quote is cheaper or has more gain.
+function orderMeridianSteps(queues, compare) {
+  const ordered = [];
+  while (queues.length) {
+    let best = 0;
+    for (let i = 1; i < queues.length; i++) {
+      if (compare(queues[i][0], queues[best][0]) < 0) best = i;
+    }
+    ordered.push(queues[best].shift());
+    if (!queues[best].length) queues.splice(best, 1);
+  }
+  return ordered;
+}
+
+function resonancePlans(view, channels, compareSteps) {
   const byId = new Map(channels.map((channel) => [channel.id, channel]));
   const raw = view.resonanceRules;
   const rules =
@@ -327,27 +351,32 @@ function resonancePlans(view, channels) {
     const nextBonus = next?.bonus ?? {};
 
     // Progress is the minimum, not the sum. Each lagging member must buy
-    // exactly its missing prefix. Positive, increasing prices make this the
-    // unique cheapest set of steps; sorting also keeps prerequisites first.
-    const steps = [];
+    // exactly its missing prefix.
+    const queues = [];
     let totalCost = zeroCost();
     let locked = false;
     for (const channel of members) {
       if (target === null || channel.level >= target) continue;
       locked ||= channel.locked;
+      const missing = [];
       for (const step of channel.steps.slice(0, target - channel.level)) {
         totalCost = addCost(totalCost, step.cost);
-        steps.push({
+        missing.push({
           id: channel.id,
           from: step.from,
           level: step.level,
           cost: step.cost,
           valid: step.valid,
           locked: channel.locked,
+          minRealm: channel.minRealm,
+          gain: step.gain,
         });
       }
+      queues.push(missing);
     }
-    if (totalCost) steps.sort((a, b) => costScore(a.cost) - costScore(b.cost));
+    const steps = totalCost
+      ? orderMeridianSteps(queues, compareSteps)
+      : queues.flat();
     const budget = materials(view, totalCost);
     const nextStage = next?.stage ?? null;
     plans.push({
@@ -378,7 +407,7 @@ function resonancePlans(view, channels) {
       steps,
       locked,
       valid: budget.valid,
-      ready: target !== null && !locked && budget.ready,
+      ready: target !== null && !view.inBattle && !locked && budget.ready,
       complete: target === null,
     });
   }
@@ -441,13 +470,32 @@ export function totalResonanceBonus(sets) {
   return resonanceSummary;
 }
 
-export function deriveMeridianCodex(input) {
+export function deriveMeridianPlans(
+  input,
+  compareSteps = (a, b) => costScore(a.cost) - costScore(b.cost),
+) {
   const view = meridianView(input);
   const channels = meridianSpecs(view.specs).map((spec) =>
     meridianPlan(view, spec),
   );
-  const resonance = resonancePlans(view, channels);
-  const totalLevel = channels.reduce((sum, channel) => sum + channel.level, 0);
+  return {
+    channels,
+    inBattle: view.inBattle,
+    maxLevel: view.maxLevel,
+    maxLevels: channels.length * view.maxLevel,
+    totalLevel: channels.reduce((sum, channel) => sum + channel.level, 0),
+    resonance: resonancePlans(view, channels, compareSteps),
+    stock: { stone: view.stone, essence: view.essence },
+    empty: channels.length === 0,
+    allMaxed:
+      channels.length === MERIDIAN_IDS.length &&
+      channels.every((channel) => channel.maxed),
+  };
+}
+
+export function deriveMeridianCodex(input) {
+  const plans = deriveMeridianPlans(input);
+  const { channels, resonance } = plans;
   const nextResonance =
     resonance
       .filter((plan) => !plan.complete && plan.valid)
@@ -457,15 +505,11 @@ export function deriveMeridianCodex(input) {
           costScore(a.total_cost) - costScore(b.total_cost) ||
           a.remaining_levels - b.remaining_levels,
       )[0] ?? null;
-  const next = recommendations(channels, nextResonance);
+  const next = recommendations(plans.inBattle ? [] : channels, nextResonance);
   return {
-    channels,
+    ...plans,
     meridians: channels,
-    maxLevel: view.maxLevel,
-    maxLevels: channels.length * view.maxLevel,
-    totalLevel,
-    totalLevels: totalLevel,
-    resonance,
+    totalLevels: plans.totalLevel,
     resonanceSummary: totalResonanceBonus(resonance),
     resonancePlans: resonance,
     nextResonance,
@@ -474,11 +518,6 @@ export function deriveMeridianCodex(input) {
     recommended: next.recommended,
     recommendationGroups: next.groups,
     groups: next.groups,
-    stock: { stone: view.stone, essence: view.essence },
-    empty: channels.length === 0,
-    allMaxed:
-      channels.length === MERIDIAN_IDS.length &&
-      channels.every((channel) => channel.maxed),
     locked: channels.length > 0 && channels.every((channel) => channel.locked),
   };
 }

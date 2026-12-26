@@ -1,0 +1,211 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-ma-panel {
+  --ma-jade: color-mix(in srgb, var(--wd-jade) 55%, var(--wd-ink));
+  --ma-rust: color-mix(in srgb, var(--wd-ink) 60%, #b75928);
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-jade);
+  border-radius: 13px;
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-ma-panel button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  border: 0;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-ma-panel button:focus-visible {
+  outline: 2px solid var(--ma-jade);
+  outline-offset: 2px;
+}
+
+.wd-ma-panel .wd-ma-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--ma-jade);
+  border-radius: inherit;
+  background: linear-gradient(105deg, var(--wd-jade-soft), transparent);
+}
+
+.wd-ma-panel button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-ma-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-ma-toggle strong {
+  min-width: 0;
+  flex: 1;
+  font: 700 16px/1.4 var(--wd-serif);
+}
+
+.wd-ma-body {
+  padding: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.wd-ma-panel h4 {
+  margin: 0;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-ma-panel p {
+  margin: 0;
+}
+
+.wd-ma-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.wd-ma-goals,
+.wd-ma-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr));
+  gap: 6px;
+}
+
+.wd-ma-goals button,
+.wd-ma-options li {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+}
+
+.wd-ma-goals button[aria-pressed='true'] {
+  border-color: var(--ma-jade);
+  box-shadow: inset 0 0 0 1px var(--ma-jade);
+  background: var(--wd-jade-soft);
+}
+
+.wd-ma-route {
+  padding: 10px;
+  background: var(--wd-paper-2);
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 5px 10px 10px 5px;
+}
+
+.wd-ma-route strong {
+  display: block;
+}
+
+.wd-ma-cost {
+  margin: 8px 0;
+  padding: 6px 0;
+  border-block: 1px dashed var(--wd-line-2);
+}
+
+.wd-ma-options,
+.wd-ma-path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-ma-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: 8px 0;
+}
+
+.wd-ma-path li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.wd-ma-path li::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 5px;
+  border: 1px solid var(--ma-jade);
+  border-radius: 50%;
+}
+
+.wd-ma-path li:not(:last-child)::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--wd-jade);
+}
+
+.wd-ma-path .is-funded::before {
+  background: var(--ma-jade);
+  box-shadow: 0 0 0 3px var(--wd-jade-soft);
+}
+
+.wd-ma-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+}
+
+.wd-ma-options li {
+  padding: 8px;
+}
+
+.wd-ma-jade,
+.wd-ma-path .is-funded {
+  color: var(--ma-jade);
+}
+
+.wd-ma-panel .wd-ma-short {
+  color: var(--ma-rust);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-ma-panel button svg {
+    transition: none;
+  }
+}

@@ -19925,6 +19925,21 @@
     "games.tetrominous.trapped": "標紅的區域不足四格，已無處延伸。",
     "games.tetrominous.undo": "復原",
     "games.tetrominous.unknown": "空白格",
-    "games.tetrominous.wrong": "標紅的四格形狀與字母不符。"
+    "games.tetrominous.wrong": "標紅的四格形狀與字母不符。",
+    "games.wendao.meridianAdvisor.title": "衝穴指引 · 周天路線",
+    "games.wendao.meridianAdvisor.certainty": "境界達標、靈石和器魂足夠時，衝穴成功率為 {{pct}}%，無失敗保底機制。",
+    "games.wendao.meridianAdvisor.goal": "選擇共鳴目標",
+    "games.wendao.meridianAdvisor.strategy": "優先推薦目前能完成、衝穴次數少的路線。各脈共用同一份庫存，先衝消耗較低的穴位。",
+    "games.wendao.meridianAdvisor.preferred": "建議目標",
+    "games.wendao.meridianAdvisor.prefix": "依此順序可連衝 {{count}} / {{total}} 重",
+    "games.wendao.meridianAdvisor.left": "連衝後剩餘",
+    "games.wendao.meridianAdvisor.shortfall": "尚缺靈石 {{stone}} · 器魂 {{essence}}",
+    "games.wendao.meridianAdvisor.net": "全程淨增益",
+    "games.wendao.meridianAdvisor.resonates": "共鳴提升 · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "閉關與打坐的基礎加成 +{{n}} 個百分點",
+    "games.wendao.meridianAdvisor.compare": "下一重比較",
+    "games.wendao.meridianAdvisor.method": "各脈分別試算，優先標出路線首選。其餘可衝穴位先看能否觸發共鳴，再比較每單位耗材的鬥法估分。",
+    "games.wendao.meridianAdvisor.first": "建議先衝",
+    "games.wendao.meridianAdvisor.alternative": "路線外備選"
   }
 }

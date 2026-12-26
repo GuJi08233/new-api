@@ -24,6 +24,7 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import en from '../../../../i18n/locales/en.json';
 import rules from './meridian_rules.fixture.json';
+import MeridianAdvisorPanel from './MeridianAdvisorPanel';
 import MeridianCodexPanel from './MeridianCodexPanel';
 import {
   MERIDIAN_CHANNELS,
@@ -59,7 +60,7 @@ test('星图沿用八脉规则顺序，14 条无向通道按服务端权重下�
   ]);
 });
 
-test('面板从精简规则切换到历史快照与完整规则时，图鉴沿用实际脉位和等级', async () => {
+test('面板从精简规则切换到历史快照与完整规则时，图鉴和顾问沿用实际脉位和等级', async () => {
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'en', resources: { en }, initImmediate: false });
   const { specs } = rules.meridian;
@@ -73,9 +74,12 @@ test('面板从精简规则切换到历史快照与完整规则时，图鉴沿�
   const legacy = { meridian_summary: { levels: { ren: 2, du: 1, yinwei: 3 } } };
   const panel = (info, hero) => (
     <I18nextProvider i18n={i18n}>
+      <MeridianAdvisorPanel {...meridianView({ info, hero })} />
       <MeridianCodexPanel {...meridianView({ info, hero })} />
     </I18nextProvider>
   );
+  const advisor = (id) =>
+    tree.root.findByProps({ 'data-testid': 'meridian-advisor-' + id });
   const channels = () =>
     tree.root.findAllByType('article').map((n) => n.props['data-testid']);
   const progress = () =>
@@ -89,6 +93,11 @@ test('面板从精简规则切换到历史快照与完整规则时，图鉴沿�
     act(() => {
       tree = create(panel({ meridian: { specs: reduced } }, legacy));
     });
+    expect(advisor('toggle').props['aria-expanded']).toBe(false);
+    act(() => advisor('toggle').props.onClick());
+    expect(advisor('route').findAllByType('li')).toHaveLength(3);
+    expect(advisor('report').findAllByType('button')).toHaveLength(1);
+    expect(advisor('goal-rendu').props['aria-pressed']).toBe(true);
     act(() =>
       tree.root
         .findByProps({ 'data-testid': 'meridian-codex-toggle' })
@@ -103,11 +112,19 @@ test('面板从精简规则切换到历史快照与完整规则时，图鉴沿�
       tree.update(panel({ journey: { meridian: rules.meridian } }, legacy)),
     );
     expect(channels()).toHaveLength(8);
+    expect(advisor('report').findAllByType('button')).toHaveLength(4);
+    expect(advisor('node-ren').findByType('strong').children).toContain(
+      'Level 3',
+    );
     expect(progress()).toContain('6 / 24');
     act(() => tree.update(panel(rules, { ...legacy, meridians: {} })));
     expect(progress()).toContain('0 / 24');
+    expect(advisor('node-ren').findByType('strong').children).toContain(
+      'Level 1',
+    );
     act(() => tree.update(panel({}, {})));
     expect(channels()).toHaveLength(0);
+    expect(advisor('report').findAllByType('li')).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
   }

@@ -82,6 +82,9 @@ import { caveAdvisorView } from './cave/cave_advisor';
 import CaveAdvisorPanel from './cave/CaveAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
 import MeridianFlowCard from './cave/MeridianFlowCard';
+import MeridianAdvisorPanel from './cave/MeridianAdvisorPanel';
+import * as meridianAdvisor from './cave/meridian_advisor';
+import meridianRules from './cave/meridian_rules.fixture.json';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
 import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
@@ -3417,6 +3420,95 @@ test('丹炉顾问折叠零派生，展开后隔离心跳，只跟随开炉快�
     );
     expect(render).toHaveBeenCalledTimes(3);
     expect(derive).toHaveBeenCalledTimes(4);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('周天冲穴顾问折叠零派生，展开后仅跟随经脉、库存、境界、斗法状态和规则变动', () => {
+  const clock = testClock();
+  const render = spyOn(MeridianAdvisorPanel, 'type');
+  const derive = spyOn(meridianAdvisor, 'deriveMeridianAdvisor');
+  function Parent({ levels, stone, essence, realm, battle, rules }) {
+    const now = useWendaoNow();
+    const view = meridianView({
+      info: { journey: rules },
+      hero: { now, exp: now, meridians: levels, essence, realm, battle },
+      res: { stone, herb: now, essence: now },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <MeridianAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const props = {
+    levels: { ren: 1 },
+    stone: 119,
+    essence: 14,
+    realm: 0,
+    rules: meridianRules,
+  };
+  const page = () => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...props} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const byId = (id) =>
+    tree.root.findByProps({ 'data-testid': 'meridian-advisor-' + id });
+  try {
+    act(() => {
+      tree = create(page());
+    });
+    clock.tick();
+    props.stone = 120;
+    act(() => tree.update(page()));
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    expect(render).toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    for (let i = 1; i <= 3; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000001 + i),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    for (const [key, value] of [
+      ['essence', 15],
+      ['stone', 500],
+      ['realm', 1],
+      ['battle', { token: 'active' }],
+      ['battle', null],
+      ['levels', { ren: 1, du: 1 }],
+      [
+        'rules',
+        { meridian: { specs: meridianRules.meridian.specs.slice(0, 2) } },
+      ],
+    ]) {
+      props[key] = value;
+      render.mockClear();
+      derive.mockClear();
+      act(() => tree.update(page()));
+      expect(render, key).toHaveBeenCalledTimes(1);
+      expect(derive, key).toHaveBeenCalledTimes(1);
+      clock.tick();
+      expect(render, key).toHaveBeenCalledTimes(1);
+      expect(derive, key).toHaveBeenCalledTimes(1);
+    }
+    expect(JSON.stringify(tree.toJSON())).toContain('Total levels 2 / 6');
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

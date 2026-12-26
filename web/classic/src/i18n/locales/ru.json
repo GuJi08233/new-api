@@ -19949,6 +19949,21 @@
     "games.tetrominous.trapped": "В красной группе меньше четырёх клеток, и расширить её некуда.",
     "games.tetrominous.undo": "Отменить",
     "games.tetrominous.unknown": "Пустая клетка",
-    "games.tetrominous.wrong": "Форма четырёх красных клеток не соответствует букве."
+    "games.tetrominous.wrong": "Форма четырёх красных клеток не соответствует букве.",
+    "games.wendao.meridianAdvisor.title": "Путь к резонансу меридианов",
+    "games.wendao.meridianAdvisor.certainty": "Если достигнута нужная ступень развития и хватает духовных камней и сущности артефакта, шанс успеха равен {{pct}} %. Счётчика неудач нет.",
+    "games.wendao.meridianAdvisor.goal": "Выберите резонанс",
+    "games.wendao.meridianAdvisor.strategy": "В приоритете короткие пути, которые можно пройти сразу. Запасы общие для всех меридианов. Сначала идут наименее затратные шаги.",
+    "games.wendao.meridianAdvisor.preferred": "Рекомендуемая цель",
+    "games.wendao.meridianAdvisor.prefix": "Доступно шагов в этом порядке · {{count}} из {{total}}",
+    "games.wendao.meridianAdvisor.left": "Остаток после этих шагов",
+    "games.wendao.meridianAdvisor.shortfall": "Не хватает духовных камней ×{{stone}} и сущности артефакта ×{{essence}}",
+    "games.wendao.meridianAdvisor.net": "Итоговый прирост за весь путь",
+    "games.wendao.meridianAdvisor.resonates": "Усиление резонанса · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "Базовый бонус к самосовершенствованию и медитации +{{n}} п. п.",
+    "games.wendao.meridianAdvisor.compare": "Сравнение следующих ступеней",
+    "games.wendao.meridianAdvisor.method": "Стоимость рассчитана отдельно для каждого меридиана. После первого совета идут доступные улучшения с мгновенным резонансом, затем по боевой оценке на единицу ресурсов.",
+    "games.wendao.meridianAdvisor.first": "Начните здесь",
+    "games.wendao.meridianAdvisor.alternative": "Вариант вне этого пути"
   }
 }

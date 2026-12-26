@@ -677,6 +677,55 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(actFn).toHaveBeenCalledWith('release', { beast: 1 });
   });
 
+  test('斗法时经脉仅供预览，切换顾问目标不改变星图选脉和战后冲穴报价', async () => {
+    const actFn = mock(async () => ({ events: [] }));
+    const info = { ...makeCaveInfo(), cave_quotes: true };
+    const hero = makeHero();
+    const page = (battle) =>
+      wrap(
+        <Cave
+          info={info}
+          hero={{ ...hero, battle }}
+          res={{ stone: 500 }}
+          pills={{}}
+          rare={{}}
+          now={250}
+          busy={false}
+          act={actFn}
+          focus={{ part: 'cave', view: 'meridian', seq: 1 }}
+        />,
+      );
+    const byId = (id) =>
+      rendered.root.findByProps({ 'data-testid': 'meridian-' + id });
+    await act(async () => {
+      rendered = create(page({ token: 'active' }));
+    });
+    expect(byId('open-btn').props.disabled).toBe(true);
+    expect(byId('reset-btn').props.disabled).toBe(true);
+    await act(async () => byId('advisor-toggle').props.onClick());
+    await act(async () => byId('advisor-goal-chongdai').props.onClick());
+    expect(
+      byId('advisor-report').findByProps({ role: 'status' }).children,
+    ).toEqual(['历练斗法进行中']);
+    expect(byId('advisor-node-chong').findAllByType('b')).toHaveLength(0);
+    await act(async () => byId('codex-toggle').props.onClick());
+    expect(
+      byId('codex-channel-ren').findAllByType('p').map((p) => p.children[0]),
+    ).toContain('wendao.caveAdvisor.afterBattle');
+    await act(async () => rendered.update(page(null)));
+    expect(byId('advisor-goal-chongdai').props['aria-pressed']).toBe(true);
+    expect(byId('advisor-node-chong').findByType('b').children).toEqual([
+      'games.wendao.meridianAdvisor.first',
+    ]);
+    expect(byId('open-btn').props.disabled).toBe(false);
+    expect(byId('reset-btn').props.disabled).toBe(false);
+    expect(actFn).not.toHaveBeenCalled();
+    await act(async () => byId('open-btn').props.onClick());
+    expect(actFn.mock.calls).toEqual([
+      ['open_meridian', { item: 'ren', expected_level: 1 }],
+    ]);
+  });
+
   test('经脉星图展示八脉、境界门槛、一键贯通与散功重修确认', async () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeCaveInfo();

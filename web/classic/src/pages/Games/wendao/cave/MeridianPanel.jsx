@@ -25,6 +25,7 @@ import { useWendaoConfirm } from '../confirm';
 import { activeModsList } from '../doufa/text';
 import { useWendaoState } from '../context';
 import MeridianFlowCard from './MeridianFlowCard';
+import MeridianAdvisorPanel from './MeridianAdvisorPanel';
 import MeridianCodexPanel from './MeridianCodexPanel';
 import {
   MERIDIAN_CHANNELS,
@@ -138,7 +139,7 @@ const MeridianPanel = React.memo(function MeridianPanel({
   const confirm = useWendaoConfirm();
   const rules = info?.meridian;
   const view = meridianView({ info, hero, res });
-  const { maxLevel, levels, realm, stone, essence } = view;
+  const { maxLevel, levels, realm, stone, essence, inBattle } = view;
   const specs = useMemo(() => meridianSpecs(view.specs), [view.specs]);
   const resetStone =
     Number.isSafeInteger(rules?.reset_stone) && rules.reset_stone > 0
@@ -176,20 +177,26 @@ const MeridianPanel = React.memo(function MeridianPanel({
 
   const selLocked = realm < selected.min_realm;
   const selMaxed = selLevel >= maxLevel;
-  const nextCost = Array.isArray(selected.costs)
-    ? selected.costs[selLevel]
-    : null;
-  const canAffordOpen =
+  const nextCost =
+    !selMaxed && Array.isArray(selected.costs)
+      ? selected.costs[selLevel]
+      : null;
+  const canOpen =
+    !inBattle &&
+    !selLocked &&
+    !selMaxed &&
     validMeridianCost(nextCost) &&
     stone >= nextCost.stone &&
     essence >= nextCost.essence;
 
   const summaryChips = formatMeridianEffects(t, summary);
   const canReset =
-    total > 0 && (effectiveUsePill ? marrowCount >= 1 : stone >= resetStone);
+    !inBattle &&
+    total > 0 &&
+    (effectiveUsePill ? marrowCount >= 1 : stone >= resetStone);
 
   const handleOpen = async () => {
-    if (busy || selLocked || selMaxed || !canAffordOpen) return;
+    if (busy || !canOpen) return;
     await act('open_meridian', {
       item: selected.id,
       ...(info.cave_quotes && { expected_level: selLevel }),
@@ -276,12 +283,13 @@ const MeridianPanel = React.memo(function MeridianPanel({
           load={loadFlow}
           settle={settleFlow}
           busy={busy}
-          inBattle={Boolean(hero?.battle)}
+          inBattle={inBattle}
           serverDay={serverDay}
           onUpdate={patchState}
           onRecover={syncTravelHero}
         />
       )}
+      <MeridianAdvisorPanel {...view} />
       <MeridianCodexPanel {...view} />
 
       {/* 奇经八脉水墨星图 */}
@@ -497,7 +505,7 @@ const MeridianPanel = React.memo(function MeridianPanel({
               <button
                 type='button'
                 className='mr-action'
-                disabled={busy || !canAffordOpen}
+                disabled={busy || !canOpen}
                 data-testid='meridian-open-btn'
                 onClick={handleOpen}
               >

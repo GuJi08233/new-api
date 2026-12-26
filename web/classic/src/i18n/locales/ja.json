@@ -19889,6 +19889,21 @@
     "games.tetrominous.trapped": "赤い部分は4マスに足りず、これ以上広げられません。",
     "games.tetrominous.undo": "元に戻す",
     "games.tetrominous.unknown": "空きマス",
-    "games.tetrominous.wrong": "赤い4マスの形が文字と合っていません。"
+    "games.tetrominous.wrong": "赤い4マスの形が文字と合っていません。",
+    "games.wendao.meridianAdvisor.title": "経脈を開いて周天の共鳴へ",
+    "games.wendao.meridianAdvisor.certainty": "必要な境地に達し、霊石と器魂が足りていれば、経穴を開く際の成功率は{{pct}}%です。失敗回数に応じた救済措置はありません。",
+    "games.wendao.meridianAdvisor.goal": "目指す共鳴を選ぶ",
+    "games.wendao.meridianAdvisor.strategy": "今すぐ達成できる道筋のうち、手数が少ないものを優先します。霊石と器魂はすべての経脈で共通です。消費量の少ない経穴から順に開きます。",
+    "games.wendao.meridianAdvisor.preferred": "おすすめの目標",
+    "games.wendao.meridianAdvisor.prefix": "この順で全{{total}}段階のうち{{count}}段階まで進めます",
+    "games.wendao.meridianAdvisor.left": "ここまで進めた後の残り",
+    "games.wendao.meridianAdvisor.shortfall": "不足分は霊石{{stone}}個・器魂{{essence}}個",
+    "games.wendao.meridianAdvisor.net": "目標達成までの上昇量",
+    "games.wendao.meridianAdvisor.resonates": "強まる共鳴 · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "閉関と坐禅の基礎補正が{{n}}ポイント上昇",
+    "games.wendao.meridianAdvisor.compare": "次の一手を比べる",
+    "games.wendao.meridianAdvisor.method": "費用と効果は経脈ごとに試算します。おすすめの一手に続いて、すぐに共鳴が強まるものを優先し、同じ条件なら素材１個あたりの戦闘評価の伸びが大きい順に並べます。",
+    "games.wendao.meridianAdvisor.first": "最初の一手",
+    "games.wendao.meridianAdvisor.alternative": "別の道筋の候補"
   }
 }

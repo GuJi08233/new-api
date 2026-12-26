@@ -11146,3 +11146,72 @@ test('Tetrominous translates the rulebook, controls, conflicts and receipts acro
     }
   }
 });
+
+test('R29-DT meridian route advice preserves the seven locale contracts and protected game block', () => {
+  const prefix = 'games.wendao.meridianAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/MeridianAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.meridianAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(15);
+  expect(new Set(keys)).toEqual(used);
+  const variables = {
+    certainty: ['pct'],
+    prefix: ['count', 'total'],
+    shortfall: ['essence', 'stone'],
+    resonates: ['names'],
+    cultivation: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const suffix = key.slice(prefix.length);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[suffix] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(
+          /[经脉冲鸣关灵锁达够级额败优问选标费顺齐顾发战还]/u,
+        );
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[经脉冲鸣关灵锁达数够级额败优问选标费顺齐顾发战还线议规库当开触连余净总为仓础个点单较计从后与时试]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -20417,6 +20417,21 @@
     "games.tetrominous.trapped": "Nhóm màu đỏ chưa đủ bốn ô và không còn chỗ mở rộng.",
     "games.tetrominous.undo": "Hoàn tác",
     "games.tetrominous.unknown": "Ô trống",
-    "games.tetrominous.wrong": "Hình của nhóm bốn ô màu đỏ không khớp với chữ cái."
+    "games.tetrominous.wrong": "Hình của nhóm bốn ô màu đỏ không khớp với chữ cái.",
+    "games.wendao.meridianAdvisor.title": "Lộ trình khai huyệt để cộng hưởng",
+    "games.wendao.meridianAdvisor.certainty": "Khi đủ cảnh giới, linh thạch và khí hồn, tỉ lệ khai huyệt thành công là {{pct}}%. Không có cơ chế tích lũy số lần thất bại.",
+    "games.wendao.meridianAdvisor.goal": "Chọn mục tiêu cộng hưởng",
+    "games.wendao.meridianAdvisor.strategy": "Ưu tiên lộ trình ít bước có thể hoàn thành ngay. Các kinh mạch dùng chung kho, bắt đầu từ bước ít tốn nguyên liệu nhất.",
+    "games.wendao.meridianAdvisor.preferred": "Mục tiêu đề xuất",
+    "games.wendao.meridianAdvisor.prefix": "Số bước có thể thực hiện theo thứ tự này · {{count}} / {{total}}",
+    "games.wendao.meridianAdvisor.left": "Còn lại sau các bước trên",
+    "games.wendao.meridianAdvisor.shortfall": "Còn thiếu {{stone}} linh thạch và {{essence}} khí hồn",
+    "games.wendao.meridianAdvisor.net": "Tổng mức tăng sau cả lộ trình",
+    "games.wendao.meridianAdvisor.resonates": "Cộng hưởng tăng cường · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "Thưởng cơ bản khi bế quan và đả tọa tăng {{n}} điểm phần trăm",
+    "games.wendao.meridianAdvisor.compare": "So sánh trọng tiếp theo",
+    "games.wendao.meridianAdvisor.method": "Tính riêng chi phí từng mạch. Sau bước đề xuất, ưu tiên các bước có thể kích hoạt cộng hưởng ngay, rồi đến điểm đấu pháp ước tính trên mỗi đơn vị nguyên liệu.",
+    "games.wendao.meridianAdvisor.first": "Nên khai trước",
+    "games.wendao.meridianAdvisor.alternative": "Lựa chọn ngoài lộ trình"
   }
 }

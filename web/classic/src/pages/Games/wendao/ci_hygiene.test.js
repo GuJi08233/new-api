@@ -185,6 +185,7 @@ test.each([
   ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
+  ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
   [
     'cave',
@@ -250,7 +251,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor'].includes(name))
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -302,7 +303,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -440,8 +441,11 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/MeridianPanel.jsx',
     'wendao/cave/MeridianFlowCard.jsx',
     'wendao/cave/meridian_flow.test.jsx',
+    'wendao/cave/MeridianAdvisorPanel.jsx',
+    'wendao/cave/meridian_advisor.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'wendao/cave/meridian_advisor.test.jsx',
     'wendao/cave/meridian_codex.test.jsx',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
@@ -773,6 +777,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
+    'wendao/cave/MeridianAdvisorPanel.jsx',
+    'wendao/cave/meridian_advisor.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
     'sect/SectAlchemyAdvisorPanel.jsx',

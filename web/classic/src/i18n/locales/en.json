@@ -20043,6 +20043,21 @@
     "games.tetrominous.trapped": "A red group is trapped before reaching four cells.",
     "games.tetrominous.undo": "Undo",
     "games.tetrominous.unknown": "Empty cell",
-    "games.tetrominous.wrong": "A red group of four has the wrong shape for its letter."
+    "games.tetrominous.wrong": "A red group of four has the wrong shape for its letter.",
+    "games.wendao.meridianAdvisor.title": "Meridian routes to resonance",
+    "games.wendao.meridianAdvisor.certainty": "With the required realm, spirit stones and Artifact Essence, success is {{pct}}%. No failure counter applies.",
+    "games.wendao.meridianAdvisor.goal": "Choose a resonance",
+    "games.wendao.meridianAdvisor.strategy": "Short routes you can finish now come first. All meridians share one budget, starting with the least expensive steps.",
+    "games.wendao.meridianAdvisor.preferred": "Suggested goal",
+    "games.wendao.meridianAdvisor.prefix": "Steps you can take in order · {{count}} / {{total}}",
+    "games.wendao.meridianAdvisor.left": "Left after those steps",
+    "games.wendao.meridianAdvisor.shortfall": "Short by {{stone}} spirit stones and {{essence}} Artifact Essence",
+    "games.wendao.meridianAdvisor.net": "Net gain for the full route",
+    "games.wendao.meridianAdvisor.resonates": "Resonance gained · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "Base cultivation and meditation bonus +{{n}} percentage points",
+    "games.wendao.meridianAdvisor.compare": "Compare next levels",
+    "games.wendao.meridianAdvisor.method": "Each upgrade is priced separately. After the suggested step, available upgrades rank by immediate resonances, then estimated combat score per material spent.",
+    "games.wendao.meridianAdvisor.first": "Start here",
+    "games.wendao.meridianAdvisor.alternative": "Alternative outside this route"
   }
 }

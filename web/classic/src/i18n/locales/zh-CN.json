@@ -19988,6 +19988,21 @@
     "games.tetrominous.trapped": "标红的区域不足四格，已无处延伸。",
     "games.tetrominous.undo": "撤销",
     "games.tetrominous.unknown": "空白格",
-    "games.tetrominous.wrong": "标红的四格形状与字母不符。"
+    "games.tetrominous.wrong": "标红的四格形状与字母不符。",
+    "games.wendao.meridianAdvisor.title": "冲穴问策 · 周天路线",
+    "games.wendao.meridianAdvisor.certainty": "境界达标、灵石和器魂足够时，冲穴成功率为 {{pct}}%，无失败保底。",
+    "games.wendao.meridianAdvisor.goal": "选择共鸣目标",
+    "games.wendao.meridianAdvisor.strategy": "优先推荐当下能完成、冲穴次数少的路线。各脉共用一份库存，先冲消耗较低的穴位。",
+    "games.wendao.meridianAdvisor.preferred": "建议目标",
+    "games.wendao.meridianAdvisor.prefix": "按此顺序可连冲 {{count}} / {{total}} 重",
+    "games.wendao.meridianAdvisor.left": "连冲后剩余",
+    "games.wendao.meridianAdvisor.shortfall": "还缺灵石 {{stone}} · 器魂 {{essence}}",
+    "games.wendao.meridianAdvisor.net": "全程净增益",
+    "games.wendao.meridianAdvisor.resonates": "共鸣提升 · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "闭关与打坐基础加成 +{{n}} 个百分点",
+    "games.wendao.meridianAdvisor.compare": "下一重对比",
+    "games.wendao.meridianAdvisor.method": "各脉单独试算，优先标出路线首选。其余可冲穴位先看能否触发共鸣，再比每单位耗材的斗法估分。",
+    "games.wendao.meridianAdvisor.first": "建议先冲",
+    "games.wendao.meridianAdvisor.alternative": "路线外备选"
   }
 }

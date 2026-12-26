@@ -190,7 +190,7 @@ function ResonancePlan({ t, plan, allMaxed }) {
         <b className='wd-mc-short'>
           {t('wendao.meridianCodex.resonanceLocked')}
         </b>
-      ) : plan.ready ? (
+      ) : plan.materials.ready ? (
         <b className='wd-mc-good'>{t('wendao.meridianCodex.resonanceReady')}</b>
       ) : (
         <b className='wd-mc-short'>
@@ -282,9 +282,11 @@ function ChannelCard({ t, channel, realms }) {
           </p>
           <Materials t={t} budget={next.materials} />
           <p className={next.ready ? 'wd-mc-good' : 'wd-mc-short'}>
-            {next.ready
-              ? t('wendao.meridianCodex.ready')
-              : t('wendao.meridianCodex.shortage')}
+            {!next.materials.ready
+              ? t('wendao.meridianCodex.shortage')
+              : next.ready
+                ? t('wendao.meridianCodex.ready')
+                : t('wendao.caveAdvisor.afterBattle')}
           </p>
           <ChainBudget t={t} channel={channel} />
         </>
@@ -302,6 +304,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
   maxLevel,
   resonanceRules,
   levels,
+  inBattle,
   realm,
   stone,
   essence,
@@ -316,6 +319,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
       maxLevel,
       resonanceRules,
       levels,
+      inBattle,
       realm,
       stone,
       essence,
@@ -326,6 +330,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
     maxLevel,
     resonanceRules,
     levels,
+    inBattle,
     realm,
     stone,
     essence,

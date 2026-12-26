@@ -19929,6 +19929,21 @@
     "games.tetrominous.trapped": "Un groupe en rouge est bloqué avant d’atteindre quatre cases.",
     "games.tetrominous.undo": "Annuler",
     "games.tetrominous.unknown": "Case vide",
-    "games.tetrominous.wrong": "La forme des quatre cases en rouge ne correspond pas à leur lettre."
+    "games.tetrominous.wrong": "La forme des quatre cases en rouge ne correspond pas à leur lettre.",
+    "games.wendao.meridianAdvisor.title": "Voies vers la résonance des méridiens",
+    "games.wendao.meridianAdvisor.certainty": "Avec le royaume requis et assez de pierres spirituelles et d’essence d’artefact, la réussite est de {{pct}} %. Aucun compteur d’échecs ne s’applique.",
+    "games.wendao.meridianAdvisor.goal": "Choisir une résonance",
+    "games.wendao.meridianAdvisor.strategy": "Les voies courtes réalisables immédiatement sont prioritaires. Tous les méridiens partagent les mêmes réserves, en commençant par les étapes les moins coûteuses.",
+    "games.wendao.meridianAdvisor.preferred": "Objectif conseillé",
+    "games.wendao.meridianAdvisor.prefix": "Étapes réalisables dans cet ordre · {{count}} / {{total}}",
+    "games.wendao.meridianAdvisor.left": "Réserves après ces étapes",
+    "games.wendao.meridianAdvisor.shortfall": "Manque de pierres spirituelles ×{{stone}} et d’essence d’artefact ×{{essence}}",
+    "games.wendao.meridianAdvisor.net": "Gain net sur toute la voie",
+    "games.wendao.meridianAdvisor.resonates": "Résonance renforcée · {{names}}",
+    "games.wendao.meridianAdvisor.cultivation": "Bonus de base de culture et de méditation accru de {{n}} points de pourcentage",
+    "games.wendao.meridianAdvisor.compare": "Comparer les prochains niveaux",
+    "games.wendao.meridianAdvisor.method": "Chaque coût est calculé séparément. Après l’étape conseillée, priorité aux résonances immédiates, puis au score de combat estimé par unité de matériau.",
+    "games.wendao.meridianAdvisor.first": "Commencer ici",
+    "games.wendao.meridianAdvisor.alternative": "Autre voie possible"
   }
 }
