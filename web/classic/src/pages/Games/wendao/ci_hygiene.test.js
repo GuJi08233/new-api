@@ -787,7 +787,7 @@ test.each([
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
     }
     if (name === 'tower_seal') {
-      files.push('../dailyPuzzleApi.js', 'tower.test.jsx');
+      files.push('../dailyPuzzleApi.js');
     }
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');

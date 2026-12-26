@@ -2373,4 +2373,66 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       ],
     ).toBe(false);
   });
+
+  test.each([
+    ['未解锁', undefined],
+    ['仅返回层数', { unlocked: true, floor: 0 }],
+  ])(
+    '无尽塔%s时可独立推演九宫，心跳保留选牌，战斗中禁止提交',
+    async (_, tower) => {
+      const initial = [1, 8, 3, 6, 7, 5, 4, 9, 2];
+      const get = mock(async () => ({
+        data: {
+          day: '2026-12-25',
+          initial,
+          par: 3,
+          done: false,
+          solves: 0,
+          milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+        },
+      }));
+      const post = mock();
+      const onRefresh = mock();
+      const panel = (now, battle) => (
+        <I18nextProvider i18n={i18n}>
+          <TowerPanel
+            hero={{ now, tower, battle }}
+            sealApi={{ get, post }}
+            onRefresh={onRefresh}
+          />
+        </I18nextProvider>
+      );
+      let tree;
+      try {
+        act(() => {
+          tree = create(panel(100));
+        });
+        expect(get).not.toHaveBeenCalled();
+        await act(async () =>
+          tree.root
+            .findByProps({ className: 'wd-tseal-toggle' })
+            .props.onClick(),
+        );
+        const cell = tree.root.findByProps({ 'data-cell': 1 });
+        act(() => cell.props.onClick());
+        const selected = cell.props;
+        expect(selected['aria-pressed']).toBe(true);
+        act(() => tree.update(panel(101)));
+        expect(cell.props).toBe(selected);
+        act(() => tree.update(panel(102, { active: true })));
+        expect(cell.props.disabled).toBe(true);
+        const submit = tree.root.findByProps({ className: 'wd-tseal-submit' });
+        expect(submit.props.disabled).toBe(true);
+        act(() => tree.update(panel(103)));
+        expect(submit.props.disabled).toBe(false);
+        expect(cell.props['aria-pressed']).toBe(true);
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(post).not.toHaveBeenCalled();
+        expect(onRefresh).not.toHaveBeenCalled();
+      } finally {
+        act(() => tree?.unmount());
+      }
+      expect(get.mock.calls[0][2].signal.aborted).toBe(true);
+    },
+  );
 });
