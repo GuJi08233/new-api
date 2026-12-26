@@ -292,6 +292,11 @@ export const getGameLevelNames = (t) => ({
     t('games.easyasabc.medium'),
     t('games.easyasabc.hard'),
   ],
+  castlewall: [
+    t('games.castlewall.easy'),
+    t('games.castlewall.medium'),
+    t('games.castlewall.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -425,6 +430,7 @@ export const GAME_ORDER = [
   'nurimisaki',
   'corral',
   'easyasabc',
+  'castlewall',
   'watersort',
   'onestroke',
   'triplematch',
@@ -555,6 +561,7 @@ export const GAME_SECTIONS = [
       'nurimisaki',
       'corral',
       'easyasabc',
+      'castlewall',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1173,6 +1180,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.easyasabc.description'),
     score: 'level',
     scoreName: t('games.easyasabc.score'),
+    isNew: true,
+  },
+  castlewall: {
+    kind: 'skill',
+    name: t('games.castlewall.name'),
+    description: t('games.castlewall.description'),
+    score: 'level',
+    scoreName: t('games.castlewall.score'),
     isNew: true,
   },
   watersort: {

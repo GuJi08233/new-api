@@ -1,0 +1,456 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.castlewall-page {
+  --ink: #242e42;
+  --muted: #515a6a;
+  --line: #d8c8ab;
+  --navy: #244760;
+  --red: #ae282d;
+  --paper: #fffcf6;
+  min-width: 0;
+  min-height: 100%;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 65% 5%, #fff0c7, transparent 50%),
+    linear-gradient(140deg, #dbdee4, #f4ecdb 66%, #c9d2da);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  color-scheme: light;
+}
+.is-game-viewport .castlewall-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.castlewall-page *,
+.castlewall-page *::before,
+.castlewall-page *::after {
+  box-sizing: border-box;
+}
+.castlewall-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.castlewall-page p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.72;
+}
+.castlewall-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  scroll-margin-block: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.castlewall-page button {
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: #fffcf6;
+  padding: 8px 14px;
+  border-radius: 9px;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    box-shadow 0.14s;
+  cursor: pointer;
+}
+.castlewall-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.castlewall-page button[aria-pressed='true'] {
+  background: #f9e5b8;
+  color: #52340e;
+  border-color: var(--navy);
+  box-shadow: inset 0 0 0 1px var(--navy);
+}
+.castlewall-page :is(a, button):focus-visible {
+  outline: 3px solid #ae4527;
+  outline-offset: 2px;
+}
+.castlewall-page button.castlewall-primary {
+  min-width: min(100%, 200px);
+  min-height: 50px;
+  background: var(--navy);
+  color: #fffbec;
+  font-size: 16px;
+  border: 1px solid #223146;
+  box-shadow: 0 3px #141f31;
+}
+.castlewall-page svg {
+  flex-shrink: 0;
+}
+.castlewall-page [role='alert'] {
+  color: var(--red);
+}
+.castlewall-page > p,
+.castlewall-content main > p {
+  padding: 12px;
+  text-align: center;
+}
+.castlewall-bar,
+.castlewall-content {
+  max-width: 1100px;
+  margin: auto;
+  padding: 0 20px;
+}
+.castlewall-bar,
+.castlewall-brand,
+.castlewall-bar span,
+.castlewall-page :is(h2, h3),
+.castlewall-tools,
+.castlewall-actions,
+.castlewall-round,
+.castlewall-best,
+.castlewall-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.castlewall-bar {
+  min-height: 68px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.castlewall-brand {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 750;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.castlewall-bar span {
+  margin-left: auto;
+  color: #894021;
+  font-weight: 700;
+}
+.castlewall-bar button {
+  border-radius: 50%;
+  padding: 0;
+}
+.castlewall-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 10px 32px;
+}
+.castlewall-content :is(main, aside) {
+  min-width: 0;
+}
+.castlewall-side {
+  display: grid;
+  gap: 14px;
+}
+.castlewall-side section,
+.castlewall-stage,
+.castlewall-pending {
+  border-radius: 16px;
+  border: 1px solid #ccb58c;
+  box-shadow:
+    0 3px #c7ac9344,
+    0 12px 22px #7349260a;
+  background: var(--paper);
+}
+.castlewall-side section,
+.castlewall-pending {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+}
+.castlewall-side h2,
+.castlewall-side strong {
+  color: var(--navy);
+  font-size: 17px;
+}
+.castlewall-side h3,
+.castlewall-best {
+  font-size: 14px;
+}
+.castlewall-best {
+  justify-content: space-between;
+}
+.castlewall-tip {
+  border-left: 3px solid #b97526;
+  padding: 10px 12px;
+  background: #f7ebd5;
+  border-radius: 0 10px 10px 0;
+}
+.castlewall-tip h3 {
+  margin-bottom: 4px;
+  color: #864620;
+}
+.castlewall-stage {
+  padding: clamp(14px, 2vw, 26px);
+  text-align: center;
+}
+.castlewall-intro {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: clamp(38px, 6vh, 66px);
+  gap: 15px;
+  background: linear-gradient(#ffedcd, var(--paper) 58%);
+}
+.castlewall-intro-art {
+  width: calc(100% + 56px);
+  margin: 0 -28px 10px;
+}
+.castlewall-intro-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.castlewall-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  letter-spacing: 0.04em;
+  font-size: clamp(29px, 4vw, 44px);
+  line-height: 1.25;
+}
+.castlewall-intro > p {
+  max-width: 27em;
+  font-size: 16px;
+}
+.castlewall-levels {
+  display: grid;
+  width: min(100%, 430px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.castlewall-levels button {
+  padding: 12px 4px;
+  flex-direction: column;
+  gap: 2px;
+}
+.castlewall-levels strong {
+  font:
+    700 23px Georgia,
+    serif;
+}
+.castlewall-actions,
+.castlewall-tools,
+.castlewall-win h2,
+.castlewall-modes {
+  justify-content: center;
+}
+.castlewall-actions p {
+  width: 100%;
+}
+.castlewall-round {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.castlewall-round strong {
+  color: var(--navy);
+}
+.castlewall-round button {
+  background: transparent;
+  border-color: transparent;
+  padding: 0 6px;
+}
+/* Size the row for every translated hint so a pointer stroke stays over
+   the same cells when the hint changes or the count gains a digit. */
+.castlewall-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 4px auto 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.castlewall-status span {
+  grid-area: 1 / 1;
+  text-align: start;
+}
+.castlewall-status strong {
+  grid-area: 1 / 2;
+  text-align: end;
+}
+.castlewall-status [aria-hidden='true'] {
+  visibility: hidden;
+}
+.castlewall-status[data-state='bad'] {
+  color: var(--red);
+}
+.castlewall-status[data-state='good'],
+.castlewall-win {
+  color: var(--navy);
+}
+.castlewall-win h2 {
+  font-size: 21px;
+}
+
+.castlewall-tools {
+  margin: 8px auto 12px;
+}
+.castlewall-modes {
+  margin-bottom: 10px;
+}
+.castlewall-map {
+  container-type: inline-size;
+}
+.castlewall-pan {
+  display: none;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+@container (max-width:447px) {
+  .castlewall-pan[data-size='10'] {
+    display: flex;
+  }
+}
+@container (max-width:359px) {
+  .castlewall-pan[data-size='8'] {
+    display: flex;
+  }
+}
+@container (max-width:271px) {
+  .castlewall-pan[data-size='6'] {
+    display: flex;
+  }
+}
+.castlewall-scroll {
+  max-width: min(100%, 538px);
+  margin: auto;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--navy) #e9dcc6;
+}
+.castlewall-board {
+  contain: layout style;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  outline: 2px solid #735731;
+  box-shadow: 0 0 0 4px #d3b580;
+  background: #e8dbbf;
+  border-radius: 2px;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+.castlewall-board:focus-visible {
+  box-shadow: 0 0 0 4px #3f85a9;
+}
+.castlewall-board[aria-disabled='true'] {
+  cursor: default;
+  touch-action: auto;
+}
+.castlewall-board:not(:focus-visible) .castlewall-cursor {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .castlewall-page button:enabled:hover,
+  .castlewall-page a:hover {
+    border-color: var(--navy);
+    color: var(--navy);
+  }
+  .castlewall-page button.castlewall-primary:enabled:hover {
+    background: #173147;
+    color: #fff;
+  }
+}
+@media (max-width: 980px) {
+  .castlewall-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .castlewall-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .castlewall-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .castlewall-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .castlewall-brand {
+    display: none;
+  }
+  .castlewall-bar,
+  .castlewall-content {
+    padding-inline: 8px;
+  }
+  .castlewall-bar {
+    min-height: 56px;
+  }
+  .castlewall-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .castlewall-stage {
+    padding: 10px 12px 18px;
+  }
+  .castlewall-intro {
+    padding-block: 0 38px;
+    gap: 12px;
+  }
+  .castlewall-modes button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .castlewall-tools,
+  .castlewall-levels,
+  .castlewall-modes {
+    gap: 6px;
+  }
+  .castlewall-tools button {
+    font-size: 13px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .castlewall-status {
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 13px;
+  }
+  .castlewall-status span {
+    text-align: center;
+  }
+  .castlewall-status strong {
+    grid-area: 2 / 1;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .castlewall-page button {
+    transition: none;
+  }
+}

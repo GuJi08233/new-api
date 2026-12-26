@@ -91,6 +91,7 @@ export const GAME_PAGES = {
   nurimisaki: lazy(() => import('./nurimisaki')),
   corral: lazy(() => import('./corral')),
   easyasabc: lazy(() => import('./easyasabc')),
+  castlewall: lazy(() => import('./castlewall')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

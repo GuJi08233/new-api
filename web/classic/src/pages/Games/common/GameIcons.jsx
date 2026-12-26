@@ -2096,6 +2096,28 @@ export const EasyAsABCIcon = createGameIcon('EasyAsABCIcon', (id) => (
   </>
 ));
 
+export const CastleWallIcon = createGameIcon('CastleWallIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'keep'} x2='.25' y2='1'>
+        <stop stopColor='#366183' />
+        <stop offset='1' stopColor='#111b36' />
+      </linearGradient>
+      <linearGradient id={id + 'stone'} x2='.35' y2='1'>
+        <stop stopColor='#fffdf1' />
+        <stop offset='1' stopColor='#dfb873' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}keep)`} stroke='#caa470' />
+    <path d='M16 12V4h7l-2 2 2 2h-7' stroke='#ffcd6d' fill='#dc6a45' strokeLinejoin='round' />
+    <path d='M7 23v-9l-1-1V9h2.5v2h2V9H13v4h6V9h2.5v2h2V9H26v4l-1 1v9H7Z' fill={`url(#${id}stone)`} stroke='#fff1bc' strokeLinejoin='round' />
+    <path d='M13 23v-4a3 3 0 0 1 6 0v4M9 15h1.8v3H9zM21 15h1.8v3H21z' fill='#1d2d48' />
+    <path d='M5 21v4q0 2 2 2h18q2 0 2-2v-4' stroke='#ffd06b' strokeWidth='1.8' strokeLinecap='round' fill='none' />
+    <circle cx='5' cy='21' r='2.1' fill='#fffef3' stroke='#394860' />
+    <circle cx='27' cy='21' r='2.1' fill='#172033' stroke='#fff1bc' />
+  </>
+));
+
 export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   <>
     <defs>
@@ -5127,6 +5149,7 @@ export const BESPOKE_GAME_ICONS = {
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,
+  castlewall: CastleWallIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
