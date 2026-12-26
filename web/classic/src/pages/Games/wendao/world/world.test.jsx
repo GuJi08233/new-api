@@ -1699,6 +1699,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(nodeText(root)).toContain('每小时：修为 122.625 · 灵石 —');
     expect(nodeText(root)).not.toMatch(/NaN|Infinity|∞|undefined/);
     expect(report.props).toBe(initial);
+  });
 
   test('DuelRun runs inside PhoneOverlay with combatLock and uses phone-contained useWendaoConfirm on forfeit', async () => {
     const setup = trialSetup('warrior');
