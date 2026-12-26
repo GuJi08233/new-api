@@ -272,6 +272,11 @@ export const getGameLevelNames = (t) => ({
     t('games.shingoki.medium'),
     t('games.shingoki.hard'),
   ],
+  nurimisaki: [
+    t('games.nurimisaki.easy'),
+    t('games.nurimisaki.medium'),
+    t('games.nurimisaki.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -401,6 +406,7 @@ export const GAME_ORDER = [
   'creek',
   'ripple',
   'shingoki',
+  'nurimisaki',
   'watersort',
   'onestroke',
   'triplematch',
@@ -527,6 +533,7 @@ export const GAME_SECTIONS = [
       'creek',
       'ripple',
       'shingoki',
+      'nurimisaki',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1113,6 +1120,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.shingoki.description'),
     score: 'level',
     scoreName: t('games.shingoki.score'),
+    isNew: true,
+  },
+  nurimisaki: {
+    kind: 'skill',
+    name: t('games.nurimisaki.name'),
+    description: t('games.nurimisaki.description'),
+    score: 'level',
+    scoreName: t('games.nurimisaki.score'),
     isNew: true,
   },
   watersort: {

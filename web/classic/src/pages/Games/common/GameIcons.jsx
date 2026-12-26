@@ -2096,6 +2096,25 @@ export const ShingokiIcon = createGameIcon('ShingokiIcon', (id) => (
   </>
 ));
 
+export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'lagoon'} x2='0' y2='1'>
+        <stop stopColor='#b9eeee' />
+        <stop offset='.55' stopColor='#71d6cb' />
+        <stop offset='1' stopColor='#17849d' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}lagoon)`} stroke='#174c62' />
+    <circle cx='23.5' cy='8.5' r='4' fill='#ffdc83' />
+    <path d='M2 9h6v5h10v5h5l3 5H2Z' fill='#173448' />
+    <path d='M2 9h6v5h10v5h5' stroke='#397a7b' strokeWidth='2' />
+    <path d='M4 24h12l3 2h9M7 28h7' stroke='#cefaf2' strokeWidth='1.5' strokeLinecap='round' />
+    <circle cx='13' cy='9' r='6' fill='#fffef4' stroke='#125469' strokeWidth='1.8' />
+    <path d='M11.3 6.4c4-2 4.8 2.6 1.3 2.6 3.6 0 2.7 4.6-1.5 2.8' stroke='#173448' strokeWidth='1.5' strokeLinecap='round' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -5021,6 +5040,7 @@ export const BESPOKE_GAME_ICONS = {
   creek: CreekIcon,
   ripple: RippleIcon,
   shingoki: ShingokiIcon,
+  nurimisaki: NurimisakiIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

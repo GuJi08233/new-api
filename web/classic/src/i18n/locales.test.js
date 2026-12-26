@@ -10185,3 +10185,77 @@ test('Shingoki translates the rulebook, controls, conflicts and receipts across 
     }
   }
 });
+
+test('Nurimisaki localizes all circles, brushes, rule hints and receipts in seven languages', () => {
+  const prefix = 'games.nurimisaki.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/nurimisaki/index.jsx',
+    'pages/Games/nurimisaki/NurimisakiGame.jsx',
+    'pages/Games/nurimisaki/Board.jsx',
+  ]) {
+    const source = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of source.matchAll(
+      /\bt\(\s*['"](games\.nurimisaki\.\w+)['"]/g,
+    )) {
+      used.add(key);
+    }
+  }
+  expect(used.size).toBe(67);
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(new Set(keys)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('涂岬');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Nurimisaki');
+  expect(readLocale('ja').data.translation[prefix + 'name']).toBe('ぬりみさき');
+  expect(readLocale('zh-TW').data.translation[prefix + 'name']).toBe('塗岬');
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    clue: ['value'],
+    progress: ['filled', 'total'],
+    range: ['first', 'last', 'total'],
+    recover: ['id'],
+  };
+  const kanjiLabels = {
+    easy: '初級',
+    medium: '中級',
+    hard: '上級',
+    score: '難易度',
+  };
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const first = all.indexOf(keys[0]);
+    expect(first, lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(keys);
+    expect(all.slice(first, first + keys.length), lang).toEqual(keys);
+    for (const key of keys) {
+      const suffix = key.slice(prefix.length);
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(variables[suffix] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+      if (lang === 'ja') {
+        if (kanjiLabels[suffix]) expect(text, label).toBe(kanjiLabels[suffix]);
+        else expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(/[涂连邻级难选戏币额开关盘键领奖进师确续录单请读复变页断试锁侧则无圆标视线长]/u);
+        if (['description', 'capes', 'sight', 'connection', 'blocks', 'keyboard'].includes(suffix))
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[涂数连邻横门进阶师难选择游戏币余额开关启请继续将确吗盘过标签页检线个复设奖领级红纹积试叠块满冲击无编辑变阅读对发销览点动仅该简单录体键总须两组锁闭从后并断与还档结机载认计时显换独侧则笔现边没条长圆视验]/u,
+        );
+      }
+    }
+  }
+});
