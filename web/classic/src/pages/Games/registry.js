@@ -89,6 +89,7 @@ export const GAME_PAGES = {
   ripple: lazy(() => import('./ripple')),
   shingoki: lazy(() => import('./shingoki')),
   nurimisaki: lazy(() => import('./nurimisaki')),
+  corral: lazy(() => import('./corral')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

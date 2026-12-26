@@ -282,6 +282,11 @@ export const getGameLevelNames = (t) => ({
     t('games.nurimisaki.medium'),
     t('games.nurimisaki.hard'),
   ],
+  corral: [
+    t('games.corral.easy'),
+    t('games.corral.medium'),
+    t('games.corral.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -413,6 +418,7 @@ export const GAME_ORDER = [
   'ripple',
   'shingoki',
   'nurimisaki',
+  'corral',
   'watersort',
   'onestroke',
   'triplematch',
@@ -541,6 +547,7 @@ export const GAME_SECTIONS = [
       'ripple',
       'shingoki',
       'nurimisaki',
+      'corral',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1143,6 +1150,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.nurimisaki.description'),
     score: 'level',
     scoreName: t('games.nurimisaki.score'),
+    isNew: true,
+  },
+  corral: {
+    kind: 'skill',
+    name: t('games.corral.name'),
+    description: t('games.corral.description'),
+    score: 'level',
+    scoreName: t('games.corral.score'),
     isNew: true,
   },
   watersort: {

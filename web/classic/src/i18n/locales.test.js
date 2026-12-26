@@ -10322,3 +10322,66 @@ test('CountryRoad translates the rulebook, controls, conflicts and receipts acro
     }
   }
 });
+
+test('Corral localizes the fence, sightlines and replay controls in all seven locales', () => {
+  const prefix = 'games.corral.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/corral/index.jsx',
+    'pages/Games/corral/CorralGame.jsx',
+    'pages/Games/corral/Board.jsx',
+  ]) {
+    const source = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of source.matchAll(/\bt\(\s*['"](games\.corral\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(65);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('围栏视线');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Corral');
+  expect(readLocale('ja').data.translation[prefix + 'name']).toBe('バッグ');
+  const variables = {
+    board: ['size', 'size'],
+    clueAt: ['col', 'row', 'value'],
+    horizontal: ['col', 'row', 'state'],
+    vertical: ['col', 'row', 'state'],
+    progress: ['satisfied', 'total'],
+    range: ['cols', 'rows'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+      } else if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(/[围栏视盘线边闭环难标键奖额币游戏规则过请题选红进这页储读]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[围栏视盘线边闭环难标键奖额币游戏规则过请题选红进这页储读个横点数邻见总两级门侧续开关连简师动应认时间]/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const suffix of ['description', 'loop', 'sight', 'example', 'tip']) {
+        const text = translation[prefix + suffix];
+        expect(text).toMatch(/\p{Script=Han}/u);
+        expect(text).toMatch(/\p{Script=Hiragana}/u);
+      }
+    }
+  }
+});

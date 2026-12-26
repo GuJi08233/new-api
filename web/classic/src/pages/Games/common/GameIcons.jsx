@@ -2147,6 +2147,41 @@ export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   </>
 ));
 
+export const CorralIcon = createGameIcon('CorralIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='0' y2='1'>
+        <stop stopColor='#61bfc3' />
+        <stop offset='1' stopColor='#fff3b0' />
+      </linearGradient>
+      <linearGradient id={id + 'cedar'} x2='.3' y2='1'>
+        <stop stopColor='#fff0ae' />
+        <stop offset='1' stopColor='#db833a' />
+      </linearGradient>
+      <clipPath id={id + 'field'}>
+        <rect x='1' y='1' width='30' height='30' rx='8' />
+      </clipPath>
+    </defs>
+    <g clipPath={`url(#${id}field)`}>
+      <path d='M1 1H31V21H1Z' fill={`url(#${id}sky)`} />
+      <circle cx='22' cy='8' r='4' fill='#fff3ae' />
+      <path d='M0 10Q11 8 32 21V32H0Z' fill='#76b75b' />
+      <path d='M0 23Q20 9 32 13V32H0Z' fill='#307654' />
+      <g stroke='#713d1b' strokeWidth='1.1' strokeLinejoin='round' fill={`url(#${id}cedar)`}>
+        <path d='M2 14L30 11V14L2 17ZM2 21L30 18V21L2 24Z' />
+        {[6, 16, 26].map((x, i) => (
+          <g key={x} transform={`translate(${x} ${i === 1 ? 1 : 0})`}>
+            <path d='M-2.3 26V11L0 8.5L2.3 11V26Z' />
+            <path d='M0 14h.1M0 21h.1' strokeLinecap='round' />
+          </g>
+        ))}
+      </g>
+      <path d='M2 29L1 23L5 27L8 24L9 28L12 26L13 30H21L25 25L24 29L30 24L31 32H1Z' fill='#a5d35f' />
+    </g>
+    <rect x='1' y='1' width='30' height='30' rx='8' stroke='#cae18d' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -5074,6 +5109,7 @@ export const BESPOKE_GAME_ICONS = {
   ripple: RippleIcon,
   shingoki: ShingokiIcon,
   nurimisaki: NurimisakiIcon,
+  corral: CorralIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
