@@ -93,6 +93,9 @@ type Save struct {
 	// 四象护阵首次定阵后才写入，旧版 23 存档缺省为空。
 	TribulationWard        *TribulationWardState `json:"tribulation_ward,omitempty"`
 	TribulationWardArchive []Receipt             `json:"tribulation_ward_archive,omitempty"`
+	// 九宫封印首次定印后才写入，道印在收据过期后保留。
+	TowerSeal        *TowerSealState `json:"tower_seal,omitempty"`
+	TowerSealArchive []Receipt       `json:"tower_seal_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -167,12 +170,13 @@ func ParseSave(data string) (*Save, error) {
 	if strings.TrimSpace(data) != "" {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
-			if strings.Contains(data, "tribulation_ward") {
+			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) {
 				return nil, ErrStaleState
 			}
 			var fieldErr *json.UnmarshalTypeError
 			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
 				strings.Contains(fieldErr.Field, "tribulation_ward") ||
+				strings.Contains(fieldErr.Field, "tower_seal") ||
 				strings.Contains(fieldErr.Field, "forge_temper") ||
 				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "relic_dig") ||
@@ -214,6 +218,9 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.TribulationWard != nil || save.TribulationWardArchive != nil || strings.Contains(data, "tribulation_ward")) && !save.validWardEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.TowerSeal != nil || save.TowerSealArchive != nil || hasTowerSealKey(data)) && !save.validTowerSealEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

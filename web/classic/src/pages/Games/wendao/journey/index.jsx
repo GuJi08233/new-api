@@ -75,6 +75,7 @@ import RelicDigCard, { validRelicView } from './RelicDigCard';
 import StepsPanel from './StepsPanel';
 import StoryDialog from './StoryDialog';
 import TowerPanel from './TowerPanel';
+import { dailyPuzzleApi } from '../dailyPuzzleApi';
 import { towerProgress } from './tower_advisor';
 import TrialsPanel from './TrialsPanel';
 import {
@@ -1321,6 +1322,7 @@ const JourneyPage = () => {
             onClose={() => setSubSheet(null)}
           >
             <TowerPanel
+              sealApi={isActive ? dailyPuzzleApi : undefined}
               info={info}
               hero={gearHero}
               busy={busy}

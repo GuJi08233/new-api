@@ -1,0 +1,199 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
+
+const dayMs = 86400000;
+
+// 四象与九宫共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+export function useDailySeal(
+  { userId, get, post, onRefresh, pending, confirmed },
+  puzzle,
+  retry,
+) {
+  const { t } = useTranslation();
+  const [view, setView] = useState(() =>
+    confirmed.current?.done
+      ? confirmed.current
+      : (confirmed.current?.history ?? null),
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [expired, setExpired] = useState(false);
+  const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / dayMs));
+  const session = useRef(null);
+  const expiredDay = useRef('');
+
+  useLayoutEffect(() => {
+    if (expired) return;
+    const abort = new AbortController();
+    const { signal } = abort;
+    const config = { signal, timeout: 15000 };
+    const expires = (epoch + 1) * dayMs;
+    const path = '/api/game/wendao/' + puzzle.slug;
+    const channel = 'wendao:' + puzzle.slug + ':' + userId;
+    let locked = false;
+    let reread = false;
+    const expire = () => {
+      abort.abort();
+      pending.current = '';
+      confirmed.current = null;
+      setView(null);
+      setExpired(true);
+    };
+    // storage 通知可能晚于点击或回包，读写及刷新主角前均核对账号和 UTC 日。
+    const active = (response) => {
+      if (signal.aborted) return false;
+      if (response?.auth || readGameStorage('user').value?.id !== userId) {
+        expire();
+        return false;
+      }
+      const now = Date.now();
+      if (now >= expires) {
+        abort.abort();
+        // 客户端可能比服务器先过 UTC 零点。保留昨日战报，但不能重新开放旧盘。
+        const last = confirmed.current?.day;
+        if (last && last < new Date(now).toISOString().slice(0, 10)) {
+          expiredDay.current = last;
+        }
+        setView((prev) => (prev?.done ? prev : (prev?.history ?? null)));
+        setEpoch(Math.floor(now / dayMs));
+        return false;
+      }
+      return true;
+    };
+
+    const run = async (moves) => {
+      if (!active()) return;
+      if (locked) {
+        if (!moves) reread = true;
+        return;
+      }
+      const start = confirmed.current;
+      if (moves && (!start || start.done || start.full)) return;
+      locked = true;
+      setLoading(true);
+      setError('');
+      try {
+        let next;
+        if (moves) {
+          pending.current = start.day;
+          // 相同手顺的重试保留原编号。未知结果只做 GET 校准，不自动重发。
+          const body = puzzle.request(start.day, moves);
+          try {
+            const response = await post(path + '/settle', body, config);
+            if (!active(response)) return;
+            const result = response?.data?.[puzzle.result];
+            if (
+              puzzle.validate(result, start) &&
+              result.done &&
+              result.day === start.day &&
+              result.steps === moves.length &&
+              result.final.join() === puzzle.replay(start.initial, moves).join()
+            ) {
+              next = result;
+            }
+          } catch (error) {
+            if (!active()) return;
+            if (error?.response?.status === 401) return expire();
+            // 读回服务端已签收的战报。
+          }
+        }
+        if (!active()) return;
+        if (!next) {
+          const response = await get(path, t, config);
+          if (!active(response)) return;
+          next = response?.data;
+          if (!puzzle.validate(next, start) || next.day <= expiredDay.current) {
+            setError(retry);
+            return;
+          }
+          if (moves && next.day === start.day && !next.done && !next.full) {
+            setError(retry);
+          }
+        }
+        confirmed.current = next;
+        setView(next);
+        if (moves && next.done && userId) writeGameStorage(channel, next.day);
+        // 另一标签页可能在本页休眠跨日时结算，按道印增量判断是否需要同步主角。
+        if (start && next.solves > start.solves) pending.current = start.day;
+        if (pending.current && (next.done || next.day > pending.current)) {
+          const ok = await onRefresh?.({ signal, isCurrent: active });
+          if (!active(ok)) return;
+          if (ok === false) setError(t('同步失败，请重试'));
+          else pending.current = '';
+        }
+      } catch (error) {
+        if (!active()) return;
+        if (error?.response?.status === 401) return expire();
+        setError(retry);
+      } finally {
+        if (!signal.aborted) {
+          locked = false;
+          setLoading(false);
+          if (reread) {
+            reread = false;
+            void run();
+          }
+        }
+      }
+    };
+    const refresh = () => void run();
+    const onStorage = (event) => {
+      if (event.key === channel) refresh();
+      if (event.key === 'user' || event.key === null) active();
+    };
+    let timer;
+    const rollover = () => {
+      const remaining = expires - Date.now();
+      if (remaining > 0) timer = setTimeout(rollover, remaining);
+      else active();
+    };
+    rollover();
+    session.current = run;
+    refresh();
+    globalThis.window?.addEventListener?.('storage', onStorage);
+    globalThis.window?.addEventListener?.('online', refresh);
+    globalThis.document?.addEventListener?.('visibilitychange', active);
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+      session.current = null;
+      globalThis.window?.removeEventListener?.('storage', onStorage);
+      globalThis.window?.removeEventListener?.('online', refresh);
+      globalThis.document?.removeEventListener?.('visibilitychange', active);
+    };
+  }, [
+    epoch,
+    expired,
+    get,
+    post,
+    onRefresh,
+    pending,
+    confirmed,
+    t,
+    userId,
+    puzzle,
+    retry,
+  ]);
+
+  return { view, loading, error, expired, session };
+}

@@ -82,6 +82,8 @@ import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
 import BeastLureCard from './cave/BeastLureCard';
 import TribulationWardCard from './journey/TribulationWardCard';
+import TowerSealCard from './journey/TowerSealCard';
+import * as towerSeal from './journey/tower_seal';
 import TribulationPanel from './journey/TribulationPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
@@ -4034,6 +4036,78 @@ test('镇魔顾问折叠零派生，父级心跳零重绘，仅战况、出击�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('九宫封印折叠零派生与请求，展开选牌后每秒心跳不重绘或重新读盘', async () => {
+  const clock = testClock();
+  const render = spyOn(TowerSealCard, 'type');
+  const derive = spyOn(towerSeal, 'replayTowerSeal');
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2026-12-25',
+        initial: [1, 8, 3, 6, 7, 5, 4, 9, 2],
+        par: 3,
+        done: false,
+        solves: 0,
+        milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+      },
+    };
+  };
+  function Tower() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <TowerSealCard get={get} post={noOp} onRefresh={noOp} busy={false} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Tower />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'wd-tseal-toggle' });
+    for (const open of [false, true]) {
+      if (open) {
+        await act(async () => toggle.props.onClick());
+        act(() => tree.root.findByProps({ 'data-cell': 0 }).props.onClick());
+      }
+      const cells = tree.root.findAll((node) => node.props['data-cell'] != null);
+      expect(cells).toHaveLength(open ? 9 : 0);
+      if (open) expect(cells[0].props['aria-pressed']).toBe(true);
+      if (open) expect(derive).toHaveBeenCalled();
+      else expect(derive).not.toHaveBeenCalled();
+      derive.mockClear();
+      const before = cells.map((node) => node.props);
+      const header = toggle.props;
+      expect(clock.listeners.size).toBe(1);
+      render.mockClear();
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).not.toHaveBeenCalled();
+      expect(toggle.props).toBe(header);
+      cells.forEach((cell, i) => expect(cell.props).toBe(before[i]));
+      expect(reads).toBe(open ? 1 : 0);
+    }
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

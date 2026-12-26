@@ -32,7 +32,7 @@ import {
 } from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../context/User';
-import { API as gameClient } from '../../../helpers';
+import { dailyPuzzleApi } from './dailyPuzzleApi';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
   gameGet,
@@ -57,18 +57,6 @@ import {
 } from './store';
 import '../sect/sect.css';
 import './journey/journey.css';
-
-// 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
-const dailyPuzzleApi = {
-  get: gameGet,
-  async post(url, body, config) {
-    const { data } = await gameClient.post(url, body, {
-      ...config,
-      skipErrorHandler: true,
-    });
-    return data.success ? { data: data.data } : { error: data.message };
-  },
-};
 
 const Cave = React.lazy(() => import('./cave/Cave'));
 
@@ -127,7 +115,8 @@ export const CaveStage = () => {
   const fortuneUsed = heroState.hero?.fortune_tree?.used;
   const graft = useMemo(
     () => ({
-      ...dailyPuzzleApi,
+      get: gameGet,
+      post: dailyPuzzleApi.post,
       onRefresh: syncTravelHero,
     }),
     [syncTravelHero],

@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
-import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
+import { useDailySeal } from './useDailySeal';
 import {
   replayWard,
   sealTargets,
@@ -30,8 +30,17 @@ import {
 } from './tribulation_ward';
 import './tribulation_ward.css';
 
-const path = '/api/game/wendao/tribulation-ward';
-const dayMs = 86400000;
+const ward = {
+  slug: 'tribulation-ward',
+  result: 'tribulation_ward_result',
+  replay: replayWard,
+  validate: validWardView,
+  request: (day, moves) => ({
+    request_id: 'ward:' + day + ':' + moves.join(''),
+    expected_day: day,
+    moves,
+  }),
+};
 const trigrams = ['111', '000', '001', '110'];
 const emblems = [
   'M5 5l6 4 6-6-1 6 5 3-3 1 1 5-6 3-6-4 4-3-4-2-4 2 3-5zM13 11l2 1M8 18l-4 2',
@@ -245,149 +254,14 @@ function WardReport({ view, tiers }) {
   );
 }
 
-function WardSession({
-  userId,
-  get,
-  post,
-  onRefresh,
-  busy,
-  pending,
-  confirmed,
-}) {
+function WardSession(props) {
   const { t } = useTranslation();
-  const [view, setView] = useState(() =>
-    confirmed.current?.done ? confirmed.current : null,
+  const { busy, confirmed } = props;
+  const { view, loading, error, expired, session } = useDailySeal(
+    props,
+    ward,
+    t('games.wendao.tribulationWard.retry'),
   );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [expired, setExpired] = useState(false);
-  const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / dayMs));
-  const session = useRef(null);
-
-  useLayoutEffect(() => {
-    if (expired) return;
-    const abort = new AbortController();
-    const { signal } = abort;
-    const config = { signal, timeout: 15000 };
-    const expires = (epoch + 1) * dayMs;
-    const channel = 'wendao:tribulation-ward:' + userId;
-    let locked = false;
-    let reread = false;
-    // storage 通知可能晚于点击或回包，读写及刷新主角前均核对账号和 UTC 日。
-    const active = () => {
-      if (signal.aborted) return false;
-      if (readGameStorage('user').value?.id !== userId) {
-        abort.abort();
-        pending.current = '';
-        confirmed.current = null;
-        setExpired(true);
-        return false;
-      }
-      if (Date.now() >= expires) {
-        abort.abort();
-        setView((prev) => (prev?.done ? prev : null));
-        setEpoch(Math.floor(Date.now() / dayMs));
-        return false;
-      }
-      return true;
-    };
-
-    const run = async (moves) => {
-      if (!active()) return;
-      if (locked) {
-        if (!moves) reread = true;
-        return;
-      }
-      const start = confirmed.current;
-      if (moves && (!start || start.done || start.full)) return;
-      locked = true;
-      setLoading(true);
-      setError('');
-      try {
-        let next;
-        if (moves) {
-          pending.current = start.day;
-          // 相同手顺的重试保留原编号。未知结果只做 GET 校准，不自动重发。
-          const body = {
-            request_id: 'ward:' + start.day + ':' + moves.join(''),
-            expected_day: start.day,
-            moves,
-          };
-          try {
-            const response = await post(path + '/settle', body, config);
-            if (!active()) return;
-            const result = response?.data?.tribulation_ward_result;
-            if (
-              validWardView(result, start) &&
-              result.done &&
-              result.day === start.day &&
-              result.steps === moves.length &&
-              result.final.join() === replayWard(start.initial, moves).join()
-            ) {
-              next = result;
-            }
-          } catch {
-            // 读回服务端已签收的战报。
-          }
-        }
-        if (!active()) return;
-        if (!next) {
-          const response = await get(path, t, config);
-          if (!active()) return;
-          next = response?.data;
-          if (!validWardView(next, start)) {
-            setError(t('games.wendao.tribulationWard.retry'));
-            return;
-          }
-          if (moves && next.day === start.day && !next.done && !next.full) {
-            setError(t('games.wendao.tribulationWard.retry'));
-          }
-        }
-        confirmed.current = next;
-        setView(next);
-        if (moves && next.done && userId) writeGameStorage(channel, next.day);
-        // 另一标签页可能在本页休眠跨日时定阵，按道印增量判断是否需要同步主角。
-        if (start && next.solves > start.solves) pending.current = start.day;
-        if (pending.current && (next.done || next.day > pending.current)) {
-          const ok = await onRefresh?.({ signal });
-          if (!active()) return;
-          if (ok === false) setError(t('同步失败，请重试'));
-          else pending.current = '';
-        }
-      } catch {
-        if (active()) setError(t('games.wendao.tribulationWard.retry'));
-      } finally {
-        if (!signal.aborted) {
-          locked = false;
-          setLoading(false);
-          if (reread) {
-            reread = false;
-            void run();
-          }
-        }
-      }
-    };
-    const refresh = () => void run();
-    const onStorage = (event) => {
-      if (event.key === channel) refresh();
-      if (event.key === 'user' || event.key === null) active();
-    };
-    const timer = setTimeout(active, Math.max(0, expires - Date.now()));
-    session.current = run;
-    refresh();
-    globalThis.window?.addEventListener?.('storage', onStorage);
-    globalThis.window?.addEventListener?.('online', refresh);
-    globalThis.document?.addEventListener?.('visibilitychange', active);
-    return () => {
-      abort.abort();
-      clearTimeout(timer);
-      session.current = null;
-      globalThis.window?.removeEventListener?.('storage', onStorage);
-      globalThis.window?.removeEventListener?.('online', refresh);
-      globalThis.document?.removeEventListener?.('visibilitychange', active);
-    };
-  }, [epoch, expired, get, post, onRefresh, pending, confirmed, t, userId]);
-
   if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
   const gates = [
     t('games.wendao.tribulationWard.dragon'),

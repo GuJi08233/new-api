@@ -735,6 +735,60 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
     expect(latest.worldState.loading).toBe(false);
   });
 
+  test('封印同步排队和回包时复核账号，拒绝迟到的资源与 401', async () => {
+    const hero = { now: 1700000000, exp: 7, tower: { floor: 5 } };
+    getHandler = (url) =>
+      url === '/api/game/wendao' ? ok(DEFAULT_INFO) : ok({ hero });
+    postHandler = () => ok(DEFAULT_AGENDA);
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoStoreProvider>
+              <CaptureStore />
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
+    });
+    const read = deferred();
+    const get = mock(() => read.promise);
+    getHandler = get;
+    let current = true;
+    let auth;
+    const options = {
+      signal: new AbortController().signal,
+      isCurrent: (response) => {
+        auth = response?.auth;
+        return current && !auth;
+      },
+    };
+    await act(async () => {
+      const first = latest.syncTravelHero(options);
+      const queued = latest.syncTravelHero(options);
+      current = false;
+      read.resolve(await ok({ hero: { exp: 99 }, res: { stone: 100 } }));
+      expect(await first).toBe(false);
+      expect(await queued).toBe(false);
+    });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(latest.heroState.hero).toEqual(hero);
+    expect(latest.heroState.res).toBeNull();
+    current = true;
+    getHandler = async () => {
+      throw Object.assign(new Error('unauthorized'), {
+        response: { status: 401 },
+      });
+    };
+    await act(async () => {
+      expect(await latest.syncTravelHero(options)).toBe(false);
+    });
+    expect(auth).toBe(true);
+    expect(latest.heroState.loading).toBe(false);
+    expect(latest.worldState.loading).toBe(false);
+    expect(latest.heroState.hero).toEqual(hero);
+  });
+
   test('启动取完整主角，后续待办同步只合并世界摘要并清除结束的活动', async () => {
     const travel = '/api/game/wendao/travel';
     const gets = [];

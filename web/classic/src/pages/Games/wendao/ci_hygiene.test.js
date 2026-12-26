@@ -539,6 +539,12 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/TribulationWardCard.jsx',
     'wendao/journey/tribulation_ward.js',
     'wendao/journey/tribulation_ward.test.jsx',
+    'wendao/journey/TowerSealCard.jsx',
+    'wendao/journey/tower_seal.js',
+    'wendao/journey/tower_seal.test.jsx',
+    'wendao/journey/seal_view.js',
+    'wendao/journey/useDailySeal.js',
+    'wendao/dailyPuzzleApi.js',
     'wendao/doufa/BuildGuidePanel.jsx',
     'wendao/doufa/BeastSynergyGuide.jsx',
     'wendao/doufa/beast_synergy.js',
@@ -712,6 +718,7 @@ test.each([
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['wendao/journey', 'TribulationWardCard', 'tribulation_ward', '.wd-ward'],
+  ['wendao/journey', 'TowerSealCard', 'tower_seal', '.wd-tseal'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
   ['wendao/journey', 'RelicDigCard', 'relic_dig', '.wd-relic'],
   ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
@@ -728,9 +735,15 @@ test.each([
       'heart_lamp',
       'beast_lure',
       'tribulation_ward',
+      'tower_seal',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (name === 'tribulation_ward') files.push(name + '.js');
+    if (name === 'tribulation_ward' || name === 'tower_seal') {
+      files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
+    }
+    if (name === 'tower_seal') {
+      files.push('../dailyPuzzleApi.js', 'tower.test.jsx');
+    }
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
       if (strict) expect(code).not.toContain('WendaoClockContext');

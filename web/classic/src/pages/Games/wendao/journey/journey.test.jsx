@@ -2367,5 +2367,10 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(
       rendered.root.findAllByProps({ 'data-testid': 'tower-panel' }),
     ).toHaveLength(1);
+    expect(
+      rendered.root.findByProps({ className: 'wd-tseal-toggle' }).props[
+        'aria-expanded'
+      ],
+    ).toBe(false);
   });
 });

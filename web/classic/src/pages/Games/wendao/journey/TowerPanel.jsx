@@ -48,6 +48,7 @@ import TeamPicker, { readyTeam } from './TeamPicker';
 import TowerClimbAdvisor from './TowerClimbAdvisor';
 import { towerProgress, towerScale } from './tower_advisor';
 import TowerIntelPanel from './TowerIntelPanel';
+import TowerSealCard from './TowerSealCard';
 
 const nonnegative = (n) => Number.isSafeInteger(n) && n >= 0;
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
@@ -98,6 +99,7 @@ const TowerPanel = ({
   hero,
   now,
   busy,
+  sealApi,
   onChallenge,
   onJump,
   act,
@@ -167,6 +169,15 @@ const TowerPanel = ({
     if (expired && !pending) onRefresh?.();
   }, [expired, pending, onRefresh]);
 
+  const seal = (
+    <TowerSealCard
+      get={sealApi?.get}
+      post={sealApi?.post}
+      onRefresh={onRefresh}
+      busy={pending}
+    />
+  );
+
   if (status === 'locked') {
     return (
       <section className='jn-detail jn-steps-locked' data-testid='tower-locked'>
@@ -186,6 +197,7 @@ const TowerPanel = ({
               : 10,
           })}
         </p>
+        {seal}
       </section>
     );
   }
@@ -362,6 +374,8 @@ const TowerPanel = ({
           </div>
         </section>
       )}
+
+      {seal}
 
       {current && <TowerIntelPanel tower={tower} busy={pending} act={act} />}
 

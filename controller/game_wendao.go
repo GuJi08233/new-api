@@ -270,6 +270,8 @@ func init() {
 			group.POST("/beast-lure/settle", middleware.GameActionRateLimit("wendao-beast-lure"), actBeastLure(true))
 			group.GET("/tribulation-ward", middleware.GamePollRateLimit("wendao-tribulation-ward-view"), getTribulationWard)
 			group.POST("/tribulation-ward/settle", middleware.GameActionRateLimit("wendao-tribulation-ward"), settleTribulationWard)
+			group.GET("/tower-seal", middleware.GamePollRateLimit("wendao-tower-seal-view"), getTowerSeal)
+			group.POST("/tower-seal/settle", middleware.GameActionRateLimit("wendao-tower-seal"), settleTowerSeal)
 			group.GET("/heart-lamp", middleware.GamePollRateLimit("wendao-heart-lamp-view"), getHeartLamp)
 			group.POST("/heart-lamp/probe", middleware.GameActionRateLimit("wendao-heart-lamp-probe"), actHeartLamp("probe"))
 			group.POST("/heart-lamp/settle", middleware.GameActionRateLimit("wendao-heart-lamp-settle"), actHeartLamp("settle"))

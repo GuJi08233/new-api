@@ -28,6 +28,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getUserIdFromLocalStorage } from '../../../helpers/utils';
 import { gameGet, gamePost } from '../common/api';
+import { dailyPuzzleApi } from './dailyPuzzleApi';
 import { announceWin, celebrate } from '../common/effects';
 import { isGameOverlayOpen } from '../common/gameKeys';
 import { readGameStorage, writeGameStorage } from '../common/gameStorage';
@@ -546,7 +547,9 @@ export const WendaoStoreProvider = ({
       // 首次加载和操作失败后的校准需要完整主角，后续心跳只刷新动态字段。
       const summary = options?.summary && latestHeroRef.current != null;
       const signal = options?.signal;
-      if (signal?.aborted) return Promise.resolve(false);
+      const isCurrent = options?.isCurrent;
+      if (signal?.aborted || isCurrent?.() === false)
+        return Promise.resolve(false);
       const pending = inFlightRef.current.travel;
       if (pending) {
         // 带取消信号的读盘必须晚于写请求，不能复用写入前的心跳，也不能让取消影响其他面板。
@@ -575,9 +578,13 @@ export const WendaoStoreProvider = ({
       );
 
       const url = '/api/game/wendao/travel' + (summary ? '?summary=1' : '');
-      const promise = gameGet(url, t, signal ? { signal } : undefined)
+      // 封印战报后的读回也受原账号和 UTC 日约束，包括排队等待心跳后的请求。
+      const request = isCurrent
+        ? dailyPuzzleApi.get(url, t, { signal, timeout: 15000 })
+        : gameGet(url, t, signal ? { signal } : undefined);
+      const promise = request
         .then((response) => {
-          if (signal?.aborted) {
+          if (signal?.aborted || isCurrent?.(response) === false) {
             setHeroState((prev) => ({ ...prev, loading: false }));
             setWorldState((prev) => ({ ...prev, loading: false }));
             return false;

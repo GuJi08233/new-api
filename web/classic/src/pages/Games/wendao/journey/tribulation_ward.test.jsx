@@ -448,3 +448,21 @@ test('休眠跨日后另一标签页已定阵，角色校准失败时保留战�
   expect(content()).toContain('2026-12-26 战报');
   expect(post).not.toHaveBeenCalled();
 });
+
+test('四象定阵收到 401 立即失效，不再补读或同步主角', async () => {
+  const get = mock(async () => ({ data: initial }));
+  const post = mock(async () => {
+    throw Object.assign(new Error('unauthorized'), {
+      response: { status: 401 },
+    });
+  });
+  const onRefresh = mock();
+  await render({ get, post, onRefresh });
+  await click(submit());
+  await click(submit());
+  expect(content()).toContain('登录已过期，请重新登录');
+  expect(post.mock.calls[0][2].signal.aborted).toBe(true);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  expect(tree.root.findAllByType('button')).toHaveLength(1);
+});
