@@ -167,6 +167,11 @@ export const getGameLevelNames = (t) => ({
     t('games.masyu.medium'),
     t('games.masyu.hard'),
   ],
+  yajilin: [
+    t('games.yajilin.easy'),
+    t('games.yajilin.medium'),
+    t('games.yajilin.hard'),
+  ],
   galaxies: [
     t('games.galaxies.easy'),
     t('games.galaxies.medium'),
@@ -310,6 +315,7 @@ export const GAME_ORDER = [
   'dominosa',
   'magnets',
   'masyu',
+  'yajilin',
   'galaxies',
   'fillomino',
   'slant',
@@ -422,6 +428,7 @@ export const GAME_SECTIONS = [
       'dominosa',
       'magnets',
       'masyu',
+      'yajilin',
       'galaxies',
       'fillomino',
       'slant',
@@ -847,6 +854,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.masyu.description'),
     score: 'level',
     scoreName: t('难度'),
+    isNew: true,
+  },
+  yajilin: {
+    kind: 'skill',
+    name: t('games.yajilin.name'),
+    description: t('games.yajilin.description'),
+    score: 'level',
+    scoreName: t('games.yajilin.score'),
     isNew: true,
   },
   galaxies: {

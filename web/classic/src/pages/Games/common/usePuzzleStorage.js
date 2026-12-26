@@ -278,9 +278,19 @@ export function usePuzzleStorage(
     store,
     beginReplay: (payload, recovering) => {
       const submittedDraft = scope.unsaved ?? scope.snapshot;
+      const id = payload?.session_id;
+      // Capture the record the player chose before waiting for a Web Lock.
+      // An in-memory attempt has no claim on a later copy on disk, even
+      // when another tab submitted exactly the same solution.
+      const strict = strictPuzzle(game);
+      const expected =
+        !strict || !recovering || scope.memoryReplay === id
+          ? null
+          : scope.active === id
+            ? scope.activeReplayRaw
+            : JSON.stringify(pending.find((r) => r.sessionId === id));
       return persist(() => {
         if (!unchanged() || !validReplay(payload)) return null;
-        const id = payload.session_id;
         const replayKey = prefix + id;
         const before = read(replayKey, PUZZLE_STORAGE_LIMIT);
         const other = before.value?.payload;
@@ -289,18 +299,10 @@ export function usePuzzleStorage(
         // lock was granted. A failed local write is the only exception.
         const missing =
           recovering && before.ok && scope.memoryReplay !== id && !present;
-        // A pending button may have waited for a lock while the same
-        // answer was re-saved. Its timestamps belong to that new attempt.
-        let replaced = false;
-        if (strictPuzzle(game) && recovering && scope.memoryReplay !== id) {
-          const expected =
-            scope.active === id
-              ? scope.activeReplayRaw
-              : JSON.stringify(pending.find((r) => r.sessionId === id));
-          replaced =
-            before.error instanceof SyntaxError ||
-            (before.ok && expected != null && expected !== before.raw);
-        }
+        const replaced =
+          strict &&
+          ((recovering && before.error instanceof SyntaxError) ||
+            (before.ok && expected !== before.raw));
         // Both payloads have passed the game's strict, bounded schema.
         // Compare every field independently of JSON property order.
         const conflict =

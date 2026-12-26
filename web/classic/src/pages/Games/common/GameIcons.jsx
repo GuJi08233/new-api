@@ -876,6 +876,24 @@ export const AkariIcon = createGameIcon('AkariIcon', (id) => (
   </>
 ));
 
+// 箭林回路：竹简上的墨块、青玉回路与朱红矢羽。
+export const YajilinIcon = createGameIcon('YajilinIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}bamboo`} x2='.4' y2='1'>
+        <stop stopColor='#fff1bc' />
+        <stop offset='1' stopColor='#d8a55c' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='6' fill={`url(#${id}bamboo)`} stroke='#916236' />
+    <path d='M9 2v28M16 2v28M23 2v28' stroke='#a6753a' opacity='.32' />
+    <path d='M8 8h8v8h8v8H8Z' stroke='#146453' strokeWidth='3' strokeLinejoin='round' />
+    <rect x='11.5' y='17' width='5' height='5' rx='1' fill='#192a2d' />
+    <path d='M19 13 29 3m-7 1 7-1-1 7M22 10l-3-1m3 1 1 3' stroke='#bd3924' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+    <path d='M4 17Q-1 11 4 6Q6 10 4 17M25 29Q29 22 32 21Q32 28 25 29' fill='#619254' />
+  </>
+));
+
 // 珍珠项链：鎏金细线在黑珠处转弯，沿白珠直穿。
 export const MasyuIcon = createGameIcon('MasyuIcon', (id) => (
   <>
@@ -4646,6 +4664,7 @@ export const BESPOKE_GAME_ICONS = {
   dominosa: DominosaIcon,
   magnets: MagnetsIcon,
   masyu: MasyuIcon,
+  yajilin: YajilinIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,

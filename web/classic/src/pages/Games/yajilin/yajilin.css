@@ -1,0 +1,522 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.yajilin-page {
+  --gold: #f6d38a;
+  --paper: #fff2d4;
+  --jade: #90e7be;
+  --muted: #bfcec3;
+  --line: #d7ddab38;
+  --rose: #ffa295;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  color: var(--paper);
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 18% 0%, #29564688, transparent 64%),
+    repeating-linear-gradient(100deg, #4467580c 0 9px, transparent 11px 56px),
+    #0e211d;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.is-game-viewport .yajilin-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.yajilin-page *,
+.yajilin-page *::before,
+.yajilin-page *::after {
+  box-sizing: border-box;
+}
+.yajilin-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.yajilin-page p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.yajilin-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.yajilin-page button {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #d7e4b50c;
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s;
+}
+.yajilin-page button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.yajilin-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: #65d89422;
+  border-color: var(--jade);
+  box-shadow: inset 0 0 20px #7bc28515;
+}
+.yajilin-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.yajilin-page button.yajilin-primary {
+  min-height: 50px;
+  min-width: min(192px, 100%);
+  background: linear-gradient(110deg, #eac078, #ffe1a7 58%, #f3c085);
+  color: #332312;
+  border-color: #ffe0a4;
+  font-size: 16px;
+  box-shadow: 0 5px 22px #140e0626;
+}
+.yajilin-page svg {
+  flex-shrink: 0;
+}
+.yajilin-page [role='alert'] {
+  color: var(--rose);
+}
+.yajilin-page > p,
+.yajilin-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.yajilin-bar,
+.yajilin-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.yajilin-bar,
+.yajilin-brand,
+.yajilin-bar span,
+.yajilin-page :is(h2, h3),
+.yajilin-tools,
+.yajilin-actions,
+.yajilin-nav,
+.yajilin-round,
+.yajilin-status,
+.yajilin-best {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.yajilin-bar {
+  min-height: 72px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.yajilin-brand {
+  color: var(--paper);
+  font-size: 17px;
+  font-weight: 700;
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+.yajilin-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.yajilin-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.yajilin-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.yajilin-side {
+  display: grid;
+  gap: 14px;
+}
+.yajilin-content :is(main, aside) {
+  min-width: 0;
+}
+.yajilin-stage,
+.yajilin-side section,
+.yajilin-pending {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(140deg, #203e34, #142d27);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 16px 44px #040e0b22;
+}
+.yajilin-side section,
+.yajilin-pending {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+}
+.yajilin-side h2,
+.yajilin-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.yajilin-side h3,
+.yajilin-best {
+  font-size: 14px;
+}
+.yajilin-best {
+  justify-content: space-between;
+}
+.yajilin-tip {
+  padding: 12px 14px;
+  border-left: 3px solid var(--jade);
+  background: #8be5ab0d;
+  border-radius: 0 8px 8px 0;
+}
+.yajilin-tip h3 {
+  color: var(--jade);
+  margin-bottom: 6px;
+}
+.yajilin-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #2d544099, transparent 69%), #162f29;
+}
+.yajilin-intro {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 25%, #93ab5a35, transparent 54%),
+    linear-gradient(170deg, #234e3d, #142f28 80%);
+  overflow: hidden;
+}
+.yajilin-intro::before,
+.yajilin-intro::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 50px;
+  height: 130%;
+  top: -10%;
+  transform: rotate(11deg);
+  left: 4%;
+  opacity: 0.13;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 111px,
+      #adc477 112px 115px,
+      transparent 116px 122px
+    ),
+    linear-gradient(90deg, #779649, #cfdf8f 50%, #618343);
+  box-shadow: 64px 80px 0 -9px #90b86a55;
+}
+.yajilin-intro::after {
+  left: auto;
+  right: 2%;
+  transform: rotate(-16deg) scaleX(-1);
+}
+.yajilin-intro-art {
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  background: #123a2e;
+  border: 1px solid #efd1957d;
+  box-shadow:
+    0 0 0 6px #b3c15c14,
+    0 0 0 7px #ffd69333,
+    0 0 60px #7cd9a630;
+  margin: 10px auto;
+}
+.yajilin-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.yajilin-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.yajilin-levels {
+  width: min(100%, 430px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.yajilin-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+}
+.yajilin-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.yajilin-actions,
+.yajilin-nav,
+.yajilin-tools,
+.yajilin-win h2 {
+  justify-content: center;
+}
+.yajilin-actions p,
+.yajilin-nav span {
+  width: 100%;
+}
+.yajilin-round,
+.yajilin-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.yajilin-round strong {
+  color: var(--gold);
+}
+.yajilin-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.yajilin-status {
+  margin: 6px auto 18px;
+  color: var(--muted);
+}
+.yajilin-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  transform: rotate(45deg);
+  margin-right: 8px;
+}
+.yajilin-status[data-state='good'],
+.yajilin-win {
+  color: var(--jade);
+}
+.yajilin-status[data-state='bad'] {
+  color: var(--rose);
+}
+.yajilin-win {
+  margin-bottom: 18px;
+}
+.yajilin-win h2 {
+  font-size: 21px;
+}
+.yajilin-nav {
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.yajilin-nav button {
+  padding: 0 9px;
+}
+.yajilin-paper {
+  max-width: 530px;
+  margin-inline: auto;
+}
+.yajilin-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cells), 1fr);
+  grid-template-rows: repeat(var(--cells), 1fr);
+  width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  position: relative;
+  background:
+    linear-gradient(90deg, #ae762715, #fff1ad26 18%, transparent 75%, #ae762718)
+      0 0 / calc(100% / var(--cells)) 100%,
+    repeating-linear-gradient(90deg, #75451907 0 1px, transparent 1px 5px),
+    linear-gradient(140deg, #ffefca, #edd19e);
+  box-shadow:
+    0 0 0 2px #805d30,
+    0 0 0 5px #d5b06a,
+    0 0 0 6px #694720,
+    0 10px 32px #061a165e;
+  border-radius: 4px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.yajilin-board .yajilin-cell {
+  grid-template: 100% / 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+  color: #036451;
+  touch-action: none;
+  box-shadow: inset 0 0 0 0.6px #956e3b80;
+  transition: none;
+}
+.yajilin-board .yajilin-cell:disabled {
+  opacity: 1;
+}
+.yajilin-board .yajilin-cell:focus-visible {
+  outline: 3px solid #a65913;
+  outline-offset: -3px;
+  z-index: 1;
+}
+.yajilin-cell svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+.yajilin-cell[data-kind='clue'] {
+  background: #c0bfb4;
+  color: #283438;
+  cursor: default;
+  box-shadow: inset 0 0 0 1px #635c527d;
+}
+.yajilin-cell[data-status='met'] {
+  color: #0f5449;
+  background: #bec8bc;
+}
+.yajilin-cell[data-kind='black'] span {
+  width: 85%;
+  aspect-ratio: 1;
+  background: linear-gradient(150deg, #283637, #0b1215 80%);
+  border-radius: 12%;
+  box-shadow: inset 0 1px 2px #0009;
+  pointer-events: none;
+}
+.yajilin-cell[data-status='conflict'] {
+  color: #a11713;
+  background: #ffb89a;
+  box-shadow: inset 0 0 0 2px #b1281c;
+}
+.yajilin-cell[data-status='conflict'] span {
+  background: #771c1a;
+}
+.yajilin-tools {
+  margin: 20px auto 10px;
+}
+.yajilin-stage > .yajilin-primary {
+  margin-top: 8px;
+}
+@media (hover: hover) {
+  .yajilin-page button:enabled:not(.yajilin-cell):hover,
+  .yajilin-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .yajilin-page button.yajilin-primary:enabled:hover {
+    box-shadow: 0 0 22px #e5b46460;
+    color: #251d12;
+    border-color: #ffdf9c;
+  }
+  .yajilin-cell[data-kind='open']:enabled:not([data-status]):hover {
+    background: #ffffcd99;
+  }
+}
+@media (max-width: 980px) {
+  .yajilin-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .yajilin-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .yajilin-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .yajilin-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yajilin-brand {
+    display: none;
+  }
+  .yajilin-content,
+  .yajilin-bar {
+    padding-inline: 10px;
+  }
+  .yajilin-bar {
+    min-height: 56px;
+  }
+  .yajilin-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .yajilin-stage {
+    padding: 10px 12px 16px;
+  }
+  .yajilin-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .yajilin-tools,
+  .yajilin-levels {
+    gap: 6px;
+  }
+  .yajilin-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .yajilin-levels strong {
+    font-size: 19px;
+  }
+  .yajilin-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yajilin-page button {
+    transition: none;
+  }
+}

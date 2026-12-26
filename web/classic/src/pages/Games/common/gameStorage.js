@@ -19,10 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 // Strict puzzles compare the canonical serialized replay across tabs.
 export const strictPuzzle = (game) =>
-  game === 'galaxies' || game === 'heyawake' || game === 'kurodoko';
+  game === 'galaxies' ||
+  game === 'heyawake' ||
+  game === 'kurodoko' ||
+  game === 'yajilin';
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle|yajilin):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle|yajilin):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -44,8 +47,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        /^(?:galaxies|heyawake|kurodoko|slant):v1:/.test(key) ||
-        /^game-replay:v1:\d+:(?:galaxies|heyawake|kurodoko):/.test(key)) &&
+        /^(?:galaxies|heyawake|kurodoko|slant|yajilin):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:galaxies|heyawake|kurodoko|yajilin):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
