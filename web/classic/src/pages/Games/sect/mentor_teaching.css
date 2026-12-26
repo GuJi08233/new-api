@@ -1,5 +1,13 @@
 .sc-mentor {
-  --mentor-accent: var(--sc-accent, var(--wd-jade, #22614c));
+  --mentor-accent: var(
+    --sc-accent,
+    color-mix(in srgb, var(--wd-jade, #22614c) 55%, var(--wd-ink, #312e26))
+  );
+  --mentor-red: color-mix(
+    in srgb,
+    var(--wd-red, #a13326) 75%,
+    var(--wd-ink, #312e26)
+  );
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -43,20 +51,20 @@
   padding: 2px 7px;
   border-radius: 5px;
   background: var(--wd-paper-2, #f3efe2);
-  color: var(--sc-accent, var(--wd-jade, #22614c));
+  color: var(--mentor-accent, var(--sc-accent, var(--wd-jade, #22614c)));
   font-size: 12px;
   font-weight: 600;
 }
 
 .sc-mentor .is-taught {
   border: 1px solid currentColor;
-  color: var(--wd-red, #a13326);
+  color: var(--mentor-red);
 }
 
 .sc-mentor-note,
 .sc-mentor figcaption {
   font-size: 12px;
-  color: var(--wd-ink-3, #625e51);
+  color: var(--wd-ink-2, #625e51);
 }
 
 .sc-mentor select,
@@ -140,7 +148,13 @@
 .sc-mentor :is(button, select):disabled,
 .sc-mentor [aria-disabled='true'] {
   cursor: not-allowed;
-  opacity: 0.55;
+  color: var(--wd-ink-2, #625e51);
+  background: var(--wd-paper-2, #f3efe2);
+  opacity: 1;
+}
+
+.sc-mentor-cards [aria-disabled='true'] {
+  border-style: dashed;
 }
 
 .sc-mentor :focus-visible {
@@ -151,8 +165,8 @@
 /* 卷轴两端嵌木轴，纸面随山门景致变化。 */
 .sc-mentor-scroll {
   position: relative;
-  padding: 12px 20px;
-  margin: 2px 4px;
+  padding: 12px 23px;
+  margin: 2px 1px;
   background:
     linear-gradient(
       90deg,
@@ -176,15 +190,15 @@
 }
 
 .sc-mentor-scroll::before {
-  left: -3px;
+  left: 0;
 }
 
 .sc-mentor-scroll::after {
-  right: -3px;
+  right: 0;
 }
 
 .sc-mentor h5 {
-  color: var(--wd-red, #a13326);
+  color: var(--mentor-red);
   text-align: center;
   font-size: 15px;
 }

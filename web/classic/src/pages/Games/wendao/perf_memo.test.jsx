@@ -128,6 +128,9 @@ import { missionAdvisorView } from '../sect/mission_advisor';
 import SectArrayAdvisorPanel from '../sect/SectArrayAdvisorPanel';
 import SectArrayPanel from '../sect/SectArrayPanel';
 import * as arrayAdvisor from '../sect/array_advisor';
+import MentorTeachingPanel from '../sect/MentorTeachingPanel';
+import MentorAdvisorPanel from '../sect/MentorAdvisorPanel';
+import * as mentorAdvisor from '../sect/mentor_advisor';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
 import * as expeditionAdvisor from '../sect/expedition_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
@@ -4300,6 +4303,113 @@ test('议价顾问折叠零派生，重建同值报盘和每秒心跳零重绘�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(offer)));
     expect(derive).toHaveBeenCalledTimes(9);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('授业顾问折叠不派生，表单心跳不重绘，师承、次数与库存变化各刷新一次', () => {
+  const clock = testClock();
+  const at = clock.getSnapshot();
+  const render = spyOn(MentorAdvisorPanel, 'type');
+  const derive = spyOn(mentorAdvisor, 'deriveMentorAdvisor');
+  const disciples = [
+    { id: 1, name: [0, 1, 2], realm: 2, layer: 2, exp: 75 },
+    { id: 2, name: [1, 1, 2], realm: 1, layer: 1, exp: 20, injured: at + 1 },
+  ];
+  const teaching = {
+    day: '2023-11-14',
+    taught_today: false,
+    preview: {
+      dao_exp: 300,
+      exp: 80,
+      insight_max: 10,
+      morale_hours: 24,
+      relief_minutes: 30,
+      stone: 30,
+      herb: 12,
+    },
+  };
+  function Parent({ snapshot }) {
+    const second = useWendaoNow();
+    const sect = {
+      founded: true,
+      now: at,
+      disciples,
+      mentor_teaching: teaching,
+      ...snapshot,
+      res: { stone: snapshot.stone, ore: second },
+    };
+    return (
+      <>
+        <time>{second}</time>
+        <MentorTeachingPanel
+          sect={sect}
+          lineage={{ teachers: snapshot.teachers, busy: [] }}
+          now={second}
+        />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page({ stone: 20 }));
+    });
+    clock.tick();
+    act(() => tree.update(page({ stone: 50 })));
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'mentor-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.rows[1].injury).toBe(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(at + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    const teachers = [{ id: 1, students: [] }];
+    act(() => tree.update(page({ stone: 50, teachers })));
+    expect(derive.mock.results[1].value.lineage.free).toBe(2);
+    act(() => tree.update(page({ stone: 70, teachers })));
+    expect(derive.mock.results[2].value.stoneAfter).toBe(100);
+    const healed = { stone: 70, teachers, now: at + 1 };
+    act(() => tree.update(page(healed)));
+    expect(derive.mock.results[3].value.rows[1].injury).toBe(0);
+    const next = {
+      ...healed,
+      disciples: [
+        disciples[0],
+        { ...disciples[1], teacher_id: 1, generation: 2 },
+      ],
+    };
+    act(() => tree.update(page(next)));
+    expect(derive.mock.results[4].value.lineage.free).toBe(1);
+    const taught = {
+      ...next,
+      mentor_teaching: { ...teaching, taught_today: true },
+    };
+    act(() => tree.update(page(taught)));
+    expect(derive.mock.results[5].value.remaining).toBe(0);
+    expect(render).toHaveBeenCalledTimes(5);
+    expect(derive).toHaveBeenCalledTimes(6);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page({})));
+    expect(derive).toHaveBeenCalledTimes(6);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

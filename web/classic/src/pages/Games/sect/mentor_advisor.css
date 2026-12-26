@@ -1,0 +1,182 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-mentor-advisor {
+  --sc-ma-accent: color-mix(
+    in srgb,
+    var(--wd-jade, #296353) 55%,
+    var(--wd-ink, #292820)
+  );
+  --sc-ma-line: var(--wd-line-2, #c7bea7);
+  --sc-ma-wash: var(--wd-jade-soft, #e0eae2);
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--sc-ma-line);
+  border-radius: 10px;
+  color: var(--wd-ink, #292820);
+  background: var(--wd-paper, #f7f1e5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-mentor-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--sc-ma-accent);
+  background: transparent;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-mentor-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-mentor-advisor button:hover {
+  background: var(--sc-ma-wash);
+}
+
+.sc-mentor-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-mentor-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-mentor-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-mentor-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ma-report,
+.sc-ma-roster,
+.sc-ma-plan,
+.sc-ma-lineage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+}
+
+.sc-ma-report {
+  gap: 10px;
+  padding: 0 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-ma-report :is(h5, p) {
+  margin: 0;
+}
+
+.sc-ma-plan,
+.sc-ma-lineage,
+.sc-ma-roster article {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-ma-plan {
+  background: var(--sc-ma-wash);
+  border-inline-start: 3px double var(--sc-ma-accent);
+}
+
+.sc-ma-choice {
+  padding-block-start: 6px;
+  border-block-start: 1px dashed var(--sc-ma-line);
+}
+
+.sc-ma-roster {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.sc-ma-report h5,
+.sc-ma-lesson,
+.sc-ma-yield {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  align-items: baseline;
+}
+
+.sc-mentor-advisor .sc-ma-report h5 {
+  justify-content: space-between;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+  text-align: start;
+  color: var(--sc-ma-accent);
+}
+
+.sc-ma-report h5 span {
+  font: 400 13px/1.5 sans-serif;
+}
+
+.sc-ma-plan strong,
+.sc-ma-yield b,
+.sc-ma-lesson[data-best='true'] strong {
+  color: var(--sc-ma-accent);
+}
+
+.sc-ma-progress {
+  margin-block: 7px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--wd-paper, #f7f1e5);
+}
+
+.sc-ma-lesson {
+  padding-block: 6px;
+  border-block-start: 1px solid var(--sc-ma-line);
+}
+
+.sc-ma-lesson:last-child {
+  padding-block-end: 0;
+}
+
+.sc-ma-lesson .sc-ma-yield {
+  flex: 1 1 145px;
+  min-width: 0;
+}

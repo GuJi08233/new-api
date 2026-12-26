@@ -4896,3 +4896,105 @@ test('仙盟精简战况下镇魔顾问跟随选人，心跳保持快照，讨�
     act(() => tree?.unmount());
   }
 });
+
+test('弟子堂授业顾问不替换传功选项、普通招募位置或亲传候选摘要', async () => {
+  const { Select } = await import('@douyinfe/semi-ui');
+  const action = mock();
+  const recruit = mock();
+  const { value } = makeShell();
+  const candidate = {
+    name: [2, 3, 4],
+    element: 0,
+    talent: 2,
+    trait: 'lucky',
+    layer: 1,
+    power: 60,
+    sum: 'candidate-2',
+    cost: { stone: 100 },
+  };
+  const sect = makeSect({
+    disciples: [{ ...makeSect().disciples[0], realm: 2, need: 2240 }],
+    recruits: [null, candidate],
+    mentor_teaching: {
+      day: '2023-11-14',
+      reset_at: 1700006400,
+      taught_today: false,
+      preview: {
+        dao_exp: 300,
+        exp: 80,
+        insight_max: 10,
+        morale_hours: 24,
+        relief_minutes: 30,
+        stone: 30,
+        herb: 12,
+      },
+    },
+  });
+  const lineage = {
+    teachers: [{ id: 1, students: [] }],
+    slots: 2,
+    min_realm: 2,
+    bonus_pct: 15,
+  };
+  const page = (snapshot, now) =>
+    wrap(
+      <Disciples
+        sect={snapshot}
+        lineage={lineage}
+        now={now}
+        busy={false}
+        act={action}
+        actLineage={recruit}
+      />,
+      value,
+    );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(sect, BASE_NOW));
+    });
+    const form = tree.root.findByProps({ className: 'sc-mentor' });
+    const toggle = form.findByProps({ 'data-testid': 'mentor-advisor-toggle' });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() =>
+      form.findByType('select').props.onChange({ target: { value: '1' } }),
+    );
+    act(() => form.findByProps({ value: 'craft' }).props.onChange());
+    act(() => toggle.props.onClick());
+    const panel = form.findByProps({ 'data-testid': 'mentor-advisor-report' });
+    const before = panel.props;
+    act(() => tree.update(page(sect, BASE_NOW + 1)));
+    expect(panel.props).toBe(before);
+    expect(form.findByProps({ value: 'craft' }).props.checked).toBe(true);
+    expect(action).not.toHaveBeenCalled();
+    expect(recruit).not.toHaveBeenCalled();
+    act(() =>
+      form.findByProps({ className: 'sc-mentor-teach' }).props.onClick(),
+    );
+    const card = tree.root.findByProps({ className: 'sc-recruit' });
+    act(() => card.findByType(Select).props.onChange(1));
+    const buttons = card.findAllByType('button');
+    act(() => buttons.find((b) => textOf(b) === '收为弟子').props.onClick());
+    act(() => buttons.find((b) => textOf(b) === '收为亲传').props.onClick());
+    expect(action.mock.calls).toEqual([
+      [
+        'mentor_teach',
+        { disciple: 1, style: 'craft', expected_day: '2023-11-14' },
+      ],
+      ['recruit', { index: 1 }],
+    ]);
+    expect(recruit.mock.calls).toEqual([
+      ['recruit', { index: 1, teacher: 1, candidate_sum: candidate.sum }],
+    ]);
+    act(() => tree.update(page(sect, sect.mentor_teaching.reset_at)));
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'mentor-advisor-panel' }),
+    ).toHaveLength(0);
+    act(() => tree.update(page(makeSect(), BASE_NOW)));
+    expect(tree.root.findAllByProps({ className: 'sc-mentor' })).toHaveLength(
+      0,
+    );
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

@@ -20,9 +20,14 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { discipleName } from './text';
+import MentorAdvisorPanel from './MentorAdvisorPanel';
+import { MAX_DISCIPLES, mentorAdvisorView } from './mentor_advisor';
+import { validDiscipleName } from './mission_advisor';
 import './mentor_teaching.css';
 
 const STYLES = ['dao', 'body', 'craft'];
+const isDay = (day) =>
+  typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
 
 export default function MentorTeachingPanel({ sect, lineage, now, busy, act }) {
   const { t, i18n } = useTranslation();
@@ -33,15 +38,59 @@ export default function MentorTeachingPanel({ sect, lineage, now, busy, act }) {
   if (!teaching?.day || !teaching.preview || now >= teaching.reset_at)
     return null;
 
-  const { day, taught_today: taught, preview, records } = teaching;
-  const eligible = (sect.disciples || []).filter(
+  const { day, taught_today: taughtToday, preview } = teaching;
+  const rawRecords = Array.isArray(teaching.records)
+    ? teaching.records.slice(0, 3)
+    : [];
+  if (
+    (taughtToday !== undefined && typeof taughtToday !== 'boolean') ||
+    (teaching.reset_at !== undefined &&
+      !Number.isSafeInteger(teaching.reset_at)) ||
+    !isDay(day) ||
+    ![
+      preview.dao_exp,
+      preview.exp,
+      preview.insight_max,
+      preview.morale_hours,
+      preview.relief_minutes,
+      preview.stone,
+      preview.herb,
+    ].every((value) => Number.isSafeInteger(value) && value > 0)
+  )
+    return null;
+  // A recorded day consumes the lesson even if its quote cannot be displayed.
+  const taught =
+    taughtToday === true || rawRecords.some((entry) => entry?.day === day);
+  const records = rawRecords.filter(
+    (entry) =>
+      isDay(entry?.day) &&
+      validDiscipleName(entry.name) &&
+      STYLES.includes(entry.style) &&
+      Number.isInteger(entry.quote) &&
+      entry.quote >= 1 &&
+      entry.quote <= 3,
+  );
+  const disciples = Array.isArray(sect.disciples)
+    ? sect.disciples.slice(0, MAX_DISCIPLES)
+    : [];
+  const occupied = Array.isArray(lineage?.busy)
+    ? lineage.busy.slice(0, MAX_DISCIPLES)
+    : [];
+  const expeditionBusy = Array.isArray(sect.expedition?.busy)
+    ? sect.expedition.busy.slice(0, MAX_DISCIPLES)
+    : [];
+  const expeditionTeam = Array.isArray(sect.expedition?.active?.team)
+    ? sect.expedition.active.team.slice(0, MAX_DISCIPLES)
+    : [];
+  const eligible = disciples.filter(
     (d) =>
-      d?.id > 0 &&
+      Number.isSafeInteger(d?.id) &&
+      d.id > 0 &&
       !d.mission &&
       !d.outpost &&
-      !lineage?.busy?.includes(d.id) &&
-      !sect.expedition?.busy?.includes(d.id) &&
-      !sect.expedition?.active?.team?.includes(d.id),
+      !occupied.includes(d.id) &&
+      !expeditionBusy.includes(d.id) &&
+      !expeditionTeam.includes(d.id),
   );
   // 选择只对当前 UTC 日有效，刷新名单或伤势后不能替掌门改选弟子或流派。
   const student =
@@ -94,6 +143,9 @@ export default function MentorTeachingPanel({ sect, lineage, now, busy, act }) {
         </span>
       </div>
       <p className='sc-mentor-note'>{t('wendao.mentor.reset')}</p>
+      {sect.founded !== false && Number.isSafeInteger(sect.now) && (
+        <MentorAdvisorPanel {...mentorAdvisorView(sect, lineage)} />
+      )}
       {!taught &&
         (eligible.length ? (
           <>
@@ -111,7 +163,10 @@ export default function MentorTeachingPanel({ sect, lineage, now, busy, act }) {
                   <option key={d.id} value={d.id}>
                     {t('wendao.mentor.candidate', {
                       name: discipleName(d.name, i18n.language),
-                      generation: d.generation || 1,
+                      generation:
+                        Number.isSafeInteger(d.generation) && d.generation > 0
+                          ? d.generation
+                          : 1,
                     })}
                   </option>
                 ))}
@@ -172,10 +227,10 @@ export default function MentorTeachingPanel({ sect, lineage, now, busy, act }) {
         ) : (
           <p className='sc-mentor-note'>{t('wendao.mentor.empty')}</p>
         ))}
-      {records?.length > 0 && (
+      {records.length > 0 && (
         <div className='sc-mentor-scroll' aria-live='polite'>
           <h5>{t('wendao.mentor.scroll')}</h5>
-          {records.slice(0, 3).map((entry) => (
+          {records.map((entry) => (
             <figure key={entry.day}>
               <figcaption>
                 <strong>{discipleName(entry.name, i18n.language)}</strong>
