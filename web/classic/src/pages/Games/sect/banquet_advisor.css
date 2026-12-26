@@ -1,0 +1,175 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-banquet-advisor {
+  --baa-red: #7d241c;
+  --baa-gold: #684a12;
+  --baa-paper: #fff9eb;
+  --baa-inset: #f2e5ca;
+  --baa-ink: #30241d;
+  --baa-line: #bd9b60;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+  color: var(--baa-ink);
+  background: var(--baa-paper);
+  border: 1px solid var(--baa-line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .sc-banquet-advisor,
+html.dark .sc-banquet-advisor {
+  --baa-red: #ff9d88;
+  --baa-gold: #f4cd7d;
+  --baa-paper: #211b18;
+  --baa-inset: #34261d;
+  --baa-ink: #f6e9d3;
+  --baa-line: #8e6b3b;
+}
+
+.sc-banquet-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  padding: 8px 12px;
+  color: var(--baa-red);
+  background: linear-gradient(110deg, var(--baa-inset), var(--baa-paper));
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-banquet-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-banquet-advisor button:hover {
+  background: var(--baa-inset);
+}
+
+.sc-banquet-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-banquet-advisor button svg {
+    transition: transform 160ms ease;
+  }
+}
+
+.sc-banquet-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-banquet-advisor-body {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-banquet-advisor-status,
+.sc-banquet-advisor-limits,
+.sc-banquet-advisor-card > :is(strong, span, small),
+.sc-banquet-advisor-tiers article > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.sc-banquet-advisor-status strong,
+.sc-banquet-advisor-card strong,
+.sc-banquet-advisor-tiers strong {
+  color: var(--baa-gold);
+}
+
+.sc-banquet-advisor-status > span,
+.sc-banquet-advisor-limits,
+.sc-banquet-advisor-card small {
+  color: color-mix(in srgb, var(--baa-ink) 72%, transparent);
+}
+
+.sc-banquet-advisor-card,
+.sc-banquet-advisor-tiers article {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--baa-inset);
+  border: 1px solid var(--baa-line);
+  border-radius: 8px;
+}
+
+.sc-banquet-advisor-card small,
+.sc-banquet-advisor-tiers p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.sc-banquet-advisor-tiers p {
+  color: var(--baa-ink);
+}
+
+.sc-banquet-advisor-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+
+.sc-banquet-advisor-advice {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--baa-red);
+}
+
+.sc-banquet-advisor-advice li {
+  display: list-item;
+  padding-block: 2px;
+  color: inherit;
+}
+
+[data-motion='lite'] .sc-banquet-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-banquet-advisor button svg {
+    transition: none;
+  }
+}

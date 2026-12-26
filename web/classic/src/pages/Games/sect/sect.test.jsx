@@ -4825,6 +4825,7 @@ test('仙盟精简战况下镇魔顾问跟随选人，心跳保持快照，讨�
   const { gamePostOnce } = await import('../common/api');
   const { value } = makeShell();
   const sect = value.sectState.sect;
+  sect.daily = { ...sect.daily, day: '2026-12-28', reset_at: BASE_NOW + 5 };
   sect.disciples = [
     ...sect.disciples,
     { ...sect.disciples[0], id: 3, power: 300, injured: BASE_NOW + 2 },
@@ -4837,6 +4838,19 @@ test('仙盟精简战况下镇魔顾问跟随选人，心跳保持快照，讨�
     members: [],
     names: {},
     rules: { max_level: 5, bonus_per_level: 0.03 },
+    banquet: {
+      day: '2026-12-28',
+      count: 2,
+      toasted: false,
+      claimable: false,
+      tea: { stone: 80, herb: 20, rep: 8 },
+      tiers: [
+        { target: 3, reward: { stone: 60, herb: 15, rep: 6 } },
+        { target: 5, reward: { stone: 100, herb: 25, rep: 10 } },
+        { target: 8, reward: { stone: 160, herb: 40, rep: 16 } },
+      ],
+      guests: [],
+    },
     boss: { level: 1, kind: 'iron_shell', hp: 5000, max_hp: 5000 },
   };
   getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
@@ -4892,6 +4906,23 @@ test('仙盟精简战况下镇魔顾问跟随选人，心跳保持快照，讨�
       ['/api/game/wendao/sect/alliance/attack', { team: [2] }, gamePostOnce],
       ['/api/game/wendao/sect/alliance/claim', {}, gamePostOnce],
     ]);
+    const banquetToggle = tree.root.findByProps({
+      'data-testid': 'banquet-advisor-toggle',
+    });
+    expect(banquetToggle.props['aria-expanded']).toBe(false);
+    act(() => banquetToggle.props.onClick());
+    const banquetReport = () =>
+      tree.root.findByProps({ 'data-testid': 'banquet-advisor-report' });
+    const active = banquetReport().props;
+    expect(textOf(banquetReport())).toContain('灵石 +140');
+    act(() => tree.update(page(BASE_NOW + 4)));
+    expect(banquetReport().props).toBe(active);
+    act(() => tree.update(page(BASE_NOW + 5)));
+    expect(textOf(banquetReport())).toContain('行动前先刷新仙盟页面');
+    expect(
+      tree.root.findByProps({ className: 'sc-banquet-action' }).props.disabled,
+    ).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
   }

@@ -373,6 +373,27 @@ const AllianceHome = ({
       }),
     [heroEssence, home, refreshVault, sect, utcDay, view],
   );
+  // Only the reset boundary changes this snapshot during a heartbeat.
+  const banquetExpired =
+    sect?.daily?.reset_at > 0 && now >= sect.daily.reset_at;
+  const banquetAdvisorSnapshot = useMemo(
+    () => ({
+      banquet: view.banquet,
+      day: view.day,
+      gameDay: sect?.daily?.day,
+      expired: banquetExpired,
+      alliance: { level: alliance.level },
+      resources: sect?.res,
+    }),
+    [
+      alliance.level,
+      banquetExpired,
+      sect?.daily?.day,
+      sect?.res,
+      view.banquet,
+      view.day,
+    ],
+  );
   const attacked = member.attack_day === view.day;
   const giftFunds = (gift.stone || 0) + (gift.herb || 0) + 3 * (gift.ore || 0);
   const pending =
@@ -476,6 +497,7 @@ const AllianceHome = ({
 
       <AllianceBanquetPanel
         banquet={view.banquet}
+        advisorSnapshot={banquetAdvisorSnapshot}
         busy={busy}
         onToast={toast}
         onRefresh={onRefresh}
@@ -893,6 +915,7 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
         // 举杯只返回本次宴席快照，保留同页的盟务和周首领。跨日重放或换盟后重新取页。
         if (
           data.alliance_id !== view.alliance.id ||
+          !data.banquet?.day ||
           data.banquet.day !== view.day
         ) {
           await load();

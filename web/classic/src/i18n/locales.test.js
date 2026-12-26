@@ -1878,6 +1878,92 @@ test('Sect Banquet has all labels, blessings and reward variables in seven local
   }
 });
 
+test('R30-EF BanquetAdvisor has matching seven-language labels and safe placeholders', () => {
+  const prefix = 'games.wendao.banquetAdvisor.';
+  const fields = [
+    'title',
+    'statusReady',
+    'statusClaimable',
+    'statusWaiting',
+    'statusComplete',
+    'statusCrossDay',
+    'statusJoin',
+    'statusUnavailable',
+    'progress',
+    'attendLimit',
+    'hostLimit',
+    'cost',
+    'free',
+    'teaCost',
+    'tier',
+    'claimed',
+    'reached',
+    'remaining',
+    'personal',
+    'roi',
+    'noRatio',
+    'alliance',
+    'allianceTotal',
+    'bonuses',
+    'bonusNone',
+    'strategyAttend',
+    'strategyClaim',
+    'strategyInvite',
+    'strategyDone',
+    'strategyRefresh',
+    'strategyJoin',
+    'strategyUnavailable',
+    'none',
+  ];
+  const variables = {
+    progress: ['done', 'total'],
+    attendLimit: ['remaining', 'used'],
+    teaCost: ['reward'],
+    tier: ['n'],
+    remaining: ['n'],
+    roi: ['value'],
+    allianceTotal: ['reward'],
+    strategyInvite: ['n'],
+  };
+  const expected = fields.map((field) => prefix + field).sort();
+  for (const lang of LOCALES) {
+    const values = readLocale(lang).data.translation;
+    const all = Object.keys(values);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(values), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(keys.sort(), lang).toEqual(expected);
+    for (const field of fields) {
+      const key = prefix + field;
+      const value = values[key];
+      const context = `${lang} · ${key}`;
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, context).toBeGreaterThan(0);
+      expect(text, context).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), context).toEqual(
+        variables[field] || [],
+      );
+      if (lang === 'ja') {
+        expect(text, context).toMatch(/\p{Script=Han}/u);
+        expect(text, context).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, context).not.toMatch(
+          /[灵气顾问领获满请无实达现动发规档]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[灵气资贡领获进满请无实达现动发规顾问补属宾单还余举办独档个锁计费额项]/u,
+        );
+      } else if (!lang.startsWith('zh-')) {
+        expect(value, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('Daily activity chests localize all tiers, sources and rewards in all seven languages', () => {
   const prefix = 'wendao.activityChests.';
   const keys = [

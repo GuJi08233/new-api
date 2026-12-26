@@ -154,6 +154,8 @@ import * as bossAdvisor from '../sect/alliance_boss_advisor';
 import AllianceAstrolabePanel from '../sect/AllianceAstrolabePanel';
 import AstrolabeAdvisorPanel from '../sect/AstrolabeAdvisorPanel';
 import * as astrolabeAdvisor from '../sect/astrolabe_advisor';
+import BanquetAdvisorPanel from '../sect/BanquetAdvisorPanel';
+import * as banquetAdvisor from '../sect/banquet_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -4588,6 +4590,95 @@ test('星盘顾问折叠零派生，展开后心跳零重绘，只响应星盘�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('灵宴顾问折叠零派生，父级每秒心跳零重绘，仅静态宴席或库存变化刷新', () => {
+  const clock = testClock();
+  const render = spyOn(BanquetAdvisorPanel, 'type');
+  const derive = spyOn(banquetAdvisor, 'deriveBanquetAdvisor');
+  const initial = {
+    day: '2026-12-25',
+    alliance: { level: 2 },
+    resources: { stone: 120, herb: 80, ore: 4, rep: 10 },
+    banquet: {
+      day: '2026-12-25',
+      count: 2,
+      toasted: false,
+      tiers: [
+        { target: 3, reward: { stone: 60, herb: 15, rep: 6 } },
+        { target: 5, reward: { stone: 100, herb: 25, rep: 10 } },
+        { target: 8, reward: { stone: 160, herb: 40, rep: 16 } },
+      ],
+    },
+  };
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <BanquetAdvisorPanel snapshot={{ ...snapshot, now }} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    expect(clock.listeners.size).toBe(1);
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'banquet-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'banquet-advisor-report',
+    });
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    act(() =>
+      tree.update(
+        page({
+          ...initial,
+          banquet: { ...initial.banquet, guests: [{ name: '云岫' }] },
+        }),
+      ),
+    );
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(before);
+    act(() =>
+      tree.update(
+        page({
+          ...initial,
+          resources: { ...initial.resources, stone: 121 },
+        }),
+      ),
+    );
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(initial)));
+    expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

@@ -21,13 +21,44 @@ import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './alliance_banquet.css';
+import BanquetAdvisorPanel from './BanquetAdvisorPanel';
+import {
+  BANQUET_RULES,
+  banquetAdvisorView,
+  currentBanquetDay,
+} from './banquet_advisor';
 
-function AllianceBanquetPanel({ banquet, busy = false, onToast, onRefresh }) {
+function AllianceBanquetPanel({
+  banquet,
+  advisorSnapshot,
+  busy = false,
+  onToast,
+  onRefresh,
+}) {
   const { t } = useTranslation();
   if (!banquet) return null;
 
-  const { day, count, guests, tiers, tea, toasted, claimable } = banquet;
-  const disabled = busy || !day || (toasted && !claimable);
+  const snapshot =
+    advisorSnapshot?.banquet === banquet
+      ? advisorSnapshot
+      : { ...advisorSnapshot, banquet };
+  const view = banquetAdvisorView(snapshot);
+  if (!view.banquet) return null;
+  const { day, count, tiers, tea, toasted, claimable, valid } = view.banquet;
+  const guests = Array.isArray(banquet.guests)
+    ? banquet.guests
+        .slice(0, BANQUET_RULES.maxSeats)
+        .filter(
+          (guest) => Number.isSafeInteger(guest?.user_id) && guest.user_id > 0,
+        )
+    : [];
+  const disabled =
+    busy ||
+    !onToast ||
+    !valid ||
+    !view.joined ||
+    !currentBanquetDay(view) ||
+    (toasted && !claimable);
   const action = !toasted
     ? t('wendao.banquet.toast')
     : claimable
@@ -122,14 +153,23 @@ function AllianceBanquetPanel({ banquet, busy = false, onToast, onRefresh }) {
           <ol>
             {guests.map((guest) => (
               <li key={guest.user_id}>
-                <strong>{guest.name || `#${guest.user_id}`}</strong>
-                <span>{t(`wendao.banquet.blessing.${guest.toast}`)}</span>
+                <strong>
+                  {typeof guest.name === 'string' && guest.name
+                    ? guest.name
+                    : `#${guest.user_id}`}
+                </strong>
+                {Number.isInteger(guest.toast) &&
+                  guest.toast >= 0 &&
+                  guest.toast < BANQUET_RULES.blessingCount && (
+                    <span>{t(`wendao.banquet.blessing.${guest.toast}`)}</span>
+                  )}
               </li>
             ))}
           </ol>
         ) : (
           <p>{t('wendao.banquet.empty')}</p>
         )}
+        {advisorSnapshot && <BanquetAdvisorPanel snapshot={snapshot} />}
       </div>
     </section>
   );
