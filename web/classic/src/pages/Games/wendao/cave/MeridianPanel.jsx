@@ -17,20 +17,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Lock, RotateCcw, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CostChips, useSectText } from '../../sect/parts';
 import { useWendaoConfirm } from '../confirm';
 import { activeModsList } from '../doufa/text';
+import { useWendaoState } from '../context';
+import MeridianFlowCard from './MeridianFlowCard';
 import MeridianCodexPanel from './MeridianCodexPanel';
 import {
+  MERIDIAN_CHANNELS,
   meridianEffects,
   meridianLevel,
   meridianSpecs,
   meridianView,
   validMeridianCost,
 } from './meridian_codex';
+
+const loadFlow = async (t, config) => {
+  const { gameGet } = await import('../../common/api');
+  return gameGet('/api/game/wendao/meridian-flow', t, config);
+};
 
 // 奇经八脉星图节点坐标(360 × 250 画布)与连线：中轴任督，内环冲带，外环四脉。
 const NODE_LAYOUT = {
@@ -43,23 +51,6 @@ const NODE_LAYOUT = {
   yangwei: { x: 58, y: 190 },
   yinwei: { x: 302, y: 190 },
 };
-
-const CHANNELS = [
-  ['du', 'chong'],
-  ['du', 'dai'],
-  ['chong', 'ren'],
-  ['dai', 'ren'],
-  ['du', 'ren'],
-  ['chong', 'dai'],
-  ['yangqiao', 'du'],
-  ['yangqiao', 'chong'],
-  ['yinqiao', 'du'],
-  ['yinqiao', 'dai'],
-  ['yangwei', 'chong'],
-  ['yangwei', 'ren'],
-  ['yinwei', 'dai'],
-  ['yinwei', 'ren'],
-];
 
 const getMeridianMeta = (t) => ({
   ren: {
@@ -134,6 +125,15 @@ const MeridianPanel = React.memo(function MeridianPanel({
   act,
 }) {
   const { t } = useTranslation();
+  const { patchState, syncTravelHero } = useWendaoState() ?? {};
+  const settleFlow = useCallback(
+    (body) => act('meridian_flow_settle', body),
+    [act],
+  );
+  const serverTime = new Date(hero?.now * 1000);
+  const serverDay = Number.isFinite(serverTime.getTime())
+    ? serverTime.toISOString().slice(0, 10)
+    : '';
   const sectText = useSectText();
   const confirm = useWendaoConfirm();
   const rules = info?.meridian;
@@ -271,6 +271,17 @@ const MeridianPanel = React.memo(function MeridianPanel({
         )}
       </div>
 
+      {specs.length === 8 && (
+        <MeridianFlowCard
+          load={loadFlow}
+          settle={settleFlow}
+          busy={busy}
+          inBattle={Boolean(hero?.battle)}
+          serverDay={serverDay}
+          onUpdate={patchState}
+          onRecover={syncTravelHero}
+        />
+      )}
       <MeridianCodexPanel {...view} />
 
       {/* 奇经八脉水墨星图 */}
@@ -313,7 +324,7 @@ const MeridianPanel = React.memo(function MeridianPanel({
           />
 
           {/* 脉络连线 */}
-          {CHANNELS.map(([a, b]) => {
+          {MERIDIAN_CHANNELS.map(([a, b]) => {
             const pA = NODE_LAYOUT[a];
             const pB = NODE_LAYOUT[b];
             const lvA = meridianLevel(levels[a], maxLevel);

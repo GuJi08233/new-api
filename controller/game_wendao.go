@@ -268,6 +268,8 @@ func init() {
 			group.GET("/relic-dig", middleware.GamePollRateLimit("wendao-relic-dig-view"), getRelicDig)
 			group.POST("/relic-dig/probe", middleware.GameActionRateLimit("wendao-relic-dig"), actRelicDig("cell"))
 			group.POST("/relic-dig/settle", middleware.GameActionRateLimit("wendao-relic-dig"), actRelicDig("target"))
+			group.GET("/meridian-flow", middleware.GamePollRateLimit("wendao-meridian-flow"), getMeridianFlow)
+			group.POST("/meridian-flow/settle", middleware.GameActionRateLimit("wendao-meridian-flow-settle"), settleMeridianFlow)
 			group.GET("/talisman-seal", middleware.GamePollRateLimit("wendao-talisman-seal"), getTalismanSeal)
 			group.POST("/talisman-seal/settle", middleware.GameActionRateLimit("wendao-talisman-seal-settle"), settleTalismanSeal)
 			registerHeroRoutes(group.Group("/hero"))

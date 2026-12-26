@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
+  gamePost,
   gamePostOnce,
   requestReceiptFor,
   settleRequestReceipt,
@@ -133,6 +134,20 @@ export const CaveStage = () => {
       const pillRefineAction =
         action === 'pill_refine_probe' || action === 'pill_refine_settle';
       try {
+        // 与其他洞府写操作互斥。卡片核对日期和路线后再回写，断线时只读回拉战报。
+        if (action === 'meridian_flow_settle') {
+          const reply = await gamePost(
+            '/api/game/wendao/meridian-flow/settle',
+            fields,
+            t,
+          );
+          if (
+            !latestHero.current ||
+            reply.data?.hero?.now < latestHero.current.now
+          )
+            return null;
+          return reply;
+        }
         const body =
           temperTrial || pillRefineAction ? fields : { action, ...fields };
         // 同日同一解法在断网后手动重试也复用原编号。

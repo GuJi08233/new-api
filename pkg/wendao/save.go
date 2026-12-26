@@ -87,7 +87,10 @@ type Save struct {
 	RelicDigArchive []Receipt `json:"relic_dig_archive,omitempty"`
 	// 灵符连印只存最后一次结算及累计天工次数，旧版 23 存档缺省为空。
 	TalismanSeal *TalismanSealState `json:"talisman_seal,omitempty"`
+	// 周天贯脉只存最近一次结算与累计通玄次数。旧版 23 存档缺省为空。
+	MeridianFlow *MeridianFlowState `json:"meridian_flow,omitempty"`
 	// 通用窗口淘汰的每日小游戏收据保留至次日 UTC 结束，每种玩法每天最多四张。
+	MeridianFlowArchive    []Receipt `json:"meridian_flow_archive,omitempty"`
 	TalismanSealArchive    []Receipt `json:"talisman_seal_archive,omitempty"`
 	StarObservatoryArchive []Receipt `json:"star_observatory_archive,omitempty"`
 	ForgeTemperArchive     []Receipt `json:"forge_temper_archive,omitempty"`
@@ -161,6 +164,8 @@ func ParseSave(data string) (*Save, error) {
 				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "vein_breath")) ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
+				strings.Contains(fieldErr.Field, "meridian_flow") ||
+				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "meridian_flow")) ||
 				strings.Contains(fieldErr.Field, "market_appraise") ||
 				strings.Contains(fieldErr.Field, "pill_refine")) {
 				return nil, ErrStaleState
@@ -172,6 +177,10 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrNewerSave
 	}
 	if (save.VeinBreath != nil || strings.Contains(data, "vein_breath")) && !save.validVeinBreathEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.MeridianFlow != nil || save.MeridianFlowArchive != nil || strings.Contains(data, "meridian_flow")) &&
+		!save.validMeridianFlowEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

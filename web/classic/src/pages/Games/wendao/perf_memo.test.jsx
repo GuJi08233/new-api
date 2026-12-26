@@ -66,6 +66,7 @@ import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import { caveAdvisorView } from './cave/cave_advisor';
 import CaveAdvisorPanel from './cave/CaveAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
+import MeridianFlowCard from './cave/MeridianFlowCard';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
 import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
@@ -1597,4 +1598,83 @@ test('悬赏顾问展开后心跳零重绘，只有宗门快照更新才重新�
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
+});
+
+test('周天贯脉折叠和行气时均不随一秒心跳重绘', async () => {
+  let now = 1700000000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const load = async () => ({
+    data: {
+      day: compass.day,
+      start: 4,
+      weights: [1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6, 1, 2],
+      resonance: [6, 11],
+      bonus: 3,
+      best_score: 33,
+      good_score: 28,
+      done: false,
+      solves: 0,
+      milestones: observatory.milestones,
+    },
+  });
+  function Heartbeat() {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <MeridianFlowCard
+          load={load}
+          settle={noOp}
+          busy={false}
+          inBattle={false}
+          serverDay={compass.day}
+          onUpdate={noOp}
+          onRecover={noOp}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Heartbeat />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'wd-flow-toggle' });
+    for (const open of [false, true]) {
+      if (open) {
+        await act(async () => toggle.props.onClick());
+        act(() => tree.root.findByProps({ 'data-node': 1 }).props.onClick());
+      }
+      const header = toggle.props;
+      const cells = tree.root.findAll(
+        (node) => node.props['data-node'] != null,
+      );
+      expect(cells).toHaveLength(open ? 8 : 0);
+      const before = cells.map((node) => node.props);
+      expect(listeners.size).toBe(1);
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+      expect(toggle.props).toBe(header);
+      cells.forEach((node, i) => expect(node.props).toBe(before[i]));
+    }
+  } finally {
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
 });

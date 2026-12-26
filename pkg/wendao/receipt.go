@@ -64,6 +64,8 @@ type Receipt struct {
 	StarObservatoryEvents []Ev                  `json:"star_observatory_events,omitempty"`
 	TalismanSeal          *TalismanSealState    `json:"talisman_seal,omitempty"`
 	TalismanSealEvents    []Ev                  `json:"talisman_seal_events,omitempty"`
+	MeridianFlow          *MeridianFlowState    `json:"meridian_flow,omitempty"`
+	MeridianFlowEvents    []Ev                  `json:"meridian_flow_events,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -140,6 +142,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.VeinBreathArchive = append(s.VeinBreathArchive, *r)
 	case r.RelicDig != nil:
 		s.RelicDigArchive = append(s.RelicDigArchive, *r)
+	case r.MeridianFlow != nil:
+		s.MeridianFlowArchive = append(s.MeridianFlowArchive, *r)
 	case r.TalismanSeal != nil:
 		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
 	case r.StarObservatory != nil:
@@ -155,15 +159,20 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 	}
 }
 
+// 归档查询、清理和跨玩法收据归属校验共用同一目录。
+func (s *Save) dailyReceiptArchives() []*[]Receipt {
+	return []*[]Receipt{
+		&s.ArenaDrillArchive, &s.RelicDigArchive, &s.TalismanSealArchive, &s.PillRefineArchive,
+		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
+		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
+	}
+}
+
 func (s *Save) archivedReceipt(id string) *Receipt {
-	for _, archive := range [][]Receipt{
-		s.ArenaDrillArchive, s.RelicDigArchive, s.TalismanSealArchive, s.PillRefineArchive,
-		s.VeinBreathArchive, s.SteleCipherArchive, s.RealmCompassArchive, s.GardenBrewArchive,
-		s.ForgeTemperArchive, s.StarObservatoryArchive, s.MarketAppraiseArchive,
-	} {
-		for i := range archive {
-			if archive[i].Id == id {
-				return &archive[i]
+	for _, archive := range s.dailyReceiptArchives() {
+		for i := range *archive {
+			if (*archive)[i].Id == id {
+				return &(*archive)[i]
 			}
 		}
 	}
@@ -212,17 +221,9 @@ func (s *Save) checkReplay(id, sum string, now int64) error {
 	// 这些编号仍参与所有接口的摘要校验，不能被其他动作占用。
 	yesterday := now/86400 - 1
 	expired := func(r Receipt) bool { return r.At/86400 < yesterday }
-	s.ArenaDrillArchive = slices.DeleteFunc(s.ArenaDrillArchive, expired)
-	s.ForgeTemperArchive = slices.DeleteFunc(s.ForgeTemperArchive, expired)
-	s.SteleCipherArchive = slices.DeleteFunc(s.SteleCipherArchive, expired)
-	s.VeinBreathArchive = slices.DeleteFunc(s.VeinBreathArchive, expired)
-	s.RelicDigArchive = slices.DeleteFunc(s.RelicDigArchive, expired)
-	s.TalismanSealArchive = slices.DeleteFunc(s.TalismanSealArchive, expired)
-	s.StarObservatoryArchive = slices.DeleteFunc(s.StarObservatoryArchive, expired)
-	s.RealmCompassArchive = slices.DeleteFunc(s.RealmCompassArchive, expired)
-	s.GardenBrewArchive = slices.DeleteFunc(s.GardenBrewArchive, expired)
-	s.MarketAppraiseArchive = slices.DeleteFunc(s.MarketAppraiseArchive, expired)
-	s.PillRefineArchive = slices.DeleteFunc(s.PillRefineArchive, expired)
+	for _, archive := range s.dailyReceiptArchives() {
+		*archive = slices.DeleteFunc(*archive, expired)
+	}
 	// 按原顺序清理，只有出现过期空位后才搬动收据。命中重发也要清完余下的过期项。
 	kept := 0
 	var conflict error

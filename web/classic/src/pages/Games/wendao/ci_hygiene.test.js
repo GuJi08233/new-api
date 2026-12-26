@@ -238,6 +238,8 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/gear_set_codex.test.jsx',
     'wendao/cave/MeridianPanel.jsx',
+    'wendao/cave/MeridianFlowCard.jsx',
+    'wendao/cave/meridian_flow.test.jsx',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
     'wendao/cave/meridian_codex.test.jsx',
@@ -379,6 +381,7 @@ test.each([
   ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
+  ['wendao/cave', 'MeridianFlowCard', 'meridian_flow', '.wd-flow'],
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
@@ -389,7 +392,7 @@ test.each([
   (dir, component, name, selector) => {
     const folder = join(games, dir);
     const files = [`${component}.jsx`, `${name}.test.jsx`];
-    const strict = name === 'relic_dig' || name === 'vein_breath';
+    const strict = name === 'relic_dig' || name === 'vein_breath' || name === 'meridian_flow';
     if (strict) files.push(name + '.css');
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
@@ -402,14 +405,15 @@ test.each([
           /\b(?:useWendaoNow|requestAnimationFrame|setInterval)\b/,
         );
       }
-      if (name === 'talisman_seal' || name === 'vein_breath') {
+      if (name === 'talisman_seal' || name === 'vein_breath' || name === 'meridian_flow') {
         expect(code, file).not.toContain('WendaoClockContext');
       }
       if (
         name === 'star_observatory' ||
         name === 'relic_dig' ||
         name === 'talisman_seal' ||
-        name === 'vein_breath'
+        name === 'vein_breath' ||
+        name === 'meridian_flow'
       ) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
@@ -431,7 +435,7 @@ test.each([
       }
     }
     const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
-    if (name === 'talisman_seal' || name === 'vein_breath') {
+    if (name === 'talisman_seal' || name === 'vein_breath' || name === 'meridian_flow') {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
     }

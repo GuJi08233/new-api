@@ -8410,3 +8410,58 @@ test('Kurodoko covers the board, controls and recovery in all seven locales', ()
     }
   }
 });
+
+test('周天贯脉七语文案、品阶与战报参数位于受保护游戏区块之后', () => {
+  const prefix = 'games.wendao.meridianFlow.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/MeridianFlowCard.jsx'),
+    'utf8',
+  );
+  const used = new Set([
+    ...Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.meridianFlow\.[^'"]+)['"]/g),
+      (match) => match[1],
+    ),
+    ...['plain', 'fine', 'supreme'].map((grade) => prefix + 'grade.' + grade),
+  ]);
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(/[ぁ-んァ-ン\p{Script=Han}]/u);
+        expect(text, label).not.toMatch(
+          /[脉经贯灵韵奖铁气优开图线连达试战报级极结实获锁请]/u,
+        );
+        if (cn[key].includes('。'))
+          expect(text, label).toMatch(/[ぁ-んァ-ン]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[脉经贯画灵韵奖铁气优开图线连达试战报点级极结实获锁请数费从仅额这时后暂计复]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

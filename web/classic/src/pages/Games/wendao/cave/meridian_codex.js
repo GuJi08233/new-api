@@ -26,7 +26,7 @@ const PERCENTAGES = ['cultivate_pct', 'beast_pct', 'forge_luck_pct'];
 const MOD_CAPS = Object.entries(GEAR_MOD_CAPS);
 const BONUS_KEYS = ['cultivate_pct', 'travel_pct', 'feed_exp_pct', 'basin_pct'];
 
-const MERIDIAN_IDS = [
+export const MERIDIAN_IDS = [
   'ren',
   'du',
   'chong',
@@ -35,6 +35,24 @@ const MERIDIAN_IDS = [
   'yinqiao',
   'yangwei',
   'yinwei',
+];
+
+// 通道下标与周天贯脉的 weights、resonance 一致。
+export const MERIDIAN_CHANNELS = [
+  ['du', 'chong'],
+  ['du', 'dai'],
+  ['chong', 'ren'],
+  ['dai', 'ren'],
+  ['du', 'ren'],
+  ['chong', 'dai'],
+  ['yangqiao', 'du'],
+  ['yangqiao', 'chong'],
+  ['yinqiao', 'du'],
+  ['yinqiao', 'dai'],
+  ['yangwei', 'chong'],
+  ['yangwei', 'ren'],
+  ['yinwei', 'dai'],
+  ['yinwei', 'ren'],
 ];
 
 // Older snapshots may predate journey.meridian_resonance. Only use this

@@ -1,0 +1,358 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-flow {
+  --flow-jade: #8ff4db;
+  --flow-gold: #ffda8e;
+  --flow-line: #7ed8cb48;
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 8px;
+  padding: 3px;
+  border: 1px solid #497e77;
+  border-radius: 16px;
+  color: #d2e8e5;
+  background:
+    radial-gradient(ellipse at 10% 0, #20756960, transparent 60%),
+    linear-gradient(130deg, #102f35, #091c2c 72%);
+  box-shadow:
+    inset 0 0 0 3px #091e27,
+    inset 0 0 0 4px #79bfac40;
+  font: 13px/1.55 var(--wd-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wd-flow,
+.wd-flow * {
+  box-sizing: border-box;
+}
+.wd-flow p {
+  margin: 0;
+}
+.wd-flow button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--flow-line);
+  border-radius: 10px;
+  background: #63bdb310;
+  color: var(--flow-jade);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-flow button:disabled {
+  cursor: default;
+}
+.wd-flow button:enabled:hover {
+  border-color: var(--flow-gold);
+}
+.wd-flow button:focus-visible {
+  outline: 2px solid #fff3bc;
+  outline-offset: 2px;
+}
+.wd-flow .wd-flow-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+  padding: 10px 12px;
+  border-color: transparent;
+  background: transparent;
+}
+.wd-flow-toggle > span:first-child {
+  flex: 0 0 36px;
+  line-height: 34px;
+  text-align: center;
+  border: 1px solid #d7b77180;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d59d3244, transparent);
+  font-size: 19px;
+}
+.wd-flow-toggle strong,
+.wd-flow-report strong {
+  display: block;
+  font: bold 16px/1.5 var(--wd-serif, serif);
+  color: var(--flow-gold);
+}
+.wd-flow-toggle small {
+  display: block;
+  font-size: 12px;
+  color: #b7d8d4;
+}
+.wd-flow-toggle svg {
+  flex: none;
+  margin-inline-start: auto;
+}
+.wd-flow-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.wd-flow-body {
+  padding: 0 10px 6px;
+}
+.wd-flow-stats,
+.wd-flow-marks,
+.wd-flow-footer {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--flow-line);
+}
+.wd-flow-stats {
+  justify-content: space-between;
+}
+.wd-flow-stats strong {
+  font-size: 16px;
+  color: var(--flow-jade);
+}
+.wd-flow-stats span:last-child,
+.wd-flow-legend,
+.wd-flow [role='alert'] {
+  color: var(--flow-gold);
+}
+.wd-flow-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.wd-flow-chart {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #ffffff66 0.7px, transparent 1px) 0 0 /
+      37px 41px,
+    radial-gradient(circle at center, #8ff4db66 0.7px, transparent 1px) 13px
+      4px / 59px 67px,
+    radial-gradient(circle, #21857a55, #0d273922 68%, transparent 70%);
+  isolation: isolate;
+}
+.wd-flow-chart > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wd-flow-orbits {
+  stroke: #8dd9c449;
+  stroke-width: 1.2;
+}
+.wd-flow-edge {
+  stroke: #547c88;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.wd-flow-edge.is-tide {
+  stroke: #e2b969;
+  stroke-dasharray: 5 5;
+}
+.wd-flow-edge.is-next {
+  stroke: var(--flow-jade);
+  stroke-width: 3;
+}
+.wd-flow-edge.is-used {
+  stroke: #fcdf9c;
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+.wd-flow-weight {
+  fill: #0a2935;
+  stroke: #41707b;
+}
+.wd-flow-weight text {
+  fill: #d7edea;
+  stroke: none;
+  font-size: 16px;
+  font-weight: bold;
+}
+.wd-flow-weight.is-next {
+  stroke: var(--flow-jade);
+  stroke-width: 2;
+}
+.wd-flow-weight.is-tide {
+  fill: #69481b;
+  stroke: var(--flow-gold);
+}
+.wd-flow-weight.is-tide text {
+  fill: #fff0bb;
+}
+.wd-flow .wd-flow-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 17%;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  padding: 0 2px;
+  background: #112f40;
+  color: #bfd7de;
+  font-size: clamp(10px, 3.6cqi, 13px);
+  line-height: 1.12;
+}
+.wd-flow-node span {
+  text-wrap: balance;
+}
+.wd-flow-node[aria-pressed='true'] {
+  background: #3a3530;
+  border-color: #dcb773;
+  color: var(--flow-gold);
+}
+.wd-flow-node.is-start {
+  box-shadow:
+    0 0 0 3px #122637,
+    0 0 0 4px #ffdc90;
+}
+.wd-flow-node.is-next {
+  background: #114846;
+  color: var(--flow-jade);
+  border: 2px dashed var(--flow-jade);
+}
+.wd-flow-node.is-current {
+  background: var(--flow-jade);
+  color: #0a3332;
+  border-color: #fff;
+  font-weight: bold;
+}
+.wd-flow-node b {
+  position: absolute;
+  right: 0;
+  top: -7px;
+  border-radius: 50%;
+  background: var(--flow-gold);
+  color: #3c2914;
+  font: bold 11px/16px var(--wd-sans, sans-serif);
+  width: 16px;
+}
+.wd-flow-notes,
+.wd-flow-report {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.wd-flow-route {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #05152070;
+  color: #e5fffc;
+}
+.wd-flow-route b {
+  margin-inline-end: 6px;
+  color: var(--flow-jade);
+}
+.wd-flow-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wd-flow-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.wd-flow-actions svg {
+  flex: none;
+}
+.wd-flow-actions .wd-flow-submit {
+  grid-column: 1/-1;
+  background: var(--flow-jade);
+  color: #082f32;
+  font-weight: bold;
+}
+.wd-flow-actions button:disabled {
+  opacity: 0.52;
+}
+.wd-flow-marks {
+  gap: 7px;
+  padding-bottom: 9px;
+}
+.wd-flow-marks span {
+  margin-inline-end: auto;
+}
+.wd-flow-marks b {
+  min-width: 26px;
+  line-height: 24px;
+  text-align: center;
+  border: 1px solid #75908d;
+  border-radius: 6px;
+  color: #afc2c5;
+}
+.wd-flow-marks b.is-lit {
+  border: 3px double var(--flow-gold);
+  line-height: 20px;
+  color: var(--flow-gold);
+  background: #653e22;
+}
+.wd-flow-footer {
+  justify-content: space-between;
+  color: #a8bfca;
+}
+@container (min-width: 540px) {
+  .wd-flow-play {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@container (max-width: 290px) {
+  .wd-flow-body {
+    padding-inline: 4px;
+  }
+  .wd-flow .wd-flow-node {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-flow-node.is-current::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid #104b46;
+    pointer-events: none;
+    animation: wd-flow-pulse 2s ease-out 2;
+  }
+}
+@keyframes wd-flow-pulse {
+  from {
+    transform: scale(0.7);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-flow-node.is-current::before {
+    animation: none;
+  }
+}
