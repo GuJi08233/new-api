@@ -249,6 +249,13 @@ test.each([
   ],
   [
     'journey',
+    'ActivityAdvisorPanel',
+    'activity_advisor',
+    '.jn-activity-advisor',
+    'button',
+  ],
+  [
+    'journey',
     'CollectionAdvisorPanel',
     'collection_advisor',
     '.jn-collection-advisor',
@@ -270,6 +277,11 @@ test.each([
     for (const file of files) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
+      if (name === 'activity_advisor') {
+        expect(source, file).not.toMatch(
+          /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
+        );
+      }
       if (name === 'array_advisor' || name === 'expedition_advisor') {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage)\b/,
@@ -355,8 +367,6 @@ test.each([
       expect(reduced).toContain('none');
     }
     if (name === 'array_advisor') {
-      expect(stylesheet).toStartWith(header);
-      expect(unguardedAnimations(css)).toEqual([]);
       for (const target of ['.sc-ga-panel .sc-ga-stance', '.sc-ga-upgrade']) {
         const sizes = {};
         css.walkRules((rule) => {
@@ -370,6 +380,10 @@ test.each([
           expect(parseInt(sizes[prop], 10), target).toBeGreaterThanOrEqual(44);
         }
       }
+    }
+    if (name === 'array_advisor' || name === 'activity_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
       css.walkRules(selector + ' button svg', (rule) => {
         if (!reducedMotion.test(rule.parent.params)) return;
@@ -530,6 +544,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',
     'wendao/journey/ActivityChestsBar.jsx',
+    'wendao/journey/ActivityAdvisorPanel.jsx',
+    'wendao/journey/activity_advisor.js',
+    'wendao/journey/activity_advisor.test.jsx',
     'wendao/journey/ForgePityBar.jsx',
     'wendao/journey/TowerIntelPanel.jsx',
     'wendao/journey/TrialsAdvisorPanel.jsx',
@@ -936,6 +953,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
+    'wendao/journey/ActivityAdvisorPanel.jsx',
+    'wendao/journey/activity_advisor.js',
     'wendao/journey/TrialsAdvisorPanel.jsx',
     'wendao/journey/trials_advisor.js',
     'wendao/journey/MapAdvisorPanel.jsx',

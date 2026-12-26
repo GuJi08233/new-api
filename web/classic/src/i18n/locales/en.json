@@ -20776,6 +20776,26 @@
     "games.wendao.haggleAdvisor.missing": "No stall quotes to review yet.",
     "games.wendao.haggleAdvisor.unfounded": "Found your sect before bargaining.",
     "games.wendao.haggleAdvisor.tierOdds": "Drawn and accepted {{accept}}% · Drawn and can buy {{deal}}% · Drawn and refused {{refuse}}%",
-    "games.wendao.haggleAdvisor.gamble": "Only a firm bid could bring this within budget, but the merchant may leave. For a sure deal, gather {{need}} more stones and ask gently."
+    "games.wendao.haggleAdvisor.gamble": "Only a firm bid could bring this within budget, but the merchant may leave. For a sure deal, gather {{need}} more stones and ask gently.",
+    "games.wendao.activityAdvisor.title": "Daily chest guide",
+    "games.wendao.activityAdvisor.partial": "Some data is missing. Estimates use only known progress and rewards.",
+    "games.wendao.activityAdvisor.score": "Activity today · {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "Unlocked and unclaimed · {{pending}} · Ready to claim · {{n}}",
+    "games.wendao.activityAdvisor.cleared": "All of today’s chests claimed",
+    "games.wendao.activityAdvisor.capped": "You earned {{n}} points. Chest progress stops at {{max}}.",
+    "games.wendao.activityAdvisor.ready": "Ready to claim",
+    "games.wendao.activityAdvisor.reached": "Target reached",
+    "games.wendao.activityAdvisor.gap": "Points needed · {{n}}",
+    "games.wendao.activityAdvisor.paths": "Shortest routes to unlock chests",
+    "games.wendao.activityAdvisor.method": "Each scoring action counts as one step. Each route starts at your current score.",
+    "games.wendao.activityAdvisor.next": "Next chest · {{threshold}} points · {{gap}} to go",
+    "games.wendao.activityAdvisor.full": "Final chest · {{gap}} to go",
+    "games.wendao.activityAdvisor.gain": "Steps · {{actions}} · Activity +{{n}}",
+    "games.wendao.activityAdvisor.credit": "The daily cap limits your gain to {{n}}.",
+    "games.wendao.activityAdvisor.short": "Still {{n}} short after all known actions.",
+    "games.wendao.activityAdvisor.sources": "Points left by activity · Daily cap {{max}}",
+    "games.wendao.activityAdvisor.left": "+{{each}} each · {{left}} left · +{{remaining}} total",
+    "games.wendao.activityAdvisor.rewards": "Estimated unclaimed rewards, including locked chests",
+    "games.wendao.activityAdvisor.claimNow": "Daily goal reached. Tap each glowing chest to collect its rewards."
   }
 }

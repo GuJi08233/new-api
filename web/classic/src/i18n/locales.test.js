@@ -11076,6 +11076,84 @@ test('Yajikazu localizes every clue, control and receipt in all seven languages'
   }
 });
 
+test('R29-EB 活跃宝箱顾问七语覆盖面板文案，保留插值、原生字形和受保护区块', () => {
+  const prefix = 'games.wendao.activityAdvisor.';
+  const panel = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/ActivityAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...panel.matchAll(
+        /\bt\(\s*['"](games\.wendao\.activityAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  expect(used.size).toBe(20);
+  const variables = {
+    score: ['max', 'points'],
+    readyCount: ['n', 'pending'],
+    capped: ['max', 'n'],
+    gap: ['n'],
+    next: ['gap', 'threshold'],
+    full: ['gap'],
+    gain: ['actions', 'n'],
+    credit: ['n'],
+    sources: ['max'],
+    short: ['n'],
+    left: ['each', 'left', 'remaining'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(/[跃顾问领档还奖满计仅获预]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[跃宝顾问资仅进奖领个达标还点计线从当阶满总获余预数]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const key of [
+        'title',
+        'method',
+        'next',
+        'full',
+        'left',
+        'rewards',
+      ]) {
+        expect(translation[prefix + key], key).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});
+
 test('R29-DQ 丹炉顾问七语键集、占位符和日文繁体用字', () => {
   const prefix = 'games.wendao.furnaceAdvisor.';
   const source = fs.readFileSync(

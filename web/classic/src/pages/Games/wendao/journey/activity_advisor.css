@@ -1,0 +1,185 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-activity-advisor {
+  --aa-paper: #fff5dc;
+  --aa-card: #f6e6bf;
+  --aa-ink: #412918;
+  --aa-gold: #79420d;
+  --aa-jade: #17583d;
+  --aa-rule: #a96e2b66;
+  contain: layout style;
+  margin-top: 10px;
+  min-width: 0;
+  color: var(--aa-ink);
+  background: var(--aa-paper);
+  border: 1px solid #c99a4a;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 3px var(--aa-paper),
+    inset 0 0 0 4px var(--aa-rule);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .jn-activity-advisor,
+html.dark .jn-activity-advisor {
+  --aa-paper: #2b2020;
+  --aa-card: #402c25;
+  --aa-ink: #ffecd0;
+  --aa-gold: #ffd074;
+  --aa-jade: #94e4bd;
+  --aa-rule: #f3be704d;
+}
+
+.jn-activity-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: inherit;
+  padding: 10px 13px;
+  background: transparent;
+  color: var(--aa-gold);
+  font: 700 16px/1.45 var(--wd-serif, serif);
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-activity-advisor button:focus-visible {
+  outline: 2px solid var(--aa-gold);
+  outline-offset: -4px;
+}
+
+.jn-activity-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-activity-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.jn-activity-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-activity-advisor button svg {
+    transition: none;
+  }
+}
+
+.jn-aa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 13px 14px;
+}
+
+.jn-aa-report :is(h4, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jn-aa-report h4 {
+  font: 700 15px/1.6 var(--wd-serif, serif);
+  color: var(--aa-gold);
+}
+
+.jn-aa-summary,
+.jn-aa-tiers li,
+.jn-aa-route li,
+.jn-aa-rewards ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.jn-aa-summary {
+  padding-block: 6px;
+  border-block: 1px solid var(--aa-rule);
+  font-weight: 700;
+}
+
+.jn-aa-summary strong {
+  color: var(--aa-gold);
+  font-size: 16px;
+}
+
+.jn-aa-summary span,
+.jn-aa-tiers .is-ready {
+  color: var(--aa-jade);
+}
+
+.jn-aa-report .jn-aa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.jn-aa-route {
+  padding: 9px 10px;
+  border-radius: 7px;
+  border-inline-start: 3px solid var(--aa-gold);
+  background: var(--aa-card);
+}
+
+.jn-aa-route ul {
+  margin-block: 5px;
+}
+
+.jn-aa-route li {
+  flex-wrap: nowrap;
+}
+
+.jn-aa-route > b,
+.jn-aa-grid > li b {
+  display: block;
+  color: var(--aa-gold);
+}
+
+.jn-aa-rewards {
+  padding-top: 6px;
+  border-top: 1px solid var(--aa-rule);
+}
+
+.jn-aa-rewards ul {
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+.jn-aa-rewards li {
+  padding: 2px 7px;
+  background: var(--aa-card);
+  border-radius: 4px;
+}

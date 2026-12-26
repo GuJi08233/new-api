@@ -273,10 +273,10 @@ test('父状态连刷不重绘十个轻量面板，忙碌状态仍能更新操�
     steps: [{ key: 'create_hero' }],
   };
   const chests = {
-    day: 'today',
+    day: '2026-12-24',
     points: 10,
     max_points: 100,
-    tiers: [{ tier: 1, threshold: 20 }],
+    tiers: [{ tier: 0, threshold: 30, claimed: false, claimable: false }],
   };
   const hero = { beasts: [] };
   const history = [];

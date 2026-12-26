@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .jn-activity {
   margin-block: 12px;
   padding: 10px 14px 12px;
@@ -48,7 +67,8 @@
 
 .jn-activity-head button {
   margin-inline-start: auto;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   color: #f3cfac;
 }
 
@@ -58,7 +78,9 @@
 
 .jn-activity-track {
   position: relative;
-  margin: 18px 22px 40px 4px;
+  --node-radius: 22px;
+  margin: 18px 0 40px 4px;
+  padding-right: var(--node-radius);
 }
 
 .jn-activity-meter {
@@ -83,6 +105,7 @@
   --lid: #564f55;
   position: absolute;
   top: 50%;
+  left: calc((100% - var(--node-radius)) * var(--position));
   transform: translate(-50%, -17px);
   width: 44px;
   min-height: 50px;
@@ -116,7 +139,7 @@
 .jn-activity-node.is-claimed span {
   position: absolute;
   top: -4px;
-  right: 0;
+  right: 3px;
   width: 19px;
   line-height: 19px;
   border-radius: 50%;
@@ -163,7 +186,8 @@
 }
 
 .jn-activity-reward button {
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 5px 10px;
   color: #432316;
   background: #ffda82;

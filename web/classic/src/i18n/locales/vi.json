@@ -21150,6 +21150,26 @@
     "games.wendao.haggleAdvisor.missing": "Chưa có báo giá nào để xem xét.",
     "games.wendao.haggleAdvisor.unfounded": "Hãy lập tông môn trước khi mặc cả.",
     "games.wendao.haggleAdvisor.tierOdds": "Được chọn và được chấp nhận {{accept}}% · Được chọn và mua được {{deal}}% · Được chọn nhưng bị từ chối {{refuse}}%",
-    "games.wendao.haggleAdvisor.gamble": "Với số linh thạch hiện có, chỉ ép giá mới có cơ hội mua được, nhưng thương nhân có thể dọn hàng. Để chắc chắn, hãy kiếm thêm {{need}} linh thạch rồi trả giá nhẹ."
+    "games.wendao.haggleAdvisor.gamble": "Với số linh thạch hiện có, chỉ ép giá mới có cơ hội mua được, nhưng thương nhân có thể dọn hàng. Để chắc chắn, hãy kiếm thêm {{need}} linh thạch rồi trả giá nhẹ.",
+    "games.wendao.activityAdvisor.title": "Hướng dẫn mở rương hoạt động",
+    "games.wendao.activityAdvisor.partial": "Dữ liệu chưa đầy đủ. Ước tính chỉ dựa trên tiến độ và phần thưởng đã biết.",
+    "games.wendao.activityAdvisor.score": "Hoạt động hôm nay · {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "Đạt mốc nhưng chưa nhận · {{pending}} · Có thể nhận ngay · {{n}}",
+    "games.wendao.activityAdvisor.cleared": "Đã nhận hết rương hôm nay",
+    "games.wendao.activityAdvisor.capped": "Bạn đã kiếm được {{n}} điểm. Tiến độ mở rương chỉ tính tối đa {{max}} điểm.",
+    "games.wendao.activityAdvisor.ready": "Có thể nhận",
+    "games.wendao.activityAdvisor.reached": "Đã đạt mốc",
+    "games.wendao.activityAdvisor.gap": "Còn thiếu {{n}} điểm",
+    "games.wendao.activityAdvisor.paths": "Cách mở rương với ít bước nhất",
+    "games.wendao.activityAdvisor.method": "Mỗi lần ghi điểm tính là một bước. Mỗi lộ trình đều bắt đầu từ số điểm hiện tại.",
+    "games.wendao.activityAdvisor.next": "Rương kế tiếp · {{threshold}} điểm · còn thiếu {{gap}} điểm",
+    "games.wendao.activityAdvisor.full": "Rương cuối · còn thiếu {{gap}} điểm",
+    "games.wendao.activityAdvisor.gain": "Tổng cộng {{actions}} bước · Hoạt động +{{n}}",
+    "games.wendao.activityAdvisor.credit": "Do giới hạn hằng ngày, chỉ được tính thêm {{n}} điểm.",
+    "games.wendao.activityAdvisor.short": "Làm hết các lượt đã biết vẫn còn thiếu {{n}} điểm.",
+    "games.wendao.activityAdvisor.sources": "Điểm còn lại theo hoạt động · Giới hạn ngày {{max}} điểm",
+    "games.wendao.activityAdvisor.left": "Mỗi lượt +{{each}} · còn {{left}} lượt · tổng cộng +{{remaining}}",
+    "games.wendao.activityAdvisor.rewards": "Tổng thưởng dự kiến từ các rương chưa nhận, kể cả rương còn khóa",
+    "games.wendao.activityAdvisor.claimNow": "Đã đạt mốc cuối hôm nay. Chạm vào từng rương đang sáng để nhận thưởng."
   }
 }

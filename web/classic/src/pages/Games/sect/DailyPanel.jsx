@@ -17,18 +17,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { ArrowRight, Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useWendaoState } from '../wendao/context';
+import { useWendaoState, WendaoPanelContext } from '../wendao/context';
 import ActivityChestsBar from '../wendao/journey/ActivityChestsBar';
+import { sectActivityView } from '../wendao/journey/activity_advisor';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
 import { dailyClaimStatus } from './daily';
 import SectDailyAdvisorPanel from './SectDailyAdvisorPanel';
 import { sectDailyAdvisorView } from './sect_daily_advisor';
 import { pathReward } from './sect_path_advisor';
+
+// 只在功课面板展示当日快照时校准宝箱，避免订阅每秒更新的时钟。
+const DailyActivityChests = React.memo(function DailyActivityChests({
+  snapshot,
+  sect,
+  busy,
+  act,
+}) {
+  const { syncTravelHero, combatLock } = useWendaoState() || {};
+  const { isActive } = useContext(WendaoPanelContext);
+  const { daily, arena } = sect;
+  const qi = sect.pills?.qi;
+  const { view, refreshKey } = useMemo(
+    () => sectActivityView(snapshot, daily, arena, qi),
+    [snapshot, daily, arena, qi],
+  );
+  useEffect(() => {
+    if (isActive && !combatLock && refreshKey) syncTravelHero?.();
+  }, [isActive, combatLock, refreshKey, syncTravelHero]);
+  if (!view) return null;
+  return <ActivityChestsBar key={view.day} view={view} busy={busy} act={act} />;
+});
 
 // 功课的「去做」跳到哪个板块；在功课所在的这一页就能做的(处理奇遇、升级建筑、宗门任务)不给。
 const DAILY_GO = {
@@ -88,10 +111,10 @@ const DailyPanel = ({
   const daily = sect?.daily;
   if (dailyExpired(daily, now)) return null;
   const activity = heroState?.hero?.activity_chests;
-  const chests = activity && activity.day === daily?.day && (
-    <ActivityChestsBar
-      key={activity.day}
-      view={activity}
+  const chests = activity && daily && (
+    <DailyActivityChests
+      snapshot={activity}
+      sect={sect}
       busy={busy}
       act={act}
     />

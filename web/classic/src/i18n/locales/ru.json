@@ -20682,6 +20682,26 @@
     "games.wendao.haggleAdvisor.missing": "Пока нет предложений для оценки.",
     "games.wendao.haggleAdvisor.unfounded": "Сначала основайте секту.",
     "games.wendao.haggleAdvisor.tierOdds": "Шанс получить эту цену и согласие {{accept}}% · Шанс купить по ней {{deal}}% · Шанс отказа по ней {{refuse}}%",
-    "games.wendao.haggleAdvisor.gamble": "Сейчас только жёсткий торг даёт шанс на покупку, но купец может уйти. Чтобы не рисковать, соберите ещё {{need}} камней и попросите скидку."
+    "games.wendao.haggleAdvisor.gamble": "Сейчас только жёсткий торг даёт шанс на покупку, но купец может уйти. Чтобы не рисковать, соберите ещё {{need}} камней и попросите скидку.",
+    "games.wendao.activityAdvisor.title": "Как открыть сундуки активности",
+    "games.wendao.activityAdvisor.partial": "Данных не хватает. Учтены только известные результаты и награды.",
+    "games.wendao.activityAdvisor.score": "Активность за день · {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "Открыто, но не получено — {{pending}} · Доступно сейчас — {{n}}",
+    "games.wendao.activityAdvisor.cleared": "Все сундуки за сегодня получены",
+    "games.wendao.activityAdvisor.capped": "Набрано очков за день — {{n}}. Для сундуков учитывается не более {{max}}.",
+    "games.wendao.activityAdvisor.ready": "Можно забрать",
+    "games.wendao.activityAdvisor.reached": "Цель достигнута",
+    "games.wendao.activityAdvisor.gap": "Не хватает очков · {{n}}",
+    "games.wendao.activityAdvisor.paths": "Как открыть сундуки за минимум действий",
+    "games.wendao.activityAdvisor.method": "Каждое начисление очков считается одним действием. Все расчёты ведутся от текущего результата.",
+    "games.wendao.activityAdvisor.next": "Следующий сундук · {{threshold}} очк. · осталось {{gap}} очк.",
+    "games.wendao.activityAdvisor.full": "Последний сундук · осталось {{gap}} очк.",
+    "games.wendao.activityAdvisor.gain": "Действий · {{actions}} · Активность +{{n}}",
+    "games.wendao.activityAdvisor.credit": "С учётом лимита зачтётся ещё {{n}} очк.",
+    "games.wendao.activityAdvisor.short": "Даже после всех известных действий не хватит {{n}} очк.",
+    "games.wendao.activityAdvisor.sources": "Остаток по заданиям · Лимит за день — {{max}} очк.",
+    "games.wendao.activityAdvisor.left": "За раз +{{each}} · осталось раз — {{left}} · всего +{{remaining}}",
+    "games.wendao.activityAdvisor.rewards": "Ожидаемые награды из всех неполученных сундуков, включая закрытые",
+    "games.wendao.activityAdvisor.claimNow": "Цель дня достигнута. Нажмите на каждый подсвеченный сундук, чтобы забрать награды."
   }
 }

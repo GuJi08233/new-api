@@ -43,6 +43,9 @@ import MapAdvisorPanel from './journey/MapAdvisorPanel';
 import { mapAdvisorView } from './journey/map_advisor';
 import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
+import ActivityChestsBar from './journey/ActivityChestsBar';
+import ActivityAdvisorPanel from './journey/ActivityAdvisorPanel';
+import * as activityAdvisor from './journey/activity_advisor';
 import CollectionAdvisorPanel from './journey/CollectionAdvisorPanel';
 import * as collectionAdvisor from './journey/collection_advisor';
 import StatAdvisorPanel from './journey/StatAdvisorPanel';
@@ -3797,6 +3800,99 @@ test('营造顾问折叠零派生，展开后心跳零重绘，库存或建筑�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('活跃宝箱顾问折叠不派生，父级心跳零重绘，分数、来源和领箱变更各刷新一次', () => {
+  const clock = testClock();
+  const render = spyOn(ActivityAdvisorPanel, 'type');
+  const derive = spyOn(activityAdvisor, 'deriveActivityAdvisor');
+  const view = {
+    day: '2026-12-24',
+    points: 30,
+    max_points: 100,
+    sources: [{ key: 'daily', each: 15, points: 30, max_points: 45 }],
+    tiers: [
+      {
+        tier: 0,
+        threshold: 30,
+        claimed: false,
+        claimable: true,
+        reward: { stone: 80, herb: 40 },
+      },
+    ],
+  };
+  function Parent({ snapshot }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <ActivityChestsBar
+          view={{ ...snapshot }}
+          busy={time % 2 === 0}
+          act={noOp}
+        />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(view));
+    });
+    act(() =>
+      tree.root.findByProps({ 'aria-expanded': false }).props.onClick(),
+    );
+    const toggle = tree.root.findByProps({
+      'data-testid': 'activity-advisor-toggle',
+    });
+    expect(render.mock.calls[0][0]).toEqual(view);
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(clock.listeners.size).toBe(1);
+    render.mockClear();
+    for (let i = 0; i < 3; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+    }
+    const score = { ...view, points: 45 };
+    const task = { ...score, sources: [{ ...view.sources[0], points: 45 }] };
+    const claim = {
+      ...task,
+      tiers: [{ ...view.tiers[0], claimed: true, claimable: false }],
+    };
+    for (const update of [score, task, claim]) {
+      render.mockClear();
+      derive.mockClear();
+      act(() => tree.update(page(update)));
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(derive.mock.calls[0][0]).toEqual(update);
+    }
+    act(() => toggle.props.onClick());
+    derive.mockClear();
+    act(() => tree.update(page(view)));
+    expect(derive).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

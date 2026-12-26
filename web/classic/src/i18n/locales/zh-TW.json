@@ -20658,6 +20658,26 @@
     "games.wendao.haggleAdvisor.missing": "暫時沒有可分析的攤位。",
     "games.wendao.haggleAdvisor.unfounded": "請先開宗立派，再來議價。",
     "games.wendao.haggleAdvisor.tierOdds": "抽中且接受 {{accept}}% · 抽中且能買下 {{deal}}% · 抽中遭拒 {{refuse}}%",
-    "games.wendao.haggleAdvisor.gamble": "以現有靈石，只有直砍才有機會買下，但也可能讓遊商收攤。若求穩，補 {{need}} 靈石再婉言試探。"
+    "games.wendao.haggleAdvisor.gamble": "以現有靈石，只有直砍才有機會買下，但也可能讓遊商收攤。若求穩，補 {{need}} 靈石再婉言試探。",
+    "games.wendao.activityAdvisor.title": "活躍寶箱顧問",
+    "games.wendao.activityAdvisor.partial": "資料不全，僅依已知進度和獎勵估算。",
+    "games.wendao.activityAdvisor.score": "今日活躍度 {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "達標未領 {{pending}} 個 · 可領取 {{n}} 個寶箱",
+    "games.wendao.activityAdvisor.cleared": "今日寶箱已全數領取",
+    "games.wendao.activityAdvisor.capped": "各項共獲得 {{n}} 點，寶箱進度上限為 {{max}} 點。",
+    "games.wendao.activityAdvisor.ready": "可領取",
+    "games.wendao.activityAdvisor.reached": "已達標",
+    "games.wendao.activityAdvisor.gap": "還差 {{n}} 點",
+    "games.wendao.activityAdvisor.paths": "最少步數補足點數",
+    "games.wendao.activityAdvisor.method": "每次計分算一步。各條路線皆從目前進度起算。",
+    "games.wendao.activityAdvisor.next": "下一階段 · {{threshold}} 點 · 還差 {{gap}} 點",
+    "games.wendao.activityAdvisor.full": "最高階段 · 還差 {{gap}} 點",
+    "games.wendao.activityAdvisor.gain": "共 {{actions}} 步 · 活躍度 +{{n}}",
+    "games.wendao.activityAdvisor.credit": "受上限限制，實際計入 {{n}} 點。",
+    "games.wendao.activityAdvisor.short": "用完已知次數後仍差 {{n}} 點。",
+    "games.wendao.activityAdvisor.sources": "各項剩餘點數（總進度上限 {{max}} 點）",
+    "games.wendao.activityAdvisor.left": "每次 +{{each}} · 還可做 {{left}} 次，共 +{{remaining}}",
+    "games.wendao.activityAdvisor.rewards": "未領寶箱的預估總獎勵（含尚未達標的寶箱）",
+    "games.wendao.activityAdvisor.claimNow": "今日已達最高階段，點選亮起的寶箱逐一領取獎勵。"
   }
 }

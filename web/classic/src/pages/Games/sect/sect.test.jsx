@@ -735,6 +735,102 @@ describe('每日宝箱连签倒计时', () => {
     act(() => tree.unmount());
   });
 
+  test('宗门换日、功课完成、论剑和丹药容量变化只各校准一次过期的活跃快照', () => {
+    const day = '2026-12-25';
+    const syncTravelHero = mock();
+    const { value } = makeShell({ syncTravelHero });
+    const daily = {
+      day,
+      tasks: [
+        { key: 'build', need: 1, have: 1 },
+        { key: 'craft', need: 2, have: 0 },
+        { key: 'abyss', need: 1, have: 1 },
+      ],
+      reward: {},
+    };
+    const snapshot = {
+      day,
+      points: 100,
+      max_points: 100,
+      sources: [
+        { key: 'daily', each: 15, points: 0, max_points: 30 },
+        { key: 'arena', each: 15, points: 0, max_points: 15 },
+      ],
+      tiers: [{ tier: 2, threshold: 100, claimed: false, claimable: true }],
+    };
+    const render = (activity, seconds, isActive = true, qi = 99) =>
+      wrap(
+        <DailyPanel
+          sect={{
+            daily: { ...daily },
+            arena: { day, day_runs: 1 },
+            pills: { qi },
+          }}
+          now={BASE_NOW + seconds}
+          busy={false}
+          act={mock()}
+        />,
+        { ...value, heroState: { hero: { activity_chests: { ...activity } } } },
+        { isActive },
+      );
+    const yesterday = { ...snapshot, day: '2026-12-24' };
+    let tree;
+    act(() => {
+      tree = create(render(yesterday, 0, false));
+    });
+    expect(syncTravelHero).not.toHaveBeenCalled();
+    const dailyDone = {
+      ...snapshot,
+      sources: [{ ...snapshot.sources[0], points: 15 }, snapshot.sources[1]],
+    };
+    const arenaDone = {
+      ...dailyDone,
+      sources: [dailyDone.sources[0], { ...snapshot.sources[1], points: 15 }],
+    };
+    for (const [index, activity] of [
+      yesterday,
+      snapshot,
+      dailyDone,
+      arenaDone,
+    ].entries()) {
+      act(() => tree.update(render(activity, 2 * index + 1)));
+      act(() => tree.update(render(activity, 2 * index + 2)));
+      expect(syncTravelHero).toHaveBeenCalledTimes(index + 1);
+      const nodes = tree.root.findAllByProps({
+        className: 'jn-activity-node is-locked',
+      });
+      if (index === 0) {
+        expect(tree.root.findAllByProps({ role: 'progressbar' })).toHaveLength(
+          0,
+        );
+      } else {
+        // A full pill stack already blocks the last chest while the refresh is in flight.
+        expect(nodes[0].props.disabled).toBe(true);
+      }
+    }
+    const current = {
+      ...arenaDone,
+      tiers: [{ ...arenaDone.tiers[0], claimable: false, pill_full: true }],
+    };
+    act(() => tree.update(render(current, 9)));
+    expect(syncTravelHero).toHaveBeenCalledTimes(4);
+    // 腾出空间只触发校准，等服务端重新确认可领后才放行。
+    act(() => tree.update(render(current, 10, true, 98)));
+    act(() => tree.update(render(current, 11, true, 98)));
+    expect(syncTravelHero).toHaveBeenCalledTimes(5);
+    expect(
+      tree.root.findByProps({ className: 'jn-activity-node is-locked' }).props
+        .disabled,
+    ).toBe(true);
+    act(() => tree.update(render(arenaDone, 12, true, 98)));
+    expect(syncTravelHero).toHaveBeenCalledTimes(5);
+    expect(
+      tree.root.findByProps({ className: 'jn-activity-node is-claim' }).props
+        .disabled,
+    ).toBe(false);
+    act(() => tree.unmount());
+  });
+
   test('活跃礼盒通过主角接口带收据领取，回写主角与宗门资源', async () => {
     const { value } = makeShell();
     const day = '2026-12-24';

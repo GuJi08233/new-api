@@ -185,3 +185,169 @@ test('放生已喂养的灵兽后活跃度回落，下一档提示跳过已领�
   expect(content(root)).not.toContain('0 / 0');
   expect(content(root)).toContain('25 / 30');
 });
+
+test('顾问放在原明细内，保留精简视图和按原编号、记账日领箱的参数', () => {
+  const send = mock();
+  const root = renderChests(view, send);
+  const advisor = { 'data-testid': 'activity-advisor-toggle' };
+  expect(root.findAllByProps(advisor)).toHaveLength(0);
+  const details = root.findByProps({ 'aria-expanded': false });
+  act(() => details.props.onClick());
+  const toggle = root.findByProps(advisor);
+  expect(toggle.props['aria-expanded']).toBe(false);
+  act(() => toggle.props.onClick());
+  expect(send).not.toHaveBeenCalled();
+  const report = root.findByProps({ 'data-testid': 'activity-advisor-report' });
+  expect(content(report)).toContain('可领取 1 个宝箱');
+  expect(content(report)).toContain('满档 · 还差 35 点');
+  expect(content(report)).toContain('用完已知次数后仍差 5 点');
+  expect(content(report)).toContain('灵石 +320');
+  expect(content(report)).not.toContain('灵草');
+  const claim = root
+    .findAllByType('button')
+    .find((b) => content(b) === '点击领取');
+  act(() => claim.props.onClick());
+  expect(send.mock.calls).toEqual([
+    ['claim_activity_chest', { tier: 1, expected_day: '2026-12-24' }],
+  ]);
+  act(() => details.props.onClick());
+  expect(root.findAllByProps(advisor)).toHaveLength(0);
+});
+
+test('精简快照可缺来源和奖励，换日后顾问重新折叠且不沿用已领状态', () => {
+  const root = renderChests(
+    {
+      day: view.day,
+      points: 30,
+      tiers: [{ tier: 0, threshold: 30, claimed: true }],
+    },
+    mock(),
+  );
+  act(() => root.findByProps({ 'aria-expanded': false }).props.onClick());
+  const toggle = { 'data-testid': 'activity-advisor-toggle' };
+  act(() => root.findByProps(toggle).props.onClick());
+  expect(content(root)).toContain('资料不全');
+  expect(content(root)).not.toMatch(
+    /NaN|Infinity|undefined|今日宝箱已全部领取/,
+  );
+  act(() =>
+    rendered.update(
+      <I18nextProvider i18n={i18n}>
+        <ActivityChestsBar
+          view={{
+            ...view,
+            day: '2026-12-25',
+            points: 0,
+            sources: [],
+            tiers: view.tiers.map((tier) => ({
+              ...tier,
+              claimed: false,
+              claimable: false,
+            })),
+          }}
+          act={mock()}
+        />
+      </I18nextProvider>,
+    ),
+  );
+  expect(root.findByProps(toggle).props['aria-expanded']).toBe(false);
+  act(() => root.findByProps(toggle).props.onClick());
+  expect(content(root)).toContain('下一档 · 30 点 · 还差 30 点');
+  expect(content(root)).not.toContain('已领取');
+});
+
+test('缺失总分时进度条与顾问都按六项回算，未知分数和缺档不提示全部解锁', () => {
+  const root = renderChests(
+    {
+      ...view,
+      points: undefined,
+      max_points: 1,
+      sources: [
+        ...view.sources,
+        { key: 'journey', each: 10, points: 0, max_points: 50 },
+        { key: 'feed', each: 5, points: 0, max_points: 15 },
+        { key: 'arena', each: 15, points: 0, max_points: 15 },
+      ],
+    },
+    mock(),
+  );
+  const meter = root.findByProps({ role: 'progressbar' });
+  expect(meter.props['aria-valuenow']).toBe(65);
+  expect(meter.props['aria-valuemax']).toBe(100);
+  expect(content(root)).toContain('再得 35 点');
+  act(() => root.findByProps({ 'aria-expanded': false }).props.onClick());
+  act(() =>
+    root
+      .findByProps({ 'data-testid': 'activity-advisor-toggle' })
+      .props.onClick(),
+  );
+  expect(content(root)).toContain('今日活跃 65 / 100');
+  act(() =>
+    rendered.update(
+      <I18nextProvider i18n={i18n}>
+        <ActivityChestsBar
+          view={{ day: view.day, points: Infinity, tiers: [view.tiers[0]] }}
+          act={mock()}
+        />
+      </I18nextProvider>,
+    ),
+  );
+  expect(content(root)).toContain('— / 100');
+  expect(content(root)).not.toContain('三档礼盒均已解锁');
+  expect(
+    root.findByProps({ role: 'progressbar' }).props['aria-valuenow'],
+  ).toBeUndefined();
+});
+
+test('满仓、已领和错误标志都不开放领箱，两个入口只提交可领档的原始参数', () => {
+  const send = mock();
+  const root = renderChests(
+    {
+      ...view,
+      points: 100,
+      tiers: [
+        { ...view.tiers[2], claimable: true, pill_full: true },
+        { ...view.tiers[0], claimable: true },
+        view.tiers[1],
+      ],
+    },
+    send,
+  );
+  act(() => root.findByProps({ 'aria-expanded': false }).props.onClick());
+  act(() =>
+    root
+      .findByProps({ 'data-testid': 'activity-advisor-toggle' })
+      .props.onClick(),
+  );
+  const buttons = root.findAllByType('button');
+  const nodes = buttons.filter((b) => b.props['aria-label']);
+  expect(nodes.map((b) => b.props.disabled)).toEqual([true, false, true]);
+  expect(content(root)).toContain('达标未领 2 个 · 可领取 1 个宝箱');
+  const claims = buttons.filter((b) => content(b) === '点击领取');
+  expect(claims).toHaveLength(1);
+  for (const button of [nodes[1], claims[0]]) act(() => button.props.onClick());
+  expect(send.mock.calls).toEqual([
+    ['claim_activity_chest', { tier: 1, expected_day: view.day }],
+    ['claim_activity_chest', { tier: 1, expected_day: view.day }],
+  ]);
+});
+
+test('异常档位编号、未达标和非布尔可领取标志不能生成错误的领取请求', () => {
+  const root = renderChests(
+    {
+      ...view,
+      tiers: [
+        { ...view.tiers[0], tier: { toString: null }, claimable: true },
+        { ...view.tiers[1], claimable: 'false' },
+        { ...view.tiers[2], claimable: true },
+      ],
+    },
+    mock(),
+  );
+  act(() => root.findByProps({ 'aria-expanded': false }).props.onClick());
+  const buttons = root.findAllByType('button');
+  expect(
+    buttons.filter((b) => b.props['aria-label'] && !b.props.disabled),
+  ).toHaveLength(0);
+  expect(buttons.filter((b) => content(b) === '点击领取')).toHaveLength(0);
+});

@@ -20662,6 +20662,26 @@
     "games.wendao.haggleAdvisor.missing": "Aucune offre à examiner pour le moment.",
     "games.wendao.haggleAdvisor.unfounded": "Fondez votre secte avant de marchander.",
     "games.wendao.haggleAdvisor.tierOdds": "Tirage et accord {{accept}} % · Tirage et achat possible {{deal}} % · Tirage et refus {{refuse}} %",
-    "games.wendao.haggleAdvisor.gamble": "Seule une offre ferme peut ramener le prix à votre budget, au risque de faire partir le marchand. Pour assurer l’achat, réunissez encore {{need}} pierres et négociez en douceur."
+    "games.wendao.haggleAdvisor.gamble": "Seule une offre ferme peut ramener le prix à votre budget, au risque de faire partir le marchand. Pour assurer l’achat, réunissez encore {{need}} pierres et négociez en douceur.",
+    "games.wendao.activityAdvisor.title": "Guide des coffres du jour",
+    "games.wendao.activityAdvisor.partial": "Données incomplètes. Seuls les progrès et les gains connus sont pris en compte.",
+    "games.wendao.activityAdvisor.score": "Activité du jour · {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "Coffres débloqués en attente · {{pending}} · Disponibles · {{n}}",
+    "games.wendao.activityAdvisor.cleared": "Tous les coffres du jour ont été récupérés",
+    "games.wendao.activityAdvisor.capped": "Vous avez gagné {{n}} points. La progression des coffres est plafonnée à {{max}}.",
+    "games.wendao.activityAdvisor.ready": "À récupérer",
+    "games.wendao.activityAdvisor.reached": "Objectif atteint",
+    "games.wendao.activityAdvisor.gap": "Il manque {{n}} points",
+    "games.wendao.activityAdvisor.paths": "Débloquer les coffres en un minimum d’actions",
+    "games.wendao.activityAdvisor.method": "Chaque gain de points compte pour une action. Chaque parcours part de votre score actuel.",
+    "games.wendao.activityAdvisor.next": "Prochain coffre · {{threshold}} points · encore {{gap}} points",
+    "games.wendao.activityAdvisor.full": "Dernier coffre · encore {{gap}} points",
+    "games.wendao.activityAdvisor.gain": "Actions · {{actions}} · Activité +{{n}}",
+    "games.wendao.activityAdvisor.credit": "Le plafond limite le gain effectif à {{n}} points.",
+    "games.wendao.activityAdvisor.short": "Même après toutes les actions connues, il manquera {{n}} points.",
+    "games.wendao.activityAdvisor.sources": "Points restants par activité · Plafond du jour {{max}}",
+    "games.wendao.activityAdvisor.left": "+{{each}} par action · {{left}} restantes · +{{remaining}} au total",
+    "games.wendao.activityAdvisor.rewards": "Total estimé des gains à récupérer, coffres verrouillés inclus",
+    "games.wendao.activityAdvisor.claimNow": "Objectif du jour atteint. Touchez chaque coffre illuminé pour récupérer son contenu."
   }
 }

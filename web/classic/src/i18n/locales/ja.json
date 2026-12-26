@@ -20622,6 +20622,26 @@
     "games.wendao.haggleAdvisor.missing": "今は値段を確認できる店がありません。",
     "games.wendao.haggleAdvisor.unfounded": "まず宗門を開きましょう。",
     "games.wendao.haggleAdvisor.tierOdds": "この値が選ばれ、商人が応じる確率 {{accept}}% · 買える確率 {{deal}}% · 断られる確率 {{refuse}}%",
-    "games.wendao.haggleAdvisor.gamble": "今の所持金で買える可能性があるのは強気に出た場合だけです。店じまいを避けるには霊石をあと {{need}} 個集めて控えめに頼みましょう。"
+    "games.wendao.haggleAdvisor.gamble": "今の所持金で買える可能性があるのは強気に出た場合だけです。店じまいを避けるには霊石をあと {{need}} 個集めて控えめに頼みましょう。",
+    "games.wendao.activityAdvisor.title": "活躍度の宝箱ガイド",
+    "games.wendao.activityAdvisor.partial": "一部の情報がないため、確認できた進捗と報酬のみで見積もります。",
+    "games.wendao.activityAdvisor.score": "今日の活躍度 {{points}} / {{max}}",
+    "games.wendao.activityAdvisor.readyCount": "解放済みでまだ受け取っていない宝箱は{{pending}}個、今すぐ受け取れるのは{{n}}個です。",
+    "games.wendao.activityAdvisor.cleared": "今日の宝箱はすべて受け取りました",
+    "games.wendao.activityAdvisor.capped": "合計{{n}}ポイント獲得しました。宝箱に反映されるのは{{max}}ポイントまでです。",
+    "games.wendao.activityAdvisor.ready": "受け取り可能",
+    "games.wendao.activityAdvisor.reached": "条件を達成",
+    "games.wendao.activityAdvisor.gap": "残り{{n}}ポイント",
+    "games.wendao.activityAdvisor.paths": "最短で宝箱を開けるには",
+    "games.wendao.activityAdvisor.method": "ポイントを獲得するたびに1回と数えます。宝箱ごとに、現在の活躍度からあと何回必要かを計算します。",
+    "games.wendao.activityAdvisor.next": "次の宝箱（{{threshold}}ポイント）まであと{{gap}}ポイント",
+    "games.wendao.activityAdvisor.full": "最後の宝箱まであと{{gap}}ポイント",
+    "games.wendao.activityAdvisor.gain": "計{{actions}}回で活躍度が{{n}}ポイント上がります",
+    "games.wendao.activityAdvisor.credit": "上限があるため、反映されるのは{{n}}ポイントです。",
+    "games.wendao.activityAdvisor.short": "確認できた分をすべてこなしても、あと{{n}}ポイント必要です。",
+    "games.wendao.activityAdvisor.sources": "項目ごとの残りポイント（合計上限{{max}}ポイント）",
+    "games.wendao.activityAdvisor.left": "1回につき{{each}}ポイント · 残り{{left}}回で計{{remaining}}ポイント",
+    "games.wendao.activityAdvisor.rewards": "まだ受け取っていない報酬の合計（未解放の宝箱を含む）",
+    "games.wendao.activityAdvisor.claimNow": "今日の目標を達成しました。光っている宝箱を一つずつタップして報酬を受け取りましょう。"
   }
 }

@@ -17,9 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './activity_chests.css';
+import ActivityAdvisorPanel from './ActivityAdvisorPanel';
+import { activityChestProgress } from './activity_advisor';
 
 const chestIcon = (
   <svg viewBox='0 0 40 36' width='36' height='33' aria-hidden='true'>
@@ -39,12 +41,17 @@ const chestIcon = (
 function ActivityChestsBar({ view, busy, act }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  if (!view?.day || !view.tiers?.length) return null;
+  const {
+    day,
+    points,
+    maxPoints: max,
+    rows,
+    tiers,
+  } = useMemo(() => activityChestProgress(view, expanded), [view, expanded]);
+  if (!day || !tiers.length) return null;
 
-  const { day, points, max_points: max, tiers, sources } = view;
-  // 放生灵兽后喂养分可能回落，已经领取的档位不再提示。
-  const next = tiers.find((tier) => !tier.claimed && tier.threshold > points);
-  const full = tiers.some((tier) => tier.pill_full);
+  const next = tiers.find((tier) => tier.gap > 0);
+  const full = tiers.some((tier) => tier.blocked);
   const claim = (tier) =>
     act('claim_activity_chest', { tier, expected_day: day });
   const title = t('wendao.activityChests.title');
@@ -54,7 +61,7 @@ function ActivityChestsBar({ view, busy, act }) {
       <div className='jn-activity-head'>
         <strong>{title}</strong>
         <span aria-live='polite'>
-          {points} / {max}
+          {points ?? '—'} / {max}
         </span>
         <button
           type='button'
@@ -72,24 +79,28 @@ function ActivityChestsBar({ view, busy, act }) {
           aria-label={title}
           aria-valuemin={0}
           aria-valuemax={max}
-          aria-valuenow={points}
+          aria-valuenow={points ?? undefined}
         >
-          <div style={{ width: `${(points / max) * 100}%` }} />
+          <div style={{ width: `${((points ?? 0) / max) * 100}%` }} />
         </div>
-        {tiers.map(({ tier, threshold, claimed, claimable, pill_full }) => {
-          const state = claimed ? 'claimed' : claimable ? 'claim' : 'locked';
+        {tiers.map(({ tier, threshold, claimed, ready, blocked, gap }) => {
+          const state = claimed ? 'claimed' : ready ? 'claim' : 'locked';
           const name = t(`wendao.activityChests.tier.${threshold}`);
-          const action = pill_full ? 'pillFull' : state;
-          const label = `${threshold} · ${name} · ${t(`wendao.activityChests.${action}`)}`;
+          const action = blocked ? 'pillFull' : state;
+          const status =
+            !claimed && !ready && !blocked && gap === 0
+              ? t('games.wendao.activityAdvisor.reached')
+              : t(`wendao.activityChests.${action}`);
+          const label = `${threshold} · ${name} · ${status}`;
           return (
             <button
               key={tier}
               type='button'
               className={`jn-activity-node is-${state}`}
-              style={{ left: `${(threshold / max) * 100}%` }}
+              style={{ '--position': threshold / max }}
               aria-label={label}
               title={label}
-              disabled={busy || !claimable}
+              disabled={busy || !ready}
               onClick={() => claim(tier)}
             >
               {chestIcon}
@@ -104,15 +115,27 @@ function ActivityChestsBar({ view, busy, act }) {
           ? t('wendao.activityChests.pillFull')
           : next
             ? t('wendao.activityChests.next', {
-                n: next.threshold - points,
+                n: next.gap,
                 name: t(`wendao.activityChests.tier.${next.threshold}`),
               })
-            : t('wendao.activityChests.complete')}
+            : tiers.length === 3 && points !== null
+              ? t('wendao.activityChests.complete')
+              : t('games.wendao.activityAdvisor.partial')}
       </p>
+      {expanded && (
+        <ActivityAdvisorPanel
+          key={day}
+          day={day}
+          points={view.points}
+          max_points={view.max_points}
+          tiers={view.tiers}
+          sources={view.sources}
+        />
+      )}
       {expanded && (
         <div className='jn-activity-details'>
           <ul>
-            {sources.map(
+            {rows.map(
               ({ key, points, max_points, each }) =>
                 max_points > 0 && (
                   <li key={key}>
@@ -127,13 +150,13 @@ function ActivityChestsBar({ view, busy, act }) {
                 ),
             )}
           </ul>
-          {tiers.map(({ tier, threshold, reward, claimed, claimable }) => (
+          {tiers.map(({ tier, threshold, items, claimed, ready }) => (
             <div key={tier} className='jn-activity-reward'>
               <strong>
                 {threshold} · {t(`wendao.activityChests.tier.${threshold}`)}
               </strong>
               {claimed && t('wendao.activityChests.claimed')}
-              {claimable && (
+              {ready && (
                 <button
                   type='button'
                   disabled={busy}
@@ -143,7 +166,7 @@ function ActivityChestsBar({ view, busy, act }) {
                 </button>
               )}
               <span>
-                {Object.entries(reward)
+                {items
                   .map(([key, n]) =>
                     t(`wendao.activityChests.reward.${key}`, { n }),
                   )
