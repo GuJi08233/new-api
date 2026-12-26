@@ -17,10 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Checkbox } from '@douyinfe/semi-ui';
 import { Clock, Compass, Flame, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import MissionAdvisorPanel from './MissionAdvisorPanel';
+import { missionBoard, missionChance } from './mission_advisor';
 import { useWendaoConfirm } from '../wendao/confirm';
 import { WendaoSuspense } from '../wendao/shell';
 import {
@@ -35,18 +37,6 @@ import {
 
 const ExpeditionPanel = React.lazy(() => import('./ExpeditionPanel'));
 
-const clampMissionChance = (chance) => Math.min(Math.max(chance, 10), 95);
-
-// 与 MissionChance 和 Sect.claim 一致：基础战力、五行和藏经阁先限幅，叠加宗门加成后再限幅。
-function missionChance(spec, team, library, bonusPct = 0) {
-  const total = team.reduce((sum, d) => sum + d.power, 0);
-  let chance = Math.round((70 * total) / spec.power);
-  chance += team.filter((d) => d.element === spec.element).length * 10;
-  chance += library * 2;
-  const base = clampMissionChance(chance);
-  return bonusPct > 0 ? clampMissionChance(base + bonusPct) : base;
-}
-
 function formatHours(seconds, t) {
   const hours = seconds / 3600;
   if (hours < 1)
@@ -58,7 +48,7 @@ const ActiveMission = ({ mission, sect, now, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const confirm = useWendaoConfirm();
-  const ready = mission.end <= now;
+  const ready = mission.end != null && mission.end <= now;
   const team = mission.team
     .map((id) => sect.disciples.find((d) => d.id === id))
     .filter(Boolean);
@@ -73,16 +63,22 @@ const ActiveMission = ({ mission, sect, now, busy, act }) => {
     <div className={`sc-mission is-active${ready ? ' is-ready' : ''}`}>
       <div className='sc-mission-head'>
         <Compass size={16} />
-        <strong>{text.missions[mission.key]?.name}</strong>
+        <strong>
+          {Object.hasOwn(text.missions, mission.key)
+            ? text.missions[mission.key].name
+            : '#' + mission.id}
+        </strong>
         <span className='sc-muted'>
-          {team.map((d) => text.name(d.name)).join('、')}
+          {team.map((d) => text.name(d.name) || '#' + d.id).join('、')}
         </span>
       </div>
-      <Bar
-        value={now - mission.start}
-        max={mission.end - mission.start}
-        kind={ready ? 'peak' : ''}
-      />
+      {mission.start != null && mission.end > mission.start && (
+        <Bar
+          value={now - mission.start}
+          max={mission.end - mission.start}
+          kind={ready ? 'peak' : ''}
+        />
+      )}
       {mission.manual_cult_pct != null && (
         <span className='sc-muted'>
           {t(
@@ -99,7 +95,8 @@ const ActiveMission = ({ mission, sect, now, busy, act }) => {
         <span className='sc-muted'>
           {ready
             ? t('队伍已经归来')
-            : t('还要 {{time}}', { time: formatLeft(mission.end - now, t) })}
+            : mission.end != null &&
+              t('还要 {{time}}', { time: formatLeft(mission.end - now, t) })}
         </span>
         {ready ? (
           <Button
@@ -130,38 +127,30 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
   const text = useSectText();
   const [picking, setPicking] = useState(false);
   const [team, setTeam] = useState([]);
-  const running = sect.missions.some((m) => m.key === spec.key);
-  const slotsFull = sect.missions.length >= sect.mission_slots;
-  const home = sect.disciples.filter(
-    (d) => !d.mission && !d.outpost && d.injured <= now,
-  );
+  const { running } = spec;
+  const { slotsFull, bonusPct: missionBonus } = sect;
+  const home = sect.disciples.filter((d) => !d.away && d.injured <= now);
   const chosen = home.filter((d) => team.includes(d.id));
-  const missionBonus =
-    (sect.officer_bonus?.mission_pct || 0) +
-    (sect.chronicle_bonus?.combat_pct || 0) +
-    (sect.grand_array?.bonus?.mission_pct || 0) +
-    (sect.manual_bonuses?.mission_pct || 0);
-  const info = text.missions[spec.key];
+  const info = Object.hasOwn(text.missions, spec.key)
+    ? text.missions[spec.key]
+    : null;
 
   const open = () => {
     // 默认挑战力最高、五行相合的弟子。
     const sorted = [...home].sort(
       (a, b) =>
-        b.power +
+        (b.power ?? 0) +
         (b.element === spec.element ? 1e6 : 0) -
-        (a.power + (a.element === spec.element ? 1e6 : 0)),
+        ((a.power ?? 0) + (a.element === spec.element ? 1e6 : 0)),
     );
     setTeam(sorted.slice(0, spec.size).map((d) => d.id));
     setPicking(true);
   };
-  const toggle = (id) =>
-    setTeam((previous) =>
-      previous.includes(id)
-        ? previous.filter((x) => x !== id)
-        : previous.length < spec.size
-          ? [...previous, id]
-          : previous,
-    );
+  const toggle = (id) => {
+    const ids = chosen.map((d) => d.id);
+    if (ids.includes(id)) setTeam(ids.filter((x) => x !== id));
+    else if (ids.length < spec.size) setTeam([...ids, id]);
+  };
   const dispatch = async () => {
     if (
       await act('dispatch', {
@@ -176,12 +165,17 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
     <div className={`sc-mission${spec.unlocked ? '' : ' is-locked'}`}>
       <div className='sc-mission-head'>
         {spec.unlocked ? <Compass size={16} /> : <Lock size={16} />}
-        <strong>{info?.name}</strong>
+        <strong>{info?.name ?? spec.key}</strong>
         {spec.element >= 0 && <ElementTag element={spec.element} />}
         <span className='sc-muted'>
-          <Clock size={13} /> {formatHours(spec.seconds, t)} ·{' '}
-          {t('最多 {{n}} 人', { n: spec.size })} ·{' '}
-          {t('推荐战力 {{power}}', { power: spec.power })}
+          {spec.seconds != null && (
+            <>
+              <Clock size={13} /> {formatHours(spec.seconds, t)} ·{' '}
+            </>
+          )}
+          {t('最多 {{n}} 人', { n: spec.size })}
+          {spec.power != null &&
+            ' · ' + t('推荐战力 {{power}}', { power: spec.power })}
         </span>
       </div>
       <p className='sc-building-desc'>{info?.desc}</p>
@@ -209,11 +203,14 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
               onChange={() => toggle(d.id)}
             >
               <span className='sc-pick-name'>
-                {text.name(d.name)}
-                <ElementTag element={d.element} />
+                {text.name(d.name) || '#' + d.id}
+                {d.element != null && <ElementTag element={d.element} />}
                 <span className='sc-muted'>
-                  {realmLabel(text, t, d.realm, d.layer)} ·{' '}
-                  {t('战力 {{power}}', { power: d.power })}
+                  {d.realm != null &&
+                    d.layer != null &&
+                    realmLabel(text, t, d.realm, d.layer) +
+                      (d.power != null ? ' · ' : '')}
+                  {d.power != null && t('战力 {{power}}', { power: d.power })}
                 </span>
               </span>
             </Checkbox>
@@ -222,7 +219,7 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
             <span>
               {t('成功率 {{chance}}%', {
                 chance: chosen.length
-                  ? missionChance(spec, chosen, library, missionBonus)
+                  ? missionChance(spec, chosen, library, missionBonus) || '–'
                   : 0,
               })}
               {missionBonus > 0 && (
@@ -239,7 +236,13 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
             <Button
               size='small'
               theme='solid'
-              disabled={busy || chosen.length === 0}
+              disabled={
+                busy ||
+                running ||
+                slotsFull ||
+                chosen.length === 0 ||
+                chosen.length > spec.size
+              }
               onClick={dispatch}
             >
               {t('出发')}
@@ -270,8 +273,8 @@ const MissionCard = ({ spec, sect, now, busy, act, library }) => {
 };
 
 const Missions = ({
-  sect,
-  now,
+  sect: snapshot,
+  now: clock,
   busy,
   act,
   occupied = [],
@@ -279,10 +282,18 @@ const Missions = ({
 }) => {
   const { t } = useTranslation();
   const [mode, setMode] = useState(initialMode);
-  const library = sect.buildings.find((b) => b.key === 'library')?.level || 0;
+  const sect = useMemo(() => missionBoard(snapshot), [snapshot]);
+  const now =
+    Number.isSafeInteger(clock) && clock >= 0
+      ? clock
+      : Number.isSafeInteger(snapshot?.now) && snapshot.now >= 0
+        ? snapshot.now
+        : 0;
   // 有两支以上回来了，标题旁多一个一键结算，结果与一支支结算一样。
-  const ready = sect.missions.filter((m) => m.end <= now).length;
-  const activeExpedition = Boolean(sect.expedition?.active);
+  const ready = sect.missions.filter(
+    (m) => m.end != null && m.end <= now,
+  ).length;
+  const activeExpedition = Boolean(snapshot?.expedition?.active);
   return (
     <div className='sc-missions'>
       <div
@@ -326,7 +337,7 @@ const Missions = ({
       {mode === 'expedition' ? (
         <WendaoSuspense>
           <ExpeditionPanel
-            sect={sect}
+            sect={snapshot}
             now={now}
             busy={busy}
             act={act}
@@ -335,11 +346,12 @@ const Missions = ({
         </WendaoSuspense>
       ) : (
         <>
+          <MissionAdvisorPanel {...sect.view} />
           <h4 className='sc-heading'>
             <Compass size={16} />
             {t('历练队伍 {{n}} / {{slots}}', {
-              n: sect.missions.length,
-              slots: sect.mission_slots,
+              n: sect.used,
+              slots: sect.mission_slots || '–',
             })}
             {ready > 1 && (
               <>
@@ -383,7 +395,7 @@ const Missions = ({
                 now={now}
                 busy={busy}
                 act={act}
-                library={library}
+                library={sect.library}
               />
             ))}
           </div>

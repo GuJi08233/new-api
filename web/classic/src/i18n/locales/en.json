@@ -17858,6 +17858,27 @@
     "games.heyawake.submitting": "Checking your answer…",
     "games.heyawake.tip": "Mark every cell in a zero room with a dot. Then follow the dashed lines to find cells that must be black.",
     "games.heyawake.today": "Today's rewards",
-    "games.heyawake.undo": "Undo"
+    "games.heyawake.undo": "Undo",
+    "games.wendao.missionAdvisor.title": "Sect missions · Dispatch and team guide",
+    "games.wendao.missionAdvisor.slots": "Mission slots used {{used}} / {{total}} · {{free}} open",
+    "games.wendao.missionAdvisor.roster": "Idle {{idle}} · Away {{away}} · Injured {{hurt}} · Stationed {{stationed}}",
+    "games.wendao.missionAdvisor.ready": "Open slots available. You can dispatch a team now.",
+    "games.wendao.missionAdvisor.full": "All slots are full. Claim a returning team’s rewards to free a slot.",
+    "games.wendao.missionAdvisor.short": "No idle disciples available to dispatch.",
+    "games.wendao.missionAdvisor.partial": "There are too few idle disciples to fill the remaining slots.",
+    "games.wendao.missionAdvisor.none": "No new missions to evaluate.",
+    "games.wendao.missionAdvisor.missing": "Slot data is missing. Sync the sect to check availability.",
+    "games.wendao.missionAdvisor.plan": "Dispatch together · {{hourly}} expected per hour",
+    "games.wendao.missionAdvisor.hourly": "{{n}} / h",
+    "games.wendao.missionAdvisor.match": "Element match +{{pct}}%",
+    "games.wendao.missionAdvisor.rank": "Yield per hour by mission",
+    "games.wendao.missionAdvisor.scoring": "The dispatch plan may leave slots open if grouping disciples earns more per hour. Missions are ranked separately, so disciples may appear more than once. Stones, herbs, iron and renown count equally. Pill chances are shown separately. Cultivation is excluded.",
+    "games.wendao.missionAdvisor.odds": "Success {{success}}% · Great wins {{great}}% of all runs",
+    "games.wendao.missionAdvisor.expected": "{{n}} expected per run",
+    "games.wendao.missionAdvisor.bonuses": "Library +{{library}}% · Sect +{{sect}}% · Each matching disciple adds 10 percentage points. Success is capped at 95%.",
+    "games.wendao.missionAdvisor.outcomes": "Great wins pay 150%. Failure pays 30% and injures one disciple for {{minutes}} minutes. Shrewd and Fortunate traits are included.",
+    "games.wendao.missionAdvisor.limited": "Many lineups are possible. This is the best plan among those checked.",
+    "games.wendao.missionAdvisor.truncated": "The roster or catalog exceeds the sect limit. Estimates use only entries within that limit.",
+    "games.wendao.missionAdvisor.snapshot": "Based on the last sect sync. Teams are never dispatched automatically."
   }
 }

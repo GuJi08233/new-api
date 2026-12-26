@@ -17704,6 +17704,27 @@
     "games.heyawake.submitting": "答えを確認中…",
     "games.heyawake.tip": "まず数字が0の部屋に白マスの印を付けましょう。次に破線をたどり、黒く塗るしかないマスを探します。",
     "games.heyawake.today": "今日の報酬",
-    "games.heyawake.undo": "元に戻す"
+    "games.heyawake.undo": "元に戻す",
+    "games.wendao.missionAdvisor.title": "宗門の依頼・派遣と編成の手引き",
+    "games.wendao.missionAdvisor.slots": "派遣枠は {{total}} 枠中 {{used}} 枠を使用中 · 空き {{free}} 枠",
+    "games.wendao.missionAdvisor.roster": "待機 {{idle}} 人 · 派遣中 {{away}} 人 · 療養中 {{hurt}} 人 · 駐屯中 {{stationed}} 人",
+    "games.wendao.missionAdvisor.ready": "空き枠があり、すぐに派遣できます",
+    "games.wendao.missionAdvisor.full": "派遣枠はすべて使用中です。帰還した隊の報酬を受け取ると枠が空きます。",
+    "games.wendao.missionAdvisor.short": "派遣できる弟子がいません",
+    "games.wendao.missionAdvisor.partial": "残りの枠に派遣する弟子が足りません。",
+    "games.wendao.missionAdvisor.none": "現在、報酬を見積もれる新しい依頼はありません",
+    "games.wendao.missionAdvisor.missing": "派遣枠の情報が不足しています。宗門の情報を同期してください。",
+    "games.wendao.missionAdvisor.plan": "同時派遣 · 1 時間あたりの予想報酬は合計 {{hourly}}",
+    "games.wendao.missionAdvisor.hourly": "毎時 {{n}}",
+    "games.wendao.missionAdvisor.match": "五行の相性 +{{pct}}%",
+    "games.wendao.missionAdvisor.rank": "依頼別の時間効率ランキング",
+    "games.wendao.missionAdvisor.scoring": "弟子を同じ隊にまとめるほうが時間あたりの報酬が増える場合は、派遣枠を空けておきます。順位は依頼ごとに計算するため、同じ弟子が複数の候補に入ります。霊石・霊草・玄鉄・名声は同じ重みで合計し、丹薬は入手確率のみを表示します。修為は順位に含めません。",
+    "games.wendao.missionAdvisor.odds": "成功率 {{success}}%（全体の {{great}}% が大勝）",
+    "games.wendao.missionAdvisor.expected": "1 回あたりの期待値 {{n}}",
+    "games.wendao.missionAdvisor.bonuses": "蔵経閣 +{{library}}% · 宗門 +{{sect}}% · 五行が合う弟子 1 人につき +10%。成功率の上限は 95% です。",
+    "games.wendao.missionAdvisor.outcomes": "大勝なら報酬は 150%、失敗なら 30% で、弟子 1 人が {{minutes}} 分間負傷します。「機敏」と「福縁」の効果も計算に含めています。",
+    "games.wendao.missionAdvisor.limited": "編成の候補が多いため、比較した中で最も収穫が多い組み合わせを表示しています。",
+    "games.wendao.missionAdvisor.truncated": "名簿または依頼の件数が上限を超えたため、上限内のデータだけで計算しました。",
+    "games.wendao.missionAdvisor.snapshot": "前回同期した宗門の状態に基づく目安です。自動で派遣されることはありません。"
   }
 }

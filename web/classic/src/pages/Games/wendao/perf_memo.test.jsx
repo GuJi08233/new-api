@@ -81,6 +81,8 @@ import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import TournamentAdvisorPanel from '../sect/TournamentAdvisorPanel';
 import { tournamentAdvisorView } from '../sect/tournament_advisor';
+import MissionAdvisorPanel from '../sect/MissionAdvisorPanel';
+import { missionAdvisorView } from '../sect/mission_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -1521,4 +1523,78 @@ test('问心阶顾问展开后，父级每秒更新主角与游历快照不重�
   } finally {
     act(() => tree?.unmount());
   }
+});
+
+test('悬赏顾问展开后心跳零重绘，只有宗门快照更新才重新判断伤愈', () => {
+  const clock = testClock();
+  const render = spyOn(MissionAdvisorPanel, 'type');
+  const at = clock.getSnapshot();
+  const disciples = [
+    { id: 1, power: 5, element: 0, mission: 0, injured: 0 },
+    { id: 2, power: 16, element: 1, mission: 0, injured: at + 1 },
+  ];
+  const catalog = [
+    {
+      key: 'herbs',
+      unlocked: true,
+      power: 16,
+      size: 2,
+      element: 1,
+      seconds: 3600,
+      reward: { herb: 160, rep: 5 },
+    },
+  ];
+  const missions = [];
+  function Parent({ snapshotAt }) {
+    const now = useWendaoNow();
+    const sect = {
+      now: snapshotAt,
+      mission_slots: 1,
+      disciples,
+      missions,
+      catalog,
+      manual_bonuses: { mission_pct: 3 },
+      res: { stone: now },
+    };
+    return (
+      <>
+        <time>{now}</time>
+        <MissionAdvisorPanel {...missionAdvisorView(sect)} />
+      </>
+    );
+  }
+  const page = (snapshotAt) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshotAt={snapshotAt} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(at));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'mission-advisor-' + id });
+    act(() => byId('toggle').props.onClick());
+    expect(render).toHaveBeenCalled();
+    const row = byId('team-herbs').props;
+    expect(JSON.stringify(tree.toJSON())).not.toContain('#2');
+    render.mockClear();
+    for (let sec = 1; sec <= 3; sec++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(at + sec)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(byId('team-herbs').props).toBe(row);
+    }
+    act(() => tree.update(page(at + 1)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('#2');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });

@@ -79,6 +79,13 @@ test.each([
   ],
   [
     'sect',
+    'MissionAdvisorPanel',
+    'mission_advisor',
+    '.sc-mission-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'TournamentAdvisorPanel',
     'tournament_advisor',
     '.sc-tournament-advisor',
@@ -114,7 +121,7 @@ test.each([
     for (const file of [component + '.jsx', companion, name + '.test.jsx']) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
-      if (name === 'cave_advisor') {
+      if (name === 'cave_advisor' || name === 'mission_advisor') {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendaoDeadline|Date\.now)\b/,
         );
@@ -122,7 +129,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (['alliance_advisor', 'tournament_advisor'].includes(name)) {
+        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -138,12 +145,13 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (name === 'rift_codex' || name === 'trials_advisor')
+    if (name === 'rift_codex' || name === 'trials_advisor' || name === 'mission_advisor')
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
       name === 'beast_advisor' ||
       name === 'alliance_advisor' ||
+      name === 'mission_advisor' ||
       name === 'rift_codex' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
@@ -310,6 +318,8 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/disciple_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
+    'sect/MissionAdvisorPanel.jsx',
+    'sect/mission_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
@@ -317,6 +327,7 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/outpost_advisor.test.jsx',
     'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
+    'sect/mission_advisor.test.jsx',
     'sect/PatrolBountyCard.jsx',
     'sect/SectStewardBriefPanel.jsx',
     'sect/sect_brief.js',
@@ -492,6 +503,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/meridian_codex.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
+    'sect/MissionAdvisorPanel.jsx',
+    'sect/mission_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',

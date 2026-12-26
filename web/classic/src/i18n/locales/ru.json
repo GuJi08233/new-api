@@ -17764,6 +17764,27 @@
     "games.heyawake.submitting": "Проверяем решение…",
     "games.heyawake.tip": "Сначала отметьте точками все клетки в комнатах с нулём. Затем по пунктирным линиям найдите клетки, которые нужно закрасить.",
     "games.heyawake.today": "Награды за сегодня",
-    "games.heyawake.undo": "Отменить"
+    "games.heyawake.undo": "Отменить",
+    "games.wendao.missionAdvisor.title": "Задания секты · Подбор и отправка отрядов",
+    "games.wendao.missionAdvisor.slots": "Занято мест {{used}} из {{total}} · Свободно {{free}}",
+    "games.wendao.missionAdvisor.roster": "Свободны {{idle}} · В пути {{away}} · Ранены {{hurt}} · На посту {{stationed}}",
+    "games.wendao.missionAdvisor.ready": "Есть свободные места. Можно отправить отряд.",
+    "games.wendao.missionAdvisor.full": "Все места заняты. Получите награду вернувшегося отряда, чтобы освободить место.",
+    "games.wendao.missionAdvisor.short": "Нет свободных учеников для отправки.",
+    "games.wendao.missionAdvisor.partial": "Свободных учеников не хватит на все места.",
+    "games.wendao.missionAdvisor.none": "Нет новых заданий для оценки.",
+    "games.wendao.missionAdvisor.missing": "Нет данных о местах. Синхронизируйте сведения о секте.",
+    "games.wendao.missionAdvisor.plan": "Совместная отправка · Ожидается {{hourly}} в час",
+    "games.wendao.missionAdvisor.hourly": "{{n}} / ч",
+    "games.wendao.missionAdvisor.match": "Совпадение стихий +{{pct}}%",
+    "games.wendao.missionAdvisor.rank": "Рейтинг заданий по отдаче за час",
+    "games.wendao.missionAdvisor.scoring": "Если объединить учеников в один отряд выгоднее, часть мест останется свободной. Задания оцениваются отдельно, поэтому ученики могут повторяться. Камни, травы, железо и слава имеют равный вес. Шансы получить пилюли указаны отдельно. Прогресс совершенствования не учитывается.",
+    "games.wendao.missionAdvisor.odds": "Успех {{success}}% · Полная победа в {{great}}% всех походов",
+    "games.wendao.missionAdvisor.expected": "В среднем за поход {{n}}",
+    "games.wendao.missionAdvisor.bonuses": "Библиотека +{{library}}% · Секта +{{sect}}% · Каждый ученик с подходящей стихией добавляет 10 процентных пунктов. Предел успеха — 95%.",
+    "games.wendao.missionAdvisor.outcomes": "Полная победа приносит 150% награды. При неудаче отряд получает 30%, а один ученик ранен на {{minutes}} мин. Учтены черты «Смекалистый» и «Удачливый».",
+    "games.wendao.missionAdvisor.limited": "Вариантов много. Показан лучший из проверенных составов.",
+    "games.wendao.missionAdvisor.truncated": "Список учеников или заданий превышает лимит секты. Учтены только записи в пределах лимита.",
+    "games.wendao.missionAdvisor.snapshot": "Расчёт по данным последней синхронизации секты. Отряды не отправляются автоматически."
   }
 }

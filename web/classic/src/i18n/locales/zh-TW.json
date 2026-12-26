@@ -17740,6 +17740,27 @@
     "games.heyawake.submitting": "正在核對答案…",
     "games.heyawake.tip": "先在數字為 0 的房間標上白點。再沿虛線找出必須塗黑的格子。",
     "games.heyawake.today": "今日獎勵",
-    "games.heyawake.undo": "復原"
+    "games.heyawake.undo": "復原",
+    "games.wendao.missionAdvisor.title": "宗門懸賞 · 派遣與編隊顧問",
+    "games.wendao.missionAdvisor.slots": "懸賞欄位已用 {{used}} / {{total}} · 尚餘 {{free}}",
+    "games.wendao.missionAdvisor.roster": "空閒 {{idle}} · 在途 {{away}} · 受傷 {{hurt}} · 駐守 {{stationed}}",
+    "games.wendao.missionAdvisor.ready": "已有空位，可立即派隊",
+    "games.wendao.missionAdvisor.full": "所有欄位已滿，隊伍歸來並結算後即可再派遣",
+    "games.wendao.missionAdvisor.short": "弟子不足，目前沒有空閒弟子可派遣",
+    "games.wendao.missionAdvisor.partial": "空閒弟子不足，無法填滿其餘空位。",
+    "games.wendao.missionAdvisor.none": "目前沒有可評估的新懸賞",
+    "games.wendao.missionAdvisor.missing": "欄位資訊不全，請同步宗門後查看",
+    "games.wendao.missionAdvisor.plan": "同時派遣 · 預計每小時合計 {{hourly}}",
+    "games.wendao.missionAdvisor.hourly": "{{n}} / 小時",
+    "games.wendao.missionAdvisor.match": "五行相合 +{{pct}}%",
+    "games.wendao.missionAdvisor.rank": "單一任務收益率排行",
+    "games.wendao.missionAdvisor.scoring": "同時派遣依每小時總收益編隊，合隊更划算時會保留空位。各項獨立排名，弟子可重複上榜。靈石、靈草、玄鐵與聲望按數量等權加總，丹藥另列機率，修為不列入排名。",
+    "games.wendao.missionAdvisor.odds": "成功 {{success}}% · 其中大勝佔全部的 {{great}}%",
+    "games.wendao.missionAdvisor.expected": "每次期望值 {{n}}",
+    "games.wendao.missionAdvisor.bonuses": "藏經閣 +{{library}}% · 宗門加成 +{{sect}}% · 每名五行相合的弟子 +10%，成功率上限 95%。",
+    "games.wendao.missionAdvisor.outcomes": "大勝收穫 150%，失利收穫 30% 且一人受傷 {{minutes}} 分鐘。已計入機敏與福緣。",
+    "games.wendao.missionAdvisor.limited": "編隊組合較多，顯示已比較方案中收益最高的一組。",
+    "games.wendao.missionAdvisor.truncated": "名單或懸賞超出宗門上限，僅依上限內的資料估算。",
+    "games.wendao.missionAdvisor.snapshot": "依上次同步的宗門狀態估算。僅供參考，不會自動派遣。"
   }
 }

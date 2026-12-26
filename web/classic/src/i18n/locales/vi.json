@@ -18232,6 +18232,27 @@
     "games.heyawake.submitting": "Đang kiểm tra đáp án…",
     "games.heyawake.tip": "Đánh dấu chấm vào mọi ô trong phòng ghi số 0. Sau đó dò theo nét đứt để tìm ô bắt buộc phải tô đen.",
     "games.heyawake.today": "Phần thưởng hôm nay",
-    "games.heyawake.undo": "Hoàn tác"
+    "games.heyawake.undo": "Hoàn tác",
+    "games.wendao.missionAdvisor.title": "Nhiệm vụ tông môn · Gợi ý lập đội và phái đi",
+    "games.wendao.missionAdvisor.slots": "Đã dùng {{used}} / {{total}} lượt phái đội · Còn trống {{free}}",
+    "games.wendao.missionAdvisor.roster": "Rảnh {{idle}} · Đang đi {{away}} · Bị thương {{hurt}} · Trấn giữ {{stationed}}",
+    "games.wendao.missionAdvisor.ready": "Còn chỗ trống, có thể phái đội ngay.",
+    "games.wendao.missionAdvisor.full": "Đã kín chỗ. Hãy nhận thưởng khi đội trở về để có chỗ trống.",
+    "games.wendao.missionAdvisor.short": "Không có đệ tử rảnh để phái đi.",
+    "games.wendao.missionAdvisor.partial": "Không đủ đệ tử rảnh để lấp đầy các chỗ còn lại.",
+    "games.wendao.missionAdvisor.none": "Chưa có nhiệm vụ mới để đánh giá.",
+    "games.wendao.missionAdvisor.missing": "Thiếu dữ liệu về chỗ trống. Hãy đồng bộ tông môn để kiểm tra.",
+    "games.wendao.missionAdvisor.plan": "Phái cùng lúc · Dự kiến tổng cộng {{hourly}} mỗi giờ",
+    "games.wendao.missionAdvisor.hourly": "{{n}} / giờ",
+    "games.wendao.missionAdvisor.match": "Hợp ngũ hành +{{pct}}%",
+    "games.wendao.missionAdvisor.rank": "Xếp hạng sản lượng mỗi giờ theo nhiệm vụ",
+    "games.wendao.missionAdvisor.scoring": "Nếu ghép đội giúp tăng tổng thu nhập mỗi giờ, một số chỗ sẽ được để trống. Mỗi nhiệm vụ được xét riêng nên đệ tử có thể xuất hiện nhiều lần. Linh thạch, linh thảo, huyền thiết và thanh vọng có trọng số như nhau. Tỉ lệ nhận đan dược được ghi riêng. Tu vi không tính vào xếp hạng.",
+    "games.wendao.missionAdvisor.odds": "Thành công {{success}}% · Đại thắng chiếm {{great}}% tổng số lần",
+    "games.wendao.missionAdvisor.expected": "Kỳ vọng mỗi lần {{n}}",
+    "games.wendao.missionAdvisor.bonuses": "Tàng Kinh Các +{{library}}% · Tông môn +{{sect}}% · Mỗi đệ tử hợp ngũ hành cộng 10 điểm phần trăm. Tỉ lệ thành công tối đa là 95%.",
+    "games.wendao.missionAdvisor.outcomes": "Đại thắng nhận 150% phần thưởng. Thất bại nhận 30% và một đệ tử bị thương trong {{minutes}} phút. Đã tính cả Lanh lợi và Phúc duyên.",
+    "games.wendao.missionAdvisor.limited": "Có nhiều cách lập đội. Đây là phương án tốt nhất trong số các phương án đã so sánh.",
+    "games.wendao.missionAdvisor.truncated": "Danh sách đệ tử hoặc nhiệm vụ vượt giới hạn của tông môn. Chỉ tính các mục trong giới hạn.",
+    "games.wendao.missionAdvisor.snapshot": "Ước tính theo lần đồng bộ tông môn gần nhất. Không tự động phái đội."
   }
 }

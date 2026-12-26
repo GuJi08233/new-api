@@ -17744,6 +17744,27 @@
     "games.heyawake.submitting": "Vérification en cours…",
     "games.heyawake.tip": "Marquez d’un point chaque case des pièces à zéro. Suivez ensuite les pointillés pour repérer les cases à noircir.",
     "games.heyawake.today": "Récompenses du jour",
-    "games.heyawake.undo": "Annuler"
+    "games.heyawake.undo": "Annuler",
+    "games.wendao.missionAdvisor.title": "Missions de secte · Guide de déploiement des équipes",
+    "games.wendao.missionAdvisor.slots": "Emplacements occupés {{used}} / {{total}} · {{free}} libres",
+    "games.wendao.missionAdvisor.roster": "Disponibles {{idle}} · En mission {{away}} · Blessés {{hurt}} · En poste {{stationed}}",
+    "games.wendao.missionAdvisor.ready": "Vous pouvez envoyer une équipe dès maintenant.",
+    "games.wendao.missionAdvisor.full": "Toutes les places sont prises. Récupérez les gains d’une équipe à son retour pour libérer une place.",
+    "games.wendao.missionAdvisor.short": "Aucun disciple disponible pour une mission.",
+    "games.wendao.missionAdvisor.partial": "Il manque des disciples disponibles pour remplir les places restantes.",
+    "games.wendao.missionAdvisor.none": "Aucune nouvelle mission à évaluer.",
+    "games.wendao.missionAdvisor.missing": "Données incomplètes. Synchronisez la secte pour connaître les places disponibles.",
+    "games.wendao.missionAdvisor.plan": "Envoi simultané · Total prévu par heure {{hourly}}",
+    "games.wendao.missionAdvisor.hourly": "{{n}} / h",
+    "games.wendao.missionAdvisor.match": "Affinité élémentaire +{{pct}} %",
+    "games.wendao.missionAdvisor.rank": "Rendement horaire par mission",
+    "games.wendao.missionAdvisor.scoring": "Le plan peut laisser des places libres si regrouper les disciples rapporte davantage par heure. Chaque mission est classée séparément, un même disciple peut donc apparaître plusieurs fois. Pierres, herbes, fer et renommée ont le même poids. Les chances d’obtenir des pilules sont indiquées à part. La cultivation est exclue.",
+    "games.wendao.missionAdvisor.odds": "Réussite {{success}} % · Victoire éclatante sur {{great}} % des missions",
+    "games.wendao.missionAdvisor.expected": "Gain moyen par mission {{n}}",
+    "games.wendao.missionAdvisor.bonuses": "Bibliothèque +{{library}} % · Secte +{{sect}} % · Chaque affinité ajoute 10 points de pourcentage. Le taux de réussite est plafonné à 95 %.",
+    "games.wendao.missionAdvisor.outcomes": "Une victoire éclatante rapporte 150 %. Un échec rapporte 30 % et blesse un disciple pendant {{minutes}} min. Les traits « Astucieux » et « Chanceux » sont pris en compte.",
+    "games.wendao.missionAdvisor.limited": "Les combinaisons sont nombreuses. Voici la plus rentable parmi celles qui ont été comparées.",
+    "games.wendao.missionAdvisor.truncated": "La liste des disciples ou des missions dépasse la limite de la secte. Seules les entrées dans la limite sont prises en compte.",
+    "games.wendao.missionAdvisor.snapshot": "Estimations fondées sur la dernière synchronisation de la secte. Aucune équipe ne part automatiquement."
   }
 }

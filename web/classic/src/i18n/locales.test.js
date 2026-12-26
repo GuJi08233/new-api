@@ -8288,3 +8288,62 @@ test('房间分格的七语规则、触控提示、冲突和回执保留参数�
     }
   }
 });
+
+test('R26-CS mission advisor labels cover seven locales after the protected block', () => {
+  const prefix = 'games.wendao.missionAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/MissionAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.missionAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(21);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[门悬赏编队顾问闲伤驻满归结评暂资总计时单独选复灵铁权药为胜经阁败仅态动获缘钟无组]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[门悬赏编队顾问闲伤驻满归结后余评暂资总计时单独选复灵铁声权药为胜经阁败仅态会动获缘与数个师报实开还级组钟机无场预减达陈齐应览几种额较势优叠]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const name of ['title', 'scoring', 'snapshot']) {
+        expect(translation[prefix + name]).toMatch(/[ぁ-んァ-ヶ]/u);
+      }
+    }
+  }
+});

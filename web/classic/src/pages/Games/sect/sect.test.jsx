@@ -1287,6 +1287,138 @@ describe('宗门战力与概率预览', () => {
     },
   );
 
+  test('精简快照缺少展示字段仍可结算、召回和派遣，顾问不会接管操作', async () => {
+    const { value } = makeShell();
+    const confirmMock = mock();
+    const action = mock(async () => true);
+    const sect = {
+      mission_slots: 4,
+      missions: [
+        { id: 11, key: 'patrol', end: BASE_NOW, team: [1] },
+        { id: 12, end: BASE_NOW - 1 },
+        { id: 13, key: 'old_mission', end: BASE_NOW + 60 },
+      ],
+      disciples: [{ id: 1, power: 99 }, { id: 2 }, { id: 2 }],
+      catalog: [{ key: 'herbs', unlocked: true, size: 2 }],
+    };
+    const tree = create(
+      wrap(
+        <Missions sect={sect} now={BASE_NOW} busy={false} act={action} />,
+        value,
+        { confirmMock },
+      ),
+    );
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    try {
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'mission-advisor-toggle' })
+          .props.onClick(),
+      );
+      expect(action).not.toHaveBeenCalled();
+      await act(async () => {
+        await button('结算收获').props.onClick();
+        await button('全部结算（2）').props.onClick();
+        button('召回').props.onClick();
+        await confirmMock.mock.calls[0][0].onOk();
+      });
+      expect(button('派遣').props.disabled).toBe(false);
+      act(() => button('派遣').props.onClick());
+      const picker = tree.root.findByProps({ className: 'sc-picker' });
+      expect(picker.findAllByType('input')).toHaveLength(1);
+      expect(textOf(picker)).toContain('#2');
+      expect(textOf(tree.root)).not.toMatch(
+        /NaN|Infinity|undefined|\[object Object\]/,
+      );
+      await act(async () => button('出发').props.onClick());
+      expect(action.mock.calls).toEqual([
+        ['claim', { id: 11 }],
+        ['claim_all'],
+        ['recall', { id: 13 }],
+        ['dispatch', { mission: 'herbs', team: [2] }],
+      ]);
+    } finally {
+      act(() => tree.unmount());
+    }
+  });
+
+  test('真实派遣页每秒更新归队按钮，折叠时不派生，展开后顾问不跟随时钟重绘', async () => {
+    const { default: Advisor } = await import('./MissionAdvisorPanel');
+    const advisor = await import('./mission_advisor');
+    const { WendaoClockContext, useWendaoNow } =
+      await import('../wendao/context');
+    const { value } = makeShell();
+    const sect = makeSect({
+      missions: [{ id: 10, key: 'patrol', team: [1], end: BASE_NOW + 2 }],
+      catalog: [
+        {
+          key: 'herbs',
+          unlocked: true,
+          power: 16,
+          size: 2,
+          seconds: 3600,
+          reward: { herb: 160 },
+        },
+      ],
+    });
+    let second = BASE_NOW;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => second,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const tick = () =>
+      act(() => {
+        second++;
+        for (const notify of listeners) notify();
+      });
+    function Parent() {
+      const now = useWendaoNow();
+      return <Missions sect={{ ...sect, res: { stone: now } }} now={now} />;
+    }
+    const render = spyOn(Advisor, 'type');
+    const derive = spyOn(advisor, 'deriveMissionAdvisor');
+    let tree;
+    try {
+      act(() => {
+        tree = create(
+          wrap(
+            <WendaoClockContext.Provider value={clock}>
+              <Parent />
+            </WendaoClockContext.Provider>,
+            value,
+          ),
+        );
+      });
+      tick();
+      expect(derive).toHaveBeenCalledTimes(0);
+      expect(textOf(tree.root)).toContain('召回');
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'mission-advisor-toggle' })
+          .props.onClick(),
+      );
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(render).toHaveBeenCalled();
+      render.mockClear();
+      tick();
+      tick();
+      expect(textOf(tree.root)).toContain('结算收获');
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(listeners.size).toBe(1);
+    } finally {
+      act(() => tree?.unmount());
+      render.mockRestore();
+      derive.mockRestore();
+    }
+    expect(listeners.size).toBe(0);
+  });
+
   test('丹房在建筑基准上叠加丹道与离火阵，旧数据回退每级 4%', () => {
     const { value } = makeShell();
     const building = { key: 'alchemy', level: 1 };

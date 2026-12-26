@@ -1,0 +1,179 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* Keep the daily dispatch controls reachable beside the advisor. */
+.sc-missions .sc-missions-seg-btn,
+.sc-missions > .sc-heading button,
+.sc-missions > .sc-mission-list :is(button, .sc-picker .semi-checkbox) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-missions > .sc-mission-list .sc-picker .semi-checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.sc-missions > .sc-mission-list .sc-mission {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sc-mission-advisor {
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 10px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+}
+
+.sc-mission-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-mission-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-mission-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-mission-advisor button:focus-visible {
+  outline: 2px solid var(--sc-accent, var(--wd-accent, #296353));
+  outline-offset: -3px;
+}
+
+.sc-mission-advisor button svg {
+  transition: transform 160ms ease;
+}
+
+.sc-mission-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-mission-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ma-body,
+.sc-ma-body ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-ma-body {
+  padding: 2px 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-ma-body :is(p, h4, ol) {
+  margin: 0;
+}
+
+.sc-ma-body p {
+  font-size: 12px;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-ma-body :is(b, h4),
+.sc-ma-summary strong {
+  color: var(--sc-accent, var(--wd-accent, #296353));
+}
+
+.sc-ma-summary,
+.sc-ma-plan li {
+  min-width: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-ma-summary {
+  background: var(--wd-jade-soft, #e0eae2);
+}
+
+.sc-ma-body ol {
+  margin-block: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-ma-body .sc-ma-plan {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+.sc-ma-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.sc-ma-row b {
+  margin-inline-start: auto;
+}
+
+.sc-ma-body .sc-ma-rank {
+  padding-inline-start: 22px;
+  list-style: decimal;
+}
+
+.sc-ma-rank li {
+  min-width: 0;
+  border-top: 1px solid var(--wd-line, #d4c8af);
+  padding-block-start: 6px;
+}
+
+.sc-ma-rank li::marker {
+  font-weight: 600;
+  color: var(--wd-red, #a43f27);
+}
