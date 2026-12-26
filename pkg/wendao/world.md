@@ -782,6 +782,7 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `GET /meridian-flow`、`POST /meridian-flow/settle` | [周天贯脉](meridian_flow.go)按 UTC 日读取八脉路径并结算一次，不发游戏币 |
 | `GET /tribulation-ward`、`POST /tribulation-ward/settle` | [四象护阵](tribulation_ward.go)每个 UTC 日定阵一次。只提交 `request_id`、`expected_day`、`moves`（0–16 步，乾坤震巽依次为 0–3）。空数组可领保底。初盘、目标步数和战报由专用接口提供，次日未定阵时还可回看昨日战报 |
 | `GET /tower-seal`、`POST /tower-seal/settle` | [锁妖塔·九宫封印](tower_seal.go)每天按 UTC 定印一次。GET 返回初盘、最少步数、道印和已定印战报，次日未定印时可回看昨日战报。POST 只接收 `expected_day`（取自 GET 的 `day`，旧请求可用 `day` 替代，两者不可并存）、`request_id`、`swaps`。每步为两个不同的格号，从左上到右下按行编号 0–8，最多 16 步，空数组可收印保底 |
+| `GET /array-align`、`POST /array-align/solve`（也接受 `POST /array-align`） | [宗门护山大阵·八卦轮转](array_align.go)每天按 UTC 定阵一次。提交 `request_id`、`expected_day` 和 `moves`，每步只含 `lever`（0、1、2）与 `dir`（1 或 -1）。同号同手顺可重放到次日结束。 |
 | `GET /beast-lure`、`POST /beast-lure/probe`、`POST /beast-lure/settle` | [御兽引契](beast_lure.go)每个 UTC 日最多试投三次、定契一次。提交 `expected_day`、`request_id` 和四个不同的五行编号（0–4）组成的有序 `recipe`。两种操作都要预留 36 灵石和 18 灵草的空间 |
 | `GET /travel`、`POST /travel/action`、`GET /meditation`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave`。全量读取含 `atlas`，游历支持 `?summary=1` |
 | `GET /duel/state`、`POST /duel/start`、`POST /duel/spar`、`POST /duel/clear`、`POST /duel/giveup`、`POST /duel/arms` | [世界斗法](../../controller/game_duel.go)状态、接契约、切磋、结算、放弃、配置法宝与法术 |
@@ -822,6 +823,8 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - **九宫封印（R29-DV）**从 1–9 的排列中选取至少四条线之和不等于 15、最少对调步数 `par` 为 3–5 的初盘。三行、三列和两条对角线的和都为 15 即成阵。对八种洛书终盘分别计算置换环数，用 9 减去环数后取最小值。最短成阵为镇塔绝印，超出最短步数一至两步成阵为稳固九宫，其余为镇灵保底。连续两次对调同一对符牌可还原盘面，因此任意初盘都能用最短步数再加两步或四步达到中等或下等。
 - **定印实收**按上、中、下等发放灵石 36/24/12、玄铁 18/12/6 和修为至多 30/20/10。先统一检查 36 灵石和 18 玄铁的空间，再登记请求、同步闭关并按剩余容量发修为。每次定印累计一枚永久镇塔道印，累计 1、5、15 次点亮里程碑。`SaveSchema` 保持 23，旧档首次定印后才出现 `tower_seal`。第 17 个[每日归档](receipt.go)保存通用窗口移出的九宫收据，原编号和原手顺可重放到次日 UTC 结束。
 - **九宫封印密钥轮换**。所有节点使用同一持久 `CRYPTO_SECRET`，缺省回退到 `SESSION_SECRET`。出题、收据与永久进度分别使用绑定账号的 HMAC-SHA256 域。切换前向所有节点注入 `WENDAO_TOWER_SEAL_PREVIOUS_KEYS`，按从新到旧排列，用逗号分隔，忽略分隔符两侧空白。含逗号或首尾空格的密钥请用原有的 JSON 字符串数组格式。每把密钥须为非空白 UTF-8 文本，不含控制字符和替换字符，最长 256 字节。每次把即将换下的密钥放在首位，非空时固定用尾项出题，确保同一 UTC 日切换签名密钥前后初盘一致。仅在 UTC 换日时更换出题密钥。初盘随手顺、事件和实收一同签入收据，连续两日以收据摘要相连。收据和道印始终用当前密钥签名，验签接受仍受信任的旧密钥。须等依赖旧密钥的收据清理且长期离线账号的道印也已重签后再移除该密钥。配置错误或验签失败时拒绝读盘和发奖。
+- **八卦轮转（R30-EE）**的三个阵眼分别转动外中环、中内环、外环与双倍内环，每环八格。三环归乾才可定阵。最短步数为 4–6，最短、再加 2 步、再加 4 步分别发放灵石 36/24/12、声望 12/8/4、修为 30/20/10。先预演闭关，再统一检查三项最高档容量，空间不足时不记收据、不发奖。
+- **八卦轮转密钥轮换**沿用九宫封印的密钥格式与顺序，独立配置 `WENDAO_ARRAY_ALIGN_PREVIOUS_KEYS`。轮换当日保留出题用的末项。新收据与永久道印用当前密钥分别签名，移除旧密钥前须确认旧收据已清理，依赖该密钥的道印都已重签。
 - **御兽引契密钥轮换**。各节点应配置相同且持久的 `CRYPTO_SECRET`（未设置时使用 `SESSION_SECRET`）。轮换时通过密钥管理系统将仍需验证的旧密钥以 JSON 字符串数组注入 `WENDAO_BEAST_LURE_PREVIOUS_KEYS`。首张收据固定当天食谱，新收据和进度用当前密钥签名。永久印记可能比收据保留得更久，确认相关存档已用新密钥重签且旧收据已清理后再移除对应旧密钥。找不到可信签名时拒绝读盘和发奖。
 - **周期校验**使用客户端回传的 `expected_day`（`YYYY-MM-DD`）或 `expected_week`。每日功课与星渊周箱使用游戏中心日及其 ISO 周，护园、演武、仙盟祈愿与礼盒以及上表的每日玩法按 UTC 日，仙盟星盘按 UTC 日及其 ISO 周，宗门周考按 UTC ISO 周。必填字段缺失或格式错误会被拒绝，日期、周次或步骤过期时通常返回 `ErrStaleState`，需刷新页面。未通过校验的请求不会提交资源变动。
 - **防时钟回拨**由日期与时间戳两层校验共同完成。[`dailyAheadOf`](daily.go) 检查宗门功课日与契约日，阻止日期倒退时清空任务和契约。待办心跳及护园等操作还核对 `Save.Seen`、`Hero.Last` 与 `Sect.Last`，同日回拨也会触发 `ErrStaleState`。护园和功德碑可返回 `clock_stale`，演武在时钟落后时隐藏挑战，仙盟礼盒不提前展示未来礼池。

@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { formatAmount, formatLeft } from './format';
 import { getRareText, getResourceNames } from './text';
 import SectArrayAdvisorPanel from './SectArrayAdvisorPanel';
+import ArrayAlignCard from './ArrayAlignCard';
 import {
   ARRAY_MAX_LEVEL as maxLevel,
   ARRAY_MIN_HALL as minHall,
@@ -178,7 +179,7 @@ export function grandArrayEventSentence(ev, t) {
 }
 
 // 宗门护山大阵罗盘：展示阵阶（0..5）、水墨描金五行罗盘、五阵势切换（含冷却提示）与一键开启/升级。
-const SectArrayPanel = ({ sect, now, busy, act }) => {
+const SectArrayPanel = ({ sect, now, busy, act, onRefresh, get, post }) => {
   const { t } = useTranslation();
   const auraId = useId();
   const { quoted, ...view } = useMemo(() => arrayAdvisorView(sect), [sect]);
@@ -625,6 +626,13 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
         </div>
       </div>
       <SectArrayAdvisorPanel {...view} />
+      <ArrayAlignCard
+        sect={sect}
+        busy={busy}
+        onRefresh={onRefresh}
+        get={get}
+        post={post}
+      />
     </section>
   );
 };

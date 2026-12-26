@@ -79,12 +79,17 @@ func towerSealInitial(board [9]int) (int, bool) {
 type towerSealKeys []string
 
 func loadTowerSealKeys() towerSealKeys {
+	return loadDailySealKeys("WENDAO_TOWER_SEAL_PREVIOUS_KEYS")
+}
+
+// 各玩法独立配置旧密钥，末项用于保持轮换当日的初盘稳定。
+func loadDailySealKeys(previousEnv string) []string {
 	active := common.CryptoSecret
 	if active == "" {
 		active = common.SessionSecret
 	}
 	var old []string
-	if raw := os.Getenv("WENDAO_TOWER_SEAL_PREVIOUS_KEYS"); raw != "" {
+	if raw := os.Getenv(previousEnv); raw != "" {
 		raw = strings.TrimSpace(raw)
 		// 兼容原 JSON 数组。损坏的数组不能降级成逗号分隔的出题密钥。
 		switch {
@@ -101,7 +106,7 @@ func loadTowerSealKeys() towerSealKeys {
 			}
 		}
 	}
-	keys := append(towerSealKeys{active}, old...)
+	keys := append([]string{active}, old...)
 	for _, key := range keys {
 		if strings.TrimSpace(key) == "" || len(key) > 256 || !utf8.ValidString(key) ||
 			strings.ContainsRune(key, utf8.RuneError) || strings.IndexFunc(key, unicode.IsControl) >= 0 {

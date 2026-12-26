@@ -2448,6 +2448,7 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
           />
         </I18nextProvider>
       );
+      const errors = spyOn(console, 'error');
       let tree;
       try {
         act(() => {
@@ -2475,7 +2476,9 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
         expect(get).toHaveBeenCalledTimes(1);
         expect(post).not.toHaveBeenCalled();
         expect(onRefresh).not.toHaveBeenCalled();
+        expect(errors.mock.calls.flat().join(' ')).not.toContain('same key');
       } finally {
+        errors.mockRestore();
         act(() => tree?.unmount());
       }
       expect(get.mock.calls[0][2].signal.aborted).toBe(true);

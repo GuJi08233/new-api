@@ -149,6 +149,7 @@ const EventCard = ({ sect, now, busy, act }) => {
 
 const Overview = ({
   sect,
+  onArrayRefresh,
   outposts,
   occupied,
   manualRules,
@@ -214,7 +215,13 @@ const Overview = ({
         busy={busy}
         act={act}
       />
-      <SectArrayPanel sect={sect} now={now} busy={busy} act={act} />
+      <SectArrayPanel
+        sect={sect}
+        now={now}
+        busy={busy}
+        act={act}
+        onRefresh={onArrayRefresh}
+      />
       <WendaoSuspense>
         <ManualPanel
           sect={sect}

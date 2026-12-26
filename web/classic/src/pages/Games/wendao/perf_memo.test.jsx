@@ -134,6 +134,9 @@ import * as arrayAdvisor from '../sect/array_advisor';
 import MentorTeachingPanel from '../sect/MentorTeachingPanel';
 import MentorAdvisorPanel from '../sect/MentorAdvisorPanel';
 import * as mentorAdvisor from '../sect/mentor_advisor';
+import ArrayAlignCard from '../sect/ArrayAlignCard';
+import { UserContext } from '../../../context/User';
+import * as arrayAlign from '../sect/array_align';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
 import * as expeditionAdvisor from '../sect/expedition_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
@@ -4871,4 +4874,89 @@ test('仙盟祈愿顾问折叠零派生，展开后心跳不重绘，祈愿或�
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('八卦轮转折叠零派生与请求，展开后每秒心跳零重绘且只读一次盘面', async () => {
+  const clock = testClock();
+  const render = spyOn(ArrayAlignCard, 'type');
+  const derive = spyOn(arrayAlign, 'replayArrayAlign');
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2026-12-25',
+        initial: [0, 5, 0],
+        par: 4,
+        done: false,
+        solves: 0,
+        milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+      },
+    };
+  };
+  const post = async () => ({ data: {} });
+  const onRefresh = async () => true;
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <SectArrayPanel
+          now={now}
+          sect={{ founded: true }}
+          busy={false}
+          get={get}
+          post={post}
+          onRefresh={onRefresh}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <UserContext.Provider value={[]}>
+              <Parent />
+            </UserContext.Provider>
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'sc-array-align-toggle' });
+    expect(reads).toBe(0);
+    expect(derive).not.toHaveBeenCalled();
+    render.mockClear();
+    clock.tick(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(
+      tree.root.findAllByProps({ className: 'sc-array-align-disc' }),
+    ).toHaveLength(0);
+    render.mockClear();
+    await act(async () => toggle.props.onClick());
+    expect(reads).toBe(1);
+    expect(derive).toHaveBeenCalled();
+    derive.mockClear();
+    const board = tree.root.findByProps({ className: 'sc-array-align-disc' });
+    const before = board.props;
+    for (let i = 0; i < 3; i += 1) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).not.toHaveBeenCalled();
+      expect(board.props).toBe(before);
+      expect(reads).toBe(1);
+    }
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-// 两种每日封印的公开战报共用道印、三档实收与跨日连续性校验。
+// 每日封印的公开战报共用道印、三档实收与跨日连续性校验。
 export function validSealView(view, previous, rules) {
   if (typeof view?.day !== 'string') return false;
   const {
@@ -115,10 +115,13 @@ export function validSealView(view, previous, rules) {
     steps <= rules.limit &&
     (steps - distance) % rules.period === 0 &&
     tier === rules.tier(final, steps, par) &&
+    rank > 0 &&
     reward?.stone === rank * 12 &&
-    reward.ore === rank * 6 &&
-    Number.isFinite(reward.exp) &&
-    reward.exp >= 0 &&
-    reward.exp <= rank * 10
+    (rules.validReward
+      ? rules.validReward(reward, rank)
+      : reward.ore === rank * 6 &&
+        Number.isFinite(reward.exp) &&
+        reward.exp >= 0 &&
+        reward.exp <= rank * 10)
   );
 }

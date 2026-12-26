@@ -13079,3 +13079,38 @@ test('R30-EH 仙盟祈願顧問七語完整、占位符一致且日文繁中用�
     }
   }
 });
+
+test('R30-EE 八卦轮转七语覆盖全部阵眼控件，占位符一致且文字不串语', () => {
+  const prefix = 'games.wendao.arrayAlign.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/ArrayAlignCard.jsx'),
+    'utf8',
+  );
+  expect(source).toContain(prefix);
+  const { translation: cn } = readLocale('zh-CN').data;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected.length).toBeGreaterThan(30);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value, label).toBeTruthy();
+      expect(interpolationMultiset(value), label).toEqual(interpolationMultiset(cn[key]));
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[护阵动镇让门归连东龙顺对应销盘领稳灵仅确认档级无继续战报实铁为计请腾间暂况两换]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

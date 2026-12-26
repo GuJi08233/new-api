@@ -1042,6 +1042,7 @@ const SectPage = () => {
             )}
             <Overview
               sect={sect}
+              onArrayRefresh={syncTravelHero}
               occupied={lineage?.busy ?? outposts?.busy}
               manualRules={info?.manuals}
               now={now}

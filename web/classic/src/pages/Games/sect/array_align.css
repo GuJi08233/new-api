@@ -1,0 +1,236 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+.sc-array-align {
+  --array-ink: #172d3b;
+  --array-gold: #79500e;
+  --array-muted: #455b67;
+  --array-paper: #fffcf3;
+  contain: layout style;
+  overflow-wrap: anywhere;
+  margin-top: 1rem;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--array-ink);
+  border: 1px solid color-mix(in srgb, var(--array-gold) 35%, transparent);
+  border-radius: 14px;
+  background: var(--array-paper);
+}
+:is(html.dark, body.dark, body[theme-mode='dark']) .sc-array-align {
+  --array-ink: #f6f0e4;
+  --array-gold: #f2c675;
+  --array-muted: #bbcedb;
+  --array-paper: #192833;
+}
+.sc-array-align-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.6rem 0.8rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-array-align button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sc-array-align button:focus-visible {
+  outline: 2px solid var(--array-ink);
+  outline-offset: 2px;
+}
+.sc-array-align-toggle strong {
+  flex: 2 1 0;
+}
+.sc-array-align-toggle strong + span {
+  flex: 1 1 0;
+  color: var(--array-muted);
+  font-size: 0.875rem;
+}
+.sc-array-align-toggle-glyph {
+  color: var(--array-gold);
+  font-size: 1.35rem;
+}
+.sc-array-align-session {
+  padding: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--array-gold) 22%, transparent);
+}
+.sc-array-align-metrics,
+.sc-array-align-controls,
+.sc-array-align-lever > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sc-array-align-metrics {
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+.sc-array-align-disc {
+  position: relative;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  margin: 0.5rem auto 1rem;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+}
+.sc-array-align-disc::before {
+  content: '▼';
+  position: absolute;
+  top: 0;
+  color: var(--array-gold);
+  line-height: 1;
+}
+.sc-array-align-ring {
+  position: absolute;
+  inset: 8%;
+  border: 2px solid color-mix(in srgb, var(--array-gold) 55%, transparent);
+  border-radius: 50%;
+  transform: rotate(calc(var(--phase) * 45deg));
+  transition: transform 0.25s ease;
+}
+.sc-array-align-ring-1 {
+  inset: 20%;
+}
+.sc-array-align-ring-2 {
+  inset: 33%;
+}
+.sc-array-align-ring span {
+  position: absolute;
+  inset: 0 calc(50% - 0.75rem) 50%;
+  display: block;
+  transform-origin: center bottom;
+  transform: rotate(calc(var(--slot) * 45deg));
+  text-align: center;
+  padding-top: 4px;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--array-muted);
+}
+.sc-array-align-ring span.is-qian {
+  color: var(--array-gold);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.sc-array-align-center {
+  z-index: 2;
+  color: var(--array-gold);
+  font-size: 1.5rem;
+}
+.sc-array-align-levers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.45rem;
+}
+.sc-array-align-lever {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--array-gold) 23%, transparent);
+  border-radius: 9px;
+  text-align: center;
+}
+.sc-array-align-lever strong,
+.sc-array-align-lever span {
+  display: block;
+  font-size: 0.8rem;
+}
+.sc-array-align-lever span {
+  color: var(--array-muted);
+}
+.sc-array-align-lever > div {
+  justify-content: center;
+}
+.sc-array-align-controls {
+  margin-top: 0.75rem;
+}
+.sc-array-align-session > button,
+.sc-array-align-action,
+.sc-array-align-controls button {
+  border: 1px solid color-mix(in srgb, var(--array-gold) 45%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  padding: 0.45rem 0.65rem;
+  cursor: pointer;
+}
+.sc-array-align-session button:disabled {
+  opacity: 1;
+  color: var(--array-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.sc-array-align-submit {
+  flex: 1;
+  flex-basis: 8rem;
+}
+.sc-array-align-controls .sc-array-align-submit:enabled {
+  background: var(--array-gold);
+  color: var(--array-paper);
+}
+.sc-array-align-result {
+  display: grid;
+  gap: 0.35rem;
+}
+.sc-array-align-history {
+  margin-top: 1rem;
+}
+.sc-array-align-tier,
+.sc-array-align-result,
+.sc-array-align-marks {
+  margin: 0.65rem 0 0;
+}
+@media (max-width: 420px) {
+  .sc-array-align-levers {
+    grid-template-columns: 1fr;
+  }
+  .sc-array-align-lever {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    text-align: start;
+    align-items: center;
+  }
+  .sc-array-align-lever > div {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .sc-array-align-controls button {
+    flex: 1 1 auto;
+  }
+  .sc-array-align-controls .sc-array-align-submit {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-array-align-ring {
+    transition: none;
+  }
+}

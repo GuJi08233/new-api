@@ -23,7 +23,7 @@ import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-// 四象与九宫共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+// 四象、九宫与八卦共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
 export function useDailySeal(
   { userId, get, post, onRefresh, pending, confirmed },
   puzzle,
@@ -41,6 +41,11 @@ export function useDailySeal(
   const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / dayMs));
   const session = useRef(null);
   const expiredDay = useRef('');
+  // 翻译函数可以随渲染或语言切换而改变，不能因此中断提交、重建锁或循环读盘。
+  const callbacks = useRef({ t, onRefresh });
+  useLayoutEffect(() => {
+    callbacks.current = { t, onRefresh };
+  }, [t, onRefresh]);
 
   useLayoutEffect(() => {
     if (expired) return;
@@ -99,7 +104,11 @@ export function useDailySeal(
           // 相同手顺的重试保留原编号。未知结果只做 GET 校准，不自动重发。
           const body = puzzle.request(start.day, moves);
           try {
-            const response = await post(path + '/settle', body, config);
+            const response = await post(
+              path + (puzzle.submitPath ?? '/settle'),
+              body,
+              config,
+            );
             if (!active(response)) return;
             const result = response?.data?.[puzzle.result];
             if (
@@ -119,15 +128,15 @@ export function useDailySeal(
         }
         if (!active()) return;
         if (!next) {
-          const response = await get(path, t, config);
+          const response = await get(path, callbacks.current.t, config);
           if (!active(response)) return;
           next = response?.data;
           if (!puzzle.validate(next, start) || next.day <= expiredDay.current) {
-            setError(retry);
+            setError('retry');
             return;
           }
           if (moves && next.day === start.day && !next.done && !next.full) {
-            setError(retry);
+            setError('retry');
           }
         }
         confirmed.current = next;
@@ -136,15 +145,18 @@ export function useDailySeal(
         // 另一标签页可能在本页休眠跨日时结算，按道印增量判断是否需要同步主角。
         if (start && next.solves > start.solves) pending.current = start.day;
         if (pending.current && (next.done || next.day > pending.current)) {
-          const ok = await onRefresh?.({ signal, isCurrent: active });
+          const ok = await callbacks.current.onRefresh?.({
+            signal,
+            isCurrent: active,
+          });
           if (!active(ok)) return;
-          if (ok === false) setError(t('同步失败，请重试'));
+          if (ok === false) setError('sync');
           else pending.current = '';
         }
       } catch (error) {
         if (!active()) return;
         if (error?.response?.status === 401) return expire();
-        setError(retry);
+        setError('retry');
       } finally {
         if (!signal.aborted) {
           locked = false;
@@ -181,19 +193,13 @@ export function useDailySeal(
       globalThis.window?.removeEventListener?.('online', refresh);
       globalThis.document?.removeEventListener?.('visibilitychange', active);
     };
-  }, [
-    epoch,
-    expired,
-    get,
-    post,
-    onRefresh,
-    pending,
-    confirmed,
-    t,
-    userId,
-    puzzle,
-    retry,
-  ]);
+  }, [epoch, expired, get, post, pending, confirmed, userId, puzzle]);
 
-  return { view, loading, error, expired, session };
+  return {
+    view,
+    loading,
+    error: error === 'sync' ? t('同步失败，请重试') : error ? retry : '',
+    expired,
+    session,
+  };
 }

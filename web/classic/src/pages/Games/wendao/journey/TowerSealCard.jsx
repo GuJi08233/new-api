@@ -99,7 +99,7 @@ function SealGrid({ board, selected, choose, disabled }) {
       })}
       {sums.map((sum, i) => (
         <span
-          key={labels[i]}
+          key={`line-${i}`}
           className='wd-tseal-sum'
           data-line={i}
           data-lit={sum === 15}

@@ -29,6 +29,8 @@ import { I18nextProvider } from 'react-i18next';
 import en from '../../../i18n/locales/en.json';
 import fr from '../../../i18n/locales/fr.json';
 import zhCN from '../../../i18n/locales/zh-CN.json';
+import SectArrayPanel from './SectArrayPanel';
+import { UserContext } from '../../../context/User';
 import {
   afterAll,
   afterEach,
@@ -3268,6 +3270,36 @@ describe('M4 宗门移动端重构核心契约', () => {
     await act(async () => {
       tree.unmount();
     });
+  });
+
+  test('护山大阵面板挂载八卦轮转卡片且折叠时不发请求', () => {
+    const get = mock();
+    const post = mock();
+    let tree;
+    try {
+      act(() => {
+        tree = create(
+          <I18nextProvider i18n={i18n}>
+            <UserContext.Provider value={[]}>
+              <SectArrayPanel
+                sect={makeSect()}
+                now={BASE_NOW}
+                busy={false}
+                act={mock()}
+                get={get}
+                post={post}
+              />
+            </UserContext.Provider>
+          </I18nextProvider>,
+        );
+      });
+      const toggle = tree.root.findByProps({ className: 'sc-array-align-toggle' });
+      expect(toggle.props['aria-expanded']).toBe(false);
+      expect(get).not.toHaveBeenCalled();
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      act(() => tree?.unmount());
+    }
   });
 
   test('弟子佩印徽章与一键赐予佩印条调用 bestow_charm，远征中弟子显示远征状态且不可赐印', async () => {
