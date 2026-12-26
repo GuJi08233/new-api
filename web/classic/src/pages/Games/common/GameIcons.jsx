@@ -2048,6 +2048,28 @@ export const CreekIcon = createGameIcon('CreekIcon', (id) => (
   </>
 ));
 
+export const RippleIcon = createGameIcon('RippleIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'pool'} x2='.35' y2='1'>
+        <stop stopColor='#116c79' />
+        <stop offset='1' stopColor='#063a4a' />
+      </linearGradient>
+      <linearGradient id={id + 'drop'} x2='0' y2='1'>
+        <stop stopColor='#fff7cc' />
+        <stop offset='1' stopColor='#64f5dd' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='9' fill={`url(#${id}pool)`} stroke='#67caba' />
+    <g stroke='#93f8e5' strokeWidth='1.4'>
+      <ellipse cx='16' cy='21' rx='12' ry='5.2' opacity='.65' />
+      <ellipse cx='16' cy='21' rx='7.4' ry='3' />
+    </g>
+    <path d='M16 4c-1 3-5 7-5 10a5 5 0 0 0 10 0c0-3-4-7-5-10Z' fill={`url(#${id}drop)`} stroke='#07576b' strokeWidth='1.5' />
+    <path d='M13.6 13.8a2.6 2.6 0 0 0 1.3 2.2' stroke='white' strokeWidth='1.5' strokeLinecap='round' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4940,6 +4962,7 @@ export const BESPOKE_GAME_ICONS = {
   kakurasu: KakurasuIcon,
   kropki: KropkiIcon,
   creek: CreekIcon,
+  ripple: RippleIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

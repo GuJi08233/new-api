@@ -257,6 +257,11 @@ export const getGameLevelNames = (t) => ({
     t('games.creek.medium'),
     t('games.creek.hard'),
   ],
+  ripple: [
+    t('games.ripple.easy'),
+    t('games.ripple.medium'),
+    t('games.ripple.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -383,6 +388,7 @@ export const GAME_ORDER = [
   'kakurasu',
   'kropki',
   'creek',
+  'ripple',
   'watersort',
   'onestroke',
   'triplematch',
@@ -506,6 +512,7 @@ export const GAME_SECTIONS = [
       'kakurasu',
       'kropki',
       'creek',
+      'ripple',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1068,6 +1075,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.creek.description'),
     score: 'level',
     scoreName: t('games.creek.levelLabel'),
+    isNew: true,
+  },
+  ripple: {
+    kind: 'skill',
+    name: t('games.ripple.name'),
+    description: t('games.ripple.description'),
+    score: 'level',
+    scoreName: t('games.ripple.score'),
     isNew: true,
   },
   watersort: {

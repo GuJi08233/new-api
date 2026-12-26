@@ -84,6 +84,7 @@ export const GAME_PAGES = {
   kakurasu: lazy(() => import('./kakurasu')),
   kropki: lazy(() => import('./kropki')),
   creek: lazy(() => import('./creek')),
+  ripple: lazy(() => import('./ripple')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),
