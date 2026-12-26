@@ -30,6 +30,8 @@ import FurnaceAdvisorPanel from './cave/FurnaceAdvisorPanel';
 import * as furnaceAdvisor from './cave/furnace_advisor';
 import BeastFormationCard from './cave/BeastFormationCard';
 import ForgeCodexPanel from './cave/ForgeCodexPanel';
+import ForgeAdvisorPanel from './cave/ForgeAdvisorPanel';
+import * as forgeAdvisor from './cave/forge_advisor';
 import { forgeView } from './cave/forge_codex';
 import GearSetCodexPanel from './cave/GearSetCodexPanel';
 import { gearSetView } from './cave/gear_set_codex';
@@ -2565,6 +2567,102 @@ test('心灯破障折叠和展开推演时，父级每秒心跳零重绘、零�
     expect(JSON.stringify(tree.toJSON())).toContain('Moves 1 / 15');
   } finally {
     act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('炼器顾问折叠零派生，父级心跳零重绘，静态库存、炉阶、保底和行囊分别触发刷新', () => {
+  const clock = testClock();
+  const render = spyOn(ForgeAdvisorPanel, 'type');
+  const derive = spyOn(forgeAdvisor, 'deriveForgeAdvisor');
+  const rules = { max_bag: 40 };
+  const empty = [];
+  function Parent({ stone, ore, level, points, bag, lotus }) {
+    const now = useWendaoNow();
+    const view = forgeAdvisor.forgeAdvisorView({
+      info: { equip: rules, balance: now },
+      hero: {
+        now,
+        realm: 1,
+        cave: { forge: level, quiet: now },
+        forge_pity: { points, max: 5, reward: { stone: now } },
+        gear_bag: bag,
+        essence: now,
+      },
+      res: { stone, ore, herb: now },
+      rare: { lotus, lingzhi: now },
+      catalyst: 'lotus',
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <ForgeAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (props) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...props} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  const initial = {
+    stone: 219,
+    ore: 109,
+    level: 2,
+    points: 4,
+    bag: empty,
+    lotus: 1,
+  };
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'forge-advisor-' + id });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const body = find('report').props;
+    expect(JSON.stringify(tree.toJSON())).toContain('221 short');
+    render.mockClear();
+    for (let second = 2; second <= 4; second++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + second),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(find('report').props).toBe(body);
+    }
+    let props = initial;
+    const updates = [
+      [{ stone: 440 }, '111 short'],
+      [{ ore: 220 }, 'You can still reach'],
+      [{ lotus: 2 }, 'Plan for up to 2'],
+      [{ level: 3 }, '66%'],
+      [{ points: 5 }, 'Your next forge guarantees'],
+      [{ bag: Array(40).fill(null) }, 'Make room in your bag'],
+    ];
+    for (const [i, [patch, text]] of updates.entries()) {
+      props = { ...props, ...patch };
+      act(() => tree.update(page(props)));
+      expect(JSON.stringify(tree.toJSON())).toContain(text);
+      expect(JSON.stringify(tree.toJSON())).not.toContain('221 short');
+      expect(render).toHaveBeenCalledTimes(i + 1);
+      expect(derive).toHaveBeenCalledTimes(i + 2);
+    }
+    act(() => find('toggle').props.onClick());
+    act(() => tree.update(page(initial)));
+    expect(derive).toHaveBeenCalledTimes(1 + updates.length);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);

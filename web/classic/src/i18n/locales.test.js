@@ -11338,3 +11338,53 @@ test('Kurotto localizes island totals, drawing tools and receipts in all seven l
     }
   }
 });
+
+test('R29-DS forge planning covers all seven languages beyond the protected block', () => {
+  const prefix = 'games.wendao.forgeAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/ForgeAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(/\bt\(\s*['"](games\.wendao\.forgeAdvisor\.\w+)['"]/g),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(29);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(/[锻炼顾问灵铁级进满预连单选计]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[锻炼炉顾问备开辟战斗结后还腾补齐灵铁药够续级库预议连组轮决资暂计宝进设独装护仅价选择机较达当满]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/[\p{Script=Han}ぁ-んァ-ヶ]/u);
+      }
+    }
+  }
+});

@@ -40,6 +40,12 @@ import { CostChips, canAfford, useSectText } from '../../sect/parts';
 import { activeModsList } from '../doufa/text';
 import ForgePityBar from '../journey/ForgePityBar';
 import ForgeTemperCard from './ForgeTemperCard';
+import ForgeAdvisorPanel from './ForgeAdvisorPanel';
+import {
+  dismantleBonusPct,
+  dismantleYield,
+  forgeAdvisorView,
+} from './forge_advisor';
 import ForgeCodexPanel from './ForgeCodexPanel';
 import { forgeQualityOdds, forgeView } from './forge_codex';
 import {
@@ -75,20 +81,7 @@ const formatModsText = (mods, t) => {
   return list;
 };
 
-export const dismantleBonusPct = ({ tide, divination }) => {
-  const iron = tide?.tide?.key === 'iron_vein' ? tide.tide.second_pct || 20 : 0;
-  return iron + (divination?.blessing === 'forge' ? divination.bonus : 0);
-};
-
-const calcDismantleEssence = (gear, equipRules, bonusPct) => {
-  const base = equipRules?.dismantle_essence?.[gear.quality] ?? 8;
-  const enh = gear.enhance || 0;
-  let ess = base + (gear.realm || 0) * 2 + enh * Math.floor(base / 2);
-  if (bonusPct > 0 && ess > 0) {
-    ess = Math.floor((ess * (100 + bonusPct) + 50) / 100);
-  }
-  return ess;
-};
+export { dismantleBonusPct };
 
 // 批量范围始终是整个行囊。清单只保存编号和数值，避免同步时引用到已变更的法器。
 export const BatchDismantlePanel = ({
@@ -122,11 +115,11 @@ export const BatchDismantlePanel = ({
       ) {
         continue;
       }
-      const realm = gear.realm || 0;
+      const gain = dismantleYield(gear, equipRules, bonusPct);
       preview.ids.push(gear.id);
-      preview.stone += 30 + realm * 25 + gear.quality * 15;
-      preview.iron += 15 + realm * 12 + gear.quality * 8;
-      preview.essence += calcDismantleEssence(gear, equipRules, bonusPct);
+      preview.stone += gain.stone;
+      preview.iron += gain.ore;
+      preview.essence += gain.essence;
     }
     preview.ids.sort((a, b) => a - b);
   }
@@ -970,6 +963,9 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               </div>
             </div>
           )}
+          <ForgeAdvisorPanel
+            {...forgeAdvisorView({ hero, info, res, rare, view, catalyst })}
+          />
           <ForgeCodexPanel
             {...view}
             catalyst={catalyst}
@@ -1066,7 +1062,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
                   essence >= ascendEss &&
                   (res?.stone || 0) >= ascendStone &&
                   ownedAscendRare >= ascendRareCount;
-                const yieldEss = calcDismantleEssence(
+                const { essence: yieldEss } = dismantleYield(
                   gear,
                   equipRules,
                   dismantleBonus,

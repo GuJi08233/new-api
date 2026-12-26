@@ -400,6 +400,61 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     }
   });
 
+  test('炼器顾问跟随灵药选择，独立于图鉴，仍只由原按钮提交部位和灵药', async () => {
+    const actFn = mock(async () => null);
+    const info = makeCaveInfo();
+    info.equip = {
+      slots: ['weapon_charm', 'boots'],
+      catalysts: [{ key: '' }, { key: 'lotus' }],
+      max_bag: 40,
+    };
+    const hero = {
+      ...makeHero(),
+      forge_pity: { points: 4, max: 5 },
+      gear_bag: [],
+    };
+    const page = (now, lotus) =>
+      wrap(
+        <Cave
+          info={{ ...info }}
+          hero={{ ...hero, now }}
+          res={{ stone: 440, ore: 220, herb: now }}
+          rare={{ lotus }}
+          pills={{}}
+          now={now}
+          busy={false}
+          act={actFn}
+          focus={{ view: 'forge' }}
+        />,
+      );
+    act(() => {
+      rendered = create(page(250, 1));
+    });
+    const byId = (id) =>
+      rendered.root.findByProps({ 'data-testid': 'forge-' + id });
+    expect(byId('advisor-toggle').props['aria-expanded']).toBe(false);
+    act(() => byId('advisor-toggle').props.onClick());
+    expect(byId('codex-toggle').props['aria-expanded']).toBe(false);
+    const report = byId('advisor-report').props;
+    act(() => rendered.update(page(251, 1)));
+    expect(byId('advisor-report').props).toBe(report);
+    act(() => byId('slot-boots').props.onClick());
+    act(() => byId('catalyst-lotus').props.onClick());
+    expect(textOf(byId('advisor-decision'))).toBe(
+      'games.wendao.forgeAdvisor.skipHerb',
+    );
+    act(() => rendered.update(page(252, 2)));
+    expect(textOf(byId('advisor-decision'))).toBe(
+      'games.wendao.forgeAdvisor.finish',
+    );
+    expect(actFn).not.toHaveBeenCalled();
+    expect(byId('gear-submit').props.disabled).toBe(false);
+    await act(async () => byId('gear-submit').props.onClick());
+    expect(actFn.mock.calls).toEqual([
+      ['forge_gear', { item: 'boots', option: 'lotus' }],
+    ]);
+  });
+
   test('器室使用当前穿戴与宗门库存预演注灵和洗练，不提交游戏操作', async () => {
     const actFn = mock(() => {});
     const info = makeCaveInfo();
@@ -494,6 +549,11 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     act(() => find('plan').props.onClick());
     expect(textOf(find('recommendation'))).toBe('wendao.gearSetCodex.locked');
     expect(find('slot-boots').props.disabled).toBe(true);
+    const advisor = (key) =>
+      rendered.root.findByProps({ 'data-testid': 'forge-advisor-' + key });
+    act(() => advisor('toggle').props.onClick());
+    expect(textOf(advisor('decision'))).toBe('games.wendao.forgeAdvisor.build');
+    expect(textOf(advisor('report'))).not.toMatch(/NaN|Infinity|undefined/);
     const reforge = rendered.root.findByProps({
       'data-testid': 'forge-tab-reforge',
     });

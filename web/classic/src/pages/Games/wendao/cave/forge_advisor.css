@@ -1,0 +1,163 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-fa-panel {
+  --fa-flame: #8b2d17;
+  --fa-gold: #76420d;
+  --fa-paper: #fff9ec;
+  --fa-glow: #f9e4c6;
+  --fa-ink: #39271e;
+  --fa-line: #bc824c77;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--fa-line);
+  border-radius: 12px;
+  background: linear-gradient(118deg, var(--fa-glow), var(--fa-paper) 78%);
+  color: var(--fa-ink);
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+body[theme-mode='dark'] .wd-fa-panel,
+html.dark .wd-fa-panel {
+  --fa-flame: #ffac86;
+  --fa-gold: #ffd084;
+  --fa-paper: #251e19;
+  --fa-glow: #3e271c;
+  --fa-ink: #ffebcc;
+  --fa-line: #ffc47566;
+}
+
+.wd-fa-panel button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: var(--fa-flame);
+  font: 700 16px/1.45 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-fa-panel button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-fa-panel button:focus-visible {
+  outline: 2px solid var(--fa-flame);
+  outline-offset: -3px;
+}
+
+.wd-fa-panel button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-fa-panel button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-fa-panel button svg {
+    transition: none;
+  }
+}
+
+.wd-fa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.wd-fa-report section {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--fa-line);
+  border-radius: 8px;
+  background: var(--fa-paper);
+}
+
+.wd-fa-advice {
+  border-inline-start: 3px double var(--fa-flame);
+  padding-inline: 9px;
+}
+
+.wd-fa-report :is(p, h4) {
+  margin: 0;
+  color: inherit;
+}
+
+.wd-fa-report h4,
+.wd-fa-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+}
+
+.wd-fa-report h4 {
+  color: var(--fa-gold);
+  font: 700 15px/1.55 var(--wd-serif, serif);
+}
+
+.wd-fa-report h4 b {
+  margin-inline-start: auto;
+}
+
+.wd-fa-cost + h4 {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--fa-line);
+}
+
+.wd-fa-cost {
+  margin-block: 5px;
+}
+
+.wd-fa-cost span {
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--fa-glow);
+}
+
+.wd-fa-cost > b {
+  color: var(--fa-gold);
+}
+
+.wd-fa-cost em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--fa-flame);
+}
