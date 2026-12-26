@@ -53,6 +53,7 @@ const BEAST_ADVISOR_PREFIX = 'wendao.beastAdvisor.';
 const BEAST_ADVISOR_KEY_COUNT = 68;
 const RIFT_CODEX_PREFIX = 'wendao.riftCodex.';
 const RIFT_CODEX_KEY_COUNT = 59;
+const MEDITATION_ADVISOR_PREFIX = 'games.wendao.meditationAdvisor.';
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
 const DAO_CARD_KEYS = [
   'wendao.daoCard.kicker',
@@ -468,6 +469,57 @@ test('BeastAdvisor has a complete native seven-language translation set', () => 
   expect(locales['zh-TW']['wendao.beastAdvisor.title']).not.toBe(
     locales['zh-CN']['wendao.beastAdvisor.title'],
   );
+});
+
+test('MeditationAdvisor has complete seven-language translations and native CJK text', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales['zh-CN']).filter((key) =>
+    key.startsWith(MEDITATION_ADVISOR_PREFIX),
+  );
+  expect(expected).toHaveLength(33);
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    const keys = all.filter((key) =>
+      key.startsWith(MEDITATION_ADVISOR_PREFIX),
+    );
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const context = `${lang} · ${key}`;
+      const value = locales[lang][key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationMultiset(value), context).toEqual(
+        interpolationMultiset(locales['zh-CN'][key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(value, context).not.toBe(locales['zh-CN'][key]);
+        expect(value, context).not.toBe(locales['zh-TW'][key]);
+        expect(text, context).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        // 坐禅 and 霊石 use kanji shared with Chinese.
+        expect(text, context).not.toMatch(
+          /打坐|吐納|靈石|靈氣|[为产关兽务单围尝层应时暂槛气满灵础离约纳线绊经结维羁脉观议试辉达还钟长门闭问阴阵顾预鸣]/,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[与为产会关兽内务单围尝层应当挂数无时暂机来槛气满灵础离签约纳线绊经结维羁脉虚观议试辉达还钟长门闭问阴阵静顾预鸣]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+  const title = locales.ja[`${MEDITATION_ADVISOR_PREFIX}title`];
+  expect(title).toMatch(/\p{Script=Han}/u);
+  expect(title).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
 });
 
 test('Pyramid Solitaire keeps 63 localized strings after the protected game block', () => {

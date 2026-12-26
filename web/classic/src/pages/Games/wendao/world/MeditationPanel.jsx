@@ -23,12 +23,16 @@ import { useTranslation } from 'react-i18next';
 import { formatAmount } from '../../sect/parts';
 import { useWendaoShell } from '../shell';
 import { REGION_IDS, getRegionText } from '../duel/text';
+import MeditationAdvisorPanel from './MeditationAdvisorPanel';
+import { isTravelActive } from './meditation_advisor';
 
 // 灵脉只是自然闭关的一个倍率，修为随主角同步结清，离座不另发一份奖励。
 export default function MeditationPanel({
   meditation,
+  hero,
+  sect,
   region,
-  travel,
+  travel = hero?.travel,
   blocked,
   riftActive,
   busy,
@@ -50,15 +54,32 @@ export default function MeditationPanel({
     ...getRegionText(t),
   };
   const active = meditation.active;
-  const selected = active?.region ?? region;
+  const traveling = isTravelActive(travel);
+  // DailyView.reset_at is the server's local midnight. Only pair it with
+  // a snapshot for that same day, never with a ticking client clock.
+  const daily = sect?.daily;
+  const snapshotTime = meditation.now ?? hero?.now;
+  const secondsToReset =
+    daily?.day &&
+    daily.day === hero?.tide?.day &&
+    Number.isSafeInteger(daily.reset_at) &&
+    Number.isSafeInteger(snapshotTime) &&
+    snapshotTime > 0
+      ? daily.reset_at - snapshotTime
+      : null;
+  const selected = active ? active.region : region;
+  const regionName = Number.isInteger(selected)
+    ? regions[regionIds[selected]]?.name
+    : null;
   const veinName =
     selected === 5
       ? t('归墟星脉')
-      : t('{{region}}灵脉', { region: regions[regionIds[selected]]?.name });
+      : t('{{region}}灵脉', { region: regionName || t('未知') });
   const bonus = active?.bonus_pct ?? meditation.bonuses?.[selected];
   const rate = active?.rate ?? meditation.rates?.[selected];
   const available = meditation.available?.[region];
-  const hasRate = Number.isFinite(bonus) && Number.isFinite(rate);
+  const hasRate =
+    Number.isFinite(bonus) && bonus >= 0 && Number.isFinite(rate) && rate >= 0;
 
   return (
     <section className={compact ? 'dl-sheet-panel' : 'df-card'}>
@@ -78,15 +99,17 @@ export default function MeditationPanel({
           <div className='dl-heading'>
             {t('正在{{vein}}打坐', { vein: veinName })}
           </div>
-          {hasRate && Number.isFinite(active.base_rate) && (
-            <div className='dl-rate-box is-jade na-tabular-nums'>
-              {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
-                base: formatAmount(active.base_rate),
-                pct: bonus,
-                rate: formatAmount(rate),
-              })}
-            </div>
-          )}
+          {hasRate &&
+            Number.isFinite(active.base_rate) &&
+            active.base_rate >= 0 && (
+              <div className='dl-rate-box is-jade na-tabular-nums'>
+                {t('基础闭关 {{base}}/时 × (1 + 灵脉 {{pct}}%) = {{rate}}/时', {
+                  base: formatAmount(active.base_rate),
+                  pct: bonus,
+                  rate: formatAmount(rate),
+                })}
+              </div>
+            )}
           <p className='df-muted'>
             {t('修为已随闭关自动结算，离座不会重复领取。')}
           </p>
@@ -121,7 +144,7 @@ export default function MeditationPanel({
                 : t('先在历练中通过这个地域的任意节点，才能使用这里的灵脉。')}
             </p>
           )}
-          {travel && (
+          {traveling && (
             <p className='df-muted'>{t('先结束游历，再到灵脉打坐。')}</p>
           )}
           {blocked && (
@@ -144,7 +167,9 @@ export default function MeditationPanel({
               theme='solid'
               block={compact}
               aria-busy={busy}
-              disabled={busy || !available || !!travel || blocked || riftActive}
+              disabled={
+                busy || !available || traveling || blocked || riftActive
+              }
               onClick={() => onStart(region)}
             >
               {t('在{{vein}}打坐', { vein: veinName })}
@@ -152,6 +177,14 @@ export default function MeditationPanel({
           </div>
         </>
       )}
+      <MeditationAdvisorPanel
+        meditation={meditation}
+        hero={hero}
+        sect={sect}
+        secondsToReset={secondsToReset}
+        region={region}
+        travel={traveling}
+      />
     </section>
   );
 }

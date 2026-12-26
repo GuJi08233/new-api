@@ -1,0 +1,190 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-meditation-advisor {
+  margin-top: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  contain: layout style;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+}
+
+:is(html.dark, body[theme-mode='dark']) .wd-meditation-advisor {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.wd-meditation-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-meditation-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-meditation-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.wd-meditation-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade, #296353);
+  outline-offset: -3px;
+}
+
+.wd-meditation-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-meditation-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.wd-ma-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-ma-body h4,
+.wd-ma-body p {
+  margin: 0;
+}
+
+.wd-ma-body h4 {
+  margin-bottom: 4px;
+}
+
+.wd-ma-muted {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.wd-ma-rate-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wd-ma-rate-grid > div {
+  min-width: 0;
+  padding: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+  border-radius: 8px;
+}
+
+.wd-ma-rate-grid span,
+.wd-ma-rate-grid small {
+  display: block;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.wd-ma-rate-grid strong {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 1.1em;
+}
+
+.wd-ma-sources,
+.wd-ma-breakthrough ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.wd-ma-sources li,
+.wd-ma-breakthrough li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  background: var(--wd-paper-2, #eee7d7);
+  border-radius: 6px;
+}
+
+.wd-ma-sources li span,
+.wd-ma-breakthrough li span {
+  min-width: 0;
+}
+
+.wd-ma-sources li b {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  text-align: end;
+}
+
+.wd-ma-breakthrough li {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.wd-ma-breakthrough li b {
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.wd-ma-good {
+  color: var(--wd-ink, #2b2824);
+  border-inline-start: 3px solid var(--wd-jade, #296353);
+  padding-inline-start: 8px;
+}
+
+@media (max-width: 480px) {
+  .wd-ma-rate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-meditation-advisor button svg {
+    transition: none;
+  }
+}

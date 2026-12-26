@@ -48,6 +48,13 @@ test.each([
   ['world', 'ArmsAdvisorPanel', 'arms_advisor', '.wd-arms-advisor', 'button'],
   [
     'world',
+    'MeditationAdvisorPanel',
+    'meditation_advisor',
+    '.wd-meditation-advisor',
+    'button',
+  ],
+  [
+    'world',
     'TalismanCodexPanel',
     'talisman_codex',
     '.wd-tc-panel',
@@ -202,7 +209,7 @@ test.each([
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
-        if (name === 'arms_advisor') {
+        if (name === 'arms_advisor' || name === 'meditation_advisor') {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost(?:Once)?|fetch|localStorage|now)\b/,
           );
@@ -218,7 +225,7 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor'].includes(name))
+    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
@@ -226,6 +233,7 @@ test.each([
       name === 'beast_advisor' ||
       name === 'alliance_advisor' ||
       name === 'mission_advisor' ||
+      name === 'meditation_advisor' ||
       name === 'rift_codex' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
@@ -318,6 +326,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/arms_advisor.test.jsx',
     'wendao/world/ArmsAdvisorPanel.jsx',
     'wendao/world/arms_advisor.js',
+    'wendao/world/MeditationAdvisorPanel.jsx',
+    'wendao/world/meditation_advisor.js',
+    'wendao/world/meditation_advisor.test.jsx',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/world/DivinationCard.jsx',

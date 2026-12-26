@@ -115,6 +115,8 @@ import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
 import SectMarketAdvisorPanel from '../sect/SectMarketAdvisorPanel';
+import MeditationAdvisorPanel from './world/MeditationAdvisorPanel';
+import * as meditationAdvisor from './world/meditation_advisor';
 import { marketAdvisorView } from '../sect/sect_market_advisor';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 
@@ -2771,6 +2773,93 @@ test('坊市顾问展开后共享时钟心跳零重绘，快照改变才重算',
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('打坐顾问折叠时不派生，展开后父级每秒心跳零重绘，静态快照变化才更新', () => {
+  const clock = testClock();
+  const render = spyOn(MeditationAdvisorPanel, 'type');
+  const derive = spyOn(meditationAdvisor, 'deriveMeditationAdvisor');
+  const meditation = {
+    available: [true, true, true, true, false, false],
+    rates: [80, 90, 100, 110, 120, 130],
+    active: { region: 2, base_rate: 100, rate: 175, bonus_pct: 75 },
+  };
+  const hero = {
+    realm: 1,
+    layer: 3,
+    exp: 200,
+    sheet: {
+      rate: [
+        { key: 'base', n: 50 },
+        { key: 'realm', n: 2 },
+      ],
+    },
+  };
+  function Parent({ heroSnapshot }) {
+    const value = useWendaoNow();
+    return (
+      <>
+        <time>{value}</time>
+        <MeditationAdvisorPanel
+          hero={heroSnapshot}
+          meditation={meditation}
+          region={2}
+          travel={false}
+        />
+      </>
+    );
+  }
+  const page = (exp) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent heroSnapshot={{ ...hero, exp }} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(200));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'meditation-advisor-panel',
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(0);
+    act(() => tree.update(page(201)));
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => panel.findByType('button').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = panel.findByProps({
+      'data-testid': 'meditation-advisor-report',
+    }).props;
+    const start = clock.getSnapshot();
+    render.mockClear();
+    for (let second = 1; second <= 3; second++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(start + second),
+      ]);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(
+        panel.findByProps({ 'data-testid': 'meditation-advisor-report' }).props,
+      ).toBe(report);
+    }
+    act(() => tree.update(page(202)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => panel.findByType('button').props.onClick());
+    act(() => tree.update(page(203)));
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    derive.mockRestore();
+    render.mockRestore();
+    act(() => tree?.unmount());
   }
   expect(clock.listeners.size).toBe(0);
 });

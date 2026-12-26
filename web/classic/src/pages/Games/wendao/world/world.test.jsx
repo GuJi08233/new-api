@@ -615,6 +615,66 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     ).toBeDefined();
   });
 
+  test('打坐顾问在游历中暂停修为和破境估算，结束游历后恢复', async () => {
+    const { default: MeditationPanel } = await import('./MeditationPanel');
+    const tr = i18next.createInstance();
+    await tr.init({
+      lng: 'zh-CN',
+      resources: { 'zh-CN': zhCN },
+      fallbackLng: false,
+    });
+    const hero = { realm: 1, layer: 3, exp: 200 };
+    const panel = (travel, snapshot = hero, sect) => (
+      <I18nextProvider i18n={tr}>
+        <MeditationPanel
+          meditation={SAMPLE_MEDITATION}
+          hero={snapshot}
+          sect={sect}
+          region={0}
+          travel={travel}
+          compact
+        />
+      </I18nextProvider>
+    );
+    act(() => {
+      rendered = create(panel({ region: 1, elapsed: 60 }));
+    });
+    const toggle = rendered.root.findByProps({
+      'data-testid': 'meditation-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = rendered.root.findByProps({
+      'data-testid': 'meditation-advisor-report',
+    });
+    expect(nodeText(report)).toContain('约得修为 0');
+    expect(nodeText(report)).toContain('无法估算');
+    act(() => rendered.update(panel(null)));
+    expect(nodeText(report)).toContain('约得修为 1980');
+    expect(nodeText(report)).toContain('还差修为 360 · 约 2.18 小时');
+    const compact = { ...hero, travel: { region: 0 } };
+    act(() => rendered.update(panel(undefined, compact)));
+    expect(nodeText(report)).toContain('约得修为 0');
+    expect(nodeText(rendered.root)).toContain('先结束游历');
+    act(() => rendered.update(panel({ active: null }, compact)));
+    expect(nodeText(report)).toContain('约得修为 1980');
+    expect(nodeText(rendered.root)).not.toContain('先结束游历');
+
+    const tide = { day: '2024-01-06', tide: { key: 'beast_harmony' } };
+    const daily = { day: tide.day, reset_at: SAMPLE_MEDITATION.now + 3600 };
+    act(() => rendered.update(panel(null, { ...hero, tide }, { daily })));
+    expect(nodeText(report)).toContain('约得修为 2252.25');
+    act(() =>
+      rendered.update(
+        panel(
+          null,
+          { ...hero, tide },
+          { daily: { ...daily, day: '2024-01-05' } },
+        ),
+      ),
+    );
+    expect(nodeText(report)).toContain('约得修为 1980');
+  });
+
   test('打坐抽屉兼容精简旧档，心跳保留手顺，关闭抽屉取消结算', async () => {
     const shell = makeShellValue({
       worldState: { duelBook: {} },

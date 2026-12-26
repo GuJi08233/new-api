@@ -22,6 +22,7 @@ import React, {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -140,6 +141,7 @@ const WorldPage = () => {
   const isActive = panel?.isActive ?? true;
   const {
     heroState,
+    sectState,
     worldState,
     focus,
     clearFocus,
@@ -183,9 +185,12 @@ const WorldPage = () => {
   const book = worldState?.duelBook || null;
   const standing = worldState?.standing || null;
   const travel = worldState?.travel || null;
-  const meditation =
-    worldState?.meditation ??
-    (hero?.meditation ? { active: hero.meditation } : null);
+  const meditation = useMemo(
+    () =>
+      worldState?.meditation ??
+      (hero?.meditation ? { active: hero.meditation } : null),
+    [worldState?.meditation, hero?.meditation],
+  );
   const riftActive = Boolean(worldState?.riftActive);
 
   // 统一 Store 按需补拉：不再自建 60 秒轮询与 1 秒时钟，复用 Store 心跳与共享 now。
@@ -1247,8 +1252,10 @@ const WorldPage = () => {
         <div id='wd-world-meditation'>
           <MeditationPanel
             meditation={meditation}
+            hero={hero}
+            sect={sectState?.sect}
             region={here}
-            travel={travelActive}
+            travel={travel ?? hero.travel}
             blocked={Boolean(book.active || hero.battle)}
             riftActive={riftActive}
             busy={busy}
