@@ -1,0 +1,572 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.nuribou-page {
+  --ink: #152e27;
+  --surface: #f9fbf4;
+  --selected: #d7efe4;
+  --gold: #965711;
+  --wash: #edf2e8;
+  min-width: 0;
+  contain: layout style;
+  --jade: #10634e;
+  --faded: #445f55;
+  --line: #35695538;
+  --paper: #fffcf3;
+  --red: #af312c;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #51876340, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #f1bf722f, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .nuribou-page,
+body[theme-mode='dark'] .nuribou-page {
+  --jade: #8edcbd;
+  --ink: #f0f2df;
+  --faded: #bcd2c6;
+  --paper: #112d27;
+  --wash: #091d1b;
+  --surface: #173c33;
+  --selected: #1b5044;
+  --line: #b0dec73b;
+  --gold: #f3c37d;
+  --red: #ffaaa2;
+  color-scheme: dark;
+}
+.is-game-viewport .nuribou-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nuribou-page *,
+.nuribou-page *::before,
+.nuribou-page *::after {
+  box-sizing: border-box;
+}
+.nuribou-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.nuribou-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.nuribou-page button,
+.nuribou-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.nuribou-page svg {
+  flex-shrink: 0;
+}
+.nuribou-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.nuribou-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.nuribou-page [role='alert'] {
+  color: var(--red);
+}
+.nuribou-page > p,
+.nuribou-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.nuribou-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.nuribou-bar a,
+.nuribou-bar button,
+.nuribou-page .nuribou-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.nuribou-brand,
+.nuribou-bar > span,
+.nuribou-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nuribou-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.nuribou-bar > span,
+.nuribou-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.nuribou-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.nuribou-content main {
+  min-width: 0;
+}
+.nuribou-stage,
+.nuribou-side section,
+.nuribou-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #12455c12,
+    0 2px 2px #1136550d;
+}
+.nuribou-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.nuribou-stage > * {
+  max-width: 100%;
+}
+.nuribou-stage.nuribou-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.nuribou-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: linear-gradient(170deg, #285d50, #88a386 65%, #d9c584);
+  border-bottom: 2px solid #c29246;
+}
+.nuribou-intro > :not(.nuribou-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.nuribou-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.08em;
+  padding-left: 0.14em;
+}
+.nuribou-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.nuribou-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.nuribou-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.nuribou-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.nuribou-tools [aria-pressed='true'],
+.nuribou-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.nuribou-actions,
+.nuribou-toolbar,
+.nuribou-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.nuribou-actions p {
+  width: 100%;
+}
+.nuribou-page .nuribou-primary {
+  background: #12684f;
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #13385126;
+}
+.nuribou-actions .nuribou-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.nuribou-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.nuribou-side section,
+.nuribou-pending {
+  padding: 1.15rem 1.2rem;
+}
+.nuribou-pending {
+  margin-bottom: 1rem;
+}
+.nuribou-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.nuribou-side svg {
+  color: var(--jade);
+}
+.nuribou-side p + p {
+  margin-top: 0.5rem;
+}
+.nuribou-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.nuribou-tip {
+  margin-top: 0.9rem;
+  background: #8cdad430;
+  border-left: 2px solid #39999b;
+  padding: 0 0.65rem;
+}
+.nuribou-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.nuribou-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.nuribou-round-head,
+.nuribou-nav {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.nuribou-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.nuribou-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.nuribou-round-head span,
+.nuribou-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.nuribou-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.nuribou-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.nuribou-message {
+  color: var(--jade);
+}
+.nuribou-overview {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.nuribou-nav button {
+  padding: 0;
+}
+.nuribou-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.nuribou-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background:
+    repeating-linear-gradient(12deg, #bc9c4a08 0 1px, transparent 1px 5px),
+    linear-gradient(135deg, #fffdf2, #f6ecd4);
+  outline: 1px solid #876a30;
+  box-shadow:
+    0 0 0 5px #143c34,
+    0 0 0 6px #b49553,
+    0 8px 18px #153f5326;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.nuribou-page .nuribou-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #4463508f;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nuribou-cell i,
+.nuribou-cell b {
+  pointer-events: none;
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.nuribou-cell[data-value='1'] i {
+  --grain: 0deg;
+  inset: 3px;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(
+      var(--grain),
+      #7aa58a10 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(var(--grain), #071311, #112927 50%, #2d4c43 74%, #0c1b19);
+  box-shadow: 0 2px 2px #0d282632;
+}
+.nuribou-cell[data-axis='v'] i {
+  --grain: 90deg;
+}
+.nuribou-cell[data-axis='h'][data-before='true'] i {
+  left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.nuribou-cell[data-axis='h'][data-after='true'] i {
+  right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.nuribou-cell[data-axis='v'][data-before='true'] i {
+  top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.nuribou-cell[data-axis='v'][data-after='true'] i {
+  bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.nuribou-cell[data-before='true'] i::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 30%;
+  background: #86a88e;
+  box-shadow: inset 0 0 0 1px #4f7263;
+}
+.nuribou-cell[data-axis='v'] i::before {
+  inset: 0 0 auto;
+  width: auto;
+  height: 3px;
+}
+.nuribou-cell i span {
+  color: #fff1bd;
+  border: 1px solid #dabb718c;
+  border-radius: 50%;
+  min-width: 1.55em;
+  font:
+    600 15px/1.45 system-ui,
+    sans-serif;
+  background: #0d211f;
+}
+.nuribou-cell[data-value='2'] i {
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #42625b99;
+  box-shadow: inset 0 1px 3px #243f3855;
+}
+.nuribou-cell b {
+  width: 78%;
+  aspect-ratio: 1;
+  font:
+    750 clamp(17px, 2.1vw, 21px)/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  color: #78410d;
+  background: linear-gradient(145deg, #fff9db, #eed69b);
+  border: 1px solid #c39040;
+  border-radius: 26% 12%;
+  box-shadow:
+    inset 0 0 0 2px #fff9df,
+    0 1px 3px #54300335;
+}
+.nuribou-page .nuribou-cell[aria-invalid='true']::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 3px #cf2f2a;
+  background: #ee40371a;
+  border-radius: 5px;
+}
+.nuribou-page .nuribou-cell:focus-visible {
+  outline-offset: -3px;
+  outline: 2px dashed #c58327;
+  z-index: 1;
+}
+.nuribou-page .nuribou-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.nuribou-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.nuribou-play {
+  gap: 0.8rem;
+}
+.nuribou-play .nuribou-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .nuribou-page button:enabled:hover,
+  .nuribou-bar a:hover {
+    border-color: #409576;
+  }
+  .nuribou-page .nuribou-primary:enabled:hover {
+    background: #094836;
+  }
+  .nuribou-page .nuribou-cell[data-value='0'][aria-disabled='false']:hover {
+    background-color: #c7e7e7;
+  }
+}
+@media (max-width: 815px) {
+  .nuribou-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .nuribou-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .nuribou-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .nuribou-toolbar {
+    gap: 0.4rem;
+  }
+  .nuribou-toolbar button {
+    padding: 6px 9px;
+  }
+  .nuribou-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .nuribou-brand {
+    display: none;
+  }
+  .nuribou-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .nuribou-bar > span {
+    margin-left: auto;
+  }
+  .nuribou-levels {
+    gap: 0.35rem;
+  }
+  .nuribou-levels strong {
+    font-size: 1.1rem;
+  }
+  .nuribou-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nuribou-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .nuribou-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nuribou-page button,
+  .nuribou-bar a {
+    transition: none;
+  }
+}

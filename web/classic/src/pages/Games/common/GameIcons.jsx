@@ -2386,6 +2386,28 @@ export const ShimaguniIcon = createGameIcon('ShimaguniIcon', (id) => (
   </>
 ));
 
+export const NuribouIcon = createGameIcon('NuribouIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'ink'} x2='0' y2='1'>
+        <stop stopColor='#102325' />
+        <stop offset='.32' stopColor='#40665a' />
+        <stop offset='.54' stopColor='#193330' />
+        <stop offset='1' stopColor='#091712' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#23624d' />
+    <rect x='3' y='3' width='26' height='26' rx='5' fill='#fff1cd' />
+    <path d='M12 3v26m8-26v26M3 12h26M3 20h26' stroke='#bb995a' opacity='.6' />
+    <g fill={`url(#${id}ink)`}>
+      <rect x='4.5' y='4.5' width='6.5' height='6.5' rx='2' />
+      <rect x='12.5' y='13' width='7' height='15' rx='2' />
+    </g>
+    <path d='M12.5 20h7' stroke='#9ab397' />
+    <path d='M6 22.5c0-2.8 5-2.6 4 .2l-4 4h4M24.5 5l-3 4H27m-1.5-2.5V11' stroke='#a55211' strokeWidth='1.6' strokeLinejoin='round' strokeLinecap='round' />
+  </>
+));
+
 export const KurottoIcon = createGameIcon('KurottoIcon', (id) => (
   <>
     <defs>
@@ -5543,6 +5565,7 @@ export const BESPOKE_GAME_ICONS = {
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,
   shimaguni: ShimaguniIcon,
+  nuribou: NuribouIcon,
   snakegrid: SnakegridIcon,
   compass: CompassIcon,
   undead: UndeadIcon,
