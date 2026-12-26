@@ -232,6 +232,11 @@ export const getGameLevelNames = (t) => ({
     t('games.norinori.medium'),
     t('games.norinori.hard'),
   ],
+  lits: [
+    t('games.lits.easy'),
+    t('games.lits.medium'),
+    t('games.lits.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -353,6 +358,7 @@ export const GAME_ORDER = [
   'tapa',
   'hidato',
   'norinori',
+  'lits',
   'watersort',
   'onestroke',
   'triplematch',
@@ -471,6 +477,7 @@ export const GAME_SECTIONS = [
       'tapa',
       'hidato',
       'norinori',
+      'lits',
       'watersort',
       'onestroke',
       'triplematch',
@@ -993,6 +1000,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.norinori.description'),
     score: 'level',
     scoreName: t('games.norinori.score'),
+    isNew: true,
+  },
+  lits: {
+    kind: 'skill',
+    name: t('games.lits.name'),
+    description: t('games.lits.description'),
+    score: 'level',
+    scoreName: t('games.lits.score'),
     isNew: true,
   },
   watersort: {

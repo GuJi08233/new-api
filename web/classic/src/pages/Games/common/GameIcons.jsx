@@ -1907,6 +1907,25 @@ export const NorinoriIcon = createGameIcon('NorinoriIcon', (id) => (
   </>
 ));
 
+// A pair of interlocking seal impressions, L and T.
+export const LitsIcon = createGameIcon('LitsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'seal'} x2='.8' y2='1'>
+        <stop stopColor='#db5032' />
+        <stop offset='1' stopColor='#8d241d' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='6' fill={`url(#${id}seal)`} />
+    <rect x='4' y='4' width='24' height='24' rx='2' fill='#fff2ce' />
+    <path d='M10 4v24M16 4v24M22 4v24M4 10h24M4 16h24M4 22h24' stroke='#dfc7a3' strokeWidth='.7' />
+    <path d='M5 5h5v12h6v5H5z' fill='#253339' />
+    <path d='M11 5h16v5h-5v6h-6v-6h-5z' fill='#bb3724' />
+    <path d='M11 5v11h12v11' fill='none' stroke='#623322' strokeWidth='1.1' />
+    <circle cx='19.5' cy='24.5' r='1.6' fill='#c03824' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4794,6 +4813,7 @@ export const BESPOKE_GAME_ICONS = {
   tapa: TapaIcon,
   hidato: HidatoIcon,
   norinori: NorinoriIcon,
+  lits: LitsIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

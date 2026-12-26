@@ -79,6 +79,7 @@ export const GAME_PAGES = {
   tapa: lazy(() => import('./tapa')),
   hidato: lazy(() => import('./hidato')),
   norinori: lazy(() => import('./norinori')),
+  lits: lazy(() => import('./lits')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),
