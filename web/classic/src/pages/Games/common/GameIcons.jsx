@@ -2316,6 +2316,35 @@ export const BalanceLoopIcon = createGameIcon('BalanceLoopIcon', (id) => (
   </>
 ));
 
+// 中点环路。星点落在青玉色轨道的直段中点。
+export const MidLoopIcon = createGameIcon('MidLoopIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'orbit'} x2='.7' y2='1'>
+        <stop stopColor='#1e5363' />
+        <stop offset='1' stopColor='#08152c' />
+      </linearGradient>
+      <radialGradient id={id + 'star'} cx='.3' cy='.22' r='.65'>
+        <stop stopColor='#61748a' />
+        <stop offset='.46' stopColor='#112134' />
+        <stop offset='1' stopColor='#010515' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}orbit)`} />
+    <g strokeLinejoin='round'>
+      <path d='M7 7H25V17H17V25H7Z' stroke='#34f6cd' strokeWidth='4' opacity='.22' />
+      <path d='M7 7H25V17H17V25H7Z' stroke='#77ffe1' strokeWidth='1.8' />
+    </g>
+    <g fill={`url(#${id}star)`} strokeWidth='.95'>
+      <circle cx='16' cy='7' r='3.6' stroke='#ffe2a2' />
+      <circle cx='7' cy='16' r='3.6' stroke='#ffe2a2' />
+      <circle cx='21' cy='17' r='2.6' stroke='#9eeeff' />
+      <circle cx='12' cy='25' r='2.6' stroke='#9eeeff' />
+    </g>
+    <path d='M24 20Q24.5 24 28 24Q24.5 24 24 28Q23.5 24 20 24Q23.5 24 24 20' fill='#ffe7ab' />
+  </>
+));
+
 export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   <>
     <defs>
@@ -5505,6 +5534,7 @@ export const BESPOKE_GAME_ICONS = {
   suguru: SuguruIcon,
   shingoki: ShingokiIcon,
   balanceloop: BalanceLoopIcon,
+  midloop: MidLoopIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,

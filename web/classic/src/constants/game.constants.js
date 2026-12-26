@@ -308,6 +308,11 @@ export const getGameLevelNames = (t) => ({
     t('games.balanceloop.medium'),
     t('games.balanceloop.hard'),
   ],
+  midloop: [
+    t('games.midloop.easy'),
+    t('games.midloop.medium'),
+    t('games.midloop.hard'),
+  ],
   nurimisaki: [
     t('games.nurimisaki.easy'),
     t('games.nurimisaki.medium'),
@@ -505,6 +510,7 @@ export const GAME_ORDER = [
   'suguru',
   'shingoki',
   'balanceloop',
+  'midloop',
   'nurimisaki',
   'corral',
   'easyasabc',
@@ -651,6 +657,7 @@ export const GAME_SECTIONS = [
       'suguru',
       'shingoki',
       'balanceloop',
+      'midloop',
       'nurimisaki',
       'corral',
       'easyasabc',
@@ -1313,6 +1320,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.balanceloop.description'),
     score: 'level',
     scoreName: t('games.balanceloop.score'),
+    isNew: true,
+  },
+  midloop: {
+    kind: 'skill',
+    name: t('games.midloop.name'),
+    description: t('games.midloop.description'),
+    score: 'level',
+    scoreName: t('games.midloop.score'),
     isNew: true,
   },
   nurimisaki: {

@@ -1,0 +1,589 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.midloop-page {
+  --gold: #91601d;
+  --jade: #0e7168;
+  --ink: #102f3a;
+  --haze: #425e6c;
+  --border: #24576330;
+  --rose: #aa2c42;
+  --panel: linear-gradient(145deg, #fcfffe, #f3fbfa);
+  --accent: #43759116;
+  --paper: #edf6f5;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #3adbba1e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #569ad624, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .midloop-page {
+  --gold: #ffda90;
+  --jade: #8befcc;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: linear-gradient(140deg, #143444, #0a2131);
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .midloop-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.midloop-page *,
+.midloop-page *::before,
+.midloop-page *::after {
+  box-sizing: border-box;
+}
+.midloop-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.midloop-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.midloop-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.midloop-page button {
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.midloop-page button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.midloop-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.midloop-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.midloop-page button.midloop-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #48d0bd, #8defd1 54%, #52dcc7);
+  color: #092d31;
+  border-color: #91ecdb;
+  box-shadow: 0 5px 20px #0fa99b32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.midloop-page svg {
+  flex-shrink: 0;
+}
+.midloop-page [role='alert'] {
+  color: var(--rose);
+}
+.midloop-page > p,
+.midloop-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.midloop-bar,
+.midloop-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.midloop-bar,
+.midloop-brand,
+.midloop-bar span,
+.midloop-page h2,
+.midloop-tools,
+.midloop-actions,
+.midloop-nav > div,
+.midloop-round,
+.midloop-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.midloop-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.midloop-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.midloop-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.midloop-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.midloop-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.midloop-side {
+  display: grid;
+  gap: 14px;
+}
+.midloop-content :is(main, aside) {
+  min-width: 0;
+}
+.midloop-stage,
+.midloop-side section,
+.midloop-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.midloop-side section,
+.midloop-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.midloop-side h2,
+.midloop-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.midloop-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.midloop-best b {
+  color: var(--jade);
+}
+.midloop-side h3 {
+  font-size: 15px;
+}
+.midloop-rule {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.midloop-rule svg {
+  stroke: var(--jade);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.midloop-rule circle {
+  stroke-width: 1;
+}
+.midloop-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.midloop-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.midloop-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.midloop-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #27cab42b, transparent 43%),
+    radial-gradient(circle, #44979d33 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.midloop-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #2eb59e73;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #29bda93d,
+    0 0 60px #37d6bb38;
+  margin: 10px auto;
+}
+.midloop-intro-art::before,
+.midloop-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.midloop-intro-art::before {
+  top: 0;
+}
+.midloop-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.midloop-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.midloop-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.midloop-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.midloop-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.midloop-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.midloop-actions,
+.midloop-tools,
+.midloop-nav > div,
+.midloop-win h2 {
+  justify-content: center;
+}
+.midloop-actions p {
+  width: 100%;
+}
+.midloop-round,
+.midloop-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.midloop-round strong {
+  color: var(--gold);
+}
+.midloop-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.midloop-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.midloop-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.midloop-status[data-state='good'],
+.midloop-win {
+  color: var(--jade);
+}
+.midloop-status[data-state='bad'] {
+  color: var(--rose);
+}
+.midloop-win {
+  margin-bottom: 18px;
+}
+.midloop-win h2 {
+  font-size: 21px;
+}
+.midloop-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.midloop-nav button {
+  padding: 0;
+}
+.midloop-frame {
+  min-width: 0;
+}
+.midloop-board {
+  contain: layout style;
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 18px;
+  --jade: #57ffbf;
+  --gold: #ffcd72;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #287d815e, transparent 76%),
+    linear-gradient(140deg, #0d3548, #071328 85%);
+  box-shadow:
+    0 0 0 1px #7de9d6aa,
+    0 0 0 5px #0b212d,
+    0 0 0 6px #6cedd344,
+    inset 0 0 32px #04061988;
+}
+.midloop-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.midloop-board button.midloop-edge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+}
+.midloop-board button.midloop-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7226;
+}
+.midloop-guide,
+.midloop-rails,
+.midloop-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.midloop-guide {
+  stroke: #c2ccf667;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.midloop-halo,
+.midloop-glint,
+.midloop-error-line {
+  stroke-linecap: round;
+  fill: none;
+}
+.midloop-halo {
+  stroke: #3cffdf45;
+  stroke-width: 14;
+}
+.midloop-rails {
+  stroke: #20d4b8;
+  stroke-width: 7;
+}
+.midloop-glint {
+  stroke: #a2ffe5;
+  stroke-width: 2.5;
+}
+.midloop-error-line {
+  stroke: #ff625c;
+  stroke-width: 7;
+}
+.midloop-cross {
+  stroke: #ff716a;
+  stroke-width: 3.5;
+}
+.midloop-brush {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.midloop-brush span {
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+}
+.midloop-brush button:last-child span {
+  color: var(--rose);
+}
+.midloop-bad,
+.midloop-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+}
+.midloop-bad {
+  color: #ff615f;
+}
+.midloop-good {
+  color: var(--jade);
+}
+.midloop-tools {
+  margin: 9px auto 10px;
+}
+.midloop-stage > .midloop-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .midloop-page button:enabled:hover,
+  .midloop-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .midloop-page button.midloop-primary:enabled:hover {
+    box-shadow: 0 0 22px #2de6ca5e;
+    color: #181626;
+    border-color: #91ecdb;
+  }
+  .midloop-board button.midloop-edge:enabled:hover {
+    background: #a4f6d621;
+  }
+}
+@media (max-width: 980px) {
+  .midloop-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .midloop-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .midloop-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .midloop-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .midloop-brand {
+    display: none;
+  }
+  .midloop-content,
+  .midloop-bar {
+    padding-inline: 10px;
+  }
+  .midloop-bar {
+    min-height: 56px;
+  }
+  .midloop-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .midloop-stage {
+    padding: 10px 12px 16px;
+  }
+  .midloop-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .midloop-tools,
+  .midloop-nav > div,
+  .midloop-levels {
+    gap: 6px;
+  }
+  .midloop-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .midloop-levels strong {
+    font-size: 19px;
+  }
+  .midloop-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .midloop-page button {
+    transition: none;
+  }
+}
