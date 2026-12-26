@@ -119,6 +119,7 @@ type GameSetting struct {
 	Fillomino    SkillRule `json:"fillomino"`
 	Slant        SkillRule `json:"slant"`
 	Shikaku      SkillRule `json:"shikaku"`
+	Tatamibari   SkillRule `json:"tatamibari"`
 	Shakashaka   SkillRule `json:"shakashaka"`
 	Heyawake     SkillRule `json:"heyawake"`
 	Kurodoko     SkillRule `json:"kurodoko"`
@@ -411,6 +412,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"fillomino":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"slant":        {Kind: GameKindSkill, MaxTierScore: 3},
 	"shikaku":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"tatamibari":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"shakashaka":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"heyawake":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"kurodoko":     {Kind: GameKindSkill, MaxTierScore: 3},
@@ -888,6 +890,7 @@ func DefaultGameSetting() *GameSetting {
 		Fillomino:    dailyCoinRule(2, 180),
 		Slant:        dailyCoinRule(2, 180),
 		Shikaku:      dailyCoinRule(2, 180),
+		Tatamibari:   dailyCoinRule(2, 180),
 		Shakashaka:   dailyCoinRule(2, 180),
 		Heyawake:     dailyCoinRule(2, 180),
 		Kurodoko:     dailyCoinRule(2, 180),
@@ -1107,6 +1110,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Slant, true
 	case "shikaku":
 		return s.Shikaku, true
+	case "tatamibari":
+		return s.Tatamibari, true
 	case "shakashaka":
 		return s.Shakashaka, true
 	case "heyawake":

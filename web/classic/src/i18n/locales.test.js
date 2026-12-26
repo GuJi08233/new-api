@@ -12668,3 +12668,67 @@ test('Shimaguni localizes borders, islands, drawing tools and receipts in all se
     }
   }
 });
+
+test('Tatamibari covers all clues, controls and receipts after the protected block in seven locales', () => {
+  const prefix = 'games.tatamibari.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/tatamibari/index.jsx',
+    'pages/Games/tatamibari/TatamibariGame.jsx',
+    'pages/Games/tatamibari/Board.jsx',
+    'pages/Games/tatamibari/useTatamibariSessions.js',
+  ]) {
+    const source = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of source.matchAll(/\bt\(\s*['"](games\.tatamibari\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(62);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('榻榻米分格');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Tatamibari');
+  const variables = {
+    board: ['size', 'size'],
+    cell: ['col', 'row'],
+    clue: ['shape'],
+    conflicts: ['count'],
+    crosses: ['count'],
+    progress: ['covered', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(/[盘线难选边键奖额币游戏规则题请过进开储读变块]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(/[与两个从会余内击则删动励区变叠吗启块声奖对将币师开弃当戏择数无标档检横没滚满点状画盖盘确竖签红线结绘继续编缝规览认试误请谜车载辑边过进选销错键长门阶难静页须题额储读关总]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const suffix of ['description', 'cover', 'areaRule', 'conflictRule', 'draw', 'change', 'keyboard']) {
+        const text = translation[prefix + suffix];
+        expect(text, suffix).toMatch(/\p{Script=Han}/u);
+        expect(text, suffix).toMatch(/\p{Script=Hiragana}/u);
+      }
+    }
+  }
+});

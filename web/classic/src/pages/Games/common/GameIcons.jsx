@@ -1847,6 +1847,29 @@ export const ShikakuIcon = createGameIcon('ShikakuIcon', (id) => (
   </>
 ));
 
+// 榻榻米分格：蔺草色分区、三种方向线索与醒目的十字接缝警示。
+export const TatamibariIcon = createGameIcon('TatamibariIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}rush`} x2='1' y2='1'>
+        <stop stopColor='#d8e9b8' />
+        <stop offset='1' stopColor='#7aa96b' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='6' fill='#244034' />
+    <rect x='3' y='3' width='26' height='26' rx='3' fill={`url(#${id}rush)`} />
+    <path d='M3 10h26M3 20h26M10 3v26M20 3v26' stroke='#365d43' strokeWidth='.75' opacity='.6' />
+    <path d='M3 3h17v17H3zM20 3h9v10h-9zM20 13h9v16h-9z' fill='none' stroke='#f6edc5' strokeWidth='1.25' />
+    <g fill='#19372b' fontSize='6.5' fontWeight='800' textAnchor='middle'>
+      <text x='11.5' y='14'>+</text>
+      <text x='24.5' y='9'>—</text>
+      <text x='24.5' y='23'>|</text>
+    </g>
+    <circle cx='20' cy='20' r='4' fill='#fff2e5' stroke='#d94b4b' strokeWidth='1.2' />
+    <path d='m18.3 18.3 3.4 3.4m0-3.4-3.4 3.4' stroke='#d94b4b' strokeWidth='1.1' strokeLinecap='round' />
+  </>
+));
+
 // 黑壁线索：石壁方格、白色线索石与一块深色墙砖。
 export const TapaIcon = createGameIcon('TapaIcon', (id) => (
   <>
@@ -5435,6 +5458,7 @@ export const BESPOKE_GAME_ICONS = {
   fillomino: FillominoIcon,
   slant: SlantIcon,
   shikaku: ShikakuIcon,
+  tatamibari: TatamibariIcon,
   shakashaka: ShakashakaIcon,
   heyawake: HeyawakeIcon,
   kurodoko: KurodokoIcon,

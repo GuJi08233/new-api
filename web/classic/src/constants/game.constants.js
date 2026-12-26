@@ -203,6 +203,11 @@ export const getGameLevelNames = (t) => ({
     t('games.shikaku.medium'),
     t('games.shikaku.hard'),
   ],
+  tatamibari: [
+    t('games.tatamibari.easy'),
+    t('games.tatamibari.medium'),
+    t('games.tatamibari.hard'),
+  ],
   shakashaka: [
     t('games.shakashaka.easy'),
     t('games.shakashaka.medium'),
@@ -474,6 +479,7 @@ export const GAME_ORDER = [
   'fillomino',
   'slant',
   'shikaku',
+  'tatamibari',
   'shakashaka',
   'heyawake',
   'kurodoko',
@@ -618,6 +624,7 @@ export const GAME_SECTIONS = [
       'fillomino',
       'slant',
       'shikaku',
+      'tatamibari',
       'shakashaka',
       'heyawake',
       'kurodoko',
@@ -1131,6 +1138,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.shikaku.description'),
     score: 'level',
     scoreName: t('games.shikaku.score'),
+    isNew: true,
+  },
+  tatamibari: {
+    kind: 'skill',
+    name: t('games.tatamibari.name'),
+    description: t('games.tatamibari.description'),
+    score: 'level',
+    scoreName: t('games.tatamibari.score'),
     isNew: true,
   },
   shakashaka: {

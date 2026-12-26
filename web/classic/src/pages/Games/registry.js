@@ -74,6 +74,7 @@ export const GAME_PAGES = {
   fillomino: lazy(() => import('./fillomino')),
   slant: lazy(() => import('./slant')),
   shikaku: lazy(() => import('./shikaku')),
+  tatamibari: lazy(() => import('./tatamibari')),
   shakashaka: lazy(() => import('./shakashaka')),
   heyawake: lazy(() => import('./heyawake')),
   kurodoko: lazy(() => import('./kurodoko')),
