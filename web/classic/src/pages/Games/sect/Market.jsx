@@ -38,6 +38,8 @@ import { playSound } from '../common/sound';
 import { useWendao } from '../wendao/store';
 import HaggleBoothPanel from './HaggleBoothPanel';
 import MarketAppraiseCard from './MarketAppraiseCard';
+import SectMarketAdvisorPanel from './SectMarketAdvisorPanel';
+import { marketAdvisorView } from './sect_market_advisor';
 import { formatAmount, formatLeft, goodsName, useSectText } from './parts';
 
 // 货物分类：资源(herb/ore/essence)、丹药(pill_*)、灵药(rare_*)。
@@ -304,6 +306,10 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const boothExpired =
     sect.founded && (!boothDay || now >= Date.parse(boothDay) / 1000 + 86400);
   const syncSectState = shell?.syncSectState;
+  const advisorView = useMemo(
+    () => marketAdvisorView({ sect, market: view }),
+    [sect, view],
+  );
   useEffect(() => {
     if ((boothExpired || appraisalExpired) && !busy) syncSectState?.();
   }, [boothExpired, appraisalExpired, busy, syncSectState]);
@@ -545,6 +551,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   return (
     <div className='sc-market'>
       {notice}
+      <SectMarketAdvisorPanel {...advisorView} />
       {appraisal && !appraisalExpired && (
         <MarketAppraiseCard
           key={appraisal.day}

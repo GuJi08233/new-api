@@ -114,6 +114,8 @@ import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
+import SectMarketAdvisorPanel from '../sect/SectMarketAdvisorPanel';
+import { marketAdvisorView } from '../sect/sect_market_advisor';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 
 const i18n = i18next.createInstance();
@@ -2707,6 +2709,65 @@ test('兽苑倒计时每秒推进，御兽引契折叠和展开都零重绘，�
       slots.forEach((slot, i) => expect(slot.props).toBe(before[i]));
       expect(reads).toBe(open ? 1 : 0);
     }
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('坊市顾问展开后共享时钟心跳零重绘，快照改变才重算', () => {
+  const clock = testClock();
+  const sect = {
+    founded: true,
+    buildings: [{ key: 'hall', level: 2 }],
+    res: { stone: 1000, herb: 100 },
+  };
+  const market = {
+    rules: { min_hall: 2, max_listings: 6, tax_pct: 5, max_price: 10000000 },
+    listings: [{ id: 1, goods: 'herb', count: 10, price: 50 }],
+    mine: [],
+    offers: [],
+  };
+  const render = spyOn(SectMarketAdvisorPanel, 'type');
+  function Parent({ changed }) {
+    const now = useWendaoNow();
+    const view = marketAdvisorView({
+      sect: changed ? { ...sect, res: { ...sect.res, herb: 101 } } : sect,
+      market,
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <SectMarketAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (changed = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent changed={changed} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page());
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-market-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const before = render.mock.calls.length;
+    clock.tick();
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(before);
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    act(() => tree.update(page(true)));
+    expect(render).toHaveBeenCalledTimes(before + 1);
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

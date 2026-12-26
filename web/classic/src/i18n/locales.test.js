@@ -9984,3 +9984,59 @@ test('御兽引契七语键、插值与文字体系，保留原游戏区块', ()
     }
   }
 });
+
+test('R28-DE 宗門坊市顧問七語鍵、占位符與日文繁體用字', () => {
+  const prefix = 'games.wendao.sectMarketAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectMarketAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.sectMarketAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(27);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(typeof value, label).toBe('string');
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      if (lang === 'ja') {
+        if (key !== prefix + 'quantity')
+          expect(text, label).toMatch(
+            /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        if (key !== prefix + 'quantity')
+          expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /宗门|坊市|奇货|行情|买卖|收益|顾问|快照|同步|开立|开放|当前|等级|交易|减免|挂单|名额|每日|规则|设置|额度|尚无|公开|库存|变现|灵石|加载/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[门货价税买卖顾问暂开级现减挂额规设库灵载这后]/u,
+        );
+      } else if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

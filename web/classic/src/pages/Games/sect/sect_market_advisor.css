@@ -1,0 +1,185 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-sect-market-advisor {
+  contain: layout style;
+  min-width: 0;
+  margin: 0 0 16px;
+  border: 1px solid var(--sc-border, rgba(149, 119, 75, 0.26));
+  border-radius: 12px;
+  background: var(--sc-panel, rgba(34, 28, 22, 0.36));
+}
+
+.sc-sect-market-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sc-sect-market-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.sc-sect-market-advisor button svg {
+  flex: 0 0 auto;
+  transition: transform 160ms ease;
+}
+
+.sc-sect-market-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.sc-sect-market-advisor-body {
+  min-width: 0;
+  padding: 0 12px 14px;
+}
+
+.sc-sect-market-advisor-body section {
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.sc-sect-market-advisor-body h5 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.sc-sect-market-advisor-summary,
+.sc-sect-market-advisor-footnote,
+.sc-sect-market-advisor-muted {
+  color: var(--sc-muted, rgba(238, 226, 202, 0.68));
+}
+
+.sc-sect-market-advisor-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.sc-sect-market-advisor-metric {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(149, 119, 75, 0.2);
+  border-radius: 8px;
+}
+
+.sc-sect-market-advisor-metric dt,
+.sc-sect-market-advisor-metric dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sc-sect-market-advisor-metric dt {
+  color: var(--sc-muted, rgba(238, 226, 202, 0.68));
+  font-size: 0.78rem;
+}
+
+.sc-sect-market-advisor-metric dd {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.sc-sect-market-advisor-metric small {
+  color: var(--sc-muted, rgba(238, 226, 202, 0.68));
+  font-size: 0.72rem;
+}
+
+.sc-sect-market-advisor-list,
+.sc-sect-market-advisor-reference {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-sect-market-advisor-list li,
+.sc-sect-market-advisor-reference li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: rgba(149, 119, 75, 0.1);
+}
+
+.sc-sect-market-advisor-list li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.sc-sect-market-advisor-list li > div:last-child {
+  flex: 0 1 55%;
+  min-width: 0;
+  max-width: 55%;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.sc-sect-market-advisor-list span,
+.sc-sect-market-advisor-reference span {
+  color: var(--sc-muted, rgba(238, 226, 202, 0.68));
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.sc-sect-market-advisor-good {
+  color: #78d49a;
+}
+
+.sc-sect-market-advisor-footnote {
+  margin: 14px 0 0;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 480px) {
+  .sc-sect-market-advisor-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .sc-sect-market-advisor-list li,
+  .sc-sect-market-advisor-reference li {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-sect-market-advisor button svg {
+    transition: none;
+  }
+}

@@ -122,6 +122,13 @@ test.each([
   ],
   [
     'sect',
+    'SectMarketAdvisorPanel',
+    'sect_market_advisor',
+    '.sc-sect-market-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'SectArenaAdvisorPanel',
     'sect_arena_advisor',
     '.sc-sect-arena-advisor',
@@ -223,7 +230,8 @@ test.each([
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
       name === 'map_advisor' ||
-      name === 'steps_advisor'
+      name === 'steps_advisor' ||
+      name === 'sect_market_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -275,6 +283,16 @@ test.each([
         rule.walkDecls('transition', ({ value }) => {
           reduced.push(value);
         });
+      });
+      expect(reduced).toContain('none');
+    }
+    if (name === 'sect_market_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+      const reduced = [];
+      css.walkRules(selector + ' button svg', (rule) => {
+        if (!reducedMotion.test(rule.parent.params)) return;
+        rule.walkDecls('transition', ({ value }) => reduced.push(value));
       });
       expect(reduced).toContain('none');
     }
@@ -389,6 +407,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/GardenWardCard.jsx',
     'sect/GardenBrewCard.jsx',
     'sect/MarketAppraiseCard.jsx',
+    'sect/SectMarketAdvisorPanel.jsx',
+    'sect/sect_market_advisor.js',
+    'sect/sect_market_advisor.test.jsx',
     'sect/market_appraise.test.jsx',
     'sect/ArenaDrillCard.jsx',
     'sect/arena_drill.test.jsx',
@@ -668,6 +689,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/outpost_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',
     'sect/sect_manual_advisor.js',
+    'sect/SectMarketAdvisorPanel.jsx',
+    'sect/sect_market_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',
