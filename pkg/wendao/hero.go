@@ -1952,6 +1952,7 @@ type HeroView struct {
 	BeastResonance   bool                  `json:"beast_resonance"`
 	BeastDex         map[string]int        `json:"beast_dex"`
 	BeastBonds       BeastBondsView        `json:"beast_bonds"`
+	BeastLureMarks   *BeastLureMarks       `json:"beast_lure_marks,omitempty"`
 	BeastCare        BeastCareView         `json:"beast_care"`
 	BeastPatrols     []BeastPatrolView     `json:"beast_patrols"`
 	BeastPatrolRules []BeastPatrolSiteRule `json:"beast_patrol_rules"`

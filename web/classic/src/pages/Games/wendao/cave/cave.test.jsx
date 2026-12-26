@@ -1532,6 +1532,48 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(actFn).toHaveBeenCalledWith('set_cave_theme', { item: 'beiming' });
   });
 
+  test('精简兽苑快照只依赖食盒接口，折叠时不读盘，补齐规则后仍可操作', async () => {
+    const hero = makeHero();
+    delete hero.beasts;
+    const get = mock(async () => ({
+      data: {
+        day: '2026-12-25',
+        done: false,
+        probes: [],
+        solves: 0,
+        milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+      },
+    }));
+    const graft = { get, post: mock() };
+    const page = (snapshot, info) =>
+      wrap(
+        <Cave
+          graft={graft}
+          info={info}
+          hero={snapshot}
+          res={{}}
+          focus={{ view: 'beasts' }}
+          act={mock()}
+        />,
+      );
+    await act(async () => {
+      rendered = create(page(hero, { ...makeCaveInfo(), beast: undefined }));
+    });
+    const toggle = rendered.root.findByProps({ className: 'wd-lure-toggle' });
+    expect(get).not.toHaveBeenCalled();
+    await act(async () => toggle.props.onClick());
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls[0][0]).toBe('/api/game/wendao/beast-lure');
+    const tiles = rendered.root.findByProps({ className: 'wd-lure-tiles' });
+    act(() => tiles.findAllByType('button')[1].props.onClick());
+    await act(async () => rendered.update(page(makeHero(), makeCaveInfo())));
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(
+      rendered.root.findByProps({ 'data-slot': 0 }).props['data-element'],
+    ).toBe(1);
+    expect(graft.post).not.toHaveBeenCalled();
+  });
+
   test('兽苑倒计时和操作回调更新不重绘展开的顾问，库存更新能刷新方案', async () => {
     const info = makeCaveInfo();
     const hero = makeHero();

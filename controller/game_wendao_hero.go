@@ -120,6 +120,7 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.LeylineGather = save.LeylineGatherView(userID, now)
+		hv.BeastLureMarks = save.BeastLureMarks(userID, now)
 		hv.BeastFormation = save.BeastFormationView(userID, now)
 		hv.ForgeTemper = save.ForgeTemperView(userID, now)
 		hv.StarObservatory = save.StarObservatoryView(userID, now)

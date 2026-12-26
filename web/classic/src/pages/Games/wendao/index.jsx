@@ -31,6 +31,7 @@ import {
   IllustrationConstructionDark,
 } from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
+import { UserContext } from '../../../context/User';
 import { API as gameClient } from '../../../helpers';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
@@ -675,6 +676,8 @@ const WendaoInner = ({
 
 // 问道移动端单屏入口：统一保活 Store + 手机视口壳 + 5 个底部主标签(历练/洞府/世界/宗门/秘境)。
 const Wendao = () => {
+  // 换号时销毁旧账号的保活面板和主角快照，包括待同步的御兽印记。
+  const userId = React.useContext(UserContext)?.[0]?.user?.id;
   const portalRef = useRef(null);
   const activePanelRef = useRef(null);
   const cancelConfirmRef = useRef(null);
@@ -721,6 +724,7 @@ const Wendao = () => {
       cancelRef={cancelConfirmRef}
     >
       <WendaoInner
+        key={userId}
         portalRef={portalRef}
         portalContainer={portalContainer}
         confirmOpen={confirmOpen}

@@ -81,6 +81,9 @@ type Save struct {
 	// 周天引气的永久道印和最近一次结算凭证。23 版旧档不需要迁移。
 	VeinBreath        *VeinBreathState `json:"vein_breath,omitempty"`
 	VeinBreathArchive []Receipt        `json:"vein_breath_archive,omitempty"`
+	// 御兽引契的进度与过期前的试投、定契收据，无行动的旧档保持缺省。
+	BeastLure        *BeastLureState `json:"beast_lure,omitempty"`
+	BeastLureArchive []Receipt       `json:"beast_lure_archive,omitempty"`
 	// 灵树接枝仅在首次成功接通后写入。
 	SpiritGraft        *SpiritGraftState `json:"spirit_graft,omitempty"`
 	SpiritGraftArchive []Receipt         `json:"spirit_graft_archive,omitempty"`
@@ -172,6 +175,8 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
 				strings.Contains(fieldErr.Field, "meridian_flow") ||
 				strings.Contains(fieldErr.Field, "spirit_graft") ||
+				strings.Contains(fieldErr.Field, "beast_lure") ||
+				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "beast_lure")) ||
 				strings.Contains(fieldErr.Field, "heart_lamp") ||
 				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "heart_lamp")) ||
 				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "meridian_flow")) ||
@@ -193,6 +198,9 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.SpiritGraft != nil || save.SpiritGraftArchive != nil || strings.Contains(data, "spirit_graft")) && !save.validSpiritGraftEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.BeastLure != nil || save.BeastLureArchive != nil || strings.Contains(data, "beast_lure")) && !save.validBeastLureEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	if (save.HeartLamp != nil || save.HeartLampArchive != nil || strings.Contains(data, "heart_lamp")) && !save.validHeartLampEnvelope(data) {

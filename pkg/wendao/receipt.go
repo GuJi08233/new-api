@@ -66,6 +66,9 @@ type Receipt struct {
 	TalismanSealEvents    []Ev                  `json:"talisman_seal_events,omitempty"`
 	MeridianFlow          *MeridianFlowState    `json:"meridian_flow,omitempty"`
 	MeridianFlowEvents    []Ev                  `json:"meridian_flow_events,omitempty"`
+	BeastLure             *BeastLureReport      `json:"beast_lure,omitempty"`
+	BeastLureEvents       []Ev                  `json:"beast_lure_events,omitempty"`
+	BeastLureMAC          string                `json:"beast_lure_mac,omitempty"`
 	SpiritGraft           *SpiritGraftReport    `json:"spirit_graft,omitempty"`
 	SpiritGraftEvents     []Ev                  `json:"spirit_graft_events,omitempty"`
 	SpiritGraftMAC        string                `json:"spirit_graft_mac,omitempty"`
@@ -150,6 +153,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.RelicDigArchive = append(s.RelicDigArchive, *r)
 	case r.MeridianFlow != nil:
 		s.MeridianFlowArchive = append(s.MeridianFlowArchive, *r)
+	case r.BeastLure != nil:
+		s.BeastLureArchive = append(s.BeastLureArchive, *r)
 	case r.SpiritGraft != nil:
 		s.SpiritGraftArchive = append(s.SpiritGraftArchive, *r)
 	case r.HeartLamp != nil:
@@ -175,7 +180,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.ArenaDrillArchive, &s.RelicDigArchive, &s.TalismanSealArchive, &s.PillRefineArchive,
 		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
 		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
-		&s.SpiritGraftArchive, &s.HeartLampArchive,
+		&s.SpiritGraftArchive, &s.HeartLampArchive, &s.BeastLureArchive,
 	}
 }
 

@@ -71,6 +71,7 @@ import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
+import BeastLureCard from './cave/BeastLureCard';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import { caveAdvisorView } from './cave/cave_advisor';
@@ -2630,6 +2631,84 @@ test('装备顾问展开后每秒心跳零重绘，库存和装备变化才刷�
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('兽苑倒计时每秒推进，御兽引契折叠和展开都零重绘，食盒保留选择', async () => {
+  const clock = testClock();
+  const render = spyOn(BeastLureCard, 'type');
+  let reads = 0;
+  const dailyApi = {
+    async get() {
+      reads++;
+      return {
+        data: {
+          day: '2026-12-25',
+          done: false,
+          probes: [],
+          solves: 0,
+          milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+        },
+      };
+    },
+    post: noOp,
+    onRefresh: noOp,
+  };
+  function Yard() {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <BeastLureCard
+          get={dailyApi.get}
+          post={dailyApi.post}
+          onRefresh={dailyApi.onRefresh}
+          busy={false}
+          solves={0}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Yard />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'wd-lure-toggle' });
+    for (const open of [false, true]) {
+      if (open) {
+        await act(async () => toggle.props.onClick());
+        act(() =>
+          tree.root.findByProps({ className: 'wd-lure-tiles' })
+            .findAllByType('button')[2].props.onClick(),
+        );
+      }
+      const slots = tree.root.findAll((node) => node.props['data-slot'] != null);
+      expect(slots).toHaveLength(open ? 4 : 0);
+      const before = slots.map((slot) => slot.props);
+      if (open) expect(before[0]['data-element']).toBe(2);
+      const header = toggle.props;
+      expect(clock.listeners.size).toBe(1);
+      render.mockClear();
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(toggle.props).toBe(header);
+      slots.forEach((slot, i) => expect(slot.props).toBe(before[i]));
+      expect(reads).toBe(open ? 1 : 0);
+    }
+  } finally {
+    act(() => tree?.unmount());
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);

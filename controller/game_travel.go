@@ -75,6 +75,7 @@ func worldActivityView(save *wendao.Save, now int64, riftActive, summary bool, u
 				"incense":         h.CaveIncenseView(preview.Sect, now),
 				// 无效盘面也要显式返回 null，避免合并摘要后保留旧星位。
 				"star_observatory": save.StarObservatoryView(userID, now),
+				"beast_lure_marks": save.BeastLureMarks(userID, now),
 			}
 		}
 	} else {

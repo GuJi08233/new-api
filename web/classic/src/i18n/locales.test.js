@@ -9941,3 +9941,46 @@ test('Sect manual advisor has a complete native seven-language translation set',
     }
   }
 });
+
+test('御兽引契七语键、插值与文字体系，保留原游戏区块', () => {
+  const prefix = 'games.wendao.beastLure.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/BeastLureCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.beastLure\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(34);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(interpolationMultiset(cn[key]));
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja' || lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(/[兽灵饵试结缘选从顺点击两为余记录这谱库预间腾请应暂时确态报渐实计识]/u);
+        if (lang === 'ja') {
+          expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        }
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

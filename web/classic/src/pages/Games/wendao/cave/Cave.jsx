@@ -42,6 +42,7 @@ import { useWendaoNow, useWendaoDeadline } from '../context';
 import ArrayTuningCard from './ArrayTuningCard';
 import BeastFormationCard from './BeastFormationCard';
 import BeastHuntCard from './BeastHuntCard';
+import BeastLureCard from './BeastLureCard';
 import Beasts from './Beasts';
 import CaveAdvisorPanel from './CaveAdvisorPanel';
 import { caveAdvisorView, DEFAULT_CAVE_THEMES, MAX_ROOM } from './cave_advisor';
@@ -683,6 +684,17 @@ const Cave = ({
           act={act}
         />
       )}
+      {view === 'beasts' &&
+        typeof graft?.get === 'function' &&
+        typeof graft.post === 'function' && (
+          <BeastLureCard
+            get={graft.get}
+            post={graft.post}
+            onRefresh={graft.onRefresh}
+            busy={Boolean(busy || hero.battle)}
+            solves={hero.beast_lure_marks?.solves}
+          />
+        )}
       {view === 'beasts' && (
         <Beasts
           info={info}

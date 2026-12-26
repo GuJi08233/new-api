@@ -322,6 +322,8 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/talisman_seal.test.jsx',
     'wendao/cave/SpiritGraftCard.jsx',
     'wendao/cave/spirit_graft.test.jsx',
+    'wendao/cave/BeastLureCard.jsx',
+    'wendao/cave/beast_lure.test.jsx',
     'wendao/cave/BeastPatrolPanel.jsx',
     'wendao/cave/BeastCareCard.jsx',
     'wendao/cave/BeastHuntCard.jsx',
@@ -513,6 +515,7 @@ test.each([
   ['wendao/world', 'HeartLampCard', 'heart_lamp', '.wd-lamp'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
   ['wendao/cave', 'MeridianFlowCard', 'meridian_flow', '.wd-flow'],
+  ['wendao/cave', 'BeastLureCard', 'beast_lure', '.wd-lure'],
   ['wendao/cave', 'SpiritGraftCard', 'spirit_graft', '.wd-graft'],
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
@@ -530,6 +533,7 @@ test.each([
       'meridian_flow',
       'spirit_graft',
       'heart_lamp',
+      'beast_lure',
     ].includes(name);
     if (strict) files.push(name + '.css');
     for (const file of files) {

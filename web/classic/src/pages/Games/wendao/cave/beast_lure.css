@@ -1,0 +1,294 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-lure {
+  contain: layout style;
+  --lure-jade: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
+  --lure-ochre: color-mix(in srgb, var(--wd-gold) 62%, var(--wd-ink));
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 10px;
+  color: var(--wd-ink);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at top left, var(--wd-jade-soft), transparent 52%),
+    repeating-linear-gradient(115deg, transparent 0 4px, #99703106 4px 5px),
+    var(--wd-paper);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.wd-lure * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.wd-lure button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--wd-line-2);
+  background: var(--wd-paper);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms,
+    border-color 140ms;
+}
+
+.wd-lure button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wd-lure button:focus-visible {
+  outline: 3px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
+.wd-lure button:not(:disabled):hover {
+  border-color: var(--lure-jade);
+}
+
+.wd-lure .wd-lure-toggle {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 18px;
+  gap: 6px;
+  align-items: center;
+  padding-inline: 10px;
+  border-color: transparent;
+  text-align: start;
+  background: transparent;
+  color: var(--lure-jade);
+}
+
+.wd-lure-toggle strong {
+  font: 700 16px/1.4 var(--wd-serif);
+}
+
+.wd-lure-toggle > span {
+  font-size: 12px;
+  text-align: end;
+}
+
+.wd-lure-toggle > span:last-child {
+  font-size: 18px;
+}
+
+.wd-lure-session {
+  padding: 0 9px 12px;
+}
+
+.wd-lure p {
+  color: var(--wd-ink-2);
+  margin: 5px 0;
+}
+
+.wd-lure-body,
+.wd-lure-line,
+.wd-lure-seals,
+.wd-lure-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wd-lure-body {
+  gap: 8px 18px;
+}
+
+.wd-lure-kit {
+  flex: 1.4 1 280px;
+}
+
+.wd-lure-notes {
+  flex: 1 1 190px;
+  padding-block: 10px;
+}
+
+.wd-lure-line {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wd-lure .wd-lure-clear {
+  color: var(--lure-jade);
+  background: transparent;
+  border-color: transparent;
+}
+
+.wd-lure-tray,
+.wd-lure-tiles {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+}
+
+.wd-lure-tray {
+  padding: 6px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wd-gold) 12%, var(--wd-paper));
+  box-shadow: inset 0 2px 5px #6d41131a;
+}
+
+.wd-lure [data-element='0'] {
+  --lure-tone: #b08521;
+}
+.wd-lure [data-element='1'] {
+  --lure-tone: #39824f;
+}
+.wd-lure [data-element='2'] {
+  --lure-tone: #286ba6;
+}
+.wd-lure [data-element='3'] {
+  --lure-tone: #bf4332;
+}
+.wd-lure [data-element='4'] {
+  --lure-tone: #8e5a41;
+}
+
+.wd-lure-tray button,
+.wd-lure-tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding-inline: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  background-color: color-mix(
+    in srgb,
+    var(--lure-tone, transparent) 12%,
+    var(--wd-paper)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--lure-tone, var(--wd-ink-2)) 42%,
+    var(--wd-paper)
+  );
+}
+
+.wd-lure-tray button {
+  min-height: 76px;
+}
+
+.wd-lure-tray button:not([data-element]) {
+  border-style: dashed;
+  background: transparent;
+}
+
+.wd-lure-tray small {
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+
+.wd-lure svg {
+  fill: none;
+  stroke: color-mix(in srgb, var(--lure-tone) 74%, var(--wd-ink));
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.wd-lure-tiles [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--lure-tone);
+  background-color: color-mix(in srgb, var(--lure-tone) 23%, var(--wd-paper));
+}
+
+.wd-lure-actions button {
+  flex: 1 1 98px;
+  font-weight: 600;
+  color: var(--lure-jade);
+  border-color: var(--lure-jade);
+}
+
+.wd-lure-actions button:last-child {
+  color: var(--wd-paper);
+  background: var(--lure-jade);
+}
+
+.wd-lure-notes ol {
+  padding-inline-start: 20px;
+  margin-block: 6px;
+  list-style: decimal;
+}
+
+.wd-lure-notes li {
+  padding-bottom: 6px;
+}
+
+.wd-lure-notes li span,
+.wd-lure-seals > span {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 12px;
+  background: var(--wd-jade-soft);
+  color: var(--lure-jade);
+}
+
+.wd-lure-seals {
+  border-top: 1px dashed var(--wd-line-2);
+  padding-top: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.wd-lure-seals > [data-lit='false'] {
+  color: var(--wd-ink-2);
+  background: transparent;
+  border: 1px dashed var(--wd-line-2);
+}
+
+.wd-lure-report {
+  text-align: center;
+  padding: 10px;
+  border: 3px double var(--wd-line-2);
+  border-radius: 8px;
+}
+
+.wd-lure-report strong {
+  display: block;
+  font: 700 20px/1.6 var(--wd-serif);
+  color: var(--lure-ochre);
+}
+
+.wd-lure-notes [data-match='true'] {
+  color: var(--lure-ochre);
+  background: color-mix(in srgb, var(--wd-gold) 14%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-lure button {
+    transition: none;
+  }
+}
