@@ -96,6 +96,7 @@ export const GAME_PAGES = {
   castlewall: lazy(() => import('./castlewall')),
   aquapelago: lazy(() => import('./aquapelago')),
   tetrominous: lazy(() => import('./tetrominous')),
+  kurotto: lazy(() => import('./kurotto')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

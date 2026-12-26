@@ -1,0 +1,570 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kurotto-page {
+  --ink: #152e27;
+  --surface: #f9fbf4;
+  --selected: #d7efe4;
+  --gold: #965711;
+  --wash: #edf2e8;
+  min-width: 0;
+  contain: layout style;
+  --jade: #10634e;
+  --faded: #445f55;
+  --line: #35695538;
+  --paper: #fffcf3;
+  --red: #af312c;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #51876340, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #f1bf722f, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .kurotto-page,
+body[theme-mode='dark'] .kurotto-page {
+  --jade: #8edcbd;
+  --ink: #f0f2df;
+  --faded: #bcd2c6;
+  --paper: #112d27;
+  --wash: #091d1b;
+  --surface: #173c33;
+  --selected: #1b5044;
+  --line: #b0dec73b;
+  --gold: #f3c37d;
+  --red: #ffaaa2;
+  color-scheme: dark;
+}
+.is-game-viewport .kurotto-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kurotto-page *,
+.kurotto-page *::before,
+.kurotto-page *::after {
+  box-sizing: border-box;
+}
+.kurotto-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.kurotto-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.kurotto-page button,
+.kurotto-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.kurotto-page svg {
+  flex-shrink: 0;
+}
+.kurotto-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.kurotto-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.kurotto-page [role='alert'] {
+  color: var(--red);
+}
+.kurotto-page > p,
+.kurotto-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.kurotto-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.kurotto-bar a,
+.kurotto-bar button,
+.kurotto-page .kurotto-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.kurotto-brand,
+.kurotto-bar > span,
+.kurotto-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.kurotto-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.kurotto-bar > span,
+.kurotto-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.kurotto-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.kurotto-content main {
+  min-width: 0;
+}
+.kurotto-stage,
+.kurotto-side section,
+.kurotto-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #12455c12,
+    0 2px 2px #1136550d;
+}
+.kurotto-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.kurotto-stage > * {
+  max-width: 100%;
+}
+.kurotto-stage.kurotto-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.kurotto-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 80%, #366b55, #0d302b 83%);
+  border-bottom: 2px solid #c29246;
+}
+.kurotto-intro > :not(.kurotto-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.kurotto-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.kurotto-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.kurotto-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.kurotto-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.kurotto-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.kurotto-tools [aria-pressed='true'],
+.kurotto-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.kurotto-actions,
+.kurotto-toolbar,
+.kurotto-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.kurotto-actions p {
+  width: 100%;
+}
+.kurotto-page .kurotto-primary {
+  background: #12684f;
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #13385126;
+}
+.kurotto-actions .kurotto-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.kurotto-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.kurotto-side section,
+.kurotto-pending {
+  padding: 1.15rem 1.2rem;
+}
+.kurotto-pending {
+  margin-bottom: 1rem;
+}
+.kurotto-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.kurotto-side svg {
+  color: var(--jade);
+}
+.kurotto-side p + p {
+  margin-top: 0.5rem;
+}
+.kurotto-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.kurotto-tip {
+  margin-top: 0.9rem;
+  background: #8cdad430;
+  border-left: 2px solid #39999b;
+  padding: 0 0.65rem;
+}
+.kurotto-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.kurotto-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.kurotto-round-head,
+.kurotto-nav {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.kurotto-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.kurotto-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.kurotto-round-head span,
+.kurotto-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.kurotto-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.kurotto-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.kurotto-message {
+  color: var(--jade);
+}
+.kurotto-overview {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.kurotto-nav button {
+  padding: 0;
+}
+.kurotto-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.kurotto-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background: linear-gradient(135deg, #fffcf3, #e6eee4);
+  outline: 1px solid #876a30;
+  box-shadow:
+    0 0 0 5px #143c34,
+    0 0 0 6px #b49553,
+    0 8px 18px #153f5326;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.kurotto-page .kurotto-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #4463508f;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kurotto-cell i {
+  pointer-events: none;
+  position: absolute;
+}
+.kurotto-cell[data-value='1'] i {
+  inset: 1.5px;
+  border-radius: 8%;
+  background:
+    linear-gradient(140deg, #739d8422, transparent 44%),
+    linear-gradient(25deg, #060d0f, #162422);
+  box-shadow:
+    inset 0 2px 1px #52645c,
+    inset 0 -2px 1px #030d0d,
+    0 1px 2px #263e3355;
+}
+.kurotto-cell[data-highlight='true'] i {
+  background: linear-gradient(140deg, #146853, #042625);
+  box-shadow:
+    inset 0 0 0 3px #25ba94,
+    inset 0 0 0 4px #9afad0,
+    inset 0 0 16px #31dc9555;
+}
+.kurotto-cell[data-value='2'] i {
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fafffa;
+  box-shadow:
+    0 0 0 1.8px #66897e,
+    0 2px 4px #163a3444;
+}
+.kurotto-cell b {
+  pointer-events: none;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 80%;
+  aspect-ratio: 1;
+  font:
+    750 clamp(17px, 2.1vw, 21px)/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  color: #684712;
+  background: linear-gradient(#fffef3, #f5e7c1);
+  border: 2px solid #bf8d39;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #fff9df,
+    0 1px 3px #54300340;
+}
+.kurotto-cell[data-status='met'] b,
+.kurotto-inspector[data-status='met'] {
+  color: #07533b;
+  background: #ccf4da;
+}
+.kurotto-cell[data-status='over'] b,
+.kurotto-inspector[data-status='over'] {
+  color: #a2212d;
+  background: #ffdedc;
+}
+.kurotto-cell[data-status='over']::after,
+.kurotto-cell[data-status='met']::after {
+  content: '✓';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  width: 15px;
+  color: white;
+  background: #09794f;
+  font: bold 12px/15px sans-serif;
+  pointer-events: none;
+}
+.kurotto-cell[data-status='over']::after {
+  content: '+';
+  background: #b42334;
+}
+.kurotto-cell[data-active='true'] b {
+  outline: 2px solid #128369;
+  outline-offset: 1px;
+}
+.kurotto-inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.7rem;
+  padding: 6px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: #f9edce;
+  color: #69440f;
+  font-size: 0.9rem;
+}
+.kurotto-inspector b {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.kurotto-page .kurotto-cell:focus-visible {
+  outline-offset: -3px;
+  outline: 2px dashed #c58327;
+  z-index: 1;
+}
+.kurotto-page .kurotto-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.kurotto-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.kurotto-play {
+  gap: 0.8rem;
+}
+.kurotto-play .kurotto-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .kurotto-page button:enabled:hover,
+  .kurotto-bar a:hover {
+    border-color: #409576;
+  }
+  .kurotto-page .kurotto-primary:enabled:hover {
+    background: #094836;
+  }
+  .kurotto-page .kurotto-cell[data-value='0'][aria-disabled='false']:hover {
+    background-color: #c7e7e7;
+  }
+}
+@media (max-width: 815px) {
+  .kurotto-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .kurotto-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .kurotto-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .kurotto-toolbar {
+    gap: 0.4rem;
+  }
+  .kurotto-toolbar button {
+    padding: 6px 9px;
+  }
+  .kurotto-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .kurotto-brand {
+    display: none;
+  }
+  .kurotto-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .kurotto-bar > span {
+    margin-left: auto;
+  }
+  .kurotto-levels {
+    gap: 0.35rem;
+  }
+  .kurotto-levels strong {
+    font-size: 1.1rem;
+  }
+  .kurotto-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kurotto-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .kurotto-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kurotto-page button,
+  .kurotto-bar a {
+    transition: none;
+  }
+}

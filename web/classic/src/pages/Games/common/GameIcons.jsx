@@ -2244,6 +2244,24 @@ export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   </>
 ));
 
+export const KurottoIcon = createGameIcon('KurottoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'jade'} x2='.6' y2='1'>
+        <stop stopColor='#357469' />
+        <stop offset='1' stopColor='#08241f' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}jade)`} />
+    <rect x='4' y='4' width='24' height='24' rx='4' fill='#fff8df' />
+    <path d='M12 4V28M20 4V28M4 12H28M4 20H28' stroke='#b4c6ac' strokeWidth='.75' />
+    <path d='M5 12V8Q5 5 8 5H20V12H12V20H5ZM20 20H27V24Q27 27 24 27H20Z' fill='#10211f' />
+    <circle cx='16' cy='16' r='6' fill='#fff8dc' stroke='#d99932' strokeWidth='1.6' />
+    <path d='M14.4 13.5C18.1 11.7 19.1 15.8 15.8 15.8C19.4 15.7 18.2 20.2 14.3 18.6' stroke='#163631' strokeWidth='1.6' strokeLinecap='round' />
+    <circle cx='8' cy='24' r='1.6' fill='#529383' />
+  </>
+));
+
 export const CorralIcon = createGameIcon('CorralIcon', (id) => (
   <>
     <defs>
@@ -5236,6 +5254,7 @@ export const BESPOKE_GAME_ICONS = {
   castlewall: CastleWallIcon,
   aquapelago: AquapelagoIcon,
   tetrominous: TetrominousIcon,
+  kurotto: KurottoIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

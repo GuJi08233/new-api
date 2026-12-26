@@ -317,6 +317,11 @@ export const getGameLevelNames = (t) => ({
     t('games.tetrominous.medium'),
     t('games.tetrominous.hard'),
   ],
+  kurotto: [
+    t('games.kurotto.easy'),
+    t('games.kurotto.medium'),
+    t('games.kurotto.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -455,6 +460,7 @@ export const GAME_ORDER = [
   'castlewall',
   'aquapelago',
   'tetrominous',
+  'kurotto',
   'watersort',
   'onestroke',
   'triplematch',
@@ -590,6 +596,7 @@ export const GAME_SECTIONS = [
       'castlewall',
       'aquapelago',
       'tetrominous',
+      'kurotto',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1248,6 +1255,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.tetrominous.description'),
     score: 'level',
     scoreName: t('games.tetrominous.score'),
+    isNew: true,
+  },
+  kurotto: {
+    kind: 'skill',
+    name: t('games.kurotto.name'),
+    description: t('games.kurotto.description'),
+    score: 'level',
+    scoreName: t('games.kurotto.score'),
     isNew: true,
   },
   watersort: {
