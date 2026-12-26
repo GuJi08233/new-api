@@ -286,7 +286,7 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor'].includes(name))
+    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
@@ -300,7 +300,8 @@ test.each([
       name === 'trials_advisor' ||
       name === 'map_advisor' ||
       name === 'steps_advisor' ||
-      name === 'sect_market_advisor'
+      name === 'sect_market_advisor' ||
+      name === 'treasure_pavilion_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -318,7 +319,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
