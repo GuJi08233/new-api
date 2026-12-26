@@ -4393,3 +4393,175 @@ test('总览精简快照可展开营造顾问，原建造、升级按钮仍按�
     act(() => tree?.unmount());
   }
 });
+
+test('功课顾问沿用道途契约与库存，切换折算不发请求，原功课领取下标不变', async () => {
+  const { value } = makeShell();
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const day = '2023-11-14';
+  const book = {
+    day,
+    tasks: [
+      {
+        id: 't1',
+        kind: 'task',
+        region: 0,
+        tier: 3,
+        tries: 1,
+        merit: 90,
+        reward: { stone: 30 },
+      },
+    ],
+    bounties: [],
+    open: [true],
+    spar_wins: 3,
+  };
+  const sect = {
+    now: BASE_NOW,
+    res: { stone: 39, herb: 29, ore: 14 },
+    daily: {
+      day,
+      tasks: [
+        { key: 'sect', have: 0, need: 1, claimed: false },
+        { key: 'water', have: 2, need: 2, claimed: false },
+      ],
+      reward: { stone: 60, herb: 30, rep: 2 },
+      chest: false,
+      streak: 6,
+      streak_bonus: 7,
+    },
+  };
+  const rules = {
+    ...value.info.sect.path,
+    daily_merit: 20,
+    donate_rate: { stone: 20, herb: 10, ore: 5 },
+    sects: [{ id: 'tianjian' }],
+  };
+  getSpy.mockResolvedValue({ data: { success: true, data: { book } } });
+  const dailyAction = mock();
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        wrap(
+          <I18nextProvider i18n={language}>
+            <PathPanel
+              sect={sect}
+              rules={rules}
+              standing={{
+                identity: 'disciple',
+                realm: 1,
+                path: { sect: 'tianjian' },
+              }}
+              now={BASE_NOW}
+              act={dailyAction}
+            />
+          </I18nextProvider>,
+          value,
+        ),
+      );
+    });
+    const panel = tree.root.findByType(DailyPanel);
+    const byId = (id) =>
+      panel.findByProps({ 'data-testid': 'sect-daily-advisor-' + id });
+    expect(byId('toggle').props['aria-expanded']).toBe(false);
+    act(() => byId('toggle').props.onClick());
+    expect(textOf(byId('report'))).toContain('贡献 +130');
+    act(() => byId('stock').props.onClick());
+    expect(textOf(byId('report'))).toContain('当前库存最多可换 5 贡献');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(dailyAction).not.toHaveBeenCalled();
+    act(() =>
+      panel
+        .findAllByType('button')
+        .find((b) => textOf(b) === '领取')
+        .props.onClick(),
+    );
+    expect(dailyAction.mock.calls).toEqual([['daily_claim', { index: 1 }]]);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('功课跨日只重载一次道途契约，UTC 换日先撤下旧演武，原功课不提前失效', async () => {
+  const day = '2023-11-14';
+  const next = '2023-11-15';
+  const utc = Date.parse(next) / 1000;
+  const reset = utc + 3600;
+  const { value } = makeShell({
+    heroState: {
+      hero: {
+        layer: 1,
+        spar_bounty: {
+          day,
+          claimed: false,
+          style: 'sword',
+          omens: ['ember', 'jade', 'star'],
+        },
+      },
+    },
+  });
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  for (const date of [day, next]) {
+    const book = { day: date, tasks: [], bounties: [], spar_wins: 0 };
+    getSpy.mockResolvedValueOnce({ data: { success: true, data: { book } } });
+  }
+  const page = (time, date) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <PathPanel
+          rules={value.info.sect.path}
+          sect={{
+            now: date === day ? BASE_NOW : reset,
+            daily: {
+              day: date,
+              reset_at: date === day ? reset : reset + 86400,
+              tasks: [{ key: 'water', have: 2, need: 2, claimed: false }],
+              reward: { stone: 60, herb: 30, rep: 2 },
+              chest: false,
+              streak: 0,
+              streak_bonus: 7,
+            },
+            res: {},
+          }}
+          standing={{
+            identity: 'disciple',
+            realm: 1,
+            path: { sect: 'tianjian' },
+            stipend_ready: false,
+          }}
+          now={time}
+        />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(utc - 1, day));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'sect-daily-advisor-' + id });
+    const path = tree.root.findByProps({
+      'data-testid': 'sect-path-advisor-panel',
+    });
+    act(() => path.findByType('button').props.onClick());
+    act(() => byId('toggle').props.onClick());
+    expect(textOf(byId('report'))).toContain('3 胜可得');
+    expect(textOf(path)).toContain(day + ' UTC');
+    act(() => tree.update(page(utc, day)));
+    expect(textOf(path)).not.toContain(day + ' UTC');
+    expect(textOf(byId('report'))).not.toContain('3 胜可得');
+    expect(textOf(byId('report'))).toContain('贡献 +10');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    await act(async () => tree.update(page(reset, next)));
+    act(() => tree.update(page(reset + 1, next)));
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(textOf(byId('report'))).toContain('贡献 +10');
+    expect(postSpy).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

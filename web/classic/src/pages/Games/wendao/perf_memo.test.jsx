@@ -133,6 +133,8 @@ import * as shopAdvisor from '../sect/sect_shop_advisor';
 import * as manualAdvisor from '../sect/sect_manual_advisor';
 import SectPathAdvisorPanel from '../sect/SectPathAdvisorPanel';
 import * as pathAdvisor from '../sect/sect_path_advisor';
+import SectDailyAdvisorPanel from '../sect/SectDailyAdvisorPanel';
+import * as dailyAdvisor from '../sect/sect_daily_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -3352,6 +3354,90 @@ test('灵树顾问折叠零派生，展开后每秒心跳零重绘，灵露到�
     act(() => tree?.unmount());
     render.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('功课顾问折叠零派生，心跳不重绘，功课、契约、库存和身份分别更新一次', () => {
+  const clock = testClock();
+  const render = spyOn(SectDailyAdvisorPanel, 'type');
+  const derive = spyOn(dailyAdvisor, 'deriveSectDailyAdvisor');
+  const day = '2023-11-14';
+  const daily = {
+    day,
+    tasks: [{ key: 'water', have: 1, need: 2, claimed: false }],
+    reward: { stone: 60, herb: 30, rep: 2 },
+    chest: false,
+  };
+  const book = { day, tasks: [], bounties: [], spar_wins: 1 };
+  const rules = {
+    daily_merit: 20,
+    donate_rate: { stone: 20, herb: 10, ore: 5 },
+  };
+  function Parent({ sheet, contracts, stone, identity }) {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <SectDailyAdvisorPanel
+          {...dailyAdvisor.sectDailyAdvisorView({
+            sect: { daily: sheet, res: { stone, rep: second } },
+            standing: { identity, realm: 1, path: { sect: 'tianjian' } },
+            hero: { exp: second },
+            rules,
+            book: contracts,
+            snapshotAt: second,
+          })}
+        />
+      </>
+    );
+  }
+  const page = (sheet, contracts, stone, identity = 'disciple') => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...{ sheet, contracts, stone, identity }} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(daily, book, 39));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-daily-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.donation.merit).toBe(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(clock.listeners.size).toBe(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+
+    const ready = { ...daily, tasks: [{ ...daily.tasks[0], have: 2 }] };
+    const wins = { ...book, spar_wins: 3 };
+    act(() => tree.update(page(ready, book, 39)));
+    expect(derive.mock.results[1].value.claimable.merit).toBe(20);
+    act(() => tree.update(page(ready, wins, 39)));
+    expect(derive.mock.results[2].value.mirror.remaining).toBe(0);
+    act(() => tree.update(page(ready, wins, 40)));
+    expect(derive.mock.results[3].value.donation.merit).toBe(2);
+    act(() => tree.update(page(ready, wins, 40, 'loose')));
+    expect(derive.mock.results[4].value.donation).toBeNull();
+    expect(render).toHaveBeenCalledTimes(4);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(daily, book, 40)));
+    expect(derive).toHaveBeenCalledTimes(5);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

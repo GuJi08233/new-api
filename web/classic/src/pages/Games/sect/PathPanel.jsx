@@ -29,7 +29,7 @@ import { useWendao } from '../wendao/store';
 import { ActiveDuelNotice, ContractList } from '../wendao/duel/Contracts';
 import DuelRun from '../wendao/duel/DuelRun';
 import TravelNotice from '../wendao/world/TravelNotice';
-import DailyPanel from './DailyPanel';
+import DailyPanel, { sectAdvisorSnapshotAt } from './DailyPanel';
 import SectPathAdvisorPanel from './SectPathAdvisorPanel';
 import {
   isPathCount,
@@ -39,6 +39,7 @@ import {
   pathReward,
   pathSects,
   pathTrialsUsed,
+  sectGoods,
   sectPathAdvisorView,
 } from './sect_path_advisor';
 import {
@@ -62,20 +63,6 @@ function perkLabel(text, rules, npc) {
   return Number.isFinite(value) && value > 0
     ? text.path.perks[npc.perk](value)
     : '—';
-}
-
-// NpcSects in path.go has at most eleven entries per treasury.
-function sectGoods(npc) {
-  if (!Array.isArray(npc?.goods)) return [];
-  return npc.goods
-    .slice(0, 11)
-    .filter(
-      (item) =>
-        typeof item?.id === 'string' &&
-        isPathCount(item.merit) &&
-        isPathCount(item.rank ?? 0, 3) &&
-        /^(pill|rare|arm|skill)_[a-z][a-z_]*$/.test(item.id),
-    );
 }
 
 // 散修：四个正道宗门任选一个，过了入门试炼(一场斗法)就拜入(退出不满七天时不能)，或者境界与灵石够了自己开宗立派。规则
@@ -567,6 +554,7 @@ const PathPanel = ({
   const [duel, setDuel] = useState(null);
   const [duelBusy, setDuelBusy] = useState(false);
   const identity = standing?.identity;
+  const dailyDay = sect?.daily?.day;
 
   const applyDuelPayload = useCallback(
     (payload) => {
@@ -597,7 +585,7 @@ const PathPanel = ({
   );
   useEffect(() => {
     if (identity === 'loose' || identity === 'disciple') loadBook();
-  }, [identity, loadBook]);
+  }, [identity, loadBook, dailyDay]);
 
   const giveUp = async () => {
     bookSeq.current += 1;
@@ -650,9 +638,19 @@ const PathPanel = ({
     travel,
     meditation,
     hero: shell?.heroState?.hero,
-    snapshotAt: sect.now,
+    snapshotAt: sectAdvisorSnapshotAt(
+      sect,
+      shell?.heroState?.hero,
+      shell?.worldState?.travel,
+      now,
+    ),
   });
-  const blocked = !book || view.traveling || view.meditating || view.battle;
+  const blocked =
+    !book ||
+    (dailyDay && book.day !== dailyDay) ||
+    view.traveling ||
+    view.meditating ||
+    view.battle;
   return (
     <div className='sc-path'>
       <TravelNotice active={travel} meditation={meditation} />
@@ -692,7 +690,17 @@ const PathPanel = ({
           {t('先在「历练」里选定道途，再决定做散修、拜入宗门还是开宗立派')}
         </p>
       )}
-      <DailyPanel sect={sect} now={now} busy={busy} act={act} />
+      <DailyPanel
+        sect={sect}
+        now={now}
+        busy={busy}
+        act={act}
+        standing={standing}
+        rules={rules}
+        book={book}
+        travel={travel}
+        meditation={meditation}
+      />
     </div>
   );
 };

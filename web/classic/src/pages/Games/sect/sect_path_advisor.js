@@ -31,6 +31,7 @@ const MAX_TIER = 3;
 const MAX_REALM = 6; // pkg/wendao/content.go
 const ELDER = 3; // pkg/wendao/path.go
 const SECTS = ['tianjian', 'jingang', 'taixu', 'wanhua'];
+export const isPathSect = (id) => SECTS.includes(id);
 const record = (value) =>
   value != null && typeof value === 'object' && !Array.isArray(value);
 export const isPathCount = (n, max = Number.MAX_SAFE_INTEGER) =>
@@ -38,9 +39,9 @@ export const isPathCount = (n, max = Number.MAX_SAFE_INTEGER) =>
 const positive = (n) => isPathCount(n) && n > 0;
 // UTC deadlines use the same four-digit year as the server's day keys.
 const UTC_YEAR_10000 = Date.UTC(10000, 0, 1) / 1000;
-const timestamp = (n) => positive(n) && n < UTC_YEAR_10000;
+export const isPathTimestamp = (n) => positive(n) && n < UTC_YEAR_10000;
 const at = (list, index) => (Array.isArray(list) ? list[index] : undefined);
-const dayKey = (day) =>
+export const isPathDay = (day) =>
   typeof day === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(day) &&
   Number.isFinite(Date.parse(day)) &&
@@ -50,9 +51,10 @@ const dayKey = (day) =>
 // is Go's omitted zero, whereas an invalid clock cannot establish eligibility.
 export function pathRejoinAt(left, wait, snapshotAt) {
   if (left === undefined || left === 0) return 0;
-  if (!positive(left) || !positive(wait) || !timestamp(snapshotAt)) return null;
+  if (!positive(left) || !positive(wait) || !isPathTimestamp(snapshotAt))
+    return null;
   const until = left + wait;
-  if (!timestamp(until)) return null;
+  if (!isPathTimestamp(until)) return null;
   return snapshotAt < until ? until : 0;
 }
 
@@ -98,7 +100,7 @@ export function sectPathAdvisorView(input) {
     battle: !!hero?.battle,
     sparBounty: hero?.spar_bounty,
     sparUtcDay:
-      hero?.spar_bounty && timestamp(snapshotAt)
+      hero?.spar_bounty && isPathTimestamp(snapshotAt)
         ? Math.floor(snapshotAt / 86400)
         : null,
   };
@@ -109,11 +111,11 @@ export function sectPathAdvisorView(input) {
 export function pathReward(cost, merit = 0) {
   if (!record(cost) || !positive(cost.stone) || !isPathCount(merit))
     return null;
-  const result = { merit, stone: cost.stone };
+  const result = { merit: merit || 0, stone: cost.stone };
   for (const key of ['herb', 'ore', 'rep']) {
     const n = cost[key] === undefined ? 0 : cost[key];
     if (!isPathCount(n)) return null;
-    result[key] = n;
+    result[key] = n || 0;
   }
   return result;
 }
@@ -227,7 +229,7 @@ export function pathSects(list) {
   const sects = [];
   for (let i = 0; i < SECTS.length; i++) {
     const npc = at(list, i);
-    if (SECTS.includes(npc?.id) && !sects.some((row) => row.id === npc.id)) {
+    if (isPathSect(npc?.id) && !sects.some((row) => row.id === npc.id)) {
       const perk = ['strength', 'vitality', 'insight', 'alchemy'].includes(
         npc.perk,
       )
@@ -242,6 +244,20 @@ export function pathSects(list) {
   return sects;
 }
 
+// NpcSects in path.go has at most eleven entries per treasury.
+export function sectGoods(npc) {
+  if (!Array.isArray(npc?.goods)) return [];
+  return npc.goods
+    .slice(0, 11)
+    .filter(
+      (item) =>
+        typeof item?.id === 'string' &&
+        isPathCount(item.merit) &&
+        isPathCount(item.rank ?? 0, 3) &&
+        /^(pill|rare|arm|skill)_[a-z][a-z_]*$/.test(item.id),
+    );
+}
+
 export function pathTrialsUsed(book, id, limit) {
   if (!record(book?.trials) || !positive(limit)) return null;
   const used = book.trials[id] === undefined ? 0 : book.trials[id];
@@ -252,7 +268,7 @@ export function pathTrialsUsed(book, id, limit) {
 // affects joining. FoundSect is instead barred by an unfinished trial.
 function loosePath(view, blocked, day) {
   const { book, rejoinAt, stone, realm, trialTries } = view;
-  const until = rejoinAt === 0 || timestamp(rejoinAt) ? rejoinAt : null;
+  const until = rejoinAt === 0 || isPathTimestamp(rejoinAt) ? rejoinAt : null;
   const cooldown = until == null ? null : until > 0;
   const limit = positive(trialTries) ? trialTries : null;
   const trials = [];
@@ -294,7 +310,7 @@ function loosePath(view, blocked, day) {
 // daily.go claimAllDaily and controller/game_sect.go credit contribution
 // only when the completed daily is claimed, not when the fight ends.
 function dailyClaims(daily, merit) {
-  if (!dayKey(daily?.day) || daily.chest !== false) return null;
+  if (!isPathDay(daily?.day) || daily.chest !== false) return null;
   const status = dailyClaimStatus(daily);
   if (!status) return null;
   for (const task of daily.tasks) {
@@ -325,9 +341,33 @@ export function nextPathRank(rank, rankMerit, rankRealm) {
   return { next, threshold, need };
 }
 
+// GrantMerit promotes through every eligible rank, but only on a positive
+// grant. ClaimStipend then pays the rank reached at the time of collection.
+export function pathStipendAfterMerit(view, stipend, gain) {
+  const { rank, earned, realm, rankMerit, rankRealm, rankStipend } = view;
+  if (
+    view.stipendReady !== true ||
+    !stipend ||
+    !positive(gain) ||
+    !isPathCount(earned) ||
+    !isPathCount(earned + gain) ||
+    !isPathCount(realm, MAX_REALM)
+  )
+    return null;
+  let target = rank;
+  let step = nextPathRank(target, rankMerit, rankRealm);
+  while (step && earned + gain >= step.threshold && realm >= step.need) {
+    target = step.next;
+    step = nextPathRank(target, rankMerit, rankRealm);
+  }
+  if (target === rank) return null;
+  const pay = pathReward(at(rankStipend, target));
+  return pay?.stone > stipend.stone ? pay : null;
+}
+
 function disciplePath(view, claims, tasks) {
   const { rank, earned, realm, stipendReady } = view;
-  if (!isPathCount(rank, ELDER) || !SECTS.includes(view.sectId)) return null;
+  if (!isPathCount(rank, ELDER) || !isPathSect(view.sectId)) return null;
   const stipend = pathReward(at(view.rankStipend, rank));
   const gate = nextPathRank(rank, view.rankMerit, view.rankRealm);
   let promotion = null;
@@ -335,27 +375,13 @@ function disciplePath(view, claims, tasks) {
     const { next, threshold, need } = gate;
     const gap = Math.max(0, threshold - earned);
     const possible = (claims?.merit ?? 0) + (tasks.total?.merit ?? 0);
-    promotion = { next, need, gap, realmReady: realm >= need, defer: null };
-    // Only a positive GrantMerit triggers promote, including after a realm
-    // breakthrough. ClaimStipend then pays the highest rank reached.
-    const projected = earned + possible;
-    if (
-      stipendReady === true &&
-      stipend &&
-      positive(possible) &&
-      isPathCount(projected)
-    ) {
-      let target = rank;
-      let step = gate;
-      while (step && projected >= step.threshold && realm >= step.need) {
-        target = step.next;
-        step = nextPathRank(target, view.rankMerit, view.rankRealm);
-      }
-      if (target > rank) {
-        const pay = pathReward(at(view.rankStipend, target));
-        if (pay?.stone > stipend.stone) promotion.defer = pay;
-      }
-    }
+    promotion = {
+      next,
+      need,
+      gap,
+      realmReady: realm >= need,
+      defer: pathStipendAfterMerit(view, stipend, possible),
+    };
   }
   return {
     rank,
@@ -369,7 +395,7 @@ function disciplePath(view, claims, tasks) {
 // spar_bounty.go: the three-round challenge runs on a separate UTC day.
 // An incomplete opening cannot be played in the World bounty sheet.
 function sparChallenge(view, battle, utcDay) {
-  if (!dayKey(view?.day) || typeof view.claimed !== 'boolean') return null;
+  if (!isPathDay(view?.day) || typeof view.claimed !== 'boolean') return null;
   if (utcDay != null && Date.parse(view.day) / 86400000 !== utcDay) return null;
   if (!view.claimed) {
     const styles = ['sword', 'thunder', 'pill', 'talisman', 'wind'];
@@ -383,16 +409,15 @@ function sparChallenge(view, battle, utcDay) {
       if (!['ember', 'jade', 'star'].includes(omen)) return null;
     }
   }
-  return { day: view.day, claimed: view.claimed, blocked: battle };
+  return { day: view.day, claimed: view.claimed, blocked: !!battle };
 }
 
-export function deriveSectPathAdvisor(view) {
-  if (!['loose', 'disciple'].includes(view?.identity)) return null;
+// The daily ledger also covers founders, who can take world bounties.
+export function pathDuelSummary(view) {
   const { book, daily, sparLimit, sparBounty } = view;
-  const realm = isPathCount(view.realm, MAX_REALM) ? view.realm : null;
   const disciple = view.identity === 'disciple';
-  const day = dayKey(book?.day) ? book.day : null;
-  const mismatch = day && dayKey(daily?.day) && day !== daily.day;
+  const day = isPathDay(book?.day) ? book.day : null;
+  const mismatch = day && isPathDay(daily?.day) && day !== daily.day;
   const active = book?.active != null;
   const activeKind =
     active && ['trial', 'task', 'bounty', 'spar'].includes(book.active.kind)
@@ -405,9 +430,6 @@ export function deriveSectPathAdvisor(view) {
   if (view.meditating) blockers.push('meditation');
   if (mismatch) blockers.push('stale');
   const blocked = blockers.length > 0;
-  const claims = mismatch
-    ? null
-    : dailyClaims(daily, disciple ? view.dailyMerit : 0);
   const tasks = disciple ? contractBoard(view, 'task', blocked, day) : null;
   const bounties = contractBoard(view, 'bounty', blocked, day);
   const wins = book?.spar_wins;
@@ -428,11 +450,26 @@ export function deriveSectPathAdvisor(view) {
     day,
     blockers,
     activeKind,
-    claims,
     tasks,
     bounties,
     spar,
     challenge: sparChallenge(sparBounty, view.battle, view.sparUtcDay),
+  };
+}
+
+export function deriveSectPathAdvisor(view) {
+  if (!['loose', 'disciple'].includes(view?.identity)) return null;
+  const duels = pathDuelSummary(view);
+  const { day, blockers, tasks } = duels;
+  const blocked = blockers.length > 0;
+  const realm = isPathCount(view.realm, MAX_REALM) ? view.realm : null;
+  const disciple = view.identity === 'disciple';
+  const claims = blockers.includes('stale')
+    ? null
+    : dailyClaims(view.daily, disciple ? view.dailyMerit : 0);
+  return {
+    ...duels,
+    claims,
     realm,
     // Hero.duelSetup adds percentage points, not an entry power floor.
     mods: realm === null ? null : { hp: 12 * realm, damage: 4 * realm },

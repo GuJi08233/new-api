@@ -157,6 +157,13 @@ test.each([
   ],
   [
     'sect',
+    'SectDailyAdvisorPanel',
+    'sect_daily_advisor',
+    '.sc-daily-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'SectPathAdvisorPanel',
     'sect_path_advisor',
     '.sc-path-advisor',
@@ -271,9 +278,9 @@ test.each([
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
-        if (name === 'arms_advisor' || name === 'meditation_advisor') {
+        if (['arms_advisor', 'meditation_advisor', 'sect_daily_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
-            /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost(?:Once)?|fetch|localStorage|now)\b/,
+            /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost\w*|fetch|localStorage|sessionStorage|now)\b/,
           );
         }
         if (name === 'trials_advisor')
@@ -357,7 +364,7 @@ test.each([
       });
       expect(reduced).toContain('none');
     }
-    if (name === 'sect_market_advisor') {
+    if (name === 'sect_market_advisor' || name === 'sect_daily_advisor') {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -595,6 +602,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/ExpeditionAdvisorPanel.jsx',
     'sect/expedition_advisor.js',
     'sect/expedition_advisor.test.jsx',
+    'sect/SectDailyAdvisorPanel.jsx',
+    'sect/sect_daily_advisor.js',
+    'sect/sect_daily_advisor.test.jsx',
     'sect/SectPathAdvisorPanel.jsx',
     'sect/daily.js',
     'sect/sect_path_advisor.js',
@@ -856,6 +866,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_manual_advisor.js',
     'sect/ExpeditionAdvisorPanel.jsx',
     'sect/expedition_advisor.js',
+    'sect/SectDailyAdvisorPanel.jsx',
+    'sect/sect_daily_advisor.js',
     'sect/SectPathAdvisorPanel.jsx',
     'sect/sect_path_advisor.js',
     'sect/SectMarketAdvisorPanel.jsx',

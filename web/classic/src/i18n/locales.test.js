@@ -10841,6 +10841,62 @@ test('远征顾问的七语文案和插值完整，位于受保护的游戏区�
   }
 });
 
+test('宗门功课顾问七语键与面板一致，保留游戏区块、插值和各语言文字体系', () => {
+  const prefix = 'games.wendao.sectDailyAdvisor.';
+  const panel = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectDailyAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      panel.matchAll(/\bt\(\s*['"](games\.wendao\.sectDailyAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(27);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[门战炼试约灵领奖贡帮过仅级阶暂开胜顾问读请时结悬赏课资顺]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[门战炼试约灵领奖贡过仅级阶暂开胜顾问读请时结悬赏献体余课资这张为历归计无进间对优阵额顺换库头连还赠缴补获独现态积单]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('宗门道途顾问七语键与面板一致，保留原游戏区块和各语言文字体系', () => {
   const prefix = 'games.wendao.sectPathAdvisor.';
   const panel = fs.readFileSync(

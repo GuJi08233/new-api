@@ -1,0 +1,175 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-daily-advisor {
+  --da-ink: var(--wd-ink, #2b2824);
+  --da-jade: color-mix(in srgb, var(--wd-jade, #3d7a5a) 48%, var(--da-ink));
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-block: 10px;
+  border: 1px solid var(--wd-line-2, #cdc4ad);
+  border-inline-start: 3px double var(--da-jade);
+  border-radius: 9px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--da-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-daily-advisor button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  white-space: normal;
+  touch-action: manipulation;
+}
+
+.sc-daily-advisor > button {
+  width: 100%;
+  text-align: start;
+  font-family: var(--wd-serif, serif);
+  color: var(--da-jade);
+}
+
+.sc-daily-advisor > button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-daily-advisor button:hover {
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-daily-advisor button:focus-visible {
+  outline: 2px solid var(--da-jade);
+  outline-offset: -3px;
+}
+
+.sc-daily-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-daily-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-daily-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-da-report,
+.sc-da-report :is(ul, ol),
+.sc-da-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.sc-da-report {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  padding: 0 10px 12px;
+}
+
+.sc-da-report :is(p, h5, ul, ol) {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.sc-da-report :is(ul, ol) {
+  list-style: none;
+  margin-top: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+
+.sc-da-switch {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  border-bottom: 1px solid var(--wd-line-2);
+  padding-bottom: 5px;
+}
+
+.sc-da-switch button[aria-pressed='true'] {
+  color: var(--da-jade);
+  background: var(--wd-jade-soft, #dbe6da);
+  font-weight: 650;
+  box-shadow: inset 0 -2px var(--da-jade);
+}
+
+.sc-da-report li,
+.sc-da-summary {
+  min-width: 0;
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-da-summary {
+  background: var(--wd-jade-soft, #dbe6da);
+}
+
+.sc-da-summary p + strong {
+  display: block;
+  margin-block-start: 6px;
+}
+
+.sc-da-report :is(h5, strong) {
+  color: var(--da-jade);
+  font-weight: 650;
+}
+
+.sc-da-report h5 {
+  font-family: var(--wd-serif, serif);
+  font-size: 14px;
+}
+
+.sc-da-goal {
+  border-inline-start: 2px solid var(--wd-gold, #b07a22);
+  padding-inline-start: 8px;
+  margin-top: 7px;
+}
+
+.sc-da-log {
+  padding-top: 7px;
+  border-top: 1px dashed var(--wd-line-2, #cdc4ad);
+}
+
+.sc-da-report .sc-da-note {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}

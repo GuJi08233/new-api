@@ -26,6 +26,9 @@ import ActivityChestsBar from '../wendao/journey/ActivityChestsBar';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
 import { dailyClaimStatus } from './daily';
+import SectDailyAdvisorPanel from './SectDailyAdvisorPanel';
+import { sectDailyAdvisorView } from './sect_daily_advisor';
+import { pathReward } from './sect_path_advisor';
 
 // 功课的「去做」跳到哪个板块；在功课所在的这一页就能做的(处理奇遇、升级建筑、宗门任务)不给。
 const DAILY_GO = {
@@ -44,6 +47,18 @@ export function dailyExpired(daily, now) {
   return daily?.reset_at > 0 && now >= daily.reset_at;
 }
 
+// 演武按 UTC 换日，可能早于本地功课。两个顾问共用已存快照和换日边界。
+export function sectAdvisorSnapshotAt(sect, hero, travel, now) {
+  const utcStart = Number.isSafeInteger(now)
+    ? Math.floor(now / 86400) * 86400
+    : 0;
+  return Math.max(
+    utcStart,
+    ...[sect?.now, hero?.now, travel?.now].filter(Number.isSafeInteger),
+    0,
+  );
+}
+
 // 三件功课都领了奖励、宝箱还没开。
 export function dailyChestReady(daily) {
   return dailyClaimStatus(daily)?.chestReady ?? false;
@@ -56,10 +71,21 @@ export function dailyPending(daily) {
 }
 
 // 每日功课：今天的三件小事、做到几次、领奖与换一件；三件都领了开宝箱。
-const DailyPanel = ({ sect, now, busy, act }) => {
+const DailyPanel = ({
+  sect,
+  now,
+  busy,
+  act,
+  standing,
+  rules,
+  book,
+  travel,
+  meditation,
+}) => {
   const { t } = useTranslation();
-  const { go, agenda, heroState } = useWendaoState() || {};
-  const daily = sect.daily;
+  const { go, agenda, heroState, worldState, sectState, info } =
+    useWendaoState() || {};
+  const daily = sect?.daily;
   if (dailyExpired(daily, now)) return null;
   const activity = heroState?.hero?.activity_chests;
   const chests = activity && activity.day === daily?.day && (
@@ -76,6 +102,7 @@ const DailyPanel = ({ sect, now, busy, act }) => {
   if (!daily.tasks.every((task) => Object.hasOwn(names, task.key)))
     return chests || null;
   const { chestReady, claimableCount } = status;
+  const reward = pathReward(daily.reward);
   // 悬赏去待办里那个有能接的悬赏的地域，没有时去出生地。
   const bountyRegion = agenda?.todos?.find(
     (todo) => todo.key === 'bounties',
@@ -93,6 +120,24 @@ const DailyPanel = ({ sect, now, busy, act }) => {
   return (
     <div className='sc-daily'>
       {chests}
+      <SectDailyAdvisorPanel
+        {...sectDailyAdvisorView({
+          sect,
+          standing: standing ?? sectState?.standing,
+          rules: rules ?? info?.sect?.path,
+          book: book === undefined ? worldState?.duelBook : book,
+          world: info?.world,
+          travel: travel ?? worldState?.travel?.active,
+          meditation: meditation ?? worldState?.meditation?.active,
+          hero: heroState?.hero,
+          snapshotAt: sectAdvisorSnapshotAt(
+            sect,
+            heroState?.hero,
+            worldState?.travel,
+            now,
+          ),
+        })}
+      />
       <div className='sc-daily-head'>
         <h4 className='sc-heading'>
           <ListTodo size={16} />
@@ -147,7 +192,7 @@ const DailyPanel = ({ sect, now, busy, act }) => {
                 </span>
               </div>
               <div className='sc-daily-task-foot'>
-                <CostChips cost={daily.reward} />
+                <CostChips cost={reward} />
                 <span className='sc-spacer' />
                 <div className='sc-daily-task-actions'>
                   {task.claimed ? (
