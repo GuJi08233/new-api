@@ -9770,3 +9770,61 @@ test('R28-DF gear advice has matching copy and placeholders outside the protecte
     }
   }
 });
+
+test('Creek covers every label in seven languages after the protected game block', () => {
+  const prefix = 'games.creek.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/creek/index.jsx',
+    'pages/Games/creek/CreekGame.jsx',
+    'pages/Games/creek/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(/\bt\(\s*['"](games\.creek\.\w+)['"]/g))
+      used.add(match[1]);
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(50);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(value, label).not.toBe(source[key]);
+        expect(text, label).not.toMatch(
+          /[个奖戏师开盘线连过题动关进键标确绿红涂请简储载选阶]|游戏|规则|线索|继续|确认|状态/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[个奖戏师开盘线连过题动关进键标确绿红涂请简储载选阶击难数页间说断启时异态为变换达试励当发终点认块紧邻]|规则|继续|结果/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const suffix of ['description', 'ruleClue', 'ruleConnected', 'help']) {
+        const value = translation[prefix + suffix];
+        expect(value).toMatch(/\p{Script=Han}/u);
+        expect(value).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+    }
+  }
+});

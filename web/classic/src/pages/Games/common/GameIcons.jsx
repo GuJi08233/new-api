@@ -2022,6 +2022,32 @@ export const KropkiIcon = createGameIcon('KropkiIcon', (id) => (
   </>
 ));
 
+// 溪流连白：山涧里的石块、曲折水道和交点数字。
+export const CreekIcon = createGameIcon('CreekIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'water'} x2='.4' y2='1'>
+        <stop stopColor='#bef5df' />
+        <stop offset='.6' stopColor='#46c6c7' />
+        <stop offset='1' stopColor='#137c99' />
+      </linearGradient>
+      <linearGradient id={id + 'rock'} x2='.25' y2='1'>
+        <stop stopColor='#416575' />
+        <stop offset='1' stopColor='#0a2234' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={'url(#' + id + 'water)'} stroke='#85e3d4' />
+    <path d='M11 1v30M21 1v30M1 11h30M1 21h30' stroke='#16616d' strokeOpacity='.46' />
+    <path d='M6 6c12-4 17 0 8 9S16 29 26 25M4 8c11-3 13-1 9 3M12 21q-1 8 10 7' stroke='#edfffa' strokeWidth='1.2' strokeLinecap='round' />
+    <g fill={'url(#' + id + 'rock)'} stroke='#112e42' strokeWidth='.6'>
+      <path d='M2.5 17q0-5 4-5t3.5 5q0 3-4 3t-3.5-3M12 25q0-3 3-3t5 4q0 4-4 4t-4-5' />
+      <path d='M22 6q0-4 3-4t4.5 5q0 3-4 3T22 6M22 16q0-4 4-4t4 5q0 3-4 3t-4-4' />
+    </g>
+    <circle cx='21' cy='11' r='5' fill='#fcf9e8' stroke='#105467' />
+    <path d='M19.4 9.5c.4-2.3 4.3-1.9 3.2.6-.5 1.2-3.1 2-3.1 3.2H23' stroke='#0d4d50' strokeWidth='1.2' strokeLinecap='round' strokeLinejoin='round' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4913,6 +4939,7 @@ export const BESPOKE_GAME_ICONS = {
   stitches: StitchesIcon,
   kakurasu: KakurasuIcon,
   kropki: KropkiIcon,
+  creek: CreekIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
