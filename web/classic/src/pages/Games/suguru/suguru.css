@@ -1,0 +1,595 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.suguru-page {
+  --ink: #103d46;
+  --board-line: #103d46;
+  --action: #066666;
+  --button: #f6fffb;
+  --gold: #915d1b;
+  --selected: #d7f5eb;
+  --jade: #066666;
+  --faded: #466369;
+  --line: #144e5230;
+  --paper: #fbfffc;
+  --red: #ab2f40;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    repeating-radial-gradient(
+      ellipse at 90% 10%,
+      #0b705303 2px 3px,
+      transparent 4px 30px
+    ),
+    radial-gradient(ellipse at 10% 80%, #daeade, transparent 50%),
+    linear-gradient(120deg, #f0f8f6, #d1edea);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.dark .suguru-page {
+  --ink: #edf8f0;
+  --faded: #bed7d3;
+  --jade: #92e3cc;
+  --line: #a9cfc044;
+  --paper: #182e32;
+  --button: #233f42;
+  --action: #116c64;
+  --selected: #234b48;
+  --gold: #ffd499;
+  --red: #ffa7b3;
+  background: radial-gradient(ellipse at 10% 10%, #183a38, #0c1e22);
+  color-scheme: dark;
+}
+.dark .suguru-bar,
+.dark .suguru-play {
+  background: var(--paper);
+}
+.dark .suguru-intro {
+  background: linear-gradient(#204543, var(--paper));
+}
+.is-game-viewport .suguru-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.suguru-page *,
+.suguru-page *::before,
+.suguru-page *::after {
+  box-sizing: border-box;
+}
+.suguru-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.suguru-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.suguru-page button,
+.suguru-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--button);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.suguru-page svg {
+  flex-shrink: 0;
+}
+.suguru-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.suguru-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.suguru-page [role='alert'] {
+  color: var(--red);
+}
+.suguru-page > p,
+.suguru-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.suguru-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: #fbfffde6;
+  border-bottom: 1px solid var(--line);
+}
+.suguru-bar a,
+.suguru-bar button,
+.suguru-page .suguru-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.suguru-brand,
+.suguru-bar > span,
+.suguru-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.suguru-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.suguru-bar > span,
+.suguru-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.suguru-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.suguru-content main {
+  min-width: 0;
+}
+.suguru-stage,
+.suguru-side section,
+.suguru-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow:
+    0 10px 32px #1d322810,
+    0 2px 2px #1d322807;
+}
+.suguru-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.suguru-stage > * {
+  max-width: 100%;
+}
+.suguru-intro {
+  min-height: 620px;
+  overflow: hidden;
+  background: linear-gradient(#effaf2, var(--paper));
+  padding-top: 0;
+  justify-content: flex-start;
+}
+.suguru-art {
+  width: 100%;
+  flex-shrink: 0;
+  margin-top: 0;
+  mask-image: linear-gradient(black 82%, transparent);
+  pointer-events: none;
+}
+.suguru-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.06em;
+  padding-left: 0.06em;
+}
+.suguru-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.suguru-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.suguru-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.suguru-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.suguru-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.suguru-actions,
+.suguru-toolbar,
+.suguru-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.suguru-actions p {
+  width: 100%;
+}
+.suguru-page .suguru-primary {
+  background: var(--action);
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #183f3526;
+}
+.suguru-actions .suguru-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.suguru-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.suguru-side section,
+.suguru-pending {
+  padding: 1.15rem 1.2rem;
+}
+.suguru-pending {
+  margin-bottom: 1rem;
+}
+.suguru-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.suguru-side svg {
+  color: var(--jade);
+}
+.suguru-side p + p {
+  margin-top: 0.5rem;
+}
+.suguru-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.suguru-legend,
+.suguru-legend span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.suguru-legend {
+  margin-top: 0.85rem;
+  gap: 0.5rem 0.9rem;
+}
+.suguru-legend b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #ddf3eb;
+  color: #1267ae;
+}
+.suguru-legend span:first-child b {
+  background: #18565b;
+  color: white;
+}
+.suguru-legend span:last-child b {
+  border: 2px solid #c22644;
+  color: #a81d32;
+  border-radius: 50%;
+}
+.suguru-tip {
+  margin-top: 0.9rem;
+  background: var(--selected);
+  border-left: 2px solid #3ea699;
+  padding: 0 0.65rem;
+}
+.suguru-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.suguru-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.suguru-round-head {
+  display: flex;
+  width: min(100%, 480px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.suguru-round-head b {
+  font: bold 1.15rem var(--book);
+}
+.suguru-round-head span {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.suguru-message {
+  color: var(--jade);
+}
+.suguru-play {
+  gap: 0.85rem;
+  padding-block: 1.3rem;
+  background:
+    radial-gradient(ellipse at 0% 80%, #e2f6ee, transparent 45%),
+    radial-gradient(ellipse at 100% 0%, #dfedee, transparent 55%), var(--paper);
+}
+.suguru-scroll {
+  width: min(100%, 458px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 10px;
+  box-shadow: 0 5px 15px #0b45401f;
+}
+.suguru-board {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(44px, 1fr));
+  grid-template-rows: repeat(var(--size), minmax(44px, 1fr));
+  contain: layout style;
+  min-width: calc(44px * var(--size) + 6px);
+  aspect-ratio: 1;
+  border: 3px solid var(--board-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f2fbf7;
+}
+.suguru-page .suguru-cell {
+  --glaze: #ddf3eb;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 30% 15%, #ffffff69, transparent 84%),
+    var(--glaze);
+  border: 0;
+  border-top: 1px solid #1e59533b;
+  border-left: 1px solid #1e59533b;
+  border-radius: 0;
+  padding: 0;
+  color: #1267ae;
+  font: 600 clamp(1.33rem, 5.3vw, 1.93rem)/1 var(--book);
+  font-variant-numeric: lining-nums;
+  user-select: none;
+}
+.suguru-cell[data-color='1'] {
+  --glaze: #dbe9f9;
+}
+.suguru-cell[data-color='2'] {
+  --glaze: #f4ecd5;
+}
+.suguru-cell[data-color='3'] {
+  --glaze: #ebe3f4;
+}
+.suguru-cell[data-color='4'] {
+  --glaze: #f5e0dc;
+}
+.suguru-cell[data-color='5'] {
+  --glaze: #e2f1ce;
+}
+.suguru-page .suguru-cell[data-top='true'] {
+  border-top: 3px solid var(--board-line);
+}
+.suguru-page .suguru-cell[data-left='true'] {
+  border-left: 3px solid var(--board-line);
+}
+.suguru-cell[data-active='true'] {
+  box-shadow: inset 0 0 0 100px #4ac8b621;
+}
+.suguru-cell[data-given='true'] b {
+  display: grid;
+  place-items: center;
+  width: 69%;
+  aspect-ratio: 1;
+  color: #f6fffb;
+  border-radius: 32%;
+  background: linear-gradient(135deg, #18565b, #0d393f);
+  box-shadow:
+    inset 0 0 0 2px #123e43,
+    inset 0 0 0 3px #9ddfce70;
+}
+.suguru-page .suguru-cell[aria-pressed='true'],
+.suguru-page .suguru-cell:focus-visible {
+  outline: 3px solid #008471;
+  outline-offset: -5px;
+  background-color: #a6ece1;
+}
+.suguru-candidates {
+  width: 90%;
+  height: 84%;
+  display: grid;
+  place-items: center;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  font:
+    600 clamp(11px, 2.7vw, 15px)/1 system-ui,
+    sans-serif;
+  color: #3d6176;
+}
+.suguru-cell[aria-invalid='true']::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  inset: 9%;
+  border: 2px solid #c22644;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #dc435636,
+    inset 0 0 0 2px #fff8;
+}
+.suguru-cell[aria-invalid='true'] b {
+  color: #a81d32;
+}
+.suguru-cell[aria-invalid='true'][data-given='true'] b {
+  background: #a81d32;
+  color: white;
+  box-shadow: none;
+}
+.suguru-input {
+  display: grid;
+  gap: 0.45rem;
+  width: min(100%, 400px);
+}
+.suguru-mode,
+.suguru-pad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--jade);
+}
+.suguru-mode {
+  font-size: 0.95rem;
+}
+.suguru-mode button {
+  padding: 6px 10px;
+}
+.suguru-pad {
+  justify-content: center;
+}
+.suguru-pad button {
+  flex: 1;
+  max-width: 60px;
+  font: 700 1.35rem/1 var(--book);
+  box-shadow: 0 2px 0 #3764532e;
+  padding: 4px;
+}
+.suguru-input button[aria-pressed='true'] {
+  background: var(--action);
+  color: white;
+}
+.suguru-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.suguru-play .suguru-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .suguru-page button:enabled:hover:not(.suguru-cell),
+  .suguru-bar a:hover {
+    border-color: var(--jade);
+  }
+  .suguru-page .suguru-primary:enabled:hover {
+    background: #074c50;
+  }
+  .suguru-page .suguru-cell[aria-disabled='false']:hover {
+    box-shadow: inset 0 0 0 3px #34998d;
+  }
+}
+@media (max-width: 875px) {
+  .suguru-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .suguru-stage {
+    gap: 0.75rem;
+    padding-inline: 10px;
+  }
+  .suguru-intro {
+    min-height: min(500px, 80vh);
+    padding-bottom: 1.8rem;
+  }
+  .suguru-side {
+    margin-top: 1rem;
+  }
+  .suguru-toolbar {
+    gap: 0.4rem;
+  }
+  .suguru-toolbar button {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 520px) {
+  .suguru-brand {
+    display: none;
+  }
+  .suguru-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .suguru-bar > span {
+    margin-left: auto;
+  }
+  .suguru-levels {
+    gap: 0.35rem;
+  }
+  .suguru-levels strong {
+    font-size: 1.1rem;
+  }
+  .suguru-toolbar button {
+    font-size: 0.88rem;
+  }
+  .suguru-play {
+    padding-block: 0.85rem;
+    gap: 0.65rem;
+  }
+  .suguru-mode {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 350px) {
+  .suguru-content {
+    padding-inline: 0;
+  }
+  .suguru-play {
+    padding-inline: 1px;
+  }
+  .suguru-round-head {
+    padding-inline: 6px;
+  }
+  .suguru-pad {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suguru-page button,
+  .suguru-bar a {
+    transition: none;
+  }
+}

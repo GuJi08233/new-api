@@ -277,6 +277,11 @@ export const getGameLevelNames = (t) => ({
     t('games.ripple.medium'),
     t('games.ripple.hard'),
   ],
+  suguru: [
+    t('games.suguru.easy'),
+    t('games.suguru.medium'),
+    t('games.suguru.hard'),
+  ],
   shingoki: [
     t('games.shingoki.easy'),
     t('games.shingoki.medium'),
@@ -442,6 +447,7 @@ export const GAME_ORDER = [
   'kropki',
   'creek',
   'ripple',
+  'suguru',
   'shingoki',
   'nurimisaki',
   'corral',
@@ -576,6 +582,7 @@ export const GAME_SECTIONS = [
       'kropki',
       'creek',
       'ripple',
+      'suguru',
       'shingoki',
       'nurimisaki',
       'corral',
@@ -1177,6 +1184,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.ripple.description'),
     score: 'level',
     scoreName: t('games.ripple.score'),
+    isNew: true,
+  },
+  suguru: {
+    kind: 'skill',
+    name: t('games.suguru.name'),
+    description: t('games.suguru.description'),
+    score: 'level',
+    scoreName: t('games.suguru.score'),
     isNew: true,
   },
   shingoki: {

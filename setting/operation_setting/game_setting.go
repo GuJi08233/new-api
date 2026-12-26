@@ -133,6 +133,7 @@ type GameSetting struct {
 	Kropki       SkillRule `json:"kropki"`
 	Creek        SkillRule `json:"creek"`
 	Ripple       SkillRule `json:"ripple"`
+	Suguru       SkillRule `json:"suguru"`
 	Shingoki     SkillRule `json:"shingoki"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
@@ -415,6 +416,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"kropki":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"creek":        {Kind: GameKindSkill, MaxTierScore: 3},
 	"ripple":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"suguru":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"shingoki":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -882,6 +884,7 @@ func DefaultGameSetting() *GameSetting {
 		Kropki:       dailyCoinRule(2, 180),
 		Creek:        dailyCoinRule(2, 180),
 		Ripple:       dailyCoinRule(2, 180),
+		Suguru:       dailyCoinRule(2, 180),
 		Shingoki:     dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
@@ -1105,6 +1108,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Creek, true
 	case "ripple":
 		return s.Ripple, true
+	case "suguru":
+		return s.Suguru, true
 	case "shingoki":
 		return s.Shingoki, true
 	case "nurimisaki":

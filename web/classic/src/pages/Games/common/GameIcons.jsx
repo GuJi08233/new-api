@@ -2181,6 +2181,24 @@ export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   </>
 ));
 
+// 数块邻避：彩陶岩块拼成的区块与数字。
+export const SuguruIcon = createGameIcon('SuguruIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'clay'} x2='.2' y2='1'>
+        <stop stopColor='#f2c486' />
+        <stop offset='1' stopColor='#b66045' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#fff4df' stroke='#8f4e3b' />
+    <path d='M3 3h13v13H3zM16 3h13v13H16zM3 16h13v13H3zM16 16h13v13H16z' fill={`url(#${id}clay)`} stroke='#7a4338' strokeWidth='1.3' strokeLinejoin='round' />
+    <path d='M3 16h26M16 3v26' stroke='#f7d6a5' strokeWidth='2.2' opacity='.8' />
+    <g fill='#fff8e8' stroke='#713a35' strokeWidth='.7' fontFamily='Georgia,serif' fontSize='7' fontWeight='700' textAnchor='middle'>
+      <text x='9.5' y='12'>1</text><text x='22.5' y='12'>2</text><text x='9.5' y='25'>3</text><text x='22.5' y='25'>5</text>
+    </g>
+  </>
+));
+
 // 信号环路：双轨上的数字圆与翠绿信号灯。
 export const ShingokiIcon = createGameIcon('ShingokiIcon', (id) => (
   <>
@@ -5210,6 +5228,7 @@ export const BESPOKE_GAME_ICONS = {
   kropki: KropkiIcon,
   creek: CreekIcon,
   ripple: RippleIcon,
+  suguru: SuguruIcon,
   shingoki: ShingokiIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

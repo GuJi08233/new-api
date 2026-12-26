@@ -11215,3 +11215,64 @@ test('R29-DT meridian route advice preserves the seven locale contracts and prot
     }
   }
 });
+
+test('数块邻避七语文案与插值完整，日文和繁体字形正确，且位于受保护的 63 键之后', () => {
+  const prefix = 'games.suguru.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/suguru/index.jsx',
+    'pages/Games/suguru/SuguruGame.jsx',
+    'pages/Games/suguru/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.suguru\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(63);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('数块邻避');
+  expect(readLocale('zh-TW').data.translation[prefix + 'name']).toBe('數塊鄰避');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Suguru');
+  const variables = {
+    progress: ['filled', 'total'],
+    cell: ['col', 'region', 'row', 'size', 'value'],
+    given: ['value'],
+    candidates: ['digits'],
+    range: ['size'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const id = key.slice(prefix.length);
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}ぁ-んァ-ヶ]/u);
+        if (['name', 'description', 'regions', 'distance', 'tip', 'instructions'].includes(id)) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[数块邻个区从盘围现选笔记铅键动输换对与销戏币余难签页这题请检进续开满复内过级师规奖额认储载败离关声启闭择设冲为还时误边简体发获后标连线点阅总删]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
