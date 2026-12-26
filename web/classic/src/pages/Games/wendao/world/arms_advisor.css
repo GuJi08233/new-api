@@ -1,0 +1,181 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-arms-advisor {
+  --aa-jade: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
+  contain: layout style;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--wd-ink);
+  background: var(--wd-paper-2);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-arms-advisor button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-arms-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 16px var(--wd-serif);
+  text-align: start;
+}
+
+.wd-arms-advisor button:hover,
+.wd-arms-advisor button[aria-pressed='true'] {
+  background: var(--wd-jade-soft);
+}
+.wd-arms-advisor button[aria-pressed='true'] {
+  color: var(--aa-jade);
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-weight: 700;
+}
+.wd-arms-advisor button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: -3px;
+}
+.wd-arms-advisor button svg {
+  flex: none;
+  color: var(--aa-jade);
+  transition: transform 160ms ease;
+}
+.wd-arms-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-arms-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-aa-body,
+.wd-aa-body ol,
+.wd-aa-cards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-aa-body {
+  padding: 0 10px 10px;
+}
+.wd-aa-body :is(h4, p, ol) {
+  margin: 0;
+}
+.wd-aa-body h4 {
+  font-size: 14px;
+  font-weight: 700;
+}
+.wd-aa-body p {
+  color: var(--wd-ink-2);
+}
+.wd-aa-body strong {
+  color: var(--wd-ink);
+}
+.wd-aa-body b {
+  color: var(--aa-jade);
+}
+.wd-aa-body .wd-aa-short {
+  color: color-mix(in srgb, var(--wd-red) 82%, var(--wd-ink));
+}
+.wd-aa-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--wd-paper);
+  border-radius: 8px;
+}
+.wd-aa-choices button {
+  padding: 5px;
+}
+.wd-aa-body ol,
+.wd-aa-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  list-style: none;
+  padding: 0;
+}
+.wd-aa-body li,
+.wd-aa-cards > div {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 9px;
+  background: var(--wd-paper);
+  border-radius: 8px;
+}
+.wd-aa-cards > :last-child,
+.wd-aa-body li:first-child {
+  border-inline-start: 3px solid var(--aa-jade);
+}
+.wd-aa-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.wd-aa-route {
+  border-top: 1px solid var(--wd-line);
+  padding-top: 5px;
+}
+
+.wd-aa-ranking {
+  border-block: 1px solid var(--wd-line);
+}
+.wd-aa-ranking p {
+  margin-block: 4px;
+}
+.wd-aa-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 6px;
+  border-radius: 8px;
+}
+.wd-aa-options button {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+  background: var(--wd-paper);
+}

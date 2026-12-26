@@ -45,6 +45,7 @@ function importsSemi(file) {
 }
 
 test.each([
+  ['world', 'ArmsAdvisorPanel', 'arms_advisor', '.wd-arms-advisor', 'button'],
   [
     'world',
     'TalismanCodexPanel',
@@ -165,6 +166,11 @@ test.each([
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
+        if (name === 'arms_advisor') {
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost(?:Once)?|fetch|localStorage|now)\b/,
+          );
+        }
         if (name === 'trials_advisor')
           expect(source, file).not.toContain('WendaoClockContext');
         expect(source, file).not.toMatch(
@@ -206,7 +212,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -262,6 +268,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/realm_compass.test.jsx',
     'wendao/journey/TransmogCodexPanel.jsx',
     'wendao/world/ArmsPanel.jsx',
+    'wendao/world/arms_advisor.test.jsx',
+    'wendao/world/ArmsAdvisorPanel.jsx',
+    'wendao/world/arms_advisor.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/world/DivinationCard.jsx',
@@ -576,6 +585,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   for (const file of [
     ...tests,
     'wendao/world/TalismanSealCard.jsx',
+    'wendao/world/ArmsAdvisorPanel.jsx',
+    'wendao/world/arms_advisor.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',

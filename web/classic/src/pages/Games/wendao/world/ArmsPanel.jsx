@@ -38,6 +38,8 @@ import {
   getWeaponText,
 } from '../doufa/text';
 import { useWendaoState } from '../store';
+import ArmsAdvisorPanel from './ArmsAdvisorPanel';
+import { armsAdvisorView } from './arms_advisor';
 import TalismanCodexPanel from './TalismanCodexPanel';
 import TalismanSealCard from './TalismanSealCard';
 import {
@@ -288,6 +290,16 @@ export default function ArmsPanel({
           onRecover={shell?.syncTravelHero}
         />
       )}
+
+      <ArmsAdvisorPanel
+        {...armsAdvisorView({
+          arms: baseArms,
+          hero,
+          res,
+          info: shell?.info,
+          journey: !book,
+        })}
+      />
 
       <TalismanCodexPanel
         {...codex}

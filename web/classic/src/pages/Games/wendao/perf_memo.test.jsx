@@ -46,6 +46,8 @@ import { stepsAdvisorView } from './journey/steps_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
 import LeylineGatherCard from './world/LeylineGatherCard';
 import SteleCipherCard from './world/SteleCipherCard';
+import ArmsAdvisorPanel from './world/ArmsAdvisorPanel';
+import { armsAdvisorView } from './world/arms_advisor';
 import TalismanCodexPanel from './world/TalismanCodexPanel';
 import { talismanView } from './world/talisman_codex';
 import AllianceMentorPanel from '../sect/AllianceMentorPanel';
@@ -2079,6 +2081,94 @@ test('历练顾问展开后心跳零重绘，进度、库存和采集解锁仍�
     ).toBe('+60');
   } finally {
     act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('神兵顾问展开后每秒心跳零重绘，资源与已保存槽位变化时刷新', () => {
+  const clock = testClock();
+  const render = spyOn(ArmsAdvisorPanel, 'type');
+  const weapons = ['sword', 'talisman'];
+  const skills = ['quake'];
+  const info = {
+    journey: {
+      arm_comprehend: [
+        {
+          id: 'arm_whip',
+          kind: 'weapon',
+          target: 'whip',
+          min_realm: 2,
+          essence: 80,
+          stone: 600,
+        },
+      ],
+    },
+  };
+  function Parent({ stone, main }) {
+    const now = useWendaoNow();
+    const arms = {
+      weapons,
+      skills,
+      loadout: { weapons: [main], skill: 'quake' },
+    };
+    const view = armsAdvisorView({
+      hero: {
+        now,
+        arms,
+        realm: 2,
+        essence: 80,
+        nodes: { gx_warden: { clears: 0 } },
+      },
+      book: { arms: { ...arms } },
+      res: { stone, ore: now },
+      info,
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <ArmsAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (stone, main) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} main={main} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(599, 'sword'));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'arms-advisor-' + id });
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    expect(render).toHaveBeenCalled();
+    render.mockClear();
+    for (let sec = 1; sec <= 3; sec++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(byId('report').props).toBe(report);
+    }
+    const text = () => JSON.stringify(tree.toJSON());
+    expect(text()).toContain('1 short');
+    act(() => tree.update(page(600, 'sword')));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Requirements met');
+    expect(text()).toContain('already rank first');
+    act(() => tree.update(page(600, 'talisman')));
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('already rank first');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });
