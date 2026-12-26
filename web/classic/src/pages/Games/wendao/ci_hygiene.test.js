@@ -115,6 +115,13 @@ test.each([
   ],
   [
     'sect',
+    'BountyAdvisorPanel',
+    'bounty_advisor',
+    '.sc-bounty-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'BanquetAdvisorPanel',
     'banquet_advisor',
     '.sc-banquet-advisor',
@@ -322,7 +329,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -358,7 +365,8 @@ test.each([
       name === 'steps_advisor' ||
       name === 'haggle_advisor' ||
       name === 'sect_market_advisor' ||
-      name === 'treasure_pavilion_advisor'
+      name === 'treasure_pavilion_advisor' ||
+      name === 'bounty_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -399,7 +407,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -449,6 +457,18 @@ test.each([
       expect(reduced).toContain('none');
     }
     expect(panel.contain).toBe('layout style');
+    if (name === 'bounty_advisor') {
+      const actions = {};
+      css.walkRules('.sc-bounty-action', (rule) => {
+        rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+          actions[prop] = value;
+        });
+      });
+      for (const prop of ['min-width', 'min-height']) {
+        expect(actions[prop]).toMatch(/^\d+px$/);
+        expect(parseInt(actions[prop], 10)).toBeGreaterThanOrEqual(44);
+      }
+    }
     if (name === 'haggle_advisor') {
       const summary = {};
       css.walkRules(selector + ' summary', (rule) => {
@@ -751,6 +771,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/BanquetAdvisorPanel.jsx',
     'sect/banquet_advisor.js',
     'sect/banquet_advisor.test.jsx',
+    'sect/AllianceBountyPanel.jsx',
+    'sect/BountyAdvisorPanel.jsx',
+    'sect/bounty_advisor.js',
+    'sect/bounty_advisor.test.jsx',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/outpost_advisor.test.jsx',
@@ -987,6 +1011,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/astrolabe_advisor.js',
     'sect/BanquetAdvisorPanel.jsx',
     'sect/banquet_advisor.js',
+    'sect/BountyAdvisorPanel.jsx',
+    'sect/bounty_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/SectBuildAdvisorPanel.jsx',

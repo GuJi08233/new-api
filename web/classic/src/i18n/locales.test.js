@@ -12925,3 +12925,94 @@ test('Nuribou localizes island clues, bar lengths and conflict messages in all s
     }
   }
 });
+
+test('仙盟悬赏顾问七语覆盖榜单、缺口、成本和排序，占位符逐项一致', () => {
+  const prefix = 'games.wendao.bountyAdvisor.';
+  const keys = [
+    'title',
+    'donate',
+    'assist',
+    'attack',
+    'stone',
+    'herb',
+    'ore',
+    'summary',
+    'completed',
+    'reward',
+    'executable',
+    'resourceCost',
+    'assistReward',
+    'attackReward',
+    'gap',
+    'minimum',
+    'short',
+    'plan',
+    'planItem',
+    'claim',
+    'participate',
+    'wait',
+    'complete',
+    'join',
+    'unavailable',
+    'stale',
+  ].map((key) => prefix + key);
+  const variables = {
+    summary: ['progress', 'target'],
+    completed: ['completed', 'total'],
+    reward: ['contribution', 'herb', 'rep', 'stone'],
+    executable: ['n'],
+    resourceCost: ['contribution', 'n', 'resource'],
+    assistReward: ['contribution', 'rep', 'stone'],
+    gap: ['kind', 'n'],
+    minimum: ['n'],
+    short: ['n'],
+    planItem: ['kind', 'n'],
+    claim: ['contribution', 'n'],
+  };
+  for (const lang of LOCALES) {
+    const {
+      data: { translation },
+      duplicates,
+    } = readLocale(lang);
+    expect(
+      duplicates.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual([]);
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      [...keys].sort(),
+    );
+    const end = all.indexOf(GAME_END_KEY);
+    expect(end, lang).toBeGreaterThanOrEqual(0);
+    if (lang === 'ja') {
+      const copy = keys.map((key) => translation[key]).join('');
+      expect(copy).toMatch(/\p{Script=Han}/u);
+      expect(copy).toMatch(/\p{Script=Hiragana}/u);
+      expect(copy).toContain('霊石');
+    }
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      expect(all.indexOf(key), label).toBeGreaterThan(end);
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(/[灵靈悬贡奖侧进领]|积分|積分/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[悬进档个灵声还优顺贡献奖领铁讨顾问额库项议补达]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

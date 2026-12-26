@@ -17,22 +17,76 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import React, { useMemo } from 'react';
 import { Check, RefreshCw, ScrollText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Bar, CostChips } from './parts';
+import BountyAdvisorPanel from './BountyAdvisorPanel';
+import { allianceWeekOffset } from './alliance_advisor';
+import { bountyBoard } from './bounty_advisor';
 
 export default function AllianceBountyPanel({
   bounties,
   week,
+  serverWeek,
   active,
   busy,
   onClaim,
   onRefresh,
+  alliance,
+  resources,
+  members,
+  self,
+  day,
+  attackDay,
+  boss,
+  teamReady,
+  assistReward,
+  assistUsed,
+  assistLimit,
+  assistedIds,
 }) {
   const { t } = useTranslation();
-  const rows = Array.isArray(bounties) ? bounties : [];
+  const offset = useMemo(() => allianceWeekOffset(week, day), [week, day]);
+  const rows = useMemo(() => bountyBoard(bounties, offset), [bounties, offset]);
+  const advisorSnapshot = useMemo(
+    () => ({
+      alliance,
+      bounties,
+      week,
+      serverWeek,
+      active,
+      inventory: resources,
+      members,
+      self,
+      day,
+      attackDay,
+      boss,
+      teamReady,
+      assistReward,
+      assistUsed,
+      assistLimit,
+      assistedIds,
+    }),
+    [
+      active,
+      alliance,
+      assistLimit,
+      assistReward,
+      assistUsed,
+      assistedIds,
+      attackDay,
+      boss,
+      bounties,
+      day,
+      members,
+      resources,
+      self,
+      serverWeek,
+      teamReady,
+      week,
+    ],
+  );
   const names = {
     donate: t('wendao.allianceBounty.donate'),
     assist: t('wendao.allianceBounty.assist'),
@@ -43,35 +97,48 @@ export default function AllianceBountyPanel({
     assist: t('wendao.allianceBounty.assists'),
     attack: t('wendao.allianceBounty.attacks'),
   };
-  const locked = busy || !week || !active;
+  const locked =
+    busy ||
+    active !== true ||
+    offset === null ||
+    (serverWeek != null && week !== serverWeek) ||
+    alliance === null ||
+    (alliance?.id != null &&
+      (!Number.isSafeInteger(alliance.id) || alliance.id <= 0));
   const claim = (index) =>
     onClaim({ bounty_index: index, expected_week: week });
 
   return (
-    <section aria-label={t('wendao.allianceBounty.title')}>
+    <section
+      className='sc-alliance-bounty'
+      aria-label={t('wendao.allianceBounty.title')}
+    >
       <div className='sc-daily-head'>
         <h4 className='sc-heading'>
           <ScrollText size={16} aria-hidden />
           {t('wendao.allianceBounty.title')}
-          <span className='sc-muted na-tabular-nums'>{week}</span>
+          <span className='sc-muted na-tabular-nums'>
+            {typeof week === 'string' ? week : ''}
+          </span>
         </h4>
         <div className='sc-daily-task-actions'>
-          <Button
+          <button
+            type='button'
+            className='sc-bounty-action'
             aria-label={t('wendao.allianceBounty.refresh')}
-            icon={<RefreshCw size={14} />}
-            size='small'
-            theme='borderless'
             disabled={busy}
             onClick={onRefresh}
-          />
-          <Button
-            size='small'
-            theme='solid'
+          >
+            <RefreshCw size={16} aria-hidden />
+          </button>
+          <button
+            type='button'
+            className='sc-bounty-action'
             disabled={locked || !rows.some((row) => row.claimable)}
             onClick={() => claim(-1)}
           >
             {t('wendao.allianceBounty.claimAll')}
-          </Button>
+          </button>
         </div>
       </div>
       {rows.length === 0 ? (
@@ -130,22 +197,23 @@ export default function AllianceBountyPanel({
                       })}
                     </span>
                   </div>
-                  <Button
-                    size='small'
-                    theme={row.claimable ? 'solid' : 'light'}
+                  <button
+                    type='button'
+                    className='sc-bounty-action'
                     disabled={locked || !row.claimable || row.claimed}
                     onClick={() => claim(row.index)}
                   >
                     {row.claimed
                       ? t('wendao.allianceBounty.claimed')
                       : t('wendao.allianceBounty.claim')}
-                  </Button>
+                  </button>
                 </article>
               );
             })}
           </div>
         </>
       )}
+      <BountyAdvisorPanel snapshot={advisorSnapshot} />
     </section>
   );
 }

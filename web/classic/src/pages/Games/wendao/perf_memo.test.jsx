@@ -156,6 +156,8 @@ import AstrolabeAdvisorPanel from '../sect/AstrolabeAdvisorPanel';
 import * as astrolabeAdvisor from '../sect/astrolabe_advisor';
 import BanquetAdvisorPanel from '../sect/BanquetAdvisorPanel';
 import * as banquetAdvisor from '../sect/banquet_advisor';
+import BountyAdvisorPanel from '../sect/BountyAdvisorPanel';
+import * as bountyAdvisor from '../sect/bounty_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -4679,6 +4681,90 @@ test('灵宴顾问折叠零派生，父级每秒心跳零重绘，仅静态宴�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('仙盟悬赏顾问折叠零派生，展开后每秒心跳零重绘，榜单和库存更新各刷新一次', () => {
+  const clock = testClock();
+  const render = spyOn(BountyAdvisorPanel, 'type');
+  const derive = spyOn(bountyAdvisor, 'deriveBountyAdvisor');
+  const snapshot = {
+    alliance: { id: 4 },
+    week: '2026-W53',
+    active: true,
+    bounties: [
+      {
+        index: 0,
+        kind: 'donate',
+        target: 6,
+        progress: 2,
+        reward: { stone: 120, herb: 30, rep: 12 },
+        contribution: 20,
+      },
+    ],
+    inventory: { stone: 3 },
+    members: [{ user_id: 2 }, { user_id: 3 }],
+    self: 2,
+    day: '2026-12-30',
+    attackDay: '2026-12-29',
+    assistUsed: 0,
+    assistLimit: 3,
+  };
+  function Parent({ value }) {
+    const tick = useWendaoNow();
+    return (
+      <>
+        <time>{tick}</time>
+        <BountyAdvisorPanel snapshot={value} />
+      </>
+    );
+  }
+  const page = (value) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent value={value} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(snapshot));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'bounty-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(clock.listeners.size).toBe(1);
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    const updated = { ...snapshot, inventory: { stone: 4 } };
+    act(() => tree.update(page(updated)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    const progress = [{ ...snapshot.bounties[0], progress: 3 }];
+    act(() => tree.update(page({ ...updated, bounties: progress })));
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page({ ...snapshot, inventory: { stone: 5 } })));
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

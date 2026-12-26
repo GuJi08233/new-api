@@ -5133,3 +5133,91 @@ test('精简仙盟星盘按 UTC 周期提示，原注灵与领奖参数不变，
     act(() => tree?.unmount());
   }
 });
+
+test('仙盟精简榜单展开后心跳零重绘，阵容与库存变化刷新，领取保留原请求参数', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { default: AllianceBountyPanel } =
+    await import('./AllianceBountyPanel');
+  const { gamePostOnce } = await import('../common/api');
+  const { value } = makeShell();
+  const sect = value.sectState.sect;
+  const view = {
+    day: '2026-12-30',
+    week: '2026-W53',
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { attack_day: '' },
+    rules: { max_level: 5, bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 5000, max_hp: 5000 },
+    bounty_week: '2026-W53',
+    bounty_active: true,
+    bounties: [
+      { index: 2, progress: 5 },
+      { kind: 'donate', progress: 3 },
+      { index: 1, progress: 6, completed: true, claimable: true },
+    ],
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const post = mock(async () => ({
+    ...view,
+    bounties: [],
+    boss: null,
+    member: null,
+    rules: null,
+  }));
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const stock = { ...sect, res: { stone: 1 } };
+  const page = (time, data = stock) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={data} now={time} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const panel = tree.root.findByType(AllianceBountyPanel);
+    const toggle = panel.findByProps({
+      'data-testid': 'bounty-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      panel.findByProps({ 'data-testid': 'bounty-advisor-report' });
+    expect(textOf(report())).toContain('讨伐妖王还差 1 次');
+    expect(textOf(report())).toContain('分 1 次捐献灵石');
+    expect(textOf(report())).toContain('可领 1 项悬赏，共计贡献 +20');
+    const before = report().props;
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(report().props).toBe(before);
+    const picker = tree.root.findByProps({ className: 'sc-picker' });
+    for (const checkbox of picker.findAllByType('input')) {
+      if (checkbox.props.checked)
+        act(() => checkbox.props.onChange({ target: { checked: false } }));
+    }
+    expect(textOf(report())).not.toContain('每日限一次');
+    act(() => tree.update(page(BASE_NOW + 2, { ...stock, res: { ore: 4 } })));
+    expect(textOf(report())).toContain('分 3 次捐献玄铁');
+    expect(textOf(report())).toContain('捐献还差 3 次');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+    const claim = panel
+      .findAllByType('button')
+      .find((node) => textOf(node) === '领取' && !node.props.disabled);
+    await act(async () => claim.props.onClick());
+    expect(post.mock.calls).toEqual([
+      [
+        '/api/game/wendao/sect/alliance/bounty/claim',
+        { bounty_index: 1, expected_week: '2026-W53' },
+        gamePostOnce,
+      ],
+    ]);
+    expect(textOf(report())).toContain('暂无可用的悬赏数据');
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

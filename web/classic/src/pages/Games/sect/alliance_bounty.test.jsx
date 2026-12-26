@@ -235,12 +235,24 @@ test('未出力、忙碌、空面板均不可领取', () => {
   const rendered = create(panel({ active: false }));
   try {
     expect(JSON.stringify(rendered.toJSON())).toContain('本周在本盟捐献');
-    for (const props of [{ active: false }, { busy: true }, { bounties: [] }]) {
+    for (const props of [
+      { active: false },
+      { busy: true },
+      { day: '2027-01-03' },
+      { serverWeek: '2027-W02' },
+      { week: undefined },
+      { alliance: null },
+      { alliance: { id: 0 } },
+      { bounties: [{ ...rows[0], claimed: true }] },
+      { bounties: [] },
+    ]) {
       rendered.update(panel(props));
       const buttons = rendered.root
         .findAllByType('button')
-        .filter((button) => button.children.length);
-      expect(buttons.length).toBeGreaterThan(0);
+        .filter((button) =>
+          ['领取', '已领取', '一键全领'].includes(button.children.join('')),
+        );
+      expect(buttons).toHaveLength((props.bounties ?? rows).length + 1);
       expect(buttons.every((button) => button.props.disabled)).toBe(true);
     }
     expect(JSON.stringify(rendered.toJSON())).toContain('本周暂无悬赏');

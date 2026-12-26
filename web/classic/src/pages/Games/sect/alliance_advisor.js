@@ -47,7 +47,7 @@ const gainKeys = [
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const weekPattern = /^(\d{4})-W(\d{2})$/;
 
-function validDay(day) {
+export function validDay(day) {
   if (typeof day !== 'string' || !dayPattern.test(day)) return false;
   const date = new Date(day + 'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day);
@@ -431,7 +431,9 @@ export function previewBossBonus(boss, selectedDisciples = []) {
 // contains Jan 4, and the Thursday of a valid week belongs to its ISO year.
 const kinds = ['iron_shell', 'blood_fury', 'spirit_tide'];
 const dayMs = 86400000;
-function rotation(week) {
+// Boss and bounty tables share the ISO week anchored at 2026-W01.
+// Compare calendar dates in UTC so the browser's time zone cannot shift them.
+export function allianceWeekOffset(week, day) {
   const match = typeof week === 'string' && weekPattern.exec(week);
   if (!match) return null;
   const year = Number(match[1]);
@@ -441,7 +443,17 @@ function rotation(week) {
   const monday =
     jan4.getTime() + (7 * (number - 1) - ((jan4.getUTCDay() + 6) % 7)) * dayMs;
   if (new Date(monday + 3 * dayMs).getUTCFullYear() !== year) return null;
-  const offset = (monday - Date.UTC(2025, 11, 29)) / (7 * dayMs);
+  if (day != null) {
+    if (!validDay(day)) return null;
+    const elapsed = Date.parse(day + 'T00:00:00Z') - monday;
+    if (elapsed < 0 || elapsed >= 7 * dayMs) return null;
+  }
+  return (monday - Date.UTC(2025, 11, 29)) / (7 * dayMs);
+}
+
+function rotation(week) {
+  const offset = allianceWeekOffset(week);
+  if (offset === null) return null;
   return kinds[((offset % kinds.length) + kinds.length) % kinds.length];
 }
 

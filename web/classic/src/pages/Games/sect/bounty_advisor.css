@@ -1,0 +1,212 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+:is(.sc-alliance-bounty, .sc-bounty-advisor) {
+  --ba-ink: #263b32;
+  --ba-muted: #53665d;
+  --ba-paper: #f2f7ed;
+  --ba-inset: #e2eee0;
+  --ba-line: #9dbba0;
+  --ba-accent: #1d6755;
+}
+
+.sc-bounty-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 10px;
+  color: var(--ba-ink);
+  background: var(--ba-paper);
+  border: 1px solid var(--ba-line);
+  border-radius: 12px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:is(body[theme-mode='dark'], html.dark)
+  :is(.sc-alliance-bounty, .sc-bounty-advisor) {
+  --ba-ink: #edf7ed;
+  --ba-muted: #c3d8c7;
+  --ba-paper: #18231d;
+  --ba-inset: #24392d;
+  --ba-line: #668e70;
+  --ba-accent: #9de0ad;
+}
+
+.sc-alliance-bounty .sc-daily-task-actions {
+  flex-wrap: wrap;
+}
+
+.sc-bounty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  color: var(--ba-paper);
+  background: var(--ba-accent);
+  border: 1px solid var(--ba-accent);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.sc-bounty-action:disabled {
+  color: var(--ba-muted);
+  background: var(--ba-inset);
+  border-color: var(--ba-line);
+  cursor: not-allowed;
+}
+
+.sc-bounty-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  color: var(--ba-accent);
+  background: linear-gradient(110deg, var(--ba-inset), var(--ba-paper));
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-bounty-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-bounty-advisor button:hover {
+  background: var(--ba-inset);
+}
+
+.sc-bounty-advisor button:focus-visible,
+.sc-alliance .sc-bounty-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-bounty-advisor button svg {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.sc-bounty-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-bounty-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ba-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.sc-ba-body :is(p, ul, ol) {
+  margin: 0;
+}
+
+.sc-ba-summary,
+.sc-ba-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  min-width: 0;
+}
+
+.sc-ba-summary strong,
+.sc-ba-milestone strong,
+.sc-ba-body > div > strong {
+  color: var(--ba-accent);
+}
+
+.sc-ba-summary span,
+.sc-ba-muted {
+  color: var(--ba-muted);
+}
+
+.sc-ba-bounties,
+.sc-ba-plans {
+  padding: 0;
+  list-style: none;
+}
+
+.sc-ba-bounties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 7px;
+}
+
+.sc-ba-bounties > li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 9px;
+  background: var(--ba-inset);
+  border: 1px solid var(--ba-line);
+  border-radius: 8px;
+}
+
+.sc-ba-milestone {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 9px;
+  background: var(--ba-inset);
+  border-inline-start: 3px solid var(--ba-accent);
+  border-radius: 3px 8px 8px 3px;
+}
+
+.sc-ba-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 4px 12px;
+  margin-block-start: 3px;
+  list-style: decimal inside;
+}
+
+.sc-ba-plans li {
+  min-width: 0;
+}

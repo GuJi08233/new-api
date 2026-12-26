@@ -265,7 +265,8 @@ export const AllianceMemberList = ({
   onKick,
   t,
 }) => {
-  const assistedSet = new Set(assistedIds || []);
+  const roster = Array.isArray(members) ? members : [];
+  const assistedSet = new Set(Array.isArray(assistedIds) ? assistedIds : []);
   const assistExhausted = assistUsed >= assistLimit;
   return (
     <div className='sc-alliance-members' data-testid='alliance-member-list'>
@@ -282,14 +283,16 @@ export const AllianceMemberList = ({
         </span>
       </div>
       <ol className='sc-ladder'>
-        {members.map((row) => {
+        {roster.map((row) => {
+          if (!Number.isSafeInteger(row?.user_id) || row.user_id <= 0)
+            return null;
           const isMe = row.user_id === selfId;
           const assisted = assistedSet.has(row.user_id);
           return (
             <li key={row.user_id} className={isMe ? 'is-me' : ''}>
               <span className='sc-ladder-who'>
                 {row.role === 'leader' && <Crown size={14} />}
-                <strong>{names[row.user_id] || `#${row.user_id}`}</strong>
+                <strong>{names?.[row.user_id] || `#${row.user_id}`}</strong>
               </span>
               <span className='sc-spacer' />
               <span className='sc-muted sc-ladder-meta na-tabular-nums'>
@@ -340,7 +343,9 @@ const AllianceHome = ({
   const { t } = useTranslation();
   const text = useSectText();
   const confirm = useWendaoConfirm();
-  const { alliance, member, boss } = view;
+  const { alliance, boss } = view;
+  const member = view.member ?? {};
+  const bonus = alliance.level * view.rules?.bonus_per_level * 100;
   const toast = useCallback((body) => act('banquet/toast', body), [act]);
   const sendGift = useCallback((body) => act('gift/send', body), [act]);
   const claimGift = useCallback((body) => act('gift/claim', body), [act]);
@@ -394,7 +399,7 @@ const AllianceHome = ({
       view.day,
     ],
   );
-  const attacked = member.attack_day === view.day;
+  const attacked = Boolean(view.day && member.attack_day >= view.day);
   const giftFunds = (gift.stone || 0) + (gift.herb || 0) + 3 * (gift.ore || 0);
   const pending =
     member.pending_stone > 0 ||
@@ -426,7 +431,7 @@ const AllianceHome = ({
         <span>
           {t('等级')}
           <strong>
-            {alliance.level} / {view.rules.max_level}
+            {alliance.level} / {view.rules?.max_level ?? '—'}
           </strong>
         </span>
         <span>
@@ -442,7 +447,7 @@ const AllianceHome = ({
         <span>
           {t('产出加成')}
           <strong>
-            +{Math.round(alliance.level * view.rules.bonus_per_level * 100)}%
+            {Number.isFinite(bonus) ? `+${Math.round(bonus)}%` : '—'}
           </strong>
         </span>
       </div>
@@ -453,7 +458,7 @@ const AllianceHome = ({
             type='text'
             className='sc-alliance-notice-input'
             value={notice}
-            maxLength={view.rules.notice_max}
+            maxLength={view.rules?.notice_max}
             placeholder={t('仙盟公告')}
             onChange={(event) => setNotice(event.target.value)}
           />
@@ -550,58 +555,83 @@ const AllianceHome = ({
       <AllianceBountyPanel
         bounties={view.bounties}
         week={view.bounty_week}
+        serverWeek={view.week}
         active={view.bounty_active}
+        alliance={view.alliance}
+        resources={sect?.res}
+        members={view.members}
+        self={view.self}
+        day={view.day}
+        attackDay={member.attack_day}
+        boss={boss}
+        teamReady={team.length > 0}
+        assistReward={view.rules?.assist_reward}
+        assistUsed={view.assist_used}
+        assistLimit={view.assist_limit ?? view.rules?.assist_limit}
+        assistedIds={view.assisted_ids}
         busy={busy}
         onClaim={(body) => act('bounty/claim', body)}
         onRefresh={onRefresh}
       />
 
-      <h4 className='sc-heading'>
-        <Flame size={15} />
-        {t('本周妖王 · {{level}} 级', { level: boss.level })}
-        <span className='sc-muted'>
-          {t('已击败 {{n}} 次', { n: boss.kills })}
-        </span>
-      </h4>
-      <div className='sc-fighter-hp sc-boss-hp'>
-        <Bar value={boss.hp} max={boss.max_hp} kind='hp' />
-        <span>
-          {boss.hp > 0
-            ? `${formatAmount(boss.hp)} / ${formatAmount(boss.max_hp)}`
-            : t('本周已击败')}
-        </span>
-      </div>
-      <AllianceBossPanel
-        boss={boss}
-        array={view.array}
-        day={view.day}
-        week={view.week}
-        member={member}
-        memberCount={alliance.members}
-        candidates={home}
-        selectedDisciples={selectedDisciples}
-        lastAttack={lastAttack}
-        resources={text.resources}
-        breakPillName={text.pills.break?.name}
-        t={t}
-      />
-      {picker}
-      <div className='sc-building-foot'>
-        <span className='sc-muted'>
-          {t('本周我的伤害 {{n}}', {
-            n: formatAmount(member.week === view.week ? member.week_damage : 0),
-          })}
-        </span>
-        <span className='sc-spacer' />
-        <button
-          type='button'
-          className='sc-alliance-btn is-danger is-solid'
-          disabled={busy || attacked || boss.hp <= 0 || team.length === 0}
-          onClick={() => act('attack', { team })}
-        >
-          {attacked ? t('今天已讨伐') : t('讨伐妖王')}
-        </button>
-      </div>
+      {boss && (
+        <>
+          <h4 className='sc-heading'>
+            <Flame size={15} />
+            {t('本周妖王 · {{level}} 级', { level: boss.level })}
+            <span className='sc-muted'>
+              {t('已击败 {{n}} 次', { n: boss.kills })}
+            </span>
+          </h4>
+          <div className='sc-fighter-hp sc-boss-hp'>
+            <Bar value={boss.hp} max={boss.max_hp} kind='hp' />
+            <span>
+              {boss.hp > 0
+                ? `${formatAmount(boss.hp)} / ${formatAmount(boss.max_hp)}`
+                : t('本周已击败')}
+            </span>
+          </div>
+          <AllianceBossPanel
+            boss={boss}
+            array={view.array}
+            day={view.day}
+            week={view.week}
+            member={member}
+            memberCount={alliance.members}
+            candidates={home}
+            selectedDisciples={selectedDisciples}
+            lastAttack={lastAttack}
+            resources={text.resources}
+            breakPillName={text.pills.break?.name}
+            t={t}
+          />
+          {picker}
+          <div className='sc-building-foot'>
+            <span className='sc-muted'>
+              {t('本周我的伤害 {{n}}', {
+                n: formatAmount(
+                  member.week === view.week ? member.week_damage : 0,
+                ),
+              })}
+            </span>
+            <span className='sc-spacer' />
+            <button
+              type='button'
+              className='sc-alliance-btn is-danger is-solid'
+              disabled={
+                busy ||
+                !view.day ||
+                attacked ||
+                !(boss.hp > 0) ||
+                team.length === 0
+              }
+              onClick={() => act('attack', { team })}
+            >
+              {attacked ? t('今天已讨伐') : t('讨伐妖王')}
+            </button>
+          </div>
+        </>
+      )}
       {pending && (
         <div className='sc-building-foot sc-alliance-pending'>
           <Gift size={16} />
@@ -637,13 +667,13 @@ const AllianceHome = ({
                 type='number'
                 inputMode='numeric'
                 min={0}
-                max={sect.res[key] || 0}
+                max={sect.res?.[key] || 0}
                 step={1}
                 value={gift[key]}
                 onChange={(event) => {
                   const value = event.target.valueAsNumber;
                   const amount = Math.min(
-                    sect.res[key] || 0,
+                    sect.res?.[key] || 0,
                     Math.max(0, Math.trunc(value || 0)),
                   );
                   setGift((previous) => ({ ...previous, [key]: amount }));
