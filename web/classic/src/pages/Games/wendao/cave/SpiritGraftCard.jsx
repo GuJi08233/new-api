@@ -348,6 +348,7 @@ const SpiritGraftCard = React.memo(function SpiritGraftCard({
   get,
   post,
   onRefresh,
+  onView,
   busy,
 }) {
   const { t } = useTranslation();
@@ -362,6 +363,11 @@ const SpiritGraftCard = React.memo(function SpiritGraftCard({
   }));
   const day = utcDay > clock.day ? utcDay : clock.day;
   const expires = clock.expires;
+
+  // Share only the validated daily snapshot, never a local move draft.
+  useLayoutEffect(() => {
+    onView?.(view?.day >= day ? view : null);
+  }, [onView, view, day]);
 
   useLayoutEffect(() => {
     if (day > clock.day) setClock({ day, expires });

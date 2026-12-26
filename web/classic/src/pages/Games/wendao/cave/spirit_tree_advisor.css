@@ -1,0 +1,191 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-sta-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 6px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 72%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.wd-sta-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: 700 16px/1.4 var(--wd-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-sta-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.wd-sta-advisor button strong {
+  min-width: 0;
+  flex: 1;
+}
+
+.wd-sta-advisor button svg {
+  flex: none;
+  color: var(--tree-jade, var(--wd-ink));
+  transition: transform 150ms ease;
+}
+
+.wd-sta-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-sta-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 10px;
+}
+
+.wd-sta-section {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+
+.wd-sta-section h4,
+.wd-sta-section p,
+.wd-sta-section ul,
+.wd-sta-section progress {
+  margin: 0;
+  padding: 0;
+}
+
+.wd-sta-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  color: var(--tree-jade, var(--wd-ink));
+  font: 700 15px/1.5 var(--wd-serif);
+}
+
+.wd-sta-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+}
+
+.wd-sta-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.wd-sta-section progress {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 7px;
+  accent-color: var(--wd-jade);
+}
+
+.wd-sta-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-sta-rewards,
+.wd-sta-daily {
+  list-style: none;
+}
+
+.wd-sta-rewards li,
+.wd-sta-daily li {
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.wd-sta-rewards li + li,
+.wd-sta-daily li + li {
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-sta-rewards p {
+  margin-top: 2px;
+  color: var(--wd-ink-2);
+}
+
+.wd-sta-daily li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wd-sta-daily b,
+.wd-sta-overview b {
+  font-weight: 700;
+}
+
+.wd-sta-daily .is-ready,
+.wd-sta-overview .is-ready {
+  color: var(--tree-jade, var(--wd-ink));
+}
+
+.wd-sta-daily .is-done {
+  color: var(--wd-ink-2);
+}
+
+.wd-sta-daily .is-blocked,
+.wd-sta-daily .is-unknown {
+  color: var(--tree-gold, var(--wd-ink-2));
+}
+
+.wd-sta-readonly {
+  padding-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-sta-advisor button svg {
+    transition: none;
+  }
+}

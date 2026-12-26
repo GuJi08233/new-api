@@ -73,7 +73,9 @@ function render(props = {}) {
     if (renderer) renderer.update(ui);
     else renderer = create(ui);
   });
-  return renderer.root.findAllByType('button');
+  return renderer.root
+    .findByProps({ className: 'cv-tree-actions' })
+    .findAllByType('button');
 }
 
 function content(node = renderer.toJSON()) {
@@ -210,4 +212,90 @@ test('0 露禁用，跨过回复时点本地更新倒计时和连摇次数，无
   expect(content()).toContain('灵露 12/12');
   expect(content()).toContain('灵露已满');
   expect(send).not.toHaveBeenCalled();
+});
+
+test('精简快照缺奖池或回复时点时仍可查看，坏数值不会激活摇树', () => {
+  const compact = { level: 4, exp: 2, charges: 0, pity: 9 };
+  const buttons = render({ tree: compact, realm: 2 });
+  expect(buttons.every((button) => button.props.disabled)).toBe(true);
+  expect(content()).toContain('产出 150%');
+  expect(content()).toContain('朱果 · 九叶灵芝');
+  act(() =>
+    renderer.root
+      .findByProps({ 'data-testid': 'spirit-tree-advisor-toggle' })
+      .props.onClick(),
+  );
+  expect(content()).toContain('当前产出倍率 150%');
+  expect(content()).toContain('器魂 +7');
+  expect(content()).not.toMatch(/NaN|Infinity|undefined|0\/0/);
+  const invalid = render({
+    tree: {
+      ...compact,
+      charges: Infinity,
+      exp: NaN,
+      next_charge_at: -1,
+      pool: { rare: null },
+    },
+  });
+  expect(invalid.every((button) => button.props.disabled)).toBe(true);
+  expect(content()).not.toMatch(/NaN|Infinity|undefined|0\/0/);
+});
+
+test('顾问复用接枝卡已校验的回包，展开不触发额外读取或提交', async () => {
+  const response = {
+    data: {
+      day: '2026-12-25',
+      initial: [11, 11, 13, 7, 12, 10, 1, 10, 8],
+      par: 4,
+      done: true,
+      solves: 3,
+      moves: [7, 0, 5, 8],
+      reference_moves: [0, 5, 7, 8],
+      tier: 'supreme',
+      reward: { stone: 36, herb: 18, qi: 1 },
+      milestones: [3, 10, 25].map((at) => ({ at, lit: at === 3 })),
+    },
+  };
+  const { promise, resolve } = Promise.withResolvers();
+  const get = mock(() => promise);
+  const post = mock();
+  render({ graft: { get, post }, now: Date.parse('2026-12-25') / 1000 });
+  act(() =>
+    renderer.root
+      .findByProps({ 'data-testid': 'spirit-tree-advisor-toggle' })
+      .props.onClick(),
+  );
+  const panel = renderer.root.findByProps({
+    'data-testid': 'spirit-tree-advisor-report',
+  });
+  expect(content(panel)).toContain('灵树接枝状态未知');
+  await act(async () => resolve(response));
+  expect(content(panel)).toContain('灵树接枝已完成');
+  expect(content(panel)).toContain('1 → 6 → 8 → 9');
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(post).not.toHaveBeenCalled();
+});
+
+test('UTC 换日后，顾问不沿用昨日的润根和聚宝树完成状态', () => {
+  const day = '2026-12-25';
+  const midnight = Date.parse('2026-12-26') / 1000;
+  const props = {
+    tree: { ...tree, dew: { day, claimed_today: true, streak: 1 } },
+    fortuneTree: { day, remaining: 0, used: 3 },
+  };
+  render({ ...props, now: midnight - 1 });
+  act(() =>
+    renderer.root
+      .findByProps({ 'data-testid': 'spirit-tree-advisor-toggle' })
+      .props.onClick(),
+  );
+  const panel = renderer.root.findByProps({
+    'data-testid': 'spirit-tree-advisor-report',
+  });
+  expect(content(panel)).toContain('灵树晨露润根已完成');
+  expect(content(panel)).toContain('灵脉聚宝树已完成');
+  render({ ...props, now: midnight });
+  expect(content(panel)).toContain('灵树晨露润根状态未知');
+  expect(content(panel)).toContain('灵脉聚宝树状态未知');
+  expect(content(panel)).not.toContain('剩余 0 次');
 });

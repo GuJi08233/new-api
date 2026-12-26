@@ -17,12 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useMemo, useRef, useState } from 'react';
 import { Droplets, Sparkles, Wind, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoNow } from '../context';
 import { getEquipQualityText, getEquipSlotText } from './text';
 import SpiritGraftCard from './SpiritGraftCard';
+import SpiritTreeAdvisorPanel from './SpiritTreeAdvisorPanel';
+import { spiritTreeState } from './spirit_tree_advisor';
 import './spirit_tree.css';
 
 const rareNames = { zhuguo: '朱果', lingzhi: '九叶灵芝', lotus: '七彩莲' };
@@ -167,28 +169,34 @@ const TreeRules = memo(function TreeRules({
     <details>
       <summary>
         {t('wendao.spiritTree.rates', {
-          gold: guaranteed ? 100 : pool.gold_pct,
-          yield: pool.yield_pct,
+          gold: guaranteed ? 100 : pool.goldPct,
+          yield: pool.yieldPct,
         })}
       </summary>
       <p>
         {t('wendao.spiritTree.odds', {
-          common: pool.common_pct,
-          spirit: pool.spirit_pct,
-          gold: pool.gold_pct,
+          common: pool.commonPct,
+          spirit: pool.spiritPct,
+          gold: pool.goldPct,
         })}
       </p>
       <p>{t('wendao.spiritTree.rules', { minutes: interval / 60, limit })}</p>
       <p>
         {t('wendao.spiritTree.rare', {
-          herbs: pool.rare.map((key) => t(rareNames[key])).join(' · '),
+          herbs: pool.rare
+            .map((key) =>
+              Object.hasOwn(rareNames, key)
+                ? t(rareNames[key])
+                : t('games.wendao.spiritTreeAdvisor.unknown'),
+            )
+            .join(' · '),
         })}
       </p>
-      {pool.gear_pct > 0 && (
+      {pool.gearPct > 0 && (
         <p>
           {t('wendao.spiritTree.gearOdds', {
-            pct: pool.gear_pct,
-            quality: getEquipQualityText(t)[pool.min_quality],
+            pct: pool.gearPct,
+            quality: getEquipQualityText(t)[pool.minQuality],
           })}
         </p>
       )}
@@ -204,38 +212,60 @@ const SpiritTree = ({
   act,
   graft,
   inBattle,
+  realm,
+  fortuneTree,
+  dew,
 }) => {
   const { t } = useTranslation();
   const inFlight = useRef(false);
   const [harvest, setHarvest] = useState({ seq: 0, drops: [] });
+  const [graftView, setGraftView] = useState(null);
+  const state = useMemo(() => spiritTreeState(tree, realm), [tree, realm]);
+  const watering = dew ?? tree?.dew;
+  const hasDaily = graft || watering?.day || fortuneTree?.day;
+  const next =
+    Number.isSafeInteger(tree?.next_charge_at) && tree.next_charge_at > 0
+      ? tree.next_charge_at
+      : 0;
   const now = useWendaoNow((time) => {
     if (nowProp != null) return nowProp;
-    if (!tree?.next_charge_at || tree.charges >= tree.max_charges) {
+    if (!next || !state || state.charges >= state.maxCharges) {
       // 满露时只订阅校时后的 UTC 日界，避免靠设备时钟换盘或每秒重绘。
-      if (graft && time > 0) return Math.floor(time / 86400) * 86400;
+      if (hasDaily && time > 0) return Math.floor(time / 86400) * 86400;
       return fallbackNow ?? 0;
     }
-    return time;
+    return time ?? fallbackNow;
   });
-  if (!tree) return null;
+  const dayIndex =
+    hasDaily && now > 0 && now < 253402300800 ? Math.floor(now / 86400) : null;
+  const utcDay = useMemo(
+    () =>
+      dayIndex === null
+        ? ''
+        : new Date(dayIndex * 86400000).toISOString().slice(0, 10),
+    [dayIndex],
+  );
+  if (!state) return null;
   const {
     level,
     exp,
-    exp_need: need,
+    expNeed: need,
+    maxed,
     pity,
-    pity_limit: limit,
-    max_charges: cap,
-    next_charge_at: next,
-    recharge_seconds: interval,
+    pityLimit: limit,
+    maxCharges: cap,
+    rechargeSeconds: interval,
     pool,
-  } = tree;
+  } = state;
   // 复用问道的校时秒钟，跨过多个回复点也无需轮询或在本地改写快照。
+  const hasClock = next > 0 && Number.isSafeInteger(now) && now >= 0;
   const recovered =
-    next && now >= next ? 1 + Math.floor((now - next) / interval) : 0;
-  const charges = Math.min(cap, tree.charges + recovered);
-  const wait = Math.max(0, next + recovered * interval - now);
+    hasClock && now >= next
+      ? Math.min(cap - state.charges, 1 + Math.floor((now - next) / interval))
+      : 0;
+  const charges = state.charges + recovered;
+  const wait = hasClock ? Math.max(0, next - now + recovered * interval) : 0;
   const time = `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}`;
-  const maxed = level === tree.max_level;
   const guaranteed = pity === limit - 1;
   const golden = harvest.drops.some((drop) => drop.s === 'gold');
 
@@ -274,11 +304,11 @@ const SpiritTree = ({
         </div>
         <div className='cv-tree-meters'>
           <div className='cv-tree-pair'>
-            <span>{t('wendao.spiritTree.today', { n: tree.today })}</span>
+            <span>{t('wendao.spiritTree.today', { n: state.today })}</span>
             <span>
               {charges === cap
                 ? t('wendao.spiritTree.full')
-                : t('wendao.spiritTree.next', { time })}
+                : hasClock && t('wendao.spiritTree.next', { time })}
             </span>
           </div>
           <TreeMeter
@@ -304,6 +334,14 @@ const SpiritTree = ({
         guaranteed={guaranteed}
         interval={interval}
         limit={limit}
+      />
+      <SpiritTreeAdvisorPanel
+        tree={tree}
+        realm={realm}
+        currentCharges={charges}
+        fortuneTree={fortuneTree?.day < utcDay ? null : fortuneTree}
+        dew={watering?.day < utcDay ? null : watering}
+        graftView={graft ? graftView : null}
       />
       <div className='cv-tree-actions'>
         <button
@@ -333,12 +371,9 @@ const SpiritTree = ({
           get={graft.get}
           post={graft.post}
           onRefresh={graft.onRefresh}
+          onView={setGraftView}
           busy={Boolean(busy || inBattle)}
-          utcDay={
-            now > 0 && now < 253402300800
-              ? new Date(now * 1000).toISOString().slice(0, 10)
-              : ''
-          }
+          utcDay={utcDay}
         />
       )}
     </section>

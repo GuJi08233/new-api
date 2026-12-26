@@ -8846,6 +8846,66 @@ test('灵树接枝七语键、插值、文字体系与受保护游戏区块', ()
   }
 });
 
+test('灵树顾问七语键、静态文字与中日文体系', () => {
+  const prefix = 'games.wendao.spiritTreeAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/SpiritTreeAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.spiritTreeAdvisor\.[\w.]+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(34);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys, lang).toEqual(expected);
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(Object.keys(translation).indexOf(keys[0]), lang).toBeGreaterThan(
+      Object.keys(translation).indexOf(GAME_END_KEY),
+    );
+    if (lang === 'ja') {
+      expect(translation[prefix + 'title']).toContain('霊樹');
+      expect(translation[prefix + 'dewRules']).toMatch(/\p{Script=Hiragana}/u);
+    }
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      if (lang === 'ja') {
+        if (key !== prefix + 'odds')
+          expect(text, label).toMatch(
+            /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        expect(text, label).not.toMatch(/[灵树摇级进阶产档润顾问签种获满]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵树摇级进阶产档润顾问签种获满总还连库奖领轮励复为态]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('Map Advisor uses the same localized labels and variables after the protected block in all seven languages', () => {
   const prefix = 'games.wendao.mapAdvisor.';
   const source = fs.readFileSync(

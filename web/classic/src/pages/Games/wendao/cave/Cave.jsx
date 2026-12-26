@@ -539,6 +539,9 @@ const CaveHeader = React.memo(function CaveHeader({
           tree={hero.spirit_tree}
           now={nowProp}
           fallbackNow={hero.now}
+          realm={hero.realm}
+          fortuneTree={hero.fortune_tree}
+          dew={hero.spirit_tree_dew}
           busy={busy}
           act={act}
         />

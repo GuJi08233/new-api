@@ -89,6 +89,8 @@ import PillRefineCard from './cave/PillRefineCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import TalismanSealCard from './world/TalismanSealCard';
 import SpiritTree from './cave/SpiritTree';
+import SpiritTreeAdvisorPanel from './cave/SpiritTreeAdvisorPanel';
+import * as spiritTreeAdvisor from './cave/spirit_tree_advisor';
 import SpiritGraftCard from './cave/SpiritGraftCard';
 import HeartLampCard from './world/HeartLampCard';
 import VeinBreathCard from './world/VeinBreathCard';
@@ -3158,6 +3160,86 @@ test('远征顾问只按宗门快照判断伤愈，展开后每秒心跳零重�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('灵树顾问折叠零派生，展开后每秒心跳零重绘，灵露到账和升级才刷新', () => {
+  const clock = testClock();
+  const render = spyOn(SpiritTreeAdvisorPanel, 'type');
+  const derive = spyOn(spiritTreeAdvisor, 'deriveSpiritTreeAdvisor');
+  const snapshot = {
+    charges: 0,
+    max_charges: 12,
+    recharge_seconds: 1800,
+    next_charge_at: 1700000060,
+    total_shakes: 4,
+    level: 1,
+    max_level: 10,
+    exp: 4,
+    exp_need: 5,
+    pity: 1,
+    pity_limit: 10,
+    today: 1,
+    pool: {
+      common_pct: 72,
+      spirit_pct: 24,
+      gold_pct: 4,
+      yield_pct: 100,
+      rare: ['zhuguo'],
+    },
+    dew: { claimed_today: false, streak: 2 },
+  };
+  const page = (tree) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <SpiritTree tree={tree} fallbackNow={1700000000} act={noOp} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(snapshot));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'spirit-tree-advisor-toggle',
+    });
+    expect(clock.listeners.size).toBe(1);
+    render.mockClear();
+    clock.tick(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('0:59');
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick(1);
+    clock.tick(1);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('No dew available');
+    clock.tick(57);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('Ready to shake');
+    clock.tick(1);
+    expect(render).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.update(
+        page({ ...snapshot, total_shakes: 5, level: 2, exp: 0, exp_need: 10 }),
+      );
+    });
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).toContain('Spirit tree 2/10');
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(snapshot)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

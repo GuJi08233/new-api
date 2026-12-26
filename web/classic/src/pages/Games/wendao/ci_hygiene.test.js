@@ -173,6 +173,13 @@ test.each([
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
   [
+    'cave',
+    'SpiritTreeAdvisorPanel',
+    'spirit_tree_advisor',
+    '.wd-sta-advisor',
+    'button',
+  ],
+  [
     'journey',
     'TrialsAdvisorPanel',
     'trials_advisor',
@@ -228,7 +235,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name))
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -280,7 +287,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -492,6 +499,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/beast_advisor.js',
     'wendao/cave/beast_advisor.test.jsx',
     'wendao/cave/CaveAdvisorPanel.jsx',
+    'wendao/cave/SpiritTreeAdvisorPanel.jsx',
+    'wendao/cave/spirit_tree_advisor.js',
+    'wendao/cave/spirit_tree_advisor.test.jsx',
     'wendao/cave/cave_advisor.js',
     'wendao/cave/cave_advisor.test.jsx',
     'wendao/cave/MeridianResonancePanel.jsx',
