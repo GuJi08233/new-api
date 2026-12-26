@@ -38,6 +38,7 @@ import {
 } from '../../sect/parts';
 import Portrait from '../art/Portrait';
 import StatSheet from './StatSheet';
+import { fightPreview } from './stat_advisor';
 import TribulationPanel from './TribulationPanel';
 import { getHeroTitle, getKeyText } from './text';
 
@@ -45,6 +46,7 @@ import { getHeroTitle, getKeyText } from './text';
 // 圆满时可以突破。通关以后名字旁多一方称号印，随问心阶登到的级数变。
 const HeroCard = ({
   hero,
+  info,
   pills,
   stone,
   wardApi,
@@ -66,11 +68,16 @@ const HeroCard = ({
   const keys = getKeyText(t);
   const [usePill, setUsePill] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const sheet = hero.sheet;
-  const mods = hero.fight_mods || {};
+  const preview = fightPreview(hero);
+  const rate = Number.isFinite(hero.rate) && hero.rate > 0 ? hero.rate : 0;
+  const need = Number.isFinite(hero.need) && hero.need > 0 ? hero.need : 0;
   const exp = hero.bottleneck
-    ? hero.need
-    : Math.min(hero.exp + (hero.rate * elapsed) / 3600, hero.need);
+    ? need
+    : Math.min(
+        (Number.isFinite(hero.exp) ? hero.exp : 0) +
+          (rate * (elapsed || 0)) / 3600,
+        need,
+      );
   const key = hero.break_key || '';
   const isMaxRealm = !key;
   const hasKey = Boolean(key && (hero.keys?.[key] || 0) > 0);
@@ -96,7 +103,7 @@ const HeroCard = ({
   const breakKeyNode = hero.break_key_node || '';
   const baseChance = hero.break_chance?.[0] ?? 0;
   const pillChance = hero.break_chance?.[1] ?? baseChance;
-  const layerShortfall = Math.max(0, Math.ceil((hero.need || 0) - exp));
+  const layerShortfall = Math.max(0, Math.ceil(need - exp));
   const layersLeft = Math.max(0, 9 - (hero.layer || 1));
   const nextRealmName = sectText.realms[hero.realm + 1];
   return (
@@ -124,46 +131,36 @@ const HeroCard = ({
         >
           <span className='jn-hero-stat na-tabular-nums' title={t('最大生命')}>
             <Heart size={14} />
-            {hero.fight_max_hp}
+            {preview.hp}
           </span>
           <span
             className='jn-hero-stat na-tabular-nums'
             title={t('斗法伤害加成')}
           >
-            <Swords size={14} />+{mods.damage || 0}%
+            <Swords size={14} />+{preview.damage}%
           </span>
-          {mods.ward > 0 && (
+          {preview.ward > 0 && (
             <span
               className='jn-hero-stat na-tabular-nums'
               title={t('开局护心')}
             >
               <Shield size={14} />
-              {mods.ward}
+              {preview.ward}
             </span>
           )}
           <ChevronDown size={14} className='jn-hero-stats-more' />
         </button>
       </div>
-      {sheetOpen && (
-        <StatSheet
-          sheet={sheet}
-          tribulation={hero.tribulation}
-          rate={hero.rate}
-          hp={hero.fight_max_hp}
-          mods={mods}
-          beastMods={hero.beast_mods}
-          relicBonuses={hero.relic_bonuses}
-        />
-      )}
+      {sheetOpen && <StatSheet hero={hero} info={info} />}
       <div className='jn-exp'>
-        <Bar value={exp} max={hero.need} kind='exp' />
+        <Bar value={exp} max={need} kind='exp' />
         <div className='jn-exp-row'>
           <span className='jn-exp-meta na-tabular-nums'>
-            {formatAmount(exp)} / {formatAmount(hero.need)}
+            {formatAmount(exp)} / {formatAmount(need)}
             {hero.travel
               ? ` · ${t('游历中，闭关暂停')}`
               : !hero.bottleneck &&
-                ` · ${t('闭关 +{{n}}/时', { n: Math.round(hero.rate) })}`}
+                ` · ${t('闭关 +{{n}}/时', { n: Math.round(rate) })}`}
             {hero.meditation &&
               ` · ${t('灵脉打坐 +{{pct}}%', { pct: hero.meditation.bonus_pct })}`}
             {!hero.bottleneck &&

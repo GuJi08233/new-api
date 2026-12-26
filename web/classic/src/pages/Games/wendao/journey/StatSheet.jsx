@@ -20,86 +20,126 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { Gem, Hammer, PawPrint, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useDungeonText } from '../../dungeon/parts';
-import { formatAmount } from '../../sect/parts';
-import { getEquipElementText, getEquipSetNames } from '../cave/text';
+import { getRelicText } from '../../dungeon/text';
+import { formatAmount } from '../../sect/format';
+import { MAX_MERIDIAN_LEVEL, MERIDIAN_IDS } from '../cave/meridian_codex';
+import {
+  GEAR_MOD_CAPS,
+  getEquipElementText,
+  getEquipSetNames,
+} from '../cave/text';
 import { activeModsList } from '../doufa/text';
+import StatAdvisorPanel from './StatAdvisorPanel';
+import {
+  activeStatBeast,
+  cultivationStat,
+  fightPreview,
+  statAdvisorView,
+  statAmount,
+  statEquipment,
+  statParts,
+  statTrials,
+  MAX_STAT_RELICS,
+  SEAL_HP,
+  SEAL_DAMAGE,
+} from './stat_advisor';
 import { getStatPartNames } from './text';
+
+// BeastBondSpecs in beast.go are the permanent combat bonds. The six
+// rows in BeastBondsView.bonds describe current cultivation bonuses.
+const COMBAT_BONDS = [
+  'element_trio',
+  'element_full',
+  'fox_aura',
+  'sage_chorus',
+];
 
 const formatModChips = (mods, t) => {
   if (!mods) return [];
+  const valid = {};
+  for (const [key, cap] of Object.entries(GEAR_MOD_CAPS)) {
+    valid[key] = Math.min(cap, statAmount(mods[key]));
+  }
   const items = [];
-  if (mods.vigor) items.push(t('生命 +{{n}}', { n: mods.vigor }));
-  items.push(...activeModsList(mods, t));
+  if (valid.vigor) items.push(t('生命 +{{n}}', { n: valid.vigor }));
+  items.push(...activeModsList(valid, t));
   return items;
 };
 
 // 属性来源：最大生命、开战力量与护体、闭关速度各由哪些来源加起来。数与来源都来自服务端(hero.sheet、hero.rate)，这里只
 // 负责写出来：祭炼标「佩戴」(换下法宝就没有)，丹药的药力标还管几场，没标的都是永久的；超过战斗上限的部分不生效，单独
 // 写一句。
-const StatSheet = ({
-  sheet,
-  rate,
-  hp,
-  mods,
-  beastMods,
-  relicBonuses,
-  equipSummary,
-  meridianSummary,
-  beastBondSummary,
-  tribulation,
-}) => {
+const StatSheet = (props) => {
+  const view = statAdvisorView(props);
+  const {
+    sheet,
+    relic_bonuses: relicBonuses,
+    equip_summary: eq,
+    meridian_summary: meridian,
+    beast_bonds: beastBond,
+  } = view;
+  const rate = props.rate ?? props.hero?.rate;
+  const hourly = Number.isFinite(rate) ? statAmount(Math.round(rate)) : 0;
   const { t } = useTranslation();
-  const dungeonText = useDungeonText();
+  const relicNames = React.useMemo(() => getRelicText(t), [t]);
   const names = getStatPartNames(t);
   const elementNames = getEquipElementText(t);
   const setNames = getEquipSetNames(t);
-  const beastChips = formatModChips(beastMods, t);
-  const eq = equipSummary || sheet?.equip || null;
+  const beastChips = formatModChips(activeStatBeast(view)?.mods, t);
   const equipChips = formatModChips(eq?.total_mods, t);
-  const equippedCount = eq?.equipped ? Object.keys(eq.equipped).length : 0;
-  const activeSets = eq?.sets || [];
-  const meridian = meridianSummary || sheet?.meridian || null;
+  const { worn: equippedCount, sets: activeSets } = statEquipment(eq);
   const meridianChips = formatModChips(meridian?.mods, t);
-  if (meridian?.beast_pct > 0) {
+  const maxLevels = MERIDIAN_IDS.length * MAX_MERIDIAN_LEVEL;
+  const totalLevels = Math.min(maxLevels, statAmount(meridian?.total_levels));
+  if (statAmount(meridian?.beast_pct)) {
     meridianChips.push(t('出战灵兽力道 +{{n}}%', { n: meridian.beast_pct }));
   }
-  if (meridian?.cultivate_pct > 0) {
+  if (statAmount(meridian?.cultivate_pct)) {
     meridianChips.push(t('自然闭关 +{{n}}%', { n: meridian.cultivate_pct }));
   }
-  if (meridian?.forge_luck_pct > 0) {
+  if (statAmount(meridian?.forge_luck_pct)) {
     meridianChips.push(
       t('锻造高品福缘 +{{n}}%', { n: meridian.forge_luck_pct }),
     );
   }
-  const beastBond = beastBondSummary || sheet?.beast_bond || null;
   const beastBondChips = formatModChips(beastBond?.mods, t);
-  if (beastBond?.power_pct > 0) {
+  const activeBonds = Array.isArray(beastBond?.active_ids)
+    ? new Set(
+        beastBond.active_ids
+          .slice(0, COMBAT_BONDS.length)
+          .filter((id) => COMBAT_BONDS.includes(id)),
+      ).size
+    : 0;
+  if (statAmount(beastBond?.power_pct)) {
     beastBondChips.push(t('灵兽灵技威力 +{{n}}%', { n: beastBond.power_pct }));
   }
-  const activeRelics = (relicBonuses || []).filter((item) => {
+  const activeRelics = (
+    Array.isArray(relicBonuses) ? relicBonuses.slice(0, MAX_STAT_RELICS) : []
+  ).filter((item) => {
+    if (typeof item?.id !== 'string' || !item.id) return false;
     const modItems = formatModChips(item.mods, t);
     return (
-      modItems.length > 0 || item.hp > 0 || item.block > 0 || item.strength > 0
+      modItems.length > 0 ||
+      statAmount(item.hp) ||
+      statAmount(item.block) ||
+      statAmount(item.strength)
     );
   });
-  const seals = tribulation?.trials.filter((trial) => trial.seal).length || 0;
+  const seals = statTrials(view).filter((trial) => trial.seal).length;
   const rows = [
-    { key: 'hp', label: t('修行生命'), parts: sheet.hp, cap: sheet.hp_cap },
-    {
-      key: 'strength',
-      label: t('修行力量'),
-      parts: sheet.strength,
-      cap: sheet.strength_cap,
-    },
-    {
-      key: 'block',
-      label: t('修行护体'),
-      parts: sheet.block,
-      cap: sheet.block_cap,
-    },
+    { key: 'hp', label: t('修行生命') },
+    { key: 'strength', label: t('修行力量') },
+    { key: 'block', label: t('修行护体') },
   ];
-  const pace = Object.fromEntries(sheet.rate.map((part) => [part.key, part.n]));
+  const pace = {
+    base: '—',
+    realm: '—',
+    array: '—',
+    quiet: '—',
+    ...Object.fromEntries(
+      statParts(sheet, 'rate').map((part) => [part.key, part.n]),
+    ),
+  };
   if (pace.meridian_resonance > 0) {
     pace.meridian = (pace.meridian ?? 0) + pace.meridian_resonance;
     meridianChips.push(
@@ -112,44 +152,51 @@ const StatSheet = ({
         <dt>{t('斗法基础')}</dt>
         <dd className='jn-sheet-parts jn-sheet-span'>
           <span>
-            {t('生命 {{hp}} · 伤害 +{{damage}}% · 护心 {{ward}} 次', {
-              hp,
-              damage: mods.damage || 0,
-              ward: mods.ward || 0,
-            })}
+            {t(
+              '生命 {{hp}} · 伤害 +{{damage}}% · 护心 {{ward}} 次',
+              fightPreview(view),
+            )}
           </span>
           <span className='jn-muted'>
             {t(
               '下面是修行来源原值，折算为斗法加成；本场丹符、随行弟子与灵兽另计。',
             )}
           </span>
+          <StatAdvisorPanel {...view} />
         </dd>
       </div>
-      {rows.map((row) => {
-        const sum = row.parts.reduce((total, part) => total + part.n, 0);
+      {rows.map(({ key, label }) => {
+        const { parts, buff, row } = cultivationStat(view, key);
         return (
           <div key={row.key} className='jn-sheet-row'>
-            <dt>{row.label}</dt>
-            <dd className='jn-sheet-total'>{Math.min(sum, row.cap)}</dd>
+            <dt>{label}</dt>
+            <dd className='jn-sheet-total'>
+              {row.value}
+              {buff > 0 && (
+                <span title={t('games.wendao.statAdvisor.buff')}> +{buff}</span>
+              )}
+            </dd>
             <dd className='jn-sheet-parts'>
-              {row.parts
+              {parts
                 .filter((part) => part.n > 0)
                 .map((part) => (
                   <span key={part.key} className='jn-sheet-part'>
                     {names[part.key]} {part.key === 'class' ? '' : '+'}
                     {part.n}
                     {part.key === 'refine' && <em>{t('戴着才有')}</em>}
-                    {part.left > 0 && (
+                    {statAmount(part.left) > 0 && (
                       <em>{t('还管 {{n}} 场', { n: part.left })}</em>
                     )}
                   </span>
                 ))}
-              {sum === 0 && <span className='jn-sheet-part'>—</span>}
-              {sum > row.cap && (
+              {!parts.some((part) => part.n > 0) && (
+                <span className='jn-sheet-part'>—</span>
+              )}
+              {row.overflow > 0 && (
                 <span className='jn-sheet-cap'>
                   {t('上限 {{cap}}，多出的 {{n}} 不生效', {
                     cap: row.cap,
-                    n: sum - row.cap,
+                    n: row.overflow,
                   })}
                 </span>
               )}
@@ -160,7 +207,7 @@ const StatSheet = ({
       <div className='jn-sheet-row'>
         <dt>{t('闭关')}</dt>
         <dd className='jn-sheet-total'>
-          {t('{{n}}/时', { n: formatAmount(Math.round(rate)) })}
+          {t('{{n}}/时', { n: formatAmount(hourly) })}
         </dd>
         <dd className='jn-sheet-parts'>
           <span className='jn-sheet-part'>
@@ -208,7 +255,7 @@ const StatSheet = ({
                       },
                     )}
           </span>
-          {sheet.meditation_pct > 0 && (
+          {statAmount(sheet?.meditation_pct) > 0 && (
             <span className='jn-sheet-part'>
               {t('基础闭关公式 × (1 + 灵脉 {{pct}}%)', {
                 pct: sheet.meditation_pct,
@@ -227,7 +274,9 @@ const StatSheet = ({
               <span className='jn-sheet-bonus-tag'>
                 <Hammer size={12} aria-hidden />
                 {t('已穿戴 {{n}} / 4 件', { n: equippedCount })}
-                {eq?.score > 0 ? ` · ${t('评分 {{n}}', { n: eq.score })}` : ''}
+                {statAmount(eq?.score)
+                  ? ` · ${t('评分 {{n}}', { n: eq.score })}`
+                  : ''}
                 {equipChips.length > 0 ? `：${equipChips.join(' · ')}` : ''}
               </span>
               {activeSets.map((setBonus) => (
@@ -250,13 +299,13 @@ const StatSheet = ({
           <dt>{t('wendao.tribulation.seals', { n: seals })}</dt>
           <dd className='jn-sheet-parts jn-sheet-span'>
             {t('wendao.tribulation.bonus', {
-              hp: seals * tribulation.seal_hp,
-              damage: seals * tribulation.seal_damage,
+              hp: seals * SEAL_HP,
+              damage: seals * SEAL_DAMAGE,
             })}
           </dd>
         </div>
       )}
-      {meridian && meridian.total_levels > 0 && (
+      {totalLevels > 0 && (
         <div className='jn-sheet-row' data-testid='stat-sheet-meridian'>
           <dt>{t('奇经八脉')}</dt>
           <dd className='jn-sheet-parts jn-sheet-span'>
@@ -264,8 +313,8 @@ const StatSheet = ({
               <span className='jn-sheet-bonus-tag'>
                 <Sparkles size={12} aria-hidden />
                 {t('已贯通 {{n}} / {{max}} 重', {
-                  n: meridian.total_levels,
-                  max: meridian.max_levels || 24,
+                  n: totalLevels,
+                  max: maxLevels,
                 })}
                 {meridianChips.length > 0
                   ? `：${meridianChips.join(' · ')}`
@@ -275,27 +324,25 @@ const StatSheet = ({
           </dd>
         </div>
       )}
-      {beastBond &&
-        ((beastBond.active_ids?.length || 0) > 0 ||
-          beastBondChips.length > 0) && (
-          <div className='jn-sheet-row' data-testid='stat-sheet-beast-bond'>
-            <dt>{t('万灵羁绊')}</dt>
-            <dd className='jn-sheet-parts jn-sheet-span'>
-              <div className='jn-sheet-bonuses'>
-                <span className='jn-sheet-bonus-tag'>
-                  <PawPrint size={12} aria-hidden />
-                  {t('已激活 {{n}} / {{max}} 项', {
-                    n: beastBond.active_ids?.length || 0,
-                    max: beastBond.bonds?.length || 4,
-                  })}
-                  {beastBondChips.length > 0
-                    ? `：${beastBondChips.join(' · ')}`
-                    : ''}
-                </span>
-              </div>
-            </dd>
-          </div>
-        )}
+      {(activeBonds > 0 || beastBondChips.length > 0) && (
+        <div className='jn-sheet-row' data-testid='stat-sheet-beast-bond'>
+          <dt>{t('万灵羁绊')}</dt>
+          <dd className='jn-sheet-parts jn-sheet-span'>
+            <div className='jn-sheet-bonuses'>
+              <span className='jn-sheet-bonus-tag'>
+                <PawPrint size={12} aria-hidden />
+                {t('已激活 {{n}} / {{max}} 项', {
+                  n: activeBonds,
+                  max: COMBAT_BONDS.length,
+                })}
+                {beastBondChips.length > 0
+                  ? `：${beastBondChips.join(' · ')}`
+                  : ''}
+              </span>
+            </div>
+          </dd>
+        </div>
+      )}
       {(beastChips.length > 0 || activeRelics.length > 0) && (
         <div className='jn-sheet-row'>
           <dt>{t('额外被动')}</dt>
@@ -308,20 +355,19 @@ const StatSheet = ({
                 </span>
               )}
               {activeRelics.map((relic) => {
-                const relicName =
-                  dungeonText.relics[relic.id]?.name || relic.id;
+                const relicName = relicNames[relic.id]?.name || relic.id;
                 const parts = formatModChips(relic.mods, t);
-                if (relic.hp > 0)
+                if (statAmount(relic.hp))
                   parts.push(t('修行生命 +{{n}}', { n: relic.hp }));
-                if (relic.block > 0)
+                if (statAmount(relic.block))
                   parts.push(t('修行护体 +{{n}}', { n: relic.block }));
-                if (relic.strength > 0)
+                if (statAmount(relic.strength))
                   parts.push(t('修行力量 +{{n}}', { n: relic.strength }));
                 return (
                   <span key={relic.id} className='jn-sheet-bonus-tag'>
                     <Gem size={12} aria-hidden />
                     {relicName}
-                    {relic.level > 0 ? `+${relic.level}` : ''}：
+                    {statAmount(relic.level) ? `+${relic.level}` : ''}：
                     {parts.join(' · ')}
                   </span>
                 );
@@ -334,4 +380,4 @@ const StatSheet = ({
   );
 };
 
-export default StatSheet;
+export default React.memo(StatSheet);

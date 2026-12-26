@@ -45,6 +45,9 @@ import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
 import CollectionAdvisorPanel from './journey/CollectionAdvisorPanel';
 import * as collectionAdvisor from './journey/collection_advisor';
+import StatAdvisorPanel from './journey/StatAdvisorPanel';
+import StatSheet from './journey/StatSheet';
+import * as statAdvisor from './journey/stat_advisor';
 import GearAdvisorPanel from './journey/GearAdvisorPanel';
 import * as gearAdvisor from './journey/gear_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
@@ -3766,6 +3769,81 @@ test('珍宝阁顾问折叠不派生，展开后时钟心跳零重绘，图鉴�
     act(() => tree.update(page(true)));
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('属性顾问折叠时零派生，展开后忽略心跳，属性、来源与境界分别刷新一次', () => {
+  const clock = testClock();
+  const render = spyOn(StatAdvisorPanel, 'type');
+  const derive = spyOn(statAdvisor, 'deriveStatAdvisor');
+  const hero = {
+    realm: 0,
+    sheet: { hp: [{ key: 'layer', n: 5 }] },
+    fight_mods: { vigor: 5 },
+    tribulation: { trials: [{ seal: {} }] },
+  };
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <StatSheet hero={{ ...snapshot, now, exp: now, rate: now }} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(hero));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'stat-advisor-' + id });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledTimes(1);
+    act(() => byId('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = byId('report').props;
+    render.mockClear();
+    for (let i = 2; i <= 4; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + i),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    const changed = { ...hero, fight_mods: { vigor: 20, damage: 2 } };
+    act(() => tree.update(page(changed)));
+    expect(byId('report').findByType('b').children).toEqual(['28']);
+    expect(derive).toHaveBeenCalledTimes(2);
+    const parts = { ...changed, sheet: { hp: [{ key: 'spring', n: 5 }] } };
+    act(() => tree.update(page(parts)));
+    expect(
+      byId('report').findByProps({ 'data-source': 'spring' }),
+    ).toBeTruthy();
+    expect(derive).toHaveBeenCalledTimes(3);
+    act(() => tree.update(page({ ...parts, realm: 1 })));
+    expect(byId('report').findByProps({ 'data-source': 'seals' })).toBeTruthy();
+    expect(derive).toHaveBeenCalledTimes(4);
+    expect(render).toHaveBeenCalledTimes(3);
+    act(() => byId('toggle').props.onClick());
+    act(() => tree.update(page(hero)));
+    expect(derive).toHaveBeenCalledTimes(4);
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

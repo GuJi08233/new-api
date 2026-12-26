@@ -1,0 +1,233 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-stat-advisor {
+  --sa-jade: #155047;
+  --sa-gold: #754407;
+  --sa-stage: #173c38;
+  --sa-trim: #f4cf82;
+  contain: layout style;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 5px;
+  border: 1px solid var(--wd-gold);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+body[theme-mode='dark'] .jn-stat-advisor,
+html.dark .jn-stat-advisor {
+  --sa-jade: #97dbc1;
+  --sa-gold: #f4cf82;
+  --sa-stage: #102c2b;
+}
+
+.jn-stat-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  padding: 11px 12px;
+  border-radius: inherit;
+  background: var(--sa-stage);
+  color: var(--sa-trim);
+  font: 700 16px/1.45 var(--wd-serif);
+  white-space: normal;
+  text-align: start;
+  cursor: pointer;
+}
+
+.jn-stat-advisor button:focus-visible {
+  outline: 2px solid var(--sa-trim);
+  outline-offset: -4px;
+}
+
+.jn-stat-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+
+.jn-stat-advisor button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.jn-stat-advisor button[aria-expanded='true'] {
+  border-radius: 11px 11px 0 0;
+}
+
+.jn-stat-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-stat-advisor button svg {
+    transition: none;
+  }
+}
+
+.jn-stat-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 7px;
+}
+
+.jn-stat-report section {
+  background: var(--wd-paper);
+  border-radius: 7px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.jn-stat-advisor :is(p, ul, ol, h4) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.jn-stat-report h4 {
+  color: var(--sa-jade);
+  font: 700 15px/1.45 var(--wd-serif);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.jn-stat-report h4 b {
+  color: var(--sa-gold);
+  font-size: 20px;
+}
+
+.jn-stat-report :is(ol, ul, p, ul + h4) {
+  margin-top: 7px;
+}
+
+.jn-stat-report ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+
+.jn-stat-report ol li::marker,
+.jn-stat-report .jn-sa-accent,
+.jn-stat-report .is-capped small {
+  color: var(--sa-gold);
+  font-weight: 700;
+}
+
+.jn-stat-report li + li {
+  margin-top: 5px;
+}
+
+.jn-sa-sources li,
+.jn-sa-stats li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.jn-sa-sources i {
+  width: 100%;
+  border-radius: 3px;
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--sa-jade) var(--share),
+    var(--wd-line) var(--share)
+  );
+}
+
+.jn-sa-stats li {
+  padding-block: 4px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.jn-sa-stats small {
+  font-size: 12px;
+  color: var(--sa-jade);
+  margin-inline-start: auto;
+}
+
+.jn-sa-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jn-sa-elements li,
+.jn-sa-elements li + li {
+  margin: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+.jn-sa-elements .is-active {
+  border-color: var(--wd-gold);
+  color: var(--sa-gold);
+  font-weight: 700;
+}
+
+.jn-sa-core {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.jn-sa-core li,
+.jn-sa-core li + li {
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 7px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+}
+
+.jn-sa-core li.is-capped {
+  border-color: var(--wd-gold);
+}
+
+.jn-sa-core :is(strong, span, small) {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+.jn-sa-core span {
+  margin-top: auto;
+  font-weight: 600;
+  color: var(--sa-jade);
+}

@@ -11651,3 +11651,88 @@ test('Train Tracks localizes its rules, clues, controls and recovery in seven la
     }
   }
 });
+
+test('R29-DW stat advisor keeps seven complete translations outside the protected game block', () => {
+  const prefix = 'games.wendao.statAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/StatAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = [
+    ...source.matchAll(/\bt\(\s*['"](games\.wendao\.statAdvisor\.\w+)['"]/g),
+  ]
+    .map((match) => match[1])
+    .sort();
+  const variables = {
+    beast: ['n'],
+    capTip: ['stats'],
+    focus: ['name', 'stat'],
+    gap: ['element', 'n'],
+    gearTip: ['n'],
+    layerTip: ['n'],
+    meridianTip: ['essence', 'gain', 'level', 'name', 'stone'],
+    overflow: ['n'],
+    room: ['n'],
+    sealTip: ['gain'],
+    set: ['element'],
+    temperTip: ['n'],
+    weak: ['names'],
+  };
+  expect(used).toHaveLength(34);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)).sort(), lang).toEqual(
+      used,
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of used) {
+      const name = key.slice(prefix.length);
+      const label = lang + ' · ' + name;
+      expect(all.indexOf(key), label).toBeGreaterThan(
+        all.indexOf(GAME_END_KEY),
+      );
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[name] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        if (name === 'meridianTip') {
+          const node = translation['wendao.meridianResonance.node.ren'];
+          expect(value.replace('{{name}}', node)).not.toContain('脈脈');
+        }
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[战顾问灵兽阶级练击护还显项获齐门优]/u,
+        );
+        if (
+          [
+            'title',
+            'method',
+            'meridianTip',
+            'focus',
+            'capTip',
+            'weak',
+          ].includes(name)
+        )
+          expect(text, label).toMatch(/\p{Script=Hiragana}/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[战顾问断属灵兽阶级练击护还余显项获齐门尽优顶额炼脉层满装备试剑台开关锁体药谐较临时认计数转]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});

@@ -211,6 +211,7 @@ let Collection;
 let DoufaPractice;
 let Fight;
 let Gear;
+let HeroCard;
 let Journey;
 let TowerPanel;
 let heroEventLines;
@@ -242,6 +243,7 @@ beforeAll(async () => {
   ({ default: DoufaPractice } = await import('../doufa'));
   ({ default: Fight } = await import('../doufa/Fight'));
   ({ default: Gear } = await import('./Gear'));
+  ({ default: HeroCard } = await import('./HeroCard'));
   ({ default: Journey } = await import('./index'));
   ({ default: TowerPanel } = await import('./TowerPanel'));
   ({ heroEventLines } = await import('./lines'));
@@ -562,6 +564,53 @@ function wrap(store, node, isActive = true) {
     </I18nextProvider>
   );
 }
+
+test('角色属性来源兼容精简快照，二次展开才显示战力诊断并读取当前境界', () => {
+  const store = makeStore();
+  const hero = store.heroState.hero;
+  const page = (snapshot) =>
+    wrap(store, <HeroCard hero={snapshot} elapsed={0} now={store.now} />);
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(hero));
+    });
+    const find = (id) =>
+      tree.root.findAllByProps({ 'data-testid': 'stat-advisor-' + id });
+    expect(find('panel')).toHaveLength(0);
+    act(() =>
+      tree.root.findByProps({ className: 'jn-hero-stats' }).props.onClick(),
+    );
+    expect(find('toggle')[0].props['aria-expanded']).toBe(false);
+    expect(find('report')).toHaveLength(0);
+    act(() => find('toggle')[0].props.onClick());
+    expect(find('report')).toHaveLength(1);
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/NaN|Infinity/);
+    act(() =>
+      tree.update(
+        page({
+          ...hero,
+          realm: 1,
+          sheet: { strength: [{ key: 'realm', n: 1 }] },
+          fight_mods: { damage: 5 },
+          tribulation: { trials: [{}] },
+        }),
+      ),
+    );
+    expect(
+      tree.root
+        .findByProps({ 'data-source': 'base' })
+        .findByType('strong')
+        .children.join(''),
+    ).toBe('20 · 100%');
+    expect(tree.root.findByProps({ 'data-advice': 'seals' })).toBeTruthy();
+    act(() => tree.update(page({ ...hero, sheet: undefined })));
+    expect(find('report')).toHaveLength(1);
+    expect(store.go).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
 
 describe('DoufaPractice', () => {
   const originalDocument = globalThis.document;
