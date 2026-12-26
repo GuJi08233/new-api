@@ -176,6 +176,13 @@ test.each([
     '.sc-tournament-advisor',
     'button',
   ],
+  [
+    'cave',
+    'FurnaceAdvisorPanel',
+    'furnace_advisor',
+    '.cv-furnace-advisor',
+    'button',
+  ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
@@ -243,7 +250,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor'].includes(name))
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -295,7 +302,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -454,6 +461,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/StepsAdvisorPanel.jsx',
     'wendao/journey/steps_advisor.js',
     'wendao/journey/steps_advisor.test.jsx',
+    'wendao/cave/FurnaceAdvisorPanel.jsx',
+    'wendao/cave/furnace_advisor.js',
+    'wendao/cave/furnace_advisor.test.jsx',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/gear_advisor.test.jsx',
@@ -794,6 +804,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_path_advisor.js',
     'sect/SectMarketAdvisorPanel.jsx',
     'sect/sect_market_advisor.js',
+    'wendao/cave/FurnaceAdvisorPanel.jsx',
+    'wendao/cave/furnace_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',

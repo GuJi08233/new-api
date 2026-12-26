@@ -26,6 +26,8 @@ import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, useWendaoNow } from './context';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
 import AlchemyCodexPanel from './cave/AlchemyCodexPanel';
+import FurnaceAdvisorPanel from './cave/FurnaceAdvisorPanel';
+import * as furnaceAdvisor from './cave/furnace_advisor';
 import BeastFormationCard from './cave/BeastFormationCard';
 import ForgeCodexPanel from './cave/ForgeCodexPanel';
 import { forgeView } from './cave/forge_codex';
@@ -3325,6 +3327,96 @@ test('道途顾问折叠不计算，展开后父级秒钟更新不重绘，切�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(book)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('丹炉顾问折叠零派生，展开后隔离心跳，只跟随开炉快照变化', () => {
+  const clock = testClock();
+  const render = spyOn(FurnaceAdvisorPanel, 'type');
+  const derive = spyOn(furnaceAdvisor, 'deriveFurnaceAdvisor');
+  const rules = {
+    fires: [{ key: 'steady', time_pct: 100, score: 0, explode: 0 }],
+    recipes: [
+      {
+        id: 'cuiti',
+        furnace: 1,
+        hours: 1,
+        graded: true,
+        cost: { stone: 80, herb: 160 },
+        yield: 2,
+        effect: [2, 3, 4],
+      },
+    ],
+    grade_mid: 70,
+    grade_high: 110,
+    furnace_score: 4,
+  };
+  function Parent({ herb, furnace, occupied }) {
+    const now = useWendaoNow();
+    const view = furnaceAdvisor.furnaceAdvisorView({
+      info: { elixir: rules, balance: now },
+      hero: {
+        now,
+        cave: { furnace, den: now },
+        realm: 0,
+        furnaces: occupied ? [{ end: now + 10 }] : [],
+        rate: now,
+      },
+      res: { stone: 160, herb },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <FurnaceAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (herb, furnace = 1, occupied = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent herb={herb} furnace={furnace} occupied={occupied} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(150));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'furnace-advisor-' + id });
+    clock.tick();
+    act(() => tree.update(page(159)));
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    expect(JSON.stringify(tree.toJSON())).toContain('1 short');
+    render.mockClear();
+    for (let sec = 2; sec <= 4; sec++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    act(() => tree.update(page(160)));
+    expect(tree.root.findByType('article').props['data-best']).toBe(true);
+    act(() => tree.update(page(160, 2)));
+    expect(JSON.stringify(tree.toJSON())).toContain('Low 62%');
+    act(() => tree.update(page(160, 2, true)));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.furnaceAdvisor.full'),
+    );
+    expect(render).toHaveBeenCalledTimes(3);
+    expect(derive).toHaveBeenCalledTimes(4);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

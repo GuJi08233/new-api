@@ -104,12 +104,14 @@ export function deriveAlchemyCodex({
 } = {}) {
   const level = amount(hero?.cave?.furnace);
   const baseQuality = furnaceBaseScore(hero, rules, bonuses);
-  const sources = (bonuses?.sources || []).map((source) => ({
-    key: source.key,
-    kind: source.kind,
-    current: amount(source.current),
-    next: amount(source.next),
-  }));
+  const sources = (Array.isArray(bonuses?.sources) ? bonuses.sources : [])
+    .filter(Boolean)
+    .map((source) => ({
+      key: source.key,
+      kind: source.kind,
+      current: amount(source.current),
+      next: amount(source.next),
+    }));
   if (!sources.some((source) => source.kind === 'quality')) {
     // 旧视图只有基准总分，不能据当前灵潮或卦象猜测已计入的分数。
     const room = Math.min(baseQuality, level * amount(rules.furnace_score));

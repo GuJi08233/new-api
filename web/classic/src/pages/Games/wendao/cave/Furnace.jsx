@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { Flame, Pill, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -31,10 +31,32 @@ import {
 import FurnaceArt from '../art/FurnaceArt';
 import { useWendaoConfirm } from '../confirm';
 import { useWendaoNow } from '../context';
-import { getElixirText, getFireText, getGradeNames, gradeOdds } from './text';
+import {
+  MAX_ELIXIR_STACK,
+  furnaceRules,
+  furnaceSlots,
+  getElixirText,
+  getFireText,
+  getGradeNames,
+  gradeOdds,
+} from './text';
+import { MAX_ROOM } from './cave_advisor';
 import { brewPreview, furnaceBaseScore } from './alchemy_codex';
 import AlchemyCodexPanel from './AlchemyCodexPanel';
+import FurnaceAdvisorPanel from './FurnaceAdvisorPanel';
+import { furnaceAdvisorView } from './furnace_advisor';
 import PillRefineCard from './PillRefineCard';
+
+const validCount = (n) => Number.isSafeInteger(n) && n > 0;
+const hasDose = (n) => validCount(n) && n <= MAX_ELIXIR_STACK;
+const hasEffect = (recipe) =>
+  Array.isArray(recipe.effect) &&
+  recipe.effect.length === 3 &&
+  recipe.effect.every(validCount) &&
+  (!['jingang', 'longhu'].includes(recipe.id) ||
+    (Array.isArray(recipe.battles) &&
+      recipe.battles.length === 3 &&
+      recipe.battles.every(validCount)));
 
 // 品质的几率写成"上品 30% · 中品 45% · 下品 25%"。
 const Odds = ({ score, rules }) => {
@@ -143,8 +165,8 @@ const BrewCard = ({ claim, index, now: nowProp, rules, text, busy, act }) => {
 // 丹室：正在炼的几炉、丹方(选火候开炉)与炼好的丹(服用)。
 const Furnace = ({
   info,
-  hero,
-  claims,
+  hero = {},
+  claims = {},
   res,
   rare,
   now: nowProp,
@@ -155,22 +177,40 @@ const Furnace = ({
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const sectText = useSectText();
-  const rules = info.elixir;
+  const rules = useMemo(() => furnaceRules(info?.elixir), [info?.elixir]);
   const text = getElixirText(t, hero, rules.golden_max);
   const grades = getGradeNames(t);
   const fires = getFireText(t);
   const [fire, setFire] = useState('steady');
   const [selectedRecipe, setSelectedRecipe] = useState('');
-  const level = hero.cave.furnace || 0;
+  const rawLevel = hero.cave?.furnace;
+  const level = validCount(rawLevel) && rawLevel <= MAX_ROOM ? rawLevel : 0;
   const levelScore = rules.furnace_score * level;
   const baseScore = furnaceBaseScore(hero, rules);
-  const free = hero.furnace_slots - hero.furnaces.length;
+  const slots = furnaceSlots(level, rules, hero.furnace_slots);
+  const advisorView = furnaceAdvisorView({
+    info,
+    hero,
+    res,
+    rare,
+    fire,
+    qiCooling,
+  });
+  const { occupied } = advisorView;
+  const free = occupied == null ? 0 : Math.max(0, slots - occupied);
   const fireSpec = rules.fires.find((f) => f.key === fire);
-  const owned = rules.recipes.filter((r) =>
-    (hero.elixirs[r.id] || []).some((n) => n > 0),
+  const owned = rules.recipes.filter(
+    (r) =>
+      Array.isArray(hero.elixirs?.[r.id]) &&
+      [0, 1, 2].some((i) => hasDose(hero.elixirs[r.id][i])),
   );
-  const buffs = Object.entries(hero.buffs);
-  const { brews, readyCount, uncertain } = claims;
+  const buffs = Object.entries(hero.buffs ?? {}).filter(
+    ([id, buff]) =>
+      (id === 'jingang' || id === 'longhu') &&
+      validCount(buff?.left) &&
+      validCount(buff.power),
+  );
+  const { brews = [], readyCount, uncertain } = claims;
   const selectCodexRecipe = useCallback((recipeId, nextFire) => {
     setSelectedRecipe(recipeId);
     if (nextFire) setFire(nextFire);
@@ -207,6 +247,8 @@ const Furnace = ({
   };
 
   const elixirBlockLabel = (recipe) => {
+    if (hero.buffs?.[recipe.id]?.left > 0 && !hasEffect(recipe))
+      return t('games.wendao.furnaceAdvisor.incomplete');
     if (recipe.id === 'cuiti' && hero.tempered >= hero.temper_cap)
       return t('已达上限');
     if (recipe.id === 'jiuzhuan' && hero.golden >= rules.golden_max)
@@ -224,8 +266,8 @@ const Furnace = ({
         <span>
           {t('丹室 {{n}} 级 · 丹炉 {{used}} / {{slots}}', {
             n: level,
-            used: hero.furnaces.length,
-            slots: hero.furnace_slots,
+            used: occupied ?? '—',
+            slots,
           })}
         </span>
         <span>
@@ -237,7 +279,10 @@ const Furnace = ({
           })}
         </span>
       </div>
-      {hero.pill_refine && <PillRefineCard view={hero.pill_refine} busy={busy} act={act} />}
+      <FurnaceAdvisorPanel {...advisorView} />
+      {hero.pill_refine && (
+        <PillRefineCard view={hero.pill_refine} busy={busy} act={act} />
+      )}
       {buffs.length > 0 && (
         <div className='cv-buffs'>
           {buffs.map(([id, buff]) => (
@@ -280,19 +325,22 @@ const Furnace = ({
             </div>
           )}
           <div className='cv-brews'>
-            {brews.map((claim, index) => (
-              <BrewCard
-                key={`${claim.brew.recipe}-${claim.brew.start}`}
-                claim={claim}
-                index={index}
-                now={nowProp}
-                rules={rules}
-                text={text}
-                busy={busy}
-                act={act}
-              />
-            ))}
-            {Array.from({ length: Math.max(free, 0) }, (_, i) => (
+            {brews.map(
+              (claim, index) =>
+                claim?.recipe && (
+                  <BrewCard
+                    key={`${claim.brew.recipe}-${claim.brew.start}-${index}`}
+                    claim={claim}
+                    index={index}
+                    now={nowProp}
+                    rules={rules}
+                    text={text}
+                    busy={busy}
+                    act={act}
+                  />
+                ),
+            )}
+            {Array.from({ length: free }, (_, i) => (
               <div key={`free-${i}`} className='cv-brew is-free'>
                 <FurnaceArt idle />
                 <p className='cv-room-desc'>
@@ -329,8 +377,8 @@ const Furnace = ({
           </button>
         ))}
         <span className='cv-room-desc'>
-          {fires[fire].desc}
-          {fireSpec.explode > 0 &&
+          {fireSpec && fires[fire].desc}
+          {fireSpec?.explode > 0 &&
             t('（炸炉 {{n}}%）', { n: fireSpec.explode })}
         </span>
       </div>
@@ -346,12 +394,12 @@ const Furnace = ({
       </p>
       <div className='cv-relics'>
         {rules.recipes.map((recipe) => {
-          const locked = level < recipe.furnace;
+          const locked = !validCount(recipe.furnace) || level < recipe.furnace;
           const { score, mastery, seconds } = brewPreview(
             hero,
             rules,
             recipe,
-            fireSpec,
+            fireSpec ?? {},
             baseScore,
           );
           const shortRare =
@@ -373,7 +421,9 @@ const Furnace = ({
                 </span>
               </div>
               <p className='cv-room-desc'>
-                {text[recipe.id].desc(recipe.effect, recipe.battles)}
+                {hasEffect(recipe)
+                  ? text[recipe.id].desc(recipe.effect, recipe.battles)
+                  : t('games.wendao.furnaceAdvisor.incomplete')}
               </p>
               {locked ? (
                 <span className='jn-muted'>
@@ -381,7 +431,9 @@ const Furnace = ({
                 </span>
               ) : (
                 <>
-                  {recipe.graded && <Odds score={score} rules={rules} />}
+                  {fireSpec && recipe.graded && (
+                    <Odds score={score} rules={rules} />
+                  )}
                   <div className='cv-room-foot'>
                     <span className='cv-cost-line'>
                       <CostChips cost={recipe.cost} have={res} />
@@ -394,7 +446,7 @@ const Furnace = ({
                         </span>
                       )}
                       <span className='cv-chance'>
-                        {formatLeft(seconds, t)}
+                        {fireSpec && formatLeft(seconds, t)}
                       </span>
                     </span>
                     <Button
@@ -402,6 +454,8 @@ const Furnace = ({
                       theme='solid'
                       disabled={
                         busy ||
+                        !fireSpec ||
+                        !recipe.cost ||
                         free <= 0 ||
                         shortRare ||
                         !canAfford(recipe.cost, res)
@@ -437,7 +491,7 @@ const Furnace = ({
           {owned.map((recipe) => {
             const blocked = elixirBlockLabel(recipe);
             return [2, 1, 0]
-              .filter((grade) => hero.elixirs[recipe.id][grade] > 0)
+              .filter((grade) => hasDose(hero.elixirs[recipe.id][grade]))
               .map((grade) => (
                 <div key={`${recipe.id}-${grade}`} className='cv-bag-item'>
                   <span className={`cv-grade is-g${grade}`}>

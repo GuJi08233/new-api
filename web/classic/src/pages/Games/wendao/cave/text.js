@@ -52,6 +52,19 @@ export const getRoomText = (t) => ({
   },
 });
 
+// pkg/wendao/elixir.go FurnaceSlots. Never allocate placeholders from an
+// unbounded snapshot value. Older snapshots may omit the slot table.
+export const MAX_FURNACES = 3;
+export const MAX_ELIXIR_STACK = 99;
+export function furnaceSlots(level, rules, reported) {
+  if (!Number.isSafeInteger(level) || level < 1) return 0;
+  const slots = reported ?? rules?.slots?.[level];
+  if (slots == null) return level >= 9 ? MAX_FURNACES : level >= 5 ? 2 : 1;
+  return Number.isSafeInteger(slots) && slots > 0 && slots <= MAX_FURNACES
+    ? slots
+    : 0;
+}
+
 // roomEffect 是一间屋子在 level 级的效果，写成一句短话；0 级是还没建。
 export function roomEffect(t, info, room, level) {
   const cave = info?.cave ?? {};
@@ -65,15 +78,6 @@ export function roomEffect(t, info, room, level) {
       : 10;
   const quietPct = safeValue(cave.quiet_pct, 6);
   const springHP = safeValue(cave.spring_hp, 3);
-  const furnaceSlots =
-    Number.isSafeInteger(info?.elixir?.slots?.[level]) &&
-    info.elixir.slots[level] >= 0
-      ? info.elixir.slots[level]
-      : level >= 9
-        ? 3
-        : level >= 5
-          ? 2
-          : 1;
   const furnaceScore = safeValue(info?.elixir?.furnace_score, 4);
   const beastSlots =
     Number.isSafeInteger(info?.beast?.slots?.[level]) &&
@@ -92,7 +96,7 @@ export function roomEffect(t, info, room, level) {
       return t('最大生命 +{{n}}', { n: springHP * level });
     case 'furnace':
       return t('丹炉 {{n}} 座 · 品质 +{{s}}', {
-        n: furnaceSlots,
+        n: furnaceSlots(level, info?.elixir),
         s: furnaceScore * level,
       });
     case 'forge':
@@ -145,6 +149,27 @@ export function refineEffect(t, rules, kind, level) {
     default:
       return t('最大生命 +{{n}}', { n: rules.hp * level });
   }
+}
+
+// Only these entries from elixir.go have a description and effect in the UI.
+const ELIXIR_IDS = ['cuiti', 'jingang', 'longhu', 'wudao', 'jiuzhuan'];
+const FIRE_KEYS = ['gentle', 'steady', 'fierce'];
+
+export function furnaceRules(rules) {
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules)) {
+    return { recipes: [], fires: [] };
+  }
+  const recipes = Array.isArray(rules?.recipes)
+    ? rules.recipes
+        .slice(0, ELIXIR_IDS.length)
+        .filter((r) => ELIXIR_IDS.includes(r?.id))
+    : [];
+  const fires = Array.isArray(rules?.fires)
+    ? rules.fires
+        .slice(0, FIRE_KEYS.length)
+        .filter((f) => FIRE_KEYS.includes(f?.key))
+    : [];
+  return { ...rules, recipes, fires };
 }
 
 // 丹室的丹：名字与说明(按下品、中品、上品的药力)。标识与 pkg/wendao/elixir.go 一致。
@@ -215,31 +240,42 @@ export function gradeOdds(score, rules) {
 
 // 单收只看当前库存。批收时同一丹方共用余量，随机品级可能让后面的炉子放不下。
 export function furnaceClaims(hero, rules, now) {
-  const maxStack = rules?.max_stack ?? 99;
+  const maxStack = rules?.max_stack ?? MAX_ELIXIR_STACK;
   const planned = new Map();
   let readyCount = 0;
   let uncertain = false;
-  const brews = (hero.furnaces || []).map((brew) => {
-    const recipe = rules?.recipes?.find((r) => r.id === brew.recipe);
+  const furnaces = Array.isArray(hero?.furnaces)
+    ? hero.furnaces.slice(0, MAX_FURNACES)
+    : [];
+  if (!furnaces.length) return { brews: [], readyCount, uncertain };
+  const { recipes, fires } = furnaceRules(rules);
+  const brews = furnaces.map((brew) => {
+    // Keep the server index for collect/stoke even if an earlier entry is missing.
+    if (!brew) return { brew, canStoke: false, blocked: [] };
+    const recipe = recipes.find((r) => r.id === brew.recipe);
     const canStoke =
-      !brew.stoked && now >= brew.stoke_from && now <= brew.stoke_to;
+      !!recipe &&
+      !brew.stoked &&
+      now >= brew.stoke_from &&
+      now <= brew.stoke_to;
     const claim = { brew, recipe, canStoke, blocked: [] };
     // 已开炉的分数含当日灵潮和开炉快照。旧数据缺分时，概率展示和丹囊容量判断共用同一估算。
     if (recipe?.graded && brew.score == null) {
-      const fire = rules.fires.find((f) => f.key === brew.fire);
-      const mastery = hero.mastery?.[brew.recipe] || 0;
+      const fire = fires.find((f) => f.key === brew.fire);
+      const mastery = Math.max(0, hero.mastery?.[brew.recipe] || 0);
       const score =
-        rules.furnace_score * (hero.cave?.furnace || 0) +
+        (rules.furnace_score ?? 0) * (hero.cave?.furnace || 0) +
         (fire?.score ?? 0) +
-        rules.mastery_score * Math.min(mastery, rules.mastery_max) +
-        (brew.stoked ? rules.stoke_bonus : 0) +
+        (rules.mastery_score ?? 0) * Math.min(mastery, rules.mastery_max ?? 0) +
+        (brew.stoked ? (rules.stoke_bonus ?? 0) : 0) +
         (brew.array_score ?? 0) +
         (brew.manual_quality ?? 0);
       claim.brew = { ...brew, score };
     }
     if (now < brew.end || !recipe) return claim;
 
-    const stock = hero.elixirs[recipe.id] || [0, 0, 0];
+    const bag = hero.elixirs?.[recipe.id];
+    const stock = [0, 1, 2].map((i) => bag?.[i] ?? 0);
     const odds = recipe.graded
       ? gradeOdds(claim.brew.score, rules)
       : [0, 0, 100];

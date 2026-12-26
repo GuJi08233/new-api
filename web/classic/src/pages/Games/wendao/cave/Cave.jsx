@@ -58,6 +58,7 @@ import SpiritTree from './SpiritTree';
 import FortuneTreeCard from './FortuneTreeCard';
 import SpiritTreeDewCard from '../world/SpiritTreeDewCard';
 import {
+  MAX_FURNACES,
   furnaceClaims,
   getCaveThemeMeta,
   getRoomText,
@@ -590,15 +591,17 @@ const Cave = ({
   // 非倒计时视图只需在丹药可收、添火窗口或引兽冷却变化时更新角标。
   const deadlines = useMemo(() => {
     const times = [hero.lure_ready || 0];
-    for (const brew of hero.furnaces || []) {
+    if (!Array.isArray(hero.furnaces)) return times;
+    for (const brew of hero.furnaces.slice(0, MAX_FURNACES)) {
+      if (!brew) continue;
       times.push(brew.end, brew.stoke_from, brew.stoke_to + 1);
     }
     return times;
   }, [hero.furnaces, hero.lure_ready]);
   const now = useWendaoDeadline(deadlines, nowProp);
   const claims = useMemo(
-    () => furnaceClaims(hero, info.elixir, now),
-    [hero, info.elixir, now],
+    () => furnaceClaims(hero, info?.elixir, now),
+    [hero, info?.elixir, now],
   );
   const furnaceAlertCount =
     claims.readyCount + claims.brews.filter(({ canStoke }) => canStoke).length;

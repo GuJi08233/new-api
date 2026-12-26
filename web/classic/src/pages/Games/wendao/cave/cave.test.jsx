@@ -206,7 +206,11 @@ beforeAll(async () => {
   await i18n.init({
     lng: 'zh-CN',
     fallbackLng: 'zh-CN',
-    resources: { 'zh-CN': { translation: {} } },
+    resources: {
+      'zh-CN': {
+        translation: { 'games.wendao.furnaceAdvisor.fire': '{{fire}} · {{n}}%' },
+      },
+    },
     interpolation: { escapeValue: false },
   });
   ({ DungeonTextProvider } = await import('../../dungeon/parts'));
@@ -1642,6 +1646,128 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     expect(latest).toHaveBeenCalledWith('refine_beast_aptitude', { beast: 1 });
   });
 
+  test('丹炉顾问跟随图录火候，切换清单不提交操作，原开炉参数不变', async () => {
+    const actFn = mock();
+    const hero = { ...makeHero(), furnaces: [], buffs: {} };
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={makeCaveInfo()}
+            hero={hero}
+            res={{ herb: 80 }}
+            act={actFn}
+            focus={{ view: 'furnace' }}
+          />,
+        ),
+      );
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    const toggle = byId('furnace-advisor-toggle');
+    expect(toggle.props['aria-expanded']).toBe(false);
+    await act(async () => toggle.props.onClick());
+    const report = byId('furnace-advisor-report');
+    expect(textOf(report)).toContain('wendao.alchemyCodex.fire.steady · 100%');
+    await act(async () => byId('alchemy-codex-fire-fierce').props.onClick());
+    expect(textOf(report)).toContain('wendao.alchemyCodex.fire.fierce · 85%');
+    await act(async () => report.findAllByType('button')[1].props.onClick());
+    expect(report.findByType('article').props['data-recipe']).toBe('jingang');
+    expect(actFn).not.toHaveBeenCalled();
+    const brew = byId('furnace-recipe-jingang').findByType('button');
+    expect(brew.props.disabled).toBeFalsy();
+    await act(async () => brew.props.onClick());
+    expect(actFn).toHaveBeenCalledTimes(1);
+    expect(actFn).toHaveBeenCalledWith('brew', {
+      item: 'jingang',
+      fire: 'fierce',
+    });
+  });
+
+  test('精简丹室缺少规则、库存或包含未知丹方时可展开，恢复后仍可开炉', async () => {
+    const info = makeCaveInfo();
+    const { elixir } = info;
+    const actFn = mock();
+    const page = (rules, fields) =>
+      wrap(
+        <Cave
+          info={{ ...info, elixir: rules }}
+          hero={{ cave: { furnace: 2 }, ...fields }}
+          res={{ herb: 80 }}
+          act={actFn}
+          focus={{ view: 'furnace' }}
+        />,
+      );
+    await act(async () => {
+      rendered = create(page(undefined));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    await act(async () => byId('furnace-advisor-toggle').props.onClick());
+    expect(textOf(rendered.root)).toContain(
+      'games.wendao.furnaceAdvisor.incomplete',
+    );
+    const unknown = { ...elixir.recipes[0], id: '__proto__' };
+    const partial = {
+      ...elixir,
+      fires: [],
+      recipes: [null, unknown, { ...elixir.recipes[0], battles: undefined }],
+    };
+    await act(async () => {
+      rendered.update(
+        page(partial, {
+          furnace_slots: Infinity,
+          buffs: { unknown: {}, jingang: { power: 10, left: 1 } },
+          elixirs: { jingang: [1, Infinity, NaN] },
+          alchemy_bonuses: { sources: [null] },
+        }),
+      );
+    });
+    expect(textOf(rendered.root)).not.toMatch(/NaN|Infinity|undefined/);
+    const dose = rendered.root.findByProps({ className: 'cv-bag-item' });
+    expect(dose.findByType('button').props.disabled).toBe(true);
+    expect(
+      rendered.root.findAllByProps({
+        'data-testid': 'furnace-recipe-__proto__',
+      }),
+    ).toHaveLength(0);
+    await act(async () => {
+      rendered.update(page(elixir, { furnaces: [], elixirs: {}, buffs: {} }));
+    });
+    expect(
+      byId('furnace-advisor-report').findByType('article').props['data-best'],
+    ).toBe(true);
+    expect(
+      byId('furnace-recipe-jingang').findByType('button').props.disabled,
+    ).toBeFalsy();
+    expect(actFn).not.toHaveBeenCalled();
+  });
+
+  test('缺少早先的炉位或丹囊快照时，收丹仍使用服务端炉位下标', async () => {
+    const hero = makeHero();
+    hero.furnaces = [null, hero.furnaces[0]];
+    hero.furnace_slots = 2;
+    delete hero.elixirs;
+    const actFn = mock();
+    await act(async () => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={makeCaveInfo()}
+            hero={hero}
+            res={{ herb: 80 }}
+            now={300}
+            act={actFn}
+            focus={{ view: 'furnace' }}
+          />,
+        ),
+      );
+    });
+    const done = rendered.root.findByProps({ className: 'cv-brew is-done' });
+    const collect = done.findByType('button');
+    expect(collect.props.disabled).toBeFalsy();
+    await act(async () => collect.props.onClick());
+    expect(actFn).toHaveBeenCalledWith('collect', { index: 1 });
+  });
+
   test('丹室跨过调火窗口时图录保持静止，切换火候能同步开炉区', async () => {
     const info = makeCaveInfo();
     const hero = makeHero();
@@ -1673,6 +1799,8 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     });
     const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
     const initial = byId('alchemy-codex-panel').props;
+    await act(async () => byId('furnace-advisor-toggle').props.onClick());
+    const report = byId('furnace-advisor-report').props;
     const badge = () =>
       byId('cave-view-furnace').findAllByProps({
         className: 'cv-view-badge na-tabular-nums',
@@ -1685,6 +1813,7 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
       });
       expect(badge()).toHaveLength(second <= 160 ? 1 : 0);
       expect(byId('alchemy-codex-panel').props).toBe(initial);
+      expect(byId('furnace-advisor-report').props).toBe(report);
     }
     await act(async () => byId('alchemy-codex-fire-fierce').props.onClick());
     expect(byId('alchemy-codex-fire-fierce').props['aria-pressed']).toBe(true);

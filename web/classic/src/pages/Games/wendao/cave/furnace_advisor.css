@@ -1,0 +1,202 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.cv-furnace-advisor {
+  --fa-accent: #8b2f20;
+  --fa-border: #bd8066;
+  --fa-seal: #f5dfcb;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--wd-paper-2, #ebe3d1);
+  border: 1px solid var(--fa-border);
+  border-radius: 12px;
+  color: var(--wd-ink, #2b2824);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .cv-furnace-advisor,
+html.dark .cv-furnace-advisor {
+  --fa-accent: #ffae8d;
+  --fa-border: #ad7360;
+  --fa-seal: #49291f;
+}
+
+.cv-furnace-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cv-furnace-advisor button:focus-visible {
+  outline: 2px solid var(--fa-accent);
+  outline-offset: 2px;
+}
+
+.cv-furnace-advisor .cv-fa-toggle {
+  width: 100%;
+  text-align: start;
+  background: linear-gradient(105deg, var(--fa-seal), transparent 75%);
+}
+
+.cv-furnace-advisor strong {
+  font: 700 15px/1.45 var(--wd-serif, serif);
+}
+
+.cv-fa-toggle strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.cv-furnace-advisor button svg {
+  flex: none;
+  color: var(--fa-accent);
+  transition: transform 150ms ease;
+}
+
+.cv-fa-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-furnace-advisor button svg {
+    transition: none;
+  }
+}
+
+.cv-furnace-advisor :is(p, ul) {
+  margin: 0;
+}
+
+.cv-fa-report,
+.cv-fa-list,
+.cv-fa-lead,
+.cv-fa-upgrade,
+.cv-fa-recipe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.cv-fa-report {
+  padding: 4px 10px 10px;
+}
+
+.cv-fa-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+}
+
+.cv-fa-lead,
+.cv-fa-upgrade,
+.cv-fa-recipe {
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper, #f5f0e5);
+}
+
+.cv-fa-lead {
+  border-inline-start: 3px solid var(--fa-accent);
+}
+
+.cv-fa-lead strong {
+  font-size: 17px;
+}
+
+.cv-furnace-advisor b {
+  color: var(--fa-accent);
+}
+
+.cv-fa-filters,
+.cv-fa-line,
+.cv-fa-materials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+
+.cv-fa-line {
+  justify-content: space-between;
+}
+
+.cv-fa-filters button {
+  justify-content: center;
+  flex: 1 1 7em;
+  padding: 7px;
+  border: 1px solid var(--fa-border);
+  border-radius: 8px;
+}
+
+.cv-fa-filters button[aria-pressed='true'] {
+  background: var(--fa-accent);
+  border-color: var(--fa-accent);
+  color: var(--wd-paper, #f5f0e5);
+  font-weight: 700;
+}
+
+.cv-fa-recipe[data-best='true'] {
+  box-shadow: inset 0 0 0 1px var(--fa-accent);
+}
+
+.cv-fa-grades {
+  display: flex;
+  height: 4px;
+  margin: 2px 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--wd-mtn-2);
+}
+
+.cv-fa-grades span:nth-child(2) {
+  background: var(--wd-jade);
+}
+
+.cv-fa-grades span:last-child {
+  background: var(--fa-accent);
+}
+
+.cv-fa-materials {
+  padding: 0;
+  list-style: none;
+}
+
+.cv-fa-materials li {
+  padding: 2px 6px;
+  background: var(--wd-paper-2);
+  border-radius: 5px;
+}
