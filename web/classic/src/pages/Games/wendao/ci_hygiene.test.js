@@ -137,6 +137,7 @@ test.each([
     '.jn-trials-advisor',
     'button',
   ],
+  ['journey', 'GearAdvisorPanel', 'gear_advisor', '.jn-gear-advisor', 'button'],
   ['journey', 'MapAdvisorPanel', 'map_advisor', '.jn-map-advisor', 'button'],
   [
     'journey',
@@ -183,7 +184,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (name === 'collection_advisor')
+        if (name === 'collection_advisor' || name === 'gear_advisor')
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -233,7 +234,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor' || name === 'gear_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -355,6 +356,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/StepsAdvisorPanel.jsx',
     'wendao/journey/steps_advisor.js',
     'wendao/journey/steps_advisor.test.jsx',
+    'wendao/journey/GearAdvisorPanel.jsx',
+    'wendao/journey/gear_advisor.js',
+    'wendao/journey/gear_advisor.test.jsx',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/collection_advisor.test.jsx',
@@ -648,6 +652,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
+    'wendao/journey/GearAdvisorPanel.jsx',
+    'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/TrialsAdvisorPanel.jsx',

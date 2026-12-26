@@ -1515,6 +1515,54 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(store.go).not.toHaveBeenCalled();
   });
 
+  test('精简装备快照能打开顾问和工作台，跳过坏行且保留原穿戴编号', () => {
+    const store = makeStore();
+    const action = mock();
+    const robe = {
+      id: 17,
+      slot: 'robe',
+      quality: 3,
+      element: 2,
+      enhance: 5,
+      realm: 0,
+      base: { stat: 'vigor', val: 40 },
+      affixes: [],
+    };
+    const hero = {
+      gear_bag: [null, robe, { ...robe, id: 42, quality: 4, score: 600 }],
+      equip: { robe: 17 },
+      cave: { forge: 1 },
+      essence: 180,
+    };
+    const page = (snapshot) =>
+      wrap(
+        store,
+        <Gear hero={snapshot} info={{}} res={{ stone: 1200 }} act={action} />,
+      );
+    act(() => {
+      rendered = create(page(null));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    act(() => byId('gear-advisor-toggle').props.onClick());
+    act(() => rendered.update(page(hero)));
+    const cost = byId('gear-advisor-report')
+      .findAllByType('span')
+      .find((node) => node.children.includes('七彩莲'));
+    expect(cost.children).toContain('2');
+    expect(cost.findByType('em').children).toEqual([
+      'games.wendao.gearAdvisor.short',
+    ]);
+    act(() => byId('workbench-toggle').props.onClick());
+    expect(byId('workbench-robe').props.value).toBe(17);
+    expect(byId('gear-advisor-toggle').props['aria-expanded']).toBe(true);
+    expect(action).not.toHaveBeenCalled();
+    const wear = byId('bag-gear-42')
+      .findAllByType('button')
+      .find((button) => button.children.includes('穿戴'));
+    act(() => wear.props.onClick());
+    expect(action).toHaveBeenCalledWith('equip_gear', { index: 42 });
+  });
+
   test('精简收藏仍能切换三种筛选、搜索和参悟，坏行不改变操作下标', () => {
     const store = makeStore();
     const actFn = mock(() => {});

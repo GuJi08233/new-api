@@ -211,18 +211,22 @@ function materials(view, cost) {
 }
 
 // 同一境界、同一品质的新锻法器主属性，未计注灵与附魔。
-function forgeSlots({ realm: r, equipped, equip, gearBag }, q) {
+export function forgeBaseAffixes(r, q) {
   const realm = Math.min(amount(r), STONE_BY_REALM.length - 1);
   const quality = Math.min(amount(q), 4);
-  const safeEquipped = record(equipped);
-  const safeEquip = record(equip);
-  const safeGearBag = Array.isArray(gearBag) ? gearBag : [];
-  const slots = [
+  return [
     { key: 'weapon_charm', stat: 'damage', val: 4 + realm * 3 + quality * 4 },
     { key: 'robe', stat: 'vigor', val: 10 + realm * 8 + quality * 10 },
     { key: 'pendant', stat: 'regen', val: 8 + realm * 5 + quality * 7 },
     { key: 'boots', stat: 'speed', val: 4 + realm * 2 + quality * 3 },
   ];
+}
+
+function forgeSlots({ realm, equipped, equip, gearBag }, q) {
+  const safeEquipped = record(equipped);
+  const safeEquip = record(equip);
+  const safeGearBag = Array.isArray(gearBag) ? gearBag : [];
+  const slots = forgeBaseAffixes(realm, q);
   for (const slot of slots) {
     const id = amount(safeEquip[slot.key]);
     const summaryGear = record(safeEquipped[slot.key]);

@@ -1,0 +1,174 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-gear-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 70%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.jn-gear-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: 700 16px/1.4 var(--wd-serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.jn-gear-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.jn-gear-advisor button strong {
+  min-width: 0;
+  flex: 1;
+}
+
+.jn-gear-advisor button svg {
+  flex: none;
+  color: var(--wd-jade);
+  transition: transform 150ms ease;
+}
+
+.jn-gear-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-gear-advisor button svg {
+    transition: none;
+  }
+}
+
+.jn-ga-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 0 10px 10px;
+}
+
+.jn-ga-report section {
+  min-width: 0;
+  padding: 10px;
+  background: var(--wd-paper);
+  border-radius: 8px;
+}
+
+.jn-ga-report :is(h4, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-ga-report h4 {
+  font: 700 15px/1.55 var(--wd-serif);
+  color: var(--wd-jade);
+}
+
+.jn-ga-report li {
+  margin-top: 7px;
+}
+
+.jn-ga-report li + li {
+  padding-top: 7px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.jn-ga-report ol li:first-child {
+  padding: 7px 9px;
+  background: var(--wd-jade-soft);
+  border-radius: 7px;
+}
+
+.jn-ga-line,
+.jn-ga-costs {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.jn-ga-line {
+  justify-content: space-between;
+}
+
+.jn-ga-report progress {
+  display: block;
+  margin: 4px 0;
+  width: 100%;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--wd-jade);
+}
+
+.jn-ga-note,
+.jn-ga-costs {
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+
+.jn-ga-costs {
+  margin-top: 4px;
+}
+
+.jn-ga-costs span {
+  padding: 2px 5px;
+  border: 1px solid var(--wd-line);
+  border-radius: 5px;
+}
+
+.jn-ga-report b {
+  color: var(--wd-jade);
+}
+
+.jn-ga-report em {
+  margin-inline-start: 4px;
+  font-style: normal;
+}
+
+.jn-ga-report em,
+.jn-ga-report .jn-ga-loss {
+  color: var(--wd-red);
+}

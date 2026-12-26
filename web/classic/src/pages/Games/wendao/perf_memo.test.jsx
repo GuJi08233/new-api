@@ -41,6 +41,8 @@ import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
 import CollectionAdvisorPanel from './journey/CollectionAdvisorPanel';
 import * as collectionAdvisor from './journey/collection_advisor';
+import GearAdvisorPanel from './journey/GearAdvisorPanel';
+import * as gearAdvisor from './journey/gear_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
 import { stepsAdvisorView } from './journey/steps_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
@@ -2464,6 +2466,93 @@ test('心灯破障折叠和展开推演时，父级每秒心跳零重绘、零�
     expect(JSON.stringify(tree.toJSON())).toContain('Moves 1 / 15');
   } finally {
     act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('装备顾问展开后每秒心跳零重绘，库存和装备变化才刷新建议', () => {
+  const clock = testClock();
+  const render = spyOn(GearAdvisorPanel, 'type');
+  const derive = spyOn(gearAdvisor, 'deriveGearAdvisor');
+  const bag = [
+    {
+      id: 1,
+      slot: 'robe',
+      element: 2,
+      quality: 0,
+      realm: 1,
+      base: { stat: 'vigor', val: 18 },
+    },
+  ];
+  const equip = { robe: 1 };
+  const rules = { max_bag: 40 };
+  function Parent({ stone, gear }) {
+    const now = useWendaoNow();
+    const view = gearAdvisor.gearAdvisorView({
+      info: { equip: rules, balance: now },
+      hero: {
+        now,
+        exp: now,
+        cave: { forge: 1 },
+        equip,
+        gear_bag: gear,
+        essence: 12,
+        equip_summary: { score: now },
+      },
+      res: { stone, ore: 40, herb: now },
+      rare: { zhuguo: now },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <GearAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (stone, gear = bag) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} gear={gear} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(79));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'gear-advisor-' + id });
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    expect(JSON.stringify(tree.toJSON())).toContain('1 short');
+    expect(render).toHaveBeenCalled();
+    render.mockClear();
+    for (let sec = 1; sec <= 3; sec++) {
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    act(() => tree.update(page(80)));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.gearAdvisor.ready'),
+    );
+    act(() => tree.update(page(80, [{ ...bag[0], enhance: 5 }])));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('wendao.gearSetCodex.maxed'),
+    );
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);

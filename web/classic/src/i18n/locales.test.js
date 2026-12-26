@@ -9702,3 +9702,71 @@ test('Kropki appends the same 64 localized controls and placeholders in all seve
     }
   }
 });
+
+test('R28-DF gear advice has matching copy and placeholders outside the protected block', () => {
+  const prefix = 'games.wendao.gearAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/GearAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(/\bt\(\s*['"](games\.wendao\.gearAdvisor\.\w+)['"]/g),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(27);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        // 装 in 装備 is standard Japanese orthography.
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(/[\p{Script=Han}ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(
+          /[备顾问优级阶灵护锁炼练词显换总评进费损强齐项验仅获击战发变档库计]/u,
+        );
+        if (
+          ['title', 'method', 'roll', 'lockHint', 'attempt'].includes(
+            key.slice(prefix.length),
+          )
+        ) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[装备顾问优级阶灵护锁炼练词条显换总评进费损强齐项验仅获击战发变档库计属后与数减个领宝开铁确机应选单种试尝败过为对称]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

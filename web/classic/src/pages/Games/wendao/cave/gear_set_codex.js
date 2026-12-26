@@ -52,7 +52,7 @@ export function gearSetView(input) {
 
 // pkg/wendao/equip.go gearAffixPool。洗练按法器获得时的境界取值，
 // 相同属性不能重复抽取。所有候选权重都为正，故求上下界无需模拟随机数。
-function reforgePool(r, q) {
+export function reforgePool(r, q) {
   const cooldown = [2 + Math.floor(r / 2) + q, 3 + r + q * 2];
   const pool = {
     damage: [2 + r + q * 2, 4 + r * 2 + q * 3],
@@ -73,7 +73,7 @@ function reforgePool(r, q) {
 
 const STATS = Object.keys(GEAR_MOD_CAPS);
 const MAX_AFFIXES = Math.max(...GEAR_AFFIX_COUNTS);
-const validAffix = (a) =>
+export const validAffix = (a) =>
   STATS.includes(a?.stat) &&
   amount(a.val) > 0 &&
   Number.isSafeInteger(a.val * 160 + 50);
@@ -268,6 +268,7 @@ export function deriveGearSetCodex(input) {
   return {
     sets,
     slots,
+    currentMods,
     best,
     locked: !amount(view.level),
     inBattle: Boolean(view.inBattle),

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useContext, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   Anvil,
@@ -42,6 +42,8 @@ import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford } from '../../sect/parts';
 import {
+  EQUIP_SET_RULES,
+  EQUIP_SLOTS,
   MAX_GEAR_ENHANCE,
   computeGearScore,
   enhanceGearCost,
@@ -73,6 +75,8 @@ import {
 import BuildWorkbench from './BuildWorkbench';
 import ArtifactComparePanel from './ArtifactComparePanel';
 import ForgePityBar from './ForgePityBar';
+import GearAdvisorPanel from './GearAdvisorPanel';
+import { gearAdvisorView, gearPageBag, readableGear } from './gear_advisor';
 import GearRatingCard from './GearRatingCard';
 import TransmogCodexPanel from './TransmogCodexPanel';
 import { getKeyText } from './text';
@@ -84,7 +88,6 @@ const SLOT_ICONS = {
   boots: Footprints,
 };
 
-const EQUIP_SLOTS = ['weapon_charm', 'robe', 'pendant', 'boots'];
 const MAX_BUILD_PRESETS = 3;
 const MAX_BUILD_PRESET_NAME = 12;
 
@@ -98,8 +101,8 @@ const formatModTags = (mods, t) => {
 
 // 本命法器(四槽位 + 五行套装 + 行囊) + 旧法宝祭炼与丹符；出战武器另在世界配置。
 const Gear = React.memo(function Gear({
-  info,
-  hero,
+  info: journeyInfo,
+  hero: snapshot,
   res,
   rare,
   busy,
@@ -112,6 +115,8 @@ const Gear = React.memo(function Gear({
   const { t } = useTranslation();
   const text = useDungeonText();
   const shell = useContext(WendaoContext);
+  const hero = snapshot ?? {};
+  const info = journeyInfo ?? {};
   const effectiveRare = rare ?? shell?.heroState?.rare;
   const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(initialSelection));
   const [slotFilter, setSlotFilter] = useState('all');
@@ -138,7 +143,9 @@ const Gear = React.memo(function Gear({
     refineBonus &&
     (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
 
-  const gearBag = hero.gear_bag || [];
+  const gearBag = useMemo(() => gearPageBag(hero.gear_bag), [hero.gear_bag]);
+  const gearHero =
+    gearBag === hero.gear_bag ? hero : { ...hero, gear_bag: gearBag };
   const equipMap = hero.equip || {};
   const equipSummary = hero.equip_summary || {
     equipped: {},
@@ -153,11 +160,11 @@ const Gear = React.memo(function Gear({
   const equippedBySlot = {};
   for (const s of EQUIP_SLOTS) {
     const fromSummary = equipSummary.equipped?.[s];
-    if (fromSummary) {
+    if (readableGear(fromSummary) && fromSummary.slot === s) {
       equippedBySlot[s] = fromSummary;
     } else if (equipMap[s]) {
       const found = gearBag.find((g) => g.id === equipMap[s]);
-      if (found) equippedBySlot[s] = found;
+      if (found?.slot === s) equippedBySlot[s] = found;
     }
   }
   const equippedIds = new Set(
@@ -178,7 +185,15 @@ const Gear = React.memo(function Gear({
   const dismantleBonus = dismantleBonusPct(hero);
   const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
-  const activeSets = equipSummary.sets || [];
+  const activeSets = Array.isArray(equipSummary.sets)
+    ? equipSummary.sets.filter(
+        (set) =>
+          Number.isInteger(set?.element) &&
+          set.element >= 0 &&
+          set.element < EQUIP_SET_RULES.length &&
+          (set.pieces === 2 || set.pieces === 4),
+      )
+    : [];
 
   const equip = useCallback((id) => act('equip_gear', { index: id }), [act]);
 
@@ -219,18 +234,23 @@ const Gear = React.memo(function Gear({
     energy: t('本场灵力回复 +25%'),
   };
   const keys = getKeyText(t);
-  const full = hero.worn.length >= hero.relic_slots;
+  const wornRelics = Array.isArray(hero.worn) ? hero.worn : [];
+  const relics = Array.isArray(hero.relics) ? hero.relics : [];
+  const full = wornRelics.length >= hero.relic_slots;
   const toggle = (id) => {
-    const worn = hero.worn.includes(id)
-      ? hero.worn.filter((relic) => relic !== id)
-      : [...hero.worn, id];
+    const worn = wornRelics.includes(id)
+      ? wornRelics.filter((relic) => relic !== id)
+      : [...wornRelics, id];
     act('wear', { relics: worn });
   };
-  const potions = Object.entries(hero.potions).filter(([, n]) => n > 0);
-  const owned = Object.entries(hero.keys).filter(([, n]) => n > 0);
+  const potions = Object.entries(hero.potions ?? {}).filter(([, n]) => n > 0);
+  const owned = Object.entries(hero.keys ?? {}).filter(([, n]) => n > 0);
 
   return (
     <div className='jn-gear'>
+      <GearAdvisorPanel
+        {...gearAdvisorView({ hero, info, res, rare: effectiveRare })}
+      />
       <button
         type='button'
         className='wb-toggle'
@@ -245,7 +265,7 @@ const Gear = React.memo(function Gear({
       {workbenchOpen && (
         <BuildWorkbench
           info={info}
-          hero={hero}
+          hero={gearHero}
           busy={busy}
           act={act}
           onEquip={onEquip}
@@ -414,7 +434,12 @@ const Gear = React.memo(function Gear({
       </div>
 
       <GearRatingCard rating={hero.gear_rating} />
-      <ArtifactComparePanel hero={hero} info={info} busy={busy} equip={equip} />
+      <ArtifactComparePanel
+        hero={gearHero}
+        info={info}
+        busy={busy}
+        equip={equip}
+      />
 
       <div className='eq-section' data-testid='gear-equip-section'>
         <div className='jn-gear-head'>
@@ -796,7 +821,7 @@ const Gear = React.memo(function Gear({
       <div className='jn-gear-head'>
         <h5>
           {t('法宝（佩戴 {{worn}} / {{slots}}）', {
-            worn: hero.worn.length,
+            worn: wornRelics.length,
             slots: hero.relic_slots,
           })}
         </h5>
@@ -830,9 +855,9 @@ const Gear = React.memo(function Gear({
         </p>
       )}
       <div className='jn-relics'>
-        {hero.relics.map((id) => {
-          const worn = hero.worn.includes(id);
-          const level = hero.refine[id] || 0;
+        {relics.map((id) => {
+          const worn = wornRelics.includes(id);
+          const level = hero.refine?.[id] || 0;
           const kind = refineRules?.kinds?.[id] || 'vital';
           const kindInfo = refineKinds?.[kind];
           const passiveMods = relicBonusMap[id]?.mods;
@@ -914,10 +939,10 @@ const Gear = React.memo(function Gear({
         )}
       </p>
       <div className='jn-recipes'>
-        {info.potion_recipes.map((recipe) => {
+        {(info.potion_recipes ?? []).map((recipe) => {
           const locked = hero.alchemy < recipe.alchemy;
           const full =
-            (hero.potions[recipe.potion] || 0) >= info.max_potion_stack;
+            (hero.potions?.[recipe.potion] || 0) >= info.max_potion_stack;
           return (
             <div
               key={recipe.potion}
