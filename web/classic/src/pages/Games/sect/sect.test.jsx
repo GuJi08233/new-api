@@ -4088,3 +4088,219 @@ test('商店顾问读取站点记账单位和共享余额，心跳保留展开�
     act(() => tree?.unmount());
   }
 });
+
+test('上交逐项舍去零头，仍提交原数量；入门试炼只提交所选宗门，不带任务日期', async () => {
+  const { value } = makeShell();
+  const actPath = mock(() => true);
+  const rules = {
+    ...value.info.sect.path,
+    donate_rate: { stone: 20, herb: 10, ore: 5 },
+    sects: [{ id: 'tianjian' }, { id: 'jingang' }],
+  };
+  const book = { day: '2026-12-25', trials: { tianjian: 5, jingang: 4 } };
+  getSpy.mockResolvedValue({ data: { success: true, data: { book } } });
+  postSpy.mockResolvedValueOnce({ data: { success: false, message: '过期' } });
+  const page = (standing) =>
+    wrap(
+      <PathPanel
+        rules={rules}
+        standing={standing}
+        sect={{ now: BASE_NOW, res: { stone: 1000, herb: 100, ore: 50 } }}
+        now={BASE_NOW}
+        actPath={actPath}
+      />,
+      value,
+    );
+  let tree;
+  const buttons = (label) =>
+    tree.root.findAllByType('button').filter((b) => textOf(b) === label);
+  try {
+    await act(async () => {
+      tree = create(
+        page({ identity: 'disciple', realm: 2, path: { sect: 'jingang' } }),
+      );
+    });
+    const inputs = tree.root.findAllByType('input');
+    act(() => {
+      [39, 29, 14].forEach((value, i) =>
+        inputs[i].props.onChange({ target: { value } }),
+      );
+    });
+    expect(textOf(tree.root)).toContain('折合 5 贡献');
+    await act(async () => buttons('上交')[0].props.onClick());
+    expect(actPath.mock.calls).toEqual([
+      ['donate', { stone: 39, herb: 29, ore: 14 }],
+    ]);
+    await act(async () => {
+      tree.update(
+        page({
+          identity: 'loose',
+          realm: 2,
+          path: { left: BASE_NOW - 604800 },
+        }),
+      );
+    });
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'sect-path-advisor-toggle' })
+        .props.onClick(),
+    );
+    const trials = buttons('入门试炼');
+    expect(trials.map((b) => !!b.props.disabled)).toEqual([true, false]);
+    await act(async () => trials[1].props.onClick());
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/duel/start');
+    expect(postSpy.mock.calls[0][1]).toEqual({
+      kind: 'trial',
+      id: 'jingang',
+      request_id: expect.any(String),
+    });
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('精简的身份快照不显示无效数值，缺失限次或门槛不能放行，已完成的功课仍按原下标领取', async () => {
+  const { value } = makeShell();
+  const actDaily = mock();
+  const day = '2026-12-25';
+  const book = {
+    day,
+    trials: { taixu: NaN },
+    tasks: [{ id: 't1', kind: 'task', tier: 1, region: 0, tries: Infinity }],
+    open: [true],
+  };
+  getSpy.mockResolvedValue({ data: { success: true, data: { book } } });
+  const rules = {
+    sects: [{ id: 'taixu', perk: 'insight' }],
+    found_realm: 1,
+    rank_merit: [0, 300, 1200, 4000, 9999],
+    rank_realm: [0, 1, 2, 3, 4],
+    rank_stipend: [null, null, null, { stone: Infinity }],
+    donate_rate: { stone: Infinity },
+  };
+  const daily = {
+    day,
+    tasks: [
+      { key: 'water', need: 2, have: 0, claimed: false },
+      { key: 'journey', need: 2, have: 2, claimed: false },
+    ],
+    chest: false,
+  };
+  const page = (standing) =>
+    wrap(
+      <PathPanel
+        rules={rules}
+        sect={{ daily, res: { stone: 2000 } }}
+        standing={standing}
+        now={BASE_NOW}
+        act={actDaily}
+      />,
+      value,
+    );
+  let tree;
+  const button = (label) =>
+    tree.root.findAllByType('button').find((b) => textOf(b) === label);
+  try {
+    await act(async () => {
+      tree = create(page({ identity: 'loose', realm: 3 }));
+    });
+    expect(textOf(tree.root)).not.toMatch(/NaN|Infinity|undefined|\{\{/);
+    expect(button('开宗立派').props.disabled).toBe(true);
+    expect(button('入门试炼').props.disabled).toBe(true);
+    act(() => button('领取').props.onClick());
+    expect(actDaily.mock.calls).toEqual([['daily_claim', { index: 1 }]]);
+    await act(async () => {
+      tree.update(
+        page({
+          identity: 'disciple',
+          realm: 3,
+          path: { sect: 'taixu', rank: 3, merit: Infinity, earned: NaN },
+        }),
+      );
+    });
+    expect(textOf(tree.root)).toContain('已是长老');
+    expect(textOf(tree.root)).not.toMatch(/NaN|Infinity|undefined|\{\{|晋升/);
+    expect(button('接下')?.props.disabled ?? true).toBe(true);
+    expect(button('上交').props.disabled).toBe(true);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('道途顾问在精简契约上只读排序，不改变原接取顺序、日期或领取参数', async () => {
+  const { value } = makeShell();
+  const actPath = mock();
+  const day = '2026-12-25';
+  const task = {
+    id: 't1',
+    kind: 'task',
+    region: 0,
+    tier: 1,
+    tries: 2,
+    merit: 30,
+    reward: { stone: 10 },
+  };
+  const book = {
+    day,
+    open: [true],
+    tasks: [
+      task,
+      null,
+      { ...task, id: 't3', tier: 3, merit: 90, reward: { stone: 30 } },
+    ],
+    arms: { weapons: null },
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: { book } } });
+  postSpy.mockResolvedValueOnce({ data: { success: false, message: '过期' } });
+  const rules = { sects: [null, { id: 'tianjian' }] };
+  const page = (now) =>
+    wrap(
+      <PathPanel
+        rules={rules}
+        sect={{ founded: false, res: {} }}
+        standing={{
+          identity: 'disciple',
+          realm: 0,
+          path: { sect: 'tianjian' },
+          stipend_ready: true,
+        }}
+        now={now}
+        actPath={actPath}
+      />,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'sect-path-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const before = panel.props;
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(panel.props).toBe(before);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(actPath).not.toHaveBeenCalled();
+    expect(textOf(panel.findAllByType('li')[0])).toContain('斩首');
+    const buttons = (name) =>
+      tree.root.findAllByType('button').filter((b) => textOf(b) === name);
+    act(() => buttons('领取')[0].props.onClick());
+    expect(actPath.mock.calls).toEqual([['stipend']]);
+    expect(buttons('接下')).toHaveLength(2);
+    await act(async () => buttons('接下')[0].props.onClick());
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy.mock.calls[0][0]).toBe('/api/game/wendao/duel/start');
+    expect(postSpy.mock.calls[0][1]).toEqual({
+      day,
+      kind: 'task',
+      id: 't1',
+      request_id: expect.any(String),
+    });
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

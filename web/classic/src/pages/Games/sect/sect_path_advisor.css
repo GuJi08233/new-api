@@ -1,0 +1,155 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-path-advisor {
+  --sc-pa-accent: color-mix(
+    in srgb,
+    var(--wd-jade, #296353) 65%,
+    var(--wd-ink, #2b2824)
+  );
+  contain: layout style;
+  margin-block-end: 10px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 10px;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f7f2e8);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-path-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.sc-path-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-path-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-path-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-path-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-path-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-path-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-pa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 10px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-pa-report :is(h5, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.sc-pa-report :is(ul, ol) {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.sc-pa-report :is(h5, strong) {
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.sc-pa-report li,
+.sc-pa-summary {
+  min-width: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-pa-summary {
+  background: var(--wd-jade-soft, #e0eae2);
+}
+
+.sc-pa-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.sc-pa-line > * {
+  min-width: 0;
+}
+
+.sc-pa-report :is(.sc-pa-total, h5, .sc-pa-summary strong),
+.sc-pa-report [data-status='ready'] span {
+  color: var(--sc-pa-accent);
+}
+
+.sc-pa-report .sc-pa-alert {
+  border-inline-start: 3px solid var(--wd-gold, #b07a22);
+  padding-inline-start: 8px;
+}
+
+.sc-pa-report li p,
+.sc-pa-report .sc-pa-note {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}

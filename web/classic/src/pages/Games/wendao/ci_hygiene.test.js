@@ -143,6 +143,13 @@ test.each([
   ],
   [
     'sect',
+    'SectPathAdvisorPanel',
+    'sect_path_advisor',
+    '.sc-path-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'MissionAdvisorPanel',
     'mission_advisor',
     '.sc-mission-advisor',
@@ -214,6 +221,7 @@ test.each([
       )[0] + '*/';
     const files = [component + '.jsx', companion, name + '.test.jsx'];
     if (name === 'travel_advisor') files.push('travel_snapshot.js');
+    if (name === 'sect_path_advisor') files.push('daily.js');
     for (const file of files) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
@@ -235,7 +243,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor'].includes(name))
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -287,7 +295,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -527,6 +535,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/ExpeditionAdvisorPanel.jsx',
     'sect/expedition_advisor.js',
     'sect/expedition_advisor.test.jsx',
+    'sect/SectPathAdvisorPanel.jsx',
+    'sect/daily.js',
+    'sect/sect_path_advisor.js',
+    'sect/sect_path_advisor.test.jsx',
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
     'sect/SectEconomyPanel.jsx',
@@ -778,6 +790,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_manual_advisor.js',
     'sect/ExpeditionAdvisorPanel.jsx',
     'sect/expedition_advisor.js',
+    'sect/SectPathAdvisorPanel.jsx',
+    'sect/sect_path_advisor.js',
     'sect/SectMarketAdvisorPanel.jsx',
     'sect/sect_market_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',

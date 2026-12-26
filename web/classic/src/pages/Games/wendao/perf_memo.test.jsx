@@ -117,6 +117,8 @@ import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
 import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
 import * as shopAdvisor from '../sect/sect_shop_advisor';
 import * as manualAdvisor from '../sect/sect_manual_advisor';
+import SectPathAdvisorPanel from '../sect/SectPathAdvisorPanel';
+import * as pathAdvisor from '../sect/sect_path_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -3240,6 +3242,93 @@ test('灵树顾问折叠零派生，展开后每秒心跳零重绘，灵露到�
     act(() => tree?.unmount());
     render.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('道途顾问折叠不计算，展开后父级秒钟更新不重绘，切磋胜场变化才更新', () => {
+  const clock = testClock();
+  const render = spyOn(SectPathAdvisorPanel, 'type');
+  const derive = spyOn(pathAdvisor, 'deriveSectPathAdvisor');
+  const sects = [{ id: 'tianjian' }];
+  const book = {
+    day: '2026-12-25',
+    trials: {},
+    bounties: [],
+    spar_limit: 3,
+    spar_wins: 1,
+  };
+  function Parent({ snapshot }) {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <SectPathAdvisorPanel
+          {...pathAdvisor.sectPathAdvisorView({
+            sect: { res: { stone: 1000 }, power: second },
+            standing: {
+              identity: 'loose',
+              realm: 2,
+              path: { left: 1700000000 },
+            },
+            world: { trial_tries: 5, contract_tries: 2, balance: second },
+            hero: { exp: second },
+            snapshotAt: second,
+            rules: {
+              sects,
+              found_realm: 2,
+              found_cost: 1000,
+              rejoin_wait: 604800,
+            },
+            book: snapshot,
+          })}
+        />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(book));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-path-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.loose.until).toBe(1700604800);
+    const report = () =>
+      tree.root.findByProps({ 'data-testid': 'sect-path-advisor-report' })
+        .props;
+    const before = report();
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report()).toBe(before);
+    act(() => tree.update(page({ ...book, spar_wins: 3 })));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value.spar.remaining).toBe(0);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(book)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

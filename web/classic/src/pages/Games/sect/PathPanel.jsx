@@ -30,6 +30,17 @@ import { ActiveDuelNotice, ContractList } from '../wendao/duel/Contracts';
 import DuelRun from '../wendao/duel/DuelRun';
 import TravelNotice from '../wendao/world/TravelNotice';
 import DailyPanel from './DailyPanel';
+import SectPathAdvisorPanel from './SectPathAdvisorPanel';
+import {
+  isPathCount,
+  nextPathRank,
+  pathContracts,
+  pathRejoinAt,
+  pathReward,
+  pathSects,
+  pathTrialsUsed,
+  sectPathAdvisorView,
+} from './sect_path_advisor';
 import {
   Bar,
   CostChips,
@@ -43,6 +54,29 @@ import {
 } from './parts';
 
 const NO_GIFT = { stone: 0, herb: 0, ore: 0 };
+const DONATIONS = Object.keys(NO_GIFT);
+
+function perkLabel(text, rules, npc) {
+  if (!npc?.perk) return '—';
+  const value = rules.perks?.[npc.perk];
+  return Number.isFinite(value) && value > 0
+    ? text.path.perks[npc.perk](value)
+    : '—';
+}
+
+// NpcSects in path.go has at most eleven entries per treasury.
+function sectGoods(npc) {
+  if (!Array.isArray(npc?.goods)) return [];
+  return npc.goods
+    .slice(0, 11)
+    .filter(
+      (item) =>
+        typeof item?.id === 'string' &&
+        isPathCount(item.merit) &&
+        isPathCount(item.rank ?? 0, 3) &&
+        /^(pill|rare|arm|skill)_[a-z][a-z_]*$/.test(item.id),
+    );
+}
 
 // 散修：四个正道宗门任选一个，过了入门试炼(一场斗法)就拜入(退出不满七天时不能)，或者境界与灵石够了自己开宗立派。规则
 // (rules)来自服务端的 info.path，book 是斗法契约(今天各宗门的试炼用了几次、有没有没打完的一场)，这里只负责写出来。
@@ -63,11 +97,19 @@ const LoosePath = ({
   const text = useSectText();
   const confirm = useWendaoConfirm();
   const classes = getClassText(t);
-  const wait = standing.path?.left
-    ? standing.path.left + rules.rejoin_wait - now
-    : 0;
-  const realmReady = standing.realm >= rules.found_realm;
-  const foundCost = { stone: rules.found_cost };
+  const sects = pathSects(rules.sects).map((npc) => ({
+    ...npc,
+    goods: sectGoods(npc),
+  }));
+  const until = pathRejoinAt(standing.path?.left, rules.rejoin_wait, now);
+  const realmReady =
+    isPathCount(standing.realm, text.realms.length - 1) &&
+    isPathCount(rules.found_realm, text.realms.length - 1) &&
+    standing.realm >= rules.found_realm;
+  const foundCost =
+    isPathCount(rules.found_cost) && rules.found_cost > 0
+      ? { stone: rules.found_cost }
+      : null;
   const confirmFound = () =>
     confirm({
       title: t('开宗立派'),
@@ -86,7 +128,7 @@ const LoosePath = ({
         <p>
           {t(
             '无门无派，来去自由。拜入正道宗门可以领俸禄、攒贡献换丹药，还有门派加成；修到{{realm}}、攒够灵石，也可以自己开宗立派。',
-            { realm: text.realms[rules.found_realm] },
+            { realm: text.realms[rules.found_realm] ?? '—' },
           )}
         </p>
       </div>
@@ -94,24 +136,25 @@ const LoosePath = ({
       <p className='sc-hint'>
         {t(
           '拜入宗门要先过入门试炼：一间房、两波敌人，打赢才算入门；每个宗门每天最多试 {{n}} 次，输了或中途离开也用掉一次。',
-          { n: trialTries },
+          { n: trialTries ?? '—' },
         )}
       </p>
       <ActiveDuelNotice active={book?.active} busy={busy} onGiveUp={onGiveUp} />
-      {wait > 0 && (
+      {until > 0 && (
         <p className='sc-hint'>
           {t('退出宗门不满七天，{{left}}后才能再拜入', {
-            left: formatLeft(wait, t),
+            left: formatLeft(until - now, t),
           })}
         </p>
       )}
       <div className='sc-buildings'>
-        {rules.sects.map((npc) => {
+        {sects.map((npc) => {
           const info = text.path.sects[npc.id];
+          const used = pathTrialsUsed(book, npc.id, trialTries);
           // 各宗宝库都有的不算特产，只列出这家独有的。
           const specialties = npc.goods.filter(
             (goods) =>
-              !rules.sects.every((other) =>
+              !sects.every((other) =>
                 other.goods.some((item) => item.id === goods.id),
               ),
           );
@@ -120,13 +163,15 @@ const LoosePath = ({
               <div className='sc-building-head'>
                 <strong>{info?.name}</strong>
                 <span className='sc-level'>
-                  {npc.style ? classes[npc.style]?.name : text.path.alchemy}
+                  {npc.style === ''
+                    ? text.path.alchemy
+                    : (classes[npc.style]?.name ?? '—')}
                 </span>
               </div>
               <p className='sc-building-desc'>{info?.desc}</p>
               <p className='sc-path-line'>
                 {t('门派加成：{{perk}}', {
-                  perk: text.path.perks[npc.perk]?.(rules.perks[npc.perk]),
+                  perk: perkLabel(text, rules, npc),
                 })}
               </p>
               <p className='sc-path-line'>
@@ -139,8 +184,8 @@ const LoosePath = ({
               <div className='sc-building-foot'>
                 <span className='sc-muted'>
                   {t('今天已试 {{n}}/{{max}}', {
-                    n: book?.trials?.[npc.id] || 0,
-                    max: trialTries,
+                    n: used ?? '—',
+                    max: trialTries ?? '—',
                   })}
                 </span>
                 <span className='sc-spacer' />
@@ -149,10 +194,11 @@ const LoosePath = ({
                   theme='solid'
                   disabled={
                     busy ||
-                    wait > 0 ||
+                    until !== 0 ||
                     !!book?.active ||
                     blocked ||
-                    (book?.trials?.[npc.id] || 0) >= trialTries
+                    used === null ||
+                    used >= trialTries
                   }
                   onClick={() => onTrial(npc.id)}
                 >
@@ -173,15 +219,22 @@ const LoosePath = ({
         <div className='sc-building-foot'>
           <span className={realmReady ? 'sc-muted' : 'sc-path-short'}>
             {t('要{{need}}，现在{{realm}}', {
-              need: text.realms[rules.found_realm],
-              realm: text.realms[standing.realm],
+              need: text.realms[rules.found_realm] ?? '—',
+              realm: text.realms[standing.realm] ?? '—',
             })}
           </span>
           <CostChips cost={foundCost} have={sect.res} />
           <span className='sc-spacer' />
           <Button
             theme='solid'
-            disabled={busy || !realmReady || !canAfford(foundCost, sect.res)}
+            disabled={
+              busy ||
+              book?.active?.kind === 'trial' ||
+              !realmReady ||
+              !foundCost ||
+              !isPathCount(sect.res?.stone) ||
+              !canAfford(foundCost, sect.res)
+            }
             onClick={confirmFound}
           >
             {t('开宗立派')}
@@ -261,22 +314,30 @@ const DisciplePath = ({
     const success = await actPath('exchange', { goods: id });
     if (success && isLibraryGoods(id)) await refreshLibrary();
   };
-  const path = standing.path;
-  const npc = rules.sects.find((item) => item.id === path.sect);
-  const rank = path.rank || 0;
-  const merit = path.merit || 0;
-  const earned = path.earned || 0;
+  const path = standing.path ?? {};
+  const npc = pathSects(rules.sects).find((item) => item.id === path.sect);
+  const goods = sectGoods(npc);
+  const { rank = 0, merit = 0, earned = 0 } = path;
+  const validRank = isPathCount(rank, text.path.ranks.length - 1);
   // 藏经阁里已经换到的货物标识(法宝 arm_、法术 skill_)，换到的不能再换。
-  const owned = [
-    ...(book?.arms?.weapons || []).map((w) => `arm_${w}`),
-    ...(book?.arms?.skills || []).map((s) => `skill_${s}`),
-  ];
-  const next = rank + 1 < rules.rank_merit.length ? rank + 1 : 0;
-  const rate = rules.donate_rate;
-  const giftMerit =
-    Math.floor(gift.stone / rate.stone) +
-    Math.floor(gift.herb / rate.herb) +
-    Math.floor(gift.ore / rate.ore);
+  const owned = [];
+  for (const [items, labels, prefix] of [
+    [book?.arms?.weapons, text.weapons, 'arm_'],
+    [book?.arms?.skills, text.skills, 'skill_'],
+  ]) {
+    if (!Array.isArray(items)) continue;
+    for (const id of items.slice(0, Object.keys(labels).length)) {
+      if (typeof id === 'string') owned.push(prefix + id);
+    }
+  }
+  const gate = nextPathRank(rank, rules.rank_merit, rules.rank_realm);
+  const rate = rules.donate_rate ?? {};
+  const validRates = DONATIONS.every(
+    (key) => isPathCount(rate[key]) && rate[key] > 0,
+  );
+  const giftMerit = validRates
+    ? DONATIONS.reduce((sum, key) => sum + Math.floor(gift[key] / rate[key]), 0)
+    : 0;
   const confirmLeave = () =>
     confirm({
       title: t('退出宗门'),
@@ -290,15 +351,15 @@ const DisciplePath = ({
         <div className='sc-path-me-head'>
           <strong>
             {t('{{sect}} · {{rank}}', {
-              sect: text.path.sects[path.sect]?.name,
-              rank: text.path.ranks[rank],
+              sect: text.path.sects[path.sect]?.name ?? '—',
+              rank: validRank ? text.path.ranks[rank] : '—',
             })}
           </strong>
           <Button
             size='small'
             type='danger'
             theme='borderless'
-            disabled={busy}
+            disabled={busy || book?.active?.kind === 'task'}
             onClick={confirmLeave}
           >
             {t('退出宗门')}
@@ -306,25 +367,27 @@ const DisciplePath = ({
         </div>
         <p>
           {t('门派加成：{{perk}}', {
-            perk: text.path.perks[npc?.perk]?.(rules.perks[npc?.perk]),
+            perk: perkLabel(text, rules, npc),
           })}
         </p>
       </div>
       <div className='sc-arena-me'>
         <span>
           {t('贡献')}
-          <strong>{formatAmount(merit)}</strong>
+          <strong>{isPathCount(merit) ? formatAmount(merit) : '—'}</strong>
         </span>
         <span>
           {t('累计贡献')}
-          <strong>{formatAmount(earned)}</strong>
+          <strong>{isPathCount(earned) ? formatAmount(earned) : '—'}</strong>
         </span>
       </div>
       <div className='sc-path-row'>
         <strong>{t('今日俸禄')}</strong>
-        <CostChips cost={rules.rank_stipend[rank]} />
+        {validRank && (
+          <CostChips cost={pathReward(rules.rank_stipend?.[rank])} />
+        )}
         <span className='sc-spacer' />
-        {standing.stipend_ready ? (
+        {standing.stipend_ready === true ? (
           <Button
             size='small'
             theme='solid'
@@ -333,49 +396,59 @@ const DisciplePath = ({
           >
             {t('领取')}
           </Button>
-        ) : (
+        ) : standing.stipend_ready === false ? (
           <span className='sc-daily-claimed'>
             <Check size={14} />
             {t('今天已领')}
           </span>
+        ) : (
+          '—'
         )}
       </div>
-      {next > 0 ? (
+      {gate && isPathCount(earned) ? (
         <div className='sc-path-row'>
-          <strong>{t('晋升{{rank}}', { rank: text.path.ranks[next] })}</strong>
-          <Bar value={earned} max={rules.rank_merit[next]} />
+          <strong>
+            {t('晋升{{rank}}', { rank: text.path.ranks[gate.next] })}
+          </strong>
+          <Bar value={earned} max={gate.threshold} />
           <span className='sc-muted na-tabular-nums'>
             {t('累计贡献 {{have}}/{{need}}', {
               have: formatAmount(earned),
-              need: formatAmount(rules.rank_merit[next]),
+              need: formatAmount(gate.threshold),
             })}
           </span>
           <span
             className={
-              standing.realm >= rules.rank_realm[next]
-                ? 'sc-muted'
-                : 'sc-path-short'
+              standing.realm >= gate.need ? 'sc-muted' : 'sc-path-short'
             }
           >
             {t('境界要{{realm}}', {
-              realm: text.realms[rules.rank_realm[next]],
+              realm: text.realms[gate.need],
             })}
           </span>
         </div>
       ) : (
-        <p className='sc-muted'>{t('已是长老，宗门里最高的身份')}</p>
+        rank === text.path.ranks.length - 1 && (
+          <p className='sc-muted'>{t('已是长老，宗门里最高的身份')}</p>
+        )
       )}
 
       <h4 className='sc-heading'>{t('宗门任务')}</h4>
       <p className='sc-muted'>
         {t(
           '每天换一批，每张最多挑战 {{n}} 次；打赢给贡献与一点灵石，敌人随境界、地域与难度变强。',
-          { n: taskTries },
+          { n: taskTries ?? '—' },
         )}
       </p>
       <ActiveDuelNotice active={book?.active} busy={busy} onGiveUp={onGiveUp} />
       <ContractList
-        contracts={book?.tasks}
+        contracts={pathContracts(book, 'task').rows.filter(
+          (c) =>
+            taskTries !== null &&
+            isPathCount(c.tries, taskTries) &&
+            (c.merit === undefined || isPathCount(c.merit)) &&
+            (c.reward === undefined || pathReward(c.reward)),
+        )}
         open={book?.open}
         active={book?.active}
         blocked={blocked}
@@ -387,20 +460,20 @@ const DisciplePath = ({
       <h4 className='sc-heading'>{t('上交')}</h4>
       <div className='sc-donate-card'>
         <div className='sc-donate-grid'>
-          {['stone', 'herb', 'ore'].map((key) => (
+          {DONATIONS.map((key) => (
             <InputNumber
               key={key}
               className='sc-donate-input'
               min={0}
-              max={sect.res[key] || 0}
+              max={isPathCount(sect.res?.[key]) ? sect.res[key] : 0}
               precision={0}
-              step={rate[key]}
+              step={validRates ? rate[key] : undefined}
               value={gift[key]}
               prefix={text.resources[key]}
               onChange={(value) =>
                 setGift((previous) => ({
                   ...previous,
-                  [key]: Number(value) || 0,
+                  [key]: isPathCount(Number(value)) ? Number(value) : 0,
                 }))
               }
             />
@@ -414,7 +487,7 @@ const DisciplePath = ({
           <Button
             size='small'
             theme='solid'
-            disabled={busy || giftMerit <= 0}
+            disabled={busy || !isPathCount(giftMerit) || giftMerit <= 0}
             onClick={async () => {
               if (await actPath('donate', gift)) setGift(NO_GIFT);
             }}
@@ -427,20 +500,20 @@ const DisciplePath = ({
         {t(
           '{{stone}} 灵石、{{herb}} 灵草或 {{ore}} 玄铁折 1 点贡献，零头留在库房；每领一件每日功课另得 {{daily}} 贡献',
           {
-            stone: rate.stone,
-            herb: rate.herb,
-            ore: rate.ore,
-            daily: rules.daily_merit,
+            stone: validRates ? rate.stone : '—',
+            herb: validRates ? rate.herb : '—',
+            ore: validRates ? rate.ore : '—',
+            daily: isPathCount(rules.daily_merit) ? rules.daily_merit : '—',
           },
         )}
       </p>
 
       <h4 className='sc-heading'>{t('宗门宝库')}</h4>
       <GoodsList
-        goods={(npc?.goods || []).filter((g) => !isLibraryGoods(g.id))}
+        goods={goods.filter((g) => !isLibraryGoods(g.id))}
         rank={rank}
         merit={merit}
-        busy={busy}
+        busy={busy || !validRank || !isPathCount(merit)}
         onExchange={exchange}
       />
       <h4 className='sc-heading'>{t('藏经阁')}</h4>
@@ -458,10 +531,12 @@ const DisciplePath = ({
         </div>
       )}
       <GoodsList
-        goods={(npc?.goods || []).filter((g) => isLibraryGoods(g.id))}
+        goods={goods.filter((g) => isLibraryGoods(g.id))}
         rank={rank}
         merit={merit}
-        busy={busy || libraryRefresh !== 'idle'}
+        busy={
+          busy || !validRank || !isPathCount(merit) || libraryRefresh !== 'idle'
+        }
         onExchange={exchange}
         owned={owned}
       />
@@ -552,7 +627,7 @@ const PathPanel = ({
     }
   };
 
-  if (!rules || !standing) return null;
+  if (!rules || !standing || !sect) return null;
   if (duel) {
     return (
       <div className='sc-path'>
@@ -566,9 +641,22 @@ const PathPanel = ({
     );
   }
   const taskBusy = busy || duelBusy;
+  const view = sectPathAdvisorView({
+    sect,
+    standing,
+    rules,
+    world,
+    book,
+    travel,
+    meditation,
+    hero: shell?.heroState?.hero,
+    snapshotAt: sect.now,
+  });
+  const blocked = !book || view.traveling || view.meditating || view.battle;
   return (
     <div className='sc-path'>
       <TravelNotice active={travel} meditation={meditation} />
+      <SectPathAdvisorPanel {...view} />
       {standing.identity === 'disciple' && (
         <DisciplePath
           rules={rules}
@@ -576,8 +664,8 @@ const PathPanel = ({
           standing={standing}
           busy={taskBusy}
           book={book}
-          blocked={!book || !!travel || !!meditation}
-          taskTries={world?.contract_tries ?? 2}
+          blocked={blocked}
+          taskTries={view.contractTries}
           actPath={actPath}
           onTask={(c) => setDuel({ kind: c.kind, id: c.id, day: book.day })}
           onGiveUp={giveUp}
@@ -592,8 +680,8 @@ const PathPanel = ({
           now={now}
           busy={taskBusy}
           book={book}
-          blocked={!book || !!travel || !!meditation}
-          trialTries={world?.trial_tries ?? 5}
+          blocked={blocked}
+          trialTries={view.trialTries}
           actPath={actPath}
           onTrial={(id) => setDuel({ kind: 'trial', id })}
           onGiveUp={giveUp}

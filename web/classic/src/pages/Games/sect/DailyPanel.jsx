@@ -25,6 +25,7 @@ import { useWendaoState } from '../wendao/context';
 import ActivityChestsBar from '../wendao/journey/ActivityChestsBar';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
+import { dailyClaimStatus } from './daily';
 
 // 功课的「去做」跳到哪个板块；在功课所在的这一页就能做的(处理奇遇、升级建筑、宗门任务)不给。
 const DAILY_GO = {
@@ -45,21 +46,13 @@ export function dailyExpired(daily, now) {
 
 // 三件功课都领了奖励、宝箱还没开。
 export function dailyChestReady(daily) {
-  return (
-    !!daily &&
-    !daily.chest &&
-    daily.tasks.length > 0 &&
-    daily.tasks.every((task) => task.claimed)
-  );
+  return dailyClaimStatus(daily)?.chestReady ?? false;
 }
 
 // 有做完还没领的功课，或者宝箱能开了：宗门页签上打点提醒。
 export function dailyPending(daily) {
-  if (!daily) return false;
-  return (
-    dailyChestReady(daily) ||
-    daily.tasks.some((task) => !task.claimed && task.have >= task.need)
-  );
+  const status = dailyClaimStatus(daily);
+  return !!status && (status.chestReady || status.claimableCount > 0);
 }
 
 // 每日功课：今天的三件小事、做到几次、领奖与换一件；三件都领了开宝箱。
@@ -77,18 +70,26 @@ const DailyPanel = ({ sect, now, busy, act }) => {
       act={act}
     />
   );
-  if (!daily?.tasks.length) return chests || null;
+  const status = dailyClaimStatus(daily);
+  if (!status) return chests || null;
   const names = getDailyTaskText(t);
-  const chestReady = dailyChestReady(daily);
-  const claimableCount = daily.tasks.filter(
-    (task) => !task.claimed && task.have >= task.need,
-  ).length;
+  if (!daily.tasks.every((task) => Object.hasOwn(names, task.key)))
+    return chests || null;
+  const { chestReady, claimableCount } = status;
   // 悬赏去待办里那个有能接的悬赏的地域，没有时去出生地。
   const bountyRegion = agenda?.todos?.find(
     (todo) => todo.key === 'bounties',
   )?.region;
   // 离下一颗洗髓丹还要开几天宝箱：今天还没开时，今天这一次也算在内。
-  const bonusLeft = daily.streak_bonus - (daily.streak % daily.streak_bonus);
+  const streak =
+    Number.isSafeInteger(daily.streak) && daily.streak >= 0
+      ? daily.streak
+      : null;
+  const bonus =
+    Number.isSafeInteger(daily.streak_bonus) && daily.streak_bonus > 0
+      ? daily.streak_bonus
+      : null;
+  const bonusLeft = bonus && streak !== null ? bonus - (streak % bonus) : null;
   return (
     <div className='sc-daily'>
       {chests}
@@ -96,19 +97,21 @@ const DailyPanel = ({ sect, now, busy, act }) => {
         <h4 className='sc-heading'>
           <ListTodo size={16} />
           {t('每日功课')}
-          {daily.streak > 0 && (
+          {streak > 0 && (
             <span className='sc-muted'>
               {t('已连续 {{n}} 天开宝箱', { n: daily.streak })}
             </span>
           )}
-          <span className='sc-muted'>
-            {bonusLeft === 1 && !daily.chest
-              ? t('今天开宝箱另得一颗洗髓丹')
-              : t('再开 {{n}} 天宝箱得洗髓丹', {
-                  n: bonusLeft,
-                  count: bonusLeft,
-                })}
-          </span>
+          {bonusLeft !== null && (
+            <span className='sc-muted'>
+              {bonusLeft === 1 && !daily.chest
+                ? t('今天开宝箱另得一颗洗髓丹')
+                : t('再开 {{n}} 天宝箱得洗髓丹', {
+                    n: bonusLeft,
+                    count: bonusLeft,
+                  })}
+            </span>
+          )}
         </h4>
         {claimableCount >= 2 && (
           <Button
@@ -200,12 +203,14 @@ const DailyPanel = ({ sect, now, busy, act }) => {
       </div>
       <div className='sc-daily-chest'>
         <Gift size={16} />
-        <span className='sc-muted'>
-          {t(
-            '三件都领了可以开宝箱：聚气丹与一份灵药；连续 {{n}} 天开宝箱另得一颗洗髓丹',
-            { n: daily.streak_bonus },
-          )}
-        </span>
+        {bonus && (
+          <span className='sc-muted'>
+            {t(
+              '三件都领了可以开宝箱：聚气丹与一份灵药；连续 {{n}} 天开宝箱另得一颗洗髓丹',
+              { n: bonus },
+            )}
+          </span>
+        )}
         <span className='sc-spacer' />
         <Button
           size='small'
