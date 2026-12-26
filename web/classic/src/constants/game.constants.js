@@ -302,6 +302,11 @@ export const getGameLevelNames = (t) => ({
     t('games.easyasabc.medium'),
     t('games.easyasabc.hard'),
   ],
+  tracks: [
+    t('games.tracks.easy'),
+    t('games.tracks.medium'),
+    t('games.tracks.hard'),
+  ],
   castlewall: [
     t('games.castlewall.easy'),
     t('games.castlewall.medium'),
@@ -462,6 +467,7 @@ export const GAME_ORDER = [
   'nurimisaki',
   'corral',
   'easyasabc',
+  'tracks',
   'castlewall',
   'aquapelago',
   'tetrominous',
@@ -599,6 +605,7 @@ export const GAME_SECTIONS = [
       'nurimisaki',
       'corral',
       'easyasabc',
+      'tracks',
       'castlewall',
       'aquapelago',
       'tetrominous',
@@ -1238,6 +1245,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.easyasabc.description'),
     score: 'level',
     scoreName: t('games.easyasabc.score'),
+    isNew: true,
+  },
+  tracks: {
+    kind: 'skill',
+    name: t('games.tracks.name'),
+    description: t('games.tracks.description'),
+    score: 'level',
+    scoreName: t('games.tracks.score'),
     isNew: true,
   },
   castlewall: {

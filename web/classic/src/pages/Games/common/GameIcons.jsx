@@ -1953,6 +1953,42 @@ export const StitchesIcon = createGameIcon('StitchesIcon', (id) => (
   </>
 ));
 
+// 轨道拼图，弯轨、枕木与信号灯。
+export const TracksIcon = createGameIcon('TracksIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'yard'} x2='0.3' y2='1'>
+        <stop stopColor='#359090' />
+        <stop offset='1' stopColor='#123d46' />
+      </linearGradient>
+      <clipPath id={id + 'rail'}>
+        <rect x='1' y='1' width='30' height='30' rx='7' />
+      </clipPath>
+    </defs>
+    <g clipPath={`url(#${id}rail)`}>
+      <path fill={`url(#${id}yard)`} d='M0 0h32v32H0z' />
+      <path
+        stroke='#d38a50'
+        strokeWidth='3'
+        d='M3 28h17M4 23l16 2M6 17l15 5M10 11l13 10M17 7l9 14M24 5l4 16M30 5v16'
+      />
+      <path
+        d='M7 32Q7 9 32 9M16 32Q16 17 32 17'
+        stroke='#352e2a'
+        strokeWidth='4'
+      />
+      <path
+        d='M7 32Q7 9 32 9M16 32Q16 17 32 17'
+        stroke='#fff5d9'
+        strokeWidth='2'
+      />
+      <path d='M7 8v6' stroke='#382622' strokeWidth='2.5' />
+      <circle cx='7' cy='7' r='4' fill='#f0643c' stroke='#ffe590' strokeWidth='1.5' />
+      <circle cx='6' cy='6' r='1.3' fill='#fffbd9' />
+    </g>
+  </>
+));
+
 // 乡间小路，麦田与村舍间的弯道。
 export const CountryRoadIcon = createGameIcon('CountryRoadIcon', (id) => (
   <>
@@ -5270,6 +5306,7 @@ export const BESPOKE_GAME_ICONS = {
   lits: LitsIcon,
   stitches: StitchesIcon,
   countryroad: CountryRoadIcon,
+  tracks: TracksIcon,
   kakurasu: KakurasuIcon,
   kropki: KropkiIcon,
   creek: CreekIcon,

@@ -120,12 +120,16 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 			}
 		}
 		info, err := def.Info(ctx)
-		if err != nil {
-			common.ApiError(c, err)
-			return
+		var account model.GameCoinAccount
+		if err == nil {
+			account, err = model.GetGameCoinAccount(ctx.UserId)
 		}
-		account, err := model.GetGameCoinAccount(ctx.UserId)
 		if err != nil {
+			if def.Key == gameTracks {
+				common.SysError("failed to load tracks info: " + err.Error())
+				common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
+				return
+			}
 			common.ApiError(c, err)
 			return
 		}

@@ -98,6 +98,7 @@ export const GAME_PAGES = {
   tetrominous: lazy(() => import('./tetrominous')),
   kurotto: lazy(() => import('./kurotto')),
   compass: lazy(() => import('./compass')),
+  tracks: lazy(() => import('./tracks')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),
