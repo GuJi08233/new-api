@@ -1,0 +1,146 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-sect-alchemy-advisor {
+  --saa-accent: #296353;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+}
+
+:is(html.dark, body[theme-mode='dark']) .sc-sect-alchemy-advisor {
+  --saa-accent: var(--wd-jade, #73b58c);
+}
+
+.sc-sect-alchemy-advisor button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-sect-alchemy-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-sect-alchemy-advisor button:focus-visible {
+  outline: 2px solid var(--saa-accent);
+  outline-offset: -3px;
+}
+
+.sc-sect-alchemy-advisor button svg {
+  transition: transform 160ms ease;
+}
+
+.sc-sect-alchemy-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-sect-alchemy-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-saa-body,
+.sc-saa-plans > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+}
+
+.sc-saa-body {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-saa-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-saa-bonuses,
+.sc-saa-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 8px;
+}
+
+.sc-saa-plans > li {
+  gap: 4px;
+  padding: 10px;
+  background: var(--wd-paper-2, #eee7d7);
+  border-radius: 8px;
+}
+
+.sc-saa-body p,
+.sc-saa-costs > .sc-saa-line {
+  margin: 0;
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-saa-body b,
+.sc-saa-bonuses strong {
+  color: var(--saa-accent);
+}
+
+.sc-saa-costs {
+  padding: 5px 0;
+  border-block: 1px solid var(--wd-line, #d4c8af);
+}
+
+.sc-saa-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.sc-saa-short {
+  color: var(--wd-red, #a43f27);
+  color: color-mix(in srgb, var(--wd-red, #a43f27) 85%, var(--wd-ink, #2b2824));
+}

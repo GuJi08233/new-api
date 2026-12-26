@@ -88,6 +88,8 @@ import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import SectAlchemyAdvisorPanel from '../sect/SectAlchemyAdvisorPanel';
+import { sectAlchemyAdvisorView } from '../sect/sect_alchemy_advisor';
 import OfficersAdvisorPanel from '../sect/OfficersAdvisorPanel';
 import { officersAdvisorView } from '../sect/officers_advisor';
 import TournamentAdvisorPanel from '../sect/TournamentAdvisorPanel';
@@ -2166,6 +2168,65 @@ test('神兵顾问展开后每秒心跳零重绘，资源与已保存槽位变�
     act(() => tree.update(page(600, 'talisman')));
     expect(render).toHaveBeenCalledTimes(2);
     expect(text()).not.toContain('already rank first');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('丹房顾问展开时每秒心跳零重绘，库存变动后重算', () => {
+  const clock = testClock(100);
+  const recipes = [
+    { id: 'heal', key: 'heal', alchemy: 1, cost: { stone: 20, herb: 40 } },
+  ];
+  function Parent({ res }) {
+    const time = useWendaoNow();
+    const view = sectAlchemyAdvisorView({
+      founded: true,
+      now: time,
+      buildings: [{ key: 'alchemy', level: 2 }],
+      officer_bonus: { alchemy_disc: 15 },
+      recipes,
+      res,
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <SectAlchemyAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (stone) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent res={{ stone, herb: 340 }} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  const render = spyOn(SectAlchemyAdvisorPanel, 'type');
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(170));
+    });
+    const toggle = tree.root.findByType('button');
+    act(() => toggle.props.onClick());
+    const row = tree.root.findByProps({ 'data-recipe': 'heal' });
+    const before = row.props;
+    expect(render).toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).toContain('Up to 10 per batch');
+    render.mockClear();
+    for (const second of [101, 102, 103]) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(second)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(row.props).toBe(before);
+    }
+    act(() => tree.update(page(169)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('Up to 9 per batch');
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

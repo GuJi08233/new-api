@@ -1419,6 +1419,81 @@ describe('宗门战力与概率预览', () => {
     expect(listeners.size).toBe(0);
   });
 
+  test('丹房精简快照保留炼制数量与原丹方编号，顾问只读且不接管按钮', () => {
+    const action = mock();
+    const page = (sect) =>
+      wrap(<Alchemy sect={sect} busy={false} act={action} />, {});
+    const snapshot = {
+      buildings: [null, { key: 'alchemy', level: 3 }],
+      officer_bonus: { alchemy_disc: 17 },
+      res: { stone: 249, herb: 332, ore: 120 },
+      recipes: [
+        null,
+        { id: 'unknown', key: 'unknown', alchemy: 1 },
+        {
+          id: 'break',
+          key: 'break',
+          alchemy: 3,
+          cost: { stone: 150, herb: 200, ore: 60 },
+        },
+        { id: 'marrow', key: 'marrow', alchemy: 5 },
+      ],
+    };
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(snapshot));
+      });
+      const recipe = tree.root.findByProps({ className: 'sc-recipe' });
+      const input = recipe.findByType('input');
+      const craft = recipe.findByType('button');
+      act(() => input.props.onChange({ target: { value: '1.5' } }));
+      expect(input.props.value).toBe(2);
+      act(() => input.props.onChange({ target: { value: '11' } }));
+      expect(input.props.value).toBe(10);
+      expect(craft.props.disabled).toBe(true);
+      act(() => input.props.onChange({ target: { value: '2' } }));
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'sect-alchemy-advisor-toggle' })
+          .props.onClick(),
+      );
+      expect(action).not.toHaveBeenCalled();
+      expect(input.props.value).toBe(2);
+      expect(textOf(recipe)).toContain('249');
+      expect(craft.props.disabled).toBe(false);
+      act(() => craft.props.onClick());
+      expect(action.mock.calls).toEqual([
+        ['craft', { pill: 'break', count: 2 }],
+      ]);
+      act(() =>
+        tree.update(
+          page({ ...snapshot, res: { ...snapshot.res, stone: Infinity } }),
+        ),
+      );
+      expect(craft.props.disabled).toBe(true);
+      act(() =>
+        tree.update(
+          page({
+            ...snapshot,
+            recipes: [
+              { ...snapshot.recipes[2], cost: { stone: 150, herb: 200 } },
+            ],
+          }),
+        ),
+      );
+      expect(tree.root.findAllByType('input')).toHaveLength(0);
+      act(() => tree.update(page({ buildings: null, recipes: null })));
+      expect(tree.root.findAllByProps({ className: 'sc-recipe' })).toHaveLength(
+        0,
+      );
+      act(() => tree.update(page(null)));
+      expect(action).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('丹房在建筑基准上叠加丹道与离火阵，旧数据回退每级 4%', () => {
     const { value } = makeShell();
     const building = { key: 'alchemy', level: 1 };

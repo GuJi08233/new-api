@@ -17,37 +17,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, InputNumber } from '@douyinfe/semi-ui';
 import { FlaskConical, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import AlchemyHearthCard from './AlchemyHearthCard';
 import { CostChips, canAfford, useSectText } from './parts';
+import { RESOURCES } from './text';
+import SectAlchemyAdvisorPanel from './SectAlchemyAdvisorPanel';
+import {
+  MAX_CRAFT,
+  alchemyRecipes,
+  alchemyStock,
+  scaleCost,
+  sectAlchemyAdvisorView,
+} from './sect_alchemy_advisor';
 
-const MAX_CRAFT = 10;
-
-function scaleCost(cost, count, discPct = 0) {
-  const scaled = {};
-  for (const [key, value] of Object.entries(cost || {})) {
-    const raw = value * count;
-    if (discPct > 0 && (key === 'stone' || key === 'herb') && raw > 0) {
-      scaled[key] = Math.max(1, Math.round((raw * (100 - discPct)) / 100));
-    } else {
-      scaled[key] = raw;
-    }
-  }
-  return scaled;
-}
-
-const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
+const Recipe = ({ recipe, sect, resources, alchemy, discPct, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
   const [count, setCount] = useState(1);
   const unlocked = alchemy >= recipe.alchemy;
-  const cost = scaleCost(recipe.cost, count, discPct);
+  const cost = unlocked ? scaleCost(recipe.cost, count, discPct) : null;
   const info = text.pills[recipe.key];
-  const rareHave = recipe.rare ? sect.rare?.[recipe.rare] || 0 : 0;
-  const rareNeed = recipe.rare ? recipe.rare_n * count : 0;
+  const rareHave = recipe.rare ? alchemyStock(sect.rare?.[recipe.rare]) : 0;
+  const rareNeed = unlocked && recipe.rare ? recipe.rare_n * count : 0;
   return (
     <div className={`sc-recipe${unlocked ? '' : ' is-locked'}`}>
       <div className='sc-mission-head'>
@@ -59,13 +53,13 @@ const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
           </span>
         )}
         <span className='sc-stock'>
-          {t('库存 {{n}}', { n: sect.pills?.[recipe.key] || 0 })}
+          {t('库存 {{n}}', { n: alchemyStock(sect.pills?.[recipe.key]) })}
         </span>
       </div>
       <p className='sc-building-desc'>{info?.desc}</p>
       {unlocked ? (
         <div className='sc-building-foot'>
-          <CostChips cost={cost} have={sect.res} />
+          <CostChips cost={cost} have={resources} />
           {recipe.rare && (
             <span
               className={`sc-chip is-rare${rareHave < rareNeed ? ' is-short' : ''}`}
@@ -78,18 +72,23 @@ const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
             <InputNumber
               size='small'
               className='sc-craft-count'
+              aria-label={info.name + ' · ' + t('数量')}
+              inputMode='numeric'
               min={1}
               max={MAX_CRAFT}
+              precision={0}
               value={count}
-              onChange={(value) =>
-                setCount(Math.min(MAX_CRAFT, Math.max(1, Number(value) || 1)))
-              }
+              onChange={(value) => {
+                const n = Math.round(Number(value));
+                if (Number.isFinite(n))
+                  setCount(Math.min(MAX_CRAFT, Math.max(1, n)));
+              }}
             />
             <Button
               size='small'
               theme='solid'
               disabled={
-                busy || !canAfford(cost, sect.res) || rareHave < rareNeed
+                busy || !canAfford(cost, resources) || rareHave < rareNeed
               }
               onClick={() => act('craft', { pill: recipe.id, count })}
             >
@@ -108,13 +107,20 @@ const Recipe = ({ recipe, sect, alchemy, discPct, busy, act }) => {
 
 const Alchemy = ({ sect, busy, act }) => {
   const { t } = useTranslation();
-  const building = sect.buildings.find((b) => b.key === 'alchemy');
-  const alchemy = building?.level ?? 0;
-  const doublePct =
-    (building?.current?.double_pct ?? alchemy * 4) +
-    (sect.grand_array?.bonus?.double_pill_pct ?? 0) +
-    (sect.manual_bonuses?.double_pill_pct ?? 0);
-  const discPct = sect.officer_bonus?.alchemy_disc || 0;
+  const view = sectAlchemyAdvisorView(sect);
+  const { alchemy, doublePct, discPct } = view;
+  const recipes = useMemo(
+    () => alchemyRecipes(view.recipes, alchemy),
+    [view.recipes, alchemy],
+  );
+  const resources = useMemo(
+    () =>
+      Object.fromEntries(
+        RESOURCES.map((key) => [key, alchemyStock(view.res?.[key])]),
+      ),
+    [view.res],
+  );
+  if (!view.founded) return null;
   return (
     <div className='sc-alchemy'>
       <AlchemyHearthCard hearth={sect.alchemy_hearth} busy={busy} act={act} />
@@ -132,12 +138,14 @@ const Alchemy = ({ sect, busy, act }) => {
           </span>
         )}
       </h4>
+      <SectAlchemyAdvisorPanel {...view} />
       <div className='sc-mission-list'>
-        {sect.recipes.map((recipe) => (
+        {recipes.map((recipe) => (
           <Recipe
             key={recipe.id}
             recipe={recipe}
             sect={sect}
+            resources={resources}
             alchemy={alchemy}
             discPct={discPct}
             busy={busy}

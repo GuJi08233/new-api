@@ -2637,6 +2637,31 @@
 /* ---------- 手机壳容器查询（零视口断点，桌面手机框与真机窄屏一致） ---------- */
 
 @container wendao-phone (max-width: 767px) {
+  .sc-alchemy .sc-craft-controls {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .sc-craft-controls .sc-craft-count {
+    width: 152px;
+    flex-shrink: 0;
+  }
+
+  .sc-craft-controls .semi-input-number-suffix-btns {
+    flex-direction: row-reverse;
+    height: auto;
+  }
+
+  .sc-craft-controls :is(.semi-input-number-button, button, input) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sc-craft-controls .semi-input-wrapper {
+    height: 46px;
+  }
+
   .sc-page .sc-subview-back,
   .sc-page .sc-disciple .semi-button,
   .sc-page .sc-disciple .semi-select,
