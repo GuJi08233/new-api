@@ -338,6 +338,11 @@ export const getGameLevelNames = (t) => ({
     t('games.kurotto.medium'),
     t('games.kurotto.hard'),
   ],
+  shimaguni: [
+    t('games.shimaguni.easy'),
+    t('games.shimaguni.medium'),
+    t('games.shimaguni.hard'),
+  ],
   compass: [
     t('games.compass.easy'),
     t('games.compass.medium'),
@@ -496,6 +501,7 @@ export const GAME_ORDER = [
   'aquapelago',
   'tetrominous',
   'kurotto',
+  'shimaguni',
   'compass',
   'undead',
   'statuepark',
@@ -639,6 +645,7 @@ export const GAME_SECTIONS = [
       'aquapelago',
       'tetrominous',
       'kurotto',
+      'shimaguni',
       'compass',
       'undead',
       'statuepark',
@@ -1340,6 +1347,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.kurotto.description'),
     score: 'level',
     scoreName: t('games.kurotto.score'),
+    isNew: true,
+  },
+  shimaguni: {
+    kind: 'skill',
+    name: t('games.shimaguni.name'),
+    description: t('games.shimaguni.description'),
+    score: 'level',
+    scoreName: t('games.shimaguni.score'),
     isNew: true,
   },
   compass: {

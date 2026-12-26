@@ -101,6 +101,7 @@ export const GAME_PAGES = {
   aquapelago: lazy(() => import('./aquapelago')),
   tetrominous: lazy(() => import('./tetrominous')),
   kurotto: lazy(() => import('./kurotto')),
+  shimaguni: lazy(() => import('./shimaguni')),
   compass: lazy(() => import('./compass')),
   tracks: lazy(() => import('./tracks')),
   statuepark: lazy(() => import('./statuepark')),

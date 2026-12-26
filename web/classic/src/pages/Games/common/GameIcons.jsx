@@ -2312,6 +2312,28 @@ export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   </>
 ));
 
+export const ShimaguniIcon = createGameIcon('ShimaguniIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'lagoon'} x2='.25' y2='1'>
+        <stop stopColor='#61ece2' />
+        <stop offset='1' stopColor='#126494' />
+      </linearGradient>
+      <linearGradient id={id + 'reef'} x2='.7' y2='1'>
+        <stop stopColor='#c8eb6c' />
+        <stop offset='1' stopColor='#069c67' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}lagoon)`} />
+    <path d='M20 2V12H12V21H2M30 12H20V30' stroke='#073c54' strokeWidth='1.8' />
+    <path d='M5 7H16V10H10V17H5ZM14 15H18V25H14ZM23 17H28V22H23Z'
+      fill={`url(#${id}reef)`} stroke='#fcffd7' strokeWidth='1.4' strokeLinejoin='round' />
+    <path d='M5 25Q7 23 9 25T13 25M23 26Q25 24 27 26' stroke='#98faff' strokeWidth='1.4' strokeLinecap='round' />
+    <circle cx='24.5' cy='7.5' r='5.5' fill='#ffe8a5' />
+    <path d='M22.8 6C23 3.4 28 5 25.2 7.4L23 10H26.6' stroke='#634017' strokeWidth='1.4' strokeLinecap='round' strokeLinejoin='round' />
+  </>
+));
+
 export const KurottoIcon = createGameIcon('KurottoIcon', (id) => (
   <>
     <defs>
@@ -5440,6 +5462,7 @@ export const BESPOKE_GAME_ICONS = {
   aquapelago: AquapelagoIcon,
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,
+  shimaguni: ShimaguniIcon,
   snakegrid: SnakegridIcon,
   compass: CompassIcon,
   undead: UndeadIcon,
