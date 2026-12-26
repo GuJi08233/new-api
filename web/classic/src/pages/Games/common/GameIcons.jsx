@@ -1953,6 +1953,48 @@ export const StitchesIcon = createGameIcon('StitchesIcon', (id) => (
   </>
 ));
 
+export const KakurasuIcon = createGameIcon('KakurasuIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'walnut'} x2='.65' y2='1'>
+        <stop stopColor='#995536' />
+        <stop offset='1' stopColor='#432014' />
+      </linearGradient>
+      <linearGradient id={id + 'brass'} x2='0' y2='1'>
+        <stop stopColor='#fff0ae' />
+        <stop offset='1' stopColor='#d98b38' />
+      </linearGradient>
+    </defs>
+    <rect
+      x='1'
+      y='1'
+      width='30'
+      height='30'
+      rx='7'
+      fill={`url(#${id}walnut)`}
+    />
+    <rect x='6' y='6' width='18' height='18' rx='2' fill='#ffe6b4' />
+    <path d='M12 6v18m6-18v18M6 12h18M6 18h18' stroke='#9e613f' />
+    <path
+      d='M7 7h4v4H7zM19 7h4v4h-4zM13 13h4v4h-4zM7 19h4v4H7z'
+      fill='#271e1b'
+    />
+    <path
+      d='M9 3v2m6-2v2m6-2v2M3 9h2m-2 6h2m-2 6h2'
+      stroke='#ffcd6a'
+      strokeWidth='2'
+    />
+    <g fill={`url(#${id}brass)`}>
+      {[9, 15, 21].map((v) => (
+        <React.Fragment key={v}>
+          <ellipse cx='27' cy={v} rx='2' ry='2.6' />
+          <ellipse cx={v} cy='27' rx='2.6' ry='2' />
+        </React.Fragment>
+      ))}
+    </g>
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4842,6 +4884,7 @@ export const BESPOKE_GAME_ICONS = {
   norinori: NorinoriIcon,
   lits: LitsIcon,
   stitches: StitchesIcon,
+  kakurasu: KakurasuIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

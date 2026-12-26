@@ -1,0 +1,681 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kakurasu-page {
+  --kakurasu-ink: #402513;
+  --kakurasu-muted: #d9cab5;
+  --kakurasu-line: #e7ba7554;
+  --kakurasu-mint: #9cdeb9;
+  --kakurasu-gold: #f8cc81;
+  color-scheme: dark;
+  color: #fff7e6;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  min-height: 100%;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at 50% 0, #514338, transparent 70%),
+    repeating-linear-gradient(110deg, #e2ad5a09 0 1px, transparent 1px 5px),
+    #1a1916;
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .kakurasu-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kakurasu-page *,
+.kakurasu-page *::before,
+.kakurasu-page *::after {
+  box-sizing: border-box;
+}
+.kakurasu-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.kakurasu-page p {
+  color: var(--kakurasu-muted);
+}
+.kakurasu-page [role='alert'] {
+  color: #ffb39e;
+}
+.kakurasu-page svg {
+  flex: none;
+}
+.kakurasu-page :where(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  color: inherit;
+  border: 1px solid var(--kakurasu-line);
+  background: #43352a;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  line-height: 1.3;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.kakurasu-page :where(a, button):focus-visible {
+  outline: 3px solid var(--kakurasu-gold);
+  outline-offset: 3px;
+}
+.kakurasu-page button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.kakurasu-page :where(a, button):not(.kakurasu-cell):not(:disabled):hover {
+  color: var(--kakurasu-mint);
+  border-color: var(--kakurasu-mint);
+}
+.kakurasu-page button.kakurasu-primary {
+  padding: 12px 26px;
+  min-height: 48px;
+  color: var(--kakurasu-ink);
+  border-color: #ffdbab;
+  background: var(--kakurasu-gold);
+  box-shadow: 0 4px 0 #a96736;
+}
+.kakurasu-page button.kakurasu-primary:not(:disabled):hover {
+  background: #ffdaa0;
+  color: #332013;
+  border-color: #fff1df;
+}
+.kakurasu-bar,
+.kakurasu-brand,
+.kakurasu-bar > span,
+.kakurasu-stats,
+.kakurasu-actions,
+.kakurasu-side h2,
+.kakurasu-tip h3,
+.kakurasu-best,
+.kakurasu-tools,
+.kakurasu-result strong,
+.kakurasu-feedback {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.kakurasu-bar,
+.kakurasu-content {
+  width: min(100%, 1060px);
+  margin-inline: auto;
+  padding: 18px 22px;
+}
+.kakurasu-bar,
+.kakurasu-stats,
+.kakurasu-actions,
+.kakurasu-tools,
+.kakurasu-feedback {
+  flex-wrap: wrap;
+}
+.kakurasu-bar a,
+.kakurasu-bar button {
+  background: transparent;
+  color: var(--kakurasu-muted);
+}
+.kakurasu-bar button {
+  padding: 6px;
+}
+.kakurasu-bar > span,
+.kakurasu-side strong,
+.kakurasu-tip h3,
+.kakurasu-stats strong {
+  color: var(--kakurasu-gold);
+}
+.kakurasu-brand {
+  margin-right: auto;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+.kakurasu-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 34%);
+  gap: 20px;
+  padding-top: 4px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+.kakurasu-content main,
+.kakurasu-side {
+  min-width: 0;
+}
+.kakurasu-stage,
+.kakurasu-side section,
+.kakurasu-pending {
+  border: 1px solid var(--kakurasu-line);
+  border-radius: 16px;
+  background: #29241ff7;
+  box-shadow:
+    inset 0 1px #ffffff0c,
+    0 16px 38px #0e070336;
+}
+.kakurasu-stage {
+  padding: 22px;
+  text-align: center;
+  border: 1px solid #c2a670;
+  box-shadow:
+    inset 0 0 0 4px #34291e,
+    inset 0 0 0 5px #a58b5780,
+    0 16px 36px #130b0359;
+}
+.kakurasu-intro {
+  padding: 28px clamp(16px, 4vw, 46px) 38px;
+  background:
+    radial-gradient(ellipse at 50% 23%, #57412c, transparent 68%),
+    linear-gradient(150deg, #382f24, #251e19);
+}
+.kakurasu-plan {
+  display: block;
+  width: min(100%, 350px);
+  margin: 0 auto 14px;
+}
+.kakurasu-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3vw, 42px);
+  color: #ffe3ad;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+.kakurasu-intro > p {
+  margin: 12px auto;
+  max-width: 42ch;
+}
+.kakurasu-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px auto;
+}
+.kakurasu-levels button {
+  padding: 13px 4px;
+  flex-direction: column;
+  font-size: 16px;
+  background: #251e17;
+}
+.kakurasu-levels button[aria-pressed='true'],
+.kakurasu-tools button[aria-pressed='true'] {
+  background: #214839;
+  border-color: var(--kakurasu-mint);
+  box-shadow: inset 0 0 0 1px var(--kakurasu-mint);
+}
+.kakurasu-rank {
+  color: var(--kakurasu-mint);
+  font:
+    600 13px ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+}
+.kakurasu-levels small {
+  color: var(--kakurasu-muted);
+  font-weight: 500;
+}
+.kakurasu-actions,
+.kakurasu-tools,
+.kakurasu-result strong,
+.kakurasu-feedback {
+  justify-content: center;
+}
+.kakurasu-actions p {
+  width: 100%;
+}
+.kakurasu-intro .kakurasu-primary {
+  min-width: min(100%, 184px);
+}
+.kakurasu-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  font-size: 14px;
+}
+.kakurasu-side section {
+  padding: 20px;
+  display: grid;
+  gap: 9px;
+}
+.kakurasu-side h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.kakurasu-side h2 svg,
+.kakurasu-best b,
+.kakurasu-result strong {
+  color: var(--kakurasu-mint);
+}
+.kakurasu-side h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.kakurasu-tip,
+.kakurasu-best {
+  border-top: 1px solid var(--kakurasu-line);
+  padding-top: 12px;
+  margin-top: 5px;
+}
+.kakurasu-tip h3 {
+  margin-bottom: 6px;
+}
+.kakurasu-side strong {
+  font-size: 24px;
+}
+.kakurasu-best,
+.kakurasu-stats {
+  justify-content: space-between;
+}
+.kakurasu-page > p,
+.kakurasu-page main > p,
+.kakurasu-pending {
+  padding: 12px;
+  text-align: center;
+}
+.kakurasu-pending {
+  margin-bottom: 12px;
+}
+.kakurasu-pending button {
+  margin: 8px 4px 0;
+}
+.kakurasu-stats {
+  margin-bottom: 20px;
+}
+
+/* The four rails share the board's tracks, including fractional cell widths. */
+.kakurasu-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.kakurasu-tray {
+  --weight: 39px;
+  --sum: 62px;
+  --rails: calc(var(--weight) + var(--sum));
+  width: min(100%, calc(var(--n) * 63px + var(--rails)));
+  min-width: calc(var(--n) * 44px + var(--rails));
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: var(--weight) 1fr var(--sum);
+  grid-template-rows: var(--weight) auto 52px;
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(3deg, #ffdc9010 0 1px, transparent 2px 7px),
+    linear-gradient(110deg, #653a21, #412414 52%, #74412a);
+  box-shadow:
+    inset 0 0 0 1px #e5ab65,
+    inset 0 0 0 4px #29160d70,
+    0 5px #24130b;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.kakurasu-tray::before {
+  content: 'Σ';
+  align-self: center;
+  color: #eab677;
+  font:
+    bold 17px Georgia,
+    serif;
+}
+.kakurasu-columns,
+.kakurasu-col-targets {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.kakurasu-rows,
+.kakurasu-row-targets {
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+}
+.kakurasu-columns {
+  grid-row: 1;
+}
+.kakurasu-rows {
+  grid-column: 1;
+}
+.kakurasu-col-targets {
+  grid-row: 3;
+}
+.kakurasu-row-targets {
+  grid-column: 3;
+}
+.kakurasu-columns span,
+.kakurasu-rows span {
+  display: grid;
+  place-items: center;
+  position: relative;
+  font:
+    700 21px/1 Georgia,
+    serif;
+  color: #ffd288;
+  text-shadow: 0 1px 2px #2b1305;
+}
+.kakurasu-columns span::after,
+.kakurasu-rows span::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+  width: 2px;
+  height: 6px;
+  bottom: 0;
+}
+.kakurasu-rows span::after {
+  width: 6px;
+  height: 2px;
+  bottom: auto;
+  right: 0;
+}
+.kakurasu-columns [data-active='true'],
+.kakurasu-rows [data-active='true'] {
+  background: #ffca6a36;
+  color: #fff4c4;
+  text-shadow: 0 0 9px #ffc04b;
+}
+.kakurasu-target {
+  display: grid;
+  place-items: center;
+  color: #483b34;
+  font-size: 13px;
+  line-height: 1;
+}
+.kakurasu-target b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(92%, 50px);
+  min-height: 28px;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: #e3d7c7;
+  box-shadow:
+    inset 0 1px #ffffff8a,
+    0 2px 2px #230f0766;
+}
+.kakurasu-target b span {
+  margin-inline: 2px;
+  opacity: 0.65;
+}
+.kakurasu-target[data-state='met'] b {
+  color: #093e2a;
+  background: #87ebaf;
+}
+.kakurasu-target[data-state='over'] b {
+  color: #fff;
+  background: #bd2446;
+}
+.kakurasu-target[data-active='true'] b {
+  outline: 2px solid #ffca6d;
+  outline-offset: 1px;
+}
+.kakurasu-board {
+  contain: layout style;
+  grid-area: 2 / 2;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  aspect-ratio: 1;
+  width: 100%;
+  background:
+    repeating-linear-gradient(
+      175deg,
+      transparent 0 5px,
+      #a9673412 6px,
+      transparent 7px 11px
+    ),
+    radial-gradient(ellipse at 38% 22%, #ffebbf, #e7b979);
+  box-shadow:
+    0 0 0 2px #371d0d,
+    0 1px 0 2px #f0bb75;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.kakurasu-board .kakurasu-cell {
+  padding: 0;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.65px #754a2e91;
+  touch-action: none;
+  transition: none;
+}
+.kakurasu-cell[data-line='true'] {
+  background: #fffbcb55;
+}
+.kakurasu-board .kakurasu-cell:focus-visible,
+.kakurasu-board .kakurasu-cell[aria-disabled='false']:hover {
+  outline: 3px solid #a05b1f;
+  outline-offset: -3px;
+}
+.kakurasu-cell::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+}
+.kakurasu-cell[data-mark='1']::before {
+  inset: 12%;
+  border-radius: 18%;
+  background: linear-gradient(155deg, #494640, #201d19 64%, #171310);
+  box-shadow:
+    inset 0 2px #ffffff2e,
+    inset 0 -3px #100f0ec2,
+    0 2px 3px #52281259;
+}
+.kakurasu-cell[data-mark='2']::before {
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffef6;
+  box-shadow:
+    0 0 0 1.6px #855833,
+    0 2px 3px #55280e55;
+}
+.kakurasu-tools {
+  margin: 22px auto 15px;
+}
+.kakurasu-feedback {
+  color: var(--kakurasu-gold);
+  font-size: 14px;
+  min-height: 44px;
+}
+.kakurasu-feedback span {
+  padding: 4px 8px;
+  border: 1px solid #f8cc8166;
+  border-radius: 6px;
+}
+.kakurasu-play > p,
+.kakurasu-result {
+  margin-top: 18px;
+}
+.kakurasu-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.kakurasu-result strong {
+  font-size: 21px;
+}
+@media (max-width: 800px) {
+  .kakurasu-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kakurasu-bar,
+  .kakurasu-content {
+    max-width: 620px;
+    padding-inline: 12px;
+  }
+  .kakurasu-bar {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .kakurasu-stage {
+    padding: 14px;
+  }
+  .kakurasu-intro {
+    padding-bottom: 25px;
+  }
+  .kakurasu-tools button,
+  .kakurasu-stats button,
+  .kakurasu-bar a {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .kakurasu-stats {
+    font-size: 13px;
+  }
+  .kakurasu-levels {
+    gap: 6px;
+  }
+  .kakurasu-levels button {
+    font-size: 14px;
+  }
+  .kakurasu-brand {
+    font-size: 15px;
+  }
+  .kakurasu-tray {
+    --weight: 26px;
+    --sum: 48px;
+    grid-template-rows: 32px auto 42px;
+  }
+  .kakurasu-columns span,
+  .kakurasu-rows span {
+    font-size: 17px;
+  }
+  .kakurasu-rows span::after {
+    width: 4px;
+  }
+  .kakurasu-target {
+    font-size: 12px;
+  }
+  .kakurasu-target b span {
+    margin-inline: 1px;
+  }
+  .kakurasu-tools {
+    gap: 5px;
+  }
+  .kakurasu-bar,
+  .kakurasu-content {
+    padding-inline: 6px;
+  }
+  .kakurasu-play {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 375px) {
+  .kakurasu-tools button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .kakurasu-scroll {
+    margin-inline: -10px;
+  }
+  .kakurasu-tray {
+    --weight: 23px;
+    --sum: 45px;
+  }
+}
+@media (max-width: 387px) {
+  .kakurasu-content {
+    padding-inline: 0;
+  }
+  .kakurasu-scroll {
+    margin-inline: -7px;
+  }
+  .kakurasu-play {
+    padding-inline: 6px;
+  }
+  .kakurasu-tray {
+    --weight: 19px;
+    --sum: 33px;
+  }
+  .kakurasu-rows span::after {
+    display: none;
+  }
+  .kakurasu-row-targets b {
+    flex-direction: column;
+    width: 25px;
+    min-height: 35px;
+  }
+  .kakurasu-row-targets b span {
+    font-size: 0;
+    width: 16px;
+    border-top: 1px solid currentColor;
+    margin-block: 2px;
+  }
+}
+/* Keep 44px hit areas on the smallest phones. The outer rails share
+   the edges of the first and last buttons, outside their ink marks. */
+@media (max-width: 359px) {
+  .kakurasu-tray[data-size='7'] {
+    --weight: 4px;
+    --sum: 8px;
+  }
+  .kakurasu-tray[data-size='7']::before {
+    visibility: hidden;
+  }
+  .kakurasu-tray[data-size='7'] :is(.kakurasu-rows, .kakurasu-row-targets) {
+    z-index: 1;
+    pointer-events: none;
+    background: #502c19;
+  }
+  .kakurasu-tray[data-size='7'] .kakurasu-rows {
+    width: 17px;
+  }
+  .kakurasu-tray[data-size='7'] .kakurasu-row-targets {
+    justify-self: end;
+    width: 28px;
+  }
+  .kakurasu-tray[data-size='7'] .kakurasu-row-targets b {
+    width: 22px;
+  }
+  .kakurasu-tray[data-size='7'] .kakurasu-cell:nth-child(7n + 1) {
+    padding-left: 13px;
+  }
+  .kakurasu-tray[data-size='7'] .kakurasu-cell:nth-child(7n) {
+    padding-right: 20px;
+  }
+  .kakurasu-tray[data-size='7']
+    .kakurasu-cell:is(
+      :nth-child(7n + 1),
+      :nth-child(7n)
+    )[data-mark='1']::before {
+    inset: auto;
+    width: 45%;
+    aspect-ratio: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kakurasu-page button,
+  .kakurasu-page a {
+    transition: none;
+  }
+}

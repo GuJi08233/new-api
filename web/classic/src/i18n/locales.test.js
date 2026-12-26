@@ -9551,3 +9551,77 @@ test('心灯破障七语键与插值一致，日文保留汉字假名，繁中�
     }
   }
 });
+
+test('加权和谜七语键与插值齐全，保留受保护区块且日文繁体字形正确', () => {
+  const prefix = 'games.kakurasu.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/kakurasu/index.jsx',
+    'pages/Games/kakurasu/KakurasuGame.jsx',
+    'pages/Games/kakurasu/Board.jsx',
+  ]) {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const [, key] of source.matchAll(
+      /\bt\(\s*['"](games\.kakurasu\.\w+)['"]/g,
+    )) {
+      used.add(key);
+    }
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(56);
+  expect(new Set(keys)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('加权和谜');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Kakurasu');
+  const variables = {
+    board: ['size'],
+    cell: ['col', 'mark', 'row'],
+    row: ['count', 'line', 'target'],
+    column: ['count', 'line', 'target'],
+    matched: ['count', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    if (lang === 'ja') {
+      expect(translation[prefix + 'name']).toBe('カクラス');
+      expect(translation[prefix + 'weights']).toContain('列番号');
+      expect(translation[prefix + 'gestures']).toMatch(/\p{Script=Hiragana}/u);
+    }
+    if (lang === 'zh-TW') expect(translation[prefix + 'name']).toBe('加權和謎');
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, label).toMatch(/\p{L}/u);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-') && lang !== 'ja')
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ\p{Script=Han}]/u);
+        expect(text, label).not.toMatch(
+          /[权谜涂标总盘侧过红绿达认键换额难级续奖币题选记储载启栏阶师门规这请确动结对页间线显]/u,
+        );
+      }
+      if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(
+          /[权谜涂标总盘侧过红绿达认键换额难级续奖币题选记储载启栏阶师门规这请确动结对页间线显为点游戏数开复览发触与个号将从该来仅后时验变]/u,
+        );
+    }
+  }
+});
