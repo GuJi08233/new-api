@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 107, checked, "100 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 108, checked, "101 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -1494,4 +1494,25 @@ func TestGameSettingKurotto(t *testing.T) {
 	assert.Equal(t, 3, GameMaxTierScores()["kurotto"])
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"kurotto", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"kurotto", `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingCompass(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("compass"))
+	setting.Compass.Enabled = true
+	assert.True(t, setting.GameEnabled("compass"))
+	setting.Compass.Enabled = false
+	rule, ok := setting.SkillRuleOf("compass")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["compass"])
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"compass", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"compass", `{"tiers":[{"score":4,"coins":1}]}`))
 }

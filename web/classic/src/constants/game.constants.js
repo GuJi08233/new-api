@@ -322,6 +322,11 @@ export const getGameLevelNames = (t) => ({
     t('games.kurotto.medium'),
     t('games.kurotto.hard'),
   ],
+  compass: [
+    t('games.compass.easy'),
+    t('games.compass.medium'),
+    t('games.compass.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -461,6 +466,7 @@ export const GAME_ORDER = [
   'aquapelago',
   'tetrominous',
   'kurotto',
+  'compass',
   'watersort',
   'onestroke',
   'triplematch',
@@ -597,6 +603,7 @@ export const GAME_SECTIONS = [
       'aquapelago',
       'tetrominous',
       'kurotto',
+      'compass',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1263,6 +1270,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.kurotto.description'),
     score: 'level',
     scoreName: t('games.kurotto.score'),
+    isNew: true,
+  },
+  compass: {
+    kind: 'skill',
+    name: t('games.compass.name'),
+    description: t('games.compass.description'),
+    score: 'level',
+    scoreName: t('games.compass.score'),
     isNew: true,
   },
   watersort: {

@@ -11526,3 +11526,64 @@ test('R29-DR 珍寶閣奇珍顧問七語鍵、占位符與日文繁體用字', (
     }
   }
 });
+
+test('Compass localizes regions, directional counts and replay controls in all seven locales', () => {
+  const prefix = 'games.compass.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/compass/index.jsx',
+    'pages/Games/compass/request.js',
+    'pages/Games/compass/CompassGame.jsx',
+    'pages/Games/compass/Board.jsx',
+  ]) {
+    const source = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of source.matchAll(/\bt\(\s*['"](games\.compass\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(60);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('罗盘分区');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Compass');
+  expect(readLocale('ja').data.translation[prefix + 'name']).toBe('コンパス');
+  const variables = {
+    board: ['col', 'label', 'row', 'size', 'size'],
+    brush: ['id'],
+    progress: ['satisfied', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+      } else if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(/[围栏视盘线边闭环难标键奖额币游戏规则过请题选红进这页储读]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[围栏视盘线边闭环难标键奖额币游戏规则过请题选红进这页储读个横点数邻见总两级门侧续开关连简师动应认时间]/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const suffix of ['description', 'partition', 'counts', 'example', 'tip']) {
+        const text = translation[prefix + suffix];
+        expect(text).toMatch(/\p{Script=Han}/u);
+        expect(text).toMatch(/\p{Script=Hiragana}/u);
+      }
+    }
+  }
+});

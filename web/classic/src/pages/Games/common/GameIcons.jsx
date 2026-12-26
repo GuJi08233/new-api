@@ -2262,6 +2262,34 @@ export const KurottoIcon = createGameIcon('KurottoIcon', (id) => (
   </>
 ));
 
+export const CompassIcon = createGameIcon('CompassIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'night'} x2='.8' y2='1'>
+        <stop stopColor='#254777' />
+        <stop offset='1' stopColor='#101631' />
+      </linearGradient>
+      <clipPath id={id + 'map'}>
+        <rect x='1' y='1' width='30' height='30' rx='7' />
+      </clipPath>
+    </defs>
+    <g clipPath={`url(#${id}map)`}>
+      <rect width='32' height='32' fill={`url(#${id}night)`} />
+      <path d='M0 0H11V6H17V12H7V18H0Z' fill='#29b1b0' />
+      <path d='M32 32H16V26H21V20H26V14H32Z' fill='#9270df' />
+      <path d='M0 18H7V12H17V6H11V0M16 32V26H21V20H26V14H32' stroke='#0f2544' strokeWidth='1.3' />
+      <circle cx='16' cy='16' r='10.6' fill='#152847' stroke='#ffce78' strokeWidth='1.4' />
+      <path d='M9 9L16 13L23 9L19 16L23 23L16 19L9 23L13 16Z' fill='#64c8d5' />
+      <path d='M16 2L19 13L29 16L19 19L16 29L13 19L3 16L13 13Z' fill='#fff1c0' />
+      <path d='M16 2L19 13L16 16L13 13Z' fill='#ff7656' />
+      <path d='M16 16L29 16L19 19ZM16 16L16 29L13 19ZM16 16L3 16L13 13Z' fill='#e69d43' />
+      <circle cx='16' cy='16' r='2' stroke='#fff8d4' fill='#113258' />
+      <path d='M26 3V8M23.5 5.5H28.5M5 24V28M3 26H7' stroke='#fff4c1' strokeWidth='1.1' strokeLinecap='round' />
+    </g>
+    <rect x='1' y='1' width='30' height='30' rx='7' stroke='#7492b9' />
+  </>
+));
+
 export const CorralIcon = createGameIcon('CorralIcon', (id) => (
   <>
     <defs>
@@ -5255,6 +5283,7 @@ export const BESPOKE_GAME_ICONS = {
   aquapelago: AquapelagoIcon,
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,
+  compass: CompassIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
