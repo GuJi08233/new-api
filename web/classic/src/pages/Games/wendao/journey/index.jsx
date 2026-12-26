@@ -127,6 +127,7 @@ const JourneyPage = () => {
   const {
     heroState,
     worldState,
+    sectState,
     focus,
     go,
     patchState,
@@ -1349,6 +1350,7 @@ const JourneyPage = () => {
             <Collection
               info={info}
               hero={hero}
+              sect={sectState?.sect}
               res={heroState.res}
               busy={busy}
               act={act}

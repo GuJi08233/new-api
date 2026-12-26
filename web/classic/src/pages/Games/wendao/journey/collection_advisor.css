@@ -1,0 +1,163 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-collection-advisor {
+  contain: layout style;
+  min-width: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 65%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.jn-collection-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 700 16px/1.4 var(--wd-serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  cursor: pointer;
+}
+
+.jn-collection-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.jn-collection-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-collection-advisor svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+
+.jn-collection-advisor button svg:last-child {
+  transition: transform 150ms ease;
+}
+
+.jn-collection-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-collection-advisor button svg:last-child {
+    transition: none;
+  }
+}
+
+.jn-ca-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.jn-ca-report section {
+  min-width: 0;
+  padding: 10px;
+  background: var(--wd-paper);
+  border-radius: 8px;
+}
+
+.jn-ca-report :is(p, h4, h5, ol, ul) {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-ca-report h4 {
+  font: 700 15px/1.55 var(--wd-serif);
+  color: var(--wd-jade);
+}
+
+.jn-ca-report h5 {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.jn-ca-report .jn-ca-summary {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--wd-jade-soft);
+}
+
+.jn-ca-rows {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  column-gap: 16px;
+}
+
+.jn-ca-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-top: 7px;
+  min-width: 0;
+}
+
+.jn-ca-rows progress {
+  width: 100%;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--wd-jade);
+}
+
+.jn-ca-report ol {
+  padding-inline-start: 1.6em;
+  list-style: decimal;
+}
+
+.jn-ca-report ol li {
+  padding-top: 5px;
+}
+
+.jn-ca-report ol li::marker {
+  color: var(--wd-jade);
+  font-weight: 700;
+}
+
+.jn-ca-report li p,
+.jn-ca-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}

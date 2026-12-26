@@ -1515,6 +1515,76 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(store.go).not.toHaveBeenCalled();
   });
 
+  test('精简收藏仍能切换三种筛选、搜索和参悟，坏行不改变操作下标', () => {
+    const store = makeStore();
+    const actFn = mock(() => {});
+    const hero = {
+      cards: [
+        null,
+        { id: 'w_strike', kind: 'attack', up: true },
+        { id: 'w_strike', up: true },
+        {
+          id: 'w_defend',
+          rarity: 1,
+          upgrade: true,
+          type: '__proto__',
+          fx: [null, { k: 'block', n: Infinity }],
+        },
+      ],
+      salvage_left: NaN,
+    };
+    const page = (info) =>
+      wrap(
+        store,
+        <Collection hero={hero} info={info} res={{ stone: 20 }} act={actFn} />,
+      );
+    act(() => {
+      rendered = create(page({ max_cards: Infinity }));
+    });
+    const cells = () =>
+      rendered.root.findAllByProps({ className: 'jn-card-cell' });
+    const scope = (value) =>
+      act(() => {
+        rendered.root
+          .findByProps({ buttonSize: 'small' })
+          .props.onChange({ target: { value } });
+      });
+    expect(cells()).toHaveLength(3);
+    expect(
+      rendered.root.findAllByProps({ className: 'jn-card-copies' }),
+    ).toHaveLength(2);
+    act(() =>
+      rendered.root
+        .findByProps({ 'data-testid': 'collection-advisor-toggle' })
+        .props.onClick(),
+    );
+    scope('up');
+    expect(cells()).toHaveLength(2);
+    scope('can');
+    expect(cells()).toHaveLength(1);
+    act(() => cells()[0].children[0].props.onClick());
+    const upgrade = () =>
+      rendered.root
+        .findAllByType('button')
+        .find((btn) => btn.props.children === '参悟');
+    expect(upgrade().props.disabled).toBe(true);
+    expect(JSON.stringify(rendered.toJSON())).not.toMatch(
+      /NaN|Infinity|undefined|\[object Object\]/,
+    );
+    act(() => rendered.update(page(store.info.journey)));
+    expect(upgrade().props.disabled).toBe(false);
+    act(() => upgrade().props.onClick());
+    expect(actFn).toHaveBeenCalledWith('upgrade', { card: 3 });
+    scope('all');
+    act(() =>
+      rendered.root
+        .findByProps({ placeholder: '搜索功法' })
+        .props.onChange('金钟'),
+    );
+    expect(cells()).toHaveLength(1);
+    expect(cells()[0].children[0].props.card.id).toBe('w_defend');
+  });
+
   test('Collection 使用壳内 useWendaoConfirm 拆解/丢掉功法，Gear 跳往洞府器室主标签', async () => {
     const store = makeStore();
     const actFn = mock(() => Promise.resolve({ ok: true }));

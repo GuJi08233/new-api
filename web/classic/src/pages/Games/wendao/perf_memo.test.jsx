@@ -39,6 +39,8 @@ import MapAdvisorPanel from './journey/MapAdvisorPanel';
 import { mapAdvisorView } from './journey/map_advisor';
 import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
+import CollectionAdvisorPanel from './journey/CollectionAdvisorPanel';
+import * as collectionAdvisor from './journey/collection_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
 import { stepsAdvisorView } from './journey/steps_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
@@ -1540,6 +1542,73 @@ test('周天引气预演中，父级每秒心跳不重绘圆环或重新读盘',
     expect(reads).toBe(1);
   } finally {
     act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('图鉴顾问展开后每秒心跳零重绘，收藏快照变更时刷新加成', () => {
+  const clock = testClock();
+  const render = spyOn(CollectionAdvisorPanel, 'type');
+  const derive = spyOn(collectionAdvisor, 'deriveCollectionAdvisor');
+  const cards = [{ id: 'w_strike', up: false }];
+  const dimensions = [{ key: 'meridian', collected: 4, total: 24 }];
+  const codex_hub = { dimensions };
+  const buildings = [{ key: 'hall', level: 3 }];
+  const nodes = [{ id: 'c1_backhill', chapter: 0 }];
+  function Parent({ cards }) {
+    const now = useWendaoNow();
+    const view = collectionAdvisor.collectionAdvisorView({
+      info: { nodes, balance: now },
+      sect: { buildings, now, res: { stone: now } },
+      hero: { cards, codex_hub, now, exp: now, travel: { elapsed: now } },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <CollectionAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent cards={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(cards));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'collection-advisor-' + id });
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => byId('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalled();
+    const report = byId('report').props;
+    render.mockClear();
+    for (let tick = 0; tick < 3; tick++) {
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    act(() => tree.update(page([{ ...cards[0], up: true }])));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.collectionAdvisor.cards', { n: 1 }),
+    );
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

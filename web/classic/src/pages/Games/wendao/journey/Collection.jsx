@@ -24,32 +24,44 @@ import { useTranslation } from 'react-i18next';
 import { CardFace, cardName, useDungeonText } from '../../dungeon/parts';
 import { CostChips } from '../../sect/parts';
 import { useWendaoConfirm } from '../confirm';
+import CollectionAdvisorPanel from './CollectionAdvisorPanel';
+import { collectionAdvisorView, collectionCards } from './collection_advisor';
 
 // 旧功法保留为修行收藏：参悟后的总数给斗法加成，不再编排牌组或在战斗中出牌。
-const Collection = ({ info, hero, res, busy, act }) => {
+const Collection = ({ info, hero, sect, res, busy, act }) => {
   const { t } = useTranslation();
   const confirm = useWendaoConfirm();
   const text = useDungeonText();
   const [picked, setPicked] = useState(-1);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('all');
-  const card = hero.cards[picked];
-  const cost = card ? info.upgrade_cost[card.rarity] : 0;
+  const cards = useMemo(() => collectionCards(hero?.cards), [hero?.cards]);
+  const card = cards[picked];
+  const cost = card?.rarity != null ? info?.upgrade_cost?.[card.rarity] : null;
+  const hasCost = Number.isSafeInteger(cost) && cost >= 0;
+  const stone = Number.isSafeInteger(res?.stone) ? res.stone : 0;
   const salvageStone = card ? (hero.salvage?.[picked] ?? -1) : -1;
-  const counts = useMemo(() => {
-    const out = {};
-    for (const c of hero.cards) {
+  const salvageLeft = hero?.salvage_left;
+  const hasSalvageLeft = Number.isSafeInteger(salvageLeft) && salvageLeft >= 0;
+  const { counts, total, understood } = useMemo(() => {
+    const counts = Object.create(null);
+    let total = 0;
+    let understood = 0;
+    for (const c of cards) {
+      if (!c) continue;
+      total++;
+      if (c.up) understood++;
       const key = `${c.id}${c.up ? '+' : ''}`;
-      out[key] = (out[key] || 0) + 1;
+      counts[key] = (counts[key] || 0) + 1;
     }
-    return out;
-  }, [hero.cards]);
-  const understood = hero.cards.filter((c) => c.up).length;
+    return { counts, total, understood };
+  }, [cards]);
   const search = query.trim().toLowerCase();
-  const shown = hero.cards
+  const shown = cards
     .map((c, index) => ({ card: c, index }))
     .filter(
       ({ card: c }) =>
+        c &&
         (!search || cardName(c, text).toLowerCase().includes(search)) &&
         (scope === 'all' ||
           (scope === 'up' && c.up) ||
@@ -64,7 +76,7 @@ const Collection = ({ info, hero, res, busy, act }) => {
               '拆解后这张功法就没了，换回 {{n}} 灵石；今天还能拆解 {{left}} 张。',
               {
                 n: salvageStone,
-                left: hero.salvage_left,
+                left: salvageLeft,
               },
             )
           : t('丢掉的功法找不回来。'),
@@ -88,12 +100,18 @@ const Collection = ({ info, hero, res, busy, act }) => {
         {t(
           '功法收藏 {{cards}} / {{limit}}，已参悟 {{up}} 张。参悟后的总数提高斗法伤害，不需要编排牌组。',
           {
-            cards: hero.cards.length,
-            limit: info.max_cards,
+            cards: total,
+            limit:
+              Number.isSafeInteger(info?.max_cards) && info.max_cards > 0
+                ? info.max_cards
+                : '—',
             up: understood,
           },
         )}
       </p>
+      <CollectionAdvisorPanel
+        {...collectionAdvisorView({ hero, info, sect })}
+      />
       <div className='jn-filters'>
         <Input
           size='small'
@@ -127,18 +145,20 @@ const Collection = ({ info, hero, res, busy, act }) => {
                 <Button
                   size='small'
                   theme='solid'
-                  disabled={busy || (res?.stone || 0) < cost}
+                  disabled={busy || !hasCost || stone < cost}
                   onClick={() => act('upgrade', { card: picked })}
                 >
                   {t('参悟')}
                 </Button>
-                <CostChips cost={{ stone: cost }} have={res} />
+                {hasCost && (
+                  <CostChips cost={{ stone: cost }} have={{ stone }} />
+                )}
               </>
             )}
-            {salvageStone >= 0 && (
+            {Number.isSafeInteger(salvageStone) && salvageStone >= 0 && (
               <Button
                 size='small'
-                disabled={busy || hero.salvage_left < 1}
+                disabled={busy || !hasSalvageLeft || salvageLeft < 1}
                 onClick={() => discard(true)}
               >
                 {t('拆解 +{{n}} 灵石', { n: salvageStone })}
@@ -155,8 +175,12 @@ const Collection = ({ info, hero, res, busy, act }) => {
           </div>
           <span className='jn-muted'>
             {t('今天还能拆解 {{n}} / {{max}} 张', {
-              n: hero.salvage_left,
-              max: info.salvage_daily,
+              n: hasSalvageLeft ? salvageLeft : '—',
+              max:
+                Number.isSafeInteger(info?.salvage_daily) &&
+                info.salvage_daily >= 0
+                  ? info.salvage_daily
+                  : '—',
             })}
           </span>
         </div>

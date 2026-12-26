@@ -1400,6 +1400,23 @@
   width: 100%;
   min-width: 0;
 }
+@media (max-width: 480px) {
+  .jn-collection .jn-filter-search,
+  .jn-collection .jn-filter-search input,
+  .jn-collection .jn-filters .semi-radio,
+  .jn-collection .jn-card-actions-btns button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .jn-collection .jn-filters .semi-radio-addon-buttonRadio {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .jn-collection .jn-card-actions-name {
+    overflow-wrap: anywhere;
+  }
+}
 .jn-full-note {
   display: flex;
   flex-wrap: wrap;

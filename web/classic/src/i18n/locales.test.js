@@ -8085,6 +8085,70 @@ test('周天引气七语键、占位符和文字体系与卡片一致', () => {
   }
 });
 
+test('CollectionAdvisor covers all seven locales outside the protected game block', () => {
+  const prefix = 'games.wendao.collectionAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/CollectionAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.collectionAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(26);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        if (['title', 'partial', 'scope'].includes(key.slice(prefix.length)))
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        expect(text, label).not.toMatch(
+          /[图鉴进录仅显实阶还项优齐览阅闻锻练词兽羁绊经脉门获级编领奖锁历伤叠灵]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[图鉴进录仅显实阶还项优齐览阅闻锻练词条兽羁绊经脉号门获级编领奖锁历伤叠灵总启种称档变斗计属]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('StepsAdvisor localizes the route, rewards and team in seven languages beyond the protected game block', () => {
   const prefix = 'games.wendao.stepsAdvisor.';
   const source = fs.readFileSync(

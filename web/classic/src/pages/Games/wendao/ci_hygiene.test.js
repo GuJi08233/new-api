@@ -123,6 +123,13 @@ test.each([
     '.jn-steps-advisor',
     'button',
   ],
+  [
+    'journey',
+    'CollectionAdvisorPanel',
+    'collection_advisor',
+    '.jn-collection-advisor',
+    'button',
+  ],
 ])(
   '%s/%s 保留版权声明、布局隔离和 44px 触控区域',
   (area, component, name, selector, control, companion = name + '.js') => {
@@ -154,6 +161,10 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
+        if (name === 'collection_advisor')
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
+          );
         if (name === 'trials_advisor')
           expect(source, file).not.toContain('WendaoClockContext');
         expect(source, file).not.toMatch(
@@ -169,6 +180,7 @@ test.each([
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
+      name === 'collection_advisor' ||
       name === 'beast_advisor' ||
       name === 'alliance_advisor' ||
       name === 'mission_advisor' ||
@@ -181,6 +193,7 @@ test.each([
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
     }
+    if (name === 'collection_advisor') expect(stylesheet).toStartWith(header);
     const panel = {};
     const controls = {};
     css.walkRules((rule) => {
@@ -310,6 +323,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/StepsAdvisorPanel.jsx',
     'wendao/journey/steps_advisor.js',
     'wendao/journey/steps_advisor.test.jsx',
+    'wendao/journey/CollectionAdvisorPanel.jsx',
+    'wendao/journey/collection_advisor.js',
+    'wendao/journey/collection_advisor.test.jsx',
     'wendao/journey/GearRatingCard.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',
@@ -579,6 +595,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
+    'wendao/journey/CollectionAdvisorPanel.jsx',
+    'wendao/journey/collection_advisor.js',
     'wendao/journey/TrialsAdvisorPanel.jsx',
     'wendao/journey/trials_advisor.js',
     'wendao/journey/MapAdvisorPanel.jsx',

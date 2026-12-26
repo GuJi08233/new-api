@@ -62,7 +62,7 @@ export const deriveBeastAdvisorView = beastAdvisorView;
 const EMPTY_ARRAY = Object.freeze([]);
 const EMPTY_RECORD = Object.freeze({});
 const ELEMENT_KINDS = Object.freeze(['baihu', 'lu', 'gui', 'que', 'yuan']);
-const BEAST_KINDS = Object.freeze([...ELEMENT_KINDS, 'hu']);
+export const BEAST_KINDS = Object.freeze([...ELEMENT_KINDS, 'hu']);
 const RESOURCE_KEYS = Object.freeze(['stone', 'herb', 'ore', 'rep']);
 const TALENT_MULT = Object.freeze([0, 0.6, 0.8, 1, 1.3, 1.7]);
 const STAGE_MULT = Object.freeze([1, 1.25, 1.6]);
@@ -367,6 +367,8 @@ function battleBonuses(beasts, history) {
     mods,
   };
 }
+
+export { battleBonuses as beastBattleBonuses };
 
 function powerAt(beast, rules, extraPct = 0) {
   if (!beast.hatched) return 0;
