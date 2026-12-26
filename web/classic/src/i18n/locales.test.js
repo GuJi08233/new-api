@@ -8699,3 +8699,71 @@ test('R27-CW 执事顾问七语键、插值和日文与繁体字形完整，位�
     }
   }
 });
+
+test('温度计七语覆盖所有线索、手势和回执，保留插值与受保护区块', () => {
+  const prefix = 'games.thermometers.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/thermometers/index.jsx',
+    'pages/Games/thermometers/ThermometersGame.jsx',
+    'pages/Games/thermometers/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    for (const match of code.matchAll(
+      /\bt\(\s*['"](games\.thermometers\.\w+)['"]/g,
+    )) {
+      used.add(match[1]);
+    }
+  }
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(56);
+  expect(new Set(expected)).toEqual(used);
+  expect(source[prefix + 'name']).toBe('温度计');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Thermometers');
+  const variables = {
+    board: ['size'],
+    cell: ['col', 'index', 'length', 'mark', 'row'],
+    row: ['count', 'line', 'target'],
+    column: ['count', 'line', 'target'],
+    matched: ['count', 'total'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (lang === 'ja') {
+      expect(translation[prefix + 'name']).toBe('温度計');
+      expect(translation[prefix + 'bulb']).toContain('水銀');
+      expect(translation[prefix + 'gestures']).toMatch(/\p{Script=Hiragana}/u);
+    }
+    if (lang === 'zh-TW') expect(translation[prefix + 'name']).toBe('溫度計');
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text.trim().length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (!lang.startsWith('zh-') && lang !== 'ja')
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u);
+        expect(text, label).not.toMatch(
+          /[计银圆盘对边连键须轻标转难载启储谜奖额币规则续题红线这选页认过请关战间邻竖侧显仅绿达换确满断]/u,
+        );
+      }
+      if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(
+          /[温计银圆盘对边画连键须墙轻标转难载启储谜奖额币规则续题红线这选页认过请关点战个为里游戏发开进区浏览离动验还换确级仅复记结够无后输说间总显触达涂数竖侧断邻门师绿满调]/u,
+        );
+    }
+  }
+});

@@ -4620,6 +4620,41 @@ export const KurodokoIcon = createGameIcon('KurodokoIcon', (id) => (
   </>
 ));
 
+export const ThermometersIcon = createGameIcon('ThermometersIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'enamel'} x2='0.85' y2='1'>
+        <stop stopColor='#398b84' />
+        <stop offset='1' stopColor='#10363e' />
+      </linearGradient>
+      <linearGradient id={id + 'mercury'} x2='0' y2='1'>
+        <stop stopColor='#ffad33' />
+        <stop offset='1' stopColor='#dc3921' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}enamel)`} />
+    <g transform='rotate(28 16 16)'>
+      <path
+        d='M12 17V7a3.5 3.5 0 0 1 7 0v10a6 6 0 1 1-7 0Z'
+        fill='#e5fffa'
+        stroke='#f8cd84'
+        strokeWidth='1.3'
+      />
+      <path
+        d='M14 18.3V10a1.5 1.5 0 0 1 3 0v8.3a4 4 0 1 1-3 0Z'
+        fill={`url(#${id}mercury)`}
+      />
+      <circle cx='14' cy='21' r='1.1' fill='#fff2c7' />
+      <path
+        d='M21.5 7H24m-2.5 3H23m-1.5 3H24m-2.5 3H23'
+        stroke='#ffda94'
+        strokeLinecap='round'
+        strokeWidth='1.4'
+      />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4672,6 +4707,7 @@ export const BESPOKE_GAME_ICONS = {
   shakashaka: ShakashakaIcon,
   heyawake: HeyawakeIcon,
   kurodoko: KurodokoIcon,
+  thermometers: ThermometersIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
