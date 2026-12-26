@@ -4655,6 +4655,28 @@ export const ThermometersIcon = createGameIcon('ThermometersIcon', (id) => (
   </>
 ));
 
+export const NumberlinkIcon = createGameIcon('NumberlinkIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'glass'} x2='0.7' y2='1'>
+        <stop stopColor='#344878' />
+        <stop offset='1' stopColor='#0c1128' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}glass)`} />
+    <g strokeWidth='3.5' strokeLinejoin='round' strokeLinecap='round'>
+      <path stroke='#52edd5' d='M7 7h9v9h9' />
+      <path stroke='#ff8e9c' d='M7 16v9h9' />
+    </g>
+    <g strokeWidth='2' fill='#141931'>
+      <circle cx='7' cy='7' r='3.1' stroke='#52edd5' />
+      <circle cx='25' cy='16' r='3.1' stroke='#52edd5' />
+      <circle cx='7' cy='16' r='3.1' stroke='#ff8e9c' />
+      <circle cx='16' cy='25' r='3.1' stroke='#ff8e9c' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4708,6 +4730,7 @@ export const BESPOKE_GAME_ICONS = {
   heyawake: HeyawakeIcon,
   kurodoko: KurodokoIcon,
   thermometers: ThermometersIcon,
+  numberlink: NumberlinkIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

@@ -1,0 +1,450 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.nl-page {
+  --nl-ink: #081329;
+  --nl-muted: #becae5;
+  --nl-line: #b0cbff33;
+  --nl-mint: #65ebd0;
+  --nl-gold: #ffda73;
+  color-scheme: dark;
+  color: #f1faf8;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  min-height: 100%;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at 12% 20%, #23415b 0, transparent 55%),
+    radial-gradient(ellipse at 93% 70%, #312451, transparent 60%), #0a1024;
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .nl-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nl-page *,
+.nl-page *::before,
+.nl-page *::after {
+  box-sizing: border-box;
+}
+.nl-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.nl-page p {
+  color: var(--nl-muted);
+}
+.nl-page [role='alert'] {
+  color: #ffb39e;
+}
+.nl-page svg {
+  flex: none;
+}
+.nl-page :where(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 14px;
+  color: inherit;
+  border: 1px solid var(--nl-line);
+  background: #253656;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  line-height: 1.3;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.nl-page :where(a, button):focus-visible {
+  outline: 3px solid var(--nl-gold);
+  outline-offset: 3px;
+}
+.nl-page button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.nl-page :where(a, button):not(.nl-cell):not(:disabled):hover {
+  color: var(--nl-mint);
+  border-color: var(--nl-mint);
+}
+.nl-page button.nl-primary {
+  padding: 12px 26px;
+  min-height: 48px;
+  color: var(--nl-ink);
+  border-color: #ffdbab;
+  background: var(--nl-gold);
+  box-shadow: 0 4px 0 #bf8144;
+}
+.nl-page button.nl-primary:not(:disabled):hover {
+  background: #ffdaa0;
+  color: #152c3a;
+  border-color: #fff1df;
+}
+.nl-bar,
+.nl-brand,
+.nl-bar > span,
+.nl-stats,
+.nl-actions,
+.nl-side h2,
+.nl-tip h3,
+.nl-best,
+.nl-tools,
+.nl-nav,
+.nl-result strong,
+.nl-feedback {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.nl-bar,
+.nl-content {
+  width: min(100%, 1060px);
+  margin-inline: auto;
+  padding: 18px 22px;
+}
+.nl-bar,
+.nl-stats,
+.nl-actions,
+.nl-tools,
+.nl-feedback {
+  flex-wrap: wrap;
+}
+.nl-bar a,
+.nl-bar button {
+  background: transparent;
+  color: var(--nl-muted);
+}
+.nl-bar button,
+.nl-nav button {
+  padding: 6px;
+}
+.nl-bar > span,
+.nl-side strong,
+.nl-tip h3,
+.nl-stats strong {
+  color: var(--nl-gold);
+}
+.nl-brand {
+  margin-right: auto;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+.nl-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 34%);
+  gap: 20px;
+  padding-top: 4px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+.nl-content main,
+.nl-field,
+.nl-side {
+  min-width: 0;
+}
+.nl-stage,
+.nl-side section,
+.nl-pending {
+  border: 1px solid var(--nl-line);
+  border-radius: 16px;
+  background: #151f3aef;
+  box-shadow:
+    inset 0 1px #ffffff0c,
+    0 16px 38px #00142136;
+}
+.nl-stage {
+  padding: 22px;
+  text-align: center;
+}
+.nl-intro {
+  padding: 28px clamp(16px, 4vw, 46px) 38px;
+  background:
+    radial-gradient(ellipse at 50% 0, #38437382, transparent 60%),
+    linear-gradient(150deg, #1e2e51, #161830);
+}
+.nl-preview {
+  display: block;
+  width: min(100%, 430px);
+  margin: 0 auto 14px;
+  filter: drop-shadow(0 6px 14px #06091e66);
+}
+.nl-intro h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+.nl-intro > p {
+  margin: 12px auto;
+  max-width: 42ch;
+}
+.nl-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 24px auto;
+}
+.nl-levels button {
+  padding: 13px 4px;
+  flex-direction: column;
+  font-size: 16px;
+  background: #111c38;
+}
+.nl-levels button[aria-pressed='true'] {
+  background: #183e4f;
+  border-color: var(--nl-mint);
+  box-shadow: inset 0 0 0 1px var(--nl-mint);
+}
+.nl-rank {
+  color: var(--nl-mint);
+  font:
+    600 13px ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+}
+.nl-levels small {
+  color: var(--nl-muted);
+  font-weight: 500;
+}
+.nl-actions,
+.nl-tools,
+.nl-nav,
+.nl-result strong,
+.nl-feedback {
+  justify-content: center;
+}
+.nl-nav {
+  flex-wrap: wrap;
+}
+.nl-actions p {
+  width: 100%;
+}
+.nl-intro .nl-primary {
+  min-width: min(100%, 184px);
+}
+.nl-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  font-size: 14px;
+}
+.nl-side section {
+  padding: 20px;
+  display: grid;
+  gap: 9px;
+}
+.nl-side h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.nl-side h2 svg,
+.nl-best b,
+.nl-result strong {
+  color: var(--nl-mint);
+}
+.nl-side h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.nl-tip,
+.nl-best {
+  border-top: 1px solid var(--nl-line);
+  padding-top: 12px;
+  margin-top: 5px;
+}
+.nl-tip h3 {
+  margin-bottom: 6px;
+}
+.nl-side strong {
+  font-size: 24px;
+}
+.nl-best,
+.nl-stats {
+  justify-content: space-between;
+}
+.nl-page > p,
+.nl-page main > p,
+.nl-pending {
+  padding: 12px;
+  text-align: center;
+}
+.nl-pending {
+  margin-bottom: 12px;
+}
+.nl-pending button {
+  margin: 8px 4px 0;
+}
+.nl-stats {
+  margin-bottom: 20px;
+}
+
+.nl-meters {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+}
+.nl-meters span {
+  color: var(--nl-mint);
+}
+.nl-nav {
+  margin-bottom: 12px;
+  color: var(--nl-muted);
+  font-size: 13px;
+}
+.nl-overview {
+  width: 78px;
+  height: 78px;
+  border-radius: 5px;
+  background: #0a1027;
+}
+.nl-field {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 12px;
+  margin: auto;
+  max-width: 576px;
+}
+.nl-board {
+  contain: layout style;
+  position: relative;
+  display: grid;
+  width: min(100%, calc(var(--n) * 70px));
+  margin: auto;
+  min-width: calc(var(--n) * 44px);
+  aspect-ratio: 1;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at top, #1b274b, #090f24 88%);
+  box-shadow: inset 0 0 0 1px #566389;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.nl-board > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.nl-board .nl-cell {
+  position: relative;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  touch-action: none;
+  background: transparent;
+  transition: none;
+  cursor: crosshair;
+}
+.nl-board .nl-cell[aria-disabled='false']:hover {
+  background: #e5edff0b;
+}
+.nl-board .nl-cell[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #fdfdff;
+  background: #c6e3ff15;
+}
+.nl-board .nl-cell:focus-visible {
+  outline: 2px dashed white;
+  outline-offset: -3px;
+}
+.nl-tools {
+  margin: 22px auto 15px;
+}
+.nl-feedback {
+  color: var(--nl-gold);
+  font-size: 14px;
+  min-height: 44px;
+}
+.nl-play > p,
+.nl-result {
+  margin-top: 18px;
+}
+.nl-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.nl-result strong {
+  font-size: 21px;
+}
+@media (max-width: 800px) {
+  .nl-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nl-bar,
+  .nl-content {
+    max-width: 620px;
+    padding-inline: 12px;
+  }
+  .nl-bar {
+    padding-block: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .nl-stage {
+    padding: 14px;
+  }
+  .nl-intro {
+    padding-bottom: 25px;
+  }
+  .nl-tools button,
+  .nl-stats button,
+  .nl-bar a {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .nl-stats {
+    font-size: 13px;
+  }
+  .nl-levels {
+    gap: 6px;
+  }
+  .nl-levels button {
+    font-size: 14px;
+  }
+  .nl-brand {
+    font-size: 15px;
+  }
+  .nl-nav {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nl-page button,
+  .nl-page a {
+    transition: none;
+  }
+}

@@ -212,6 +212,11 @@ export const getGameLevelNames = (t) => ({
     t('games.thermometers.medium'),
     t('games.thermometers.hard'),
   ],
+  numberlink: [
+    t('games.numberlink.easy'),
+    t('games.numberlink.medium'),
+    t('games.numberlink.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -329,6 +334,7 @@ export const GAME_ORDER = [
   'heyawake',
   'kurodoko',
   'thermometers',
+  'numberlink',
   'watersort',
   'onestroke',
   'triplematch',
@@ -443,6 +449,7 @@ export const GAME_SECTIONS = [
       'heyawake',
       'kurodoko',
       'thermometers',
+      'numberlink',
       'watersort',
       'onestroke',
       'triplematch',
@@ -933,6 +940,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.thermometers.description'),
     score: 'level',
     scoreName: t('games.thermometers.score'),
+    isNew: true,
+  },
+  numberlink: {
+    kind: 'skill',
+    name: t('games.numberlink.name'),
+    description: t('games.numberlink.description'),
+    score: 'level',
+    scoreName: t('games.numberlink.score'),
     isNew: true,
   },
   watersort: {
