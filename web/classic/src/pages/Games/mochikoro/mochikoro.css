@@ -1,0 +1,552 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.mochikoro-page {
+  --ink: #402334;
+  --surface: #fffcf5;
+  --selected: #ffdfdb;
+  --gold: #935309;
+  --wash: #f5eee7;
+  min-width: 0;
+  contain: layout style;
+  --accent: #872949;
+  --faded: #72515b;
+  --line: #893d4938;
+  --paper: #fffbf1;
+  --red: #a9212b;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #78925b20, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #efa69f45, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .mochikoro-page,
+body[theme-mode='dark'] .mochikoro-page {
+  --accent: #ffb6b6;
+  --ink: #fff0d7;
+  --faded: #ebc9ae;
+  --paper: #321f2a;
+  --wash: #1f121e;
+  --surface: #452b37;
+  --selected: #633644;
+  --line: #f6bb7b4d;
+  --gold: #f3c37d;
+  --red: #ffaaa2;
+  color-scheme: dark;
+}
+.is-game-viewport .mochikoro-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mochikoro-page *,
+.mochikoro-page *::before,
+.mochikoro-page *::after {
+  box-sizing: border-box;
+}
+.mochikoro-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.mochikoro-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.mochikoro-page button,
+.mochikoro-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.mochikoro-page svg {
+  flex-shrink: 0;
+}
+.mochikoro-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.mochikoro-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.mochikoro-page [role='alert'] {
+  color: var(--red);
+}
+.mochikoro-page > p,
+.mochikoro-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.mochikoro-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.mochikoro-bar a,
+.mochikoro-bar button,
+.mochikoro-page .mochikoro-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.mochikoro-brand,
+.mochikoro-bar > span,
+.mochikoro-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mochikoro-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.mochikoro-bar > span,
+.mochikoro-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.mochikoro-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.mochikoro-content main {
+  min-width: 0;
+}
+.mochikoro-stage,
+.mochikoro-side section,
+.mochikoro-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #48210d17,
+    0 2px 2px #733b120d;
+}
+.mochikoro-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.mochikoro-stage > * {
+  max-width: 100%;
+}
+.mochikoro-stage.mochikoro-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.mochikoro-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 80%, #9b4756, #4b1930 83%);
+  border-bottom: 2px solid #c29246;
+}
+.mochikoro-intro > :not(.mochikoro-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.mochikoro-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.mochikoro-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.mochikoro-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.mochikoro-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.mochikoro-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.mochikoro-tools [aria-pressed='true'],
+.mochikoro-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.mochikoro-actions,
+.mochikoro-toolbar,
+.mochikoro-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.mochikoro-actions p {
+  width: 100%;
+}
+.mochikoro-page .mochikoro-primary {
+  background: #882e4d;
+  color: #fffef8;
+  border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #54231c32;
+}
+.mochikoro-actions .mochikoro-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.mochikoro-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.mochikoro-side section,
+.mochikoro-pending {
+  padding: 1.15rem 1.2rem;
+}
+.mochikoro-pending {
+  margin-bottom: 1rem;
+}
+.mochikoro-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.mochikoro-side svg {
+  color: var(--accent);
+}
+.mochikoro-side p + p {
+  margin-top: 0.5rem;
+}
+.mochikoro-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.mochikoro-tip {
+  margin-top: 0.9rem;
+  background: #98ad632d;
+  border-left: 2px solid #879953;
+  padding: 0 0.65rem;
+}
+.mochikoro-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.mochikoro-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.mochikoro-round-head,
+.mochikoro-nav {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.mochikoro-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.mochikoro-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.mochikoro-round-head span,
+.mochikoro-nav {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.mochikoro-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.mochikoro-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.mochikoro-message {
+  color: var(--accent);
+}
+.mochikoro-overview {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.mochikoro-nav button {
+  padding: 0;
+}
+.mochikoro-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.mochikoro-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background: #d4ae8c;
+  outline: 1px solid #876a30;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 5px #562135,
+    0 0 0 6px #cea45c,
+    0 8px 18px #49201540;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.mochikoro-page .mochikoro-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 17%;
+  background:
+    radial-gradient(ellipse at 23% 17%, #fff 2%, transparent 10%),
+    radial-gradient(#aa71321f 0.65px, transparent 0.85px) 0 0 / 5px 5px,
+    radial-gradient(ellipse at 45% 32%, #fffffa 8%, #fff6e6 64%, #f1d3b4);
+  box-shadow:
+    inset 1px 2px 2px #fff,
+    inset 0 -3px 3px #a6663429;
+  font: bold clamp(1.23rem, 3vw, 1.56rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mochikoro-page .mochikoro-cell[data-value='1'] {
+  background:
+    radial-gradient(ellipse 40% 14% at 30% 12%, #ffdad66e, transparent 66%),
+    radial-gradient(ellipse at 75% 20%, #bf77793b, transparent 45%),
+    linear-gradient(150deg, #864354, #542136 45%, #341225 89%);
+  box-shadow:
+    inset 0 2px 2px #efb58b73,
+    inset -2px -3px 4px #24091894;
+}
+.mochikoro-cell[data-value='2'] i {
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #547346,
+    0 2px 5px #6e32225c;
+}
+.mochikoro-cell b {
+  pointer-events: none;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 70%;
+  aspect-ratio: 1;
+  font-variant-numeric: tabular-nums;
+  color: #6a311d;
+  background: linear-gradient(145deg, #fff0c2, #ffda8c);
+  border: 1px solid #c78a2d;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #fff0c5,
+    0 2px 3px #8a42153b;
+}
+.mochikoro-cell[data-status='met']::after,
+.mochikoro-cell[data-invalid='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: solid #648d51;
+  border-width: var(--edges);
+  pointer-events: none;
+  border-radius: 8%;
+}
+.mochikoro-cell[data-invalid='true']::after {
+  border-color: #e33043;
+}
+.mochikoro-cell[data-invalid='true'] b {
+  border-color: #ce3549;
+  color: #9a1724;
+}
+.mochikoro-inspector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  /* Reserve space for wrapped hints so hovering never moves the board. */
+  width: min(100%, 560px);
+  min-height: calc(2lh + 12px);
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--faded);
+  font-size: 0.91rem;
+  font-variant-numeric: tabular-nums;
+}
+.mochikoro-inspector[data-status='met'] {
+  background: #ddf0d0;
+  color: #305322;
+}
+.mochikoro-inspector[data-status='invalid'] {
+  color: var(--red);
+}
+.mochikoro-page .mochikoro-cell:focus-visible {
+  outline-offset: -5px;
+  outline: 2px dashed #009cbb;
+  z-index: 1;
+}
+.mochikoro-page .mochikoro-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.mochikoro-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.mochikoro-play {
+  gap: 0.8rem;
+}
+.mochikoro-play .mochikoro-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .mochikoro-page button:enabled:hover,
+  .mochikoro-bar a:hover {
+    border-color: #da9153;
+  }
+  .mochikoro-page .mochikoro-primary:enabled:hover {
+    background: #641e3c;
+  }
+  .mochikoro-page .mochikoro-cell[data-value='0'][aria-disabled='false']:hover {
+    box-shadow: inset 0 0 0 3px #da9153;
+  }
+}
+@media (max-width: 815px) {
+  .mochikoro-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .mochikoro-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .mochikoro-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .mochikoro-toolbar {
+    gap: 0.4rem;
+  }
+  .mochikoro-toolbar button {
+    padding: 6px 9px;
+  }
+  .mochikoro-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .mochikoro-inspector {
+    min-height: calc(3lh + 12px);
+  }
+  .mochikoro-brand {
+    display: none;
+  }
+  .mochikoro-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .mochikoro-bar > span {
+    margin-left: auto;
+  }
+  .mochikoro-levels {
+    gap: 0.35rem;
+  }
+  .mochikoro-levels strong {
+    font-size: 1.1rem;
+  }
+  .mochikoro-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mochikoro-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .mochikoro-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mochikoro-page button,
+  .mochikoro-bar a {
+    transition: none;
+  }
+}

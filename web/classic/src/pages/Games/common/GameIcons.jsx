@@ -5407,6 +5407,31 @@ export const ChoconaIcon = createGameIcon('ChoconaIcon', (id) => (
   </>
 ));
 
+export const MochikoroIcon = createGameIcon('MochikoroIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'bean'} x2='.25' y2='1'>
+        <stop stopColor='#994055' />
+        <stop offset='1' stopColor='#391629' />
+      </linearGradient>
+      <radialGradient id={id + 'rice'} cx='.4' cy='.25' r='.8'>
+        <stop stopColor='#fffef8' />
+        <stop offset='1' stopColor='#f4d5ad' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}bean)`} />
+    <rect x='2.5' y='2.5' width='27' height='27' rx='5' fill='none' stroke='#efbc74' />
+    <g fill={`url(#${id}rice)`} stroke='#86aa73'>
+      <rect x='5' y='5' width='14' height='14' rx='3' />
+      <rect x='19' y='19' width='8' height='8' rx='2.5' />
+    </g>
+    <path d='M12 8.5 9 13h6m-1.8-3v6' stroke='#984e25' strokeWidth='1.9' fill='none' strokeLinecap='round' strokeLinejoin='round' />
+    <path d='M21 14Q20 7 27 6q.5 7-6 8' fill='#b5d681' />
+    <path d='m20 15 5-6' stroke='#658550' />
+    <circle cx='9' cy='23' r='1.6' fill='#efbf77' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5454,6 +5479,7 @@ export const BESPOKE_GAME_ICONS = {
   yajilin: YajilinIcon,
   yajikazu: YajikazuIcon,
   chocona: ChoconaIcon,
+  mochikoro: MochikoroIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,
