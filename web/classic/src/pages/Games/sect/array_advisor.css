@@ -1,0 +1,222 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-array-advisor {
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 10px;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f7f2e8);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-array-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  white-space: normal;
+  font: inherit;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.sc-array-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-array-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-array-advisor button:focus-visible,
+.sc-ga-panel .sc-ga-stance:focus-visible,
+.sc-ga-upgrade:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-array-advisor button svg {
+  transition: transform 160ms ease;
+}
+
+.sc-array-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-array-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-aa-body,
+.sc-aa-stances {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.sc-aa-body {
+  padding: 0 10px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.sc-aa-body :is(h5, p, ul, dl, dd) {
+  margin: 0;
+}
+
+.sc-aa-body :is(h5, b),
+.sc-aa-summary strong {
+  font-size: inherit;
+  font-weight: 650;
+  color: var(--sc-accent, var(--wd-accent, #296353));
+}
+
+.sc-aa-body p {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+.sc-aa-body .sc-aa-short {
+  color: var(--wd-red, #a43f27);
+}
+
+.sc-aa-summary,
+.sc-aa-stances li {
+  min-width: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-aa-summary {
+  background: var(--wd-jade-soft, #e0eae2);
+}
+
+.sc-aa-body .sc-aa-stances {
+  list-style: none;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+
+.sc-aa-stances li.is-active {
+  box-shadow: inset 3px 0 var(--ga-accent, #b88618);
+}
+
+.sc-aa-name,
+.sc-aa-roots,
+.sc-aa-body dl > div,
+.sc-aa-body dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.sc-aa-roots {
+  margin: 6px 0;
+}
+
+.sc-aa-body .sc-aa-roots .sc-element {
+  color: var(--wd-ink, #2b2824);
+}
+
+.sc-aa-name strong {
+  margin-inline-end: auto;
+}
+
+.sc-aa-body dl > div {
+  padding-block: 2px;
+  font-size: 12px;
+}
+
+.sc-aa-body dl > div + div {
+  border-top: 1px dashed var(--wd-line, #d4c8af);
+}
+
+.sc-aa-body dl dd {
+  margin-inline-start: auto;
+}
+
+/* Keep the compass controls usable at the same narrow widths. */
+.sc-ga-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sc-ga-panel .sc-ga-compass-wrap {
+  max-width: 100%;
+}
+
+.sc-ga-panel .sc-ga-stance,
+.sc-ga-upgrade {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.sc-ga-panel .sc-ga-stance-top {
+  flex-wrap: wrap;
+}
+
+.sc-ga-panel .sc-ga-stance-name,
+.sc-ga-panel .sc-ga-stance-tag {
+  white-space: normal;
+}
+
+.sc-ga-upgrade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 600;
+  background: var(--sc-accent, #296353);
+  color: var(--wd-paper, #f7f2e8);
+  cursor: pointer;
+}
+
+.sc-ga-upgrade:disabled {
+  opacity: 0.65;
+  cursor: default;
+}

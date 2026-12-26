@@ -90,6 +90,9 @@ import TournamentAdvisorPanel from '../sect/TournamentAdvisorPanel';
 import { tournamentAdvisorView } from '../sect/tournament_advisor';
 import MissionAdvisorPanel from '../sect/MissionAdvisorPanel';
 import { missionAdvisorView } from '../sect/mission_advisor';
+import SectArrayAdvisorPanel from '../sect/SectArrayAdvisorPanel';
+import SectArrayPanel from '../sect/SectArrayPanel';
+import * as arrayAdvisor from '../sect/array_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -1600,6 +1603,81 @@ test('问心阶顾问展开后，父级每秒更新主角与游历快照不重�
   } finally {
     act(() => tree?.unmount());
   }
+});
+
+test('大阵罗盘每秒更新冷却，折叠零派生，展开后心跳零重绘，库存变化才重算', () => {
+  const clock = testClock();
+  const switchAt = clock.getSnapshot() + 4;
+  const render = spyOn(SectArrayAdvisorPanel, 'type');
+  const derive = spyOn(arrayAdvisor, 'deriveArrayAdvisor');
+  const disciples = [{ id: 1, element: 2 }];
+  const missions = [];
+  function Parent({ stone }) {
+    const now = useWendaoNow();
+    const sect = {
+      now,
+      grand_array: {
+        level: 1,
+        element: 2,
+        switch_at: switchAt,
+        next_cost: { stone: 1800, ore: 450, rep: 120 },
+      },
+      buildings: [{ key: 'hall', level: 3 }],
+      res: { stone, ore: 450, rep: 120, herb: now },
+      disciples,
+      missions,
+    };
+    return <SectArrayPanel sect={sect} now={now} busy={false} act={() => {}} />;
+  }
+  const page = (stone) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(1799));
+    });
+    const byId = (id) => tree.root.findByProps({ 'data-testid': id });
+    const cooldown = () => byId('sect-array-cooldown').children.at(-1);
+    const toggle = () => byId('array-advisor-toggle').props.onClick();
+    const previous = cooldown();
+    clock.tick();
+    expect(cooldown()).not.toBe(previous);
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(toggle);
+    expect(render).toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = byId('array-advisor-report').props;
+    expect(JSON.stringify(tree.toJSON())).toContain('Need 1 more');
+    render.mockClear();
+    for (let sec = 1; sec <= 3; sec++) {
+      const before = cooldown();
+      clock.tick();
+      if (sec < 3) expect(cooldown()).not.toBe(before);
+      expect(byId('sect-array-stance-0').props.disabled).toBe(sec < 3);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('array-advisor-report').props).toBe(report);
+    }
+    act(() => tree.update(page(1800)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Need 1 more');
+    expect(byId('array-advisor-report').props).not.toBe(report);
+    act(toggle);
+    act(() => tree.update(page(1700)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('悬赏顾问展开后心跳零重绘，只有宗门快照更新才重新判断伤愈', () => {

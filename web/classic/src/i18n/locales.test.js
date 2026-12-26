@@ -8345,6 +8345,62 @@ test('房间分格的七语规则、触控提示、冲突和回执保留参数�
   }
 });
 
+test('R27-CZ 阵势与升阶顾问七语键、占位符和日文繁体用字', () => {
+  const prefix = 'games.wendao.arrayAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectArrayAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(/\bt\(\s*['"](games\.wendao\.arrayAdvisor\.\w+)['"]/g),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(37);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}ぁ-んァ-ヶ]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[护阵势阶顾问门资议开换时级远战队历练结灵铁产药炼双几库齐备达费认仅还场优选满计动]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[护阵势阶顾问门资议开换时级远战队历练结灵铁产药炼双几库齐备达费认仅还场优选满计动后与为这对术业种获积补锁预览当数来变师剑体筑宫属额过传]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+    if (lang === 'ja') {
+      for (const name of ['title', 'priority', 'snapshot']) {
+        expect(translation[prefix + name]).toMatch(/\p{Script=Han}/u);
+        expect(translation[prefix + name]).toMatch(/[ぁ-んァ-ヶ]/u);
+      }
+    }
+  }
+});
+
 test('R26-CS mission advisor labels cover seven locales after the protected block', () => {
   const prefix = 'games.wendao.missionAdvisor.';
   const source = fs.readFileSync(

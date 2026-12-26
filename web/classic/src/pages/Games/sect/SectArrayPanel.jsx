@@ -17,14 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
-import { Clock, Lock, Shield, Sparkles } from 'lucide-react';
+import React, { useId, useMemo } from 'react';
+import { Clock, Gem, Hammer, Lock, Shield, Sparkles, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CostChips, canAfford, formatLeft, useSectText } from './parts';
+import { formatAmount, formatLeft } from './format';
+import { getRareText, getResourceNames } from './text';
+import SectArrayAdvisorPanel from './SectArrayAdvisorPanel';
+import {
+  ARRAY_MAX_LEVEL as maxLevel,
+  ARRAY_MIN_HALL as minHall,
+  ARRAY_STANCES,
+  arrayAdvisorView,
+} from './array_advisor';
 
-const MAX_LEVEL = 5;
-const MIN_HALL = 3;
+const COST_ICONS = { stone: Gem, ore: Hammer, rep: Star };
 
 // 八卦方位符，缀于罗盘外环。
 const TRIGRAMS = ['☰', '☱', '☲', '☳', '☴', '☵', '☶', '☷'];
@@ -35,7 +41,6 @@ const STANCES = [
     element: 0,
     key: 'metal',
     char: '金',
-    name: '庚金剑阵',
     color: '#b88618',
     soft: 'rgba(184, 134, 24, 0.16)',
   },
@@ -43,7 +48,6 @@ const STANCES = [
     element: 1,
     key: 'wood',
     char: '木',
-    name: '乙木生息阵',
     color: '#3d7a5a',
     soft: 'rgba(61, 122, 90, 0.16)',
   },
@@ -51,7 +55,6 @@ const STANCES = [
     element: 2,
     key: 'water',
     char: '水',
-    name: '癸水聚灵阵',
     color: '#3e7396',
     soft: 'rgba(62, 115, 150, 0.16)',
   },
@@ -59,7 +62,6 @@ const STANCES = [
     element: 3,
     key: 'fire',
     char: '火',
-    name: '离火炼丹阵',
     color: '#b23a2a',
     soft: 'rgba(178, 58, 42, 0.16)',
   },
@@ -67,7 +69,6 @@ const STANCES = [
     element: 4,
     key: 'earth',
     char: '土',
-    name: '戊土厚德阵',
     color: '#8a6b44',
     soft: 'rgba(138, 107, 68, 0.18)',
   },
@@ -104,53 +105,56 @@ const PENTAGON_EDGES = [
 ];
 
 function stanceTitle(element, t) {
-  const s = STANCES[element] || STANCES[0];
-  return t(s.name);
+  const stance = Number.isInteger(element) && ARRAY_STANCES[element];
+  return t(stance?.name ?? ARRAY_STANCES[0].name);
 }
 
-function stanceBonusSummary(element, level, t) {
-  const lv = Math.max(1, level);
+function stanceBonusSummary(element, lv, t, short = false) {
+  const { per } = ARRAY_STANCES[element];
   switch (element) {
-    case 0:
-      return t('大比/论剑战力 +{{combat}}% · 历练成功率 +{{mission}}%', {
-        combat: 5 * lv,
-        mission: 2 * lv,
-      });
-    case 1:
-      return t('灵田产草 +{{herb}}% · 灵田收成 +{{garden}}%', {
-        herb: 6 * lv,
-        garden: 6 * lv,
-      });
-    case 2:
-      return t('全宗弟子修炼速度 +{{cult}}%', { cult: 6 * lv });
-    case 3:
-      return t('宗门双倍出丹 +{{double}}% · 洞府丹室品质 +{{quality}}', {
-        double: 3 * lv,
-        quality: 3 * lv,
-      });
-    case 4:
-      return t('灵石/玄铁产出 +{{prod}}% · 下院产出 +{{outpost}}%', {
-        prod: 6 * lv,
-        outpost: 4 * lv,
-      });
-    default:
-      return '';
-  }
-}
-
-function stanceShortEffect(element, level, t) {
-  const lv = Math.max(1, level);
-  switch (element) {
-    case 0:
-      return t('战力 +{{c}}% · 历练 +{{m}}%', { c: 5 * lv, m: 2 * lv });
-    case 1:
-      return t('灵草 +{{h}}% · 收成 +{{g}}%', { h: 6 * lv, g: 6 * lv });
-    case 2:
-      return t('修炼 +{{c}}%', { c: 6 * lv });
-    case 3:
-      return t('双丹 +{{d}}% · 品质 +{{q}}', { d: 3 * lv, q: 3 * lv });
-    case 4:
-      return t('石铁 +{{p}}% · 下院 +{{o}}%', { p: 6 * lv, o: 4 * lv });
+    case 0: {
+      const combat = per.combat_pct * lv;
+      const mission = per.mission_pct * lv;
+      return short
+        ? t('战力 +{{c}}% · 历练 +{{m}}%', { c: combat, m: mission })
+        : t('大比/论剑战力 +{{combat}}% · 历练成功率 +{{mission}}%', {
+            combat,
+            mission,
+          });
+    }
+    case 1: {
+      const herb = per.herb_prod_pct * lv;
+      const garden = per.garden_yield * lv;
+      return short
+        ? t('灵草 +{{h}}% · 收成 +{{g}}%', { h: herb, g: garden })
+        : t('灵田产草 +{{herb}}% · 灵田收成 +{{garden}}%', { herb, garden });
+    }
+    case 2: {
+      const cult = per.cultivate_pct * lv;
+      return short
+        ? t('修炼 +{{c}}%', { c: cult })
+        : t('全宗弟子修炼速度 +{{cult}}%', { cult });
+    }
+    case 3: {
+      const double = per.double_pill_pct * lv;
+      const quality = per.alchemy_score * lv;
+      return short
+        ? t('双丹 +{{d}}% · 品质 +{{q}}', { d: double, q: quality })
+        : t('宗门双倍出丹 +{{double}}% · 洞府丹室品质 +{{quality}}', {
+            double,
+            quality,
+          });
+    }
+    case 4: {
+      const prod = per.stone_ore_pct * lv;
+      const outpost = per.outpost_pct * lv;
+      return short
+        ? t('石铁 +{{p}}% · 下院 +{{o}}%', { p: prod, o: outpost })
+        : t('灵石/玄铁产出 +{{prod}}% · 下院产出 +{{outpost}}%', {
+            prod,
+            outpost,
+          });
+    }
     default:
       return '';
   }
@@ -160,6 +164,7 @@ function stanceShortEffect(element, level, t) {
 export function grandArrayEventSentence(ev, t) {
   if (!ev) return '';
   if (ev.k === 'grand_array') {
+    if (!Number.isInteger(ev.n) || ev.n < 1 || ev.n > maxLevel) return '';
     return ev.n <= 1
       ? t('开启宗门护山大阵（1 级）')
       : t('宗门护山大阵升至 {{level}} 级', { level: ev.n });
@@ -175,36 +180,38 @@ export function grandArrayEventSentence(ev, t) {
 // 宗门护山大阵罗盘：展示阵阶（0..5）、水墨描金五行罗盘、五阵势切换（含冷却提示）与一键开启/升级。
 const SectArrayPanel = ({ sect, now, busy, act }) => {
   const { t } = useTranslation();
-  const text = useSectText();
-  const hall = sect?.buildings?.find((b) => b.key === 'hall')?.level || 0;
-  const arr = sect?.grand_array || {
-    level: 0,
-    max_level: MAX_LEVEL,
-    min_hall: MIN_HALL,
-    unlocked: hall >= MIN_HALL,
-    element: 0,
-    switch_at: 0,
-    switch_cooldown: 3600,
-    bonus: {},
-  };
-
-  const level = arr.level || 0;
-  const maxLevel = arr.max_level || MAX_LEVEL;
-  const minHall = arr.min_hall || MIN_HALL;
-  const unlocked = Boolean(arr.unlocked ?? hall >= minHall);
-  const activeElement =
-    arr.element >= 0 && arr.element < STANCES.length ? arr.element : 0;
+  const auraId = useId();
+  const { quoted, ...view } = useMemo(() => arrayAdvisorView(sect), [sect]);
+  const { level, unlocked, element: activeElement } = view;
+  const arr = sect?.grand_array;
   const activeStance = STANCES[activeElement];
   const isActive = level >= 1;
-  const switchLeft = Math.max(0, (arr.switch_at || 0) - now);
-  const canSwitchNow = isActive && switchLeft === 0 && !busy;
+  const clock = now ?? sect?.now;
+  const switchAt = arr?.switch_at ?? 0;
+  const switchLeft =
+    switchAt === 0
+      ? 0
+      : Number.isSafeInteger(switchAt) &&
+          switchAt > 0 &&
+          Number.isSafeInteger(clock) &&
+          clock >= 0
+        ? Math.max(0, switchAt - clock)
+        : null;
+  const canAct = !busy && typeof act === 'function';
+  const canSwitchNow = canAct && isActive && switchLeft === 0;
 
-  const nextCost = arr.next_cost || null;
-  const needRare = Boolean(nextCost?.rare && nextCost?.rare_n > 0);
-  const haveRare = needRare ? sect?.rare?.[nextCost.rare] || 0 : 0;
-  const rareShort = needRare && haveRare < nextCost.rare_n;
-  const canAffordNext =
-    Boolean(nextCost) && canAfford(nextCost, sect?.res) && !rareShort;
+  const nextCost = quoted ? arr?.next_cost : null;
+  const resources = getResourceNames(t);
+  const costKeys = Object.keys(COST_ICONS).filter((key) => nextCost?.[key]);
+  const rare = nextCost?.rare;
+  const rareShort = rare && (view[rare] ?? 0) < nextCost.rare_n;
+  const canUpgrade = Boolean(
+    canAct &&
+    unlocked &&
+    nextCost &&
+    !rareShort &&
+    costKeys.every((key) => view[key] >= nextCost[key]),
+  );
 
   const handleSwitch = (element) => {
     if (!canSwitchNow || element === activeElement) return;
@@ -249,7 +256,7 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
           <svg
             className='sc-ga-svg'
             viewBox='0 0 240 240'
-            role='img'
+            role='group'
             aria-label={
               isActive
                 ? t('护山大阵罗盘：{{level}} 级 {{stance}}', {
@@ -260,7 +267,7 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
             }
           >
             <defs>
-              <radialGradient id='sc-ga-aura-grad' cx='50%' cy='50%' r='50%'>
+              <radialGradient id={auraId} cx='50%' cy='50%' r='50%'>
                 <stop
                   offset='0%'
                   stopColor={activeStance.color}
@@ -280,7 +287,7 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
               cx={CENTER}
               cy={CENTER}
               r={108}
-              fill='url(#sc-ga-aura-grad)'
+              fill={`url(#${auraId})`}
               className={isActive ? 'sc-ga-aura is-lit' : 'sc-ga-aura'}
             />
 
@@ -407,6 +414,8 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
                   className={`sc-ga-node${selected ? ' is-selected' : ''}${clickable ? ' is-clickable' : ''}`}
                   role='button'
                   tabIndex={clickable ? 0 : -1}
+                  aria-disabled={!clickable}
+                  aria-pressed={selected}
                   aria-label={t('切换为{{stance}}', {
                     stance: stanceTitle(v.element, t),
                   })}
@@ -418,6 +427,13 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
                     }
                   }}
                 >
+                  <rect
+                    x={v.x - 29}
+                    y={v.y - 29}
+                    width={58}
+                    height={58}
+                    fill='transparent'
+                  />
                   {selected && (
                     <circle
                       cx={v.x}
@@ -514,7 +530,7 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
           >
             {STANCES.map((s) => {
               const selected = isActive && activeElement === s.element;
-              const disabled = busy || !isActive || selected || switchLeft > 0;
+              const disabled = !canSwitchNow || selected;
               return (
                 <button
                   key={s.key}
@@ -529,13 +545,21 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
                     <span className={`sc-element is-e${s.element}`}>
                       {t(s.char)}
                     </span>
-                    <strong className='sc-ga-stance-name'>{t(s.name)}</strong>
+                    <strong className='sc-ga-stance-name'>
+                      {stanceTitle(s.element, t)}
+                    </strong>
                     {selected && (
                       <span className='sc-ga-stance-tag'>{t('生效中')}</span>
                     )}
                   </span>
                   <span className='sc-ga-stance-eff'>
-                    {stanceShortEffect(s.element, isActive ? level : 1, t)}
+                    {!isActive && <>{t('{{level}}阶', { level: 1 })} · </>}
+                    {stanceBonusSummary(
+                      s.element,
+                      isActive ? level : 1,
+                      t,
+                      true,
+                    )}
                   </span>
                 </button>
               );
@@ -544,43 +568,63 @@ const SectArrayPanel = ({ sect, now, busy, act }) => {
 
           {/* 开启 / 升级底栏 */}
           <div className='sc-ga-foot'>
-            {nextCost ? (
+            {level < maxLevel && arr?.next_cost ? (
               <>
                 <div className='sc-ga-cost-row'>
-                  <CostChips cost={nextCost} have={sect?.res} />
-                  {needRare && (
+                  <span className='sc-cost'>
+                    {costKeys.map((key) => {
+                      const Icon = COST_ICONS[key];
+                      const short = view[key] < nextCost[key];
+                      return (
+                        <span
+                          key={key}
+                          title={resources[key]}
+                          className={`sc-chip is-${key}${short ? ' is-short' : ''}`}
+                        >
+                          <Icon size={13} aria-hidden />
+                          <span className='sr-only'>{resources[key]} </span>
+                          {formatAmount(nextCost[key])}
+                        </span>
+                      );
+                    })}
+                  </span>
+                  {rare && (
                     <span
                       className={`sc-chip${rareShort ? ' is-short' : ' is-pill'}`}
                     >
-                      {text.rares?.[nextCost.rare] || nextCost.rare} ×
-                      {nextCost.rare_n}
+                      {getRareText(t)[rare]} ×{nextCost.rare_n}
                     </span>
                   )}
                 </div>
-                <Button
-                  size='small'
-                  theme='solid'
+                <button
+                  type='button'
+                  className='sc-ga-upgrade'
                   data-testid='sect-array-upgrade-btn'
-                  icon={!unlocked ? <Lock size={13} /> : <Sparkles size={13} />}
-                  disabled={busy || !unlocked || !canAffordNext}
-                  onClick={() => act('upgrade_array')}
+                  disabled={!canUpgrade}
+                  onClick={() => canUpgrade && act('upgrade_array')}
                 >
+                  {!unlocked ? (
+                    <Lock size={14} aria-hidden />
+                  ) : (
+                    <Sparkles size={14} aria-hidden />
+                  )}
                   {!unlocked
                     ? t('主殿 {{hall}} 级解锁', { hall: minHall })
                     : level === 0
                       ? t('开启护山大阵')
                       : t('升级护山大阵')}
-                </Button>
+                </button>
               </>
-            ) : (
+            ) : level === maxLevel ? (
               <span className='sc-ga-max-badge'>
                 <Sparkles size={13} aria-hidden />
                 {t('护山大阵已臻圆满（{{max}} 级）', { max: maxLevel })}
               </span>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
+      <SectArrayAdvisorPanel {...view} />
     </section>
   );
 };

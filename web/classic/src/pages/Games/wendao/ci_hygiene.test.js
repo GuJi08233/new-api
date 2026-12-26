@@ -65,6 +65,13 @@ test.each([
   ['cave', 'PillRefineCard', 'pill_refine', '.wd-pill-refine', 'button'],
   [
     'sect',
+    'SectArrayAdvisorPanel',
+    'array_advisor',
+    '.sc-array-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'OutpostAdvisorPanel',
     'outpost_advisor',
     '.sc-outpost-advisor',
@@ -129,6 +136,11 @@ test.each([
     for (const file of [component + '.jsx', companion, name + '.test.jsx']) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
+      if (name === 'array_advisor') {
+        expect(source, file).not.toMatch(
+          /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage)\b/,
+        );
+      }
       if (name === 'cave_advisor' || name === 'mission_advisor') {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendaoDeadline|Date\.now)\b/,
@@ -193,6 +205,31 @@ test.each([
       });
       expect(reduced).toContain('none');
     }
+    if (name === 'array_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+      for (const target of ['.sc-ga-panel .sc-ga-stance', '.sc-ga-upgrade']) {
+        const sizes = {};
+        css.walkRules((rule) => {
+          if (!rule.selectors.includes(target)) return;
+          rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+            sizes[prop] = value;
+          });
+        });
+        for (const prop of ['min-width', 'min-height']) {
+          expect(sizes[prop], target).toMatch(/^\d+px$/);
+          expect(parseInt(sizes[prop], 10), target).toBeGreaterThanOrEqual(44);
+        }
+      }
+      const reduced = [];
+      css.walkRules(selector + ' button svg', (rule) => {
+        if (!reducedMotion.test(rule.parent.params)) return;
+        rule.walkDecls('transition', ({ value }) => {
+          reduced.push(value);
+        });
+      });
+      expect(reduced).toContain('none');
+    }
     expect(panel.contain).toBe('layout style');
     for (const property of ['min-width', 'min-height']) {
       expect(controls[property]).toMatch(/^\d+px$/);
@@ -201,7 +238,7 @@ test.each([
   },
 );
 
-test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
+test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
@@ -339,6 +376,9 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',
     'sect/mission_advisor.js',
+    'sect/SectArrayPanel.jsx',
+    'sect/SectArrayAdvisorPanel.jsx',
+    'sect/array_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
@@ -348,6 +388,7 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
     'sect/mission_advisor.test.jsx',
+    'sect/array_advisor.test.jsx',
     'sect/PatrolBountyCard.jsx',
     'sect/SectStewardBriefPanel.jsx',
     'sect/sect_brief.js',
@@ -531,6 +572,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',
     'sect/mission_advisor.js',
+    'sect/SectArrayPanel.jsx',
+    'sect/SectArrayAdvisorPanel.jsx',
+    'sect/array_advisor.js',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
