@@ -1,0 +1,195 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-expedition-advisor {
+  --sc-ea-accent: color-mix(
+    in srgb,
+    var(--wd-jade, #296353) 65%,
+    var(--wd-ink, #2b2824)
+  );
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f7f2e8);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-expedition-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-expedition-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wd-serif, inherit);
+}
+
+.sc-expedition-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-expedition-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-expedition-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-expedition-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-expedition-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ea-body,
+.sc-ea-routes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.sc-ea-body {
+  padding: 0 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-ea-routes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+}
+
+.sc-ea-body :is(h5, p) {
+  margin: 0;
+}
+
+.sc-ea-status,
+.sc-ea-routes article {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-ea-status,
+.sc-ea-routes h5 b {
+  background: var(--wd-jade-soft, #e0eae2);
+}
+
+.sc-ea-status strong,
+.sc-ea-routes h5 b,
+.sc-ea-team strong,
+.sc-ea-clear {
+  color: var(--sc-ea-accent);
+}
+
+.sc-ea-routes h5 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--wd-serif, inherit);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.sc-ea-routes h5 b {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font: 600 12px/1.5 sans-serif;
+}
+
+.sc-ea-routes .sc-ea-team {
+  margin-top: 6px;
+}
+
+.sc-ea-gap {
+  color: var(--wd-red, #963a26);
+}
+
+.sc-ea-routes table {
+  table-layout: fixed;
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: end;
+}
+
+.sc-ea-routes :is(th, td, caption) {
+  padding: 3px;
+  text-align: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sc-ea-routes :is(caption, th:first-child) {
+  text-align: start;
+}
+
+.sc-ea-routes thead th:first-child {
+  width: 40%;
+}
+
+.sc-ea-routes th[scope='row'] {
+  font-weight: 400;
+}
+
+.sc-ea-routes :is(caption, th[scope='rowgroup']) {
+  padding: 5px;
+  border-radius: 4px;
+  background: var(--wd-paper, #f7f2e8);
+  font-weight: 650;
+}
+
+.sc-ea-routes tbody tr + tr {
+  border-top: 1px solid var(--wd-line, #d4c8af);
+}

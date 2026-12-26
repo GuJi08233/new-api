@@ -109,6 +109,8 @@ import { missionAdvisorView } from '../sect/mission_advisor';
 import SectArrayAdvisorPanel from '../sect/SectArrayAdvisorPanel';
 import SectArrayPanel from '../sect/SectArrayPanel';
 import * as arrayAdvisor from '../sect/array_advisor';
+import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
+import * as expeditionAdvisor from '../sect/expedition_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
 import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
 import * as shopAdvisor from '../sect/sect_shop_advisor';
@@ -3087,6 +3089,74 @@ test('渡劫面板的每秒心跳不重绘四象护阵，折叠不读盘，展�
     }
   } finally {
     act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('远征顾问只按宗门快照判断伤愈，展开后每秒心跳零重绘', () => {
+  const clock = testClock();
+  const at = clock.getSnapshot();
+  const render = spyOn(ExpeditionAdvisorPanel, 'type');
+  const derive = spyOn(expeditionAdvisor, 'deriveExpeditionAdvisor');
+  const sect = {
+    founded: true,
+    buildings: [{ key: 'hall', level: 3 }],
+    disciples: [
+      { id: 1, realm: 1, combat_power: 60 },
+      { id: 2, realm: 1, combat_power: 55, injured: at + 1 },
+    ],
+    expedition: {
+      runs_today: 0,
+      sites: [{ key: 'ember_ruin', unlocked: true }],
+    },
+  };
+  function Parent({ snapshotAt }) {
+    const now = useWendaoNow();
+    const snapshot = { ...sect, now: snapshotAt, res: { stone: now } };
+    return (
+      <>
+        <time>{now}</time>
+        <ExpeditionAdvisorPanel
+          {...expeditionAdvisor.expeditionAdvisorView(snapshot, [])}
+        />
+      </>
+    );
+  }
+  const page = (snapshotAt) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshotAt={snapshotAt} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(at));
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'expedition-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.recommendation).toBeNull();
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(at + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(at + 1)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value.recommendation.team.power).toBe(115);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);

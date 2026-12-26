@@ -136,6 +136,13 @@ test.each([
   ],
   [
     'sect',
+    'ExpeditionAdvisorPanel',
+    'expedition_advisor',
+    '.sc-expedition-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'MissionAdvisorPanel',
     'mission_advisor',
     '.sc-mission-advisor',
@@ -203,7 +210,7 @@ test.each([
     for (const file of files) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
-      if (name === 'array_advisor') {
+      if (name === 'array_advisor' || name === 'expedition_advisor') {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage)\b/,
         );
@@ -273,7 +280,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name)) {
+    if (['expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -327,6 +334,28 @@ test.each([
     }
   },
 );
+
+test('远征选人按钮保留触控尺寸，长队员名和佩印允许换行', () => {
+  const css = parse(readFileSync(join(games, 'sect/sect.css'), 'utf8'));
+  const picker = {};
+  const member = {};
+  css.walkRules('.sc-exp-picker button', (rule) => {
+    rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+      picker[prop] = value;
+    });
+  });
+  css.walkRules('.sc-exp-member-chip', (rule) => {
+    rule.walkDecls(({ prop, value }) => {
+      member[prop] = value;
+    });
+  });
+  for (const prop of ['min-width', 'min-height']) {
+    expect(picker[prop]).toMatch(/^\d+px$/);
+    expect(parseInt(picker[prop], 10)).toBeGreaterThanOrEqual(44);
+  }
+  expect(member['flex-wrap']).toBe('wrap');
+  expect(member['max-width']).toBe('100%');
+});
 
 test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
   const components = [
@@ -485,6 +514,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_manual_advisor.js',
     'sect/sect_manual_advisor.test.jsx',
     'sect/sect_shop_advisor.test.jsx',
+    'sect/ExpeditionAdvisorPanel.jsx',
+    'sect/expedition_advisor.js',
+    'sect/expedition_advisor.test.jsx',
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
     'sect/SectEconomyPanel.jsx',
@@ -734,6 +766,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_shop_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',
     'sect/sect_manual_advisor.js',
+    'sect/ExpeditionAdvisorPanel.jsx',
+    'sect/expedition_advisor.js',
     'sect/SectMarketAdvisorPanel.jsx',
     'sect/sect_market_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',

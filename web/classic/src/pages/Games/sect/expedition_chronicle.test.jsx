@@ -104,6 +104,12 @@ test('三种远征战术都携带本次出征编号与页面所见阶段', async
   const tree = create(
     renderSect(<ExpeditionPanel sect={current} now={0} act={action} />),
   );
+  const steps = tree.root.findAllByProps({ role: 'listitem' });
+  expect(steps.map((step) => step.props['aria-current'])).toEqual([
+    undefined,
+    'step',
+    undefined,
+  ]);
   for (const option of ['bold', 'steady', 'extract']) {
     await act(async () => {
       tree.root
@@ -144,6 +150,77 @@ test('占用名单变化后可补选，出发时不会提交已被占用的弟�
     team: [2, 3, 4],
   });
   tree.unmount();
+});
+
+test('选人界面随时钟解禁，顾问只在宗门快照更新时重算伤愈', () => {
+  const disciples = [sect.disciples[0], { ...sect.disciples[1], injured: 101 }];
+  const render = (snapshotAt, now) =>
+    renderSect(
+      <ExpeditionPanel
+        sect={{ ...sect, now: snapshotAt, disciples }}
+        now={now}
+        occupied={[]}
+      />,
+    );
+  const tree = create(render(100, 100));
+  const panel = () =>
+    tree.root.findByProps({ 'data-testid': 'expedition-advisor-panel' });
+  try {
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'expedition-advisor-toggle' })
+        .props.onClick(),
+    );
+    const expanded = panel().props;
+    expect(tree.root.findAllByType('input')).toHaveLength(0);
+    expect(panel().findAllByType('table')).toHaveLength(0);
+    act(() => tree.update(render(100, 101)));
+    expect(tree.root.findAllByType('input')).toHaveLength(2);
+    expect(panel().props).toBe(expanded);
+    expect(panel().findAllByType('table')).toHaveLength(0);
+    act(() => tree.update(render(101, 101)));
+    expect(panel().findAllByType('table')).toHaveLength(1);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('一键选强和顾问一致，跳过历练队员并比较护法留守的双人队', async () => {
+  const action = mock(() => Promise.resolve(true));
+  const current = {
+    ...sect,
+    missions: [{ team: [4] }],
+    disciples: sect.disciples.map((d, i) => ({
+      ...d,
+      mission: undefined,
+      combat_power: [33, 220, 220, 550][i],
+      power_without_guardian: [30, 200, 200, 500][i],
+    })),
+  };
+  const tree = create(
+    renderSect(<ExpeditionPanel sect={current} now={0} act={action} />),
+  );
+  try {
+    const pick = tree.root
+      .findAllByType('button')
+      .find((b) => b.children.includes('一键选强'));
+    act(() => pick.props.onClick());
+    expect(
+      tree.root.findAllByType('input').map((el) => el.props.checked),
+    ).toEqual([false, true, true]);
+    expect(JSON.stringify(tree.toJSON())).toContain('小队战力 440 / 推荐 85');
+    await act(async () => {
+      await tree.root
+        .findByProps({ 'data-testid': 'expedition-start-btn' })
+        .props.onClick();
+    });
+    expect(action).toHaveBeenCalledWith('start_expedition', {
+      key: 'ember_ruin',
+      team: [2, 3],
+    });
+  } finally {
+    act(() => tree.unmount());
+  }
 });
 
 test('护法加入或离队时，全队战力与首重成功率同步变化', () => {
