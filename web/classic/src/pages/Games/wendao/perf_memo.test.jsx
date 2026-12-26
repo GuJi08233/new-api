@@ -69,6 +69,8 @@ import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
 import TreasurePavilion from './world/TreasurePavilion';
+import TreasurePavilionAdvisorPanel from './world/TreasurePavilionAdvisorPanel';
+import * as treasureAdvisor from './world/treasure_pavilion_advisor';
 import WorldMapSvg from './world/WorldMapSvg';
 import DaoTitlePanel from './DaoTitlePanel';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
@@ -3698,6 +3700,76 @@ test('营造顾问折叠零派生，展开后心跳零重绘，库存或建筑�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('珍宝阁顾问折叠不派生，展开后时钟心跳零重绘，图鉴快照改变才刷新', () => {
+  const clock = testClock();
+  const render = spyOn(TreasurePavilionAdvisorPanel, 'type');
+  const derive = spyOn(treasureAdvisor, 'deriveTreasurePavilionAdvisor');
+  const relics = ['iron_plate'];
+  const pills = { qi: 95 };
+  function Parent({ changed = false }) {
+    const now = useWendaoNow();
+    const stone = changed ? 101 : 100;
+    const view = treasureAdvisor.treasureAdvisorView({
+      hero: { relics, treasure_shop: shop, now },
+      res: { stone },
+      pills,
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <TreasurePavilion
+          shop={shop}
+          stone={stone}
+          onAction={noOp}
+          advisorSnapshot={view}
+        />
+      </>
+    );
+  }
+  const page = (changed = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent changed={changed} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page());
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'treasure-advisor-toggle',
+    });
+    const panel = tree.root.findByType(TreasurePavilionAdvisorPanel);
+    expect(panel.props).not.toHaveProperty('now');
+    expect(panel.props).not.toHaveProperty('hero');
+    render.mockClear();
+    clock.tick(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    for (let i = 0; i < 3; i += 1) {
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+    }
+    act(() => tree.update(page(true)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

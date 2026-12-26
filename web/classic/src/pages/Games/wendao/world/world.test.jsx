@@ -798,6 +798,67 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(shell.syncTravelHero).not.toHaveBeenCalled();
   });
 
+  test('世界页珍宝阁保留旧档的首通目标，丹药库存变动时更新同一版货架建议', async () => {
+    const shell = makeShellValue();
+    shell.info.journey = { nodes: [null, ...codexSnapshot.rules.nodes] };
+    shell.heroState.hero = {
+      ...shell.heroState.hero,
+      relics: [],
+      open: ['c1_chief'],
+      treasure_shop: {
+        day: '2026-12-25',
+        version: 3,
+        full: [false, false],
+        offers: [
+          {
+            item: 'pill_qi',
+            count: 3,
+            base_stone: 180,
+            price_stone: 90,
+            bought: false,
+          },
+          {
+            item: 'break_chest',
+            count: 1,
+            base_stone: 320,
+            price_stone: 192,
+            bought: false,
+          },
+        ],
+      },
+    };
+    const world = (qi) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider
+          value={{
+            ...shell,
+            heroState: { ...shell.heroState, res: { stone: 282 }, pills: { qi } },
+          }}
+        >
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(world(95));
+    });
+    const toggle = rendered.root.findByProps({
+      'data-testid': 'treasure-advisor-toggle',
+    });
+    await act(async () => toggle.props.onClick());
+    const exchange = rendered.root.findByProps({
+      'data-testid': 'treasure-advisor-exchange',
+    });
+    expect(exchange.findAllByProps({ className: 'is-pick' })).toHaveLength(2);
+    expect(
+      rendered.root.findByType('ol').findAllByType('li')[0].props['data-testid'],
+    ).toBe('treasure-advisor-item-whetstone');
+    await act(async () => rendered.update(world(96)));
+    const pick = exchange.findByProps({ className: 'is-pick' });
+    expect(nodeText(pick)).toContain('wendao.treasureShop.item.break_chest');
+    expect(shell.patchState).not.toHaveBeenCalled();
+  });
+
   test('世界灵脉采集按顺序提交当天节点，并合入主角和库存', async () => {
     const shell = makeShellValue({ now: 1704067200 });
     const view = {

@@ -11446,3 +11446,83 @@ test('R29-DU 营造顾问七语文案、占位符及受保护键区间一致', (
     }
   }
 });
+
+test('R29-DR 珍寶閣奇珍顧問七語鍵、占位符與日文繁體用字', () => {
+  const prefix = 'games.wendao.treasureAdvisor.';
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(43);
+  const variables = {
+    collection: ['current', 'total'],
+    passiveTotal: ['n'],
+    milestone: ['current', 'missing', 'target'],
+    gain: ['n'],
+    source: ['source'],
+    prerequisiteGap: ['n'],
+    realmGap: ['n'],
+    setGap: ['current', 'missing', 'target'],
+    short: ['n'],
+    score: ['n'],
+    refine: ['block', 'hp', 'strength'],
+    setTotal: ['mods'],
+    pieces: ['n'],
+    plan: ['cost', 'saving'],
+    remaining: ['n'],
+    save: ['n'],
+    refresh: ['n'],
+    worn: ['name'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const label = `${lang} · treasure advisor`;
+    expect(
+      Object.keys(translation)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+      label,
+    ).toEqual([...keys].sort());
+    for (const key of keys) {
+      const value = translation[key];
+      const suffix = key.slice(prefix.length);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(typeof value, `${label} · ${key}`).toBe('string');
+      expect(text.length, `${label} · ${key}`).toBeGreaterThan(0);
+      expect(text, `${label} · ${key}`).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), `${label} · ${key}`).toEqual(
+        variables[suffix] || [],
+      );
+      if (lang === 'ja') {
+        expect(text, `${label} · ${key}`).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        if (
+          [
+            'title',
+            'collection',
+            'recommendation',
+            'priority',
+            'sourceFilter',
+            'exchange',
+          ].includes(suffix)
+        ) {
+          expect(text, `${label} · ${key}`).toMatch(/\p{Script=Han}/u);
+          expect(text, `${label} · ${key}`).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+        expect(value, `${label} · ${key}`).not.toBe(cn[key]);
+        expect(text, `${label} · ${key}`).not.toMatch(
+          /[顾问藏进荐筛边处灵级炼还换]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, `${label} · ${key}`).not.toMatch(
+          /[顾问进荐筛边处宝阁个阶装鸣历练关灵还级炼标换费价余组选节滞战后资仅锁]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, `${label} · ${key}`).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});

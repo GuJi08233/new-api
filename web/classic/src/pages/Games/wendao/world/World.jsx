@@ -93,6 +93,7 @@ import {
   validRegion,
 } from './travel_snapshot';
 import TreasurePavilion from './TreasurePavilion';
+import { treasureAdvisorView } from './treasure_pavilion_advisor';
 import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
 import '../doufa/doufa.css';
@@ -163,6 +164,23 @@ const WorldPage = () => {
   const lastRealmRef = useRef(null);
 
   const hero = heroState?.hero || null;
+  const treasureAdvisorSnapshot = useMemo(
+    () =>
+      treasureAdvisorView({
+        hero,
+        rules: info?.journey,
+        res: heroState?.res,
+        pills: heroState?.pills,
+        maxStack: info?.sect?.max_item_stack,
+      }),
+    [
+      hero,
+      info?.journey,
+      heroState?.res,
+      heroState?.pills,
+      info?.sect?.max_item_stack,
+    ],
+  );
   const latestHero = useRef(null);
   useLayoutEffect(() => {
     latestHero.current = hero;
@@ -563,13 +581,15 @@ const WorldPage = () => {
       ? meditationActive.bonus_pct
       : meditation?.bonuses?.[here];
 
-  const journeyNodes = info?.journey?.nodes || [];
+  const journeyNodes = Array.isArray(info?.journey?.nodes)
+    ? info.journey.nodes
+    : [];
   const hasQinglanLamp = journeyNodes.some(
-    (node) => node.side === QINGLAN_LAMP_SIDE,
+    (node) => node?.side === QINGLAN_LAMP_SIDE,
   );
   const qlMeta = getQinglanLampMeta(t);
   const heroNodes = hero.nodes || {};
-  const heroOpen = hero.open || [];
+  const heroOpen = Array.isArray(hero.open) ? hero.open : [];
   const qlDoneCount = QINGLAN_LAMP_NODES.filter(
     (nid) => (heroNodes[nid]?.clears || 0) > 0,
   ).length;
@@ -618,7 +638,7 @@ const WorldPage = () => {
   );
   const regionalMetaHere =
     regionalSideHere &&
-    journeyNodes.some((node) => node.side === regionalSideHere)
+    journeyNodes.some((node) => node?.side === regionalSideHere)
       ? regionalMetas[regionalSideHere]
       : null;
   let regionalCard = null;
@@ -721,6 +741,7 @@ const WorldPage = () => {
         busy={busy || Boolean(hero.battle)}
         error={treasureError}
         onAction={onTreasureAction}
+        advisorSnapshot={treasureAdvisorSnapshot}
       />
       <CurioBoxCard
         box={hero.curio_box}

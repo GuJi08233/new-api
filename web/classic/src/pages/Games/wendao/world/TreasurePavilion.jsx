@@ -19,6 +19,12 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import TreasurePavilionAdvisorPanel from './TreasurePavilionAdvisorPanel';
+import {
+  treasureRefreshQuote,
+  treasureShelfQuote,
+  validTreasureOffer,
+} from './treasure_pavilion_advisor';
 import './treasure_pavilion.css';
 
 const TreasurePavilion = React.memo(function TreasurePavilion({
@@ -27,15 +33,20 @@ const TreasurePavilion = React.memo(function TreasurePavilion({
   busy = false,
   error,
   onAction,
+  advisorSnapshot,
 }) {
   const { t } = useTranslation();
-  if (!shop?.offers?.length) return null;
+  if (
+    !Array.isArray(shop?.offers) ||
+    !shop.offers.length ||
+    shop.offers.length > 4
+  )
+    return null;
 
-  const left = shop.refresh_limit - shop.refreshes;
-  const quote = {
-    expected_day: shop.day,
-    expected_version: shop.version,
-  };
+  const balance = Number.isSafeInteger(stone) && stone > 0 ? stone : 0;
+  const { limit, left, price: refresh } = treasureRefreshQuote(shop);
+  const quote = treasureShelfQuote(shop);
+  const locked = busy || !quote;
 
   return (
     <details className='wd-treasure'>
@@ -57,39 +68,42 @@ const TreasurePavilion = React.memo(function TreasurePavilion({
         <span>
           {t('wendao.treasureShop.remaining', {
             left,
-            limit: shop.refresh_limit,
+            limit,
           })}
         </span>
       </summary>
       <div className='wd-treasure-tools'>
-        <span>{t('wendao.treasureShop.balance', { n: stone })}</span>
+        <span>{t('wendao.treasureShop.balance', { n: balance })}</span>
         <button
           type='button'
-          disabled={busy || left <= 0 || stone < shop.refresh_stone}
+          disabled={locked || !refresh || balance < refresh}
           onClick={() => onAction({ action: 'treasure_refresh', ...quote })}
         >
-          {left > 0
-            ? t('wendao.treasureShop.refresh', { n: shop.refresh_stone })
+          {refresh
+            ? t('wendao.treasureShop.refresh', { n: refresh })
             : t('wendao.treasureShop.exhausted')}
         </button>
       </div>
       {error && <p role='alert'>{error}</p>}
       <div className='wd-treasure-grid'>
         {shop.offers.map((offer, index) => {
+          if (!validTreasureOffer(offer)) return null;
           const name = t(`wendao.treasureShop.item.${offer.item}`);
           const full = shop.full?.[index];
-          const insufficient = stone < offer.price_stone;
+          const insufficient = balance < offer.price_stone;
           let label;
           if (offer.bought) label = t('wendao.treasureShop.sold');
           else if (full) label = t('wendao.treasureShop.full');
           else if (insufficient) label = t('wendao.treasureShop.insufficient');
           else label = t('wendao.treasureShop.buy');
           return (
-            <article key={offer.item} className={offer.bought ? 'is-sold' : ''}>
+            <article key={index} className={offer.bought ? 'is-sold' : ''}>
               <div className='wd-treasure-lot'>
-                <span className='wd-treasure-seal'>
-                  {t(`wendao.treasureShop.discount.${offer.discount_pct}`)}
-                </span>
+                {[50, 60, 70, 80].includes(offer.discount_pct) && (
+                  <span className='wd-treasure-seal'>
+                    {t(`wendao.treasureShop.discount.${offer.discount_pct}`)}
+                  </span>
+                )}
                 <span>×{offer.count}</span>
               </div>
               <strong>{name}</strong>
@@ -106,7 +120,7 @@ const TreasurePavilion = React.memo(function TreasurePavilion({
               <button
                 type='button'
                 aria-label={`${label} · ${name}`}
-                disabled={busy || offer.bought || full || insufficient}
+                disabled={locked || offer.bought || full || insufficient}
                 onClick={() =>
                   onAction({ action: 'treasure_buy', index, ...quote })
                 }
@@ -117,6 +131,7 @@ const TreasurePavilion = React.memo(function TreasurePavilion({
           );
         })}
       </div>
+      {advisorSnapshot && <TreasurePavilionAdvisorPanel {...advisorSnapshot} />}
     </details>
   );
 });

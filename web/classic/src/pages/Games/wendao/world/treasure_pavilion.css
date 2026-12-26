@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-treasure {
   contain: layout style;
   margin-bottom: 10px;
@@ -66,7 +85,7 @@
 .wd-treasure-tools {
   justify-content: space-between;
   padding: 0 10px 10px;
-  color: var(--wd-jade);
+  color: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
   font-weight: 600;
 }
 
@@ -136,9 +155,12 @@
   margin: 0 10px 8px;
 }
 
-.wd-treasure button {
+.wd-treasure :where(.wd-treasure-tools, .wd-treasure-grid) button {
   cursor: pointer;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 5px 8px;
   border-radius: 8px;
   color: var(--wd-on-red);
@@ -152,7 +174,9 @@
   background: var(--wd-paper);
 }
 
-.wd-treasure button:enabled:hover {
+.wd-treasure
+  :where(.wd-treasure-tools, .wd-treasure-grid)
+  button:enabled:hover {
   background: var(--wd-red-btn-hover);
   color: var(--wd-on-red);
 }

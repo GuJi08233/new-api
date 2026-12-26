@@ -173,6 +173,46 @@ test('sold, insufficient, full and exhausted offers are disabled, exact balance 
   ).toBe(true);
 });
 
+test('invalid rows preserve the original purchase index and broken quotes are never submitted', () => {
+  const onAction = mock(() => {});
+  const reduced = {
+    ...shop,
+    refreshes: NaN,
+    refresh_stone: Infinity,
+    offers: [null, { ...shop.offers[1], price_stone: NaN }, shop.offers[2]],
+  };
+  const root = renderPavilion({ shop: reduced, onAction });
+  const [refresh, buy] = root.findAllByType('button');
+  expect(refresh.props.disabled).toBe(true);
+  expect(buy.props.disabled).toBe(false);
+  buy.props.onClick();
+  expect(onAction.mock.calls).toEqual([
+    [
+      {
+        action: 'treasure_buy',
+        index: 2,
+        expected_day: shop.day,
+        expected_version: shop.version,
+      },
+    ],
+  ]);
+  for (const stone of [-1, Infinity, NaN]) {
+    renderPavilion({ shop: reduced, stone, onAction });
+    expect(buy.props.disabled).toBe(true);
+    expect(JSON.stringify(rendered.toJSON())).not.toMatch(
+      /NaN|Infinity|undefined/,
+    );
+  }
+  renderPavilion({ shop: { ...shop, version: NaN }, onAction });
+  expect(
+    root.findAllByType('button').every((button) => button.props.disabled),
+  ).toBe(true);
+  for (const offers of [null, [], 'invalid']) {
+    renderPavilion({ shop: { ...shop, offers }, onAction });
+    expect(rendered.toJSON()).toBeNull();
+  }
+});
+
 test('English seals display the percentage saved', async () => {
   const root = renderPavilion();
   await act(async () => {
