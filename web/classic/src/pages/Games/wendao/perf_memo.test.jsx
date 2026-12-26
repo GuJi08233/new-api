@@ -119,6 +119,8 @@ import MeditationAdvisorPanel from './world/MeditationAdvisorPanel';
 import * as meditationAdvisor from './world/meditation_advisor';
 import { marketAdvisorView } from '../sect/sect_market_advisor';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
+import TravelAdvisorPanel from './world/TravelAdvisorPanel';
+import * as travelAdvisor from './world/travel_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -2860,6 +2862,89 @@ test('打坐顾问折叠时不派生，展开后父级每秒心跳零重绘，�
     derive.mockRestore();
     render.mockRestore();
     act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('游历顾问展开后每秒心跳零重绘，归来和图鉴更新会刷新路线', () => {
+  const clock = testClock();
+  const render = spyOn(TravelAdvisorPanel, 'type');
+  const derive = spyOn(travelAdvisor, 'deriveTravelAdvisor');
+  const available = [true, true];
+  const rates = [
+    { exp: 55, res: { stone: 24, herb: 12, ore: 6 } },
+    { exp: 57.5, res: { stone: 48, herb: 24, ore: 12 } },
+  ];
+  const before = [
+    { region: 0, found: 2 },
+    { region: 1, found: 1 },
+  ];
+  const after = [{ region: 0, found: 3 }, before[1]];
+  function Parent({ traveling, pages }) {
+    const now = useWendaoNow();
+    const view = travelAdvisor.travelAdvisorView({
+      region: 0,
+      travel: {
+        now,
+        available,
+        rates,
+        active: traveling ? { region: 0, elapsed: now - 1700000000 } : null,
+      },
+      atlas: { regions: pages },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <TravelAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (traveling, pages) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent traveling={traveling} pages={pages} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(true, before));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'travel-advisor-' + id });
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    expect(render).toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.travelAdvisor.finishing'),
+    );
+    render.mockClear();
+    for (let sec = 1; sec <= 3; sec++) {
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    act(() => tree.update(page(false, before)));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.travelAdvisor.priority', { n: 1 }),
+    );
+    act(() => tree.update(page(false, after)));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.travelAdvisor.priority', { n: 2 }),
+    );
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

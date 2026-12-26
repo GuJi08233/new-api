@@ -675,6 +675,39 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(nodeText(report)).toContain('约得修为 1980');
   });
 
+  test('World hides travel before hero creation and passes compact atlas pages to the advisor', async () => {
+    const shell = makeShellValue({
+      focus: { part: 'world', view: 'travel', region: 'unknown', seq: 9 },
+    });
+    shell.worldState.atlas = {
+      regions: [
+        { region: 0, found: 1 },
+        { region: 1, found: 2 },
+      ],
+    };
+    const world = (heroState) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={{ ...shell, heroState }}>
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(world({ loaded: true, hero: null }));
+    });
+    const toggle = { 'data-testid': 'travel-advisor-toggle' };
+    expect(rendered.root.findAllByProps(toggle)).toHaveLength(0);
+    await act(async () => rendered.update(world(shell.heroState)));
+    act(() => rendered.root.findByProps(toggle).props.onClick());
+    const report = rendered.root.findByProps({
+      'data-testid': 'travel-advisor-report',
+    });
+    expect(report.findAllByType('li')).toHaveLength(5);
+    const [priority] = report.findAllByProps({ className: 'wd-ta-pick' });
+    expect(nodeText(priority.findByType('strong'))).toBe('赤霞原');
+    expect(nodeText(report)).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
   test('打坐抽屉兼容精简旧档，心跳保留手顺，关闭抽屉取消结算', async () => {
     const shell = makeShellValue({
       worldState: { duelBook: {} },
@@ -1612,7 +1645,60 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(
       rendered.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'],
     ).toBe(3600);
+    expect(nodeText(rendered.root)).not.toContain('收益已达 12 小时上限');
   });
+
+  test('compact active travel keeps a bounded clock and never substitutes another region’s rate', () => {
+    const shell = makeShellValue();
+    const renderPanel = (travel, time) => (
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={shell}>
+          <SectTextProvider>
+            <TravelPanel travel={travel} region={1} now={time} compact />
+          </SectTextProvider>
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    const active = {
+      region: 0,
+      started: 1000,
+      exp: Infinity,
+      res: { stone: -1, herb: NaN, ore: Infinity },
+      elapsed: NaN,
+    };
+    act(() => {
+      rendered = create(renderPanel({ ...SAMPLE_TRAVEL, active }, 2800));
+    });
+    const root = rendered.root;
+    const bar = root.findByProps({ role: 'progressbar' });
+    expect(bar.props['aria-valuemax']).toBe(43200);
+    expect(bar.props['aria-valuenow']).toBe(1800);
+    expect(nodeText(root)).not.toMatch(/NaN|Infinity|∞|\+-1|每小时：修为/);
+    const toggle = root.findByProps({ 'data-testid': 'travel-advisor-toggle' });
+    act(() => toggle.props.onClick());
+    const report = root.findByProps({ 'data-testid': 'travel-advisor-report' });
+    const initial = report.props;
+    expect(nodeText(report)).toContain('180');
+    act(() => {
+      rendered.update(
+        renderPanel(
+          {
+            ...SAMPLE_TRAVEL,
+            active: {
+              ...active,
+              cap_seconds: Infinity,
+              rate: { exp: 122.625, res: { stone: -1, ore: NaN } },
+            },
+          },
+          2801,
+        ),
+      );
+    });
+    expect(bar.props['aria-valuemax']).toBe(43200);
+    expect(bar.props['aria-valuenow']).toBe(1801);
+    expect(nodeText(root)).toContain('每小时：修为 122.625 · 灵石 —');
+    expect(nodeText(root)).not.toMatch(/NaN|Infinity|∞|undefined/);
+    expect(report.props).toBe(initial);
 
   test('DuelRun runs inside PhoneOverlay with combatLock and uses phone-contained useWendaoConfirm on forfeit', async () => {
     const setup = trialSetup('warrior');

@@ -19385,6 +19385,27 @@
     "games.wendao.meditationAdvisor.missingExp": "Encore {{n}} points de cultivation",
     "games.wendao.meditationAdvisor.hours": "environ {{n}} h",
     "games.wendao.meditationAdvisor.breakReady": "La neuvième couche est complète. Pour tenter une percée, il vous faut aussi l’opportunité de ce royaume.",
-    "games.wendao.meditationAdvisor.unavailable": "indisponible"
+    "games.wendao.meditationAdvisor.unavailable": "indisponible",
+    "games.wendao.travelAdvisor.title": "Guide des voyages et des curiosités",
+    "games.wendao.travelAdvisor.partial": "Certaines données manquent. Seuls les itinéraires connus sont comparés.",
+    "games.wendao.travelAdvisor.active": "Les gains horaires de ce voyage ont été fixés au départ. S’il vous manque des curiosités dans cette région, le calcul des voyages restants tient compte de celle que vous rapporterez.",
+    "games.wendao.travelAdvisor.priority": "Page la plus proche d’être complète · voyages restants {{n}}",
+    "games.wendao.travelAdvisor.highest": "Meilleure cultivation par heure · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "Vous avez réuni toutes les curiosités des six régions.",
+    "games.wendao.travelAdvisor.openCollected": "Vous avez réuni toutes les curiosités des régions accessibles.",
+    "games.wendao.travelAdvisor.discovery": "Chaque région compte trois curiosités. Au retour, vous en découvrez une au hasard parmi celles qui vous manquent sur place. Attendre ne change pas le tirage.",
+    "games.wendao.travelAdvisor.duration": "Le voyage ne coûte ni endurance ni pierres spirituelles. Retour libre à tout moment. Les gains cessent après {{cap}} h. Il faut voyager au moins {{daily}} h en une fois pour la tâche quotidienne.",
+    "games.wendao.travelAdvisor.limits": "Ces prévisions correspondent à un départ immédiat. Votre palier limite la cultivation et vos réserves limitent les matériaux et l’essence d’artefact.",
+    "games.wendao.travelAdvisor.open": "Régions accessibles · gains par heure",
+    "games.wendao.travelAdvisor.locked": "Régions verrouillées · gains horaires prévus",
+    "games.wendao.travelAdvisor.next": "Prochaine région à débloquer",
+    "games.wendao.travelAdvisor.selected": "Sélection actuelle",
+    "games.wendao.travelAdvisor.home": "Région d’origine · dès le stade {{realm}}",
+    "games.wendao.travelAdvisor.chapter": "Atteindre le stade {{realm}} et terminer une étape du chapitre {{chapter}} de l’aventure.",
+    "games.wendao.travelAdvisor.sea": "Terminer « {{reef}} » ou atteindre le stade {{realm}}.",
+    "games.wendao.travelAdvisor.exp": "Cultivation",
+    "games.wendao.travelAdvisor.missing": "Curiosités manquantes · {{n}}",
+    "games.wendao.travelAdvisor.finishing": "Page complète dès votre retour",
+    "games.wendao.travelAdvisor.collected": "Toutes les curiosités locales sont réunies"
   }
 }

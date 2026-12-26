@@ -19873,6 +19873,27 @@
     "games.wendao.meditationAdvisor.missingExp": "Còn thiếu {{n}} tu vi",
     "games.wendao.meditationAdvisor.hours": "khoảng {{n}} giờ",
     "games.wendao.meditationAdvisor.breakReady": "Tầng chín đã viên mãn. Bạn còn cần cơ duyên của cảnh giới này để thử đột phá.",
-    "games.wendao.meditationAdvisor.unavailable": "không có dữ liệu"
+    "games.wendao.meditationAdvisor.unavailable": "không có dữ liệu",
+    "games.wendao.travelAdvisor.title": "Cẩm nang du lịch và phong vật",
+    "games.wendao.travelAdvisor.partial": "Dữ liệu chưa đầy đủ. Chỉ so sánh các lộ trình đã biết.",
+    "games.wendao.travelAdvisor.active": "Mức thu hoạch mỗi giờ đã được chốt khi khởi hành. Nếu vùng này vẫn còn phong vật chưa thu thập, số chuyến còn lại đã tính cả một món bạn sẽ tìm thấy khi trở về.",
+    "games.wendao.travelAdvisor.priority": "Trang dễ hoàn thành nhất · còn {{n}} chuyến",
+    "games.wendao.travelAdvisor.highest": "Tu vi mỗi giờ cao nhất · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "Đã thu thập đủ phong vật của cả sáu vùng.",
+    "games.wendao.travelAdvisor.openCollected": "Đã thu thập đủ phong vật ở các vùng đã mở.",
+    "games.wendao.travelAdvisor.discovery": "Mỗi vùng có ba phong vật. Khi trở về, bạn ngẫu nhiên tìm thấy một trong số phong vật còn thiếu ở đó. Về sớm hay muộn đều cho cùng kết quả.",
+    "games.wendao.travelAdvisor.duration": "Không tốn thể lực hay linh thạch, có thể về bất cứ lúc nào. Mỗi chuyến tích lũy tối đa {{cap}} giờ và phải đủ {{daily}} giờ mới được tính vào công khóa hằng ngày.",
+    "games.wendao.travelAdvisor.limits": "Dự tính theo điều kiện khởi hành hiện tại. Tu vi bị giới hạn theo cảnh giới, còn nguyên liệu và khí hồn phụ thuộc vào sức chứa của kho.",
+    "games.wendao.travelAdvisor.open": "Vùng đã mở · thu hoạch mỗi giờ",
+    "games.wendao.travelAdvisor.locked": "Vùng chưa mở · dự tính thu hoạch mỗi giờ",
+    "games.wendao.travelAdvisor.next": "Vùng mở tiếp theo",
+    "games.wendao.travelAdvisor.selected": "Đang chọn",
+    "games.wendao.travelAdvisor.home": "Quê nhà · từ {{realm}}",
+    "games.wendao.travelAdvisor.chapter": "Đạt {{realm}} và vượt qua một điểm bất kỳ trong chương {{chapter}} của hành trình lịch luyện.",
+    "games.wendao.travelAdvisor.sea": "Vượt qua {{reef}} hoặc đạt {{realm}}.",
+    "games.wendao.travelAdvisor.exp": "Tu vi",
+    "games.wendao.travelAdvisor.missing": "Còn thiếu {{n}} phong vật",
+    "games.wendao.travelAdvisor.finishing": "Chuyến này về là đủ bộ",
+    "games.wendao.travelAdvisor.collected": "Đã thu thập đủ phong vật vùng này"
   }
 }

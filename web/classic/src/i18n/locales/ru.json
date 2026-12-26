@@ -19405,6 +19405,27 @@
     "games.wendao.meditationAdvisor.missingExp": "Осталось культивации: {{n}}",
     "games.wendao.meditationAdvisor.hours": "примерно {{n}} ч",
     "games.wendao.meditationAdvisor.breakReady": "Девятый слой заполнен. Для прорыва также нужен шанс этого царства.",
-    "games.wendao.meditationAdvisor.unavailable": "недоступно"
+    "games.wendao.meditationAdvisor.unavailable": "недоступно",
+    "games.wendao.travelAdvisor.title": "Путеводитель по краям и диковинам",
+    "games.wendao.travelAdvisor.partial": "Данные неполные. Сравниваются только известные маршруты.",
+    "games.wendao.travelAdvisor.active": "Доход в час для этой поездки определён при отправлении. Если в этом краю собраны не все диковины, при подсчёте оставшихся поездок учтена одна находка по возвращении.",
+    "games.wendao.travelAdvisor.priority": "Ближе всего к полной странице · осталось поездок {{n}}",
+    "games.wendao.travelAdvisor.highest": "Больше всего культивации в час · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "Вы собрали все диковины шести краёв.",
+    "games.wendao.travelAdvisor.openCollected": "Все диковины доступных краёв собраны.",
+    "games.wendao.travelAdvisor.discovery": "В каждом краю три диковины. После поездки вы находите одну случайную диковину из тех, которых вам здесь ещё не хватает. Время возвращения не влияет на выбор.",
+    "games.wendao.travelAdvisor.duration": "На поездку не нужны выносливость и духовные камни. Вернуться можно в любое время. Доход копится до {{cap}} часов. Для ежедневного задания нужно провести в пути не менее {{daily}} часа за одну поездку.",
+    "games.wendao.travelAdvisor.limits": "Расчёт приведён для отправления сейчас. Культивацию ограничивает ступень развития, материалы и сущность артефактов — вместимость хранилища.",
+    "games.wendao.travelAdvisor.open": "Доступные края · доход в час",
+    "games.wendao.travelAdvisor.locked": "Закрытые края · прогноз дохода в час",
+    "games.wendao.travelAdvisor.next": "Следующий край для открытия",
+    "games.wendao.travelAdvisor.selected": "Выбранный край",
+    "games.wendao.travelAdvisor.home": "Родной край · со ступени «{{realm}}»",
+    "games.wendao.travelAdvisor.chapter": "Достигните ступени «{{realm}}» и пройдите любой узел главы {{chapter}} в приключениях.",
+    "games.wendao.travelAdvisor.sea": "Пройдите «{{reef}}» или достигните ступени «{{realm}}».",
+    "games.wendao.travelAdvisor.exp": "Культивация",
+    "games.wendao.travelAdvisor.missing": "Не хватает диковин · {{n}}",
+    "games.wendao.travelAdvisor.finishing": "По возвращении страница будет заполнена",
+    "games.wendao.travelAdvisor.collected": "Все местные диковины собраны"
   }
 }

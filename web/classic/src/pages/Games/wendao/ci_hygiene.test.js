@@ -48,6 +48,13 @@ test.each([
   ['world', 'ArmsAdvisorPanel', 'arms_advisor', '.wd-arms-advisor', 'button'],
   [
     'world',
+    'TravelAdvisorPanel',
+    'travel_advisor',
+    '.wd-travel-advisor',
+    'button',
+  ],
+  [
+    'world',
     'MeditationAdvisorPanel',
     'meditation_advisor',
     '.wd-meditation-advisor',
@@ -184,7 +191,9 @@ test.each([
         '*/',
         1,
       )[0] + '*/';
-    for (const file of [component + '.jsx', companion, name + '.test.jsx']) {
+    const files = [component + '.jsx', companion, name + '.test.jsx'];
+    if (name === 'travel_advisor') files.push('travel_snapshot.js');
+    for (const file of files) {
       const source = readFileSync(join(directory, file), 'utf8');
       expect(source, file).toStartWith(header);
       if (name === 'array_advisor') {
@@ -205,7 +214,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (name === 'collection_advisor' || name === 'gear_advisor' || name === 'sect_manual_advisor')
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -257,7 +266,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor' || name === 'gear_advisor' || name === 'sect_manual_advisor') {
+    if (['tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -454,6 +463,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
     'wendao/world/TravelAtlasPanel.jsx',
+    'wendao/world/TravelAdvisorPanel.jsx',
+    'wendao/world/travel_advisor.js',
+    'wendao/world/travel_snapshot.js',
+    'wendao/world/travel_advisor.test.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
     'sect/SectManualAdvisorPanel.jsx',
@@ -673,6 +686,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/TalismanSealCard.jsx',
     'wendao/world/ArmsAdvisorPanel.jsx',
     'wendao/world/arms_advisor.js',
+    'wendao/world/TravelAdvisorPanel.jsx',
+    'wendao/world/travel_advisor.js',
+    'wendao/world/travel_snapshot.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',

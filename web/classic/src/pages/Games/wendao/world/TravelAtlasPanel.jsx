@@ -19,7 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getRegionText } from '../duel/text';
+import { REGION_IDS, getRegionText } from '../duel/text';
+import {
+  ATLAS_TOTAL,
+  quantity,
+  travelAtlasSnapshot,
+  travelNumberOptions,
+} from './travel_snapshot';
 import './travel_atlas.css';
 
 // 山岚、流火、冰晶、双叶、幽月与星潮。收藏后朱印落款。
@@ -58,22 +64,25 @@ function AtlasSeal({ region }) {
 
 function AtlasPage({ page, name, busy, onAction }) {
   const { t, i18n } = useTranslation();
-  const complete = page.found === page.curios.length;
   return (
     <article className={page.claimed ? 'is-sealed' : ''}>
       <header>
         <AtlasSeal region={page.id} />
         <strong>{name}</strong>
         <span>
-          {page.found}/{page.curios.length}
+          {page.found}/{page.total}
         </span>
       </header>
       <ul>
-        {page.curios.map((curio) => (
+        {page.curios?.map((curio) => (
           <li key={curio.id} className={curio.found ? 'is-found' : ''}>
-            <b>{curio.found ? t(curio.name_key) : t('wendao.atlas.unknown')}</b>
-            <small>{t(curio.source_key)}</small>
-            {curio.found && <p>{t(curio.story_key)}</p>}
+            <b>
+              {curio.found
+                ? t('wendao.atlas.' + curio.id + '.name')
+                : t('wendao.atlas.unknown')}
+            </b>
+            <small>{t('wendao.atlas.' + curio.id + '.source')}</small>
+            {curio.found && <p>{t('wendao.atlas.' + curio.id + '.story')}</p>}
           </li>
         ))}
       </ul>
@@ -82,15 +91,18 @@ function AtlasPage({ page, name, busy, onAction }) {
           <strong>{t('wendao.atlas.sealed', { region: name })}</strong>
         ) : (
           <>
-            <span>
-              {t('wendao.atlas.reward', {
-                exp: page.exp.toLocaleString(i18n.language, {
-                  maximumFractionDigits: 2,
-                }),
-                stone: page.stone,
-              })}
-            </span>
-            {complete && page.claimable && (
+            {page.exp !== null && page.stone !== null && (
+              <span>
+                {t('wendao.atlas.reward', {
+                  exp: page.exp.toLocaleString(
+                    i18n.language,
+                    travelNumberOptions,
+                  ),
+                  stone: page.stone,
+                })}
+              </span>
+            )}
+            {page.claimable && (
               <button
                 type='button'
                 disabled={busy || !onAction}
@@ -124,15 +136,19 @@ const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pagesId = useId();
-  if (!atlas?.regions?.length) return null;
+  if (!Array.isArray(atlas?.regions) || !atlas.regions.length) return null;
 
   const regions = open ? getRegionText(t) : null;
+  const snapshot = open
+    ? travelAtlasSnapshot(atlas.regions, atlas.found, atlas.total)
+    : null;
+  const found = quantity(atlas.found);
+  const total = quantity(atlas.total);
+  const validTotal = total > 0 && total <= ATLAS_TOTAL;
   // 当前游历的地域排在最前，领印时保持原位，方便接着读小传。
-  const current = atlas.regions.find((page) => page.region === region);
-  const pages =
-    open && current
-      ? [current, ...atlas.regions.filter((page) => page !== current)]
-      : atlas.regions;
+  const pages = snapshot ? [...snapshot.pages.values()] : [];
+  const current = pages.findIndex((page) => page.region === region);
+  if (current > 0) pages.unshift(...pages.splice(current, 1));
   return (
     <section className='wd-atlas'>
       <button
@@ -146,17 +162,24 @@ const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
         <strong>{t('wendao.atlas.title')}</strong>
         <span>
           {t('wendao.atlas.progress', {
-            found: atlas.found,
-            total: atlas.total,
+            found:
+              validTotal &&
+              found !== null &&
+              found <= total &&
+              !snapshot?.inconsistent
+                ? found
+                : '—',
+            total: validTotal ? total : '—',
           })}
         </span>
-        {atlas.claimable > 0 && (
-          <i
-            className='wd-atlas-dot'
-            role='img'
-            aria-label={t('wendao.atlas.ready')}
-          />
-        )}
+        {quantity(atlas.claimable) > 0 &&
+          atlas.claimable <= REGION_IDS.length && (
+            <i
+              className='wd-atlas-dot'
+              role='img'
+              aria-label={t('wendao.atlas.ready')}
+            />
+          )}
       </button>
       <div id={pagesId} hidden={!open}>
         {open && (

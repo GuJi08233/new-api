@@ -19499,6 +19499,27 @@
     "games.wendao.meditationAdvisor.missingExp": "{{n}} cultivation remaining",
     "games.wendao.meditationAdvisor.hours": "about {{n}} h",
     "games.wendao.meditationAdvisor.breakReady": "Your ninth layer is full. You also need this realm’s opportunity to attempt a breakthrough.",
-    "games.wendao.meditationAdvisor.unavailable": "unavailable"
+    "games.wendao.meditationAdvisor.unavailable": "unavailable",
+    "games.wendao.travelAdvisor.title": "Travel and curio guide",
+    "games.wendao.travelAdvisor.partial": "Some details are missing. Comparisons cover known routes only.",
+    "games.wendao.travelAdvisor.active": "Hourly gains were fixed at departure. If you’re missing any local curios, you’ll find one on return. The counts below show how many more trips you’ll need after that.",
+    "games.wendao.travelAdvisor.priority": "Closest to a full page · trips left {{n}}",
+    "games.wendao.travelAdvisor.highest": "Most cultivation per hour · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "You’ve collected every curio in all six regions.",
+    "games.wendao.travelAdvisor.openCollected": "You’ve collected every curio in the regions you can visit.",
+    "games.wendao.travelAdvisor.discovery": "Each region has three curios. Each return reveals one at random from those still missing there. Returning later won’t change which one.",
+    "games.wendao.travelAdvisor.duration": "No stamina or spirit stones required. Return anytime. Gains stop after {{cap}} hours. A trip must last at least {{daily}} hour to count toward daily tasks.",
+    "games.wendao.travelAdvisor.limits": "Rates reflect current departure conditions. Cultivation is capped by your realm. Materials and artifact essence are capped by storage.",
+    "games.wendao.travelAdvisor.open": "Unlocked · hourly gains",
+    "games.wendao.travelAdvisor.locked": "Locked · hourly preview",
+    "games.wendao.travelAdvisor.next": "Next to unlock",
+    "games.wendao.travelAdvisor.selected": "Selected",
+    "games.wendao.travelAdvisor.home": "Home region · from {{realm}}",
+    "games.wendao.travelAdvisor.chapter": "Reach {{realm}} and clear any node in Journey chapter {{chapter}}.",
+    "games.wendao.travelAdvisor.sea": "Clear {{reef}} or reach {{realm}}.",
+    "games.wendao.travelAdvisor.exp": "Cultivation",
+    "games.wendao.travelAdvisor.missing": "Missing curios · {{n}}",
+    "games.wendao.travelAdvisor.finishing": "This trip completes the page",
+    "games.wendao.travelAdvisor.collected": "All local curios collected"
   }
 }

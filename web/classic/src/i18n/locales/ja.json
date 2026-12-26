@@ -19345,6 +19345,27 @@
     "games.wendao.meditationAdvisor.missingExp": "修練値 あと {{n}}",
     "games.wendao.meditationAdvisor.hours": "約 {{n}} 時間",
     "games.wendao.meditationAdvisor.breakReady": "第九層の修練値が上限に達しました。突破に挑むには、この境界の機縁も必要です。",
-    "games.wendao.meditationAdvisor.unavailable": "算出不可"
+    "games.wendao.meditationAdvisor.unavailable": "算出不可",
+    "games.wendao.travelAdvisor.title": "旅先と風物の手引き",
+    "games.wendao.travelAdvisor.partial": "一部の記録がないため、確認できた旅先だけを比べます。",
+    "games.wendao.travelAdvisor.active": "今回の旅の1時間あたりの収穫量は出発時に決まります。旅先に未収集の風物があれば、帰還時に1点手に入ります。残りの回数に今回の旅は含みません。",
+    "games.wendao.travelAdvisor.priority": "最短で風物がそろう旅先 · あと{{n}}回",
+    "games.wendao.travelAdvisor.highest": "毎時の修為が最も多い旅先 · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "六つの地域の風物がすべてそろいました。",
+    "games.wendao.travelAdvisor.openCollected": "行ける地域の風物はすべてそろいました。",
+    "games.wendao.travelAdvisor.discovery": "各地の風物は三つずつ。帰るたびに未収集のものから一つが無作為に選ばれます。帰る時刻を変えても結果は同じです。",
+    "games.wendao.travelAdvisor.duration": "体力も霊石も消費せず、いつでも帰還できます。収穫は最長{{cap}}時間分。1回の旅が{{daily}}時間以上になると日課に数えられます。",
+    "games.wendao.travelAdvisor.limits": "以下は今出発する場合の目安です。修為は境地の上限まで、素材と器魂は所持上限まで獲得できます。",
+    "games.wendao.travelAdvisor.open": "行ける地域と毎時の収穫",
+    "games.wendao.travelAdvisor.locked": "未開放の地域と毎時の収穫予想",
+    "games.wendao.travelAdvisor.next": "次の開放候補",
+    "games.wendao.travelAdvisor.selected": "選択中の地域",
+    "games.wendao.travelAdvisor.home": "{{realm}}から行ける故郷",
+    "games.wendao.travelAdvisor.chapter": "{{realm}}に達し、「修行の旅」第{{chapter}}章でいずれかの地点をクリア",
+    "games.wendao.travelAdvisor.sea": "「{{reef}}」をクリアするか、{{realm}}に到達",
+    "games.wendao.travelAdvisor.exp": "修為",
+    "games.wendao.travelAdvisor.missing": "未収集は{{n}}点",
+    "games.wendao.travelAdvisor.finishing": "今回の帰還でそろいます",
+    "games.wendao.travelAdvisor.collected": "この地の風物は収集済みです"
   }
 }

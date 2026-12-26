@@ -19381,6 +19381,27 @@
     "games.wendao.meditationAdvisor.missingExp": "還差修為 {{n}}",
     "games.wendao.meditationAdvisor.hours": "約 {{n}} 小時",
     "games.wendao.meditationAdvisor.breakReady": "第九層修為已滿，持有本境界機緣才能嘗試破境。",
-    "games.wendao.meditationAdvisor.unavailable": "無法估算"
+    "games.wendao.meditationAdvisor.unavailable": "無法估算",
+    "games.wendao.travelAdvisor.title": "遊歷路線與風物指南",
+    "games.wendao.travelAdvisor.partial": "部分資料缺漏，僅比較已知路線。",
+    "games.wendao.travelAdvisor.active": "本次每小時收益在出發時確定。若當地風物尚未集齊，歸來時會補一件。下方次數只計算之後還需出發幾次。",
+    "games.wendao.travelAdvisor.priority": "最快集齊一頁 · 還需出發 {{n}} 次",
+    "games.wendao.travelAdvisor.highest": "每小時修為最高 · {{exp}}",
+    "games.wendao.travelAdvisor.allCollected": "六地風物已全部收錄。",
+    "games.wendao.travelAdvisor.openCollected": "已開放地區的風物都已集齊。",
+    "games.wendao.travelAdvisor.discovery": "每個地區有三件風物。歸來時從當地未收錄的風物中隨機發現一件，早歸或晚歸不影響結果。",
+    "games.wendao.travelAdvisor.duration": "出發不耗體力或靈石，可隨時歸來。每次最多累積 {{cap}} 小時，單次滿 {{daily}} 小時才計入每日功課。",
+    "games.wendao.travelAdvisor.limits": "下表依目前出發條件估算。修為受境界上限限制，材料和器魂受庫存上限限制。",
+    "games.wendao.travelAdvisor.open": "已開放 · 每小時收益",
+    "games.wendao.travelAdvisor.locked": "待解鎖 · 每小時收益預覽",
+    "games.wendao.travelAdvisor.next": "下一處待解鎖",
+    "games.wendao.travelAdvisor.selected": "目前選擇",
+    "games.wendao.travelAdvisor.home": "{{realm}}起 · 出生地",
+    "games.wendao.travelAdvisor.chapter": "達到{{realm}}，並通過歷練第 {{chapter}} 章任一節點",
+    "games.wendao.travelAdvisor.sea": "通過「{{reef}}」或達到{{realm}}",
+    "games.wendao.travelAdvisor.exp": "修為",
+    "games.wendao.travelAdvisor.missing": "還缺 {{n}} 件",
+    "games.wendao.travelAdvisor.finishing": "本次歸來即可集齊",
+    "games.wendao.travelAdvisor.collected": "當地風物已集齊"
   }
 }

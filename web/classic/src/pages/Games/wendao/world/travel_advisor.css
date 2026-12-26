@@ -1,0 +1,165 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-travel-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 65%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.wd-travel-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-travel-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: 2px;
+}
+
+.wd-travel-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-travel-advisor button svg {
+  flex: none;
+  color: var(--wd-jade);
+  transition: transform 150ms ease;
+}
+
+.wd-travel-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-travel-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-ta-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 0 10px 10px;
+}
+
+.wd-ta-report :is(h4, p, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-ta-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 6px 9px;
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 3px 8px 8px 3px;
+  background: var(--wd-paper);
+}
+
+.wd-ta-report b,
+.wd-ta-report h4 {
+  color: var(--wd-ink);
+  color: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
+}
+
+.wd-ta-report :is(h4, strong) {
+  font: 700 15px/1.5 var(--wd-serif);
+}
+
+.wd-ta-report :is(.wd-ta-note, dt, .wd-ta-atlas, .wd-ta-heading span) {
+  font-size: 12px;
+  color: var(--wd-ink-2);
+}
+
+.wd-ta-report section {
+  min-width: 0;
+  padding: 10px;
+  background: var(--wd-paper);
+  border-radius: 9px;
+}
+
+.wd-ta-report li {
+  padding-top: 8px;
+}
+
+.wd-ta-report li + li {
+  margin-top: 9px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-ta-heading,
+.wd-ta-report dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+}
+
+.wd-ta-heading strong {
+  margin-inline-end: auto;
+}
+
+.wd-ta-report dl {
+  gap: 4px;
+  margin-block: 6px;
+}
+
+.wd-ta-report dl div {
+  flex: 1 1 max-content;
+  min-width: 0;
+  padding: 3px 6px;
+  background: var(--wd-paper-2);
+  border-radius: 6px;
+}
+
+.wd-ta-report dd {
+  font-weight: 700;
+}

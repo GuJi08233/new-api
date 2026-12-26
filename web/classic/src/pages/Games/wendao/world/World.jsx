@@ -42,7 +42,6 @@ import { playSound } from '../../common/sound';
 import {
   CostChips,
   SectTextProvider,
-  formatAmount,
   formatLeft,
   useSectText,
 } from '../../sect/parts';
@@ -84,7 +83,15 @@ import HeartLampCard from './HeartLampCard';
 import VeinBreathCard from './VeinBreathCard';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
-import TravelPanel, { TravelLootNotice } from './TravelPanel';
+import TravelPanel, { TravelLootNotice, travelElapsed } from './TravelPanel';
+import {
+  cultivation,
+  quantity,
+  travelCap,
+  travelDiscovery,
+  travelNumberOptions,
+  validRegion,
+} from './travel_snapshot';
 import TreasurePavilion from './TreasurePavilion';
 import WorldMapSvg from './WorldMapSvg';
 import '../../sect/sect.css';
@@ -106,35 +113,16 @@ async function postMeditationPuzzle(url, body, config) {
   return data.success ? { data: data.data } : { error: data.message };
 }
 
-const computeTravelElapsed = (travel, now) => {
-  const active = travel?.active;
-  if (!active) return 0;
-  const baseElapsed = Number.isFinite(Number(active.elapsed))
-    ? Math.max(0, Number(active.elapsed))
-    : 0;
-  const started = Number(active.started ?? 0);
-  const safeNow = Number.isFinite(Number(now)) ? Number(now) : 0;
-  let rawElapsed = baseElapsed;
-  if (started > 0 && safeNow > 0) {
-    rawElapsed = Math.max(baseElapsed, safeNow - started);
-  } else if (travel?.now > 0 && safeNow > 0) {
-    rawElapsed = baseElapsed + Math.max(0, safeNow - travel.now);
-  }
-  return active.cap_seconds > 0
-    ? Math.min(active.cap_seconds, rawElapsed)
-    : rawElapsed;
-};
-
 const TravelTime = ({ travel }) => {
   const { t } = useTranslation();
-  const elapsed = useWendaoNow((now) => computeTravelElapsed(travel, now));
-  return elapsed >= (travel.active.cap_seconds || 0)
+  const elapsed = useWendaoNow((now) => travelElapsed(travel, now));
+  return elapsed >= travelCap(travel.active)
     ? t('游历中')
     : formatLeft(elapsed, t);
 };
 
 const WorldPage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const text = useSectText();
   const { info } = useWendaoPart('world');
   const panel = useContext(WendaoPanelContext);
@@ -155,7 +143,7 @@ const WorldPage = () => {
 
   const focused = focus?.part === 'world' ? focus : null;
   const [region, setRegion] = useState(
-    focused?.region != null ? focused.region : null,
+    focused?.region != null ? Number(focused.region) : null,
   );
   const [activeView, setActiveView] = useState(() =>
     focused?.view && WORLD_VIEWS.has(focused.view) ? focused.view : null,
@@ -235,8 +223,7 @@ const WorldPage = () => {
     if (focused.seq && focused.seq === lastFocusSeqRef.current) return;
     if (focused.seq) lastFocusSeqRef.current = focused.seq;
     if (focused.region !== undefined && focused.region !== null) {
-      const maxRegion = Math.max(REGION_IDS.length, 6) - 1;
-      setRegion(Math.max(0, Math.min(maxRegion, Number(focused.region))));
+      setRegion(Number(focused.region));
     }
     if (focused.view && WORLD_VIEWS.has(focused.view)) {
       setActiveView(focused.view);
@@ -444,15 +431,12 @@ const WorldPage = () => {
       const received = res.data.loot;
       if (received) {
         // 仅提示本次新增的一件。重放旧收据或跨页面补齐多件时不冒报。
-        const before = worldState?.atlas?.regions?.[received.region];
-        const after = res.data.atlas?.regions?.[received.region];
-        const discovery =
-          before && after?.found === before.found + 1
-            ? after.curios.find(
-                (item, i) => item.found && !before.curios[i].found,
-              )
-            : null;
-        setLoot({ ...received, curio: discovery?.name_key });
+        const curio = travelDiscovery(
+          worldState?.atlas,
+          res.data.atlas,
+          received.region,
+        );
+        setLoot({ ...received, curio });
       }
       playSound(
         fields.action === 'start'
@@ -536,11 +520,9 @@ const WorldPage = () => {
   const weaponNames = getWeaponNames(t);
 
   // 默认停在主角够得着的最远一个地域。
-  const defaultRegion = Math.max(0, (book.open || []).lastIndexOf(true));
-  const here =
-    region != null
-      ? Math.max(0, Math.min(regionIds.length - 1, region))
-      : defaultRegion;
+  const here = validRegion(region)
+    ? region
+    : regionIds.reduce((last, _, i) => (book.open?.[i] === true ? i : last), 0);
 
   const id = regionIds[here];
   const open = Boolean(book.open?.[here]);
@@ -562,7 +544,16 @@ const WorldPage = () => {
       ? snapshotTime.toISOString().slice(0, 10)
       : '';
   const meditationActive = meditation?.active || null;
-  const travelRegion = travelActive ? travelActive.region : null;
+  const travelRegion = validRegion(travelActive?.region)
+    ? travelActive.region
+    : null;
+  const travelRate =
+    !travelActive && Array.isArray(travel?.rates) ? travel.rates[here] : null;
+  const travelExp =
+    cultivation(travelRate?.exp)?.toLocaleString(
+      i18n.language,
+      travelNumberOptions,
+    ) ?? '—';
   const meditationRegion = meditationActive ? meditationActive.region : null;
   const activeWeapons = (book.arms?.loadout?.weapons || []).map(
     (w) => weaponNames[w] || w,
@@ -1008,17 +999,17 @@ const WorldPage = () => {
                     travelRegion === here ? (
                       <TravelTime travel={travel} />
                     ) : (
-                      regions[regionIds[travelRegion]]?.name
+                      (regions[regionIds[travelRegion]]?.name ?? t('游历中'))
                     )
-                  ) : travel?.available?.[here] ? (
-                    travel?.rates?.[here]?.essence > 0 ? (
+                  ) : travel?.available?.[here] === true ? (
+                    isGuixu && quantity(travelRate?.essence) > 0 ? (
                       t('修为 +{{n}} · 器魂 +{{e}}', {
-                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
-                        e: travel.rates[here].essence,
+                        n: travelExp,
+                        e: travelRate.essence,
                       })
                     ) : (
                       t('修为 +{{n}}', {
-                        n: formatAmount(travel?.rates?.[here]?.exp || 0),
+                        n: travelExp,
                       })
                     )
                   ) : (
@@ -1218,6 +1209,7 @@ const WorldPage = () => {
         <div id='wd-world-travel'>
           <TravelPanel
             travel={travel}
+            atlas={worldState?.atlas}
             region={here}
             blocked={Boolean(book.active || hero.battle)}
             riftActive={riftActive}

@@ -25,6 +25,7 @@ import { I18nextProvider } from 'react-i18next';
 import zhCN from '../../../../i18n/locales/zh-CN.json';
 import en from '../../../../i18n/locales/en.json';
 import TravelAtlasPanel from './TravelAtlasPanel';
+import { travelDiscovery } from './travel_snapshot';
 
 const i18n = i18next.createInstance();
 let rendered;
@@ -179,4 +180,40 @@ test('the current destination leads the scroll without changing the claim region
   expect(pages[0].findAllByType('button')).toHaveLength(0);
   act(() => pages[1].findByType('button').props.onClick());
   expect(onAction.mock.calls).toEqual([[{ action: 'atlas_claim', region: 0 }]]);
+});
+
+test('compact pages and unknown slots never crash, leak private text or offer a false seal', () => {
+  const wrong = regionPage(2, 'beiming', ['frost', 'scale', 'shell'], 3);
+  const sparse = new Array(2 ** 32 - 1);
+  sparse[1] = { region: 1, found: 2 };
+  sparse[2] = wrong;
+  sparse[3] = { ...atlas.regions[3], exp: Infinity, stone: -1 };
+  sparse[4] = { ...atlas.regions[4], id: 'unknown' };
+  sparse[5] = { ...atlas.regions[5], curios: [null] };
+  Object.defineProperty(sparse, 6, {
+    get() {
+      throw Error('read past the six regions');
+    },
+  });
+  const root = renderAtlas({ atlas: { regions: sparse } });
+  act(() => root.findByType('button').props.onClick());
+  expect(root.findAllByType('button')).toHaveLength(1);
+  const text = JSON.stringify(rendered.toJSON());
+  expect(text).toContain('赤霞原');
+  expect(text).toContain('万妖林');
+  expect(text).not.toContain(zhCN.translation['wendao.atlas.shell.story']);
+  expect(text).not.toMatch(/NaN|Infinity|∞|undefined|\{\{|\+-1/);
+});
+
+test('return notices identify exactly one new curio by region and slot, even after reordering', () => {
+  const page = regionPage(1, 'chixia', ['shard', 'ember', 'sand'], 2);
+  const after = { regions: [page, atlas.regions[0]] };
+  expect(travelDiscovery(atlas, after, 1)).toBe('wendao.atlas.shard.name');
+  expect(travelDiscovery(after, after, 1)).toBeNull();
+  expect(
+    travelDiscovery({ regions: [{ region: 1, found: 1 }] }, after, 1),
+  ).toBeNull();
+  page.curios[1].found = false;
+  page.curios[2].found = true;
+  expect(travelDiscovery(atlas, after, 1)).toBeNull();
 });
