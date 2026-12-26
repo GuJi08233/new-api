@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { describe, expect, test } from 'bun:test';
 import {
+  PUZZLE_STORAGE_LIMIT,
   createReplayStore,
   listUserPendingReplays,
   readGameStorage,
@@ -39,6 +40,38 @@ export function replayStorage() {
 }
 
 describe('待结算录像的账户隔离与生命周期', () => {
+  test('巧克方阵的大小和序列化限制不影响同一账号的旧版 Hitori 草稿与录像', () => {
+    const disk = replayStorage();
+    const storage = () => disk;
+    const now = () => 1000;
+    const cells = [1, ...Array(24).fill(0)];
+    const legacy = { session_id: 7, difficulty: 1, cells };
+    const grid = Array.from({ length: 6 }, () => Array(6).fill(0));
+    grid[0][0] = 1;
+    for (const game of ['hitori', 'chocona']) {
+      const draft = { session_id: 7, marks: game === 'hitori' ? cells : grid };
+      const payload = game === 'hitori' ? legacy : { session_id: 7, grid };
+      const key = `${game}:v1:1`;
+      const padded = ' '.repeat(PUZZLE_STORAGE_LIMIT) + JSON.stringify(draft);
+      disk.setItem(key, padded);
+      const saved = readGameStorage(key, storage);
+      if (game === 'hitori') expect(saved).toEqual({ ok: true, value: draft });
+      else expect(saved.ok).toBe(false);
+
+      const store = createReplayStore(storage, 1, game, now);
+      expect(store.save(payload, now()).ok).toBe(true);
+      const replay = `game-replay:v1:1:${game}:7`;
+      disk.setItem(replay, ' ' + disk.getItem(replay));
+    }
+    const records = listUserPendingReplays(storage, 1, now);
+    expect(records.ok).toBe(true);
+    expect(records.value.map((r) => [r.game, r.payload])).toEqual([
+      ['hitori', legacy],
+    ]);
+    expect(disk.getItem('game-replay:v1:1:hitori:7')).not.toBeNull();
+    expect(disk.getItem('game-replay:v1:1:chocona:7')).toBeNull();
+  });
+
   test('雕像公园和群岛连珠的严格校验不影响其他游戏的存档格式和长度', () => {
     const storage = replayStorage();
     for (const game of ['statuepark', 'aquapelago', 'hitori', 'snake']) {

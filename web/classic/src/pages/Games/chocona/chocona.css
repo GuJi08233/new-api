@@ -1,0 +1,587 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.chocona-page {
+  --ink: #3f211b;
+  --surface: #fffbf3;
+  --selected: #ffe2b8;
+  --gold: #935309;
+  --wash: #f7ede0;
+  min-width: 0;
+  contain: layout style;
+  --accent: #8c3d22;
+  --faded: #704e41;
+  --line: #88432138;
+  --paper: #fff9ec;
+  --red: #a9212b;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #a6522424, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #fac97447, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .chocona-page,
+body[theme-mode='dark'] .chocona-page {
+  --accent: #ffc68d;
+  --ink: #fff0d7;
+  --faded: #ebc9ae;
+  --paper: #2d1b19;
+  --wash: #180e0d;
+  --surface: #422722;
+  --selected: #5b3324;
+  --line: #f6bb7b4d;
+  --gold: #f3c37d;
+  --red: #ffaaa2;
+  color-scheme: dark;
+}
+.is-game-viewport .chocona-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chocona-page *,
+.chocona-page *::before,
+.chocona-page *::after {
+  box-sizing: border-box;
+}
+.chocona-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.chocona-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.chocona-page button,
+.chocona-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.chocona-page svg {
+  flex-shrink: 0;
+}
+.chocona-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.chocona-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.chocona-page [role='alert'] {
+  color: var(--red);
+}
+.chocona-page > p,
+.chocona-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.chocona-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.chocona-bar a,
+.chocona-bar button,
+.chocona-page .chocona-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.chocona-brand,
+.chocona-bar > span,
+.chocona-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.chocona-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.chocona-bar > span,
+.chocona-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.chocona-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.chocona-content main {
+  min-width: 0;
+}
+.chocona-stage,
+.chocona-side section,
+.chocona-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #48210d17,
+    0 2px 2px #733b120d;
+}
+.chocona-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.chocona-stage > * {
+  max-width: 100%;
+}
+.chocona-stage.chocona-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.chocona-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 80%, #964e2f, #3c1919 83%);
+  border-bottom: 2px solid #c29246;
+}
+.chocona-intro > :not(.chocona-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.chocona-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.chocona-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.chocona-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.chocona-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.chocona-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.chocona-tools [aria-pressed='true'],
+.chocona-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.chocona-actions,
+.chocona-toolbar,
+.chocona-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.chocona-actions p {
+  width: 100%;
+}
+.chocona-page .chocona-primary {
+  background: #88361f;
+  color: #fffef8;
+  border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #54231c32;
+}
+.chocona-actions .chocona-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.chocona-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.chocona-side section,
+.chocona-pending {
+  padding: 1.15rem 1.2rem;
+}
+.chocona-pending {
+  margin-bottom: 1rem;
+}
+.chocona-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.chocona-side svg {
+  color: var(--accent);
+}
+.chocona-side p + p {
+  margin-top: 0.5rem;
+}
+.chocona-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.chocona-tip {
+  margin-top: 0.9rem;
+  background: #eea33b26;
+  border-left: 2px solid #d58a35;
+  padding: 0 0.65rem;
+}
+.chocona-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.chocona-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.chocona-round-head,
+.chocona-nav {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.chocona-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.chocona-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.chocona-round-head span,
+.chocona-nav {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.chocona-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.chocona-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.chocona-message {
+  color: var(--accent);
+}
+.chocona-overview {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.chocona-nav button {
+  padding: 0;
+}
+.chocona-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.chocona-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background: linear-gradient(135deg, #fff9ec, #ffe5bd);
+  outline: 1px solid #876a30;
+  box-shadow:
+    0 0 0 5px #4a241b,
+    0 0 0 6px #b49553,
+    0 8px 18px #49201540;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.chocona-page .chocona-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #b784587d;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chocona-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: solid #3c1910;
+  border-width: var(--walls);
+  z-index: 1;
+  pointer-events: none;
+}
+.chocona-page .chocona-cell[data-active='true'] {
+  background-color: #ffdf9b;
+}
+.chocona-cell i {
+  pointer-events: none;
+  position: absolute;
+}
+.chocona-cell[data-value='1'] i {
+  inset: 1px;
+  border-radius: 6%;
+  background: conic-gradient(
+    from -45deg,
+    #af6d49 25%,
+    #52271b 25% 50%,
+    #361611 50% 75%,
+    #804028 75%
+  );
+  box-shadow: inset 0 0 0 1px #3c180f;
+}
+.chocona-cell[data-value='1'] i::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 8%;
+  background: linear-gradient(140deg, #84422d, #4a2119 82%);
+  box-shadow:
+    inset 0 1px 1px #e1a37b99,
+    1px 2px 2px #34150966;
+}
+.chocona-cell[data-value='2'] i {
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffef2;
+  box-shadow:
+    0 0 0 2px #a87948,
+    0 2px 4px #6e32225c;
+}
+.chocona-cell b {
+  pointer-events: none;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 38%;
+  aspect-ratio: 1;
+  font:
+    750 clamp(13px, 1.4vw, 16px)/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  color: #794208;
+  background: #ffe399;
+  border: 1px solid #c78429;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #4f230c33;
+}
+.chocona-cell[data-status='met'] b,
+.chocona-inspector[data-status='met'] {
+  color: #07533b;
+  border-color: #1a8654;
+  background: #bcf6d0;
+}
+.chocona-cell[data-status='over'] b,
+.chocona-inspector[data-status='over'] {
+  color: #9d0f20;
+  border-color: #e4263a;
+  background: #ffcecf;
+}
+/* The clue itself can be outside the visible columns on a narrow screen. */
+.chocona-cell[data-status='over'][data-value='1']::after,
+.chocona-cell[data-invalid='true']::after,
+.chocona-cell[data-corner='true']::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 3px solid #ff3542;
+  box-shadow: inset 0 0 0 1px #ffe1bc;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.chocona-cell[data-corner='true']::after {
+  border: 3px dashed #c31426;
+  background: #ff31322e;
+}
+.chocona-cell[data-invalid='true'] b,
+.chocona-cell[data-corner='true'] b {
+  z-index: 1;
+}
+.chocona-inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.7rem;
+  padding: 6px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: #f9edce;
+  color: #69440f;
+  font-size: 0.9rem;
+}
+.chocona-inspector b {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.chocona-page .chocona-cell:focus-visible {
+  outline-offset: -5px;
+  outline: 2px dashed #009cbb;
+  z-index: 1;
+}
+.chocona-page .chocona-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.chocona-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.chocona-play {
+  gap: 0.8rem;
+}
+.chocona-play .chocona-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .chocona-page button:enabled:hover,
+  .chocona-bar a:hover {
+    border-color: #da9153;
+  }
+  .chocona-page .chocona-primary:enabled:hover {
+    background: #672313;
+  }
+  .chocona-page .chocona-cell[data-value='0'][aria-disabled='false']:hover {
+    background-color: #ffd595;
+  }
+}
+@media (max-width: 815px) {
+  .chocona-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .chocona-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .chocona-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .chocona-toolbar {
+    gap: 0.4rem;
+  }
+  .chocona-toolbar button {
+    padding: 6px 9px;
+  }
+  .chocona-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .chocona-brand {
+    display: none;
+  }
+  .chocona-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .chocona-bar > span {
+    margin-left: auto;
+  }
+  .chocona-levels {
+    gap: 0.35rem;
+  }
+  .chocona-levels strong {
+    font-size: 1.1rem;
+  }
+  .chocona-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .chocona-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .chocona-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chocona-page button,
+  .chocona-bar a {
+    transition: none;
+  }
+}

@@ -5289,6 +5289,30 @@ export const YajikazuIcon = createGameIcon('YajikazuIcon', (id) => (
   </>
 ));
 
+export const ChoconaIcon = createGameIcon('ChoconaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'cocoa'} x2='.25' y2='1'>
+        <stop stopColor='#ad633b' />
+        <stop offset='.4' stopColor='#713822' />
+        <stop offset='1' stopColor='#3a190e' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#46201b' />
+    <rect x='3' y='3' width='26' height='26' rx='5' fill='#ffe5ae' />
+    <path d='M12 3v26m8-26v26M3 12h26M3 20h26' stroke='#c19060' />
+    {[[4, 4], [12, 4], [4, 12], [12, 12], [20, 20]].map(([x, y]) => (
+      <g key={x + y * 32} transform={`translate(${x} ${y})`}>
+        <rect width='8' height='8' rx='1.2' fill={`url(#${id}cocoa)`} />
+        <path d='M1 7V1h6L5.5 2.5h-3z' fill='#e99d69' />
+        <path d='M7 1v6H1l1.5-1.5h3z' fill='#341313' />
+      </g>
+    ))}
+    <path d='M3 20h17v-8h9' stroke='#42211a' strokeWidth='1.7' fill='none' />
+    <circle cx='24' cy='8' r='2' fill='#287957' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5335,6 +5359,7 @@ export const BESPOKE_GAME_ICONS = {
   masyu: MasyuIcon,
   yajilin: YajilinIcon,
   yajikazu: YajikazuIcon,
+  chocona: ChoconaIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,

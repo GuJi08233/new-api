@@ -177,6 +177,11 @@ export const getGameLevelNames = (t) => ({
     t('games.yajikazu.medium'),
     t('games.yajikazu.hard'),
   ],
+  chocona: [
+    t('games.chocona.easy'),
+    t('games.chocona.medium'),
+    t('games.chocona.hard'),
+  ],
   galaxies: [
     t('games.galaxies.easy'),
     t('games.galaxies.medium'),
@@ -452,6 +457,7 @@ export const GAME_ORDER = [
   'masyu',
   'yajilin',
   'yajikazu',
+  'chocona',
   'galaxies',
   'fillomino',
   'slant',
@@ -592,6 +598,7 @@ export const GAME_SECTIONS = [
       'masyu',
       'yajilin',
       'yajikazu',
+      'chocona',
       'galaxies',
       'fillomino',
       'slant',
@@ -1059,6 +1066,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.yajikazu.description'),
     score: 'level',
     scoreName: t('games.yajikazu.score'),
+    isNew: true,
+  },
+  chocona: {
+    kind: 'skill',
+    name: t('games.chocona.name'),
+    description: t('games.chocona.description'),
+    score: 'level',
+    scoreName: t('games.chocona.score'),
     isNew: true,
   },
   galaxies: {
