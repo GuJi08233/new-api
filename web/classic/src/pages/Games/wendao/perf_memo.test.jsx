@@ -121,6 +121,8 @@ import * as arrayAdvisor from '../sect/array_advisor';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
 import * as expeditionAdvisor from '../sect/expedition_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
+import SectBuildAdvisorPanel from '../sect/SectBuildAdvisorPanel';
+import * as buildAdvisor from '../sect/sect_build_advisor';
 import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
 import * as shopAdvisor from '../sect/sect_shop_advisor';
 import * as manualAdvisor from '../sect/sect_manual_advisor';
@@ -3607,6 +3609,91 @@ test('周天冲穴顾问折叠零派生，展开后仅跟随经脉、库存、�
       expect(derive, key).toHaveBeenCalledTimes(1);
     }
     expect(JSON.stringify(tree.toJSON())).toContain('Total levels 2 / 6');
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('营造顾问折叠零派生，展开后心跳零重绘，库存或建筑变化只刷新一次', () => {
+  const clock = testClock();
+  const render = spyOn(SectBuildAdvisorPanel, 'type');
+  const derive = spyOn(buildAdvisor, 'deriveSectBuildAdvisor');
+  function Parent({ stone, level }) {
+    const now = useWendaoNow();
+    const view = buildAdvisor.sectBuildAdvisorView({
+      founded: true,
+      now,
+      res: { stone },
+      rare: { lotus: now },
+      buildings: [
+        { key: 'hall', level: 2 },
+        { key: 'mine', level },
+        {
+          key: 'field',
+          level: 1,
+          status: 'upgrading',
+          remaining: 1700000002 - now,
+        },
+      ],
+      grand_array: { level: 0, switch_at: now },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <SectBuildAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (stone, level) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} level={level} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(0, 0));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-toggle',
+    });
+    clock.tick();
+    act(() => tree.update(page(119, 0)));
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const mine = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-mine',
+    });
+    expect(mine.props['data-status']).toBe('short');
+    const field = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-field',
+    });
+    expect(field.props['data-status']).toBe('upgrading');
+    const props = mine.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(mine.props).toBe(props);
+    expect(field.props['data-status']).toBe('upgrading');
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(120, 0)));
+    expect(mine.props['data-status']).toBe('ready');
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => tree.update(page(120, 1)));
+    expect(mine.props['data-status']).toBe('short');
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

@@ -40,6 +40,11 @@ import SpiritSpringCard from './SpiritSpringCard';
 import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
 import SectEconomyPanel from './SectEconomyPanel';
+import SectBuildAdvisorPanel from './SectBuildAdvisorPanel';
+import {
+  isSectBuildingLevel,
+  sectBuildAdvisorView,
+} from './sect_build_advisor';
 import SectStewardBriefPanel from './SectStewardBriefPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
 import {
@@ -156,6 +161,10 @@ const Overview = ({
 }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const buildAdvisor = React.useMemo(
+    () => <SectBuildAdvisorPanel {...sectBuildAdvisorView(sect)} />,
+    [sect],
+  );
   if (!sect) return null;
   const brief = (
     <SectStewardBriefPanel
@@ -167,16 +176,28 @@ const Overview = ({
       onOpenTab={onOpenTab}
     />
   );
-  // The read-only brief tolerates partial snapshots. The management forms
+  // The read-only panels tolerate partial snapshots. The management forms
   // below need complete building and roster entries to render their actions.
   if (
+    (sect.founded != null && sect.founded !== true) ||
     !Array.isArray(sect.buildings) ||
-    !sect.buildings.every((b) => b && Object.hasOwn(BUILDING_ICONS, b.key)) ||
+    !sect.buildings.every(
+      (b) =>
+        typeof b?.key === 'string' &&
+        Object.hasOwn(BUILDING_ICONS, b.key) &&
+        (b.level == null || isSectBuildingLevel(b.level)) &&
+        !(b.key === 'hall' && b.level === 0),
+    ) ||
     (sect.disciples != null &&
       (!Array.isArray(sect.disciples) || sect.disciples.some((d) => !d)))
   )
-    return brief;
-  const hall = sect.buildings.find((b) => b.key === 'hall')?.level || 1;
+    return (
+      <>
+        {brief}
+        {buildAdvisor}
+      </>
+    );
+  const hall = sect.buildings.find((b) => b?.key === 'hall')?.level || 1;
   const log = Array.isArray(sect.log) ? sect.log : [];
   return (
     <div className='sc-overview'>
@@ -212,6 +233,7 @@ const Overview = ({
         <Building2 size={16} />
         {t('宗门建筑')}
       </h4>
+      {buildAdvisor}
       <div className='sc-buildings'>
         {sect.buildings.map((b) => {
           const Icon = BUILDING_ICONS[b.key];

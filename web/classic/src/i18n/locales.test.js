@@ -11388,3 +11388,61 @@ test('R29-DS forge planning covers all seven languages beyond the protected bloc
     }
   }
 });
+
+test('R29-DU 营造顾问七语文案、占位符及受保护键区间一致', () => {
+  const prefix = 'games.wendao.sectBuildAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectBuildAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.sectBuildAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(36);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[营筑级门计划后选综优产颈项单独时开胜视图灵药价声铁当暂记录还达满队历练战础宝阁闭关种将阵为]/u,
+        );
+      } else if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(
+          /[级门计划选综优产颈项时开视图灵药价铁暂录还达满队历练战础阁闭关种阵为]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -4304,3 +4304,92 @@ test('道途顾问在精简契约上只读排序，不改变原接取顺序、�
     act(() => tree?.unmount());
   }
 });
+
+test('总览精简快照可展开营造顾问，原建造、升级按钮仍按原参数派发', async () => {
+  const { value } = makeShell();
+  const action = mock();
+  const page = (buildings, busy = false, now = BASE_NOW) =>
+    wrap(
+      <Overview
+        sect={makeSect({ buildings })}
+        now={now}
+        busy={busy}
+        act={action}
+      />,
+      value,
+    );
+  const buildings = [
+    { key: 'hall', level: 1, cost: { stone: 300 } },
+    { key: 'mine', level: 0, cost: { stone: 120 } },
+    { key: 'field', level: 1, cost: { stone: 117 }, blocked: true },
+  ];
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(buildings));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const plan = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-report',
+    });
+    expect(plan.findAllByType('li')).toHaveLength(3);
+    const tabs = plan.findByProps({ role: 'group' }).findAllByType('button');
+    act(() => tabs[1].props.onClick());
+    const paybackProps = plan.props;
+    act(() => tree.update(page(buildings, false, BASE_NOW + 1)));
+    expect(plan.props).toBe(paybackProps);
+    expect(tabs[1].props['aria-pressed']).toBe(true);
+    act(() => tabs[2].props.onClick());
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+    const controls = tree.root
+      .findByProps({ className: 'sc-buildings' })
+      .findAllByType('button');
+    expect(controls.map(textOf)).toEqual(['升级', '建造', '升级']);
+    expect(controls.map((button) => button.props.disabled)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    act(() => controls[0].props.onClick());
+    act(() => controls[1].props.onClick());
+    expect(action.mock.calls).toEqual([
+      ['upgrade', { building: 'hall' }],
+      ['upgrade', { building: 'mine' }],
+    ]);
+    act(() => tree.update(page(buildings, true)));
+    expect(controls.every((button) => button.props.disabled)).toBe(true);
+    act(() => tree.update(page([null, { key: 'future' }, ...buildings])));
+    expect(
+      tree.root.findAllByProps({ className: 'sc-buildings' }),
+    ).toHaveLength(0);
+    const fallback = tree.root.findByProps({
+      'data-testid': 'sect-build-advisor-toggle',
+    });
+    act(() => fallback.props.onClick());
+    expect(
+      tree.root.findByProps({
+        'data-testid': 'sect-build-advisor-mine',
+      }).props['data-status'],
+    ).toBe('ready');
+    for (const level of [-1, NaN, Infinity]) {
+      act(() => tree.update(page([{ key: 'hall', level }, buildings[1]])));
+      expect(
+        tree.root.findAllByProps({ className: 'sc-buildings' }),
+      ).toHaveLength(0);
+      expect(
+        tree.root.findByProps({
+          'data-testid': 'sect-build-advisor-mine',
+        }).props['data-status'],
+      ).toBe('unknown');
+    }
+    expect(action).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

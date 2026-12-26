@@ -1,0 +1,210 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-build-advisor {
+  --build-tile: #205753;
+  --build-seal: #913522;
+  --build-line: var(--wd-line-2, #c9bda8);
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-block: 10px;
+  border: 1px solid var(--build-line);
+  border-top: 3px double var(--build-tile);
+  border-radius: 12px 12px 8px 8px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+body[theme-mode='dark'] .sc-build-advisor,
+html.dark .sc-build-advisor {
+  --wd-paper: #1d1c19;
+  --wd-paper-2: #24221e;
+  --wd-ink: #e9e2d3;
+  --wd-ink-2: #bdb5a6;
+  --build-tile: #9ddbcc;
+  --build-seal: #ffad93;
+}
+
+.sc-build-advisor button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-build-advisor > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  color: var(--build-tile);
+  text-align: start;
+}
+
+.sc-build-advisor > button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-build-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-build-advisor > button svg:first-child {
+  color: var(--build-seal);
+}
+
+.sc-build-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-build-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-build-advisor button:hover {
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-build-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.sc-build-advisor > div {
+  padding: 0 10px 10px;
+  font-size: 13px;
+}
+
+.sc-build-advisor p {
+  margin: 0;
+}
+
+.sc-build-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-build-plan [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sc-build-plan button {
+  flex: 1 1 6em;
+  border: 1px solid var(--build-line);
+  padding: 6px;
+}
+
+.sc-build-plan button[aria-pressed='true'] {
+  color: var(--wd-paper, #f5f0e5);
+  background: var(--build-tile);
+  font-weight: 650;
+}
+
+.sc-build-pick {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--build-seal);
+}
+
+.sc-build-pick strong,
+.sc-build-lack,
+.sc-build-plan [data-status='locked'] .sc-build-gate {
+  color: var(--build-seal);
+}
+
+.sc-build-plan > p,
+.sc-build-gate {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-build-plan ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.sc-build-plan li {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-build-plan [data-pick='true'] {
+  border-color: var(--build-seal);
+}
+
+.sc-build-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+
+.sc-build-heading strong {
+  font-size: 14px;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-build-heading b,
+.sc-build-yield {
+  color: var(--build-tile);
+}
+
+.sc-build-plan [data-status='short'] .sc-build-heading b,
+.sc-build-plan [data-status='locked'] .sc-build-heading b {
+  color: var(--build-seal);
+}
+
+.sc-build-plan .sc-build-cost {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--build-line);
+}

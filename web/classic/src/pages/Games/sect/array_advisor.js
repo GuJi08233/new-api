@@ -30,6 +30,8 @@ const COSTS = [
   { stone: 12000, ore: 2800, rep: 700, lingzhi: 2 },
 ];
 
+export { COSTS as ARRAY_COSTS };
+
 export const ARRAY_STANCES = [
   { name: '庚金剑阵', per: { combat_pct: 5, mission_pct: 2 } },
   { name: '乙木生息阵', per: { herb_prod_pct: 6, garden_yield: 6 } },
