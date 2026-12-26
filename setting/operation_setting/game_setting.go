@@ -145,6 +145,7 @@ type GameSetting struct {
 	Kurotto      SkillRule `json:"kurotto"`
 	Compass      SkillRule `json:"compass"`
 	Undead       SkillRule `json:"undead"`
+	StatuePark   SkillRule `json:"statuepark"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
 	TripleMatch SkillRule `json:"triplematch"`
@@ -432,6 +433,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"kurotto":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"compass":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"undead":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"statuepark":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -904,6 +906,7 @@ func DefaultGameSetting() *GameSetting {
 		Kurotto:      dailyCoinRule(2, 180),
 		Compass:      dailyCoinRule(2, 180),
 		Undead:       dailyCoinRule(2, 180),
+		StatuePark:   dailyCoinRule(2, 180),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
 		TripleMatch: dailyCoinRule(2, 180),
@@ -1144,6 +1147,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Compass, true
 	case "undead":
 		return s.Undead, true
+	case "statuepark":
+		return s.StatuePark, true
 	case "watersort":
 		return s.Watersort, true
 	case "onestroke":

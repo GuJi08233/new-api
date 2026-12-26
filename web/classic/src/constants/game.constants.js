@@ -337,6 +337,11 @@ export const getGameLevelNames = (t) => ({
     t('games.undead.medium'),
     t('games.undead.hard'),
   ],
+  statuepark: [
+    t('games.statuepark.easy'),
+    t('games.statuepark.medium'),
+    t('games.statuepark.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -479,6 +484,7 @@ export const GAME_ORDER = [
   'kurotto',
   'compass',
   'undead',
+  'statuepark',
   'watersort',
   'onestroke',
   'triplematch',
@@ -618,6 +624,7 @@ export const GAME_SECTIONS = [
       'kurotto',
       'compass',
       'undead',
+      'statuepark',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1308,6 +1315,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.undead.description'),
     score: 'level',
     scoreName: t('games.undead.score'),
+    isNew: true,
+  },
+  statuepark: {
+    kind: 'skill',
+    name: t('games.statuepark.name'),
+    description: t('games.statuepark.description'),
+    score: 'level',
+    scoreName: t('games.statuepark.score'),
     isNew: true,
   },
   watersort: {

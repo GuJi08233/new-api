@@ -21,6 +21,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   createReplayStore,
   listUserPendingReplays,
+  readGameStorage,
   REPLAY_TTL_MS,
 } from './gameStorage';
 
@@ -38,6 +39,25 @@ export function replayStorage() {
 }
 
 describe('待结算录像的账户隔离与生命周期', () => {
+  test('雕像公园和群岛连珠的严格校验不影响其他游戏的存档格式和长度', () => {
+    const storage = replayStorage();
+    for (const game of ['statuepark', 'aquapelago', 'hitori', 'snake']) {
+      const strict = game === 'statuepark' || game === 'aquapelago';
+      for (const key of [`${game}:v1:31`, `game-replay:v1:31:${game}:17`]) {
+        storage.setItem(key, '{"session_id":17,"grid":[[0]]}');
+        expect(readGameStorage(key, () => storage).ok).toBe(true);
+        for (const raw of [
+          '{ "session_id": 17, "grid": [[0]] }',
+          JSON.stringify({ moves: '1'.repeat(4096) }),
+        ]) {
+          storage.setItem(key, raw);
+          expect(readGameStorage(key, () => storage).ok, key).toBe(!strict);
+          expect(storage.getItem(key)).toBe(raw);
+        }
+      }
+    }
+  });
+
   test('刷新能恢复同账户同游戏的完整录像，其他账户或游戏不能读取', () => {
     const storage = replayStorage();
     const make = (user, game) =>

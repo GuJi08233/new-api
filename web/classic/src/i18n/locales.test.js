@@ -11915,3 +11915,66 @@ test('Undead localizes every clue, control and receipt in all seven languages', 
     }
   }
 });
+
+test('Statue Park localizes its rules, board and recovery in seven languages', () => {
+  const prefix = 'games.statuepark.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/statuepark/index.jsx',
+    'pages/Games/statuepark/StatueParkGame.jsx',
+    'pages/Games/statuepark/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.statuepark\.\w+)['"]/g))
+      used.add(key);
+  }
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(67);
+  expect(new Set(expected)).toEqual(used);
+  expect(cn[prefix + 'name']).toBe('雕像公园');
+  expect(readLocale('ja').data.translation[prefix + 'name']).toBe('彫像公園');
+  expect(readLocale('en').data.translation[prefix + 'name']).toBe('Statue Park');
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    progress: ['filled', 'total'],
+    range: ['first', 'last', 'total'],
+    placed: ['id'],
+    repeated: ['id'],
+    recover: ['id'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(
+          /[难盘线侧续选关连边页储涂邻奖额币规则这过认请题码键进简头复开闭环标块红绿够间笔记对属岛围]/u,
+        );
+        if (['description', 'dotRule', 'pieceRule', 'touchRule', 'connection', 'tip'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/\p{Script=Hiragana}/u);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[双难盘线侧续选关连边页储涂邻奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条两绿红块点对属张纹间笔记岛围]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+    }
+  }
+});

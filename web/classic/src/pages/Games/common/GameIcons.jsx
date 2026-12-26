@@ -2349,6 +2349,28 @@ export const UndeadIcon = createGameIcon('UndeadIcon', (id) => (
   </>
 ));
 
+export const StatueParkIcon = createGameIcon('StatueParkIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'garden'} x2='.4' y2='1'>
+        <stop stopColor='#528775' />
+        <stop offset='1' stopColor='#153e36' />
+      </linearGradient>
+      <linearGradient id={id + 'marble'}>
+        <stop stopColor='#fcf6d7' />
+        <stop offset='.5' stopColor='#fffef2' />
+        <stop offset='1' stopColor='#bcad91' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={'url(#' + id + 'garden)'} />
+    <path d='M3 23q0-9 4-12 3 4 2 12m14 0q-1-8 2-12 4 3 4 12' fill='#99b66e' />
+    <path d='M6 9 16 4l10 5v3H6zM11 13h10l1 10H10zm-3 11h16v3H8z' fill={'url(#' + id + 'marble)'} stroke='#e8cd92' strokeLinejoin='round' />
+    <path d='M13 14v8m3-8v8m3-8v8' stroke='#978673' strokeWidth='1.4' />
+    <circle cx='16' cy='9' r='2' fill='#27333b' />
+    <circle cx='26' cy='23' r='2.4' fill='white' stroke='#293d38' strokeWidth='1.4' />
+  </>
+));
+
 export const CorralIcon = createGameIcon('CorralIcon', (id) => (
   <>
     <defs>
@@ -5345,6 +5367,7 @@ export const BESPOKE_GAME_ICONS = {
   kurotto: KurottoIcon,
   compass: CompassIcon,
   undead: UndeadIcon,
+  statuepark: StatueParkIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

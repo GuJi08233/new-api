@@ -1,0 +1,569 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.statuepark-page {
+  --ink: #223e36;
+  --jade: #246047;
+  --faded: #566958;
+  --line: #51684946;
+  --paper: #fbfaf1;
+  --red: #af312c;
+  --action: #246047;
+  --button: #fffdf6;
+  --selected: #daecd7;
+  --bar: #fffdf6ec;
+  --coin: #92571a;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #bdcbb180, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #efd9ac85, transparent 55%), #ebeee3;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+:is(body[theme-mode='dark'], html.dark) .statuepark-page {
+  --ink: #f2f4e7;
+  --jade: #9fdfb1;
+  --faded: #c1d1c3;
+  --line: #bee0c140;
+  --paper: #1d342f;
+  --red: #ffab9e;
+  --button: #28443d;
+  --selected: #25573e;
+  --bar: #132521ef;
+  --coin: #ffda85;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 0 80%, #27533b80, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #3b504385, transparent 55%), #14201e;
+}
+.is-game-viewport .statuepark-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.statuepark-page *,
+.statuepark-page *::before,
+.statuepark-page *::after {
+  box-sizing: border-box;
+}
+.statuepark-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.statuepark-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.statuepark-page button,
+.statuepark-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--button);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.statuepark-page svg {
+  flex-shrink: 0;
+}
+.statuepark-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.statuepark-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.statuepark-page [role='alert'] {
+  color: var(--red);
+}
+.statuepark-page > p,
+.statuepark-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.statuepark-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.statuepark-bar a,
+.statuepark-bar button,
+.statuepark-page .statuepark-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.statuepark-brand,
+.statuepark-bar > span,
+.statuepark-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.statuepark-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.02em;
+}
+.statuepark-bar > span,
+.statuepark-side strong {
+  color: var(--coin);
+  font-variant-numeric: tabular-nums;
+}
+.statuepark-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.statuepark-content main {
+  min-width: 0;
+}
+.statuepark-stage,
+.statuepark-side section,
+.statuepark-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #12455c12,
+    0 2px 2px #1136550d;
+}
+.statuepark-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.statuepark-stage > * {
+  max-width: 100%;
+}
+.statuepark-intro {
+  padding-top: 2rem;
+  padding-bottom: 2.5rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.statuepark-intro .statuepark-art {
+  width: calc(100% + 4rem);
+  height: auto;
+  max-width: none;
+  margin-top: -2rem;
+  pointer-events: none;
+}
+.statuepark-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.04em;
+  padding-left: 0.04em;
+}
+.statuepark-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.statuepark-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.statuepark-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.statuepark-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.statuepark-tools [aria-pressed='true'],
+.statuepark-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.statuepark-actions,
+.statuepark-toolbar,
+.statuepark-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.statuepark-actions p {
+  width: 100%;
+}
+.statuepark-page .statuepark-primary {
+  background: var(--action);
+  color: #fffdf6;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #13385126;
+}
+.statuepark-actions .statuepark-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.statuepark-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.statuepark-side section,
+.statuepark-pending {
+  padding: 1.15rem 1.2rem;
+}
+.statuepark-pending {
+  margin-bottom: 1rem;
+}
+.statuepark-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.statuepark-side svg {
+  color: var(--jade);
+}
+.statuepark-side p + p {
+  margin-top: 0.5rem;
+}
+.statuepark-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.statuepark-tip {
+  margin-top: 0.9rem;
+  background: #7dbe9030;
+  border-left: 2px solid #77956c;
+  padding: 0 0.65rem;
+}
+.statuepark-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.statuepark-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.statuepark-round-head,
+.statuepark-nav {
+  display: flex;
+  width: min(100%, 540px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.statuepark-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.statuepark-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.statuepark-round-head span,
+.statuepark-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.statuepark-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.statuepark-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.statuepark-message {
+  color: var(--jade);
+}
+.statuepark-overview {
+  width: 64px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.statuepark-nav button {
+  padding: 0;
+}
+.statuepark-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.statuepark-board {
+  contain: layout style;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 58px));
+  margin: 0 auto;
+  background:
+    radial-gradient(ellipse at 24% 20%, #fffef3, transparent 68%),
+    repeating-linear-gradient(
+      120deg,
+      #fcf6e6 0 34px,
+      #eae1cb 36px,
+      #faf4df 37px 55px
+    );
+  background-color: #faf4df;
+  border-radius: 4px;
+  outline: 1px solid #928161;
+  box-shadow:
+    0 0 0 5px var(--paper),
+    0 0 0 6px #9c804caa,
+    0 8px 18px #153f5326;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.statuepark-page .statuepark-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px #897e668f;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.statuepark-page .statuepark-cell[data-value='1'] {
+  background:
+    linear-gradient(142deg, transparent 42%, #bec6cb22 44%, transparent 46%),
+    linear-gradient(145deg, #606a74, #35424c 85%);
+  box-shadow:
+    inset 1px 2px 0 #93a0a8,
+    inset -1px -3px 0 #25313b;
+}
+.statuepark-page .statuepark-cell[data-value='2'] {
+  background-color: #d8e5c9;
+}
+.statuepark-path {
+  width: 37%;
+  fill: none;
+  stroke: #507157;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.statuepark-dot {
+  width: 40%;
+  aspect-ratio: 1;
+  border: 2px solid #fffce9;
+  background: #0a0d10;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #2227;
+}
+.statuepark-cell[data-clue='2'] .statuepark-dot {
+  background: #fffdf7;
+  border-color: #222e32;
+}
+.statuepark-page .statuepark-cell[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 3px #e77348;
+  background-color: #ffdad0;
+}
+.statuepark-page .statuepark-cell[data-isolated='true'] {
+  background: repeating-linear-gradient(135deg, #fae5d7 0 5px, #ffcfbf 5px 7px);
+}
+.statuepark-bank {
+  list-style: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: min(100%, 410px);
+  padding: 0;
+  gap: clamp(4px, 1vw, 9px);
+  margin: 0;
+}
+.statuepark-bank li {
+  flex: 0 1 60px;
+  min-width: 0;
+  color: var(--faded);
+  padding: 5px 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--button);
+}
+.statuepark-bank li[data-count='1'] {
+  color: var(--jade);
+  border-color: currentColor;
+  background: var(--selected);
+}
+.statuepark-bank li:not([data-count='1'], [data-count='0']) {
+  color: var(--red);
+  border-color: currentColor;
+}
+.statuepark-bank li > svg {
+  display: block;
+  margin: 0 auto;
+  width: min(44px, 100%);
+  height: 32px;
+}
+.statuepark-bank span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: bold;
+}
+.statuepark-page .statuepark-cell:focus-visible {
+  outline-offset: -2px;
+  outline: 3px solid #d98218;
+  z-index: 1;
+}
+.statuepark-page .statuepark-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.statuepark-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.statuepark-play {
+  gap: 0.65rem;
+}
+.statuepark-play .statuepark-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .statuepark-page button:enabled:hover,
+  .statuepark-bar a:hover {
+    border-color: #6b8e59;
+  }
+  .statuepark-page .statuepark-primary:enabled:hover {
+    background: #163d34;
+  }
+  .statuepark-page
+    .statuepark-cell[data-value='0'][aria-disabled='false'][aria-invalid='false']:hover {
+    background-color: #ebe4c8;
+  }
+}
+@media (max-width: 815px) {
+  .statuepark-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .statuepark-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .statuepark-intro {
+    padding: 1.8rem 14px;
+  }
+  .statuepark-intro .statuepark-art {
+    width: calc(100% + 2rem);
+    margin-top: -1.8rem;
+  }
+  .statuepark-side {
+    margin-top: 1rem;
+  }
+  .statuepark-toolbar {
+    gap: 0.4rem;
+  }
+  .statuepark-toolbar button {
+    padding: 6px 9px;
+  }
+  .statuepark-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .statuepark-brand {
+    display: none;
+  }
+  .statuepark-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .statuepark-bar > span {
+    margin-left: auto;
+  }
+  .statuepark-levels {
+    gap: 0.35rem;
+  }
+  .statuepark-levels strong {
+    font-size: 1.1rem;
+  }
+  .statuepark-intro .statuepark-art {
+    width: calc(100% + 2rem);
+  }
+  .statuepark-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .statuepark-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .statuepark-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .statuepark-page button,
+  .statuepark-bar a {
+    transition: none;
+  }
+}

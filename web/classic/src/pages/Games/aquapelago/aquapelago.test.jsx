@@ -1031,6 +1031,16 @@ test('late receipts cannot clear newer notes or a replaced replay while waiting 
 });
 
 test('account ownership rejects invalid, inherited, ambiguous and rounded IDs without coercion', () => {
+  let reads = 0;
+  const changingUser = {
+    get id() {
+      reads++;
+      return reads === 1 ? 31 : 32;
+    },
+  };
+  expect(accountId(changingUser)).toBeNull();
+  expect(reads).toBe(0);
+  expect(accountId(Object.freeze({ id: 31 }))).toBe(31);
   for (const user of [
     null,
     '31',

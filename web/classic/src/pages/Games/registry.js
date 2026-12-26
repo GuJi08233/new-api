@@ -100,6 +100,7 @@ export const GAME_PAGES = {
   kurotto: lazy(() => import('./kurotto')),
   compass: lazy(() => import('./compass')),
   tracks: lazy(() => import('./tracks')),
+  statuepark: lazy(() => import('./statuepark')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),
