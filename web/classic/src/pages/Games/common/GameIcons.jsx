@@ -2080,6 +2080,22 @@ export const CreekIcon = createGameIcon('CreekIcon', (id) => (
   </>
 ));
 
+export const EasyAsABCIcon = createGameIcon('EasyAsABCIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'ink'} x2='.55' y2='1'>
+        <stop stopColor='#637ac0' />
+        <stop offset='1' stopColor='#263363' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={'url(#' + id + 'ink)'} />
+    <rect x='7' y='7' width='18' height='18' rx='4' fill='#fff8e5' />
+    <path d='M11.5 21 16 11l4.5 10M13 18h6' stroke='#35437d' strokeWidth='2.4' strokeLinejoin='round' strokeLinecap='round' />
+    <path d='M13 3h6l-3 3ZM13 29h6l-3-3Z' fill='#ffcd78' />
+    <path d='M3 13v6l3-3ZM29 13v6l-3-3Z' fill='#88f2d4' />
+  </>
+));
+
 export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   <>
     <defs>
@@ -5110,6 +5126,7 @@ export const BESPOKE_GAME_ICONS = {
   shingoki: ShingokiIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
+  easyasabc: EasyAsABCIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

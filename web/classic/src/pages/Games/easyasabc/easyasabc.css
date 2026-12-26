@@ -1,0 +1,548 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.easyasabc-page {
+  --ink: #243359;
+  --subtle: #596484;
+  --blue: #3e529d;
+  --line: #d4daea;
+  --paper: #fffefa;
+  --red: #b22b44;
+  --serif: Georgia, 'Times New Roman', serif;
+  color: var(--ink);
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse at 88% 8%, #fff0cf, transparent 40%),
+    radial-gradient(ellipse at 8% 98%, #dcece9, transparent 52%), #ecf0fc;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .easyasabc-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.easyasabc-page *,
+.easyasabc-page *::before,
+.easyasabc-page *::after {
+  box-sizing: border-box;
+}
+.easyasabc-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.easyasabc-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.easyasabc-page button,
+.easyasabc-bar a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    box-shadow 120ms,
+    border-color 120ms;
+}
+.easyasabc-page button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.easyasabc-page svg {
+  flex-shrink: 0;
+}
+.easyasabc-page :is(a, button):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.easyasabc-page [role='alert'] {
+  color: var(--red);
+}
+.easyasabc-page > p,
+.easyasabc-page main > p {
+  text-align: center;
+  padding: 10px;
+}
+.easyasabc-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px clamp(12px, 4vw, 64px);
+  background: #ffffffb8;
+  border-bottom: 1px solid var(--line);
+}
+.easyasabc-bar a,
+.easyasabc-bar button {
+  padding: 6px;
+  background: transparent;
+  border-color: transparent;
+}
+.easyasabc-brand,
+.easyasabc-bar > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.easyasabc-brand {
+  font-size: 18px;
+  margin-inline-end: auto;
+}
+.easyasabc-bar > span svg {
+  color: #b87717;
+}
+.easyasabc-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+  align-items: start;
+  gap: 22px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(12px, 3vh, 36px) 18px 44px;
+  font-size: 15px;
+}
+.easyasabc-stage,
+.easyasabc-side section,
+.easyasabc-pending {
+  background: var(--paper);
+  border: 1px solid #3446761c;
+  border-radius: 22px;
+  box-shadow:
+    0 12px 36px #2537630a,
+    0 3px 5px #25376305;
+  padding: 22px;
+}
+.easyasabc-side {
+  display: grid;
+  gap: 14px;
+  color: var(--subtle);
+}
+.easyasabc-side section {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+}
+.easyasabc-side :is(h2, h3),
+.easyasabc-best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.easyasabc-side h3,
+.easyasabc-best {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.easyasabc-side strong {
+  color: var(--blue);
+  font-size: 24px;
+}
+.easyasabc-best {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.easyasabc-tip {
+  border-left: 3px solid #ddac54;
+  padding: 2px 12px 10px;
+  background: #fff6de;
+  margin-top: 4px;
+}
+.easyasabc-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+.easyasabc-intro {
+  min-height: min(650px, 78vh);
+  padding-bottom: 44px;
+  justify-content: center;
+}
+.easyasabc-example {
+  display: flex;
+  gap: clamp(2px, 0.6vw, 7px);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding-block: clamp(30px, 7vw, 78px);
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg, #dce6ff21 1px, transparent 1px) center/32px 32px,
+    linear-gradient(#dce6ff21 1px, transparent 1px) center/32px 32px,
+    radial-gradient(ellipse at 45% 0%, #526ab5, #27376d 85%);
+}
+.easyasabc-example svg {
+  width: 10%;
+  color: #ffc871;
+  margin-right: 1%;
+}
+.easyasabc-example :is(span, b) {
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 clamp(20px, 3.6vw, 38px)/1 var(--serif);
+  width: 12%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 14%;
+  box-shadow: 0 4px #b8bed2;
+}
+.easyasabc-example b:nth-of-type(-n + 2) {
+  color: #8592b4;
+}
+.easyasabc-example span {
+  background: #ffd386;
+  box-shadow: none;
+  border-radius: 50%;
+  width: 9%;
+  position: relative;
+  margin-right: 3%;
+}
+.easyasabc-example span::after {
+  content: '';
+  position: absolute;
+  left: 90%;
+  width: 27%;
+  height: 28%;
+  background: #ffd386;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.easyasabc-example b:nth-of-type(3) {
+  background: #aeefd5;
+  color: #155f4c;
+  box-shadow: 0 4px #66be9a;
+}
+.easyasabc-intro h1 {
+  font: 700 clamp(28px, 4vw, 40px)/1.15 var(--serif);
+  letter-spacing: 0.025em;
+}
+.easyasabc-intro > p {
+  max-width: 42ch;
+  color: var(--subtle);
+}
+.easyasabc-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 490px);
+  gap: 9px;
+  margin-block: 12px 6px;
+}
+.easyasabc-levels button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 4px;
+}
+.easyasabc-levels strong {
+  font: 700 24px/1.2 var(--serif);
+}
+.easyasabc-levels small {
+  font-size: 13px;
+  color: var(--subtle);
+}
+.easyasabc-levels [aria-pressed='true'] {
+  background: #edf1ff;
+  color: var(--blue);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.easyasabc-actions,
+.easyasabc-toolbar,
+.easyasabc-pending,
+.easyasabc-pad {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.easyasabc-pending {
+  margin-bottom: 15px;
+}
+.easyasabc-pending p,
+.easyasabc-actions p {
+  width: 100%;
+}
+.easyasabc-page .easyasabc-primary {
+  color: white;
+  border-color: transparent;
+  background: var(--blue);
+  box-shadow: 0 3px 5px #30469325;
+}
+.easyasabc-actions .easyasabc-primary {
+  min-width: 155px;
+  padding: 12px 22px;
+}
+.easyasabc-round-head {
+  display: flex;
+  width: min(100%, 490px);
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+.easyasabc-round-head b {
+  color: var(--ink);
+}
+.easyasabc-scroll {
+  width: 100%;
+  container-type: inline-size;
+  overflow-x: auto;
+}
+.easyasabc-board {
+  contain: layout style;
+  --rim: clamp(27px, 6.5vw, 44px);
+  --side-rim: var(--rim);
+  --track: repeat(var(--size), minmax(44px, 1fr));
+  display: grid;
+  grid-template-columns: var(--side-rim) var(--track) var(--side-rim);
+  grid-template-rows: var(--rim) var(--track) var(--rim);
+  width: min(100%, calc(var(--size) * 66px + 2 * var(--rim)), max(400px, 54vh));
+  min-width: calc(44px * var(--size) + 2 * var(--side-rim));
+  min-height: calc(44px * var(--size) + 2 * var(--rim));
+  margin: auto;
+  aspect-ratio: 1;
+  background: #e9edfa;
+  border-radius: 15px;
+  font: 700 clamp(22px, 3vw, 31px)/1 var(--serif);
+  user-select: none;
+}
+.easyasabc-clue {
+  display: grid;
+  place-items: center;
+  place-self: center;
+  position: relative;
+  background: #5266a0;
+  color: white;
+  width: calc(var(--rim) * 0.74);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: calc(var(--rim) * 0.48);
+}
+.easyasabc-clue[data-active='true'] {
+  background: var(--ink);
+}
+.easyasabc-clue::after {
+  content: '';
+  position: absolute;
+  background: inherit;
+  width: 33%;
+  height: 33%;
+  transform: rotate(45deg);
+}
+.easyasabc-clue[data-side='top']::after {
+  bottom: -4%;
+}
+.easyasabc-clue[data-side='bottom']::after {
+  top: -4%;
+}
+.easyasabc-clue[data-side='left']::after {
+  right: -4%;
+}
+.easyasabc-clue[data-side='right']::after {
+  left: -4%;
+}
+.easyasabc-clue[data-status='satisfied'] {
+  background: #06785a;
+  box-shadow: 0 0 0 2px #91e6c5;
+}
+.easyasabc-clue[data-status='conflict'] {
+  color: var(--red);
+  background: #fff2ef;
+  box-shadow: 0 0 0 2px #d63952;
+}
+.easyasabc-board .easyasabc-cell {
+  border: 1px solid #e1e5f1;
+  border-radius: 3px;
+  padding: 0;
+  color: #253d84;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+}
+.easyasabc-cell[data-axis='true'] {
+  background: #f3f6ff;
+}
+.easyasabc-cell[data-value='-1'] {
+  color: #7180a1;
+  font-weight: 400;
+}
+.easyasabc-cell[data-given='true'] {
+  color: #754916;
+  background: #fff6e5;
+}
+.easyasabc-cell[aria-pressed='true'] {
+  background: #ffedc9;
+  box-shadow: inset 0 0 0 2px #d48823;
+}
+.easyasabc-cell[aria-invalid='true'] {
+  color: var(--red);
+  background: #ffe6ea;
+  border-color: #ce435d;
+}
+.easyasabc-board .easyasabc-cell:focus-visible {
+  outline-offset: -3px;
+}
+.easyasabc-pad button {
+  width: clamp(44px, 6vw, 58px);
+  min-height: 48px;
+  padding: 4px;
+  font: 700 23px/1 var(--serif);
+  box-shadow: 0 2px #ccd3e5;
+}
+.easyasabc-pad button[aria-pressed='true'] {
+  color: white;
+  background: var(--blue);
+}
+.easyasabc-hint,
+.easyasabc-leave {
+  color: var(--subtle);
+  font-size: 14px;
+}
+.easyasabc-message {
+  color: #08624d;
+  border-radius: 12px;
+  padding: 14px;
+  background: #dff8ef;
+}
+.easyasabc-message b {
+  font-size: 19px;
+}
+@media (hover: hover) {
+  .easyasabc-page button:enabled:hover,
+  .easyasabc-bar a:hover {
+    border-color: var(--blue);
+  }
+  .easyasabc-page .easyasabc-primary:enabled:hover {
+    background: #263778;
+  }
+}
+@media (max-width: 900px) {
+  .easyasabc-content {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 10px;
+  }
+  .easyasabc-stage {
+    padding: 15px 10px;
+  }
+  .easyasabc-toolbar button {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 560px) {
+  .easyasabc-content {
+    font-size: 14px;
+    padding: 8px 0 32px;
+    gap: 12px;
+  }
+  .easyasabc-side {
+    padding-inline: 8px;
+  }
+  .easyasabc-stage {
+    gap: 11px;
+    border-inline: none;
+    border-radius: 0;
+  }
+  .easyasabc-play {
+    padding-inline: 0;
+  }
+  .easyasabc-round-head,
+  .easyasabc-hint,
+  .easyasabc-toolbar {
+    padding-inline: 8px;
+  }
+  .easyasabc-board {
+    --rim: clamp(26px, 7.2vw, 36px);
+  }
+  .easyasabc-pad {
+    gap: 4px clamp(2px, (100vw - 308px) / 6, 4px);
+  }
+  .easyasabc-pad button {
+    width: 44px;
+  }
+  .easyasabc-bar {
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .easyasabc-bar > a {
+    margin-right: auto;
+  }
+  .easyasabc-brand {
+    display: none;
+  }
+  .easyasabc-toolbar {
+    gap: 4px;
+  }
+  .easyasabc-toolbar button {
+    padding: 6px;
+  }
+}
+/* At 320px seven 44px targets leave 6px per side. Let the badges
+   share the outer targets' padding while keeping the letters clear. */
+@container (max-width: 360px) {
+  .easyasabc-board {
+    --side-rim: clamp(0px, 50cqw - 22px * var(--size), var(--rim));
+    --overlap: calc(var(--rim) - var(--side-rim));
+  }
+  .easyasabc-clue:is([data-side='left'], [data-side='right']) {
+    z-index: 1;
+    pointer-events: none;
+  }
+  .easyasabc-clue[data-side='left'] {
+    left: calc(var(--overlap) / 2);
+  }
+  .easyasabc-clue[data-side='right'] {
+    right: calc(var(--overlap) / 2);
+  }
+  .easyasabc-cell[data-edge='left'] {
+    padding-left: var(--overlap);
+  }
+  .easyasabc-cell[data-edge='right'] {
+    padding-right: var(--overlap);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .easyasabc-page button,
+  .easyasabc-bar a {
+    transition: none;
+  }
+}

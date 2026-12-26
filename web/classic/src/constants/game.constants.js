@@ -287,6 +287,11 @@ export const getGameLevelNames = (t) => ({
     t('games.corral.medium'),
     t('games.corral.hard'),
   ],
+  easyasabc: [
+    t('games.easyasabc.easy'),
+    t('games.easyasabc.medium'),
+    t('games.easyasabc.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -419,6 +424,7 @@ export const GAME_ORDER = [
   'shingoki',
   'nurimisaki',
   'corral',
+  'easyasabc',
   'watersort',
   'onestroke',
   'triplematch',
@@ -548,6 +554,7 @@ export const GAME_SECTIONS = [
       'shingoki',
       'nurimisaki',
       'corral',
+      'easyasabc',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1158,6 +1165,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.corral.description'),
     score: 'level',
     scoreName: t('games.corral.score'),
+    isNew: true,
+  },
+  easyasabc: {
+    kind: 'skill',
+    name: t('games.easyasabc.name'),
+    description: t('games.easyasabc.description'),
+    score: 'level',
+    scoreName: t('games.easyasabc.score'),
     isNew: true,
   },
   watersort: {
