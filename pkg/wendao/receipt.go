@@ -66,8 +66,9 @@ type Receipt struct {
 	TalismanSealEvents    []Ev                  `json:"talisman_seal_events,omitempty"`
 	MeridianFlow          *MeridianFlowState    `json:"meridian_flow,omitempty"`
 	MeridianFlowEvents    []Ev                  `json:"meridian_flow_events,omitempty"`
-	SpiritGraft           *SpiritGraftState     `json:"spirit_graft,omitempty"`
+	SpiritGraft           *SpiritGraftReport    `json:"spirit_graft,omitempty"`
 	SpiritGraftEvents     []Ev                  `json:"spirit_graft_events,omitempty"`
+	SpiritGraftMAC        string                `json:"spirit_graft_mac,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
